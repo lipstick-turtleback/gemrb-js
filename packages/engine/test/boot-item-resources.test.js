@@ -8,8 +8,8 @@ import { bootItemArena, ENABLED, GAME, quiet } from "./helpers/boot-item-arena.j
 test("a silent GetItem probe logs nothing; a bad random item logs upstream's error (Interface.cpp:3427)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const lines = [];
 	const capture = {
 		...quiet,

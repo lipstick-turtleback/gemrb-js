@@ -5,13 +5,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { COLOR_TYPE, TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { Window, WindowFlags } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
 import { getWindowPack } from "../src/GUIScripts/GUICommon.js";
 import {
 	bindMessageWindow,

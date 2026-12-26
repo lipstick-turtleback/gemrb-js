@@ -2,9 +2,9 @@
 // Game.cpp:99–115 (npclevel load) + 828–844/906–951 (PlacePersistents / CheckForReplacementActor)
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Game } from "../src/core/Game.js";
 import { Table } from "../src/core/Table.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const levels = new Table("2DA V1.0\n****\nL2 L3 L4\nMINSC MINSC2 MINSC3 MINSC4\nJAHEI J2 J3 J4");
 

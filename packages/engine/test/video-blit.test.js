@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Point, Region } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
-import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
-import { PixelFormat } from "../src/core/Video/Pixels.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags, Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { applyFlagsForColor, Video, VideoBuffer } from "../src/core/Video/Video.js";
 
 const RGBA = new PixelFormat(4, 0xff, 0xff00, 0xff0000, 0xff000000);

@@ -4,7 +4,7 @@
 // Purpose: OverHeadText implementation for world entities and their state.
 // Readiness: 100% (verified)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of GemRB core/Scriptable/OverHeadText.{h,cpp} (round 353, wave 2;
@@ -13,15 +13,19 @@
 // video seam exactly like upstream: translucent background rect + TextFont print
 // anchored to the owner minus the viewport origin (OverHeadText.cpp:131–197).
 
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_TOP,
+	PrintColors,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { ScriptableType } from "../Core.js";
 import { GUIColors } from "../DisplayMessage.js";
-import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_TOP, PrintColors } from "../GUI/TextSystem/Font.js";
-import { GFFlags } from "../globals.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point, Region, Size } from "../Region.js";
-import { Color, ColorBlack } from "../RGBAColor.js";
-import { BlitFlags } from "../Sprite2D.js";
 
 const { ST_ACTOR, ST_AREA, ST_TRIGGER } = ScriptableType;
 const maxScrollOffset = 100; // OverHeadText.cpp:20

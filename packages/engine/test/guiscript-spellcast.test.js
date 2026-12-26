@@ -4,11 +4,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { GA } from "@gemrb-js/formats/includes/ie_stats.js";
 import { GameControl, TargetMode } from "../src/core/GUI/GameControl.js";
-import { Point, Region } from "../src/core/Region.js";
 import { UI_NOAURA, UI_NOCHARGE, UI_SILENT } from "../src/core/Scriptable/Actor.js";
-import { GA } from "../src/includes/ie_stats.js";
 import { spellCast, TARGET, useItem } from "../src/plugins/GUIScript/GUIScript.js";
 
 /** A caster whose spell info list is `infos` (SpellExtHeader-shaped). */

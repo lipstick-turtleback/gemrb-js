@@ -1,11 +1,11 @@
 // r1826 — SDL_GetWindowWMInfo's data shape (SDL_syswm.h:136–161): the proxy reports a subsystem
 // only when the host has one, which is what makes GemRB's KMSDRM soft-fullscreen probe
 // (SDL20Video.cpp:150–166) reachable on a real SDL host and skippable on the canvas.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createSDL, SDL_SYSWM_KMSDRM, SDL_SYSWM_UNKNOWN } from "@grb/sdl";
+import { createSDL, SDL_SYSWM_KMSDRM, SDL_SYSWM_UNKNOWN } from "@gemrb-js/sdl";
 
 test("SDL_SYSWM_TYPE matches SDL's ABI enum (SDL_syswm.h:136–152)", () => {
 	// The enum keeps MIR for ABI compatibility, so KMSDRM is the thirteenth name, not the fifth.

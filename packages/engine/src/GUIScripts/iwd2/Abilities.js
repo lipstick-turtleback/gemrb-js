@@ -8,10 +8,10 @@
 // first, because that is what the callers hold. Buttons carry their ability index in `Value`
 // upstream; the port wires a closure per button instead of reading it back.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonState } from "../../core/GUI/Button.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { IE } from "../../includes/ie_stats.js";
 import { GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { deleteControl } from "../GUIClasses.js";

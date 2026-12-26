@@ -18,26 +18,20 @@
 //   3. a `rule 12:` marker comment stating why the failure cannot be reported here.
 //      Two sites need it, both because *they are the reporter*: `Strings/Format.js`
 //      (logging through the formatter would recurse into the formatter) and
-//      `apps/game/log-console.js` (the logger reading its own filter state out of
+//      `apps/game/debug/log-console.js` (the logger reading its own filter state out of
 //      `localStorage`, where a failure means "no persisted filter", not a lost game).
 //
 // The scan is one linear pass per file with comment/string masking and a brace-depth
 // counter clamped at end of file (rule 21); a malformed file can make the guard
 // report, never loop.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { globSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
 
 /** Every tree that runs user-facing code. `data/` (generated tables) is not code. */
-export const SCAN_DIRS = [
-	"packages/engine/src",
-	"packages/platform-node/src",
-	"packages/platform-web/src",
-	"packages/sdl/src",
-	"apps/game",
-];
+export const SCAN_DIRS = [...globSync("packages/*/src", { cwd: ROOT }).sort(), "apps/game"];
 
 /** Directories under a scanned tree that hold no hand-written source. */
 export const SKIP_DIRS = new Set(["node_modules", "dist", "data"]);

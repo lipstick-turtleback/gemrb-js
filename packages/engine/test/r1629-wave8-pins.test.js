@@ -129,10 +129,10 @@ test("r1629 w8-V4: updateMageWindow never annotates the shared cached Spell and 
 
 // --- w8 V7 ---------------------------------------------------------------------
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { WindowFlags } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { BitOp } from "../src/core/globals.js";
-import { Region } from "../src/core/Region.js";
 
 test("r1629 w8-V7: WindowManager.dispose runs ~WindowManager — closeAll + destroyClosedWindows, no leaks (WindowManager.cpp:78–86)", () => {
 	const wm = new WindowManager();

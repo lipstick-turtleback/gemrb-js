@@ -5,8 +5,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { ANSIColor, StreamLogWriter } from "../src/core/Logging/Loggers/Stdio.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { ANSIColor, StreamLogWriter } from "@gemrb-js/formats/core/Logging/Loggers/Stdio.js";
 import {
 	addGemRBLog,
 	removeLogWriter as dropWriter,
@@ -15,8 +15,8 @@ import {
 	setConsoleSink,
 	setConsoleWindowLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { pathJoin, setVFSConfig } from "../src/core/System/VFS.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { pathJoin, setVFSConfig } from "@gemrb-js/formats/core/System/VFS.js";
 
 // The boot passes the real VFS PathJoin; drop case resolution so the fake roots need no
 // host filesystem (resolveCase is a no-op unless CaseSensitive, VFS.cpp:349–375).
@@ -134,7 +134,7 @@ test("removeLogWriter drops a writer so a reboot's sink is not retained (rule 21
 
 test("bootEngine attaches the GemRB.log writer at plugin load (Logging.cpp:98–105)", async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { MemoryFilesystem } = await import("../src/core/Resources/memory-fs.js");
+	const { MemoryFilesystem } = await import("@gemrb-js/formats/core/Resources/memory-fs.js");
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const filesystem = new MemoryFilesystem().addFile(
 		"override/fonts.2da",

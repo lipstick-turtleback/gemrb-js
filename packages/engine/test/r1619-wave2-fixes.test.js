@@ -9,22 +9,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AudioPreset, SFXChannel } from "../src/core/Audio/AudioSettings.js";
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { GEM_STREAM_START } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { parseItm } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
+import { importSpell } from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
+import { parseSto } from "@gemrb-js/formats/plugins/STOImporter/STOImporter.js";
 import { AudioBufferCache } from "../src/core/Audio/BufferCache.js";
 import { FT, GUIColors } from "../src/core/DisplayMessage.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { EventMgr, GEM_MB, mouseDown } from "../src/core/GUI/EventMgr.js";
 import { CF, IniSpawn } from "../src/core/IniSpawn.js";
-import { Region } from "../src/core/Region.js";
-import { GEM_STREAM_START } from "../src/core/Streams/DataStream.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import { DS } from "../src/includes/defsounds.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import { Game, IE, SX } from "../src/index.js";
 import { parseAre, parseAreEntities, serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
-import { parseItm } from "../src/plugins/ITMImporter/ITMImporter.js";
-import { importSpell } from "../src/plugins/SPLImporter/SPLImporter.js";
-import { parseSto } from "../src/plugins/STOImporter/STOImporter.js";
 
 // ---------- B4: hold_selected_point_key sets CF_HOLD_POINT (IniSpawn.cpp:274–277) ----------
 
@@ -162,7 +162,7 @@ test("r1619 A2: Button ctor sets IE_GUI_BUTTON_SOUND and press plays DS_BUTTON_P
 // ---------- A5: MUS playlist "end" wraps -1 → 0 via unsigned cast (MUSImporter.cpp:225–227) ----------
 
 test("r1619 A5: an 'end'-tagged MUS entry restarts the playlist at 0 (unsigned wrap)", async () => {
-	const { MUSImporter } = await import("../src/plugins/MUSImporter/MUSImporter.js");
+	const { MUSImporter } = await import("@gemrb-js/formats/plugins/MUSImporter/MUSImporter.js");
 	const mus = new MUSImporter();
 	mus.playlist = [{ PLFile: "SPC_a", PLEnd: "end" }, { PLFile: "SPC_b" }];
 	mus.playing = true;

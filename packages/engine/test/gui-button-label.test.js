@@ -4,10 +4,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { Button, ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
-import { ControlType } from "../src/core/GUI/Control.js";
-import { Label, LabelFlags } from "../src/core/GUI/Label.js";
 import {
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_MIDDLE,
@@ -15,12 +11,15 @@ import {
 	IE_FONT_ALIGN_TOP,
 	IE_FONT_NO_CALC,
 	IE_FONT_SINGLE_LINE,
-} from "../src/core/GUI/TextSystem/Font.js";
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags, Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
+import { Button, ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
+import { ControlType } from "../src/core/GUI/Control.js";
+import { Label, LabelFlags } from "../src/core/GUI/Label.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
-import { BitOp, GFFlags } from "../src/core/globals.js";
-import { Region } from "../src/core/Region.js";
-import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
-import { PixelFormat } from "../src/core/Video/Pixels.js";
 
 test("Button: type, CAPS text, anchor", () => {
 	const b = new Button(new Region(0, 0, 10, 10));

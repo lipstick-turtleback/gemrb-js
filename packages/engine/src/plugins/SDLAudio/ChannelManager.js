@@ -4,7 +4,7 @@
 // Purpose: ChannelManager implementation for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Literal port of plugins/SDLAudio/ChannelManager.{h,cpp}. "SDL_mixer channels may be
@@ -13,8 +13,8 @@
 // the finished callback forgets it. The static state is module state; the SDL library
 // is the one SDLAudioBackend::Init hands over (GemRB links libSDL_mixer globally).
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 /** @type {any} the SDL / SDL_mixer API (set by init) */
 let SDL = null;

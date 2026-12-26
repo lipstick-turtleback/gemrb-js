@@ -14,7 +14,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { GEM_STREAM_START } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY } from "../src/core/GUI/EventMgr.js";
@@ -22,18 +27,12 @@ import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ScrollView } from "../src/core/GUI/ScrollView.js";
 import { Slider } from "../src/core/GUI/Slider.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { View } from "../src/core/GUI/View.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { GFFlags } from "../src/core/globals.js";
 import { setGameFeatures } from "../src/core/Interface.js";
-import { Point, Region } from "../src/core/Region.js";
 import { parseGameDate } from "../src/core/SaveGameIterator.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
 import { StoreSession } from "../src/core/StoreSession.js";
-import { GEM_STREAM_START } from "../src/core/Streams/DataStream.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import { findPortraitRow } from "../src/GUIScripts/GUIPortraitCommon.js";
 
 // ---------- Window.cpp:88–89 — no visibility gate on TrySetFocus ----------

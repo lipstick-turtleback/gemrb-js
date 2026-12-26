@@ -15,19 +15,19 @@
 // The draw walk consumes the same list (`Map.cpp:987–1019`), so there is nothing to fix.
 // Measured: `docs/engine/archive/audits/audit-round43-area-animation-order-2026-12-16.md`.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ANI_PRI_BACKGROUND, AreaAnimationFlags } from "../src/core/AreaAnimation.js";
 import { AreaMap } from "../src/core/Map.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against the BG2:EE disc";
-const EE = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const EE = gameFolder("Baldur's Gate II Enhanced Edition");
 
 /** A synthetic record with the oracle's GetHeight (AreaAnimation.cpp:124–127). */
 function record(name, height, flags = 0) {
@@ -130,8 +130,8 @@ function makeLogger(errors) {
 }
 
 async function bootEE(root, errors) {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(root),
@@ -163,9 +163,9 @@ test("r2137 EE: the loaded AR0602 order is Map::AddAnimation over the file order
 		if (!["save", "keymap.ini"].includes(name.toLowerCase()))
 			symlinkSync(join(EE, name), join(root, name));
 	mkdirSync(join(root, "save"));
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const { parseSav } = await import("../src/plugins/SAVImporter/SAVImporter.js");
-	const { extToType } = await import("../src/core/Resources/resource-types.js");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { parseSav } = await import("@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js");
+	const { extToType } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
 
 	// cycle 0 — the shipped ARE
 	const eng = await bootEE(root, errors);

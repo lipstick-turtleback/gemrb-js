@@ -9,7 +9,7 @@
 //   · `check-spec-cites.mjs` let a cite one line past EOF resolve
 //     (`Tooltip.cpp:109–129` in a 128-line file), which is the r2159 overrun
 //     class it exists to catch;
-//   · `port-ledger.mjs` overstated every `loc` in `port-manifest*.json` by one,
+//   · `port-ledger.mjs` overstated every `loc` in `docs/engine/ledger/` by one,
 //     and that figure feeds the depth percentages in the generated
 //     `port-status.md` (492 phantom lines across the oracle).
 // Count with this helper instead, and end a fixture file with a newline so the

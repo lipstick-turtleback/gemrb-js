@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { overrideStatsIDS } from "../src/core/GameScript/GSUtils.js";
 import { idsLinks, triggerLinks } from "../src/core/GameScript/ScriptLinks.js";
 import {
@@ -55,7 +56,6 @@ import {
 	TileMap,
 	TRIGGER,
 } from "../src/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 // Registration order (ScriptTables.js: `triggerLinks` then `statTriggerLinks`), so a
 // name registered in both resolves to the canonical first row — the shadowed duplicates

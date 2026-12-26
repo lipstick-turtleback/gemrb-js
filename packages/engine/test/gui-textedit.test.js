@@ -5,20 +5,20 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ControlAction } from "../src/core/GUI/Control.js";
-import { EventMgr, EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
-import { TextEdit, TextEditBG, TextEditFlags } from "../src/core/GUI/TextEdit.js";
-import { ViewFlags } from "../src/core/GUI/View.js";
-import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { BitOp } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Point, Region } from "../src/core/Region.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { EventMgr, EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import { TextEdit, TextEditBG, TextEditFlags } from "../src/core/GUI/TextEdit.js";
+import { ViewFlags } from "../src/core/GUI/View.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
 
 /** Capture engine log lines while running `fn` (rule 12 checks). */
 function captureLogs(fn) {

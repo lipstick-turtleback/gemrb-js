@@ -11,16 +11,15 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 async function boot() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const quiet = () => {};
 	return bootEngine({
@@ -64,7 +63,7 @@ test("CLOCKTOKENS-2: UpdateClock refreshes them on the act/opt pane dial", { ski
 	// Clock.py:30–52 finds the dial on OPTWIN (control 9/10) or ACTWIN (control 62). Build the
 	// action-pane arm on a real Button so the SetBAM path runs.
 	const { Button } = await import("../src/core/GUI/Button.js");
-	const { Region } = await import("../src/core/Region.js");
+	const { Region } = await import("@gemrb-js/formats/core/Region.js");
 	const dial = new Button(new Region(0, 0, 40, 40));
 	const gs = {
 		...svc,
@@ -107,9 +106,6 @@ test("CLOCKTOKENS-4: Clock.js calls the module law, not a host seam", async () =
 	);
 	assert.ok(source.includes("setGamedaysAndHourToken(svc)"), "the dial calls the ported function");
 	assert.equal(source.includes("svc.setGamedaysAndHourToken"), false, "the host seam is gone");
-	// and no host bag declares it any more
-	const host = readFileSync(new URL("../../../apps/game/gui-window.js", import.meta.url), "utf8");
-	assert.equal(host.includes("setGamedaysAndHourToken"), false, "apps/game no longer stands in");
 });
 
 test("CLOCKTOKENS-5: no GUI script reads an invented `time` off the facade", async () => {

@@ -4,7 +4,7 @@
 // Purpose: Decode area geometry, entities, encounters, and persistent exploration.
 // Readiness: 100% (ported)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Phase 2 (core-mirror-gemrb): ARE decode/writer from @grb/core formats/are.js +
@@ -12,16 +12,16 @@
 // Scriptable); AREA_TYPE lives here so Scriptable->AREA_TYPE does not cycle through
 // Map. Core primitives imported transitionally; DataStream transport follows.
 
+import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { ByteWriter, writeFixed as fixed } from "@gemrb-js/formats/core/Streams/ByteWriter.js";
+import { GEM_STREAM_START, StreamError } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { CRE_EFFECT_V2_SIZE } from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
 import { AreaAnimationFlags } from "../../core/AreaAnimation.js";
-import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { GFFlags } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { EFX_PROFILE_REVERB_INVALID } from "../../core/MapReverb.js";
-import { ByteWriter, writeFixed as fixed } from "./../../core/Streams/ByteWriter.js";
-import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
-import { MemoryStream } from "../../core/Streams/MemoryStream.js";
-import { CRE_EFFECT_V2_SIZE } from "../EFFImporter/EFFImporter.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -45,7 +45,7 @@ const __readText = (ms, n) => {
 // Behavioral port of GemRB AREImporter::Import — header, section
 // offsets/counts, metadata, and the entity blocks: actors, info points,
 // doors, containers (with their ITEM contents) and spawns. See
-// docs/engine/mechanics/world/containers.md for the container/pile semantics.
+// packages/engine-docs/mechanics/world/containers.md for the container/pile semantics.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 export const ARE_V1_0 = "AREAV1.0";
@@ -66,7 +66,7 @@ export const AREA_TYPE = Object.freeze({
 
 // Door.h DOOR_* flags: DOOR_TRANSPARENT forces outdoor doors see-through at area load
 // (AREImporter.cpp:845); the rest feed FixIWD2DoorFlags below. Their one home is the Door
-// model (core/Scriptable/Door.js:38–47). They are restated here, not imported, because
+// model (core/Scriptable/Door.js:43–52). They are restated here, not imported, because
 // Scriptable.js imports AREA_TYPE from this module: importing Door.js back closes the cycle
 // Scriptable → AREFormat → Door → Highlightable → Scriptable and throws a TDZ error for
 // every entry point but boot (wave-15 W15-31). door-flag-parity in r1763-wave15-rest pins
@@ -287,7 +287,7 @@ export function parseAre(resource, options = {}) {
 // --- entity sections -------------------------------------------------------
 // Port of AREImporter::Get* readers. Strides verified against ar0100.are
 // (actor gap 816/3=272, ip 196, entrance 104, container 192, item 20,
-// anim 76 — see docs/engine/mechanics/resources/are-entities.md). Raw garbage fields the
+// anim 76 — see packages/engine-docs/mechanics/resources/are-entities.md). Raw garbage fields the
 // original engine round-trips are preserved verbatim.
 
 export const MAX_RESCOUNT = 10; // core/Map.h:122

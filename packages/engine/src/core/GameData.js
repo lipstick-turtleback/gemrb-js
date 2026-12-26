@@ -3,7 +3,7 @@
 // Purpose: Cached game resource access and table-driven engine rules.
 // Readiness: 99% (partial)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/GameData.h + the caching/table slice of
@@ -19,11 +19,18 @@
 // fields. The animation/sprite/factory methods are host presentation (later
 // waves); this slice is the data + rules core.
 
-import { IE } from "../includes/ie_stats.js";
-import { SClassID } from "../includes/SClassID.js";
-import { parseBamSync } from "../plugins/BAMImporter/BAMImporter.js";
-import { putStore } from "../plugins/STOImporter/STOImporter.js";
-import { ANI_DEFAULT_FRAMERATE } from "./Animation.js";
+import { ANI_DEFAULT_FRAMERATE } from "@gemrb-js/formats/core/Animation.js";
+import {
+	GFFlags,
+	SpecialSpell,
+	strtounsigned,
+	validUnsignedNumber,
+} from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef, isStar, RESREF_SIZE, resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parseBamSync } from "@gemrb-js/formats/plugins/BAMImporter/BAMImporter.js";
+import { putStore } from "@gemrb-js/formats/plugins/STOImporter/STOImporter.js";
 import {
 	readAnimationLook,
 	readAnimationSounds,
@@ -35,8 +42,6 @@ import { RCCache } from "./Cache.js";
 import { IE_ANI } from "./CharAnimations.js";
 import { ScriptableType } from "./Core.js";
 import { Factory } from "./Factory.js";
-import { GFFlags, strtounsigned, validUnsignedNumber } from "./globals.js";
-import { ieStrRef, isStar, RESREF_SIZE, resRefEquals } from "./ie_types.js";
 
 /**
  * The `CstrHashCI` equivalent for the ResRef-keyed caches (Cache.h:100–101): a ResRef is
@@ -46,19 +51,19 @@ import { ieStrRef, isStar, RESREF_SIZE, resRefEquals } from "./ie_types.js";
  */
 const resRefCacheKey = (key) => String(key ?? "").toUpperCase();
 
-import { LogLevel } from "./Logging/Logger.js";
-import { error, log as Log } from "./Logging/Logging.js";
-import { Orient } from "./Orientation.js";
-import { Palette } from "./Palette.js";
-import { SearchmapPoint } from "./Region.js";
-import { typeExt } from "./ResourceSource.js";
-import { Color, ColorRed } from "./RGBAColor.js";
-import { RAND, roll } from "./RNG.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { error, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Orient } from "@gemrb-js/formats/core/Orientation.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
+import { typeExt } from "@gemrb-js/formats/core/ResourceSource.js";
+import { Color, ColorRed } from "@gemrb-js/formats/core/RGBAColor.js";
+import { RAND, roll } from "@gemrb-js/formats/core/RNG.js";
+import { CacheFileStream, CachePath } from "@gemrb-js/formats/core/Streams/FileCache.js";
+import { fileExists, pathJoin, pathJoinExt } from "@gemrb-js/formats/core/System/VFS.js";
 import { ScriptedAnimation } from "./ScriptedAnimation.js";
 import { readSpawnGroups } from "./Spawn.js";
 import { SrcMgr } from "./SrcMgr.js";
-import { CacheFileStream, CachePath } from "./Streams/FileCache.js";
-import { fileExists, pathJoin, pathJoinExt } from "./System/VFS.js";
 import { Table } from "./Table.js";
 import { VEFObject } from "./VEFObject.js";
 import { CREVersion } from "./versions.js";
@@ -97,17 +102,7 @@ export const WSB = Object.freeze({
 	CriticalRoll: 7,
 	count: 8,
 });
-/** SpecialSpell flags (GameData.h:50–59). */
-export const SpecialSpell = Object.freeze({
-	Identify: 1,
-	Silence: 2,
-	Surge: 4,
-	Rest: 8,
-	HealAll: 16,
-	AreaTarget: 32,
-	DeadTarget: 64,
-	NoClone: 128,
-});
+export { SpecialSpell };
 
 const STYLE_NAMES = ["", "TWOHANDED", "SINGLEWEAPON", "SWORDANDSHIELD", "TWOWEAPON"];
 const BONUS_NAMES = [

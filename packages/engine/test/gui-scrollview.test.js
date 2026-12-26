@@ -2,15 +2,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ScrollView } from "../src/core/GUI/ScrollView.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
-import { BitOp } from "../src/core/globals.js";
-import { Point, Region } from "../src/core/Region.js";
 
 test("ScrollView lays out content, reserves the bar at the edge, and clamps scroll offsets", () => {
 	const view = new ScrollView(new Region(3, 5, 80, 40));

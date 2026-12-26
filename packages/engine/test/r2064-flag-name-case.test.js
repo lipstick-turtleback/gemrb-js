@@ -9,11 +9,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { GFFlags } from "../src/core/globals.js";
-import { loadGemRBFeatures } from "../src/core/Interface.js";
-import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
-import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
+import { loadGemRBFeatures } from "@gemrb-js/engine/core/Interface.js";
+import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/index.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
 
 /** `[resources]` text with the given keys at value 1. */
 const iniText = (keys) => `[resources]\n${keys.map((key) => `${key} = 1`).join("\n")}\n`;

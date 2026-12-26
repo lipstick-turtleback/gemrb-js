@@ -65,11 +65,11 @@ test("a paletted lightmap passes through unchanged", () => {
 });
 
 test("SOAK-23: a WED tile past a PVR TIS's end draws transparent instead of failing the area", async () => {
-	const { parseTis } = await import("../src/plugins/TISImporter/TISImporter.js");
+	const { parseTis } = await import("@gemrb-js/formats/plugins/TISImporter/TISImporter.js");
 	const { setConsoleSink, setConsoleWindowLogLevel } = await import(
-		"../src/core/Logging/Logging.js"
+		"@gemrb-js/formats/core/Logging/Logging.js"
 	);
-	const { LogLevel } = await import("../src/core/Logging/Logger.js");
+	const { LogLevel } = await import("@gemrb-js/formats/core/Logging/Logger.js");
 	// BG:EE AR4006: a headerless 70-tile PVR slice whose WED asks for tile 70 (TISImporter.cpp:89–99)
 	const tis = parseTis({ name: "AR4006", bytes: new Uint8Array(2 * 12) }, { pvr: true });
 	const lines = [];
@@ -99,11 +99,11 @@ test("SOAK-23: a WED tile past a PVR TIS's end draws transparent instead of fail
 });
 
 test("a PVR TIS tile outside its page draws transparent and is logged once (PVRZImporter.cpp:107–110)", async () => {
-	const { parseTis } = await import("../src/plugins/TISImporter/TISImporter.js");
+	const { parseTis } = await import("@gemrb-js/formats/plugins/TISImporter/TISImporter.js");
 	const { setConsoleSink, setConsoleWindowLogLevel } = await import(
-		"../src/core/Logging/Logging.js"
+		"@gemrb-js/formats/core/Logging/Logging.js"
 	);
-	const { LogLevel } = await import("../src/core/Logging/Logger.js");
+	const { LogLevel } = await import("@gemrb-js/formats/core/Logging/Logger.js");
 	// one tile on page 0 at (32,0): a 64-px tile from a 64-wide page leaves it. Upstream's
 	// GetSprite2D returns no sprite and TISImporter::Blit returns (:125–128): a blank tile.
 	const bytes = new Uint8Array(12);

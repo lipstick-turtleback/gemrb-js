@@ -4,20 +4,20 @@
 // Purpose: TraversabilityCache implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // TraversabilityCache.cpp:36–332 and TraversabilityCache.h:53–205.
 
-import { GA } from "../includes/ie_stats.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	SEARCHMAP_TILE_HEIGHT as H,
 	Point,
 	SearchmapPoint,
 	SEARCHMAP_TILE_WIDTH as W,
-} from "./Region.js";
+} from "@gemrb-js/formats/core/Region.js";
+import { GA } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Selectable } from "./Scriptable/Selectable.js";
 
 export const EMPTY_ACTOR_TOKEN = 0; // TraversabilityCache.h:54

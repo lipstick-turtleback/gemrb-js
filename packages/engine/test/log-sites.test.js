@@ -1,4 +1,4 @@
-// Engine log sites (docs/engine/mechanics/runtime/logging.md): the GemRB-owner Log() lines
+// Engine log sites (packages/engine-docs/mechanics/runtime/logging.md): the GemRB-owner Log() lines
 // and port additions route into the LogEvent stream with the documented
 // category, level and payload — GameScript ACTIONS trace (GameScript.cpp:2276),
 // missing action targets, unported opcodes (EffectQueue.cpp:1231), the
@@ -7,17 +7,16 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-
+import { DebugMode, getDebugModes, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { Effect, FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { createLogger, routeGemRBLog } from "@gemrb-js/formats/core/Logging/MainLogger.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { logDebugEvent, logDialogEvent, logStoreSession } from "../src/boot.js";
-import { DebugMode, getDebugModes, setDebugMode } from "../src/core/Debug.js";
-import { Effect, FX_DURATION } from "../src/core/Effect.js";
 import { EffectQueue, FX_RESULT } from "../src/core/EffectQueue.js";
 import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
 import { ScriptVariables } from "../src/core/GameScript/GSUtils.js";
 import { AF_BLOCKING } from "../src/core/GameScript/ScriptFlags.js";
-import { BitOp } from "../src/core/globals.js";
-import { createLogger, routeGemRBLog } from "../src/core/Logging/MainLogger.js";
-import { Point } from "../src/core/Region.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 
 let lines;

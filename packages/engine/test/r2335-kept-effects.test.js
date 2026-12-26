@@ -2,7 +2,7 @@
 // DRAIN-SAVES-1, NESTED-ITEM-1, SRC-THIS-1, WORN-TWICE-1: an effect that stays in the queue
 // runs on every refresh, so it must not add to a base value, make its item again or repeat
 // what a worn item already gives. The same laws on the game's own data are in
-// apps/game/kept-effects.test.js.
+// tests/integration/kept-effects.test.js.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SrcMgr } from "../src/core/SrcMgr.js";

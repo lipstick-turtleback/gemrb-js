@@ -11,7 +11,7 @@ Older decisions, and audit reports whose findings are recent. Current work lives
 ## Cleared on 2026-12-23
 
 The audit reports, the notes on the retired simulation and web host, and the first research draft were removed:
-their findings are fixed or recorded in the [mechanics pages](../mechanics/index.md) and in
+their findings are fixed or recorded in the [mechanics pages](../../../packages/engine-docs/mechanics/index.md) and in
 [open findings](../found-issues.md). Git keeps them all. Browse the [last full version](https://github.com/lipstick-turtleback/gemrb-js/tree/eb7337ec3/docs/engine/archive),
 or read one with `git show eb7337ec3:docs/engine/archive/audits/<name>.md`. A comment that names a file under
 `audits/` means that version.
@@ -69,3 +69,5 @@ first:
 - [2026-12-15, waves thirty-one to thirty-eight](decisions/2026-12-15-waves-thirty-one-to-thirty-eight.md) — documentation and gate truthfulness waves, moved out on 2026-12-22
 - [2026-12-14 to 2026-12-16](decisions/2026-12-14-to-2026-12-16.md) — PST:EE, the integer law, saves and shops, moved out on 2026-12-23
 - [2026-12-16 to 2026-12-18](decisions/2026-12-16-to-2026-12-18.md) — combat, saves, the interface scripts and the first window checks, moved out on 2026-12-23
+- [2026-12-18 to 2026-12-19](decisions/2026-12-18-to-2026-12-19.md) — rounds 72 to 99: scripts, the options window, the SDL renderer and allocation, moved out on 2026-12-26
+- [2026-12-22 to 2026-12-23](decisions/2026-12-22-to-2026-12-23.md) — rounds 100 to 134: saves, cutscenes, touch, sharp text and shops, moved out on 2026-12-26

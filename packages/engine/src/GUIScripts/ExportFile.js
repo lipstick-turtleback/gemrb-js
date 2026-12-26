@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/ExportFile.py — export-only character generation.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { RESOURCE_DIRECTORY } from "../core/Interface.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
 import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
 import { isBG1, isBG2EE } from "./GameCheck.js";

@@ -6,24 +6,27 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { TLKImporter } from "@gemrb-js/formats/plugins/TLKImporter/TLKImporter.js";
 import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import {
 	EventFlags,
 	getAudioPlayback,
+	getAudioSettings,
 	getEventFlag,
 	getStrrefHandle,
 	setAudioPlayback,
 	setEventFlagValue,
 	setStrrefHandle,
 } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
 import {
 	LSR_FAILED,
 	LSR_FULL,
@@ -40,8 +43,6 @@ import {
 	scrollFailureRef,
 	setEncumbranceLabels,
 } from "../src/GUIScripts/InventoryCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
-import { TLKImporter } from "../src/plugins/TLKImporter/TLKImporter.js";
 
 const lines = [];
 addLogWriter({
@@ -282,6 +283,7 @@ test("PST scrolls refresh actions on success, consume only on attempted learning
 	});
 	const tlk = new TLKImporter({
 		getEntry: (ref) => ({ text: "s" + ref, flags: 3, soundRef: "V" + ref }),
+		audio: { getAudioSettings, getAudioPlayback, setStrrefHandle },
 	});
 	for (const [result, ref] of [
 		[LSR_OK, 35652],

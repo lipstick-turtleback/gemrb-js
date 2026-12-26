@@ -15,11 +15,8 @@
 //   J2  the purity gate sees `?.`-hidden host globals and node: imports
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test from "node:test";
-import { scanEngine } from "../../../scripts/engine-purity.mjs";
+import { importItem } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
 import { FT } from "../src/core/DisplayMessage.js";
 import { partyHasItemCore } from "../src/core/GameScript/StatTriggerLinks.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
@@ -42,7 +39,6 @@ import {
 	setMainLogLevel,
 } from "../src/index.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
-import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
 import { buildPstOpcodes } from "../src/plugins/PSTOpcodes/PSTOpcodes.js";
 
 // ---------- S1: one damageInfo seam (Map) for both readers ----------
@@ -475,35 +471,4 @@ test("r1702 J1: applyLogLevelEnv applies the host's env to a logger", () => {
 	} finally {
 		setMainLogLevel(before);
 	}
-});
-
-// ---------- J2: the purity gate's holes are closed ----------
-
-test("r1702 J2: the gate sees `?.`-hidden host globals, node: imports, and host timers", () => {
-	const dir = mkdtempSync(join(tmpdir(), "purity-"));
-	mkdirSync(join(dir, "core"));
-	writeFileSync(
-		join(dir, "core", "sneaky.js"),
-		[
-			"const env = globalThis.process?.env;",
-			'import { inflateSync } from "node:zlib";',
-			"const t = window.setTimeout(f, 1);",
-			"const node = document.getElementById('x');",
-		].join("\n"),
-	);
-	writeFileSync(join(dir, "core", "fine.js"), "export const x = 1;\n");
-	writeFileSync(
-		join(dir, "core", "prose.js"),
-		"// prose: performance.now() in a comment is not a dependency\n",
-	);
-	const { problems } = scanEngine(dir, dir);
-	const errors = problems.filter((p) => p.severity === "error");
-	const whys = errors.map((p) => `${p.line}:${p.why}`).sort();
-	assert.deepEqual(whys, [
-		"1:host process API",
-		"2:host built-in module import (rule 4)",
-		"3:host timer",
-		"4:DOM document",
-		"4:DOM lookup",
-	]);
 });

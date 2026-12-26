@@ -4,6 +4,7 @@
 // ApplyTooltipDelay from the `Tooltips` variable. Both were ported but nothing
 // called them, so the game clock kept the 15 tps default and the tooltip delay
 // stayed at WindowManager's 500 ms instead of the configured 1250 ms.
+
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
@@ -24,17 +25,18 @@ import {
 	setGameFeatures,
 	setGuiDictionary,
 	WindowManager,
-} from "@grb/engine";
-import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
-import { Label } from "../src/core/GUI/Label.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+} from "@gemrb-js/engine";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
+import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
+import { Label } from "../src/core/GUI/Label.js";
 
 function captureLogs(fn) {
 	const lines = [];
@@ -196,11 +198,9 @@ for (const [edition, install, env] of [
 	test(`BG2 ${edition} boot derives the tick rate and tooltip delay from the dictionary`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const gamePath = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const gamePath = gameFolder(`${install}/`);
 		const logger = {
 			warning() {},
 			debug() {},

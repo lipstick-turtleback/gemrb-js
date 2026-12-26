@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	ACF_MISSING_OBJECT,
 	AF_DIRECT,
@@ -18,7 +21,6 @@ import {
 	ScriptableType,
 	Table,
 } from "../src/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 function fixture() {
 	const symbols = Object.fromEntries(
@@ -172,11 +174,11 @@ test("initialized text compilation shares packed variable actions and triggers w
 test("compiles and runs an authored SetGlobal from the BG2 demo dialogue", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { parseDlg } = await import("../src/plugins/DLGImporter/DLGImporter.js");
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { parseDlg } = await import("@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js");
+	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const gamePath = gameFolder("bg2-demo/game/");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(gamePath),
 		{ gamePath },

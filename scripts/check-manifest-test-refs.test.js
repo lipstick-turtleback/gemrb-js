@@ -44,7 +44,9 @@ function tree({ manifests, tests = [] }) {
 		writeFileSync(full, "// fixture\n");
 	}
 	for (const [name, files] of Object.entries(manifests)) {
-		writeFileSync(join(root, name), JSON.stringify({ files }, null, "\t"));
+		const full = join(root, name);
+		mkdirSync(join(full, ".."), { recursive: true });
+		writeFileSync(full, JSON.stringify({ files }, null, "\t"));
 	}
 	return root;
 }
@@ -83,17 +85,17 @@ test("a glob in a note is an error, not a claim", () => {
 	assert.ok(result.violations.some((v) => v.kind === "glob"));
 });
 
-test("a name under docs/tests/ is ignored, and so is one that only resolves there", () => {
-	const notes = "see docs/tests/combat/attack-resolution.test.js for the shaped pin";
+test("a name under packages/engine-docs/test/ is ignored, and so is one that only resolves there", () => {
+	const notes = "see packages/engine-docs/test/combat/attack-resolution.test.js for the shaped pin";
 	const ignored = scanOne(notes);
 	assert.deepEqual(ignored.violations, []);
-	assert.equal(ignored.claims, 0, "a docs/tests path is not a manifest claim");
+	assert.equal(ignored.claims, 0, "a packages/engine-docs/test path is not a manifest claim");
 
 	const bare = scanOne("the shaped pin, see attack-resolution.test.js", { exists: () => "docs" });
 	assert.deepEqual(
 		bare.violations,
 		[],
-		"a bare name that only resolves into docs/tests is ignored",
+		"a bare name that only resolves into packages/engine-docs/test is ignored",
 	);
 	assert.equal(bare.claims, 1);
 });
@@ -101,10 +103,10 @@ test("a name under docs/tests/ is ignored, and so is one that only resolves ther
 test("a merged record is judged once: a test listed by a sibling manifest passes", () => {
 	const root = tree({
 		manifests: {
-			"port-manifest.json": {
+			"docs/engine/ledger/port-manifest.json": {
 				"core/A.cpp": { status: "partial", notes: "pinned in a.test.js.", tests: [] },
 			},
-			"port-manifest.done.json": {
+			"docs/engine/ledger/port-manifest.done.json": {
 				"core/A.cpp": { status: "partial", notes: "older note", tests: ["a.test.js"] },
 			},
 		},
@@ -147,7 +149,7 @@ test("the real tree is clean, and the counts stay above the floor", () => {
 /** One record with a single target, judged against a stub `exists`. */
 const targetOne = (
 	target,
-	{ exists = () => true, isFile = () => true, from = "port-manifest.json" } = {},
+	{ exists = () => true, isFile = () => true, from = "docs/engine/ledger/port-manifest.json" } = {},
 ) =>
 	scanTargets(
 		new Map([
@@ -164,7 +166,7 @@ test("a record whose target was renamed fails with the record, the path and wher
 			entry: "core/A.cpp",
 			kind: "target-missing",
 			target: "packages/engine/src/core/Gone.js",
-			from: "port-manifest.json",
+			from: "docs/engine/ledger/port-manifest.json",
 			looked: "/repo/packages/engine/src/core/Gone.js",
 		},
 	]);
@@ -209,7 +211,9 @@ test("the ownership closure buckets a claim three ways and judges none of them",
 				{
 					tests: new Set(),
 					notes: [],
-					targets: [{ target: "packages/pkg/src/mod.js", from: "port-manifest.json" }],
+					targets: [
+						{ target: "packages/pkg/src/mod.js", from: "docs/engine/ledger/port-manifest.json" },
+					],
 					testPaths: new Set([
 						join(root, "packages/pkg/test/imports.test.js"),
 						join(root, "packages/pkg/test/oracle.test.js"),
@@ -272,7 +276,9 @@ test("a target that is a generated stub documenting a replacement is its own buc
 				{
 					tests: new Set(),
 					notes: [],
-					targets: [{ target: "packages/pkg/src/stub.js", from: "port-manifest.json" }],
+					targets: [
+						{ target: "packages/pkg/src/stub.js", from: "docs/engine/ledger/port-manifest.json" },
+					],
 					testPaths: new Set([join(root, "packages/pkg/test/other.test.js")]),
 				},
 			],
@@ -309,7 +315,9 @@ test("a claim that reaches neither is unpinned only when no listed test reaches 
 				{
 					tests: new Set(),
 					notes: [],
-					targets: [{ target: "packages/pkg/src/mod.js", from: "port-manifest.json" }],
+					targets: [
+						{ target: "packages/pkg/src/mod.js", from: "docs/engine/ledger/port-manifest.json" },
+					],
 					testPaths: new Set([join(root, "packages/pkg/test/other.test.js")]),
 				},
 			],

@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { addLogWriter, toggleLogging } from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	getNextScript,
 	getQuitFlag,
@@ -15,7 +15,6 @@ import {
 	setQuitFlag,
 	setSaveGameIterator,
 } from "../src/core/Interface.js";
-import { addLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 
 test("QuitGame order: cutscene off, music first, then resets (:2478–2492)", () => {
 	const calls = [];

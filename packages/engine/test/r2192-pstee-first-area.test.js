@@ -5,8 +5,9 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine, dispatchGuiScriptFunction } from "../src/boot.js";
 import {
 	avatarTablesFromUnhardcoded,
@@ -95,9 +96,7 @@ test("PSTEE-24: PST's journal and spell books take the facade first, as the keym
 	}
 });
 
-const path = decodeURIComponent(
-	new URL("../../../_blobs_/Planescape Torment Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Planescape Torment Enhanced Edition/");
 test("PSTEE-8, 22, 23: the real PST:EE install has its keys, its slots and a hero", {
 	skip: process.env.GRB_TEST_EE !== "1" || !existsSync(`${path}chitin.key`),
 }, async () => {

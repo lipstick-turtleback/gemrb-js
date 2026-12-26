@@ -8,6 +8,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { CursorFeedback } from "../src/core/GUI/WindowManager.js";
 import {
 	EventFlags,
@@ -100,14 +101,14 @@ test("EF_TEXTSCREEN with no cursorFeedback seam still opens the text screen", ()
 // --- boot wiring (real demo disc): the frame's event pump reaches the window manager ---
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 test("a frame's EF_TEXTSCREEN reaches the host WindowManager's cursor feedback (real disc)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { WindowManager } = await import("../src/core/GUI/WindowManager.js");
 	const quiet = {
 		warning() {},

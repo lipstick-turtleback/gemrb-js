@@ -17,10 +17,10 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { loadManifest, ROOT } from "./manifest-io.mjs";
+import { loadManifest, MANIFEST, ROOT } from "./manifest-io.mjs";
+import { PORT_ROOTS, portFile, portFiles } from "./port-roots.mjs";
 
 const manifest = loadManifest();
-const ENGINE = "packages/engine/src";
 
 /** Strip the generated metadata block plus every comment/blank line → the code itself. */
 function codeBody(text) {
@@ -33,15 +33,6 @@ function codeBody(text) {
 		.map((line) => line.trim())
 		.filter((line) => line && !line.startsWith("//"))
 		.join("");
-}
-
-function walkJs(dir, acc = []) {
-	for (const entry of readdirSync(join(ROOT, dir), { withFileTypes: true })) {
-		const path = `${dir}/${entry.name}`;
-		if (entry.isDirectory()) walkJs(path, acc);
-		else if (entry.name.endsWith(".js")) acc.push(path);
-	}
-	return acc;
 }
 
 test("every ledger target inside this repo points at a file that exists", () => {
@@ -68,7 +59,7 @@ test("every splitTargets counterpart exists", () => {
 
 test("a header-only module never claims a port percentage", () => {
 	const lying = [];
-	for (const path of walkJs(ENGINE)) {
+	for (const path of portFiles()) {
 		const text = readFileSync(join(ROOT, path), "utf8");
 		const block =
 			/^\/\/ GemRB port metadata \(generated\)\n[\s\S]*?^\/\/ End GemRB port metadata\n/mu.exec(
@@ -100,10 +91,10 @@ test("core/GameScript modules are all tracked by the ledger", () => {
 	);
 	// the generator's own counterpart rule: `<source minus .cpp/.h>.js` is a mirror
 	for (const source of Object.keys(manifest.files))
-		targets.add(`${ENGINE}/${source.replace(/\.(cpp|h)$/u, "")}.js`);
-	const untracked = readdirSync(join(ROOT, ENGINE, "core/GameScript"))
+		targets.add(portFile(`${source.replace(/\.(cpp|h)$/u, "")}.js`));
+	const untracked = readdirSync(join(ROOT, PORT_ROOTS[0], "core/GameScript"))
 		.filter((name) => name.endsWith(".js"))
-		.map((name) => `${ENGINE}/core/GameScript/${name}`)
+		.map((name) => `${PORT_ROOTS[0]}/core/GameScript/${name}`)
 		.filter((path) => !splitTargets.has(path) && !targets.has(path));
 	assert.deepEqual(untracked, [], "add a splitTargets row (or a ledger target) for each module");
 });
@@ -116,9 +107,9 @@ test("every engine module states its upstream provenance", () => {
 			.filter(Boolean),
 	);
 	for (const source of Object.keys(manifest.files))
-		targets.add(`${ENGINE}/${source.replace(/\.(cpp|h)$/u, "")}.js`);
+		targets.add(portFile(`${source.replace(/\.(cpp|h)$/u, "")}.js`));
 	const undeclared = [];
-	for (const path of walkJs(ENGINE)) {
+	for (const path of portFiles()) {
 		const text = readFileSync(join(ROOT, path), "utf8");
 		if (text.includes("// GemRB port metadata (generated)")) continue;
 		const head = text.split("\n").slice(0, 20).join("\n");
@@ -176,13 +167,13 @@ test("the status page names the newest day of the decision log", () => {
 // in — the R20-CO-02 failure one layer down. The gate keeps the two in step instead of trusting
 // whoever last edited the JSON.
 test("the manifest's fallback round is not behind the decision log", () => {
-	const manifest = JSON.parse(readFileSync(join(ROOT, "port-manifest.json"), "utf8"));
+	const manifest = JSON.parse(readFileSync(MANIFEST, "utf8"));
 	const fallback = Number(manifest.meta?.round ?? 0);
 	const decisions = readFileSync(join(ROOT, "docs/engine/decisions.md"), "utf8");
 	let newest = 0;
 	for (const m of decisions.matchAll(/\br(\d{3,5})\b/gu)) newest = Math.max(newest, Number(m[1]));
 	assert.ok(
 		fallback >= newest,
-		`port-manifest.json meta.round is ${fallback} but the decision log reaches r${newest}`,
+		`docs/engine/ledger/port-manifest.json meta.round is ${fallback} but the decision log reaches r${newest}`,
 	);
 });

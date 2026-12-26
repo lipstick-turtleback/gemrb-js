@@ -4,22 +4,31 @@
 // Purpose: Party state, area orchestration, time, scripted events, and rest.
 // Readiness: 99% (partial)
 // Priority: wave 5
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Game.cpp world, registry and current-area slices.
 
-import { GA, IE } from "../includes/ie_stats.js";
-import { SClassID } from "../includes/SClassID.js";
+import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { GFFlags, setBits, TIMEOFDAY, timeOfDay } from "@gemrb-js/formats/core/globals.js";
+import { ieVarsMap, RESREF_SIZE } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log, logData } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { clampToOrientation } from "@gemrb-js/formats/core/Orientation.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { shaderTint } from "@gemrb-js/formats/core/Video/Pixels.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
-import { SFXChannel } from "./Audio/AudioSettings.js";
 import { bg2TimeStruct, distance, ScriptableType } from "./Core.js";
 import { FT, GUIColors, isInvalidStrRef } from "./DisplayMessage.js";
-import { FX_DURATION } from "./Effect.js";
 import { moveBetweenAreasCore } from "./GameScript/GSUtils.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_CONTAINER, DF_IN_DIALOG } from "./GUI/GameControlDefs.js";
-import { GFFlags, setBits, TIMEOFDAY, timeOfDay } from "./globals.js";
 import {
 	EventFlags,
 	getAudioPlayback,
@@ -29,17 +38,10 @@ import {
 	SlotTable,
 } from "./Interface.js";
 import { IE_INV_ITEM } from "./Inventory.js";
-import { ieVarsMap, RESREF_SIZE } from "./ie_types.js";
 import { Journal } from "./Journal.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log, logData } from "./Logging/Logging.js";
-import { clampToOrientation } from "./Orientation.js";
 import { P_FADE, P_GROW, Particles, SP_PATH, SP_SPAWN, SP_TYPE, SPARK_COLOR } from "./Particles.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
-import { Point } from "./Region.js";
 import { castOnRest, missingHP } from "./Rest.js";
-import { Color } from "./RGBAColor.js";
-import { RAND } from "./RNG.js";
 import { MAX_LEVEL, Verbal } from "./Scriptable/Actor.js";
 import {
 	IF,
@@ -49,8 +51,6 @@ import {
 	TRIGGER,
 	TriggerEntry,
 } from "./Scriptable/Scriptable.js";
-import { BlitFlags } from "./Sprite2D.js";
-import { shaderTint } from "./Video/Pixels.js";
 import { GAMVersion } from "./versions.js";
 
 const EF_TEXTSCREEN = 8192; // Interface.h:167

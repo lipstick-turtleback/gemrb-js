@@ -5,8 +5,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { Point, ScriptableType } from "../src/index.js";
 
 const { ST_ACTOR, ST_DOOR } = ScriptableType;
@@ -92,7 +92,7 @@ test("r1532: RemoveSpell type law — 2 removes from book+memorization, 1 memori
 	);
 
 	// no resref → int0 is the spell NUMBER (type*1000+id; types SPIT/SPPR/SPWI/SPIN/SPCL,
-	// Spell.js:90), type in int1: 2101 → SPWI101, type 2 → book+memorization remove
+	// Spell.js:94), type in int1: 2101 → SPWI101, type 2 → book+memorization remove
 	h.removespell(
 		actor,
 		act({ int0Parameter: 2101, int1Parameter: 2 }),

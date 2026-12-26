@@ -13,16 +13,16 @@
 // fields, so it is the slow pass and stays opt-in).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { bootEngine } from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
-import { TYPE_BY_EXT } from "../packages/engine/src/core/Resources/resource-types.js";
+import { bootEngine } from "@gemrb-js/engine";
 import {
 	AREA_TYPE,
 	parseAre,
 	parseAreEntities,
-} from "../packages/engine/src/plugins/AREImporter/AREFormat.js";
-import { parseCre } from "../packages/engine/src/plugins/CREImporter/CREImporter.js";
+} from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
+import { parseCre } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
+import { TYPE_BY_EXT } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 
 // The set the catalogue documents (BG2:EE SoA): the starting dungeon, the Promenade
 // shops, the city streets and a few interiors.

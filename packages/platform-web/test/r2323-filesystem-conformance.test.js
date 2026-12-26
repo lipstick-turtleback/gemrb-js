@@ -12,10 +12,10 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import test from "node:test";
 
-import { normalizeGamePath, splitGamePath } from "@grb/engine/core/Resources/game-path.js";
-import { MemoryFilesystem } from "@grb/engine/core/Resources/memory-fs.js";
-import { resolveCase, setPlatformFilesystem } from "@grb/engine/core/System/VFS.js";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { normalizeGamePath, splitGamePath } from "@gemrb-js/formats/core/Resources/game-path.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { resolveCase, setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { WebFilesystem } from "../src/filesystem.js";
 import { HttpFilesystem } from "../src/http-filesystem.js";
 import { SaveFilesystem } from "../src/save-filesystem.js";

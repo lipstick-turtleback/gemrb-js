@@ -7,6 +7,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, controlActionKey } from "../src/core/GUI/Control.js";
@@ -24,10 +28,7 @@ import { TextArea } from "../src/core/GUI/TextArea.js";
 import { View } from "../src/core/GUI/View.js";
 import { Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { WorldMapControl } from "../src/core/GUI/WorldMapControl.js";
-import { BitOp } from "../src/core/globals.js";
 import { ADIRF } from "../src/core/Map.js";
-import { Point, Region } from "../src/core/Region.js";
-import { ColorWhite } from "../src/core/RGBAColor.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { createView, replaceSubview, ViewType } from "../src/GUIScripts/GUIClasses.js";
 import {
@@ -1088,11 +1089,9 @@ test("BG2:EE stock GUIMAP opens from the authored menu button and restores the H
 		WindowManager,
 		WindowPosition,
 	} = await import("../src/index.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = {
 		warning() {},
 		debug() {},
@@ -1254,11 +1253,9 @@ test("BG2:EE GUIW10 opens the authored GUIWMAP and travels on a destination clic
 		WorldMapControl,
 		WMPDirection,
 	} = await import("../src/index.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = {
 		warning() {},
 		debug() {},

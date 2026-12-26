@@ -9,25 +9,24 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Window } from "../src/core/GUI/Window.js";
-import { Point, Region } from "../src/core/Region.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import {
 	adjustWindowVisibility,
 	cantUseSpellbookWindow,
 	getClassRowName,
 } from "../src/GUIScripts/GUICommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("BG2:EE class ids and the class-skill gate that disables a book window", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local BG2:EE data",
 }, async () => {
 	const { bootEngine } = await import("../src/index.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = {
 		warning() {},
 		debug() {},

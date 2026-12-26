@@ -15,7 +15,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Point, SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import {
 	BAM_FLAGS,
 	CELL_SIZE,
@@ -25,8 +26,6 @@ import {
 	OPAQUE_FOG,
 	TRANSPARENT_FOG,
 } from "../src/core/FogRenderer.js";
-import { Point, SearchmapPoint } from "../src/core/Region.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 import { assertCiteOnDeclaration, hasOracle, oracleLine, portText } from "./helpers/oracle-cite.js";
 
 const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent";

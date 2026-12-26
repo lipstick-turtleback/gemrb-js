@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/LUSpellSelection.py — the BG2/EE spell picker.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getWindow, registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
-import { Color } from "../core/RGBAColor.js";
 import {
 	IE_IWD2_SPELL_WIZARD,
 	IE_SPELL_TYPE_WIZARD,
 	LSR_KNOWN,
 	LSR_OK,
 } from "../core/Spellbook.js";
-import { IE } from "../includes/ie_stats.js";
-import { SClassID } from "../includes/SClassID.js";
 import {
 	GTV,
 	setSpellIcon,

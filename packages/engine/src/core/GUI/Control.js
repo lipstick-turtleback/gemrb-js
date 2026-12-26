@@ -4,16 +4,16 @@
 // Purpose: Control implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp, setBits } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
-import { DebugMode, inDebugMode } from "../Debug.js";
-import { BitOp, setBits } from "../globals.js";
 import { setTimer } from "../Interface.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Region } from "../Region.js";
 import { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 import { ControlScriptingRef, getGuiDictionary } from "./GUIScriptInterface.js";
 import { DragOp, View, ViewFlags } from "./View.js";

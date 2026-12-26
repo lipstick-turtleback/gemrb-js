@@ -4,17 +4,41 @@
 // Purpose: GSUtils implementation for game script evaluation and dispatch.
 // Readiness: 100% (ported)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Object matching helpers from GemRB core/GameScript/GSUtils.cpp.
 
-import { GA, IE } from "../../includes/ie_stats.js";
-import { SClassID } from "../../includes/SClassID.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { angleFromPoints } from "@gemrb-js/formats/core/Geometry.js";
+import { BitOp, GFFlags, setBits } from "@gemrb-js/formats/core/globals.js";
+import {
+	DiffMode,
+	IE_VARIABLE_SIZE,
+	ieStrRef,
+	RESREF_SIZE,
+	resRefEquals,
+} from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { defaultRuntimeLog, log as Log, logData } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { clampToOrientation } from "@gemrb-js/formats/core/Orientation.js";
+import { GemPolygon } from "@gemrb-js/formats/core/Polygon.js";
+import { Point, Region, SearchmapPoint, Size } from "@gemrb-js/formats/core/Region.js";
+import {
+	getSpellDistance as canonicalGetSpellDistance,
+	resolveSpellName,
+	resolveSpellNameFromNumber,
+	SPL_FLAGS,
+} from "@gemrb-js/formats/core/Spell.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { WMP_ENTRY } from "@gemrb-js/formats/core/WorldMap.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
-import { AnimationFlags } from "../Animation.js";
 import { AreaAnimationFlags } from "../AreaAnimation.js";
-import { SFXChannel } from "../Audio/AudioSettings.js";
 import {
 	distance,
 	feet2Pixels,
@@ -25,35 +49,17 @@ import {
 	withinPersonalRange,
 	withinRange,
 } from "../Core.js";
-import { DebugMode, inDebugMode } from "../Debug.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
-import { FX_DURATION } from "../Effect.js";
 import { EffectQueue, MAX_EFFECTS } from "../EffectQueue.js";
 import { GAME_TOB } from "../Game.js";
-import { angleFromPoints } from "../Geometry.js";
 import { DF_IN_DIALOG, DF_INTERACT, DF_TALKCOUNT } from "../GUI/GameControlDefs.js";
-import { BitOp, GFFlags, setBits } from "../globals.js";
 import { AUTOPAUSE, checkItemType, getAmbientManager, getConfig } from "../Interface.js";
 import { ASI, CREItem, SLOT, SLOT_ONLYINVENTORY } from "../Inventory.js";
-import { DiffMode, IE_VARIABLE_SIZE, ieStrRef, RESREF_SIZE, resRefEquals } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { defaultRuntimeLog, log as Log, logData } from "../Logging/Logging.js";
-import { clampToOrientation } from "../Orientation.js";
 import { logDebugPathfinder } from "../PathFinder.js";
-import { GemPolygon } from "../Polygon.js";
-import { Point, Region, SearchmapPoint, Size } from "../Region.js";
 import { GD_FEEDBACK, MOD_TYPE, Modal, Verbal } from "../Scriptable/Actor.js";
 import { IE_ANI } from "../Scriptable/Movable.js";
 import { IF, Scriptable, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "./../Searchmap.js";
-import {
-	getSpellDistance as canonicalGetSpellDistance,
-	resolveSpellName,
-	resolveSpellNameFromNumber,
-	SPL_FLAGS,
-} from "../Spell.js";
-import { STRING_FLAGS } from "../StringMgr.js";
-import { WMP_ENTRY } from "../WorldMap.js";
 import { defineStringUnion } from "./ActionParams.js";
 import { dumpObject } from "./GameScript.js";
 import { AC, ACTION_DEFERRED, BD, CC, DSF, RunAway, SC } from "./ScriptFlags.js";
@@ -365,7 +371,11 @@ export function getHPPercent(sender) {
 
 // Spell-number resolution lives in Spell.js (the cast pipeline needs it
 // without importing GSUtils, which would close an import cycle via Movable).
-export { resolveSpellName, resolveSpellNameFromNumber, resolveSpellNumber } from "../Spell.js";
+export {
+	resolveSpellName,
+	resolveSpellNameFromNumber,
+	resolveSpellNumber,
+} from "@gemrb-js/formats/core/Spell.js";
 
 /** GetSpellDistance (GSUtils.cpp:2019–2046) — verified, unit-tested (spell-distance.test.js). */
 export function getSpellDistance(

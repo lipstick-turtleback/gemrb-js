@@ -14,7 +14,7 @@
 //   - only `notes` can make a claim — `purpose`, `target`, `status` never do;
 //   - a claim is a `*.test.js` / `*.test.mjs` token, judged by basename (notes write bare
 //     names, `tests[]` writes paths);
-//   - a token under `docs/tests/` is not a manifest test and is ignored, as is a bare name
+//   - a token under `packages/engine-docs/test/` is not a manifest test and is ignored, as is a bare name
 //     that only resolves into that tree;
 //   - a glob (`*.test.js`) is an error: name the test, not a pattern;
 //   - a named test that exists in `packages/**` but is missing from `tests[]` is the
@@ -48,14 +48,9 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { LEDGER_FILES } from "./manifest-io.mjs";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
-/** The three manifests a record can live in; a split record is judged once. */
-export const MANIFESTS = [
-	"port-manifest.json",
-	"port-manifest.done.json",
-	"port-manifest.unverified.json",
-];
 /** A test named in a note. */
 const CLAIM = /[\w./-]+\.test\.(?:js|mjs)/gu;
 /** The same shape without the `g` flag, for boolean use (no lastIndex state). */
@@ -105,7 +100,7 @@ export const testFiles = (root = ROOT) => testsUnder(join(root, "packages"));
  */
 export function loadRecords(root = ROOT) {
 	const records = new Map();
-	for (const file of MANIFESTS) {
+	for (const file of LEDGER_FILES) {
 		const path = join(root, file);
 		if (!existsSync(path)) continue;
 		const files = JSON.parse(readFileSync(path, "utf8")).files ?? {};
@@ -178,7 +173,7 @@ export function scan(records, options = {}) {
 		for (const match of notes.matchAll(CLAIM)) {
 			const token = match[0];
 			const name = base(token);
-			if (token.startsWith("docs/tests/")) continue;
+			if (token.startsWith("packages/engine-docs/test/")) continue;
 			// One claim per (entry, test): the same name can appear in two notes of a
 			// record that lives in two manifests, and that is still one claim.
 			if (!seen.has(name)) claims++;
@@ -244,7 +239,7 @@ export const OWNERSHIP = { depth: 6, budget: 4000 };
 
 /**
  * The ownership measurement, report-only: for every listed test, does an import chain reach the
- * record's `target`? Relative specifiers, the workspace map (`@grb/engine` → `packages/engine`
+ * record's `target`? Relative specifiers, the workspace map (`@gemrb-js/engine` → `packages/engine`
  * `exports`) and re-exports are followed to `depth` hops; a file is read once, its specifiers
  * are parsed once, and the whole walk stops after `budget` files so a pathological graph cannot
  * turn the gate into a memory hog (rule 21). `budgetHit` is printed, never swallowed.
@@ -276,7 +271,7 @@ export function ownership(records, options = {}) {
 			texts.set(path, text);
 			return text;
 		});
-	// The workspace map: 85 test files import `@grb/<pkg>` rather than a relative path.
+	// The workspace map: 85 test files import `@gemrb-js/<pkg>` rather than a relative path.
 	const workspaces = new Map();
 	const packages = join(root, "packages");
 	if (existsSync(packages)) {
@@ -291,7 +286,8 @@ export function ownership(records, options = {}) {
 				workspaces.set(pkg.name, { dir: join(packages, dir), exports: pkg.exports ?? {} });
 		}
 	}
-	const specifier = /(?:from\s*|import\s*\(\s*|require\s*\(\s*)["']((?:\.|@grb\/)[^"']+)["']/gu;
+	const specifier =
+		/(?:from\s*|import\s*\(\s*|require\s*\(\s*)["']((?:\.|@gemrb-js\/)[^"']+)["']/gu;
 	const edges = new Map();
 	const resolved = new Map();
 	const firstFile = (candidates) =>
@@ -318,7 +314,7 @@ export function ownership(records, options = {}) {
 		return firstFile([full, `${full}.js`, join(full, "index.js")]);
 	};
 	const resolveSpec = (from, spec) => {
-		if (spec.startsWith("@grb/")) return resolveBare(spec);
+		if (spec.startsWith("@gemrb-js/")) return resolveBare(spec);
 		const key = `${from}\u0000${spec}`;
 		if (resolved.has(key)) return resolved.get(key);
 		const target = resolve(dirname(from), spec);
@@ -395,7 +391,7 @@ export function ownership(records, options = {}) {
 	return { ...buckets, flagged, files, budgetHit, depth };
 }
 
-/** Scan the real tree: `packages/**` first, then `docs/tests/**` as the ignored tree. */
+/** Scan the real tree: `packages/**` first, then `packages/engine-docs/test/**` as the ignored tree. */
 export function scanTree(root = ROOT) {
 	const packages = testFiles(root);
 	const docs = testsUnder(join(root, "docs", "tests"));

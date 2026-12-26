@@ -8,10 +8,10 @@
 //   loadTable(name)        GemRB.LoadTable        getString(ref) GemRB.GetString
 //   loadMusicPL(ref, 1)    GemRB.LoadMusicPL      playMovie(ref, 1) GemRB.PlayMovie
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { GEM_KEY } from "../../core/GUI/EventMgr.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { controlSetVarAssoc, textAreaSetOptions } from "../../plugins/GUIScript/GUIScript.js";
 
 // Songs.py:9, 12 — the module keeps the window and the table for its button handlers.

@@ -2,9 +2,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
+import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { BESTIARY_SIZE, Game } from "../src/core/Game.js";
-import { GFFlags } from "../src/core/globals.js";
 import { Table } from "../src/core/Table.js";
 import { Cre, parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
 import {
@@ -322,10 +323,10 @@ test("GAM load appends journal after globals and falls back to familiar.2da only
 test("the real BG2 campaign GAM preserves its nonparty roster and flags through export", {
 	skip: process.env.GRB_TEST_DATA !== "1" && "set GRB_TEST_DATA=1 to check the BG2 demo template",
 }, async () => {
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const gamePath = gameFolder("bg2-demo/game/");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(gamePath),
 		{ gamePath },

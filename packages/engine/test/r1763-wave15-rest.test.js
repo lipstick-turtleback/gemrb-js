@@ -1,29 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Wave-15 batches B2–B7 (the rows left after r1759b–r1762) — docs/engine/archive/audits/audit-code-review-wave15-2026-12-06.md.
 // Each case pins one row's law against the GemRB line it cites; the host-side rows (W15-11…14)
-// are pinned in apps/game/host-input-law.test.js, the node adapter row (W15-08) in
+// are pinned in tests/integration/host-laws.test.js, the node adapter row (W15-08) in
 // platform-node/test/filesystem-write.test.js, the map rows (W15-09/10) in map-stencil.test.js.
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readSoundBytesSync } from "../src/boot.js";
-import { PlaybackHandle } from "../src/core/Audio/Playback.js";
-import { DebugMode, setDebugMode } from "../src/core/Debug.js";
-import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
-import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
-import { GameControl } from "../src/core/GUI/GameControl.js";
-import { blitGlyphToCanvas } from "../src/core/GUI/TextSystem/Font.js";
-import { BitOp, GFFlags } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { DebugMode, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { blitGlyphToCanvas } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Size } from "@gemrb-js/formats/core/Region.js";
+import { readSoundBytesSync } from "../src/boot.js";
+import { PlaybackHandle } from "../src/core/Audio/Playback.js";
+import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
+import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
+import { GameControl } from "../src/core/GUI/GameControl.js";
 import { MoviePlayer } from "../src/core/MoviePlayer.js";
-import { Point, Size } from "../src/core/Region.js";
 import * as DoorModel from "../src/core/Scriptable/Door.js";
 import { TileMap } from "../src/core/TileMap.js";
 import {

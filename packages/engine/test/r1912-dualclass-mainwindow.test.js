@@ -7,14 +7,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
 import { Table } from "../src/core/Table.js";
 import { openDualClassWindow } from "../src/GUIScripts/DualClass.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 function control() {
 	return {

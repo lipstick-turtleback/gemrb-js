@@ -11,7 +11,7 @@
 //
 // Rates: as in SDL 2.30 a windowed-sinc filter makes the samples in between, here with a Kaiser window of our own
 // measure (RESAMPLE-1). SDL_ConvertAudio and SDL_AudioStream share it, as in SDL.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 import { SDL_SetError } from "./SDL_error.js";
 

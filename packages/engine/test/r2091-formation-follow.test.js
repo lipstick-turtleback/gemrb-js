@@ -11,7 +11,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Point, rotatePoint } from "../src/core/Geometry.js";
+import { Point, rotatePoint } from "@gemrb-js/formats/core/Geometry.js";
 import { GameControl } from "../src/core/GUI/GameControl.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 

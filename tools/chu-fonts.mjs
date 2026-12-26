@@ -13,7 +13,7 @@ const CHARS = [
 /** @returns {Promise<{loadFontFace: Function, close: () => Promise<void>}>} */
 export async function openFontFaces() {
 	const source = await readFile(
-		new URL("../packages/platform-web/src/font-face.js", import.meta.url),
+		new URL("../packages/sdl/src/web/font-face.js", import.meta.url),
 		"utf8",
 	);
 	const browser = await chromium.launch({ headless: true });

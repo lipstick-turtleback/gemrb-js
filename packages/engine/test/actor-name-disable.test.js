@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ieStrRef } from "../src/core/ie_types.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 
 test("GetActorNameByID: missing -> <NULL>; present -> script name", () => {

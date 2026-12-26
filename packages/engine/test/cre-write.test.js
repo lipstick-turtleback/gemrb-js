@@ -3,11 +3,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_DURATION } from "../src/core/Effect.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
+import {
+	decodeCreEffect,
+	encodeCreEffectV2,
+} from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
 import { CREVersion } from "../src/core/versions.js";
 import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
-import { IE } from "../src/includes/ie_stats.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 import {
 	Cre,
 	exportCreature,
@@ -18,7 +22,6 @@ import {
 	putCharacter,
 	serializeCre,
 } from "../src/plugins/CREImporter/CREImporter.js";
-import { decodeCreEffect, encodeCreEffectV2 } from "../src/plugins/EFFImporter/EFFImporter.js";
 
 const slottype = parse2da(UNHARDCODED_BG2EE["slottype.2da"], "slottype");
 const services = { gameData: { loadTable: (name) => (name === "slottype" ? slottype : null) } };

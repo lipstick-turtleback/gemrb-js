@@ -35,11 +35,12 @@ import {
 	toggleMenuWindow,
 	ViewFlags,
 	WindowManager,
-} from "@grb/engine";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
-import { BitOp } from "../src/core/globals.js";
+} from "@gemrb-js/engine";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { getGuiScriptEngine, updateTimers } from "../src/core/Interface.js";
-import { Point, Region } from "../src/core/Region.js";
 import { setSelectionChangeHandler } from "../src/GUIScripts/GUICommonWindows.js";
 import * as MessageWindow from "../src/GUIScripts/MessageWindow.js";
 
@@ -85,11 +86,9 @@ for (const [edition, install, env, packs] of [
 	test(`BG2 ${edition} GUIW menu and portrait panes bind, dispatch and refresh`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const path = gameFolder(`${install}/`);
 		const eng = await bootEngine({
 			filesystem: new NodeFilesystem(path),
 			compression: nodeCompression,
@@ -584,11 +583,9 @@ for (const [edition, install, env, packs] of [
 	test(`BG2 ${edition} GUIW action bar binds the class row and dispatches actions`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const path = gameFolder(`${install}/`);
 		const eng = await bootEngine({
 			filesystem: new NodeFilesystem(path),
 			compression: nodeCompression,
@@ -806,11 +803,9 @@ for (const [edition, install, env, packs] of [
 	test(`BG2 ${edition} GUIW message window appends, resizes and minimizes panes`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const path = gameFolder(`${install}/`);
 		const eng = await bootEngine({
 			filesystem: new NodeFilesystem(path),
 			compression: nodeCompression,

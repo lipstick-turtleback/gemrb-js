@@ -7,9 +7,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button, ButtonFlags } from "../src/core/GUI/Button.js";
-import { Region } from "../src/core/Region.js";
 import { updateInventorySlot } from "../src/GUIScripts/InventoryCommon.js";
 import { setItemIcon } from "../src/plugins/GUIScript/GUIScript.js";
 

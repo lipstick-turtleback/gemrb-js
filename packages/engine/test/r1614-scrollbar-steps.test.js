@@ -6,9 +6,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
-import { Region } from "../src/core/Region.js";
 
 const mk = () => {
 	const sb = new ScrollBar(new Region(0, 0, 16, 100));

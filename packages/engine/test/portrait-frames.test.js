@@ -2,10 +2,10 @@
 // The big portraits of BG2:EE fill their painted frames (PORTFILL-1, RECPORTRAIT-1, CGPORTRAIT-1).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { labelCase } from "../src/core/GUI/Label.js";
-import { Region } from "../src/core/Region.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
-import { PixelFormat } from "../src/core/Video/Pixels.js";
 import { setVideoDriver, Video, VideoDriver } from "../src/core/Video/Video.js";
 import {
 	PORTRAIT_BORDER,

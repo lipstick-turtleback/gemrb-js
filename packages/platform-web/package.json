@@ -1,34 +1,37 @@
 {
-	"name": "@grb/platform-web",
+	"name": "@gemrb-js/platform-web",
 	"version": "1.0.0",
 	"description": "Browser host adapters for GemRB.js (File System Access filesystem, DecompressionStream compression)",
 	"type": "module",
 	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project platform-web --only"
+	},
 	"exports": {
 		"./filesystem": "./src/filesystem.js",
 		"./compression": "./src/compression.js",
 		"./block-cache": "./src/block-cache.js",
 		"./blob-sync": "./src/blob-sync.js",
 		"./http-filesystem": "./src/http-filesystem.js",
+		"./game-files": "./server/game-files.js",
 		"./cache-filesystem": "./src/cache-filesystem.js",
 		"./save-filesystem": "./src/save-filesystem.js",
 		"./zip": "./src/zip.js",
-		"./video": "./src/video.js",
+		"./movies": "./src/movies.js",
 		"./area-film": "./src/area-film.js",
 		"./time": "./src/time.js",
 		"./pathfinder-worker": "./src/pathfinder-worker.js",
-		"./pathfinder-worker-entry": "./src/pathfinder-worker-entry.js",
-		"./sdl-audio": "./src/sdl-audio.js",
-		"./sdl-video": "./src/sdl-video.js",
-		"./sdl-input": "./src/sdl-input.js",
-		"./sdl-gamepad": "./src/sdl-gamepad.js"
+		"./pathfinder-worker-entry": "./src/pathfinder-worker-entry.js"
 	},
 	"peerDependencies": {
-		"@grb/engine": "*"
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/formats": "*"
 	},
 	"dependencies": {
-		"fflate": "^0.8.3",
-		"pixi.js": "8.23.0",
-		"@grb/sdl": "*"
+		"fflate": "^0.8.3"
+	},
+	"devDependencies": {
+		"@gemrb-js/platform-node": "*",
+		"@gemrb-js/test-kit": "*"
 	}
 }

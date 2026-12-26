@@ -4,10 +4,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { TextArea, TextAreaFlags } from "../src/core/GUI/TextArea.js";
-import { BitOp } from "../src/core/globals.js";
 import { setTimerClock, timerCount, updateTimers } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 
 // Font::StringSize contract (Font.js): fills metrics.numChars, returns the size.
 const stubFont = {

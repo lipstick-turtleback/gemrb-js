@@ -13,17 +13,17 @@
 // KeyMap's business. Hard_Pause is left out: upstream names a function for it but has none.
 // Changes are kept with the other settings (KeyMap.js, `keySetting`).
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { EventType, GEM_KEY } from "../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
-import { Color } from "../core/RGBAColor.js";
-import { SClassID } from "../includes/SClassID.js";
 import {
 	refreshKeymapHotKeys,
 	setSprites,

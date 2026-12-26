@@ -4,6 +4,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { Control, ControlAction } from "../src/core/GUI/Control.js";
 import {
@@ -17,10 +21,6 @@ import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { BitOp } from "../src/core/globals.js";
-import { Point, Region } from "../src/core/Region.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
-import { PixelFormat } from "../src/core/Video/Pixels.js";
 
 test("WindowManager: create + order front/back", () => {
 	const mgr = new WindowManager();

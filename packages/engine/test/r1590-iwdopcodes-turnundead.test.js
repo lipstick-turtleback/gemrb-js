@@ -18,13 +18,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_DURATION } from "../src/core/Effect.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { GA } from "@gemrb-js/formats/includes/ie_stats.js";
 import { getTokenDictionary, resetDictionaries } from "../src/core/Interface.js";
 import { Actor, PanicMode } from "../src/core/Scriptable/Actor.js";
 import { TRIGGER, TriggerEntry } from "../src/core/Scriptable/Scriptable.js";
 import { DAMAGE } from "../src/includes/damages.js";
 import { Feat } from "../src/includes/ie_feats.js";
-import { GA } from "../src/includes/ie_stats.js";
 import { OpcodeParams } from "../src/includes/opcode_params.js";
 import { buildIwdOpcodes, FX_RESULT, GUIColors, HCStrings, IE, ieStrRef } from "../src/index.js";
 

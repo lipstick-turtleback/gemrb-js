@@ -4,7 +4,7 @@
 // Purpose: INI-driven area spawn scripts and creature placement.
 // Readiness: 100% (verified)
 // Priority: wave 5
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/IniSpawn.h + IniSpawn.cpp. INI-driven area spawning:
@@ -19,15 +19,15 @@
 // Map/Actor/DataFileMgr services. (The old
 // "stage 2/4, needs the DataFileMgr" header outlived the port — W10-WORLD-14.)
 
-import { IE } from "../includes/ie_stats.js";
+import { DiffMode } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { clampToOrientation } from "@gemrb-js/formats/core/Orientation.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { bg2TimeStruct, schedule } from "./Core.js";
 import { diffCore } from "./GameScript/GSUtils.js";
-import { DiffMode } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { clampToOrientation } from "./Orientation.js";
-import { Point } from "./Region.js";
-import { RAND } from "./RNG.js";
 
 /** CritterEntry (IniSpawn.h:52–86). */
 export class CritterEntry {

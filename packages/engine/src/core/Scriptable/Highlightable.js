@@ -4,26 +4,26 @@
 // Purpose: Highlightable implementation for world entities and their state.
 // Readiness: 99% (partial)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Highlightable.h and the shared outline and trap state from Highlightable.cpp.
 
-import { IE } from "../../includes/ie_stats.js";
+import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef, variableEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
-import { SFXChannel } from "../Audio/AudioSettings.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
 import { hasItemCore, removeStoreItem } from "../GameScript/GSUtils.js";
-import { GFFlags } from "../globals.js";
 import { getAudioPlayback, checkItemType as interfaceCheckItemType } from "../Interface.js";
 import { SLOT } from "../Inventory.js";
-import { ieStrRef, variableEquals } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point } from "../Region.js";
-import { Color } from "../RGBAColor.js";
-import { BlitFlags } from "../Sprite2D.js";
-import { STRING_FLAGS } from "../StringMgr.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Scriptable, TRIGGER, TriggerEntry } from "./Scriptable.js";
 

@@ -4,7 +4,7 @@
 // Purpose: MapMgr declarations for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/MapMgr.h (round 378, wave 8).
@@ -12,7 +12,7 @@
 // Abstract loader for Map objects (the ARE importer fulfills it). The
 // day_or_night flag selects the area's day/night tileset variant.
 
-import { ImporterBase } from "./ResourceMgr.js";
+import { ImporterBase } from "@gemrb-js/formats/core/ResourceMgr.js";
 
 /** MapMgr (MapMgr.h:25–32). */
 export class MapMgr extends ImporterBase {

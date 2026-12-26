@@ -2,7 +2,7 @@
 // Targeted scrolls and healing potions on the classic BG2 demo.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CHG } from "../src/core/Item.js";
+import { CHG } from "@gemrb-js/formats/core/Item.js";
 import { bootItemArena, ENABLED } from "./helpers/boot-item-arena.js";
 
 test("cast-spell scroll: ForceSpellRES casts the spell at the target (real disc)", {

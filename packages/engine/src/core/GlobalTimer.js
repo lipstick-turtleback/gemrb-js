@@ -3,7 +3,7 @@
 // Purpose: GlobalTimer implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/GlobalTimer.h + GlobalTimer.cpp (round 317, wave 1).
@@ -15,10 +15,10 @@
 // injected `services` object; the counter/interpolation law is 1:1. The
 // fade-alpha math keeps the upstream double-precision expression.
 
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { RandomPoint } from "@gemrb-js/formats/core/RNG.js";
 import { distance } from "./Core.js";
 import { DF_FREEZE_SCRIPTS } from "./GUI/GameControlDefs.js";
-import { Point, Region } from "./Region.js";
-import { RandomPoint } from "./RNG.js";
 
 export { DF_FREEZE_SCRIPTS };
 

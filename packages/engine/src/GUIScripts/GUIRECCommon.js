@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/GUIRECCommon.py — the record pages' shared control handlers.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ModalShadow } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
 import { RESOURCE_DIRECTORY } from "../core/Interface.js";
-import { ieStrRef } from "../core/ie_types.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Color } from "../core/RGBAColor.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
-import { STRING_FLAGS } from "../core/StringMgr.js";
-import { IE } from "../includes/ie_stats.js";
-import { SClassID } from "../includes/SClassID.js";
 import {
 	GTV,
 	getPlayerStat,
@@ -412,7 +412,7 @@ export const SND_SPEECH = 4;
 
 /** GemRB.PlaySound (GUIScript.cpp:3738–3778) — the five arguments, always all
  * five. The port's facade is `playSound(ref, channel = null, x = 0, y = 0,
- * flags = 0)` (boot.js:6279), so a call site that stops after the channel
+ * flags = 0)` (boot.js:6304), so a call site that stops after the channel
  * silently passes `flags = 0`; upstream's binding tests
  * `pyref == Py_None && (flags & GEM_SND_SPEECH)` (:3773) before
  * `StopSpeech()`, which is the entire point of the 4 the two callers pass.
@@ -520,7 +520,7 @@ export function openSoundWindow(svc) {
 		const ref = sample();
 		if (ref === null) return;
 		// :201 — `GemRB.PlaySound (VoiceSet + SoundSeq[SoundIndex], "CHARACT" + str(pc - 1),
-		// 0, 0, SND_SPEECH)`; `pc.InParty - 1` is upstream's `pc - 1` (Actor.js:1623).
+		// 0, 0, SND_SPEECH)`; `pc.InParty - 1` is upstream's `pc - 1` (Actor.js:1627).
 		playSound(svc, ref, `CHARACT${pc.InParty - 1}`, 0, 0, SND_SPEECH);
 	});
 

@@ -4,12 +4,12 @@
 // Purpose: Shared Baldur's Gate chargen helpers (starting reputation).
 // Readiness: ported
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { IE } from "../includes/ie_stats.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";

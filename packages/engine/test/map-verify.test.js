@@ -6,8 +6,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { AreaMap } from "../src/core/Map.js";
-import { Point } from "../src/core/Region.js";
 import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 
 function mkMap(services = {}) {

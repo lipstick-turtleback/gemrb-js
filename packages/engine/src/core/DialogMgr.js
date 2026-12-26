@@ -4,7 +4,7 @@
 // Purpose: DialogMgr declarations for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/DialogMgr.h (round 378, wave 8).
@@ -15,7 +15,7 @@
 // (DLGImporter.cpp:131–145) — the latter feeds STOImporter's conditional stock
 // (w10 GS-9: the contract used to have no implementor in the tree at all).
 
-import { ImporterBase } from "./ResourceMgr.js";
+import { ImporterBase } from "@gemrb-js/formats/core/ResourceMgr.js";
 
 /** DialogMgr (DialogMgr.h:14–18). */
 export class DialogMgr extends ImporterBase {

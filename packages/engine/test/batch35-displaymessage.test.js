@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import {
 	Color,
 	DisplayMessage,

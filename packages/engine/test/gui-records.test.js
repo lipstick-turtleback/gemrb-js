@@ -2,6 +2,17 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import {
+	DirectoryIterator,
+	getPlatformFilesystem,
+	pathJoin,
+	setPlatformFilesystem,
+} from "@gemrb-js/formats/core/System/VFS.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
@@ -10,19 +21,10 @@ import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { TextEdit } from "../src/core/GUI/TextEdit.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { ieStrRef } from "../src/core/ie_types.js";
-import { Point, Region } from "../src/core/Region.js";
 import { Verbal } from "../src/core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
-import {
-	DirectoryIterator,
-	getPlatformFilesystem,
-	pathJoin,
-	setPlatformFilesystem,
-} from "../src/core/System/VFS.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { getActorClassTitle, isWarrior } from "../src/GUIScripts/GUICommon.js";
@@ -38,7 +40,6 @@ import {
 	openCustomizeWindow,
 	openExportWindow,
 } from "../src/GUIScripts/GUIRECCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const classTables = new Map([
 	[
@@ -632,13 +633,11 @@ for (const [edition, install, env] of [
 	test(`BG2 ${edition} records show exceptional strength and spell learning from the tables`, {
 		skip: process.env[env] !== "1",
 	}, async (t) => {
-		const { bootEngine } = await import("@grb/engine");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { bootEngine } = await import("@gemrb-js/engine");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const { quiet } = await import("./helpers/boot-item-arena.js");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const eng = await bootEngine({
 			filesystem: new NodeFilesystem(path),
 			compression: nodeCompression,
@@ -676,13 +675,11 @@ for (const [edition, install, env] of [
 	test(`BG2 ${edition} records show Wisdom bonus slots by spell level`, {
 		skip: process.env[env] !== "1",
 	}, async () => {
-		const { bootEngine } = await import("@grb/engine");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { bootEngine } = await import("@gemrb-js/engine");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const { quiet } = await import("./helpers/boot-item-arena.js");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const eng = await bootEngine({
 			filesystem: new NodeFilesystem(path),
 			compression: nodeCompression,
@@ -710,13 +707,13 @@ for (const [edition, install, env] of [
 	test(`BG2 ${edition} Records Kit Info shows the class description`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { bootEngine, createWindowFromChu, extToType, parseChu } = await import("@grb/engine");
-		const { openKitInfoWindow } = await import("../src/GUIScripts/GUIREC.js");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
+		const { bootEngine, createWindowFromChu, extToType, parseChu } = await import(
+			"@gemrb-js/engine"
 		);
+		const { openKitInfoWindow } = await import("../src/GUIScripts/GUIREC.js");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const path = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},
@@ -776,13 +773,11 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 		viewAddAlias,
 		WindowFlags,
 		WindowPosition,
-	} = await import("@grb/engine");
-	const { bootEngine, createWindowFromChu, extToType, parseChu } = await import("@grb/engine");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	} = await import("@gemrb-js/engine");
+	const { bootEngine, createWindowFromChu, extToType, parseChu } = await import("@gemrb-js/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = {
 		warning() {},
 		debug() {},
@@ -867,7 +862,7 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	};
 	const svc = {
 		gs: eng.guiScript,
-		// guiScriptSvc's getImage (boot.js:6269): MOS first, then the ImageMgr formats — the
+		// guiScriptSvc's getImage (boot.js:6294): MOS first, then the ImageMgr formats — the
 		// lookup SpriteFromPy uses for Button_SetPicture's resrefs.
 		getImage: (ref) =>
 			eng.cache.peekMosSprite(ref) ?? eng.cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,

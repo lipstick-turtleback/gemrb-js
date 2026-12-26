@@ -14,14 +14,14 @@
 // inventing a one-way seam. `getMessageWindow` is the reader, so nothing touches the namespace
 // dynamically.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { getScriptingView, PY_NONE_AS_INT } from "../../core/GUI/GUIScriptInterface.js";
 import { ViewFlags } from "../../core/GUI/View.js";
 import { WindowPosition } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { gameGetFormation } from "../../plugins/GUIScript/GUIScript.js";
 import { setGameGUIHidden } from "../CommonWindow.js";
 import { closeContainerWindow } from "../Container.js";

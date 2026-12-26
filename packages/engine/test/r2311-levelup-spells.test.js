@@ -1,14 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // LevelUp.py:458–498,603–701 — engine advancement through the same spell rules as Done.
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import {
 	IE_SPELL_TYPE_PRIEST as priest,
 	IE_SPELL_TYPE_WIZARD as wizard,
 } from "../src/core/Spellbook.js";
 import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { quiet } from "./helpers/boot-item-arena.js";
 
 for (const [install, flag] of [
@@ -18,11 +20,9 @@ for (const [install, flag] of [
 	test(`Level-up grants priest spells and restores inactive clerics in ${install}`, {
 		skip: process.env[flag] !== "1",
 	}, async (t) => {
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const path = gameFolder(`${install}/`);
 		resetCommonTables();
 		t.after(resetCommonTables);
 		const eng = await bootEngine({

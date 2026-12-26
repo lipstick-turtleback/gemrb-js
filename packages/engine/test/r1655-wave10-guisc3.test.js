@@ -10,8 +10,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine } from "@grb/engine";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+import { bootEngine } from "@gemrb-js/engine";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { selectAllOnPress, setGamedaysAndHourToken } from "../src/GUIScripts/GUICommon.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };

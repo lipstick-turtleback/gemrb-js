@@ -4,9 +4,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { COLOR_TYPE } from "../src/core/GUI/TextArea.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import {
 	displayCommon,
@@ -14,7 +15,6 @@ import {
 	initRecordsWindow,
 	updateRecordsWindow,
 } from "../src/GUIScripts/iwd2/GUIREC.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /* -------------------------------------------------------------------- stubs */

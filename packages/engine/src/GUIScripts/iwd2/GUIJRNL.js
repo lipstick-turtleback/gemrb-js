@@ -10,12 +10,12 @@
 // The window arrives from `GUICommonWindows.CreateTopWinLoader(2, "GUIJRNL", …)` exactly as
 // bg2's does, so the loader pair at the bottom mirrors the shared file's wiring.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { TextAreaFlags } from "../../core/GUI/TextArea.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "../GUICommonWindows.js";
 
 /** GUIJRNL.py:14–17 — the module globals, in upstream's order. */

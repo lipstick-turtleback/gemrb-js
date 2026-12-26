@@ -4,19 +4,18 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { GameControl } from "../src/core/GUI/GameControl.js";
-import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { getDictionary } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Point, Region } from "../src/core/Region.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { GameControl } from "../src/core/GUI/GameControl.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { getDictionary } from "../src/core/Interface.js";
 
 function mkServices() {
 	const calls = { push: 0, pop: 0, blits: [] };

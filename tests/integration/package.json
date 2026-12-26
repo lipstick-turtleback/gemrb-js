@@ -1,0 +1,21 @@
+{
+	"name": "@gemrb-js/integration-tests",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Tests that need several packages at once: the engine over SDL, whole moments of a real game",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project integration-tests --only"
+	},
+	"devDependencies": {
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/formats": "*",
+		"@gemrb-js/host": "*",
+		"@gemrb-js/platform-node": "*",
+		"@gemrb-js/platform-web": "*",
+		"@gemrb-js/scenarios": "*",
+		"@gemrb-js/sdl": "*",
+		"@gemrb-js/test-kit": "*"
+	}
+}

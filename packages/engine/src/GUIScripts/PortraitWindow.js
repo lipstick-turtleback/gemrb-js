@@ -1,6 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/PortraitWindow.py — the right BG2 gameplay pane.
 
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+	IE_FONT_SINGLE_LINE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import {
@@ -9,20 +21,8 @@ import {
 	viewAddAlias,
 } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
-import {
-	IE_FONT_ALIGN_CENTER,
-	IE_FONT_ALIGN_RIGHT,
-	IE_FONT_ALIGN_TOP,
-	IE_FONT_SINGLE_LINE,
-} from "../core/GUI/TextSystem/Font.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { WindowFlags } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Point, Region, Size } from "../core/Region.js";
-import { Color, ColorBlack } from "../core/RGBAColor.js";
-import { IE } from "../includes/ie_stats.js";
 import {
 	buttonSetPicture,
 	controlSetColor,

@@ -3,11 +3,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { View } from "../src/core/GUI/View.js";
 import { getGameControl, setGameControl, startGameControl } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 
 test("StartGameControl creates, aliases as GC, and stores (:701–710)", () => {
 	const made = [];

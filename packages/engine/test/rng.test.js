@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { roll } from "../src/core/RNG.js";
+import { roll } from "@gemrb-js/formats/core/RNG.js";
 import {
 	getInstance,
 	MT19937_64,

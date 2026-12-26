@@ -3,7 +3,7 @@
 // Purpose: Selectable implementation for world entities and their state.
 // Readiness: 100% (verified)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Scriptable/Selectable.h + Selectable.cpp
@@ -12,10 +12,21 @@
 // selection law are ported.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+import {
+	Point,
+	Region,
+	SEARCHMAP_TILE_HEIGHT,
+	SEARCHMAP_TILE_WIDTH,
+} from "@gemrb-js/formats/core/Region.js";
+import {
+	Color,
+	ColorBlack,
+	ColorBlue,
+	ColorGreen,
+	ColorRed,
+} from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { globalColorCycle } from "../GUI/GUIAnimation.js";
-import { Point, Region, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
-import { Color, ColorBlack, ColorBlue, ColorGreen, ColorRed } from "../RGBAColor.js";
-import { BlitFlags } from "../Sprite2D.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Scriptable } from "./Scriptable.js";
 

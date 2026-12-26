@@ -9,10 +9,10 @@
 // why they live in per-game tables and resolve by GameType (GUIScript.cpp:13232–13245; see boot.js
 // `GUI_SCRIPT_GAME_DIR`).
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { getScriptingView } from "../../core/GUI/GUIScriptInterface.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { setGameGUIHidden } from "../CommonWindow.js";
 
 /** QuitGame.py:13 — the movie table, indexed by the `QuitGame1`/`QuitGame2`/`QuitGame3` vars. */

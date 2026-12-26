@@ -4,12 +4,16 @@
 // Purpose: DialogHandler implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // GemRB core/DialogHandler.{h,cpp}. Presentation crosses the emit seam as
 // state, string references and option indices. The host projects them to UI.
 
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import {
 	DLG_TR_FINAL,
 	DLG_TR_IMMEDIATE,
@@ -17,7 +21,7 @@ import {
 	DLG_TR_SOLVED,
 	DLG_TR_TRIGGER,
 	DLG_TR_UNSOLVED,
-} from "../plugins/DLGImporter/DLGImporter.js";
+} from "@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js";
 import { ScriptableType } from "./Core.js";
 import { GUIColors } from "./DisplayMessage.js";
 import { GAME_TOB } from "./Game.js";
@@ -35,13 +39,9 @@ import {
 	DF_UNBREAKABLE,
 } from "./GUI/GameControlDefs.js";
 import { COLOR_TYPE } from "./GUI/TextArea.js";
-import { BitOp, GFFlags } from "./globals.js";
 import { EventFlags } from "./Interface.js";
-import { ieStrRef } from "./ie_types.js";
 import { JournalSection } from "./Journal.js";
-import { Point } from "./Region.js";
 import { IF } from "./Scriptable/Scriptable.js";
-import { STRING_FLAGS } from "./StringMgr.js";
 
 const DIALOG_MOVE_SPEED = 75; // DialogHandler.cpp:25
 const CS_DIALOG = 8; // Game.h:72

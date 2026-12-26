@@ -4,8 +4,10 @@
 // (LevelUp.py:638–639) do. MXSPLBRD has no row "1" (bards cast from level 2). The old wizard
 // branch read `GetValue(Level-1, i)` by index, the ReactivateBaseClass addressing
 // (LevelUp.py:572), so it handed a bard the next level's slots.
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { setupSpellSlots } from "../src/core/CharGen.js";
 import { IE_SPELL_TYPE_WIZARD } from "../src/core/Spellbook.js";
 import { Table } from "../src/core/Table.js";
@@ -54,13 +56,11 @@ test("the wizard slot table is read by row label, so a missing low row means no 
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition");
 
 test("a created BG2:EE bard gets MXSPLBRD's slots for its level", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/index.js");
 	const quiet = () => {};
 	const eng = await bootEngine({

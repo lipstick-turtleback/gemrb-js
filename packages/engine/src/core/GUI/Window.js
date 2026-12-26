@@ -4,18 +4,18 @@
 // Purpose: Window implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { DebugMode, inDebugMode } from "../Debug.js";
-import { distance } from "../Geometry.js";
-import { BitOp } from "../globals.js";
+import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { distance } from "@gemrb-js/formats/core/Geometry.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorBlack, ColorBlue, ColorRed, ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { getGame, hasCurrentArea } from "../Interface.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point, Region } from "../Region.js";
-import { ColorBlack, ColorBlue, ColorRed, ColorWhite } from "../RGBAColor.js";
-import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
 import { Control, INVALID_VALUE } from "./Control.js";
 import {
@@ -947,7 +947,7 @@ export class Window extends ScrollView {
 	 * port's dispatch convention passes `(viewLocalPoint, event)`
 	 * (`#dispatchMouse`, the signature `Slider`/`GameControl` use), while the
 	 * direct calls that build the event themselves — `View::OnTouchGesture`
-	 * (View.js:323) and the `!target && IsDraggable()` arm below (:689 ↔
+	 * (View.js:334) and the `!target && IsDraggable()` arm below (:689 ↔
 	 * Window.cpp:551–577) — pass the event alone. Reading `event ?? point` makes
 	 * both shapes see the event's delta and button states, which is what fixed
 	 * the frozen window drag once a motion landed on one of the window's own

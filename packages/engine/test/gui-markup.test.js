@@ -11,10 +11,10 @@ import {
 	parseColor,
 	TextArea,
 	TextAreaFlags,
-} from "@grb/engine";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
-import { BitOp } from "../src/core/globals.js";
-import { Region } from "../src/core/Region.js";
+} from "@gemrb-js/engine";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { typeSetStats } from "../src/GUIScripts/GUIRECCommon.js";
 
 /** A minimal TextContainer stand-in recording the parser's runs. */

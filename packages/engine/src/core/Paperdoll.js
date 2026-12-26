@@ -4,7 +4,7 @@
 // Purpose: Paperdoll body-palette assembly + BMP row-palette loader (palettes16).
 // Readiness: 100% (ported)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // --- Phase 2 (core-mirror-gemrb): moved from @grb/core formats/paperdoll.js ---
@@ -12,15 +12,15 @@
 // (GemRB home of the law); this module keeps the BMP row-palette loader (palettes16,
 // Interface.h LoadPalette) it consumes. Verified byte-identical to the former port.
 
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
 import { setupPaperdollColours } from "./CharAnimations.js";
-import { Palette } from "./Palette.js";
 
 // Paperdoll body-palette assembly for creatures whose avatars.2da PALETTE
 // column is "0" (BG2 creatures — e.g. Shadow Thief CHMB1, duergar CDMB1),
 // plus the BMP row-palette loader ("palettes16") it consumes.
 // Ported from GemRB core/CharAnimations.cpp:2930–2986 (SetupPaperdollColours)
 // and core/Interface.h:643–662 (LoadPalette<SIZE>) + Interface.h:400
-// (GetPalette16). Behavior law: docs/engine/mechanics/presentation/avatar-selection.md.
+// (GetPalette16). Behavior law: packages/engine-docs/mechanics/presentation/avatar-selection.md.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /**

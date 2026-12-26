@@ -13,16 +13,16 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { getPlatformFilesystem, setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 import { AUTODETECT_MODULES, resolveGuiScriptModule } from "../src/boot.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { View } from "../src/core/GUI/View.js";
 import { ModalShadow, WindowAction } from "../src/core/GUI/Window.js";
 import { setTimerClock, timerCount, updateTimers } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
-import { getPlatformFilesystem, setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { loadFileDict, resetAutodetectCommon } from "../src/GUIScripts/AutodetectCommon.js";
 import * as Iwd2LoadScreen from "../src/GUIScripts/iwd2/LoadScreen.js";
 import * as SharedLoadScreen from "../src/GUIScripts/LoadScreen.js";

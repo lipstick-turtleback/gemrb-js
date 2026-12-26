@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // W10-SVC-2 — the alternate (female) talk table was never opened. boot supplied only
-// `getStringFrom`, so `Interface.getString`'s ieStrRef.ALTREF branch (core/Interface.js:1707)
+// `getStringFrom`, so `Interface.getString`'s ieStrRef.ALTREF branch (core/Interface.js:1727)
 // was dead and every `strref & 0x0100000` resolved from the male TLK. The comment that
 // legitimised it ("BG2:EE ships a single dialog.tlk") is wrong for a localised SKU:
 // `lang/*/dialogf.tlk` exists in the shipped installs.
@@ -12,11 +12,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { buildTlk, memoryRandomAccess } from "@gemrb-js/formats/testing/fixtures";
 import { bootEngine, createTlkStringCache } from "../src/boot.js";
 import { getString as interfaceGetString } from "../src/core/Interface.js";
-import { ieStrRef } from "../src/core/ie_types.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { buildTlk, memoryRandomAccess } from "./helpers/fixtures.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 

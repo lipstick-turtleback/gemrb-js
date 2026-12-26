@@ -6,11 +6,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
-import { GFFlags } from "../src/core/globals.js";
-import { GA, IE } from "../src/includes/ie_stats.js";
 
 const handlers = Object.fromEntries(statTriggerLinks.map(([name, fn]) => [name, fn]));
 

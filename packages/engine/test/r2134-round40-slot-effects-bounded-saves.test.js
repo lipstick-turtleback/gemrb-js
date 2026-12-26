@@ -13,6 +13,7 @@
 // item re-applies its block, and — against the retail BG2:EE disc — that two save/load
 // cycles leave the queue and the saved ARE byte-size stable.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import {
 	mkdirSync,
@@ -26,16 +27,15 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { Effect } from "../src/core/Effect.js";
+import { Effect } from "@gemrb-js/formats/core/Effect.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { EffectQueue } from "../src/core/EffectQueue.js";
-import { Point } from "../src/core/Region.js";
 import { CREItem, Inventory, Item, SLOT_EFFECT } from "../src/index.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against the BG2:EE disc";
-const EE = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const EE = gameFolder("Baldur's Gate II Enhanced Edition");
 
 /** The three items the round-39 measurement named: 5 × op267 + 2 × op101, all TimingMode 1. */
 const BLOCK = [
@@ -262,8 +262,8 @@ function makeLogger(errors) {
 }
 
 async function bootEE(root, errors) {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(root),
@@ -293,8 +293,8 @@ function mephitCount(map) {
 /** The ARE inside the slot's BALDUR.sav — what a load restores, in bytes. */
 async function savedAreSize(root, slotName) {
 	const { readFileSync } = await import("node:fs");
-	const { parseSav } = await import("../src/plugins/SAVImporter/SAVImporter.js");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { parseSav } = await import("@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const dir = readdirSync(join(root, "save")).find((d) => d.endsWith(`-${slotName}`));
 	assert.ok(dir, `save folder of ${slotName}`);
 	const bytes = new Uint8Array(readFileSync(join(root, "save", dir, "BALDUR.sav")));

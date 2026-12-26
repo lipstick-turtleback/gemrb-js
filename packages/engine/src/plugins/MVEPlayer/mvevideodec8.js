@@ -4,7 +4,7 @@
 // Purpose: mvevideodec8 implementation for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of plugins/MVEPlayer/mvevideodec8.cpp (wave-13 S1-08). The
@@ -28,8 +28,8 @@
 // frame loop walks `(width >> 3) * (height >> 3)` blocks — all fixed by the
 // video-buffer segment (MVEPlayer.cpp:167–168), never by the stream contents.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { checkStream, GST_OWNER, GstMveCursor } from "./gstmvedemux.js";
 
 /** (guint8*) s->back_buf1 — see the header note about guint16* origins. */

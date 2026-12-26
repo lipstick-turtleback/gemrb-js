@@ -4,7 +4,7 @@ The operating procedure for every porting, bug-fix, audit and UI round. Read thi
 before starting a round; it condenses the non-negotiables in
 [AGENTS.md](../../../AGENTS.md), the pre-flight checklist in
 [lessons-learned.md](lessons-learned.md), the numeric law in
-[integer-law.md](../mechanics/runtime/integer-law.md) and the audit method in
+[integer-law.md](../../../packages/engine-docs/mechanics/runtime/integer-law.md) and the audit method in
 [parity-recheck-plan.md](../parity-recheck-plan.md). Where they overlap, those
 pages own the detail; this page owns the **order of work** and the **definition of
 done**.
@@ -167,7 +167,7 @@ input, entry point or observation.
   known deviation and why. One page per topic; no duplicated law for the same
   subsystem. If a law page supersedes an older passage, rewrite that passage now.
 - **Integer/numeric law:** update
-  [integer-law.md](../mechanics/runtime/integer-law.md) when types, storage,
+  [integer-law.md](../../../packages/engine-docs/mechanics/runtime/integer-law.md) when types, storage,
   casts or arithmetic rules change; keep the gate description truthful about what
   it does and does not catch.
 - **Audit report first (rule 20):** save the consolidated audit report under
@@ -187,8 +187,8 @@ input, entry point or observation.
 Run and read the output; do not claim a pass without it:
 
 ```sh
-# targeted first (under the guard), with --imports as in npm test
-npm run mem:guard -- --limit 4G --label round -- node --max-old-space-size=1024 --test --import ./scripts/test-env.mjs --import ./scripts/test-memory-probe.mjs --import ./scripts/test-assert-bounds.mjs <test-file>
+npm run test:files -- <test-file>     # targeted first, under the guard
+npm run test:changed     # the changed projects and all that use them
 
 npm test                 # full unit + real-data checks (rule 8)
 npm run check:fix && npm run check   # formatting + every static gate

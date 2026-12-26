@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Table } from "../src/core/Table.js";
 import {
 	getActorClassTitle,
@@ -17,7 +18,6 @@ import {
 	isNamelessOne,
 	namelessOneClass,
 } from "../src/GUIScripts/GUICommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const tables = {
 	Classes: new Table(

@@ -6,11 +6,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 import { dragItem, getCurrentStore } from "../src/core/Interface.js";
 import { ASI, SLOT } from "../src/core/Inventory.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, getMainLogLevel, setMainLogLevel } from "../src/core/Logging/Logging.js";
 import {
 	inventoryClosed,
 	mouseLeaveSlot,
@@ -56,7 +59,7 @@ function harness({ partySize = 6, inParty = 1, pileItem = null, drops = [] } = {
 			return ASI.SUCCESS;
 		},
 		inventory: {
-			// an empty pile is an *out-of-range* slot: `getContainerItem` (GUIScript.js:1196)
+			// an empty pile is an *out-of-range* slot: `getContainerItem` (GUIScript.js:1200)
 			// dereferences ci.ItemResRef unguarded, exactly as GemRB_GetContainerItem
 			// (GUIScript.cpp:6841–6844) does — upstream has no hole to model here.
 			getSlotCount: () => (pileItem ? 3 : 0),

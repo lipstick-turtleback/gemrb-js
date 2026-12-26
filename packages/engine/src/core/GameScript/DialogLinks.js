@@ -4,15 +4,15 @@
 // Purpose: BCS dialog initiation and dialog-state queries.
 // Readiness: 100% (ported)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { GA, IE } from "../../includes/ie_stats.js";
+import { BitOp, setBits } from "@gemrb-js/formats/core/globals.js";
+import { RESREF_SIZE } from "@gemrb-js/formats/core/ie_types.js";
+import { stringFromTLK } from "@gemrb-js/formats/core/Strings/StringConversion.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ScriptableType } from "../Core.js";
-import { BitOp, setBits } from "../globals.js";
-import { RESREF_SIZE } from "../ie_types.js";
 import { GD_CHECK } from "../Scriptable/Actor.js";
-import { stringFromTLK } from "../Strings/StringConversion.js";
 import { beginDialog, canSee } from "./GSUtils.js";
 import { AF_ALIVE, AF_BLOCKING, AF_DIALOG, AF_DIRECT, BD } from "./ScriptFlags.js";
 import { noAction } from "./ScriptLinks.js";

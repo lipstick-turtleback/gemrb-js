@@ -4,7 +4,7 @@
 // Purpose: CHUImporter implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Phase 2 (core-mirror-gemrb): the CHU byte decode now lives HERE, inside the
@@ -20,7 +20,23 @@
 // false), and ResRefs are upper-cased for lossless inspection (GemRB ReadResRef
 // preserves case). The error classes are shared core primitives, absorbed later.
 
-import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import {
+	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_MIDDLE,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { GEM_STREAM_START, StreamError } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { Button, ButtonFlags, ButtonImage } from "../../core/GUI/Button.js";
 import { GUIFactory } from "../../core/GUI/GUIFactory.js";
 import { labelFeature, registerScriptableControl } from "../../core/GUI/GUIScriptInterface.js";
@@ -30,23 +46,7 @@ import { ScrollBar } from "../../core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../../core/GUI/Slider.js";
 import { COLOR_TYPE, TextArea } from "../../core/GUI/TextArea.js";
 import { TextEdit, TextEditBG } from "../../core/GUI/TextEdit.js";
-import {
-	IE_FONT_ALIGN_BOTTOM,
-	IE_FONT_ALIGN_CENTER,
-	IE_FONT_ALIGN_LEFT,
-	IE_FONT_ALIGN_MIDDLE,
-	IE_FONT_ALIGN_RIGHT,
-	IE_FONT_ALIGN_TOP,
-} from "../../core/GUI/TextSystem/Font.js";
 import { WindowManager } from "../../core/GUI/WindowManager.js";
-import { BitOp, GFFlags } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Point, Region } from "../../core/Region.js";
-import { Color } from "../../core/RGBAColor.js";
-import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
-import { MemoryStream } from "../../core/Streams/MemoryStream.js";
-import { SClassID } from "../../includes/SClassID.js";
 
 export const CHU_HEADER_SIZE = 20;
 export const CHU_WINDOW_SIZE = 0x1c;

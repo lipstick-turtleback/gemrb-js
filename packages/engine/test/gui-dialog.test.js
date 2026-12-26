@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button, ButtonFlags } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Region } from "../src/core/Region.js";
 import {
 	CloseContinueWindow,
 	DialogEnded,

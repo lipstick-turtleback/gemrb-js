@@ -4,21 +4,21 @@
 // Purpose: InfoPoint implementation for world entities and their state.
 // Readiness: 99% (partial)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // InfoPoint.cpp / InfoPoint.h, mounted from the decoded ARE record.
 
-import { SClassID } from "../../includes/SClassID.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { GemPolygon } from "@gemrb-js/formats/core/Polygon.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { personalDistance, ScriptableType } from "../Core.js";
 import { ENP } from "../Game.js";
 import { TargetMode } from "../GUI/GameControlDefs.js";
-import { GFFlags } from "../globals.js";
-import { ieStrRef } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { GemPolygon } from "../Polygon.js";
-import { Point, Region } from "../Region.js";
 import { Highlightable } from "./Highlightable.js";
 import {
 	_TRAP_USEPOINT,

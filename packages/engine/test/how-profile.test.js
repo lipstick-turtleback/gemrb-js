@@ -19,6 +19,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
+import { extToType } from "@gemrb-js/formats/core/Resources/resource-types.js";
 import { loadGemRBINI } from "../src/boot.js";
 import { timeStructFrom2da } from "../src/core/Core.js";
 import {
@@ -26,7 +27,6 @@ import {
 	OVERRIDE_BY_TYPE,
 	UNHARDCODED_BY_TYPE,
 } from "../src/core/Resources/game-sources.js";
-import { extToType } from "../src/core/Resources/resource-types.js";
 import { OVERRIDE_HOW } from "../src/data/override/how.js";
 import { OVERRIDE_IWD } from "../src/data/override/iwd.js";
 import { UNHARDCODED_HOW } from "../src/data/unhardcoded/how.js";

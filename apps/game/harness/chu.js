@@ -24,10 +24,10 @@ import {
 	ViewFlags,
 	WindowFlags,
 	WindowManager,
-} from "@grb/engine";
-import { createSDLInput } from "@grb/platform-web/sdl-input";
-import { createSDLVideo } from "@grb/platform-web/sdl-video";
-import { redrawDebugGeometry } from "../log-console.js";
+} from "@gemrb-js/engine";
+import { createSDLVideo } from "@gemrb-js/host";
+import { createSDLInput } from "@gemrb-js/sdl/web";
+import { redrawDebugGeometry } from "../debug/log-console.js";
 import { mountGame, webCompression } from "./common.js";
 
 const params = new URLSearchParams(location.search);

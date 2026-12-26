@@ -34,13 +34,13 @@ import {
 } from "./check-spec-bare-cites.mjs";
 
 /**
- * A throwaway checkout under grb-tmp (rule 16): `{ "core/Map.cpp": ["one", "two"] }`. Port sources
+ * A throwaway checkout under _tmp_ (rule 16): `{ "core/Map.cpp": ["one", "two"] }`. Port sources
  * join the same index through `indexPort`, exactly as `buildIndex` merges them in the real tree —
  * `indexOracle` only ever sees the oracle's four extensions.
  */
 function fixture(files) {
-	mkdirSync("grb-tmp", { recursive: true });
-	const root = mkdtempSync(join("grb-tmp", "spec-bare-cites-"));
+	mkdirSync("_tmp_", { recursive: true });
+	const root = mkdtempSync(join("_tmp_", "spec-bare-cites-"));
 	for (const [rel, lines] of Object.entries(files)) {
 		const path = join(root, rel);
 		mkdirSync(dirname(path), { recursive: true });
@@ -441,7 +441,10 @@ test("the nearest name being a .js file is an advisory, never the verdict", () =
 test("a .js mention cannot evict the oracle file a following span was written against", () => {
 	const { index, cleanup } = fixture({
 		"core/Map.cpp": Array.from({ length: 4000 }, (_, i) => `oracle ${i}`),
-		"docs/tests/presentation/movies.test.js": Array.from({ length: 182 }, (_, i) => `t ${i}`),
+		"packages/engine-docs/test/presentation/movies.test.js": Array.from(
+			{ length: 182 },
+			(_, i) => `t ${i}`,
+		),
 	});
 	try {
 		// The wave-13 measurement: `map-rendering.md` and `movies.md` name their own test file in one
@@ -481,7 +484,7 @@ test("a named .js file that exists in no index is an advisory, not a missing-fil
 
 test("mentionKind separates the two halves of the pool by extension alone", () => {
 	assert.equal(mentionKind("AmbientMgr.js"), "port");
-	assert.equal(mentionKind("docs/tests/resources/cre-v1.test.js"), "port");
+	assert.equal(mentionKind("packages/engine-docs/test/resources/cre-v1.test.js"), "port");
 	assert.equal(mentionKind("check-spec-bare-cites.mjs"), "port");
 	assert.equal(mentionKind("Map.cpp"), "oracle");
 	assert.equal(mentionKind("Interface.h"), "oracle");

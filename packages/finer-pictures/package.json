@@ -1,0 +1,23 @@
+{
+	"name": "@gemrb-js/finer-pictures",
+	"version": "1.0.0",
+	"description": "Draws the art of windows, icons and figures larger and finer, with soft shadows and dark lines, over the engine's own drawing",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project finer-pictures --only"
+	},
+	"exports": {
+		".": "./src/index.js",
+		"./worker": "./src/making/scale-worker.js"
+	},
+	"dependencies": {
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/sdl": "*",
+		"@gemrb-js/shadow-finder": "*",
+		"@gemrb-js/upscalers": "*"
+	},
+	"devDependencies": {
+		"@gemrb-js/test-kit": "*"
+	}
+}

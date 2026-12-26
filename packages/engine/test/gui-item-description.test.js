@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BitOp } from "../src/core/globals.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	closeCurrentStore,
 	EventFlags,
@@ -26,7 +29,6 @@ import {
 	openItemInfoWindow,
 } from "../src/GUIScripts/InventoryCommon.js";
 import { cannotLearnSlotSpell, hasSpell, learnFromScroll } from "../src/GUIScripts/Spellbook.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const LEARN_OPCODE = 147;
 
@@ -665,12 +667,10 @@ for (const [install, flag] of [
 		skip: process.env[flag] !== "1",
 	}, async (t) => {
 		const { bootEngine } = await import("../src/boot.js");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { quiet } = await import("./helpers/boot-item-arena.js");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const eng = await bootEngine({
 			filesystem: new NodeFilesystem(path),
 			compression: nodeCompression,

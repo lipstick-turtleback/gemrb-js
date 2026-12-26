@@ -17,9 +17,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { AutoresizeFlags, View } from "../src/core/GUI/View.js";
-import { Point, Region } from "../src/core/Region.js";
 
 /** A view that records the two frame hooks, cleaned of constructor dirt. */
 function makeView(w = 100, h = 50) {

@@ -16,12 +16,12 @@
 // `svc` seams: loadWindow, getString, getVar, setVar, setToken, getSaveGames, loadGame,
 // enterGame, deleteSaveGame, gs (the GUI-script interface the var bindings need).
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { ModalShadow, WindowFlags } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
 import { portraitsPerRow } from "../GameCheck.js";
 import { setSaveDir } from "../GUICommon.js";

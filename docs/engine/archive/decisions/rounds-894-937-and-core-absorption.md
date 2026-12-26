@@ -1150,7 +1150,7 @@ ResetState (8), EquipBestWeapon (6), Projectile.GetTarget/ProcessEffects (5),
 UpdateShieldAnimation/SetupQuickSlot/TryUsingMagicDevice (3), WeaponDamageBonus /
 AddWeaponEffects / CreateIteration (2), Map.InitActors / ProcessKillXP /
 SetEffectsCopy (1). Level-loading mechanics are already specified in
-[`mechanics/world/area-activation.md`](../../mechanics/world/area-activation.md) (boot order, per-tick
+[`mechanics/world/area-activation.md`](../../../../packages/engine-docs/mechanics/world/area-activation.md) (boot order, per-tick
 script gate, stagger, activation table, dialog freeze, persistent NPCs) +
 area-placement.md / area-spawns.md / savegame.md.
 
@@ -1317,7 +1317,7 @@ matches upstream despite the bbox entry fallback (`AREImporter.cpp:615–635`).
 
 The opening dungeon now plays through its authored exits. The travel law is
 ported end to end and documented in
-[area-boot-sequence.md](../../mechanics/world/area-activation.md) § "Area travel":
+[area-boot-sequence.md](../../../../packages/engine-docs/mechanics/world/area-activation.md) § "Area travel":
 
 - **Click gate.** ST_TRAVEL regions fire only after the player clicks the exit:
   `GameControl::PerformSelectedAction` calls `Actor::UseExit(exitID)` on each

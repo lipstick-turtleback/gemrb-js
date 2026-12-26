@@ -5,7 +5,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ieStrRef } from "../src/core/ie_types.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
 import { AreaMap, Point, TileMap } from "../src/index.js";
 
 test("r1457 AddMapNote with literal text allocates a dynamic strref via updateString (Map.cpp:149–153)", () => {

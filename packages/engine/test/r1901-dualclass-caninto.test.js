@@ -7,9 +7,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { canDualIntoClass } from "../src/GUIScripts/DualClass.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /** A 2DA stand-in answering both name and index lookups. */
 function twoDa({ rowCount = 3, rows = {} } = {}) {

@@ -3,14 +3,14 @@
 // test covers them: RESTDEAD-1, FADETIME-1, LIVING-1, MYSELF-1, GEARCOLOR-1, SHIELDRING-1.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { CharAnimations, PaletteType } from "../src/core/CharAnimations.js";
 import { Game, RestChecks } from "../src/core/Game.js";
 import { SpecialSpell } from "../src/core/GameData.js";
 import { objectLinks } from "../src/core/GameScript/ScriptLinks.js";
 import { GlobalTimer } from "../src/core/GlobalTimer.js";
 import { CREItem, Inventory, SLOT_EFFECT } from "../src/core/Inventory.js";
-import { Region } from "../src/core/Region.js";
-import { GA, IE } from "../src/includes/ie_stats.js";
 
 /** A party member; `book` maps spells to the copies that are left. */
 function member(name, { hp = 20, max = 20, dead = false, book = {} } = {}) {

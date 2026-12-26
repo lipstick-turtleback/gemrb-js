@@ -4,23 +4,28 @@
 // Purpose: Door implementation for world entities and their state.
 // Readiness: 99% (partial)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Door.cpp / Door.h — open/close/lock state, secret doors, and the lock picks.
 // Tile-overlay rendering and wall-polygon impeded blocks are host-side seams.
 
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import {
+	Point,
+	Region,
+	SEARCHMAP_TILE_HEIGHT,
+	SEARCHMAP_TILE_WIDTH,
+} from "@gemrb-js/formats/core/Region.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
-import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
-import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
 import { distance } from "../Core.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
-import { GFFlags } from "../globals.js";
-import { ieStrRef } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point, Region, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
 import { PATH_MAP_FLAGS } from "./../Searchmap.js";
 import { DNJ } from "./Actor.js";
 import { Highlightable, playFoundSecret } from "./Highlightable.js";
@@ -89,7 +94,7 @@ export class DoorTrigger {
 export class Door extends Highlightable {
 	/** Door (Door.cpp:52–55) — ST_DOOR Highlightable with overlay + trigger. — verified, unit-tested (door-verify.test.js). */
 	constructor(services = {}, overlay = null, trigger = null) {
-		super(4, services); // ST_DOOR (Core.js:41)
+		super(4, services); // ST_DOOR (Core.js:44)
 		this.LinkedInfo = "";
 		this.ID = "";
 		this.overlay = overlay;

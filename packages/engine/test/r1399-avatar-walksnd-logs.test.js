@@ -10,15 +10,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { findAvatarRow, parseAvatarTables } from "../src/core/Avatars.js";
-import { IE_ANI, MAX_ANIMS } from "../src/core/CharAnimations.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { findAvatarRow, parseAvatarTables } from "../src/core/Avatars.js";
+import { IE_ANI, MAX_ANIMS } from "../src/core/CharAnimations.js";
 
 function capture(fn) {
 	const lines = [];

@@ -4,34 +4,90 @@
 // Purpose: Interface implementation for core engine behavior.
 // Readiness: 99% (partial)
 // Priority: wave 5
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { IE_CURSOR } from "../includes/ie_cursors.js";
-import { GA, IE } from "../includes/ie_stats.js";
-import { SClassID } from "../includes/SClassID.js";
-import { HCStrings } from "../includes/strrefs.js";
-import { putArea } from "../plugins/AREImporter/AREImporter.js";
+import {
+	ANI_DEFAULT_FRAMERATE,
+	setAnimationClock,
+	setAnimationFreezeProbe,
+} from "@gemrb-js/formats/core/Animation.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { GEM_ERROR, GEM_OK } from "@gemrb-js/formats/core/errors.js";
+import {
+	BitOp,
+	clearFeature,
+	GFFlags,
+	hasFeature,
+	setFeature,
+	setGameFeatures,
+	strtounsigned,
+} from "@gemrb-js/formats/core/globals.js";
+import { IE_ITEM } from "@gemrb-js/formats/core/Item.js";
+import {
+	ieStrRef,
+	makeVariable,
+	RESREF_SIZE,
+	resRefEquals,
+} from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { LOG_LEVEL } from "@gemrb-js/formats/core/Logging/MainLogger.js";
+import { reduceToHalf } from "@gemrb-js/formats/core/Orientation.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import {
+	RM_REPLACE_SAME_SOURCE,
+	RM_SILENT,
+	RM_USE_EMPTY_SOURCE,
+} from "@gemrb-js/formats/core/ResourceManager.js";
+import { typeExt } from "@gemrb-js/formats/core/ResourceSource.js";
+import { Color, ColorBlack, ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
+import { roll as coreRoll, RAND, roll as rollRNG } from "@gemrb-js/formats/core/RNG.js";
+import { StreamError } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import {
+	CacheFileStream,
+	CachePath,
+	cacheDirectory,
+} from "@gemrb-js/formats/core/Streams/FileCache.js";
+import { FileStream } from "@gemrb-js/formats/core/Streams/FileStream.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { stringToUpper } from "@gemrb-js/formats/core/Strings/String.js";
+import {
+	EncodingStruct,
+	mbStringFromString,
+} from "@gemrb-js/formats/core/Strings/StringConversion.js";
+import { CaselessMap } from "@gemrb-js/formats/core/Strings/StringMap.js";
+import { ExtFilter, OrPredicate } from "@gemrb-js/formats/core/System/FileFilters.js";
+import {
+	DirectoryIterator,
+	dirExists,
+	pathJoin,
+	pathJoinExt,
+	writeFileSync,
+} from "@gemrb-js/formats/core/System/VFS.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import {
 	CachedDirectoryImporter,
 	CachePathImporter,
 	DirectoryImporter,
 	StaticDirectoryImporter,
-} from "../plugins/DirectoryImporter/DirectoryImporter.js";
+} from "@gemrb-js/formats/plugins/DirectoryImporter/DirectoryImporter.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
+import { IniFile, parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
+import { KEYImporter } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
+import { setPvrzPageSource } from "@gemrb-js/formats/plugins/PVRZImporter/PVRZImporter.js";
+import { addToSaveGame, createArchive } from "@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js";
+import { putWorldMap } from "@gemrb-js/formats/plugins/WMPImporter/WMPImporter.js";
+import { IE_CURSOR } from "../includes/ie_cursors.js";
+import { HCStrings } from "../includes/strrefs.js";
+import { putArea } from "../plugins/AREImporter/AREImporter.js";
 import { gamStoredFileSize, putGame } from "../plugins/GAMImporter/GAMImporter.js";
-import { parseIds } from "../plugins/IDSImporter/IDSImporter.js";
-import { IniFile, parseIni } from "../plugins/INIImporter/INIImporter.js";
-import { KEYImporter } from "../plugins/KEYImporter/KEYImporter.js";
 import { NullSource } from "../plugins/NullSource/NullSource.js";
-import { setPvrzPageSource } from "../plugins/PVRZImporter/PVRZImporter.js";
-import { addToSaveGame, createArchive } from "../plugins/SAVImporter/SAVImporter.js";
-import { putWorldMap } from "../plugins/WMPImporter/WMPImporter.js";
-import { ANI_DEFAULT_FRAMERATE, setAnimationClock, setAnimationFreezeProbe } from "./Animation.js";
 import { ScriptableType } from "./Core.js";
 import { FT, GUIColors, isInvalidStrRef } from "./DisplayMessage.js";
-import { FX_DURATION } from "./Effect.js";
 import { FX_RESULT } from "./EffectQueue.js";
-import { GEM_ERROR, GEM_OK } from "./errors.js";
 import { SELECT_REPLACE } from "./Game.js"; // Game.h constant; runtime-only use (cycle-safe)
 import { Control, ControlType, INVALID_VALUE } from "./GUI/Control.js";
 import { EventMgr, EventType, GEM_MOD } from "./GUI/EventMgr.js"; // Interface.cpp:322–323 statics
@@ -50,15 +106,6 @@ import { Tooltip } from "./GUI/Tooltip.js";
 import { DragOp, ViewFlags } from "./GUI/View.js";
 import { WindowFlags } from "./GUI/Window.js";
 import { CursorFeedback, WindowManager } from "./GUI/WindowManager.js";
-import {
-	BitOp,
-	clearFeature,
-	GFFlags,
-	hasFeature,
-	setFeature,
-	setGameFeatures,
-	strtounsigned,
-} from "./globals.js";
 import { GEMRB_STRING } from "./InterfaceConfig.js";
 import {
 	IE_INV_ITEM,
@@ -67,39 +114,12 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 } from "./Inventory.js";
-import { IE_ITEM } from "./Item.js";
-import { ieStrRef, makeVariable, RESREF_SIZE, resRefEquals } from "./ie_types.js";
 import { KEY_SETTING } from "./KeyMap.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { LOG_LEVEL } from "./Logging/MainLogger.js";
 import { SubtitleSet } from "./MoviePlayer.js";
-import { reduceToHalf } from "./Orientation.js";
-import { PluginMgr } from "./PluginMgr.js";
-import { Point, Region } from "./Region.js";
-import { RM_REPLACE_SAME_SOURCE, RM_SILENT, RM_USE_EMPTY_SOURCE } from "./ResourceManager.js";
-import { typeExt } from "./ResourceSource.js";
-import { Color, ColorBlack, ColorWhite } from "./RGBAColor.js";
-import { roll as coreRoll, RAND, roll as rollRNG } from "./RNG.js";
 import { CFGCache, Verbal } from "./Scriptable/Actor.js";
 import { SCR, Scriptable, TRIGGER, TriggerEntry } from "./Scriptable/Scriptable.js";
 import { ScriptEngine } from "./ScriptEngine.js";
 import { Spellbook } from "./Spellbook.js";
-import { StreamError } from "./Streams/DataStream.js";
-import { CacheFileStream, CachePath, cacheDirectory } from "./Streams/FileCache.js";
-import { FileStream } from "./Streams/FileStream.js";
-import { STRING_FLAGS } from "./StringMgr.js";
-import { stringToUpper } from "./Strings/String.js";
-import { EncodingStruct, mbStringFromString } from "./Strings/StringConversion.js";
-import { CaselessMap } from "./Strings/StringMap.js";
-import { ExtFilter, OrPredicate } from "./System/FileFilters.js";
-import {
-	DirectoryIterator,
-	dirExists,
-	pathJoin,
-	pathJoinExt,
-	writeFileSync,
-} from "./System/VFS.js";
 import { Timer } from "./Timer.js";
 import { setVideoDriver, VideoDriver } from "./Video/Video.js";
 import { GAMVersion } from "./versions.js";
@@ -437,7 +457,7 @@ export function readEngineName(text) {
  * `config.GameProfile`, which `getResourceDirectory(..., profile=true)` later reads
  * (Interface.cpp:2273).
  *
- * @param {import("./ResourceManager.js").ResourceManager} rm
+ * @param {import("@gemrb-js/formats/core/ResourceManager.js").ResourceManager} rm
  * @param {import("./InterfaceConfig.js").CoreSettings} config
  * @param {boolean} home home/profile arm (Interface.cpp:216–253) vs the game arm (Interface.cpp:255–282)
  * @param {{ userProfilePath?: string, engineLuaText?: ?string, dirExists?: (p: string) => boolean, makeDirectory?: (p: string) => boolean }} [deps]
@@ -1530,7 +1550,7 @@ export function setMasterScript(
 /**
  * WriteWorldMap (Interface.cpp:3847–3884) — the live world map as WorldMapName[0].wmp
  * (and WorldMapName[1].wmp when it is not single) in folder.
- * @param {{ worldmap: import("./WorldMap.js").WorldMapArray, worldMapName: string[], log?: Function }} services
+ * @param {{ worldmap: import("@gemrb-js/formats/core/WorldMap.js").WorldMapArray, worldMapName: string[], log?: Function }} services
  * @returns {number} 0 on success, -1 on failure
  */
 export function writeWorldMap(folder, services) {
@@ -1583,7 +1603,7 @@ export function writeWorldMap(folder, services) {
  * input stays readable even if its slot is overwritten.
  * @param {{ gameNameResRef: string, compression: { deflateSync: Function },
  *   runningSave?: { names: string[], getBytesSync: Function } | null,
- *   saveGameAREExtractor?: import("./SaveGameAREExtractor.js").SaveGameAREExtractor,
+ *   saveGameAREExtractor?: import("@gemrb-js/formats/core/SaveGameAREExtractor.js").SaveGameAREExtractor,
  *   serializeAux?: () => {name: string, bytes: Uint8Array}[],
  *   savedExtension: (name: string) => number, log?: Function }} services
  */
@@ -1797,7 +1817,7 @@ function configText(whitelist, dictionary) {
 			// upstream `vars` is `variables_t = StringMap<int32_t>` (InterfaceConfig.h:35), so
 			// `*vars.Get(key)` is always an int32_t printed as a decimal (Interface.cpp:2412–2414).
 			// The port's dictionary is untyped, so it is coerced on write the way the GUI bindings
-			// already do (boot.js:6483/7296 `Number(value) | 0`): a string value stores 0, a float
+			// already do (boot.js:6508/7296 `Number(value) | 0`): a string value stores 0, a float
 			// truncates, and an out-of-range number wraps like C++'s int cast rather than throwing
 			// (W19-S1-10).
 			const stored = Number(dictionary.get(key)) | 0;
@@ -2681,7 +2701,7 @@ export function getScrollFrameMs() {
 
 /**
  * Build GameData's search path like Interface::Interface (Interface.cpp:328–401).
- * @param {import("./ResourceManager.js").ResourceManager} rm
+ * @param {import("@gemrb-js/formats/core/ResourceManager.js").ResourceManager} rm
  * @param {import("./InterfaceConfig.js").CoreSettings} config
  * @param {{ gemrbOverride?: Record<string, any>, sharedOverride?: Record<string, any>, unhardcoded?: Record<string, any>, sharedUnhardcoded?: Record<string, any>, userProfilePath?: string, log?: Function }} vendored
  * @returns {boolean} false when chitin.key could not be loaded (upstream throws)
@@ -2766,7 +2786,7 @@ export function initializeSearchPath(rm, config, vendored = {}) {
  * `chitin.key` is missing (upstream throws, Interface.cpp:381–386) and a keyless harness boot
  * still needs the engine's own tables — `createGameSources` re-mounts them there (r1693
  * W10-SVC-27).
- * @param {import("./ResourceManager.js").ResourceManager} rm
+ * @param {import("@gemrb-js/formats/core/ResourceManager.js").ResourceManager} rm
  * @param {string} gameType core->config.GameType
  * @param {{ unhardcoded?: Record<string, any>, sharedUnhardcoded?: Record<string, any> }} [vendored]
  */
@@ -2792,7 +2812,7 @@ export function mountUnhardcoded(rm, gameType, vendored = {}) {
  * (Interface.cpp:418–422): swap the two null placeholders for the detected type's own sets, in
  * place, so their priority does not change. A type with no vendored set keeps the placeholder,
  * as upstream does when the directory cannot be opened (ResourceManager.cpp:75–78).
- * @param {import("./ResourceManager.js").ResourceManager} rm
+ * @param {import("@gemrb-js/formats/core/ResourceManager.js").ResourceManager} rm
  * @param {string} gameType the detected type
  * @param {{ gemrbOverride?: Record<string, any>, unhardcoded?: Record<string, any> }} [vendored]
  */
@@ -3746,7 +3766,7 @@ export function canMoveItem(item, svc = {}) {
  * because `new Control()` here would need GUI/Control.js at module-evaluation time
  * across the Interface.js ↔ GUI/Control.js cycle (Control.js imports this module for
  * Interface::SetTimer) — the same reason Scriptable.js keeps such cross-module pieces
- * local (Scriptable.js:205).
+ * local (Scriptable.js:210).
  */
 let itemDragDummy = null;
 function getItemDragDummy() {
@@ -5044,7 +5064,7 @@ export function mainLoopFrame(opts = {}) {
 
 	const time = opts.getMilliseconds?.() ?? Date.now(); // :1053
 	clock.now = time; // Main's `time` for the next iteration
-	const ticksPerSec = opts.time?.ticksPerSec ?? 15; // Time.ticksPerSec (Core.js:225)
+	const ticksPerSec = opts.time?.ticksPerSec ?? 15; // Time.ticksPerSec (Core.js:203)
 	const oneTick = Math.trunc(1000 / ticksPerSec); // :1055
 	const doGameStateUpdate = time - (opts.lastGameUpdate ?? 0) >= oneTick;
 	if (doGameStateUpdate) {

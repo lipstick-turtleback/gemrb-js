@@ -24,11 +24,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Effect } from "@gemrb-js/formats/core/Effect.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
-import { Effect } from "../src/core/Effect.js";
 import { DSF } from "../src/core/GameScript/ScriptFlags.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 
 const desc = (name, ctx = {}) => buildFxOpcodes(ctx).find((d) => d.name === name);
@@ -90,11 +91,9 @@ const skipEE =
 test("a booted engine puts FloatText into the actor's overhead queue", {
 	skip: skipEE,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const GAME = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -126,9 +125,9 @@ test("a booted engine puts FloatText into the actor's overhead queue", {
 test("a booted engine shows a DisplayString effect (flags 0 used to hide it entirely)", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const GAME = gameFolder("bg2-demo/game/");
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

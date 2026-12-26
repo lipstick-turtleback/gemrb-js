@@ -5,7 +5,7 @@
 // scratch rects instead of ~8 temporaries per SDL_RenderCopy. The vertices that reach
 // the buffer, and the state each draw runs under, must be what the old three-buffer
 // path produced.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSDL } from "../src/index.js";

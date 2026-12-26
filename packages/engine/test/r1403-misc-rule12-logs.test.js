@@ -9,17 +9,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AreaAnimation } from "../src/core/AreaAnimation.js";
-import { Game } from "../src/core/Game.js";
-import { Item } from "../src/core/Item.js";
-import { KeyMap } from "../src/core/KeyMap.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { Item } from "@gemrb-js/formats/core/Item.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { AreaAnimation } from "../src/core/AreaAnimation.js";
+import { Game } from "../src/core/Game.js";
+import { KeyMap } from "../src/core/KeyMap.js";
 import { Table } from "../src/index.js";
 
 function capture(fn) {

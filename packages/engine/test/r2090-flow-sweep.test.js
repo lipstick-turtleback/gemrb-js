@@ -10,9 +10,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { saveBaseName } from "../src/boot.js";
 import { AreaMap } from "../src/core/Map.js";
-import { Point } from "../src/core/Region.js";
 import { IE_CONTAINER_PILE } from "../src/core/Scriptable/Container.js";
 import { Store, StoreType } from "../src/core/Store.js";
 import { StoreSession, storeFromRecord } from "../src/core/StoreSession.js";

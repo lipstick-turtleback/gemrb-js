@@ -9,7 +9,7 @@
  * @module core/AnimationFile
  */
 
-import { parseIni } from "../plugins/INIImporter/INIImporter.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
 
 const SLOTS = Object.freeze([
 	"attack",

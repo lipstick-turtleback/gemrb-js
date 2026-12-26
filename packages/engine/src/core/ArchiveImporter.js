@@ -4,7 +4,7 @@
 // Purpose: ArchiveImporter declarations for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/ArchiveImporter.h (round 379, wave 8).
@@ -12,7 +12,7 @@
 // Abstract archive plugin (the BIF/SAV/CBF importers fulfill it). Save-game
 // decompression rides a SaveGameAREExtractor for the retained ARE entries.
 
-import { Plugin } from "./Plugin.js";
+import { Plugin } from "@gemrb-js/formats/core/Plugin.js";
 
 /** ArchiveImporter (ArchiveImporter.h:15–22). */
 export class ArchiveImporter extends Plugin {

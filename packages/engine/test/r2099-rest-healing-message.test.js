@@ -12,8 +12,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
 import { DisplayMessage, STRREF_INVALID } from "../src/core/DisplayMessage.js";
-import { ColorBlack } from "../src/core/RGBAColor.js";
 import { Game, HCStrings, IE, RestChecks } from "../src/index.js";
 
 /** A real DisplayMessage whose string table answers `refs` (row → TLK ref). */

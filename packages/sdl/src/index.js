@@ -1,4 +1,4 @@
-// @grb/sdl — the SDL2 API subset GemRB's plugins/SDLVideo calls, in JavaScript, so the
+// @gemrb-js/sdl — the SDL2 API subset GemRB's plugins/SDLVideo calls, in JavaScript, so the
 // driver ports 1:1 into packages/engine/src/plugins/SDLVideo: the engine is handed one
 // `SDL` namespace object (createSDL) the same way GemRB links libSDL2, and calls
 // SDL_CreateTexture / SDL_RenderCopyEx / SDL_ComposeCustomBlendMode … verbatim.
@@ -14,7 +14,7 @@
 //   SDL_ResetKeyboard, SDL_windowevents.c SDL_SendWindowEvent, SDL_touch.c), so the
 //   SDL-side bookkeeping (relative motion, click counts, key state, focus dedupe) lives
 //   here and the host adapter only translates its events (audit SWA-3…SWA-6).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 import { createSoftwareBackend } from "./render/software.js";
 import * as audio from "./SDL_audio.js";

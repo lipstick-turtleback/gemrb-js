@@ -8,23 +8,23 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DebugMode, getDebugModes, setDebugMode } from "../src/core/Debug.js";
-import { Button, ButtonState } from "../src/core/GUI/Button.js";
-import { Control, ControlAction, ControlDragOp } from "../src/core/GUI/Control.js";
-import { EventType, GEM_MB } from "../src/core/GUI/EventMgr.js";
-import { DragOp, View } from "../src/core/GUI/View.js";
-import { Window } from "../src/core/GUI/Window.js";
-import { BitOp } from "../src/core/globals.js";
-import { setTimerClock, updateTimers } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { DebugMode, getDebugModes, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Point, Region } from "../src/core/Region.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
+import { Control, ControlAction, ControlDragOp } from "../src/core/GUI/Control.js";
+import { EventType, GEM_MB } from "../src/core/GUI/EventMgr.js";
+import { DragOp, View } from "../src/core/GUI/View.js";
+import { Window } from "../src/core/GUI/Window.js";
+import { setTimerClock, updateTimers } from "../src/core/Interface.js";
 import { IE_CURSOR } from "../src/includes/ie_cursors.js";
 
 // Engine refusals reach the faithful Log() pipeline (Logging.js), rule 12.

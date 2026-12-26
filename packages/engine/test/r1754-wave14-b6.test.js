@@ -14,17 +14,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { sliceStream } from "@gemrb-js/formats/core/Streams/SlicedStream.js";
 import { findPath, getSearchState } from "../src/core/PathFinder.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
-import { sliceStream } from "../src/core/Streams/SlicedStream.js";
 import { Point, SEARCHMAP_TILE_DIAGONAL, SearchmapPoint, Size } from "../src/index.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 import { buildIwdOpcodes } from "../src/plugins/IWDOpcodes/IWDOpcodes.js";

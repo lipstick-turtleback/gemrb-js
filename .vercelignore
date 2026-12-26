@@ -1,7 +1,8 @@
 _blobs_
 _refs_
-_original_game_screenshots_
-_engine_gallery_
-_gameplay_videos_
+gallery
+_tmp_
 grb-tmp
 docs
+tests
+training

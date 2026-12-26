@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GUIREC.py:328–381, LUCommon.py:123–142 — dual-class experience and thresholds.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { bootEngine } from "@grb/engine";
+import { bootEngine } from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { quiet } from "./helpers/boot-item-arena.js";
 
 for (const install of [
@@ -14,17 +16,15 @@ for (const install of [
 	"Baldur's Gate Enhanced Edition",
 	"Icewind Dale Enhanced Edition",
 ]) {
-	const path = decodeURIComponent(
-		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-	);
+	const path = gameFolder(`${install}/`);
 	const classic = install === "bg2-demo/game";
 	test(`Dual-class XP and progression in ${install}`, {
 		skip:
 			process.env[classic ? "GRB_TEST_DATA" : "GRB_TEST_EE"] !== "1" ||
 			!existsSync(path + "chitin.key"),
 	}, async (t) => {
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		resetCommonTables();
 		t.after(resetCommonTables);
 		const eng = await bootEngine({

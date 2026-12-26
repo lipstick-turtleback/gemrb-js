@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // LevelUp.py:471–483, GUIScript.cpp:250–256, Actor.cpp:10468–10532,2890–2894.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } from "@grb/engine";
+import {
+	bootEngine,
+	createWindowFromChu,
+	extToType,
+	parseChu,
+	WindowManager,
+} from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { getNextLevelExp } from "../src/core/CharGen.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { quiet } from "./helpers/boot-item-arena.js";
 
 for (const install of [
@@ -17,17 +25,15 @@ for (const install of [
 	"Baldur's Gate Enhanced Edition",
 	"Icewind Dale Enhanced Edition",
 ]) {
-	const path = decodeURIComponent(
-		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-	);
+	const path = gameFolder(`${install}/`);
 	const classic = install === "bg2-demo/game";
 	test(`Derived stats after level-up in ${install}`, {
 		skip:
 			process.env[classic ? "GRB_TEST_DATA" : "GRB_TEST_EE"] !== "1" ||
 			!existsSync(path + "chitin.key"),
 	}, async (t) => {
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		resetCommonTables();
 		t.after(resetCommonTables);
 		const eng = await bootEngine({

@@ -107,10 +107,11 @@ function tree(docs = {}) {
 	write("packages/engine/src/core/Port.js", PORT_JS);
 	write("_refs_/gemrb-master/gemrb/core/Cut.cpp", CUT_CPP);
 	write("_refs_/gemrb-master/gemrb/GUIScripts/Cut.py", CUT_PY);
-	for (const [name, text] of Object.entries(docs)) write(`docs/engine/mechanics/${name}`, text);
+	for (const [name, text] of Object.entries(docs))
+		write(`packages/engine-docs/mechanics/${name}`, text);
 	return {
 		root,
-		dirs: [join(root, "docs/engine/mechanics")],
+		dirs: [join(root, "packages/engine-docs/mechanics")],
 		index: indexOracle(join(root, "_refs_/gemrb-master/gemrb")),
 		portIndex: indexPort([{ label: "the port", root: join(root, "packages") }]),
 		cleanup: () => rmSync(root, { recursive: true, force: true }),
@@ -402,5 +403,5 @@ test("the history ratchet fails only above the allowance, and names both numbers
 	assert.match(over[0], /has 4 bad edge\(s\), above its ratchet of 3/u);
 	assert.match(over[0], /a history file may not get worse/u);
 	// A file the ratchet does not name is never judged here: it belongs to the ceiling law.
-	assert.deepEqual(ratchetErrors([{ file: "docs/engine/mechanics/x.md" }], ratchet), []);
+	assert.deepEqual(ratchetErrors([{ file: "packages/engine-docs/mechanics/x.md" }], ratchet), []);
 });

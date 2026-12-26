@@ -2,9 +2,9 @@
 // Ground targeting and inventory lookup on the classic BG2 demo.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Point } from "@grb/engine";
+import { Point } from "@gemrb-js/engine";
+import { getOrient } from "@gemrb-js/formats/core/Orientation.js";
 import { TargetMode } from "../src/core/GUI/GameControl.js";
-import { getOrient } from "../src/core/Orientation.js";
 import { bootItemArena, ENABLED } from "./helpers/boot-item-arena.js";
 
 test("ground item use compiles the action and fires a charged projectile at the clicked point", {

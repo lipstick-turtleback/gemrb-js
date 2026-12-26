@@ -4,11 +4,11 @@
 // Purpose: var.var variable-file decode.
 // Readiness: 100% (ported)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // --- Phase 2 (core-mirror-gemrb): folded into the engine from @grb/core ---
-import { BinaryFormatError } from "./errors.js";
+import { BinaryFormatError } from "@gemrb-js/formats/core/errors.js";
 
 /**
  * VAR (script variable definitions) parser — a flat sequence of 44-byte records

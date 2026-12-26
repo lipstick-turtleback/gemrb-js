@@ -5,11 +5,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { GameControl, ScreenFlags } from "../src/core/GUI/GameControl.js";
 import { CursorFeedback } from "../src/core/GUI/WindowManager.js";
 import { getConfig, hasFeedback, setConfig, setFeedbackLevel } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 import { updateActorConfig } from "../src/core/Scriptable/Actor.js";
 
 test("HasFeedback gates on the FeedbackLevel bitfield (:3040–3043)", () => {

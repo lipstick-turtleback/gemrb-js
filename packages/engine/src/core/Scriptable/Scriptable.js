@@ -3,7 +3,7 @@
 // Purpose: Common world-object state, action queues, triggers, and script ticks.
 // Readiness: 99% (partial)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Scriptable/Scriptable.h + the state/accessor/
@@ -18,14 +18,34 @@
 // policy and game-control queries arrive through engine services.
 // Host reads (HasFeature, GameTime, trigger flags, area lookup) injected.
 
-import { GA, IE } from "../../includes/ie_stats.js";
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { DebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import {
+	hasFeature as coreHasFeature,
+	GFFlags,
+	setBits,
+	strtosigned,
+} from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef, ieVarsMap, makeVariable } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { error, log, logData } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
+import {
+	defaultQueue,
+	getSpellDistance,
+	IE_SPL,
+	resolveSpellNumber,
+	SPL_FLAGS,
+	spellResourceExists,
+} from "@gemrb-js/formats/core/Spell.js";
+import { explode } from "@gemrb-js/formats/core/Strings/String.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
-import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
 import { ScriptableType } from "../Core.js";
-import { DebugMode } from "../Debug.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
-import { FX_TARGET } from "../Effect.js";
 import { SpecialSpell } from "../GameData.js";
 import { scriptDebugLog } from "../GameScript/ScriptDebugLog.js";
 import {
@@ -37,22 +57,7 @@ import {
 	MAX_TRIGGERS,
 } from "../GameScript/ScriptFlags.js";
 import { DF_POSTPONE_SCRIPTS } from "../GUI/GameControlDefs.js";
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
-import { hasFeature as coreHasFeature, GFFlags, setBits, strtosigned } from "../globals.js";
-import { ieStrRef, ieVarsMap, makeVariable } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { error, log, logData } from "../Logging/Logging.js";
-import { Point, Region, SearchmapPoint } from "../Region.js";
 import { memoSvc } from "../ServiceCache.js";
-import {
-	defaultQueue,
-	getSpellDistance,
-	IE_SPL,
-	resolveSpellNumber,
-	SPL_FLAGS,
-	spellResourceExists,
-} from "../Spell.js";
-import { explode } from "../Strings/String.js";
 import { OverHeadText } from "./OverHeadText.js";
 import { Favourite } from "./PCStatStruct.js";
 
@@ -374,8 +379,8 @@ export class Scriptable {
 				if (time === undefined) {
 					// Rule 12: a silent 0 makes `TimerActive` true forever and `TimerExpired` never
 					// fire, so a hand-built Scriptable would look like a broken script (round-48
-					// GT48-2). The live boot always supplies one of the two (boot.js:5467,
-					// AREImporter.js:241), so this line is the diagnostic for a missing seam.
+					// GT48-2). The live boot always supplies one of the two (boot.js:5491,
+					// AREImporter.js:248), so this line is the diagnostic for a missing seam.
 					if (!gameTimeFallbackWarned) {
 						gameTimeFallbackWarned = true;
 						log(
@@ -645,7 +650,7 @@ export class Scriptable {
 			// Scriptable.cpp:337 narrows with `game->ControlStatus` and has no missing-game arm;
 			// the port's `game` is an injected seam, so a host that never installs it would run
 			// all eight slots for an in-party actor (measured 96 slot evaluations against the
-			// oracle's 12). Boot installs it (boot.js:3264/3369/3829), so this is a fail-open
+			// oracle's 12). Boot installs it (boot.js:3288/3369/3829), so this is a fail-open
 			// seam, not a live defect — and rule 12 wants it named rather than silent
 			// (AI23-F2). Logged once per actor: executeScript runs every tick.
 			if (this.InParty && !game && !this.loggedMissingGameSeam) {

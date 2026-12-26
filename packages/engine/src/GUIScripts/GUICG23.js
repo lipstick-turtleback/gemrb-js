@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/bg2/GUICG23.py — edit the new character's biography.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextArea, TextAreaFlags } from "../core/GUI/TextArea.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Color } from "../core/RGBAColor.js";
 import { getCharGenWindow, positionCharGenWin } from "./CharGenCommon.js";
 import { deleteControl, replaceSubview } from "./GUIClasses.js";
 

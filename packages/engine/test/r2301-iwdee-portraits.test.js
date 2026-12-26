@@ -8,14 +8,16 @@
  * set suffix, falling back to NOPORTLL) showed only the placeholder. The retail check
  * resolves every row + "L" in IWD:EE's key.
  */
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_IWD,
 	UNHARDCODED_IWDEE,
 } from "../src/data/unhardcoded/index.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 
 test("IWE-6: the iwdee profile reads GemRB's iwd pictures.2da, not bg2ee's NPC list", () => {
 	assert.equal(UNHARDCODED_IWDEE["pictures.2da"], UNHARDCODED_IWD["pictures.2da"]);
@@ -29,16 +31,14 @@ test("IWE-6: the iwdee profile reads GemRB's iwd pictures.2da, not bg2ee's NPC l
 });
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
-const IWDEE = decodeURIComponent(
-	new URL("../../../_blobs_/Icewind Dale Enhanced Edition", import.meta.url).pathname,
-);
+const IWDEE = gameFolder("Icewind Dale Enhanced Edition");
 
 test("IWE-6: every IWD:EE pictures row + the L suffix is a BMP in the retail key", {
 	skip: ENABLED ? false : "set GRB_TEST_EE=1 to check against IWD:EE data",
 }, async (t) => {
 	const { existsSync } = await import("node:fs");
 	if (!existsSync(`${IWDEE}/chitin.key`)) return t.skip("no local IWD:EE install");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { parseChitinKey } = await import("../src/index.js");
 	const key = await parseChitinKey(await new NodeFilesystem(IWDEE).open("chitin.key"));
 	const bmps = new Set(

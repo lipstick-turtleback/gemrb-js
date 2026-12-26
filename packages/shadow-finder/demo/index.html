@@ -1,0 +1,24 @@
+<!doctype html>
+<!-- An icon and its shadow, taken apart. SPDX-License-Identifier: MIT -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>Shadow finder</title>
+		<style>
+			body { margin: 0; padding: 12px; background: #6b7683; color: #fff; font: 14px/1.4 system-ui, sans-serif; }
+			header { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+			main { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 16px; margin-top: 12px; }
+			figure { margin: 0; }
+			canvas { display: block; width: 100%; image-rendering: pixelated; }
+		</style>
+	</head>
+	<body>
+		<header>
+			<strong>Shadow finder</strong>
+			<label>An icon of your own, with a clear background <input id="file" type="file" accept="image/*" /></label>
+		</header>
+		<main></main>
+		<script type="module" src="/dist/demo.js"></script>
+	</body>
+</html>

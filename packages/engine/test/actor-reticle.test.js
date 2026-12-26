@@ -4,10 +4,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("ShouldDrawReticle: controllable + moving -> true; NORETICLE -> false", () => {
 	const base = {

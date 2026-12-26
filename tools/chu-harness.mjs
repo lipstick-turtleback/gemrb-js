@@ -6,7 +6,7 @@
  * The point of these tools is verification: they instantiate every authored CHU
  * window record of a real installation through the *port's own* import and draw
  * path — `CHUImporter` → `GUIFactory`/`WindowManager` → `Window::WillDraw` →
- * `SDL20VideoDriver` over `@grb/sdl`'s CPU backend — and hand back raw RGBA, so a
+ * `SDL20VideoDriver` over `@gemrb-js/sdl`'s CPU backend — and hand back raw RGBA, so a
  * reviewer can judge the pixels the engine actually produces rather than trusting
  * a description of them. Nothing here is game logic: it is a host shell, standing
  * in for `Interface` + a video device exactly as `apps/game` does.
@@ -32,15 +32,16 @@ import {
 	SDL20VideoDriver,
 	WindowFlags,
 	WindowManager,
-} from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
-import { createSDL } from "@grb/sdl";
+} from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { createSDL } from "@gemrb-js/sdl";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { zlibSync } from "fflate";
 import { openFontFaces } from "./chu-fonts.mjs";
 
 /** Default install: the BG2:EE folder the real-data suite targets. */
-export const DEFAULT_GAME_ROOT = "_blobs_/Baldur's Gate II Enhanced Edition";
+export const DEFAULT_GAME_ROOT = gameFolder("Baldur's Gate II Enhanced Edition");
 
 /**
  * Parse `--name value` pairs plus `--flag` booleans.

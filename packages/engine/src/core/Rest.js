@@ -4,13 +4,13 @@
 // Purpose: Selection and targeting of spells cast during party rest.
 // Readiness: 99% (partial)
 // Priority: wave 5
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { IE } from "../includes/ie_stats.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SpecialSpell } from "./GameData.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
 import { HS_DEPLETE } from "./Spellbook.js";
 
 /** MissingHP (upstream f58734dea). */

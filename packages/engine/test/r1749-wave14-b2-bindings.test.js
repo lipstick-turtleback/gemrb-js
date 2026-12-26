@@ -6,16 +6,16 @@
 // The authoritative check needs a booted engine (the facade is built at boot), so it is
 // EE-gated; the fast half is the source census that fails on any absent name.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check the booted facade";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 /** The oracle's method table (GUIScript.cpp:12811–13136) as a name set, or null without the
  * read-only checkout. */
@@ -74,8 +74,8 @@ test("r1749/S6-02: the 67 engine-facing aliases point at a boot seam, not at not
 });
 
 test("r1749/S5-03: the booted facade answers all 278 upstream names", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

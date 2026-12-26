@@ -10,22 +10,24 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { TLKImporter } from "@gemrb-js/formats/plugins/TLKImporter/TLKImporter.js";
+import { buildTlk, memoryRandomAccess } from "@gemrb-js/formats/testing/fixtures";
 import { createGameDataServices, createTlkStringCache } from "../src/boot.js";
 import { setupHP } from "../src/core/CharGen.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import {
+	getAudioPlayback,
+	getAudioSettings,
 	getStrrefHandle,
 	setAudioPlayback,
 	setAudioSettings,
 	setStrrefHandle,
 } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import { updateInventorySlot } from "../src/GUIScripts/InventoryCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
-import { TLKImporter } from "../src/plugins/TLKImporter/TLKImporter.js";
-import { buildTlk, memoryRandomAccess } from "./helpers/fixtures.js";
 
 // ---------- W10-PLG-2: `pls.PLLoop = pls.PLTag` (MUSImporter.cpp:108–110) ----------
 
@@ -35,7 +37,7 @@ function musReader(lines) {
 }
 
 test("r1648 W10-PLG-2: the '@' alias copies the tag STRING into PLLoop (MUSImporter.cpp:112)", async () => {
-	const { MUSImporter } = await import("../src/plugins/MUSImporter/MUSImporter.js");
+	const { MUSImporter } = await import("@gemrb-js/formats/plugins/MUSImporter/MUSImporter.js");
 	const mus = new MUSImporter({
 		services: {
 			// file, tag, '@' alias, then the loop slot is the tag itself
@@ -206,6 +208,7 @@ test("r1648 W10-SVC-1: no TLK at all is an ERROR (Interface.cpp:510–512 throws
 function tlkImporterWith(entry) {
 	return new TLKImporter({
 		getEntry: (ref) => (ref === 7 ? entry : null),
+		audio: { getAudioSettings, getAudioPlayback, setStrrefHandle },
 		getTokenDictionary: () => new Map(),
 	});
 }

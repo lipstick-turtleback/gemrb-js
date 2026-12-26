@@ -7,10 +7,10 @@
 // upstream's comment block names (exact cheapest-first pops, one entry per cell).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MurmurHash3_32 } from "@gemrb-js/formats/core/MurmurHash.js";
+import { getMathyOrientation, getOrient, Orient } from "@gemrb-js/formats/core/Orientation.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
 import { BucketPriorityQueue } from "../src/core/BucketPriorityQueue.js";
-import { MurmurHash3_32 } from "../src/core/MurmurHash.js";
-import { getMathyOrientation, getOrient, Orient } from "../src/core/Orientation.js";
-import { Palette } from "../src/core/Palette.js";
 import { Color, Point, SearchmapPoint } from "../src/index.js";
 
 const asRGBA = (c) => [c.r, c.g, c.b, c.a];

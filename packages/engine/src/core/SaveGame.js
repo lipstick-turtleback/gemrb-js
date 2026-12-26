@@ -4,7 +4,7 @@
 // Purpose: SaveGame declarations for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of the data shape + accessors of GemRB core/SaveGame.h
@@ -17,8 +17,8 @@
 // ResourceManager source registration are injected via services (the host
 // owns the filesystem). Name is already a JS string (StringFromUtf8 collapse).
 
-import { SClassID } from "../includes/SClassID.js";
-import { TypeID } from "./TypeID.js";
+import { TypeID } from "@gemrb-js/formats/core/TypeID.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 
 /** SaveGame (SaveGame.h:19–72). */
 export class SaveGame {

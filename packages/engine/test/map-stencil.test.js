@@ -4,15 +4,19 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import {
+	addLogWriter,
+	removeLogWriter,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { FogRenderer } from "../src/core/FogRenderer.js";
 import { Game } from "../src/core/Game.js";
-import { addLogWriter, removeLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import { AreaMap, AnimationObjectType as OT, selectObject } from "../src/core/Map.js";
-import { Point, Region } from "../src/core/Region.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 import { TileMap } from "../src/core/TileMap.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 function recordingVideo() {
 	const calls = [];

@@ -3,6 +3,11 @@
 // (GUIW window 12, medium) with its small/large size switching and the
 // pane-minimize toggles MessageWindow.OnLoad wires onto the side panes.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
@@ -10,12 +15,7 @@ import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { AutoresizeFlags, ViewFlags } from "../core/GUI/View.js";
 import { WindowFlags, WindowPosition } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
 import { toggleViewsVisible } from "../core/Interface.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Point, Region } from "../core/Region.js";
-import { Color } from "../core/RGBAColor.js";
 import { spriteFromPy } from "../plugins/GUIScript/GUIScript.js";
 import { RES } from "./ieRestype.js";
 
@@ -186,7 +186,7 @@ const NAME_MARKUP = /\[color=([0-9A-F]{8})\]([^[\]]*) - \[\/color\]/g;
 
 /**
  * Port deviation (owner directive 2026-12-23): the Enhanced Editions' log as the original draws it
- * (_original_game_screenshots_/bg2-ee, 01 and 07) — larger text, names in small capitals followed by a colon,
+ * (tests/pictures/originals/bg2-ee, 01 and 07) — larger text, names in small capitals followed by a colon,
  * readable name colours, and space between the text and the frame. GemRB prints 14 px text against
  * the edge and takes names straight from the clothing palette, which is often almost black. A pack
  * without the LOGTEXT/LOGNAME fonts (boot.js MESSAGE_LOG_FONTS) keeps upstream's look.

@@ -4,7 +4,7 @@
 // Purpose: SpriteSheet declarations for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/SpriteSheet.h (round 387, wave 6).
@@ -16,7 +16,7 @@
 // Deviation: the VideoDriver (BlitSprite) is injected via options; the raster
 // is the host's.
 
-import { Region } from "./Region.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { VideoDriver } from "./Video/Video.js";
 
 // SpriteSheet.h:48 — the null region returned for an invalid/occupied segment.

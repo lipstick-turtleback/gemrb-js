@@ -6,16 +6,17 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { AnimationFactory } from "@gemrb-js/formats/core/AnimationFactory.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
-import { AnimationFactory } from "../src/core/AnimationFactory.js";
-import { GFFlags } from "../src/core/globals.js";
 import { TileMap } from "../src/core/TileMap.js";
-import { SClassID } from "../src/includes/SClassID.js";
 import { parseAre, parseAreEntities, serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea, putArea } from "../src/plugins/AREImporter/AREImporter.js";
-import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
 const PST = (flag) => flag === GFFlags.AUTOMAP_INI;
 const PSTEE = (flag) => flag === GFFlags.AUTOMAP_INI || flag === GFFlags.HAS_EE_EFFECTS;
@@ -187,9 +188,7 @@ test("PSTEE-20: PST:EE keeps BG2's note record and header", () => {
 	assert.equal(header.noteCount, 2);
 });
 
-const path = decodeURIComponent(
-	new URL("../../../_blobs_/Planescape Torment Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Planescape Torment Enhanced Edition/");
 test("PSTEE-20: the real PST:EE install shows its 241 map notes with 18×20 pins", {
 	skip: process.env.GRB_TEST_EE !== "1" || !existsSync(`${path}chitin.key`),
 }, async () => {

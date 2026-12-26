@@ -11,22 +11,22 @@
 // a row the oracle reports out of bounds, and AR0602's explored mask held 155 extra cells.
 // Measured: docs/engine/archive/audits/audit-round44-fog-map-size-2026-12-16.md.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { overlayCellCounts } from "@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { FogPoint } from "../src/core/FogRenderer.js";
-import { GFFlags } from "../src/core/globals.js";
 import { AreaMap } from "../src/core/Map.js";
 import { TileMap } from "../src/core/TileMap.js";
-import { overlayCellCounts } from "../src/plugins/WEDImporter/WEDImporter.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against the BG2:EE disc";
-const EE = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const EE = gameFolder("Baldur's Gate II Enhanced Edition");
 
 const overlay = (w, h) => ({ size: { w, h } });
 
@@ -102,12 +102,12 @@ test("r2138 EE: every booted area's mask is WED cells x2 + 1", { skip }, async (
 		if (!["save", "keymap.ini"].includes(name.toLowerCase()))
 			symlinkSync(join(EE, name), join(root, name));
 	mkdirSync(join(root, "save"));
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { parseAre } = await import("../src/plugins/AREImporter/AREFormat.js");
-	const { parseWed } = await import("../src/plugins/WEDImporter/WEDImporter.js");
-	const { extToType } = await import("../src/core/Resources/resource-types.js");
+	const { parseWed } = await import("@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js");
+	const { extToType } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
 
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(root),

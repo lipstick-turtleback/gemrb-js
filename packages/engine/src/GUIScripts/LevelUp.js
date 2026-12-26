@@ -4,30 +4,33 @@
 // Purpose: Level-up information window (GUIREC 3).
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import {
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_MIDDLE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getScriptingView, registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
-import { IE_FONT_ALIGN_LEFT, IE_FONT_ALIGN_MIDDLE } from "../core/GUI/TextSystem/Font.js";
 import { ModalShadow } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
 import {
 	levelUpPickerLevels,
 	reactivateBaseClass as reactivateBaseClassCore,
 } from "../core/LevelUp.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
 import {
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
 } from "../core/Spellbook.js";
-import { STRING_FLAGS } from "../core/StringMgr.js";
-import { IE } from "../includes/ie_stats.js";
 import { applyNamedEffect, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { addScrollbarProxy } from "./CommonWindow.js";

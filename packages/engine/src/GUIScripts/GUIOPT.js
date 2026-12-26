@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/GUIOPT.py — the options pages (gameplay/graphics/sound).
 
+import {
+	IE_FONT_ALIGN_MIDDLE,
+	IE_FONT_ALIGN_RIGHT,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getGuiDictionary, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
-import { IE_FONT_ALIGN_MIDDLE, IE_FONT_ALIGN_RIGHT } from "../core/GUI/TextSystem/Font.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
 import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
 import { GEMRB_VERSION } from "../core/InterfaceConfig.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
 import {
 	controlSetVarAssoc,
 	tableGetValue,

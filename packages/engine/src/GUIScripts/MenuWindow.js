@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/MenuWindow.py — the left gameplay pane (menu sidebar).
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { ColorRed } from "@gemrb-js/formats/core/RGBAColor.js";
 import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Point, Region, Size } from "../core/Region.js";
-import { ColorRed } from "../core/RGBAColor.js";
 import { setKeymapHotKey, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton, makeDialRefresher } from "./Clock.js";
 import { isBG2EE, isIWD2, isPST } from "./GameCheck.js";

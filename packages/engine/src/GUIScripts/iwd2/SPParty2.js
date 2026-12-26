@@ -6,8 +6,8 @@
 // engine: the flow returns through the loadscreen, which is why DonePress in SPParty.py
 // queues `LoadGame(None, 22)` before setting this script).
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { MAX_PARTY_SIZE } from "../GameCheck.js";
 import { learnFeatInnates } from "./IDLUCommon.js";
 

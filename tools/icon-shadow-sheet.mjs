@@ -1,5 +1,5 @@
 /**
- * What is taken for the shadow of an item (apps/game/icon-shadow.js), on every icon of the game: run it after any change
+ * What is taken for the shadow of an item (packages/shadow-finder), on every icon of the game: run it after any change
  * to those rules and look. Each tile has the icon as it is, then without its shadow, on a light ground that shows
  * what was left.
  *
@@ -7,18 +7,16 @@
  *
  * `left` shows those with the most dark pixels still at their lower right edge first; some of them are dark things.
  *
- * `--finder` takes the network of apps/game/shadow-network.js with these numbers in place of the rules.
+ * `--finder` takes the network of packages/shadow-finder/src/network.js with these numbers in place of the rules.
  * Writes icon-shadows-<only>-<page>.png and the list of names in the order of the tiles.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { parseBamSync, SClassID } from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { toRGBA } from "../apps/game/fine-frames.js";
-import { findShadow } from "../apps/game/icon-shadow.js";
-import { SLOTS } from "../apps/game/prepare-game.js";
-import { contentName } from "../apps/game/window-art.js";
+import { parseBamSync, SClassID } from "@gemrb-js/engine";
+import { contentName, SLOTS, toRGBA } from "@gemrb-js/finer-pictures";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { findShadow } from "@gemrb-js/shadow-finder";
 import { encodePng, openHarness, parseArgs } from "./chu-harness.mjs";
 import { openFinder } from "./open-finder.mjs";
 
@@ -121,7 +119,7 @@ async function main() {
 	const args = parseArgs(process.argv.slice(2), {
 		only: "all",
 		page: "0",
-		out: "grb-tmp/icon-shadows",
+		out: "_tmp_/icon-shadows",
 	});
 	const { engine } = await openHarness();
 	const names = args.names?.split(",");

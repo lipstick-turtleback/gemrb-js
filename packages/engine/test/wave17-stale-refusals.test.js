@@ -27,13 +27,14 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { lunetPress } from "../src/GUIScripts/iwd2/GUIREC.js";
 import { openSpellBookSpellInfoWindow } from "../src/GUIScripts/iwd2/GUISPL.js";
 import { LEVELS } from "../src/GUIScripts/iwd2/IDLUCommon.js";
@@ -42,7 +43,6 @@ import { LUPROFS_TYPE_CHARGEN, profsColumnOf } from "../src/GUIScripts/LUProfsSe
 import { doSingleAction } from "../src/GUIScripts/pst/FloatMenuWindow.js";
 import { openOptionsWindow } from "../src/GUIScripts/pst/GUIOPT.js";
 import { openRecordsWindow } from "../src/GUIScripts/pst/GUIREC.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /* ---------------------------------------------------------------- fixtures */
 

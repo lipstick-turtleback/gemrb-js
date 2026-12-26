@@ -4,8 +4,8 @@
 // service, which is the only place the live Game is available to the scripts.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine } from "../src/boot.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { getGameString } from "../src/plugins/GUIScript/GUIScript.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };

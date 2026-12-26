@@ -6,13 +6,13 @@ Play Baldur’s Gate II: Enhanced Edition online in your browser or offline as a
 <p align="center">
 <a href="https://gemrb-js.vercel.app/"><strong>Play in your browser</strong></a> ·
 <a href="#install-for-offline-play"><strong>Install for offline play</strong></a> ·
-<a href="_engine_gallery_/README.md">Gallery</a> ·
+<a href="gallery/README.md">Gallery</a> ·
 <a href="#what-works-today">What works today</a> ·
-<a href="docs/engine/mechanics/index.md">How the games work</a> ·
+<a href="packages/engine-docs/README.md">How the games work</a> ·
 <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js: an elven city in the trees, a red dragon in an ice storm, meteors falling on a siege, a room of ice and the Tree of Life](docs/media/gallery-places.webp)
+![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js: an elven city in the trees, a red dragon in an ice storm, meteors falling on a siege, a room of ice and the Tree of Life](gallery/collages/places.webp)
 
 Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundreds of voices, thousands of hand-written scripts. The programs that run it do not last as long as the files do. GemRB.js is a free, portable engine for those files, written in plain JavaScript and modelled on [GemRB](https://gemrb.org).
 
@@ -20,13 +20,13 @@ Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundr
 - **Buy once, keep playing.** Moving from Windows to macOS or from an Intel processor to an ARM chip? Bring your game files to a computer with a supported browser. You can reuse the same copy without buying another edition or hunting down a native build for each operating system and processor.
 - **You control folder access.** There’s no native installer to run. GemRB.js requests [read-only access](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker#mode) to the folder you choose. It leaves the original files untouched and keeps saves in your browser.
 - **Better on today's screens.** Letters at twice the detail, art redrawn at twice the size by a neural network, dark outlines, and a picture that fills a 4K display.
-- **Open to the bottom.** Rules are traced to their source, explained in [plain documents](docs/engine/mechanics/index.md) and pinned by tests.
+- **Open to the bottom.** Rules are traced to their source, explained in [plain documents](packages/engine-docs/mechanics/index.md) and pinned by tests.
 
 > **Developer preview.** The target is Baldur's Gate II: Enhanced Edition. Expect gaps, and keep separate copies of saves you care about. The games are not included.
 
 ## The same files, then and now
 
-![The same moments twice: the plain look of 2000 at 1024×768, and GemRB.js on a 4K screen](docs/media/gallery-then-and-now.webp)
+![The same moments twice: the plain look of 2000 at 1024×768, and GemRB.js on a 4K screen](gallery/collages/then-and-now.webp)
 
 _Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filter, then enlarged to the same size. Right: what you see on your first visit with a 4K screen. This engine draws both sides from the same files._
 
@@ -43,15 +43,15 @@ All of this is on when you first play, and every part has its own switch in **Se
 
 Hold **Tab** for a soft light around the living: green for friends, grey for neutrals, red for enemies. Doors and chests show with it.
 
-![Close-ups with one switch off and on: sharp text and lines, and outlines](docs/media/gallery-switches.webp)
+![Close-ups with one switch off and on: sharp text and lines, and outlines](gallery/collages/switches.webp)
 
 _One switch at a time, at 200% zoom. Left: off. Right: on._
 
 ## Fights, talk and everything between
 
-![Meteors falling on a siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](docs/media/gallery-windows.webp)
+![Meteors falling on a siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](gallery/collages/windows.webp)
 
-The [engine gallery](_engine_gallery_/README.md) shows GemRB.js running the original game. They use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](_gameplay_videos_/README.md).
+The [engine gallery](gallery/README.md) shows GemRB.js running the original game. They use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](gallery/videos/README.md).
 
 ## Play it
 
@@ -69,7 +69,7 @@ The site delivers the engine. Your computer runs the game locally, without an ac
 2. Wait for **Ready offline** on the welcome screen. The browser has now saved the engine and launcher.
 3. Open **GemRB.js** from your apps, even without an internet connection. Choose your local game folder or select **Play the browser copy** if you made one. The browser copy leaves out movies and music.
 
-![GemRB.js installed on macOS, showing Ready offline and buttons to continue Baldur’s Gate II or choose a game folder](docs/media/gemrb-installed-pwa.webp)
+![GemRB.js installed on macOS, showing Ready offline and buttons to continue Baldur’s Gate II or choose a game folder](apps/game/docs/installed.webp)
 
 _The installed progressive web app (PWA) on macOS. Look for **Ready offline** next to **Settings**._
 
@@ -95,7 +95,7 @@ For the installable version, run `npm run preview` and open [the local app](http
 After `npm ci`, inspect the small GemRB demo fixture included with the tests.
 
 ```sh
-npm run inspect -- packages/engine/test/fixtures/gemrb-demo
+npm run inspect -- packages/formats/test/fixtures/gemrb-demo
 npm run test:public
 ```
 
@@ -121,11 +121,11 @@ A successful boot does not establish that a campaign can be finished. The [gener
 
 A game installation holds years of creative work in formats that outlast the executable that reads them. Operating systems change, stores close, and a game that will not start is a game that is lost. GemRB.js keeps those files usable and writes down how they work, so that the knowledge survives as well as the game.
 
-You can follow any rule from a file on disk to the code and to a test that shows the outcome. Start with the [resource archives](docs/engine/mechanics/resources/resource-archives.md), then see how a [spell is resolved](docs/engine/mechanics/magic/spellcasting.md) or how an [attack hits](docs/engine/mechanics/combat/attack-resolution.md). The [documentation guide](docs/README.md) links the rest.
+You can follow any rule from a file on disk to the code and to a test that shows the outcome. Start with the [resource archives](packages/engine-docs/mechanics/resources/resource-archives.md), then see how a [spell is resolved](packages/engine-docs/mechanics/magic/spellcasting.md) or how an [attack hits](packages/engine-docs/mechanics/combat/attack-resolution.md). The [documentation guide](docs/README.md) links the rest.
 
 ## Development
 
-The runtime uses plain ES modules. [The engine](packages/engine) owns game state and drawing. The [SDL layer](packages/sdl) and [browser](packages/platform-web) and [Node.js](packages/platform-node) adapters provide platform services. The [browser host](apps/game) and [CLI](apps/cli) use the same core.
+The runtime uses plain ES modules. [The engine](packages/engine/README.md) owns game state and drawing. [The readers of game files](packages/formats/README.md) work without it. The [SDL layer](packages/sdl) and [browser](packages/platform-web/README.md) and [Node.js](packages/platform-node/README.md) adapters provide platform services. The [browser host](apps/game) and [CLI](apps/cli) use the same core.
 
 - Run `npm run build:web` to bundle the browser host.
 - Read [Contributing](CONTRIBUTING.md) for test requirements, reference setup and bug reports.
@@ -137,6 +137,6 @@ Keep game installations outside the checkout or under the ignored `_blobs_/` dir
 
 ## Upstream GemRB — our oracle, and our thanks
 
-GemRB.js is an independent JavaScript port of [GemRB](https://gemrb.org). Its contributors established the behavior this project follows. We also thank the [IESDP](https://gibberlings3.github.io/iesdp/) authors and the Near Infinity and WeiDU communities for documenting the formats. See [reference sources](docs/engine/reference-sources.md) for attribution and how we resolve differences.
+GemRB.js is an independent JavaScript port of [GemRB](https://gemrb.org). Its contributors established the behavior this project follows. We also thank the [IESDP](https://gibberlings3.github.io/iesdp/) authors and the Near Infinity and WeiDU communities for documenting the formats. See [reference sources](packages/engine-docs/reference-sources.md) for attribution and how we resolve differences.
 
-The project is licensed under [GPL-2.0-or-later](LICENSE). The [bundled GemRB source snapshot](_refs_/gemrb-master.zip) is pinned to [cf82209](https://github.com/gemrb/gemrb/commit/cf82209b9b668ffb3ff888dc64080214044cc304). The archive includes upstream notices and licenses. GemRB configuration tables and demo fixtures come from that project. The optional post-processing shaders in `apps/game/shaders/` are vendored from [libretro glsl-shaders](https://github.com/libretro/glsl-shaders) with their own headers kept (MIT, BSD, public domain, GPL). Three things come from elsewhere: the network of [Anime4K](https://github.com/bloc97/Anime4K) (MIT, bloc97), the numbers of the network `realesr-general-x4v3` in `apps/game/networks/` from [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3-Clause, Xintao Wang), and [Snapdragon GSR](https://github.com/SnapdragonStudios/snapdragon-gsr) (BSD-3-Clause, Qualcomm Innovation Center). Game names, artwork and the content shown in gameplay screenshots belong to their respective owners.
+The project is licensed under [GPL-2.0-or-later](LICENSE), except packages with a license of their own: [`screen-filters`](packages/screen-filters/README.md), [`upscalers`](packages/upscalers/README.md) and [`shadow-finder`](packages/shadow-finder/README.md) are under the MIT license, [`sdl`](packages/sdl/README.md) is under the zlib license. The [bundled GemRB source snapshot](_refs_/gemrb-master.zip) is pinned to [cf82209](https://github.com/gemrb/gemrb/commit/cf82209b9b668ffb3ff888dc64080214044cc304). The archive includes upstream notices and licenses. GemRB configuration tables and demo fixtures come from that project. The optional post-processing shaders in `packages/screen-filters/src/glsl` and `apps/game/filters` are vendored from [libretro glsl-shaders](https://github.com/libretro/glsl-shaders) with their own headers kept (MIT, BSD, public domain, GPL). Three things come from elsewhere: the network of [Anime4K](https://github.com/bloc97/Anime4K) (MIT, bloc97), the numbers of the network `realesr-general-x4v3` in `packages/upscalers/networks/` from [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3-Clause, Xintao Wang), and [Snapdragon GSR](https://github.com/SnapdragonStudios/snapdragon-gsr) (BSD-3-Clause, Qualcomm Innovation Center). Game names, artwork and the content shown in gameplay screenshots belong to their respective owners.

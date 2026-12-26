@@ -4,5 +4,5 @@
 // Purpose: data-file management — the engine resource pipeline + platform fs
 // Readiness: seam
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata

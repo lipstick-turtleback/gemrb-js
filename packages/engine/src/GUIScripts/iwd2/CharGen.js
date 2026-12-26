@@ -6,8 +6,8 @@
 // onto, and the `0x8000` flag is CreatePlayer's "this slot is being generated" bit
 // (GUIScript.cpp:4326–4340) — the same bit CancelPress uses to throw the character away.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { updateOverview } from "./CharOverview.js";
 
 /** OnLoad (CharGen.py:10–18). */

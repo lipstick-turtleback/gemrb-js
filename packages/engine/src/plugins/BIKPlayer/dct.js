@@ -4,7 +4,7 @@
 // Purpose: dct implementation for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB plugins/BIKPlayer/dct.cpp (wave 13, row S1-08).
@@ -27,8 +27,8 @@
 // Bounds: nbits comes from Bink audio's frame_len_bits (9…12, BIKPlayer.cpp:302),
 // and ff_fft_init(nbits + 1) caps it at 16, so every loop is bounded by n <= 8192.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { DCTContext, ff_fft_calc, ff_fft_permute } from "./dsputil.js";
 import { ff_fft_end, ff_fft_init } from "./fft.js";
 import { av_freep, av_malloc } from "./mem.js";

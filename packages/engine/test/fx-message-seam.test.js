@@ -15,10 +15,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Effect } from "@gemrb-js/formats/core/Effect.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
-import { Effect } from "../src/core/Effect.js";
 import { getDisplayMessage } from "../src/core/Interface.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { OpcodeParams } from "../src/includes/opcode_params.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
@@ -28,9 +29,9 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 
 async function bootWithPc() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const GAME = gameFolder("bg2-demo/game/");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,

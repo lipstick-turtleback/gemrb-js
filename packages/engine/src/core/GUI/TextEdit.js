@@ -4,21 +4,21 @@
 // Purpose: TextEdit implementation for game controls and interface behavior.
 // Readiness: 100% (verified)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { BitOp } from "../globals.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point, Region } from "../Region.js";
-import { ColorBlack, ColorWhite } from "../RGBAColor.js";
-import { Control, ControlAction, ControlType } from "./Control.js";
-import { GEM_KEY } from "./EventMgr.js";
 import {
 	IE_FONT_ALIGN_LEFT,
 	IE_FONT_ALIGN_MIDDLE,
 	IE_FONT_SINGLE_LINE,
-} from "./TextSystem/Font.js";
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorBlack, ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
+import { Control, ControlAction, ControlType } from "./Control.js";
+import { GEM_KEY } from "./EventMgr.js";
 import { TextContainer } from "./TextSystem/TextContainer.js";
 
 /** TextEditBG (TextEdit.h:19–25) — background slots; only Normal is resolved by

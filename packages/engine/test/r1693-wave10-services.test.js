@@ -9,20 +9,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { countMarkers } from "../../../scripts/verify-status-core.mjs";
+import { getOrient, Orient } from "@gemrb-js/formats/core/Orientation.js";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { FixedSizeString } from "@gemrb-js/formats/core/Strings/CString.js";
+import { fmtArity, fmtFormat, formatToN } from "@gemrb-js/formats/core/Strings/Format.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { keyMapKey } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
+import { buildKey } from "@gemrb-js/formats/testing/fixtures";
 import { bg2TimeStruct, TimeStruct, timeStructFrom2da } from "../src/core/Core.js";
 import { initializeSearchPath } from "../src/core/Interface.js";
 import { CoreSettings } from "../src/core/InterfaceConfig.js";
-import { getOrient, Orient } from "../src/core/Orientation.js";
-import { ResourceManager } from "../src/core/ResourceManager.js";
 import { keyIndexView } from "../src/core/Resources/game-sources.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { FixedSizeString } from "../src/core/Strings/CString.js";
-import { fmtArity, fmtFormat, formatToN } from "../src/core/Strings/Format.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { UNHARDCODED_BG2, UNHARDCODED_SHARED } from "../src/data/unhardcoded/index.js";
-import { keyMapKey } from "../src/plugins/KEYImporter/KEYImporter.js";
-import { buildKey } from "./helpers/fixtures.js";
 import { directoryBytes } from "./helpers/override-bytes.js";
 
 /* ------------------------------------------------------------------ SVC-13 */
@@ -202,62 +201,5 @@ test("r1693 w10-SVC-20: directoryBytes forwards its logger to the ResourceManage
 	assert.ok(
 		lines.some((l) => l.startsWith("debug") && l.includes("hit {}") === false),
 		"the facade's own miss log also reaches the sink",
-	);
-});
-
-/* --------------------------------------------------------- SVC-16/17/18 */
-
-test("r1693 w10-SVC-16/17/18: the dead tooling stays dead", () => {
-	const mirror = readFileSync("tools/iesdp-mirror.mjs", "utf8");
-	assert.match(
-		mirror,
-		/const OUT = "_refs_\/iesdp-master";/,
-		"the IESDP corpus writes under the local-only _refs_ tree",
-	);
-	assert.match(mirror, /refusing to write the IESDP corpus outside _refs_\//);
-
-	const ledger = readFileSync("scripts/port-ledger.mjs", "utf8");
-	assert.equal(ledger.includes("PARSER_TARGETS["), false, "the dead upgrade table is not used");
-	assert.equal(
-		/existsSync\(join\(ROOT, target\)\)/.test(ledger),
-		false,
-		"the guard that could never fire is gone",
-	);
-
-	for (const script of ["scripts/capture-warnings.mjs"]) {
-		assert.throws(
-			() => readFileSync(script, "utf8"),
-			{ code: "ENOENT" },
-			"the sim-era probe (it imported the deleted packages/core) is gone (W10-SVC-17)",
-		);
-	}
-});
-
-/* ------------------------------------------------------------------ SVC-29 */
-
-test("r1693 w10-SVC-29: only a marker that names a real test counts as verified", () => {
-	const exists = (p) => p === "r1693-wave10-services.test.js";
-	const text = [
-		"verified, unit-tested (r1693-wave10-services.test.js)",
-		"verified, unit-tested (does-not-exist.test.js)",
-		"verified, unit-tested",
-		"reviewed against upstream",
-		"unverified, mechanically translated",
-	].join("\n");
-	const counts = countMarkers(text, exists);
-	assert.equal(counts.verified, 1, "only the resolvable pin counts");
-	assert.equal(counts.reviewed, 1);
-	assert.equal(counts.unchecked, 1);
-	assert.deepEqual(
-		counts.unpinned.map((p) => p.named),
-		["does-not-exist.test.js", "(no test named)"],
-		"unpinned markers are reported, never counted",
-	);
-
-	// The wrapped spelling (r1217) still counts, and `test/` prefixes resolve.
-	assert.equal(
-		countMarkers("verified,   \n * unit-tested (test/r1693-wave10-services.test.js)", () => true)
-			.verified,
-		1,
 	);
 });

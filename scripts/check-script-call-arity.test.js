@@ -84,7 +84,7 @@ test("a table with no binding is a parse failure, not a clean run", () => {
 });
 
 test("a bare-reference entry takes the arity of the function it names, not nothing", () => {
-	// ledger ARITY-COV-1: 39 of the 278 names are written this way (GUIScript.js:3252).
+	// ledger ARITY-COV-1: 39 of the 278 names are written this way (GUIScript.js:3256).
 	const text = [
 		"\tChangeContainerItem: changeContainerItem,",
 		"\tDragItem: dragItem,",

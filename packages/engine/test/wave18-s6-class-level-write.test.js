@@ -10,6 +10,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	getCommonTables,
 	loadCommonTables,
@@ -17,7 +18,6 @@ import {
 } from "../src/GUIScripts/CommonTables.js";
 import { finishLevelUp } from "../src/GUIScripts/iwd2/GUIREC.js";
 import { LEVELS } from "../src/GUIScripts/iwd2/IDLUCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /** A 2DA stand-in: rows keyed by name, columns by name or index (the r1979 shape). */
 function table(rows) {

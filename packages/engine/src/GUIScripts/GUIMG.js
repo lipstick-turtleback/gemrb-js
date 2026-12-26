@@ -18,20 +18,23 @@
 //    sites where upstream binds that name; the comparison is identical.
 //  - PlaySound goes through the audio platform seam (`svc.playSound`).
 
-import { AnimationFlags } from "../core/Animation.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_MIDDLE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
-import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "../core/GUI/TextSystem/Font.js";
 import { ModalShadow } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { resRefEquals } from "../core/ie_types.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Point, Region } from "../core/Region.js";
-import { Color } from "../core/RGBAColor.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD, LS_MEMO } from "../core/Spellbook.js";
-import { IE } from "../includes/ie_stats.js";
 import {
 	applyNamedEffect,
 	controlSetFont,

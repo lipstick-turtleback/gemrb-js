@@ -6,6 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { MAZE_DATA_SIZE, MAZE_MAX_DIM } from "../src/core/Game.js";
 import { ButtonState } from "../src/core/GUI/Button.js";
@@ -31,7 +32,6 @@ import { GUIBT_COUNT } from "../src/core/Scriptable/PCStatStruct.js";
 import { IF, SCR, TRAP } from "../src/core/Scriptable/Scriptable.js";
 import { StoreActionFlags, StoreActionType, StoreType } from "../src/core/Store.js";
 import { TABLE_NPOS, Table } from "../src/core/Table.js";
-import { IE } from "../src/includes/ie_stats.js";
 import {
 	getGameTypeHint,
 	installPythonBindings,

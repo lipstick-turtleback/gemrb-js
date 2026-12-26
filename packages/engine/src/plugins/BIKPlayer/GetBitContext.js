@@ -4,7 +4,7 @@
 // Purpose: GetBitContext implementation for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB plugins/BIKPlayer/GetBitContext.h + .cpp
@@ -49,8 +49,8 @@
 //     little-endian reader (`getData`), which is what the non-ARM branch does on
 //     the little-endian hosts GemRB targets.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Tree } from "./common.js";
 
 /** INIT_VLC_LE (GetBitContext.h:11) — read codes least-significant-bit first. */

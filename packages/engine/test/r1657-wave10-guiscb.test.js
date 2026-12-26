@@ -16,7 +16,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine } from "@grb/engine";
+import { bootEngine } from "@gemrb-js/engine";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
@@ -24,8 +26,6 @@ import { Label } from "../src/core/GUI/Label.js";
 import { MapNoteState } from "../src/core/GUI/MapControl.js";
 import { Slider } from "../src/core/GUI/Slider.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Point, Region } from "../src/core/Region.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { hasMapNotes, showMap } from "../src/GUIScripts/GUIMA.js";
 import { gameplayOptionDefaults, openGameplayOptions } from "../src/GUIScripts/GUIOPT.js";
 

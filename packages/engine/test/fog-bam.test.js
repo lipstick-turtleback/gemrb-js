@@ -4,9 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { FogDirection, FogRenderer } from "../src/core/FogRenderer.js";
-import { SClassID } from "../src/includes/SClassID.js";
 
 test("LoadFogSprites: N/W/NW frames, S/E/SW mirrored", () => {
 	const requests = [];

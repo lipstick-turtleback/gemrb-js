@@ -3,15 +3,15 @@
 // RECPORTRAIT-1, STOREROW-1, STOREPACK-1, STOREPARCH-1, TEXTMARGIN-1, SOUNDPAGE-1, PORTTEXT-1, SPELLTITLE-1 and the slot highlight SLOTHOVER-1.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { setLabelFeatureProvider } from "../src/core/GUI/GUIScriptInterface.js";
-import { Label } from "../src/core/GUI/Label.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_MIDDLE,
 	IE_FONT_ALIGN_TOP,
-} from "../src/core/GUI/TextSystem/Font.js";
-import { Region } from "../src/core/Region.js";
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { setLabelFeatureProvider } from "../src/core/GUI/GUIScriptInterface.js";
+import { Label } from "../src/core/GUI/Label.js";
 import { sliderStep, textInset } from "../src/GUIScripts/ChuMeasures.js";
 import { setSlotSprites } from "../src/GUIScripts/GUIINV.js";
 import { centreSpellTitle } from "../src/GUIScripts/GUIMG.js";

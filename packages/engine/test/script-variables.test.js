@@ -2,6 +2,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { TF_NEGATE } from "../src/core/GameScript/ScriptFlags.js";
 import { triggerLinks } from "../src/core/GameScript/ScriptLinks.js";
 import { variableTriggerLinks } from "../src/core/GameScript/VariableLinks.js";
@@ -18,7 +20,6 @@ import {
 	ScriptVariables,
 	Table,
 } from "../src/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const scriptTable = new Table("2DA V1.0\n0\nDATA\nOBJECT_IDS_COUNT 0\nMAX_OBJECT_NESTING 0");
 const gameState = () => ({
@@ -297,11 +298,11 @@ test("SetGlobalTint writes byte-wrapped Color to the active window manager", () 
 test("the structural runtime applies the BG2 demo's authored AR0602 startup variable write", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
-	const { UNHARDCODED_SHARED } = await import("@grb/engine");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
+	const { UNHARDCODED_SHARED } = await import("@gemrb-js/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const gamePath = gameFolder("bg2-demo/game/");
 	const { scheduler, key } = await createGameSources(
 		new NodeFilesystem(gamePath),
 		{ gamePath },

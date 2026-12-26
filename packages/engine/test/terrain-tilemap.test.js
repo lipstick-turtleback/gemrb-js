@@ -4,13 +4,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Animation } from "../src/core/Animation.js";
-import { Region } from "../src/core/Region.js";
-import { Tile } from "../src/core/Tile.js";
+import { Animation } from "@gemrb-js/formats/core/Animation.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Tile } from "@gemrb-js/formats/core/Tile.js";
+import { parseTis } from "@gemrb-js/formats/plugins/TISImporter/TISImporter.js";
+import { getTileMap, parseWed } from "@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js";
 import { TileMap } from "../src/core/TileMap.js";
 import { TileOverlay } from "../src/core/TileOverlay.js";
-import { parseTis } from "../src/plugins/TISImporter/TISImporter.js";
-import { getTileMap, parseWed } from "../src/plugins/WEDImporter/WEDImporter.js";
 
 /** A headerless paletted TIS with `n` tiles; tile i has palette entry 1 = (i, 0, 0) and
  * pixels all index 1, except tile 1 which carries the AR1700 green key at entry 7. */

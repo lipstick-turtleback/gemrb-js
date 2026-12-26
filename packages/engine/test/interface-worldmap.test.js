@@ -5,7 +5,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { addLogWriter, toggleLogging } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
+import { WMPAreaEntry, WorldMapArray } from "@gemrb-js/formats/core/WorldMap.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import {
 	getCurrentWorldMap,
 	getInventorySize,
@@ -15,10 +18,6 @@ import {
 	SlotTable,
 	setWorldMap,
 } from "../src/core/Interface.js";
-import { addLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
-import { PluginMgr } from "../src/core/PluginMgr.js";
-import { WMPAreaEntry, WorldMapArray } from "../src/core/WorldMap.js";
-import { SClassID } from "../src/includes/SClassID.js";
 
 function fakeSlotTable(rows) {
 	return {

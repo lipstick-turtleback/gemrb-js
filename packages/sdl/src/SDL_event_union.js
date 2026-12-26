@@ -6,7 +6,7 @@
 // plain JS object reused across SDL_PollEvent calls would instead keep stale members.
 // So the queue stores encoded bytes, and SDL_PollEvent installs every member on the
 // caller's event as a view over one 56-byte buffer (AGENTS.md rule 23).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 import * as E from "./SDL_events.js";
 

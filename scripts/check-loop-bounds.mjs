@@ -25,19 +25,13 @@
 //
 // Bounds of the guard itself (rule 21): one linear pass per file, no recursion.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { globSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = join(import.meta.dirname, "..");
 
 /** Trees that run game code. `data/` is generated tables, `dist/` is build output. */
-export const SCAN_DIRS = [
-	"packages/engine/src",
-	"packages/platform-node/src",
-	"packages/platform-web/src",
-	"packages/sdl/src",
-	"apps/game",
-];
+export const SCAN_DIRS = [...globSync("packages/*/src", { cwd: ROOT }).sort(), "apps/game"];
 
 /** Directories under a scanned tree that hold no hand-written source. */
 export const SKIP_DIRS = new Set(["node_modules", "dist", "data"]);

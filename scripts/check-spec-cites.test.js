@@ -209,9 +209,9 @@ test("a JavaScript span that overruns its file does not resolve", () => {
 			false,
 			"one line past the end",
 		);
-		const problems = specProblems("(`core/Map.js:1100–1201`)", roots, "page.md");
+		const problems = specProblems("(`core/Map.js:1109–1210`)", roots, "page.md");
 		assert.equal(problems.length, 1);
-		assert.equal(problems[0].cite, "core/Map.js:1100–1201");
+		assert.equal(problems[0].cite, "core/Map.js:1109–1210");
 	} finally {
 		cleanup();
 	}
@@ -264,7 +264,7 @@ test("the C++ path is unchanged: an oracle extension only answers to the oracle 
 });
 
 test("a generated copy is not a cite target: dist/ is pruned from the port index", () => {
-	// The wave-14 shape: `main.js:998–1004` resolved against a 272 767-line bundle while the
+	// The wave-14 shape: `main.js:979–985` resolved against a 272 767-line bundle while the
 	// page means the 2 194-line source. A bundle's line numbers are not the source's.
 	const { root, cleanup } = fixture({
 		"apps/game/main.js": 12,
@@ -368,7 +368,7 @@ test("the history ratchet allows the log's measured count and fails above it", (
 	const over = ratchetErrors(problems(4), ratchet);
 	assert.equal(over.length, 1);
 	assert.match(over[0], /has 4 unresolvable cite\(s\), above its ratchet of 3/u);
-	assert.deepEqual(ratchetErrors([{ file: "docs/engine/mechanics/x.md" }], ratchet), []);
+	assert.deepEqual(ratchetErrors([{ file: "packages/engine-docs/mechanics/x.md" }], ratchet), []);
 });
 
 test("a ratchet allowance is only for a cite that says what it quotes", () => {

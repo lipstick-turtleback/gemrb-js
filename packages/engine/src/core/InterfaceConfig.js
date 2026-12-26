@@ -4,7 +4,7 @@
 // Purpose: InterfaceConfig implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/InterfaceConfig.h + core/InterfaceConfig.cpp
@@ -23,9 +23,9 @@
 // template aliases collapse). CaseSensitive defaults to the non-WIN32 value
 // (true). GemRBPath (GemDataPath()) is host-resolved.
 
-import { LogLevel } from "./Logging/Logger.js";
-import { flushLogs, log as Log } from "./Logging/Logging.js";
-import { StringMap } from "./Strings/StringMap.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { flushLogs, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { StringMap } from "@gemrb-js/formats/core/Strings/StringMap.js";
 
 // MAX_CD (InterfaceConfig.h:24).
 export const MAX_CD = 6;

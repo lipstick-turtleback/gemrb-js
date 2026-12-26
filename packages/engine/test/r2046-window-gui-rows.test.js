@@ -8,11 +8,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { BitOp } from "../src/core/globals.js";
-import { Region } from "../src/core/Region.js";
 
 /** A window plus a plain view that records its focus transitions. */
 function makeWindow() {

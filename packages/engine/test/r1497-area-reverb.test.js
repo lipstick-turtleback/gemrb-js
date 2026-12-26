@@ -5,9 +5,9 @@
 // reached the mixer; the driver now comes from Interface's canonical store.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine } from "../src/boot.js";
 import { setAudioDriver } from "../src/core/Interface.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 

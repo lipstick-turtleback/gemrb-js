@@ -24,7 +24,7 @@
 // - Mix_FreeChunk halts channels playing the chunk WITHOUT the finished callback.
 // - Mix_SetPosition with angle > 180 on stereo swaps L/R after attenuating; this is the
 //   reason for GemRB's "+180° on 2-channel hardware" (SDLAudio.cpp:28–29).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 import {
 	AUDIO_S16SYS,

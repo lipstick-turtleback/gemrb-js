@@ -7,8 +7,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AnimationFlags } from "../src/core/Animation.js";
-import { SixteenToFive, SixteenToNine } from "../src/core/Orientation.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { SixteenToFive, SixteenToNine } from "@gemrb-js/formats/core/Orientation.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import {
 	IE_VVC,
 	P_HOLD,
@@ -16,7 +17,6 @@ import {
 	P_RELEASE,
 	ScriptedAnimation,
 } from "../src/core/ScriptedAnimation.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 
 const MAX_ORIENT = 16;
 

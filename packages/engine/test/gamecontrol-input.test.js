@@ -7,6 +7,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ControllerButton, EventMgr, MouseMoveMask, mouseDown } from "../src/core/GUI/EventMgr.js";
 import {
 	GameControl,
@@ -17,11 +19,9 @@ import {
 	TargetMode,
 } from "../src/core/GUI/GameControl.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Point, Region } from "../src/core/Region.js";
 import { DOOR_LOCKED, Door } from "../src/core/Scriptable/Door.js";
 import { InfoPoint } from "../src/core/Scriptable/InfoPoint.js";
 import { IE_CURSOR } from "../src/includes/ie_cursors.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 let nextID = 1;
 /** A creature at `pos` with the EA `ea`; hit within 10 px of its position. */

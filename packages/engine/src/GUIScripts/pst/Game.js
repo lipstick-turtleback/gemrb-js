@@ -10,10 +10,10 @@
 // `Actions.cpp:3034–3081` runs `CheckKarachUpgrade` through `RunFunction` with three arguments, which is
 // why the port's `runGUIScript` had to stop dropping them for the `Game` module.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ProtagonistMode } from "../../core/Game.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { IE } from "../../includes/ie_stats.js";
 import { OnLoad as messageWindowOnLoad } from "./MessageWindow.js";
 
 /** GameCheck.py:13 — `MAX_PARTY_SIZE` is a dictionary read, not a compile-time constant. */

@@ -3,8 +3,8 @@
 // DICE-SPECIAL-1: a flag in the "special" field is not a request for more dice.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { PEF, Projectile } from "../src/core/Projectile.js";
-import { Region } from "../src/core/Region.js";
 import {
 	Actor,
 	buildFxOpcodes,

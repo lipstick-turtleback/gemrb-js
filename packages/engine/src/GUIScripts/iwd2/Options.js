@@ -5,11 +5,11 @@
 // Unlike bg2's StartOpt, this window is GUIOPT 13 with the keyboard-mappings button, and
 // it disables the STARTWIN alias while it is up so the menu behind cannot be clicked.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { getScriptingView } from "../../core/GUI/GUIScriptInterface.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import {
 	openAudioOptions,
 	openGameplayOptions,

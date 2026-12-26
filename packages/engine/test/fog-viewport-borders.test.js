@@ -2,10 +2,10 @@
 // FogRenderer.cpp:343–387: overscan fills and clipped/mirrored BAM edges.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags, Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { FogMapData, FogRenderer } from "../src/core/FogRenderer.js";
-import { Region, Size } from "../src/core/Region.js";
-import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
-import { PixelFormat } from "../src/core/Video/Pixels.js";
 import { Video } from "../src/core/Video/Video.js";
 
 const rect = (r) => [r.x, r.y, r.w, r.h];

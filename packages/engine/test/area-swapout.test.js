@@ -2,12 +2,8 @@
 // Game::DelMap → LoadMap keeps persisted ARE state across an unload.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { Game } from "../src/core/Game.js";
-import { swapoutArea } from "../src/core/Interface.js";
-import { AreaMap } from "../src/core/Map.js";
-import { extToType } from "../src/core/Resources/resource-types.js";
-import { GEM_STREAM_START, StreamError } from "../src/core/Streams/DataStream.js";
+import { extToType } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { GEM_STREAM_START, StreamError } from "@gemrb-js/formats/core/Streams/DataStream.js";
 import {
 	CacheFileStream,
 	CachePath,
@@ -15,12 +11,16 @@ import {
 	cacheDirectory,
 	openCacheFile,
 	setCachePath,
-} from "../src/core/Streams/FileCache.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
+} from "@gemrb-js/formats/core/Streams/FileCache.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { CachePathImporter } from "@gemrb-js/formats/plugins/DirectoryImporter/DirectoryImporter.js";
+import { setZLibCodec } from "@gemrb-js/formats/plugins/ZLibManager/ZLibManager.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { Game } from "../src/core/Game.js";
+import { swapoutArea } from "../src/core/Interface.js";
+import { AreaMap } from "../src/core/Map.js";
 import { parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
-import { CachePathImporter } from "../src/plugins/DirectoryImporter/DirectoryImporter.js";
-import { setZLibCodec } from "../src/plugins/ZLibManager/ZLibManager.js";
 
 const mk = (name) => new AreaMap(name, null, {});
 
@@ -128,7 +128,7 @@ test("an unloaded area is re-imported from ARE bytes and AF_NOSAVE clears the ca
 });
 
 test("AddActor(init) marks the area visited for party members (Map.cpp:1731–1753)", async () => {
-	const { GFFlags } = await import("../src/core/globals.js");
+	const { GFFlags } = await import("@gemrb-js/formats/core/globals.js");
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const game = new Game({ hasFeature: (f) => f === GFFlags.AREA_VISITED_VAR });
 	const map = new AreaMap("AR0500", null, { game, hasFeature: game.services.hasFeature });
@@ -140,7 +140,7 @@ test("AddActor(init) marks the area visited for party members (Map.cpp:1731–17
 
 test("DelMap unselects non-party actors of the unloaded area and detaches persistents", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const game = new Game({ loadMapResource: (name) => mk(name) });
 	const area = game.getMap("AR1000", true);
 	const summon = new Actor();
@@ -166,7 +166,7 @@ test("DelMap unselects non-party actors of the unloaded area and detaches persis
 
 test("SendDiedTrigger: neighbours get Died() and allies lose morale (Actor.cpp:5539–5561)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const { TRIGGER } = await import("../src/core/Scriptable/Scriptable.js");
 	const game = new Game({ loadMapResource: (name) => mk(name) });
 	const map = game.getMap("AR1000", true);

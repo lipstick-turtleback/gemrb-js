@@ -2,7 +2,10 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DebugMode, setDebugMode } from "../src/core/Debug.js";
+import { DebugMode, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	AF_CHASE,
 	AF_DLG_INSTANT,
@@ -15,7 +18,6 @@ import {
 	TF_SAVED,
 } from "../src/core/GameScript/ScriptFlags.js";
 import { printFunction } from "../src/core/GameScript/ScriptTables.js";
-import { BitOp } from "../src/core/globals.js";
 import {
 	GA,
 	GFFlags,
@@ -26,7 +28,6 @@ import {
 	Table,
 	TRIGGER,
 } from "../src/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const layout = `2DA V1.0
 0
@@ -269,11 +270,11 @@ test("initialized runtime decodes IDS-selected action and trigger records and ex
 test("initializes against BG2 demo IDS and GemRB's shared override table", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
-	const { UNHARDCODED_SHARED } = await import("@grb/engine");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
+	const { UNHARDCODED_SHARED } = await import("@gemrb-js/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const gamePath = gameFolder("bg2-demo/game/");
 	const { scheduler, key } = await createGameSources(
 		new NodeFilesystem(gamePath),
 		{ gamePath },

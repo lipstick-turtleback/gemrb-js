@@ -9,13 +9,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
+import { GA } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { FindPathRequestType, NULL_PATH_REQUEST_ID } from "../src/core/PathFinderRequest.js";
-import { Point, SearchmapPoint } from "../src/core/Region.js";
 import { IE_ANI, Movable, MovementState } from "../src/core/Scriptable/Movable.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
-import { GA } from "../src/includes/ie_stats.js";
 
 const mk = (over = {}) => {
 	const calls = {

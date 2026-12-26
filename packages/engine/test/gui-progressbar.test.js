@@ -4,11 +4,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Animation } from "../src/core/Animation.js";
+import { Animation } from "@gemrb-js/formats/core/Animation.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { Progressbar } from "../src/core/GUI/Progressbar.js";
-import { Point, Region } from "../src/core/Region.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
 import {
 	CHU_CONTROL,
 	createWindowFromChu,

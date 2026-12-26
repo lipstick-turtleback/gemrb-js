@@ -3,7 +3,7 @@
 // Purpose: Inventory implementation for core engine behavior.
 // Readiness: 99% (partial)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Inventory.h + core/Inventory.cpp (round 315,
@@ -223,18 +223,18 @@ function sanitizeCharges(item, itm, useAsLibrary) {
 // injected here with permissive defaults so the storage law is testable now.
 // ===========================================================================
 
-import { IE } from "../includes/ie_stats.js";
+import { Effect } from "@gemrb-js/formats/core/Effect.js";
+import { GFFlags, setBits } from "@gemrb-js/formats/core/globals.js";
+import { CHG, IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC } from "@gemrb-js/formats/core/Item.js";
+import { resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { error, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { ArmorType } from "./CharAnimations.js";
 // Inventory.cpp:523–525 DisplayMsgCentered(HCStrings::LostItem, FT_ANY, GUIColors::XPCHANGE)
 import { FT, GUIColors } from "./DisplayMessage.js";
-import { Effect } from "./Effect.js";
 import { createItemCore } from "./GameScript/GSUtils.js";
-import { GFFlags, setBits } from "./globals.js";
-import { CHG, IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT, ITEM_LOC } from "./Item.js";
-import { resRefEquals } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { error, log as Log } from "./Logging/Logging.js";
 import { StoreActionType } from "./Store.js";
 
 // --- static slot indices (Inventory.cpp:27–40), set from SLOTTYPE.2DA ---

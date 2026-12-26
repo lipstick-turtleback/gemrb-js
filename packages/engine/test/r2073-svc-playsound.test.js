@@ -12,16 +12,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 async function bootEngineWithData() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const quiet = () => {};
 	return bootEngine({
@@ -44,7 +43,7 @@ test("SOUND-1: an int is the defsound arm — PlayDefaultSound(index, GUI) (:374
 	skip,
 }, async () => {
 	const { getAudioPlayback } = await import("../src/core/Interface.js");
-	const { SFXChannel } = await import("../src/core/Audio/AudioSettings.js");
+	const { SFXChannel } = await import("@gemrb-js/formats/core/Audio/AudioSettings.js");
 	const eng = await bootEngineWithData();
 	const playback = getAudioPlayback();
 	assert.ok(playback, "a boot installs the audio playback");

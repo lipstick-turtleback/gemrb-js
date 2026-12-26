@@ -11,16 +11,16 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { openLogFileSink } from "../src/boot.js";
-import { addGemRBLog } from "../src/core/Logging/Logging.js";
-import { mainLogger } from "../src/core/Logging/MainLogger.js";
+import { addGemRBLog } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { mainLogger } from "@gemrb-js/formats/core/Logging/MainLogger.js";
 import {
 	appendFileSync,
 	getPlatformFilesystem,
 	pathJoin,
 	setPlatformFilesystem,
 	writeFileSync,
-} from "../src/core/System/VFS.js";
+} from "@gemrb-js/formats/core/System/VFS.js";
+import { openLogFileSink } from "../src/boot.js";
 
 /** Run fn with the host filesystem installed, then put the previous one back. */
 function withFilesystem(fs, fn) {

@@ -3,7 +3,7 @@
 // Purpose: TableMgr declarations for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/TableMgr.h + plugins/2DAImporter (round 318,
@@ -15,8 +15,8 @@
 // (r1683 W10-SVC-15: the header still pointed at the deleted @grb/core package.)
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { parse2da, Table2da } from "../plugins/2DAImporter/2DAImporter.js";
-import { strtosigned, strtounsigned } from "./globals.js";
+import { strtosigned, strtounsigned } from "@gemrb-js/formats/core/globals.js";
+import { parse2da, Table2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 
 /** TableMgr::npos (TableMgr.h:36). */
 export const TABLE_NPOS = -1;

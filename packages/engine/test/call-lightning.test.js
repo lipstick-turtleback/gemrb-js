@@ -4,8 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { PEF, ProjectileState } from "../src/core/Projectile.js";
-import { GA, IE } from "../src/includes/ie_stats.js";
 import { Point, Projectile, ProjectileServer } from "../src/index.js";
 
 const ROUND = 90;

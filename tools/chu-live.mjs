@@ -25,7 +25,7 @@
  *   npm run mem:guard -- --limit 4G --label chu-live -- \
  *     node --max-old-space-size=1024 tools/chu-live.mjs --panel inventory
  *
- * Flags: --out DIR (default grb-tmp/chu-live), --root GAME_DIR, --pack CHU
+ * Flags: --out DIR (default _tmp_/chu-live), --root GAME_DIR, --pack CHU
  *        (default: the one the engine picks for the size), --size WxH (default: the
  *        game's own frame), --panel NAME (repeatable), --no-clicks,
  *        --area ARE (default AR0601, the area the panels are opened over),
@@ -39,10 +39,13 @@ import { resolve } from "node:path";
 import {
 	BitOp,
 	BufferFormat,
+	Button,
 	EventMgr,
 	extToType,
+	Font,
 	GEM_MB,
 	getGuiDictionary,
+	Label,
 	openInventoryWindow,
 	openJournalWindow,
 	openMapWindow,
@@ -51,30 +54,29 @@ import {
 	Point,
 	Region,
 	WindowFlags,
-} from "@grb/engine";
-import { GAME_FRAME, openHudCanvas, prepareHudWindowManager } from "../apps/game/gui-window.js";
-import { createItemCore } from "../packages/engine/src/core/GameScript/GSUtils.js";
-import { getScriptingView } from "../packages/engine/src/core/GUI/GUIScriptInterface.js";
-import { CREItem } from "../packages/engine/src/core/Inventory.js";
-import { ADIRF } from "../packages/engine/src/core/Map.js";
+} from "@gemrb-js/engine";
+import { createItemCore } from "@gemrb-js/engine/core/GameScript/GSUtils.js";
+import { getScriptingView } from "@gemrb-js/engine/core/GUI/GUIScriptInterface.js";
+import { CREItem } from "@gemrb-js/engine/core/Inventory.js";
+import { ADIRF } from "@gemrb-js/engine/core/Map.js";
 // The spellbook openers are module-level in the GUI scripts, not re-exported by the
 // engine barrel; their GemRB signature is (button, svc) unlike the rest.
-import { openMageWindow } from "../packages/engine/src/GUIScripts/GUIMG.js";
-import { openPriestWindow } from "../packages/engine/src/GUIScripts/GUIPR.js";
-import { openStoreService } from "../packages/engine/src/GUIScripts/GUISTORE.js";
-import { IE } from "../packages/engine/src/includes/ie_stats.js";
-import {
-	getContainerItem,
-	getSlotItem,
-} from "../packages/engine/src/plugins/GUIScript/GUIScript.js";
+import { openMageWindow } from "@gemrb-js/engine/GUIScripts/GUIMG.js";
+import { openPriestWindow } from "@gemrb-js/engine/GUIScripts/GUIPR.js";
+import { openStoreService } from "@gemrb-js/engine/GUIScripts/GUISTORE.js";
+import { getContainerItem, getSlotItem } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { GAME_FRAME, openHudCanvas, prepareHudWindowManager } from "@gemrb-js/host";
+import { createMeasure } from "@gemrb-js/test-kit/measure-windows";
 import { encodePng, openHarness, parseArgs, writeOut } from "./chu-harness.mjs";
 import { replayLayouts } from "./chu-layouts.mjs";
-import { measureWindow } from "./chu-measure.mjs";
 import { checkOutcomes, checkStore } from "./chu-outcomes.mjs";
 import { extendedPanels } from "./chu-panels.mjs";
 
+const measureWindow = createMeasure({ Button, Font, Label, Point });
+
 const args = parseArgs(process.argv.slice(2), {
-	out: "grb-tmp/chu-live",
+	out: "_tmp_/chu-live",
 	size: `${GAME_FRAME.w}x${GAME_FRAME.h}`,
 });
 const outDir = resolve(String(args.out));
@@ -118,7 +120,9 @@ engine.game.selectPCSingle(pc.InParty);
 
 // The spellbook panels need a caster with real SPL resources, so the party also
 // holds a mage and a cleric; the panel list selects the right one per window.
-const { CREKnownSpell, IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } = await import("@grb/engine");
+const { CREKnownSpell, IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } = await import(
+	"@gemrb-js/engine"
+);
 const mage = engine.createPartyMember({ classId: 1, level: 9, name: "MAGE" });
 for (const ref of ["SPWI112", "SPWI123", "SPWI212", "SPWI304"])
 	mage.spellbook.addKnownSpell(new CREKnownSpell(ref, Number(ref[4]) - 1, IE_SPELL_TYPE_WIZARD));
@@ -210,7 +214,7 @@ const windows = await openHudCanvas(
 );
 if (!windows) throw new Error(`the ${pack} HUD did not load`);
 const { events, manager } = prepared;
-// The bag the GUI scripts are bound with (apps/game/gui-window.js): the host's seams over the
+// The bag the GUI scripts are bound with (packages/host/src/windows.js): the host's seams over the
 // engine facade. `guiHooks.windowServices` alone is the host's *hook* bag — it carries only what
 // the host injects, so a binding the host no longer duplicates (r2111) is missing there and the
 // panel would fail on the harness's gap (`svc.getFont is not a function`, FA-83).

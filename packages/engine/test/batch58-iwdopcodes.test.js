@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { ieVarsMap } from "../src/core/ie_types.js";
+import { ieVarsMap } from "@gemrb-js/formats/core/ie_types.js";
 
 import {
 	buildIwdOpcodes,

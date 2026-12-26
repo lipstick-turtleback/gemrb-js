@@ -6,9 +6,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { ScreenFlags } from "../src/core/GUI/GameControl.js";
-import { BitOp } from "../src/core/globals.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
 import { Point, ScriptableType } from "../src/index.js";
 

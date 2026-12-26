@@ -6,16 +6,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 import { formatSaveDate, isQuickSaveSlot, isSaveGameSlot } from "../src/core/SaveGameIterator.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 
 function mount(t) {
 	const fs = new MemoryFilesystem();

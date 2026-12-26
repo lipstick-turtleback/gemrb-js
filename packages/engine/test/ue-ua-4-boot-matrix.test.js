@@ -15,10 +15,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine, resolveGuiScriptModule } from "../src/boot.js";
-import { GFFlags } from "../src/core/globals.js";
 import { hasFeature } from "../src/core/Interface.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 
 // [3EdRules, HasKaputz, SoundFolders, HasEEEffects] from each unhardcoded/<type>/gemrb.ini.
 const PROFILES = {

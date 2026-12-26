@@ -7,8 +7,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SFXChannel } from "../src/core/Audio/AudioSettings.js";
-import { CHG, ITEM_AT } from "../src/core/Item.js";
+import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { CHG, ITEM_AT } from "@gemrb-js/formats/core/Item.js";
 import { Actor, GameData, IE } from "../src/index.js";
 
 function mkActor(services = {}, stats = {}) {

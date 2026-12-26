@@ -38,7 +38,8 @@ import {
 	Table,
 	UNHARDCODED_SHARED,
 	Window,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
+import { portFiles } from "../../../scripts/port-roots.mjs";
 
 /** A font stub with the metrics seam the TextContainer layout calls (lesson 24,
  * r1208; same shape as gui-textedit.test.js): 6px per character, and every
@@ -560,12 +561,11 @@ test("FRACFRAME-1: a control stands on whole pixels, or its picture takes no cli
 });
 
 test("DEADOPT-1: something in the engine reads every option that BG2:EE's pages show", () => {
-	const src = new URL("../src/", import.meta.url);
 	const pages = /GUIOPT|GUIScripts\/(iwd2|pst|bg1|iwd|how)\/|\/data\/|options-bridge/u;
-	const files = readdirSync(src, { recursive: true })
-		.map((name) => `/${name}`)
-		.filter((name) => name.endsWith(".js") && !pages.test(name));
-	const code = files.map((name) => readFileSync(new URL(`.${name}`, src), "utf8")).join("\n");
+	const code = portFiles()
+		.filter((file) => !pages.test(file))
+		.map((file) => readFileSync(new URL(`../../../${file}`, import.meta.url), "utf8"))
+		.join("\n");
 	const listed = hiddenGroups("bg2ee").flatMap(({ rows }) =>
 		rows.filter(({ idle }) => !idle).map(({ key }) => key),
 	);

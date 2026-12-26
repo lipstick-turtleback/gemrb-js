@@ -5,9 +5,9 @@
 // the IWD2 MsgSys overlay delete in r1879-topwindow-lifecycle.test.js (CHU-47).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button, ButtonFlags } from "../src/core/GUI/Button.js";
-import { BitOp } from "../src/core/globals.js";
-import { Region } from "../src/core/Region.js";
 import { buttonSetPicture, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 const sprite = (name) => ({ name, Frame: { w: 1, h: 1 } });

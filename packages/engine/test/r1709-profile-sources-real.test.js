@@ -9,19 +9,18 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { addGameOverrides, readEngineName } from "../src/core/Interface.js";
-import { ResourceManager } from "../src/core/ResourceManager.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
-import { SClassID } from "../src/includes/SClassID.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 async function engineLuaText() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const fs = new NodeFilesystem(GAME);
 	if (!fs.existsSync("engine.lua")) return null;
 	const file = fs.openSync("engine.lua");
@@ -60,7 +59,7 @@ const CONFIG = Object.freeze({
 test("the home arm mounts the five profile sources named by the install's engine.lua", {
 	skip,
 }, async (t) => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const text = await engineLuaText();
 	assert.ok(text, "the EE install carries an engine.lua (:226–229)");
 	const profileName = readEngineName(text);
@@ -135,7 +134,7 @@ test("the home arm mounts the five profile sources named by the install's engine
 test("without a profile folder nothing mounts and GameProfile stays unset (:252)", {
 	skip,
 }, async (t) => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const text = await engineLuaText();
 	const profileRoot = mkdtempSync(join(tmpdir(), "grb-uprofile-empty-"));
 	t.after(() => rmSync(profileRoot, { recursive: true, force: true }));

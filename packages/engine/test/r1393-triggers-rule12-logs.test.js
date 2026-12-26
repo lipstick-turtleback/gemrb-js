@@ -11,9 +11,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DebugMode, setDebugMode } from "../src/core/Debug.js";
+import { DebugMode, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
-import { BitOp } from "../src/core/globals.js";
 import { bg2TimeStruct, ScriptableType } from "../src/index.js";
 
 const handlers = Object.fromEntries(statTriggerLinks.map(([name, fn]) => [name, fn]));

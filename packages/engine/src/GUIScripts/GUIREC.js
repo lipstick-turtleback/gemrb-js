@@ -1,20 +1,26 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/GUIREC.py — the character-record pages.
 
+import { BitOp, strtosigned, validSignedNumber } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import {
+	Color,
+	ColorBlack,
+	ColorGreen,
+	ColorWhite,
+	ColorYellow,
+} from "@gemrb-js/formats/core/RGBAColor.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction, ControlType } from "../core/GUI/Control.js";
 import { LabelFlags } from "../core/GUI/Label.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { ModalShadow } from "../core/GUI/Window.js";
-import { BitOp, strtosigned, validSignedNumber } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Color, ColorBlack, ColorGreen, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
 import { glyphState } from "../core/Scriptable/PCStatStruct.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_INNATE } from "../core/Spellbook.js";
-import { STRING_FLAGS } from "../core/StringMgr.js";
-import { IE } from "../includes/ie_stats.js";
 import { getPlayerPortrait, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";

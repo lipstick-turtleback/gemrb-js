@@ -4,7 +4,7 @@
 // Purpose: SpatialMonitor implementation for audio playback and spatial sound.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of core/Audio/SpatialMonitor.{h,cpp} (round 1187).
@@ -17,9 +17,9 @@
 // The identity check at cpp:60 compares the same source object (operator== on
 // handles is pointer identity here).
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { getAudioDrv, getGameControl } from "../Interface.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
 
 // r1626 EA-D2: rule-12 log for upstream-silent guard refusals (once per kind).
 const loggedOnce = new Set();

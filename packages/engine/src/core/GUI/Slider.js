@@ -4,12 +4,12 @@
 // Purpose: Slider implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point } from "../Region.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { Control, ControlAction, ControlType } from "./Control.js";
 import { GEM_MB } from "./EventMgr.js";
 import { getGuiDictionary } from "./GUIScriptInterface.js";

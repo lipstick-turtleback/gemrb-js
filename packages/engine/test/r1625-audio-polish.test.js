@@ -1,4 +1,4 @@
-// r1625 audio polish pins (plan: docs/engine/mechanics/presentation/audio.md):
+// r1625 audio polish pins (plan: packages/engine-docs/mechanics/presentation/audio.md):
 //  A9 Ambient ieWord/ieDword unsigned wraps (Ambient.cpp:13–21, :33–40)
 //  A8 WAVReader zero-filled fmt fields beyond fmtLen (WAVReader.cpp:139–143)
 //  (the A2/A3/A5 driver-seam pins moved to r1698-sdl-audio.test.js with the literal SDLAudio port)
@@ -6,9 +6,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel as LOG_LEVEL } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { parseWavHeader } from "@gemrb-js/formats/plugins/WAVReader/WAVReader.js";
 import { Ambient } from "../src/core/Audio/Ambient.js";
-import { LogLevel as LOG_LEVEL } from "../src/core/Logging/Logger.js";
-import { parseWavHeader } from "../src/plugins/WAVReader/WAVReader.js";
 
 // ---------- A9: Ambient unsigned wraps ----------
 

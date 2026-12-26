@@ -4,7 +4,7 @@
 // Purpose: PROImporter implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Phase 2 (core-mirror-gemrb): the PRO byte decode now lives HERE, inside the
@@ -19,14 +19,14 @@
 // `DataStream::ReadResRef` (`DataStream.h:36`, case preserved — the header used to claim they
 // were upper-cased, PROJ16-F3). Error classes are shared core primitives.
 
-import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { GEM_STREAM_START } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
 import { ProjectileExtension } from "../../core/Projectile.js";
 import { ProjectileMgr } from "../../core/ProjectileMgr.js";
-import { Color } from "../../core/RGBAColor.js";
-import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
-import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
 /** Signature + version header size (PROImporter::Open reads 8+2). */
 export const PRO_HEADER_SIZE = 10;

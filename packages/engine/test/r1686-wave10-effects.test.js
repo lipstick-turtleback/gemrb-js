@@ -17,25 +17,25 @@
 //   W10-FXA-19 Effect.equals falls through to the resource compare (Effect.cpp:128–131)
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createGameDataServices } from "../src/boot.js";
-import { Effect, FX_TARGET } from "../src/core/Effect.js";
-import { EffectQueue } from "../src/core/EffectQueue.js";
-import { Game } from "../src/core/Game.js";
-import { GFFlags } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { Effect, FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { RAND, seedInstance } from "@gemrb-js/formats/core/RNG.js";
+import { defaultQueue, SPL_FLAGS, SPLExtHeader, Spell } from "@gemrb-js/formats/core/Spell.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { createGameDataServices } from "../src/boot.js";
+import { EffectQueue } from "../src/core/EffectQueue.js";
+import { Game } from "../src/core/Game.js";
 import { Particles, SP_TYPE } from "../src/core/Particles.js";
 import { ticksToMs } from "../src/core/Projectile.js";
-import { Color } from "../src/core/RGBAColor.js";
-import { RAND, seedInstance } from "../src/core/RNG.js";
-import { defaultQueue, SPL_FLAGS, SPLExtHeader, Spell } from "../src/core/Spell.js";
 import { Spellbook } from "../src/core/Spellbook.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 import { VEFObject } from "../src/core/VEFObject.js";
 
 /** Collect the engine's log lines while `fn` runs (async-safe: the promise is awaited). */

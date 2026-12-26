@@ -16,17 +16,17 @@
 //  - `addKnownSpell` takes a CRE known-spell record (`CREKnownSpell`/: Spellbook.cpp:503), not
 //    a parsed `Spell` — passing a `Spell` answers a silent `false` (no Type/Level).
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against the BG2:EE disc";
-const EE = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const EE = gameFolder("Baldur's Gate II Enhanced Edition");
 
 // The fresh-install / headless conditions `r1347` already documents as accepted.
 const BENIGN =
@@ -57,8 +57,8 @@ test("r2209 EE: XP, HP, name, items, known spells, journal and formation survive
 		if (name.toLowerCase() !== "save") symlinkSync(join(EE, name), join(root, name));
 	mkdirSync(join(root, "save"));
 
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { IE } = await import("../src/index.js");
 	const boot = () =>

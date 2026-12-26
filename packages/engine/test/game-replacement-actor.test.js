@@ -4,9 +4,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Game } from "../src/core/Game.js";
-import { Point } from "../src/core/Region.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 function setup({ partyLevel = 12, npcLevel = 3, flags = 0, state = 0, cutscene = false } = {}) {
 	const loads = [];

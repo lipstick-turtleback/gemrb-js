@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { dialogTriggerLinks } from "../src/core/GameScript/DialogLinks.js";
 import { TF_PRECOMPILED } from "../src/core/GameScript/ScriptFlags.js";
 import { DF_IN_DIALOG, DF_UNBREAKABLE } from "../src/core/GUI/GameControlDefs.js";
@@ -20,7 +21,6 @@ import {
 	setBits,
 	Table,
 } from "../src/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 // A stub area must point to itself like GemRB's real Map (Map.cpp:201);
 // SetMap guards on GetCurrentArea (Scriptable.cpp:102–106).

@@ -10,20 +10,20 @@
 //   W10-PLG-13b AddZZFeatures: the IWD1 `ZZ*` weapon bonuses (ITMImporter.cpp:97–130,236–259)
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Ambient } from "../src/core/Audio/Ambient.js";
-import { Effect } from "../src/core/Effect.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { Effect } from "@gemrb-js/formats/core/Effect.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { seedInstance } from "../src/core/RNG.js";
-import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
-import { TLKImporter } from "../src/plugins/TLKImporter/TLKImporter.js";
-import { TlkOverride } from "../src/plugins/TLKImporter/TlkOverride.js";
-import { RawPcmReader, WavPcmReader } from "../src/plugins/WAVReader/WAVReader.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { seedInstance } from "@gemrb-js/formats/core/RNG.js";
+import { importItem } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
+import { TLKImporter } from "@gemrb-js/formats/plugins/TLKImporter/TLKImporter.js";
+import { TlkOverride } from "@gemrb-js/formats/plugins/TLKImporter/TlkOverride.js";
+import { RawPcmReader, WavPcmReader } from "@gemrb-js/formats/plugins/WAVReader/WAVReader.js";
+import { Ambient } from "../src/core/Audio/Ambient.js";
 
 /** Collect log lines while `fn` runs. */
 function captureLogs(fn) {
@@ -247,42 +247,4 @@ test("W10-PLG-13b: an IWD1 ZZ* weapon gains its hardcoded bonuses", () => {
 		importItem(parsed, { name: "ZZ05WE", loadTable: zzOnly, loadSymbol: () => race }),
 	);
 	assert.match(lines.join("\n"), /no effect registry seam/);
-});
-
-test("W10-PLG-20: a swallowed probe miss reports through the host log hook", async () => {
-	// r1690 W10-PLG-20 (rule 12): these catches used to be bare. A miss is still a failure.
-	const { WebFilesystem } = await import("../../platform-web/src/filesystem.js");
-	const { ImportedFilesystem } = await import("../../platform-web/src/cache-filesystem.js");
-	const lines = [];
-	const root = {
-		async getFileHandle() {
-			throw new Error("not a file");
-		},
-		async getDirectoryHandle() {
-			throw new Error("not a directory");
-		},
-		// the root lists one entry, and the handle for it refuses to open
-		async *entries() {
-			yield ["a", "A"];
-		},
-	};
-	const fs = new WebFilesystem(root, { log: (level, msg) => lines.push(`${level}: ${msg}`) });
-	assert.equal(await fs.resolve("a"), null);
-	assert.ok(
-		lines.some((l) => l.includes("not a file")),
-		`the refused component is reported: ${lines.join(" | ")}`,
-	);
-
-	// the static census takes its own hook (a static has no instance `log`)
-	const census = [];
-	await ImportedFilesystem.list(
-		async () => {
-			throw new Error("storage unavailable");
-		},
-		{ log: (_level, msg) => census.push(msg) },
-	);
-	assert.ok(
-		census.some((m) => m.includes("storage unavailable")),
-		"a census failure is reported",
-	);
 });

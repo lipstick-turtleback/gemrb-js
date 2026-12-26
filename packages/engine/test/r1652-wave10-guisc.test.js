@@ -19,7 +19,8 @@ import {
 	Modal,
 	parseChu,
 	WindowManager,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import * as ActionsWindowModule from "../src/GUIScripts/ActionsWindow.js";
 
 // Every ActionsWindow FUNCTION column of unhardcoded/shared/keymap.2da:16–54.
@@ -56,7 +57,7 @@ const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, g
 
 test("every ActionsWindow keymap row has a module-level Action*Pressed export", () => {
 	for (const name of KEYMAP_ROWS) {
-		// resolveGUIScriptFunction's lowerFirst step (boot.js:522) is how the registry
+		// resolveGUIScriptFunction's lowerFirst step (boot.js:544) is how the registry
 		// reaches a camelCase export for the Python-style name.
 		const camel = name.charAt(0).toLowerCase() + name.slice(1);
 		assert.equal(
@@ -74,11 +75,9 @@ test("an unbound ActionsWindow hotkey logs and refuses instead of throwing", () 
 });
 
 test("the action hotkeys press the bound bar (BG2:EE GUIW)", async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,

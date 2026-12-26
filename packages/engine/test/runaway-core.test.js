@@ -3,10 +3,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { runAwayFromCore } from "../src/core/GameScript/GSUtils.js";
 import { RunAway } from "../src/core/GameScript/ScriptFlags.js";
-import { Point } from "../src/core/Region.js";
 import { MOD_TYPE } from "../src/core/Scriptable/Actor.js";
 
 function fakeActor({ area = null, speed = 2, gameData = null } = {}) {

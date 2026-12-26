@@ -4,7 +4,7 @@
 // Purpose: BucketPriorityQueue declarations for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of GemRB core/BucketPriorityQueue.h (round 1207). The 'open
@@ -16,10 +16,10 @@
 // whichever bucket needs one, costs in their own array so Pop()'s scan reads
 // nothing else (:282–289).
 
-import { LogLevel } from "./Logging/Logger.js";
-import { log } from "./Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
 import { OccupancyBitmap } from "./OccupancyBitmap.js";
-import { SearchmapPoint } from "./Region.js";
 
 const BPQ_COST_SHIFT = 6; // :184 — 64 units, a quarter tile, per bucket
 const BUCKETS_COUNT = 208000; // :191 — spans ~52000 tiles of fixed-point cost

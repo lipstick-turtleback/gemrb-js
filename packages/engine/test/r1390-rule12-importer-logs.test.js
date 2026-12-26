@@ -10,14 +10,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 import { parseAre, parseAreEntities, serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
 import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";
 

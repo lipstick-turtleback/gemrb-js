@@ -9,21 +9,21 @@
 // returned false on its first line (the whole IWD/EE splprot matcher dead) and every
 // `svc().pstflags`/`svc().iwd2fx` branch read `undefined` → false, running the 2ed law on
 // IWD2/PST as well.
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { EffectQueue } from "../src/core/EffectQueue.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to boot against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 /** Boot the engine against the local BG2:EE install. */
 async function boot() {
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const quiet = {
 		warning() {},
 		debug() {},

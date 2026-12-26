@@ -5,11 +5,11 @@
 // seam, so the label kept its content.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { dragItem, getMessageLabel, releaseDraggedItem } from "../src/core/Interface.js";
 import { ASI } from "../src/core/Inventory.js";
-import { Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { dropDraggedItem } from "../src/plugins/GUIScript/GUIScript.js";
 

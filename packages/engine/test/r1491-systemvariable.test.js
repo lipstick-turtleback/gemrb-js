@@ -4,9 +4,9 @@
 // boot's GUI-script service, since the host's own copy was retired (rule 13).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine } from "../src/boot.js";
 import { EventMgr } from "../src/core/GUI/EventMgr.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { getSystemVariable, SV } from "../src/plugins/GUIScript/GUIScript.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };

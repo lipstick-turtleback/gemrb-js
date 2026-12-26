@@ -7,19 +7,19 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { PrintColors } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack, ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags, Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { GlobalTimer } from "../src/core/GlobalTimer.js";
 import { Label, LabelFlags } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ScrollView } from "../src/core/GUI/ScrollView.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { PrintColors } from "../src/core/GUI/TextSystem/Font.js";
 import { TextContainer } from "../src/core/GUI/TextSystem/TextContainer.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { ModalShadow, Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Point, Region } from "../src/core/Region.js";
-import { Color, ColorBlack, ColorWhite } from "../src/core/RGBAColor.js";
-import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
 
 /** Recording Video stand-in: tracks clip history, blits, rects and the
  * drawing-buffer stack (Video::PushDrawingBuffer / PopDrawingBuffer). */

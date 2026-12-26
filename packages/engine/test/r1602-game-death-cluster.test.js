@@ -12,9 +12,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { seedInstance } from "@gemrb-js/formats/core/RNG.js";
 import { ProtagonistMode } from "../src/core/Game.js";
-import { GFFlags } from "../src/core/globals.js";
-import { seedInstance } from "../src/core/RNG.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
 import { Game, IE } from "../src/index.js";
 

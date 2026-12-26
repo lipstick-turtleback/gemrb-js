@@ -4,9 +4,9 @@
 // spawn.ini pipeline behind area respawns and had no behavioural pin at all.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { bg2TimeStruct } from "../src/core/Core.js";
 import { CF, IniSpawn, SpawnEntry } from "../src/core/IniSpawn.js";
-import { Point } from "../src/core/Region.js";
 
 function makeSpawn(services = {}) {
 	const spawned = [];

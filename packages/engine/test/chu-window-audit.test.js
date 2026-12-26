@@ -3,9 +3,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
 import { TextEdit } from "../src/core/GUI/TextEdit.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { Point, Region, Size } from "../src/core/Region.js";
 import { positionStepWin } from "../src/GUIScripts/CharGenCommon.js";
 import { besideGrid } from "../src/GUIScripts/GUIClasses.js";
 

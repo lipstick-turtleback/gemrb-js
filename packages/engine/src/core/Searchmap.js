@@ -4,7 +4,7 @@
 // Purpose: Area search/terrain map decode + PathMapFlags grid for the pathfinder.
 // Readiness: 100% (ported)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Phase 2 (core-mirror-gemrb): searchmap decode + PATH_MAP_FLAGS moved from
@@ -12,9 +12,9 @@
 // AREImporter.cpp:207-247 buildTileProps). decodeBmp imported from core
 // transitionally (BMP absorption follows).
 
-import { decodeBmp } from "../plugins/BMPImporter/BMPImporter.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { decodeBmp } from "@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js";
 
 // BG2 area search/terrain maps. The per-area `<wedref>SR.bmp` (day) /
 // `…LN/SR` variants hold one pixel per searchmap cell (16×12 px), palette
@@ -24,7 +24,11 @@ import { log as Log } from "./Logging/Logging.js";
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // Searchmap tile geometry (SEARCHMAP_TILE_WIDTH (Region.h:88–90)); re-exported for callers.
-export { SEARCHMAP_TILE_DIAGONAL, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "./Region.js";
+export {
+	SEARCHMAP_TILE_DIAGONAL,
+	SEARCHMAP_TILE_HEIGHT,
+	SEARCHMAP_TILE_WIDTH,
+} from "@gemrb-js/formats/core/Region.js";
 
 /** PathMapFlags bits (TileProps.h:25-40). IMPASSABLE is the *absence* of PASSABLE. */
 export const PATH_MAP_FLAGS = Object.freeze({

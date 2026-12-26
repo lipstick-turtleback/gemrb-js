@@ -3,7 +3,7 @@
 // Purpose: Core implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 0
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Core.cpp (round 310, wave 0).
@@ -26,27 +26,19 @@
 // - WithinAudibleRange/Schedule take the services they read from the global
 //   `core` upstream (hasFeature / TimeStruct) — injected, not global.
 
+import {
+	angleFromPoints,
+	squaredDistance as pointSquaredDistance,
+} from "@gemrb-js/formats/core/Geometry.js";
+import { feet2Pixels, GFFlags, ScriptableType } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 import { UNHARDCODED_BG2 } from "../data/unhardcoded/index.js";
-import { IE } from "../includes/ie_stats.js";
-import { parse2da } from "../plugins/2DAImporter/2DAImporter.js";
-import { angleFromPoints, squaredDistance as pointSquaredDistance } from "./Geometry.js";
-import { GFFlags } from "./globals.js";
 import { Table } from "./Table.js";
 
 const f = Math.fround;
 
-/** ScriptableType (Scriptable.h:106–114) — provisional home until Scriptable.h lands. */
-export const ScriptableType = Object.freeze({
-	ST_ACTOR: 0,
-	ST_PROXIMITY: 1,
-	ST_TRIGGER: 2,
-	ST_TRAVEL: 3,
-	ST_DOOR: 4,
-	ST_CONTAINER: 5,
-	ST_AREA: 6,
-	ST_GLOBAL: 7,
-	ST_ANY: 8,
-});
+export { feet2Pixels, ScriptableType };
 
 /** EA relation results (Interface.h:189–191). */
 export const EARelationResult = Object.freeze({
@@ -149,20 +141,6 @@ export function personalLineDistance(v, w, s) {
 		}
 	}
 	return { distance: personalDistance(p, s), proj: t };
-}
-
-/**
- * Feet2Pixels (Core.cpp:175–181) — the BG2 iso ellipse: 16 px/foot horizontal,
- * 12 vertical; radius at angle = sqrt(1/(cos²/16² + sin²/12²)) × feet.
- * Float32 at each C++ float step (std::sin/cos/pow/sqrt on float_t).
- * The Kjeron range notes (Core.cpp:148–173) are the law behind the constants:
- * visual/script range 448h/336v = 28 feet; casting range 1 foot per unit.
- */
-export function feet2Pixels(feet, angle) {
-	const sin2 = f(f(f(Math.sin(angle)) / 12) ** 2);
-	const cos2 = f(f(f(Math.cos(angle)) / 16) ** 2);
-	const r = f(Math.sqrt(f(1 / f(cos2 + sin2))));
-	return f(r * feet);
 }
 
 /**

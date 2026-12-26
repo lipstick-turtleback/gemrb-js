@@ -25,9 +25,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { isStar } from "@gemrb-js/formats/core/ie_types.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
-import { isStar } from "../src/core/ie_types.js";
 
 const handlers = Object.fromEntries(actionLinksBatch.map(([n, f]) => [n, f]));
 
@@ -97,9 +98,9 @@ const skip =
 
 test("a booted engine has a loaded music list and the StartSong seams", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const GAME = gameFolder("bg2-demo/game/");
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

@@ -4,12 +4,12 @@
 // Purpose: PythonConversions implementation for resource or engine plugin behavior.
 // Readiness: replaced
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Color } from "../../core/RGBAColor.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 
 /**
  * ColorFromPy (PythonConversions.cpp:16–39) — a script colour dict `{r, g, b[, a]}` to a Color.

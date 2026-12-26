@@ -1,6 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import {
+	DLG_TR_ACTION,
+	DLG_TR_TRIGGER,
+	splitDialogStatements,
+} from "@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	Dialog,
 	GFFlags,
@@ -11,12 +19,6 @@ import {
 	ScriptableType,
 	Table,
 } from "../src/index.js";
-import {
-	DLG_TR_ACTION,
-	DLG_TR_TRIGGER,
-	splitDialogStatements,
-} from "../src/plugins/DLGImporter/DLGImporter.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 test("dialog splitting follows the two-pass rules for adjacent and malformed statements", () => {
 	assert.deepEqual(splitDialogStatements('First()Second("with spaces")'), [
@@ -129,11 +131,11 @@ test("import distinguishes absent state conditions from empty transition conditi
 test("imports BG2 demo AJANTI transitions and executes a compiled dialogue action", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { parseDlg } = await import("../src/plugins/DLGImporter/DLGImporter.js");
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { parseDlg } = await import("@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js");
+	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const gamePath = gameFolder("bg2-demo/game/");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(gamePath),
 		{ gamePath },

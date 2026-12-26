@@ -11,10 +11,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { EventMgr, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { PY_NONE_AS_INT } from "../src/core/GUI/GUIScriptInterface.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { Point, Region } from "../src/core/Region.js";
 import { CloseContinueWindow } from "../src/GUIScripts/GUIWORLD.js";
 import { closeContinueWindow as pstCloseContinueWindow } from "../src/GUIScripts/pst/GUIWORLD.js";
 

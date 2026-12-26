@@ -15,16 +15,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { StrRefs } from "../src/core/DisplayMessage.js";
-import { displayStringCoreVC } from "../src/core/GameScript/GSUtils.js";
-import { Item } from "../src/core/Item.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { Item } from "@gemrb-js/formats/core/Item.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { StrRefs } from "../src/core/DisplayMessage.js";
+import { displayStringCoreVC } from "../src/core/GameScript/GSUtils.js";
 import { Projectile } from "../src/core/Projectile.js";
 import { ProjectileServer } from "../src/core/ProjectileServer.js";
 import { Actor } from "../src/index.js";

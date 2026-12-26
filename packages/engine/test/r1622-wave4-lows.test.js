@@ -23,6 +23,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
+import { parseWavHeader } from "@gemrb-js/formats/plugins/WAVReader/WAVReader.js";
 import { Game } from "../src/core/Game.js";
 import { parsePointDef } from "../src/core/IniSpawn.js";
 import { KeyMap } from "../src/core/KeyMap.js";
@@ -30,9 +33,6 @@ import { EFX_PROFILE_DUNGEON, MapReverb } from "../src/core/MapReverb.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
 import { IE } from "../src/index.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
-import { parseWavHeader } from "../src/plugins/WAVReader/WAVReader.js";
 
 // --- 2DA: read-line and explode laws -------------------------------------------
 

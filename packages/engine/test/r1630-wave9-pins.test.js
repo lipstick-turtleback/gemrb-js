@@ -5,17 +5,16 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { createCharAnimationsFactory } from "../src/boot.js";
-import { parseAvatarTables } from "../src/core/Avatars.js";
-import { GFFlags } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { createCharAnimationsFactory } from "../src/boot.js";
+import { parseAvatarTables } from "../src/core/Avatars.js";
 
 /** Capture engine Log lines as "LEVEL [owner] message" (rule 12 pins). */
 function captureLog(lines) {

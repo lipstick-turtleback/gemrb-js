@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { Inventory } from "../src/core/Inventory.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
@@ -66,7 +66,7 @@ test("IWD2: weapon sets pair each melee slot with the next as its shield", () =>
 
 test("DropItemAtLocation: slot and ResRef overloads, the death drop with gold (Inventory.cpp:794–891)", async () => {
 	const { IE_INV_ITEM } = await import("../src/core/Inventory.js");
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	configure(false);
 	Inventory.setFistSlot(0);
 	Inventory.setMagicSlot(2);

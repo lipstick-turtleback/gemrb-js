@@ -12,8 +12,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { IE_ANI } from "../src/core/CharAnimations.js";
-import { BitOp } from "../src/core/globals.js";
 import { Modal } from "../src/core/Scriptable/Actor.js";
 import { Actor, GUIColors, HCStrings, IE } from "../src/index.js";
 

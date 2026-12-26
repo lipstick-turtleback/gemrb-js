@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port addition: no upstream counterpart — the composition root that wires the ported
-// engine to injected platform services (docs/engine/mechanics/runtime/boot-order.md); GemRB's equivalent is
+// engine to injected platform services (packages/engine-docs/mechanics/runtime/boot-order.md); GemRB's equivalent is
 // the C++ main/Interface construction, which is a host concern here.
 // Boot wiring — connects the ported GemRB engine to the platform proxies and the
-// resource pipeline so the game can actually start (docs/engine/mechanics/runtime/boot-order.md,
+// resource pipeline so the game can actually start (packages/engine-docs/mechanics/runtime/boot-order.md,
 // docs/engine/platform-interface.md). The engine stays platform-free: this module
 // receives injected services (filesystem/compression/video/audio/input/time/ui) and
 // assembles a bootable engine. Audio is wired end to end (AudioBackend + the preset/SFX
@@ -18,15 +18,75 @@
 // still described one).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { AreaFilms } from "./core/AreaFilm.js";
-import { AmbientMgr } from "./core/Audio/AmbientMgr.js";
-import { AudioBackend, STREAM_QUEUE_MIN_SIZE } from "./core/Audio/AudioBackend.js";
 import {
 	AudioPreset,
 	AudioSettings,
 	getChannelByName,
 	SFXChannel,
-} from "./core/Audio/AudioSettings.js";
+} from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { DebugMode, inDebugMode, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { GEM_ERROR } from "@gemrb-js/formats/core/errors.js";
+import { BitOp, GFFlags, TIMEOFDAY, timeOfDay } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef, isStar, resRefEquals, statArray } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addGemRBLog,
+	log as Log,
+	removeLogWriter,
+	setConsoleWindowLogLevel,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import {
+	LOG_LEVEL,
+	logTo,
+	mainLogger,
+	parseLogLevel,
+	routeGemRBLog,
+} from "@gemrb-js/formats/core/Logging/MainLogger.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { ItemMgr } from "@gemrb-js/formats/core/ResourceMgr.js";
+import { extToType } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import {
+	Color,
+	ColorCyan,
+	ColorGreen,
+	ColorMagenta,
+	ColorRed,
+	ColorWhite,
+	ColorYellow,
+} from "@gemrb-js/formats/core/RGBAColor.js";
+import { RAND, RandomFlip } from "@gemrb-js/formats/core/RNG.js";
+import { SaveGameAREExtractor } from "@gemrb-js/formats/core/SaveGameAREExtractor.js";
+import {
+	buildSpellTables,
+	resolveSpellNameFromNumber,
+	resolveSpellNumber,
+} from "@gemrb-js/formats/core/Spell.js";
+import { GEM_STREAM_START } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import {
+	CachePath,
+	cacheDirectory,
+	setCachePath,
+} from "@gemrb-js/formats/core/Streams/FileCache.js";
+import { FileStream } from "@gemrb-js/formats/core/Streams/FileStream.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import {
+	appendFileSync,
+	pathJoin,
+	setVFSConfig,
+	writeFileSync,
+} from "@gemrb-js/formats/core/System/VFS.js";
+import { AcmReader, isAcmSound } from "@gemrb-js/formats/plugins/ACMReader/ACMReader.js";
+import { MUSImporter } from "@gemrb-js/formats/plugins/MUSImporter/MUSImporter.js";
+import {
+	isOggSound,
+	OggReader,
+	oggSoundInfo,
+} from "@gemrb-js/formats/plugins/OGGReader/OGGReader.js";
+import { parseWavHeader, WavPcmReader } from "@gemrb-js/formats/plugins/WAVReader/WAVReader.js";
+import { AreaFilms } from "./core/AreaFilm.js";
+import { AmbientMgr } from "./core/Audio/AmbientMgr.js";
+import { AudioBackend, STREAM_QUEUE_MIN_SIZE } from "./core/Audio/AudioBackend.js";
 import { MusicLoop } from "./core/Audio/MusicLoop.js";
 import { AudioPlayback } from "./core/Audio/Playback.js";
 import { SpatialMonitor } from "./core/Audio/SpatialMonitor.js";
@@ -54,12 +114,10 @@ import {
 	TimeStruct,
 	withinPersonalRange,
 } from "./core/Core.js";
-import { DebugMode, inDebugMode, setDebugMode } from "./core/Debug.js";
 import { DialogHandler } from "./core/DialogHandler.js";
 import { DisplayMessage, FT, GUIColors, StrRefs } from "./core/DisplayMessage.js";
 import { canDualClass, dualClass } from "./core/DualClass.js";
 import { EffectQueue, FX_RESULT } from "./core/EffectQueue.js";
-import { GEM_ERROR } from "./core/errors.js";
 import { FogRenderer } from "./core/FogRenderer.js";
 import { EF_SELECTION, Game, JP_INITPOS, RestChecks } from "./core/Game.js";
 import { GameData, translateStat } from "./core/GameData.js";
@@ -95,7 +153,6 @@ import { Label } from "./core/GUI/Label.js";
 import { TextArea } from "./core/GUI/TextArea.js";
 import { TooltipBackground } from "./core/GUI/Tooltip.js";
 import { View } from "./core/GUI/View.js";
-import { BitOp, GFFlags, TIMEOFDAY, timeOfDay } from "./core/globals.js";
 import {
 	AUTOPAUSE,
 	addLoadedFont,
@@ -259,6 +316,7 @@ import {
 	setSaveGameIterator,
 	setScrollCursorBam,
 	setSpellCore,
+	setStrrefHandle,
 	setTimerClock,
 	setTooltipBackground,
 	setTooltipFontResRef,
@@ -290,45 +348,16 @@ import {
 	SLOT,
 	SLOT_EFFECT,
 } from "./core/Inventory.js";
-import { ieStrRef, isStar, resRefEquals, statArray } from "./core/ie_types.js";
 import { KEY_SETTING, KeyMap, keySetting } from "./core/KeyMap.js";
 import { canLevelUp, dualClassInfo, levelUpActor, prepareLevelUpActor } from "./core/LevelUp.js";
-import { LogLevel } from "./core/Logging/Logger.js";
-import {
-	addGemRBLog,
-	log as Log,
-	removeLogWriter,
-	setConsoleWindowLogLevel,
-} from "./core/Logging/Logging.js";
-import {
-	LOG_LEVEL,
-	logTo,
-	mainLogger,
-	parseLogLevel,
-	routeGemRBLog,
-} from "./core/Logging/MainLogger.js";
 import { EFX_PROFILE_REVERB_INVALID, MapReverb } from "./core/MapReverb.js";
 import { OpcodeRegistry } from "./core/OpcodeRegistry.js";
 import { palettesFromImageRows } from "./core/Paperdoll.js";
 import { PathFinderScheduler } from "./core/PathFinderScheduler.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
-import { Point, Region, Size } from "./core/Region.js";
-import { ItemMgr } from "./core/ResourceMgr.js";
 import { createGameSources } from "./core/Resources/game-sources.js";
-import { extToType } from "./core/Resources/resource-types.js";
 import { decodeTileset } from "./core/Resources/tilesets.js";
-import {
-	Color,
-	ColorCyan,
-	ColorGreen,
-	ColorMagenta,
-	ColorRed,
-	ColorWhite,
-	ColorYellow,
-} from "./core/RGBAColor.js";
-import { RAND, RandomFlip } from "./core/RNG.js";
-import { SaveGameAREExtractor } from "./core/SaveGameAREExtractor.js";
 import { canSave, doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.js";
 import {
 	Actor,
@@ -358,15 +387,8 @@ import { FIRST_FILE_STATE, ModalFeat, stateGlyph } from "./core/Scriptable/PCSta
 import { SCR, TRAP, TRIGGER, TriggerEntry } from "./core/Scriptable/Scriptable.js";
 import { ScriptEngine } from "./core/ScriptEngine.js";
 import { ScriptedAnimation } from "./core/ScriptedAnimation.js";
-import { buildSpellTables, resolveSpellNameFromNumber, resolveSpellNumber } from "./core/Spell.js";
 import { Spellbook } from "./core/Spellbook.js";
 import { StoreSession, storeFromRecord } from "./core/StoreSession.js";
-import { GEM_STREAM_START } from "./core/Streams/DataStream.js";
-import { CachePath, cacheDirectory, setCachePath } from "./core/Streams/FileCache.js";
-import { FileStream } from "./core/Streams/FileStream.js";
-import { MemoryStream } from "./core/Streams/MemoryStream.js";
-import { STRING_FLAGS } from "./core/StringMgr.js";
-import { appendFileSync, pathJoin, setVFSConfig, writeFileSync } from "./core/System/VFS.js";
 import { Table } from "./core/Table.js";
 import { TileMap } from "./core/TileMap.js";
 import { TileOverlay } from "./core/TileOverlay.js";
@@ -550,13 +572,9 @@ import * as StartOptGui from "./GUIScripts/StartOpt.js";
 import * as TextScreenGui from "./GUIScripts/TextScreen.js";
 import * as AutodetectTestGui from "./GUIScripts/test/Autodetect.js";
 import { Feat } from "./includes/ie_feats.js";
-import { AcmReader, isAcmSound } from "./plugins/ACMReader/ACMReader.js";
 import { getCreatureStat, getItemDict } from "./plugins/GUIScript/GUIScript.js";
-import { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 import { NullSound } from "./plugins/NullSound/NullSound.js";
-import { isOggSound, OggReader, oggSoundInfo } from "./plugins/OGGReader/OGGReader.js";
 import { SDLAudioBackend } from "./plugins/SDLAudio/SDLAudio.js";
-import { parseWavHeader, WavPcmReader } from "./plugins/WAVReader/WAVReader.js";
 
 const { GS } = MessageWindowGui;
 // GUIScript modules Interface::HandleEvents calls by name (RunFunction). Only the
@@ -962,7 +980,7 @@ export const AUTODETECT_MODULES = Object.freeze({
  * second game in the same realm, so each vote starts clean.
  *
  * @param {string} gamePath the mount root (`config.GamePath`)
- * @param {import("./core/ResourceManager.js").ResourceManager} resourceManager the mounted game
+ * @param {import("@gemrb-js/formats/core/ResourceManager.js").ResourceManager} resourceManager the mounted game
  * @returns {string} the detected type, or "" when nothing matched
  */
 function runAutodetect(gamePath, resourceManager) {
@@ -1155,17 +1173,34 @@ export function loadScriptSymbolTable(name, gameTable, sharedTables, parseIds) {
 	return gameTable;
 }
 
-import { PluginMgr } from "./core/PluginMgr.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
+import { loadBamFontFromFactory } from "@gemrb-js/formats/plugins/BAMImporter/BAMFontManager.js";
+import { parseBamSync } from "@gemrb-js/formats/plugins/BAMImporter/BAMImporter.js";
+import { BMPImporter, decodeBmp } from "@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js";
+import { getCondition, importDialog } from "@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js";
+import { importEffect, parseEff } from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
+// IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
+import { importItem, parseItm } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
+import { parseMosSync } from "@gemrb-js/formats/plugins/MOSImporter/MOSImporter.js";
+import { parsePlt } from "@gemrb-js/formats/plugins/PLTImporter/PLTImporter.js";
+import {
+	PngImporter,
+	registerPngPlugin,
+} from "@gemrb-js/formats/plugins/PNGImporter/PNGImporter.js";
+import {
+	createSavedResourceSource,
+	parseSav,
+} from "@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js";
+import { importSpell, parseSpl } from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
 import { UAW } from "./includes/ie_action.js";
-import { GA, IE } from "./includes/ie_stats.js";
-import { SClassID } from "./includes/SClassID.js";
 import { HCStrings } from "./includes/strrefs.js";
-import { parse2da } from "./plugins/2DAImporter/2DAImporter.js";
 import { actorCreBytes, parseAre, parseAreEntities } from "./plugins/AREImporter/AREFormat.js";
 import { importArea, makeTileProps } from "./plugins/AREImporter/AREImporter.js";
-import { loadBamFontFromFactory } from "./plugins/BAMImporter/BAMFontManager.js";
-import { parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
-import { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 // CRE/EFF/ITM/SPL decode lives in the engine plugins (Phase 2 core-mirror-gemrb).
 import {
 	importCharacter,
@@ -1173,8 +1208,6 @@ import {
 	parseCre,
 	putCharacter,
 } from "./plugins/CREImporter/CREImporter.js";
-import { getCondition, importDialog } from "./plugins/DLGImporter/DLGImporter.js";
-import { importEffect, parseEff } from "./plugins/EFFImporter/EFFImporter.js";
 import { applyHitterExtension, buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 import {
 	importCampaignTemplate,
@@ -1213,18 +1246,9 @@ import {
 	setJournalEntry,
 	updateJournalNote,
 } from "./plugins/GUIScript/GUIScript.js";
-// IDS decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
-import { parseIds } from "./plugins/IDSImporter/IDSImporter.js";
-import { parseIni } from "./plugins/INIImporter/INIImporter.js";
-import { importItem, parseItm } from "./plugins/ITMImporter/ITMImporter.js";
 import { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
-import { parseMosSync } from "./plugins/MOSImporter/MOSImporter.js";
-import { parsePlt } from "./plugins/PLTImporter/PLTImporter.js";
-import { PngImporter, registerPngPlugin } from "./plugins/PNGImporter/PNGImporter.js";
 import { PROImporter } from "./plugins/PROImporter/PROImporter.js";
 import { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
-import { createSavedResourceSource, parseSav } from "./plugins/SAVImporter/SAVImporter.js";
-import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 // STO decode lives in the engine plugin (Phase 2 core-mirror-gemrb), not @grb/core.
 // The movie players (VLC/MVE/BIK) declare their PLUGIN_RESOURCE types when their module is
 // imported — upstream's dynamic plugin load has no dynamic equivalent here, so the shipped
@@ -1233,17 +1257,17 @@ import { importSpell, parseSpl } from "./plugins/SPLImporter/SPLImporter.js";
 import "./plugins/BIKPlayer/BIKPlayer.js";
 import "./plugins/MVEPlayer/MVEPlayer.js";
 import "./plugins/VLCPlayer/VLCPlayer.js";
-import { parseSto } from "./plugins/STOImporter/STOImporter.js";
-import { parseTlkSync, TLKImporter } from "./plugins/TLKImporter/TLKImporter.js";
-import { TlkOverride } from "./plugins/TLKImporter/TlkOverride.js";
-import { loadTtfFont } from "./plugins/TTFImporter/TTFFontManager.js";
+import { parseSto } from "@gemrb-js/formats/plugins/STOImporter/STOImporter.js";
+import { parseTlkSync, TLKImporter } from "@gemrb-js/formats/plugins/TLKImporter/TLKImporter.js";
+import { TlkOverride } from "@gemrb-js/formats/plugins/TLKImporter/TlkOverride.js";
+import { loadTtfFont } from "@gemrb-js/formats/plugins/TTFImporter/TTFFontManager.js";
 import {
 	getDoorIndices,
 	getTileMap,
 	overlayCellCounts,
 	parseWed,
-} from "./plugins/WEDImporter/WEDImporter.js";
-import { buildWorldMapArray, parseWmp } from "./plugins/WMPImporter/WMPImporter.js";
+} from "@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js";
+import { buildWorldMapArray, parseWmp } from "@gemrb-js/formats/plugins/WMPImporter/WMPImporter.js";
 
 const upper = (ref) => String(ref ?? "").toUpperCase();
 const resref = (name) =>
@@ -1655,7 +1679,7 @@ export function logStoreSession(logger, ref, session) {
 
 /**
  * Read one music file through the filesystem adapter. The adapter contract throws ENOENT
- * (`@grb/platform-node/filesystem.js`), so an unreadable track must be a logged miss, never
+ * (`@gemrb-js/platform-node/filesystem.js`), so an unreadable track must be a logged miss, never
  * an exception that aborts the track load (r1739, wave-13 S1-20; rule 12).
  * @returns {Uint8Array|null} the file's bytes, or null when it could not be read
  */
@@ -3137,7 +3161,7 @@ export async function bootEngine({
 		};
 	};
 	// Interface::InitAudio (Interface.cpp:1095–1105). The host links SDL2 + SDL_mixer
-	// (`audio` is an @grb/sdl API object, AGENTS.md rule 23) and GemRB's SDLAudio plugin is
+	// (`audio` is an @gemrb-js/sdl API object, AGENTS.md rule 23) and GemRB's SDLAudio plugin is
 	// the driver (plugins/SDLAudio/SDLAudio.js). Upstream throws when the driver fails to
 	// load or init; the headless harness runs without one and says so (rule 12).
 	let audioBackend = null;
@@ -3903,7 +3927,7 @@ export async function bootEngine({
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
 		// CharAnimations.cpp:391–394 — Exists(BAM, IE_BAM_CLASS_ID, true) before a TWENTYTWO
 		// avatar keeps its two-handed weapon type. GameData owns GameData::Exists (:1703) and
-		// is built after this factory (boot.js:3700), so the seam resolves through the same
+		// is built after this factory (boot.js:3724), so the seam resolves through the same
 		// lazy `actorServices.gameData` the getPalette seam above uses. Without it the port's
 		// `!services.exists?.(…)` read `!undefined` and forced `w = 0` for every such avatar
 		// (wave-18 W18-S5-01).
@@ -3953,7 +3977,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:175) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3262),
-		// readItem's IWD gold roll (:3246), Actor's party regrouping (Actor.js:11321),
+		// readItem's IWD gold roll (:3246), Actor's party regrouping (Actor.js:11325),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -4072,7 +4096,7 @@ export async function bootEngine({
 			applyEffectQueue: applyEffectQueueCore,
 			// `EffectQueue::OverrideTarget` (`Item.cpp:79–82` → `EffectQueue.cpp:2332–2339`) reads the
 			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1412`)
-			// and spell (`Scriptable.js:1365`) paths already pass the seam; the item path did not,
+			// and spell (`Scriptable.js:1370`) paths already pass the seam; the item path did not,
 			// which left an `EFFECT_PRESET_TARGET` effect on the user instead of the target
 			// (round-52 USE52-3).
 			opcodeFlags: (op) => registry.getOpcodeFlags(op),
@@ -6243,6 +6267,7 @@ export async function bootEngine({
 		// which HasAltTLK() returns (:426–431); parseTlk has already read it in.
 		language: tlkLanguage(),
 		getEntry: tlkEntry,
+		audio: { getAudioSettings, getAudioPlayback, setStrrefHandle },
 		auxOptions,
 		loadTable: (name, silent) => gameData.loadTable(name, silent),
 		hasFeature: hf,
@@ -6973,12 +6998,12 @@ export async function bootEngine({
 			/** Local wall-clock hour (iwd2/Start.py:33 `datetime.now()`). Port addition:
 			 * Python's calendar call has no C++ counterpart, and "time" is one of the
 			 * closed platform boundaries (platform-interface.md) — the precedent inside
-			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4421). */
+			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4441). */
 			getLocalHour: () => new Date().getHours(),
 			/** GemRB.GetSprite (GUIScript.cpp:3519–3563) — the binding the GUI scripts call
 			 * as `GetSprite(resref[, grad, cycle, frame, size])`. A **method**, because
 			 * `installPythonBindings` resolves `PY_BINDINGS.GetSprite` through
-			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4617–4629): a `(gs, …)`
+			 * `callAlias`'s `fn.apply(svc, args)` (GUIScript.js:4621–4633): a `(gs, …)`
 			 * arrow would read the resref as the facade. Until r2081 no camel seam existed,
 			 * so every `GemRB.GetSprite` call fell into the "facade has no seam" log. */
 			getSprite(source, palidx = -1, cycle = 0, frame = 0, size = 0) {
@@ -8937,7 +8962,7 @@ export async function bootEngine({
 			ambientManager: getAmbientManager(),
 			musicLoop: getMusicLoop(),
 			audioDriver: interfaceGetAudioDrv(), // :2486–2490 (canonical AudioDriver store; no-op proxy today)
-			// :2491 `game.reset()` — the seam exists in Interface.js:1477 but no caller supplied it,
+			// :2491 `game.reset()` — the seam exists in Interface.js:1497 but no caller supplied it,
 			// so quitting to the main menu kept the dead session's Game alive: the roster,
 			// `protagonistMode` (a No from a game over disables the next session's
 			// EveryoneDead check, Game.cpp:1543–1573) and the area graph. Upstream has no Game
@@ -9031,7 +9056,7 @@ export async function bootEngine({
 	const tooltipBackRef = gameIni.getKeyAsString("resources", "TooltipBack");
 	// Interface.cpp:1532 — `if (!tooltipBG.IsEmpty() && !config.UseAsLibrary)`: a library host builds
 	// no tooltip art at all (TT30-5, r2122). Latent (no shipped caller sets the flag), but it is the
-	// same rule the Start script and the fog renderer already follow (`boot.js:2849`, `boot.js:3058`).
+	// same rule the Start script and the fog renderer already follow (`boot.js:2873`, `boot.js:3082`).
 	if (tooltipBackRef && !config.UseAsLibrary) {
 		const anim = cache.peekBamFactory(tooltipBackRef);
 		if (anim) {

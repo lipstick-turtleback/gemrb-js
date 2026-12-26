@@ -7,6 +7,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import {
 	EventMgr,
 	MOUSE_DRAG_RADIUS,
@@ -16,14 +24,6 @@ import {
 import { GameControl, GEM_MOD, TargetMode } from "../src/core/GUI/GameControl.js";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Point, Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 
 const DEBUG_SHOW_CONTAINERS = 0x02;

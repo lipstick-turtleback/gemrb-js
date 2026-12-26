@@ -5,14 +5,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Animation } from "../src/core/Animation.js";
+import { Animation } from "@gemrb-js/formats/core/Animation.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
-import { BitOp } from "../src/core/globals.js";
-import { Point } from "../src/core/Region.js";
 import {
 	CREKnownSpell,
 	IE_SPELL_TYPE_PRIEST,
@@ -773,11 +774,9 @@ test("BG2:EE stock GUIMG/GUIPR open, repage and restore the HUD", {
 		WindowManager,
 		WindowPosition,
 	} = await import("../src/index.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = {
 		warning() {},
 		debug() {},

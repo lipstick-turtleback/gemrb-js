@@ -21,6 +21,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	canLevelUp,
 	prepareLevelUpActor,
@@ -31,7 +32,6 @@ import {
 } from "../src/core/LevelUp.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { getLevelUpNews } from "../src/GUIScripts/LevelUp.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const TABLES = {
 	id2ClassName: { 1: "FIGHTER", 2: "MAGE", 3: "MAGE_FIGHTER" },

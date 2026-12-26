@@ -6,10 +6,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { DF } from "../src/core/GUI/GameControl.js";
 import { PY_NONE_AS_INT } from "../src/core/GUI/GUIScriptInterface.js";
-import { BitOp } from "../src/core/globals.js";
 import { handleGUIBehaviour } from "../src/core/Interface.js";
 
 function harness(flags0 = DF.IN_DIALOG, dialogChoose = -1) {

@@ -7,17 +7,17 @@
 // both matter on the primary target: `Spell::AddCastingGlow` (Spell.cpp:82–110) reads the 0x100 bit to
 // choose the "bg2 style" sound naming, and the spellbook GUI loads `Spell::SpellbookIcon`.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SFXChannel } from "../src/core/Audio/AudioSettings.js";
+import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { importSpell } from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { GFFlags, IE } from "../src/index.js";
-import { importSpell } from "../src/plugins/SPLImporter/SPLImporter.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 // The install path contains spaces and an apostrophe, so decode the file URL by hand.
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against retail BG2:EE data";
 
 /** cgtable: 35 rows, column 1 = the casting sound index (retail values 14→3, 15→6). */
@@ -104,11 +104,11 @@ test("r1520: the spellbook icon's last character becomes 'c' with SpellBookIconH
 test("r1520: a BG2:EE spell casts with the enhanced sound and the hacked icon", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { createGameSources } = await import("../src/core/Resources/game-sources.js");
-	const { TYPE_BY_EXT } = await import("../src/core/Resources/resource-types.js");
-	const { parse2da } = await import("../src/plugins/2DAImporter/2DAImporter.js");
-	const { parseSpl } = await import("../src/plugins/SPLImporter/SPLImporter.js");
+	const { TYPE_BY_EXT } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
+	const { parse2da } = await import("@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js");
+	const { parseSpl } = await import("@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js");
 
 	const { scheduler } = await createGameSources(new NodeFilesystem(GAME), { gamePath: GAME });
 	const cgtable = parse2da(

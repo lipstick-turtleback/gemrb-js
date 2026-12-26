@@ -4,13 +4,13 @@
 // Purpose: Ambient implementation for audio playback and spatial sound.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of core/Audio/Ambient.{h,cpp} (round 1188).
 
-import { signedStat } from "../ie_types.js";
-import { RAND } from "../RNG.js";
+import { signedStat } from "@gemrb-js/formats/core/ie_types.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
 
 /**
  * Port deviation (rule 25; AMBIPITCH-1): the variances of an area's sound are signed, and -1 varies as much as 1. Upstream reads

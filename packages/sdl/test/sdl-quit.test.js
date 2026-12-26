@@ -1,4 +1,4 @@
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 // SDL_Quit (SDL.c) — the whole-set teardown, pinned against the proxy's own refcounts.
 // found-issues SDL-1: the proxy supplied SDL_QuitSubSystem but not SDL_Quit, so a driver
 // that quits the process had no call that means "everything".

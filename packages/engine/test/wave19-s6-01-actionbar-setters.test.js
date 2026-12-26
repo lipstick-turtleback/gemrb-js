@@ -22,10 +22,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Region } from "../src/core/Region.js";
 import { ACT } from "../src/core/Scriptable/PCStatStruct.js";
 // Table before the GUI modules: core/Table.js pulls 2DAImporter and the Scriptable tree,
 // and that cycle only initializes in this order.
@@ -40,7 +41,6 @@ import {
 	bindActionsWindow,
 } from "../src/GUIScripts/ActionsWindow.js";
 import { UAW } from "../src/includes/ie_action.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /** GemRB's unhardcoded iwd2/mdfeats.2da, verbatim: row 3 is Expertise, row 4 Power Attack. */
 const MDFEATS = `2DA V1.0

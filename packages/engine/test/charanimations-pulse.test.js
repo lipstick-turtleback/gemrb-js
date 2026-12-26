@@ -4,8 +4,8 @@
 // (Actor.cpp:8402–8473, stance parts in z-order, synced frame advance).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { RGBModifier } from "@gemrb-js/formats/core/Palette.js";
 import { CharAnimations, PaletteType } from "../src/core/CharAnimations.js";
-import { RGBModifier } from "../src/core/Palette.js";
 import { Actor } from "../src/index.js";
 
 test("PulseRGBModifiers: 40ms gate, phase step, change flags (CharAnimations.cpp:2726–2750)", () => {

@@ -5,11 +5,11 @@
 // this script from QuitGame.py:14; it walks splashsc.2da one picture at a time on
 // the demoend window and then returns to the main menu.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
 import { buttonSetPicture, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 
 /** Module state (DemoEnd.py:14–16 `Table`, `Picture`, `Window`). */

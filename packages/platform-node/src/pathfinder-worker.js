@@ -2,9 +2,15 @@
 
 import { Worker } from "node:worker_threads";
 
-/** Spawn one pathfinding slot. The scheduler sends at most one job at a time. */
-export function createPathFinderWorker() {
-	const worker = new Worker(new URL("./pathfinder-worker-entry.js", import.meta.url));
+/**
+ * Bind the module that finds ways. Its `createPathFinderWorker` runs in a thread of its own; the scheduler sends one
+ * job at a time.
+ * @param {string} module its URL: `import.meta.resolve("@gemrb-js/engine/core/PathFinderWorker.js")`
+ */
+export const pathFinderWorkerFactory = (module) => () => {
+	const worker = new Worker(new URL("./pathfinder-worker-entry.js", import.meta.url), {
+		workerData: { module },
+	});
 	let pending;
 	let failure;
 	const fail = (error) => {
@@ -40,4 +46,4 @@ export function createPathFinderWorker() {
 			worker.terminate();
 		},
 	};
-}
+};

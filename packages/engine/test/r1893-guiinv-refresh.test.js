@@ -16,13 +16,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, toggleLogging } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { WindowAction } from "../src/core/GUI/Window.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import {
 	initInventoryWindow,
@@ -30,7 +30,6 @@ import {
 	updateInventoryWindow,
 } from "../src/GUIScripts/GUIINV.js";
 import { getActorPaperDoll, getStanceAnim, setStanceAnim } from "../src/GUIScripts/PaperDoll.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /* ---------------------------------------------------------------- paperdoll --- */
 

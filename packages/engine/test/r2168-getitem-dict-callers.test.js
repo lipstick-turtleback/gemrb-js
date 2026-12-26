@@ -8,9 +8,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Button } from "../src/core/GUI/Button.js";
 import { SLOT } from "../src/core/Inventory.js";
-import { Region } from "../src/core/Region.js";
 import { updateInventorySlot } from "../src/GUIScripts/InventoryCommon.js";
 import { bootEngine } from "../src/index.js";
 import { getItemDict, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
@@ -21,11 +22,9 @@ const ee = {
 };
 
 async function boot() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,

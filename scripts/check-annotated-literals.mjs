@@ -13,9 +13,9 @@
 
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { portFiles } from "./port-roots.mjs";
 
 const UPSTREAM = "_refs_/gemrb-master/gemrb";
-const ENGINE = "packages/engine/src";
 
 // Reviewed false positives: the number is an expression operand or a different
 // quantity than the named constant (file:line-independent, matched by line text).
@@ -77,7 +77,7 @@ for (const file of walk(UPSTREAM, [".h", ".cpp"])) {
 const blockRe = /(?<![\w.])(0x[0-9A-Fa-f]+|\d+)\s*\/\*\s*([A-Z][A-Z0-9_]{3,})\s*\*\//g;
 const lineRe = /(?<![\w.])(0x[0-9A-Fa-f]+|\d+)\)?;?\s*\/\/\s*([A-Z][A-Z0-9_]{3,})\b(?!\s*[|&(:])/g;
 const problems = [];
-for (const file of walk(ENGINE, [".js"])) {
+for (const file of portFiles()) {
 	const lines = readFileSync(file, "utf8").split("\n");
 	lines.forEach((line, i) => {
 		if (ALLOW.some((re) => re.test(line))) return;

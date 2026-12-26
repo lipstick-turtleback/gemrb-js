@@ -15,8 +15,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseTis } from "@gemrb-js/formats/plugins/TISImporter/TISImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { resolveTilesetPages } from "../src/core/Resources/tilesets.js";
-import { parseTis } from "../src/plugins/TISImporter/TISImporter.js";
 
 /** A headerless EE tileset (12-byte {page,x,y} refs) naming `pages` in order. */
 function makePvrTis(name, refs) {
@@ -90,16 +91,14 @@ test("the real BG2:EE install keeps every night tile inside its own page", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to check against BG2:EE data",
 }, async () => {
 	const { bootEngine } = await import("../src/index.js");
-	const { nodeCompression } = await import("../../platform-node/src/compression.js");
-	const { NodeFilesystem } = await import("../../platform-node/src/filesystem.js");
-	const { TYPE_BY_EXT } = await import("../src/core/Resources/resource-types.js");
-	const { parsePvrz } = await import("../src/plugins/PVRZImporter/PVRZImporter.js");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { TYPE_BY_EXT } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
+	const { parsePvrz } = await import("@gemrb-js/formats/plugins/PVRZImporter/PVRZImporter.js");
 	// fileURLToPath, not `URL.pathname`: the install directory has spaces, and a percent-encoded
 	// path would make every resource lookup miss (the fonts load first and fail loudly).
 	const { fileURLToPath } = await import("node:url");
-	const GAME = fileURLToPath(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url),
-	);
+	const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

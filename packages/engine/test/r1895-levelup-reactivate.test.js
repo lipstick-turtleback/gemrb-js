@@ -7,12 +7,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, toggleLogging } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { reactivateBaseClass } from "../src/core/LevelUp.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../src/core/Spellbook.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const lines = [];
 addLogWriter({

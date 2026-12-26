@@ -6,12 +6,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { RAND, seedInstance } from "@gemrb-js/formats/core/RNG.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { DSF } from "../src/core/GameScript/ScriptFlags.js";
-import { BitOp } from "../src/core/globals.js";
 import { setDisplayMessage } from "../src/core/Interface.js";
-import { RAND, seedInstance } from "../src/core/RNG.js";
 import { Actor, CFGCache } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 // ── DisplayStringOrVerbalConstant (:3613) ───────────────────────────────────
 

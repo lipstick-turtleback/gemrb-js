@@ -9,9 +9,12 @@ import {
 	openRacialEnemyWindow,
 	parseChu,
 	WindowManager,
-} from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+} from "@gemrb-js/engine";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import {
@@ -21,10 +24,8 @@ import {
 } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
-import { Region } from "../src/core/Region.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("GUICG15 uses the class's table and disables blank and unused rows", (t) => {
 	const priorDictionary = getGuiDictionary();
@@ -93,9 +94,7 @@ for (const [edition, install, env] of [
 			setGuiDictionary(priorDictionary);
 			resetCommonTables();
 		});
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const eng = await bootEngine({
 			filesystem: new NodeFilesystem(path),
 			compression: nodeCompression,

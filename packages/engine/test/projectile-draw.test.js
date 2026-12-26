@@ -4,9 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { Projectile } from "../src/core/Projectile.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 
 test("Draw: 8bpp uses palette; COLOR_MOD adds ALPHA_MOD; always BLENDED", () => {
 	let blit = null;
@@ -40,9 +39,9 @@ test("DrawChildren: each child drawTravel", () => {
 
 // r1332 pins for the verified draw/animation limbs (Projectile.cpp:99–146, 1363–1407, 1930–2020).
 
-import { SixteenToFive2, SixteenToNine } from "../src/core/Orientation.js";
+import { SixteenToFive2, SixteenToNine } from "@gemrb-js/formats/core/Orientation.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { PEF, ProjectileState, PTF } from "../src/core/Projectile.js";
-import { Point, Region } from "../src/core/Region.js";
 
 test("CreateOrientedAnimations: 5-way mirror map and 9-way MIRRORX (Projectile.cpp:99–146)", () => {
 	const cycles = [];

@@ -4,11 +4,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import { Actor, Game, IE, initializeIEScript, Table } from "../src/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const handlers = Object.fromEntries(actionLinksBatch.map(([name, fn]) => [name, fn]));
 

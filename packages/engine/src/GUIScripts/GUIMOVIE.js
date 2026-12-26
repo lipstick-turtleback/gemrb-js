@@ -12,9 +12,9 @@
 //   setNextScript(name)              GemRB.SetNextScript
 // plus the GameCheck booleans isBG1 / isBG2OrEE.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
 import { controlSetVarAssoc, textAreaSetOptions } from "../plugins/GUIScript/GUIScript.js";
 
 const PLAY = 17318;

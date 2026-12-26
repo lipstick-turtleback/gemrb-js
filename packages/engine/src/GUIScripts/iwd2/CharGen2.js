@@ -3,7 +3,7 @@
 //
 // The page only writes the gender the step collected into IE_SEX; the overview does the rest.
 
-import { IE } from "../../includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { updateOverview } from "./CharOverview.js";
 
 /** OnLoad (CharGen2.py:10–14). */

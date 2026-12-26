@@ -2,7 +2,7 @@
 // Drive the script-facing window service on installed layouts, without
 // inventing game callbacks for records that have no BG2 script opener.
 import assert from "node:assert/strict";
-import { EventMgr, GEM_KEY, GEM_MB, ModalShadow, Point } from "@grb/engine";
+import { EventMgr, GEM_KEY, GEM_MB, ModalShadow, Point } from "@gemrb-js/engine";
 import { listChuPacks, readChu } from "./chu-harness.mjs";
 
 export async function replayLayouts(harness, svc, manager, events) {

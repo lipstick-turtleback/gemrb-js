@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { addLogWriter, toggleLogging } from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	getGlobalScript,
 	getWorldMap,
@@ -14,7 +14,6 @@ import {
 	setMasterScript,
 	updateMasterScript,
 } from "../src/core/Interface.js";
-import { addLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import { SCR } from "../src/core/Scriptable/Scriptable.js";
 
 test("UpdateMasterScript arms the game script on SCR_OVERRIDE (:2655, Game.cpp:72)", () => {

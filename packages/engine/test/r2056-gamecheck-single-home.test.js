@@ -9,8 +9,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine } from "../src/boot.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import {
 	isAnyEE,
 	isBG1,

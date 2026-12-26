@@ -10,11 +10,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Size } from "@gemrb-js/formats/core/Region.js";
+import { GA } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Bitmap } from "../src/core/Bitmap.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { AreaMap } from "../src/core/Map.js";
-import { Point, Size } from "../src/core/Region.js";
-import { GA } from "../src/includes/ie_stats.js";
 
 const mkMap = () => {
 	const m = new AreaMap("AR0000", null, {});

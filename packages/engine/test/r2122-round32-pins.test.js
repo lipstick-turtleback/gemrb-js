@@ -8,7 +8,7 @@
 // different law).
 //
 // TT30-5: `Interface.cpp:1532` builds the tooltip background only `if (!tooltipBG.IsEmpty() &&
-// !config.UseAsLibrary)`, the same rule the Start script (`boot.js:2849`) and the fog renderer
+// !config.UseAsLibrary)`, the same rule the Start script (`boot.js:2873`) and the fog renderer
 // (`:3056`) already follow. The port ignored the flag: latent, since no shipped caller sets it.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -57,7 +57,7 @@ test("KEY30-1: the world view keeps the keyboard focus through a dialog or a cut
 	// `=`/digits stopped selecting and ESC reached `Window::OnKeyPress`'s hide-the-window arm.
 	const { GameControl } = await import("../src/core/GUI/GameControl.js");
 	const { ViewFlags } = await import("../src/core/GUI/View.js");
-	const { BitOp } = await import("../src/core/globals.js");
+	const { BitOp } = await import("@gemrb-js/formats/core/globals.js");
 	const control = new GameControl();
 	assert.equal(control.canLockFocus(), true, "fresh");
 	control.setFlags(ViewFlags.IgnoreEvents, BitOp.OR); // the dialog/cutscene state

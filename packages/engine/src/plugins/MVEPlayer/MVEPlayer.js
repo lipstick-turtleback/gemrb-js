@@ -4,7 +4,7 @@
 // Purpose: MVEPlayer implementation for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 8, wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of plugins/MVEPlayer/MVEPlayer.{h,cpp} (wave-13 S1-08).
@@ -30,17 +30,17 @@
 //  * Every guard that upstream leaves silent logs through Log/logData (rule 12),
 //    marked "port addition"; nothing about the decode flow changes with them.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
+import { GEM_CURRENT_POS, StreamError } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { TypeID } from "@gemrb-js/formats/core/TypeID.js";
 import { AudioBufferFormat } from "../../core/Audio/AudioBackend.js";
 import { getAudioDrv, getAudioSettings } from "../../core/Interface.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { MoviePlayer, registerMoviePlayerResource } from "../../core/MoviePlayer.js";
-import { Palette } from "../../core/Palette.js";
-import { Region } from "../../core/Region.js";
-import { Color, ColorBlack } from "../../core/RGBAColor.js";
-import { GEM_CURRENT_POS, StreamError } from "../../core/Streams/DataStream.js";
-import { MemoryStream } from "../../core/Streams/MemoryStream.js";
-import { TypeID } from "../../core/TypeID.js";
 import { BufferFormat } from "../../core/Video/Video.js";
 import { GstMveDemuxStream, gstReadUint16LE, gstReadUint32LE } from "./gstmvedemux.js";
 import {
@@ -199,7 +199,7 @@ export class MVEPlayer extends MoviePlayer {
 	 * format's own probe does.
 	 *
 	 * @param {object|Uint8Array} stream a DataStream (read/seek), or a resource
-	 *   `{ name, bytes }` the plugin factory convention hands over (boot.js:1567)
+	 *   `{ name, bytes }` the plugin factory convention hands over (boot.js:1591)
 	 * @returns {boolean} true when the header and both setup chunks were read
 	 */
 	import(stream) {
@@ -798,7 +798,7 @@ export class MVEPlayer extends MoviePlayer {
 
 /**
  * Accept either a DataStream (upstream `Import(DataStream*)`) or the resource
- * record the plugin factory hands over (`{ name, bytes }`, boot.js:1567).
+ * record the plugin factory hands over (`{ name, bytes }`, boot.js:1591).
  *
  * @param {object|Uint8Array} stream
  * @returns {object|null} something with read/seek, or null (logged by the caller)

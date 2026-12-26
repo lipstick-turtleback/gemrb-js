@@ -8,7 +8,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import {
 	getDictionary,
 	loadFonts,
@@ -17,17 +26,7 @@ import {
 	saveConfig,
 	setFontConfigResRefs,
 } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { Table } from "../src/core/Table.js";
-import { SClassID } from "../src/includes/SClassID.js";
 
 // a registered MovieFont — PlayMovie needs GetFont(MovieFontResRef) non-null (:2195–2196)
 await loadFonts({

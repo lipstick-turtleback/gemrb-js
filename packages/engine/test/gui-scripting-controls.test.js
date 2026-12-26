@@ -5,7 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
+import { AnimationFactory, CycleEntry } from "@gemrb-js/formats/core/AnimationFactory.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { Control } from "../src/core/GUI/Control.js";
 import {
 	getControl,
@@ -15,9 +17,7 @@ import {
 	registerScriptableWindow,
 } from "../src/core/GUI/GUIScriptInterface.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
 import { CHU_CONTROL, createWindowFromChu } from "../src/plugins/CHUImporter/CHUImporter.js";
 
 function makeWindow(pack, windowId) {

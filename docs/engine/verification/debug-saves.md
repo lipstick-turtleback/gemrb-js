@@ -7,23 +7,23 @@ A debug save is an ordinary save. The engine's own writer makes it
 therefore tests saving and loading too.
 
 The 37 prepared moments are committed as recipes in
-[`debug-save-recipes.js`](../../../apps/game/debug-save-recipes.js): the place, time, party, levels,
+[`debug-save-recipes.js`](../../../packages/scenarios/src/debug-save-recipes.js): the place, time, party, levels,
 items, effects, gold, reputation, variables and journal. The saves themselves hold game data, so
 rule 2 keeps them out of git. Each machine builds its own from the local install, in about half a
 second each.
 
 ## Use
 
-| Where               | How                                                                                                                     |
-| ------------------- | ----------------------------------------------------------------------------------------------------------------------- |
-| Browser, by address | `?game=/game&scenario=slums` builds the moment, saves it in browser storage and reloads on that save                    |
-| Browser, by hand    | **Settings → Debug tools** on, then **Debug → World → Test scenes**: a link for each moment, in a new tab; **Save now** |
-| Browser console     | `__grbSaves.list()`, `.open(id)`, `await .capture(name)`, `.snapshot()`                                                 |
-| Command line        | `npm run saves -- list`, `npm run saves -- build slums tavern`, `npm run saves -- show slums`                           |
-| Node test or probe  | `bootOnSaves(root)` then `loadDebugSave(eng, root, "slums")` from [`debug-saves.mjs`](../../../tools/debug-saves.mjs)   |
+| Where               | How                                                                                                                            |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Browser, by address | `?game=/game&scenario=slums` builds the moment, saves it in browser storage and reloads on that save                           |
+| Browser, by hand    | **Settings → Debug tools** on, then **Debug → World → Test scenes**: a link for each moment, in a new tab; **Save now**        |
+| Browser console     | `__grbSaves.list()`, `.open(id)`, `await .capture(name)`, `.snapshot()`                                                        |
+| Command line        | `npm run saves -- list`, `npm run saves -- build slums tavern`, `npm run saves -- show slums`                                  |
+| Node test or probe  | `bootOnSaves(root)` then `loadDebugSave(eng, root, "slums")` from [`debug-saves.mjs`](../../../packages/scenarios/src/node.js) |
 
 The command line reads BG2:EE, or the folder in `GRB_DEV_GAME`, and writes under
-`grb-tmp/debug-saves/`. The install is only linked there. The player's own `save` folder is neither
+`_tmp_/debug-saves/`. The install is only linked there. The player's own `save` folder is neither
 read nor written.
 
 **Save now** works during combat, dialogue and cutscenes. It passes `force`, upstream's own
@@ -32,7 +32,7 @@ does. Building the same moment again replaces its slot. A snapshot from the brow
 in the load window.
 
 `fight-<number>` is not in the list: the number makes a random fight, the same one each time (`?scenario=fight-7`).
-The [release check](release-check.md) photographs scenes that start from these saves.
+The [release check](../../../tests/pictures/README.md) photographs scenes that start from these saves.
 
 ## Add a moment
 
@@ -44,7 +44,7 @@ The moments were made for BG2:EE. Its files decide which areas and items exist.
 
 ## What is checked
 
-[`debug-saves.test.js`](../../../apps/game/debug-saves.test.js) builds, saves and loads every
+[`debug-saves.test.js`](../../../packages/scenarios/test/debug-saves.test.js) builds, saves and loads every
 recipe on one engine, then compares the place, time, party, items, spells, effects and variables.
 
 One difference is expected: poison hurts at each refresh on a whole second

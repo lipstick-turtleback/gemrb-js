@@ -9,8 +9,8 @@
  * @module plugins/SDLAudio/GradualSound
  */
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 const PARTS_PER_SECOND = 10;
 const SHORTEST_PART = 256;

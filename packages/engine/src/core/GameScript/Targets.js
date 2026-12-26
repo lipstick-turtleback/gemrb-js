@@ -3,7 +3,7 @@
 // Purpose: Targets implementation for game script evaluation and dispatch.
 // Readiness: 100% (verified)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/GameScript/Targets.{h,cpp} (round 337, wave 4).

@@ -159,7 +159,7 @@ test("GameScript class methods live in GameScript.js (ScriptRuntime) / ParseBCS.
 
 test("a fresh ScriptRuntime rolls for StartRandomTimer / SetGlobalRandom (S6-04)", async () => {
 	const { ScriptRuntime } = await import("../src/core/GameScript/GameScript.js");
-	const { roll: coreRoll } = await import("../src/core/RNG.js");
+	const { roll: coreRoll } = await import("@gemrb-js/formats/core/RNG.js");
 	const runtime = new ScriptRuntime({});
 	// core->Roll is a constructor default now (Interface.cpp:2250–2265), so a runtime
 	// built outside boot still has the dice limb instead of silently producing 0.

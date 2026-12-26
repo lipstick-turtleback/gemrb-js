@@ -4,7 +4,7 @@
 // Purpose: mveaudiodec implementation for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of plugins/MVEPlayer/mveaudiodec.cpp (wave-13 S1-08).
@@ -23,8 +23,8 @@
 //    has no input length either, so reading past the end again becomes a logged
 //    refusal instead of `undefined` arithmetic (rule 12).
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { GST_OWNER } from "./gstmvedemux.js";
 
 /** delta_table[256] (mveaudiodec.cpp:7–35) — the adaptive step sizes, verbatim. */

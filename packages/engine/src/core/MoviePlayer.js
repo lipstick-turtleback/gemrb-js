@@ -4,7 +4,7 @@
 // Purpose: MoviePlayer implementation for core engine behavior.
 // Readiness: 100% (ported)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/MoviePlayer.h + MoviePlayer.cpp (round 423,
@@ -22,15 +22,15 @@
 // instead of VideoDriver->CreateBuffer; a caller that passes no window gets the missing
 // controls logged (rule 12) rather than an assert.
 
-import { GEM_OK } from "./errors.js";
+import { GEM_OK } from "@gemrb-js/formats/core/errors.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
+import { GEM_STREAM_START } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { TypeID } from "@gemrb-js/formats/core/TypeID.js";
 import { View } from "./GUI/View.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { PluginMgr } from "./PluginMgr.js";
-import { Point, Region } from "./Region.js";
-import { Color, ColorBlack } from "./RGBAColor.js";
-import { GEM_STREAM_START } from "./Streams/DataStream.js";
-import { TypeID } from "./TypeID.js";
 import { BufferFormat } from "./Video/Video.js";
 
 // Font alignment flags (TextSystem/Font.h:38,42).
@@ -119,7 +119,7 @@ export class MoviePlayer {
 	stop() {
 		this.isPlaying = false;
 		// update in case of early skipping: a skipped movie must not leave the screen black.
-		// The manager's field is `fadeColor` (WindowManager.js:110, WindowManager.h's FadeColor
+		// The manager's field is `fadeColor` (WindowManager.js:116, WindowManager.h's FadeColor
 		// member); reading `services.windowManager` alone left this arm dead (found-issues
 		// MOVIE-3, r2091) because no site ever injected the manager — Interface.playMovie does now.
 		const wm = this.services.windowManager;
@@ -427,7 +427,7 @@ const moviePlayerClassByDesc = new WeakMap();
  * The live descriptors registered for `MoviePlayer::ID` — `PluginMgr::GetResourceDesc`
  * (PluginMgr.cpp:28–30), i.e. the list ResourceManager::GetResource walks
  * (ResourceManager.cpp:192–212).
- * @returns {import("./ResourceDesc.js").ResourceDesc[]}
+ * @returns {import("@gemrb-js/formats/core/ResourceDesc.js").ResourceDesc[]}
  */
 export function moviePlayerResourceDescs() {
 	return PluginMgr.Get().getResourceDesc(MoviePlayer.ID);

@@ -6,16 +6,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { FX_DURATION, FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Item } from "@gemrb-js/formats/core/Item.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	setConsoleSink,
+	setConsoleWindowLogLevel,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 import { RCCache } from "../src/core/Cache.js";
 import { FT, GUIColors } from "../src/core/DisplayMessage.js";
-import { FX_DURATION, FX_TARGET } from "../src/core/Effect.js";
 import { EFFECT_FLAGS } from "../src/core/EffectQueue.js";
-import { GFFlags } from "../src/core/globals.js";
 import { getDictionary } from "../src/core/Interface.js";
 import { CREItem, Inventory, SLOT } from "../src/core/Inventory.js";
-import { Item } from "../src/core/Item.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { setConsoleSink, setConsoleWindowLogLevel } from "../src/core/Logging/Logging.js";
 import { Scriptable } from "../src/core/Scriptable/Scriptable.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import { AreaMap, Game, GameData, IE, Point, Table } from "../src/index.js";
@@ -191,7 +194,7 @@ test("INV-5: a missing launcher resets wi.range instead of keeping a stale one",
 
 test("INV-6: Item.GetEffectBlock forces PRESET for an EFFECT_PRESET_TARGET opcode", async () => {
 	// the real EffectQueue, as EffectQueueFactory gives every actor
-	const { makeDefaultEffectQueue } = await import("../src/core/EffectQueueFactory.js");
+	const { makeDefaultEffectQueue } = await import("@gemrb-js/formats/core/EffectQueueFactory.js");
 	const item = new Item();
 	item.equipping_features = [
 		{

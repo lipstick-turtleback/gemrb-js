@@ -4,7 +4,7 @@
 // Purpose: gstmvedemux declarations for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of plugins/MVEPlayer/gstmvedemux.h (wave-13 S1-08).
@@ -28,8 +28,8 @@
 //    (the C side got it from MVEPlayer::videoBackBuffer) — added for the same
 //    reason: one array, two buffer origins.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 /** GST logging macros (gstmvedemux.h:13–18) all log under the "MVEPlayer" owner. */
 export const GST_OWNER = "MVEPlayer";

@@ -40,13 +40,11 @@ const ROOT = join(import.meta.dirname, "..");
 
 /** The live specs read as law, plus the root guides. Mirrors `check-spec-cites.mjs`. */
 export const SCAN = [
-	"docs/engine/mechanics",
+	"packages/engine-docs",
 	"docs/engine/verification",
 	"docs/engine/plans",
-	"docs/engine/overview.md",
 	"docs/engine/parity-recheck-plan.md",
 	"docs/engine/platform-interface.md",
-	"docs/engine/reference-sources.md",
 	"docs/engine/README.md",
 	"docs/README.md",
 ];

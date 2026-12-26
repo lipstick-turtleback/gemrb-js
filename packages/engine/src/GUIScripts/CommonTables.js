@@ -7,8 +7,8 @@
 // `svc.hasResource(name, RES_2DA)` mirrors GemRB.HasResource, so the module is
 // platform-free. The module-level globals stay per-process like upstream; the
 // returned state object is the port's handle on them.
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { isIWD2 } from "./GameCheck.js";
 import { RES } from "./ieRestype.js";
 

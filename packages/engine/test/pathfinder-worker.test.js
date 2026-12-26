@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createPathFinderWorker as createNodeWorker } from "@grb/platform-node/pathfinder-worker";
+import { pathFinderWorkerFactory } from "@gemrb-js/platform-node/pathfinder-worker";
 import { PF } from "../src/core/PathFinder.js";
 import { calculateQueuedPath, createPathFinderWorker } from "../src/core/PathFinderWorker.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
@@ -17,6 +17,9 @@ import {
 } from "../src/index.js";
 import { fillSearchMap, makeTileProps, readSearchMap } from "./helpers/tileprops.js";
 
+const createNodeWorker = pathFinderWorkerFactory(
+	import.meta.resolve("../src/core/PathFinderWorker.js"),
+);
 const pixel = (x, y = 1) => new Point(x * 16 + 8, y * 12 + 6);
 
 function setup(createWorker, workerCount = 1) {

@@ -9,9 +9,8 @@
 // answered "" and every rest appended a blank line to the message window (REST30-1).
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
 import { DisplayMessage, isInvalidStrRef, STRREF_INVALID } from "../src/core/DisplayMessage.js";
-import { ColorBlack } from "../src/core/RGBAColor.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
 /** A `strings.2da`-shaped table whose cells answer `cell(row)`, as the real importer would. */

@@ -1,10 +1,14 @@
-// Boot chargen pins (docs/engine/mechanics/runtime/boot-order.md "full party"): the ported numeric
+// Boot chargen pins (packages/engine-docs/mechanics/runtime/boot-order.md "full party"): the ported numeric
 // laws (CharGenEnd.py / LUCommon.py / InitActorTables) derive real PC stats from
 // the demo disc tables — THAC0/saves/HP/lore/gold/APR per class, the charbase
 // template, and the class-system mapping.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE_SPL } from "@gemrb-js/formats/core/Spell.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import {
 	adjustAbilityPoints,
@@ -22,14 +26,12 @@ import {
 	storeAbilityRoll,
 } from "../src/core/CharGen.js";
 import { Actor, Verbal } from "../src/core/Scriptable/Actor.js";
-import { IE_SPL } from "../src/core/Spell.js";
 import { IE_SPELL_TYPE_INNATE } from "../src/core/Spellbook.js";
 import { Table } from "../src/core/Table.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 test("ApplyClab reads mixed-case grant prefixes and limits the grant to attained levels", () => {
 	const table = new Table("2DA V1.0\n*\n1 2\nABILITY gA_SPIN101 GA_SPIN102");
@@ -380,8 +382,8 @@ test("ability rolling and assignment report and refuse missing required tables",
 });
 
 async function boot() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	return bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,

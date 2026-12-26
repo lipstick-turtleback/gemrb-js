@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { removeLogWriter } from "../src/core/Logging/Logging.js";
+import { removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 import {
 	addLogWriter,

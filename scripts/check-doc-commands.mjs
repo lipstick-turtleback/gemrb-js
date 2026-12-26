@@ -14,7 +14,7 @@
 //   - the gate table in `docs/engine/README.md` names every gate in the `check` chain, and every
 //     `*.test.js` it names exists. The table is the reader's only map from "what is gated" to
 //     "which gate", so a gate added without a row, or a row outliving its test, misleads exactly
-//     the reader who went looking for the gate. It cannot live in `docs/tests/` (coverage.js
+//     the reader who went looking for the gate. It cannot live in `packages/engine-docs/test/` (coverage.js
 //     refuses a test with no mechanics page), so the rule lives here, next to the chain it reads.
 //
 // **Row 1 must be chain step 1 (wave 14).** The first version of the gate-table rule matched a
@@ -56,7 +56,14 @@ export const GATE_TABLE = "docs/engine/README.md";
 /** Below this many gates the chain parse broke, not the table. */
 export const GATE_FLOOR = 15;
 /** Trees a `*.test.js` named in the gate table may live in. */
-export const TEST_TREES = ["scripts", "docs/tests", "packages", "apps"];
+export const TEST_TREES = [
+	"scripts",
+	"packages/engine-docs/test",
+	"packages",
+	"apps",
+	"tests",
+	"tools",
+];
 
 /**
  * The other half of a command claim: the *program* a shell fence starts a segment with. The npm and
@@ -147,7 +154,7 @@ export function livePages(root = ROOT) {
 		if (HISTORY.some((prefix) => rel === prefix || rel.startsWith(`${prefix}/`))) return;
 		out.push(rel);
 	};
-	walk(join(root, "docs"));
+	for (const folder of ["docs", "packages/engine-docs"]) walk(join(root, folder));
 	return out;
 }
 
@@ -318,7 +325,7 @@ export function checkShellPrograms(root = ROOT) {
 /**
  * A chain step's path split into the two things the table must reproduce: the file the reader can
  * find (`dir` + `file`) and the flags that make it fail. `scripts/x.mjs` is the common shape, so a
- * bare `<name>.mjs` is read as `scripts/`; any other tree (`docs/tests/coverage.js`) has to be
+ * bare `<name>.mjs` is read as `scripts/`; any other tree (`packages/engine-docs/test/coverage.js`) has to be
  * spelled out in both the chain and the row, which is what stops a table row from pointing at a
  * same-named file in a different directory.
  * @param {string} path the step's executable path as the chain writes it
@@ -338,7 +345,7 @@ export function stepFile(path) {
  * The `check` chain as executable steps, in order. Every step is one of four shapes:
  *
  *   - `<name>.mjs` (a gate in `scripts/`, the common case — `--check` and friends are its flags);
- *   - `<dir>/<name>.js` (a script outside `scripts/`, e.g. `docs/tests/coverage.js`);
+ *   - `<dir>/<name>.js` (a script outside `scripts/`, e.g. `packages/engine-docs/test/coverage.js`);
  *   - a test file or a test glob (`scripts/*.test.js`), named as written;
  *   - a tool (`biome check .`, `prettier --check …`).
  *
@@ -567,7 +574,7 @@ export function testBasenames(root = ROOT) {
 /**
  * One gate table row's first cell as an executable, in the shape `chainSteps` uses: `port-depth.mjs
  * --check` → `{file: "port-depth.mjs", dir: "scripts", flags: "--check"}`, `biome check .` →
- * `{file: "biome", dir: "", flags: "check ."}`, `docs/tests/coverage.js` → that path's two halves.
+ * `{file: "biome", dir: "", flags: "check ."}`, `packages/engine-docs/test/coverage.js` → that path's two halves.
  * A row whose gate cell is not a code span keeps the whole cell as its file, so it mismatches loudly
  * instead of passing.
  * @param {string} line markdown table row
@@ -603,7 +610,7 @@ export function tableStep(line) {
  * exactly, and so must the directory — except that a `scripts/` step may be printed as its bare
  * basename, which is the table's long-standing style (`engine-purity.mjs`). A step outside
  * `scripts/` has to be spelled with its tree, so `coverage.js` can never stand in for
- * `docs/tests/coverage.js`.
+ * `packages/engine-docs/test/coverage.js`.
  * @param {{file: string, dir: string, flags: string}} step
  * @param {{file: string, dir: string, flags: string}} row
  * @returns {boolean}
@@ -617,7 +624,7 @@ export function sameStep(step, row) {
 
 /**
  * A step's path as a reader should see it: with its directory unless the directory is `scripts/`,
- * which the table has always printed as a bare basename. `docs/tests/coverage.js` therefore keeps
+ * which the table has always printed as a bare basename. `packages/engine-docs/test/coverage.js` therefore keeps
  * its tree and can never be confused with a `scripts/` file of the same name.
  * @param {{file: string, dir: string}} step
  * @returns {string}

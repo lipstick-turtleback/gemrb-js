@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // IWE-8: Actor.cpp:399–429,5343–5358. The IWD:EE profile supplies a native rate.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine, createAnimationRateLookup } from "../src/boot.js";
 import { UNHARDCODED_BG2EE, UNHARDCODED_IWDEE } from "../src/data/unhardcoded/index.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("IWE-8: only the stock table yields to animation INIs, including zero", () => {
 	let reads = 0;
@@ -37,9 +39,7 @@ test("IWE-8: only the stock table yields to animation INIs, including zero", () 
 	assert.equal(reads, 258, "oldest rate evicted after 256 entries");
 });
 
-const path = decodeURIComponent(
-	new URL("../../../_blobs_/Icewind Dale Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Icewind Dale Enhanced Edition/");
 test("IWE-8: loaded creatures use their own EE rate and recompute walk speed", {
 	skip: process.env.GRB_TEST_EE !== "1" || !existsSync(path + "chitin.key"),
 }, async () => {
@@ -65,9 +65,7 @@ test("IWE-8: loaded creatures use their own EE rate and recompute walk speed", {
 	}
 });
 
-const bg2ee = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const bg2ee = gameFolder("Baldur's Gate II Enhanced Edition/");
 test("WALKRATE-1: BG2:EE creatures walk as fast as their animation file says", {
 	skip: process.env.GRB_TEST_EE !== "1" || !existsSync(bg2ee + "chitin.key"),
 }, async () => {

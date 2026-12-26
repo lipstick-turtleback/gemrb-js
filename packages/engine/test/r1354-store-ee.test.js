@@ -5,14 +5,14 @@
 // the r1354 engine fix on real data: a store at Capacity refuses the sell up front with the
 // upstream "Store is full." log (GUIScript.cpp:7563–7567) — item and gold untouched.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against the BG2:EE disc";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition");
 
 const BENIGN =
 	/LoadScreen|LoadProgress|Video Driver|worldmap pair|random item|Unable to open save game directory/i;
@@ -37,8 +37,8 @@ test("r1354 EE: sell-back restocks the real store at the buy-markup price; a ful
 }, async () => {
 	const errors = [];
 	const messages = [];
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

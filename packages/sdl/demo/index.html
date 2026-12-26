@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- A small program written for SDL, in a page. SPDX-License-Identifier: Zlib -->
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<title>SDL in a page</title>
+		<style>
+			body { margin: 0; padding: 12px; background: #20242b; color: #fff; font: 14px/1.5 system-ui, sans-serif; }
+			canvas { display: block; max-width: 100%; margin-top: 8px; touch-action: none; }
+		</style>
+	</head>
+	<body>
+		<div><strong>SDL in a page.</strong> Arrow keys push the square, and a click calls it. It clicks at the walls.</div>
+		<canvas tabindex="0"></canvas>
+		<output></output>
+		<script type="module" src="/dist/demo.js"></script>
+	</body>
+</html>

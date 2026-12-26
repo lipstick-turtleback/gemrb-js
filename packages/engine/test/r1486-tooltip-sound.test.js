@@ -9,7 +9,7 @@
 // silent and the previous handle was never stopped.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SFXChannel } from "../src/core/Audio/AudioSettings.js";
+import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { setAudioPlayback } from "../src/core/Interface.js";

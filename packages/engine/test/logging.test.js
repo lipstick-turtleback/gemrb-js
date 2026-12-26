@@ -7,10 +7,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { DebugMode, getDebugModes, inDebugMode, setDebugMode } from "../src/core/Debug.js";
-import { BitOp } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { log as Log, logData } from "../src/core/Logging/Logging.js";
+import {
+	DebugMode,
+	getDebugModes,
+	inDebugMode,
+	setDebugMode,
+} from "@gemrb-js/formats/core/Debug.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log, logData } from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	categoryOf,
 	createLogger,
@@ -22,9 +27,9 @@ import {
 	OWNER_CATEGORY,
 	parseLogLevel,
 	routeGemRBLog,
-} from "../src/core/Logging/MainLogger.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { extToType } from "../src/core/Resources/resource-types.js";
+} from "@gemrb-js/formats/core/Logging/MainLogger.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { extToType } from "@gemrb-js/formats/core/Resources/resource-types.js";
 import { directoryBytes } from "./helpers/override-bytes.js";
 
 /** Logger that collects entries into an array instead of the console. */

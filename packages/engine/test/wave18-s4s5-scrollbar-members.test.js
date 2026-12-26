@@ -18,9 +18,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Region } from "../src/core/Region.js";
 
 const SRC = new URL("../src/", import.meta.url).pathname;
 const read = (rel) => readFileSync(join(SRC, rel), "utf8");

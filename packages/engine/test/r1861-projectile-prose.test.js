@@ -6,10 +6,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { PAF, PEF, Projectile, PTF } from "../src/core/Projectile.js";
 import { IE_VVC } from "../src/core/ScriptedAnimation.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 
 // ── AddTrail (:650–680) ─────────────────────────────────────────────────────
 

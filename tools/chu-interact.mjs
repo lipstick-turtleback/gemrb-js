@@ -18,12 +18,19 @@
  *   npm run mem:guard -- --limit 4G --label chu-interact -- \
  *     node --max-old-space-size=1024 tools/chu-interact.mjs --pack GUIINV
  *
- * Flags: --scripted, --size WxH, --pack NAME, --root GAME_DIR, --out FILE (default grb-tmp/chu-interact.json)
+ * Flags: --scripted, --size WxH, --pack NAME, --root GAME_DIR, --out FILE (default _tmp_/chu-interact.json)
  */
 
 import assert from "node:assert/strict";
 import { resolve } from "node:path";
-import { ControlAction, ControlType, EventMgr, GEM_MB, Point, WindowAction } from "@grb/engine";
+import {
+	ControlAction,
+	ControlType,
+	EventMgr,
+	GEM_MB,
+	Point,
+	WindowAction,
+} from "@gemrb-js/engine";
 import {
 	listChuPacks,
 	makeWindow,
@@ -105,7 +112,7 @@ function probeControl(control) {
 	throw new Error(`Unhandled control type ${type}`);
 }
 
-const args = parseArgs(process.argv.slice(2), { out: "grb-tmp/chu-interact.json" });
+const args = parseArgs(process.argv.slice(2), { out: "_tmp_/chu-interact.json" });
 const outFile = resolve(String(args.out));
 const onlyPack = typeof args.pack === "string" ? args.pack.toUpperCase() : null;
 

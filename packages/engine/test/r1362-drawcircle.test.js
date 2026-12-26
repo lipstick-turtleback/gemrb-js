@@ -4,8 +4,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Point, Region } from "../src/core/Region.js";
-import { ColorBlack } from "../src/core/RGBAColor.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
 import { Selectable } from "../src/core/Scriptable/Selectable.js";
 
 function fakeVideo(calls) {

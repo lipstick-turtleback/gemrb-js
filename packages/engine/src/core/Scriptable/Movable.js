@@ -3,7 +3,7 @@
 // Purpose: Actor route requests, movement steps, collision, and orientation.
 // Readiness: 99% (partial)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Scriptable/Movable.h + the movement-state
@@ -19,17 +19,29 @@
 // path; FindPathScheduled keeps walking the previous path meanwhile;
 // PathSearchFailed survives until the next WalkTo for the same destination.
 
-import { GA, IE } from "../../includes/ie_stats.js";
+import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { angleFromPoints, squaredDistance } from "@gemrb-js/formats/core/Geometry.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import {
+	getNextFace as getNextFaceOrient,
+	getOrient,
+	Orient,
+} from "@gemrb-js/formats/core/Orientation.js";
+import {
+	SEARCHMAP_TILE_HEIGHT as H,
+	Point,
+	SearchmapPoint,
+	Size,
+	SEARCHMAP_TILE_WIDTH as W,
+} from "@gemrb-js/formats/core/Region.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 // IE_ANI/MAX_ANIMS canonical home is the MAX_ANIMS block (CharAnimations.h:29–50);
 // imported for local use and re-exported for the Scriptable consumers that import
 // them from Movable.
 import { IE_ANI, MAX_ANIMS } from "../CharAnimations.js";
 import { distance, feet2Pixels, personalDistance, ScriptableType } from "../Core.js";
-import { DebugMode, inDebugMode } from "../Debug.js";
-import { angleFromPoints, squaredDistance } from "../Geometry.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { getNextFace as getNextFaceOrient, getOrient, Orient } from "../Orientation.js";
 import { logDebugPathfinder, PF, scaleDeltas } from "../PathFinder.js";
 import {
 	FindPathRequest,
@@ -37,14 +49,6 @@ import {
 	FindPathRequestType,
 	NULL_PATH_REQUEST_ID,
 } from "../PathFinderRequest.js";
-import {
-	SEARCHMAP_TILE_HEIGHT as H,
-	Point,
-	SearchmapPoint,
-	Size,
-	SEARCHMAP_TILE_WIDTH as W,
-} from "../Region.js";
-import { RAND } from "../RNG.js";
 import { PATH_MAP_FLAGS } from "./../Searchmap.js";
 import { memoSvc } from "../ServiceCache.js";
 import { IF } from "./Scriptable.js";

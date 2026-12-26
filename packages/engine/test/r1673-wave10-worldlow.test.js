@@ -11,19 +11,19 @@
 // `gamedata->GetStepTime()` (core/GameData.h:225) is the only step-time resolver.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TIMEOFDAY, timeOfDay, WB } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { TIMEOFDAY, timeOfDay, WB } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Size } from "@gemrb-js/formats/core/Region.js";
+import { WMPDirection, WorldMap } from "@gemrb-js/formats/core/WorldMap.js";
 import { AreaMap } from "../src/core/Map.js";
-import { Point, Size } from "../src/core/Region.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
-import { WMPDirection, WorldMap } from "../src/core/WorldMap.js";
 import { makeTileProps } from "./helpers/tileprops.js";
 
 function captureLogs(fn) {

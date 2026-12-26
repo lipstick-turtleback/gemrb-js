@@ -7,14 +7,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	log as Log,
 	setConsoleSink,
 	setConsoleWindowLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { getDoorIndices } from "@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js";
 import { TileMap } from "../src/core/TileMap.js";
 import { parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
@@ -24,10 +25,11 @@ import {
 	parseCre,
 	serializeCre,
 } from "../src/plugins/CREImporter/CREImporter.js";
-import { getDoorIndices } from "../src/plugins/WEDImporter/WEDImporter.js";
 
 const areBytes = new Uint8Array(
-	readFileSync(new URL("./fixtures/gemrb-demo/override/ar0100.are", import.meta.url)),
+	readFileSync(
+		new URL("../../formats/test/fixtures/gemrb-demo/override/ar0100.are", import.meta.url),
+	),
 );
 
 /** A synthetic WED door table: entry 0 is SWIRDOOR with three overlay-0 cells. */

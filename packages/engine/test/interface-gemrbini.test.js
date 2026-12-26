@@ -3,7 +3,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
 import {
 	getDictionary,
 	loadGemRBFeatures,
@@ -13,8 +15,6 @@ import {
 import { CFGCache } from "../src/core/Scriptable/Actor.js";
 import { Scriptable } from "../src/core/Scriptable/Scriptable.js";
 import { UNHARDCODED_BG2 } from "../src/data/unhardcoded/index.js";
-import { IE } from "../src/includes/ie_stats.js";
-import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
 const fakeIni = (values) => ({
 	getKeyAsInt: (_tag, key, def) => (key in values ? values[key] : def),

@@ -5,8 +5,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
-import { SClassID } from "../src/includes/SClassID.js";
+import { CachePath, cacheDirectory } from "@gemrb-js/formats/core/Streams/FileCache.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 
 import {
 	Actor,
@@ -343,7 +343,7 @@ test("GetCharisma/Lore/Wisdom bonuses (Interface.cpp:4013–4041)", () => {
 });
 
 test("GetBAMSprite/GetAnySprite read BAM frames, else frame 0 of a static image (GameData.cpp:284–308)", async () => {
-	const { SClassID } = await import("../src/includes/SClassID.js");
+	const { SClassID } = await import("@gemrb-js/formats/includes/SClassID.js");
 	const calls = [];
 	const af = {
 		resRef: "BAMREF",
@@ -378,7 +378,7 @@ test("GetBAMSprite/GetAnySprite read BAM frames, else frame 0 of a static image 
 
 test("GetScriptedAnimation prefers the VVC, else wraps the BAM; ResName is the effect (GameData.cpp:239–257)", async (t) => {
 	const { ScriptedAnimation } = await import("../src/core/ScriptedAnimation.js");
-	const { SClassID } = await import("../src/includes/SClassID.js");
+	const { SClassID } = await import("@gemrb-js/formats/includes/SClassID.js");
 	const seen = [];
 	const proto = ScriptedAnimation.prototype;
 	const { loadVVC, loadAnimationFactory } = proto;

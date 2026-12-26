@@ -4,9 +4,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { AreaMap } from "../src/core/Map.js";
 import { P_EMPTY, P_FADE } from "../src/core/Particles.js";
-import { Point } from "../src/core/Region.js";
 import { IE_CONTAINER_PILE } from "../src/core/Scriptable/Container.js";
 
 /** A bare map: the accessors only read the fields they are given. */
@@ -119,7 +119,7 @@ test("AdjustPositionNavmap snaps through the searchmap tile centre (Map.cpp:2673
 
 test("HandleAutopauseForVisible ORs IF_TRIGGER_AP into the flags (Map.cpp:1704–1716)", async () => {
 	const { IF, Scriptable } = await import("../src/core/Scriptable/Scriptable.js");
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const pauses = [];
 	const map = bareMap({}, { autopause: (why, who) => pauses.push(who), hasFeature: () => false });
 	const enemy = Object.assign(Object.create(Scriptable.prototype), {
@@ -236,7 +236,7 @@ test("GetNextActor walks Display then RunScripts, newest first, then null (Map.c
 });
 
 test("WallsIntersectingRegion buckets by 640x480 groups and splits by PointBehind (Map.cpp:1238–1288)", async () => {
-	const { Region } = await import("../src/core/Region.js");
+	const { Region } = await import("@gemrb-js/formats/core/Region.js");
 	const wall = (name, x, y, { disabled = false, behind = false } = {}) => ({
 		name,
 		wallFlag: disabled ? 0x80 : 0,
@@ -279,7 +279,7 @@ test("WallsIntersectingRegion buckets by 640x480 groups and splits by PointBehin
 });
 
 test("PlayAreaSong: day/night -2, -1 continuation, process-wide silence, battle counter (Map.cpp:2222–2281)", async () => {
-	const { GFFlags } = await import("../src/core/globals.js");
+	const { GFFlags } = await import("@gemrb-js/formats/core/globals.js");
 	const calls = [];
 	const playlists = { 0: "*", 5: "DAYSONG", 6: "NIGHTSNG", 7: "BATTLE", 8: "*", 9: "BAD" };
 	const musicMgr = {
@@ -433,7 +433,7 @@ test("DrawPortal keeps one EF03TPR3 VVC alive at an enabled portal (Map.cpp:401�
 });
 
 test("VVC wall stencil lifts only IE_VVC_HEIGHT (0x4) animations, not LIGHTSPOT (0x2) (Map.cpp:1420–1430)", async () => {
-	const { Region } = await import("../src/core/Region.js");
+	const { Region } = await import("@gemrb-js/formats/core/Region.js");
 	const points = [];
 	const map = bareMap({});
 	map.wallsIntersectingRegion = (_r, _d, p) => {

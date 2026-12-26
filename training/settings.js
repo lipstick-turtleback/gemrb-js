@@ -2,22 +2,28 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { existsSync } from "node:fs";
 import { relative, resolve } from "node:path";
-import { SIZES } from "../apps/game/shadow-network.js";
+import { SIZES } from "@gemrb-js/shadow-finder/network";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { DEFAULT_GAME_ROOT, parseArgs } from "../tools/chu-harness.mjs";
 
 const PROJECT = resolve(import.meta.dirname, "..");
-/** All that the commands write: made from the games' art, so not in git. */
-export const OUTPUT = resolve(import.meta.dirname, "output");
+/** All that the other commands write: made from the games' art, so not in git. */
+export const OUTPUT = resolve(import.meta.dirname, "_output_");
+/** The icons of all games, which `extract` writes and all other commands read: the games' art, so not in git either. */
+export const ICONS = resolve(import.meta.dirname, "_input_/icons.bin");
 /** The finished network, which the game uses. */
-export const IN_GAME = resolve(PROJECT, "apps/game/networks/shadow-finder.bin");
+export const IN_GAME = resolve(PROJECT, "packages/shadow-finder/networks/shadow-finder.bin");
 export const FIRST_GAME = resolve(PROJECT, DEFAULT_GAME_ROOT);
 /**
  * More games to learn from, painted in the same style, each in a folder of its own. Others need a look first: do the rules find their
- * shadows? One that is not there is left out.
+ * shadows? One that is not there is left out. After a change here run `extract` again.
  */
-export const MORE_GAMES = ["_blobs_/Icewind Dale Enhanced Edition"].map((path) =>
-	resolve(PROJECT, path),
-);
+export const MORE_GAMES = [
+	gameFolder("Icewind Dale Enhanced Edition"),
+	gameFolder("Baldur's Gate Enhanced Edition"),
+	gameFolder("Icewind Dale II"),
+	gameFolder("Icewind Dale Complete"),
+];
 
 /** How a path is shown: short where it can be. */
 export const shown = (path) => {

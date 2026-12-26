@@ -6,9 +6,9 @@
 // number and threw TypeError inside ProcessActions once the MsgSys window resolved.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
 import { DisplayMessage, format, GUIColors, STRREF_INVALID } from "../src/core/DisplayMessage.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Color, ColorBlack } from "../src/core/RGBAColor.js";
 
 const WHITE = new Color(0xff, 0xff, 0xff, 0xff);
 const ORANGE = new Color(0xff, 0x80, 0x00, 0xff);

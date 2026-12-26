@@ -4,10 +4,18 @@
 // Purpose: IWDOpcodes implementation for resource or engine plugin behavior.
 // Readiness: 99% (partial)
 // Priority: wave 3
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { AudioPreset, SFXChannel } from "../../core/Audio/AudioSettings.js";
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { FX_DURATION, FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef, isStar } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { RGBModifier } from "@gemrb-js/formats/core/Palette.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 // Faithful 1:1 port of GemRB plugins/IWDOpcodes/IWDOpcodes.cpp (round 434, wave 3, extended
 // since): every active EffectDesc row is registered (113/113, 0 missing — wave-14 census §4.1),
 // e.g. fx_draw_upon_holy_might (84), fx_ironskins (da), fx_cold_damage (ea), fx_crushing_damage
@@ -19,7 +27,6 @@ import { AudioPreset, SFXChannel } from "../../core/Audio/AudioSettings.js";
 // what the ledger's 113/224 partial figure counts.
 import { personalDistance, withinPersonalRange } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
-import { FX_DURATION, FX_TARGET } from "../../core/Effect.js";
 import {
 	BASE_ADD,
 	BASE_SET,
@@ -34,14 +41,8 @@ import {
 } from "../../core/EffectQueue.js";
 import { SevenEyes } from "../../core/GameData.js";
 import { idAlignment } from "../../core/GameScript/StatTriggerLinks.js";
-import { GFFlags } from "../../core/globals.js";
 import { getTokenDictionary } from "../../core/Interface.js"; // core->GetTokenDictionary (Interface.cpp:2016–2019)
-import { ieStrRef, isStar } from "../../core/ie_types.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log } from "../../core/Logging/Logging.js";
 import { EFFECT_FLAGS, makeEffectDesc } from "../../core/OpcodeRegistry.js";
-import { RGBModifier } from "../../core/Palette.js";
-import { Color } from "../../core/RGBAColor.js";
 import { Actor, MOD_TYPE, PanicMode } from "../../core/Scriptable/Actor.js";
 import { ModalFeat } from "../../core/Scriptable/PCStatStruct.js";
 import {
@@ -53,7 +54,6 @@ import {
 import { IE_IWD2_SPELL_INNATE, LS_MEMO } from "../../core/Spellbook.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
-import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
 import { HCStrings } from "../../includes/strrefs.js";

@@ -1747,8 +1747,8 @@ test("a C++ constructor pairs with the port's class constructor by its qualifier
 	const planned = planResolutions(functions, {
 		rel: "core/System/VFS.cpp",
 		className: "VFS",
-		targets: ["packages/engine/src/core/System/VFS.js"],
-		scans: new Map([["packages/engine/src/core/System/VFS.js", scan]]),
+		targets: ["packages/formats/src/core/System/VFS.js"],
+		scans: new Map([["packages/formats/src/core/System/VFS.js", scan]]),
 	});
 	assert.equal(planned[0].resolved.definition.name, "constructor", "the (path) ctor is the body");
 	assert.equal(planned[1].folded !== null, true, "the move ctor is folded, not credited twice");

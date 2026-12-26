@@ -17,12 +17,12 @@
 // exists as a complete object but chargen has no object of its own. The port keeps the
 // behaviour (and the comment's meaning) rather than inventing a merge.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
-import { BitOp } from "../../core/globals.js";
 import { RESOURCE_DIRECTORY } from "../../core/Interface.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { textAreaListResources } from "../../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin } from "./CharOverview.js";
 

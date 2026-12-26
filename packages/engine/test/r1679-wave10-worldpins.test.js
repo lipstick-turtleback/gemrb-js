@@ -5,12 +5,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 import { gridRayCast, PF } from "../src/core/PathFinder.js";
 import { FindPathRequest, FindPathRequestIds } from "../src/core/PathFinderRequest.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { SaveGameIterator } from "../src/core/SaveGameIterator.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { setVideoDriver } from "../src/core/Video/Video.js";
 import {
 	Actor,

@@ -1,6 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
@@ -11,14 +22,6 @@ import {
 } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
 import { Table } from "../src/core/Table.js";
 import {
 	getCommonTables,
@@ -26,7 +29,6 @@ import {
 	resetCommonTables,
 } from "../src/GUIScripts/CommonTables.js";
 import { openRaceWindow } from "../src/GUIScripts/GUICG8.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 let captureSink = null;
 addLogWriter({
@@ -292,14 +294,12 @@ for (const [edition, install, env] of [
 			extToType,
 			openRaceWindow: publicOpen,
 			parseChu,
-		} = await import("@grb/engine");
+		} = await import("@gemrb-js/engine");
 		assert.equal(publicOpen, openRaceWindow);
 		const { loadCommonTables: loadRealTables } = await import("../src/GUIScripts/CommonTables.js");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const path = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},

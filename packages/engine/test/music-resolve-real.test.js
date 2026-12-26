@@ -3,18 +3,19 @@
 // ACMReader.cpp:130–131 registers acm+wav, OGGReader.cpp:163 ogg). BG2:EE ships its music
 // as .acm only — the earlier ogg/mp3/wav list resolved none of it.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 
 test("BG2:EE playlists resolve every main-loop entry to a music file", {
 	skip: !ENABLED && "set GRB_TEST_EE=1 to use local game data",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { MUSIC_SOUND_EXTS } = await import("../src/boot.js");
-	const root = new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url)
-		.pathname;
+	const root = gameFolder("Baldur's Gate II Enhanced Edition");
 	const fs = new NodeFilesystem(decodeURIComponent(root));
 	let resolved = 0;
 	const missing = [];

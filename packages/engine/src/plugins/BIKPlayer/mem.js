@@ -4,7 +4,7 @@
 // Purpose: mem implementation for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB plugins/BIKPlayer/mem.cpp (wave 13, row S1-08) —
@@ -33,8 +33,8 @@
 //     is keyed on the returned buffer, so an entry dies with its buffer — the
 //     bookkeeping itself is bounded by the number of live allocations.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 /** INT_MAX - 16 (mem.cpp:21) — the largest byte count av_malloc accepts. */
 export const AV_MALLOC_MAX = 0x7fffffff - 16;

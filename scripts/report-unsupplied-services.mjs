@@ -21,6 +21,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { PORT_ROOTS } from "./port-roots.mjs";
 
 /** How many names the report prints (rule 21: the tail of a long list is triage noise). */
 export const NAME_LIMIT = 60;
@@ -100,7 +101,7 @@ export function stripComments(text) {
  * Every `services.<name>` read, in every spelling the tree uses: `services.x`, `services?.x`,
  * `this.services.x`, `this.services?.x` (and the `game.services.x` bag, which matches on its
  * `services.` tail) plus the literal-key bracket form `services["x"]` the dot pattern cannot see.
- * A *dynamic* key (`this.services[name]`, Video.js:165) is not resolvable statically and is not
+ * A *dynamic* key (`this.services[name]`, Video.js:154) is not resolvable statically and is not
  * reported. Returns `[{ name, line }]`, 1-based lines.
  * @param {string} code comment-stripped source
  */
@@ -161,10 +162,11 @@ function main() {
 			return [];
 		}
 	};
-	const engineFiles = load("packages/engine/src");
+	const engineFiles = PORT_ROOTS.flatMap(load);
 	const supplierFiles = [
 		...engineFiles,
 		...load("apps/game").filter((f) => !f.path.includes("/dist/")),
+		...load("packages/host/src"),
 		...load("packages/platform-web/src"),
 	];
 	const reads = unsuppliedReads(engineFiles, supplierFiles);

@@ -12,9 +12,11 @@ import {
 	extToType,
 	parseChu,
 	WindowManager,
-} from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+} from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
@@ -26,7 +28,6 @@ import { onLoad as openClass } from "../src/GUIScripts/GUICG2.js";
 import { onLoad as openAlignment } from "../src/GUIScripts/GUICG3.js";
 import { onLoad as openName } from "../src/GUIScripts/GUICG5.js";
 import { getKitRowName } from "../src/GUIScripts/GUICommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const click = (button) => {
 	const ev = { button: GEM_MB.ACTION, mod: 0, repeats: 1 };
@@ -43,9 +44,7 @@ for (const [edition, install, env] of [
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async (t) => {
 		const prior = getGuiDictionary();
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const eng = await bootEngine({
 			filesystem: new NodeFilesystem(path),
 			compression: nodeCompression,

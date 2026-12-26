@@ -15,25 +15,25 @@
 //              display path (GameData.h:263, rule 12)
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, FX_DURATION } from "../src/core/Effect.js";
-import { GFFlags } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { Effect, FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { OpcodeRegistry } from "../src/core/OpcodeRegistry.js";
-import { Orient } from "../src/core/Orientation.js";
-import { getStartOffsetFor, Projectile } from "../src/core/Projectile.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Orient } from "@gemrb-js/formats/core/Orientation.js";
 import {
 	CRE_EFFECT_V1_SIZE,
 	CRE_EFFECT_V2_SIZE,
 	decodeCreEffect,
 	parseEff,
 	putEffectV2,
-} from "../src/plugins/EFFImporter/EFFImporter.js";
+} from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
+import { OpcodeRegistry } from "../src/core/OpcodeRegistry.js";
+import { getStartOffsetFor, Projectile } from "../src/core/Projectile.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 
 /** Collect log lines while `fn` runs. */

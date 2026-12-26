@@ -4,7 +4,7 @@
 // Purpose: Playback implementation for audio playback and spatial sound.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of core/Audio/Playback.{h,cpp} (round 1186).
@@ -19,12 +19,12 @@
 // through the canonical Interface.js stores (used inside methods only — the
 // runtime-only cycle is safe); `core->GetGame()` through services.currentAreaName.
 
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { AudioPlaybackConfig } from "@gemrb-js/formats/core/Audio/PlaybackConfig.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { getAudioDrv, getAudioSettings, getAudioSpatialMonitor } from "../Interface.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { AudioPreset, SFXChannel } from "./AudioSettings.js";
 import { AudioBufferCache } from "./BufferCache.js";
-import { AudioPlaybackConfig } from "./PlaybackConfig.js";
 
 /** PlaybackHandle (Playback.h/cpp:12–55). */
 export class PlaybackHandle {

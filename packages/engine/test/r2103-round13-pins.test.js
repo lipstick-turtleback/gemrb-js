@@ -8,9 +8,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { WMPAreaEntry, WMPAreaLink, WorldMap } from "@gemrb-js/formats/core/WorldMap.js";
 import { bootEngine } from "../src/boot.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { WMPAreaEntry, WMPAreaLink, WorldMap } from "../src/core/WorldMap.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 
@@ -33,7 +33,7 @@ test("WMT-1: the ambush entry stores the ieDword sentinel, so the map icon stays
 	fixed.IconSeq = 0xffffffff;
 	assert.equal(fixed.getMapIcon(bam), null, "the ieDword sentinel answers no icon");
 	// and SetEncounterArea stores that pattern (WorldMap.cpp:431 writes -1 into an ieDword)
-	const src = readFileSync(new URL("../src/core/WorldMap.js", import.meta.url), "utf8");
+	const src = readFileSync(new URL("../../formats/src/core/WorldMap.js", import.meta.url), "utf8");
 	assert.match(src, /ae\.IconSeq = 0xffffffff;/);
 });
 

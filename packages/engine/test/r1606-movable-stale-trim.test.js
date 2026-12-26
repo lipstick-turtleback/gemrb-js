@@ -8,10 +8,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getOrient } from "@gemrb-js/formats/core/Orientation.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { ScriptableType } from "../src/core/Core.js";
-import { getOrient } from "../src/core/Orientation.js";
 import { FindPathRequestType } from "../src/core/PathFinderRequest.js";
-import { Point } from "../src/core/Region.js";
 import { Movable, MovementState } from "../src/core/Scriptable/Movable.js";
 
 const mk = () => {

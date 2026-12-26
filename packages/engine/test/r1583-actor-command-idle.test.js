@@ -11,8 +11,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { RAND, seedInstance } from "@gemrb-js/formats/core/RNG.js";
 import { DSF } from "../src/core/GameScript/ScriptFlags.js";
-import { RAND, seedInstance } from "../src/core/RNG.js";
 import { PanicMode, Verbal } from "../src/core/Scriptable/Actor.js";
 import { Actor, IE_ANI } from "../src/index.js";
 

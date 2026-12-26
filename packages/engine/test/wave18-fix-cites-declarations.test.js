@@ -20,14 +20,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { DiffMode } from "@gemrb-js/formats/core/ie_types.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { WMPAreaEntry, WMPAreaLink } from "@gemrb-js/formats/core/WorldMap.js";
 import { AreaAnimation } from "../src/core/AreaAnimation.js";
 import { CritterEntry, IniSpawn, VariableSpec } from "../src/core/IniSpawn.js";
-import { DiffMode } from "../src/core/ie_types.js";
 import { ActorSearchMapData } from "../src/core/PathFinder.js";
-import { Point, Region, Size } from "../src/core/Region.js";
 import { SaveGame } from "../src/core/SaveGame.js";
-import { WMPAreaEntry, WMPAreaLink } from "../src/core/WorldMap.js";
 import { assertCiteOnDeclaration, hasOracle, oracleLine, portText } from "./helpers/oracle-cite.js";
 
 const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent";

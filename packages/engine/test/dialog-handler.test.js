@@ -2,6 +2,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import {
+	DLG_TR_FINAL,
+	DLG_TR_IMMEDIATE,
+	DLG_TR_JOURNAL,
+	DLG_TR_TRIGGER,
+	DLG_TR_UNSOLVED,
+} from "@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { ACF_REALLOW_SCRIPTS } from "../src/core/GameScript/ScriptFlags.js";
 import {
 	DF_FREEZE_SCRIPTS,
@@ -28,14 +36,6 @@ import {
 	Table,
 	TRIGGER,
 } from "../src/index.js";
-import {
-	DLG_TR_FINAL,
-	DLG_TR_IMMEDIATE,
-	DLG_TR_JOURNAL,
-	DLG_TR_TRIGGER,
-	DLG_TR_UNSOLVED,
-} from "../src/plugins/DLGImporter/DLGImporter.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const action = (actionID) => ({
 	actionID,

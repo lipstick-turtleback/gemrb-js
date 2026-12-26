@@ -8,8 +8,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { SELECT_NORMAL } from "../src/core/Game.js";
-import { GFFlags } from "../src/core/globals.js";
 import { EventFlags } from "../src/core/Interface.js";
 import { IE_INV_ITEM, ieInventoryType } from "../src/core/Inventory.js";
 import { SCR } from "../src/core/Scriptable/Scriptable.js";

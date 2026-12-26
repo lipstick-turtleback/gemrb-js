@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
-import { DiffMode } from "../src/core/ie_types.js";
+import { DiffMode } from "@gemrb-js/formats/core/ie_types.js";
 
 const root = new URL("../../../", import.meta.url);
 /** @param {string} rel repo-relative path */
@@ -15,9 +15,9 @@ const source = (rel) => readFileSync(new URL(rel, root), "utf8");
 
 test("GS-1: DIALOGUE_SCROLLS is read from the feature set, as core->HasFeature does", async () => {
 	const { TextArea } = await import("../src/core/GUI/TextArea.js");
-	const { Font } = await import("../src/core/GUI/TextSystem/Font.js");
-	const { Region } = await import("../src/core/Region.js");
-	const { GFFlags } = await import("../src/core/globals.js");
+	const { Font } = await import("@gemrb-js/formats/core/GUI/TextSystem/Font.js");
+	const { Region } = await import("@gemrb-js/formats/core/Region.js");
+	const { GFFlags } = await import("@gemrb-js/formats/core/globals.js");
 	const { setGameFeatures } = await import("../src/core/Interface.js");
 	const { setGameFeatures: set_ } = await import("../src/core/Interface.js");
 	void set_;

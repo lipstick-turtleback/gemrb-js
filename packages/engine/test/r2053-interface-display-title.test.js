@@ -10,12 +10,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
 import { bootEngine } from "../src/boot.js";
 import { loadGemRBFeatures } from "../src/core/Interface.js";
 import { CoreSettings, GEMRB_STRING } from "../src/core/InterfaceConfig.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
 const quiet = {
 	warning() {},

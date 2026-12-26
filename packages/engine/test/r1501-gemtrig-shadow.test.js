@@ -7,12 +7,12 @@
 // matching entry in table order (GameScript.cpp:1604).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { loadScriptSymbolTable } from "../src/boot.js";
 import { initializeIEScript } from "../src/core/GameScript/ScriptTables.js";
-import { GFFlags } from "../src/core/globals.js";
 import { Table } from "../src/core/Table.js";
 import { UNHARDCODED_SHARED } from "../src/data/unhardcoded/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const shared = UNHARDCODED_SHARED;
 

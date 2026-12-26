@@ -9,9 +9,11 @@ import {
 	openCharGenSpellsWindow,
 	parseChu,
 	WindowManager,
-} from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+} from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventType, GEM_KEY } from "../src/core/GUI/EventMgr.js";
@@ -21,7 +23,6 @@ import {
 	IE_SPELL_TYPE_WIZARD,
 } from "../src/core/Spellbook.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 for (const [edition, install, env] of [
 	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
@@ -31,9 +32,7 @@ for (const [edition, install, env] of [
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async (t) => {
 		t.after(resetCommonTables);
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		const logger = {
 			warning() {},
 			debug() {},

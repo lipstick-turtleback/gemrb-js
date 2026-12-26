@@ -4,10 +4,10 @@
 // Purpose: PathFinderRequest declarations for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { Point, SearchmapPoint } from "./Region.js";
+import { Point, SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
 
 /** PathFinderRequest.h:39–59. Lower numbers are served first. */
 export const FindPathRequestType = Object.freeze({

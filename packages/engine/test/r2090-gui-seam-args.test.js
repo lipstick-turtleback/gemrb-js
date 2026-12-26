@@ -17,14 +17,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	getCommonTables,
 	loadCommonTables,
 	resetCommonTables,
 } from "../src/GUIScripts/CommonTables.js";
 import { getClassRowName, getKitRowName } from "../src/GUIScripts/GUICommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { installPythonBindings } from "../src/plugins/GUIScript/GUIScript.js";
 
 /* ------------------------------------------------------------- GetString --- */

@@ -26,6 +26,7 @@
 //          [--oracle <path>]
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { PORT_ROOTS } from "./port-roots.mjs";
 
 /**
  * Suspects allowed (r2219's discipline: a family that is fixed lowers the number in the same commit).
@@ -41,9 +42,9 @@ import { join, relative, resolve } from "node:path";
 export const CEILING = 0;
 /** A scanner that stops finding cites must not report a clean tree. */
 export const FLOOR = 6000;
-export const SCAN_DIRS = ["packages/engine/src"];
+export const SCAN_DIRS = PORT_ROOTS;
 export const EXTENSIONS = [".js", ".mjs"];
-const SKIP_DIRS = new Set(["dist", "node_modules", "grb-tmp"]);
+const SKIP_DIRS = new Set(["dist", "node_modules", "_tmp_", "grb-tmp"]);
 /** Any oracle file name, with or without a line (`GUIOPT.py's`, `LoadEncoding (Interface.cpp:1620)`). */
 export const MENTION = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids))\b/g;
 /** A bare span: `:179`, `:1620–1622`. The lookbehind leaves `File.cpp:12`, `1:2`, `http://` out. */

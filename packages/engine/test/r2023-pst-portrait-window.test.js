@@ -8,15 +8,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
-import { AnimationFlags } from "../src/core/Animation.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { Region } from "../src/core/Region.js";
 import { setSelectionChangeHandler } from "../src/GUIScripts/GUICommonWindows.js";
 import * as Shared from "../src/GUIScripts/PortraitWindow.js";
 import * as Pst from "../src/GUIScripts/pst/PortraitWindow.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const PICTURE = "PPPANN";
 
@@ -91,7 +91,7 @@ function fakeSvc({ pcs = {}, rolls = [], hpBarSettings = 0, window = null } = {}
 		gs,
 		calls,
 		variables,
-		// The real camelCase seam takes an actor and throws on a party id (boot.js:5925); the
+		// The real camelCase seam takes an actor and throws on a party id (boot.js:5949); the
 		// script must use the GetPlayerStat binding, which resolves the id (CHU-41).
 		getPlayerStat: (pc) => {
 			if (typeof pc !== "object")

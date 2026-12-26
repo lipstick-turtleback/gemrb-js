@@ -4,10 +4,18 @@
 // Purpose: GAMImporter implementation for resource or engine plugin behavior.
 // Readiness: 100% (verified)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
+import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { clampToOrientation } from "@gemrb-js/formats/core/Orientation.js";
+import { ByteWriter, writeFixed } from "@gemrb-js/formats/core/Streams/ByteWriter.js";
+import { GEM_STREAM_START, StreamError } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	BESTIARY_SIZE,
 	JP_SELECT,
@@ -16,19 +24,11 @@ import {
 	MAZE_ENTRY_COUNT,
 	MAZE_ENTRY_SIZE,
 } from "../../core/Game.js";
-import { GFFlags } from "../../core/globals.js";
 // Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import { hasFeature as coreHasFeature, getBeastsIni } from "../../core/Interface.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { clampToOrientation } from "../../core/Orientation.js";
 import { MAX_QSLOTS, PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import { Scriptable } from "../../core/Scriptable/Scriptable.js";
-import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
-import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
-import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { GAMVersion } from "../../core/versions.js";
-import { IE } from "../../includes/ie_stats.js";
 import { putActor as putCreature } from "../CREImporter/CREImporter.js";
 
 /** Import (GAMImporter.cpp:28–64): the GAM signatures this BG2 importer accepts. */
@@ -303,7 +303,7 @@ export function exportGame(game, services) {
 	// Upstream has one global `core->HasFeature` (CREImporter.cpp:1988–1994 MAGICBIT,
 	// :2052–2055 the EE portrait, EFFImporter.cpp:54–64 FixSaveFlags), so the writer answers it
 	// from the game when the caller injects no bag — the same resolution `exportArea` does
-	// (AREImporter.js:648). Without it `exportCreature` fell back to `() => false` and a
+	// (AREImporter.js:655). Without it `exportCreature` fell back to `() => false` and a
 	// GAM-embedded CRE came out with the EE-off feature set: 31/810 BG2:EE creatures differed
 	// from the ARE/CHR path at `0x3B` (small portrait), the IWD magical⇄undroppable remap was
 	// skipped and FixSaveFlags took the non-EE branch (CRE-27-1, r2117).

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // BODYMIDDLE-1: effects that ask for the height of their bearer stand at the middle of its body, whatever the
-// creature does and however long its weapon is. docs/engine/mechanics/magic/projectiles.md
+// creature does and however long its weapon is. packages/engine-docs/mechanics/magic/projectiles.md
 import assert from "node:assert/strict";
 import test from "node:test";
 import { IE_VVC } from "../src/core/ScriptedAnimation.js";

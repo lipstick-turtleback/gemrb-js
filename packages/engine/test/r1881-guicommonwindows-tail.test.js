@@ -7,9 +7,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { addLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { getGuiScriptEngine, setGuiScriptEngine } from "../src/core/Interface.js";
-import { addLogWriter } from "../src/core/Logging/Logging.js";
 import {
 	getActorPortrait,
 	openInventoryWindowClick,
@@ -18,7 +19,6 @@ import {
 	returnToStart,
 	toggleAlwaysRun,
 } from "../src/GUIScripts/GUICommonWindows.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 const SELECT_REPLACE = 0x01;

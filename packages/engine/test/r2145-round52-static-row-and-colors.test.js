@@ -14,15 +14,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DisplayMessage } from "../src/core/DisplayMessage.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { ColorRed } from "../src/core/RGBAColor.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { ColorRed } from "@gemrb-js/formats/core/RGBAColor.js";
+import { DisplayMessage } from "../src/core/DisplayMessage.js";
 import { DefaultButtons } from "../src/core/Scriptable/Actor.js";
 import { GUIBT_COUNT } from "../src/core/Scriptable/PCStatStruct.js";
 import { Actor, GameData } from "../src/index.js";

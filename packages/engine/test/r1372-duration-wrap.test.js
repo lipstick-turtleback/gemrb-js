@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, FX_DURATION } from "../src/core/Effect.js";
+import { Effect, FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
 import { EffectQueue } from "../src/core/EffectQueue.js";
 
 test("r1372 PrepareDuration wraps mod 2^32 (Effect.cpp:183)", () => {

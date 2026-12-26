@@ -3,12 +3,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { TargetMode } from "../src/core/GUI/GameControl.js";
 import { WindowAction, WindowFlags } from "../src/core/GUI/Window.js";
-import { BitOp } from "../src/core/globals.js";
 import { IE_INV_ITEM } from "../src/core/Inventory.js";
 import { ACT } from "../src/core/Scriptable/PCStatStruct.js";
 import { setSelectionChangeHandler } from "../src/GUIScripts/GUICommonWindows.js";
@@ -42,7 +43,6 @@ import {
 	useSpell,
 	useWeapon,
 } from "../src/GUIScripts/pst/FloatMenuWindow.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /** A control with the surface the GUIScript helpers touch. */
 function makeControl(id) {

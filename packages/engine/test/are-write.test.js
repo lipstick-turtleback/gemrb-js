@@ -4,14 +4,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { Effect } from "../src/core/Effect.js";
+import { Effect } from "@gemrb-js/formats/core/Effect.js";
+import {
+	Point,
+	SEARCHMAP_TILE_HEIGHT,
+	SEARCHMAP_TILE_WIDTH,
+} from "@gemrb-js/formats/core/Region.js";
+import { cacheDirectory } from "@gemrb-js/formats/core/Streams/FileCache.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { swapoutArea } from "../src/core/Interface.js";
 import { ProjectileState } from "../src/core/Projectile.js";
-import { Point, SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../src/core/Region.js";
 import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
-import { cacheDirectory } from "../src/core/Streams/FileCache.js";
 import { TileMap } from "../src/core/TileMap.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
 import { exportArea, importArea, putArea } from "../src/plugins/AREImporter/AREImporter.js";
 import {
@@ -22,7 +26,9 @@ import {
 } from "../src/plugins/CREImporter/CREImporter.js";
 
 const bytes = new Uint8Array(
-	readFileSync(new URL("./fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url)),
+	readFileSync(
+		new URL("../../formats/test/fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url),
+	),
 );
 const json = (v) => JSON.stringify(v, (_k, x) => (ArrayBuffer.isView(x) ? [...x] : x));
 

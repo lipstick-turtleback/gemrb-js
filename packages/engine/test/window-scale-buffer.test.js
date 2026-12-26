@@ -3,9 +3,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DebugMode, setDebugMode } from "../src/core/Debug.js";
+import { DebugMode, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 
 function videoStub() {
 	const buffers = [];

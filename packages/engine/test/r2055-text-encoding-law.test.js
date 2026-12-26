@@ -10,16 +10,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { bootEngine, textEncodingLabelFor } from "../src/boot.js";
-import { getString, getTLKEncoding, loadEncoding } from "../src/core/Interface.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import {
 	canonicalDecoderLabel,
 	stringFromEncodedData,
 	tlkStringFromString,
-} from "../src/core/Strings/StringConversion.js";
-import { buildTlk } from "./helpers/fixtures.js";
+} from "@gemrb-js/formats/core/Strings/StringConversion.js";
+import { buildTlk } from "@gemrb-js/formats/testing/fixtures";
+import { bootEngine, textEncodingLabelFor } from "../src/boot.js";
+import { getString, getTLKEncoding, loadEncoding } from "../src/core/Interface.js";
 
 const quiet = {
 	warning() {},

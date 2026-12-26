@@ -2,20 +2,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import * as Links from "../src/core/GameScript/ActionLinks.js";
-import { BitOp } from "../src/core/globals.js";
-import { setGuiScriptEngine } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { WMP_ENTRY } from "@gemrb-js/formats/core/WorldMap.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import * as Links from "../src/core/GameScript/ActionLinks.js";
+import { setGuiScriptEngine } from "../src/core/Interface.js";
 import { Modal } from "../src/core/Scriptable/Actor.js";
 import { TRIGGER } from "../src/core/Scriptable/Scriptable.js";
-import { WMP_ENTRY } from "../src/core/WorldMap.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 function captureLogs(fn) {
 	const lines = [];
@@ -586,7 +586,7 @@ test("GivePartyGoldGlobal: an ieDword amount — a negative variable caps at the
 
 test("PickLock faces the lock with the from/to overload and measures containers by Distance (Actions.cpp:2520–2569)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
-	const { Point } = await import("../src/core/Region.js");
+	const { Point } = await import("@gemrb-js/formats/core/Region.js");
 	const a = new Actor({});
 	a.Pos = new Point(100, 100);
 	let picked = false;
@@ -618,7 +618,7 @@ test("FloatMessageFixed floats over the area at a fixed point (Actions.cpp:1696�
 
 test("GameData owns the SrcManager that FloatMessageRnd reads (GameData.h:263)", async () => {
 	const { GameData } = await import("../src/core/GameData.js");
-	const { MemoryStream } = await import("../src/core/Streams/MemoryStream.js");
+	const { MemoryStream } = await import("@gemrb-js/formats/core/Streams/MemoryStream.js");
 	const bytes = new Uint8Array(4 + 8);
 	const dv = new DataView(bytes.buffer);
 	dv.setUint32(0, 1, true);

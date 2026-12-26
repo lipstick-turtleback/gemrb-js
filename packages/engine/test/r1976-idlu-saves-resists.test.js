@@ -4,13 +4,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	addResistances,
 	getRace,
 	LEVELS,
 	setupSavingThrows,
 } from "../src/GUIScripts/iwd2/IDLUCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /** A table stub over rows-by-name with numeric cells. */
 function table(rows, columns = {}) {

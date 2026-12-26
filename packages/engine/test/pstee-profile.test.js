@@ -4,11 +4,15 @@
 // (GameCheck.py:48–49 names it, nothing else does), so the port composes one from classic pst:
 // engine.lua engine_mode 3, pst's unhardcoded set, pst/clastext.2da above the game's own
 // CLASTEXT (PSTEE-1), and the pst GUI scripts.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine, GUI_SCRIPT_GAME_DIR, resolveGuiScriptModule } from "../src/boot.js";
 import {
 	getBeastsIni,
@@ -26,8 +30,6 @@ import { UNHARDCODED_BG2EE, UNHARDCODED_PST } from "../src/data/unhardcoded/inde
 import { isAnyEE, isPST, isPSTEE } from "../src/GUIScripts/GameCheck.js";
 import { createScrollbarArgs } from "../src/GUIScripts/GUIClasses.js";
 import { GFFlags, MemoryStream, ParseBCS } from "../src/index.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
-import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
 function installWith(engineLua) {
 	const bytes = new TextEncoder().encode(engineLua);
@@ -105,9 +107,7 @@ test("PSTEE-1/18: the override set is pst/clastext.2da plus the itemtype matrix"
 	}
 });
 
-const path = decodeURIComponent(
-	new URL("../../../_blobs_/Planescape Torment Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Planescape Torment Enhanced Edition/");
 test("PSTEE-1: a real PST:EE install boots as pstee", {
 	skip: process.env.GRB_TEST_EE !== "1" || !existsSync(`${path}chitin.key`),
 }, async () => {

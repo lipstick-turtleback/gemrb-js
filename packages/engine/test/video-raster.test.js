@@ -4,10 +4,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Palette } from "../src/core/Palette.js";
-import { Region } from "../src/core/Region.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
-import { PixelFormat } from "../src/core/Video/Pixels.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { Video } from "../src/core/Video/Video.js";
 
 test("BlitGameSpriteWithPalette: draws with that palette, not with a copy, and gives the own one back (PALBORROW-1)", () => {

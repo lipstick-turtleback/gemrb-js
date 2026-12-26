@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/bg2/Start.py — select the BG2 campaign.
 
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_SINGLE_LINE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { IE_FONT_ALIGN_CENTER, IE_FONT_SINGLE_LINE } from "../core/GUI/TextSystem/Font.js";
-import { GFFlags } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
 import { buttonSetPicture } from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBGEE, isIWDEE, usesBG2GUI } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";

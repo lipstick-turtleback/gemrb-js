@@ -5,10 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { EAM, summonCreature } from "../src/core/Interface.js";
-import { Point } from "../src/core/Region.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 let ids = 100;
 function creature(base = {}) {

@@ -4,6 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import {
 	ACTION_DEFAULT_KEY,
 	Control,
@@ -12,9 +14,7 @@ import {
 } from "../src/core/GUI/Control.js";
 import { GEM_KEY, GEM_MB, GEM_MOD } from "../src/core/GUI/EventMgr.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
-import { BitOp } from "../src/core/globals.js";
 import { updateTimers } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 
 const key = controlActionKey;
 

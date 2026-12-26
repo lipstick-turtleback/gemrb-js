@@ -12,11 +12,11 @@
 // the same group+id is refused by design).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import {
 	registerScriptableWindow,
 	WindowScriptingRef,
 } from "../src/core/GUI/GUIScriptInterface.js";
-import { Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { openSpellsWindow } from "../src/GUIScripts/LUSpellSelection.js";
 import { Actor } from "../src/index.js";

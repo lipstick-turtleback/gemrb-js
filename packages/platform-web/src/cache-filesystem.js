@@ -12,7 +12,7 @@
 // - Quota-aware: files are skipped when they would push usage past 90 % of the origin quota.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { splitGamePath } from "@grb/engine/core/Resources/game-path.js";
+import { splitGamePath } from "@gemrb-js/formats/core/Resources/game-path.js";
 import { BlobRandomAccessFile } from "./blob-sync.js";
 import { consoleLog } from "./console-log.js";
 
@@ -39,10 +39,10 @@ export function cacheKey(relPosix) {
 	return encodeURIComponent(relPosix.toLowerCase()).replaceAll("%", "_");
 }
 
-/** @implements {import("@grb/engine").GameFilesystem} */
+/** @implements {import("@gemrb-js/formats/core/Resources/contracts.js").GameFilesystem} */
 export class CachedFilesystem {
 	/**
-	 * @param {import("@grb/engine").GameFilesystem} inner
+	 * @param {import("@gemrb-js/formats/core/Resources/contracts.js").GameFilesystem} inner
 	 * @param {CacheOptions} options
 	 */
 	constructor(inner, options) {
@@ -305,7 +305,7 @@ export class CachedFilesystem {
 
 	/**
 	 * @param {string} key
-	 * @param {import("@grb/engine").RandomAccessFile} file
+	 * @param {import("@gemrb-js/formats/core/Resources/contracts.js").RandomAccessFile} file
 	 */
 	async #store(key, file) {
 		const dir = await this.#dir();
@@ -380,7 +380,7 @@ export class CachedFilesystem {
  * RandomAccessFile over a (lazily backed) Blob/File.
  * @param {Blob} blob
  * @param {string} name
- * @returns {import("@grb/engine").RandomAccessFile}
+ * @returns {import("@gemrb-js/formats/core/Resources/contracts.js").RandomAccessFile}
  */
 function blobFile(blob, name) {
 	return {
@@ -400,7 +400,7 @@ function blobFile(blob, name) {
  * A GameFilesystem served entirely from a previous `CachedFilesystem.importAll()` — no picked
  * folder, no network. The manifest supplies the case-insensitive tree (exists/isDirectory/list);
  * file bytes come from the OPFS copies through synchronous blob slices.
- * @implements {import("@grb/engine").GameFilesystem}
+ * @implements {import("@gemrb-js/formats/core/Resources/contracts.js").GameFilesystem}
  */
 export class ImportedFilesystem {
 	/**

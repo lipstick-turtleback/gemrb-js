@@ -1,6 +1,6 @@
 // r2101 — INV-30…35: every GetItem hands out a reference-counted Item, and every path owes it a
 // FreeItem (core/Cache.h:38, GameData.cpp:174–177; the law is stated in
-// docs/engine/mechanics/items/inventory.md). The port kept it inside Inventory.js and broke it at
+// packages/engine-docs/mechanics/items/inventory.md). The port kept it inside Inventory.js and broke it at
 // the item/container seams: DropDraggedItem's seven exits (GUIScript.cpp:9514→9615), the drag
 // cursor's icon lookups (Interface.cpp:183–190), SetItemIcon (GUIScript.cpp:6522→6587, item2 at
 // :6558–6563), GetContainerItem (:6850→6860), OverrideSound (:6866→6879) and the store's

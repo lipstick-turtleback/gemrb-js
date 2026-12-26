@@ -6,8 +6,8 @@
 // must not slide the shrouded run into the trailing unexplored one.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { FogMapData, FogRenderer, OPAQUE_FOG, TRANSPARENT_FOG } from "../src/core/FogRenderer.js";
-import { Region } from "../src/core/Region.js";
 
 /** 4×1 fog cells of 32 px over a 128×32 viewport, cell kinds given per column. */
 function oneRow(exploredAt, visibleAt) {

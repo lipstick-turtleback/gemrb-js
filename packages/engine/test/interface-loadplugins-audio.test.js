@@ -6,7 +6,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import {
 	getAudioDrv,
 	getAudioSettings,
@@ -15,8 +16,6 @@ import {
 	setAudioDriver,
 	setAudioSettings,
 } from "../src/core/Interface.js";
-import { PluginMgr } from "../src/core/PluginMgr.js";
-import { SClassID } from "../src/includes/SClassID.js";
 
 const mgr = PluginMgr.Get();
 const REQUIRED = [

@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AudioPreset, SFXChannel } from "../src/core/Audio/AudioSettings.js";
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
 import { runStartBG1EE } from "../src/GUIScripts/Start.js";
 import { buildIwdOpcodes, FX_RESULT, IE } from "../src/index.js";
 

@@ -1,6 +1,6 @@
 // audit-sdl-proxy round 2 (S10–S13): the SDL_Event union, push stamps, SDL touch with
 // touch→mouse and multigesture, and the joystick/game-controller API.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSDL } from "../src/index.js";

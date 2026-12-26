@@ -12,6 +12,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
@@ -21,13 +23,11 @@ import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { Window, WindowAction } from "../src/core/GUI/Window.js";
 import { dragItem, releaseDraggedItem } from "../src/core/Interface.js";
 import { IE_INV_ITEM, SLOT } from "../src/core/Inventory.js";
-import { Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import * as SharedGuiInv from "../src/GUIScripts/GUIINV.js";
 import { getSlotMap, setSlotMap, updateSlot } from "../src/GUIScripts/InventoryCommon.js";
 import * as PstGuiInv from "../src/GUIScripts/pst/GUIINV.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const { getPstInventoryState, initInventoryWindow, refreshInventoryWindow, resetPstInventory } =
 	PstGuiInv;

@@ -11,11 +11,11 @@ ported and tested. Copying more of GemRB is therefore no longer the main work. N
 In this order:
 
 1. **Play the campaign through.** Its parts are tested one by one, also with [prepared saves](verification/debug-saves.md) and
-   [150 pictures](verification/release-check.md). Nobody has played it here from the first dungeon to the end of Throne of Bhaal.
+   [150 pictures](../../tests/pictures/README.md). Nobody has played it here from the first dungeon to the end of Throne of Bhaal.
 2. **Close the [open findings](found-issues.md)**, those that a player can see first.
 3. **Compare with the game, not only with GemRB.** GemRB has faults of its own. A rule counts as right when the game's data, texts and
    art agree with it. What differs is marked in the source, tested and listed in [Beyond GemRB](beyond-gemrb.md).
-4. **Looks and speed:** [rendering](mechanics/presentation/rendering.md) and [the retina plan](plans/retina-plan.md), whose last open step is
+4. **Looks and speed:** [rendering](../../packages/engine-docs/mechanics/presentation/rendering.md) and [the retina plan](plans/retina-plan.md), whose last open step is
    the map.
 
 ## Partial files

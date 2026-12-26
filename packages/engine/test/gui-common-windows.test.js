@@ -6,7 +6,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { GUIFactory } from "../src/core/GUI/GUIFactory.js";
 import {
@@ -19,8 +22,6 @@ import {
 } from "../src/core/GUI/GUIScriptInterface.js";
 import { Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { BitOp } from "../src/core/globals.js";
-import { Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import {
 	buttonDragDestHandler,
@@ -39,7 +40,6 @@ import {
 	WINDOW_HCENTER,
 	WINDOW_TOP,
 } from "../src/GUIScripts/GUICommonWindows.js";
-import { SClassID } from "../src/includes/SClassID.js";
 import { CHUImporter } from "../src/plugins/CHUImporter/CHUImporter.js";
 
 /** Minimal CHUI V1 pack: header (20) + window records (0x1c each), no controls. */
@@ -390,9 +390,9 @@ test("real GUIW pack: CHUImporter + WindowManager.loadWindow", {
 	skip: process.env.GRB_TEST_DATA === "1" ? false : "set GRB_TEST_DATA=1 to check BG2 demo data",
 }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},
@@ -431,7 +431,7 @@ test("real GUIW pack: CHUImporter + WindowManager.loadWindow", {
 // (CommonTables.py:28, 50–53) — never their own guessed table names.
 test("IWD2 title helpers read the CommonTables globals", async () => {
 	const { Table } = await import("../src/core/Table.js");
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const { loadCommonTables, resetCommonTables } = await import("../src/GUIScripts/CommonTables.js");
 	const { getActorClassTitle, getActorRaceTitle, getKitIndex } = await import(
 		"../src/GUIScripts/GUICommonWindows.js"

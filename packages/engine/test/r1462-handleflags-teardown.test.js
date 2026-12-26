@@ -7,6 +7,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { GlobalTimer } from "../src/core/GlobalTimer.js";
 import { View } from "../src/core/GUI/View.js";
 import { Window } from "../src/core/GUI/Window.js";
@@ -22,7 +24,6 @@ import {
 	setWindowManager,
 	startGameControl,
 } from "../src/core/Interface.js";
-import { Point, Region } from "../src/core/Region.js";
 
 function makeManager() {
 	return new WindowManager({ getScreenSize: () => ({ w: 320, h: 200 }) });
@@ -165,14 +166,14 @@ test("GlobalTimer.reset restores the default-constructed state (GlobalTimer.h:47
 // canonical teardown runs from Interface::HandleFlags, not from the host ---
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 test("a main-loop frame detaches the game control and resets the timer (real disc)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const quiet = {
 		warning() {},
 		debug() {},

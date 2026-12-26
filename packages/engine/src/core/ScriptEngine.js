@@ -4,7 +4,7 @@
 // Purpose: ScriptEngine implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of the scripting-reference registry in GemRB
@@ -16,8 +16,8 @@
 // group map keys are lowercased. RunFunction (the Python call) is injected via
 // services.runFunction. The Parameter type-erasure wrapper is host-side.
 
-import { LogLevel } from "./Logging/Logger.js";
-import { log } from "./Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 /** ScriptingRefBase (ScriptEngine.h:29–42). */
 export class ScriptingRefBase {

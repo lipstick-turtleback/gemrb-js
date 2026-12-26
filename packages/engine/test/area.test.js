@@ -1,15 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { AreaMap } from "../src/core/Map.js";
-import { WF } from "../src/core/Polygon.js";
-import { createGameSources } from "../src/core/Resources/game-sources.js";
-import { Door, DoorTrigger } from "../src/core/Scriptable/Door.js";
-import { TileMap } from "../src/core/TileMap.js";
-import { composeAreaView } from "../src/core/Video/AreaView.js";
-import { actorCreBytes, parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
-import { parseTis } from "../src/plugins/TISImporter/TISImporter.js";
+import { WF } from "@gemrb-js/formats/core/Polygon.js";
+import { parseTis } from "@gemrb-js/formats/plugins/TISImporter/TISImporter.js";
 import {
 	parseWed,
 	readDoor,
@@ -18,11 +13,18 @@ import {
 	readTileIndices,
 	readWallGroups,
 	TILE_SIZE,
-} from "../src/plugins/WEDImporter/WEDImporter.js";
+} from "@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
+import { AreaMap } from "../src/core/Map.js";
+import { createGameSources } from "../src/core/Resources/game-sources.js";
+import { Door, DoorTrigger } from "../src/core/Scriptable/Door.js";
+import { TileMap } from "../src/core/TileMap.js";
+import { composeAreaView } from "../src/core/Video/AreaView.js";
+import { actorCreBytes, parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
 
-const DEMO = new URL("./fixtures/gemrb-demo/", import.meta.url);
+const DEMO = new URL("../../formats/test/fixtures/gemrb-demo/", import.meta.url);
 const fixture = (name) =>
-	readFileSync(new URL(`./fixtures/gemrb-demo/override/${name}`, import.meta.url));
+	readFileSync(new URL(`../../formats/test/fixtures/gemrb-demo/override/${name}`, import.meta.url));
 
 test("WED AR0100: header and overlay sections", () => {
 	const wed = parseWed({ name: "AR0100.WED", bytes: fixture("AR0100.WED") });
@@ -138,7 +140,7 @@ test("ARE AR0100: header resolves its WED", () => {
 });
 
 test("composeAreaView AR0100: floor reconstructs from WED tilemap + TIS", async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const filesystem = new NodeFilesystem(DEMO.pathname);
 	const { scheduler } = await createGameSources(filesystem, { gamePath: DEMO.pathname });
 
@@ -170,7 +172,7 @@ test("composeAreaView AR0100: floor reconstructs from WED tilemap + TIS", async 
 });
 
 test("composeAreaView AR0100: doorArt pairs WED doors with their open variant", async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const filesystem = new NodeFilesystem(DEMO.pathname);
 	const { scheduler } = await createGameSources(filesystem, { gamePath: DEMO.pathname });
 
@@ -193,14 +195,14 @@ test("composeAreaView AR0100: doorArt pairs WED doors with their open variant", 
 	);
 });
 
-const GAME_PATH = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME_PATH = gameFolder("bg2-demo/game/");
 const realDisc = process.env.GRB_TEST_DATA === "1";
 
 test("composeAreaView AR0602: every ARE door finds WED art with open variants", {
 	skip: realDisc ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const filesystem = new NodeFilesystem(GAME_PATH);
 	const { scheduler } = await createGameSources(
 		filesystem,
@@ -293,7 +295,7 @@ test("ARE AR0100: entity sections decode with verified strides", () => {
 });
 
 test("composeAreaView night mode: day-only areas stay day; extended-night swaps in the N tilemap/tileset with day fallback", async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const filesystem = new NodeFilesystem(DEMO.pathname);
 	const { scheduler } = await createGameSources(filesystem, { gamePath: DEMO.pathname });
 	const asked = [];

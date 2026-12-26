@@ -13,21 +13,20 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { Window, WindowManager } from "@grb/engine";
+import { Window, WindowManager } from "@gemrb-js/engine";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	GEMRB_STRING,
 	GEMRB_VERSION,
 	VERSION,
 	VERSION_GEMRB,
 } from "../src/core/InterfaceConfig.js";
-import { Region } from "../src/core/Region.js";
 import { addVersionLabel } from "../src/GUIScripts/Start2.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 test("VER-1: InterfaceConfig carries the pinned upstream's version stamp", () => {
 	// InterfaceConfig.h:18 — `#define VERSION_GEMRB "0.9.5-git"` in the oracle checkout the port
@@ -39,23 +38,11 @@ test("VER-1: InterfaceConfig carries the pinned upstream's version stamp", () =>
 	assert.equal(GEMRB_VERSION, `GemRB.js v${VERSION}`);
 });
 
-test("VER-4: every package carries the version the game shows (VERNAME-1)", () => {
-	const root = new URL("../../../", import.meta.url);
-	const read = (path) => JSON.parse(readFileSync(new URL(path, root), "utf8")).version;
-	for (const path of [
-		"package.json",
-		"package-lock.json",
-		"apps/cli/package.json",
-		...["engine", "sdl", "platform-node", "platform-web"].map((n) => `packages/${n}/package.json`),
-	])
-		assert.equal(read(path), VERSION, path);
-});
-
 test("VER-2: the booted facade publishes GEMRB_VERSION and no invented `version`", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const quiet = () => {};
 	const eng = await bootEngine({

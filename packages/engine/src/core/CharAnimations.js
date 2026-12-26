@@ -4,7 +4,7 @@
 // Purpose: CharAnimations implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 6
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/CharAnimations.cpp + core/CharAnimations.h:
@@ -16,11 +16,10 @@
 // GetPaperdollImage (:2989–3029). No animation-selection law is left for a later
 // wave (w10 SCR-7: the old header claimed the class was still missing).
 
-import { SClassID } from "../includes/SClassID.js";
-import { AnimationFlags } from "./Animation.js";
-import { isStar } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { error, log as Log } from "./Logging/Logging.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { isStar } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { error, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	MAX_ORIENT,
 	nextOrientation,
@@ -28,10 +27,11 @@ import {
 	reduceToHalf,
 	SixteenToFive,
 	SixteenToNine,
-} from "./Orientation.js";
-import { Palette, RGBModifier } from "./Palette.js";
-import { Color } from "./RGBAColor.js";
-import { BlitFlags } from "./Sprite2D.js";
+} from "@gemrb-js/formats/core/Orientation.js";
+import { Palette, RGBModifier } from "@gemrb-js/formats/core/Palette.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 
 /** GetPaperdollImage (CharAnimations.cpp:2989–3029): two distinct frames of cycle zero.
  * `resref` is the requested doll reference, needed only for the missing-factory

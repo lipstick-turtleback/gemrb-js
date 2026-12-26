@@ -4,11 +4,15 @@
 // line names the requester (PathFinderScheduler.cpp:791–795, ActorPathContext.scriptName).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { DebugMode, setDebugMode } from "../src/core/Debug.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { log, setConsoleSink, setConsoleWindowLogLevel } from "../src/core/Logging/Logging.js";
+import { DebugMode, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	log,
+	setConsoleSink,
+	setConsoleWindowLogLevel,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { calculateRequestedPath } from "../src/core/PathFinderWorker.js";
-import { Point } from "../src/core/Region.js";
 
 function capture(fn) {
 	const lines = [];

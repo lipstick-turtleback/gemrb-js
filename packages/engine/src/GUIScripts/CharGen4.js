@@ -4,10 +4,10 @@
 // Purpose: BG2 character generation after class: reset alignment and reputation, show step 4.
 // Readiness: ported
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { IE } from "../includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { displayOverview, setPlayerStat, slotActor } from "./CharGenCommon.js";
 
 /** OnLoad (CharGen4.py:16–24). */

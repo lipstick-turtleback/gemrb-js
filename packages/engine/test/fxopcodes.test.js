@@ -7,11 +7,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { RGBModifier } from "@gemrb-js/formats/core/Palette.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
-import { RGBModifier } from "../src/core/Palette.js";
-import { Color } from "../src/core/RGBAColor.js";
 import { UNHARDCODED_BG2, UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
-import { SClassID } from "../src/includes/SClassID.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import {
 	Actor,

@@ -6,13 +6,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_DURATION } from "../src/core/Effect.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { EQUIP } from "../src/core/Inventory.js";
 import { Modal } from "../src/core/Scriptable/Actor.js";
 import { IE_ANI } from "../src/core/Scriptable/Movable.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
-import { GA, IE } from "../src/includes/ie_stats.js";
 import { Point, ScriptableType } from "../src/index.js";
 
 const { ST_ACTOR, ST_DOOR } = ScriptableType;

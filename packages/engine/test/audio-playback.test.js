@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AudioPreset, AudioSettings } from "../src/core/Audio/AudioSettings.js";
+import { AudioPreset, AudioSettings } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
 import { AudioPlayback } from "../src/core/Audio/Playback.js";
 import { setAudioDriver, setAudioSettings } from "../src/core/Interface.js";
 

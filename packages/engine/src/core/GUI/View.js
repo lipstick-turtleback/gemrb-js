@@ -4,18 +4,30 @@
 // Purpose: View implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { DebugMode, inDebugMode } from "../Debug.js";
-import { BitOp, setBits } from "../globals.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point, Region, Size } from "../Region.js";
-import { Color, ColorBlack, ColorBlue, ColorGreen, ColorRed, ColorWhite } from "../RGBAColor.js";
+import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import {
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_TOP,
+	PrintColors,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp, setBits } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import {
+	Color,
+	ColorBlack,
+	ColorBlue,
+	ColorGreen,
+	ColorRed,
+	ColorWhite,
+} from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { trimString } from "@gemrb-js/formats/core/Strings/String.js";
 import { ScriptEngine } from "../ScriptEngine.js";
-import { BlitFlags } from "../Sprite2D.js";
-import { trimString } from "../Strings/String.js";
 import {
 	ControllerButton,
 	GEM_MOD,
@@ -26,7 +38,6 @@ import {
 	setModState,
 } from "./EventMgr.js";
 import { ViewScriptingRef } from "./GUIScriptInterface.js";
-import { IE_FONT_ALIGN_LEFT, IE_FONT_ALIGN_TOP, PrintColors } from "./TextSystem/Font.js";
 
 /** AutoresizeFlags (View.h:42–54). */
 export const AutoresizeFlags = Object.freeze({

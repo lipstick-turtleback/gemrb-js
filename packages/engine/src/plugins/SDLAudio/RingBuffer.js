@@ -4,7 +4,7 @@
 // Purpose: RingBuffer declarations for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Literal port of plugins/SDLAudio/RingBuffer.h: a byte ring with a supply and a

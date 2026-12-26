@@ -13,12 +13,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr } from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ScrollView } from "../src/core/GUI/ScrollView.js";
 import { View } from "../src/core/GUI/View.js";
-import { Point, Region } from "../src/core/Region.js";
 
 // The import order above (not the names) is what breaks the View↔Window↔ScrollView
 // module cycle; these three are referenced once so lint keeps them.

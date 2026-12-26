@@ -18,10 +18,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DebugMode, getDebugModes, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ScriptableType } from "../src/core/Core.js";
-import { DebugMode, getDebugModes, setDebugMode } from "../src/core/Debug.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
-import { BitOp } from "../src/core/globals.js";
 import { CF, IniSpawn, SpawnEntry } from "../src/core/IniSpawn.js";
 import { getNextScript, setNextScript } from "../src/core/Interface.js";
 
@@ -153,9 +154,9 @@ const skip =
 
 test("a booted engine's script runtime carries all three seams", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const GAME = gameFolder("bg2-demo/game/");
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

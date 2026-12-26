@@ -1,5 +1,5 @@
 // HTTP-backed GameFilesystem: loads a KEY'd game root served over HTTP by
-// scripts/dev-web.js (GRB_DEV_GAME mount). The server resolves paths
+// `serveGameFiles` (../server/game-files.js). The server resolves paths
 // case-insensitively and refuses traversal, so this adapter only fetches;
 // files are read whole on open and served as positional slices, matching the
 // RandomAccessFile contract. Used by the browser host's ?game= mode and by
@@ -12,7 +12,7 @@
 // travel as an x-user-defined string (each char's low byte is one byte). Reads go through the
 // shared block cache (block-cache.js): one request per 1 MiB block of an original file.
 
-import { normalizeGamePath, splitGamePath } from "@grb/engine/core/Resources/game-path.js";
+import { normalizeGamePath, splitGamePath } from "@gemrb-js/formats/core/Resources/game-path.js";
 import { blockCache } from "./block-cache.js";
 
 const inWorker =
@@ -86,7 +86,7 @@ class HttpSyncFile {
 }
 
 /**
- * @implements {import("@grb/engine").GameFilesystem}
+ * @implements {import("@gemrb-js/formats/core/Resources/contracts.js").GameFilesystem}
  */
 export class HttpFilesystem {
 	/** @param {string} baseUrl e.g. "/game" (same-origin) or an absolute URL */
@@ -150,11 +150,11 @@ export class HttpFilesystem {
 
 	/**
 	 * @param {string} relPosix
-	 * @returns {Promise<import("@grb/engine").RandomAccessFile>}
+	 * @returns {Promise<import("@gemrb-js/formats/core/Resources/contracts.js").RandomAccessFile>}
 	 */
 	async open(relPosix) {
 		// Large files (BIFs, 100+ MB): ranged reads instead of holding the whole archive.
-		// Needs a server that answers `Range` (scripts/server.mjs does); falls through otherwise.
+		// Needs a server that answers `Range` (ours does); falls through otherwise.
 		if (!this.fileCache.has(this.#key(relPosix))) {
 			try {
 				const head = await fetchFile(this.#url(relPosix), { method: "HEAD" });

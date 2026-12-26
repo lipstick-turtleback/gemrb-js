@@ -12,7 +12,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_DURATION } from "../src/core/Effect.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
 import { EffectQueue } from "../src/core/EffectQueue.js";
 
 // The real resolver answers -1 (unresolved) first and -2 after ResolveEffectRefImp

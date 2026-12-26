@@ -3,7 +3,7 @@
 // SDL_keyboard.c SDL_SendKeyboardKeyInternal/SDL_ResetKeyboard (SWA-4), SDL_windowevents.c
 // focus dedupe (SWA-5), SDL_SendKeyboardText (SWA-6), SDL_VideoInit's text input (SWA-2)
 // and the never-silent SDL_SetError hook (SWA-1).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSDL, splitTextInput } from "../src/index.js";

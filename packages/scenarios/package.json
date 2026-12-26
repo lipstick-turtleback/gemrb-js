@@ -1,0 +1,22 @@
+{
+	"name": "@gemrb-js/scenarios",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Prepared moments of a game: parties, places, random fights and heroes, for tests, pictures and the debug menu",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project scenarios --only"
+	},
+	"exports": {
+		".": "./src/index.js",
+		"./node": "./src/node.js"
+	},
+	"sideEffects": false,
+	"dependencies": {
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/formats": "*",
+		"@gemrb-js/platform-node": "*",
+		"@gemrb-js/test-kit": "*"
+	}
+}

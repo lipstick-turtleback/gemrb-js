@@ -9,13 +9,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { DLG_TR_FINAL } from "@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { DF_IN_DIALOG } from "../src/core/GUI/GameControlDefs.js";
-import { ieStrRef } from "../src/core/ie_types.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import { Actor, Dialog, DialogHandler, Region, ScriptRuntime, setBits } from "../src/index.js";
-import { DLG_TR_FINAL } from "../src/plugins/DLGImporter/DLGImporter.js";
 
 const action = (actionID) => ({ actionID, flags: 0, objects: [null, null, null] });
 

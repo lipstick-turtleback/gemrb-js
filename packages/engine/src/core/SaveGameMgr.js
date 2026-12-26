@@ -4,7 +4,7 @@
 // Purpose: SaveGameMgr declarations for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/SaveGameMgr.h (round 378, wave 8).
@@ -12,7 +12,7 @@
 // Abstract loader for save games (the GAM importer fulfills it). LoadGame
 // takes a fresh Game and a version override defaulting to GAMVersion::GemRB.
 
-import { ImporterBase } from "./ResourceMgr.js";
+import { ImporterBase } from "@gemrb-js/formats/core/ResourceMgr.js";
 import { GAMVersion } from "./versions.js";
 
 /** SaveGameMgr (SaveGameMgr.h:12–18). */

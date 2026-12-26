@@ -11,13 +11,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
 import { ButtonFlags } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
-import { BitOp } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
 import * as PstJournal from "../src/GUIScripts/pst/GUIJRNL.js";
 
 const {

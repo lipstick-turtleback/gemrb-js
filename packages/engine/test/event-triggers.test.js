@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
 import {
 	Actor,
@@ -20,7 +21,6 @@ import {
 	TileMap,
 	TRIGGER,
 } from "../src/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const handlers = Object.fromEntries(statTriggerLinks.map(([name, fn]) => [name, fn]));
 

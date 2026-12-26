@@ -1,15 +1,20 @@
 // Saved CRE effects and spellbooks: pin the live import separately from byte codecs.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Effect, SF } from "@gemrb-js/formats/core/Effect.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import {
+	encodeCreEffectV2,
+	importEffect,
+} from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
-import { Effect, SF } from "../src/core/Effect.js";
 import { GameData } from "../src/core/GameData.js";
-import { GFFlags } from "../src/core/globals.js";
 import { setUpdateScripts } from "../src/core/Interface.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { Cre, importCreature } from "../src/plugins/CREImporter/CREImporter.js";
-import { encodeCreEffectV2, importEffect } from "../src/plugins/EFFImporter/EFFImporter.js";
 
 const creature = () => Object.assign(new Cre(), { hp: 10, maxHp: 10, constitution: 10 });
 
@@ -152,13 +157,11 @@ const enabled = process.env.GRB_TEST_DATA === "1";
 const real = { skip: enabled ? false : "set GRB_TEST_DATA=1 for the BG2 demo disc" };
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 async function boot() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	let clock = 0;
 	const eng = await bootEngine({
-		filesystem: new NodeFilesystem(
-			new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname,
-		),
+		filesystem: new NodeFilesystem(gameFolder("bg2-demo/game/")),
 		compression: nodeCompression,
 		logger: quiet,
 		getMilliseconds: () => clock,

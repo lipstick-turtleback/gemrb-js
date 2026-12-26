@@ -15,8 +15,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { ArmorType, IE_ANI } from "../src/core/CharAnimations.js";
-import { GFFlags } from "../src/core/globals.js";
 import { Verbal } from "../src/core/Scriptable/Actor.js";
 import { DAMAGE } from "../src/includes/damages.js";
 import { Actor, IE } from "../src/index.js";

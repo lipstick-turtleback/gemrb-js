@@ -4,7 +4,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
+import { TYPE_BY_EXT } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { ByteWriter } from "@gemrb-js/formats/core/Streams/ByteWriter.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	DEFAULT_PATH_COSTS,
 	DEFAULT_TERRAIN_FLAGS,
@@ -15,10 +18,8 @@ import {
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
 } from "../src/core/Searchmap.js";
-import { ByteWriter } from "../src/core/Streams/ByteWriter.js";
 import { loadAreaSearchmap } from "../src/core/Video/AreaView.js";
 import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/bg2ee.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 
 /** Minimal 8bpp BI_RGB BMP (bottom-up), like the area SR/HT/LM files. */
 function synthBmp({ width, height, indices, palette = [] }) {
@@ -272,11 +273,11 @@ const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
 test("AR0601SR (real disc) decodes to a 160×160 terrain grid", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { createGameSources } = await import("../src/core/Resources/game-sources.js");
-	const { TYPE_BY_EXT } = await import("../src/core/Resources/resource-types.js");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { TYPE_BY_EXT } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
+	const game = gameFolder("bg2-demo/game/");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(game),
 		{ gamePath: game },

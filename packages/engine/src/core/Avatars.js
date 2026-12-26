@@ -4,7 +4,7 @@
 // Purpose: Avatar table law — avatars.2da floor lookup, stance + animation selection.
 // Readiness: 100% (ported)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Phase 2 (core-mirror-gemrb): the avatar-table law moved from @grb/core avatars.js
@@ -14,13 +14,13 @@
 // parse2da now comes from the engine 2DAImporter; the vendored unhardcoded tables
 // from engine/data.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { error, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../data/unhardcoded/index.js";
-import { parse2da } from "../plugins/2DAImporter/2DAImporter.js";
 // IE_ANI/MAX_ANIMS constants are CharAnimations.h:29–50; the owning class is
 // CharAnimations (CharAnimations.h:150).
 import { IE_ANI, MAX_ANIMS } from "./CharAnimations.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { error, log as Log } from "./Logging/Logging.js";
 
 export { IE_ANI, MAX_ANIMS };
 

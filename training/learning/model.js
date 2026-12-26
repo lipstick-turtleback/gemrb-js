@@ -1,10 +1,11 @@
 /**
- * The network for TensorFlow.js, with the same layers in the same order as apps/game/shadow-network.js runs them: down three times to
+ * The network for TensorFlow.js, with the same layers in the same order as packages/shadow-finder/src/network.js runs them: down three times to
  * half the size, and up again, each time with what was seen at that size on the way down.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
+
+import { CHANNELS } from "@gemrb-js/shadow-finder/network";
 import * as tf from "@tensorflow/tfjs";
-import { CHANNELS } from "../../apps/game/shadow-network.js";
 
 const layer = (filters, more = {}) =>
 	tf.layers.conv2d({

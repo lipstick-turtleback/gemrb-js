@@ -5,11 +5,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
-import { mainLogger } from "../src/core/Logging/MainLogger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { mainLogger } from "@gemrb-js/formats/core/Logging/MainLogger.js";
+import { getPlatformFilesystem, setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 import { detectGameType } from "../src/core/Resources/game-sources.js";
-import { getPlatformFilesystem, setPlatformFilesystem } from "../src/core/System/VFS.js";
 import {
 	FILES as BG2_FILES,
 	DEMO_FILES,

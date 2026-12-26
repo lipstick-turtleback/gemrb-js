@@ -4,7 +4,7 @@
 // Purpose: binkdata declarations for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB plugins/BIKPlayer/binkdata.h (wave 13, row S1-08).

@@ -4,16 +4,16 @@
 // Purpose: PCStatStruct implementation for world entities and their state.
 // Readiness: 100% (verified)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of GemRB core/Scriptable/PCStatStruct.{h,cpp} (round 354, wave 2).
 // The per-PC stats block: kill records, favourite spells/weapons, quick slots,
 // portrait-icon states, and the iwd2 modal-feat presets. Pure engine state.
 
-import { ieStrRef } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { error, log as Log } from "../Logging/Logging.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { error, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 export const MAX_QUICKITEMSLOT = 5; // pst has 5
 export const MAX_QUICKWEAPONSLOT = 8; // iwd2 has 4x2

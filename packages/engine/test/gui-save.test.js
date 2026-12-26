@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { WindowFlags } from "../src/core/GUI/Window.js";
 import {
@@ -236,13 +237,11 @@ test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window brief
 		WindowPosition,
 		createWindowFromChu,
 		viewAddAlias,
-	} = await import("@grb/engine");
+	} = await import("@gemrb-js/engine");
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = {
 		warning() {},
 		debug() {},

@@ -10,11 +10,12 @@
 // ActionsWindow.js carries its own SetupSpellIcons copy until this
 // module grows the real one (ledger note, core/GUIScript seams).
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { SPL_FLAGS } from "@gemrb-js/formats/core/Spell.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { CORE_RULES } from "../core/CharGen.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { SPL_FLAGS } from "../core/Spell.js";
 import {
 	IE_IWD2_SPELL_DOMAIN,
 	IE_IWD2_SPELL_WIZARD,
@@ -31,7 +32,6 @@ import {
 	LSR_OK,
 	LSR_STAT,
 } from "../core/Spellbook.js";
-import { IE } from "../includes/ie_stats.js";
 import { GTV, PY_BINDINGS, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isIWD2 } from "./GameCheck.js";

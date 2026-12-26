@@ -3,13 +3,13 @@
 // (EffectQueue.cpp:2255), Projectile.SetEffectsCopy / ProcessEffects / CreateIteration.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, FX_TARGET } from "../src/core/Effect.js";
+import { Effect, FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { BNC, EffectQueue } from "../src/core/EffectQueue.js";
 import { OpcodeRegistry } from "../src/core/OpcodeRegistry.js";
 import { Projectile } from "../src/core/Projectile.js";
-import { Point } from "../src/core/Region.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { OV } from "../src/includes/overlays.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 
@@ -474,7 +474,7 @@ test("BendPosition arcs by 0.3 of the travelled distance and stays integral (Pro
 
 test("SpawnChild: random rim point, cone offset truncated like C, inherited flags (Projectile.cpp:1560–1672)", async () => {
 	const { APF, PAF, PEF, PTF } = await import("../src/core/Projectile.js");
-	const { RAND, seedInstance } = await import("../src/core/RNG.js");
+	const { RAND, seedInstance } = await import("@gemrb-js/formats/core/RNG.js");
 	const children = [];
 	const mkChild = () => {
 		const c = new Projectile({});

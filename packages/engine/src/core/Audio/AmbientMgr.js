@@ -4,7 +4,7 @@
 // Purpose: AmbientMgr implementation for audio playback and spatial sound.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of core/Audio/AmbientMgr.{h,cpp} (round 1188).
@@ -20,11 +20,11 @@
 // services.loadSoundResource. Silent upstream returns are logged ONCE per kind
 // (rule 12 port additions, r1626 EA-D2) — per-frame steady-state paths must not spam.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
 import { distance, scheduleMask } from "../Core.js";
 import { getAudioDrv, getAudioSettings, getAudioSpatialMonitor } from "../Interface.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { RAND } from "../RNG.js";
 import { IE_AMBI_ENABLED, IE_AMBI_LOOPING, IE_AMBI_MAIN, IE_AMBI_RANDOM } from "./Ambient.js";
 
 // r1626 EA-D2: rule-12 logs for upstream-silent steady-state returns, once per kind.

@@ -9,7 +9,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_RESIST } from "../src/core/Effect.js";
+import { FX_RESIST } from "@gemrb-js/formats/core/Effect.js";
 import { buildPstOpcodes, FX_DURATION, FX_RESULT, IE } from "../src/index.js";
 
 const desc = (ctx = {}) => buildPstOpcodes(ctx).find((d) => d.name === "Overlay");

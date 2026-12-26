@@ -24,11 +24,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { TextContainer } from "../src/core/GUI/TextSystem/TextContainer.js";
-import { Color } from "../src/core/RGBAColor.js";
 import {
 	Actor,
 	AnimationFactory,

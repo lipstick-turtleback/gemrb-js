@@ -12,20 +12,20 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import test from "node:test";
-import { GameData } from "../src/core/GameData.js";
-import { fillCoreSeams } from "../src/core/GameScript/GameScript.js";
-import { GameControl } from "../src/core/GUI/GameControl.js";
-import { GFFlags } from "../src/core/globals.js";
-import { gsUpdate } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { GameData } from "../src/core/GameData.js";
+import { fillCoreSeams } from "../src/core/GameScript/GameScript.js";
+import { GameControl } from "../src/core/GUI/GameControl.js";
+import { gsUpdate } from "../src/core/Interface.js";
 import { Actor, pcf_stat, skillStatsTable } from "../src/core/Scriptable/Actor.js";
 import { IE } from "../src/index.js";
 

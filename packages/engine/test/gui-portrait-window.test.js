@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Region } from "../src/core/Region.js";
 import { findPortraitRow, openPortraitWindow } from "../src/GUIScripts/GUIPortraitCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("the portrait page cycles by gender and applies FillPlayerInfo on Done (GUIPortraitCommon.py:46–286)", () => {
 	const manager = new WindowManager();

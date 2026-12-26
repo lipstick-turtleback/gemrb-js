@@ -3,7 +3,7 @@
 //
 // The guard exists because the rule was kept by reading: the r2155 sweep walked 145
 // catch bodies and found two that reported a failure only to the status bar
-// (`apps/game/main.js`'s game-copy path and `apps/game/lab.js`'s action runner), which
+// (`apps/game/main.js`'s game-copy path and `apps/game/debug/lab.js`'s action runner), which
 // is the shape rule 12 names explicitly ("a `catch` that only updates UI status …
 // is a bug"). The cases below build fixtures in exactly those shapes, because a guard
 // that cannot reproduce the defect it was written for is decoration.

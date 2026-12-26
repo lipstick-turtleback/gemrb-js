@@ -4,11 +4,11 @@
 // Purpose: SDLAudio implementation for resource or engine plugin behavior.
 // Readiness: 100% (ported)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Literal port of plugins/SDLAudio/SDLAudio.{h,cpp} (r1698) against an injected SDL +
-// SDL_mixer API (`@grb/sdl`), the way upstream links libSDL2 and libSDL2_mixer (AGENTS.md
+// SDL_mixer API (`@gemrb-js/sdl`), the way upstream links libSDL2 and libSDL2_mixer (AGENTS.md
 // rule 23). Every channel, fade, loop, volume, position and stream decision is made here
 // or in SDL_mixer, as upstream does.
 //
@@ -22,6 +22,11 @@
 //   (Mix_FreeChunk) run when the last Holder dies. JS has no such hook: callers that
 //   need a halt call stop(), and the GC frees the chunk memory.
 
+import { AudioPoint } from "@gemrb-js/formats/core/Audio/PlaybackConfig.js";
+import { angleFromPoints, distance as Distance } from "@gemrb-js/formats/core/Geometry.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import {
 	AudioBackend,
 	SoundBufferHandle,
@@ -29,11 +34,6 @@ import {
 	SoundStreamSourceHandle,
 	STREAM_QUEUE_MIN_SIZE,
 } from "../../core/Audio/AudioBackend.js";
-import { AudioPoint } from "../../core/Audio/PlaybackConfig.js";
-import { angleFromPoints, distance as Distance } from "../../core/Geometry.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Point } from "../../core/Region.js";
 import { ChannelManager } from "./ChannelManager.js";
 import { EchoBus } from "./EchoBus.js";
 import { GradualSound } from "./GradualSound.js";
@@ -483,7 +483,7 @@ export class SDLAudioBackend extends AudioBackend {
 	/** @type {EchoBus | null} Port addition (ECHO-1) */
 	static echo = null;
 
-	/** @param {any} sdl the SDL + SDL_mixer API (`@grb/sdl` createSDL) */
+	/** @param {any} sdl the SDL + SDL_mixer API (`@gemrb-js/sdl` createSDL) */
 	constructor(sdl) {
 		super();
 		SDL = sdl;

@@ -8,10 +8,10 @@
 // extras button. Window 13 belongs to the authored GUIOPT.CHU tree, so a host
 // without it gets the rule-12 refusal from LoadWindow rather than a dead button.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
 import { viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isAnyEE, isBG2, isBG2EE, isBGEE } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";

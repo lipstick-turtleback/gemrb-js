@@ -6,11 +6,14 @@
 // pst's table names rows up to 46, so every PST:EE creature with an item in the 10th position hit
 // `SetSlotItem(43)` → `[[noreturn]] InvalidSlot` (Inventory.cpp:45–49, :586–590).
 // PSTEE-18 is the other half of the same story: what each item may be placed in (itemtype.2da).
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { getItemTypeTable, getSlotTypes, ItemTypeTable, SlotTable } from "../src/core/Interface.js";
 import { Inventory, SLOT, SLOT_EFFECT } from "../src/core/Inventory.js";
@@ -22,7 +25,6 @@ import {
 	UNHARDCODED_PST,
 	UNHARDCODED_PSTEE,
 } from "../src/data/unhardcoded/index.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 import { CRE_V1_0, creItemSlotCount } from "../src/plugins/CREImporter/CREImporter.js";
 
 /**
@@ -228,9 +230,7 @@ test("PSTEE-18: the pstee matrix is pst's, on PST:EE's item types, with the bag 
 	}
 });
 
-const path = decodeURIComponent(
-	new URL("../../../_blobs_/Planescape Torment Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Planescape Torment Enhanced Edition/");
 
 test("PSTEE-17/18: a real PST:EE install builds every creature, loads the failed areas and equips its items", {
 	skip: process.env.GRB_TEST_EE !== "1" || !existsSync(`${path}chitin.key`),

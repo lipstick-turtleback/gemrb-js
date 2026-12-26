@@ -6,10 +6,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BitOp } from "../src/core/globals.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { IE_INV_ITEM } from "../src/core/Inventory.js";
 import { formatRollFeedback, tryAutoIdentification } from "../src/GUIScripts/InventoryCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /**

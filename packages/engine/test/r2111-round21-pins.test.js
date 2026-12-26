@@ -15,7 +15,7 @@ import { GameControl } from "../src/core/GUI/GameControl.js";
 
 test("AUD-F2: the music dispatch folds case like strnicmp", () => {
 	const src = readFileSync(
-		new URL("../src/plugins/MUSImporter/MUSImporter.js", import.meta.url),
+		new URL("../../formats/src/plugins/MUSImporter/MUSImporter.js", import.meta.url),
 		"utf8",
 	);
 	assert.equal(/name\.startsWith\("mx9000"\)/.test(src), false, "no case-sensitive mx arm");

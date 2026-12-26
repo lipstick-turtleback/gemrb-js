@@ -17,11 +17,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { signedStat, statArray, toStat } from "@gemrb-js/formats/core/ie_types.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { FX_RESULT } from "../src/core/EffectQueue.js";
-import { signedStat, statArray, toStat } from "../src/core/ie_types.js";
 import { Actor, applyMaximumValues } from "../src/core/Scriptable/Actor.js";
 import { ArmorClass, ToHitStats } from "../src/core/Scriptable/CombatInfo.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 import { getPlayerStat } from "../src/plugins/GUIScript/GUIScript.js";
 

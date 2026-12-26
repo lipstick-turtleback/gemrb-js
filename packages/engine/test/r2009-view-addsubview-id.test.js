@@ -7,11 +7,11 @@
 
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { registerScriptableControl } from "../src/core/GUI/GUIScriptInterface.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 

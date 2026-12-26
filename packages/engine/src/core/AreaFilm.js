@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port addition: the films of the Enhanced Edition areas (AREAFILM-1); GemRB only names them (AreaAnimation.h:73).
 
-import { isAnimationFrozen } from "./Animation.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { Region } from "./Region.js";
-import { PixelFormat } from "./Video/Pixels.js";
+import { isAnimationFrozen } from "@gemrb-js/formats/core/Animation.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 
 /**
  * What the host gives for a film. `read` answers the newest picture once, as RGBA, or null when there is none since

@@ -2,15 +2,15 @@
 // Actor, message and treasure services on the classic BG2 demo.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/engine";
+import { composeAreaView } from "@gemrb-js/engine";
 import { bootEngine } from "../src/boot.js";
 import { ENABLED, GAME, quiet } from "./helpers/boot-item-arena.js";
 
 test("actors read IDS symbols: the racial kill counter's race name (Actor.cpp:5873, GetVarName :5510)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,
@@ -30,8 +30,8 @@ test("actors read IDS symbols: the racial kill counter's race name (Actor.cpp:58
 test("engine displaymsg output reaches the host sink; Game reads the dictionary (DisplayMessage.cpp:199)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { HCStrings } = await import("../src/includes/strrefs.js");
 	const { GUIColors } = await import("../src/core/DisplayMessage.js");
 	const eng = await bootEngine({
@@ -63,8 +63,8 @@ test("engine displaymsg output reaches the host sink; Game reads the dictionary 
 test("boot reads the random treasure tables (Interface.cpp:611–615 ReadRandomItems)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,

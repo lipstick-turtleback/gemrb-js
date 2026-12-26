@@ -11,6 +11,7 @@ import { mkdtempSync, readdirSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 
@@ -24,11 +25,11 @@ function mountGame(t, gamePath) {
 }
 
 async function bootWithMap(t, dir, master, wmp) {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { getWorldMap } = await import("../src/core/Interface.js");
-	const gamePath = decodeURIComponent(new URL(`../../../_blobs_/${dir}`, import.meta.url).pathname);
+	const gamePath = gameFolder(`${dir}`);
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(mountGame(t, gamePath)),
 		compression: nodeCompression,
@@ -92,11 +93,13 @@ test("BG2:EE SoA WORLDMAP: encounter areas load; AR0042 keeps its placed creatur
 // --- travel-side redirect, headless (WorldMapControl.cpp / WorldMap.cpp) ------------
 
 test("GetDestinationArea redirects to a link encounter area and SetEncounterArea adds the midpoint", async () => {
-	const { WorldMap, WMPAreaEntry, WMPAreaLink } = await import("../src/core/WorldMap.js");
+	const { WorldMap, WMPAreaEntry, WMPAreaLink } = await import(
+		"@gemrb-js/formats/core/WorldMap.js"
+	);
 	const { WorldMapControl } = await import("../src/core/GUI/WorldMapControl.js");
 	const wm = new WorldMap({ rand: () => 0 }); // rand(0,99) = 0 < any chance -> always encounter
 	// two entries + a link between them with chance 5 and one encounter area
-	const { WMPDirection } = await import("../src/core/WorldMap.js");
+	const { WMPDirection } = await import("@gemrb-js/formats/core/WorldMap.js");
 	const a = new WMPAreaEntry();
 	a.AreaName = "AR0601";
 	a.AreaResRef = "AR0601";

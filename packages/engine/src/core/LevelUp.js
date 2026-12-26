@@ -11,9 +11,9 @@
 // GemRB port: GUIScripts/LUCommon.py (CanLevelUp/GetNextLevelFromExp) + GUIScripts/LevelUp.py
 // — the level-up numeric core below the CHU pages.
 
-import { IE } from "../includes/ie_stats.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const LEVEL_STATS = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3];
 

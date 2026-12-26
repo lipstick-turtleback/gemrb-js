@@ -4,9 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { Actor, CFGCache } from "../src/core/Scriptable/Actor.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 
 test("DrawActorSprite: transparent tint skips; parts blit with COLOR_MOD", () => {
 	let n = 0;

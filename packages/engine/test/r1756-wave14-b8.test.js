@@ -119,13 +119,13 @@ test("r1756 S5-11: LAYERED_WATER_TILES halves the water and blends the secondary
 
 // --- S2-10 — the movie loop's SwapBuffers(0) ------------------------------------------
 
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 import { MoviePlayer } from "../src/core/MoviePlayer.js";
 
 test("r1756 S2-10: the movie loop asks for the refresh cap (0), not the seam's 30", () => {

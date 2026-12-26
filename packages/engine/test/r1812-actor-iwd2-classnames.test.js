@@ -10,10 +10,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ISCLASS, initActorTables } from "../src/core/CharGen.js";
-import { GFFlags } from "../src/core/globals.js";
 import { Table } from "../src/core/Table.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const table = (text) => new Table(text);
 

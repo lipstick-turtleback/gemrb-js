@@ -5,11 +5,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorBlack, ColorGreen } from "@gemrb-js/formats/core/RGBAColor.js";
 import { setModState } from "../src/core/GUI/EventMgr.js";
 import { DF, GameControl } from "../src/core/GUI/GameControl.js";
-import { GFFlags } from "../src/core/globals.js";
-import { Point, Region } from "../src/core/Region.js";
-import { ColorBlack, ColorGreen } from "../src/core/RGBAColor.js";
 
 function mkGc(extra = {}) {
 	const gc = new GameControl(new Region(), extra);

@@ -1,10 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // LUSkillsSelection.py:167–196,321–347,360–423. The last row must stay
 // attached to the same skill through scrolling, adjustment and Done.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } from "@grb/engine";
+import {
+	bootEngine,
+	createWindowFromChu,
+	extToType,
+	parseChu,
+	WindowManager,
+} from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { Table } from "../src/core/Table.js";
@@ -12,7 +21,6 @@ import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { getStatOverview } from "../src/GUIScripts/GUIREC.js";
 import { openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
 import { LUSKILLS_TYPE_LEVELUP, setupSkillsWindow } from "../src/GUIScripts/LUSkillsSelection.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { quiet } from "./helpers/boot-item-arena.js";
 
 for (const install of [
@@ -20,14 +28,12 @@ for (const install of [
 	"Baldur's Gate Enhanced Edition",
 	"Icewind Dale Enhanced Edition",
 ]) {
-	const path = decodeURIComponent(
-		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-	);
+	const path = gameFolder(`${install}/`);
 	test(`Shadowdancer level-up scrolls through eligible skills in ${install}`, {
 		skip: process.env.GRB_TEST_EE !== "1" || !existsSync(path + "chitin.key"),
 	}, async (t) => {
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		resetCommonTables();
 		t.after(resetCommonTables);
 		const eng = await bootEngine({
@@ -134,7 +140,7 @@ test("Classic IWD level-up uses the capitalized proficiency caption and omits th
 	const { loadCommonTables } = await import("../src/GUIScripts/CommonTables.js");
 	const { Window } = await import("../src/core/GUI/Window.js");
 	const { Label } = await import("../src/core/GUI/Label.js");
-	const { Region } = await import("../src/core/Region.js");
+	const { Region } = await import("@gemrb-js/formats/core/Region.js");
 	resetCommonTables();
 	t.after(resetCommonTables);
 	const tables = new Map([

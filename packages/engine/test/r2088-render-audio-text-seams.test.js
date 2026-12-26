@@ -16,14 +16,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { AcmReader } from "@gemrb-js/formats/plugins/ACMReader/ACMReader.js";
 import { IE_INV_ITEM } from "../src/core/Inventory.js";
 import { AreaMap } from "../src/core/Map.js";
-import { Color } from "../src/core/RGBAColor.js";
 import { Spellbook } from "../src/core/Spellbook.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 import { setItemButton } from "../src/GUIScripts/Container.js";
 import { Actor, IE } from "../src/index.js";
-import { AcmReader } from "../src/plugins/ACMReader/ACMReader.js";
 
 test("RND-1: GetLighting hands out a copy, so a tint never poisons the palette", () => {
 	// A stand-in for the tile props whose lightmap entry is ONE shared object, which

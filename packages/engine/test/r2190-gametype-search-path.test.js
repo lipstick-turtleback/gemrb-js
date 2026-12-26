@@ -7,18 +7,19 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { buildBif, buildKey } from "@gemrb-js/formats/testing/fixtures";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { createGameSources } from "../src/core/Resources/game-sources.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { FILES as BG2, isBg2Demo } from "../src/GUIScripts/Autodetect.js";
 import { FILES as BG1 } from "../src/GUIScripts/bg1/Autodetect.js";
 import { FILES_HOW as HOW, FILES as IWD } from "../src/GUIScripts/iwd/Autodetect.js";
 import { FILES as IWD2 } from "../src/GUIScripts/iwd2/Autodetect.js";
 import { FILES as PST } from "../src/GUIScripts/pst/Autodetect.js";
-import { SClassID } from "../src/includes/SClassID.js";
-import { buildBif, buildKey } from "./helpers/fixtures.js";
 
 const quiet = { warning() {}, error() {}, debug() {}, message() {}, once() {}, getLevel: () => 0 };
 const T2DA = SClassID.IE_2DA_CLASS_ID;
@@ -106,7 +107,7 @@ const REAL = {
 	pstee: "Planescape Torment Enhanced Edition",
 };
 for (const [type, folder] of Object.entries(REAL)) {
-	const path = decodeURIComponent(new URL(`../../../_blobs_/${folder}/`, import.meta.url).pathname);
+	const path = gameFolder(`${folder}/`);
 	test(`UE-UA-2: the real ${folder} install resolves to ${type} under auto`, {
 		skip: process.env.GRB_TEST_EE !== "1" || !existsSync(`${path}chitin.key`),
 	}, async () => {

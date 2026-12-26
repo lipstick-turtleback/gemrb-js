@@ -20,7 +20,9 @@
 
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { LAUNCH_ARGS, serveGame } from "./engine-gallery.mjs";
+import { servePage } from "@gemrb-js/game/serve-page";
+import { LAUNCH_ARGS } from "@gemrb-js/test-kit/browser";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const KINDS = ["slow", "reads", "dice", "made", "filter"];
 /** A 4K screen. Playwright's own way to double the pixels does not reach the canvas's measured size. */
@@ -445,7 +447,9 @@ async function main() {
 		top: Number(values.top),
 	};
 	const { chromium } = await import("playwright");
-	const server = values.url ? null : await serveGame();
+	const server = values.url
+		? null
+		: await servePage(process.env.GRB_DEV_GAME ?? gameFolder("Baldur's Gate II Enhanced Edition"));
 	const url = values.url ?? server.url;
 	const at4K = kind === "filter";
 	const browser = await chromium.launch({

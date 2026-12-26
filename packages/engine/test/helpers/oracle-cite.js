@@ -22,9 +22,9 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { portFile } from "../../../../scripts/port-roots.mjs";
 
 const REPO = join(import.meta.dirname, "..", "..", "..", "..");
-const SRC = join(REPO, "packages/engine/src");
 export const ORACLE_ROOT = join(REPO, "_refs_/gemrb-master/gemrb");
 export const hasOracle = existsSync(join(ORACLE_ROOT, "core/AreaAnimation.cpp"));
 
@@ -47,12 +47,12 @@ export function oracleLine(rel, n) {
 }
 
 /**
- * @param {string} rel a path under `packages/engine/src`, or a repo-relative one when it starts
+ * @param {string} rel a path of the port such as `core/Map.js`, or a repo-relative one when it starts
  *   with `packages/` or `apps/` (the hosts carry cites too: `platform-web/src/video.js`)
  */
 export function portText(rel) {
 	if (!portCache.has(rel)) {
-		const path = /^(packages|apps)\//.test(rel) ? join(REPO, rel) : join(SRC, rel);
+		const path = /^(packages|apps)\//.test(rel) ? join(REPO, rel) : join(REPO, portFile(rel));
 		portCache.set(rel, readFileSync(path, "utf8"));
 	}
 	return portCache.get(rel);

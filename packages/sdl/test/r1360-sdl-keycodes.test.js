@@ -3,7 +3,7 @@
 // a fidelity gap for an SDL2 emulation even though the engine's TranslateKeycode passes
 // letters/digits through as ASCII. Now the full printable-ASCII keycode set is present,
 // and the default keymap agrees with it (scancode A -> SDLK_a, etc.).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";
 import * as ev from "../src/SDL_events.js";

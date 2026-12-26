@@ -4,7 +4,7 @@
 // Purpose: ProjectileServer implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 6
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/ProjectileServer.h + ProjectileServer.cpp
@@ -18,10 +18,10 @@
 // services (the concrete PRO importer is a plugin). unique_ptr ownership
 // collapses to JS references.
 
-import { SClassID } from "../includes/SClassID.js";
-import { isStar, resRefEquals } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { isStar, resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { APF, PAF, PTF } from "./Projectile.js";
 
 // AP_RESCNT (ProjectileServer.h:19), MAX_PROJ_IDX (ProjectileServer.cpp:21).

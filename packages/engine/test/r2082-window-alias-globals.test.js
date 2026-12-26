@@ -21,23 +21,22 @@ import {
 	parseChu,
 	TextArea,
 	WindowManager,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
-import { Region } from "../src/core/Region.js";
 import { optBuddyLabel, optHelpText } from "../src/GUIScripts/GUIOPTControls.js";
 import * as MessageWindow from "../src/GUIScripts/MessageWindow.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 const PACK = "GUIW13";
 
 /** Boots BG2:EE, mounts GUIW13's four HUD windows and registers their aliases. */
 async function hud() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const quiet = () => {};
 	const eng = await bootEngine({

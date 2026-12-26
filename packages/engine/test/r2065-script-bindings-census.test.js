@@ -16,25 +16,24 @@
 //     which is *shorter* than the symbol, so the prefix compare fails upstream too.
 //   • 399 ApplySpellPointRes(...)   — no upstream link contains "applyspellpointres";
 //     the row exists in both Action.IDS and the override table, hence two diagnostics.
-// Local-only, gitignored data; enabled by scripts/test-env.mjs (GRB_TEST_EE=1 default).
+// Local-only, gitignored data; enabled by packages/test-kit/src/env.js (GRB_TEST_EE=1 default).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 /** Boot BG2:EE headlessly and keep every diagnostics line the script setup emits.
  * `message` matters: CheckSynonym (GameScript.cpp:1373–1381) and the EE RestPartyEx
  * supersede both log at that level, so a warning/error-only capture would silently
  * "pass" the synonym clause below. */
 async function bootCapture() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression: compression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const lines = [];
 	const record =

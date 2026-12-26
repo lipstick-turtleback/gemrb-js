@@ -8,9 +8,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Window, WindowPosition } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Region } from "../src/core/Region.js";
 
 const LEFT_VCENTER = WindowPosition.Left | WindowPosition.Vmid; // WINDOW_LEFT|WINDOW_VCENTER
 const RIGHT_VCENTER = WindowPosition.Right | WindowPosition.Vmid; // WINDOW_RIGHT|WINDOW_VCENTER

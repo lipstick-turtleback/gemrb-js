@@ -1,10 +1,11 @@
 /** `npm run train`: teaches the network further. README.md says how it works and what the options are. */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { spawn } from "node:child_process";
-import { SIZES } from "../../apps/game/shadow-network.js";
+import { SIZES } from "@gemrb-js/shadow-finder/network";
 import { collectIcons } from "../examples/collect-icons.js";
+import { readIcons } from "../examples/icon-file.js";
 import { growNetwork } from "../learning/grow-network.js";
-import { chooseStart, packNetwork, readNetwork, writeNetwork } from "../learning/network-file.js";
+import { chooseStart, packNetwork, readNetwork, writeWhole } from "../learning/network-file.js";
 import { minutesOf } from "../learning/pace.js";
 import { duration, endLines, fact, scoreLine, startLines, title } from "../learning/progress.js";
 import { runLesson } from "../learning/run-lesson.js";
@@ -34,7 +35,9 @@ await run(async (argv) => {
 	console.log(fact("starts from", from ? shown(from) : "nothing"));
 	console.log(fact("saves in", shown(network)));
 	const start = from && growNetwork(await readNetwork(from), widths);
-	const { icons, plain } = await collectIcons((line) => console.log(fact("games", line)));
+	const { icons, plain } = collectIcons(await readIcons(), (line) =>
+		console.log(fact("games", line)),
+	);
 	stayAwake();
 
 	let [best, isSaved] = [0, false];
@@ -42,7 +45,7 @@ await run(async (argv) => {
 		{ icons, plain, widths, start, minutes },
 		{
 			async save(learned) {
-				await writeNetwork(network, packNetwork(learned));
+				await writeWhole(network, packNetwork(learned));
 				isSaved = true;
 			},
 			tell(news) {

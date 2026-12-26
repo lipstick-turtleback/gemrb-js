@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AnimationFlags } from "../src/core/Animation.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
 import { EffectQueue } from "../src/core/EffectQueue.js";
 import { APF } from "../src/core/Projectile.js";
 import { PEF, Point, Projectile, ProjectileExtension, PTF } from "../src/index.js";

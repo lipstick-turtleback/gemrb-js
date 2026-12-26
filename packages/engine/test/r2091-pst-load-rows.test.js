@@ -9,13 +9,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Game, MAZE_DATA_SIZE_HARDCODED } from "../src/core/Game.js";
-import { GFFlags } from "../src/core/globals.js";
 import { setBeastsIni } from "../src/core/Interface.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { Scriptable } from "../src/core/Scriptable/Scriptable.js";
 import { GAMVersion } from "../src/core/versions.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { importSavedGame, parseGam, serializeGam } from "../src/plugins/GAMImporter/GAMImporter.js";
 
 /** The minimal GAM record `importGame` reads, as r1626's fixture builds it. */

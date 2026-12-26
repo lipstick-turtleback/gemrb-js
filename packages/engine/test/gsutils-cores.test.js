@@ -8,6 +8,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { defineStringUnion } from "../src/core/GameScript/ActionParams.js";
 import {
@@ -26,8 +28,6 @@ import {
 	storeCountItems,
 	storeGetItemCore,
 } from "../src/core/GameScript/GSUtils.js";
-import { BitOp } from "../src/core/globals.js";
-import { Point, Region } from "../src/core/Region.js";
 
 const {
 	ST_ACTOR,

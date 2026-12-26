@@ -6,8 +6,9 @@
  * right answer that both marked; 1 is perfect. A better network is saved at once.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
+
+import { CHANNELS, seen } from "@gemrb-js/shadow-finder/network";
 import * as tf from "@tensorflow/tfjs";
-import { CHANNELS, seen } from "../../apps/game/shadow-network.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { shareOf } from "./average.js";
 import { buildModel, getNumbers, setNumbers } from "./model.js";
@@ -15,8 +16,8 @@ import { stepSize } from "./pace.js";
 
 /** Examples in a step, steps between two looks at the average, and milliseconds between two scores. */
 const [BATCH, FOLLOW, PAUSE] = [16, 10, 30_000];
-/** What it is scored on. Without drawn things and shadows to the left, what it learns of them would not be saved. */
-const TEST = { recolored: 128, drawn: 32, left: 16 };
+/** What it is scored on. Without drawn things, threads and shadows to the left, what it learns of them would not be saved. */
+const TEST = { recolored: 128, drawn: 32, left: 16, threads: 32 };
 
 /** What the network sees of examples, and the right answers. */
 function toTensors(examples) {

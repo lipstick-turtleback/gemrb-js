@@ -15,7 +15,12 @@ import { ARCHIVE, LIVE, parseRows } from "./check-found-issues.mjs";
 const ROOT = join(import.meta.dirname, "..");
 const PAGE = "docs/engine/beyond-gemrb.md";
 const SOURCES = ["packages/*/src/**/*.js", "apps/game/*.js"];
-const TESTS = ["packages/*/test/**/*.test.js", "apps/game/*.test.js", "docs/tests/**/*.test.js"];
+const TESTS = [
+	"packages/*/test/**/*.test.js",
+	"apps/game/*.test.js",
+	"packages/engine-docs/test/**/*.test.js",
+	"tests/*/*.test.js",
+];
 const ID = /\b[A-Z][A-Z0-9]+(?:-[A-Z]+)*-\d+\b/gu;
 
 /** The first group whose words are in the row's place wins; the last one takes the rest. */

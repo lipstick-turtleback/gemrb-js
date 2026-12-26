@@ -2,25 +2,26 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { BinaryFormatError } from "@gemrb-js/formats/core/errors.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { extToType } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { ByteWriter, writeFixed } from "@gemrb-js/formats/core/Streams/ByteWriter.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { parseSav, serializeSav } from "@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js";
+import { TLKImporter } from "@gemrb-js/formats/plugins/TLKImporter/TLKImporter.js";
+import { TlkOverride } from "@gemrb-js/formats/plugins/TLKImporter/TlkOverride.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
-import { BinaryFormatError } from "../src/core/errors.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { ieStrRef } from "../src/core/ie_types.js";
-import { extToType } from "../src/core/Resources/resource-types.js";
 import { Verbal } from "../src/core/Scriptable/Actor.js";
-import { ByteWriter, writeFixed } from "../src/core/Streams/ByteWriter.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import { openBiographyWindow } from "../src/GUIScripts/GUIRECCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { parseAre, parseAreEntities, serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
 import { createWindowFromChu, parseChu } from "../src/plugins/CHUImporter/CHUImporter.js";
 import { serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
 import { serializeGam } from "../src/plugins/GAMImporter/GAMImporter.js";
-import { parseSav, serializeSav } from "../src/plugins/SAVImporter/SAVImporter.js";
-import { TLKImporter } from "../src/plugins/TLKImporter/TLKImporter.js";
-import { TlkOverride } from "../src/plugins/TLKImporter/TlkOverride.js";
 
 const END = 0xffffffff;
 const SEGMENT = 524;
@@ -302,7 +303,7 @@ test("An invalid combined offset or unterminated string cannot read past the TOH
 test("Boot mounts save strings through the live TLK and replaces them when loading another archive", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const root = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const root = gameFolder("bg2-demo/game/");
 	const engine = await bootEngine({
 		filesystem: new NodeFilesystem(root),
 		compression: nodeCompression,
@@ -381,7 +382,7 @@ for (const [edition, data, optIn] of [
 	test(`Loads party, saved map, and custom biography together on ${edition}`, {
 		skip: process.env[optIn] !== "1",
 	}, async () => {
-		const root = decodeURIComponent(new URL(`../../../_blobs_/${data}/`, import.meta.url).pathname);
+		const root = gameFolder(`${data}/`);
 		const boot = () =>
 			bootEngine({
 				filesystem: new NodeFilesystem(root),

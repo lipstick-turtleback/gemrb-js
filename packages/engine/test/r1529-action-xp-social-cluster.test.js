@@ -8,13 +8,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SFXChannel } from "../src/core/Audio/AudioSettings.js";
+import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { SX } from "../src/core/Game.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { IE_ANI } from "../src/core/Scriptable/Movable.js";
 import { DS } from "../src/includes/defsounds.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import { MAX_SCRIPTS, Point, ScriptableType } from "../src/index.js";
 

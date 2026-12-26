@@ -9,18 +9,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Spell } from "@gemrb-js/formats/core/Spell.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { WorldMap } from "@gemrb-js/formats/core/WorldMap.js";
 import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
-import { Spell } from "../src/core/Spell.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import { VEFObject } from "../src/core/VEFObject.js";
-import { WorldMap } from "../src/core/WorldMap.js";
 
 function capture(fn) {
 	const lines = [];

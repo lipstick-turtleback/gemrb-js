@@ -24,14 +24,23 @@
 //              backlog of hand greps into a review. Default output is unchanged.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
+import { PORT_ROOTS } from "./port-roots.mjs";
 
 // `docs/` is deliberately out of scope: it records history (audit reports and dated
 // decision entries quote the ranges as they stood), and rewriting the past is worse than
 // a stale quote in a log. Source and tests must be current.
-const SCAN = ["packages/engine/src", "packages/engine/test", "apps"];
+const SCAN = [
+	...PORT_ROOTS,
+	"packages/engine/test",
+	"packages/formats/test",
+	"packages/host",
+	"packages/scenarios",
+	"apps",
+	"tests/integration",
+];
 const EXTENSIONS = [".js", ".mjs", ".ts"];
 // Build output and vendored trees carry copies of the same cites; they are regenerated.
-const SKIP_DIRS = new Set(["dist", "node_modules", "grb-tmp"]);
+const SKIP_DIRS = new Set(["dist", "node_modules", "_tmp_", "grb-tmp"]);
 // `File.cpp:123`, `File.cpp:123–130`, `File.cpp:123-130,456`. Also accepts `.h`, `.py`, `.ids`.
 const CITE = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids)):(\d+(?:[–-]\d+)?(?:,\d+(?:[–-]\d+)?)*)/g;
 

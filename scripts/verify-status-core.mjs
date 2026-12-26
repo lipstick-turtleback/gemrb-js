@@ -4,7 +4,13 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 
-export const TEST_DIR = "packages/engine/test";
+/** The engine's own tests, and those that need another package as well. */
+export const TEST_DIRS = [
+	"packages/engine/test",
+	"packages/formats/test",
+	"tests/integration",
+	"tests/integration/sdl",
+];
 
 /**
  * Does the test file a `verified` marker names actually exist?
@@ -19,7 +25,7 @@ export function testExists(named, exists = existsSync) {
 		.replace(/^\.?\//, "")
 		.replace(/^test\//, "");
 	if (!clean) return false;
-	return exists(join(TEST_DIR, clean));
+	return TEST_DIRS.some((folder) => exists(join(folder, clean)));
 }
 
 const TEST_FILE = /[\w][\w./-]*\.test\.js/g;

@@ -7,6 +7,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { View } from "../src/core/GUI/View.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
@@ -17,7 +18,6 @@ import {
 	releaseDraggedItem,
 	setWindowManager,
 } from "../src/core/Interface.js";
-import { Point, Region } from "../src/core/Region.js";
 
 function makeManager() {
 	return new WindowManager({ getScreenSize: () => ({ w: 320, h: 200 }) });

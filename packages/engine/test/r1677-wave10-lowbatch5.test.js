@@ -6,10 +6,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DiffMode } from "@gemrb-js/formats/core/ie_types.js";
+import { getCondition } from "@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
-import { DiffMode } from "../src/core/ie_types.js";
 import { storeFromRecord } from "../src/core/StoreSession.js";
-import { getCondition } from "../src/plugins/DLGImporter/DLGImporter.js";
 
 const trigger = (name) => statTriggerLinks.find(([n]) => n === name)[1];
 

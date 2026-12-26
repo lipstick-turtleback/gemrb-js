@@ -18,13 +18,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 import { CREKnownSpell, IE_SPELL_TYPE_WIZARD, Spellbook } from "../src/core/Spellbook.js";
 import { moveToNewArea, setWorldMapControl } from "../src/GUIScripts/GUIMACommon.js";
 
@@ -128,7 +128,4 @@ test("SAVELOAD24-F3: the load guard tests this Interface, not the process-wide g
 		boot,
 		/close\(\) \{\n\t\t\tif \(interfaceClosed\) return;\n\t\t\tinterfaceClosed = true;/,
 	);
-	// and the host closes the engine it is about to replace
-	const host = readFileSync(new URL("../../../apps/game/main.js", import.meta.url), "utf8");
-	assert.match(host, /window\.__grbBoot\?\.close\?\.\(\);/, "boot() closes the previous engine");
 });

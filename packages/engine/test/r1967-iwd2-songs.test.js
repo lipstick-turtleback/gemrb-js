@@ -5,9 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
 import { creditsPress, onLoad, playPress } from "../src/GUIScripts/iwd2/Songs.js";
 
 /** A control stub that records text, actions and hotkeys. */

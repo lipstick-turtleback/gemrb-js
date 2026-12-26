@@ -1,4 +1,4 @@
-// Map::PlayAreaSong law pins — Map.cpp:2222–2281 (engine Map.js:2642+).
+// Map::PlayAreaSong law pins — Map.cpp:2222–2281 (engine Map.js:2651+).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -108,7 +108,9 @@ test("importArea wires the ARE song block into Map.SongList (GetSongs :483–488
 	const { importArea } = await import("../src/plugins/AREImporter/AREImporter.js");
 	const { TileMap } = await import("../src/core/TileMap.js");
 	const bytes = new Uint8Array(
-		readFileSync(new URL("./fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url)),
+		readFileSync(
+			new URL("../../formats/test/fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url),
+		),
 	);
 	const header = parseAre({ name: "AR0100", bytes });
 	const entities = parseAreEntities(bytes, header);

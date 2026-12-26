@@ -3,17 +3,18 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Button, ButtonState } from "../src/core/GUI/Button.js";
-import { ControlAction } from "../src/core/GUI/Control.js";
-import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import {
 	getCommonTables,
 	loadCommonTables,
@@ -30,7 +31,6 @@ import {
 	rightPress,
 	scrollBarPress,
 } from "../src/GUIScripts/iwd2/Skills.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /* ---------------------------------------------------------------- fixtures */
 

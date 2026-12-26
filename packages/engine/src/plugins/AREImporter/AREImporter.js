@@ -4,7 +4,7 @@
 // Purpose: Decode area geometry, entities, encounters, and persistent exploration.
 // Readiness: 100% (ported)
 // Priority: wave 1; target packages/engine/src/plugins/AREImporter/AREFormat.js
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 //
@@ -13,7 +13,26 @@
 // Game::LoadArea's actor placement (ledger: verified). Actor CREs are resolved through
 // GameData (the CREImporter); position/orientation come from the ARE actor stub, not the CRE.
 
-import { AnimationFactory } from "../../core/AnimationFactory.js";
+import { AnimationFactory } from "@gemrb-js/formats/core/AnimationFactory.js";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { clampToOrientation } from "@gemrb-js/formats/core/Orientation.js";
+import { GemPolygon } from "@gemrb-js/formats/core/Polygon.js";
+import { Point, Region, SearchmapPoint, Size } from "@gemrb-js/formats/core/Region.js";
+import { roll as coreRoll } from "@gemrb-js/formats/core/RNG.js";
+import {
+	stringFromTLK,
+	tlkStringFromString,
+} from "@gemrb-js/formats/core/Strings/StringConversion.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import {
+	decodeCreEffect,
+	importEffect,
+	putEffectV2,
+} from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
+import { getDoorIndices } from "@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js";
 import { ANI_PRI_BACKGROUND, AreaAnimation, AreaAnimationFlags } from "../../core/AreaAnimation.js";
 import {
 	Ambient,
@@ -23,28 +42,16 @@ import {
 	IE_AMBI_NOSAVE,
 } from "../../core/Audio/Ambient.js";
 import { EffectQueue } from "../../core/EffectQueue.js";
-import { BitOp, GFFlags } from "../../core/globals.js";
 // Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import { hasFeature as coreHasFeature, readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { AreaMap } from "../../core/Map.js";
 import { EFX_PROFILE_REVERB_INVALID } from "../../core/MapReverb.js";
-import { clampToOrientation } from "../../core/Orientation.js";
-import { GemPolygon } from "../../core/Polygon.js";
 import { ProjectileState } from "../../core/Projectile.js";
-import { Point, Region, SearchmapPoint, Size } from "../../core/Region.js";
-import { roll as coreRoll } from "../../core/RNG.js";
 import { DOOR_DETECTABLE, DOOR_SECRET, Door, DoorTrigger } from "../../core/Scriptable/Door.js";
-import { stringFromTLK, tlkStringFromString } from "../../core/Strings/StringConversion.js";
 import { OwningTileProps, TileProperty, TileProps } from "../../core/TileProps.js";
 import { CREVersion } from "../../core/versions.js";
-import { IE } from "../../includes/ie_stats.js";
-import { SClassID } from "../../includes/SClassID.js";
 import { importCreature, putActor } from "../CREImporter/CREImporter.js";
-import { decodeCreEffect, importEffect, putEffectV2 } from "../EFFImporter/EFFImporter.js";
-import { getDoorIndices } from "../WEDImporter/WEDImporter.js";
 import { ARE_V1_0, hasPstMapNotes, serializeAre } from "./AREFormat.js";
 
 /**
@@ -323,7 +330,7 @@ export function importArea(record, deps = {}) {
 	const readSvc = readItemServices({ ...(deps.actorServices ?? {}), gameData, game, hasFeature });
 	// GetSongs (AREImporter.cpp:483–488) reads the song block into the Map's own
 	// SongList/dayAmbients/nightAmbients. AREFormat decoded it onto the entities
-	// record; expose it on the area header the Map reads (Map.js:295/:315–322) —
+	// record; expose it on the area header the Map reads (Map.js:304/:315–322) —
 	// without this every area fell back to a zero SongList, i.e. songlist row 0
 	// (G3Blank, a silent track) instead of the area's real playlist.
 	if (!header.songs && entities?.songs) header.songs = entities.songs;
@@ -376,9 +383,9 @@ export function importArea(record, deps = {}) {
 	// tiles (:1616), the explored bitmap (:1621), wallgroups (:1627) and the authored door state
 	// (:1629) last, "so actors can be bumped if needed". Three families are folded into the Map
 	// constructor instead of a mount call here, because they arrive on the loaded record:
-	// spawnpoints (Map.js:381), the explored bitmap (Map.js:394–399) and the ambients
+	// spawnpoints (Map.js:390), the explored bitmap (Map.js:403–408) and the ambients
 	// (`services.ambients`, set at :262 above); wallgroups come from the WED through
-	// Map.setWallGeometry (Map.js:2026). Tiles stay where upstream mounts them (:1616, after the
+	// Map.setWallGeometry (Map.js:2035). Tiles stay where upstream mounts them (:1616, after the
 	// traps), not first: the order is the law even where the lists are disjoint.
 	// AREImporter.cpp:1499–1505 — an IWD2 area with an empty Script field gets its own resource
 	// name as the script name ("this works only in the iwd branch of the games"), unless the area

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { getPlatformFilesystem, setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { getResourceDirectory, RESOURCE_DIRECTORY } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 import { SCR } from "../src/core/Scriptable/Scriptable.js";
-import { getPlatformFilesystem, setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { openCustomizeWindow, openScriptWindow } from "../src/GUIScripts/GUIRECCommon.js";
 
 test("the script page builds the SCRPDESC list, preselects, and applies on Done (GUIRECCommon.py:220–304)", () => {

@@ -15,8 +15,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	removeLogWriter,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
 import { Actor, IE, IE_ANI } from "../src/index.js";
 

@@ -4,7 +4,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { Control, ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { EventMgr, EventType, GEM_KEY, GEM_MB, GEM_MOD } from "../src/core/GUI/EventMgr.js";
@@ -14,18 +18,13 @@ import {
 } from "../src/core/GUI/GUIScriptInterface.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { Window, WindowAction, WindowFlags } from "../src/core/GUI/Window.js";
-import { BitOp } from "../src/core/globals.js";
-import { Point, Region } from "../src/core/Region.js";
 import { SCR } from "../src/core/Scriptable/Scriptable.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { updateMageSchool } from "../src/GUIScripts/GUICommon.js";
 import { updateActorDescription } from "../src/GUIScripts/GUIREC.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("Control: setValue fires ValueChange; action responder", () => {
 	const c = new Control(new Region(0, 0, 10, 10));

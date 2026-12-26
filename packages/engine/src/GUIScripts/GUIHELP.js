@@ -6,13 +6,13 @@
 // window 2 is the frame with two page buttons and a page number, window 3 the buttons of the side
 // panels, window 4 twelve empty slots with labels, for the action bar.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { ButtonFlags, ButtonImage } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ViewFlags } from "../core/GUI/View.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
 import { createTopWinLoader, toggleWindow } from "./GUICommonWindows.js";
 
 const PACK = "GUIHELP";

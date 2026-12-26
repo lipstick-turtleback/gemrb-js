@@ -1,19 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Shared harness for the native BG2 save tests.
+
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { CHUImporter, WindowManager } from "../src/index.js";
 
-export const GAME = fileURLToPath(new URL("../../../_blobs_/bg2-demo/game", import.meta.url));
+export const GAME = gameFolder("bg2-demo/game");
 export const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
-const scratch = fileURLToPath(new URL("../../../grb-tmp/", import.meta.url));
+const scratch = fileURLToPath(new URL("../../../_tmp_/", import.meta.url));
 
 export function mountGame(t, gamePath = GAME) {
 	mkdirSync(scratch, { recursive: true });
@@ -104,12 +106,10 @@ export function testTimedInventoryRoundTrip({ edition, data, flag, ee }) {
 	test(`${edition} resolves timed GAM and SAV inventories against their respective load clocks`, {
 		skip: process.env[flag] !== "1" && `set ${flag}=1 to check ${edition}`,
 	}, async (t) => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 		const { bootEngine, CREItem, IE, Inventory } = await import("../src/index.js");
-		const gamePath = decodeURIComponent(
-			new URL(`../../../_blobs_/${data}`, import.meta.url).pathname,
-		);
+		const gamePath = gameFolder(`${data}`);
 		const root = mountGame(t, gamePath);
 		const boot = () =>
 			bootEngine({
@@ -157,7 +157,7 @@ export function testTimedInventoryRoundTrip({ edition, data, flag, ee }) {
 		);
 		assert.equal(engine.saveGame("Timed items"), 0);
 
-		const { parseSav } = await import("../src/plugins/SAVImporter/SAVImporter.js");
+		const { parseSav } = await import("@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js");
 		if (ee) {
 			const bytes = readFileSync(join(root, "save", "000000007-Timed items", "baldur.sav"));
 			assert.ok(parseSav({ bytes }).has("worldm25.wmp"));

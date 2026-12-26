@@ -5,8 +5,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { DF, ScreenFlags } from "../src/core/GUI/GameControl.js";
-import { BitOp } from "../src/core/globals.js";
 import { PauseFlags, PauseState, setPause, togglePause } from "../src/core/Interface.js";
 import { Actor, AreaMap, Game, IE, IF, Point } from "../src/index.js";
 

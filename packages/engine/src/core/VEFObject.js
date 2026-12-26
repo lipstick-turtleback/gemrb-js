@@ -4,7 +4,7 @@
 // Purpose: VEFObject implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 6
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/VEFObject.h + VEFObject.cpp (round 393,
@@ -17,12 +17,12 @@
 // LoadTable), the Game (GameTime, our Game.gameTime) and core->Time (defaultTicksPerSec) are
 // injected via options. The ERROR Log calls are presentation (omitted).
 
-import { SClassID } from "../includes/SClassID.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { clampToOrientation } from "./Orientation.js";
-import { Point, Region } from "./Region.js";
-import { GEM_CURRENT_POS, GEM_STREAM_START } from "./Streams/DataStream.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { clampToOrientation } from "@gemrb-js/formats/core/Orientation.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { GEM_CURRENT_POS, GEM_STREAM_START } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 
 /** VEFTypes (VEFObject.h:18–23). */
 export const VEFTypes = Object.freeze({

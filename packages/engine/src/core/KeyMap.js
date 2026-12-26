@@ -4,7 +4,7 @@
 // Purpose: KeyMap implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/KeyMap.h + KeyMap.cpp (round 383, wave 8).
@@ -20,9 +20,9 @@
 // The MESSAGE-level Log calls are presentation (omitted). RTrim/LTrim use JS
 // trimEnd/trimStart; the upstream char set is "\n\t\r ".
 
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { StringMap } from "./Strings/StringMap.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { StringMap } from "@gemrb-js/formats/core/Strings/StringMap.js";
 import { TABLE_NPOS } from "./Table.js";
 
 /** KeyMap::Function (KeyMap.h:18–23). */

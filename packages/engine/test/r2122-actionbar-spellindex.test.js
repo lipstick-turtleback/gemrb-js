@@ -18,7 +18,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { SPL_FLAGS } from "../src/core/Spell.js";
+import { SPL_FLAGS } from "@gemrb-js/formats/core/Spell.js";
 import { Spellbook } from "../src/core/Spellbook.js";
 import { getUsableMemorizedSpells } from "../src/GUIScripts/Spellbook.js";
 

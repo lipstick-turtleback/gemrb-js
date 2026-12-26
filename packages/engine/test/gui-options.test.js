@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -26,7 +27,9 @@ import {
 	Region,
 	SFXChannel,
 	WindowManager,
-} from "@grb/engine";
+} from "@gemrb-js/engine";
+import { BlitFlags, Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { AmbientMgr } from "../src/core/Audio/AmbientMgr.js";
 import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
 import { Button, ButtonImage } from "../src/core/GUI/Button.js";
@@ -43,7 +46,6 @@ import {
 	setAudioDriver,
 	setMusicLoop,
 } from "../src/core/Interface.js";
-import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
 import { openAudioOptions } from "../src/GUIScripts/GUIOPT.js";
 
 // Mouse release toggles the bound variable in Button::OnMouseUp (Button.cpp:481–506).
@@ -299,11 +301,9 @@ for (const [edition, install, env] of [
 	test(`BG2 ${edition} GUIOPT changes live gameplay and autopause settings`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const path = gameFolder(`${install}/`);
 		const logger = {
 			warning() {},
 			debug: (l, m) => console.warn("DBG D", l, m),
@@ -533,11 +533,9 @@ for (const [edition, install, env] of [
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
 		const { openFeedbackOptions } = await import("../src/GUIScripts/GUIOPT.js");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const path = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},
@@ -600,11 +598,9 @@ for (const [edition, install, env] of [
 	}, async () => {
 		const { openAudioOptions } = await import("../src/GUIScripts/GUIOPT.js");
 		const { CFGCache } = await import("../src/core/Scriptable/Actor.js");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const path = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},
@@ -728,11 +724,9 @@ for (const [edition, install, env, isEE] of [
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
 		const { openVideoOptions } = await import("../src/GUIScripts/GUIOPT.js");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const path = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},
@@ -819,11 +813,9 @@ test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", 
 		WindowFlags,
 		WindowPosition,
 	} = await import("../src/index.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const quiet = {
 		warning: (l, m) => console.warn("DBG W", l, m),
 		debug() {},

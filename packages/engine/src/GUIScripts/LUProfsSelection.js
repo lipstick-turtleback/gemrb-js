@@ -4,17 +4,17 @@
 // Purpose: Weapon-proficiency point allocation (level-up / chargen / dual-class).
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getGuiDictionary, getWindow } from "../core/GUI/GUIScriptInterface.js";
-import { BitOp } from "../core/globals.js";
 import { profsPointsForGeneration, profsPointsFromLevels, profsRowValue } from "../core/LevelUp.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { IE } from "../includes/ie_stats.js";
 import { applyNamedEffect, setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";

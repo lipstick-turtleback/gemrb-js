@@ -29,12 +29,12 @@
 // exercised by the demo party (no multi-class PCs yet). HP uses the BG2 default
 // "Maximum HP" rolls (LUCommon.py:445); the difficulty roll branch is kept.
 
-import { IE } from "../includes/ie_stats.js";
-import { countBits, GFFlags } from "./globals.js";
-import { resRefEquals } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { roll as interfaceRoll } from "./RNG.js";
+import { countBits, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { roll as interfaceRoll } from "@gemrb-js/formats/core/RNG.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "./Spellbook.js";
 
 /** ISCLASS indices (Actor.h:181–195) — keep synchronized with ie_stats. */

@@ -4,7 +4,7 @@
 // Purpose: ScriptedAnimation implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 6
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/ScriptedAnimation.h + ScriptedAnimation.cpp
@@ -22,11 +22,9 @@
 // GetPalette16, GetDictionary). SetupGlobalRGBModification lives in
 // CharAnimations.js (its upstream home). The audio layer is a host seam.
 
-import { ANI_DEFAULT_FRAMERATE, AnimationFlags } from "./Animation.js";
-import { setupGlobalRGBModification } from "./CharAnimations.js";
-import { createLight } from "./Light.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { ANI_DEFAULT_FRAMERATE, AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	clampToOrientation,
 	MAX_ORIENT,
@@ -34,11 +32,13 @@ import {
 	SixteenToFive,
 	SixteenToFive2,
 	SixteenToNine,
-} from "./Orientation.js";
-import { Point, Region, Size } from "./Region.js";
-import { Color } from "./RGBAColor.js";
-import { BlitFlags } from "./Sprite2D.js";
-import { GEM_CURRENT_POS } from "./Streams/DataStream.js";
+} from "@gemrb-js/formats/core/Orientation.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { GEM_CURRENT_POS } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { setupGlobalRGBModification } from "./CharAnimations.js";
+import { createLight } from "./Light.js";
 import { VideoDriver } from "./Video/Video.js";
 
 // TranslucentShadows (ScriptedAnimation.cpp:52) — the file-static "Translucent
@@ -664,7 +664,7 @@ export class ScriptedAnimation {
 
 	/**
 	 * Port addition (rule 12). Upstream's core->GetAudioPlayback() always exists and boot
-	 * always injects it (boot.js:1737). A harness without the seam plays nothing, the way
+	 * always injects it (boot.js:1761). A harness without the seam plays nothing, the way
 	 * AudioPlayback does with no driver, and says so once per animation instead of silently.
 	 */
 	#noAudioSeam() {

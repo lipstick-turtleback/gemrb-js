@@ -5,8 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Table } from "../src/core/Table.js";
 import {
 	backPress,
@@ -16,7 +17,6 @@ import {
 	resetAppearanceState,
 } from "../src/GUIScripts/iwd2/Appearance.js";
 import { getStanceAnim, setStanceAnim } from "../src/GUIScripts/PaperDoll.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 function captureLogs(fn) {
 	const lines = [];

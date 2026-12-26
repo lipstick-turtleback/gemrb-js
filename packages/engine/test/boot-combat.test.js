@@ -1,24 +1,26 @@
-// Boot combat pins (docs/engine/mechanics/runtime/boot-order.md "combat / interaction loop"): the
+// Boot combat pins (packages/engine-docs/mechanics/runtime/boot-order.md "combat / interaction loop"): the
 // faithful attack chain end-to-end on the real demo disc — PerformAttack's hit
 // resolution (Actor.cpp:7548–7666) → UseItem attack projectile → Projectile
 // travel/payload (Projectile.cpp:411–493,681–792) → fx_damage → Actor.damage →
 // death. Plus the PROImporter (plugins/PROImporter/PROImporter.cpp) field pins.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/engine";
+import { composeAreaView } from "@gemrb-js/engine";
+import { seedInstance } from "@gemrb-js/formats/core/RNG.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { FT } from "../src/core/DisplayMessage.js";
 import { getDictionary, setFeedbackLevel, setUpdateScripts } from "../src/core/Interface.js";
 import { Projectile } from "../src/core/Projectile.js";
-import { seedInstance } from "../src/core/RNG.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { PROImporter } from "../src/plugins/PROImporter/PROImporter.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 /**
  * One frame of the render loop for a headless run: Map::DrawMap calls
@@ -31,8 +33,8 @@ function drawFrame(eng) {
 }
 
 async function bootCombat() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	let clock = 0;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

@@ -3,8 +3,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button } from "../src/core/GUI/Button.js";
-import { Region } from "../src/core/Region.js";
 
 test("SetPushOffset replaces the pressed-state offset (Button.cpp:685–688)", () => {
 	const button = new Button(new Region(0, 0, 30, 30));

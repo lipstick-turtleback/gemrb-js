@@ -10,8 +10,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseTis } from "@gemrb-js/formats/plugins/TISImporter/TISImporter.js";
 import { GFFlags } from "../src/index.js";
-import { parseTis } from "../src/plugins/TISImporter/TISImporter.js";
 
 const PALLETED = 5120; // one palette tile: 1024 index bytes + 4096 palette bytes
 const EE = (flag) => flag === GFFlags.HAS_EE_EFFECTS;

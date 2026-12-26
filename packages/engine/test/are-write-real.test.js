@@ -3,8 +3,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
-import { pathJoinExt } from "../src/core/System/VFS.js";
+import { CachePath, cacheDirectory } from "@gemrb-js/formats/core/Streams/FileCache.js";
+import { pathJoinExt } from "@gemrb-js/formats/core/System/VFS.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -13,13 +14,13 @@ const json = (v) => JSON.stringify(v, (_k, x) => (ArrayBuffer.isView(x) ? [...x]
 test("every demo area writes to CachePath and re-imports to the same state", {
 	skip,
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
 	const { putArea } = await import("../src/plugins/AREImporter/AREImporter.js");
 	const { parseCre } = await import("../src/plugins/CREImporter/CREImporter.js");
-	const GAME = new URL("../../../_blobs_/bg2-demo/game", import.meta.url).pathname;
+	const GAME = gameFolder("bg2-demo/game");
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
@@ -68,12 +69,10 @@ test("every demo area writes to CachePath and re-imports to the same state", {
 test("BG2:EE re-enters an evicted area with its local state", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to check BG2:EE",
 }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
-	const root = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-	);
+	const root = gameFolder("Baldur's Gate II Enhanced Edition");
 	const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 	const { game } = await bootEngine({
 		filesystem: new NodeFilesystem(root),

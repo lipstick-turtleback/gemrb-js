@@ -16,10 +16,10 @@
 // which is why that helper is ported next to `FindPortraitRow` where upstream keeps it: the
 // name it answers is what `ColorStatsFromPortrait` keys `pictures.2da` by.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ControlAction } from "../../core/GUI/Control.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { IE } from "../../includes/ie_stats.js";
 import { slotActor } from "../CharGenCommon.js";
 import { isBG2, isIWD2 } from "../GameCheck.js";
 import { findPortraitTableRowName } from "../GUIPortraitCommon.js";

@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { EE_FACE_SIZES, loadGameFonts } from "../src/boot.js";
 import {
 	getButtonFont,
@@ -13,7 +14,6 @@ import {
 	loadFonts,
 	setFontConfigResRefs,
 } from "../src/core/Interface.js";
-import { SClassID } from "../src/includes/SClassID.js";
 
 /** Table-like stub over the six fonts.2da columns LoadFonts reads. */
 function fakeTable(rows) {

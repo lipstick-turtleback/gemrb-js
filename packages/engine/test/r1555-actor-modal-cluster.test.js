@@ -8,10 +8,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { FT, GUIColors } from "../src/core/DisplayMessage.js";
 import { setSpellCore } from "../src/core/Interface.js";
 import { Modal } from "../src/core/Scriptable/Actor.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import { Feat } from "../src/includes/ie_feats.js";
 import { Actor, GA, IE } from "../src/index.js";
 

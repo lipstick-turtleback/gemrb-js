@@ -20,18 +20,18 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { translateStat } from "../src/core/GameData.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { WorldMap } from "@gemrb-js/formats/core/WorldMap.js";
+import { translateStat } from "../src/core/GameData.js";
 import { AreaMap } from "../src/core/Map.js";
 import { CT } from "../src/core/Scriptable/Scriptable.js";
 import { Table } from "../src/core/Table.js";
-import { WorldMap } from "../src/core/WorldMap.js";
 import { Actor, GameData } from "../src/index.js";
 
 function captureLogs(fn) {

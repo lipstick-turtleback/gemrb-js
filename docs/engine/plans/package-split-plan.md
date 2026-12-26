@@ -5,15 +5,17 @@ stand-in, the engine docs and the gallery become projects of their own, each wit
 itself. The readers of game data become one too. The web page is the main project: it goes to Vercel and uses all the others. After a
 change to the upscalers, nobody should have to run the engine's tests.
 
-**Status: proposed, nothing moved yet.** All numbers here were measured on 2026-12-26 at `8b1b90a95`.
+**Status: under way since 2026-12-26** on the branch `split-into-packages`; all twelve steps are done. The numbers here were measured
+before the first change, at `8b1b90a95`.
 
 ## The goal: libraries that others can use
 
-The upscalers, the shadow finder, the SDL stand-in and the readers of Infinity Engine files are useful without this game. Somebody who
-enlarges icons, ports an SDL program to the browser or writes an editor for mods should be able to install just that. Playing Baldur's
+The upscalers, the shadow finder, the screen filters, the SDL stand-in and the readers of Infinity Engine files are useful without this
+game. Somebody who enlarges icons, wants an old screen's look over their own game, ports an SDL program to the browser or writes an editor
+for mods should be able to install just that. Playing Baldur's
 Gate II in a browser is then one program that uses them, not the reason they exist.
 
-So each of these four has, before its step counts as done:
+So each of these five has, before its step counts as done:
 
 - **a small public surface:** the few functions that others call, listed in `exports`; the rest is private;
 - **a README** that explains it to somebody who has never heard of this project;
@@ -21,12 +23,13 @@ So each of these four has, before its step counts as done:
 - **no name from this project** in what goes in and out: pixels, bytes and plain values, not our sprites or stores;
 - **a version, and a list of changes** once it is published. The scope `@gemrb-js` on npm has to be registered first.
 
-| Library         | In one line                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------- |
-| `upscalers`     | `enlarge(pixels, width, height)` and its stronger relatives                                 |
-| `shadow-finder` | Pixels of an icon in, the mask of its painted shadow out                                    |
-| `sdl`           | The part of SDL2 that a C program's port needs, on a canvas or in Node                      |
-| `formats`       | Open a game folder, list what is in it, read a picture, sound, table, item, spell or dialog |
+| Library          | In one line                                                                                 |
+| ---------------- | ------------------------------------------------------------------------------------------- |
+| `upscalers`      | `enlarge(pixels, width, height)` and its stronger relatives                                 |
+| `shadow-finder`  | Pixels of an icon in, the mask of its painted shadow out                                    |
+| `screen-filters` | A finished picture in, the same picture with a filter over it out: any canvas, any game     |
+| `sdl`            | The part of SDL2 that a C program's port needs, on a canvas or in Node                      |
+| `formats`        | Open a game folder, list what is in it, read a picture, sound, table, item, spell or dialog |
 
 ## In short
 
@@ -67,7 +70,7 @@ An arrow in the last column means "may import". Nothing else is allowed, and the
 | `@gemrb-js/formats`        | `packages/formats`        | The readers of Infinity Engine files, and the streams, palettes and sprites they need. Ported from GemRB                        | → nothing                                    |
 | `@gemrb-js/engine`         | `packages/engine`         | The GemRB port, without those readers                                                                                           | → formats                                    |
 | `@gemrb-js/sdl`            | `packages/sdl`            | The SDL2 stand-in, its renderers, and its browser side: video, sound, input, gamepad                                            | → nothing                                    |
-| `@gemrb-js/platform-node`  | `packages/platform-node`  | Files and compression on Node                                                                                                   | → formats; engine until step 11              |
+| `@gemrb-js/platform-node`  | `packages/platform-node`  | Files and compression on Node                                                                                                   | → formats                                    |
 | `@gemrb-js/platform-web`   | `packages/platform-web`   | Files, saves, compression, time and movies in the browser                                                                       | → formats, engine                            |
 | `@gemrb-js/upscalers`      | `packages/upscalers`      | Pixels in, larger pixels out: xBR, the small network, Real-ESRGAN and its numbers, smooth edges                                 | → nothing                                    |
 | `@gemrb-js/shadow-finder`  | `packages/shadow-finder`  | Pixels in, shadow mask out: the network, its numbers, and the rules used without it                                             | → upscalers                                  |
@@ -127,6 +130,26 @@ files and `host`, and no enhancement even loaded.
 player sees. Today that code is `gui-window`, which already uses nothing of a browser, and a part of the 1,900 lines of `boot` in
 `main.js`.
 
+### The folders at the top
+
+Owner request (2026-12-26): better names and a better order. Six folders with underscores around their names stand at the top, and their
+names do not say who uses them. Each goes to the project it belongs to:
+
+| Now                           | Then                       | In git | Step |
+| ----------------------------- | -------------------------- | ------ | ---: |
+| `_release_pictures_`          | `tests/pictures/approved`  | yes    |    8 |
+| `_engine_gallery_`            | `gallery/pictures`         | yes    |    9 |
+| `_gameplay_videos_`           | `gallery/videos`           | yes    |    9 |
+| `docs/media`                  | `gallery/collages`         | yes    |    9 |
+| `_original_game_screenshots_` | `tests/pictures/originals` | yes    |   12 |
+| `port-manifest*.json`         | `docs/engine/ledger`       | yes    |   12 |
+
+`_blobs_`, `_refs_` and `_tmp_` keep their names. This plan first wanted `games` and `references` for them. But the owner asked for
+`_tmp_`, `training/_input_` and `training/_output_` on 2026-12-26 so that a name shows what is not part of the code. That is a rule worth
+keeping: **an underscore means local files that git ignores.** The one exception is GemRB's archive in `_refs_`.
+
+What is left at the top besides those three: `apps`, `docs`, `gallery`, `packages`, `scripts`, `tests`, `tools`, `training`.
+
 ### Where each file of `apps/game` goes
 
 | To               | Files                                                                                                                                                                                                                                                                                                                                                           |
@@ -135,9 +158,9 @@ player sees. Today that code is `gui-window`, which already uses nothing of a br
 | `shadow-finder`  | `shadow-network`, the rules in `icon-shadow` (`findShadow`, `plausible`), `networks/shadow-finder.bin`                                                                                                                                                                                                                                                          |
 | `finer-pictures` | `window-art`, `window-scale`, `fine-frames`, `fine-shapes`, `icon-line`, `icon-shadow` (the part that draws), `outline`, `outline-card`, `creature-edges`, `button-outline`, `picture-cache`, `twin-store`, `pixel-planes`, `frame-budget`, `render-stats`, `scale-client`, `scale-host`, `scale-worker`, `prepare-pictures`, `prepare-figures`, `prepare-game` |
 | `screen-filters` | `shader-post`, `shader-lib`, the other `shaders/`                                                                                                                                                                                                                                                                                                               |
-| `scenarios`      | `debug-saves`, `debug-save-recipes`, `random-fights`, `random-hero`, `dev-entry`, `debug-training`, `fight-files`                                                                                                                                                                                                                                               |
+| `scenarios`      | `debug-saves`, `debug-save-recipes`, `random-fights`, `random-hero`, `dev-entry`, `debug-training`                                                                                                                                                                                                                                                              |
 | `host`           | `gui-window`, and from `main` the part of `boot` that connects and runs the game                                                                                                                                                                                                                                                                                |
-| stays            | `main`, `page-chrome`, `stored-config`, dialogs, wizard, picture viewer, `film-grain`, warm-ups, save transfer, `pwa`, `service-worker`, `harness/`                                                                                                                                                                                                             |
+| stays            | `main`, `page-chrome`, `stored-config`, dialogs, wizard, picture viewer, `film-grain`, `fight-files` and the other warm-ups, save transfer, `pwa`, `service-worker`, `harness/`                                                                                                                                                                                 |
 
 Each test goes with the file it tests. So do the tools: `pack-network` to `upscalers`, `compare-networks` to `finer-pictures`,
 `open-finder` and `icon-shadow-sheet` to `shadow-finder` or `finer-pictures`, by what they import.
@@ -149,7 +172,7 @@ Each test goes with the file it tests. So do the tools: `pack-network` to `upsca
 | `shadow-network` takes `fromHalf` from `compact-network`        | A small file for half floats in `upscalers`; that is the arrow between the two      |
 | `creature-edges` binds a switch in the page's settings          | The package offers `setEnabled`; the page binds its own switch                      |
 | `prepare-game` imports the browser's compression                | The page passes it in                                                               |
-| `sdl-video` creates the engine's `SDL20VideoDriver`             | The page passes the driver class in, so `sdl` needs no engine                       |
+| `sdl-video` creates the engine's `SDL20VideoDriver`             | It is in `host`; `sdl` opens a canvas and knows no driver                           |
 | The worker fetches `../networks/<name>.bin`                     | The build and the dev server put both files at the same addresses as today          |
 | `docs/tests` has one page of tests for every platform at once   | `platform-interface.seams.test.js` goes to `integration`                            |
 | Training takes the icon list and a PNG writer out of `tools`    | Allowed for now: `training` is a tool itself and nothing depends on it              |
@@ -172,7 +195,7 @@ What to check before a license changes:
 
 | Where                      | What is in it from others                                                                                                                                                                                                                                                |
 | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `upscalers`                | Anime4K's numbers (MIT) and Real-ESRGAN's (BSD-3-Clause): both notices stay. `enlarge` follows Hyllian's xBR rules: confirm that it was written from the rules or from his MIT code                                                                                      |
+| `upscalers`                | Anime4K's numbers (MIT) and Real-ESRGAN's (BSD-3-Clause): both notices stay. `enlarge` follows Hyllian's xBR rules and was written anew from them (decision of 2026-12-24)                                                                                               |
 | `screen-filters`           | Most shaders are MIT, BSD-3-Clause or public domain, and keep their notices. `crt-aperture` is GPL: its file stays so, or it leaves the package                                                                                                                          |
 | `sdl`                      | It follows SDL's C files closely and names them. SDL has the zlib license, which asks for its notice where code was carried over; there is none today                                                                                                                    |
 | The page, platforms, tools | Some files name lines of GemRB in their comments. To describe what GemRB does is fine; a file that carries over its code stays GPL. Look first at `gui-window` (115 such lines), `main` (90), the file reader of `platform-node` (18) and `video` of `platform-web` (17) |
@@ -232,7 +255,8 @@ How the command decides, so that it never skips too much:
 
 1. It takes the files changed since `main`, with those not yet committed.
 2. It finds the package of each, and follows the `package.json` files to all users of it.
-3. A file that belongs to no package, the lock file or a root setting means: run everything.
+3. The lock file, the root's `package.json` or a change of the test kit means: run everything. Scripts, tools and gates at the root are
+   one project of their own, whose tests run with every change of a package they use.
 4. It prints what it runs, what it skips and why. A silent skip is a bug (rule 12).
 5. It runs through the memory guard like every other test command (rule 22).
 
@@ -259,6 +283,7 @@ code, so that `git log --follow` and a review stay useful.
    the table above, and a circle. Today's violations go on a list that may only shrink.
 5. `test:changed`, with tests of its own: one planted change for each row of the table of changes.
 6. The Vercel build tried in a copy without the folders that `.vercelignore` names.
+   It works: `npm ci` passes over a missing workspace, and the page came out whole.
 7. A permanent script that moves a file: `git mv`, then the imports, links, cites and ledger rows that name it. The ledger alone
    names `apps/game` 143 times.
 
@@ -268,6 +293,14 @@ code, so that `git log --follow` and a review stay useful.
 
 The smallest cut: about 1,300 lines, two test files, no import from the engine. It proves the mover, the gate and the build before
 anything harder.
+
+Filters are something to try out, replace and improve, with no engine near:
+
+- each filter is a file of its own, in a list that says its name and what it needs. A new one is a new file and a line in that list;
+- the package takes a canvas or an image, not the game's screen, and does not read the page's settings;
+- its demo page shows any picture through each filter, side by side with the original.
+
+**Done when** the tests and the demo page run in a copy of the repository without `packages/engine`.
 
 ### Step 3 — Upscalers
 
@@ -389,6 +422,14 @@ longer run the tests of the readers.
 
 **Done when** the example lists the small free fixture of this repository and reads a resource from it with `packages/engine` taken
 away, and the full tests and the release check show no difference.
+
+### Step 12 — The folders at the top
+
+What [the table](#the-folders-at-the-top) leaves for the end: the screenshots of the original games go beside the engine's approved pictures,
+whose target they are, and the ledger goes to the docs of the port. `scripts/manifest-io.mjs` is the only code that knows where it is.
+
+**Done when** every folder at the top with an underscore is one git ignores, `git status` shows no game file, and the full tests count the
+same.
 
 ### Perhaps after that
 

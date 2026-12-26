@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BitOp } from "../src/core/globals.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import {
 	ControlStatus,
 	EventFlags,

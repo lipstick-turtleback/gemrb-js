@@ -21,12 +21,12 @@
 // `svc` seams: loadWindow, getView, gamePreview, getSaveGames, saveGame, saveGameSlot,
 // deleteSaveGame, getVar, setVar, getString, quitGame, setNextScript, gs.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { ModalShadow } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
 import { MAX_PARTY_SIZE } from "../GameCheck.js";
 import { openOptionsWindow } from "../GUIOPT.js";

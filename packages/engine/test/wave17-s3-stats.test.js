@@ -9,13 +9,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { portFile } from "../../../scripts/port-roots.mjs";
 import { setupSavingThrows } from "../src/core/CharGen.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 
-const source = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
+const source = (path) =>
+	readFileSync(new URL(`../../../${portFile(path)}`, import.meta.url), "utf8");
 
 test("W17-S3-01: an over-long death variable is truncated to 32 and logged", () => {
 	const actor = new Actor();

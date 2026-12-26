@@ -4,15 +4,15 @@
 // Purpose: GUIScriptInterface implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Scripting access into the GUI (the Python side's window/alias lookup). The
 // registry itself is the already-ported ScriptEngine GUIDict
 // (core/ScriptEngine.cpp:11–37); this module resolves GUI scripting groups.
 
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ScriptEngine, ScriptingRef, scriptingRefCast } from "../ScriptEngine.js";
 
 /** ViewScriptingRef (GUIScriptInterface.h:19–31) — a View alias for one group.

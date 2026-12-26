@@ -1,6 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { extToType } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { parsePlt } from "@gemrb-js/formats/plugins/PLTImporter/PLTImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { createItemCore } from "../src/core/GameScript/GSUtils.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
@@ -10,18 +19,12 @@ import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { getDraggedItem, updateTimers } from "../src/core/Interface.js";
 import { ASI, CREItem, IE_INV_ITEM, Inventory, SLOT } from "../src/core/Inventory.js";
-import { Palette } from "../src/core/Palette.js";
-import { Point, Region } from "../src/core/Region.js";
-import { extToType } from "../src/core/Resources/resource-types.js";
-import { Color } from "../src/core/RGBAColor.js";
 import { CREKnownSpell, IE_SPELL_TYPE_WIZARD } from "../src/core/Spellbook.js";
 import { STOItem, Store, StoreActionFlags, StoreType } from "../src/core/Store.js";
 import { StoreSession } from "../src/core/StoreSession.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import { bindStoreShoppingWindow, bindStoreStealWindow } from "../src/GUIScripts/GUISTORE.js";
 import { inventoryClosed, onDragItem } from "../src/GUIScripts/InventoryCommon.js";
 import { DS } from "../src/includes/defsounds.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { createWindowFromChu, parseChu } from "../src/plugins/CHUImporter/CHUImporter.js";
 import {
 	dragItem,
@@ -31,7 +34,6 @@ import {
 	getSlotType,
 	isDraggingItem,
 } from "../src/plugins/GUIScript/GUIScript.js";
-import { parsePlt } from "../src/plugins/PLTImporter/PLTImporter.js";
 
 test("A control drag starts over the pressed control and hands the release to the destination", () => {
 	const order = [];
@@ -160,11 +162,9 @@ test("store-backed bags retain stock on refusal and transfer equipment without c
 const enabled = process.env.GRB_TEST_DATA === "1";
 
 async function bootInventory(install) {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const path = decodeURIComponent(
-		new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-	);
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const path = gameFolder(`${install}/`);
 	const logger = {
 		warning() {},
 		debug() {},
@@ -892,7 +892,7 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 		WindowPosition,
 		createWindowFromChu,
 		ControlAction,
-	} = await import("@grb/engine");
+	} = await import("@gemrb-js/engine");
 	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
 
 	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
@@ -1170,7 +1170,7 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 		WindowManager,
 		WindowPosition,
 		ControlAction,
-	} = await import("@grb/engine");
+	} = await import("@gemrb-js/engine");
 	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
 
 	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
@@ -1379,7 +1379,7 @@ test("BG2:EE temple donate pane: numeric entry, gold clamp, reputation feedback"
 		WindowManager,
 		WindowPosition,
 		ControlAction,
-	} = await import("@grb/engine");
+	} = await import("@gemrb-js/engine");
 	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
 
 	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
@@ -1464,7 +1464,7 @@ test("BG2:EE temple donate pane: numeric entry, gold clamp, reputation feedback"
 				0,
 			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		// The binding name the ported GUISTORE reads (GUIScript.js:4352, r2208).
+		// The binding name the ported GUISTORE reads (GUIScript.js:4356, r2208).
 		GetRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
 	};
 
@@ -1542,7 +1542,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 		WindowManager,
 		WindowPosition,
 		ControlAction,
-	} = await import("@grb/engine");
+	} = await import("@gemrb-js/engine");
 	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
 
 	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
@@ -1632,7 +1632,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 				0,
 			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		// The binding name GUISTORE reads (GUIScript.js:4352, r2208).
+		// The binding name GUISTORE reads (GUIScript.js:4356, r2208).
 		GetRumour: (percent, ref) => {
 			rumourRequests.push([percent, ref]);
 			return session.store.getDrink(1).DrinkName;
@@ -1711,7 +1711,7 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 		WindowManager,
 		WindowPosition,
 		ControlAction,
-	} = await import("@grb/engine");
+	} = await import("@gemrb-js/engine");
 	const eng = await bootInventory("Baldur's Gate II Enhanced Edition");
 
 	const manager = new WindowManager({ getScreenSize: () => ({ w: 1280, h: 756 }) });
@@ -1798,11 +1798,11 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 				0,
 			),
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
-		// The binding name the ported GUISTORE reads (GUIScript.js:4352, r2208).
+		// The binding name the ported GUISTORE reads (GUIScript.js:4356, r2208).
 		GetRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
 		// The inn pin stubs RestParty (GUIScript.cpp:11597–11635) so no area check
 		// or day advance runs; the RentConfirm law around it stays engine-owned. The name is the
-		// binding's own (GUIScript.js:4387, r2208).
+		// binding's own (GUIScript.js:4391, r2208).
 		RestParty: (...args) => {
 			restCalls.push(args);
 			return { Error: false, ErrorMsg: -1, Cutscene: false };

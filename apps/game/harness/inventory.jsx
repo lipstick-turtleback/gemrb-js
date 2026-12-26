@@ -2,9 +2,9 @@
 // 39-slot creature inventory with icons. Isolated mechanics check. ?game=/game.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { bootEngine, IE, parseBam, TYPE_BY_EXT } from "@grb/engine";
-import { webCompression } from "@grb/platform-web/compression";
-import { HttpFilesystem } from "@grb/platform-web/http-filesystem";
+import { bootEngine, IE, parseBam, TYPE_BY_EXT } from "@gemrb-js/engine";
+import { webCompression } from "@gemrb-js/platform-web/compression";
+import { HttpFilesystem } from "@gemrb-js/platform-web/http-filesystem";
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 

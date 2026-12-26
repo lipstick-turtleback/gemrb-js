@@ -8,16 +8,17 @@
 // 3409`, `Map.cpp:1718–1728`) never fired. Upstream reads a bool member everywhere
 // (`InterfaceConfig.js:175` is the port's one home).
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { buildTlk } from "@gemrb-js/formats/testing/fixtures";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { FX_RESULT, IE } from "../src/index.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
-import { buildTlk } from "./helpers/fixtures.js";
 
 const quiet = {
 	warning() {},
@@ -136,7 +137,7 @@ test("no engine source calls the flag as a function (one shape, r2060)", () => {
 	assert.deepEqual(offenders, [], "useAsLibrary is a bool; a call form means a second shape");
 });
 
-const DEMO = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const DEMO = gameFolder("bg2-demo/game/");
 
 test("a real boot's actor and map bags carry the flag too", {
 	skip:
@@ -148,8 +149,8 @@ test("a real boot's actor and map bags carry the flag too", {
 }, async () => {
 	// The three bags are built as separate literals in boot.js, which is how the flag grew five
 	// homes; a real boot proves the actor-facing ones (Inventory.svc reads them) and the map one.
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const engine = await bootEngine({
 		filesystem: new NodeFilesystem(DEMO),
 		compression: nodeCompression,

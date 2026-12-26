@@ -1,8 +1,8 @@
 /** The shadow finder of the game with the numbers of any file, for the tools here and in training/. */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { readFile } from "node:fs/promises";
-import { plausible } from "../apps/game/icon-shadow.js";
-import { askFinder, marksOf, readFinder } from "../apps/game/shadow-network.js";
+import { plausible } from "@gemrb-js/shadow-finder";
+import { askFinder, marksOf, readFinder } from "@gemrb-js/shadow-finder/network";
 
 /** Between these answers it is unsure: less than four to one for either side. */
 const UNSURE = Math.log(4);

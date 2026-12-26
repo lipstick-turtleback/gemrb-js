@@ -1,0 +1,23 @@
+{
+	"name": "@gemrb-js/host",
+	"version": "1.0.0",
+	"description": "Runs a game of the engine on a canvas: menus, windows, the loop, and the drawing of the world",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project host --only"
+	},
+	"exports": {
+		".": "./src/index.js"
+	},
+	"sideEffects": false,
+	"dependencies": {
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/sdl": "*"
+	},
+	"devDependencies": {
+		"@gemrb-js/formats": "*",
+		"@gemrb-js/platform-node": "*",
+		"@gemrb-js/test-kit": "*"
+	}
+}

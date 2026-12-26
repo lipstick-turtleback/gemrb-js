@@ -5,7 +5,7 @@
 //	GemRB.PlaySound (VoiceSet + SoundSeq[SoundIndex], "CHARACT" + str(pc - 1), 0, 0, SND_SPEECH)
 //
 // The port called `svc.playSound(ref, channel)` (`GUIRECCommon.js:313` at 272443ae). The facade —
-// `playSound(ref, channel = null, x = 0, y = 0, flags = 0)` (boot.js:6279) — defaults the tail, and
+// `playSound(ref, channel = null, x = 0, y = 0, flags = 0)` (boot.js:6304) — defaults the tail, and
 // `GemRB_PlaySound`'s whole speech branch is `if (pyref == Py_None && (flags & GEM_SND_SPEECH))
 // StopSpeech();` (GUIScript.cpp:3773), with the flag documented as *"use 4 for speeches or other
 // sounds that should stop the previous sounds"* (:3732). So the dropped tail is the difference
@@ -20,15 +20,15 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { getPlatformFilesystem, setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { getResourceDirectory } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
-import { getPlatformFilesystem, setPlatformFilesystem } from "../src/core/System/VFS.js";
 import {
 	CHAN_GUI,
 	openSoundWindow,
@@ -36,7 +36,6 @@ import {
 	SND_SPEECH,
 } from "../src/GUIScripts/GUIRECCommon.js";
 import { replayTextScreen } from "../src/GUIScripts/TextScreen.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const SOUND_FILES = ["female4A.wav", "male005A.wav", "male01A.wav"];
 const GUISCRIPTS = new URL("../src/GUIScripts/", import.meta.url).pathname;

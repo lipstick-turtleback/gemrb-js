@@ -12,6 +12,15 @@
 //   evaluateString(text)   GemRB.EvaluateString (the combat trigger below)
 //   setGlobal(name, area, value)
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorRed, ColorWhite, ColorYellow } from "@gemrb-js/formats/core/RGBAColor.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
@@ -20,19 +29,10 @@ import { Label, labelCase } from "../core/GUI/Label.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { TextEditFlags } from "../core/GUI/TextEdit.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
 import { getDraggedItem } from "../core/Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../core/Inventory.js";
-import { resRefEquals } from "../core/ie_types.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Region, Size } from "../core/Region.js";
-import { Color, ColorRed, ColorWhite, ColorYellow } from "../core/RGBAColor.js";
 import { LSR_FULL, LSR_KNOWN, LSR_LEVEL, LSR_OK, LSR_STAT } from "../core/Spellbook.js";
 import { StoreActionFlags } from "../core/Store.js";
-import { STRING_FLAGS } from "../core/StringMgr.js";
-import { IE } from "../includes/ie_stats.js";
-import { SClassID } from "../includes/SClassID.js";
 import {
 	buttonSetPicture,
 	controlSetVarAssoc,

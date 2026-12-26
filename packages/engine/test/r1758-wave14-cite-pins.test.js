@@ -19,7 +19,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-
+import { portFile } from "../../../scripts/port-roots.mjs";
 import { TileMap } from "../src/core/TileMap.js";
 import { parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
@@ -171,10 +171,10 @@ const REPAIRED = [
 		"core/Spellbook.h",
 		48,
 		"Keep these synchronized with GUIDefines.py",
-		"core/Spellbook.js",
+		"core/globals.js",
 		"Spellbook.h:48–54",
 	],
-	["S4-01", "core/Spellbook.h", 56, "NUM_SPELLTYPES 3", "core/Spellbook.js", "Spellbook.h:56"],
+	["S4-01", "core/Spellbook.h", 56, "NUM_SPELLTYPES 3", "core/globals.js", "Spellbook.h:56"],
 	[
 		"S4-01",
 		"core/Spellbook.h",
@@ -226,7 +226,8 @@ const REDIRECTS = [
 	["core/GameScript/Triggers.js", "StatTriggerLinks.js"],
 ];
 
-const portText = (rel) => readFileSync(new URL(`../src/${rel}`, import.meta.url), "utf8");
+const portText = (rel) =>
+	readFileSync(new URL(`../../../${portFile(rel)}`, import.meta.url), "utf8");
 
 test("every wave-14 repaired cite starts the limb it names (S1-06, S1-07, S4-01, S5-10)", {
 	skip: hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent",
@@ -272,7 +273,9 @@ test("the GameScript redirect stubs export nothing and name their carrier (S6-08
 /** A parsed demo area plus the deps `importArea` needs, so the test can mutate entities. */
 function loadArea() {
 	const bytes = new Uint8Array(
-		readFileSync(new URL("./fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url)),
+		readFileSync(
+			new URL("../../formats/test/fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url),
+		),
 	);
 	const header = parseAre({ name: "AR0100", bytes });
 	const entities = parseAreEntities(bytes, header);

@@ -7,15 +7,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine } from "../src/boot.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { bootEngine } from "../src/boot.js";
 import { getQuickLoadSlot, quickLoadPressed, StartLoadScreen } from "../src/index.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, event() {}, getLevel: () => 0 };

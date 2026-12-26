@@ -107,7 +107,7 @@ test("a command claim inside a code fence is checked too", () => {
 
 // ── the gate table in docs/engine/README.md ─────────────────────────────────────────────────
 // The table is the reader's map from "what is gated" to "which gate". It cannot live in
-// docs/tests/ (coverage.js refuses a test with no mechanics page), so its consistency rule lives
+// packages/engine-docs/test/ (coverage.js refuses a test with no mechanics page), so its consistency rule lives
 // here: every gate in the `check` chain has a row, and every test a row names exists.
 
 const TABLE = "docs/engine/README.md";

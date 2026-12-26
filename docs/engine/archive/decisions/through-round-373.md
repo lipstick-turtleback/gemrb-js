@@ -4,7 +4,7 @@ Append-only history — **never rewrite existing entries.** New entries are
 appended at the **end** (newest last); the top of the file holds an older
 newest-first block kept as-is. Short entries: the decision, why, and the
 authority (GemRB source or measured data). Deep behavioral detail belongs in
-[`specs/`](../../mechanics/index.md); this file records _why we chose_ a porting approach.
+[`specs/`](../../../../packages/engine-docs/mechanics/index.md); this file records _why we chose_ a porting approach.
 
 ---
 
@@ -570,7 +570,7 @@ documented odd one — always the Modified stack, `FX_APPLIED`, effect stored.
   _after_ triggers and the HP write): `LastHitter` is set only when
   **post-resist** damage > 0 (`:4412`/`:4432`) — a fully absorbed hit leaves
   no "last hitter" — while `TRIGGER_TOOKDAMAGE`/`TRIGGER_HITBY` fire
-  unconditionally. Law + tests in [`mechanics/characters/stat-modifiers.md`](../../mechanics/characters/stat-modifiers.md).
+  unconditionally. Law + tests in [`mechanics/characters/stat-modifiers.md`](../../../../packages/engine-docs/mechanics/characters/stat-modifiers.md).
 - **`HEAL_ON_100PLUS = 1`** (BG2 default, `gemrb.ini:120`): >100 %
   resistance _reverses_ the blow into a heal (`DR_IMMUNE = 999999` marks the
   absorb). The 100 % cap upstream applies lives in `Heal()` (`:8166`), which
@@ -674,7 +674,7 @@ retires its old reflow hazard — a long PAUSED line used to resize `#view`
 mid-test (the CSS comment still tells the story). **Docs:** the banter
 digging this round (party-banter law, area-comment law, BanterBlock,
 `GetPartyComment`) went into
-[`mechanics/scripting/banter.md`](../../mechanics/scripting/banter.md) with upstream cites, and the port was
+[`mechanics/scripting/banter.md`](../../../../packages/engine-docs/mechanics/scripting/banter.md) with upstream cites, and the port was
 **deferred**: the demo ships no `banttimg.2da`/`comment.2da`/`interact.2da`
 at all (scheduler probe) and a solo party early-outs the check anyway —
 banter is a fidelity port needing synthetic-table tests, and INTERACT.2DA
@@ -712,7 +712,7 @@ AcidResistanceModifier` (`fx_acid_resistance_modifier`,
   `fx_to_hit_modifier` (`0x36`, `:2550–2577`); ported when `attackRoll`
   grows a signed caster-side THAC0 line.
 
-Detail in [`mechanics/items/equipment-effects.md`](../../mechanics/items/equipment-effects.md) §5.
+Detail in [`mechanics/items/equipment-effects.md`](../../../../packages/engine-docs/mechanics/items/equipment-effects.md) §5.
 Tests: per-bit handler (`equip-effects.test.js`), GetDefense collapse
 (`combat.test.js`), LEAT01 disc records end-to-end (`equip-real-disc.test.js`).
 
@@ -756,7 +756,7 @@ ITEM_LOC_WEAPON && AttackType=1 ITEM_AT_MELEE`, `Item.cpp:119–138`)
   equip/unequip click. Deviations: per-click re-derivation instead of
   per-attack, main hand only (dual-wield off-hand, ranged launcher bonus,
   `GetWSpecialBonus` proficiency bonus = backlog). Law + measured tables
-  now live in [`mechanics/items/equipment-effects.md`](../../mechanics/items/equipment-effects.md) §10.
+  now live in [`mechanics/items/equipment-effects.md`](../../../../packages/engine-docs/mechanics/items/equipment-effects.md) §10.
 - **op 7 correction:** an earlier note called the BLUN17/LEAT01/SW1H01
   equipping op-7 records "immunity to spell level". Wrong — the opcode
   names ride the game's own tables, and `unhardcoded/bg2/effects.ids:8`
@@ -1033,17 +1033,17 @@ Authority: law bodies verified line-by-line against `_refs_/gemrb-master`
 (`core/Scriptable/Highlightable.cpp`, `core/Scriptable/Container.cpp`,
 `core/GameScript/Actions.cpp`, `core/Interface.{h,cpp}`, `core/Inventory.cpp`,
 `core/Game.cpp`, `core/GameData.cpp`) and tables from the BG2 demo disc
-(`GRB_TEST_DATA=1` tests). Full behavior detail: [`mechanics/characters/thieving.md`](../../mechanics/characters/thieving.md).
+(`GRB_TEST_DATA=1` tests). Full behavior detail: [`mechanics/characters/thieving.md`](../../../../packages/engine-docs/mechanics/characters/thieving.md).
 
 ## 2026-11-08 — area-entry placement law (no more random PC spawn) + failure logs carry area context
 
 Task: user reported the PC landing "randomly in the middle" on area load, plus "make sure all failed resolvers are actually logged! and visible in debug console!" with area names in reports.
 
-- **New `packages/sim/src/entrance.js` implements `Map::MoveToNewArea` verbatim** (`Map.cpp:258–338`): named ARE entrance → pos+face with the ±32 px compass x-offset (`:323–326`); miss → ERROR + direction-flag fall-through (`Map.h:105–109` ADIRF); no direction → GemRB's WARNING + far-corner (upstream comment: crashes). Law + deviations in [`mechanics/world/area-placement.md`](../../mechanics/world/area-placement.md). Replaces our invented `spawnPixel` spiral — the actual bug the user saw. Travel transitions already fed the region's entrance name into `loadArea`, so doors now exercise the law for real.
-- **Deviation — dropdown/first load emulates `ADIRF.CENTER`** (GemRB extension, `Map.h:109`): WMP worldmap travel isn't ported, so there is no source-side direction to carry; GemRB would take the "invalid direction" corner path for a load that doesn't exist upstream. Center is the sane host choice and is _deterministic_, unlike the old heuristic. Center alone still landed on impassable ground on AR0601 (measured: exact center cell blocked), so `snapToWalkable` spirals the PC to the nearest passable searchmap cell after the law and logs the move — details in [`mechanics/world/area-placement.md`](../../mechanics/world/area-placement.md).
+- **New `packages/sim/src/entrance.js` implements `Map::MoveToNewArea` verbatim** (`Map.cpp:258–338`): named ARE entrance → pos+face with the ±32 px compass x-offset (`:323–326`); miss → ERROR + direction-flag fall-through (`Map.h:105–109` ADIRF); no direction → GemRB's WARNING + far-corner (upstream comment: crashes). Law + deviations in [`mechanics/world/area-placement.md`](../../../../packages/engine-docs/mechanics/world/area-placement.md). Replaces our invented `spawnPixel` spiral — the actual bug the user saw. Travel transitions already fed the region's entrance name into `loadArea`, so doors now exercise the law for real.
+- **Deviation — dropdown/first load emulates `ADIRF.CENTER`** (GemRB extension, `Map.h:109`): WMP worldmap travel isn't ported, so there is no source-side direction to carry; GemRB would take the "invalid direction" corner path for a load that doesn't exist upstream. Center is the sane host choice and is _deterministic_, unlike the old heuristic. Center alone still landed on impassable ground on AR0601 (measured: exact center cell blocked), so `snapToWalkable` spirals the PC to the nearest passable searchmap cell after the law and logs the move — details in [`mechanics/world/area-placement.md`](../../../../packages/engine-docs/mechanics/world/area-placement.md).
 - **Every resolver failure now identifies actor + area + position.** `loadActorSprite` warnings (`sprite-nobody/nobam/nostand`) dedupe **per actor instance** (was per resRef — one shadow thief silenced its eleven siblings) and carry `@AREA pos(x,y)` + animId + creResRef. `Scriptable.areaId` (set by area-boot) flows into `describeActor` as `@AR0603`, so the "no handler for action {}" family and all owner-labelled warnings are locatable; the once-keys became `${areaId}:action-${name}` so an opcode failing in two areas reports twice.
-- **Placeholder-disc actors in AR0603/05/04 are a data gap, not a suffix bug** (measured): `data/CREAnim.bif` — home of NSIM/NSIW/MSHD/MDKN/MWER/MOGN/MIMP/MSIR/MSPI/NFAM — never existed on the demo ISO (`7zz l | grep -ic creanim` → 0); upstream GemRB renders nothing there either. Census, the full `GetAnimResRef` type-dispatch table (23 BG2 types incl. t19 `TWO_FILES_4`'s literal `g1`), and the animID-0 "Invalid or nonexistent avatar entry" law (`CharAnimations.cpp:615–641`, matches Frennedan) are recorded in [`mechanics/presentation/avatar-selection.md`](../../mechanics/presentation/avatar-selection.md). Remaining engine work: t0/t2 suffix laws for the shipped CHMB1/CDMW1/CDMB1/CHFW1 families.
-- **Thieving laws dug and recorded** in [`mechanics/characters/thieving.md`](../../mechanics/characters/thieving.md) (lockpick/bash/detect/disarm/steal + LuckyRoll + strmod bend column) so the implementation round cites docs, not C++ (AGENTS.md law 10).
+- **Placeholder-disc actors in AR0603/05/04 are a data gap, not a suffix bug** (measured): `data/CREAnim.bif` — home of NSIM/NSIW/MSHD/MDKN/MWER/MOGN/MIMP/MSIR/MSPI/NFAM — never existed on the demo ISO (`7zz l | grep -ic creanim` → 0); upstream GemRB renders nothing there either. Census, the full `GetAnimResRef` type-dispatch table (23 BG2 types incl. t19 `TWO_FILES_4`'s literal `g1`), and the animID-0 "Invalid or nonexistent avatar entry" law (`CharAnimations.cpp:615–641`, matches Frennedan) are recorded in [`mechanics/presentation/avatar-selection.md`](../../../../packages/engine-docs/mechanics/presentation/avatar-selection.md). Remaining engine work: t0/t2 suffix laws for the shipped CHMB1/CDMW1/CDMB1/CHFW1 families.
+- **Thieving laws dug and recorded** in [`mechanics/characters/thieving.md`](../../../../packages/engine-docs/mechanics/characters/thieving.md) (lockpick/bash/detect/disarm/steal + LuckyRoll + strmod bend column) so the implementation round cites docs, not C++ (AGENTS.md law 10).
 
 ---
 
@@ -1051,8 +1051,8 @@ Task: user reported the PC landing "randomly in the middle" on area load, plus "
 
 Task: AR0602 ground items were painted but not pickable, and clicks did not match expectations
 (left click attacked; far targets acted instantly). Two model layers landed; the viewer stayed a
-projection. Details in [`mechanics/world/containers.md`](../../mechanics/world/containers.md) and
-[`mechanics/interface/interaction.md`](../../mechanics/interface/interaction.md) — the decisions that needed recording here:
+projection. Details in [`mechanics/world/containers.md`](../../../../packages/engine-docs/mechanics/world/containers.md) and
+[`mechanics/interface/interaction.md`](../../../../packages/engine-docs/mechanics/interface/interaction.md) — the decisions that needed recording here:
 
 - **Ground "items" are ARE CONTAINER blocks, not ITEM blocks** (`AREImporter.cpp:790`: ITEM rows
   are container _contents_; piles are `IE_CONTAINER_PILE` containers, `TileMap.h:16`). So ARE
@@ -1093,7 +1093,7 @@ projection. Details in [`mechanics/world/containers.md`](../../mechanics/world/c
 ## 2026-11-08 — stat-mods wiring: recompute-every-tick law goes live, conditional NOT_APPLIED tombstone
 
 Task: make the effect queue actually move stats (spec
-[`mechanics/characters/stat-modifiers.md`](../../mechanics/characters/stat-modifiers.md) is the law; cites there, not
+[`mechanics/characters/stat-modifiers.md`](../../../../packages/engine-docs/mechanics/characters/stat-modifiers.md) is the law; cites there, not
 re-dug here). Four wiring points: `map.js updateEffects` runs the
 `resetStats → fxqueue.refresh → endPass` bracket per actor per tick
 (Map.cpp:1602–1609 → Actor.cpp:2890–2894), `area-boot.js` seeds
@@ -1296,7 +1296,7 @@ With the avatar table law in place, Shadow Thieves (`CHMB1`), duergars
 their avatar rows carry `USE_PALETTE = "0"`, and `SetupColors`
 (`CharAnimations.cpp:496–553`) then **replaces** the embedded BAM palette with
 `SetupPaperdollColours(Colors, type)` (`:551`, full law in
-[`mechanics/presentation/avatar-selection.md`](../../mechanics/presentation/avatar-selection.md)). Those embedded
+[`mechanics/presentation/avatar-selection.md`](../../../../packages/engine-docs/mechanics/presentation/avatar-selection.md)). Those embedded
 palettes are dummy gradient bytes by design — decoding with them is the
 rainbow. Decisions:
 
@@ -1355,7 +1355,7 @@ GemRB vendors it as `unhardcoded/`. Decisions:
   (type 4), LR (2), LR3 (5), TWENTYTWO (6) and CODE_MIRROR (0) — with the
   table-load path (`LoadTable` + `stances`/`bloodclr` merges) and the
   AnimID floor-scan (`CharAnimations.cpp:615–641`). Full law tables in
-  [`mechanics/presentation/avatar-selection.md`](../../mechanics/presentation/avatar-selection.md). Deviations, each
+  [`mechanics/presentation/avatar-selection.md`](../../../../packages/engine-docs/mechanics/presentation/avatar-selection.md). Deviations, each
   commented in `packages/core/src/avatars.js`: weapon-dependent stances need
   CRE equipment parsing (deferred) → `null` → host structural fallback keeps
   the creature visible where GemRB would draw nothing; CODE_MIRROR's
@@ -1377,7 +1377,7 @@ disappear. GemRB answers: **it never undoes anything.** Every map tick
 `Actor::RefreshEffects` resets `Modified = BaseStats` and re-applies all live
 effects from scratch (`ResetStats` `Actor.cpp:2669–2699` + `ApplyAllEffects`
 `:2767`), so `Modified` is always `Base + Σ(live contributions)` and expiry is
-just "not re-applied anymore". Law in [`mechanics/characters/stat-modifiers.md`](../../mechanics/characters/stat-modifiers.md).
+just "not re-applied anymore". Law in [`mechanics/characters/stat-modifiers.md`](../../../../packages/engine-docs/mechanics/characters/stat-modifiers.md).
 Decisions:
 
 - **Port the reset pass into `map.updateEffects`, keep `EffectQueue` as-is.**
@@ -1423,7 +1423,7 @@ to a blank default at Speed 20 (`:78–92`, `Projectile.h:232`). `Scriptable::Sp
 **always** spawns a projectile at cast end (`Scriptable.cpp:834–859`) — even
 `ProjectileAnimation 0` flies the invisible default — and the effect block
 lands at impact via `Payload`/`ProcessEffects` (`Projectile.cpp:411–517`).
-Law + layout in [`mechanics/magic/projectiles.md`](../../mechanics/magic/projectiles.md). Decisions:
+Law + layout in [`mechanics/magic/projectiles.md`](../../../../packages/engine-docs/mechanics/magic/projectiles.md). Decisions:
 
 - **`pro.js` lives in core, the server + runtime in sim.** Decode is
   platform-free (mirrors PROImporter field order incl. its two `seek(172)`
@@ -1455,7 +1455,7 @@ delayed/persistent effect (a documented stub). Now the fx store itself is a
 port: `EffectQueue` class with GemRB's five static timing tables, the
 `ApplyEffect` state machine (first-apply duration prep, delayed onset →
 triggered mode, expiry → JUST_EXPIRED tombstone, result bookkeeping), and
-`Cleanup`. Full law + cites in [`mechanics/magic/effects.md`](../../mechanics/magic/effects.md) §2.
+`Cleanup`. Full law + cites in [`mechanics/magic/effects.md`](../../../../packages/engine-docs/mechanics/magic/effects.md) §2.
 Decisions:
 
 - **Handlers are injected, not imported.** `EffectQueue(handlers, owner)`
@@ -1486,7 +1486,7 @@ Decisions:
 
 "Actors use sprites of other creatures, walk-cycle while standing" was three
 separate things, dug and fixed in one session (full law + cites in
-[`mechanics/presentation/animation-stances.md`](../../mechanics/presentation/animation-stances.md)):
+[`mechanics/presentation/animation-stances.md`](../../../../packages/engine-docs/mechanics/presentation/animation-stances.md)):
 
 1. **Core format bug (fixed in `packages/core`):** BAM V1 cycle `firstFrame`
    indexes the FLT, not the frame array (`BAMImporter.cpp:233–247` CacheFLT;
@@ -1591,7 +1591,7 @@ kept costing fresh greps of `_refs_/gemrb-master`. New AGENTS.md rule 10:
 anything dug out of the checkout is documented in-session with `File.cpp`
 cites — mechanics → `specs/`, porting choices → this file — so future work
 cites the docs instead of re-reading C++. First product:
-[`mechanics/presentation/draw-order.md`](../../mechanics/presentation/draw-order.md) (full `Map::DrawMap`
+[`mechanics/presentation/draw-order.md`](../../../../packages/engine-docs/mechanics/presentation/draw-order.md) (full `Map::DrawMap`
 layer stack incl. its verbatim strategy comment at `Map.cpp:941–950`).
 Measured ground truth that corrected assumptions: depth key is the actor's
 **feet row `Pos.y`** (`Map.cpp:88–92`), not the searchmap cell row; overhead
@@ -2501,7 +2501,7 @@ limb cited) plus `disarmMount`, which wraps the already-ported
 springs the trap inside `tryDisarm`, no handler-side spring).
 `main.js` `orderDoor("disarm")` now queues
 `{ name: "removetraps", object: { fields: [door.globalId] } }` instead of
-calling `tryDisarm` itself. Law + deviations: [`mechanics/world/doors.md`](../../mechanics/world/doors.md)
+calling `tryDisarm` itself. Law + deviations: [`mechanics/world/doors.md`](../../../../packages/engine-docs/mechanics/world/doors.md)
 §12; the container menu seam stays a direct host call (scope).
 
 Deviations recorded in §12: **ST_PROXIMITY unported** — InfoPoint trap
@@ -2835,7 +2835,7 @@ its actors. Tick one bypasses the phase check
 (`Scriptable.cpp:187–193`, `Map.h:282)). The AR0602 demo test verifies
 the original startup flag writes under these rules. The response
 scheduler and its cutscene actions are tracked separately in the
-[BCS spec](../../mechanics/scripting/bcs-interpreter.md#16-compiled-variable-scopes).
+[BCS spec](../../../../packages/engine-docs/mechanics/scripting/bcs-interpreter.md#16-compiled-variable-scopes).
 
 ## 2026-11-10 — round 82: Ilyich encounter and the keyed exit
 
@@ -4368,7 +4368,7 @@ tests hardened against tick-timing races.
 
 ## 2026-11-12 — BG2 gameplay mechanics reference
 
-Add the [gameplay mechanics index](../../mechanics/index.md) as the entry point
+Add the [gameplay mechanics index](../../../../packages/engine-docs/mechanics/index.md) as the entry point
 for player-facing rules. Keep detailed laws and test vectors in the existing
 specs. The new pages distinguish the GemRB behavior, the current JavaScript
 paths, and features exercised only through the demo or synthetic inputs.
@@ -4384,8 +4384,8 @@ donation gaps with their source locations in the gameplay pages.
 
 ## 2026-11-12 — Gameplay audit and first HUD behavior pass
 
-Extend the gameplay reference with [worked examples](../../mechanics/verification/worked-examples.md)
-and an [audit checklist](../../mechanics/verification/checklist.md).
+Extend the gameplay reference with [worked examples](../../../../packages/engine-docs/mechanics/verification/worked-examples.md)
+and an [audit checklist](../../../../packages/engine-docs/mechanics/verification/checklist.md).
 The checklist records both the oracle rule and the observed result
 at a specific revision. It includes the opening quest trace,
 fixed-roll combat, effect clocks, merchant pricing, and saved state.
@@ -7525,7 +7525,7 @@ targeting action and every `GetAllActorsInRadius` consumer depends on.
 
 Ported `Matching.cpp` and `Matching.h` into the platform-independent engine,
 using the existing `Targets`, geometry, `Actor.validTarget` and effect queue.
-The [script object matching spec](../../mechanics/scripting/object-selectors.md) records the
+The [script object matching spec](../../../../packages/engine-docs/mechanics/scripting/object-selectors.md) records the
 upstream order for local and global lookups, IDS qualification, rectangle and
 visibility checks, filter dispatch, stored action targets and ranked selectors.
 
@@ -7553,7 +7553,7 @@ visibility checks, filter dispatch, stored action targets and ranked selectors.
 Ported `ParseBCS.cpp` against the engine's existing `DataStream` and wired
 its compiled selector records directly into the `Matching` API. The reader
 takes per-game layout and opcode metadata and keeps resource caching at the
-caller. The [BCS interpreter spec](../../mechanics/scripting/bcs-interpreter.md) records selector
+caller. The [BCS interpreter spec](../../../../packages/engine-docs/mechanics/scripting/bcs-interpreter.md) records selector
 layouts, trigger and action metadata, and the limits on malformed input.
 
 - Preserved single-separator object decoding, IWD2's trailing IDS fields
@@ -7578,7 +7578,7 @@ cutscene evaluation and action dispatch in `GameScript.cpp:1859–2316`.
 `GameScript` holds per-slot update state, while `ScriptRuntime` holds the
 game's shared opcode dispatch and random value. Callers supply opcode
 handlers, text generation and game-control services. The
-[BCS interpreter spec](../../mechanics/scripting/bcs-interpreter.md) records the execution rules.
+[BCS interpreter spec](../../../../packages/engine-docs/mechanics/scripting/bcs-interpreter.md) records the execution rules.
 
 - Ported `AddAction`, `AddActionInFront` and `ProcessActions` against the
   same dispatcher. `ClearActions` preserves the queue suffix beginning
@@ -7598,7 +7598,7 @@ handlers, text generation and game-control services. The
 Ported `Scriptable::SetScript`, `Update`, `TickScripting` and `ExecuteScript`
 against the existing script runner and action queue
 (`Scriptable.cpp:120–138,161–369`). The
-[tick-loop spec](../../mechanics/runtime/tick-loop.md#5-scriptable-update-and-scheduling)
+[tick-loop spec](../../../../packages/engine-docs/mechanics/runtime/tick-loop.md#5-scriptable-update-and-scheduling)
 records update order, stagger phase, the four fog probes, and the gates
 that run before slot evaluation.
 
@@ -7617,7 +7617,7 @@ Ported the IDS setup and `script.2da` configuration
 (`GameScript.cpp:1284–1801`). The initialized runtime shares opcode flags
 with the compiled reader, binds object filters and identifier predicates
 to the matcher, and exposes saved-trigger metadata to Scriptable. The
-[BCS spec](../../mechanics/scripting/bcs-interpreter.md#opcode-table-initialization) records
+[BCS spec](../../../../packages/engine-docs/mechanics/scripting/bcs-interpreter.md#opcode-table-initialization) records
 scan direction, alias handling, override precedence and metadata tables.
 
 - Reused the core IDS parser and added the ordered `AddSymbol` operation
@@ -7637,7 +7637,7 @@ scan direction, alias handling, override precedence and metadata tables.
 
 Ported the scoped variable helpers and registered variable comparisons,
 writes, copies, increments, Switch and global and local timer handlers.
-The [BCS scope spec](../../mechanics/scripting/bcs-interpreter.md#16-compiled-variable-scopes)
+The [BCS scope spec](../../../../packages/engine-docs/mechanics/scripting/bcs-interpreter.md#16-compiled-variable-scopes)
 records packed operands, store selection, signed and unsigned comparisons,
 and timer boundary behavior.
 
@@ -7657,7 +7657,7 @@ and timer boundary behavior.
 
 Ported `ParseText.cpp` to produce the structural action and trigger
 records and connected it to the initialized runtime's text entry points.
-The [BCS spec](../../mechanics/scripting/bcs-interpreter.md#text-action-and-trigger-compilation)
+The [BCS spec](../../../../packages/engine-docs/mechanics/scripting/bcs-interpreter.md#text-action-and-trigger-compilation)
 records opcode precedence, typed operands, nested selectors, merged
 strings and direct actions.
 
@@ -7684,7 +7684,7 @@ conditions and empty transition conditions
 - Ported the complete `Dialog` data model and state selection. The first
   passing state uses trigger order. Random entry starts at a random file
   index and wraps in file order (`Dialog.cpp:17–53`, `Dialog.h:36–70`).
-- The [dialog spec](../../mechanics/scripting/dialog.md#2-runtime-objects) records scanner quirks
+- The [dialog spec](../../../../packages/engine-docs/mechanics/scripting/dialog.md#2-runtime-objects) records scanner quirks
   and condition presence rules. Tests cover both format versions and
   import an original AJANTI transition before running its compiled action.
   Conversation lifecycle remains in the DialogHandler work.
@@ -7696,7 +7696,7 @@ queues, journal routing, external redirects, and teardown
 (`DialogHandler.cpp:24–517`). The handler uses the structural Dialog model
 and script runtime. It emits string references and options to the host
 and uses injected game-control and area services. The
-[dialog spec](../../mechanics/scripting/dialog.md#5-executing-a-transition-dialogchoosetransition-dialoghandlercpp259)
+[dialog spec](../../../../packages/engine-docs/mechanics/scripting/dialog.md#5-executing-a-transition-dialogchoosetransition-dialoghandlercpp259)
 records the lifecycle details.
 
 - Preserved the recheck of conditional textless Continue, the explicit
@@ -7714,7 +7714,7 @@ records the lifecycle details.
 Registered the dialogue-start action family, including player-initiated
 direct targets, and routed it through the structural dialogue handler
 (`GSUtils.cpp:1044–1073,1109–1361`). The
-[dialog spec](../../mechanics/scripting/dialog.md#3-starting-a-dialog-begindialog-action--initdialog-dialoghandlercpp51)
+[dialog spec](../../../../packages/engine-docs/mechanics/scripting/dialog.md#3-starting-a-dialog-begindialog-action--initdialog-dialoghandlercpp51)
 records range, swap, reference and busy-target rules.
 
 - Ported the dialogue-facing movement branches through the existing
@@ -7733,7 +7733,7 @@ records range, swap, reference and busy-target rules.
 
 Ported the Game journal methods into a runtime-owned Journal until the
 structural Game class lands. Dialogue transitions and registered journal
-actions use the same instance. The [journal spec](../../mechanics/scripting/journal.md) records
+actions use the same instance. The [journal spec](../../../../packages/engine-docs/mechanics/scripting/journal.md) records
 duplicate handling, section moves, group deletion and feedback
 (`Game.cpp:1009–1127`, `Actions.cpp:3853–3869`).
 
@@ -7750,7 +7750,7 @@ Ported loaded-area ordering, current-area state, party and NPC lookups,
 actor and scriptable IDs, and area dialogue lookup. Script matching,
 scoped variables and dialogue can now use the same structural Game and
 AreaMap. The runtime reuses the game's journal. The
-[lookup spec](../../mechanics/world/area-lookup.md) records lookup order, dead party
+[lookup spec](../../../../packages/engine-docs/mechanics/world/area-lookup.md) records lookup order, dead party
 slots and the injected area services.
 
 - Headless coverage runs registered journal, variable and dialogue actions
@@ -8040,7 +8040,7 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
 - Ported the time-stop owner, immunity, and expiry queries
   (`Game.cpp:2137–2152,2431–2440`). The area pass clears the expired owner
   (`Map.cpp:480–483`) and remains a follow-up with actor queues and `CanFree`.
-  The browser still runs the legacy sim. See [the tick spec](../../mechanics/runtime/tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671).
+  The browser still runs the legacy sim. See [the tick spec](../../../../packages/engine-docs/mechanics/runtime/tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671).
 - Nine headless tests cover ordering, live map iteration, music, eviction,
   timed events, party end conditions and time stop.
 
@@ -8061,7 +8061,7 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
   `GetHour`, matching `Interface.h:115` and `includes/globals.h:158`.
 - Eight headless tests pin area sequencing, queue membership, time stop,
   movement gates, region dispatch and eviction. The browser continues to
-  use the legacy sim. See [the tick spec](../../mechanics/runtime/tick-loop.md#map-script-pass).
+  use the legacy sim. See [the tick spec](../../../../packages/engine-docs/mechanics/runtime/tick-loop.md#map-script-pass).
 
 ## 2026-11-14 — round 363: direct InfoPoint and polygon behavior (waves 2, 5 and 6)
 

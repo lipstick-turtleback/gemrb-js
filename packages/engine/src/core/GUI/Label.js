@@ -4,20 +4,20 @@
 // Purpose: Label implementation for game controls and interface behavior.
 // Readiness: 100% (verified)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { BitOp, GFFlags } from "../globals.js";
-import { Color } from "../RGBAColor.js";
-import { Control, ControlType } from "./Control.js";
-import { labelFeature } from "./GUIScriptInterface.js";
 import {
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_MIDDLE,
 	IE_FONT_NO_CALC,
 	IE_FONT_SINGLE_LINE,
 	PrintColors,
-} from "./TextSystem/Font.js";
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { Control, ControlType } from "./Control.js";
+import { labelFeature } from "./GUIScriptInterface.js";
 import { ViewFlags } from "./View.js";
 
 /** LabelFlags (Label.h). */

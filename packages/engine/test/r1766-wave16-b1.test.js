@@ -5,26 +5,25 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
-import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { CFGCache, Verbal } from "../src/core/Scriptable/Actor.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	CacheFileStream,
 	cacheByteCount,
 	cacheDirectory,
 	openCacheFile,
-} from "../src/core/Streams/FileCache.js";
+} from "@gemrb-js/formats/core/Streams/FileCache.js";
+import { importItem } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
+import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
+import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
+import { CFGCache, Verbal } from "../src/core/Scriptable/Actor.js";
 import { Actor, bg2TimeStruct, DSF, IE, Point } from "../src/index.js";
-import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
 
 function captureLog(fn) {
 	const lines = [];

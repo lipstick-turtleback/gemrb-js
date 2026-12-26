@@ -10,9 +10,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { isAcmSound } from "@gemrb-js/formats/plugins/ACMReader/ACMReader.js";
+import { isOggSound, oggSoundInfo } from "@gemrb-js/formats/plugins/OGGReader/OGGReader.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { soundDurationMs } from "../src/boot.js";
-import { isAcmSound } from "../src/plugins/ACMReader/ACMReader.js";
-import { isOggSound, oggSoundInfo } from "../src/plugins/OGGReader/OGGReader.js";
 
 const ACM_SIGNATURE = 0x01032897;
 const bytesOf = (...values) => new Uint8Array(values);
@@ -132,17 +133,15 @@ test("soundDurationMs: an unclaimed container stays 0 (no reader accepts it)", (
 });
 
 const EE_ENABLED = process.env.GRB_TEST_EE === "1";
-const EE_GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const EE_GAME = gameFolder("Baldur's Gate II Enhanced Edition");
 
 test("BG2:EE AM0604/AM0604B are Ogg bytes in .wav resources and report real lengths", {
 	skip: EE_ENABLED ? false : "set GRB_TEST_EE=1 to use local BG2:EE data",
 }, async () => {
 	const { createGameSources } = await import("../src/core/Resources/game-sources.js");
-	const { extToType } = await import("../src/core/Resources/resource-types.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { extToType } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const filesystem = new NodeFilesystem(EE_GAME);
 	const { scheduler } = await createGameSources(
 		filesystem,

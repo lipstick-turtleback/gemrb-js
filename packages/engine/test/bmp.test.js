@@ -2,11 +2,13 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { UnsupportedFormatError } from "../src/core/errors.js";
-import { decodeBmp } from "../src/plugins/BMPImporter/BMPImporter.js";
+import { UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import { decodeBmp } from "@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js";
 
 function load(name) {
-	return readFileSync(new URL(`./fixtures/gemrb-demo/override/${name}`, import.meta.url));
+	return readFileSync(
+		new URL(`../../formats/test/fixtures/gemrb-demo/override/${name}`, import.meta.url),
+	);
 }
 
 test("decodes an 8-bit area lightmap BMP (AR0100LM.BMP)", () => {
@@ -74,8 +76,8 @@ test("rejects junk and unsupported headers", () => {
 // --- BMPImporter as an ImageMgr (BMPImporter.cpp:22–262) ---
 
 test("BMPImporter: a 4-bit image is 8-bit after Import; GetPalette wraps i % NumColors, opaque", async () => {
-	const { BMPImporter } = await import("../src/plugins/BMPImporter/BMPImporter.js");
-	const { Palette } = await import("../src/core/Palette.js");
+	const { BMPImporter } = await import("@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js");
+	const { Palette } = await import("@gemrb-js/formats/core/Palette.js");
 	const im = new BMPImporter();
 	assert.equal(im.import({ name: "ar0100ht.bmp", bytes: load("AR0100HT.BMP") }), true);
 	assert.equal(im.BitCount, 8, "Read4To8 (:198)");
@@ -98,7 +100,7 @@ test("BMPImporter: a 4-bit image is 8-bit after Import; GetPalette wraps i % Num
 });
 
 test("BMPImporter: a bad file imports false; a true-colour one has no palette (-1, untouched)", async () => {
-	const { BMPImporter } = await import("../src/plugins/BMPImporter/BMPImporter.js");
+	const { BMPImporter } = await import("@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js");
 	assert.equal(new BMPImporter().import({ name: "x", bytes: new Uint8Array([1, 2, 3]) }), false);
 	const im = new BMPImporter();
 	im.BitCount = 32;
@@ -106,7 +108,7 @@ test("BMPImporter: a bad file imports false; a true-colour one has no palette (-
 });
 
 test("GameData::GetPalette fills a 256-colour palette from the image (GameData.cpp:132–150)", async () => {
-	const { BMPImporter } = await import("../src/plugins/BMPImporter/BMPImporter.js");
+	const { BMPImporter } = await import("@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js");
 	const { GameData } = await import("../src/core/GameData.js");
 	let opened = 0;
 	const gd = new GameData({

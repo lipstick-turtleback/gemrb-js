@@ -18,10 +18,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { buildTlk } from "@gemrb-js/formats/testing/fixtures";
 import { bootEngine } from "../src/boot.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { buildTlk } from "./helpers/fixtures.js";
 
 const SRC = new URL("../src/", import.meta.url).pathname;
 const read = (rel) => readFileSync(join(SRC, rel), "utf8");
@@ -120,7 +119,7 @@ test("no binding body reads a gs.<name> the facade does not carry", async () => 
 	const readNames = new Set([...code.matchAll(/\bgs\.([A-Za-z_$][\w$]*)/g)].map((m) => m[1]));
 	assert.ok(readNames.size > 20, `the census sees the module's gs reads (${readNames.size})`);
 	// `gs.lifecycle`-style internal helpers are not facade names; the exclusion list is explicit.
-	// `_actionButtons` is the module's own memo written onto the facade (GUIScript.js:1497/1512),
+	// `_actionButtons` is the module's own memo written onto the facade (GUIScript.js:1501/1512),
 	// and `game`/`gameData`/`log` are the module's internal reach.
 	const INTERNAL = new Set(["game", "gameData", "log", "_actionButtons"]);
 	const missing = [...readNames].filter((n) => !INTERNAL.has(n) && facade[n] === undefined);

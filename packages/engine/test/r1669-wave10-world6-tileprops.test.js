@@ -9,10 +9,10 @@
 // the loader packs once (makeTileProps), and every reader goes through the packed API.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { SearchmapPoint, Size } from "@gemrb-js/formats/core/Region.js";
 import { PF } from "../src/core/PathFinder.js";
 import { FindPathRequest } from "../src/core/PathFinderRequest.js";
 import { calculateQueuedPath, createPathFinderWorker } from "../src/core/PathFinderWorker.js";
-import { SearchmapPoint, Size } from "../src/core/Region.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import { TileMap } from "../src/core/TileMap.js";
 import { TileProperty, TileProps } from "../src/core/TileProps.js";

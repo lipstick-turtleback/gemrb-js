@@ -4,14 +4,14 @@
 // Purpose: ParseBCS implementation for game script evaluation and dispatch.
 // Readiness: 100% (verified)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // GemRB core/GameScript/ParseBCS.cpp, with the stream portion of CacheScript
 // (GameScript.cpp:1830–1847). Callers supply the stream and handle caching.
 
-import { strtounsigned } from "../globals.js";
-import { Point, Region } from "../Region.js";
+import { strtounsigned } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { makeAction, makeObject, makeTrigger, objectIsNull } from "./GameScript.js";
 import {
 	ACF_MISSING_OBJECT,

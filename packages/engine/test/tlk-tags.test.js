@@ -3,9 +3,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { TLKImporter } from "@gemrb-js/formats/plugins/TLKImporter/TLKImporter.js";
 import { Table } from "../src/core/Table.js";
-import { IE } from "../src/includes/ie_stats.js";
-import { TLKImporter } from "../src/plugins/TLKImporter/TLKImporter.js";
 
 const strings = new Map([
 	[1, { text: "first", flags: 1 }],

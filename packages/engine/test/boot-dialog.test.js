@@ -1,17 +1,19 @@
-// Boot dialog pins (docs/engine/mechanics/runtime/boot-order.md "dialog / interaction"): the ported
+// Boot dialog pins (packages/engine-docs/mechanics/runtime/boot-order.md "dialog / interaction"): the ported
 // DialogHandler + DLGImporter driven through the Interface.cpp:1915–1955 pump on
 // the real demo disc — Imoen's authored tree opens, options filter by trigger,
 // replies/journal/transitions execute, and the conversation ends cleanly.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { composeAreaView } from "@grb/engine";
+import { composeAreaView } from "@gemrb-js/engine";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../src/core/GUI/GameControlDefs.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Region } from "../src/core/Region.js";
 import { GetContinueWindow } from "../src/GUIScripts/GUIWORLD.js";
 
 /** The authored GUIW 9 continue/end window (GUIWORLD.py OpenDialogButton) needs
@@ -35,11 +37,11 @@ function fakeWindowStack() {
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";
-const GAME = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+const GAME = gameFolder("bg2-demo/game/");
 
 async function bootDialogArena() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	let clock = 0;
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),

@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { formatName } from "../src/core/DisplayMessage.js";
 import { INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { getGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { TextArea, TextAreaFlags } from "../src/core/GUI/TextArea.js";
 import { TextEdit } from "../src/core/GUI/TextEdit.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
-import { BitOp } from "../src/core/globals.js";
-import { Point, Region } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
 
 const makeFont = () => {
 	const font = new Font(null, 10, 8);

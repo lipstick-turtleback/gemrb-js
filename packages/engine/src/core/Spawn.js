@@ -4,10 +4,10 @@
 // Purpose: Area spawn records and authored creature groups.
 // Readiness: 99% (partial)
 // Priority: wave 5
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { Point } from "./Region.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 
 /** Map.h:50–53. */
 export const SPF = Object.freeze({ NOSPAWN: 1, ONCE: 2, WAIT: 4, BGT: 8 });

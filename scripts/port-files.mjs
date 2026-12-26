@@ -4,10 +4,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadManifest } from "./manifest-io.mjs";
+import { insidePort, portFile } from "./port-roots.mjs";
 import { comparable } from "./table-compare.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const engine = "packages/engine/src";
 const report = join(root, "docs/engine/port-files.md");
 const manifest = loadManifest();
 const upstream = `https://github.com/gemrb/gemrb/blob/${manifest.reference.commit}/gemrb`;
@@ -97,7 +97,7 @@ for (const [source, file] of Object.entries(manifest.files)) {
 	statusCounts.set(file.status, (statusCounts.get(file.status) ?? 0) + 1);
 	// A .cpp and its .h share one .js counterpart: JS has no separate
 	// declaration files, so both ledger entries point at the same module.
-	const mirror = `${engine}/${source.replace(/\.(cpp|h)$/u, "")}.js`;
+	const mirror = portFile(`${source.replace(/\.(cpp|h)$/u, "")}.js`);
 	const path = join(root, mirror);
 	const url = `${upstream}/${source}`;
 	const percent = file.portPercent;
@@ -208,7 +208,7 @@ for (const [target, records] of targets) {
 		: records.every(({ file }) => file.kind === "seam" || file.kind === "replaced")
 			? claims
 			: movedTarget
-				? `moved to ${movedTarget.replace(`${engine}/`, "")}`
+				? `moved to ${insidePort(movedTarget)}`
 				: `no body (ledger claims ${claims})`;
 	const metadata = [
 		start,
@@ -216,7 +216,7 @@ for (const [target, records] of targets) {
 		`// Purpose: ${summarize(splitTargets[target]?.purpose ?? purposeFor(first.source, first.file), 120)}`,
 		`// Readiness: ${readinessLine}`,
 		`// Priority: ${[...new Set(records.map(({ file }) => `wave ${file.wave}`))].join(", ")}${alternate}`,
-		"// Ledger: port-manifest.json · docs/engine/port-files.md",
+		"// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md",
 		end,
 	].join("\n");
 	const license = /^((?:#![^\n]*\n)?\/\/ SPDX-License-Identifier:[^\n]*\n)/u.exec(body);
@@ -230,7 +230,7 @@ for (const [target, records] of targets) {
 }
 
 const lines = [
-	"<!-- Generated from port-manifest.json by npm run port:files. -->",
+	"<!-- Generated from docs/engine/ledger/port-manifest.json by npm run port:files. -->",
 	"",
 	"# GemRB file index",
 	"",

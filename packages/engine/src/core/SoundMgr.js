@@ -4,7 +4,7 @@
 // Purpose: SoundMgr implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/SoundMgr.h + SoundMgr.cpp (round 381, wave 8).
@@ -13,8 +13,8 @@
 // sample accessors are abstract; GetLengthMs derives the duration from the
 // sample count, channel count and sample rate with integer division.
 
-import { Resource } from "./Resource.js";
-import { TypeID } from "./TypeID.js";
+import { Resource } from "@gemrb-js/formats/core/Resource.js";
+import { TypeID } from "@gemrb-js/formats/core/TypeID.js";
 
 /** SoundMgr (SoundMgr.h:15–53). */
 export class SoundMgr extends Resource {

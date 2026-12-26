@@ -4,7 +4,7 @@
 // Purpose: AreaAnimation implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 6
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/AreaAnimation.h + AreaAnimation.cpp
@@ -22,12 +22,12 @@
 // (corrected r1640, wave-7 W7-13; wave-17 S2-07 appended port line numbers here and
 // read them back as oracle lines, corrected in wave-18 S2-01).
 
-import { AnimationFlags } from "./Animation.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { bg2TimeStruct, schedule } from "./Core.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { Point, Region } from "./Region.js";
-import { BlitFlags } from "./Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
 
 /** ANI_PRI_BACKGROUND (AreaAnimation.h:18). */

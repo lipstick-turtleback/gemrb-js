@@ -7,26 +7,29 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_MIDDLE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { addLogWriter, toggleLogging } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { ColorGray } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { EventMgr, EventType, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { GameControl, TargetMode } from "../src/core/GUI/GameControl.js";
 import { getWindow } from "../src/core/GUI/GUIScriptInterface.js";
-import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "../src/core/GUI/TextSystem/Font.js";
 import { Tooltip } from "../src/core/GUI/Tooltip.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { WindowFlags } from "../src/core/GUI/Window.js";
 import { CursorFeedback, WindowManager } from "../src/core/GUI/WindowManager.js";
-import { BitOp } from "../src/core/globals.js";
 import {
 	cursorAt,
 	getCursorSprite,
 	loadGemRBFeatures,
 	loadSprites,
 } from "../src/core/Interface.js";
-import { addLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
-import { Point, Region, Size } from "../src/core/Region.js";
-import { ColorGray } from "../src/core/RGBAColor.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 import { bindPortraitWindow } from "../src/GUIScripts/PortraitWindow.js";
 import { IE_CURSOR } from "../src/includes/ie_cursors.js";
 

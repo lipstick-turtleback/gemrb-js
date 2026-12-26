@@ -4,14 +4,16 @@
 // inventory TextArea ("MsgSys", 1), the message TextArea ("MsgSys", 0) and only
 // then overhead text. The port jumped straight to a host sink, so `GetMessageLabel`
 // (Interface.cpp:3024–3027) and the textarea branch had no caller at all.
+
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
-import { bootEngine, GUIColors, getDisplayMessage, viewAddAlias } from "@grb/engine";
+import { bootEngine, GUIColors, getDisplayMessage, viewAddAlias } from "@gemrb-js/engine";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { DisplayMessage, format } from "../src/core/DisplayMessage.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Color, ColorBlack } from "../src/core/RGBAColor.js";
 
 const ORANGE = new Color(0xff, 0x80, 0x00, 0xff);
 
@@ -121,11 +123,9 @@ for (const [edition, install, env] of [
 	test(`BG2 ${edition} boot wires the MsgSys label/textarea seams for DisplayString`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async () => {
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const gamePath = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const gamePath = gameFolder(`${install}/`);
 		const quiet = {
 			warning() {},
 			debug() {},

@@ -555,7 +555,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   selling (GUIScript.cpp:7563–7566); GetRealPrice shifts the markup ±5 for
   FEAT_MERCANTILE_BACKGROUND (GUISTORE.py:1760–1764).
 - **Prevention:** snapshot gold/stock/slots BEFORE the action and derive quotes from
-  the price law; probe in grb-tmp first when an assert fails unexpectedly (the engine
+  the price law; probe in `_tmp_/` first when an assert fails unexpectedly (the engine
   is usually right); when auditing coverage, grep cite comments and property shapes,
   then verify with a runtime probe; after behavior is pinned on real data, do a
   line-level diff of the ported function against upstream for guard clauses and log
@@ -1298,7 +1298,7 @@ repo before the round ends.
 original binary on period hardware in front of someone who remembers the game — and that tier is
 expiring faster than the C++. A question deferred is not waiting for a cheaper moment; it is
 drifting towards unanswerable. See "The oracle is a depleting asset" in
-[`reference-sources.md`](../reference-sources.md), and capture the observed value, not just the
+[`reference-sources.md`](../../../packages/engine-docs/reference-sources.md), and capture the observed value, not just the
 formula derived from it.
 
 ## Lesson 52 — an undefined constant is the quietest bug this port has (r2239–r2240)
@@ -1351,7 +1351,7 @@ failing, i.e. exactly when you least need a Gigabyte of diff.
 
 - Compare **scalars or identity of a named field** (`assert.equal(bar.superView, area.scrollview)`),
   never a whole engine object. A pin that needs "the same object" wants `===` on one field.
-- `scripts/test-assert-bounds.mjs` (loaded by `npm test`) bounds such messages: a failure involving a
+- `packages/test-kit/src/assert-bounds.js` (loaded by `npm test`) bounds such messages: a failure involving a
   class instance reports ≤ ~1.4 KB of strings, with the class name and the first level of fields, and
   never attaches the live operands.
 - The same rule applies to **debug logging**: `Log(\`${view}\`)` on an engine object is the same bomb
@@ -1546,7 +1546,7 @@ test name (`… is not narrowed to 32 bits`) so a reader cannot mistake it for a
 patch lands that name and that assertion change together. Before closing a "documented divergence"
 row, grep for the patch shape in the code (`Math.imul`, `>>> 0`, `Math.fround`).
 
-**Check.** `docs/tests/runtime/clocks.test.js` now pins 46 and 0; both fixes are mutant-proven (the
+**Check.** `packages/engine-docs/test/runtime/clocks.test.js` now pins 46 and 0; both fixes are mutant-proven (the
 Number product fails only the `Ticks2Ms` case, `realTime++` at the freeze site only the `RealTime`
 case). The remaining documented divergences (`PRST-2`, `PRST-4`, `PRST-6`, `CLK-4`) each say in the
 row why they are deliberate, not pending.
@@ -1558,7 +1558,7 @@ opened had at least one false sentence:
 
 - **It contradicts the code.** `containers.md` called polygon interaction "still to be wired" over a
   wired importer, area tick and polygon hit test; `fonts.md` deferred the tooltip and movie fonts that
-  `Interface.js:4184–4198` and `:4283` already build; `thieving.md` named `CanDisarmTrap` — a predicate
+  `Interface.js:4204–4218` and `:4283` already build; `thieving.md` named `CanDisarmTrap` — a predicate
   that exists **nowhere**, upstream or here.
 - **It contradicts itself, ten lines apart.** `doors.md` §10 called `SetNewOverlay`/`StatePolygon`
   backlog while §15 called them ported and pinned; `avatar-selection.md` said `walksnd.2da` is "not
@@ -1588,8 +1588,8 @@ mechanism's own noun (the `walksnd` case was one search).
 
 **Check.** Wave nine rewrote 25 pages and added eight chapter tests. The four closed rows
 (`FONT-TOOLTIP-1`, `AVATAR-WALKSOND-1`, `INTERACT-EDGE-1`, `TOHIT-DOC-1`) each carry the page, the
-code and the mutant. `docs/tests/index.test.js` now walks every index row's scope words against the
-page it links, through one curated thesaurus (`docs/tests/index-aliases.js`); it floors the
+code and the mutant. `packages/engine-docs/test/index.test.js` now walks every index row's scope words against the
+page it links, through one curated thesaurus (`packages/engine-docs/test/index-aliases.js`); it floors the
 population (at least 80 subsystem rows and 9 gameplay rows) instead of pinning an exact count, which
 is the first gate that reads a _description_ rather than a link and cannot pass on an empty index.
 
@@ -1720,8 +1720,8 @@ sentence plus a link. State the unit in the sentence ("49 of the 112 keys", neve
 different"), because the same census at another unit is a different claim. Where the owner is a test,
 assert the pair in one object so it cannot drift half-way —
 `assert.deepEqual(seen, { files: 3155, exact: 3152, padded: 3, creatureBif: 3154 })` in the
-census test `docs/tests/resources/cre-v1.test.js` — and a "0 of N" needs only its N
-(`docs/tests/resources/ids-symbols.max.test.js` asserts the 72 at `tables.length`).
+census test `packages/engine-docs/test/resources/cre-v1.test.js` — and a "0 of N" needs only its N
+(`packages/engine-docs/test/resources/ids-symbols.max.test.js` asserts the 72 at `tables.length`).
 
 **Check.** Measured 2026-12-14: 17 prose ratios on 15 lines of live non-plan pages (the log, the
 archive and the ledger excluded). Six of those were opened and re-measured: four are arithmetic

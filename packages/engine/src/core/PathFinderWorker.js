@@ -4,13 +4,13 @@
 // Purpose: Portable snapshot-based route calculation for workers.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Size } from "@gemrb-js/formats/core/Region.js";
 import { clearSearchMapFor, findPath, PF } from "./PathFinder.js";
-import { Size } from "./Region.js";
 import { OwningTileProps } from "./TileProps.js";
 
 /** PerformPathCalculation (PathFinderScheduler.cpp:788–819). */

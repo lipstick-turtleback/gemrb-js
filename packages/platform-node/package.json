@@ -1,15 +1,21 @@
 {
-	"name": "@grb/platform-node",
+	"name": "@gemrb-js/platform-node",
 	"version": "1.0.0",
 	"description": "Node.js host adapters for GemRB.js (filesystem, compression)",
 	"type": "module",
 	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project platform-node --only"
+	},
 	"exports": {
 		"./filesystem": "./src/filesystem.js",
 		"./compression": "./src/compression.js",
 		"./pathfinder-worker": "./src/pathfinder-worker.js"
 	},
 	"peerDependencies": {
-		"@grb/engine": "*"
+		"@gemrb-js/formats": "*"
+	},
+	"devDependencies": {
+		"@gemrb-js/test-kit": "*"
 	}
 }

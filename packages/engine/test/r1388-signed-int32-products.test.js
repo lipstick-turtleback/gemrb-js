@@ -6,10 +6,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { roll } from "@gemrb-js/formats/core/RNG.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { getHPPercent } from "../src/core/GameScript/GSUtils.js";
-import { roll } from "../src/core/RNG.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("r1388 Roll dice>100 average wraps int32 (Interface.cpp:2259)", () => {
 	// 0x40000000 * 8 = 0x200000000 -> int32 wrap = 0 -> /2 = 0 -> result = add = 5

@@ -4,20 +4,20 @@
 // Purpose: Tooltip implementation for game controls and interface behavior.
 // Readiness: 100% (verified)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point, Region, Size } from "../Region.js";
-import { Color, ColorBlack } from "../RGBAColor.js";
-import { BlitFlags } from "../Sprite2D.js";
 import {
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_LEFT,
 	IE_FONT_ALIGN_MIDDLE,
 	PrintColors,
-} from "./TextSystem/Font.js";
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 
 /** TooltipBackground (Tooltip.h:14–33) — the animated TOOLSCRL-style paper
  * behind tooltip text: one center piece unrolled between two curled ends. */

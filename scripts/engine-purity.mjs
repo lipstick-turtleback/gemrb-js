@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Engine purity guard (AGENTS.md rule 14, owner directive 2026-11-24): the ported engine
 // is universal JS that knows nothing about any particular host. It may be driven by a
-// browser today and a native Vulkan host tomorrow, so `packages/engine/src/**` must not
+// browser today and a native Vulkan host tomorrow, so neither it nor `packages/formats/src/**` may
 // reference DOM/browser globals or idioms — not in code, and not even in comments (write
 // "the host"). The replaceable boundaries are the platform contracts only: video/drawing,
 // audio, mouse + keyboard events, filesystem, time (docs/engine/platform-interface.md).
@@ -14,9 +14,9 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { PORT_ROOTS } from "./port-roots.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
-const ENGINE = join(ROOT, "packages", "engine", "src");
 
 /** Names that may never appear in engine code. */
 const FORBIDDEN = [
@@ -196,7 +196,9 @@ export function scanEngine(engineDir, rootDir) {
 }
 
 if (import.meta.main) {
-	const { problems, files } = scanEngine(ENGINE, ROOT);
+	const scans = PORT_ROOTS.map((folder) => scanEngine(join(ROOT, folder), ROOT));
+	const problems = scans.flatMap((scan) => scan.problems);
+	const files = scans.reduce((sum, scan) => sum + scan.files, 0);
 	for (const p of problems) {
 		console.log(
 			`${p.severity === "error" ? "ERROR" : "warn "} ${p.file}:${p.line}  [${p.why}]  ${p.text.slice(0, 140)}`,

@@ -4,9 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { AreaMap } from "../src/core/Map.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("SpawnsAlive: live spawned actor -> true; none -> false", () => {
 	const yes = { actors: [{ validTarget: () => true, Spawned: true }] };

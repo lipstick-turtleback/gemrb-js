@@ -14,17 +14,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { roll } from "@gemrb-js/formats/core/RNG.js";
+import { buildTlk } from "@gemrb-js/formats/testing/fixtures";
 import { bootEngine } from "../src/boot.js";
 import { setCurrentStore } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { roll } from "../src/core/RNG.js";
 import { Highlightable } from "../src/core/Scriptable/Highlightable.js";
 import { Store } from "../src/core/Store.js";
 import { Video } from "../src/core/Video/Video.js";
 import { WindowFlags, WindowManager } from "../src/index.js";
-import { buildTlk } from "./helpers/fixtures.js";
 
 const quiet = {
 	warning() {},

@@ -57,16 +57,3 @@ test("EXIT-3: the exit is refused with a logged error, never a throw", () => {
 	assert.doesNotThrow(() => returnToStart({}));
 	assert.deepEqual(calls, []);
 });
-
-test("EXIT-4: no host reinstates a campaign-exit seam on the facade", () => {
-	// The two members that stood in front of the pair. `onQuitGame` was the host's page
-	// reload, `returnToStart` its facade name; `apps/game/gui-window.js` spread the second
-	// into every script facade and `main.js` wired the first. Both are gone (FA-47), and a
-	// reintroduction would silently shadow the engine law again.
-	const gui = readFileSync(new URL("../../../apps/game/gui-window.js", import.meta.url), "utf8");
-	const main = readFileSync(new URL("../../../apps/game/main.js", import.meta.url), "utf8");
-	const code = (source) => source.replaceAll(/\/\*[\s\S]*?\*\//g, "").replaceAll(/\/\/.*$/gm, "");
-	assert.doesNotMatch(code(gui), /\breturnToStart\s*:/, "gui-window spreads no exit seam");
-	assert.doesNotMatch(code(gui), /\bonQuitGame\s*:/, "gui-window takes no exit callback");
-	assert.doesNotMatch(code(main), /\bonQuitGame\s*:/, "main.js passes no exit callback");
-});

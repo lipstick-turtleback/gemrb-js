@@ -30,11 +30,12 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { blockAt, logsIn, maskLiterals, maskSource } from "./check-catch-logs.mjs";
+import { PORT_ROOTS } from "./port-roots.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 
-/** Where refusals live: the engine owns `GEM_ERROR`. */
-export const SCAN_DIR = "packages/engine/src";
+/** Where refusals live: only the port knows `GEM_ERROR`. */
+export const SCAN_DIRS = PORT_ROOTS;
 
 /** Code that means "this call failed" for the whole engine. */
 export const REFUSAL = "GEM_ERROR";
@@ -147,7 +148,7 @@ export function sourceFiles(root = ROOT) {
 			else if (name.endsWith(".js")) out.push(path);
 		}
 	};
-	walk(join(root, SCAN_DIR));
+	for (const dir of SCAN_DIRS) walk(join(root, dir));
 	return out;
 }
 

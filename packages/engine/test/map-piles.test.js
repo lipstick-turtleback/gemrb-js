@@ -4,8 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { AreaMap } from "../src/core/Map.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { makeTileProps } from "./helpers/tileprops.js";
 
 test("ConsolidateContainers: sums slot counts of live containers", () => {
@@ -55,7 +55,7 @@ test("MoveVisibleGroundPiles merges explored piles, tops up stacks, regroups cop
 	const { GameData } = await import("../src/core/GameData.js");
 	const { PATH_MAP_FLAGS: F } = await import("../src/core/Searchmap.js");
 	const { TileMap } = await import("../src/core/TileMap.js");
-	const { Point } = await import("../src/core/Region.js");
+	const { Point } = await import("@gemrb-js/formats/core/Region.js");
 	const { IE_INV_ITEM } = await import("../src/core/Inventory.js");
 	const items = {
 		ARROW: { MaxStackAmount: 40, ItemType: 5 },

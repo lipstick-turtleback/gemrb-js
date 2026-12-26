@@ -50,7 +50,7 @@ test("ReadSoundChannelsTable maps the IWD aliases and the VOLUME column (Interfa
 test("IsConsoleWindowOpen needs the WIN_CON window to hold focus (Interface.cpp:4284–4289)", async () => {
 	const { WindowManager } = await import("../src/core/GUI/WindowManager.js");
 	const { registerScriptableWindow } = await import("../src/core/GUI/GUIScriptInterface.js");
-	const { Region } = await import("../src/core/Region.js");
+	const { Region } = await import("@gemrb-js/formats/core/Region.js");
 	assert.equal(isConsoleWindowOpen(), false, "no console window");
 	const manager = new WindowManager();
 	const consoleWin = manager.makeWindow(new Region(0, 0, 100, 20));

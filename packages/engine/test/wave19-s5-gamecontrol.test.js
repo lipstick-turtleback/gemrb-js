@@ -10,14 +10,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { DisplayMessage } from "../src/core/DisplayMessage.js";
 import { SpecialSpell } from "../src/core/GameData.js";
 import { GEM_KEY, GEM_MOD } from "../src/core/GUI/EventMgr.js";
 import { GameControl } from "../src/core/GUI/GameControl.js";
 import { ScreenFlags, TargetMode } from "../src/core/GUI/GameControlDefs.js";
 import { getDictionary, resetDictionaries, setDisplayMessage } from "../src/core/Interface.js";
-import { Point } from "../src/core/Region.js";
 import { IE_CURSOR } from "../src/includes/ie_cursors.js";
 
 /** A `this` good enough for updateCursor's Cast limb (GameControl.cpp:1467–1473). */

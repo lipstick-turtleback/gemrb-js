@@ -4,7 +4,7 @@
 // Purpose: Video implementation for video and raster services.
 // Readiness: 100% (ported)
 // Priority: wave 6
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of the buffer-management slice of GemRB core/Video/Video.h
@@ -29,15 +29,15 @@
 // branch and the colour-key palette hack (SDLVideo.cpp:456–476) are skipped: engine
 // sprites are decoded RGBA, never RLE or paletted.
 
-import { GEM_ERROR } from "../errors.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Plugin } from "../Plugin.js";
-import { Point, Region } from "../Region.js";
-import { Color } from "../RGBAColor.js";
-import { BlitFlags } from "../Sprite2D.js";
-import { TypeID } from "../TypeID.js";
-import { PixelFormat } from "./Pixels.js";
+import { GEM_ERROR } from "@gemrb-js/formats/core/errors.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Plugin } from "@gemrb-js/formats/core/Plugin.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { TypeID } from "@gemrb-js/formats/core/TypeID.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 
 const missingHostMethods = new Set();
 const gammaCurves = () => ({
@@ -148,18 +148,7 @@ export class VideoBuffer {
 	}
 }
 
-/**
- * VideoDriver (Video.h:206, assigned in Interface.cpp:1086) — the engine-wide video driver.
- * An ES live binding: importers read the current driver; the host installs it with
- * setVideoDriver once its platform driver exists (after boot).
- * @type {Video|null}
- */
-export let VideoDriver = null;
-
-/** Install the engine-wide video driver (Interface.cpp:1086). */
-export function setVideoDriver(video) {
-	VideoDriver = video;
-}
+export { setVideoDriver, VideoDriver } from "@gemrb-js/formats/core/Video/VideoDriver.js";
 
 /** BufferFormat (Video.h:61–68). */
 export const BufferFormat = Object.freeze({

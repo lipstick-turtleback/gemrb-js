@@ -46,7 +46,7 @@ test("the repository's own tree is clean and the walk is not vacuous", () => {
 	// assertion catches the floor being lowered instead.
 	assert.ok(files.length > 2000, `walked ${files.length} files`);
 	// The trees that are not this project's source stay out.
-	for (const skipped of ["_blobs_/", "grb-tmp/", "node_modules/"]) {
+	for (const skipped of ["_blobs_/", "_tmp_/", "grb-tmp/", "node_modules/"]) {
 		assert.equal(
 			files.some((file) => file.startsWith(skipped)),
 			false,
@@ -162,6 +162,31 @@ test("only .js and .mjs are in scope, and the skip trees stay out", () => {
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
+});
+
+test("a package with a license of its own has it in its files, and takes nothing under the GPL", () => {
+	const line = (id) => `// SPDX-License-Identifier: ${id}\n`;
+	const files = {
+		"packages/a/package.json": '{ "license": "MIT" }',
+		"packages/a/src/own.js": line("MIT"),
+		"packages/a/src/from/others.js": line("BSD-3-Clause"),
+		"packages/a/src/gemrb.js": `${LINE}\n`,
+		"packages/b/package.json": "{}",
+		"packages/b/own.js": line("MIT"),
+	};
+	const found = (more) => {
+		const root = fixture({ ...files, ...more });
+		try {
+			return scanHeaders(root, { floor: 0 })
+				.problems.map(({ file }) => file)
+				.sort();
+		} finally {
+			rmSync(root, { recursive: true, force: true });
+		}
+	};
+	const wrong = ["packages/a/src/gemrb.js", "packages/b/own.js"];
+	assert.deepEqual(found({ "packages/a/LICENSE": "MIT" }), wrong);
+	assert.deepEqual(found({}), ["packages/a", ...wrong]);
 });
 
 test("a broken walk is reported, never read as a clean tree", () => {

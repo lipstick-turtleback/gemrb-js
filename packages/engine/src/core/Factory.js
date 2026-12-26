@@ -4,7 +4,7 @@
 // Purpose: Factory implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Factory.h + Factory.cpp (round 377, wave 8).
@@ -15,7 +15,7 @@
 // FixedSizeString<8, strnicmp> operator==), and an empty ResRef short-circuits
 // to -1. GetFactoryObject is a bare index access (no bounds check upstream).
 
-import { FactoryObject } from "./FactoryObject.js";
+import { FactoryObject } from "@gemrb-js/formats/core/FactoryObject.js";
 
 /** ResRef::IsEmpty — the first character is the null terminator. */
 function isEmptyResRef(resRef) {

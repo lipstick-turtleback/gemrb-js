@@ -1,0 +1,29 @@
+{
+	"name": "@gemrb-js/game",
+	"version": "1.0.0",
+	"private": true,
+	"description": "The web page: plays Infinity Engine games from the player's own files",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"exports": {
+		"./serve-page": "./build/serve-page.mjs"
+	},
+	"scripts": {
+		"test": "gemrb-test --project game --only"
+	},
+	"dependencies": {
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/finer-pictures": "*",
+		"@gemrb-js/host": "*",
+		"@gemrb-js/platform-web": "*",
+		"@gemrb-js/scenarios": "*",
+		"@gemrb-js/screen-filters": "*",
+		"@gemrb-js/sdl": "*",
+		"preact": "^10.26.0"
+	},
+	"devDependencies": {
+		"@gemrb-js/platform-node": "*",
+		"@gemrb-js/test-kit": "*",
+		"esbuild": "^0.28.2"
+	}
+}

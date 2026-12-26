@@ -9,7 +9,7 @@
 
 export { makeTileProps } from "../../src/plugins/AREImporter/AREImporter.js";
 
-import { SearchmapPoint } from "../../src/core/Region.js";
+import { SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
 import { TileProperty } from "../../src/core/TileProps.js";
 
 /**

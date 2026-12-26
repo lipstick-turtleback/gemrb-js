@@ -19,7 +19,7 @@ checked in IESDP (`file_formats/ie_formats/pro_v1.htm`, 0x217–0x240) and NearI
 3. The extended flags (0x240) are read as GemRB's own. "Start scattered" + "repeat scattering" (0x54) then puts the clouds
    on the rim of the circle alone, and half of them, at random, have no picture (`APF_BOTH`).
 
-**Outcome.** Fixed as EXPLCUSTOM-1 ([how](../../mechanics/magic/projectiles.md#explosions-with-their-own-pictures)).
+**Outcome.** Fixed as EXPLCUSTOM-1 ([how](../../../../packages/engine-docs/mechanics/magic/projectiles.md#explosions-with-their-own-pictures)).
 Fireball, Burning Hands, Cloudkill, Death Fog, Horrid Wilting, Insect Plague, False Dawn and Writhing Fog were looked
 at in the game. The clouds showed a second defect, BLACKTILE-1: they were cut off over black tiles.
 

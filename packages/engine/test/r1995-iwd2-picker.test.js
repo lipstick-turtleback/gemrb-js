@@ -5,20 +5,20 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { WindowScriptingRef } from "../src/core/GUI/GUIScriptInterface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { WindowScriptingRef } from "../src/core/GUI/GUIScriptInterface.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { IE_SPELL_TYPE_WIZARD } from "../src/core/Spellbook.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { openSpellsWindow } from "../src/GUIScripts/LUSpellSelection.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { Actor } from "../src/index.js";
 
 const STR = { 17250: "Select spells", 17189: "Memorise spells", 11973: "Done", 10345: "Level" };

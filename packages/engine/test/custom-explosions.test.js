@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // EXPLCUSTOM-1: the explosions whose pictures are in the record itself (explosion type 254, which only the
 // Enhanced Edition has), and how GemRB's own explosion machinery draws them.
-// docs/engine/mechanics/magic/projectiles.md
+// packages/engine-docs/mechanics/magic/projectiles.md
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Point } from "../src/core/Geometry.js";
+import { Point } from "@gemrb-js/formats/core/Geometry.js";
+import { seedInstance } from "@gemrb-js/formats/core/RNG.js";
 import { APF, PAF, Projectile, ProjectileExtension } from "../src/core/Projectile.js";
 import { ProjectileServer, readCustomExplosion } from "../src/core/ProjectileServer.js";
-import { seedInstance } from "../src/core/RNG.js";
 
 const extension = (fields) => Object.assign(new ProjectileExtension(), { ExplType: 254 }, fields);
 

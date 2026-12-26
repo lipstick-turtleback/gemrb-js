@@ -46,10 +46,10 @@ import {
 	TILE_SIZE,
 	TileMap,
 	TileOverlay,
-} from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
-import { createSDL } from "@grb/sdl";
+} from "@gemrb-js/engine";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { createSDL } from "@gemrb-js/sdl";
 
 /** Extensions whose payload is plain text and safe to dump/search. */
 const TEXT_EXTS = new Set(["2da", "ids", "bcs", "dlg", "ini", "bio"]);

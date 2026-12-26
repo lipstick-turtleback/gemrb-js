@@ -5,9 +5,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { Projectile } from "../src/core/Projectile.js";
-import { Point } from "../src/core/Region.js";
 
 function makeProj(apFlags, radius = 48) {
 	const pro = new Projectile();

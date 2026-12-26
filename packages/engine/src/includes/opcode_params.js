@@ -3,7 +3,7 @@
 // Purpose: opcode_params declarations for shared engine declarations and types.
 // Readiness: 100% (verified)
 // Priority: wave 0
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 transcription of GemRB includes/opcode_params.h (round 312, wave 0).

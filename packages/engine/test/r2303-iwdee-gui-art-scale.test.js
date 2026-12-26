@@ -3,16 +3,18 @@
 // resource cache scales those frames down once through Video::SpriteScaleDown
 // (Video.cpp:217–240), so ScrollBar::Init (ScrollBar.h:70–83) no longer widens every CHU
 // scrollbar to 64 px. Other games and other BAMs keep their native frames.
+
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { bootEngine } from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
-import { AnimationFactory } from "../src/core/AnimationFactory.js";
-import { Region } from "../src/core/Region.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
-import { PixelFormat } from "../src/core/Video/Pixels.js";
+import { bootEngine } from "@gemrb-js/engine";
+import { AnimationFactory } from "@gemrb-js/formats/core/AnimationFactory.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { setVideoDriver, Video, VideoDriver } from "../src/core/Video/Video.js";
 import { IWDEE_GUI_ART_SCALE } from "../src/data/unhardcoded/index.js";
 
@@ -47,9 +49,7 @@ for (const [game, install, expectedW] of [
 	test(`${game}: GUISCRCW scrollbar frames are CHU-sized through the resource cache`, {
 		skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
 	}, async (t) => {
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		if (!existsSync(`${path}chitin.key`)) return t.skip(`no local ${game} install`);
 		const prior = VideoDriver;
 		setVideoDriver(makeVideo());

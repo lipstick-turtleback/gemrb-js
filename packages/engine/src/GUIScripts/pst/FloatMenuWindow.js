@@ -27,6 +27,11 @@
 // getVar, spellCast, useItem, setEquippedQuickSlot, getItem, getPartySize,
 // gameIsPCSelected, gameSelectPCSingle, gameSelectPC, gs.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SELECT_REPLACE } from "../../core/Game.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
@@ -34,19 +39,14 @@ import { GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { TargetMode } from "../../core/GUI/GameControl.js";
 import { ViewFlags } from "../../core/GUI/View.js";
 import { WindowAction, WindowFlags } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
 import { setTimer } from "../../core/Interface.js";
 import { IE_INV_ITEM } from "../../core/Inventory.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Point } from "../../core/Region.js";
 import { ACT } from "../../core/Scriptable/PCStatStruct.js";
 import {
 	IE_SPELL_TYPE_INNATE,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
 } from "../../core/Spellbook.js";
-import { IE } from "../../includes/ie_stats.js";
 import {
 	controlSetFont,
 	controlSetVarAssoc,

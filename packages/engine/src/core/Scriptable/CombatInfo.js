@@ -3,7 +3,7 @@
 // Purpose: CombatInfo implementation for world entities and their state.
 // Readiness: 100% (verified)
 // Priority: wave 2
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/Scriptable/CombatInfo.{h,cpp} (round 336,
@@ -20,11 +20,11 @@
 // 0 = cumulative (with 3ed's highest-wins + cancel-out logic), 1 = flat,
 // 2 = percent.
 
-import { IE } from "../../includes/ie_stats.js";
-import { GFFlags } from "../globals.js";
-import { signedStat } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { error, log as Log } from "../Logging/Logging.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { signedStat } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { error, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /** ReverseToHit — Actor::IsReverseToHit() (set from gemrb.ini). BG2 = 1. */
 function reverseToHit(actor) {

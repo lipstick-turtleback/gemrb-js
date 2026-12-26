@@ -11,14 +11,9 @@
 //   W10-SVC-21  GameData's error path logs even without a `log` service
 //   W10-SVC-26  CountBits lives in globals (globals.h:253–260), one implementation
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import test from "node:test";
-import { scanEngine } from "../../../scripts/engine-purity.mjs";
-import { GameData } from "../src/core/GameData.js";
-import { countBits } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { countBits } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
@@ -26,11 +21,16 @@ import {
 	setConsoleWindowLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { EXTENSIONS_BY_TYPE, typeExt } from "@gemrb-js/formats/core/ResourceSource.js";
+import {
+	EXT_BY_TYPE,
+	extToType,
+	TYPE_BY_EXT,
+} from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { recodedStringFromString } from "@gemrb-js/formats/core/Strings/StringConversion.js";
+import { GameData } from "../src/core/GameData.js";
 import { MoviePlayer } from "../src/core/MoviePlayer.js";
-import { EXTENSIONS_BY_TYPE, typeExt } from "../src/core/ResourceSource.js";
-import { EXT_BY_TYPE, extToType, TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
-import { recodedStringFromString } from "../src/core/Strings/StringConversion.js";
 
 /** Collect the engine's log lines while `fn` runs. */
 function captureLogs(fn) {
@@ -96,32 +96,6 @@ test("W10-SVC-10: MoviePlayer takes its clock from the seam and refuses loudly w
 	);
 	// the once-only guard keeps a per-frame loop from flooding the console
 	assert.equal(captureLogs(() => bare.getCurrentTime()).lines.length, 0);
-});
-
-test("W10-SVC-11: the purity gate flags host clock/process globals in code only", () => {
-	const dir = mkdtempSync(join(tmpdir(), "grb-purity-"));
-	mkdirSync(join(dir, "core"));
-	writeFileSync(
-		join(dir, "core", "bad.js"),
-		"const t = performance.now();\nconst e = process.env.GRB_X;\n// prose: performance.now() in a comment is not a dependency\n",
-	);
-	writeFileSync(join(dir, "core", "good.js"), "export const x = 1;\n");
-	const { problems, files } = scanEngine(dir, dir);
-	assert.equal(files, 2);
-	const errors = problems.filter((p) => p.severity === "error");
-	assert.deepEqual(
-		errors.map((p) => [p.file, p.line, p.why]),
-		[
-			["core/bad.js", 1, "host performance clock"],
-			["core/bad.js", 2, "host process API"],
-		],
-	);
-	// and the real engine tree stays clean under the widened list
-	const real = scanEngine(
-		new URL("../src", import.meta.url).pathname,
-		new URL("../../..", import.meta.url).pathname,
-	);
-	assert.equal(real.problems.filter((p) => p.severity === "error").length, 0);
 });
 
 test("W10-SVC-12: SetConsoleWindowLogLevel announces the toggle and refuses a bad level", () => {

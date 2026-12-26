@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Tests for the vendored unhardcoded/ data plumbing: base64 codec, StaticDirectoryImporter
 // (the vendored GemRB unhardcoded/ dirs as a ResourceSource), precedence, and the avatar-table convenience
-// loader. Parity cites: docs/engine/mechanics/presentation/avatar-selection.md; Interface.cpp:393-401.
+// loader. Parity cites: packages/engine-docs/mechanics/presentation/avatar-selection.md; Interface.cpp:393-401.
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { decodeBase64, encodeBase64 } from "@gemrb-js/formats/core/Resources/base64.js";
+import { TYPE_BY_EXT } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { StaticDirectoryImporter } from "@gemrb-js/formats/plugins/DirectoryImporter/DirectoryImporter.js";
 import { avatarTablesFromUnhardcoded, findAvatarRow } from "../src/core/Avatars.js";
-import { ResourceManager } from "../src/core/ResourceManager.js";
-import { decodeBase64, encodeBase64 } from "../src/core/Resources/base64.js";
-import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
 import { OVERRIDE_IWD2 } from "../src/data/override/index.js";
 import {
 	UNHARDCODED_BG2EE,
@@ -16,7 +17,6 @@ import {
 	UNHARDCODED_PST,
 	UNHARDCODED_SHARED,
 } from "../src/data/unhardcoded/index.js";
-import { StaticDirectoryImporter } from "../src/plugins/DirectoryImporter/DirectoryImporter.js";
 
 test("Phase 8 item 1 (r2020): the PST set is vendored whole and mounts for pst only", () => {
 	// Upstream mounts `unhardcoded/<GameType>` then `unhardcoded/shared` (Interface.cpp:393–402).

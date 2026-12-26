@@ -8,10 +8,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
-import { RAND, seedInstance } from "../src/core/RNG.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { RAND, seedInstance } from "@gemrb-js/formats/core/RNG.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /** The `Actor.svc()` context: super.svc() only needs `services` and the actor's own flags. */
 function makeCtx(services) {

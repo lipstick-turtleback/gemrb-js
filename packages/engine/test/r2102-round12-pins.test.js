@@ -10,6 +10,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_TOP,
+	PrintColors,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { Color, ColorBlack, ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
 import { bootEngine } from "../src/boot.js";
 import { ScriptableType, TimeStruct } from "../src/core/Core.js";
 import { DisplayMessage, GUIColors } from "../src/core/DisplayMessage.js";
@@ -17,17 +26,8 @@ import { GlobalTimer } from "../src/core/GlobalTimer.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { registerScriptableWindow } from "../src/core/GUI/GUIScriptInterface.js";
-import {
-	IE_FONT_ALIGN_CENTER,
-	IE_FONT_ALIGN_TOP,
-	PrintColors,
-} from "../src/core/GUI/TextSystem/Font.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { GFFlags } from "../src/core/globals.js";
 import { applyMaximumFrameRate, getDisplayMessage } from "../src/core/Interface.js";
-import { Point, Region } from "../src/core/Region.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { Color, ColorBlack, ColorWhite } from "../src/core/RGBAColor.js";
 import { OverHeadMsg } from "../src/core/Scriptable/OverHeadText.js";
 import { gain } from "../src/GUIScripts/GUICommon.js";
 import { openQuitMsgWindow, openVideoOptions } from "../src/GUIScripts/GUIOPT.js";

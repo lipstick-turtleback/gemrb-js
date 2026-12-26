@@ -15,18 +15,18 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { DebugMode, setDebugMode } from "../src/core/Debug.js";
-import { BitOp } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { DebugMode, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { findPath, logDebugPathfinder } from "../src/core/PathFinder.js";
-import { Point } from "../src/core/Region.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { MAX_PATH_TRIES } from "../src/core/Scriptable/Movable.js";
 import { makeTileProps } from "./helpers/tileprops.js";

@@ -11,11 +11,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { SpanSelector, TextArea } from "../src/core/GUI/TextArea.js";
 import { TextSpan } from "../src/core/GUI/TextSystem/TextContainer.js";
-import { Region } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
 
 /** A font stub: 5px glyphs, 10px lines. */
 function stubFont() {

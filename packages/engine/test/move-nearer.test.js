@@ -4,9 +4,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { MNT, moveNearerTo } from "../src/core/GameScript/GSUtils.js";
-import { Point } from "../src/core/Region.js";
 
 function mover(area) {
 	const calls = [];

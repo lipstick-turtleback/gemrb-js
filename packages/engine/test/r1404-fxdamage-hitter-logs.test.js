@@ -8,17 +8,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_RESULT } from "../src/core/EffectQueue.js";
-import { GFFlags } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { FX_RESULT } from "../src/core/EffectQueue.js";
 import { OpcodeRegistry } from "../src/core/OpcodeRegistry.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { ScriptableType } from "../src/index.js";
 import { applyHitterExtension, buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 

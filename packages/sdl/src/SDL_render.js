@@ -15,7 +15,7 @@
 // Out-pointer convention: a C call that writes scalars through pointers returns an
 // object with those fields (SDL_QueryTexture → {ret, format, access, w, h}); a call that
 // fills a struct takes that struct and fills it (SDL_GetRendererInfo(r, info)).
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 
 import { blendModeFactors, SDL_BLENDMODE_BLEND, SDL_BLENDMODE_NONE } from "./SDL_blendmode.js";
 import { SDL_GetError, SDL_SetError, SDL_Unsupported } from "./SDL_error.js";

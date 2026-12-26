@@ -60,7 +60,7 @@
 //   (an opcode plugin is detected from its EffectDesc table, so the same
 //    command produces the Name → fx_fn → JS-handler matrix)
 //   node scripts/port-depth.mjs --json                # machine-readable
-//   node scripts/port-depth.mjs --out grb-tmp/port-depth   # write the tables
+//   node scripts/port-depth.mjs --out _tmp_/port-depth   # write the tables
 //   node scripts/port-depth.mjs core/X.cpp --cite-outside   # report-only: cites
 //                                # that name a different upstream body
 //
@@ -69,6 +69,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { fileOfName, readProjects } from "@gemrb-js/test-kit/projects";
 import { loadManifest } from "./manifest-io.mjs";
 import {
 	classNameFor,
@@ -79,6 +80,7 @@ import {
 	snakeToCamel,
 	toCamel,
 } from "./port-resolve.mjs";
+import { portFile } from "./port-roots.mjs";
 
 // The three files the plan's §15 round A runs first: the largest BG2:EE-live
 // class, the equipment hub, and the opcode plugin.
@@ -1342,12 +1344,15 @@ function loadJsScans(targets) {
 	return scans;
 }
 
+/** The packages of this repository: an import by name is followed as well as one by path. */
+const PROJECTS = readProjects(ROOT);
+
 /** Scanned modules by repo-relative path — one read per file per process (rule 21). */
 const MODULE_SCANS = new Map();
 
 /** Which modules are libraries, never a ported law: following a wrapper into
  * `log()` would attribute the logging module's depth to the row that logs. */
-const NON_LAW = /^packages\/engine\/src\/core\/Logging\//u;
+const NON_LAW = /^packages\/formats\/src\/core\/Logging\//u;
 
 /**
  * Scan one module by repo-relative path, cached.
@@ -1377,8 +1382,10 @@ export function resolveCallee(scan, name) {
 	const local = scan.all?.get(name)?.[0];
 	if (local) return { scan, definition: local };
 	const binding = scan.imports?.get(name);
-	if (!binding?.spec.startsWith(".") || !scan.path) return null;
-	const target = posixJoin(scan.path, binding.spec);
+	if (!binding || !scan.path) return null;
+	const target = binding.spec.startsWith(".")
+		? posixJoin(scan.path, binding.spec)
+		: fileOfName(PROJECTS, binding.spec);
 	if (!target || NON_LAW.test(target)) return null;
 	const targetScan = scanModule(target);
 	// The definition carries the module's own name, which an `as` alias may differ from.
@@ -1402,9 +1409,10 @@ function fallbackScans(name) {
 	const camel = snakeToCamel(name) ?? toCamel(name);
 	const found = new Map();
 	for (const rel of resolveElsewhere(camel, "")) {
-		const full = join(ROOT, "packages/engine/src", rel);
+		const file = portFile(rel, ROOT);
+		const full = join(ROOT, file);
 		if (!existsSync(full)) continue;
-		found.set(`packages/engine/src/${rel}`, scanJsFunctions(readFileSync(full, "utf8")));
+		found.set(file, scanJsFunctions(readFileSync(full, "utf8")));
 	}
 	return found;
 }

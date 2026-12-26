@@ -12,14 +12,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { LEDGER_FILES } from "./manifest-io.mjs";
 
 const PAGE = new URL("../docs/engine/port-files.md", import.meta.url);
-const LEDGER = ["port-manifest.json", "port-manifest.done.json", "port-manifest.unverified.json"];
 
 /** The three ledgers as one `files` map. */
 function records() {
 	const all = new Map();
-	for (const name of LEDGER) {
+	for (const name of LEDGER_FILES) {
 		const manifest = JSON.parse(readFileSync(new URL(`../${name}`, import.meta.url), "utf8"));
 		for (const [rel, record] of Object.entries(manifest.files ?? {})) all.set(rel, record);
 	}

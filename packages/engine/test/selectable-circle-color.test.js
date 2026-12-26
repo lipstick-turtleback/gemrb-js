@@ -4,10 +4,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorGreen } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { globalColorCycle } from "../src/core/GUI/GUIAnimation.js";
-import { Point } from "../src/core/Region.js";
-import { Color, ColorGreen } from "../src/core/RGBAColor.js";
 import { Selectable } from "../src/core/Scriptable/Selectable.js";
 
 function circle(drawn) {

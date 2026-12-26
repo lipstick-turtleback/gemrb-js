@@ -4,20 +4,20 @@
 // Purpose: TextArea implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { IE_FONT_ALIGN_RIGHT } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { GUIColors } from "../DisplayMessage.js";
-import { BitOp, GFFlags } from "../globals.js";
 import { getDisplayMessage, hasFeature, setTimer } from "../Interface.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point, Region, Size } from "../Region.js";
-import { Color } from "../RGBAColor.js";
 import { Control, ControlAction, ControlType, INVALID_VALUE } from "./Control.js";
 import { EventMgr, KeyDownMask } from "./EventMgr.js";
 import { ScrollView } from "./ScrollView.js";
-import { IE_FONT_ALIGN_RIGHT } from "./TextSystem/Font.js";
 import { GemMarkupParser } from "./TextSystem/GemMarkup.js";
 import { ContentContainer, TextContainer, TextSpan } from "./TextSystem/TextContainer.js";
 import { AutoresizeFlags, View, ViewFlags } from "./View.js";

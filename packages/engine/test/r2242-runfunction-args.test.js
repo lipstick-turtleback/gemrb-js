@@ -3,9 +3,9 @@
 // call's arguments, or both — and the IWD2 ApplyFeats body that depends on it.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine, dispatchGuiScriptFunction } from "../src/boot.js";
 import { getGuiScriptEngine } from "../src/core/Interface.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { resetFeatSpellCache } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { applyFeats } from "../src/GUIScripts/LUCommon.js";
 

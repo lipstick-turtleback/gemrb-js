@@ -4,7 +4,7 @@
 // Purpose: Known and memorized spells, level slots, charging, and casting stock.
 // Readiness: 99% (partial)
 // Priority: wave 1
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 /**
@@ -17,12 +17,20 @@
  * descending-name insert (Spellbook.cpp:527–541, r1457) are ported here.
  */
 
-import { SpecialSpell } from "./GameData.js";
 // Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
-import { hasFeature as coreHasFeature, GFFlags } from "./globals.js";
-import { resRefEquals } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import {
+	hasFeature as coreHasFeature,
+	GFFlags,
+	IE_SPELL_TYPE_INNATE,
+	IE_SPELL_TYPE_PRIEST,
+	IE_SPELL_TYPE_SONG,
+	IE_SPELL_TYPE_WIZARD,
+	NUM_SPELLTYPES,
+} from "@gemrb-js/formats/core/globals.js";
+import { resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { SpecialSpell } from "./GameData.js";
 
 export const MAX_SPELL_LEVEL = 16; // Spellbook.h:27
 export const HS_DEPLETE = 1; // Spellbook.h:30
@@ -41,12 +49,13 @@ export const LSR_STAT = 4;
 export const LSR_LEVEL = 5;
 export const LSR_FULL = 6;
 
-// ieSpellType — "Keep these synchronized with GUIDefines.py" (Spellbook.h:48–54).
-export const IE_SPELL_TYPE_PRIEST = 0;
-export const IE_SPELL_TYPE_WIZARD = 1;
-export const IE_SPELL_TYPE_INNATE = 2;
-export const IE_SPELL_TYPE_SONG = 3; // not in spellbook
-export const NUM_SPELLTYPES = 3; // Spellbook.h:56
+export {
+	IE_SPELL_TYPE_INNATE,
+	IE_SPELL_TYPE_PRIEST,
+	IE_SPELL_TYPE_SONG,
+	IE_SPELL_TYPE_WIZARD,
+	NUM_SPELLTYPES,
+};
 // ieIWD2SpellType (Spellbook.h:58–70).
 export const IE_IWD2_SPELL_BARD = 0;
 export const IE_IWD2_SPELL_CLERIC = 1;

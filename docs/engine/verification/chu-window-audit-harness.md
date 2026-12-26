@@ -12,7 +12,7 @@ control answer to input?_
   state: art, geometry, fonts, z-order).
 - `tools/chu-interact.mjs` — drive the input path over every control of every
   authored record (structural: does each control answer input at all).
-- `tools/chu-panels.mjs`, `tools/chu-measure.mjs`, `tools/chu-fonts.mjs` — the pages, the measuring and the letters
+- `tools/chu-panels.mjs`, `packages/test-kit/src/measure-windows.js`, `tools/chu-fonts.mjs` — the pages, the measuring and the letters
   of the pass below.
 - `tools/chu-live.mjs` — the **real-data** pass: boot a party on the real
   install, run the ported GUI scripts (`openInventoryWindow`, `openRecordsWindow`,
@@ -32,21 +32,21 @@ needs the pixels and the input results, not a reading of the code.
 
 Both tools therefore drive the port's own path — `parseChu` →
 `createWindowFromChu` → `WindowManager::DrawWindows` → `SDL20VideoDriver` over
-`@grb/sdl`'s CPU backend — and add nothing to it. They are a host shell, the same
+`@gemrb-js/sdl`'s CPU backend — and add nothing to it. They are a host shell, the same
 role `apps/game` plays (rule 13: the engine owns the drawing; the host supplies
 video/input/filesystem/time only).
 
 ## Usage
 
 ```sh
-npm run chu:gallery                      # every pack into grb-tmp/chu-gallery
-npm run chu:interact -- --size 2048x1537 # input sweep into grb-tmp/chu-interact.json
+npm run chu:gallery                      # every pack into _tmp_/chu-gallery
+npm run chu:interact -- --size 2048x1537 # input sweep into _tmp_/chu-interact.json
 npm run chu:live                         # real-data panels + click sweep
 npm run chu:live -- --panel mage --crop 100,640,760,120   # one panel, one strip
 
 # one pack, one window record, a custom output dir
 npm run mem:guard -- --limit 4G --label chu-gallery -- \
-  node --max-old-space-size=1024 tools/chu-gallery.mjs --pack GUIREC --window 2 --out grb-tmp/chu-gallery
+  node --max-old-space-size=1024 tools/chu-gallery.mjs --pack GUIREC --window 2 --out _tmp_/chu-gallery
 ```
 
 Flags: `--pack NAME`, `--window ID`, `--limit N`, `--out DIR`, `--root GAME_DIR`,
@@ -63,14 +63,14 @@ gallery hides the cursor through the window manager while capturing the
 window art and discards each contact sheet's source buffers before starting
 the next pack.
 
-## Outputs (throwaway, `grb-tmp/`, rule 16)
+## Outputs (throwaway, `_tmp_/`, rule 16)
 
 | Path                                         | Content                                                                                                                                                                |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<out>/<PACK>/<PACK>-<windowId>-<index>.png` | one window record, cropped to the window                                                                                                                               |
 | `<out>/<PACK>-sheet.png`                     | contact sheet of a pack, in manifest order, dark gutters                                                                                                               |
 | `<out>/manifest.json`                        | per record: id, name, size, every imported control (id, type, x/y/w/h, image, text), and the engine's own `diagnostics` (FATAL/ERROR/WARNING) raised while building it |
-| `grb-tmp/chu-interact.json`                  | per record and control: created?, `Control::actions` keys, whether MouseMove/MouseDown/MouseUp/MouseScroll were consumed, exceptions, per-window draw errors           |
+| `_tmp_/chu-interact.json`                    | per record and control: created?, `Control::actions` keys, whether MouseMove/MouseDown/MouseUp/MouseScroll were consumed, exceptions, per-window draw errors           |
 
 `manifest.json`'s `diagnostics` are the point of routing the engine's logger into
 the harness: `Log(ERROR, "CHUImporter", "…: missing BAM '…'")` names a control
@@ -132,7 +132,7 @@ that is missing in a picture may only be missing there (it once hid the ō of "N
 character creation, level-up, dual-class, high-level abilities, stores, options and book pages. A window that a click
 opens is drawn too, as `<page>-opens-<control>.png`.
 
-**Measuring.** `tools/chu-measure.mjs` checks every visible control as it is drawn, and the summary lists what it finds:
+**Measuring.** `packages/test-kit/src/measure-windows.js` checks every visible control as it is drawn, and the summary lists what it finds:
 
 - `text cut`: the font placed fewer letters than the text has;
 - `picture and frame differ`: the art is smaller or larger than the button;
@@ -151,9 +151,9 @@ consumption map. Only controls receiving all four events count toward controlsEx
 
 - Geometry: compare `manifest.json` against the authored CHU record
   (`plugins/CHUImporter/CHUImporter.js`, oracle `plugins/CHUImporter/CHUImporter.cpp`)
-  and against [control-drawing](../mechanics/interface/control-drawing.md) /
-  [window-drawing](../mechanics/interface/window-drawing.md) /
-  [fonts](../mechanics/interface/fonts.md).
+  and against [control-drawing](../../../packages/engine-docs/mechanics/interface/control-drawing.md) /
+  [window-drawing](../../../packages/engine-docs/mechanics/interface/window-drawing.md) /
+  [fonts](../../../packages/engine-docs/mechanics/interface/fonts.md).
 - Look: open the pack's contact sheet, then individual PNGs where a tile looks
   wrong. A window rendered at 1:1 with its authored backdrop, control art per
   state, authored font refs and authored z-order is the acceptance bar.
@@ -164,7 +164,7 @@ consumption map. Only controls receiving all four events count toward controlsEx
   import time cover CHU-defined behavior.
 - Scripted checks open the game pages and assert how they respond to data and
   input. `gui-start.test.js` clicks the stock campaign and options buttons.
-  `apps/game/hud-entergame.test.js` uses the production HUD and SDL driver for
+  `packages/host/test/hud-entergame.test.js` uses the production HUD and SDL driver for
   Record and Biography, merchant stock and item descriptions, journal entry
   editing, scrolling and saving, and both map views. They run under `npm test`.
 - Benign noise to expect: `ScrollView: Unable to add scrollbars: missing default
@@ -180,4 +180,4 @@ The audit it was built for is
 the earlier structural census is
 [`audit-chu-bg2ee-2026-12-02.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-chu-bg2ee-2026-12-02.md). Findings go to
 [`found-issues.md`](../found-issues.md) per rule 18, and per-window port coverage
-belongs in the ledger (`port-manifest*.json`).
+belongs in the ledger (`docs/engine/ledger/`).

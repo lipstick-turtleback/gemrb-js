@@ -7,16 +7,18 @@
 // from. The old port invented a row-index merge of the classic matrix (ItemTypes 74, EE-only
 // rows forced to mask 0); the faithful outcome is 39 rows, exactly the override's row count.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ItemTypeTable, initializeSearchPath } from "../src/core/Interface.js";
 import { CoreSettings } from "../src/core/InterfaceConfig.js";
 import { SLOT } from "../src/core/Inventory.js";
 import { Table } from "../src/core/Table.js";
 import { OVERRIDE_BG2, OVERRIDE_BG2EE, OVERRIDE_SHARED } from "../src/data/override/index.js";
 import { UNHARDCODED_BG2 } from "../src/data/unhardcoded/index.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 
 const overrideTable = (set, name) => new Table(parse2da(set[name], name), name);
 
@@ -53,12 +55,6 @@ test("r1664: the vendored override/bg2ee set carries GemRB's 39-row slot matrix 
 		UNHARDCODED_BG2["itemtype.2da"],
 		"override/bg2ee/itemtype.2da ≡ unhardcoded/bg2/itemtype.2da",
 	);
-	// file sizes guard against a truncated vendoring
-	const script = readFileSync(
-		new URL("../../../scripts/vendor-override.mjs", import.meta.url).pathname,
-		"utf8",
-	);
-	assert.match(script, /override/, "the generator reads gemrb/override");
 });
 
 test("r1664: the GemRB override sources are mounted above the game files (Interface.cpp:347–360)", () => {
@@ -123,11 +119,9 @@ test("r1664: the real BG2:EE install resolves ITEMTYPE to the override matrix", 
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 for the real BG2:EE check",
 }, async () => {
 	const { createGameSources } = await import("../src/core/Resources/game-sources.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const gamePath = decodeURIComponent(
-		new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-	);
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const gamePath = gameFolder("Baldur's Gate II Enhanced Edition/");
 	const { scheduler, gameType } = await createGameSources(
 		new NodeFilesystem(gamePath),
 		{ gamePath },

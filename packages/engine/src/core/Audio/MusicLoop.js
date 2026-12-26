@@ -4,7 +4,7 @@
 // Purpose: MusicLoop implementation for audio playback and spatial sound.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful port of core/Audio/MusicLoop.{h,cpp} (round 1190). Upstream runs a
@@ -13,9 +13,9 @@
 // polling, 1 ms otherwise) is preserved (deviation recorded in decisions.md).
 // Mutexes are dropped: the JS engine is single-threaded.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { getAudioDrv, getAudioSettings, getMusicMgr } from "../Interface.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
 import { AudioBufferFormat, STREAM_QUEUE_MIN_SIZE } from "./AudioBackend.js";
 
 // "balance between memory, number of calls and slow I/O" (MusicLoop.cpp:13)

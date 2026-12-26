@@ -19,9 +19,8 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine } from "../src/boot.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 const scriptRoot = join(dirname(fileURLToPath(import.meta.url)), "../src/GUIScripts");

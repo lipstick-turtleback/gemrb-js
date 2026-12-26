@@ -16,7 +16,7 @@ import {
 } from "../src/core/PathFinder.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 
-/** A square grid of raw search-map bytes; 1 is PASSABLE, 0 is IMPASSABLE (Searchmap.js:31–33). */
+/** A square grid of raw search-map bytes; 1 is PASSABLE, 0 is IMPASSABLE (Searchmap.js:35–37). */
 function grid(w, h, blocked = () => false) {
 	const cells = new Uint8Array(w * h).fill(F.PASSABLE);
 	for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (blocked(x, y)) cells[y * w + x] = 0;

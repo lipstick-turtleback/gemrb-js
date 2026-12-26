@@ -5,14 +5,13 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { viewSetBackground } from "../src/plugins/GUIScript/GUIScript.js";
 
-const path = decodeURIComponent(
-	new URL("../../../_blobs_/Planescape Torment Enhanced Edition/", import.meta.url).pathname,
-);
+const path = gameFolder("Planescape Torment Enhanced Edition/");
 const quiet = {
 	warning() {},
 	debug() {},
@@ -35,7 +34,7 @@ test("a booted PST:EE paints its load screens and rolls its scrolls", {
 		logger: quiet,
 	});
 	try {
-		// LSB-1: the scripts pass `svc.gs` (pst/LoadScreen.js:98, Start2.js:61, StartOpt.js:35,
+		// LSB-1: the scripts pass `svc.gs` (pst/LoadScreen.js:98, Start2.js:64, StartOpt.js:35,
 		// iwd2/LoadScreen.js:100, pst/GUIMA.js:224), so that bag needs the ImageMgr lookup too
 		// (PythonConversions.cpp:94–107).
 		const view = {

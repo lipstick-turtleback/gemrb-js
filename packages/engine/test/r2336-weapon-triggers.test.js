@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // WEAPAI-1: WeaponEffectiveVs and WeaponCanDamage answer with the rules a real blow uses; upstream
 // leaves both as TODOs that always fail (Triggers.cpp:4740–4763). SUMMON-HOLD-1 and the armor
-// without a look are here too. What the creatures then do is in apps/game/summons.test.js.
+// without a look are here too. What the creatures then do is in tests/integration/summons.test.js.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";

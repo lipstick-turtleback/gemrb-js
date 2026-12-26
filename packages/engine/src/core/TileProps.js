@@ -4,18 +4,18 @@
 // Purpose: TileProps implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Search-map storage and actor footprint painting (TileProps.h / TileProps.cpp).
 
-import { plotCircle } from "./Geometry.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { Point, Size } from "./Region.js";
-import { Color } from "./RGBAColor.js";
+import { plotCircle } from "@gemrb-js/formats/core/Geometry.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { PATH_MAP_FLAGS } from "./Searchmap.js";
-import { PixelFormat } from "./Video/Pixels.js";
 
 export const MAX_CIRCLESIZE = 8; // TileProps.h:22
 // TileProps.h Property enum — the packed per-tile channels.

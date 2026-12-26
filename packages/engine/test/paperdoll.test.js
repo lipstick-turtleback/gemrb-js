@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Palette } from "../src/core/Palette.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
 import { palettesFromImageRows, setupPaperdollPalette } from "../src/core/Paperdoll.js";
 
 /** Synthetic top-down RGBA image, 16 px wide; pixel (r,e) = gray value r*16+e. */

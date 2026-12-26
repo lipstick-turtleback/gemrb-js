@@ -3,10 +3,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { MUSImporter } from "@gemrb-js/formats/plugins/MUSImporter/MUSImporter.js";
 import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
 import { setAudioDriver, setAudioSettings, setMusicMgr } from "../src/core/Interface.js";
-import { MUSImporter } from "../src/plugins/MUSImporter/MUSImporter.js";
 
 function streamStub() {
 	return {

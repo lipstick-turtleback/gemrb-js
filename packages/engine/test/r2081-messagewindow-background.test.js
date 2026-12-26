@@ -9,27 +9,26 @@
 // MOS background had neither a height nor a picture; on top of that the façade never
 // defined the camel seam `PY_BINDINGS.GetSprite` aliases, so `installPythonBindings`'
 // `callAlias` logged "the facade has no 'getSprite' seam" and every `GemRB.GetSprite` call
-// did nothing (GUIScript.js:4619–4631).
+// did nothing (GUIScript.js:4623–4635).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bindMessageWindow, createWindowFromChu, extToType, parseChu } from "@grb/engine";
+import { bindMessageWindow, createWindowFromChu, extToType, parseChu } from "@gemrb-js/engine";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { RES } from "../src/GUIScripts/ieRestype.js";
 import { viewSetBackground } from "../src/plugins/GUIScript/GUIScript.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition/", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 /** MessageWindow.py:90–106 with pack "GUIW13" under IsAnyEE: the 1160-px mosaic names. */
 const BG = { small: "guwbtp29", medium: "guiwdmb9", large: "guwbtp39" };
 
 async function boot() {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const quiet = () => {};
 	return bootEngine({

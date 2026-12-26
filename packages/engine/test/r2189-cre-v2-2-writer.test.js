@@ -3,17 +3,17 @@
 // section table (CREImporter.cpp:2011–2236, 2393–2431, 2590–2786), plus WriteChrHeader (:503–617).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Game } from "../src/core/Game.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
 import {
 	CREKnownSpell,
 	IE_IWD2_SPELL_DOMAIN,
 	IE_IWD2_SPELL_SORCERER,
 	IE_IWD2_SPELL_WIZARD,
 } from "../src/core/Spellbook.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import { GAMVersion } from "../src/core/versions.js";
-import { IE } from "../src/includes/ie_stats.js";
 import {
 	CRE_V2_2,
 	importCharacter,

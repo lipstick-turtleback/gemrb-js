@@ -5,9 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
-import { Size } from "../src/core/Region.js";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Size } from "@gemrb-js/formats/core/Region.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -34,11 +34,11 @@ test("Font: glyph geometry, fallback, alias, width", () => {
 
 test("Font: NORMAL BAM font glyph decodes", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { parseBam } = await import("../src/plugins/BAMImporter/BAMImporter.js");
-	const { extToType } = await import("../src/core/Resources/resource-types.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { parseBam } = await import("@gemrb-js/formats/plugins/BAMImporter/BAMImporter.js");
+	const { extToType } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},

@@ -160,7 +160,7 @@ test("r2280: every EE profile mounts upstream's EE itemtype.2da above the game d
 	const { OVERRIDE_BG2EE } = await import("../src/data/override/index.js");
 	const { OVERRIDE_BY_TYPE } = await import("../src/core/Resources/game-sources.js");
 	const { ItemTypeTable } = await import("../src/core/Interface.js");
-	const { parse2da } = await import("../src/plugins/2DAImporter/2DAImporter.js");
+	const { parse2da } = await import("@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js");
 	const { Table } = await import("../src/core/Table.js");
 	for (const type of ["bg2ee", "bgee", "iwdee"]) {
 		assert.equal(
@@ -180,7 +180,7 @@ test("r2280: every EE profile mounts upstream's EE itemtype.2da above the game d
 });
 
 test("UE-RES-3: an unknown or missing engine_mode still boots bg2ee, but logs it (rule 12)", async () => {
-	const { mainLogger } = await import("../src/core/Logging/MainLogger.js");
+	const { mainLogger } = await import("@gemrb-js/formats/core/Logging/MainLogger.js");
 	const events = [];
 	const stop = mainLogger.subscribe((entry) => events.push(entry));
 	try {

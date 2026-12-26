@@ -10,15 +10,18 @@
 // at :33 is a calendar read the engine cannot do itself, so the hour arrives through
 // the facade (`getLocalHour`, a marked port addition — see `localHour` below).
 
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_SINGLE_LINE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
-import { IE_FONT_ALIGN_CENTER, IE_FONT_SINGLE_LINE } from "../../core/GUI/TextSystem/Font.js";
 import { ModalShadow, WindowAction } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { ACT } from "../../core/Scriptable/PCStatStruct.js";
 import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
 import { createButton, createWindowLabel } from "../GUIClasses.js";

@@ -4,7 +4,7 @@
 // Purpose: DisplayMessage implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/DisplayMessage.h + DisplayMessage.cpp
@@ -21,14 +21,14 @@
 // GetColor and gamedata.LoadTable are injected via services. GetSpeakerColor
 // returns {name, color} (the C++ uses an out-param).
 
-import { IE } from "../includes/ie_stats.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color, ColorBlack, ColorRed } from "@gemrb-js/formats/core/RGBAColor.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { ScriptableType } from "./Core.js";
-import { GFFlags } from "./globals.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { Color, ColorBlack, ColorRed } from "./RGBAColor.js";
-import { STRING_FLAGS } from "./StringMgr.js";
 
 /**
  * `ieStrRef::INVALID` — **the unsigned value** (`ieDword(-1)`, `ie_types.h:35–100`). A strref reaches

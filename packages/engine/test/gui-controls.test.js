@@ -4,15 +4,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags, Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { ScrollBar, SLIDER_HORIZONTAL } from "../src/core/GUI/ScrollBar.js";
 import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { TextEdit } from "../src/core/GUI/TextEdit.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { TextContainer } from "../src/core/GUI/TextSystem/TextContainer.js";
-import { Point, Region } from "../src/core/Region.js";
-import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
 
 function scrollBarFrames() {
 	return [
@@ -250,8 +250,8 @@ test("ScrollBar steps, jumps and drags with independent state for shared sprites
 test("Label reads LOWER_LABEL_TEXT from the live feature source, not only a parent window", async () => {
 	const { Label } = await import("../src/core/GUI/Label.js");
 	const { setLabelFeatureProvider } = await import("../src/core/GUI/GUIScriptInterface.js");
-	const { GFFlags } = await import("../src/core/globals.js");
-	const { IE_FONT_ALIGN_CENTER } = await import("../src/core/GUI/TextSystem/Font.js");
+	const { GFFlags } = await import("@gemrb-js/formats/core/globals.js");
+	const { IE_FONT_ALIGN_CENTER } = await import("@gemrb-js/formats/core/GUI/TextSystem/Font.js");
 	// A label that is not parented to a window still needs core->HasFeature (Label.cpp:39,61):
 	// SetAlignment compares the MODIFIED value, so an exactly-centered label in a frame two
 	// lines tall is the only shape that reaches the pass — and the control may have no window

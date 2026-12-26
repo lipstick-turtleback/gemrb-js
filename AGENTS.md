@@ -18,7 +18,7 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
 
 - **A faithful, portable GemRB mirror.** `packages/engine` mirrors GemRB's
   file names, module structure and method names (`engine/src/core/` ↔ GemRB
-  `core/`, `engine/src/plugins/` ↔ `plugins/`). One canonical home per GemRB
+  `core/`, `engine/src/plugins/` ↔ `plugins/`), and `packages/formats` does the same for the readers of game files. One canonical home per GemRB
   module — no duplicated implementations, no scattered files. The legacy
   `@grb/sim` and the `@grb/core` package are retired (the `_archive_/` tree
   that held the sim, old web UI and e2e was deleted after `26dbfabf`); see [`core-absorption-audit.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/core-absorption-audit.md).
@@ -30,13 +30,13 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
   demo are compatibility references. The engine stays generic (rule 15).
 - **Platform code is a closed, thin layer.** Only video, audio, input,
   filesystem and time are platform-specific, implemented by
-  `@grb/platform-node` / `@grb/platform-web` and the `@grb/sdl` proxy against
+  `@gemrb-js/platform-node` / `@gemrb-js/platform-web` and the `@gemrb-js/sdl` proxy against
   the engine's contracts (rules 4, 14, 23).
 
 ### Reference sources
 
 All live under `_refs_/` (a sibling of the game-data folder `_blobs_/`) — read-only, local only, never edited or shipped.
-Which source governs what: [`reference-sources.md`](docs/engine/reference-sources.md).
+Which source governs what: [`reference-sources.md`](packages/engine-docs/reference-sources.md).
 
 | Source                                | Authority on                                                     | Cite as                              |
 | ------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ |
@@ -56,6 +56,7 @@ Rules are numbered for citation and the numbers never change. By theme:
 | Theme                    | Rules                                      |
 | ------------------------ | ------------------------------------------ |
 | Porting law              | 1, 3, 4, 5, 10, 11, 12, 13, 14, 15, 23, 26 |
+| Packages                 | 28                                         |
 | Licensing and data       | 2                                          |
 | Docs and records         | 7, 17, 18, 20, 25                          |
 | Verification and commits | 8, 9, 16, 24, 27                           |
@@ -67,26 +68,27 @@ Rules are numbered for citation and the numbers never change. By theme:
    knowingly deviate (no Python GUI, a platform boundary, missing feature
    dictionaries), the deviation and its reason are stated in the same comment.
 
-2. **License hygiene.** GPL-2.0-or-later everywhere (behavioral port of a GPL
-   engine). Game data never enters git: everything under `_blobs_/**` and `_refs_/**` stays
+2. **License hygiene.** GPL-2.0-or-later (behavioral port of a GPL
+   engine), except in packages of the owner's own code: they may have a license of their own in `package.json`
+   and `LICENSE`, and then hold nothing under the GPL (owner directive, 2026-12-26; `npm run check:license`). Game data never enters git: everything under `_blobs_/**` and `_refs_/**` stays
    local; fixtures are synthetic or from GemRB's redistributable GPL demo. Two
    sanctioned free-software exceptions (README "Upstream GemRB"): the committed
    oracle backup `_refs_/gemrb-master.zip`, and GemRB's own `unhardcoded/`
    tables vendored under `packages/engine/src/data/` (provenance in
    `decisions.md`). Four owner-approved exceptions (2026-12-23, the last 2026-12-24), all under
    descriptive names: the reference screenshots in
-   [`_original_game_screenshots_/`](_original_game_screenshots_/README.md), and pictures of this
-   engine in [`_engine_gallery_/`](_engine_gallery_/README.md), and short videos of it in
-   [`_gameplay_videos_/`](_gameplay_videos_/README.md), and the expected drawings of the release check in
-   [`_release_pictures_/`](_release_pictures_/README.md).
+   [`tests/pictures/originals/`](tests/pictures/originals/README.md), and pictures of this
+   engine in [`gallery/`](gallery/README.md), and short videos of it in
+   [`gallery/videos/`](gallery/videos/README.md), and the expected drawings of the picture check in
+   [`tests/pictures/approved/`](tests/pictures/approved/README.md).
 
 3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
    step for packages; esbuild is only the web host's bundler.
 
 4. **One self-contained, platform-free engine.** `packages/engine` must not
-   import `node:*` or browser APIs, and must not grow a sibling "core" package
-   or a duplicate of an engine module. Platform code lives only in
-   `@grb/platform-node` / `@grb/platform-web` / `@grb/sdl`, injected through the
+   import `node:*` or browser APIs. The mirror of GemRB has two packages, `engine` and the
+   readers it stands on, `formats`; each upstream file has its module in one of them, never a duplicate. Platform code lives only in
+   `@gemrb-js/platform-node` / `@gemrb-js/platform-web` / `@gemrb-js/sdl`, injected through the
    engine's contracts. (`npm run check:purity` enforces this and rule 14.)
 
 5. **Engine is model, host is view.** Hosts render engine state
@@ -100,7 +102,7 @@ Rules are numbered for citation and the numbers never change. By theme:
    re-pinned against `apps/game` only once the core port reaches parity.
 
 7. **Docs ride the code; status lives in ONE place.** When a subsystem lands
-   or a design choice is made: update the split ledger (`port-manifest.json`
+   or a design choice is made: update the ledger in `docs/engine/ledger/` (`port-manifest.json`
    active work + `port-manifest.unverified.json` + `port-manifest.done.json`,
    merged/split by `scripts/manifest-io.mjs`), append a dated entry to
    [`decisions.md`](docs/engine/decisions.md), and regenerate the report
@@ -111,9 +113,13 @@ Rules are numbered for citation and the numbers never change. By theme:
    verbatim into [`docs/engine/archive/`](docs/engine/archive/README.md) and
    list them there.
 
-8. **Verify before every commit** (all green, from repo root):
+8. **Verify before every commit** (all green, from repo root). A commit needs the tests of what it
+   changed and of everything that uses it: `npm run check:changed`. A merge into `main` and a release need
+   all of it (owner directive, 2026-12-26: a change of the upscalers must not run the engine's suites):
 
    ```sh
+   npm run test:changed                # the changed projects and all that use them; says what it skips
+                                       # (-- --only: without the users, while you work)
    npm test                            # guarded (rule 22): unit + real BG2:EE checks
                                        # (GRB_TEST_EE=1 by default; npm run test:public needs no game data)
    npm run check:fix && npm run check  # biome + prettier + the repo gates (purity, cites,
@@ -127,7 +133,8 @@ Rules are numbered for citation and the numbers never change. By theme:
    ```
 
    `npm run check:all` does the first three in one go, side by side, and first moves the `File.js:NN` cites of
-   edited files (`npm run cites:shift`). `npm run test:files -- <file>…` runs single test files with the same guard.
+   edited files (`npm run cites:shift`); `npm run check:changed` is the same with `test:changed`. `npm run test:files -- <file>…`
+   runs single test files with the same guard, and `npm test` in the folder of a package runs that package.
 
    - **Every ported piece of GemRB functionality gets a unit test** pinning
      its behavior (owner principle, round 275): a port increment is not done
@@ -146,10 +153,10 @@ Rules are numbered for citation and the numbers never change. By theme:
     oracle (mechanics, z-order/draw rules, stance/animation selection,
     data-layout answers, magic constants) is written **in the same session**
     into the right doc with `File.cpp:NNNN` cites: behavior detail →
-    `docs/engine/mechanics/`, porting choices → a dated entry in `decisions.md`.
+    `packages/engine-docs/mechanics/`, porting choices → a dated entry in `decisions.md`.
     Later work cites the docs and must not re-read upstream C++ for questions
     the docs already answer (example:
-    [`mechanics/presentation/draw-order.md`](docs/engine/mechanics/presentation/draw-order.md)).
+    [`mechanics/presentation/draw-order.md`](packages/engine-docs/mechanics/presentation/draw-order.md)).
 
 11. **Stay as close to the GemRB sources as possible — no home-grown
     solutions.** (owner directive, 2026-11-19) The engine is too large and too
@@ -186,7 +193,7 @@ Rules are numbered for citation and the numbers never change. By theme:
       `WindowManager::DrawCursor` (`:499–527`), not a `title=` attribute or a
       host-painted arrow. A stand-in hides engine bugs behind host behaviour.
     - Where a platform boundary is genuinely unavoidable (rendering, input,
-      filesystem, time), the difference lives in `@grb/platform-*`, `@grb/sdl`
+      filesystem, time), the difference lives in `@gemrb-js/platform-*`, `@gemrb-js/sdl`
       or a one-line host seam — never inside `packages/engine/src/core/**` —
       cited and recorded in `decisions.md` the same session.
     - Port order when a stand-in exists: port upstream's mechanism → make it
@@ -214,12 +221,12 @@ Rules are numbered for citation and the numbers never change. By theme:
     game-specific script/module seams. Never hard-code BG2:EE layouts,
     resource names or control ids into `core/` or `plugins/`.
 
-16. **Temp files live under `./grb-tmp` only — never committed.** (owner
+16. **Temp files live under `./_tmp_` only — never committed.** (owner
     directive, 2026-11-25) Every throwaway artifact — probe scripts,
     screenshots (`diag-*.png`), exports, dumps, scratch notes — goes under
-    `grb-tmp/` (gitignored), in a folder per day such as `grb-tmp/2026-12-23/`
-    (owner directive, 2026-12-23). `scripts/` and `tools/` hold only permanent
-    tooling. Anything in `grb-tmp/` can be deleted at any moment (owner directive, 2026-12-25): a script
+    `_tmp_/` (gitignored), in a folder per day such as `_tmp_/2026-12-23/`
+    (owner directive, 2026-12-23; the folder was `grb-tmp/` until 2026-12-26). `scripts/` and `tools/` hold only permanent
+    tooling. Anything in `_tmp_/` can be deleted at any moment (owner directive, 2026-12-25): a script
     that is used a second time, and every draft of a feature, belongs in its tracked place, and nothing tracked may need a file from
     there.
 
@@ -249,7 +256,7 @@ Rules are numbered for citation and the numbers never change. By theme:
     C++ original hand-managed its memory, and the JS translation keeps
     reintroducing unbounded caches, retained actors/maps and per-tick
     allocations — so assume RSS grows until proven otherwise. Every Node invocation (server, tests,
-    parser, build, probe, `grb-tmp/` script) runs with
+    parser, build, probe, `_tmp_/` script) runs with
     `--max-old-space-size=1024`. The root `package.json` scripts already carry
     the flag, so plain `npm test` / `npm run dev` / `npm run inspect` are
     capped. The cap may rise to 2–3 GB only for a genuinely expensive one-off
@@ -285,9 +292,9 @@ Rules are numbered for citation and the numbers never change. By theme:
     hard rule, 2026-12-01) A JS heap flag does **not** cap RSS — Buffers, WASM
     memory, native handles and child test workers escape it — so the ceiling
     is enforced at the process-tree level by
-    [`scripts/mem-guard.mjs`](scripts/mem-guard.mjs) (pinned by
-    `scripts/mem-guard.test.js`). `npm test`, `npm run test:data`, `npm run test:demo` and
-    `npm run test:verbose` are already guarded.
+    [`packages/test-kit/src/mem-guard.js`](packages/test-kit/src/mem-guard.js) (pinned by
+    `packages/test-kit/test/mem-guard.test.js`). Every test command goes through one runner,
+    [`packages/test-kit/bin/test.js`](packages/test-kit/bin/test.js), which starts the guard.
     - **Linux:** re-execs through
       `systemd-run --user --scope -p MemoryMax=4G -p MemorySwapMax=0 -p OOMPolicy=kill`.
     - **macOS / no user systemd** (this checkout's default): runs the job as a
@@ -301,11 +308,11 @@ Rules are numbered for citation and the numbers never change. By theme:
       absolute**: `--limit` above 4 GiB exits 64; the cap can only be lowered
       (`--limit 200M` for a leak repro).
     - **In-process caps** (2026-12-08, after 75 GB then 120 GB runaways), all
-      loaded by `npm test`'s `--import` flags: `scripts/test-env.mjs` refuses
+      loaded into every test process by the runner: `packages/test-kit/src/env.js` refuses
       to start (exit 70) unless `GRB_MEM_GUARDED=1`, so a bare `node --test`
-      cannot run; `scripts/test-memory-probe.mjs` kills the process at
+      cannot run; `packages/test-kit/src/memory-probe.js` kills the process at
       `GRB_TEST_MEM_HARD_MB` (default **1280 MB**); and
-      `scripts/test-assert-bounds.mjs` bounds failing-assert messages on class
+      `packages/test-kit/src/assert-bounds.js` bounds failing-assert messages on class
       instances ("a failing assertion is a memory bomb", see
       `lessons-learned.md`). A synchronous spin allocating only typed arrays
       escapes every in-process cap — which is why the wrapper stays mandatory.
@@ -314,7 +321,7 @@ Rules are numbered for citation and the numbers never change. By theme:
       Never `timeout N node …` — killing the wrapper orphans the child (how a
       probe reached 45 GB on 2026-12-01 while every wrapped run stayed green).
     - **Backstop:** `npm run mem:watchdog`
-      ([`scripts/mem-watchdog.mjs`](scripts/mem-watchdog.mjs)) SIGKILLs any
+      ([`packages/test-kit/src/mem-watchdog.js`](packages/test-kit/src/mem-watchdog.js)) SIGKILLs any
       Node process on the machine over 4 GB (never its own ancestors); arm it
       in any session that runs Node work. `npm run mem:watchdog:once` for a
       single scan, `--pid PID` to scope it.
@@ -324,9 +331,9 @@ Rules are numbered for citation and the numbers never change. By theme:
 23. **The SDL proxy supplies the I/O; the ported driver stays untouched.**
     (owner directive, 2026-12-02) The engine's `plugins/SDLVideo/*` stays a
     literal port of GemRB's SDL driver, and
-    [`@grb/sdl`](packages/sdl/src/index.js) plays libSDL2: it supplies **every
+    [`@gemrb-js/sdl`](packages/sdl/src/index.js) plays libSDL2: it supplies **every
     input and output capability** the driver calls, with SDL's semantics,
-    quirks included. The web adapters (`@grb/platform-web/sdl-*`) feed it.
+    quirks included. Its web side (`@gemrb-js/sdl/web`) feeds it.
     - When the driver and the browser disagree, change the proxy, never the
       driver — no `?.` guards, host branches or "JS-friendly" rewrites.
     - Emulate SDL's data shapes, not just its names: `SDL_Event` is a
@@ -336,7 +343,7 @@ Rules are numbered for citation and the numbers never change. By theme:
     - Every capability lands as proxy code + web adapter + headless test;
       `createSDL()` without hooks keeps Node runs working. A capability the
       host lacks fails like SDL would (`SDL_Unsupported`, logged per rule 12).
-    - Spec and gap list: [`mechanics/runtime/sdl-compatibility.md`](docs/engine/mechanics/runtime/sdl-compatibility.md).
+    - Spec and gap list: [`mechanics/runtime/sdl-compatibility.md`](packages/engine-docs/mechanics/runtime/sdl-compatibility.md).
 
 24. **Commit pending work regularly — never let the working tree pile up.**
     (owner directive, 2026-12-09) Once the rule-8 gates are green, commit
@@ -353,7 +360,7 @@ Rules are numbered for citation and the numbers never change. By theme:
     - **Single source of truth.** How the engine renders (draw order, blending, tiles,
       water, shading, pause grey, fog, animation) and how the game plays (combat,
       magic, movement, dialog, stores, progression…) lives in
-      [`docs/engine/mechanics/`](docs/engine/mechanics/index.md), one page per topic.
+      [`packages/engine-docs/mechanics/`](packages/engine-docs/mechanics/index.md), one page per topic.
       The former `specs/` pages now live there (2026-12-12); duplicated, stale or
       superseded pages are merged or deleted, never kept side by side. Audits, `decisions.md` and
       `found-issues.md` record history; they link to the mechanics page and never
@@ -362,6 +369,7 @@ Rules are numbered for citation and the numbers never change. By theme:
       its mechanics page in the same commit: what upstream does (`File.cpp:NNNN`), what the
       port does, and every known deviation and why. A finding left only in chat or an
       audit is lost (rule 10).
+    - **What a package adds is described in its own `docs/` folder**, not here (2026-12-26): [finer pictures](packages/finer-pictures/docs/how-it-works.md), [the web page](apps/game/docs/how-it-works.md).
     - **Saner sources when GemRB falls short.** GemRB remains the behaviour oracle
       (rule 11), but where it is visibly wrong or incomplete for the data (BG2:EE PVRZ
       water, 32-bit pause grey), the owner allows a better-grounded implementation
@@ -375,7 +383,7 @@ Rules are numbered for citation and the numbers never change. By theme:
 
 The target is the ported engine drawing its own GUI, exactly as upstream does:
 `WindowManager::DrawWindows` / `DrawMouse` / `DrawCursor` / `DrawTooltip`, CHU
-windows, controls and BAM fonts, composited through the video seam (`@grb/sdl`
+windows, controls and BAM fonts, composited through the video seam (`@gemrb-js/sdl`
 → the host canvas). The engine already draws the cursor and tooltips this way.
 
 - **Engine-drawn:** world raster (WED/TIS/MOS backgrounds, BAM sprites,
@@ -401,33 +409,40 @@ windows, controls and BAM fonts, composited through the video seam (`@grb/sdl`
 - **Web host:** `apps/game` — plain-canvas, engine-driven. Preact draws its
   harness pages and the page's own dialogs around the game (`.jsx`; so far the
   preparation wizard and the picture viewer), never the game. Bundled by esbuild
-  (`npm run build:web` → `scripts/build-web.mjs`); it has no `package.json`,
-  so it is not a workspace.
-- **Dev server:** `npm run dev` → `scripts/server.mjs` (serves the host at
+  (`npm run build:web` → `apps/game/build/build-page.mjs`); its
+  addresses stay the same, or installed pages lose what they keep.
+- **Dev server:** `npm run dev` → `apps/game/build/server.mjs` (serves the host at
   `/`, watches + live-reloads; `GRB_DEV_GAME=<root>` mounts game data
   read-only at `/game`).
-- **Workspaces:** `@grb/engine`, `@grb/sdl`, `@grb/platform-node`,
-  `@grb/platform-web`, `apps/cli`.
+- **Workspaces:** every folder in `packages/`, `apps/` and `tests/`, and `gallery`. What each may import is in rule 28.
 
 ## Repo layout
 
 ```
 packages/engine          faithful GemRB port (src/core + src/plugins mirror GemRB 1:1) — all live behavior
 packages/engine/test     headless unit tests + fixtures (synthetic / GPL-demo-derived)
-packages/sdl             @grb/sdl — the libSDL2 stand-in the ported SDL driver calls (rule 23)
+packages/formats         readers of game files, ported from GemRB: archives, pictures, sound, texts, tables, items, spells; works without the engine
+packages/engine-docs     how the Infinity Engine works, page by page (mechanics/), and the tests that prove each page
+packages/finer-pictures  enlarged windows, icons and figures, soft shadows, outlines, over the engine's own drawing
+packages/screen-filters  filters over the finished picture, for any canvas; MIT, knows nothing of the engine
+packages/sdl             SDL 2 for programs translated to JavaScript, with a canvas, Web Audio and input; zlib, knows nothing of the engine (rule 23)
+packages/shadow-finder   finds the shadow painted into an icon, by a network and by rules; MIT, knows nothing of the engine
+packages/upscalers       enlarges pictures: xBR and two small networks; MIT, knows nothing of the engine
+packages/test-kit        runs the tests: memory guard, limits, which tests a change needs, where the games are
+packages/host            runs a game on a canvas: menus, windows, loop, drawing; no page of its own
 packages/platform-node   Node adapters (filesystem, compression)
-packages/platform-web    browser adapters (File System Access, CompressionStream, SDL feeds)
-apps/game                browser host: engine-driven canvas + minimal chrome; harness/ diagnostic pages
+packages/platform-web    browser adapters (files, saves, compression, time, movies)
+packages/scenarios       prepared moments of a game: parties, places, fights, heroes; for tests, pictures and the debug menu
+apps/game                the web page: main.js puts together boot/ chrome/ pictures/ saves/ warmup/ debug/; build/ bundles and serves it; harness/ diagnostic pages
 apps/cli                 `grb` inspect CLI
-scripts                  permanent tooling: test/memory guards, repo gates, ledger + report, build, dev server
+scripts                  permanent tooling: repo gates, ledger + report
+tests/pictures           the engine's picture check: 156 set-up moments on a bare page, with the approved pictures (`npm run release:check`); originals/ has screenshots of the original games, the visual target (rule 2)
+tests/integration        tests that need several packages at once: the SDL drivers, and the real game on a canvas
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
-training                 a project of its own that teaches the shadow finder of icons; its output/ is gitignored (training/README.md)
-docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
-grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
-_engine_gallery_         pictures of this engine running, and the scenes that retake them (`npm run gallery`)
-_gameplay_videos_        short videos of this engine with sound (`npm run gallery -- --films`)
-_release_pictures_       expected drawings of 156 set-up moments (`npm run release:check`)
-_original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
+training                 a project of its own that teaches the shadow finder of icons; its _input_/ and _output_/ are gitignored (training/README.md)
+docs                     the log of the port (decisions, ledgers, plans; archive/ holds audits and old logs) — start at docs/engine/README.md
+_tmp_                    throwaway artifacts — gitignored, never committed (rule 16). An underscore means: local files, not part of the code
+gallery                  pictures, films and collages of the web page, and the scenes that retake them (`npm run gallery`, `-- --films`)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
 ```
@@ -437,7 +452,7 @@ _refs_                   local-only oracle + references (GemRB, NearInfinity, We
 Progress lives only in the generated report — never restate it here:
 
 - **Progress:** [`port-status.md`](docs/engine/port-status.md) (generated from
-  the `port-manifest*.json` ledger by `npm run port:report`).
+  the ledger in `docs/engine/ledger/` by `npm run port:report`).
 - **What is left, and in what order:**
   [`remaining-parts-plan.md`](docs/engine/remaining-parts-plan.md).
 - **Where the port goes further than GemRB:** [`beyond-gemrb.md`](docs/engine/beyond-gemrb.md)
@@ -453,8 +468,8 @@ pins it headlessly. Within a phase, prefer the simplest unblocked leaf so
 difficult modules land on ready infrastructure. Rare high-level spells are
 still deferred (no-op seams, implementable later); movies and sound output are
 **not** — the movie player and the SDL audio seam are ported
-(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/main.js:632`,
-`platform-web/src/video.js:155`, `Start.js:98–105`, `main.js:639`).
+(`MoviePlayer.js`, `Interface.cpp:2107–2248`, `apps/game/boot/open-game.js`,
+`packages/platform-web/src/movies.js:68`, `Start.js:98–105`).
 
 ## Doc map
 
@@ -465,19 +480,19 @@ look for X". The ones to know by heart:
 | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`port-status.md`](docs/engine/port-status.md)                                        | progress — the single source of truth (generated)                                                                                                     |
 | [`beyond-gemrb.md`](docs/engine/beyond-gemrb.md)                                      | every tested difference from GemRB, corrections and additions (generated)                                                                             |
-| [`overview.md`](docs/engine/overview.md)                                              | how the Infinity Engine works; the per-subsystem law is in [`mechanics/`](docs/engine/mechanics/index.md)                                             |
-| [`mechanics/index.md`](docs/engine/mechanics/index.md)                                | player-facing BG2 rules in gameplay order — priority, mechanic, where to start; progress lives in `port-status.md`                                    |
+| [`overview.md`](packages/engine-docs/overview.md)                                     | how the Infinity Engine works; the per-subsystem law is in [`mechanics/`](packages/engine-docs/mechanics/index.md)                                    |
+| [`mechanics/index.md`](packages/engine-docs/mechanics/index.md)                       | player-facing BG2 rules in gameplay order — priority, mechanic, where to start; progress lives in `port-status.md`                                    |
 | [`full-port-plan.md`](docs/engine/plans/full-port-plan.md)                            | C++→JS porting conventions                                                                                                                            |
 | [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                                                                              |
-| [`tests/README.md`](docs/tests/README.md)                                             | the executable spec: which chapter is pinned by which test, and `npm run test:docs:coverage` prints every page with its status (test, example or gap) |
+| [`tests/README.md`](packages/engine-docs/test/README.md)                              | the executable spec: which chapter is pinned by which test, and `npm run test:docs:coverage` prints every page with its status (test, example or gap) |
 | [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                                                                                  |
 | [`porting-ruleset.md`](docs/engine/verification/porting-ruleset.md)                   | the round procedure: family sweep, pins, records, verification ladder, definition of done (rule 27)                                                   |
 | [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)                   | recurring error classes + prevention checklist (rule 17)                                                                                              |
 | [`known-issues.md`](docs/engine/verification/known-issues.md)                         | accepted live-boot log lines — check before re-digging a console warning                                                                              |
 | [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                                                   |
 | [`debug-saves.md`](docs/engine/verification/debug-saves.md)                           | 37 prepared party-and-place moments as real saves (`npm run saves -- list`, `?scenario=<id>`), and a save at any moment                               |
-| [`release-check.md`](docs/engine/verification/release-check.md)                       | 156 set-up moments drawn and compared with the approved pictures before each release: `npm run release:check`                                         |
-| [`_engine_gallery_/`](_engine_gallery_/README.md)                                     | pictures of the engine at its best, retaken from a scene list; add a good one when you see it                                                         |
+| [picture check](tests/pictures/README.md)                                             | 156 set-up moments drawn and compared with the approved pictures before each release: `npm run release:check`; thirteen before a commit               |
+| [`gallery/`](gallery/README.md)                                                       | pictures of the engine at its best, retaken from a scene list; add a good one when you see it                                                         |
 | [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                                                      |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                                                |
 | [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                                                                           |
@@ -486,7 +501,7 @@ look for X". The ones to know by heart:
     2026-12-15, after two signed/unsigned sweeps) Every signedness and overflow
     defect this port has had came from the same three places; each now has one
     home, stated once in
-    [`mechanics/runtime/integer-law.md`](docs/engine/mechanics/runtime/integer-law.md):
+    [`mechanics/runtime/integer-law.md`](packages/engine-docs/mechanics/runtime/integer-law.md):
     - **Storage holds the bit pattern.** `BaseStats`/`Modified` are `Uint32Array`
       (`statArray`, mirroring `stats_t = ieDword[]`, Actor.h:448–452), so a write
       of `-4` lands as `0xFFFFFFFC` and a consumer's `<= 0` is C++'s unsigned test
@@ -525,3 +540,10 @@ look for X". The ones to know by heart:
       ladder, including targeted tests, `npm test`, `npm run check:fix`,
       `npm run check`, `npm run build:web` and demo/data suites where present.
       Commit the verified slice with its `Totals:` line.
+
+28. **Packages meet by name, and only along the planned arrows.** (owner directive, 2026-12-26) The project is being split into
+    packages that others can use without this game; the [plan](docs/engine/plans/package-split-plan.md) has the borders and the order.
+    - A package imports another only by its name (`@gemrb-js/…`), only if its `package.json` declares it, and only along the arrows in
+      `MAY_USE` of [`check-borders.mjs`](scripts/check-borders.mjs). Tests declare what they need in `devDependencies`.
+    - Move files with `node scripts/move-files.mjs <from> <to>`: it follows imports, links, cites and ledger rows.
+    - Where the games are is known to one function, `gameFolder` of `@gemrb-js/test-kit/game-folder`.

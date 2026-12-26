@@ -1,15 +1,21 @@
 {
-	"name": "@grb/cli",
+	"name": "@gemrb-js/cli",
 	"version": "1.0.0",
 	"description": "GemRB.js developer CLI (inspect)",
 	"type": "module",
 	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project cli --only"
+	},
 	"bin": {
 		"grb": "./index.js"
 	},
 	"dependencies": {
-		"@grb/engine": "*",
-		"@grb/platform-node": "*",
-		"@grb/sdl": "*"
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/platform-node": "*",
+		"@gemrb-js/sdl": "*"
+	},
+	"devDependencies": {
+		"@gemrb-js/test-kit": "*"
 	}
 }

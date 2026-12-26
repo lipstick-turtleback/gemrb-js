@@ -14,7 +14,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ITEM_AT } from "../src/core/Item.js";
+import { ITEM_AT } from "@gemrb-js/formats/core/Item.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { GameData, IE, Inventory } from "../src/index.js";
 

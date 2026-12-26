@@ -17,15 +17,15 @@
 // `svc` seams: loadWindow, getString, setToken, game, gs (the GUI-script interface every
 // binding below needs).
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ButtonFlags } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { LabelFlags } from "../../core/GUI/Label.js";
 import { ModalShadow } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Color } from "../../core/RGBAColor.js";
 import { IE_SPELL_TYPE_WIZARD } from "../../core/Spellbook.js";
 import {
 	controlSetVarAssoc,

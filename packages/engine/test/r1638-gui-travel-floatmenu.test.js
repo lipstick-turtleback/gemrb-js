@@ -10,21 +10,21 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, resolveGUIScriptFunction } from "../src/boot.js";
-import { GEM_MB } from "../src/core/GUI/EventMgr.js";
-import { GameControl, TargetMode } from "../src/core/GUI/GameControl.js";
-import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { GFFlags } from "../src/core/globals.js";
-import { setGuiScriptEngine } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { bootEngine, resolveGUIScriptFunction } from "../src/boot.js";
+import { GEM_MB } from "../src/core/GUI/EventMgr.js";
+import { GameControl, TargetMode } from "../src/core/GUI/GameControl.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
+import { setGuiScriptEngine } from "../src/core/Interface.js";
 import { openFloatMenuWindow } from "../src/GUIScripts/GUICommon.js";
 
 /** Capture the engine log while `fn` runs (rule 12: refusals must be visible). */

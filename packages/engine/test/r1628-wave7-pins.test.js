@@ -9,11 +9,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseMosSync } from "@gemrb-js/formats/plugins/MOSImporter/MOSImporter.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { CREKnownSpell } from "../src/core/Spellbook.js";
 import { Actor, IE } from "../src/index.js";
-import { parseMosSync } from "../src/plugins/MOSImporter/MOSImporter.js";
 
 // --- V2 ------------------------------------------------------------------------
 

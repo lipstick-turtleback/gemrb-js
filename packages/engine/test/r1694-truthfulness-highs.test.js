@@ -21,6 +21,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Game } from "../src/core/Game.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
@@ -31,10 +34,8 @@ import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { BitOp } from "../src/core/globals.js";
 import { attachGameControl, setGameControl, setWindowManager } from "../src/core/Interface.js";
 import { SLOT } from "../src/core/Inventory.js";
-import { Region } from "../src/core/Region.js";
 import { Actor, DR_IMMUNE } from "../src/core/Scriptable/Actor.js";
 import { StoreType } from "../src/core/Store.js";
 import {
@@ -44,7 +45,6 @@ import {
 	bindStoreShoppingWindow,
 } from "../src/GUIScripts/GUISTORE.js";
 import { bindItemSlotActions } from "../src/GUIScripts/InventoryCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 

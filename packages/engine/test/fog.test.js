@@ -2,10 +2,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ColorCyan, ColorGreen, ColorRed } from "@gemrb-js/formats/core/RGBAColor.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { AvatarStruct, CharAnimations } from "../src/core/CharAnimations.js";
 import { FogPoint } from "../src/core/FogRenderer.js";
 import { GameData } from "../src/core/GameData.js";
-import { ColorCyan, ColorGreen, ColorRed } from "../src/core/RGBAColor.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
@@ -21,7 +23,6 @@ import {
 	TileMap,
 } from "../src/index.js";
 import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 import { makeTileProps } from "./helpers/tileprops.js";
 
 const tile = (x, y) => new SearchmapPoint(x, y);
@@ -263,13 +264,13 @@ test("script exploration actions update the masks and the real timer refreshes t
 test("original BG2 AR0601 fog uses the authored WED size and ARE bitmap", {
 	skip: process.env.GRB_TEST_DATA !== "1",
 }, async () => {
-	const { parseWed } = await import("@grb/engine");
+	const { parseWed } = await import("@gemrb-js/engine");
 	const { parseSearchmap } = await import("../src/core/Searchmap.js");
 	const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
-	const { createGameSources, TYPE_BY_EXT } = await import("@grb/engine");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const gamePath = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const gamePath = gameFolder("bg2-demo/game/");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(gamePath),
 		{ gamePath },

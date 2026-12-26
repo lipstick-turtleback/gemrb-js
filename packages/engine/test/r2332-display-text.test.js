@@ -5,8 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { GameControl } from "../src/core/GUI/GameControl.js";
-import { Region } from "../src/core/Region.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
 test("SetDisplayText: a string is stored, an HCStrings id resolves through getHCString", () => {
@@ -40,9 +41,9 @@ test("SetPause writes the on-screen Paused line through the boot facade (real di
 }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
 	const { getGameControl } = await import("../src/core/Interface.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},
@@ -92,9 +93,9 @@ test("the boot GameControl facade answers every call the actor/map/script bags m
 	skip,
 }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
-	const game = new URL("../../../_blobs_/bg2-demo/game/", import.meta.url).pathname;
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},
 		debug() {},

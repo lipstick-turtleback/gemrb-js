@@ -5,8 +5,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Game } from "../src/core/Game.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 // Game's isAlive (Game.cpp:145–151) reads the STATE_DEAD bit, not the hit points.
 function actor(name, dead = false) {

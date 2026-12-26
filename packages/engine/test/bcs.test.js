@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
 import { ParseBCS } from "../src/core/GameScript/ParseBCS.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 
 function fixture(name) {
 	return new Uint8Array(readFileSync(new URL(`./fixtures/${name}`, import.meta.url)));

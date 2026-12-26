@@ -2,7 +2,7 @@
 // SDL_surface.js / SDL_pixels.js must set the SDL error string (SDL_GetError) AND
 // reach the injectable log hook (setErrorLogHook, wired to opts.log in createSDL),
 // matching SDL2, which sets an error on invalid params.
-// SPDX-License-Identifier: GPL-2.0-or-later
+// SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createSDL } from "../src/index.js";

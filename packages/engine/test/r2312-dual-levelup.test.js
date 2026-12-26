@@ -1,14 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // LevelUp.py:244–256, LUCommon.py:352–356, LUProfsSelection.py:176–241.
+
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bootEngine, createWindowFromChu, extToType, parseChu, WindowManager } from "@grb/engine";
+import {
+	bootEngine,
+	createWindowFromChu,
+	extToType,
+	parseChu,
+	WindowManager,
+} from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
 import { LUPROFS_TYPE_LEVELUP, setupProfsWindow } from "../src/GUIScripts/LUProfsSelection.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { quiet } from "./helpers/boot-item-arena.js";
 
 for (const [install, flag] of [
@@ -18,11 +26,9 @@ for (const [install, flag] of [
 	test(`Dual level-up and kit limits in ${install}`, {
 		skip: process.env[flag] !== "1",
 	}, async (t) => {
-		const { nodeCompression } = await import("@grb/platform-node/compression");
-		const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+		const path = gameFolder(`${install}/`);
 		resetCommonTables();
 		t.after(resetCommonTables);
 		const eng = await bootEngine({

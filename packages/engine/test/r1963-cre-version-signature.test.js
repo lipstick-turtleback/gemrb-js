@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1963 — the CRE version is derived from the stored signature, and a signature the decoder does
-// not carry is refused by name. Pins the invariant that docs/engine/mechanics/resources/cre-v2-2.md depends on:
+// not carry is refused by name. Pins the invariant that packages/engine-docs/mechanics/resources/cre-v2-2.md depends on:
 // the writer switches layout on `Actor.creVersion`, so a future V2.2 (IWD2) or V9.0 (IWD) body must
 // never be reported as V1.0/V1.1.
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
+import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { CREVersion } from "../src/core/versions.js";
 import {
 	creVersionFromSignature,

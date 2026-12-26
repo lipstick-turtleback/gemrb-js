@@ -1,6 +1,6 @@
 // Wave 18 W18-S1-03 — the camelCase-named cites that no instrument could see.
 //
-// `check-oracle-cites`'s NAMED regex (`scripts/check-oracle-cites.mjs:233`) requires the cite's
+// `check-oracle-cites`'s NAMED regex (`scripts/check-oracle-cites.mjs:242`) requires the cite's
 // name slot to be CAPITALISED, so every cite whose name is a port method (`tolower`, `c_str`,
 // `read_samples`, `finishedCallback`) was never resolved against its definition: 14 of the 49
 // such cites in this slice had drifted off it by −19 to +4 lines, and two ranges ran into the

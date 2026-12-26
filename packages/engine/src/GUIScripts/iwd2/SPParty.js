@@ -7,12 +7,12 @@
 // created by `LoadPartyCharacters`, which upstream never calls from this window — it is
 // exported here for the flow that does (the same file's SP* siblings).
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { GEM_KEY } from "../../core/GUI/EventMgr.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { GAMVersion } from "../../core/versions.js";
 import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
 import { MAX_PARTY_SIZE } from "../GameCheck.js";

@@ -3,6 +3,7 @@
 // GUICG2.py:45–49) one pixel below the shifted control 17. On BG2:EE that is upstream's
 // literal (22, 416, 340, 32); on IWD:EE, whose GUICG window 2 is laid out differently,
 // the literal put Shaman under Barbarian.
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -13,14 +14,15 @@ import {
 	extToType,
 	parseChu,
 	WindowManager,
-} from "@grb/engine";
-import { nodeCompression } from "@grb/platform-node/compression";
-import { NodeFilesystem } from "@grb/platform-node/filesystem";
+} from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
+import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { resetCharGenCommon } from "../src/GUIScripts/CharGenCommon.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { onLoad as openClass } from "../src/GUIScripts/GUICG2.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const quiet = () => {};
 const classControlIds = [2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 18];
@@ -34,9 +36,7 @@ for (const [game, install, literal] of [
 		skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
 	}, async (t) => {
 		const { existsSync } = await import("node:fs");
-		const path = decodeURIComponent(
-			new URL(`../../../_blobs_/${install}/`, import.meta.url).pathname,
-		);
+		const path = gameFolder(`${install}/`);
 		if (!existsSync(`${path}chitin.key`)) return t.skip(`no local ${game} install`);
 		const prior = getGuiDictionary();
 		const eng = await bootEngine({

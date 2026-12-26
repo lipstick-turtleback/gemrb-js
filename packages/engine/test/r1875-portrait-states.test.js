@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Point, Region } from "../src/core/Region.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { portraitStateText, snapPortraitWindow } from "../src/GUIScripts/PortraitWindow.js";
 
 // ── SetIcons' state glyphs (PortraitWindow.py:344–362) ──────────────────────

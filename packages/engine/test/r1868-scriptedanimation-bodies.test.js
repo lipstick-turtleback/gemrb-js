@@ -6,9 +6,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Orient } from "../src/core/Orientation.js";
-import { Point } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
+import { Orient } from "@gemrb-js/formats/core/Orientation.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import {
 	IE_VVC,
 	IE_VVC_FACE,
@@ -18,7 +19,6 @@ import {
 	P_RELEASE,
 	ScriptedAnimation,
 } from "../src/core/ScriptedAnimation.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 
 // ── UpdatePhase (:435) ──────────────────────────────────────────────────────
 

@@ -11,8 +11,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { DSF } from "../src/core/GameScript/ScriptFlags.js";
-import { GFFlags } from "../src/core/globals.js";
 import { I, Verbal } from "../src/core/Scriptable/Actor.js";
 import { Actor } from "../src/index.js";
 

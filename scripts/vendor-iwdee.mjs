@@ -22,8 +22,10 @@
  *
  *   node scripts/vendor-iwdee.mjs [--gemrb DIR] [--bg2ee DIR] [--iwdee DIR]
  */
+
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -32,11 +34,11 @@ const opt = (name, fallback) => {
 };
 const U = join(opt("gemrb", "_refs_/gemrb-master/gemrb"), "unhardcoded");
 const BG2EE_TLK = join(
-	opt("bg2ee", "_blobs_/Baldur's Gate II Enhanced Edition"),
+	opt("bg2ee", gameFolder("Baldur's Gate II Enhanced Edition")),
 	"lang/en_US/dialog.tlk",
 );
 const IWDEE_TLK = join(
-	opt("iwdee", "_blobs_/Icewind Dale Enhanced Edition"),
+	opt("iwdee", gameFolder("Icewind Dale Enhanced Edition")),
 	"lang/en_US/dialog.tlk",
 );
 const OUT = "packages/engine/src/data/unhardcoded/iwdee-patch.js";

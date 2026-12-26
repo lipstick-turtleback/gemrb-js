@@ -4,7 +4,7 @@
 // Purpose: GameControl implementation for game controls and interface behavior.
 // Readiness: 99% (partial)
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of the state slice of GemRB core/GUI/GameControl.h +
@@ -22,16 +22,33 @@
 // Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; cursor sprites arrive as
 // the cursorAt service (core->Cursors, Interface.h:374).
 
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import {
+	angleFromPoints,
+	left,
+	plotEllipse,
+	rotatePoint,
+} from "@gemrb-js/formats/core/Geometry.js";
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_MIDDLE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp, GFFlags, setBits } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef, resRefEquals, variableEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { getOrient } from "@gemrb-js/formats/core/Orientation.js";
+import { Point, Region, SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
+import { ColorBlack, ColorGreen } from "@gemrb-js/formats/core/RGBAColor.js";
+import { roll as coreRoll, RAND } from "@gemrb-js/formats/core/RNG.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
-import { GA, IE } from "../../includes/ie_stats.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { GUIColors } from "../DisplayMessage.js";
-import { FX_DURATION } from "../Effect.js";
 import { SpecialSpell } from "../GameData.js";
 import { moveBetweenAreasCore } from "../GameScript/GSUtils.js";
-import { angleFromPoints, left, plotEllipse, rotatePoint } from "../Geometry.js";
-import { BitOp, GFFlags, setBits } from "../globals.js";
 // Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	cheatEnabled,
@@ -50,19 +67,11 @@ import {
 	getString as interfaceGetString,
 } from "../Interface.js";
 import { CoreSettings } from "../InterfaceConfig.js";
-import { ieStrRef, resRefEquals, variableEquals } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { getOrient } from "../Orientation.js";
-import { Point, Region, SearchmapPoint } from "../Region.js";
-import { ColorBlack, ColorGreen } from "../RGBAColor.js";
-import { roll as coreRoll, RAND } from "../RNG.js";
 import { MOD_TYPE, UI_NOAURA, UI_NOCHARGE, UI_SILENT } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_HIDDEN, DOOR_SECRET } from "../Scriptable/Door.js";
 import { IF, TRIGGER, TriggerEntry } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
-import { BlitFlags } from "../Sprite2D.js";
 import { TileProperty } from "../TileProps.js";
 import {
 	ControllerButton,
@@ -78,7 +87,6 @@ import {
 import { DF, ScreenFlags, SK, TargetMode } from "./GameControlDefs.js";
 import { globalColorCycle } from "./GUIAnimation.js";
 import { getControl, getWindow } from "./GUIScriptInterface.js";
-import { IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_MIDDLE } from "./TextSystem/Font.js";
 import { View, ViewFlags } from "./View.js";
 import { CursorFeedback } from "./WindowManager.js";
 
@@ -284,7 +292,7 @@ export class GameControl extends View {
 
 	/**
 	 * CanLockFocus (GameControl.h:138) — **`return true` unconditionally.** The base view answers
-	 * `!(flags & (IgnoreEvents|Disabled))` (`View.js:185`), and entering a dialog or a cutscene sets
+	 * `!(flags & (IgnoreEvents|Disabled))` (`View.js:196`), and entering a dialog or a cutscene sets
 	 * `IgnoreEvents` (`GameControl.cpp:2706,2786`), so the world view lost the focus in exactly the
 	 * moments it must keep it: with `keyView` null and no `gameWin` event proxy
 	 * (`Interface.cpp:878–882`) `DispatchKey` reached neither `GameControl::OnKeyPress` nor the

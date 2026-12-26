@@ -10,8 +10,10 @@
 			"!**/dist",
 			"!**/.tmp",
 			"!test-results",
+			"!_tmp_",
 			"!grb-tmp",
-			"!training/output",
+			"!training/_input_",
+			"!training/_output_",
 			"!**/*.md"
 		]
 	},
@@ -23,11 +25,7 @@
 	},
 	"overrides": [
 		{
-			"includes": [
-				"port-manifest.json",
-				"port-manifest.done.json",
-				"port-manifest.unverified.json"
-			],
+			"includes": ["docs/engine/ledger/*.json"],
 			"formatter": {
 				"enabled": false
 			}

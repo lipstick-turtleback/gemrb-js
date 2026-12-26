@@ -15,21 +15,21 @@
 // The first version of the probe compared them at the default difficulty and "found" a divergence;
 // the numbers were dice. Recorded so the next round does not repeat it.
 // SPDX-License-Identifier: GPL-2.0-or-later
+
 import assert from "node:assert/strict";
 import test from "node:test";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
-const GAME = decodeURIComponent(
-	new URL("../../../_blobs_/Baldur's Gate II Enhanced Edition", import.meta.url).pathname,
-);
+const GAME = gameFolder("Baldur's Gate II Enhanced Edition");
 
 test("the GUI and facade HP paths agree on retail data", { skip }, async () => {
-	const { NodeFilesystem } = await import("@grb/platform-node/filesystem");
-	const { nodeCompression } = await import("@grb/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { IE } = await import("../src/index.js");
-	const { seedInstance } = await import("../src/core/RNG.js");
+	const { seedInstance } = await import("@gemrb-js/formats/core/RNG.js");
 	const { setupHP: guiSetupHP } = await import("../src/GUIScripts/LUCommon.js");
 	const { initActorTables, setupHP: coreSetupHP } = await import("../src/core/CharGen.js");
 	const quiet = () => {};

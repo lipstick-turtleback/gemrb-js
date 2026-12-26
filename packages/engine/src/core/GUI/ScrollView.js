@@ -4,7 +4,7 @@
 // Purpose: ScrollView implementation for game controls and interface behavior.
 // Readiness: seam
 // Priority: wave 7
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/GUI/ScrollView.h/.cpp (completed r1027).
@@ -18,10 +18,10 @@
 //  - SetVScroll's previous-owner transfer is a port addition required by the
 //    injected-template model (upstream always deletes and re-copies SBGLOB).
 
-import { BitOp } from "../globals.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point, Region, Size } from "../Region.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
 import { ControlAction } from "./Control.js";
 import { GEM_KEY, GEM_MB } from "./EventMgr.js";
 import { PointAnimation } from "./GUIAnimation.js";
@@ -400,7 +400,7 @@ export class ScrollView extends View {
 	 *
 	 * Argument shape: the tracked-drag dispatch passes `(viewLocalPoint, event)`
 	 * (`Window.#dispatchMouse`), while the touch/controller paths call it with
-	 * the event alone (View.js:323, :337). `event ?? point` accepts both, so
+	 * the event alone (View.js:334, :337). `event ?? point` accepts both, so
 	 * `me.Delta()`/`MouseButtonState(GEM_MB_ACTION)` are read from the event on
 	 * either path — the drag-scroll of a window (Window.cpp:663 → here) never ran
 	 * before that (INPT-3). */

@@ -265,7 +265,7 @@ test("strrefs + opcode_params spot checks", () => {
 });
 
 test("ByteWriter.writeFixed re-encodes windows-1252 (round-trips non-ASCII resref bytes)", async () => {
-	const { ByteWriter, writeFixed } = await import("../src/core/Streams/ByteWriter.js");
+	const { ByteWriter, writeFixed } = await import("@gemrb-js/formats/core/Streams/ByteWriter.js");
 	const raw = Uint8Array.from([0x96, 0x27, 0x41, 0xe9, 0x80, 0, 0, 0]);
 	const text = new TextDecoder("windows-1252").decode(raw.subarray(0, 5));
 	const w = new ByteWriter();

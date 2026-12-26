@@ -4,18 +4,18 @@
 // Purpose: Matching implementation for game script evaluation and dispatch.
 // Readiness: 100% (verified)
 // Priority: wave 4
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // GemRB core/GameScript/Matching.{h,cpp}. An instance binds the GameScript
 // globals to one game. Map, TileMap, Game and IDS/filter dispatch are engine
 // dependencies injected by callers until their structural ports land.
 
-import { GA, IE } from "../../includes/ie_stats.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { distance, ScriptableType, squaredDistance, withinRange } from "../Core.js";
-import { GFFlags } from "../globals.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
 import { GroupType, getGroup, isInObjectRect } from "./GSUtils.js";
 import { ACF_MISSING_OBJECT, TF_MISSING_OBJECT } from "./ScriptFlags.js";
 import { Targets } from "./Targets.js";

@@ -12,9 +12,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { GameControl, TargetMode } from "../src/core/GUI/GameControl.js";
-import { Point, Region } from "../src/core/Region.js";
 import { TRIGGER } from "../src/core/Scriptable/Scriptable.js";
 import { IE } from "../src/index.js";
 

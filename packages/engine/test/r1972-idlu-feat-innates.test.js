@@ -4,6 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Table } from "../src/core/Table.js";
 import { getAbilityBonus } from "../src/GUIScripts/GUICommon.js";
 import {
@@ -16,7 +17,6 @@ import {
 	setSpellFocus,
 } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { Feat } from "../src/includes/ie_feats.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { GTV, tableGetValue } from "../src/plugins/GUIScript/GUIScript.js";
 
 /** A facade that records every call and answers from a stat/feat sheet. */

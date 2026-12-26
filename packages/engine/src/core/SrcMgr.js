@@ -4,7 +4,7 @@
 // Purpose: SrcMgr implementation for core engine behavior.
 // Readiness: 100% (verified)
 // Priority: wave 8
-// Ledger: port-manifest.json · docs/engine/port-files.md
+// Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
 // Faithful 1:1 port of GemRB core/SrcMgr.h + SrcMgr.cpp (round 379, wave 8).
@@ -17,11 +17,11 @@
 // (the engine's platform-injection convention). RandomRef uses the global
 // RAND, exactly upstream.
 
-import { SClassID } from "../includes/SClassID.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { RAND } from "./RNG.js";
-import { StreamError } from "./Streams/DataStream.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
+import { StreamError } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 
 /** SrcVector (SrcMgr.h:18–28). */
 export class SrcVector {

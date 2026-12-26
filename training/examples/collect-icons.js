@@ -1,28 +1,28 @@
-/** Reads the icons that the network learns from out of the games, with the engine. */
+/** Puts together what the network learns from: the icons of all games (icon-file.js), without those that are there twice. */
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { existsSync } from "node:fs";
-import { basename, resolve } from "node:path";
-import { findShadow } from "../../apps/game/icon-shadow.js";
-import { openHarness } from "../../tools/chu-harness.mjs";
-import { itemIcons, slotSigns, spellIcons } from "../../tools/icon-shadow-sheet.mjs";
-import { FIRST_GAME, MORE_GAMES } from "../settings.js";
+import { findShadow } from "@gemrb-js/shadow-finder";
 
-/** The engine with the files of a game. */
-export const openGame = async (root = FIRST_GAME) => (await openHarness({ root })).engine;
+/** A shadow of a color that the rules do not know, pink: it would be taught as a part of the thing. */
+const WRONG = new Set(["Baldur's Gate Enhanced Edition/IBRAC26#0"]);
 
 /** Each with the shadow that the rules find. */
-const withShadow = (icons) =>
+export const withShadow = (icons) =>
 	icons.map((icon) => ({ ...icon, mask: findShadow(icon.rgba, icon.w, icon.h) }));
-export const readItems = (engine) => withShadow(itemIcons(engine));
-export const readSpellsAndSigns = (engine) =>
-	withShadow([...slotSigns(engine), ...spellIcons(engine)]);
+
+/** The share of its pixels that are there; a picture on a whole square of paper has nearly all. */
+const fullness = ({ rgba, w, h }) =>
+	rgba.reduce((sum, v, i) => sum + (i % 4 === 3 && v >= 128 ? 1 : 0), 0) / (w * h);
+
+/** A scroll that shows the picture of its spell, and not a thing. A rolled one is a thing. */
+const isSpell = (icon) =>
+	/^SP(WI|PR)/.test(icon.name) || (/^ISCR/.test(icon.name) && fullness(icon) > 0.85);
 
 /** Pictures of spells without a shadow; those on which the rules find one are scrolls. */
-const readStones = (engine) => withShadow(spellIcons(engine)).filter(({ mask }) => mask === null);
+const stonesOf = ({ spells }) => withShadow(spells).filter(({ mask }) => mask === null);
 
 /** There are few signs, so they are there several times: one in five of the pictures without a shadow is a sign. */
-function readSigns(engine, stones) {
-	const signs = slotSigns(engine).map((sign) => ({ ...sign, mask: null }));
+function signsOf(game, stones) {
+	const signs = game.signs.map((sign) => ({ ...sign, mask: null }));
 	const times = Math.ceil(stones.length / 4 / signs.length);
 	return Array(times).fill(signs).flat();
 }
@@ -78,25 +78,22 @@ export function newOnes(more, icons) {
 /**
  * All that the network learns from. What the games after the first add is only learned from, never tested on: so the test stays the same,
  * and marks can be compared.
- * @returns {Promise<{icons: object[], plain: object[]}>} the icons of items, and pictures without a shadow
+ * @param {import("./icon-file.js").GameIcons[]} games
+ * @returns {{icons: object[], plain: object[]}} the icons of items, and pictures without a shadow
  */
-export async function collectIcons(log = console.log) {
-	const first = await openGame();
-	const stones = readStones(first);
-	let [icons, plain] = [readItems(first), [...stones, ...readSigns(first, stones)]];
-	for (const root of MORE_GAMES) {
-		const game = basename(root);
-		if (!existsSync(resolve(root, "chitin.key"))) {
-			log(`without the icons of ${game}: it is not in ${root}`);
-			continue;
-		}
-		const engine = await openGame(root);
+export function collectIcons([first, ...more], log = console.log) {
+	const stones = stonesOf(first);
+	let [icons, plain] = [withShadow(first.items), [...stones, ...signsOf(first, stones)]];
+	for (const game of more) {
 		const onlyToLearn = (list) =>
-			list.map((icon) => ({ ...icon, name: `${game}/${icon.name}`, onlyToLearn: true }));
-		const items = onlyToLearn(newOnes(readItems(engine), icons));
-		plain = [...plain, ...onlyToLearn(newOnes(readStones(engine), plain))];
+			list.map((icon) => ({ ...icon, name: `${game.name}/${icon.name}`, onlyToLearn: true }));
+		const right = game.items.filter(({ name }) => !WRONG.has(`${game.name}/${name}`));
+		const things = right.filter((icon) => !isSpell(icon));
+		const spells = [...game.spells, ...right.filter(isSpell)];
+		const items = onlyToLearn(newOnes(withShadow(things), icons));
+		plain = [...plain, ...onlyToLearn(newOnes(stonesOf({ spells }), plain))];
 		icons = [...icons, ...items];
-		log(`${items.length} new icons from ${game}`);
+		log(`${items.length} new icons from ${game.name}`);
 	}
 	return { icons, plain };
 }

@@ -10,7 +10,7 @@ import { Actor, CREVersion, IE } from "../src/index.js";
 
 const IDENTITY13 = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
 const KIT_BASECLASS = 0x4000;
-const KIT_BARBARIAN = KIT_BASECLASS + 31; // Actor.js:979
+const KIT_BARBARIAN = KIT_BASECLASS + 31; // Actor.js:983
 
 function mkActor(services = {}, stats = {}) {
 	const a = new Actor({

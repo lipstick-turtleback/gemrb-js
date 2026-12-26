@@ -7,8 +7,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
-import { Region } from "../src/core/Region.js";
 import { Modal } from "../src/core/Scriptable/Actor.js";
 import { quickSpellButton } from "../src/GUIScripts/ActionsWindow.js";
 

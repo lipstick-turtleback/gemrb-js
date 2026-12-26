@@ -20,6 +20,23 @@
  */
 
 import {
+	LOG_LEVEL,
+	logTo,
+	mainLogger,
+	parseLogLevel,
+} from "@gemrb-js/formats/core/Logging/MainLogger.js";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { ResourceBytes } from "@gemrb-js/formats/core/Resources/resource-bytes.js";
+import {
+	dirExists,
+	makeDirectory,
+	setPlatformFilesystem,
+	userProfilePath,
+} from "@gemrb-js/formats/core/System/VFS.js";
+import { keyMapKey } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
+import { setPvrzPageSource } from "@gemrb-js/formats/plugins/PVRZImporter/PVRZImporter.js";
+import { setZLibCodec } from "@gemrb-js/formats/plugins/ZLibManager/ZLibManager.js";
+import {
 	OVERRIDE_BG1,
 	OVERRIDE_BG2,
 	OVERRIDE_BG2EE,
@@ -44,16 +61,8 @@ import {
 	UNHARDCODED_PSTEE,
 	UNHARDCODED_SHARED,
 } from "../../data/unhardcoded/index.js";
-import { keyMapKey } from "../../plugins/KEYImporter/KEYImporter.js";
-import { setPvrzPageSource } from "../../plugins/PVRZImporter/PVRZImporter.js";
-import { setZLibCodec } from "../../plugins/ZLibManager/ZLibManager.js";
 import { initializeSearchPath, mountUnhardcoded, remountGameType } from "../Interface.js";
 import { CoreSettings } from "../InterfaceConfig.js";
-import { LOG_LEVEL, logTo, mainLogger, parseLogLevel } from "../Logging/MainLogger.js";
-import { ResourceManager } from "../ResourceManager.js";
-import { GEM_STREAM_START, StreamError } from "../Streams/DataStream.js";
-import { decryptIfEncrypted } from "../Streams/Encryption.js";
-import { dirExists, makeDirectory, setPlatformFilesystem, userProfilePath } from "../System/VFS.js";
 
 /**
  * Read a small text file straight from the install (engine.lua is not a BIF resource).
@@ -77,74 +86,7 @@ function readInstallText(filesystem, name, logger) {
 	}
 }
 
-const WINDOWS_1252 = new TextDecoder("windows-1252", { fatal: false });
-const IE_2DA = 0x3f4;
-const IE_IDS = 0x3f0;
-
-/** Strip an extension and upper-case (ResRef semantics). */
-function normalize(resRefOrId) {
-	const s = String(resRefOrId ?? "");
-	const dot = s.lastIndexOf(".");
-	return (dot > 0 ? s.slice(0, dot) : s).toUpperCase();
-}
-
-/** Byte-access facade over a ResourceManager (see module header). */
-export class ResourceBytes {
-	/** @param {ResourceManager} rm */
-	constructor(rm, logger = mainLogger) {
-		this.rm = rm;
-		this.logger = logger;
-	}
-
-	/** @returns {Uint8Array|null} whole resource bytes, read now */
-	getBytesSync(resRef, type) {
-		const ref = normalize(resRef);
-		if (!ref) return null;
-		const stream = this.rm.getResourceStream(ref, type, true);
-		if (!stream) {
-			this.logger.debug("Resources", "miss {}:{}", ref, type);
-			return null;
-		}
-		stream.seek(0, GEM_STREAM_START);
-		const bytes = stream.read(stream.size);
-		if (bytes === StreamError) return null;
-		// DataStream::CheckEncrypted runs only in IDSImporter::Open (:15) / 2DAImporter::Open (:21).
-		return type === IE_2DA || type === IE_IDS ? decryptIfEncrypted(bytes) : bytes;
-	}
-
-	/** Port addition (READAHEAD-1): a hint to the platform. A promise while the bytes are on their way, else null. */
-	willNeed(resRef, type) {
-		const ref = normalize(resRef);
-		return ref ? this.rm.willNeed(ref, type) : null;
-	}
-
-	/** windows-1252 text ("" when missing). */
-	getTextSync(resRef, type) {
-		const bytes = this.getBytesSync(resRef, type);
-		return bytes ? WINDOWS_1252.decode(bytes) : "";
-	}
-
-	hasSync(resRef, type) {
-		return this.rm.exists(normalize(resRef), type, true);
-	}
-
-	async getBytes(resRef, type) {
-		return this.getBytesSync(resRef, type);
-	}
-
-	async getText(resRef, type) {
-		return this.getTextSync(resRef, type);
-	}
-
-	async has(resRef, type) {
-		return this.hasSync(resRef, type);
-	}
-
-	/** The search path, highest priority first (diagnostics). */
-	get sources() {
-		return this.rm.searchPath;
-	}
-}
+export { ResourceBytes };
 
 /**
  * The port's choice of GemRB's game type (GemRB.cfg `GameType`, InterfaceConfig.cpp:249).
@@ -313,9 +255,9 @@ export const UNHARDCODED_BY_TYPE = Object.freeze({
 });
 
 /**
- * @param {import("./contracts.js").GameFilesystem} filesystem host filesystem rooted at the game dir
- * @param {import("./contracts.js").GameConfig} config
- * @param {{ compression?: import("./contracts.js").CompressionService, logger?: ReturnType<typeof import("../Logging/MainLogger.js").createLogger> }} [services]
+ * @param {import("@gemrb-js/formats/core/Resources/contracts.js").GameFilesystem} filesystem host filesystem rooted at the game dir
+ * @param {import("@gemrb-js/formats/core/Resources/contracts.js").GameConfig} config
+ * @param {{ compression?: import("@gemrb-js/formats/core/Resources/contracts.js").CompressionService, logger?: ReturnType<typeof import("@gemrb-js/formats/core/Logging/MainLogger.js").createLogger> }} [services]
  * @returns {Promise<{ scheduler: ResourceBytes, key: { resourceCount: number, bifs: object[] } | null, resourceManager: ResourceManager, gameType: string }>}
  */
 export async function createGameSources(filesystem, config = {}, services = {}) {
@@ -445,7 +387,7 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
  * `bifs` ({name, locator, resolvedPath}), `resourceCount`, `keyOf`, `has`, `lookup`.
  * Reads still go through the ResourceManager.
  * Exported for tests (r1693 W10-SVC-28) — the key format is the thing under test.
- * @param {import("../../plugins/KEYImporter/KEYImporter.js").KEYImporter} keySource
+ * @param {import("@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js").KEYImporter} keySource
  */
 export function keyIndexView(keySource) {
 	const resources = new Map();

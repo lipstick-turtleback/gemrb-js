@@ -3,17 +3,19 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
+import { UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import { TYPE_BY_EXT } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parseBam, parseBamSync } from "@gemrb-js/formats/plugins/BAMImporter/BAMImporter.js";
 import { createGameDataServices, createResourceCache } from "../src/boot.js";
-import { UnsupportedFormatError } from "../src/core/errors.js";
 import { GameData } from "../src/core/GameData.js";
-import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
-import { SClassID } from "../src/includes/SClassID.js";
-import { parseBam, parseBamSync } from "../src/plugins/BAMImporter/BAMImporter.js";
 
 const compression = { inflate: async (bytes) => new Uint8Array(inflateSync(bytes)) };
 
 function load(name) {
-	return readFileSync(new URL(`./fixtures/gemrb-demo/override/${name}`, import.meta.url));
+	return readFileSync(
+		new URL(`../../formats/test/fixtures/gemrb-demo/override/${name}`, import.meta.url),
+	);
 }
 
 test("the boot cache and GameData share BAM factories, FPS and the engine clock", () => {
@@ -241,7 +243,7 @@ test("a short FLT (empty cycle at 0xFFFF) is upstream's zero table, logged; cycl
 	dv.setUint16(42, 2, true); // cycle 1 firstFrame
 	data.fill(0x07, 1068, 1072);
 	const lines = [];
-	const { mainLogger } = await import("../src/core/Logging/MainLogger.js");
+	const { mainLogger } = await import("@gemrb-js/formats/core/Logging/MainLogger.js");
 	const origOnce = mainLogger.once;
 	mainLogger.once = (key, _level, owner, fmt, ...args) => {
 		lines.push({ key, owner, fmt, args });
