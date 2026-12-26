@@ -18,7 +18,8 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { findShadow } from "../apps/game/icon-shadow.js";
 import { openHarness, parseArgs } from "./chu-harness.mjs";
-import { openFinder, slotSigns, spellIcons } from "./icon-shadow-sheet.mjs";
+import { answersOf } from "./finder-threads.mjs";
+import { slotSigns, spellIcons } from "./icon-shadow-sheet.mjs";
 import { createExamples, readIcons, SIDE, sheetOf, TRAINING } from "./shadow-examples.mjs";
 
 const IN_GAME = "apps/game/networks/shadow-finder.bin";
@@ -88,16 +89,10 @@ async function main() {
 	const trained = `${TRAINING}/shadow-finder.bin`;
 	const path = args.finder ?? (existsSync(trained) ? trained : IN_GAME);
 	console.log(`network: ${path}${path === IN_GAME ? ", as in the game" : `; game: ${IN_GAME}`}`);
-	const find = await openFinder(path);
-	const today = path === IN_GAME ? null : await openFinder(IN_GAME);
+	const networks = path === IN_GAME ? { network: path } : { network: path, game: IN_GAME };
 	const { engine } = await openHarness();
 	const pictures = readIcons(engine);
 	const { kept, example } = createExamples(pictures, SIDE);
-	const ways = {
-		network: (rgba) => find({ rgba, w: SIDE, h: SIDE }),
-		...(today && { game: (rgba) => today({ rgba, w: SIDE, h: SIDE }) }),
-		rules: (rgba) => findShadow(rgba, SIDE, SIDE),
-	};
 	const rows = new Map();
 	const start = performance.now();
 	const count = Number(args.count);
@@ -107,10 +102,19 @@ async function main() {
 		...Array(count / 4).fill("drawn"),
 		...Array(count / 4).fill("left"),
 	];
-	for (const [number, only] of asked.entries()) {
-		const { rgba, label } = example(kept, number, only);
-		for (const [way, mark] of Object.entries(ways)) {
-			const mask = mark(rgba);
+	const examples = asked.map((only, number) => ({
+		only,
+		...example(kept, number, only),
+		w: SIDE,
+		h: SIDE,
+	}));
+	const answers = await answersOf(Object.values(networks), examples);
+	for (const [number, { only, rgba, label }] of examples.entries()) {
+		const masks = Object.fromEntries(
+			Object.keys(networks).map((way, n) => [way, answers[number][n]]),
+		);
+		masks.rules = findShadow(rgba, SIDE, SIDE);
+		for (const [way, mask] of Object.entries(masks)) {
 			for (const kind of APART[only] ?? ["all", kindOf(rgba, label)]) {
 				const key = `${kind}, ${way}`;
 				if (!rows.has(key)) rows.set(key, tally());
@@ -128,14 +132,17 @@ async function main() {
 	);
 	await mkdir(args.out, { recursive: true });
 	const sheet = resolve(args.out, "hard.png");
-	await writeFile(sheet, hardOnes(pictures, find));
+	const hard = pictures.filter(({ name }) => HARD.includes(name.split("#")[0]));
+	const marks = new Map((await answersOf([path], hard)).map(([mask], n) => [hard[n].name, mask]));
+	await writeFile(
+		sheet,
+		hardOnes(hard, ({ name }) => marks.get(name)),
+	);
 	console.log(`the hard real ones: ${sheet}`);
 	const spells = [...readIcons(engine, slotSigns), ...readIcons(engine, spellIcons)];
+	const found = await answersOf([path], spells);
 	const taken = spells
-		.map(({ mask, ...icon }) => ({
-			...icon,
-			masks: [null, mask, find(icon)],
-		}))
+		.map(({ mask, ...icon }, n) => ({ ...icon, masks: [null, mask, found[n][0]] }))
 		.filter(({ masks: [, , mask] }) => mask?.reduce((a, b) => a + b) >= 20);
 	const others = resolve(args.out, "spells.png");
 	await writeFile(others, sheetOf(taken, 5));

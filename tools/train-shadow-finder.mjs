@@ -8,6 +8,7 @@
  * All it reads and writes is in _shadow_training_/, which is not in git. It goes on from the network there, or else from
  * tools/shadow-finder/size-2.bin, and writes each better one at once, so it may be stopped at any time (Ctrl+C) and started again.
  * `--minutes 60` is an hour, `--minutes 1440` a day (on a Mac put `caffeinate -i` before it, or the machine falls asleep).
+ * What is scored and saved is the average of the numbers over the last 2,000 steps or so: it is better than any single step.
  * `--drawn` is the share of things drawn by the script.
  * `--from nothing` starts anew, `--size 2` then with four times the numbers of size 1.
  *
@@ -33,6 +34,14 @@ import { createExamples, readGames, SIDE, sheetOf, TRAINING } from "./shadow-exa
 
 /** The latest one worth keeping. */
 const IN_GIT = resolve(import.meta.dirname, "shadow-finder/size-2.bin");
+
+/**
+ * How much the last `steps` count in the average of the numbers, which goes over 2,000 steps or so. A network that began at nothing
+ * `after` steps ago was much worse then: only the last tenth of them counts. The page gets this as text, so it uses nothing from outside.
+ */
+export function shareOf(steps, after) {
+	return Math.min(1, Math.max(1 - (1 - 1 / 2000) ** steps, (10 * steps) / (after + steps)));
+}
 
 /** Runs in the page: examples, network, training. All of `tf` is the runtime's. */
 function lesson({ icons, plain, drawn, side, minutes, size, from, shown, hard }) {
@@ -85,22 +94,36 @@ function lesson({ icons, plain, drawn, side, minutes, size, from, shown, hard })
 			kernelInitializer: "heNormal",
 			...more,
 		});
-	const input = tf.input({ shape: [side, side, CHANNELS] });
-	const widths = [12, 16, 24, 32].map((width) => width * size);
-	const seen = [];
-	let at = input;
-	for (const [i, width] of widths.entries()) {
-		at = conv(width, i ? { strides: 2 } : {}).apply(at);
-		at = conv(width).apply(at);
-		seen.push(at);
-	}
-	for (let i = widths.length - 2; i >= 0; i--) {
-		at = tf.layers.upSampling2d({ size: [2, 2] }).apply(at);
-		at = conv(widths[i]).apply(tf.layers.concatenate().apply([at, seen[i]]));
-	}
-	const answer = conv(1, { activation: "sigmoid", kernelInitializer: "glorotNormal" }).apply(at);
-	const model = tf.model({ inputs: input, outputs: answer });
+	const build = () => {
+		const input = tf.input({ shape: [side, side, CHANNELS] });
+		const widths = [12, 16, 24, 32].map((width) => width * size);
+		const seen = [];
+		let at = input;
+		for (const [i, width] of widths.entries()) {
+			at = conv(width, i ? { strides: 2 } : {}).apply(at);
+			at = conv(width).apply(at);
+			seen.push(at);
+		}
+		for (let i = widths.length - 2; i >= 0; i--) {
+			at = tf.layers.upSampling2d({ size: [2, 2] }).apply(at);
+			at = conv(widths[i]).apply(tf.layers.concatenate().apply([at, seen[i]]));
+		}
+		const answer = conv(1, { activation: "sigmoid", kernelInitializer: "glorotNormal" }).apply(at);
+		return tf.model({ inputs: input, outputs: answer });
+	};
+	const model = build();
 	if (from) model.setWeights(from.map(({ shape, values }) => tf.tensor(values, shape)));
+	// what is learned swings from one step to the next: the average of its latest numbers is better, and is what is scored and saved
+	const steady = build();
+	steady.setWeights(model.getWeights());
+	const follow = (steps, after) =>
+		tf.tidy(() => {
+			const share = window.shareOf(steps, from ? Infinity : after);
+			const latest = model.getWeights();
+			steady.setWeights(
+				steady.getWeights().map((mean, i) => mean.add(latest[i].sub(mean).mul(share))),
+			);
+		});
 	const optimizer = tf.train.adam(0.002);
 	/** Only pixels that are there count. */
 	const cost = (x, y) =>
@@ -117,7 +140,7 @@ function lesson({ icons, plain, drawn, side, minutes, size, from, shown, hard })
 	const overlap = async (count, only) => {
 		const [x, y] = batch(kept, 0, count, only);
 		const p = tf.tidy(() =>
-			model
+			steady
 				.predict(x)
 				.greater(0.5)
 				.toFloat()
@@ -149,7 +172,7 @@ function lesson({ icons, plain, drawn, side, minutes, size, from, shown, hard })
 		for (const { rgba, w, h } of real) {
 			const x = new Float32Array(side * side * CHANNELS);
 			look(rgba, w, h, x, 0, 0, 0);
-			const p = tf.tidy(() => model.predict(tf.tensor4d(x, [1, side, side, CHANNELS])));
+			const p = tf.tidy(() => steady.predict(tf.tensor4d(x, [1, side, side, CHANNELS])));
 			const all = await p.data();
 			p.dispose();
 			const mask = new Uint8Array(w * h);
@@ -158,7 +181,7 @@ function lesson({ icons, plain, drawn, side, minutes, size, from, shown, hard })
 			masks.push(btoa(String.fromCharCode(...mask)));
 		}
 		const numbers = [];
-		for (const one of model.getWeights())
+		for (const one of steady.getWeights())
 			numbers.push({ shape: one.shape, values: Array.from(await one.data()) });
 		return { names: real.map(({ name }) => name), masks, numbers, examples };
 	};
@@ -184,6 +207,7 @@ function lesson({ icons, plain, drawn, side, minutes, size, from, shown, hard })
 			optimizer.learningRate = 0.0001 + (from ? 0.0008 : 0.0025) * left;
 			const [x, y] = batch(known, start + step * 16, 16);
 			const loss = optimizer.minimize(() => cost(x, y), true);
+			if (step % 10 === 9) follow(10, step);
 			if (performance.now() - last > 30_000) {
 				last = performance.now();
 				const good = await score(128);
@@ -331,7 +355,9 @@ async function main() {
 		const page = await browser.newPage();
 		page.on("console", (message) => console.log(message.text()));
 		await page.addScriptTag({ content: runtime });
-		await page.addScriptTag({ content: `window.createExamples = ${createExamples}` });
+		await page.addScriptTag({
+			content: `window.createExamples = ${createExamples}; window.shareOf = ${shareOf}`,
+		});
 		await mkdir(args.out, { recursive: true });
 		const save = async (made) => {
 			// first beside the old one, so that a stop in between leaves no half of a file

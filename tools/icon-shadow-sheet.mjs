@@ -11,16 +11,16 @@
  * Writes icon-shadows-<only>-<page>.png and the list of names in the order of the tiles.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseBamSync, SClassID } from "@grb/engine";
 import { nodeCompression } from "@grb/platform-node/compression";
 import { toRGBA } from "../apps/game/fine-frames.js";
-import { findShadow, plausible } from "../apps/game/icon-shadow.js";
+import { findShadow } from "../apps/game/icon-shadow.js";
 import { SLOTS } from "../apps/game/prepare-game.js";
-import { markShadow, readFinder } from "../apps/game/shadow-network.js";
 import { contentName } from "../apps/game/window-art.js";
 import { encodePng, openHarness, parseArgs } from "./chu-harness.mjs";
+import { openFinder } from "./finder-threads.mjs";
 
 const TILE = 68;
 const ZOOM = 2;
@@ -115,13 +115,6 @@ function remains({ rgba, w, h, mask }) {
 			if (n && n < 3 && clear(x + n, y + n)) count++;
 		}
 	return count;
-}
-
-/** The network with the numbers of `path`, as the game uses it: `(icon) => mask`, or null without a shadow. */
-export async function openFinder(path) {
-	const file = await readFile(path);
-	const finder = readFinder(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
-	return ({ rgba, w, h }) => plausible(markShadow(finder, rgba, w, h), rgba, w, h);
 }
 
 async function main() {

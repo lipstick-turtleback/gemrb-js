@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import test from "node:test";
 import { stripVTControlCharacters } from "node:util";
-import { clock, linesOf, numbersOf, startOf } from "./train-shadow-finder.mjs";
+import { clock, linesOf, numbersOf, shareOf, startOf } from "./train-shadow-finder.mjs";
 
 const IN_GIT = resolve(import.meta.dirname, "shadow-finder/size-2.bin");
 
@@ -82,4 +82,20 @@ test("the log lines up, and says when a better one is saved", () => {
 	}
 	assert.match(linesOf({ ...start, best: 0 }), /none yet/);
 	assert.match(linesOf({ steps: 5000, best: 0.93 }, "work"), /0\.9300, 5,000 steps/);
+});
+
+test("the average forgets what a new network was at first, and later goes over 2,000 steps", () => {
+	/** The average of the numbers 0, 10, 20, … taken in every ten steps, so it says which step it stands for. */
+	const averageAt = (end, goesOn) => {
+		let mean = 0;
+		for (let step = 0; step < end; step += 10)
+			mean += (step - mean) * shareOf(10, goesOn ? Infinity : step);
+		return mean;
+	};
+	assert.equal(shareOf(10, 0), 1, "nothing is left of the random start");
+	const early = averageAt(1000);
+	assert.ok(early > 880 && early < 920, `a tenth behind: ${early}`);
+	const late = averageAt(60_000);
+	assert.ok(late > 57_900 && late < 58_100, `2,000 behind: ${late}`);
+	assert.ok(averageAt(200, true) < 20, "going on, it stays near the good start");
 });

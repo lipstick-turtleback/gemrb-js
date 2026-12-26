@@ -72,6 +72,7 @@
 		"icons:shadows": "node --max-old-space-size=64 scripts/mem-guard.mjs --label icons:shadows --limit 2G -- node --max-old-space-size=1024 tools/icon-shadow-sheet.mjs",
 		"shadows:examples": "node --max-old-space-size=1024 tools/shadow-examples.mjs",
 		"shadows:check": "node --max-old-space-size=1024 tools/check-shadow-finder.mjs",
+		"shadows:compare": "node --max-old-space-size=1024 scripts/mem-guard.mjs --label shadows:compare --limit 4G -- node --max-old-space-size=1024 tools/compare-shadow-finders.mjs",
 		"shadows:train": "GRB_MEM_GUARD_MAX_MS=180000000 node --max-old-space-size=64 scripts/mem-guard.mjs --label shadows:train --limit 4G -- node --max-old-space-size=1024 tools/train-shadow-finder.mjs",
 		"chu:gallery": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:gallery --limit 4G -- node --max-old-space-size=1024 tools/chu-gallery.mjs",
 		"chu:interact": "node --max-old-space-size=64 scripts/mem-guard.mjs --label chu:interact --limit 4G -- node --max-old-space-size=1024 tools/chu-interact.mjs",
