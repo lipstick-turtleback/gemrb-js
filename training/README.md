@@ -26,8 +26,27 @@ A network learns from examples with the right answer. Here is the problem: nobod
 
 The network then practices on dark things that the rules themselves would get wrong. It can become better than the rules that helped to teach it.
 
-Some of the examples are of other kinds, each against a mistake that was seen. One in five is a thing that the script draws, such as a harp, a chain or a spider: thin and dark things are rare in the games, and the network got them wrong most. One in eight is a picture without any
+Some of the examples are of other kinds, each against a mistake that was seen. One in five is a thing that the script draws, and one in twelve more hangs on a thread or is one; the next part shows them. One in eight is a picture without any
 shadow but with dark edges, so that it also learns when to say "none".
+
+### Things that the script draws
+
+![Sixteen drawn things, each with its shadow and without. Above the line gems, a harp, a shield, a spider, a mace, a coil of rope, a twig and a bow; below it beads, a chain, a collar, a bag on cords, a bow, laces, a tangle of wire and a whip](docs/drawn-examples.png)
+
+_Each thing is here twice: as the network gets it, and without its shadow, which is the right answer. No game art is in this picture._
+
+**Why draw them?** The games have few thin and dark things, and few examples teach little. The network got just these wrong: it cut the string off a bow and the cord off a bag, or it left the shadow of a harp's strings. Code can draw as many as are needed, each a little different.
+
+**Why is the answer right?** The script draws the thing first and its shadow after that, below it. So it knows for each pixel which of the two it is. With an icon of a game the thing itself comes from cutting off the old shadow, and that cut can be wrong. Here nothing is cut.
+
+**Above the line** are things that are thin, dark, in pieces, or cut like a gem. The shadows of bright ones fall to all sides, so that the network looks at the shape and not only at the lower right.
+
+**Below the line** are things on threads: necklaces, chains, collars, bags on cords, bowstrings, laces and whips. A thread in the games is lit on its upper left and dark on its lower right, and that dark side belongs to the thing. Right beside it lies a shadow that looks nearly
+the same. Their shadows always fall to the lower right, as in the games: of a black chain and its black shadow only the place tells which is which.
+
+They need not be pretty. What counts is that thing and shadow meet in the way they do in the games. Which kinds are worth drawing is found by looking at the real icons that still go wrong.
+
+### Learning and measuring
 
 **How it learns.** The network looks at 16 examples, compares what it says with the answers, and moves its 205,857 numbers a little towards being right. Then it gets 16 new ones. This goes on for hours, about four times a second on an Apple M4, and hardly any example comes twice.
 
@@ -87,7 +106,7 @@ Options come after `--`: `node --run train -- --minutes 2`. To begin again from 
 | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
 | `node --run measure`  | measures the network on icons it never learned from, beside the game's and the rules, and draws the real icons on which a mistake is likely |
 | `node --run compare`  | draws the real icons on which the new network and the game's differ; `--icons IBOW26,OHDISMS1` draws those you name                         |
-| `node --run examples` | draws some of what the network learns from; `--count 300` more of it                                                                        |
+| `node --run examples` | draws some of what the network learns from; `--count 300` more of it, `--readme` the picture above                                          |
 
 `measure` and `compare` take the same `--size` and `--folder` as the training. In the table of `measure`, "shadow left" is the share of the shadow still there, "thing lost" the share of the thing taken away with it, and "nearly perfect" the share of pictures with
 at most one wrong pixel in a hundred. Drawn things and shadows to the left are not counted in "all".
@@ -108,7 +127,7 @@ _output_/    all that the other commands write, a folder for each network; not i
     measured/           hard-icons.png, spells-and-signs.png
     compared/           most-changed.png and others
   large/                the same for the larger one
-  examples/             mixed.png, recolored.png, drawn.png, left.png
+  examples/             mixed.png, recolored.png, drawn.png, threads.png, left.png
 ```
 
 `icons.bin` and the pictures in `_output_/` are the games' art, so they stay out of git.
@@ -147,4 +166,4 @@ They hold only numbers, no pictures. They are under the MIT license, as the pack
 | normal | a night more, two games and drawn thin things | 1.7%        | 0.4%       | until 2026-12-26 |
 | normal | two hours more, many drawn things, averaged   | 1.6%        | 0.4%       | yes              |
 
-The last two are the same on ordinary items. On drawn things the last one leaves 6.5% of the shadow, the one before 30.6%; on shadows that fall to the left 5.1% and 81.3%.
+The last two are the same on ordinary items. On drawn things the last one leaves 6.5% of the shadow, the one before 30.6%; on shadows that fall to the left 5.1% and 81.3%. Things on threads have a mark of their own since 2026-12-26. The network in the game never learned from them: it leaves 10.0% of their shadow and loses 3.1% of the things.

@@ -12,7 +12,10 @@ import { runNetworks } from "../reports/run-networks.js";
 import { filesOf, IN_GAME, networkToMeasure, readArguments, run, shown } from "../settings.js";
 
 /** How many examples of each kind. Only the first count in "all", so that marks can be compared with older ones. */
-const COUNTS = { recolored: 600, drawn: 150, left: 150 };
+const COUNTS = { recolored: 600, drawn: 150, left: 150, threads: 150 };
+/** What the others are called in the table. */
+const GROUPS = { drawn: ["drawn"], left: ["to the left"], threads: ["threads"] };
+
 /** Made-up examples from icons it never learned from: the right answer is known for every pixel. */
 async function measureExamples(items, networks) {
 	const { toTest, example } = createExamples(items);
@@ -32,7 +35,7 @@ async function measureExamples(items, networks) {
 	for (const [n, one] of examples.entries()) {
 		const found = Object.keys(networks).map((name, i) => [name, answers[n][i].mask]);
 		found.push(["the rules", findShadow(one.rgba, SIDE, SIDE)]);
-		const groups = { drawn: ["drawn"], left: ["to the left"] }[one.kind] ?? ["all", kindOf(one)];
+		const groups = GROUPS[one.kind] ?? ["all", kindOf(one)];
 		for (const [name, mask] of found)
 			for (const group of groups) add(`${group}, ${name}`, one, mask);
 	}

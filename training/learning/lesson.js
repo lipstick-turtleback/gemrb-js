@@ -16,8 +16,8 @@ import { stepSize } from "./pace.js";
 
 /** Examples in a step, steps between two looks at the average, and milliseconds between two scores. */
 const [BATCH, FOLLOW, PAUSE] = [16, 10, 30_000];
-/** What it is scored on. Without drawn things and shadows to the left, what it learns of them would not be saved. */
-const TEST = { recolored: 128, drawn: 32, left: 16 };
+/** What it is scored on. Without drawn things, threads and shadows to the left, what it learns of them would not be saved. */
+const TEST = { recolored: 128, drawn: 32, left: 16, threads: 32 };
 
 /** What the network sees of examples, and the right answers. */
 function toTensors(examples) {

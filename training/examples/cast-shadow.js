@@ -16,13 +16,14 @@ function lightOf(rgba) {
 }
 
 /** Where it falls and in which color. Nearly all icons have it at the lower right. */
-function chooseShadow(rgba, { isDrawn, isLeft }, { between, chance, whole }) {
+function chooseShadow(rgba, { isDrawn, isLeft, isThread }, { between, chance, whole }) {
 	let [dx, dy] = isLeft ? [whole(-14, -2), whole(-2, 8)] : [whole(0, 12), whole(1, 12)];
 	let ink = chance(0.7) ? [0, 0, 0] : [whole(0, 40), whole(0, 40), whole(0, 40)];
 	if (!isDrawn) return { dx, dy, ink };
 	const light = lightOf(rgba);
-	// what a shadow is should not hang on the lower right alone; of two dark things, though, only the place tells which one it is
-	if (light > 50 && chance(0.5)) {
+	// what a shadow is should not hang on the lower right alone; of two dark things, though, only the place tells which one it is, and
+	// a thread can be dark beside a bright stone
+	if (!isThread && light > 50 && chance(0.5)) {
 		const [angle, far] = [between(0, 2 * Math.PI), between(2, 15)];
 		[dx, dy] = [Math.cos(angle), Math.sin(angle)].map((part) => Math.round(far * part));
 	}
@@ -37,7 +38,8 @@ function chooseShadow(rgba, { isDrawn, isLeft }, { between, chance, whole }) {
 
 /**
  * @param {Uint8Array} rgba a thing on a picture of `side` pixels; the shadow is painted on it
- * @param {{isDrawn: boolean, isLeft: boolean}} kind drawn things have shadows of more kinds; `isLeft` lets it fall to the left
+ * @param {{isDrawn: boolean, isLeft: boolean, isThread: boolean}} kind drawn things have shadows of more kinds; `isLeft` lets it fall to
+ *   the left, and that of a thread is always at the lower right
  * @returns {Uint8Array} 1 for each pixel of the shadow
  */
 export function castShadow(rgba, side, kind, random) {
