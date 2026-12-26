@@ -25,7 +25,7 @@
  *   npm run mem:guard -- --limit 4G --label chu-live -- \
  *     node --max-old-space-size=1024 tools/chu-live.mjs --panel inventory
  *
- * Flags: --out DIR (default grb-tmp/chu-live), --root GAME_DIR, --pack CHU
+ * Flags: --out DIR (default _tmp_/chu-live), --root GAME_DIR, --pack CHU
  *        (default: the one the engine picks for the size), --size WxH (default: the
  *        game's own frame), --panel NAME (repeatable), --no-clicks,
  *        --area ARE (default AR0601, the area the panels are opened over),
@@ -76,7 +76,7 @@ import { extendedPanels } from "./chu-panels.mjs";
 const measureWindow = createMeasure({ Button, Font, Label, Point });
 
 const args = parseArgs(process.argv.slice(2), {
-	out: "grb-tmp/chu-live",
+	out: "_tmp_/chu-live",
 	size: `${GAME_FRAME.w}x${GAME_FRAME.h}`,
 });
 const outDir = resolve(String(args.out));

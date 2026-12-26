@@ -28,6 +28,8 @@ coverage/
 e2e/artifacts/
 test-results/
 playwright-report/
+/_tmp_/
+# Its old name
 /grb-tmp
 # What the training writes: the network at work and pictures made from the games' art (training/README.md)
 /training/output/

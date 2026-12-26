@@ -38,7 +38,7 @@ const SCAN = [
 ];
 const EXTENSIONS = [".js", ".mjs", ".ts"];
 // Build output and vendored trees carry copies of the same cites; they are regenerated.
-const SKIP_DIRS = new Set(["dist", "node_modules", "grb-tmp"]);
+const SKIP_DIRS = new Set(["dist", "node_modules", "_tmp_", "grb-tmp"]);
 // `File.cpp:123`, `File.cpp:123–130`, `File.cpp:123-130,456`. Also accepts `.h`, `.py`, `.ids`.
 const CITE = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids)):(\d+(?:[–-]\d+)?(?:,\d+(?:[–-]\d+)?)*)/g;
 

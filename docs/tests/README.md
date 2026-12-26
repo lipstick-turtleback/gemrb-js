@@ -202,7 +202,7 @@ Measured at landing: **4 786 spans, 365 suspects, ceiling 365** — the gate shi
 than a zero, because the mechanical repair is wrong for a family: a prototype that trimmed 668 non-code edges in 85
 files landed mid-body on 290 of them. The end is the habitual slip (246 blank ends against 68 blank starts, 3.6 : 1):
 one line past the body's closing brace, which is lesson 64. The backlog work list is
-`grb-tmp/agents/span-edges-25.txt`; the ceiling comes down as each family is read.
+`_tmp_/agents/span-edges-25.txt`; the ceiling comes down as each family is read.
 
 ## The manifest note gate
 

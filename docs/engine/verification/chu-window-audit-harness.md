@@ -39,14 +39,14 @@ video/input/filesystem/time only).
 ## Usage
 
 ```sh
-npm run chu:gallery                      # every pack into grb-tmp/chu-gallery
-npm run chu:interact -- --size 2048x1537 # input sweep into grb-tmp/chu-interact.json
+npm run chu:gallery                      # every pack into _tmp_/chu-gallery
+npm run chu:interact -- --size 2048x1537 # input sweep into _tmp_/chu-interact.json
 npm run chu:live                         # real-data panels + click sweep
 npm run chu:live -- --panel mage --crop 100,640,760,120   # one panel, one strip
 
 # one pack, one window record, a custom output dir
 npm run mem:guard -- --limit 4G --label chu-gallery -- \
-  node --max-old-space-size=1024 tools/chu-gallery.mjs --pack GUIREC --window 2 --out grb-tmp/chu-gallery
+  node --max-old-space-size=1024 tools/chu-gallery.mjs --pack GUIREC --window 2 --out _tmp_/chu-gallery
 ```
 
 Flags: `--pack NAME`, `--window ID`, `--limit N`, `--out DIR`, `--root GAME_DIR`,
@@ -63,14 +63,14 @@ gallery hides the cursor through the window manager while capturing the
 window art and discards each contact sheet's source buffers before starting
 the next pack.
 
-## Outputs (throwaway, `grb-tmp/`, rule 16)
+## Outputs (throwaway, `_tmp_/`, rule 16)
 
 | Path                                         | Content                                                                                                                                                                |
 | -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `<out>/<PACK>/<PACK>-<windowId>-<index>.png` | one window record, cropped to the window                                                                                                                               |
 | `<out>/<PACK>-sheet.png`                     | contact sheet of a pack, in manifest order, dark gutters                                                                                                               |
 | `<out>/manifest.json`                        | per record: id, name, size, every imported control (id, type, x/y/w/h, image, text), and the engine's own `diagnostics` (FATAL/ERROR/WARNING) raised while building it |
-| `grb-tmp/chu-interact.json`                  | per record and control: created?, `Control::actions` keys, whether MouseMove/MouseDown/MouseUp/MouseScroll were consumed, exceptions, per-window draw errors           |
+| `_tmp_/chu-interact.json`                    | per record and control: created?, `Control::actions` keys, whether MouseMove/MouseDown/MouseUp/MouseScroll were consumed, exceptions, per-window draw errors           |
 
 `manifest.json`'s `diagnostics` are the point of routing the engine's logger into
 the harness: `Log(ERROR, "CHUImporter", "…: missing BAM '…'")` names a control

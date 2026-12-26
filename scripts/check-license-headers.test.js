@@ -46,7 +46,7 @@ test("the repository's own tree is clean and the walk is not vacuous", () => {
 	// assertion catches the floor being lowered instead.
 	assert.ok(files.length > 2000, `walked ${files.length} files`);
 	// The trees that are not this project's source stay out.
-	for (const skipped of ["_blobs_/", "grb-tmp/", "node_modules/"]) {
+	for (const skipped of ["_blobs_/", "_tmp_/", "grb-tmp/", "node_modules/"]) {
 		assert.equal(
 			files.some((file) => file.startsWith(skipped)),
 			false,

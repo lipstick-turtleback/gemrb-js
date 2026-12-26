@@ -14,7 +14,7 @@
 //
 // Every picture goes into `approved/` as soon as it is drawn, with the setup of its scene beside it. The committed picture
 // is the expected one: the check fails when a new one differs, git shows both, and committing the new one approves it.
-// `grb-tmp/release-check/index.html` has all of them on one page. The guide is ../README.md.
+// `_tmp_/release-check/index.html` has all of them on one page. The guide is ../README.md.
 
 import { spawn } from "node:child_process";
 import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs";

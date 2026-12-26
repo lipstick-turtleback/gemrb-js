@@ -15,7 +15,7 @@ import { CHUImporter, WindowManager } from "../src/index.js";
 
 export const GAME = gameFolder("bg2-demo/game");
 export const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
-const scratch = fileURLToPath(new URL("../../../grb-tmp/", import.meta.url));
+const scratch = fileURLToPath(new URL("../../../_tmp_/", import.meta.url));
 
 export function mountGame(t, gamePath = GAME) {
 	mkdirSync(scratch, { recursive: true });

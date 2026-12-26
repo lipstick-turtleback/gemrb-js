@@ -20,7 +20,7 @@ import {
 	sanitizeSlotName,
 } from "./save-bundle.js";
 
-mkdirSync("grb-tmp", { recursive: true });
+mkdirSync("_tmp_", { recursive: true });
 
 const bytesOf = (text) => new TextEncoder().encode(text);
 const textOf = (bytes) => new TextDecoder().decode(bytes);
@@ -72,7 +72,7 @@ test("a debug export bundle round-trips every save file and its manifest", async
 });
 
 test("an outside unpacker sees the bundle's slot folder and file names", (t) => {
-	const dir = mkdtempSync(join("grb-tmp", "save-bundle-unzip-"));
+	const dir = mkdtempSync(join("_tmp_", "save-bundle-unzip-"));
 	try {
 		const file = join(dir, "bundle.zip");
 		writeFileSync(file, buildSaveBundle({ entries: savedSlot(), date: STAMP }));
@@ -253,7 +253,7 @@ test("the bundle writer can be asked for no manifest", async () => {
 test("a bundle survives a round trip through the filesystem", async () => {
 	// Not a formality: the export hands these exact bytes to the download shelf / save
 	// dialog, so what comes back must still import.
-	const dir = mkdtempSync(join("grb-tmp", "save-bundle-"));
+	const dir = mkdtempSync(join("_tmp_", "save-bundle-"));
 	try {
 		const file = join(dir, "bundle.zip");
 		writeFileSync(file, buildSaveBundle({ entries: savedSlot(), date: STAMP }));

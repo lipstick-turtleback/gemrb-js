@@ -119,7 +119,7 @@ async function main() {
 	const args = parseArgs(process.argv.slice(2), {
 		only: "all",
 		page: "0",
-		out: "grb-tmp/icon-shadows",
+		out: "_tmp_/icon-shadows",
 	});
 	const { engine } = await openHarness();
 	const names = args.names?.split(",");

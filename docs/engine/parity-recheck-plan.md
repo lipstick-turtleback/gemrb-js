@@ -214,7 +214,7 @@ of what pass 1 closed; new findings go to [found issues](found-issues.md):
 
 ## 8. Tooling (cheap censuses, run per pass)
 
-All local; no new runtime deps. One-off probes live in `grb-tmp/` and are never
+All local; no new runtime deps. One-off probes live in `_tmp_/` and are never
 committed (AGENTS.md rule 16); permanent census _tests_ live beside the subsystem.
 Run anything heavy through the memory guard (rule 22).
 

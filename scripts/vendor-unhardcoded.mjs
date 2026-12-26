@@ -23,8 +23,8 @@
  * `IWDEE_GUI_ART_SCALE` re-export), which are declared below as data. Prove
  * the contract with:
  *
- *   node scripts/vendor-unhardcoded.mjs "" grb-tmp/gen \
- *     && diff -r grb-tmp/gen packages/engine/src/data/unhardcoded
+ *   node scripts/vendor-unhardcoded.mjs "" _tmp_/gen \
+ *     && diff -r _tmp_/gen packages/engine/src/data/unhardcoded
  *
  * (`""` keeps the default source directory.)
  *

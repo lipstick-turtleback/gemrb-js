@@ -2,9 +2,7 @@
 // What our tools need of a browser that takes pictures (Playwright's Chromium).
 
 import { execFileSync } from "node:child_process";
-import { once } from "node:events";
 import { rmSync } from "node:fs";
-import { createServer } from "node:net";
 
 export const LAUNCH_ARGS = [
 	process.platform === "darwin" ? "--use-angle=metal" : "--enable-gpu",
@@ -66,14 +64,4 @@ export function encodeWebp(png, size = [], quality = 86) {
 	const how = `-quiet -q ${quality} -m 6 -sharp_yuv`.split(" ");
 	execFileSync("cwebp", [...how, ...size, png, "-o", png.replace(/\.png$/, ".webp")]);
 	rmSync(png);
-}
-
-/** A port nobody uses, so that two runs, or a developer's own server, do not meet. */
-export async function freePort() {
-	const probe = createServer().listen(0, "127.0.0.1");
-	await once(probe, "listening");
-	const { port } = probe.address();
-	probe.close();
-	await once(probe, "close");
-	return port;
 }

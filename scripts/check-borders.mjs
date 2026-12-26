@@ -25,6 +25,8 @@ export const MAY_USE = {
 	engine: [],
 	"finer-pictures": ["engine", "sdl", "shadow-finder", "upscalers"],
 	host: ["engine", "sdl"],
+	gallery: ["engine", "game", "scenarios", "test-kit"],
+	game: ["engine", "finer-pictures", "host", "platform-web", "scenarios", "screen-filters", "sdl"],
 	"picture-check": ["engine", "host", "platform-web", "scenarios", "sdl", "test-kit"],
 	"platform-node": ["engine"],
 	"platform-web": ["engine"],

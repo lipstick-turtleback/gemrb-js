@@ -5,6 +5,9 @@
 	"description": "The web page: plays Infinity Engine games from the player's own files",
 	"type": "module",
 	"license": "GPL-2.0-or-later",
+	"exports": {
+		"./serve-page": "./build/serve-page.mjs"
+	},
 	"scripts": {
 		"test": "gemrb-test --project game --only"
 	},

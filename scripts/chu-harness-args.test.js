@@ -9,11 +9,11 @@ import test from "node:test";
 import { parseArgs } from "../tools/chu-harness.mjs";
 
 test("parseArgs keeps a defaulted flag scalar when it is given once", () => {
-	const args = parseArgs(["--out", "grb-tmp/elsewhere", "--no-clicks"], {
-		out: "grb-tmp/chu-live",
+	const args = parseArgs(["--out", "_tmp_/elsewhere", "--no-clicks"], {
+		out: "_tmp_/chu-live",
 		pack: "GUIW10",
 	});
-	assert.equal(args.out, "grb-tmp/elsewhere", "the given value replaces the default");
+	assert.equal(args.out, "_tmp_/elsewhere", "the given value replaces the default");
 	assert.equal(args.pack, "GUIW10", "an unset flag keeps its default");
 	assert.equal(args.noClicks, true, "a bare flag is a boolean");
 });

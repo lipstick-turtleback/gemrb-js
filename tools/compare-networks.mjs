@@ -260,7 +260,7 @@ async function main() {
 	if (models.length && !args.runtime) throw new Error("--models needs --runtime DIR");
 	const times = Number(args.times ?? 2);
 	const out = resolve(
-		args.out ?? `grb-tmp/${new Date().toISOString().slice(0, 10)}/networks-compared`,
+		args.out ?? `_tmp_/${new Date().toISOString().slice(0, 10)}/networks-compared`,
 	);
 	await mkdir(out, { recursive: true });
 	const { engine } = await openHarness(args.root ? { root: args.root } : {});

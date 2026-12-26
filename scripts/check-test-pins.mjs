@@ -44,6 +44,7 @@ const SKIP = new Set([
 	"coverage",
 	"_blobs_",
 	"_refs_",
+	"_tmp_",
 	"grb-tmp",
 	"test-results",
 ]);

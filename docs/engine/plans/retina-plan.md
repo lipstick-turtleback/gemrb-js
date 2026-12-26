@@ -40,7 +40,7 @@ for one visit.
 ## Steps
 
 Each step lands alone, behind one setting that is **off by default**, and is compared with the same
-[gallery scenes](../../../_engine_gallery_/README.md) at density 1.
+[gallery scenes](../../../gallery/README.md) at density 1.
 
 1. **Density in the SDL proxy.** Window and targets at 2×, everything drawn as before. Done when the 2× frame,
    averaged back down, equals today's frame on every gallery scene. Nothing looks better yet.

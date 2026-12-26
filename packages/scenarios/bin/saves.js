@@ -10,7 +10,7 @@ import { join, resolve } from "node:path";
 import { findDebugSave, findRecipe, SAVE_RECIPES, snapshotGame } from "@gemrb-js/scenarios";
 import { BG2EE, bootOnSaves, loadDebugSave, writeDebugSave } from "@gemrb-js/scenarios/node";
 
-const FOLDER = resolve(import.meta.dirname, "../../../grb-tmp/debug-saves");
+const FOLDER = resolve(import.meta.dirname, "../../../_tmp_/debug-saves");
 
 async function main([command = "list", ...ids]) {
 	if (command === "list") {

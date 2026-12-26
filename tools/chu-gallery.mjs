@@ -15,7 +15,7 @@
  *     node --max-old-space-size=1024 tools/chu-gallery.mjs --pack GUIREC --window 2
  *
  * Flags: --pack NAME (one pack), --window ID (one record id), --limit N,
- *        --out DIR (default grb-tmp/chu-gallery), --root GAME_DIR,
+ *        --out DIR (default _tmp_/chu-gallery), --root GAME_DIR,
  *        --size WxH (display size, default 1024x768), --no-sheets
  *
  * Outputs under --out:
@@ -40,7 +40,7 @@ import {
 } from "./chu-harness.mjs";
 
 const args = parseArgs(process.argv.slice(2), {
-	out: "grb-tmp/chu-gallery",
+	out: "_tmp_/chu-gallery",
 	size: "1024x768",
 	// parseArgs camel-cases flag names, so `--no-sheets` arrives as `noSheets`; reading
 	// args["no-sheets"] meant the flag never took effect.

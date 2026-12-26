@@ -26,8 +26,8 @@
  * script therefore owns the SPDX line every sibling carries and the multi-line
  * `{ b64 }` shape biome formats a payload to. Prove it with:
  *
- *   node scripts/vendor-override.mjs "" grb-tmp/gen-override \
- *     && for f in grb-tmp/gen-override/*.js; do \
+ *   node scripts/vendor-override.mjs "" _tmp_/gen-override \
+ *     && for f in _tmp_/gen-override/*.js; do \
  *          diff "$f" "packages/engine/src/data/override/$(basename "$f")" || exit 1; done
  *
  * Text-format files (.2da/.ids/.ini/.bcs/.vvc) are stored as template-string

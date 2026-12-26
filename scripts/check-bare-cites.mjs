@@ -43,7 +43,7 @@ export const CEILING = 0;
 export const FLOOR = 6000;
 export const SCAN_DIRS = ["packages/engine/src"];
 export const EXTENSIONS = [".js", ".mjs"];
-const SKIP_DIRS = new Set(["dist", "node_modules", "grb-tmp"]);
+const SKIP_DIRS = new Set(["dist", "node_modules", "_tmp_", "grb-tmp"]);
 /** Any oracle file name, with or without a line (`GUIOPT.py's`, `LoadEncoding (Interface.cpp:1620)`). */
 export const MENTION = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids))\b/g;
 /** A bare span: `:179`, `:1620–1622`. The lookbehind leaves `File.cpp:12`, `1:2`, `http://` out. */

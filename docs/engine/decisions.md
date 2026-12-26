@@ -169,7 +169,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - Steal takes the marked item. W17-S6-17 had reproduced upstream's row mix-up on purpose; it only ever harms the player, so rule 25 applies.
   - Cancel compares and restores only what changed, so an untouched character is not rewritten.
   - The amount after "Damage Taken" uses the form upstream already has for BG1 and for traps, and only where the string has no amount of its own.
-- **2026-12-23 · The engine gallery (owner request).** [`_engine_gallery_/`](../../_engine_gallery_/README.md)
+- **2026-12-23 · The engine gallery (owner request).** [`_engine_gallery_/`](../../gallery/README.md)
   - Pictures of this engine are committed beside, and apart from, those of the original games. This is the second exception to rule 2, for these pictures only.
   - Every picture is a scene in `scenes.json`, retaken by `npm run gallery`. The game draws its own 1366×768; the browser window is 1440×900 and FSR sharpens the result.
   - The tool builds a scene's save in one browser and plays it in another, one scene at a time. The page's own reload holds two games in memory at once, and a private window keeps the saves in memory too; either passed the 4 GB guard.
@@ -200,7 +200,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - The test scenes are links that open in a new tab, listed under the headings of `SAVE_RECIPE_GROUPS`. The frame rate counter can be switched off (owner requests).
   - Paladins turn undead by the rule the game prints, not by the number in GemRB's table. The vendored table stays verbatim; the engine corrects the value when it loads (PALTURN-1).
   - The gallery retakes a scene once when its browser never drew a frame.
-- **2026-12-23 · Round 128 · A front page for the public, and lighter scripts (r2219).** [README](../../README.md) · [Gallery](../../_engine_gallery_/README.md)
+- **2026-12-23 · Round 128 · A front page for the public, and lighter scripts (r2219).** [README](../../README.md) · [Gallery](../../gallery/README.md)
   - The README leads with what the project is for: old games kept playable, from the player's own files. It claims only what was tried. Phones and tablets are named as untested.
   - Its collages are cut from the gallery's own pictures by `npm run gallery:collage`, so they follow the engine.
   - `?frame=1024x768` draws the game at another size, for the comparison with 4K. The usual frame stays 1366×768.
@@ -215,7 +215,7 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - A place without `chitin.key` is refused before the running game is closed, and is not remembered. Before, it closed the game and reported a missing font.
   - Chromium refuses `Program Files`, `/Applications` and `~/Library` to every page (`chrome_file_system_access_permission_context.cc`, `kBlockPaths`). The page cannot tell that from a cancelled picker, so the welcome screen explains it.
   - `dusk.svg` is a new drawing made for this project. The letterbox stays black.
-- **2026-12-23 · The gallery also records videos (owner request).** [Gallery](../../_engine_gallery_/README.md) · [Videos](../../_gameplay_videos_/README.md)
+- **2026-12-23 · The gallery also records videos (owner request).** [Gallery](../../gallery/README.md) · [Videos](../../gallery/videos/README.md)
   - Seven clips, 28 MB, are committed with the owner's approval (rule 2).
   - The recorder takes the filtered canvas and a copy of what goes to the speakers, so the page itself is unchanged. Chrome compresses on the graphics chip: 42 drawn frames a second in the Saradush fight, against about 8 with Chromium's own encoder on a busy machine.
 - **2026-12-23 · Round 130 · The game no longer stops for 20 seconds after it opens (HTTPLOCK-1).** [Platform](platform-interface.md)
@@ -589,3 +589,6 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
 - **2026-12-26: The picture check is a project of the engine's, on a page of its own.** [`tests/pictures`](../../tests/pictures/README.md) draws the 156 moments with engine, SDL, files and `host` alone; the web page is no longer in it, so a fault in a menu of the page cannot fail the engine, and the check has its own settings text.
   All pictures equal those drawn on the web page before but one: `tab-names` had shown the light around people while Tab is held, which our finer pictures add, and now shows the engine alone. Thirteen of them are a short set of two minutes, which `check:changed` draws when the engine or anything under the pictures changed. The same scenes still run on the real page (`--url`).
   Helpers for browsers, and the measuring of windows, are in the test kit now, for the gallery and the CHU audit as well; the server's half of `HttpFilesystem` is beside it in `platform-web`. The gate for borders has no list of exceptions any more.
+- **2026-12-26: The gallery is a project of its own.** [`gallery/`](../../gallery/README.md) holds the scene list, the pictures, films and collages, and the four small modules that retake them; before, they lay in three folders with underscores, `docs/media` and `tools/`. It uses the finished page by its address, through
+  [`servePage`](../../apps/game/build/serve-page.mjs). The server says its address only after its first build now, on any free port. Vercel gets none of this: `.vercelignore` leaves out `gallery`, `tests`, `training` and `docs`, and the site was built in such a copy.
+- **2026-12-26: Temporary files go to `_tmp_/`.** Owner decision; before, `grb-tmp/` (rule 16). Git and the gates skip both, since the old folder still lies on disk. Notes about earlier work keep the old name.

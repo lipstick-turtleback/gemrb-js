@@ -1,6 +1,6 @@
 # Gameplay videos
 
-Short clips of [GemRB.js](../README.md) running Baldur's Gate II: Enhanced Edition in a browser, with the
+Short clips of [GemRB.js](../../README.md) running Baldur's Gate II: Enhanced Edition in a browser, with the
 game's own sound. Full HD, 60 frames a second, with **Sharp text** and **FSR** on. Nothing is edited.
 
 | Clip                                                              | Length |
@@ -13,7 +13,7 @@ game's own sound. Full HD, 60 frames a second, with **Sharp text** and **FSR** o
 | [Waukeen's Promenade by day](promenade-walk.mp4)                  | 9 s    |
 | [Adalon, the silver dragon](adalon-talk.mp4)                      | 10 s   |
 
-`npm run gallery -- --films` records them again: see the [gallery page](../_engine_gallery_/README.md#videos-with-sound).
+`npm run gallery -- --films` records them again: see the [gallery page](../README.md#videos-with-sound).
 
 The artwork, music and voices belong to the game's publishers and are not covered by this repository's
 licence. The owner approved keeping these clips here on 2026-12-23 (AGENTS.md rule 2).

@@ -66,4 +66,4 @@ Setting `GRB_TEST_EE=0` alone does not remove every local file dependency from t
 3. Update the documentation alongside the change. Regenerate port reports with `npm run port:report` when the ledger changes. Leave generated reports alone otherwise.
 4. Review `git diff --stat` and `git diff --check`. Describe the change, how to reproduce it, the checks you ran and any unavailable datasets. For UI work, include the viewport size and a cropped image if useful.
 
-Keep temporary files under `grb-tmp/`. Never stage local game data or credentials. See the [project license](LICENSE) and [upstream credits](README.md#upstream-gemrb--our-oracle-and-our-thanks).
+Keep temporary files under `_tmp_/`. Never stage local game data or credentials. See the [project license](LICENSE) and [upstream credits](README.md#upstream-gemrb--our-oracle-and-our-thanks).

@@ -23,7 +23,7 @@ second each.
 | Node test or probe  | `bootOnSaves(root)` then `loadDebugSave(eng, root, "slums")` from [`debug-saves.mjs`](../../../packages/scenarios/src/node.js) |
 
 The command line reads BG2:EE, or the folder in `GRB_DEV_GAME`, and writes under
-`grb-tmp/debug-saves/`. The install is only linked there. The player's own `save` folder is neither
+`_tmp_/debug-saves/`. The install is only linked there. The player's own `save` folder is neither
 read nor written.
 
 **Save now** works during combat, dialogue and cutscenes. It passes `force`, upstream's own

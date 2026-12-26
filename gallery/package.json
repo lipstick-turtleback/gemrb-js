@@ -1,0 +1,20 @@
+{
+	"name": "@gemrb-js/gallery",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Pictures and films of the web page for the README and the gallery, and what takes them",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project gallery --only"
+	},
+	"dependencies": {
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/game": "*",
+		"@gemrb-js/scenarios": "*",
+		"@gemrb-js/test-kit": "*"
+	},
+	"devDependencies": {
+		"playwright": "^1.65.1"
+	}
+}

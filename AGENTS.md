@@ -78,8 +78,8 @@ Rules are numbered for citation and the numbers never change. By theme:
    `decisions.md`). Four owner-approved exceptions (2026-12-23, the last 2026-12-24), all under
    descriptive names: the reference screenshots in
    [`_original_game_screenshots_/`](_original_game_screenshots_/README.md), and pictures of this
-   engine in [`_engine_gallery_/`](_engine_gallery_/README.md), and short videos of it in
-   [`_gameplay_videos_/`](_gameplay_videos_/README.md), and the expected drawings of the picture check in
+   engine in [`gallery/`](gallery/README.md), and short videos of it in
+   [`gallery/videos/`](gallery/videos/README.md), and the expected drawings of the picture check in
    [`tests/pictures/approved/`](tests/pictures/approved/README.md).
 
 3. **No TypeScript compilation.** Plain ES modules + JSDoc types. No build
@@ -221,12 +221,12 @@ Rules are numbered for citation and the numbers never change. By theme:
     game-specific script/module seams. Never hard-code BG2:EE layouts,
     resource names or control ids into `core/` or `plugins/`.
 
-16. **Temp files live under `./grb-tmp` only — never committed.** (owner
+16. **Temp files live under `./_tmp_` only — never committed.** (owner
     directive, 2026-11-25) Every throwaway artifact — probe scripts,
     screenshots (`diag-*.png`), exports, dumps, scratch notes — goes under
-    `grb-tmp/` (gitignored), in a folder per day such as `grb-tmp/2026-12-23/`
-    (owner directive, 2026-12-23). `scripts/` and `tools/` hold only permanent
-    tooling. Anything in `grb-tmp/` can be deleted at any moment (owner directive, 2026-12-25): a script
+    `_tmp_/` (gitignored), in a folder per day such as `_tmp_/2026-12-23/`
+    (owner directive, 2026-12-23; the folder was `grb-tmp/` until 2026-12-26). `scripts/` and `tools/` hold only permanent
+    tooling. Anything in `_tmp_/` can be deleted at any moment (owner directive, 2026-12-25): a script
     that is used a second time, and every draft of a feature, belongs in its tracked place, and nothing tracked may need a file from
     there.
 
@@ -256,7 +256,7 @@ Rules are numbered for citation and the numbers never change. By theme:
     C++ original hand-managed its memory, and the JS translation keeps
     reintroducing unbounded caches, retained actors/maps and per-tick
     allocations — so assume RSS grows until proven otherwise. Every Node invocation (server, tests,
-    parser, build, probe, `grb-tmp/` script) runs with
+    parser, build, probe, `_tmp_/` script) runs with
     `--max-old-space-size=1024`. The root `package.json` scripts already carry
     the flag, so plain `npm test` / `npm run dev` / `npm run inspect` are
     capped. The cap may rise to 2–3 GB only for a genuinely expensive one-off
@@ -439,9 +439,8 @@ tests/integration        tests that need several packages at once: the SDL drive
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 training                 a project of its own that teaches the shadow finder of icons; its output/ is gitignored (training/README.md)
 docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
-grb-tmp                  throwaway artifacts — gitignored, never committed (rule 16)
-_engine_gallery_         pictures of this engine running, and the scenes that retake them (`npm run gallery`)
-_gameplay_videos_        short videos of this engine with sound (`npm run gallery -- --films`)
+_tmp_                    throwaway artifacts — gitignored, never committed (rule 16)
+gallery                  pictures, films and collages of the web page, and the scenes that retake them (`npm run gallery`, `-- --films`)
 _original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
@@ -492,7 +491,7 @@ look for X". The ones to know by heart:
 | [`test-zones.md`](docs/engine/verification/test-zones.md)                             | which area to boot for which live probe (`GRB_DEV_GAME=<root> npm run areas:census` regenerates it)                                                   |
 | [`debug-saves.md`](docs/engine/verification/debug-saves.md)                           | 37 prepared party-and-place moments as real saves (`npm run saves -- list`, `?scenario=<id>`), and a save at any moment                               |
 | [picture check](tests/pictures/README.md)                                             | 156 set-up moments drawn and compared with the approved pictures before each release: `npm run release:check`; thirteen before a commit               |
-| [`_engine_gallery_/`](_engine_gallery_/README.md)                                     | pictures of the engine at its best, retaken from a scene list; add a good one when you see it                                                         |
+| [`gallery/`](gallery/README.md)                                                       | pictures of the engine at its best, retaken from a scene list; add a good one when you see it                                                         |
 | [`chu-window-audit-harness.md`](docs/engine/verification/chu-window-audit-harness.md) | render every CHU window to PNG and sweep input over its controls                                                                                      |
 | [`decisions.md`](docs/engine/decisions.md) · [archive](docs/engine/archive/README.md) | why each choice was made (append-only)                                                                                                                |
 | [`README.md`](README.md)                                                              | what is built, usage, test-data locations, upstream credits                                                                                           |

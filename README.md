@@ -6,13 +6,13 @@ Play Baldur’s Gate II: Enhanced Edition online in your browser or offline as a
 <p align="center">
 <a href="https://gemrb-js.vercel.app/"><strong>Play in your browser</strong></a> ·
 <a href="#install-for-offline-play"><strong>Install for offline play</strong></a> ·
-<a href="_engine_gallery_/README.md">Gallery</a> ·
+<a href="gallery/README.md">Gallery</a> ·
 <a href="#what-works-today">What works today</a> ·
 <a href="docs/engine/mechanics/index.md">How the games work</a> ·
 <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js: an elven city in the trees, a red dragon in an ice storm, meteors falling on a siege, a room of ice and the Tree of Life](docs/media/gallery-places.webp)
+![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js: an elven city in the trees, a red dragon in an ice storm, meteors falling on a siege, a room of ice and the Tree of Life](gallery/collages/places.webp)
 
 Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundreds of voices, thousands of hand-written scripts. The programs that run it do not last as long as the files do. GemRB.js is a free, portable engine for those files, written in plain JavaScript and modelled on [GemRB](https://gemrb.org).
 
@@ -26,7 +26,7 @@ Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundr
 
 ## The same files, then and now
 
-![The same moments twice: the plain look of 2000 at 1024×768, and GemRB.js on a 4K screen](docs/media/gallery-then-and-now.webp)
+![The same moments twice: the plain look of 2000 at 1024×768, and GemRB.js on a 4K screen](gallery/collages/then-and-now.webp)
 
 _Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filter, then enlarged to the same size. Right: what you see on your first visit with a 4K screen. This engine draws both sides from the same files._
 
@@ -43,15 +43,15 @@ All of this is on when you first play, and every part has its own switch in **Se
 
 Hold **Tab** for a soft light around the living: green for friends, grey for neutrals, red for enemies. Doors and chests show with it.
 
-![Close-ups with one switch off and on: sharp text and lines, and outlines](docs/media/gallery-switches.webp)
+![Close-ups with one switch off and on: sharp text and lines, and outlines](gallery/collages/switches.webp)
 
 _One switch at a time, at 200% zoom. Left: off. Right: on._
 
 ## Fights, talk and everything between
 
-![Meteors falling on a siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](docs/media/gallery-windows.webp)
+![Meteors falling on a siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](gallery/collages/windows.webp)
 
-The [engine gallery](_engine_gallery_/README.md) shows GemRB.js running the original game. They use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](_gameplay_videos_/README.md).
+The [engine gallery](gallery/README.md) shows GemRB.js running the original game. They use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](gallery/videos/README.md).
 
 ## Play it
 
@@ -69,7 +69,7 @@ The site delivers the engine. Your computer runs the game locally, without an ac
 2. Wait for **Ready offline** on the welcome screen. The browser has now saved the engine and launcher.
 3. Open **GemRB.js** from your apps, even without an internet connection. Choose your local game folder or select **Play the browser copy** if you made one. The browser copy leaves out movies and music.
 
-![GemRB.js installed on macOS, showing Ready offline and buttons to continue Baldur’s Gate II or choose a game folder](docs/media/gemrb-installed-pwa.webp)
+![GemRB.js installed on macOS, showing Ready offline and buttons to continue Baldur’s Gate II or choose a game folder](apps/game/docs/installed.webp)
 
 _The installed progressive web app (PWA) on macOS. Look for **Ready offline** next to **Settings**._
 

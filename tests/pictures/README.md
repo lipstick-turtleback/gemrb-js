@@ -52,7 +52,7 @@ npm run release:check -- --url http://localhost:8091
 
 Here an edited file does matter: the page reloads, and the scene is lost.
 
-`grb-tmp/release-check/index.html` has all of them on one page. Failed and changed pictures come first. The changed part has a
+`_tmp_/release-check/index.html` has all of them on one page. Failed and changed pictures come first. The changed part has a
 frame, and the committed picture shows while the pointer is over the new one. Below each picture is what the engine
 logged and what does not fit in its windows, without what [known issues](../../docs/engine/verification/known-issues.md) explains. Look at every
 changed picture before committing it: the check knows that a picture changed, not whether it is right.
@@ -66,7 +66,7 @@ changed picture before committing it: the check knows that a picture changed, no
   because creatures come in side by side and roll in another order each time.
 - Sound is off, since some speech is waited for in real time.
 - Filters, sharp text, outlines, grain and the networks are not even loaded (owner request: off): one pixel of the game is one
-  pixel of the picture. The [gallery](../../_engine_gallery_/README.md) shows the game with them.
+  pixel of the picture. The [gallery](../../gallery/README.md) shows the game with them.
 
 Every picture goes through the same WebP encoder, so the same drawing gives the same file. Up to 40 pixels may
 still differ by more than 12 steps of a colour channel, for the sake of other graphics hardware. The committed file

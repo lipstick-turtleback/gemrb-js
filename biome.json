@@ -10,6 +10,7 @@
 			"!**/dist",
 			"!**/.tmp",
 			"!test-results",
+			"!_tmp_",
 			"!grb-tmp",
 			"!training/output",
 			"!**/*.md"

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Build the README's collages from the pictures of the engine gallery (`npm run gallery:collage`).
+// Builds the collages of the README files from the pictures of the gallery (`npm run gallery:collage`).
 //
 // A panel names a gallery picture and the point of it that must stay in view, in pixels of a
 // 1920×1080 picture, whatever size it was saved at. Pictures are cropped and placed side by side; nothing in them is changed.
@@ -7,13 +7,12 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { join } from "node:path";
 import { chromium } from "playwright";
+import { GALLERY } from "./scenes.js";
 
-const repo = join(dirname(fileURLToPath(import.meta.url)), "..");
 const picture = (id) =>
-	`data:image/webp;base64,${readFileSync(join(repo, "_engine_gallery_", `${id}.webp`)).toString("base64")}`;
+	`data:image/webp;base64,${readFileSync(join(GALLERY, "pictures", `${id}.webp`)).toString("base64")}`;
 
 const PLACES = [
 	{ id: "suldanessellar", at: [1130, 455], zoom: 1.02 },
@@ -137,7 +136,7 @@ try {
 		await page.waitForTimeout(500);
 		const png = join(temp, `${name}.png`);
 		await page.screenshot({ path: png });
-		const out = join(repo, "docs/media", `gallery-${name}.webp`);
+		const out = join(GALLERY, "collages", `${name}.webp`);
 		execFileSync("cwebp", ["-quiet", "-q", "88", "-m", "6", "-sharp_yuv", png, "-o", out]);
 		console.log(`gallery collage: ${out} ${width}×${height}`);
 	}

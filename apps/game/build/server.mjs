@@ -23,6 +23,7 @@ const site = preview ? await buildSite() : null;
 
 /** @type {Set<import("node:http").ServerResponse>} */
 const sseClients = new Set();
+const { promise: firstBuild, resolve: built } = Promise.withResolvers();
 
 // Watch the host bundle; notify connected pages to reload after each successful rebuild.
 const base = gameOptions({ dev: true });
@@ -35,6 +36,7 @@ const ctx = preview
 					name: "live-reload",
 					setup(build) {
 						build.onEnd((result) => {
+							built();
 							if (result.errors.length) return;
 							for (const res of sseClients) res.write("event: change\ndata: change\n\n");
 						});
@@ -42,13 +44,16 @@ const ctx = preview
 				},
 			],
 		});
-await ctx?.watch();
+if (ctx) {
+	await ctx.watch();
+	await firstBuild; // a page opened before it would find no scripts
+}
 
 const answerForGame = serveGameFiles(GAME);
 
 const server = http.createServer((req, res) => {
 	const run = async () => {
-		const url = new URL(req.url, `http://127.0.0.1:${port}`);
+		const url = new URL(req.url, "http://localhost");
 
 		if (site) {
 			const file = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
@@ -87,9 +92,10 @@ const server = http.createServer((req, res) => {
 });
 
 await new Promise((done) => server.listen(port, "127.0.0.1", done));
-console.log(`GemRB.js — http://127.0.0.1:${port}/`);
+const address = `http://127.0.0.1:${server.address().port}/`; // port 0 takes a free one
+console.log(`GemRB.js — ${address}`);
 if (GAME && !preview) {
-	console.log(`Open the mounted game at http://127.0.0.1:${port}/?game=/game`);
+	console.log(`Open the mounted game at ${address}?game=/game`);
 } else {
 	console.log("Choose the folder containing chitin.key in the browser.");
 }

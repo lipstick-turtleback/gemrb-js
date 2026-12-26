@@ -8,7 +8,7 @@
 // When the engine or anything else that the picture check stands on has changed, thirteen moments of a real game are drawn
 // and compared at the end. They take a browser, `cwebp` and the game's files; without those it says so.
 //
-// The full output goes into `grb-tmp/<date>/check-all/`; only what failed is printed.
+// The full output goes into `_tmp_/<date>/check-all/`; only what failed is printed.
 
 import { spawn, spawnSync } from "node:child_process";
 import { createWriteStream, existsSync, mkdirSync, readFileSync } from "node:fs";
@@ -58,7 +58,7 @@ function run(part, folder) {
 }
 
 async function main() {
-	const folder = join("grb-tmp", new Date().toISOString().slice(0, 10), "check-all");
+	const folder = join("_tmp_", new Date().toISOString().slice(0, 10), "check-all");
 	mkdirSync(folder, { recursive: true });
 	const step = (...args) => {
 		const { status, stdout, stderr } = spawnSync("npm", ["run", "-s", ...args], {

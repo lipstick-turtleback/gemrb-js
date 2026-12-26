@@ -555,7 +555,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   selling (GUIScript.cpp:7563–7566); GetRealPrice shifts the markup ±5 for
   FEAT_MERCANTILE_BACKGROUND (GUISTORE.py:1760–1764).
 - **Prevention:** snapshot gold/stock/slots BEFORE the action and derive quotes from
-  the price law; probe in grb-tmp first when an assert fails unexpectedly (the engine
+  the price law; probe in `_tmp_/` first when an assert fails unexpectedly (the engine
   is usually right); when auditing coverage, grep cite comments and property shapes,
   then verify with a runtime probe; after behavior is pinned on real data, do a
   line-level diff of the ported function against upstream for guard clauses and log

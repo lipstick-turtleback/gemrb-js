@@ -11,7 +11,7 @@ const PLACES = [
 	"{docs/tests,gallery,training}/package.json",
 ];
 /** Folders inside a project that hold no tests of its own. */
-const NOT_OURS = /(?:^|\/)(?:node_modules|dist|output|_blobs_|_refs_|grb-tmp)(?:\/|$)/;
+const NOT_OURS = /(?:^|\/)(?:node_modules|dist|output|_blobs_|_refs_|_tmp_|grb-tmp)(?:\/|$)/;
 
 /**
  * @typedef {object} Project

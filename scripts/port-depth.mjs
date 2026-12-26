@@ -60,7 +60,7 @@
 //   (an opcode plugin is detected from its EffectDesc table, so the same
 //    command produces the Name → fx_fn → JS-handler matrix)
 //   node scripts/port-depth.mjs --json                # machine-readable
-//   node scripts/port-depth.mjs --out grb-tmp/port-depth   # write the tables
+//   node scripts/port-depth.mjs --out _tmp_/port-depth   # write the tables
 //   node scripts/port-depth.mjs core/X.cpp --cite-outside   # report-only: cites
 //                                # that name a different upstream body
 //

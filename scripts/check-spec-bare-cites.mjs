@@ -226,7 +226,7 @@ export const SCAN_DIRS = [
 	"docs/engine/decisions.md",
 ];
 export const EXTENSIONS = [".md"];
-const SKIP_DIRS = new Set(["archive", "dist", "node_modules", "grb-tmp"]);
+const SKIP_DIRS = new Set(["archive", "dist", "node_modules", "_tmp_", "grb-tmp"]);
 /** How much of a page counts as "its own named source": the lead, before the first `## ` heading. */
 export const HEAD_LINES = 40;
 /**

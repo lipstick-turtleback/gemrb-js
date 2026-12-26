@@ -34,13 +34,13 @@ import {
 } from "./check-spec-bare-cites.mjs";
 
 /**
- * A throwaway checkout under grb-tmp (rule 16): `{ "core/Map.cpp": ["one", "two"] }`. Port sources
+ * A throwaway checkout under _tmp_ (rule 16): `{ "core/Map.cpp": ["one", "two"] }`. Port sources
  * join the same index through `indexPort`, exactly as `buildIndex` merges them in the real tree —
  * `indexOracle` only ever sees the oracle's four extensions.
  */
 function fixture(files) {
-	mkdirSync("grb-tmp", { recursive: true });
-	const root = mkdtempSync(join("grb-tmp", "spec-bare-cites-"));
+	mkdirSync("_tmp_", { recursive: true });
+	const root = mkdtempSync(join("_tmp_", "spec-bare-cites-"));
 	for (const [rel, lines] of Object.entries(files)) {
 		const path = join(root, rel);
 		mkdirSync(dirname(path), { recursive: true });

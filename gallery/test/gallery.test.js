@@ -6,7 +6,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { SAVE_RECIPES } from "@gemrb-js/scenarios";
-import { GALLERY, picturesOf, readScenes, writePictures } from "./engine-gallery.mjs";
+import { GALLERY, picturesOf, readScenes, writePictures } from "../src/scenes.js";
 
 const all = readScenes(readFileSync(join(GALLERY, "scenes.json"), "utf8"));
 const scenes = all.filter((scene) => !scene.film);
@@ -15,13 +15,13 @@ test("every scene starts from a prepared save and has its picture", () => {
 	const saves = new Set(SAVE_RECIPES.map(({ id }) => id));
 	for (const { id, scenario } of all) assert.ok(saves.has(scenario), `${id}: no save ${scenario}`);
 	for (const { id } of picturesOf(scenes)) {
-		assert.ok(existsSync(join(GALLERY, `${id}.webp`)), `${id}: no picture`);
+		assert.ok(existsSync(join(GALLERY, "pictures", `${id}.webp`)), `${id}: no picture`);
 	}
 });
 
 test("no picture is left without its scene", () => {
 	const ids = new Set(picturesOf(scenes).map(({ id }) => id));
-	const pictures = readdirSync(GALLERY).filter((name) => name.endsWith(".webp"));
+	const pictures = readdirSync(join(GALLERY, "pictures")).filter((name) => name.endsWith(".webp"));
 	assert.deepEqual(
 		pictures.filter((name) => !ids.has(name.slice(0, -5))),
 		[],

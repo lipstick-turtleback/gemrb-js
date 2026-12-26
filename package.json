@@ -14,6 +14,7 @@
 		"packages/*",
 		"apps/*",
 		"docs/tests",
+		"gallery",
 		"tests/*"
 	],
 	"scripts": {
@@ -70,8 +71,8 @@
 		"port:depth": "node --max-old-space-size=1024 scripts/port-depth.mjs",
 		"test:data": "GRB_TEST_DATA=1 npm test",
 		"test:demo": "node --max-old-space-size=64 packages/test-kit/bin/test.js --demo",
-		"gallery": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label gallery --limit 4G -- node --max-old-space-size=1024 tools/engine-gallery.mjs",
-		"gallery:collage": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label collage --limit 2G -- node --max-old-space-size=1024 tools/gallery-collage.mjs",
+		"gallery": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label gallery --limit 4G -- node --max-old-space-size=1024 gallery/src/take.js",
+		"gallery:collage": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label collage --limit 2G -- node --max-old-space-size=1024 gallery/src/collage.js",
 		"release:check": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label release:check --limit 4G -- node --max-old-space-size=1024 tests/pictures/src/check.js",
 		"networks:compare": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label networks:compare --limit 4G -- node --max-old-space-size=1024 tools/compare-networks.mjs",
 		"icons:shadows": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label icons:shadows --limit 2G -- node --max-old-space-size=1024 tools/icon-shadow-sheet.mjs",
