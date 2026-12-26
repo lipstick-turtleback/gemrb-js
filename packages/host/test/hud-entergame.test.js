@@ -44,7 +44,7 @@ import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { importCharacter } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
 import { getEffects } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { loadHudWindows, openHudCanvas, prepareHudWindowManager } from "./gui-window.js";
+import { loadHudWindows, openHudCanvas, prepareHudWindowManager } from "../src/windows.js";
 
 const STATE_DEAD = 0x800; // ie_stats.py STATE_DEAD
 

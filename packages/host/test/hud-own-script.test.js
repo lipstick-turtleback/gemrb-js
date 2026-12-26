@@ -10,7 +10,7 @@ import { bootEngine } from "@gemrb-js/engine";
 import { enterGame } from "@gemrb-js/engine/GUIScripts/pst/Game.js";
 import { resetPstMessageWindow } from "@gemrb-js/engine/GUIScripts/pst/MessageWindow.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { loadHudWindows, openHudCanvas, prepareHudWindowManager } from "./gui-window.js";
+import { loadHudWindows, openHudCanvas, prepareHudWindowManager } from "../src/windows.js";
 
 const path = gameFolder("Planescape Torment Enhanced Edition/");
 const quiet = {

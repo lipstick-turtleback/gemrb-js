@@ -2,19 +2,22 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
-import { ControlAction } from "../src/core/GUI/Control.js";
-import { EventMgr, EventType, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
-import { Point } from "../src/core/Region.js";
+import { ButtonFlags, ButtonState } from "@gemrb-js/engine/core/GUI/Button.js";
+import { ControlAction } from "@gemrb-js/engine/core/GUI/Control.js";
+import { EventMgr, EventType, GEM_KEY, GEM_MB } from "@gemrb-js/engine/core/GUI/EventMgr.js";
+import { Point } from "@gemrb-js/engine/core/Region.js";
 import {
 	CREKnownSpell,
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
-} from "../src/core/Spellbook.js";
-import { isDualClassed } from "../src/GUIScripts/GUICommon.js";
-import { LUSKILLS_TYPE_DUALCLASS, setupSkillsWindow } from "../src/GUIScripts/LUSkillsSelection.js";
-import { IE } from "../src/includes/ie_stats.js";
+} from "@gemrb-js/engine/core/Spellbook.js";
+import { isDualClassed } from "@gemrb-js/engine/GUIScripts/GUICommon.js";
+import {
+	LUSKILLS_TYPE_DUALCLASS,
+	setupSkillsWindow,
+} from "@gemrb-js/engine/GUIScripts/LUSkillsSelection.js";
+import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const settle = () => new Promise((r) => setTimeout(r, 60));
 
@@ -22,8 +25,8 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data",
 }, async (t) => {
 	const { bootEngine } = await import("@gemrb-js/engine");
-	const { openHudCanvas } = await import("../../../apps/game/gui-window.js");
-	const { openDualClassWindow } = await import("../src/GUIScripts/DualClass.js");
+	const { openHudCanvas } = await import("@gemrb-js/host");
+	const { openDualClassWindow } = await import("@gemrb-js/engine/GUIScripts/DualClass.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
@@ -70,7 +73,7 @@ test("BG2 EE dual-class chain opens the authored mage and thief pickers", {
 	assert.ok(hud);
 	const { manager, events } = hud;
 	t.after(() => manager.dispose());
-	// The bag the GUI scripts are bound with (apps/game/gui-window.js): the host's seams over
+	// The bag the GUI scripts are bound with (packages/host/src/windows.js): the host's seams over
 	// the engine facade. The hook bag alone is not a script bag — it carries only what the
 	// host injects, so a binding the host no longer duplicates (r2111) would be missing here
 	// and the harness would fail on its own gap, not on a port defect.

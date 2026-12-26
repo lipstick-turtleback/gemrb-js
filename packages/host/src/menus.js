@@ -13,19 +13,12 @@ import { mainLogger } from "@gemrb-js/engine";
 /**
  * Run the campaign menus until the scripts enter, fail, or quit the game.
  * @param {object} eng boot result
- * @param {HTMLCanvasElement} _canvas the fixed game frame (input reaches the engine through SDL)
  * @param {object} video the engine Video over the canvas
  * @param {{manager: object, events: EventMgr}} prepared the shared CHU stack
  * @param {{ saveConfig?: () => boolean, signal?: AbortSignal }} [options]
  * @returns {Promise<{pc: object|null, saved: boolean}|null>} EnterGame result, or null on quit
  */
-export async function runCharGenScreen(
-	eng,
-	_canvas,
-	video,
-	prepared,
-	{ saveConfig, signal: bootSignal } = {},
-) {
+export async function runMenus(eng, video, prepared, { saveConfig, signal: bootSignal } = {}) {
 	const { manager } = prepared;
 	eng.guiHooks.windowServices.saveConfig = saveConfig;
 

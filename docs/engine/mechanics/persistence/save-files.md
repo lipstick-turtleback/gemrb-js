@@ -759,7 +759,7 @@ in place:
 - `Interface::QuitGame`'s `game.reset()` (`:2491`) is the same call but its
   `gameReset` seam stays unsupplied: the host returns to the start screen in
   the same page, and that hand-off is pinned as a live-session one by
-  `apps/game/hud-entergame.test.js` (`found-issues` row `M1-GAMERESET`,
+  `packages/host/test/hud-entergame.test.js` (`found-issues` row `M1-GAMERESET`,
   narrower: the engine side now exists).
 
 **A load is all-or-none** (r2151, PR57-1). Upstream builds the replacement in a

@@ -164,7 +164,7 @@ consumption map. Only controls receiving all four events count toward controlsEx
   import time cover CHU-defined behavior.
 - Scripted checks open the game pages and assert how they respond to data and
   input. `gui-start.test.js` clicks the stock campaign and options buttons.
-  `apps/game/hud-entergame.test.js` uses the production HUD and SDL driver for
+  `packages/host/test/hud-entergame.test.js` uses the production HUD and SDL driver for
   Record and Biography, merchant stock and item descriptions, journal entry
   editing, scrolling and saving, and both map views. They run under `npm test`.
 - Benign noise to expect: `ScrollView: Unable to add scrollbars: missing default

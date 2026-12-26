@@ -5283,8 +5283,8 @@
 			"round": 2218,
 			"notes": "SAVETEXT-1, NAMECOLOR-1, LOGROWS-1, LOGSLIDE-1, LOGOPEN-1, LOGOPEN-2, TALKGREY-1, TALKTOP-1, PALTURN-1",
 			"tests": [
-				"apps/game/dev-entry.test.js",
-				"apps/game/hud-entergame.test.js",
+				"tests/integration/entering-a-game.test.js",
+				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/gui-message-window.test.js",
 				"packages/engine/test/r2218-message-log.test.js"
 			]
@@ -5462,7 +5462,7 @@
 			"round": 2205,
 			"notes": "Bags open from the inventory and return to it (STORE-BAG-OPEN-1, STORE-BAG-DONE-1); store page and bar centred (STORE-CENTRE-1); steal page scrollbar (STORE-BAR-2); EE title size and capitals kept in their line (TITLEFONT-1, FONTTOP-1).",
 			"tests": [
-				"apps/game/hud-entergame.test.js",
+				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/r1924-store-placement.test.js",
 				"packages/engine/test/fonts-table.test.js"
 			]
@@ -5552,7 +5552,7 @@
 			"tests": [
 				"packages/engine/test/gui-message-window.test.js",
 				"packages/engine/test/fonts-table.test.js",
-				"apps/game/random-hero.test.js"
+				"tests/integration/random-hero.test.js"
 			]
 		},
 		{
@@ -5564,7 +5564,7 @@
 			"notes": "The Black Pits button starts the campaign from STARTBP, TBPPARTY and BLACKPIT (marked port extension; BP-START-1).",
 			"tests": [
 				"packages/engine/test/r2281-start-entry.test.js",
-				"apps/game/dev-entry.test.js"
+				"tests/integration/entering-a-game.test.js"
 			]
 		},
 		{
@@ -5586,7 +5586,7 @@
 			"round": 2196,
 			"notes": "gs.applySpell takes core->ApplySpell's order, so scripted spells work in the game (APPLY-7).",
 			"tests": [
-				"apps/game/hud-entergame.test.js",
+				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/r2089-applyspell-binding.test.js"
 			]
 		},
@@ -5599,7 +5599,7 @@
 			"notes": "EE store pages keep their bar on a 768 px screen and show no stray scrollbar; the pop-ups are centred (STORE-FIT-1, STORE-BAR-1).",
 			"tests": [
 				"packages/engine/test/r1924-store-placement.test.js",
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			]
 		},
 		{
@@ -5616,12 +5616,12 @@
 		{
 			"id": "r2194-own-hud-archived-movies",
 			"source": "GUIScripts/pst/MessageWindow.py:25-60",
-			"target": "apps/game/gui-window.js",
+			"target": "packages/host/src/windows.js",
 			"status": "verified",
 			"round": 2194,
 			"notes": "The web host keeps the HUD a game's own MessageWindow.OnLoad mounted (PSTEE-26); movies are looked up in the language folder, movies/ and the BIFs (MOVIE-ARC-1).",
 			"tests": [
-				"apps/game/hud-own-script.test.js",
+				"packages/host/test/hud-own-script.test.js",
 				"packages/platform-web/test/movies.test.js"
 			]
 		},
@@ -5925,7 +5925,7 @@
 			"notes": "GemRB.LoadGame queues through SetupLoadGame: the last request before a frame wins (PR57-7).",
 			"tests": [
 				"packages/engine/test/interface-handleflags.test.js",
-				"apps/game/dev-entry.test.js"
+				"tests/integration/entering-a-game.test.js"
 			]
 		},
 		{
@@ -5983,7 +5983,7 @@
 			"round": 2156,
 			"notes": "Draw editable text with a transparent default and disarm the selected stored effect.",
 			"tests": [
-				"apps/game/hud-entergame.test.js",
+				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/r1627-guimg-sequencer.test.js"
 			]
 		},
@@ -7476,7 +7476,7 @@
 		{
 			"id": "r1276-actor-core-seams",
 			"source": "core/Scriptable/Actor.cpp:3209,4100–4114,4240–4280,5664,6543–6555,8062–8078 + core/Interface.h:243–252 + plugins/GUIScript/GUIScript.cpp:10138–10160",
-			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/boot.js + packages/host/src/windows.js",
 			"status": "verified",
 			"round": 1276,
 			"notes": "Actor seam audit: the boot's ftToHit was 4 (FT_ACTIONS) and ftMisc/ftCasting were never set, so modal and casting feedback never showed: Actor now uses the canonical FT constants. AoE modal spells (bard song) never applied (unwired applySpellPoint → core ApplySpellPoint); PersonalizePSTString ported; fatigue luck now via GameData.ResolveStatBonus; DialogInterrupt checks the Dialog verbal constant; ChunkActor ported and the Gore option read from core->GetDictionary. The host's gamePause re-implementation forwards to the engine GemRB.GamePause binding.",
@@ -7636,7 +7636,7 @@
 		{
 			"id": "r1256-live-chargen-gui-laws",
 			"source": "core/Interface.cpp:1029–1083,1892–1912,858–884 + GUIScripts/GUIPortraitCommon.py + GUIScripts/GUICG13.py + GUIScripts/bg2/GUICG19.py + GUIScripts/PaperDoll.py:19–63,219–221 + core/GUI/View.cpp:394–429 + core/GUI/TextArea.cpp:227 + plugins/GUIScript/GUIScript.cpp:523,2085–2086 + plugins/SDLVideo/SDL20Video.cpp:443–452",
-			"target": "apps/game/chargen-screen.js + packages/engine/src/boot.js + packages/engine/src/GUIScripts/{GUIPortraitCommon,GUICG13,GUICG19,PaperDoll,GUICommon,GUIRECCommon,GUIClasses}.js + packages/engine/src/core/GUI/{View,TextArea,Window,WindowManager}.js + packages/host/src/sdl-video.js",
+			"target": "packages/host/src/menus.js + packages/engine/src/boot.js + packages/engine/src/GUIScripts/{GUIPortraitCommon,GUICG13,GUICG19,PaperDoll,GUICommon,GUIRECCommon,GUIClasses}.js + packages/engine/src/core/GUI/{View,TextArea,Window,WindowManager}.js + packages/host/src/sdl-video.js",
 			"status": "verified",
 			"round": 1256,
 			"notes": "Character generation runs live in the browser before any area loads, through the pre-game Interface::Main frame, and enters AR0602 via QF_ENTERGAME (verified live on BG2:EE: campaign menu → New Game → chargen → Accept → opening cutscene). GUIPortraitCommon (both modes), GUICG13, GUICG19 and the PaperDoll colour sources are ported. GUI law fixes: AddSubviewInFrontOfView with no sibling inserts at the back; TextArea attaches its scrollview through the base method; LoadWindow defaults to PosCentered; BlitVideoBuffer adds the buffer origin (modal windows); CreateView buttons get the button font; SaveStats/SetPlayerStat write base stats; host key input is not swallowed by a focused toolbar button.",
@@ -8052,7 +8052,7 @@
 		},
 		{
 			"source": "GUIScripts/GUIREC.py:81–86,447–453,516–531,578–635 + core/GUI/Window.cpp:361–419,540–611 (records text and scrollbar dispatch)",
-			"target": "packages/engine/src/GUIScripts/GUIREC.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/GUIScripts/GUIREC.js + packages/host/src/windows.js",
 			"status": "verified",
 			"notes": "r964: localized lore, saving throws and resistances in the authored records TextArea, clipped DOM text projection and browser pointer routing for CHU scrollbars. The main window now calls the full GetStatOverview (GUIREC.py:256–282) with the original initials color, shared UpdateMageSchool (GUICommon.py:673–680), and the base-stat and proficiency formatting laws (GUIRECCommon.py:611–655). Class headers resolve kits, XP thresholds and reactivation against the correct old/new or multiclass row (GUIREC.py:283–394; gui-records.test.js). Thief skill rows use thiefscl class/kit eligibility (GUIRECCommon.py:23,481–500), with the vendored classic table pair enabling the Level Up allocation test. Level Up shares the resolved class fallback for point budgets and uses numeric rules and bound skill indices (LUSkillsSelection.py:177–193,223–274,331–414; gui-levelup.test.js). Corrected the game/mode offsets, EE dual class button remap and scrollbar setup (:74–150; gui-dualclass.test.js, gui-levelup.test.js). Dual Class preserves child modal order, keyboard Back/Cancel and spellbook rollback/cleanup (DualClass.py:64–95,168–185,247–287,474–625; Spellbook.py:778–856). The BG2/EE mage path opens GUIREC:8 and learns page selections (DualClass.py:511–519; LUSpellSelection.py:47–305,421–565,637–689; Spellbook.py:515–552,906–922). Level Up opens the same picker for spontaneous casters with wizard slot gains and uses numeric specialist slot bonuses (LevelUp.py:269–277,629–645; gui-levelup.test.js). Level Up uses cleric slot precedence while learning from all divine classes (LevelUp.py:646–701; gui-levelup.test.js). Authored Level Up separates stat preparation from the Done commit (LevelUp.py:148–182,442–484). Done closes before refreshing portraits and the active Record description (LevelUp.py:495–498). Done reactivates a former dual class on the strict level crossing and restores stats, proficiencies and casting (LevelUp.py:488–493,515–601). The ToB High-Level Abilities picker uses the authored grid, threshold budgets, prerequisites and persistent HLA effects (LevelUp.py:201–241,501–513; bg2/LUHLASelection.py:29–425). Level Up news uses base stats, the actual picker budgets, reactivation and ability gains (LevelUp.py:86–91,244–264,319–454).",
 			"tests": [
@@ -8074,7 +8074,7 @@
 		},
 		{
 			"source": "GUIScripts/GUIREC.py:31–74,666–769 + GUIScripts/GUICommon.py:263–431,682–722 (BG2 Records Information)",
-			"target": "packages/engine/src/GUIScripts/GUIREC.js + packages/engine/src/GUIScripts/GUICommon.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/GUIScripts/GUIREC.js + packages/engine/src/GUIScripts/GUICommon.js + packages/host/src/windows.js",
 			"status": "verified",
 			"notes": "r968: authored Information modal with live PCStats, party shares, class titles and time in party. Done and Escape close the modal.",
 			"tests": [
@@ -8084,7 +8084,7 @@
 		},
 		{
 			"source": "GUIScripts/GUIRECCommon.py:25–28,402–417 + plugins/CREImporter/CREImporter.cpp:1339–1342 + GUIScripts/bg2/CharGenEnd.py:103–110 (BG2 Biography)",
-			"target": "packages/engine/src/GUIScripts/GUIRECCommon.js + packages/engine/src/plugins/CREImporter/CREImporter.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/GUIScripts/GUIRECCommon.js + packages/engine/src/plugins/CREImporter/CREImporter.js + packages/engine/src/boot.js + packages/host/src/windows.js",
 			"status": "verified",
 			"notes": "r969: authored Biography modal reads CRE verbal slot 74. Live CRE import restores all BG2 verbal slots. Newly created BG2 characters use the regular TLK biography. Closing the nested modal restores the Information focus.",
 			"tests": [
@@ -8124,7 +8124,7 @@
 		},
 		{
 			"source": "GUIScripts/GUILOAD.py:22–150 + core/SaveGameIterator.cpp:42–110,213–339 + core/GUI/Button.cpp:109–181,598–614 + core/GUI/View.cpp:749–770 (BG2 load menu)",
-			"target": "packages/engine/src/GUIScripts/GUILOAD.js + packages/engine/src/core/SaveGameIterator.js + packages/engine/src/core/GUI/Button.js + apps/game/gui-window.js + apps/game/main.js",
+			"target": "packages/engine/src/GUIScripts/GUILOAD.js + packages/engine/src/core/SaveGameIterator.js + packages/engine/src/core/GUI/Button.js + packages/host/src/windows.js + apps/game/main.js",
 			"status": "verified",
 			"notes": "Authored GUILOAD rows, save metadata, scrollbar proxy and cancellation. Start2 dispatches to direct pregame loading with the selected campaign WMP; in-game loads show GUIOPT confirmation. Pregame entry waits for restoration; the authored loading screen and slot deletion from this list remain pending.",
 			"tests": [
@@ -8143,7 +8143,7 @@
 		},
 		{
 			"source": "core/GUI/View.cpp:673–684,749–770 + core/GUI/View.h:123 + core/GUI/ScrollBar.h:91 + core/GUI/Window.cpp:557–567 + plugins/SDLVideo/SDL20Video.cpp:919–938 (wheel speed scaling)",
-			"target": "packages/engine/src/core/GUI/Window.js + packages/engine/src/core/GUI/View.js + packages/engine/src/core/GUI/ScrollBar.js + packages/engine/src/core/GUI/WindowManager.js + apps/game/gui-window.js + apps/game/main.js",
+			"target": "packages/engine/src/core/GUI/Window.js + packages/engine/src/core/GUI/View.js + packages/engine/src/core/GUI/ScrollBar.js + packages/engine/src/core/GUI/WindowManager.js + packages/host/src/windows.js + apps/game/main.js",
 			"status": "verified",
 			"notes": "r975: hosts send wheel clicks times the mouse scroll speed; step scrollers (ScrollBar, directly or as an event proxy) divide it back to at least one step, per-pixel views get it raw, and unhandled deltas bubble scaled.",
 			"tests": [
@@ -8163,7 +8163,7 @@
 		},
 		{
 			"source": "GUIScripts/GUISAVE.py:31–151,172–319 + GUIScripts/GUICommonWindows.py:130–167 + core/GUI/TextEdit.cpp:52–124 (BG2 Save window)",
-			"target": "packages/engine/src/GUIScripts/GUISAVE.js + packages/engine/src/core/GUI/TextEdit.js + apps/game/gui-window.js + apps/game/main.js",
+			"target": "packages/engine/src/GUIScripts/GUISAVE.js + packages/engine/src/core/GUI/TextEdit.js + packages/host/src/windows.js + apps/game/main.js",
 			"status": "verified",
 			"notes": "r985: authored rows, previews, new name dialog, rename/overwrite, and confirmed delete. Classic and EE CHU headless tests exercise the native writers through the browser adapter. Confirm closes Options before the write, restoring the preceding pause and game input. Direct opens track the live save window and restore input on close or failed open. The stock EE test covers both entry points and Cancel.",
 			"tests": [
@@ -8195,7 +8195,7 @@
 		},
 		{
 			"source": "GUIScripts/GUIREC.py:59–61 + GUIScripts/GUIRECCommon.py:54–113,308–399 + core/GUI/TextArea.cpp:360–389,739–746 (BG2 Biography editor)",
-			"target": "packages/engine/src/GUIScripts/GUIREC.js + packages/engine/src/GUIScripts/GUIRECCommon.js + packages/engine/src/core/GUI/TextArea.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/GUIScripts/GUIREC.js + packages/engine/src/GUIScripts/GUIRECCommon.js + packages/engine/src/core/GUI/TextArea.js + packages/host/src/windows.js",
 			"status": "verified",
 			"notes": "r988: authored Customize and Biography windows, exportable party gating, multiline editing, Clear/Revert/Done/Cancel and classic/EE save round trips. Browser supplies native text editing and IME.",
 			"tests": [
@@ -8248,7 +8248,7 @@
 		},
 		{
 			"source": "GUIScripts/MenuWindow.py:65–79,81–333 + GUIScripts/Clock.py:10–52 (BG2 option pane and pause dial)",
-			"target": "packages/engine/src/GUIScripts/MenuWindow.js + packages/engine/src/GUIScripts/Clock.js + packages/engine/src/index.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/GUIScripts/MenuWindow.js + packages/engine/src/GUIScripts/Clock.js + packages/engine/src/index.js + packages/host/src/windows.js",
 			"status": "verified",
 			"notes": "r1037: InitOptionButton/SetupMenuWindowControls/UpdateMenuWindowControls/OnLockViewPress/AIPress/RestPress/RealRestPress and the per-game option tables; createClockButton/updateClock (CGEAR gameanim ring, CPEN hand sub-button, CDIAL hour frame, tooltip 16041). GS_* flags ride GameSetScreenFlags and SF_* flags GameControlSetScreenFlags, matching GUIScript.cpp:3136–3170. · r1039: bindMenuWindow no longer invents the OPT_BTN pressed-state poll — top-window open/close (GUICommonWindows) and SelectionChanged own the button states; the host refresh hook only advances the Clock.UpdateClock dial.",
 			"tests": [
@@ -8257,7 +8257,7 @@
 		},
 		{
 			"source": "GUIScripts/PortraitWindow.py:83–304,316–397 (BG2 portrait pane)",
-			"target": "packages/engine/src/GUIScripts/PortraitWindow.js + packages/engine/src/index.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/GUIScripts/PortraitWindow.js + packages/engine/src/index.js + packages/host/src/windows.js",
 			"status": "verified",
 			"notes": "r1037: six authored slots with digit global hotkeys and the portrait var, SetupPortraitButton (PICTURE/ANCHOR/LOCKED, pick/shift/control, OpenInventoryWindowClick right press, drag swap, hover locate, per-PC hotkey), SetupButtonBorders, MinimizePortraits (GS_PORTRAITPANE) and UpdatePortraitWindow visibility/icon-row/border/tooltip law.",
 			"tests": [
@@ -8309,7 +8309,7 @@
 			"notes": "r1043: the authored area-map/travel GUI scripts as engine code — GUIMA RevealMap/ShowMap (button1 LOCKED, label cleared, ShowMapNotes=REVEAL_MAP, modal gray + GamePause), InitMapWindow (Map focus, IE_ACT_MOUSE_PRESS double-click close, HasMapNotes → checkbox OR bind + right-press AddNoteWindow), InitWorldMapWindow (WF_ALPHA_CHANNEL reset, floattxt font, scroll-button intervals, SetAction(ChangeTooltip)), the CreateTopWinLoader-installed toggles/openers (GUIMAP/GUIWMAP) with OpenTravelWindow disabling unbalanced control 0, AddNoteWindow (label seed, FLAG1 SetSprites + eight Color radios, IWD2 TextArea replacement + centering, set/remove/escape buttons, OnClose restore), ChangeTooltip <23084>: <Distance>, the arrow Scroll map, and GUIMACommon.MoveToNewArea (destination/current-area/invalid guards, PST close+pause, FROMMAP fallback, AdvanceTime hours*300 and the HOUR/DURATION/10689 or PST log strings); GUIClasses CreateView/ReplaceSubview materialize the map and travel controls through the same svc seam (kernel shared with the r1041/r1042 controls). ColorWhitish is defined locally (GUIDefines.py:71). The stock BG2:EE map-note editor keeps its authored TextArea and enables editing by control type (GUIMA.py:201–213). The production HUD test covers creating, editing, canceling and removing notes by input dispatch.",
 			"tests": [
 				"packages/engine/test/gui-guima.test.js",
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			]
 		},
 		{
@@ -8406,7 +8406,7 @@
 		},
 		{
 			"source": "core/GUI/WindowManager.cpp:87–100,111–124 + core/GUI/GUIFactory.cpp:14–22 + plugins/GUIScript/GUIScript.cpp:527–529 (LoadWindow) + core/ResourceManager.cpp:166 (sync read) + core/GameScript/Actions.cpp:5799–5862 (UseContainer) + core/Interface.cpp:3494–3501 (SetCurrentContainer)",
-			"target": "apps/game/gui-window.js + apps/game/main.js + packages/engine/src/index.js + packages/engine/src/GUIScripts/Container.js + packages/engine/src/core/GameScript/ActionLinks.js + packages/engine/test/gui-loadwindow.test.js + packages/engine/test/actionlinks-sweep.test.js + packages/engine/test/boot-scripts.test.js",
+			"target": "packages/host/src/windows.js + apps/game/main.js + packages/engine/src/index.js + packages/engine/src/GUIScripts/Container.js + packages/engine/src/core/GameScript/ActionLinks.js + packages/engine/test/gui-loadwindow.test.js + packages/engine/test/actionlinks-sweep.test.js + packages/engine/test/boot-scripts.test.js",
 			"status": "verified",
 			"notes": "r1053: the authored CHU path finally reaches the player — openHudCanvas installs CHUImporter as WindowManager's GUI factory (setGUIFactory) over the scheduler's synchronous getBytes seam and binds the ported Container.py script to host services, so clicking a container loads authored window 8 from GUIW/GUIW10; apps/game keeps the DOM LootWin only as a capability-gated fallback (hasContainerWindow() probes the parsed pack, never runtime state), honouring rule 11's one-UI law. The engine index exports CHUImporter/parseChu/createWindowFromChu/CHU_CONTROL and Container's CONTAINER_WINDOW_ID/CONTAINER_WINDOW_POS so the host imports its own API, not internal paths. svc seam law recorded here: GameCheck functions read svc.gameType while Clock/MenuWindow/PortraitWindow read boolean fields (isPST/isBG2OrEE/…), so the host derives both families from one probe. · r1053 (rule 12): UseContainer now logs both refusals upstream prints (Actions.cpp:5817 no container armed for this actor, :5822 could not get close enough); the real-disc boot-scripts loot harness selects the PC it clicks with, matching the first-selected-PC guard of Interface.cpp:3494–3501.",
 			"tests": [
@@ -8418,11 +8418,11 @@
 		},
 		{
 			"source": "GUIScripts/GUISAVE.py:31–305 + core/System/VFS.cpp:439–498,637–655 (save draft writes/deletes)",
-			"target": "apps/game/gui-window.js + apps/game/main.js + packages/platform-web/src/save-filesystem.js",
+			"target": "packages/host/src/windows.js + apps/game/main.js + packages/platform-web/src/save-filesystem.js",
 			"status": "verified",
 			"notes": "r1242: the authored Save window's save and delete callbacks now use the same SaveFilesystem draft transaction as quick/autosaves. Previously the HUD called eng.saveGame/deleteSaveGame directly; overwriting Auto-Save deleted the old slot, then MakeDirectory was refused with 'no save in progress'. The host adapter keeps the intentional write guard and runs the entire engine operation inside commitNow, including deletion, directory creation and file writes. Missing browser save storage logs and refuses instead of falling back to an untransactional engine write.",
 			"tests": [
-				"apps/game/save-window.test.js",
+				"packages/host/test/save-window.test.js",
 				"packages/platform-web/test/save-filesystem.test.js"
 			]
 		},
@@ -8599,13 +8599,13 @@
 			"priority": "P0",
 			"title": "BG character export header and chargen backup",
 			"source": "plugins/CREImporter/CREImporter.cpp:503–579,2625–2643 + core/Interface.cpp:3780–3818 + plugins/GUIScript/GUIScript.cpp:4272–4281",
-			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js + packages/engine/src/core/Interface.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js + packages/engine/src/core/Interface.js + packages/engine/src/boot.js + packages/host/src/windows.js",
 			"status": "verified",
 			"notes": "Writes BG1 and BG2 CHR headers around the existing CRE writer. Record, script, and chargen backup exports share the same entry point, and the web host captures both files in one storage draft.",
 			"tests": [
 				"packages/engine/test/cre-write.test.js",
 				"packages/engine/test/gui-chargen-dispatch.test.js",
-				"apps/game/save-window.test.js"
+				"packages/host/test/save-window.test.js"
 			]
 		},
 		{
@@ -8666,7 +8666,7 @@
 		},
 		{
 			"source": "GUIScripts/GUILOAD.py:154–175 + unhardcoded/shared/keymap.2da:30 + core/SaveGameIterator.cpp:283–297 + plugins/GUIScript/GUIScript.cpp:324–358 (Quick_Load)",
-			"target": "packages/engine/src/GUIScripts/GUILOAD.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/GUIScripts/GUILOAD.js + packages/engine/src/boot.js + packages/host/src/windows.js",
 			"status": "verified",
 			"notes": "GetQuickLoadSlot + QuickLoadPressed ported: the keymap.2da Quick_Load row had no consumer at all (boot only logged 'keymap function GUILOAD.QuickLoadPressed has no port consumer'). Slot law verbatim: the first SaveID-1 slot, else the second slot when its SaveID > 1 (expansions keep the quicksave out of slot 1), with a rule-12 log when nothing matches. Seams: startLoadScreen (LoadScreen.StartLoadScreen), loadGame (Interface::SetupLoadGame) and enterGame (QF_ENTERGAME) — all deferred flags upstream, so no save is loaded inside the GUIScript call. boot consumes the row after the host hook (the host's load boundary is a session restart bound to the slot); apps/game supplies that boundary through the same GUILOAD law.",
 			"tests": [
@@ -8969,10 +8969,10 @@
 		{
 			"id": "r1491-getsystemvariable-binding",
 			"source": "plugins/GUIScript/GUIScript.cpp:9634–9697 (GemRB.GetSystemVariable); core/Interface.cpp:705,1145,1602,2368–2377 (the config.Width/Height/Bpp/GamePath/SavePath reads); core/GUI/EventMgr.cpp:49 (TouchInputEnabled)",
-			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js + boot.js guiScriptSvc + apps/game/gui-window.js",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js + boot.js guiScriptSvc + packages/host/src/windows.js",
 			"status": "verified",
 			"round": 1491,
-			"notes": "GemRB.GetSystemVariable had no engine home: every GUI script asked for it through an optional service key that only the host supplied (apps/game/gui-window.js re-implemented four indices from the canvas size and answered 0 — or nothing — for the rest, with a stale GUIScript.cpp:7481–7494 cite). That is a host stand-in for an engine binding (rule 13), and it also meant SV_BPP, SV_TOUCH, SV_SAVEPATH and SV_UNHARDCODEDPATH were unreachable. Ported the binding into the GUIScript plugin: getSystemVariable(index, {config, getINIConfig, touchInput}) reproduces the upstream switch exactly — Bpp/Width/Height/GamePath/SavePath/GemRBUnhardcodedPath from InterfaceConfig, SV_TOUCH from the EventMgr::TouchInputEnabled static, SV_INICONF from Interface::INIConfig, and -1 for anything outside the list — plus the SV_* index table the binding needs. boot.js's guiScriptSvc now exposes it over the engine's own config + getINIConfig + EventMgr static, and the host's stand-in is deleted (the GUIScript SV_* imports went with it).",
+			"notes": "GemRB.GetSystemVariable had no engine home: every GUI script asked for it through an optional service key that only the host supplied (packages/host/src/windows.js re-implemented four indices from the canvas size and answered 0 — or nothing — for the rest, with a stale GUIScript.cpp:7481–7494 cite). That is a host stand-in for an engine binding (rule 13), and it also meant SV_BPP, SV_TOUCH, SV_SAVEPATH and SV_UNHARDCODEDPATH were unreachable. Ported the binding into the GUIScript plugin: getSystemVariable(index, {config, getINIConfig, touchInput}) reproduces the upstream switch exactly — Bpp/Width/Height/GamePath/SavePath/GemRBUnhardcodedPath from InterfaceConfig, SV_TOUCH from the EventMgr::TouchInputEnabled static, SV_INICONF from Interface::INIConfig, and -1 for anything outside the list — plus the SV_* index table the binding needs. boot.js's guiScriptSvc now exposes it over the engine's own config + getINIConfig + EventMgr static, and the host's stand-in is deleted (the GUIScript SV_* imports went with it).",
 			"tests": [
 				"packages/engine/test/r1491-systemvariable.test.js"
 			]
@@ -9309,13 +9309,13 @@
 		},
 		{
 			"source": "GUIScripts/GUISTORE.py:890–935,1066–1183,1300–1385,1521–1582,1935–1978 + plugins/GUIScript/GUIScript.cpp:6677–6710,7134–7145,7388–7411",
-			"target": "packages/engine/src/GUIScripts/GUISTORE.js + packages/engine/src/core/StoreSession.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/GUIScripts/GUISTORE.js + packages/engine/src/core/StoreSession.js + packages/host/src/windows.js",
 			"status": "verified",
 			"round": 1700,
 			"tests": [
 				"packages/engine/test/gui-inventory.test.js",
 				"packages/engine/test/store-session.test.js",
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-02--stock-chu-windows-use-campaign-data-and-real-input",
 			"notes": "Run right-hand bag transfers in the existing shop, enforce room availability, and open the correct item info and amount modals."
@@ -9326,7 +9326,7 @@
 			"status": "verified",
 			"round": 1700,
 			"tests": [
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-02--stock-chu-windows-use-campaign-data-and-real-input",
 			"notes": "Resolve live actor information through the stock record dialogs, retain text focus after clicking blank journal space, supply the default scrollbar and caret on editable pages, and load original map images and location icons."
@@ -9337,7 +9337,7 @@
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/r1678-reveal-details.test.js",
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--hud-highlight-and-held-tab-can-overlap",
 			"notes": "The stock EE Highlight button and held Tab independently contribute container and door flags. Tab releases under a top window without changing the persistent toggle or underlying GemRB debug flags."
@@ -9347,8 +9347,8 @@
 			"target": "packages/engine/src/boot.js + apps/game/{main,chargen-screen,gui-window}.js",
 			"status": "verified",
 			"tests": [
-				"apps/game/random-hero.test.js",
-				"apps/game/hud-entergame.test.js"
+				"tests/integration/random-hero.test.js",
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--campaign-entry-preserves-one-chu-window-stack",
 			"notes": "The host retains the CHU window manager from campaign selection to gameplay and reuses the script-opened campaign message pane. The retained GameControl is re-aliased and attached at EnterGame."
@@ -9368,7 +9368,7 @@
 			"target": "packages/engine/src/GUIScripts/{InventoryCommon,GUISTORE}.js",
 			"status": "verified",
 			"tests": [
-				"apps/game/hud-entergame.test.js",
+				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/gui-inventory.test.js",
 				"packages/engine/test/r1654-wave10-guisa.test.js"
 			],
@@ -9505,7 +9505,7 @@
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/gui-journal.test.js",
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--journal-draft-discard",
 			"notes": "The original discard confirmation preserves the draft and text input on Cancel. Confirm discards that draft while leaving existing journal entries intact."
@@ -9516,7 +9516,7 @@
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/gui-journal.test.js",
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--journal-sections-and-chapter-navigation",
 			"notes": "The stock journal restores the selected section and scopes chapter keys to the journal. Custom entries appear in the viewed chapter, while numeric quest updates retain their original grouping."
@@ -9527,7 +9527,7 @@
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/gui-journal.test.js",
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--saved-journal-notes",
 			"notes": "The User list opens saved notes in the original editor. Revert restores the previous text, Done updates the saved note in place, and the original confirmation can delete the selected note."
@@ -9569,7 +9569,7 @@
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/gui-load.test.js",
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--in-game-load-confirmation-and-navigation",
 			"notes": "The authored confirmation uses Enter and Escape. Toolbar and Options select browser navigation without waiting for the suspended game loop, while in-process loads still defer through the engine timer."
@@ -9580,7 +9580,7 @@
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/gui-save.test.js",
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--save-and-quit-waits-for-the-write",
 			"notes": "Save and Quit includes the preview and leaves the campaign only after a successful write. Cancel and failed writes retain the session, and the original Quit prompt handles Enter and Escape."
@@ -9591,7 +9591,7 @@
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/gui-deathwindow.test.js",
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--game-over-load-and-quit",
 			"notes": "The original game-over buttons reach the authored Load list and return-to-start action. Cancel returns to game over, and the selected slot loads without an abandon prompt."
@@ -9614,7 +9614,7 @@
 				"packages/engine/test/gui-inventory.test.js",
 				"packages/engine/test/gui-item-description.test.js",
 				"packages/engine/test/r1890-inventory-tail.test.js",
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-03--inventory-item-art-and-nested-dialogs",
 			"notes": "r2309: scrolls use LearnSpell/RemoveItem and PST plays personalized feedback. The stock item details window loads the real ITM description art and handles Enter. Identify and Abilities preserve the details beneath them. The real-data mouse and key test covers Escape, spending an Identify spell and refreshing the item."
@@ -9652,21 +9652,21 @@
 		},
 		{
 			"source": "GUIScripts/PartyReform.py:17–128 + GUIScripts/GUIREC.py:222–225 + GUIScripts/GameCheck.py:13 + plugins/GUIScript/GUIScript.cpp:123–132,10417–10455",
-			"target": "packages/engine/src/GUIScripts/PartyReform.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/GUIScripts/PartyReform.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + packages/host/src/windows.js",
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/gui-partyreform.test.js",
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-04--party-reform-uses-the-live-roster-and-party-slot-ids",
 			"notes": "Records and overflow open the real reform window with live portraits and the configured cap. Confirmation dismisses the selected companion by party slot and rejects protected or stale selections."
 		},
 		{
 			"source": "GUIScripts/DualClass.py:97–109,158–172,274–287,515–538 + plugins/GUIScript/GUIScript.cpp:3385–3397",
-			"target": "packages/engine/src/GUIScripts/DualClass.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/GUIScripts/DualClass.js + packages/host/src/windows.js",
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/gui-dualclass.test.js"
+				"tests/integration/gui-dualclass.test.js"
 			],
 			"spec": "docs/engine/decisions.md#2026-12-04--dual-class-preserves-the-new-wizard-book",
 			"notes": "The live HUD preserves the wizard spell picks and slots after the class switch. Back disables Done when picks are discarded. The header uses the short name and requests the portrait fallback."
@@ -9676,7 +9676,7 @@
 			"target": "packages/engine/src/boot.js + packages/engine/src/plugins/PNGImporter/PNGImporter.js",
 			"status": "verified",
 			"tests": [
-				"apps/game/hud-entergame.test.js",
+				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/r1671-wave10-guisc3-png.test.js"
 			],
 			"spec": "docs/engine/mechanics/resources/bitmap-resources.md#chu-button-images",
@@ -9714,10 +9714,10 @@
 		},
 		{
 			"source": "GUIScripts/MenuWindow.py:307–333 + plugins/GUIScript/GUIScript.cpp:11536–11574 + core/Game.cpp:222–239",
-			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + packages/host/src/windows.js",
 			"status": "verified",
 			"tests": [
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/mechanics/runtime/tick-loop.md",
 			"notes": "Rest runs companion scripts from the loaded PDIALOG table. A matching script handles the click, and ordinary rest waits for the existing timer then displays its refusal when applicable."
@@ -9727,7 +9727,7 @@
 			"target": "packages/engine/src/GUIScripts/Container.js",
 			"status": "verified",
 			"tests": [
-				"apps/game/hud-entergame.test.js",
+				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/gui-container.test.js"
 			],
 			"spec": "docs/engine/mechanics/world/containers.md",
@@ -9738,7 +9738,7 @@
 			"target": "packages/engine/src/GUIScripts/Spellbook.js",
 			"status": "verified",
 			"tests": [
-				"apps/game/hud-entergame.test.js",
+				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/r1627-guimg-sequencer.test.js"
 			],
 			"spec": "docs/engine/mechanics/magic/casting-window.md",
@@ -9749,17 +9749,17 @@
 			"target": "packages/engine/src/boot.js",
 			"status": "verified",
 			"tests": [
-				"apps/game/hud-entergame.test.js"
+				"packages/host/test/hud-entergame.test.js"
 			],
 			"spec": "docs/engine/mechanics/persistence/save-files.md#records-character-export",
 			"notes": "Named provisional PCs keep their display name through stock Records export and CHR re-import. Both native files, export listing, name changes, and cancel input are verified."
 		},
 		{
 			"source": "GUIScripts/GUIRECCommon.py:120–202 + core/Interface.cpp:265–272,2285–2289 + plugins/GUIScript/GUIScript.cpp:3738–3751,4619–4694",
-			"target": "packages/engine/src/GUIScripts/GUIRECCommon.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + apps/game/gui-window.js",
+			"target": "packages/engine/src/GUIScripts/GUIRECCommon.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + packages/host/src/windows.js",
 			"status": "verified",
 			"tests": [
-				"apps/game/hud-entergame.test.js",
+				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/gui-sound.test.js"
 			],
 			"spec": "docs/engine/mechanics/presentation/audio.md#records-voice-picker",
@@ -9770,7 +9770,7 @@
 			"target": "packages/engine/src/core/Interface.js + packages/engine/src/core/Resources/game-sources.js + packages/engine/src/boot.js",
 			"status": "verified",
 			"tests": [
-				"apps/game/hud-entergame.test.js",
+				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/r1671-wave10-guisc3-png.test.js"
 			],
 			"spec": "docs/engine/mechanics/resources/bitmap-resources.md#chu-button-images",

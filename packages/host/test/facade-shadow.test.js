@@ -13,7 +13,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 
-const ROOT = new URL("../../", import.meta.url);
+const ROOT = new URL("../../../", import.meta.url);
 
 const read = (path) => readFileSync(new URL(path, ROOT), "utf8");
 
@@ -128,7 +128,7 @@ const SHADOWED = ["game", "gs", "loadGame", "loadWindow", "saveConfig"];
 
 test("the host bags carry no member that shadows an engine GUI-script binding", () => {
 	const boot = stripComments(read("packages/engine/src/boot.js"));
-	const host = stripComments(read("apps/game/gui-window.js"));
+	const host = stripComments(read("packages/host/src/windows.js"));
 	const bindings = stripComments(read("packages/engine/src/plugins/GUIScript/GUIScript.js"));
 
 	// Two facades carry a `const svc = {` literal (the dialog one, r2118); the GUI-script facade
@@ -218,7 +218,7 @@ test("the host bags shadow no binding of the booted facade outside the allowlist
 	};
 	const engine = await bootEngine({ filesystem, config: { gameType: "bg2" }, logger: quiet });
 	const facade = engine.guiScriptSvc();
-	const host = stripComments(read("apps/game/gui-window.js"));
+	const host = stripComments(read("packages/host/src/windows.js"));
 	for (const [marker, allowed] of Object.entries(RUNTIME_SHADOWED)) {
 		const names = memberNames(objectBody(host, marker));
 		assert.ok(names.size > 10, `the census read ${marker} (${names.size})`);
@@ -238,7 +238,7 @@ test("the host bags shadow no binding of the booted facade outside the allowlist
 /**
  * The other half of the same trap (FA-81, FA-83): a *harness* that binds the raw hook bag as if it
  * were a script bag. Production hands the scripts `{ ...eng.guiScriptSvc(), ...host }`
- * (`apps/game/gui-window.js:603`, `:611`); `guiHooks.windowServices` is only what the host injects.
+ * (`packages/host/src/windows.js:603`, `:611`); `guiHooks.windowServices` is only what the host injects.
  * The audit tools are exactly the place where the two got confused, so they are scanned too.
  */
 test("no tool binds the host hook bag as if it were a script bag", () => {

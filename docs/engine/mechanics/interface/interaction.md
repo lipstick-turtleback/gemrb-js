@@ -374,7 +374,7 @@ live hotkey law is `RegisterHotKeyCallback`/`UnRegisterHotKeyCallback` plus `Win
 not exist in this master (disproved by measurement, round 32).
 
 **Host stand-ins, retired (rule 13):** the browser-native `title=`/`aria-label` hint that
-stood in for `DrawTooltip` on CHUI buttons is **gone** — `apps/game/gui-window.js` sets no
+stood in for `DrawTooltip` on CHUI buttons is **gone** — `packages/host/src/windows.js` sets no
 `title`/`aria-label` on a control, and the tooltip a player sees is
 `WindowManager.drawTooltip` (`core/GUI/WindowManager.js:649`, reached from `drawWindows`
 `:491` ≡ `WindowManager.cpp:531–586`). The host's DOM cursor canvas is gone too (r1058):

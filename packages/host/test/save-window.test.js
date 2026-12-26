@@ -2,7 +2,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createCharacterExportServices, createSaveWindowServices } from "./gui-window.js";
+import { createCharacterExportServices, createSaveWindowServices } from "../src/windows.js";
 
 test("save-window writes and deletes run only inside the storage transaction", async () => {
 	const slot = { getName: () => "Auto-Save" };

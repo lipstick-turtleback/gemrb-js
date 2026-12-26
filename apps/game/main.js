@@ -157,7 +157,15 @@ import {
 	renderSummary,
 	SMALL_PICTURE_BYTES,
 } from "@gemrb-js/finer-pictures";
-import { createSDLVideo } from "@gemrb-js/host";
+import {
+	createCharacterExportServices,
+	createSDLVideo,
+	gameFrame,
+	loadHudWindows,
+	openHudCanvas,
+	prepareHudWindowManager,
+	runMenus,
+} from "@gemrb-js/host";
 import { blockCache } from "@gemrb-js/platform-web/block-cache";
 import { CachedFilesystem, ImportedFilesystem } from "@gemrb-js/platform-web/cache-filesystem";
 import { createSDL } from "@gemrb-js/sdl";
@@ -199,7 +207,6 @@ import {
 } from "@gemrb-js/screen-filters";
 import { listAreaRefs } from "./area-list.js";
 import { bootEntry } from "./boot-entry.js";
-import { runCharGenScreen } from "./chargen-screen.js";
 import { bindCreatureSwitches } from "./creature-switches.js";
 import {
 	FIRST_MOVES,
@@ -215,13 +222,6 @@ import { bindDetail } from "./detail.js";
 import { createFightFiles, talkFiles } from "./fight-files.js";
 import { bindFilmGrain } from "./film-grain.js";
 import { pageFilters } from "./filters/index.js";
-import {
-	createCharacterExportServices,
-	gameFrame,
-	loadHudWindows,
-	openHudCanvas,
-	prepareHudWindowManager,
-} from "./gui-window.js";
 import { mountLab } from "./lab.js";
 import {
 	createLogControl,
@@ -1101,7 +1101,7 @@ async function boot(gameFilesystem, label, source = {}) {
 	let entry;
 	try {
 		window.__grbMenu = preparedHud.manager; // debug handle: the windows before there is a game
-		entry = await runCharGenScreen(eng, canvas, video, preparedHud, {
+		entry = await runMenus(eng, video, preparedHud, {
 			saveConfig: saveGameplayConfig,
 			signal: keyboard.signal,
 		});

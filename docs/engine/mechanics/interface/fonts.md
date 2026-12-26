@@ -177,7 +177,7 @@ characters is not printed.
   `packages/engine/test/fonts-table.test.js:71,80`; the TTF-then-BAM **order**
   is the wiring closure's, and has no headless pin (booting an engine with a
   video that has no face driver is what it would take);
-- the host's `getFont` resolver in `apps/game/gui-window.js:270` asks the engine
+- the host's `getFont` resolver in `packages/host/src/windows.js:270` asks the engine
   map first and only then falls back to `cache.peekBamFont` — a **resolver**
   seam, not a draw one: the `Font::Print`/`RenderText` draw port below already
   landed (`core/GUI/TextSystem/Font.js`), so all text is engine-drawn and the

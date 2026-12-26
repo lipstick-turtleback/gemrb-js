@@ -8,7 +8,7 @@
 // ArrayBuffers on a 6-area re-boot, measured in the round-28 teardown audit).
 //
 // The host is a browser module with no headless entry point, so — like the other host pins in this
-// suite (`apps/game/host-facade-shadow.test.js`, `wave17-s6-gamecheck.test.js`) — it is pinned by
+// suite (`packages/host/test/facade-shadow.test.js`, `wave17-s6-gamecheck.test.js`) — it is pinned by
 // reading the source: the teardown must call the engine's dispose, and must stop the frame loop
 // first so no callback touches the torn-down interface.
 import assert from "node:assert/strict";

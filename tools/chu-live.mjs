@@ -63,7 +63,7 @@ import { openPriestWindow } from "@gemrb-js/engine/GUIScripts/GUIPR.js";
 import { openStoreService } from "@gemrb-js/engine/GUIScripts/GUISTORE.js";
 import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { getContainerItem, getSlotItem } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
-import { GAME_FRAME, openHudCanvas, prepareHudWindowManager } from "../apps/game/gui-window.js";
+import { GAME_FRAME, openHudCanvas, prepareHudWindowManager } from "@gemrb-js/host";
 import { encodePng, openHarness, parseArgs, writeOut } from "./chu-harness.mjs";
 import { replayLayouts } from "./chu-layouts.mjs";
 import { measureWindow } from "./chu-measure.mjs";
@@ -209,7 +209,7 @@ const windows = await openHudCanvas(
 );
 if (!windows) throw new Error(`the ${pack} HUD did not load`);
 const { events, manager } = prepared;
-// The bag the GUI scripts are bound with (apps/game/gui-window.js): the host's seams over the
+// The bag the GUI scripts are bound with (packages/host/src/windows.js): the host's seams over the
 // engine facade. `guiHooks.windowServices` alone is the host's *hook* bag — it carries only what
 // the host injects, so a binding the host no longer duplicates (r2111) is missing there and the
 // panel would fail on the harness's gap (`svc.getFont is not a function`, FA-83).

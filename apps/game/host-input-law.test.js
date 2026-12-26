@@ -8,8 +8,11 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const main = readFileSync(new URL("./main.js", import.meta.url), "utf8");
-const guiWindow = readFileSync(new URL("./gui-window.js", import.meta.url), "utf8");
-const chargen = readFileSync(new URL("./chargen-screen.js", import.meta.url), "utf8");
+const guiWindow = readFileSync(
+	new URL("../../packages/host/src/windows.js", import.meta.url),
+	"utf8",
+);
+const chargen = readFileSync(new URL("../../packages/host/src/menus.js", import.meta.url), "utf8");
 const chuHarness = readFileSync(new URL("./harness/chu.js", import.meta.url), "utf8");
 
 test("W15-11: no host 'l' log shortcut — keymap.ini owns L (Quick Load=L); r2324 removed the no-HUD fallback", () => {
@@ -44,7 +47,7 @@ const HAND_MADE_INPUT =
 test("HIN-1: the SDL input and the driver's EventMgr exist before the pre-game loop", () => {
 	const input = main.indexOf("createSDLInput(video.SDL, canvas");
 	const eventMgr = main.indexOf("video.setEventMgr(preparedHud.events)");
-	const pregame = main.indexOf("await runCharGenScreen(");
+	const pregame = main.indexOf("await runMenus(");
 	assert.ok(input > 0 && eventMgr > 0 && pregame > 0, "all three are in boot");
 	assert.ok(input < pregame && eventMgr < pregame, "input is wired before the first menu frame");
 	assert.equal(main.match(/createSDLInput\(/g).length, 1, "one adapter per boot");

@@ -75,7 +75,7 @@ resize law below, not the CHU/geometry code.
 `GUICommon.GetWindowPack` resolves the GUI window name from the **video
 driver dimensions** — in the browser that is the SDL window's size, which
 `apps/game` states as a fixed 1366×768 video mode (`GAME_FRAME` in
-`apps/game/gui-window.js`), not the CSS size of the stage —
+`packages/host/src/windows.js`), not the CSS size of the stage —
 and probes CHU existence (`GUICommon.py:21–71`). Upstream's EE ladder:
 `h≥1500 && GUIW20 → GUIW20; h≥768 && w≥1920 && GUIW19 → GUIW19;
 h≥768 && w>1200 && GUIW13 → GUIW13; else GUIW10`; classic games use

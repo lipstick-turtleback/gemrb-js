@@ -28,11 +28,11 @@ import {
 } from "@gemrb-js/engine/core/Interface.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/engine/core/Logging/Logging.js";
 import { GAMVersion } from "@gemrb-js/engine/core/versions.js";
+import { runMenus } from "@gemrb-js/host";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { buildHostParty, DEBUG_PARTY, DEBUG_PARTY_GOLD, devEntryRecipe } from "@gemrb-js/scenarios";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { runCharGenScreen } from "./chargen-screen.js";
 
 /** mulberry32 — a seeded [0,1) source (a constant one would never pass GUICG4's reroll law). */
 function seeded(seed) {
@@ -64,7 +64,7 @@ test("buildHostParty refuses without a START/STARTARE area", () => {
 });
 
 test("the browser leaves the campaign's message pane size to the engine (LOGOPEN-2)", () => {
-	for (const file of ["main.js", "../../packages/scenarios/src/dev-entry.js"]) {
+	for (const file of ["../../apps/game/main.js", "../../packages/scenarios/src/dev-entry.js"]) {
 		const source = readFileSync(new URL(file, import.meta.url), "utf8");
 		assert.ok(!/\bGS\.(?:DIALOGMASK|SMALLDIALOG|MEDIUMDIALOG|LARGEDIALOG)\b/.test(source), file);
 	}
@@ -119,7 +119,7 @@ test("BG2:EE pre-game stops and reports missing or unreadable saves", { skip }, 
 	const observeFailure = async () => {
 		const abort = new AbortController();
 		let outcome;
-		const entry = runCharGenScreen(eng, canvas, video, prepared, { signal: abort.signal }).then(
+		const entry = runMenus(eng, video, prepared, { signal: abort.signal }).then(
 			(result) => {
 				outcome = { result };
 			},

@@ -1,5 +1,1 @@
-[
-	"packages/engine/test/gui-dualclass.test.js → apps/game/gui-window.js",
-	"tools/chu-live.mjs → apps/game/gui-window.js",
-	"tools/release-check.mjs → apps/game/stored-config.js"
-]
+["tools/release-check.mjs → apps/game/stored-config.js"]

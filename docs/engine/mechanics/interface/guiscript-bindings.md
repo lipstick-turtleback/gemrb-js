@@ -172,6 +172,6 @@ nothing. The port's service `gs.applySpell` is the second function and takes the
 Until round 105 boot supplied it in the first order. Each call then looked for a spell named after the
 actor object, so no script's `ApplySpell` did anything in the game: temple cures, class abilities
 gained on level-up, high-level abilities, the Slayer change and IWD2 feats (APPLY-7). The binding's
-tests used a mock with the right order. `apps/game/hud-entergame.test.js` now buys Raise Dead through
+tests used a mock with the right order. `packages/host/test/hud-entergame.test.js` now buys Raise Dead through
 the booted engine. In the same round every other `gs.*` call of the table, and every alias a script
 calls, was compared with its definition in `boot.js`; the orders agree.

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { gameFrame } from "./gui-window.js";
+import { gameFrame } from "../src/windows.js";
 
 test("a frame of 1024x768 or more is taken, anything else keeps the usual one", () => {
 	const usual = { w: 1366, h: 768 };

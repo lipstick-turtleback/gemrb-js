@@ -10,11 +10,11 @@ import {
 	loadCommonTables,
 	resetCommonTables,
 } from "@gemrb-js/engine";
+import { loadHudWindows, prepareHudWindowManager } from "@gemrb-js/host";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { createRandomHero } from "@gemrb-js/scenarios";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { loadHudWindows, prepareHudWindowManager } from "./gui-window.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 
