@@ -30,7 +30,7 @@ test("training goes on from the network in its folder, or else from the one in g
 test("the networks in git can be trained on: their size, and the numbers in the order of the layers", async () => {
 	for (const [path, size, count] of [
 		[IN_GIT, 2, 205_857],
-		[resolve(import.meta.dirname, "../apps/game/networks/shadow-finder.bin"), 1, 51_953],
+		[resolve(import.meta.dirname, "../apps/game/networks/shadow-finder.bin"), 2, 205_857],
 	]) {
 		const start = await numbersOf(path);
 		assert.equal(start.size, size);

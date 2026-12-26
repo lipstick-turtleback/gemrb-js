@@ -189,6 +189,25 @@ test("of what the network marks only that is taken which can be a shadow", () =>
 	assert.equal(plausible(few, new Uint8Array(w * h * 4).fill(255), w, h), null, "a nibble");
 });
 
+test("a few dark specks left in the shadow go with it, and many are a dark thing that fell apart", () => {
+	const [w, h] = [40, 40];
+	const answer = (specks) => {
+		const rgba = new Uint8Array(w * h * 4);
+		const mask = new Uint8Array(w * h);
+		for (let y = 0; y < h; y++)
+			for (let x = 0; x < w; x++) {
+				const i = y * w + x;
+				rgba.set(x < 25 ? [200, 180, 90, 255] : [0, 0, 0, 255], i * 4);
+				mask[i] = x < 25 ? 0 : 1;
+			}
+		for (let n = 0; n < specks; n++) mask[(2 + 3 * (n % 12)) * w + 27 + 3 * Math.floor(n / 12)] = 0;
+		return plausible(mask, rgba, w, h)?.reduce((a, b) => a + b) ?? null;
+	};
+	assert.equal(answer(0), 15 * h);
+	assert.equal(answer(8), 15 * h, "swept away, and the thing is whole");
+	assert.equal(answer(40), null, "too many to be specks");
+});
+
 test("a drawing with colors of its own keeps its ink, which is black and half transparent", () => {
 	const ink = Uint8Array.from({ length: 30 * 30 * 4 }, (_, i) =>
 		i % 4 === 3 ? (i >> 4) % 200 : 0,

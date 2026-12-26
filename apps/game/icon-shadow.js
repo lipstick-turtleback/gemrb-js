@@ -268,6 +268,8 @@ const PLAUSIBLE = 0.04;
 const ENOUGH_IN_ONE = 0.28;
 /** Dark pixels apart from the thing, up to so many together, go with its shadow. */
 const LOOSE = 6;
+/** Such pixels are at most this share of what is left; more are crumbs of a dark thing, as the legs of a spider. */
+const FEW = 0.03;
 /** A color lighter than this, red, green and blue together, may have at most that share of the light of the thing: gems have gray
  * shadows, but signs are of one color themselves. */
 const [ANY_THING, DARKER] = [100, 0.6];
@@ -313,14 +315,19 @@ export function plausible(mask, rgba, w, h) {
 	const isShadow =
 		taken >= (taken + left) * PLAUSIBLE &&
 		(shade <= ANY_THING || shade * left < light * DARKER) &&
-		(most >= taken * ENOUGH_IN_ONE || isOneColor(out, rgba, ALIKE)) &&
-		isWhole(out, w, h, clear);
+		(most >= taken * ENOUGH_IN_ONE || isOneColor(out, rgba, ALIKE));
 	if (!isShadow) return null;
 	// a few dark pixels that hang on nothing but the shadow
-	for (const group of groups(w, h, (i) => !clear(i) && !out[i]))
-		if (group.length <= LOOSE && group.length < left / 10 && group.every((i) => lightOf(i) < DARK))
-			for (const i of group) out[i] = 1;
-	return out;
+	const loose = groups(w, h, (i) => !clear(i) && !out[i])
+		.filter(
+			(group) =>
+				group.length <= LOOSE && group.length < left / 10 && group.every((i) => lightOf(i) < DARK),
+		)
+		.flat();
+	const swept = out.slice();
+	for (const i of loose) swept[i] = 1;
+	// they are not what the thing falls into, unless they are many
+	return isWhole(loose.length <= left * FEW ? swept : out, w, h, clear) ? swept : null;
 }
 
 /** Whether it is a part of a figure: its shadow is half transparent black, which nothing else in these pictures is. */
