@@ -31,9 +31,16 @@ playwright-report/
 /_tmp_/
 # Its old name
 /grb-tmp
-# What the training reads and writes: the icons of the games, the network at work and pictures made from the games' art (training/README.md)
+# What the training reads and writes: the icons of the games and pictures made from the games' art (training/README.md)
 /training/_input_/
-/training/_output_/
+/training/_output_/*
+# but the trained networks are kept: they hold only numbers, and hours of training
+!/training/_output_/normal/
+!/training/_output_/large/
+/training/_output_/normal/*
+/training/_output_/large/*
+!/training/_output_/normal/shadow-finder.bin
+!/training/_output_/large/shadow-finder.bin
 .npm-cache/
 probe-*.png
 /.claude
