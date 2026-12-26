@@ -621,7 +621,7 @@ export function importCreature(
 	base[IE.IE_MORALERECOVERYTIME] = parsed.moraleRecovery ?? 0;
 	// CREImporter.cpp:861–868: a V1.0 body with TotSCEFF set is BG2's "fake" V1.1. The version is
 	// derived from the parsed signature, not from the flag alone, so V2.2 (or a later V9.0) can
-	// never masquerade as V1.0 in the writer's layout switch (see docs/engine/mechanics/resources/cre-v2-2.md).
+	// never masquerade as V1.0 in the writer's layout switch (see packages/engine-docs/mechanics/resources/cre-v2-2.md).
 	// A record built by hand (unit fixtures, `importCreature({strength, hp, …})`) carries no
 	// signature; the only layout such a body can be is the decoded one, so it takes V1.0's rule.
 	actor.creVersion = creVersionFromSignature(parsed.version ?? CRE_V1_0, parsed.totSceff);
@@ -2128,7 +2128,7 @@ function parseIwd2Body(ms, cre) {
 }
 
 /** Parse a CRE V1.0 (BG1/BG2/BG2:EE), V1.2 (PST) or V2.2 (IWD2) body. Signatures this decoder does
- * not carry (V9.0, V0.0) are refused with a logged, named error (see docs/engine/mechanics/resources/cre-v2-2.md). */
+ * not carry (V9.0, V0.0) are refused with a logged, named error (see packages/engine-docs/mechanics/resources/cre-v2-2.md). */
 export function parseCre({ name, bytes }) {
 	const ms = new MemoryStream(name, bytes);
 	const version = ms.readRTrimString(8);

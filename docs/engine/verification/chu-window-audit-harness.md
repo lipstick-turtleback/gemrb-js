@@ -151,9 +151,9 @@ consumption map. Only controls receiving all four events count toward controlsEx
 
 - Geometry: compare `manifest.json` against the authored CHU record
   (`plugins/CHUImporter/CHUImporter.js`, oracle `plugins/CHUImporter/CHUImporter.cpp`)
-  and against [control-drawing](../mechanics/interface/control-drawing.md) /
-  [window-drawing](../mechanics/interface/window-drawing.md) /
-  [fonts](../mechanics/interface/fonts.md).
+  and against [control-drawing](../../../packages/engine-docs/mechanics/interface/control-drawing.md) /
+  [window-drawing](../../../packages/engine-docs/mechanics/interface/window-drawing.md) /
+  [fonts](../../../packages/engine-docs/mechanics/interface/fonts.md).
 - Look: open the pack's contact sheet, then individual PNGs where a tile looks
   wrong. A window rendered at 1:1 with its authored backdrop, control art per
   state, authored font refs and authored z-order is the acceptance bar.

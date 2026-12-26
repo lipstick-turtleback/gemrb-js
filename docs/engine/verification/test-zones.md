@@ -176,7 +176,7 @@ actors / doors / containers / regions, which are the census's `actors` / `doors`
 `infopts`, so compare them in that order. AR1105's cell is the cutscene note rather than a
 count; its census is 0 doors, 0 chests, 6 info points, 6 actors.
 
-`docs/tests/resources/are-entities.census.test.js` pins that promise: it reads the AREs
+`packages/engine-docs/test/resources/are-entities.census.test.js` pins that promise: it reads the AREs
 straight out of each install's `chitin.key` (no boot) and counts them by the definitions
 above — three BG2:EE rows, the BG:EE `AR2600` row and the IWD:EE rows, in the tables'
 own actors / doors / containers / regions order — and pins the song-slot paragraph below

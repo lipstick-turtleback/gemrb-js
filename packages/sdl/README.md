@@ -30,7 +30,7 @@ A call that is missing fails as SDL does: it returns an error, `SDL_GetError()` 
 
 Two things go beyond SDL, for sharper letters and pictures: a window may have [more real pixels](src/SDL_surface.js) than it says (`density`), and a texture may be drawn gray or brown.
 
-[Which parts of SDL are there and how each was checked](../../docs/engine/mechanics/runtime/sdl-compatibility.md) is on a page of its own, written for its first user, a game engine.
+[Which parts of SDL are there and how each was checked](../engine-docs/mechanics/runtime/sdl-compatibility.md) is on a page of its own, written for its first user, a game engine.
 
 ## Trying and changing it
 

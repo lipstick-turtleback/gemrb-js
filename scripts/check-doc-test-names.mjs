@@ -33,7 +33,7 @@ import { fileURLToPath } from "node:url";
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
 /** Where names may be cited (pages a reader is expected to act on). */
-export const DOCS = "docs";
+export const DOCS = ["docs", "packages/engine-docs"];
 /** Verbatim history and the declared historical log — never rewritten to match today's tree. */
 export const SKIP_FILES = [
 	"docs/engine/decisions.md",
@@ -87,7 +87,7 @@ export function testFiles(root) {
 	walk(join(root, "packages"));
 	walk(join(root, "apps"));
 	walk(join(root, "scripts"));
-	walk(join(root, "docs"));
+	for (const folder of DOCS) walk(join(root, folder));
 	walk(join(root, "tests"));
 	walk(join(root, "tools"));
 	return found;
@@ -140,7 +140,7 @@ export function pages(root) {
 			else if (entry.name.endsWith(".md")) out.push(path);
 		}
 	};
-	walk(join(root, DOCS));
+	for (const folder of DOCS) walk(join(root, folder));
 	return out.sort();
 }
 

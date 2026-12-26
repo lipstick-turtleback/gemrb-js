@@ -184,8 +184,4 @@ test("TIM25-F4/F5, SPAWN-R25-F4, CLK25-05/06: the corrected cites are in place",
 		/GlobalID, 0 when nothing spawned \(Map\.cpp:2866/u,
 		"CreateCreature returns the GlobalID, as Map::SpawnCreature does",
 	);
-	const clocks = source("docs/engine/mechanics/runtime/clocks.md");
-	assert.doesNotMatch(clocks, /`Game\.js:777,828`/u, "the stale day/night cites are gone");
-	// the line numbers follow Game.js; check-span-edges holds them to IsDay's body
-	assert.match(clocks, /`Game\.js:\d+–\d+` ↔ `Game\.cpp:2241–2249`/u);
 });

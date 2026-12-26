@@ -36,7 +36,7 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
 ### Reference sources
 
 All live under `_refs_/` (a sibling of the game-data folder `_blobs_/`) — read-only, local only, never edited or shipped.
-Which source governs what: [`reference-sources.md`](docs/engine/reference-sources.md).
+Which source governs what: [`reference-sources.md`](packages/engine-docs/reference-sources.md).
 
 | Source                                | Authority on                                                     | Cite as                              |
 | ------------------------------------- | ---------------------------------------------------------------- | ------------------------------------ |
@@ -153,10 +153,10 @@ Rules are numbered for citation and the numbers never change. By theme:
     oracle (mechanics, z-order/draw rules, stance/animation selection,
     data-layout answers, magic constants) is written **in the same session**
     into the right doc with `File.cpp:NNNN` cites: behavior detail →
-    `docs/engine/mechanics/`, porting choices → a dated entry in `decisions.md`.
+    `packages/engine-docs/mechanics/`, porting choices → a dated entry in `decisions.md`.
     Later work cites the docs and must not re-read upstream C++ for questions
     the docs already answer (example:
-    [`mechanics/presentation/draw-order.md`](docs/engine/mechanics/presentation/draw-order.md)).
+    [`mechanics/presentation/draw-order.md`](packages/engine-docs/mechanics/presentation/draw-order.md)).
 
 11. **Stay as close to the GemRB sources as possible — no home-grown
     solutions.** (owner directive, 2026-11-19) The engine is too large and too
@@ -343,7 +343,7 @@ Rules are numbered for citation and the numbers never change. By theme:
     - Every capability lands as proxy code + web adapter + headless test;
       `createSDL()` without hooks keeps Node runs working. A capability the
       host lacks fails like SDL would (`SDL_Unsupported`, logged per rule 12).
-    - Spec and gap list: [`mechanics/runtime/sdl-compatibility.md`](docs/engine/mechanics/runtime/sdl-compatibility.md).
+    - Spec and gap list: [`mechanics/runtime/sdl-compatibility.md`](packages/engine-docs/mechanics/runtime/sdl-compatibility.md).
 
 24. **Commit pending work regularly — never let the working tree pile up.**
     (owner directive, 2026-12-09) Once the rule-8 gates are green, commit
@@ -360,7 +360,7 @@ Rules are numbered for citation and the numbers never change. By theme:
     - **Single source of truth.** How the engine renders (draw order, blending, tiles,
       water, shading, pause grey, fog, animation) and how the game plays (combat,
       magic, movement, dialog, stores, progression…) lives in
-      [`docs/engine/mechanics/`](docs/engine/mechanics/index.md), one page per topic.
+      [`packages/engine-docs/mechanics/`](packages/engine-docs/mechanics/index.md), one page per topic.
       The former `specs/` pages now live there (2026-12-12); duplicated, stale or
       superseded pages are merged or deleted, never kept side by side. Audits, `decisions.md` and
       `found-issues.md` record history; they link to the mechanics page and never
@@ -414,13 +414,14 @@ windows, controls and BAM fonts, composited through the video seam (`@gemrb-js/s
 - **Dev server:** `npm run dev` → `apps/game/build/server.mjs` (serves the host at
   `/`, watches + live-reloads; `GRB_DEV_GAME=<root>` mounts game data
   read-only at `/game`).
-- **Workspaces:** every folder in `packages/`, `apps/` and `tests/`, and `docs/tests`. What each may import is in rule 28.
+- **Workspaces:** every folder in `packages/`, `apps/` and `tests/`, and `gallery`. What each may import is in rule 28.
 
 ## Repo layout
 
 ```
 packages/engine          faithful GemRB port (src/core + src/plugins mirror GemRB 1:1) — all live behavior
 packages/engine/test     headless unit tests + fixtures (synthetic / GPL-demo-derived)
+packages/engine-docs     how the Infinity Engine works, page by page (mechanics/), and the tests that prove each page
 packages/finer-pictures  enlarged windows, icons and figures, soft shadows, outlines, over the engine's own drawing
 packages/screen-filters  filters over the finished picture, for any canvas; MIT, knows nothing of the engine
 packages/sdl             SDL 2 for programs translated to JavaScript, with a canvas, Web Audio and input; zlib, knows nothing of the engine (rule 23)
@@ -438,7 +439,7 @@ tests/pictures           the engine's picture check: 156 set-up moments on a bar
 tests/integration        tests that need several packages at once: the SDL drivers, and the real game on a canvas
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 training                 a project of its own that teaches the shadow finder of icons; its output/ is gitignored (training/README.md)
-docs                     engine docs (mechanics, decisions, ledgers; archive/ holds audits and old logs) — start at docs/engine/README.md
+docs                     the log of the port (decisions, ledgers, plans; archive/ holds audits and old logs) — start at docs/engine/README.md
 _tmp_                    throwaway artifacts — gitignored, never committed (rule 16)
 gallery                  pictures, films and collages of the web page, and the scenes that retake them (`npm run gallery`, `-- --films`)
 _original_game_screenshots_          screenshots of the original games, the visual target (rule 2)
@@ -479,11 +480,11 @@ look for X". The ones to know by heart:
 | ------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`port-status.md`](docs/engine/port-status.md)                                        | progress — the single source of truth (generated)                                                                                                     |
 | [`beyond-gemrb.md`](docs/engine/beyond-gemrb.md)                                      | every tested difference from GemRB, corrections and additions (generated)                                                                             |
-| [`overview.md`](docs/engine/overview.md)                                              | how the Infinity Engine works; the per-subsystem law is in [`mechanics/`](docs/engine/mechanics/index.md)                                             |
-| [`mechanics/index.md`](docs/engine/mechanics/index.md)                                | player-facing BG2 rules in gameplay order — priority, mechanic, where to start; progress lives in `port-status.md`                                    |
+| [`overview.md`](packages/engine-docs/overview.md)                                     | how the Infinity Engine works; the per-subsystem law is in [`mechanics/`](packages/engine-docs/mechanics/index.md)                                    |
+| [`mechanics/index.md`](packages/engine-docs/mechanics/index.md)                       | player-facing BG2 rules in gameplay order — priority, mechanic, where to start; progress lives in `port-status.md`                                    |
 | [`full-port-plan.md`](docs/engine/plans/full-port-plan.md)                            | C++→JS porting conventions                                                                                                                            |
 | [`platform-interface.md`](docs/engine/platform-interface.md)                          | the closed platform boundary (video/audio/input/fs/time)                                                                                              |
-| [`tests/README.md`](docs/tests/README.md)                                             | the executable spec: which chapter is pinned by which test, and `npm run test:docs:coverage` prints every page with its status (test, example or gap) |
+| [`tests/README.md`](packages/engine-docs/test/README.md)                              | the executable spec: which chapter is pinned by which test, and `npm run test:docs:coverage` prints every page with its status (test, example or gap) |
 | [`parity-recheck-plan.md`](docs/engine/parity-recheck-plan.md)                        | how to audit code against the oracle                                                                                                                  |
 | [`porting-ruleset.md`](docs/engine/verification/porting-ruleset.md)                   | the round procedure: family sweep, pins, records, verification ladder, definition of done (rule 27)                                                   |
 | [`lessons-learned.md`](docs/engine/verification/lessons-learned.md)                   | recurring error classes + prevention checklist (rule 17)                                                                                              |
@@ -500,7 +501,7 @@ look for X". The ones to know by heart:
     2026-12-15, after two signed/unsigned sweeps) Every signedness and overflow
     defect this port has had came from the same three places; each now has one
     home, stated once in
-    [`mechanics/runtime/integer-law.md`](docs/engine/mechanics/runtime/integer-law.md):
+    [`mechanics/runtime/integer-law.md`](packages/engine-docs/mechanics/runtime/integer-law.md):
     - **Storage holds the bit pattern.** `BaseStats`/`Modified` are `Uint32Array`
       (`statArray`, mirroring `stats_t = ieDword[]`, Actor.h:448–452), so a write
       of `-4` lands as `0xFFFFFFFC` and a consumer's `<= 0` is C++'s unsigned test

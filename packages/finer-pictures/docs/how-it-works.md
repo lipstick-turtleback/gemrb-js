@@ -110,7 +110,7 @@ switch the player has touched keeps the player's choice:
 - **The glow** shows while Tab is held: a soft light around the living, green for friends, grey for neutrals, red for
   enemies. A party member who is not selected glows less, as `DrawCircle` dims that circle (`Selectable.cpp:48`). It comes with
   the outlines of doors and containers and the names over heads that the engine shows for that key
-  (`GameControl.tabReveal`, [Tab](../../../docs/engine/mechanics/interface/interaction.md)). It had a switch until 2026-12-25.
+  (`GameControl.tabReveal`, [Tab](../../engine-docs/mechanics/interface/interaction.md)). It had a switch until 2026-12-25.
 - **Foot circles** (Settings › GUI tweaks, off at first) shows or hides the circles on the ground. The mark on whoever is
   attacked, cast at or talked to is not a foot circle and stays.
 

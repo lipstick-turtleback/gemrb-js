@@ -30,13 +30,13 @@ export function planMoves(pairs, tracked) {
 	return moves;
 }
 
-/** Where a path leads after the moves: a file, or a folder that moved whole. */
+/** Where a path leads after the moves: a file, or a folder that moved whole, or one inside it. */
 export function follow(path, moves, folders) {
 	const bare = path.replace(/\/$/, "");
 	const slash = path.slice(bare.length);
 	if (moves.has(bare)) return moves.get(bare) + slash;
-	const folder = folders.find(([from]) => bare === from);
-	return folder ? folder[1] + slash : path;
+	const folder = folders.find(([from]) => bare === from || bare.startsWith(`${from}/`));
+	return folder ? folder[1] + bare.slice(folder[0].length) + slash : path;
 }
 
 /** The way from one file to a path, as an import or a link writes it. */
@@ -88,8 +88,10 @@ export function rewrite(text, file, { moves, folders, byName = () => null }) {
 	}
 	if (file.endsWith(".md"))
 		out = out.replace(
-			/(\]\()([^)\s#:]+)(#[^)\s]*)?(?=[)\s])/g,
+			// code first, since `list[i](…)` in it is no link
+			/```[\s\S]*?```|`[^`\n]*`|(\]\()([^)\s#:]+)(#[^)\s]*)?(?=[)\s])/g,
 			(whole, lead, path, anchor = "") => {
+				if (!lead) return whole;
 				const way = turn(decodeURI(path), false);
 				return way ? `${lead}${encodeURI(way.replace(/^\.\//, ""))}${anchor}` : whole;
 			},

@@ -2,7 +2,7 @@
 // What `scripts/move-files.mjs` puts right when a file moves.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { byHand, exportName, planMoves, rewrite } from "./move-files.mjs";
+import { byHand, exportName, follow, planMoves, rewrite } from "./move-files.mjs";
 
 const TRACKED = [
 	"apps/game/scale.js",
@@ -110,4 +110,17 @@ test("paths that a file puts together itself are named", () => {
 	assert.deepEqual(byHand('a\nconst root = join(import.meta.dirname, "..");'), [
 		'2: const root = join(import.meta.dirname, "..");',
 	]);
+});
+
+test("a folder inside a moved folder moves with it", () => {
+	const folders = [["docs/book", "packages/book"]];
+	assert.equal(follow("docs/book/magic/", new Map(), folders), "packages/book/magic/");
+	assert.equal(follow("docs/bookshelf/", new Map(), folders), "docs/bookshelf/");
+});
+
+test("code in a page is no link, though it can look like one", () => {
+	const plan = { moves: new Map([["docs/a.md", "book/deep/a.md"]]), folders: [] };
+	const text = "`list[i](x.js)` and [b](b.md)\n```\nlist[i](...)\n```\n";
+	const now = "`list[i](x.js)` and [b](../../docs/b.md)\n```\nlist[i](...)\n```\n";
+	assert.equal(rewrite(text, "docs/a.md", plan), now);
 });

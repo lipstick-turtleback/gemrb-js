@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Skipping the campaign's opening scene, played headlessly from the shipped files
-// (docs/engine/mechanics/scripting/cutscenes.md, "Enhanced Edition skipping").
+// (packages/engine-docs/mechanics/scripting/cutscenes.md, "Enhanced Edition skipping").
 
 import assert from "node:assert/strict";
 import test from "node:test";

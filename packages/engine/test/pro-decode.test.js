@@ -1,5 +1,5 @@
 // Synthetic `.PRO V1.0` records — offsets and normalizations follow
-// plugins/PROImporter/PROImporter.cpp (see docs/engine/mechanics/magic/projectiles.md §3
+// plugins/PROImporter/PROImporter.cpp (see packages/engine-docs/mechanics/magic/projectiles.md §3
 // for the byte layout and every cited line).
 // SPDX-License-Identifier: GPL-2.0-or-later
 

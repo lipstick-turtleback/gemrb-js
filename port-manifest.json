@@ -1050,7 +1050,7 @@
 				"packages/engine/test/cre-write.test.js",
 				"packages/engine/test/save-pipeline-real.test.js",
 				"packages/engine/test/gui-records.test.js",
-				"docs/tests/resources/cre-v1-2.test.js"
+				"packages/engine-docs/test/resources/cre-v1-2.test.js"
 			],
 			"portPercent": 60
 		},
@@ -1492,7 +1492,7 @@
 				"SaveGameAREExtractor.cpp",
 				"AREImporter.cpp"
 			],
-			"source": "docs/engine/mechanics/persistence/save-files.md"
+			"source": "packages/engine-docs/mechanics/persistence/save-files.md"
 		},
 		{
 			"id": "authored-bg2-gui",

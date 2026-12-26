@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The Black Pits, played headlessly from the shipped files: the tavern capture and the first arena
-// fight (docs/engine/mechanics/world/black-pits.md).
+// fight (packages/engine-docs/mechanics/world/black-pits.md).
 
 import assert from "node:assert/strict";
 import test from "node:test";

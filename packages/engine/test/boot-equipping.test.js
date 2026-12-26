@@ -1,4 +1,4 @@
-// Boot equipping pins (docs/engine/mechanics/runtime/boot-order.md "equipping"): the ported
+// Boot equipping pins (packages/engine-docs/mechanics/runtime/boot-order.md "equipping"): the ported
 // equipping chain — AddSlotItem→EquipItem→AddSlotEffects, the first-area SetMap
 // init (Actor.cpp:5081–5135), and the AC natural-cap branch of op 0 — on the
 // real demo disc. Leather armor must actually protect.

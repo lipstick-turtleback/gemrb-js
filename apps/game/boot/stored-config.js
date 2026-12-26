@@ -20,7 +20,7 @@ const FIRST_PAUSES = [AUTOPAUSE.ENEMY, AUTOPAUSE.TRAP, AUTOPAUSE.WOUNDED, AUTOPA
 
 /**
  * What the page starts with when nothing was saved yet (owner, 2026-12-24 and 25). The engine takes every
- * other value from GemRB's `defaults.ini`. Why each was chosen: docs/engine/mechanics/interface/options-window.md
+ * other value from GemRB's `defaults.ini`. Why each was chosen: packages/engine-docs/mechanics/interface/options-window.md
  */
 export const FIRST_CONFIG = `[Program Options]
 Display Movie Subtitles = 1

@@ -1,6 +1,6 @@
 # Found issues — fixed findings
 
-[Open findings](found-issues.md) · [Current behavior](mechanics/index.md)
+[Open findings](found-issues.md) · [Current behavior](../../packages/engine-docs/mechanics/index.md)
 
 Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to 2026-12-02, were cleared on
 2026-12-23 because the code they describe has moved on. Git keeps them: read the
@@ -117,7 +117,7 @@ column names upstream commits, which are newer than the pinned copy.
 
 ## 2026-12-25T15:30Z · Options that do something, emblems, hints
 
-[Options](mechanics/interface/options-window.md) · [records](mechanics/interface/records-and-names.md) · [decisions](decisions.md) 2026-12-25
+[Options](../../packages/engine-docs/mechanics/interface/options-window.md) · [records](../../packages/engine-docs/mechanics/interface/records-and-names.md) · [decisions](decisions.md) 2026-12-25
 
 Method: all controls of BG2:EE's option pages and all keys of the settings file were listed, and each looked up in the engine and in
 upstream; what had no reader was tried in the running game.
@@ -145,7 +145,7 @@ upstream; what had no reader was tried in the running game.
 
 ## 2026-12-25T13:30Z · Silent creatures
 
-[Audio](mechanics/presentation/audio.md#creature-sounds-from-the-animations-files) · [decisions](decisions.md) 2026-12-25
+[Audio](../../packages/engine-docs/mechanics/presentation/audio.md#creature-sounds-from-the-animations-files) · [decisions](decisions.md) 2026-12-25
 
 Found by comparing the names in upstream's built-in tables with the files of the game. The frame times of four busy fights were measured as well:
 2.1 to 3.5 ms of script a frame at a steady 60 frames a second, nothing to do.
@@ -190,7 +190,7 @@ Found by comparing the names in upstream's built-in tables with the files of the
 
 ## 2026-12-25T12:10Z · Every player spell, cast once
 
-[Effects](mechanics/magic/effects.md#dimension-door-visuals-and-playsound) · [decisions](decisions.md) 2026-12-25
+[Effects](../../packages/engine-docs/mechanics/magic/effects.md#dimension-door-visuals-and-playsound) · [decisions](decisions.md) 2026-12-25
 
 All 432 spells of the player's lists in `SPELL.IDS` were cast at an orc or at the caster, as far as they have a file. The 29 that changed
 nothing came after a spell that had disabled the caster; in a fresh game all 29 work. The death window was checked too: its movie, Load and
@@ -202,7 +202,7 @@ Quit work, and "missing default scrollbar template" is the movie's own window, w
 
 ## 2026-12-25T10:30Z · Call Lightning
 
-[Projectiles](mechanics/magic/projectiles.md#how-a-projectile-is-found) · [decisions](decisions.md) 2026-12-25
+[Projectiles](../../packages/engine-docs/mechanics/magic/projectiles.md#how-a-projectile-is-found) · [decisions](decisions.md) 2026-12-25
 
 Found by asking which abilities of the game use a projectile without a name.
 
@@ -213,7 +213,7 @@ Found by asking which abilities of the game use a projectile without a name.
 
 ## 2026-12-25T08:30Z · What twelve fights complain about
 
-[Attack core](mechanics/scripting/bcs-interpreter.md) · [casting sounds](mechanics/resources/spl-format.md) · [step sounds](mechanics/presentation/avatar-selection.md) · [decisions](decisions.md) 2026-12-25
+[Attack core](../../packages/engine-docs/mechanics/scripting/bcs-interpreter.md) · [casting sounds](../../packages/engine-docs/mechanics/resources/spl-format.md) · [step sounds](../../packages/engine-docs/mechanics/presentation/avatar-selection.md) · [decisions](decisions.md) 2026-12-25
 
 Twelve prepared fights of 40 seconds with every warning and error of the console counted, and the state of every creature read at the end. No creature was in an impossible state: those at or below zero hit points were falling, which takes up to 1.4 seconds before they count as dead, as upstream does it.
 
@@ -228,7 +228,7 @@ Looked at and right as they are: `TRA_BEH` (the ray of a beholder) and `ERROR14`
 
 ## 2026-12-25T07:30Z · Pictures become textures eight times faster
 
-[SDL](mechanics/runtime/sdl-compatibility.md) · [decisions](decisions.md) 2026-12-25
+[SDL](../../packages/engine-docs/mechanics/runtime/sdl-compatibility.md) · [decisions](decisions.md) 2026-12-25
 
 | ID           | Sev | Subsystem · port location                | Oracle         | Finding                                                                                                                                                                                                                                                                                                                                                                                  |
 | ------------ | --- | ---------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -236,7 +236,7 @@ Looked at and right as they are: `TRA_BEH` (the ray of a beholder) and `ERROR14`
 
 ## 2026-12-25T06:30Z · Loading, and the first moments of a game
 
-[Archives](mechanics/resources/resource-archives.md) · [pictures in pages](mechanics/resources/bitmap-resources.md) · [platform](platform-interface.md) · [decisions](decisions.md) 2026-12-25
+[Archives](../../packages/engine-docs/mechanics/resources/resource-archives.md) · [pictures in pages](../../packages/engine-docs/mechanics/resources/bitmap-resources.md) · [platform](platform-interface.md) · [decisions](decisions.md) 2026-12-25
 
 Profiles of the frames that came late, in place of averages. Three prepared games, three starts each, Apple M4, medians. Loading: 4981 → 3629 ms (`fight-2`), 6211 → 4579 (`trademeet`), 5783 → 4162 (`promenade-day`). Time lost to late frames in the first ten seconds: 550 → 483, 682 → 416 and 233 → 133 ms.
 
@@ -259,7 +259,7 @@ Found while the six pictures of a single cast were looked at beside their old on
 
 ## 2026-12-25T03:20Z · Enemies did not know who attacked them
 
-[Events](mechanics/scripting/events.md#who-attacked-last-and-how) · [decisions](decisions.md) 2026-12-25
+[Events](../../packages/engine-docs/mechanics/scripting/events.md#who-attacked-last-and-how) · [decisions](decisions.md) 2026-12-25
 
 Found through a warning in 24 fights of the release check: an attack on a target nobody could name. Method: every object selector and
 event of the 4358 scripts counted, then each record they read traced to the places that write it.
@@ -272,7 +272,7 @@ event of the 4358 scripts counted, then each record they read traced to the plac
 
 ## 2026-12-25T02:40Z · Off-hand attacks, and four rows that were already decided
 
-[Attack](mechanics/combat/attack-resolution.md) · [decisions](decisions.md) 2026-12-25
+[Attack](../../packages/engine-docs/mechanics/combat/attack-resolution.md) · [decisions](decisions.md) 2026-12-25
 
 | ID               | Sev | Subsystem · port location            | Oracle                          | Finding                                                                                                                                                                                                                                                                                                                                   |
 | ---------------- | --- | ------------------------------------ | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -325,9 +325,9 @@ INI files of BG2:EE against `avatars.2da`, weighed by the creatures that use the
 
 ## 2026-12-24T18:41Z · The log at game entry
 
-| ID        | Sev | Subsystem · port location                              | Oracle                     | Finding                                                                                                                                                                | Status                                                                             |
-| --------- | --- | ------------------------------------------------------ | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| LOGOPEN-2 | P3  | HUD · `apps/game/main.js` and `apps/game/dev-entry.js` | `MessageWindow.py:218–225` | Two host paths cleared the [new campaign size](mechanics/interface/message-window-and-action-bar.md#window-placement-and-sizing-messagewindowpy) before the HUD bound. | fixed LOGOPEN-2 · `apps/game/dev-entry.test.js`, `apps/game/hud-entergame.test.js` |
+| ID        | Sev | Subsystem · port location                              | Oracle                     | Finding                                                                                                                                                                                           | Status                                                                             |
+| --------- | --- | ------------------------------------------------------ | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| LOGOPEN-2 | P3  | HUD · `apps/game/main.js` and `apps/game/dev-entry.js` | `MessageWindow.py:218–225` | Two host paths cleared the [new campaign size](../../packages/engine-docs/mechanics/interface/message-window-and-action-bar.md#window-placement-and-sizing-messagewindowpy) before the HUD bound. | fixed LOGOPEN-2 · `apps/game/dev-entry.test.js`, `apps/game/hud-entergame.test.js` |
 
 In BG2:EE AR0700 the initial log measured 140 px. Page Down reduced it to 50 px and Page Up restored it with the same bottom edge.
 
@@ -337,7 +337,7 @@ Verified five launcher cases in Chromium. Fresh and retired choices used GSR, sa
 
 ## 2026-12-24T17:54Z · Installable launcher
 
-Verified clean in Chromium under a subdirectory. Zero installability errors, ten cached files, three offline launches and one update that waited for the open page to close. [Boot order](mechanics/runtime/boot-order.md#in-the-browser-one-page-holds-one-engine-oneengine-1)
+Verified clean in Chromium under a subdirectory. Zero installability errors, ten cached files, three offline launches and one update that waited for the open page to close. [Boot order](../../packages/engine-docs/mechanics/runtime/boot-order.md#in-the-browser-one-page-holds-one-engine-oneengine-1)
 
 ## 2026-12-24T19:20Z · What the spell strips showed
 
@@ -643,7 +643,7 @@ Method: every name `Actor.js` reads through `svc()` was compared with what `Acto
 
 ## 2026-12-23T13:30Z · Round 127 — the message log and conversations (SAVETEXT-1 … PALTURN-1)
 
-[decisions](decisions.md) 2026-12-23 · [log](mechanics/interface/message-window-and-action-bar.md)
+[decisions](decisions.md) 2026-12-23 · [log](../../packages/engine-docs/mechanics/interface/message-window-and-action-bar.md)
 
 | ID          | Sev | Subsystem · port location                                                 | Oracle                                      | Finding                                                                                                                                                                                                                        | Status                                      |
 | ----------- | --- | ------------------------------------------------------------------------- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------- |
@@ -662,7 +662,7 @@ Verified clean: 25 characters of five prepared parties (levels 7 to 21) recomput
 
 ## 2026-12-23T11:20Z · Round 126 — combat numbers against the game's manual (TIEHITS-1, INVISAC-1, BOWTARGET-1)
 
-[decisions](decisions.md) 2026-12-23 · [attack](mechanics/combat/attack-resolution.md) · [defense](mechanics/characters/stat-modifiers.md)
+[decisions](decisions.md) 2026-12-23 · [attack](../../packages/engine-docs/mechanics/combat/attack-resolution.md) · [defense](../../packages/engine-docs/mechanics/characters/stat-modifiers.md)
 
 | ID          | Sev | Subsystem · port location                      | Oracle                | Finding                                                                                                                                                                                                | Status                                                                   |
 | ----------- | --- | ---------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
@@ -674,7 +674,7 @@ Verified clean: `PerformAttack`, `GetCombatDetails`, `GetToHit`, `GetProficiency
 
 ## 2026-12-23T10:45Z · Round 125 — text in its place, one name and version (RECPORTRAIT-1, SLOTHOVER-1, HPTEXT-1, RECBOX-2, HEADLINE-1, TEXTTOP-1, STOREROW-1, SPELLTITLE-1, WORDGAP-1, ARMORLINE-1, VERNAME-1)
 
-[decisions](decisions.md) 2026-12-23 · [records](mechanics/interface/records-and-names.md) · [inventory](mechanics/items/inventory.md) · [fonts](mechanics/interface/fonts.md)
+[decisions](decisions.md) 2026-12-23 · [records](../../packages/engine-docs/mechanics/interface/records-and-names.md) · [inventory](../../packages/engine-docs/mechanics/items/inventory.md) · [fonts](../../packages/engine-docs/mechanics/interface/fonts.md)
 
 | ID            | Sev | Subsystem · port location                                  | Oracle                     | Finding                                                                                                                         | Status                                               |
 | ------------- | --- | ---------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------- |
@@ -694,7 +694,7 @@ Verified clean (BG2:EE): Imoen's record (`IMOEN10`: skills, lore, THAC0, hit poi
 
 ## 2026-12-23T08:22Z · Round 124 — rumours, stealing and the customise Cancel (STORE-RUMOUR-1, STEAL-PC-1, STEAL-SCROLL-1, CUSTOMIZE-CANCEL-1, DAMAGE-AMOUNT-1)
 
-[decisions](decisions.md) 2026-12-23 · [commerce](mechanics/items/commerce.md) · [records](mechanics/interface/records-and-names.md)
+[decisions](decisions.md) 2026-12-23 · [commerce](../../packages/engine-docs/mechanics/items/commerce.md) · [records](../../packages/engine-docs/mechanics/interface/records-and-names.md)
 
 | ID                 | Sev | Subsystem · port location                        | Oracle                    | Finding                                                                                                                           | Status                                                       |
 | ------------------ | --- | ------------------------------------------------ | ------------------------- | --------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -708,7 +708,7 @@ Verified clean (BG2:EE, live): healing, donating, renting a room and resting, dr
 
 ## 2026-12-23T08:00Z · Round 123 — the Assign Keys page and the appearance page (ASSIGNKEYS-1, PORTRAIT-CASE-1)
 
-[decisions](decisions.md) 2026-12-23 · [options](mechanics/interface/options-window.md) · [records](mechanics/interface/records-and-names.md)
+[decisions](decisions.md) 2026-12-23 · [options](../../packages/engine-docs/mechanics/interface/options-window.md) · [records](../../packages/engine-docs/mechanics/interface/records-and-names.md)
 
 | ID              | Sev | Subsystem · port location                            | Oracle                         | Finding                                                                                                                                      | Status                                                                                    |
 | --------------- | --- | ---------------------------------------------------- | ------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
@@ -719,7 +719,7 @@ Verified clean (BG2:EE, by eye): feedback and auto-pause options, sounds, colour
 
 ## 2026-12-23T07:40Z · Round 122 — a quick click or a tap on a creature (HOVER-TAP-1)
 
-[decisions](decisions.md) 2026-12-23 · [interaction](mechanics/interface/interaction.md)
+[decisions](decisions.md) 2026-12-23 · [interaction](../../packages/engine-docs/mechanics/interface/interaction.md)
 
 | ID          | Sev | Subsystem · port location                 | Oracle                                             | Finding                                                                                                                                                                                                                                                                 | Status                                                                             |
 | ----------- | --- | ----------------------------------------- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
@@ -729,7 +729,7 @@ Verified clean (BG2:EE, by eye in the running game): shop dialog, buy and sell, 
 
 ## 2026-12-23T07:25Z · Round 121 — the question before a companion leaves (REFORMASK-1)
 
-[decisions](decisions.md) 2026-12-23 · [interaction](mechanics/interface/interaction.md)
+[decisions](decisions.md) 2026-12-23 · [interaction](../../packages/engine-docs/mechanics/interface/interaction.md)
 
 | ID          | Sev | Subsystem · port location                                            | Oracle                  | Finding                                                                                                                                                                                   | Status                                       |
 | ----------- | --- | -------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
@@ -739,7 +739,7 @@ Verified clean with a high-level party (BG2:EE, by eye in the running game): act
 
 ## 2026-12-23T07:08Z · Round 120 — a trained party and full spell pages (TRAINSAVE-1 … SPELLPICK-1)
 
-[decisions](decisions.md) 2026-12-23 · [spells](mechanics/magic/spellbook-and-learning.md) · [fonts](mechanics/interface/fonts.md)
+[decisions](decisions.md) 2026-12-23 · [spells](../../packages/engine-docs/mechanics/magic/spellbook-and-learning.md) · [fonts](../../packages/engine-docs/mechanics/interface/fonts.md)
 
 | ID          | Sev | Subsystem · port location                                                  | Oracle                            | Finding                                                                                                                                              | Status                                                                 |
 | ----------- | --- | -------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -751,7 +751,7 @@ Verified clean with a high-level party (BG2:EE, by eye in the running game): act
 
 ## 2026-12-23T06:44Z · Round 119 — effects in the right place, masks given back, speakers in view (VEFMOVE-1 … PLACESAVE-1)
 
-[decisions](decisions.md) 2026-12-23 · [projectiles](mechanics/magic/projectiles.md) · [map drawing](mechanics/presentation/map-rendering.md) · [dialog](mechanics/scripting/dialog.md)
+[decisions](decisions.md) 2026-12-23 · [projectiles](../../packages/engine-docs/mechanics/magic/projectiles.md) · [map drawing](../../packages/engine-docs/mechanics/presentation/map-rendering.md) · [dialog](../../packages/engine-docs/mechanics/scripting/dialog.md)
 
 | ID            | Sev | Subsystem · port location                                              | Oracle                                                                         | Finding                                                                                                                                                                                                                                                                                          | Status                                                                                                |
 | ------------- | --- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
@@ -765,7 +765,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T06:14Z · Round 118 — party AI after a load, the right difficulty, and refused effects (SAVEAI-1 … SIEGESAVE-1)
 
-[decisions](decisions.md) 2026-12-23 · [scripts](mechanics/scripting/bcs-interpreter.md) · [options](mechanics/interface/options-window.md) · [fonts](mechanics/interface/fonts.md) · [journal](mechanics/scripting/journal.md)
+[decisions](decisions.md) 2026-12-23 · [scripts](../../packages/engine-docs/mechanics/scripting/bcs-interpreter.md) · [options](../../packages/engine-docs/mechanics/interface/options-window.md) · [fonts](../../packages/engine-docs/mechanics/interface/fonts.md) · [journal](../../packages/engine-docs/mechanics/scripting/journal.md)
 
 | ID            | Sev | Subsystem · port location                                                            | Oracle                                                                          | Finding                                                                                                                                                                                                                   | Status                                                         |
 | ------------- | --- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
@@ -779,7 +779,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T05:44Z · Round 117 — scrolls that teach, letters that do not touch, last words that stay (SCROLL-LEARN-1 … PACKSAVE-1)
 
-[decisions](decisions.md) 2026-12-23 · [spellbook](mechanics/magic/spellbook-and-learning.md) · [fonts](mechanics/interface/fonts.md)
+[decisions](decisions.md) 2026-12-23 · [spellbook](../../packages/engine-docs/mechanics/magic/spellbook-and-learning.md) · [fonts](../../packages/engine-docs/mechanics/interface/fonts.md)
 
 | ID             | Sev | Subsystem · port location                             | Oracle                                                        | Finding                                                                                                                                                                                                                                     | Status                                                |
 | -------------- | --- | ----------------------------------------------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
@@ -790,7 +790,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T09:30Z · Round 116 — played through: temple, confusion, tavern and inn (MSGLOG-GAP-1 … STICKY-MODE-1)
 
-[decisions](decisions.md) 2026-12-23 · [interaction](mechanics/interface/interaction.md) · [conditions](mechanics/characters/conditions.md) · [audio](mechanics/presentation/audio.md) · [commerce](mechanics/items/commerce.md)
+[decisions](decisions.md) 2026-12-23 · [interaction](../../packages/engine-docs/mechanics/interface/interaction.md) · [conditions](../../packages/engine-docs/mechanics/characters/conditions.md) · [audio](../../packages/engine-docs/mechanics/presentation/audio.md) · [commerce](../../packages/engine-docs/mechanics/items/commerce.md)
 
 | ID               | Sev | Subsystem · port location                      | Oracle                                 | Finding                                                                                                                                                                              | Status                                                                      |
 | ---------------- | --- | ---------------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------- |
@@ -807,7 +807,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T07:00Z · Round 115 — level-up, dual class, and the words that vanished (LEVELUP-TITLE-1 … HLA-SPARE-1)
 
-[decisions](decisions.md) 2026-12-23 · [progression](mechanics/characters/progression.md) · [spells and abilities](mechanics/magic/spellbook-and-learning.md) · [tokens](mechanics/resources/talk-tables.md)
+[decisions](decisions.md) 2026-12-23 · [progression](../../packages/engine-docs/mechanics/characters/progression.md) · [spells and abilities](../../packages/engine-docs/mechanics/magic/spellbook-and-learning.md) · [tokens](../../packages/engine-docs/mechanics/resources/talk-tables.md)
 
 | ID              | Sev | Subsystem · port location                             | Oracle                        | Finding                                                                                                                                                               | Status                                                                |
 | --------------- | --- | ----------------------------------------------------- | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
@@ -821,7 +821,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T04:00Z · Round 114 — the store pages, and the size of the titles (STORE-BAG-OPEN-1 … FONTTOP-1)
 
-[decisions](decisions.md) 2026-12-23 · [stores](mechanics/items/commerce.md) · [fonts](mechanics/interface/fonts.md)
+[decisions](decisions.md) 2026-12-23 · [stores](../../packages/engine-docs/mechanics/items/commerce.md) · [fonts](../../packages/engine-docs/mechanics/interface/fonts.md)
 
 | ID               | Sev | Subsystem · port location                    | Oracle                           | Finding                                                                                                                                                                                                    | Status                                                                                                                                                                                                                      |
 | ---------------- | --- | -------------------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -835,7 +835,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T23:30Z · Round 113 — settings that stay, dashes in the text, four pages (RADIO-1 … NOTEDATE-1)
 
-[decisions](decisions.md) 2026-12-23 · [options](mechanics/interface/options-window.md) · [fonts](mechanics/interface/fonts.md)
+[decisions](decisions.md) 2026-12-23 · [options](../../packages/engine-docs/mechanics/interface/options-window.md) · [fonts](../../packages/engine-docs/mechanics/interface/fonts.md)
 
 | ID          | Sev | Subsystem · port location                                                      | Oracle                                          | Finding                                                                                                                                             | Status                                       |
 | ----------- | --- | ------------------------------------------------------------------------------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
@@ -851,7 +851,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T22:30Z · Round 112 — a loaded save keeps its campaign (SAVEMODE-1, DBGSAVE-1)
 
-[decisions](decisions.md) 2026-12-23 · [saves](mechanics/persistence/save-files.md)
+[decisions](decisions.md) 2026-12-23 · [saves](../../packages/engine-docs/mechanics/persistence/save-files.md)
 
 | id         | sev | port location                                                             | oracle cite                                                               | finding                                                                                                                                                                                                                                                    | status                              |
 | ---------- | --- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
@@ -860,7 +860,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T20:00Z · Round 111 — statistics boxes and the two-weapon penalty (TWOWEAPON-1, LABEL-BG-1, STYLEAC-1, ARE-CRESIZE-1)
 
-[decisions](decisions.md) 2026-12-23 · [statistics boxes](mechanics/interface/records-and-names.md) · [two weapons](mechanics/combat/attack-resolution.md)
+[decisions](decisions.md) 2026-12-23 · [statistics boxes](../../packages/engine-docs/mechanics/interface/records-and-names.md) · [two weapons](../../packages/engine-docs/mechanics/combat/attack-resolution.md)
 
 | id            | sev | port location                                                                                           | oracle cite                                                                        | finding                                                                                                                    | status                                                                                  |
 | ------------- | --- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
@@ -871,7 +871,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T16:00Z · Round 110 — skipped cutscenes, area scripts and the later arena fights (CUTSKIP-1, SWITCH-1, ASCRLEV-1, AREACAST-1, SNDROW-1, BP-PC-1, BP-RAISE-2, FXDEATH-1)
 
-[decisions](decisions.md) 2026-12-23 · [cutscenes](mechanics/scripting/cutscenes.md) · [area script slots](mechanics/scripting/bcs-interpreter.md) · [the Black Pits](mechanics/world/black-pits.md)
+[decisions](decisions.md) 2026-12-23 · [cutscenes](../../packages/engine-docs/mechanics/scripting/cutscenes.md) · [area script slots](../../packages/engine-docs/mechanics/scripting/bcs-interpreter.md) · [the Black Pits](../../packages/engine-docs/mechanics/world/black-pits.md)
 
 | id         | sev | port location                                                                                                            | oracle cite                                                                     | finding                                                                                                                                                                        | status                                                                            |
 | ---------- | --- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------- |
@@ -886,7 +886,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T12:00Z · Round 109 — the Black Pits played through, and three older rows (LOCALS-1, NTO-1, FADE-LOAD-1, BP-DEFEAT-1, BP-RAISE-1, BP-VICTORY-1, VIEW-FOLLOW-1, DEATH-ESC-1, EDGE-SCROLL-1, PR57-4, PR57-8, RV58-3)
 
-[decisions](decisions.md) 2026-12-23 · [the Black Pits](mechanics/world/black-pits.md) · [creature variables](mechanics/scripting/variables.md)
+[decisions](decisions.md) 2026-12-23 · [the Black Pits](../../packages/engine-docs/mechanics/world/black-pits.md) · [creature variables](../../packages/engine-docs/mechanics/scripting/variables.md)
 
 | id            | sev | port location                                                                                         | oracle cite                                                                     | finding                                                                                                                                                                                                                                                                         | status                                                                                                |
 | ------------- | --- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
@@ -905,7 +905,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T03:00Z · Round 108 — caged animals were drawn over their bars (CAGE-DRAW-1, CAGE-STENCIL-1)
 
-[decisions](decisions.md) 2026-12-23 · [map rendering](mechanics/presentation/map-rendering.md)
+[decisions](decisions.md) 2026-12-23 · [map rendering](../../packages/engine-docs/mechanics/presentation/map-rendering.md)
 
 | id             | sev | port location                                                          | oracle cite                                                      | finding                                                                                                                                                                                                                            | status                                                       |
 | -------------- | --- | ---------------------------------------------------------------------- | ---------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
@@ -914,7 +914,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T02:30Z · Round 107 — the game frame, the message window and the Black Pits (WP28-5, MWIN-ART-1, MWIN-STYLE-1, BP-START-1, WIN-CENTRE-1, WEB-PLAYERS-1)
 
-[decisions](decisions.md) 2026-12-23 · [message window](mechanics/interface/message-window-and-action-bar.md) · [starting placement](mechanics/world/area-placement.md)
+[decisions](decisions.md) 2026-12-23 · [message window](../../packages/engine-docs/mechanics/interface/message-window-and-action-bar.md) · [starting placement](../../packages/engine-docs/mechanics/world/area-placement.md)
 
 | id            | sev | port location                                                                         | oracle cite                                                                       | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                | status                                                                                               |
 | ------------- | --- | ------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
@@ -927,7 +927,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-23T01:30Z · Round 106 — services the booted engine never supplied (WALK-SND-1, EXIST-SND-1, PATH-CLK-1, MAP-BG-1, CHU-LIVE-MEM-1, OBJ-INST-1)
 
-[decisions](decisions.md) 2026-12-23 · [audio](mechanics/presentation/audio.md) · [pathfinding](mechanics/world/movement-and-pathfinding.md)
+[decisions](decisions.md) 2026-12-23 · [audio](../../packages/engine-docs/mechanics/presentation/audio.md) · [pathfinding](../../packages/engine-docs/mechanics/world/movement-and-pathfinding.md)
 
 | id             | sev | port location                                                          | oracle cite                                | finding                                                                                                                                                                                                                                                                                                                      | status                                                                 |
 | -------------- | --- | ---------------------------------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -940,7 +940,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-22T15:45Z · Round 105 — shops, temples and every scripted spell (APPLY-7, HUD-VIEW-1, STORE-FIT-1, STORE-BAR-1, DEV-REP-1)
 
-[decisions](decisions.md) 2026-12-22 · [commerce](mechanics/items/commerce.md) · [bindings](mechanics/interface/guiscript-bindings.md)
+[decisions](decisions.md) 2026-12-22 · [commerce](../../packages/engine-docs/mechanics/items/commerce.md) · [bindings](../../packages/engine-docs/mechanics/interface/guiscript-bindings.md)
 
 | id          | sev | port location                                                               | oracle cite                                                                   | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                                | status                                                                                                                                      |
 | ----------- | --- | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -952,7 +952,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-22T17:30Z · Round 104 — the PST HUD, archived movies and script backgrounds (PSTEE-26, PSTEE-30, MOVIE-ARC-1, LSB-1)
 
-[decisions](decisions.md) 2026-12-22 · [movies](mechanics/presentation/movies.md) · all but the scroll loot checked live on PST:EE.
+[decisions](decisions.md) 2026-12-22 · [movies](../../packages/engine-docs/mechanics/presentation/movies.md) · all but the scroll loot checked live on PST:EE.
 
 | id          | sev | port location                                                         | oracle cite                                      | finding                                                                                                                                                                                                                                                                                                                                                                                      | status                                                                 |
 | ----------- | --- | --------------------------------------------------------------------- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -963,7 +963,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-22T15:20Z · Round 103 — MOS V1 pages were drawn with red and blue swapped (MOS-1)
 
-[decisions](decisions.md) 2026-12-22 · [bitmap resources](mechanics/resources/bitmap-resources.md) · found by comparing the running game with the owner's reference screenshots.
+[decisions](decisions.md) 2026-12-22 · [bitmap resources](../../packages/engine-docs/mechanics/resources/bitmap-resources.md) · found by comparing the running game with the owner's reference screenshots.
 
 | id    | sev | port location                                                   | oracle cite                                   | finding                                                                                                                                                                                                                                                                                                                                                                                                    | status                                                 |
 | ----- | --- | --------------------------------------------------------------- | --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
@@ -971,7 +971,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-22T15:00Z · Round 102 — PST:EE from New Life into the first areas (PSTEE-8, PSTEE-20 to 25, UE-RES-8, AVT-1)
 
-[decisions](decisions.md) 2026-12-22 · [map notes](mechanics/world/exploration.md#map-notes-and-the-area-map) · [avatars](mechanics/presentation/avatar-selection.md) · played live on PST:EE; classic PST's note record is checked against the source and synthetic records only, as no classic install is available.
+[decisions](decisions.md) 2026-12-22 · [map notes](../../packages/engine-docs/mechanics/world/exploration.md#map-notes-and-the-area-map) · [avatars](../../packages/engine-docs/mechanics/presentation/avatar-selection.md) · played live on PST:EE; classic PST's note record is checked against the source and synthetic records only, as no classic install is available.
 
 | id       | sev | port location                                                                                                    | oracle cite                                                    | finding                                                                                                                                                                                                                                 | status                                                              |
 | -------- | --- | ---------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------- |
@@ -987,7 +987,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-22T14:20Z · Round 101 — the game type is detected against the mounted game (UE-UA-2)
 
-[decisions](decisions.md) 2026-12-22 · [game profiles](mechanics/runtime/game-profiles.md)
+[decisions](decisions.md) 2026-12-22 · [game profiles](../../packages/engine-docs/mechanics/runtime/game-profiles.md)
 
 | id      | sev | port location                                                                                                   | oracle cite                                                                          | finding                                                                                                                                                                                                                 | status                                                                                                                                                                                                                                                                                                        |
 | ------- | --- | --------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -995,7 +995,7 @@ Verified clean while playing: Docks at night, Trademeet, Umar Hills, Ust Natha, 
 
 ## 2026-12-22T14:07Z · Round 100 — IWD2's CRE V2.2 and CHR V2.2 are read and written (PST-SAVE-2)
 
-[decisions](decisions.md) 2026-12-22 · [CRE V2.2](mechanics/resources/cre-v2-2.md) · no IWD2 install is available here, so both halves are checked against the oracle source and synthetic records only.
+[decisions](decisions.md) 2026-12-22 · [CRE V2.2](../../packages/engine-docs/mechanics/resources/cre-v2-2.md) · no IWD2 install is available here, so both halves are checked against the oracle source and synthetic records only.
 
 | id          | sev | port location                                               | oracle cite                         | finding                                                                                                                                                                                                                                                                                                                                                       | status                                                                                                    |
 | ----------- | --- | ----------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |

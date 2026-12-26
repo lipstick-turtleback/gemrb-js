@@ -87,7 +87,7 @@
 // when the scan stops seeing the spans at all (a broken scanner must not look clean). Fixing a
 // family lowers CEILING in the same commit.
 //
-// Population: the same live spec roots `check-spec-cites.mjs` scans — `docs/engine/mechanics`,
+// Population: the same live spec roots `check-spec-cites.mjs` scans — `packages/engine-docs/mechanics`,
 // `docs/engine/verification`, `docs/engine/plans`. `docs/engine/archive/` is skipped: that tree
 // keeps entries verbatim, and a dated quote is history, not a claim about today's code. A cite is
 // resolved against the tree its extension names: `cpp/h/py/mly/ids` against the oracle, `.js`/`.mjs`
@@ -114,12 +114,11 @@ export const ORACLE = resolve(ROOT, "_refs_/gemrb-master/gemrb");
 
 /** The roots read as instructions. `archive/` is history and is skipped by `docs()`. */
 export const SCAN_DIRS = [
-	join(ROOT, "docs/engine/mechanics"),
+	join(ROOT, "packages/engine-docs"),
 	join(ROOT, "docs/engine/verification"),
 	join(ROOT, "docs/engine/plans"),
 	// The root guides are read as law and sat outside every scan root (wave 28); their spans
 	// are checked now. `remaining-parts-plan.md` stays out until a quoted cite has a rule.
-	join(ROOT, "docs/engine/overview.md"),
 	join(ROOT, "docs/engine/parity-recheck-plan.md"),
 	join(ROOT, "docs/engine/platform-interface.md"),
 	// The decision log joins under a **ratchet** (see `RATCHET`): it quotes spans as they stood, rule 7

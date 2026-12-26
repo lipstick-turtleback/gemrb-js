@@ -268,7 +268,7 @@ The parts work and are held by tests: the start menu, character creation, the au
 
 **Focus:** Named and numbered slots, scripted and travel autosaves, quicksave history and stored areas work in classic BG2 and the Enhanced Edition. packages/engine/test/r2209-save-state-matrix.test.js pins what a save must bring back. Left: whatever…
 
-**Source:** [docs/engine/mechanics/persistence/save-files.md](./mechanics/persistence/save-files.md)
+**Source:** `packages/engine-docs/mechanics/persistence/save-files.md`
 
 <details><summary>Full detail and 13 oracle cites</summary>
 
@@ -383,6 +383,6 @@ They are the difference between *transcribed* and *faithful*: a file can be `por
 - **What is left:** [remaining-parts-plan.md](./remaining-parts-plan.md)
 - **Where the port goes further than GemRB:** [beyond-gemrb.md](./beyond-gemrb.md)
 - **Why a port was made:** [decisions.md](./decisions.md) (append-only history)
-- **Subsystem law:** [mechanics/](./mechanics/index.md) (GemRB-cited rendering and gameplay mechanics, rule 25)
+- **Subsystem law:** [mechanics/](../../packages/engine-docs/mechanics/index.md) (GemRB-cited rendering and gameplay mechanics, rule 25)
 - **Audit method:** [parity-recheck-plan.md](./parity-recheck-plan.md)
-- **Player-facing rules:** [mechanics/index.md](./mechanics/index.md)
+- **Player-facing rules:** [mechanics/index.md](../../packages/engine-docs/mechanics/index.md)

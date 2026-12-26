@@ -14,7 +14,7 @@
 //   - only `notes` can make a claim — `purpose`, `target`, `status` never do;
 //   - a claim is a `*.test.js` / `*.test.mjs` token, judged by basename (notes write bare
 //     names, `tests[]` writes paths);
-//   - a token under `docs/tests/` is not a manifest test and is ignored, as is a bare name
+//   - a token under `packages/engine-docs/test/` is not a manifest test and is ignored, as is a bare name
 //     that only resolves into that tree;
 //   - a glob (`*.test.js`) is an error: name the test, not a pattern;
 //   - a named test that exists in `packages/**` but is missing from `tests[]` is the
@@ -178,7 +178,7 @@ export function scan(records, options = {}) {
 		for (const match of notes.matchAll(CLAIM)) {
 			const token = match[0];
 			const name = base(token);
-			if (token.startsWith("docs/tests/")) continue;
+			if (token.startsWith("packages/engine-docs/test/")) continue;
 			// One claim per (entry, test): the same name can appear in two notes of a
 			// record that lives in two manifests, and that is still one claim.
 			if (!seen.has(name)) claims++;
@@ -396,7 +396,7 @@ export function ownership(records, options = {}) {
 	return { ...buckets, flagged, files, budgetHit, depth };
 }
 
-/** Scan the real tree: `packages/**` first, then `docs/tests/**` as the ignored tree. */
+/** Scan the real tree: `packages/**` first, then `packages/engine-docs/test/**` as the ignored tree. */
 export function scanTree(root = ROOT) {
 	const packages = testFiles(root);
 	const docs = testsUnder(join(root, "docs", "tests"));

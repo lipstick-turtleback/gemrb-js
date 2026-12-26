@@ -15,7 +15,7 @@ In this order:
 2. **Close the [open findings](found-issues.md)**, those that a player can see first.
 3. **Compare with the game, not only with GemRB.** GemRB has faults of its own. A rule counts as right when the game's data, texts and
    art agree with it. What differs is marked in the source, tested and listed in [Beyond GemRB](beyond-gemrb.md).
-4. **Looks and speed:** [rendering](mechanics/presentation/rendering.md) and [the retina plan](plans/retina-plan.md), whose last open step is
+4. **Looks and speed:** [rendering](../../packages/engine-docs/mechanics/presentation/rendering.md) and [the retina plan](plans/retina-plan.md), whose last open step is
    the map.
 
 ## Partial files

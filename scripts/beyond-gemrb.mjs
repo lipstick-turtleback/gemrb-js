@@ -18,7 +18,7 @@ const SOURCES = ["packages/*/src/**/*.js", "apps/game/*.js"];
 const TESTS = [
 	"packages/*/test/**/*.test.js",
 	"apps/game/*.test.js",
-	"docs/tests/**/*.test.js",
+	"packages/engine-docs/test/**/*.test.js",
 	"tests/*/*.test.js",
 ];
 const ID = /\b[A-Z][A-Z0-9]+(?:-[A-Z]+)*-\d+\b/gu;

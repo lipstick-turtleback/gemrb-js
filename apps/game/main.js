@@ -41,7 +41,7 @@ window.__grbTakeDice?.(seedInstance);
 window.__grbBlockCache = blockCache; // the blocks read from the game's files: stats.reads, stats.fetches
 
 /**
- * The log of the engine and the page (docs/engine/mechanics/runtime/logging.md). `__grbLog` on the console and Debug tools ›
+ * The log of the engine and the page (packages/engine-docs/mechanics/runtime/logging.md). `__grbLog` on the console and Debug tools ›
  * Log filter choose what is shown; `?grbLog=<level>` does it for one visit.
  */
 function bindLog() {

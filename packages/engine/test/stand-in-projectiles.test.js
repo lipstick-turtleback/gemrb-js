@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // STANDINBLEND-1: GemRB's records for projectiles of the original's executable, whose pictures are light on
-// black, are added to the scene and not pasted over it. docs/engine/mechanics/magic/projectiles.md
+// black, are added to the scene and not pasted over it. packages/engine-docs/mechanics/magic/projectiles.md
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Projectile, PTF } from "../src/core/Projectile.js";

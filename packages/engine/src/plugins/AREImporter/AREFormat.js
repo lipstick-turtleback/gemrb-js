@@ -45,7 +45,7 @@ const __readText = (ms, n) => {
 // Behavioral port of GemRB AREImporter::Import — header, section
 // offsets/counts, metadata, and the entity blocks: actors, info points,
 // doors, containers (with their ITEM contents) and spawns. See
-// docs/engine/mechanics/world/containers.md for the container/pile semantics.
+// packages/engine-docs/mechanics/world/containers.md for the container/pile semantics.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 export const ARE_V1_0 = "AREAV1.0";
@@ -287,7 +287,7 @@ export function parseAre(resource, options = {}) {
 // --- entity sections -------------------------------------------------------
 // Port of AREImporter::Get* readers. Strides verified against ar0100.are
 // (actor gap 816/3=272, ip 196, entrance 104, container 192, item 20,
-// anim 76 — see docs/engine/mechanics/resources/are-entities.md). Raw garbage fields the
+// anim 76 — see packages/engine-docs/mechanics/resources/are-entities.md). Raw garbage fields the
 // original engine round-trips are preserved verbatim.
 
 export const MAX_RESCOUNT = 10; // core/Map.h:122

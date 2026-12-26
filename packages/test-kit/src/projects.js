@@ -6,10 +6,7 @@ import { existsSync, globSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const SCOPE = "@gemrb-js/";
-const PLACES = [
-	"{packages,apps,tests}/*/package.json",
-	"{docs/tests,gallery,training}/package.json",
-];
+const PLACES = ["{packages,apps,tests}/*/package.json", "{gallery,training}/package.json"];
 /** Folders inside a project that hold no tests of its own. */
 const NOT_OURS = /(?:^|\/)(?:node_modules|dist|output|_blobs_|_refs_|_tmp_|grb-tmp)(?:\/|$)/;
 

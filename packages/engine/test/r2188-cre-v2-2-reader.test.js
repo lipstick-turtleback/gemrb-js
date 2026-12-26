@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // PST-SAVE-2 (reader half): IWD2's CRE V2.2 is decoded as GetActorIWD2 reads it
-// (CREImporter.cpp:1463–1681) — the body offsets of docs/engine/mechanics/resources/cre-v2-2.md
+// (CREImporter.cpp:1463–1681) — the body offsets of packages/engine-docs/mechanics/resources/cre-v2-2.md
 // (each +8 for the signature), the 72 + 3 spell pages through GetIWD2Spellpage (:1401–1461) and
 // ResolveSpellIndex (:241–328), the 50-slot inventory (:902), and none of the BG-only rules.
 import assert from "node:assert/strict";

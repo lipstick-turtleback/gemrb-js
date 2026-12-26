@@ -6567,7 +6567,7 @@
 		{
 			"source": "core/Scriptable/Actor.cpp:4438–4454 (Actor::Damage sleep-on-fists limb: unsigned guard BaseStats[IE_HITPOINTS 0] <= (ieDword)damage — negative damage passes; Modified[IE_MINHITPOINTS 83] <= 0; damagetype & DAMAGE_STUNNING 0x800 damages.h:26; HasEffectWithParamPair fx_sleep_ref op 39 → HasOpcodeWithParamPair EffectQueue.cpp:1796–1820 MATCH_OPCODE|MATCH_LIVE_FX (fx_live :1300–1305, JUST_EXPIRED NOT live) | exact MATCH_PARAM2, p1 0-wildcard — live match: Duration += below1hp×15 s; else CreateEffect(39, 0, 0, FX_DURATION_INSTANT_LIMITED) Duration = 2×GameTime.roundSec + below1hp×15 s + core->ApplyEffect; damage = Modified[IE_HITPOINTS]−1; convertDamageType header 5→0x800 dmginfo.js:158) + core/Effects/FXOpcodes.cpp:2203–2243 fx_set_unconscious_state (EE SS_BLOODRAGE :2205–2207 + IWD2 RULES_3ED race immunity :2210–2213 + SS_PRONE :2231–2233 dead on BG2; STATE_SLEEP 0x1|STATE_HELPLESS 0x20 ie_stats.h:86/92, INSTANT_PERMANENT→BASE :2225 else Modified :2227; BG2 NOAWAKE+EXTSTATE_DOESNT_AWAKEN_ON_DAMAGE :2228–2230 no-op in sim; FX_PERMANENT :2243)",
 			"status": "archived",
-			"target": "_archive_/sim/src/spells.js fxSetUnconsciousState + OPCODE_HANDLERS 39; damageActor sleep limb (dmg>>>0 unsigned quirk verbatim, sleepSecondsFor, MINHITPOINTS 83 guard, clamp hp=1, OPCODE_STATE_HELPLESS extend-vs-create); _archive_/sim/src/effects.js OPCODE_STATE_HELPLESS; docs/engine/mechanics/characters/stat-modifiers.md \"Sleep-on-fists\" (deviations 17–19); _archive_/sim/test/sleep-on-fists.test.js (6 cases incl. heal quirk, extend, MINHP bypass, expiry via tombstone+sweep releasing immobileTarget)",
+			"target": "_archive_/sim/src/spells.js fxSetUnconsciousState + OPCODE_HANDLERS 39; damageActor sleep limb (dmg>>>0 unsigned quirk verbatim, sleepSecondsFor, MINHITPOINTS 83 guard, clamp hp=1, OPCODE_STATE_HELPLESS extend-vs-create); _archive_/sim/src/effects.js OPCODE_STATE_HELPLESS; packages/engine-docs/mechanics/characters/stat-modifiers.md \"Sleep-on-fists\" (deviations 17–19); _archive_/sim/test/sleep-on-fists.test.js (6 cases incl. heal quirk, extend, MINHP bypass, expiry via tombstone+sweep releasing immobileTarget)",
 			"discEvidence": "ZERO op-39 records and ZERO stun-damage (header damageType 5) weapon headers on the demo disc: blun17 (only loose weapon) damageType 2 bludgeoning; vampreg×3 headerless rings; SpWi609/625.SPL opcode census 220,141,174,177,215,50,146,142 / 174,43,215 — no 39; KEY indexes no ITM/SPL/EFF (round-53 census) → sleep-on-fists-real-disc.test.js asserts the negative census",
 			"notes": "Duration math stays seconds upstream (2 rounds + 15 s/pt), sim stores ticks — ×tps at both sites (deviation 19). Record pushed inline on the owner's queue instead of core->ApplyEffect's global next-tick queue (deviation 17); target.hp doubles as both BaseStats guard and Modified clamp. Sleep stance/icon/InterruptCasting limbs are presentation, unmodelled (deviation 18). Unsigned heal-guard quirk kept verbatim — pinned by a test. r1471: test links matched by symbol search (Scriptable, Damage, BaseStats, Modified), not by the original path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row.",
 			"tests": [
@@ -6705,7 +6705,7 @@
 				"packages/engine/test/boot-combat.test.js",
 				"packages/engine/test/boot-dialog.test.js"
 			],
-			"spec": "docs/engine/mechanics/runtime/tick-loop.md",
+			"spec": "packages/engine-docs/mechanics/runtime/tick-loop.md",
 			"notes": "Pure accumulator (no rAF/Date.now); ref-counted freeze + hard pause; realTimeMs always advances. Deviations: fade/shake/viewport-pan limbs (GlobalTimer.cpp:157–164, DoStep/DoFadeStep) are host presentation, unmodelled in sim. Round 233 pass-1 branch diff verified the tick order + freeze gate against game.js worldTick. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (GlobalTimer, Update, Freeze, RealTime), not by the original path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row.",
 			"round": 233
 		},
@@ -6718,7 +6718,7 @@
 				"packages/engine/test/interface-gameloop.test.js",
 				"packages/engine/test/interface-mainframe.test.js"
 			],
-			"spec": "docs/engine/mechanics/runtime/tick-loop.md",
+			"spec": "packages/engine-docs/mechanics/runtime/tick-loop.md",
 			"notes": "step(deltaMs) = GlobalTimer.update → Game.advanceTicks; wall time only chooses HOW MANY ticks run, never which (determinism contract). r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (Interface, GameLoop), not by the original path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row.",
 			"round": 233
 		},
@@ -6731,7 +6731,7 @@
 				"packages/engine/test/dialog-links.test.js",
 				"packages/engine/test/area-xp-triggers.test.js"
 			],
-			"spec": "docs/engine/mechanics/scripting/bcs-interpreter.md",
+			"spec": "packages/engine-docs/mechanics/scripting/bcs-interpreter.md",
 			"notes": "Compiled BCS half: response blocks in order, condition pass → response set; actions queued on the owner (AddAction semantics), not executed synchronously. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (GameScript, Condition, Evaluate, ResponseSet), not by the original path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row.",
 			"round": 233
 		},
@@ -6744,7 +6744,7 @@
 				"packages/engine/test/bcs.test.js",
 				"packages/engine/test/dialog-handler.test.js"
 			],
-			"spec": "docs/engine/mechanics/scripting/bcs-interpreter.md",
+			"spec": "packages/engine-docs/mechanics/scripting/bcs-interpreter.md",
 			"notes": "IDS text → numeric handler ids; rawId-then-masked-id resolution (0x4000 condition bake); disc census binds every demo opcode or allowlists it. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (GameScript, SetupTriggers, SetupActions, Actions), not by the original path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row.",
 			"round": 233
 		},
@@ -6757,7 +6757,7 @@
 				"packages/engine/test/parse-text.test.js",
 				"packages/engine/test/script-variables.test.js"
 			],
-			"spec": "docs/engine/mechanics/scripting/bcs-interpreter.md",
+			"spec": "packages/engine-docs/mechanics/scripting/bcs-interpreter.md",
 			"notes": "GLOBAL/area/local scope collapse (null/\"0\"/GLOBAL → GLOBAL), uppercased keys. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (GameScript, CheckVariable, StoreGlobalVariable, Scriptable), not by the original path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row.",
 			"round": 233
 		},
@@ -6768,7 +6768,7 @@
 			"tests": [
 				"packages/engine/test/parse-text.test.js"
 			],
-			"spec": "docs/engine/mechanics/scripting/dialog.md",
+			"spec": "packages/engine-docs/mechanics/scripting/dialog.md",
 			"notes": "DLG resources store raw script text; compiled at import into the same Action/Trigger records the BCS runner uses. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (GameScript, ParseText), not by the original path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row.",
 			"round": 233
 		},
@@ -6781,7 +6781,7 @@
 				"packages/engine/test/dialog-handler.test.js",
 				"packages/engine/test/dialog-links.test.js"
 			],
-			"spec": "docs/engine/mechanics/scripting/dialog.md",
+			"spec": "packages/engine-docs/mechanics/scripting/dialog.md",
 			"notes": "DLG state machine + transition triggers/actions; freezeScripts from the DLG pause bits. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (Dialog, InitDialog, EndDialog, FindFirstState), not by the original path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row.",
 			"round": 233
 		},
@@ -6793,7 +6793,7 @@
 				"packages/engine/test/batch60-game.test.js",
 				"packages/engine/test/journal.test.js"
 			],
-			"spec": "docs/engine/mechanics/index.md",
+			"spec": "packages/engine-docs/mechanics/index.md",
 			"notes": "Plain numeric sections (GAM stores the raw byte); quest journal add/remove/solve. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (JournalSection, AddJournalEntry, RemoveJournalEntry), not by the original path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row.",
 			"round": 233
 		},
@@ -6805,7 +6805,7 @@
 				"packages/engine/test/gam.test.js",
 				"packages/engine/test/sav.test.js"
 			],
-			"spec": "docs/engine/mechanics/persistence/save-files.md",
+			"spec": "packages/engine-docs/mechanics/persistence/save-files.md",
 			"notes": "Native GAM/SAV round-trip; browser autosave/resume, quicksave F2/F3 and ZIP export/import are host seams. Gap: no sim-level unit test for the save.js orchestration itself (core format tests + e2e cover it). r1471: dropped a test reference that no longer exists (e2e/viewer.spec.js). · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row.",
 			"round": 233
 		},
@@ -7313,7 +7313,7 @@
 			],
 			"notes": "r1505: re-pointed from the archived packages/sim target and promoted to verified. Timing-mode state machine incl. the conditional NOT_APPLIED/ABORT tombstone, ApplyEffect/PrepareDuration/Cleanup, the query family, and AddEffect now that it honours upstream ownership: AddEffect(std::unique_ptr<Effect>, insert) copies the pointee into the deque (EffectQueue.cpp:407–415), so the queue never shares an Effect with its caller. The port stored the caller's object while the queue mutates timing/duration/parameters in place, so an effect queued from a spell's or item's cached effect list rewrote that resource for every later cast (a second cast of the same SPL/ITM would inherit the first cast's expired timing and decremented parameters). Pinned by r1505-addeffect-copies.test.js (3 tests: independence both ways, a cached effect surviving removal on two queues, and the rule-12 guard that keeps a duck-typed stand-in by reference instead of throwing), bite-proved by reverting the store to the reference. 19 existing pins that asserted on their own Effect objects after a queue mutated them now read the queue's copy (EffectQueue.cpp:407–415).",
 			"round": 1505,
-			"spec": "docs/engine/mechanics/magic/effects.md"
+			"spec": "packages/engine-docs/mechanics/magic/effects.md"
 		},
 		{
 			"source": "core/PathFinder.cpp:611–640 (ScaleDeltas/NormalizeDeltas verbatim) + :458–465 (PF_SIGHT goal filter)",
@@ -7323,7 +7323,7 @@
 				"packages/engine/test/find-path.test.js",
 				"packages/engine/test/upstream-pathfinder-pins.test.js"
 			],
-			"spec": "docs/engine/mechanics/world/movement-and-pathfinding.md",
+			"spec": "packages/engine-docs/mechanics/world/movement-and-pathfinding.md",
 			"notes": "Theta* A* over the searchmap cells with the PathFinderScheduler request modes (immediate default, queued, worker); gridRayCast/accumulateAlongTheLine/isVisibleLOS/findPath transcribed line by line (PathFinder.cpp:293–467,700–867). r1471: dropped all archived/renamed test path(s) that no longer exist. r1503: re-pointed from the archived packages/sim target to the live engine file and promoted to verified — upstream's own test suite (tests/core/Test_PathFinder.cpp) is now replayed on the port as an independent oracle: 11 drawn-map cases / 31 assertions pinning the segment walk (pixel and cell), the staircase/corner geometries, the plain-vs-opaque door sight law, the shut-door corridor, single-waypoint open corridors, barrier detours, sealed rooms, GetBlockedInRadiusTile actor size and minDistance-in-navmap-pixels; bite-proved by mutating the SIDEWALL test in isVisibleLOS and the GetBlockedTile size argument in findPath.",
 			"round": 1503
 		},
@@ -7724,7 +7724,7 @@
 				"packages/engine/test/gam.test.js",
 				"packages/engine/test/journal.test.js"
 			],
-			"spec": "docs/engine/mechanics/persistence/save-files.md",
+			"spec": "packages/engine-docs/mechanics/persistence/save-files.md",
 			"notes": "Round 233: stale not-started status corrected — native GAM/SAV round-trip landed (M6); orchestration in sim/save.js + actor-save.js (own entries below).",
 			"round": 233
 		},
@@ -8741,7 +8741,7 @@
 		},
 		{
 			"source": "core/CharAnimations.cpp:1244–1367 (GetAnimResRef dispatch) + :2662–2730 (AddHLSuffix) + :1081–1145 (GetAnimations merge switch) + :181–216 (shadows/wingbuff merges) + core/Avatars.cpp walksnd merge",
-			"target": "packages/engine/src/core/CharAnimations.js (getAnimResRef + add*Suffix + the merge switch) + docs/engine/mechanics/presentation/avatar-selection.md",
+			"target": "packages/engine/src/core/CharAnimations.js (getAnimResRef + add*Suffix + the merge switch) + packages/engine-docs/mechanics/presentation/avatar-selection.md",
 			"status": "verified",
 			"notes": "Stale-doc audit, not a code change: the avatar spec claimed ONE_FILE, FOUR_FILES_3 and 'the rest of the type enum' were unported and fell back to the host's structural bodyLayout scan, and that weapon/ranged stances returned null because equipment was not parsed. All three claims are false now — getAnimResRef covers every upstream case (incl. addHLSuffix for the 22 FOUR_FILES_3 civilians), the GetAnimations merge switch carries the FOUR_FILES_3 WALK-only halving / TWO_FILES_4 every-cell / PST pairing quirks, and Actor::SetUsedWeapon/SetUsedShield drive setWeaponType/setRangedType from real equipment. Of the three extra avatar tables only shadows.2da and wingbuff.2da are still unmerged, and all three are absent from BG2:EE and the demo disc (grb find -> 0 matches), so they are moot for the BG2 target. Spec corrected so later rounds do not re-dig or 're-port' finished laws.",
 			"tests": [
@@ -9118,7 +9118,7 @@
 				"packages/engine/test/batch65-container.test.js",
 				"tests/integration/sdl/sdl20-video.test.js"
 			],
-			"spec": "docs/engine/mechanics/world/movement-and-pathfinding.md",
+			"spec": "packages/engine-docs/mechanics/world/movement-and-pathfinding.md",
 			"round": 1504
 		},
 		{
@@ -9130,7 +9130,7 @@
 				"packages/engine/test/upstream-ini-pins.test.js"
 			],
 			"notes": "r1506: verified against GemRB's own tests/INIImporter/Test_INIImporter.cpp (8 tests, 32 assertions replayed on an inline fixture with the same shapes — the upstream sample.ini is not vendored). Laws pinned: keyless sections are popped when the next starts (:24–48), a repeated section name is kept and find() resolves to the first (case-insensitively), a repeated key keeps the LAST value, an empty value is consumed but stores nothing, off-limits lines log and continue, and GetAs<X> is atoi/atof/stricmp-true/false-then-atoi. The divergence it caught: upstream's kvMap is a StringMap, which is case-INSENSITIVE (StringMap.h:47–49), so GetKeyAsString('SectionA','Stringvalue') must return 'abc' and keys differing only in case must be one entry — the port used a plain JS Map (exact match), so such reads silently fell back to the default. Fixed with an upper-cased index that keeps the stored spelling, which also preserves Interface's SaveConfig round trip (it writes kvMap keys back). Bite-proved: reverting the lookup fails 5 of the 8 cases.",
-			"spec": "docs/engine/mechanics/resources/game-data-tables.md",
+			"spec": "packages/engine-docs/mechanics/resources/game-data-tables.md",
 			"round": 1506
 		},
 		{
@@ -9143,7 +9143,7 @@
 				"packages/engine/test/r1448-scripttables-too-high.test.js"
 			],
 			"notes": "r1507: verified against GemRB's own tests/IDSImporter/Test_IDSImporter.cpp on the vendored fixture (sample.ids / sample_encrypted.ids) — 20/20 assertions. The divergence it caught was a documented deviation: upstream lower-cases every parsed symbol (IDSImporter.cpp:32 StringToLower before pairs.emplace_back), so GetStringIndex hands back `joinparty(o:object*)`, while our port stored the file's upper-case spelling. The port now lowers on parse and indexes symbolToValue by upper case (GetValue's stricmp law, :41–48); findString keeps the backward case-insensitive PREFIX compare (:63–72); addSymbol keeps the caller's spelling (:95–98) but indexes its prototype key by upper case. Downstream this exposed a real bug: ProjectileServer::GetProjectileByName compared `resname === row.resname`, but upstream's `resname == projectiles[idx].resname` (:101) is a ResRef comparison (FixedSizeString<8, strnicmp>, ie_types.h:104) and the stored name comes from projectl.ids (:220–223) — the === only worked while our tables were upper-case; it now uses resRefEquals. Bite-proved twice (revert lower-casing → both oracle IDS tests fail; revert to === → the new pin fails). Gates: unit 4525/0/304, EE 4614/0/215, demo 4740/0/89.",
-			"spec": "docs/engine/mechanics/scripting/bcs-interpreter.md",
+			"spec": "packages/engine-docs/mechanics/scripting/bcs-interpreter.md",
 			"round": 1507
 		},
 		{
@@ -9155,7 +9155,7 @@
 				"packages/engine/test/pvrz.test.js"
 			],
 			"notes": "r1508: Replayed two more upstream C++ suites on vendored fixtures — the result is a verification, not a fix: both are already faithful. Streams (9 cases): CheckEncrypted + Seek START/CURRENT/END, scalar widths incl. ReadScalar<uint32_t,uint16_t> consuming 2 bytes, uint16 enum, ReadRTrimString, ReadPoint/ReadSize/ReadRegion(asPoints) max-coord rewrite (DataStream.cpp:96–105), the four-way ReadLine CRLF law (tab→space, lone \\r seek-back, unterminated final line), and the 0xFFFF stream XOR-decrypting to 0…63; the write half is pinned through ByteWriter (our save-path sink) reproducing write_check_le.bin byte for byte incl. the LC/UC field spellings (DataStream.h:163–175). Bite-proved by deleting readLine's lone-\\r seek-back (the CRLF case fails alone). PVRZ: all five hand-computed GetBlockPixelMask masks matched on the first run. This closes the upstream-suite vein; the remaining C++ suites (Test_Map/Test_Movement/Test_SaveGame/TestGameMap.h) test upstream's own live-game scaffolding, and the movement laws they cover are already ported (four-pixel DoStep wall rule Movable.cpp:520; traversability token cache r1228).",
-			"spec": "docs/engine/mechanics/world/movement-and-pathfinding.md",
+			"spec": "packages/engine-docs/mechanics/world/movement-and-pathfinding.md",
 			"round": 1508
 		},
 		{
@@ -9167,7 +9167,7 @@
 				"packages/engine/test/ee-real-data.test.js"
 			],
 			"notes": "r1510: found by a boot-log sweep on the retail BG2:EE disc — entering AR0600 logged nine 'PVRZ page A0600xx failed to decode: pvrz: unsupported file format' warnings and composed a floor of 0 non-black pixels (7.86 M). Cause: our invented seam — parsePvrz only inflated a compressed page when the caller passed a `compression`/`inflate` option, while upstream's importer always decompresses through DecompressStream → ZLibManager, a plugin that is always loaded. Fixed by falling back to the installed zlib codec (setZLibCodec, wired at boot via game-sources.js:131) through ZLibManager.decompress — the same fallback parseBamSync uses for BAMCV1 — with a caller-supplied service still taking precedence; the opts.inflate branch also stopped feeding the 4-byte size prefix to the inflater. Evidence: the nine warnings disappear and AR0600 composes 6,126,577 non-black pixels (23 distinct colours in the first 100 k); bite-proved by removing the fallback (back to 0 non-black pixels + nine warnings, and the new unit case fails). Pins: pvrz.test.js (no options at all with the codec installed; explicit service still wins; neither → refuse) + a GRB_TEST_EE case composing AR0600 with `compression` omitted requiring zero PVRZ warnings and a painted floor. Law recorded in mechanics/resources/bitmap-resources.md.",
-			"spec": "docs/engine/mechanics/resources/bitmap-resources.md",
+			"spec": "packages/engine-docs/mechanics/resources/bitmap-resources.md",
 			"round": 1510
 		},
 		{
@@ -9179,7 +9179,7 @@
 				"packages/engine/test/ee-real-data.test.js"
 			],
 			"notes": "r1511: found by sweeping all 35 CHU packs of the retail BG2:EE install through the engine's KEY→BIF path: WORLD.CHU decoded into seven nonsense windows and its control table produced 18 'Invalid seek position' stream errors, while the other 34 packs were fine. Cause: WORLD begins each 36-byte panel record with an 8-byte window name (header says panels 20→controls 272 over 7 panels); IESDP documents only the 28-byte record and GemRB hardcodes the 0x1c stride. parseChu now derives the stride from the file's own header the way NearInfinity does (|controlsOffset−panelsOffset|/panelCount, ≥36→36 else 28) and reads the optional NUL-terminated windowName. No game branch; a 28-byte pack stays byte-identical to GemRB (documented structure-level deviation). Results: WORLD yields Left/Right/Top/Mage/Priest/Fighter/Default with authored regions and GUILEFT/GUIRIGHT/… backgrounds and exactly 54 buttons; install-wide controls drop from 50,881 garbage records to 4,449 real ones with only modelled types (0,2,3,5,6,7) and the seek errors are gone. Bite-proved by pinning the stride back to 0x1c (the new unit case fails). Also the future PST:EE window-pack layout.",
-			"spec": "docs/engine/mechanics/interface/window-drawing.md",
+			"spec": "packages/engine-docs/mechanics/interface/window-drawing.md",
 			"round": 1511
 		},
 		{
@@ -9191,7 +9191,7 @@
 				"packages/engine/test/ee-real-data.test.js"
 			],
 			"notes": "r1512: a corpus sweep of the retail install (every BAM/MOS/DLG/SPL/ITM/CRE through the engine's KEY→BIF path) found two more places where our port made a GemRB plugin into a per-call service. (1) parseMosSync threw 'Compressed MOS (MOSCV1) needs a CompressionService' unless the caller threaded a compression option — all 617 MOS files in the install are MOSCV1; upstream calls DecompressStream → ZLibManager unconditionally. Now falls back to the installed zlib codec (caller service still wins; no codec still refuses). (2) PvrzBlockReader.decode threw 'needs a resource source' for MOS V2/BAM V2 blocks without a per-call scheduler, while upstream opens mos%04d through the global gamedata; the page source is now installed at boot via setPvrzPageSource (per-call option wins). Result: MOS 617/617 open and decode (455 V1 + 162 V2), and the whole sweep is clean — CRE 4,735 · BAM 17,188 · ITM 2,867 · MOS 617 · SPL 1,648 · DLG 2,884 with zero parse failures and zero stream errors. Bite-proved twice (disable the MOS inflate → the unit case fails; remove the boot page install → the EE case fails). Laws in mechanics/resources/bitmap-resources.md.",
-			"spec": "docs/engine/mechanics/resources/bitmap-resources.md",
+			"spec": "packages/engine-docs/mechanics/resources/bitmap-resources.md",
 			"round": 1512
 		},
 		{
@@ -9203,7 +9203,7 @@
 				"packages/engine/test/ee-real-data.test.js"
 			],
 			"notes": "r1513: finished the corpus decode sweep — every frame of all 17,188 BAMs in the retail install (5,863,928 frames) — which first reported 112 'No frame N' failures, all on the WPLA*/WPLB* water/animation BAMs. Cause: a BAM V1 FLT may hold 0xffff (AnimationFactory::InvalidIndex) in unused slots; GemRB indexes frames[0xffff] with no bounds check (AnimationFactory.cpp:36,54), while our two views disagreed — AnimationFactory.getFrameWithoutCycle already returned null for such a mapping, but Bam.decodeFrame/decodeFrameIndices threw and so refused the whole file. They now agree: an FLT slot of exactly 0xffff decodes to null; any other out-of-range mapping still throws BinaryFormatError. After: 17,188 BAMs / 5,863,928 frames, 0 failures. Bite-proved by disabling the hole check (the new unit case fails). Pins: bam.test.js synthetic FLT [0xffff,0,0xffff,1] (holes null, real slots decode, factory cycle keeps 4 logical slots, non-hole out-of-range still throws) + a GRB_TEST_EE case on shipped WPLBWSAE (12 frames / 51 slots / 8 cycles). Law in mechanics/resources/bitmap-resources.md.",
-			"spec": "docs/engine/mechanics/resources/bitmap-resources.md",
+			"spec": "packages/engine-docs/mechanics/resources/bitmap-resources.md",
 			"round": 1513
 		},
 		{
@@ -9214,7 +9214,7 @@
 			"tests": [
 				"packages/engine/test/r1514-iwdopcodes-registration.test.js"
 			],
-			"spec": "docs/engine/mechanics/magic/effects.md",
+			"spec": "packages/engine-docs/mechanics/magic/effects.md",
 			"round": 1514
 		},
 		{
@@ -9236,7 +9236,7 @@
 			"tests": [
 				"packages/engine/test/r1516-pst-tint-screen.test.js"
 			],
-			"spec": "docs/engine/mechanics/magic/effects.md",
+			"spec": "packages/engine-docs/mechanics/magic/effects.md",
 			"round": 1516
 		},
 		{
@@ -9247,7 +9247,7 @@
 			"tests": [
 				"packages/engine/test/r1517-pst-overlay.test.js"
 			],
-			"spec": "docs/engine/mechanics/magic/effects.md",
+			"spec": "packages/engine-docs/mechanics/magic/effects.md",
 			"round": 1517
 		},
 		{
@@ -9394,7 +9394,7 @@
 				"packages/engine/test/gui-inventory.test.js",
 				"packages/engine/test/gui-paperdoll.test.js"
 			],
-			"spec": "docs/engine/mechanics/resources/bitmap-resources.md#inventory-paperdolls",
+			"spec": "packages/engine-docs/mechanics/resources/bitmap-resources.md#inventory-paperdolls",
 			"notes": "BG2 Inventory stacks both body BAM halves and the appropriate equipment overlays through SetPLT. The stock BG2:EE CHU test and Jaheira capture verify the composite."
 		},
 		{
@@ -9496,7 +9496,7 @@
 			"tests": [
 				"packages/engine/test/gui-guima.test.js"
 			],
-			"spec": "docs/engine/mechanics/world/area-activation.md#area-travel--the-click-gate-the-game-loop-switch-and-the-async-seam",
+			"spec": "packages/engine-docs/mechanics/world/area-activation.md#area-travel--the-click-gate-the-game-loop-switch-and-the-async-seam",
 			"notes": "A destination click on the stock world map moves the party after asynchronous resource preparation retries an initial ARE miss. A failed movement does not spend journey time or emit travel feedback."
 		},
 		{
@@ -9637,7 +9637,7 @@
 			"tests": [
 				"packages/engine/test/gui-records.test.js"
 			],
-			"spec": "docs/engine/mechanics/resources/game-data-tables.md#character-record-descriptions",
+			"spec": "packages/engine-docs/mechanics/resources/game-data-tables.md#character-record-descriptions",
 			"notes": "Stock Kit Info resolves both encodings of the Berserker kit from game data. Records updates the race label on selection and clears it for an unmapped race."
 		},
 		{
@@ -9679,7 +9679,7 @@
 				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/r1671-wave10-guisc3-png.test.js"
 			],
-			"spec": "docs/engine/mechanics/resources/bitmap-resources.md#chu-button-images",
+			"spec": "packages/engine-docs/mechanics/resources/bitmap-resources.md#chu-button-images",
 			"notes": "The stock Records portrait refresh resolves PNG resources through ImageMgr and uses a Sprite2D with the original colors and alpha. The existing fallback remains visible before the selection changes."
 		},
 		{
@@ -9719,7 +9719,7 @@
 			"tests": [
 				"packages/host/test/hud-entergame.test.js"
 			],
-			"spec": "docs/engine/mechanics/runtime/tick-loop.md",
+			"spec": "packages/engine-docs/mechanics/runtime/tick-loop.md",
 			"notes": "Rest runs companion scripts from the loaded PDIALOG table. A matching script handles the click, and ordinary rest waits for the existing timer then displays its refusal when applicable."
 		},
 		{
@@ -9730,7 +9730,7 @@
 				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/gui-container.test.js"
 			],
-			"spec": "docs/engine/mechanics/world/containers.md",
+			"spec": "packages/engine-docs/mechanics/world/containers.md",
 			"notes": "Stock Quick Loot displays and transfers a real ground stack in both directions and closes with Done or Escape. A failed window load preserves the HUD and releases container access."
 		},
 		{
@@ -9741,7 +9741,7 @@
 				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/r1627-guimg-sequencer.test.js"
 			],
-			"spec": "docs/engine/mechanics/magic/casting-window.md",
+			"spec": "packages/engine-docs/mechanics/magic/casting-window.md",
 			"notes": "Stock Minor Sequencer and Contingency casts show real spell choices, confirm into live effects, and populate the spellbook effects list. Missing resources cannot misalign the aggregated entries."
 		},
 		{
@@ -9751,7 +9751,7 @@
 			"tests": [
 				"packages/host/test/hud-entergame.test.js"
 			],
-			"spec": "docs/engine/mechanics/persistence/save-files.md#records-character-export",
+			"spec": "packages/engine-docs/mechanics/persistence/save-files.md#records-character-export",
 			"notes": "Named provisional PCs keep their display name through stock Records export and CHR re-import. Both native files, export listing, name changes, and cancel input are verified."
 		},
 		{
@@ -9762,7 +9762,7 @@
 				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/gui-sound.test.js"
 			],
-			"spec": "docs/engine/mechanics/presentation/audio.md#records-voice-picker",
+			"spec": "packages/engine-docs/mechanics/presentation/audio.md#records-voice-picker",
 			"notes": "The original picker lists installed localized voices, previews an existing asset through speech playback, and applies or restores the character voice. Sparse samples wrap without trying missing data."
 		},
 		{
@@ -9773,7 +9773,7 @@
 				"packages/host/test/hud-entergame.test.js",
 				"packages/engine/test/r1671-wave10-guisc3-png.test.js"
 			],
-			"spec": "docs/engine/mechanics/resources/bitmap-resources.md#chu-button-images",
+			"spec": "packages/engine-docs/mechanics/resources/bitmap-resources.md#chu-button-images",
 			"notes": "The stock picker lists and previews profile PNGs and applies both actor references. The engine raises and delivers the portrait refresh event and the party pane shows the new image."
 		}
 	]

@@ -38,7 +38,7 @@
  *   sim emits per-subsystem so a verbose run doesn't repeat them.
  * - sink injection + `GRB_LOG_LEVEL` env / `?grbLog=` URL param bootstrap.
  * - the LogEvent shape + fixed LogCategory set + per-category live filter
- *   (docs/engine/mechanics/runtime/logging.md). GemRB filters by LogLevel per writer and
+ *   (packages/engine-docs/mechanics/runtime/logging.md). GemRB filters by LogLevel per writer and
  *   gates verbose traces with DebugMode bits (Debug.h:14); it has no category
  *   axis. The category is DERIVED from GemRB's Log() owner (OWNER_CATEGORY) so
  *   engine call sites keep the upstream `Log(LEVEL, "Owner", fmt)` form

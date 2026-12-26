@@ -368,7 +368,7 @@ test("the history ratchet allows the log's measured count and fails above it", (
 	const over = ratchetErrors(problems(4), ratchet);
 	assert.equal(over.length, 1);
 	assert.match(over[0], /has 4 unresolvable cite\(s\), above its ratchet of 3/u);
-	assert.deepEqual(ratchetErrors([{ file: "docs/engine/mechanics/x.md" }], ratchet), []);
+	assert.deepEqual(ratchetErrors([{ file: "packages/engine-docs/mechanics/x.md" }], ratchet), []);
 });
 
 test("a ratchet allowance is only for a cite that says what it quotes", () => {

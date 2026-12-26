@@ -37,7 +37,9 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
-export const SCAN_DIRS = ["docs"];
+export const SCAN_DIRS = ["apps", "docs", "gallery", "packages", "tests", "training"];
+/** Folders of other people's pages, or of what a tool writes. */
+const NOT_OURS = new Set(["node_modules", "dist", "output"]);
 export const SCAN_FILES = ["README.md", "CONTRIBUTING.md", "AGENTS.md"];
 /** A broken-link run this high means the scanner broke, not the docs. */
 export const FLOOR = 1500;
@@ -53,7 +55,7 @@ export function markdownFiles(root = ROOT) {
 		const st = statSync(path, { throwIfNoEntry: false });
 		if (!st) return;
 		if (st.isDirectory()) {
-			for (const entry of readdirSync(path)) walk(join(path, entry));
+			for (const entry of readdirSync(path)) if (!NOT_OURS.has(entry)) walk(join(path, entry));
 			return;
 		}
 		if (path.endsWith(".md")) out.push(path);

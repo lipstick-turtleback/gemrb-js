@@ -29,7 +29,7 @@ const run = (docs, files, floor = FLOOR) =>
 
 test("a name that exists on disk passes, and is counted", () => {
 	const result = run(
-		{ "/repo/docs/engine/mechanics/world/doors.md": "Pinned by `doors.fixup.test.js`." },
+		{ "/repo/packages/engine-docs/mechanics/world/doors.md": "Pinned by `doors.fixup.test.js`." },
 		["doors.fixup.test.js"],
 		{ names: 0, files: 0 },
 	);
@@ -39,13 +39,16 @@ test("a name that exists on disk passes, and is counted", () => {
 
 test("a name that does not exist fails with its page and line", () => {
 	const result = run(
-		{ "/repo/docs/engine/mechanics/world/doors.md": "Header.\n\nPinned by `ghost.test.js`." },
+		{
+			"/repo/packages/engine-docs/mechanics/world/doors.md":
+				"Header.\n\nPinned by `ghost.test.js`.",
+		},
 		["doors.fixup.test.js"],
 		{ names: 0, files: 0 },
 	);
 	assert.equal(result.problems.length, 1);
 	assert.deepEqual(result.problems[0], {
-		page: "docs/engine/mechanics/world/doors.md",
+		page: "packages/engine-docs/mechanics/world/doors.md",
 		line: 3,
 		name: "ghost.test.js",
 		why: "no such test file in the tree",
@@ -55,7 +58,7 @@ test("a name that does not exist fails with its page and line", () => {
 test("a naming pattern is not a name", () => {
 	const result = run(
 		{
-			"/repo/docs/tests/README.md":
+			"/repo/packages/engine-docs/test/README.md":
 				"| `.bg2ee.test.js` | real data |\n| `map-*.test.js` | a family |",
 		},
 		[],
@@ -68,7 +71,7 @@ test("a naming pattern is not a name", () => {
 test("the retired sim's tests are exempt, including when the cue is on the line before", () => {
 	const result = run(
 		{
-			"/repo/docs/engine/mechanics/presentation/rendering.md":
+			"/repo/packages/engine-docs/mechanics/presentation/rendering.md":
 				"The retired sim's\n`grey-palette.test.js` pinned the order.\n\nLive: `ghost.test.js`.",
 		},
 		[],

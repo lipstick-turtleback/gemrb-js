@@ -27,7 +27,7 @@ GemRB, it reaches the machine in two ways:
   injected SDL2 API object the way upstream links libSDL2. `@gemrb-js/sdl` is that library: one
   instance per page (`createSDL()`), fed by its web side
   (`@gemrb-js/sdl/web`) or run without hooks under Node. See
-  [`mechanics/runtime/sdl-compatibility.md`](mechanics/runtime/sdl-compatibility.md).
+  [`mechanics/runtime/sdl-compatibility.md`](../../packages/engine-docs/mechanics/runtime/sdl-compatibility.md).
 - **`PlatformServices`** (`core/Resources/contracts.js`): what upstream takes from the C
   library and the OS directly — the file seam, zlib, a clock.
 
@@ -140,7 +140,7 @@ software one is the headless reference, pinned by `packages/sdl/test/sdl-render.
 is a browser check, not a CI one. Hosts build the driver
 with `createSDLVideo(canvas)` of `@gemrb-js/host`.
 With this path the platform boundary is the SDL API itself. See
-[`mechanics/runtime/sdl-compatibility.md`](mechanics/runtime/sdl-compatibility.md).
+[`mechanics/runtime/sdl-compatibility.md`](../../packages/engine-docs/mechanics/runtime/sdl-compatibility.md).
 
 **Proxy contract (AGENTS.md rule 23).** On the SDL path, the driver code is GemRB's and is
 not edited for the web. `@gemrb-js/sdl` owns every input and output capability the driver
@@ -156,7 +156,7 @@ host-written input path of their own, were retired in r2324
 
 `openAreaFilm(ref) → { read(moving) → { width, height, pixels } | null, close() } | null`: a repeating WBM film of an area. `read` gives each new
 picture once, as RGBA, and lets the film stand while `moving` is false. A host without a decoder leaves it out, and such water stays dry. The browser's is
-`@gemrb-js/platform-web/area-film`. See [map rendering](mechanics/presentation/map-rendering.md#films-areafilm-1).
+`@gemrb-js/platform-web/area-film`. See [map rendering](../../packages/engine-docs/mechanics/presentation/map-rendering.md#films-areafilm-1).
 
 ### audio
 
@@ -176,7 +176,7 @@ close() })`:
 
 Sounds and music are decoded by GemRB's own readers, synchronously (`createSoundMgr` in
 boot: ACMReader, OGGReader over the `vorbisfile.js` shim, WAVReader). Specs and limits:
-[`mechanics/runtime/sdl-compatibility.md`](mechanics/runtime/sdl-compatibility.md) § Audio.
+[`mechanics/runtime/sdl-compatibility.md`](../../packages/engine-docs/mechanics/runtime/sdl-compatibility.md) § Audio.
 
 ### input
 
@@ -230,7 +230,7 @@ through GemRB's `Log(LEVEL, "Owner", fmt)` (`core/Logging/Logging.js`, routed in
 console in the browser. It also sets which categories and levels pass:
 `window.__grbLog` and Debug tools › Log filter in `apps/game`, saved in
 localStorage. The fixed categories, owner mapping, DebugMode sync and every log
-site are in [`mechanics/runtime/logging.md`](mechanics/runtime/logging.md).
+site are in [`mechanics/runtime/logging.md`](../../packages/engine-docs/mechanics/runtime/logging.md).
 
 ## Rules
 

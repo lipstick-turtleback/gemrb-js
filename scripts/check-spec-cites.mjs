@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Spec-cite guard: `docs/engine/mechanics/**` is the *law* the port is written against
+// Spec-cite guard: `packages/engine-docs/mechanics/**` is the *law* the port is written against
 // (AGENTS.md rule 10 — "later work cites the docs and must not re-read upstream C++ for
 // questions the docs already answer"), so a cite in a spec has to be resolvable against
 // the vendored oracle. `scripts/check-oracle-cites.mjs` deliberately leaves `docs/` out
@@ -53,14 +53,13 @@ export const ORACLE = resolve(ROOT, "_refs_/gemrb-master/gemrb");
  * oracle cites, and nothing checked them until wave 14 (176 cites, no problems).
  */
 export const SCAN_DIRS = [
-	join(ROOT, "docs/engine/mechanics"),
+	join(ROOT, "packages/engine-docs"),
 	join(ROOT, "docs/engine/verification"),
 	join(ROOT, "docs/engine/plans"),
 	// The engine primer and the two root guides are read as law and sit outside the three
 	// subdirectories, so their spans went unchecked until wave 28 (17 of the primer's 117 were
 	// wrong). A single file is allowed here. `remaining-parts-plan.md` stays out: it quotes its
 	// own history, and a quoted cite needs a rule this gate does not have yet.
-	join(ROOT, "docs/engine/overview.md"),
 	join(ROOT, "docs/engine/parity-recheck-plan.md"),
 	join(ROOT, "docs/engine/platform-interface.md"),
 	// The decision log quotes code as it stood, and rule 7 forbids rewriting an entry, so it is read

@@ -695,10 +695,12 @@ L.push(`- **What is left:** [remaining-parts-plan.md](./remaining-parts-plan.md)
 L.push(`- **Where the port goes further than GemRB:** [beyond-gemrb.md](./beyond-gemrb.md)`);
 L.push(`- **Why a port was made:** [decisions.md](./decisions.md) (append-only history)`);
 L.push(
-	`- **Subsystem law:** [mechanics/](./mechanics/index.md) (GemRB-cited rendering and gameplay mechanics, rule 25)`,
+	`- **Subsystem law:** [mechanics/](../../packages/engine-docs/mechanics/index.md) (GemRB-cited rendering and gameplay mechanics, rule 25)`,
 );
 L.push(`- **Audit method:** [parity-recheck-plan.md](./parity-recheck-plan.md)`);
-L.push(`- **Player-facing rules:** [mechanics/index.md](./mechanics/index.md)`);
+L.push(
+	`- **Player-facing rules:** [mechanics/index.md](../../packages/engine-docs/mechanics/index.md)`,
+);
 L.push(``);
 
 const out = join(ROOT, "docs/engine/port-status.md");

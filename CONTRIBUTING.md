@@ -34,7 +34,7 @@ The full development setup uses the bundled [GemRB source archive](_refs_/gemrb-
 python3 -m zipfile -e _refs_/gemrb-master.zip _refs_
 ```
 
-Check that `_refs_/gemrb-master/gemrb/core` exists. The extracted tree stays untracked. See [reference sources](docs/engine/reference-sources.md) for additional checkouts used in format research and citation checks.
+Check that `_refs_/gemrb-master/gemrb/core` exists. The extracted tree stays untracked. See [reference sources](packages/engine-docs/reference-sources.md) for additional checkouts used in format research and citation checks.
 
 | Local directory                               | Purpose                                                                                                      |
 | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
@@ -57,12 +57,14 @@ Each commercial installation directory should contain its own `chitin.key`. The 
 | `npm run test:demo`    | Classic BG2 demo checks when that installation is present.                                                              |
 | `npm run test:data`    | Standard suite plus classic demo checks.                                                                                |
 
+The [test kit](packages/test-kit/README.md) runs them all; `npm test` in the folder of a package runs that package.
+
 Setting `GRB_TEST_EE=0` alone does not remove every local file dependency from the full suite. Use the public command for a checkout without installs. Keep test runs under the repository memory guard. See [working rules](AGENTS.md) for the full maintainer workflow.
 
 ## Prepare a change
 
 1. Find the owning module in the [engine guide](docs/engine/README.md). Keep browser and operating system APIs in the hosts or platform adapters.
-2. For engine behavior, identify the upstream source and add a focused regression test. Use synthetic data or redistributable fixtures. Record intentional deviations and link the relevant [mechanics chapter](docs/engine/mechanics/index.md).
+2. For engine behavior, identify the upstream source and add a focused regression test. Use synthetic data or redistributable fixtures. Record intentional deviations and link the relevant [mechanics chapter](packages/engine-docs/mechanics/index.md).
 3. Update the documentation alongside the change. Regenerate port reports with `npm run port:report` when the ledger changes. Leave generated reports alone otherwise.
 4. Review `git diff --stat` and `git diff --check`. Describe the change, how to reproduce it, the checks you ran and any unavailable datasets. For UI work, include the viewport size and a cropped image if useful.
 

@@ -15,7 +15,7 @@ and were removed on 2026-12-25. What is left: the map (step 4).
 | Classic fonts (BAM)                                        | Bitmaps too, as above.                                                      |
 | Shapes drawn by code: circles, health bars, fog, map lines | Can be drawn smoother.                                                      |
 
-This is why [rendering.md](../mechanics/presentation/rendering.md) rejects drawing the whole _world_ at 2× and
+This is why [rendering.md](../../../packages/engine-docs/mechanics/presentation/rendering.md) rejects drawing the whole _world_ at 2× and
 shrinking it again. The plan does not do that. It draws letters at 2× and shows those extra pixels on the screen.
 
 ## The rule that keeps the engine safe

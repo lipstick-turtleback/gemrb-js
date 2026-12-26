@@ -8,7 +8,7 @@ Play Baldur’s Gate II: Enhanced Edition online in your browser or offline as a
 <a href="#install-for-offline-play"><strong>Install for offline play</strong></a> ·
 <a href="gallery/README.md">Gallery</a> ·
 <a href="#what-works-today">What works today</a> ·
-<a href="docs/engine/mechanics/index.md">How the games work</a> ·
+<a href="packages/engine-docs/README.md">How the games work</a> ·
 <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
@@ -20,7 +20,7 @@ Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundr
 - **Buy once, keep playing.** Moving from Windows to macOS or from an Intel processor to an ARM chip? Bring your game files to a computer with a supported browser. You can reuse the same copy without buying another edition or hunting down a native build for each operating system and processor.
 - **You control folder access.** There’s no native installer to run. GemRB.js requests [read-only access](https://developer.mozilla.org/en-US/docs/Web/API/Window/showDirectoryPicker#mode) to the folder you choose. It leaves the original files untouched and keeps saves in your browser.
 - **Better on today's screens.** Letters at twice the detail, art redrawn at twice the size by a neural network, dark outlines, and a picture that fills a 4K display.
-- **Open to the bottom.** Rules are traced to their source, explained in [plain documents](docs/engine/mechanics/index.md) and pinned by tests.
+- **Open to the bottom.** Rules are traced to their source, explained in [plain documents](packages/engine-docs/mechanics/index.md) and pinned by tests.
 
 > **Developer preview.** The target is Baldur's Gate II: Enhanced Edition. Expect gaps, and keep separate copies of saves you care about. The games are not included.
 
@@ -121,11 +121,11 @@ A successful boot does not establish that a campaign can be finished. The [gener
 
 A game installation holds years of creative work in formats that outlast the executable that reads them. Operating systems change, stores close, and a game that will not start is a game that is lost. GemRB.js keeps those files usable and writes down how they work, so that the knowledge survives as well as the game.
 
-You can follow any rule from a file on disk to the code and to a test that shows the outcome. Start with the [resource archives](docs/engine/mechanics/resources/resource-archives.md), then see how a [spell is resolved](docs/engine/mechanics/magic/spellcasting.md) or how an [attack hits](docs/engine/mechanics/combat/attack-resolution.md). The [documentation guide](docs/README.md) links the rest.
+You can follow any rule from a file on disk to the code and to a test that shows the outcome. Start with the [resource archives](packages/engine-docs/mechanics/resources/resource-archives.md), then see how a [spell is resolved](packages/engine-docs/mechanics/magic/spellcasting.md) or how an [attack hits](packages/engine-docs/mechanics/combat/attack-resolution.md). The [documentation guide](docs/README.md) links the rest.
 
 ## Development
 
-The runtime uses plain ES modules. [The engine](packages/engine) owns game state and drawing. The [SDL layer](packages/sdl) and [browser](packages/platform-web) and [Node.js](packages/platform-node) adapters provide platform services. The [browser host](apps/game) and [CLI](apps/cli) use the same core.
+The runtime uses plain ES modules. [The engine](packages/engine/README.md) owns game state and drawing. The [SDL layer](packages/sdl) and [browser](packages/platform-web/README.md) and [Node.js](packages/platform-node/README.md) adapters provide platform services. The [browser host](apps/game) and [CLI](apps/cli) use the same core.
 
 - Run `npm run build:web` to bundle the browser host.
 - Read [Contributing](CONTRIBUTING.md) for test requirements, reference setup and bug reports.
@@ -137,6 +137,6 @@ Keep game installations outside the checkout or under the ignored `_blobs_/` dir
 
 ## Upstream GemRB — our oracle, and our thanks
 
-GemRB.js is an independent JavaScript port of [GemRB](https://gemrb.org). Its contributors established the behavior this project follows. We also thank the [IESDP](https://gibberlings3.github.io/iesdp/) authors and the Near Infinity and WeiDU communities for documenting the formats. See [reference sources](docs/engine/reference-sources.md) for attribution and how we resolve differences.
+GemRB.js is an independent JavaScript port of [GemRB](https://gemrb.org). Its contributors established the behavior this project follows. We also thank the [IESDP](https://gibberlings3.github.io/iesdp/) authors and the Near Infinity and WeiDU communities for documenting the formats. See [reference sources](packages/engine-docs/reference-sources.md) for attribution and how we resolve differences.
 
 The project is licensed under [GPL-2.0-or-later](LICENSE), except packages with a license of their own: [`screen-filters`](packages/screen-filters/README.md), [`upscalers`](packages/upscalers/README.md) and [`shadow-finder`](packages/shadow-finder/README.md) are under the MIT license, [`sdl`](packages/sdl/README.md) is under the zlib license. The [bundled GemRB source snapshot](_refs_/gemrb-master.zip) is pinned to [cf82209](https://github.com/gemrb/gemrb/commit/cf82209b9b668ffb3ff888dc64080214044cc304). The archive includes upstream notices and licenses. GemRB configuration tables and demo fixtures come from that project. The optional post-processing shaders in `packages/screen-filters/src/glsl` and `apps/game/filters` are vendored from [libretro glsl-shaders](https://github.com/libretro/glsl-shaders) with their own headers kept (MIT, BSD, public domain, GPL). Three things come from elsewhere: the network of [Anime4K](https://github.com/bloc97/Anime4K) (MIT, bloc97), the numbers of the network `realesr-general-x4v3` in `packages/upscalers/networks/` from [Real-ESRGAN](https://github.com/xinntao/Real-ESRGAN) (BSD-3-Clause, Xintao Wang), and [Snapdragon GSR](https://github.com/SnapdragonStudios/snapdragon-gsr) (BSD-3-Clause, Qualcomm Innovation Center). Game names, artwork and the content shown in gameplay screenshots belong to their respective owners.

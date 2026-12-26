@@ -83,17 +83,17 @@ test("a glob in a note is an error, not a claim", () => {
 	assert.ok(result.violations.some((v) => v.kind === "glob"));
 });
 
-test("a name under docs/tests/ is ignored, and so is one that only resolves there", () => {
-	const notes = "see docs/tests/combat/attack-resolution.test.js for the shaped pin";
+test("a name under packages/engine-docs/test/ is ignored, and so is one that only resolves there", () => {
+	const notes = "see packages/engine-docs/test/combat/attack-resolution.test.js for the shaped pin";
 	const ignored = scanOne(notes);
 	assert.deepEqual(ignored.violations, []);
-	assert.equal(ignored.claims, 0, "a docs/tests path is not a manifest claim");
+	assert.equal(ignored.claims, 0, "a packages/engine-docs/test path is not a manifest claim");
 
 	const bare = scanOne("the shaped pin, see attack-resolution.test.js", { exists: () => "docs" });
 	assert.deepEqual(
 		bare.violations,
 		[],
-		"a bare name that only resolves into docs/tests is ignored",
+		"a bare name that only resolves into packages/engine-docs/test is ignored",
 	);
 	assert.equal(bare.claims, 1);
 });

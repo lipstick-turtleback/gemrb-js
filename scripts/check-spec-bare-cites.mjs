@@ -4,7 +4,7 @@
 //
 // `scripts/check-bare-cites.mjs` resolves the bare `:NNNN` spans a *comment* writes after naming
 // an oracle file once. It scans `packages/engine/src` only. The spec pages — `SCAN_DIRS`
-// below: `docs/engine/mechanics`, `docs/engine/verification` and `docs/engine/plans` — are
+// below: `packages/engine-docs/mechanics`, `docs/engine/verification` and `docs/engine/plans` — are
 // the pages that are read *as the law* (rule 10: later work cites the
 // docs and must not re-read the upstream C++ for questions they answer) — write the same spans and
 // had no gate at all: `check-spec-cites.mjs` only resolves cites that name their file
@@ -81,7 +81,7 @@
 // is 337–368 and a page's `:337–373` was reported against a C++ file). The gate takes the stronger
 // of the two available repairs: `.js`/`.mjs` **join the candidate pool** and the span is checked
 // against the real file length, from a port index built once over `packages/engine/src`,
-// `packages/engine/test`, `apps`, `scripts` and `docs/tests` (`dist`, `node_modules`, `build`,
+// `packages/engine/test`, `apps`, `scripts` and `packages/engine-docs/test` (`dist`, `node_modules`, `build`,
 // `coverage` are skipped). The weaker repair — skip every span whose nearest code span is a `.js`
 // path — would leave those numbers unchecked, which is the defect this gate exists to catch.
 // Determinism: the port walk is sorted, the files are the ones in the running checkout, and a
@@ -143,7 +143,7 @@ export const PORT_DIRS = [
 	"packages/scenarios",
 	"apps",
 	"scripts",
-	"docs/tests",
+	"packages/engine-docs/test",
 	"tests",
 ];
 /** Build output and installed packages are not sources a page cites. */
@@ -214,11 +214,10 @@ export const FILE_FLOOR = 80;
  * judged — the wave-14 sweep found 176 cites with no problem, but nothing kept it that way.
  */
 export const SCAN_DIRS = [
-	"docs/engine/mechanics",
+	"packages/engine-docs",
 	"docs/engine/verification",
 	"docs/engine/plans",
 	// The root guides are read as law and sat outside every scan root (wave 28).
-	"docs/engine/overview.md",
 	"docs/engine/parity-recheck-plan.md",
 	"docs/engine/platform-interface.md",
 	// The decision log, for the same reason the two sibling gates read it (wave 32). It measures 0

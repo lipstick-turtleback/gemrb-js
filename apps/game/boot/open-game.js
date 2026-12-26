@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Opens one game in the page: its files, the engine, the menus, and the game with everything around it
-// (docs/engine/mechanics/runtime/boot-order.md).
+// (packages/engine-docs/mechanics/runtime/boot-order.md).
 import { bootEngine, isBG2OrEE, LOG_LEVEL, mainLogger, SClassID } from "@gemrb-js/engine";
 import {
 	createCharacterExportServices,
@@ -125,7 +125,7 @@ function campaignLabel({ saved, debugMode, randomHero, pregame }) {
 
 /**
  * Runs the menus, or the way past them that the address names, until a game is entered
- * (docs/engine/mechanics/runtime/boot-order.md): all of them end in HandleFlags' QF_ENTERGAME.
+ * (packages/engine-docs/mechanics/runtime/boot-order.md): all of them end in HandleFlags' QF_ENTERGAME.
  * @returns {Promise<{ area: string, leader: object, saved: boolean, arrange?: Function, label: string } | null>}
  *   null when the player quit
  */
