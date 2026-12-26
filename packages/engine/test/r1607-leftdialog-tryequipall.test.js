@@ -12,7 +12,7 @@ import { ScriptableType } from "../src/core/Core.js";
 import { ASI, Inventory, ieInventoryType } from "../src/core/Inventory.js";
 import { Scriptable, TRIGGER, TriggerEntry } from "../src/core/Scriptable/Scriptable.js";
 
-// InitItemTypes (Interface.js:122) seeds the slot-range statics from
+// InitItemTypes (Interface.js:142) seeds the slot-range statics from
 // slottype.2da rows: first INVENTORY row sets SLOT_INV, last sets LAST_INV.
 Inventory.setInventorySlot(16);
 Inventory.setInventorySlot(34);

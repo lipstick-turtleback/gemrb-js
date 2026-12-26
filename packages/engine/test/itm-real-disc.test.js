@@ -27,7 +27,7 @@ test("mephit CREs equip claws whose ITM dice match the CRE weapon slot", { skip 
 	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
 	const { parseCre } = await import("../src/plugins/CREImporter/CREImporter.js");
 	const { findWeaponExtHeader, parseItm } = await import(
-		"../src/plugins/ITMImporter/ITMImporter.js"
+		"@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js"
 	);
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
@@ -67,7 +67,7 @@ test("stock weapon headers carry the combat dice and bonuses", { skip }, async (
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
 	const { findWeaponExtHeader, parseItm } = await import(
-		"../src/plugins/ITMImporter/ITMImporter.js"
+		"@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js"
 	);
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
@@ -131,7 +131,7 @@ test("real items carry inventory+ground icons that resolve as BAMs", { skip }, a
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
-	const { parseItm } = await import("../src/plugins/ITMImporter/ITMImporter.js");
+	const { parseItm } = await import("@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
 		{ gamePath: GAME_PATH },
@@ -239,7 +239,7 @@ test("vampreg and blun17 carry equipping feature blocks (ITMImporter.cpp:245–2
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { createGameSources, TYPE_BY_EXT } = await import("@gemrb-js/engine");
-	const { parseItm } = await import("../src/plugins/ITMImporter/ITMImporter.js");
+	const { parseItm } = await import("@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js");
 	const { scheduler } = await createGameSources(
 		new NodeFilesystem(GAME_PATH),
 		{ gamePath: GAME_PATH },

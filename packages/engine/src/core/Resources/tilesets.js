@@ -17,10 +17,10 @@
 // once per page, so an area that shares a page between tilesets decodes it once —
 // upstream's GetResourceHolder cache has the same effect.
 
-import { parsePvrz } from "../../plugins/PVRZImporter/PVRZImporter.js";
-import { parseTis } from "../../plugins/TISImporter/TISImporter.js";
-import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
-import { TYPE_BY_EXT } from "../Resources/resource-types.js";
+import { LOG_LEVEL, mainLogger } from "@gemrb-js/formats/core/Logging/MainLogger.js";
+import { TYPE_BY_EXT } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { parsePvrz } from "@gemrb-js/formats/plugins/PVRZImporter/PVRZImporter.js";
+import { parseTis } from "@gemrb-js/formats/plugins/TISImporter/TISImporter.js";
 
 /**
  * TISImporter::Open + GetTilePVR (plugins/TISImporter/TISImporter.cpp:36–135) — the one
@@ -32,7 +32,7 @@ import { TYPE_BY_EXT } from "../Resources/resource-types.js";
  *
  * @param {{ name: string, bytes: Uint8Array, getPage: (pageName: string) => Uint8Array|null,
  *   hasFeature?: (flag: number) => boolean, logger?: object, compression?: object }} options
- * @returns {import("../../plugins/TISImporter/TISImporter.js").Tis | null}
+ * @returns {import("@gemrb-js/formats/plugins/TISImporter/TISImporter.js").Tis | null}
  */
 export function decodeTileset({
 	name,
@@ -140,9 +140,9 @@ export function resolveTilesetPages(
  * @param {import("../resources/scheduler.js").ResourceScheduler} options.scheduler
  * @param {(flag: number) => boolean} [options.hasFeature] gemrb.ini feature table
  *   (TISImporter::Open:44–48 — an EE game reads headerless tilesets as PVRZ refs)
- * @param {ReturnType<typeof import("../Logging/MainLogger.js").createLogger>} [options.logger]
+ * @param {ReturnType<typeof import("@gemrb-js/formats/core/Logging/MainLogger.js").createLogger>} [options.logger]
  * @param {import("../resources/contracts.js").CompressionService} [options.compression]
- * @returns {{ existsTis: (ref: string) => Promise<boolean>, getTis: (ref: string) => Promise<import("../../plugins/TISImporter/TISImporter.js").Tis | null> }}
+ * @returns {{ existsTis: (ref: string) => Promise<boolean>, getTis: (ref: string) => Promise<import("@gemrb-js/formats/plugins/TISImporter/TISImporter.js").Tis | null> }}
  */
 export function createTilesetLoader({
 	scheduler,
@@ -150,7 +150,7 @@ export function createTilesetLoader({
 	logger = mainLogger,
 	compression,
 }) {
-	/** @type {Map<string, import("../../plugins/TISImporter/TISImporter.js").Tis | null>} */
+	/** @type {Map<string, import("@gemrb-js/formats/plugins/TISImporter/TISImporter.js").Tis | null>} */
 	const tilesets = new Map();
 	/** @type {Map<string, Uint8Array>} page bytes, fetched once */
 	const pvrBytes = new Map();

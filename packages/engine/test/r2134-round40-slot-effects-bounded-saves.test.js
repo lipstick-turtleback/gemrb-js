@@ -27,10 +27,10 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { Effect } from "@gemrb-js/formats/core/Effect.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { Effect } from "../src/core/Effect.js";
 import { EffectQueue } from "../src/core/EffectQueue.js";
-import { Point } from "../src/core/Region.js";
 import { CREItem, Inventory, Item, SLOT_EFFECT } from "../src/index.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
@@ -293,7 +293,7 @@ function mephitCount(map) {
 /** The ARE inside the slot's BALDUR.sav — what a load restores, in bytes. */
 async function savedAreSize(root, slotName) {
 	const { readFileSync } = await import("node:fs");
-	const { parseSav } = await import("../src/plugins/SAVImporter/SAVImporter.js");
+	const { parseSav } = await import("@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const dir = readdirSync(join(root, "save")).find((d) => d.endsWith(`-${slotName}`));
 	assert.ok(dir, `save folder of ${slotName}`);

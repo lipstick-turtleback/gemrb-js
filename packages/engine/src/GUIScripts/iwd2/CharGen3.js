@@ -5,7 +5,7 @@
 // the subrace at 0, picking a subrace keeps the base in IE_RACE and puts the subrace id in the
 // low byte of IE_SUBRACE (`:13–16`) — which is the half GetRace packs back together.
 
-import { IE } from "../../includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { updateOverview } from "./CharOverview.js";
 
 /** OnLoad (CharGen3.py:10–18). */

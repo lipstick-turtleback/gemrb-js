@@ -16,21 +16,21 @@
 // changes engine behaviour, and the exact damageRange law is pinned here as well.)
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getLevelFromExp, setupHP } from "../src/core/CharGen.js";
-import { damageRange, getCombatDetailsReport } from "../src/core/CombatDetails.js";
-import { canDualClass } from "../src/core/DualClass.js";
-import { Inventory } from "../src/core/Inventory.js";
-import { Item } from "../src/core/Item.js";
-import { canLevelUp, getNextLevelFromExp } from "../src/core/LevelUp.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { Item } from "@gemrb-js/formats/core/Item.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { getLevelFromExp, setupHP } from "../src/core/CharGen.js";
+import { damageRange, getCombatDetailsReport } from "../src/core/CombatDetails.js";
+import { canDualClass } from "../src/core/DualClass.js";
+import { Inventory } from "../src/core/Inventory.js";
+import { canLevelUp, getNextLevelFromExp } from "../src/core/LevelUp.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /** Collect the engine's log lines while `fn` runs. */
 async function captureLogs(fn) {

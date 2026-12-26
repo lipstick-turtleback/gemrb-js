@@ -10,11 +10,11 @@ import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
 import { Explore, MAX_VISIBILITY } from "@gemrb-js/engine/core/GameData.js";
 import { actionLinksBatch } from "@gemrb-js/engine/core/GameScript/ActionLinks.js";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
-import { SearchmapPoint } from "@gemrb-js/engine/core/Region.js";
 import { Scriptable } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "@gemrb-js/engine/core/Searchmap.js";
 import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /** An all-passable area with fog bitmaps and the shared ray table. */
 function makeMap(hasFeature = () => false) {

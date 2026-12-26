@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
@@ -18,7 +19,6 @@ import {
 	SearchmapPoint,
 	Table,
 } from "../src/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 import { makeTileProps } from "./helpers/tileprops.js";
 
 const cell = (x, y) => new SearchmapPoint(x, y);

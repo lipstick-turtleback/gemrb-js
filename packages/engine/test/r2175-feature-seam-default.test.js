@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { GFFlags, hasFeature as storeHasFeature } from "../src/core/globals.js";
+import { GFFlags, hasFeature as storeHasFeature } from "@gemrb-js/formats/core/globals.js";
 import { hasFeature, setGameFeatures } from "../src/core/Interface.js";
 import { IE_INV_ITEM } from "../src/core/Inventory.js";
 import { StoreActionFlags as F, Store, StoreType } from "../src/core/Store.js";

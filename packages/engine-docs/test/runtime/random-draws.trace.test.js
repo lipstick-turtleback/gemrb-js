@@ -17,7 +17,7 @@ import {
 	roll,
 	seedInstance,
 	timeSeed,
-} from "@gemrb-js/engine/core/RNG.js";
+} from "@gemrb-js/formats/core/RNG.js";
 
 const MASK32 = 0xffffffffn;
 

@@ -6,13 +6,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 import { GEM_ERROR, GEM_OK, MemoryStream, SaveGameAREExtractor } from "../src/index.js";
 
 const u32 = (arr, v) => arr.push(v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff);

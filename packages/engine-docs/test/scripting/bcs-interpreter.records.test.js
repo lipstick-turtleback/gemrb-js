@@ -15,7 +15,7 @@ import {
 	AF_HAS_OBJECT,
 	AF_SCRIPTLEVEL,
 } from "@gemrb-js/engine/core/GameScript/ScriptFlags.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 
 const NULL_OBJECT = '0 0 0 0 0 0 0 0 0 0 0 0 ""OB';
 const object = (name) => `0 0 0 0 0 0 0 0 0 0 0 0 "${name}"OB`;

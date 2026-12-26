@@ -15,7 +15,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
 import {
 	ContentContainer,
 	ImageSpan,
@@ -23,14 +31,6 @@ import {
 	TextSpan,
 } from "../src/core/GUI/TextSystem/TextContainer.js";
 import { AutoresizeFlags } from "../src/core/GUI/View.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Point, Region, Size } from "../src/core/Region.js";
 
 function captureLogs(fn) {
 	const lines = [];

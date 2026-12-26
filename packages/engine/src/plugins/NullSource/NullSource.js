@@ -7,7 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { ResourceSource } from "../../core/ResourceSource.js";
+import { ResourceSource } from "@gemrb-js/formats/core/ResourceSource.js";
 
 /**
  * NullSource (NullSource.cpp:12–36) — a source that never has anything. With `GameType=auto` it

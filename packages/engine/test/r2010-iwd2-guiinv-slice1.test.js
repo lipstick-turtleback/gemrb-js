@@ -5,11 +5,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
 import {
 	applyInventoryStance,
 	changeWeaponPressed,

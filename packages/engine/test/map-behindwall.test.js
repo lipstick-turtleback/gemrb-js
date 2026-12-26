@@ -14,8 +14,8 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 test("BehindWall: wall geometry loads and occlusion query runs", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
 	const { composeAreaView } = await import("../src/core/Video/AreaView.js");
-	const { parseWed } = await import("../src/plugins/WEDImporter/WEDImporter.js");
-	const { extToType } = await import("../src/core/Resources/resource-types.js");
+	const { parseWed } = await import("@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js");
+	const { extToType } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const game = gameFolder("bg2-demo/game/");

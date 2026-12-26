@@ -12,13 +12,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AudioPlaybackConfig, AudioPoint } from "../src/core/Audio/PlaybackConfig.js";
+import { AudioPlaybackConfig, AudioPoint } from "@gemrb-js/formats/core/Audio/PlaybackConfig.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { memoSvc } from "../src/core/ServiceCache.js";
 import { parseVar, VAR_RECORD_SIZE } from "../src/core/VarFile.js";
 import { RgbaSurface } from "../src/core/Video/RgbaSurface.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 // ── core/ServiceCache.js ────────────────────────────────────────────────────
 

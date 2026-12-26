@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { IE } from "../src/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { loadFromCampaignMenu, mountGame, quiet } from "./save-pipeline-fixtures.js";
 
 const skip =
@@ -20,7 +20,7 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 	const { ADIRF } = await import("../src/core/Map.js");
 	const { CT } = await import("../src/core/Scriptable/Scriptable.js");
 	const { parseGam } = await import("../src/plugins/GAMImporter/GAMImporter.js");
-	const { parseSav } = await import("../src/plugins/SAVImporter/SAVImporter.js");
+	const { parseSav } = await import("@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js");
 	const root = mountGame(t);
 	writeFileSync(join(root, "keymap.ini"), "[Keys]\r\nQuick Save=K\r\n");
 	const boot = () =>

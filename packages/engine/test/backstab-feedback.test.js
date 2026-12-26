@@ -3,10 +3,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { DisplayMessage, GUIColors } from "../src/core/DisplayMessage.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
 /** A DisplayMessage whose strings.2da maps BackstabDouble → TLK 1000 and BackstabDamage → 2000. */

@@ -6,7 +6,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import {
@@ -16,7 +17,6 @@ import {
 	isSorcererBook,
 	removeKnownSpells,
 } from "../src/GUIScripts/Spellbook.js";
-import { IE } from "../src/includes/ie_stats.js";
 import {
 	CREKnownSpell,
 	CREMemorizedSpell,

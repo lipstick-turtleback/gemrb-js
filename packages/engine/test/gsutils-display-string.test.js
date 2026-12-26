@@ -6,10 +6,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { displayStringCore, displayStringCoreVC } from "../src/core/GameScript/GSUtils.js";
 import { DSF } from "../src/core/GameScript/ScriptFlags.js";
-import { GFFlags } from "../src/core/globals.js";
 import { IE, ScriptableType } from "../src/index.js";
 
 function senderStub({ type = ScriptableType.ST_ACTOR, inParty = 0, ea = 50, area = true } = {}) {

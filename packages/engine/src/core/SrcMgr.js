@@ -17,11 +17,11 @@
 // (the engine's platform-injection convention). RandomRef uses the global
 // RAND, exactly upstream.
 
-import { SClassID } from "../includes/SClassID.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { RAND } from "./RNG.js";
-import { StreamError } from "./Streams/DataStream.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
+import { StreamError } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 
 /** SrcVector (SrcMgr.h:18–28). */
 export class SrcVector {

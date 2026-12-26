@@ -39,7 +39,7 @@ GemRB `core/DataFileMgr.h:97–149`. Defaults apply to missing keys or sections.
 | Float   | C atof followed by conversion to float                                    | 1.25e2 → 125, invalid text → 0                                          |
 | Boolean | Case-insensitive whole word true or false, otherwise atoi unequal to zero | TRUE → true, yes → false, -2 → true, true followed by a comment → false |
 
-Do not extrapolate integer overflow behavior from a JavaScript number. The [port](../../../engine/src/plugins/INIImporter/INIImporter.js) uses parseInt with radix 10 and parseFloat. Its float getter rounds to binary32, as `static_cast<float>` does (`DataFileMgr.h:124`): `16777217` reads as 16777216. That matters below 2^24 too: `CharAnimations.cpp:89–92` turns `walkscale` into `(int)(1000.0f / walkscale)`, and `0.3333333333333333` gives 2999 through a float but 3000 through a double. The [port](../../../engine/src/core/Avatars.js) reads that scale at `core/Avatars.js:172–175`.
+Do not extrapolate integer overflow behavior from a JavaScript number. The [port](../../../formats/src/plugins/INIImporter/INIImporter.js) uses parseInt with radix 10 and parseFloat. Its float getter rounds to binary32, as `static_cast<float>` does (`DataFileMgr.h:124`): `16777217` reads as 16777216. That matters below 2^24 too: `CharAnimations.cpp:89–92` turns `walkscale` into `(int)(1000.0f / walkscale)`, and `0.3333333333333333` gives 2999 through a float but 3000 through a double. The [port](../../../engine/src/core/Avatars.js) reads that scale at `core/Avatars.js:172–175`.
 
 ### Executable section example
 
@@ -110,4 +110,4 @@ Walk [KEY and BIFF](resource-archives.md#reproducible-installation-observations)
 
 No sampled INI began with FF FF. None had a semicolon in column one on any line. A double slash before the first section is already ignored by GemRB because no section is active. The counts alone say nothing about how many diagnostics a game emits.
 
-Regression coverage includes [INI decoding](../../../engine/test/ini-decode.test.js) and [upstream cases](../../../engine/test/upstream-ini-pins.test.js).
+Regression coverage includes [INI decoding](../../../formats/test/ini-decode.test.js) and [upstream cases](../../../formats/test/upstream-ini-pins.test.js).

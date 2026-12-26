@@ -10,14 +10,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AUTOPAUSE } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { AUTOPAUSE } from "../src/core/Interface.js";
 import { Actor, babClassMap, iwd2HitTable } from "../src/core/Scriptable/Actor.js";
 import { IE } from "../src/index.js";
 

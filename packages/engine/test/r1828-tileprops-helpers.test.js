@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Point, Size } from "../src/core/Region.js";
+import { Point, Size } from "@gemrb-js/formats/core/Region.js";
 import { OwningTileProps, TileProperty, TileProps } from "../src/core/TileProps.js";
 
 test("QueryMaterial reads the packed MATERIAL channel and defaults outside the prop image (TileProps.cpp:97–100)", () => {

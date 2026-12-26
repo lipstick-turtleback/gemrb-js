@@ -9,7 +9,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ITEM_AT } from "../src/core/Item.js";
+import { ITEM_AT } from "@gemrb-js/formats/core/Item.js";
 import { OpcodeParams } from "../src/includes/opcode_params.js";
 import { Actor, IE } from "../src/index.js";
 

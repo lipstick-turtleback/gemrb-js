@@ -203,8 +203,8 @@ const RUNTIME_SHADOWED = {
 
 test("the host bags shadow no binding of the booted facade outside the allowlist", async () => {
 	const { bootEngine } = await import("@gemrb-js/engine/boot.js");
-	const { MemoryFilesystem } = await import("@gemrb-js/engine/core/Resources/memory-fs.js");
-	const { buildTlk } = await import("@gemrb-js/engine/testing/fixtures");
+	const { MemoryFilesystem } = await import("@gemrb-js/formats/core/Resources/memory-fs.js");
+	const { buildTlk } = await import("@gemrb-js/formats/testing/fixtures");
 	const filesystem = new MemoryFilesystem()
 		.addFile("dialog.tlk", buildTlk({ strings: [{ text: "" }], encode: () => Uint8Array.of(0x41) }))
 		.addFile("override/fonts.2da", "2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n");

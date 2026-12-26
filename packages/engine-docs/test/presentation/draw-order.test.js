@@ -13,10 +13,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
 import { AnimationObjectType, AreaMap, selectObject } from "@gemrb-js/engine/core/Map.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { Color, ColorGreen } from "@gemrb-js/engine/core/RGBAColor.js";
 import { Selectable } from "@gemrb-js/engine/core/Scriptable/Selectable.js";
-import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorGreen } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 
 /** A drawable stand-in carrying only the fields SelectObject reads. */
 const drawable = (y, height = 0) => ({ Pos: new Point(0, y), getHeight: () => height });
@@ -24,7 +24,7 @@ const actorAt = (y, dead = false) => ({
 	Pos: new Point(0, y),
 	getStat: () => (dead ? 0x800 : 0), // IE_STATE_ID & STATE_DEAD
 });
-// Map.js:116 — Priority::Display is the *non-zero* queue id, and SelectObject
+// Map.js:125 — Priority::Display is the *non-zero* queue id, and SelectObject
 // folds every Display-queue actor to key 0 (`if (q) actorh = 0`, Map.cpp:91–92).
 const DISPLAY = 1;
 const RUN_SCRIPTS = 0;

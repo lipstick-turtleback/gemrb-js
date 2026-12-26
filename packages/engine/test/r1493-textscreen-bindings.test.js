@@ -5,9 +5,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getAmbientManager, getMusicLoop, getMusicMgr } from "@gemrb-js/engine";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine } from "../src/boot.js";
 import { setAmbientManager, setMusicLoop, setMusicMgr } from "../src/core/Interface.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { findTextRow } from "../src/GUIScripts/TextScreen.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };

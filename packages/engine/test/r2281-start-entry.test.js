@@ -8,9 +8,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine } from "../src/boot.js";
 import { getNextScript, getQuitFlag, QuitFlags } from "../src/core/Interface.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { onLoad, runStart2 } from "../src/GUIScripts/Start.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };

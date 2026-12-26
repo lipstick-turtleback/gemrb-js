@@ -26,8 +26,8 @@ import {
 	setNextScript,
 	setWorldMapNames,
 } from "@gemrb-js/engine/core/Interface.js";
-import { addLogWriter, removeLogWriter } from "@gemrb-js/engine/core/Logging/Logging.js";
 import { GAMVersion } from "@gemrb-js/engine/core/versions.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { runMenus } from "@gemrb-js/host";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";

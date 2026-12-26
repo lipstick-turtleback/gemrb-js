@@ -8,7 +8,7 @@
 // reach it.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_DURATION } from "../src/core/Effect.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
 import { OpcodeParams } from "../src/includes/opcode_params.js";
 import { Actor, IE } from "../src/index.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";

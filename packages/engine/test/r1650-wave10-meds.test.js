@@ -9,23 +9,23 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DisplayMessage, GUIColors } from "../src/core/DisplayMessage.js";
-import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
-import { TextEdit, TextEditBG } from "../src/core/GUI/TextEdit.js";
-import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Point, Region } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
-import { SaveGameAREExtractor } from "../src/core/SaveGameAREExtractor.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { SaveGameAREExtractor } from "@gemrb-js/formats/core/SaveGameAREExtractor.js";
+import { PosixFile } from "@gemrb-js/formats/core/Streams/PosixFile.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { DisplayMessage, GUIColors } from "../src/core/DisplayMessage.js";
+import { Slider, SliderImage } from "../src/core/GUI/Slider.js";
+import { TextEdit, TextEditBG } from "../src/core/GUI/TextEdit.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { SrcVector } from "../src/core/SrcMgr.js";
-import { PosixFile } from "../src/core/Streams/PosixFile.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 
 /** Capture engine log lines while `fn` runs (rule 12 checks). */
 function captureLogs(fn) {

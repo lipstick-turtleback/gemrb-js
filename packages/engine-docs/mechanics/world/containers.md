@@ -166,7 +166,7 @@ writer would rename and re-index it).
 STR bonus via `GetStrengthBonus(2, IE_STR, IE_STREXTRA)` (`mechanics/characters/stat-modifiers.md`),
 `LuckyRoll(1, 10, bonus, 0)`, fail iff `roll < LockDifficulty ||
 LockDifficulty == 100`; fail → `ContBashFail` display (FT_ANY, `GUIColors::XPCHANGE`, `Highlightable.cpp:160`),
-nothing else; success → `TRIGGER.unlocked` (0x57, `core/Scriptable/Scriptable.js:187`) queued **on the container**
+nothing else; success → `TRIGGER.unlocked` (0x57, `core/Scriptable/Scriptable.js:192`) queued **on the container**
 (unqualified `AddTrigger` lands on `this`, `:165`), `CONT_LOCKED` cleared
 (`SetContainerLocked(false)`, `Container.cpp:83–90`), the `ContBashDone` display (`FT_ANY`, no
 colour, `Container.cpp:144`),
@@ -213,10 +213,10 @@ The active engine boot imports these fields and item instances and prefetches
 container scripts and item resources. The temporary host's loot panel reads
 the same inventory. The wiring is in place: the ARE importer mounts each
 container with its outline polygon and script
-(`plugins/AREImporter/AREImporter.js:416–441`), the area pass updates
-containers beside doors (`Map.cpp:573–580` → `core/Map.js:923–924`), and the
+(`plugins/AREImporter/AREImporter.js:423–448`), the area pass updates
+containers beside doors (`Map.cpp:573–580` → `core/Map.js:932–933`), and the
 cursor hit-tests them through the point form of `TileMap.getContainer`
-(`core/TileMap.js:158–174`, called at `core/GUI/GameControl.js:3035`). The
+(`core/TileMap.js:158–174`, called at `core/GUI/GameControl.js:3043`). The
 pick law itself is §2's, pinned by
 [`containers.test.js`](../../test/world/containers.test.js).
 

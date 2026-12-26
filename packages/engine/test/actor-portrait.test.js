@@ -4,12 +4,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { BMPImporter } from "@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Region } from "../src/core/Region.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
-import { BMPImporter } from "../src/plugins/BMPImporter/BMPImporter.js";
 
 function portraitBmp(width, height) {
 	const row = (width * 3 + 3) & ~3;

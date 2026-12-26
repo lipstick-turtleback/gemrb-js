@@ -11,16 +11,16 @@
 // expected line order would depend on test order.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BitOp } from "@gemrb-js/engine/core/globals.js";
-import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
+import { bindMessageWindow, GS, onLoad } from "@gemrb-js/engine/GUIScripts/MessageWindow.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "@gemrb-js/engine/core/Logging/Logging.js";
-import { bindMessageWindow, GS, onLoad } from "@gemrb-js/engine/GUIScripts/MessageWindow.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 
 /** Collect the engine's own log lines while `fn` runs, at INTERNAL so nothing is filtered. */
 function captureLog(fn) {

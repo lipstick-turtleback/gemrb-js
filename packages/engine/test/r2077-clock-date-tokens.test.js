@@ -63,7 +63,7 @@ test("CLOCKTOKENS-2: UpdateClock refreshes them on the act/opt pane dial", { ski
 	// Clock.py:30–52 finds the dial on OPTWIN (control 9/10) or ACTWIN (control 62). Build the
 	// action-pane arm on a real Button so the SetBAM path runs.
 	const { Button } = await import("../src/core/GUI/Button.js");
-	const { Region } = await import("../src/core/Region.js");
+	const { Region } = await import("@gemrb-js/formats/core/Region.js");
 	const dial = new Button(new Region(0, 0, 40, 40));
 	const gs = {
 		...svc,

@@ -493,7 +493,7 @@ control-status bit — there is no per-window visibility API in play.
   ← Right Interface, `MessageWindow.ToggleMenuWindow` ← Left Interface) and
   `AddScrollbarProxy`. The host no longer guesses: `WindowManager.drawWindows` itself
   skips a pane whose `View::Invisible` (or invalid frame) is set
-  (`WindowManager.js:400` ≡ `View.cpp:136–143`), and the pane appears on the HUD
+  (`WindowManager.js:406` ≡ `View.cpp:136–143`), and the pane appears on the HUD
   canvas only through that draw.
 
 ## Quick Save and Help on the left panel

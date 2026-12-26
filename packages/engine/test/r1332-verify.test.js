@@ -6,17 +6,16 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { GameControl } from "../src/core/GUI/GameControl.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { GameControl } from "../src/core/GUI/GameControl.js";
 import { AreaMap, MapDebugFlags } from "../src/core/Map.js";
-import { Point, Region } from "../src/core/Region.js";
 
 function captureLogs(fn) {
 	const lines = [];
@@ -238,8 +237,8 @@ test("present host seams are called without logging", () => {
 
 // --- Actor::PerformAttack critical out-param (Actor.cpp:7646) ---------------------------
 
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Actor, CFGCache, UI_CRITICAL, UI_NOAURA } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
 function attackCtx({ modifyResult }) {

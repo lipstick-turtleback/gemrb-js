@@ -9,12 +9,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GameData, WS, WSB } from "@gemrb-js/engine/core/GameData.js";
-import { ITEM_AT } from "@gemrb-js/engine/core/Item.js";
 import { Actor, MAXIMUM_VALUES, WEAPON } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { ArmorClass } from "@gemrb-js/engine/core/Scriptable/CombatInfo.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
 import { DAMAGE } from "@gemrb-js/engine/includes/damages.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { ITEM_AT } from "@gemrb-js/formats/core/Item.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const STYLBONU = `2DA V1.0
 0
@@ -63,7 +63,7 @@ function actorOf({ third = false, ac = null, svc = {} } = {}) {
 		isReverseToHit: () => true,
 		stateInvisible: IE.STATE_INVISIBLE,
 		resolveEffect: () => -1,
-		// the real seam shape (Actor.js:3155): the SUBJECT answers for itself
+		// the real seam shape (Actor.js:3159): the SUBJECT answers for itself
 		isInvisibleTo: (subject, checker, flags) => !!subject?.isInvisibleTo?.(checker, flags),
 		...svc,
 	});

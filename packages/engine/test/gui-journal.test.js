@@ -4,19 +4,18 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { registerScriptableWindow, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { BitOp } from "../src/core/globals.js";
-import { ieStrRef } from "../src/core/ie_types.js";
 import { Journal } from "../src/core/Journal.js";
-import { Region } from "../src/core/Region.js";
 import {
 	addUserEntry,
 	deleteEntry,

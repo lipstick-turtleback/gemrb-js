@@ -4,10 +4,10 @@
 // packages/engine-docs/mechanics/magic/projectiles.md
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Point } from "../src/core/Geometry.js";
+import { Point } from "@gemrb-js/formats/core/Geometry.js";
+import { seedInstance } from "@gemrb-js/formats/core/RNG.js";
 import { APF, PAF, Projectile, ProjectileExtension } from "../src/core/Projectile.js";
 import { ProjectileServer, readCustomExplosion } from "../src/core/ProjectileServer.js";
-import { seedInstance } from "../src/core/RNG.js";
 
 const extension = (fields) => Object.assign(new ProjectileExtension(), { ExplType: 254 }, fields);
 

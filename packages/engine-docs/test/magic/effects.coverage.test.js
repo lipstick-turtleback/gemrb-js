@@ -25,7 +25,7 @@ import { fileURLToPath } from "node:url";
 import { OpcodeRegistry } from "@gemrb-js/engine/core/OpcodeRegistry.js";
 import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
 import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
-import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 
 const ROOT = new URL("../../../../", import.meta.url);
 
@@ -66,6 +66,7 @@ function coverage() {
 	const self = fileURLToPath(import.meta.url);
 	const testText = [
 		...walk(fileURLToPath(new URL("packages/engine/test/", ROOT)), ".js"),
+		...walk(fileURLToPath(new URL("packages/formats/test/", ROOT)), ".js"),
 		...walk(fileURLToPath(new URL("packages/engine-docs/test/", ROOT)), ".js"),
 	]
 		.filter((f) => f !== self)

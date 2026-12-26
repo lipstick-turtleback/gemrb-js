@@ -16,9 +16,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { parseAre, parseAreEntities, serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
 import { importCreature } from "../src/plugins/CREImporter/CREImporter.js";

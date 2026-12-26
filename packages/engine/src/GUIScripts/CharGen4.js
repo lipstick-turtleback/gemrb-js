@@ -7,7 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { IE } from "../includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { displayOverview, setPlayerStat, slotActor } from "./CharGenCommon.js";
 
 /** OnLoad (CharGen4.py:16–24). */

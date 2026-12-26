@@ -14,13 +14,13 @@ import {
 import { GameControl } from "@gemrb-js/engine/core/GUI/GameControl.js";
 import { DF_IN_DIALOG } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
 import { ViewFlags } from "@gemrb-js/engine/core/GUI/View.js";
-import { BitOp } from "@gemrb-js/engine/core/globals.js";
 import {
 	getCutSceneRunner,
 	inCutSceneMode,
 	setCutSceneMode,
 	setCutSceneRunner,
 } from "@gemrb-js/engine/core/Interface.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
 
 const someone = (name) => ({
 	name,

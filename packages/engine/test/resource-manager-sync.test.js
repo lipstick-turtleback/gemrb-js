@@ -7,16 +7,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { CachePath, cacheDirectory } from "@gemrb-js/formats/core/Streams/FileCache.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { setZLibCodec } from "@gemrb-js/formats/plugins/ZLibManager/ZLibManager.js";
+import { buildBif, buildKey } from "@gemrb-js/formats/testing/fixtures";
 import { initializeSearchPath } from "../src/core/Interface.js";
 import { CoreSettings } from "../src/core/InterfaceConfig.js";
-import { ResourceManager } from "../src/core/ResourceManager.js";
 import { ResourceBytes } from "../src/core/Resources/game-sources.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
-import { SClassID } from "../src/includes/SClassID.js";
-import { setZLibCodec } from "../src/plugins/ZLibManager/ZLibManager.js";
-import { buildBif, buildKey } from "./helpers/fixtures.js";
 
 const T2DA = SClassID.IE_2DA_CLASS_ID;
 const TBCS = SClassID.IE_BCS_CLASS_ID;

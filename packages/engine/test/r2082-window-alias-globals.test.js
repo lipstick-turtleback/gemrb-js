@@ -22,9 +22,9 @@ import {
 	TextArea,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
-import { Region } from "../src/core/Region.js";
 import { optBuddyLabel, optHelpText } from "../src/GUIScripts/GUIOPTControls.js";
 import * as MessageWindow from "../src/GUIScripts/MessageWindow.js";
 

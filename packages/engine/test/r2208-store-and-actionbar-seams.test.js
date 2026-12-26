@@ -6,7 +6,7 @@
 // :1024/:1127 for rumours through `GemRB.GetRumour`. The port called `svcInner.restParty` and
 // `svcInner.getRumour` — camelCase names the GUIScript service object does not carry, behind `?.`,
 // so a rented room charged the tier price and never rested, and no drink or donation ever produced
-// a rumour. The bindings on that object are `RestParty` and `GetRumour` (GUIScript.js:4352, :4387).
+// a rumour. The bindings on that object are `RestParty` and `GetRumour` (GUIScript.js:4356, :4387).
 //
 // ActionsWindow.py:791–879 reads `GemRB.SetModalState (pc, MS_x)`; calling `Actor::SetModal` directly
 // left `Modal.Spell` empty and skipped the skill check, so Search, Turn Undead, Bard Song, Dance and
@@ -41,8 +41,8 @@ test("the GUIScript service carries RestParty and GetRumour, not the camelCase n
 	const eng = await bootEE();
 	try {
 		const svc = eng.guiScriptSvc();
-		assert.equal(typeof svc.RestParty, "function", "GemRB.RestParty (GUIScript.js:4387)");
-		assert.equal(typeof svc.GetRumour, "function", "GemRB.GetRumour (GUIScript.js:4352)");
+		assert.equal(typeof svc.RestParty, "function", "GemRB.RestParty (GUIScript.js:4391)");
+		assert.equal(typeof svc.GetRumour, "function", "GemRB.GetRumour (GUIScript.js:4356)");
 		// The names the port used to call. Pinning their absence keeps the fix honest: if a future
 		// change re-adds a camelCase alias, this test says the two sources of truth disagree.
 		assert.equal(svc.restParty, undefined, "no `restParty` on the binding object");

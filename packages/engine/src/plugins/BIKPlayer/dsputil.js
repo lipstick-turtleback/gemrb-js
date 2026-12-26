@@ -35,8 +35,8 @@
 //     empty macro that only exists to flush MMX state; kept as a no-op for name
 //     parity. mm_flags/mm_support() are hardcoded to 0 by dsputil.h:48–49.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 /** DCTELEM (dsputil.h:18) — `short`; JS: Int16Array element type. */
 export const DCTELEM = Int16Array;

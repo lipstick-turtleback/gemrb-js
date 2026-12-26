@@ -7,8 +7,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AnimationFlags } from "../src/core/Animation.js";
-import { SixteenToFive, SixteenToNine } from "../src/core/Orientation.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { SixteenToFive, SixteenToNine } from "@gemrb-js/formats/core/Orientation.js";
 import {
 	IE_VVC,
 	IE_VVC_FACE,

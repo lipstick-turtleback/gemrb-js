@@ -3,14 +3,14 @@
 // round-long marker, and the rule-12 logs where upstream would assert (:1905).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { panicFleeCore } from "../src/boot.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { panicFleeCore } from "../src/boot.js";
 
 function captureLogs(fn) {
 	const lines = [];

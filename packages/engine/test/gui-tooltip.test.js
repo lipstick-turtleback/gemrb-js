@@ -5,8 +5,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
 import { Tooltip, TooltipBackground } from "../src/core/GUI/Tooltip.js";
-import { Point, Region, Size } from "../src/core/Region.js";
 
 const sprite = (name, x, y, w, h) => ({
 	name,

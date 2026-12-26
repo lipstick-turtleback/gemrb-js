@@ -17,7 +17,6 @@
  * descending-name insert (Spellbook.cpp:527–541, r1457) are ported here.
  */
 
-import { SpecialSpell } from "./GameData.js";
 // Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	hasFeature as coreHasFeature,
@@ -27,10 +26,11 @@ import {
 	IE_SPELL_TYPE_SONG,
 	IE_SPELL_TYPE_WIZARD,
 	NUM_SPELLTYPES,
-} from "./globals.js";
-import { resRefEquals } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+} from "@gemrb-js/formats/core/globals.js";
+import { resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { SpecialSpell } from "./GameData.js";
 
 export const MAX_SPELL_LEVEL = 16; // Spellbook.h:27
 export const HS_DEPLETE = 1; // Spellbook.h:30

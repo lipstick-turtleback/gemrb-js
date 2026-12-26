@@ -4,7 +4,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	Actor,
 	PCF_NAMES,
@@ -18,7 +19,6 @@ import {
 	pcf_xp,
 	Verbal,
 } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { OV } from "../src/includes/overlays.js";
 
 function mkActor(services = {}) {

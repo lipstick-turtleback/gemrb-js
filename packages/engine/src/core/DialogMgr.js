@@ -15,7 +15,7 @@
 // (DLGImporter.cpp:131–145) — the latter feeds STOImporter's conditional stock
 // (w10 GS-9: the contract used to have no implementor in the tree at all).
 
-import { ImporterBase } from "./ResourceMgr.js";
+import { ImporterBase } from "@gemrb-js/formats/core/ResourceMgr.js";
 
 /** DialogMgr (DialogMgr.h:14–18). */
 export class DialogMgr extends ImporterBase {

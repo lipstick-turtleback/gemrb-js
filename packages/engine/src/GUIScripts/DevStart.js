@@ -17,9 +17,9 @@
 //       false    — refused; the recipe logged why
 // }
 
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { GS } from "./MessageWindow.js";
 
 /** Port addition: a refused dev entry must settle the host's pre-game wait. */

@@ -291,7 +291,7 @@ no per-tick detector behind it.
 ## Walk-triggered traps — `InfoPoint::Entered` (`InfoPoint.cpp:151–211`)
 
 The ST_PROXIMITY (type 1) trap-region arm, run each map tick after movement
-(`Map`'s `#updateInfoPoints`, `Map.js:1125`). For each trap region whose polygon (or bbox
+(`Map`'s `#updateInfoPoints`, `Map.js:1134`). For each trap region whose polygon (or bbox
 for the small clickable-radius regions) contains the actor:
 
 - `IF_INTRAP` already set → skip (`:191`, prevents re-triggering while inside).
@@ -430,7 +430,7 @@ active and an actor under the pointer, the click arms the mode the hover cursor
 already shows — talk, attack, cast, defend or pick (`:2279–2299`).
 
 **Port status.** The law is ported and pinned — `updateCursor()` with its Pick branch,
-`Door#getCursor` (`core/Scriptable/Door.js:220`), `Container#getCursor` (`core/Scriptable/Container.js:121`),
+`Door#getCursor` (`core/Scriptable/Door.js:225`), `Container#getCursor` (`core/Scriptable/Container.js:121`),
 `getTargetActionCursor` + the `PORTWIN` install (`setTargetMode`), `tryToPick`/`tryToDisarm`
 dispatch, and `WindowManager#drawCursor`'s three-step priority with the `GREY|BLENDED`
 path (r1058). `GameControl` is a `View` of the game window (`Interface.cpp:878–882`, attached by
@@ -548,8 +548,8 @@ lookup is skipped when the first row is narrower than `col` (`:11329`, `:11342`)
 and a missing key contributes nothing. A tiefling (`IE_RACE == 153`) gets a
 hardcoded +20 pickpocket, off-3ed only (`:3132–3133`). The block is PC-only (the
 `RefreshPCStats` `HasPlayerClass` gate). The skillrac/skilldex tables are retail
-data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4750`, read at
-`Actor.js:7464`; arrays of rows, row[0] =
+data — injected via `services.skillrac` / `services.skilldex` (`boot.js:4773`, read at
+`Actor.js:7468`; arrays of rows, row[0] =
 race/dex key). Pinned engine-side by `actor-refresh-pcstats.test.js` and
 `r1543-actor-skill-feat-cluster.test.js`, page-side by
 `thieving.skills.test.js`.

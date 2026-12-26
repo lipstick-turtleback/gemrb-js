@@ -28,8 +28,8 @@ import {
 	DF_TALKCOUNT,
 	DF_UNBREAKABLE,
 } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
-import { BitOp } from "@gemrb-js/engine/core/globals.js";
 import { handleGUIBehaviour } from "@gemrb-js/engine/core/Interface.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
 
 const queuedAction = (actionID) => ({
 	actionID,

@@ -25,10 +25,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { isStar } from "@gemrb-js/formats/core/ie_types.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
-import { isStar } from "../src/core/ie_types.js";
 
 const handlers = Object.fromEntries(actionLinksBatch.map(([n, f]) => [n, f]));
 

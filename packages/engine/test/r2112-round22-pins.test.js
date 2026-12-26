@@ -23,23 +23,23 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { getScriptingView, WindowScriptingRef } from "../src/core/GUI/GUIScriptInterface.js";
-import { WindowAction } from "../src/core/GUI/Window.js";
-import { dragItem as putOnCursor, SlotTable } from "../src/core/Interface.js";
-import { ASI, CREItem, SLOT } from "../src/core/Inventory.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { getScriptingView, WindowScriptingRef } from "../src/core/GUI/GUIScriptInterface.js";
+import { WindowAction } from "../src/core/GUI/Window.js";
+import { dragItem as putOnCursor, SlotTable } from "../src/core/Interface.js";
+import { ASI, CREItem, SLOT } from "../src/core/Inventory.js";
 import { Actor, MOD_TYPE } from "../src/core/Scriptable/Actor.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { Table } from "../src/core/Table.js";
 import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
 import { openItemAmountWindow } from "../src/GUIScripts/InventoryCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import { dropDraggedItem, isDraggingItem } from "../src/plugins/GUIScript/GUIScript.js";
 

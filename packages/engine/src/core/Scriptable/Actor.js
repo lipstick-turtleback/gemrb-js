@@ -17,15 +17,50 @@
 // combat, and the rest of Actor land in subsequent slices; PCFs are registered
 // via registerPCF (the PCF slice wires the 51 named functions).
 
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { FX_DURATION, FX_RESIST, FX_TARGET, SF } from "@gemrb-js/formats/core/Effect.js";
+import { BitOp, GFFlags, setBits, validUnsignedNumber } from "@gemrb-js/formats/core/globals.js";
+import { CHG, IE_ITEM, ITEM_AT } from "@gemrb-js/formats/core/Item.js";
+import {
+	ieStrRef,
+	isStar,
+	RESREF_SIZE,
+	resRefEquals,
+	signedStat,
+	statArray,
+	variableEquals,
+} from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log, logData } from "@gemrb-js/formats/core/Logging/Logging.js";
+import {
+	getOrient,
+	nextOrientation,
+	Orient,
+	orientedOffset,
+	prevOrientation,
+	randomOrientation,
+} from "@gemrb-js/formats/core/Orientation.js";
+import { Point, Region, SearchmapPoint, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
+import { roll as coreRoll, RAND } from "@gemrb-js/formats/core/RNG.js";
+import {
+	getSpellDistance,
+	IE_SPL,
+	resolveSpellNameFromNumber,
+} from "@gemrb-js/formats/core/Spell.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { explode } from "@gemrb-js/formats/core/Strings/String.js";
+import { EndsWithFilter } from "@gemrb-js/formats/core/System/FileFilters.js";
+import { DirectoryIterator, PathDelimiterW, pathJoin } from "@gemrb-js/formats/core/System/VFS.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
-import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
-import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { VOODOO_EXISTENCE_DELAY_DEFAULT } from "../../includes/voodooconst.js";
-import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
 import { ArmorType, Stance } from "../CharAnimations.js";
 import {
 	bg2TimeStruct,
@@ -36,14 +71,12 @@ import {
 	withinRange,
 } from "../Core.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
-import { FX_DURATION, FX_RESIST, FX_TARGET, SF } from "../Effect.js";
 import { matchIds } from "../EffectQueue.js";
 import { SevenEyes, WS, WSB } from "../GameData.js";
 import { canSee, getHappiness } from "../GameScript/GSUtils.js";
 import { ACF_OVERRIDE, DSF } from "../GameScript/ScriptFlags.js";
 import { idAlignment, idClassMask } from "../GameScript/StatTriggerLinks.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../GUI/GameControlDefs.js";
-import { BitOp, GFFlags, setBits, validUnsignedNumber } from "../globals.js";
 // Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	AUTOPAUSE,
@@ -62,35 +95,11 @@ import {
 	setFeedbackLevel,
 } from "../Interface.js";
 import { IE_INV_ITEM, Inventory, ieInventoryType, SLOT, SLOT_EFFECT } from "../Inventory.js";
-import { CHG, IE_ITEM, ITEM_AT } from "../Item.js";
-import {
-	ieStrRef,
-	isStar,
-	RESREF_SIZE,
-	resRefEquals,
-	signedStat,
-	statArray,
-	variableEquals,
-} from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log, logData } from "../Logging/Logging.js";
-import {
-	getOrient,
-	nextOrientation,
-	Orient,
-	orientedOffset,
-	prevOrientation,
-	randomOrientation,
-} from "../Orientation.js";
 import { logDebugPathfinder } from "../PathFinder.js";
 import { FindPathRequestPriority } from "../PathFinderRequest.js";
-import { Point, Region, SearchmapPoint, Size } from "../Region.js";
-import { Color, ColorBlack } from "../RGBAColor.js";
-import { roll as coreRoll, RAND } from "../RNG.js";
 import { IE_VVC, P_RELEASE } from "../ScriptedAnimation.js";
 import { PATH_MAP_FLAGS } from "../Searchmap.js";
 import { memoSvc } from "../ServiceCache.js";
-import { getSpellDistance, IE_SPL, resolveSpellNameFromNumber } from "../Spell.js";
 import {
 	HS_DEPLETE,
 	IE_IWD2_SPELL_BARD,
@@ -116,11 +125,6 @@ import {
 	LSR_OK,
 	Spellbook,
 } from "../Spellbook.js";
-import { BlitFlags } from "../Sprite2D.js";
-import { STRING_FLAGS } from "../StringMgr.js";
-import { explode } from "../Strings/String.js";
-import { EndsWithFilter } from "../System/FileFilters.js";
-import { DirectoryIterator, PathDelimiterW, pathJoin } from "../System/VFS.js";
 import { VideoDriver } from "../Video/Video.js";
 import { CREVersion } from "../versions.js";
 import { ArmorClass, ToHitStats } from "./CombatInfo.js";
@@ -187,7 +191,7 @@ export const CFGCache = {
 	// `InitActorTables()` only when `CFGCache.currentGameType != core->config.GameType`
 	// (Actor.cpp:271–277), i.e. once per process per game type. AC-1 (r1954): the port never
 	// reads or writes this field, because `initActorTables(gameData)` is a pure function the
-	// boot assembly calls per boot (boot.js:3558) — a second game type in the same process
+	// boot assembly calls per boot (boot.js:3581) — a second game type in the same process
 	// re-derives the tables instead of reusing the first game's. The field stays for upstream
 	// parity of the struct; nothing gates on it.
 	currentGameType: null,
@@ -724,7 +728,7 @@ const avPrefix = [];
 
 /** The `avprefix.2da` pass of InitActorTables (Actor.cpp:2247–2270).
  * `loadTable(ref)` resolves an `avType.avresref` to a table; `translateStat(name)` is
- * `core->TranslateStat` (`GameData.js:244`). */
+ * `core->TranslateStat` (`GameData.js:249`). */
 export function applyAvatarTables(tm, loadTable, translateStat) {
 	avBase = 0;
 	avPrefix.length = 0;

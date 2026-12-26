@@ -18,12 +18,12 @@
 // Deviations: the Bitmap mask is injected (getAt); EnumArray<Direction, T>
 // becomes a plain array indexed by the Direction value.
 
-import { SClassID } from "../includes/SClassID.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log } from "./Logging/Logging.js";
-import { BasePoint, Point, Region, SearchmapPoint, Size } from "./Region.js";
-import { Color, ColorBlack } from "./RGBAColor.js";
-import { BlitFlags } from "./Sprite2D.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { BasePoint, Point, Region, SearchmapPoint, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 
 /** FogMapData (FogRenderer.h:20–42). */
 export class FogMapData {

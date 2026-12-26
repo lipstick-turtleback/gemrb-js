@@ -5,15 +5,15 @@
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
-import { cacheDirectory } from "@gemrb-js/engine/core/Streams/FileCache.js";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
-import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
+import { cacheDirectory } from "@gemrb-js/formats/core/Streams/FileCache.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { openBifArchive } from "@gemrb-js/formats/plugins/BIFImporter/BIFImporter.js";
 import {
 	KEYImporter,
 	keyMapKey,
 	parseChitinKey,
 	splitLocator,
-} from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+} from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 
 const ITM = 0x03f3;
 const TIS = SClassID.IE_TIS_CLASS_ID;

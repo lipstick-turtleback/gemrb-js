@@ -5,10 +5,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Point } from "../src/core/Region.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { VEFObject, VEFTypes } from "../src/core/VEFObject.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("r1373 VEFObject single-sca ctor wraps Duration + start (VEFObject.cpp:32)", () => {
 	const sca = { Pos: new Point(3, 4), ResName: "SPWI000", Duration: 0xf0000000 };

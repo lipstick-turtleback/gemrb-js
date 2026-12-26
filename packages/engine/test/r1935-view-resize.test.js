@@ -16,8 +16,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region, Size } from "@gemrb-js/formats/core/Region.js";
 import { AutoresizeFlags, View } from "../src/core/GUI/View.js";
-import { Region, Size } from "../src/core/Region.js";
 
 const A = AutoresizeFlags;
 

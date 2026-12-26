@@ -19,7 +19,7 @@ import {
 	setPlatformFilesystem,
 	setVFSConfig,
 	userProfilePath,
-} from "../src/core/System/VFS.js";
+} from "@gemrb-js/formats/core/System/VFS.js";
 import {
 	extractFileFromPath,
 	fixPath,

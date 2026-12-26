@@ -12,15 +12,15 @@
  * are the parts GemRB.GetCombatDetails reports, under captions of the game's own TLK.
  */
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { damageRange } from "../core/CombatDetails.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { View, ViewFlags } from "../core/GUI/View.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Point, Region } from "../core/Region.js";
-import { Color } from "../core/RGBAColor.js";
-import { IE } from "../includes/ie_stats.js";
 import { getPlayerStat, spriteFromPy } from "../plugins/GUIScript/GUIScript.js";
 import { getACStyleBonus } from "./GUICommon.js";
 

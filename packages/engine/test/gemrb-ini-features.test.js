@@ -6,13 +6,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
-import { GFFlags } from "../src/core/globals.js";
 import { game_flags, loadGemRBFeatures } from "../src/core/Interface.js";
 import { detectGameType } from "../src/core/Resources/game-sources.js";
 import { UNHARDCODED_BG2, UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
-import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";

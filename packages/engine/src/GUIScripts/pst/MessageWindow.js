@@ -14,16 +14,16 @@
 // `GUIWORLD` and this file import each other upstream; the port keeps the cycle and publishes
 // `getMessageWindow` so `pst/GUIWORLD.js` reads the module global without dynamic namespace access.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorRed, ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { getScriptingView, viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextAreaFlags } from "../../core/GUI/TextArea.js";
 import { AutoresizeFlags, ViewFlags } from "../../core/GUI/View.js";
 import { WindowFlags, WindowPosition } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Region } from "../../core/Region.js";
-import { ColorRed, ColorWhite } from "../../core/RGBAColor.js";
 import { actionStopPressed } from "../ActionsWindow.js";
 import { selectAllOnPress } from "../GUICommon.js";
 import { closeTopWindow } from "../GUICommonWindows.js";

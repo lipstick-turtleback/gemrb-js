@@ -16,6 +16,7 @@
 		"@gemrb-js/sdl": "*"
 	},
 	"devDependencies": {
+		"@gemrb-js/formats": "*",
 		"@gemrb-js/platform-node": "*",
 		"@gemrb-js/test-kit": "*"
 	}

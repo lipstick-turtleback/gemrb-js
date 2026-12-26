@@ -17,13 +17,16 @@ const engine = await bootEngine({
 
 To see and play a game, use [`@gemrb-js/host`](../host/README.md), which adds a canvas, keys and windows.
 
-| Folder            | What is in it                                                                                                                    |
-| ----------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| `src/core/`       | GemRB's `core/`: actors, areas, scripts, saves, windows, under the same names                                                    |
-| `src/plugins/`    | GemRB's `plugins/`: readers of game files, effects, the SDL driver                                                               |
-| `src/GUIScripts/` | GemRB's Python scripts for the windows, in JavaScript                                                                            |
-| `src/data/`       | GemRB's own tables and GUI graphics                                                                                              |
-| `test/`           | tests without a screen; the [fixtures of GemRB's own tests](test/fixtures/gemrb-oracle/README.md) prove the readers against them |
+| Folder            | What is in it                                                                    |
+| ----------------- | -------------------------------------------------------------------------------- |
+| `src/core/`       | GemRB's `core/`: actors, areas, scripts, saves, windows, under the same names    |
+| `src/plugins/`    | GemRB's `plugins/`: creatures, areas, saves and windows, effects, the SDL driver |
+| `src/GUIScripts/` | GemRB's Python scripts for the windows, in JavaScript                            |
+| `src/data/`       | GemRB's own tables and GUI graphics                                              |
+| `test/`           | tests without a screen                                                           |
+
+The readers of all other game files, and the streams and pictures below them, are in [`@gemrb-js/formats`](../formats/README.md), in the same
+folders as here. This package offers their names too.
 
 - [How the engine works](../engine-docs/README.md): the rules, page by page.
 - [What is done](../../docs/engine/port-status.md), and [where the port goes further than GemRB](../../docs/engine/beyond-gemrb.md).

@@ -22,7 +22,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { Game, GUIColors, HCStrings, IE, RestChecks } from "../src/index.js";
 
 import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";

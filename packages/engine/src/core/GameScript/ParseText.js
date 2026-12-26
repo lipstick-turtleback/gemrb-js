@@ -10,8 +10,8 @@
 // GemRB core/GameScript/ParseText.cpp. A single statement produces the same
 // action and trigger records as ParseBCS.
 
-import { strtosigned } from "../globals.js";
-import { RESREF_SIZE } from "../ie_types.js";
+import { strtosigned } from "@gemrb-js/formats/core/globals.js";
+import { RESREF_SIZE } from "@gemrb-js/formats/core/ie_types.js";
 import { makeAction, makeObject, makeTrigger } from "./GameScript.js";
 import {
 	ACF_MISSING_OBJECT,

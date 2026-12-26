@@ -1,19 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
-import { moveBetweenAreasCore } from "../src/core/GameScript/GSUtils.js";
-import { ACTION_DEFERRED } from "../src/core/GameScript/ScriptFlags.js";
-import { travelActionLinks } from "../src/core/GameScript/TravelLinks.js";
-import { setConfig } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	flushLogs,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
+import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
+import { moveBetweenAreasCore } from "../src/core/GameScript/GSUtils.js";
+import { ACTION_DEFERRED } from "../src/core/GameScript/ScriptFlags.js";
+import { travelActionLinks } from "../src/core/GameScript/TravelLinks.js";
+import { setConfig } from "../src/core/Interface.js";
 import { CT, TRAVEL_PARTY } from "../src/core/Scriptable/Scriptable.js";
 import {
 	Actor,
@@ -38,7 +39,6 @@ import {
 	WorldMap,
 } from "../src/index.js";
 import { createMovement } from "../src/plugins/GUIScript/GUIScript.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 let logSink = null;
 addLogWriter({

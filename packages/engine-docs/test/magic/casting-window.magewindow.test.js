@@ -8,7 +8,7 @@
 //       EE      → SetVisible(False)
 //       classic → SetState(IE_GUI_BUTTON_DISABLED), SetText(None)
 //   else: SetState(IE_GUI_BUTTON_ENABLED), SetText(34586); EE → SetVisible(True)
-// Mapping to the port (GUIScripts/GUIMG.js:127–155): `InitMageWindow`↔`initMageWindow`, `GetControl`↔
+// Mapping to the port (GUIScripts/GUIMG.js:130–158): `InitMageWindow`↔`initMageWindow`, `GetControl`↔
 // `window.getControl`, `IsAnyEE`↔`isAnyEE` (GameCheck.js), `CountEffects`↔`countEffects`
 // (plugins/GUIScript/GUIScript.js, the same binding casting-window.test.js drives), `SetVisible`↔
 // `setVisible`, `SetState`↔`setState`, `SetText`↔`setText` through `setTextRef`.
@@ -23,8 +23,8 @@ import test from "node:test";
 import { Actor, buildFxOpcodes, Effect, EffectQueue, OpcodeRegistry } from "@gemrb-js/engine";
 import { Button, ButtonState } from "@gemrb-js/engine/core/GUI/Button.js";
 import { Window } from "@gemrb-js/engine/core/GUI/Window.js";
-import { Region } from "@gemrb-js/engine/core/Region.js";
 import { initMageWindow } from "@gemrb-js/engine/GUIScripts/GUIMG.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 
 /** An actor whose queue holds [opcode, Parameter2] rows in the two counted effects. */
 function actorWith(rows) {

@@ -20,14 +20,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { CharAnimations } from "../src/core/CharAnimations.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { CharAnimations } from "../src/core/CharAnimations.js";
 
 const SRC = new URL("../src/", import.meta.url).pathname;
 const SOURCE = () => readFileSync(join(SRC, "core/CharAnimations.js"), "utf8");

@@ -3,8 +3,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { WavPcmReader } from "@gemrb-js/formats/plugins/WAVReader/WAVReader.js";
 import { initializeSearchPath, mainLoopFrame } from "../src/core/Interface.js";
-import { WavPcmReader } from "../src/plugins/WAVReader/WAVReader.js";
 
 // --- S2-05 — lastGameUpdate is Main's own sample ---------------------------------------
 

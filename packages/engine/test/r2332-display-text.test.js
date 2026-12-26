@@ -5,9 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { GameControl } from "../src/core/GUI/GameControl.js";
-import { Region } from "../src/core/Region.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
 test("SetDisplayText: a string is stored, an HCStrings id resolves through getHCString", () => {

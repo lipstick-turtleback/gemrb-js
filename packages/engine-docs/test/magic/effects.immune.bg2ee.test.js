@@ -21,10 +21,10 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
-import { parseItm } from "@gemrb-js/engine/plugins/ITMImporter/ITMImporter.js";
-import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
-import { parseSpl } from "@gemrb-js/engine/plugins/SPLImporter/SPLImporter.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parseItm } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
+import { parseSpl } from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 

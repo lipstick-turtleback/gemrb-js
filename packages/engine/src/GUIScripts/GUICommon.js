@@ -2,18 +2,18 @@
 // GemRB port: GUIScripts/GUICommon.py — the shared window-pack picker, the
 // class/kit/race row helpers over CommonTables and the date tokens.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { initActorTables } from "../core/CharGen.js";
 import { canDualClass as coreCanDualClass } from "../core/DualClass.js";
 import { ButtonFlags } from "../core/GUI/Button.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { ColorWhite } from "../core/RGBAColor.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
-import { GA, IE } from "../includes/ie_stats.js";
-import { SClassID } from "../includes/SClassID.js";
 import {
 	GTV,
 	getPlayerStat,

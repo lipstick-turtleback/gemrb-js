@@ -14,7 +14,7 @@ import {
 	CRE_EFFECT_V2_SIZE,
 	decodeCreEffect,
 	EFF_V2_FILE_SIZE,
-} from "@gemrb-js/engine/plugins/EFFImporter/EFFImporter.js";
+} from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
 
 /** Sentinel whose value names its own offset, so a misread is legible. */
 const at = (offset) => 0x01000000 + offset;

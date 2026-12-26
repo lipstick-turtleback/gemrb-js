@@ -30,10 +30,10 @@ import {
 	IE_FONT_ALIGN_RIGHT,
 	IE_FONT_ALIGN_TOP,
 	IE_FONT_SINGLE_LINE,
-} from "@gemrb-js/engine/core/GUI/TextSystem/Font.js";
-import { BitOp } from "@gemrb-js/engine/core/globals.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { Color, ColorBlack, ColorWhite } from "@gemrb-js/engine/core/RGBAColor.js";
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack, ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
 
 /** Sprite stand-in: only Frame + the transparency answer DrawSelf asks for. */
 const sprite = (w, h, { x = 0, y = 0, transparent = true } = {}) => ({

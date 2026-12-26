@@ -5,8 +5,8 @@
 // onto the actor, because "the feat code will work" only once the stats exist (`:11`). The
 // stat ids come from `ability.2da` column 3, so the order is the table's, not ours.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { getCommonTables } from "../CommonTables.js";
 import { updateOverview } from "./CharOverview.js";
 

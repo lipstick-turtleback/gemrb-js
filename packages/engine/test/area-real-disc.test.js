@@ -22,7 +22,7 @@ for (const [name, counts] of [
 	test(`ARE ${name} (real disc): entities decode coherently`, { skip }, async () => {
 		const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 		const { createGameSources } = await import("../src/core/Resources/game-sources.js");
-		const { TYPE_BY_EXT } = await import("../src/core/Resources/resource-types.js");
+		const { TYPE_BY_EXT } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
 		const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
 
 		const { scheduler } = await createGameSources(new NodeFilesystem(GAME), {

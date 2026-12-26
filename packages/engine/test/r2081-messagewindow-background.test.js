@@ -9,7 +9,7 @@
 // MOS background had neither a height nor a picture; on top of that the façade never
 // defined the camel seam `PY_BINDINGS.GetSprite` aliases, so `installPythonBindings`'
 // `callAlias` logged "the facade has no 'getSprite' seam" and every `GemRB.GetSprite` call
-// did nothing (GUIScript.js:4619–4631).
+// did nothing (GUIScript.js:4623–4635).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

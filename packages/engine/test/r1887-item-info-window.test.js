@@ -17,6 +17,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { COLOR_TYPE } from "../src/core/GUI/TextArea.js";
@@ -28,16 +36,8 @@ import {
 	resetEventFlag,
 } from "../src/core/Interface.js";
 import { IE_INV_ITEM, SLOT } from "../src/core/Inventory.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { openItemInfoWindow } from "../src/GUIScripts/InventoryCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const SWORD = "SW1H01";
 
@@ -157,7 +157,7 @@ function harness({
 				getItemDesc: (identified) => (identified ? 601 : 600),
 				...item,
 			}),
-			// setItemIcon resolves through GetAnySprite (GUIScript.js:1400–1416).
+			// setItemIcon resolves through GetAnySprite (GUIScript.js:1404–1420).
 			getAnySprite: (ref) => (ref ? { ref, Frame: { x: 0, y: 0, w: 8, h: 8 } } : null),
 			// itemFunction's CAN_STUFF arm asks for the bag's store file (:9200).
 			exists: () => true,

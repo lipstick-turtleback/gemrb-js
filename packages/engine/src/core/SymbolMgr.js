@@ -14,7 +14,7 @@
 // the pair into one getValue(key) that dispatches on the argument type — the
 // concrete IDS loader implements both directions.
 
-import { Plugin } from "./Plugin.js";
+import { Plugin } from "@gemrb-js/formats/core/Plugin.js";
 
 /** SymbolMgr (SymbolMgr.h:27–40). */
 export class SymbolMgr extends Plugin {

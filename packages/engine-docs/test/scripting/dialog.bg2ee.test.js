@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseDlg } from "@gemrb-js/engine/plugins/DLGImporter/DLGImporter.js";
+import { parseDlg } from "@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 test("stock BG2:EE indexed DLG state ranges, redirects and journal flags", {

@@ -10,17 +10,17 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Animation } from "@gemrb-js/formats/core/Animation.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
-import { Animation } from "../src/core/Animation.js";
 import { ButtonFlags } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { LabelFlags } from "../src/core/GUI/Label.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
-import { BitOp } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
 import { CREKnownSpell, IE_SPELL_TYPE_WIZARD, Spellbook } from "../src/core/Spellbook.js";
 import * as SharedGuiMg from "../src/GUIScripts/GUIMG.js";
 import * as PstGuiMg from "../src/GUIScripts/pst/GUIMG.js";

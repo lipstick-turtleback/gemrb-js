@@ -5,14 +5,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { seedInstance } from "@gemrb-js/formats/core/RNG.js";
 import {
 	getListFrom2DA,
 	getListFrom2DAInternal,
 	getResRefFrom2DA,
 	resetLists,
 } from "../src/core/Interface.js";
-import { seedInstance } from "../src/core/RNG.js";
 import { Table } from "../src/core/Table.js";
 
 const gamedata = {

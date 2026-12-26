@@ -9,9 +9,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-
+import { parseDlg } from "@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js";
 import { DialogHandler } from "../src/core/DialogHandler.js";
-import { parseDlg } from "../src/plugins/DLGImporter/DLGImporter.js";
 import { consolidateLoot } from "../src/plugins/GUIScript/GUIScript.js";
 
 test("LANEA-F1: a corrupt DLG leaves the handler with no dialog, and says why", () => {

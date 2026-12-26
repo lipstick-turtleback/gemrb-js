@@ -16,7 +16,7 @@
 // prefetch dependency-scanning parser; the structural streaming reader is
 // core/GameScript/ParseBCS.js. BinaryFormatError imported from core transitionally.
 
-import { BinaryFormatError } from "../../src/core/errors.js";
+import { BinaryFormatError } from "@gemrb-js/formats/core/errors.js";
 
 // Compiled IE script (.bcs, GemRB type 0x03ef) — the engine never parses
 // .bs text; everything the shipped game runs is this compiled form.

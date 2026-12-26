@@ -14,9 +14,18 @@
 //
 // The EffectFunction signature is (Owner, target, fx) → FX_RESULT; global reads arrive via the
 // ctx captured by buildPstOpcodes; the file's other declared functions are the 25/44 partial.
-import { AudioPreset, SFXChannel } from "../../core/Audio/AudioSettings.js";
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { FX_DURATION, FX_RESIST, FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { RGBModifier } from "@gemrb-js/formats/core/Palette.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { personalDistance, ScriptableType } from "../../core/Core.js";
-import { FX_DURATION, FX_RESIST, FX_TARGET } from "../../core/Effect.js";
 import {
 	BASE_ADD,
 	FX_RESULT,
@@ -25,18 +34,9 @@ import {
 	STAT_SET,
 	STAT_SUB,
 } from "../../core/EffectQueue.js";
-import { GFFlags } from "../../core/globals.js";
-import { ieStrRef } from "../../core/ie_types.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { EFFECT_FLAGS, makeEffectDesc } from "../../core/OpcodeRegistry.js";
-import { RGBModifier } from "../../core/Palette.js";
-import { Color, ColorBlack } from "../../core/RGBAColor.js";
-import { RAND } from "../../core/RNG.js";
 import { MOD_TYPE } from "../../core/Scriptable/Actor.js";
 import { TEF_PROCESSED_EFFECTS, TRIGGER } from "../../core/Scriptable/Scriptable.js";
-import { STRING_FLAGS } from "../../core/StringMgr.js";
-import { IE } from "../../includes/ie_stats.js";
 
 /** IMM_GUARDIAN (EffectQueue.h:77) — the PST-only guardian-mantle bit in IE_IMMUNITY. */
 const IMM_GUARDIAN = 0x80000000;

@@ -12,17 +12,17 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { setupHP } from "../src/core/CharGen.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { seedInstance } from "../src/core/RNG.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { seedInstance } from "@gemrb-js/formats/core/RNG.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { setupHP } from "../src/core/CharGen.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /** Capture the engine log while `fn` runs (rule 12: refusals must be visible). */
 function captureLogs(fn) {

@@ -12,7 +12,7 @@ import { Game } from "@gemrb-js/engine/core/Game.js";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /** A door/info-point/container stand-in: the identity search only asks for this. */
 const entity = (id) => ({ getGlobalID: () => id });

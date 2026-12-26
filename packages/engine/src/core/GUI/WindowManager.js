@@ -7,16 +7,22 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import {
+	Color,
+	ColorBlack,
+	ColorGray,
+	ColorRed,
+	ColorWhite,
+} from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { DS } from "../../includes/defsounds.js";
-import { SFXChannel } from "../Audio/AudioSettings.js";
-import { DebugMode, inDebugMode } from "../Debug.js";
-import { BitOp, GFFlags } from "../globals.js";
 import { EventFlags, getAudioPlayback, getDictionary } from "../Interface.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point, Region } from "../Region.js";
-import { Color, ColorBlack, ColorGray, ColorRed, ColorWhite } from "../RGBAColor.js";
-import { BlitFlags } from "../Sprite2D.js";
 import { BufferFormat } from "../Video/Video.js";
 import {
 	AllMouseMask,

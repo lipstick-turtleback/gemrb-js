@@ -14,14 +14,20 @@
 // is a TextSpan; markup appends colored spans through AppendContent (:206);
 // drawing walks the layout and prints each span region (:338–376).
 
-import { DebugMode, inDebugMode } from "../../Debug.js";
-import { LogLevel } from "../../Logging/Logger.js";
-import { log } from "../../Logging/Logging.js";
-import { Point, Region, Size } from "../../Region.js";
-import { ColorBlack, ColorGreen, ColorRed, ColorWhite, ColorYellow } from "../../RGBAColor.js";
+import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { IE_FONT_ALIGN_LEFT, PrintColors } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import {
+	ColorBlack,
+	ColorGreen,
+	ColorRed,
+	ColorWhite,
+	ColorYellow,
+} from "@gemrb-js/formats/core/RGBAColor.js";
 import { GEM_KEY } from "../EventMgr.js";
 import { AutoresizeFlags, View } from "../View.js";
-import { IE_FONT_ALIGN_LEFT, PrintColors } from "./Font.js";
 
 const SHRT_MAX = 32767; // LayoutContentsFrom layoutFrame clamp (:533–541)
 
@@ -960,7 +966,7 @@ export class TextContainer extends ContentContainer {
 
 	/** DidFocus / DidUnFocus (TextContainer.cpp:822–832) — focus starts/stops the
 	 * host's native text input (VideoDriver->StartTextInput/StopTextInput) via the
-	 * manager service seam (same one View.js:340 uses). */
+	 * manager service seam (same one View.js:351 uses). */
 	didFocus() {
 		this.window?.manager?.services?.startTextInput?.(); // :818
 		this.focused = true;

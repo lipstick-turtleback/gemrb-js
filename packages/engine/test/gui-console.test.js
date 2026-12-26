@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 import { Console, HistoryMaxSize } from "../src/core/GUI/Console.js";
 import { INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { GEM_KEY, GEM_MOD, setModState } from "../src/core/GUI/EventMgr.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
-import { Point, Region } from "../src/core/Region.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 
 /** A real console receives its font from the CHU (TextEdit::SetFont → the
  * container); tests supply the same seam so layout — and therefore

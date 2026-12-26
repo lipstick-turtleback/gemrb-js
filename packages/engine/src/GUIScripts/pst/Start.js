@@ -14,12 +14,15 @@
 // aborts the rest of OnLoad. The port reads the constant that exists (FA-45, r2084): the label
 // fills, and the deviation is recorded in decisions.md.
 
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_SINGLE_LINE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ControlAction } from "../../core/GUI/Control.js";
-import { IE_FONT_ALIGN_CENTER, IE_FONT_SINGLE_LINE } from "../../core/GUI/TextSystem/Font.js";
 import { ModalShadow } from "../../core/GUI/Window.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Color } from "../../core/RGBAColor.js";
 import { controlSetColor } from "../../plugins/GUIScript/GUIScript.js";
 import { createWindowLabel } from "../GUIClasses.js";
 

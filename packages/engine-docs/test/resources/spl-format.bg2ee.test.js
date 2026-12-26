@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { importSpell, parseSpl } from "@gemrb-js/engine/plugins/SPLImporter/SPLImporter.js";
+import { importSpell, parseSpl } from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 test("indexed BG2:EE abilities retain level breakpoints, zero counts and overlapping feature references", {

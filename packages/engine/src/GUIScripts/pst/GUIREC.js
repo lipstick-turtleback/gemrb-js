@@ -14,14 +14,14 @@
 // getCombatDetails, loadSymbol, getPCStats, getPartySize, gameGetSelectedPCSingle, getImage,
 // game, time, gs.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { signedStat } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { ModalShadow } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
-import { signedStat } from "../../core/ie_types.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { IE } from "../../includes/ie_stats.js";
 import {
 	buttonSetPicture,
 	controlSetColor,

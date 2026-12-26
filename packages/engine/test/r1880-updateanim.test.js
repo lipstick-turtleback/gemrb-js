@@ -9,9 +9,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { updateAnimation } from "../src/GUIScripts/GUICommonWindows.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const RES_2DA = "2DA";
 

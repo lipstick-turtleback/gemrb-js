@@ -16,6 +16,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
@@ -24,7 +25,6 @@ import { Label } from "../src/core/GUI/Label.js";
 import { MapNoteState } from "../src/core/GUI/MapControl.js";
 import { TextEdit } from "../src/core/GUI/TextEdit.js";
 import { Window, WindowAction } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 import * as SharedGuiMa from "../src/GUIScripts/GUIMA.js";
 import { getWorldMapControl } from "../src/GUIScripts/GUIMACommon.js";
 import * as PstGuiMa from "../src/GUIScripts/pst/GUIMA.js";

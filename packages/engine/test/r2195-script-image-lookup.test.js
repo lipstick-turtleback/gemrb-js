@@ -34,7 +34,7 @@ test("a booted PST:EE paints its load screens and rolls its scrolls", {
 		logger: quiet,
 	});
 	try {
-		// LSB-1: the scripts pass `svc.gs` (pst/LoadScreen.js:98, Start2.js:61, StartOpt.js:35,
+		// LSB-1: the scripts pass `svc.gs` (pst/LoadScreen.js:98, Start2.js:64, StartOpt.js:35,
 		// iwd2/LoadScreen.js:100, pst/GUIMA.js:224), so that bag needs the ImageMgr lookup too
 		// (PythonConversions.cpp:94–107).
 		const view = {

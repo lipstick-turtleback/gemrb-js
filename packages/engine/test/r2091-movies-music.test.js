@@ -6,14 +6,14 @@
 //           the live half rather than a view pinned at byte 0.
 //  MOVIE-2  GUIScript.cpp:4216–4220 — `GemRB.PlayMovie`'s played-once gate and its `flag`.
 //  MOVIE-3  MoviePlayer.cpp:96–101 — Stop() clears the window manager's fade so an early skip
-//           leaves no black screen (the port field is `fadeColor`, WindowManager.js:110).
+//           leaves no black screen (the port field is `fadeColor`, WindowManager.js:116).
 //  M2       GUIScript.cpp:3841–3846 — `GemRB.SoftEndPL` is `MusicMgr::End()`.
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { playMovieBinding } from "../src/core/Interface.js";
 import { MoviePlayer } from "../src/core/MoviePlayer.js";
-import { Color } from "../src/core/RGBAColor.js";
 import { BufferFormat } from "../src/core/Video/Video.js";
 import { installPythonBindings } from "../src/plugins/GUIScript/GUIScript.js";
 import { GstMveDemuxStream } from "../src/plugins/MVEPlayer/gstmvedemux.js";

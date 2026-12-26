@@ -22,7 +22,7 @@ import {
 } from "@gemrb-js/engine/core/Spellbook.js";
 import { loadCommonTables, resetCommonTables } from "@gemrb-js/engine/GUIScripts/CommonTables.js";
 import { getPriestSpellTable, setupSpellLevels } from "@gemrb-js/engine/GUIScripts/Spellbook.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /**
  * A 2DA stand-in: `rows` maps a row name (the character level, as a string) to its spell-level

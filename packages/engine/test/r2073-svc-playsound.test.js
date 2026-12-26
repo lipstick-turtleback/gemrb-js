@@ -43,7 +43,7 @@ test("SOUND-1: an int is the defsound arm — PlayDefaultSound(index, GUI) (:374
 	skip,
 }, async () => {
 	const { getAudioPlayback } = await import("../src/core/Interface.js");
-	const { SFXChannel } = await import("../src/core/Audio/AudioSettings.js");
+	const { SFXChannel } = await import("@gemrb-js/formats/core/Audio/AudioSettings.js");
 	const eng = await bootEngineWithData();
 	const playback = getAudioPlayback();
 	assert.ok(playback, "a boot installs the audio playback");

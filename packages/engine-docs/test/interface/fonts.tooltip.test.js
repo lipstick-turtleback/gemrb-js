@@ -7,8 +7,6 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { Font } from "@gemrb-js/engine/core/GUI/TextSystem/Font.js";
 import {
 	createTooltip,
 	getFont,
@@ -16,6 +14,7 @@ import {
 	setFontConfigResRefs,
 	setTooltipFontResRef,
 } from "@gemrb-js/engine/core/Interface.js";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
 
 /** A tagged Font, so identity survives the map lookup. */
 function taggedFont(id) {

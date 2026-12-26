@@ -9,10 +9,10 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
-import { Point, Region, Size } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
 import { Video } from "../src/core/Video/Video.js";
 
 /** A glyph sheet: opaque RGBA block, frame at the origin (Font.js glyphSprite). */

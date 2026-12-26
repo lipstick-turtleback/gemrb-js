@@ -3,15 +3,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { displaySkills } from "../src/GUIScripts/iwd2/GUIREC.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /* ---------------------------------------------------------------- fixtures */

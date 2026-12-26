@@ -57,7 +57,7 @@ function target({ dead = false } = {}) {
 		pcf.push([stat, old, value]);
 	};
 	a.newStat = (stat, mod, mode) => {
-		// MOD_TYPE.BITOR is 9 (Actor.js:423); any other mode here is a different law
+		// MOD_TYPE.BITOR is 9 (Actor.js:427); any other mode here is a different law
 		if (mode !== 9) throw new Error(`unexpected MOD_TYPE ${mode}`);
 		a.setStat(stat, a.Modified[stat] | mod);
 	};

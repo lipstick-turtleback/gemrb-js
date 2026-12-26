@@ -52,8 +52,8 @@
 // (fft.cpp:99–100), which bounds both the tables (17 entries, at most 2^15
 // floats each) and the recursion depth of split_radix_permutation (≤ nbits ≤ 16).
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { FFTContext } from "./dsputil.js";
 import { av_freep, av_malloc } from "./mem.js";
 

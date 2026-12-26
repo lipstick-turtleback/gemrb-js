@@ -10,8 +10,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { TextContainer, TextSpan } from "../src/core/GUI/TextSystem/TextContainer.js";
-import { Region } from "../src/core/Region.js";
 
 const mk = (spans) => {
 	const tc = new TextContainer(new Region(0, 0, 200, 100), null);

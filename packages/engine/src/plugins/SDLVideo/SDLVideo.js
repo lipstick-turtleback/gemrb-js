@@ -21,8 +21,14 @@
 // (SDL20Video.cpp:777–860) plus ProcessAxisMotion (SDLVideo.cpp:274–342), called
 // from pollEvents when SDL_NumJoysticks() > 0 (:45–47).
 
-import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
-import { plotCircle, plotEllipse } from "../../core/Geometry.js";
+import { GEM_ERROR, GEM_OK } from "@gemrb-js/formats/core/errors.js";
+import { plotCircle, plotEllipse } from "@gemrb-js/formats/core/Geometry.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { decodeRLEData } from "@gemrb-js/formats/core/Video/RLE.js";
 import { EventMgr, GEM_KEY, gemFunctionX } from "../../core/GUI/EventMgr.js";
 import {
 	disableGameControl,
@@ -32,12 +38,6 @@ import {
 	isFreezed,
 	playingMovie,
 } from "../../core/Interface.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Point, Region } from "../../core/Region.js";
-import { Color, ColorBlack } from "../../core/RGBAColor.js";
-import { BlitFlags } from "../../core/Sprite2D.js";
-import { decodeRLEData } from "../../core/Video/RLE.js";
 import { BufferFormat, Video } from "../../core/Video/Video.js";
 import { GamepadControl } from "./GamepadControl.js";
 import { SDL, setSDL } from "./SDL.js";

@@ -7,10 +7,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { GameControl, TargetMode } from "@gemrb-js/engine/core/GUI/GameControl.js";
-import { Point } from "@gemrb-js/engine/core/Region.js";
 import { PATH_MAP_FLAGS } from "@gemrb-js/engine/core/Searchmap.js";
 import { IE_CURSOR } from "@gemrb-js/engine/includes/ie_cursors.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const GRAY = IE_CURSOR.IE_CURSOR_GRAY;
 

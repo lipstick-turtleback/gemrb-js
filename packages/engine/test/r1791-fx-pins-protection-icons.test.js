@@ -12,7 +12,7 @@ import {
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	Actor,
 	buildFxOpcodes,

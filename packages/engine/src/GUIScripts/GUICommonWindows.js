@@ -16,15 +16,15 @@
 //   updatePortraitWindow, closeContainerWindow, getPartySize, getView
 //   executeString, getSingleSelection
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { WindowAction, WindowFlags } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
 import { getGuiScriptEngine } from "../core/Interface.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { IE } from "../includes/ie_stats.js";
 import { setActionLevel, updateActionsWindow } from "./ActionsWindow.js";
 import { updateClock } from "./Clock.js";
 import { getCommonTables } from "./CommonTables.js";

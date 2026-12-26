@@ -20,14 +20,6 @@
 // The MATCH_* macros become predicate helpers. DelayType/IsRemovable/NeedPrepare/
 // IsEquipped take ieWord upstream; only IsLive/TriggeredEffect truncate to ieByte.
 
-import { DAMAGE } from "../includes/damages.js";
-import { Feat } from "../includes/ie_feats.js";
-import { GA, IE } from "../includes/ie_stats.js";
-import { OpcodeParams } from "../includes/opcode_params.js";
-import { OV } from "../includes/overlays.js";
-import { HCStrings } from "../includes/strrefs.js";
-import { eaRelation, withinRange } from "./Core.js";
-import { GUIColors } from "./DisplayMessage.js";
 import {
 	createEffect,
 	Effect,
@@ -35,19 +27,27 @@ import {
 	FX_RESIST,
 	FX_TARGET,
 	MAX_TIMING_MODE,
-} from "./Effect.js";
-import { setEffectQueueFactory } from "./EffectQueueFactory.js";
+} from "@gemrb-js/formats/core/Effect.js";
+import { setEffectQueueFactory } from "@gemrb-js/formats/core/EffectQueueFactory.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { DiffMode, ieStrRef, resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log, error as logError } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { DAMAGE } from "../includes/damages.js";
+import { Feat } from "../includes/ie_feats.js";
+import { OpcodeParams } from "../includes/opcode_params.js";
+import { OV } from "../includes/overlays.js";
+import { HCStrings } from "../includes/strrefs.js";
+import { eaRelation, withinRange } from "./Core.js";
+import { GUIColors } from "./DisplayMessage.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { idAllegiance } from "./GameScript/StatTriggerLinks.js";
-import { GFFlags } from "./globals.js";
 import { getTokenDictionary } from "./Interface.js"; // core->GetTokenDictionary (Interface.cpp:2016–2019)
-import { DiffMode, ieStrRef, resRefEquals } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log, error as logError } from "./Logging/Logging.js";
-import { Point } from "./Region.js";
 import { DamageFlags, MOD_TYPE } from "./Scriptable/Actor.js";
 import { memoSvc } from "./ServiceCache.js";
-import { STRING_FLAGS } from "./StringMgr.js";
 
 // Unported-opcode reports are tracked per queue instance (`_unportedOpcodes`, see
 // applyEffect). A module-level Set survived engine rebuilds, so a second boot's first

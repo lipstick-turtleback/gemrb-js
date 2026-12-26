@@ -22,7 +22,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GlobalTimer } from "@gemrb-js/engine/core/GlobalTimer.js";
-import { Region } from "@gemrb-js/engine/core/Region.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { SDL_SetRenderDrawColor } from "@gemrb-js/sdl";
 
 /** The engine's own fade state; every call below supplies the step count explicitly. */

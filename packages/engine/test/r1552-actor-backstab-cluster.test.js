@@ -6,8 +6,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { FT } from "../src/core/DisplayMessage.js";
-import { GFFlags } from "../src/core/globals.js";
 import { Feat } from "../src/includes/ie_feats.js";
 import { OpcodeParams } from "../src/includes/opcode_params.js";
 import { Actor, IE } from "../src/index.js";

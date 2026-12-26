@@ -17,7 +17,7 @@ import {
 	CRE_EFFECT_V1_SIZE,
 	CRE_EFFECT_V2_SIZE,
 	decodeCreEffect,
-} from "@gemrb-js/engine/plugins/EFFImporter/EFFImporter.js";
+} from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
 
 /** A V1 entry: opcode word, target/power bytes, parameters, then the 8-byte resref. */
 function v1() {

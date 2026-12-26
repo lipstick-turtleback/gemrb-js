@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import {
 	Actor,
 	AreaMap,
@@ -19,7 +20,6 @@ import {
 	setBits,
 	Table,
 } from "../src/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const tiles = ({ info = [], containers = [], doors = [] } = {}) => ({
 	getInfoPoints: () => info,

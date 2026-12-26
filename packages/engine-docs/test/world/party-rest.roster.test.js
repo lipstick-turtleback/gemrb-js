@@ -6,8 +6,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Game } from "@gemrb-js/engine/core/Game.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { runRestScripts } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const PDIALOG = new Table(
 	"2DA V1.0\n*\nDREAM_SCRIPT_FILE 25DREAM_SCRIPT_FILE\n" +

@@ -1,17 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { getPlatformFilesystem, setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { getResourceDirectory } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
-import { getPlatformFilesystem, setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { openSoundWindow } from "../src/GUIScripts/GUIRECCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
-import { SClassID } from "../src/includes/SClassID.js";
 import { textAreaListResources } from "../src/plugins/GUIScript/GUIScript.js";
 
 const SOUND_FILES = ["female4A.wav", "male005A.wav", "male01A.wav"];

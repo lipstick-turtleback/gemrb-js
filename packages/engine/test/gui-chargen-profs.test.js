@@ -2,8 +2,17 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { FX_DURATION } from "../src/core/Effect.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_MB } from "../src/core/GUI/EventMgr.js";
@@ -13,14 +22,6 @@ import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { setTimerClock, updateTimers } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Point, Region } from "../src/core/Region.js";
 import { Table } from "../src/core/Table.js";
 import {
 	getCommonTables,
@@ -28,7 +29,6 @@ import {
 	resetCommonTables,
 } from "../src/GUIScripts/CommonTables.js";
 import { openProfsWindow } from "../src/GUIScripts/GUICG9.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 let captureSink = null;
 addLogWriter({

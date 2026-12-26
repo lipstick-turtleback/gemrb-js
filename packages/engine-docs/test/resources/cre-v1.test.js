@@ -288,9 +288,9 @@ test("the BG2 demo's 3155 CREs: every record parses and only three lose a padded
 	skip: process.env.GRB_TEST_DATA !== "1" ? "set GRB_TEST_DATA=1 for the classic BG2 demo" : false,
 }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
-	const { openBifArchive } = await import("@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js");
+	const { openBifArchive } = await import("@gemrb-js/formats/plugins/BIFImporter/BIFImporter.js");
 	const { parseChitinKey, splitLocator } = await import(
-		"@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js"
+		"@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js"
 	);
 	const { fileURLToPath } = await import("node:url");
 	const fs = new NodeFilesystem(gameFolder("bg2-demo/game/"));

@@ -5,9 +5,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { buildTlk, memoryRandomAccess } from "@gemrb-js/formats/testing/fixtures";
 import { createTlkStringCache } from "../src/boot.js";
-import { buildTlk, memoryRandomAccess } from "./helpers/fixtures.js";
 
 test("the TLK memo evicts past its limit and re-reads the evicted strref", () => {
 	const bytes = buildTlk({

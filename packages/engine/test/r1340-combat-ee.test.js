@@ -9,13 +9,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView } from "@gemrb-js/engine";
+import { seedInstance } from "@gemrb-js/formats/core/RNG.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { FT } from "../src/core/DisplayMessage.js";
 import { getDictionary, setFeedbackLevel, setUpdateScripts } from "../src/core/Interface.js";
-import { seedInstance } from "../src/core/RNG.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against the BG2:EE disc";

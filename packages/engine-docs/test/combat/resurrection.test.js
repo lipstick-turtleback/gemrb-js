@@ -7,8 +7,8 @@ import { FX_RESULT, IF } from "@gemrb-js/engine";
 import { EFFECT_FLAGS } from "@gemrb-js/engine/core/EffectQueue.js";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /** The stat bag and seams Actor::Resurrect touches; nothing else is needed. */
 function corpse({ dead = true, morale = true } = {}) {

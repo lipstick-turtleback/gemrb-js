@@ -13,11 +13,11 @@
 // intentionally not ported: this compat layer targets SDL2, where SDLSurfaceSprite2D
 // reads the surface through the PixelFormat this returns.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Palette } from "../../core/Palette.js";
-import { Color } from "../../core/RGBAColor.js";
-import { PixelFormat } from "../../core/Video/Pixels.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { SDL } from "./SDL.js";
 
 /** PixelFormatForSurface (SDLPixelIterator.h:14–37). */

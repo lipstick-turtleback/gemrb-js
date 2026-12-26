@@ -3,10 +3,11 @@
 // readable colour of labels that set none (LABEL-BG-1).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { setLabelFeatureProvider } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
-import { GFFlags } from "../src/core/globals.js";
-import { Point, Region } from "../src/core/Region.js";
 import { getACStyleBonus } from "../src/GUIScripts/GUICommon.js";
 import {
 	addInventoryStatsPicture,
@@ -18,7 +19,6 @@ import {
 	statHints,
 	updateStatDetails,
 } from "../src/GUIScripts/StatDetails.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { Table } from "../src/index.js";
 
 const style = new Table("2DA V1.0\n0\n AC_BASE AC_MISSILE\nSINGLEWEAPON-2 -2 0\n");

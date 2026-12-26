@@ -39,7 +39,7 @@ test("r1353 EE: real store opens, buy charges gold by the markup law and lands t
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression: nodeCompression,

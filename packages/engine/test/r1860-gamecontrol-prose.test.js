@@ -6,11 +6,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import * as geometry from "../src/core/Geometry.js";
-import { Point } from "../src/core/Geometry.js";
+import * as geometry from "@gemrb-js/formats/core/Geometry.js";
+import { Point } from "@gemrb-js/formats/core/Geometry.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { GameControl, TargetMode } from "../src/core/GUI/GameControl.js";
-import { GFFlags } from "../src/core/globals.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /**
  * A `this` for TryToTalk: the service bag it reaches for, plus a recorder for the three side effects

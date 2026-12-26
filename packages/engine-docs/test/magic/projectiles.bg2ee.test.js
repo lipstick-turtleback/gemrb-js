@@ -9,7 +9,7 @@ import {
 	importSpell,
 	parseSpl,
 	SPL_EXT_HEADER_SIZE,
-} from "@gemrb-js/engine/plugins/SPLImporter/SPLImporter.js";
+} from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 test("stock BG2:EE: every ext header's projectile index is raw-1, and raw 0/1 both give 0 (§2)", {

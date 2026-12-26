@@ -7,9 +7,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game, RestChecks } from "@gemrb-js/engine/core/Game.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { HCStrings } from "@gemrb-js/engine/includes/strrefs.js";
 import { AREA_TYPE } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /**
  * One living PC on a map whose encounter reader answers `left` (hours still unslept).

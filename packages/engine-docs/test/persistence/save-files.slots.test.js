@@ -10,21 +10,21 @@
 // rather than against a literal repeated in this file.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GEM_ERROR, GEM_OK } from "@gemrb-js/engine/core/errors.js";
-import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
+import { isSaveGameSlot, SaveGameIterator } from "@gemrb-js/engine/core/SaveGameIterator.js";
+import { Table } from "@gemrb-js/engine/core/Table.js";
+import { UNHARDCODED_BG2 } from "@gemrb-js/engine/data/unhardcoded/bg2.js";
+import { GEM_ERROR, GEM_OK } from "@gemrb-js/formats/core/errors.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "@gemrb-js/engine/core/Logging/Logging.js";
-import { MemoryFilesystem } from "@gemrb-js/engine/core/Resources/memory-fs.js";
-import { isSaveGameSlot, SaveGameIterator } from "@gemrb-js/engine/core/SaveGameIterator.js";
-import { FileStream } from "@gemrb-js/engine/core/Streams/FileStream.js";
-import { setPlatformFilesystem } from "@gemrb-js/engine/core/System/VFS.js";
-import { Table } from "@gemrb-js/engine/core/Table.js";
-import { UNHARDCODED_BG2 } from "@gemrb-js/engine/data/unhardcoded/bg2.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { FileStream } from "@gemrb-js/formats/core/Streams/FileStream.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 
 /** Run fn with a throwaway log writer attached; returns the rendered lines. */
 function captureLogs(fn) {

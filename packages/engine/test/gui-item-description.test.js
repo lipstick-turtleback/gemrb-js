@@ -2,8 +2,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { BitOp } from "../src/core/globals.js";
 import {
 	closeCurrentStore,
 	EventFlags,
@@ -28,7 +29,6 @@ import {
 	openItemInfoWindow,
 } from "../src/GUIScripts/InventoryCommon.js";
 import { cannotLearnSlotSpell, hasSpell, learnFromScroll } from "../src/GUIScripts/Spellbook.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const LEARN_OPCODE = 147;
 

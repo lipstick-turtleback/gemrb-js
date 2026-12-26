@@ -29,7 +29,7 @@ The port keeps all of this. Engine call sites use the upstream form unchanged:
 
 ## The LogEvent shape
 
-`packages/engine/src/core/Logging/MainLogger.js` (`createLogger`) produces:
+`packages/formats/src/core/Logging/MainLogger.js` (`createLogger`) produces:
 
 | field       | meaning                                                                         |
 | ----------- | ------------------------------------------------------------------------------- |
@@ -219,7 +219,7 @@ proof that nothing is swallowed:
 
 The refusal gate is branch-level only where the branch has braces: for a braceless
 `if (x) return GEM_ERROR;` the innermost block is the function body, so a log in any
-sibling branch satisfies it (`scripts/check-refusal-logs.mjs:86–95` finds the block,
+sibling branch satisfies it (`scripts/check-refusal-logs.mjs:87–96` finds the block,
 `:104–127` decides). Read its verdict as "this refusal is not silent", never as "every
 branch reports". `logging.gates.test.js` pins the law above: the marker's spelling, the
 three ways a catch body reports (a `Log(` call, a `throw`, the marker — a value return, or

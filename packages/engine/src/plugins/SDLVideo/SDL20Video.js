@@ -29,15 +29,15 @@
 // - blitVideoBufferScaled is a host-requested seam (decisions.md r1102): the same
 //   BlitSpriteNativeClipped with a scaled destination rect.
 
-import { GEM_ERROR, GEM_OK } from "../../core/errors.js";
+import { GEM_ERROR, GEM_OK } from "@gemrb-js/formats/core/errors.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { EventMgr, FINGER_MAX, fingerState, GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { getMouseScrollSpeed } from "../../core/Interface.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Point, Region, Size } from "../../core/Region.js";
-import { Color } from "../../core/RGBAColor.js";
-import { BlitFlags } from "../../core/Sprite2D.js";
-import { PixelFormat } from "../../core/Video/Pixels.js";
 import { BufferFormat, NO_TINT, VideoBuffer } from "../../core/Video/Video.js";
 import { DPadSoftKeyboard } from "./DPadSoftKeyboard.js";
 import { SDL } from "./SDL.js";

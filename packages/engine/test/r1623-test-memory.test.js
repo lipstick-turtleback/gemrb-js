@@ -3,11 +3,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deflateSync } from "node:zlib";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { CacheFileStream, cacheDirectory } from "@gemrb-js/formats/core/Streams/FileCache.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { bootEngine } from "../src/boot.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
-import { CacheFileStream, cacheDirectory } from "../src/core/Streams/FileCache.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 

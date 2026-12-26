@@ -1,7 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/GUISTORE.py — BG2 shopping, stealing and inventory-opened containers.
 
-import { AnimationFlags } from "../core/Animation.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import {
+	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_MIDDLE,
+	IE_FONT_ALIGN_RIGHT,
+	IE_FONT_ALIGN_TOP,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import {
@@ -11,26 +25,12 @@ import {
 } from "../core/GUI/GUIScriptInterface.js";
 import { TextAreaFlags } from "../core/GUI/TextArea.js";
 import { TextEdit, TextEditFlags } from "../core/GUI/TextEdit.js";
-import {
-	IE_FONT_ALIGN_BOTTOM,
-	IE_FONT_ALIGN_CENTER,
-	IE_FONT_ALIGN_LEFT,
-	IE_FONT_ALIGN_MIDDLE,
-	IE_FONT_ALIGN_RIGHT,
-	IE_FONT_ALIGN_TOP,
-} from "../core/GUI/TextSystem/Font.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowAction, WindowFlags, WindowPosition } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
 import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
-import { Color } from "../core/RGBAColor.js";
 import { StoreActionFlags as F, StoreType } from "../core/Store.js";
 import { ITEM_BAG, ITEM_PC, ITEM_STORE } from "../core/StoreSession.js";
 import { DS } from "../includes/defsounds.js";
-import { IE } from "../includes/ie_stats.js";
 import {
 	closeRighthandStore as bindingsCloseRighthandStore,
 	getRighthandStore as bindingsGetRighthandStore,
@@ -2511,7 +2511,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 		}
 		const restTable = svcInner.gameData?.loadTable?.("restheal", true) ?? null;
 		const healFor = restTable?.queryFieldSigned(index, 0) ?? 0; // GUISTORE.py:1940–1941
-		// GemRB.RestParty (GUIScript.js:4387, GUIScript.cpp:11597–11635) — the binding's own
+		// GemRB.RestParty (GUIScript.js:4391, GUIScript.cpp:11597–11635) — the binding's own
 		// name is capitalised, like GetRumour below: the GUIScript service object carries the
 		// Python binding names, not the boot facade's camelCase seams (r2208).
 		if (!svcInner.RestParty) {

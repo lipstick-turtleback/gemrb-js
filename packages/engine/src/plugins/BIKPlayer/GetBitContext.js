@@ -49,8 +49,8 @@
 //     little-endian reader (`getData`), which is what the non-ARM branch does on
 //     the little-endian hosts GemRB targets.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Tree } from "./common.js";
 
 /** INIT_VLC_LE (GetBitContext.h:11) — read codes least-significant-bit first. */

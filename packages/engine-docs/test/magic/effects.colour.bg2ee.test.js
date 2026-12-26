@@ -15,9 +15,9 @@
 //   packages/engine-docs/test/magic/effects.colour.bg2ee.test.js
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
-import { parseItm } from "@gemrb-js/engine/plugins/ITMImporter/ITMImporter.js";
-import { parseSpl } from "@gemrb-js/engine/plugins/SPLImporter/SPLImporter.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parseItm } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
+import { parseSpl } from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 const WANT = new Set([141, 296, 9, 8, 50]);

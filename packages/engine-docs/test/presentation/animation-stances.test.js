@@ -20,8 +20,8 @@ import {
 	MAX_ORIENT,
 	Orient,
 	reflectOrientation,
-} from "@gemrb-js/engine/core/Orientation.js";
-import { Point } from "@gemrb-js/engine/core/Region.js";
+} from "@gemrb-js/formats/core/Orientation.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 
 test("stance ids are CharAnimations.h:31–50 verbatim, and MAX_ANIMS counts them (CharAnimations.h:29)", () => {
 	// The literal oracle table; a renumbering anywhere fails here.

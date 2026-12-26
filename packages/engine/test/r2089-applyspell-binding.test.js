@@ -17,7 +17,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { addLogWriter } from "../src/core/Logging/Logging.js";
+import { addLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { installPythonBindings } from "../src/plugins/GUIScript/GUIScript.js";
 
 const sink = [];

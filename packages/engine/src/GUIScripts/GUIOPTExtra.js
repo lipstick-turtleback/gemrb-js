@@ -32,16 +32,16 @@
 //  - `print` becomes `Log` (rule 12), so an unimplemented inimeta control type
 //    names itself instead of vanishing.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Point, Region } from "../core/Region.js";
-import { Color } from "../core/RGBAColor.js";
 import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
 import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import {

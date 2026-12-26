@@ -3,7 +3,10 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setAnimationFreezeProbe } from "../src/core/Animation.js";
+import { setAnimationFreezeProbe } from "@gemrb-js/formats/core/Animation.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import {
 	ANI_PRI_BACKGROUND,
 	AreaAnimation,
@@ -11,9 +14,6 @@ import {
 } from "../src/core/AreaAnimation.js";
 import { AreaFilms } from "../src/core/AreaFilm.js";
 import { AnimationObjectType, AreaMap as GameMap, selectObject } from "../src/core/Map.js";
-import { Region } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 
 setAnimationFreezeProbe(() => false); // the engine starts paused
 

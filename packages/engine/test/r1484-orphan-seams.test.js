@@ -18,11 +18,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DebugMode, getDebugModes, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ScriptableType } from "../src/core/Core.js";
-import { DebugMode, getDebugModes, setDebugMode } from "../src/core/Debug.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
-import { BitOp } from "../src/core/globals.js";
 import { CF, IniSpawn, SpawnEntry } from "../src/core/IniSpawn.js";
 import { getNextScript, setNextScript } from "../src/core/Interface.js";
 

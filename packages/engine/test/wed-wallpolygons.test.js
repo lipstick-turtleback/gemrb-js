@@ -4,11 +4,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { WallPolygon, WF } from "@gemrb-js/formats/core/Polygon.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { wallPolygonFromRecord } from "@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-
-import { WallPolygon, WF } from "../src/core/Polygon.js";
-import { Point } from "../src/core/Region.js";
-import { wallPolygonFromRecord } from "../src/plugins/WEDImporter/WEDImporter.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
@@ -66,7 +65,9 @@ test("WED hover polygons promote their baseline and PST enables animation covera
 
 test("buildWallPolygons: AR0602 yields wall polygons with baselines", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { buildWallPolygons } = await import("../src/plugins/WEDImporter/WEDImporter.js");
+	const { buildWallPolygons } = await import(
+		"@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js"
+	);
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const game = gameFolder("bg2-demo/game/");
@@ -85,8 +86,8 @@ test("buildWallPolygons: AR0602 yields wall polygons with baselines", { skip }, 
 		logger: quiet,
 		getMilliseconds: () => 0,
 	});
-	const { parseWed } = await import("../src/plugins/WEDImporter/WEDImporter.js");
-	const { extToType } = await import("../src/core/Resources/resource-types.js");
+	const { parseWed } = await import("@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js");
+	const { extToType } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
 	const bytes = await eng.scheduler.getBytes("AR0602", extToType("wed"));
 	const wed = await parseWed({ name: "AR0602", bytes }, { compression: nodeCompression });
 	const walls = buildWallPolygons(wed);

@@ -11,13 +11,13 @@
 // re-enables it (`ClickedMale`/`ClickedFemale`, Gender.py:60–68); the text pair's press
 // handlers are the same two functions, so both halves enable it equally.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { WindowPosition } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { IE } from "../../includes/ie_stats.js";
 import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin } from "./CharOverview.js";
 

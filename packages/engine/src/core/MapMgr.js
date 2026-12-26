@@ -12,7 +12,7 @@
 // Abstract loader for Map objects (the ARE importer fulfills it). The
 // day_or_night flag selects the area's day/night tileset variant.
 
-import { ImporterBase } from "./ResourceMgr.js";
+import { ImporterBase } from "@gemrb-js/formats/core/ResourceMgr.js";
 
 /** MapMgr (MapMgr.h:25–32). */
 export class MapMgr extends ImporterBase {

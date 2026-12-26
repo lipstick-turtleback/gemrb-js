@@ -16,6 +16,13 @@ import {
 	ScriptRuntime,
 	TYPE_BY_EXT,
 } from "@gemrb-js/engine";
+import { Item } from "@gemrb-js/formats/core/Item.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { IE_SPL, SPL_FLAGS, SPLExtHeader, Spell } from "@gemrb-js/formats/core/Spell.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { importItem } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
+import { buildTlk, memoryRandomAccess } from "@gemrb-js/formats/testing/fixtures";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	bootEngine,
@@ -47,15 +54,10 @@ import {
 	setWindowManager,
 	updateTimers,
 } from "../src/core/Interface.js";
-import { Item } from "../src/core/Item.js";
 import { AreaMap } from "../src/core/Map.js";
-import { Region } from "../src/core/Region.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
-import { IE_SPL, SPL_FLAGS, SPLExtHeader, Spell } from "../src/core/Spell.js";
 import { TileMap } from "../src/core/TileMap.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import { serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
@@ -66,8 +68,6 @@ import {
 	parseGam,
 	serializeGam,
 } from "../src/plugins/GAMImporter/GAMImporter.js";
-import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
-import { buildTlk, memoryRandomAccess } from "./helpers/fixtures.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 

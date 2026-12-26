@@ -4,15 +4,16 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getCombatDetailsReport } from "../src/core/CombatDetails.js";
-import { Item } from "../src/core/Item.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { Item } from "@gemrb-js/formats/core/Item.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { getCombatDetailsReport } from "../src/core/CombatDetails.js";
 import {
 	cascadeToHit,
 	displayWeapons,
@@ -21,7 +22,6 @@ import {
 	weaponOfHand,
 } from "../src/GUIScripts/iwd2/GUIREC.js";
 import { FEAT } from "../src/includes/ie_feats.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { EXTRASETTINGS, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /** Collect the engine's log lines while `fn` runs (rule 12: refusals must be visible). */

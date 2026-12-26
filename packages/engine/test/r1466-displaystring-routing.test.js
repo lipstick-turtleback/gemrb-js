@@ -9,11 +9,11 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
 import { bootEngine, GUIColors, getDisplayMessage, viewAddAlias } from "@gemrb-js/engine";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { DisplayMessage, format } from "../src/core/DisplayMessage.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Color, ColorBlack } from "../src/core/RGBAColor.js";
 
 const ORANGE = new Color(0xff, 0x80, 0x00, 0xff);
 

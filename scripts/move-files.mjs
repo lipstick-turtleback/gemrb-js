@@ -4,7 +4,8 @@
 //
 //   node scripts/move-files.mjs <from> <to> [<from> <to> …] [--dry]
 //
-// An import from another package becomes one by name (`@gemrb-js/sdl/webgl`) when that package exports the file.
+// An import from another package becomes one by name (`@gemrb-js/sdl/webgl`) when that package exports the file, and an
+// import by name follows its file to another package.
 // The history (HISTORY) keeps its words; only its links follow, since a link must lead somewhere.
 // What it cannot do is printed at the end: paths that a moved file puts together itself.
 
@@ -12,7 +13,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import { packageOf, readProjects } from "@gemrb-js/test-kit/projects";
+import { fileOfName, packageOf, readProjects } from "@gemrb-js/test-kit/projects";
 
 const HISTORY = /^docs\/engine\/(archive\/|decisions\.md|found-issues-archive\.md)/;
 const TEXT = /\.(?:m?js|jsx|md|json|html|css|webmanifest)$|(?:^|\/)\.[a-z]+ignore$/;
@@ -51,9 +52,10 @@ export function relativeFrom(file, target) {
  * @param {string} text
  * @param {string} file where it was
  * @param {{ moves: Map<string, string>, folders: [string, string][],
- *   byName?: (target: string, file: string) => string|null }} plan `byName`: how another package imports a file
+ *   byName?: (target: string, file: string) => string|null, named?: (name: string) => string|null }} plan
+ *   `byName`: how another package imports a file; `named`: the file behind such a name
  */
-export function rewrite(text, file, { moves, folders, byName = () => null }) {
+export function rewrite(text, file, { moves, folders, byName = () => null, named = () => null }) {
 	const now = follow(file, moves, []);
 	const moved = now !== file;
 	/** A relative path in the old file, as the new one has to write it; null when nothing changes. */
@@ -69,6 +71,14 @@ export function rewrite(text, file, { moves, folders, byName = () => null }) {
 	};
 	let out = text;
 	if (CODE.test(file)) {
+		out = out.replace(
+			/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])(@[\w-]+\/[^"']+)\2/g,
+			(whole, lead, quote, name) => {
+				const target = moves.get(named(name) ?? "");
+				if (!target) return whole;
+				return `${lead}${quote}${byName(target, now) ?? relativeFrom(now, target)}${quote}`;
+			},
+		);
 		out = out.replace(
 			/(\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)(["'])(\.\.?\/[^"']*)\2/g,
 			(whole, lead, quote, path) => {
@@ -146,7 +156,12 @@ function main(argv) {
 		if (existsSync(to) && !moves.has(to)) throw new Error(`move-files: '${to}' is there already`);
 	const folders = pairs.filter(([from]) => !moves.has(from));
 	const projects = readProjects(process.cwd());
-	const plan = { moves, folders, byName: (target, file) => exportName(projects, target, file) };
+	const plan = {
+		moves,
+		folders,
+		byName: (target, file) => exportName(projects, target, file),
+		named: (name) => fileOfName(projects, name),
+	};
 	const changed = [];
 	const hand = [];
 	for (const file of tracked) {

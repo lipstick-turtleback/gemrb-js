@@ -8,7 +8,7 @@
 // fails here; the installed BOLT.BAM pin lives in the BG2:EE census beside this file.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseBamSync } from "@gemrb-js/engine/plugins/BAMImporter/BAMImporter.js";
+import { parseBamSync } from "@gemrb-js/formats/plugins/BAMImporter/BAMImporter.js";
 
 /** Absolute-position writer; widths are explicit at every call site. */
 class Bytes {

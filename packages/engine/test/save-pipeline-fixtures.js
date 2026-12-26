@@ -157,7 +157,7 @@ export function testTimedInventoryRoundTrip({ edition, data, flag, ee }) {
 		);
 		assert.equal(engine.saveGame("Timed items"), 0);
 
-		const { parseSav } = await import("../src/plugins/SAVImporter/SAVImporter.js");
+		const { parseSav } = await import("@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js");
 		if (ee) {
 			const bytes = readFileSync(join(root, "save", "000000007-Timed items", "baldur.sav"));
 			assert.ok(parseSav({ bytes }).has("worldm25.wmp"));

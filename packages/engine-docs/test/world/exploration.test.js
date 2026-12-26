@@ -12,7 +12,7 @@ import {
 	SEARCHMAP_TILE_HEIGHT,
 	SEARCHMAP_TILE_WIDTH,
 	SearchmapPoint,
-} from "@gemrb-js/engine/core/Region.js";
+} from "@gemrb-js/formats/core/Region.js";
 
 test("the navmap cell is 16×12 px with a 20 px diagonal (Region.h:88–90)", () => {
 	assert.equal(SEARCHMAP_TILE_WIDTH, 16);

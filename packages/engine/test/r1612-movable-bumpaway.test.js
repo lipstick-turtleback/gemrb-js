@@ -10,8 +10,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, SearchmapPoint, Size } from "@gemrb-js/formats/core/Region.js";
 import { ScriptableType } from "../src/core/Core.js";
-import { Point, SearchmapPoint, Size } from "../src/core/Region.js";
 import { Movable } from "../src/core/Scriptable/Movable.js";
 import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
 

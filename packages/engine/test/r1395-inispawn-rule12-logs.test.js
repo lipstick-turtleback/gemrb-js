@@ -7,15 +7,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CritterEntry, IniSpawn, parsePointDef } from "../src/core/IniSpawn.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
+import { CritterEntry, IniSpawn, parsePointDef } from "../src/core/IniSpawn.js";
 
 function capture(fn) {
 	const lines = [];

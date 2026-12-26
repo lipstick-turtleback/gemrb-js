@@ -12,11 +12,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY, GEM_MOD, setModState } from "../src/core/GUI/EventMgr.js";
 import { GameControl } from "../src/core/GUI/GameControl.js";
-import { Point, Region } from "../src/core/Region.js";
 import { bindRevealDetails } from "../src/GUIScripts/PortraitWindow.js";
 
 const CONTAINERS = 0x02; // GameControl.h DEBUG_SHOW_CONTAINERS

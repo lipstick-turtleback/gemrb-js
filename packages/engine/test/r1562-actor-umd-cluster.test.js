@@ -10,8 +10,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
 import { FT, GUIColors } from "../src/core/DisplayMessage.js";
-import { ieStrRef } from "../src/core/ie_types.js";
 import { DAMAGE } from "../src/includes/damages.js";
 import { Actor, IE } from "../src/index.js";
 

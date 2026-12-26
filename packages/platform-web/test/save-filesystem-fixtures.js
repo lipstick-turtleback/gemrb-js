@@ -29,7 +29,7 @@ export function testSaveRoundTrip({ label, flag, folder, enhancedEdition }) {
 			Video,
 			WindowManager,
 		} = await import("@gemrb-js/engine");
-		const { ieStrRef } = await import("@gemrb-js/engine/core/ie_types.js");
+		const { ieStrRef } = await import("@gemrb-js/formats/core/ie_types.js");
 		const { Verbal } = await import("@gemrb-js/engine/core/Scriptable/Actor.js");
 		const { webCompression } = await import("../src/compression.js");
 		const root = gameFolder(`${folder}`);

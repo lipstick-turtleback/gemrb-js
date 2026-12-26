@@ -5,14 +5,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ControllerButton, GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { GameControl } from "../src/core/GUI/GameControl.js";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { setGetStringSeams, setGuiScriptEngine } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
 function tooltipFor(hp, maxhp, { ea = IE.EA_ENEMY, hasUninjured = true } = {}) {

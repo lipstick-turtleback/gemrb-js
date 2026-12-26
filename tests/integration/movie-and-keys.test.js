@@ -55,7 +55,7 @@ test("a running movie is what lets the key through a live cutscene (SDLVideo.cpp
 			"PlayingMovie() answers true at :135, so BlocksEvents lets the key through",
 		);
 	} finally {
-		setUpdateScripts(false); // the module default (Interface.js:2118)
+		setUpdateScripts(false); // the module default (Interface.js:2138)
 	}
 });
 

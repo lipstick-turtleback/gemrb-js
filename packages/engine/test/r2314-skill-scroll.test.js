@@ -12,6 +12,7 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
@@ -20,7 +21,6 @@ import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { getStatOverview } from "../src/GUIScripts/GUIREC.js";
 import { openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
 import { LUSKILLS_TYPE_LEVELUP, setupSkillsWindow } from "../src/GUIScripts/LUSkillsSelection.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { quiet } from "./helpers/boot-item-arena.js";
 
 for (const install of [
@@ -140,7 +140,7 @@ test("Classic IWD level-up uses the capitalized proficiency caption and omits th
 	const { loadCommonTables } = await import("../src/GUIScripts/CommonTables.js");
 	const { Window } = await import("../src/core/GUI/Window.js");
 	const { Label } = await import("../src/core/GUI/Label.js");
-	const { Region } = await import("../src/core/Region.js");
+	const { Region } = await import("@gemrb-js/formats/core/Region.js");
 	resetCommonTables();
 	t.after(resetCommonTables);
 	const tables = new Map([

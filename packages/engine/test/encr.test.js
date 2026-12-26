@@ -6,16 +6,16 @@
 
 import { strict as assert } from "node:assert";
 import test from "node:test";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { extToType } from "../src/core/Resources/resource-types.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { extToType } from "@gemrb-js/formats/core/Resources/resource-types.js";
 import {
 	decryptEncrypted,
 	decryptIfEncrypted,
 	GEM_ENCRYPTION_KEY,
 	isEncrypted,
-} from "../src/core/Streams/Encryption.js";
+} from "@gemrb-js/formats/core/Streams/Encryption.js";
 
-import { oracleBytes } from "./helpers/gemrb-oracle.js";
+import { oracleBytes } from "@gemrb-js/formats/testing/gemrb-oracle";
 import { directoryBytes } from "./helpers/override-bytes.js";
 
 test("key matches IESDP encryption.txt byte-for-byte", () => {

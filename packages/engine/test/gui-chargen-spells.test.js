@@ -10,6 +10,7 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
@@ -22,7 +23,6 @@ import {
 	IE_SPELL_TYPE_WIZARD,
 } from "../src/core/Spellbook.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 for (const [edition, install, env] of [
 	["classic", "bg2-demo/game", "GRB_TEST_DATA"],

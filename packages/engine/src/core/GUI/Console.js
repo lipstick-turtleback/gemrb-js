@@ -20,13 +20,16 @@
 //  - the destructor that saves the history is an explicit saveHistory() call
 //    from the window owner, since JS has no destructor.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { FileStream } from "@gemrb-js/formats/core/Streams/FileStream.js";
+import {
+	mbStringFromString,
+	stringFromUtf8,
+} from "@gemrb-js/formats/core/Strings/StringConversion.js";
+import { pathJoin } from "@gemrb-js/formats/core/System/VFS.js";
 import { CircularBuffer } from "../CircularBuffer.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point } from "../Region.js";
-import { FileStream } from "../Streams/FileStream.js";
-import { mbStringFromString, stringFromUtf8 } from "../Strings/StringConversion.js";
-import { pathJoin } from "../System/VFS.js";
 import { ControlAction, INVALID_VALUE } from "./Control.js";
 import { GEM_KEY, GEM_MOD, modState } from "./EventMgr.js";
 import { TextEdit } from "./TextEdit.js";
@@ -43,7 +46,7 @@ const asSizeT = (n) => n >>> 0;
 /** Console (Console.cpp) — the debug command line. */
 export class Console extends TextEdit {
 	/**
-	 * @param {import("../Region.js").Region} frame
+	 * @param {import("@gemrb-js/formats/core/Region.js").Region} frame
 	 * @param {import("./TextArea.js").TextArea|null} textArea History display area
 	 * @param {{ gamePath?: string, runFunction?: (moduleName: string, functionName: string, params: unknown[]) => { isNull?: () => boolean }|null }} [services]
 	 */

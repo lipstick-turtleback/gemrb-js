@@ -10,19 +10,19 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { initializeSearchPath } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { ResourceManager } from "../src/core/ResourceManager.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { getPlatformFilesystem, setPlatformFilesystem } from "../src/core/System/VFS.js";
-import { SClassID } from "../src/includes/SClassID.js";
-import { DirectoryImporter } from "../src/plugins/DirectoryImporter/DirectoryImporter.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { getPlatformFilesystem, setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { DirectoryImporter } from "@gemrb-js/formats/plugins/DirectoryImporter/DirectoryImporter.js";
+import { initializeSearchPath } from "../src/core/Interface.js";
 import { PROImporter } from "../src/plugins/PROImporter/PROImporter.js";
 
 /** A ResourceDesc stand-in — `exists` only needs GetExt (ResourceDesc.h). */

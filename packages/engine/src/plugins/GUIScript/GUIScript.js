@@ -13,7 +13,25 @@
 // { gameControl, hasFeature, displaymsg, applySpell, log }; the inventory entry points
 // (DragItem … SetItemIcon) also read { gameData, getGame, itemTypes, setEventFlag }.
 
-import { ANI_DEFAULT_FRAMERATE, Animation, AnimationFlags } from "../../core/Animation.js";
+import {
+	ANI_DEFAULT_FRAMERATE,
+	Animation,
+	AnimationFlags,
+} from "@gemrb-js/formats/core/Animation.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { BitOp, GFFlags, validSignedNumber } from "@gemrb-js/formats/core/globals.js";
+import { DiffMode, ieStrRef, RESREF_SIZE } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
+import { RAND, roll } from "@gemrb-js/formats/core/RNG.js";
+import { resolveSpellNameFromNumber } from "@gemrb-js/formats/core/Spell.js";
+import { EndsWithFilter } from "@gemrb-js/formats/core/System/FileFilters.js";
+import { DirectoryIterator } from "@gemrb-js/formats/core/System/VFS.js";
+import { WMPAreaEntry, WMPAreaLink, WMPDirection } from "@gemrb-js/formats/core/WorldMap.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import {
 	getPaperdollImages,
 	setupPaperdollColours,
@@ -22,7 +40,6 @@ import {
 import { getCombatDetailsReport } from "../../core/CombatDetails.js";
 import { ScriptableType, squaredPersonalDistanceScriptables } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
-import { FX_DURATION } from "../../core/Effect.js";
 import { isLive } from "../../core/EffectQueue.js";
 import {
 	GAME_TOB,
@@ -49,7 +66,6 @@ import { LabelFlags } from "../../core/GUI/Label.js";
 import { COLOR_TYPE } from "../../core/GUI/TextArea.js";
 import { ViewFlags } from "../../core/GUI/View.js";
 import { Window, WindowFlags } from "../../core/GUI/Window.js";
-import { BitOp, GFFlags, validSignedNumber } from "../../core/globals.js";
 import {
 	applyTooltipDelay,
 	canMoveItem,
@@ -83,12 +99,6 @@ import {
 	SLOT_EFFECT,
 	SLOT_ONLYINVENTORY,
 } from "../../core/Inventory.js";
-import { DiffMode, ieStrRef, RESREF_SIZE } from "../../core/ie_types.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Point, Region } from "../../core/Region.js";
-import { ColorBlack } from "../../core/RGBAColor.js";
-import { RAND, roll } from "../../core/RNG.js";
 import {
 	Actor,
 	Modal,
@@ -108,18 +118,12 @@ import {
 	TRIGGER,
 	TriggerEntry,
 } from "../../core/Scriptable/Scriptable.js";
-import { resolveSpellNameFromNumber } from "../../core/Spell.js";
 import { IE_IWD2_SPELL_INNATE, IE_SPELL_TYPE_INNATE } from "../../core/Spellbook.js";
 import { StoreActionFlags, StoreActionType, StoreType } from "../../core/Store.js";
 import { StoreSession } from "../../core/StoreSession.js";
-import { EndsWithFilter } from "../../core/System/FileFilters.js";
-import { DirectoryIterator } from "../../core/System/VFS.js";
 import { TABLE_NPOS } from "../../core/Table.js";
 import { VideoDriver } from "../../core/Video/Video.js";
-import { WMPAreaEntry, WMPAreaLink, WMPDirection } from "../../core/WorldMap.js";
 import { createView as createGuiView } from "../../GUIScripts/GUIClasses.js";
-import { GA, IE } from "../../includes/ie_stats.js";
-import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 
 /**
@@ -3316,7 +3320,7 @@ export const PY_BINDINGS = Object.freeze({
 	 * Deviation, stated: upstream leaves the old ref registered (it lives in the previous
 	 * window's group and Python objects may still hold it, GUIScript.cpp:1054–1066). The port
 	 * has no such holders, and a stale twin turns the new registration into an alias refusal
-	 * (`registerScriptableControl` -> assignScriptingRef, View.js:986–989), so the ref is
+	 * (`registerScriptableControl` -> assignScriptingRef, View.js:997–1000), so the ref is
 	 * *replaced*: one ref per view, the new id. */
 	View_AddSubview: (_gs, superView, subView, sibling = null, id = null) => {
 		if (!superView || !subView) return scriptError("View_AddSubview", "no view");

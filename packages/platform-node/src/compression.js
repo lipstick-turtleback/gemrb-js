@@ -13,7 +13,7 @@ import { deflate, deflateSync, inflate, inflateSync } from "node:zlib";
 const inflateAsync = promisify(inflate);
 const deflateAsync = promisify(deflate);
 
-/** @implements {import("@gemrb-js/engine").CompressionService} */
+/** @implements {import("@gemrb-js/formats/core/Resources/contracts.js").CompressionService} */
 export const nodeCompression = {
 	/** Synchronous inflate — GemRB's ZLibManager::Decompress is a blocking zlib call. */
 	inflateSync(bytes) {

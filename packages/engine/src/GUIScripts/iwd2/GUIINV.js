@@ -13,16 +13,16 @@
 // by `applyInventoryStance()` from `InitInventoryWindow` (the IWD2-only mount point) and the value
 // it applies is the same `"G11"`.
 
-import { AnimationFlags } from "../../core/Animation.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Size } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
 import { WindowAction } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Size } from "../../core/Region.js";
-import { IE } from "../../includes/ie_stats.js";
 import {
 	controlSetVarAssoc,
 	gameGetPartyGold,

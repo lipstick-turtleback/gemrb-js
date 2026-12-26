@@ -11,10 +11,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { WallPolygon } from "@gemrb-js/formats/core/Polygon.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { AreaMap, MapDebugFlags } from "../src/core/Map.js";
-import { WallPolygon } from "../src/core/Polygon.js";
-import { Point, Region } from "../src/core/Region.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 
 const WF_BASELINE = 1;
 const WF_COVERANIMS = 8;

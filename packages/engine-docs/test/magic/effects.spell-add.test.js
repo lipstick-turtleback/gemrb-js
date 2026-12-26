@@ -17,7 +17,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildFxOpcodes, FX_RESULT } from "@gemrb-js/engine";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
-import { IE_SPL } from "@gemrb-js/engine/core/Spell.js";
 import {
 	IE_IWD2_SPELL_INNATE,
 	IE_IWD2_SPELL_SHAPE,
@@ -28,6 +27,7 @@ import {
 	LSR_OK,
 	Spellbook,
 } from "@gemrb-js/engine/core/Spellbook.js";
+import { IE_SPL } from "@gemrb-js/formats/core/Spell.js";
 
 const LS_MEMO_LITERAL = 8; // Spellbook.h:36
 const INNATE_TYPE = 2; // IE_SPELL_TYPE_INNATE

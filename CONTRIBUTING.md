@@ -21,7 +21,7 @@ Use Node.js 26 and npm in a POSIX shell. Run commands at the repository root. Th
 npm ci
 npm run test:public
 npm run build:web
-npm run inspect -- packages/engine/test/fixtures/gemrb-demo
+npm run inspect -- packages/formats/test/fixtures/gemrb-demo
 ```
 
 The public suite runs selected tests under the same memory guard as the full suite. It explicitly disables installed-game tests. The final command should print `Resource pipeline OK.` You can also run [the browser host](docs/playing.md) without a game to check the launcher.

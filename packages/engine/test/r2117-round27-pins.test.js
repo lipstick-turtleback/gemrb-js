@@ -19,6 +19,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine, createResourceCache } from "../src/boot.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { ProtagonistMode } from "../src/core/Game.js";
@@ -26,10 +29,7 @@ import { Button } from "../src/core/GUI/Button.js";
 import { setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { Slider } from "../src/core/GUI/Slider.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { GFFlags } from "../src/core/globals.js";
 import { QuitFlags, setQuitFlag } from "../src/core/Interface.js";
-import { Point, Region } from "../src/core/Region.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { InfoPoint } from "../src/core/Scriptable/InfoPoint.js";
 import { OverHeadText } from "../src/core/Scriptable/OverHeadText.js";
 import { CREVersion, GAMVersion } from "../src/core/versions.js";
@@ -304,7 +304,7 @@ test("WT-27-1: an info point keeps a control-byte dialog and drops a high-byte o
 
 test("GO-27-1: quitting clears the roster and restores protagonistMode", async () => {
 	// Interface.cpp:2476–2496 — `game.reset()` is followed by `worldmap.reset()`, so upstream has no
-	// Game object at all after a quit. The port's seam (Interface.js:1477) had no caller, so the
+	// Game object at all after a quit. The port's seam (Interface.js:1497) had no caller, so the
 	// quitting session's roster and a `No` protagonistMode survived into the main menu.
 	const eng = await bootEngine({ filesystem: idsFixture(), logger: quietLogger });
 	const game = eng.game;

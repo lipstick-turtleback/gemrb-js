@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	getCommonTables,
 	loadCommonTables,
@@ -10,7 +11,6 @@ import {
 } from "../src/GUIScripts/CommonTables.js";
 import { displayGeneral, resetRecordTables } from "../src/GUIScripts/iwd2/GUIREC.js";
 import { LEVELS } from "../src/GUIScripts/iwd2/IDLUCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { EXTRASETTINGS, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /* ------------------------------------------------------------------ tables */

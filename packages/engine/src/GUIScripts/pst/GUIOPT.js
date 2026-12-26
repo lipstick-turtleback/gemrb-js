@@ -21,12 +21,12 @@
 // saveConfig, updateVolume, SetGamma, updateTooltipDelay, setMouseScrollSpeed, quitGame,
 // setNextScript, playMovie, version, gs, helpControl.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction } from "../../core/GUI/Window.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import {
 	controlSetColor,
 	controlSetVarAssoc,

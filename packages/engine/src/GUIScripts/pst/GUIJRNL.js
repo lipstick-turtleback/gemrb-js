@@ -28,11 +28,11 @@
 // `svc` seams: loadWindow, getString, getVar, setVar, loadTable, GetINIQuestsKey,
 // GetINIBeastsKey, GameIsBeastKnown, GetGameVar, GetJournalSize, GetJournalEntry, gs.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import {
 	buttonSetPicture,
 	controlSetVarAssoc,

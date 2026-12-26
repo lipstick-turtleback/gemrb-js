@@ -28,11 +28,13 @@
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { fileOfName, readProjects } from "@gemrb-js/test-kit/projects";
+import { insidePort, PORT_ROOTS } from "./port-roots.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 
-/** The engine tree whose modules must be exercised. */
-export const ENGINE = "packages/engine/src";
+/** The port, whose modules must be exercised. */
+export const ENGINE = PORT_ROOTS[0];
 
 /** Trees scanned for import edges and for test roots. */
 const TREES = ["packages", "apps", "scripts", "tests"];
@@ -94,9 +96,10 @@ export function walkSource(root, dir) {
  * @param {string} text file contents
  * @param {string} file repo-relative path of the importing file
  * @param {string} root repository root
+ * @param {(name: string) => string|null} [named] the file behind the name of a package
  * @returns {string[]}
  */
-export function importsOf(text, file, root) {
+export function importsOf(text, file, root, named = () => null) {
 	const deps = [];
 	for (const line of text.split("\n")) {
 		const trimmed = line.trim();
@@ -104,6 +107,8 @@ export function importsOf(text, file, root) {
 		if (trimmed.startsWith("//") || trimmed.startsWith("*")) continue;
 		for (const match of [FROM.exec(line), DYNAMIC.exec(line), SIDE_EFFECT.exec(line)]) {
 			const spec = match?.[1];
+			const byName = spec && named(spec);
+			if (byName) deps.push(byName);
 			if (!spec?.startsWith(".")) continue;
 			const target = toPosix(relative(root, resolve(root, dirname(file), spec)));
 			deps.push(target.endsWith(".js") ? target : `${target}.js`);
@@ -146,9 +151,11 @@ export function scanTestPins(root, { floors = FLOORS } = {}) {
 	// absence is reported rather than silently scored as "no tests".
 	const trees = TREES.filter((tree) => existsSync(join(root, tree)));
 	const files = trees.flatMap((tree) => walkSource(root, join(root, tree)));
-	const modules = files.filter((file) => file.startsWith(`${ENGINE}/`));
+	const modules = files.filter((file) => insidePort(file) !== file);
 	const tests = files.filter((file) => file.endsWith(".test.js"));
 	const graph = new Map();
+	const projects = existsSync(join(root, "package.json")) ? readProjects(root) : [];
+	const named = (name) => fileOfName(projects, name);
 	for (const file of files) {
 		let text;
 		try {
@@ -156,7 +163,7 @@ export function scanTestPins(root, { floors = FLOORS } = {}) {
 		} catch (error) {
 			throw new Error(`check-test-pins: cannot read ${file}: ${error.message}`);
 		}
-		graph.set(file, importsOf(text, file, root));
+		graph.set(file, importsOf(text, file, root, named));
 	}
 	const engine = new Set(modules);
 	const reached = new Set();

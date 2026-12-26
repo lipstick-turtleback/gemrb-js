@@ -24,7 +24,8 @@
 		"./pathfinder-worker-entry": "./src/pathfinder-worker-entry.js"
 	},
 	"peerDependencies": {
-		"@gemrb-js/engine": "*"
+		"@gemrb-js/engine": "*",
+		"@gemrb-js/formats": "*"
 	},
 	"dependencies": {
 		"fflate": "^0.8.3"

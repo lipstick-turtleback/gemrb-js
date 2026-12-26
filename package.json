@@ -91,6 +91,7 @@
 		"@gemrb-js/cli": "*",
 		"@gemrb-js/engine": "*",
 		"@gemrb-js/finer-pictures": "*",
+		"@gemrb-js/formats": "*",
 		"@gemrb-js/game": "*",
 		"@gemrb-js/host": "*",
 		"@gemrb-js/platform-node": "*",

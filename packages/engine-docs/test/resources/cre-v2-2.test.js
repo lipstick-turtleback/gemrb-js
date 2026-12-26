@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { BinaryFormatError } from "@gemrb-js/engine/core/errors.js";
 import { parseCre } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
+import { BinaryFormatError } from "@gemrb-js/formats/core/errors.js";
 import { mechanics } from "../chapters.js";
 
 const page = readFileSync(new URL("resources/cre-v2-2.md", mechanics), "utf8");

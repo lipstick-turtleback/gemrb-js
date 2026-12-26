@@ -7,6 +7,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
@@ -25,10 +28,7 @@ import { TextArea } from "../src/core/GUI/TextArea.js";
 import { View } from "../src/core/GUI/View.js";
 import { Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { WorldMapControl } from "../src/core/GUI/WorldMapControl.js";
-import { BitOp } from "../src/core/globals.js";
 import { ADIRF } from "../src/core/Map.js";
-import { Point, Region } from "../src/core/Region.js";
-import { ColorWhite } from "../src/core/RGBAColor.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { createView, replaceSubview, ViewType } from "../src/GUIScripts/GUIClasses.js";
 import {

@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ANI_DEFAULT_FRAMERATE } from "../src/core/Animation.js";
+import { ANI_DEFAULT_FRAMERATE } from "@gemrb-js/formats/core/Animation.js";
 import { getAnimationFPS, getRumour } from "../src/core/Interface.js";
 import { Table } from "../src/core/Table.js";
 

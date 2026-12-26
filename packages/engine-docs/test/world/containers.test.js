@@ -5,10 +5,10 @@
 // type filter, the half-open rect, the outline test and insertion order.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GemPolygon } from "@gemrb-js/engine/core/Polygon.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
 import { Container, IE_CONTAINER_PILE } from "@gemrb-js/engine/core/Scriptable/Container.js";
 import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
+import { GemPolygon } from "@gemrb-js/formats/core/Polygon.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 
 /** AREImporter.cpp:748–774 — a pile's synthesized box: pos-7,-5, 16×12. */
 function makePile(x, y, { items = 0 } = {}) {

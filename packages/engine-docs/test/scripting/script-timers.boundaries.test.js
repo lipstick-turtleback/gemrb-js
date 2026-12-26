@@ -13,7 +13,7 @@ import test from "node:test";
 import { Scriptable, ScriptableType } from "@gemrb-js/engine";
 import { actionLinksBatch } from "@gemrb-js/engine/core/GameScript/ActionLinks.js";
 import { variableActionLinks } from "@gemrb-js/engine/core/GameScript/VariableLinks.js";
-import { roll } from "@gemrb-js/engine/core/RNG.js";
+import { roll } from "@gemrb-js/formats/core/RNG.js";
 
 const actions = new Map(actionLinksBatch);
 const timerActions = new Map(variableActionLinks);

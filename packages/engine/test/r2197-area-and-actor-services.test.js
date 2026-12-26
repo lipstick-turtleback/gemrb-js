@@ -9,10 +9,10 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { getAudioDrv } from "../src/core/Interface.js";
-import { Point } from "../src/core/Region.js";
 import { Verbal } from "../src/core/Scriptable/Actor.js";
 import { setVideoDriver } from "../src/core/Video/Video.js";
 import { IE } from "../src/index.js";

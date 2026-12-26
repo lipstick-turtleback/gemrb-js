@@ -5,6 +5,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { Control, ControlAction } from "../src/core/GUI/Control.js";
 import {
 	ControllerButton,
@@ -18,8 +20,6 @@ import {
 } from "../src/core/GUI/EventMgr.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { BitOp } from "../src/core/globals.js";
-import { Point, Region } from "../src/core/Region.js";
 
 const touch = (x, y, numFingers = 1, down = true) =>
 	EventMgr.createTouchEvent(

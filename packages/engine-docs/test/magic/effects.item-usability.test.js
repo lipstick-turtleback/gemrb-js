@@ -20,7 +20,7 @@ import { buildFxOpcodes, Effect } from "@gemrb-js/engine";
 import {
 	CRE_EFFECT_V2_SIZE,
 	decodeCreEffect,
-} from "@gemrb-js/engine/plugins/EFFImporter/EFFImporter.js";
+} from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
 
 const IE_MC_FLAGS = 215; // ie_stats.h:514
 const IE_CLASS = 232; // ie_stats.h:533

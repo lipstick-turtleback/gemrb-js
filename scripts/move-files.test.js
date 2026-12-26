@@ -2,6 +2,7 @@
 // What `scripts/move-files.mjs` puts right when a file moves.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { fileOfName } from "@gemrb-js/test-kit/projects";
 import { byHand, exportName, follow, planMoves, rewrite } from "./move-files.mjs";
 
 const TRACKED = [
@@ -123,4 +124,35 @@ test("code in a page is no link, though it can look like one", () => {
 	const text = "`list[i](x.js)` and [b](b.md)\n```\nlist[i](...)\n```\n";
 	const now = "`list[i](x.js)` and [b](../../docs/b.md)\n```\nlist[i](...)\n```\n";
 	assert.equal(rewrite(text, "docs/a.md", plan), now);
+});
+
+test("an import by name follows its file to another package", () => {
+	const projects = [
+		{ name: "@a/engine", folder: "packages/engine", exports: { "./*": "./src/*" } },
+		{
+			name: "@a/formats",
+			folder: "packages/formats",
+			exports: { ".": "./src/index.js", "./*": "./src/*" },
+		},
+		{ name: "root", folder: "" },
+	];
+	assert.equal(fileOfName(projects, "@a/engine/core/A.js"), "packages/engine/src/core/A.js");
+	assert.equal(fileOfName(projects, "@a/formats"), "packages/formats/src/index.js");
+	assert.equal(fileOfName(projects, "@b/engine/core/A.js"), null);
+	const plan = {
+		moves: new Map([["packages/engine/src/core/A.js", "packages/formats/src/core/A.js"]]),
+		folders: [],
+		byName: (target, file) => exportName(projects, target, file),
+		named: (name) => fileOfName(projects, name),
+	};
+	const text = 'import { a } from "@a/engine/core/A.js";\nawait import("@a/engine/core/B.js");\n';
+	assert.equal(
+		rewrite(text, "apps/page.js", plan),
+		'import { a } from "@a/formats/core/A.js";\nawait import("@a/engine/core/B.js");\n',
+	);
+	const inside = 'import { a } from "./A.js";\n';
+	assert.equal(
+		rewrite(inside, "packages/engine/src/core/B.js", plan),
+		'import { a } from "@a/formats/core/A.js";\n',
+	);
 });

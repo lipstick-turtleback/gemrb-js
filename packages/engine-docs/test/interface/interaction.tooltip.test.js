@@ -7,10 +7,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { mousePos } from "@gemrb-js/engine/core/GUI/EventMgr.js";
-import { Font } from "@gemrb-js/engine/core/GUI/TextSystem/Font.js";
 import { Tooltip, TooltipBackground } from "@gemrb-js/engine/core/GUI/Tooltip.js";
 import { CursorFeedback, WindowManager } from "@gemrb-js/engine/core/GUI/WindowManager.js";
-import { Point, Region, Size } from "@gemrb-js/engine/core/Region.js";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
 
 const sheet = (w, h) => ({
 	Frame: { x: 0, y: 0, w, h },

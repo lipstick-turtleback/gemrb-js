@@ -4,24 +4,24 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AnimationFactory, CycleEntry } from "@gemrb-js/formats/core/AnimationFactory.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
+import { loadBamFontFromFactory } from "@gemrb-js/formats/plugins/BAMImporter/BAMFontManager.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
-import { Palette } from "../src/core/Palette.js";
-import { Region } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
 import { FIRST_FILE_STATE, stateGlyph } from "../src/core/Scriptable/PCStatStruct.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
-import { PixelFormat } from "../src/core/Video/Pixels.js";
-import { loadBamFontFromFactory } from "../src/plugins/BAMImporter/BAMFontManager.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";
 
 test("loadBamFont: NORMAL font glyphs + string width", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { parseBam } = await import("../src/plugins/BAMImporter/BAMImporter.js");
-	const { loadBamFont } = await import("../src/plugins/BAMImporter/BAMFontManager.js");
-	const { extToType } = await import("../src/core/Resources/resource-types.js");
+	const { parseBam } = await import("@gemrb-js/formats/plugins/BAMImporter/BAMImporter.js");
+	const { loadBamFont } = await import("@gemrb-js/formats/plugins/BAMImporter/BAMFontManager.js");
+	const { extToType } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const game = gameFolder("bg2-demo/game/");

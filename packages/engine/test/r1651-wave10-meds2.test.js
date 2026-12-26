@@ -8,12 +8,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { getInstance, RNG, seedInstance, timeSeed } from "@gemrb-js/formats/core/RNG.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { readEffectV1 } from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
 import { OpcodeRegistry } from "../src/core/OpcodeRegistry.js";
-import { getInstance, RNG, seedInstance, timeSeed } from "../src/core/RNG.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
-import { IE } from "../src/includes/ie_stats.js";
-import { readEffectV1 } from "../src/plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 import { buildIwdOpcodes } from "../src/plugins/IWDOpcodes/IWDOpcodes.js";
 import { buildPstOpcodes } from "../src/plugins/PSTOpcodes/PSTOpcodes.js";

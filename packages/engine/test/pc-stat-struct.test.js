@@ -170,9 +170,9 @@ test("a party kill updates the killer's PCStats kill records (Actor.cpp Die → 
 
 // r1742 (wave-13 S3-12): initQuickSlot's unknown-id arm logs at DEBUG (PCStatStruct.cpp:126).
 test("initQuickSlot logs an unknown quickslot id at DEBUG", async () => {
-	const { LogLevel } = await import("../src/core/Logging/Logger.js");
+	const { LogLevel } = await import("@gemrb-js/formats/core/Logging/Logger.js");
 	const { addLogWriter, getMainLogLevel, setMainLogLevel, toggleLogging } = await import(
-		"../src/core/Logging/Logging.js"
+		"@gemrb-js/formats/core/Logging/Logging.js"
 	);
 	const lines = [];
 	toggleLogging(true);

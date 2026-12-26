@@ -4,9 +4,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { addXPCore } from "../src/core/GameScript/GSUtils.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
 
 function mk(xpvalue) {
 	const shared = [];

@@ -17,12 +17,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DF_FREEZE_SCRIPTS } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
-import { Region } from "@gemrb-js/engine/core/Region.js";
-import { ColorGreen } from "@gemrb-js/engine/core/RGBAColor.js";
 import { IF } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
-import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorGreen } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { actorAt, fixture, WALL } from "./map-rendering.fixture.js";
 
 test("one DrawMap frame is a viewport-relative call list: terrain, water overlay, door slot, stencil, actor, weather, fog, text", () => {

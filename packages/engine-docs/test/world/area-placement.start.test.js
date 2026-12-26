@@ -14,10 +14,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game } from "@gemrb-js/engine/core/Game.js";
-import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
-import { setConsoleSink, setConsoleWindowLogLevel } from "@gemrb-js/engine/core/Logging/Logging.js";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	setConsoleSink,
+	setConsoleWindowLogLevel,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 
 const START = `2DA V1.0
 *

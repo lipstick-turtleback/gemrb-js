@@ -6,13 +6,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { logFormat } from "@gemrb-js/formats/core/Logging/MainLogger.js";
+import { parseItm } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
+import { parseSpl } from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
+import { parseSto } from "@gemrb-js/formats/plugins/STOImporter/STOImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { logFormat } from "../src/core/Logging/MainLogger.js";
 import { openBifArchive } from "../src/index.js";
 import { importCreature, parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
-import { parseItm } from "../src/plugins/ITMImporter/ITMImporter.js";
-import { parseSpl } from "../src/plugins/SPLImporter/SPLImporter.js";
-import { parseSto } from "../src/plugins/STOImporter/STOImporter.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
@@ -66,10 +66,10 @@ test("EE overhead font draws black outline and white ink from the authored BAM p
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
-	const { PrintColors } = await import("../src/core/GUI/TextSystem/Font.js");
-	const { ColorBlack, ColorWhite } = await import("../src/core/RGBAColor.js");
-	const { Region } = await import("../src/core/Region.js");
-	const { BlitFlags } = await import("../src/core/Sprite2D.js");
+	const { PrintColors } = await import("@gemrb-js/formats/core/GUI/TextSystem/Font.js");
+	const { ColorBlack, ColorWhite } = await import("@gemrb-js/formats/core/RGBAColor.js");
+	const { Region } = await import("@gemrb-js/formats/core/Region.js");
+	const { BlitFlags } = await import("@gemrb-js/formats/core/Sprite2D.js");
 	const eng = await bootEngine({
 		filesystem: new NodeFilesystem(GAME),
 		compression,
@@ -335,7 +335,7 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 		Point,
 		updateActorDescription,
 	} = await import("../src/index.js");
-	const { TLKImporter } = await import("../src/plugins/TLKImporter/TLKImporter.js");
+	const { TLKImporter } = await import("@gemrb-js/formats/plugins/TLKImporter/TLKImporter.js");
 	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const filesystem = new NodeFilesystem(GAME);
@@ -659,7 +659,7 @@ test("EE area container items resolve their actual weight and release cache refe
 
 test("EE doors toggle the shared WED wall polygons", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
-	const { WF } = await import("../src/core/Polygon.js");
+	const { WF } = await import("@gemrb-js/formats/core/Polygon.js");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const logger = {
@@ -962,7 +962,7 @@ test("an EE area floor composes with no compression service passed (PVRZ pages v
 	// AR0600's tileset is nine zlib-deflated PVRZ pages (DXT5). Upstream's PVRZImporter decompresses
 	// them through DecompressStream → the ZLibManager plugin (PVRZImporter.cpp:18–28, Plugin.h:46–57) — the
 	// compressor is an engine plugin, not a per-call service. Boot installs the platform codec
-	// (game-sources.js:131), so composeAreaView must paint the authored floor with `compression`
+	// (game-sources.js:274), so composeAreaView must paint the authored floor with `compression`
 	// left out; before r1510 every page failed with "unsupported file format" and the floor
 	// composed completely blank.
 	const { bootEngine, composeAreaView } = await import("../src/index.js");
@@ -1047,7 +1047,7 @@ test("compressed MOS backgrounds open with no CompressionService passed (MOSImpo
 	// parseMosSync threw "needs a CompressionService" for every caller that did not thread one,
 	// so no authored GUI background could be read that way.
 	const { bootEngine } = await import("../src/index.js");
-	const { parseMos } = await import("../src/plugins/MOSImporter/MOSImporter.js");
+	const { parseMos } = await import("@gemrb-js/formats/plugins/MOSImporter/MOSImporter.js");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const eng = await bootEngine({
@@ -1079,7 +1079,7 @@ test("a shipped BAM with FLT holes decodes its real frames and reports the holes
 	// (AnimationFactory.cpp:36,54) — past the end; the port reports an empty slot so a cycle
 	// with holes can still be built and drawn (round 1513).
 	const { bootEngine } = await import("../src/index.js");
-	const { parseBam } = await import("../src/plugins/BAMImporter/BAMImporter.js");
+	const { parseBam } = await import("@gemrb-js/formats/plugins/BAMImporter/BAMImporter.js");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const eng = await bootEngine({

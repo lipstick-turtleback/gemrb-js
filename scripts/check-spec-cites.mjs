@@ -27,7 +27,7 @@
 // directory must match that directory as a path suffix.
 //
 // r2160 (CITEJS-1): a spec also cites the *port* — `ParseBCS.js:232`,
-// `core/Scriptable/Actor.js:7017`, `apps/game/main.js:31` — and those 210 `.js`/`.mjs`
+// `core/Scriptable/Actor.js:7021`, `apps/game/main.js:31` — and those 210 `.js`/`.mjs`
 // spans resolved in no gate while the pattern stopped at the oracle's extensions. Two
 // roots answer different questions now, so a failure names both:
 //   · the oracle  — `_refs_/gemrb-master/gemrb`, every extension;

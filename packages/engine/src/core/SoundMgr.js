@@ -13,8 +13,8 @@
 // sample accessors are abstract; GetLengthMs derives the duration from the
 // sample count, channel count and sample rate with integer division.
 
-import { Resource } from "./Resource.js";
-import { TypeID } from "./TypeID.js";
+import { Resource } from "@gemrb-js/formats/core/Resource.js";
+import { TypeID } from "@gemrb-js/formats/core/TypeID.js";
 
 /** SoundMgr (SoundMgr.h:15–53). */
 export class SoundMgr extends Resource {

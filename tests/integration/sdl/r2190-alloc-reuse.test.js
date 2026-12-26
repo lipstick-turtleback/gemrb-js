@@ -9,10 +9,10 @@ import test from "node:test";
 import { Bitmap } from "@gemrb-js/engine/core/Bitmap.js";
 import { FogDirection, FogPoint, FogRenderer } from "@gemrb-js/engine/core/FogRenderer.js";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
-import { Palette } from "@gemrb-js/engine/core/Palette.js";
-import { SearchmapPoint, Size } from "@gemrb-js/engine/core/Region.js";
-import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
-import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { SearchmapPoint, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { createSDL } from "@gemrb-js/sdl";
 
 /** A FogRenderer over a driver that records each geometry call's colour alphas. */

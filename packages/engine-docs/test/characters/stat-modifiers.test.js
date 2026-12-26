@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const STAT = IE.IE_STR;
 

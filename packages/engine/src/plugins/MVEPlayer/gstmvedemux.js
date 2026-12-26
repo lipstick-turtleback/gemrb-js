@@ -28,8 +28,8 @@
 //    (the C side got it from MVEPlayer::videoBackBuffer) — added for the same
 //    reason: one array, two buffer origins.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 /** GST logging macros (gstmvedemux.h:13–18) all log under the "MVEPlayer" owner. */
 export const GST_OWNER = "MVEPlayer";

@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 // backstab.2da row 0 as BG2:EE ships it: 1,2,2,2,2,3,3,3,3,4,4,4,4,5 then 5s.
 const THIEF_ROW = [1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, ...new Array(27).fill(5)];

@@ -7,14 +7,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MurmurHash3_32 } from "@gemrb-js/engine/core/MurmurHash.js";
-import { Palette } from "@gemrb-js/engine/core/Palette.js";
-import { Region } from "@gemrb-js/engine/core/Region.js";
-import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
-import { BlitFlags as F } from "@gemrb-js/engine/core/Sprite2D.js";
-import { PixelFormat } from "@gemrb-js/engine/core/Video/Pixels.js";
 import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
 import { SDLTextureSprite2D } from "@gemrb-js/engine/plugins/SDLVideo/SDLSurfaceSprite2D.js";
+import { MurmurHash3_32 } from "@gemrb-js/formats/core/MurmurHash.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags as F } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { createSDL, SDL_AllocPalette, SDL_SetPaletteColors } from "@gemrb-js/sdl";
 
 function sample() {

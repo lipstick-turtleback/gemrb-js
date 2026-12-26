@@ -6,11 +6,11 @@
 // too wide by a whole number (Button.cpp:604–606). The game's own help for custom portraits says that
 // pictures "larger or smaller will be resized to fit the frame" (strref of GUIREC window 19).
 
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { VideoDriver } from "../core/Video/Video.js";
-import { SClassID } from "../includes/SClassID.js";
 import { buttonSetPicture, spriteFromPy } from "../plugins/GUIScript/GUIScript.js";
 import { isBG2EE } from "./GameCheck.js";
 

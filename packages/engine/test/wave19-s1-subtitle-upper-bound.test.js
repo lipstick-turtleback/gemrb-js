@@ -8,7 +8,14 @@
 // the port now logs its deterministic answer instead of substituting `Math.max(...keys)`.
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	removeLogWriter,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	loadFonts,
 	playMovie,
@@ -16,14 +23,6 @@ import {
 	setFontConfigResRefs,
 	setGetStringSeams,
 } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	removeLogWriter,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
 import { Table } from "../src/core/Table.js";
 
 // a registered MovieFont — PlayMovie needs GetFont(MovieFontResRef) non-null (:2195–2196)

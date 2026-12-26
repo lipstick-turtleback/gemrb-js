@@ -7,25 +7,24 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AnimationFactory, CycleEntry } from "@gemrb-js/formats/core/AnimationFactory.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-
-import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlType } from "../src/core/GUI/Control.js";
 import { getControl, getWindow } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { WindowFlags, WindowPosition } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
-import { SClassID } from "../src/includes/SClassID.js";
 import {
 	CHUImporter,
 	createWindowFromChu,
@@ -355,7 +354,7 @@ test("the authored GUIW packs really carry the Container window 8", { skip }, as
 	const { bootEngine } = await import("../src/boot.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const { extToType } = await import("../src/core/Resources/resource-types.js");
+	const { extToType } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
 	const game = gameFolder("bg2-demo/game/");
 	const quiet = {
 		warning() {},

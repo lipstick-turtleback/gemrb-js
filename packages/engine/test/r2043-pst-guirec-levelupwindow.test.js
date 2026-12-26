@@ -9,15 +9,16 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ControlAction } from "../src/core/GUI/Control.js";
-import { ModalShadow } from "../src/core/GUI/Window.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { ModalShadow } from "../src/core/GUI/Window.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { getLevelDiff, getNextLevels } from "../src/GUIScripts/LUCommon.js";
 import {
@@ -27,7 +28,6 @@ import {
 	openLevelUpWindow,
 	resetRecordsWindow,
 } from "../src/GUIScripts/pst/GUIREC.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 function captureLogs(fn) {

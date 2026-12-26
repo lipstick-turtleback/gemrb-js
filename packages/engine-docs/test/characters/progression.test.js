@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game, SX } from "@gemrb-js/engine/core/Game.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /** Only the seams these four methods read; the arithmetic itself is the real one. */
 function fixture(overrides = {}) {

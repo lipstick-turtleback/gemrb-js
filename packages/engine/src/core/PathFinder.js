@@ -9,20 +9,17 @@
 
 // PathFinder.h / PathFinder.cpp search-map queries, sight and position adjustment.
 
-import { GA } from "../includes/ie_stats.js";
-import { BucketPriorityQueue } from "./BucketPriorityQueue.js";
-import { distance, withinRange } from "./Core.js";
-import { DebugMode, inDebugMode } from "./Debug.js";
-import { area2, squaredDistance } from "./Geometry.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log, logData } from "./Logging/Logging.js";
+import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { area2, squaredDistance } from "@gemrb-js/formats/core/Geometry.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log, logData } from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	getOrient,
 	nextOrientation,
 	orientedOffset,
 	prevOrientation,
 	reflectOrientation,
-} from "./Orientation.js";
+} from "@gemrb-js/formats/core/Orientation.js";
 import {
 	Point,
 	SEARCHMAP_TILE_DIAGONAL,
@@ -30,8 +27,11 @@ import {
 	SEARCHMAP_TILE_WIDTH,
 	SearchmapPoint,
 	Size,
-} from "./Region.js";
-import { RAND, RandomFlip } from "./RNG.js";
+} from "@gemrb-js/formats/core/Region.js";
+import { RAND, RandomFlip } from "@gemrb-js/formats/core/RNG.js";
+import { GA } from "@gemrb-js/formats/includes/ie_stats.js";
+import { BucketPriorityQueue } from "./BucketPriorityQueue.js";
+import { distance, withinRange } from "./Core.js";
 import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { circleSpans, MAX_CIRCLESIZE } from "./TileProps.js";
 

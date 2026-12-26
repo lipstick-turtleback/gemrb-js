@@ -7,7 +7,7 @@
 // repeats the demo's indices fails here instead of misdirecting an implementer.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseItm } from "@gemrb-js/engine/plugins/ITMImporter/ITMImporter.js";
+import { parseItm } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 const WANT = new Set(["vampreg", "vampreg1", "vampreg2", "blun17", "leat01", "sw1h01"]);

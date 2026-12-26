@@ -41,7 +41,7 @@ async function arena() {
 }
 
 async function fighterAndTarget(eng, map, targetDead) {
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const f = eng.createPartyMember({
 		classId: 2,
 		level: 7,

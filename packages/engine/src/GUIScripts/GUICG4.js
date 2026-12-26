@@ -11,15 +11,15 @@
 // back/next (CharGenCommon.back/next of bg1) and IWD1 CharGen-window branches
 // are logged refusals until those games' CharGen modules are ported.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY, GEM_MOD } from "../core/GUI/EventMgr.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
-import { BitOp } from "../core/globals.js";
 import { roll } from "../core/Interface.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { IE } from "../includes/ie_stats.js";
 import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { positionStepWin, setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";

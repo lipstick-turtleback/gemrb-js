@@ -3,15 +3,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { AreaMap } from "../src/core/Map.js";
-import { WF } from "../src/core/Polygon.js";
-import { createGameSources } from "../src/core/Resources/game-sources.js";
-import { Door, DoorTrigger } from "../src/core/Scriptable/Door.js";
-import { TileMap } from "../src/core/TileMap.js";
-import { composeAreaView } from "../src/core/Video/AreaView.js";
-import { actorCreBytes, parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
-import { parseTis } from "../src/plugins/TISImporter/TISImporter.js";
+import { WF } from "@gemrb-js/formats/core/Polygon.js";
+import { parseTis } from "@gemrb-js/formats/plugins/TISImporter/TISImporter.js";
 import {
 	parseWed,
 	readDoor,
@@ -20,11 +13,18 @@ import {
 	readTileIndices,
 	readWallGroups,
 	TILE_SIZE,
-} from "../src/plugins/WEDImporter/WEDImporter.js";
+} from "@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
+import { AreaMap } from "../src/core/Map.js";
+import { createGameSources } from "../src/core/Resources/game-sources.js";
+import { Door, DoorTrigger } from "../src/core/Scriptable/Door.js";
+import { TileMap } from "../src/core/TileMap.js";
+import { composeAreaView } from "../src/core/Video/AreaView.js";
+import { actorCreBytes, parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
 
-const DEMO = new URL("./fixtures/gemrb-demo/", import.meta.url);
+const DEMO = new URL("../../formats/test/fixtures/gemrb-demo/", import.meta.url);
 const fixture = (name) =>
-	readFileSync(new URL(`./fixtures/gemrb-demo/override/${name}`, import.meta.url));
+	readFileSync(new URL(`../../formats/test/fixtures/gemrb-demo/override/${name}`, import.meta.url));
 
 test("WED AR0100: header and overlay sections", () => {
 	const wed = parseWed({ name: "AR0100.WED", bytes: fixture("AR0100.WED") });

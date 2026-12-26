@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { portFile } from "../../../scripts/port-roots.mjs";
 
 const ROOT = new URL("../../..", import.meta.url).pathname;
 const ORACLE = `${ROOT}_refs_/gemrb-master/gemrb`;
@@ -67,7 +68,7 @@ test("core/Game.js, Map.js, Region.js and PathFinder.js doc-cites name the real 
 	let claims = 0;
 	const wrong = [];
 	for (const rel of FILES) {
-		const src = readFileSync(`${ROOT}packages/engine/src/${rel}`, "utf8").split("\n");
+		const src = readFileSync(`${ROOT}${portFile(rel)}`, "utf8").split("\n");
 		for (const [i, line] of src.entries()) {
 			const m = line.match(
 				/^\s*(?:\/\*\*|\/\/|\*)\s+([A-Za-z_][A-Za-z0-9_]*) \(([A-Za-z0-9_]+\.cpp):(\d+)(?:[–-](\d+))?/,

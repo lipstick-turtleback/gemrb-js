@@ -2,7 +2,7 @@
 // GemRB port: GUIScripts/Main.py — `Init`'s classic-BG2 startup repairs. Only
 // `FixRaceTable` lives here: `Init`'s other two duties are folded already (the SBGLOB
 // scrollbar template is `GUIScripts/GUIClasses.js`'s `createScrollbarTemplate`, peeked at
-// boot.js:1977–1983, and the stdio wrapper is the port's logger, rule 14).
+// boot.js:2000–2006, and the stdio wrapper is the port's logger, rule 14).
 //
 // Main.py:52–56 — "tobex invented racetext, but then the ees used it too and changed the
 // layout ... we assume that anyone with tobex installed wants to play with GemRB, so move
@@ -10,9 +10,9 @@
 // BG2's EE-era layout has ID/FAVORED_CLASS, so the port would read the wrong columns
 // (`boot.js`'s racetext consumer and `core/CharGen.js`'s GetRaceRowName).
 
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { unlinkFile, writeFileSync } from "../core/System/VFS.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { unlinkFile, writeFileSync } from "@gemrb-js/formats/core/System/VFS.js";
 import { UNHARDCODED_BG2 } from "../data/unhardcoded/index.js";
 
 /** GUIDefines.py:44 — SV_GAMEPATH (GUIScript.cpp:9657–9697's InterfaceConfig.GamePath). */

@@ -13,7 +13,8 @@
 //   W10-UIC-5  Window::OnControllerButtonDown closes on BACK (Window.cpp:697–705)
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DebugMode, setDebugMode } from "../src/core/Debug.js";
+import { DebugMode, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControllerButton, GEM_MOD, gemFunctionX, setModState } from "../src/core/GUI/EventMgr.js";
 import { ColorAnimation, ColorCycle } from "../src/core/GUI/GUIAnimation.js";
@@ -23,7 +24,6 @@ import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { getDictionary } from "../src/core/Interface.js";
-import { Point, Region, Size } from "../src/core/Region.js";
 
 /** A video stub that records every drawRect. */
 function fakeVideo() {

@@ -15,6 +15,7 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
@@ -22,7 +23,6 @@ import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInt
 import { resetCharGenCommon } from "../src/GUIScripts/CharGenCommon.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { onLoad as openClass } from "../src/GUIScripts/GUICG2.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const quiet = () => {};
 const classControlIds = [2, 3, 4, 5, 6, 7, 8, 9, 15, 16, 17, 18];

@@ -2,9 +2,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GameData } from "@gemrb-js/engine/core/GameData.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
-import { importSpell, parseSpl } from "@gemrb-js/engine/plugins/SPLImporter/SPLImporter.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { importSpell, parseSpl } from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
 
 function resource(v2 = false) {
 	const base = v2 ? 130 : 114;

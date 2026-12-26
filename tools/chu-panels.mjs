@@ -50,7 +50,7 @@ import { runStartEE, onLoad as start } from "@gemrb-js/engine/GUIScripts/Start.j
 import { onLoad as menu } from "@gemrb-js/engine/GUIScripts/Start2.js";
 import { onLoad as startOptions } from "@gemrb-js/engine/GUIScripts/StartOpt.js";
 import { startTextScreen } from "@gemrb-js/engine/GUIScripts/TextScreen.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 export function extendedPanels({ pc, mage, cleric, sorcerer, thief, ranger }, select) {
 	const press = (win, id) => {

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
+import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
 import { CHU_CONTROL, parseChu } from "../src/plugins/CHUImporter/CHUImporter.js";
 
 function buildChu() {

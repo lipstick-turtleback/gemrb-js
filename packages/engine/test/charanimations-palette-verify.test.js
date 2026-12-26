@@ -5,6 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Orient } from "@gemrb-js/formats/core/Orientation.js";
+import { Palette, RGBModifier } from "@gemrb-js/formats/core/Palette.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import {
 	CharAnimations,
 	colorLocation,
@@ -13,9 +16,6 @@ import {
 	setupPaperdollColours,
 	setupRGBModification,
 } from "../src/core/CharAnimations.js";
-import { Orient } from "../src/core/Orientation.js";
-import { Palette, RGBModifier } from "../src/core/Palette.js";
-import { Color } from "../src/core/RGBAColor.js";
 
 function mkSrc(r = 10) {
 	const src = new Palette();

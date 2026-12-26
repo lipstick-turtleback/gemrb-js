@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect, EffectQueue, FX_RESULT, Point } from "@gemrb-js/engine";
-import { decodeCreEffect, parseEff } from "@gemrb-js/engine/plugins/EFFImporter/EFFImporter.js";
+import { decodeCreEffect, parseEff } from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
 
 test("embedded V1, embedded V2 and standalone V2 have independent byte origins", () => {
 	const small = new Uint8Array(48);

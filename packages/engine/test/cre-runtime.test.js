@@ -3,15 +3,18 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Effect, SF } from "@gemrb-js/formats/core/Effect.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import {
+	encodeCreEffectV2,
+	importEffect,
+} from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
-import { Effect, SF } from "../src/core/Effect.js";
 import { GameData } from "../src/core/GameData.js";
-import { GFFlags } from "../src/core/globals.js";
 import { setUpdateScripts } from "../src/core/Interface.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { Cre, importCreature } from "../src/plugins/CREImporter/CREImporter.js";
-import { encodeCreEffectV2, importEffect } from "../src/plugins/EFFImporter/EFFImporter.js";
 
 const creature = () => Object.assign(new Cre(), { hp: 10, maxHp: 10, constitution: 10 });
 

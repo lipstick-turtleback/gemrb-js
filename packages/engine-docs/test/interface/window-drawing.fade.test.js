@@ -10,9 +10,9 @@ import test from "node:test";
 
 import { Window } from "@gemrb-js/engine/core/GUI/Window.js";
 import { WindowManager } from "@gemrb-js/engine/core/GUI/WindowManager.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
-import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 
 /** Recording video that keeps one ordered log of the calls a composition makes. */
 function recordingVideo(w = 100, h = 100) {

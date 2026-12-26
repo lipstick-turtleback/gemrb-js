@@ -5,14 +5,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { View } from "../src/core/GUI/View.js";
 import { ModalShadow, WindowAction } from "../src/core/GUI/Window.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
 import {
 	EndLoadScreen,
 	SetLoadScreen,

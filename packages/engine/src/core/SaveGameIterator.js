@@ -7,24 +7,15 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { GA, IE } from "../includes/ie_stats.js";
-import { SClassID } from "../includes/SClassID.js";
-import { HCStrings } from "../includes/strrefs.js";
-import { BMPImporter } from "../plugins/BMPImporter/BMPImporter.js";
-import { BMPWriter } from "../plugins/BMPWriter/BMPWriter.js";
-import { DirectoryImporter } from "../plugins/DirectoryImporter/DirectoryImporter.js";
-import { FT, GUIColors } from "./DisplayMessage.js";
-import { GEM_ERROR, GEM_OK } from "./errors.js";
-import { AF_DIALOG } from "./GameScript/ScriptFlags.js";
-import { strtosigned } from "./globals.js";
-import { ieStrRef } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log, logData } from "./Logging/Logging.js";
-import { ResourceManager } from "./ResourceManager.js";
-import { SaveGame } from "./SaveGame.js";
-import { GEM_STREAM_START, StreamError } from "./Streams/DataStream.js";
-import { FileStream } from "./Streams/FileStream.js";
-import { STRING_FLAGS } from "./StringMgr.js";
+import { GEM_ERROR, GEM_OK } from "@gemrb-js/formats/core/errors.js";
+import { strtosigned } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log, logData } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { GEM_STREAM_START, StreamError } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { FileStream } from "@gemrb-js/formats/core/Streams/FileStream.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import {
 	DirectoryIterator,
 	delTree,
@@ -37,7 +28,16 @@ import {
 	pathJoinExt,
 	removeDirectory,
 	renameDirectory,
-} from "./System/VFS.js";
+} from "@gemrb-js/formats/core/System/VFS.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { BMPImporter } from "@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js";
+import { BMPWriter } from "@gemrb-js/formats/plugins/BMPWriter/BMPWriter.js";
+import { DirectoryImporter } from "@gemrb-js/formats/plugins/DirectoryImporter/DirectoryImporter.js";
+import { HCStrings } from "../includes/strrefs.js";
+import { FT, GUIColors } from "./DisplayMessage.js";
+import { AF_DIALOG } from "./GameScript/ScriptFlags.js";
+import { SaveGame } from "./SaveGame.js";
 
 const disableRest = { name: "DisableRest", opcode: -1 };
 

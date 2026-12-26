@@ -113,7 +113,7 @@ trailer). Both report the same `consumed` for the same input.
 **Engine `Video` driver (the target contract since 2026-11-19).** World drawing lives in the
 engine now — the move that decision planned is finished, and the host no longer draws a
 wall or a floor (the decision itself is archived: `archive/decisions/2026-11-19.md:461`;
-the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2336`). Engine code draws
+the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2345`). Engine code draws
 through `core/Video/Video.js`, GemRB's `Video`. It owns the buffer stack, the stencil buffer,
 clipping and the flag bookkeeping of `BlitGameSprite`/`BlitSpriteClipped`. A driver supplies
 only the native half as `services`:
@@ -210,8 +210,9 @@ area. It returns a path and the final search flags. The worker entry
 supplies its own monotonic clock to the route solver. The scheduler owns
 priority, cancellation, expiration, and result publication.
 
-Node provides `createPathFinderWorker` from
-`@gemrb-js/platform-node/pathfinder-worker`. Browser hosts can call
+On Node, call `pathFinderWorkerFactory(module)` of
+`@gemrb-js/platform-node/pathfinder-worker` with
+`import.meta.resolve("@gemrb-js/engine/core/PathFinderWorker.js")`. Browser hosts can call
 `pathFinderWorkerFactory(workerURL)` from `@gemrb-js/platform-web/pathfinder-worker`
 with the absolute or page-relative URL of a module bundle made from
 `@gemrb-js/platform-web/pathfinder-worker-entry` (this repo ships no such bundle — the host's

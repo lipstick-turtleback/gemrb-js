@@ -4,23 +4,23 @@
 // emptiness quirk (VFS.cpp:721–749). Each probe is an observable string, not a disk read.
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
-import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "@gemrb-js/engine/core/Logging/Logging.js";
-import { ResourceDesc } from "@gemrb-js/engine/core/ResourceDesc.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { ResourceDesc } from "@gemrb-js/formats/core/ResourceDesc.js";
 import {
 	ResourceManager,
 	RM_REPLACE_SAME_SOURCE,
 	RM_SILENT,
 	RM_USE_EMPTY_SOURCE,
-} from "@gemrb-js/engine/core/ResourceManager.js";
-import { ResourceSource, typeExt } from "@gemrb-js/engine/core/ResourceSource.js";
-import { setPlatformFilesystem } from "@gemrb-js/engine/core/System/VFS.js";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+} from "@gemrb-js/formats/core/ResourceManager.js";
+import { ResourceSource, typeExt } from "@gemrb-js/formats/core/ResourceSource.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 
 const BCS = SClassID.IE_BCS_CLASS_ID;
 const BIO = SClassID.IE_BIO_CLASS_ID;

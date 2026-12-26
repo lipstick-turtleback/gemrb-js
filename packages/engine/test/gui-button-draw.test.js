@@ -4,7 +4,17 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AnimationFlags } from "../src/core/Animation.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import {
+	IE_FONT_ALIGN_BOTTOM,
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_MIDDLE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { Button, ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import {
@@ -15,16 +25,6 @@ import {
 	SpriteAnimation,
 } from "../src/core/GUI/GUIAnimation.js";
 import { ScrollBar, ScrollBarImage, UP_PRESS } from "../src/core/GUI/ScrollBar.js";
-import {
-	IE_FONT_ALIGN_BOTTOM,
-	IE_FONT_ALIGN_CENTER,
-	IE_FONT_ALIGN_LEFT,
-	IE_FONT_ALIGN_MIDDLE,
-} from "../src/core/GUI/TextSystem/Font.js";
-import { GFFlags } from "../src/core/globals.js";
-import { Point, Region, Size } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 
 // ─── fakes ────────────────────────────────────────────────────────────────────
 

@@ -17,8 +17,9 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { insidePort, portFiles } from "./port-roots.mjs";
 
 export const ROOT = new URL("..", import.meta.url).pathname;
 export const ORACLE = join(ROOT, "_refs_/gemrb-master/gemrb");
@@ -51,7 +52,7 @@ export const ALIASES = {
 // "<upstream file>:<method>". Each entry must name where it lives.
 export const FOLDED = {
 	"core/Scriptable/Actor.cpp:GetClabIWD2":
-		"applyKit resolves the iwd2 kit clab through getIWD2KitIndex + the indexOf row (Actor.js:5231–5236; audit-actor-2026-12-06.md §2)",
+		"applyKit resolves the iwd2 kit clab through getIWD2KitIndex + the indexOf row (Actor.js:5235–5240; audit-actor-2026-12-06.md §2)",
 	"core/PathFinder.cpp:MakeCircleOffsetTable":
 		"TileProps.circleSpans reads the precomputed `circles` table built by plotCircle (PathFinder.cpp:71–78, Geometry.cpp:132–194)",
 	"core/PathFinder.cpp:StepCost":
@@ -83,7 +84,7 @@ export const FOLDED = {
 	"core/Interface.cpp:LoadGame":
 		"boot.js + SaveGameAREExtractor: the whole load path is the boot sequence — the two LoadProgress marks, the ARE extractor, the GAM/WMP importers and the ambient reset (Interface.cpp:2507–2621); the SAV/ARE extraction law lives in core/SaveGameAREExtractor.js",
 	"core/Interface.cpp:AbilityTables":
-		"GameData.getAbilityTables lazily loads the same six bonus tables and keeps the strmodex 101-row rule (GameData.js:680, Interface.cpp:88–137)",
+		"GameData.getAbilityTables lazily loads the same six bonus tables and keeps the strmodex 101-row rule (GameData.js:685, Interface.cpp:88–137)",
 	"core/Interface.cpp:GetGUIScriptEngine":
 		"the GUI-script engine is an injected plugin: boot builds it and Game reads it as services.guiScriptEngine (Interface.cpp:1685, rule 14)",
 	"core/Interface.cpp:Main":
@@ -135,16 +136,16 @@ export const FOLDED = {
 	"core/GUI/Window.cpp:SupportsAction":
 		"the `if (!handler) return;` guard at the top of Window.#runEventHandler is Window::SupportsAction (Window.js:360–361; Window.cpp:356–359)",
 	"core/GUI/WindowManager.cpp:ScreenPosFromEvent":
-		"the controller-mask branch of nextEventWindows: controller events hit-test at mousePos(), everything else at event.pos (WindowManager.js:267–277; WindowManager.cpp:351–358)",
+		"the controller-mask branch of nextEventWindows: controller events hit-test at mousePos(), everything else at event.pos (WindowManager.js:273–283; WindowManager.cpp:351–358)",
 	"core/GUI/View.cpp:DragOp":
-		"the DragOp class itself — constructor fields plus the ~DragOp law in dispose(), which every drag clear calls (View.js:70–81; View.cpp:20–28)",
+		"the DragOp class itself — constructor fields plus the ~DragOp law in dispose(), which every drag clear calls (View.js:81–92; View.cpp:20–28)",
 	"core/GUI/TextArea.cpp:KeyEvent":
 		"the event monitor SpanSelector.setup registers — reads event.character, not the physical key, then OnKeyPress (TextArea.js:126–137; TextArea.cpp:102–105)",
 	"core/GUI/TextSystem/TextContainer.cpp:EraseContent":
-		"eraseContentAt / eraseContentRange — parent cleared, layout row dropped, layoutPoint reset, ContentRemoved, then the contents splice; the range form walks with the shrinking end index (TextContainer.js:491–508; TextContainer.cpp:421–441)",
+		"eraseContentAt / eraseContentRange — parent cleared, layout row dropped, layoutPoint reset, ContentRemoved, then the contents splice; the range form walks with the shrinking end index (TextContainer.js:497–514; TextContainer.cpp:421–441)",
 	"core/Map.cpp:Spawns":
 		"readSpawnGroups, core/Spawn.js:31 — the spawngrp 2DA reader (Map.cpp:59–83)",
-	"core/Map.cpp:MapNote": "the MapNote class constructor, core/Map.js:243 (Map.cpp:144–157)",
+	"core/Map.cpp:MapNote": "the MapNote class constructor, core/Map.js:252 (Map.cpp:144–157)",
 	// Renamed: the port returns the out-parameters instead of taking references.
 	// GetClabIWD2 stays deliberately unported until Phase 7 (IWD2), so it is NOT
 	// folded — the census must keep reporting it.
@@ -165,27 +166,16 @@ export const FOLDED = {
 	"core/Game.cpp:AddJournalEntry":
 		"Journal.addJournalEntry + its #notify feedback path, core/Journal.js:73 (Game.cpp:1029–1098)",
 	"core/Scriptable/Actor.cpp:OfType":
-		"the local ofType helper inside Map::updateScripts' bump check, Actor.js:3560 (Actor.cpp:5521–5537)",
+		"the local ofType helper inside Map::updateScripts' bump check, Actor.js:3564 (Actor.cpp:5521–5537)",
 };
 
 // Every JS module's source, for relocations outside the ledger target.
 let engineSources = null;
 export function engineTree() {
 	if (engineSources) return engineSources;
-	engineSources = new Map();
-	const walk = (dir) => {
-		for (const entry of readdirSync(dir, { withFileTypes: true })) {
-			const full = join(dir, entry.name);
-			if (entry.isDirectory()) walk(full);
-			else if (entry.name.endsWith(".js")) {
-				engineSources.set(
-					relative(join(ROOT, "packages/engine/src"), full),
-					readFileSync(full, "utf8"),
-				);
-			}
-		}
-	};
-	walk(join(ROOT, "packages/engine/src"));
+	engineSources = new Map(
+		portFiles(ROOT).map((file) => [insidePort(file), readFileSync(join(ROOT, file), "utf8")]),
+	);
 	return engineSources;
 }
 

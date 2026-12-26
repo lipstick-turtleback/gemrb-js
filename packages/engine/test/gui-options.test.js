@@ -28,6 +28,7 @@ import {
 	SFXChannel,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { BlitFlags, Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { AmbientMgr } from "../src/core/Audio/AmbientMgr.js";
 import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
@@ -45,7 +46,6 @@ import {
 	setAudioDriver,
 	setMusicLoop,
 } from "../src/core/Interface.js";
-import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
 import { openAudioOptions } from "../src/GUIScripts/GUIOPT.js";
 
 // Mouse release toggles the bound variable in Button::OnMouseUp (Button.cpp:481–506).

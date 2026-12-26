@@ -2,6 +2,11 @@
 // GemRB port: GUIScripts/GUIOPTControls.py — the keyboard/gamepad binding pages.
 // BG2 helpers from GUIScripts/GUIOPTControls.py.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
@@ -9,11 +14,6 @@ import { getGuiDictionary, viewAddAlias } from "../core/GUI/GUIScriptInterface.j
 import { LabelFlags } from "../core/GUI/Label.js";
 import { Slider } from "../core/GUI/Slider.js";
 import { ModalShadow } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Point } from "../core/Region.js";
-import { Color, ColorBlack } from "../core/RGBAColor.js";
 import { controlSetVarAssoc, setBAM, setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { isBG1, isBG2OrEE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 

@@ -51,7 +51,7 @@ test("eng.togglePause is the unforced TogglePause: refused in a cutscene (real d
 }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
 	const { ScreenFlags } = await import("../src/core/GUI/GameControl.js");
-	const { BitOp } = await import("../src/core/globals.js");
+	const { BitOp } = await import("@gemrb-js/formats/core/globals.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const game = gameFolder("bg2-demo/game/");

@@ -3,8 +3,8 @@
 // projectl.ids carries `// comment` tails, and AddSymbols stores an 8-character ResRef.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { ProjectileServer } from "../src/core/ProjectileServer.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const PSTEE_ROWS = [
 	"IDS V1.0",

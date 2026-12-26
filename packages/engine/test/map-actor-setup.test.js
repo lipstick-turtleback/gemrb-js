@@ -3,11 +3,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SELECT_QUIET } from "../src/core/Game.js";
 import { AreaMap } from "../src/core/Map.js";
-import { Point } from "../src/core/Region.js";
 import { DNJ } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const actor = (stats = {}) => ({
 	Modified: { ...stats },

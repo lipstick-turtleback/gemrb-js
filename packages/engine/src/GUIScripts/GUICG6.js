@@ -7,13 +7,13 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getWindow } from "../core/GUI/GUIScriptInterface.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { IE } from "../includes/ie_stats.js";
 import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
 import { isAnyEE } from "./GameCheck.js";
 import { LUSKILLS_TYPE_CHARGEN, setupSkillsWindow } from "./LUSkillsSelection.js";

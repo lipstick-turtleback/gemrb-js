@@ -4,9 +4,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
-import { BitOp } from "../src/core/globals.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
 import {
 	displayMisc,
 	getRecordsWindow,

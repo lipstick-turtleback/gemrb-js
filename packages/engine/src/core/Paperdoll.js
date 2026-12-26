@@ -12,8 +12,8 @@
 // (GemRB home of the law); this module keeps the BMP row-palette loader (palettes16,
 // Interface.h LoadPalette) it consumes. Verified byte-identical to the former port.
 
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
 import { setupPaperdollColours } from "./CharAnimations.js";
-import { Palette } from "./Palette.js";
 
 // Paperdoll body-palette assembly for creatures whose avatars.2da PALETTE
 // column is "0" (BG2 creatures — e.g. Shadow Thief CHMB1, duergar CDMB1),

@@ -10,12 +10,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { getScriptingView, viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { Window, WindowFlags } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Region } from "../src/core/Region.js";
 import {
 	closeTopWindow,
 	createTopWinLoader,

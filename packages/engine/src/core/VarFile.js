@@ -8,7 +8,7 @@
 // End GemRB port metadata
 
 // --- Phase 2 (core-mirror-gemrb): folded into the engine from @grb/core ---
-import { BinaryFormatError } from "./errors.js";
+import { BinaryFormatError } from "@gemrb-js/formats/core/errors.js";
 
 /**
  * VAR (script variable definitions) parser — a flat sequence of 44-byte records

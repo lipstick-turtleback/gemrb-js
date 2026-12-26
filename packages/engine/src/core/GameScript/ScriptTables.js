@@ -9,9 +9,9 @@
 
 // GameScript.cpp:1284–1801. Resource loading is supplied by the caller.
 
-import { DebugMode, inDebugMode } from "../Debug.js";
-import { GFFlags } from "../globals.js";
-import { error } from "../Logging/Logging.js";
+import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { error } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { TABLE_NPOS } from "../Table.js";
 import { actionLinksBatch } from "./ActionLinks.js";
 import { dialogActionLinks, dialogTriggerLinks } from "./DialogLinks.js";

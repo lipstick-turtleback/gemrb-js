@@ -15,11 +15,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Effect } from "@gemrb-js/formats/core/Effect.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
-import { Effect } from "../src/core/Effect.js";
 import { getDisplayMessage } from "../src/core/Interface.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { OpcodeParams } from "../src/includes/opcode_params.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 

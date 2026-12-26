@@ -17,9 +17,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { GameControl, pulsatePortraitBorder } from "../src/core/GUI/GameControl.js";
-import { Region } from "../src/core/Region.js";
 
 const button = () => {
 	const btn = new Button(new Region(0, 0, 20, 20));

@@ -11,17 +11,17 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Button } from "../src/core/GUI/Button.js";
-import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Window } from "../src/core/GUI/Window.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Button } from "../src/core/GUI/Button.js";
+import { TextArea } from "../src/core/GUI/TextArea.js";
+import { Window } from "../src/core/GUI/Window.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { enterGame } from "../src/GUIScripts/Game.js";
 import { onLoad } from "../src/GUIScripts/MessageWindow.js";

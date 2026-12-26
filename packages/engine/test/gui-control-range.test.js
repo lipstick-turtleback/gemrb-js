@@ -4,10 +4,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Control, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
-import { Region } from "../src/core/Region.js";
 
 test("ctor seeds the value range from MaxValueRange (:29)", () => {
 	assert.deepEqual(Control.MaxValueRange, [0, INVALID_VALUE]);

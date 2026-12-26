@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
 import { ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { KeyDownMask } from "../src/core/GUI/EventMgr.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { Window, WindowFlags } from "../src/core/GUI/Window.js";
-import { Point, Region, Size } from "../src/core/Region.js";
 import { Video } from "../src/core/Video/Video.js";
 
 const makeTextArea = () => {

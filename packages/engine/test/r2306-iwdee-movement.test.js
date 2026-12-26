@@ -4,12 +4,12 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine, createAnimationRateLookup } from "../src/boot.js";
 import { UNHARDCODED_BG2EE, UNHARDCODED_IWDEE } from "../src/data/unhardcoded/index.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("IWE-8: only the stock table yields to animation INIs, including zero", () => {
 	let reads = 0;

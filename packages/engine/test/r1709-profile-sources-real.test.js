@@ -9,11 +9,11 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { addGameOverrides, readEngineName } from "../src/core/Interface.js";
-import { ResourceManager } from "../src/core/ResourceManager.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
-import { SClassID } from "../src/includes/SClassID.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";

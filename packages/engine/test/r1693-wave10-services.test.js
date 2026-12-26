@@ -9,19 +9,19 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { getOrient, Orient } from "@gemrb-js/formats/core/Orientation.js";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { FixedSizeString } from "@gemrb-js/formats/core/Strings/CString.js";
+import { fmtArity, fmtFormat, formatToN } from "@gemrb-js/formats/core/Strings/Format.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { keyMapKey } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
+import { buildKey } from "@gemrb-js/formats/testing/fixtures";
 import { bg2TimeStruct, TimeStruct, timeStructFrom2da } from "../src/core/Core.js";
 import { initializeSearchPath } from "../src/core/Interface.js";
 import { CoreSettings } from "../src/core/InterfaceConfig.js";
-import { getOrient, Orient } from "../src/core/Orientation.js";
-import { ResourceManager } from "../src/core/ResourceManager.js";
 import { keyIndexView } from "../src/core/Resources/game-sources.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { FixedSizeString } from "../src/core/Strings/CString.js";
-import { fmtArity, fmtFormat, formatToN } from "../src/core/Strings/Format.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { UNHARDCODED_BG2, UNHARDCODED_SHARED } from "../src/data/unhardcoded/index.js";
-import { keyMapKey } from "../src/plugins/KEYImporter/KEYImporter.js";
-import { buildKey } from "./helpers/fixtures.js";
 import { directoryBytes } from "./helpers/override-bytes.js";
 
 /* ------------------------------------------------------------------ SVC-13 */

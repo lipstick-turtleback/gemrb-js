@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
@@ -17,7 +18,6 @@ import {
 import * as CharGen9 from "../src/GUIScripts/iwd2/CharGen9.js";
 import { getPersistButtons } from "../src/GUIScripts/iwd2/CharOverview.js";
 import { Feat } from "../src/includes/ie_feats.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { actorOf, installPythonBindings, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 /* ------------------------------------------------------------------ tables */

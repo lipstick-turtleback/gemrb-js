@@ -5,7 +5,12 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 
 /** The engine's own tests, and those that need another package as well. */
-export const TEST_DIRS = ["packages/engine/test", "tests/integration", "tests/integration/sdl"];
+export const TEST_DIRS = [
+	"packages/engine/test",
+	"packages/formats/test",
+	"tests/integration",
+	"tests/integration/sdl",
+];
 
 /**
  * Does the test file a `verified` marker names actually exist?

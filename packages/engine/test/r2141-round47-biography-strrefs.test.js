@@ -36,7 +36,7 @@ async function tlkOf(name) {
 	const file = `${root}lang/en_US/dialog.tlk`;
 	if (!existsSync(file)) return null;
 	const bytes = new Uint8Array(readFileSync(file));
-	const { parseTlkSync } = await import("../src/plugins/TLKImporter/TLKImporter.js");
+	const { parseTlkSync } = await import("@gemrb-js/formats/plugins/TLKImporter/TLKImporter.js");
 	return parseTlkSync({
 		name: "dialog.tlk",
 		size: bytes.length,

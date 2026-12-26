@@ -17,10 +17,10 @@
 // core->HasFeature are injected via options; the raster is the host's.
 
 // Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
-import { hasFeature as coreHasFeature, GFFlags } from "./globals.js";
-import { Point } from "./Region.js";
-import { Color } from "./RGBAColor.js";
-import { BlitFlags } from "./Sprite2D.js";
+import { hasFeature as coreHasFeature, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
 
 /** TileOverlay (TileOverlay.h:16–36). */

@@ -6,7 +6,6 @@ import test from "node:test";
 import { createSoundMgr } from "@gemrb-js/engine/boot.js";
 import { AudioBufferFormat } from "@gemrb-js/engine/core/Audio/AudioBackend.js";
 import { MusicLoop } from "@gemrb-js/engine/core/Audio/MusicLoop.js";
-import { AudioPlaybackConfig } from "@gemrb-js/engine/core/Audio/PlaybackConfig.js";
 import { setAudioDriver, setAudioSettings, setMusicMgr } from "@gemrb-js/engine/core/Interface.js";
 import { ChannelManager } from "@gemrb-js/engine/plugins/SDLAudio/ChannelManager.js";
 import { GradualSound } from "@gemrb-js/engine/plugins/SDLAudio/GradualSound.js";
@@ -16,6 +15,7 @@ import {
 	SDLAudioBackend,
 	SDLSoundBufferHandle,
 } from "@gemrb-js/engine/plugins/SDLAudio/SDLAudio.js";
+import { AudioPlaybackConfig } from "@gemrb-js/formats/core/Audio/PlaybackConfig.js";
 import { createSDL } from "@gemrb-js/sdl";
 
 const DEV = 2; // the mixer's SDL audio device id on the dummy driver

@@ -14,11 +14,11 @@ import {
 	mainLogger,
 	Point,
 } from "@gemrb-js/engine";
-import { createEffect } from "@gemrb-js/engine/core/Effect.js";
 import { EffectQueue } from "@gemrb-js/engine/core/EffectQueue.js";
 import { applyEffect } from "@gemrb-js/engine/core/Interface.js";
 import { SLOT } from "@gemrb-js/engine/core/Inventory.js";
 import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
+import { createEffect } from "@gemrb-js/formats/core/Effect.js";
 import { HOUR, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugMember, DEBUG_PARTY, standApart } from "./dev-entry.js";
 import { FIGHT_ID, randomFight } from "./random-fights.js";

@@ -4,14 +4,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags, Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { AutoresizeFlags, View, ViewFlags } from "../src/core/GUI/View.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { BitOp } from "../src/core/globals.js";
-import { Point, Region } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
-import { BlitFlags, Sprite2D } from "../src/core/Sprite2D.js";
-import { PixelFormat } from "../src/core/Video/Pixels.js";
 
 test("View: hit-test respects frame + Invisible/IgnoreEvents", () => {
 	const v = new View(new Region(0, 0, 10, 10));

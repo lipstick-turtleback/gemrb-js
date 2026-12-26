@@ -15,12 +15,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { View } from "@gemrb-js/engine/core/GUI/View.js";
 import { WindowManager } from "@gemrb-js/engine/core/GUI/WindowManager.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
-import { BlitFlags, Sprite2D } from "@gemrb-js/engine/core/Sprite2D.js";
-import { PixelFormat } from "@gemrb-js/engine/core/Video/Pixels.js";
 import { BufferFormat } from "@gemrb-js/engine/core/Video/Video.js";
 import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags, Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { createSDL } from "@gemrb-js/sdl";
 
 /** A flat RGBA sprite: one colour for the whole sheet. */

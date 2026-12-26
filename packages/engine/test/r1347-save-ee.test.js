@@ -12,10 +12,10 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { parseSav } from "@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { getAmbientManager } from "../src/core/Interface.js";
 import { parseGam } from "../src/plugins/GAMImporter/GAMImporter.js";
-import { parseSav } from "../src/plugins/SAVImporter/SAVImporter.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against the BG2:EE disc";

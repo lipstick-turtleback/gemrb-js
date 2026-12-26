@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { getGuiDictionary, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 import { creditsPress, movieState, onLoad, playPress } from "../src/GUIScripts/GUIMOVIE.js";
 import { controlSetVarAssoc, textAreaSetOptions } from "../src/plugins/GUIScript/GUIScript.js";
 

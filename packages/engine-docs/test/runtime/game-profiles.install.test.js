@@ -14,8 +14,8 @@ import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { readEngineMode } from "@gemrb-js/engine/core/Resources/game-sources.js";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
-import { parseChitinKey } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parseChitinKey } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 

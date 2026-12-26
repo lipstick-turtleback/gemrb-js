@@ -7,17 +7,16 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { Button } from "../src/core/GUI/Button.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Button } from "../src/core/GUI/Button.js";
 import { getPortraitButtons } from "../src/GUIScripts/PortraitWindow.js";
 
 /** Collect the log lines a block emits, plus its result. */

@@ -17,7 +17,7 @@ import {
 	getProtagonistBiography,
 	openBiographyWindow,
 } from "@gemrb-js/engine/GUIScripts/GUIRECCommon.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const SCRIPTS = new URL("../../../engine/src/GUIScripts/", import.meta.url);
 const source = (rel) => readFileSync(new URL(rel, SCRIPTS), "utf8");

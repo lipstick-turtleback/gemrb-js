@@ -6,11 +6,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { signedStat } from "@gemrb-js/formats/core/ie_types.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { FT } from "../src/core/DisplayMessage.js";
-import { GFFlags } from "../src/core/globals.js";
 import { getDictionary, setSpellCore } from "../src/core/Interface.js";
-import { signedStat } from "../src/core/ie_types.js";
-import { Point } from "../src/core/Region.js";
 import {
 	Actor,
 	chunkActor,
@@ -19,7 +20,6 @@ import {
 	Verbal,
 } from "../src/core/Scriptable/Actor.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { PI } from "../src/includes/opcode_params.js";
 
 test("ApplyModal with an AoE modal goes through core->ApplySpellPoint", () => {

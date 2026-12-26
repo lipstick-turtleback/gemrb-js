@@ -4,17 +4,18 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
-import { CREItem, IE_INV_ITEM } from "../src/core/Inventory.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE_SPL } from "@gemrb-js/formats/core/Spell.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { CREItem, IE_INV_ITEM } from "../src/core/Inventory.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { IE_SPL } from "../src/core/Spell.js";
 import {
 	IE_IWD2_SPELL_CLERIC,
 	IE_IWD2_SPELL_DOMAIN,
@@ -44,7 +45,6 @@ import {
 	learnPriestSpells,
 	unsetupSpellLevels,
 } from "../src/GUIScripts/Spellbook.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /* ---------------------------------------------------------------- fixtures */
 

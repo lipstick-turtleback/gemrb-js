@@ -7,13 +7,13 @@
 import assert from "node:assert/strict";
 import { Session } from "node:inspector/promises";
 import test from "node:test";
-import { GemPolygon } from "@gemrb-js/engine/core/Polygon.js";
-import { Point, Region, Size } from "@gemrb-js/engine/core/Region.js";
-import { BlitFlags, Sprite2D } from "@gemrb-js/engine/core/Sprite2D.js";
 import { TileOverlay } from "@gemrb-js/engine/core/TileOverlay.js";
-import { PixelFormat } from "@gemrb-js/engine/core/Video/Pixels.js";
 import { BufferFormat, NO_TINT } from "@gemrb-js/engine/core/Video/Video.js";
 import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
+import { GemPolygon } from "@gemrb-js/formats/core/Polygon.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags, Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { createSDL } from "@gemrb-js/sdl";
 
 /** Bytes V8's sampling profiler attributes to `fn` (64-byte interval, GC'd objects included). */

@@ -12,7 +12,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { getPlatformFilesystem, setPlatformFilesystem } from "../src/core/System/VFS.js";
+import { getPlatformFilesystem, setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 import { UNHARDCODED_BG2 } from "../src/data/unhardcoded/index.js";
 import { fixRaceTable } from "../src/GUIScripts/FixRaceTable.js";
 

@@ -5,13 +5,13 @@
 // ResolveSpellIndex (:241–328), the 50-slot inventory (:902), and none of the BG-only rules.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ByteWriter, writeFixed } from "@gemrb-js/formats/core/Streams/ByteWriter.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	IE_IWD2_SPELL_DOMAIN,
 	IE_IWD2_SPELL_INNATE,
 	IE_IWD2_SPELL_WIZARD,
 } from "../src/core/Spellbook.js";
-import { ByteWriter, writeFixed } from "../src/core/Streams/ByteWriter.js";
-import { IE } from "../src/includes/ie_stats.js";
 import {
 	CRE_V2_2,
 	importCharacter,

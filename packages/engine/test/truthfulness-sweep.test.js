@@ -46,7 +46,7 @@ test("HasSpecialDeathReaction reads death.2da by reacting row and dead column (G
 });
 
 test("resrefs compare without case, over 8 characters (ie_types.h ResRef strnicmp)", async () => {
-	const { resRefEquals } = await import("../src/core/ie_types.js");
+	const { resRefEquals } = await import("@gemrb-js/formats/core/ie_types.js");
 	assert.equal(resRefEquals("AR0602", "ar0602"), true);
 	assert.equal(resRefEquals("SPWI112X", "spwi112xLONGER"), true, "only 8 characters count");
 	assert.equal(resRefEquals("AR0602", "AR0603"), false);
@@ -61,7 +61,7 @@ test("Spellbook::CountSpells matches a spell written in another case (Spellbook.
 });
 
 test("script names compare without case, over 32 characters (ie_types.h ieVariable strnicmp)", async () => {
-	const { variableEquals } = await import("../src/core/ie_types.js");
+	const { variableEquals } = await import("@gemrb-js/formats/core/ie_types.js");
 	assert.equal(variableEquals("Muck", "muck"), true, "AR1401's lava trap hack keys on this");
 	assert.equal(variableEquals("A".repeat(32) + "x", "a".repeat(32) + "y"), true);
 	assert.equal(variableEquals("Imoen", "Minsc"), false);
@@ -104,7 +104,7 @@ test("a PTF_LIGHT projectile builds its light (Projectile.cpp:324 CreateLight(Si
 
 test("PEF_TINT tints from the PAL32 gradient middle, entry 6 when black (Projectile.cpp:278–287)", async () => {
 	const { Projectile, PEF, PTF } = await import("../src/core/Projectile.js");
-	const { Color } = await import("../src/core/RGBAColor.js");
+	const { Color } = await import("@gemrb-js/formats/core/RGBAColor.js");
 	const pal32 = Array.from({ length: 32 }, (_, i) => new Color(i, i, i, 255));
 	const run = (black) => {
 		const p = new Projectile();
@@ -125,8 +125,8 @@ test("PEF_TINT tints from the PAL32 gradient middle, entry 6 when black (Project
 
 test("PTF_COLOUR builds the paperdoll palette from the gradients (Projectile.cpp:149–160, 317–318)", async () => {
 	const { Projectile, PTF } = await import("../src/core/Projectile.js");
-	const { Palette } = await import("../src/core/Palette.js");
-	const { Color } = await import("../src/core/RGBAColor.js");
+	const { Palette } = await import("@gemrb-js/formats/core/Palette.js");
+	const { Color } = await import("@gemrb-js/formats/core/RGBAColor.js");
 	const own = new Palette();
 	const frame = { getPalette: () => own };
 	const p = new Projectile();
@@ -157,7 +157,7 @@ test("PTF_COLOUR builds the paperdoll palette from the gradients (Projectile.cpp
 
 test("GameData::GetVEFObject (GameData.cpp:259–280): VEF, else 2DA, else a lone VVC", async () => {
 	const { GameData } = await import("../src/core/GameData.js");
-	const { SClassID } = await import("../src/includes/SClassID.js");
+	const { SClassID } = await import("@gemrb-js/formats/includes/SClassID.js");
 	const { Table } = await import("../src/core/Table.js");
 	const game = { gameTime: 100 };
 	// ScriptedAnimation is now built through GameData itself: exists(VVC) + a
@@ -203,7 +203,7 @@ test("GameData::GetVEFObject (GameData.cpp:259–280): VEF, else 2DA, else a lon
 
 test("SetupWall builds a real polygon the hit test can query (Projectile.cpp:1152–1186)", async () => {
 	const { Projectile } = await import("../src/core/Projectile.js");
-	const { Point } = await import("../src/core/Region.js");
+	const { Point } = await import("@gemrb-js/formats/core/Region.js");
 	const p = new Projectile();
 	p.Pos = new Point(500, 500);
 	p.Orientation = 0;
@@ -282,7 +282,7 @@ test("HandleAnkhegStance reads the animation type from the actor's anims (Movabl
 
 test("TryToHide (Actor.cpp:11099–11168) calls HideFailed (Actor.cpp:11036–11064): ref_lightness 43, signed light math, stealth disabled on failure", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const mk = (lightness, rollValue) => {
 		const a = new Actor({});
 		const applied = [];
@@ -381,9 +381,9 @@ test("dice-count AoE targets roll through core->Roll when no roll is injected (P
 });
 
 test("EXTRACOUNT decrements the area variable on death (Actor.cpp:5725–5743)", async () => {
-	const { ieVarsMap } = await import("../src/core/ie_types.js");
+	const { ieVarsMap } = await import("@gemrb-js/formats/core/ie_types.js");
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const locals = new ieVarsMap();
 	locals.set("EXTRACOUNT2", 3);
 	const a = new Actor({});
@@ -418,8 +418,8 @@ test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:
 	};
 	let loads = 0;
 	const { storeFromRecord } = await import("../src/core/StoreSession.js");
-	const { CachePath, cacheDirectory } = await import("../src/core/Streams/FileCache.js");
-	const { parseSto } = await import("../src/plugins/STOImporter/STOImporter.js");
+	const { CachePath, cacheDirectory } = await import("@gemrb-js/formats/core/Streams/FileCache.js");
+	const { parseSto } = await import("@gemrb-js/formats/plugins/STOImporter/STOImporter.js");
 	cacheDirectory.clear();
 	// boot's StoreMgr seam (STOImporter::GetStore): a Store from the parsed record, read
 	// from CachePath once SaveStore has written it there
@@ -474,7 +474,7 @@ test("ReadItem's tail: random treasure, iwd gold roll, SanitizeItem; a bad entry
 
 test("TryToHide refuses when the Stealth button (ACT_STEALTH = 0) is disabled, not QSPELL1", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const a = new Actor({});
 	a.fxqueue = { svc: () => ({ resolveEffect: () => 279 }), createEffect: () => ({}) };
 	a.services = { ...a.services, applyEffect() {} };
@@ -493,8 +493,8 @@ test("Game declares version (GemRB) and randomEncounterEntry (Game.h:234, 277)",
 
 test("Highlightable members default as upstream; a container outline draws (Highlightable.h:28–40)", async () => {
 	const { Container } = await import("../src/core/Scriptable/Container.js");
-	const { GemPolygon } = await import("../src/core/Polygon.js");
-	const { Point } = await import("../src/core/Region.js");
+	const { GemPolygon } = await import("@gemrb-js/formats/core/Polygon.js");
+	const { Point } = await import("@gemrb-js/formats/core/Region.js");
 	const c = new Container({ hasFeature: () => false });
 	assert.deepEqual(
 		[c.outlineColor.r, c.outlineColor.a],
@@ -531,7 +531,7 @@ test("CanMoveItem: 0 undroppable, -1 an item, the stack for gold (Interface.cpp:
 
 test("TryToHide truncates the IWD2 light penalty after unsigned multiplication (Actor.cpp:11153–11160)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const mk = (rollValue) => {
 		const a = new Actor({});
 		a.services = {

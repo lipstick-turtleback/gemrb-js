@@ -9,22 +9,21 @@
 // 65535 ceiling was applied silently (:313–318).
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import {
-	CoreInitializationException,
-	loadFromCFG,
-	loadFromDictionary,
-	loadFromStream,
-} from "../src/core/InterfaceConfig.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { StringMap } from "../src/core/Strings/StringMap.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { StringMap } from "@gemrb-js/formats/core/Strings/StringMap.js";
+import {
+	CoreInitializationException,
+	loadFromCFG,
+	loadFromDictionary,
+	loadFromStream,
+} from "../src/core/InterfaceConfig.js";
 
 /** A StringMap from a plain object, the shape LoadFromDictionary consumes. */
 function cfgOf(values) {

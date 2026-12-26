@@ -9,8 +9,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_DURATION } from "../src/core/Effect.js";
-import { RAND, seedInstance } from "../src/core/RNG.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { RAND, seedInstance } from "@gemrb-js/formats/core/RNG.js";
 import { Feat } from "../src/includes/ie_feats.js";
 import { Actor, IE_ANI } from "../src/index.js";
 

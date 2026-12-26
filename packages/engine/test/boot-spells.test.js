@@ -7,11 +7,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView } from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { importSpell } from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { setUpdateScripts } from "../src/core/Interface.js";
-import { IE } from "../src/includes/ie_stats.js";
-import { importSpell } from "../src/plugins/SPLImporter/SPLImporter.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";

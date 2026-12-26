@@ -14,13 +14,13 @@ import { TimeStruct } from "@gemrb-js/engine/core/Core.js";
 import { GlobalTimer } from "@gemrb-js/engine/core/GlobalTimer.js";
 import { DF_FREEZE_SCRIPTS } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
 import { mainLoopFrame } from "@gemrb-js/engine/core/Interface.js";
-import { Region } from "@gemrb-js/engine/core/Region.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
 import { UNHARDCODED_BG2 } from "@gemrb-js/engine/data/unhardcoded/bg2.js";
 import { UNHARDCODED_IWD } from "@gemrb-js/engine/data/unhardcoded/iwd.js";
 import { UNHARDCODED_PST } from "@gemrb-js/engine/data/unhardcoded/pst.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 
-/** The gametime.2da derivation from a shipped table, exactly as boot does it (boot.js:2995). */
+/** The gametime.2da derivation from a shipped table, exactly as boot does it (boot.js:3018). */
 function timeFor(tables, key) {
 	const table = new Table(tables[key], "gametime");
 	const time = new TimeStruct();

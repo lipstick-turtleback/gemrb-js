@@ -21,6 +21,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { pathToFileURL } from "node:url";
+import { PORT_ROOTS } from "./port-roots.mjs";
 
 /** How many names the report prints (rule 21: the tail of a long list is triage noise). */
 export const NAME_LIMIT = 60;
@@ -161,7 +162,7 @@ function main() {
 			return [];
 		}
 	};
-	const engineFiles = load("packages/engine/src");
+	const engineFiles = PORT_ROOTS.flatMap(load);
 	const supplierFiles = [
 		...engineFiles,
 		...load("apps/game").filter((f) => !f.path.includes("/dist/")),

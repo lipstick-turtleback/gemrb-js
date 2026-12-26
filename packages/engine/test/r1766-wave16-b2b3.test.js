@@ -4,27 +4,26 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { setupHP } from "../src/core/CharGen.js";
-import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
-import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
-import { variableActionLinks } from "../src/core/GameScript/VariableLinks.js";
-import { Tooltip } from "../src/core/GUI/Tooltip.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Size } from "../src/core/Region.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Size } from "@gemrb-js/formats/core/Region.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { parseTis } from "@gemrb-js/formats/plugins/TISImporter/TISImporter.js";
+import { setupHP } from "../src/core/CharGen.js";
+import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
+import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
+import { variableActionLinks } from "../src/core/GameScript/VariableLinks.js";
+import { Tooltip } from "../src/core/GUI/Tooltip.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import { Actor, GFFlags, IE } from "../src/index.js";
 import { parseAre, parseAreEntities, serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
-import { parseTis } from "../src/plugins/TISImporter/TISImporter.js";
 
 function captureLog(fn) {
 	const lines = [];

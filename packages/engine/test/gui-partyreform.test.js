@@ -3,13 +3,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { getScriptingView, setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { ModalShadow, Window, WindowPosition } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import {
 	openReformPartyWindow,
@@ -17,7 +18,6 @@ import {
 	updateReformWindow,
 } from "../src/GUIScripts/PartyReform.js";
 import { getPortraitButtons } from "../src/GUIScripts/PortraitWindow.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const SPRITE = { ref: "P1", Frame: { x: 0, y: 0, w: 10, h: 10 } };
 

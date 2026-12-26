@@ -16,12 +16,16 @@
 // GetOwnerID/SetOwnerID are the live accessors.
 
 // Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
-import { CHARGE_COUNTERS, hasFeature as coreHasFeature, GFFlags } from "./globals.js";
+import {
+	CHARGE_COUNTERS,
+	hasFeature as coreHasFeature,
+	GFFlags,
+} from "@gemrb-js/formats/core/globals.js";
+import { IE_ITEM_RECHARGE } from "@gemrb-js/formats/core/Item.js";
+import { ieStrRef, resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { IE_INV_ITEM } from "./Inventory.js";
-import { IE_ITEM_RECHARGE } from "./Item.js";
-import { ieStrRef, resRefEquals } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
 
 /** StoreType (Store.h:30–38). */
 export const StoreType = Object.freeze({

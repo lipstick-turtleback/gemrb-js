@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GlobalTimer } from "@gemrb-js/engine/core/GlobalTimer.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 
 const harness = (clock) => {
 	const calls = [];

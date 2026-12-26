@@ -8,10 +8,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Orient } from "@gemrb-js/formats/core/Orientation.js";
+import { RGBModifier } from "@gemrb-js/formats/core/Palette.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { EffectQueue } from "../src/core/EffectQueue.js";
-import { GFFlags } from "../src/core/globals.js";
-import { Orient } from "../src/core/Orientation.js";
-import { RGBModifier } from "../src/core/Palette.js";
 import {
 	APF,
 	copyEffectQueue,
@@ -24,9 +26,7 @@ import {
 	PTF,
 	projectileGameTime,
 } from "../src/core/Projectile.js";
-import { Point } from "../src/core/Region.js";
 import { P_HOLD, ScriptedAnimation } from "../src/core/ScriptedAnimation.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 import { VEFObject } from "../src/core/VEFObject.js";
 
 const mkProj = (services = {}) => new Projectile({ services });

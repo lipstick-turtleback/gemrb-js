@@ -9,9 +9,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Animation, AnimationFlags, setAnimationClock } from "../src/core/Animation.js";
+import { Animation, AnimationFlags, setAnimationClock } from "@gemrb-js/formats/core/Animation.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { setTimerClock } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 
 /** A Sprite2D stand-in: Frame region + renderFlags (Animation.cpp:26–30 reads Frame). */
 function frame() {

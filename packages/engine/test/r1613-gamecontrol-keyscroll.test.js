@@ -6,8 +6,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { GameControl, SK } from "../src/core/GUI/GameControl.js";
-import { Region } from "../src/core/Region.js";
 
 const mk = (dict = {}) =>
 	new GameControl(new Region(0, 0, 200, 100), {

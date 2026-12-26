@@ -6,9 +6,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { FindPathRequestType } from "../src/core/PathFinderRequest.js";
-import { Point } from "../src/core/Region.js";
 import { IE_ANI, Movable, MovementState } from "../src/core/Scriptable/Movable.js";
 
 const mkMovable = () => {

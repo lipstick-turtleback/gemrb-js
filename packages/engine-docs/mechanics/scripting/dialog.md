@@ -376,8 +376,8 @@ the harness scope. See `core/GameScript/GameScript.cpp:1885–1927`,
 
 ## 8. Implementation and test entry points
 
-Follow the [DLG importer](../../../engine/src/plugins/DLGImporter/DLGImporter.js)
-into [state selection](../../../engine/src/core/Dialog.js),
+Follow the [DLG importer](../../../formats/src/plugins/DLGImporter/DLGImporter.js)
+into [state selection](../../../formats/src/core/Dialog.js),
 [session control](../../../engine/src/core/DialogHandler.js) and
 [GUI callbacks](../../../engine/src/GUIScripts/GUIWORLD.js).
 The [handler tests](../../../engine/test/dialog-handler.test.js)

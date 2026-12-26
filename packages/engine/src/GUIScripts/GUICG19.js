@@ -7,14 +7,14 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { RESOURCE_DIRECTORY } from "../core/Interface.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { IE } from "../includes/ie_stats.js";
-import { SClassID } from "../includes/SClassID.js";
 import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
 import { addDefaultVoiceSet, overrideDefaultVoiceSet } from "./GUICommon.js";

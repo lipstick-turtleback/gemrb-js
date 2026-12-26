@@ -5,23 +5,23 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { personalLineDistance } from "../src/core/Core.js";
-import { BinaryFormatError } from "../src/core/errors.js";
-import { Button } from "../src/core/GUI/Button.js";
-import { Window } from "../src/core/GUI/Window.js";
-import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { BinaryFormatError } from "@gemrb-js/formats/core/errors.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Point } from "../src/core/Region.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { parseChitinKey } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
+import { parseTis } from "@gemrb-js/formats/plugins/TISImporter/TISImporter.js";
+import { buildKey, memoryRandomAccess } from "@gemrb-js/formats/testing/fixtures";
+import { personalLineDistance } from "../src/core/Core.js";
+import { Button } from "../src/core/GUI/Button.js";
+import { Window } from "../src/core/GUI/Window.js";
+import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { Actor, AreaMap, Game } from "../src/index.js";
-import { parseChitinKey } from "../src/plugins/KEYImporter/KEYImporter.js";
-import { parseTis } from "../src/plugins/TISImporter/TISImporter.js";
-import { buildKey, memoryRandomAccess } from "./helpers/fixtures.js";
 
 /** Capture engine log lines (the Log seam, not the console) — rule 12 assertions. */
 function capture(fn) {
@@ -170,7 +170,7 @@ test("cancelPointerTracking unwinds a pressed button without toggling it", () =>
 // --- the save override table fails Init, it does not abort the load ----------------------
 
 test("a broken save override leaves an unusable table, and boot keeps loading", async () => {
-	const { TlkOverride } = await import("../src/plugins/TLKImporter/TlkOverride.js");
+	const { TlkOverride } = await import("@gemrb-js/formats/plugins/TLKImporter/TlkOverride.js");
 	const broken = new TlkOverride(new Uint8Array(20), null);
 	assert.equal(broken.initialized, false);
 	assert.equal(broken.getString(0), null);
@@ -206,7 +206,7 @@ test("a TIS marker that is not 'TIS V1  ' is refused, while a headerless slice s
 
 test("the channel split reads 4096 bytes per chunk at either depth (WAVReader.cpp:79–89)", async () => {
 	const { channelSplitFrames, RawPcmReader, CHANNEL_SPLIT_BUFFER_SIZE } = await import(
-		"../src/plugins/WAVReader/WAVReader.js"
+		"@gemrb-js/formats/plugins/WAVReader/WAVReader.js"
 	);
 	assert.equal(CHANNEL_SPLIT_BUFFER_SIZE, 4096);
 	assert.equal(channelSplitFrames(true), 1024, "4096 / (2 channels * 2 bytes)");

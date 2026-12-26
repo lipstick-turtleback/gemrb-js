@@ -11,7 +11,7 @@
 import fsSync from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { splitGamePath } from "@gemrb-js/engine/core/Resources/game-path.js";
+import { splitGamePath } from "@gemrb-js/formats/core/Resources/game-path.js";
 
 const APP_STORE_CONTAINERS = [
 	"com.beamdog.baldursgateenhancededition",
@@ -48,7 +48,7 @@ export function userProfilePathFromEnv(env = {}, isDir = () => false, platform =
 	return env.XDG_DATA_HOME ? env.XDG_DATA_HOME : path.join(home, ".local", "share");
 }
 
-/** @implements {import("@gemrb-js/engine").RandomAccessFile} */
+/** @implements {import("@gemrb-js/formats/core/Resources/contracts.js").RandomAccessFile} */
 class NodeRandomAccessFile {
 	/**
 	 * No FileHandle is held between reads: lazily-read archives (BIFs) stay "open" for the
@@ -123,7 +123,7 @@ function cacheKey(absDir) {
 	return path.normalize(absDir).toLowerCase();
 }
 
-/** @implements {import("@gemrb-js/engine").GameFilesystem} */
+/** @implements {import("@gemrb-js/formats/core/Resources/contracts.js").GameFilesystem} */
 export class NodeFilesystem {
 	/** @param {string} root absolute or relative installation directory */
 	/**

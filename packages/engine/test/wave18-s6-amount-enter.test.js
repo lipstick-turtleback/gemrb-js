@@ -14,11 +14,11 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { TextEdit } from "../src/core/GUI/TextEdit.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 import { StoreType } from "../src/core/Store.js";
 import { bindStoreSession, bindStoreShoppingWindow } from "../src/GUIScripts/GUISTORE.js";
 

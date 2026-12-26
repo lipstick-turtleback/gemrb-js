@@ -20,15 +20,15 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { GUIColors } from "@gemrb-js/engine/core/DisplayMessage.js";
 import { WorldMapControl } from "@gemrb-js/engine/core/GUI/WorldMapControl.js";
-import { Region } from "@gemrb-js/engine/core/Region.js";
+import { HCStrings } from "@gemrb-js/engine/includes/strrefs.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import {
 	WMP_ENTRY,
 	WMPAreaEntry,
 	WMPAreaLink,
 	WMPDirection,
 	WorldMap,
-} from "@gemrb-js/engine/core/WorldMap.js";
-import { HCStrings } from "@gemrb-js/engine/includes/strrefs.js";
+} from "@gemrb-js/formats/core/WorldMap.js";
 
 /** A scripted `rand(0, 99)`: records its bounds and answers the given draws in order. */
 function scriptedRand(...draws) {

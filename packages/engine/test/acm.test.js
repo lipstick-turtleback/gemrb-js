@@ -4,9 +4,9 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import { createGameSources, decodeAcm, TYPE_BY_EXT } from "@gemrb-js/engine";
+import { BinaryFormatError } from "@gemrb-js/formats/core/errors.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { BinaryFormatError } from "../src/core/errors.js";
 
 test("ACM decodes linear bands and carries inverse-transform history across blocks", () => {
 	const bits = [];

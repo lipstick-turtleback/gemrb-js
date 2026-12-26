@@ -29,7 +29,7 @@ Two sizes, both fixed: **48 bytes** for a V1 (BG1-era) record and
 (`CREImporter.cpp:1932`) and the V1 reader's reads add up to exactly `0x30`
 bytes (`EFFImporter.cpp:84–109`); the port names the two
 `CRE_EFFECT_V1_SIZE` / `CRE_EFFECT_V2_SIZE`
-(`packages/engine/src/plugins/EFFImporter/EFFImporter.js`). The very same V2
+(`packages/formats/src/plugins/EFFImporter/EFFImporter.js`). The very same V2
 body is embedded in ITM feature blocks, SPL effect blocks, CRE effect lists
 and projectile impact effects, and a standalone `.eff` file holds one behind
 its own 8-byte `EFF V2.0` signature — 8 + 264 = **272** bytes, the port's
@@ -58,7 +58,7 @@ rewrite lands on the `Effect` the reader returns, so it covers a standalone
 `.eff` and the ITM/SPL/CRE records that share the reader alike. The port splits
 the same step in two — the raw record keeps what the file said, and the
 five-entry table is applied in the record→`Effect` import
-(`importEffect`, `packages/engine/src/plugins/EFFImporter/EFFImporter.js:108–109`)
+(`importEffect`, `packages/formats/src/plugins/EFFImporter/EFFImporter.js:108–109`)
 — pinned with a non-remapped control and a V1 control in
 [`effects.records-standalone.test.js`](../../test/magic/effects.records-standalone.test.js).
 
@@ -112,7 +112,7 @@ one-body/two-sizes law — 48 vs 264, and 272 for a standalone file — in
 
 There is no second offset list to consult. The port decodes a record into one
 plain object per effect (`decodeCreEffect`,
-`packages/engine/src/plugins/EFFImporter/EFFImporter.js`), so the table above is
+`packages/formats/src/plugins/EFFImporter/EFFImporter.js`), so the table above is
 the only place the offsets exist; the names it produces (`parameter1`,
 `timingMode`, `isVariable`, …) are the ones quoted throughout this page. The key
 set itself is now a literal: `decodeCreEffect` returns **18** names for a V1 entry

@@ -17,15 +17,15 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { extToType } from "@gemrb-js/formats/core/Resources/resource-types.js";
 import { loadGemRBINI } from "../src/boot.js";
 import { mountUnhardcoded } from "../src/core/Interface.js";
-import { ResourceManager } from "../src/core/ResourceManager.js";
 import {
 	createGameSources,
 	OVERRIDE_BY_TYPE,
 	UNHARDCODED_BY_TYPE,
 } from "../src/core/Resources/game-sources.js";
-import { extToType } from "../src/core/Resources/resource-types.js";
 import { OVERRIDE_BG1, OVERRIDE_BG2 } from "../src/data/override/index.js";
 import {
 	UNHARDCODED_BG1,

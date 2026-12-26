@@ -10,7 +10,7 @@ import { getDictionary } from "@gemrb-js/engine/core/Interface.js";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
 import { IF } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const CHUNKING = 0x8000; // DAMAGE_CHUNKING (includes/damages.js:33)
 

@@ -17,10 +17,10 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { describe, it } from "node:test";
-import { WMP_ENTRY, WMPDirection } from "@gemrb-js/engine/core/WorldMap.js";
-import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
-import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
-import { parseWmp } from "@gemrb-js/engine/plugins/WMPImporter/WMPImporter.js";
+import { WMP_ENTRY, WMPDirection } from "@gemrb-js/formats/core/WorldMap.js";
+import { openBifArchive } from "@gemrb-js/formats/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
+import { parseWmp } from "@gemrb-js/formats/plugins/WMPImporter/WMPImporter.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";

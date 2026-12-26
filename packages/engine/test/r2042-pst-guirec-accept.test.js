@@ -5,8 +5,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, getMainLogLevel, setMainLogLevel } from "../src/core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import {
 	acceptLevelUp,
@@ -17,7 +22,6 @@ import {
 	setLevelUpState,
 	setLevelUpWindow,
 } from "../src/GUIScripts/pst/GUIREC.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 function captureLogs(fn) {
 	const lines = [];

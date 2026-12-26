@@ -12,13 +12,13 @@
 //     pass (Actor.cpp:2858–2865) — that is how op 102's `1 << value` bit write reaches the globe
 //     PCF at all.
 // The port keeps the table as `PCF_NAMES` (stat index → function name) and binds it through
-// `PCF_FUNCTIONS` + `registerDefaultPCFs` (Actor.js:983–1035, 5000–5019); a slot without a
+// `PCF_FUNCTIONS` + `registerDefaultPCFs` (Actor.js:987–1039, 5000–5019); a slot without a
 // binding would be skipped silently by `if (fn)`, so test 2 asserts every one of the 51 slots.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Actor, PCF_NAMES } from "@gemrb-js/engine";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { OV } from "@gemrb-js/engine/includes/overlays.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /**
  * post_change_functions, slot by slot, as literals read off Actor.cpp:1525–1558 — the 51 named
@@ -118,7 +118,7 @@ test("the PCF table is the oracle's: 51 named slots at their exact stat indices 
 
 test("every named slot is bound on a real Actor: no slot is skipped silently (registerDefaultPCFs)", () => {
 	const { actor } = scene();
-	// `if (fn) this.registerPCF(...)` in Actor.js:5014–5016 drops an unbound name without a word,
+	// `if (fn) this.registerPCF(...)` in Actor.js:5018–5020 drops an unbound name without a word,
 	// so the law is the *registry*, not the table text.
 	for (const [stat, name] of Object.entries(TABLE)) {
 		assert.equal(

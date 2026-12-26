@@ -2,8 +2,8 @@
 
 [Executable tests](../../test/items/item-icons-and-trade.test.js) · [The fixed-width string trim](../../test/items/item-icons-and-trade.trim.test.js) · [Inventory](inventory.md) · [Containers](../world/containers.md)
 
-Canonical implementation: `packages/engine/src/plugins/ITMImporter/ITMImporter.js`,
-`packages/engine/src/core/Item.js` and `packages/engine/src/core/Inventory.js`;
+Canonical implementation: `packages/formats/src/plugins/ITMImporter/ITMImporter.js`,
+`packages/formats/src/core/Item.js` and `packages/engine/src/core/Inventory.js`;
 the active host is `apps/game`. Tests live under `packages/engine/test/`.
 Cites are GemRB master (`_refs_/gemrb-master/gemrb/`). Container
 _blocking/trap/lock_ law lives in [containers.md](../world/containers.md) and thieving
@@ -58,7 +58,7 @@ narrows the integer result to the `ieByte` member (`ITMImporter.cpp:63–73,
 158–163`). Missing tables/rows leave 0 and log. `AnimationType` remains the
 upstream fixed string consumed by armor classification as `AnimationType[0]`.
 
-Pinned by `packages/engine/test/itm-decode.test.js`, the production-loader
+Pinned by `packages/formats/test/itm-decode.test.js`, the production-loader
 contract in `packages/engine/test/boot.test.js`, and real-byte/table comparisons
 in `packages/engine/test/itm-real-disc.test.js`.
 

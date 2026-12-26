@@ -5,10 +5,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { getMBString, getString, updateString } from "../src/core/Interface.js";
-import { ieStrRef } from "../src/core/ie_types.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
 
 const TLK = { 10: "Hello <TAG>", 11: "Plain" };
 const base = (ref, flags) => TLK[ref] ?? "";

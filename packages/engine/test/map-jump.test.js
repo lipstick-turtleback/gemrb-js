@@ -4,11 +4,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { AreaMap } from "../src/core/Map.js";
-import { Point } from "../src/core/Region.js";
 import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const { PASSABLE } = PATH_MAP_FLAGS;
 

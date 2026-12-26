@@ -20,19 +20,20 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { maskSource } from "./check-catch-logs.mjs";
+import { PORT_ROOTS } from "./port-roots.mjs";
 
 const ROOT = join(import.meta.dirname, "..");
 
-/** Trees whose relative imports reach engine enums. */
-export const SCAN_DIRS = ["packages/engine/src", "apps/game"];
+/** Trees whose imports reach enums of the port. */
+export const SCAN_DIRS = [...PORT_ROOTS, "apps/game"];
 
 /** Directories under a scanned tree that hold no hand-written source. */
 export const SKIP_DIRS = new Set(["node_modules", "dist", "data", "harness"]);
 
-/** `import { … } from "./x.js"` — named imports from a relative module. */
-const NAMED_IMPORT = /import\s*\{([^}]*)\}\s*from\s*["'](\.{1,2}\/[^"']+\.js)["']/gu;
+/** `import { … } from "./x.js"` — named imports from a module beside it or of one of our packages. */
+const NAMED_IMPORT = /import\s*\{([^}]*)\}\s*from\s*["']((?:\.{1,2}|@gemrb-js)\/[^"']+)["']/gu;
 
 /**
  * Is `value` an enum-like export: a frozen object, or a plain object of primitives?
@@ -116,6 +117,10 @@ export function sourceFiles(root = ROOT) {
 	return out;
 }
 
+/** The file that an import in `path` stands for. */
+const moduleOf = (path, spec) =>
+	spec.startsWith(".") ? resolve(dirname(path), spec) : fileURLToPath(import.meta.resolve(spec));
+
 async function main() {
 	const files = sourceFiles();
 	const modules = new Map();
@@ -123,7 +128,7 @@ async function main() {
 	// Load every module a scanned file imports by name, once.
 	for (const path of files) {
 		for (const { spec } of namedImports(readFileSync(path, "utf8"))) {
-			const abs = resolve(dirname(path), spec);
+			const abs = moduleOf(path, spec);
 			if (modules.has(abs) || unloadable.has(abs)) continue;
 			try {
 				modules.set(abs, await import(pathToFileURL(abs).href));
@@ -140,7 +145,7 @@ async function main() {
 	const rows = [];
 	for (const path of files) {
 		const src = readFileSync(path, "utf8");
-		const resolveExport = (spec, name) => modules.get(resolve(dirname(path), spec))?.[name];
+		const resolveExport = (spec, name) => modules.get(moduleOf(path, spec))?.[name];
 		reads++;
 		for (const row of scanSource(src, resolveExport))
 			rows.push({ ...row, file: path.slice(ROOT.length + 1) });

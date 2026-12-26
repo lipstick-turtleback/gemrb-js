@@ -18,8 +18,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { TextAreaFlags } from "../src/core/GUI/TextArea.js";
-import { BitOp } from "../src/core/globals.js";
 import { bindMessageWindow } from "../src/GUIScripts/MessageWindow.js";
 
 /**

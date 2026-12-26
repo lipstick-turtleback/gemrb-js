@@ -3,7 +3,7 @@
 // Publish its native save files together through an OPFS manifest after the engine
 // finishes writing a slot. A copy of the same installation shares the save store.
 
-import { normalizeGamePath } from "@gemrb-js/engine/core/Resources/game-path.js";
+import { normalizeGamePath } from "@gemrb-js/formats/core/Resources/game-path.js";
 import { consoleLog } from "./console-log.js";
 
 const MANIFEST = "__saves.json";
@@ -42,10 +42,10 @@ function emptyOverlay() {
 	return { revision: null, files: new Map(), dirs: new Map(), deleted: new Set() };
 }
 
-/** @implements {import("@gemrb-js/engine").GameFilesystem} */
+/** @implements {import("@gemrb-js/formats/core/Resources/contracts.js").GameFilesystem} */
 export class SaveFilesystem {
 	/**
-	 * @param {import("@gemrb-js/engine").GameFilesystem} base
+	 * @param {import("@gemrb-js/formats/core/Resources/contracts.js").GameFilesystem} base
 	 * @param {{root?: () => Promise<FileSystemDirectoryHandle>,
 	 *   log?: (level: "debug"|"message"|"warning"|"error", message: string, data?: object) => void}} [options]
 	 */

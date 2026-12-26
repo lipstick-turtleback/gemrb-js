@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { GlobalTimer } from "@gemrb-js/engine/core/GlobalTimer.js";
 import { DF_FREEZE_SCRIPTS } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
-import { Region } from "@gemrb-js/engine/core/Region.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 
 const harness = ({ banter = false, dialog = false, frozen = false } = {}) => {
 	const calls = [];

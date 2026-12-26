@@ -24,12 +24,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Effect } from "@gemrb-js/formats/core/Effect.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
-import { Effect } from "../src/core/Effect.js";
 import { DSF } from "../src/core/GameScript/ScriptFlags.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 
 const desc = (name, ctx = {}) => buildFxOpcodes(ctx).find((d) => d.name === name);

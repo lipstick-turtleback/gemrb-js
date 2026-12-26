@@ -8,8 +8,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { RGBModifier } from "@gemrb-js/formats/core/Palette.js";
 import { CharAnimations, PaletteType } from "../src/core/CharAnimations.js";
-import { RGBModifier } from "../src/core/Palette.js";
 
 function mkCA(ms) {
 	const ca = Object.create(CharAnimations.prototype);

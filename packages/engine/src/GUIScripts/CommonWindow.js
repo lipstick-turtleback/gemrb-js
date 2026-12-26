@@ -3,13 +3,16 @@
 // Hide_Interface/Right_Interface keymap rows call, and the scrollbar input
 // proxy that spans a list column so the mouse wheel scrolls its bar.
 
+import {
+	IE_FONT_ALIGN_MIDDLE,
+	IE_FONT_ALIGN_RIGHT,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { Label } from "../core/GUI/Label.js";
-import { IE_FONT_ALIGN_MIDDLE, IE_FONT_ALIGN_RIGHT } from "../core/GUI/TextSystem/Font.js";
 import { View } from "../core/GUI/View.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Point, Region } from "../core/Region.js";
 import { GS } from "./MessageWindow.js";
 
 /** SetGameGUIHidden (CommonWindow.py:9–11). */

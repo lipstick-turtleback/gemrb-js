@@ -66,7 +66,7 @@ test("nothing is removed when memorizations fit the base slots or the opcode dif
 });
 
 test("AddWeaponEffects copies live melee/ranged hit EFFs onto the projectile (EffectQueue.cpp:2020–2040)", async () => {
-	const { FX_TARGET } = await import("../src/core/Effect.js");
+	const { FX_TARGET } = await import("@gemrb-js/formats/core/Effect.js");
 	const made = [];
 	const queue = new EffectQueue({
 		resolveEffect: (ref) => (ref.name === "SetMeleeEffect" ? 248 : -1),

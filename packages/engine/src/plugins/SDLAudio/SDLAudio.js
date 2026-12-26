@@ -22,6 +22,11 @@
 //   (Mix_FreeChunk) run when the last Holder dies. JS has no such hook: callers that
 //   need a halt call stop(), and the GC frees the chunk memory.
 
+import { AudioPoint } from "@gemrb-js/formats/core/Audio/PlaybackConfig.js";
+import { angleFromPoints, distance as Distance } from "@gemrb-js/formats/core/Geometry.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import {
 	AudioBackend,
 	SoundBufferHandle,
@@ -29,11 +34,6 @@ import {
 	SoundStreamSourceHandle,
 	STREAM_QUEUE_MIN_SIZE,
 } from "../../core/Audio/AudioBackend.js";
-import { AudioPoint } from "../../core/Audio/PlaybackConfig.js";
-import { angleFromPoints, distance as Distance } from "../../core/Geometry.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Point } from "../../core/Region.js";
 import { ChannelManager } from "./ChannelManager.js";
 import { EchoBus } from "./EchoBus.js";
 import { GradualSound } from "./GradualSound.js";

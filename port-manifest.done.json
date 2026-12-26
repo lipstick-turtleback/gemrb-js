@@ -6,7 +6,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/ResourceMgr.js",
+			"target": "packages/formats/src/core/ResourceMgr.js",
 			"tests": [
 				"packages/engine/test/table.test.js"
 			],
@@ -20,7 +20,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
-			"target": "packages/engine/src/core/Animation.js",
+			"target": "packages/formats/src/core/Animation.js",
 			"tests": [
 				"packages/engine/test/batch9-animation.test.js"
 			],
@@ -34,7 +34,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
-			"target": "packages/engine/src/core/Animation.js",
+			"target": "packages/formats/src/core/Animation.js",
 			"tests": [
 				"packages/engine/test/batch9-animation.test.js"
 			],
@@ -48,7 +48,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
-			"target": "packages/engine/src/core/AnimationFactory.js",
+			"target": "packages/formats/src/core/AnimationFactory.js",
 			"tests": [
 				"packages/engine/test/batch9-animation.test.js",
 				"packages/engine/test/charanimations-load.test.js",
@@ -65,7 +65,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
-			"target": "packages/engine/src/core/AnimationFactory.js",
+			"target": "packages/formats/src/core/AnimationFactory.js",
 			"tests": [
 				"packages/engine/test/batch9-animation.test.js"
 			],
@@ -79,7 +79,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/ResourceMgr.js",
+			"target": "packages/formats/src/core/ResourceMgr.js",
 			"tests": [
 				"packages/engine/test/table.test.js"
 			],
@@ -219,7 +219,7 @@
 			"tests": [
 				"packages/engine/test/audio-settings.test.js"
 			],
-			"target": "packages/engine/src/core/Audio/AudioSettings.js",
+			"target": "packages/formats/src/core/Audio/AudioSettings.js",
 			"portPercent": 100
 		},
 		"core/Audio/AudioSettings.h": {
@@ -232,7 +232,7 @@
 				"packages/engine/test/audio-settings.test.js"
 			],
 			"notes": "SFXChannel full enum incl. count (:14-42), AudioPreset (:44-50), fields channels/screenSize defaults (h:74-75) ported r1185.",
-			"target": "packages/engine/src/core/Audio/AudioSettings.js",
+			"target": "packages/formats/src/core/Audio/AudioSettings.js",
 			"portPercent": 100
 		},
 		"core/Audio/BufferCache.h": {
@@ -313,7 +313,7 @@
 				"packages/engine/test/audio-settings.test.js"
 			],
 			"notes": "AudioPoint + AudioPlaybackConfig structs ported r1185 with upstream defaults (h:19-47).",
-			"target": "packages/engine/src/core/Audio/PlaybackConfig.js",
+			"target": "packages/formats/src/core/Audio/PlaybackConfig.js",
 			"portPercent": 100
 		},
 		"core/Audio/SpatialMonitor.cpp": {
@@ -468,7 +468,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Compressor.js",
+			"target": "packages/formats/src/core/Compressor.js",
 			"tests": [
 				"packages/engine/test/batch3-io-src.test.js"
 			],
@@ -508,7 +508,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Debug.js",
+			"target": "packages/formats/src/core/Debug.js",
 			"tests": [
 				"packages/engine/test/globals.test.js",
 				"packages/engine/test/logging.test.js"
@@ -523,7 +523,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Debug.js",
+			"target": "packages/formats/src/core/Debug.js",
 			"tests": [
 				"packages/engine/test/globals.test.js"
 			],
@@ -536,7 +536,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Dialog.js",
+			"target": "packages/formats/src/core/Dialog.js",
 			"tests": [
 				"packages/engine/test/dialog.test.js"
 			],
@@ -550,7 +550,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Dialog.js",
+			"target": "packages/formats/src/core/Dialog.js",
 			"tests": [
 				"packages/engine/test/dialog.test.js"
 			],
@@ -640,7 +640,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/Effect.js",
+			"target": "packages/formats/src/core/Effect.js",
 			"tests": [
 				"packages/engine/test/effect.test.js",
 				"packages/engine/test/r1372-duration-wrap.test.js"
@@ -655,7 +655,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/Effect.js",
+			"target": "packages/formats/src/core/Effect.js",
 			"tests": [
 				"packages/engine/test/effect.test.js"
 			],
@@ -669,7 +669,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/ResourceMgr.js",
+			"target": "packages/formats/src/core/ResourceMgr.js",
 			"tests": [
 				"packages/engine/test/table.test.js"
 			],
@@ -737,7 +737,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/FactoryObject.js",
+			"target": "packages/formats/src/core/FactoryObject.js",
 			"tests": [
 				"packages/engine/test/batch1-foundations.test.js"
 			],
@@ -925,9 +925,9 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Geometry.js",
+			"target": "packages/formats/src/core/Geometry.js",
 			"tests": [
-				"packages/engine/test/geometry.test.js"
+				"packages/formats/test/geometry.test.js"
 			],
 			"round": 308,
 			"portPercent": 100
@@ -938,9 +938,9 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Geometry.js",
+			"target": "packages/formats/src/core/Geometry.js",
 			"tests": [
-				"packages/engine/test/geometry.test.js"
+				"packages/formats/test/geometry.test.js"
 			],
 			"round": 308,
 			"portPercent": 100
@@ -1353,7 +1353,7 @@
 			"wave": 7,
 			"status": "ported",
 			"target": "packages/engine/src/core/GUI/Slider.js",
-			"notes": "packages/engine/src/core/GUI/Slider.js implements Slider.cpp 9/9 (DrawSelf/GetPosition/OnMouseDown/OnMouseDrag/OnMouseUp/SetImage/SetPosition/UpdateState + setState/setPositionFromPoint/onMouseCancel) and is instantiated by CHUImporter.js:30,458 (CHUImporter.cpp GetSlider). The header is folded into that module — wave 19 CO-1 corrected the status this row claimed (\"not started\" for an imported, used control).",
+			"notes": "packages/engine/src/core/GUI/Slider.js implements Slider.cpp 9/9 (DrawSelf/GetPosition/OnMouseDown/OnMouseDrag/OnMouseUp/SetImage/SetPosition/UpdateState + setState/setPositionFromPoint/onMouseCancel) and is instantiated by CHUImporter.js:46,458 (CHUImporter.cpp GetSlider). The header is folded into that module — wave 19 CO-1 corrected the status this row claimed (\"not started\" for an imported, used control).",
 			"portPercent": 100
 		},
 		"core/GUI/TextArea.cpp": {
@@ -1433,10 +1433,10 @@
 			"notes": "r1016: the draw layer is ported — Print (491–537) with MIDDLE/BOTTOM neg-y GUIINV law, RenderText (246–400) wrap bands + offscreen fast-path (reads video.screenClip) + trailing-newline point, RenderLine (402–489) word loop with forceBreak truncation + atlasIndexSize skip (off-by-one `>` kept) + kerning `-=` law (454), drawGlyph (124–167) three-color blit laws (bg ADD fg on inverted sheet). Deviations: no glyph atlas (per-glyph sprites), canvas out-buffer path omitted (no upstream caller), video injected as method param. r963: newline-aware StringSizeWidth and bounded StringSize with whitespace and forced word breaks. · r1191: RenderText uses VideoDriver->GetScreenClip() (:254) via the engine Video method (browser crash fixed). | r1208: StringSizeWidth(string,width,out-chars) overload :539–567 (break at width, out param counts chars) — used by MoveCursorToPoint :757 and numWidth :28 · r1708: StringSize kerning back to the 1:1 lineW>0 law (:590–601); the 2026-12-02 deviation retired.",
 			"tests": [
 				"packages/engine/test/font-core.test.js",
-				"packages/engine/test/font-render.test.js",
+				"packages/formats/test/font-render.test.js",
 				"packages/engine/test/bam-font.test.js"
 			],
-			"target": "packages/engine/src/core/GUI/TextSystem/Font.js",
+			"target": "packages/formats/src/core/GUI/TextSystem/Font.js",
 			"portPercent": 70
 		},
 		"core/GUI/TextSystem/Font.h": {
@@ -1445,7 +1445,7 @@
 			"kind": "seam",
 			"wave": 7,
 			"status": "partial",
-			"target": "packages/engine/src/core/GUI/TextSystem/Font.js",
+			"target": "packages/formats/src/core/GUI/TextSystem/Font.js",
 			"portPercent": null
 		},
 		"core/GUI/TextSystem/GemMarkup.cpp": {
@@ -1682,7 +1682,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/ImageFactory.js",
+			"target": "packages/formats/src/core/ImageFactory.js",
 			"tests": [
 				"packages/engine/test/batch3-io-src.test.js"
 			],
@@ -1696,7 +1696,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/ImageFactory.js",
+			"target": "packages/formats/src/core/ImageFactory.js",
 			"tests": [
 				"packages/engine/test/batch3-io-src.test.js"
 			],
@@ -1710,7 +1710,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/ImageMgr.js",
+			"target": "packages/formats/src/core/ImageMgr.js",
 			"tests": [
 				"packages/engine/test/batch4-image-mgr.test.js"
 			],
@@ -1724,7 +1724,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/ImageMgr.js",
+			"target": "packages/formats/src/core/ImageMgr.js",
 			"tests": [
 				"packages/engine/test/batch4-image-mgr.test.js"
 			],
@@ -1738,7 +1738,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/ImageWriter.js",
+			"target": "packages/formats/src/core/ImageWriter.js",
 			"tests": [
 				"packages/engine/test/batch3-io-src.test.js"
 			],
@@ -1809,7 +1809,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/Item.js",
+			"target": "packages/formats/src/core/Item.js",
 			"tests": [
 				"packages/engine/test/item.test.js"
 			],
@@ -1823,10 +1823,10 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/Item.js",
+			"target": "packages/formats/src/core/Item.js",
 			"tests": [
 				"packages/engine/test/item.test.js",
-				"packages/engine/test/itm-decode.test.js"
+				"packages/formats/test/itm-decode.test.js"
 			],
 			"round": 1244,
 			"notes": "Item + ITMExtHeader + flag vocabularies; pure methods exact; GetEffectBlock/GetProjectile/BuildGlowEffect/GetDamageOpcodesDetails via injected services. · r1244: AnimationType defaults to the canonical empty AnimRef string (CharAnimations.h:148), matching fixed-width ITM decoding and [0] armor classification.",
@@ -1838,7 +1838,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/ResourceMgr.js",
+			"target": "packages/formats/src/core/ResourceMgr.js",
 			"tests": [
 				"packages/engine/test/table.test.js",
 				"packages/engine/test/boot.test.js"
@@ -1853,7 +1853,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/ResourceMgr.js",
+			"target": "packages/formats/src/core/ResourceMgr.js",
 			"tests": [
 				"packages/engine/test/table.test.js",
 				"packages/engine/test/boot.test.js"
@@ -1925,7 +1925,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Logging/Logger.js",
+			"target": "packages/formats/src/core/Logging/Logger.js",
 			"tests": [
 				"packages/engine/test/batch8-logging.test.js"
 			],
@@ -1939,7 +1939,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Logging/Logger.js",
+			"target": "packages/formats/src/core/Logging/Logger.js",
 			"tests": [
 				"packages/engine/test/batch8-logging.test.js",
 				"packages/engine/test/logging.test.js"
@@ -1954,7 +1954,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Logging/Loggers/Stdio.js",
+			"target": "packages/formats/src/core/Logging/Loggers/Stdio.js",
 			"tests": [
 				"packages/engine/test/batch8-logging.test.js"
 			],
@@ -1968,7 +1968,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Logging/Loggers/Stdio.js",
+			"target": "packages/formats/src/core/Logging/Loggers/Stdio.js",
 			"tests": [
 				"packages/engine/test/batch8-logging.test.js"
 			],
@@ -1982,7 +1982,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Logging/Logging.js",
+			"target": "packages/formats/src/core/Logging/Logging.js",
 			"tests": [
 				"packages/engine/test/batch8-logging.test.js",
 				"packages/engine/test/logging.test.js",
@@ -2000,7 +2000,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Logging/Logging.js",
+			"target": "packages/formats/src/core/Logging/Logging.js",
 			"tests": [
 				"packages/engine/test/batch8-logging.test.js"
 			],
@@ -2085,7 +2085,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/MurmurHash.js",
+			"target": "packages/formats/src/core/MurmurHash.js",
 			"tests": [
 				"packages/engine/test/color-palette.test.js"
 			],
@@ -2099,7 +2099,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/MurmurHash.js",
+			"target": "packages/formats/src/core/MurmurHash.js",
 			"tests": [
 				"packages/engine/test/color-palette.test.js"
 			],
@@ -2113,7 +2113,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/MusicMgr.js",
+			"target": "packages/formats/src/core/MusicMgr.js",
 			"tests": [
 				"packages/engine/test/batch3-io-src.test.js"
 			],
@@ -2141,7 +2141,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Orientation.js",
+			"target": "packages/formats/src/core/Orientation.js",
 			"tests": [
 				"packages/engine/test/movable.test.js"
 			],
@@ -2155,7 +2155,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Palette.js",
+			"target": "packages/formats/src/core/Palette.js",
 			"tests": [
 				"packages/engine/test/color-palette.test.js"
 			],
@@ -2169,7 +2169,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Palette.js",
+			"target": "packages/formats/src/core/Palette.js",
 			"tests": [
 				"packages/engine/test/color-palette.test.js"
 			],
@@ -2284,7 +2284,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Plugin.js",
+			"target": "packages/formats/src/core/Plugin.js",
 			"tests": [
 				"packages/engine/test/batch2-managers.test.js"
 			],
@@ -2322,7 +2322,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/PluginMgr.js",
+			"target": "packages/formats/src/core/PluginMgr.js",
 			"tests": [
 				"packages/engine/test/batch13-pluginmgr.test.js"
 			],
@@ -2336,7 +2336,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/PluginMgr.js",
+			"target": "packages/formats/src/core/PluginMgr.js",
 			"tests": [
 				"packages/engine/test/batch13-pluginmgr.test.js"
 			],
@@ -2350,7 +2350,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
-			"target": "packages/engine/src/core/Polygon.js",
+			"target": "packages/formats/src/core/Polygon.js",
 			"notes": "Trapezoid generation, span rasterization, PointIn/IntersectsRect and WallPolygon baselines and flags.",
 			"tests": [
 				"packages/engine/test/info-point.test.js"
@@ -2364,7 +2364,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
-			"target": "packages/engine/src/core/Polygon.js",
+			"target": "packages/formats/src/core/Polygon.js",
 			"notes": "Trapezoid generation, span rasterization, PointIn/IntersectsRect and WallPolygon baselines and flags.",
 			"tests": [
 				"packages/engine/test/info-point.test.js"
@@ -2434,7 +2434,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Region.js",
+			"target": "packages/formats/src/core/Region.js",
 			"tests": [
 				"packages/engine/test/region.test.js",
 				"packages/engine/test/escape-position.test.js"
@@ -2448,7 +2448,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Region.js",
+			"target": "packages/formats/src/core/Region.js",
 			"tests": [
 				"packages/engine/test/region.test.js"
 			],
@@ -2461,7 +2461,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Resource.js",
+			"target": "packages/formats/src/core/Resource.js",
 			"tests": [
 				"packages/engine/test/batch4-image-mgr.test.js"
 			],
@@ -2475,7 +2475,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/ResourceDesc.js",
+			"target": "packages/formats/src/core/ResourceDesc.js",
 			"tests": [
 				"packages/engine/test/batch1-foundations.test.js"
 			],
@@ -2489,7 +2489,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/ResourceDesc.js",
+			"target": "packages/formats/src/core/ResourceDesc.js",
 			"tests": [
 				"packages/engine/test/batch1-foundations.test.js"
 			],
@@ -2505,10 +2505,10 @@
 			"status": "verified",
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource; search path built by initializeSearchPath (Interface.cpp:328–401) · r1415 (verified): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource re-read against ResourceManager.cpp:72–229 — loop order (types-outer, paths-inner), preferredType-to-front, and all three log sites match; added the missing entry MESSAGE \"Searching for '{}'...\" (:189–191), pinned in r1415-resourcemanager-logs.test.js. · r1629 (w7 V6): removed the non-oracle parseWfx/WFX_SIZE/WFX_FLAGS decoder — the oracle only maps IE_WFX_CLASS_ID → \"wfx\" (ResourceManager.cpp:59) and has no WFX reader; WFX files are never opened, as upstream",
-			"target": "packages/engine/src/core/ResourceManager.js",
+			"target": "packages/formats/src/core/ResourceManager.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/r1415-resourcemanager-logs.test.js"
+				"packages/formats/test/r1415-resourcemanager-logs.test.js"
 			],
 			"portPercent": 100
 		},
@@ -2520,10 +2520,10 @@
 			"status": "verified",
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): RM_* flags + ResourceManager class · r1415 (verified): AddSource/AddPathToSource/Exists/GetResourceStream/GetResource re-read against ResourceManager.cpp:72–229 — loop order (types-outer, paths-inner), preferredType-to-front, and all three log sites match; added the missing entry MESSAGE \"Searching for '{}'...\" (:189–191), pinned in r1415-resourcemanager-logs.test.js.",
-			"target": "packages/engine/src/core/ResourceManager.js",
+			"target": "packages/formats/src/core/ResourceManager.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/r1415-resourcemanager-logs.test.js"
+				"packages/formats/test/r1415-resourcemanager-logs.test.js"
 			],
 			"portPercent": 100
 		},
@@ -2533,7 +2533,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/ResourceSource.js",
+			"target": "packages/formats/src/core/ResourceSource.js",
 			"tests": [
 				"packages/engine/test/batch5-strings-source.test.js"
 			],
@@ -2547,7 +2547,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/RNG.js",
+			"target": "packages/formats/src/core/RNG.js",
 			"tests": [
 				"packages/engine/test/rng.test.js"
 			],
@@ -2561,7 +2561,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/RNG.js",
+			"target": "packages/formats/src/core/RNG.js",
 			"tests": [
 				"packages/engine/test/rng.test.js"
 			],
@@ -2589,7 +2589,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/SaveGameAREExtractor.js",
+			"target": "packages/formats/src/core/SaveGameAREExtractor.js",
 			"tests": [
 				"packages/engine/test/batch31-savegameareextractor.test.js",
 				"packages/engine/test/save-pipeline-real.test.js",
@@ -2605,7 +2605,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/SaveGameAREExtractor.js",
+			"target": "packages/formats/src/core/SaveGameAREExtractor.js",
 			"tests": [
 				"packages/engine/test/batch31-savegameareextractor.test.js"
 			],
@@ -2896,7 +2896,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/Spell.js",
+			"target": "packages/formats/src/core/Spell.js",
 			"tests": [
 				"packages/engine/test/spell.test.js",
 				"packages/engine/test/batch80-spellcast.test.js",
@@ -2913,7 +2913,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/ResourceMgr.js",
+			"target": "packages/formats/src/core/ResourceMgr.js",
 			"tests": [
 				"packages/engine/test/table.test.js"
 			],
@@ -2927,7 +2927,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Sprite2D.js",
+			"target": "packages/formats/src/core/Sprite2D.js",
 			"tests": [
 				"packages/engine/test/batch43-sprite2d.test.js"
 			],
@@ -2941,7 +2941,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Sprite2D.js",
+			"target": "packages/formats/src/core/Sprite2D.js",
 			"tests": [
 				"packages/engine/test/batch43-sprite2d.test.js"
 			],
@@ -3025,7 +3025,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/ResourceMgr.js",
+			"target": "packages/formats/src/core/ResourceMgr.js",
 			"tests": [
 				"packages/engine/test/table.test.js"
 			],
@@ -3039,7 +3039,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Streams/DataStream.js",
+			"target": "packages/formats/src/core/Streams/DataStream.js",
 			"tests": [
 				"packages/engine/test/streams.test.js"
 			],
@@ -3053,7 +3053,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Streams/DataStream.js",
+			"target": "packages/formats/src/core/Streams/DataStream.js",
 			"tests": [
 				"packages/engine/test/streams.test.js"
 			],
@@ -3070,7 +3070,7 @@
 			"notes": "abstract file interface — platform fs contract (platform-interface.md)",
 			"round": 309,
 			"purpose": "abstract file interface — platform fs contract (platform-interface.md)",
-			"target": "packages/engine/src/core/Streams/File.js",
+			"target": "packages/formats/src/core/Streams/File.js",
 			"portPercent": 0
 		},
 		"core/Streams/FileCache.h": {
@@ -3081,7 +3081,7 @@
 			"status": "verified",
 			"round": 1262,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): CacheCompressedStream; r1262 cache-stream contract pinned with the implementation.",
-			"target": "packages/engine/src/core/Streams/FileCache.js",
+			"target": "packages/formats/src/core/Streams/FileCache.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
 				"packages/engine/test/area-swapout.test.js"
@@ -3096,7 +3096,7 @@
 			"status": "verified",
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): Open/Read/Seek/Clone/OpenFile over PosixFile; Create/Modify fail (no platform write seam yet) · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
-			"target": "packages/engine/src/core/Streams/FileStream.js",
+			"target": "packages/formats/src/core/Streams/FileStream.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
 				"packages/engine/test/r1385-dropped-error-logs.test.js"
@@ -3111,7 +3111,7 @@
 			"status": "verified",
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): FileStream class · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned in r1385-dropped-error-logs.test.js. PosixFile is the platform read seam (PosixFile.js), Create/Modify write overloads documented as seam-false.",
-			"target": "packages/engine/src/core/Streams/FileStream.js",
+			"target": "packages/formats/src/core/Streams/FileStream.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
 				"packages/engine/test/r1385-dropped-error-logs.test.js"
@@ -3126,7 +3126,7 @@
 			"status": "ported",
 			"round": 312,
 			"notes": "mmap transport — platform fs reads bytes into MemoryStream",
-			"target": "packages/engine/src/core/Streams/MappedFileMemoryStream.js",
+			"target": "packages/formats/src/core/Streams/MappedFileMemoryStream.js",
 			"portPercent": 100
 		},
 		"core/Streams/MappedFileMemoryStream.h": {
@@ -3137,7 +3137,7 @@
 			"status": "ported",
 			"round": 312,
 			"notes": "mmap transport — platform fs reads bytes into MemoryStream",
-			"target": "packages/engine/src/core/Streams/MappedFileMemoryStream.js",
+			"target": "packages/formats/src/core/Streams/MappedFileMemoryStream.js",
 			"portPercent": 100
 		},
 		"core/Streams/MemoryStream.cpp": {
@@ -3146,7 +3146,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Streams/MemoryStream.js",
+			"target": "packages/formats/src/core/Streams/MemoryStream.js",
 			"tests": [
 				"packages/engine/test/streams.test.js"
 			],
@@ -3160,7 +3160,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Streams/MemoryStream.js",
+			"target": "packages/formats/src/core/Streams/MemoryStream.js",
 			"tests": [
 				"packages/engine/test/streams.test.js"
 			],
@@ -3176,7 +3176,7 @@
 			"status": "verified",
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): fopen/fread/fseek → platform openSync/readSync · r977: OpenRW/OpenNew buffer like stdio and fclose flushes through writeFileSync; read-only hosts fail to open for writing",
 			"round": 977,
-			"target": "packages/engine/src/core/Streams/PosixFile.js",
+			"target": "packages/formats/src/core/Streams/PosixFile.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
 				"packages/engine/test/save-writing.test.js"
@@ -3191,7 +3191,7 @@
 			"status": "verified",
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): PosixFile class · r1416 (verified): FileStream Read/Write/Seek re-read against FileStream.cpp:115–182 — opened/created guards, no-partial-read Error, GEM_STREAM_END/CURRENT/START cases, and the \"Invalid seek position\" ERROR (:178) all match; the seek log is pinned on the FileStream record (FileStream.cpp:178). PosixFile is the platform read seam (PosixFile.js), exercised only transitively through FileStream, Create/Modify write overloads documented as seam-false.",
 			"round": 924,
-			"target": "packages/engine/src/core/Streams/PosixFile.js",
+			"target": "packages/formats/src/core/Streams/PosixFile.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js"
 			],
@@ -3203,7 +3203,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Streams/SlicedStream.js",
+			"target": "packages/formats/src/core/Streams/SlicedStream.js",
 			"tests": [
 				"packages/engine/test/streams.test.js"
 			],
@@ -3217,7 +3217,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/Streams/SlicedStream.js",
+			"target": "packages/formats/src/core/Streams/SlicedStream.js",
 			"tests": [
 				"packages/engine/test/streams.test.js"
 			],
@@ -3231,7 +3231,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/StringMgr.js",
+			"target": "packages/formats/src/core/StringMgr.js",
 			"tests": [
 				"packages/engine/test/batch7-timer-keymap.test.js"
 			],
@@ -3245,7 +3245,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Strings/CString.js",
+			"target": "packages/formats/src/core/Strings/CString.js",
 			"tests": [
 				"packages/engine/test/batch6-cstring-view.test.js"
 			],
@@ -3262,7 +3262,7 @@
 			"notes": "platform iconv const-correctness glue (NetBSD/Sun) — replaced by TextDecoder/TextEncoder in Strings/StringConversion.js; boundary contract exercised by batch29-stringconversion.test.js",
 			"purpose": "platform iconv const-correctness glue (NetBSD/Sun) — replaced by TextDecoder/TextEncoder in Strings/StringConversion.js; boundary contract exercised by batch29-stringconversion.test.js",
 			"round": 421,
-			"target": "packages/engine/src/core/Strings/Iconv.js",
+			"target": "packages/formats/src/core/Strings/Iconv.js",
 			"tests": [
 				"packages/engine/test/batch29-stringconversion.test.js"
 			],
@@ -3274,7 +3274,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Strings/String.js",
+			"target": "packages/formats/src/core/Strings/String.js",
 			"tests": [
 				"packages/engine/test/batch42-string.test.js"
 			],
@@ -3288,7 +3288,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Strings/StringConversion.js",
+			"target": "packages/formats/src/core/Strings/StringConversion.js",
 			"tests": [
 				"packages/engine/test/batch29-stringconversion.test.js"
 			],
@@ -3302,7 +3302,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Strings/StringConversion.js",
+			"target": "packages/formats/src/core/Strings/StringConversion.js",
 			"tests": [
 				"packages/engine/test/batch29-stringconversion.test.js"
 			],
@@ -3316,7 +3316,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Strings/StringMap.js",
+			"target": "packages/formats/src/core/Strings/StringMap.js",
 			"tests": [
 				"packages/engine/test/batch5-strings-source.test.js"
 			],
@@ -3330,7 +3330,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Strings/StringMap.js",
+			"target": "packages/formats/src/core/Strings/StringMap.js",
 			"tests": [
 				"packages/engine/test/batch5-strings-source.test.js"
 			],
@@ -3344,7 +3344,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Strings/StringView.js",
+			"target": "packages/formats/src/core/Strings/StringView.js",
 			"tests": [
 				"packages/engine/test/batch6-cstring-view.test.js"
 			],
@@ -3358,7 +3358,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Strings/UTF8Comparison.js",
+			"target": "packages/formats/src/core/Strings/UTF8Comparison.js",
 			"tests": [
 				"packages/engine/test/batch5-strings-source.test.js"
 			],
@@ -3372,7 +3372,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Strings/UTF8Comparison.js",
+			"target": "packages/formats/src/core/Strings/UTF8Comparison.js",
 			"tests": [
 				"packages/engine/test/batch5-strings-source.test.js"
 			],
@@ -3400,7 +3400,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/System/FileFilters.js",
+			"target": "packages/formats/src/core/System/FileFilters.js",
 			"tests": [
 				"packages/engine/test/batch6-cstring-view.test.js"
 			],
@@ -3414,7 +3414,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/System/swab.js",
+			"target": "packages/formats/src/core/System/swab.js",
 			"tests": [
 				"packages/engine/test/batch1-foundations.test.js"
 			],
@@ -3428,7 +3428,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/System/swab.js",
+			"target": "packages/formats/src/core/System/swab.js",
 			"tests": [
 				"packages/engine/test/batch1-foundations.test.js"
 			],
@@ -3456,7 +3456,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/Tile.js",
+			"target": "packages/formats/src/core/Tile.js",
 			"tests": [
 				"packages/engine/test/batch10-tile-areaanim.test.js"
 			],
@@ -3586,7 +3586,7 @@
 			"kind": "port",
 			"wave": 8,
 			"status": "verified",
-			"target": "packages/engine/src/core/TypeID.js",
+			"target": "packages/formats/src/core/TypeID.js",
 			"tests": [
 				"packages/engine/test/batch1-foundations.test.js"
 			],
@@ -3628,7 +3628,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
-			"target": "packages/engine/src/core/Video/Pixels.js",
+			"target": "packages/formats/src/core/Video/Pixels.js",
 			"tests": [
 				"packages/engine/test/batch50-pixels.test.js",
 				"packages/engine/test/batch43-sprite2d.test.js"
@@ -3643,7 +3643,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
-			"target": "packages/engine/src/core/Video/Pixels.js",
+			"target": "packages/formats/src/core/Video/Pixels.js",
 			"tests": [
 				"packages/engine/test/batch50-pixels.test.js"
 			],
@@ -3657,7 +3657,7 @@
 			"kind": "port",
 			"wave": 6,
 			"status": "verified",
-			"target": "packages/engine/src/core/Video/RLE.js",
+			"target": "packages/formats/src/core/Video/RLE.js",
 			"tests": [
 				"packages/engine/test/batch23-rle.test.js"
 			],
@@ -3671,7 +3671,7 @@
 			"kind": "port",
 			"wave": 5,
 			"status": "verified",
-			"target": "packages/engine/src/core/WorldMap.js",
+			"target": "packages/formats/src/core/WorldMap.js",
 			"tests": [
 				"packages/engine/test/r1673-wave10-worldlow.test.js",
 				"packages/engine/test/worldmap.test.js",
@@ -3687,7 +3687,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/WorldMap.js",
+			"target": "packages/formats/src/core/WorldMap.js",
 			"tests": [
 				"packages/engine/test/worldmap.test.js"
 			],
@@ -3701,7 +3701,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/core/ResourceMgr.js",
+			"target": "packages/formats/src/core/ResourceMgr.js",
 			"tests": [
 				"packages/engine/test/table.test.js"
 			],
@@ -3779,7 +3779,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/errors.js",
+			"target": "packages/formats/src/core/errors.js",
 			"tests": [
 				"packages/engine/test/globals.test.js"
 			],
@@ -3972,7 +3972,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/globals.js",
+			"target": "packages/formats/src/core/globals.js",
 			"tests": [
 				"packages/engine/test/globals.test.js"
 			],
@@ -4013,7 +4013,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/includes/ie_stats.js",
+			"target": "packages/formats/src/includes/ie_stats.js",
 			"tests": [
 				"packages/engine/test/core.test.js"
 			],
@@ -4027,7 +4027,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/ie_types.js",
+			"target": "packages/formats/src/core/ie_types.js",
 			"tests": [
 				"packages/engine/test/ie-types.test.js"
 			],
@@ -4152,7 +4152,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/core/RGBAColor.js",
+			"target": "packages/formats/src/core/RGBAColor.js",
 			"tests": [
 				"packages/engine/test/color-palette.test.js"
 			],
@@ -4166,7 +4166,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "verified",
-			"target": "packages/engine/src/includes/SClassID.js",
+			"target": "packages/formats/src/includes/SClassID.js",
 			"tests": [
 				"packages/engine/test/constants.test.js"
 			],
@@ -4232,11 +4232,11 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
+			"target": "packages/formats/src/plugins/2DAImporter/2DAImporter.js",
 			"round": 856,
 			"notes": "Phase 2 (core-mirror-gemrb): 2DA decode (Table2da/parse2da/queryRow) moved INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/table-2da.js (deleted), mirroring 2DAImporter.cpp. boot.js/Table.js/host/cli/tests re-pointed; core barrel export removed. Numeric FindTableValue uses the base-zero valid_signednumber law (:158–168).",
 			"tests": [
-				"packages/engine/test/gemrb-oracle-2da.test.js"
+				"packages/formats/test/gemrb-oracle-2da.test.js"
 			],
 			"portPercent": 100
 		},
@@ -4246,7 +4246,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
+			"target": "packages/formats/src/plugins/ACMReader/ACMReader.js",
 			"tests": [],
 			"notes": "Phase 2 (core-mirror-gemrb): ACM decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/acm.js (deleted). BinaryReader/errors imported from core transitionally. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
@@ -4257,7 +4257,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js",
+			"target": "packages/formats/src/plugins/BAMImporter/BAMImporter.js",
 			"tests": [
 				"packages/engine/test/bam.test.js",
 				"packages/engine/test/ee-real-data.test.js"
@@ -4272,10 +4272,10 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
+			"target": "packages/formats/src/plugins/BIFImporter/BIFImporter.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/bif.test.js"
+				"packages/formats/test/bif.test.js"
 			],
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): BIFImporter class: OpenArchive/ReadBIF/GetStream/DecompressBIF(C) via CacheCompressedStream; legacy openBifArchive decoder still used by tools/tests · r1414 (verified): OpenArchive signature ladder (BIFFV1/BIF V1.0/BIFCV1.0 + cache-first) and GetStream locator masks (TIS 0xfc000, files 0x3fff) re-read against BIFImporter.cpp:76–157 — faithful; ReadBIF header parse matches.",
 			"round": 924,
@@ -4287,10 +4287,10 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
+			"target": "packages/formats/src/plugins/BIFImporter/BIFImporter.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/bif.test.js"
+				"packages/formats/test/bif.test.js"
 			],
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): BIFImporter class: OpenArchive/ReadBIF/GetStream/DecompressBIF(C) via CacheCompressedStream; legacy openBifArchive decoder still used by tools/tests · r1414 (verified): OpenArchive signature ladder (BIFFV1/BIF V1.0/BIFCV1.0 + cache-first) and GetStream locator masks (TIS 0xfc000, files 0x3fff) re-read against BIFImporter.cpp:76–157 — faithful; ReadBIF header parse matches.",
@@ -4302,7 +4302,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/BMPImporter/BMPImporter.js",
+			"target": "packages/formats/src/plugins/BMPImporter/BMPImporter.js",
 			"tests": [
 				"packages/engine/test/bmp.test.js",
 				"packages/engine/test/actor-portrait.test.js"
@@ -4318,7 +4318,7 @@
 			"status": "verified",
 			"notes": "r977: PutImage writes 24-bit bottom-up BMPs with four-byte row padding; byte round-trip through BMPImporter",
 			"round": 977,
-			"target": "packages/engine/src/plugins/BMPWriter/BMPWriter.js",
+			"target": "packages/formats/src/plugins/BMPWriter/BMPWriter.js",
 			"tests": [
 				"packages/engine/test/save-writing.test.js"
 			],
@@ -4331,7 +4331,7 @@
 			"wave": 7,
 			"status": "verified",
 			"round": 977,
-			"target": "packages/engine/src/plugins/BMPWriter/BMPWriter.js",
+			"target": "packages/formats/src/plugins/BMPWriter/BMPWriter.js",
 			"notes": "r977: class declaration (ImageWriter subclass)",
 			"portPercent": 100
 		},
@@ -4361,10 +4361,10 @@
 			"status": "verified",
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): DirectoryImporter + CachedDirectoryImporter (CI name set); StaticDirectoryImporter = vendored unhardcoded dirs; CachePathImporter · r1418 (verified): Open/FindIn/SearchIn/Refresh/HasResource/GetResource re-read against DirectoryImporter.cpp:15–122 — faithful; the Duplicate-files ERROR (:76) was a comment-only guard and is now a real Log, pinned in r1418-dirimporter-dup-log.test.js. Case-insensitive cache (CstrLessCI) emulated by lower-cased Map keys; first-seen display name wins like std::set::emplace.",
 			"round": 924,
-			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
+			"target": "packages/formats/src/plugins/DirectoryImporter/DirectoryImporter.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/r1418-dirimporter-dup-log.test.js"
+				"packages/formats/test/r1418-dirimporter-dup-log.test.js"
 			],
 			"portPercent": 100
 		},
@@ -4374,10 +4374,10 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js",
+			"target": "packages/formats/src/plugins/DirectoryImporter/DirectoryImporter.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/r1418-dirimporter-dup-log.test.js"
+				"packages/formats/test/r1418-dirimporter-dup-log.test.js"
 			],
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): class declarations · r1418 (verified): Open/FindIn/SearchIn/Refresh/HasResource/GetResource re-read against DirectoryImporter.cpp:15–122 — faithful; the Duplicate-files ERROR (:76) was a comment-only guard and is now a real Log, pinned in r1418-dirimporter-dup-log.test.js. Case-insensitive cache (CstrLessCI) emulated by lower-cased Map keys; first-seen display name wins like std::set::emplace.",
@@ -4389,7 +4389,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/DLGImporter/DLGImporter.js",
+			"target": "packages/formats/src/plugins/DLGImporter/DLGImporter.js",
 			"tests": [
 				"packages/engine/test/dialog.test.js"
 			],
@@ -4403,12 +4403,12 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/DLGImporter/DLGImporter.js",
+			"target": "packages/formats/src/plugins/DLGImporter/DLGImporter.js",
 			"tests": [
 				"packages/engine/test/dialog.test.js"
 			],
 			"round": 345,
-			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/engine/src/plugins/DLGImporter/DLGImporter.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
+			"notes": "Binary decode in the core target. Structural state construction and text compilation in packages/formats/src/plugins/DLGImporter/DLGImporter.js. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
 		},
 		"plugins/EFFImporter/EFFImporter.cpp": {
@@ -4417,9 +4417,9 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/EFFImporter/EFFImporter.js",
+			"target": "packages/formats/src/plugins/EFFImporter/EFFImporter.js",
 			"tests": [
-				"packages/engine/test/eff-decode.test.js",
+				"packages/formats/test/eff-decode.test.js",
 				"packages/engine/test/cre-write.test.js"
 			],
 			"notes": "Phase 2 (core-mirror-gemrb): EFF byte decode folded INTO the engine plugin (verbatim location fold from the archived @grb/core (absorbed into packages/engine) formats/eff.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: readEffectV1(ms, offset) seeks + reads 48 B sequentially via DataStream (readWord/readByte/readDword/readDwordSigned); resource ResRef NUL-trim + upper-case (no rtrim). parseEff signature via MemoryStream. Callers (ITM/SPL/format-crossref) updated to pass a MemoryStream. · r979: PutEffectV2 (EFFImporter.cpp:197–284) for live effects, with FixSaveFlags reversed.",
@@ -4532,9 +4532,9 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/IDSImporter/IDSImporter.js",
+			"target": "packages/formats/src/plugins/IDSImporter/IDSImporter.js",
 			"tests": [
-				"packages/engine/test/ids-decode.test.js"
+				"packages/formats/test/ids-decode.test.js"
 			],
 			"notes": "Phase 2 (core-mirror-gemrb): IDS decode (IdsTable class + parseIds) moved INTO the engine plugin, mirroring IDSImporter.cpp location. Text format (GemRB ReadLine); boot supplies text via getText. Replaces the archived @grb/core (absorbed into packages/engine) formats/ids.js (deleted). First-wins forward scan + backward FindString/FindValue + prototype stash preserved. parseIds re-pointed in boot.js + 23 engine tests + 2 core tests (the latter reach engine src transitionally). Pinned by ids-decode.test.js + the GemRB Test_IDSImporter.cpp oracle suite. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
@@ -4546,9 +4546,9 @@
 			"wave": 1,
 			"status": "verified",
 			"round": 482,
-			"target": "packages/engine/src/plugins/INIImporter/INIImporter.js",
+			"target": "packages/formats/src/plugins/INIImporter/INIImporter.js",
 			"tests": [
-				"packages/engine/test/ini-decode.test.js"
+				"packages/formats/test/ini-decode.test.js"
 			],
 			"notes": "Phase 2 (core-mirror-gemrb): INI decode (KeyValueGroup/IniFile/parseIni) moved verbatim INTO the engine plugin, mirroring INIImporter.cpp location. Text format (GemRB ReadLine loop); parser keeps text-in shape. core formats/ini.js deleted + barrel export removed; ini.test migrated. Zero active engine consumers (IniSpawn wiring later). Empty-section quirk + case-insensitive lookup preserved.",
 			"portPercent": 100
@@ -4559,11 +4559,11 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/ITMImporter/ITMImporter.js",
+			"target": "packages/formats/src/plugins/ITMImporter/ITMImporter.js",
 			"notes": "Phase 2 folded the byte decoder into the engine's canonical ITMImporter home; MemoryStream reads the complete header and effect blocks. · r1244 (verified): restored ReplacementItem, AnimationType, WeaProf, LoreToID and table-backed ItemExcl mapping; fixed-width strings now stop at the first NUL and right-trim whitespace (DataStream.h:36,142–146; FixedSizeString::length), AnimationType is an AnimRef string, and zero WeaProf uses lazy proftype.2da fallback narrowed to ieByte. Production boot constructs ItemMgr and passes the resref before import so itemexcl lookup sees Item.Name (GameData.cpp:166–168; ITMImporter.cpp:217–222). Synthetic, boot and real-disc tests pin the contracts; missing tables/rows log instead of failing silently.",
 			"round": 1244,
 			"tests": [
-				"packages/engine/test/itm-decode.test.js",
+				"packages/formats/test/itm-decode.test.js",
 				"packages/engine/test/itm-real-disc.test.js",
 				"packages/engine/test/boot.test.js",
 				"packages/engine/test/gui-hud.test.js",
@@ -4577,11 +4577,11 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
+			"target": "packages/formats/src/plugins/KEYImporter/KEYImporter.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/key.test.js",
-				"packages/engine/test/r1419-keyimporter-open-logs.test.js"
+				"packages/formats/test/key.test.js",
+				"packages/formats/test/r1419-keyimporter-open-logs.test.js"
 			],
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): KEYImporter class: Open/FindBIF/MergeBifsFromPath/HasResource/GetStream (one BIFImporter per GetStream like upstream); legacy parseChitinKey decoder still used by tools/tests · r1419 (verified): Open re-read against KEYImporter.cpp:77–163 — signature check, BIF entry loop (leading-backslash strip, backslash and : delimiters) and the 14-byte resource table all match; the open-failure ladder (:95–104) was missing its two GamePath-hint ERRORs and the escaped-space MESSAGE — added with upstream's exact owner KeyImporter (sic) via an optional owner arg on the log seam (Interface.js wiring passes it through), pinned in r1419-keyimporter-open-logs.test.js.",
 			"round": 924,
@@ -4593,11 +4593,11 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
+			"target": "packages/formats/src/plugins/KEYImporter/KEYImporter.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/key.test.js",
-				"packages/engine/test/r1419-keyimporter-open-logs.test.js"
+				"packages/formats/test/key.test.js",
+				"packages/formats/test/r1419-keyimporter-open-logs.test.js"
 			],
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): KEYImporter class: Open/FindBIF/MergeBifsFromPath/HasResource/GetStream (one BIFImporter per GetStream like upstream); legacy parseChitinKey decoder still used by tools/tests · r1419 (verified): Open re-read against KEYImporter.cpp:77–163 — signature check, BIF entry loop (leading-backslash strip, backslash and : delimiters) and the 14-byte resource table all match; the open-failure ladder (:95–104) was missing its two GamePath-hint ERRORs and the escaped-space MESSAGE — added with upstream's exact owner KeyImporter (sic) via an optional owner arg on the log seam (Interface.js wiring passes it through), pinned in r1419-keyimporter-open-logs.test.js.",
@@ -4609,7 +4609,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js",
+			"target": "packages/formats/src/plugins/MOSImporter/MOSImporter.js",
 			"tests": [
 				"packages/engine/test/mos.test.js",
 				"packages/engine/test/ee-real-data.test.js"
@@ -4629,7 +4629,7 @@
 			"tests": [
 				"packages/engine/test/audio-music.test.js"
 			],
-			"target": "packages/engine/src/plugins/MUSImporter/MUSImporter.js",
+			"target": "packages/formats/src/plugins/MUSImporter/MUSImporter.js",
 			"portPercent": 100
 		},
 		"plugins/MUSImporter/MUSImporter.h": {
@@ -4643,7 +4643,7 @@
 			"tests": [
 				"packages/engine/test/audio-music.test.js"
 			],
-			"target": "packages/engine/src/plugins/MUSImporter/MUSImporter.js",
+			"target": "packages/formats/src/plugins/MUSImporter/MUSImporter.js",
 			"portPercent": 100
 		},
 		"plugins/NullSound/NullSound.cpp": {
@@ -4721,7 +4721,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/PLTImporter/PLTImporter.js",
+			"target": "packages/formats/src/plugins/PLTImporter/PLTImporter.js",
 			"tests": [
 				"packages/engine/test/gui-inventory.test.js"
 			],
@@ -4734,7 +4734,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/PNGImporter/PNGImporter.js",
+			"target": "packages/formats/src/plugins/PNGImporter/PNGImporter.js",
 			"tests": [],
 			"notes": "Phase 2 (core-mirror-gemrb): PNG decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/png.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
@@ -4773,11 +4773,11 @@
 			"wave": 1,
 			"status": "verified",
 			"round": 483,
-			"target": "packages/engine/src/plugins/PVRZImporter/PVRZImporter.js",
+			"target": "packages/formats/src/plugins/PVRZImporter/PVRZImporter.js",
 			"tests": [
-				"packages/engine/test/pvrz.test.js",
+				"packages/formats/test/pvrz.test.js",
 				"packages/engine/test/mos.test.js",
-				"packages/engine/test/tis.test.js",
+				"packages/formats/test/tis.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
 			"notes": "Phase 2 (core-mirror-gemrb): PVRZ decode folded INTO the engine plugin from the archived @grb/core (absorbed into packages/engine) formats/pvrz.js (deleted). BinaryReader/errors imported from core transitionally; DataStream transport follows. r955: MOS and TIS share game-resource decompression and ARGB-to-RGBA conversion. r956: BAM and MOS share the block reader and page reuse.",
@@ -4789,11 +4789,11 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/SAVImporter/SAVImporter.js",
+			"target": "packages/formats/src/plugins/SAVImporter/SAVImporter.js",
 			"tests": [
 				"packages/engine/test/tlk-override.test.js",
 				"packages/engine/test/save-pipeline.test.js",
-				"packages/engine/test/sav.test.js"
+				"packages/formats/test/sav.test.js"
 			],
 			"notes": "Phase 2 (core-mirror-gemrb): SAV decode/encode (parseSav/serializeSav) moved INTO the engine SAVImporter plugin from the archived @grb/core (absorbed into packages/engine) formats/sav.js (deleted), mirroring SAVImporter.cpp. Zero active engine consumers (SaveGame wiring later); sav.test re-pointed. Core primitives imported transitionally. · r971: saved resource source inflates ARE/STO/WMP entries on demand and takes precedence over installation files. · r982: CreateArchive/AddToSaveGame (SAVImporter.cpp:57–112) synchronous, with the compressed-size placeholder patched in; serializeSav now uses them. · r989: Registers retained ARE offsets and previews retained entries until LoadMap consumes them. · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"round": 982,
@@ -5015,10 +5015,10 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/SPLImporter/SPLImporter.js",
+			"target": "packages/formats/src/plugins/SPLImporter/SPLImporter.js",
 			"notes": "Phase 2 (core-mirror-gemrb): SPL byte decode folded INTO the engine plugin (verbatim location fold from the archived @grb/core (absorbed into packages/engine) formats/spl.js, deleted), mirroring GemRB's single-file importer location. The closed cre<-eff<-itm/spl dependency island moved together (no layering inversion); boot.js + 9 tests re-pointed. Decode logic + record shape unchanged so the CRE byte-identical round-trip (3154 demo CREs) is preserved. DataStream transport conversion is the next step (readByteSigned already added). Transport DONE: parseSpl DataView -> MemoryStream seek-per-field helpers (u32/u16/u8/ref/ascii) preserving every offset; ResRefs NUL-trim + upper-case. Effect blocks via readEffectV1(ms, offset). SPL layout pins green. · r933: the cgtable Initializer (GameData.initCastingGraphics).",
 			"tests": [
-				"packages/engine/test/spl-decode.test.js",
+				"packages/formats/test/spl-decode.test.js",
 				"packages/engine/test/boot-spells.test.js"
 			],
 			"portPercent": 100
@@ -5029,7 +5029,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/STOImporter/STOImporter.js",
+			"target": "packages/formats/src/plugins/STOImporter/STOImporter.js",
 			"tests": [
 				"packages/engine/test/sto-decode.test.js",
 				"packages/engine/test/save-pipeline.test.js",
@@ -5045,7 +5045,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/TISImporter/TISImporter.js",
+			"target": "packages/formats/src/plugins/TISImporter/TISImporter.js",
 			"tests": [
 				"packages/engine/test/terrain-tilemap.test.js"
 			],
@@ -5058,7 +5058,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
+			"target": "packages/formats/src/plugins/TLKImporter/TLKImporter.js",
 			"tests": [
 				"packages/engine/test/tlk-tags.test.js",
 				"packages/engine/test/tlk-override.test.js"
@@ -5072,7 +5072,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/TLKImporter/TlkOverride.js",
+			"target": "packages/formats/src/plugins/TLKImporter/TlkOverride.js",
 			"tests": [
 				"packages/engine/test/tlk-override.test.js"
 			],
@@ -5087,7 +5087,7 @@
 			"status": "not-started",
 			"notes": "TTF rasterization is native in the browser (CSS fonts); host font seam, not a JS Freetype port",
 			"round": 482,
-			"target": "packages/engine/src/plugins/TTFImporter/Freetype.js",
+			"target": "packages/formats/src/plugins/TTFImporter/Freetype.js",
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/Freetype.h": {
@@ -5098,7 +5098,7 @@
 			"status": "not-started",
 			"notes": "TTF rasterization is native in the browser; host font seam",
 			"round": 482,
-			"target": "packages/engine/src/plugins/TTFImporter/Freetype.js",
+			"target": "packages/formats/src/plugins/TTFImporter/Freetype.js",
 			"portPercent": 0
 		},
 		"plugins/TTFImporter/TTFFont.h": {
@@ -5109,7 +5109,7 @@
 			"status": "ported",
 			"notes": "TTF font rendering is native in the browser; host font seam · core/plugins/TTFImporter/TTFFont.js exists (4 127 B) on top of the host font seam — a documented deviation (decisions.md: TTF rasterization is native, rule 13 seam), not an unstarted port. Wave 19 CO-1 corrected the status.",
 			"round": 482,
-			"target": "packages/engine/src/plugins/TTFImporter/TTFFont.js",
+			"target": "packages/formats/src/plugins/TTFImporter/TTFFont.js",
 			"portPercent": 100
 		},
 		"plugins/TTFImporter/TTFFontManager.h": {
@@ -5120,7 +5120,7 @@
 			"status": "ported",
 			"notes": "TTF font management is native in the browser; host font seam · plugins/TTFImporter/TTFFontManager.js exists (6 839 B) on top of the host font seam — same documented deviation. Wave 19 CO-1 corrected the status.",
 			"round": 482,
-			"target": "packages/engine/src/plugins/TTFImporter/TTFFontManager.js",
+			"target": "packages/formats/src/plugins/TTFImporter/TTFFontManager.js",
 			"portPercent": 100
 		},
 		"plugins/WAVReader/WAVReader.cpp": {
@@ -5130,7 +5130,7 @@
 			"wave": 1,
 			"status": "verified",
 			"round": 482,
-			"target": "packages/engine/src/plugins/WAVReader/WAVReader.js",
+			"target": "packages/formats/src/plugins/WAVReader/WAVReader.js",
 			"tests": [
 				"packages/engine/test/r1625-audio-polish.test.js"
 			],
@@ -5143,7 +5143,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/WEDImporter/WEDImporter.js",
+			"target": "packages/formats/src/plugins/WEDImporter/WEDImporter.js",
 			"tests": [
 				"packages/engine/test/terrain-tilemap.test.js"
 			],
@@ -5156,9 +5156,9 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/WMPImporter/WMPImporter.js",
+			"target": "packages/formats/src/plugins/WMPImporter/WMPImporter.js",
 			"tests": [
-				"packages/engine/test/wmp-decode.test.js",
+				"packages/formats/test/wmp-decode.test.js",
 				"packages/engine/test/boot.test.js",
 				"packages/engine/test/save-pipeline.test.js",
 				"packages/engine/test/save-pipeline-real.test.js"
@@ -5174,10 +5174,10 @@
 			"wave": 1,
 			"status": "verified",
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): Decompress/Compress over the platform inflateSync/deflateSync codec (one window, same bytes) · r1420 (verified): Decompress/Compress re-read against ZLibManager.cpp:17–120 — the streaming INPUTSIZE/OUTPUTSIZE window loop collapses to one platform inflateSync/deflateSync call (documented seam deviation, same bytes in/out); upstream's Z_STREAM_END seek-back of leftover input is unnecessary because callers slice exact compressed chunks; upstream is silent on all failure guards, so the ERROR logs are marked rule-12 port additions and already pinned in r1380-zlib-rule12-logs.test.js.",
-			"target": "packages/engine/src/plugins/ZLibManager/ZLibManager.js",
+			"target": "packages/formats/src/plugins/ZLibManager/ZLibManager.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/r1380-zlib-rule12-logs.test.js"
+				"packages/formats/test/r1380-zlib-rule12-logs.test.js"
 			],
 			"round": 924,
 			"portPercent": 100
@@ -5188,10 +5188,10 @@
 			"kind": "port",
 			"wave": 7,
 			"status": "verified",
-			"target": "packages/engine/src/plugins/ZLibManager/ZLibManager.js",
+			"target": "packages/formats/src/plugins/ZLibManager/ZLibManager.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/r1380-zlib-rule12-logs.test.js"
+				"packages/formats/test/r1380-zlib-rule12-logs.test.js"
 			],
 			"round": 924,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): ZLibManager class · r1420 (verified): Decompress/Compress re-read against ZLibManager.cpp:17–120 — the streaming INPUTSIZE/OUTPUTSIZE window loop collapses to one platform inflateSync/deflateSync call (documented seam deviation, same bytes in/out); upstream's Z_STREAM_END seek-back of leftover input is unnecessary because callers slice exact compressed chunks; upstream is silent on all failure guards, so the ERROR logs are marked rule-12 port additions and already pinned in r1380-zlib-rule12-logs.test.js.",
@@ -5415,13 +5415,13 @@
 		{
 			"id": "r2208-scroll-learning-and-letter-spacing",
 			"source": "core/GUI/TextSystem/Font.cpp",
-			"target": "packages/engine/src/core/GUI/TextSystem/Font.js",
+			"target": "packages/formats/src/core/GUI/TextSystem/Font.js",
 			"status": "verified",
 			"round": 2208,
 			"notes": "SCROLL-LEARN-1, LASTWORD-1, LETTERSPACE-1, PACKSAVE-1",
 			"tests": [
-				"packages/engine/test/ttf-font.test.js",
-				"packages/engine/test/font-render.test.js",
+				"packages/formats/test/ttf-font.test.js",
+				"packages/formats/test/font-render.test.js",
 				"packages/scenarios/test/debug-saves.test.js"
 			]
 		},
@@ -5628,7 +5628,7 @@
 		{
 			"id": "r2193-mos-v1-bgra",
 			"source": "plugins/MOSImporter/MOSImporter.cpp:112-170",
-			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js",
+			"target": "packages/formats/src/plugins/MOSImporter/MOSImporter.js",
 			"status": "verified",
 			"round": 2193,
 			"notes": "MOS V1 palettes are BGRA (red_mask 0x00ff0000); reverts r1711 S2-01 (MOS-1).",
@@ -5828,7 +5828,7 @@
 		{
 			"id": "r2175-feature-seam-default",
 			"source": "core/Interface.cpp:1387–1400",
-			"target": "packages/engine/src/core/globals.js",
+			"target": "packages/formats/src/core/globals.js",
 			"status": "verified",
 			"round": 2175,
 			"notes": "Unset hasFeature seams default to the one GameFeatures store, now in globals.js and re-exported by Interface.js (UE-UA-5).",
@@ -6043,7 +6043,7 @@
 		{
 			"id": "r2278-bam-short-flt",
 			"source": "plugins/BAMImporter/BAMImporter.cpp:233–247 (CacheFLT)",
-			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js",
+			"target": "packages/formats/src/plugins/BAMImporter/BAMImporter.js",
 			"status": "verified",
 			"round": 2278,
 			"notes": "BFT-1: a frame lookup table that runs past EOF (empty cycles at FirstFrame 0xFFFF size it at 65535, IWD:EE MGO2SDE) is upstream's zero-filled vector after the failed ReadArray (MemoryStream.cpp:35–37), not null; logged as a port addition. Fixes a per-frame Palette.equals TypeError in IWD:EE AR2000. SetReputation/GetHappiness verified clean (audit-reputation-bam-flt-2026-12-11.md).",
@@ -6258,7 +6258,7 @@
 		{
 			"id": "r2261-spell-disruption-and-lookup",
 			"source": "core/Scriptable/Actor.cpp:4144–4177 + core/GameScript/GSUtils.cpp:151–165 + core/Scriptable/Scriptable.cpp:1221,1243,1477",
-			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/engine/src/core/Spell.js + packages/engine/src/core/Scriptable/Scriptable.js",
+			"target": "packages/engine/src/core/Scriptable/Actor.js + packages/formats/src/core/Spell.js + packages/engine/src/core/Scriptable/Scriptable.js",
 			"status": "verified",
 			"round": 2261,
 			"notes": "DSR-1–2: release before damage-time rolls, apply signed EE Constitution checks, and resolve action spells without a cache lookup.",
@@ -6294,7 +6294,7 @@
 		{
 			"id": "r2258-spell-dispatch",
 			"source": "core/Interface.cpp:896–906,3648–3674 + core/Spell.cpp:220–258,291–304 + core/GameData.cpp:179–209",
-			"target": "packages/engine/src/core/Interface.js + packages/engine/src/core/Spell.js + packages/engine/src/boot.js",
+			"target": "packages/engine/src/core/Interface.js + packages/formats/src/core/Spell.js + packages/engine/src/boot.js",
 			"status": "verified",
 			"round": 2258,
 			"notes": "DSP-1–3: balanced spell copies, point launches from non-actor casters, game-table round duration and live type-3 duration modifiers.",
@@ -6305,7 +6305,7 @@
 		{
 			"id": "r2257-delayed-spell-effects",
 			"source": "core/Effect.cpp:181–185 + core/Spell.cpp:137–161,220–287 + core/Item.cpp:79–94 + plugins/IWDOpcodes/IWDOpcodes.cpp:2424–2476 + core/Interface.cpp:3691–3719",
-			"target": "packages/engine/src/core/Effect.js + packages/engine/src/core/Spell.js + packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js + packages/engine/src/boot.js",
+			"target": "packages/formats/src/core/Effect.js + packages/formats/src/core/Spell.js + packages/engine/src/plugins/IWDOpcodes/IWDOpcodes.js + packages/engine/src/boot.js",
 			"status": "verified",
 			"round": 2257,
 			"notes": "DUR-1–3: exact duration products, unsigned pulse deadlines, balanced AreaEffect spell lookups and whole-block defenses for self effects.",
@@ -6523,7 +6523,7 @@
 			"status": "archived",
 			"tests": [
 				"packages/engine/test/r1332-verify.test.js",
-				"packages/engine/test/format-crossref.test.js",
+				"packages/formats/test/format-crossref.test.js",
 				"packages/engine/test/fxopcodes.test.js"
 			],
 			"notes": "r1471: dropped a test reference that no longer exists (packages/sim/test/combat.test.js, packages/sim/test/area-boot-real-disc.test.js). r1471: test links matched by symbol search (Scriptable, AltDiceSides, GetStat, LuckyRoll), not by the original (deleted) evidence path. · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row."
@@ -6803,7 +6803,7 @@
 			"status": "archived",
 			"tests": [
 				"packages/engine/test/gam.test.js",
-				"packages/engine/test/sav.test.js"
+				"packages/formats/test/sav.test.js"
 			],
 			"spec": "packages/engine-docs/mechanics/persistence/save-files.md",
 			"notes": "Native GAM/SAV round-trip; browser autosave/resume, quicksave F2/F3 and ZIP export/import are host seams. Gap: no sim-level unit test for the save.js orchestration itself (core format tests + e2e cover it). r1471: dropped a test reference that no longer exists (e2e/viewer.spec.js). · wave-15 W15-33: status ported → archived — the target lives only in _archive_/sim (hints-only); the engine counterpart is tracked by its `files` row.",
@@ -7305,7 +7305,7 @@
 		},
 		{
 			"source": "core/EffectQueue.{h,cpp} (timing tables, ApplyEffect, PrepareDuration, Cleanup) + core/Effect.cpp:26–88 (copy ctor) + EffectQueue.cpp:407–415 (AddEffect takes ownership and copies)",
-			"target": "packages/engine/src/core/EffectQueue.js + packages/engine/src/core/Effect.js + packages/engine/src/core/OpcodeRegistry.js",
+			"target": "packages/engine/src/core/EffectQueue.js + packages/formats/src/core/Effect.js + packages/engine/src/core/OpcodeRegistry.js",
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/effectqueue.test.js",
@@ -7436,7 +7436,7 @@
 		{
 			"id": "r1279-vfs-resolve-case",
 			"source": "core/System/VFS.cpp:298–375 + core/Strings/CString.h:27–34 + core/Strings/UTF8Comparison.cpp:18–104",
-			"target": "packages/engine/src/core/System/VFS.js",
+			"target": "packages/formats/src/core/System/VFS.js",
 			"status": "verified",
 			"round": 1279,
 			"notes": "ResolveCase now follows GemRB's exact-first recursive walk instead of a home-grown all-component resolver: exact paths win, the first component must already match, corrected intermediates recurse, missing components stop, single components search the game root, and ASCII/UTF-8 matching uses the canonical comparators. The portable filesystem's empty root path and optional absolute-host resolver are the only host seams.",
@@ -7709,11 +7709,11 @@
 		},
 		{
 			"source": "plugins/TLKImporter/TLKImporter.cpp",
-			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
+			"target": "packages/formats/src/plugins/TLKImporter/TLKImporter.js",
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/tlk.test.js",
-				"packages/engine/test/tlk-real-disc.test.js"
+				"packages/formats/test/tlk.test.js",
+				"packages/formats/test/tlk-real-disc.test.js"
 			]
 		},
 		{
@@ -7730,11 +7730,11 @@
 		},
 		{
 			"source": "plugins/IDSImporter/IDSImporter.cpp",
-			"target": "packages/engine/src/plugins/IDSImporter/IDSImporter.js (IdsTable + parseIds)",
+			"target": "packages/formats/src/plugins/IDSImporter/IDSImporter.js (IdsTable + parseIds)",
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/ids-decode.test.js",
-				"packages/engine/test/gemrb-oracle-ids.test.js"
+				"packages/formats/test/ids-decode.test.js",
+				"packages/formats/test/gemrb-oracle-ids.test.js"
 			],
 			"notes": "Phase 2 (core-mirror-gemrb): IDS decode moved into the engine plugin (location fold; text format). core formats/ids.js deleted; parseIds re-pointed in boot.js + 23 engine tests + 2 core tests. GemRB Test_IDSImporter.cpp oracle suite green."
 		},
@@ -7955,7 +7955,7 @@
 		},
 		{
 			"source": "plugins/STOImporter/STOImporter.cpp:38–155 (Open: header + sale/drink/cure/purchased decode)",
-			"target": "packages/engine/src/plugins/STOImporter/STOImporter.js (parseSto on MemoryStream/DataStream)",
+			"target": "packages/formats/src/plugins/STOImporter/STOImporter.js (parseSto on MemoryStream/DataStream)",
 			"status": "verified",
 			"notes": "First proven decode-fold of the core-mirror-gemrb restructure: decode lives in the engine plugin (GemRB location) on the faithful DataStream, not @grb/core's invented BinaryReader. readU32->readDword, readU16->readWord, readResRef->readResRef, seek->GEM_STREAM_START. Behavior-preserving (resrefs null-padded ASCII; version gate throws). Template for the remaining formats.",
 			"tests": [
@@ -7989,8 +7989,8 @@
 			"tests": [
 				"packages/engine/test/cre-real-disc.test.js",
 				"packages/engine/test/itm-real-disc.test.js",
-				"packages/engine/test/spl-decode.test.js",
-				"packages/engine/test/eff-decode.test.js"
+				"packages/formats/test/spl-decode.test.js",
+				"packages/formats/test/eff-decode.test.js"
 			]
 		},
 		{
@@ -8025,7 +8025,7 @@
 		},
 		{
 			"source": "plugins/WEDImporter GetTileMap/AddOverlay + plugins/TISImporter GetTile + core/TileMap DrawOverlays + core/Scriptable/Door ToggleTiles (draw-move milestone 4)",
-			"target": "packages/engine/src/plugins/WEDImporter/WEDImporter.js (getTileMap, addOverlay), TISImporter.js (Tis.getTileSprite/getTile), core/TileMap.js, Scriptable/Door.js; boot loadAreaTerrain",
+			"target": "packages/formats/src/plugins/WEDImporter/WEDImporter.js (getTileMap, addOverlay), TISImporter.js (Tis.getTileSprite/getTile), core/TileMap.js, Scriptable/Door.js; boot loadAreaTerrain",
 			"status": "verified",
 			"notes": "Terrain draws from the engine TileMap; the host floor bake is gone. decisions.md 2026-11-20.",
 			"tests": [
@@ -8096,7 +8096,7 @@
 		},
 		{
 			"source": "plugins/TLKImporter/TlkOverride.cpp:19–108,251–285 + plugins/TLKImporter/TLKImporter.cpp:57–69,356–372 + core/Interface.cpp:2595–2611 (saved strings)",
-			"target": "packages/engine/src/plugins/TLKImporter/TlkOverride.js",
+			"target": "packages/formats/src/plugins/TLKImporter/TlkOverride.js",
 			"status": "verified",
 			"notes": "r970: original classic and EE auxiliary talk tables, with save-local mount/replacement and the CHU Biography consumer verified headlessly. Saved-world entry point and writing remain pending.",
 			"tests": [
@@ -8105,7 +8105,7 @@
 		},
 		{
 			"source": "plugins/GAMImporter/GAMImporter.cpp:158–200,309–318,336–532 + core/Interface.cpp:2507–2611 + plugins/SAVImporter/SAVImporter.cpp:44–55 (BG2 saved campaign load)",
-			"target": "packages/engine/src/boot.js + packages/engine/src/plugins/GAMImporter/GAMImporter.js + packages/engine/src/plugins/SAVImporter/SAVImporter.js + apps/game/main.js",
+			"target": "packages/engine/src/boot.js + packages/engine/src/plugins/GAMImporter/GAMImporter.js + packages/formats/src/plugins/SAVImporter/SAVImporter.js + apps/game/main.js",
 			"status": "verified",
 			"notes": "r971: classic and EE saved campaigns restore party, area state, auxiliary biography and WMP. Browser supports an explicit slot path at startup. Save writing and the in-game menu remain pending.",
 			"tests": [
@@ -8185,7 +8185,7 @@
 		},
 		{
 			"source": "plugins/TLKImporter/TlkOverride.cpp:111–248 + plugins/TLKImporter/TLKImporter.cpp:346–354 + core/Interface.cpp:1344–1352,3895–3950 (custom string writing)",
-			"target": "packages/engine/src/plugins/TLKImporter/TlkOverride.js + packages/engine/src/plugins/TLKImporter/TLKImporter.js + packages/engine/src/core/Interface.js + packages/engine/src/boot.js",
+			"target": "packages/formats/src/plugins/TLKImporter/TlkOverride.js + packages/formats/src/plugins/TLKImporter/TLKImporter.js + packages/engine/src/core/Interface.js + packages/engine/src/boot.js",
 			"status": "verified",
 			"notes": "r987: allocate and update save-local references, write classic TOH/TOT or EE V2 TOH, and replace the previous auxiliary payload in the new slot. Real-data browser-filesystem tests cover biography persistence across slots.",
 			"tests": [
@@ -8205,7 +8205,7 @@
 		},
 		{
 			"source": "core/Game.cpp:747–823,847–902 + core/Interface.cpp:3739–3770,3904–3937 + plugins/SAVImporter/SAVImporter.cpp:42–49 + core/SaveGameAREExtractor.cpp:19–60,88–127 (serialized area lifecycle)",
-			"target": "packages/engine/src/core/Game.js + packages/engine/src/boot.js + packages/engine/src/plugins/SAVImporter/SAVImporter.js",
+			"target": "packages/engine/src/core/Game.js + packages/engine/src/boot.js + packages/formats/src/plugins/SAVImporter/SAVImporter.js",
 			"status": "verified",
 			"notes": "r989: evicted areas are written to CachePath and re-imported with persistent roster placement. Retained SAV ARE records are consumed on load and copied compressed if unvisited. AF_NOSAVE evictions discard the cached record without reviving the archive copy.",
 			"tests": [
@@ -8445,12 +8445,12 @@
 			"priority": "P1",
 			"title": "Canonical inventory RNG and ITM item-data contracts",
 			"source": "core/Inventory.cpp:2095–2122; core/GameData.cpp:166–168; core/ItemMgr.cpp:14–19; plugins/ITMImporter/ITMImporter.cpp:63–73,130–235; core/Streams/DataStream.h:36,142–146",
-			"target": "packages/engine/src/boot.js + packages/engine/src/core/Inventory.js + packages/engine/src/core/Item.js + packages/engine/src/plugins/ITMImporter/ITMImporter.js",
+			"target": "packages/engine/src/boot.js + packages/engine/src/core/Inventory.js + packages/formats/src/core/Item.js + packages/formats/src/plugins/ITMImporter/ITMImporter.js",
 			"status": "verified",
 			"notes": "Wired Interface::Roll into production FindStealableItem. Restored ReplacementItem, AnimationType, WeaProf, LoreToID and itemexcl-backed ItemExcl, including lazy proftype fallback and ieByte narrowing. Boot constructs ItemMgr and sets Item.Name before exclusion lookup. Fixed-width strings now use first-NUL plus right-trim semantics. Real-disc action-bar tests explicitly identify LoreToID items before exercising identify-required equipment abilities.",
 			"tests": [
 				"packages/engine/test/inventory.test.js",
-				"packages/engine/test/itm-decode.test.js",
+				"packages/formats/test/itm-decode.test.js",
 				"packages/engine/test/itm-real-disc.test.js",
 				"packages/engine/test/boot.test.js",
 				"packages/engine/test/gui-hud.test.js",
@@ -8684,7 +8684,7 @@
 		},
 		{
 			"source": "plugins/2DAImporter/2DAImporter.cpp:61,66,120–129 (GetRowName keeps the authored case; lookups compare upper-cased)",
-			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
+			"target": "packages/formats/src/plugins/2DAImporter/2DAImporter.js",
 			"status": "verified",
 			"notes": "Row names were stored uppercased, so Table::GetRowName reported 'MAXIMUM FRAME RATE' where upstream reports 'Maximum_Frame_Rate'. That silently broke every case-sensitive consumer — GUIOPTExtra's inimeta row ↔ ini key join never matched a mixed-case key (no values, no descriptions). The ordered row list now keeps the file's case and Table2da::rowIndex compares upper-cased (StringCompKey), matching upstream; the named map stays upper-keyed.",
 			"tests": [
@@ -9123,11 +9123,11 @@
 		},
 		{
 			"source": "plugins/INIImporter/INIImporter.{cpp,h} + core/DataFileMgr.h:25–146 (KeyValueGroup::AddLine, the GetAs specializations) + core/Strings/StringMap.h:47–66 (CstrHashCI/CstrEqCI case-insensitive keys, Set keeps the first spelling)",
-			"target": "packages/engine/src/plugins/INIImporter/INIImporter.js",
+			"target": "packages/formats/src/plugins/INIImporter/INIImporter.js",
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/ini-decode.test.js",
-				"packages/engine/test/upstream-ini-pins.test.js"
+				"packages/formats/test/ini-decode.test.js",
+				"packages/formats/test/upstream-ini-pins.test.js"
 			],
 			"notes": "r1506: verified against GemRB's own tests/INIImporter/Test_INIImporter.cpp (8 tests, 32 assertions replayed on an inline fixture with the same shapes — the upstream sample.ini is not vendored). Laws pinned: keyless sections are popped when the next starts (:24–48), a repeated section name is kept and find() resolves to the first (case-insensitively), a repeated key keeps the LAST value, an empty value is consumed but stores nothing, off-limits lines log and continue, and GetAs<X> is atoi/atof/stricmp-true/false-then-atoi. The divergence it caught: upstream's kvMap is a StringMap, which is case-INSENSITIVE (StringMap.h:47–49), so GetKeyAsString('SectionA','Stringvalue') must return 'abc' and keys differing only in case must be one entry — the port used a plain JS Map (exact match), so such reads silently fell back to the default. Fixed with an upper-cased index that keeps the stored spelling, which also preserves Interface's SaveConfig round trip (it writes kvMap keys back). Bite-proved: reverting the lookup fails 5 of the 8 cases.",
 			"spec": "packages/engine-docs/mechanics/resources/game-data-tables.md",
@@ -9135,10 +9135,10 @@
 		},
 		{
 			"source": "plugins/IDSImporter/IDSImporter.cpp (Open :18–35 with StringToLower at :32, GetValue(StringView) :39–48, GetValue(int) :50–56, GetStringIndex :58–61, GetValueIndex :64–69, FindString :71–80, FindValue :82–91, AddSymbol :95–98, GetHighestValue :100–114) + core/ie_types.h:104 (ResRef = FixedSizeString<8, strnicmp>) + core/ProjectileServer.cpp:94–106/215–225 (GetProjectileByName compares ResRefs; AddSymbols stores GetStringIndex)",
-			"target": "packages/engine/src/plugins/IDSImporter/IDSImporter.js + core/ProjectileServer.js getProjectileByName",
+			"target": "packages/formats/src/plugins/IDSImporter/IDSImporter.js + core/ProjectileServer.js getProjectileByName",
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/gemrb-oracle-ids.test.js",
+				"packages/formats/test/gemrb-oracle-ids.test.js",
 				"packages/engine/test/batch41-projectileserver.test.js",
 				"packages/engine/test/r1448-scripttables-too-high.test.js"
 			],
@@ -9148,11 +9148,11 @@
 		},
 		{
 			"source": "tests/core/Streams/Test_DataStream.cpp (GemRB's own C++ suite, 222 lines) → core/Streams/DataStream.{h,cpp} + MemoryStream.cpp + write fixtures tests/resources/streams/*.bin; tests/PVRZImporter/Test_PVRZImporter.cpp → plugins/PVRZImporter/PVRZImporter.cpp:141–205 (GetBlockPixelMask)",
-			"target": "packages/engine/src/core/Streams/DataStream.js + MemoryStream.js + ByteWriter.js; packages/engine/src/plugins/PVRZImporter/PVRZImporter.js getBlockPixelMask",
+			"target": "packages/formats/src/core/Streams/DataStream.js + MemoryStream.js + ByteWriter.js; packages/formats/src/plugins/PVRZImporter/PVRZImporter.js getBlockPixelMask",
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/upstream-stream-pins.test.js",
-				"packages/engine/test/pvrz.test.js"
+				"packages/formats/test/upstream-stream-pins.test.js",
+				"packages/formats/test/pvrz.test.js"
 			],
 			"notes": "r1508: Replayed two more upstream C++ suites on vendored fixtures — the result is a verification, not a fix: both are already faithful. Streams (9 cases): CheckEncrypted + Seek START/CURRENT/END, scalar widths incl. ReadScalar<uint32_t,uint16_t> consuming 2 bytes, uint16 enum, ReadRTrimString, ReadPoint/ReadSize/ReadRegion(asPoints) max-coord rewrite (DataStream.cpp:96–105), the four-way ReadLine CRLF law (tab→space, lone \\r seek-back, unterminated final line), and the 0xFFFF stream XOR-decrypting to 0…63; the write half is pinned through ByteWriter (our save-path sink) reproducing write_check_le.bin byte for byte incl. the LC/UC field spellings (DataStream.h:163–175). Bite-proved by deleting readLine's lone-\\r seek-back (the CRLF case fails alone). PVRZ: all five hand-computed GetBlockPixelMask masks matched on the first run. This closes the upstream-suite vein; the remaining C++ suites (Test_Map/Test_Movement/Test_SaveGame/TestGameMap.h) test upstream's own live-game scaffolding, and the movement laws they cover are already ported (four-pixel DoStep wall rule Movable.cpp:520; traversability token cache r1228).",
 			"spec": "packages/engine-docs/mechanics/world/movement-and-pathfinding.md",
@@ -9160,13 +9160,13 @@
 		},
 		{
 			"source": "plugins/PVRZImporter/PVRZImporter.cpp:18–28 (a non-PVR first word → DecompressStream) + core/Plugin.h:46–57 (DecompressStream → CacheCompressedStream on the already-consumed signature) + core/Streams/FileCache.cpp:20–43 + plugins/ZLibManager/ZLibManager.cpp:19–80 (the compressor is a plugin, always present)",
-			"target": "packages/engine/src/plugins/PVRZImporter/PVRZImporter.js parsePvrz/inflatePayload",
+			"target": "packages/formats/src/plugins/PVRZImporter/PVRZImporter.js parsePvrz/inflatePayload",
 			"status": "verified",
 			"tests": [
-				"packages/engine/test/pvrz.test.js",
+				"packages/formats/test/pvrz.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
-			"notes": "r1510: found by a boot-log sweep on the retail BG2:EE disc — entering AR0600 logged nine 'PVRZ page A0600xx failed to decode: pvrz: unsupported file format' warnings and composed a floor of 0 non-black pixels (7.86 M). Cause: our invented seam — parsePvrz only inflated a compressed page when the caller passed a `compression`/`inflate` option, while upstream's importer always decompresses through DecompressStream → ZLibManager, a plugin that is always loaded. Fixed by falling back to the installed zlib codec (setZLibCodec, wired at boot via game-sources.js:131) through ZLibManager.decompress — the same fallback parseBamSync uses for BAMCV1 — with a caller-supplied service still taking precedence; the opts.inflate branch also stopped feeding the 4-byte size prefix to the inflater. Evidence: the nine warnings disappear and AR0600 composes 6,126,577 non-black pixels (23 distinct colours in the first 100 k); bite-proved by removing the fallback (back to 0 non-black pixels + nine warnings, and the new unit case fails). Pins: pvrz.test.js (no options at all with the codec installed; explicit service still wins; neither → refuse) + a GRB_TEST_EE case composing AR0600 with `compression` omitted requiring zero PVRZ warnings and a painted floor. Law recorded in mechanics/resources/bitmap-resources.md.",
+			"notes": "r1510: found by a boot-log sweep on the retail BG2:EE disc — entering AR0600 logged nine 'PVRZ page A0600xx failed to decode: pvrz: unsupported file format' warnings and composed a floor of 0 non-black pixels (7.86 M). Cause: our invented seam — parsePvrz only inflated a compressed page when the caller passed a `compression`/`inflate` option, while upstream's importer always decompresses through DecompressStream → ZLibManager, a plugin that is always loaded. Fixed by falling back to the installed zlib codec (setZLibCodec, wired at boot via game-sources.js:274) through ZLibManager.decompress — the same fallback parseBamSync uses for BAMCV1 — with a caller-supplied service still taking precedence; the opts.inflate branch also stopped feeding the 4-byte size prefix to the inflater. Evidence: the nine warnings disappear and AR0600 composes 6,126,577 non-black pixels (23 distinct colours in the first 100 k); bite-proved by removing the fallback (back to 0 non-black pixels + nine warnings, and the new unit case fails). Pins: pvrz.test.js (no options at all with the codec installed; explicit service still wins; neither → refuse) + a GRB_TEST_EE case composing AR0600 with `compression` omitted requiring zero PVRZ warnings and a painted floor. Law recorded in mechanics/resources/bitmap-resources.md.",
 			"spec": "packages/engine-docs/mechanics/resources/bitmap-resources.md",
 			"round": 1510
 		},
@@ -9184,7 +9184,7 @@
 		},
 		{
 			"source": "plugins/MOSImporter/MOSImporter.cpp:13–21 (MOSCV1 → DecompressStream) + core/Plugin.h:46–57 + core/Streams/FileCache.cpp:20–43 + plugins/ZLibManager/ZLibManager.cpp:19–80; and MOSImporter.cpp:47–110 / BAMImporter.cpp:177–231 (a V2 block record opens its mos%04d PVRZ page through gamedata, always present)",
-			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js (parseMosSync/inflateMosPayload) + packages/engine/src/plugins/PVRZImporter/PVRZImporter.js (setPvrzPageSource, PvrzBlockReader.decode) + packages/engine/src/core/Resources/game-sources.js (install at boot)",
+			"target": "packages/formats/src/plugins/MOSImporter/MOSImporter.js (parseMosSync/inflateMosPayload) + packages/formats/src/plugins/PVRZImporter/PVRZImporter.js (setPvrzPageSource, PvrzBlockReader.decode) + packages/engine/src/core/Resources/game-sources.js (install at boot)",
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/mos.test.js",
@@ -9196,7 +9196,7 @@
 		},
 		{
 			"source": "plugins/BAMImporter/BAMImporter.cpp:233–247 (CacheFLT: entries are index_t, count = max(firstFrame+framesCount)) + core/AnimationFactory.h:19 (InvalidIndex = index_t(-1) = 0xffff) + core/AnimationFactory.cpp:26–63 (GetCycle/GetFrame index frames[FLTable[i]] with no bounds check; getFrameWithoutCycle returns the slot)",
-			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js decodeFrame/decodeFrameIndices",
+			"target": "packages/formats/src/plugins/BAMImporter/BAMImporter.js decodeFrame/decodeFrameIndices",
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/bam.test.js",
@@ -9274,7 +9274,7 @@
 		},
 		{
 			"source": "plugins/SPLImporter/SPLImporter.cpp:43–62,100,109–114 (GetCGSound + SPELLBOOKICONHACK)",
-			"target": "packages/engine/src/plugins/SPLImporter/SPLImporter.js",
+			"target": "packages/formats/src/plugins/SPLImporter/SPLImporter.js",
 			"status": "verified",
 			"round": 1520,
 			"tests": [
@@ -9285,7 +9285,7 @@
 		},
 		{
 			"source": "plugins/TISImporter/TISImporter.cpp:44–50 (headerless tileset → HAS_EE_EFFECTS PVR rule)",
-			"target": "packages/engine/src/plugins/TISImporter/TISImporter.js",
+			"target": "packages/formats/src/plugins/TISImporter/TISImporter.js",
 			"status": "verified",
 			"round": 1521,
 			"tests": [
@@ -9322,7 +9322,7 @@
 		},
 		{
 			"source": "GUIScripts/GUIREC.py:197–201,669–721 + GUIScripts/GUIRECCommon.py:339,366–368,403 + GUIScripts/bg2/GUIJRNL.py:144–224 + core/GUI/ScrollView.cpp:99,114–118 + core/Interface.cpp:3611–3614 + plugins/AREImporter/AREImporter.cpp:404–410,1456–1465 + plugins/WMPImporter/WMPImporter.cpp:106–123",
-			"target": "packages/engine/src/GUIScripts/{GUIClasses,GUIREC,GUIRECCommon,GUIJRNL}.js + packages/engine/src/core/GUI/TextSystem/TextContainer.js + packages/engine/src/plugins/WMPImporter/WMPImporter.js + packages/engine/src/boot.js + apps/game/{chargen-screen,gui-window,main}.js",
+			"target": "packages/engine/src/GUIScripts/{GUIClasses,GUIREC,GUIRECCommon,GUIJRNL}.js + packages/engine/src/core/GUI/TextSystem/TextContainer.js + packages/formats/src/plugins/WMPImporter/WMPImporter.js + packages/engine/src/boot.js + apps/game/{chargen-screen,gui-window,main}.js",
 			"status": "verified",
 			"round": 1700,
 			"tests": [
@@ -9608,7 +9608,7 @@
 		},
 		{
 			"source": "GUIScripts/InventoryCommon.py:392–452,880–895,970–1071 + plugins/ITMImporter/ITMImporter.cpp:179–182 + plugins/GUIScript/GUIScript.cpp:6533–6544",
-			"target": "packages/engine/src/GUIScripts/InventoryCommon.js + packages/engine/src/plugins/ITMImporter/ITMImporter.js",
+			"target": "packages/engine/src/GUIScripts/InventoryCommon.js + packages/formats/src/plugins/ITMImporter/ITMImporter.js",
 			"status": "verified",
 			"tests": [
 				"packages/engine/test/gui-inventory.test.js",
@@ -9673,7 +9673,7 @@
 		},
 		{
 			"source": "core/ResourceManager.cpp:185–226 + core/Scriptable/Actor.cpp:6478–6485 + plugins/PNGImporter/PNGImporter.cpp:125–202",
-			"target": "packages/engine/src/boot.js + packages/engine/src/plugins/PNGImporter/PNGImporter.js",
+			"target": "packages/engine/src/boot.js + packages/formats/src/plugins/PNGImporter/PNGImporter.js",
 			"status": "verified",
 			"tests": [
 				"packages/host/test/hud-entergame.test.js",

@@ -7,7 +7,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GameData } from "@gemrb-js/engine/core/GameData.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
 import {
 	Actor,
 	DR_IMMUNE,
@@ -15,7 +14,8 @@ import {
 	WEAPON,
 } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { DAMAGE } from "@gemrb-js/engine/includes/damages.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const ROWS = [
 	[DAMAGE.DAMAGE_CRUSHING, IE.IE_RESISTCRUSHING],

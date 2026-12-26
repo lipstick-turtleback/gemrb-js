@@ -13,7 +13,7 @@
 		"./pathfinder-worker": "./src/pathfinder-worker.js"
 	},
 	"peerDependencies": {
-		"@gemrb-js/engine": "*"
+		"@gemrb-js/formats": "*"
 	},
 	"devDependencies": {
 		"@gemrb-js/test-kit": "*"

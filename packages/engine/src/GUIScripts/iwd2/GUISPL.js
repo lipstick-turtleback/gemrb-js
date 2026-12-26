@@ -13,17 +13,17 @@
 // have, `UnmemoSpell`'s animation callback reading a spell index off a button that never carries one —
 // the port logs the named refusal and carries on (rule 12).
 
-import { AnimationFlags } from "../../core/Animation.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { getScriptingView, viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
 import { ViewFlags } from "../../core/GUI/View.js";
 import { ModalShadow } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Color } from "../../core/RGBAColor.js";
 import { IE_IWD2_SPELL_BARD, IE_IWD2_SPELL_SORCERER } from "../../core/Spellbook.js";
 import {
 	controlSetVarAssoc,

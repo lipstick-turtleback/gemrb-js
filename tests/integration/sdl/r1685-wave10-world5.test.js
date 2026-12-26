@@ -9,15 +9,15 @@
 // apps/cli/index.js drives it, paints the palette colours at the tile positions.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Region } from "@gemrb-js/engine/core/Region.js";
 import { createTilesetLoader } from "@gemrb-js/engine/core/Resources/tilesets.js";
-import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
 import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
 import { TileOverlay } from "@gemrb-js/engine/core/TileOverlay.js";
 import { BufferFormat } from "@gemrb-js/engine/core/Video/Video.js";
 import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
-import { parseTis } from "@gemrb-js/engine/plugins/TISImporter/TISImporter.js";
-import { getTileMap, parseWed } from "@gemrb-js/engine/plugins/WEDImporter/WEDImporter.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { parseTis } from "@gemrb-js/formats/plugins/TISImporter/TISImporter.js";
+import { getTileMap, parseWed } from "@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js";
 import { createSDL } from "@gemrb-js/sdl";
 
 /** A headerless paletted TIS with `n` tiles; tile i paints palette entry 1 = (i, 0, 0). */

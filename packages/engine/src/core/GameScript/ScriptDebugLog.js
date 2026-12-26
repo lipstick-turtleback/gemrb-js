@@ -16,9 +16,9 @@
 // existing importer is unchanged.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { inDebugMode } from "../Debug.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
+import { inDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 /** ScriptDebugLog (GameScript.h:343–349) — a DEBUG "GameScript" line gated by a DebugMode bit. */
 export function scriptDebugLog(bit, message, ...args) {

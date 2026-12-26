@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import { SPF } from "../src/core/Spawn.js";
 import {
@@ -14,7 +15,6 @@ import {
 	Point,
 	Table,
 } from "../src/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 import { makeTileProps } from "./helpers/tileprops.js";
 
 function setup({ spawns = [], rolls = [], table, powers = {} } = {}) {

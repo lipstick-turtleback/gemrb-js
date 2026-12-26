@@ -180,8 +180,8 @@ See [test data locations](../../README.md#test-data-locations).
   inventory, a per-creature `Scriptable` script-slot array, stance/speed/path,
   and a `GlobalID` used for script staggering. A stat id at or above 256 is out
   of the array; the port guards it explicitly in the accessors
-  (`packages/engine/src/core/Scriptable/Actor.js:1934`, `getStat`, logging the
-  id as `Actor.cpp:444` does; `getSafeStat` at `Actor.js:1963` does the same).
+  (`packages/engine/src/core/Scriptable/Actor.js:1938`, `getStat`, logging the
+  id as `Actor.cpp:444` does; `getSafeStat` at `Actor.js:1967` does the same).
 - ARE areas reference CRE files **or embed them**: an ARE actor record with
   `creOffset != 0 && !(flags & AF_CRE_NOT_LOADED)` carries a full CRE blob
   in the ARE file (`plugins/AREImporter/AREImporter.cpp:1102`, flag at
@@ -384,7 +384,7 @@ This is GemRB's biggest _architectural deviation_ from the original engine
 (where the GUI was native, script-driven by `GUIEDIT`/`CHU`/`TURBO`-like
 mechanisms). For the port: widgets + game controls in JS, the CHU/CHUv2 GUI
 layout tables parsed as data, and the Python layer replaced by direct JS — the
-`PY_BINDINGS` table (`plugins/GUIScript/GUIScript.js:2976`) carries one plain
+`PY_BINDINGS` table (`plugins/GUIScript/GUIScript.js:2980`) carries one plain
 function per distinct name of those tables, so a GUIScript that calls an
 unbound name fails at the call site rather than in a Python runtime. The row
 counts, the duplicated row and the name-set equality in both directions are

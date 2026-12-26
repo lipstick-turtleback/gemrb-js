@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/bg2/Game.py — BG2 campaign entry and expansion.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ProtagonistMode, SELECT_REPLACE } from "../core/Game.js";
-import { BitOp } from "../core/globals.js";
 import { IE_INV_ITEM } from "../core/Inventory.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Color } from "../core/RGBAColor.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
-import { IE } from "../includes/ie_stats.js";
 import { getSlots, removeSpell } from "../plugins/GUIScript/GUIScript.js";
 import { giveEquipment } from "./CharGenEnd.js";
 import { getCommonTables } from "./CommonTables.js";

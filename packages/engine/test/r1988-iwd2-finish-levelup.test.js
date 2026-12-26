@@ -3,13 +3,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	getCommonTables,
 	loadCommonTables,
@@ -17,7 +18,6 @@ import {
 } from "../src/GUIScripts/CommonTables.js";
 import { finishLevelUp } from "../src/GUIScripts/iwd2/GUIREC.js";
 import { LEVELS } from "../src/GUIScripts/iwd2/IDLUCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /* ---------------------------------------------------------------- fixtures */
 

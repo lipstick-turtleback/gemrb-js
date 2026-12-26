@@ -5,13 +5,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { BitOp, setBits } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { Control } from "../src/core/GUI/Control.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { BitOp, setBits } from "../src/core/globals.js";
-import { Point, Region } from "../src/core/Region.js";
 import {
 	addScrollbarProxy,
 	isGameGUIHidden,

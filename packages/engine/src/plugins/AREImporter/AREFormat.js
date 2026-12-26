@@ -12,16 +12,16 @@
 // Scriptable); AREA_TYPE lives here so Scriptable->AREA_TYPE does not cycle through
 // Map. Core primitives imported transitionally; DataStream transport follows.
 
+import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { ByteWriter, writeFixed as fixed } from "@gemrb-js/formats/core/Streams/ByteWriter.js";
+import { GEM_STREAM_START, StreamError } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { CRE_EFFECT_V2_SIZE } from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
 import { AreaAnimationFlags } from "../../core/AreaAnimation.js";
-import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { GFFlags } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { EFX_PROFILE_REVERB_INVALID } from "../../core/MapReverb.js";
-import { ByteWriter, writeFixed as fixed } from "./../../core/Streams/ByteWriter.js";
-import { GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
-import { MemoryStream } from "../../core/Streams/MemoryStream.js";
-import { CRE_EFFECT_V2_SIZE } from "../EFFImporter/EFFImporter.js";
 
 // BinaryReader->MemoryStream adapters (faithful semantics): checkSignature reads at
 // an absolute offset without moving the cursor; readText decodes windows-1252 with no
@@ -66,7 +66,7 @@ export const AREA_TYPE = Object.freeze({
 
 // Door.h DOOR_* flags: DOOR_TRANSPARENT forces outdoor doors see-through at area load
 // (AREImporter.cpp:845); the rest feed FixIWD2DoorFlags below. Their one home is the Door
-// model (core/Scriptable/Door.js:38–47). They are restated here, not imported, because
+// model (core/Scriptable/Door.js:43–52). They are restated here, not imported, because
 // Scriptable.js imports AREA_TYPE from this module: importing Door.js back closes the cycle
 // Scriptable → AREFormat → Door → Highlightable → Scriptable and throws a TDZ error for
 // every entry point but boot (wave-15 W15-31). door-flag-parity in r1763-wave15-rest pins

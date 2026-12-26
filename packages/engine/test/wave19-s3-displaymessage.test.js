@@ -12,14 +12,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { StrRefs } from "../src/core/DisplayMessage.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { StrRefs } from "../src/core/DisplayMessage.js";
 import { Table } from "../src/core/Table.js";
 import { Color, DisplayMessage, GUIColors, IE, ScriptableType } from "../src/index.js";
 

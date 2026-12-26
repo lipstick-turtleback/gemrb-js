@@ -8,8 +8,8 @@
 //   getSystemVariable(id)             GemRB.GetSystemVariable (SV_GAMEPATH)
 //   readTextFile(path)                platform seam for weidu.log
 //   bg2Demo              the `GemRB.BG2Demo` flag
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { RES } from "./ieRestype.js";
 
 /** GUIDefines.py:316–318 — the GetSystemVariable ids GUI scripts ask for. */

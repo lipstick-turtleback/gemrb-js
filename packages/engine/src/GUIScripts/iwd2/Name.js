@@ -5,11 +5,11 @@
 // and writes the `CHARNAME` token and gates Done on a non-empty field. Back goes to
 // `CharGen8`, Done to `CharGen9` (iwd2/Name.py:38–52).
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { GEM_KEY } from "../../core/GUI/EventMgr.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 
 /** Name.py:9–11 — the window, its text edit and the Done button. */
 let nameWindow = null;

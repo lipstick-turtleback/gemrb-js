@@ -180,7 +180,7 @@
 			"kind": "port",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/core/Spell.js",
+			"target": "packages/formats/src/core/Spell.js",
 			"tests": [
 				"packages/engine/test/spell.test.js",
 				"packages/engine/test/batch80-spellcast.test.js",
@@ -202,10 +202,10 @@
 			"status": "ported",
 			"round": 1262,
 			"notes": "sync on-demand read path (2026-11-19, AGENTS rule 11): CacheCompressedStream; CachePath is an in-memory map (deviation: no filesystem write seam) · r989: Retained ARE extraction checks the declared length before cache publication. · r1262: CacheFileStream now mirrors FileStream random-access writes, seek origins/EOF refusal and close-at-size; createCacheStream owns the engine cache write used by running-save ARE extraction. wave 17 W17-S1-03: the CachePath constant hard-codes \"Cache\" and ignores a host-supplied value (upstream default ./Cache2, InterfaceConfig.h:48).",
-			"target": "packages/engine/src/core/Streams/FileCache.js",
+			"target": "packages/formats/src/core/Streams/FileCache.js",
 			"tests": [
 				"packages/engine/test/resource-manager-sync.test.js",
-				"packages/engine/test/sav.test.js",
+				"packages/formats/test/sav.test.js",
 				"packages/engine/test/area-swapout.test.js",
 				"packages/engine/test/save-pipeline.test.js"
 			],
@@ -257,7 +257,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
+			"target": "packages/formats/src/plugins/2DAImporter/2DAImporter.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/ACMReader.h": {
@@ -266,7 +266,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
+			"target": "packages/formats/src/plugins/ACMReader/ACMReader.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/decoder.cpp": {
@@ -275,7 +275,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
+			"target": "packages/formats/src/plugins/ACMReader/ACMReader.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/decoder.h": {
@@ -284,7 +284,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/ACMReader/decoder.js",
+			"target": "packages/formats/src/plugins/ACMReader/decoder.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/general.h": {
@@ -293,7 +293,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
+			"target": "packages/formats/src/plugins/ACMReader/ACMReader.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/unpacker.cpp": {
@@ -302,7 +302,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/ACMReader/ACMReader.js",
+			"target": "packages/formats/src/plugins/ACMReader/ACMReader.js",
 			"portPercent": 100
 		},
 		"plugins/ACMReader/unpacker.h": {
@@ -311,7 +311,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/ACMReader/unpacker.js",
+			"target": "packages/formats/src/plugins/ACMReader/unpacker.js",
 			"portPercent": 100
 		},
 		"plugins/AREImporter/AREImporter.cpp": {
@@ -350,7 +350,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/BAMImporter/BAMFontManager.js",
+			"target": "packages/formats/src/plugins/BAMImporter/BAMFontManager.js",
 			"notes": "r963: use cached AnimationFactory cycle frames for baseline, line height, glyphs and aliases; handle state-icon anchors without mutating the factory sprites. The reversed NORMAL/TOOLTIP grayscale ramp was interpreted as glyph coverage until r1214. · r1015: now reached from boot through Interface::LoadFonts (core/Interface.js) — all 14 demo FONTS.2DA rows resolve through this plugin on real data; FLAGS&1 stays a preferredType hint only (ResourceManager.h:48). r1214: boot supplies the authored BACKGRND flag; background glyphs preserve source and inverted atlas palettes with index zero keyed (Interface.cpp:1267–1273, Font.cpp:124–160). Synthetic and real EE tests verify palette and ink/outline pass.",
 			"tests": [
 				"packages/engine/test/bam-font.test.js",
@@ -365,7 +365,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/BAMImporter/BAMFontManager.js",
+			"target": "packages/formats/src/plugins/BAMImporter/BAMFontManager.js",
 			"portPercent": 100
 		},
 		"plugins/BAMImporter/BAMImporter.h": {
@@ -374,7 +374,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/BAMImporter/BAMImporter.js",
+			"target": "packages/formats/src/plugins/BAMImporter/BAMImporter.js",
 			"portPercent": 100
 		},
 		"plugins/BIKPlayer/BIKPlayer.cpp": {
@@ -552,7 +552,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/BMPImporter/BMPImporter.js",
+			"target": "packages/formats/src/plugins/BMPImporter/BMPImporter.js",
 			"portPercent": 100
 		},
 		"plugins/CHUImporter/CHUImporter.h": {
@@ -579,7 +579,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/EFFImporter/EFFImporter.js",
+			"target": "packages/formats/src/plugins/EFFImporter/EFFImporter.js",
 			"portPercent": 100
 		},
 		"plugins/GAMImporter/GAMImporter.h": {
@@ -597,7 +597,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/IDSImporter/IDSImporter.js",
+			"target": "packages/formats/src/plugins/IDSImporter/IDSImporter.js",
 			"portPercent": 100
 		},
 		"plugins/INIImporter/INIImporter.h": {
@@ -607,7 +607,7 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 482,
-			"target": "packages/engine/src/plugins/INIImporter/INIImporter.js",
+			"target": "packages/formats/src/plugins/INIImporter/INIImporter.js",
 			"tests": [],
 			"notes": "INI config parser (KeyValueGroup + IniFile) ported to packages/engine/src/core; empty-section quirk kept · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
@@ -618,7 +618,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/ITMImporter/ITMImporter.js",
+			"target": "packages/formats/src/plugins/ITMImporter/ITMImporter.js",
 			"portPercent": 100
 		},
 		"plugins/MOSImporter/MOSImporter.h": {
@@ -627,7 +627,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/MOSImporter/MOSImporter.js",
+			"target": "packages/formats/src/plugins/MOSImporter/MOSImporter.js",
 			"notes": "MOS versions and block records represented by Mos and its V2 stream reader.",
 			"portPercent": 100
 		},
@@ -728,7 +728,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/OGGReader/OGGReader.js",
+			"target": "packages/formats/src/plugins/OGGReader/OGGReader.js",
 			"tests": [
 				"packages/engine/test/r1630-sound-format.test.js",
 				"tests/integration/sdl/r1698-sdl-audio.test.js"
@@ -743,7 +743,7 @@
 			"kind": "port",
 			"wave": 0,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/OGGReader/OGGReader.js",
+			"target": "packages/formats/src/plugins/OGGReader/OGGReader.js",
 			"tests": [
 				"packages/engine/test/r1630-sound-format.test.js",
 				"tests/integration/sdl/r1698-sdl-audio.test.js"
@@ -758,7 +758,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/PLTImporter/PLTImporter.js",
+			"target": "packages/formats/src/plugins/PLTImporter/PLTImporter.js",
 			"portPercent": 100
 		},
 		"plugins/PNGImporter/PNGImporter.h": {
@@ -767,7 +767,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/PNGImporter/PNGImporter.js",
+			"target": "packages/formats/src/plugins/PNGImporter/PNGImporter.js",
 			"portPercent": 100
 		},
 		"plugins/PVRZImporter/PVRZImporter.h": {
@@ -777,7 +777,7 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 483,
-			"target": "packages/engine/src/plugins/PVRZImporter/PVRZImporter.js",
+			"target": "packages/formats/src/plugins/PVRZImporter/PVRZImporter.js",
 			"tests": [],
 			"notes": "PVRv3 header + DXT1/DXT5 block decode to ARGB32 ported to packages/engine/src/core; zlib DecompressStream injected; block pixel-mask kept · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
@@ -788,7 +788,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/SAVImporter/SAVImporter.js",
+			"target": "packages/formats/src/plugins/SAVImporter/SAVImporter.js",
 			"portPercent": 100
 		},
 		"plugins/SDLAudio/ChannelManager.cpp": {
@@ -872,7 +872,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/SPLImporter/SPLImporter.js",
+			"target": "packages/formats/src/plugins/SPLImporter/SPLImporter.js",
 			"portPercent": 100
 		},
 		"plugins/STOImporter/STOImporter.h": {
@@ -881,7 +881,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/STOImporter/STOImporter.js",
+			"target": "packages/formats/src/plugins/STOImporter/STOImporter.js",
 			"portPercent": 100
 		},
 		"plugins/TISImporter/TISImporter.h": {
@@ -890,7 +890,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/TISImporter/TISImporter.js",
+			"target": "packages/formats/src/plugins/TISImporter/TISImporter.js",
 			"portPercent": 100
 		},
 		"plugins/TLKImporter/TLKImporter.h": {
@@ -899,7 +899,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/TLKImporter/TLKImporter.js",
+			"target": "packages/formats/src/plugins/TLKImporter/TLKImporter.js",
 			"portPercent": 100
 		},
 		"plugins/VLCPlayer/VLCPlayer.cpp": {
@@ -935,7 +935,7 @@
 			"wave": 1,
 			"status": "ported",
 			"round": 482,
-			"target": "packages/engine/src/plugins/WAVReader/WAVReader.js",
+			"target": "packages/formats/src/plugins/WAVReader/WAVReader.js",
 			"tests": [],
 			"notes": "WAV RIFF header parser ported to packages/engine/src/core; PCM sample reading is a host audio seam · old the archived @grb/core (absorbed into packages/engine) test file dropped with the package (docs/engine/archive/core-absorption-audit.md; the behavior is pinned by the engine-side test)",
 			"portPercent": 100
@@ -946,7 +946,7 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/WEDImporter/WEDImporter.js",
+			"target": "packages/formats/src/plugins/WEDImporter/WEDImporter.js",
 			"portPercent": 100
 		},
 		"plugins/WMPImporter/WMPImporter.h": {
@@ -955,14 +955,14 @@
 			"kind": "parser",
 			"wave": 1,
 			"status": "ported",
-			"target": "packages/engine/src/plugins/WMPImporter/WMPImporter.js",
+			"target": "packages/formats/src/plugins/WMPImporter/WMPImporter.js",
 			"portPercent": 100
 		}
 	},
 	"entries": [
 		{
 			"source": "core/Streams/FileStream.h (reader semantics)",
-			"target": "packages/engine/src/core/Streams/DataStream.js",
+			"target": "packages/formats/src/core/Streams/DataStream.js",
 			"status": "ported",
 			"tests": [
 				"packages/engine/test/streams.test.js"
@@ -971,7 +971,7 @@
 		},
 		{
 			"source": "core/ResourceManager.cpp (TypeExt table)",
-			"target": "packages/engine/src/core/Resources/resource-types.js",
+			"target": "packages/formats/src/core/Resources/resource-types.js",
 			"status": "ported",
 			"tests": [
 				"packages/engine/test/resources.test.js"
@@ -979,37 +979,37 @@
 		},
 		{
 			"source": "plugins/KEYImporter/KEYImporter.cpp",
-			"target": "packages/engine/src/plugins/KEYImporter/KEYImporter.js",
+			"target": "packages/formats/src/plugins/KEYImporter/KEYImporter.js",
 			"status": "ported",
 			"tests": [
-				"packages/engine/test/key.test.js"
+				"packages/formats/test/key.test.js"
 			]
 		},
 		{
 			"source": "plugins/BIFImporter/BIFImporter.cpp",
-			"target": "packages/engine/src/plugins/BIFImporter/BIFImporter.js",
+			"target": "packages/formats/src/plugins/BIFImporter/BIFImporter.js",
 			"status": "ported",
 			"tests": [
-				"packages/engine/test/bif.test.js"
+				"packages/formats/test/bif.test.js"
 			]
 		},
 		{
 			"source": "plugins/TreeLoader2DA/TableMgr.cpp",
-			"target": "packages/engine/src/plugins/2DAImporter/2DAImporter.js",
+			"target": "packages/formats/src/plugins/2DAImporter/2DAImporter.js",
 			"status": "ported",
 			"tests": [
-				"packages/engine/test/gemrb-oracle-2da.test.js",
-				"packages/engine/test/gemrb-oracle-2da.test.js"
+				"packages/formats/test/gemrb-oracle-2da.test.js",
+				"packages/formats/test/gemrb-oracle-2da.test.js"
 			]
 		},
 		{
 			"source": "core/Streams/DataStream.cpp:11,19–39 (GEM_ENCRYPTION_KEY, CheckEncrypted, ReadDecrypted) + IESDP encryption.txt",
-			"target": "packages/engine/src/core/Streams/Encryption.js",
+			"target": "packages/formats/src/core/Streams/Encryption.js",
 			"status": "ported",
 			"tests": [
 				"packages/engine/test/encr.test.js",
-				"packages/engine/test/gemrb-oracle-2da.test.js",
-				"packages/engine/test/gemrb-oracle-ids.test.js"
+				"packages/formats/test/gemrb-oracle-2da.test.js",
+				"packages/formats/test/gemrb-oracle-ids.test.js"
 			]
 		},
 		{
@@ -1023,7 +1023,7 @@
 		},
 		{
 			"source": "unhardcoded/{bg2ee,shared} (upstream cf82209b) + Interface.cpp:393–401 (source priority bottom)",
-			"target": "packages/engine/src/data/unhardcoded/ (vendored via scripts/vendor-unhardcoded.mjs) + packages/engine/src/plugins/DirectoryImporter/DirectoryImporter.js (StaticDirectoryImporter)",
+			"target": "packages/engine/src/data/unhardcoded/ (vendored via scripts/vendor-unhardcoded.mjs) + packages/formats/src/plugins/DirectoryImporter/DirectoryImporter.js (StaticDirectoryImporter)",
 			"status": "ported",
 			"tests": [
 				"packages/engine/test/unhardcoded.test.js"
@@ -1032,7 +1032,7 @@
 		},
 		{
 			"source": "(no upstream equivalent — host-free helper for the vendored {b64} blobs; AGENTS.md #4 forbids node:*/browser APIs in core)",
-			"target": "packages/engine/src/core/Resources/base64.js",
+			"target": "packages/formats/src/core/Resources/base64.js",
 			"status": "ported",
 			"tests": [
 				"packages/engine/test/unhardcoded.test.js"
@@ -1070,8 +1070,8 @@
 			"notes": "decodes every BCS an area references (area script, ARE actor overrides, CRE script slots); TRIGGER.ids/ACTION.ids resolution tries rawId then masked id (ids tables bake 0x4000 into condition values); unresolved ids tallied per area with counts r1471: dropped non-evidence reference(s) _archive_/e2e/scripts-harness.spec.js (archived suite, deleted probe script, or missing path — none runs in the gate). r1471: test links matched by symbol search (Scriptable, ParseBCS), not by the original evidence path."
 		},
 		{
-			"source": "plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse — already ported in packages/engine/src/plugins/DLGImporter/DLGImporter.js) + Dialog.h IE_DLG_TR_* flags + core/dialog.cpp text refs — the rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
-			"target": "packages/engine/src/plugins/DLGImporter/DLGImporter.js (DLG v1.0/v1.0.4 parse + IE_DLG_TR_* flags)",
+			"source": "plugins/DLGImporter/DLGImporter.cpp (DLG v1.0/v1.0.4 parse — already ported in packages/formats/src/plugins/DLGImporter/DLGImporter.js) + Dialog.h IE_DLG_TR_* flags + core/dialog.cpp text refs — the rules the tool leans on; the page itself has no upstream equivalent (dev tool)",
+			"target": "packages/formats/src/plugins/DLGImporter/DLGImporter.js (DLG v1.0/v1.0.4 parse + IE_DLG_TR_* flags)",
 			"status": "ported",
 			"tests": [
 				"packages/engine/test/dialog.test.js"
@@ -1091,7 +1091,7 @@
 		},
 		{
 			"source": "plugins/CREImporter/CREImporter.cpp:1306–1331 (GetActorBG: saves+resistances+luck read ieByteSigned) + Actor.cpp:2505–2520 (ClampStat signed bypass), 2563 (SetBase clamps), importer writes BaseStats raw",
-			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js (signed saves/resistances/luck decode + encode) + packages/engine/src/core/Streams/ByteWriter.js (i8) + _archive_/sim/src/stats.js (seedBase) + _archive_/sim/src/area-boot.js (RESIST 14–24 seeding, GetActorBG order)",
+			"target": "packages/engine/src/plugins/CREImporter/CREImporter.js (signed saves/resistances/luck decode + encode) + packages/formats/src/core/Streams/ByteWriter.js (i8) + _archive_/sim/src/stats.js (seedBase) + _archive_/sim/src/area-boot.js (RESIST 14–24 seeding, GetActorBG order)",
 			"status": "ported",
 			"notes": "Deviation: IESDP cre_v1.tables.txt labels these bytes unsigned 0–100 — GemRB signed reads govern (mechanics/characters/stat-modifiers.md 10). Saves slotted + CheckSaves ported in round 44 (entry below). r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (GetActorBG, ClampStat, SetBase, BaseStats), not by the original path.",
 			"tests": [
@@ -1126,7 +1126,7 @@
 		{
 			"source": "core/GameScript/Actions.cpp: Wait :1076–1091 (SetWait(int0Parameter × defaultTicksPerSec) :1079 — the duration is int0, not int1) + SmallWait :1109–1122 (same limb, raw ticks in int0) + MoveToPoint :1313 / MoveToPointNoInterrupt :1219 (AF_BLOCKING re-issue wrappers over WalkTo) → core/Scriptable/Movable.cpp:783 Movable::WalkTo, same-cell limb :838–843 (destination shares the actor's searchmap cell → ClearPath(true) clears path AND Destination, head-turn stance, return — InMove stays false, the action releases next tick) + Attack :5295 → AttackCore GSUtils.cpp:1512–1602 (re-resolve stored object; invisible-or-unreachable → queue TRIGGER_TARGETUNREACHABLE 0x26 + release; weaponRange = GetWeaponRange(equipped), +10 doors/containers GSUtils.cpp:1568–1571, limb :1584 — no ITM range read in the sim so walk while PersonalDistance > 0, else swing (deviation; the GetVisualRange cap is Spell::GetCastingDistance Spell.cpp:333/353, seed CREImporter.cpp:827 — corrected round 63)) + Dialogue :2045 / StartDialogueNoSet :2317 (BeginDialog BD_SOURCE|BD_TALKCOUNT|BD_CHECKDIST vs BD_TALKCOUNT|BD_SOURCE — the 40 px approach limb is the only difference; AF_BLOCKING GameScript.cpp:624/:1047) + SetInterrupt :6777 (int0 ? Interrupt() : NoInterrupt() — nonzero ENABLES) + core/GameScript/Triggers.cpp:1347/1361/1375 NumTimesTalkedTo/GT/LT (operand via GetScriptableFromObject, empty defaults to the sender; (ieDword) int0Parameter unsigned compare) + core/Scripting/ParseBCS.cpp:241 text-dump layout %d %d %d %d %d = int0, x, y, int1, int2 (how the int0/int1 bug hid)",
 			"status": "ported",
-			"target": "_archive_/sim/src/script-actions.js — Wait/SmallWait (int0 durations), MoveToPoint/MoveToPointNoInterrupt (re-issue while movable.walkTo is active), Attack (resolve → isInvisibleTo limb queues TRIGGER_TARGETUNREACHABLE → personalDistancePx walk-or-swing via beginAttack), Dialogue/StartDialogueNoSet → banter.js beginConversation({checkDist, talkCount}) (40 px approach-hold; talkCount++ before the async openDialog), SetInterrupt (IF_NOINT gate, nonzero enables); _archive_/sim/src/movable.js walkTo same-cell stop limb (path AND Destination cleared, InMove false; external stop() does NOT release MoveToPoint — only the same-cell limb and pathless-on-arrival do); _archive_/sim/src/script-triggers.js NumTimesTalkedTo/GT/LT via talkCountOf (sender default, int0 >>> 0 unsigned wrap); _archive_/sim/src/banter.js beginConversation entry hook; _archive_/sim/src/log.js new central sim logger (dbg/dbgEnabled/info/combat/warn; DEBUG routine mutations, COMBAT hits/damage/death, MESSAGE rare important events, WARNING refusals) wired into script-actions, script-registry, script-runner, movable, game, world, map, pathfinder, projectiles, chargen, inventory, equip, equip-effects, display, entrance, spells, thieving + packages/engine/src/core/Logging/MainLogger.js logger.once; hot-path label building gated behind dbgEnabled()",
+			"target": "_archive_/sim/src/script-actions.js — Wait/SmallWait (int0 durations), MoveToPoint/MoveToPointNoInterrupt (re-issue while movable.walkTo is active), Attack (resolve → isInvisibleTo limb queues TRIGGER_TARGETUNREACHABLE → personalDistancePx walk-or-swing via beginAttack), Dialogue/StartDialogueNoSet → banter.js beginConversation({checkDist, talkCount}) (40 px approach-hold; talkCount++ before the async openDialog), SetInterrupt (IF_NOINT gate, nonzero enables); _archive_/sim/src/movable.js walkTo same-cell stop limb (path AND Destination cleared, InMove false; external stop() does NOT release MoveToPoint — only the same-cell limb and pathless-on-arrival do); _archive_/sim/src/script-triggers.js NumTimesTalkedTo/GT/LT via talkCountOf (sender default, int0 >>> 0 unsigned wrap); _archive_/sim/src/banter.js beginConversation entry hook; _archive_/sim/src/log.js new central sim logger (dbg/dbgEnabled/info/combat/warn; DEBUG routine mutations, COMBAT hits/damage/death, MESSAGE rare important events, WARNING refusals) wired into script-actions, script-registry, script-runner, movable, game, world, map, pathfinder, projectiles, chargen, inventory, equip, equip-effects, display, entrance, spells, thieving + packages/formats/src/core/Logging/MainLogger.js logger.once; hot-path label building gated behind dbgEnabled()",
 			"discEvidence": "actions-round57.test.js asserts every round-57 id resolves in the demo disc ACTION.ids: 0x3 Attack, 0x8 Dialogue, 0x17 MoveToPoint, 0x1F Spell, 0x30 JumpToPoint, 0x3F Wait, 0x53 SmallWait, 0x54 Face, 0x56 SetInterrupt, 0x7F CutSceneID, 0x83 Kill, 0xA0 ApplySpell, 0xA6 SetNumTimesTalkedTo, 0xBF SpellNoDec, 0xC6 StartDialogueNoSet, 0xCF MoveToPointNoInterrupt, 0xE5 FaceObject (39 actions bound overall); TRIGGERS.ids carries NumTimesTalkedTo 0x39 / GT 0x3a / LT 0x3b (chitin 0x4000-offset values); registry census: 24 registered triggers, See 0x1c / Delay 0x27 / Near absent",
 			"notes": "Two boundary laws corrected the model: Wait durations live in int0 (script-runner.test.js + script-registry.test.js were pinned to int1 — both corrected), and the same-cell stop limb (without it same-cell MoveToPoint livelocked — findPath same-cell returns the single-node [destPoint]). Deviations: the SetInterrupt gate only drops trigger dispatch — a cast in flight finishes (no Actor::Interrupt cast-abort); the head-turn stance is presentation, unmodelled; Dialogue busy-target resolution skips GemRB's full GetActorForTalk search (opens on the owner's talk target); Attack omits door/container operand rejection and the CanSee LOS-bitmap leg (the ITM weapon-range read + MoveNearerTo walk landed rounds 65–66, the IsVisibleLOS searchmap-ray leg round 67, and FindPath's own PF_SIGHT goal filter (PathFinder.cpp:458–465, PathFinder.h:151/268, Movable.cpp:662) round 68; see mechanics/scripting/bcs-interpreter.md §12 and mechanics/world/movement-and-pathfinding.md §4/§7); See keeps its default-owner GetTriggerObject resolution law with no distance/LOS limb and Near is unported (the contact-distance law is Attack's walk-or-swing limb, personalDistancePx in spells.js); NumTimesTalkedTo counts dialog openings (increment before open ≡ upstream's StartDialogue increment). FindPathAsync limbs (patched checkout) not ported — sim stays sync-pathfinder. Laws: packages/engine-docs/mechanics/scripting/bcs-interpreter.md §8. Round 241: runAwayFrom flee movement (Movable.cpp:849 → Map.cpp:2686 → PathFinder.cpp:137, scoped). Round 241: RunAwayFrom/RunAwayFromNoInterrupt action family (Actions.cpp:1598 → GSUtils.cpp:2617, scoped). r1471: test links matched by symbol search (GameScript, Actions, SetWait, SmallWait), not by the original path.",
 			"round": 241,
@@ -1170,7 +1170,7 @@
 		},
 		{
 			"source": "core/RNG.cpp (RAND) — replaced by seeded splitmix64/xorshift32 for determinism (implementation-plan §3.4)",
-			"target": "packages/engine/src/core/RNG.js (seeded splitmix64/xorshift32; deterministic deviation documented)",
+			"target": "packages/formats/src/core/RNG.js (seeded splitmix64/xorshift32; deterministic deviation documented)",
 			"status": "ported",
 			"tests": [
 				"packages/engine/test/rng.test.js",
@@ -1223,7 +1223,7 @@
 		},
 		{
 			"source": "plugins/ITMImporter/ITMImporter.cpp:182 (Enchantment); core/Inventory.cpp:1444/1506 (wi.itemflags/enchantment); core/Interface.cpp:3336 (flags<<8); core/EffectQueue.cpp:1988 (WeaponImmunity); plugins/FXOpcodes/FXOpcodes.cpp:3922 (fx_immune_to_weapon); core/Scriptable/Actor.cpp:9621/9671 (ModifyWeaponDamage)",
-			"target": "packages/engine/src/plugins/ITMImporter/ITMImporter.js (enchantment @0x60) + _archive_/sim/src/combat.js (weaponImmunity + IE_INV_ITEM + weaponInfo enchantment/itemflags) + _archive_/sim/src/spells.js (Protection:Weapons op120) + _archive_/sim/src/area-boot.js",
+			"target": "packages/formats/src/plugins/ITMImporter/ITMImporter.js (enchantment @0x60) + _archive_/sim/src/combat.js (weaponImmunity + IE_INV_ITEM + weaponInfo enchantment/itemflags) + _archive_/sim/src/spells.js (Protection:Weapons op120) + _archive_/sim/src/area-boot.js",
 			"status": "ported",
 			"notes": "Round 252: weapon-enchantment/item-flags model (ITM flags<<8 into IE_INV_ITEM space) + op120 FirstApply decode (level/mask/value → Parameter1/3/4) + WeaponImmunity wired into melee damage (damage=0 when immune). AdjustEnchantment (op217/190) unported. mechanics/combat/weapon-immunity.md. Protection family complete. r1471: dropped all archived/renamed test path(s) that no longer exist — they cannot serve as evidence. r1471: test links matched by symbol search (Enchantment, Inventory, Interface, EffectQueue), not by the original path.",
 			"tests": [

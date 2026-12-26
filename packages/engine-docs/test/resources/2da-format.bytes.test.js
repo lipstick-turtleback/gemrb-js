@@ -9,7 +9,7 @@
 // the parsed shape, never on a copy of the splitter.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parse2da } from "@gemrb-js/engine/plugins/2DAImporter/2DAImporter.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 
 const cp1252 = new TextDecoder("windows-1252");
 const parse = (bytes, name = "T") => parse2da(cp1252.decode(Uint8Array.from(bytes)), name);

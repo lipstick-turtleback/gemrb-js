@@ -6,10 +6,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE_ITEM } from "@gemrb-js/formats/core/Item.js";
 import { sanitizeItem, setGameFeatures } from "../src/core/Interface.js";
 import { IE_INV_ITEM } from "../src/core/Inventory.js";
-import { IE_ITEM } from "../src/core/Item.js";
 
 function makeItem(flags = 0, usages = [0, 0, 0]) {
 	return { ItemResRef: "sw01", Flags: flags, Usages: usages, MaxStackAmount: 0 };

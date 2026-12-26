@@ -11,14 +11,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Game } from "../src/core/Game.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
+import { Game } from "../src/core/Game.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
 import {
@@ -28,7 +29,6 @@ import {
 	serializeCre,
 } from "../src/plugins/CREImporter/CREImporter.js";
 import { importSavedGame, parseGam, serializeGam } from "../src/plugins/GAMImporter/GAMImporter.js";
-import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
 function capture(fn) {
 	const lines = [];

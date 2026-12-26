@@ -3,9 +3,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { CachePath, cacheDirectory } from "@gemrb-js/formats/core/Streams/FileCache.js";
+import { pathJoinExt } from "@gemrb-js/formats/core/System/VFS.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
-import { pathJoinExt } from "../src/core/System/VFS.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo data";

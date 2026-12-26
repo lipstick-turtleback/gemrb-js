@@ -4,12 +4,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { EventType, GEM_KEY, GEM_MOD } from "../src/core/GUI/EventMgr.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
 import { getDictionary } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 
 test("Ctrl-F toggles fullscreen and mirrors the dictionary (:317–321)", () => {
 	const vars = getDictionary();

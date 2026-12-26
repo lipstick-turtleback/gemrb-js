@@ -10,9 +10,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 import { enterGame } from "../src/GUIScripts/iwd2/Game.js";
 import * as Iwd2 from "../src/GUIScripts/iwd2/MessageWindow.js";
 import * as Shared from "../src/GUIScripts/MessageWindow.js";

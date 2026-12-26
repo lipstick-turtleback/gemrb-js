@@ -9,24 +9,24 @@
 //               (FXOpcodes.cpp:4540, EFFImporter.cpp:87–88)
 import assert from "node:assert/strict";
 import test from "node:test";
-import { dualClass } from "../src/core/DualClass.js";
-import { Effect, FX_DURATION } from "../src/core/Effect.js";
-import { Item } from "../src/core/Item.js";
-import { canLevelUp, levelUpActor, reactivateBaseClass } from "../src/core/LevelUp.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { Effect, FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { Item } from "@gemrb-js/formats/core/Item.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { readEffectV1 } from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
+import { dualClass } from "../src/core/DualClass.js";
+import { canLevelUp, levelUpActor, reactivateBaseClass } from "../src/core/LevelUp.js";
 import { OpcodeRegistry } from "../src/core/OpcodeRegistry.js";
-import { Color } from "../src/core/RGBAColor.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD, Spellbook } from "../src/core/Spellbook.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
-import { IE } from "../src/includes/ie_stats.js";
-import { readEffectV1 } from "../src/plugins/EFFImporter/EFFImporter.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 
 /** Collect log lines while `fn` runs. */

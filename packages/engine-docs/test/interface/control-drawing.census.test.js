@@ -23,9 +23,9 @@ import { TextArea } from "@gemrb-js/engine/core/GUI/TextArea.js";
 import { TextEdit } from "@gemrb-js/engine/core/GUI/TextEdit.js";
 import { WorldMapControl } from "@gemrb-js/engine/core/GUI/WorldMapControl.js";
 import { MapDebugFlags } from "@gemrb-js/engine/core/Map.js";
-import { Point, Region, Size } from "@gemrb-js/engine/core/Region.js";
-import { ColorBlack, ColorGreen, ColorGreenDark } from "@gemrb-js/engine/core/RGBAColor.js";
 import { CHU_CONTROL } from "@gemrb-js/engine/plugins/CHUImporter/CHUImporter.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { ColorBlack, ColorGreen, ColorGreenDark } from "@gemrb-js/formats/core/RGBAColor.js";
 
 const ORACLE = new URL("../../../../_refs_/gemrb-master/gemrb/", import.meta.url);
 const CONTROL_H = new URL("core/GUI/Control.h", ORACLE);

@@ -102,7 +102,7 @@ test("ConsolidateParty restores a song as the modal spell, else clears it (Game.
 
 test("InitActorPos (Game.cpp:393–431) reads START by play mode, STARTPOS by slot and STARTARE", async () => {
 	const { Table } = await import("../src/core/Table.js");
-	const { Point } = await import("../src/core/Region.js");
+	const { Point } = await import("@gemrb-js/formats/core/Region.js");
 	const tables = {
 		start: new Table(
 			"2DA V1.0\n*\nXPOS YPOS AREA ROT\nNORMAL X1 Y1 A1 R1\nTUTORIAL X2 Y2 A2 R2\nEXPANSION X3 Y3 A3 R3\n",

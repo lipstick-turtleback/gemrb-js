@@ -13,16 +13,16 @@
 // new scripting id; the port does the same with `registerScriptableControl` after `addSubview`,
 // because `View.addSubview` only re-parents.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorRed, ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { registerScriptableControl, viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextAreaFlags } from "../../core/GUI/TextArea.js";
 import { AutoresizeFlags, ViewFlags } from "../../core/GUI/View.js";
 import { WindowFlags, WindowPosition } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Point, Region } from "../../core/Region.js";
-import { Color, ColorRed, ColorWhite } from "../../core/RGBAColor.js";
 import { buttonSetPicture, getPlayerPortrait } from "../../plugins/GUIScript/GUIScript.js";
 import { createTextArea } from "../GUIClasses.js";
 import { setupMenuWindowControls } from "../MenuWindow.js";

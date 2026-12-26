@@ -16,7 +16,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { AnimCode, CharAnimations, WeaponType } from "@gemrb-js/engine/core/CharAnimations.js";
-import { Orient } from "@gemrb-js/engine/core/Orientation.js";
+import { Orient } from "@gemrb-js/formats/core/Orientation.js";
 
 /**
  * Call getAnimResRef on a stand-in carrying only what the switch reads. `resRef` is the

@@ -26,11 +26,14 @@
 // - WithinAudibleRange/Schedule take the services they read from the global
 //   `core` upstream (hasFeature / TimeStruct) — injected, not global.
 
+import {
+	angleFromPoints,
+	squaredDistance as pointSquaredDistance,
+} from "@gemrb-js/formats/core/Geometry.js";
+import { feet2Pixels, GFFlags, ScriptableType } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 import { UNHARDCODED_BG2 } from "../data/unhardcoded/index.js";
-import { IE } from "../includes/ie_stats.js";
-import { parse2da } from "../plugins/2DAImporter/2DAImporter.js";
-import { angleFromPoints, squaredDistance as pointSquaredDistance } from "./Geometry.js";
-import { feet2Pixels, GFFlags, ScriptableType } from "./globals.js";
 import { Table } from "./Table.js";
 
 const f = Math.fround;

@@ -18,8 +18,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 
 const DITHER = BlitFlags.STENCIL_DITHER;
 

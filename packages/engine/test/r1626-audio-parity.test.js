@@ -8,14 +8,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { MUSImporter } from "@gemrb-js/formats/plugins/MUSImporter/MUSImporter.js";
+import { parseWavHeader } from "@gemrb-js/formats/plugins/WAVReader/WAVReader.js";
 import { soundDurationMs } from "../src/boot.js";
 import { Ambient } from "../src/core/Audio/Ambient.js";
 import { MusicLoop } from "../src/core/Audio/MusicLoop.js";
 import { AudioPlayback } from "../src/core/Audio/Playback.js";
 import { setAudioDriver, setAudioSettings, setAudioSpatialMonitor } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { MUSImporter } from "../src/plugins/MUSImporter/MUSImporter.js";
-import { parseWavHeader } from "../src/plugins/WAVReader/WAVReader.js";
 
 // ---------- EA-D1: PlaySpeech default interrupt = true (Playback.h:50) ----------
 

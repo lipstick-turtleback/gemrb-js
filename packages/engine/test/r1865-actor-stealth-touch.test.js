@@ -4,11 +4,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Geometry.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
-import { Point } from "../src/core/Geometry.js";
-import { ieStrRef } from "../src/core/ie_types.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { GA, IE } from "../src/includes/ie_stats.js";
 import { OpcodeParams } from "../src/includes/opcode_params.js";
 
 // ── TouchAttack (:11853) ────────────────────────────────────────────────────

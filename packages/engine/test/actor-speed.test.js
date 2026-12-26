@@ -4,9 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("CalculateSpeedFromRate: 1500/movementRate", () => {
 	const ctx = {

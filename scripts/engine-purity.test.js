@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { scanEngine } from "./engine-purity.mjs";
+import { PORT_ROOTS } from "./port-roots.mjs";
 
 test("W10-SVC-11: the purity gate flags host clock/process globals in code only", () => {
 	const dir = mkdtempSync(join(tmpdir(), "grb-purity-"));
@@ -26,11 +27,11 @@ test("W10-SVC-11: the purity gate flags host clock/process globals in code only"
 		],
 	);
 	// and the real engine tree stays clean under the widened list
-	const real = scanEngine(
-		new URL("../packages/engine/src", import.meta.url).pathname,
-		new URL("..", import.meta.url).pathname,
-	);
-	assert.equal(real.problems.filter((p) => p.severity === "error").length, 0);
+	const root = new URL("..", import.meta.url).pathname;
+	for (const folder of PORT_ROOTS) {
+		const real = scanEngine(join(root, folder), root);
+		assert.equal(real.problems.filter((p) => p.severity === "error").length, 0);
+	}
 });
 
 test("r1702 J2: the gate sees `?.`-hidden host globals, node: imports, and host timers", () => {

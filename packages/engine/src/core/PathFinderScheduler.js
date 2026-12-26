@@ -7,15 +7,15 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import {
 	FindPathRequestIds,
 	FindPathRequestPriority,
 	NULL_PATH_REQUEST_ID,
 } from "./PathFinderRequest.js";
 import { calculateQueuedPath } from "./PathFinderWorker.js";
-import { Point } from "./Region.js";
 import { OwningTileProps } from "./TileProps.js";
 
 const expirationFrames = 60; // PathFinderScheduler.h:245

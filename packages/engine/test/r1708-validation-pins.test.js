@@ -5,15 +5,22 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	setConsoleSink,
+	setConsoleWindowLogLevel,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import {
+	OggVorbisFile,
+	OV_ENOTVORBIS,
+	ov_open,
+} from "@gemrb-js/formats/plugins/OGGReader/vorbisfile.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ScriptableType } from "../src/core/Core.js";
 import { Matching } from "../src/core/GameScript/Matching.js";
 import { Button } from "../src/core/GUI/Button.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { setConsoleSink, setConsoleWindowLogLevel } from "../src/core/Logging/Logging.js";
 import { Parameter, ScriptEngine } from "../src/core/ScriptEngine.js";
 import { bindLoadWindow, loadSlotDate } from "../src/GUIScripts/GUILOAD.js";
-import { OggVorbisFile, OV_ENOTVORBIS, ov_open } from "../src/plugins/OGGReader/vorbisfile.js";
 
 /** Capture every engine Log line while `fn` runs (Logging.cpp console-window sink). */
 function captureLogs(fn) {
@@ -200,7 +207,7 @@ test("row 11: a GUIW10 pane on the classic demo falls back to the GUIW08 backgro
 	const { Button } = await import("../src/core/GUI/Button.js");
 	const { TextArea } = await import("../src/core/GUI/TextArea.js");
 	const { Window } = await import("../src/core/GUI/Window.js");
-	const { Region } = await import("../src/core/Region.js");
+	const { Region } = await import("@gemrb-js/formats/core/Region.js");
 	const { bindMessageWindow, GS } = await import("../src/GUIScripts/MessageWindow.js");
 	// The BG2 demo's MOS inventory, measured through its KEY/BIFs (r1708 probe): it ships
 	// the 640- and 800-px backgrounds but none of GUIW10's ("…0" suffix).
@@ -259,7 +266,7 @@ test("V12-7: the booted engine wires PSTOpcodes' core seams (no () => 0 fallback
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
-	const { Color } = await import("../src/core/RGBAColor.js");
+	const { Color } = await import("@gemrb-js/formats/core/RGBAColor.js");
 	const GAME = gameFolder("Baldur's Gate II Enhanced Edition");
 	const quiet = {
 		warning() {},
@@ -364,7 +371,7 @@ test("r1708: the right-hand store is GUIScript.cpp:100's one rhstore — GetPC a
 
 test("r1708: WorldMapControl maps an aliased area through gamedata->GetAreaAlias (WorldMapControl.cpp:35)", async () => {
 	const { WorldMapControl } = await import("../src/core/GUI/WorldMapControl.js");
-	const { Region } = await import("../src/core/Region.js");
+	const { Region } = await import("@gemrb-js/formats/core/Region.js");
 	const services = {
 		game: { worldMapArea: "AR0202" },
 		worldMap: {
@@ -387,7 +394,7 @@ test("r1708: WorldMapControl maps an aliased area through gamedata->GetAreaAlias
 test("r1708: IWD2 AddBonusSpells gives each class its casting stat's bonus in its book (Actor.cpp:2721–2733)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { CREVersion } = await import("../src/core/versions.js");
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const { IE_IWD2_SPELL_WIZARD } = await import("../src/core/Spellbook.js");
 	const calls = [];
 	const book = {
@@ -487,9 +494,9 @@ test("r1708 row 114: destroyInterface releases every Interface member and destro
 
 test("r1708: ApplyEffect shows the opcode text via DisplayStringName(strref, WHITE, target, SOUND) (EffectQueue.cpp:1241–1245)", async () => {
 	const { EffectQueue, FX_RESULT } = await import("../src/core/EffectQueue.js");
-	const { Effect, FX_DURATION } = await import("../src/core/Effect.js");
+	const { Effect, FX_DURATION } = await import("@gemrb-js/formats/core/Effect.js");
 	const { GUIColors } = await import("../src/core/DisplayMessage.js");
-	const { STRING_FLAGS } = await import("../src/core/StringMgr.js");
+	const { STRING_FLAGS } = await import("@gemrb-js/formats/core/StringMgr.js");
 	const shown = [];
 	const queue = new EffectQueue({
 		getGameTime: () => 0,

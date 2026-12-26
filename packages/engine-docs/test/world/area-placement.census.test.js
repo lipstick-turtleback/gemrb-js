@@ -21,10 +21,10 @@ import {
 	readPathFinderCosts,
 } from "@gemrb-js/engine/core/Searchmap.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
 import { parseAre, parseAreEntities } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
-import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
-import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { openBifArchive } from "@gemrb-js/formats/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";

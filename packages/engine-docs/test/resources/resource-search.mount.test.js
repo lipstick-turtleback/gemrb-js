@@ -13,12 +13,12 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { initializeSearchPath } from "@gemrb-js/engine/core/Interface.js";
-import { ResourceManager } from "@gemrb-js/engine/core/ResourceManager.js";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
 import {
 	dirExists,
 	makeDirectory,
 	setPlatformFilesystem,
-} from "@gemrb-js/engine/core/System/VFS.js";
+} from "@gemrb-js/formats/core/System/VFS.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 
 const PROFILE = "Infinity Engine - Enhanced Edition";

@@ -13,14 +13,40 @@
 // displayString / playSound host seams (rule 5) — the actions resolve the target
 // and compute the flags; the host renders.
 
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { angleFromPoints } from "@gemrb-js/formats/core/Geometry.js";
+import { BitOp, GFFlags, setBits } from "@gemrb-js/formats/core/globals.js";
+import { IE_ITEM } from "@gemrb-js/formats/core/Item.js";
+import { ieStrRef, isStar, resRefEquals, signedStat } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	defaultRuntimeLog,
+	error,
+	log as Log,
+	logData,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import {
+	clampToOrientation,
+	nextOrientation,
+	prevOrientation,
+	randomOrientation,
+} from "@gemrb-js/formats/core/Orientation.js";
+import { Point, Region, SearchmapPoint, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
+import {
+	SPL_FLAGS,
+	getSpellDistance as spellGetSpellDistance,
+} from "@gemrb-js/formats/core/Spell.js";
+import { WMP_ENTRY, WMPDirection } from "@gemrb-js/formats/core/WorldMap.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { DS } from "../../includes/defsounds.js";
-import { GA, IE } from "../../includes/ie_stats.js";
-import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
-import { AnimationFlags } from "../Animation.js";
 import { AreaAnimationFlags } from "../AreaAnimation.js";
-import { AudioPreset, SFXChannel } from "../Audio/AudioSettings.js";
 import {
 	distance,
 	feet2Pixels,
@@ -30,12 +56,9 @@ import {
 	withinPersonalRange,
 } from "../Core.js";
 import { FT, GUIColors } from "../DisplayMessage.js";
-import { FX_DURATION } from "../Effect.js";
 import { ENP, JP_JOIN, JP_OVERRIDE, SELECT_QUIET } from "../Game.js";
-import { angleFromPoints } from "../Geometry.js";
 import { DF, ScreenFlags } from "../GUI/GameControl.js";
 import { CursorFeedback } from "../GUI/WindowManager.js";
-import { BitOp, GFFlags, setBits } from "../globals.js";
 // Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	AUTOPAUSE,
@@ -58,20 +81,7 @@ import {
 	SLOT_ONLYINVENTORY,
 	sanitizeItem,
 } from "../Inventory.js";
-import { IE_ITEM } from "../Item.js";
-import { ieStrRef, isStar, resRefEquals, signedStat } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { defaultRuntimeLog, error, log as Log, logData } from "../Logging/Logging.js";
-import {
-	clampToOrientation,
-	nextOrientation,
-	prevOrientation,
-	randomOrientation,
-} from "../Orientation.js";
 import { ProHeights } from "../Projectile.js";
-import { Point, Region, SearchmapPoint, Size } from "../Region.js";
-import { Color } from "../RGBAColor.js";
-import { RAND } from "../RNG.js";
 import { LR, MOD_TYPE, Modal, Verbal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED, IE_CONTAINER_PILE } from "../Scriptable/Container.js";
 import {
@@ -94,9 +104,7 @@ import {
 	TriggerEntry,
 } from "../Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "./../Searchmap.js";
-import { SPL_FLAGS, getSpellDistance as spellGetSpellDistance } from "../Spell.js";
 import { TABLE_NPOS } from "../Table.js";
-import { WMP_ENTRY, WMPDirection } from "../WorldMap.js";
 import { dumpAction, dumpObject, makeAction } from "./GameScript.js";
 import {
 	addXPCore,

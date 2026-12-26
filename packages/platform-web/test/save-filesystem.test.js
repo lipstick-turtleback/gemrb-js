@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MemoryFilesystem } from "@gemrb-js/engine/core/Resources/memory-fs.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { fakeDir } from "@gemrb-js/test-kit/fake-folder";
 import { SaveFilesystem } from "../src/save-filesystem.js";
 import { testSaveRoundTrip } from "./save-filesystem-fixtures.js";

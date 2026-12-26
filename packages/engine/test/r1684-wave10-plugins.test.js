@@ -16,25 +16,25 @@
 //   W10-PLG-16  a failed TLK warm-up is logged, not swallowed (rule 12)
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
+import { BifArchive } from "@gemrb-js/formats/plugins/BIFImporter/BIFImporter.js";
+import { importItem, parseItm } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
+import { parseSto, putStore } from "@gemrb-js/formats/plugins/STOImporter/STOImporter.js";
 import { Store } from "../src/core/Store.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
-import { BifArchive } from "../src/plugins/BIFImporter/BIFImporter.js";
 import {
 	Cre,
 	importCreature,
 	parseCre,
 	serializeCre,
 } from "../src/plugins/CREImporter/CREImporter.js";
-import { importItem, parseItm } from "../src/plugins/ITMImporter/ITMImporter.js";
-import { parseSto, putStore } from "../src/plugins/STOImporter/STOImporter.js";
 
 /** Collect the engine's log lines while `fn` runs. */
 function captureLogs(fn) {
@@ -191,7 +191,9 @@ test("W10-PLG-12: a BIF inflation chunk that cannot advance is refused, not spun
 	// `while (done < totalSize)` needs a progress argument (rule 21): a zero-length
 	// chunk satisfies the declen check while `done` stays put. Both failure shapes
 	// now throw/log instead of looping forever.
-	const { inflateMultiChunk } = await import("../src/plugins/BIFImporter/BIFImporter.js");
+	const { inflateMultiChunk } = await import(
+		"@gemrb-js/formats/plugins/BIFImporter/BIFImporter.js"
+	);
 	// totalSize 4, one chunk declaring 0 bytes: the inflater returns 0 bytes.
 	const zeroChunk = new MemoryStream(
 		"zero.bif",

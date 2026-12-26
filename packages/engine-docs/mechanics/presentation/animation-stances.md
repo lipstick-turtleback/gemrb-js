@@ -38,7 +38,7 @@ Four gates live there, and each one changes what the renderer is asked to play:
 
 `SetStanceDirect` (`:44–47`) is the plain byte assignment behind them, and
 `GetStance` (`core/Scriptable/Movable.h:159–162`) reads that byte. The port
-mirrors all four gates and the armour sound (`core/Scriptable/Movable.js:233–265`);
+mirrors all four gates and the armour sound (`core/Scriptable/Movable.js:237–269`);
 [the stance-entry test](../../test/presentation/animation-stances.setstance.test.js)
 pins each gate, including the 49/50 threshold boundary and the `TWITCH` bypass.
 The view itself no longer picks a stance: the retired host's
@@ -231,7 +231,7 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `ClampToOrientation(i)` is `i & 15`
 `clampToOrientation`, `Orientation.js:51`), and `ReflectOrientation(o)` is `o ^ 8`
 (`Orientation.h:75–78`; port `reflectOrientation`, `Orientation.js:57`).
 
-`packages/engine/src/core/Orientation.js` is the single home, a port of
+`packages/formats/src/core/Orientation.js` is the single home, a port of
 `Orientation.h` (frozen `Orient`, `MAX_ORIENT = 0x10`, `clampToOrientation`,
 `reflectOrientation`, `getOrient`, `getNextFace`):
 

@@ -18,12 +18,12 @@ import {
 	IE_FONT_NO_CALC,
 	IE_FONT_SINGLE_LINE,
 	PrintColors,
-} from "@gemrb-js/engine/core/GUI/TextSystem/Font.js";
-import { Palette } from "@gemrb-js/engine/core/Palette.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { Color, ColorBlack, ColorWhite } from "@gemrb-js/engine/core/RGBAColor.js";
-import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
-import { loadBamFontFromFactory } from "@gemrb-js/engine/plugins/BAMImporter/BAMFontManager.js";
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack, ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { loadBamFontFromFactory } from "@gemrb-js/formats/plugins/BAMImporter/BAMFontManager.js";
 
 /** Video stand-in: every glyph arrives as one blitSpriteRegion on the atlas sheet. */
 function recordingVideo(clip = new Region(0, 0, 1000, 1000)) {

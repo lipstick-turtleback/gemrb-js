@@ -19,8 +19,8 @@
 // `explicit operator bool()`; JS has no operator overloading, so the protected
 // `current` field is public and `isPlaying()` ports operator bool (GUIAnimation.h:32–35).
 
-import { Point } from "../Region.js";
-import { Color } from "../RGBAColor.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 
 /** GUIAnimation<T> (GUIAnimation.h:17–52) — value animation driven by absolute time. */
 export class GUIAnimation {

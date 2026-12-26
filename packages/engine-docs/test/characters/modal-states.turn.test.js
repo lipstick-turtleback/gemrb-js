@@ -11,7 +11,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { EffectQueue } from "@gemrb-js/engine/core/EffectQueue.js";
 import { Actor, PanicMode } from "@gemrb-js/engine/core/Scriptable/Actor.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const CONTROL_CREATURE = 0xf1; // effects.ids / FXOpcodes.cpp:476
 const area = { isVisibleLOS: () => true };

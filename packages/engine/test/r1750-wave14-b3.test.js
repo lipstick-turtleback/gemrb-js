@@ -9,11 +9,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import {
+	addLogWriter,
+	removeLogWriter,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { EventType, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { addLogWriter, removeLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import { MoviePlayer, MoviePlayerControls } from "../src/core/MoviePlayer.js";
-import { Point, Region } from "../src/core/Region.js";
 
 /** A decoder that plays `total` frames and then reports the end (:81). */
 class CountingMovie extends MoviePlayer {

@@ -8,13 +8,13 @@
 // comment beside it, never by re-running the same method twice.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_DURATION } from "@gemrb-js/engine/core/Effect.js";
 import { FX_RESULT } from "@gemrb-js/engine/core/EffectQueue.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
 import { MOD_TYPE } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { ToHitStats } from "@gemrb-js/engine/core/Scriptable/CombatInfo.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /** An owner whose only job is to answer Actor::IsReverseToHit(). */
 function ownerOf({ reverse = true, third = false } = {}) {

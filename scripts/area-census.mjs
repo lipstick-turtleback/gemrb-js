@@ -14,13 +14,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { bootEngine } from "@gemrb-js/engine";
-import { TYPE_BY_EXT } from "@gemrb-js/engine/core/Resources/resource-types.js";
 import {
 	AREA_TYPE,
 	parseAre,
 	parseAreEntities,
 } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
 import { parseCre } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
+import { TYPE_BY_EXT } from "@gemrb-js/formats/core/Resources/resource-types.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 

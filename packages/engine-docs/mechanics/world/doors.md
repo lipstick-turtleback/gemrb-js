@@ -77,7 +77,7 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
   `ImpedeBlocks` per cell. Open door ⇒ closed cells cleared, open cells
   painted; closed ⇒ the reverse. (Upstream `Door.cpp:57–63` `ImpedeBlocks`
   is `tmp = QuerySearchMap(p) & NOTDOOR(207); Paint(p, tmp | value)`, and the
-  port is those two calls: `Door.impedeBlocks` (`core/Scriptable/Door.js:443–459`)
+  port is those two calls: `Door.impedeBlocks` (`core/Scriptable/Door.js:448–464`)
   masks NOTDOOR out through `tileProps.querySearchMap` and writes the result
   with `tileProps.paintSearchMap`. There is no separate searchmap `base[]` /
   `stamps` pair to keep in step — the tile props own the byte.)
@@ -232,7 +232,7 @@ the door's ARE `openFailureText` (`Door::LockedStrRef`,
 `TRIGGER_PICKLOCK_FAILED 0x60`) land on the door at the call site. The BCS
 **PickLock** action (§8) and the GUI Pick target mode both reach this core: a
 Pick-mode door click runs `GameControl::TryToPick`
-(`GameControl.js:2985–3001`), which queues `PickLock([-1])` or
+(`GameControl.js:2993–3009`), which queues `PickLock([-1])` or
 `RemoveTraps([-1])` (`:2875`).
 
 ## 8. BCS actions (`Actions.cpp:2572–2591` / `2593–2610` / `2520–2569` / `2612–2654`)
@@ -336,7 +336,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   `TileMap::GetDoor(Point)` (`TileMap.cpp:75–81`) ≡ `TileMap.getDoor(point)`
   (`core/TileMap.js:145–150`; the exact-`toOpen` pick is the separate
   `GetDoorByPosition`, `:83–94`), hover through `GameControl.getHoverObject`
-  (`core/GUI/GameControl.js:581`) and the click handler `mouseDown` (`:73`),
+  (`core/GUI/GameControl.js:589`) and the click handler `mouseDown` (`:73`),
   which issues the real opcodes.
   `Door::GetCursor` (`:330–353`) is ported (r1223): concealed secret doors
   show the area cursor, and Pick mode shows the trap, lock or stealth cursor.
@@ -353,13 +353,13 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - Pick XP events (`kind:"xp"`) wait for `Game::ShareXP`
   (`Game.cpp:1228–1248`, port `Game.shareXP`, `Game.js:1229`; the page used to call it
   `PartyGiveXP`, which exists nowhere); the engine dispatch drops them too
-  (the `picklock` and `removetraps` actions, `ActionLinks.js:6475,8066`) — as
+  (the `picklock` and `removetraps` actions, `ActionLinks.js:6483,8074`) — as
   does the host UI path.
 - `SetNewOverlay` and `DoorTrigger::StatePolygon` are ported and pinned:
   `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay
-  (`core/Scriptable/Door.js:471–474`, `Door.cpp:304–308`) and
+  (`core/Scriptable/Door.js:476–479`, `Door.cpp:304–308`) and
   `DoorTrigger.setState`/`statePolygon` pick the open or closed wall group and
-  polygon (`core/Scriptable/Door.js:67–86`, `Door.cpp:27–50`), pinned by
+  polygon (`core/Scriptable/Door.js:72–91`, `Door.cpp:27–50`), pinned by
   `batch288-tilemap-finish.test.js` and `door-verify.test.js`. What stays
   host-side is the WED _art_: ARE open/closed trigger polygons are the faithful
   ones and WED walls are `SetDisabled` stencils only (`Door.cpp:30–35`, viewport
@@ -370,8 +370,8 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   GUI cursor state only — upstream has no per-tick detector behind it — and
   the modal subsystem is backlog.
 - EF_TARGETMODE is a host seam (`GameControl.resetTargetMode`,
-  `core/GUI/GameControl.js:2649`, raised as `EventFlags.TARGETMODE`,
-  `core/Interface.js:4826`), not a sim concept (rule 5: sim is model).
+  `core/GUI/GameControl.js:2657`, raised as `EventFlags.TARGETMODE`,
+  `core/Interface.js:4846`), not a sim concept (rule 5: sim is model).
 
 ## 11. `Door::HitTest` and the cursor's `GetDoor(Point)` (round 73)
 
@@ -446,7 +446,7 @@ CanDetectTrap()`, plus the unconditional `SetDisarmingTrap(globalID)`
   ported as `thieving.js tryDisarm` (`mechanics/characters/thieving.md`: strict `skill+roll >
 TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
   - `Trapped=0` + DisarmDone under `DS_CONSOLE|DS_AREA` + XP +
-    reset-target-mode; failure → DisarmFail + `TRIGGER.disarmfailed` 0x5f (`core/Scriptable/Scriptable.js:191`,
+    reset-target-mode; failure → DisarmFail + `TRIGGER.disarmfailed` 0x5f (`core/Scriptable/Scriptable.js:196`,
     queued at `Highlightable.js:407`) and
     the trap **springs** via `TriggerTrap` (`Highlightable.cpp:314`), spending a
     non-reset trap (`Trapped=0`, `:68–69`) and appending entered 0x4c +

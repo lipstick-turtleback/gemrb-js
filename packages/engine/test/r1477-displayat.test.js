@@ -25,11 +25,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ScriptableType } from "../src/core/Core.js";
 import { DisplayMessage, FT, GUIColors } from "../src/core/DisplayMessage.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
-import { GFFlags } from "../src/core/globals.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
 const handlers = Object.fromEntries(actionLinksBatch.map(([n, f]) => [n, f]));
@@ -135,7 +135,7 @@ test("ToggleDoor reports DoorLocked as (FT_MISC, door, actor) (Actions.cpp:2634)
 
 test("PerformAttack's crit messages pass (FT_COMBAT, this, this, WHITE) (Actor.cpp:7657)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const reported = [];
 	const target = {
 		getStat: () => 0,

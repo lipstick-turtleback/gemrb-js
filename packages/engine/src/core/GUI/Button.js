@@ -7,20 +7,8 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { DS } from "../../includes/defsounds.js";
-import { AnimationFlags } from "../Animation.js";
-import { SFXChannel } from "../Audio/AudioSettings.js";
-import { BitOp, GFFlags } from "../globals.js";
-import { getDictionary } from "../Interface.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point, Region, Size } from "../Region.js";
-import { Color, ColorBlack, ColorWhite } from "../RGBAColor.js";
-import { BlitFlags } from "../Sprite2D.js";
-import { VideoDriver } from "../Video/Video.js";
-import { Control, ControlAction, ControlType } from "./Control.js";
-import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
-import { ColorAnimation, globalColorCycle } from "./GUIAnimation.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_CENTER,
@@ -29,7 +17,19 @@ import {
 	IE_FONT_ALIGN_RIGHT,
 	IE_FONT_ALIGN_TOP,
 	PrintColors,
-} from "./TextSystem/Font.js";
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack, ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { DS } from "../../includes/defsounds.js";
+import { getDictionary } from "../Interface.js";
+import { VideoDriver } from "../Video/Video.js";
+import { Control, ControlAction, ControlType } from "./Control.js";
+import { EventType, GEM_KEY, GEM_MB } from "./EventMgr.js";
+import { ColorAnimation, globalColorCycle } from "./GUIAnimation.js";
 
 /** IE_GUI_BUTTON_* flags (Button.h:13–33). */
 export const ButtonFlags = Object.freeze({
@@ -382,7 +382,7 @@ export class Button extends Control {
 	/** DrawSelf (Button.cpp:107–240). DEVIATION: upstream's global core->HasFeature
 	 * (GREY_DISABLED_CONTROLS, :113) and GlobalColorCycle are DI seams: hasFeature arrives
 	 * via manager.services; globalColorCycle ports GUIAnimation.cpp:17's global, advanced by
-	 * the engine's Interface.update step (Interface.js:4844 ≡ Interface.cpp:1061).
+	 * the engine's Interface.update step (Interface.js:4864 ≡ Interface.cpp:1061).
 	 * BTN-CYCLE-1, closed r2098: the cycle is the engine’s, and the grey is :113's feature. */
 	drawSelf(video, drawFrame, clip) {
 		// Upstream mutates the pass-by-value rgn (PushOffset below); drawFrame is this

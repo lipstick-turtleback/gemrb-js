@@ -12,7 +12,7 @@ test("match_ids: value 0 always matches", () => {
 });
 
 test("match_ids: EA goes through GameScript::ID_Allegiance on the target's EA (EffectQueue.cpp:193–194)", async () => {
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const actor = (ea) => ({ getStat: (stat) => (stat === IE.IE_EA ? ea : 0) });
 	assert.equal(matchIds(actor(IE.EA_ENEMY), 2, IE.EA_EVILCUTOFF), true);
 	assert.equal(matchIds(actor(IE.EA_PC), 2, IE.EA_EVILCUTOFF), false);

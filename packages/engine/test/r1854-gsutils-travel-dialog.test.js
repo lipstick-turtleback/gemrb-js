@@ -4,6 +4,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	beginDialog,
 	findOffScreenPoint,
@@ -12,13 +19,6 @@ import {
 } from "../src/core/GameScript/GSUtils.js";
 import { ACTION_DEFERRED, BD, CC } from "../src/core/GameScript/ScriptFlags.js";
 import { DF_IN_DIALOG } from "../src/core/GUI/GameControlDefs.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
 import { GFFlags, IE, IE_ANI, IF } from "../src/index.js";
 
 function captureLogs(fn) {

@@ -11,6 +11,7 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
@@ -18,7 +19,6 @@ import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTab
 import { displayAC } from "../src/GUIScripts/GUICommon.js";
 import { getStatOverview } from "../src/GUIScripts/GUIREC.js";
 import { getLevelUpNews, openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { applyNamedEffect, getPlayerStat } from "../src/plugins/GUIScript/GUIScript.js";
 import { quiet } from "./helpers/boot-item-arena.js";
 

@@ -14,6 +14,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 import {
 	createGameDataServices,
 	createResourceCache,
@@ -22,15 +30,7 @@ import {
 } from "../src/boot.js";
 import { SpecialSpell } from "../src/core/GameData.js";
 import { IE_INV_ITEM } from "../src/core/Inventory.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
 import { castOnRest } from "../src/core/Rest.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 import {
 	Actor,
 	buildFxOpcodes,

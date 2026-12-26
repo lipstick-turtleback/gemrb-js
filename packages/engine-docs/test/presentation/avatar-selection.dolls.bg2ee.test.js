@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "@gemrb-js/engine/boot.js";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";

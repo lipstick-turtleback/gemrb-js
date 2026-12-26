@@ -39,11 +39,11 @@
 // `getStat(...) <= 0` is C++'s unsigned test for free, and a `(signed)` site says
 // so with `signedStat`.
 
-import { readdirSync, readFileSync, statSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, relative } from "node:path";
+import { portFiles } from "./port-roots.mjs";
 
 const ROOT = process.cwd();
-const SRC = join(ROOT, "packages/engine/src");
 
 /** The stat owner: `Actor`'s primitives and `CombatInfo`'s AC/THAC0 mirrors. */
 const STAT_WRITE_HOMES = new Set([
@@ -77,7 +77,7 @@ const STAT_PRODUCT_RATCHET = new Map();
 const POINT_PAIR_RATCHET = new Map([
 	["packages/engine/src/plugins/AREImporter/AREFormat.js", 24],
 	["packages/engine/src/plugins/GAMImporter/GAMImporter.js", 1],
-	["packages/engine/src/plugins/WEDImporter/WEDImporter.js", 3],
+	["packages/formats/src/plugins/WEDImporter/WEDImporter.js", 3],
 ]);
 
 const STAT_WRITE = /(?:\b\w+\.)?(?:BaseStats|Modified)\s*\[[^\]]*\]\s*(?:[+\-*/|&^]=|=(?!=))/;
@@ -105,16 +105,6 @@ export function classifyLine(line) {
 		pair: POINT_PAIR.test(line),
 		product: INTEGER_READ.test(line) && PRODUCT_DIVIDED.test(line) && !PRODUCT_WRAP.test(line),
 	};
-}
-
-/** Every .js under packages/engine/src, repo-relative and posix-separated. */
-function sourceFiles(dir = SRC, out = []) {
-	for (const entry of readdirSync(dir)) {
-		const path = join(dir, entry);
-		if (statSync(path).isDirectory()) sourceFiles(path, out);
-		else if (entry.endsWith(".js")) out.push(path);
-	}
-	return out;
 }
 
 /**
@@ -187,7 +177,7 @@ export function violations(measured, ratchets = {}) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
-	const measured = measure(sourceFiles());
+	const measured = measure(portFiles().map((file) => join(ROOT, file)));
 	const errors = violations(measured);
 	const writes = [...measured.statWrites.values()].reduce((a, b) => a + b, 0);
 	const pairs = [...measured.pointPairs.values()].reduce((a, b) => a + b, 0);

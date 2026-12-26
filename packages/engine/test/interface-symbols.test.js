@@ -4,15 +4,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { delSymbol, getSymbol, getSymbolIndex, loadSymbol } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { delSymbol, getSymbol, getSymbolIndex, loadSymbol } from "../src/core/Interface.js";
 
 class StreamStub {
 	constructor(text) {

@@ -23,7 +23,7 @@ import {
 	UNHARDCODED_PST,
 	UNHARDCODED_SHARED,
 } from "@gemrb-js/engine/data/unhardcoded/index.js";
-import { parse2da } from "@gemrb-js/engine/plugins/2DAImporter/2DAImporter.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 
 const PACKS = {
 	bg1: UNHARDCODED_BG1,

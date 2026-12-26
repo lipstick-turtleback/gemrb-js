@@ -10,7 +10,7 @@
 //   same for projectiles). Load once and cast twice without the copy and the second cast would
 //   start from the record the first cast already rewrote.
 // The observable law is therefore: a cast leaves the cached `Spell` byte-for-byte as it found it.
-// Port: `#copySpell` (Scriptable.js:1098–1107) clones and frees; `spellCast` uses the clone.
+// Port: `#copySpell` (Scriptable.js:1103–1112) clones and frees; `spellCast` uses the clone.
 // The duration arithmetic and the cap arm are pinned by `casting-time.test.js` and
 // `spellcasting.cast.test.js`; this file pins only the split.
 import assert from "node:assert/strict";

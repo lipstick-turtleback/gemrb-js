@@ -14,7 +14,7 @@ import { UNHARDCODED_HOW } from "@gemrb-js/engine/data/unhardcoded/how.js";
 import { UNHARDCODED_IWD } from "@gemrb-js/engine/data/unhardcoded/iwd.js";
 import { UNHARDCODED_IWD2 } from "@gemrb-js/engine/data/unhardcoded/iwd2.js";
 import { UNHARDCODED_PST } from "@gemrb-js/engine/data/unhardcoded/pst.js";
-import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 
 const PACKS = {
 	bg1: UNHARDCODED_BG1,

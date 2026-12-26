@@ -7,18 +7,20 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { MAX_ORIENT } from "../src/core/Orientation.js";
-import { Palette, RGBModifier } from "../src/core/Palette.js";
-import { Region } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { MAX_ORIENT } from "@gemrb-js/formats/core/Orientation.js";
+import { Palette, RGBModifier } from "@gemrb-js/formats/core/Palette.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
 import {
 	IE_VVC,
 	P_HOLD,
@@ -26,8 +28,6 @@ import {
 	P_RELEASE,
 	ScriptedAnimation,
 } from "../src/core/ScriptedAnimation.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 
 /** Collect every log line the callback emits (rule 12 assertions). */
 const captureLogs = (fn) => {

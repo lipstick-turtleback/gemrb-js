@@ -12,7 +12,7 @@
 // Abstract loader for save games (the GAM importer fulfills it). LoadGame
 // takes a fresh Game and a version override defaulting to GAMVersion::GemRB.
 
-import { ImporterBase } from "./ResourceMgr.js";
+import { ImporterBase } from "@gemrb-js/formats/core/ResourceMgr.js";
 import { GAMVersion } from "./versions.js";
 
 /** SaveGameMgr (SaveGameMgr.h:12–18). */

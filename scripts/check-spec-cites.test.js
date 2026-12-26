@@ -209,9 +209,9 @@ test("a JavaScript span that overruns its file does not resolve", () => {
 			false,
 			"one line past the end",
 		);
-		const problems = specProblems("(`core/Map.js:1100–1201`)", roots, "page.md");
+		const problems = specProblems("(`core/Map.js:1109–1210`)", roots, "page.md");
 		assert.equal(problems.length, 1);
-		assert.equal(problems[0].cite, "core/Map.js:1100–1201");
+		assert.equal(problems[0].cite, "core/Map.js:1109–1210");
 	} finally {
 		cleanup();
 	}

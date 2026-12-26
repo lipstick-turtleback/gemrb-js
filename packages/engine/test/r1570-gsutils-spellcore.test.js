@@ -14,13 +14,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { resolveSpellNameFromNumber } from "@gemrb-js/formats/core/Spell.js";
 import { spellCore } from "../src/core/GameScript/GSUtils.js";
 import { SC } from "../src/core/GameScript/ScriptFlags.js";
-import { GFFlags } from "../src/core/globals.js";
 import { AUTOPAUSE } from "../src/core/Interface.js";
 import { Modal } from "../src/core/Scriptable/Actor.js";
 import { IF, TRIGGER } from "../src/core/Scriptable/Scriptable.js";
-import { resolveSpellNameFromNumber } from "../src/core/Spell.js";
 import { GUIColors, HCStrings, IE_ANI, Point, ScriptableType } from "../src/index.js";
 
 const ST = ScriptableType.ST_ACTOR;

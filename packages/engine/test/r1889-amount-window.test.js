@@ -8,23 +8,23 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ControlAction } from "../src/core/GUI/Control.js";
-import { WindowAction } from "../src/core/GUI/Window.js";
-// The engine's own drag store (Interface.cpp) — installs a drag op headlessly.
-import { dragItem } from "../src/core/Interface.js";
-import { ASI, SLOT } from "../src/core/Inventory.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
+import { WindowAction } from "../src/core/GUI/Window.js";
+// The engine's own drag store (Interface.cpp) — installs a drag op headlessly.
+import { dragItem } from "../src/core/Interface.js";
+import { ASI, SLOT } from "../src/core/Inventory.js";
 import {
 	onDragItem,
 	openItemAmountWindow as openAmount,
 } from "../src/GUIScripts/InventoryCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 import {
 	dropDraggedItem,
 	getSlotType,
@@ -252,7 +252,7 @@ test("INV-21: the split dialog seeds half the stack and paints no page refresh",
 
 test("CHU-40: IWD2's split dialog sizes the amount field 40×40 (InventoryCommon.py:721–723)", () => {
 	const h = harness({ stack: 7, gameType: "iwd2" });
-	h.svc.isIWD2 = true; // boot spreads the GameCheck flags into the svc (boot.js:6018)
+	h.svc.isIWD2 = true; // boot spreads the GameCheck flags into the svc (boot.js:6041)
 	openAmount(h.svc, { value: 1 }, false);
 	const edit = h.controls.get(6);
 	assert.deepEqual([edit.size?.w, edit.size?.h], [40, 40]);

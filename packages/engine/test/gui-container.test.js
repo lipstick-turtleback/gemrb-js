@@ -4,6 +4,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView } from "@gemrb-js/engine";
+import {
+	IE_FONT_ALIGN_LEFT,
+	IE_FONT_ALIGN_TOP,
+	IE_FONT_NO_CALC,
+	IE_FONT_SINGLE_LINE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Item } from "@gemrb-js/formats/core/Item.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorBlack, ColorRed, ColorWhite, ColorYellow } from "@gemrb-js/formats/core/RGBAColor.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
@@ -13,15 +24,8 @@ import { DF_IN_CONTAINER } from "../src/core/GUI/GameControlDefs.js";
 import { getScriptingView, viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { LabelFlags } from "../src/core/GUI/Label.js";
 import { COLOR_TYPE } from "../src/core/GUI/TextArea.js";
-import {
-	IE_FONT_ALIGN_LEFT,
-	IE_FONT_ALIGN_TOP,
-	IE_FONT_NO_CALC,
-	IE_FONT_SINGLE_LINE,
-} from "../src/core/GUI/TextSystem/Font.js";
 import { View } from "../src/core/GUI/View.js";
 import { WindowPosition } from "../src/core/GUI/Window.js";
-import { BitOp, GFFlags } from "../src/core/globals.js";
 import {
 	ASI,
 	CREItem,
@@ -30,9 +34,6 @@ import {
 	ieInventoryType,
 	SLOT,
 } from "../src/core/Inventory.js";
-import { Item } from "../src/core/Item.js";
-import { Point, Region } from "../src/core/Region.js";
-import { ColorBlack, ColorRed, ColorWhite, ColorYellow } from "../src/core/RGBAColor.js";
 import { Container, IE_CONTAINER_PILE } from "../src/core/Scriptable/Container.js";
 import {
 	bindContainer,
@@ -47,7 +48,6 @@ import {
 import { SV_HEIGHT } from "../src/GUIScripts/GameCheck.js";
 import { createWindowLabel } from "../src/GUIScripts/GUIClasses.js";
 import { setEncumbranceLabels } from "../src/GUIScripts/InventoryCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 import {
 	changeContainerItem,
 	controlSetColor,

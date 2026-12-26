@@ -123,7 +123,7 @@ dwords with a zero dword in each tile-index slot, i.e. 108 = `0x6C` bytes, four
 more than `GetTile` consumes (`:1406–1432`). The port mirrors the asymmetry on
 purpose — reader `0x68` (`AREFormat.js:947`), writer `0x6C`
 (`AREFormat.js:1412–1420`) — and the writer half is pinned by
-`packages/engine/test/are-write.test.js:341`. Consequence: a tile record written
+`packages/engine/test/are-write.test.js:347`. Consequence: a tile record written
 by GemRB reads back four bytes short per record, so only its count survives a
 round-trip.
 
@@ -327,9 +327,9 @@ Door **state** (open/closed tile sets) lives in WED door entries, not the ARE
 record — the record adds traps/key/sounds/lock and the `toOpen` waypoints.
 The searchmap repaint runs the real
 `Door::UpdateDoor` law (`Door.cpp:65–101`): ARE boot re-applies the WED state with
-`door.setDoorOpen(Boolean(door.isOpen()), false, 0)` (`AREImporter.js:705`,
+`door.setDoorOpen(Boolean(door.isOpen()), false, 0)` (`AREImporter.js:712`,
 `AREImporter.cpp:426–428`; `addTrigger` is the fourth parameter and defaults to
-true), which runs `Door.updateDoor` → `Door.impedeBlocks` (`Door.js:444–454`) →
+true), which runs `Door.updateDoor` → `Door.impedeBlocks` (`Door.js:449–459`) →
 `TileProps.paintSearchMap(point, (querySearchMap(point) & 207) | pmdflags)`.
 `207` is NOTDOOR (ACTOR|AREAMASK), so the actor stamps survive the repaint;
 `pmdflags` is `DOOR_IMPASSABLE` (32) for a TRANSPARENT door and

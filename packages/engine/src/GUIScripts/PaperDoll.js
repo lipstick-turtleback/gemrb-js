@@ -2,17 +2,17 @@
 // GemRB port: GUIScripts/PaperDoll.py — the paperdoll preview window and the colour picker.
 // PaperDoll.py port: the paperdoll preview window and the colour picker.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
 import { SLOT } from "../core/Inventory.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { IE } from "../includes/ie_stats.js";
-import { SClassID } from "../includes/SClassID.js";
 import {
 	GTV,
 	getItemDict,

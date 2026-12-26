@@ -10,6 +10,9 @@
 // Wave 0 foundations land here first; the tree mirrors gemrb/core + gemrb/plugins.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+// The readers of the game files are a package of their own; their names stay names of the engine.
+export * from "@gemrb-js/formats";
+export * from "@gemrb-js/formats/core/Resources/contracts.js";
 export {
 	bootEngine,
 	createGameDataServices,
@@ -17,8 +20,6 @@ export {
 	createTlkStringCache,
 	loadGameFonts,
 } from "./boot.js";
-export { ANI_DEFAULT_FRAMERATE, Animation, AnimationFlags } from "./core/Animation.js";
-export { AnimationFactory, CycleEntry } from "./core/AnimationFactory.js";
 export { ArchiveImporter } from "./core/ArchiveImporter.js";
 export {
 	ANI_PRI_BACKGROUND,
@@ -43,16 +44,8 @@ export {
 	SoundStreamSourceHandle,
 	STREAM_QUEUE_MIN_SIZE,
 } from "./core/Audio/AudioBackend.js";
-// Audio mixer channels + playback presets (core/Audio/AudioSettings.{h,cpp}).
-export {
-	AudioPreset,
-	AudioSettings,
-	getChannelByName,
-	SFXChannel,
-} from "./core/Audio/AudioSettings.js";
 export { MusicLoop } from "./core/Audio/MusicLoop.js";
 export { AudioPlayback, PlaybackHandle } from "./core/Audio/Playback.js";
-export { AudioPlaybackConfig, AudioPoint } from "./core/Audio/PlaybackConfig.js";
 export { SpatialMonitor } from "./core/Audio/SpatialMonitor.js";
 export {
 	AV_TYPE,
@@ -86,7 +79,6 @@ export {
 export { rollAbilities as charGenRollAbilities } from "./core/CharGen.js";
 export { CircularBuffer } from "./core/CircularBuffer.js";
 export { damageRange, getCombatDetailsReport } from "./core/CombatDetails.js";
-export { Compressor } from "./core/Compressor.js";
 export {
 	bg2TimeStruct,
 	distance,
@@ -106,8 +98,6 @@ export {
 	withinPersonalRange,
 	withinRange,
 } from "./core/Core.js";
-export { DebugMode, getDebugModes, inDebugMode, setDebugMode } from "./core/Debug.js";
-export { Dialog } from "./core/Dialog.js";
 export { DialogHandler } from "./core/DialogHandler.js";
 export { DialogMgr } from "./core/DialogMgr.js";
 export {
@@ -121,15 +111,6 @@ export {
 	formatValue,
 	GUIColors,
 } from "./core/DisplayMessage.js";
-export {
-	Effect,
-	FX_DURATION,
-	FX_RESIST,
-	FX_TARGET,
-	FX_VARIABLE_STORE_LOCAL,
-	MAX_TIMING_MODE,
-	SF,
-} from "./core/Effect.js";
 export {
 	BNC,
 	delayType,
@@ -148,13 +129,6 @@ export {
 	triggeredEffect,
 } from "./core/EffectQueue.js";
 export { EnumArray, EnumIterator, enumIndex, formatAs } from "./core/EnumIndex.js";
-export {
-	BinaryFormatError,
-	GEM_EOF,
-	GEM_ERROR,
-	GEM_OK,
-	UnsupportedFormatError,
-} from "./core/errors.js";
 export { Factory, FactoryObject } from "./core/Factory.js";
 export {
 	BAM_FLAGS,
@@ -219,19 +193,6 @@ export { AC, DM, DSF, EscapeArea, MSO, RunAway, SC } from "./core/GameScript/Scr
 export { initializeIEScript } from "./core/GameScript/ScriptTables.js";
 export { idAllegiance } from "./core/GameScript/StatTriggerLinks.js";
 export { Targets } from "./core/GameScript/Targets.js";
-export {
-	angleFromPoints,
-	area2,
-	collinear,
-	distance as pointDistance,
-	intersectSegmentScanline,
-	intersectSegments,
-	left,
-	plotCircle,
-	plotEllipse,
-	rotatePoint,
-	squaredDistance as pointSquaredDistance,
-} from "./core/Geometry.js";
 export { DF_FREEZE_SCRIPTS, GlobalTimer } from "./core/GlobalTimer.js";
 export { Button, ButtonFlags, ButtonImage, ButtonState } from "./core/GUI/Button.js";
 export { Console, HistoryMaxSize } from "./core/GUI/Console.js";
@@ -290,14 +251,6 @@ export { ScrollView } from "./core/GUI/ScrollView.js";
 export { Slider, SliderImage } from "./core/GUI/Slider.js";
 export { COLOR_TYPE, TextArea, TextAreaFlags } from "./core/GUI/TextArea.js";
 export { TextEdit, TextEditBG, TextEditFlags } from "./core/GUI/TextEdit.js";
-export {
-	Font,
-	FontStyle,
-	Glyph,
-	IE_FONT_ALIGN_BOTTOM,
-	IE_FONT_ALIGN_RIGHT,
-	IE_FONT_ALIGN_TOP,
-} from "./core/GUI/TextSystem/Font.js";
 export { GemMarkupParser, markupToPlainText, parseColor } from "./core/GUI/TextSystem/GemMarkup.js";
 export { TextContainer } from "./core/GUI/TextSystem/TextContainer.js";
 export { AutoresizeFlags, View, ViewFlags } from "./core/GUI/View.js";
@@ -310,19 +263,6 @@ export {
 } from "./core/GUI/Window.js";
 export { WindowManager } from "./core/GUI/WindowManager.js";
 export { WorldMapControl } from "./core/GUI/WorldMapControl.js";
-export {
-	BitOp,
-	CHARGE_COUNTERS,
-	GFFlags,
-	setBits,
-	strtosigned,
-	strtounsigned,
-	validSignedNumber,
-	validUnsignedNumber,
-} from "./core/globals.js";
-export { ImageFactory } from "./core/ImageFactory.js";
-export { ImageMgr } from "./core/ImageMgr.js";
-export { ImageWriter } from "./core/ImageWriter.js";
 export {
 	CF,
 	CritterEntry,
@@ -530,67 +470,9 @@ export {
 	SLOT_EFFECT,
 	SLOT_ONLYINVENTORY,
 } from "./core/Inventory.js";
-export {
-	CHG,
-	IE_ITEM,
-	IE_ITEM_RECHARGE,
-	ITEM_AT,
-	ITEM_LOC,
-	ITEM_TARGET,
-	ITMExtHeader,
-	Item,
-	PROJ,
-} from "./core/Item.js";
-export {
-	DiffMode,
-	IE_VARIABLE_SIZE,
-	ieStrRef,
-	ieVarsMap,
-	isStar,
-	makeVariable,
-	RESREF_SIZE,
-} from "./core/ie_types.js";
 export { Journal, JournalSection } from "./core/Journal.js";
 export { KeyMap, KeyMapFunction, keySetting } from "./core/KeyMap.js";
 export { createLight, getLightPalette } from "./core/Light.js";
-export { Logger, LogLevel, LogMessage, LogWriter } from "./core/Logging/Logger.js";
-export {
-	ANSIColor,
-	createStdioLogWriter,
-	createStreamLogWriter,
-	StreamLogWriter,
-} from "./core/Logging/Loggers/Stdio.js";
-export {
-	addLogWriter,
-	defaultRuntimeLog,
-	error,
-	flushLogs,
-	getMainLogLevel,
-	log,
-	logData,
-	logMsg,
-	setConsoleSink,
-	setConsoleWindowLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "./core/Logging/Logging.js";
-export {
-	applyLogLevelEnv,
-	CATEGORY_DEBUG_MODES,
-	categoryOf,
-	createLogger,
-	LOG_CATEGORIES,
-	LOG_LEVEL,
-	LOG_OFF,
-	LogCategory,
-	logFormat,
-	logLevelName,
-	logTo,
-	mainLogger,
-	OWNER_CATEGORY,
-	parseLogLevel,
-	routeGemRBLog,
-} from "./core/Logging/MainLogger.js";
 export { LRUCache } from "./core/LRUCache.js";
 export {
 	ADIRF,
@@ -622,29 +504,8 @@ export {
 	registerMoviePlayerResource,
 	SubtitleSet,
 } from "./core/MoviePlayer.js";
-export { Hash, Hasher, MurmurHash, MurmurHash3_32 } from "./core/MurmurHash.js";
-export { MusicMgr } from "./core/MusicMgr.js";
 export { OccupancyBitmap } from "./core/OccupancyBitmap.js";
 export { makeEffectDesc, OpcodeRegistry } from "./core/OpcodeRegistry.js";
-export {
-	clampToOrientation,
-	flipOrientation,
-	getMathyOrientation,
-	getNextFace,
-	getOrient,
-	MAX_ORIENT,
-	nextOrientation,
-	Orient,
-	orientedOffset,
-	prevOrientation,
-	randomOrientation,
-	reduceToHalf,
-	reflectOrientation,
-	SixteenToFive,
-	SixteenToFive2,
-	SixteenToNine,
-} from "./core/Orientation.js";
-export { applyPalette, PALETTE_SIZE, Palette, RGBModifier } from "./core/Palette.js";
 export { PalettedImageMgr } from "./core/PalettedImageMgr.js";
 export { palettesFromImageRows, setupPaperdollPalette } from "./core/Paperdoll.js";
 export {
@@ -662,9 +523,6 @@ export {
 export { getSearchState } from "./core/PathFinder.js";
 export { FindPathRequestPriority, FindPathRequestType } from "./core/PathFinderRequest.js";
 export { PathFinderScheduler } from "./core/PathFinderScheduler.js";
-export { Plugin } from "./core/Plugin.js";
-export { PluginMgr } from "./core/PluginMgr.js";
-export { GemPolygon, WallPolygon, WF } from "./core/Polygon.js";
 export { PolymorphCache } from "./core/PolymorphCache.js";
 export {
 	ConeShape,
@@ -680,73 +538,9 @@ export {
 } from "./core/Projectile.js";
 export { ProjectileMgr } from "./core/ProjectileMgr.js";
 export { AP_RESCNT, ProjectileServer } from "./core/ProjectileServer.js";
-export {
-	BasePoint,
-	Point,
-	Region,
-	SEARCHMAP_TILE_DIAGONAL,
-	SEARCHMAP_TILE_HEIGHT,
-	SEARCHMAP_TILE_WIDTH,
-	SearchmapPoint,
-	Size,
-} from "./core/Region.js";
-export { Resource } from "./core/Resource.js";
-export { ResourceDesc } from "./core/ResourceDesc.js";
-export {
-	ResourceManager,
-	RM_REPLACE_SAME_SOURCE,
-	RM_SILENT,
-	RM_USE_EMPTY_SOURCE,
-} from "./core/ResourceManager.js";
-export {
-	ActorMgr,
-	AnimationMgr,
-	EffectMgr,
-	ImporterBase,
-	ItemMgr,
-	SpellMgr,
-	StoreMgr,
-	WorldMapMgr,
-} from "./core/ResourceMgr.js";
-export { ResourceSource, typeExt } from "./core/ResourceSource.js";
-export { decodeBase64, encodeBase64 } from "./core/Resources/base64.js";
-export * from "./core/Resources/contracts.js";
 export { createGameSources, ResourceBytes } from "./core/Resources/game-sources.js";
-export { MemoryFilesystem } from "./core/Resources/memory-fs.js";
-export {
-	BCS_SYNONYM_MASK,
-	EXT_BY_TYPE,
-	extToType,
-	TYPE_BY_EXT,
-} from "./core/Resources/resource-types.js";
 export { createTilesetLoader } from "./core/Resources/tilesets.js";
-export {
-	Color,
-	ColorBlack,
-	ColorBlue,
-	ColorBlueDark,
-	ColorCyan,
-	ColorGray,
-	ColorGreen,
-	ColorGreenDark,
-	ColorMagenta,
-	ColorOrange,
-	ColorRed,
-	ColorViolet,
-	ColorWhite,
-	ColorYellow,
-} from "./core/RGBAColor.js";
-export {
-	getInstance,
-	MT19937_64,
-	RAND,
-	RandomFlip,
-	RandomPoint,
-	RNG,
-	seedInstance,
-} from "./core/RNG.js";
 export { SaveGame } from "./core/SaveGame.js";
-export { SaveGameAREExtractor } from "./core/SaveGameAREExtractor.js";
 export { SaveGameMgr } from "./core/SaveGameMgr.js";
 export {
 	Actor,
@@ -865,17 +659,6 @@ export {
 export { DEFAULT_TERRAIN_FLAGS, PATH_MAP_FLAGS, parseSearchmap } from "./core/Searchmap.js";
 export { SoundMgr } from "./core/SoundMgr.js";
 export {
-	buildSpellTables,
-	getSpellDistance,
-	IE_SPL,
-	NUM_SPELL_TYPES,
-	PEF_LINE,
-	SPL_FLAGS,
-	SPLExtHeader,
-	Spell,
-	TAMING_OPCODES,
-} from "./core/Spell.js";
-export {
 	CREKnownSpell,
 	CREMemorizedSpell,
 	CRESpellMemorization,
@@ -903,7 +686,6 @@ export {
 	Spellbook,
 	SpellExtHeader,
 } from "./core/Spellbook.js";
-export { BlitFlags, Sprite2D } from "./core/Sprite2D.js";
 export { SpriteSheet } from "./core/SpriteSheet.js";
 export { SrcMgr, SrcVector } from "./core/SrcMgr.js";
 export {
@@ -917,82 +699,8 @@ export {
 } from "./core/Store.js";
 export { getRealPrice, SHOP_NOREPADJ } from "./core/StorePricing.js";
 export { StoreSession, storeFromRecord } from "./core/StoreSession.js";
-export { ByteWriter, writeFixed } from "./core/Streams/ByteWriter.js";
-export {
-	DataStream,
-	GEM_CURRENT_POS,
-	GEM_STREAM_END,
-	GEM_STREAM_START,
-	InvalidPos,
-	StreamError,
-} from "./core/Streams/DataStream.js";
-export {
-	decryptEncrypted,
-	decryptIfEncrypted,
-	GEM_ENCRYPTION_KEY,
-	isEncrypted,
-} from "./core/Streams/Encryption.js";
-export { MemoryStream } from "./core/Streams/MemoryStream.js";
-export { SlicedStream, sliceStream } from "./core/Streams/SlicedStream.js";
-export { STRING_FLAGS, StringBlock, StringMgr } from "./core/StringMgr.js";
-export {
-	cstrEq,
-	cstrEqCI,
-	cstrHash,
-	cstrHashCI,
-	cstrLess,
-	cstrLessCI,
-	FixedSizeString,
-	noTransform,
-	stricmp,
-	strncmp,
-	strnicmp,
-} from "./core/Strings/CString.js";
-export {
-	asRanges,
-	count,
-	explode,
-	findFirstNotOf,
-	findFirstOf,
-	findLastNotOf,
-	ltrim,
-	rtrim,
-	rtrimCopy,
-	stringToLower,
-	stringToUpper,
-	substr,
-	trimString,
-	WHITESPACE,
-} from "./core/Strings/String.js";
-export {
-	EncodingStruct,
-	mbStringFromString,
-	recodedStringFromString,
-	stringFromASCII,
-	stringFromEncodedData,
-	stringFromEncodedView,
-	stringFromTLK,
-	stringFromUtf8,
-	tlkStringFromString,
-} from "./core/Strings/StringConversion.js";
-export { StringMap } from "./core/Strings/StringMap.js";
-export { StringView } from "./core/Strings/StringView.js";
-export { utf8Stricmp } from "./core/Strings/UTF8Comparison.js";
 export { SymbolMgr } from "./core/SymbolMgr.js";
-export { EndsWithFilter, ExtFilter } from "./core/System/FileFilters.js";
-export { isBigEndian, swabConst, swabs } from "./core/System/swab.js";
-export {
-	extractFileFromPath,
-	fixPath,
-	PathDelimiter,
-	PathListSeparator,
-	pathAppend,
-	pathJoin,
-	pathJoinExt,
-	resolveFilePath,
-} from "./core/System/VFS.js";
 export { TABLE_NPOS, Table } from "./core/Table.js";
-export { Tile } from "./core/Tile.js";
 export { TileMap } from "./core/TileMap.js";
 export { TileOverlay } from "./core/TileOverlay.js";
 export { TileProperty, TileProps } from "./core/TileProps.js";
@@ -1001,28 +709,10 @@ export {
 	computeActorFootprint,
 	TraversabilityCache,
 } from "./core/TraversabilityCache.js";
-export { TypeID } from "./core/TypeID.js";
 export { parseVar, VAR_RECORD_SIZE } from "./core/VarFile.js";
 export { VEFObject, VEFTypes } from "./core/VEFObject.js";
 export { composeAreaView } from "./core/Video/AreaView.js";
-export {
-	oneMinusSrcA,
-	Pixel24Bit,
-	PixelFormat,
-	PixelFormatIterator,
-	PixelIterator,
-	RGBBlendingPipeline,
-	SHADER,
-	shaderAdditive,
-	shaderBlend,
-	shaderGreyscale,
-	shaderSepia,
-	shaderTint,
-	srcRGBA,
-	tintDst,
-} from "./core/Video/Pixels.js";
 export { RgbaSurface } from "./core/Video/RgbaSurface.js";
-export { Direction, decodeRLEData, findRLEPos, RLEIterator } from "./core/Video/RLE.js";
 export {
 	applyFlagsForColor,
 	BufferFormat,
@@ -1032,14 +722,6 @@ export {
 	VideoDriver,
 } from "./core/Video/Video.js";
 export { AREVersion, CREVersion, GAMVersion } from "./core/versions.js";
-export {
-	WMP_ENTRY,
-	WMPAreaEntry,
-	WMPAreaLink,
-	WMPDirection,
-	WorldMap,
-	WorldMapArray,
-} from "./core/WorldMap.js";
 export { OVERRIDE_BG2, OVERRIDE_BG2EE, OVERRIDE_SHARED } from "./data/override/index.js";
 export {
 	UNHARDCODED_BG2,
@@ -1353,20 +1035,10 @@ export { DS } from "./includes/defsounds.js";
 export { UAW } from "./includes/ie_action.js";
 export { IE_CURSOR } from "./includes/ie_cursors.js";
 export { Feat } from "./includes/ie_feats.js";
-export { GA, IE } from "./includes/ie_stats.js";
 export { OpcodeParams, PI } from "./includes/opcode_params.js";
 export { OV } from "./includes/overlays.js";
-export { PLUGIN, PLUGIN_BASE_VERSION, SClassID } from "./includes/SClassID.js";
 export { HCStrings } from "./includes/strrefs.js";
 export { VOODOO_DIALOG_RANGE, VOODOO_EXISTENCE_DELAY_DEFAULT } from "./includes/voodooconst.js";
-export { parse2da, queryRow, Table2da } from "./plugins/2DAImporter/2DAImporter.js";
-export {
-	ACM_WHOLE_DECODE_SAMPLES,
-	AcmReader,
-	CHANNEL_SPLIT_SAMPLE_SIZE,
-	decodeAcm,
-	isAcmSound,
-} from "./plugins/ACMReader/ACMReader.js";
 export {
 	AF_CRE_NOT_LOADED,
 	ARE_VARIABLE_SIZE,
@@ -1379,20 +1051,12 @@ export {
 	serializeAre,
 } from "./plugins/AREImporter/AREFormat.js";
 export { importArea } from "./plugins/AREImporter/AREImporter.js";
-export { loadBamFont } from "./plugins/BAMImporter/BAMFontManager.js";
-export { Bam, parseBam, parseBamSync } from "./plugins/BAMImporter/BAMImporter.js";
-export {
-	BIF_ENTRY_INDEX_MASK,
-	BifArchive,
-	openBifArchive,
-} from "./plugins/BIFImporter/BIFImporter.js";
 export {
 	BIK_PLUGIN_ID,
 	BIK_PLUGIN_NAME,
 	BIK_RESOURCE_EXTENSION,
 	BIKPlayer,
 } from "./plugins/BIKPlayer/BIKPlayer.js";
-export { BMPImporter, decodeBmp } from "./plugins/BMPImporter/BMPImporter.js";
 export {
 	CHU_CONTROL,
 	CHUImporter,
@@ -1400,20 +1064,6 @@ export {
 	parseChu,
 } from "./plugins/CHUImporter/CHUImporter.js";
 export { importCreature } from "./plugins/CREImporter/CREImporter.js";
-export {
-	DLG_TR_ACTION,
-	DLG_TR_ADDJOURNAL,
-	DLG_TR_FINAL,
-	DLG_TR_IMMEDIATE,
-	DLG_TR_JOURNAL,
-	DLG_TR_QUESTGROUP,
-	DLG_TR_SOLVED,
-	DLG_TR_TEXT,
-	DLG_TR_TRIGGER,
-	DLG_TR_UNSOLVED,
-	importDialog,
-	parseDlg,
-} from "./plugins/DLGImporter/DLGImporter.js";
 export { buildFxOpcodes } from "./plugins/FXOpcodes/handlers.js";
 export {
 	installMazeData,
@@ -1436,46 +1086,9 @@ export {
 	setSpellIcon,
 	tableGetValue,
 } from "./plugins/GUIScript/GUIScript.js";
-export { IdsTable, parseIds } from "./plugins/IDSImporter/IDSImporter.js";
-export { importItem } from "./plugins/ITMImporter/ITMImporter.js";
 export { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
-export {
-	ChitinKey,
-	KEY_BIF_INDEX_SHIFT,
-	KEY_ENTRY_INDEX_MASK,
-	normalizeResRef,
-	parseChitinKey,
-	splitLocator,
-	splitResourceId,
-} from "./plugins/KEYImporter/KEYImporter.js";
-export { Mos, parseMos, parseMosSync } from "./plugins/MOSImporter/MOSImporter.js";
-export { MUSImporter } from "./plugins/MUSImporter/MUSImporter.js";
 export { FrameResult, MVEPlayer } from "./plugins/MVEPlayer/MVEPlayer.js";
-export {
-	CHANNEL_SPLIT_BUFFER_SIZE as OGG_CHANNEL_SPLIT_BUFFER_SIZE,
-	isOggSound,
-	OggReader,
-	oggSoundInfo,
-} from "./plugins/OGGReader/OGGReader.js";
-export { GamePalette, parsePal } from "./plugins/PLTImporter/PLTImporter.js";
-export {
-	decodePng,
-	encodePng,
-	PNG_SIGNATURE,
-	PngColorType,
-	PngImporter,
-	pngGetPalette,
-	registerPngPlugin,
-} from "./plugins/PNGImporter/PNGImporter.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
-export {
-	decodePvrz,
-	getBlockPixelMask,
-	PVRZFormat,
-	parsePvrz,
-	setPvrzPageSource,
-} from "./plugins/PVRZImporter/PVRZImporter.js";
-export { parseSav, serializeSav } from "./plugins/SAVImporter/SAVImporter.js";
 export { ChannelManager } from "./plugins/SDLAudio/ChannelManager.js";
 export { RingBuffer } from "./plugins/SDLAudio/RingBuffer.js";
 export {
@@ -1492,33 +1105,9 @@ export {
 } from "./plugins/SDLVideo/SDL20Video.js";
 export { SDLSurfaceSprite2D, SDLTextureSprite2D } from "./plugins/SDLVideo/SDLSurfaceSprite2D.js";
 export { SDLVideoDriver } from "./plugins/SDLVideo/SDLVideo.js";
-export { parseTis, Tis } from "./plugins/TISImporter/TISImporter.js";
-export {
-	parseTlk,
-	TLK_FLAG_PRESENT,
-	TLK_FLAG_SOUND,
-	TLK_FLAG_WILD_SURROUND,
-	TLKImporter,
-	Tlk,
-} from "./plugins/TLKImporter/TLKImporter.js";
 export {
 	getVLCBackend,
 	libvlcState,
 	setVLCBackend,
 	VLCPlayer,
 } from "./plugins/VLCPlayer/VLCPlayer.js";
-export { parseWavHeader } from "./plugins/WAVReader/WAVReader.js";
-export {
-	buildWallPolygons,
-	getTileMap,
-	parseWed,
-	readDoor,
-	readPolygon,
-	readTileCell,
-	readTileIndices,
-	readWallGroups,
-	TILE_SIZE,
-	WALL_FLAGS,
-	Wed,
-	WedOverlay,
-} from "./plugins/WEDImporter/WEDImporter.js";

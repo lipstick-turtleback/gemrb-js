@@ -7,11 +7,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { feet2Pixels, ScriptableType, withinPersonalRange } from "@gemrb-js/engine/core/Core.js";
 import { attackCore } from "@gemrb-js/engine/core/GameScript/GSUtils.js";
-import { Point } from "@gemrb-js/engine/core/Geometry.js";
 import { Actor, MOD_TYPE } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
 import { IF, TRIGGER } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { Point } from "@gemrb-js/formats/core/Geometry.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const pos = (x, y) => new Point(x, y);
 

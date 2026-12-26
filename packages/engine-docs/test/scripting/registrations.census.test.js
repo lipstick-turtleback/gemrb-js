@@ -8,7 +8,7 @@
 //    function (ScriptTables.js:312–470 mirrors SetupActions/Triggers/Objects,
 //    GameScript.cpp:1483–1553 / :1394–1482 / :1527–1555).
 // The table's "GemRB linked" cell counts upstream's own links; the port adds four no-op
-// actions (ActionLinks.js:823–849), which the page states in the bullet below the table as
+// actions (ActionLinks.js:831–857), which the page states in the bullet below the table as
 // "385 action slots per EE set". Both numbers are asserted here, so the two readings of
 // one column cannot drift apart.
 
@@ -18,9 +18,9 @@ import test from "node:test";
 import { initializeIEScript } from "@gemrb-js/engine/core/GameScript/ScriptTables.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
 import { RES } from "@gemrb-js/engine/GUIScripts/ieRestype.js";
-import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
-import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
-import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { openBifArchive } from "@gemrb-js/formats/plugins/BIFImporter/BIFImporter.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { mechanics } from "../chapters.js";

@@ -18,7 +18,7 @@ import {
 	buildWorldMapArray,
 	parseWmp,
 	putWorldMap,
-} from "../src/plugins/WMPImporter/WMPImporter.js";
+} from "@gemrb-js/formats/plugins/WMPImporter/WMPImporter.js";
 
 const source = (path) => readFileSync(new URL(`../src/${path}`, import.meta.url), "utf8");
 

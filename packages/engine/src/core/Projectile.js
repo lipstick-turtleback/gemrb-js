@@ -23,21 +23,13 @@
 // Map (area) and game services are injected. Delivery is driven by GlobalTimer.update
 // → Map.updateProjectiles (GlobalTimer.cpp:170–171), pinned by spell-cast-delivery.test.js.
 
-import { GA, IE } from "../includes/ie_stats.js";
-import { SClassID } from "../includes/SClassID.js";
-import { Animation, AnimationFlags } from "./Animation.js";
-import { setupPaperdollColours } from "./CharAnimations.js";
-import { distance, feet2Pixels, personalLineDistance, ScriptableType } from "./Core.js";
-import { GUIColors } from "./DisplayMessage.js";
-import { FX_TARGET } from "./Effect.js";
-import { EffectQueue, matchIds } from "./EffectQueue.js";
-import { angleFromPoints } from "./Geometry.js";
-import { EventMgr } from "./GUI/EventMgr.js"; // Projectile.cpp:2186 — TouchInputEnabled static
-import { GFFlags } from "./globals.js";
-import { ieStrRef } from "./ie_types.js";
-import { createLight } from "./Light.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { error, log } from "./Logging/Logging.js";
+import { Animation, AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
+import { angleFromPoints } from "@gemrb-js/formats/core/Geometry.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { error, log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	flipOrientation,
 	getMathyOrientation,
@@ -48,16 +40,24 @@ import {
 	orientedOffset,
 	SixteenToFive2,
 	SixteenToNine,
-} from "./Orientation.js";
-import { RGBModifier } from "./Palette.js";
-import { GemPolygon } from "./Polygon.js";
-import { Point, Region, Size } from "./Region.js";
-import { Color } from "./RGBAColor.js";
-import { roll as coreRoll, RAND, RandomFlip } from "./RNG.js";
+} from "@gemrb-js/formats/core/Orientation.js";
+import { RGBModifier } from "@gemrb-js/formats/core/Palette.js";
+import { GemPolygon } from "@gemrb-js/formats/core/Polygon.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { roll as coreRoll, RAND, RandomFlip } from "@gemrb-js/formats/core/RNG.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { setupPaperdollColours } from "./CharAnimations.js";
+import { distance, feet2Pixels, personalLineDistance, ScriptableType } from "./Core.js";
+import { GUIColors } from "./DisplayMessage.js";
+import { EffectQueue, matchIds } from "./EffectQueue.js";
+import { EventMgr } from "./GUI/EventMgr.js"; // Projectile.cpp:2186 — TouchInputEnabled static
+import { createLight } from "./Light.js";
 import { Scriptable } from "./Scriptable/Scriptable.js";
 import { IE_VVC, P_HOLD } from "./ScriptedAnimation.js";
-import { BlitFlags } from "./Sprite2D.js";
-import { STRING_FLAGS } from "./StringMgr.js";
 import { VideoDriver } from "./Video/Video.js";
 
 /** r1686 W10-FXA-13 — report the substitute clock once, not per step. */

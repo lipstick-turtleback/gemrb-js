@@ -2,23 +2,24 @@
 // GemRB port: GUIScripts/ActionsWindow.py — the bottom BG2 action bar (GUIW 3).
 // The single-PC and group rows, spell and equipment sub-rows, and quick slots.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { CHG, ITEM_LOC } from "@gemrb-js/formats/core/Item.js";
+import { resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color, ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
+import { SPL_FLAGS } from "@gemrb-js/formats/core/Spell.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SpecialSpell } from "../core/GameData.js";
 import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
-import { BitOp } from "../core/globals.js";
 import { getDraggedItem } from "../core/Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT } from "../core/Inventory.js";
-import { CHG, ITEM_LOC } from "../core/Item.js";
-import { resRefEquals } from "../core/ie_types.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Color, ColorWhite } from "../core/RGBAColor.js";
 import { Modal } from "../core/Scriptable/Actor.js";
 import { ACT, GUIBT_COUNT, ModalFeat } from "../core/Scriptable/PCStatStruct.js";
-import { SPL_FLAGS } from "../core/Spell.js";
 import {
 	IE_IWD2_SPELL_BARD,
 	IE_IWD2_SPELL_CLERIC,
@@ -37,7 +38,6 @@ import {
 	IE_SPELL_TYPE_WIZARD,
 } from "../core/Spellbook.js";
 import { UAW } from "../includes/ie_action.js";
-import { GA, IE } from "../includes/ie_stats.js";
 import {
 	applyNamedEffect,
 	consolidateLoot,
@@ -94,7 +94,7 @@ const BATTLESONG_QSPELLS = ["spin151", "spin144", "spin145", "spin146", "spin147
 
 /** ie_sounds.py:47 — CHAN_HITS. The channel *names* are the GUIScripts' own (they resolve
  * through AudioSettings' table, core/Audio/AudioSettings.js:83 → SFXChannel.HITS), exactly
- * as the DEF_* rows are inlined elsewhere (AREImporter.js:370–373). */
+ * as the DEF_* rows are inlined elsewhere (AREImporter.js:377–380). */
 const CHAN_HITS = "HITS";
 
 /** ActionBarControlOffset (ActionsWindow.py:22–24): IWD2's merged portrait+action
@@ -740,7 +740,7 @@ export function bindActionsWindow(win, svc) {
 		// does not take the timing word yet, so it applies the binding's own default (9,
 		// INSTANT_PERMANENT_AFTER_BONUSES, :11792); both are permanent and live, the
 		// difference is which pass reads the effect. Recorded as a deviation for the
-		// coordinator (GUIScript.js:328 needs the timing parameter).
+		// coordinator (GUIScript.js:332 needs the timing parameter).
 		applyNamedEffect(pc, "ChangeBardSong", 0, idx, qsong);
 		return true;
 	}

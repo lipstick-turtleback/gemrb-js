@@ -13,7 +13,7 @@
 // i/8 at bit i%8 (LSB-first); a Point indexes y*w + x. GetAt returns the
 // caller's out-of-bounds value outside the size (the fog edge law).
 
-import { Size } from "./Region.js";
+import { Size } from "@gemrb-js/formats/core/Region.js";
 
 /** CeilDiv<int> (globals.h:287 family) — integer ceiling division. */
 const ceilDiv = (a, b) => Math.trunc((a + b - 1) / b);

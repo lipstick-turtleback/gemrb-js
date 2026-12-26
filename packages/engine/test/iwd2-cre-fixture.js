@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // A synthetic CRE V2.2 (IWD2) and the six spell lists it resolves through, shared by the reader
 // and writer pins.
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { IE_IWD2_SPELL_DOMAIN, IE_IWD2_SPELL_WIZARD } from "../src/core/Spellbook.js";
 import { CRE_V2_2 } from "../src/plugins/CREImporter/CREImporter.js";
 

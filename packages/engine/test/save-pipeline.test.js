@@ -3,18 +3,22 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { SaveGameAREExtractor } from "@gemrb-js/formats/core/SaveGameAREExtractor.js";
+import {
+	CacheFileStream,
+	CachePath,
+	cacheDirectory,
+} from "@gemrb-js/formats/core/Streams/FileCache.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { WMPAreaEntry, WorldMapArray } from "@gemrb-js/formats/core/WorldMap.js";
+import { parseSav, serializeSav } from "@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js";
+import { parseSto, putStore } from "@gemrb-js/formats/plugins/STOImporter/STOImporter.js";
+import { parseWmp } from "@gemrb-js/formats/plugins/WMPImporter/WMPImporter.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { GameData } from "../src/core/GameData.js";
 import { compressSave, savedExtension, writeWorldMap } from "../src/core/Interface.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { SaveGameAREExtractor } from "../src/core/SaveGameAREExtractor.js";
 import { STOItem, Store } from "../src/core/Store.js";
-import { CacheFileStream, CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
-import { WMPAreaEntry, WorldMapArray } from "../src/core/WorldMap.js";
-import { parseSav, serializeSav } from "../src/plugins/SAVImporter/SAVImporter.js";
-import { parseSto, putStore } from "../src/plugins/STOImporter/STOImporter.js";
-import { parseWmp } from "../src/plugins/WMPImporter/WMPImporter.js";
 
 const encode = (text) => new TextEncoder().encode(text);
 

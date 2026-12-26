@@ -10,10 +10,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { COLOR_TYPE, TextArea, TextAreaFlags } from "@gemrb-js/engine/core/GUI/TextArea.js";
 import { AutoresizeFlags, ViewFlags } from "@gemrb-js/engine/core/GUI/View.js";
-import { BitOp } from "@gemrb-js/engine/core/globals.js";
 import { setTimerClock, timerCount, updateTimers } from "@gemrb-js/engine/core/Interface.js";
-import { Region } from "@gemrb-js/engine/core/Region.js";
 import { bindMessageWindow } from "@gemrb-js/engine/GUIScripts/MessageWindow.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 
 // Font::StringSize contract (Font.js): fills metrics.numChars, returns the size.
 const stubFont = {

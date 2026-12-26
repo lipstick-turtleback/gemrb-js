@@ -4,10 +4,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { GameControl } from "../src/core/GUI/GameControl.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
-import { BitOp } from "../src/core/globals.js";
 
 test("FlagsChanged: IgnoreEvents clears mouse/scroll state", () => {
 	const gc = new GameControl();

@@ -7,15 +7,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { initializeSearchPath } from "@gemrb-js/engine/core/Interface.js";
 import { CoreSettings } from "@gemrb-js/engine/core/InterfaceConfig.js";
-import { mainLogger } from "@gemrb-js/engine/core/Logging/MainLogger.js";
-import { ResourceManager } from "@gemrb-js/engine/core/ResourceManager.js";
 import {
 	detectGameType,
 	OVERRIDE_BY_TYPE,
 	readEngineMode,
 	UNHARDCODED_BY_TYPE,
 } from "@gemrb-js/engine/core/Resources/game-sources.js";
-import { setPlatformFilesystem } from "@gemrb-js/engine/core/System/VFS.js";
 import { OVERRIDE_BG1 } from "@gemrb-js/engine/data/override/index.js";
 import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
 import { UNHARDCODED_HOW } from "@gemrb-js/engine/data/unhardcoded/how.js";
@@ -37,6 +34,9 @@ import {
 	isTOB,
 	usesBG2GUI,
 } from "@gemrb-js/engine/GUIScripts/GameCheck.js";
+import { mainLogger } from "@gemrb-js/formats/core/Logging/MainLogger.js";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 
 const bytes = (text) => new TextEncoder().encode(text);
 

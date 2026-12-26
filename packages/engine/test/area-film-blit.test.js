@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { Region } from "../src/core/Region.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { SDLVideoDriver } from "../src/plugins/SDLVideo/SDLVideo.js";
 
 function blit(dst, clip) {

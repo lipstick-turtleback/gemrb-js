@@ -2,8 +2,10 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { DebugMode, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { DebugMode, setDebugMode } from "../src/core/Debug.js";
 import {
 	AF_CHASE,
 	AF_DLG_INSTANT,
@@ -16,7 +18,6 @@ import {
 	TF_SAVED,
 } from "../src/core/GameScript/ScriptFlags.js";
 import { printFunction } from "../src/core/GameScript/ScriptTables.js";
-import { BitOp } from "../src/core/globals.js";
 import {
 	GA,
 	GFFlags,
@@ -27,7 +28,6 @@ import {
 	Table,
 	TRIGGER,
 } from "../src/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const layout = `2DA V1.0
 0

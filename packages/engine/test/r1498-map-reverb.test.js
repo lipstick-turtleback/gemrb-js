@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import {
@@ -14,7 +15,6 @@ import {
 	EFX_REVERB,
 	MapReverb,
 } from "../src/core/MapReverb.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };

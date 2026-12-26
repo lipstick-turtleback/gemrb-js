@@ -13,9 +13,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
 import { canUseItemType, ItemTypeTable } from "../src/core/Interface.js";
 import { SLOT } from "../src/core/Inventory.js";
-import { ieStrRef } from "../src/core/ie_types.js";
 import { Table } from "../src/core/Table.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 

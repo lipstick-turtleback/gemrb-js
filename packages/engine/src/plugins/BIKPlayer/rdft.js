@@ -33,8 +33,8 @@
 // Bounds: nbits is 4…16 (rdft.cpp:56–57), so n <= 65536 and every loop below is
 // bounded by n/4 with a constant stride.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ff_fft_calc, ff_fft_permute, RDFTContext, RDFTransformType } from "./dsputil.js";
 import { ff_cos_tabs, ff_fft_end, ff_fft_init, ff_init_ff_cos_tabs } from "./fft.js";
 import { av_freep, av_malloc } from "./mem.js";

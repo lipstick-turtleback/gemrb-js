@@ -2,7 +2,7 @@
 // packages/engine-docs/mechanics/combat/attack-resolution.md §"Damage, ranged attacks, and
 // recovery": the swing is resolved BEFORE the launch, and a ranged miss or fumble
 // still launches with `UseItem(slot, −2, target, UI_MISS | UI_NOAURA)` while a melee
-// miss launches nothing (Actor.cpp:7610–7643, Actor.js:8432,8447).
+// miss launches nothing (Actor.cpp:7610–7643, Actor.js:8436,8447).
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -12,7 +12,7 @@ import {
 	UI_NOAURA,
 	WEAPON,
 } from "@gemrb-js/engine/core/Scriptable/Actor.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const pos = { x: 0, y: 0 };
 

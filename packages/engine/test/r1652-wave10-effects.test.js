@@ -13,24 +13,24 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { AudioPreset, SFXChannel } from "../src/core/Audio/AudioSettings.js";
-import { GUIColors } from "../src/core/DisplayMessage.js";
-import { canDualClass, dualClass } from "../src/core/DualClass.js";
-import { Effect, FX_DURATION } from "../src/core/Effect.js";
-import { EffectQueue, FX_RESULT } from "../src/core/EffectQueue.js";
-import { DSF } from "../src/core/GameScript/ScriptFlags.js";
-import { canLevelUp } from "../src/core/LevelUp.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { Effect, FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Color } from "../src/core/RGBAColor.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { GUIColors } from "../src/core/DisplayMessage.js";
+import { canDualClass, dualClass } from "../src/core/DualClass.js";
+import { EffectQueue, FX_RESULT } from "../src/core/EffectQueue.js";
+import { DSF } from "../src/core/GameScript/ScriptFlags.js";
+import { canLevelUp } from "../src/core/LevelUp.js";
 import { Spellbook } from "../src/core/Spellbook.js";
 import { Table } from "../src/core/Table.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 import { buildPstOpcodes } from "../src/plugins/PSTOpcodes/PSTOpcodes.js";
 

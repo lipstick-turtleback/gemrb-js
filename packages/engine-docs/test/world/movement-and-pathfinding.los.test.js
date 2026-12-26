@@ -24,9 +24,9 @@ import {
 	isVisibleLOS,
 	PF,
 } from "@gemrb-js/engine/core/PathFinder.js";
-import { Point, SearchmapPoint } from "@gemrb-js/engine/core/Region.js";
 import { PATH_MAP_FLAGS as F } from "@gemrb-js/engine/core/Searchmap.js";
 import { makeTileProps } from "@gemrb-js/engine/plugins/AREImporter/AREImporter.js";
+import { Point, SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
 
 // Region.h SEARCHMAP_TILE_WIDTH/HEIGHT — the pixel ctor's own constants (PathFinder.h:373).
 const CELL_W = 16;

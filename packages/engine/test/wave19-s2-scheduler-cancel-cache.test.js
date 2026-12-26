@@ -13,6 +13,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Game } from "../src/core/Game.js";
 import { AreaMap } from "../src/core/Map.js";
 import { PF } from "../src/core/PathFinder.js";
@@ -21,10 +23,8 @@ import {
 	FindPathRequestPriority as Priority,
 } from "../src/core/PathFinderRequest.js";
 import { PathFinderScheduler } from "../src/core/PathFinderScheduler.js";
-import { Point } from "../src/core/Region.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { makeTileProps } from "./helpers/tileprops.js";
 
 const pixel = (x, y = 1) => new Point(x * 16 + 8, y * 12 + 6);

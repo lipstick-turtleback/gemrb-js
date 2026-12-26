@@ -7,15 +7,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Orient } from "@gemrb-js/formats/core/Orientation.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ScriptableType } from "../src/core/Core.js";
-import { Orient } from "../src/core/Orientation.js";
 import { PF } from "../src/core/PathFinder.js";
 import { FindPathRequestType } from "../src/core/PathFinderRequest.js";
-import { Point } from "../src/core/Region.js";
 import { IE_ANI, MAX_ANIMS, Movable, MovementState } from "../src/core/Scriptable/Movable.js";
 import { AI_SCRIPT_LEVEL, IF, Scriptable } from "../src/core/Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
-import { GA, IE } from "../src/includes/ie_stats.js";
 
 const mkMovable = (type = ScriptableType.ST_ACTOR, svc = {}) => {
 	const mv = new Movable(type, svc);

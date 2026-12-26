@@ -8,12 +8,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GameData, WS, WSB } from "@gemrb-js/engine/core/GameData.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
 import { Inventory } from "@gemrb-js/engine/core/Inventory.js";
-import { ITEM_AT } from "@gemrb-js/engine/core/Item.js";
 import { Actor, WEAPON } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ITEM_AT } from "@gemrb-js/formats/core/Item.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 // The stylbonu rows the two styles read, as BG2:EE ships them.
 const STYLBONU = `2DA V1.0

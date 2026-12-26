@@ -10,11 +10,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "@gemrb-js/engine/boot.js";
-import {
-	AudioPreset,
-	AudioSettings,
-	SFXChannel,
-} from "@gemrb-js/engine/core/Audio/AudioSettings.js";
 import { AudioPlayback } from "@gemrb-js/engine/core/Audio/Playback.js";
 import {
 	getAudioPlayback,
@@ -24,8 +19,13 @@ import {
 	setAudioSettings,
 } from "@gemrb-js/engine/core/Interface.js";
 import { CoreSettings } from "@gemrb-js/engine/core/InterfaceConfig.js";
-import { MemoryFilesystem } from "@gemrb-js/engine/core/Resources/memory-fs.js";
 import { SDLAudioBackend } from "@gemrb-js/engine/plugins/SDLAudio/SDLAudio.js";
+import {
+	AudioPreset,
+	AudioSettings,
+	SFXChannel,
+} from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { createSDL } from "@gemrb-js/sdl";
 
 const quiet = {

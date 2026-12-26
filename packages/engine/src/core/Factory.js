@@ -15,7 +15,7 @@
 // FixedSizeString<8, strnicmp> operator==), and an empty ResRef short-circuits
 // to -1. GetFactoryObject is a bare index access (no bounds check upstream).
 
-import { FactoryObject } from "./FactoryObject.js";
+import { FactoryObject } from "@gemrb-js/formats/core/FactoryObject.js";
 
 /** ResRef::IsEmpty — the first character is the null terminator. */
 function isEmptyResRef(resRef) {

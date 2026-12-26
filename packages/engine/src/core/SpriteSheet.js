@@ -16,7 +16,7 @@
 // Deviation: the VideoDriver (BlitSprite) is injected via options; the raster
 // is the host's.
 
-import { Region } from "./Region.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { VideoDriver } from "./Video/Video.js";
 
 // SpriteSheet.h:48 — the null region returned for an invalid/occupied segment.

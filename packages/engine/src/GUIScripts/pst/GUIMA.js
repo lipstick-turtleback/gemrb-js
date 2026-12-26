@@ -17,17 +17,17 @@
 // (`TextEdit.Action.Done`) then clears itself, restores the `MAMOSED1` background, writes the
 // note at `MapControlX/Y` and puts the map back into VIEW_NOTES (:93–106).
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ControlAction, controlActionKey } from "../../core/GUI/Control.js";
 import { GEM_MB } from "../../core/GUI/EventMgr.js";
 import { getScriptingView, viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
 import { MapNoteState } from "../../core/GUI/MapControl.js";
 import { TextEdit } from "../../core/GUI/TextEdit.js";
 import { ViewFlags } from "../../core/GUI/View.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Point } from "../../core/Region.js";
-import { Color } from "../../core/RGBAColor.js";
 import {
 	controlSetVarAssoc,
 	tableGetValue,

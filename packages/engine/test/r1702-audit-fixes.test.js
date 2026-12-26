@@ -16,6 +16,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { importItem } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
 import { FT } from "../src/core/DisplayMessage.js";
 import { partyHasItemCore } from "../src/core/GameScript/StatTriggerLinks.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
@@ -38,7 +39,6 @@ import {
 	setMainLogLevel,
 } from "../src/index.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
-import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
 import { buildPstOpcodes } from "../src/plugins/PSTOpcodes/PSTOpcodes.js";
 
 // ---------- S1: one damageInfo seam (Map) for both readers ----------

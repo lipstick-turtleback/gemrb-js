@@ -11,7 +11,7 @@ position p with key[p modulo 64]. The hide and the XOR both live inside the read
 copies from `data + Pos + (Encrypted ? 2 : 0)` and decrypts with `(Pos + i) & 63` (`core/Streams/MemoryStream.cpp:31–45`),
 so `Pos` stays a logical position and a payload byte at p always meets key[p modulo 64]. For other inputs rewind to the start without changing the length. A one-byte FF is ordinary data. Read the marker only once. A slice starting 17 bytes into the decoded stream starts with key index 17, even if it is the first read from that slice: the index is the _transport's_ own position, and a `SlicedStream` leaves the decryption to its parent, whose position is absolute (`SlicedStream.cpp:34–52`; the ≤16 KiB window copies plaintext into a fresh stream instead, `:82–99`).
 
-The fixed 64-byte format constant, in hexadecimal, agrees with IESDP `file_formats/ie_formats/encryption.htm` and the [port's byte decoder](../../../engine/src/core/Streams/Encryption.js).
+The fixed 64-byte format constant, in hexadecimal, agrees with IESDP `file_formats/ie_formats/encryption.htm` and the [port's byte decoder](../../../formats/src/core/Streams/Encryption.js).
 
 ```text
 88 a8 8f ba 8a d3 b9 f5 ed b1 cf ea aa e4 b5 fb
@@ -50,7 +50,7 @@ A table that ends before its column line is the one truncation that changes the 
 
 ## Query operations
 
-GemRB `core/TableMgr.h:32–54`, `2DAImporter.cpp:81–193`. The table index type is u32. Its missing index is 0xFFFFFFFF. The [JS importer](../../../engine/src/plugins/2DAImporter/2DAImporter.js) exposes −1. Translate at the boundary before indexing a native array.
+GemRB `core/TableMgr.h:32–54`, `2DAImporter.cpp:81–193`. The table index type is u32. Its missing index is 0xFFFFFFFF. The [JS importer](../../../formats/src/plugins/2DAImporter/2DAImporter.js) exposes −1. Translate at the boundary before indexing a native array.
 
 | Operation                        | Exact result                                                                                                                                                             |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -111,4 +111,4 @@ On 2026-12-13 the [profile installations](../runtime/game-profiles.md#cross-chec
 | BG2:EE       |             611 |                251 |                                     8 |
 | IWD:EE       |             496 |                152 |                                     8 |
 
-Compare the [oracle fixture tests](../../../engine/test/gemrb-oracle-2da.test.js) and [table consumers](game-data-tables.md) separately. A parser can return the right string while a rule applies the wrong conversion.
+Compare the [oracle fixture tests](../../../formats/test/gemrb-oracle-2da.test.js) and [table consumers](game-data-tables.md) separately. A parser can return the right string while a rule applies the wrong conversion.

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseSpl } from "@gemrb-js/engine/plugins/SPLImporter/SPLImporter.js";
+import { parseSpl } from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 test("stock BG2:EE distinct referenced SPL features preserve masks and signed bonuses", {

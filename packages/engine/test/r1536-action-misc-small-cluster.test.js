@@ -7,8 +7,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
-import { GFFlags } from "../src/core/globals.js";
 import { EventFlags, PauseFlags, PauseState } from "../src/core/Interface.js";
 import { Point, ScriptableType } from "../src/index.js";
 

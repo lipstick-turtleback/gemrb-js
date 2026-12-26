@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import {
 	hasBGT,
 	hasHOW,
@@ -32,7 +33,6 @@ import {
 	usesBG2GUI,
 } from "../src/GUIScripts/GameCheck.js";
 import { RES } from "../src/GUIScripts/ieRestype.js";
-import { SClassID } from "../src/includes/SClassID.js";
 
 function makeSvc({ gameType = "bg2", resources = [], vars = {}, files = {}, ...rest } = {}) {
 	return {

@@ -14,9 +14,9 @@ import test from "node:test";
 import { View, ViewFlags } from "@gemrb-js/engine/core/GUI/View.js";
 import { Window, WindowFlags } from "@gemrb-js/engine/core/GUI/Window.js";
 import { WindowManager } from "@gemrb-js/engine/core/GUI/WindowManager.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
 import { parseChu } from "@gemrb-js/engine/plugins/CHUImporter/CHUImporter.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 
 /** Recording Video stand-in: clip history, rects (with their target buffer). */
 function recordingVideo(w = 100, h = 100) {

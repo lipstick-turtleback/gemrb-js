@@ -5,7 +5,7 @@
  * The two gates are port-side instruments, so the "oracle" here is the gate source itself:
  *   scripts/check-catch-logs.mjs:34–43 (scope + skip dirs), :50–75 (what counts as a report),
  *     :81 (the marker), :194–223 (scanSource: per-body verdict)
- *   scripts/check-refusal-logs.mjs:37–60 (scope, refusal text, the shared marker),
+ *   scripts/check-refusal-logs.mjs:38–61 (scope, refusal text, the shared marker),
  *     :86–103 (innermost-block rule), :104–127 (refusalSites)
  *   AGENTS.md rule 12 (no silent failure)
  *
@@ -42,10 +42,11 @@ import {
 } from "../../../../scripts/check-catch-logs.mjs";
 import {
 	REFUSAL,
+	SCAN_DIRS as REFUSAL_DIRS,
 	MARKER as REFUSAL_MARKER,
 	refusalSites,
-	SCAN_DIR,
 } from "../../../../scripts/check-refusal-logs.mjs";
+import { PORT_ROOTS } from "../../../../scripts/port-roots.mjs";
 
 test("the marker is `rule 12: exempt`, read loosely on case and spaces but never the colon", () => {
 	for (const gate of [CATCH_MARKER, REFUSAL_MARKER]) {
@@ -187,5 +188,5 @@ test("a refusal is reported only by a log in the block that holds it, or the fun
 			"the braceless shape is the known fallback to the function body",
 	);
 	assert.equal(REFUSAL, "GEM_ERROR");
-	assert.equal(SCAN_DIR, "packages/engine/src", "the refusal gate is engine-only");
+	assert.deepEqual(REFUSAL_DIRS, PORT_ROOTS, "only the port has this code");
 });

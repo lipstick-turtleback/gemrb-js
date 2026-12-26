@@ -36,11 +36,11 @@ import {
 	ViewFlags,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
-import { BitOp } from "../src/core/globals.js";
 import { getGuiScriptEngine, updateTimers } from "../src/core/Interface.js";
-import { Point, Region } from "../src/core/Region.js";
 import { setSelectionChangeHandler } from "../src/GUIScripts/GUICommonWindows.js";
 import * as MessageWindow from "../src/GUIScripts/MessageWindow.js";
 

@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/index.js";
-import { parse2da } from "@gemrb-js/engine/plugins/2DAImporter/2DAImporter.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 

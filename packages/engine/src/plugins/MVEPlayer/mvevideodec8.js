@@ -28,8 +28,8 @@
 // frame loop walks `(width >> 3) * (height >> 3)` blocks — all fixed by the
 // video-buffer segment (MVEPlayer.cpp:167–168), never by the stream contents.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { checkStream, GST_OWNER, GstMveCursor } from "./gstmvedemux.js";
 
 /** (guint8*) s->back_buf1 — see the header note about guint16* origins. */

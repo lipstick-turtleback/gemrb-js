@@ -14,17 +14,17 @@
 // cursorAt, getDictionary, getDebugFlags, setMoveViewPort, displaymsg,
 // hasFeature, and the GameCheck booleans isBG2OrEE / isBG1 / isIWD2 / isPST.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction, ControlType, controlActionKey } from "../core/GUI/Control.js";
 import { GEM_KEY, GEM_MB } from "../core/GUI/EventMgr.js";
 import { MapNoteState } from "../core/GUI/MapControl.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Point, Region } from "../core/Region.js";
-import { Color } from "../core/RGBAColor.js";
 import { setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { createView, replaceSubview, ViewType } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";

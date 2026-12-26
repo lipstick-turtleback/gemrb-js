@@ -3,8 +3,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { FX_DURATION, FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { FX_DURATION, FX_TARGET } from "../src/core/Effect.js";
 import { FX_RESULT } from "../src/core/EffectQueue.js";
 import { setUpdateScripts } from "../src/core/Interface.js";
 

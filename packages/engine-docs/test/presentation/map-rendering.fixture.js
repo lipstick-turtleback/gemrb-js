@@ -5,13 +5,13 @@
 // `*.test.js`), shared so the two chapter tests stay short.
 
 import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { ColorGreen } from "@gemrb-js/engine/core/RGBAColor.js";
-import { Tile } from "@gemrb-js/engine/core/Tile.js";
 import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
 import { TileOverlay } from "@gemrb-js/engine/core/TileOverlay.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorGreen } from "@gemrb-js/formats/core/RGBAColor.js";
+import { Tile } from "@gemrb-js/formats/core/Tile.js";
 
 /** An Animation stand-in that labels every frame it hands out (Animation.cpp:71). */
 export function tileAnim(name) {

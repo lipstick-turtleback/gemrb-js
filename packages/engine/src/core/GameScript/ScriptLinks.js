@@ -9,12 +9,12 @@
 
 // Ported entries from the ordered link tables in GameScript.cpp.
 
-import { GA, IE } from "../../includes/ie_stats.js";
+import { GFFlags, setBits } from "@gemrb-js/formats/core/globals.js";
+import { signedStat } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { distance, ScriptableType } from "../Core.js";
-import { GFFlags, setBits } from "../globals.js";
-import { signedStat } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log } from "../Logging/Logging.js";
 import { TRIGGER } from "../Scriptable/Scriptable.js";
 import { setMarkedSpell } from "./GSUtils.js";
 import { getMyTarget, xthNearestDoor, xthNearestMyGroupOfType, xthNearestOf } from "./Matching.js";

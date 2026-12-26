@@ -11,7 +11,7 @@ the declaration, and the cast is written down where C++ writes it.**
 
 `Actor::stat_t`/`stats_t` are `ieDword` (`Actor.h:448–452`), and C++ wraps on
 assignment. So the port stores stats in a `Uint32Array`
-([`statArray`](../../../engine/src/core/ie_types.js)): writing `-10`
+([`statArray`](../../../formats/src/core/ie_types.js)): writing `-10`
 lands `0xFFFFFFF6`, and every reader sees what C++ would see.
 
 - **Writes** go through `setStat`/`setBase`/`newStat`/`newBase` (which clamp and

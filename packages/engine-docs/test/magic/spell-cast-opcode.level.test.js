@@ -10,7 +10,7 @@
 // own level", never "int0".
 // This drives the real spellCore/spellPointCore over a fake sender that records the level it
 // hands to castSpell/castSpellPoint; the port mirrors the ternary at
-// core/GameScript/GSUtils.js:1825,1967.
+// core/GameScript/GSUtils.js:1835,1967.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Point, ScriptableType, SPLExtHeader, Spell } from "@gemrb-js/engine";

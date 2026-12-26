@@ -11,13 +11,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	UNHARDCODED_BG2EE,
 	UNHARDCODED_IWD,
 	UNHARDCODED_IWDEE,
 } from "../src/data/unhardcoded/index.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 
 test("IWE-6: the iwdee profile reads GemRB's iwd pictures.2da, not bg2ee's NPC list", () => {
 	assert.equal(UNHARDCODED_IWDEE["pictures.2da"], UNHARDCODED_IWD["pictures.2da"]);

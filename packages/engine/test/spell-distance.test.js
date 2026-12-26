@@ -12,7 +12,7 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 test("GetSpellDistance: magic missile range / zero target / unknown spell", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
 	const { getSpellDistance } = await import("../src/core/GameScript/GSUtils.js");
-	const { Point } = await import("../src/core/Region.js");
+	const { Point } = await import("@gemrb-js/formats/core/Region.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const game = gameFolder("bg2-demo/game/");

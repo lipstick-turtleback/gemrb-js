@@ -10,12 +10,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { ScrollView } from "../src/core/GUI/ScrollView.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
-import { Point, Region } from "../src/core/Region.js";
 
 const mk = () => {
 	const sv = new ScrollView(new Region(0, 0, 100, 100));

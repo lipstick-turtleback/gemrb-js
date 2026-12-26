@@ -15,9 +15,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { LSR_FULL, LSR_KNOWN, LSR_LEVEL } from "../src/core/Spellbook.js";
 import { cannotLearnSlotSpell } from "../src/GUIScripts/Spellbook.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /** The intmod columns for a given INT, as Interface::GetIntelligenceBonus reads them. */
 const INTMOD = {

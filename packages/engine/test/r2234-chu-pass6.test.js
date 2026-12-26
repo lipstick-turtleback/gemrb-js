@@ -5,13 +5,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { ModalShadow, Window, WindowFlags } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 import { StoreActionFlags } from "../src/core/Store.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
@@ -28,7 +29,6 @@ import { identifySound } from "../src/GUIScripts/InventoryCommon.js";
 import { LEVELS, setupSavingThrows } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
 import { onLoad as startOnLoad } from "../src/GUIScripts/Start.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("BG1/IWD1 level-up AC/HP labels carry resolved strref tooltips (LevelUp.py:185–199, CHU-58)", async (t) => {
 	resetCommonTables();

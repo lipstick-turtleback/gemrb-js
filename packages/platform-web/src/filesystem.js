@@ -12,12 +12,12 @@
  * @module filesystem
  */
 
-import { normalizeGamePath, splitGamePath } from "@gemrb-js/engine/core/Resources/game-path.js";
+import { normalizeGamePath, splitGamePath } from "@gemrb-js/formats/core/Resources/game-path.js";
 import { BlobRandomAccessFile } from "./blob-sync.js";
 import { consoleLog } from "./console-log.js";
 
 /**
- * @implements {import("@gemrb-js/engine").RandomAccessFile}
+ * @implements {import("@gemrb-js/formats/core/Resources/contracts.js").RandomAccessFile}
  */
 class WebRandomAccessFile {
 	/** @param {FileSystemFileHandle} handle */
@@ -60,7 +60,7 @@ class WebRandomAccessFile {
 }
 
 /**
- * @implements {import("@gemrb-js/engine").GameFilesystem}
+ * @implements {import("@gemrb-js/formats/core/Resources/contracts.js").GameFilesystem}
  */
 export class WebFilesystem {
 	/**

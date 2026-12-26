@@ -12,9 +12,8 @@
 //   W10-SVC-26  CountBits lives in globals (globals.h:253–260), one implementation
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GameData } from "../src/core/GameData.js";
-import { countBits } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { countBits } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
@@ -22,11 +21,16 @@ import {
 	setConsoleWindowLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { EXTENSIONS_BY_TYPE, typeExt } from "@gemrb-js/formats/core/ResourceSource.js";
+import {
+	EXT_BY_TYPE,
+	extToType,
+	TYPE_BY_EXT,
+} from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { recodedStringFromString } from "@gemrb-js/formats/core/Strings/StringConversion.js";
+import { GameData } from "../src/core/GameData.js";
 import { MoviePlayer } from "../src/core/MoviePlayer.js";
-import { EXTENSIONS_BY_TYPE, typeExt } from "../src/core/ResourceSource.js";
-import { EXT_BY_TYPE, extToType, TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
-import { recodedStringFromString } from "../src/core/Strings/StringConversion.js";
 
 /** Collect the engine's log lines while `fn` runs. */
 function captureLogs(fn) {

@@ -10,8 +10,9 @@
 // :216–220) and only fills when the cast is not `setup`; `setup == True` returns *after*
 // the fixed SPIN list but before the payload scan (:212–213).
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	IE_IWD2_SPELL_CLERIC,
 	IE_IWD2_SPELL_DOMAIN,
@@ -21,7 +22,6 @@ import {
 	LS_MEMO,
 } from "../../core/Spellbook.js";
 import { FEAT, Feat } from "../../includes/ie_feats.js";
-import { IE } from "../../includes/ie_stats.js";
 import { actorOf, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { getAbilityBonus, getClassRowName } from "../GUICommon.js";

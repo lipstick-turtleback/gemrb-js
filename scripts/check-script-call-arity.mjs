@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Script-call arity guard: every `svc.<Name>(…)` in the ported GUI scripts must pass no more
 // arguments than the binding's own table entry declares (minus the leading `gs`).
@@ -41,6 +42,7 @@
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { fileOfName, readProjects } from "@gemrb-js/test-kit/projects";
 
 const ROOT = join(import.meta.dirname, "..");
 /** The binding table and the tree that calls it. */
@@ -122,7 +124,7 @@ export const KNOWN_OVERFLOWS = new Map([
 	// Empty by construction: every site the map ever held was a facade seam dropping its second
 	// argument — `svc.getSpell(ref, true)` in GUIScripts/Spellbook.js:421,:446,:524, and
 	// `svc.loadTable(name, silent)` in GUIScripts/CommonTables.js:5, which turned out to be a
-	// *comment* (see `stripComments`). The Spellbook sites were real, and boot.js:6499–6500 now
+	// *comment* (see `stripComments`). The Spellbook sites were real, and boot.js:6522–6523 now
 	// honours the explicit argument instead of dropping it, which is what the ratchet asks for —
 	// "fix the seam and delete its row". The map stays exported so the next overflow is a
 	// deliberate, reviewable entry rather than a silently tolerated one.
@@ -356,7 +358,7 @@ export function imports(text) {
 				open = true;
 				names = [];
 			} else {
-				const one = /^import \{ ([^}]+) \} from "(\.[^"]+)";$/u.exec(line);
+				const one = /^import \{ ([^}]+) \} from "((?:\.|@gemrb-js\/)[^"]+)";$/u.exec(line);
 				if (one) {
 					from = one[2];
 					for (const spec of one[1].split(",")) out.push(specOf(spec, from));
@@ -364,7 +366,7 @@ export function imports(text) {
 			}
 			continue;
 		}
-		const close = /^\} from "(\.[^"]+)";$/u.exec(line);
+		const close = /^\} from "((?:\.|@gemrb-js\/)[^"]+)";$/u.exec(line);
 		if (close) {
 			open = false;
 			from = close[1];
@@ -409,7 +411,10 @@ function importedBody(map, name, readFile, hops = 2) {
 	);
 	if (!reexported || hops <= 1) return { why: "import" };
 	const base = dirname(spec.from);
-	const inner = imports(source).map((row) => ({ ...row, from: join(base, row.from) }));
+	const inner = imports(source).map((row) => ({
+		...row,
+		from: row.from.startsWith(".") ? join(base, row.from) : row.from,
+	}));
 	return importedBody(inner, spec.exported, readFile, hops - 1);
 }
 
@@ -774,17 +779,24 @@ function callers(dir) {
 	return out.sort();
 }
 
-function main() {
-	const bindings = readFileSync(join(ROOT, BINDINGS_FILE), "utf8");
-	const facadeText = readFileSync(join(ROOT, FACADE_FILE), "utf8");
-	const facadeDir = dirname(join(ROOT, FACADE_FILE));
-	const readModule = (relativePath) => {
+/** Reads what `FACADE_FILE` imports, by path or by the name of a package; null when there is no such module. */
+export function moduleReader() {
+	const beside = dirname(join(ROOT, FACADE_FILE));
+	const projects = readProjects(ROOT);
+	return (path) => {
+		const file = fileOfName(projects, path);
 		try {
-			return readFileSync(join(facadeDir, relativePath), "utf8");
+			return readFileSync(file ? join(ROOT, file) : join(beside, path), "utf8");
 		} catch {
 			return null;
 		}
 	};
+}
+
+function main() {
+	const bindings = readFileSync(join(ROOT, BINDINGS_FILE), "utf8");
+	const facadeText = readFileSync(join(ROOT, FACADE_FILE), "utf8");
+	const readModule = moduleReader();
 	const facade = facadeArities(facadeText, readModule);
 	const arities = bindingArities(bindings, facadeText, readModule);
 	const failures = [];

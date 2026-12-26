@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect, EffectQueue, FX_RESULT } from "@gemrb-js/engine";
 import { IE_INV_ITEM } from "@gemrb-js/engine/core/Inventory.js";
-import { IE_ITEM } from "@gemrb-js/engine/core/Item.js";
 import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
+import { IE_ITEM } from "@gemrb-js/formats/core/Item.js";
 
 const MAGICAL = 0x4000;
 const SILVER = 0x10000;

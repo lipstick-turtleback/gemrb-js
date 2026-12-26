@@ -9,8 +9,8 @@ import { test } from "node:test";
 
 import { MapControl, MapNoteState } from "@gemrb-js/engine/core/GUI/MapControl.js";
 import { MapDebugFlags } from "@gemrb-js/engine/core/Map.js";
-import { Point, Region, Size } from "@gemrb-js/engine/core/Region.js";
-import { ColorBlack, ColorGreen, ColorGreenDark } from "@gemrb-js/engine/core/RGBAColor.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { ColorBlack, ColorGreen, ColorGreenDark } from "@gemrb-js/formats/core/RGBAColor.js";
 
 /** A video seam that records the calls a `DrawSelf` makes, in order. */
 function recordingVideo() {

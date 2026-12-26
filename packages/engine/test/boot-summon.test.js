@@ -6,12 +6,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { RAND, seedInstance } from "@gemrb-js/formats/core/RNG.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-
 import { bootEngine } from "../src/boot.js";
-import { FX_DURATION } from "../src/core/Effect.js";
-import { RAND, seedInstance } from "../src/core/RNG.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const quiet = {

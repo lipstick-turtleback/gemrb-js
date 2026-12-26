@@ -10,7 +10,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_DURATION, MAX_TIMING_MODE } from "../src/core/Effect.js";
+import { FX_DURATION, MAX_TIMING_MODE } from "@gemrb-js/formats/core/Effect.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import {
 	delayType,
 	isEquipped,
@@ -21,7 +22,6 @@ import {
 	triggeredEffect,
 } from "../src/core/EffectQueue.js";
 import { GameControl } from "../src/core/GUI/GameControl.js";
-import { Point, Region } from "../src/core/Region.js";
 
 test("r1597 timing tables: full 12-entry equality with EffectQueue.cpp:246–296,1299", () => {
 	assert.equal(MAX_TIMING_MODE, 12);

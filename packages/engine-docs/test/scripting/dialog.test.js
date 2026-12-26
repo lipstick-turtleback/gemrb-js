@@ -19,7 +19,7 @@ import {
 	DF_OPENENDWINDOW,
 	DF_TALKCOUNT,
 } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
-import { importDialog, parseDlg } from "@gemrb-js/engine/plugins/DLGImporter/DLGImporter.js";
+import { importDialog, parseDlg } from "@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js";
 
 function header(flags, indices = []) {
 	const offset = flags === null ? 48 : 52;

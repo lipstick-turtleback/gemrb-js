@@ -5,10 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { GameControl } from "../src/core/GUI/GameControl.js";
 import { globalColorCycle } from "../src/core/GUI/GUIAnimation.js";
-import { Point, Region } from "../src/core/Region.js";
 
 function mkVideo() {
 	const points = [];

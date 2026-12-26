@@ -17,8 +17,8 @@
 // ResourceManager source registration are injected via services (the host
 // owns the filesystem). Name is already a JS string (StringFromUtf8 collapse).
 
-import { SClassID } from "../includes/SClassID.js";
-import { TypeID } from "./TypeID.js";
+import { TypeID } from "@gemrb-js/formats/core/TypeID.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 
 /** SaveGame (SaveGame.h:19–72). */
 export class SaveGame {

@@ -27,26 +27,26 @@
 // with ConvertPointFromScreen; the port's View dispatch already hands the
 // handler the view-local point, so OnMouseOver uses the point as-is.
 
+import { squaredDistance } from "@gemrb-js/formats/core/Geometry.js";
+import { PrintColors } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+import { hasFeature as coreHasFeature, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { WMP_ENTRY, WMPDirection } from "@gemrb-js/formats/core/WorldMap.js";
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { GUIColors } from "../DisplayMessage.js";
-import { squaredDistance } from "../Geometry.js";
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
-import { hasFeature as coreHasFeature, GFFlags } from "../globals.js";
-import { resRefEquals } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
 import { ADIRF } from "../Map.js";
-import { Point, Region, Size } from "../Region.js";
-import { Color } from "../RGBAColor.js";
-import { RAND } from "../RNG.js";
-import { BlitFlags } from "../Sprite2D.js";
-import { WMP_ENTRY, WMPDirection } from "../WorldMap.js";
 import { Control, ControlAction, ControlType, INVALID_VALUE } from "./Control.js";
 import { GEM_KEY, GEM_MB } from "./EventMgr.js";
 import { ColorAnimation } from "./GUIAnimation.js";
 import { getGuiDictionary } from "./GUIScriptInterface.js";
-import { PrintColors } from "./TextSystem/Font.js";
 
 /** The default GUIScript.cpp CreateView colors (WorldMapControl.cpp:54–59). */
 const DEFAULT_NORMAL = new Color(0xf0, 0xf0, 0xf0, 0xff);

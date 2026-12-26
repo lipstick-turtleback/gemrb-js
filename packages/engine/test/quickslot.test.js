@@ -9,14 +9,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { GA } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { WeaponType } from "../src/core/CharAnimations.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { TargetMode } from "../src/core/GUI/GameControl.js";
-import { GFFlags } from "../src/core/globals.js";
 import { IE_INV_ITEM, Inventory } from "../src/core/Inventory.js";
 import { actionQWeaponPressed } from "../src/GUIScripts/ActionsWindow.js";
-import { GA } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import { getQuickWeapon, setEquippedQuickSlot } from "../src/plugins/GUIScript/GUIScript.js";
 

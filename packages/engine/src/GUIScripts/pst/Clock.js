@@ -8,12 +8,12 @@
 // (GUIScript.cpp:13232–13245), which is why this module wins for `pst` through
 // `GAME_SCRIPT_MODULES.pst` and the shared one stays the bg2/iwd2 dial.
 
-import { AnimationFlags } from "../../core/Animation.js";
+import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { setAnimation, setViewTooltip } from "../../plugins/GUIScript/GUIScript.js";
 
 /** Clock.py:11 `GemRB.GamePause(2, 0)` — Interface::GamePause's "unpause once" mode. */

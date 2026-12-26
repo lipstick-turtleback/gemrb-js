@@ -8,12 +8,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GAME_TOB, Game, RestChecks } from "@gemrb-js/engine/core/Game.js";
 import { Inventory, ieInventoryType } from "@gemrb-js/engine/core/Inventory.js";
-import { IE_ITEM_RECHARGE, ITMExtHeader, Item } from "@gemrb-js/engine/core/Item.js";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
-import { Point } from "@gemrb-js/engine/core/Region.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { runRestScripts } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
+import { IE_ITEM_RECHARGE, ITMExtHeader, Item } from "@gemrb-js/formats/core/Item.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /** Inventory.cpp:2070–2091 — one slot whose header declares `charges` and a recharge mask. */
 function makeInventory(slots, items) {

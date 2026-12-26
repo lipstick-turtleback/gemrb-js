@@ -14,13 +14,13 @@
 // truncated it (JRN30-1 fixed `hours`, round 36 the iwd2 seed).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ACT } from "../src/core/Scriptable/PCStatStruct.js";
 import { canUseActionButton } from "../src/GUIScripts/ActionsWindow.js";
 import { portraitStride, portraitsPerRow } from "../src/GUIScripts/GameCheck.js";
 import { getGameTime, initJournalWindow } from "../src/GUIScripts/GUIJRNL.js";
 import { tryAutoIdentification } from "../src/GUIScripts/InventoryCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const rules3ed = (flag) => flag === GFFlags.RULES_3ED;
 

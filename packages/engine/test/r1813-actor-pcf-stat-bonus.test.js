@@ -13,7 +13,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { Actor, pcf_stat_con, pcf_stat_dex, pcf_stat_wis } from "../src/core/Scriptable/Actor.js";
 import { Table } from "../src/core/Table.js";
 import { IE } from "../src/index.js";

@@ -7,14 +7,16 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { GFFlags } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE_SPL } from "@gemrb-js/formats/core/Spell.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	Actor,
 	applyDamageTable,
@@ -35,11 +37,9 @@ import {
 	vcMap,
 } from "../src/core/Scriptable/Actor.js";
 import { ModalFeat } from "../src/core/Scriptable/PCStatStruct.js";
-import { IE_SPL } from "../src/core/Spell.js";
 import { IE_IWD2_SPELL_WIZARD } from "../src/core/Spellbook.js";
 import { DAMAGE } from "../src/includes/damages.js";
 import { Feat } from "../src/includes/ie_feats.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { VOODOO_EXISTENCE_DELAY_DEFAULT } from "../src/includes/voodooconst.js";
 
 function captureLogs(fn) {

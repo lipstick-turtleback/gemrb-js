@@ -17,7 +17,7 @@ The house rules of the port. The map of 2026-11-12 with the state of each subsys
 | `Stream::Read/Seek`                 | `core/Streams/DataStream.js` (`read`/`seek`, scalar `readDword`/`readWord`)                                                                                                                                             |
 | `GlobalTimer` ticks                 | `game.gameTime` + `core/GlobalTimer.js` (`ticksPerSec: 15`, `:77`)                                                                                                                                                      |
 | `printf/Log`                        | `core/Logging/` `LogLevel` (DEBUG/COMBAT/MESSAGE/WARNING)                                                                                                                                                               |
-| GUI / Video / Audio calls           | host seams the services object carries (`displayStringCore`/`displayStringName` — `GSUtils.js:917` uses `boot.js:3388`; `dialogHandler`; `StoreSession`; `audio.playback.play`) — the engine never touches DOM (rule 5) |
+| GUI / Video / Audio calls           | host seams the services object carries (`displayStringCore`/`displayStringName` — `GSUtils.js:927` uses `boot.js:3411`; `dialogHandler`; `StoreSession`; `audio.playback.play`) — the engine never touches DOM (rule 5) |
 | `std::map/vector`                   | `Map` / array, same iteration order where it matters                                                                                                                                                                    |
 
 **Quirk law:** when GemRB has an odd branch (unsigned compare, off-by-one, a

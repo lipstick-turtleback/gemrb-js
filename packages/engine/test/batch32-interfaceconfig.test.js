@@ -171,7 +171,7 @@ test("LoadFromArgs -c loads CFG (InterfaceConfig.cpp:380–384)", () => {
 
 test("a bad GamePath is reported before the guess (InterfaceConfig.cpp:254–257, :270)", async () => {
 	const { addLogWriter, toggleLogging, setMainLogLevel, getMainLogLevel } = await import(
-		"../src/core/Logging/Logging.js"
+		"@gemrb-js/formats/core/Logging/Logging.js"
 	);
 	const lines = [];
 	toggleLogging(true);

@@ -7,9 +7,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { AF_ALIVE } from "../src/core/GameScript/ScriptFlags.js";
-import { GA, IE } from "../src/includes/ie_stats.js";
 import { Point, ScriptableType, TRIGGER, TriggerEntry } from "../src/index.js";
 
 const { ST_ACTOR, ST_DOOR } = ScriptableType;

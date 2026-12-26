@@ -21,14 +21,14 @@
 //                                    and drops the command (marked port addition,
 //                                    upstream always has a live Python runtime).
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { WindowAction, WindowFlags, WindowPosition } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Color } from "../core/RGBAColor.js";
 import { createView, replaceSubview, ViewType } from "./GUIClasses.js";
 
 /** GUIDefines.py:53/58 — WINDOW_TOP|WINDOW_HCENTER and IE_GUI_TEXTAREA_AUTOSCROLL. */

@@ -283,9 +283,9 @@ test("steal: pickpocket skill must beat the roll; success marks the item stolen,
 
 test("r1354 sell refusal: a full store refuses with the upstream 'Store is full.' log (GUIScript.cpp:7563–7567)", async () => {
 	const { addLogWriter, getMainLogLevel, setMainLogLevel, toggleLogging } = await import(
-		"../src/core/Logging/Logging.js"
+		"@gemrb-js/formats/core/Logging/Logging.js"
 	);
-	const { LogLevel } = await import("../src/core/Logging/Logger.js");
+	const { LogLevel } = await import("@gemrb-js/formats/core/Logging/Logger.js");
 	const t = make({ capacity: 1 }); // one stocked entry ⇒ real stock size 1 ⇒ Capacity <= size
 	t.slots.push({
 		ItemResRef: "SW1H01",
@@ -324,9 +324,9 @@ test("r1354 sell refusal: a full store refuses with the upstream 'Store is full.
 
 test("r1355 SellBetweenStores: copies move store→bag with per-copy capacity check and upstream log (GUIScript.cpp:7388–7411)", async () => {
 	const { addLogWriter, getMainLogLevel, setMainLogLevel, toggleLogging } = await import(
-		"../src/core/Logging/Logging.js"
+		"@gemrb-js/formats/core/Logging/Logging.js"
 	);
-	const { LogLevel } = await import("../src/core/Logging/Logger.js");
+	const { LogLevel } = await import("@gemrb-js/formats/core/Logging/Logger.js");
 	const t = make();
 	const src = t.sess.store.items[0]; // SW1H01, stock 2
 	src.PurchasedAmount = 2;

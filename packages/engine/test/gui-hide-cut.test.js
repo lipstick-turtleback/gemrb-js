@@ -8,6 +8,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp, setBits } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Control } from "../src/core/GUI/Control.js";
 import {
 	ControlScriptingRef,
@@ -20,14 +22,12 @@ import {
 } from "../src/core/GUI/GUIScriptInterface.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { BitOp, setBits } from "../src/core/globals.js";
 import {
 	ControlStatus,
 	consumeControlFlag,
 	toggleViewsEnabled,
 	toggleViewsVisible,
 } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 
 const frame = (w = 10, h = 10) => new Region(0, 0, w, h);
 

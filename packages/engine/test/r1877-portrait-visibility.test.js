@@ -7,10 +7,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 import { setSelectionChangeHandler } from "../src/GUIScripts/GUICommonWindows.js";
 import { bindPortraitWindow } from "../src/GUIScripts/PortraitWindow.js";
 

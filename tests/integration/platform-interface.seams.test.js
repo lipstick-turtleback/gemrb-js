@@ -24,11 +24,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { MemoryFilesystem } from "@gemrb-js/engine/core/Resources/memory-fs.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { createSDLVideo } from "@gemrb-js/host";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
-import { createPathFinderWorker } from "@gemrb-js/platform-node/pathfinder-worker";
+import { pathFinderWorkerFactory as nodeWorkerFactory } from "@gemrb-js/platform-node/pathfinder-worker";
 import { webCompression } from "@gemrb-js/platform-web/compression";
 import { pathFinderWorkerFactory } from "@gemrb-js/platform-web/pathfinder-worker";
 import { createTimeService } from "@gemrb-js/platform-web/time";
@@ -67,7 +67,7 @@ test("the web and node adapters export the factories the page sends hosts to", (
 	assert.equal(typeof createSDLInput, "function");
 	assert.equal(typeof createGamepadPump, "function");
 	assert.equal(typeof pathFinderWorkerFactory, "function");
-	assert.equal(typeof createPathFinderWorker, "function");
+	assert.equal(typeof nodeWorkerFactory, "function");
 	const time = createTimeService({ now: () => 0 });
 	assert.equal(typeof time.now, "function");
 	assert.equal(typeof time.schedule, "function");

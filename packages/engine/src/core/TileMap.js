@@ -9,13 +9,13 @@
 
 // TileMap.cpp entity registries and InfoPoint lookup. Tile overlays are separate.
 
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { resRefEquals, variableEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Size } from "@gemrb-js/formats/core/Region.js";
+import { roll } from "@gemrb-js/formats/core/RNG.js";
 import { ScriptableType, squaredDistance } from "./Core.js";
-import { GFFlags } from "./globals.js";
-import { resRefEquals, variableEquals } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
-import { Size } from "./Region.js";
-import { roll } from "./RNG.js";
 import { IE_CONTAINER_PILE } from "./Scriptable/Container.js";
 import { Door } from "./Scriptable/Door.js";
 import { InfoPoint } from "./Scriptable/InfoPoint.js";

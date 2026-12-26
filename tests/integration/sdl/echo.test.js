@@ -4,10 +4,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Table } from "@gemrb-js/engine";
-import { AudioPlaybackConfig } from "@gemrb-js/engine/core/Audio/PlaybackConfig.js";
 import { MapReverb } from "@gemrb-js/engine/core/MapReverb.js";
 import { Reverb } from "@gemrb-js/engine/plugins/SDLAudio/Reverb.js";
 import { SDLAudioBackend } from "@gemrb-js/engine/plugins/SDLAudio/SDLAudio.js";
+import { AudioPlaybackConfig } from "@gemrb-js/formats/core/Audio/PlaybackConfig.js";
 import { createSDL } from "@gemrb-js/sdl";
 
 const RATE = 44100;

@@ -16,8 +16,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { OggReader } from "@gemrb-js/engine/plugins/OGGReader/OGGReader.js";
-import { OggVorbisFile, ov_clear, ov_read } from "@gemrb-js/engine/plugins/OGGReader/vorbisfile.js";
+import { OggReader } from "@gemrb-js/formats/plugins/OGGReader/OGGReader.js";
+import {
+	OggVorbisFile,
+	ov_clear,
+	ov_read,
+} from "@gemrb-js/formats/plugins/OGGReader/vorbisfile.js";
 
 /** A decoder whose current packet is already decoded: `frames` frames, `ch` channels. */
 function packetOf(frames, ch, fill) {

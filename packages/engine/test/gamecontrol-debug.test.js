@@ -5,9 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { addLogWriter, toggleLogging } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
 import { ActorDump, GameControl } from "../src/core/GUI/GameControl.js";
-import { addLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
-import { Point, SearchmapPoint } from "../src/core/Region.js";
 import { TileProperty } from "../src/core/TileProps.js";
 
 test("DebugPaint: samples and paints at the searchmap tile, picking the shown map", () => {

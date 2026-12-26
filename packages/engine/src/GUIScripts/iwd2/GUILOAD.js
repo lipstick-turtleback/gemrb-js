@@ -17,12 +17,12 @@
 // quick save is `GetSaveID() == 1`, except in the expansions where it is the *second*
 // entry (`:127`).
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { ModalShadow, WindowFlags } from "../../core/GUI/Window.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
 import { portraitsPerRow } from "../GameCheck.js";
 import { setSize } from "../GUIClasses.js";

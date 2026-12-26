@@ -5,9 +5,9 @@
 // JUST_EXPIRED tombstone (`core/Item.cpp:45–108`, `EffectQueue.cpp:251–257,1396–1408`).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, FX_DURATION, FX_TARGET } from "@gemrb-js/engine/core/Effect.js";
 import { EffectQueue, isEquipped } from "@gemrb-js/engine/core/EffectQueue.js";
-import { Item } from "@gemrb-js/engine/core/Item.js";
+import { Effect, FX_DURATION, FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
+import { Item } from "@gemrb-js/formats/core/Item.js";
 
 const fx = (opcode, timing, target = FX_TARGET.UNKNOWN, extra = {}) =>
 	Object.assign(new Effect(), { Opcode: opcode, TimingMode: timing, Target: target, ...extra });

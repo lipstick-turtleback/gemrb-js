@@ -5,9 +5,9 @@
 // GemRB port: plugins/GUIScript/GUIScript.cpp:12089–12179 (GemRB.GetCombatDetails) — the
 // record/inventory weapon, AC and to-hit report.
 
-import { IE } from "../includes/ie_stats.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /**
  * @param {object} actor

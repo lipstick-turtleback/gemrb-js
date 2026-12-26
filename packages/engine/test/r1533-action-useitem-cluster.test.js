@@ -7,15 +7,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE_ITEM } from "@gemrb-js/formats/core/Item.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { resolveItemName } from "../src/core/GameScript/GSUtils.js";
 import { AUTOPAUSE } from "../src/core/Interface.js";
 import { IE_INV_ITEM } from "../src/core/Inventory.js";
-import { IE_ITEM } from "../src/core/Item.js";
 import { IF, TRIGGER } from "../src/core/Scriptable/Scriptable.js";
-import { GA, IE } from "../src/includes/ie_stats.js";
-import { SClassID } from "../src/includes/SClassID.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import { GameData, Point, ScriptableType } from "../src/index.js";
 

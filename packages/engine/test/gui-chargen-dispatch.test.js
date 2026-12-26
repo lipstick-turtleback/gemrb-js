@@ -19,6 +19,11 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { getInstance } from "@gemrb-js/formats/core/RNG.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
@@ -26,7 +31,6 @@ import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY, GEM_MB, GEM_MOD } from "../src/core/GUI/EventMgr.js";
 import { getGuiDictionary, getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
-import { GFFlags } from "../src/core/globals.js";
 import {
 	getNextScript,
 	getQuitFlag,
@@ -35,14 +39,10 @@ import {
 	setNextScript,
 	setQuitFlag,
 } from "../src/core/Interface.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { getInstance } from "../src/core/RNG.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 import { CREVersion } from "../src/core/versions.js";
 import { getCharGenWindow, resetCharGenCommon } from "../src/GUIScripts/CharGenCommon.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { calcLimits, rollAbilityScores } from "../src/GUIScripts/GUICG4.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { importCharacter, putCharacter } from "../src/plugins/CREImporter/CREImporter.js";
 import { GTV, tableGetValue } from "../src/plugins/GUIScript/GUIScript.js";
 

@@ -9,13 +9,55 @@
 
 // Map.cpp area script pass and actor/scriptable registries.
 
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { BitOp, GFFlags, WB } from "@gemrb-js/formats/core/globals.js";
+import {
+	ieStrRef,
+	isStar,
+	RESREF_SIZE,
+	resRefEquals,
+	variableEquals,
+} from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { error as fatalError, log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Orient } from "@gemrb-js/formats/core/Orientation.js";
+import {
+	Point,
+	Region,
+	SEARCHMAP_TILE_HEIGHT,
+	SEARCHMAP_TILE_WIDTH,
+	SearchmapPoint,
+	Size,
+} from "@gemrb-js/formats/core/Region.js";
+import {
+	Color,
+	ColorBlack,
+	ColorBlue,
+	ColorBlueDark,
+	ColorGray,
+	ColorGreen,
+	ColorGreenDark,
+	ColorMagenta,
+	ColorOrange,
+	ColorRed,
+	ColorViolet,
+	ColorWhite,
+	ColorYellow,
+} from "@gemrb-js/formats/core/RGBAColor.js";
+import { roll as coreRoll, RAND } from "@gemrb-js/formats/core/RNG.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { WMPDirection } from "@gemrb-js/formats/core/WorldMap.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import {
+	buildPolygonTable,
+	readWallGroups,
+} from "@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js";
 import { IE_CURSOR } from "../includes/ie_cursors.js";
-import { GA, IE } from "../includes/ie_stats.js";
 import { HCStrings } from "../includes/strrefs.js";
 import { AREA_TYPE } from "./../plugins/AREImporter/AREFormat.js";
-import { buildPolygonTable, readWallGroups } from "./../plugins/WEDImporter/WEDImporter.js";
 import { AreaAnimation, AreaAnimationFlags } from "./AreaAnimation.js";
-import { AudioPreset, SFXChannel } from "./Audio/AudioSettings.js";
 import { Bitmap } from "./Bitmap.js";
 import {
 	distance,
@@ -27,14 +69,12 @@ import {
 	withinRange,
 } from "./Core.js";
 import { FT, GUIColors } from "./DisplayMessage.js";
-import { FX_DURATION } from "./Effect.js";
 import { CELL_SIZE, FogMapData, FogPoint } from "./FogRenderer.js";
 import { RestChecks, SELECT_QUIET } from "./Game.js";
 import { MAX_VISIBILITY } from "./GameData.js";
 import { GroupType, getGroup } from "./GameScript/GSUtils.js";
 import { AF_CHASE } from "./GameScript/ScriptFlags.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "./GUI/GameControlDefs.js";
-import { BitOp, GFFlags, WB } from "./globals.js";
 import { IniSpawn } from "./IniSpawn.js";
 import {
 	AUTOPAUSE,
@@ -44,10 +84,6 @@ import {
 	inCutSceneMode as interfaceInCutSceneMode,
 } from "./Interface.js";
 import { ASI, IE_INV_ITEM } from "./Inventory.js";
-import { ieStrRef, isStar, RESREF_SIZE, resRefEquals, variableEquals } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { error as fatalError, log } from "./Logging/Logging.js";
-import { Orient } from "./Orientation.js";
 import { P_EMPTY, P_FADE, P_GROW, Particles, SP_PATH, SP_SPAWN, SP_TYPE } from "./Particles.js";
 import {
 	adjustPosition,
@@ -67,31 +103,7 @@ import {
 import { FindPathRequest, FindPathRequestType } from "./PathFinderRequest.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { calculateRequestedPath } from "./PathFinderWorker.js";
-import {
-	Point,
-	Region,
-	SEARCHMAP_TILE_HEIGHT,
-	SEARCHMAP_TILE_WIDTH,
-	SearchmapPoint,
-	Size,
-} from "./Region.js";
-import {
-	Color,
-	ColorBlack,
-	ColorBlue,
-	ColorBlueDark,
-	ColorGray,
-	ColorGreen,
-	ColorGreenDark,
-	ColorMagenta,
-	ColorOrange,
-	ColorRed,
-	ColorViolet,
-	ColorWhite,
-	ColorYellow,
-} from "./RGBAColor.js";
-import { roll as coreRoll, RAND } from "./RNG.js";
-import { DNJ } from "./Scriptable/Actor.js"; // runtime-only use (cycle-safe) // Game.h:100; runtime-only use (cycle-safe, like Interface.js:33)
+import { DNJ } from "./Scriptable/Actor.js"; // runtime-only use (cycle-safe) // Game.h:100; runtime-only use (cycle-safe, like Interface.js:90)
 import { Container, IE_CONTAINER_PILE } from "./Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_OPEN, DOOR_SECRET } from "./Scriptable/Door.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";
@@ -106,13 +118,10 @@ import {
 } from "./Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "./Searchmap.js";
 import { SPF, Spawn } from "./Spawn.js";
-import { BlitFlags } from "./Sprite2D.js";
-import { STRING_FLAGS } from "./StringMgr.js";
 import { TileProperty } from "./TileProps.js";
 import { TraversabilityCache } from "./TraversabilityCache.js";
 import { BufferFormat, VideoDriver } from "./Video/Video.js";
 import { AREVersion } from "./versions.js";
-import { WMPDirection } from "./WorldMap.js";
 
 // ieVariable comparison (ie_types.h:103): no case, 32 characters
 const sameName = variableEquals;

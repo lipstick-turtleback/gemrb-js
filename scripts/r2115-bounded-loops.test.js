@@ -20,15 +20,11 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import test from "node:test";
+import { PORT_ROOTS } from "./port-roots.mjs";
 
 const ROOT = new URL("../", import.meta.url);
 
-const ROOTS = [
-	"packages/engine/src",
-	"apps/game",
-	"packages/platform-node",
-	"packages/platform-web",
-];
+const ROOTS = [...PORT_ROOTS, "apps/game", "packages/platform-node", "packages/platform-web"];
 
 /** The unconditional-loop openers whose block body is matched below. */
 const OPENER = /\bwhile\s*\(\s*(?:true|1)\s*\)\s*\{|\bfor\s*\(\s*;\s*;\s*\)\s*\{/g;

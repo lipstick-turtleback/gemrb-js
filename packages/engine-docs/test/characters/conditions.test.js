@@ -6,15 +6,15 @@
 // stat, a spell state or a return code that the port must produce.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, FX_DURATION } from "@gemrb-js/engine/core/Effect.js";
 import { EffectQueue, FX_RESULT, matchIds } from "@gemrb-js/engine/core/EffectQueue.js";
 import { OpcodeRegistry } from "@gemrb-js/engine/core/OpcodeRegistry.js";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { OpcodeParams } from "@gemrb-js/engine/includes/opcode_params.js";
 import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
-import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
+import { Effect, FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 
 const fxOf = (fields) => Object.assign(new Effect(), fields);
 const IDS = parseIds(UNHARDCODED_BG2EE["effects.ids"], "effects.ids");

@@ -6,9 +6,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
+import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { CREVersion } from "../src/core/versions.js";
 import {
 	creVersionFromSignature,

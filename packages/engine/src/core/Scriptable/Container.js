@@ -9,17 +9,17 @@
 
 // Container.cpp / Container.h — ground piles and locked containers.
 
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { FT } from "../DisplayMessage.js";
 import { TargetMode } from "../GUI/GameControlDefs.js";
-import { GFFlags } from "../globals.js";
 import { ASI, Inventory, ieInventoryType } from "../Inventory.js";
-import { ieStrRef } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Point, Region } from "../Region.js";
-import { Color } from "../RGBAColor.js";
 import { VideoDriver } from "../Video/Video.js";
 import { Highlightable } from "./Highlightable.js";
 import { MAX_GROUND_ICON_DRAWN } from "./Scriptable.js";
@@ -33,7 +33,7 @@ export const IE_CONTAINER_PILE = 4;
 export class Container extends Highlightable {
 	/** Container (Container.cpp:23–27, Container.h:22–25) — verified, unit-tested (batch65-container.test.js). */
 	constructor(services = {}) {
-		super(5, services); // ST_CONTAINER (Core.js:42)
+		super(5, services); // ST_CONTAINER (Core.js:45)
 		this.toOpen = new Point(0, 0); // Container.h:52 — Point's default ctor (Region.h:31)
 		this.containerType = 0;
 		this.Flags = 0;

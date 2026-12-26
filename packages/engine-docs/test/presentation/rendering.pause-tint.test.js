@@ -17,10 +17,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 
 const VIEW = new Region(0, 0, 640, 480);
 const fog = { drawFog() {} };

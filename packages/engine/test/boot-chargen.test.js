@@ -6,6 +6,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE_SPL } from "@gemrb-js/formats/core/Spell.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import {
@@ -24,10 +26,8 @@ import {
 	storeAbilityRoll,
 } from "../src/core/CharGen.js";
 import { Actor, Verbal } from "../src/core/Scriptable/Actor.js";
-import { IE_SPL } from "../src/core/Spell.js";
 import { IE_SPELL_TYPE_INNATE } from "../src/core/Spellbook.js";
 import { Table } from "../src/core/Table.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 const ENABLED = process.env.GRB_TEST_DATA === "1";

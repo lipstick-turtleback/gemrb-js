@@ -10,20 +10,20 @@
 //   W10-PLG-13b AddZZFeatures: the IWD1 `ZZ*` weapon bonuses (ITMImporter.cpp:97–130,236–259)
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Ambient } from "../src/core/Audio/Ambient.js";
-import { Effect } from "../src/core/Effect.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { Effect } from "@gemrb-js/formats/core/Effect.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { seedInstance } from "../src/core/RNG.js";
-import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
-import { TLKImporter } from "../src/plugins/TLKImporter/TLKImporter.js";
-import { TlkOverride } from "../src/plugins/TLKImporter/TlkOverride.js";
-import { RawPcmReader, WavPcmReader } from "../src/plugins/WAVReader/WAVReader.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { seedInstance } from "@gemrb-js/formats/core/RNG.js";
+import { importItem } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
+import { TLKImporter } from "@gemrb-js/formats/plugins/TLKImporter/TLKImporter.js";
+import { TlkOverride } from "@gemrb-js/formats/plugins/TLKImporter/TlkOverride.js";
+import { RawPcmReader, WavPcmReader } from "@gemrb-js/formats/plugins/WAVReader/WAVReader.js";
+import { Ambient } from "../src/core/Audio/Ambient.js";
 
 /** Collect log lines while `fn` runs. */
 function captureLogs(fn) {

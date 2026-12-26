@@ -4,7 +4,7 @@
 // node scripts/soak-spells.mjs [prefix=all|SPWI,SPPR] [ticks=25] [gameRoot]
 
 import { bootEngine, composeAreaView, IE, Point, parseChitinKey } from "@gemrb-js/engine";
-import { resolveSpellNumber } from "@gemrb-js/engine/core/Spell.js";
+import { resolveSpellNumber } from "@gemrb-js/formats/core/Spell.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";

@@ -5,14 +5,14 @@
 //   -1   → feat 255 → out of range (Feat::count = 96), a silent no-op;
 //   -200 → feat 56  → word 1, bit 24 — a real feat, not a no-op and not a clamp.
 // A clamp or a signed comparison turns -200 into "no such feat", which is the bug FEAT-1
-// fixed for get/set/setFeatValue; FEAT-2 later did the same for HasFeat (`Actor.js:7619`),
+// fixed for get/set/setFeatValue; FEAT-2 later did the same for HasFeat (`Actor.js:7623`),
 // so all four accessors now narrow before the range check.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BitOp } from "@gemrb-js/engine/core/globals.js";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { Feat } from "@gemrb-js/engine/includes/ie_feats.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 function fixture() {
 	const actor = {

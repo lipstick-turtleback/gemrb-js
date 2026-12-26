@@ -8,8 +8,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
 import { GUIColors } from "../src/core/DisplayMessage.js";
-import { FX_DURATION } from "../src/core/Effect.js";
 import { EffectQueue, FX_RESULT } from "../src/core/EffectQueue.js";
 import { getDictionary, getTokenDictionary, resetDictionaries } from "../src/core/Interface.js";
 import { HCStrings } from "../src/includes/strrefs.js";

@@ -1,22 +1,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/bg2/GUIINV.py — the BG2 inventory window (GUIINV pack, window 2).
 
-import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
-import { ControlAction } from "../core/GUI/Control.js";
-import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import {
 	IE_FONT_ALIGN_BOTTOM,
 	IE_FONT_ALIGN_LEFT,
 	IE_FONT_ALIGN_RIGHT,
 	IE_FONT_ALIGN_TOP,
 	IE_FONT_SINGLE_LINE,
-} from "../core/GUI/TextSystem/Font.js";
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ControlAction } from "../core/GUI/Control.js";
+import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { WindowAction } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { GA, IE } from "../includes/ie_stats.js";
-import { SClassID } from "../includes/SClassID.js";
 import {
 	gameGetPartyGold,
 	getContainer,

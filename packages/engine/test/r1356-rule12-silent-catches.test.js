@@ -10,18 +10,19 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GEM_ERROR } from "../src/core/errors.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { GEM_ERROR } from "@gemrb-js/formats/core/errors.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { setZLibCodec, ZLibManager } from "@gemrb-js/formats/plugins/ZLibManager/ZLibManager.js";
 import { PF } from "../src/core/PathFinder.js";
 import { FindPathRequest } from "../src/core/PathFinderRequest.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import {
 	Actor,
 	AreaMap,
@@ -32,7 +33,6 @@ import {
 	FindPathRequestPriority as Priority,
 } from "../src/index.js";
 import { PROImporter } from "../src/plugins/PROImporter/PROImporter.js";
-import { setZLibCodec, ZLibManager } from "../src/plugins/ZLibManager/ZLibManager.js";
 import { makeTileProps } from "./helpers/tileprops.js";
 
 function capture(fn) {

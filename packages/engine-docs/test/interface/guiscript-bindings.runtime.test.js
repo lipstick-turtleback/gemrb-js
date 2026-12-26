@@ -2,28 +2,27 @@
 // Pins packages/engine-docs/mechanics/interface/guiscript-bindings.md § "What the port's table holds":
 // the *runtime* half of the binding table, as distinct from the name set its sibling test
 // compares. `installPythonBindings` is one pass over `PY_BINDINGS` at install time
-// (GUIScript.js:4829–4836) and it decides the call shape per entry — a function entry is
+// (GUIScript.js:4833–4840) and it decides the call shape per entry — a function entry is
 // called with the facade first (the port's `(gs, …)` convention), a string entry is resolved
-// by `callAlias` at *call* time (GUIScript.js:4796–4809), which is what lets a seam appear on
+// by `callAlias` at *call* time (GUIScript.js:4800–4813), which is what lets a seam appear on
 // the facade after the install. A missing seam is logged, never a silent no-op: upstream
 // `Log(ERROR, "GUIScript", "Missing function: {} from {}", …)` (GUIScript.cpp:13420–13424) and
 // the port's `"<name>: the facade has no '<seam>' seam; the call does nothing"`.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-
-import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
+import {
+	installPythonBindings,
+	PY_BINDINGS,
+} from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "@gemrb-js/engine/core/Logging/Logging.js";
-import {
-	installPythonBindings,
-	PY_BINDINGS,
-} from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 
 /**
  * Collect the engine's own log lines while `fn` runs. The main gate is `msg.level >= LL`

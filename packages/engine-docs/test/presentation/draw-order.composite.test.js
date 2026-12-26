@@ -20,19 +20,19 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Animation } from "@gemrb-js/engine/core/Animation.js";
 import { AreaAnimation, AreaAnimationFlags } from "@gemrb-js/engine/core/AreaAnimation.js";
 import { FogRenderer } from "@gemrb-js/engine/core/FogRenderer.js";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
-import { Sprite2D } from "@gemrb-js/engine/core/Sprite2D.js";
-import { Tile } from "@gemrb-js/engine/core/Tile.js";
 import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
 import { TileOverlay } from "@gemrb-js/engine/core/TileOverlay.js";
-import { PixelFormat } from "@gemrb-js/engine/core/Video/Pixels.js";
 import { BufferFormat } from "@gemrb-js/engine/core/Video/Video.js";
 import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
+import { Animation } from "@gemrb-js/formats/core/Animation.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { Tile } from "@gemrb-js/formats/core/Tile.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { createSDL } from "@gemrb-js/sdl";
 
 const W = 128;

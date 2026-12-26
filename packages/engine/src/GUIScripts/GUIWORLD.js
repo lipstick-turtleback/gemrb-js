@@ -7,16 +7,16 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { ButtonFlags } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { PY_NONE_AS_INT } from "../core/GUI/GUIScriptInterface.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Point } from "../core/Region.js";
 import { setGameGUIHidden } from "./CommonWindow.js";
 import { closeContainerWindow } from "./Container.js";
 import { isGemRBDemo, isIWD1 } from "./GameCheck.js";

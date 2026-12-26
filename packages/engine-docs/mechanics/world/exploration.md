@@ -167,7 +167,7 @@ checks that mobile, living party members are in the area and within
 `MAX_TRAVELING_DISTANCE` 400 pixels of the actor at the exit
 (`core/Scriptable/Scriptable.h:30`, tested at `core/Game.cpp:1308`). The port stages the destination view and
 then moves the same live actors through `AreaMap.moveToNewArea`
-(`core/Map.js:1204`) and `Map.addActor` (`:1272`), preserving inventory and
+(`core/Map.js:1213`) and `Map.addActor` (`:1272`), preserving inventory and
 campaign state. The keyed Jail Portal uses scripted slot-specific coordinates
 through `LeaveAreaLUA`. `core/Map.cpp:258–397`,
 `core/Scriptable/InfoPoint.cpp:62–87`, `core/Game.cpp:1282–1317`,
@@ -190,7 +190,7 @@ BG2:EE's `WORLDMAP.WMP` has 32 areas and 1,315 links, the classic demo's has
 synthetic map data. `core/WorldMap.cpp:248–315,361–395`,
 `plugins/GUIScript/GUIScript.cpp:2849–2919`.
 [The WMP records, reveal bits and travel law have their own page](worldmap.md) ·
-[WMP reader](../../../engine/src/plugins/WMPImporter/WMPImporter.js) ·
+[WMP reader](../../../formats/src/plugins/WMPImporter/WMPImporter.js) ·
 [World-map host integration](../../../../docs/engine/archive/decisions/through-round-373.md#2026-11-11--round-133-overland-world-map-window-on-the-wmp-codec)
 
 ## Area encounters and rest

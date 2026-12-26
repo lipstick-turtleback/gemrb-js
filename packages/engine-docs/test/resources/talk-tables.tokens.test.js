@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Table } from "@gemrb-js/engine/core/Table.js";
-import { TLKImporter } from "@gemrb-js/engine/plugins/TLKImporter/TLKImporter.js";
+import { TLKImporter } from "@gemrb-js/formats/plugins/TLKImporter/TLKImporter.js";
 
 const actor = (name, stats = {}) => ({
 	getName: () => name,

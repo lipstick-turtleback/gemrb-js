@@ -20,16 +20,16 @@
 // isBG2OrEE. Strings are resolved through getString; the sound/speech flags 14
 // upstream passes are a host concern (sounds are skipped per the boot plan).
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color, ColorRed } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Color, ColorRed } from "../core/RGBAColor.js";
 import {
 	spriteFromPy,
 	textAreaSetChapterText,

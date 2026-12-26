@@ -3,9 +3,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Control, ControlAction } from "../src/core/GUI/Control.js";
 import { Window, WindowAction } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 
 test("Control::PerformAction keeps the responder stack for the handler (:57–64)", () => {
 	const win = new Window(new Region(0, 0, 100, 50));

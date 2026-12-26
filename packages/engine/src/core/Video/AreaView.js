@@ -12,22 +12,22 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: core/TileOverlay.cpp (Draw) — the area floor/overlay composition below.
 
-import { AREA_TYPE, parseAre, parseAreEntities } from "../../plugins/AREImporter/AREFormat.js";
-import { decodeBmp } from "../../plugins/BMPImporter/BMPImporter.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LOG_LEVEL, mainLogger } from "@gemrb-js/formats/core/Logging/MainLogger.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "@gemrb-js/formats/core/Region.js";
+import { TYPE_BY_EXT } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { decodeBmp } from "@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js";
 import {
 	parseWed,
 	readDoor,
 	readTileCell,
 	readTileIndices,
 	TILE_SIZE,
-} from "../../plugins/WEDImporter/WEDImporter.js";
-import { GFFlags } from "../globals.js";
-import { LOG_LEVEL, mainLogger } from "../Logging/MainLogger.js";
-import { Palette } from "../Palette.js";
-import { SEARCHMAP_TILE_HEIGHT, SEARCHMAP_TILE_WIDTH } from "../Region.js";
-import { TYPE_BY_EXT } from "../Resources/resource-types.js";
+} from "@gemrb-js/formats/plugins/WEDImporter/WEDImporter.js";
+import { AREA_TYPE, parseAre, parseAreEntities } from "../../plugins/AREImporter/AREFormat.js";
 import { createTilesetLoader } from "../Resources/tilesets.js";
-import { Color } from "../RGBAColor.js";
 import { parseSearchmap, readPathFinderCosts } from "../Searchmap.js";
 import { RgbaSurface } from "./RgbaSurface.js";
 
@@ -81,7 +81,7 @@ export function overlayCellBlend(layeredWater, cell, indices) {
  * @param {object} options
  * @param {import("../resources/scheduler.js").ResourceScheduler} options.scheduler
  * @param {string} options.name area resref (e.g. "AR0100")
- * @param {ReturnType<typeof import("../Logging/MainLogger.js").createLogger>} [options.logger]
+ * @param {ReturnType<typeof import("@gemrb-js/formats/core/Logging/MainLogger.js").createLogger>} [options.logger]
  * @param {(flag: number) => boolean} [options.hasFeature] gemrb.ini feature table; it selects the
  *   ARE info points' INFOPOINT_DIALOGS tail (AREImporter.cpp:607–612)
  * @returns {Promise<AreaView>}

@@ -12,19 +12,19 @@ import {
 import { getScriptingView } from "@gemrb-js/engine/core/GUI/GUIScriptInterface.js";
 import { getCurrentContainer, getUseContainer } from "@gemrb-js/engine/core/Interface.js";
 import { SLOT } from "@gemrb-js/engine/core/Inventory.js";
-import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
-import { log as Log } from "@gemrb-js/engine/core/Logging/Logging.js";
-import { Point } from "@gemrb-js/engine/core/Region.js";
 import { setActionLevel } from "@gemrb-js/engine/GUIScripts/ActionsWindow.js";
 import { getStoreSession } from "@gemrb-js/engine/GUIScripts/GUISTORE.js";
 import { DeathWindowEnd, GetContinueWindow } from "@gemrb-js/engine/GUIScripts/GUIWORLD.js";
 import { openReformPartyWindow } from "@gemrb-js/engine/GUIScripts/PartyReform.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import {
 	consolidateLoot,
 	getSlotItem,
 	getSlotType,
 } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 	const { engine, video, screenBuffer } = harness;
 	const game = engine.game;

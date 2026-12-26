@@ -6,11 +6,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GameData } from "@gemrb-js/engine/core/GameData.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
 import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/index.js";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
-import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 

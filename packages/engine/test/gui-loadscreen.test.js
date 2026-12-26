@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
@@ -13,7 +14,6 @@ import { Progressbar } from "../src/core/GUI/Progressbar.js";
 import { View } from "../src/core/GUI/View.js";
 import { WindowAction } from "../src/core/GUI/Window.js";
 import { setTimerClock, updateTimers } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { EndLoadScreen, StartLoadScreen } from "../src/GUIScripts/LoadScreen.js";
 

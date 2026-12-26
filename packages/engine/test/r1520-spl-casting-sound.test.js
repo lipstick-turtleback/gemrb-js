@@ -10,10 +10,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { importSpell } from "@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { SFXChannel } from "../src/core/Audio/AudioSettings.js";
 import { GFFlags, IE } from "../src/index.js";
-import { importSpell } from "../src/plugins/SPLImporter/SPLImporter.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 // The install path contains spaces and an apostrophe, so decode the file URL by hand.
@@ -106,9 +106,9 @@ test("r1520: a BG2:EE spell casts with the enhanced sound and the hacked icon", 
 }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { createGameSources } = await import("../src/core/Resources/game-sources.js");
-	const { TYPE_BY_EXT } = await import("../src/core/Resources/resource-types.js");
-	const { parse2da } = await import("../src/plugins/2DAImporter/2DAImporter.js");
-	const { parseSpl } = await import("../src/plugins/SPLImporter/SPLImporter.js");
+	const { TYPE_BY_EXT } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
+	const { parse2da } = await import("@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js");
+	const { parseSpl } = await import("@gemrb-js/formats/plugins/SPLImporter/SPLImporter.js");
 
 	const { scheduler } = await createGameSources(new NodeFilesystem(GAME), { gamePath: GAME });
 	const cgtable = parse2da(

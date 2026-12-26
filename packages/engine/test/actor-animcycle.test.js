@@ -4,9 +4,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Actor, CFGCache } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const mk = (row) => ({
 	services: { getAvatarsCount: () => 3, getAvatarStruct: (r) => ({ AnimID: 100 + r }) },

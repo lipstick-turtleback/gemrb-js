@@ -5,10 +5,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
 import { IE_INV_ITEM, SLOT_EFFECT } from "../src/core/Inventory.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const handlers = Object.fromEntries(statTriggerLinks.map(([name, fn]) => [name, fn]));
 

@@ -9,11 +9,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { SPL_FLAGS } from "@gemrb-js/formats/core/Spell.js";
 import { spellPointCore } from "../src/core/GameScript/GSUtils.js";
 import { SC } from "../src/core/GameScript/ScriptFlags.js";
 import { Modal } from "../src/core/Scriptable/Actor.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
-import { SPL_FLAGS } from "../src/core/Spell.js";
 import { IE_ANI, Point, ScriptableType } from "../src/index.js";
 
 const ST = ScriptableType.ST_ACTOR;

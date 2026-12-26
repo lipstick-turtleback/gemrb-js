@@ -12,9 +12,9 @@
 // every GUI module is imported once), so it is built by an explicit `loadFileDict(gamePath)`
 // the detector calls, and reset by tests. Marked deviation: decisions.md, r2004.
 
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { listDirectory, pathJoin } from "../core/System/VFS.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { listDirectory, pathJoin } from "@gemrb-js/formats/core/System/VFS.js";
 
 /** AutodetectCommon.py:9 — the upper-cased file names of GamePath and GamePath/data. */
 let fdict = null;

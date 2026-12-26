@@ -15,7 +15,7 @@ import {
 	AF_SCR_INSTANT,
 	TF_NEGATE,
 } from "@gemrb-js/engine/core/GameScript/ScriptFlags.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 
 const scripted = (actionID) => ({
 	actionID,

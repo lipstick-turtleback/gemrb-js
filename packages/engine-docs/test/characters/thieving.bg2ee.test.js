@@ -5,7 +5,7 @@
 // tables' own row count is part of the arithmetic and is pinned here too.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parse2da } from "@gemrb-js/engine/plugins/2DAImporter/2DAImporter.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 test("stock BG2:EE strength tables give a human at most +45 to bend bars", {

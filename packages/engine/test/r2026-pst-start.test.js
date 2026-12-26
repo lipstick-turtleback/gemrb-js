@@ -7,15 +7,18 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import {
+	IE_FONT_ALIGN_CENTER,
+	IE_FONT_SINGLE_LINE,
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { Label, LabelFlags } from "../src/core/GUI/Label.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { IE_FONT_ALIGN_CENTER, IE_FONT_SINGLE_LINE } from "../src/core/GUI/TextSystem/Font.js";
 import { ModalShadow, Window } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 import { createWindowLabel } from "../src/GUIScripts/GUIClasses.js";
 import * as PstStart from "../src/GUIScripts/pst/Start.js";
 import * as SharedStart from "../src/GUIScripts/Start.js";
@@ -197,7 +200,7 @@ test("CreateLabel resolves a fonts.2da resref itself (GUIScript.cpp:2008–2019)
 	assert.equal(label3.font, null);
 });
 
-test("addVersionLabel passes the REALMS resref, not a facade thunk (Start2.js:19–31)", () => {
+test("addVersionLabel passes the REALMS resref, not a facade thunk (Start2.js:22–34)", () => {
 	const manager = fakeManager();
 	const window = new Window(new Region(0, 0, 640, 480), manager);
 	// the facade publishes no getFont at all, which is why the old thunk always yielded null

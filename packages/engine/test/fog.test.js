@@ -2,11 +2,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ColorCyan, ColorGreen, ColorRed } from "@gemrb-js/formats/core/RGBAColor.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { AvatarStruct, CharAnimations } from "../src/core/CharAnimations.js";
 import { FogPoint } from "../src/core/FogRenderer.js";
 import { GameData } from "../src/core/GameData.js";
-import { ColorCyan, ColorGreen, ColorRed } from "../src/core/RGBAColor.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import {
 	Actor,
@@ -22,7 +23,6 @@ import {
 	TileMap,
 } from "../src/index.js";
 import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 import { makeTileProps } from "./helpers/tileprops.js";
 
 const tile = (x, y) => new SearchmapPoint(x, y);

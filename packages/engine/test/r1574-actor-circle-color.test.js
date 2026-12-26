@@ -12,8 +12,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { getDictionary, setPaletteRows } from "../src/core/Interface.js";
-import { Color } from "../src/core/RGBAColor.js";
 import { Actor, IE } from "../src/index.js";
 
 const EA = {

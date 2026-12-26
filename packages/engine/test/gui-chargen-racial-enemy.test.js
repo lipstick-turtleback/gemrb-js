@@ -10,6 +10,8 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
@@ -22,10 +24,8 @@ import {
 } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
-import { Region } from "../src/core/Region.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("GUICG15 uses the class's table and disables blank and unused rows", (t) => {
 	const priorDictionary = getGuiDictionary();

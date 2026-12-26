@@ -23,8 +23,8 @@
 //    has no input length either, so reading past the end again becomes a logged
 //    refusal instead of `undefined` arithmetic (rule 12).
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { GST_OWNER } from "./gstmvedemux.js";
 
 /** delta_table[256] (mveaudiodec.cpp:7–35) — the adaptive step sizes, verbatim. */

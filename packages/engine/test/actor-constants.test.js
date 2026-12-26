@@ -4,10 +4,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { bg2TimeStruct } from "../src/core/Core.js";
 import { AreaMap } from "../src/core/Map.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 test("a controlled summon's kill grants party XP (Actor.cpp:5596)", () => {
 	const shared = [];

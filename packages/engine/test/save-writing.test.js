@@ -4,14 +4,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GUIColors } from "../src/core/DisplayMessage.js";
-import { GEM_ERROR, GEM_OK } from "../src/core/errors.js";
-import { AF_DIALOG } from "../src/core/GameScript/ScriptFlags.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { canSave, doSaveGame, SaveGameIterator } from "../src/core/SaveGameIterator.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
-import { FileStream } from "../src/core/Streams/FileStream.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
+import { GEM_ERROR, GEM_OK } from "@gemrb-js/formats/core/errors.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { FileStream } from "@gemrb-js/formats/core/Streams/FileStream.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import {
 	delTree,
 	dirExists,
@@ -21,10 +18,15 @@ import {
 	removeDirectory,
 	setPlatformFilesystem,
 	unlinkFile,
-} from "../src/core/System/VFS.js";
+} from "@gemrb-js/formats/core/System/VFS.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { BMPImporter } from "@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js";
+import { BMPWriter } from "@gemrb-js/formats/plugins/BMPWriter/BMPWriter.js";
+import { GUIColors } from "../src/core/DisplayMessage.js";
+import { AF_DIALOG } from "../src/core/GameScript/ScriptFlags.js";
+import { canSave, doSaveGame, SaveGameIterator } from "../src/core/SaveGameIterator.js";
 import { Table } from "../src/core/Table.js";
 import { setVideoDriver, Video } from "../src/core/Video/Video.js";
-import { GA, IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import {
 	addLogWriter,
@@ -33,8 +35,6 @@ import {
 	setMainLogLevel,
 	toggleLogging,
 } from "../src/index.js";
-import { BMPImporter } from "../src/plugins/BMPImporter/BMPImporter.js";
-import { BMPWriter } from "../src/plugins/BMPWriter/BMPWriter.js";
 
 function bmp(width, height, pixel) {
 	const row = (width * 3 + 3) & ~3;

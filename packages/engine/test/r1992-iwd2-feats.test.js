@@ -4,18 +4,19 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveGUIScriptFunction } from "../src/boot.js";
-import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
-import { ControlAction } from "../src/core/GUI/Control.js";
-import { BitOp } from "../src/core/globals.js";
-import { DiffMode } from "../src/core/ie_types.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { DiffMode } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { resolveGUIScriptFunction } from "../src/boot.js";
+import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
+import { ControlAction } from "../src/core/GUI/Control.js";
 import {
 	getCommonTables,
 	loadCommonTables,
@@ -43,7 +44,6 @@ import {
 } from "../src/GUIScripts/iwd2/Feats.js";
 import { LEVELS } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { FEAT } from "../src/includes/ie_feats.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /* ---------------------------------------------------------------- fixtures */
 

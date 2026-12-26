@@ -2,10 +2,10 @@
 // What the first set of release pictures showed (audit-release-pictures-2026-12-24.md).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
 import { labelCase } from "../src/core/GUI/Label.js";
 import { SaveGame } from "../src/core/SaveGame.js";
 import { parseChapter } from "../src/core/SaveGameIterator.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import { shareFont } from "../src/GUIScripts/GUICommon.js";
 import { loadSlotDate } from "../src/GUIScripts/GUILOAD.js";
 import { saveTime } from "../src/GUIScripts/GUISAVE.js";

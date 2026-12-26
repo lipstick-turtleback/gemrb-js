@@ -7,9 +7,9 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
+import { RESREF_SIZE } from "@gemrb-js/formats/core/ie_types.js";
+import { defaultRuntimeLog } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ScriptableType } from "../Core.js";
-import { RESREF_SIZE } from "../ie_types.js";
-import { defaultRuntimeLog } from "../Logging/Logging.js";
 import {
 	createVisualEffectCorePoint,
 	getEntryPoint,

@@ -95,7 +95,7 @@ For the installable version, run `npm run preview` and open [the local app](http
 After `npm ci`, inspect the small GemRB demo fixture included with the tests.
 
 ```sh
-npm run inspect -- packages/engine/test/fixtures/gemrb-demo
+npm run inspect -- packages/formats/test/fixtures/gemrb-demo
 npm run test:public
 ```
 
@@ -125,7 +125,7 @@ You can follow any rule from a file on disk to the code and to a test that shows
 
 ## Development
 
-The runtime uses plain ES modules. [The engine](packages/engine/README.md) owns game state and drawing. The [SDL layer](packages/sdl) and [browser](packages/platform-web/README.md) and [Node.js](packages/platform-node/README.md) adapters provide platform services. The [browser host](apps/game) and [CLI](apps/cli) use the same core.
+The runtime uses plain ES modules. [The engine](packages/engine/README.md) owns game state and drawing. [The readers of game files](packages/formats/README.md) work without it. The [SDL layer](packages/sdl) and [browser](packages/platform-web/README.md) and [Node.js](packages/platform-node/README.md) adapters provide platform services. The [browser host](apps/game) and [CLI](apps/cli) use the same core.
 
 - Run `npm run build:web` to bundle the browser host.
 - Read [Contributing](CONTRIBUTING.md) for test requirements, reference setup and bug reports.

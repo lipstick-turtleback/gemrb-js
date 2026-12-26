@@ -29,7 +29,7 @@ test("the GUI and facade HP paths agree on retail data", { skip }, async () => {
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
 	const { IE } = await import("../src/index.js");
-	const { seedInstance } = await import("../src/core/RNG.js");
+	const { seedInstance } = await import("@gemrb-js/formats/core/RNG.js");
 	const { setupHP: guiSetupHP } = await import("../src/GUIScripts/LUCommon.js");
 	const { initActorTables, setupHP: coreSetupHP } = await import("../src/core/CharGen.js");
 	const quiet = () => {};

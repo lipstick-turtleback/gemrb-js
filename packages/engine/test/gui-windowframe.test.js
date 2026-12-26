@@ -5,11 +5,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { ModalShadow, WindowFlags } from "../src/core/GUI/Window.js";
 import { CursorFeedback, WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Point, Region } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
 
 // Left/right edges 20×100, top/bottom 40×20 — enough width to check the margin math.
 const EDGES = { L: [20, 100], R: [20, 100], T: [40, 20], B: [40, 20] };

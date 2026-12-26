@@ -20,14 +20,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { GameControl } from "@gemrb-js/engine/core/GUI/GameControl.js";
 import { DF } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
+import { loadFonts, setFontConfigResRefs } from "@gemrb-js/engine/core/Interface.js";
 import {
 	IE_FONT_ALIGN_CENTER,
 	IE_FONT_ALIGN_MIDDLE,
-} from "@gemrb-js/engine/core/GUI/TextSystem/Font.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
-import { loadFonts, setFontConfigResRefs } from "@gemrb-js/engine/core/Interface.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { ColorRed } from "@gemrb-js/engine/core/RGBAColor.js";
+} from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorRed } from "@gemrb-js/formats/core/RGBAColor.js";
 
 const TEXT_FONT = "DRAWORDERTEST";
 /** The stub face `getTextFont()` resolves; `print` records, it draws nothing. */

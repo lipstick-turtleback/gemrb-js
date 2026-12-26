@@ -5,9 +5,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { AreaMap } from "../src/core/Map.js";
-import { Point } from "../src/core/Region.js";
-import { Color } from "../src/core/RGBAColor.js";
 import { TileProps } from "../src/core/TileProps.js";
 
 function mapWithLighting(rgb) {

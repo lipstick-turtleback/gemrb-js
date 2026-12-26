@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { MT19937_64, RNG } from "@gemrb-js/engine/core/RNG.js";
+import { MT19937_64, RNG } from "@gemrb-js/formats/core/RNG.js";
 import { mechanics, runExample } from "../chapters.js";
 
 test("raw RNG words match the chapter through 10,000 draws across twist boundaries", () => {

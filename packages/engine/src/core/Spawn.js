@@ -7,7 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { Point } from "./Region.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 
 /** Map.h:50–53. */
 export const SPF = Object.freeze({ NOSPAWN: 1, ONCE: 2, WAIT: 4, BGT: 8 });

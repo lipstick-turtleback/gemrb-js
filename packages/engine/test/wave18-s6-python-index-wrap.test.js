@@ -11,9 +11,9 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { handleSpecFlagExclusion } from "../src/GUIScripts/iwd2/GUIREC.js";
 import { LEVELS } from "../src/GUIScripts/iwd2/IDLUCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /** A stat map plus the two writes the exclusion can make. `kit` is the base IE_KIT read. */
 function fakeSvc(stats = {}) {

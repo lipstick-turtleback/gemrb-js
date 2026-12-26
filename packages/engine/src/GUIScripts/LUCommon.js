@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/LUCommon.py — shared level-up helpers.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { hpTableGain } from "../core/CharGen.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { IE } from "../includes/ie_stats.js";
 import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { setPlayerStat } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";

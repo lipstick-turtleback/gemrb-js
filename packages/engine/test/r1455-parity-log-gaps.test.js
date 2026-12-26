@@ -15,21 +15,21 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseAvatarTables } from "../src/core/Avatars.js";
-import { CharAnimations, Stance } from "../src/core/CharAnimations.js";
-import { BinaryFormatError } from "../src/core/errors.js";
-import { translateStat } from "../src/core/GameData.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { BinaryFormatError } from "@gemrb-js/formats/core/errors.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { TlkOverride } from "@gemrb-js/formats/plugins/TLKImporter/TlkOverride.js";
+import { parseAvatarTables } from "../src/core/Avatars.js";
+import { CharAnimations, Stance } from "../src/core/CharAnimations.js";
+import { translateStat } from "../src/core/GameData.js";
 import { findPath, PF } from "../src/core/PathFinder.js";
 import { PATH_MAP_FLAGS as F } from "../src/core/Searchmap.js";
 import { buildPstOpcodes, FX_RESULT, Point, SearchmapPoint, Size } from "../src/index.js";
-import { TlkOverride } from "../src/plugins/TLKImporter/TlkOverride.js";
 import { makeTileProps } from "./helpers/tileprops.js";
 
 function capture(fn) {

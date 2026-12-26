@@ -5,7 +5,6 @@
 // buffer — three blocks plus one frame. Every number is hand-computed below.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { MemoryStream } from "@gemrb-js/engine/core/Streams/MemoryStream.js";
 import {
 	computeWaitUsec,
 	FrameResult,
@@ -18,6 +17,7 @@ import {
 	MVE_OC_PLAY_VIDEO,
 	MVE_OC_VIDEO_MODE,
 } from "@gemrb-js/engine/plugins/MVEPlayer/mve.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
 
 // "Interplay MVE File" + 0x1a 0x00 0x1a 0x00 0x00 0x01 0x11 0x33 — 18 + 8 = 26 bytes.
 const SIGNATURE = [

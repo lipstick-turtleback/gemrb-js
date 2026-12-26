@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadImageAs8bit } from "@gemrb-js/engine/core/Video/AreaView.js";
-import { decodeBmp } from "@gemrb-js/engine/plugins/BMPImporter/BMPImporter.js";
+import { decodeBmp } from "@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js";
 import {
 	SDL_ConvertSurfaceFormat,
 	SDL_CreateRGBSurfaceFrom,

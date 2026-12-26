@@ -5,12 +5,12 @@
 // GemRB port: plugins/GUIScript/GUIScript.cpp (ChangeStoreItem) + GUIScripts/GUISTORE.py —
 // the store transaction law below the shop window.
 
-import { IE } from "../includes/ie_stats.js";
+import { resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { readItem } from "./Interface.js";
 import { ASI, CREItem, IE_INV_ITEM } from "./Inventory.js";
-import { resRefEquals } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
 import { STOItem, Store, StoreActionFlags, StoreActionType, StoreType } from "./Store.js";
 import { getRealPrice } from "./StorePricing.js";
 

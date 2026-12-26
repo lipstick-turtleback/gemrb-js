@@ -7,6 +7,17 @@
 // (:3084–3114) and SaveConfig (:2384–2425).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
 import { ControlType } from "../src/core/GUI/Control.js";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
@@ -14,7 +25,6 @@ import { Progressbar } from "../src/core/GUI/Progressbar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { View, ViewFlags } from "../src/core/GUI/View.js";
 import { CursorFeedback, WindowManager } from "../src/core/GUI/WindowManager.js";
-import { BitOp, GFFlags } from "../src/core/globals.js";
 import {
 	applyEnhancedEditionDefaults,
 	applyTooltipDelay,
@@ -35,16 +45,6 @@ import {
 	setQuitFlag,
 	stupidityDetector,
 } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { setPlatformFilesystem } from "../src/core/System/VFS.js";
 
 function captureLogs(fn) {
 	const lines = [];

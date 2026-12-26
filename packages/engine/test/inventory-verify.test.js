@@ -6,7 +6,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { CHG, IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT } from "@gemrb-js/formats/core/Item.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import {
 	CREItem,
 	EQUIP,
@@ -17,8 +19,6 @@ import {
 	SLOT_EFFECT,
 	sanitizeItem,
 } from "../src/core/Inventory.js";
-import { CHG, IE_ITEM, IE_ITEM_RECHARGE, ITEM_AT } from "../src/core/Item.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 // Game slot table (BG2-style): fist 13, magic 9, melee 0..4, quick 14..18.
 Inventory.init();

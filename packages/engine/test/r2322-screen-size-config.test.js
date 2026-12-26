@@ -9,8 +9,8 @@
 // logs the mismatch (rule 12).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine } from "../src/boot.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 
 function capturingLogger() {
 	const warnings = [];

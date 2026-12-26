@@ -13,7 +13,7 @@ import {
 } from "@gemrb-js/engine/core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "@gemrb-js/engine/core/GameScript/ScriptTables.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
-import { parseIds } from "@gemrb-js/engine/plugins/IDSImporter/IDSImporter.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 
 const LAYOUT = `2DA V1.0
 0

@@ -2,6 +2,16 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import {
+	DirectoryIterator,
+	getPlatformFilesystem,
+	pathJoin,
+	setPlatformFilesystem,
+} from "@gemrb-js/formats/core/System/VFS.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
@@ -11,19 +21,10 @@ import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { TextEdit } from "../src/core/GUI/TextEdit.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { ieStrRef } from "../src/core/ie_types.js";
-import { Point, Region } from "../src/core/Region.js";
 import { Verbal } from "../src/core/Scriptable/Actor.js";
 import { PCStatsStruct } from "../src/core/Scriptable/PCStatStruct.js";
-import {
-	DirectoryIterator,
-	getPlatformFilesystem,
-	pathJoin,
-	setPlatformFilesystem,
-} from "../src/core/System/VFS.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { getActorClassTitle, isWarrior } from "../src/GUIScripts/GUICommon.js";
@@ -39,7 +40,6 @@ import {
 	openCustomizeWindow,
 	openExportWindow,
 } from "../src/GUIScripts/GUIRECCommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const classTables = new Map([
 	[
@@ -862,7 +862,7 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	};
 	const svc = {
 		gs: eng.guiScript,
-		// guiScriptSvc's getImage (boot.js:6271): MOS first, then the ImageMgr formats — the
+		// guiScriptSvc's getImage (boot.js:6294): MOS first, then the ImageMgr formats — the
 		// lookup SpriteFromPy uses for Button_SetPicture's resrefs.
 		getImage: (ref) =>
 			eng.cache.peekMosSprite(ref) ?? eng.cache.peekImageMgr(ref)?.getSprite2D?.() ?? null,

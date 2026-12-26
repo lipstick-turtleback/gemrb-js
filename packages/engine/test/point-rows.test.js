@@ -2,9 +2,9 @@
 // POINTROWS-1: the rows of the pages where points are spent are even, and each stands on its buttons.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { View } from "../src/core/GUI/View.js";
-import { Region } from "../src/core/Region.js";
 import { alignPointRows } from "../src/GUIScripts/CommonWindow.js";
 
 test("POINTROWS-1: rows are even, columns straight, headings over their columns", () => {

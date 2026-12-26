@@ -3,10 +3,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { Button } from "../src/core/GUI/Button.js";
-import { Region } from "../src/core/Region.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
-import { PixelFormat } from "../src/core/Video/Pixels.js";
 import { setVideoDriver, Video } from "../src/core/Video/Video.js";
 import { setItemIcon } from "../src/plugins/GUIScript/GUIScript.js";
 

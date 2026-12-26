@@ -5,7 +5,7 @@ stand-in, the engine docs and the gallery become projects of their own, each wit
 itself. The readers of game data become one too. The web page is the main project: it goes to Vercel and uses all the others. After a
 change to the upscalers, nobody should have to run the engine's tests.
 
-**Status: under way since 2026-12-26** on the branch `split-into-packages`; steps 1 to 10 are done. The numbers here were measured
+**Status: under way since 2026-12-26** on the branch `split-into-packages`; steps 1 to 11 are done. The numbers here were measured
 before the first change, at `8b1b90a95`.
 
 ## The goal: libraries that others can use
@@ -70,7 +70,7 @@ An arrow in the last column means "may import". Nothing else is allowed, and the
 | `@gemrb-js/formats`        | `packages/formats`        | The readers of Infinity Engine files, and the streams, palettes and sprites they need. Ported from GemRB                        | → nothing                                    |
 | `@gemrb-js/engine`         | `packages/engine`         | The GemRB port, without those readers                                                                                           | → formats                                    |
 | `@gemrb-js/sdl`            | `packages/sdl`            | The SDL2 stand-in, its renderers, and its browser side: video, sound, input, gamepad                                            | → nothing                                    |
-| `@gemrb-js/platform-node`  | `packages/platform-node`  | Files and compression on Node                                                                                                   | → formats; engine until step 11              |
+| `@gemrb-js/platform-node`  | `packages/platform-node`  | Files and compression on Node                                                                                                   | → formats                                    |
 | `@gemrb-js/platform-web`   | `packages/platform-web`   | Files, saves, compression, time and movies in the browser                                                                       | → formats, engine                            |
 | `@gemrb-js/upscalers`      | `packages/upscalers`      | Pixels in, larger pixels out: xBR, the small network, Real-ESRGAN and its numbers, smooth edges                                 | → nothing                                    |
 | `@gemrb-js/shadow-finder`  | `packages/shadow-finder`  | Pixels in, shadow mask out: the network, its numbers, and the rules used without it                                             | → upscalers                                  |

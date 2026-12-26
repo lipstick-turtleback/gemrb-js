@@ -1,0 +1,23 @@
+{
+	"name": "@gemrb-js/formats",
+	"version": "1.0.0",
+	"description": "Reads the game files of the Infinity Engine: archives, pictures, sounds, texts, tables, items, spells",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"test": "gemrb-test --project formats --only"
+	},
+	"exports": {
+		".": "./src/index.js",
+		"./*": "./src/*",
+		"./testing/fixtures": "./test/helpers/fixtures.js",
+		"./testing/gemrb-oracle": "./test/helpers/gemrb-oracle.js"
+	},
+	"dependencies": {
+		"@modplayjs/stb-vorbis": "^0.2.2"
+	},
+	"devDependencies": {
+		"@gemrb-js/platform-node": "*",
+		"@gemrb-js/test-kit": "*"
+	}
+}

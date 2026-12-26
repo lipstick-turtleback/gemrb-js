@@ -49,7 +49,7 @@ test("LEVELUP-1: the facade answers a bool, like LUCommon.CanLevelUp (LUCommon.p
 });
 
 test("LEVELUP-2: the XP threshold decides, and a big enough XP turns it on", { skip }, async () => {
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const eng = await boot();
 	const svc = eng.guiScriptSvc();
 	const pc = eng.createPartyMember({ classId: 2, level: 1, name: "LVLTEST2" });

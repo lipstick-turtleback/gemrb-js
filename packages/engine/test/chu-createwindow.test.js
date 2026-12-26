@@ -6,22 +6,22 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { inflateSync } from "node:zlib";
-import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { createResourceCache } from "../src/boot.js";
-import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
-import { ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
-import { SliderImage } from "../src/core/GUI/Slider.js";
-import { GFFlags } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { AnimationFactory, CycleEntry } from "@gemrb-js/formats/core/AnimationFactory.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Point, Region } from "../src/core/Region.js";
-import { extToType } from "../src/core/Resources/resource-types.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { extToType } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
+import { createResourceCache } from "../src/boot.js";
+import { ButtonFlags, ButtonImage, ButtonState } from "../src/core/GUI/Button.js";
+import { SliderImage } from "../src/core/GUI/Slider.js";
 import {
 	CHU_CONTROL,
 	createWindowFromChu,
@@ -81,7 +81,9 @@ function withWarningCapture(fn, sink) {
 }
 
 test("CHU background flag attaches a decoded MOS through the resource cache", () => {
-	const mos = readFileSync(new URL("./fixtures/gemrb-demo/override/ar0100.mos", import.meta.url));
+	const mos = readFileSync(
+		new URL("../../formats/test/fixtures/gemrb-demo/override/ar0100.mos", import.meta.url),
+	);
 	const bytes = Buffer.alloc(20 + 2 * 28);
 	bytes.write("CHUIV1  ");
 	bytes.writeUInt32LE(2, 8);

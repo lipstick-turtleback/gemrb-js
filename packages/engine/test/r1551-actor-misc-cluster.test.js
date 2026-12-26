@@ -7,7 +7,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { getOrient, nextOrientation } from "../src/core/Orientation.js";
+import { getOrient, nextOrientation } from "@gemrb-js/formats/core/Orientation.js";
 import { PI } from "../src/includes/opcode_params.js";
 import { Actor, IE } from "../src/index.js";
 

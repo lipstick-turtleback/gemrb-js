@@ -6,12 +6,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Animation, setAnimationFreezeProbe } from "../src/core/Animation.js";
+import { Animation, setAnimationFreezeProbe } from "@gemrb-js/formats/core/Animation.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { ControllerButton } from "../src/core/GUI/EventMgr.js";
 import { DF } from "../src/core/GUI/GameControl.js";
 import { View } from "../src/core/GUI/View.js";
 import { gameLoop, isFreezed, setUpdateScripts } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 
 const frame = () => ({ Frame: new Region(0, 0, 4, 4), renderFlags: 0 });
 

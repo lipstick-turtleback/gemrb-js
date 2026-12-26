@@ -8,10 +8,10 @@
 // branch in the cast path; this fixture is what keeps the page from re-acquiring one.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, FX_TARGET } from "@gemrb-js/engine/core/Effect.js";
 import { EffectQueue } from "@gemrb-js/engine/core/EffectQueue.js";
 import { Projectile } from "@gemrb-js/engine/core/Projectile.js";
-import { Spell } from "@gemrb-js/engine/core/Spell.js";
+import { Effect, FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
+import { Spell } from "@gemrb-js/formats/core/Spell.js";
 
 test("the effect block rides on the projectile, and a missing header ends the cast", () => {
 	const spell = Object.assign(new Spell(), {

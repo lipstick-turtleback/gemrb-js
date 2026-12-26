@@ -120,14 +120,14 @@ test("r2136 EE: a save carries PORTRTn.bmp when a video driver exists (the brows
 	assert.ok(statSync(join(slotPath, written)).size > 1000, "the portrait file has image bytes");
 
 	// what was written is the portrait, at its own size (the oracle keeps the true size, :426–431)
-	const { BMPImporter } = await import("../src/plugins/BMPImporter/BMPImporter.js");
+	const { BMPImporter } = await import("@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const imp = new BMPImporter({ compression: nodeCompression });
 	assert.ok(
 		imp.import({ name: "PORTRT0", bytes: new Uint8Array(readFileSync(join(slotPath, written))) }),
 		"the written portrait decodes as a BMP",
 	);
-	const { extToType } = await import("../src/core/Resources/resource-types.js");
+	const { extToType } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
 	const source = eng.scheduler.getBytesSync("NIMOENS", extToType("bmp"));
 	assert.ok(source?.length, "NIMOENS.bmp exists in the install");
 	const src = new BMPImporter({ compression: nodeCompression });

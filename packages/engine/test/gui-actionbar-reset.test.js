@@ -13,6 +13,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { Control, ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { EventType, GEM_MB } from "../src/core/GUI/EventMgr.js";
@@ -20,14 +28,6 @@ import { registerScriptableWindow } from "../src/core/GUI/GUIScriptInterface.js"
 import { DragOp } from "../src/core/GUI/View.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { dragItem, getDraggedItem, ItemDragOp, releaseDraggedItem } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Point, Region } from "../src/core/Region.js";
 
 // Engine refusals reach the faithful Log() pipeline (Logging.js), rule 12.
 let captureSink = null;

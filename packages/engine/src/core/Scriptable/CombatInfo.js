@@ -20,11 +20,11 @@
 // 0 = cumulative (with 3ed's highest-wins + cancel-out logic), 1 = flat,
 // 2 = percent.
 
-import { IE } from "../../includes/ie_stats.js";
-import { GFFlags } from "../globals.js";
-import { signedStat } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { error, log as Log } from "../Logging/Logging.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { signedStat } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { error, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /** ReverseToHit — Actor::IsReverseToHit() (set from gemrb.ini). BG2 = 1. */
 function reverseToHit(actor) {

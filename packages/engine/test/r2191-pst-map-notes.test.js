@@ -6,17 +6,17 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
+import { AnimationFactory } from "@gemrb-js/formats/core/AnimationFactory.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
-import { AnimationFactory } from "../src/core/AnimationFactory.js";
-import { GFFlags } from "../src/core/globals.js";
 import { TileMap } from "../src/core/TileMap.js";
-import { SClassID } from "../src/includes/SClassID.js";
 import { parseAre, parseAreEntities, serializeAre } from "../src/plugins/AREImporter/AREFormat.js";
 import { importArea, putArea } from "../src/plugins/AREImporter/AREImporter.js";
-import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
 const PST = (flag) => flag === GFFlags.AUTOMAP_INI;
 const PSTEE = (flag) => flag === GFFlags.AUTOMAP_INI || flag === GFFlags.HAS_EE_EFFECTS;

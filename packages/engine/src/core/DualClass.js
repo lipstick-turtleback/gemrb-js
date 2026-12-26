@@ -6,10 +6,10 @@
 // GemRB port: GUIScripts/GUICommon.py (CanDualClass) + GUIScripts/DualClass.py
 // (DCMainDonePress) — the dual-class eligibility rules and the class switch.
 
-import { IE } from "../includes/ie_stats.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { raceRowName, resolveClassAbilities } from "./CharGen.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log as Log } from "./Logging/Logging.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "./Spellbook.js";
 
 const LEVEL_STATS = [IE.IE_LEVEL, IE.IE_LEVEL2, IE.IE_LEVEL3];

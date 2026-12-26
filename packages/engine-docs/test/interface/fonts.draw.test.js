@@ -11,12 +11,12 @@
 // tints are the renderer's own arithmetic.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Font, PrintColors } from "@gemrb-js/engine/core/GUI/TextSystem/Font.js";
-import { Palette } from "@gemrb-js/engine/core/Palette.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { Color, ColorBlack } from "@gemrb-js/engine/core/RGBAColor.js";
 import { BufferFormat } from "@gemrb-js/engine/core/Video/Video.js";
 import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
+import { Font, PrintColors } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
 import { createSDL } from "@gemrb-js/sdl";
 
 const SIZE = [40, 20];

@@ -6,16 +6,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { Label, LabelFlags } from "../src/core/GUI/Label.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { WindowFlags } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { bindPortraitWindow } from "../src/GUIScripts/PortraitWindow.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const font = { LineHeight: 10 };
 

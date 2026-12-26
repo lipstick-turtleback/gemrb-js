@@ -19,6 +19,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { importItem } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
 import { bootEngine } from "../src/boot.js";
 import {
 	getGuiDictionary,
@@ -27,11 +32,7 @@ import {
 	setLabelFeatureProvider,
 } from "../src/core/GUI/GUIScriptInterface.js";
 import { ScrollBar, UP_PRESS } from "../src/core/GUI/ScrollBar.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { destroyInterface } from "../src/core/Interface.js";
-import { PluginMgr } from "../src/core/PluginMgr.js";
-import { Point, Region } from "../src/core/Region.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { hasMod } from "../src/GUIScripts/GameCheck.js";
 import * as GUICommonModule from "../src/GUIScripts/GUICommon.js";
@@ -43,7 +44,6 @@ import {
 	putActor,
 	serializeCre,
 } from "../src/plugins/CREImporter/CREImporter.js";
-import { importItem } from "../src/plugins/ITMImporter/ITMImporter.js";
 
 // The law under test may not exist at all on the pre-fix tree; a namespace read keeps the module
 // importable so each *behaviour* fails rather than the whole file (the pre-fix measurement below).

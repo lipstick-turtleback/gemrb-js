@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Orient } from "../src/core/Orientation.js";
+import { Orient } from "@gemrb-js/formats/core/Orientation.js";
 import { AudioSettings, getChannelByName, SFXChannel } from "../src/index.js";
 
 function settingsWith(vars, size = { width: 800, height: 600 }) {

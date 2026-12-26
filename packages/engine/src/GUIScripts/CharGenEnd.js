@@ -13,14 +13,14 @@
 // setEquippedQuickSlot, gameSetExpansion(n), saveCharacter(pc, name),
 // enterGame(), executeString(text, pc), chargeSpells(pc), setTimedEvent(fn, ticks).
 
-import { BitOp } from "../core/globals.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { roll } from "../core/Interface.js";
 import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { CREVersion } from "../core/versions.js";
-import { IE } from "../includes/ie_stats.js";
 import {
 	GTV,
 	getItemDict,

@@ -9,13 +9,13 @@
 // `ie_stats.h:220–223` (3/4/5/6), `CombatInfo.cpp:88–94,154–170`.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect, FX_DURATION } from "@gemrb-js/engine/core/Effect.js";
 import { FX_RESULT } from "@gemrb-js/engine/core/EffectQueue.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
 import { OpcodeRegistry } from "@gemrb-js/engine/core/OpcodeRegistry.js";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
+import { Effect, FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const W = 0xffffffff >>> 0; // a stat stored as −1 reads back as 4294967295
 

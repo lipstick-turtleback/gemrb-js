@@ -254,7 +254,7 @@ Use the [action](registrations/actions.md), [trigger](registrations/triggers.md)
 | Responsibility                     | GemRB.js source                                                                                                                                                                                   |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Stream and text decoding           | [ParseBCS](../../../engine/src/core/GameScript/ParseBCS.js), [ParseText](../../../engine/src/core/GameScript/ParseText.js)                                                                        |
-| Table construction                 | [ScriptTables](../../../engine/src/core/GameScript/ScriptTables.js), [IDS reader](../../../engine/src/plugins/IDSImporter/IDSImporter.js)                                                         |
+| Table construction                 | [ScriptTables](../../../engine/src/core/GameScript/ScriptTables.js), [IDS reader](../../../formats/src/plugins/IDSImporter/IDSImporter.js)                                                        |
 | Conditions, responses and dispatch | [GameScript](../../../engine/src/core/GameScript/GameScript.js)                                                                                                                                   |
 | Per-sender scheduling and queue    | [Scriptable](../../../engine/src/core/Scriptable/Scriptable.js)                                                                                                                                   |
 | Handlers and selectors             | [ScriptLinks](../../../engine/src/core/GameScript/ScriptLinks.js), [ActionLinks](../../../engine/src/core/GameScript/ActionLinks.js), [Matching](../../../engine/src/core/GameScript/Matching.js) |
@@ -286,11 +286,11 @@ Sections 8–21 began as round notes written against the retired simulation. The
   `Destination`, cancelling the pending search and, from a WALK/RUN stance,
   resetting to AWAKE (`Movable.cpp:949–975`) — turns the head to face the point
   and returns; `InMove()` stays false. The limb is
-  `core/Scriptable/Movable.js:361–369` and it runs **before** any search is
+  `core/Scriptable/Movable.js:365–373` and it runs **before** any search is
   filed, which is what makes the opcode behave: `FindPath` answers an empty
   path for a same-pixel or same-tile request (`PathFinder.cpp:320,327`;
   `PathFinder.js:432`), and an empty path is _no movement_, not a stop with a
-  head-turn (`Movable.js:511,521`). Pins: `r1449-walkto-guards.test.js:78` (the
+  head-turn (`Movable.js:515,525`). Pins: `r1449-walkto-guards.test.js:78` (the
   limb) and `find-path.test.js:234` (the empty route). The mover-side law has
   its home in [movement and pathfinding](../world/movement-and-pathfinding.md);
   this page only records why a `MoveToPoint` depends on it. The structural
@@ -714,7 +714,7 @@ under `IsLocked()`** (`:2558–2561`, dispatch + XP law in §13 round-69 /
 `RemoveTraps` (`:2439–2518`) **landed round 74** — the trapped-detected-door
 verb runs the real BCS opcode; disarm is `Highlightable.tryDisarm`
 (`core/Scriptable/Highlightable.js:367`, reached from the door verb at
-`ActionLinks.js:8124`; a fail springs
+`ActionLinks.js:8132`; a fail springs
 the trap), ST_PROXIMITY unported (`mechanics/world/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
@@ -1094,8 +1094,8 @@ A browser session (AR0602 new game + early combat) logged ten
 exposed three more the browser cutscene had not reached (`MultiPlayerSync`
 183, `ForceSpellPoint` 114, `ScreenShake` 254 — all fired by the CSJON#1096
 opening cutscene). Every id from that census has a handler in the port's action table
-(`multiplayersync` at `ActionLinks.js:7955`, `forcespellpoint` at `ActionLinks.js:5396`,
-and `screenshake` at `ActionLinks.js:2029` for the three the browser had not reached). The AR0602
+(`multiplayersync` at `ActionLinks.js:7963`, `forcespellpoint` at `ActionLinks.js:5404`,
+and `screenshake` at `ActionLinks.js:2037` for the three the browser had not reached). The AR0602
 boot test reaches Imoen's `IMOEN10` dialog (`boot-scripts.test.js:440`) but filters only
 `ResourceManager` warnings (`:865`), so nothing polices missing action handlers on that route
 today. The laws, in citation order:

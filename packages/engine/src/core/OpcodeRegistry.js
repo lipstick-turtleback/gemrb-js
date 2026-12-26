@@ -18,11 +18,11 @@
 // EffectDesc: { name, fn, flags, opcode (-1 until bound), strref }.
 // Resolution is case-insensitive (stricmp), matching the upstream bsearch.
 
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { error, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { EFFECT_FLAGS, MAX_EFFECTS } from "./EffectQueue.js";
-import { GFFlags } from "./globals.js";
-import { ieStrRef } from "./ie_types.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { error, log as Log } from "./Logging/Logging.js";
 
 /** EffectDesc (EffectQueue.h:120). */
 export function makeEffectDesc(name, fn, flags = 0, opcode = -1) {

@@ -13,13 +13,13 @@
 // *local* and the module global stays 0 — which makes `OpenFeatsWindow`'s cleric-kit column adjustment
 // (`:260–263`, guarded by `if KitColumn:`) dead code upstream. The port keeps both halves as they are.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { FEAT } from "../../includes/ie_feats.js";
-import { IE } from "../../includes/ie_stats.js";
 import { actorOf, GTV, setBAM, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { deleteControl } from "../GUIClasses.js";

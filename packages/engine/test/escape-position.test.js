@@ -4,11 +4,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { findEscapePosition } from "../src/core/GameScript/ActionLinks.js";
 import { nearEdge } from "../src/core/GameScript/GSUtils.js";
 import { AreaMap } from "../src/core/Map.js";
-import { Point, Region } from "../src/core/Region.js";
 import { TileMap } from "../src/core/TileMap.js";
 
 test("FindEscapePosition: no map -> false", () => {

@@ -18,6 +18,11 @@
 //   loadWindow(id, pack)           GemRB.LoadWindow
 //   isTOB                          GameCheck.IsTOB
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ButtonFlags } from "../core/GUI/Button.js";
 import { ControlAction, ControlType } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
@@ -26,11 +31,6 @@ import { LabelFlags } from "../core/GUI/Label.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
-import { ieStrRef } from "../core/ie_types.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Color } from "../core/RGBAColor.js";
 import { isBG2EE } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";

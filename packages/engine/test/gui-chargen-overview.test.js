@@ -13,6 +13,7 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
@@ -34,7 +35,6 @@ import {
 } from "../src/GUIScripts/CharGenCommon.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { getKnownSpellsDescription } from "../src/GUIScripts/Spellbook.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { EXTRASETTINGS } from "../src/plugins/GUIScript/GUIScript.js";
 
 test("GetKnownSpellsDescription reverses then stable-sorts by level and drops duplicates", () => {

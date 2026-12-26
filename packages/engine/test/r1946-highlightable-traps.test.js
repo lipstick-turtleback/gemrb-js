@@ -8,9 +8,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { setAudioPlayback } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter } from "../src/core/Logging/Logging.js";
 import { Highlightable } from "../src/core/Scriptable/Highlightable.js";
 
 const DS_FOUNDSECRET = 10; // defsounds.h:27

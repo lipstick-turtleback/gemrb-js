@@ -5,7 +5,6 @@ import test from "node:test";
 import { ButtonFlags, ButtonState } from "@gemrb-js/engine/core/GUI/Button.js";
 import { ControlAction } from "@gemrb-js/engine/core/GUI/Control.js";
 import { EventMgr, EventType, GEM_KEY, GEM_MB } from "@gemrb-js/engine/core/GUI/EventMgr.js";
-import { Point } from "@gemrb-js/engine/core/Region.js";
 import {
 	CREKnownSpell,
 	IE_SPELL_TYPE_PRIEST,
@@ -16,7 +15,8 @@ import {
 	LUSKILLS_TYPE_DUALCLASS,
 	setupSkillsWindow,
 } from "@gemrb-js/engine/GUIScripts/LUSkillsSelection.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const settle = () => new Promise((r) => setTimeout(r, 60));

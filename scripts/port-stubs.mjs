@@ -14,9 +14,10 @@
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { loadManifest } from "./manifest-io.mjs";
+import { portFiles } from "./port-roots.mjs";
 
 const ROOT = new URL("..", import.meta.url).pathname;
 const ORACLE = join(ROOT, "_refs_/gemrb-master/gemrb");
@@ -67,17 +68,9 @@ function jsMethods(target) {
 }
 
 // --- inheritance-aware registry: a method present in ANY ancestor counts ---
-function walkDir(dir, out = []) {
-	for (const e of readdirSync(dir, { withFileTypes: true })) {
-		const p = join(dir, e.name);
-		if (e.isDirectory()) walkDir(p, out);
-		else if (e.name.endsWith(".js")) out.push(p);
-	}
-	return out;
-}
 const classRegistry = new Map(); // className -> { parent, methods:Set }
-for (const p of walkDir(join(ROOT, "packages/engine/src"))) {
-	const src = readFileSync(p, "utf8");
+for (const file of portFiles(ROOT)) {
+	const src = readFileSync(join(ROOT, file), "utf8");
 	for (const m of src.matchAll(
 		/export class ([A-Za-z_$][\w$]*)(?:\s+extends\s+([A-Za-z_$][\w$]*))?/g,
 	)) {

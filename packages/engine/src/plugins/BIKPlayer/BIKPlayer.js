@@ -67,12 +67,16 @@
 // RUN/SCALED/PATTERN block painters beyond their arithmetic (see the test file's
 // comments). Everything is implemented, none of it is stubbed out.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import {
+	GEM_CURRENT_POS,
+	GEM_STREAM_START,
+	StreamError,
+} from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
 import { MoviePlayer, registerMoviePlayerResource } from "../../core/MoviePlayer.js";
-import { Region } from "../../core/Region.js";
-import { GEM_CURRENT_POS, GEM_STREAM_START, StreamError } from "../../core/Streams/DataStream.js";
-import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { BufferFormat } from "../../core/Video/Video.js";
 import {
 	bink_inter_quant,

@@ -21,7 +21,34 @@
 // STAT_MOD/BASE_MOD/STAT_BIT_OR macros (EffectQueue.h:87–118) map to the Actor
 // methods. Handlers return FX_RESULT values.
 
-import { AudioPreset, SFXChannel } from "../../core/Audio/AudioSettings.js";
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { FX_DURATION, FX_TARGET, MAX_TIMING_MODE } from "@gemrb-js/formats/core/Effect.js";
+import { GFFlags, setBits } from "@gemrb-js/formats/core/globals.js";
+import { resRefEquals, variableEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import {
+	clampToOrientation,
+	getOrient,
+	MAX_ORIENT,
+	reflectOrientation,
+} from "@gemrb-js/formats/core/Orientation.js";
+import { RGBModifier } from "@gemrb-js/formats/core/Palette.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
+import {
+	Color,
+	ColorBlack,
+	ColorBlue,
+	ColorGreen,
+	ColorMagenta,
+	ColorRed,
+	ColorWhite,
+} from "@gemrb-js/formats/core/RGBAColor.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
+import { getSpellDistance, IE_SPL, resolveSpellNumber } from "@gemrb-js/formats/core/Spell.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { AV_BUFFET_IMMUNITY } from "../../core/CharAnimations.js";
 import {
 	distance,
@@ -31,7 +58,6 @@ import {
 	withinRange,
 } from "../../core/Core.js";
 import { GUIColors } from "../../core/DisplayMessage.js";
-import { FX_DURATION, FX_TARGET, MAX_TIMING_MODE } from "../../core/Effect.js";
 import {
 	BASE_ADD,
 	BASE_MOD,
@@ -63,7 +89,6 @@ import {
 	ORIGIN_SEES_ENEMY,
 } from "../../core/GameScript/GSUtils.js";
 import { DSF } from "../../core/GameScript/ScriptFlags.js";
-import { GFFlags, setBits } from "../../core/globals.js";
 import { getTokenDictionary } from "../../core/Interface.js"; // Interface.cpp:2016–2019
 import {
 	ASI,
@@ -72,30 +97,9 @@ import {
 	SLOT_EFFECT,
 	SLOT_ONLYINVENTORY,
 } from "../../core/Inventory.js";
-import { resRefEquals, variableEquals } from "../../core/ie_types.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log } from "../../core/Logging/Logging.js";
 import { makeEffectDesc } from "../../core/OpcodeRegistry.js";
-import {
-	clampToOrientation,
-	getOrient,
-	MAX_ORIENT,
-	reflectOrientation,
-} from "../../core/Orientation.js";
-import { RGBModifier } from "../../core/Palette.js";
 import { PolymorphCache } from "../../core/PolymorphCache.js";
 import { getStartOffsetFor, ProHeights, Projectile } from "../../core/Projectile.js";
-import { Point } from "../../core/Region.js";
-import {
-	Color,
-	ColorBlack,
-	ColorBlue,
-	ColorGreen,
-	ColorMagenta,
-	ColorRed,
-	ColorWhite,
-} from "../../core/RGBAColor.js";
-import { RAND } from "../../core/RNG.js";
 import { Actor, DamageFlags, LR, MAX_STATS, MOD_TYPE, Modal } from "../../core/Scriptable/Actor.js";
 import { IE_ANI } from "../../core/Scriptable/Movable.js";
 import {
@@ -106,7 +110,6 @@ import {
 	TriggerEntry,
 } from "../../core/Scriptable/Scriptable.js";
 import { IE_VVC, P_HOLD } from "../../core/ScriptedAnimation.js";
-import { getSpellDistance, IE_SPL, resolveSpellNumber } from "../../core/Spell.js";
 import {
 	HS_DEPLETE,
 	IE_IWD2_SPELL_BARD,
@@ -122,13 +125,10 @@ import {
 	LS_STATS,
 	MAX_SPELL_LEVEL,
 } from "../../core/Spellbook.js";
-import { STRING_FLAGS } from "../../core/StringMgr.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
-import { GA, IE } from "../../includes/ie_stats.js";
 import { OpcodeParams, PI } from "../../includes/opcode_params.js";
 import { OV } from "../../includes/overlays.js";
-import { SClassID } from "../../includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 
 /**

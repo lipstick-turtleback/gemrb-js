@@ -10,13 +10,13 @@
 //    ignores the freeze entirely (:101–104).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DF } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
+import { gameLoop, isFreezed, setUpdateScripts } from "@gemrb-js/engine/core/Interface.js";
 import {
 	Animation,
 	AnimationFlags,
 	setAnimationFreezeProbe,
-} from "@gemrb-js/engine/core/Animation.js";
-import { DF } from "@gemrb-js/engine/core/GUI/GameControlDefs.js";
-import { gameLoop, isFreezed, setUpdateScripts } from "@gemrb-js/engine/core/Interface.js";
+} from "@gemrb-js/formats/core/Animation.js";
 
 /** One BAM frame: the constructor reads `Frame` to build the animation area. */
 const frame = () => ({ Frame: { x: 1, y: 1, w: 2, h: 2 } });

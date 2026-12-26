@@ -8,9 +8,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game, RestChecks } from "@gemrb-js/engine/core/Game.js";
-import { GFFlags, TIMEOFDAY, timeOfDay } from "@gemrb-js/engine/core/globals.js";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
 import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
+import { GFFlags, TIMEOFDAY, timeOfDay } from "@gemrb-js/formats/core/globals.js";
 
 const HEADER = (over = {}) => ({
 	creatureNum: 2,

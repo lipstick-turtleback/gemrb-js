@@ -168,12 +168,12 @@ characters is not printed.
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully, and **two** font paths answer it:
   `TTFFontManager` + the platform face driver first, then `BAMFontManager`
-  (`boot.js:2706` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  (`boot.js:2729` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
   without `loadFontFace` (every headless one) resolves null for the TTF attempt
-  and lands on BAM (`boot.js:2674`), which is why the EE CHU names are all BAM
+  and lands on BAM (`boot.js:2697`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
-  TTF; `Interface.js:3444–3450`) is pinned by
+  TTF; `Interface.js:3464–3470`) is pinned by
   `packages/engine/test/fonts-table.test.js:71,80`; the TTF-then-BAM **order**
   is the wiring closure's, and has no headless pin (booting an engine with a
   video that has no face driver is what it would take);
@@ -210,7 +210,7 @@ compare with `Color#equals`.
 ## The draw layer: Print → RenderText → RenderLine → drawGlyph (r1016)
 
 Ported in `core/GUI/TextSystem/Font.js`; pinned by
-`packages/engine/test/font-render.test.js`. Call chain (upstream
+`packages/formats/test/font-render.test.js`. Call chain (upstream
 `Print` Font.cpp:491–537 → `RenderText` :246–400 → `RenderLine` :402–489 →
 `GlyphAtlasPage::Draw` :124–167):
 
@@ -331,7 +331,7 @@ BG2:EE's `FLAGS=0` rows (NORMAL, FLOATTXT, REALMS, STONEBIG, TOOLTIP, …) reall
 TTF. The headless harness has no face driver (`video.loadFontFace` is absent outside the
 web driver), so there it loads BAM fonts for the same rows and never reproduced the bug.
 
-Pins: `packages/engine/test/font-atlas-upload.test.js` (sheet comes from `createSprite`
+Pins: `packages/formats/test/font-atlas-upload.test.js` (sheet comes from `createSprite`
 over the live buffer, lock/unlock around a late glyph, no lock before a sheet exists, the
 inverted sheet too, growth rebuilding the sheet).
 

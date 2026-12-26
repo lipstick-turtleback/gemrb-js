@@ -26,17 +26,17 @@ import {
 	setGuiDictionary,
 	WindowManager,
 } from "@gemrb-js/engine";
-import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
-import { Label } from "../src/core/GUI/Label.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
+import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
+import { Label } from "../src/core/GUI/Label.js";
 
 function captureLogs(fn) {
 	const lines = [];

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/GUILOAD.py — the load-game list window.
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
-import { BitOp } from "../core/globals.js";
 import { setTimer } from "../core/Interface.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
 import { isBG1, isBG2OrEE, isIWD1, maxPartySize, portraitStride } from "./GameCheck.js";
 import { saveTime } from "./GUISAVE.js";
 

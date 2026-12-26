@@ -12,10 +12,10 @@
 // there and then, and Done only moves on. `SoundIndex` is module state that wraps, and the
 // wrap is the only bound this page needs (`:87–92`).
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { RESOURCE_DIRECTORY } from "../../core/Interface.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
 import { controlSetVarAssoc, textAreaListResources } from "../../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin } from "./CharOverview.js";
 

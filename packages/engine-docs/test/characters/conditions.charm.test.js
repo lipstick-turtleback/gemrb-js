@@ -10,14 +10,14 @@
 // final STATE_CHARMED + EA matrix (:1253–1258).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Effect } from "@gemrb-js/engine/core/Effect.js";
 import { EffectQueue, FX_RESULT } from "@gemrb-js/engine/core/EffectQueue.js";
 import { OpcodeRegistry } from "@gemrb-js/engine/core/OpcodeRegistry.js";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { IF } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { OpcodeParams } from "@gemrb-js/engine/includes/opcode_params.js";
 import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
+import { Effect } from "@gemrb-js/formats/core/Effect.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const CHARM = 5; // effects.ids: State:Charmed / ControlCreature
 

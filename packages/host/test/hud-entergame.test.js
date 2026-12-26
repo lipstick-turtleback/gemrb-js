@@ -37,12 +37,12 @@ import {
 	setTimerClock,
 	updateTimers,
 } from "@gemrb-js/engine/core/Interface.js";
-import { MemoryFilesystem } from "@gemrb-js/engine/core/Resources/memory-fs.js";
 import { IF, SCR } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
 import { getSelectionChangeHandler } from "@gemrb-js/engine/GUIScripts/GUICommonWindows.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { importCharacter } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
 import { getEffects } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { loadHudWindows, openHudCanvas, prepareHudWindowManager } from "../src/windows.js";
 
@@ -138,7 +138,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 		"@gemrb-js/engine"
 	);
 	const { Verbal } = await import("@gemrb-js/engine/core/Scriptable/Actor.js");
-	const { encodePng } = await import("@gemrb-js/engine/plugins/PNGImporter/PNGImporter.js");
+	const { encodePng } = await import("@gemrb-js/formats/plugins/PNGImporter/PNGImporter.js");
 	const path = gameFolder("Baldur's Gate II Enhanced Edition/");
 	let now = 0;
 	const SDL = createSDL({ now: () => now, log: () => {} });

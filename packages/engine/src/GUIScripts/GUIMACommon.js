@@ -3,9 +3,9 @@
 // and GUIWMAP scripts: read the world-map selection, close the top window and
 // move the party, advancing game time by the route's hours.
 
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { ColorWhite } from "../core/RGBAColor.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
 import { closeTopWindow } from "./GUICommonWindows.js";
 
 // GUIMACommon.py reads the *game's own* GUIMA module for `WorldMapControl` (`import GUIMA`

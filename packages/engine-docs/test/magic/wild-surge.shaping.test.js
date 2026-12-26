@@ -4,7 +4,7 @@
 // spell-shaping"; the oracle applies them in `Scriptable::ModifyProjectile` (Scriptable.cpp:696–795),
 // which `CreateProjectile` calls when it has fetched the projectile (`:848`) — `SpellCast`
 // (`:1346–1414`) never sees `wildSurgeMods`. Port: `modifyProjectile`
-// (`core/Scriptable/Scriptable.js:1353`), called from `createProjectile` at `:1502`.
+// (`core/Scriptable/Scriptable.js:1358`), called from `createProjectile` at `:1502`.
 // The spans this file reads, in the oracle:
 //  - `:765–768`  saving_throw_mod is added to every feature of the header;
 //  - `:789–794`  projectile_speed_mod scales `pro->Speed`, with the `speed ? speed : 1` floor

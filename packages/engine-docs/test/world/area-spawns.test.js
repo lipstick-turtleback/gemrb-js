@@ -9,8 +9,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Game } from "@gemrb-js/engine/core/Game.js";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
-import { Point } from "@gemrb-js/engine/core/Region.js";
 import { SPF, Spawn } from "@gemrb-js/engine/core/Spawn.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 
 const record = (over = {}) => ({
 	name: "nest",

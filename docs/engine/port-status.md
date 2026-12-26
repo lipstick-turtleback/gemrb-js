@@ -221,12 +221,12 @@ Marker tiers: **unchecked** (`unverified, mechanically translated` — runtime w
 | core/GUI/ScrollBar.js | 0 | 0 | 1 |
 | core/GameScript/ScriptTables.js | 0 | 0 | 1 |
 | core/LevelUp.js | 0 | 0 | 1 |
-| core/RNG.js | 0 | 0 | 1 |
 | core/Rest.js | 0 | 0 | 1 |
 | core/Spellbook.js | 0 | 0 | 1 |
-| core/Strings/Format.js | 0 | 1 | 0 |
 | plugins/FXOpcodes/handlers.js | 0 | 0 | 1 |
 | plugins/GUIScript/GUIScript.js | 0 | 0 | 1 |
+| core/RNG.js | 0 | 0 | 1 |
+| core/Strings/Format.js | 0 | 1 | 0 |
 
 </details>
 

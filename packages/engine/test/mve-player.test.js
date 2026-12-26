@@ -6,15 +6,15 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
 import { GstMveCursor, GstMveDemuxStream } from "../src/plugins/MVEPlayer/gstmvedemux.js";
 import { computeWaitUsec, FrameResult, MVEPlayer } from "../src/plugins/MVEPlayer/MVEPlayer.js";
 import { ipaudio_uncompress } from "../src/plugins/MVEPlayer/mveaudiodec.js";

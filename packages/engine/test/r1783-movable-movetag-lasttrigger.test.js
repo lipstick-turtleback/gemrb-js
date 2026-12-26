@@ -6,18 +6,18 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ScriptableType } from "../src/core/Core.js";
-import { DebugMode, setDebugMode } from "../src/core/Debug.js";
-import { MAX_TRIGGERS } from "../src/core/GameScript/ScriptFlags.js";
-import { BitOp } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { DebugMode, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { ScriptableType } from "../src/core/Core.js";
+import { MAX_TRIGGERS } from "../src/core/GameScript/ScriptFlags.js";
 import { moveTag } from "../src/core/Scriptable/Movable.js";
 import { Scriptable } from "../src/core/Scriptable/Scriptable.js";
 

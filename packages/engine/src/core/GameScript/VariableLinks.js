@@ -7,10 +7,10 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { BitOp, GFFlags, setBits } from "../globals.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
-import { Color } from "../RGBAColor.js";
+import { BitOp, GFFlags, setBits } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { AF_MERGESTRINGS, TF_MERGESTRINGS } from "./ScriptFlags.js";
 
 const equal = (a, b) => a === b;

@@ -7,10 +7,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { FX_TARGET } from "../src/core/Effect.js";
+import { FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { EFFECT_FLAGS, FX_RESULT } from "../src/core/EffectQueue.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
 import { UNHARDCODED_IWD2 } from "../src/data/unhardcoded/index.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 import { buildIwdOpcodes } from "../src/plugins/IWDOpcodes/IWDOpcodes.js";
@@ -110,7 +110,7 @@ test("r1963 the three IWD summon opcodes are registered once, with their upstrea
 
 test("r1963 every IWD2 effects.ids name resolves to a handler somewhere", () => {
 	// The boot installs the FX, IWD and PST tables into one registry and then resolves names from
-	// the game's effects.ids (boot.js:4664–4673). Measured here over the three builders, so a
+	// the game's effects.ids (boot.js:4687–4696). Measured here over the three builders, so a
 	// future rename in one of them cannot silently orphan an opcode the game ships.
 	const have = new Set(descs().map((d) => d.name.toUpperCase()));
 	const missing = IWD2_EFFECT_NAMES.filter((n) => !have.has(n.toUpperCase()));

@@ -12,8 +12,21 @@
 // the bread-and-butter predicates authored BG2 scripts test every tick. Each
 // handler is (sender, trigger, runtime) => 0|1, matching ScriptLinks.js.
 
-import { GA, IE } from "../../includes/ie_stats.js";
-import { SClassID } from "../../includes/SClassID.js";
+import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { GFFlags, timeOfDay } from "@gemrb-js/formats/core/globals.js";
+import {
+	DiffMode,
+	IE_VARIABLE_SIZE,
+	RESREF_SIZE,
+	resRefEquals,
+	variableEquals,
+} from "@gemrb-js/formats/core/ie_types.js";
+import { defaultRuntimeLog } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { getOrient } from "@gemrb-js/formats/core/Orientation.js";
+import { GemPolygon } from "@gemrb-js/formats/core/Polygon.js";
+import { Point, SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { HCStrings } from "../../includes/strrefs.js";
 import { AREA_TYPE } from "./../../plugins/AREImporter/AREFormat.js";
 import {
@@ -24,26 +37,13 @@ import {
 	withinPersonalRange,
 	withinRange,
 } from "../Core.js";
-import { DebugMode, inDebugMode } from "../Debug.js";
 import { IMM } from "../EffectQueue.js";
 import { EventMgr } from "../GUI/EventMgr.js"; // Triggers.cpp:4314 — TouchInputEnabled static
-import { GFFlags, timeOfDay } from "../globals.js";
 import {
 	getAmbientManager,
 	getDeathVarFormat as interfaceGetDeathVarFormat,
 } from "../Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../Inventory.js";
-import {
-	DiffMode,
-	IE_VARIABLE_SIZE,
-	RESREF_SIZE,
-	resRefEquals,
-	variableEquals,
-} from "../ie_types.js";
-import { defaultRuntimeLog } from "../Logging/Logging.js";
-import { getOrient } from "../Orientation.js";
-import { GemPolygon } from "../Polygon.js";
-import { Point, SearchmapPoint } from "../Region.js";
 import { Modal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
 import { Highlightable } from "../Scriptable/Highlightable.js"; // Triggers.cpp:4901 As<Highlightable>

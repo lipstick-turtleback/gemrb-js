@@ -6,10 +6,10 @@
 // written by hand from the page, so a shifted field fails here.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BinaryFormatError } from "@gemrb-js/engine/core/errors.js";
-import { parseBamSync } from "@gemrb-js/engine/plugins/BAMImporter/BAMImporter.js";
-import { parseMosSync } from "@gemrb-js/engine/plugins/MOSImporter/MOSImporter.js";
-import { decodePvrzRgba, parsePvrz } from "@gemrb-js/engine/plugins/PVRZImporter/PVRZImporter.js";
+import { BinaryFormatError } from "@gemrb-js/formats/core/errors.js";
+import { parseBamSync } from "@gemrb-js/formats/plugins/BAMImporter/BAMImporter.js";
+import { parseMosSync } from "@gemrb-js/formats/plugins/MOSImporter/MOSImporter.js";
+import { decodePvrzRgba, parsePvrz } from "@gemrb-js/formats/plugins/PVRZImporter/PVRZImporter.js";
 
 /** Absolute-position writer; widths are explicit at every call site. */
 class Bytes {

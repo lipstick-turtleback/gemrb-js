@@ -18,8 +18,8 @@
 // search space implies — 64 entries, the room count, and one full re-roll sweep — and logs when the
 // bound is hit instead of spinning (rule 21).
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 /* ---- maze_defs.py: the header and entry indices (Game.h) ---- */
 const MH_POS1X = 0;

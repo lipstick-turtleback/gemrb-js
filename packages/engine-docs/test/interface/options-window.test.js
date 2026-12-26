@@ -14,7 +14,6 @@ import test from "node:test";
 import { setGuiDictionary } from "@gemrb-js/engine/core/GUI/GUIScriptInterface.js";
 import { WindowFlags } from "@gemrb-js/engine/core/GUI/Window.js";
 import { WindowManager } from "@gemrb-js/engine/core/GUI/WindowManager.js";
-import { BitOp, GFFlags } from "@gemrb-js/engine/core/globals.js";
 import {
 	applyTooltipDelay,
 	clearFeature,
@@ -32,6 +31,7 @@ import {
 	openQuitMsgWindow,
 	openVideoOptions,
 } from "@gemrb-js/engine/GUIScripts/GUIOPT.js";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
 
 /** A control the helpers may talk to: every setter records, every read answers a fixed value. */
 function fakeControl(id) {

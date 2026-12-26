@@ -14,9 +14,9 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { Table } from "../src/core/Table.js";
 import { initializeIEScript } from "../src/index.js";
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
 
 const layout = `2DA V1.0
 0

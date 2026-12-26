@@ -22,11 +22,11 @@
 // quadrant groups (q1.y == q2.y == -q3.y). Square sizes delegate to PlotCircle, whose
 // groups of eight are ordered otherwise, so they are filled by rows here (LIGHTROUND-1).
 
-import { plotEllipse } from "./Geometry.js";
-import { Palette } from "./Palette.js";
-import { Region } from "./Region.js";
-import { Color, ColorBlack } from "./RGBAColor.js";
-import { PixelFormat } from "./Video/Pixels.js";
+import { plotEllipse } from "@gemrb-js/formats/core/Geometry.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { VideoDriver } from "./Video/Video.js";
 
 let lightPalette = null;

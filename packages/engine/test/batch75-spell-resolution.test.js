@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { SClassID } from "../src/includes/SClassID.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import {
 	GameData,
 	resolveItemName,

@@ -7,13 +7,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { composeAreaView } from "@gemrb-js/engine";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { DF_FREEZE_SCRIPTS, DF_IN_DIALOG } from "../src/core/GUI/GameControlDefs.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { Region } from "../src/core/Region.js";
 import { GetContinueWindow } from "../src/GUIScripts/GUIWORLD.js";
 
 /** The authored GUIW 9 continue/end window (GUIWORLD.py OpenDialogButton) needs

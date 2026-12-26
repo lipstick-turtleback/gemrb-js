@@ -44,6 +44,21 @@ export function packageOf(projects, file) {
 	return around.sort((a, b) => b.folder.length - a.folder.length)[0];
 }
 
+/** The file that a name such as `@gemrb-js/engine/core/Region.js` stands for, or null. */
+export function fileOfName(projects, name) {
+	const owner = projects.find((project) => `${name}/`.startsWith(`${project.name}/`));
+	if (!owner?.exports) return null;
+	const sub = `.${name.slice(owner.name.length)}`;
+	const inside = (path) => join(owner.folder, path).replaceAll("\\", "/");
+	if (typeof owner.exports[sub] === "string") return inside(owner.exports[sub]);
+	for (const [pattern, path] of Object.entries(owner.exports)) {
+		const [head, tail] = pattern.split("*");
+		if (tail !== undefined && sub.startsWith(head) && sub.endsWith(tail))
+			return inside(path.replace("*", sub.slice(head.length, sub.length - tail.length)));
+	}
+	return null;
+}
+
 /** `start` and all that can be reached from it. */
 function reach(projects, start, next) {
 	const found = new Set(start);

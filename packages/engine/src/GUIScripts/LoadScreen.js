@@ -12,12 +12,12 @@
 // 100 the bar's EndReached closes the window. `svc` seams: loadWindow,
 // loadTable, getVar, getString, getGameString, getPicture, gamePause, gs.
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { roll, setTimer } from "../core/Interface.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
 import {
 	buttonSetPicture,
 	controlSetVarAssoc,

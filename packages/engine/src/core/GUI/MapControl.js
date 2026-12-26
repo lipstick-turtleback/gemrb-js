@@ -21,14 +21,14 @@
 //   hasFeature(flag)               core->HasFeature (PST_STATE_FLAGS)
 //   setMoveViewPort(p, spd, c)     core->timer.SetMoveViewPort
 
-import { IE_CURSOR } from "../../includes/ie_cursors.js";
 // Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
-import { BitOp, hasFeature as coreHasFeature, GFFlags } from "../globals.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
+import { BitOp, hasFeature as coreHasFeature, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
+import { ColorBlack, ColorGreen, ColorGreenDark } from "@gemrb-js/formats/core/RGBAColor.js";
+import { IE_CURSOR } from "../../includes/ie_cursors.js";
 import { MapDebugFlags } from "../Map.js";
-import { Point, Region, Size } from "../Region.js";
-import { ColorBlack, ColorGreen, ColorGreenDark } from "../RGBAColor.js";
 import { Control, ControlType } from "./Control.js";
 import { GEM_KEY, GEM_MB, mouseButtonState } from "./EventMgr.js";
 import { getGuiDictionary } from "./GUIScriptInterface.js";

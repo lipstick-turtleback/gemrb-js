@@ -10,7 +10,7 @@
 //  - the DebugMode sync table (Debug.h:13–24) and that creating a logger never syncs it.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DebugMode, getDebugModes } from "@gemrb-js/engine/core/Debug.js";
+import { DebugMode, getDebugModes } from "@gemrb-js/formats/core/Debug.js";
 import {
 	CATEGORY_DEBUG_MODES,
 	categoryOf,
@@ -21,7 +21,7 @@ import {
 	LogCategory,
 	logLevelName,
 	OWNER_CATEGORY,
-} from "@gemrb-js/engine/core/Logging/MainLogger.js";
+} from "@gemrb-js/formats/core/Logging/MainLogger.js";
 
 /** A logger with a capturing sink and a frozen clock (01:01:01.001 local time). */
 function harness(options = {}) {

@@ -25,7 +25,8 @@ import {
 	DLG_TR_TEXT,
 	DLG_TR_TRIGGER,
 	DLG_TR_UNSOLVED,
-} from "@gemrb-js/engine/plugins/DLGImporter/DLGImporter.js";
+} from "@gemrb-js/formats/plugins/DLGImporter/DLGImporter.js";
+import { portFile } from "../../../../scripts/port-roots.mjs";
 
 const ORACLE = new URL("../../../../_refs_/gemrb-master/gemrb/", import.meta.url);
 const DIALOG_H = new URL("core/Dialog.h", ORACLE);
@@ -114,7 +115,7 @@ test("eight of the ten bits are tested; 0x80 and 0x4000 are defined and never re
 
 test("the port tests the same eight bits and no invented arm", { skip: absent }, () => {
 	const read = (path) =>
-		readFileSync(new URL(`../../../engine/src/${path}`, import.meta.url), "utf8");
+		readFileSync(new URL(`../../../../${portFile(path)}`, import.meta.url), "utf8");
 	const arms = (text) => [
 		...new Set([...text.matchAll(/&\s*DLG_TR_(\w+)/gu)].map(([, name]) => name)),
 	];

@@ -9,9 +9,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Button, ButtonFlags } from "@gemrb-js/engine/core/GUI/Button.js";
 import { ViewFlags } from "@gemrb-js/engine/core/GUI/View.js";
-import { BitOp, GFFlags } from "@gemrb-js/engine/core/globals.js";
-import { Region } from "@gemrb-js/engine/core/Region.js";
-import { BlitFlags } from "@gemrb-js/engine/core/Sprite2D.js";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 
 const sprite = (w, h, x = 0, y = 0) => ({
 	Frame: { x, y, w, h },

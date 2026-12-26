@@ -5,14 +5,14 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { dispatchGuiScriptFunction, resolveGuiScriptModule } from "../src/boot.js";
 import { ProtagonistMode } from "../src/core/Game.js";
 import { Button } from "../src/core/GUI/Button.js";
-import { Region } from "../src/core/Region.js";
 import * as SharedGame from "../src/GUIScripts/Game.js";
 import * as PstGame from "../src/GUIScripts/pst/Game.js";
 import * as PstMessage from "../src/GUIScripts/pst/MessageWindow.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /** A facade whose stat table is written per test; `pcs[slot]` is a `{stat: value}` map. */
 function fakeSvc({ pcs = {}, partySize = 6, rolls = [], items = [], sounds = [] } = {}) {

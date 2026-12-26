@@ -3,14 +3,14 @@
 // mechanics" states: GetDexterityAC negates the Dexterity AC under STATE_BLIND
 // unless HasFeat(BlindFight) (Actor.cpp:2386) — but only on the third-edition
 // path, because the !third early return at :2367–2369 precedes it. Port:
-// Actor.getDexterityAC, Actor.js:2320–2341 (return at :2321–2323, gate at :2334).
+// Actor.getDexterityAC, Actor.js:2324–2345 (return at :2321–2323, gate at :2334).
 // Literal vectors through the real hasFeat/setFeat bitfield, no actor fixture.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BitOp } from "@gemrb-js/engine/core/globals.js";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { Feat } from "@gemrb-js/engine/includes/ie_feats.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /** A bare actor: the stat tables, the two AC seams, DEX 18 → a +4 ability bonus. */
 function actorOf({ third, feat = false, blind = true } = {}) {

@@ -204,8 +204,8 @@ dword back over the shipped one (`WMPImporter.cpp:276–277`, `GetAreaStatus(tru
 
 ## 6. The port's mapping
 
-`packages/engine/src/core/WorldMap.js` — `WorldMap`, `WorldMapArray`, `WMP_ENTRY` and
-`WMPDirection` with the constants above; `packages/engine/src/plugins/WMPImporter/WMPImporter.js`
+`packages/formats/src/core/WorldMap.js` — `WorldMap`, `WorldMapArray`, `WMP_ENTRY` and
+`WMPDirection` with the constants above; `packages/formats/src/plugins/WMPImporter/WMPImporter.js`
 — `parseWmp` (both headers, `WMP_V1 = "WMAPV1.0"`, variant2 for PST's second map),
 `buildWorldMapArray` and `putWorldMap`; `ResourceMgr.js`'s `WorldMapMgr` is the cache seam.
 Travel actions reach it through `ActionLinks.js`/`GSUtils.js` (`core/Scriptable/Scriptable`'s

@@ -17,14 +17,14 @@
 // same pixel memory and palette object) and re-syncs it when the engine swaps the
 // pixels, palette, colour key or render flags. Nothing in the drawing logic changes.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Palette } from "../../core/Palette.js";
-import { Region } from "../../core/Region.js";
-import { Color } from "../../core/RGBAColor.js";
-import { BlitFlags, Sprite2D } from "../../core/Sprite2D.js";
-import { shaderGreyscale, shaderSepia, shaderTint } from "../../core/Video/Pixels.js";
-import { decodeRLEData } from "../../core/Video/RLE.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { BlitFlags, Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { shaderGreyscale, shaderSepia, shaderTint } from "@gemrb-js/formats/core/Video/Pixels.js";
+import { decodeRLEData } from "@gemrb-js/formats/core/Video/RLE.js";
 import { SDL } from "./SDL.js";
 import { PixelFormatForSurface } from "./SDLPixelIterator.js";
 

@@ -15,7 +15,20 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { AnimationFactory, CycleEntry } from "../src/core/AnimationFactory.js";
+import { AnimationFactory, CycleEntry } from "@gemrb-js/formats/core/AnimationFactory.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Item } from "@gemrb-js/formats/core/Item.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	log,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction, controlActionKey, INVALID_VALUE } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_MB, mouseDown } from "../src/core/GUI/EventMgr.js";
@@ -24,20 +37,8 @@ import { setGuiDictionary } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { ScrollBar } from "../src/core/GUI/ScrollBar.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { BitOp } from "../src/core/globals.js";
 import { CREItem, IE_INV_ITEM, Inventory, ieInventoryType, SLOT } from "../src/core/Inventory.js";
-import { Item } from "../src/core/Item.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	log,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Point, Region } from "../src/core/Region.js";
 import { Container as AreaContainer, IE_CONTAINER_PILE } from "../src/core/Scriptable/Container.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
 import {
 	bindContainer,
 	CONTAINER_WINDOW_ID,
@@ -47,7 +48,6 @@ import {
 	setItemButton,
 } from "../src/GUIScripts/Container.js";
 import { SV_HEIGHT } from "../src/GUIScripts/GameCheck.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { CHUImporter } from "../src/plugins/CHUImporter/CHUImporter.js";
 import { getContainer } from "../src/plugins/GUIScript/GUIScript.js";
 import { CHU_CONTROL, chuBytes } from "./helpers/chu-pack.js";
@@ -459,7 +459,7 @@ function makeSession({ gameType = "bg2", pileRefs = [], packed = {} } = {}) {
 		getString: (ref) => `str:${ref}`,
 		playSound: (sound) => world.sounds.push(sound),
 	};
-	// Interface.cpp:1957–1971 (boot.js:2931–2943): the GUI-behaviour loop runs
+	// Interface.cpp:1957–1971 (boot.js:2954–2966): the GUI-behaviour loop runs
 	// OpenContainerWindow on the tick DF_IN_CONTAINER is raised, and
 	// CloseContainerWindow once the container or UseContainer is gone. The
 	// harness drives that same step instead of calling the scripts directly.

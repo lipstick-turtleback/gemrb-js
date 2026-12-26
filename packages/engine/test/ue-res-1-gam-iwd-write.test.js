@@ -8,10 +8,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
 import { Game } from "../src/core/Game.js";
-import { GFFlags } from "../src/core/globals.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
 import { GAMVersion } from "../src/core/versions.js";
 import {
 	exportGame,

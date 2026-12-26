@@ -39,7 +39,7 @@ async function arena() {
 }
 
 test("JoinParty: recruits same-area actor (EA_PC + in party)", { skip }, async () => {
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const { joinPartyCore } = await import("../src/core/GameScript/ActionLinks.js");
 	const { eng, map } = await arena();
 	await eng.cache.prefetchCreature("CSTHIEF1");

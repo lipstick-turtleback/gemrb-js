@@ -56,6 +56,52 @@ export function moveCites(text, file, move, { alone = true, lost = () => {} } = 
 	});
 }
 
+const NAME_OR_SPAN =
+	/([\w./-]*[\w-]\.(?:cpp|h|py|mly|ids|2da|java|ml|m?js))(?::\d+(?:[-–]\d+)?)?|((?<![\w./]):|,\s?)(\d+)(?:([-–])(\d+))?(?![\w.])/g;
+
+/**
+ * The spans of a page that do not name their file: `:120–130` after `Map.js`, and `140` in `Map.js:12,140`. They mean
+ * the file named last in their paragraph. A span after a short name stays: next to `Map.js`, `:120` is as often a line
+ * of the `Map.cpp` that the page is about.
+ * @param {string} text
+ * @param {string} file the edited file, from the repository's root
+ * @param {(line: number) => number|null} move
+ * @param {{ alone?: boolean, old?: boolean[], lost?: (cite: string) => void }} [options] `old`: which lines may be moved
+ */
+export function moveLoose(text, file, move, { alone = true, old = [], lost = () => {} } = {}) {
+	const means = (path) =>
+		path.includes("/") ? `/${file}`.endsWith(`/${path}`) : alone && path === basename(file);
+	let named = null;
+	let inList = false; // a comma goes on with a list only right after a span
+	return text
+		.split("\n")
+		.map((line, i) => {
+			if (!line.trim()) named = null;
+			inList = false;
+			let end = 0;
+			return line.replace(NAME_OR_SPAN, (whole, path, mark, from, dash, to, at) => {
+				const joined = inList && at === end;
+				end = at + whole.length;
+				if (path) {
+					named = path;
+					inList = /:\d/.test(whole);
+					return whole;
+				}
+				if (mark !== ":" && !joined) return whole;
+				inList = true;
+				if (old[i] === false || !named || !means(named)) return whole;
+				if (!joined && !/^packages\/.*\/src\//.test(named)) return whole;
+				const [a, b] = [move(Number(from)), dash ? move(Number(to)) : 0];
+				if (a === null || b === null) {
+					lost(`${named} ${whole}`);
+					return whole;
+				}
+				return `${mark}${a}${dash ? dash + b : ""}`;
+			});
+		})
+		.join("\n");
+}
+
 /** Which lines of `text` were there `before`; the others were written since, with the numbers of now. */
 export function oldLines(text, before) {
 	const old = new Set(before.split("\n"));
@@ -108,11 +154,15 @@ function main(argv) {
 		const move = mover(git("diff", "-U0", base, "--", file));
 		const alone = tracked.filter((path) => basename(path) === basename(file)).length === 1;
 		for (const [path, text] of texts) {
-			if (!text.includes(`${basename(file)}:`)) continue;
+			if (!text.includes(basename(file))) continue;
 			const old = markOf(path);
 			const lost = (cite) => console.log(`${path}: ${cite} was itself edited; look at it`);
 			const moved = (line, i) => (old[i] ? moveCites(line, file, move, { alone, lost }) : line);
-			texts.set(path, text.split("\n").map(moved).join("\n"));
+			const named = text.split("\n").map(moved).join("\n");
+			texts.set(
+				path,
+				path.endsWith(".md") ? moveLoose(named, file, move, { alone, old, lost }) : named,
+			);
 		}
 	}
 	let changed = 0;

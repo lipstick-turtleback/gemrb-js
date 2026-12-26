@@ -18,7 +18,7 @@ import {
 	startingGold,
 	storeAbilityRoll,
 } from "@gemrb-js/engine/core/CharGen.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /** A 2DA-shaped table over a literal matrix; an unknown row or column reads 0. */
 function table(rowNames, columnNames, values) {

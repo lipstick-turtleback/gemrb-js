@@ -21,7 +21,7 @@ import { UNHARDCODED_BG2 } from "@gemrb-js/engine/data/unhardcoded/bg2.js";
 import { UNHARDCODED_IWD } from "@gemrb-js/engine/data/unhardcoded/iwd.js";
 import { UNHARDCODED_IWD2 } from "@gemrb-js/engine/data/unhardcoded/iwd2.js";
 import { UNHARDCODED_PST } from "@gemrb-js/engine/data/unhardcoded/pst.js";
-import { parseChitinKey } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { parseChitinKey } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 

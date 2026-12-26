@@ -6,8 +6,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DebugMode, getDebugModes, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	removeLogWriter,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { IE_ANI } from "../src/core/CharAnimations.js";
-import { DebugMode, getDebugModes, setDebugMode } from "../src/core/Debug.js";
 import {
 	ambientActivateCore,
 	interruptSpellcasting,
@@ -15,17 +25,7 @@ import {
 	moveNearerToPoint,
 	playSequenceCore,
 } from "../src/core/GameScript/GSUtils.js";
-import { BitOp } from "../src/core/globals.js";
 import { setAmbientManager } from "../src/core/Interface.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import {
-	addLogWriter,
-	getMainLogLevel,
-	removeLogWriter,
-	setMainLogLevel,
-	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { Point } from "../src/core/Region.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import {
 	AnimationFlags,

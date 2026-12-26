@@ -62,7 +62,7 @@ test("COMBATDETAILS-2: an Actor object and a global id answer the same report", 
 	const byActor = svc.GetCombatDetails(pc, 0);
 	const byId = svc.GetCombatDetails(pc.getGlobalID(), 0);
 	assert.ok(byActor && byId, "both resolve — a silent null would be rule-12 bug");
-	assert.deepEqual(byActor, byId, "actorOf's duck-typed bridge (GUIScript.js:2582)");
+	assert.deepEqual(byActor, byId, "actorOf's duck-typed bridge (GUIScript.js:2586)");
 });
 
 test("COMBATDETAILS-3: the left/right hand flag changes the report", { skip }, async () => {

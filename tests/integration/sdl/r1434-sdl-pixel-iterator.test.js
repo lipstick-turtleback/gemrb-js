@@ -7,17 +7,17 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { LogLevel } from "@gemrb-js/engine/core/Logging/Logger.js";
+import { setSDL } from "@gemrb-js/engine/plugins/SDLVideo/SDL.js";
+import { PixelFormatForSurface } from "@gemrb-js/engine/plugins/SDLVideo/SDLPixelIterator.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "@gemrb-js/engine/core/Logging/Logging.js";
-import { Palette } from "@gemrb-js/engine/core/Palette.js";
-import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
-import { setSDL } from "@gemrb-js/engine/plugins/SDLVideo/SDL.js";
-import { PixelFormatForSurface } from "@gemrb-js/engine/plugins/SDLVideo/SDLPixelIterator.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Palette } from "@gemrb-js/formats/core/Palette.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { createSDL } from "@gemrb-js/sdl";
 
 const SDL = createSDL({ now: () => 0, log: () => {} });

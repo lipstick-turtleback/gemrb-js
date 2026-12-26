@@ -8,13 +8,13 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
 import { bootEngine } from "@gemrb-js/engine";
+import { AnimationFactory } from "@gemrb-js/formats/core/AnimationFactory.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
+import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { AnimationFactory } from "../src/core/AnimationFactory.js";
-import { Region } from "../src/core/Region.js";
-import { Sprite2D } from "../src/core/Sprite2D.js";
-import { PixelFormat } from "../src/core/Video/Pixels.js";
 import { setVideoDriver, Video, VideoDriver } from "../src/core/Video/Video.js";
 import { IWDEE_GUI_ART_SCALE } from "../src/data/unhardcoded/index.js";
 

@@ -13,10 +13,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, toggleLogging } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonState } from "../src/core/GUI/Button.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import {
 	BOOK_NAMES,
 	BOOK_TYPE_COUNT,

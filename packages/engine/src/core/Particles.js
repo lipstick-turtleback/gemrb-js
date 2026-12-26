@@ -19,14 +19,14 @@
 // setBitmap. The dice Roll(3,5,bonus) is expanded inline (3×RAND(1,5)+bonus).
 // IE_ANI_CAST (CharAnimations.h:33) is a local constant.
 
-import { strtounsigned } from "./globals.js";
-import { LogLevel } from "./Logging/Logger.js";
-import { log } from "./Logging/Logging.js";
-import { clampToOrientation } from "./Orientation.js";
-import { Point, Region } from "./Region.js";
-import { Color } from "./RGBAColor.js";
-import { RAND } from "./RNG.js";
-import { BlitFlags } from "./Sprite2D.js";
+import { strtounsigned } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { clampToOrientation } from "@gemrb-js/formats/core/Orientation.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { VideoDriver } from "./Video/Video.js";
 
 // P_GROW / P_FADE / P_EMPTY (Particles.h:29–31).

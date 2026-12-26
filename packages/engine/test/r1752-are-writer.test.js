@@ -11,7 +11,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { TileMap } from "../src/core/TileMap.js";
 import {
 	ARE_V9_1,
@@ -100,7 +100,9 @@ test("the PST automap dword is written only for AUTOMAP_INI and keeps the header
 
 test("door sounds are blanked only for the defsound door rows (S3-06)", () => {
 	const bytes = new Uint8Array(
-		readFileSync(new URL("./fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url)),
+		readFileSync(
+			new URL("../../formats/test/fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url),
+		),
 	);
 	const header = parseAre({ name: "AR0100", bytes });
 	const entities = parseAreEntities(bytes, header);
@@ -169,7 +171,9 @@ test("a V9.1 area round-trips: big header, OrigAreaDifficulty, area-script stub 
 
 test("iwd2 door flags are remapped in and out of a V9.1 file (S3-02, AREImporter.cpp:434–455)", () => {
 	const bytes = new Uint8Array(
-		readFileSync(new URL("./fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url)),
+		readFileSync(
+			new URL("../../formats/test/fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url),
+		),
 	);
 	const header = parseAre({ name: "AR0100", bytes });
 	const entities = parseAreEntities(bytes, header);

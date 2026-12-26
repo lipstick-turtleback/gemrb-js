@@ -5,9 +5,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { CachePath, cacheDirectory } from "@gemrb-js/formats/core/Streams/FileCache.js";
 import { swapoutArea } from "../src/core/Interface.js";
-import { CachePath, cacheDirectory } from "../src/core/Streams/FileCache.js";
 
 const cacheKey = (name) => `${CachePath}/${name}`;
 

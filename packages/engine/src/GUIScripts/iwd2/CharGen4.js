@@ -6,7 +6,7 @@
 // upstream is explicit that this only works for a first-level character (`:22–24`); the port
 // keeps the restriction rather than inventing a general path.
 
-import { IE } from "../../includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { updateOverview } from "./CharOverview.js";

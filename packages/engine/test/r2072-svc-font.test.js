@@ -11,9 +11,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Button } from "../src/core/GUI/Button.js";
-import { Region } from "../src/core/Region.js";
 import { controlSetFont } from "../src/plugins/GUIScript/GUIScript.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";

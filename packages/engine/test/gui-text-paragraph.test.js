@@ -8,10 +8,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Font } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
-import { Font } from "../src/core/GUI/TextSystem/Font.js";
 import { TextContainer } from "../src/core/GUI/TextSystem/TextContainer.js";
-import { Region } from "../src/core/Region.js";
 
 /** 5px glyphs, 10px lines — deterministic metrics for the layout law. */
 function stubFont() {

@@ -10,19 +10,19 @@
 // GemRB GameScript.cpp runtime. One GameScript per owner and script slot, with
 // the dispatch tables and RandomNumValue shared by a game's ScriptRuntime.
 
-import { GA, IE } from "../../includes/ie_stats.js";
-import { SClassID } from "../../includes/SClassID.js";
+import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { IE_VARIABLE_SIZE, RESREF_SIZE } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { defaultRuntimeLog, log as Log, logData } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { roll as coreRoll, RAND } from "@gemrb-js/formats/core/RNG.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { RCCache } from "../Cache.js";
 import { bg2TimeStruct, ScriptableType } from "../Core.js";
-import { DebugMode, inDebugMode } from "../Debug.js";
 import { DF_IN_DIALOG, DF_POSTPONE_SCRIPTS } from "../GUI/GameControlDefs.js";
-import { BitOp, GFFlags } from "../globals.js";
-import { IE_VARIABLE_SIZE, RESREF_SIZE } from "../ie_types.js";
 import { Journal } from "../Journal.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { defaultRuntimeLog, log as Log, logData } from "../Logging/Logging.js";
-import { Point, Region } from "../Region.js";
-import { roll as coreRoll, RAND } from "../RNG.js";
 import { IF } from "../Scriptable/Scriptable.js";
 import { defineStringUnion } from "./ActionParams.js";
 import { ownAction, paramCopyNoOverride, ScriptVariables } from "./GSUtils.js";

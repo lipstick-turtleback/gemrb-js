@@ -3,6 +3,10 @@
 // window scripts use (the shared scrollbar template, ReplaceSubview/CreateSubview
 // and the CreateView control factory of GUIScript.cpp:1984–2116).
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { Button } from "../core/GUI/Button.js";
 import { Console } from "../core/GUI/Console.js";
 import { registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
@@ -13,10 +17,6 @@ import { TextArea } from "../core/GUI/TextArea.js";
 import { View } from "../core/GUI/View.js";
 import { WorldMapControl } from "../core/GUI/WorldMapControl.js";
 import { getFont } from "../core/Interface.js";
-import { LogLevel } from "../core/Logging/Logger.js";
-import { log as Log } from "../core/Logging/Logging.js";
-import { Region } from "../core/Region.js";
-import { SClassID } from "../includes/SClassID.js";
 import { isBG1, isBG2EE, isBG2OrEE, isIWDEE } from "./GameCheck.js";
 
 /** GUIClasses.py:83–91 IE_GUI_* view types SelectView accepts. */

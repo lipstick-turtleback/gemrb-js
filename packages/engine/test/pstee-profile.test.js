@@ -8,6 +8,8 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
@@ -28,8 +30,6 @@ import { UNHARDCODED_BG2EE, UNHARDCODED_PST } from "../src/data/unhardcoded/inde
 import { isAnyEE, isPST, isPSTEE } from "../src/GUIScripts/GameCheck.js";
 import { createScrollbarArgs } from "../src/GUIScripts/GUIClasses.js";
 import { GFFlags, MemoryStream, ParseBCS } from "../src/index.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
-import { parseIni } from "../src/plugins/INIImporter/INIImporter.js";
 
 function installWith(engineLua) {
 	const bytes = new TextEncoder().encode(engineLua);

@@ -6,9 +6,9 @@
 // button always read "off" and the portrait-pane flag was never set.
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine } from "../src/boot.js";
-import { BitOp } from "../src/core/globals.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { aiPress } from "../src/GUIScripts/MenuWindow.js";
 import { minimizePortraits } from "../src/GUIScripts/PortraitWindow.js";
 

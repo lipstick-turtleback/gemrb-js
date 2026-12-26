@@ -6,7 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { Highlightable, TRIGGER } from "../src/index.js";
 
 const mk = ({ features = new Set(), scriptName = "trap1", resets = false } = {}) => {

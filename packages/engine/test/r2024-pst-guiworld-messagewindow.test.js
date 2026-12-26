@@ -7,13 +7,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { TextArea, TextAreaFlags } from "../src/core/GUI/TextArea.js";
 import { Window, WindowFlags } from "../src/core/GUI/Window.js";
-import { BitOp } from "../src/core/globals.js";
-import { Region } from "../src/core/Region.js";
 import * as SharedGuiWorld from "../src/GUIScripts/GUIWORLD.js";
 import * as SharedMessage from "../src/GUIScripts/MessageWindow.js";
 import { GS } from "../src/GUIScripts/MessageWindow.js";

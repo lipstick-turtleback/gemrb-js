@@ -14,7 +14,7 @@ import { fileURLToPath } from "node:url";
 import { game_flags } from "@gemrb-js/engine/core/Interface.js";
 import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/bg2ee.js";
 import { UNHARDCODED_IWDEE } from "@gemrb-js/engine/data/unhardcoded/iwdee.js";
-import { parseIni } from "@gemrb-js/engine/plugins/INIImporter/INIImporter.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
 
 const PAGE = fileURLToPath(new URL("../../mechanics/runtime/game-features.md", import.meta.url));
 const ORACLE = new URL("../../../../_refs_/gemrb-master/gemrb/unhardcoded/", import.meta.url);

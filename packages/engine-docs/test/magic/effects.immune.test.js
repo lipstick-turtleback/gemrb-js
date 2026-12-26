@@ -36,7 +36,7 @@ import {
 	IMM,
 } from "@gemrb-js/engine";
 import { getTokenDictionary } from "@gemrb-js/engine/core/Interface.js";
-import { resRefEquals } from "@gemrb-js/engine/core/ie_types.js";
+import { resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
 
 // gemrb/unhardcoded/bg2ee/effects.ids:103,208,269,325,350 + the IWD-only names of the same family.
 const IDS = {

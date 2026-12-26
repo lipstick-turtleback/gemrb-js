@@ -8,10 +8,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { GameControl, ScreenFlags } from "../src/core/GUI/GameControl.js";
 import { setConfig } from "../src/core/Interface.js";
-import { Point, Region } from "../src/core/Region.js";
 import { MOD_TYPE } from "../src/core/Scriptable/Actor.js";
 import { IF } from "../src/core/Scriptable/Scriptable.js";
 

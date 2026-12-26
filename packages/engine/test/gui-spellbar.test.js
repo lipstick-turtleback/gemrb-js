@@ -25,10 +25,10 @@ import {
 	TargetMode,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { ITEM_LOC } from "@gemrb-js/formats/core/Item.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { startGameControl } from "../src/core/Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT } from "../src/core/Inventory.js";
-import { ITEM_LOC } from "../src/core/Item.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 

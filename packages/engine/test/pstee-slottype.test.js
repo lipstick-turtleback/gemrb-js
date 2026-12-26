@@ -10,6 +10,7 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
@@ -24,7 +25,6 @@ import {
 	UNHARDCODED_PST,
 	UNHARDCODED_PSTEE,
 } from "../src/data/unhardcoded/index.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 import { CRE_V1_0, creItemSlotCount } from "../src/plugins/CREImporter/CREImporter.js";
 
 /**

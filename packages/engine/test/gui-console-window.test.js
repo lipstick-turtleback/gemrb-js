@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Console } from "../src/core/GUI/Console.js";
 import { Control } from "../src/core/GUI/Control.js";
 import { getScriptingView, registerScriptableWindow } from "../src/core/GUI/GUIScriptInterface.js";
@@ -8,7 +9,6 @@ import { Label } from "../src/core/GUI/Label.js";
 import { TextArea, TextAreaFlags } from "../src/core/GUI/TextArea.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { Window, WindowAction, WindowFlags, WindowPosition } from "../src/core/GUI/Window.js";
-import { Region } from "../src/core/Region.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import {
 	consoleScope,

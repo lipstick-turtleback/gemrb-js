@@ -3,6 +3,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import {
 	readAnimationLook,
 	readAnimationSounds,
@@ -10,18 +16,12 @@ import {
 	readFootsteps,
 	readSoundFrames,
 } from "../src/core/AnimationFile.js";
-import { AudioPreset, SFXChannel } from "../src/core/Audio/AudioSettings.js";
 import { AudioPlayback } from "../src/core/Audio/Playback.js";
 import { CharAnimations, IE_ANI } from "../src/core/CharAnimations.js";
 import { GameData } from "../src/core/GameData.js";
-import { GFFlags } from "../src/core/globals.js";
 import { getAudioDrv, setAudioDriver } from "../src/core/Interface.js";
 import { Actor, Verbal } from "../src/core/Scriptable/Actor.js";
 import { Selectable } from "../src/core/Scriptable/Selectable.js";
-import { BlitFlags } from "../src/core/Sprite2D.js";
-import { MemoryStream } from "../src/core/Streams/MemoryStream.js";
-import { IE } from "../src/includes/ie_stats.js";
-import { SClassID } from "../src/includes/SClassID.js";
 import { Color, Point, Region } from "../src/index.js";
 
 const WYVERN = [

@@ -19,17 +19,30 @@
 // refuses the other two with a logged UnsupportedFormatError naming the versions it does read,
 // instead of half-decoding them (wave-14 S4-03: the header used to imply all five were covered).
 
-import { FX_DURATION } from "../../core/Effect.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
+import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { isStar, makeVariable, resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { RAND } from "@gemrb-js/formats/core/RNG.js";
+import { ByteWriter, writeFixed } from "@gemrb-js/formats/core/Streams/ByteWriter.js";
+import { GEM_STREAM_START } from "@gemrb-js/formats/core/Streams/DataStream.js";
+import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { tlkStringFromString } from "@gemrb-js/formats/core/Strings/StringConversion.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import {
+	CRE_EFFECT_V1_SIZE,
+	CRE_EFFECT_V2_SIZE,
+	decodeCreEffect,
+	importEffect,
+	putEffectV2,
+} from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
 import { EffectQueue } from "../../core/EffectQueue.js";
-import { BinaryFormatError, UnsupportedFormatError } from "./../../core/errors.js";
-import { GFFlags } from "../../core/globals.js";
 // Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
 import { hasFeature as coreHasFeature, readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
-import { isStar, makeVariable, resRefEquals } from "../../core/ie_types.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { RAND } from "../../core/RNG.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
 import { SCR, Scriptable } from "../../core/Scriptable/Scriptable.js";
 import {
@@ -46,21 +59,8 @@ import {
 	MAX_SPELL_LEVEL,
 	setFindSpellTypeResolver,
 } from "../../core/Spellbook.js";
-import { ByteWriter, writeFixed } from "./../../core/Streams/ByteWriter.js";
-import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
-import { MemoryStream } from "../../core/Streams/MemoryStream.js";
-import { tlkStringFromString } from "../../core/Strings/StringConversion.js";
 import { CREVersion } from "../../core/versions.js";
-import { IE } from "../../includes/ie_stats.js";
-import { SClassID } from "../../includes/SClassID.js";
 import { VOODOO_DIALOG_RANGE } from "../../includes/voodooconst.js";
-import {
-	CRE_EFFECT_V1_SIZE,
-	CRE_EFFECT_V2_SIZE,
-	decodeCreEffect,
-	importEffect,
-	putEffectV2,
-} from "../EFFImporter/EFFImporter.js";
 
 /** ReadSpellbook (CREImporter.cpp:1147–1207,1147–1206). Restore saved stock, not LearnSpell. */
 function readSpellbook(actor, parsed, log = () => {}) {
@@ -449,7 +449,7 @@ export function resolveSpellIndex(index, level, type, kit) {
 			useKit = -1; // :300–302
 			break;
 	}
-	// :305 — the type matches the table columns (0 bard … 6 wizard)
+	// :306 — the type matches the table columns (0 bard … 6 wizard)
 	const entry = splList[index];
 	const ret = entry?.findSpell(level, useType) ?? "";
 	if (!ret && entry) {
@@ -1678,7 +1678,7 @@ export {
 	CRE_EFFECT_V2_SIZE,
 	decodeCreEffect,
 	encodeCreEffectV2,
-} from "../EFFImporter/EFFImporter.js";
+} from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
 
 /** @typedef {"known"|"memorization"|"memorized"|"itemSlots"|"items"|"effects"} CreSectionKind */
 

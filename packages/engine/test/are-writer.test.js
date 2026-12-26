@@ -315,7 +315,9 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 });
 
 test("ARE writer: real fixture ar0100 survives serialize → re-decode unchanged", async () => {
-	const path = fileURLToPath(new URL("./fixtures/gemrb-demo/override/ar0100.are", import.meta.url));
+	const path = fileURLToPath(
+		new URL("../../formats/test/fixtures/gemrb-demo/override/ar0100.are", import.meta.url),
+	);
 	const original = new Uint8Array(await fs.readFile(path));
 	const are = parseAre({ name: "ar0100", bytes: original });
 	const entities = parseAreEntities(original, are);

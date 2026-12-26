@@ -20,10 +20,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	removeLogWriter,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 import { AreaAnimation, AreaAnimationFlags } from "../src/core/AreaAnimation.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import { hasOracle, oracleLine, portText } from "./helpers/oracle-cite.js";
 
 const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent";

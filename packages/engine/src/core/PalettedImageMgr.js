@@ -14,8 +14,8 @@
 // is combined with palette data to produce a real image. GetSprite2D takes a
 // palette type and an 8-entry palette-index array.
 
-import { Resource } from "./Resource.js";
-import { TypeID } from "./TypeID.js";
+import { Resource } from "@gemrb-js/formats/core/Resource.js";
+import { TypeID } from "@gemrb-js/formats/core/TypeID.js";
 
 /** PalettedImageMgr (PalettedImageMgr.h:19–31). */
 export class PalettedImageMgr extends Resource {

@@ -5,9 +5,9 @@
 // rather than restated from the port.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
-import { parse2da } from "@gemrb-js/engine/plugins/2DAImporter/2DAImporter.js";
-import { parseItm } from "@gemrb-js/engine/plugins/ITMImporter/ITMImporter.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
+import { parseItm } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js";
 import { indexedBG2EE } from "../indexed-bg2ee.js";
 
 test("stock BG2:EE fist dice and the monk UNARMED_DIVISOR", {

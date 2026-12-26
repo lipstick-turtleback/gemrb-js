@@ -28,7 +28,7 @@ import {
 	UNHARDCODED_IWDEE,
 	UNHARDCODED_PST,
 } from "@gemrb-js/engine/data/unhardcoded/index.js";
-import { parseIni } from "@gemrb-js/engine/plugins/INIImporter/INIImporter.js";
+import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
 
 const quiet = {
 	message() {},

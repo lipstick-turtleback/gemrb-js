@@ -20,8 +20,8 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
+import { extToType } from "@gemrb-js/formats/core/Resources/resource-types.js";
 import { createGameSources, OVERRIDE_BY_TYPE } from "../src/core/Resources/game-sources.js";
-import { extToType } from "../src/core/Resources/resource-types.js";
 import { OVERRIDE_BG1 } from "../src/data/override/bg1.js";
 import { OVERRIDE_BG2 } from "../src/data/override/bg2.js";
 import { OVERRIDE_BG2EE } from "../src/data/override/bg2ee.js";

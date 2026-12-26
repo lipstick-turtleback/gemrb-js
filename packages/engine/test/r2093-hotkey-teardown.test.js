@@ -7,14 +7,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button, ButtonFlags } from "../src/core/GUI/Button.js";
 import { EventMgr } from "../src/core/GUI/EventMgr.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { WindowFlags } from "../src/core/GUI/Window.js";
 import { WindowManager } from "../src/core/GUI/WindowManager.js";
-import { BitOp } from "../src/core/globals.js";
-import { Region } from "../src/core/Region.js";
 
 /** Live callbacks in the process-wide table (`(mod<<16)|key → [callbacks]`). */
 const callbacks = (events) =>

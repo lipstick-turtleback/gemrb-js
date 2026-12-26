@@ -17,7 +17,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { WindowAction } from "../src/core/GUI/Window.js";
@@ -30,7 +30,6 @@ import {
 } from "../src/GUIScripts/iwd2/GUIINV.js";
 import { getRace } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { getActorPaperDoll, getStanceAnim, setStanceAnim } from "../src/GUIScripts/PaperDoll.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /* --------------------------------------------------------------------- harness --- */
 

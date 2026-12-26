@@ -12,21 +12,14 @@
 //                the phrase alone, so a false marker inflated the reported parity with no test
 //                behind it; unpinned markers are now reported separately instead of counted.
 // Appends a "Verification status" section to docs/engine/port-status.md (the single source of truth).
-import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { disposition, LIVE, parseRows } from "./check-found-issues.mjs";
 import { loadManifest } from "./manifest-io.mjs";
+import { insidePort, portFiles } from "./port-roots.mjs";
 import { countMarkers } from "./verify-status-core.mjs";
 
-const root = "packages/engine/src";
-const files = [];
-(function walk(dir) {
-	for (const e of readdirSync(dir)) {
-		const p = join(dir, e);
-		if (statSync(p).isDirectory()) walk(p);
-		else if (p.endsWith(".js")) files.push(p);
-	}
-})(root);
+const files = portFiles();
 
 let unchecked = 0,
 	reviewed = 0,
@@ -149,9 +142,7 @@ const lines = [
 				"",
 				"| File | Marker names |",
 				"| --- | --- |",
-				...unpinned
-					.slice(0, 40)
-					.map(({ f, named }) => `| ${f.replace("packages/engine/src/", "")} | ${named} |`),
+				...unpinned.slice(0, 40).map(({ f, named }) => `| ${insidePort(f)} | ${named} |`),
 				...(unpinned.length > 40
 					? [`| … | ${unpinned.length - 40} more (see the console log) |`]
 					: []),
@@ -167,9 +158,7 @@ const lines = [
 				"",
 				"| File | unchecked | reviewed | verified |",
 				"| --- | --- | --- | --- |",
-				...perFile.map(
-					({ f, u, r, v }) => `| ${f.replace("packages/engine/src/", "")} | ${u} | ${r} | ${v} |`,
-				),
+				...perFile.map(({ f, u, r, v }) => `| ${insidePort(f)} | ${u} | ${r} | ${v} |`),
 				"",
 				"</details>",
 			]

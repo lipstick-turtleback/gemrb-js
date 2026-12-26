@@ -7,13 +7,17 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	setMainLogLevel,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { dragItem, getCurrentStore } from "../src/core/Interface.js";
 import { ASI, IE_INV_ITEM, SLOT } from "../src/core/Inventory.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, getMainLogLevel, setMainLogLevel } from "../src/core/Logging/Logging.js";
 import { Store, StoreActionFlags, StoreType } from "../src/core/Store.js";
 import { onDragItem, putItemInBag } from "../src/GUIScripts/InventoryCommon.js";
-import { SClassID } from "../src/includes/SClassID.js";
 import { isDraggingItem } from "../src/plugins/GUIScript/GUIScript.js";
 
 const SWORD = { ItemResRef: "SW1H01", Usages: [1, 0, 0], Flags: 0 };

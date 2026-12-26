@@ -14,9 +14,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
-import { getResourceDirectory, RESOURCE_DIRECTORY } from "../src/core/Interface.js";
-import { PluginMgr } from "../src/core/PluginMgr.js";
-import { SClassID } from "../src/includes/SClassID.js";
+import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import {
 	decodePng,
 	encodePng,
@@ -25,7 +24,8 @@ import {
 	PngImporter,
 	pngGetPalette,
 	registerPngPlugin,
-} from "../src/plugins/PNGImporter/PNGImporter.js";
+} from "@gemrb-js/formats/plugins/PNGImporter/PNGImporter.js";
+import { getResourceDirectory, RESOURCE_DIRECTORY } from "../src/core/Interface.js";
 
 // The injected zlib seam (contracts.js CompressionService.inflateSync).
 const zlib = { inflateSync: (bytes) => new Uint8Array(inflateSync(Buffer.from(bytes))) };

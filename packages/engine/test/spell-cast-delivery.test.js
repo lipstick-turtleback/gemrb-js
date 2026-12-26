@@ -54,7 +54,7 @@ async function bootArena() {
 }
 
 test("forced magic missile delivers damage and consumes the projectile", { skip }, async () => {
-	const { IE } = await import("../src/includes/ie_stats.js");
+	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const { eng, map, tick } = await bootArena();
 	const mage = eng.createPartyMember({
 		classId: 1,

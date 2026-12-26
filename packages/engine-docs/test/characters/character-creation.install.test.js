@@ -15,8 +15,8 @@ import test from "node:test";
 import { getAbilityLimits, getStartingXP } from "@gemrb-js/engine/core/CharGen.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
 import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/index.js";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
-import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 

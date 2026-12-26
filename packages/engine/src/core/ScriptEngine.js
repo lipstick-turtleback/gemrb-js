@@ -16,8 +16,8 @@
 // group map keys are lowercased. RunFunction (the Python call) is injected via
 // services.runFunction. The Parameter type-erasure wrapper is host-side.
 
-import { LogLevel } from "./Logging/Logger.js";
-import { log } from "./Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 /** ScriptingRefBase (ScriptEngine.h:29–42). */
 export class ScriptingRefBase {

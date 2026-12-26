@@ -20,12 +20,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ScriptableType } from "../src/core/Core.js";
 import { DisplayMessage, GUIColors } from "../src/core/DisplayMessage.js";
 import { GameControl, TargetMode } from "../src/core/GUI/GameControl.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
 // --- the actor feedback sites (Actor.cpp:5323, 5328) ------------------------------------

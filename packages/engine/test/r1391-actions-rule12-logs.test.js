@@ -12,14 +12,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { Actor, Point, ScriptableType } from "../src/index.js";
 
 const { ST_ACTOR } = ScriptableType;

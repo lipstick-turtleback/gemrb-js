@@ -10,10 +10,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
 import { parseAre, parseAreEntities } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
-import { openBifArchive } from "@gemrb-js/engine/plugins/BIFImporter/BIFImporter.js";
-import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { openBifArchive } from "@gemrb-js/formats/plugins/BIFImporter/BIFImporter.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
@@ -200,7 +200,7 @@ test("stock BG2:EE AR0700: 10 doors, one locked LINKED door, and every linkedInf
 
 test("the shipped ar0100.are: one Swirldoor with the documented region, sounds and impede cells", async () => {
 	const { readFile } = await import("node:fs/promises");
-	const path = "../../../engine/test/fixtures/gemrb-demo/override/ar0100.are";
+	const path = "../../../formats/test/fixtures/gemrb-demo/override/ar0100.are";
 	const bytes = new Uint8Array(await readFile(fileURLToPath(new URL(path, import.meta.url))));
 	const e = parseAreEntities(bytes, parseAre({ name: "ar0100", bytes }, BG2), BG2);
 	assert.equal(e.doors.length, 1);

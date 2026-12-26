@@ -12,12 +12,13 @@
 // step's Next live in `iwd2/CharGen9.js`, wired the way upstream's function-local
 // `import CharGen9` does (`:92`, `:259`).
 
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
-import { BitOp } from "../../core/globals.js";
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
-import { Region } from "../../core/Region.js";
 import {
 	IE_IWD2_SPELL_BARD,
 	IE_IWD2_SPELL_CLERIC,
@@ -28,7 +29,6 @@ import {
 	IE_IWD2_SPELL_SORCERER,
 	IE_IWD2_SPELL_WIZARD,
 } from "../../core/Spellbook.js";
-import { IE } from "../../includes/ie_stats.js";
 import { buttonSetPicture, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
 import { slotActor } from "../CharGenCommon.js";
 import { getCommonTables } from "../CommonTables.js";

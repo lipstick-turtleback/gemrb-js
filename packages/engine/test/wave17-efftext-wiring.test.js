@@ -11,9 +11,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { EffectQueue } from "../src/core/EffectQueue.js";
-import { ieStrRef } from "../src/core/ie_types.js";
 import { makeEffectDesc, OpcodeRegistry } from "../src/core/OpcodeRegistry.js";
 import { Table } from "../src/core/Table.js";
 

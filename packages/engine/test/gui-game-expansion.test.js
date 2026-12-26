@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
@@ -17,7 +18,6 @@ import { IE_INV_ITEM } from "../src/core/Inventory.js";
 import { SCR } from "../src/core/Scriptable/Scriptable.js";
 import { CREVersion } from "../src/core/versions.js";
 import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 async function loadGame(t) {
 	t.after(resetCommonTables);

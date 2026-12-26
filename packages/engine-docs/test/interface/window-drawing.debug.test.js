@@ -14,14 +14,14 @@
 // packages/engine/test/r1680-wave10-uicore.test.js, so it is not duplicated here.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DebugMode, getDebugModes, setDebugMode } from "@gemrb-js/engine/core/Debug.js";
 import { View } from "@gemrb-js/engine/core/GUI/View.js";
 import { Window } from "@gemrb-js/engine/core/GUI/Window.js";
-import { BitOp } from "@gemrb-js/engine/core/globals.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { Color } from "@gemrb-js/engine/core/RGBAColor.js";
 import { BufferFormat } from "@gemrb-js/engine/core/Video/Video.js";
 import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
+import { DebugMode, getDebugModes, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { createSDL } from "@gemrb-js/sdl";
 
 const WHITE = [255, 255, 255];

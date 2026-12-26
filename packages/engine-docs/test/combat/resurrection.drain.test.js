@@ -10,9 +10,9 @@ import test from "node:test";
 import { FX_RESULT, GFFlags, IF } from "@gemrb-js/engine";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { PI } from "@gemrb-js/engine/includes/opcode_params.js";
 import { buildFxOpcodes } from "@gemrb-js/engine/plugins/FXOpcodes/handlers.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const OP = { LevelDrainModifier: 216, "Cure:LevelDrain": 224 };
 const resolveEffect = (ref) => (typeof ref === "number" ? ref : (OP[ref?.name ?? ref] ?? -1));

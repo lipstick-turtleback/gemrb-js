@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE_ITEM } from "@gemrb-js/formats/core/Item.js";
 import {
 	canUseItemType,
 	checkItemType,
@@ -19,7 +20,6 @@ import {
 	setItemTypeTable,
 } from "../src/core/Interface.js";
 import { SLOT } from "../src/core/Inventory.js";
-import { IE_ITEM } from "../src/core/Item.js";
 import { Table } from "../src/core/Table.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 

@@ -11,10 +11,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { FX_RESULT } from "../src/core/EffectQueue.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
-import { IE } from "../src/includes/ie_stats.js";
 import { parseAre, parseAreEntities } from "../src/plugins/AREImporter/AREFormat.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 import { leaveParty } from "../src/plugins/GUIScript/GUIScript.js";
@@ -24,7 +23,10 @@ import {
 	parsePro,
 } from "../src/plugins/PROImporter/PROImporter.js";
 
-const FIXTURE = new URL("./fixtures/gemrb-demo/override/ar0100.are", import.meta.url);
+const FIXTURE = new URL(
+	"../../formats/test/fixtures/gemrb-demo/override/ar0100.are",
+	import.meta.url,
+);
 
 /** A copy of the demo's AR0100 with two little-endian words overwritten. */
 function patchedArea(patches) {

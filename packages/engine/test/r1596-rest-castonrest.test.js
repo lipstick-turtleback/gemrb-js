@@ -9,9 +9,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SpecialSpell } from "../src/core/GameData.js";
 import { castOnRest } from "../src/core/Rest.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 // A minimal book: memorized[ref] = charges left; HaveSpell = charged copies exist.
 const mkBook = (memorized = {}) => ({

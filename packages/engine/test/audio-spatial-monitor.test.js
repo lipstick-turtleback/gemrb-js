@@ -3,10 +3,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { PlaybackHandle } from "../src/core/Audio/Playback.js";
 import { SpatialMonitor } from "../src/core/Audio/SpatialMonitor.js";
 import { setGameControl } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 
 function source(opts = {}) {
 	return {

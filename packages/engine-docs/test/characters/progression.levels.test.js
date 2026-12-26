@@ -18,9 +18,9 @@ import { Table } from "@gemrb-js/engine/core/Table.js";
 import { CREVersion } from "@gemrb-js/engine/core/versions.js";
 import { UNHARDCODED_BG2EE } from "@gemrb-js/engine/data/unhardcoded/index.js";
 import { getHLACount } from "@gemrb-js/engine/GUIScripts/LUHLASelection.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
-import { parseChitinKey, splitLocator } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parseChitinKey, splitLocator } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 

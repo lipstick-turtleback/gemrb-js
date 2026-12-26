@@ -6,7 +6,7 @@
 //   * an ATTACK request is re-rolled into ATTACK_BACKSLASH / ATTACK_SLASH /
 //     ATTACK_JAB by the two AttackMovements thresholds out of 100 (:75–84);
 // and the plain assignment behind all of them, SetStanceDirect (:44–47).
-// The port mirror is core/Scriptable/Movable.js:233–263; playArmorSound is an
+// The port mirror is core/Scriptable/Movable.js:237–267; playArmorSound is an
 // Actor method (:90–92), so this fixture supplies it as a spy.
 import assert from "node:assert/strict";
 import test from "node:test";

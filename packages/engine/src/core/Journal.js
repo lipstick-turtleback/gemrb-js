@@ -9,9 +9,9 @@
 
 // Journal state from GemRB core/Game.cpp:1009–1127.
 
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
 import { HCStrings } from "../includes/strrefs.js";
-import { GFFlags } from "./globals.js";
-import { ieStrRef } from "./ie_types.js";
 
 /** JournalSection (Game.h:109–115). */
 export const JournalSection = Object.freeze({

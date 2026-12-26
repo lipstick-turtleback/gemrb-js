@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GameData } from "@gemrb-js/engine/core/GameData.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /** A 2DA stand-in: rows keep their row NAME apart from column 0 (as a real 2DA does). */
 const table = (rows) => {

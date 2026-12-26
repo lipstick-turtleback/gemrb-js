@@ -8,9 +8,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "../src/core/globals.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { Point, Region, SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
+import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { setAudioPlayback } from "../src/core/Interface.js";
-import { Point, Region, SearchmapPoint } from "../src/core/Region.js";
 // Import Container FIRST: Door.js→Highlightable→GSUtils→EffectQueue→Actor→
 // StatTriggerLinks→Container closes a cycle whose class-body order needs
 // Highlightable initialized (boot.js resolves it via TileMap→Container first).
@@ -31,7 +32,6 @@ import { Highlightable } from "../src/core/Scriptable/Highlightable.js";
 import { INFO_DOOR, TRIGGER } from "../src/core/Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS } from "../src/core/Searchmap.js";
 import { IE_CURSOR } from "../src/includes/ie_cursors.js";
-import { GA, IE } from "../src/includes/ie_stats.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
 function mkDoor(services = {}) {
@@ -413,7 +413,7 @@ test("dump: DEBUG state lines (:365–385)", () => {
 });
 
 test("BlockedOpen: actor-stamped cells flag jumpers; slide/force never block (:201–229)", () => {
-	// AREImporter stores the impeded cells as SearchmapPoints (AREImporter.js:187–188)
+	// AREImporter stores the impeded cells as SearchmapPoints (AREImporter.js:194–195)
 	const occupied = new SearchmapPoint(2, 3);
 	const empty = new SearchmapPoint(5, 5);
 	const queries = [];

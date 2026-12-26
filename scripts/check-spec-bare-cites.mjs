@@ -123,6 +123,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { BARE, indexOracle, MENTION } from "./check-bare-cites.mjs";
+import { PORT_ROOTS } from "./port-roots.mjs";
 
 // The citation law is one law: reuse the sibling gate's regexes and oracle index verbatim rather
 // than keeping a second copy that could drift. They are re-exported for this gate's own tests.
@@ -137,8 +138,9 @@ export const SPEC_MENTION = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids|js|mjs))\b
 
 /** Port sources a page may cite by basename — the checkout the spec describes. */
 export const PORT_DIRS = [
-	"packages/engine/src",
+	...PORT_ROOTS,
 	"packages/engine/test",
+	"packages/formats/test",
 	"packages/host",
 	"packages/scenarios",
 	"apps",

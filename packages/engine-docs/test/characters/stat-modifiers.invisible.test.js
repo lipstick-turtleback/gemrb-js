@@ -7,8 +7,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Actor, MAXIMUM_VALUES } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { ArmorClass } from "@gemrb-js/engine/core/Scriptable/CombatInfo.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { OpcodeParams } from "@gemrb-js/engine/includes/opcode_params.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /** A bare actor: the stat tables plus the seams isInvisibleTo reads. */
 function actorOf() {

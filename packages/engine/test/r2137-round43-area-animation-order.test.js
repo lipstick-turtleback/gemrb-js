@@ -164,8 +164,8 @@ test("r2137 EE: the loaded AR0602 order is Map::AddAnimation over the file order
 			symlinkSync(join(EE, name), join(root, name));
 	mkdirSync(join(root, "save"));
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
-	const { parseSav } = await import("../src/plugins/SAVImporter/SAVImporter.js");
-	const { extToType } = await import("../src/core/Resources/resource-types.js");
+	const { parseSav } = await import("@gemrb-js/formats/plugins/SAVImporter/SAVImporter.js");
+	const { extToType } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
 
 	// cycle 0 — the shipped ARE
 	const eng = await bootEE(root, errors);

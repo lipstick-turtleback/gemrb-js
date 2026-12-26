@@ -7,7 +7,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Color } from "../src/core/RGBAColor.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { buildPstOpcodes, FX_DURATION, FX_RESULT } from "../src/index.js";
 
 // The handler's ctx is captured by the builder (`wrap` injects it), so each case builds its own.

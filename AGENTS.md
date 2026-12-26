@@ -18,7 +18,7 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
 
 - **A faithful, portable GemRB mirror.** `packages/engine` mirrors GemRB's
   file names, module structure and method names (`engine/src/core/` ↔ GemRB
-  `core/`, `engine/src/plugins/` ↔ `plugins/`). One canonical home per GemRB
+  `core/`, `engine/src/plugins/` ↔ `plugins/`), and `packages/formats` does the same for the readers of game files. One canonical home per GemRB
   module — no duplicated implementations, no scattered files. The legacy
   `@grb/sim` and the `@grb/core` package are retired (the `_archive_/` tree
   that held the sim, old web UI and e2e was deleted after `26dbfabf`); see [`core-absorption-audit.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/core-absorption-audit.md).
@@ -86,8 +86,8 @@ Rules are numbered for citation and the numbers never change. By theme:
    step for packages; esbuild is only the web host's bundler.
 
 4. **One self-contained, platform-free engine.** `packages/engine` must not
-   import `node:*` or browser APIs, and must not grow a sibling "core" package
-   or a duplicate of an engine module. Platform code lives only in
+   import `node:*` or browser APIs. The mirror of GemRB has two packages, `engine` and the
+   readers it stands on, `formats`; each upstream file has its module in one of them, never a duplicate. Platform code lives only in
    `@gemrb-js/platform-node` / `@gemrb-js/platform-web` / `@gemrb-js/sdl`, injected through the
    engine's contracts. (`npm run check:purity` enforces this and rule 14.)
 
@@ -421,6 +421,7 @@ windows, controls and BAM fonts, composited through the video seam (`@gemrb-js/s
 ```
 packages/engine          faithful GemRB port (src/core + src/plugins mirror GemRB 1:1) — all live behavior
 packages/engine/test     headless unit tests + fixtures (synthetic / GPL-demo-derived)
+packages/formats         readers of game files, ported from GemRB: archives, pictures, sound, texts, tables, items, spells; works without the engine
 packages/engine-docs     how the Infinity Engine works, page by page (mechanics/), and the tests that prove each page
 packages/finer-pictures  enlarged windows, icons and figures, soft shadows, outlines, over the engine's own drawing
 packages/screen-filters  filters over the finished picture, for any canvas; MIT, knows nothing of the engine

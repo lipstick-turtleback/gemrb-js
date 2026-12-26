@@ -17,11 +17,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { ScriptableType } from "../src/core/Core.js";
 import { DisplayMessage, GUIColors } from "../src/core/DisplayMessage.js";
 import { PEF, Projectile } from "../src/core/Projectile.js";
 import { Actor, Modal } from "../src/core/Scriptable/Actor.js";
-import { STRING_FLAGS } from "../src/core/StringMgr.js";
 
 const STRREF = 30000;
 

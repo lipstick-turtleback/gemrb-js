@@ -11,6 +11,7 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
@@ -19,8 +20,6 @@ import { customizeChar } from "../src/GUIScripts/CharGenEnd.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import { getStatOverview } from "../src/GUIScripts/GUIREC.js";
 import { openCustomizeWindow } from "../src/GUIScripts/GUIRECCommon.js";
-
-import { IE } from "../src/includes/ie_stats.js";
 import { quiet } from "./helpers/boot-item-arena.js";
 
 for (const install of [

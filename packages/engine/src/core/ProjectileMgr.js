@@ -12,7 +12,7 @@
 // Abstract loader for Projectile objects (the PRO importer fulfills it). A
 // Plugin subclass with two pure virtual methods.
 
-import { Plugin } from "./Plugin.js";
+import { Plugin } from "@gemrb-js/formats/core/Plugin.js";
 
 /** ProjectileMgr (ProjectileMgr.h:15–19). */
 export class ProjectileMgr extends Plugin {

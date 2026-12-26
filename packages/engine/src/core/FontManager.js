@@ -14,8 +14,8 @@
 // and takes a pixel size, a FontStyle and a background flag. The static ID is
 // "FontMgr" (FontManager.cpp:9 — note the upstream spelling).
 
-import { Resource } from "./Resource.js";
-import { TypeID } from "./TypeID.js";
+import { Resource } from "@gemrb-js/formats/core/Resource.js";
+import { TypeID } from "@gemrb-js/formats/core/TypeID.js";
 
 /** FontManager (FontManager.h:17–24). */
 export class FontManager extends Resource {

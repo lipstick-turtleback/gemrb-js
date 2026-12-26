@@ -25,8 +25,8 @@ import {
 	Table,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { ColorWhite } from "../src/core/RGBAColor.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };

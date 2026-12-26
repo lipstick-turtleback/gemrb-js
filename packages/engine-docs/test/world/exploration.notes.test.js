@@ -7,9 +7,9 @@
 // removeMapNote (3294–3300), mapNoteAtPoint (526–531).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ieStrRef } from "@gemrb-js/engine/core/ie_types.js";
 import { AreaMap, MapNote } from "@gemrb-js/engine/core/Map.js";
-import { Point } from "@gemrb-js/engine/core/Region.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 
 const note = (color, readonly = false) => new MapNote(ieStrRef.INVALID, color, readonly);
 

@@ -3,13 +3,13 @@
 // per given directory (highest priority first), on a MemoryFilesystem — the GemRB read path in
 // miniature for tests (ResourceManager.cpp:72–183, DirectoryImporter.cpp).
 
-import { ResourceManager } from "../../src/core/ResourceManager.js";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { CachedDirectoryImporter } from "@gemrb-js/formats/plugins/DirectoryImporter/DirectoryImporter.js";
 import { ResourceBytes } from "../../src/core/Resources/game-sources.js";
-import { setPlatformFilesystem } from "../../src/core/System/VFS.js";
-import { CachedDirectoryImporter } from "../../src/plugins/DirectoryImporter/DirectoryImporter.js";
 
 /**
- * @param {import("../../src/core/System/VFS.js").Filesystem} fs the MemoryFilesystem under test
+ * @param {import("@gemrb-js/formats/core/System/VFS.js").Filesystem} fs the MemoryFilesystem under test
  * @param {string[]} [dirs] source directories, highest priority first
  * @param {{debug?: Function, warning?: Function, message?: Function, error?: Function}} [logger]
  *   optional log sink. r1693 (W10-SVC-20): the helper used to drop its own `logger` argument on

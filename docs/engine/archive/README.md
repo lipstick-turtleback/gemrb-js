@@ -70,3 +70,4 @@ first:
 - [2026-12-14 to 2026-12-16](decisions/2026-12-14-to-2026-12-16.md) — PST:EE, the integer law, saves and shops, moved out on 2026-12-23
 - [2026-12-16 to 2026-12-18](decisions/2026-12-16-to-2026-12-18.md) — combat, saves, the interface scripts and the first window checks, moved out on 2026-12-23
 - [2026-12-18 to 2026-12-19](decisions/2026-12-18-to-2026-12-19.md) — rounds 72 to 99: scripts, the options window, the SDL renderer and allocation, moved out on 2026-12-26
+- [2026-12-22 to 2026-12-23](decisions/2026-12-22-to-2026-12-23.md) — rounds 100 to 134: saves, cutscenes, touch, sharp text and shops, moved out on 2026-12-26

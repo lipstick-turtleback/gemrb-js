@@ -4,10 +4,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { AreaAnimation } from "../src/core/AreaAnimation.js";
 import { AreaMap } from "../src/core/Map.js";
 import { Projectile, ProjectileState } from "../src/core/Projectile.js";
-import { Point, Region } from "../src/core/Region.js";
 
 test("Map.AddAnimation stores a copy whose InitAnimation loads the BAM cycle (Map.cpp:1588–1598)", () => {
 	const requested = [];

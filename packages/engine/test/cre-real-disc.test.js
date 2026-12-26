@@ -12,10 +12,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-
 import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 import {
 	decodeCreEffect,
 	importCreature,

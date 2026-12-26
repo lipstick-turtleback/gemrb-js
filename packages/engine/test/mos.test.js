@@ -4,23 +4,25 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { deflateSync, inflateSync } from "node:zlib";
-import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	removeLogWriter,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
-import { TYPE_BY_EXT } from "../src/core/Resources/resource-types.js";
-import { parseMos, parseMosSync } from "../src/plugins/MOSImporter/MOSImporter.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { TYPE_BY_EXT } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { parseMos, parseMosSync } from "@gemrb-js/formats/plugins/MOSImporter/MOSImporter.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const bg2eePath = gameFolder("Baldur's Gate II Enhanced Edition/");
 const compression = { inflate: async (bytes) => inflateSync(bytes), inflateSync };
 
 function load(name) {
-	return readFileSync(new URL(`./fixtures/gemrb-demo/override/${name}`, import.meta.url));
+	return readFileSync(
+		new URL(`../../formats/test/fixtures/gemrb-demo/override/${name}`, import.meta.url),
+	);
 }
 
 test("decodes the AR0100 area bitmap (ar0100.mos, MOSCV1 → MOS V1)", async () => {
@@ -221,7 +223,7 @@ test("edge blocks use the remainder dimensions (150 % 64 = 22)", async () => {
 // pass one. Before round 1512 parseMosSync threw "needs a CompressionService" and every one of
 // the retail install's 617 compressed GUI backgrounds refused to open.
 test("a compressed MOSCV1 opens through the installed zlib codec, with no service passed", async () => {
-	const { setZLibCodec } = await import("../src/plugins/ZLibManager/ZLibManager.js");
+	const { setZLibCodec } = await import("@gemrb-js/formats/plugins/ZLibManager/ZLibManager.js");
 	const plain = new Uint8Array(24 + 1024 + 4 + 3);
 	plain.set(Buffer.from("MOS V1  "));
 	const header = new DataView(plain.buffer);
@@ -241,7 +243,7 @@ test("a compressed MOSCV1 opens through the installed zlib codec, with no servic
 	new DataView(container.buffer).setUint32(8, plain.length, true);
 	container.set(deflated, 12);
 
-	// boot installs the platform codec (game-sources.js:131 setZLibCodec)
+	// boot installs the platform codec (game-sources.js:274 setZLibCodec)
 	setZLibCodec({ inflateSync: (b) => new Uint8Array(inflateSync(b)) });
 	const mos = await parseMos({ name: "mos-cv1", bytes: container });
 	assert.deepEqual([...mos.decode().rgba], [0, 255, 0, 0, 0, 255, 0, 255, 20, 41, 107, 255]);

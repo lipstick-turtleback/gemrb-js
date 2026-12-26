@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { Window, WindowManager } from "@gemrb-js/engine";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import {
 	GEMRB_STRING,
@@ -21,7 +22,6 @@ import {
 	VERSION,
 	VERSION_GEMRB,
 } from "../src/core/InterfaceConfig.js";
-import { Region } from "../src/core/Region.js";
 import { addVersionLabel } from "../src/GUIScripts/Start2.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";

@@ -6,8 +6,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
-import { SClassID } from "../src/includes/SClassID.js";
 import { Point } from "../src/index.js";
 
 const h = Object.fromEntries(actionLinksBatch.map(([n, fn]) => [n, fn]));

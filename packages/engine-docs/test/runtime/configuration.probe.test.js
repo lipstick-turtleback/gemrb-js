@@ -14,7 +14,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadFromDictionary } from "@gemrb-js/engine/core/InterfaceConfig.js";
-import { StringMap } from "@gemrb-js/engine/core/Strings/StringMap.js";
+import { StringMap } from "@gemrb-js/formats/core/Strings/StringMap.js";
 
 function cfgOf(values) {
 	const map = new StringMap();

@@ -6,9 +6,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
+import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import { ByteWriter } from "@gemrb-js/formats/core/Streams/ByteWriter.js";
 import { Verbal } from "../src/core/Scriptable/Actor.js";
-import { ByteWriter } from "../src/core/Streams/ByteWriter.js";
 import {
 	CRE_EMPTY_SLOT,
 	CRE_FIXED_SIZE,

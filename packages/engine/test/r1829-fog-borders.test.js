@@ -9,8 +9,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
 import { BAM_FLAGS, CELL_SIZE, FogDirection, FogRenderer } from "../src/core/FogRenderer.js";
-import { ColorBlack } from "../src/core/RGBAColor.js";
 
 /** A context for one drawVPBorders call: the four viewport fields plus capture seams. */
 function ctx({ vp, mapSize, p0 = { x: 0, y: 0 }, videoDriver = true }) {

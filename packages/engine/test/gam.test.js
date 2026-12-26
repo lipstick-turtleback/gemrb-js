@@ -2,10 +2,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BinaryFormatError, UnsupportedFormatError } from "@gemrb-js/formats/core/errors.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { BinaryFormatError, UnsupportedFormatError } from "../src/core/errors.js";
 import { BESTIARY_SIZE, Game } from "../src/core/Game.js";
-import { GFFlags } from "../src/core/globals.js";
 import { Table } from "../src/core/Table.js";
 import { Cre, parseCre, serializeCre } from "../src/plugins/CREImporter/CREImporter.js";
 import {

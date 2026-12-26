@@ -11,6 +11,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 import { GameData } from "../src/core/GameData.js";
 import { Table } from "../src/core/Table.js";
 import {
@@ -18,7 +19,6 @@ import {
 	UNHARDCODED_IWD,
 	UNHARDCODED_IWDEE,
 } from "../src/data/unhardcoded/index.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 
 // same shape as gamedata-cores.test.js: tables come through the loadTable service
 const gdWith = (tables) =>

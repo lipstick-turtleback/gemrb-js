@@ -21,18 +21,17 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-
-import { ScriptableType } from "../src/core/Core.js";
-import { Button, ButtonState } from "../src/core/GUI/Button.js";
-import { ControlStatus, setCutSceneMode } from "../src/core/Interface.js";
-import { CREItem, Inventory } from "../src/core/Inventory.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import {
 	addLogWriter,
 	getMainLogLevel,
 	setMainLogLevel,
 	toggleLogging,
-} from "../src/core/Logging/Logging.js";
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { ScriptableType } from "../src/core/Core.js";
+import { Button, ButtonState } from "../src/core/GUI/Button.js";
+import { ControlStatus, setCutSceneMode } from "../src/core/Interface.js";
+import { CREItem, Inventory } from "../src/core/Inventory.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { ACT } from "../src/core/Scriptable/PCStatStruct.js";
 import { Spellbook } from "../src/core/Spellbook.js";

@@ -16,14 +16,13 @@
 // statement ever disagree, in either direction.
 //
 // Oracle: plugins/GUIScript/GUIScript.cpp:12810–13097. Port:
-// packages/engine/src/plugins/GUIScript/GUIScript.js:2937–4760.
+// packages/engine/src/plugins/GUIScript/GUIScript.js:2941–4764.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { PY_BINDINGS } from "@gemrb-js/engine/plugins/GUIScript/GUIScript.js";
-import { bindingArities } from "../../../../scripts/check-script-call-arity.mjs";
+import { bindingArities, moduleReader } from "../../../../scripts/check-script-call-arity.mjs";
 
 const FACADE_FILE = new URL("../../../engine/src/boot.js", import.meta.url);
 const PORT_FILE = new URL("../../../engine/src/plugins/GUIScript/GUIScript.js", import.meta.url);
@@ -188,15 +187,7 @@ test("the arity gate resolves all three entry shapes: 275 of the 278 names carry
 
 	// Second half: with `boot.js` as the facade, the 65 aliases resolve through their seam.
 	const facadeSource = readFileSync(FACADE_FILE, "utf8");
-	const facadeDir = dirname(fileURLToPath(FACADE_FILE));
-	const readModule = (relativePath) => {
-		try {
-			return readFileSync(join(facadeDir, relativePath), "utf8");
-		} catch {
-			return null;
-		}
-	};
-	const withFacade = bindingArities(portSource, facadeSource, readModule);
+	const withFacade = bindingArities(portSource, facadeSource, moduleReader());
 	assert.equal(withFacade.size, 275, "275 of the 278 names");
 	assert.deepEqual(
 		portNames.filter((name) => !withFacade.has(name)).sort(),

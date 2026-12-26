@@ -11,9 +11,9 @@
 // The per-PC stats block: kill records, favourite spells/weapons, quick slots,
 // portrait-icon states, and the iwd2 modal-feat presets. Pure engine state.
 
-import { ieStrRef } from "../ie_types.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { error, log as Log } from "../Logging/Logging.js";
+import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { error, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 
 export const MAX_QUICKITEMSLOT = 5; // pst has 5
 export const MAX_QUICKWEAPONSLOT = 8; // iwd2 has 4x2

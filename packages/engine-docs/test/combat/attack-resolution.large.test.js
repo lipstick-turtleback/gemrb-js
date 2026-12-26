@@ -3,12 +3,12 @@
 // mechanics/characters/stat-modifiers.md describes (§"MC_LARGE_CREATURE
 // alternative damage dice"): non-3ed only, the alt triplet replaces the header
 // dice and its bonus replaces DamageBonus (Actor.cpp:7552–7557,
-// Actor.js:8345–8356). Literal draws; the weapon chain is stubbed, the dice
+// Actor.js:8349–8360). Literal draws; the weapon chain is stubbed, the dice
 // block runs for real.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const TIME = { attack_round_size: 100 };
 

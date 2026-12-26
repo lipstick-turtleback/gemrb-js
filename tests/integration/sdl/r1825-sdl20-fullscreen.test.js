@@ -7,9 +7,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
-import { Region, Size } from "@gemrb-js/engine/core/Region.js";
 import { BufferFormat } from "@gemrb-js/engine/core/Video/Video.js";
 import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
+import { Region, Size } from "@gemrb-js/formats/core/Region.js";
 import { createSDL } from "@gemrb-js/sdl";
 
 /** A driver at the given screen size, over the headless software SDL. `setFullscreen` is the

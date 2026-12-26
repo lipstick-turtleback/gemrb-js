@@ -2,17 +2,17 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import test from "node:test";
-import { typeExt } from "../src/core/ResourceSource.js";
-import { createGameSources } from "../src/core/Resources/game-sources.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
-import { extToType } from "../src/core/Resources/resource-types.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
+import { typeExt } from "@gemrb-js/formats/core/ResourceSource.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { extToType } from "@gemrb-js/formats/core/Resources/resource-types.js";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 // IDS decode moved to the engine plugin (core-mirror-gemrb); this resource test
 // still exercises it, so reach across to the engine source (transitional).
-import { parseIds } from "../src/plugins/IDSImporter/IDSImporter.js";
+import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
+import { createGameSources } from "../src/core/Resources/game-sources.js";
 import { directoryBytes } from "./helpers/override-bytes.js";
 
-const DEMO = new URL("./fixtures/gemrb-demo/", import.meta.url);
+const DEMO = new URL("../../formats/test/fixtures/gemrb-demo/", import.meta.url);
 const demoPath = (p) => path.join(DEMO.pathname, p);
 
 /**

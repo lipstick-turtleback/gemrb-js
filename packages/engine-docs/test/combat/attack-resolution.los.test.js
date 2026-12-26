@@ -18,14 +18,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { feet2Pixels } from "@gemrb-js/engine/core/Core.js";
 import { attackCore } from "@gemrb-js/engine/core/GameScript/GSUtils.js";
-import { Point } from "@gemrb-js/engine/core/Geometry.js";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
-import { SearchmapPoint } from "@gemrb-js/engine/core/Region.js";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { IF } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
 import { PATH_MAP_FLAGS as F } from "@gemrb-js/engine/core/Searchmap.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
 import { makeTileProps } from "@gemrb-js/engine/plugins/AREImporter/AREImporter.js";
+import { Point } from "@gemrb-js/formats/core/Geometry.js";
+import { SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const CELL_W = 16;
 const CELL_H = 12;

@@ -3,8 +3,8 @@
 // through service seams nothing set (Game.cpp:966–969, Actor.cpp:8521, AreaAnimation.cpp:111).
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { Game } from "../src/core/Game.js";
-import { GFFlags } from "../src/core/globals.js";
 import { setConfig } from "../src/core/Interface.js";
 
 function npc() {

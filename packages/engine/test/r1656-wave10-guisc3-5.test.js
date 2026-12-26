@@ -17,8 +17,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine } from "@gemrb-js/engine";
-import { BitOp } from "../src/core/globals.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 

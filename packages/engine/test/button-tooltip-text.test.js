@@ -3,12 +3,12 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button, ButtonFlags } from "../src/core/GUI/Button.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { Window } from "../src/core/GUI/Window.js";
-import { BitOp } from "../src/core/globals.js";
 import { getDictionary } from "../src/core/Interface.js";
-import { Region } from "../src/core/Region.js";
 import { setItemIcon } from "../src/plugins/GUIScript/GUIScript.js";
 
 function buttonWithWindow() {

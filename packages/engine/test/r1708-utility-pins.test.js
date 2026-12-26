@@ -5,21 +5,21 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Compressor } from "@gemrb-js/formats/core/Compressor.js";
+import { ImageFactory } from "@gemrb-js/formats/core/ImageFactory.js";
+import { ResourceDesc } from "@gemrb-js/formats/core/ResourceDesc.js";
+import { CaselessMap, StringMap } from "@gemrb-js/formats/core/Strings/StringMap.js";
+import { StringView } from "@gemrb-js/formats/core/Strings/StringView.js";
+import { utf8Stricmp } from "@gemrb-js/formats/core/Strings/UTF8Comparison.js";
+import { isBigEndian, swabConst, swabs } from "@gemrb-js/formats/core/System/swab.js";
+import { TypeID } from "@gemrb-js/formats/core/TypeID.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { ArchiveImporter } from "../src/core/ArchiveImporter.js";
 import { CircularBuffer } from "../src/core/CircularBuffer.js";
-import { Compressor } from "../src/core/Compressor.js";
 import { EnumArray, EnumIterator, enumIndex } from "../src/core/EnumIndex.js";
-import { ImageFactory } from "../src/core/ImageFactory.js";
 import { getDictionary, getTokenDictionary } from "../src/core/Interface.js";
 import { OccupancyBitmap } from "../src/core/OccupancyBitmap.js";
 import { PalettedImageMgr } from "../src/core/PalettedImageMgr.js";
-import { ResourceDesc } from "../src/core/ResourceDesc.js";
-import { CaselessMap, StringMap } from "../src/core/Strings/StringMap.js";
-import { StringView } from "../src/core/Strings/StringView.js";
-import { utf8Stricmp } from "../src/core/Strings/UTF8Comparison.js";
-import { isBigEndian, swabConst, swabs } from "../src/core/System/swab.js";
-import { TypeID } from "../src/core/TypeID.js";
-import { SClassID } from "../src/includes/SClassID.js";
 
 test("CircularBuffer: unique append moves to the back, overflow drops the front, Retrieve counts from the newest (CircularBuffer.h)", () => {
 	const b = new CircularBuffer(3, "none");

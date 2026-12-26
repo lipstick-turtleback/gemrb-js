@@ -84,7 +84,7 @@ Two fallbacks sit behind that, in this order:
    table default too, so `monkfist`'s `MFIST8` answers every level past 40.
    Upstream does not null-check that second `LoadTable` (`GameData.cpp:801–805`): an install
    with neither `fistweap` nor `monkfist` dereferences null. The port logs and answers `FIST`
-   instead (`packages/engine/src/core/GameData.js:1481–1485`), which is the only place
+   instead (`packages/engine/src/core/GameData.js:1486–1490`), which is the only place
    the two disagree on this path.
 2. `fistweap` missing and no EE flag → set `_ignoreFist` and return `"FIST"`
    for the rest of the boot.
@@ -135,7 +135,7 @@ then `IE_`-prefixed key. A name that resolves nowhere logs a WARNING and yields
 (`Interface.cpp:4163-4170`), **not** 0: callers compare against the sentinel.
 The same module-level `translateStat` serves `readDamageTypeTable`,
 `readSpellProtTable`, `getItemUse` and `resolveStatBonus`
-(`packages/engine/src/core/GameData.js:800,1172,1577,1901`).
+(`packages/engine/src/core/GameData.js:805,1177,1582,1906`).
 
 ## Item sounds — ReadItemSounds / GetItemSound / GetSwingCount
 
@@ -183,7 +183,7 @@ Pinned by `batch294-gamedata-colors.test.js`:
 INI parsing is `plugins/INIImporter/INIImporter.cpp` over `KeyValueGroup`
 (`core/DataFileMgr.h:31-95`; the `GetAs` specialisations follow at `:97-149`). The laws upstream's own suite
 (`tests/INIImporter/Test_INIImporter.cpp`) pins, all replayed in
-`packages/engine/test/upstream-ini-pins.test.js`:
+`packages/formats/test/upstream-ini-pins.test.js`:
 
 - **Sections** (`INIImporter.cpp:21-47`): a `[name]` line starts a section; when the next
   section starts and the previous one got no key/value line, the previous is popped and a

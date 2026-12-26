@@ -20,17 +20,17 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ASI, IE_INV_ITEM } from "../src/core/Inventory.js";
-import { Store, StoreActionFlags } from "../src/core/Store.js";
-import { StoreSession, storeFromRecord } from "../src/core/StoreSession.js";
-import { Highlightable, IE, pcf_hitpoint } from "../src/index.js";
 import {
 	parseSto,
 	putStore,
 	STO_V0,
 	STO_V1,
 	STO_V1_1,
-} from "../src/plugins/STOImporter/STOImporter.js";
+} from "@gemrb-js/formats/plugins/STOImporter/STOImporter.js";
+import { ASI, IE_INV_ITEM } from "../src/core/Inventory.js";
+import { Store, StoreActionFlags } from "../src/core/Store.js";
+import { StoreSession, storeFromRecord } from "../src/core/StoreSession.js";
+import { Highlightable, IE, pcf_hitpoint } from "../src/index.js";
 
 // --- STO codec: the InfiniteSupply version switch ------------------------------
 

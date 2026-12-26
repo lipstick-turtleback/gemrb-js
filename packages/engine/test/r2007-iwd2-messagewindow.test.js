@@ -7,16 +7,16 @@
 
 import assert from "node:assert/strict";
 import test, { beforeEach } from "node:test";
+import { BitOp } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { ColorRed } from "@gemrb-js/formats/core/RGBAColor.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextArea, TextAreaFlags } from "../src/core/GUI/TextArea.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { Window, WindowFlags, WindowPosition } from "../src/core/GUI/Window.js";
-import { BitOp } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
-import { Point, Region } from "../src/core/Region.js";
-import { ColorRed } from "../src/core/RGBAColor.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import * as Iwd2 from "../src/GUIScripts/iwd2/MessageWindow.js";
 import { GS } from "../src/GUIScripts/MessageWindow.js";

@@ -2,7 +2,7 @@
 
 # Engine ↔ GemRB filesystem audit
 
-Compares `packages/engine/src` against `_refs_/gemrb-master/gemrb` by file name.
+Compares `packages/engine/src` and `packages/formats/src` against `_refs_/gemrb-master/gemrb` by file name.
 A GemRB `.cpp` is **ported** when the engine has a `.js` at the same relative path
 (case-insensitive, `.cpp` → `.js`), or else one with the same base name — anywhere under
 `core/` for a core source, and inside `plugins/<Dir>/` for a plugin source. **Extra**
@@ -13,7 +13,7 @@ engine files have no GemRB `.cpp/.h` of that name in `core/`, `includes/` or `pl
 
 | Area    | GemRB .cpp | Ported | Missed | Engine .js | Extra |
 | ------- | ---------- | ------ | ------ | ---------- | ----- |
-| core    | 132        | 132    | 0      | 227        | 45    |
+| core    | 132        | 132    | 0      | 228        | 46    |
 | plugins | 70         | 70     | 0      | 89         | 7     |
 
 No missed row falls in the deferred categories (**video** 🎬 / **audio** 🔊), and both
@@ -55,6 +55,7 @@ _None._
 - `core/Resources/game-path.js`
 - `core/Resources/game-sources.js`
 - `core/Resources/memory-fs.js`
+- `core/Resources/resource-bytes.js`
 - `core/Resources/resource-types.js`
 - `core/Resources/tilesets.js`
 - `core/Rest.js`

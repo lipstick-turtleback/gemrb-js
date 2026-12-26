@@ -8,10 +8,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { Button } from "../src/core/GUI/Button.js";
 import { SLOT } from "../src/core/Inventory.js";
-import { Region } from "../src/core/Region.js";
 import { updateInventorySlot } from "../src/GUIScripts/InventoryCommon.js";
 import { bootEngine } from "../src/index.js";
 import { getItemDict, PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";

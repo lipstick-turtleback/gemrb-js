@@ -17,9 +17,9 @@
 // The identity check at cpp:60 compares the same source object (operator== on
 // handles is pointer identity here).
 
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { getAudioDrv, getGameControl } from "../Interface.js";
-import { LogLevel } from "../Logging/Logger.js";
-import { log as Log } from "../Logging/Logging.js";
 
 // r1626 EA-D2: rule-12 log for upstream-silent guard refusals (once per kind).
 const loggedOnce = new Set();

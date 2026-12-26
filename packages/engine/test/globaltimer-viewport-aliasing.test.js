@@ -14,15 +14,14 @@
 // `SetScreenShake(Point(Shake, Shake), Shake)` (Projectile.cpp:413–416).
 //
 // The fake GameControl below mirrors the ported GameControl::MoveViewportTo's very first
-// test (`differs`, GameControl.js:1345 / GameControl.cpp:1733): a request for the position
+// test (`differs`, GameControl.js:1353 / GameControl.cpp:1733): a request for the position
 // the camera already has returns false, which is the "we have moved as close to the goal
 // as possible" limb that aliased `goal`.
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { GlobalTimer } from "../src/core/GlobalTimer.js";
-import { Point, Region } from "../src/core/Region.js";
 
 /** A GameControl stand-in whose `viewport()` hands back the live Region, exactly like
  * the ported control (the boot facade's `viewport: () => gcViewport`). */
@@ -44,7 +43,7 @@ function makeControl(origin = { x: 3100, y: 2500 }, size = { w: 1024, h: 768 }) 
 			viewport.origin = new Point(p.x, p.y);
 			return true;
 		},
-		// GameControl::MoveViewportUnlockedTo (GameControl.js:1353–1363) — assigns a Point.
+		// GameControl::MoveViewportUnlockedTo (GameControl.js:1361–1371) — assigns a Point.
 		moveViewportUnlockedTo(p /* , center */) {
 			calls.unlocked.push({ x: p.x, y: p.y, aliased: p === viewport.origin });
 			viewport.origin = new Point(p.x, p.y);

@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { setImmediate as nextTurn } from "node:timers/promises";
 import { bootEngine, CHUImporter, WindowManager } from "@gemrb-js/engine";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
@@ -12,7 +13,6 @@ import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventMgr, GEM_KEY, GEM_MB } from "../src/core/GUI/EventMgr.js";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
 import { getNextScript, getWorldMapNames, setNextScript } from "../src/core/Interface.js";
-import { Point } from "../src/core/Region.js";
 import { resetCharGenCommon } from "../src/GUIScripts/CharGenCommon.js";
 import { resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 

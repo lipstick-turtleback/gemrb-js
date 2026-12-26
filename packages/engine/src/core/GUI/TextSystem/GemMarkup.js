@@ -11,8 +11,8 @@
 // markup parser. It walks the string as a state machine and appends colored
 // spans to a TextContainer (ParseMarkupStringIntoContainer, GemMarkup.cpp:115–249).
 
-import { strtoul } from "../../globals.js";
-import { Color } from "../../RGBAColor.js";
+import { strtoul } from "@gemrb-js/formats/core/globals.js";
+import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 
 /** ParseColor (GemMarkup.cpp:13–86) — up to 8 hex nibbles packed 0xRRGGBBAA;
  * fewer than 7 nibbles forces opaque alpha. */

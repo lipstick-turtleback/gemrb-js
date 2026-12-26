@@ -6,16 +6,16 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { BitOp, setBits } from "@gemrb-js/formats/core/globals.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { ModalShadow, Window, WindowPosition } from "../src/core/GUI/Window.js";
-import { BitOp, setBits } from "../src/core/globals.js";
-import { LogLevel } from "../src/core/Logging/Logger.js";
-import { addLogWriter, removeLogWriter } from "../src/core/Logging/Logging.js";
-import { Region } from "../src/core/Region.js";
 import * as Shared from "../src/GUIScripts/GUIWORLD.js";
 import { QuitPress as sharedQuitPress } from "../src/GUIScripts/GUIWORLD.js";
 import * as Iwd2 from "../src/GUIScripts/iwd2/GUIWORLD.js";

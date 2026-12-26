@@ -10,7 +10,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { Game } from "@gemrb-js/engine/core/Game.js";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const STILL_BITS = [IE.STATE_STUNNED, IE.STATE_FROZEN, IE.STATE_PETRIFIED];
 

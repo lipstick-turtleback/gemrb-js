@@ -6,10 +6,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GameData } from "@gemrb-js/engine/core/GameData.js";
-import { GFFlags } from "@gemrb-js/engine/core/globals.js";
-import { ColorRed } from "@gemrb-js/engine/core/RGBAColor.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
-import { IE } from "@gemrb-js/engine/includes/ie_stats.js";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
+import { ColorRed } from "@gemrb-js/formats/core/RGBAColor.js";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 const table = (text) => new Table(text);
 const gdWith = (tables, services = {}) =>

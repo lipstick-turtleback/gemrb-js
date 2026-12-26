@@ -19,8 +19,8 @@ import { UNHARDCODED_HOW } from "@gemrb-js/engine/data/unhardcoded/how.js";
 import { UNHARDCODED_IWD } from "@gemrb-js/engine/data/unhardcoded/iwd.js";
 import { UNHARDCODED_IWD2 } from "@gemrb-js/engine/data/unhardcoded/iwd2.js";
 import { UNHARDCODED_IWDEE } from "@gemrb-js/engine/data/unhardcoded/iwdee.js";
-import { SClassID } from "@gemrb-js/engine/includes/SClassID.js";
-import { parseChitinKey } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
+import { parseChitinKey } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 

@@ -12,7 +12,7 @@ const skip = ENABLED ? false : "set GRB_TEST_DATA=1 to check against BG2 demo da
 test("parseChu: GUIINV/GUIMG/GUIPR windows + controls", { skip }, async () => {
 	const { bootEngine } = await import("../src/boot.js");
 	const { parseChu } = await import("../src/plugins/CHUImporter/CHUImporter.js");
-	const { extToType } = await import("../src/core/Resources/resource-types.js");
+	const { extToType } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
 	const game = gameFolder("bg2-demo/game/");

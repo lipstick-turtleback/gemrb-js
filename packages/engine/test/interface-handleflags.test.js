@@ -5,7 +5,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
+import { addLogWriter, toggleLogging } from "@gemrb-js/formats/core/Logging/Logging.js";
 import {
 	EventFlags,
 	getEventFlag,
@@ -16,7 +16,6 @@ import {
 	setQuitFlag,
 	setupLoadGame,
 } from "../src/core/Interface.js";
-import { addLogWriter, toggleLogging } from "../src/core/Logging/Logging.js";
 import { GAMVersion } from "../src/core/versions.js";
 
 const fakeSave = {

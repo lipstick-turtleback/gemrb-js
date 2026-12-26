@@ -11,6 +11,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { ItemTypeTable, initializeSearchPath } from "../src/core/Interface.js";
 import { CoreSettings } from "../src/core/InterfaceConfig.js";
@@ -18,7 +19,6 @@ import { SLOT } from "../src/core/Inventory.js";
 import { Table } from "../src/core/Table.js";
 import { OVERRIDE_BG2, OVERRIDE_BG2EE, OVERRIDE_SHARED } from "../src/data/override/index.js";
 import { UNHARDCODED_BG2 } from "../src/data/unhardcoded/index.js";
-import { parse2da } from "../src/plugins/2DAImporter/2DAImporter.js";
 
 const overrideTable = (set, name) => new Table(parse2da(set[name], name), name);
 

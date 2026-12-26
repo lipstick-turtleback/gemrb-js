@@ -14,9 +14,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
-import { ResourceManager } from "@gemrb-js/engine/core/ResourceManager.js";
-import { setPlatformFilesystem } from "@gemrb-js/engine/core/System/VFS.js";
-import { KEYImporter } from "@gemrb-js/engine/plugins/KEYImporter/KEYImporter.js";
+import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
+import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
+import { KEYImporter } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 
 /**

@@ -15,8 +15,8 @@ import {
 	Modal,
 	OpcodeParams,
 } from "@gemrb-js/engine";
-import { FX_DURATION } from "@gemrb-js/engine/core/Effect.js";
 import { Feat } from "@gemrb-js/engine/includes/ie_feats.js";
+import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
 
 const fxOf = (fields) => Object.assign(new Effect(), fields);
 

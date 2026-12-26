@@ -7,7 +7,7 @@
 // Ledger: port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-import { Point, SearchmapPoint } from "./Region.js";
+import { Point, SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
 
 /** PathFinderRequest.h:39–59. Lower numbers are served first. */
 export const FindPathRequestType = Object.freeze({

@@ -7,8 +7,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
-import { Point, Region } from "@gemrb-js/engine/core/Region.js";
-import { GA } from "@gemrb-js/engine/includes/ie_stats.js";
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { GA } from "@gemrb-js/formats/includes/ie_stats.js";
 
 test("the broadcast rectangle and radius are two different shapes, and the rectangle's corners are exact", () => {
 	const at = (x, y, w = 2, h = 2) => ({ BBox: new Region(x, y, w, h) });

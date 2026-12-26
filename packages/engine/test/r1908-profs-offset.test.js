@@ -8,8 +8,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
-
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { Table } from "../src/core/Table.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
@@ -20,7 +20,6 @@ import {
 	LUPROFS_TYPE_LEVELUP,
 	setupProfsWindow,
 } from "../src/GUIScripts/LUProfsSelection.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 /** 12 weapprof rows; the last one is 2WEAPON so getRowIndex has a target. */
 function weapprof() {

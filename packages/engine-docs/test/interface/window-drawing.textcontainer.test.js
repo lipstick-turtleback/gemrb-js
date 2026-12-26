@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { ContentContainer } from "@gemrb-js/engine/core/GUI/TextSystem/TextContainer.js";
-import { Region } from "@gemrb-js/engine/core/Region.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 
 /** A video seam that records the clip `willDraw` installs, and nothing else. */
 function recorder() {

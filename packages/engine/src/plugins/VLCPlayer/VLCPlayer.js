@@ -35,11 +35,11 @@
 //   deletes the planes twice (:85–87); the port nulls the handle and the planes so a later
 //   Stop/DestroyPlayer cannot touch freed ones.
 
-import { LogLevel } from "../../core/Logging/Logger.js";
-import { log as Log } from "../../core/Logging/Logging.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
+import { TypeID } from "@gemrb-js/formats/core/TypeID.js";
 import { MoviePlayer, registerMoviePlayerResource } from "../../core/MoviePlayer.js";
-import { Region } from "../../core/Region.js";
-import { TypeID } from "../../core/TypeID.js";
 import { BufferFormat } from "../../core/Video/Video.js";
 
 /**

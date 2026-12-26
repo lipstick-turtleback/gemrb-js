@@ -13,6 +13,7 @@ import {
 	parseChu,
 	WindowManager,
 } from "@gemrb-js/engine";
+import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
@@ -27,7 +28,6 @@ import { onLoad as openClass } from "../src/GUIScripts/GUICG2.js";
 import { onLoad as openAlignment } from "../src/GUIScripts/GUICG3.js";
 import { onLoad as openName } from "../src/GUIScripts/GUICG5.js";
 import { getKitRowName } from "../src/GUIScripts/GUICommon.js";
-import { IE } from "../src/includes/ie_stats.js";
 
 const click = (button) => {
 	const ev = { button: GEM_MB.ACTION, mod: 0, repeats: 1 };

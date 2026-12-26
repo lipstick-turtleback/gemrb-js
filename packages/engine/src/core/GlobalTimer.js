@@ -15,10 +15,10 @@
 // injected `services` object; the counter/interpolation law is 1:1. The
 // fade-alpha math keeps the upstream double-precision expression.
 
+import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { RandomPoint } from "@gemrb-js/formats/core/RNG.js";
 import { distance } from "./Core.js";
 import { DF_FREEZE_SCRIPTS } from "./GUI/GameControlDefs.js";
-import { Point, Region } from "./Region.js";
-import { RandomPoint } from "./RNG.js";
 
 export { DF_FREEZE_SCRIPTS };
 

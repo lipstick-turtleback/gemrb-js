@@ -5,9 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
 import { bootEngine, hasStartFlow } from "../src/boot.js";
 import { getNextScript, getQuitFlag, QuitFlags } from "../src/core/Interface.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import * as DevSetup from "../src/GUIScripts/DevSetup.js";
 import * as DevStart from "../src/GUIScripts/DevStart.js";
 

@@ -10,8 +10,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { GFFlags } from "../src/core/globals.js";
 import {
 	IE_IWD2_SPELL_BARD,
 	IE_IWD2_SPELL_INNATE,

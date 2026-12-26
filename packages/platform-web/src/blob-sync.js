@@ -32,7 +32,7 @@ export function readBlobSync(blob, offset, length) {
 
 /**
  * RandomAccessFile over a Blob/File: `readSync` for the engine, `read` for host tooling.
- * @implements {import("@gemrb-js/engine").RandomAccessFile}
+ * @implements {import("@gemrb-js/formats/core/Resources/contracts.js").RandomAccessFile}
  */
 export class BlobRandomAccessFile {
 	/** @param {Blob} blob @param {string} name */

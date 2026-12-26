@@ -13,13 +13,12 @@ import assert from "node:assert/strict";
 import { existsSync, globSync, readFileSync } from "node:fs";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
+import { buildTlk } from "@gemrb-js/formats/testing/fixtures";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-
 import { bootEngine } from "../src/boot.js";
-import { MemoryFilesystem } from "../src/core/Resources/memory-fs.js";
 import { FX_RESULT, IE } from "../src/index.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
-import { buildTlk } from "./helpers/fixtures.js";
 
 const quiet = {
 	warning() {},

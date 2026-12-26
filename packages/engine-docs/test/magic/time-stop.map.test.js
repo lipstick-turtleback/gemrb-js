@@ -13,8 +13,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { AreaMap, DF_FREEZE_SCRIPTS, Game, IE, IF, TileMap } from "@gemrb-js/engine";
-import { Point } from "@gemrb-js/engine/core/Region.js";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 
 const area = () => new AreaMap("ar0602", new TileMap({ XCellCount: 4, YCellCount: 4 }), {});
 

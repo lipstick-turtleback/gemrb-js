@@ -20,9 +20,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
+import { extToType } from "@gemrb-js/formats/core/Resources/resource-types.js";
 import { loadGemRBINI } from "../src/boot.js";
 import { createGameSources, UNHARDCODED_BY_TYPE } from "../src/core/Resources/game-sources.js";
-import { extToType } from "../src/core/Resources/resource-types.js";
 import { UNHARDCODED_IWD } from "../src/data/unhardcoded/iwd.js";
 import { UNHARDCODED_IWDEE } from "../src/data/unhardcoded/iwdee.js";
 import { UNHARDCODED_SHARED } from "../src/data/unhardcoded/shared.js";
