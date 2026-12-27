@@ -1,0 +1,354 @@
+{
+	"game": "Baldur's Gate Enhanced Edition",
+	"defaults": {
+		"window": [3840, 2160],
+		"width": 2560,
+		"shader": "gsr",
+		"params": {
+			"density": "2",
+			"fineart": "1",
+			"outline": "1",
+			"circles": "0",
+			"grain": "1"
+		}
+	},
+	"scenes": [
+		{
+			"id": "candlekeep",
+			"group": "Baldur's Gate",
+			"title": "Candlekeep, where the story begins: the library and its garden",
+			"scenario": "bg1-keep",
+			"steps": [
+				{
+					"press": "DONE"
+				},
+				{
+					"explore": true
+				},
+				{
+					"click": [1087, 683]
+				},
+				{
+					"key": "Space"
+				},
+				{
+					"key": "Space"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			],
+			"opensWithText": true
+		},
+		{
+			"id": "baldurs-gate-fair",
+			"group": "Baldur's Gate",
+			"title": "The city of Baldur's Gate, at the tents of its fair",
+			"scenario": "bg1-carnival",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"center": [-200, 60]
+				},
+				{
+					"click": [1087, 683]
+				},
+				{
+					"key": "Space"
+				},
+				{
+					"key": "Space"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "wyrms-crossing",
+			"group": "Baldur's Gate",
+			"title": "Wyrm's Crossing, the long bridge before the city",
+			"scenario": "bg1-bridge",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"click": [1087, 683]
+				},
+				{
+					"key": "Space"
+				},
+				{
+					"key": "Space"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "friendly-arm-at-night",
+			"group": "Baldur's Gate",
+			"title": "A stranger waits on the steps of the Friendly Arm Inn",
+			"scenario": "bg1-friendly-arm-night",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "nashkel",
+			"group": "Baldur's Gate",
+			"title": "Nashkel: the mayor has work for the party",
+			"scenario": "bg1-nashkel-church",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "gnolls-in-a-fireball",
+			"group": "Baldur's Gate",
+			"title": "A fireball among gnolls and an ogre",
+			"scenario": "bg1-gnolls-afar",
+			"steps": [
+				{
+					"set": {
+						"zoom": "150"
+					}
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"act": {
+						"by": 4,
+						"do": "ReallyForceSpell([EVILCUTOFF],WIZARD_FIREBALL)",
+						"now": true
+					}
+				},
+				{
+					"center": [190, 0]
+				},
+				{
+					"explore": true
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
+			"id": "temple-of-bhaal",
+			"group": "Baldur's Gate",
+			"title": "The end of the first story: Sarevok and his companions in the Temple of Bhaal",
+			"scenario": "bg1-sarevok",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"set": {
+						"zoom": "150"
+					}
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"hush": true
+				},
+				{
+					"center": [-60, -200]
+				},
+				{
+					"wait": 3500
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
+			"id": "record-of-a-hero",
+			"group": "Baldur's Gate",
+			"title": "Character record, in the brown stone of the first game",
+			"scenario": "bg1-candlekeep",
+			"steps": [
+				{
+					"press": "DONE"
+				},
+				{
+					"wait": 800
+				},
+				{
+					"key": "r"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			],
+			"opensWithText": true
+		},
+		{
+			"id": "world-map-sword-coast",
+			"group": "Baldur's Gate",
+			"title": "World map: the Sword Coast",
+			"scenario": "bg1-nashkel",
+			"steps": [
+				{
+					"key": "m"
+				},
+				{
+					"click": [1043, 88]
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 800
+				}
+			]
+		},
+		{
+			"id": "dragonspear-tomb",
+			"group": "Siege of Dragonspear",
+			"title": "The tomb where the expansion begins",
+			"scenario": "sod-tomb",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"set": {
+						"zoom": "150"
+					}
+				},
+				{
+					"center": [150, 0]
+				},
+				{
+					"click": [1087, 683]
+				},
+				{
+					"key": "Space"
+				},
+				{
+					"key": "Space"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "dragonspear-palace",
+			"group": "Siege of Dragonspear",
+			"title": "Assassins in the palace",
+			"scenario": "sod-palace",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"set": {
+						"zoom": "150"
+					}
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				},
+				{
+					"hold": true
+				}
+			]
+		},
+		{
+			"id": "dragonspear-bridge-fort",
+			"group": "Siege of Dragonspear",
+			"title": "The fort at the bridge",
+			"scenario": "sod-bridge-fort",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"click": [1087, 683]
+				},
+				{
+					"key": "Space"
+				},
+				{
+					"key": "Space"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		},
+		{
+			"id": "dragonspear-camp",
+			"group": "Siege of Dragonspear",
+			"title": "A camp under the castle",
+			"scenario": "sod-castle",
+			"steps": [
+				{
+					"explore": true
+				},
+				{
+					"click": [1087, 683]
+				},
+				{
+					"key": "Space"
+				},
+				{
+					"key": "Space"
+				},
+				{
+					"mouse": [1272, 745]
+				},
+				{
+					"wait": 3000
+				}
+			]
+		}
+	]
+}

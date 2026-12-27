@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Retakes the gallery: every scene of `../scenes.json` is loaded, set up and photographed in a real browser, so the pictures
+// Retakes the gallery: every scene of `../scenes/` is loaded, set up and photographed in a real browser, so the pictures
 // can follow the engine as it improves. It opens the finished web page by its address, as a visitor would.
 //
 //   npm run gallery                  every scene
@@ -12,7 +12,7 @@
 // The browser is its own: the pages, saves and settings of a running browser are not touched.
 
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -28,7 +28,7 @@ import {
 } from "@gemrb-js/test-kit/browser";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { film, listen } from "./film.js";
-import { GALLERY, readScenes, writePictures } from "./scenes.js";
+import { GALLERY, readGallery, writePictures } from "./scenes.js";
 import { runStep } from "./steps.js";
 
 const PICTURES = join(GALLERY, "pictures");
@@ -135,9 +135,9 @@ async function take(url, scene, out) {
 
 /** Serve the game, photograph one scene and stop. */
 async function takeOne(scene, out) {
-	const server = await servePage(
-		process.env.GRB_DEV_GAME ?? gameFolder("Baldur's Gate II Enhanced Edition"),
-	);
+	const folder = gameFolder(scene.game);
+	if (!existsSync(folder)) throw new Error(`gallery: ${scene.id} needs the game in ${folder}`);
+	const server = await servePage(folder);
 	try {
 		await take(server.url, scene, out);
 	} finally {
@@ -159,7 +159,7 @@ async function main(args) {
 		allowPositionals: true,
 	});
 	const { films, url } = options;
-	const all = readScenes(readFileSync(join(GALLERY, "scenes.json"), "utf8"));
+	const all = readGallery();
 	const scenes = all.filter((scene) => Boolean(scene.film) === films);
 	if (options.list) {
 		for (const { id, title } of scenes) console.log(`${id.padEnd(44)} ${title}`);

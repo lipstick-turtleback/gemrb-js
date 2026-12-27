@@ -20,6 +20,14 @@ A page has one engine in its life (ONEENGINE-1): the end of a game, a loaded sav
 
 The engine draws the game. The page reads some files before they are needed, and may lay a filter and grain over the finished picture. Nothing here is in GemRB.
 
+## The welcome screen
+
+Beside the words are seven pictures of the games that run well (`apps/game/chrome/previews.js`). The browser scrolls the strip and snaps it to
+a picture; the script adds the buttons and the count. Nothing moves by itself. The files in `apps/game/previews/` are small copies from the
+[gallery](../../../gallery/README.md), 0.7 MB together, and a part of what works without a network connection. `manifest.webmanifest` names
+the same ones as `screenshots`, for the browser's install dialog, and a test keeps the two lists the same. To choose others, change both lists
+and run `npm run gallery:collage`.
+
 ## First opening
 
 Port addition, host only (`apps/game/warmup/window-warmup.js`). The engine loads a window's art when the window

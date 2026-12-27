@@ -19,7 +19,7 @@ body:not([data-phase="playing"]) :is(.while-playing, .field:has(#zoom)) {
 #empty > section {
 	display: none;
 }
-[data-phase="welcome"] #empty > .welcome,
+[data-phase="welcome"] #empty > :is(.welcome, .previews),
 [data-phase="loading"] #empty > .loading,
 [data-phase="error"] #empty > .failure {
 	display: block;

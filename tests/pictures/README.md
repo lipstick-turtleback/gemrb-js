@@ -81,7 +81,7 @@ then stays, so git shows only real changes.
 
 ## Add or change a scene
 
-Scenes are in [`scenes.js`](src/scenes.js): a name, a title, a save and steps. A step is
+Scenes are in a file for each game, [`scenes-bg2ee.js`](src/scenes-bg2ee.js) and [`scenes-bg1ee.js`](src/scenes-bg1ee.js): a name, a title, a save and steps. A step is
 one of `key`, `click`, `right`, `mouse`, `wheel`, `drag`, `type`, `hold`, `play` (milliseconds of game time), `talk`
 (answers whoever speaks to the party, because a conversation stops the fight behind it) and `run` (a function in the page). Take the picture, look at it, and commit both files the tool writes: the picture
 and the setup beside it. [`pictures.test.js`](test/pictures.test.js) runs with

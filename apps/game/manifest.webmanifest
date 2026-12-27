@@ -14,5 +14,56 @@
 		{ "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
 		{ "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" },
 		{ "src": "./icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+	],
+	"screenshots": [
+		{
+			"src": "./previews/firkraag-in-an-ice-storm.webp",
+			"sizes": "1200x675",
+			"type": "image/webp",
+			"form_factor": "wide",
+			"label": "Baldur’s Gate II: the red dragon Firkraag in an ice storm"
+		},
+		{
+			"src": "./previews/candlekeep.webp",
+			"sizes": "1200x675",
+			"type": "image/webp",
+			"form_factor": "wide",
+			"label": "Baldur’s Gate: the gardens of Candlekeep"
+		},
+		{
+			"src": "./previews/dragonspear-camp.webp",
+			"sizes": "1200x675",
+			"type": "image/webp",
+			"form_factor": "wide",
+			"label": "Siege of Dragonspear: a camp under the castle"
+		},
+		{
+			"src": "./previews/docks-at-night.webp",
+			"sizes": "1200x675",
+			"type": "image/webp",
+			"form_factor": "wide",
+			"label": "Baldur’s Gate II: the Docks at night"
+		},
+		{
+			"src": "./previews/baldurs-gate-fair.webp",
+			"sizes": "1200x675",
+			"type": "image/webp",
+			"form_factor": "wide",
+			"label": "Baldur’s Gate: the fair in the city"
+		},
+		{
+			"src": "./previews/dragonspear-palace.webp",
+			"sizes": "1200x675",
+			"type": "image/webp",
+			"form_factor": "wide",
+			"label": "Siege of Dragonspear: Assassins in the palace"
+		},
+		{
+			"src": "./previews/saradush-meteor-swarm.webp",
+			"sizes": "1200x675",
+			"type": "image/webp",
+			"form_factor": "wide",
+			"label": "Baldur’s Gate II: Throne of Bhaal: a meteor swarm at Saradush"
+		}
 	]
 }

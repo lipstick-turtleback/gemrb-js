@@ -5,15 +5,19 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { SAVE_RECIPES } from "@gemrb-js/scenarios";
-import { GALLERY, picturesOf, readScenes, writePictures } from "../src/scenes.js";
+import { BG1_RECIPES, SAVE_RECIPES } from "@gemrb-js/scenarios";
+import { GALLERY, picturesOf, readGallery, readScenes, writePictures } from "../src/scenes.js";
 
-const all = readScenes(readFileSync(join(GALLERY, "scenes.json"), "utf8"));
+const all = readGallery();
 const scenes = all.filter((scene) => !scene.film);
 
-test("every scene starts from a prepared save and has its picture", () => {
-	const saves = new Set(SAVE_RECIPES.map(({ id }) => id));
-	for (const { id, scenario } of all) assert.ok(saves.has(scenario), `${id}: no save ${scenario}`);
+test("every scene starts from a prepared save of its own game and has its picture", () => {
+	const saves = {
+		"Baldur's Gate II Enhanced Edition": new Set(SAVE_RECIPES.map(({ id }) => id)),
+		"Baldur's Gate Enhanced Edition": new Set(BG1_RECIPES.map(({ id }) => id)),
+	};
+	for (const { id, game, scenario } of all)
+		assert.ok(saves[game]?.has(scenario), `${id}: no save ${scenario} of ${game}`);
 	for (const { id } of picturesOf(scenes)) {
 		assert.ok(existsSync(join(GALLERY, "pictures", `${id}.webp`)), `${id}: no picture`);
 	}
@@ -35,8 +39,13 @@ test("the page lists the scenes as they are now", () => {
 
 test("a scene the runner cannot take is refused with its reason", () => {
 	const scene = { id: "a", group: "g", title: "t", scenario: "s", shader: "fsr", window: [1, 1] };
-	const read = (...list) => readScenes(JSON.stringify({ scenes: list }));
+	const read = (...list) => readScenes(JSON.stringify({ game: "G", scenes: list }));
 	assert.equal(read(scene).length, 1);
+	assert.equal(read(scene)[0].game, "G");
+	assert.throws(() => readScenes(JSON.stringify({ scenes: [scene] })), /names no game/);
+	const taken = new Set(["a"]);
+	const other = JSON.stringify({ game: "G", scenes: [scene] });
+	assert.throws(() => readScenes(other, taken), /listed twice/, "in the file of another game");
 	assert.throws(() => read(scene, scene), /listed twice/);
 	assert.throws(() => read({ ...scene, steps: [{ dance: 1 }] }), /unknown step/);
 	assert.throws(() => read({ ...scene, steps: [{ wait: 1, key: "i" }] }), /unknown step/);

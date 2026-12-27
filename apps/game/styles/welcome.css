@@ -136,6 +136,65 @@
 .no-folders :is(#start-folder, #failure-folder, #pick, .hint, .welcome details) {
 	display: none;
 }
+/* Pictures of the games: beside the words where there is room, below them where there is not. */
+#empty > .previews {
+	width: 100%;
+	max-width: 720px;
+}
+.previews ul {
+	display: flex;
+	margin: 0;
+	padding: 0;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	scroll-snap-type: x mandatory;
+	scroll-behavior: smooth;
+	scrollbar-width: none;
+	list-style: none;
+	border-radius: 8px;
+}
+.previews li {
+	flex: 0 0 100%;
+	scroll-snap-align: start;
+	scroll-snap-stop: always;
+}
+.previews figure {
+	margin: 0;
+}
+.previews img {
+	display: block;
+	width: 100%;
+	height: auto;
+	background: rgb(10 20 28 / 0.55);
+	border: 1px solid rgb(255 241 214 / 0.18);
+	border-radius: 8px;
+}
+.previews figcaption {
+	padding: 10px 116px 0 2px; /* the buttons stand at its right */
+	font-size: 14px;
+	color: #d5dfe0;
+}
+.previews b {
+	display: block;
+	font-weight: 600;
+	color: var(--cream);
+}
+.previews-steps {
+	display: flex;
+	align-items: center;
+	justify-content: end;
+	gap: 4px;
+	margin-top: -38px;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	color: #c2ced1;
+}
+.previews-steps .icon-button {
+	color: var(--cream);
+}
+#previews-next svg {
+	transform: scaleX(-1);
+}
 .loading-bar {
 	width: min(320px, 100%);
 	height: 3px;
@@ -183,6 +242,35 @@
 	visibility: hidden;
 }
 
+/* The castle stands where the pictures are: the scenery steps back, and is whole again while a game loads. */
+@media (min-width: 641px) {
+	[data-phase="welcome"] #empty {
+		background:
+			linear-gradient(90deg, rgb(10 20 28 / 0.86), rgb(10 20 28 / 0.7) 40%, rgb(10 20 28 / 0.76)),
+			var(--night) url("../dusk.svg") 72% 100% / cover no-repeat;
+	}
+}
+@media (min-width: 1080px) {
+	[data-phase="welcome"] #empty {
+		grid-template-columns: minmax(0, 460px) minmax(0, 1fr);
+		column-gap: clamp(32px, 5vw, 88px);
+	}
+	[data-phase="welcome"] #empty footer {
+		grid-column: 1 / -1;
+	}
+	.previews {
+		justify-self: end;
+	}
+}
+@media (max-width: 1079px) {
+	[data-phase="welcome"] #empty {
+		grid-template-rows: auto minmax(max-content, 1fr) auto;
+		align-items: start;
+	}
+	[data-phase="welcome"] #empty > .welcome {
+		padding-bottom: 32px;
+	}
+}
 @media (max-width: 640px) {
 	/* The words take the sky and the castle stays whole below them. */
 	#empty {
@@ -198,6 +286,9 @@
 	}
 }
 @media (prefers-reduced-motion: reduce) {
+	.previews ul {
+		scroll-behavior: auto;
+	}
 	.loading-bar::before {
 		width: 100%;
 		opacity: 0.6;

@@ -51,7 +51,7 @@ _One switch at a time, at 200% zoom. Left: off. Right: on._
 
 ![Meteors falling on a siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](gallery/collages/windows.webp)
 
-The [engine gallery](gallery/README.md) shows GemRB.js running the original game. They use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](gallery/videos/README.md).
+The [engine gallery](gallery/README.md) shows GemRB.js running the original games, with [Baldur's Gate](gallery/README.md#baldurs-gate) and [Siege of Dragonspear](gallery/README.md#siege-of-dragonspear) among them. The pictures use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](gallery/videos/README.md).
 
 ## Play it
 

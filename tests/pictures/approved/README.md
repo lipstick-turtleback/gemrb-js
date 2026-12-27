@@ -7,7 +7,7 @@ states a player meets, and places, talk, spells and fights. They are the expecte
 Beside each picture, `<name>.json` says how the moment is made: the prepared save, the steps from there, and
 what the engine logs and what does not fit in its windows. The tool writes both files here as it draws, so git
 shows every picture that has changed, before and after. Commit a new picture only when it is right: that makes it
-the expected one. The scenes are in [`scenes.js`](../src/scenes.js), and the
+the expected one. The scenes are in a file for each game, [`scenes-bg2ee.js`](../src/scenes-bg2ee.js) and [`scenes-bg1ee.js`](../src/scenes-bg1ee.js), and the
 [guide](../README.md) has the rest.
 
 The pictures show the original game's art and are here under rule 2 of [`AGENTS.md`](../../../AGENTS.md).

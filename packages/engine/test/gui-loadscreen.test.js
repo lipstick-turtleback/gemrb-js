@@ -17,6 +17,7 @@ import { setTimerClock, updateTimers } from "../src/core/Interface.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { EndLoadScreen, StartLoadScreen } from "../src/GUIScripts/LoadScreen.js";
 import { isTextScreenOpen, startTextScreen } from "../src/GUIScripts/TextScreen.js";
+import { bgee } from "../src/games/bgee.js";
 
 // each test opens its own load screen; drop the previous one's aliases
 test.afterEach(() => {
@@ -105,6 +106,20 @@ test("BGEE keeps its own simple screen: no hint label or modal (LoadScreen.py:46
 	StartLoadScreen(svcFor(win, { gameType: "bgee" }));
 	assert.equal(controls[2].text, "");
 	assert.equal(win.modal, null);
+});
+
+test("BG1:EE tells its own hints, since its table names lines of speech (LOADHINT-1)", () => {
+	const { win, controls } = guils();
+	const told = new Set();
+	const msg = new View(new Region(0, 0, 10, 10));
+	msg.appendText = (text) => told.add(Number(text.match(/hint (\d+)/)[1]));
+	msg.assignScriptingRef(0, "MsgSys");
+	const loadTable = () => assert.fail("the table is not asked");
+	for (let i = 0; i < 400; i++) {
+		StartLoadScreen(svcFor(win, { gameType: "bgee", loadTable }));
+		controls[0].performAction(ControlAction.EndReached);
+	}
+	assert.deepEqual([...told].sort(), [...bgee.hints], "each of them comes up, and nothing else");
 });
 
 test("the bar's EndReached appends the hint and closes the window after 500 ms (LoadScreen.py:61–72)", () => {

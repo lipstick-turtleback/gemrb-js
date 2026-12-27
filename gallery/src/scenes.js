@@ -1,21 +1,30 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The scene list of the gallery (../scenes.json, described in ../README.md), and the page that is written from it.
+// The scenes of the gallery (../scenes/, a file for each game, described in ../README.md), and the page that is written
+// from them.
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const GALLERY = fileURLToPath(new URL("..", import.meta.url));
+/** The files of the scenes, in the order of the page. */
+export const GAMES = ["bg2ee", "bg1ee"];
 export const STEPS = new Set(
 	"act center click close explore hush reveal hold key mouse pause press select set shoot wait".split(
 		" ",
 	),
 );
 
-/** The scenes with the file's defaults filled in. Throws on anything the runner cannot do. */
-export function readScenes(text) {
-	const { defaults = {}, scenes, films = [] } = JSON.parse(text);
-	const ids = new Set();
+/**
+ * The scenes of one game, with the file's defaults and the folder of its game filled in. Throws on anything the runner cannot do.
+ * @param {string} text
+ * @param {Set<string>} [ids] the names other files have taken
+ */
+export function readScenes(text, ids = new Set()) {
+	const { game, defaults = {}, scenes, films = [] } = JSON.parse(text);
+	if (typeof game !== "string") throw new Error("gallery: a file of scenes names no game");
 	return [...scenes, ...films].map((raw) => {
-		const scene = { steps: [], ...defaults, ...raw };
+		const scene = { steps: [], ...defaults, ...raw, game };
 		if (scene.film && !(scene.film.seconds > 0 && scene.film.seconds <= 30))
 			throw new Error(`gallery: ${scene.id} films for ${scene.film.seconds} seconds, not 1 to 30`);
 		if (!/^[a-z0-9-]+$/.test(scene.id ?? ""))
@@ -43,6 +52,14 @@ export function readScenes(text) {
 		}
 		return scene;
 	});
+}
+
+/** The scenes of all games. */
+export function readGallery() {
+	const ids = new Set();
+	return GAMES.flatMap((name) =>
+		readScenes(readFileSync(join(GALLERY, "scenes", `${name}.json`), "utf8"), ids),
+	);
 }
 
 /** Every picture of the scenes: the shots on the way, then the scene itself. */

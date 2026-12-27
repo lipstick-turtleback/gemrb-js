@@ -2,11 +2,13 @@
 
 ![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js](collages/places.webp)
 
-Pictures of [GemRB.js](../README.md) itself, running the player's own copy of Baldur's Gate II: Enhanced
-Edition in a browser. Nothing is retouched. Baldur's Gate: Enhanced Edition [runs as well](../README.md#what-works-today), and has no pictures here yet.
+Pictures of [GemRB.js](../README.md) itself, running the player's own copies of Baldur's Gate II: Enhanced
+Edition, Baldur's Gate: Enhanced Edition and its expansion Siege of Dragonspear in a browser. Nothing is retouched. Pictures without a game
+in their heading are of Baldur's Gate II.
 
 [Places](#places) · [Combat](#combat) · [Windows](#windows) · [Dialogue](#dialogue) ·
-[Edges and light](#edges-and-light) · [Then and now](#then-and-now) · [How they are taken](#taking-the-pictures-again)
+[Edges and light](#edges-and-light) · [Then and now](#then-and-now) · [Baldur's Gate](#baldurs-gate) · [Siege of Dragonspear](#siege-of-dragonspear) ·
+[How they are taken](#taking-the-pictures-again)
 
 <!-- pictures -->
 
@@ -202,6 +204,62 @@ Edition in a browser. Nothing is retouched. Baldur's Gate: Enhanced Edition [run
 
 ![The character record at 4K, as on a first visit](pictures/record-now.webp)
 
+### Baldur's Gate
+
+**Candlekeep, where the story begins: the library and its garden**
+
+![Candlekeep, where the story begins: the library and its garden](pictures/candlekeep.webp)
+
+**The city of Baldur's Gate, at the tents of its fair**
+
+![The city of Baldur's Gate, at the tents of its fair](pictures/baldurs-gate-fair.webp)
+
+**Wyrm's Crossing, the long bridge before the city**
+
+![Wyrm's Crossing, the long bridge before the city](pictures/wyrms-crossing.webp)
+
+**A stranger waits on the steps of the Friendly Arm Inn**
+
+![A stranger waits on the steps of the Friendly Arm Inn](pictures/friendly-arm-at-night.webp)
+
+**Nashkel: the mayor has work for the party**
+
+![Nashkel: the mayor has work for the party](pictures/nashkel.webp)
+
+**A fireball among gnolls and an ogre**
+
+![A fireball among gnolls and an ogre](pictures/gnolls-in-a-fireball.webp)
+
+**The end of the first story: Sarevok and his companions in the Temple of Bhaal**
+
+![The end of the first story: Sarevok and his companions in the Temple of Bhaal](pictures/temple-of-bhaal.webp)
+
+**Character record, in the brown stone of the first game**
+
+![Character record, in the brown stone of the first game](pictures/record-of-a-hero.webp)
+
+**World map: the Sword Coast**
+
+![World map: the Sword Coast](pictures/world-map-sword-coast.webp)
+
+### Siege of Dragonspear
+
+**The tomb where the expansion begins**
+
+![The tomb where the expansion begins](pictures/dragonspear-tomb.webp)
+
+**Assassins in the palace**
+
+![Assassins in the palace](pictures/dragonspear-palace.webp)
+
+**The fort at the bridge**
+
+![The fort at the bridge](pictures/dragonspear-bridge-fort.webp)
+
+**A camp under the castle**
+
+![A camp under the castle](pictures/dragonspear-camp.webp)
+
 <!-- /pictures -->
 
 ## How it looks this way
@@ -219,7 +277,7 @@ What the engine draws without any of this, pixel for pixel, is in the [release p
 
 ## Taking the pictures again
 
-Every picture is a scene in [`scenes.json`](scenes.json), so the whole gallery can be retaken when the
+Every picture is a scene in [`scenes/`](scenes), in a file for each game, so the whole gallery can be retaken when the
 engine improves:
 
 ```sh
@@ -230,8 +288,11 @@ npm run gallery -- --out _tmp_/new # somewhere else, to compare first
 npm run gallery -- --url http://localhost:8080 # with a running `npm run dev`; several runs can share it
 ```
 
-It needs the game in `_blobs_/` (or `GRB_DEV_GAME`), Playwright's Chromium and `cwebp`. A creature that
+It needs the games in `_blobs_/` (or in the folder `GRB_GAMES`), Playwright's Chromium and `cwebp`. A creature that
 walks or a fight that rolls dice looks a little different each time.
+
+A file names the folder of its `game`, and what its scenes share (`defaults`). For another game, add a file and
+its name to `GAMES` in [`scenes.js`](src/scenes.js).
 
 A scene names a [prepared save](../docs/engine/verification/debug-saves.md) (`scenario`), a filter
 (`shader`), the browser window (`window`), the greatest `width` to save, address options
@@ -258,12 +319,13 @@ A scene names a [prepared save](../docs/engine/verification/debug-saves.md) (`sc
 
 `"opensWithText": true` marks a place that greets the party with a chapter's text.
 
-The lists above are written by the same command from `scenes.json`. The collages here and in the main
-README are cut from these pictures by `npm run gallery:collage`.
+The lists above are written by the same command from the scenes. The collages here and in the main
+README are cut from these pictures by `npm run gallery:collage`. It also makes the small copies for the game's
+welcome screen, which its [manifest](../apps/game/manifest.webmanifest) names.
 
 ## Videos with sound
 
-`npm run gallery -- --films` records the scenes under `films` in the same file: Full HD, sharp text, FSR and
+`npm run gallery -- --films` records the scenes under `films` in the same files: Full HD, sharp text, FSR and
 the game's own sound, as MP4. They go to
 [`gallery/videos/`](videos/README.md). Git keeps every version of a video for good, so commit
 a new take only when it is clearly better. Each has a length in
