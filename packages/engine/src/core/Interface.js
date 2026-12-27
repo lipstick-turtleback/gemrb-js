@@ -1819,7 +1819,7 @@ function configText(whitelist, dictionary) {
 			// upstream `vars` is `variables_t = StringMap<int32_t>` (InterfaceConfig.h:35), so
 			// `*vars.Get(key)` is always an int32_t printed as a decimal (Interface.cpp:2412–2414).
 			// The port's dictionary is untyped, so it is coerced on write the way the GUI bindings
-			// already do (boot.js:6566/7296 `Number(value) | 0`): a string value stores 0, a float
+			// already do (boot.js:6588/7296 `Number(value) | 0`): a string value stores 0, a float
 			// truncates, and an out-of-range number wraps like C++'s int cast rather than throwing
 			// (W19-S1-10).
 			const stored = Number(dictionary.get(key)) | 0;
@@ -5065,6 +5065,12 @@ export function mainLoopFrame(opts = {}) {
 	// refreshed at :1053, AFTER the timer sweep. So the sweep (:1031–1038) runs on the
 	// sample taken at the end of the previous frame — not on a fresh one (r1740, S1-18).
 	const clock = opts.frameClock ?? {};
+	// MOVIE-4: PlayMovie blocks this loop upstream until the film has ended (Interface.cpp:2228). Here a film plays
+	// asynchronously, so the loop stands still instead. Else a script asks for its next film during the first and loses it.
+	if (opts.moviePending?.()) {
+		clock.now = opts.getMilliseconds?.() ?? Date.now();
+		return false;
+	}
 	const previous = clock.now ?? opts.getMilliseconds?.() ?? Date.now(); // :1024 seed
 	if (!suspendedLoad) updateTimers(previous); // :1029–1039
 

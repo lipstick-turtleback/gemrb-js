@@ -420,3 +420,9 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - **The film of ripples is left out** (WATERFILM-1, open) rather than drawn over the land.
 - **2026-12-27 · A tool that finds nothing has to say that it looked.** `soak-dialogs.mjs` had walked "every dialogue" several times and seen one page of each, in BG2:EE none. It counts the answers now and fails without any.
 - **2026-12-27 · BG1:EE is in the picture check.** Eleven moments of it and of Dragonspear are drawn next to the 156 of BG2:EE. The prepared moments for them are in a list of their own (`packages/scenarios/src/bg1-recipes.js`), so the menus that offer moments of BG2:EE do not change. The first picture of Candlekeep already showed a fault (LOADPAUSE-1).
+- **2026-12-27 · The way from Baldur's Gate into Siege of Dragonspear is played (owner request).** [Audit](archive/audits/audit-sod-2026-12-27.md). Four faults stood in it.
+  - **`MoveToCampaign` moves the party** (CAMPAIGN-2), to where a new party of that campaign would begin. No script does it, and IESDP counts the starting area among the things that the action sets again.
+  - **Chests may take** (TAKEITEMS-1). Upstream refuses them, but the data ask for it 15 times.
+  - **The game's own action numbers come before GemRB's shared ones** (ACTIONID-1). The merge of `gemact.ids` is the port's own, so the clash was too.
+  - **A film stops the game** (MOVIE-4), for every film of every game, as it does upstream. Films asked for together are shown one after the other.
+  - `bootOnSaves` reads expansions as the page does, so tests in Node.js can use them.

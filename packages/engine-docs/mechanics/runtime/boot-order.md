@@ -130,20 +130,17 @@ open by design and one is gated:
 
 | #   | Divergence                                                                                                     | Status today                                                                                                                                 |
 | --- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2958`); `r2282-dev-start.test.js`                    |
-| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`boot.js:9144–9147`), and `clearNextScript` survives only for headless drivers (D5)   |
-| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8858`) |
+| D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2970`); `r2282-dev-start.test.js`                    |
+| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`boot.js:9165–9168`), and `clearNextScript` survives only for headless drivers (D5)   |
+| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8879`) |
 | D4  | Two loops: `runMenus`'s pre-game loop, then the host's game frame loop; area load happens between them         | **open** — `packages/host/src/menus.js:63,69` then `packages/host/src/frame-loop.js`                                                         |
-| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:9138` (`clearNextScript`, "hosts use armDevStart")                                                             |
-| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`enterFromMenus`, `boot.js:9150`)                                           |
+| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:9159` (`clearNextScript`, "hosts use armDevStart")                                                             |
+| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`enterFromMenus`, `boot.js:9171`)                                           |
 
-The load seam also carries a precondition the oracle does not have. The engine's `loadSavedGame`
-(`boot.js:8567`) refuses a session that already holds a game — "Save loading requires a fresh game"
-(`boot.js:8571–8572`) — and `pumpLoadGame` logs the refusal as `Unable to load game.` and rethrows so
-the flag pump drops the queued follow-up actions (`Interface.js:4131–4132`). In GemRB, `LoadGame` swaps the
-running game's objects in place, all or none (`Interface.cpp:2507–2519`). The browser host does that by
-restarting its session, so since D3 was fixed (r2287) only a host that calls the engine seam directly —
-a quick-load with no restart — meets the refusal. Ledger BO-7.
+A load into a running game replaces it, as `LoadGame` does in GemRB, all or none (`Interface.cpp:2507–2620`). The engine's
+`loadSavedGame` (`boot.js:8799`) keeps the one `Game` object and empties it only after every file of the save has been read (RELOAD-1).
+A failure is logged as `Unable to load game.` and thrown on, so that the flag pump drops the queued follow-up actions
+(`Interface.js:4131–4132`). The page restarts its session for a load instead.
 
 The one genuine platform constraint is unchanged ([older boot plan](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/plans/boot-plan.md)
 § "The central wiring problem"): file reads are async, so area resources must be

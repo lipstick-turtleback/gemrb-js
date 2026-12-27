@@ -6,7 +6,7 @@
 
 GemRB is where this port started and still the first place to look for a rule. Where the game's own data, art or
 texts show that GemRB is wrong or stops short, the port follows the game (AGENTS.md rule 25). This page lists
-**220 differences**: 180 corrections and 40 additions.
+**222 differences**: 181 corrections and 41 additions.
 
 Each one is marked in the source, has a closed row in the ledger and is held by a test. Differences without all three
 are left out, and so are those whose row was cleared with the older ledger. Some additions are the owner's wishes and
@@ -26,6 +26,7 @@ are no fault of GemRB. The texts are the ledger's: most describe what was wrong 
 | LASTHITTER-1   | correction | The first creature that did damage stayed the last hitter for ever. `HitBy` (236 scripts), contingencies and the credit for a death without a killer read it.                                                                      | `actor-damage.test.js`            |
 | SHAREDACTION-1 | correction | The queued action was the one in the cached script, so creatures with one script overwrote each other's progress and spells were lost; a counted action kept its used-up count for the next run. Each queued action is now a copy. | `dialog-handler.test.js`          |
 | SWITCH-1       | correction | `Switch` was always false, so the two shipped blocks that use it never ran. One gives 2000 experience to each party member (`OH4101.BCS`). Case 0 was no case.                                                                     | `game-script.test.js`             |
+| TAKEITEMS-1    | correction | Only an actor could take, as upstream; 15 uses in Dragonspear are of chests, and the items were lost. Items were named, not their slots, so of two stacks one was lost.                                                            | `move-item.test.js`               |
 | WEAPAI-1       | correction | Summoned creatures and party members on the EE script attacked the nearest enemy even when no weapon can hurt it. The two triggers that tell were TODOs.                                                                           | `r2336-weapon-triggers.test.js`   |
 
 ## Sound, music and movies
@@ -256,6 +257,7 @@ are no fault of GemRB. The texts are the ledger's: most describe what was wrong 
 | ------------------ | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
 | ACTDIS-1           | correction | Disabled buttons wore the yellow or green highlight frame under a brown shade. Upstream does the same. In the EE games the normal picture is darkened.                                                                                                                       | `gui-spellbar.test.js`         |
 | CAMPAIGN-1         | addition   | Siege of Dragonspear could not be started, and `MoveToCampaign` only logged.                                                                                                                                                                                                 | `campaigns.test.js`            |
+| CAMPAIGN-2         | addition   | `MoveToCampaign` changed script, map and tables, and left the party in the Temple of Bhaal.                                                                                                                                                                                  | `sod-passage.test.js`          |
 | CAPLINE-1          | correction | The summary in character creation read "RQace: Elf, lass: Ranger". The G of the outline font is 14 pixels high and the line 13, so it was laid out as a tall initial and pushed the first letters below it aside.                                                            | `gui-markup.test.js`           |
 | CONFUSE-1          | correction | A confused creature only stood still: `Attack([ANYONE])` found no victim and the wander action never found a target.                                                                                                                                                         | `parse-text.test.js`           |
 | CUSTOMIZE-CANCEL-1 | correction | Cancel kept every change made on the sub-pages; upstream has a FIXME.                                                                                                                                                                                                        | `gui-script-window.test.js`    |

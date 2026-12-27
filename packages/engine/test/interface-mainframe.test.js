@@ -161,3 +161,33 @@ test("UE-LOOP-1: a HandleFlags pass that clears nothing ends the drain with a lo
 		setQuitFlag(QuitFlags.NORMAL);
 	}
 });
+
+test("the loop stands still while a film plays, as PlayMovie blocks it upstream (MOVIE-4)", () => {
+	let now = 1000;
+	let playing = true;
+	let ticks = 0;
+	const gameControl = { getDialogueFlags: () => 0, changeMap: () => true };
+	const frameClock = {};
+	const frame = () => {
+		now += 100;
+		return mainLoopFrame({
+			moviePending: () => playing,
+			getMilliseconds: () => now,
+			gameControl,
+			frameClock,
+			gameLoopSeams: {
+				game: { selected: [], updateScripts() {} },
+				gameControl,
+				timer: { update: () => Boolean(++ticks) },
+			},
+			time: { ticksPerSec: 15 },
+			lastGameUpdate: 0,
+		});
+	};
+	for (let i = 0; i < 50; i++) assert.equal(frame(), false);
+	assert.equal(ticks, 0);
+	assert.equal(frameClock.now, now, "the time of the film is not made up for");
+	playing = false;
+	frame();
+	assert.equal(ticks, 1);
+});

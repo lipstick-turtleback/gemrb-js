@@ -1157,21 +1157,35 @@ export function guiHasResource(gameData, ref, type, silent = false) {
  * (GameScript.cpp:1604), so a merged shared line would silently take over the game's own
  * id (IWD2 declares only 0x4100; the shared table also carries 0x40e0).
  *
+ * A shared entry whose number the game's own action.ids gives to another action stays out (ACTIONID-1). The number 394 is
+ * SetTrackString in the shared list and MoveContainerContents in the Enhanced Editions.
+ * Upstream has no such clash, because the list it ships for them does not hold the shared entries.
+ *
  * @param {string} name "gemact" | "gemtrig"
  * @param {object|null} gameTable the game's parsed table, null when absent
  * @param {Record<string, string>} sharedTables the vendored unhardcoded/shared texts
  * @param {(text: string, name: string) => object} parseIds
+ * @param {object|null} [actionTable] the game's own action.ids
  * @returns {object|null}
  */
-export function loadScriptSymbolTable(name, gameTable, sharedTables, parseIds) {
+export function loadScriptSymbolTable(name, gameTable, sharedTables, parseIds, actionTable = null) {
 	const fallbackText = name === "gemact" || name === "gemtrig" ? sharedTables[`${name}.ids`] : null;
 	if (!fallbackText) return gameTable;
 	if (!gameTable) return parseIds(fallbackText, name);
 	// a found but empty table shadows shared, exactly as the search path does
 	if (!gameTable.entries.length) return gameTable;
 	if (name === "gemact") {
-		const gameText = gameTable.entries.map((e) => `${e.value} ${e.symbol}`).join("\n");
-		return parseIds(`${fallbackText}\n${gameText}`, name);
+		const asText = (entries) => entries.map((e) => `${e.value} ${e.symbol}`).join("\n");
+		const verb = (symbol) => symbol.split("(")[0].trim().toLowerCase();
+		const taken = ({ value, symbol }) => {
+			const own = (actionTable?.entries ?? []).filter((e) => e.value === value);
+			return (
+				own.length > 0 && !own.some((e) => ["reserved", verb(symbol)].includes(verb(e.symbol)))
+			);
+		};
+		// 113 is ForceSpell and ForceSpellRES in both: the game's list has several names for a number
+		const free = parseIds(fallbackText, name).entries.filter((e) => !taken(e));
+		return parseIds(`${asText(free)}\n${asText(gameTable.entries)}`, name);
 	}
 	return gameTable;
 }
@@ -3943,7 +3957,7 @@ export async function bootEngine({
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
 		// CharAnimations.cpp:391–394 — Exists(BAM, IE_BAM_CLASS_ID, true) before a TWENTYTWO
 		// avatar keeps its two-handed weapon type. GameData owns GameData::Exists (:1703) and
-		// is built after this factory (boot.js:3740), so the seam resolves through the same
+		// is built after this factory (boot.js:3752), so the seam resolves through the same
 		// lazy `actorServices.gameData` the getPalette seam above uses. Without it the port's
 		// `!services.exists?.(…)` read `!undefined` and forced `w = 0` for every such avatar
 		// (wave-18 W18-S5-01).
@@ -5946,7 +5960,13 @@ export async function bootEngine({
 		script = initializeIEScript({
 			// gemact/gemtrig go through the search-path law (game table wins whole).
 			loadSymbol: (name) =>
-				loadScriptSymbolTable(name, cache.peekIds(name), UNHARDCODED_SHARED, parseIds),
+				loadScriptSymbolTable(
+					name,
+					cache.peekIds(name),
+					UNHARDCODED_SHARED,
+					parseIds,
+					cache.peekIds("action"),
+				),
 			loadTable: (ref) => gameData.loadTable(ref, true),
 			game,
 			// core->TLKEncoding (Interface.h:361) — canonical struct from LoadEncoding
@@ -6042,12 +6062,16 @@ export async function bootEngine({
 			return null;
 		}
 	};
-	/** MoveToCampaign: the running game goes on in another campaign. */
+	/**
+	 * MoveToCampaign: the running game goes on in another campaign, from the place where that one starts. No script moves
+	 * the party: "reinitializes … starting area" is the action's own work (IESDP, action 372).
+	 */
 	const moveToCampaign = (name) => {
 		if (!enterCampaign(name)) return false;
 		gameRef.game.currentCampaign = campaign.name;
 		gameRef.game.readCampaignTables();
 		updateMasterScript({ game: gameRef.game, loadWorldMap: readWorldMapNow });
+		gameRef.game.moveToStart();
 		return true;
 	};
 	const updateWorldMapSeam = (wmResRef) => {
@@ -6787,10 +6811,6 @@ export async function bootEngine({
 				Log(LogLevel.DEBUG, "Interface", "Movie playback is unavailable for {}", movieRef);
 				return -1;
 			}
-			if (pendingMovie) {
-				Log(LogLevel.DEBUG, "Interface", "Already playing a movie; skipping {}", movieRef);
-				return -1;
-			}
 			const play = () =>
 				interfacePlayMovie(movieRef, {
 					config,
@@ -6806,7 +6826,8 @@ export async function bootEngine({
 					video,
 					saveConfig: guiHooks.windowServices?.saveConfig,
 				});
-			const result = play();
+			// MOVIE-4: a script may ask for the next film in the same step; upstream comes to it when the first has ended
+			const result = pendingMovie ? pendingMovie.then(play) : play();
 			if (result?.then) {
 				const task = result.finally(() => {
 					if (pendingMovie === task) pendingMovie = null;
@@ -8076,6 +8097,7 @@ export async function bootEngine({
 	 */
 	function updatePregameLoop() {
 		mainLoopFrame({
+			moviePending: () => pendingMovie !== null,
 			getMilliseconds,
 			gameControl: null,
 			flagsSeams: {
@@ -8098,6 +8120,7 @@ export async function bootEngine({
 
 	function updateGameLoop() {
 		const advanced = mainLoopFrame({
+			moviePending: () => pendingMovie !== null,
 			getMilliseconds,
 			gameControl,
 			handleEvents: handleEventsLoop,
@@ -9120,7 +9143,7 @@ export async function bootEngine({
 	const tooltipBackRef = gameIni.getKeyAsString("resources", "TooltipBack");
 	// Interface.cpp:1532 — `if (!tooltipBG.IsEmpty() && !config.UseAsLibrary)`: a library host builds
 	// no tooltip art at all (TT30-5, r2122). Latent (no shipped caller sets the flag), but it is the
-	// same rule the Start script and the fog renderer already follow (`boot.js:2889`, `boot.js:3098`).
+	// same rule the Start script and the fog renderer already follow (`boot.js:2901`, `boot.js:3110`).
 	if (tooltipBackRef && !config.UseAsLibrary) {
 		const anim = cache.peekBamFactory(tooltipBackRef);
 		if (anim) {

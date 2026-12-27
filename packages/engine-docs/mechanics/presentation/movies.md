@@ -68,6 +68,10 @@ size.w/2` plus the window origin (`:50–55`).
 The loop is **synchronous**: `Play` does not return until the movie ends or is skipped, which is why
 `Interface` can restore music, ambient and cutscene state on the next line.
 
+**In the port a film runs beside the engine, so the main loop stands still for it (MOVIE-4).** `mainLoopFrame` does nothing while a film is
+pending, neither timers nor scripts, and the time of the film is not made up for. Before, a script went on under the film, and the next one it asked for was
+dropped: after Sarevok's death the credits. What the script does in the same step after `StartMovie` still happens at once.
+
 ## 3. `Interface::PlayMovie` — everything around the player (`core/Interface.cpp:2107–2248`)
 
 - **A `*` ref is refused first**: `if (IsStar(movieRef)) return -1;` (`core/Interface.cpp:2109`), before
@@ -151,7 +155,7 @@ refuses costs nothing but the attempt — upstream reopens the resource for ever
 (`path->GetResource(ResRef, type2)` inside the loop, `core/ResourceManager.cpp:207–212`) — and the
 next one tries; that is exactly how a Bink stream and a native Interplay stream both live under
 `.mve`. The port mirrors the walk in `createMoviePlayer`, including the reopen (it rewinds the stream before each candidate — §5); the boot imports
-the Bink module before the MVE one (`packages/engine/src/boot.js:1229–1230`), so the Bink decoder is
+the Bink module before the MVE one (`packages/engine/src/boot.js:1241–1242`), so the Bink decoder is
 the first `.mve` candidate there and the native decoder the fallback.
 
 ## 5. The platform seams, and where each law is pinned
@@ -188,12 +192,12 @@ keyed by extension alone, so a second registration for `.mve` could name `MVEPla
 the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 
 **Boot policy.** The boot plays movies through one seam, `playGameMovie(ref, flags)`
-(`packages/engine/src/boot.js:6779–6818`): a `windowServices.playMovie` override wins; without a
-`makeMoviePlayer` factory it logs and returns `-1`; a second request while one is pending is
-skipped with the same `-1`; otherwise it calls `interfacePlayMovie` with the config, the music and
+(`packages/engine/src/boot.js:6803–6840`): a `windowServices.playMovie` override wins; without a
+`makeMoviePlayer` factory it logs and returns `-1`; a second request while one is pending
+waits for the end of the first (MOVIE-4); then it calls `interfacePlayMovie` with the config, the music and
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot
-wires that function into the script bindings and the game (`boot.js:5804`, `boot.js:5993`,
-`boot.js:7107`, `boot.js:7591`). The host supplies the factory: `apps/game/boot/open-game.js` passes
+wires that function into the script bindings and the game (`boot.js:5816`, `boot.js:6011`,
+`boot.js:7126`, `boot.js:7610`). The host supplies the factory: `apps/game/boot/open-game.js` passes
 `createWebMovieFactory(...)` from `@gemrb-js/platform-web/movies`, and that factory is a
 **codec seam, not a drawing surface**. It builds a `BrowserMoviePlayer`
 (`packages/platform-web/src/movies.js:20–55`) which extends the ported `MoviePlayer` — so `isPlaying`,

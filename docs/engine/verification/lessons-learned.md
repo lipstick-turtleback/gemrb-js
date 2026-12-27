@@ -1865,3 +1865,9 @@ was an enemy, to whom nobody talks, and for BG1:EE while its answers came too ea
 
 Prevention: a soak counts what it reached (answers given, steps taken, blows struck), prints it, and fails at zero. Look at that number, and
 at one case in full, before writing "every".
+
+**2026-12-27: a call that blocks upstream and only promises here.** A film was started, and the game went on under it (MOVIE-4). And **a list
+filled up with entries of our own took a number that the game uses** (ACTIONID-1): the action ran something else and logged nothing.
+
+Prevention: for each promise that stands for a blocking call, ask what else runs until it is kept. After merging tables, compare every number with
+the game's own table.

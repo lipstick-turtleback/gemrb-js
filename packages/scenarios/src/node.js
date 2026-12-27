@@ -4,7 +4,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, symlinkSync } from "node:fs";
 import { join } from "node:path";
-import { bootEngine } from "@gemrb-js/engine";
+import { ArchiveFilesystem, bootEngine } from "@gemrb-js/engine";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
@@ -16,19 +16,19 @@ export const BG2EE = gameFolder("Baldur's Gate II Enhanced Edition");
  * An engine on the install with a save folder of its own: the install's files are linked, never
  * written, and the player's own saves are not visible.
  * @param {string} root where the links and the `save` folder go; reused when it exists
+ * @param {{ game?: string }} [options] the install; the others go to `bootEngine`
  */
-export async function bootOnSaves(root, { game = BG2EE, logger, getMilliseconds } = {}) {
+export async function bootOnSaves(root, { game = BG2EE, ...options } = {}) {
 	if (!existsSync(join(root, "save"))) {
 		mkdirSync(join(root, "save"), { recursive: true });
 		for (const name of readdirSync(game))
 			if (name.toLowerCase() !== "save") symlinkSync(join(game, name), join(root, name));
 	}
 	return bootEngine({
-		filesystem: new NodeFilesystem(root),
+		filesystem: new ArchiveFilesystem(new NodeFilesystem(root)), // with its expansion, as in the page
 		compression: nodeCompression,
 		config: { gamePath: root },
-		...(logger ? { logger } : {}),
-		...(getMilliseconds ? { getMilliseconds } : {}),
+		...options,
 	});
 }
 

@@ -2090,6 +2090,20 @@ export class Game extends Scriptable {
 		}
 	}
 
+	/** Port addition (rule 25; CAMPAIGN-2): the whole party goes to where a new party would begin. The place comes from
+	 * initActorPos; it is taken by the move between areas, for initActorPos alone does not take anybody off a map. */
+	moveToStart() {
+		for (const pc of [...this.pcs]) {
+			const from = { area: pc.AreaName, x: pc.Pos.x, y: pc.Pos.y, face: pc.getOrientation() };
+			this.initActorPos(pc);
+			const to = { area: pc.AreaName, x: pc.Pos.x, y: pc.Pos.y };
+			pc.AreaName = from.area;
+			pc.setPos(new Point(from.x, from.y));
+			pc.setOrientation(from.face, false);
+			moveBetweenAreasCore(this, pc, to.area, new Point(to.x, to.y), -1, true);
+		}
+	}
+
 	/**
 	 * LoadCRTable (Game.cpp:1190–1207) — moncrate.2da into the MAX_LEVEL ×
 	 * MAX_CRLEVEL challenge-rating XP table, clamping row/column lookups to the

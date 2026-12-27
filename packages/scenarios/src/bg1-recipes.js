@@ -37,6 +37,15 @@ export const BG1_RECIPES = Object.freeze([
 		],
 	},
 	{
+		id: "bg1-sarevok",
+		about: "the Temple of Bhaal, and Sarevok: his death leads to Siege of Dragonspear",
+		area: "AR0125",
+		at: [760, 760],
+		party: ["Brogan", "npc:IMOEN", "npc:MINSC", "npc:KIVAN", "npc:KHALID", "npc:AJANTIS"],
+		level: 8,
+		globals: { CHAPTER: 7, SarevokBehavior: 1 },
+	},
+	{
 		id: "sod-clearing",
 		about: "Siege of Dragonspear: a clearing, trees and a ruin",
 		area: "BD1000",

@@ -269,3 +269,16 @@ backpack 2×2 controls 10–13, scrollbars 50–54, gold label `0x10000036`, bot
 worth retiring: containers have **no** slot count and **no** weight or size gate (the answer is always
 `ASI_SUCCESS`), and there is **no** Take All control — quick loot is `GemRB.ConsolidateLoot` on action-bar
 button 63.
+
+## Chests that take (TAKEITEMS-1)
+
+**Port deviation (rule 25).** `TakeCreatureItems` moves what a creature carries, by the kind of slot (`takeitm.ids`), to the one that runs the action.
+Upstream returns when that is no actor (`Actions.cpp:4361`). In Siege of Dragonspear 15 scripts let a chest run it:
+`ActionOverride("PlayerChest00",TakeCreatureItems(Player1,1))`. So a container may take as well. Three more points:
+
+- upstream names the item (`:4385`), and `RemoveItem` takes the last of that name. Of two stacks one was moved and one lost. The port moves each slot;
+- items that cannot be dropped stay, as `RemoveItem` has it (`Inventory.cpp:557–584`);
+- a missing taker or creature is logged.
+
+`MoveContainerContents`, action 394 of the Enhanced Editions, empties one container into another, also in another area. It did not run before
+2026-12-27, because of [a number used twice](../scripting/bcs-interpreter.md#text-action-and-trigger-compilation).
