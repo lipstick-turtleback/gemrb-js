@@ -43,10 +43,6 @@ All of this is on when you first play, and every part has its own switch in **Se
 
 Hold **Tab** for a soft light around the living: green for friends, grey for neutrals, red for enemies. Doors and chests show with it.
 
-![Close-ups with one switch off and on: sharp text and lines, and outlines](gallery/collages/switches.webp)
-
-_One switch at a time, at 200% zoom. Left: off. Right: on._
-
 ## Fights, talk and everything between
 
 ![Meteors falling on a siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](gallery/collages/windows.webp)
@@ -69,9 +65,9 @@ The site delivers the engine. Your computer runs the game locally, without an ac
 2. Wait for **Ready offline** on the welcome screen. The browser has now saved the engine and launcher.
 3. Open **GemRB.js** from your apps, even without an internet connection. Choose your local game folder or select **Play the browser copy** if you made one. The browser copy leaves out movies and music.
 
-![GemRB.js installed on macOS, showing Ready offline and buttons to continue Baldur’s Gate II or choose a game folder](apps/game/docs/installed.webp)
+<p align="center"><img src="apps/game/docs/installed.webp" width="560" alt="GemRB.js installed on macOS, showing Ready offline, a button to choose a game folder, a button to prepare finer pictures first, and a picture of a red dragon in an ice storm"></p>
 
-_The installed progressive web app (PWA) on macOS. Look for **Ready offline** next to **Settings**._
+_The installed progressive web app (PWA) on macOS. Look for **Ready offline** at the top right, next to the button for **Settings**._
 
 The app shares saves with the browser tab on the same site and browser profile. [Back up your saves](docs/playing.md#keep-a-save) before clearing site data or uninstalling.
 
