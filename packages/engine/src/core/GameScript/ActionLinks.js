@@ -5555,8 +5555,16 @@ export const actionLinksBatch = [
 		"takecreatureitems",
 		(sender, action, runtime) => {
 			const victim = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			const taker = asActor(sender);
-			if (!victim || !taker) return;
+			// Port deviation (rule 25; TAKEITEMS-1): upstream lets only an actor take (Actions.cpp:4361). In Siege of
+			// Dragonspear chests take: Imoen's things when she leaves, and the party's own while it sleeps.
+			const taker = sender?.Type === ST_CONTAINER ? sender : asActor(sender);
+			if (!victim || !taker) {
+				(runtime.log ?? defaultRuntimeLog)(
+					"warning",
+					`TakeCreatureItems: no ${victim ? "taker" : "creature to take from"}`,
+				);
+				return;
+			}
 			// slot types are special, see takeitm.ids; 2 EQUIPPED handled separately
 			const takeItm = [SLOT.ALL, SLOT.INVENTORY, 0, SLOT.WEAPON, SLOT.ITEM];
 			if (action.int0Parameter === 2) {
@@ -5576,7 +5584,12 @@ export const actionLinksBatch = [
 				if (!(sType & takeItm[action.int0Parameter])) continue;
 				const slot = victim.inventory.getSlotItem(id);
 				if (!slot) continue;
-				moveItemCore(victim, taker, slot.ItemResRef, 0, 0, 0, runtime);
+				// RemoveItem's own refusal (Inventory.cpp:557–584), which a slot does not ask for
+				if (slot.Flags & IE_INV_ITEM.UNDROPPABLE && !svc.hasFeature?.(GFFlags.NO_DROP_CAN_MOVE))
+					continue;
+				// Port deviation (rule 25; TAKEITEMS-1): :4385 names the item, and RemoveItem takes the last of that name.
+				// Of two stacks of arrows it took the second when it came to the first, and then found the second gone.
+				moveItemCore(victim, taker, slot.ItemResRef, 0, 0, 0, runtime, id);
 			}
 		},
 		0,
@@ -7403,12 +7416,15 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// MoveToCampaign (Actions.cpp:7877–7881) — not implemented upstream; verified (2026-11-20 sweep):
+	// Port deviation (rule 25; CAMPAIGN-1): MoveToCampaign (Actions.cpp:7877–7881) only logs upstream, and never
+	// releases the action, so the scene that ends Baldur's Gate and starts Siege of Dragonspear would stop there.
 	[
 		"movetocampaign",
 		(sender, action, runtime) => {
-			(runtime.log ?? defaultRuntimeLog)("error", "MoveToCampaign is not implemented yet!");
-			runtime.updateWorldMap?.(action.resref0Parameter);
+			const name = action.resref0Parameter;
+			if (!runtime.moveToCampaign?.(name))
+				(runtime.log ?? defaultRuntimeLog)("error", `MoveToCampaign: no campaign '${name}'`);
+			sender.releaseCurrentAction();
 		},
 		AF_BLOCKING,
 	],
@@ -8071,7 +8087,13 @@ export const actionLinksBatch = [
 			}
 			const cont1 = map1?.getTileMap()?.getContainer(con1);
 			const cont2 = map2?.getTileMap()?.getContainer(con2);
-			if (!cont1 || !cont2) return;
+			if (!cont1 || !cont2) {
+				(runtime.log ?? defaultRuntimeLog)(
+					"warning",
+					`MoveContainerContents: no container '${cont1 ? con2 : con1}'`,
+				); // port addition (rule 12)
+				return;
+			}
 			let i = cont1.inventory.getSlotCount();
 			while (i--) {
 				const item = cont1.removeItem(i, 0);

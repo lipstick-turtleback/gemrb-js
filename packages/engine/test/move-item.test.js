@@ -219,3 +219,31 @@ test("GetItemDistance logs missing items without releasing a cache reference", (
 	assert.equal(freed, 0);
 	assert.deepEqual(lines, ["ERROR [GameScript] Item couldn't be found: MISSING."]);
 });
+
+test("a slot can be named, so that of two stacks each is moved (TAKEITEMS-1)", () => {
+	const arrows = (count) => ({ ItemResRef: "AROW01", Flags: 0, Usages: [count] });
+	const slots = [arrows(20), arrows(40)];
+	const from = {
+		Type: 0,
+		getCurrentArea: () => null,
+		inventory: Object.assign(mkInv(slots), {
+			removeItem(slot) {
+				const [item] = this.items.splice(slot, 1, null);
+				return item;
+			},
+		}),
+	};
+	const got = [];
+	const to = {
+		Type: 0,
+		getCurrentArea: () => null,
+		getBase: () => 0,
+		inventory: Object.assign(mkInv([]), { addSlotItem: (it) => (got.push(it), ASI.SUCCESS) }),
+	};
+	const services = { matching: {}, log() {} };
+	for (const slot of [0, 1]) moveItemCore(from, to, "AROW01", 0, 0, 0, services, slot);
+	assert.deepEqual(
+		got.map((item) => item.Usages[0]),
+		[20, 40],
+	);
+});

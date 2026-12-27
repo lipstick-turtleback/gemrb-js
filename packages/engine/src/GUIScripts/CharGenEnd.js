@@ -39,6 +39,7 @@ import { hasTOB, isBGEE, isBGT, isBlackPits, isTOB } from "./GameCheck.js";
 import {
 	addClassAbilities,
 	getClassRowName,
+	getKitIndex,
 	getKitRowName,
 	resolveClassAbilities,
 } from "./GUICommon.js";
@@ -132,7 +133,7 @@ export function onLoad(svc) {
 					break;
 				}
 			}
-			if (!found || cell !== defVal) {
+			if (cell !== "*" && (!found || cell !== defVal)) {
 				call(svc, "createItem", myChar, cell, 10, 1, 0, 0);
 				// Port deviation (rule 25; BGEE-EQUIP-1): the first weapon button still names the fist, so upstream readies
 				// that. EquipWeapon() below comes only after the first auto-save, which then kept the bare hands.
@@ -140,6 +141,13 @@ export function onLoad(svc) {
 				call(svc, "setEquippedQuickSlot", myChar, 0);
 			}
 		}
+	}
+
+	// Port addition (CAMPAIGN-1): a campaign for a grown hero has a table of equipment, as Throne of Bhaal.
+	if (svc.getCampaign?.()) {
+		giveEquipment(myChar, getKitIndex(myChar, tables), svc);
+		call(svc, "setupQuickItemSlot", myChar, ACT.WEAPON1, 10);
+		call(svc, "setEquippedQuickSlot", myChar, 0);
 	}
 
 	setPlayerStat(svc, myChar, IE.IE_EA, 2);

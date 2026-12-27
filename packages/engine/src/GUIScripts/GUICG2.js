@@ -221,6 +221,11 @@ export function setClass(pc, svc) {
 		const start = svc.loadTable?.("startbp") ?? svc.gameData?.loadTable?.("startbp", true);
 		if (start) setPlayerStat(svc, pc, IE.IE_XP, start.queryFieldSigned("START_XP", "VALUE"));
 		else Log(LogLevel.ERROR, "GUICG2", "SetClass: the startbp table is missing");
+	} else if (svc.getCampaign?.()) {
+		// Port addition (CAMPAIGN-1): the campaign's start table has the experience too.
+		const start = svc.loadTable?.("startare") ?? svc.gameData?.loadTable?.("startare", true);
+		if (start) setPlayerStat(svc, pc, IE.IE_XP, start.queryFieldSigned("START_XP", "VALUE"));
+		else Log(LogLevel.ERROR, "GUICG2", "SetClass: the campaign's start table is missing");
 	} else if (isBGT(gameCheck, "bg1")) {
 		// not tutorial (=soa->bg1, tob would be caught before)
 		setPlayerStat(svc, pc, IE.IE_XP, 0);

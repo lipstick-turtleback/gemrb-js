@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Which scenes are drawn, in which order, and how each is made, in a form that a file can hold.
 
-import { SAVE_RECIPES } from "@gemrb-js/scenarios";
+import { BG1_RECIPES, SAVE_RECIPES } from "@gemrb-js/scenarios";
 import { SCENES, SHORT } from "./scenes.js";
 
 /** The scenes named on the command line: ids, `prefix*` and names of sets. All when none is given. */
@@ -19,8 +19,10 @@ export function chooseScenes(wanted, scenes = SCENES) {
 	return scenes.filter((scene) => chosen.has(scene));
 }
 
-/** Scenes that start from the same save, so that it is built once. */
-export const bySave = (scenes) => [...Map.groupBy(scenes, ({ save }) => save).values()];
+/** Scenes that start from the same save, or from the menu of the same game, so that it is built once. */
+export const bySave = (scenes) => [
+	...Map.groupBy(scenes, ({ save, game }) => save ?? `the menu of ${game}`).values(),
+];
 
 /** Work for several games at once: a save with many scenes is cut up, as building it once more costs less than waiting. */
 export const shares = (scenes, most = 5) =>
@@ -31,8 +33,8 @@ export const shares = (scenes, most = 5) =>
 	);
 
 /** How a scene is made, in words and values that a file can hold: what `approved/<id>.json` says. */
-export function describeSetup({ set, id, title, save, steps, moments, frame }) {
-	const recipe = SAVE_RECIPES.find((known) => known.id === save);
+export function describeSetup({ set, id, title, game, save, steps, moments, frame }) {
+	const recipe = [...SAVE_RECIPES, ...BG1_RECIPES].find((known) => known.id === save);
 	const plain = (step) => {
 		if (!("run" in step)) return step;
 		const [run, arg] = Array.isArray(step.run) ? step.run : [step.run];
@@ -44,6 +46,7 @@ export function describeSetup({ set, id, title, save, steps, moments, frame }) {
 			id,
 			set,
 			title,
+			game,
 			save,
 			recipe,
 			frame,

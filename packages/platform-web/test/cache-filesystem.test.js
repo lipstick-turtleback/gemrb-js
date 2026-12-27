@@ -62,6 +62,7 @@ function fakeFile(parent, name) {
 				},
 				async close() {
 					f.bytes = Buffer.concat(chunks);
+					f.lastModified = Date.now();
 				},
 				async abort() {},
 			};
@@ -194,14 +195,16 @@ test("sync reads: OPFS hits come from the prepareSync index; misses read the sou
 		const bytes = new Uint8Array([10, 11, 12, 13]);
 		const root = fakeDir();
 		const inner = innerFs({ "data/a.bif": bytes });
-		let syncOpens = 0;
+		let sourceReads = 0; // opening asks for size and date only
 		inner.openSync = (rel) => {
-			syncOpens++;
 			const b = { "data/a.bif": bytes }[rel.toLowerCase()];
 			return {
 				name: rel,
 				size: b.length,
-				readSync: (o, l) => b.slice(o, o + l),
+				readSync(o, l) {
+					sourceReads++;
+					return b.slice(o, o + l);
+				},
 				async read(o, l) {
 					return b.slice(o, o + l);
 				},
@@ -210,16 +213,16 @@ test("sync reads: OPFS hits come from the prepareSync index; misses read the sou
 		const fs = new CachedFilesystem(inner, { namespace: "n", root: async () => root });
 		await fs.prepareSync();
 		assert.deepEqual([...fs.openSync("data/a.bif").readSync(1, 2)], [11, 12]); // miss → source
-		assert.equal(syncOpens, 1);
+		assert.equal(sourceReads, 1);
 		await fs.settle(); // background copy through the source's async open
 		assert.deepEqual([...fs.openSync("DATA/A.BIF").readSync(0, 4)], [10, 11, 12, 13]); // hit → OPFS
-		assert.equal(syncOpens, 1, "a cached file never touches the source again");
+		assert.equal(sourceReads, 1, "a cached file never reads the source again");
 		assert.equal(fs.stats.hits, 1);
 		// a fresh session indexes the stored copy at prepareSync
 		const next = new CachedFilesystem(inner, { namespace: "n", root: async () => root });
 		await next.prepareSync();
 		assert.deepEqual([...next.openSync("data/a.bif").readSync(3, 1)], [13]);
-		assert.equal(syncOpens, 1);
+		assert.equal(sourceReads, 1);
 	} finally {
 		restore();
 	}
@@ -369,10 +372,10 @@ test("ImportedFilesystem falls back to stored mtimes only when legacy manifests 
 		["data/unknown.bif", null],
 	]) {
 		const handle = await dir.getFileHandle(cacheKey(path), { create: true });
-		handle.lastModified = 123456789;
 		const writer = await handle.createWritable();
 		await writer.write(Uint8Array.from([1, 2, 3]));
 		await writer.close();
+		handle.lastModified = 123456789;
 		entries.push({ path, dir: false, size: 3, ...(mtime === undefined ? {} : { mtime }) });
 	}
 	const manifest = await dir.getFileHandle(IMPORT_MANIFEST, { create: true });
@@ -384,4 +387,99 @@ test("ImportedFilesystem falls back to stored mtimes only when legacy manifests 
 	await offline.prepareSync();
 	assert.equal(offline.modificationTimeSync("data/fallback.bif"), 123456789);
 	assert.equal(offline.modificationTimeSync("data/unknown.bif"), null);
+});
+
+/** A prepared source whose files can be changed: `{ path: { bytes, date } }`. */
+function livingFs(files) {
+	const inner = innerFs({});
+	const at = (rel) => files[rel.toLowerCase()];
+	inner.open = async (rel) => ({
+		name: rel,
+		size: at(rel).bytes.length,
+		read: async (o, l) => at(rel).bytes.slice(o, o + l),
+	});
+	inner.openSync = (rel) => ({
+		name: rel,
+		size: at(rel).bytes.length,
+		readSync: (o, l) => at(rel).bytes.slice(o, o + l),
+	});
+	inner.modificationTimeSync = (rel) => at(rel).date;
+	return inner;
+}
+
+test("CACHENAME-1: two games in folders of one name do not share copies, and the first keeps its place", async () => {
+	const restore = installBlobXhr();
+	try {
+		const root = fakeDir();
+		const games = {
+			bg2: { "chitin.key": Uint8Array.of(2, 2), "data/a.bif": Uint8Array.of(20, 21) },
+			bg1: { "chitin.key": Uint8Array.of(1, 1), "data/a.bif": Uint8Array.of(10, 11) },
+		};
+		/** A visit: the bytes of the archive as the game gets them, twice, so that the second may come from a copy. */
+		const visit = async (game, identity = "chitin.key") => {
+			const files = Object.entries(games[game]).map(([name, bytes]) => [name, { bytes, date: 1 }]);
+			const options = { namespace: "folder:game", identity, root: async () => root };
+			const fs = new CachedFilesystem(livingFs(Object.fromEntries(files)), options);
+			await fs.prepareSync();
+			fs.openSync("chitin.key");
+			const first = [...fs.openSync("data/a.bif").readSync(0, 2)];
+			await fs.settle();
+			const second = [...fs.openSync("data/a.bif").readSync(0, 2)];
+			return { first, second, hits: fs.stats.hits, namespace: fs.namespace };
+		};
+		const bg2 = await visit("bg2");
+		assert.equal(bg2.namespace, cacheKey("folder:game"));
+		const bg1 = await visit("bg1");
+		assert.deepEqual(
+			[bg1.first, bg1.second],
+			[
+				[10, 11],
+				[10, 11],
+			],
+		);
+		assert.match(bg1.namespace, /^folder_3Agame-[0-9a-f]{16}$/);
+		const again = await visit("bg2");
+		assert.deepEqual([again.first, again.namespace], [[20, 21], bg2.namespace]);
+		assert.equal(again.hits, 3, "all from the copies of its first visit");
+		// without a key file to go by, the second game is handed the files of the first: the finding
+		assert.deepEqual((await visit("bg1", null)).first, [20, 21]);
+	} finally {
+		restore();
+	}
+});
+
+test("CACHENAME-1: a file that a mod changed is copied again, once", async () => {
+	const restore = installBlobXhr();
+	try {
+		const root = fakeDir();
+		const files = {
+			"dialog.tlk": { bytes: Uint8Array.of(1, 2), date: 1 },
+			"longer.bif": { bytes: Uint8Array.of(3), date: 1 },
+			"same.bif": { bytes: Uint8Array.of(4), date: 1 },
+		};
+		const read = async () => {
+			const options = { namespace: "folder:BG", root: async () => root };
+			const fs = new CachedFilesystem(livingFs(files), options);
+			await fs.prepareSync();
+			const seen = Object.keys(files).map((name) => {
+				const file = fs.openSync(name);
+				return [...file.readSync(0, file.size)];
+			});
+			await fs.settle();
+			return { seen, hits: fs.stats.hits, outdated: fs.stats.outdated };
+		};
+		await read();
+		assert.deepEqual(await read(), { seen: [[1, 2], [3], [4]], hits: 3, outdated: 0 });
+
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		files["dialog.tlk"] = { bytes: Uint8Array.of(8, 9), date: Date.now() }; // of the same size, but newer
+		files["longer.bif"] = { bytes: Uint8Array.of(5, 6, 7), date: 1 }; // of an old date, but longer
+		files["same.bif"].date = Date.now() + 1e9; // a date in the future says nothing
+		await new Promise((resolve) => setTimeout(resolve, 5));
+		const now = [[8, 9], [5, 6, 7], [4]];
+		assert.deepEqual(await read(), { seen: now, hits: 1, outdated: 2 });
+		assert.deepEqual(await read(), { seen: now, hits: 3, outdated: 0 });
+	} finally {
+		restore();
+	}
 });

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Where the game's files come from: a folder of the player's, a copy that this browser keeps, or an address. Also the
 // welcome screen, which offers them.
-import { logTo, mainLogger } from "@gemrb-js/engine";
+import { ArchiveFilesystem, logTo, mainLogger } from "@gemrb-js/engine";
 import { CachedFilesystem, ImportedFilesystem } from "@gemrb-js/platform-web/cache-filesystem";
 import { WebFilesystem } from "@gemrb-js/platform-web/filesystem";
 import { HttpFilesystem } from "@gemrb-js/platform-web/http-filesystem";
@@ -60,10 +60,12 @@ export function createGameChooser(openGame) {
 		await openGame(files, label, source);
 	}
 	/** Keeps what has been read in the browser's storage; `?nocache=1` does not. */
-	function withCache(files, namespace) {
+	function withCache(source, namespace) {
+		const files = new ArchiveFilesystem(source); // an expansion is kept file by file, not as one of 2 GB
 		if (params.get("nocache") === "1" || !navigator.storage?.getDirectory) return files;
 		cache = new CachedFilesystem(files, {
 			namespace,
+			identity: GAME_KEY,
 			log: (level, text, data) => logTo(mainLogger, level, "FileCache", text, data),
 		});
 		window.__grbFileCache = cache; // __grbFileCache.clear() empties it

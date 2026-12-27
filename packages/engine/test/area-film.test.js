@@ -12,13 +12,23 @@ import {
 	AreaAnimation,
 	AreaAnimationFlags,
 } from "../src/core/AreaAnimation.js";
-import { AreaFilms } from "../src/core/AreaFilm.js";
+import { AreaFilms, filmScale } from "../src/core/AreaFilm.js";
 import { AnimationObjectType, AreaMap as GameMap, selectObject } from "../src/core/Map.js";
 
 setAnimationFreezeProbe(() => false); // the engine starts paused
 
-const WATER = AreaAnimationFlags.Active | AreaAnimationFlags.Background | AreaAnimationFlags.Film;
-const picture = (value) => ({ width: 4, height: 2, pixels: new Uint8Array(32).fill(value) });
+const WATER =
+	AreaAnimationFlags.Active |
+	AreaAnimationFlags.NoShadow |
+	AreaAnimationFlags.Background |
+	AreaAnimationFlags.Film;
+/** A picture without transparency, or with one clear pixel. */
+const picture = (value, clear = false) => {
+	const pixels = new Uint8Array(960 * 448 * 4).fill(value);
+	for (let i = 3; i < pixels.length; i += 4) pixels[i] = 255;
+	if (clear) pixels[7] = 0;
+	return { width: 960, height: 448, pixels };
+};
 
 function makeSource(...pictures) {
 	const source = { asked: [], closed: 0 };
@@ -79,7 +89,7 @@ test("a film is drawn at the size the area gives, over the still water, with bla
 		"the last picture stays",
 	);
 	assert.deepEqual(video.blits[0].dst, [60, 36, 1920, 896]);
-	assert.equal(video.blits[0].scale, 2, "a film is stored at half the size");
+	assert.deepEqual(video.blits[0].scale, { x: 2, y: 2 }, "stored at half the size");
 	assert.ok(video.blits[0].flags & BlitFlags.ONE_MINUS_DST);
 	assert.equal(video.sprites, 1, "one sprite for all pictures");
 	draw(BlitFlags.GREY);
@@ -87,6 +97,45 @@ test("a film is drawn at the size the area gives, over the still water, with bla
 		source.asked,
 		[true, true, true, true, false],
 		"water stands while time is stopped",
+	);
+});
+
+test("a film is doubled and cut, or fills the size that the area gives", () => {
+	const scale = (w, h, sw, sh) => {
+		const { x, y } = filmScale({ w, h }, { w: sw, h: sh });
+		return [x, y];
+	};
+	assert.deepEqual(scale(960, 448, 1920, 896), [2, 2], "the river of OH4200");
+	assert.deepEqual(
+		scale(288, 448, 548, 836),
+		[2, 2],
+		"the mist of OH5200, with 28 and 60 of filling",
+	);
+	assert.deepEqual(scale(1024, 512, 1024, 512), [1, 1], "the chasm of BD0120");
+	assert.deepEqual(scale(256, 256, 192, 256), [0.75, 1], "the smoke of BD1200");
+});
+
+test("a film with transparency is laid on by it; without, its black is clear only where the area says so", () => {
+	const drawn = (pixels, flags) => {
+		const video = makeVideo();
+		const films = new AreaFilms(
+			() => makeSource(pixels),
+			() => true,
+		);
+		const river = makeRiver(films, flags, { videoDriver: video });
+		river.draw(new Region(0, 0, 9, 9), new Color(255, 255, 255, 255), 0);
+		return video.blits[0]?.flags;
+	};
+	const plain = WATER & ~AreaAnimationFlags.NoShadow;
+	assert.equal(drawn(picture(7), WATER), BlitFlags.ONE_MINUS_DST);
+	assert.equal(drawn(picture(7), plain | AreaAnimationFlags.BlendBlack), BlitFlags.ONE_MINUS_DST);
+	assert.equal(drawn(picture(7), plain), 0, "BD2100: a floor that is painted over the map's");
+	assert.equal(drawn(picture(7, true), WATER), BlitFlags.BLENDED, "BD0120: the dust of a chasm");
+	const ripples = plain | AreaAnimationFlags.Stenciled;
+	assert.equal(
+		drawn(picture(7), ripples),
+		undefined,
+		"BD5100: ripples without a mask of the water",
 	);
 });
 

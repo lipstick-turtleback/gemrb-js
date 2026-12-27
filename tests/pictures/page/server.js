@@ -2,6 +2,7 @@
 // Serves the bare page and a game on this computer.
 //
 //   node tests/pictures/page/server.js [port]     to look at it: http://127.0.0.1:8092/?scenario=fight-7
+//                                              or, for BG1:EE, /?game=/bg1&scenario=bg1-gnolls
 
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -11,6 +12,7 @@ import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import esbuild from "esbuild";
 
 const here = import.meta.dirname;
+export const BG1EE = gameFolder("Baldur's Gate Enhanced Edition");
 
 /** The page's script with all it uses, in memory: nothing lies about that could be old. */
 async function bundle() {
@@ -26,17 +28,18 @@ async function bundle() {
 }
 
 /**
- * @param {{ port?: number, game?: string }} [options] any free port, and Baldur's Gate II
+ * @param {{ port?: number, game?: string, bg1?: string }} [options] any free port, and where the two games are
  * @returns {Promise<{ url: string, stop: () => Promise<void> }>}
  */
 export async function serveBarePage({
 	port = 0,
 	game = process.env.GRB_DEV_GAME ?? gameFolder("Baldur's Gate II Enhanced Edition"),
+	bg1 = BG1EE,
 } = {}) {
 	const script = await bundle();
-	const answerForGame = serveGameFiles(game);
+	const games = [serveGameFiles(game), serveGameFiles(bg1, "/bg1")];
 	const answer = async (request, response) => {
-		if (await answerForGame(request, response)) return;
+		for (const answerForGame of games) if (await answerForGame(request, response)) return;
 		const { pathname } = new URL(request.url, "http://localhost");
 		if (pathname === "/bare-page.js")
 			response.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8" }).end(script);

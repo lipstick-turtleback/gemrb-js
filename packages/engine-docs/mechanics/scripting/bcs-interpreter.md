@@ -210,6 +210,10 @@ unreachable with their runtime.
 
 ### Text action and trigger compilation
 
+**Numbers used twice (ACTIONID-1).** GemRB ships a short `gemact.ids` for the Enhanced Editions, and it stands whole for the shared one. The port
+fills it up from the shared list, so that GemRB's own actions work there too. An entry stays out when the game's `action.ids` gives its number to another
+action, `reserved()` aside: 394 is `SetTrackString` in the shared list and `MoveContainerContents` in the game.
+
 `ParseText` compiles one statement into the same record shape as the
 compiled BCS reader. Action lookup checks `gemact` before the main action
 table. Trigger lookup uses the main trigger table and preserves a leading
@@ -714,7 +718,7 @@ under `IsLocked()`** (`:2558–2561`, dispatch + XP law in §13 round-69 /
 `RemoveTraps` (`:2439–2518`) **landed round 74** — the trapped-detected-door
 verb runs the real BCS opcode; disarm is `Highlightable.tryDisarm`
 (`core/Scriptable/Highlightable.js:367`, reached from the door verb at
-`ActionLinks.js:8132`; a fail springs
+`ActionLinks.js:8153`; a fail springs
 the trap), ST_PROXIMITY unported (`mechanics/world/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
@@ -1094,7 +1098,7 @@ A browser session (AR0602 new game + early combat) logged ten
 exposed three more the browser cutscene had not reached (`MultiPlayerSync`
 183, `ForceSpellPoint` 114, `ScreenShake` 254 — all fired by the CSJON#1096
 opening cutscene). Every id from that census has a handler in the port's action table
-(`multiplayersync` at `ActionLinks.js:7963`, `forcespellpoint` at `ActionLinks.js:5404`,
+(`multiplayersync` at `ActionLinks.js:7978`, `forcespellpoint` at `ActionLinks.js:5404`,
 and `screenshake` at `ActionLinks.js:2037` for the three the browser had not reached). The AR0602
 boot test reaches Imoen's `IMOEN10` dialog (`boot-scripts.test.js:440`) but filters only
 `ResourceManager` warnings (`:865`), so nothing polices missing action handlers on that route

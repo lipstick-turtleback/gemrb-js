@@ -115,7 +115,7 @@ export function onLoad(svc) {
 function singlePlayerPress(window, svc) {
 	button(window, svc, 0, 13728, () => newSingle(svc, window));
 	button(window, svc, 1, 13729, () => loadSingle(svc))?.setDisabled(false);
-	if (isBlackPits(svc)) {
+	if (isBlackPits(svc) || svc.getCampaign?.()) {
 		// Port addition: no tutorial or ToB import belongs to this campaign.
 		button(window, svc, 2, 0, null)?.setDisabled(true);
 	} else if (!isBG2Demo(svc)) {

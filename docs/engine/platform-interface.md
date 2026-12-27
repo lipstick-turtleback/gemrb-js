@@ -95,6 +95,8 @@ then serves a later session from OPFS alone — no folder, no network (host: "Co
 → "Play from browser copy"). The browser storage quota is the limit; files that do not fit are
 reported as skipped and left out of the manifest.
 Persistent caching of raw bytes is platform work (outside the engine copy).
+Copies go by the name of the source, and with `identity: "chitin.key"` another game under a taken name gets a store of its own. A copy whose original
+has another size or a later date is made again (CACHENAME-1).
 
 ### compression (synchronous zlib)
 

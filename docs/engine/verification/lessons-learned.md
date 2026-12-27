@@ -1558,7 +1558,7 @@ opened had at least one false sentence:
 
 - **It contradicts the code.** `containers.md` called polygon interaction "still to be wired" over a
   wired importer, area tick and polygon hit test; `fonts.md` deferred the tooltip and movie fonts that
-  `Interface.js:4204–4218` and `:4283` already build; `thieving.md` named `CanDisarmTrap` — a predicate
+  `Interface.js:4254–4268` and `:4283` already build; `thieving.md` named `CanDisarmTrap` — a predicate
   that exists **nowhere**, upstream or here.
 - **It contradicts itself, ten lines apart.** `doors.md` §10 called `SetNewOverlay`/`StatePolygon`
   backlog while §15 called them ported and pinned; `avatar-selection.md` said `walksnd.2da` is "not
@@ -1859,3 +1859,15 @@ still failed in the browser, twice.
 Prevention: play a scene to its end from the shipped scripts, then once more in the browser. Count
 what an accepted warning disables before accepting it. Test storage with at least two cycles and no
 frames between them.
+
+**2026-12-27: a walk that tested nothing and was green.** `soak-dialogs.mjs` reported "all dialogues, no exception" for BG2:EE while its partner
+was an enemy, to whom nobody talks, and for BG1:EE while its answers came too early and were dropped. The claim went into an audit and a commit.
+
+Prevention: a soak counts what it reached (answers given, steps taken, blows struck), prints it, and fails at zero. Look at that number, and
+at one case in full, before writing "every".
+
+**2026-12-27: a call that blocks upstream and only promises here.** A film was started, and the game went on under it (MOVIE-4). And **a list
+filled up with entries of our own took a number that the game uses** (ACTIONID-1): the action ran something else and logged nothing.
+
+Prevention: for each promise that stands for a blocking call, ask what else runs until it is kept. After merging tables, compare every number with
+the game's own table.

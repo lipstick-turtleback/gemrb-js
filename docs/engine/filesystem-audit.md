@@ -13,7 +13,7 @@ engine files have no GemRB `.cpp/.h` of that name in `core/`, `includes/` or `pl
 
 | Area    | GemRB .cpp | Ported | Missed | Engine .js | Extra |
 | ------- | ---------- | ------ | ------ | ---------- | ----- |
-| core    | 132        | 132    | 0      | 228        | 46    |
+| core    | 132        | 132    | 0      | 230        | 48    |
 | plugins | 70         | 70     | 0      | 89         | 7     |
 
 No missed row falls in the deferred categories (**video** 🎬 / **audio** 🔊), and both
@@ -28,6 +28,7 @@ _None._
 - `core/AnimationFile.js`
 - `core/AreaFilm.js`
 - `core/Avatars.js`
+- `core/Campaign.js`
 - `core/CharGen.js`
 - `core/CombatDetails.js`
 - `core/DualClass.js`
@@ -50,6 +51,7 @@ _None._
 - `core/Paperdoll.js`
 - `core/PathFinderWorker.js`
 - `core/ResourceMgr.js`
+- `core/Resources/archive-fs.js`
 - `core/Resources/base64.js`
 - `core/Resources/contracts.js`
 - `core/Resources/game-path.js`

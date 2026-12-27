@@ -3,6 +3,7 @@
 // one pixel of the canvas. It opens what the address names, with the same words as the web page:
 //
 //   ?frame=1366x768                       the size of the picture
+//   ?game=/bg1                            BG1:EE; without it BG2:EE
 //   (nothing more)                        the start menu
 //   ?scenario=<id>                        builds a prepared moment, saves it, and goes on to that save
 //   ?save=<slot>[&saveWorldMap=WORLDM25]  a saved game
@@ -10,6 +11,7 @@
 // `src/stage.js` finds the game through the `__grb…` handles set here. The web page has the same.
 
 import {
+	ArchiveFilesystem,
 	Button,
 	bootEngine,
 	CoreSettings,
@@ -63,7 +65,7 @@ async function boot(frame, clock) {
 		height: frame.h,
 		config: new CoreSettings(),
 	});
-	const files = new HttpFilesystem("/game");
+	const files = new ArchiveFilesystem(new HttpFilesystem(params.get("game") ?? "/game"));
 	const saves = new SaveFilesystem(files);
 	await saves.prepareSync();
 	const film = (ref) => eng.scheduler.getBytesSync(ref, SClassID.IE_WBM_CLASS_ID);

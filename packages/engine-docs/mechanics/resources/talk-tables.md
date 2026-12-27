@@ -165,7 +165,7 @@ Every header had language zero and B = 18 + 26 × N. Every span ended within the
 | BG2:EE       | 9e685225ff3c3436a8a35fa7022550620d24a92efe35436a062c02955d9f0952 |
 | IWD:EE       | d7fd154738fffe00f5d5956324603dfc558af46ee57a76886cd5516b914126c7 |
 
-GemRB's own `unhardcoded/bgee/strings.2da` is a row-to-strref map rather than authored text: 200 rows, one numeric cell each, and 28 of those cells are at or above the base table's 34 000 entries (the largest is 73 545). Those strings live in SoD's `dlc/sod-dlc.zip`, which ships `mod.key` and a per-language `dialog.tlk`; neither GemRB nor the port mounts a DLC archive, so those 28 lookups miss on both. The port's vendored copy of the table carries the same 200 cells and the same 28 over-range strrefs. Ledger BGE-1.
+GemRB's own `unhardcoded/bgee/strings.2da` is a row-to-strref map rather than authored text: 200 rows, one numeric cell each, and 28 of those cells are at or above the base table's 34 000 entries (the largest is 73 545). Those strings live in SoD's `dlc/sod-dlc.zip`, which ships `mod.key` and a per-language `dialog.tlk`; GemRB does not mount it, the port does ([ADDON-1](resource-search.md#expansions-in-an-archive-addon-1)). They are no texts for these messages: the numbers are those of BG2, and in the expansion's table they are lines of dialogue. The port takes the game's own numbers, all 28 between 24106 and 24550 or none (`data/unhardcoded/bgee-texts.js`, BGEE-STRINGS-1).
 
 ## Port boundaries
 

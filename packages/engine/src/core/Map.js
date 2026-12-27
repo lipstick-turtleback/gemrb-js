@@ -103,7 +103,7 @@ import {
 import { FindPathRequest, FindPathRequestType } from "./PathFinderRequest.js";
 import { PathFinderScheduler } from "./PathFinderScheduler.js";
 import { calculateRequestedPath } from "./PathFinderWorker.js";
-import { DNJ } from "./Scriptable/Actor.js"; // runtime-only use (cycle-safe) // Game.h:100; runtime-only use (cycle-safe, like Interface.js:90)
+import { DNJ } from "./Scriptable/Actor.js"; // runtime-only use (cycle-safe) // Game.h:100; runtime-only use (cycle-safe, like Interface.js:92)
 import { Container, IE_CONTAINER_PILE } from "./Scriptable/Container.js";
 import { DOOR_FOUND, DOOR_OPEN, DOOR_SECRET } from "./Scriptable/Door.js";
 import { IE_ANI, MAX_PATH_TRIES } from "./Scriptable/Movable.js";

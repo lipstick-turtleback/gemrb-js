@@ -62,6 +62,7 @@ export class AreaAnimation {
 		this.timeStruct = options.timeStruct ?? bg2TimeStruct();
 		/** Port addition (AREAFILM-1): (ref) => is there a film of this name, and the film itself. */
 		this.films = options.films ?? null;
+		this.isWaterFilm = false;
 		this.isFilm = false;
 		this._videoDriver = options.videoDriver ?? null;
 
@@ -123,7 +124,16 @@ export class AreaAnimation {
 	initAnimation() {
 		// Port addition (AREAFILM-1). PST has another use for the bit, so the film must exist too.
 		this.isFilm = Boolean(this.flags & AreaAnimationFlags.Film && this.films?.has(this.BAM));
-		if (this.isFilm) return;
+		if (this.isFilm) {
+			// WATERFILM-1: the opaque film of ripples (WTDBL), as large as the map, belongs on the water alone. The port has
+			// no mask of the water, so it is left out; the water itself moves without it.
+			const seen =
+				AreaAnimationFlags.Stenciled | AreaAnimationFlags.BlendBlack | AreaAnimationFlags.NoShadow;
+			this.isWaterFilm = (this.flags & seen) === AreaAnimationFlags.Stenciled;
+			if (this.isWaterFilm)
+				Log(LogLevel.DEBUG, "Map", "The film {} is not drawn: no mask of the water", this.BAM);
+			return;
+		}
 		const af = this.getFactoryResource(this.BAM);
 		if (!af) {
 			Log(LogLevel.ERROR, "Map", "Cannot load animation: {}", this.BAM); // AreaAnimation.cpp:55
@@ -184,7 +194,7 @@ export class AreaAnimation {
 	drawingRegion() {
 		if (this.isFilm) {
 			// the size on the map; a film is stored smaller
-			const size = this.unknown48;
+			const size = this.isWaterFilm ? 0 : this.unknown48;
 			return new Region(this.Pos.x, this.Pos.y, size & 0xffff, size >>> 16);
 		}
 		const r = new Region(this.Pos.x, this.Pos.y, 0, 0);
@@ -213,14 +223,18 @@ export class AreaAnimation {
 		} else {
 			tint.a = 255;
 		}
+		if (this.isWaterFilm) return;
 		if (this.isFilm) {
-			// Port addition (AREAFILM-1): water, mist and light on black, laid over the still water of the map
+			// Port addition (AREAFILM-1): water, mist and light, laid over the map
+			const clearBlack = Boolean(
+				this.flags & (AreaAnimationFlags.BlendBlack | AreaAnimationFlags.NoShadow),
+			);
 			const dst = this.drawingRegion();
 			dst.x -= viewport.x;
 			dst.y -= viewport.y;
 			const moving = bf & BlitFlags.GREY ? false : undefined; // timestop
 			const film = this.films.get(this.BAM);
-			film?.draw(this.videoDriver, dst, flags | BlitFlags.ONE_MINUS_DST, tint, moving);
+			film?.draw(this.videoDriver, dst, flags, tint, moving, clearBlack);
 			return;
 		}
 		if (this.flags & AreaAnimationFlags.BlendBlack) flags |= BlitFlags.ONE_MINUS_DST;

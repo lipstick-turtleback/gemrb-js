@@ -8,10 +8,10 @@ tables, texts and windows. This one plays.
 - **Every area** (520) with a party that walks about and fights, 300 ticks and more each, checks of health, places and memory on
   (`scripts/soak-area.mjs`, `MOVE=1 FIGHT=1 INVARIANTS=1`).
 - **Every store** (135), **item** (1,530, used and worn), **spell** (1,207, cast at a foe) and **creature** (2,253, every stance).
-- **Every dialogue**, up to 60 replies each (`scripts/soak-dialogs.mjs`, in three parts).
+- **Every dialogue** (`scripts/soak-dialogs.mjs`, in three parts). Correction of the same day: the tool saw the first page of each only. They were walked again, see the [audit of Siege of Dragonspear](audit-sod-2026-12-27.md).
 - **The animation files** (468 in each game) of BG1:EE and BG2:EE compared with each other, and with the rows that are corrected for BG2:EE.
 - **In the browser:** the start of a new game.
-- Not covered: Siege of Dragonspear (`dlc/sod-dlc.zip` is not mounted, BGE-1), and the campaign played from end to end.
+- Not covered here: Siege of Dragonspear ([its own audit](audit-sod-2026-12-27.md)), and the campaign played from end to end.
 
 ## Findings
 

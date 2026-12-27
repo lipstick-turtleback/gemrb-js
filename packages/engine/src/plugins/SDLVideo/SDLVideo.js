@@ -564,21 +564,26 @@ export class SDLVideoDriver extends Video {
 	}
 
 	/**
-	 * Port addition (AREAFILM-1): the sprite `scale` times as large, from the corner of `dst` and cut to it. Only whole
+	 * Port addition (AREAFILM-1): the sprite `scale.x` by `scale.y` times as large, from the corner of `dst` and cut to it. Only whole
 	 * pixels of the sprite are cut off, so that the picture does not tremble while the view moves.
 	 */
 	blitSpriteScaled(spr, scale, dst, flags, tint) {
 		const clip = this.clippedDrawingRect(dst);
 		if (clip.size.isInvalid()) return;
-		const left = Math.floor((clip.x - dst.x) / scale);
-		const top = Math.floor((clip.y - dst.y) / scale);
-		const w = Math.min(spr.Frame.w, Math.ceil((clip.x + clip.w - dst.x) / scale)) - left;
-		const h = Math.min(spr.Frame.h, Math.ceil((clip.y + clip.h - dst.y) / scale)) - top;
+		const left = Math.floor((clip.x - dst.x) / scale.x);
+		const top = Math.floor((clip.y - dst.y) / scale.y);
+		const w = Math.min(spr.Frame.w, Math.ceil((clip.x + clip.w - dst.x) / scale.x)) - left;
+		const h = Math.min(spr.Frame.h, Math.ceil((clip.y + clip.h - dst.y) / scale.y)) - top;
 		if (w <= 0 || h <= 0) return;
 		this.blitSpriteNativeClipped(
 			spr,
 			new Region(left, top, w, h),
-			new Region(dst.x + left * scale, dst.y + top * scale, w * scale, h * scale),
+			new Region(
+				Math.round(dst.x + left * scale.x),
+				Math.round(dst.y + top * scale.y),
+				Math.round(w * scale.x),
+				Math.round(h * scale.y),
+			),
 			flags,
 			tint,
 		);

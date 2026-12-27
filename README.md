@@ -1,7 +1,7 @@
 <h1 align="center">GemRB.js</h1>
 
 <p align="center"><strong>The golden age of RPGs, kept playable.</strong><br>
-Play Baldur’s Gate II: Enhanced Edition online in your browser or offline as an installed web app, using the game files you already own.</p>
+Play the Enhanced Editions of Baldur’s Gate and Baldur’s Gate II online in your browser or offline as an installed web app, using the game files you already own.</p>
 
 <p align="center">
 <a href="https://gemrb-js.vercel.app/"><strong>Play in your browser</strong></a> ·
@@ -14,7 +14,7 @@ Play Baldur’s Gate II: Enhanced Edition online in your browser or offline as a
 
 ![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js: an elven city in the trees, a red dragon in an ice storm, meteors falling on a siege, a room of ice and the Tree of Life](gallery/collages/places.webp)
 
-Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundreds of voices, thousands of hand-written scripts. The programs that run it do not last as long as the files do. GemRB.js is a free, portable engine for those files, written in plain JavaScript and modelled on [GemRB](https://gemrb.org).
+Baldur's Gate came out in 1998, its sequel in 2000. Their worlds still hold up: painted maps, hundreds of voices, thousands of hand-written scripts. The programs that run them do not last as long as the files do. GemRB.js is a free, portable engine for those files, written in plain JavaScript and modelled on [GemRB](https://gemrb.org).
 
 - **Nothing is converted.** Maps, art, sound, dialogue and scripts are read as they shipped.
 - **Buy once, keep playing.** Moving from Windows to macOS or from an Intel processor to an ARM chip? Bring your game files to a computer with a supported browser. You can reuse the same copy without buying another edition or hunting down a native build for each operating system and processor.
@@ -22,7 +22,7 @@ Baldur's Gate II came out in 2000. Its world still holds up: painted maps, hundr
 - **Better on today's screens.** Letters at twice the detail, art redrawn at twice the size by a neural network, dark outlines, and a picture that fills a 4K display.
 - **Open to the bottom.** Rules are traced to their source, explained in [plain documents](packages/engine-docs/mechanics/index.md) and pinned by tests.
 
-> **Developer preview.** The target is Baldur's Gate II: Enhanced Edition. Expect gaps, and keep separate copies of saves you care about. The games are not included.
+> **Developer preview.** Baldur's Gate II: Enhanced Edition is the furthest along, and Baldur's Gate: Enhanced Edition with Siege of Dragonspear comes next. Neither campaign has been checked from start to end. Expect gaps, and keep separate copies of saves you care about. The games are not included.
 
 ## The same files, then and now
 
@@ -59,7 +59,7 @@ The [engine gallery](gallery/README.md) shows GemRB.js running the original game
 
 1. Open **[gemrb-js.vercel.app](https://gemrb-js.vercel.app/)** in desktop Chrome or Edge.
 2. Click **Choose game folder** and select the installation directory containing `chitin.key`. Grant read access when prompted. If the browser refuses the folder, [copy the game elsewhere first](docs/playing.md#the-browser-refuses-the-folder).
-3. Follow the game’s own menus. In BG2, choose **Single Player** to begin or load a campaign.
+3. Follow the game’s own menus to begin or load a campaign. With Siege of Dragonspear installed, the main menu of Baldur’s Gate has a button for it.
 
 The site delivers the engine. Your computer runs the game locally, without an account or an upload.
 
@@ -103,17 +103,18 @@ Look for `Resource pipeline OK.` after the resource counts. Warnings about missi
 
 ## What works today
 
-Work is on Baldur’s Gate II: Enhanced Edition alone until it is complete. The other Enhanced Editions wait for that.
+Work goes on for both Baldur’s Gate games in their Enhanced Editions. Icewind Dale: Enhanced Edition is next. What is special to one game is kept [apart from the shared engine](packages/engine-docs/mechanics/runtime/per-game-corrections.md), so that one game does not break another.
 
 Play it in desktop Chrome or Edge. Phones and tablets are part of the goal but have not been tested.
 
-| Installation                          | What to expect                                                                                                                  |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Baldur’s Gate II: Enhanced Edition    | Primary development target. Explore the opening dungeon, fight, cast spells, trade and test save and restore.                   |
-| Baldur’s Gate: Enhanced Edition       | Experimental. See the [tested areas and expansion notes](docs/engine/verification/test-zones.md#baldurs-gate-enhanced-edition). |
-| Icewind Dale: Enhanced Edition        | Experimental. See the [area and interface checks](docs/engine/verification/test-zones.md#icewind-dale-enhanced-edition).        |
-| Planescape: Torment: Enhanced Edition | Experimental startup support. Review [open issues](docs/engine/found-issues.md) before testing.                                 |
-| Classic editions                      | Selected releases and the classic BG2 demo serve as compatibility references. Coverage varies by game.                          |
+| Installation                          | State           | What to expect                                                                                                                                                                                                            |
+| ------------------------------------- | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Baldur’s Gate II: Enhanced Edition    | Furthest along  | Shadows of Amn, Throne of Bhaal and the Black Pits II start from the menu. Explore, fight, cast, trade, talk, rest, save and load.                                                                                        |
+| Baldur’s Gate: Enhanced Edition       | Playable, newer | The same, with its own windows corrected. A machine has walked and fought in all 520 areas and gone through every dialogue. See the [tested areas](docs/engine/verification/test-zones.md#baldurs-gate-enhanced-edition). |
+| Siege of Dragonspear                  | Playable, newer | Read from the expansion’s own archive. Start it from the menu, or go on into it after the end of Baldur’s Gate.                                                                                                           |
+| Icewind Dale: Enhanced Edition        | Early           | Opens to its menu, and single areas can be visited. Its windows are not corrected yet. See the [area and interface checks](docs/engine/verification/test-zones.md#icewind-dale-enhanced-edition).                         |
+| Planescape: Torment: Enhanced Edition | Early           | Startup only. Review the [open issues](docs/engine/found-issues.md) before testing.                                                                                                                                       |
+| Classic editions                      | For comparison  | Selected releases and the classic BG2 demo serve as compatibility references. Coverage varies by game.                                                                                                                    |
 
 A successful boot does not establish that a campaign can be finished. The [generated port report](docs/engine/port-status.md) tracks implementation coverage. Where GemRB itself is wrong or stops short, the port follows the game: [some 200 tested differences](docs/engine/beyond-gemrb.md) are listed. The [issue ledger](docs/engine/found-issues.md) records known discrepancies.
 

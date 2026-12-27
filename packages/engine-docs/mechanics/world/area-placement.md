@@ -91,7 +91,7 @@ action (`Start.py:60`). The port sets `BlackPits` and reads the campaign's own t
 gives the area (`OH8000`), the point and the starting experience, and `TBPPARTY` gives the five
 companions who join in slots 2–6. The movie is `BLACKPIT`. The area's own scripts play the opening.
 `?hero=random&campaign=blackpits` starts it without the menus. The campaign's own rules are on
-[its page](black-pits.md).
+[its page](black-pits.md). Siege of Dragonspear is started from [`CAMPAIGN.2DA`](campaigns.md).
 
 Explicit `?area=` and Debug › World area previews are a web convenience. They use the
 first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh

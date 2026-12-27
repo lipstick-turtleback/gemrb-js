@@ -54,6 +54,19 @@ test("a partial gemact keeps the documented merge, the game's entries winning", 
 	assert.equal(merged.symbolToValue.get("SPELL(S:SPELL*,O:TARGET*)") ?? 0x9999, 0x9999);
 });
 
+test("the shared gemact leaves the game's own action numbers alone (ACTIONID-1)", () => {
+	const own = parseIds("IDS\n393 AdvanceTime(I:Time*)\n", "gemact");
+	const at = (number, actions) =>
+		loadScriptSymbolTable("gemact", own, shared, parseIds, actions && parseIds(actions, "action"))
+			.entries.filter((e) => e.value === number)
+			.map((e) => e.symbol.split("(")[0].toLowerCase());
+	assert.deepEqual(at(394, null), ["settrackstring"], "a game that does not use the number");
+	assert.deepEqual(at(394, "IDS\n394 MoveContainerContents(S:From*,S:To*)\n"), []);
+	assert.deepEqual(at(394, "IDS\n394 reserved()\n"), ["settrackstring"]);
+	assert.deepEqual(at(394, "IDS\n394 SetTrackString(O:Object*)\n"), ["settrackstring"]);
+	assert.deepEqual(at(393, "IDS\n393 Other()\n"), ["advancetime"], "the game's own gemact stays");
+});
+
 test("NextTriggerObjectID follows the game's own gemtrig id, not the merged one", () => {
 	const layout = {
 		objectIDSCount: 7,

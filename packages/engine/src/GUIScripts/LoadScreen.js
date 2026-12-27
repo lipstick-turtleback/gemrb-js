@@ -25,6 +25,7 @@ import {
 	tableGetValue,
 } from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isBG2Demo, isBG2EE, isBGEE } from "./GameCheck.js";
+import { isTextScreenOpen } from "./TextScreen.js";
 
 const STR_LOADMOS = 0; // GUIDefines.py:310
 
@@ -79,6 +80,21 @@ export function StartLoadScreen(svc) {
 	return loadScreen;
 }
 
+/**
+ * The end of every EndLoadScreen: the window stays for half a second, and as it closes the game goes on.
+ * Port deviation (rule 25; LOADPAUSE-1): the first scripts have run by then, and in Candlekeep one opens the text of the
+ * first chapter, which holds the game. Upstream ends that pause too (LoadScreen.py:70), so people walked about and
+ * talked behind the text. A text screen lets the game go on when it is closed.
+ */
+export function closeSoon(loadScreen, svc) {
+	loadScreen.setEventHandler(WindowAction.Closed, () => {
+		if (isTextScreenOpen())
+			Log(LogLevel.DEBUG, "LoadScreen", "the game stays paused for the text screen");
+		else svc.gamePause?.(0, 0);
+	});
+	setTimer(() => loadScreen.close(), 500, 0);
+}
+
 /** EndLoadScreen (LoadScreen.py:61–72). */
 export function EndLoadScreen(hintStr, svc) {
 	const tMessageTA = getScriptingView("MsgSys", 0);
@@ -95,6 +111,5 @@ export function EndLoadScreen(hintStr, svc) {
 	}
 	if (isBG2Demo(svc)) setBAM(svc.gs ?? svc, loadScreen.getControl(3), "COADCNTR", 1, 0);
 
-	loadScreen.setEventHandler(WindowAction.Closed, () => svc.gamePause?.(0, 0));
-	setTimer(() => loadScreen.close(), 500, 0);
+	closeSoon(loadScreen, svc);
 }

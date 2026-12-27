@@ -39,9 +39,9 @@ async function openPage(chromium, profile, [width, height]) {
 }
 
 /** The bare page knows only `scenario` and `frame`; the rest switches off what the web page adds. */
-const address = (url, query) =>
+const address = (url, game, query) =>
 	`${url}/?${new URLSearchParams({
-		game: "/game",
+		game,
 		shader: "off",
 		density: "1",
 		grain: "0",
@@ -53,11 +53,11 @@ const address = (url, query) =>
 	})}`;
 
 /** Build the save and return its address: the page would go there itself. */
-async function buildSave(chromium, profile, url, id) {
+async function buildSave(chromium, profile, url, game, id) {
 	const { context, page } = await openPage(chromium, profile, [1366, 768]);
 	try {
 		const ready = addressWith(page, "save");
-		await page.goto(address(url, { scenario: id }), { waitUntil: "domcontentloaded" });
+		await page.goto(address(url, game, { scenario: id }), { waitUntil: "domcontentloaded" });
 		return await Promise.race([ready, late(180_000, `the save '${id}' was not built`)]);
 	} finally {
 		await context.close();
@@ -148,7 +148,7 @@ async function strip(context, page, { frame: [width, height], moments }, note) {
 }
 
 /** Photograph one scene and write what the engine logged and what does not fit. */
-async function take(chromium, profile, url, save, scene) {
+async function take(chromium, profile, url, game, save, scene) {
 	const { context, page } = await openPage(chromium, profile, scene.frame);
 	const log = new Map();
 	const note = (line) => log.set(line, (log.get(line) ?? 0) + 1);
@@ -169,7 +169,7 @@ async function take(chromium, profile, url, save, scene) {
 		await page.addInitScript(holdTheClock, { start: TODAY, seed: 1 });
 		await page.addInitScript({ content: `window.__grbCreateMeasure = ${createMeasure}` });
 		const query = { frame: scene.frame.join("x") };
-		const target = new URL(save ?? address(url, {}));
+		const target = new URL(save ?? address(url, game, {}));
 		for (const [key, value] of Object.entries(query)) target.searchParams.set(key, value);
 		await page.goto(target.href, { waitUntil: "domcontentloaded" });
 		await page.waitForFunction(() => window.__stage.ready(), null, { timeout: 150_000 });
@@ -196,21 +196,21 @@ async function take(chromium, profile, url, save, scene) {
 }
 
 /** One save and its scenes, in a process of its own: a game takes much of the guard's 4 GB. */
-export async function takeGroup(url, scenes) {
+export async function takeGroup(url, game, scenes) {
 	const { chromium } = await import("playwright");
 	const profile = mkdtempSync(join(tmpdir(), "grb-release-"));
 	let failed = 0;
 	try {
 		const { save } = scenes[0];
-		const saved = save ? await buildSave(chromium, profile, url, save) : null;
+		const saved = save ? await buildSave(chromium, profile, url, game, save) : null;
 		for (const scene of scenes) {
 			const start = Date.now();
 			const failure = failureOf(scene.id);
 			rmSync(failure, { force: true });
 			try {
-				await take(chromium, profile, url, saved, scene).catch((error) => {
+				await take(chromium, profile, url, game, saved, scene).catch((error) => {
 					console.error(`${scene.id}: ${error.message.split("\n")[0]}; trying once more`);
-					return take(chromium, profile, url, saved, scene);
+					return take(chromium, profile, url, game, saved, scene);
 				});
 				console.log(`release check: ${scene.id} (${Math.round((Date.now() - start) / 1000)} s)`);
 			} catch (error) {

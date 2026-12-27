@@ -1150,7 +1150,16 @@ export function transformItemCore(actor, action, onlyone) {
 /** MoveItemCore (GSUtils.cpp:646–730) — verified, unit-tested (move-item.test.js): MIC Invalid=-2/Full=-1/NoItem=0/
  * GotItem=1; reverse-slot actor/container removal, carried-bag fallback, familiar
  * retarget, setflag, drop-at-feet on full, lost/got feedback. Pinned by move-item.test.js. */
-export function moveItemCore(sender, target, resref, flags, setflag, count, runtime) {
+export function moveItemCore(
+	sender,
+	target,
+	resref,
+	flags,
+	setflag,
+	count,
+	runtime,
+	fromSlot = -1, // port addition (TAKEITEMS-1): this very item, not the last one of its name
+) {
 	if (!target) return -2; // MIC.Invalid
 	const map = sender.getCurrentArea();
 	let myinv;
@@ -1166,7 +1175,10 @@ export function moveItemCore(sender, target, resref, flags, setflag, count, runt
 		return -2; // MIC.Invalid
 	}
 	if (!myinv) return -2;
-	let item = myinv.removeItemByRef(resref, flags, count).item;
+	let item =
+		fromSlot >= 0
+			? myinv.removeItem(fromSlot, count)
+			: myinv.removeItemByRef(resref, flags, count).item;
 	if (!item) {
 		const gameData = runtime.gameData ?? runtime.matching?.game?.services?.gameData;
 		if (!gameData) {

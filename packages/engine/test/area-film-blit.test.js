@@ -11,7 +11,7 @@ function blit(dst, clip) {
 	const driver = Object.create(SDLVideoDriver.prototype);
 	driver.clippedDrawingRect = () => clip;
 	driver.blitSpriteNativeClipped = (_sprite, src, to) => calls.push([src, to]);
-	driver.blitSpriteScaled({ Frame: new Region(0, 0, 100, 50) }, 2, dst, 0, null);
+	driver.blitSpriteScaled({ Frame: new Region(0, 0, 100, 50) }, { x: 2, y: 2 }, dst, 0, null);
 	return calls.map(([a, b]) => [a.x, a.y, a.w, a.h, b.x, b.y, b.w, b.h]);
 }
 
