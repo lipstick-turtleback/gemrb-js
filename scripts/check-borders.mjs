@@ -34,6 +34,7 @@ export const MAY_USE = {
 	scenarios: ["engine", "formats", "platform-node", "test-kit"],
 	"screen-filters": [],
 	"shadow-finder": ["upscalers"],
+	"shadow-finder-training": ["formats", "platform-node", "shadow-finder", "test-kit"],
 	sdl: [],
 	upscalers: [],
 	"test-kit": [],

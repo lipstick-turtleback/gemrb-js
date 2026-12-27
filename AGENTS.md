@@ -325,6 +325,8 @@ Rules are numbered for citation and the numbers never change. By theme:
       Node process on the machine over 4 GB (never its own ancestors); arm it
       in any session that runs Node work. `npm run mem:watchdog:once` for a
       single scan, `--pid PID` to scope it.
+    - **Not for the commands of `packages/shadow-finder-training/`** (owner directive, 2026-12-27): this rule and rule 19 were made for
+      the port of the engine. The shadow finder's commands are plain `node commands/….js`, without guard or heap limit.
     - `GRB_MEM_GUARD=off` is for a debugged, justified single run only; it
       logs a violation warning and is never how a commit was verified.
 
@@ -414,7 +416,7 @@ windows, controls and BAM fonts, composited through the video seam (`@gemrb-js/s
 - **Dev server:** `npm run dev` → `apps/game/build/server.mjs` (serves the host at
   `/`, watches + live-reloads; `GRB_DEV_GAME=<root>` mounts game data
   read-only at `/game`).
-- **Workspaces:** every folder in `packages/`, `apps/` and `tests/`, and `gallery`. What each may import is in rule 28.
+- **Workspaces:** every folder in `packages/` but `shadow-finder-training`, in `apps/` and `tests/`, and `gallery`. What each may import is in rule 28.
 
 ## Repo layout
 
@@ -427,6 +429,7 @@ packages/finer-pictures  enlarged windows, icons and figures, soft shadows, outl
 packages/screen-filters  filters over the finished picture, for any canvas; MIT, knows nothing of the engine
 packages/sdl             SDL 2 for programs translated to JavaScript, with a canvas, Web Audio and input; zlib, knows nothing of the engine (rule 23)
 packages/shadow-finder   finds the shadow painted into an icon, by a network and by rules; MIT, knows nothing of the engine
+packages/shadow-finder-training  teaches it, from icons that formats reads; no workspace, so TensorFlow.js is installed only there; _input_/ and _output_/ are gitignored, but for the trained networks
 packages/upscalers       enlarges pictures: xBR and two small networks; MIT, knows nothing of the engine
 packages/test-kit        runs the tests: memory guard, limits, which tests a change needs, where the games are
 packages/host            runs a game on a canvas: menus, windows, loop, drawing; no page of its own
@@ -439,7 +442,6 @@ scripts                  permanent tooling: repo gates, ledger + report
 tests/pictures           the engine's picture check: 156 set-up moments on a bare page, with the approved pictures (`npm run release:check`); originals/ has screenshots of the original games, the visual target (rule 2)
 tests/integration        tests that need several packages at once: the SDL drivers, and the real game on a canvas
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
-training                 a project of its own that teaches the shadow finder of icons; its _input_/ and _output_/ are gitignored, but for the trained networks (training/README.md)
 docs                     the log of the port (decisions, ledgers, plans; archive/ holds audits and old logs) — start at docs/engine/README.md
 _tmp_                    throwaway artifacts — gitignored, never committed (rule 16). An underscore means: local files, not part of the code
 gallery                  pictures, films and collages of the web page, and the scenes that retake them (`npm run gallery`, `-- --films`)

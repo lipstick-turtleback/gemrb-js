@@ -31,16 +31,16 @@ playwright-report/
 /_tmp_/
 # Its old name
 /grb-tmp
-# What the training reads and writes: the icons of the games and pictures made from the games' art (training/README.md)
-/training/_input_/
-/training/_output_/*
+# What the training reads and writes: the icons of the games and pictures made from the games' art (packages/shadow-finder-training/README.md)
+/packages/shadow-finder-training/_input_/
+/packages/shadow-finder-training/_output_/*
 # but the trained networks are kept: they hold only numbers, and hours of training
-!/training/_output_/normal/
-!/training/_output_/large/
-/training/_output_/normal/*
-/training/_output_/large/*
-!/training/_output_/normal/shadow-finder.bin
-!/training/_output_/large/shadow-finder.bin
+!/packages/shadow-finder-training/_output_/normal/
+!/packages/shadow-finder-training/_output_/large/
+/packages/shadow-finder-training/_output_/normal/*
+/packages/shadow-finder-training/_output_/large/*
+!/packages/shadow-finder-training/_output_/normal/shadow-finder.bin
+!/packages/shadow-finder-training/_output_/large/shadow-finder.bin
 .npm-cache/
 probe-*.png
 /.claude

@@ -12,6 +12,7 @@
 	},
 	"workspaces": [
 		"packages/*",
+		"!packages/shadow-finder-training",
 		"apps/*",
 		"gallery",
 		"tests/*"

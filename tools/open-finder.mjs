@@ -1,28 +1,10 @@
-/** The shadow finder of the game with the numbers of any file, for the tools here and in training/. */
+/** The shadow finder as the game uses it, with the numbers of any file: `(icon) => mask`, null without a shadow. */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { readFile } from "node:fs/promises";
 import { plausible } from "@gemrb-js/shadow-finder";
 import { askFinder, marksOf, readFinder } from "@gemrb-js/shadow-finder/network";
 
-/** Between these answers it is unsure: less than four to one for either side. */
-const UNSURE = Math.log(4);
-
-/**
- * The network with the numbers of `path`, as the game uses it: `(icon) => { mask, unsure }`. `mask` is null without a shadow, `unsure` the
- * number of pixels that it could as well have taken for the other thing.
- */
-export async function openDoubtingFinder(path) {
-	const file = await readFile(path);
-	const finder = readFinder(file.buffer.slice(file.byteOffset, file.byteOffset + file.length));
-	return ({ rgba, w, h }) => {
-		const answers = askFinder(finder, rgba, w, h);
-		const unsure = answers.reduce((sum, one) => sum + (Math.abs(one) < UNSURE ? 1 : 0), 0);
-		return { mask: plausible(marksOf(answers), rgba, w, h), unsure };
-	};
-}
-
-/** The same, only the mask: `(icon) => mask`. */
 export async function openFinder(path) {
-	const find = await openDoubtingFinder(path);
-	return (icon) => find(icon).mask;
+	const finder = readFinder(new Uint8Array(await readFile(path)).buffer);
+	return ({ rgba, w, h }) => plausible(marksOf(askFinder(finder, rgba, w, h)), rgba, w, h);
 }

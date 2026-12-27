@@ -1,0 +1,31 @@
+{
+	"name": "@gemrb-js/shadow-finder-training",
+	"version": "1.0.0",
+	"private": true,
+	"description": "Teaches the shadow finder, a small neural network, from the icons of the player's own games and from drawn ones",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"scripts": {
+		"extract": "node commands/extract.js",
+		"train": "node commands/train.js",
+		"measure": "node commands/measure.js",
+		"compare": "node commands/compare.js",
+		"examples": "node commands/examples.js",
+		"generated": "node commands/generated.js",
+		"icons": "node commands/icons.js",
+		"test": "gemrb-test --project shadow-finder-training --only"
+	},
+	"dependencies": {
+		"@gemrb-js/formats": "file:../formats",
+		"@gemrb-js/platform-node": "file:../platform-node",
+		"@gemrb-js/shadow-finder": "file:../shadow-finder",
+		"@gemrb-js/test-kit": "file:../test-kit",
+		"@tensorflow/tfjs": "4.22.0",
+		"esbuild": "^0.28.2",
+		"playwright": "1.65.1",
+		"yauzl": "^3.4.0"
+	},
+	"devDependencies": {
+		"fflate": "^0.8.4"
+	}
+}

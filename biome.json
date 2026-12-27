@@ -12,8 +12,8 @@
 			"!test-results",
 			"!_tmp_",
 			"!grb-tmp",
-			"!training/_input_",
-			"!training/_output_",
+			"!packages/shadow-finder-training/_input_",
+			"!packages/shadow-finder-training/_output_",
 			"!**/*.md"
 		]
 	},
