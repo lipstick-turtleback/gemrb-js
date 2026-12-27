@@ -41,6 +41,10 @@ All of this is on when you first play, and every part has its own switch in **Se
 - **Snapdragon GSR** fits the picture to your screen and sharpens it. AMD FSR 1.0, 5xBRZ, a small neural network and two CRT screens are there too, under **Filter**.
 - **Film grain** lays fine moving noise over the picture.
 
+<p align="center"><img src="apps/game/docs/preparing-pictures.webp" width="720" alt="GemRB.js preparing finer pictures: a shield split down the middle, the original on the left and the finer one on the right, beside the progress of windows, icons and equipment"></p>
+
+_**Prepare finer pictures first** at work on Baldur's Gate II. Left half of the shield: the original. Right half: the finer picture._
+
 Hold **Tab** for a soft light around the living: green for friends, grey for neutrals, red for enemies. Doors and chests show with it.
 
 ## Fights, talk and everything between
