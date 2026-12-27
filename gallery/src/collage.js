@@ -23,15 +23,6 @@ const PLACES = [
 	{ id: "planar-sphere-ice-room", at: [960, 500], zoom: 1.25 },
 	{ id: "tree-of-life", at: [830, 440], zoom: 1.15 },
 ];
-const WINDOW = [350, 38, 1220, 1004];
-const WINDOWS = [
-	{ id: "saradush-meteor-swarm", box: [345, 70, 1220, 1004] },
-	{ id: "firkraag-the-red-dragon", box: [345, 0, 1220, 1004] },
-	{ id: "character-record", box: WINDOW },
-	{ id: "inventory", box: WINDOW },
-	{ id: "area-map", box: WINDOW },
-	{ id: "journal", box: WINDOW },
-];
 /** The same parts of the game's own picture, in game pixels from its middle: x, y, width, height. */
 const TWICE = [
 	{ old: "dragon-then", now: "dragon-now", box: [-90, -370, 340, 250] },
@@ -82,19 +73,6 @@ function thenAndNow() {
 	return { width: 2 * half + gap, height: top - gap, css: TAGGED, body: rows + tags };
 }
 
-/** The windows without the world around them, three a row. */
-function windows() {
-	const [gap, w] = [16, 624];
-	const h = Math.round((w * WINDOWS[0].box[3]) / WINDOWS[0].box[2]);
-	const cells = WINDOWS.map(({ id, box: [x, y, bw] }, i) => {
-		const z = w / bw;
-		const left = (i % 3) * (w + gap) + gap / 2;
-		const top = Math.floor(i / 3) * (h + gap) + gap / 2;
-		return `<i style="left:${left}px;top:${top}px;width:${w}px;height:${h}px;background:url(${picture(id)}) ${-x * z}px ${-y * z}px / ${1920 * z}px auto"></i>`;
-	}).join("");
-	return { width: 3 * (w + gap), height: 2 * (h + gap), css: "i{position:absolute}", body: cells };
-}
-
 const manifest = fileURLToPath(import.meta.resolve("@gemrb-js/game/manifest.webmanifest"));
 for (const { src, sizes } of JSON.parse(readFileSync(manifest, "utf8")).screenshots) {
 	const from = join(GALLERY, "pictures", src.split("/").at(-1));
@@ -121,7 +99,6 @@ const temp = mkdtempSync(join(tmpdir(), "gemrb-collage-"));
 try {
 	for (const [name, { width, height, css, body }] of Object.entries({
 		places: places(),
-		windows: windows(),
 		"then-and-now": thenAndNow(),
 	})) {
 		const page = await browser.newPage({ viewport: { width, height } });

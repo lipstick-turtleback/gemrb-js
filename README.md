@@ -24,13 +24,7 @@ Baldur's Gate came out in 1998, its sequel in 2000. Their worlds still hold up: 
 
 > **Developer preview.** Baldur's Gate II: Enhanced Edition is the furthest along, and Baldur's Gate: Enhanced Edition with Siege of Dragonspear comes next. Neither campaign has been checked from start to end. Expect gaps, and keep separate copies of saves you care about. The games are not included.
 
-## The same files, then and now
-
-![The same moments twice: the plain look of 2000 at 1024×768, and GemRB.js on a 4K screen](gallery/collages/then-and-now.webp)
-
-_Left: the plain look of 2000, drawn at 1024×768 with foot circles and no filter, then enlarged to the same size. Right: what you see on your first visit with a 4K screen. This engine draws both sides from the same files._
-
-### What makes the difference
+## Better on today's screens
 
 All of this is on when you first play, and every part has its own switch in **Settings**, some of them under **GUI tweaks**. Changes take effect at once, and GemRB.js remembers them. The coloured **Foot circles** of the original are there too, off at first.
 
@@ -49,7 +43,18 @@ Hold **Tab** for a soft light around the living: green for friends, grey for neu
 
 ## Fights, talk and everything between
 
-![Meteors falling on a siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](gallery/collages/windows.webp)
+<table>
+<tr>
+<td align="center" width="33%"><a href="gallery/pictures/saradush-meteor-swarm.webp"><img src="gallery/pictures/saradush-meteor-swarm.webp" alt="A Meteor Swarm falls on the siege of Saradush"></a><br><sub>Meteors fall on Saradush</sub></td>
+<td align="center" width="33%"><a href="gallery/pictures/firkraag-the-red-dragon.webp"><img src="gallery/pictures/firkraag-the-red-dragon.webp" alt="The red dragon Firkraag greets the party, with three answers to choose from"></a><br><sub>A talk with a dragon</sub></td>
+<td align="center" width="33%"><a href="gallery/pictures/character-record.webp"><img src="gallery/pictures/character-record.webp" alt="The character record of the dwarf Brogan, a fighter"></a><br><sub>Character record</sub></td>
+</tr>
+<tr>
+<td align="center" width="33%"><a href="gallery/pictures/inventory.webp"><img src="gallery/pictures/inventory.webp" alt="The inventory of a fighter, with a loaded pack"></a><br><sub>Inventory</sub></td>
+<td align="center" width="33%"><a href="gallery/pictures/area-map.webp"><img src="gallery/pictures/area-map.webp" alt="The area map of Waukeen's Promenade with its notes"></a><br><sub>Area map</sub></td>
+<td align="center" width="33%"><a href="gallery/pictures/journal.webp"><img src="gallery/pictures/journal.webp" alt="The journal with the quests of chapter 3"></a><br><sub>Journal</sub></td>
+</tr>
+</table>
 
 The [engine gallery](gallery/README.md) shows GemRB.js running the original games, with [Baldur's Gate](gallery/README.md#baldurs-gate) and [Siege of Dragonspear](gallery/README.md#siege-of-dragonspear) among them. The pictures use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](gallery/videos/README.md).
 
