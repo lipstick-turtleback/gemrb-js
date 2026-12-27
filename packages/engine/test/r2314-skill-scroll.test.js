@@ -73,6 +73,10 @@ for (const install of [
 		openLevelUpWindow(pc, svc);
 		const win = manager.modalWindow();
 		const sb = win.getControl(109);
+		// POINTBAR-1: the file puts the bar of the proficiencies on the frame; it stands left of it now.
+		const authored = chu.controls.find((c) => c.controlId === 108 && c.width === 16);
+		const shift = install.startsWith("Baldur's Gate Enhanced") ? 17 : 21;
+		assert.equal(authored.x - win.getControl(108).frame.x, shift);
 		const click = (id) => win.getControl(id).performAction(ControlAction.Click);
 		const text = (id) => win.getControl(id).queryText();
 		sb.setValue(99);
@@ -100,18 +104,13 @@ for (const install of [
 		assert.equal(manager.modalWindow(), null);
 		assert.equal(pc.getBase(IE.IE_DETECTILLUSIONS), before + points);
 		assert.equal(pc.getBase(IE.IE_SETTRAPS), 0);
-		// GUIREC.py:486–490 gates the three "new in bg2" skill rows on IsBG2OrEE() or IWD1(),
-		// and upstream's IsBG2OrEE is bg2|bg2ee only (GameCheck.py:39–40). These two installs are
-		// therefore the case where the sheet must NOT show the Detect Illusions row that the
-		// port used to emit (char19-F4, r2109).
+		// GUIREC.py:486–490 has the three "new in bg2" skill rows for BG2 only. BG1:EE has these skills
+		// too, as this very page shows, so its record sheet names them as well (RECORDROWS-1).
 		const showsRow = getStatOverview(pc, undefined, svc).includes(
 			caption + ": " + pc.getStat(IE.IE_DETECTILLUSIONS),
 		);
-		assert.equal(
-			showsRow,
-			install.startsWith("Baldur's Gate II"),
-			"the bg2-only skill rows belong to BG2/BG2:EE and IWD1 only",
-		);
+		// IWD:EE still has upstream's sheet: its own corrections are to come (games/iwdee.js).
+		assert.equal(showsRow, !install.startsWith("Icewind Dale"), "the sheet names the skill");
 
 		// A gap in the middle distinguishes index[top+row] from index[row]+top.
 		const eligibility = new Table(

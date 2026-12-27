@@ -8,20 +8,21 @@ import {
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
-import { Region } from "@gemrb-js/formats/core/Region.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getGuiDictionary, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
 import { AUTOPAUSE, applyTooltipDelay } from "../core/Interface.js";
 import { GEMRB_VERSION } from "../core/InterfaceConfig.js";
+import { corrects, gameProfile, textRef } from "../games/index.js";
 import {
 	controlSetVarAssoc,
 	tableGetValue,
 	textAreaSetOptions,
 } from "../plugins/GUIScript/GUIScript.js";
+import { placePage } from "./ChuMeasures.js";
 import { closeContainerWindow } from "./Container.js";
-import { isAnyEE, isBG1, isBG2, isBG2EE, isHOW, isIWD1, isIWD2 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isHOW, isIWD1, isIWD2 } from "./GameCheck.js";
 import { createButton } from "./GUIClasses.js";
 import {
 	closeTopWindow,
@@ -37,8 +38,6 @@ import {
 	optRadio,
 	optSlider,
 	optUnused,
-	PAUSE_PLACES,
-	placeControls,
 	showOptionsDialog,
 } from "./GUIOPTControls.js";
 import { addGemRBOptionsButton } from "./GUIOPTExtra.js";
@@ -139,7 +138,7 @@ export function bindOptionsWindow(window, svc) {
 	optButton(window, svc, 9, 17165, () => openGameplayOptions(svc));
 	// GUIOPT.py:73–74 — the version label; `GemRB.Version` upstream (FA-45, VERNAME-1).
 	window.getControl(0x1000000b)?.setText(GEMRB_VERSION);
-	if (isBG2EE(svc)) placeControls(window, MENU_PLACES);
+	placePage(window, svc, "menu");
 	// GUIOPT.py:76–86 — IWD2's in-game options add the keyboard and movies buttons. The port
 	// skipped this branch, so both stayed authored but unbound (CHU-70).
 	if (isIWD2(svc)) {
@@ -327,7 +326,7 @@ export function openGameplayOptions(svc) {
 			onChange: sliderActions[variable] ?? null,
 		});
 	}
-	if (isBG2EE(svc)) placeControls(window, GAMEPLAY_PLACES);
+	placePage(window, svc, "gameplay");
 	if (svc.isEE) {
 		// Port addition (HEADLINE-1): GUIOPT.CHU hangs these four captions under their sliders.
 		for (const id of [0x10000007, 0x10000008, 0x10000009, 0x1000000c])
@@ -403,25 +402,17 @@ export function setGfxCorrection(svc) {
 }
 
 /**
- * Port deviation (owner request, rule 25; DEADOPT-1): settings of BG2:EE's Graphics page that mean nothing here, and
- * that upstream leaves dead. They are shown gray. Each row: control, caption, the button over it, the game's
- * own description, and why it is not used. Two rows have no such button in the file and get one.
+ * Port deviation (owner request, rule 25; DEADOPT-1): settings of the Enhanced Edition's Graphics page that mean
+ * nothing here, and that upstream leaves dead. They are shown gray. A row without a button over its name gets one.
  */
-const VIDEO_UNUSED = [
-	[3, 0x10000001, 35, 17203, "Not used here: set the brightness on your screen."],
-	[22, 0x10000016, 36, 17204, "Not used here: texts keep the size their windows were made for."],
-	[13, 12, 16, 93703, "Not used here: the game always draws its own cursor."],
-	[14, 0x10000017, 17, null, "Not used here: the picture is fitted to the screen as a whole."],
-];
-
 function showUnusedVideoOptions(window, svc) {
-	for (const [id, label, buddy, about, why] of VIDEO_UNUSED) {
+	for (const [id, label, buddy, about, why] of gameProfile(svc).unusedVideo ?? []) {
 		const caption = window.getControl(label);
 		if (caption && !window.getControl(buddy)) {
 			const { x, y, w, h } = caption.frame;
 			createButton(window, buddy, x, y, w, h, svc);
 		}
-		const help = about === null ? why : `${svc.getString(about)}\n\n${why}`;
+		const help = about === null ? why : `${svc.getString(textRef(svc, about))}\n\n${why}`;
 		optUnused(window, svc, { id, label, buddy, help });
 	}
 }
@@ -533,7 +524,8 @@ export function openVideoOptions(svc) {
 		});
 	}
 	// GUIOPT.py:127–141 — either button persists the live changes.
-	if (isBG2EE(svc)) showUnusedVideoOptions(window, svc);
+	placePage(window, svc, "video");
+	showUnusedVideoOptions(window, svc);
 	showOptionsDialog(window, controls, {
 		done: 21,
 		cancel: 32,
@@ -542,71 +534,13 @@ export function openVideoOptions(svc) {
 	});
 }
 
-const label = (id) => 0x10000000 + id;
-/** The version stands between the title and the ring, not on the picture inside. */
-const MENU_PLACES = [[label(11), null, 148]];
-/** Four sliders at one distance; the right column's boxes as close to their names as the left ones. */
-const GAMEPLAY_PLACES = [
-	...[
-		[1, 21, 7, 142],
-		[3, 23, 9, 182],
-		[2, 22, 8, 222],
-		[12, 24, 12, 262],
-	].flatMap(([slider, buddy, name, y]) => [
-		[slider, null, y],
-		[buddy, 58, y],
-		[label(name), 58, y],
-	]),
-	[19, 648, null],
-	[42, 648, null],
-	[50, 648, 386],
-];
-const FEEDBACK_PLACES = [[9, 412, null]];
-/** Both groups of buttons on one line, and everything in the middle of the box. */
-const VOICE_PLACES = [
-	...[5, 6, 7].map((id) => [id, null, 159]),
-	...[20, 18, 19, label(14), label(15), label(16)].map((id) => [id, null, 153]),
-	...[21, 57, label(54), label(55)].map((id) => [id, null, 258]),
-	...[
-		[8, 58, 48, 60, 312],
-		[9, 59, 49, 61, 354],
-		[10, 60, 50, 62, 396],
-	].flatMap(([left, right, leftName, rightName, y]) => [
-		[left, null, y],
-		[right, null, y],
-		[label(leftName), null, y - 1],
-		[label(rightName), null, y - 1],
-	]),
-];
-
-/**
- * Port deviation (owner request, rule 25; SOUNDPAGE-1): the Enhanced Edition's file puts the button "Character
- * Sounds" into the box of the description, right on its first line. The sliders move up a little, the button goes below them,
- * and the description gets the whole box, as on the other pages.
- */
-export function arrangeSoundPage(window) {
-	const rows = [1, 2, 3, 4, 22, 16, 17, 18, 19, 20];
-	const labels = [0x1000000a, 0x1000000b, 0x1000000c, 0x1000000d, 0x10000016];
-	const place = (id, change) => {
-		const control = window.getControl(id);
-		if (!control) return;
-		const { x, y, w, h } = control.frame;
-		const at = { x, y, w, h, ...change(control.frame) };
-		control.setFrame(new Region(at.x, at.y, at.w, at.h));
-	};
-	for (const id of [...rows, ...labels]) place(id, ({ y }) => ({ y: y - 14 }));
-	place(13, () => ({ y: 408 }));
-	place(14, () => ({ x: 116, y: 487, w: 619, h: 124 }));
-	place(15, () => ({ y: 485, h: 124 }));
-}
-
 /** OpenAudioOptionsWindow (GUIOPT.py:208–238): update the active ambient
  * sources and music stream when their slider values change. */
 export function openAudioOptions(svc) {
 	const window = svc.loadWindow(7, "GUIOPT"); // GUIOPT.py:211
 	viewAddAlias(window, "SUB_WIN", 0); // GUIOPT.py:212
 	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:213
-	if (isBG2EE(svc)) arrangeSoundPage(window);
+	placePage(window, svc, "sound"); // SOUNDPAGE-1
 	const controls = optHelp(svc, window, 14, 18040); // GUIOPT.py:214
 	for (const [id, label, name, help, variable, liveVolume] of [
 		[1, 16, 16514, 18008, "Volume Ambients", 2],
@@ -656,7 +590,7 @@ export function openCharacterSoundsWindow(svc) {
 	const window = svc.loadWindow(12, "GUIOPT"); // GUIOPT.py:245
 	viewAddAlias(window, "SUB_WIN", 1); // GUIOPT.py:246
 	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:247
-	if (isBG2EE(svc)) placeControls(window, VOICE_PLACES);
+	placePage(window, svc, "voices");
 	const controls = optHelp(svc, window, 16, 18041); // GUIOPT.py:248
 	for (const [id, label, name, help, variable] of [
 		[5, 20, 17138, 18015, "Subtitles"],
@@ -700,7 +634,7 @@ export function openFeedbackOptions(svc) {
 	const window = svc.loadWindow(9, "GUIOPT"); // GUIOPT.py:345
 	viewAddAlias(window, "SUB_WIN", 1); // GUIOPT.py:346
 	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:347
-	if (isBG2EE(svc)) placeControls(window, FEEDBACK_PLACES);
+	placePage(window, svc, "feedback");
 	const controls = optHelp(svc, window, 28, 18043); // GUIOPT.py:349
 	// Circle Feedback displays GUI Feedback Level - 1 (GUIOPT.py:351,375).
 	const circleFeedback = "Circle Feedback";
@@ -741,7 +675,7 @@ export function openFeedbackOptions(svc) {
 	// GUIOPT.py:365–366 — PST's bit 64 is forced on ("let's just ensure it is set"): the
 	// display code reads it as a capability gate, not a user choice.
 	// Port addition (rule 25, DEADOPT-1): two switches of the Enhanced Edition that upstream leaves dead.
-	if (isBG2EE(svc)) {
+	if (corrects(svc, "DEADOPT-1")) {
 		optCheckbox(window, controls, {
 			id: 38,
 			label: 39,
@@ -767,7 +701,7 @@ export function openAutopauseOptions(svc) {
 	const window = svc.loadWindow(10, "GUIOPT"); // GUIOPT.py:382
 	viewAddAlias(window, "SUB_WIN", 1); // GUIOPT.py:383
 	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:384
-	if (isBG2EE(svc)) placeControls(window, PAUSE_PLACES);
+	placePage(window, svc, "pause");
 	const controls = optHelp(svc, window, 15, 18044); // GUIOPT.py:386
 	const pauseRow = ([id, label, name, help, flag]) =>
 		optCheckbox(window, controls, {

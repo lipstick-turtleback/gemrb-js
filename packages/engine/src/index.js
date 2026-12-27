@@ -746,7 +746,13 @@ export {
 	nextPress as charGenNextPress,
 	positionCharGenWin,
 } from "./GUIScripts/CharGenCommon.js";
-export { sliderStep, textInset } from "./GUIScripts/ChuMeasures.js";
+export {
+	barFrames,
+	barPlace,
+	captionRef,
+	sliderStep,
+	textInset,
+} from "./GUIScripts/ChuMeasures.js";
 export {
 	getCommonTables,
 	loadCommonTables,

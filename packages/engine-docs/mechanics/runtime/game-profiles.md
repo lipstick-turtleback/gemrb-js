@@ -1,6 +1,6 @@
 # Game profiles, detection and expansion checks
 
-[Executable tests](../../test/runtime/game-profiles.test.js) · [Installation census](../../test/runtime/game-profiles.install.test.js) · [INI census](../../test/runtime/game-profiles.ini.test.js) · [Specification](../index.md) · [Configuration](configuration.md) · [Game features](game-features.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
+[Executable tests](../../test/runtime/game-profiles.test.js) · [Installation census](../../test/runtime/game-profiles.install.test.js) · [INI census](../../test/runtime/game-profiles.ini.test.js) · [Specification](../index.md) · [Corrections for one game](per-game-corrections.md) · [Configuration](configuration.md) · [Game features](game-features.md) · [Boot sequence](boot-order.md) · [Resource lookup](../resources/resource-archives.md)
 
 **Question.** Given a configuration, an installation and available resources, which behavior should run? Preserve four independent answers. A game can share another game's window layout while loading its own tables and campaign.
 

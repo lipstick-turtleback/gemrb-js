@@ -8,6 +8,7 @@ import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
 import { setTimer } from "../core/Interface.js";
+import { gameProfile } from "../games/index.js";
 import { isBG1, isBG2OrEE, isIWD1, maxPartySize, portraitStride } from "./GameCheck.js";
 import { saveTime } from "./GUISAVE.js";
 
@@ -273,7 +274,8 @@ function openLoadMsgWindow(window, save, getString, loadSlot) {
  * (string 16202 + CHAPTER0 token) and ". "; every other game shows the plain date. Port deviation
  * (rule 25; SAVECHAPTER-1): BG2 names the save's chapter, as its Save page does. */
 export function loadSlotDate(svc, date, save = null) {
-	if (isBG2OrEE(svc) && save?.getChapter?.() != null) return saveTime(svc, save, svc);
+	if ((isBG2OrEE(svc) || gameProfile(svc).chapters) && save?.getChapter?.() != null)
+		return saveTime(svc, save, svc);
 	if (!isBG1(svc)) return date;
 	const chapter = Math.trunc(Number(svc.GetToken?.("CHAPTER0") ?? 0)) || 0;
 	return `${svc.getString(16202 + chapter)}. ${date}`;

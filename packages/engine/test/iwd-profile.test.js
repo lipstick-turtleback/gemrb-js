@@ -125,10 +125,11 @@ test("a classic IWD game mounts its own pack plus the shared one", async () => {
 test("the IWD:EE composition is byte-identical to what it was before the key", () => {
 	// Recorded before `iwd` was keyed (wave 19 baseline); the composition reads UNHARDCODED_IWD
 	// directly (data/unhardcoded/iwdee.js), so the map change must not move a single byte.
+	// Since BGEE-EQUIP-1 it has one more row in gemact.ids: `499 EquipWeapon()`, 18 bytes.
 	assert.deepEqual(packDigest(UNHARDCODED_IWDEE), {
 		files: 430,
-		bytes: 435238,
-		digest: "c70e471ca2c14fe8d0a7a8499c3087fcc6bea727b1dbeb05563c8681455355be",
+		bytes: 435256,
+		digest: "36204ebcd6d1e5b0c72be5d0316029c6225a00dd0c80d554b42c8a1802ca45ba",
 	});
 	assert.equal(UNHARDCODED_BY_TYPE.iwdee, UNHARDCODED_IWDEE, "iwdee still mounts its own pack");
 });

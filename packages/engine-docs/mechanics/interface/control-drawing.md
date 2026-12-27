@@ -319,7 +319,7 @@ knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-li
 - **A click on a slider** moves the middle of the knob to the nearest step. Port deviation (rule 25; SLIDERNEAR-1): `Slider.cpp:75`
   adds the width of a step to an index and so never takes the step on the right.
 - **The Sound page of BG2:EE** has the button "Character Sounds" below its sliders. The file puts it on the first line of the
-  description (SOUNDPAGE-1, `arrangeSoundPage` in `GUIOPT.js`).
+  description (SOUNDPAGE-1, `sound` in [the profile of the game](../runtime/per-game-corrections.md)).
 
 ## MapControl::DrawSelf — the minimap (MapControl.cpp:139–197)
 
@@ -359,7 +359,7 @@ video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
 | ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:113)                                                                                                 |
 | `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                                                                            |
-| `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:6980`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
+| `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:6987`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
 | `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:4968` ≡ Interface.cpp:1061)                                      |
 
 ## Window anchors — `Window::SetPosition` (Window.cpp:262–282)

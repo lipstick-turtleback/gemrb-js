@@ -12,12 +12,13 @@ import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { corrects } from "../games/index.js";
 import { viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isAnyEE, isBG2, isBG2EE, isBGEE } from "./GameCheck.js";
+import { hasTOB, isAnyEE, isBG2, isBG2EE } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
 import { openAudioOptions, openGameplayOptions, openVideoOptions } from "./GUIOPT.js";
 import { addGemRBOptionsButton } from "./GUIOPTExtra.js";
-import { addBG2EEVersionLabel, addVersionLabel, showCampaignTitle } from "./Start2.js";
+import { addVersionLabel, addWindowVersionLabel, showCampaignTitle } from "./Start2.js";
 
 /**
  * OnLoad (StartOpt.py:12–56).
@@ -37,19 +38,13 @@ export function onLoad(svc) {
 		viewSetBackground(optionsWindow, "STARTOLD", svc.gs ?? svc);
 
 	// StartOpt.py:19–26 — the version label sits at the screen bottom on the EEs.
-	let y = 450;
-	let w = 640;
-	if (isBGEE(svc)) {
-		const screen = svc.getScreenSize?.() ?? { w, h: y };
-		y = screen.h - 55;
-		w = screen.w;
-	}
+	if (corrects(svc, "VERSPOT-1")) addWindowVersionLabel(optionsWindow, svc);
+	else addVersionLabel(optionsWindow, svc, 450, 640);
 	if (isBG2EE(svc)) {
-		addBG2EEVersionLabel(optionsWindow, svc);
 		// OPTTITLE-1: upstream always drops the page's general title (15) and leaves the first frame of
 		// the other (13), "Shadows of Amn". Here the campaign's menu behind the page decides.
 		if (svc.GetView?.("START2")) showCampaignTitle(optionsWindow, svc, 13, 14);
-	} else addVersionLabel(optionsWindow, svc, y, w);
+	}
 
 	const soundButton = optionsWindow.getControl(8);
 	const gameButton = optionsWindow.getControl(9);

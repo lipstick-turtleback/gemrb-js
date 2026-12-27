@@ -125,12 +125,6 @@ test("a game runs on a bare canvas, from the boot to its end", { skip }, async (
 
 	game.draw();
 	assert.equal(seen.drawn, 1, "the first picture comes before the loop");
-	const picture = game.preview();
-	assert.deepEqual(
-		[picture.Frame.w, picture.Frame.h],
-		[frame.w, frame.h].map((size) => Math.floor(size / 5)),
-	);
-
 	game.run();
 	const real = clock.now;
 	for (let i = 0; i < 10; i++) {
@@ -140,6 +134,22 @@ test("a game runs on a bare canvas, from the boot to its end", { skip }, async (
 	assert.equal(seen.drawn, 11);
 	assert.ok(seen.ticked > 0, "the engine goes on");
 	assert.deepEqual(seen.failed, []);
+
+	const { width, height } = canvas;
+	Object.assign(canvas, { width: 2 * width, height: 2 * height }); // a finer canvas (AUTOSAVEPIC-1)
+	const picture = game.preview();
+	Object.assign(canvas, { width, height });
+	assert.deepEqual(
+		[picture.Frame.w, picture.Frame.h],
+		[frame.w, frame.h].map((size) => Math.floor(size / 5)),
+	);
+	let lit = 0;
+	for (let x = picture.Frame.w >> 1; x < picture.Frame.w; x++)
+		for (let y = picture.Frame.h >> 1; y < picture.Frame.h; y++) {
+			const { r, g, b } = picture.getPixel({ x, y });
+			if (r + g + b) lit++;
+		}
+	assert.ok(lit > 100, `the lower right quarter is drawn too, ${lit} pixels of it`);
 
 	waits = true;
 	const { ticked } = seen;

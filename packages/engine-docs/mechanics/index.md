@@ -59,19 +59,20 @@ covered twice, merge it into one page instead of adding a second.
 
 ### Runtime and host services
 
-| Chapter                                           | Scope                                                                                                    |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| [Game profiles](runtime/game-profiles.md)         | BG1, BG2, IWD and EE detection, the GUI alias table, table overlays and expansion checks                 |
-| [Random draws](runtime/random-draws.md)           | MT19937-64, bounded integers, dice, shared script values and exact seeded replay                         |
-| [Simulation clocks](runtime/clocks.md)            | Tick units, frame gates, time conversion, camera movement, fade counters and replay                      |
-| [Game features](runtime/game-features.md)         | All 91 features, setup order, defaults and their effects across the game profiles                        |
-| [Boot order](runtime/boot-order.md)               | process start → Start script → LoadGame/EnterGame; how every host entry maps onto it                     |
-| [Configuration](runtime/configuration.md)         | Interface configuration law — `CoreSettings`, the CFG parse, and the clamps                              |
-| [Tick loop](runtime/tick-loop.md)                 | host loop, ticks, clocks, pause/fade, update order, actor scheduling                                     |
-| [Pause](runtime/pause.md)                         | soft pause: what freezes, what greys, what keeps running                                                 |
-| [Logging](runtime/logging.md)                     | LogEvent shape, fixed categories, the live dev-console filter, what is logged where, rule 12's two gates |
-| [SDL compatibility](runtime/sdl-compatibility.md) | SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2                                              |
-| [Integer law](runtime/integer-law.md)             | The signedness rule: `ieDword` storage, the `signedStat` cast, a typed reader, and the gate              |
+| Chapter                                                     | Scope                                                                                                                  |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| [Game profiles](runtime/game-profiles.md)                   | BG1, BG2, IWD and EE detection, the GUI alias table, table overlays and expansion checks                               |
+| [Corrections for one game](runtime/per-game-corrections.md) | What this port corrects for BG1:EE, BG2:EE or IWD:EE only: one profile for each game, and the shared code that asks it |
+| [Random draws](runtime/random-draws.md)                     | MT19937-64, bounded integers, dice, shared script values and exact seeded replay                                       |
+| [Simulation clocks](runtime/clocks.md)                      | Tick units, frame gates, time conversion, camera movement, fade counters and replay                                    |
+| [Game features](runtime/game-features.md)                   | All 91 features, setup order, defaults and their effects across the game profiles                                      |
+| [Boot order](runtime/boot-order.md)                         | process start → Start script → LoadGame/EnterGame; how every host entry maps onto it                                   |
+| [Configuration](runtime/configuration.md)                   | Interface configuration law — `CoreSettings`, the CFG parse, and the clamps                                            |
+| [Tick loop](runtime/tick-loop.md)                           | host loop, ticks, clocks, pause/fade, update order, actor scheduling                                                   |
+| [Pause](runtime/pause.md)                                   | soft pause: what freezes, what greys, what keeps running                                                               |
+| [Logging](runtime/logging.md)                               | LogEvent shape, fixed categories, the live dev-console filter, what is logged where, rule 12's two gates               |
+| [SDL compatibility](runtime/sdl-compatibility.md)           | SDL compatibility layer — GemRB's SDL 2 driver on a JS SDL2                                                            |
+| [Integer law](runtime/integer-law.md)                       | The signedness rule: `ieDword` storage, the `signedStat` cast, a typed reader, and the gate                            |
 
 ### Resource formats and tables
 

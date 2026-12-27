@@ -21,15 +21,15 @@ import { ModalShadow } from "../core/GUI/Window.js";
 import { glyphState } from "../core/Scriptable/PCStatStruct.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_INNATE } from "../core/Spellbook.js";
+import { corrects, hasBG2Pages, textRef } from "../games/index.js";
 import { getPlayerPortrait, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
+import { placePage } from "./ChuMeasures.js";
 import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";
 import {
-	isAnyEE,
 	isBG1,
 	isBG2,
 	isBG2Demo,
-	isBG2EE,
 	isBG2OrEE,
 	isBGEE,
 	isIWD1,
@@ -148,7 +148,7 @@ function openInformationWindow(actor, services) {
 
 	set(0x10000000, actor.getLongName());
 	set(0x10000018, getActorClassTitle(actor, gameData, text));
-	if (isBG2EE(services))
+	if (corrects(services, "NAMEFONT-1"))
 		shareFont(information.getControl(0x10000000), information.getControl(0x10000018));
 	set(0x10000005, text(stats.BestKilledName));
 	set(0x10000006, setCurrentDateTokens(services, stats)); // GUIREC.py:700 SetCurrentDateTokens(stat)
@@ -293,7 +293,7 @@ export function bindRecordsWindow(window, actor, services) {
 		toggleRecordsWindow(services);
 		openReformPartyWindow(services);
 	});
-	button(52, 61265, () => openKitInfoWindow(selectedPC(), services));
+	button(52, textRef(services, 61265), () => openKitInfoWindow(selectedPC(), services));
 }
 
 /** GetStatColor (GUIREC.py:234–241): modified vs base stat highlight. */
@@ -344,7 +344,7 @@ export function updateRecordsWindow(window, svc) {
 		const info = getPlayerPortrait(svc.gs, pc.InParty, 0);
 		// GUIREC.py:121–127 — `Button.SetPicture (pic, "NOPORTMD")` on BG2/EE (non-demo),
 		// "NOPORTLG" otherwise: Button_SetPicture's SpriteFromPy fallback (CHU-49).
-		const defPic = isBG2OrEE(svc) && !isBG2Demo(svc) ? "NOPORTMD" : "NOPORTLG";
+		const defPic = hasBG2Pages(svc) && !isBG2Demo(svc) ? "NOPORTMD" : "NOPORTLG";
 		// :122 — `pic = portrait["Sprite"] if portrait else ""`: no PC → "" (the default is
 		// tried); a PC without a portrait → None (cleared, CHU-51).
 		setPortrait(svc, portrait, "record", info ?? "", defPic);
@@ -472,6 +472,7 @@ function initRecordsWindow(window, svc) {
 		Log(LogLevel.WARNING, "GUIScript", "Records window has no selected PC");
 		return;
 	}
+	placePage(window, svc, "records");
 	bindRecordsWindow(window, pc, svc);
 	window.getControl(45)?.setColor?.(new Color(215, 215, 215, 255), COLOR_TYPE.INITIALS); // GUIREC.py:69–70
 	updateActorDescription(window, pc, svc);
@@ -626,13 +627,13 @@ function getProficiencies(pc, cdet, svc) {
 	// combined "base (total)" string under 9457. The port used to branch on whether TLK 61932
 	// resolved, which silently changed the sheet's shape on an install with an empty string
 	// there (char19-F5, r2109).
-	if (isBG2OrEE(svc)) {
-		stats.push([61932, tohit.Base, "0"]);
+	if (isBG2OrEE(svc) || corrects(svc, "RECORDROWS-1")) {
+		stats.push([textRef(svc, 61932), tohit.Base, "0"]);
 		if (pc.isDualWielding?.()) {
-			stats.push([56911, tohit.Total, "0"]); // main hand
+			stats.push([textRef(svc, 56911), tohit.Total, "0"]); // main hand
 			// GemRB.GetCombatDetails(pc, hand) (GUIScript.cpp:12089–12179).
 			const off = svc.GetCombatDetails?.(pc, 1)?.ToHitStats ?? { Total: tohit.Total };
-			stats.push([56910, off.Total, "0"]); // off-hand
+			stats.push([textRef(svc, 56910), off.Total, "0"]); // off-hand
 		} else {
 			stats.push([9457, tohit.Total, "0"]);
 		}
@@ -704,10 +705,10 @@ function getSkills(pc, svc, tables) {
 			stats.push([15982, svc.getString?.(hateTable.queryFieldAsStrRef(row, 0)) ?? "", ""]);
 		}
 	}
-	if (isBG2OrEE(svc) || isIWD1(svc)) {
-		appendSkill(IE.IE_HIDEINSHADOWS, 34120);
-		appendSkill(IE.IE_DETECTILLUSIONS, 34121);
-		appendSkill(IE.IE_SETTRAPS, 34122);
+	if (isBG2OrEE(svc) || isIWD1(svc) || corrects(svc, "RECORDROWS-1")) {
+		appendSkill(IE.IE_HIDEINSHADOWS, textRef(svc, 34120));
+		appendSkill(IE.IE_DETECTILLUSIONS, textRef(svc, 34121));
+		appendSkill(IE.IE_SETTRAPS, textRef(svc, 34122));
 	}
 	stats.push([12128, pc.getStat(IE.IE_BACKSTABDAMAGEMULTIPLIER), "x"]);
 	stats.push([12126, pc.getStat(IE.IE_TURNUNDEADLEVEL), ""]);
@@ -824,9 +825,9 @@ function getResistances(pc, svc) {
 /** GetWeaponStyleBonuses (GUIREC.py:639–657): stylbonu rows "STYLE-profcount". */
 function getWeaponStyleBonuses(pc, cdet, svc) {
 	const stats = [];
-	if (isBG2OrEE(svc)) {
+	if (isBG2OrEE(svc) || corrects(svc, "RECORDROWS-1")) {
 		const demo = usesDemoRecordLabels(svc);
-		if (!demo) stats.push(32131); // Weapon Style bonuses
+		if (!demo) stats.push(textRef(svc, 32131)); // Weapon Style bonuses
 		const style = cdet.Style ?? 0;
 		const profCount = Math.floor(style / 1000);
 		if (profCount) {
@@ -837,12 +838,12 @@ function getWeaponStyleBonuses(pc, cdet, svc) {
 				[IE.IE_PROFICIENCYSWORDANDSHIELD]: "SWORDANDSHIELD",
 			};
 			const bonusRefs = {
-				THAC0_RIGHT: 56911,
-				THAC0_LEFT: 56910,
+				THAC0_RIGHT: textRef(svc, 56911),
+				THAC0_LEFT: textRef(svc, 56910),
 				DAMAGE_RIGHT: 10336,
 				DAMAGE_LEFT: 10336,
-				CRITICALROLL: demo ? 16462 : 32140,
-				SPEED: demo ? 13976 : 32141,
+				CRITICALROLL: demo ? 16462 : textRef(svc, 32140),
+				SPEED: demo ? 13976 : textRef(svc, 32141),
 				AC_BASE: 10339,
 				AC_MISSILE: 10340,
 			};

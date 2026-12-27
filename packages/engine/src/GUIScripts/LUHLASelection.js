@@ -7,7 +7,6 @@ import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getGuiDictionary, registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
@@ -18,6 +17,7 @@ import {
 	IE_SPELL_TYPE_WIZARD,
 	LS_MEMO,
 } from "../core/Spellbook.js";
+import { corrects, textRef } from "../games/index.js";
 import {
 	applyNamedEffect,
 	setSpellIcon,
@@ -139,7 +139,7 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 	const list = getHLAs(pc, classes, svc);
 	let points = Math.min(count, list.filter(({ eligible }) => eligible).length);
 	svc.setVar?.("HLACount", points);
-	window.getControl(0x10000017)?.setText(svc.getString(63818));
+	window.getControl(0x10000017)?.setText(svc.getString(textRef(svc, 63818)));
 	if (list.length >= 25 && !window.getControl(24)) {
 		const button = new Button(new Region(231, 345, 42, 42));
 		button.controlId = 24;
@@ -153,7 +153,7 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 	// in GUIREC:8. LUHLASelection.py:141–144 skips the slot for a list under 25 and nothing ever
 	// names the button, so an empty frame and a blank button that does nothing stayed on screen.
 	if (list.length < 25) window.getControl(24)?.setVisible(false);
-	if (ee) window.getControl(43)?.setVisible(false);
+	if (corrects(svc, "HLA-SPARE-1")) window.getControl(ee ? 43 : 29)?.setVisible(false);
 	const vars = getGuiDictionary();
 	// LUHLASelection.py:27 initializes the offset. Reset it on each open so
 	// a previous long list cannot offset the next character's short list.
@@ -201,7 +201,7 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 		// bg2/LUHLASelection.py:181–182 — the points token, then the hint strref that
 		// carries `<number>` is refetched from the TLK so the substitution lands.
 		svc.SetToken?.("number", String(points));
-		hint.setText(svc.getString(63817));
+		hint.setText(svc.getString(textRef(svc, 63817)));
 		remaining.setText(String(points));
 		done.setDisabled(points !== 0);
 	}

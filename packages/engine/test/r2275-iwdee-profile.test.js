@@ -72,7 +72,10 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 		// (r2301-iwdee-portraits.test.js)
 		if (name in UNHARDCODED_IWDEE_PATCH || name === "randitem.2da" || name === "pictures.2da")
 			continue;
-		assert.equal(UNHARDCODED_IWDEE[name], UNHARDCODED_BG2EE[name], `${name} comes from bg2ee`);
+		const own = UNHARDCODED_BG2EE[name];
+		// BGEE-EQUIP-1: with the one action that the end of the character creation runs
+		const wanted = name === "gemact.ids" ? `${own}499 EquipWeapon()\n` : own;
+		assert.equal(UNHARDCODED_IWDEE[name], wanted, `${name} comes from bg2ee`);
 	}
 	for (const name of Object.keys(UNHARDCODED_IWD)) {
 		if (name in UNHARDCODED_BG2EE || name in UNHARDCODED_IWDEE_PATCH) continue;

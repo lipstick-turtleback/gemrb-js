@@ -9,12 +9,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEntry } from "./boot-entry.js";
 
-const entry = (search, { saveSlot = null, isBG2OrEE = true } = {}) =>
-	bootEntry({ saveSlot, params: new URLSearchParams(search), isBG2OrEE });
+const entry = (search, { saveSlot = null, rollsHeroes = true } = {}) =>
+	bootEntry({ saveSlot, params: new URLSearchParams(search), rollsHeroes });
 
 test("a plain folder open runs the pre-game start flow for every game family", () => {
-	for (const isBG2OrEE of [true, false]) {
-		const e = entry("", { isBG2OrEE });
+	for (const rollsHeroes of [true, false]) {
+		const e = entry("", { rollsHeroes });
 		assert.deepEqual(e, { debugMode: false, randomHero: false, provisional: false, pregame: true });
 	}
 	// the dev params of other features must not switch the entry
@@ -44,9 +44,9 @@ test("only the explicit dev entries skip the pre-game phase", () => {
 	assert.equal(entry("", { saveSlot: "000000001-Quick-Save" }).pregame, false);
 });
 
-test("the random-hero shortcut stays BG2-only and never wins over debug or a save", () => {
-	assert.equal(entry("?hero=random", { isBG2OrEE: false }).randomHero, false);
-	assert.equal(entry("?hero=random", { isBG2OrEE: false }).pregame, true);
+test("the random-hero shortcut is only for games whose creation it knows, and never wins over debug or a save", () => {
+	assert.equal(entry("?hero=random", { rollsHeroes: false }).randomHero, false);
+	assert.equal(entry("?hero=random", { rollsHeroes: false }).pregame, true);
 	assert.equal(entry("?debug=1&hero=random").randomHero, false);
 	assert.equal(entry("?hero=random", { saveSlot: "slot" }).randomHero, false);
 	assert.equal(entry("?chargen=0", { saveSlot: "slot" }).provisional, false);

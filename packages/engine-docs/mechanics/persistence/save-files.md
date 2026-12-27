@@ -520,6 +520,9 @@ newline, backslash or slash and ignores the remaining suffix, and the displayed
 name is truncated to the 254 bytes that fit `char savegameName[255]`
 (`SaveGameIterator.h:16`; `SaveGameIterator.cpp:222–239,326–328`).
 
+The picture is the engine's own `GetScreenshotPreview` (`WindowManager.cpp:757–762`), counted in pixels of the frame and not of the canvas, which may be
+finer (AUTOSAVEPIC-1; `preview` in `packages/host/src/world-view.js`).
+
 The listed save date comes from the **preview BMP**, not a portrait or the GAM:
 `PathJoinExt(Path, Prefix, "bmp")` → `FileModificationTime` → fmt
 `"{:%a %Od %b %T %EY}"` (`SaveGameIterator.cpp:113–129`). In fmt's default

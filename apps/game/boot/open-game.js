@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Opens one game in the page: its files, the engine, the menus, and the game with everything around it
 // (packages/engine-docs/mechanics/runtime/boot-order.md).
-import { bootEngine, isBG2OrEE, LOG_LEVEL, mainLogger, SClassID } from "@gemrb-js/engine";
+import { bootEngine, isBG2OrEE, isBGEE, LOG_LEVEL, mainLogger, SClassID } from "@gemrb-js/engine";
 import {
 	createCharacterExportServices,
 	createGameClock,
@@ -91,7 +91,7 @@ async function startEngine({ files, saves, video, frame, clock, params, page, si
 			files.inner ?? files, // movies are streamed past the cache of the files
 			signal,
 			() => eng.dictionary.get("Volume Movie") ?? 100,
-			{ languagePath: () => eng.config.GameLanguagePath, readArchived: film },
+			{ languagePath: () => eng.config.GameLanguagePath ?? "lang/en_US", readArchived: film },
 		),
 		openAreaFilm: createWebFilms(film, document, signal),
 		audio: page.audio.SDL, // boot.js InitAudio
@@ -244,7 +244,8 @@ export async function openGame(files, label, source, page) {
 	const scenario = params.get("scenario");
 	if (scenario) return openScenario(eng, scenario, storage);
 
-	const way = bootEntry({ saveSlot: params.get("save"), params, isBG2OrEE: isBG2OrEE(eng) });
+	const rollsHeroes = isBG2OrEE(eng) || isBGEE(eng);
+	const way = bootEntry({ saveSlot: params.get("save"), params, rollsHeroes });
 	const start = await enterFromMenus(mounted, { params, saveConfig, way });
 	if (signal.aborted) return;
 	if (!start) return startOver("welcome", source, { label, quit: true });

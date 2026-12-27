@@ -1,0 +1,75 @@
+# Corrections for one game
+
+[Executable tests](../../test/runtime/per-game-corrections.test.js) · [Against the games' files](../../test/runtime/per-game-corrections.install.test.js) · [Gate](../../../../scripts/check-games.mjs) · [Which game is running](game-profiles.md) · [Audit](../../../../docs/engine/archive/audits/audit-bgee-windows-2026-12-27.md)
+
+**Question.** A window of BG1:EE needs another correction than the same window of BG2:EE. Where does it go, and how does
+the shared code learn of it?
+
+The Enhanced Editions share the scripts of their windows, and nearly all numbers of the controls in them. Their art, the
+places in the window files and the numbers of the texts differ. Everything this port corrects there used to hang on
+upstream's own check `isBG2EE`, in some 25 modules, so BG1:EE got none of it.
+
+## Three kinds of difference
+
+| Kind                                | Example                                             | Where it lives                                     |
+| ----------------------------------- | --------------------------------------------------- | -------------------------------------------------- |
+| Upstream tells the games apart      | `GameCheck.IsBGEE ()` picks another control         | in the script, as upstream has it, with its cite   |
+| A game's own table                  | `gender.2da`, the messages in `strings.2da`         | `engine/src/data/unhardcoded/` (vendored, by game) |
+| This port corrects what looks wrong | a scroll bar on the frame, a caption without a text | the profile of the game, `engine/src/games/`       |
+
+A correction that holds for every game belongs to none of them: it is written into the shared code.
+
+## A profile is data
+
+`games/index.js` picks the profile by the type of the running game. A game without one takes no correction, so the
+classic games stay as upstream draws them.
+
+| File       | Content                                                                                                      |
+| ---------- | ------------------------------------------------------------------------------------------------------------ |
+| `ee.js`    | what follows from the controls of a page and so holds for every Enhanced Edition, and helpers for the others |
+| `bg2ee.js` | the measured places of BG2:EE                                                                                |
+| `bgee.js`  | the measured places of BG1:EE, and its numbers of texts                                                      |
+| `iwdee.js` | starts as BG2:EE, whose window files are nearly the same. Its own measurements and texts are still to come   |
+
+The shared code never asks for the game. It asks for the correction by its id, or for a number:
+
+- `corrects(svc, "GRIDBAR-1")`: does this game take it? The id is that of the [ledger](../../../../docs/engine/found-issues-archive.md).
+- `placePage(window, svc, "inventory")` moves the controls that the profile lists for that page. All places count from the corner of the window, also that of a scroll bar inside a text.
+- `bars` of the profile: the place of a scroll bar that the window file puts on the frame. The loader of the windows asks for it (`barPlace`), so the text beside the bar adapts and no page needs a call. This is the way for a bar; `placePage` is for pages whose texts move too.
+- `textRef(svc, 34586)`: the scripts name texts by BG2's numbers; this gives the game's own (BGEE-TEXT-1). Only for numbers in the code. One from a file of the game is right already.
+- `gameProfile(svc).levelUpShift` and its like: a measured number. The [typedef](../../../engine/src/games/index.js) explains each.
+
+## To add a game
+
+1. `npm run chu:live -- --extended --root <game>` draws every page. Look at them beside those of BG2:EE.
+2. `npm run games:texts` lists the numbers in the scripts that are another text; `-- --find <words>` finds the right one.
+3. Write what differs into the profile, not into the script. A new kind of correction gets an id and a row in the ledger.
+4. Add the game to the test against the files: each number must be the same text, each moved control must exist and stay inside its window.
+
+`npm run check:games` refuses a further `isBG2EE`, `isBGEE` or `isIWDEE` in the shared scripts, an import of one game's
+profile from outside `games/`, and an id that is asked for but in no profile, or the other way round.
+
+## What BG1:EE needed
+
+- **Texts (BGEE-TEXT-1).** Its interface texts are at 24130–24682 and 32192–32297. The numbers of BG2 are empty there or a line from a dialogue.
+- **Tables (BGEE-GENDER-1, BGEE-SPLKN-1, BGEE-STRINGS-1).** Pronouns, the spells of a new mage and the messages of the engine.
+- **Pages (BG2PAGES-1).** Its window files are laid out like BG2's, but upstream's `IsBG2OrEE` leaves it out: level buttons of the books from 61, the record sheet with three more skills (RECORDROWS-1).
+- **Places.** The option pages, character creation, the custom portrait, the books, the frames of portraits and the margins of 40 texts, measured in its own art.
+
+## Scroll bars
+
+Every bar of both games was measured at both ends, also those that show only with a long text. Where one touched the
+frame, it moved:
+
+| Page                                                                                                           | What was wrong                                                                                | Now                                                              | Id           |
+| -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- | ------------ |
+| level-up, list of proficiencies                                                                                | the bar stood on the frame                                                                    | 21 px to the left in BG2:EE, 17 in BG1:EE, with the buttons      | POINTBAR-1   |
+| shop: buy and sell, steal, bag                                                                                 | both bars on the frame beside the lists, their lower ends on it below                         | inside the lists, 6 px from the frame; the names end before them | STOREBAR-1   |
+| shop: identify, heal, drinks in BG1:EE                                                                         | the bar beside the middle of its strip                                                        | in the middle                                                    | STOREBAR-1   |
+| inventory, record: boxes of numbers                                                                            | right side or lower end on the frame                                                          | inside, and the text ends at the bar                             | TEXTBAR-1    |
+| journal                                                                                                        | the lower end on the frame                                                                    | 5 px shorter in BG2:EE, 4 in BG1:EE                              | TEXTBAR-1    |
+| sound options                                                                                                  | the bar of the description outside its box                                                    | at the right edge of the box                                     | TEXTBAR-1    |
+| save: the Cancel button                                                                                        | 4 px above the middle of its painted frame in BG2:EE                                          | in the middle, as on the page for loading                        | SAVECANCEL-1 |
+| load and save                                                                                                  | the upper end across the frame in BG2:EE, on it in BG1:EE; 8 and 2 px apart on the two pages  | below it, at one place on both pages                             | BARPLACE-1   |
+| note on the map, messages, new priest spells, portrait of one's own in BG2:EE; level-up and creation in BG1:EE | an end or a side on the frame, some only with a long text                                     | up to 10 px shorter, some 5 or 6 px to the left                  | BARPLACE-1   |
+| contingency, dual class in BG1:EE                                                                              | rod and knob drawn with the picture of the upper arrow, since the file leaves the numbers out | the pictures that all other bars have                            | BARFRAMES-1  |

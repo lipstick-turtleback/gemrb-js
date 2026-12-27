@@ -12,10 +12,9 @@ import {
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { setLabelFeatureProvider } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
-import { sliderStep, textInset } from "../src/GUIScripts/ChuMeasures.js";
+import { placePage, sliderStep, textInset } from "../src/GUIScripts/ChuMeasures.js";
 import { setSlotSprites } from "../src/GUIScripts/GUIINV.js";
 import { centreSpellTitle } from "../src/GUIScripts/GUIMG.js";
-import { arrangeSoundPage } from "../src/GUIScripts/GUIOPT.js";
 import { arrangeCustomPage } from "../src/GUIScripts/GUIPortraitCommon.js";
 import { rowName, setupStoreEncumbrance } from "../src/GUIScripts/GUISTORE.js";
 import { insetParchment } from "../src/GUIScripts/StatDetails.js";
@@ -74,7 +73,7 @@ test("the button on the Sound page is clear of the description (SOUNDPAGE-1)", (
 	const made = Object.fromEntries(
 		Object.entries(frames).map(([id, frame]) => [id, label(...frame)]),
 	);
-	arrangeSoundPage(holds(made));
+	placePage(holds(made), ee, "sound");
 	const { 22: last, 13: button, 14: help } = made;
 	assert.ok(
 		button.frame.y >= last.frame.y + 40,

@@ -24,6 +24,7 @@ import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { SLOT } from "../core/Inventory.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
+import { corrects } from "../games/index.js";
 import {
 	dragItem,
 	dropDraggedItem,
@@ -34,7 +35,7 @@ import {
 	isDraggingItem,
 	PY_BINDINGS,
 } from "../plugins/GUIScript/GUIScript.js";
-import { isBG2EE, usesBG2GUI } from "./GameCheck.js";
+import { usesBG2GUI } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
 import { getActorClassTitle, getKitRowName, shareFont } from "./GUICommon.js";
 import { updateActorDescription } from "./GUIREC.js";
@@ -277,7 +278,7 @@ export function openDualClassWindow(pc, svc) {
 	window.getControl(7)?.setText(getString(10811));
 	window.getControl(0x10000008)?.setText(pc.getShortName()); // DualClass.py:107–109
 	window.getControl(0x10000009)?.setText(getActorClassTitle(pc, gameData, getString));
-	if (isBG2EE(svc)) alignNames(window);
+	if (corrects(svc, "DUALNAMES-1")) alignNames(window);
 
 	window.displayModal(ModalShadow.Gray);
 	return flow;
@@ -453,7 +454,7 @@ export function dcOpenProfsWindowIn(state, { setup = setupProfsWindow } = {}) {
 	state.profsWindow = window;
 	// Port addition (DUALTITLE-1): BG2:EE authors the title plate of GUIREC:15 without the label
 	// its sisters 6 and 7 have (0x0fffffff at 73,13), so the page had no title.
-	if (isBG2EE(state.svc)) {
+	if (corrects(state.svc, "DUALTITLE-1")) {
 		const title = state.svc.getString(TITLE_SKILLS);
 		createWindowLabel(window, 0x0fffffff, 73, 13, 719, 41, "REALMS", title, TITLE_ALIGN);
 	}

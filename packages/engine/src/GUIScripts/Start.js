@@ -199,12 +199,14 @@ export function runStartBG1EE(svc) {
 		Log(LogLevel.ERROR, "Start", "RunStartBG1EE: START window 7 is unavailable");
 		return null;
 	}
+	// Port deviation (rule 25; STARTVER-1): upstream's 100 px (640–740) cut the name to its first letters.
+	// 200 px, the width of the panel under it, hold the name; the version is on the page of the options too.
 	createWindowLabel(
 		window,
 		0x0fff0000,
-		640,
+		596,
 		35,
-		100,
+		200,
 		25,
 		"REALMS",
 		svc.GEMRB_VERSION ?? "",

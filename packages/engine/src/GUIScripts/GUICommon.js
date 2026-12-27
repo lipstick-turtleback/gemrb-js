@@ -14,19 +14,13 @@ import { ButtonFlags } from "../core/GUI/Button.js";
 import { TargetMode } from "../core/GUI/GameControl.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
-import {
-	GTV,
-	getPlayerStat,
-	SV,
-	spriteFromPy,
-	tableGetValue,
-} from "../plugins/GUIScript/GUIScript.js";
+import { corrects, hasBG2Pages } from "../games/index.js";
+import { GTV, getPlayerStat, SV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
 import {
 	hasWideScreenMod,
 	isAnyEE,
 	isBG1,
-	isBG2EE,
 	isBG2OrEE,
 	isHOW,
 	isIWD1,
@@ -70,7 +64,7 @@ export function setSaveDir(svc) {
  * window asks before a memorized spell is removed or a room is rented. A game without it always asks.
  */
 export const asksToConfirm = (svc) =>
-	!isBG2EE(svc) || (svc.getVar?.("Enable Confirmation") ?? 1) !== 0;
+	!corrects(svc, "DEADOPT-1") || (svc.getVar?.("Enable Confirmation") ?? 1) !== 0;
 
 /**
  * GetWindowPack's pure core (GUICommon.py:21–71) — pick the GUIW* CHU window pack from a screen
@@ -699,7 +693,7 @@ export function cantUseSpellbookWindow(pc, svc, priest = false, tables = null) {
 /** GetGUISpellButtonCount (GUICommon.py:112–116) — the spellbook page's spell buttons:
  * HOW and the BG2/EE winpacks carry 24, the older ones 20. */
 export function getGuiSpellButtonCount(svc) {
-	return isHOW(svc) || isBG2OrEE(svc) ? 24 : 20;
+	return isHOW(svc) || hasBG2Pages(svc) ? 24 : 20;
 }
 
 /** AdjustWindowVisibility (GUICommon.py:734–739) — the book windows are disabled

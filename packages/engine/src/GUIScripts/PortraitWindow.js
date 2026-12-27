@@ -23,6 +23,7 @@ import {
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { WindowFlags } from "../core/GUI/Window.js";
+import { textRef } from "../games/index.js";
 import {
 	buttonSetPicture,
 	controlSetColor,
@@ -526,7 +527,7 @@ export function bindRevealDetails(win, svc) {
 	// Control 10, the hand in a dashed frame ("Selection", strref 74262), is for touch screens, where a
 	// drag scrolls the map. GemRB gives it no action and a mouse needs none, so it is hidden.
 	win.getControl(10)?.setVisible(false);
-	setViewTooltip(svc.gs, reveal, 74260);
+	setViewTooltip(svc.gs, reveal, textRef(svc, 74260));
 	const show = (on) => reveal.setState(on ? ButtonState.SELECTED : ButtonState.UNPRESSED);
 	show(svc.isRevealingDetails());
 	reveal.setAction(ControlAction.Click, () => show(svc.toggleRevealDetails()));

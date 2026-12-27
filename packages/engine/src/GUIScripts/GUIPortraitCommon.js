@@ -24,6 +24,7 @@ import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { labelCase } from "../core/GUI/Label.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { RESOURCE_DIRECTORY, roll } from "../core/Interface.js";
+import { corrects, gameProfile } from "../games/index.js";
 import {
 	fillPlayerInfo,
 	GTV,
@@ -32,16 +33,7 @@ import {
 	textAreaListResources,
 } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
-import {
-	isAnyEE,
-	isBG1,
-	isBG1OrEE,
-	isBG2EE,
-	isBG2OrEE,
-	isIWD1,
-	isIWD2,
-	usesBG2GUI,
-} from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG1OrEE, isBG2OrEE, isIWD1, isIWD2, usesBG2GUI } from "./GameCheck.js";
 // :80–82 — the IWD2 arm positions the page from the IWD2 chargen frame, not the shared one.
 import { positionCharGenWin as positionCharGenWinIwd2 } from "./iwd2/CharOverview.js";
 import { setPortrait } from "./PortraitFrames.js";
@@ -145,11 +137,11 @@ function load(svc, portraitModification) {
 	if (!InGUIRECMode) {
 		// Optional extra setup
 		if (usesBG2GUI(svc)) {
-			positionCharGenWin(AppearanceWindow, undefined, isBG2EE(svc) ? 0 : -6); // CGPOS-1
+			positionCharGenWin(AppearanceWindow, undefined, corrects(svc, "CGPOS-1") ? 0 : -6); // CGPOS-1
 			AppearanceWindow.getControl(7)?.setText("");
 			// Port deviation (rule 25; CGTITLE-1): in capitals, as RACE, CLASS and the other pages
 			const title = AppearanceWindow.getControl(0x10000003);
-			if (isBG2EE(svc)) title?.setText(title.text.toUpperCase());
+			if (corrects(svc, "CGTITLE-1")) title?.setText(title.text.toUpperCase());
 		} else if (isIWD2(svc)) {
 			// :80–82 — IWD2's appearance page is positioned by the IWD2 chargen frame (CharOverview)
 			positionCharGenWinIwd2(AppearanceWindow);
@@ -430,18 +422,6 @@ function portraitCommonCustom(size = "small") {
 	setPicture(window.getControl(previewControl), frame, portrait, emptyPortraitData);
 }
 
-/** The two explanations of the page for portraits of one's own: alone in their box, or beside a list. */
-const CUSTOM_TEXTS = {
-	GUICG: [
-		{ label: 0x1000000b, alone: [299, 206, 667, 272], beside: [540, 200, 430, 280] },
-		{ label: 0x10000009, alone: [50, 540, 831, 112], beside: [50, 540, 575, 112] },
-	],
-	GUIREC: [
-		{ label: 0x1000000b, alone: [298, 155, 513, 290], beside: [462, 156, 350, 290] },
-		{ label: 0x10000008, alone: [50, 492, 667, 110], beside: [54, 494, 500, 105] },
-	],
-};
-
 /**
  * Port deviation (owner request, rule 25; PORTTEXT-1): the Enhanced Edition's file leaves room for the lists of portraits
  * and squeezes its explanations beside them in small letters. Where a list is empty, as it is for
@@ -449,7 +429,8 @@ const CUSTOM_TEXTS = {
  */
 export function arrangeCustomPage(window, svc, page, counts) {
 	const font = svc.getFont?.("LOGTEXT");
-	CUSTOM_TEXTS[page].forEach(({ label, alone, beside }, i) => {
+	const texts = gameProfile(svc).customPortraitTexts?.[page] ?? [];
+	texts.forEach(({ label, alone, beside }, i) => {
 		const text = window.getControl(label);
 		if (!text) return;
 		const [x, y, w, h] = counts[i] ? beside : alone;
@@ -470,7 +451,7 @@ function portraitCustomPress() {
 	CustomWindow = window;
 	// Port deviation (rule 25; PORTTITLE-1): the Enhanced Edition's title here reads "gender" in
 	// character creation and is empty in the game; it takes the name of the page that opened it.
-	if (isBG2EE(svc))
+	if (corrects(svc, "PORTTITLE-1"))
 		window
 			.getControl(InGUIRECMode ? 0x10000009 : 0x1000000a)
 			?.setText(labelCase(svc.getString(11961)));
@@ -492,7 +473,7 @@ function portraitCustomPress() {
 	buttonCancel?.makeEscape(); // MakeEscape
 	buttonCancel?.setAction(ControlAction.Click, portraitCustomAbort);
 
-	if (InGUIRECMode && isBG2EE(svc)) {
+	if (InGUIRECMode && corrects(svc, "PORTNOW-1")) {
 		// Port deviation (rule 25; PORTNOW-1): the portrait in use until another is picked, as in
 		// character creation. Upstream leaves both frames empty here (:372–377).
 		const name = PortraitsTable.getRowName(LastPortrait);
@@ -548,10 +529,7 @@ function portraitCustomPress() {
 	PortraitList2?.setAction(ControlAction.CustomAction, () => portraitCommonCustom("small"));
 	PortraitList2?.bindDictVariable("Row2", RowCount2);
 
-	if (isBG2EE(svc)) {
-		const page = InGUIRECMode ? "GUIREC" : "GUICG";
-		arrangeCustomPage(window, svc, page, [RowCount1, RowCount2]);
-	}
+	arrangeCustomPage(window, svc, InGUIRECMode ? "GUIREC" : "GUICG", [RowCount1, RowCount2]);
 	window.displayModal(InGUIRECMode || isBG1OrEE(svc) ? ModalShadow.Gray : ModalShadow.None);
 	return window;
 }

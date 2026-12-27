@@ -7,11 +7,8 @@ import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { labelCase } from "../src/core/GUI/Label.js";
 import { setVideoDriver, Video, VideoDriver } from "../src/core/Video/Video.js";
-import {
-	PORTRAIT_BORDER,
-	PORTRAIT_OPENINGS,
-	setPortrait,
-} from "../src/GUIScripts/PortraitFrames.js";
+import { PORTRAIT_BORDER, setPortrait } from "../src/GUIScripts/PortraitFrames.js";
+import { bg2ee } from "../src/games/bg2ee.js";
 
 const picture = (w, h, name) => ({ name, Frame: new Region(0, 0, w, h) });
 const button = () => ({
@@ -57,7 +54,7 @@ test("each frame gets the size of portrait that suits it, one pixel short of its
 		const { x, y, w, h } = b.frame;
 		const line = PORTRAIT_BORDER;
 		assert.equal(line, 1);
-		assert.deepEqual([x - line, y - line, w + 2 * line, h + 2 * line], PORTRAIT_OPENINGS[frame]);
+		assert.deepEqual([x - line, y - line, w + 2 * line, h + 2 * line], bg2ee.portraits[frame]);
 		return asked[0] ?? b.picture;
 	};
 	assert.deepEqual(shown("creation", "HALFELFM"), ["HALFELFL", 220, 332], "the stored name is …M");

@@ -23,7 +23,8 @@ import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { EventType, GEM_KEY } from "../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
-import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
+import { WindowAction, WindowFlags } from "../core/GUI/Window.js";
+import { textRef } from "../games/index.js";
 import {
 	refreshKeymapHotKeys,
 	setSprites,
@@ -148,11 +149,11 @@ export function openKeyOptions(svc) {
 	viewSetBackground(window, "GKEYMAP", svc.gs);
 	for (const control of [...window.controls])
 		if (!KEEP.has(control.controlId)) deleteControl(window, control, "GUIOPT");
-	window.getControl(TITLE)?.setText(svc.getString(77522));
+	window.getControl(TITLE)?.setText(svc.getString(textRef(svc, 77522)));
 	const help = window.getControl(HELP);
 	help?.setFrame(new Region(115, 524, 612, 88)); // GKEYMAP's box is lower than the borrowed page's
 	window.getControl(16)?.setFrame(new Region(734, 524, 16, 88));
-	const hint = svc.getString(80749).trim();
+	const hint = svc.getString(textRef(svc, 80749)).trim();
 	const say = (text) => help?.setText(text);
 	say(hint);
 
@@ -196,7 +197,7 @@ export function openKeyOptions(svc) {
 		}
 		codes.set(row, code);
 		changed.set(row, code);
-		say(former ? `${label(former)} ${svc.getString(80751).trim()}` : hint);
+		say(former ? `${label(former)} ${svc.getString(textRef(svc, 80751)).trim()}` : hint);
 	};
 	const listen = (index) => {
 		const row = rowName(index);
@@ -207,7 +208,7 @@ export function openKeyOptions(svc) {
 		showRows(); // an earlier row may still be waiting
 		rows[index].key.setText("...");
 		rows[index].gem.setState(ButtonState.SELECTED); // lit until the key comes
-		say(`${label(row)}: ${svc.getString(80750).trim()}`);
+		say(`${label(row)}: ${svc.getString(textRef(svc, 80750)).trim()}`);
 		events.keyCapture = (event) => {
 			if (event.type !== EventType.KeyDown) return true;
 			const code = event.keycode;

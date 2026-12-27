@@ -19,6 +19,7 @@ import { RESOURCE_DIRECTORY } from "../core/Interface.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
+import { hasBG2Pages, textRef } from "../games/index.js";
 import {
 	GTV,
 	getPlayerStat,
@@ -199,7 +200,7 @@ function openBiographyEditWindow(actor, services) {
 		return;
 	}
 	if (iwd) deleteControl(window, 3);
-	else if (isBG2OrEE(services)) deleteControl(window, 6);
+	else if (hasBG2Pages(services)) deleteControl(window, 6);
 	const area = replaceSubview(window, 4, (id, frame) => {
 		const font = services.getFont?.("NORMAL") ?? window.getControl(id)?.font ?? null;
 		return createView(id, ViewType.TEXTAREA, frame, services, { font });
@@ -412,7 +413,7 @@ export const SND_SPEECH = 4;
 
 /** GemRB.PlaySound (GUIScript.cpp:3738–3778) — the five arguments, always all
  * five. The port's facade is `playSound(ref, channel = null, x = 0, y = 0,
- * flags = 0)` (boot.js:6304), so a call site that stops after the channel
+ * flags = 0)` (boot.js:6311), so a call site that stops after the channel
  * silently passes `flags = 0`; upstream's binding tests
  * `pyref == Py_None && (flags & GEM_SND_SPEECH)` (:3773) before
  * `StopSpeech()`, which is the entire point of the 4 the two callers pass.
@@ -452,7 +453,7 @@ export function openSoundWindow(svc) {
 	const idx = index < 0 ? 0 : index + Number(defaultAdded);
 	voiceList.bindDictVariable("Selected", idx);
 
-	window.getControl(8)?.setText(svc.getString(11315));
+	window.getControl(8)?.setText(svc.getString(textRef(svc, 11315)));
 	const done = bindButton(window, 10, svc.getString(11973), () => {
 		const charSound = overrideDefaultVoiceSet(svc, pc.getStat(IE.IE_SEX), voiceList.queryText());
 		pc.setSoundFolder(charSound);
@@ -652,7 +653,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 	const getString = (ref) => svc.getString?.(ref) ?? "";
 	// "everyone but bg1 has it somewhere" (:601–609)
 	const strNone = isBG2OrEE(svc)
-		? getString(61560)
+		? getString(textRef(svc, 61560))
 		: isBG1(svc)
 			? -1 // GUIRECCommon.py:605 — str_None = -1 (the fake -1 string)
 			: isPST(svc)

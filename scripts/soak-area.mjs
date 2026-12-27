@@ -47,7 +47,7 @@ const checkInvariants = (map, area, tick) => {
 		// appeared: script-created actors join mid-soak (r2300).
 		if (!firstSeen.has(a)) firstSeen.set(a, tick);
 		const age = tick - firstSeen.get(a);
-		if (age > 10 && !dead && a.BaseStats[IE.IE_HITPOINTS] > a.Modified[IE.IE_MAXHITPOINTS])
+		if (age > 10 && !dead && (a.BaseStats[IE.IE_HITPOINTS] | 0) > a.Modified[IE.IE_MAXHITPOINTS])
 			note(
 				"INVARIANT",
 				area,

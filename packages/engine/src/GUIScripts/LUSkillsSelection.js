@@ -15,15 +15,11 @@ import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getGuiDictionary, registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
+import { corrects, gameProfile } from "../games/index.js";
 import { getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import {
-	addScrollbarProxy,
-	alignPointRows,
-	CHARGEN_BAR_MIDDLE,
-	LEVELUP_BAR_MIDDLE,
-} from "./CommonWindow.js";
-import { isAnyEE, isBG2, isBG2EE, isIWD2, isPST } from "./GameCheck.js";
+import { addScrollbarProxy, alignPointRows } from "./CommonWindow.js";
+import { isAnyEE, isBG2, isIWD2, isPST } from "./GameCheck.js";
 import { createView, ViewType } from "./GUIClasses.js";
 import {
 	getClassRowName,
@@ -273,7 +269,7 @@ export function setupSkillsWindow(
 		offsets.scrollbar.bindDictVariable("SkillsTopIndex", 0, [0, 0]); // :149–150
 	}
 
-	if (isBG2EE(services)) {
+	if (corrects(services, "POINTROWS-1")) {
 		const rows = Array.from({ length: offsets.num }, (_, i) => {
 			const [plus, minus] = offsets.pairs?.[i] ?? [
 				offsets.button1 + i * 2,
@@ -289,8 +285,8 @@ export function setupSkillsWindow(
 			sum: 0x10000000 + offsets.sum,
 			barMiddle:
 				{
-					[LUSKILLS_TYPE_LEVELUP]: LEVELUP_BAR_MIDDLE,
-					[LUSKILLS_TYPE_CHARGEN]: CHARGEN_BAR_MIDDLE,
+					[LUSKILLS_TYPE_LEVELUP]: gameProfile(services).barMiddles?.levelUp,
+					[LUSKILLS_TYPE_CHARGEN]: gameProfile(services).barMiddles?.creation,
 				}[skilltype] ?? null,
 		});
 	}

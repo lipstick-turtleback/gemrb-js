@@ -224,6 +224,19 @@ test("Start: unmatched loop leaves plNext unset; sequential wraps (:141–158)",
 	assert.equal(imp2.plNext, 0, "single-entry wrap (:154–155)");
 });
 
+test("a playlist finds its loop in any case, and repeats a piece whose loop is missing (MUSLOOP-1)", () => {
+	const play = (text) => {
+		const { importer, played } = importerStub({ openPlaylist: () => playlistText(text) });
+		importer.openPlaylist("PL.mus");
+		importer.start();
+		for (let i = 0; i < 3; i++) importer.playNext();
+		return played;
+	};
+	const chants = play("chants\n1\nA chants a"); // as BG1:EE has it
+	assert.deepEqual(chants, Array(4).fill("chants/chantsA"));
+	assert.deepEqual(play("PL\n2\nA PL Z\nB"), Array(4).fill("PL/PLA"));
+});
+
 test("PlayNext: sequential advance, end→-1, then the pending playlist restart (:204–235)", () => {
 	const { importer, played } = importerStub({
 		openPlaylist: (name) =>

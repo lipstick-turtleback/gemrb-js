@@ -28,6 +28,7 @@ import {
 	setSprites,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
+import { placePage } from "./ChuMeasures.js";
 import { displayAC, getActorClassTitle, getPlayerName } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 import {
@@ -73,6 +74,7 @@ export function setSlotSprites(svc, button) {
  * — verified, unit-tested (r1893-guiinv-refresh.test.js, r1653-wave10-guis2.test.js).
  */
 export function initInventoryWindow(window, svc) {
+	placePage(window, svc, "inventory");
 	// GUIINV.py:27 — the inventory window's scripting alias.
 	viewAddAlias(window, "WIN_INV", 0, true);
 	addInventoryStatsPicture(window, svc); // port addition (RECBOX-1)

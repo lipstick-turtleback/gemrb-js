@@ -89,7 +89,7 @@ return to its original position (`Movable.cpp:174–309`).
 
 Speed uses the inverse movement rate or the avatar's INI scales.
 
-**The rate of BG2:EE's creatures** is `move_scale` in the INI file of their animation (IESDP, `ini_anim`). Port deviation
+**The rate of the creatures of BG1:EE and BG2:EE** is `move_scale` in the INI file of their animation (IESDP, `ini_anim`). Port deviation
 (rule 25; WALKRATE-1, as IWE-8 for Icewind Dale): `createAnimationRateLookup` in `boot.js`. Upstream takes
 `moverate.2da`, which is the `extspeed.2da` that the game used before it had those files, and for all others the number of pictures in their
 walk (`Actor.cpp:409–429`). So people walked at 10 where the game says 9, spiders at 8 and not 5, jellies at 13 and not 2, and a bat at 40
@@ -442,7 +442,7 @@ arc of `radius = 36 / 2` — "36 diameter is copied from make_formation.py" — 
 `maxStep = 4` times before leaving the rest to the pathfinder (`:137–229`, constants at
 `:145,172`); a slot past `FORMATIONSIZE` extends the last table point into a line
 (`:155–167`). The port keeps the split: `getFormation` (`GameControl.js:222`) owns the law and
-`boot.js` injects the loaded table (`boot.js:4849–4852`), and `setFormation` accepts only 0–4,
+`boot.js` injects the loaded table (`boot.js:4856–4859`), and `setFormation` accepts only 0–4,
 seeding `[0, 1, 2, 3, 4]` for a game with no saved presets (`:9189–9195`). The three properties
 above — ten pairs, the `j*2` column pair, the row clamp and the all-zero fallback — are pinned
 by `movement-and-pathfinding.formation.test.js` with a synthetic table whose cells are

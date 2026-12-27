@@ -9,9 +9,10 @@ import { ColorRed } from "@gemrb-js/formats/core/RGBAColor.js";
 import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
+import { corrects, textRef } from "../games/index.js";
 import { setKeymapHotKey, setSprites, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton, makeDialRefresher } from "./Clock.js";
-import { isBG2EE, isIWD2, isPST } from "./GameCheck.js";
+import { isIWD2, isPST } from "./GameCheck.js";
 import { cantUseSpellbookWindow, selectAllOnPress } from "./GUICommon.js";
 import { closeTopWindow } from "./GUICommonWindows.js";
 import { toggleHelpWindow } from "./GUIHELP.js";
@@ -421,7 +422,7 @@ export function setupMenuWindowControls(win, svc, gears = false) {
 		rest.setAction(ControlAction.Click, () => restPress(svc));
 	}
 
-	if (isBG2EE(svc)) bindEnhancedButtons(win, svc);
+	if (corrects(svc, "LEFTPANEL-1")) bindEnhancedButtons(win, svc);
 
 	updateMenuWindowControls(svc);
 	return win;
@@ -435,7 +436,7 @@ export function setupMenuWindowControls(win, svc, gears = false) {
 function bindEnhancedButtons(win, svc) {
 	const quickSave = win.getControl(12);
 	if (quickSave) {
-		setViewTooltip(svc.gs, quickSave, 74261); // "Quick Save"
+		setViewTooltip(svc.gs, quickSave, textRef(svc, 74261)); // "Quick Save"
 		quickSave.setAction(ControlAction.Click, () => {
 			closeTopWindow(svc); // as Rest does: the save's picture shows the game
 			svc.gs.runKeymapFunction?.("GUISAVE", "QuickSavePressed", quickSave);
@@ -443,7 +444,7 @@ function bindEnhancedButtons(win, svc) {
 	}
 	const help = win.getControl(13);
 	if (help) {
-		setViewTooltip(svc.gs, help, 74270); // "Help"
+		setViewTooltip(svc.gs, help, textRef(svc, 74270)); // "Help"
 		help.setAction(ControlAction.Click, () => toggleHelpWindow(svc, help));
 	}
 }

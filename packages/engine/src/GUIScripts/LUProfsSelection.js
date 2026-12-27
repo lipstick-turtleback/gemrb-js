@@ -11,20 +11,16 @@ import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
+import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getGuiDictionary, getWindow } from "../core/GUI/GUIScriptInterface.js";
 import { profsPointsForGeneration, profsPointsFromLevels, profsRowValue } from "../core/LevelUp.js";
+import { corrects, gameProfile, textRef } from "../games/index.js";
 import { applyNamedEffect, setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
-import {
-	addScrollbarProxy,
-	alignPointRows,
-	CHARGEN_BAR_MIDDLE,
-	LEVELUP_BAR_MIDDLE,
-} from "./CommonWindow.js";
-import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD1, usesBG2GUI } from "./GameCheck.js";
+import { addScrollbarProxy, alignPointRows } from "./CommonWindow.js";
+import { isAnyEE, isBG1, isBG2, isIWD1, usesBG2GUI } from "./GameCheck.js";
 import {
 	getClassRowName,
 	getKitIndex,
@@ -319,11 +315,11 @@ export function setupProfsWindow(
 	// BG2:EE end in <DOTS1>…<DOTS5>, one line per rank. GemRB sets none of them, so the lines
 	// were blank; the texts lie together at 32116–32120, "Proficient (1 slot)" to "Grand
 	// Master (5 slots)", and agree with the shipped wspecial.2da.
-	if (isBG2EE(svc)) {
+	if (corrects(svc, "DOTS-1")) {
 		for (let slots = 1; slots <= 5; slots++)
-			svc.SetToken?.(`DOTS${slots}`, getString(FIRST_RANK_TEXT + slots - 1));
+			svc.SetToken?.(`DOTS${slots}`, getString(textRef(svc, FIRST_RANK_TEXT + slots - 1)));
 	}
-	if (isBG2EE(svc)) {
+	if (corrects(svc, "POINTROWS-1")) {
 		const rows = Array.from({ length: offsets.num }, (_, i) => {
 			const { plus, label, star } = rowControls(offsets, i);
 			const others = [0, 1, 2, 3, 4].map((j) => star + j);
@@ -332,16 +328,19 @@ export function setupProfsWindow(
 		alignPointRows(window, rows, {
 			title: 0x10000000 + TITLES[proftype],
 			sum: 0x10000000 + offsets.sum,
+			scrollbar: offsets.scrollbar,
+			shift: proftype === LUPROFS_TYPE_LEVELUP ? gameProfile(svc).levelUpShift : 0,
 			barMiddle:
-				{ [LUPROFS_TYPE_LEVELUP]: LEVELUP_BAR_MIDDLE, [LUPROFS_TYPE_CHARGEN]: CHARGEN_BAR_MIDDLE }[
-					proftype
-				] ?? null,
+				{
+					[LUPROFS_TYPE_LEVELUP]: gameProfile(svc).barMiddles?.levelUp,
+					[LUPROFS_TYPE_CHARGEN]: gameProfile(svc).barMiddles?.creation,
+				}[proftype] ?? null,
 		});
 	}
 	// Every chargen and dual-class arm opens with 9588 (LUProfsSelection.py:125–161); the port
 	// gave it to the classic dual-class pages only, so BG2's had an empty text box (DUALHINT-1).
 	if (proftype === LUPROFS_TYPE_CHARGEN || proftype === LUPROFS_TYPE_DUALCLASS) {
-		window.getControl(offsets.textarea)?.setText(getString(9588));
+		window.getControl(offsets.textarea)?.setText(getString(textRef(svc, 9588)));
 	}
 	// LUProfsSelection.py:176–188,228–241 — a pending class switch
 	// supplies classid. Once switched, use the active class for rate and caps.

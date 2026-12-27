@@ -434,6 +434,8 @@ export class ProjectileExtension {
 		this.ExplProjIdx = 0;
 		this.VVCRes = "";
 		this.ConeWidth = 0;
+		this.RayCount = 0; // port addition (PRORAYS-1), see shootRays
+		this.RayTurn = 0;
 		this.APFlags = 0;
 		this.Spread = "";
 		this.Secondary = "";
@@ -447,6 +449,11 @@ export class ProjectileExtension {
 		this.wall = null;
 	}
 }
+
+/** A foot is 16 pixels wide and 12 deep. */
+const GROUND_DEPTH = 0.75;
+/** More than any file has (four); the field could ask for 65535. */
+const MAX_RAYS = 360;
 
 /** Farther than the largest ground circle reaches (PersonalDistance, Core.cpp:45–56). */
 const LINE_REACH = 128;
@@ -1607,12 +1614,17 @@ export class Projectile {
 			this.lineTarget();
 		}
 		// All area effects are created by secondary projectiles (Projectile.cpp:1757).
-		this.secondaryTarget();
+		if (this.Extension.RayCount) this.shootRays();
+		else this.secondaryTarget();
 		if (this.Shake) {
 			this.services.setScreenShake?.({ x: this.Shake, y: this.Shake }, this.Shake);
 			this.Shake = 0;
 		}
-		if (this.Extension.AFlags & PAF.SECONDARY && this.Extension.FragProjIdx) {
+		if (
+			this.Extension.AFlags & PAF.SECONDARY &&
+			this.Extension.FragProjIdx &&
+			!this.Extension.RayCount
+		) {
 			if (this.Extension.APFlags & APF.TILED) this.spawnFragments(this.Extension);
 			else this.spawnFragment(this.Pos);
 		}
@@ -2370,6 +2382,11 @@ export class Projectile {
 				);
 				continue;
 			}
+			// Port addition (rule 21; PRORAYS-1): upstream explodes such a one again and again, more of them each time.
+			if (pro.Extension && pro.type === this.type) {
+				log(LogLevel.ERROR, "Projectile", "{} explodes into itself; stopped", this.projectileName);
+				break;
+			}
 			// copy speed so visuals match the payload for slow projectiles (bg2 cone of cold)
 			pro.Speed = this.Speed;
 			// run special targeting modes on one child only. Upstream's default
@@ -2400,6 +2417,55 @@ export class Projectile {
 		}
 		// on utter failure apply a spell of the same name on the caster (HoW SCHARGE/PRTL_OP/PRTL_CL)
 		if (fail) this.applyDefault();
+	}
+
+	/**
+	 * Port addition (rule 25; PRORAYS-1): an explosion of the Enhanced Editions that sends out rays (IESDP, pro_v1, 0x202)
+	 * instead of one projectile to each creature around. Lightning Bolt of BG1:EE and IWD:EE is one ray, Spiritual Wrath four.
+	 * Upstream has no rays: it gave a bolt to everybody within 3072 pixels.
+	 */
+	shootRays() {
+		const { AFlags, RayCount, RayTurn, ConeWidth, ExplosionRadius, ExplProjIdx } = this.Extension;
+		const owner = this.area?.getScriptableByGlobalID?.(this.Caster);
+		const aim = AFlags & PAF.CONE ? this.Destination : this.Pos;
+		const start = AFlags & PAF.CONE ? this.Origin : this.Pos;
+		// The ground is drawn at three quarters of its depth, so angles and lengths are taken before that.
+		const [dx, dy] = [aim.x - this.Origin.x, (aim.y - this.Origin.y) / GROUND_DEPTH];
+		const facing = dx || dy ? Math.atan2(dy, dx) : (this.Orientation * Math.PI) / 8 + Math.PI / 2;
+		for (let i = 0; i < Math.min(RayCount, MAX_RAYS); i++) {
+			const pro = this.services.getProjectileByIndex?.(ExplProjIdx);
+			if (!pro || pro.type === this.type) {
+				const reason = pro ? "is itself, and would never end" : "does not exist";
+				log(
+					LogLevel.ERROR,
+					"Projectile",
+					"{}: ray {} {}",
+					this.projectileName,
+					ExplProjIdx,
+					reason,
+				);
+				return;
+			}
+			// the first goes straight on, the others to both sides of it in turn
+			const side = Math.ceil(i / 2) * (i % 2 ? 1 : -1);
+			const angle = facing + ((RayTurn + side * ConeWidth) * Math.PI) / 180;
+			pro.Speed = this.Speed;
+			const projQueue = new EffectQueue(this.services);
+			this.processEffects(projQueue, owner, null, i === 0);
+			pro.setEffectsCopy(projQueue, start);
+			if (this.successSpell) pro.successSpell = this.successSpell;
+			pro.setCaster(this.Caster, this.Level);
+			pro.moveTo(this.area, start);
+			pro.Pos = new Point(start.x, start.y); // from here, not from the hand of the caster
+			pro.setupZPos();
+			pro.setTarget(
+				new Point(
+					Math.trunc(start.x + ExplosionRadius * Math.cos(angle)),
+					Math.trunc(start.y + ExplosionRadius * Math.sin(angle) * GROUND_DEPTH),
+				),
+			);
+			this.area?.addProjectile?.(pro);
+		}
 	}
 
 	/** SetEffectsCopy (Projectile.cpp:1011–1015) — deep copy, then re-source every effect.

@@ -29,9 +29,10 @@ import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
+import { corrects, textRef } from "../games/index.js";
 import { setCreatureStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isBG2, isBG2Demo, isBG2EE } from "./GameCheck.js";
+import { isBG2, isBG2Demo } from "./GameCheck.js";
 import { getActorClassTitle, getClassRowName, getKitRowName, getRaceRowName } from "./GUICommon.js";
 import { RES } from "./ieRestype.js";
 import { setPortrait } from "./PortraitFrames.js";
@@ -74,7 +75,7 @@ export function positionCharGenWin(
  */
 export function positionStepWin(window, svc, classicOffset = 0, overview = undefined) {
 	if (isBG2(svc)) positionCharGenWin(window, overview, classicOffset);
-	else if (isBG2EE(svc)) positionCharGenWin(window, overview);
+	else if (corrects(svc, "CGPOS-1")) positionCharGenWin(window, overview);
 }
 
 /**
@@ -199,7 +200,7 @@ export function displayOverview(step, svc) {
 		if (step === 1) {
 			cancelButton.setText(svc.getString(13727)); // Cancel
 		} else {
-			cancelButton.setText(svc.getString(8159)); // Start over
+			cancelButton.setText(svc.getString(textRef(svc, 8159))); // Start over
 			cancelButton.setDisabled(false);
 		}
 		cancelButton.setState(ButtonState.UNPRESSED);

@@ -63,5 +63,5 @@ campaign (`OHB_501` to `OHB_505`), with `OHB_POSTGAME` set by hand. How well the
 - `OHB_POSTGAME`, which opens the five later fights, is only read by the shipped scripts and dialogues.
   Nothing in them sets it, so the original engine probably does. Here a finished campaign returns to
   the main menu and the five fights cannot be reached.
-- `EquipWeapon()` is in no action table of BG2:EE, so the original ignores it too. The script
+- The script
   `OHBMENAG` is named by the data but not shipped.

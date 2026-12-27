@@ -29,6 +29,11 @@ reputation initialization. `GUIScripts/bg2/CharGenCommon.py:27–120`,
 `GUIScripts/bg2/GUICG3.py:23–39,71–79`, `GUIScripts/BGCommon.py:11–27`,
 `GUIScripts/bg2/CharGenEnd.py:18–48`.
 
+The last step runs the script action `EquipWeapon()` (`bg2/CharGenEnd.py:136`), so that a new hero holds the starting weapon. No action table of the
+Enhanced Editions names it. Port deviation (rule 25; BGEE-EQUIP-1): it is number 499 of `gemact.ids` in BG1:EE, BG2:EE and IWD:EE
+(`withEquipWeapon` in `data/unhardcoded/rows.js`). It takes effect when the game first runs, after the text of the chapter. BG1:EE has saved
+itself by then, so there the first weapon button is pointed at the new weapon as soon as it is created (`SetupQuickItemSlot`); upstream leaves it on the fist.
+
 The shared overview uses `GUICG:0`. Steps one through eight enable and
 focus the corresponding choice button, and step nine enables Accept and
 Biography. Step six opens `GUICG15` while retaining the overview underneath.

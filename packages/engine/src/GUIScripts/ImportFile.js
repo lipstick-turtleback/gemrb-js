@@ -6,8 +6,10 @@ import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { RESOURCE_DIRECTORY } from "../core/Interface.js";
+import { corrects, textRef } from "../games/index.js";
 import { getPlayerPortrait, textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin } from "./CharGenCommon.js";
+import { deleteControl } from "./GUIClasses.js";
 
 /** Common controls in the two authored import scripts (ImportFile.py:13–38, ImportGame.py:12–36). */
 export function loadImportWindow(svc, owner, helpRef) {
@@ -26,8 +28,10 @@ export function loadImportWindow(svc, owner, helpRef) {
 		window.close();
 		return null;
 	}
+	// Port deviation (rule 25; IMPORT-SPARE-1): BG1:EE's file has a third button that nothing uses or names.
+	if (corrects(svc, "IMPORT-SPARE-1")) deleteControl(window, 6, owner);
 	help.setText(svc.getString(helpRef));
-	done.setText(svc.getString(2610));
+	done.setText(svc.getString(textRef(svc, 2610)));
 	done.setDisabled(true);
 	done.setHotKey(GEM_KEY.RETURN);
 	back.setText(svc.getString(15416));

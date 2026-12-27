@@ -15,6 +15,7 @@ import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { RESOURCE_DIRECTORY } from "../core/Interface.js";
+import { textRef } from "../games/index.js";
 import { textAreaListResources } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, slotActor } from "./CharGenCommon.js";
 import { addDefaultVoiceSet, overrideDefaultVoiceSet } from "./GUICommon.js";
@@ -69,7 +70,7 @@ export function onLoad(svc) {
 		nextSound();
 	});
 	playButton?.setText(svc.getString(17318));
-	charSoundWindow.getControl(50)?.setText(svc.getString(11315));
+	charSoundWindow.getControl(50)?.setText(svc.getString(textRef(svc, 11315)));
 
 	const backButton = charSoundWindow.getControl(10);
 	backButton?.setText(svc.getString(15416));

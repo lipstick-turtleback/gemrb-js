@@ -9,6 +9,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextArea, TextAreaFlags } from "../core/GUI/TextArea.js";
+import { textRef } from "../games/index.js";
 import { getCharGenWindow, positionCharGenWin } from "./CharGenCommon.js";
 import { deleteControl, replaceSubview } from "./GUIClasses.js";
 
@@ -50,7 +51,7 @@ export function onLoad(svc) {
 	viewAddAlias(area, "BIO");
 	area.setFlags(TextAreaFlags.Editable, BitOp.OR);
 	area.setColor(new Color(215, 215, 215, 255), COLOR_TYPE.NORMAL); // GUIDefines.py:71
-	area.setText(svc.GetToken("BIO") || svc.getString(15882));
+	area.setText(svc.GetToken("BIO") || svc.getString(textRef(svc, 15882)));
 	const backToReview = () => {
 		window.close();
 		svc.setNextScript("CharGen9");
@@ -60,7 +61,7 @@ export function onLoad(svc) {
 		svc.SetToken("BIO", area.queryText()); // GUICG23.py:52–62
 		backToReview();
 	});
-	clear.setText(svc.getString(34881));
+	clear.setText(svc.getString(textRef(svc, 34881)));
 	clear.setAction(ControlAction.Click, () => {
 		area.clearText(); // GUICG23.py:47–50
 		area.setFocus();

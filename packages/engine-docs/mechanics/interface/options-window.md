@@ -140,7 +140,7 @@ pressing its name tells what it is and why it is not used (owner request; `optUn
 A control is drawn gray by `View.greyWhenDisabled`; upstream has only a switch for all controls of a game
 (`GREY_DISABLED_CONTROLS`, `Button.cpp:112–118`), which BG2 leaves off.
 
-**Rows and columns (OPTROWS-1).** The file sets some rows and columns of these pages a few pixels apart. `placeControls` puts them on one
+**Rows and columns (OPTROWS-1).** The file sets some rows and columns of these pages a few pixels apart. `placePage` puts them on one
 line: the two groups of Character Sounds, which also move to the middle of the box; the right column of Auto-Pause; the sliders
 of Gameplay and Feedback. The version text of the menu stands above the ring, not on the picture.
 

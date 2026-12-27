@@ -613,7 +613,7 @@ An off-hand weapon uses the `OIN` suffix. Smaller helmet models substitute
 equipment. Flinds and ogres retain their colours without equipment.
 (`GUIScripts/bg2/GUIINV.py:140–158`, `GUIScripts/PaperDoll.py:117–141,338–368`.)
 
-Port deviation (rule 25; DOLLART-1): `correctDolls` in `data/unhardcoded/bg2ee-creatures.js` gives every race, sex, class and armor of BG2:EE its own figure,
+Port deviation (rule 25; DOLLART-1): `correctDolls` in `data/unhardcoded/ee-creatures.js` gives every race, sex, class and armor of BG1:EE and BG2:EE its own figure,
 such as `CGFW2INV`, as the animation INI files name them (`resref_paperdoll`; IESDP, `ini_anim`). Upstream's table shows women among the dwarves as men,
 gnomes as halflings, mages of both as thieves, and thieves in chain or plate as fighters. The smallest equipment, `WPH…INV`, exists for 31 of about 63 kinds;
 for the others, such as short bows and bastard swords, the size `S` is drawn where upstream shows nothing.

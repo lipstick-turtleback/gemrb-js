@@ -59,7 +59,10 @@ test("char19-F1/F5: the record sheet's colour and base-to-hit laws", () => {
 	assert.match(src, /setFlags\(LabelFlags\.UseColor, BitOp\.OR\)/);
 	assert.match(src, /label\.ControlType === ControlType\.LABEL/);
 	// GUIREC.py:425–426 — unconditional on BG2/EE, no `getString(61932)` gate.
-	assert.match(src, /if \(isBG2OrEE\(svc\)\) \{\n\t\tstats\.push\(\[61932/);
+	assert.match(
+		src,
+		/if \(isBG2OrEE\(svc\) \|\| corrects\(svc, "RECORDROWS-1"\)\) \{\n\t\tstats\.push\(\[textRef\(svc, 61932\)/,
+	);
 	assert.equal(/separateBase/.test(src), false, "the string-presence branch is gone");
 	// char19-F4: the three "new in bg2" skill rows are gated on BG2/EE or IWD1 only.
 	assert.equal(/isBG2OrEE\(svc\) \|\| isIWD1\(svc\) \|\| splitEE/.test(src), false);

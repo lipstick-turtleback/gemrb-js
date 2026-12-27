@@ -24,7 +24,8 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
   that held the sim, old web UI and e2e was deleted after `26dbfabf`); see [`core-absorption-audit.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/core-absorption-audit.md).
 - **BG2:EE only, until it is right.** (owner directive, 2026-12-23) BG1:EE, IWD:EE, IWD2
   and PST:EE are deferred until BG2:EE is complete and polished: no round is spent on
-  them, and what is ported for them stays working. The stock BG2:EE game files with
+  them, and what is ported for them stays working. Since 2026-12-27 the windows of BG1:EE are worked on too (owner request); what is special to one
+  game goes in its [profile](packages/engine-docs/mechanics/runtime/per-game-corrections.md), never in shared code. The stock BG2:EE game files with
   their normal **CHU UI and UI scripts** are the parity target for all UI/UX,
   cursor, CHU, window-layout and button-behaviour checks; classic BG2 and the
   demo are compatibility references. The engine stays generic (rule 15).

@@ -12,11 +12,13 @@
 import { UNHARDCODED_BG2EE } from "./bg2ee.js";
 import { UNHARDCODED_IWD } from "./iwd.js";
 import { UNHARDCODED_IWDEE_PATCH } from "./iwdee-patch.js";
+import { withEquipWeapon } from "./rows.js";
 
 export const UNHARDCODED_IWDEE = Object.freeze({
 	...UNHARDCODED_IWD,
 	...UNHARDCODED_BG2EE,
 	...UNHARDCODED_IWDEE_PATCH,
+	"gemact.ids": withEquipWeapon(UNHARDCODED_BG2EE["gemact.ids"]),
 	// r2279 IRT-1: random treasure stays IWD's. GemRB's iwd and how profiles read
 	// `RND RNDTRES` (unhardcoded/iwd/randitem.2da), the table IWD:EE's areas and
 	// creatures are keyed to (RNDTRE01–89). bg2ee's file points at IWD:EE's

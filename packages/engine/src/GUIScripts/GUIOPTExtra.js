@@ -42,7 +42,9 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
+import { hasBG2Pages } from "../games/index.js";
 import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
+import { placePage } from "./ChuMeasures.js";
 import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import {
 	createButton,
@@ -55,8 +57,6 @@ import {
 	greyOut,
 	optBuddyLabel,
 	optCheckbox,
-	PAUSE_PLACES,
-	placeControls,
 	showOptionsDialog,
 	UNUSED_COLOR,
 } from "./GUIOPTControls.js";
@@ -216,7 +216,7 @@ export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle =
 		}
 		extraOpts.setFlags(ButtonFlags.CAPS, BitOp.OR);
 		extraOpts.setText("GemRB options"); // OPTBTN-1: upstream has three spaces
-	} else if (isBG2(svc)) {
+	} else if (hasBG2Pages(svc)) {
 		extraOpts.setFlags(ButtonFlags.CAPS, BitOp.OR);
 		extraOpts.setText("GemRB options");
 	}
@@ -264,7 +264,7 @@ export function openGemRBOptionsWindow(svc = {}) {
 		back.setText("Back");
 	}
 	window.getControl(3)?.setText(EXTRA_TEXT);
-	if (isBG2EE(svc)) placeControls(window, [[3, 100, null]]); // in the middle of the ring
+	placePage(window, svc, "extras");
 	window.displayModal(ModalShadow.Gray);
 	return window;
 }
@@ -1024,7 +1024,7 @@ export function openGUIEnhancementsWindow(svc = {}) {
 			bit: ENHANCEMENTS[index].bit,
 		});
 	}
-	if (isBG2EE(svc)) placeControls(window, PAUSE_PLACES);
+	placePage(window, svc, "enhancements");
 
 	// GUIOPTExtra.py:335–340 — the authored labels, then PST sets the button text.
 	const labelIds = [5, 6, 7, 8, 9, 11, 22, 27, 28, 31];
