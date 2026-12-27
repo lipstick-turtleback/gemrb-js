@@ -57,4 +57,4 @@ That draws 1,000 others each time, in a few seconds, into `_output_/examples/gen
 node --run train -- --only generated --minutes 10
 ```
 
-This needs no game either. How good such a network is on real icons only `measure` can tell, and that needs a game. More on it in [the README](../README.md#real-icons-generated-ones-or-both), and as an exercise in [the workshop](history.md#the-workshop).
+This needs no game either. How good such a network is on real icons only `measure` can tell, and that needs a game. More on it in [the README](../README.md#real-icons-generated-ones-or-both), and as an exercise in [the workshop](workshop.md#exercises).
