@@ -44,7 +44,7 @@ In BG2, use **Save** and choose an empty row for a new slot. Selecting an existi
 
 The default quicksave key is **Q**. A game’s `keymap.ini` can change it. Add `?multipleQuickSaves=1` to the launch URL to retain older quicksaves.
 
-Browser saves are stored locally for the installation. Return with the same browser profile and site address, including the port. Clearing site data can remove saves and copied game files. A browser copy of the game is not a backup of your progress.
+Browser saves are stored locally for the installation. Return with the same browser profile and site address, including the port. Clearing site data can remove saves and copied game files. A browser copy of the game is not a backup of your progress. Each game has its own saves and copied files, also when two game folders have the same name.
 
 To keep a separate file, turn on **Settings → Debug tools**, then open **Debug → World → Save file → Export** during play. Use **Load file…** to import an exported ZIP as a slot. Keep the ZIP private. See [save transfer](engine/verification/debug-save-transfer.md) for what it contains and how duplicate slots are handled.
 

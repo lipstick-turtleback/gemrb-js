@@ -27,6 +27,8 @@ export const DEFAULT_IMPORT_EXCLUDE = /^(movies|music)(\/|$)/i;
 /**
  * @typedef {Object} CacheOptions
  * @property {string} namespace identity of the wrapped source (URL base / folder name)
+ * @property {string} [identity] a file that no two games share, `chitin.key`: another source with the same namespace
+ *   but another such file gets a store of its own (CACHENAME-1)
  * @property {() => Promise<FileSystemDirectoryHandle>} [root] OPFS root provider (injectable for tests)
  * @property {() => Promise<{usage?: number, quota?: number}>} [estimate] storage.estimate()
  * @property {number} [maxFileBytes] files larger than this are never cached
@@ -47,7 +49,10 @@ export class CachedFilesystem {
 	 */
 	constructor(inner, options) {
 		this.inner = inner;
-		this.namespace = cacheKey(options.namespace || "default");
+		this.firstNamespace = cacheKey(options.namespace || "default");
+		/** The directory in use; known for certain once it was opened. */
+		this.namespace = this.firstNamespace;
+		this.identity = options.identity ?? null;
 		this.rootProvider = options.root ?? (() => navigator.storage.getDirectory());
 		this.estimate = options.estimate ?? (() => navigator.storage?.estimate?.() ?? {});
 		this.maxFileBytes = options.maxFileBytes ?? DEFAULT_MAX_FILE;
@@ -57,7 +62,7 @@ export class CachedFilesystem {
 		this.inflight = new Map();
 		/** The last copy in the queue. One at a time: a browser gives a server six connections, and the game reads too. */
 		this.lastCopy = Promise.resolve();
-		this.stats = { hits: 0, misses: 0, storedFiles: 0, storedBytes: 0, skipped: 0 };
+		this.stats = { hits: 0, misses: 0, storedFiles: 0, storedBytes: 0, skipped: 0, outdated: 0 };
 		/** @type {Promise<FileSystemDirectoryHandle|null>|null} */
 		this._dir = null;
 	}
@@ -68,6 +73,7 @@ export class CachedFilesystem {
 			try {
 				const root = await this.rootProvider();
 				const top = await root.getDirectoryHandle("grb-cache", { create: true });
+				this.namespace = await this.#ownNamespace(top);
 				return await top.getDirectoryHandle(this.namespace, { create: true });
 			} catch (err) {
 				// private mode / unsupported: behave as a plain pass-through, but say why
@@ -77,6 +83,68 @@ export class CachedFilesystem {
 			}
 		})();
 		return this._dir;
+	}
+
+	/**
+	 * The store of this very game (CACHENAME-1). Folders of two games may have one name, `game` for example. The first
+	 * keeps the plain name, so that no copy made before has to move; another game gets one with the hash of its key file.
+	 */
+	async #ownNamespace(top) {
+		if (!this.identity) return this.firstNamespace;
+		const first = await top.getDirectoryHandle(this.firstNamespace, { create: true });
+		const kept = await first.getFileHandle(cacheKey(this.identity)).catch((err) => {
+			this.log(
+				"debug",
+				`${this.firstNamespace} holds no ${this.identity} yet: ${err?.message ?? err}`,
+			);
+			return null;
+		});
+		if (!kept) return this.firstNamespace;
+		const file = await this.inner.open(this.identity);
+		let bytes;
+		try {
+			bytes = await file.read(0, file.size);
+		} finally {
+			await file.close?.();
+		}
+		const hash = async (data) =>
+			Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", data)), (byte) =>
+				byte.toString(16).padStart(2, "0"),
+			).join("");
+		const own = await hash(bytes);
+		if (own === (await hash(await (await kept.getFile()).arrayBuffer())))
+			return this.firstNamespace;
+		const namespace = `${this.firstNamespace}-${own.slice(0, 16)}`;
+		this.log("message", `${this.firstNamespace} holds another game; the copies go to ${namespace}`);
+		return namespace;
+	}
+
+	/**
+	 * Whether a copy still is what the source has: of the same size and not older. A mod or an update changes the files
+	 * of a game under the same names. Only a prepared source can tell; one that cannot be asked leaves the copy in use.
+	 */
+	#isCurrent(relPosix, copy) {
+		if (!this.syncIndex || !this.inner.openSync) return true;
+		let size;
+		let changed;
+		try {
+			const source = this.inner.openSync(relPosix);
+			size = source.size;
+			source.close?.();
+			changed = this.inner.modificationTimeSync?.(relPosix) ?? 0;
+		} catch (err) {
+			this.log(
+				"debug",
+				`${relPosix}: the source is gone, its copy is used: ${err?.message ?? err}`,
+			);
+			return true;
+		}
+		// A date in the future says nothing, and would have the file copied again at every opening.
+		const later = Number(changed) > copy.lastModified && Number(changed) <= Date.now();
+		if (copy.size === size && !later) return true;
+		this.stats.outdated++;
+		this.log("message", `${relPosix} has changed since it was copied; it is copied again`);
+		return false;
 	}
 
 	/** @param {string} key */
@@ -120,7 +188,8 @@ export class CachedFilesystem {
 	openSync(relPosix) {
 		const key = cacheKey(relPosix);
 		const hit = this.syncIndex?.get(key);
-		if (hit) {
+		if (hit && !this.#isCurrent(relPosix, hit)) this.syncIndex.delete(key);
+		else if (hit) {
 			this.stats.hits++;
 			return new BlobRandomAccessFile(hit, relPosix);
 		}
@@ -191,6 +260,8 @@ export class CachedFilesystem {
 		let bytes = 0;
 		for (const f of files) {
 			const key = cacheKey(f.path);
+			const copy = this.syncIndex.get(key);
+			if (copy && !this.#isCurrent(f.path, copy)) this.syncIndex.delete(key);
 			if (!this.syncIndex.has(key) && f.size <= this.maxFileBytes) {
 				await this.inflight.get(key);
 				if (!this.syncIndex.has(key)) {
@@ -252,7 +323,7 @@ export class CachedFilesystem {
 	async open(relPosix) {
 		const key = cacheKey(relPosix);
 		const hit = await this.#cachedFile(key);
-		if (hit) {
+		if (hit && this.#isCurrent(relPosix, hit)) {
 			this.stats.hits++;
 			return blobFile(hit, relPosix);
 		}
@@ -301,6 +372,7 @@ export class CachedFilesystem {
 			// nothing cached
 		}
 		this._dir = null;
+		this.namespace = this.firstNamespace;
 	}
 
 	/**

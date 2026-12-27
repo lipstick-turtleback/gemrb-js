@@ -64,6 +64,7 @@ export function createGameChooser(openGame) {
 		if (params.get("nocache") === "1" || !navigator.storage?.getDirectory) return files;
 		cache = new CachedFilesystem(files, {
 			namespace,
+			identity: GAME_KEY,
 			log: (level, text, data) => logTo(mainLogger, level, "FileCache", text, data),
 		});
 		window.__grbFileCache = cache; // __grbFileCache.clear() empties it
