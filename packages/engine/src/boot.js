@@ -736,6 +736,7 @@ export function panicFleeCore(target, caster, deps) {
 /** The strings behind <DAYNIGHT> and <DAYNIGHTALL>, per game (TOKEN-DAY-1; read in its dialog.tlk). */
 const DAY_PART_STRREFS = Object.freeze({
 	bg2ee: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
+	bgee: { day: 24572, night: 24573, morning: 24574, afternoon: 24575, evening: 24576 },
 });
 
 export const GUI_SCRIPT_GAME_DIR = Object.freeze({
@@ -1239,6 +1240,8 @@ import {
 	restParty as guiRestParty,
 	runRestScripts as guiRunRestScripts,
 	setCreatureStat as guiSetCreatureStat,
+	setEquippedQuickSlot as guiSetEquippedQuickSlot,
+	setupQuickItemSlot as guiSetupQuickItemSlot,
 	spellCast as guiSpellCast,
 	useItem as guiUseItem,
 	installPythonBindings,
@@ -2539,7 +2542,11 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
  * rate, not the inverse PST walkscale. Only replace the inherited stock table, never a mod's table.
  */
 export function createAnimationRateLookup(gameType, scheduler) {
-	const stock = { iwdee: UNHARDCODED_IWDEE, bg2ee: UNHARDCODED_BG2EE }[gameType];
+	const stock = {
+		iwdee: UNHARDCODED_IWDEE,
+		bg2ee: UNHARDCODED_BG2EE,
+		bgee: UNHARDCODED_BGEE,
+	}[gameType];
 	if (!stock) return null;
 	const table = scheduler.getTextSync("MOVERATE", extToType("2da"));
 	if (table !== stock["moverate.2da"]) return null;
@@ -3744,7 +3751,7 @@ export async function bootEngine({
 		// AddTrail's gamedata->GetVEFObject (Projectile.cpp:652)
 		getVEFObject: (ref, doublehint) => gameData.getVEFObject(ref, doublehint),
 		// (Projectile.cpp:1564's RandomFlip is the RNG global, imported directly by
-		// core/Projectile.js:2250 — it needs no seam here.)
+		// core/Projectile.js:2262 — it needs no seam here.)
 	};
 
 	// --- ProjectileServer (ProjectileServer.cpp ctor) over the cached IDS/PRO ---
@@ -3927,7 +3934,7 @@ export async function bootEngine({
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
 		// CharAnimations.cpp:391–394 — Exists(BAM, IE_BAM_CLASS_ID, true) before a TWENTYTWO
 		// avatar keeps its two-handed weapon type. GameData owns GameData::Exists (:1703) and
-		// is built after this factory (boot.js:3724), so the seam resolves through the same
+		// is built after this factory (boot.js:3731), so the seam resolves through the same
 		// lazy `actorServices.gameData` the getPalette seam above uses. Without it the port's
 		// `!services.exists?.(…)` read `!undefined` and forced `w = 0` for every such avatar
 		// (wave-18 W18-S5-01).
@@ -7218,6 +7225,11 @@ export async function bootEngine({
 				guiCreatePlayer(game, gameData, ref, slot, importChar, version),
 			createItem: (pc, ref, row, count, charge1, charge2) =>
 				guiCreateItem(guiScript, pc, ref, row, count, charge1, charge2),
+			// GemRB.SetupQuickItemSlot (GUIScript.cpp:10899–10919) and
+			// GemRB.SetEquippedQuickSlot (GUIScript.cpp:10939–10984), for the starting weapon of BG1:EE.
+			setupQuickItemSlot: (pc, button, slot) => guiSetupQuickItemSlot(guiScript, pc, button, slot),
+			setEquippedQuickSlot: (pc, slot, ability = -1) =>
+				guiSetEquippedQuickSlot(guiScript, pc, slot, ability),
 			// The rest of GUIScripts/Console.py's shorthands (W10-GUISC-2): upstream each
 			// one is a GemRB.* binding, so the seams are the bindings themselves.
 			// GemRB.ConsoleWindowLog (GUIScript.cpp:7979–7988) → SetConsoleWindowLogLevel
@@ -9056,7 +9068,7 @@ export async function bootEngine({
 	const tooltipBackRef = gameIni.getKeyAsString("resources", "TooltipBack");
 	// Interface.cpp:1532 — `if (!tooltipBG.IsEmpty() && !config.UseAsLibrary)`: a library host builds
 	// no tooltip art at all (TT30-5, r2122). Latent (no shipped caller sets the flag), but it is the
-	// same rule the Start script and the fog renderer already follow (`boot.js:2873`, `boot.js:3082`).
+	// same rule the Start script and the fog renderer already follow (`boot.js:2880`, `boot.js:3089`).
 	if (tooltipBackRef && !config.UseAsLibrary) {
 		const anim = cache.peekBamFactory(tooltipBackRef);
 		if (anim) {

@@ -58,10 +58,11 @@ resource scheduler and passes the text as overrides, with `resdata.ini` or
 **Corrected step counts (STEPCOUNT-1).** The last column of `walksnd.2da` is the number of step sounds: the name itself,
 then with `a`, `b` and so on. Upstream gives kobolds and the small familiar four; BG2:EE ships two (`WAL_26`, `WAL_26A`)
 and one (`WAL_PS`). `correctSteps` in
-`bg2ee-creatures.js` corrects both rows, for BG2:EE alone.
+`ee-creatures.js` corrects both rows, for BG2:EE and for BG1:EE, which has the same two sounds for the kobold and none for the familiar.
 
-**Corrected rows (CREATUREART-1).** BG2:EE tells the art of each creature itself, in one INI file per
-animation number (IESDP, `ini_anim`). `data/unhardcoded/bg2ee-creatures.js` holds the rows of upstream's table that
+**Corrected rows (CREATUREART-1).** Since 2026-12-27 they are those of BG1:EE too: upstream's tables of the two games are the same, and
+so are the INI files, but for the planetar. BG2:EE tells the art of each creature itself, in one INI file per
+animation number (IESDP, `ini_anim`). `data/unhardcoded/ee-creatures.js` holds the rows of upstream's table that
 contradict them: devas and planetars (`MSOG`, `MASG`), women among the dwarves (`CDF…`), thieves and bards (`…T1` to
 `…T4`), the numbers above `0x7F3E`, and a few more. `resref`, `resref_armor_base` and `resref_armor_specific` decide the art.
 `new_palette` decides the special palette: ghasts have `MGHL_GA`, where upstream's row names that of the revenants (GHAST-1). The test
@@ -184,7 +185,7 @@ by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10388–10418
 `Actor.cpp:10039–10095`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2180–2189`,
 `CharAnimations.cpp:1853–1863`), and `HEAD_TURN` tosses upstream's coin
-(`services.randomFlip`, supplied at `boot.js:3827`; `:2200–2209`,
+(`services.randomFlip`, supplied at `boot.js:3834`; `:2200–2209`,
 `CharAnimations.cpp:1838–1847`). `HIDE` appends nothing in either tree
 (`:2178–2179`, `CharAnimations.cpp:1850–1851`) — the engine fades the sprite
 during hiding anyway. Pinned by

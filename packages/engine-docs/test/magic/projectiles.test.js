@@ -61,7 +61,9 @@ const BASE = [
 
 /** The area-extension rows, relative to 0x200 (`GetAreaExtension`, PROImporter.cpp:94–144). */
 const EXT = [
-	[0x00, "u32", "aflags"],
+	[0x00, "u16", "aflags"],
+	[0x02, "u16", "rayCount"], // PRORAYS-1
+	[0x26, "u16", "rayTurn"],
 	[0x04, "u16", "triggerRadius"],
 	[0x06, "u16", "explosionRadius"],
 	[0x08, "ref", "soundRes"],

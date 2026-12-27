@@ -95,25 +95,29 @@ HIDE_IN_SHADOWS  24334       24184       135
 DETECT_ILLUSION  24335       24185       136
 SET_TRAPS        24336       24186       137
 `;
-const BGEE_CORRECTION = [
-	`import { UNHARDCODED_BG1 as bg1 } from "./bg1.js";`,
-	`import { UNHARDCODED_BGEE as bgee } from "./bgee.js";`,
-	`import { correctMessages, correctPronouns } from "./bgee-texts.js";`,
-	`import { UNHARDCODED_SHARED as shared } from "./shared.js";`,
-	"",
-	"// Port correction to unhardcoded/bgee/skills.2da:1–10. BG:EE's TLK",
-	"// uses different references for the four split stealth and trap rows.",
-	"// Keep the original table's priority so installed overrides still win.",
-	"export const UNHARDCODED_BGEE = Object.freeze({",
-	"\t...bgee,",
-	`\t"gender.2da": correctPronouns(bgee["gender.2da"]),`,
-	`\t"skills.2da": ${BT}${BGEE_SKILLS_2DA}${BT},`,
-	"\t// BGEE-SPLKN-1: upstream has those of BG2 here, where a new mage knows 40 spells of nine levels.",
-	`\t"splbrdkn.2da": bg1["splbrdkn.2da"],`,
-	`\t"splwizkn.2da": shared["splwizkn.2da"],`,
-	`\t"strings.2da": correctMessages(bgee["strings.2da"]),`,
-	"});",
-].join("\n");
+const BGEE_CORRECTION = `import { UNHARDCODED_BG1 as bg1 } from "./bg1.js";
+import { UNHARDCODED_BGEE as bgee } from "./bgee.js";
+import { correctMessages, correctPronouns } from "./bgee-texts.js";
+import { withEquipWeapon, withoutRows } from "./rows.js";
+import { UNHARDCODED_SHARED as shared } from "./shared.js";
+
+// Port correction to unhardcoded/bgee/skills.2da:1–10. BG:EE's TLK
+// uses different references for the four split stealth and trap rows.
+// Keep the original table's priority so installed overrides still win.
+export const UNHARDCODED_BGEE = Object.freeze({
+	...bgee,
+	...correctArt(bgee),
+	"gender.2da": correctPronouns(bgee["gender.2da"]),
+	"skills.2da": \`${BGEE_SKILLS_2DA}\`,
+	"gemact.ids": withEquipWeapon(bgee["gemact.ids"]),
+	// PRORAYS-1: GemRB's rows call these two its own LIGHTB and LIGHTBNB. The game has another LIGHTB, one that sends out
+	// number 205, so it sent out itself without end. The game's own rows are right: LIGHTGRN and LIGHTNB.
+	"gemprjtl.ids": withoutRows(bgee["gemprjtl.ids"], [205, 206]),
+	// BGEE-SPLKN-1: upstream has those of BG2 here, where a new mage knows 40 spells of nine levels.
+	"splbrdkn.2da": bg1["splbrdkn.2da"],
+	"splwizkn.2da": shared["splwizkn.2da"],
+	"strings.2da": correctMessages(bgee["strings.2da"]),
+});`;
 // Port correction to unhardcoded/shared/defaults.ini:42 (DIFFSTART-2). The options slider counts from
 // 0 (Actor.cpp:1600–1601 adds the 1), so upstream's 3 starts every new game on Hard: enemies do half
 // as much damage again. Core Rules, which the 3 meant, is 2.
@@ -144,18 +148,22 @@ const CORRECTIONS = {
 // iwdee.js is hand-written (r2275) and exports one extra constant, so its re-export line is not
 // the plain shape the loop below emits.
 // CREATUREART-1: rows of bg2ee/avatars.2da that BG2:EE's own files contradict, in a hand-written module.
-const BG2EE_CORRECTION = [
-	`import { UNHARDCODED_BG2EE as bg2ee } from "./bg2ee.js";`,
-	`import { correctCreatures, correctDolls, correctHits, correctSteps } from "./bg2ee-creatures.js";`,
-	"",
-	"export const UNHARDCODED_BG2EE = Object.freeze({",
-	"\t...bg2ee,",
-	`\t"avatars.2da": correctCreatures(bg2ee["avatars.2da"]),`,
-	`\t"pdolls.2da": correctDolls(bg2ee["pdolls.2da"]),`,
-	`\t"shtable.2da": correctHits(bg2ee["shtable.2da"]),`,
-	`\t"walksnd.2da": correctSteps(bg2ee["walksnd.2da"]),`,
-	"});",
-].join("\n");
+const BG2EE_CORRECTION = `import { UNHARDCODED_BG2EE as bg2ee } from "./bg2ee.js";
+import { correctCreatures, correctDolls, correctHits, correctSteps } from "./ee-creatures.js";
+
+// CREATUREART-1, DOLLART-1, HITPUFF-1, STEPCOUNT-1: GemRB's tables are the same for both games, and so are the corrections.
+const correctArt = (tables) => ({
+	"avatars.2da": correctCreatures(tables["avatars.2da"]),
+	"pdolls.2da": correctDolls(tables["pdolls.2da"]),
+	"shtable.2da": correctHits(tables["shtable.2da"]),
+	"walksnd.2da": correctSteps(tables["walksnd.2da"]),
+});
+
+export const UNHARDCODED_BG2EE = Object.freeze({
+	...bg2ee,
+	...correctArt(bg2ee),
+	"gemact.ids": withEquipWeapon(bg2ee["gemact.ids"]),
+});`;
 const IWDEE_EXPORT = `export { IWDEE_GUI_ART_SCALE, UNHARDCODED_IWDEE } from "./iwdee.js";`;
 const PSTEE_EXPORT = `export { PSTEE_GUI_ART_SCALE, PSTEE_OVERRIDE, UNHARDCODED_PSTEE } from "./pstee.js";`;
 

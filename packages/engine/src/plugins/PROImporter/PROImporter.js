@@ -248,7 +248,9 @@ export function parsePro(input, name = "<memory>") {
  * off-by-one consolidation and ConeWidth clamp applied here.
  */
 function readExtension(s, base, u16, u32, u8, ref) {
-	const aflags = u32(base);
+	// Port deviation (rule 25; PRORAYS-1): PROImporter.cpp:98 reads 32 bits of flags. The upper half is a field of its own
+	// in the Enhanced Editions, the number of rays (IESDP, pro_v1, 0x202); no flag of GemRB lies there.
+	const aflags = u16(base);
 	let explProjIdx = u16(base + 0x1a);
 	if (explProjIdx) explProjIdx -= 1; // :114–116 "off by one in the .pro files"
 	let coneWidth = u16(base + 0x24);
@@ -271,6 +273,8 @@ function readExtension(s, base, u16, u32, u8, ref) {
 		explProjIdx,
 		vvcRes: ref(base + 0x1c),
 		coneWidth,
+		rayCount: u16(base + 0x2),
+		rayTurn: u16(base + 0x26), // degrees, clockwise
 		// GemRB extension fields; zero on original BG2 data (:125–131).
 		spread: ref(base + 0x28),
 		secondary: ref(base + 0x30),
@@ -364,6 +368,8 @@ export class PROImporter extends ProjectileMgr {
 		e.ExplProjIdx = x.explProjIdx; // off-by-one consolidated in decode
 		e.VVCRes = x.vvcRes;
 		e.ConeWidth = x.coneWidth; // clamped to 359 in decode
+		e.RayCount = x.rayCount;
+		e.RayTurn = x.rayTurn;
 		e.Spread = x.spread;
 		e.Secondary = x.secondary;
 		e.AreaSound = x.areaSound;

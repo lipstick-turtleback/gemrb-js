@@ -258,58 +258,59 @@ collapsing onto 0 — real BG2:EE data uses both.
 version 10; `GetProjectile`). Base record 0x200 bytes, extension (if
 `AreaExtension == 3`) another block:
 
-| Offset            | Size     | Field                      | Note                                       |
-| ----------------- | -------- | -------------------------- | ------------------------------------------ |
-| 0x00              | 8        | signature                  | `"PRO V1.0"` or reject                     |
-| 0x08              | u16      | `AreaExtension`            | 3 = extension block at 0x200               |
-| 0x0A              | u16      | `Speed`                    | horizontal px per tick (§6)                |
-| 0x0C              | u32      | `SFlags`                   | `PSF_*` (`Projectile.h:55–62`), draw layer |
-| 0x10              | resref   | `FiringSound`              |                                            |
-| 0x18              | resref   | `ArrivalSound`             |                                            |
-| 0x20              | resref   | `travelData.VVC`           |                                            |
-| 0x28              | u32      | `SparkColor`               |                                            |
-| 0x2C              | u32      | `ExtFlags`                 | `PEF_*` (`Projectile.h:65–95`)             |
-| 0x30              | u32      | `StrRef`                   |                                            |
-| 0x34              | u32      | `RGB`                      |                                            |
-| 0x38              | u16      | `ColorSpeed`               |                                            |
-| 0x3A              | u16      | `Shake`                    | screen shake on payload (`:414`)           |
-| 0x3C/0x40         | u16×2    | `IDSValue` `IDSValue2`     |                                            |
-| 0x3E/0x42         | u16×2    | `IDSType` `IDSType2`       |                                            |
-| 0x44              | resref   | `failureSpell`             | applied when `FailedIDS()`                 |
-| 0x4C              | resref   | `successSpell`             | applied alongside effects                  |
-| 0x100             | u32      | `travelData.flags`         | `PTF_*` (`Projectile.h` TravelData)        |
-| 0x104/0x10C       | resref×2 | `BAMRes1` `BAMRes2`        | travel / secondary anim                    |
-| 0x114/0x115       | u8×2     | `Seq1` `Seq2`              |                                            |
-| 0x116/0x118/0x11A | u16×3    | `LightZ` `LightX` `LightY` |                                            |
-| 0x11C             | resref   | `PaletteRes`               |                                            |
-| 0x124             | 7×u8     | `Gradients`                |                                            |
-| 0x12B             | u8       | `SmokeSpeed`               |                                            |
-| 0x12C             | 7×u8     | `SmokeGrad`                |                                            |
-| 0x133             | u8       | `Aim`                      | direction model {1,5,9}                    |
-| 0x134             | u16      | `SmokeAnimID`              |                                            |
-| 0x136+3×8         | resref×3 | `trailBAM`                 |                                            |
-| 0x14E+3×2         | u16×3    | `trailSpeed`               |                                            |
-| 0x200             | u32      | `AFlags`                   | `PAF_*` (`Projectile.h:98+`)               |
-| 0x204             | u16      | `TriggerRadius`            |                                            |
-| 0x206             | u16      | `ExplosionRadius`          |                                            |
-| 0x208             | resref   | `SoundRes`                 |                                            |
-| 0x210             | u16      | `Delay`                    | ticks between explosions                   |
-| 0x212             | u16      | `FragAnimID`               |                                            |
-| 0x214             | u16      | `FragProjIdx`              | **not adjusted**                           |
-| 0x216             | u8       | `ExplosionCount`           |                                            |
-| 0x217             | u8       | `ExplType`                 | fireball.ids index                         |
-| 0x218             | u16      | `ExplColor`                |                                            |
-| 0x21A             | u16      | `ExplProjIdx`              | importer does `--` when nonzero            |
-| 0x21C             | resref   | `VVCRes`                   |                                            |
-| 0x224             | u16      | `ConeWidth`                | clamped ≤ 359                              |
-| 0x226             | 2        | padding                    |                                            |
-| 0x228             | resref   | `Spread`                   | GemRB extension (BG2: zero)                |
-| 0x230             | resref   | `Secondary`                | GemRB extension                            |
-| 0x238             | resref   | `AreaSound`                | GemRB extension                            |
-| 0x240             | u32      | `APFlags`                  | GemRB extension                            |
-| 0x244             | u16      | `DiceCount`                | GemRB extension                            |
-| 0x246             | u16      | `DiceSize`                 | GemRB extension                            |
-| 0x248             | u16×2    | `tileCoord`                | 0 → 64/64                                  |
+| Offset            | Size     | Field                      | Note                                                 |
+| ----------------- | -------- | -------------------------- | ---------------------------------------------------- |
+| 0x00              | 8        | signature                  | `"PRO V1.0"` or reject                               |
+| 0x08              | u16      | `AreaExtension`            | 3 = extension block at 0x200                         |
+| 0x0A              | u16      | `Speed`                    | horizontal px per tick (§6)                          |
+| 0x0C              | u32      | `SFlags`                   | `PSF_*` (`Projectile.h:55–62`), draw layer           |
+| 0x10              | resref   | `FiringSound`              |                                                      |
+| 0x18              | resref   | `ArrivalSound`             |                                                      |
+| 0x20              | resref   | `travelData.VVC`           |                                                      |
+| 0x28              | u32      | `SparkColor`               |                                                      |
+| 0x2C              | u32      | `ExtFlags`                 | `PEF_*` (`Projectile.h:65–95`)                       |
+| 0x30              | u32      | `StrRef`                   |                                                      |
+| 0x34              | u32      | `RGB`                      |                                                      |
+| 0x38              | u16      | `ColorSpeed`               |                                                      |
+| 0x3A              | u16      | `Shake`                    | screen shake on payload (`:414`)                     |
+| 0x3C/0x40         | u16×2    | `IDSValue` `IDSValue2`     |                                                      |
+| 0x3E/0x42         | u16×2    | `IDSType` `IDSType2`       |                                                      |
+| 0x44              | resref   | `failureSpell`             | applied when `FailedIDS()`                           |
+| 0x4C              | resref   | `successSpell`             | applied alongside effects                            |
+| 0x100             | u32      | `travelData.flags`         | `PTF_*` (`Projectile.h` TravelData)                  |
+| 0x104/0x10C       | resref×2 | `BAMRes1` `BAMRes2`        | travel / secondary anim                              |
+| 0x114/0x115       | u8×2     | `Seq1` `Seq2`              |                                                      |
+| 0x116/0x118/0x11A | u16×3    | `LightZ` `LightX` `LightY` |                                                      |
+| 0x11C             | resref   | `PaletteRes`               |                                                      |
+| 0x124             | 7×u8     | `Gradients`                |                                                      |
+| 0x12B             | u8       | `SmokeSpeed`               |                                                      |
+| 0x12C             | 7×u8     | `SmokeGrad`                |                                                      |
+| 0x133             | u8       | `Aim`                      | direction model {1,5,9}                              |
+| 0x134             | u16      | `SmokeAnimID`              |                                                      |
+| 0x136+3×8         | resref×3 | `trailBAM`                 |                                                      |
+| 0x14E+3×2         | u16×3    | `trailSpeed`               |                                                      |
+| 0x200             | u16      | `AFlags`                   | `PAF_*` (`Projectile.h:98+`); upstream reads 32 bits |
+| 0x202             | u16      | `RayCount`                 | rays of an explosion (PRORAYS-1, below)              |
+| 0x204             | u16      | `TriggerRadius`            |                                                      |
+| 0x206             | u16      | `ExplosionRadius`          |                                                      |
+| 0x208             | resref   | `SoundRes`                 |                                                      |
+| 0x210             | u16      | `Delay`                    | ticks between explosions                             |
+| 0x212             | u16      | `FragAnimID`               |                                                      |
+| 0x214             | u16      | `FragProjIdx`              | **not adjusted**                                     |
+| 0x216             | u8       | `ExplosionCount`           |                                                      |
+| 0x217             | u8       | `ExplType`                 | fireball.ids index                                   |
+| 0x218             | u16      | `ExplColor`                |                                                      |
+| 0x21A             | u16      | `ExplProjIdx`              | importer does `--` when nonzero                      |
+| 0x21C             | resref   | `VVCRes`                   |                                                      |
+| 0x224             | u16      | `ConeWidth`                | clamped ≤ 359                                        |
+| 0x226             | u16      | `RayTurn`                  | degrees, clockwise (PRORAYS-1); padding in GemRB     |
+| 0x228             | resref   | `Spread`                   | GemRB extension (BG2: zero)                          |
+| 0x230             | resref   | `Secondary`                | GemRB extension                                      |
+| 0x238             | resref   | `AreaSound`                | GemRB extension                                      |
+| 0x240             | u32      | `APFlags`                  | GemRB extension                                      |
+| 0x244             | u16      | `DiceCount`                | GemRB extension                                      |
+| 0x246             | u16      | `DiceSize`                 | GemRB extension                                      |
+| 0x248             | u16×2    | `tileCoord`                | 0 → 64/64                                            |
 
 The extension block's readable part ends at **0x24B** (`tileCoord` is the
 last field GemRB reads). The importer then skips 180 reserved bytes
@@ -439,6 +440,21 @@ loses about half of those hits, measured at 69 of 133 throws at a creature stand
 
 Now all 133 hit, each creature once. Pinned by `r2337-bolts-drains-dice.test.js` and
 `tests/integration/spell-damage.test.js`.
+
+### Explosions that send out rays (PRORAYS-1)
+
+Port deviation (rule 25). In the Enhanced Editions the upper half of the explosion's flags is a field of its own, the number of rays (IESDP, pro_v1,
+0x202). Upstream reads 32 bits of flags (`PROImporter.cpp:98`) and knows no rays: such an explosion sent its projectile to each creature around.
+`shootRays` in `core/Projectile.js` sends out that many projectiles instead:
+
+- The first goes on in the direction of the throw, the others to both sides of it in turn, one cone width apart, all turned by the angle at 0x226.
+- Each flies as far as the explosion is large. Angles are taken on the ground, which is drawn at three quarters of its depth.
+- Rays start where the projectile bursts, those of a cone at the caster.
+- Lightning Bolt of BG1:EE is one ray, Spiritual Wrath four. More than 360 are cut off.
+- A projectile that would send out its own kind is stopped with an error in the log, since that never ends. `LIGHTB` of BG1:EE did it, because
+  `unhardcoded/bgee/gemprjtl.ids` gives the name to number 205, which is another file there. The port leaves out the rows 205 and 206 for this game.
+
+Pinned by `projectile-rays.test.js` and `tests/integration/bg1ee-play.test.js`.
 
 ## 6. Impact: `GetNextTravelState` → `Payload` → `ProcessEffects`
 

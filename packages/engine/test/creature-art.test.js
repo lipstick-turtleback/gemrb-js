@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// CREATUREART-1: the rows of avatars.2da that BG2:EE's own files correct (data/unhardcoded/bg2ee-creatures.js).
+// CREATUREART-1: the rows of avatars.2da that the games' own files correct (data/unhardcoded/ee-creatures.js).
 
 import assert from "node:assert/strict";
 import test from "node:test";
 import { parseAvatarTables } from "../src/core/Avatars.js";
 import { CharAnimations } from "../src/core/CharAnimations.js";
 import { UNHARDCODED_BG2EE as upstream } from "../src/data/unhardcoded/bg2ee.js";
-import { correctCreatures, correctDolls } from "../src/data/unhardcoded/bg2ee-creatures.js";
-import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/index.js";
+import { correctCreatures, correctDolls } from "../src/data/unhardcoded/ee-creatures.js";
+import { UNHARDCODED_BG2EE, UNHARDCODED_BGEE } from "../src/data/unhardcoded/index.js";
 
 const TABLE = "avatars.2da";
 const ids = (text) =>
@@ -67,6 +67,17 @@ test("CREATUREART-1: creatures get the art the game names for them", () => {
 	for (const id of [0x7f44, 0x7f56, 0x7f61])
 		assert.deepEqual(row(id).slice(1), row(0x7f3e).slice(1));
 	assert.equal(row(0xe266)[1], row(0xe230)[1]);
+});
+
+test("CREATUREART-1, DOLLART-1: BG1:EE has the same creatures and figures", () => {
+	// GemRB's table for BG1:EE has the same rows, and the animation files of both games agree on them
+	for (const name of [TABLE, "pdolls.2da", "shtable.2da", "walksnd.2da"])
+		assert.ok(UNHARDCODED_BGEE[name] === UNHARDCODED_BG2EE[name], name);
+	assert.equal(
+		cells(UNHARDCODED_BGEE[TABLE], 0x6403)[7],
+		"0",
+		"a skeleton is no longer bright yellow",
+	);
 });
 
 test("HALFPALETTE-1: the frames of G2 take the second palette", () => {

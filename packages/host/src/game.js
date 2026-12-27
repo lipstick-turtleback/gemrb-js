@@ -114,7 +114,7 @@ export async function enterGame(mounted, { clock, start, show, page = {} }) {
 	if (!map) throw new Error(`area ${area} not found`);
 	windows.activateGameWindow();
 	await readNames();
-	const world = createWorldView(eng, video, { canvas, frame, ...show });
+	const world = createWorldView(eng, video, { frame, ...show });
 
 	const party = eng.game.pcs;
 	start.arrange?.(map);

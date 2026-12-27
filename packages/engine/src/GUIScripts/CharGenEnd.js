@@ -10,7 +10,7 @@
 // GemRB module calls arrive as `svc` seams (see CharGenCommon.js). Those this
 // file adds: roll, displayString(strref, color), game,
 // fillPlayerInfo(pc, large, small), createString(strref, text), createItem,
-// setEquippedQuickSlot, gameSetExpansion(n), saveCharacter(pc, name),
+// setupQuickItemSlot, setEquippedQuickSlot, gameSetExpansion(n), saveCharacter(pc, name),
 // enterGame(), executeString(text, pc), chargeSpells(pc), setTimedEvent(fn, ticks).
 
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
@@ -20,6 +20,7 @@ import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { roll } from "../core/Interface.js";
 import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
+import { ACT } from "../core/Scriptable/PCStatStruct.js";
 import { CREVersion } from "../core/versions.js";
 import { textRef } from "../games/index.js";
 import {
@@ -133,6 +134,9 @@ export function onLoad(svc) {
 			}
 			if (!found || cell !== defVal) {
 				call(svc, "createItem", myChar, cell, 10, 1, 0, 0);
+				// Port deviation (rule 25; BGEE-EQUIP-1): the first weapon button still names the fist, so upstream readies
+				// that. EquipWeapon() below comes only after the first auto-save, which then kept the bare hands.
+				call(svc, "setupQuickItemSlot", myChar, ACT.WEAPON1, 10);
 				call(svc, "setEquippedQuickSlot", myChar, 0);
 			}
 		}

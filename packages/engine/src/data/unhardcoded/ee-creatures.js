@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Port addition: rows for unhardcoded/bg2ee/avatars.2da, from the animation INI files of BG2:EE
+// Port addition: rows for unhardcoded/{bg2ee,bgee}/avatars.2da, from the animation INI files of the games
 /**
  * Port deviation (rule 25; CREATUREART-1): rows of unhardcoded/bg2ee/avatars.2da which do not fit the
- * art of BG2:EE. The game tells the art of every creature itself, in one INI file for each animation
+ * art of the games. BG1:EE has the same table, and its INI files say the same for each of these rows, but for the planetar
+ * (0x7F3C): there it is the old art under a glow, drawn from MASG, and here MASG alone in both. The game tells the art of every creature itself, in one INI file for each animation
  * (IESDP, ini_anim; NearInfinity's avatars-bg2ee.2da agrees); GemRB's rows come from the first release.
  * Where the INI files and the art disagree the art decides, so gnolls, hobgoblins and kobolds stay as they are:
  * their art is marked for coloring, whatever `false_color` says.
@@ -111,7 +112,7 @@ export function correctDolls(table) {
 /**
  * Port deviation (rule 25; STEPCOUNT-1): the last column of walksnd.2da counts the step sounds, and BG2:EE has
  * two for the kobold (WAL_26, WAL_26A; the xvart and goblin rows say 2) and one for the small familiar
- * (WAL_PS). Upstream's bg2ee/walksnd.2da says 4 for both. Only for BG2:EE: other games ship other sounds.
+ * (WAL_PS). Upstream's bg2ee/walksnd.2da says 4 for both. BG1:EE has the same two for the kobold and none for the familiar. Other games ship other sounds.
  * @param {string} table upstream's walksnd.2da
  */
 export function correctSteps(table) {

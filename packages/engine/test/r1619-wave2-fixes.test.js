@@ -164,7 +164,10 @@ test("r1619 A2: Button ctor sets IE_GUI_BUTTON_SOUND and press plays DS_BUTTON_P
 test("r1619 A5: an 'end'-tagged MUS entry restarts the playlist at 0 (unsigned wrap)", async () => {
 	const { MUSImporter } = await import("@gemrb-js/formats/plugins/MUSImporter/MUSImporter.js");
 	const mus = new MUSImporter();
-	mus.playlist = [{ PLFile: "SPC_a", PLEnd: "end" }, { PLFile: "SPC_b" }];
+	mus.playlist = [
+		{ PLFile: "SPC_a", PLEnd: "end" },
+		{ PLFile: "SPC_b", PLEnd: "" },
+	];
 	mus.playing = true;
 	mus.plNext = 0;
 	mus.plPos = 0;

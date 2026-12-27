@@ -7,16 +7,16 @@
 // skip that phase, and each one is a URL param the caller wrote on purpose.
 
 /**
- * @param {{ saveSlot?: string|null, params: URLSearchParams, isBG2OrEE: boolean }} entry
+ * @param {{ saveSlot?: string|null, params: URLSearchParams, rollsHeroes: boolean }} entry
  * @returns {{ debugMode: boolean, randomHero: boolean, provisional: boolean, pregame: boolean }}
- *   `pregame` — run the engine's start flow; `randomHero` — the BG2 charger shortcut
+ *   `pregame` — run the engine's start flow; `randomHero` — the shortcut past the character creation of BG2 and BG1:EE
  *   (`?hero=random`); `provisional` — the host-built diagnostic party (`?chargen=0`);
  *   `debugMode` — the debug party with an area preview (`?debug=1`). A saved game
  *   (`?save=`) enters through its GAM instead of the menus.
  */
-export function bootEntry({ saveSlot = null, params, isBG2OrEE = false }) {
+export function bootEntry({ saveSlot = null, params, rollsHeroes = false }) {
 	const debugMode = !saveSlot && params.get("debug") === "1";
-	const randomHero = !saveSlot && !debugMode && isBG2OrEE && params.get("hero") === "random";
+	const randomHero = !saveSlot && !debugMode && rollsHeroes && params.get("hero") === "random";
 	const provisional = !saveSlot && !debugMode && !randomHero && params.get("chargen") === "0";
 	const pregame = !saveSlot && !debugMode && !randomHero && !provisional;
 	return { debugMode, randomHero, provisional, pregame };

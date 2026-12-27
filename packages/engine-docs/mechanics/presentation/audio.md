@@ -70,6 +70,10 @@ returns the idle **60 000 ms** wait (`:171–177`). With the gate open:
   sound at another speed, converted while it plays. The variances of pitch and volume are signed in the data, where `-1` and `-2` are common;
   upstream reads them as unsigned (`AREImporter.cpp:1236–1237`), so that five sounds lost or gained up to half their volume.
 
+**A playlist that loops to a name it lacks (MUSLOOP-1).** Port deviation (rule 25): entries are found without regard to case, and a loop to
+a name that is not in the list repeats the piece, with a warning. Upstream compares with case (`MUSImporter.h:20`) and then keeps
+whatever number is left (`MUSImporter.cpp:142–150`), which may lie past the end of a shorter list. `chants` of BG1:EE loops to `a`, and its entry is `A`.
+
 Movies are the one hard gate: `Interface::PlayMovie` calls `ambientManager->Deactivate()`
 before the picture and `Activate()` after it (`core/Interface.cpp:2132`, `:2242`).
 
@@ -130,7 +134,7 @@ semantics — LE int16, round-half-to-even, clamp — live in the engine-side sh
 no host decode hook and no `decodeAudioData` call anywhere in the tree; the platform
 boundary is the **device** only. Pinned by
 [the decode test](../../test/presentation/audio.decode.test.js).
-`soundDurationMs` (`boot.js:2645`, exported and unit-tested in
+`soundDurationMs` (`boot.js:2652`, exported and unit-tested in
 `packages/engine/test/r1624-wave5-pins.test.js:206–225`) dispatches by these same
 signatures — Ogg first, then ACM, then RIFF PCM — so GetLengthMs
 (`SoundMgr.h:29–35`) is correct for ACM, Ogg and PCM alike; it was 0 for every EE

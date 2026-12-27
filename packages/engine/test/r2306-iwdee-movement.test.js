@@ -25,7 +25,8 @@ test("IWE-8: only the stock table yields to animation INIs, including zero", () 
 	};
 	assert.equal(createAnimationRateLookup("bg2ee", { getTextSync: () => "custom" }), null);
 	assert.equal(createAnimationRateLookup("bg2ee", scheduler)(10), 0, "WALKRATE-1");
-	assert.equal(createAnimationRateLookup("bgee", scheduler), null);
+	assert.equal(createAnimationRateLookup("bgee", scheduler)(10), 0, "WALKRATE-1");
+	assert.equal(createAnimationRateLookup("iwd", scheduler), null);
 	assert.equal(createAnimationRateLookup("iwdee", { getTextSync: () => "custom" }), null);
 	reads = 0;
 	const lookup = createAnimationRateLookup("iwdee", scheduler);

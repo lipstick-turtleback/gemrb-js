@@ -19,14 +19,10 @@ const BLACK = { r: 0, g: 0, b: 0, a: 255 };
  * (Interface.cpp:1061–1066, SDL20Video.cpp:293–313).
  * @param {object} eng boot result
  * @param {object} video the engine's video driver
- * @param {{ canvas: {width: number, height: number}, frame: {w: number, h: number}, markAll?: () => boolean, noFog?: boolean }} options
+ * @param {{ frame: {w: number, h: number}, markAll?: () => boolean, noFog?: boolean }} options
  *   `markAll` rings every living creature as if the pointer were on it
  */
-export function createWorldView(
-	eng,
-	video,
-	{ canvas, frame, markAll = () => false, noFog = false },
-) {
+export function createWorldView(eng, video, { frame, markAll = () => false, noFog = false }) {
 	const gc = eng.control;
 	const whole = new Region(0, 0, frame.w, frame.h);
 	const buffers = { world: null, scene: null };
@@ -116,10 +112,15 @@ export function createWorldView(
 			video.swapBuffers();
 			return { begun, painted, scaled };
 		},
-		/** WindowManager::GetScreenshotPreview (WindowManager.cpp:757–762): the picture of a save, a fifth as large. */
+		/**
+		 * WindowManager::GetScreenshotPreview (WindowManager.cpp:757–762): the picture of a save, a fifth as large, without
+		 * the windows around the world. Before those are there, the frame itself; it is counted in pixels of the frame, also
+		 * on a finer canvas (AUTOSAVEPIC-1).
+		 */
 		preview() {
-			// the pixels of the canvas, which may be finer than those of the frame
-			const shot = video.getScreenshot(new Region(0, 0, canvas.width, canvas.height));
+			const manager = eng.guiHooks.windowManager;
+			if (manager?.gameWin) return manager.getScreenshotPreview(video);
+			const shot = video.getScreenshot(whole);
 			if (!shot) throw new Error("GetScreenshot is unavailable on this video driver");
 			return video.spriteScaleDown(shot, 5);
 		},

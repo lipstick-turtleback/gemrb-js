@@ -2,6 +2,7 @@
 // Dialog soak: start every DLG in a game's key with an adjacent NPC, walk the tree (always taking the first /
 // last offered option, auto-continuing) and report exceptions / logged ERRORs per dialog.
 // node scripts/soak-dialogs.mjs [prefix=all|BIMOEN,PLAYER] [maxSteps=60] [gameRoot]
+// PART=1/4 takes every fourth dialog from the second on; VERBOSE=1 names each with its time, to find one that hangs.
 
 import { bootEngine, composeAreaView, Point, parseChitinKey } from "@gemrb-js/engine";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
@@ -9,6 +10,7 @@ import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const prefixes = (process.argv[2] ?? "all").split(",");
+const [part, parts] = (process.env.PART ?? "0/1").split("/").map(Number);
 const MAXSTEPS = Number(process.argv[3] ?? 60);
 const GAME = process.argv[4] ?? gameFolder("Baldur's Gate II Enhanced Edition/");
 const found = new Map();
@@ -52,7 +54,8 @@ const dlgs = [...key.resources.values()]
 			e.type === 0x3f3 && (prefixes[0] === "all" || prefixes.some((p) => e.resRef.startsWith(p))),
 	)
 	.map((e) => e.resRef)
-	.sort();
+	.sort()
+	.filter((_, i) => i % parts === part);
 // AREA= picks the host area so the soak runs on other games (BG:EE, IWD:EE).
 const area = process.env.AREA ?? "AR0604";
 const view = await composeAreaView({
@@ -117,6 +120,7 @@ let done = 0;
 let talked = 0;
 for (const ref of dlgs) {
 	cur = ref;
+	if (process.env.VERBOSE) process.stderr.write(`${ref} ${Math.round(performance.now())} ms\n`);
 	for (mode of ["first", "last"]) {
 		steps = 0;
 		ended = false;

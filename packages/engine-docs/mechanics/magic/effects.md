@@ -972,7 +972,7 @@ blended one-shot spell-hit cell
 (`FXOpcodes.cpp:4609–4646`, `GameData.cpp:620–639`). Upstream puts all of them 45 pixels above their position. Port
 deviation (rule 25; SPELLHIT-1): only the plain pictures of rows below 32 get that; a VVC record brings its own height,
 and the later pictures stand on the ground. Upstream's table has no picture for kinds 32, 33, 34 and 37. Port deviation (rule 25;
-HITPUFF-1): `correctHits` in `bg2ee-creatures.js` names them for BG2:EE as IESDP does (`op141-bgee`): a puff in gold, dark
+HITPUFF-1): `correctHits` in `ee-creatures.js` names them for BG1:EE and BG2:EE as IESDP does (`op141-bgee`): a puff in gold, dark
 grey or green, and the white swirl `SHAIR`. The puffs' colors are in the records `SPBOOM1` to `SPBOOM3` alone, so a row that names a
 record and no picture is drawn by that projectile, without effects. In the game's files 38 spells and items use the puffs, among them the
 touch of a ghast and of the mists and what slimes and goblins leave; three use the swirl, among them Clairvoyance. Parameter1 chooses

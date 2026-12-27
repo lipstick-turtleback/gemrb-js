@@ -38,6 +38,12 @@ class PLString {
 
 const isblank = (ch) => ch === " " || ch === "\t"; // isblank (:63)
 
+/**
+ * Port deviation (rule 25; MUSLOOP-1): names in a playlist are compared without case. Upstream's MUSString compares with
+ * case (MUSImporter.h:20, CString.h:86), and `chants` of BG1:EE loops to "a" while its only entry is "A".
+ */
+const sameName = (a, b) => a.toLowerCase() === b.toLowerCase();
+
 /** MUSImporter (MUSImporter.h:29). */
 export class MUSImporter extends MusicMgr {
 	/**
@@ -194,6 +200,23 @@ export class MUSImporter extends MusicMgr {
 		return { value: out.slice(0, MUS_SIZE), consumed: i - from }; // :60
 	}
 
+	/**
+	 * The entry that entry `pos` jumps to: the first whose file has the name of the loop (:146–151, :212–217). Port
+	 * addition: without such a one upstream goes on with whatever number is left, also of another playlist; here the
+	 * piece repeats itself.
+	 */
+	#loopTarget(pos) {
+		const { PLLoop } = this.playlist[pos];
+		const found = this.playlist.findIndex((entry) => sameName(entry.PLFile, PLLoop));
+		if (found !== -1) return found;
+		Log(
+			LogLevel.WARNING,
+			"MUSImporter",
+			`playlist '${this.plName}' has no '${PLLoop}' to go on with`,
+		);
+		return pos;
+	}
+
 	/** Start (MUSImporter.cpp:141–157). */
 	start() {
 		if (this.playing) return; // :143
@@ -207,13 +230,7 @@ export class MUSImporter extends MusicMgr {
 		}
 		this.plPos = 0; // :145
 		if (this.playlist[this.plPos].PLLoop) {
-			// :146–151 — loop target: first entry whose file matches the loop tag
-			for (let i = 0; i < this.playlist.length; i++) {
-				if (this.playlist[i].PLFile === this.playlist[this.plPos].PLLoop) {
-					this.plNext = i;
-					break;
-				}
-			}
+			this.plNext = this.#loopTarget(this.plPos); // :146–151
 		} else {
 			// :152–155 — sequential, wrapping
 			this.plNext = this.plPos + 1;
@@ -229,7 +246,7 @@ export class MUSImporter extends MusicMgr {
 		if (!this.playing) return; // :161
 		if (this.playlist.length === 0) return; // :162
 		const cur = this.playlist[this.plPos]; // :163
-		if (cur.PLEnd && cur.PLEnd !== "end") {
+		if (cur.PLEnd && !sameName(cur.PLEnd, "end")) {
 			this.#playMusicName(cur.PLEnd); // :164
 		} else {
 			this.hardEnd(); // :166
@@ -277,18 +294,12 @@ export class MUSImporter extends MusicMgr {
 			this.#playMusicPos(this.plNext); // :210
 			this.plPos = this.plNext; // :211
 			if (this.playlist[this.plPos].PLLoop) {
-				// :212–217 — loop jump
-				for (let i = 0; i < this.playlist.length; i++) {
-					if (this.playlist[i].PLFile === this.playlist[this.plPos].PLLoop) {
-						this.plNext = i;
-						break;
-					}
-				}
+				this.plNext = this.#loopTarget(this.plPos); // :212–217
 			} else {
 				// :219–224 — "end" sets -1, else advance; the unsigned cast then wraps
 				// -1 (0xFFFFFFFF) >= size back to 0, so an "end"-tagged entry RESTARTS
 				// the playlist at 0 (upstream quirk, preserved)
-				if (this.playlist[this.plNext].PLEnd === "end") this.plNext = -1;
+				if (sameName(this.playlist[this.plNext].PLEnd, "end")) this.plNext = -1;
 				else this.plNext = this.plPos + 1;
 				if (this.plNext >>> 0 >= this.playlist.length) this.plNext = 0; // :225–227
 			}

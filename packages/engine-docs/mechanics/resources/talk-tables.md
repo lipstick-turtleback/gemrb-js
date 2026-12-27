@@ -123,7 +123,7 @@ Slot −1 means current dialogue speaker. Slot 0 calls GetPC(0, false). Other sl
 | FIGHTERTYPE, MAGESCHOOL       | Resolve 10174 for FIGHTERTYPE. For MAGESCHOOL use the dictionary row, default zero, in magesch.2da column 2.                                                                  |
 | TM                            | U+0099                                                                                                                                                                        |
 
-Port deviation (owner directive, rule 25; TOKEN-DAY-1). BG2:EE's text uses tokens GemRB does not know, and they vanished from the sentence. The port answers them when the game supplies its day words (`dayParts` in `boot.js`: 4388–4392 in BG2:EE), and stays empty like GemRB in every other game. The hours are those of IESDP's token list (`appendices/token_lists/bgeetokens.htm`).
+Port deviation (owner directive, rule 25; TOKEN-DAY-1). BG2:EE's text uses tokens GemRB does not know, and they vanished from the sentence. The port answers them when the game supplies its day words (`dayParts` in `boot.js`: 4388–4392 in BG2:EE, 24572–24576 in BG1:EE), and stays empty like GemRB in every other game. The hours are those of IESDP's token list (`appendices/token_lists/bgeetokens.htm`).
 
 | Enhanced Edition token | Result                                                                                                                           |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
