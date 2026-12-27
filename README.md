@@ -41,17 +41,39 @@ All of this is on when you first play, and every part has its own switch in **Se
 - **Snapdragon GSR** fits the picture to your screen and sharpens it. AMD FSR 1.0, 5xBRZ, a small neural network and two CRT screens are there too, under **Filter**.
 - **Film grain** lays fine moving noise over the picture.
 
+<p align="center"><img src="apps/game/docs/preparing-pictures.webp" width="720" alt="GemRB.js preparing finer pictures: a shield split down the middle, the original on the left and the finer one on the right, beside the progress of windows, icons and equipment"></p>
+
+_**Prepare finer pictures first** at work on Baldur's Gate II. Left half of the shield: the original. Right half: the finer picture._
+
 Hold **Tab** for a soft light around the living: green for friends, grey for neutrals, red for enemies. Doors and chests show with it.
-
-![Close-ups with one switch off and on: sharp text and lines, and outlines](gallery/collages/switches.webp)
-
-_One switch at a time, at 200% zoom. Left: off. Right: on._
 
 ## Fights, talk and everything between
 
 ![Meteors falling on a siege, a talk with a red dragon, a character record, an inventory, an area map and a journal](gallery/collages/windows.webp)
 
 The [engine gallery](gallery/README.md) shows GemRB.js running the original games, with [Baldur's Gate](gallery/README.md#baldurs-gate) and [Siege of Dragonspear](gallery/README.md#siege-of-dragonspear) among them. The pictures use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](gallery/videos/README.md).
+
+### In the installed app
+
+<table>
+<tr>
+<td align="center" width="33%"><a href="gallery/installed-app/main-menu.webp"><img src="gallery/installed-app/main-menu.webp" alt="The main menu of Baldur's Gate II: Shadows of Amn, Throne of Bhaal and The Black Pits II"></a><br><sub>The main menu</sub></td>
+<td align="center" width="33%"><a href="gallery/installed-app/rolling-abilities.webp"><img src="gallery/installed-app/rolling-abilities.webp" alt="Character generation: six abilities with a total roll of 85"></a><br><sub>Rolling abilities</sub></td>
+<td align="center" width="33%"><a href="gallery/installed-app/new-hero.webp"><img src="gallery/installed-app/new-hero.webp" alt="Character generation: the finished fighter Arissa with her portrait"></a><br><sub>A new hero</sub></td>
+</tr>
+<tr>
+<td align="center" width="33%"><a href="gallery/installed-app/imoen-wakes-you.webp"><img src="gallery/installed-app/imoen-wakes-you.webp" alt="Imoen talks to the hero in the dungeon, with three answers to choose from"></a><br><sub>Imoen wakes you</sub></td>
+<td align="center" width="33%"><a href="gallery/installed-app/trap-found.webp"><img src="gallery/installed-app/trap-found.webp" alt="The game paused in grey: a trap in red, doors and containers in colour"></a><br><sub>A trap is found</sub></td>
+<td align="center" width="33%"><a href="gallery/installed-app/magic-dagger.webp"><img src="gallery/installed-app/magic-dagger.webp" alt="The description of a Dagger +1 on parchment"></a><br><sub>A magic dagger</sub></td>
+</tr>
+<tr>
+<td align="center" width="33%"><a href="gallery/installed-app/minsc-in-his-cage.webp"><img src="gallery/installed-app/minsc-in-his-cage.webp" alt="Minsc asks for help from his cage"></a><br><sub>Minsc in his cage</sub></td>
+<td align="center" width="33%"><a href="gallery/installed-app/inventory.webp"><img src="gallery/installed-app/inventory.webp" alt="The inventory of a party of four, with a note that explains the damage of a katana"></a><br><sub>Dressed for battle</sub></td>
+<td align="center" width="33%"><a href="gallery/installed-app/mephit-fight.webp"><img src="gallery/installed-app/mephit-fight.webp" alt="The party fights mephits around a glowing machine"></a><br><sub>Mephits attack</sub></td>
+</tr>
+</table>
+
+_The opening of Baldur's Gate II: Enhanced Edition, played in the [installed app](#install-for-offline-play) on macOS. Click a picture to see it in full size._
 
 ## Play it
 
@@ -69,9 +91,9 @@ The site delivers the engine. Your computer runs the game locally, without an ac
 2. Wait for **Ready offline** on the welcome screen. The browser has now saved the engine and launcher.
 3. Open **GemRB.js** from your apps, even without an internet connection. Choose your local game folder or select **Play the browser copy** if you made one. The browser copy leaves out movies and music.
 
-![GemRB.js installed on macOS, showing Ready offline and buttons to continue Baldur’s Gate II or choose a game folder](apps/game/docs/installed.webp)
+<p align="center"><img src="apps/game/docs/installed.webp" width="560" alt="GemRB.js installed on macOS, showing Ready offline, a button to choose a game folder, a button to prepare finer pictures first, and a picture of a red dragon in an ice storm"></p>
 
-_The installed progressive web app (PWA) on macOS. Look for **Ready offline** next to **Settings**._
+_The installed progressive web app (PWA) on macOS. Look for **Ready offline** at the top right, next to the button for **Settings**._
 
 The app shares saves with the browser tab on the same site and browser profile. [Back up your saves](docs/playing.md#keep-a-save) before clearing site data or uninstalling.
 
