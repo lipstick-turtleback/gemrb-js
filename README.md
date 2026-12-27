@@ -53,6 +53,28 @@ Hold **Tab** for a soft light around the living: green for friends, grey for neu
 
 The [engine gallery](gallery/README.md) shows GemRB.js running the original games, with [Baldur's Gate](gallery/README.md#baldurs-gate) and [Siege of Dragonspear](gallery/README.md#siege-of-dragonspear) among them. The pictures use the settings of a first visit, except where one setting is compared, and one command retakes them as the engine improves. To see it move, with sound, open the [gameplay videos](gallery/videos/README.md).
 
+### In the installed app
+
+<table>
+<tr>
+<td align="center" width="33%"><a href="gallery/installed-app/main-menu.webp"><img src="gallery/installed-app/main-menu.webp" alt="The main menu of Baldur's Gate II: Shadows of Amn, Throne of Bhaal and The Black Pits II"></a><br><sub>The main menu</sub></td>
+<td align="center" width="33%"><a href="gallery/installed-app/rolling-abilities.webp"><img src="gallery/installed-app/rolling-abilities.webp" alt="Character generation: six abilities with a total roll of 85"></a><br><sub>Rolling abilities</sub></td>
+<td align="center" width="33%"><a href="gallery/installed-app/new-hero.webp"><img src="gallery/installed-app/new-hero.webp" alt="Character generation: the finished fighter Arissa with her portrait"></a><br><sub>A new hero</sub></td>
+</tr>
+<tr>
+<td align="center" width="33%"><a href="gallery/installed-app/imoen-wakes-you.webp"><img src="gallery/installed-app/imoen-wakes-you.webp" alt="Imoen talks to the hero in the dungeon, with three answers to choose from"></a><br><sub>Imoen wakes you</sub></td>
+<td align="center" width="33%"><a href="gallery/installed-app/trap-found.webp"><img src="gallery/installed-app/trap-found.webp" alt="The game paused in grey: a trap in red, doors and containers in colour"></a><br><sub>A trap is found</sub></td>
+<td align="center" width="33%"><a href="gallery/installed-app/magic-dagger.webp"><img src="gallery/installed-app/magic-dagger.webp" alt="The description of a Dagger +1 on parchment"></a><br><sub>A magic dagger</sub></td>
+</tr>
+<tr>
+<td align="center" width="33%"><a href="gallery/installed-app/minsc-in-his-cage.webp"><img src="gallery/installed-app/minsc-in-his-cage.webp" alt="Minsc asks for help from his cage"></a><br><sub>Minsc in his cage</sub></td>
+<td align="center" width="33%"><a href="gallery/installed-app/inventory.webp"><img src="gallery/installed-app/inventory.webp" alt="The inventory of a party of four, with a note that explains the damage of a katana"></a><br><sub>Dressed for battle</sub></td>
+<td align="center" width="33%"><a href="gallery/installed-app/mephit-fight.webp"><img src="gallery/installed-app/mephit-fight.webp" alt="The party fights mephits around a glowing machine"></a><br><sub>Mephits attack</sub></td>
+</tr>
+</table>
+
+_The opening of Baldur's Gate II: Enhanced Edition, played in the [installed app](#install-for-offline-play) on macOS. Click a picture to see it in full size._
+
 ## Play it
 
 ### Play online in your browser

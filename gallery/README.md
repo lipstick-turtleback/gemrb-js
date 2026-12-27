@@ -332,6 +332,9 @@ a new take only when it is clearly better. Each has a length in
 `seconds` and `steps` that run while it records. It needs Google Chrome, for its hardware video encoder, and
 `ffmpeg`. It prints how many frames a second were drawn; a busy computer lowers that number.
 
+The pictures in `gallery/installed-app/` are screenshots of the installed app on macOS, taken by hand for the
+[main README](../README.md#in-the-installed-app). No command retakes them.
+
 Pictures of the original games are kept apart, in
 [`tests/pictures/originals/`](../tests/pictures/originals/README.md).
 
