@@ -27,7 +27,7 @@
 // directory must match that directory as a path suffix.
 //
 // r2160 (CITEJS-1): a spec also cites the *port* — `ParseBCS.js:232`,
-// `core/Scriptable/Actor.js:7021`, `apps/game/main.js:31` — and those 210 `.js`/`.mjs`
+// `core/Scriptable/Actor.js:7021`, `apps/game/main.js:32` — and those 210 `.js`/`.mjs`
 // spans resolved in no gate while the pattern stopped at the oracle's extensions. Two
 // roots answer different questions now, so a failure names both:
 //   · the oracle  — `_refs_/gemrb-master/gemrb`, every extension;
@@ -125,7 +125,7 @@ export const PORT_ROOTS = [
 /**
  * Directories never worth walking: `node_modules` and `.git` are huge, and `dist`/`build`/
  * `coverage` hold *generated copies* whose line numbers have nothing to do with the source a
- * spec cites — before this prune, `main.js:979–985` in `runtime/boot-order.md` "resolved"
+ * spec cites — before this prune, `main.js:981–987` in `runtime/boot-order.md` "resolved"
  * against `apps/game/dist/main.js`, a 272 767-line bundle, while the page means
  * `apps/game/main.js`.
  */

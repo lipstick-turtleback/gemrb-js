@@ -18,6 +18,7 @@ import { createGameChooser } from "./boot/choose-game.js";
 import { openGame } from "./boot/open-game.js";
 import { mountPopover, mountRangeReadouts } from "./chrome/controls.js";
 import { reportBootFailure } from "./chrome/page-chrome.js";
+import { mountPreviews } from "./chrome/previews.js";
 import { offerInstall, prepareOffline } from "./chrome/pwa.js";
 import { createScreen } from "./chrome/screen.js";
 import { mountDebugDrawer } from "./debug/debug-drawer.js";
@@ -91,6 +92,7 @@ mountDebugDrawer();
 mountPopover("settings-toggle", "settings-menu");
 mountPopover("game-toggle", "game-menu");
 mountRangeReadouts();
+mountPreviews();
 const { sdl, audio } = openSDL();
 const screen = createScreen(byId("view"), { sdl, params });
 const chooser = createGameChooser((files, label, source) =>

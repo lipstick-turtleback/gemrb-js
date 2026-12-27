@@ -1,4 +1,5 @@
 {
+	"game": "Baldur's Gate II Enhanced Edition",
 	"defaults": {
 		"window": [3840, 2160],
 		"width": 2560,

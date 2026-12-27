@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Builds the collages of the README files from the pictures of the gallery (`npm run gallery:collage`).
+// Builds the collages of the README files, and the small pictures of the game's welcome screen, from the pictures of the
+// gallery (`npm run gallery:collage`). The page's manifest names the latter.
 //
 // A panel names a gallery picture and the point of it that must stay in view, in pixels of a
 // 1920×1080 picture, whatever size it was saved at. Pictures are cropped and placed side by side; nothing in them is changed.
@@ -7,7 +8,8 @@
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 import { GALLERY } from "./scenes.js";
 
@@ -118,6 +120,27 @@ function windows() {
 		return `<i style="left:${left}px;top:${top}px;width:${w}px;height:${h}px;background:url(${picture(id)}) ${-x * z}px ${-y * z}px / ${1920 * z}px auto"></i>`;
 	}).join("");
 	return { width: 3 * (w + gap), height: 2 * (h + gap), css: "i{position:absolute}", body: cells };
+}
+
+const manifest = fileURLToPath(import.meta.resolve("@gemrb-js/game/manifest.webmanifest"));
+for (const { src, sizes } of JSON.parse(readFileSync(manifest, "utf8")).screenshots) {
+	const from = join(GALLERY, "pictures", src.split("/").at(-1));
+	const out = join(dirname(manifest), src);
+	const size = sizes.split("x");
+	execFileSync("cwebp", [
+		"-quiet",
+		"-q",
+		"74",
+		"-m",
+		"6",
+		"-sharp_yuv",
+		"-resize",
+		...size,
+		from,
+		"-o",
+		out,
+	]);
+	console.log(`gallery preview: ${out}`);
 }
 
 const browser = await chromium.launch();

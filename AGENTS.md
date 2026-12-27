@@ -79,7 +79,7 @@ Rules are numbered for citation and the numbers never change. By theme:
    `decisions.md`). Four owner-approved exceptions (2026-12-23, the last 2026-12-24), all under
    descriptive names: the reference screenshots in
    [`tests/pictures/originals/`](tests/pictures/originals/README.md), and pictures of this
-   engine in [`gallery/`](gallery/README.md), and short videos of it in
+   engine in [`gallery/`](gallery/README.md) with small copies of a few on the page's welcome screen, `apps/game/previews/` (owner request, 2026-12-27), and short videos of it in
    [`gallery/videos/`](gallery/videos/README.md), and the expected drawings of the picture check in
    [`tests/pictures/approved/`](tests/pictures/approved/README.md).
 
@@ -445,7 +445,7 @@ tests/integration        tests that need several packages at once: the SDL drive
 tools                    CHU window audit harness (`npm run chu:gallery` / `chu:interact` / `chu:live`)
 docs                     the log of the port (decisions, ledgers, plans; archive/ holds audits and old logs) — start at docs/engine/README.md
 _tmp_                    throwaway artifacts — gitignored, never committed (rule 16). An underscore means: local files, not part of the code
-gallery                  pictures, films and collages of the web page, and the scenes that retake them (`npm run gallery`, `-- --films`)
+gallery                  pictures, films and collages of the web page, and the scenes that retake them, a file for each game (`npm run gallery`, `-- --films`)
 _blobs_                  local-only game data — never committed (rule 2)
 _refs_                   local-only oracle + references (GemRB, NearInfinity, WeiDU, IESDP) — never committed except gemrb-master.zip (rule 2)
 ```

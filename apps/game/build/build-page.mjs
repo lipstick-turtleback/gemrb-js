@@ -66,7 +66,7 @@ export function siteOptions(outdir) {
 }
 /** What the page needs besides its script. Everything else in the repository stays off the web. */
 const manifest = "manifest.webmanifest";
-const { icons } = JSON.parse(readFileSync(join(GAME, manifest), "utf8"));
+const { icons, screenshots } = JSON.parse(readFileSync(join(GAME, manifest), "utf8"));
 export const SITE_FILES = [
 	"index.html",
 	"styles/base.css",
@@ -80,7 +80,7 @@ export const SITE_FILES = [
 	"social.jpg",
 	manifest,
 	"apple-touch-icon.png",
-	...icons.map((icon) => icon.src.slice(2)),
+	...[...icons, ...screenshots].map(({ src }) => src.slice(2)),
 ];
 /**
  * Fetched only when they are needed, so not a part of what works without a network connection: the numbers of the networks, by address.
