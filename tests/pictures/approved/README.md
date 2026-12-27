@@ -1,6 +1,6 @@
 # Release pictures
 
-What this engine draws in 156 named moments of Baldur's Gate II: Enhanced Edition: every window in the
+What this engine draws in 167 named moments of Baldur's Gate II: Enhanced Edition and, in a small set, of the first game: every window in the
 states a player meets, and places, talk, spells and fights. They are the expected drawings of
 `npm run release:check`, which sets up each moment the same way, draws it again and fails when a picture differs.
 
@@ -178,5 +178,19 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Chain lightning, and false dawn](spell-chain-lightning.webp) · [setup](spell-chain-lightning.json)
 - [Sphere of chaos, and earthquake](spell-sphere-of-chaos.webp) · [setup](spell-sphere-of-chaos.json)
 - [Dragons breath, and shield of the archons](spell-dragons-breath.webp) · [setup](spell-dragons-breath.json)
+
+## BG1:EE and Siege of Dragonspear
+
+- [BG1:EE: the main menu](bg1-menu.webp) · [setup](bg1-menu.json)
+- [BG1:EE: inventory](bg1-inventory.webp) · [setup](bg1-inventory.json)
+- [BG1:EE: character record](bg1-record.webp) · [setup](bg1-record.json)
+- [BG1:EE: the book of a mage](bg1-mage-book.webp) · [setup](bg1-mage-book.json)
+- [BG1:EE: the map of the area](bg1-area-map.webp) · [setup](bg1-area-map.json)
+- [BG1:EE: options](bg1-options.webp) · [setup](bg1-options.json)
+- [BG1:EE: Candlekeep, after the text of the first chapter](bg1-candlekeep.webp) · [setup](bg1-candlekeep.json)
+- [BG1:EE: the Friendly Arm Inn at night, and a stranger](bg1-friendly-arm-night.webp) · [setup](bg1-friendly-arm-night.json)
+- [BG1:EE: Nashkel, where a guard asks who comes](bg1-nashkel.webp) · [setup](bg1-nashkel.json)
+- [BG1:EE: lightning, which the game describes in another way](bg1-cast-lightning.webp) · [setup](bg1-cast-lightning.json)
+- [Siege of Dragonspear: a clearing, trees and a ruin](sod-clearing.webp) · [setup](sod-clearing.json)
 
 <!-- /pictures -->

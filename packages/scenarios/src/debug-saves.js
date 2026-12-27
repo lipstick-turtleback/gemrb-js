@@ -19,6 +19,7 @@ import { applyEffect } from "@gemrb-js/engine/core/Interface.js";
 import { SLOT } from "@gemrb-js/engine/core/Inventory.js";
 import { IE_ANI } from "@gemrb-js/engine/core/Scriptable/Movable.js";
 import { createEffect } from "@gemrb-js/formats/core/Effect.js";
+import { BG1_RECIPES } from "./bg1-recipes.js";
 import { HOUR, SAVE_RECIPES } from "./debug-save-recipes.js";
 import { createDebugMember, DEBUG_PARTY, standApart } from "./dev-entry.js";
 import { FIGHT_ID, randomFight } from "./random-fights.js";
@@ -48,7 +49,7 @@ export function findRecipe(id) {
 	const wanted = String(id).toLowerCase();
 	const fight = FIGHT_ID.exec(wanted);
 	if (fight) return randomFight(Number(fight[1]));
-	const recipe = SAVE_RECIPES.find((candidate) => candidate.id === wanted);
+	const recipe = [...SAVE_RECIPES, ...BG1_RECIPES].find((candidate) => candidate.id === wanted);
 	return (
 		recipe ??
 		refuse(id, `unknown; choose one of ${SAVE_RECIPES.map((r) => r.id).join(", ")}, fight-<number>`)
@@ -57,7 +58,7 @@ export function findRecipe(id) {
 
 /** The template and world map a recipe's campaign starts from. */
 export function recipeWorldMap(recipe) {
-	return recipe.campaign === "tob" ? "WORLDM25" : "WORLDMAP";
+	return { tob: "WORLDM25", sod: "BGMAP" }[recipe.campaign] ?? "WORLDMAP";
 }
 
 function createMember(eng, recipe, who) {
@@ -121,6 +122,8 @@ export async function buildMoment(eng, recipe) {
 	const svc = eng.guiScriptSvc();
 	svc.setVar("oldgame", recipe.campaign === "tob" ? 0 : 1);
 	svc.setVar("BlackPits", recipe.campaign === "blackpits" ? 1 : 0);
+	const other = recipe.campaign === "sod" ? "SOD" : ""; // one of CAMPAIGN.2DA, or the game's own
+	if (!svc.enterCampaign(other) && other) refuse(id, "the expansion is not installed");
 	await eng.loadCampaignTemplate("BALDUR", recipeWorldMap(recipe));
 	const { game } = eng;
 	// Below 3 GameExpansion resets the reputation (bg2/Game.py:134–135); it still raises 3 to
@@ -134,8 +137,8 @@ export async function buildMoment(eng, recipe) {
 		// The small maps are made for ambushes: marked as never saved, with a script that sends
 		// bandits or slavers in. Here they are only the ground.
 		map.AreaFlags &= ~AF_NOSAVE;
-		map.setScript("", 0);
 	}
+	if (recipe.enemies || recipe.quiet) map.setScript("", 0);
 	const at = recipe.at ?? [map.entrances[0]?.pos.x, map.entrances[0]?.pos.y];
 	if (!Number.isFinite(at[0]))
 		refuse(id, `${recipe.area} has no entrance; give the recipe a place`);

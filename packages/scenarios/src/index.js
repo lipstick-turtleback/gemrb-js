@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+export { BG1_RECIPES } from "./bg1-recipes.js";
 export { SAVE_RECIPE_GROUPS, SAVE_RECIPES } from "./debug-save-recipes.js";
 export {
 	buildDebugSave,

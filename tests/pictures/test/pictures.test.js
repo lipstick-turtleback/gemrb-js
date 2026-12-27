@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { SAVE_RECIPES } from "@gemrb-js/scenarios";
+import { BG1_RECIPES, SAVE_RECIPES } from "@gemrb-js/scenarios";
 import { markFailed } from "../src/check.js";
 import { failureOf, PICTURES } from "../src/places.js";
 import { describeIssue, writeList, writeSheet } from "../src/report.js";
@@ -25,10 +25,10 @@ const VERBS = [
 	"wheel",
 ];
 
-test("the release check has up to 160 scenes in its three sets, each from a save that can be made", () => {
-	assert.ok(SCENES.length >= 50 && SCENES.length <= 160, String(SCENES.length));
+test("the release check has up to 175 scenes in its four sets, each from a save that can be made", () => {
+	assert.ok(SCENES.length >= 50 && SCENES.length <= 175, String(SCENES.length));
 	assert.equal(new Set(SCENES.map(({ id }) => id)).size, SCENES.length, "one name each");
-	const recipes = new Set(SAVE_RECIPES.map(({ id }) => id));
+	const recipes = new Set([...SAVE_RECIPES, ...BG1_RECIPES].map(({ id }) => id));
 	for (const { id, set, title, save, steps } of SCENES) {
 		assert.ok(SETS.includes(set) && title, id);
 		assert.match(id, /^[a-z0-9-]+$/);
@@ -41,7 +41,14 @@ test("the release check has up to 160 scenes in its three sets, each from a save
 	const strips = SCENES.filter(({ moments }) => moments);
 	assert.ok(strips.every(({ moments }) => moments.length === 12));
 	assert.ok(strips.every(({ moments }) => moments.every((at, i) => at > (moments[i - 1] ?? 0))));
-	for (const set of SETS) assert.ok(SCENES.filter((scene) => scene.set === set).length > 30, set);
+	for (const set of SETS) {
+		const scenes = SCENES.filter((scene) => scene.set === set);
+		assert.ok(scenes.length > (set === "bg1" ? 9 : 30), set);
+		assert.ok(
+			scenes.every(({ game }) => game === (set === "bg1" ? "bg1" : undefined)),
+			set,
+		);
+	}
 });
 
 test("scenes are chosen by name, beginning or set, and one save is made once", () => {
@@ -52,7 +59,8 @@ test("scenes are chosen by name, beginning or set, and one save is made once", (
 	assert.ok(chooseScenes(["windows"]).every(({ set }) => set === "windows"));
 	assert.throws(() => chooseScenes(["no-such"]), /no scene or set 'no-such'/);
 	const groups = bySave(SCENES);
-	assert.equal(groups.length, new Set(SCENES.map(({ save }) => save)).size);
+	const starts = new Set(SCENES.map(({ save, game }) => save ?? `${game}`));
+	assert.equal(groups.length, starts.size, "the menus of two games are two");
 	assert.equal(groups.flat().length, SCENES.length);
 });
 

@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The scenes of the picture check (check.js), in three sets: `windows` has the game's own
 // windows in the states a player meets, `gameplay` has places, talk and fights, and `spells` has fights with
-// two spells each, as strips of twelve moments.
+// two spells each, as strips of twelve moments. `bg1` is a small set of BG1:EE and Siege of Dragonspear.
 //
 // A scene starts from a prepared save (packages/scenarios/src/debug-save-recipes.js; `fight-<number>` is a random fight
 // with that number) or, without one, from the main menu. A function in a `run` step works inside the page
 // and gets the helpers `g` of stage.js; it sees nothing else of this file.
-export const SETS = ["windows", "gameplay", "spells"];
+export const SETS = ["windows", "gameplay", "spells", "bg1"];
 const FRAME = [1366, 768];
 const scene = (set) => (id, title, save, steps, more) => ({
 	set,
@@ -305,8 +305,9 @@ const fight = (number, title, ms = 5000) =>
 const MOMENTS = [400, 900, 1400, 1700, 1850, 2000, 2200, 2500, 3000, 4000, 5500, 7500];
 
 /** One picture would miss the moment, so a cast is a strip, begun halfway between caster and target. */
-const cast = (id, title, save, member, text) => ({
+const cast = (id, title, save, member, text, ...before) => ({
 	...g(id, title, save, [
+		...before,
 		{ run: [(g, i) => g.pcs[i].clearActions(0), member] }, // or it waits for the last order to end
 		explore,
 		AWAY,
@@ -324,6 +325,16 @@ const cast = (id, title, save, member, text) => ({
 	]),
 	moments: MOMENTS,
 });
+
+/** Nobody does anything of their own accord. */
+const STAND_STILL = {
+	run: (g) => {
+		for (const a of g.area.actors) {
+			a.clearActions(0);
+			for (let i = 0; i < 8; i++) a.setScript("", i, false);
+		}
+	},
+};
 
 const GAMEPLAY = [
 	place("promenade-day", "Waukeen's Promenade by day", "promenade-day"),
@@ -557,6 +568,69 @@ const spellFight = ([number, first, firstAt, second, secondAt]) => ({
 	moments: MOMENTS,
 });
 
+const one = (id, title, save, steps, more) =>
+	scene("bg1")(id, title, save, steps, { ...more, game: "bg1" });
+/** BG1:EE has windows, colors and creatures of its own; what it shares with BG2:EE is seen above. */
+const BG1 = [
+	one("bg1-menu", "BG1:EE: the main menu", null, [key("Escape"), play(1500), ...settle()]),
+	one("bg1-inventory", "BG1:EE: inventory", "bg1-candlekeep", [key("i"), ...settle()]),
+	one("bg1-record", "BG1:EE: character record", "bg1-candlekeep", [key("r"), ...settle()]),
+	one("bg1-mage-book", "BG1:EE: the book of a mage", "bg1-candlekeep", [
+		select(2),
+		key("w"),
+		...settle(),
+	]),
+	one("bg1-area-map", "BG1:EE: the map of the area", "bg1-candlekeep", [
+		explore,
+		key("m"),
+		...settle(),
+	]),
+	one("bg1-options", "BG1:EE: options", "bg1-candlekeep", [key("o"), ...settle()]),
+	one(
+		"bg1-candlekeep",
+		"BG1:EE: Candlekeep, after the text of the first chapter",
+		"bg1-candlekeep",
+		[
+			explore,
+			play(1000),
+			click("DONE"), // the text of the first chapter
+			...settle(3000),
+		],
+	),
+	one(
+		"bg1-friendly-arm-night",
+		"BG1:EE: the Friendly Arm Inn at night, and a stranger",
+		"bg1-friendly-arm-night",
+		[
+			play(1000),
+			key("Escape"), // the film of the first visit
+			play(500),
+			explore,
+			...settle(3000),
+		],
+	),
+	one("bg1-nashkel", "BG1:EE: Nashkel, where a guard asks who comes", "bg1-nashkel", [
+		explore,
+		...settle(3000),
+	]),
+	{
+		...cast(
+			"bg1-cast-lightning",
+			"BG1:EE: lightning, which the game describes in another way",
+			"bg1-gnolls",
+			2,
+			"ForceSpell([EVILCUTOFF],WIZARD_LIGHTNING_BOLT)",
+			STAND_STILL,
+		),
+		set: "bg1",
+		game: "bg1",
+	},
+	one("sod-clearing", "Siege of Dragonspear: a clearing, trees and a ruin", "sod-clearing", [
+		explore,
+		...settle(3000),
+	]),
+];
+
 /** A few that touch every part of the drawing, for a look before a commit (`npm run release:check -- --short`). */
 export const SHORT = [
 	"menu-soa", // the start menu
@@ -574,4 +648,4 @@ export const SHORT = [
 	"fight-7",
 ];
 
-export const SCENES = [...WINDOWS, ...GAMEPLAY, ...SPELL_FIGHTS.map(spellFight)];
+export const SCENES = [...WINDOWS, ...GAMEPLAY, ...SPELL_FIGHTS.map(spellFight), ...BG1];

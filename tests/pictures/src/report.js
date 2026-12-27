@@ -13,7 +13,12 @@ const SAME = { step: 12, pixels: 40 };
 
 /** The folder's README with the list of its pictures. */
 export function writeList(readme, scenes) {
-	const names = { windows: "Windows", gameplay: "Gameplay", spells: "Spells" };
+	const names = {
+		windows: "Windows",
+		gameplay: "Gameplay",
+		spells: "Spells",
+		bg1: "BG1:EE and Siege of Dragonspear",
+	};
 	const lists = SETS.map((set) => {
 		const rows = scenes
 			.filter((scene) => scene.set === set)

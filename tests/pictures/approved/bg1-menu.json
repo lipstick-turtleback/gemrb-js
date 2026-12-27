@@ -1,0 +1,55 @@
+{
+	"id": "bg1-menu",
+	"set": "bg1",
+	"title": "BG1:EE: the main menu",
+	"game": "bg1",
+	"save": null,
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 1500
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [7],
+	"issues": [
+		{
+			"window": "START 7",
+			"kind": "text cut",
+			"id": 268369920,
+			"type": "Label",
+			"frame": {
+				"x": 596,
+				"y": 35,
+				"w": 200,
+				"h": 25
+			},
+			"text": "GemRB.js v1.0.0",
+			"shown": "GemRB.js ",
+			"wide": 241,
+			"room": 200,
+			"line": 30,
+			"h": 25
+		}
+	],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find PRO 'STRMVENG'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPSPIK'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPBOOM'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'SPENBLD'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'.",
+		"warning: [resource:CHUImporter] START window 7 control 2: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (selected 2, disabled 3), so those button states paint nothing",
+		"warning: [resource:CHUImporter] START window 7 control 3: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (selected 2, disabled 3), so those button states paint nothing",
+		"warning: [resource:CHUImporter] START window 7 control 4: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (selected 2, disabled 3), so those button states paint nothing",
+		"warning: [resource:CHUImporter] START window 7 control 6: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (selected 2, disabled 3), so those button states paint nothing",
+		"error: [resource:CHUImporter] START window 7 control 9: missing BAM 'GUICRTL'; retaining button"
+	]
+}

@@ -1,0 +1,80 @@
+{
+	"id": "bg1-friendly-arm-night",
+	"set": "bg1",
+	"title": "BG1:EE: the Friendly Arm Inn at night, and a stranger",
+	"game": "bg1",
+	"save": "bg1-friendly-arm-night",
+	"recipe": {
+		"id": "bg1-friendly-arm-night",
+		"about": "the Friendly Arm Inn at night",
+		"area": "AR2300",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"level": 3,
+		"hour": 23
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"play": 1000
+		},
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 500
+		},
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 3000
+		}
+	],
+	"windows": [12, 1, 0, 9, 3],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 9,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 5,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find PRO 'STRMVENG'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPSPIK'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPBOOM'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'SPENBLD'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'.",
+		"warning: [resource:ARE] AR2300: lightmap AR2300LN is truecolour; converted like LoadImageAs8bit (all-white palette)",
+		"warning: [gui:GUI] OrderRelativeTo refused: 0 or 0 not an open window"
+	]
+}
