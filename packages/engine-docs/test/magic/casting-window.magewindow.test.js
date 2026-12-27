@@ -108,7 +108,7 @@ function services(gameType, pc) {
 
 test("the EE takes control 59 and hides it when no contingency or sequencer effect is live", () => {
 	const pc = actorWith([]);
-	const { win, buttons } = windowWith([55, 59]);
+	const { win, buttons } = windowWith([55, 59, 69]);
 	initMageWindow(win, services("bg2ee", pc));
 	const c59 = buttons.get(59);
 	assert.equal(c59.isVisible(), false, "CountEffects sum 0 hides the EE button (GUIMG.py:69–72)");
@@ -120,7 +120,7 @@ test("the EE takes control 59 and hides it when no contingency or sequencer effe
 
 test("the EE shows control 59 with string 34586 once one sequencer effect exists", () => {
 	const pc = actorWith([[274, 5]]);
-	const { win, buttons } = windowWith([55, 59]);
+	const { win, buttons } = windowWith([55, 59, 69]);
 	initMageWindow(win, services("bg2ee", pc));
 	const c59 = buttons.get(59);
 	assert.equal(c59.isVisible(), true);
@@ -145,4 +145,13 @@ test("one CastSpellOnCondition record enables control 55 on a classic engine", (
 	const c55 = buttons.get(55);
 	assert.equal(c55.state, ButtonState.UNPRESSED);
 	assert.equal(c55.queryText(), "#34586");
+});
+
+test("BG1:EE has the button at 55, as the classic window, and its own number for the text", () => {
+	const pc = actorWith([[274, 5]]);
+	const { win, buttons } = windowWith([55]);
+	initMageWindow(win, services("bgee", pc));
+	const c55 = buttons.get(55);
+	assert.equal(c55.isVisible(), true);
+	assert.equal(c55.queryText(), "#24195", "34586 is another text in that game (BGEE-TEXT-1)");
 });

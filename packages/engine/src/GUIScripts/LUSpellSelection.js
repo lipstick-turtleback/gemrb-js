@@ -7,7 +7,6 @@ import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
@@ -19,6 +18,7 @@ import {
 	LSR_KNOWN,
 	LSR_OK,
 } from "../core/Spellbook.js";
+import { corrects, hasBG2Pages, textRef } from "../games/index.js";
 import {
 	GTV,
 	setSpellIcon,
@@ -28,7 +28,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isAnyEE, isBG1, isBG2, isBG2EE, isBG2OrEE, isIWD2 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD2 } from "./GameCheck.js";
 import { addGridScrollBar } from "./GUIClasses.js";
 import { finishLevelUp } from "./iwd2/GUIREC.js";
 import {
@@ -175,7 +175,8 @@ export function openSpellsWindow(
 	}
 	if (main) positionCharGenWin(window, main);
 	spellsWindow = window;
-	const ee = isBG2EE(svc);
+	const ee = isBG2EE(svc); // the numbers of its controls
+	const inGrid = corrects(svc, "GRIDBAR-1");
 	// :107–140 — the record sheet's own ids on IWD2 (done 33, text 30, points 0x10000022)
 	const done = window.getControl(chargen ? 0 : iwd2 ? 33 : ee ? 42 : 28);
 	const hint = window.getControl(ee ? 41 : chargen ? 27 : iwd2 ? 30 : 26);
@@ -188,11 +189,11 @@ export function openSpellsWindow(
 	// Port addition (HLA-SPARE-1): only chargen has a "pick for me" button
 	// (LUSpellSelection.py:123–128); BG2:EE's level-up window authors the same plate as 43, blank
 	// and without an action.
-	if (ee && !chargen) window.getControl(43)?.setVisible(false);
+	if (corrects(svc, "HLA-SPARE-1") && !chargen) window.getControl(ee ? 43 : 29)?.setVisible(false);
 	const title = window.getControl(0x10000000);
 	// :63–65 — EnhanceGUI is set for every classic non-EE build and never on IWD2, so the added
 	// scrollbar and the sorcerer's 25th button do not exist there.
-	const enhance = !ee && !iwd2;
+	const enhance = !inGrid && !iwd2;
 	if (enhance && !chargen) {
 		// LUSpellSelection.py:143–149 adds the last icon in classic.
 		const button = new Button(new Region(231, 345, 42, 42));
@@ -287,7 +288,7 @@ export function openSpellsWindow(
 			if (!page.points) return;
 			// LUSpellSelection.py:504–511,637–663 — reserve the last pick for the school.
 			if (!canPickSchool(page, entry)) {
-				hint.setText(svc.getString(33381));
+				hint.setText(svc.getString(textRef(svc, 33381)));
 				return;
 			}
 			page.selected.add(index);
@@ -313,7 +314,7 @@ export function openSpellsWindow(
 			);
 			if (index < 0) continue;
 			if (!canPickSchool(page, page.spells[index])) {
-				hint.setText(svc.getString(33381));
+				hint.setText(svc.getString(textRef(svc, 33381)));
 				continue;
 			}
 			page.selected.add(index);
@@ -372,7 +373,7 @@ export function openSpellsWindow(
 		// too, which speaks of "the beginning of the game" and a "Pick For Me" button this window
 		// does not have. BG2:EE ships the sorcerer's sentence as 55488 ("the ability to cast") and
 		// the new mage's as 55489 ("knowledge of"); a dual class starts at its first level (diff).
-		const levelUpHint = diff < level ? 55488 : 55489;
+		const levelUpHint = diff < level ? textRef(svc, 55488) : 55489;
 		const learnHint = ee && !chargen ? levelUpHint : 17250;
 		hint.setText(svc.getString(page.memoizing ? 17253 : learnHint));
 		// :336–338 — ShowKnownSpells() owns the title during the memorisation pass
@@ -520,7 +521,7 @@ export function openSpellsWindow(
 		// blank and dead, and Escape with it.
 		const cancel = window.getControl(ee ? 42 : 29);
 		cancel?.setDisabled(false);
-		cancel?.setText(svc.getString(ee ? 15416 : 13727));
+		cancel?.setText(svc.getString(inGrid ? 15416 : 13727));
 		cancel?.setHotKey(GEM_KEY.ESCAPE);
 		// SpellsCancelPress (:567–591): forget every spell of *this* book, then go back the
 		// way the game's chargen goes back — BG2/EE "CharGen6", BG1 CharGenCommon.back(),
@@ -528,7 +529,7 @@ export function openSpellsWindow(
 		cancel?.setAction(ControlAction.Click, () => {
 			removeKnownSpells(pc, spellBookType, 1, 9, true, 0, svc);
 			window.close();
-			if (isBG2OrEE(svc)) svc.setNextScript("CharGen6");
+			if (hasBG2Pages(svc)) svc.setNextScript("CharGen6");
 			else if (isBG1(svc))
 				Log(
 					LogLevel.WARNING,
@@ -542,7 +543,7 @@ export function openSpellsWindow(
 		if (recommend) {
 			pickButton = window.getControl(ee ? 43 : 30);
 			pickButton?.setDisabled(false);
-			pickButton?.setText(svc.getString(34210));
+			pickButton?.setText(svc.getString(textRef(svc, 34210)));
 			pickButton?.setAction(ControlAction.Click, pickRecommended);
 		}
 	}

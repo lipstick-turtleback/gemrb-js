@@ -1,0 +1,142 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// The corrections of each game against its own files: the numbers of texts, and the places of controls.
+import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import test from "node:test";
+import { bootEngine, CHU_CONTROL, extToType, parseChu } from "@gemrb-js/engine";
+import { bg2ee } from "@gemrb-js/engine/games/bg2ee.js";
+import { bgee } from "@gemrb-js/engine/games/bgee.js";
+import { gameFolder } from "@gemrb-js/test-kit/game-folder";
+
+const GAMES = {
+	bg2ee: { folder: gameFolder("Baldur's Gate II Enhanced Edition/"), profile: bg2ee },
+	bgee: { folder: gameFolder("Baldur's Gate Enhanced Edition/"), profile: bgee },
+};
+const skip =
+	process.env.GRB_TEST_EE !== "1" ||
+	Object.values(GAMES).some(({ folder }) => !existsSync(`${folder}chitin.key`));
+
+const none = () => {};
+const quiet = {
+	warning: none,
+	debug: none,
+	message: none,
+	error: none,
+	once: none,
+	getLevel: () => 0,
+};
+/** Starts a game. Two engines share the table of files, so the one before must not be used any more. */
+async function boot(type) {
+	const { folder } = GAMES[type];
+	const { nodeCompression } = await import("@gemrb-js/platform-node/compression");
+	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
+	const config = { gamePath: folder };
+	return bootEngine({
+		filesystem: new NodeFilesystem(folder),
+		compression: nodeCompression,
+		config,
+		logger: quiet,
+	});
+}
+
+/** The same words, whatever their case and without the mark before the names of the main buttons. */
+const plain = (text) =>
+	text
+		.replace(/^\[[A-Z ]+\]/, "")
+		.trim()
+		.toLowerCase();
+const sameText = (a, b) => plain(a) === plain(b);
+
+/** BG2:EE's numbers of the texts that BG1:EE says in other words. */
+const REWORDED = [2242, 30975, 30982, 30984, 48806, 56910, 60420, 77525, 80749];
+
+/** Nothing to compare: a token alone, and a text that BG2:EE's file marks as blank. */
+const BLANK = [28337, 62016];
+
+/** Page of a profile → the window it is for. */
+const PAGES = {
+	inventory: ["GUIINV", 2],
+	records: ["GUIREC", 2],
+	journal: ["GUIJRNL", 2],
+	storeBuy: ["GUISTORE", 2],
+	menu: ["GUIOPT", 2],
+	video: ["GUIOPT", 6],
+	sound: ["GUIOPT", 7],
+	gameplay: ["GUIOPT", 8],
+	feedback: ["GUIOPT", 9],
+	pause: ["GUIOPT", 10],
+	voices: ["GUIOPT", 12],
+};
+
+test("each number of a text is that of the same text in the other game (BGEE-TEXT-1)", {
+	skip,
+}, async () => {
+	const there = await boot("bg2ee");
+	const texts = new Map(
+		Object.keys(bgee.texts).map((ref) => [ref, there.getString(Number(ref)) ?? ""]),
+	);
+	const here = await boot("bgee");
+	const of1 = { at: (ref) => here.getString(ref) ?? "" };
+	const wrong = [];
+	for (const [from, to] of Object.entries(bgee.texts)) {
+		if (BLANK.includes(Number(from))) continue;
+		const [text, own] = [texts.get(from), of1.at(to)];
+		if (!own || (!sameText(text, own) && !REWORDED.includes(Number(from))))
+			wrong.push(`${from} → ${to}: ${text.slice(0, 60)} | ${own.slice(0, 60)}`);
+	}
+	assert.deepEqual(wrong, []);
+	for (const [pack, rows] of Object.entries(bgee.captions))
+		for (const [at, ref] of Object.entries(rows))
+			assert.ok(of1.at(ref), `${pack} ${at} has a text`);
+	for (const ref of bgee.chapters.refs) assert.ok(of1.at(ref), `chapter ${ref}`);
+});
+
+for (const [type, { profile }] of Object.entries(GAMES)) {
+	test(`every moved control of ${type} exists and stays inside its window`, { skip }, async () => {
+		const eng = await boot(type);
+		assert.equal(eng.gameType, type);
+		let checked = 0;
+		for (const [page, [pack, id]] of Object.entries(PAGES)) {
+			const places = profile.places[page];
+			if (!places) continue;
+			const { windows, controls: all } = parseChu(
+				eng.scheduler.getBytesSync(pack, extToType("chu")),
+				pack,
+			);
+			const window = windows.find((w) => w.windowId === id);
+			const controls = new Map(
+				all
+					.slice(window.firstControlIndex, window.firstControlIndex + window.controlCount)
+					.map((c) => [c.controlId, { x: c.x, y: c.y, w: c.width, h: c.height }]),
+			);
+			const now = new Map();
+			for (const [control, x, y, w, h] of places) {
+				const was = now.get(control) ?? controls.get(control);
+				assert.ok(was, `${pack} ${id}: ${page} names ${control}`);
+				now.set(control, { x: x ?? was.x, y: y ?? was.y, w: w ?? was.w, h: h ?? was.h });
+				checked++;
+			}
+			for (const [control, { x, y, w, h }] of now) {
+				const inside = x >= 0 && y >= 0 && x + w <= window.width && y + h <= window.height;
+				assert.ok(inside, `${pack} ${id}: ${control} at ${x},${y} ${w}x${h}`);
+			}
+		}
+		for (const [pack, rows] of Object.entries(profile.bars)) {
+			const chu = parseChu(eng.scheduler.getBytesSync(pack, extToType("chu")), pack);
+			for (const [at, [x, y, h]] of Object.entries(rows)) {
+				const [id, control] = at.split(":").map(Number);
+				const window = chu.windows.find((w) => w.windowId === id);
+				const own = chu.controls
+					.slice(window.firstControlIndex, window.firstControlIndex + window.controlCount)
+					.find((c) => c.controlId === control);
+				assert.equal(own?.type, CHU_CONTROL.SCROLLBAR, `${pack} ${at} is a scroll bar`);
+				assert.ok(
+					y >= own.y && y + h <= own.y + own.height,
+					`${pack} ${at} is no longer than it was`,
+				);
+				assert.ok(x <= own.x && x > own.x - 10, `${pack} ${at} stays near its place`);
+			}
+		}
+		assert.ok(checked > 100, `${checked} places`);
+	});
+}

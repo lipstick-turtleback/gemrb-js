@@ -35,6 +35,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD, LS_MEMO } from "../core/Spellbook.js";
+import { corrects, gameProfile, hasBG2Pages, textRef } from "../games/index.js";
 import {
 	applyNamedEffect,
 	controlSetFont,
@@ -60,7 +61,7 @@ import {
 	unmemorizeSpell,
 } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isAnyEE, isBG2, isBG2EE, isBG2OrEE, isBGEE } from "./GameCheck.js";
+import { isAnyEE, isBG2, isBG2OrEE, isBGEE } from "./GameCheck.js";
 import { createButton, deleteControl } from "./GUIClasses.js";
 import {
 	adjustWindowVisibility,
@@ -104,7 +105,7 @@ function setTextRef(control, ref, svc) {
  * way to quickly check spell descriptions" (:38). */
 export function toggleSpellWindow(btn, svc) {
 	const pc = svc.game?.getSelectedPCSingle?.();
-	sorcerer = isBG2OrEE(svc) && hasSorcererBook(pc) > 0;
+	sorcerer = hasBG2Pages(svc) && hasSorcererBook(pc) > 0;
 
 	// ToggleSpellWindow.Args = btn (:42) — remembered for MageSelectionChanged.
 	toggleSpellWindow.args = btn;
@@ -145,9 +146,6 @@ const PAGE_SLOTS = 12; // the prepared slots of the CHU, controls 3–14
 const FIRST_EXTRA_SLOT = 200;
 const FIRST_EXTRA_SPELL = 300;
 const MOST_SLOTS = 24;
-const PAPER_LEFT = 66; // the strip at the foot of the page
-const PAPER_WIDTH = 736;
-const PAPER_ROW = 647; // the paper is 51 pixels high, from 649, and a slot 54
 const MOST_SPELLS = 40; // two more rows fit under the three of the CHU
 
 /** The control of a prepared slot, also one added by layoutPreparedRow. */
@@ -165,24 +163,25 @@ export function preparedSlot(win, i) {
  * @returns {number} how many slots the page has now
  */
 export function layoutPreparedRow(win, wanted, svc) {
-	if (!win || !isBG2EE(svc)) return PAGE_SLOTS;
+	const strip = gameProfile(svc).bookStrip;
+	if (!win || !strip) return PAGE_SLOTS;
 	const count = Math.min(Math.max(wanted, PAGE_SLOTS), MOST_SLOTS);
 	if (wanted > MOST_SLOTS)
 		Log(LogLevel.WARNING, "GUIMG", "{} prepared spells, the page shows {}", wanted, MOST_SLOTS);
-	const step = Math.trunc((PAPER_WIDTH - 54) / (count - 1));
+	const step = Math.trunc((strip.width - 54) / (count - 1));
 	let shown = 0;
 	for (let i = 0; i < MOST_SLOTS; i++) {
 		let slot = preparedSlot(win, i);
 		if (!slot && i >= count) break;
 		if (!slot) {
-			slot = createButton(win, FIRST_EXTRA_SLOT + i, 0, PAPER_ROW, 54, 54, svc);
+			slot = createButton(win, FIRST_EXTRA_SLOT + i, 0, strip.row, 54, 54, svc);
 			slot.setBorder(0, new Color(0, 0, 0, 64), false, true);
 			setSprites(svc.gs, slot, "SPELFRAM", 0, 0, 0, 0, 0);
 			slot.setState(ButtonState.LOCKED);
 			slot.bindDictVariable("Memorized", i);
 			slot.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
 		}
-		slot.setFrameOrigin(new Point(PAPER_LEFT + i * step, PAPER_ROW));
+		slot.setFrameOrigin(new Point(strip.left + i * step, strip.row));
 		shown = i + 1;
 	}
 	return shown;
@@ -202,7 +201,7 @@ function knownSpellButton(win, i, svc) {
  */
 function addKnownRows(win, wanted, svc) {
 	const authored = getGuiSpellButtonCount(svc);
-	if (!win || !isBG2EE(svc)) return authored;
+	if (!win || !corrects(svc, "BOOKROOM-1")) return authored;
 	if (wanted > MOST_SPELLS)
 		Log(LogLevel.WARNING, "GUIMG", "{} known spells, the page shows {}", wanted, MOST_SPELLS);
 	let shown = authored;
@@ -232,6 +231,15 @@ export function placePreparedLabel(win) {
 	win?.getControl(0x10000033)?.setFrame(new Region(295, 600, 275, 30));
 }
 
+const LATER_LEVELS = 61;
+
+/** GUIMG.py:80–85: the first of the nine level buttons, read from the page and not from the game. */
+function firstLevelButton(window, svc) {
+	if (isBG2(svc)) return 56;
+	if (!isAnyEE(svc)) return null;
+	return window.getControl(LATER_LEVELS + 8) ? LATER_LEVELS : 56;
+}
+
 /** InitMageWindow (GUIMG.py:49–141). */
 export function initMageWindow(window, svc) {
 	const gs = svc.gs;
@@ -245,9 +253,11 @@ export function initMageWindow(window, svc) {
 	button?.setAction(ControlAction.Click, () => mageNextLevelPress(svc));
 	button?.setHotKey(GEM_KEY.RIGHT, 0, true);
 
-	// contingencies button (:61–78) — control 55 classic / 59 on EE
+	// contingencies button (:61–78) — control 55 classic / 59 on EE. Port deviation (rule 25; BGEE-BOOK-1): upstream
+	// asks for the game, but BG1:EE's file has the classic numbers, so 59 is its fourth level.
+	const levels = firstLevelButton(window, svc);
 	let contButton = window.getControl(55);
-	if (isAnyEE(svc)) contButton = window.getControl(59);
+	if (levels === LATER_LEVELS) contButton = window.getControl(59);
 	if (contButton) {
 		contButton.setAction(ControlAction.Click, () => openContingenciesWindow(svc));
 		const pc = svc.game?.getSelectedPCSingle?.();
@@ -265,13 +275,13 @@ export function initMageWindow(window, svc) {
 			}
 		} else {
 			contButton.setState(ButtonState.UNPRESSED);
-			setTextRef(contButton, 34586, svc);
+			setTextRef(contButton, textRef(svc, 34586), svc);
 			if (isAnyEE(svc)) contButton.setVisible(true);
 		}
 	}
 
 	// spell-level radio buttons (:80–93)
-	spellLevelOffset = isBG2(svc) ? 56 : isAnyEE(svc) ? 61 : null;
+	spellLevelOffset = levels;
 	if (spellLevelOffset) {
 		for (let i = 0; i < 9; i++) {
 			const levelButton = window.getControl(spellLevelOffset + i);
@@ -297,8 +307,8 @@ export function initMageWindow(window, svc) {
 	}
 
 	// BG2:EE repositions the 4x3 grid to a row at the bottom of the book (:106–124)
-	if (isBG2EE(svc)) {
-		if (sorcerer) layoutSorcererBook(window);
+	if (corrects(svc, "BOOKROOM-1")) {
+		if (sorcerer && corrects(svc, "SORCBOOK-1")) layoutSorcererBook(window);
 		for (let i = 0; !sorcerer && i < 12; i++) {
 			const slot = window.getControl(3 + i);
 			if (!slot) continue;
@@ -309,7 +319,7 @@ export function initMageWindow(window, svc) {
 		// some extra slot button, sorcerer button and a label on a button (:126–131)
 		deleteControl(window, 51);
 		if (sorcerer) {
-			deleteControl(window, 59);
+			deleteControl(window, levels === LATER_LEVELS ? 59 : 55);
 		} else {
 			placePreparedLabel(window); // GUIMG.py:131 deletes the word instead
 		}
@@ -363,7 +373,7 @@ export function updateMageWindow(win = mageWindow, svc) {
 			if (i < memCnt) {
 				const ms = getMemorizedSpell(gs, pc, SPELL_TYPE, level, i);
 				if (ms) setSpellIcon(gs, slot, ms.SpellResRef, 0);
-				if (!isBG2EE(svc)) slot.setFlags(ButtonFlags.PICTURE, BitOp.SET);
+				if (!corrects(svc, "BOOKROOM-1")) slot.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 				if (ms?.Flags && asksToConfirm(svc)) {
 					slot.setAction(ControlAction.Click, () => openMageSpellUnmemorizeWindow(slot, svc));
 				} else {
@@ -394,7 +404,7 @@ export function updateMageWindow(win = mageWindow, svc) {
 		if (label) {
 			label.setText(
 				knownCnt
-					? `${svc.getString?.(61256)} ${Math.trunc(trueMemCnt / knownCnt)}/${maxMemCnt}`
+					? `${svc.getString?.(textRef(svc, 61256))} ${Math.trunc(trueMemCnt / knownCnt)}/${maxMemCnt}`
 					: "",
 			);
 		}
@@ -455,7 +465,7 @@ export function mageSelectionChanged(oldwin, svc) {
 	updateMageWindow(oldwin, svc);
 
 	const pc = svc.game?.getSelectedPCSingle?.();
-	sorcerer = isBG2OrEE(svc) && hasSorcererBook(pc) > 0;
+	sorcerer = hasBG2Pages(svc) && hasSorcererBook(pc) > 0;
 
 	if (sorcerer) {
 		openSorcererWindow(toggleSpellWindow.args, svc);
@@ -577,7 +587,7 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 			button.setAction(ControlAction.Click, () =>
 				openMageSpellRemoveWindow(win, spell.CurrentIndex, svc, { owner, level, spellRef }),
 			);
-			setTextRef(button, 63668, svc);
+			setTextRef(button, textRef(svc, 63668), svc);
 		}
 	}
 
@@ -630,7 +640,7 @@ export function onMageMemorizeSpell(btn, svc) {
 
 /** OpenMageSpellRemoveWindow (GUIMG.py:335–364) — "are you sure", then close both. */
 export function openMageSpellRemoveWindow(parentWin, spellIndex, svc, expected = null) {
-	const windowId = isBG2OrEE(svc) ? 101 : 5;
+	const windowId = hasBG2Pages(svc) ? 101 : 5;
 	const win = svc.loadWindow?.(windowId, "GUIMG");
 	if (!win) {
 		Log(
@@ -642,7 +652,7 @@ export function openMageSpellRemoveWindow(parentWin, spellIndex, svc, expected =
 		return null;
 	}
 
-	setTextRef(win.getControl(3), 63745, svc); // "Are you sure you want to ....?"
+	setTextRef(win.getControl(3), textRef(svc, 63745), svc); // "Are you sure you want to ....?"
 
 	const remove = win.getControl(0);
 	setTextRef(remove, 17507, svc); // Remove
@@ -672,7 +682,7 @@ export function openMageSpellRemoveWindow(parentWin, spellIndex, svc, expected =
 
 /** OpenMageSpellUnmemorizeWindow (GUIMG.py:366–395). */
 export function openMageSpellUnmemorizeWindow(btn, svc) {
-	const windowId = isBG2OrEE(svc) ? 101 : 5;
+	const windowId = hasBG2Pages(svc) ? 101 : 5;
 	const win = svc.loadWindow?.(windowId, "GUIMG");
 	if (!win) {
 		Log(
@@ -896,15 +906,15 @@ export function openSequencerWindow(svc) {
 	// :536–545 — set after ShowModal, because core fires selection-change too often
 	if (seqTarget === 2) {
 		if (seqCount < 3) {
-			setTextRef(title, 55374, svc);
-			setTextRef(contingencyTextArea, 60420, svc);
+			setTextRef(title, textRef(svc, 55374), svc);
+			setTextRef(contingencyTextArea, textRef(svc, 60420), svc);
 		} else {
-			setTextRef(title, 55375, svc);
-			setTextRef(contingencyTextArea, 55372, svc);
+			setTextRef(title, textRef(svc, 55375), svc);
+			setTextRef(contingencyTextArea, textRef(svc, 55372), svc);
 		}
 	} else {
-		setTextRef(title, seqCount < 3 ? 11941 : 55376, svc);
-		setTextRef(contingencyTextArea, 55373, svc);
+		setTextRef(title, seqCount < 3 ? textRef(svc, 11941) : textRef(svc, 55376), svc);
+		setTextRef(contingencyTextArea, textRef(svc, 55373), svc);
 	}
 }
 
@@ -990,10 +1000,10 @@ function contTypePressed(svc) {
 	const label = otherWindow?.getControl(0x10000002);
 	const st = Number(svc.getVar?.("SpellType") ?? 0);
 	if (st) {
-		setTextRef(label, 54352, svc);
+		setTextRef(label, textRef(svc, 54352), svc);
 		setTextRef(typeButton, 18039, svc);
 	} else {
-		setTextRef(label, 21836, svc);
+		setTextRef(label, textRef(svc, 21836), svc);
 		setTextRef(typeButton, 7204, svc);
 	}
 	updateSpellList(svc);
@@ -1111,15 +1121,15 @@ export function openContingenciesWindow(svc) {
 	const gid = pc.getGlobalID();
 	const contingencies = getStoredSpellRows(gs, gid, "CastSpellOnCondition") ?? [];
 	const sequencers = getStoredSpellRows(gs, gid, "Sequencer:Store") ?? [];
-	const targets = [30992, 30990, 30994, "Anyone"];
+	const targets = [textRef(svc, 30992), textRef(svc, 30990), textRef(svc, 30994), "Anyone"];
 	const conditions = [
 		"Was hit",
-		30973,
-		30975,
-		30982,
-		30984,
-		30986,
-		30988,
+		textRef(svc, 30973),
+		textRef(svc, 30975),
+		textRef(svc, 30982),
+		textRef(svc, 30984),
+		textRef(svc, 30986),
+		textRef(svc, 30988),
 		"Attacked",
 		"Near 4'",
 		"Near 10'",
@@ -1166,7 +1176,7 @@ export function openContingenciesWindow(svc) {
 			continue;
 		}
 		setTextRef(rowID1, String(cidx + 1), svc);
-		setTextRef(rowID2, contingency ? (conditions[row.Param2] ?? "") : 25951, svc);
+		setTextRef(rowID2, contingency ? (conditions[row.Param2] ?? "") : textRef(svc, 25951), svc);
 		setTextRef(rowID3, contingency ? (targets[row.Param1] ?? "") : null, svc);
 		for (const [i, button] of [spellBtn1, spellBtn2, spellBtn3].entries()) {
 			const icon = row[`Spell${i + 1}Icon`];

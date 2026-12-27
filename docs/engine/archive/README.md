@@ -5,6 +5,7 @@ Older decisions, and audit reports whose findings are recent. Current work lives
 
 ## Recent audits
 
+- [The windows of Baldur's Gate: Enhanced Edition](audits/audit-bgee-windows-2026-12-27.md)
 - [GemRB commits since 0.9.5](audits/audit-upstream-commits-2026-12-25.md)
 - [Outline performance at 4K](audits/audit-outlines-2026-12-25.md)
 

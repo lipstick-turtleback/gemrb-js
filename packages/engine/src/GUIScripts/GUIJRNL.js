@@ -31,7 +31,8 @@ import { LabelFlags } from "../core/GUI/Label.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
-import { isBG2EE } from "./GameCheck.js";
+import { corrects, textRef } from "../games/index.js";
+import { placePage } from "./ChuMeasures.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 
@@ -105,6 +106,7 @@ export function getGameTime(time, svc) {
 /** InitJournalWindow (GUIJRNL.py:24–85). `journalWindow` is the CHU window
  * GUIJRNL:2 loaded by the top-window loader. */
 export function initJournalWindow(journalWindow, svc) {
+	placePage(journalWindow, svc, "journal");
 	viewAddAlias(journalWindow, "WIN_JRNL", 0, false);
 
 	const years = svc.gameData?.loadTable?.("YEARS") ?? null;
@@ -132,10 +134,10 @@ export function initJournalWindow(journalWindow, svc) {
 	// Section radio buttons (GUIJRNL.py:48–74): Quests completed 7/2, Journal
 	// 8/4, User 9/0, Quests 6/1 — each bound to the "Section" dict variable.
 	for (const [id, value, ref] of [
-		[7, 2, 45486],
+		[7, 2, textRef(svc, 45486)],
 		[8, 4, 15333],
-		[9, 0, 45487],
-		[6, 1, 45485],
+		[9, 0, textRef(svc, 45487)],
+		[6, 1, textRef(svc, 45485)],
 	]) {
 		const button = journalWindow.getControl(id);
 		if (!button) {
@@ -158,7 +160,7 @@ export function initJournalWindow(journalWindow, svc) {
 
 	// Order toggle (GUIJRNL.py:77–79).
 	const orderButton = journalWindow.getControl(10);
-	setTextRef(orderButton, 4627, svc);
+	setTextRef(orderButton, textRef(svc, 4627), svc);
 	orderButton?.setAction(ControlAction.Click, () => toggleOrderWindow(svc));
 
 	chapter = svc.GetGameVar?.("chapter") ?? 0;
@@ -173,10 +175,10 @@ export function toggleOrderWindow(svc) {
 	const button = journalWindow?.getControl(10) ?? null;
 	if (order) {
 		order = 0;
-		setTextRef(button, 4627, svc);
+		setTextRef(button, textRef(svc, 4627), svc);
 	} else {
 		order = 1;
-		setTextRef(button, 4628, svc);
+		setTextRef(button, textRef(svc, 4628), svc);
 	}
 	updateLogWindow(null, svc);
 }
@@ -185,6 +187,10 @@ export function toggleOrderWindow(svc) {
 function sortByName(je, svc) {
 	return svc.getString(je.Text).split("\n", 1)[0];
 }
+
+/** Would the texts of these two centred labels stand on each other? */
+export const sameLine = (a, b) =>
+	a.intersectsRegion(b) && Math.abs(a.y + a.h / 2 - (b.y + b.h / 2)) < 10;
 
 /** UpdateLogWindow (GUIJRNL.py:179–251) — refresh the chapter label, list and
  * sort/add button for the current Section. */
@@ -225,14 +231,14 @@ export function updateLogWindow(journalWindow, svc) {
 
 	const sortLabel = win.getControl(0x1000000a);
 	if (order) {
-		setTextRef(sortLabel, 45228, svc);
+		setTextRef(sortLabel, textRef(svc, 45228), svc);
 		entryList.sort((a, b) => {
 			const an = sortByName(a, svc);
 			const bn = sortByName(b, svc);
 			return an < bn ? -1 : an > bn ? 1 : 0;
 		});
 	} else {
-		setTextRef(sortLabel, 45202, svc);
+		setTextRef(sortLabel, textRef(svc, 45202), svc);
 		entryList.sort((a, b) => a.GameTime - b.GameTime);
 	}
 
@@ -240,17 +246,17 @@ export function updateLogWindow(journalWindow, svc) {
 	if (section === 0) {
 		sortLabel?.setText("");
 		// "Add" instead of sorting.
-		setTextRef(actionButton, 45488, svc);
+		setTextRef(actionButton, textRef(svc, 45488), svc);
 		actionButton?.setAction(ControlAction.Click, () => addUserEntry(svc));
 	} else {
-		setTextRef(actionButton, 4627, svc);
+		setTextRef(actionButton, textRef(svc, 4627), svc);
 		actionButton?.setAction(ControlAction.Click, () => toggleOrderWindow(svc));
 	}
 
-	// BG2:EE authors both captions at the same rectangle. GUIJRNL.py:188–191,
-	// 208–224 writes both, which overprints the chapter. Keep the chapter in
-	// that rectangle and expose the sort caption on its own button.
-	if (sortLabel && chapterLabel?.frame?.equals?.(sortLabel.frame)) {
+	// The Enhanced Editions' files put both captions on the same line (BG2:EE in the same rectangle, BG1:EE a
+	// few pixels apart). GUIJRNL.py:188–191, 208–224 writes both, which overprints the chapter. Keep the
+	// chapter there and expose the sort caption on its own button.
+	if (sortLabel && chapterLabel && sameLine(chapterLabel.frame, sortLabel.frame)) {
 		sortLabel.setVisible(false);
 		actionButton?.setTooltip(sortLabel.queryText());
 	}
@@ -281,7 +287,7 @@ export function updateLogWindow(journalWindow, svc) {
 /** SaveEntry (GUIJRNL.py:118–122) — commit the editor text as a journal entry
  * in the current section/chapter, then refresh the list. */
 export function saveEntry(window, text, svc) {
-	if (text) svc.SetJournalEntry?.(text, section, chapter, 61434);
+	if (text) svc.SetJournalEntry?.(text, section, chapter, textRef(svc, 61434));
 	window.close();
 	updateLogWindow(null, svc);
 }
@@ -310,7 +316,7 @@ export function deleteEntry(window, svc, entry = null) {
 	const no = confirmWindow.getControl(1);
 	setTextRef(no, 13727, svc);
 	no?.setAction(ControlAction.Click, () => confirmWindow.close());
-	setTextRef(confirmWindow.getControl(3), 57669, svc);
+	setTextRef(confirmWindow.getControl(3), textRef(svc, 57669), svc);
 	confirmWindow.displayModal(ModalShadow.Gray);
 }
 
@@ -356,7 +362,8 @@ export function addUserEntry(svc, entry = null) {
 	else Log(LogLevel.ERROR, "GUIJRNL", "AddUserEntry: editor title control missing");
 	// Port deviation (owner directive, rule 25; NOTEDATE-1): the CHU prints this date in the
 	// near-black ink of the journal's parchment, but here it stands on the window's dark top bar.
-	if (isBG2EE(svc)) title?.setColors(new Color(206, 206, 206, 255), new Color(0, 0, 0, 255));
+	if (corrects(svc, "NOTEDATE-1"))
+		title?.setColors(new Color(206, 206, 206, 255), new Color(0, 0, 0, 255));
 
 	const done = window.getControl(1);
 	setTextRef(done, 11973, svc);
@@ -378,7 +385,7 @@ export function addUserEntry(svc, entry = null) {
 	cancel?.setAction(ControlAction.Click, () => window.close());
 	// revert
 	const revert = window.getControl(3);
-	setTextRef(revert, 2240, svc);
+	setTextRef(revert, textRef(svc, 2240), svc);
 	revert?.setDisabled(!entry);
 	revert?.setAction(ControlAction.Click, () => {
 		text.setText(originalText);

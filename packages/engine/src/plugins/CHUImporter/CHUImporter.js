@@ -512,14 +512,13 @@ function getScrollbar(c, frame, services) {
 		Log(LogLevel.ERROR, "CHUImporter", "Unable to create scrollbar, no BAM: {}", c.image);
 		return null;
 	}
-	const {
-		frameUpUnpressed,
-		frameUpPressed,
-		frameDownUnpressed,
-		frameDownPressed,
-		frameTrough,
-		frameSlider,
-	} = c;
+	const { frameUpUnpressed, frameUpPressed, frameDownUnpressed, frameDownPressed } = c;
+	let { frameTrough, frameSlider } = c;
+	// Port deviation (rule 25; BARFRAMES-1): the knob cannot be the upper arrow; the file left the numbers out.
+	if (frameSlider === frameUpUnpressed) {
+		const known = services.getBarFrames?.(c.image);
+		if (known) ({ trough: frameTrough, slider: frameSlider } = known);
+	}
 	const frames = bam
 		? [
 				frameUpUnpressed,
@@ -607,7 +606,8 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			ctrl = getButton(c, frame, !w.width, services, location);
 		} else if (c.type === CHU_CONTROL.LABEL) {
 			const font = services.getFont?.(c.font) ?? null;
-			const authored = services.getString?.(c.textStrRef) ?? "";
+			const strRef = services.getCaptionRef?.(chu.name, w.windowId, c.controlId) ?? c.textStrRef;
+			const authored = services.getString?.(strRef) ?? "";
 			// Port deviation (rule 25; LABELCASE-1): the text file of the Enhanced Editions has labels
 			// in both cases, often on one page.
 			const mixed = labelFeature(GFFlags.HAS_EE_EFFECTS) && !labelFeature(GFFlags.LOWER_LABEL_TEXT);
@@ -684,6 +684,12 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			if (inset) ctrl.setMargins({ ...ctrl.getMargins(), ...inset });
 			linked = getLinkedControl(win, c.scrollbarId, CHU_CONTROL.SCROLLBAR);
 		} else if (c.type === CHU_CONTROL.SCROLLBAR) {
+			// Port deviation (rule 25; BARPLACE-1): a game can move a bar off its painted frame
+			const place = services.getBarPlace?.(chu.name, w.windowId, c.controlId);
+			if (place) {
+				[frame.x, frame.y] = place;
+				frame.h = place[2];
+			}
 			ctrl = getScrollbar(c, frame, services);
 			linked = getLinkedControl(win, c.textareaId, CHU_CONTROL.TEXTAREA);
 		} else {

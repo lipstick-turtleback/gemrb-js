@@ -28,7 +28,6 @@ import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
-import { Point } from "@gemrb-js/formats/core/Region.js";
 import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
@@ -36,6 +35,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { IE_SPELL_TYPE_PRIEST } from "../core/Spellbook.js";
+import { corrects, hasBG2Pages } from "../games/index.js";
 import {
 	getKnownSpell,
 	getKnownSpellsCount,
@@ -50,7 +50,7 @@ import {
 	setViewTooltip,
 	unmemorizeSpell,
 } from "../plugins/GUIScript/GUIScript.js";
-import { isBG2EE, isBG2OrEE, isBGEE } from "./GameCheck.js";
+import { isBG2OrEE, isBGEE } from "./GameCheck.js";
 import {
 	adjustWindowVisibility,
 	asksToConfirm,
@@ -101,7 +101,7 @@ export function initPriestWindow(window, svc) {
 	button?.setHotKey(GEM_KEY.RIGHT, 0, true);
 
 	// the seven level radios, BG2/EE only (:38–50)
-	if (isBG2OrEE(svc)) {
+	if (hasBG2Pages(svc)) {
 		for (let i = 0; i < 7; i++) {
 			const levelButton = window.getControl(55 + i);
 			levelButton?.setAction(ControlAction.Click, () => refreshPriestLevel(svc));
@@ -123,14 +123,14 @@ export function initPriestWindow(window, svc) {
 		slot.bindDictVariable("Memorized", i);
 		slot.setAnimation(null); // SetAnimation(None)
 		// from a 4x3 grid to the bottom (:61–68), see layoutPreparedRow
-		if (isBG2EE(svc)) {
+		if (corrects(svc, "BOOKROOM-1")) {
 			// "the bam isn't centered, so let's cheat"
 			slot.setFlags(ButtonFlags.NO_IMAGE, BitOp.OR);
 		}
 	}
 
-	if (isBG2EE(svc)) placePreparedLabel(window);
-	if (isBG2EE(svc)) levelLabels(window, 0x10000034, 0x10000032); // "Known", port addition (HEADLINE-1)
+	if (corrects(svc, "BOOKLABEL-1")) placePreparedLabel(window);
+	if (corrects(svc, "HEADLINE-1")) levelLabels(window, 0x10000034, 0x10000032); // "Known", port addition (HEADLINE-1)
 
 	// the known-spell (book) buttons (:70–75)
 	for (let i = 0; i < getGuiSpellButtonCount(svc); i++) {
@@ -174,7 +174,7 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 		if (i < memCnt) {
 			const ms = getMemorizedSpell(gs, pc, SPELL_TYPE, level, i);
 			if (ms) setSpellIcon(gs, slot, ms.SpellResRef, 0);
-			if (!isBG2EE(svc)) slot.setFlags(ButtonFlags.PICTURE, BitOp.SET);
+			if (!corrects(svc, "BOOKROOM-1")) slot.setFlags(ButtonFlags.PICTURE, BitOp.SET);
 			if (ms?.Flags && asksToConfirm(svc)) {
 				slot.setAction(ControlAction.Click, () => openPriestSpellUnmemorizeWindow(slot, svc));
 			} else {
@@ -221,7 +221,7 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 		if (!bookButton) continue;
 		const ks = knownSpells[i][0];
 		if (ks) setSpellIcon(gs, bookButton, ks.SpellResRef, 0);
-		if (!isBG2EE(svc)) bookButton.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
+		if (!corrects(svc, "BOOKROOM-1")) bookButton.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 		bookButton.setAction(ControlAction.Click, () => onPriestMemorizeSpell(bookButton, svc));
 		const spell = gs.gameData.getSpell(ks?.SpellResRef ?? "", true);
 		// SetVarAssoc("Memorized", book index) (:151) — the memorize handler
@@ -308,7 +308,7 @@ export function openPriestSpellInfoWindow(spell, svc) {
 	button?.setAction(ControlAction.Click, () => win.close());
 
 	// the name label: 0x0fffffff on BG2/EE, 0x10000000 elsewhere (:207–211)
-	const label = win.getControl(isBG2OrEE(svc) ? 0x0fffffff : 0x10000000);
+	const label = win.getControl(hasBG2Pages(svc) ? 0x0fffffff : 0x10000000);
 	setTextRef(label, spell?.SpellName, svc);
 	centreSpellTitle(win, svc); // SPELLTITLE-2
 

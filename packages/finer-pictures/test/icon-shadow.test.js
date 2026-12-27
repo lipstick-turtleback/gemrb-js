@@ -24,7 +24,10 @@ const ITEM = [
 ];
 
 /** A driver that notes what is drawn, and a slot with this picture. */
-function stage({ rows = ITEM, iconScale = () => () => null, find, budget } = {}) {
+/** All the time it needs: a busy computer must not decide a test. */
+const unhurried = { allows: () => true, run: (work) => work() };
+
+function stage({ rows = ITEM, iconScale = () => () => null, find, budget = unhurried } = {}) {
 	const drawn = [];
 	const made = [];
 	const video = {

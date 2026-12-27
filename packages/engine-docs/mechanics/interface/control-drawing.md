@@ -319,7 +319,7 @@ knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-li
 - **A click on a slider** moves the middle of the knob to the nearest step. Port deviation (rule 25; SLIDERNEAR-1): `Slider.cpp:75`
   adds the width of a step to an index and so never takes the step on the right.
 - **The Sound page of BG2:EE** has the button "Character Sounds" below its sliders. The file puts it on the first line of the
-  description (SOUNDPAGE-1, `arrangeSoundPage` in `GUIOPT.js`).
+  description (SOUNDPAGE-1, `sound` in [the profile of the game](../runtime/per-game-corrections.md)).
 
 ## MapControl::DrawSelf — the minimap (MapControl.cpp:139–197)
 

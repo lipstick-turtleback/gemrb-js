@@ -56,6 +56,7 @@ import {
 	WindowFlags,
 } from "@gemrb-js/engine";
 import { createItemCore } from "@gemrb-js/engine/core/GameScript/GSUtils.js";
+import { ControlType } from "@gemrb-js/engine/core/GUI/Control.js";
 import { getScriptingView } from "@gemrb-js/engine/core/GUI/GUIScriptInterface.js";
 import { CREItem } from "@gemrb-js/engine/core/Inventory.js";
 import { ADIRF } from "@gemrb-js/engine/core/Map.js";
@@ -314,6 +315,21 @@ const offCentre = (win) => {
 	return Math.abs(dx) <= 1 && Math.abs(dy) <= 1 ? null : { dx, dy };
 };
 
+/** Where every scroll bar of a window stands on the screen, also the hidden ones, which appear with a longer text. */
+function scrollBarsOf(view, x = 0, y = 0, shown = true, size = null) {
+	const at = { x: x + view.frame.x, y: y + view.frame.y };
+	const visible = shown && view.isVisible();
+	if (view.ControlType === ControlType.SCROLLBAR) {
+		// A bar with nothing to scroll has no size; the text keeps it (ScrollView.cpp:142–166).
+		const w = view.frame.w || (size?.w ?? 0);
+		const h = view.frame.h || (size?.h ?? 0);
+		return [{ id: view.controlId, ...at, w, h, visible }];
+	}
+	return view.subViews.flatMap((child) =>
+		scrollBarsOf(child, at.x, at.y, visible, view.savedSBSize),
+	);
+}
+
 /** Whole-window fingerprint: a click that repages or refills a window changes
  * controls other than the one pressed, so an effect is only visible across all. */
 const fingerprint = (win) => {
@@ -480,6 +496,11 @@ const panels = [
 ];
 if (args.extended)
 	panels.push(...extendedPanels({ pc, mage, cleric, sorcerer, thief, ranger }, selectPartyMember));
+/** A shop, a temple and an inn of each game. */
+const shops =
+	engine.gameType === "bgee"
+		? { fence: "INN2616", temple: "TEM2304", inn: "INN2616" }
+		: { fence: "ROGER", temple: "BHELM", inn: "BINNKEEP" };
 /** One store page: `ref` is opened as the game does, then its footer tab is pressed. */
 const storePage = (name, ref, tab, before) => ({
 	name,
@@ -494,13 +515,13 @@ const storePage = (name, ref, tab, before) => ({
 });
 if (args.extended && !args.layouts && !args.outcomes)
 	panels.push(
-		storePage("storeBuy", "ROGER", "buy"),
-		storePage("storeSteal", "ROGER", "steal"),
-		storePage("storeIdentify", "ROGER", "identify"),
-		storePage("storeCures", "BHELM", "cures"),
-		storePage("storeDonate", "BHELM", "donate"),
-		storePage("storeDrinks", "BINNKEEP", "drinks"),
-		storePage("storeRooms", "BINNKEEP", "rooms"),
+		storePage("storeBuy", shops.fence, "buy"),
+		storePage("storeSteal", shops.fence, "steal"),
+		storePage("storeIdentify", shops.fence, "identify"),
+		storePage("storeCures", shops.temple, "cures"),
+		storePage("storeDonate", shops.temple, "donate"),
+		storePage("storeDrinks", shops.inn, "drinks"),
+		storePage("storeRooms", shops.inn, "rooms"),
 		storePage("storeBag", "BAG02", null, (s) => openInventoryWindow(s)),
 	);
 const only = args.panel ? [].concat(args.panel) : null;
@@ -558,6 +579,7 @@ for (const panel of args.layouts || args.outcomes ? [] : panels) {
 			h: win.frame.h,
 			offCentre: offCentre(win),
 			controls: win.controls?.size ?? 0,
+			bars: scrollBarsOf(win),
 		};
 		entry.issues = measureWindow(win, drawFrame);
 		await render(`${panel.name}-before.png`);

@@ -96,14 +96,22 @@ DETECT_ILLUSION  24335       24185       136
 SET_TRAPS        24336       24186       137
 `;
 const BGEE_CORRECTION = [
+	`import { UNHARDCODED_BG1 as bg1 } from "./bg1.js";`,
 	`import { UNHARDCODED_BGEE as bgee } from "./bgee.js";`,
+	`import { correctMessages, correctPronouns } from "./bgee-texts.js";`,
+	`import { UNHARDCODED_SHARED as shared } from "./shared.js";`,
 	"",
 	"// Port correction to unhardcoded/bgee/skills.2da:1–10. BG:EE's TLK",
 	"// uses different references for the four split stealth and trap rows.",
 	"// Keep the original table's priority so installed overrides still win.",
 	"export const UNHARDCODED_BGEE = Object.freeze({",
 	"\t...bgee,",
+	`\t"gender.2da": correctPronouns(bgee["gender.2da"]),`,
 	`\t"skills.2da": ${BT}${BGEE_SKILLS_2DA}${BT},`,
+	"\t// BGEE-SPLKN-1: upstream has those of BG2 here, where a new mage knows 40 spells of nine levels.",
+	`\t"splbrdkn.2da": bg1["splbrdkn.2da"],`,
+	`\t"splwizkn.2da": shared["splwizkn.2da"],`,
+	`\t"strings.2da": correctMessages(bgee["strings.2da"]),`,
 	"});",
 ].join("\n");
 // Port correction to unhardcoded/shared/defaults.ini:42 (DIFFSTART-2). The options slider counts from

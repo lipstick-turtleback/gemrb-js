@@ -8,13 +8,13 @@ import {
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point } from "@gemrb-js/formats/core/Region.js";
-import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
+import { corrects, gameProfile, textRef } from "../games/index.js";
 import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isBG2Demo, isBG2EE, isBGEE, isBlackPits } from "./GameCheck.js";
+import { hasTOB, isBG2Demo, isBG2EE, isBlackPits } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
 
 const next = (svc, script) => () => svc.setNextScript(script);
@@ -42,8 +42,15 @@ export function addVersionLabel(window, svc, y, width, x = 0, font = "REALMS") {
  * place on the whole screen (Start2.py:40–43, StartOpt.py:22–26), so on a screen wider than the window
  * the version stands off its middle. Here it takes the window's own size, and small letters.
  */
-export const addBG2EEVersionLabel = (window, svc) =>
-	addVersionLabel(window, svc, window.frame.h - 92, window.frame.w, 0, "NORMAL");
+export const addWindowVersionLabel = (window, svc) =>
+	addVersionLabel(
+		window,
+		svc,
+		window.frame.h - (gameProfile(svc).versionRise ?? 92),
+		window.frame.w,
+		0,
+		"NORMAL",
+	);
 
 /** Start2.py:18–33: the title and the emblem of the chosen campaign. */
 export function showCampaignTitle(window, svc, titleId, logoId) {
@@ -84,9 +91,7 @@ export function onLoad(svc) {
 		viewSetBackground(window, "STARTOLD", svc.gs ?? svc);
 	}
 	showCampaignTitle(window, svc, 6, 7);
-	const screen = svc.getScreenSize?.() ?? window.frame;
-	if (isBG2EE(svc)) addBG2EEVersionLabel(window, svc);
-	else if (isBGEE(svc)) addVersionLabel(window, svc, screen.h - 55, screen.w);
+	if (corrects(svc, "VERSPOT-1")) addWindowVersionLabel(window, svc);
 	else addVersionLabel(window, svc, 450, 640);
 
 	button(window, svc, 0, 15413, () => singlePlayerPress(window, svc))?.setDisabled(false);
@@ -115,7 +120,7 @@ function singlePlayerPress(window, svc) {
 		button(window, svc, 2, 0, null)?.setDisabled(true);
 	} else if (!isBG2Demo(svc)) {
 		const soa = svc.getVar("oldgame") === 1;
-		button(window, svc, 2, soa ? 33093 : 71175, () => {
+		button(window, svc, 2, soa ? textRef(svc, 33093) : textRef(svc, 71175), () => {
 			if (soa) tutorial(svc);
 			else {
 				svc.setVar("PlayMode", 0);
@@ -176,7 +181,7 @@ function tutorial(svc) {
 		window,
 		svc,
 		10,
-		33093,
+		textRef(svc, 33093),
 		async () => {
 			if (await beginCampaign(svc, 1, window)) window.close();
 		},

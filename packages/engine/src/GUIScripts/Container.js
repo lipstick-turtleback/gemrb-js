@@ -31,6 +31,7 @@ import { ControlAction, INVALID_VALUE } from "../core/GUI/Control.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { WindowPosition } from "../core/GUI/Window.js";
 import { IE_INV_ITEM } from "../core/Inventory.js";
+import { hasBG2Pages } from "../games/index.js";
 import {
 	changeContainerItem,
 	controlSetColor,
@@ -47,7 +48,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton } from "./Clock.js";
 import { isGameGUIHidden, setGameGUIHidden } from "./CommonWindow.js";
-import { isBG2, isBG2OrEE, isGemRBDemo, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
+import { isBG2, isGemRBDemo, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
 import { gameControlView } from "./GUICommon.js";
 import { createButtonLabel, setEncumbranceLabels, updateInventorySlot } from "./InventoryCommon.js";
@@ -250,7 +251,7 @@ export function openContainerWindow(svc = boundSvc) {
 	}
 
 	// Gears (time) when options pane is down
-	if (isBG2OrEE(svc)) createClockButton(window.getControl(62), svc);
+	if (hasBG2Pages(svc)) createClockButton(window.getControl(62), svc);
 
 	// 0-5 - Ground Item
 	for (let i = 0; i < groundSize(svc); i++) {

@@ -7,6 +7,7 @@ import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
+import { textRef } from "../games/index.js";
 
 /** OnLoad and choice callbacks (GUICG24.py:10–51). */
 export function onLoad(svc) {
@@ -25,10 +26,10 @@ export function onLoad(svc) {
 		return null;
 	}
 	window.setFlags(WindowFlags.AlphaChannel, BitOp.OR);
-	instructions.setText(svc.getString(53605));
+	instructions.setText(svc.getString(textRef(svc, 53605)));
 	for (const [button, ref, script] of [
-		[file, 53604, "ImportFile"],
-		[game, 53602, "ImportGame"],
+		[file, textRef(svc, 53604), "ImportFile"],
+		[game, textRef(svc, 53602), "ImportGame"],
 		[cancel, 13727, "CharGen"],
 	]) {
 		button.setText(svc.getString(ref));

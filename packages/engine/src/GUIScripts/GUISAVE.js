@@ -11,6 +11,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
+import { gameProfile } from "../games/index.js";
 import { isBG1, isBG2OrEE, isIWD2, isPST, portraitsPerRow } from "./GameCheck.js";
 import { closeTopWindow, returnToStart } from "./GUICommonWindows.js";
 
@@ -76,6 +77,13 @@ export function saveTime(svc, save, { getString, getGameVar, getToken }) {
 	if (isBG2OrEE(svc)) {
 		const chapter = (save.getChapter?.() ?? getGameVar?.("CHAPTER") ?? 0) & 0x7fffffff;
 		const ref = CHAPTERS.at(chapter - 1);
+		return [ref && getString(ref), date].filter(Boolean).join(", ");
+	}
+	// Port addition (rule 25; SAVECHAPTER-1): the Enhanced Edition of the first game, from its profile
+	const { chapters } = gameProfile(svc);
+	if (chapters) {
+		const chapter = (save.getChapter?.() ?? getGameVar?.("CHAPTER") ?? 0) & 0x7fffffff;
+		const ref = chapters.refs[chapter - chapters.first];
 		return [ref && getString(ref), date].filter(Boolean).join(", ");
 	}
 	if (isBG1(svc)) {

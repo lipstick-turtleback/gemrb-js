@@ -20,7 +20,6 @@ import { Region, Size } from "@gemrb-js/formats/core/Region.js";
 import { Color, ColorRed, ColorWhite, ColorYellow } from "@gemrb-js/formats/core/RGBAColor.js";
 import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
@@ -29,10 +28,10 @@ import { Label, labelCase } from "../core/GUI/Label.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { TextEditFlags } from "../core/GUI/TextEdit.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
-import { getDraggedItem } from "../core/Interface.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../core/Inventory.js";
 import { LSR_FULL, LSR_KNOWN, LSR_LEVEL, LSR_OK, LSR_STAT } from "../core/Spellbook.js";
 import { StoreActionFlags } from "../core/Store.js";
+import { corrects, hasBG2Pages, textRef } from "../games/index.js";
 import {
 	buttonSetPicture,
 	controlSetVarAssoc,
@@ -504,7 +503,7 @@ export function onDragItem(svc, btn) {
 			slotType.Effects === 6 /* TYPE_OFFHAND, ie_slots.py:34 */
 		) {
 			slotType.ResRef = "";
-			svc.gs.displaymsg?.displayStringRef(61355, ColorWhite);
+			svc.gs.displaymsg?.displayStringRef(textRef(svc, 61355), ColorWhite);
 		}
 		if (slotType.ResRef !== "") {
 			if (slotItem) {
@@ -570,7 +569,12 @@ export function putItemInBag(svc, pc, slot, bagItem) {
 		// :133–138 — the refusal message by family: IWD1/IWD2 24893, TOB 54692, else 9375.
 		let msg = 9375;
 		if (ret & StoreActionFlags.Capacity) {
-			msg = isIWD1(svc) || isIWD2(svc) ? 24893 : hasTOB(svc) ? 54692 : 9375;
+			msg =
+				isIWD1(svc) || isIWD2(svc)
+					? 24893
+					: hasTOB(svc) || corrects(svc, "SCROLLTEXT-1")
+						? textRef(svc, 54692)
+						: 9375;
 		}
 		gs.displaymsg?.displayStringRef(msg, ColorWhite);
 		Log(
@@ -1021,7 +1025,7 @@ export function openItemInfoWindow(svc, button, ground) {
 	const description = window.getControl(5);
 	description.setText(getItemDescription(svc, item, identified));
 	// :410–413 — only BG2 and its EE editions recolour the description's initials.
-	if (isBG2OrEE(svc)) description.setColor(COLOR_WHITISH, COLOR_TYPE.INITIALS);
+	if (hasBG2Pages(svc)) description.setColor(COLOR_WHITISH, COLOR_TYPE.INITIALS);
 	window.setEventProxy(description);
 	bindDialogButton(window, 4, svc.getString(strrefs[0]), () => window.close()).makeDefault();
 	// InventoryCommon.py:444–452 — the larger description art is separate from the slot icon.
@@ -1077,8 +1081,8 @@ export function openItemInfoWindow(svc, button, ground) {
 		const containerText =
 			isIWD2(svc) || isHOW(svc)
 				? svc.getString(24891)
-				: isBG2OrEE(svc)
-					? svc.getString(44002)
+				: hasBG2Pages(svc)
+					? svc.getString(textRef(svc, 44002))
 					: "Open container";
 		bindDialogButton(
 			window,
@@ -1103,7 +1107,7 @@ export function openItemInfoWindow(svc, button, ground) {
 		bindDialogButton(
 			window,
 			9,
-			svc.getString(4373),
+			svc.getString(textRef(svc, 4373)),
 			itemPress(window, () => svc.UseItem(pc, slot, 0, 5)),
 		);
 	}
@@ -1241,10 +1245,12 @@ export function readItemWindow(svc, pc, entry, slot, spellRef) {
  * — verified, unit-tested (r1890-inventory-tail.test.js).
  */
 export function scrollFailureRef(svc, ret) {
-	if (ret === LSR_KNOWN && hasTOB(svc)) return 72873;
+	// Port addition (rule 25; SCROLLTEXT-1): BG1:EE has these texts without the expansion.
+	const later = hasTOB(svc) || corrects(svc, "SCROLLTEXT-1");
+	if (ret === LSR_KNOWN && later) return textRef(svc, 72873);
 	if (ret === LSR_KNOWN && isPST(svc)) return 50394;
-	if (ret === LSR_STAT && hasTOB(svc)) return 72874; // your spell school does not permit you
-	if (ret === LSR_LEVEL && hasTOB(svc)) return 48806; // inadequate intelligence (approximation)
+	if (ret === LSR_STAT && later) return textRef(svc, 72874); // your spell school does not permit you
+	if (ret === LSR_LEVEL && later) return textRef(svc, 48806); // inadequate intelligence (approximation)
 	if (ret === LSR_FULL && isBG2OrEE(svc)) return 32097;
 	if (ret === LSR_FULL && isPST(svc)) return 50395;
 	if (isPST(svc)) return 4250;
@@ -1316,7 +1322,7 @@ export function openAbilitiesWindow(svc, pc, entry, slot) {
 	for (let i = 0; i < 3; i++) {
 		const button = window.getControl(i + 1);
 		// :1041–1042 — the GUIBTBUT frame only exists in the BG2 family.
-		if (isBG2OrEE(svc)) setSprites(svc.gs, button, "GUIBTBUT", i, 0, 1, 2, 0);
+		if (hasBG2Pages(svc)) setSprites(svc.gs, button, "GUIBTBUT", i, 0, 1, 2, 0);
 		// :1043–1044 — the three buttons are one radio group bound to "Ability".
 		button.setFlags(ButtonFlags.RADIOBUTTON, BitOp.OR);
 		controlSetVarAssoc(svc.gs, button, "Ability", i);

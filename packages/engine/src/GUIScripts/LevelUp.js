@@ -17,7 +17,7 @@ import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
+import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { getScriptingView, registerScriptableControl } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
@@ -31,19 +31,10 @@ import {
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
 } from "../core/Spellbook.js";
+import { corrects, gameProfile } from "../games/index.js";
 import { applyNamedEffect, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { addScrollbarProxy } from "./CommonWindow.js";
-import {
-	isAnyEE,
-	isBG1,
-	isBG2,
-	isBG2EE,
-	isBGEE,
-	isIWD1,
-	isIWDEE,
-	usesBG2GUI,
-} from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isBGEE, isIWD1, isIWDEE, usesBG2GUI } from "./GameCheck.js";
 import { createView, deleteControl, ViewType } from "./GUIClasses.js";
 import { getActorClassTitle, getKitIndex, shareFont } from "./GUICommon.js";
 import { getStatOverview, updateActorDescription } from "./GUIREC.js";
@@ -223,7 +214,9 @@ function fillSkillRoom(window, profs, services) {
 		Log(LogLevel.ERROR, "LevelUp", "the place of the skills lacks a control");
 		return;
 	}
-	const frame = new Region(place.x, bar.frame.y, bar.frame.x - place.x - 6, bar.frame.h);
+	// BG1:EE's art has a post between the names and the buttons of the skills; the text ends before it.
+	const end = gameProfile(services).skillPost ?? bar.frame.x;
+	const frame = new Region(place.x, bar.frame.y, end - place.x - 6, bar.frame.h);
 	const area = createView(PROFS_TEXT, ViewType.TEXTAREA, frame, services, { font: results.font });
 	for (let i = 0; i < 4; i++) deleteControl(window, 120 + i, "LevelUp");
 	area.setColor(results.colors.normal, COLOR_TYPE.NORMAL);
@@ -321,7 +314,7 @@ export function openLevelUpWindow(pc, services) {
 	// (GUIScript.cpp:5452–5467).
 	window.getControl(0x10000000 + 90)?.setText(pc.getShortName());
 	window.getControl(0x10000000 + 106)?.setText(getActorClassTitle(pc, gameData, getString));
-	if (isBG2EE(services))
+	if (corrects(services, "NAMEFONT-1"))
 		shareFont(window.getControl(0x10000000 + 90), window.getControl(0x10000000 + 106));
 
 	// :185–199 — BG1/IWD1 only: the AC / current-HP / max-HP labels with their tooltips. BG2/EE
@@ -383,7 +376,7 @@ export function openLevelUpWindow(pc, services) {
 	skills = setupSkillsWindow(pc, 1, window, redrawSkills, level1, level2, services, {
 		scroll: bg2OrEE,
 	});
-	if (isBG2EE(services) && sel && skills && !skills.indices.length)
+	if (corrects(services, "LEVELROOM-1") && sel && skills && !skills.indices.length)
 		fillSkillRoom(window, sel, services);
 	const gains = {
 		classes,

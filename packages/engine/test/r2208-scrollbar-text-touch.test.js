@@ -40,9 +40,8 @@ test("the scrollbar template uses each game's own BAM and frame order (GUIClasse
 		["bg2", "GUISCRCW", [0, 1, 2, 3, 5, 4]],
 		["bg2ee", "GUISCRCW", [0, 1, 2, 3, 5, 4]],
 		["bg1", "GUIWSBR", [0, 1, 2, 3, 6, 7]],
-		// GUIClasses.py:15–25 maps `bgee` to GUISCRCW, and IsBG1() is false for it, so the frame
-		// order stays the plain six — upstream's own quirk, kept.
-		["bgee", "GUISCRCW", [0, 1, 2, 3, 4, 5]],
+		// Upstream leaves `bgee` at the plain order, which swaps rod and knob: the file is laid out like BG2's.
+		["bgee", "GUISCRCW", [0, 1, 2, 3, 5, 4]],
 		["iwd", "GUISBR", [0, 1, 2, 3, 4, 5]],
 		["iwd2", "GBTNSCRL", [0, 1, 2, 3, 4, 5]],
 		["pst", "CGSCRL1", [0, 1, 2, 3, 4, 5]],

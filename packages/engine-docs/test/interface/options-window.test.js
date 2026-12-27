@@ -79,6 +79,7 @@ function fakeControl(id) {
 			return this;
 		},
 		getPosition: () => 0,
+		superView: { convertPointToWindow: (point) => point },
 		assignScriptingRef(id2, group) {
 			this.alias = [group, id2];
 			return {};

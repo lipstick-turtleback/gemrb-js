@@ -91,7 +91,7 @@ async function startEngine({ files, saves, video, frame, clock, params, page, si
 			files.inner ?? files, // movies are streamed past the cache of the files
 			signal,
 			() => eng.dictionary.get("Volume Movie") ?? 100,
-			{ languagePath: () => eng.config.GameLanguagePath, readArchived: film },
+			{ languagePath: () => eng.config.GameLanguagePath ?? "lang/en_US", readArchived: film },
 		),
 		openAreaFilm: createWebFilms(film, document, signal),
 		audio: page.audio.SDL, // boot.js InitAudio

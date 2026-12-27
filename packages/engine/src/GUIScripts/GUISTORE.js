@@ -30,6 +30,7 @@ import { ModalShadow, WindowAction, WindowFlags, WindowPosition } from "../core/
 import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
 import { StoreActionFlags as F, StoreType } from "../core/Store.js";
 import { ITEM_BAG, ITEM_PC, ITEM_STORE } from "../core/StoreSession.js";
+import { corrects, hasBG2Pages, textRef } from "../games/index.js";
 import { DS } from "../includes/defsounds.js";
 import {
 	closeRighthandStore as bindingsCloseRighthandStore,
@@ -46,18 +47,9 @@ import {
 	setSprites,
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
+import { placePage } from "./ChuMeasures.js";
 import { addScrollbarProxy } from "./CommonWindow.js";
-import {
-	isAnyEE,
-	isBG1,
-	isBG2EE,
-	isBG2OrEE,
-	isBGEE,
-	isIWD1,
-	isIWD2,
-	isPST,
-	SV_HEIGHT,
-} from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2OrEE, isIWD1, isIWD2, isPST, SV_HEIGHT } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
 import { asksToConfirm, getPlayerName } from "./GUICommon.js";
 import {
@@ -191,7 +183,7 @@ function storeTitleText(svc, getString, storeName) {
 function setupItemsLabel(svc, getString, { inventory, steal, name }) {
 	if ((inventory || steal) && !isPST(svc)) {
 		if (isIWD1(svc) || isIWD2(svc)) return getString(24890);
-		if (isBG2OrEE(svc)) return getString(28337);
+		if (hasBG2Pages(svc)) return getString(textRef(svc, 28337));
 		if (steal) return name;
 		return "";
 	}
@@ -245,7 +237,7 @@ export function infoWindow(svc, entry, item) {
 	const identified = Boolean(entry.Flags & IE_INV_ITEM.IDENTIFIED);
 	const pst = isPST(svc);
 	// :1527–1535 — which label carries the name differs per family
-	const [nameId, fakeId] = isBG2OrEE(svc)
+	const [nameId, fakeId] = hasBG2Pages(svc)
 		? [0x10000000, 0x10000007]
 		: pst
 			? [0x0fffffff, 0x10000000]
@@ -254,7 +246,7 @@ export function infoWindow(svc, entry, item) {
 	const alias = pst ? { INFTA: 4, INFBTN: 3, INFIMG: 6 } : { INFTA: 5, INFBTN: 4, INFIMG: 7 };
 	win.getControl(fakeId)?.setText(""); // :1543–1544 fake label
 	// :1546–1554 — the description bam, only in BG1, BG2/EE and PST
-	if (isBG1(svc) || isBG2OrEE(svc) || pst) {
+	if (isBG1(svc) || hasBG2Pages(svc) || pst) {
 		const button = win.getControl(alias.INFIMG);
 		button.setFlags(
 			ButtonFlags.PICTURE | ButtonFlags.CENTER_PICTURES | ButtonFlags.NO_IMAGE,
@@ -278,7 +270,7 @@ export function infoWindow(svc, entry, item) {
 	// GUISTORE.py:1577–1579 — "hide the empty button": BG2/EE and IWD2 DELETE control 9
 	// (Window.DeleteControl), they do not just hide it. A hidden control stays in the window's
 	// control list, so it keeps focus/hotkey/mouse dispatch upstream's removal takes away.
-	if (isBG2OrEE(svc) || isIWD2(svc)) deleteControl(win, 9, "GUISTORE");
+	if (hasBG2Pages(svc) || isIWD2(svc)) deleteControl(win, 9, "GUISTORE");
 	const done = press(win, alias.INFBTN, svc.getString(storeStrrefs(svc).done), () => win.close());
 	win.displayModal(ModalShadow.Gray);
 	win.setFocused(done);
@@ -288,7 +280,7 @@ export function infoWindow(svc, entry, item) {
 function openItemAmountWindow(svc, entry, amount, select) {
 	// GUISTORE.py:1302–1310 — IWD1/IWD2 use the 20-pane amount window, BG2/EE the 16-pane one,
 	// and every other game type has none at all (`else: return`).
-	const wid = isIWD1(svc) || isIWD2(svc) ? 20 : isBG2OrEE(svc) ? 16 : 0;
+	const wid = isIWD1(svc) || isIWD2(svc) ? 20 : hasBG2Pages(svc) ? 16 : 0;
 	if (!wid) {
 		Log(
 			LogLevel.WARNING,
@@ -550,6 +542,7 @@ export function bindStoreStealWindow(win, footer, svc) {
 	const { store } = session;
 	const rows = itemButtonCount(svc);
 	const offset = Number(svc.isEE);
+	placePage(win, svc, "storeSteal");
 	const bars = [win.getControl(9 + offset), win.getControl(10 + offset)];
 	const backpack = win.getControl(37);
 	const number = svc.getFont("NUMBER");
@@ -789,6 +782,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	const rows = itemButtonCount(svc);
 	const selected = [new Map(), new Map()];
 	const lists = [[], []];
+	placePage(win, svc, "storeBuy");
 	const bars = [win.getControl(11), win.getControl(12)];
 	const actions = [win.getControl(2), win.getControl(3)];
 	const prices = [win.getControl(0x1000002b), win.getControl(0x1000002c)];
@@ -874,7 +868,11 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		win
 			.getControl(0x0fffffff)
 			?.setText(
-				isIWD1(svc) || isIWD2(svc) ? getString(26291) : isBG2OrEE(svc) ? getString(51881) : "",
+				isIWD1(svc) || isIWD2(svc)
+					? getString(26291)
+					: hasBG2Pages(svc)
+						? getString(textRef(svc, 51881))
+						: "",
 			);
 		win.getControl(0x1000002f).setText("");
 		win.getControl(0x10000030).setText("");
@@ -886,7 +884,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 	const captionOf = (side) => {
 		if (!inventory) return side ? storeStrrefs(svc).sell : storeStrrefs(svc).buy;
 		if (isIWD1(svc) || isIWD2(svc)) return side ? 26288 : 26287;
-		if (isBG2OrEE(svc)) return side ? 51883 : 51882;
+		if (hasBG2Pages(svc)) return side ? textRef(svc, 51883) : textRef(svc, 51882);
 		return 0; // nothing to say
 	};
 	actions[0].setText(captionOf(0) === 0 ? "" : getString(captionOf(0)));
@@ -1096,14 +1094,14 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 		// GUISTORE.py:1264–1276 — the close-container button is live and labelled exactly
 		// while a container is open (NO_IMAGE is *cleared*), and dead otherwise — inside
 		// `GameCheck.IsBG2OrEE ()`, so no other CHU pack's control 50 is touched here.
-		if (closeBagButton && isBG2OrEE(svc)) {
+		if (closeBagButton && hasBG2Pages(svc)) {
 			// GUISTORE.py:1264–1272 — the condition is `Bag`, the *righthand* store: a bag
 			// opened the ordinary way leaves the button LOCKED with no text, and `CloseBag`
 			// returns on its first line (`:1158–1169`). The port's `isBag() || rhstore` made
 			// it live for a current-store container and tore the whole store down on press
 			// (STORE17-F6, r2107).
 			if (getRighthandStore()) {
-				closeBagButton.setText(getString(BAG_CLOSE));
+				closeBagButton.setText(getString(textRef(svc, BAG_CLOSE)));
 				closeBagButton.setState(ButtonState.UNPRESSED); // IE_GUI_BUTTON_ENABLED
 				closeBagButton.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 			} else {
@@ -1252,7 +1250,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
  * (710 − 598) × 2 + 598; the packs author both windows from the top of the screen anyway. */
 export function storeWindowPlacement(svc) {
 	const h = svc?.getSystemVariable?.(SV_HEIGHT) ?? 0;
-	const eeBar = isBG2EE(svc) || isBGEE(svc);
+	const eeBar = corrects(svc, "STORE-FIT-1");
 	if (h < 600 || (svc?.isIWD2 && h < 934) || (eeBar && h < 822)) {
 		return WindowPosition.Hmid | WindowPosition.Top;
 	}
@@ -1277,7 +1275,7 @@ function trimBackpackOverhang(win) {
  * window, so the pair is centred on the screen. Upstream places the page alone and hangs the
  * bar under it (GUISTORE.py:97–102, :161–162), which leaves the pair high or low. */
 function centreStorePair(topwin, storewin, svc) {
-	if (!isBG2EE(svc) && !isBGEE(svc)) return;
+	if (!corrects(svc, "STORE-CENTRE-1")) return;
 	const h = svc?.getSystemVariable?.(SV_HEIGHT) ?? 0;
 	if (h <= 0) return; // no screen size to centre on
 	const { x, w, h: pageH } = topwin.frame;
@@ -1359,7 +1357,7 @@ export function openStoreShoppingWindow(svc, button = null) {
 	if (window) {
 		const onClose = window.eventHandlers.get(WindowAction.Closed);
 		window.setEventHandler(WindowAction.Closed, () => {
-			bound.releaseRightStore();
+			bound?.releaseRightStore?.();
 			onClose?.();
 		});
 	}
@@ -1434,6 +1432,7 @@ export function bindStoreIdentifyWindow(win, footer, svc) {
 	const session = storeSession;
 	const { getString } = svc;
 	const rows = itemButtonCount(svc);
+	placePage(win, svc, "storeIdentify");
 	const bar = win.getControl(7);
 	const identify = win.getControl(5);
 	const textarea = win.getControl(23);
@@ -1676,6 +1675,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 	const { getString } = svc;
 	const rows = itemButtonCount(svc);
 	viewAddAlias(win, "WINHEAL", 0, false);
+	placePage(win, svc, "storeCures");
 	const bar = win.getControl(7);
 	const heal = win.getControl(5);
 	const textarea = win.getControl(23);
@@ -1684,7 +1684,7 @@ export function bindStoreHealWindow(win, footer, svc) {
 
 	// Upstream binds the radio bar in OpenStoreWindow (:239–257), after the bar exists.
 	if (footer) bindStoreFooter(footer, svc, () => win.close(), "cures");
-	heal.setText(getString(storeStrrefs(svc).heal));
+	heal.setText(getString(textRef(svc, storeStrrefs(svc).heal)));
 	heal.setAction(ControlAction.Click, buyHeal);
 
 	// GUISTORE.py:753–755 — the cure rows' caption ids: 0x1000000c normally, +1 on IWD2
@@ -2082,7 +2082,7 @@ export function bindStoreRumourWindow(win, footer, svc) {
 		);
 	}
 	// GUISTORE.py:826–831 — the tavern-quality BAM is loaded for BG1 and BG2/EE only.
-	if (bg1 || isBG2OrEE(svc)) {
+	if (bg1 || hasBG2Pages(svc)) {
 		if (quality) {
 			// Tavern quality image: TVRNQUL0–3 chosen by flags bits 9–10.
 			setSprites(svc.gs, quality, `TVRNQUL${(session.store.Flags >> 9) & 3}`, 0, 0, 0, 0, 0);
@@ -2096,6 +2096,7 @@ export function bindStoreRumourWindow(win, footer, svc) {
 	// GUISTORE window 8 control 5 is the sixth *drink row*; the authored scrollbar follows
 	// the rows (control 7 = ItemButtonCount + 1), so the port takes that control and gives
 	// it the range that matches the visible rows. Measured from the shipped CHU.
+	placePage(win, svc, "storeDrinks");
 	const bar = win.getControl(rows);
 	bar?.setVisible(true); // "falsely linked to a TextArea" (:833–835)
 	setupScrollBar(bar, session.store.DrinksCount - rows, "TopIndex", svc); // GUISTORE.py:840–844

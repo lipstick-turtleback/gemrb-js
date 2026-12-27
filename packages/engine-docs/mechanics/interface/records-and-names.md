@@ -125,7 +125,7 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
 - **Hit points on a portrait** are centred inside the green frame, in the interface font, over a
   black shadow (HPTEXT-1).
 - **Text areas** keep 10 px from their painted frame on the left and 8 px at the top. The files put them between 1 and 20 px
-  from it. `ChuMeasures.js` holds the missing margin of each of 40 areas, measured in the art, and the window loader adds it
+  from it. [The profile of each game](../runtime/per-game-corrections.md) holds the missing margins, measured in its art, and the window loader adds them
   (TEXTMARGIN-1, which replaces TEXTTOP-1).
 - **The page for portraits of one's own**, in character creation and in the game: where there is no portrait to list, the
   explanations fill their boxes in the size of the message log. Beside a list they stay small (PORTTEXT-1). In the game the

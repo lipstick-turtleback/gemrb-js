@@ -21,6 +21,7 @@ import { roll } from "../core/Interface.js";
 import { IE_INV_ITEM, SLOT } from "../core/Inventory.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { CREVersion } from "../core/versions.js";
+import { textRef } from "../games/index.js";
 import {
 	GTV,
 	getItemDict,
@@ -159,7 +160,7 @@ export function customizeChar(myChar, svc) {
 	const bio = svc.GetToken?.("BIO");
 	let bioStrRef = defaultBiographyRef(svc);
 	if (bio) {
-		bioStrRef = 62016;
+		bioStrRef = textRef(svc, 62016);
 		call(svc, "createString", bioStrRef, bio);
 	}
 	// GemRB.SetPlayerString (GUIScript.cpp:5552–5572): StrRefs[74]

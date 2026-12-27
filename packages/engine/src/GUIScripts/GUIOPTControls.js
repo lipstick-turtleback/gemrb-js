@@ -5,7 +5,7 @@
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
-import { Point } from "@gemrb-js/formats/core/Region.js";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Color, ColorBlack } from "@gemrb-js/formats/core/RGBAColor.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
@@ -14,20 +14,21 @@ import { getGuiDictionary, viewAddAlias } from "../core/GUI/GUIScriptInterface.j
 import { LabelFlags } from "../core/GUI/Label.js";
 import { Slider } from "../core/GUI/Slider.js";
 import { ModalShadow } from "../core/GUI/Window.js";
+import { gameProfile, hasBG2Pages, textRef } from "../games/index.js";
 import { controlSetVarAssoc, setBAM, setSprites } from "../plugins/GUIScript/GUIScript.js";
-import { isBG1, isBG2OrEE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
+import { isBG1, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 
 /** OptButton (GUIOPTControls.py:101–107). */
 export function optButton(window, svc, id, strref, action) {
 	const button = window.getControl(id);
-	button.setText(svc.getString(strref));
+	button.setText(svc.getString(textRef(svc, strref)));
 	button.setAction(ControlAction.Click, action);
 	return button;
 }
 
 // GUIOPTExtra.py:195–209,327–333 passes literal help alongside GUIOPT.py's strrefs.
 function optionText(svc, ref) {
-	return typeof ref === "number" ? svc.getString(ref) : (ref ?? "");
+	return typeof ref === "number" ? svc.getString(textRef(svc, ref)) : (ref ?? "");
 }
 
 /** GUIOPTControls.py:36–48,88–97,159–164. Resolve the page before a nested
@@ -90,7 +91,7 @@ export function optCheckbox(
 	button.setFlags(ButtonFlags.CHECKBOX, BitOp.OR);
 	// GUIOPTControls.py:79–86 — each family has its own checkbox BAM; the port drew BG2's
 	// ROUNDBUT on every game, PST's GPERBUT4 pages included (CHU-74).
-	if (isBG2OrEE(svc)) setSprites(svc.gs, button, "ROUNDBUT", 0, 0, 1, 2, 3);
+	if (hasBG2Pages(svc)) setSprites(svc.gs, button, "ROUNDBUT", 0, 0, 1, 2, 3);
 	else if (isIWD2(svc)) setSprites(svc.gs, button, "GBTNOPT4", 0, 0, 1, 2, 3);
 	else if (isIWD1(svc) || isBG1(svc)) setSprites(svc.gs, button, "GMPPARBC", 3, 1, 2, 3, 5);
 	else if (isPST(svc)) setSprites(svc.gs, button, "GPERBUT4", 0, 0, 1, 2, 3);
@@ -134,32 +135,13 @@ export function optUnused(window, svc, { id, label, buddy, help }) {
 	}
 	if (control instanceof Slider) control.setPosition(control.knobStepsCount >> 1);
 	else {
-		if (isBG2OrEE(svc)) setSprites(svc.gs, control, "ROUNDBUT", 0, 0, 1, 2, 3);
+		if (hasBG2Pages(svc)) setSprites(svc.gs, control, "ROUNDBUT", 0, 0, 1, 2, 3);
 		control.setState(ButtonState.UNPRESSED);
 	}
 	greyOut(control, window.getControl(label));
 	optBuddyLabel(window, svc, buddy, null, help);
 }
 
-/**
- * Port deviation (owner request, rule 25; OPTROWS-1): in the Enhanced Edition's file some rows and columns of
- * the option pages stand a few pixels apart. `places` gives a control its new x and y; null keeps one.
- */
-export function placeControls(window, places) {
-	for (const [id, x, y] of places) {
-		const control = window.getControl(id);
-		if (control) control.setFrameOrigin(new Point(x ?? control.frame.x, y ?? control.frame.y));
-	}
-}
-
-/** The two columns of the auto-pause page and of the enhancements, which borrow it. */
-export const PAUSE_PLACES = [
-	[0x10000006, null, 183],
-	[0x10000008, null, 238],
-	[0x1000000b, null, 293],
-	[0x1000001b, null, 348],
-	[0x1000001f, 451, null],
-];
 /** OptRadio (GUIOPTControls.py:51–66) + PreselectRadioGroup (GUIOPT.py:116–125):
  * a radio group sets the variable to the chosen button's value. */
 export function optRadio(
@@ -175,7 +157,7 @@ export function optRadio(
 	// Port deviation (owner directive, rule 25; RADIO-1): GUIOPT.CHU gives these buttons frame 0
 	// for "selected", the same picture as "not selected". OptCheckbox (:79–80) sets the lit frame
 	// for BG2; OptRadio has no such line, so upstream never shows which one is chosen.
-	else if (isBG2OrEE(svc)) setSprites(svc.gs, button, "ROUNDBUT", 0, 0, 1, 2, 3);
+	else if (hasBG2Pages(svc)) setSprites(svc.gs, button, "ROUNDBUT", 0, 0, 1, 2, 3);
 	const show = bindHelp(window, svc, label, name, help, defaultHelp);
 	const dict = getGuiDictionary();
 	const selected = svc.getOption(variable) ?? 0;

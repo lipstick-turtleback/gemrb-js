@@ -21,6 +21,7 @@ import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { damageRange } from "../core/CombatDetails.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { View, ViewFlags } from "../core/GUI/View.js";
+import { textRef } from "../games/index.js";
 import { getPlayerStat, spriteFromPy } from "../plugins/GUIScript/GUIScript.js";
 import { getACStyleBonus } from "./GUICommon.js";
 
@@ -100,7 +101,7 @@ function weaponName(pc, report, svc) {
 
 /** The four boxes: the text of the two values upstream lacks, and the lines of each box. */
 export function statDetails(pc, svc) {
-	const caption = (ref) => svc.getString(ref);
+	const caption = (ref) => svc.getString(textRef(svc, ref));
 	const lines = (rows) =>
 		rows
 			.filter(([, value]) => value !== 0 && value !== undefined)
@@ -185,7 +186,7 @@ export function statDetails(pc, svc) {
  * the lines always add up to the number shown.
  */
 export function statHints(pc, svc) {
-	const caption = (ref) => svc.getString(ref);
+	const caption = (ref) => svc.getString(textRef(svc, ref));
 	const stat = (id) => getPlayerStat(pc, id);
 	const adds = (total, rows) => {
 		const other = total - rows.reduce((sum, [, value]) => sum + value, 0);

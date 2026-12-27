@@ -66,6 +66,7 @@ test("CBT14-2: the harpy wail passes audio enums, so the channel volume applies 
 
 test("CGR14-1: the BG:EE start window loads its own theme (bg2/Start.py:113)", () => {
 	const music = [];
+	const labels = [];
 	const controls = new Map();
 	const control = (id) => {
 		if (!controls.has(id)) {
@@ -81,11 +82,17 @@ test("CGR14-1: the BG:EE start window loads its own theme (bg2/Start.py:113)", (
 	};
 	const svc = {
 		gameType: "bgee",
-		loadWindow: (id) => (id === 7 ? { getControl: (cid) => control(cid), addSubview() {} } : null),
+		loadWindow: (id) =>
+			id === 7
+				? { getControl: (cid) => control(cid), addSubview: (label) => labels.push(label) }
+				: null,
 		getString: (ref) => `[${ref}]`,
 		loadMusicPL: (name) => music.push(name),
 	};
 	const built = runStartBG1EE(svc);
 	assert.ok(built, "window 7 was built");
 	assert.deepEqual(music, ["oldthm.mus"], "Start.py:113 — the start screen's theme");
+	// STARTVER-1: upstream's 100 px cut the name of the engine; the middle, 690–696, stays.
+	const { x, w } = labels[0].frame;
+	assert.deepEqual([x, w], [596, 200]);
 });

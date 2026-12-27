@@ -1,0 +1,67 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Port addition: no upstream counterpart — the corrections that hold for the window files of every
+// Enhanced Edition, because they follow from the controls of the page and not from measured pixels.
+
+/** Ledger ids; each is explained where the code asks for it. */
+export const EE_CORRECTIONS = Object.freeze([
+	"BOOKLABEL-1",
+	"BOOKROOM-1",
+	"CGPOS-1",
+	"CGTITLE-1",
+	"DEADOPT-1",
+	"DOTS-1",
+	"DUALNAMES-1",
+	"DUALTITLE-1",
+	"GRIDBAR-1",
+	"HLA-SPARE-1",
+	"HEADLINE-1",
+	"LEFTPANEL-1",
+	"LEVELROOM-1",
+	"NAMEFONT-1",
+	"NOTEDATE-1",
+	"POINTROWS-1",
+	"PORTNOW-1",
+	"PORTTITLE-1",
+	"SORCBOOK-1",
+	"STORE-CENTRE-1",
+	"STORE-FIT-1",
+	"VERSPOT-1",
+]);
+
+/** The bar of GUISLDR ends at 192 px of 200, and the knob is 11 px wide (SLIDERSPAN-1). */
+export const EE_SLIDER_ENDS = Object.freeze({ GUISLDR: 181 });
+
+/** The id of a label in the window files. */
+export const label = (id) => 0x10000000 + id;
+
+/** Picture file of a scroll bar → the pictures of its rod and its knob (BARFRAMES-1). */
+export const EE_BAR_FRAMES = Object.freeze({
+	GUISCRC: { trough: 5, slider: 4 },
+	GUISCRCW: { trough: 5, slider: 4 },
+});
+
+/**
+ * The lists of the buying and stealing pages (STOREBAR-1): the files put the scroll bars on the frame beside the
+ * lists, and their lower ends on the frame below. They stand inside now, at `left` and `right`, 6 px from the
+ * frame, and the names of the items end 5 px before them.
+ */
+export function storeLists(left, right, height) {
+	const page = (bars, buttons, labels) => [
+		[bars, left, 150, null, height],
+		[bars + 1, right, 150, null, height],
+		...[0, 1, 2, 3, 4, 5].flatMap((i) => [
+			[buttons + i, null, null, left - 105],
+			[label(labels[0] + i), null, null, left - 105],
+			[buttons + 6 + i, null, null, right - 540],
+			[label(labels[1] + i), null, null, right - 540],
+		]),
+	];
+	return { storeBuy: page(11, 51, [18, 30]), storeSteal: page(10, 41, [15, 25]) };
+}
+
+/** Texts with their bars (TEXTBAR-1): a bar, 16 px wide, stands at `x` at the end of a text that begins at `left`. */
+export const textBars = (rows) =>
+	rows.flatMap(([text, bar, left, x, height]) => [
+		[text, null, null, x + 16 - left],
+		[bar, x, null, null, height],
+	]);

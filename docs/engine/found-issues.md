@@ -2,6 +2,14 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](../../packages/engine-docs/mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-27T13:30Z · BG1:EE — a new hero holds no weapon
+
+[Audit](archive/audits/audit-bgee-windows-2026-12-27.md) · [decisions](decisions.md) 2026-12-27
+
+| id           | sev | port location                                  | oracle cite     | finding                                                                                                                                                                                                               | status |
+| ------------ | --- | ---------------------------------------------- | --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
+| BGEE-EQUIP-1 | P4  | `packages/engine/src/GUIScripts/CharGenEnd.js` | `CharGenEnd.py` | The end of the character creation runs the script action `EquipWeapon()`, which is in no `action.ids` of BG1:EE or BG2:EE, so a new hero starts with the weapon in the pack. What the original does was not observed. | open   |
+
 ## 2026-12-26T15:30Z · Package split — two approved release pictures nobody can draw again
 
 [Release check](../../tests/pictures/README.md) · [decisions](decisions.md) 2026-12-26
