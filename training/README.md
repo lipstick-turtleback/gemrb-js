@@ -2,9 +2,9 @@
 
 This project teaches a small neural network to see one thing: which pixels of an old game icon are its shadow. It learns on your own computer, from the icons of the games you own, and ends up as a file of 412 KB that [GemRB.js](../README.md) uses while you play.
 
-![Eight things: a cloak, a halberd, a harp, a lantern, boots, a flail, keys and a dagger. Each is shown as an icon with its shadow, then without it by the rules and by the network, with wrong pixels in color. The rules get 34 to 428 pixels wrong, the network none to 11](docs/rules-and-network.png)
+![Eight things: a cloak, a halberd, a harp, a lantern, boots, a flail, keys and a dagger. Each is shown as an icon with its shadow, then without it by the rules and by the network, with wrong pixels in color. The rules get 38 to 378 pixels wrong, the network none to 8](docs/rules-and-network.png)
 
-_The network never trained on these eight. They were chosen because the difference is easy to see; how often each is wrong stands below. A script drew them, so no game art is shown here._
+_The network in the game never trained on such things. They were chosen because the difference is easy to see; how often each is wrong stands below. A script drew them, so no game art is shown here._
 
 ## The idea
 
@@ -26,14 +26,18 @@ A network learns from examples with the right answer. Here is the problem: nobod
 
 The network then practices on dark things that the rules themselves would get wrong. It can become better than the rules that helped to teach it.
 
-Some of the examples are of other kinds, each against a mistake that was seen. One in five is a thing that the script draws, one in twelve more hangs on a thread or is one, and one in 16 has openings; the next part shows them. One in eight is a picture without any
+Some of the examples are of other kinds, each against a mistake that was seen. Nearly half are things that scripts draw; the next part shows them. One in eight is a picture without any
 shadow but with dark edges, so that it also learns when to say "none".
 
 ### Things that the script draws
 
+![Every kind of thing that the scripts can draw, 48 in all, each six times in other shapes, sizes and colors: small models such as cloaks, harps, necklaces and flames, then thin and dark things and gems, things on threads, and things with openings](docs/all-kinds.png)
+
+_All 48 kinds, six of each, as the network gets them. No two are alike in the training: shape, size, turn, colors and shadow are left to chance. `node --run examples` draws this page._
+
 ![Twenty-four drawn things in three groups, each with its shadow and without. First gems, a harp, a shield, a spider, a mace, a coil of rope, a twig and a bow; then beads, a chain, a collar, a bag on cords, a bow, laces, a tangle of wire and a whip; last a lyre, a web, crossed sticks, shackles, a skeleton, a heap of bones, thorns and a cage](docs/drawn-examples.png)
 
-_Each thing is here twice: as the network gets it, and without its shadow, which is the right answer. No game art is in this picture._
+_Here some are shown twice: as the network gets them, and without their shadow, which is the right answer. No game art is in these pictures._
 
 **Why draw them?** The games have few thin and dark things, and few examples teach little. The network got just these wrong: it cut the string off a bow and the cord off a bag, or it left the shadow of a harp's strings. Code can draw as many as are needed, each a little different.
 
@@ -47,7 +51,17 @@ the same. Their shadows always fall to the lower right, as in the games: of a bl
 **Group 3** has things that one can see through or that have many edges: lyres, webs, crossed sticks, shackles, skeletons, heaps of bones, wreaths, thorns and cages. In each opening lies a bit of shadow with a bit of the thing on all sides. There the network left crumbs of
 shadow, or cut off strings.
 
+**Group 4** has small models: cloaks, robes, halberds, daggers, harps, lyres, necklaces, crystals, flames, flails, boots, lanterns, keys, bows, tiles, helmets and bottles. Each is built of rods, balls and plates with light from the upper left on them, much as the games' icons were
+rendered. So they have what flat drawings lack: a dark side that belongs to the thing and lies right beside its shadow. Two in five are dark, some nearly black. Lyres, necklaces, crystals, flames, robes and tiles are among them because the network was wrong on such icons.
+
 They need not be pretty. What counts is that thing and shadow meet in the way they do in the games. Which kinds are worth drawing is found by looking at the real icons that still go wrong.
+
+### A few real icons with a known answer
+
+On some real icons the network was wrong though the right answer can be told. A shadow is the thing itself, moved, in one dark color. Where it is known how far it was moved, a pixel is shadow when it has that color and the thing lies just as far before it. That works even between the
+strings of a lyre. 16 icons are given like this in `examples/known-shadows.js`: only names and distances, no art. Each answer was looked at first, and those with a wrong bit were left out.
+
+The network sees them more often than others. So on these 16 a good result only shows that it remembers them. The test has none of them.
 
 ### Learning and measuring
 
@@ -116,11 +130,11 @@ Options come after `--`: `node --run train -- --minutes 2`. To begin again from 
 
 ## Look at the result
 
-| Command               | What it does                                                                                                                                |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node --run measure`  | measures the network on icons it never learned from, beside the game's and the rules, and draws the real icons on which a mistake is likely |
-| `node --run compare`  | draws the real icons on which the new network and the game's differ; `--icons IBOW26,OHDISMS1` draws those you name                         |
-| `node --run examples` | draws some of what the network learns from; `--count 300` more of it, `--readme` draws the two pictures of this README                      |
+| Command               | What it does                                                                                                                                            |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node --run measure`  | measures the network on icons it never learned from, beside the game's and the rules, and draws the real icons on which a mistake is likely             |
+| `node --run compare`  | draws the real icons on which the new network and the game's differ; `--icons IBOW26,OHDISMS1` draws those you name                                     |
+| `node --run examples` | draws some of what the network learns from, and all kinds of drawn things on one page; `--count 300` more of it, `--readme` the pictures of this README |
 
 `measure` and `compare` take the same `--size` and `--folder` as the training. In the table of `measure`, "shadow left" is the share of the shadow still there, "thing lost" the share of the thing taken away with it, and "nearly perfect" the share of pictures with
 at most one wrong pixel in a hundred. Drawn things and shadows to the left are not counted in "all".
@@ -142,7 +156,7 @@ Begin with `1-made-…` to see which kind of thing needs more examples, and with
 commands/    the five commands
 examples/    takes the icons out of the games (extract-icons.js) and makes what the network learns from: make-example.js says how
 learning/    trains: lesson.js is the training itself, in a browser page that reaches the graphics card
-reports/     measures and draws; showcase-things.js has the eight things of the first picture
+reports/     measures and draws
 tests/
 settings.js  the folders, the games and the options
 _input_/     icons.bin, the icons of all games, which extract writes; not in git
@@ -153,12 +167,12 @@ _output_/    all that the other commands write, a folder for each network; only 
     measured/           0-marks.png, then the worst mistakes, real icons, and spells and signs
     compared/           most-changed.png and others
   large/                the same for the larger one
-  examples/             mixed.png, recolored.png, drawn.png, threads.png, openwork.png, left.png
+  examples/             all-kinds.png, mixed.png, recolored.png, drawn.png, threads.png, openwork.png, models.png, left.png
 docs/        how it learns, and the pictures of this README
   measured/  four pictures of `measure` that hold no game art
 ```
 
-`icons.bin` and most pictures in `_output_/` are the games' art, so they stay out of git. Of those that `measure` draws, only four hold none: `0-marks`, a table, and `1-made-drawn-1` to `-3`, which a script drew. `1-made-items` and `1-made-left` are called made
+`icons.bin` and most pictures in `_output_/` are the games' art, so they stay out of git. Of those that `measure` draws, only five hold none: `0-marks`, a table, and `1-made-drawn-1` to `-4`, which a script drew. `1-made-items` and `1-made-left` are called made
 as well, but they are icons of the games with a new shadow. Never add those, nor any `2-icons-…`, `3-spells-…` or picture of `compare`. The best network, `_output_/normal/shadow-finder.bin`, is in git: it holds only numbers, and hours of training. Commit it after each training that made it better, and every
 state of it can be had again. Backups and the networks of other folders stay on your computer.
 `icons.bin` is a list of games as Node.js writes it (`v8.serialize`), packed with gzip; `examples/icon-file.js` reads and writes it. Each icon has a name, a width, a height and its pixels (RGBA). From the project around it this folder uses the engine, which reads them, and the
@@ -170,7 +184,7 @@ game's code for shadows, so what is measured here is what the game shows.
 2. If the network is better, copy its `shadow-finder.bin` over `packages/shadow-finder/networks/shadow-finder.bin`.
 3. Raise the version of the icons in `PICTURE_VERSIONS` (`packages/finer-pictures/src/making/twin-store.js`), or players go on seeing the icons their browser has kept.
 4. Write its marks into the table below, and those by kind into [how the shadow finder works](../packages/shadow-finder/docs/how-it-works.md#how-often-it-is-right).
-5. Copy `0-marks.png` and the three `1-made-drawn-….png` over those in `docs/measured/`, without the number in front and without `made-`, and run `node --run examples -- --readme`.
+5. Copy `0-marks.png` and the four `1-made-drawn-….png` over those in `docs/measured/`, without the number in front and without `made-`, and run `node --run examples -- --readme`.
 
 ## The sizes
 
@@ -200,4 +214,4 @@ They hold only numbers, no pictures. They are under the MIT license, as the pack
 
 The last one learned from things on threads and with openings, groups 2 and 3 of the drawn things, and there it gained most: 1.6% of the shadow is left on threads (10.0% before) and 3.8% in openings (13.6%), and less of the thing is lost.
 
-On real icons it is not better everywhere. A blue eye, helmets, a lamp and the cords of a bag are cleaner or more whole than before. But two lyres lose more of their strings (IMISC3N, IMISC3O), three crystals keep a part of their shadow (OHDISMS1 to 3), and a necklace (IAMUL02) and a ring of flames (IFIRSEED) keep all of it.
+On real icons it is not better everywhere. A blue eye, helmets, a lamp and the cords of a bag are cleaner or more whole than before. But two lyres lose more of their strings (IMISC3N, IMISC3O), three crystals keep a part of their shadow (OHDISMS1 to 3), and a necklace (IAMUL02) keeps all of it.

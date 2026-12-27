@@ -15,6 +15,7 @@ const MARKS = {
 	drawn: ["Drawn, group 1", "thin, dark, in pieces, gems"],
 	threads: ["Drawn, group 2", "on threads: chains, cords, bowstrings"],
 	openwork: ["Drawn, group 3", "with openings: harps, webs, cages"],
+	models: ["Drawn, group 4", "small models with light on them"],
 };
 const COLUMNS = {
 	"shadow left": "shadow left",
@@ -71,6 +72,7 @@ const MADE = {
 	drawn: ["made-drawn-1", "drawn things, group 1: thin, dark, in pieces, gems"],
 	threads: ["made-drawn-2", "drawn things, group 2: on threads"],
 	openwork: ["made-drawn-3", "drawn things, group 3: with openings"],
+	models: ["made-drawn-4", "drawn things, group 4: small models"],
 	left: ["made-left", "shadows that fall to the left"],
 };
 

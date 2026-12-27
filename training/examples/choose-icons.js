@@ -17,10 +17,10 @@ function isBright({ rgba, mask }) {
 	return count > 60 && sum / count > 150 && dark / count < 0.2;
 }
 
-/** How many parts of touching pixels there are, corners included, without single specks. */
-export function countParts(w, h, there) {
+/** The parts of touching pixels, corners included. */
+export function partsOf(w, h, there) {
 	const seen = new Uint8Array(w * h);
-	let parts = 0;
+	const parts = [];
 	for (let start = 0; start < w * h; start++) {
 		if (seen[start] || !there(start)) continue;
 		const part = [start];
@@ -36,10 +36,14 @@ export function countParts(w, h, there) {
 					part.push(i);
 				}
 		}
-		if (part.length > 4) parts++;
+		parts.push(part);
 	}
 	return parts;
 }
+
+/** How many there are, without single specks. */
+export const countParts = (w, h, there) =>
+	partsOf(w, h, there).filter(({ length }) => length > 4).length;
 
 /** Without its shadow it is still in one piece. One that falls into more parts lost some of itself, as a halberd its black handle. */
 function isWhole({ w, h, rgba, mask }) {
@@ -48,8 +52,8 @@ function isWhole({ w, h, rgba, mask }) {
 }
 
 /**
- * @param {{name: string, w: number, h: number, rgba: Uint8Array, mask: Uint8Array|null, onlyToLearn?: boolean}[]} icons `mask` is the
- *   shadow that the rules find
+ * @param {{name: string, w: number, h: number, rgba: Uint8Array, mask: Uint8Array|null, onlyToLearn?: boolean, known?: Uint8Array}[]} icons `mask` is the
+ *   shadow that the rules find, `known` the right one (known-shadows.js)
  * @returns {{toLearn: object[], toTest: object[]}} All pictures of an item, and those that look the same, are in one of the two: else the
  *   test would ask what was taught.
  */
@@ -64,5 +68,14 @@ export function chooseIcons(icons) {
 		groupOfLook.set(look, group);
 	}
 	const isTested = (icon) => !icon.onlyToLearn && groupOfItem.get(itemOf(icon)) % TESTED === 0;
-	return { toLearn: good.filter((icon) => !isTested(icon)), toTest: good.filter(isTested) };
+	const toTest = good.filter(isTested);
+	const [items, looks] = [
+		new Set(toTest.map(itemOf)),
+		new Set(toTest.map(({ rgba }) => rgba.join())),
+	];
+	/** Those with a known answer are learned from also when they are dark. */
+	const known = icons
+		.filter((icon) => icon.known && !items.has(itemOf(icon)) && !looks.has(icon.rgba.join()))
+		.map((icon) => ({ ...icon, mask: icon.known, isKnown: true }));
+	return { toLearn: [...good.filter((icon) => !isTested(icon) && !icon.known), ...known], toTest };
 }

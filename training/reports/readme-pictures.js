@@ -1,15 +1,22 @@
 /**
- * The two pictures of the README. Both show only things that a script draws, so no game art is in them.
+ * The three pictures of the README. All show only things that scripts draw, so no game art is in them.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { findShadow } from "@gemrb-js/shadow-finder";
+import { castShadow } from "../examples/cast-shadow.js";
+import { drawAnyModel, drawModel, MODELS } from "../examples/draw-models.js";
+import { drawOpenwork, OPENWORK } from "../examples/draw-openwork.js";
+import { drawThing, THINGS } from "../examples/draw-thing.js";
+import { drawThreads, THREADS } from "../examples/draw-threads.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
+import { createRandom } from "../examples/random.js";
 import { IN_GAME } from "../settings.js";
 import { BLUE, pixelImage, RED, writePages } from "./labeled-pictures.js";
 import { mistakesOf } from "./measured-pages.js";
 import { runNetworks } from "./run-networks.js";
-import { drawShowcase, THINGS } from "./showcase-things.js";
 
+/** The things of the comparison: on these the difference is easy to see. */
+const COMPARED = ["cloak", "halberd", "harp", "lantern", "boots", "flail", "keys", "dagger"];
 /** The shadow of all in the comparison: how far it falls, and its color. */
 const SHADOW = { dx: 9, dy: 8, ink: [14, 8, 10] };
 /** Well seen, and of different kinds. */
@@ -84,10 +91,26 @@ function show(one, mask, size, zoom, wrong) {
 	});
 }
 
+/** A model over its shadow, and 1 for each pixel of the shadow. */
+function modelWithShadow(name, { dx, dy, ink }) {
+	const random = createRandom();
+	random.start(name.length);
+	const [rgba, label] = [new Uint8Array(SIDE * SIDE * 4), new Uint8Array(SIDE * SIDE)];
+	drawModel(rgba, SIDE, name, random);
+	const thing = label.map((_, i) => (rgba[i * 4 + 3] ? 1 : 0));
+	for (let i = 0; i < label.length; i++) {
+		const [x, y] = [(i % SIDE) - dx, Math.floor(i / SIDE) - dy];
+		if (thing[i] || x < 0 || y < 0 || !thing[y * SIDE + x]) continue;
+		rgba.set([...ink, 255], i * 4);
+		label[i] = 1;
+	}
+	return { rgba, label };
+}
+
 /** The things of the first picture, each with its shadow and with what the rules and the network take for it. */
 export async function comparedThings() {
-	const things = Object.keys(THINGS).map((name) => {
-		return { ...drawShowcase(name, SIDE, SHADOW), w: SIDE, h: SIDE, name };
+	const things = COMPARED.map((name) => {
+		return { ...modelWithShadow(name, SHADOW), w: SIDE, h: SIDE, name };
 	});
 	const answers = await runNetworks([IN_GAME], things);
 	return things.map((one, n) => {
@@ -155,11 +178,48 @@ function drawnThings(example) {
 	return `<div style="display: inline-grid; gap: 8px 16px; align-items: center; grid-template-columns: repeat(4, auto)">${groups.join("")}</div>`;
 }
 
+/** Each script with the names of what it draws; `isLowerRight` as the training has it. */
+const SCRIPTS = [
+	["Small models with light on them", drawAnyModel, MODELS, false],
+	["Thin, dark, in pieces, or cut like a gem", drawThing, THINGS, false],
+	["On a thread, or a thread itself", drawThreads, THREADS, true],
+	["With openings and many edges", drawOpenwork, OPENWORK, true],
+];
+/** How often each kind is on the page. */
+const TIMES = 6;
+const inWords = (name) => name.replace(/[A-Z]/g, (one) => ` ${one.toLowerCase()}`);
+
+/** Every kind of thing that the scripts can draw, each a few times, as the training gets it. */
+function allKinds() {
+	const random = createRandom();
+	const one = (draw, kind, isLowerRight, number) => {
+		const rgba = new Uint8Array(SIDE * SIDE * 4);
+		random.start(number);
+		draw(rgba, SIDE, random, kind);
+		castShadow(rgba, SIDE, { isDrawn: true, isLeft: false, isLowerRight }, random);
+		return show({ rgba }, null, SIDE, 1.5);
+	};
+	const groups = SCRIPTS.map(([title, draw, kinds, isLowerRight]) => {
+		const rows = kinds.map((kind, row) => {
+			const all = Array.from({ length: TIMES }, (_, n) =>
+				one(draw, kind, isLowerRight, row * TIMES + n),
+			);
+			return `<figure><div class="pair">${all.join("")}</div>${inWords(kind)}</figure>`;
+		});
+		return `<h2>${title}</h2>${rows.join("")}`;
+	});
+	return `<div style="display: inline-grid; gap: 10px 22px; grid-template-columns: repeat(2, auto)">${groups.join("")}</div>`;
+}
+
+/** @param {string} folder @returns {Promise<string[]>} the file */
+export const drawAllKinds = (folder) => writePages(folder, { "all-kinds": allKinds() });
+
 /** @param {string} folder @returns {Promise<string[]>} the files */
 export async function drawReadmePictures(folder) {
 	const { example } = createExamples([]);
 	return writePages(folder, {
 		"rules-and-network": comparison(await comparedThings()),
 		"drawn-examples": drawnThings(example),
+		"all-kinds": allKinds(),
 	});
 }

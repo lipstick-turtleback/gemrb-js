@@ -80,13 +80,56 @@ test("a few dark specks left in the shadow go with it, and many are a dark thing
 		for (let y = 0; y < h; y++)
 			for (let x = 0; x < w; x++) {
 				const i = y * w + x;
-				rgba.set(x < 25 ? [200, 180, 90, 255] : [0, 0, 0, 255], i * 4);
-				mask[i] = x < 25 ? 0 : 1;
+				// wider than the thing could throw it, so its shape says nothing
+				rgba.set(x < 15 ? [200, 180, 90, 255] : [0, 0, 0, 255], i * 4);
+				mask[i] = x < 15 ? 0 : 1;
 			}
 		for (let n = 0; n < specks; n++) mask[(2 + 3 * (n % 12)) * w + 27 + 3 * Math.floor(n / 12)] = 0;
 		return plausible(mask, rgba, w, h)?.reduce((a, b) => a + b) ?? null;
 	};
-	assert.equal(answer(0), 15 * h);
-	assert.equal(answer(8), 15 * h, "swept away, and the thing is whole");
+	assert.equal(answer(0), 25 * h);
+	assert.equal(answer(8), 25 * h, "swept away, and the thing is whole");
 	assert.equal(answer(40), null, "too many to be specks");
+});
+
+test("what has the shape of the thing, only moved, is its shadow, though the thing is in pieces or the shadow light", () => {
+	const [w, h] = [48, 48];
+	/** Short bars of one color, in rows, and their shadow, or a board below them. */
+	const answer = (color, shade, isMoved) => {
+		const rgba = new Uint8Array(w * h * 4);
+		const mask = new Uint8Array(w * h);
+		const isThing = (x, y) =>
+			(y >= 2 && y < 6 && x >= 2 && x < 40) ||
+			(y > 8 && y < 40 && y % 8 < 2 && x % 9 > 2 && x < 40);
+		for (let y = 0; y < h; y++)
+			for (let x = 0; x < w; x++) {
+				const i = y * w + x;
+				const isShade = isMoved ? isThing(x - 3, y - 3) : x < 44 && y < 44;
+				if (isThing(x, y)) rgba.set([...color, 255], i * 4);
+				else if (isShade) {
+					rgba.set([...(typeof shade === "function" ? shade(i) : shade), 255], i * 4);
+					mask[i] = 1;
+				}
+			}
+		return plausible(mask, rgba, w, h) !== null;
+	};
+	const [gold, black] = [
+		[200, 180, 90],
+		[0, 0, 0],
+	];
+	assert.equal(answer(gold, black, true), true, "flames, each with its shadow");
+	assert.equal(answer(gold, black, false), false, "the same pieces on a black board");
+	const greens = (i) => [0, 6 * (i % 5), 0];
+	assert.equal(
+		answer(gold, greens, true),
+		true,
+		"a hammer's, in five greens that are nearly black",
+	);
+	assert.equal(
+		answer(gold, (i) => [0, 30 * (i % 5), 0], true),
+		false,
+		"five greens one can tell",
+	);
+	assert.equal(answer([110, 60, 120], [75, 43, 70], true), true, "a purple tile's purple shadow");
+	assert.equal(answer([110, 60, 120], [105, 60, 115], true), false, "as light as the thing");
 });

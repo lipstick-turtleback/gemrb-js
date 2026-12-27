@@ -175,8 +175,11 @@ function cage({ x, y, between, chance, whole, thread, ball, material }) {
 /** A new kind goes to the end; the pictures of the test change then, so their marks start anew. */
 const KINDS = [lyre, web, crossedSticks, shackles, skeleton, heap, wreath, thorns, cage];
 
-/** Draws one on `rgba`, an empty picture of `side` pixels. */
-export function drawOpenwork(rgba, side, random) {
+export const OPENWORK = KINDS.map(({ name }) => name);
+
+/** Draws one on `rgba`, an empty picture of `side` pixels. `only` is a kind, for one of that. */
+export function drawOpenwork(rgba, side, random, only) {
 	const pen = createThreadPen(rgba, side, random);
-	KINDS[random.whole(0, KINDS.length - 1)](pen);
+	const any = KINDS[random.whole(0, KINDS.length - 1)];
+	(only ? KINDS[OPENWORK.indexOf(only)] : any)(pen);
 }

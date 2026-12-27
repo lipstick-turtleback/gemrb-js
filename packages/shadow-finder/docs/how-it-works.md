@@ -30,11 +30,13 @@ Some mistakes can be told (`plausible`):
 - A part inside the thing that is not of the shadow's color is a hole in it, as in the black glass of a mirror. It is given back.
 - Six or more touching pixels that are lighter and clearly more colorful than the shadow, and touch the thing, belong to it: a shadow has one color. So a bow gets its brown string back, an axe the middle of its handle, flails their chains. The gray rim of a
   shadow stays shadow, and so does a brown one, which touches nothing but the shadow. On 900 made-up examples the rule was never wrong.
-- What is under 4% of the picture, of many colors, or light and not darker than the thing, is no shadow. Of 843 pictures of spells and signs 5 are still marked, some of them rightly.
+- What is under 4% of the picture, of many colors, or light and not darker than the thing, is no shadow. Of 819 different pictures of spells and signs 11 are still marked, some of them rightly.
 - A thing that would fall into crumbs keeps its own shadow: a black spider, a skeleton, a coil of rope.
+- **What has the shape of the thing, only moved, is its shadow**, whatever the last two rules say. All moves of up to 14 pixels are tried; at least 60% of what is marked, and of what should be marked, has to agree. Then the thing may be in pieces, the shadow may be lighter, and it may have several colors if they are nearly black. Before 2026-12-27
+  a ring of flames, a hammer, a purple tile and a green gem kept their shadow though the network had found it. Of 2,748 different pictures only these four changed, all for the better; the black spider still keeps its legs (35% agree).
 - Loose dark specks of up to six pixels go with the shadow. They are swept away before the crumbs are counted, unless they are over 3% of the thing.
 
-Of 1,931 different icons 1,395 get a new shadow. Still wrong: two lyres without most of their strings, three crystals with a part of their shadow, which falls to the left, and a necklace and a ring of flames that keep all of theirs.
+Of 1,929 different icons 1,398 get a new shadow. Still wrong: two lyres without most of their strings, three crystals with a part of their shadow, which falls to the left, and a necklace that keeps all of its own, since the network leaves crumbs of it.
 
 ## How often it is right
 

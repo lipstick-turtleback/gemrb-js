@@ -1,6 +1,7 @@
 /** Puts together what the network learns from: the icons of all games (icon-file.js), without those that are there twice. */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { findShadow } from "@gemrb-js/shadow-finder";
+import { withKnownShadow } from "./known-shadows.js";
 
 /** A shadow of a color that the rules do not know, pink: it would be taught as a part of the thing. */
 const WRONG = new Set(["Baldur's Gate Enhanced Edition/IBRAC26#0"]);
@@ -83,7 +84,10 @@ export function newOnes(more, icons) {
  */
 export function collectIcons([first, ...more], log = console.log) {
 	const stones = stonesOf(first);
-	let [icons, plain] = [withShadow(first.items), [...stones, ...signsOf(first, stones)]];
+	let [icons, plain] = [
+		withShadow(first.items).map(withKnownShadow),
+		[...stones, ...signsOf(first, stones)],
+	];
 	for (const game of more) {
 		const onlyToLearn = (list) =>
 			list.map((icon) => ({ ...icon, name: `${game.name}/${icon.name}`, onlyToLearn: true }));

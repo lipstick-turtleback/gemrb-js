@@ -203,8 +203,11 @@ const KINDS = [
 	twig,
 ];
 
-/** Draws one on `rgba`, an empty picture of `side` pixels. */
-export function drawThing(rgba, side, random) {
+export const THINGS = KINDS.map(({ name }) => name);
+
+/** Draws one on `rgba`, an empty picture of `side` pixels. `only` is a kind, for one of that. */
+export function drawThing(rgba, side, random, only) {
 	const pen = createPen(rgba, side, random);
-	KINDS[random.whole(0, KINDS.length - 1)](pen);
+	const any = KINDS[random.whole(0, KINDS.length - 1)];
+	(only ? KINDS[THINGS.indexOf(only)] : any)(pen);
 }

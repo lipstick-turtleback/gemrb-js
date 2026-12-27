@@ -78,7 +78,7 @@ export function sizeOfKey(key) {
  */
 export const PICTURE_VERSIONS = {
 	windows: { fast: "2" },
-	icons: { fast: "fast-9", super: "super-9" },
+	icons: { fast: "fast-10", super: "super-10" },
 };
 const recipeOf = (key) => key.slice(0, key.indexOf(","));
 export const isSuper = ({ key }) => recipeOf(key) === PICTURE_VERSIONS.icons.super;

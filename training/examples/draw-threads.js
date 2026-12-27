@@ -221,8 +221,11 @@ function strands({ x, y, between, whole, ball, thread, walk, hanging, material }
 /** A new kind goes to the end; the pictures of the test change then, so their marks start anew. */
 const KINDS = [beads, links, strap, bagOnCords, strungBow, laces, tangle, whip, strands];
 
-/** Draws one on `rgba`, an empty picture of `side` pixels. */
-export function drawThreads(rgba, side, random) {
+export const THREADS = KINDS.map(({ name }) => name);
+
+/** Draws one on `rgba`, an empty picture of `side` pixels. `only` is a kind, for one of that. */
+export function drawThreads(rgba, side, random, only) {
 	const pen = createThreadPen(rgba, side, random);
-	KINDS[random.whole(0, KINDS.length - 1)](pen);
+	const any = KINDS[random.whole(0, KINDS.length - 1)];
+	(only ? KINDS[THREADS.indexOf(only)] : any)(pen);
 }

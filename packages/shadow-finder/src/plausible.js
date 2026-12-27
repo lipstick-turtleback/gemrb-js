@@ -1,7 +1,7 @@
 // The network's answer, checked: some of its mistakes can be told.
 // SPDX-License-Identifier: MIT
 
-import { ALIKE, DARK, groups, isOneColor, isWhole } from "./mask.js";
+import { ALIKE, BLACK, DARK, groups, isOneColor, isWhole } from "./mask.js";
 
 /** What the network marks is a shadow only from this share of the picture on: it nibbles at the dark edges of stones. */
 const PLAUSIBLE = 0.04;
@@ -14,11 +14,40 @@ const FEW = 0.03;
 /** A color lighter than this, red, green and blue together, may have at most that share of the light of the thing: gems have gray
  * shadows, but signs are of one color themselves. */
 const [ANY_THING, DARKER] = [100, 0.6];
+/** What has the shape of the thing, only moved, is its shadow. Then it may be lighter, the thing may be in many pieces, as flames, and
+ * the shadow may have several colors, if this share of it is nearly black. */
+const [SAME_SHAPE, FARTHEST, STILL_DARKER, NEARLY_BLACK] = [0.6, 14, 0.85, 0.8];
 
 /** A shadow has one color. So this many touching pixels are a part of the thing, the string of a bow or a chain, if they are lighter than the
  * shadow by the second number (red, green and blue together) and more colorful by the third (the largest of the three less the smallest).
  * The gray rim of a shadow is not. */
 const [PART, LIGHTER, STRONGER] = [6, 30, 18];
+
+/**
+ * How well a mask is the thing itself, moved: of all pixels that are marked or on which the moved thing would throw its shadow, the
+ * share that are both. The best of all moves counts; 1 is a perfect shadow.
+ */
+function likeTheThing(mask, w, h, clear) {
+	const thing = [];
+	let taken = 0;
+	for (let i = 0; i < mask.length; i++) {
+		if (mask[i]) taken++;
+		else if (!clear(i)) thing.push([i % w, Math.floor(i / w)]);
+	}
+	let best = 0;
+	for (let down = 0; down <= FARTHEST; down++)
+		for (let right = -FARTHEST; right <= FARTHEST; right++) {
+			let [both, missing] = [0, 0];
+			for (const [x, y] of thing) {
+				if (x + right < 0 || x + right >= w || y + down >= h) continue;
+				const i = (y + down) * w + x + right;
+				if (clear(i)) missing++;
+				else if (mask[i]) both++;
+			}
+			best = Math.max(best, both / (taken + missing));
+		}
+	return best;
+}
 
 /**
  * The network's answer without its mistakes that can be told: a part inside the thing that is not of the shadow's color is a
@@ -75,11 +104,12 @@ export function plausible(mask, rgba, w, h) {
 			light += lightOf(i);
 		}
 	}
-	const isShadow =
-		taken >= (taken + left) * PLAUSIBLE &&
-		(shade <= ANY_THING || shade * left < light * DARKER) &&
-		(most >= taken * ENOUGH_IN_ONE || isOneColor(out, rgba, ALIKE));
-	if (!isShadow) return null;
+	const isLarge = taken >= (taken + left) * PLAUSIBLE;
+	const isDark = (share) => shade <= ANY_THING || shade * left < light * share;
+	if (!isLarge || !isDark(STILL_DARKER)) return null;
+	const isInOne = most >= taken * ENOUGH_IN_ONE || isOneColor(out, rgba, ALIKE);
+	const black = out.reduce((sum, one, i) => sum + (one && lightOf(i) <= BLACK ? 1 : 0), 0);
+	if (!isInOne && black < taken * NEARLY_BLACK) return null;
 	// a few dark pixels that hang on nothing but the shadow
 	const loose = groups(w, h, (i) => !clear(i) && !out[i])
 		.filter(
@@ -90,5 +120,7 @@ export function plausible(mask, rgba, w, h) {
 	const swept = out.slice();
 	for (const i of loose) swept[i] = 1;
 	// they are not what the thing falls into, unless they are many
-	return isWhole(loose.length <= left * FEW ? swept : out, w, h, clear) ? swept : null;
+	if (isInOne && isDark(DARKER) && isWhole(loose.length <= left * FEW ? swept : out, w, h, clear))
+		return swept;
+	return likeTheThing(out, w, h, clear) >= SAME_SHAPE ? swept : null;
 }

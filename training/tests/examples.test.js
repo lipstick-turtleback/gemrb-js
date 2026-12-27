@@ -3,7 +3,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { newOnes } from "../examples/collect-icons.js";
+import { drawAnyModel, drawModel, MODELS } from "../examples/draw-models.js";
+import { drawOpenwork, OPENWORK } from "../examples/draw-openwork.js";
+import { drawThing, THINGS } from "../examples/draw-thing.js";
+import { drawThreads, THREADS } from "../examples/draw-threads.js";
+import { KNOWN, shadowByMove } from "../examples/known-shadows.js";
 import { createExamples } from "../examples/make-example.js";
+import { createRandom } from "../examples/random.js";
 
 const SIDE = 40;
 /** A bright square whose own shadow the rules have marked, in the color `red`. */
@@ -192,4 +198,94 @@ test("the shadows of drawn things fall to all sides, but those of dark things on
 	}
 	assert.ok(sides.light[1] > 30, `${sides.light}`);
 	assert.ok(sides.dark[1] < sides.dark[0] / 10, `${sides.dark}`); // what is seen of it may still lie to the left
+});
+
+test("each script can draw every kind it has, and always the same for a number", () => {
+	const random = createRandom();
+	for (const [draw, kinds] of [
+		[drawAnyModel, MODELS],
+		[drawThing, THINGS],
+		[drawThreads, THREADS],
+		[drawOpenwork, OPENWORK],
+	])
+		for (const kind of kinds) {
+			const one = (number, only) => {
+				const rgba = new Uint8Array(72 * 72 * 4);
+				random.start(number);
+				draw(rgba, 72, random, only);
+				return rgba;
+			};
+			const looks = Array.from({ length: 12 }, (_, number) => one(number, kind));
+			assert.deepEqual(one(3, kind), looks[3], kind);
+			assert.equal(new Set(looks.map((rgba) => rgba.join())).size, 12, `${kind}: all differ`);
+			for (const rgba of looks)
+				assert.ok(rgba.filter((v, i) => i % 4 === 3 && v).length > 20, `${kind} can be seen`);
+		}
+});
+
+test("models are of many sizes and colors, some nearly black, and without chance always alike", () => {
+	const { example } = createExamples([]);
+	const [sizes, lights] = [[], []];
+	for (let number = 0; number < 300; number++) {
+		const { rgba, label } = example([], number, "models");
+		let [size, light] = [0, 0];
+		for (let i = 0; i < label.length; i++) {
+			if (!rgba[i * 4 + 3] || label[i]) continue;
+			size++;
+			light += (rgba[i * 4] + rgba[i * 4 + 1] + rgba[i * 4 + 2]) / 3;
+		}
+		assert.ok(size > 40, `${number}: ${size}`);
+		sizes.push(size);
+		lights.push(light / size);
+	}
+	assert.ok(Math.max(...sizes) > 5 * Math.min(...sizes));
+	const dark = lights.filter((light) => light < 30).length;
+	assert.ok(dark > 30 && dark < 200, `${dark} are nearly black`);
+	assert.ok(lights.filter((light) => light > 90).length > 40);
+	const random = createRandom();
+	const plain = (number) => {
+		const rgba = new Uint8Array(72 * 72 * 4);
+		random.start(number);
+		drawModel(rgba, 72, "harp", random);
+		return rgba.filter((_, i) => i % 4 === 3);
+	};
+	assert.deepEqual(plain(1), plain(2), "one shape");
+});
+
+test("a shadow is told by how far the thing was moved, also between strings that are a pixel wide", () => {
+	const [w, h, ink] = [30, 20, [4, 0, 8]];
+	const isThing = (x, y) => y > 1 && y < 14 && x > 1 && x < 20 && (x % 4 === 2 || y === 2);
+	const rgba = new Uint8Array(w * h * 4);
+	const right = new Uint8Array(w * h);
+	for (let i = 0; i < w * h; i++) {
+		const [x, y] = [i % w, Math.floor(i / w)];
+		if (isThing(x, y)) rgba.set([150, 150, 160, 255], i * 4);
+		else if (isThing(x - 5, y - 3)) {
+			rgba.set([...ink, 255], i * 4);
+			right[i] = 1;
+		}
+	}
+	assert.deepEqual(shadowByMove({ w, h, rgba }, [5, 3]), right);
+	assert.notDeepEqual(shadowByMove({ w, h, rgba }, [4, 3]), right);
+});
+
+test("an icon with a known answer is learned from even when it is dark, and never when the test has it", () => {
+	const known = new Uint8Array(144).fill(1, 0, 30);
+	const dark = { ...icon("DARK#0", 10, 10), known };
+	const { toTest } = createExamples(icons);
+	const [tested] = toTest;
+	const all = [...icons.map((one) => (one === tested ? { ...one, known } : one)), dark];
+	const { toLearn, ...more } = createExamples(all);
+	assert.deepEqual(
+		more.toTest.map(({ name }) => name),
+		toTest.map(({ name }) => name),
+	);
+	const mine = toLearn.filter(({ isKnown }) => isKnown);
+	assert.deepEqual(
+		mine.map(({ name, mask }) => [name, mask]),
+		[["DARK#0", known]],
+	);
+	assert.ok(Object.keys(KNOWN).length >= 12);
+	for (const [name, [dx, dy]] of Object.entries(KNOWN))
+		assert.ok(/#\d$/.test(name) && Math.abs(dx) <= 14 && dy >= 0 && dy <= 14, name);
 });
