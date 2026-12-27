@@ -353,6 +353,7 @@ export const bgee = Object.freeze({
 	corrections: new Set([
 		...EE_CORRECTIONS,
 		"BG2PAGES-1",
+		"FIRSTHP-1",
 		"IMPORT-SPARE-1",
 		"RECORDROWS-1",
 		"SCROLLTEXT-1",

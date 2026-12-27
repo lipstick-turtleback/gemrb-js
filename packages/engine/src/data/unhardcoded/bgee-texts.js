@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Port addition: rows for unhardcoded/bgee/{strings,gender}.2da, from the texts of BG1:EE
+// Port addition: rows for unhardcoded/bgee/{strings,gender,modal,guibtact}.2da, from the texts of BG1:EE
 /**
  * Port deviation (rule 25; BGEE-STRINGS-1, BGEE-GENDER-1): upstream's two tables for BG1:EE carry string
  * numbers of BG2. In BG1:EE's dialog.tlk they are other texts, mostly whole journal entries, or lie past its end.
- * The game keeps its own copies of these texts together at 24130–24640.
+ * The game keeps its own copies of these texts together at 24130–24640. The same for the lasting actions of
+ * modal.2da (BGEE-MODAL-1), where a thief who looked for traps said "Thanks, Kava.".
  *
  * @module data/unhardcoded/bgee-texts
  */
@@ -78,6 +79,14 @@ const PRONOUNS = Object.freeze({
 	SONDAUGHTER: [24570, 24571],
 });
 
+/** modal.2da: action → the numbers for its beginning and its end. */
+const MODAL = Object.freeze({
+	BARDSONG: [24503, 24504],
+	DETECTTRAPS: [24496, 24497],
+	TURNUNDEAD: [24499, 24500],
+	SHAMANDANCE: [32399, 32400],
+});
+
 /** Give the rows of a table that `newRow` answers for their new text. A row that is not there is an error. */
 function correctRows(table, name, wanted, newRow) {
 	const missing = new Set(wanted);
@@ -103,3 +112,16 @@ export const correctPronouns = (table) =>
 		const words = PRONOUNS[key.replace(/^PRO_/, "")];
 		return words ? [key, line.trim().split(/\s+/)[1], ...words].join(" ") : null;
 	});
+
+export const correctModal = (table) =>
+	correctRows(table, "bgee/modal.2da", Object.keys(MODAL), (key, line) => {
+		if (!Object.hasOwn(MODAL, key)) return null;
+		const [name, spell, action, , , ...rest] = line.trim().split(/\s+/);
+		return [name, spell, action, ...MODAL[key], ...rest].join(" ");
+	});
+
+/** guibtact.2da: the tip of the button for the shaman's dance. */
+export const correctActions = (table) =>
+	correctRows(table, "bgee/guibtact.2da", ["Dance"], (key, line) =>
+		key === "Dance" ? line.replace(/\b103117\b/, "32398") : null,
+	);

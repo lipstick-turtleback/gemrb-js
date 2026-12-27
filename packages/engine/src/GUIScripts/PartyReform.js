@@ -23,6 +23,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
+import { hasBG2Pages } from "../games/index.js";
 import { buttonSetPicture, getPlayerPortrait, leaveParty } from "../plugins/GUIScript/GUIScript.js";
 import { isGameGUIHidden, setGameGUIHidden } from "./CommonWindow.js";
 import { FRAME_PC_SELECTED, getPortraitButtons } from "./PortraitWindow.js";
@@ -151,7 +152,7 @@ export function removePlayer(svc, select) {
 			window.close();
 			return;
 		}
-		const dialog = svc.isBG2OrEE ? 2 : svc.isBG1 ? 1 : 0;
+		const dialog = svc.isBG2OrEE || hasBG2Pages(svc) ? 2 : svc.isBG1 ? 1 : 0;
 		leaveParty(svc.gs ?? svc, select, dialog);
 		window.close();
 		getView("WIN_REFORM", 0, svc)?.close();

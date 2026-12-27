@@ -471,3 +471,27 @@ test("parseItm throws when the equipping block runs past the file", () => {
 		BinaryFormatError,
 	);
 });
+
+test("an item that itemdial.2da does not list has no dialogue, whatever the table answers", () => {
+	// `*` in BG2:EE and IWD:EE, `-1` in BG1:EE
+	for (const [answer, dialog] of [
+		["-1", ""],
+		["*", "*"],
+		["SW2H14", "SW2H14"],
+	]) {
+		const item = importItem(
+			{ itemType: 0 },
+			{
+				name: "SCRL2W",
+				itemMgr: {
+					dialogTable: {
+						getRowIndex: () => 0,
+						queryFieldAsStrRef: () => 0xffffffff,
+						queryField: () => answer,
+					},
+				},
+			},
+		);
+		assert.equal(item.Dialog, dialog);
+	}
+});

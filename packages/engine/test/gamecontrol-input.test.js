@@ -196,6 +196,19 @@ test("a tap reaches what is under it without a motion before it (HOVER-TAP-1)", 
 	assert.ok(generated.some(({ target }) => target === neutral));
 });
 
+test("a press sees who has come under a pointer that rests (HOVER-STILL-1)", () => {
+	const neutral = creature({ x: 180, y: 90 }, 128);
+	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });
+	const { gc, game, generated } = setup({ actors: [neutral, pc] });
+	game.pcs.push(pc);
+	game.selected.push(pc);
+	move(gc, 100, 50);
+	assert.equal(gc.getLastActor(), null, "nobody is there yet");
+	neutral.Pos = new Point(100, 50); // walks there, or the view scrolls
+	click(gc, 100, 50);
+	assert.ok(generated.some(({ target }) => target === neutral));
+});
+
 test("a creature that walks on before the click leaves no talk mode behind (STICKY-MODE-1)", () => {
 	const neutral = creature({ x: 100, y: 50 }, 128);
 	const pc = creature({ x: 150, y: 50 }, 2, { InParty: 1 });

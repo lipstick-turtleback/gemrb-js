@@ -936,12 +936,16 @@ export class Inventory {
 			if (i === SLOT_MAGIC) continue; // never autoequip magic slot
 			if ((i < SLOT_INV || i > LAST_INV) !== which) continue;
 			if (!(querySlotType(i) & slottype)) continue;
+			// the slot has been disabled for this actor (Inventory.cpp:643–646)
+			if (i >= SLOT_MELEE && i <= LAST_MELEE && !this.#hasQuickSlot(i)) continue;
+			// Port deviation (rule 25; MAINHAND-1): upstream goes by slot number, so a sword dropped on the
+			// figure went into the off hand while the main hand was empty, and the hero fought with a fist.
 			if (
-				i >= SLOT_MELEE &&
-				i <= LAST_MELEE &&
-				// the slot has been disabled for this actor (Inventory.cpp:643–646)
-				this.Owner?.getQuickSlot &&
-				this.Owner.getQuickSlot(i - SLOT_MELEE) === 0xffff
+				i === SLOT_LEFT &&
+				!IWD2 &&
+				!this.Slots[SLOT_MELEE] &&
+				querySlotType(SLOT_MELEE) & slottype &&
+				this.#hasQuickSlot(SLOT_MELEE)
 			)
 				continue;
 			const part = this.addSlotItem(item, i);
@@ -949,6 +953,11 @@ export class Inventory {
 			if (part === ASI.PARTIAL) res = ASI.PARTIAL;
 		}
 		return res;
+	}
+
+	/** Whether this creature has the weapon slot: its quick slot is not 0xffff (Inventory.cpp:643–646). */
+	#hasQuickSlot(slot) {
+		return !this.Owner?.getQuickSlot || this.Owner.getQuickSlot(slot - SLOT_MELEE) !== 0xffff;
 	}
 
 	/** AddSlotItemRes (Inventory.cpp:1638–1657) — create from resref, remainder to ground. */

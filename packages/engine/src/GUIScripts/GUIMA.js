@@ -25,6 +25,7 @@ import { GEM_KEY, GEM_MB } from "../core/GUI/EventMgr.js";
 import { MapNoteState } from "../core/GUI/MapControl.js";
 import { COLOR_TYPE, TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
+import { hasBG2Pages } from "../games/index.js";
 import { setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { createView, replaceSubview, ViewType } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
@@ -44,6 +45,12 @@ function isFlag(svc, name) {
 	const flag = svc?.[name];
 	return typeof flag === "function" ? Boolean(flag()) : Boolean(flag);
 }
+
+/**
+ * Port deviation (rule 25; WMAPNAMES-1): the maps of BG1:EE have the notes, the font and all eight arrows of BG2, and
+ * upstream's `GameCheck.IsBG2OrEE ()` leaves them out.
+ */
+const hasBG2Maps = (svc) => isFlag(svc, "isBG2OrEE") || hasBG2Pages(svc);
 
 function setTextRef(control, ref, svc) {
 	if (!control) return;
@@ -136,7 +143,7 @@ export function initWorldMapWindow(window, svc) {
 	window.setFlags(WindowFlags.AlphaChannel, BitOp.NAND);
 
 	let control = null;
-	if (isFlag(svc, "isBG2OrEE")) {
+	if (hasBG2Maps(svc)) {
 		control = replaceSubview(window, 4, (id, frame) =>
 			createView(id, ViewType.WORLDMAP, frame, svc, {
 				font: svc.getFont?.("floattxt") ?? null,
@@ -184,7 +191,7 @@ export function initWorldMapWindow(window, svc) {
 		bindScroll(2, mapS);
 	}
 
-	if (isFlag(svc, "isBG2OrEE")) {
+	if (hasBG2Maps(svc)) {
 		const bindScroll = (id, fn) => {
 			const button = window.getControl(id);
 			button?.setAction(ControlAction.Click, fn);
@@ -258,7 +265,7 @@ export function openTravelWindow(travel, svc) {
 
 /** HasMapNotes (GUIMA.py:184–185). */
 export function hasMapNotes(svc) {
-	return isFlag(svc, "isBG2OrEE") || isFlag(svc, "isIWD2") || isFlag(svc, "isPST");
+	return hasBG2Maps(svc) || isFlag(svc, "isIWD2") || isFlag(svc, "isPST");
 }
 
 /** AddNoteWindow (GUIMA.py:187–252) — the GUIMAP:5 note editor. */

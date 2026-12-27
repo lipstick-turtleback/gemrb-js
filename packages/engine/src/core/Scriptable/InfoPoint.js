@@ -229,6 +229,21 @@ export class InfoPoint extends Highlightable {
 		return false;
 	}
 
+	/**
+	 * Port deviation (rule 25; EXITNEAR-1): has the walk to this way out ended beside it? Where the ground in a doorway is
+	 * blocked, the walk goes to the next free place, and upstream leaves the walker there until a second click. Its own
+	 * comment has the idea ("maybe we should really be checking for distance from the outline", InfoPoint.cpp:174–175).
+	 * Only somebody who was sent through is asked about (Actor::CannotPassEntrance).
+	 */
+	#stoppedBeside(actor, { x, y, w, h }, range) {
+		if (actor.inMove()) return false;
+		const nearest = {
+			x: Math.min(Math.max(actor.Pos.x, x), x + w),
+			y: Math.min(Math.max(actor.Pos.y, y), y + h),
+		};
+		return personalDistance(nearest, actor) < range;
+	}
+
 	/** Entered (InfoPoint.cpp:151–211). */
 	entered(actor) {
 		const travel = this.Type === ScriptableType.ST_TRAVEL;
@@ -244,7 +259,8 @@ export class InfoPoint extends Highlightable {
 			!(
 				travel &&
 				(personalDistance(this.TrapLaunch, actor) < range ||
-					personalDistance(this.TalkPos, actor) < range)
+					personalDistance(this.TalkPos, actor) < range ||
+					this.#stoppedBeside(actor, bbox, range))
 			) &&
 			!(this.getUsePoint() && personalDistance(this.UsePoint, actor) < range)
 		)

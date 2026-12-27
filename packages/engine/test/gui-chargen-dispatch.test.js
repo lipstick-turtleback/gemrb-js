@@ -518,12 +518,13 @@ for (const [edition, install, env] of [
 			tableGetValue(eng.gameData.loadTable("THAC0"), "FIGHTER", "1", GTV.INT),
 		);
 		assert.ok(pc.getBase(IE.IE_MAXHITPOINTS) > 0);
-		assert.equal(pc.getBase(IE.IE_HITPOINTS), pc.getBase(IE.IE_MAXHITPOINTS));
+		// NEWHP-1: unhurt, also with the bonus of the constitution, which only the shown maximum has
+		assert.equal(pc.getBase(IE.IE_HITPOINTS), pc.getStat(IE.IE_MAXHITPOINTS));
 		const gold = eng.gameData.loadTable("strtgold");
 		const [rolls, sides, bonus, mult] = ["ROLLS", "SIDES", "MODIFIER", "MULTIPLIER"].map((c) =>
 			tableGetValue(gold, "FIGHTER", c, GTV.INT),
 		);
-		const g = pc.getBase(IE.IE_GOLD);
+		const g = eng.game.partyGold; // pcf_gold: the hero is in the party already
 		assert.ok(g >= (rolls + bonus) * mult && g <= (rolls * sides + bonus) * mult, `gold ${g}`);
 		assert.equal(pc.getBase(IE.IE_EA), 2);
 		assert.equal(pc.getName?.(0) ?? pc.LongName ?? pc.getLongName?.(), "Hero");

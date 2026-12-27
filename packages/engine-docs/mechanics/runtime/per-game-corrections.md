@@ -55,6 +55,10 @@ profile from outside `games/`, and an id that is asked for but in no profile, or
 - **Tables (BGEE-GENDER-1, BGEE-SPLKN-1, BGEE-STRINGS-1).** Pronouns, the spells of a new mage and the messages of the engine.
 - **Hints of the load screen (LOADHINT-1).** Upstream takes a row of `loadhint` (`bg2/LoadScreen.py:20–26`). The table of BG1:EE still has the numbers of BG2, which are lines of speech or empty here. The game has nine fitting hints at 24605–24614, and the profile lists them (`hints`). The table of IWD:EE is empty, so that game tells none.
 - **Pages (BG2PAGES-1).** Its window files are laid out like BG2's, but upstream's `IsBG2OrEE` leaves it out: level buttons of the books from 61, the record sheet with three more skills (RECORDROWS-1).
+- **The first level (FIRSTHP-1).** The die of the first level counts in full, as in the old edition.
+- **Leaving the party (LEAVEDLG-1).** The parting dialogue is set as in BG2, or a companion cannot be asked back.
+- **Tables with their own order or answers (XPROW-1, ITEMDIAL-1).** The rows of `xpbonus.2da` stand in another order, and `itemdial.2da` answers `-1` where the others say `*`. Both are read so that it does not matter, for every game.
+- **Lasting actions (BGEE-MODAL-1).** Their messages are numbers of this game.
 - **Places.** The option pages, character creation, the custom portrait, the books, the frames of portraits and the margins of 40 texts, measured in its own art.
 
 ## Scroll bars

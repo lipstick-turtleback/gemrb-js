@@ -75,7 +75,7 @@ the previous cursor in place. The whole decision is pinned by
 
 EA table: `includes/ie_stats.h:20–40` (PC 2, CHARMED 6, GOODBUTRED 28, NEUTRAL 128, EVILCUTOFF
 200, ENEMY 255). Our mirror is not a helper: the same two tests are written inline twice, in
-`performActionOn` (`GameControl.js:2540`) and in the cursor update (`:2926–2935`) —
+`performActionOn` (`GameControl.js:2548`) and in the cursor update (`:2926–2935`) —
 `type >= IE.EA_EVILCUTOFF || type === IE.EA_GOODBUTRED` → attack, `type > IE.EA_CHARMED` →
 talk, else party — exactly as upstream duplicates them (`GameControl.cpp:1434`, `:2558`).
 `actor.allegiance` is set to `cre.ea` (u8 @ CRE 0x270) at area boot.
@@ -92,8 +92,8 @@ The hover reads the position in the event it is given: the global mouse monitor 
 (HOVER-LAG-1).
 A window hears the motion that enters a view as `MouseEnter` only (`Window.cpp:367–370`), and a
 finger's tap has no motion at all, so upstream's tap on a creature does nothing and one on the ground
-goes to the creature seen last. The port also looks where a press lands, if it had not looked there
-yet. The cursor decides what a release does and is picked when a frame is drawn, so a motion, press and
+goes to the creature seen last. The port also looks where a press lands, every time: under a pointer
+that rests the view scrolls and people walk (HOVER-STILL-1). The cursor decides what a release does and is picked when a frame is drawn, so a motion, press and
 release within one frame acted by the cursor of the place before; the press picks it anew (**port deviation, rule 25; HOVER-TAP-1**).
 Left click resolves the target in two stages: an actor **under the click wins
 before the hover target is consulted at all** (`area->GetActor` →
@@ -219,9 +219,9 @@ the full draw rule, including "no arrow while a text hint is up", is §8).
 The canvas keeps `cursor: none` so the browser's arrow cannot double the engine arrow:
 `SDLVideo.js:236` calls `SDL_ShowCursor(SDL_DISABLE)` at driver init
 (`plugins/SDLVideo/SDLVideo.cpp:29`; the proxy's `showCursor` sets the host cursor,
-`packages/sdl/src/web/video.js:120–121`). Doors, containers and discovered traps keep their engine outline
+`packages/sdl/src/web/video.js:122–123`). Doors, containers and discovered traps keep their engine outline
 rules (`GameControl.cpp:466–554`), and so does a hovered clickable information or
-travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2462`,
+travel region — that is `GameControl.outlineInfoPoints` (`core/GUI/GameControl.js:2470`,
 a marked owner-requested port addition to `GameControl.cpp:466–484`), not a host outline.
 
 GemRB's ordinary movement click queues a `MoveToPoint` through

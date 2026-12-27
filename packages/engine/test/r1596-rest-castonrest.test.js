@@ -153,7 +153,7 @@ test("r1596 CastOnRest: non-healing rest spells round-robin over the party (:211
 	assert.equal(ret, true, "non-healing spells don't change hpneeded → still injured");
 });
 
-test("r1596 Game.castOnRest delegates to the CastOnRest port via the castRestSpell service (Game.js:793–798)", async () => {
+test("r1596 Game.castOnRest delegates to the CastOnRest port via the castRestSpell service (Game.js:797–802)", async () => {
 	const { Game } = await import("../src/core/Game.js");
 	const g = new Game({
 		gameData: mkData([{ resref: "SPPR101", flags: SpecialSpell.Rest, amount: 8, bonus_limit: 0 }]),

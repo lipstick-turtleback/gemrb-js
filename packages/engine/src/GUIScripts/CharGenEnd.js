@@ -152,8 +152,19 @@ export function onLoad(svc) {
 
 	setPlayerStat(svc, myChar, IE.IE_EA, 2);
 	customizeChar(myChar, svc);
+	startUnhurt(myChar, svc);
 	runGame(myChar, svc);
 	return myChar;
+}
+
+/**
+ * Port deviation (rule 25; NEWHP-1): the bonus of the constitution goes to the maximum of a new hero only, since
+ * RefreshHP takes the first refresh for that of a loaded game (Actor.cpp:2992–2996). So every hero with a constitution
+ * above 14 began the story wounded.
+ */
+function startUnhurt(pc, svc) {
+	pc.refreshEffects?.();
+	setPlayerStat(svc, pc, IE.IE_HITPOINTS, pc.getStat(IE.IE_MAXHITPOINTS));
 }
 
 /** CustomizeChar (CharGenEnd.py:95–111) — name, portraits and biography. */

@@ -48,7 +48,9 @@ set `"\n\t\r "` (`String.h:21–22`). Case is preserved.
 `ItemMgr::GetItem` (`GameData.cpp:166–168`). The importer therefore looks up
 `itemexcl.2da` by that name and stores column 0 as `ItemExcl`
 (`ITMImporter.cpp:217–222`); looking up before assigning `Name` silently loses
-every exclusion mask. `ItemMgr` owns the `tooltip`, `itemexcl` and `itemdial`
+every exclusion mask. An item that `itemdial.2da` does not list has no dialogue. The table then answers `*` in BG2:EE and
+IWD:EE but `-1` in BG1:EE, and upstream takes that for a dialogue: each item page had a button without a word (**port deviation**,
+rule 25, ITEMDIAL-1). `ItemMgr` owns the `tooltip`, `itemexcl` and `itemdial`
 tables (`ItemMgr.cpp:13–15`), and boot injects that canonical manager into the
 item loader.
 

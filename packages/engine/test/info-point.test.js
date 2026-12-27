@@ -245,6 +245,40 @@ test("travel entry uses bounding box and distance fallbacks, with a strict opera
 	assert.equal(travel.checkTravel(outsider, new Game()), CT.ACTIVE);
 });
 
+test("EXITNEAR-1: who was sent through a way out and could only walk up to it goes through", () => {
+	const map = area({ hasFeature: () => false });
+	const pc = addActor(map, 0, 110, 1);
+	const travel = map.getTileMap().addInfoPoint(raw({ type: 2 }), map);
+	const { x, y } = travel.outline.BBox;
+	const reach = pc.circleSize2Radius() * 4 + 40; // personal distance under MAX_OPERATING_DISTANCE
+	pc.Pos = new Point(x - reach + 1, y);
+	pc.setMovementState(MovementState.Moving);
+	assert.equal(travel.entered(pc), false, "still on the way");
+	pc.setMovementState(MovementState.NoMovement);
+	assert.equal(travel.entered(pc), true, "the walk ended beside it");
+	pc.Pos = new Point(x - reach - 1, y);
+	assert.equal(travel.entered(pc), false, "too far off");
+});
+
+test("ELSEWHERE-1: a way out does not wait for a selected member in another area", () => {
+	const map = area();
+	const pc = addActor(map, 110, 110, 1);
+	const outside = area();
+	const other = addActor(outside, 110, 110, 2);
+	const game = new Game();
+	game.pcs.push(pc, other);
+	pc.Selected = other.Selected = 1;
+	const travel = map.getTileMap().addInfoPoint(raw({ type: 2 }), map);
+	travel.Flags = 0;
+	assert.equal(travel.checkTravel(pc, game), CT.MOVE_SELECTED);
+	travel.Flags = TRAVEL_PARTY; // but where the whole party is needed, it is
+	assert.equal(travel.checkTravel(pc, game), CT.GO_CLOSER);
+	travel.Flags = 0;
+	other.setMap(map);
+	other.Pos = new Point(700, 110);
+	assert.equal(travel.checkTravel(pc, game), CT.SELECTED, "one who is here is waited for");
+});
+
 test("point lookup respects visibility, silent regions, linked doors and PST portal cursor bits", () => {
 	const map = area({ hasFeature: (flag) => flag === GFFlags.REVERSE_DOOR });
 	const tiles = map.getTileMap();

@@ -97,7 +97,7 @@ SET_TRAPS        24336       24186       137
 `;
 const BGEE_CORRECTION = `import { UNHARDCODED_BG1 as bg1 } from "./bg1.js";
 import { UNHARDCODED_BGEE as bgee } from "./bgee.js";
-import { correctMessages, correctPronouns } from "./bgee-texts.js";
+import { correctActions, correctMessages, correctModal, correctPronouns } from "./bgee-texts.js";
 import { withEquipWeapon, withoutRows } from "./rows.js";
 import { UNHARDCODED_SHARED as shared } from "./shared.js";
 
@@ -108,6 +108,8 @@ export const UNHARDCODED_BGEE = Object.freeze({
 	...bgee,
 	...correctArt(bgee),
 	"gender.2da": correctPronouns(bgee["gender.2da"]),
+	"guibtact.2da": correctActions(bgee["guibtact.2da"]),
+	"modal.2da": correctModal(bgee["modal.2da"]),
 	"skills.2da": \`${BGEE_SKILLS_2DA}\`,
 	"gemact.ids": withEquipWeapon(bgee["gemact.ids"]),
 	// PRORAYS-1: GemRB's rows call these two its own LIGHTB and LIGHTBNB. The game has another LIGHTB, one that sends out

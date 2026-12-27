@@ -470,7 +470,8 @@ XP_LEARNSPELL=2 XP_PICKPOCKET=3` (`XP_PICKPOCKET` is a GemRB extension).
 - `GetXPBonus` (`GameData.cpp:1019–1038`): a level past the table width is
   clamped to the last column (`:1033–1035`); a row the table lacks (the demo's
   `PICKPOCKET`) reads the 2DA default 0; a missing table latches `ignore`
-  (`:1021–1030`).
+  (`:1021–1030`). Upstream takes the row by its number. BG1:EE lists `DISARM_TRAP` before `PICK_LOCK`, so there a
+  lock paid as a trap; the port takes the row by its name (**port deviation**, rule 25, XPROW-1).
 - `ShareXP` (`Game.cpp:1228–1271`): `SX_CR` converts the argument through
   `GetXPFromCR` (`:1232–1234`), `SX_DIVIDE` divides by the living party
   (`:1236–1241`), a **zero** share returns without awarding (`:1246–1248`) while a

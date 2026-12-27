@@ -586,6 +586,11 @@ test("HasMapNotes is the BG2/IWD2/PST set", () => {
 	assert.equal(hasMapNotes({ isIWD2: true }), true);
 	assert.equal(hasMapNotes({ isPST: () => true }), true);
 	assert.equal(hasMapNotes({ isBG1: true }), false);
+	assert.equal(
+		hasMapNotes({ isBG1: true, gameType: "bgee" }),
+		true,
+		"BG1:EE has them (WMAPNAMES-1)",
+	);
 });
 
 // -------------------------------------------------------------- GUIWMAP
@@ -643,6 +648,17 @@ test("InitWorldMapWindow (BG1): toolfont and the BG1 palette", () => {
 		[0, 0, 0xa0],
 	);
 	assert.equal(control.color_selected.g, 0);
+});
+
+test("InitWorldMapWindow (BG1:EE): the names' own font, and all eight arrows (WMAPNAMES-1)", () => {
+	resetScripting();
+	const svc = makeSvc();
+	svc.isBG1 = true;
+	svc.gameType = "bgee";
+	const { win } = makeWorldWindow();
+	assert.equal(initWorldMapWindow(win, svc).ftext.ref, "floattxt");
+	for (const id of [1, 2, 8, 9, 10, 11, 12, 13, 14])
+		assert.ok(win.getControl(id).supportsAction(ControlAction.Click), `button ${id} scrolls`);
 });
 
 test("InitWorldMapWindow (IWD2): infofont and no N/S scroll bindings", () => {
@@ -1201,6 +1217,8 @@ test("BG2:EE stock GUIMAP opens from the authored menu button and restores the H
 	eng.guiHooks.selectionChanged = () => selectionChanged(svc);
 
 	const mapButton = menu.getControl(1); // optionTables Map control
+	// The click below looks for a note on the map, so there has to be a place.
+	assert.ok(eng.game.getMap("AR0602", true));
 	toggleMapWindow(svc, mapButton);
 	const page = getScriptingView("WIN_TOP", 0);
 	assert.equal(page.windowId, 2, "authored map page");

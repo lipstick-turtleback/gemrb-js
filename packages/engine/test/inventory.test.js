@@ -529,6 +529,35 @@ test("autoequip skips a weapon slot whose quick slot the actor disabled (Invento
 	assert.equal(i.Slots[3]?.ItemResRef, "SW1H01");
 });
 
+test("MAINHAND-1: a weapon finds the empty main hand before the off hand", () => {
+	const SHIELD = 1;
+	const WEAPON = 2;
+	const types = { 2: SHIELD, 3: WEAPON };
+	const make = () => {
+		const one = inv(8, { getItem: () => ({ Weight: 1 }), querySlotType: (s) => types[s] ?? 0 });
+		one.setInventoryType(ieInventoryType.CREATURE);
+		return one;
+	};
+	const sword = () => cre({ ItemResRef: "SW1H07", Weight: -1 });
+	const i = make();
+	assert.equal(i.addSlotItem(sword(), -1, SHIELD | WEAPON), ASI.SUCCESS);
+	assert.deepEqual([Boolean(i.Slots[3]), Boolean(i.Slots[2])], [true, false]);
+	// the second one goes into the off hand
+	assert.equal(i.addSlotItem(sword(), -1, SHIELD | WEAPON), ASI.SUCCESS);
+	assert.ok(i.Slots[2]);
+	// a shield is no weapon, and a creature may lack the weapon slot
+	const shield = make();
+	assert.equal(
+		shield.addSlotItem(cre({ ItemResRef: "SHLD01", Weight: -1 }), -1, SHIELD),
+		ASI.SUCCESS,
+	);
+	assert.ok(shield.Slots[2]);
+	const without = make();
+	without.Owner = { getQuickSlot: () => 0xffff };
+	without.addSlotItem(sword(), -1, SHIELD | WEAPON);
+	assert.ok(without.Slots[2]);
+});
+
 test("CountItems looks inside bags by the item TYPE's slots, not a slot index (Inventory.cpp:283–288)", () => {
 	// querySlotType(itemType) read the slot table at index = item type, so a long sword (type 20)
 	// counted as a bag and its "store" SW1H01.sto was requested

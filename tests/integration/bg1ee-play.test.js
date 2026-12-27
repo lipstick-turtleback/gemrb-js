@@ -6,6 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { IE } from "@gemrb-js/engine";
+import { setPlayerStat } from "@gemrb-js/engine/GUIScripts/CharGenCommon.js";
+import { setupHP } from "@gemrb-js/engine/GUIScripts/LUCommon.js";
 import { buildMoment, createRandomHero } from "@gemrb-js/scenarios";
 import { bootOnSaves } from "@gemrb-js/scenarios/node";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
@@ -52,6 +54,25 @@ test("BG1:EE: a new hero holds the starting weapon (BGEE-EQUIP-1)", { skip }, as
 	eng.setPause(false);
 	frames(30);
 	holdsStaff("in the game");
+});
+
+test("BG1:EE: the first level always gives the full die (FIRSTHP-1)", { skip }, async (t) => {
+	const { eng } = await boot(t);
+	const svc = eng.guiScriptSvc();
+	svc.setVar("oldgame", 1);
+	svc.setVar("PlayMode", 0);
+	await eng.loadCampaignTemplate("BALDUR");
+	const { pc } = await createRandomHero(eng, { seed: 7 });
+	svc.setVar("Difficulty Level", 3);
+	svc.setVar("Maximum HP", 0);
+	const gains = new Set();
+	for (let i = 0; i < 12; i++) {
+		setPlayerStat(svc, pc, IE.IE_MAXHITPOINTS, 0);
+		setupHP(pc, svc, [1], [1]);
+		gains.add(pc.getBase(IE.IE_MAXHITPOINTS));
+	}
+	assert.equal(gains.size, 1, `no roll of the die, but ${[...gains]}`);
+	assert.ok([...gains][0] >= 4);
 });
 
 test("BG1:EE: Lightning Bolt hits once and ends (PRORAYS-1)", { skip }, async (t) => {

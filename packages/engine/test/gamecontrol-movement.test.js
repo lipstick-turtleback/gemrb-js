@@ -71,3 +71,35 @@ test("CommandSelectedMovement over a travel region queues a compiled NIDSpecial2
 	GameControl.prototype.commandSelectedMovement.call(ctx, { x: 10, y: 10 }, false, false, false);
 	assert.deepEqual(seen, [["addActionString", "NIDSpecial2()"]]);
 });
+
+test("ELSEWHERE-1: a click moves only the selected members in the area that is shown", () => {
+	const here = {};
+	const member = (area) => ({
+		isSelected: () => true,
+		InParty: true,
+		stopped: 0,
+		stop() {
+			this.stopped++;
+		},
+		getCurrentArea: () => area,
+	});
+	const party = [member({}), member(here), member(here)];
+	const sent = [];
+	const ctx = {
+		services: {
+			game: {
+				getCurrentArea: () => here,
+				getPartySize: () => 3,
+				findPC: (id) => party[id - 1],
+				selected: party,
+			},
+		},
+		formationBaseAngle: 0,
+		shouldTriggerWorldMap: () => false,
+		getFormationPoints: (_p, those) => those.map(() => ({ x: 1, y: 2 })),
+		createMovement: (actor) => sent.push(actor),
+	};
+	GameControl.prototype.commandSelectedMovement.call(ctx, { x: 10, y: 10 }, true, false, false);
+	assert.deepEqual(sent, [party[1], party[2]]);
+	assert.equal(party[0].stopped, 0);
+});

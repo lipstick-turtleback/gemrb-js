@@ -43,6 +43,9 @@ test("a canvas becomes SDL's window, and a second start leaves one listener on i
 	const renderer = SDL.SDL_CreateRenderer(window, -1, 0);
 	assert.ok(renderer);
 	assert.equal(canvas.ownerDocument.title, "Hello");
+	const mode = {};
+	SDL.SDL_GetCurrentDisplayMode(0, mode);
+	assert.equal(mode.refresh_rate, 60, "a likely rate where none can be measured, never 0");
 	SDL.SDL_ShowCursor(SDL.SDL_DISABLE);
 	assert.equal(canvas.style.cursor, "none");
 });

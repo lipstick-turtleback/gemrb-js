@@ -78,7 +78,7 @@ The records themselves were stamped at import: `SourceType = 1` (item) and
 `SourceRef` = the item resref (`ITMImporter.cpp:349–357`). Port:
 `Item.getEffectBlock` (`core/Item.js:365`) stamps `InventorySlot`,
 `CasterLevel`, `CasterID` and `SourceFlags` on each record and fixes
-`Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1399–1424`)
+`Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1408–1433`)
 calls it with usage −1 and the slot index. `CasterLevel` is
 `itemCasterLevel(services)`, i.e. the `ITEM_CASTERLEVEL` misc rule — not a
 hardcoded 10 (r1689 W10-ITEM-15).
@@ -371,7 +371,7 @@ luck tail and before the haste APR tail (:2839), not rest-only. The engine ports
 the BG2 demo extraction**, so this is disc-silent and synthetic-table proven
 (the banter precedent); on a miss `GameData.getAbilityTables` logs upstream's "unable to read" error and uses a zero table (upstream fails the game-type load, Interface.cpp:112–114). The rest fast-forward consumer
 (`Game.cpp:1457–1471` — regen effects heal-to-full, CON regen heals
-add-per-hour) is ported with `Game.restParty` (`core/Game.js:975`,
+add-per-hour) is ported with `Game.restParty` (`core/Game.js:979`,
 pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
 (`Actor.cpp:3164–3165`) is dead data on BG2.
 

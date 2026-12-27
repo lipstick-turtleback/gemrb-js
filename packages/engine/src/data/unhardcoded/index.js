@@ -30,7 +30,7 @@ export const UNHARDCODED_BG2EE = Object.freeze({
 
 import { UNHARDCODED_BG1 as bg1 } from "./bg1.js";
 import { UNHARDCODED_BGEE as bgee } from "./bgee.js";
-import { correctMessages, correctPronouns } from "./bgee-texts.js";
+import { correctActions, correctMessages, correctModal, correctPronouns } from "./bgee-texts.js";
 import { withEquipWeapon, withoutRows } from "./rows.js";
 import { UNHARDCODED_SHARED as shared } from "./shared.js";
 
@@ -41,6 +41,8 @@ export const UNHARDCODED_BGEE = Object.freeze({
 	...bgee,
 	...correctArt(bgee),
 	"gender.2da": correctPronouns(bgee["gender.2da"]),
+	"guibtact.2da": correctActions(bgee["guibtact.2da"]),
+	"modal.2da": correctModal(bgee["modal.2da"]),
 	"skills.2da": `2DA V1.0
 -1
                  DESC_REF    CAP_REF     ID

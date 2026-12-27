@@ -129,7 +129,7 @@ test("EF_CONTROL: toggle with the flag still set, clear it, then run UpdateContr
 	assert.equal(flags.eventFlag & 1, 0);
 	assert.equal(runs.length, 1);
 	assert.deepEqual(runs[0], ["MessageWindow", "UpdateControlStatus", []]);
-	// Game.SetControlStatus raised the flag again (Game.js:593) — clear + re-raise
+	// Game.SetControlStatus raised the flag again (Game.js:597) — clear + re-raise
 	// is what a ToggleGUI click does, so the next frame shows the group again.
 	game.controlStatus = 0; // CS_HIDEGUI cleared elsewhere (ToggleGUI)
 	flags.eventFlag = 1;

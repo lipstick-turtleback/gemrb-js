@@ -5,6 +5,7 @@ import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { hpTableGain } from "../core/CharGen.js";
+import { corrects } from "../games/index.js";
 import { GTV, tableGetValue } from "../plugins/GUIScript/GUIScript.js";
 import { setPlayerStat } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
@@ -421,7 +422,9 @@ export function setupHP(pc, svc, level = null, levelDiff = null) {
 		difficulty: getVar("Difficulty Level"),
 		maximumHP: Boolean(getVar("Maximum HP")),
 		divisor,
-		isBG1: isBG1(svc),
+		// Port deviation (rule 25; FIRSTHP-1): upstream asks for the old edition only (LUCommon.py:436), but BG1:EE is the
+		// same story for a hero of the first level, whom a bad roll left with one hit point.
+		isBG1: isBG1(svc) || corrects(svc, "FIRSTHP-1"),
 		owner: "LUCommon",
 	});
 	// update our hp values
