@@ -16,6 +16,7 @@ import { WindowAction } from "../src/core/GUI/Window.js";
 import { setTimerClock, updateTimers } from "../src/core/Interface.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
 import { EndLoadScreen, StartLoadScreen } from "../src/GUIScripts/LoadScreen.js";
+import { isTextScreenOpen, startTextScreen } from "../src/GUIScripts/TextScreen.js";
 
 // each test opens its own load screen; drop the previous one's aliases
 test.afterEach(() => {
@@ -130,6 +131,42 @@ test("the bar's EndReached appends the hint and closes the window after 500 ms (
 	}
 	// a vanished LOADWIN is a logged refusal, not a crash
 	assert.doesNotThrow(() => EndLoadScreen(1000, svcFor(null)));
+});
+
+test("LOADPAUSE-1: a text screen that opened behind the loading window goes on holding the game", () => {
+	let now = 0;
+	setTimerClock(() => now);
+	try {
+		const { win, controls } = guils();
+		const chapter = guils().win;
+		// what stands in the text is another test's matter: these controls take everything
+		chapter.getControl = () => new Proxy({}, { get: () => () => {} });
+		const chapters = {
+			getValue: () => -1,
+			getRowIndex: () => 0,
+			getColumnCount: () => 1,
+			...hints,
+		};
+		const svc = svcFor(win, {
+			loadWindow: (_id, pack) => (pack === "guils" ? win : chapter),
+			loadTable: (name) => (name === "loadhint" ? hints : chapters),
+			getGameString: () => "chptxt0",
+		});
+		StartLoadScreen(svc);
+		controls[0].performAction(ControlAction.EndReached);
+		startTextScreen(svc);
+		assert.deepEqual(svc.pauses, [[1, 3]]);
+		now = 500;
+		updateTimers(now);
+		assert.equal(win.closed, true);
+		assert.deepEqual(svc.pauses, [[1, 3]], "still paused");
+		assert.equal(isTextScreenOpen(), true);
+		chapter.close();
+		assert.deepEqual(svc.pauses.at(-1), [0, 3], "the text ends the pause itself");
+		assert.equal(isTextScreenOpen(), false);
+	} finally {
+		setTimerClock(null);
+	}
 });
 
 test("StartLoadScreen without GemRB.LoadWindow is a logged refusal", () => {

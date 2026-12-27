@@ -14,13 +14,14 @@ import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { getScriptingView, viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
-import { ModalShadow, WindowAction } from "../../core/GUI/Window.js";
-import { roll, setTimer } from "../../core/Interface.js";
+import { ModalShadow } from "../../core/GUI/Window.js";
+import { roll } from "../../core/Interface.js";
 import {
 	controlSetVarAssoc,
 	tableGetValue,
 	viewSetBackground,
 } from "../../plugins/GUIScript/GUIScript.js";
+import { closeSoon } from "../LoadScreen.js";
 
 /** GUIDefines.py:310–311 — the two game strings this file reads. */
 const STR_LOADMOS = 0;
@@ -70,8 +71,7 @@ export function EndLoadScreen(hintStr, svc) {
 	}
 	loadScreen.getControl(3)?.setPicture?.(svc.getPicture?.("GTRBPSK2") ?? null); // :45–46
 
-	loadScreen.setEventHandler(WindowAction.Closed, () => svc.gamePause?.(0, 0)); // :48
-	setTimer(() => loadScreen.close(), 500, 0); // :49 — Close, 500 ms, no repeats
+	closeSoon(loadScreen, svc); // :48–49
 }
 
 /**

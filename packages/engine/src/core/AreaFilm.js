@@ -5,6 +5,7 @@ import { isAnimationFrozen } from "@gemrb-js/formats/core/Animation.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
+import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 
 /**
@@ -13,8 +14,18 @@ import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
  * @typedef {{ read(moving: boolean): { width: number, height: number, pixels: Uint8Array } | null, close(): void }} FilmSource
  */
 
-/** Films are stored at half the size they have on the map (AREAFILM-1). */
-const FILM_SCALE = 2;
+/** A film of half the size may have this much blank filling at the right and lower edge, in pixels of the map. */
+const MOST_FILLING = 64;
+
+/**
+ * Port addition (rule 25; AREAFILM-2): how much larger than stored a film is on the map. The Black Pits' films are doubled and cut, those of Siege of
+ * Dragonspear fill the size the area gives, mostly one to one.
+ */
+export function filmScale(film, size) {
+	const fits = (stored, given) => 2 * stored >= given && 2 * stored - given < MOST_FILLING;
+	if (fits(film.w, size.w) && fits(film.h, size.h)) return { x: 2, y: 2 };
+	return { x: size.w / film.w, y: size.h / film.h };
+}
 
 /** A film that repeats, and the sprite of its newest picture. */
 export class AreaFilm {
@@ -22,13 +33,19 @@ export class AreaFilm {
 	constructor(source) {
 		this.source = source;
 		this.sprite = null;
+		this.transparent = null; // known with the first picture
 	}
 
-	/** Draws the newest picture from the corner of `dst`; what is beyond `dst` is filling. Until the first one is decoded there is nothing to draw. */
-	draw(video, dst, flags, tint, moving = !isAnimationFrozen()) {
+	/** Draws the newest picture from the corner of `dst`; what is beyond `dst` is filling. Until the first one is decoded there is nothing to draw.
+	 * A film with transparency is laid over the map by it; in any other `clearBlack` says that its black is not seen. */
+	draw(video, dst, flags, tint, moving = !isAnimationFrozen(), clearBlack = true) {
 		const picture = this.source.read(moving);
 		if (picture) this.#show(video, picture);
-		if (this.sprite) video.blitSpriteScaled(this.sprite, FILM_SCALE, dst, flags, tint);
+		if (!this.sprite) return;
+		let blend = flags;
+		if (this.transparent) blend |= BlitFlags.BLENDED;
+		else if (clearBlack) blend |= BlitFlags.ONE_MINUS_DST;
+		video.blitSpriteScaled(this.sprite, filmScale(this.sprite.Frame, dst), dst, blend, tint);
 	}
 
 	#show(video, { width, height, pixels }) {
@@ -42,6 +59,11 @@ export class AreaFilm {
 			);
 		}
 		if (!this.sprite) return;
+		if (this.transparent === null) {
+			this.transparent = false;
+			for (let i = 3; i < width * height * 4 && !this.transparent; i += 4)
+				this.transparent = pixels[i] < 255;
+		}
 		this.sprite.lockSprite().set(pixels.subarray(0, width * height * 4));
 		this.sprite.unlockSprite();
 	}

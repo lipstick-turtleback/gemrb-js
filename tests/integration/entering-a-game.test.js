@@ -249,7 +249,7 @@ for (const [label, opts, check] of [
 	],
 	[
 		"?hero=random&campaign=blackpits",
-		{ randomHero: true, blackPits: true, rand: seeded(3) },
+		{ randomHero: true, campaign: "blackpits", rand: seeded(3) },
 		(eng, entry) => {
 			// STARTBP.2DA (area, point, XP) and TBPPARTY.2DA rows 1–5 beside the player's hero.
 			assert.equal(entry.pc.getBase(IE.IE_XP), 500000);

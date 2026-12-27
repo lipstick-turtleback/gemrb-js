@@ -76,8 +76,8 @@ IWD2 tests for third-edition rules require IWD2 data or headless fixtures.
 The local root is `_blobs_/Baldur's Gate Enhanced Edition` (`engine.lua`
 `engine_mode = 0`, English `lang/en_US/dialog.tlk` with 34,000 entries). Since
 r2276 it boots as GemRB's own `bgee` profile (page title "Baldur's Gate 1 EE").
-Siege of Dragonspear ships unextracted as `dlc/sod-dlc.zip` and is not mounted
-(BGE-1 in [`found-issues.md`](../found-issues.md)).
+Siege of Dragonspear is read from `dlc/sod-dlc.zip`: start it with `?game=/game&hero=random&campaign=sod`, or preview
+one of its areas, such as BD0120, BD2100 or BD4300.
 
 ### Testable BG:EE zones (2026-12-11)
 

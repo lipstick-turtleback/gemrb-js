@@ -27,6 +27,19 @@ After the defaults and before custom fonts, initialize the script engine unless 
 
 The [JS mount procedure](../../../engine/src/core/Interface.js) receives the already selected type. The [scheduler](../../../engine/src/core/Resources/game-sources.js) supplies static named sets only where they exist and uses shared sets separately. GemRB stops on a failed KEY mount. The JS harness can continue on loose files, logs the missing key and mounts the low-priority defaults separately. It cannot resolve archived resources without the key.
 
+## Expansions in an archive (ADDON-1)
+
+Port addition (rule 25). An Enhanced Edition installs an expansion as one ZIP, `dlc/<name>.zip`, with a `mod.key` and the same folders as the game: `lang`, `data`, `movies`, `music`, `override`. GemRB does not read it; its players unpack it into the game with a tool.
+
+- **Reading.** `ArchiveFilesystem` (`packages/formats/src/core/Resources/archive-fs.js`) shows a ZIP in `dlc` as a folder. The files in it are stored without compression, so each is read in place. A compressed one is refused by its name. A file that is no archive stays a plain file.
+- **Order.** The folders of the expansion and its `mod.key` are mounted right before `chitin.key`, after the game's own overrides. An archive that the key names and the ZIP does not have is the game's.
+- **Windows stay the game's.** CHU, MOS, BAM and BMP that both have come from `chitin.key`. Those of Siege of Dragonspear are made for the menus of patch 2.0, which no CHU describes: with them the start page had no background.
+- **Texts and music.** The expansion's `dialog.tlk` holds the texts of the game too and replaces it. Its music comes first.
+- **In the browser** the copies are kept for each file in the ZIP, not for the 2 GB as a whole.
+- **Films** (`.wbm`) are listed in the key file as well, so they are found as resources.
+
+Tests: `packages/formats/test/archive-fs.test.js`, `packages/engine-docs/test/world/campaigns.test.js`.
+
 ## Source operations and failure cases
 
 - **AddSource.** Open before modifying the array. Failed open returns false and normally warns. Plain directory admission performs one extra iterator increment after the first entry has been selected. Without the allow-empty flag, zero or one visible entries therefore fail the test. This quirk does not apply to cached directories. See `core/ResourceManager.cpp:72–100` and `core/System/VFS.cpp:721–749`, `VFS.cpp:764–775`.

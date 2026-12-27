@@ -282,12 +282,12 @@ export function markSavedCampaign(svc, worldMap) {
 /**
  * The recipe DevStart/DevSetup read from `svc.devEntry`.
  * @param {object} eng boot result
- * @param {{ saveSlot?: string|null, debugMode?: boolean, randomHero?: boolean, blackPits?: boolean,
+ * @param {{ saveSlot?: string|null, debugMode?: boolean, randomHero?: boolean, campaign?: string,
  *   startArea?: string|null, onSaveQueued?: (save: object) => void, rand?: () => number }} opts
  */
 export function devEntryRecipe(eng, opts) {
 	const { saveSlot = null, debugMode = false, randomHero = false, startArea = null } = opts;
-	const { blackPits = false } = opts; // ?campaign=blackpits: Start.runBlackPits' variables
+	const { campaign = "" } = opts; // ?campaign=blackpits, or a name of CAMPAIGN.2DA, such as sod
 	// GUILOAD.LoadGamePress (GUILOAD.py:135–150): DevStart queues the slot (SetupLoadGame),
 	// starts the load screen and enters; HandleFlags loads it (boot-order slice 3).
 	if (saveSlot) return { saveSlot, onSaveQueued: opts.onSaveQueued };
@@ -295,7 +295,11 @@ export function devEntryRecipe(eng, opts) {
 		return {
 			// The ported chargen laws with random picks; CharGenEnd raises EnterGame itself.
 			setupParty: async (svc) => {
-				if (blackPits) svc.setVar("BlackPits", 1);
+				if (campaign === "blackpits") svc.setVar("BlackPits", 1);
+				else if (campaign) {
+					if (!svc.enterCampaign(campaign)) return false;
+					await svc.prepareCampaign();
+				}
 				return (await rollRandomHero(eng, { rand: opts.rand, campaignReady: true }))
 					? "script"
 					: false;

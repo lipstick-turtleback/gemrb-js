@@ -10,8 +10,9 @@
 // Wave 0 foundations land here first; the tree mirrors gemrb/core + gemrb/plugins.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-// The readers of the game files are a package of their own; their names stay names of the engine.
 export * from "@gemrb-js/formats";
+// The readers of the game files are a package of their own; their names stay names of the engine.
+export { ArchiveFilesystem } from "@gemrb-js/formats/core/Resources/archive-fs.js";
 export * from "@gemrb-js/formats/core/Resources/contracts.js";
 export {
 	bootEngine,

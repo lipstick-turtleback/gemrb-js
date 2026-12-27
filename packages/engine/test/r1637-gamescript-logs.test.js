@@ -48,14 +48,14 @@ test("r1637 w9-GAMESCRIPT-3: a ScriptRuntime with no logger still reports throug
 });
 
 test("r1637 w9-GAMESCRIPT-3: an action handler with a logger-less runtime still reports", () => {
-	// MoveToCampaign is upstream's own not-implemented ERROR (Actions.cpp:7877–7881).
+	// MoveToCampaign with a name the game does not have (CAMPAIGN-1).
 	const link = actionLinksBatch.find(([name]) => name === "movetocampaign")?.[1];
 	assert.equal(typeof link, "function");
 	const action = { introNumObjects: 0, resref0Parameter: "BG2" };
 	const sender = { releaseCurrentAction() {} };
-	const { messages } = captureLogs(() => link(sender, action, { updateWorldMap: () => {} }));
+	const { messages } = captureLogs(() => link(sender, action, { moveToCampaign: () => false }));
 	assert.ok(
-		has(messages, "MoveToCampaign is not implemented yet!"),
+		has(messages, "MoveToCampaign: no campaign 'BG2'"),
 		"the failure report is not dropped",
 	);
 });

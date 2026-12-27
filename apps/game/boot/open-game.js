@@ -144,7 +144,7 @@ async function enterFromMenus(mounted, { params, saveConfig, way }) {
 				saveSlot,
 				debugMode,
 				randomHero,
-				blackPits: params.get("campaign") === "blackpits",
+				campaign: params.get("campaign") ?? "",
 				startArea: startArea(eng),
 				onSaveQueued: () => {
 					setStatus("Loading the saved campaign…");

@@ -262,6 +262,12 @@ export class Game extends Scriptable {
 			hasFeature: this.svc().hasFeature,
 		});
 
+		this.readCampaignTables();
+	}
+
+	/** What the constructor reads from tables; again when a script moves the party to another campaign (CAMPAIGN-1). */
+	readCampaignTables() {
+		const { services } = this;
 		// Game.cpp:76–84 reads area names from the rows of mastarea.2da.
 		const table = services.loadTable?.("mastarea");
 		for (let i = (table?.getRowCount() ?? 0) - 1; i >= 0; i--)
@@ -270,6 +276,7 @@ export class Game extends Scriptable {
 		// Game.cpp:99–115 — loading npc starting levels. Rows keep the row name at
 		// index 0 followed by the table cells. (The ToB "npclvl25" swap keys off
 		// Expansion, which is still 0 while the Game is constructed, as upstream.)
+		this.npclevels = [];
 		const levels = services.loadTable?.("npclevel");
 		if (levels) {
 			const cols = levels.getColumnCount();

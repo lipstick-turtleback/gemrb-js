@@ -42,6 +42,7 @@ import {
 	RM_USE_EMPTY_SOURCE,
 } from "@gemrb-js/formats/core/ResourceManager.js";
 import { typeExt } from "@gemrb-js/formats/core/ResourceSource.js";
+import { ADD_ON_FOLDER } from "@gemrb-js/formats/core/Resources/archive-fs.js";
 import { Color, ColorBlack, ColorWhite } from "@gemrb-js/formats/core/RGBAColor.js";
 import { roll as coreRoll, RAND, roll as rollRNG } from "@gemrb-js/formats/core/RNG.js";
 import { StreamError } from "@gemrb-js/formats/core/Streams/DataStream.js";
@@ -62,6 +63,7 @@ import { ExtFilter, OrPredicate } from "@gemrb-js/formats/core/System/FileFilter
 import {
 	DirectoryIterator,
 	dirExists,
+	fileExists,
 	pathJoin,
 	pathJoinExt,
 	writeFileSync,
@@ -1817,7 +1819,7 @@ function configText(whitelist, dictionary) {
 			// upstream `vars` is `variables_t = StringMap<int32_t>` (InterfaceConfig.h:35), so
 			// `*vars.Get(key)` is always an int32_t printed as a decimal (Interface.cpp:2412–2414).
 			// The port's dictionary is untyped, so it is coerced on write the way the GUI bindings
-			// already do (boot.js:6515/7296 `Number(value) | 0`): a string value stores 0, a float
+			// already do (boot.js:6566/7296 `Number(value) | 0`): a string value stores 0, a float
 			// truncates, and an out-of-range number wraps like C++'s int cast rather than throwing
 			// (W19-S1-10).
 			const stored = Number(dictionary.get(key)) | 0;
@@ -2700,6 +2702,57 @@ export function getScrollFrameMs() {
 }
 
 /**
+ * Port addition (rule 25; ADDON-1): the folders of installed expansions, `dlc/<name>` with a `mod.key`. GemRB knows none;
+ * its players unpack such an expansion into the game with a tool, after which its files stand above those of the game.
+ * @param {string} gamePath
+ * @returns {string[]}
+ */
+export function addOnFolders(gamePath) {
+	const parent = pathJoin(gamePath, ADD_ON_FOLDER);
+	if (!dirExists(parent)) return [];
+	const found = [];
+	for (const it = new DirectoryIterator(parent); it.valid(); it.next()) {
+		const path = pathJoin(parent, it.getName());
+		if (fileExists(pathJoin(path, "mod.key"))) found.push(path);
+	}
+	return found.sort();
+}
+
+/**
+ * What an expansion has too, and the game's own serves: windows, and the pictures drawn in them. Those of
+ * Siege of Dragonspear are made for the menus of patch 2.0, which no CHU describes; with them a page loses its background.
+ */
+const WINDOW_TYPES = new Set([
+	SClassID.IE_CHU_CLASS_ID,
+	SClassID.IE_MOS_CLASS_ID,
+	SClassID.IE_BAM_CLASS_ID,
+	SClassID.IE_BMP_CLASS_ID,
+]);
+
+/** Leave the windows and pictures that the game has itself to the game (ADDON-1). */
+function yieldWindows(rm, folders) {
+	const named = (names) => rm.searchPath.filter((s) => names.includes(s.getDescription()));
+	const [own] = named(["chitin.key"]);
+	for (const { resources } of named(folders))
+		for (const key of resources.keys())
+			if (own?.resources.has(key) && WINDOW_TYPES.has(Number(key.split("\0")[1])))
+				resources.delete(key);
+}
+
+/** Mount what an expansion adds (ADDON-1): the same folders as the game's own, then its key file with its archives. */
+function addAddOns(rm, config, keyLog) {
+	const folders = addOnFolders(config.GamePath);
+	for (const path of folders) {
+		const own = Object.assign(Object.create(config), { GamePath: path });
+		// An archive that the key names and the expansion does not bring is the game's.
+		own.CD = [[config.GamePath], ...(config.CD ?? [])];
+		addGameOverrides(rm, own, false);
+		rm.addSource(pathJoin(path, "mod.key"), path, () => new KEYImporter(own, keyLog));
+	}
+	return folders;
+}
+
+/**
  * Build GameData's search path like Interface::Interface (Interface.cpp:328–401).
  * @param {import("@gemrb-js/formats/core/ResourceManager.js").ResourceManager} rm
  * @param {import("./InterfaceConfig.js").CoreSettings} config
@@ -2754,17 +2807,14 @@ export function initializeSearchPath(rm, config, vendored = {}) {
 			if (dirExists(path)) rm.addSource(path, `CD${i}/data`, () => new CachedDirectoryImporter());
 		}
 	}
+	const keyLog = log ? (l, m, o) => log(l, o ?? "KEYImporter", m) : null;
+	const addOns = addAddOns(rm, config, keyLog);
 	const chitinPath = pathJoin(config.GamePath, "chitin.key");
-	if (
-		!rm.addSource(
-			chitinPath,
-			"chitin.key",
-			() => new KEYImporter(config, log ? (l, m, o) => log(l, o ?? "KEYImporter", m) : null),
-		)
-	) {
+	if (!rm.addSource(chitinPath, "chitin.key", () => new KEYImporter(config, keyLog))) {
 		log?.("FATAL", "Core", 'Failed to load "chitin.key"');
 		return false;
 	}
+	if (addOns.length) yieldWindows(rm, addOns);
 	// Inject language specific data BIFs
 	const languageDataPath = pathJoin(config.GamePath, config.GameLanguagePath, "data");
 	if (dirExists(languageDataPath)) rm.addPathToSource(languageDataPath, "chitin.key");

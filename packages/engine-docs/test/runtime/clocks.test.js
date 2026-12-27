@@ -20,7 +20,7 @@ import { UNHARDCODED_IWD } from "@gemrb-js/engine/data/unhardcoded/iwd.js";
 import { UNHARDCODED_PST } from "@gemrb-js/engine/data/unhardcoded/pst.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 
-/** The gametime.2da derivation from a shipped table, exactly as boot does it (boot.js:3025). */
+/** The gametime.2da derivation from a shipped table, exactly as boot does it (boot.js:3034). */
 function timeFor(tables, key) {
 	const table = new Table(tables[key], "gametime");
 	const time = new TimeStruct();

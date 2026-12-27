@@ -8,13 +8,16 @@ import {
 import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { Point } from "@gemrb-js/formats/core/Region.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { buttonSetPicture } from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBGEE, isIWDEE, usesBG2GUI } from "./GameCheck.js";
-import { createWindowLabel } from "./GUIClasses.js";
+import { createButton, createWindowLabel } from "./GUIClasses.js";
 import { RES } from "./ieRestype.js";
 import { addVersionLabel } from "./Start2.js";
+
+const CAMPAIGN_BUTTON = 100;
 
 /**
  * RunStart2 (Start.py:11–41): the ToB, BG:EE and classic arms differ in master script,
@@ -29,6 +32,7 @@ export function runStart2(tob, svc) {
 	const intro = tob || bgee || iwdee ? 2 : 4;
 	let seen = svc.getVar("SeenIntroVideos") ?? 0;
 	const skipVideos = svc.getVar("SkipIntroVideos");
+	svc.enterCampaign?.("");
 	svc.setMasterScript(tob ? "BALDUR25" : "BALDUR", tob ? "WORLDM25" : "WORLDMAP");
 	svc.setVar("oldgame", tob ? 0 : 1);
 	svc.setVar("BlackPits", 0);
@@ -59,6 +63,7 @@ export function runBlackPits(svc) {
 		Log(LogLevel.ERROR, "Start", "The Black Pits II needs STARTBP.2DA, which is not installed");
 		return undefined;
 	}
+	svc.enterCampaign?.("");
 	svc.setMasterScript("BALDUR", "WORLDMAP");
 	svc.setVar("oldgame", 1);
 	svc.setVar("BlackPits", 1);
@@ -68,6 +73,45 @@ export function runBlackPits(svc) {
 	const movie = svc.playMovie("BLACKPIT", 1);
 	svc.setVar("SeenIntroVideos", seen | 8);
 	return movie?.then ? movie.then(finish) : finish();
+}
+
+/**
+ * Port addition (rule 25; CAMPAIGN-1): the menu of a campaign of CAMPAIGN.2DA, such as Siege of Dragonspear.
+ * RunStart2's shape: the script and the map, the campaign's film the first time, then the main menu.
+ */
+export function runCampaign(name, svc) {
+	if (!svc.enterCampaign?.(name)) {
+		Log(LogLevel.ERROR, "Start", "CAMPAIGN.2DA has no campaign {}", name);
+		return undefined;
+	}
+	const { movie } = svc.getCampaign();
+	svc.setVar("oldgame", 1);
+	svc.setVar("BlackPits", 0);
+	const finish = () => svc.setNextScript("Start2");
+	const seen = `SeenIntro${name}`;
+	if (!movie || svc.getVar("SkipIntroVideos") || svc.getVar(seen)) return finish();
+	svc.setVar(seen, 1);
+	const playback = svc.playMovie(movie, 1);
+	return playback?.then ? playback.then(finish) : finish();
+}
+
+/**
+ * Port addition (CAMPAIGN-1): BG1:EE's window has four buttons and an empty place under them. With a campaign
+ * installed it takes the place under the game's own, and the credits move down.
+ */
+function addCampaignButton(window, svc) {
+	const campaign = svc.getCampaigns?.()[0];
+	if (!campaign) return;
+	const [own, credits] = [window.getControl(2), window.getControl(3)];
+	if (!own || !credits) return;
+	const step = credits.frame.y - own.frame.y;
+	const { x, y, w, h } = credits.frame;
+	credits.setFrameOrigin(new Point(x, y + step));
+	const button = createButton(window, CAMPAIGN_BUTTON, x, y, w, h, svc);
+	button.buttonImages = [...own.buttonImages];
+	button.setFont(own.font);
+	button.setText(svc.getString(campaign.title).toUpperCase()); // as the texts of the others
+	button.setAction(ControlAction.Click, () => runCampaign(campaign.name, svc));
 }
 
 /**
@@ -232,6 +276,7 @@ export function runStartBG1EE(svc) {
 		mainMenu.setText(svc.getString(16509));
 		mainMenu.setAction(ControlAction.Click, () => runStart2(false, svc));
 	}
+	addCampaignButton(window, svc);
 	control(5)?.setText(svc.getString(24630));
 	control(1)?.setText(svc.getString(24347));
 	control(0)?.setText(svc.getString(24346));

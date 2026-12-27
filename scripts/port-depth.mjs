@@ -1059,7 +1059,7 @@ export function scanJsFunctions(source) {
 		const named = /\{([^}]*)\}/u.exec(clause)?.[1];
 		for (const part of (named ?? "").split(",")) {
 			// `sanitizeItem as inventorySanitizeItem` — the local binding is the call name,
-			// the original is what the other module defines (Interface.js:55, the UAL-1 case).
+			// the original is what the other module defines (Interface.js:56, the UAL-1 case).
 			const [original, alias] = part.trim().split(/\s+as\s+/u);
 			const local = (alias ?? original)?.trim();
 			if (local) imports.set(local, { spec, imported: original?.trim() ?? local });

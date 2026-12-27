@@ -72,6 +72,8 @@ export const EXTENSIONS_BY_TYPE = new Map([
 	[SClassID.IE_VEF_CLASS_ID, "vef"],
 	[SClassID.IE_VVC_CLASS_ID, "vvc"],
 	[SClassID.IE_WAV_CLASS_ID, "wav"],
+	// Port addition (rule 25; ADDON-1): upstream looks for films by its own path only; those of an expansion are found as any resource.
+	[SClassID.IE_WBM_CLASS_ID, "wbm"],
 	[SClassID.IE_WED_CLASS_ID, "wed"],
 	[SClassID.IE_WFX_CLASS_ID, "wfx"],
 	[SClassID.IE_WMP_CLASS_ID, "wmp"],

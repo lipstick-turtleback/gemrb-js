@@ -19,13 +19,14 @@ import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ControlAction } from "../../core/GUI/Control.js";
 import { getScriptingView, viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
-import { ModalShadow, WindowAction } from "../../core/GUI/Window.js";
-import { roll, setTimer } from "../../core/Interface.js";
+import { ModalShadow } from "../../core/GUI/Window.js";
+import { roll } from "../../core/Interface.js";
 import {
 	buttonSetPicture,
 	controlSetVarAssoc,
 	viewSetBackground,
 } from "../../plugins/GUIScript/GUIScript.js";
+import { closeSoon } from "../LoadScreen.js";
 
 /** LoadScreen.py:12–14 — the three screen kinds the picture family depends on. */
 export const LS_TYPE_LOADING = 0;
@@ -63,8 +64,7 @@ export function EndLoadScreen(svc) {
 	if (skull)
 		buttonSetPicture(svc, skull, SKULL_ON); // Button_SetPicture's SpriteFromPy (CHU-55)
 	else Log(LogLevel.ERROR, "pst/LoadScreen", "EndLoadScreen: guils window 0 has no skull button");
-	loadScreen.setEventHandler(WindowAction.Closed, () => svc.gamePause?.(0, 0)); // :40
-	setTimer(() => loadScreen.close(), 500, 0); // :41 — Close, 500 ms, no repeats
+	closeSoon(loadScreen, svc); // :40–41
 }
 
 /**

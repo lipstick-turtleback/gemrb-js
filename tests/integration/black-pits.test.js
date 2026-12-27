@@ -52,7 +52,7 @@ test("BG2:EE: The Black Pits plays from a lost brawl to a won and a lost arena f
 		return seed / 0x7fffffff;
 	};
 	eng.armDevStart(
-		devEntryRecipe(eng, { randomHero: true, blackPits: true, rand, startArea: "AR0602" }),
+		devEntryRecipe(eng, { randomHero: true, campaign: "blackpits", rand, startArea: "AR0602" }),
 	);
 	let entered = false;
 	eng.guiHooks.enterGame = () => {

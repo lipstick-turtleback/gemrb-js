@@ -7403,12 +7403,15 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// MoveToCampaign (Actions.cpp:7877–7881) — not implemented upstream; verified (2026-11-20 sweep):
+	// Port deviation (rule 25; CAMPAIGN-1): MoveToCampaign (Actions.cpp:7877–7881) only logs upstream, and never
+	// releases the action, so the scene that ends Baldur's Gate and starts Siege of Dragonspear would stop there.
 	[
 		"movetocampaign",
 		(sender, action, runtime) => {
-			(runtime.log ?? defaultRuntimeLog)("error", "MoveToCampaign is not implemented yet!");
-			runtime.updateWorldMap?.(action.resref0Parameter);
+			const name = action.resref0Parameter;
+			if (!runtime.moveToCampaign?.(name))
+				(runtime.log ?? defaultRuntimeLog)("error", `MoveToCampaign: no campaign '${name}'`);
+			sender.releaseCurrentAction();
 		},
 		AF_BLOCKING,
 	],

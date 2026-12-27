@@ -195,7 +195,10 @@ export function startTextScreen(svc) {
 		Log(LogLevel.ERROR, "TextScreen", "GUICHAP window {} not found", id);
 		return;
 	}
-	textScreen.setEventHandler(WindowAction.Closed, () => reactivateGame(svc));
+	textScreen.setEventHandler(WindowAction.Closed, () => {
+		textScreen = null;
+		reactivateGame(svc);
+	});
 
 	textAreaControl = textScreen.getControl(2);
 	if (textAreaControl) {
@@ -292,6 +295,9 @@ export function endTextScreen(svc) {
 	}
 	reactivateGame(svc);
 }
+
+/** Whether a text screen holds the game (LOADPAUSE-1). */
+export const isTextScreenOpen = () => Boolean(textScreen);
 
 /** ReactivateGame (TextScreen.py:178–186). */
 export function reactivateGame(svc) {

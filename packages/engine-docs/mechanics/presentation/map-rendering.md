@@ -295,16 +295,16 @@ derived brightness — is [lighting.md §1](lighting.md#1-the-lightmap-colour-ma
 
 ### Films (AREAFILM-1)
 
-Port addition (rule 25). GemRB only notes them (`AreaAnimation.h:73`), and logged `Cannot load animation`. Five areas of the Enhanced Edition keep their
+Port addition (rule 25). GemRB only notes them (`AreaAnimation.h:73`), and logged `Cannot load animation`. Five areas of BG2:EE keep their
 moving water in 20 short WBM films: OH4200, OH5100, OH5200, OH5500 and OH6000, and OH7000 has a barrier of light. Without them the
 beds of rivers and pools are dry ground.
 
-- **Record** (IESDP, `are_v1.htm`; NearInfinity `are/Animation.java:42`): flag `0x2000` says that the resource is a film, `0x4000` that walls hide it, and
-  the last dword is its size on the map, width and height. The films are stored at half the size of the map: they
+- **Record** (IESDP, `are_v1.htm`; NearInfinity `are/Animation.java:42`): flag `0x2000` says that the resource is a film, `0x4000` that it is "drawn stenciled", and
+  the last dword is its size on the map, width and height. The films of BG2:EE are stored at half the size of the map: they
   are doubled and cut to that size, which leaves out blank filling at the right and lower edge of four of them. Doubled, the mist of OH5200 lies on
   the mist that its river film repeats; stretched to the size, it is 12 to 16 pixels off. PST uses `0x2000` for something else, so a film of that
   name must exist too. The size is saved with the area; upstream resets the dword when it copies an animation (`AreaAnimation.cpp:27`).
-- **Blending:** the films have a black ground and no transparency (no `BlockAdditional` in the files, no second resource), so black must vanish by the
+- **Blending:** the films of BG2:EE have a black ground and no transparency (no `BlockAdditional` in the files, no second resource), so black must vanish by the
   blending: `ONE_MINUS_DST`, as for `BlendBlack`. The white of the foam is in the films. No picture of the original was compared.
 - **Color** is the films' own: in OH6000 a white stream meets a violet river, by day and by night.
 - **Light:** each has one film for the day and one for the night, chosen by the schedule. The light map is not applied, also where `NoShadow` is set.
@@ -314,6 +314,12 @@ beds of rivers and pools are dry ground.
 - **Time:** a film stands while the game is paused or time is stopped, and the host lets it rest a second after it was last drawn.
 - **Decoding** is the host's (`openAreaFilm`, [platform interface](../../../../docs/engine/platform-interface.md)): the browser copies each picture off the main thread. `core/AreaFilm.js`
   keeps at most six films, with one sprite each.
+
+- **Siege of Dragonspear (AREAFILM-2)** has films of another kind. Most have transparency and the size of the map, or a part of it that is no half. So a film is only doubled when twice
+  its size is the given one with less than 64 pixels of filling; any other is stretched to the given size. One with transparency is laid over the map by it. One without is added by
+  `ONE_MINUS_DST` only where the record says that its black is not seen (`BlendBlack` or `NoShadow`), otherwise it is painted as it is.
+- **Ripples on the water (WATERFILM-1, open):** BD1000, BD2000, BD5100 and BD6000 have the film `WTDBL`, opaque and as large as the map, with flag `0x4000` and neither of those two.
+  It belongs on the water alone. The port has no mask of the water for it, so the film is left out, with a line in the log. The water moves without it.
 
 Tests: `packages/engine/test/area-film.test.js`, `area-film-blit.test.js`, `packages/platform-web/test/area-film.test.js`.
 

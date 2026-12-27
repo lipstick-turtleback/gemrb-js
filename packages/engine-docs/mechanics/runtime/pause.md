@@ -38,7 +38,9 @@ query the rest of the engine uses. Dialogs without pause bits, `TextScreen`,
   pauses unless it was opened over the inventory (`GUISTORE.py:139,211–213`). Text
   screens and the death window pause (`TextScreen.py:38`, `GUIWORLD.py:123`). Closing
   the load screen unpauses with the visible "Unpaused" message
-  (`bg2/LoadScreen.py:70`, `GamePause(0, 0)`), because a new GameControl starts paused.
+  (`bg2/LoadScreen.py:70`, `GamePause(0, 0)`), because a new GameControl starts paused. Port deviation (LOADPAUSE-1): not while a
+  text screen is open. The first scripts run in the half second before the window closes, and in Candlekeep one opens the
+  text of the first chapter. Upstream then lets the game run behind the text (`closeSoon`, `GUIScripts/LoadScreen.js`).
 - **Autopause reasons** (`Interface.h:170–182`) fire from `Actor.cpp`
   (UNUSABLE, ATTACKED, HIT, WOUNDED, DEAD, NOTARGET, ENDROUND),
   `Scriptable.cpp:875` (SPELLCAST), `Highlightable.cpp:266` (TRAP) and

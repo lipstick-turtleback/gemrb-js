@@ -4,12 +4,15 @@
 // node scripts/soak-area.mjs [AR0604,AR0300|all] [ticks=300] [gameRoot]
 
 import { bootEngine, composeAreaView, IE, Point, parseChitinKey } from "@gemrb-js/engine";
+import { ArchiveFilesystem } from "@gemrb-js/formats/core/Resources/archive-fs.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const arg = process.argv[2] ?? "AR0604";
 const TICKS = Number(process.argv[3] ?? 300);
+// KEY=dlc/sod-dlc.zip/mod.key: what an expansion adds, instead of the game's own
+const KEY = process.env.KEY ?? "chitin.key";
 const GAME = process.argv[4] ?? gameFolder("Baldur's Gate II Enhanced Edition/");
 const found = new Map();
 const note = (kind, area, msg) => {
@@ -75,8 +78,9 @@ const logger = {
 	getLevel: () => 0,
 };
 let clock = 0;
+const files = new ArchiveFilesystem(new NodeFilesystem(GAME));
 const eng = await bootEngine({
-	filesystem: new NodeFilesystem(GAME),
+	filesystem: files,
 	compression: nodeCompression,
 	config: { gamePath: GAME },
 	logger,
@@ -93,7 +97,7 @@ await eng.loadCampaignTemplate();
 
 let names = arg.split(",");
 if (arg === "all") {
-	const key = await parseChitinKey(await new NodeFilesystem(GAME).open("chitin.key"));
+	const key = await parseChitinKey(await files.open(KEY));
 	names = [...key.resources.values()]
 		.filter((e) => e.type === 0x3f2)
 		.map((e) => e.resRef)

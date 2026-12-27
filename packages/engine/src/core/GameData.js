@@ -473,12 +473,14 @@ export class GameData {
 
 	/** LoadTable (GameData.cpp:108–129) — cached 2DA access. */
 	loadTable(tableRef, silent = false) {
-		const key = resRefCacheKey(tableRef);
+		const { loadTable, campaignTable } = this.svc();
+		// Port addition (rule 25; CAMPAIGN-1): a campaign's own table stands in for the game's.
+		const name = campaignTable?.(tableRef) ?? tableRef;
+		const key = resRefCacheKey(name);
 		if (this.tables.has(key)) return this.tables.get(key);
-		const { loadTable } = this.svc();
-		const raw = loadTable(tableRef, silent);
+		const raw = loadTable(name, silent);
 		if (!raw) return null;
-		const tm = raw instanceof Table ? raw : new Table(raw, tableRef);
+		const tm = raw instanceof Table ? raw : new Table(raw, name);
 		this.tables.set(key, tm);
 		return tm;
 	}

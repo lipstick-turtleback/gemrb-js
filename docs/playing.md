@@ -79,6 +79,7 @@ These examples assume a mounted game. Save first because changing areas or start
 | `?game=/game&scenario=slums`             | Start from a prepared party and place, as a real save. See [debug saves](engine/verification/debug-saves.md). |
 | `?game=/game&debug=1&area=AR0602`        | Preview a BG2 area with a debug party. See [test areas](engine/verification/test-zones.md).                   |
 | `?game=/game&hero=random`                | Start a new campaign of BG2 or BG1:EE with a random hero.                                                     |
+| `?game=/game&hero=random&campaign=sod`   | Start Siege of Dragonspear, when BG1:EE has it. The main menu has a button for it too.                        |
 | `?game=/game&frame=1024x768`             | Draw the game at another size, 1024×768 or more. The usual one is 1366×768.                                   |
 | `?game=/game&chargen=0`                  | Enter with the provisional party for diagnostics.                                                             |
 | `?game=/game&save=save/<slot-directory>` | Open a native BG2 save relative to the mounted root. Replace the placeholder with the slot folder name.       |

@@ -92,6 +92,7 @@ import { AudioPlayback } from "./core/Audio/Playback.js";
 import { SpatialMonitor } from "./core/Audio/SpatialMonitor.js";
 import { avatarTablesFromUnhardcoded, findAvatarRow } from "./core/Avatars.js";
 import { Calendar } from "./core/Calendar.js";
+import { campaignNames, readCampaign } from "./core/Campaign.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
 	correctPaladinTurning,
@@ -156,6 +157,7 @@ import { View } from "./core/GUI/View.js";
 import {
 	AUTOPAUSE,
 	addLoadedFont,
+	addOnFolders,
 	applyEnhancedEditionDefaults,
 	applyMaximumFrameRate,
 	applyTooltipDelay,
@@ -1333,12 +1335,17 @@ export function createTlkStringCache(
 	// classic default when the caller names none.
 	// The TLK is opened/parsed once and shared across all strref reads.
 	let tlk;
+	/** Where a talk table may be. The one of an expansion holds the texts of the game too (ADDON-1). */
+	function talkTables(name) {
+		const localized = `${languagePath.replace(/\/+$/u, "")}/${name}`;
+		return [...addOnFolders("").map((folder) => `${folder}/${localized}`), name, localized];
+	}
 	function loadTlk() {
 		if (tlk !== undefined) return tlk;
 		tlk = null; // missing/invalid TLK degrades to empty strings
 		const encoding =
 			typeof textEncoding === "function" ? textEncoding() : (textEncoding ?? "windows-1252");
-		for (const path of ["dialog.tlk", `${languagePath.replace(/\/+$/u, "")}/dialog.tlk`]) {
+		for (const path of talkTables("dialog.tlk")) {
 			let file;
 			try {
 				file = filesystem.openSync(path);
@@ -1410,7 +1417,7 @@ export function createTlkStringCache(
 		logTo(logger, LOG_LEVEL.MESSAGE, "Core", "Loading DialogF.tlk file...");
 		const encoding =
 			typeof textEncoding === "function" ? textEncoding() : (textEncoding ?? "windows-1252");
-		for (const path of ["dialogf.tlk", `${languagePath.replace(/\/+$/u, "")}/dialogf.tlk`]) {
+		for (const path of talkTables("dialogf.tlk")) {
 			let file;
 			try {
 				file = filesystem.openSync(path);
@@ -2350,8 +2357,10 @@ export function createGameDataServices(cache, opts = {}) {
 		// GetAnySprite and the GUIScripts' Button_SetSprites / item icons
 		getFactoryResource: (ref, type) =>
 			type === SClassID.IE_BAM_CLASS_ID ? (cache.peekBamFactory?.(ref) ?? null) : null,
+		campaignTable: (ref) =>
+			cache.campaignTables instanceof Map ? cache.campaignTables.get(upper(ref)) : undefined, // CAMPAIGN-1
 		loadTable: (ref, silent = false) => {
-			const key = upper(ref);
+			const key = services.campaignTable(ref) ?? upper(ref);
 			if (wrapped.has(key)) return wrapped.get(key);
 			// unhardcoded/<game> and unhardcoded/shared are the last search-path sources
 			// (Interface.cpp:395–401), so a table missing from the install resolves there.
@@ -3934,7 +3943,7 @@ export async function bootEngine({
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:628–633, w9 A3)
 		// CharAnimations.cpp:391–394 — Exists(BAM, IE_BAM_CLASS_ID, true) before a TWENTYTWO
 		// avatar keeps its two-handed weapon type. GameData owns GameData::Exists (:1703) and
-		// is built after this factory (boot.js:3731), so the seam resolves through the same
+		// is built after this factory (boot.js:3740), so the seam resolves through the same
 		// lazy `actorServices.gameData` the getPalette seam above uses. Without it the port's
 		// `!services.exists?.(…)` read `!undefined` and forced `w = 0` for every such avatar
 		// (wave-18 W18-S5-01).
@@ -4364,6 +4373,13 @@ export async function bootEngine({
 	if (audioBackend) {
 		const musicLoop = new MusicLoop();
 		setMusicLoop(musicLoop);
+		/** The music of an expansion comes before the game's own (ADDON-1). */
+		const musicPath = (name) => {
+			const folder = addOnFolders("").find((one) =>
+				filesystem.existsSync?.(`${one}/music/${name}`),
+			);
+			return `${folder ? `${folder}/` : ""}music/${name}`;
+		};
 		initAudioMusicManager({
 			makeMusicMgr: () =>
 				new MUSImporter({
@@ -4372,7 +4388,7 @@ export async function bootEngine({
 						musicLoop,
 						audioDriverName: config.AudioDriverName ?? "openal",
 						openPlaylist: (name) => {
-							const path = `music/${name}`;
+							const path = musicPath(name);
 							try {
 								const file = filesystem.openSync(path);
 								const bytes = file.readSync(0, file.size);
@@ -4400,7 +4416,7 @@ export async function bootEngine({
 							// OGGReader.cpp:163). BG2 music is .acm; BG2:EE's .acm files hold Ogg
 							// bytes, which the OGGReader (also registered for acm) reads.
 							for (const ext of MUSIC_SOUND_EXTS) {
-								const p = `music/${fName}.${ext}`;
+								const p = musicPath(`${fName}.${ext}`);
 								if (!filesystem.existsSync?.(p)) continue;
 								const bytes = readMusicBytes(filesystem, logger, p);
 								if (!bytes) continue;
@@ -6000,6 +6016,40 @@ export async function bootEngine({
 	 * and manager. One home for the script runtime and the GUI-script binding (GUIScript.cpp:
 	 * 2810–2825) — the binding used to reach the law with an empty bag (wave 18 W18-S5-03).
 	 */
+	/** Port addition (rule 25; CAMPAIGN-1): the campaign of CAMPAIGN.2DA that is played, or null for the game's own. */
+	let campaign = null;
+	/** The master script and the world maps to go back to when the campaign is left. */
+	let homeCampaign = null;
+	/** Take the tables, the master script and the world map of a campaign; "" or an unknown name leaves it. */
+	const enterCampaign = (name) => {
+		const next = readCampaign(gameData.loadTable("campaign", true), name);
+		if (!next && !campaign) return false;
+		if (!campaign) homeCampaign = { script: getGlobalScript(), maps: [...getWorldMapNames()] };
+		campaign = next;
+		cache.campaignTables = next?.tables ?? null;
+		setGlobalScript(next?.script ?? homeCampaign.script);
+		setWorldMapNames(...(next ? [next.worldMap] : homeCampaign.maps));
+		logger.message("Boot", "campaign: {}", next?.name ?? "the game's own");
+		return Boolean(next);
+	};
+	const readWorldMapNow = ([worldmap]) => {
+		const bytes = scheduler.getBytesSync(worldmap, extToType("wmp"));
+		if (!bytes) return null;
+		try {
+			return readCampaignWorldMap(bytes, worldmap);
+		} catch (error) {
+			Log(LogLevel.ERROR, "Core", "Could not load world map {}: {}", worldmap, error.message);
+			return null;
+		}
+	};
+	/** MoveToCampaign: the running game goes on in another campaign. */
+	const moveToCampaign = (name) => {
+		if (!enterCampaign(name)) return false;
+		gameRef.game.currentCampaign = campaign.name;
+		gameRef.game.readCampaignTables();
+		updateMasterScript({ game: gameRef.game, loadWorldMap: readWorldMapNow });
+		return true;
+	};
 	const updateWorldMapSeam = (wmResRef) => {
 		let parsed = null;
 		const ref = String(wmResRef);
@@ -6136,6 +6186,7 @@ export async function bootEngine({
 		displaymsg.services.hasFeedback = hasFeedback;
 		script.runtime.hasFeedback = hasFeedback;
 		script.runtime.updateWorldMap = updateWorldMapSeam;
+		script.runtime.moveToCampaign = moveToCampaign;
 		// core->DitherSprites: the script actions write the same flag the maps read
 		Object.defineProperty(script.runtime, "ditherSprites", {
 			configurable: true,
@@ -7005,7 +7056,7 @@ export async function bootEngine({
 			/** Local wall-clock hour (iwd2/Start.py:33 `datetime.now()`). Port addition:
 			 * Python's calendar call has no C++ counterpart, and "time" is one of the
 			 * closed platform boundaries (platform-interface.md) — the precedent inside
-			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4441). */
+			 * the engine is Interface.js's `Date.now()` timer clock (Interface.js:4491). */
 			getLocalHour: () => new Date().getHours(),
 			/** GemRB.GetSprite (GUIScript.cpp:3519–3563) — the binding the GUI scripts call
 			 * as `GetSprite(resref[, grad, cycle, frame, size])`. A **method**, because
@@ -7202,7 +7253,9 @@ export async function bootEngine({
 			// LoadGame(None) (Interface.cpp:2539–2545). A pregame host may already
 			// have loaded the default GAM; the campaign chooser selects the WMP.
 			prepareCampaign: () =>
-				!getWorldMap() || (!game.npcs.length && !game.pcs.length)
+				!getWorldMap() ||
+				(!game.npcs.length && !game.pcs.length) ||
+				game.currentCampaign !== (campaign?.name ?? "")
 					? loadCampaignTemplate(gameNameResRef, ...getWorldMapNames())
 					: undefined,
 			rumourOf,
@@ -7293,23 +7346,15 @@ export async function bootEngine({
 			setMasterScript: (ref, map) =>
 				setMasterScript(ref, map, "", {
 					game,
-					loadWorldMap: ([worldmap]) => {
-						const bytes = scheduler.getBytesSync(worldmap, extToType("wmp"));
-						if (!bytes) return null;
-						try {
-							return readCampaignWorldMap(bytes, worldmap);
-						} catch (error) {
-							Log(
-								LogLevel.ERROR,
-								"GUIScript",
-								"SetMasterScript: could not load {}: {}",
-								worldmap,
-								error.message,
-							);
-							return null;
-						}
-					},
+					loadWorldMap: readWorldMapNow,
 				}),
+			enterCampaign, // CAMPAIGN-1
+			getCampaign: () => campaign,
+			/** The campaigns beside the game's own, for its menu. */
+			getCampaigns: () => {
+				const table = gameData.loadTable("campaign", true);
+				return campaignNames(table).map((name) => readCampaign(table, name));
+			},
 			// core->ApplySpell (Interface.cpp:3648–3660), in its own argument order: the
 			// GemRB.ApplySpell binding resolves the ids and the default caster before it calls this.
 			applySpell: (ref, target, caster, level) =>
@@ -8706,6 +8751,7 @@ export async function bootEngine({
 		// GAMImporter.cpp:172–192 — a base GAM may contain an authored party.
 		if (party.length) importSavedGame(game, gam, party, actors, currentArea, options);
 		else importCampaignTemplate(game, gam, actors, options);
+		game.currentCampaign = campaign?.name ?? ""; // CAMPAIGN-1: the template is the game's own
 		if (isAnyEE({ gameType })) MessageWindowGui.openLogOfNewGame(game);
 		++auxLoad;
 		tlkImporter.closeAux();
@@ -8757,7 +8803,12 @@ export async function bootEngine({
 		const extractor = archive.createAREExtractor();
 		const source = createSavedResourceSource(archive, compression, extractor);
 		// Interface.cpp:2547–2564: EE stores the WMP in SAV. Classic uses the loose slot WMP.
-		const [mapRef] = getWorldMapNames();
+		// CAMPAIGN-1: a save names its campaign (Game.h:275), and with that its map.
+		const saved = readCampaign(
+			gameData.loadTable("campaign", true),
+			gam.enhancedHeader?.currentCampaign,
+		);
+		const mapRef = saved?.worldMap ?? (campaign ? homeCampaign.maps : getWorldMapNames())[0];
 		const mapBytes = gamOptions.enhancedEdition
 			? (archive.getBytesSync(`${mapRef}.wmp`, compression) ??
 				scheduler.getBytesSync(mapRef, extToType("wmp")))
@@ -8782,6 +8833,7 @@ export async function bootEngine({
 			// Not a refusal: the roster is the NPC list (PR57-2).
 			logger.message("SaveGame", "Saved game carries no PC records; loading its NPC roster");
 		}
+		enterCampaign(saved?.name ?? "");
 		resetForLoad();
 		const [party, actors, auxiliary] = await Promise.all([
 			loadGamActors(gam.party, "Party", true),
@@ -8974,7 +9026,7 @@ export async function bootEngine({
 			ambientManager: getAmbientManager(),
 			musicLoop: getMusicLoop(),
 			audioDriver: interfaceGetAudioDrv(), // :2486–2490 (canonical AudioDriver store; no-op proxy today)
-			// :2491 `game.reset()` — the seam exists in Interface.js:1497 but no caller supplied it,
+			// :2491 `game.reset()` — the seam exists in Interface.js:1499 but no caller supplied it,
 			// so quitting to the main menu kept the dead session's Game alive: the roster,
 			// `protagonistMode` (a No from a game over disables the next session's
 			// EveryoneDead check, Game.cpp:1543–1573) and the area graph. Upstream has no Game
@@ -9068,7 +9120,7 @@ export async function bootEngine({
 	const tooltipBackRef = gameIni.getKeyAsString("resources", "TooltipBack");
 	// Interface.cpp:1532 — `if (!tooltipBG.IsEmpty() && !config.UseAsLibrary)`: a library host builds
 	// no tooltip art at all (TT30-5, r2122). Latent (no shipped caller sets the flag), but it is the
-	// same rule the Start script and the fog renderer already follow (`boot.js:2880`, `boot.js:3089`).
+	// same rule the Start script and the fog renderer already follow (`boot.js:2889`, `boot.js:3098`).
 	if (tooltipBackRef && !config.UseAsLibrary) {
 		const anim = cache.peekBamFactory(tooltipBackRef);
 		if (anim) {

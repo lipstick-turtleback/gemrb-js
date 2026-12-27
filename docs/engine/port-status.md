@@ -12,11 +12,11 @@ The percentages say how much of GemRB's structure is here. They do not say how w
 
 ## At a glance
 
-- **Beyond GemRB:** **216 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
+- **Beyond GemRB:** **220 differences**, each with a ledger row and a test: see [`beyond-gemrb.md`](beyond-gemrb.md).
 - **Realistic structural coverage:** **97.3%** (138,602 / 142,448 must-port LOC).
 - **Remaining structural work:** **3,846 LOC** across 47 partial files.
 - **Pending work queue:** 8 items (1 P0 · 1 P1 · 1 P2 · 5 P3).
-- **Open verification findings:** **47 rows** (0 P0 · 0 P1 · 5 P2 · 14 P3 · 24 P4 · 4 P5) across 33 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
+- **Open verification findings:** **47 rows** (0 P0 · 0 P1 · 5 P2 · 13 P3 · 25 P4 · 4 P5) across 34 files — `verified` means "a named test exists", never "no known divergence": see [`found-issues.md`](found-issues.md).
 - **Method-name inventory:** `npm run port:methods` (`--audit` for every name) — the line-weight estimate above is a `portPercent` judgement, not a list of unresolved upstream functions; the census resolves each upstream method name against the engine (target file, a relocated sibling module, or a documented folded port).
 - **BG2 effect opcodes:** 324 / 324 BG2 opcodes bound to a faithful handler (100.0%) — 375 registered EffectDesc names. This is the roadmap target layer (waves 3+).
 
@@ -82,8 +82,8 @@ How much of each upstream function body's *shape* the port carries: branch point
 | `core/Map.cpp` | **59%** | 99% | 3,517 |
 | `core/Scriptable/Actor.cpp` | **59.1%** | 99% | 11,904 |
 | `plugins/SDLVideo/SDLVideo.cpp` | **59.6%** | 90% | 498 |
-| `core/GameData.cpp` | **61.4%** | 99% | 1,114 |
 | `core/Scriptable/Scriptable.cpp` | **61.6%** | 99% | 1,687 |
+| `core/GameData.cpp` | **61.8%** | 99% | 1,114 |
 | `core/Scriptable/Movable.cpp` | **62.2%** | 99% | 993 |
 | `core/Scriptable/Highlightable.cpp` | **62.6%** | 99% | 319 |
 | `core/Projectile.cpp` | **64.9%** | 99% | 2,257 |
@@ -374,7 +374,7 @@ Top 20 of 47 partial files, ordered by `loc × (1 − portPercent/100)`; unasses
 
 ### Open verification findings
 
-**47 open rows** (0 P0 · 0 P1 · 5 P2 · 14 P3 · 24 P4 · 4 P5) across 33 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
+**47 open rows** (0 P0 · 0 P1 · 5 P2 · 13 P3 · 25 P4 · 4 P5) across 34 files, filed by the parity-audit waves in [`found-issues.md`](found-issues.md).
 
 They are the difference between *transcribed* and *faithful*: a file can be `ported` (a body exists), `verified` (a named test pins it) and still carry an open P2 divergence, because the marker tiers count tests, not parity. Wave 17 (2026-12-08) re-statused the four files an open P2 disproved (`core/MoviePlayer.cpp`, `core/Streams/FileCache.cpp`, `plugins/AREImporter/AREImporter.cpp`, `core/Spell.cpp`) from `verified` back to `ported`. Read the ledger before trusting any percentage on this page.
 
