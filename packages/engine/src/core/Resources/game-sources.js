@@ -33,10 +33,7 @@ import {
 	setPlatformFilesystem,
 	userProfilePath,
 } from "@gemrb-js/formats/core/System/VFS.js";
-import {
-	defaultCDFolders,
-	keyMapKey,
-} from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
+import { defaultCDFolders, keyMapKey } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { setPvrzPageSource } from "@gemrb-js/formats/plugins/PVRZImporter/PVRZImporter.js";
 import { setZLibCodec } from "@gemrb-js/formats/plugins/ZLibManager/ZLibManager.js";
 import {

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Port addition (owner request, 2026-12-28; OUTLINELETTERS-1): smooth letters for picture fonts. GemRB draws a BAM font's small
+// Port addition: smooth letters for picture fonts (owner request, 2026-12-28, OUTLINELETTERS-1). GemRB draws a BAM font's small
 // pictures and has nothing finer. Here each picture says where its letter stands, and the platform's font engine draws the same
 // letter there with more pixels. Sizes, line breaks and colours stay the picture font's.
 import { CP1252_PUNCTUATION } from "../../Strings/StringConversion.js";

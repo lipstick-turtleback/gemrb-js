@@ -135,7 +135,10 @@ function spySvc({ hour = 12, saves = [], windows = {} } = {}) {
 		getString: (ref) => `str${ref}`,
 		getImage: (ref) => `picture of ${ref}`,
 		gameData: {
-			getFactoryResource: (ref) => ({ fps: 15, getCycle: () => new Animation([{ ref, Frame: { x: 0, y: 0, w: 1, h: 1 } }]) }),
+			getFactoryResource: (ref) => ({
+				fps: 15,
+				getCycle: () => new Animation([{ ref, Frame: { x: 0, y: 0, w: 1, h: 1 } }]),
+			}),
 		},
 		getFont: () => ({}),
 		getButtonFont: () => ({}),

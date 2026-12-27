@@ -230,9 +230,9 @@ lightning in 39, snow in 8, fog in 8. The extremes and the instructive cases:
 `packages/engine/src/core/Map.js` — `getLighting` (`:800–805`), `getLightLevel` (`:809–819`),
 `getWeather` (`:3114–3124`), `hasWeather` (`:3168–3178`);
 `packages/engine/src/core/Game.js` — the three tint constants (`:87–89`), the weather bits
-(`:61–63,92–93`), `isDay` (`:845–848`), `getGlobalTint` (`:1465–1491`), `applyGlobalTint`
-(`:1725–1738`), `startRainOrSnow` (`:1590–1633`), `drawWeather`
-(`:1968–1983`);
+(`:61–63,92–93`), `isDay` (`:831–834`), `getGlobalTint` (`:1464–1490`), `applyGlobalTint`
+(`:1724–1737`), `startRainOrSnow` (`:1589–1632`), `drawWeather`
+(`:1967–1982`);
 `packages/engine/src/core/TileOverlay.js:58–61` for the tile-pass tint;
 `packages/engine/src/plugins/AREImporter/AREFormat.js:225–231` for the word offsets.
 

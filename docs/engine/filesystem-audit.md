@@ -13,7 +13,7 @@ engine files have no GemRB `.cpp/.h` of that name in `core/`, `includes/` or `pl
 
 | Area    | GemRB .cpp | Ported | Missed | Engine .js | Extra |
 | ------- | ---------- | ------ | ------ | ---------- | ----- |
-| core    | 132        | 132    | 0      | 230        | 48    |
+| core    | 132        | 132    | 0      | 231        | 49    |
 | plugins | 70         | 70     | 0      | 89         | 7     |
 
 No missed row falls in the deferred categories (**video** 🎬 / **audio** 🔊), and both
@@ -33,6 +33,7 @@ _None._
 - `core/CombatDetails.js`
 - `core/DualClass.js`
 - `core/EffectQueueFactory.js`
+- `core/GUI/TextSystem/OutlineLetters.js`
 - `core/GameScript/ActionLinks.js`
 - `core/GameScript/ActionParams.js`
 - `core/GameScript/DialogLinks.js`

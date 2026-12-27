@@ -38,7 +38,8 @@ async function boot(t) {
 }
 
 /** The same numbers in every run. A hero of true chance has too little Constitution for these checks in one run of four. */
-function dice(state) {
+function dice(seed) {
+	let state = seed;
 	return () => {
 		state = (Math.imul(state, 48271) >>> 0) % 0x7fffffff;
 		return state / 0x7fffffff;

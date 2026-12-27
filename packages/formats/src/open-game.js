@@ -8,7 +8,12 @@ import { ResourceBytes } from "./core/Resources/resource-bytes.js";
 import { EXT_BY_TYPE, extToType } from "./core/Resources/resource-types.js";
 import { setPlatformFilesystem } from "./core/System/VFS.js";
 import { CachedDirectoryImporter } from "./plugins/DirectoryImporter/DirectoryImporter.js";
-import { defaultCDFolders, KEYImporter, MAX_CD, splitLocator } from "./plugins/KEYImporter/KEYImporter.js";
+import {
+	defaultCDFolders,
+	KEYImporter,
+	MAX_CD,
+	splitLocator,
+} from "./plugins/KEYImporter/KEYImporter.js";
 import { setPvrzPageSource } from "./plugins/PVRZImporter/PVRZImporter.js";
 import { setZLibCodec } from "./plugins/ZLibManager/ZLibManager.js";
 

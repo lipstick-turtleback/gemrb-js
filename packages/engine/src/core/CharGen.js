@@ -561,7 +561,12 @@ export function initActorTables(gameData) {
 		for (const { i, name, parent, classID } of iwd2ClassRows(classes)) {
 			if (parent) continue;
 			if (i >= classcount) {
-				Log(LogLevel.FATAL, "Actor", "New classes should precede any kits in classes.2da: {}", name);
+				Log(
+					LogLevel.FATAL,
+					"Actor",
+					"New classes should precede any kits in classes.2da: {}",
+					name,
+				);
 				continue;
 			}
 			// the number of the class with this internal index, which is another class than this row's
