@@ -4,7 +4,7 @@
 	"scope": "./",
 	"name": "GemRB.js",
 	"short_name": "GemRB.js",
-	"description": "Play Baldur’s Gate II: Enhanced Edition from your own game folder.",
+	"description": "Play the Enhanced Editions of Baldur’s Gate and Baldur’s Gate II from your own game folders.",
 	"lang": "en",
 	"display": "standalone",
 	"background_color": "#0a141c",

@@ -426,3 +426,4 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - **The game's own action numbers come before GemRB's shared ones** (ACTIONID-1). The merge of `gemact.ids` is the port's own, so the clash was too.
   - **A film stops the game** (MOVIE-4), for every film of every game, as it does upstream. Films asked for together are shown one after the other.
   - `bootOnSaves` reads expansions as the page does, so tests in Node.js can use them.
+- **2026-12-27 · Page, README and guide name both Baldur's Gate games (owner request).** They said BG2:EE alone. The claims go no further than what was tried: BG1:EE and Siege of Dragonspear are "playable, newer", Icewind Dale: Enhanced Edition opens to its menu and stays "early", and no campaign is said to be checked to its end.

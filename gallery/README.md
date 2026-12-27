@@ -3,7 +3,7 @@
 ![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js](collages/places.webp)
 
 Pictures of [GemRB.js](../README.md) itself, running the player's own copy of Baldur's Gate II: Enhanced
-Edition in a browser. Nothing is retouched.
+Edition in a browser. Nothing is retouched. Baldur's Gate: Enhanced Edition [runs as well](../README.md#what-works-today), and has no pictures here yet.
 
 [Places](#places) · [Combat](#combat) · [Windows](#windows) · [Dialogue](#dialogue) ·
 [Edges and light](#edges-and-light) · [Then and now](#then-and-now) · [How they are taken](#taking-the-pictures-again)

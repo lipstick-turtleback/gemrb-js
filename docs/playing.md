@@ -4,6 +4,8 @@
 
 ## Open an installation
 
+The Enhanced Editions of Baldur’s Gate and Baldur’s Gate II can be played. [What works in each game](../README.md#what-works-today) has the others.
+
 Open [gemrb-js.vercel.app](https://gemrb-js.vercel.app/) in desktop Chrome or Edge. To run your own copy instead, start `npm run dev` from the repository root, keep that terminal open and visit [127.0.0.1:8080](http://127.0.0.1:8080/). Click **Choose game folder**.
 
 Choose the directory where you can see `chitin.key` alongside the game data. If you see only the installer, an application icon or a folder of saves, look for the actual installation. The picker requests read access. When you return, the welcome screen offers **Continue** with the same folder; your browser may ask for permission again.
@@ -21,6 +23,10 @@ When **Update ready** appears, save your game and close every GemRB.js tab and w
 ### The browser refuses the folder
 
 Chrome and Edge do not let any web page read `Program Files` on Windows, or `/Applications` and `~/Library` on a Mac. Steam installs into them by default. Copy the whole game folder to another place, such as a `Games` folder in your home folder, and choose the copy.
+
+### Siege of Dragonspear
+
+Nothing has to be unpacked. If your Baldur’s Gate: Enhanced Edition has the expansion (`dlc/sod-dlc.zip` in its folder), the main menu has a button for it, in the place of the credits, which move down a step. A party that defeats Sarevok goes on into it. Both share one list of saves, and a save knows where it belongs.
 
 ### Controls around the game
 
@@ -40,7 +46,7 @@ Some buttons collapse to icons on smaller screens. Hover over an icon for its la
 
 ## Keep a save
 
-In BG2, use **Save** and choose an empty row for a new slot. Selecting an existing row lets you overwrite or delete it. Use **Load** to restore a slot, or choose **Single Player → Load Game** from the campaign menu. Scripted and travel saves can appear as **Auto-Save**.
+Use **Save** and choose an empty row for a new slot. Selecting an existing row lets you overwrite or delete it. Use **Load** to restore a slot, or load a game from the main menu. Scripted and travel saves can appear as **Auto-Save**.
 
 The default quicksave key is **Q**. A game’s `keymap.ini` can change it. Add `?multipleQuickSaves=1` to the launch URL to retain older quicksaves.
 
@@ -74,16 +80,16 @@ Open [the mounted game](http://127.0.0.1:8080/?game=/game). The server binds to 
 
 These examples assume a mounted game. Save first because changing areas or startup modes can reload the page.
 
-| Query string                             | Effect                                                                                                        |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| `?game=/game&scenario=slums`             | Start from a prepared party and place, as a real save. See [debug saves](engine/verification/debug-saves.md). |
-| `?game=/game&debug=1&area=AR0602`        | Preview a BG2 area with a debug party. See [test areas](engine/verification/test-zones.md).                   |
-| `?game=/game&hero=random`                | Start a new campaign of BG2 or BG1:EE with a random hero.                                                     |
-| `?game=/game&hero=random&campaign=sod`   | Start Siege of Dragonspear, when BG1:EE has it. The main menu has a button for it too.                        |
-| `?game=/game&frame=1024x768`             | Draw the game at another size, 1024×768 or more. The usual one is 1366×768.                                   |
-| `?game=/game&chargen=0`                  | Enter with the provisional party for diagnostics.                                                             |
-| `?game=/game&save=save/<slot-directory>` | Open a native BG2 save relative to the mounted root. Replace the placeholder with the slot folder name.       |
-| `?game=/game&debugGeometry=1`            | Show GUI geometry. Use `0` to disable it.                                                                     |
+| Query string                             | Effect                                                                                                             |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `?game=/game&scenario=slums`             | Start from a prepared party and place, as a real save. See [debug saves](engine/verification/debug-saves.md).      |
+| `?game=/game&debug=1&area=AR0602`        | Preview an area with a debug party. The number is one of BG2. See [test areas](engine/verification/test-zones.md). |
+| `?game=/game&hero=random`                | Start a new campaign of BG2 or BG1:EE with a random hero.                                                          |
+| `?game=/game&hero=random&campaign=sod`   | Start Siege of Dragonspear, when BG1:EE has it. The main menu has a button for it too.                             |
+| `?game=/game&frame=1024x768`             | Draw the game at another size, 1024×768 or more. The usual one is 1366×768.                                        |
+| `?game=/game&chargen=0`                  | Enter with the provisional party for diagnostics.                                                                  |
+| `?game=/game&save=save/<slot-directory>` | Open a native BG2 save relative to the mounted root. Replace the placeholder with the slot folder name.            |
+| `?game=/game&debugGeometry=1`            | Show GUI geometry. Use `0` to disable it.                                                                          |
 
 For a native BG2 save, the slot contains `baldur.gam` and `baldur.sav`, plus `worldmap.wmp` for classic BG2. With the folder picker, use `?save=save/<slot-directory>` before selecting the installation.
 
