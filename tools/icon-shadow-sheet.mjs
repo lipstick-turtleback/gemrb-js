@@ -14,7 +14,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { parseBamSync, SClassID } from "@gemrb-js/engine";
-import { contentName, SLOTS, toRGBA } from "@gemrb-js/finer-pictures";
+import { contentName, toRGBA } from "@gemrb-js/finer-pictures";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { findShadow } from "@gemrb-js/shadow-finder";
 import { encodePng, openHarness, parseArgs } from "./chu-harness.mjs";
@@ -25,7 +25,7 @@ const ZOOM = 2;
 const [ACROSS, DOWN] = [7, 13];
 
 /** Each different picture of the items: `{ name, rgba, w, h }`. */
-export const itemIcons = (engine) =>
+const itemIcons = (engine) =>
 	iconsOf(engine, SClassID.IE_ITM_CLASS_ID, (name) => {
 		const item = engine.gameData.getItem(name, true);
 		if (!item) return [];
@@ -33,22 +33,6 @@ export const itemIcons = (engine) =>
 		engine.gameData.freeItem(item, name, true);
 		return refs;
 	});
-/** Each different picture of the spells. */
-export const spellIcons = (engine) =>
-	iconsOf(engine, SClassID.IE_SPL_CLASS_ID, (name) => {
-		const spell = engine.gameData.getSpell(name, true);
-		if (!spell) return [];
-		const refs = [
-			spell.SpellbookIcon,
-			...spell.ext_headers.map(({ memorisedIcon }) => memorisedIcon),
-		];
-		engine.gameData.freeSpell(spell, name, true);
-		return refs;
-	});
-
-/** Each different sign on an empty slot or a small button. They are carved: dark at their upper left. */
-export const slotSigns = (engine) =>
-	iconsOf(engine, SClassID.IE_BAM_CLASS_ID, (name) => (SLOTS.test(name) ? [name] : []), 12);
 
 /** Pictures 0 to `count` - 1 of all that `refsOf` names for the files of the `wanted` type. */
 function iconsOf({ key, scheduler }, wanted, refsOf, count = 2) {
@@ -79,7 +63,7 @@ function iconsOf({ key, scheduler }, wanted, refsOf, count = 2) {
 	return icons;
 }
 
-export const GROUND = [150, 160, 175];
+const GROUND = [150, 160, 175];
 /** Lay `rgba` over the ground of tile `x0`, `y0`; pixels of `mask` are left out. */
 function lay(sheet, width, { rgba, w, h }, mask, x0, y0) {
 	const step = Math.max(1, w / TILE, h / TILE) / ZOOM;

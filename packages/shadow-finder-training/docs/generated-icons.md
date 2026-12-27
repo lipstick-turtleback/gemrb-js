@@ -16,7 +16,7 @@ They need not be pretty. What counts is how a thing and its shadow meet.
 
 ## What there is
 
-48 kinds, from four scripts in `training/examples/`:
+48 kinds, from four scripts in `packages/shadow-finder-training/examples/`:
 
 | Script             | What it draws                                                                                                                                                 |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -37,7 +37,7 @@ In the training one drawn icon in five gets no shadow at all, so that the networ
 
 ## Draw new ones
 
-In the folder `training/`, after `npm install` and `npx playwright install chromium`. No game is needed:
+In the folder `packages/shadow-finder-training/`, after `npm install` and `npx playwright install chromium`. No game is needed:
 
 ```sh
 node --run generated

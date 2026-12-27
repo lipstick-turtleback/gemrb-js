@@ -1,6 +1,6 @@
-# Training the shadow finder
+# @gemrb-js/shadow-finder-training
 
-This project teaches a small neural network to see one thing: which pixels of an old game icon are its shadow. It learns on your own computer, from the icons of the games you own and from icons that scripts draw, and ends up as a file of 412 KB that [GemRB.js](../README.md) uses while you play.
+This package teaches a small neural network to see one thing: which pixels of an old game icon are its shadow. It learns on your own computer, from the icons of the games you own and from icons that scripts draw, and ends up as a file of 412 KB that [GemRB.js](../../README.md) uses while you play.
 
 ![Eight things: a cloak, a halberd, a harp, a lantern, boots, a flail, keys and a dagger. Each is shown as an icon with its shadow, then without it by the rules and by the network, with wrong pixels in color. The rules get 38 to 378 pixels wrong, the network none to 8](docs/rules-and-network.png)
 
@@ -79,7 +79,7 @@ The same for [thin and dark things and gems](docs/measured/drawn-1.png) and for 
 - **[From an idea to a network in the game](docs/history.md)** tells how it came about, wrong turns included, as a case for a workshop: 17 lessons, exercises that need no game, and questions to discuss.
 - [The generated icons](docs/generated-icons.md): 1,000 of them, how they are made, and how to draw more.
 - [The notes](docs/how-it-learns.md) say why each kind of example is there, what was tried and what came out.
-- [The shadow finder](../packages/shadow-finder/docs/how-it-works.md) is the package that the game uses: rules, network and check, in short.
+- [The shadow finder](../shadow-finder/docs/how-it-works.md) is the package that the game uses: rules, network and check, in short.
 
 ## Train
 
@@ -93,7 +93,7 @@ npx playwright install chromium
 node --run extract
 ```
 
-The training runs in a browser without a window, which is how JavaScript reaches the graphics card; the second line fetches that browser. `extract` takes the icons out of the games, in half a minute, and writes them to `_input_/icons.bin`. All other commands read only that file and need no game. Run it again only after a change to the games or to how icons are read. A game that you deleted keeps its icons in the file; to begin from nothing, delete the file.
+The training runs in a browser without a window, which is how JavaScript reaches the graphics card; the second line fetches that browser. `extract` takes the icons out of the games, in two seconds, and writes them to `_input_/icons.bin`. All other commands read only that file and need no game. Run it again only after a change to the games or to how icons are read. A game that you deleted keeps its icons in the file; to begin from nothing, delete the file.
 
 Then:
 
@@ -160,7 +160,7 @@ commands/    the seven commands
 examples/    takes the icons out of the games (extract-icons.js) and makes what the network learns from: make-example.js says how
 learning/    trains: lesson.js is the training itself, in a browser page that reaches the graphics card
 reports/     measures and draws
-tests/
+test/
 settings.js  the folders, the games and the options
 _input_/     icons.bin, the icons of all games, which extract writes; not in git
 _output_/    all that the other commands write, a folder for each network; only the networks of normal/ and large/ are in git
@@ -180,15 +180,16 @@ docs/        guide/ explains everything in six parts, history.md is the case for
 `icons.bin` and most pictures in `_output_/` are the games' art, so they stay out of git. Of those that `measure` draws, only five hold none: `0-marks`, a table, and `1-made-drawn-1` to `-4`, which a script drew. `1-made-items` and `1-made-left` are called made
 as well, but they are icons of the games with a new shadow. Never add those, nor any `2-icons-…`, `3-spells-…`, picture of `compare` or page in `icons/`. The pages of `generated` hold no game art. The best network, `_output_/normal/shadow-finder.bin`, is in git: it holds only numbers, and hours of training. Commit it after each training that made it better, and every
 state of it can be had again. Backups and the networks of other folders stay on your computer.
-`icons.bin` is a list of games as Node.js writes it (`v8.serialize`), packed with gzip; `examples/icon-file.js` reads and writes it. Each icon has a name, a width, a height and its pixels (RGBA). From the project around it this folder uses the engine, which reads them, and the
-game's code for shadows, so what is measured here is what the game shows.
+`icons.bin` is a list of games as Node.js writes it (`v8.serialize`), packed with gzip; `examples/icon-file.js` reads and writes it. Each icon has a name, a width, a height and its pixels (RGBA).
+
+Four packages beside this one are used, and nothing of the engine: [`formats`](../formats/README.md) reads the games' files, [`platform-node`](../platform-node/README.md) opens and unpacks them, [`shadow-finder`](../shadow-finder/README.md) is the game's own code for shadows, so what is measured here is what the game shows, and [`test-kit`](../test-kit/README.md) knows where the games are. This package is not one of the workspaces: `npm ci` in the main folder leaves it out, so nobody gets TensorFlow.js and a second browser with the game.
 
 ## Into the game
 
 1. Run `measure` and `compare`, and look at the pictures.
 2. If the network is better, copy its `shadow-finder.bin` over `packages/shadow-finder/networks/shadow-finder.bin`.
 3. Raise the version of the icons in `PICTURE_VERSIONS` (`packages/finer-pictures/src/making/twin-store.js`), or players go on seeing the icons their browser has kept.
-4. Write its marks into the table below, and those by kind into [how the shadow finder works](../packages/shadow-finder/docs/how-it-works.md#how-often-it-is-right).
+4. Write its marks into the table below, and those by kind into [how the shadow finder works](../shadow-finder/docs/how-it-works.md#how-often-it-is-right).
 5. Copy `0-marks.png` and the four `1-made-drawn-….png` over those in `docs/measured/`, without the number in front and without `made-`, and run `node --run examples -- --readme`.
 
 ## The sizes

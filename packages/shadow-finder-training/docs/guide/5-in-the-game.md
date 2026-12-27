@@ -12,7 +12,7 @@ This happens when a player switches on the finer icons:
 4. The shadow is cut out, and the thing alone is enlarged and gets a smooth edge.
 5. A new shadow is made of the old one's shape, blurred over 2 to 3 pixels, and drawn under the thing.
 
-The finished picture is kept in the browser, so this is done once. [Soft shadows](../../../packages/finer-pictures/docs/how-it-works.md#soft-shadows) has the details.
+The finished picture is kept in the browser, so this is done once. [Soft shadows](../../../finer-pictures/docs/how-it-works.md#soft-shadows) has the details.
 
 ## 2. When the network cannot run
 

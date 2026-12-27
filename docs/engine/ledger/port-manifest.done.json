@@ -5226,7 +5226,7 @@
 				"packages/upscalers/test/real-esrgan.test.js",
 				"packages/upscalers/test/smooth-edge.test.js",
 				"packages/shadow-finder/test/network.test.js",
-				"training/tests/examples.test.js",
+				"packages/shadow-finder-training/test/examples.test.js",
 				"packages/finer-pictures/test/twin-store.test.js"
 			]
 		},

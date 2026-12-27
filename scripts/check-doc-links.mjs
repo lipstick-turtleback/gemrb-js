@@ -37,7 +37,7 @@ import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const ROOT = fileURLToPath(new URL("..", import.meta.url));
-export const SCAN_DIRS = ["apps", "docs", "gallery", "packages", "tests", "training"];
+export const SCAN_DIRS = ["apps", "docs", "gallery", "packages", "tests"];
 /** Folders of other people's pages, or of what a tool writes. */
 const NOT_OURS = new Set(["node_modules", "dist", "output"]);
 export const SCAN_FILES = ["README.md", "CONTRIBUTING.md", "AGENTS.md"];

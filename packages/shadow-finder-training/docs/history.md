@@ -156,7 +156,7 @@ A case without open ends would not be honest:
 Everything here can be done **without owning a game**: scripts draw the icons. [The README](../README.md#train) says what to install.
 
 1. **Look at the task.** Open [a page of generated icons](generated/page-1.png). On each pair the left one is what we want, the right one what we get. How would you write a rule for it? On which icons does it fail?
-2. **Make examples.** `node --run generated -- --count 60` draws new ones. Then look at `castShadow` in `training/examples/cast-shadow.js`. What does it leave to chance, and why?
+2. **Make examples.** `node --run generated -- --count 60` draws new ones. Then look at `castShadow` in `packages/shadow-finder-training/examples/cast-shadow.js`. What does it leave to chance, and why?
 3. **Train.** `node --run train -- --only generated --minutes 10`. It starts from nothing. Watch the score: when does it climb fast, and when does it stop to?
 4. **Spoil it.** In `chooseShadow` of `cast-shadow.js`, write `if (isTaught) [dx, dy] = [5, 5];` above its last line. Now every shadow it learns from falls to the same place, while those of the test still fall anywhere. Train again with `--only generated --folder spoiled --new --minutes 10`. What does the score say, and why?
 5. **With a game:** `node --run extract`, then the same with `--only real`, and with both. Compare the three with `node --run measure`.

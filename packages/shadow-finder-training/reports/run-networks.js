@@ -4,7 +4,7 @@
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { isMainThread, parentPort, Worker, workerData } from "node:worker_threads";
-import { openDoubtingFinder } from "../../tools/open-finder.mjs";
+import { openDoubtingFinder } from "./open-finder.js";
 
 const THREADS = 4;
 

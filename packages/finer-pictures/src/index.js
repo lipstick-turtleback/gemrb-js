@@ -18,5 +18,5 @@ export {
 } from "./making/twin-store.js";
 export { asShown } from "./preparing/as-shown.js";
 export { figures } from "./preparing/prepare-figures.js";
-export { prepareGame, SLOTS } from "./preparing/prepare-game.js";
+export { prepareGame } from "./preparing/prepare-game.js";
 export { frameTimings, renderSummary } from "./render-stats.js";

@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// How shadow finders are measured and compared (training/docs/how-it-learns.md).
+// How shadow finders are measured and compared (packages/shadow-finder-training/docs/how-it-learns.md).
 import assert from "node:assert/strict";
 import { mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { openDoubtingFinder } from "../../tools/open-finder.mjs";
+import { decodePng } from "@gemrb-js/formats";
+import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { difference, sizeOf, sortChanges } from "../reports/changes.js";
 import { folderOf, gamePages, iconTable, isDoubtful, markIcons } from "../reports/game-icons.js";
 import { generatedIcon } from "../reports/generated-icons.js";
@@ -14,6 +15,8 @@ import { iconPage, VIEWS, writePages } from "../reports/labeled-pictures.js";
 import { createMarks, kindOf } from "../reports/marks.js";
 import { madePages, mistakesOf, realPages } from "../reports/measured-pages.js";
 import { numberedPages } from "../reports/numbered-pages.js";
+import { openDoubtingFinder } from "../reports/open-finder.js";
+import { encodePng } from "../reports/png.js";
 import { comparedThings } from "../reports/readme-pictures.js";
 import { runNetworks } from "../reports/run-networks.js";
 import { IN_GAME } from "../settings.js";
@@ -284,4 +287,16 @@ test("every icon of the games is marked, and a picture that is there twice is sh
 	assert.match(lines[3], /"empty picture"/);
 	assert.match(lines[4], /"Another","item","C#0".*"Baldur's Gate: A#0"$/);
 	assert.equal(folderOf("Baldur's Gate II"), "baldurs-gate-ii");
+});
+
+test("a picture that is written as PNG is read again as it was", async () => {
+	const rgba = Uint8Array.from({ length: 5 * 3 * 4 }, (_, i) =>
+		i % 4 === 3 ? 255 : (i * 37) % 256,
+	);
+	const read = decodePng(
+		{ bytes: new Uint8Array(encodePng(rgba, 5, 3)) },
+		{ compression: nodeCompression },
+	);
+	assert.deepEqual([read.width, read.height], [5, 3]);
+	assert.deepEqual([...read.pixels], [...rgba]);
 });

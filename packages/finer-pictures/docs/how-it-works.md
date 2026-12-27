@@ -97,8 +97,8 @@ The rules cannot tell a black thing from its black shadow: they cut handles off 
 Network and rules are the package [`@gemrb-js/shadow-finder`](../../shadow-finder/README.md); [how it works](../../shadow-finder/docs/how-it-works.md) is there, with how often it is right.
 
 - It works in the worker, about 17 ms for an icon, once in a visit. Until it answers the icon shows as it is. The page checks the answer (`plausible`) and remembers it.
-- [The training](../../../training/README.md) is a project of its own. Anyone with the game can train further.
-- `npm run icons:shadows -- --finder packages/shadow-finder/networks/shadow-finder.bin` draws every icon with and without its shadow, and `npm --prefix training run compare` what a new network changes. Look at both after any change.
+- [The training](../../shadow-finder-training/README.md) is a package of its own. Anyone with the game can train further.
+- `npm run icons:shadows -- --finder packages/shadow-finder/networks/shadow-finder.bin` draws every icon with and without its shadow, and `npm --prefix packages/shadow-finder-training run compare` what a new network changes. Look at both after any change.
 
 ## Outlines and glow
 

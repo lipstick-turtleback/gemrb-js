@@ -45,7 +45,7 @@ const RARE = new Set([
 const BUTTONS = /^(GUI|CURSORS$|CPEN$|CGEAR$|CDIAL$)/i;
 /** Backgrounds that they name: the boxes of numbers in the inventory, the page of keys, and the sizes of the message window. */
 const BACKGROUNDS = /^(INVSTATS|GKEYMAP|GUI?WBTP\d+|GUIWDMB\d?)$/i;
-export const SLOTS = /^(STON|FORM\d+$|CGEAR$|CDIAL$)/i;
+const SLOTS = /^(STON|FORM\d+$|CGEAR$|CDIAL$)/i;
 /** Files read past the engine's loaders and kept for the next question about them. */
 const ARTS_AT_HAND = 16;
 /** For the icons at hand; the game's own pool keeps 512 MB. */

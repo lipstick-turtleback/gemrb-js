@@ -4,18 +4,17 @@ import { existsSync } from "node:fs";
 import { relative, resolve } from "node:path";
 import { SIZES } from "@gemrb-js/shadow-finder/network";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { DEFAULT_GAME_ROOT, parseArgs } from "../tools/chu-harness.mjs";
 
 /** What a network may learn from, when not from both: icons of the games, or things that scripts draw. */
 export const ONLY = ["real", "generated"];
-const PROJECT = resolve(import.meta.dirname, "..");
+const PROJECT = resolve(import.meta.dirname, "../..");
 /** All that the other commands write: made from the games' art, so not in git. */
 export const OUTPUT = resolve(import.meta.dirname, "_output_");
 /** The icons of all games, which `extract` writes and all other commands read: the games' art, so not in git either. */
 export const ICONS = resolve(import.meta.dirname, "_input_/icons.bin");
 /** The finished network, which the game uses. */
 export const IN_GAME = resolve(PROJECT, "packages/shadow-finder/networks/shadow-finder.bin");
-export const FIRST_GAME = resolve(PROJECT, DEFAULT_GAME_ROOT);
+export const FIRST_GAME = gameFolder("Baldur's Gate II Enhanced Edition");
 /**
  * More games to learn from, painted in the same style, each in a folder of its own. Others need a look first: do the rules find their
  * shadows? One that is not there is left out. After a change here run `extract` again.
@@ -39,14 +38,18 @@ export const shown = (path) => {
  * @param {Record<string, string|boolean|undefined>} known each with what it is when it is not given; `false` for one without a value
  */
 export function readArguments(argv, known) {
-	const args = parseArgs(argv, known);
-	for (const [name, value] of Object.entries(args)) {
+	const args = { ...known };
+	for (let i = 0; i < argv.length; i++) {
+		const name = argv[i].replace(/^--/, "");
+		if (name === argv[i]) throw new Error(`"${name}" belongs to no option`);
 		if (!Object.hasOwn(known, name)) {
 			const names = Object.keys(known).map((one) => `--${one}`);
-			throw new Error(`there is no --${name}, only ${names.join(", ")}`);
+			throw new Error(`there is no --${name}, only ${names.join(", ") || "the command alone"}`);
 		}
-		if ((known[name] === false) !== (typeof value === "boolean") && value !== undefined)
-			throw new Error(`--${name} needs ${known[name] === false ? "no" : "a"} value`);
+		const hasValue = i + 1 < argv.length && !argv[i + 1].startsWith("--");
+		if (hasValue === (known[name] === false))
+			throw new Error(`--${name} needs ${hasValue ? "no" : "a"} value`);
+		args[name] = hasValue ? argv[++i] : true;
 	}
 	if (args.size !== undefined && !Object.hasOwn(SIZES, args.size))
 		throw new Error(`--size is ${Object.keys(SIZES).join(" or ")}, not ${args.size}`);

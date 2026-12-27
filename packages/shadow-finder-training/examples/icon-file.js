@@ -26,8 +26,10 @@ export const keepOthers = (games, before) => {
  * dial of the clock, empty slots, text cursors and formations. These are no icons, and nothing is to be learned from them.
  */
 const SIGN =
-	/^STON(AMUL|ARM|BELT|BOOT|CLOK|FORM|GLET|HELM|ITEM|QUIV|RING|SHIL|SONG|SPEC|SPEL|WEAP)#/;
-export const onlySigns = (pictures) => pictures.filter(({ name }) => SIGN.test(name));
+	/^STON(AMUL|ARM|BELT|BOOT|CLOK|FORM|GLET|HELM|ITEM|QUIV|RING|SHIL|SONG|SPEC|SPEL|WEAP)(#|$)/i;
+/** @param {string} name of a file, or of a picture in one: "STONHELM#0" */
+export const isSign = (name) => SIGN.test(name);
+export const onlySigns = (pictures) => pictures.filter(({ name }) => isSign(name));
 
 /** @returns {Promise<GameIcons[]>} */
 export async function readIcons(path = ICONS) {

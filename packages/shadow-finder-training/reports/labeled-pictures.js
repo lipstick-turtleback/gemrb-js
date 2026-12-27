@@ -6,8 +6,7 @@
 import { mkdir, rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium } from "playwright";
-import { encodePng } from "../../tools/chu-harness.mjs";
-import { GROUND } from "../../tools/icon-shadow-sheet.mjs";
+import { encodePng, GROUND } from "./png.js";
 
 const STYLE = `
 	body { margin: 0; background: #fff; color: #1f2328; font: 17px/1.35 system-ui, sans-serif; }

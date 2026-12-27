@@ -65,26 +65,26 @@ Two more things stand in the way of any move:
 
 An arrow in the last column means "may import". Nothing else is allowed, and there are no circles.
 
-| Package                    | Folder                    | What is in it                                                                                                                   | May import                                   |
-| -------------------------- | ------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| `@gemrb-js/formats`        | `packages/formats`        | The readers of Infinity Engine files, and the streams, palettes and sprites they need. Ported from GemRB                        | → nothing                                    |
-| `@gemrb-js/engine`         | `packages/engine`         | The GemRB port, without those readers                                                                                           | → formats                                    |
-| `@gemrb-js/sdl`            | `packages/sdl`            | The SDL2 stand-in, its renderers, and its browser side: video, sound, input, gamepad                                            | → nothing                                    |
-| `@gemrb-js/platform-node`  | `packages/platform-node`  | Files and compression on Node                                                                                                   | → formats                                    |
-| `@gemrb-js/platform-web`   | `packages/platform-web`   | Files, saves, compression, time and movies in the browser                                                                       | → formats, engine                            |
-| `@gemrb-js/upscalers`      | `packages/upscalers`      | Pixels in, larger pixels out: xBR, the small network, Real-ESRGAN and its numbers, smooth edges                                 | → nothing                                    |
-| `@gemrb-js/shadow-finder`  | `packages/shadow-finder`  | Pixels in, shadow mask out: the network, its numbers, and the rules used without it                                             | → upscalers                                  |
-| `@gemrb-js/finer-pictures` | `packages/finer-pictures` | Brings both into the running game: window art, icons, outlines, glows, soft shadows, the worker, kept pictures, the preparation | → engine, sdl, upscalers, shadow-finder      |
-| `@gemrb-js/screen-filters` | `packages/screen-filters` | The filters over the finished picture, and their shaders                                                                        | → nothing                                    |
-| `@gemrb-js/scenarios`      | `packages/scenarios`      | Prepared parties, fights and saves, which the page, tools and tests share                                                       | → engine                                     |
-| `@gemrb-js/host`           | `packages/host`           | What any program around the engine needs: its windows connected (`gui-window`), and the loop that runs and draws the game       | → engine                                     |
-| **`@gemrb-js/game`**       | `apps/game`               | **The main project:** the web page with its boot, menus, dialogs, the installable app and test pages. Goes to Vercel            | → all above except platform-node             |
-| `@gemrb-js/engine-docs`    | `packages/engine-docs`    | How the Infinity Engine works, and the tests that prove each page                                                               | → engine, sdl, platform-node                 |
-| `@gemrb-js/training`       | `training`                | Teaches the shadow finder. Stays out of the workspaces, so nobody gets TensorFlow.js with the game                              | → shadow-finder, engine, `tools`             |
-| `@gemrb-js/test-kit`       | `packages/test-kit`       | Memory guard, reporter, limits, and the one place that knows where game files are                                               | → nothing                                    |
-| `@gemrb-js/integration`    | `tests/integration`       | Tests that need several packages at once, such as the engine's SDL driver on our SDL                                            | → any                                        |
-| `@gemrb-js/picture-check`  | `tests/pictures`          | The engine's own picture test: 156 moments of the game in original quality, with the approved pictures                          | → engine, sdl, platform-web, host, scenarios |
-| `@gemrb-js/gallery`        | `gallery`                 | Pictures and videos for the README and the gallery, and what takes them                                                         | → game, scenarios                            |
+| Package                            | Folder                            | What is in it                                                                                                                   | May import                                        |
+| ---------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `@gemrb-js/formats`                | `packages/formats`                | The readers of Infinity Engine files, and the streams, palettes and sprites they need. Ported from GemRB                        | → nothing                                         |
+| `@gemrb-js/engine`                 | `packages/engine`                 | The GemRB port, without those readers                                                                                           | → formats                                         |
+| `@gemrb-js/sdl`                    | `packages/sdl`                    | The SDL2 stand-in, its renderers, and its browser side: video, sound, input, gamepad                                            | → nothing                                         |
+| `@gemrb-js/platform-node`          | `packages/platform-node`          | Files and compression on Node                                                                                                   | → formats                                         |
+| `@gemrb-js/platform-web`           | `packages/platform-web`           | Files, saves, compression, time and movies in the browser                                                                       | → formats, engine                                 |
+| `@gemrb-js/upscalers`              | `packages/upscalers`              | Pixels in, larger pixels out: xBR, the small network, Real-ESRGAN and its numbers, smooth edges                                 | → nothing                                         |
+| `@gemrb-js/shadow-finder`          | `packages/shadow-finder`          | Pixels in, shadow mask out: the network, its numbers, and the rules used without it                                             | → upscalers                                       |
+| `@gemrb-js/finer-pictures`         | `packages/finer-pictures`         | Brings both into the running game: window art, icons, outlines, glows, soft shadows, the worker, kept pictures, the preparation | → engine, sdl, upscalers, shadow-finder           |
+| `@gemrb-js/screen-filters`         | `packages/screen-filters`         | The filters over the finished picture, and their shaders                                                                        | → nothing                                         |
+| `@gemrb-js/scenarios`              | `packages/scenarios`              | Prepared parties, fights and saves, which the page, tools and tests share                                                       | → engine                                          |
+| `@gemrb-js/host`                   | `packages/host`                   | What any program around the engine needs: its windows connected (`gui-window`), and the loop that runs and draws the game       | → engine                                          |
+| **`@gemrb-js/game`**               | `apps/game`                       | **The main project:** the web page with its boot, menus, dialogs, the installable app and test pages. Goes to Vercel            | → all above except platform-node                  |
+| `@gemrb-js/engine-docs`            | `packages/engine-docs`            | How the Infinity Engine works, and the tests that prove each page                                                               | → engine, sdl, platform-node                      |
+| `@gemrb-js/shadow-finder-training` | `packages/shadow-finder-training` | Teaches the shadow finder. Stays out of the workspaces, so nobody gets TensorFlow.js with the game                              | → shadow-finder, formats, platform-node, test-kit |
+| `@gemrb-js/test-kit`               | `packages/test-kit`               | Memory guard, reporter, limits, and the one place that knows where game files are                                               | → nothing                                         |
+| `@gemrb-js/integration`            | `tests/integration`               | Tests that need several packages at once, such as the engine's SDL driver on our SDL                                            | → any                                             |
+| `@gemrb-js/picture-check`          | `tests/pictures`                  | The engine's own picture test: 156 moments of the game in original quality, with the approved pictures                          | → engine, sdl, platform-web, host, scenarios      |
+| `@gemrb-js/gallery`                | `gallery`                         | Pictures and videos for the README and the gallery, and what takes them                                                         | → game, scenarios                                 |
 
 ```
  upscalers ──► shadow-finder ──┐        (an arrow points to the user of a package)
@@ -148,7 +148,7 @@ names do not say who uses them. Each goes to the project it belongs to:
 `_tmp_`, `training/_input_` and `training/_output_` on 2026-12-26 so that a name shows what is not part of the code. That is a rule worth
 keeping: **an underscore means local files that git ignores.** The one exception is GemRB's archive in `_refs_`.
 
-What is left at the top besides those three: `apps`, `docs`, `gallery`, `packages`, `scripts`, `tests`, `tools`, `training`.
+What is left at the top besides those three: `apps`, `docs`, `gallery`, `packages`, `scripts`, `tests`, `tools`. (`training` was there too, until 2026-12-27.)
 
 ### Where each file of `apps/game` goes
 
@@ -167,17 +167,17 @@ Each test goes with the file it tests. So do the tools: `pack-network` to `upsca
 
 ### Knots to untie on the way
 
-| Knot                                                            | Way out                                                                             |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------- |
-| `shadow-network` takes `fromHalf` from `compact-network`        | A small file for half floats in `upscalers`; that is the arrow between the two      |
-| `creature-edges` binds a switch in the page's settings          | The package offers `setEnabled`; the page binds its own switch                      |
-| `prepare-game` imports the browser's compression                | The page passes it in                                                               |
-| `sdl-video` creates the engine's `SDL20VideoDriver`             | It is in `host`; `sdl` opens a canvas and knows no driver                           |
-| The worker fetches `../networks/<name>.bin`                     | The build and the dev server put both files at the same addresses as today          |
-| `docs/tests` has one page of tests for every platform at once   | `platform-interface.seams.test.js` goes to `integration`                            |
-| Training takes the icon list and a PNG writer out of `tools`    | Allowed for now: `training` is a tool itself and nothing depends on it              |
-| The picture check takes the first settings from `stored-config` | It gets a settings text of its own, so a new default of the page changes no picture |
-| The picture check takes its browser helpers from the gallery    | They go to `test-kit`, which both use                                               |
+| Knot                                                            | Way out                                                                                               |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| `shadow-network` takes `fromHalf` from `compact-network`        | A small file for half floats in `upscalers`; that is the arrow between the two                        |
+| `creature-edges` binds a switch in the page's settings          | The package offers `setEnabled`; the page binds its own switch                                        |
+| `prepare-game` imports the browser's compression                | The page passes it in                                                                                 |
+| `sdl-video` creates the engine's `SDL20VideoDriver`             | It is in `host`; `sdl` opens a canvas and knows no driver                                             |
+| The worker fetches `../networks/<name>.bin`                     | The build and the dev server put both files at the same addresses as today                            |
+| `docs/tests` has one page of tests for every platform at once   | `platform-interface.seams.test.js` goes to `integration`                                              |
+| Training takes the icon list and a PNG writer out of `tools`    | Solved on 2026-12-27: it is a package, reads the icons with `formats` and has a PNG writer of its own |
+| The picture check takes the first settings from `stored-config` | It gets a settings text of its own, so a new default of the page changes no picture                   |
+| The picture check takes its browser helpers from the gallery    | They go to `test-kit`, which both use                                                                 |
 
 ## Licenses
 

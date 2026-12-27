@@ -2,9 +2,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
-import { encodePng } from "../../tools/chu-harness.mjs";
-import { GROUND } from "../../tools/icon-shadow-sheet.mjs";
 import { SIDE } from "../examples/make-example.js";
+import { encodePng, GROUND } from "./png.js";
 
 const ZOOM = 2;
 /** The dark line between two groups. */

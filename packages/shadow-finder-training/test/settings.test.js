@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The options of the training's commands (training/README.md).
+// The options of the training's commands (packages/shadow-finder-training/README.md).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { filesOf, IN_GAME, networkToMeasure, OUTPUT, readArguments } from "../settings.js";
@@ -17,6 +17,7 @@ test("an unknown option, a wrong size and a missing value are refused before hou
 	assert.throws(() => readArguments(["--hours"], known), /--hours needs a value/);
 	assert.throws(() => readArguments(["--size"], known), /--size needs a value/);
 	assert.throws(() => readArguments(["--new", "yes"], known), /--new needs no value/);
+	assert.throws(() => readArguments(["60"], known), /"60" belongs to no option/);
 	const only = { only: undefined };
 	assert.equal(readArguments(["--only", "real"], only).only, "real");
 	assert.throws(() => readArguments(["--only", "both"], only), /real or generated, not both/);
@@ -30,5 +31,8 @@ test("each size has its folder, and what is asked for has to be there", () => {
 	const [there, missing] = [() => true, () => false];
 	assert.equal(networkToMeasure({}, there), filesOf({}).network);
 	assert.equal(networkToMeasure({}, missing), IN_GAME);
-	assert.throws(() => networkToMeasure({ size: "large" }, missing), /no training\/_output_\/large/);
+	assert.throws(
+		() => networkToMeasure({ size: "large" }, missing),
+		/no packages\/shadow-finder-training\/_output_\/large/,
+	);
 });

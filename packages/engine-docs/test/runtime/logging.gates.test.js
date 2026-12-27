@@ -115,7 +115,11 @@ test("the catch gate scans every package and the page, and skips build output", 
 		withFileTypes: true,
 	})
 		.filter((entry) => entry.isDirectory() && entry.name !== "engine-docs") // it has no code of its own
-		.map(({ name }) => `packages/${name}/src`);
+		.flatMap(({ name }) =>
+			name === "shadow-finder-training" // it has commands, and a folder for each step of its work
+				? ["commands", "examples", "learning", "reports"].map((step) => `packages/${name}/${step}`)
+				: [`packages/${name}/src`],
+		);
 	assert.deepEqual(SCAN_DIRS, [...packages.sort(), "apps/game"]);
 	for (const skipped of ["node_modules", "dist", "data"])
 		assert.equal(SKIP_DIRS.has(skipped), true, skipped);

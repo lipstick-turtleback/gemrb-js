@@ -31,7 +31,12 @@ import { join, relative } from "node:path";
 const ROOT = join(import.meta.dirname, "..");
 
 /** Trees that run game code. `data/` is generated tables, `dist/` is build output. */
-export const SCAN_DIRS = [...globSync("packages/*/src", { cwd: ROOT }).sort(), "apps/game"];
+export const SCAN_DIRS = [
+	...globSync("packages/{*/src,shadow-finder-training/{commands,examples,learning,reports}}", {
+		cwd: ROOT,
+	}).sort(),
+	"apps/game",
+];
 
 /** Directories under a scanned tree that hold no hand-written source. */
 export const SKIP_DIRS = new Set(["node_modules", "dist", "data"]);

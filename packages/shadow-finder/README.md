@@ -26,7 +26,7 @@ A program that must not wait uses `finder.start(rgba, w, h)`. It gives a functio
 
 `npm run demo` takes the shadow off a drawn shield, at <http://127.0.0.1:8102/demo/>, and off any icon you give it. `npm test` runs in under a second and needs no browser.
 
-[How it works](docs/how-it-works.md) has the rules, the network, and how often each is right. `@gemrb-js/shadow-finder/network` has its parts, for the [training](../../training/README.md).
+[How it works](docs/how-it-works.md) has the rules, the network, and how often each is right. `@gemrb-js/shadow-finder/network` has its parts, for the [training](../shadow-finder-training/README.md).
 
 ## License
 

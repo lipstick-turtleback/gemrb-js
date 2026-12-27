@@ -72,7 +72,7 @@ smaller one. The usual rule doubles the width at each halving; these grow more s
 
 ## 2. From a picture to numbers
 
-`seen` turns a picture into six values for each pixel ([`network.js`](../../../packages/shadow-finder/src/network.js)):
+`seen` turns a picture into six values for each pixel ([`network.js`](../../../shadow-finder/src/network.js)):
 
 ```js
 out[o] = 1; // it is there
@@ -198,7 +198,7 @@ return new Uint8Array(globalThis.Float16Array.from(numbers).buffer);
 
 ## 7. Running it without a library
 
-In the game a library of some megabytes for one small network would be a waste. A convolution is a few loops, so [`network.js`](../../../packages/shadow-finder/src/network.js) has its own. Its middle:
+In the game a library of some megabytes for one small network would be a waste. A convolution is a few loops, so [`network.js`](../../../shadow-finder/src/network.js) has its own. Its middle:
 
 ```js
 for (let i = 0; i < into; i++) {
@@ -261,7 +261,7 @@ in the shadow 13.5
 pixels of shadow 64
 ```
 
-A later network gives other numbers in the first two lines, but the signs stay. To watch it learn, run `node --run train -- --minutes 2 --folder try` in `training/`; that touches nothing you have.
+A later network gives other numbers in the first two lines, but the signs stay. To watch it learn, run `node --run train -- --minutes 2 --folder try` in `packages/shadow-finder-training/`; that touches nothing you have.
 
 **Where to change what:**
 

@@ -1,4 +1,4 @@
-// Which pixels of an icon are its painted shadow, by a small network that a project in this repository teaches (training/). It runs on
+// Which pixels of an icon are its painted shadow, by a small network that packages/shadow-finder-training teaches. It runs on
 // the processor: one icon takes some milliseconds.
 // SPDX-License-Identifier: MIT
 

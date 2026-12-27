@@ -14,7 +14,9 @@ async function bundleLesson() {
 		write: false,
 	}).catch((error) => {
 		if (!/@tensorflow/.test(error.message)) throw error;
-		throw new Error('TensorFlow.js is missing: run "npm install" in training/ first');
+		throw new Error(
+			'TensorFlow.js is missing: run "npm install" in packages/shadow-finder-training/ first',
+		);
 	});
 	return outputFiles[0].text;
 }
