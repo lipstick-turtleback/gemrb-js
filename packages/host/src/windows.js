@@ -275,6 +275,7 @@ export function prepareHudWindowManager(eng, services = {}) {
 	// ONE service set for both CHU window builders: the host's direct panes below
 	// and the CHUImporter the GUIScript LoadWindow seam uses (r1053).
 	const windowCreateServices = {
+		gameType: eng.gameType,
 		windowManager: manager,
 		getString: (r) => eng.getString(r),
 		getFont,

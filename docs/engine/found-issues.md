@@ -2,14 +2,6 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](../../packages/engine-docs/mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
-## 2026-12-27T22:19Z · IWD2 display and windows
-
-[CHU review](archive/audits/audit-iwd2-display-2026-12-27.md)
-
-| id               | sev | port location                   | oracle cite             | finding                                                                            | status                                          |
-| ---------------- | --- | ------------------------------- | ----------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------------- |
-| IWDSCRIPTTITLE-1 | P4  | IWD2 GUIREC 11 · CHUImporter.js | CHUImporter.cpp:305–309 | Pick Script names GBTNSTD. Its 117-pixel advances leave the 265-pixel title blank. | open — authored font, needs original comparison |
-
 ## 2026-12-27T18:40Z · BG1:EE, played through the Nashkel mines — two small things left
 
 [Audit](archive/audits/audit-bgee-campaign-2026-12-27.md)
@@ -1117,7 +1109,7 @@ See the [IWD:EE UI and area audit](https://github.com/lipstick-turtleback/gemrb-
 
 | id    | severity | subsystem | port location         | oracle cite                 | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                      | status |
 | ----- | -------- | --------- | --------------------- | --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------ |
-| IWE-4 | P3       | CHU art   | `plugins/CHUImporter` | `CHUImporter.cpp` GetButton | IWD:EE lacks `GUILSOP`, giving 64 gallery diagnostics. The data is absent, so the decision matches; the message does not — upstream logs `Cannot Load Button Images, skipping control` (`CHUImporter.cpp:88–93`) while the port logs `missing BAM …; retaining button` (`CHUImporter.js:408`). The 64 references break down as GUIBASE 10 and GUICONT/GUITEST/GUIW/GUIW08/GUIW09/GUIW16 9 each, and the IWD:EE KEY holds no `GUILSOP*` resource of any type. | open   |
+| IWE-4 | P3       | CHU art   | `plugins/CHUImporter` | `CHUImporter.cpp` GetButton | IWD:EE lacks `GUILSOP`, giving 64 gallery diagnostics. The data is absent, so the decision matches; the message does not — upstream logs `Cannot Load Button Images, skipping control` (`CHUImporter.cpp:88–93`) while the port logs `missing BAM …; retaining button` (`CHUImporter.js:409`). The 64 references break down as GUIBASE 10 and GUICONT/GUITEST/GUIW/GUIW08/GUIW09/GUIW16 9 each, and the IWD:EE KEY holds no `GUILSOP*` resource of any type. | open   |
 
 ## 2026-12-08T21:40Z · review round 20 — what the behavioural pass left open: the record understates the engine (R20-TEST-03/-04 only; R20-DOC-01 closed r2211, R20-DOC-02…-06 in r2212–r2213, R20-TEST-01/-02/-05 in r2210)
 

@@ -8,6 +8,15 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-27T22:43Z · IWD2 window resources
+
+[Window audit](archive/audits/audit-iwd2-window-content-2026-12-27.md)
+
+| id               | sev | port location                        | oracle cite             | finding                                                                            | status                                    |
+| ---------------- | --- | ------------------------------------ | ----------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------- |
+| IWDSCRIPTTITLE-1 | P4  | IWD2 GUIREC 11 · CHUImporter.js      | CHUImporter.cpp:305–309 | Pick Script names GBTNSTD. Its 117-pixel advances leave the 265-pixel title blank. | fixed 2026-12-27 · hud-own-script.test.js |
+| IWDBARS-1        | P4  | IWD2 GUIW and START · CHUImporter.js | CHUImporter.cpp:347–350 | Two missing resources cause the importer to omit 14 scroll bars.                   | fixed 2026-12-27 · hud-own-script.test.js |
+
 ## 2026-12-27T22:19Z · IWD2 display and windows
 
 [CHU review](archive/audits/audit-iwd2-display-2026-12-27.md)

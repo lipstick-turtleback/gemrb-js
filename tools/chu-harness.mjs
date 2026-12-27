@@ -365,6 +365,7 @@ export function makeWindow(engine, chu, index, screen) {
 		stale.close();
 	}
 	const win = createWindowFromChu(chu, index, {
+		gameType: engine.gameType,
 		windowManager: manager,
 		hasFeature,
 		getAnimationFactory: engine.cache.peekBamFactory,

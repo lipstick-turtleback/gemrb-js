@@ -380,5 +380,4 @@ each replacement to the original ink, retaining bitmap glyphs without a replacem
 which atlas to draw. The [filter](../../../screen-filters/docs/how-it-works.md) carries this detail to the display.
 
 The [IWD2 CHU review](../../../../docs/engine/archive/audits/audit-iwd2-display-2026-12-27.md) measures labels before
-wrapping. GUIREC 11 names GBTNSTD for its title. The importer honours that font (CHUImporter.cpp:305), so its
-button-sized glyphs still leave the title blank.
+wrapping. The [profile](../runtime/per-game-corrections.md) replaces the button art used as a font for Pick Script.

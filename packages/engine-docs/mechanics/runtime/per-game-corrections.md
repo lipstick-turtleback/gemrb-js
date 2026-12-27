@@ -21,8 +21,7 @@ A correction that holds for every game belongs to none of them: it is written in
 
 ## A profile is data
 
-`games/index.js` picks the profile by the type of the running game. A game without one takes no correction, so the
-classic games stay as upstream draws them.
+`games/index.js` picks the profile by the type of the running game. Games without a profile keep the upstream layout.
 
 | File       | Content                                                                                                      |
 | ---------- | ------------------------------------------------------------------------------------------------------------ |
@@ -30,6 +29,12 @@ classic games stay as upstream draws them.
 | `bg2ee.js` | the measured places of BG2:EE                                                                                |
 | `bgee.js`  | the measured places of BG1:EE, and its numbers of texts                                                      |
 | `iwdee.js` | starts as BG2:EE, whose window files are nearly the same. Its own measurements and texts are still to come   |
+| `iwd2.js`  | the script heading and missing legacy scroll bar images                                                      |
+
+The [IWD2 review](../../../../docs/engine/archive/audits/audit-iwd2-window-content-2026-12-27.md) identified two exceptions.
+CHUImporter.cpp:305–309 uses the supplied font. Only GUIREC 11 control 0x0fffffff substitutes NORMAL for GBTNSTD.
+CHUImporter.cpp:347–350 drops a bar if the animation is missing. For absent GUIWSBR or GUISTSCR, use the whole
+default frame set (GUIClasses.py:15–39, Main.py:44–50). A supplied resource still wins.
 
 The shared code never asks for the game. It asks for the correction by its id, or for a number:
 

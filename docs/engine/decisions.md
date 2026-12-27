@@ -445,3 +445,9 @@ and composite the detail at display resolution. Restore window, icon and shape h
 See [filter sizing](../../packages/screen-filters/docs/how-it-works.md), [fonts](../../packages/engine-docs/mechanics/interface/fonts.md)
 and the [CHU review](archive/audits/audit-iwd2-display-2026-12-27.md). The interaction probe measures spare label space
 and records missing controls separately from exceptions.
+
+## 2026-12-27 · IWD2 window resources
+
+Keep the two exceptions to CHUImporter.cpp:305–309 and :347–350 in the [game profile](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md).
+The [resource audit](archive/audits/audit-iwd2-window-content-2026-12-27.md) found a title drawn with button pictures and two missing animations.
+Use the game's other heading font and default scroll bar frames while retaining supplied replacements and the original control rectangles.

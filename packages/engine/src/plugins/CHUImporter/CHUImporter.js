@@ -47,6 +47,7 @@ import { Slider, SliderImage } from "../../core/GUI/Slider.js";
 import { COLOR_TYPE, TextArea } from "../../core/GUI/TextArea.js";
 import { TextEdit, TextEditBG } from "../../core/GUI/TextEdit.js";
 import { WindowManager } from "../../core/GUI/WindowManager.js";
+import { gameProfile } from "../../games/index.js";
 
 export const CHU_HEADER_SIZE = 20;
 export const CHU_WINDOW_SIZE = 0x1c;
@@ -509,6 +510,13 @@ function getSlider(c, frame, services) {
 function getScrollbar(c, frame, services) {
 	const bam = services.getAnimationFactory?.(c.image);
 	if (services.getAnimationFactory && !bam) {
+		// Port deviation (owner request, IWDBARS-1): CHUImporter.cpp:347–350 omits the bar.
+		// Use all six images of the game's template (GUIClasses.py:15–39) together.
+		const template = services.scrollbarTemplate;
+		if (template && gameProfile(services).missingBars?.has(c.image.toUpperCase())) {
+			Log(LogLevel.WARNING, "CHUImporter", "Missing {}, using the default scrollbar", c.image);
+			return new ScrollBar(frame, template.frames);
+		}
 		Log(LogLevel.ERROR, "CHUImporter", "Unable to create scrollbar, no BAM: {}", c.image);
 		return null;
 	}
@@ -605,7 +613,14 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 		if (c.type === CHU_CONTROL.BUTTON) {
 			ctrl = getButton(c, frame, !w.width, services, location);
 		} else if (c.type === CHU_CONTROL.LABEL) {
-			const font = services.getFont?.(c.font) ?? null;
+			// Port deviation (owner request, IWDSCRIPTTITLE-1): CHUImporter.cpp:305–309
+			// trusts the label's resource. Leave a corrected or modded font alone.
+			const replacement =
+				gameProfile(services).labelFonts?.[chu.name.toUpperCase()]?.[
+					`${w.windowId}:${c.controlId}`
+				];
+			const fontRef = replacement?.from === c.font.toUpperCase() ? replacement.to : c.font;
+			const font = services.getFont?.(fontRef) ?? null;
 			const strRef = services.getCaptionRef?.(chu.name, w.windowId, c.controlId) ?? c.textStrRef;
 			const authored = services.getString?.(strRef) ?? "";
 			// Port deviation (rule 25; LABELCASE-1): the text file of the Enhanced Editions has labels
@@ -613,7 +628,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			const mixed = labelFeature(GFFlags.HAS_EE_EFFECTS) && !labelFeature(GFFlags.LOWER_LABEL_TEXT);
 			const text = mixed ? labelCase(authored) : authored;
 			ctrl = new Label(frame, font, text);
-			ctrl.fontResRef = c.font.toUpperCase();
+			ctrl.fontResRef = fontRef.toUpperCase();
 			const j = c.justification ?? 0;
 			let align = IE_FONT_ALIGN_CENTER;
 			if (j & 0x10) align = IE_FONT_ALIGN_RIGHT;

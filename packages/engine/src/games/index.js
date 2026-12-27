@@ -9,11 +9,14 @@
 import { isBG2OrEE } from "../GUIScripts/GameCheck.js";
 import { bg2ee } from "./bg2ee.js";
 import { bgee } from "./bgee.js";
+import { iwd2 } from "./iwd2.js";
 import { iwdee } from "./iwdee.js";
 
 /**
  * @typedef {object} GameProfile
  * @property {ReadonlySet<string>} corrections ledger ids of the corrections this game takes
+ * @property {ReadonlySet<string>} [missingBars] missing scroll bar art that can use the default template
+ * @property {Readonly<Record<string, Record<string, {from: string, to: string}>>>} [labelFonts] pack → "window:control" → font substitution
  * @property {Readonly<Record<number, number>>} [texts] string number of BG2:EE → that of the same text here
  * @property {Readonly<Record<string, Record<string, number>>>} [captions] window file → "window:label" → its string
  * @property {Readonly<Record<string, Place[]>>} [places] page → where its controls go
@@ -40,7 +43,7 @@ import { iwdee } from "./iwdee.js";
 /** @type {GameProfile} A game without a profile takes no correction. */
 const NONE = Object.freeze({ corrections: new Set() });
 
-const PROFILES = Object.freeze({ bg2ee, bgee, iwdee });
+const PROFILES = Object.freeze({ bg2ee, bgee, iwdee, iwd2 });
 
 /** @returns {GameProfile} the profile of the running game */
 export function gameProfile(svc) {

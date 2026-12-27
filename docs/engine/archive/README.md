@@ -5,6 +5,7 @@ Older decisions, and audit reports whose findings are recent. Current work lives
 
 ## Recent audits
 
+- [IWD2 window resources and content](audits/audit-iwd2-window-content-2026-12-27.md)
 - [IWD2 display and CHU review](audits/audit-iwd2-display-2026-12-27.md)
 
 - [Baldur's Gate: Enhanced Edition, from Candlekeep through the Nashkel mines](audits/audit-bgee-campaign-2026-12-27.md)
