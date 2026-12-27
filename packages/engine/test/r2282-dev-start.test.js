@@ -56,10 +56,16 @@ test("hasStartFlow: bg2-pack games have a Start; classic iwd does not yet", () =
 		assert.equal(hasStartFlow({ gameType }), expected, gameType);
 });
 
-function fakeSvc(devEntry) {
+function fakeSvc(devEntry, gameType = "bg2ee") {
 	const calls = [];
+	let dir = "?";
 	return {
 		calls,
+		gameType,
+		SetToken: (name, value) => {
+			assert.equal(name, "SaveDir");
+			dir = value;
+		},
 		devEntry,
 		prepareCampaign: async () => calls.push("LoadGame(None)"),
 		setNextScript: (name) => calls.push(`SetNextScript(${name})`),
@@ -67,8 +73,8 @@ function fakeSvc(devEntry) {
 		setGUIFlags: (bits, op) => calls.push(`GameSetScreenFlags(${bits},${op})`),
 		enterGame: () => calls.push("EnterGame"),
 		getSaveGames: () => [
-			{ getPath: () => "save/000000000-Auto-Save" },
-			{ getPath: () => "save/000000001-Quick-Save" },
+			{ getPath: () => `${dir}/000000000-Auto-Save` },
+			{ getPath: () => `${dir}/000000001-Quick-Save` },
 		],
 		setupLoadGame: (save) => calls.push(`LoadGame(${save.getPath()})`),
 	};
@@ -105,6 +111,12 @@ test("a save recipe follows GUILOAD.LoadGamePress: LoadGame (queued), load scree
 	const byPath = fakeSvc({ saveSlot: "save/000000000-Auto-Save/" });
 	assert.equal(await DevStart.onLoad(byPath), true);
 	assert.equal(byPath.calls[0], "LoadGame(save/000000000-Auto-Save)");
+});
+
+test("a save of Icewind Dale is looked for in mpsave (GUICommon.py:723–729; SAVEDIR-1)", async () => {
+	const svc = fakeSvc({ saveSlot: "mpsave/000000001-Quick-Save" }, "iwd2");
+	assert.equal(await DevStart.onLoad(svc), true);
+	assert.equal(svc.calls[0], "LoadGame(mpsave/000000001-Quick-Save)");
 });
 
 test("refusals are logged and never enter the game", async () => {

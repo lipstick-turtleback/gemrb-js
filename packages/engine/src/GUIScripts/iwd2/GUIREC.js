@@ -24,7 +24,12 @@ import { ControlAction } from "../../core/GUI/Control.js";
 import { COLOR_TYPE } from "../../core/GUI/TextArea.js";
 import { IE_INV_ITEM } from "../../core/Inventory.js";
 import { FEAT } from "../../includes/ie_feats.js";
-import { EXTRASETTINGS, GTV, tableGetValue } from "../../plugins/GUIScript/GUIScript.js";
+import {
+	controlSetColor,
+	EXTRASETTINGS,
+	GTV,
+	tableGetValue,
+} from "../../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "../CommonTables.js";
 import { deleteControl } from "../GUIClasses.js";
 import {
@@ -34,7 +39,14 @@ import {
 	getRaceRowName,
 	setCurrentDateTokens,
 } from "../GUICommon.js";
-import { getActorClassTitle, getActorRaceTitle, getKitIndex } from "../GUICommonWindows.js";
+import {
+	createTopWinLoader,
+	getActorClassTitle,
+	getActorRaceTitle,
+	getKitIndex,
+	openWindowOnce,
+	toggleWindow,
+} from "../GUICommonWindows.js";
 import { openBiographyWindow, openCustomizeWindow, openExportWindow } from "../GUIRECCommon.js";
 import { getNextLevelFromExp, setupHP } from "../LUCommon.js";
 import { openAbilitiesWindow } from "./Abilities.js";
@@ -167,12 +179,12 @@ export function colorDiff(label, diff) {
 	else if (diff < 0)
 		color = { r: 255, g: 0, b: 0 }; // :121–122
 	else color = { r: 255, g: 255, b: 255 }; // :123–124
-	label?.setColor?.(color);
+	controlSetColor(null, label, color);
 }
 
 /** ColorDiff2 (GUIREC.py:128–133) — a binary difference: yellow when it differs, else white. */
 export function colorDiff2(label, diff) {
-	label?.setColor?.(diff ? { r: 255, g: 255, b: 0 } : { r: 255, g: 255, b: 255 });
+	controlSetColor(null, label, { r: 255, g: 255, b: diff ? 0 : 255 });
 }
 
 /** DisplaySavingThrows (GUIREC.py:248–258) — the yellow heading plus the three throws. */
@@ -1674,7 +1686,7 @@ export function displaySkills(svc, pc, area = recordsTextArea) {
 
 		const items = []; // :821
 		for (let i = 0; i < rows; i++) {
-			const item = tableGetValue(itemTab, i, 0, GTV.STAT); // :823 — the stat, or -1
+			const item = tableGetValue(itemTab, i, 0, GTV.STAT, null, svc); // :823 — the stat, or -1
 			const name = tableGetValue(nameTab, i, 1, GTV.REF, (ref) => svc.GetString(ref)); // :824
 
 			if (feats && svc.HasFeat(pc, i)) {
@@ -1890,6 +1902,32 @@ export function initRecordsWindow(svc, window) {
 	const levelUp = window.getControl(37);
 	svc.Control_SetText?.(levelUp, 7175);
 	svc.Control_SetAction?.(levelUp, () => openLevelUpWindow(svc));
+}
+
+/** ToggleRecordsWindow (iwd2/GUIREC.py:1036) — top window 2 of GUIREC, pausing. */
+export function toggleRecordsWindow(svc, button = null) {
+	return createTopWinLoader(
+		svc,
+		2,
+		"GUIREC",
+		(id, pack, pos) => toggleWindow(id, pack, pos, svc),
+		(window) => initRecordsWindow(svc, window),
+		(window) => updateRecordsWindow(svc, window),
+		true,
+	)(button);
+}
+
+/** OpenRecordsWindow (iwd2/GUIREC.py:1037) — open once, pausing. */
+export function openRecordsWindow(svc, button = null) {
+	return createTopWinLoader(
+		svc,
+		2,
+		"GUIREC",
+		(id, pack, pos) => openWindowOnce(id, pack, pos, svc),
+		(window) => initRecordsWindow(svc, window),
+		(window) => updateRecordsWindow(svc, window),
+		true,
+	)(button);
 }
 
 /** The record window repaints for the single selected PC — iwd2/GUIREC.py:909–913. */

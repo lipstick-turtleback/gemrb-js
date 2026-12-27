@@ -178,6 +178,12 @@ for (const pack of packs) {
 					entry.textStrRef = spec.textStrRef;
 					entry.text = control.queryText();
 					entry.hasFont = Boolean(control.font);
+					// Font.cpp:539–567. Spare space before alignment or wrapping, in game pixels.
+					if (control.font && entry.text) {
+						const size = control.font.stringSize(entry.text);
+						entry.spareWidth = control.frame.w - size.w;
+						entry.spareHeight = control.frame.h - size.h;
+					}
 					if (entry.text !== harness.engine.getString(spec.textStrRef)) {
 						entry.errors.push("Label differs from resolved string");
 					}
@@ -216,6 +222,9 @@ for (const pack of packs) {
 			}
 			if (args.scripted) {
 				for (const entry of row.controls) {
+					// CHUImporter.cpp:347–350 can omit a scrollbar. The importer logs it and
+					// controlsMissing still fails the sweep. There is no script target to probe.
+					if (!entry.created) continue;
 					try {
 						entry.probe = probeControl(win.getControl(entry.id));
 					} catch (error) {

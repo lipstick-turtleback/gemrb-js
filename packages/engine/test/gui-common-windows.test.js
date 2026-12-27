@@ -377,7 +377,10 @@ test("selection handler, portrait press/drag and SelectionChanged laws", () => {
 });
 
 test("DefaultWinPos pins IWD2 and small PST screens to the top center", () => {
-	assert.equal(defaultWinPos({ isIWD2: true }), WINDOW_TOP | WINDOW_HCENTER);
+	const iwd2 = (h) => defaultWinPos({ isIWD2: true, getSystemVariable: () => h });
+	assert.equal(iwd2(600), WINDOW_TOP | WINDOW_HCENTER);
+	assert.equal(iwd2(766), WINDOW_TOP | WINDOW_HCENTER, "it would cover the portraits");
+	assert.equal(iwd2(767), WINDOW_CENTER, "IWD2CENTRE-1");
 	assert.equal(
 		defaultWinPos({ isPST: true, getSystemVariable: () => 480 + 72 }),
 		WINDOW_TOP | WINDOW_HCENTER,

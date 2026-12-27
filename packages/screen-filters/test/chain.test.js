@@ -518,3 +518,31 @@ test("without WebGL2 the picture stays plain, and the reason is told", () => {
 		layout.restore();
 	}
 });
+
+test("Retina letters over game pixels use the display size down to the logical frame", () => {
+	const passes = [{ name: "out", source: SAMPLE }];
+	const { post, layout, state } = makeChain(passes, { gamePixels: "detail", density: () => 2 });
+	const game = [1366, 768];
+	const dense = [2732, 1536];
+	[layout.source.width, layout.source.height] = dense;
+	const render = ([inlineSize, blockSize]) => {
+		layout.fire([
+			{ target: layout.source, devicePixelContentBoxSize: [{ inlineSize, blockSize }] },
+		]);
+		state.calls.length = 0;
+		post.render();
+		return sizes(state);
+	};
+	for (const screen of [
+		[1920, 1080],
+		[2560, 1440],
+		[3840, 2160],
+	])
+		assert.deepEqual(render(screen), [game, game, screen]);
+	assert.deepEqual(render([960, 540]), [game, game, game]);
+	post.setFilter({ passes, gamePixels: "only" });
+	assert.deepEqual(render([1920, 1080]), [game, [1920, 1080]]);
+	post.setFilter({ passes });
+	assert.deepEqual(render([1920, 1080]), [dense]);
+	post.dispose();
+});

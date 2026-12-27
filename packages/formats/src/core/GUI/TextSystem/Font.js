@@ -122,7 +122,7 @@ export class GlyphAtlasPage {
 		this.SheetRegion = new Size(pageSize.w, pageSize.h);
 		this.pageData = new Uint8Array(this.SheetRegion.w * this.SheetRegion.h * GLYPH_BPP);
 		this.invertedPageData = null;
-		this.densePage = null; // { density, pixels }: the page with more pixels in the same places
+		this.densePage = null; // { density, pixels, inverted? }: the page with more pixels in the same places
 		this.Sheet = null;
 		this.invertedSheet = null;
 		this.glyphs = new Map(); // chr -> Glyph
@@ -222,6 +222,39 @@ export class GlyphAtlasPage {
 		blitGlyphToCanvas(glyph, origin, this.densePage.pixels, new Size(w * d, h * d));
 	}
 
+	/**
+	 * Port addition (OUTLINELETTERS-1): a finished page with more pixels. The driver shows the finer page as a
+	 * whole, so a letter that has no finer picture stands there enlarged.
+	 * @param {number} d pixels for each one of the page, each way
+	 * @param {Map<Glyph, { pixels: Uint8Array, inverted: Uint8Array | null }>} finer
+	 */
+	setFiner(d, finer) {
+		const { w, h } = this.SheetRegion;
+		const enlarge = (page, which) => {
+			const from = new Uint32Array(page.buffer, page.byteOffset, w * h);
+			const to = new Uint32Array(w * d * h * d);
+			for (let y = 0, i = 0; y < h * d; y++)
+				for (let x = 0; x < w * d; x++) to[i++] = from[Math.floor(y / d) * w + Math.floor(x / d)];
+			for (const glyph of this.glyphs.values()) {
+				const pixels = finer.get(glyph)?.[which];
+				if (!pixels) continue;
+				const { x, y, w: width, h: height } = glyph.segment;
+				const letter = new Uint32Array(pixels.buffer, pixels.byteOffset, width * d * height * d);
+				for (let row = 0; row < height * d; row++)
+					to.set(
+						letter.subarray(row * width * d, (row + 1) * width * d),
+						(y * d + row) * w * d + x * d,
+					);
+			}
+			return new Uint8Array(to.buffer);
+		};
+		this.densePage = {
+			density: d,
+			pixels: enlarge(this.pageData, "pixels"),
+			inverted: this.invertedPageData && enlarge(this.invertedPageData, "inverted"),
+		};
+	}
+
 	/** GlyphForChr (Font.cpp:114–123) — the page-local glyph or null. */
 	glyphForChr(chr) {
 		return this.glyphs.get(chr) ?? null;
@@ -262,7 +295,9 @@ export class GlyphAtlasPage {
 	/** Ensure the sheet sprites wrap the current buffers (Font.cpp:126–149). */
 	ensureSheets(video = null) {
 		if (this.densePage && !this.densePage.offered) {
-			video?.setDensePixels?.(this.pageData, this.densePage.density, this.densePage.pixels);
+			const { density, pixels, inverted } = this.densePage;
+			video?.setDensePixels?.(this.pageData, density, pixels);
+			if (inverted) video?.setDensePixels?.(this.invertedPageData, density, inverted);
 			this.densePage.offered = true;
 		}
 		if (!this.Sheet) this.Sheet = this.#makeSheet(video, this.pageData);

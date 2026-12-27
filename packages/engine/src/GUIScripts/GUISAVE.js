@@ -14,6 +14,7 @@ import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
 import { gameProfile } from "../games/index.js";
 import { placePage } from "./ChuMeasures.js";
 import { isBG1, isBG2OrEE, isIWD2, isPST, portraitsPerRow } from "./GameCheck.js";
+import { setSaveDir } from "./GUICommon.js";
 import { closeTopWindow, returnToStart } from "./GUICommonWindows.js";
 
 /** bg2/bg2ee chapter names, indexed by the CHAPTER game variable (GUISAVE.py:26). */
@@ -95,8 +96,8 @@ export function saveTime(svc, save, { getString, getGameVar, getToken }) {
 }
 
 /** QuickSavePressed (GUISAVE.py:153–161). */
-export function quickSavePressed(isTOB, tokens, save) {
-	tokens.set("SaveDir", "save"); // GUICommon.py:723–729, BG2
+export function quickSavePressed(svc, isTOB, save) {
+	setSaveDir(svc); // :155
 	save(isTOB ? 4 : 1, "quicksave");
 }
 
@@ -286,6 +287,7 @@ export function openSaveWindow(svc) {
 	});
 	placePage(window, svc, "save"); // Port deviation (rule 25; SAVECANCEL-1)
 	const layout = saveLayout(svc);
+	setSaveDir(svc); // :86
 	bindSaveWindow(window, {
 		saves: svc.getSaveGames?.() ?? [],
 		getString: svc.getString,

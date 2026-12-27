@@ -563,6 +563,24 @@ test("BIKPlayer parses a BIKi header, frame table and timebase", () => {
 	player.stop();
 });
 
+test("the sound of a Bink film goes to the engine's own audio driver (BIKPlayer.cpp:290; BIKSOUND-1)", () => {
+	const { bytes } = buildMovie();
+	let stopped = 0;
+	const stream = { feed: () => true, stop: () => stopped++ };
+	const player = new BIKPlayer({ audioDriver: { createStreamable: () => stream } });
+	assert.equal(player.import(new MemoryStream("synthetic.bik", bytes)), true);
+	assert.equal(player.audioStream, stream);
+	player.FreeAudioStream();
+	assert.equal(stopped, 1);
+});
+
+test("GetBitContext may look ahead past the end; only bits that are used count as overrun (BIKSOUND-1)", () => {
+	const gb = new GetBitContext();
+	gb.init_get_bits(Uint8Array.from([0xff, 0xff]), 16);
+	const { lines } = captureLogs(() => assert.equal(gb.get_bits(16), 0xffff));
+	assert.deepEqual(lines, []);
+});
+
 test("BIKPlayer refuses a non-BIK stream loudly", () => {
 	const bytes = new Uint8Array(64);
 	bytes.set([0x4d, 0x56, 0x45, 0x31]); // "MVE1"

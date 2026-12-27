@@ -109,7 +109,7 @@ function fakeWindow(windowId) {
 /** The GUI-script facade `openSaveWindow` consumes, recording what reaches the engine. */
 function fakeSvc({ gameType = "bg2ee", quitAfterSave = 0, saves = [] } = {}) {
 	const windows = new Map();
-	const calls = { saves: [], quit: 0, scripts: [] };
+	const calls = { saves: [], quit: 0, scripts: [], tokens: [] };
 	const dictionary = new Map([
 		["QuitAfterSave", quitAfterSave],
 		["TopIndex", 0],
@@ -124,6 +124,7 @@ function fakeSvc({ gameType = "bg2ee", quitAfterSave = 0, saves = [] } = {}) {
 			setVar: (name, value) => dictionary.set(name, value),
 		},
 		getVar: (name) => dictionary.get(name) ?? 0,
+		SetToken: (name, value) => calls.tokens.push([name, value]),
 		getString: (ref) => `strref:${ref}`,
 		loadWindow(id, pack) {
 			if (pack !== "GUISAVE") return null;

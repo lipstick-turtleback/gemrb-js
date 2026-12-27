@@ -21,8 +21,8 @@ Three lists get confused with each other, and the page only ever treated part of
   `IE_GUI_MAP` (9), `IE_GUI_CONSOLE` (10) and `IE_GUI_VIEW` (254) are never authored in a CHU,
   they are created in code (the world map window, the minimap window, the console, the
   scrollbar proxies). The port's importer keeps the same seven arms in the same order
-  (`packages/engine/src/plugins/CHUImporter/CHUImporter.js:131–224`, the type table at
-  `:55–63`, `IE_GUI_EDIT` spelled `CHU_CONTROL.TEXTEDIT`).
+  (`packages/engine/src/plugins/CHUImporter/CHUImporter.js:132–225`, the type table at
+  `:56–64`, `IE_GUI_EDIT` spelled `CHU_CONTROL.TEXTEDIT`).
 - **Nine** classes override `DrawSelf`: Button, Label, Progressbar, ScrollBar, Slider, TextArea,
   MapControl, WorldMapControl and GameControl. `TextEdit` has none at all — its text is a
   `TextContainer` subview (`TextEdit.cpp:16–33`) — and `Console` is a `TextEdit` subclass

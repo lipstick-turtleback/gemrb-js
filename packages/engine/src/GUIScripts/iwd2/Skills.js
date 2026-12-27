@@ -267,7 +267,7 @@ export function openSkillsWindow(svc, chargen, levelArg = 0) {
 		);
 	}
 	for (let i = 0; i < limitRows; i++) {
-		const statID = tableGetValue(statTable, i, 0, GTV.STAT); // :152 — the stat, or -1
+		const statID = tableGetValue(statTable, i, 0, GTV.STAT, null, svc); // :152 — the stat, or -1
 		if (statID < 0) {
 			Log(LogLevel.WARNING, "iwd2/Skills", "OpenSkillsWindow: skillsta row {} has no stat", i);
 			continue;
@@ -401,7 +401,7 @@ export function backPress(svc) {
 	}
 	for (let i = 0; i < statTable.getRowCount(); i++) {
 		svc.SetVar(`Skill ${i}`, 0); // :260
-		const statID = tableGetValue(statTable, i, 0, GTV.STAT); // :261
+		const statID = tableGetValue(statTable, i, 0, GTV.STAT, null, svc); // :261
 		if (statID < 0) {
 			Log(LogLevel.WARNING, "iwd2/Skills", "BackPress: skillsta row {} has no stat", i);
 			continue;
@@ -444,7 +444,7 @@ export function nextPress(svc) {
 	}
 	const skillCount = statTable.getRowCount(); // :283
 	for (let i = 0; i < skillCount; i++) {
-		const statID = tableGetValue(statTable, i, 0, GTV.STAT); // :285
+		const statID = tableGetValue(statTable, i, 0, GTV.STAT, null, svc); // :285
 		if (statID < 0) {
 			Log(LogLevel.WARNING, "iwd2/Skills", "NextPress: skillsta row {} has no stat", i);
 			continue;

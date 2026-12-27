@@ -33,7 +33,7 @@ import {
 	setPlatformFilesystem,
 	userProfilePath,
 } from "@gemrb-js/formats/core/System/VFS.js";
-import { keyMapKey } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
+import { defaultCDFolders, keyMapKey } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 import { setPvrzPageSource } from "@gemrb-js/formats/plugins/PVRZImporter/PVRZImporter.js";
 import { setZLibCodec } from "@gemrb-js/formats/plugins/ZLibManager/ZLibManager.js";
 import {
@@ -286,7 +286,12 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	// "auto" stays in place while the search path is built, because the vote below reads the
 	// mounted game (Interface.cpp:342–402, then GUIScript::Init at :409).
 	settings.GameType = config.gameType || "auto";
-	settings.CD = [config.cdPaths ?? []];
+	// InterfaceConfig.cpp:337–352 — CDs that the settings do not name are looked for beside the key file (CDPATHS-1).
+	settings.CD = settings.CD.map((_, i) =>
+		i === 0 && config.cdPaths?.length
+			? config.cdPaths
+			: defaultCDFolders(settings.GamePath, settings.GameDataPath, i),
+	);
 
 	// ResourceManager/KEYImporter pass GemRB's (LEVEL, owner, msg) — keep the level.
 	const log = (level, owner, msg) =>

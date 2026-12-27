@@ -11,6 +11,7 @@
 import { mainLogger, SDL20VideoDriver } from "@gemrb-js/engine";
 import { setDensePixels } from "@gemrb-js/sdl";
 import { createCanvasSDL, loadFontFace } from "@gemrb-js/sdl/web";
+import { loadOutlineFont } from "./outline-letters.js";
 
 /**
  * The engine's SDL20VideoDriver over `canvas`.
@@ -46,6 +47,7 @@ export async function createSDLVideo(
 		sharp: { configurable: true, get: () => isSharp && sdl.pixelDensity > 1 },
 	});
 	video.loadFontFace = (bytes, pxSize) => loadFontFace(bytes, pxSize, { density: isDense ? 2 : 1 }); // also while they are not shown: the switch works at once
+	video.loadOutlineFont = (name) => (isDense ? loadOutlineFont(name, { density: 2 }) : null);
 	video.setDetail = (detail) => {
 		if (!isDense) {
 			mainLogger.error("Video", "The {} renderer draws one pixel for each of the game's", backend);

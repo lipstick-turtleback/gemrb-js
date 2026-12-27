@@ -26,9 +26,9 @@
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { flushLogs, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { StringMap } from "@gemrb-js/formats/core/Strings/StringMap.js";
+import { defaultCDFolders, MAX_CD } from "@gemrb-js/formats/plugins/KEYImporter/KEYImporter.js";
 
-// MAX_CD (InterfaceConfig.h:24).
-export const MAX_CD = 6;
+export { MAX_CD };
 
 /** CoreInitializationException (InterfaceConfig.h:28–31). */
 export class CoreInitializationException extends Error {
@@ -327,8 +327,7 @@ export function loadFromDictionary(cfg, services = {}) {
 		if (value.length) {
 			config.CD[i] = value.split(pathListSeparator).map(resolveFilePath);
 		} else {
-			config.CD[i].push(pathJoin(config.GamePath, keyname));
-			config.CD[i].push(pathJoin(config.GamePath, config.GameDataPath, keyname));
+			config.CD[i].push(...defaultCDFolders(config.GamePath, config.GameDataPath, i));
 		}
 	}
 

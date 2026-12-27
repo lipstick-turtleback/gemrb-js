@@ -36,16 +36,50 @@ python3 -m zipfile -e _refs_/gemrb-master.zip _refs_
 
 Check that `_refs_/gemrb-master/gemrb/core` exists. The extracted tree stays untracked. See [reference sources](packages/engine-docs/reference-sources.md) for additional checkouts used in format research and citation checks.
 
-| Local directory                               | Purpose                                                                                                      |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `_refs_/gemrb-master/demo`                    | Upstream demo. Inspect it with `npm run inspect -- _refs_/gemrb-master/demo`.                                |
-| `_blobs_/Baldur's Gate II Enhanced Edition`   | Primary installation for the engine and executable specification tests.                                      |
-| `_blobs_/Baldur's Gate Enhanced Edition`      | BG:EE profile and expansion checks.                                                                          |
-| `_blobs_/Icewind Dale Enhanced Edition`       | IWD:EE profile and resource checks.                                                                          |
-| `_blobs_/Planescape Torment Enhanced Edition` | PST:EE profile and startup checks.                                                                           |
-| `_blobs_/bg2-demo/game`                       | Optional classic demo. See the [extraction script](scripts/extract-bg2-demo.sh) for prerequisites and usage. |
+| Local directory                               | Purpose                                                                                                       |
+| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| `_refs_/gemrb-master/demo`                    | Upstream demo. Inspect it with `npm run inspect -- _refs_/gemrb-master/demo`.                                 |
+| `_blobs_/Baldur's Gate II Enhanced Edition`   | Primary installation for the engine and executable specification tests.                                       |
+| `_blobs_/Baldur's Gate Enhanced Edition`      | BG:EE profile and expansion checks.                                                                           |
+| `_blobs_/Icewind Dale Enhanced Edition`       | IWD:EE profile and resource checks.                                                                           |
+| `_blobs_/Planescape Torment Enhanced Edition` | PST:EE profile and startup checks.                                                                            |
+| `_blobs_/Icewind Dale II`                     | Optional original game, for later work. See [how to extract it](#take-a-game-out-of-a-gog-package-for-macos). |
+| `_blobs_/bg2-demo/game`                       | Optional classic demo. See the [extraction script](scripts/extract-bg2-demo.sh) for prerequisites and usage.  |
 
 Each commercial installation directory should contain its own `chitin.key`. The upstream GemRB demo and the classic BG2 demo are separate datasets.
+
+### Take a game out of a GOG package for macOS
+
+GOG's macOS package of Icewind Dale II holds the Windows game inside a wrapper. These commands take out only the game folder, without running the installer. They need nothing but macOS: its `tar` reads `.pkg` files, GNU `tar` does not. Put the package into `_blobs_/` and run them at the repository root.
+
+1. Check that the package comes from GOG. The certificate chain should start with `Developer ID Installer: GOG Poland sp. z o.o.`
+
+   ```sh
+   pkgutil --check-signature _blobs_/icewind_dale_2_complete_en_v2_01_16618.pkg
+   ```
+
+2. Make a new, empty folder and extract the game into it. The first `tar` reads the inner archive, which GOG names `Scripts`. The second drops the eleven folders in front of the game's own files.
+
+   ```sh
+   mkdir "_blobs_/Icewind Dale II"
+   tar -xOf _blobs_/icewind_dale_2_complete_en_v2_01_16618.pkg package.pkg/Scripts |
+     tar -xf - -C "_blobs_/Icewind Dale II" --strip-components 11 \
+       "./payload/Contents/Resources/game/Icewind Dale 2.app/Contents/Resources/drive_c/GOG Games/Icewind Dale II/*"
+   ```
+
+3. Count the files. This version of the package has 2538, about 1.4 GB.
+
+   ```sh
+   find "_blobs_/Icewind Dale II" -type f | wc -l
+   ```
+
+The path inside differs in other packages. To find it, look for the game's key file:
+
+```sh
+tar -xOf _blobs_/icewind_dale_2_complete_en_v2_01_16618.pkg package.pkg/Scripts | tar -tf - | grep -i chitin.key
+```
+
+### Run the checks
 
 | Command                | Scope                                                                                                                   |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------- |

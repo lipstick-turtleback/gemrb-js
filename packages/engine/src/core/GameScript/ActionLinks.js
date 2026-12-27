@@ -40,6 +40,7 @@ import {
 	SPL_FLAGS,
 	getSpellDistance as spellGetSpellDistance,
 } from "@gemrb-js/formats/core/Spell.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { WMP_ENTRY, WMPDirection } from "@gemrb-js/formats/core/WorldMap.js";
 import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
@@ -7383,8 +7384,9 @@ export const actionLinksBatch = [
 				const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 				let basename = "Auto-Save";
 				const tab = gameData?.loadTable("savegame");
-				if (tab) basename = runtime.getString?.(tab.queryDefault()) ?? basename;
-				const str = runtime.getString?.(action.int0Parameter) ?? "";
+				// StringFromTLK (:6203) converts the table's own words; they are no string number.
+				if (tab) basename = tab.queryDefault();
+				const str = runtime.getString(action.int0Parameter, STRING_FLAGS.STRREFOFF);
 				runtime.requestSaveGame?.(`${basename} - ${str}`);
 			} else {
 				runtime.requestSaveGame?.(action.int0Parameter);

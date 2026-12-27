@@ -337,11 +337,24 @@ export function topWindowClosed(window, svc) {
 	selectionChanged(svc);
 }
 
+/**
+ * From this height on a page of IWD2, 433 px high, can stand in the middle of the screen without
+ * covering the 167 px of portraits and messages below it: (600 − 433) × 2 + 433.
+ */
+const IWD2_CENTRE_HEIGHT = 767;
+
+/** Whether IWD2's pages stay at the top edge, because the screen is too low to centre them. */
+export const iwd2PagesAtTop = (svc) =>
+	(svc?.getSystemVariable?.(SV_HEIGHT) ?? 0) < IWD2_CENTRE_HEIGHT;
+
 /** DefaultWinPos (GUICommonWindows.py:169–174) — IWD2 and small PST screens
  * pin the top windows to the top center; everything else centers them.
+ * Port deviation (owner request, 2026-12-27; IWD2CENTRE-1): upstream pins IWD2's pages at every
+ * height; at 768 that leaves a gap of 168 px above the portraits, and a page's own sub-pages, which
+ * upstream does centre, cover it only in part.
  * — verified, unit-tested (gui-common-windows.test.js). */
 export function defaultWinPos(svc) {
-	if (svc.isIWD2) return WINDOW_TOP | WINDOW_HCENTER;
+	if (svc.isIWD2 && iwd2PagesAtTop(svc)) return WINDOW_TOP | WINDOW_HCENTER;
 	if (svc.isPST && (svc.getSystemVariable?.(SV_HEIGHT) ?? 0) < 480 + 73)
 		return WINDOW_TOP | WINDOW_HCENTER;
 	return WINDOW_CENTER;

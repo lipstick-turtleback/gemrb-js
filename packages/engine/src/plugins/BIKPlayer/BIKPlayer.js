@@ -19,9 +19,8 @@
 // runs when the host supplies an audio stream (see "Audio" below).
 //
 // Audio (upstream BIKPlayer.cpp:261–628): sound_init/decode are ported, but
-// `sound_init` needs an audio backend (`core->GetAudioDrv()`); the port takes it
-// from the injected services (`services.createAudioStream`, the audio seam of
-// docs/engine/platform-interface.md) and follows upstream's own "no stream"
+// `sound_init` needs an audio backend (`core->GetAudioDrv()`); the port takes the
+// engine's own driver, or `services.audioDriver`, and follows upstream's own "no stream"
 // path when the host has none: `if (!audioStream) return 0` (BIKPlayer.cpp:293),
 // with the skip logged once (rule 12). The decoder then never touches an audio
 // frame, exactly as upstream. DecodeBlock/DecodeAudioFrame/QueueBuffer are kept
@@ -76,6 +75,7 @@ import {
 	StreamError,
 } from "@gemrb-js/formats/core/Streams/DataStream.js";
 import { MemoryStream } from "@gemrb-js/formats/core/Streams/MemoryStream.js";
+import { getAudioDrv, getAudioSettings } from "../../core/Interface.js";
 import { MoviePlayer, registerMoviePlayerResource } from "../../core/MoviePlayer.js";
 import { BufferFormat } from "../../core/Video/Video.js";
 import {
@@ -867,9 +867,7 @@ export class BIKPlayer extends MoviePlayer {
 
 	/** FreeAudioStream (BIKPlayer.cpp:254–259). */
 	FreeAudioStream() {
-		if (this.audioStream && typeof this.audioStream.Stop === "function") {
-			this.audioStream.Stop();
-		}
+		this.audioStream?.stop();
 	}
 
 	/**
@@ -886,7 +884,7 @@ export class BIKPlayer extends MoviePlayer {
 		this.audioStreamFormat.channels = channels;
 		this.audioStreamFormat.sampleRate = samplerate;
 
-		const fed = this.audioStream.Feed?.(this.audioStreamFormat, memory, size);
+		const fed = this.audioStream.feed(this.audioStreamFormat, memory, size);
 		if (!fed) {
 			Log(LogLevel.WARNING, "BIKPlayer", "Audio backend can't keep up.");
 		}
@@ -904,10 +902,10 @@ export class BIKPlayer extends MoviePlayer {
 		let ret;
 
 		if (!this.audioStream) {
-			const create = this.services.createAudioStream;
-			if (typeof create === "function") {
-				this.audioStream = create(this.services.audioSettings?.ConfigPresetMovie?.());
-			}
+			// BIKPlayer.cpp:290 — core->GetAudioDrv()->CreateStreamable(ConfigPresetMovie()), as in MVEPlayer (BIKSOUND-1)
+			const audioDriver = this.services.audioDriver ?? getAudioDrv();
+			this.audioStream =
+				audioDriver?.createStreamable?.(getAudioSettings()?.configPresetMovie?.()) ?? null;
 			if (!this.audioStream) {
 				if (!this.noAudioSeamLogged) {
 					this.noAudioSeamLogged = true;

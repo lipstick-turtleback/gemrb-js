@@ -73,8 +73,8 @@ test("STORE-FIT-1: the EE page is top-aligned until page and bar fit when centre
 	assert.equal(at("bg2", 768), Hmid | Vmid);
 	assert.equal(at("bg2", 599), Hmid | Top);
 	assert.equal(at("pstee", 768), Hmid | Vmid);
-	assert.equal(at("iwd2", 933, { isIWD2: true }), Hmid | Top);
-	assert.equal(at("iwd2", 934, { isIWD2: true }), Hmid | Vmid);
+	assert.equal(at("iwd2", 766, { isIWD2: true }), Hmid | Top);
+	assert.equal(at("iwd2", 767, { isIWD2: true }), Hmid | Vmid);
 });
 
 test("STORE-BAR-1: the backpack button is cut to the page and raises no scrollbar", () => {

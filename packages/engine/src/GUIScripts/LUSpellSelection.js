@@ -71,9 +71,15 @@ export function openSpellsWindow(
 	const columnCount = chargen || iwd2LevelUp ? 6 : 5;
 	// the window, once it exists — bg1's limb below closes it before its own next() runs
 	let spellsWindow = null;
-	/** :84–94 — chargen's next page when there is nothing to learn; a level-up just returns. */
+	/** :84–94 — chargen's next page when there is nothing to learn; a level-up is over. */
 	const nextCharGenStep = () => {
-		if (!chargen) return;
+		if (!chargen) {
+			// CloseAndContinue (:326–328): IWD2's chain ends in FinishLevelUp, also without a new spell.
+			// Unported, a sorcerer's level without one was lost. Port deviation (rule 25; LUNOSPELL-1):
+			// :84–94 returns for a level without slots (a new bard's), which loses that level upstream.
+			if (iwd2) finishLevelUp(svc);
+			return;
+		}
 		if (isBG2(svc) || isAnyEE(svc))
 			svc.setNextScript("GUICG6"); // :85–86
 		else if (isBG1(svc)) {

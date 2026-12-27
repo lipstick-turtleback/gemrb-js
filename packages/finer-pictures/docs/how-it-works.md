@@ -4,6 +4,9 @@ The engine decides what is drawn, where and when. This package only replaces som
 
 ## Window art
 
+The page switch controls both window and icon enlargement during play. Closing the session restores the window,
+button, cursor, shape and creature drawing methods in reverse installation order.
+
 With **Finer windows, icons and paperdolls** on (Settings, on at first; owner request 2026-12-24; not in GemRB; `?fineart=0`) the art of the
 windows is drawn at twice its size: backgrounds, buttons, item and spell icons, portraits, the area map and the cursor, also the gray one
 over a disabled button (`WindowManager.cpp:522–524`).

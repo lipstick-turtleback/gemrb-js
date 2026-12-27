@@ -84,7 +84,11 @@ test("Game.advanceTime closes doors + plays tileset movie (Game.cpp:1480,1496)",
 		playMovie: (r) => movies.push(r),
 		// a real table surface: Game's weather Particles also reads sprklclr (Particles.cpp:64)
 		gameData: {
-			loadTable: () => ({ getRowCount: () => 0, queryField: (row, col) => `MOV${row}_${col}` }),
+			loadTable: (name) =>
+				name !== "moncrate" && {
+					getRowCount: () => 0,
+					queryField: (row, col) => `MOV${row}_${col}`,
+				},
 		},
 	});
 	g.pcs = [];

@@ -27,7 +27,7 @@ import { Region } from "@gemrb-js/formats/core/Region.js";
 const game = (gameType) => ({ gameType });
 
 test("a game without a profile takes no correction, and IWD:EE starts as BG2:EE", () => {
-	for (const type of ["bg1", "bg2", "iwd", "iwd2", "pst", "pstee", "toString", undefined]) {
+	for (const type of ["bg1", "bg2", "iwd", "pst", "pstee", "toString", undefined]) {
 		const profile = gameProfile(game(type));
 		assert.equal(profile.corrections.size, 0, `${type}`);
 		assert.equal(profile.places, undefined, `${type}`);
@@ -266,4 +266,72 @@ test("the import page of BG1:EE loses the button that nothing uses (IMPORT-SPARE
 	};
 	assert.deepEqual(left("bgee"), [false, "#24196"]);
 	assert.deepEqual(left("bg2ee"), [true, "#2610"], "BG2:EE's file has no such button to remove");
+});
+
+test("IWD2 substitutes only missing legacy bars and the mislabeled script title", () => {
+	const make = (gameType, font, image, available) => {
+		const controls = [
+			{
+				type: CHU_CONTROL.LABEL,
+				controlId: 0x0fffffff,
+				x: 23,
+				y: 23,
+				width: 265,
+				height: 20,
+				font,
+			},
+			{
+				type: CHU_CONTROL.SCROLLBAR,
+				controlId: 1,
+				x: 10,
+				y: 50,
+				width: 11,
+				height: 100,
+				image,
+				cycle: 0,
+				frameUpUnpressed: 0,
+				frameUpPressed: 1,
+				frameDownUnpressed: 2,
+				frameDownPressed: 3,
+				frameTrough: 6,
+				frameSlider: 7,
+			},
+		];
+		const window = {
+			windowId: 11,
+			x: 0,
+			y: 0,
+			width: 309,
+			height: 486,
+			firstControlIndex: 0,
+			controlCount: controls.length,
+		};
+		const frames = Array.from({ length: 6 }, (_, i) => ({ Frame: new Region(0, 0, 12, 12), i }));
+		const win = createWindowFromChu({ name: "guirec", windows: [window], controls }, 0, {
+			gameType,
+			getString: () => "Pick Script",
+			getFont: () => ({ LineHeight: 13 }),
+			scrollbarTemplate: new ScrollBar(new Region(), frames),
+			getAnimationFactory: () =>
+				available ? { getFrame: (i) => ({ Frame: new Region(0, 0, 11, 12), i }) } : null,
+		});
+		const title = win.getControl(0x0fffffff);
+		const bar = win.getControl(1);
+		const result = [title.fontResRef, title.queryText(), bar?.frames.map((f) => f.i) ?? null];
+		win.close();
+		return result;
+	};
+	for (const image of ["GUIWSBR", "GUISTSCR"])
+		assert.deepEqual(make("iwd2", "GBTNSTD", image, false), [
+			"NORMAL",
+			"Pick Script",
+			[0, 1, 2, 3, 4, 5],
+		]);
+	assert.deepEqual(make("iwd2", "MODFONT", "GUIWSBR", true), [
+		"MODFONT",
+		"Pick Script",
+		[0, 1, 2, 3, 6, 7],
+	]);
+	assert.deepEqual(make("bg2", "GBTNSTD", "GUIWSBR", false), ["GBTNSTD", "Pick Script", null]);
+	assert.deepEqual(make("iwd2", "NORMAL", "OTHER", false), ["NORMAL", "Pick Script", null]);
 });

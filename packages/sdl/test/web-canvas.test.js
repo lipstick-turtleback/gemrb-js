@@ -128,3 +128,15 @@ test("SDL_CaptureMouse maps to pointer capture of the latest press (SDL20Video.c
 		["release", 7],
 	]);
 });
+
+test("a subpixel remainder fills the stage while an ultrawide stage keeps its margins", () => {
+	const canvas = { style: {} };
+	const fit = (clientWidth, clientHeight) => {
+		fitCanvasToStage(canvas, { clientWidth, clientHeight }, { w: 1366, h: 768 }, 2);
+		return [canvas.style.width, canvas.style.height];
+	};
+	assert.deepEqual(fit(1920, 1080), ["1920px", "1080px"]);
+	assert.deepEqual(fit(2560, 1440), ["2560px", "1440px"]);
+	assert.deepEqual(fit(3840, 2160), ["3840px", "2160px"]);
+	assert.deepEqual(fit(2560, 1080), ["1920px", "1080px"]);
+});

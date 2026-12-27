@@ -23,7 +23,11 @@ import { GEM_KEY } from "../../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction } from "../../core/GUI/Window.js";
 import { ACT } from "../../core/Scriptable/PCStatStruct.js";
-import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
+import {
+	controlSetVarAssoc,
+	setAnimation,
+	viewSetBackground,
+} from "../../plugins/GUIScript/GUIScript.js";
 import { createButton, createWindowLabel } from "../GUIClasses.js";
 
 /** Start.py:12–13 — the quicksave, once the save list is scanned, and the menu. */
@@ -111,12 +115,12 @@ export function onLoad(svc) {
 	// boundary is inclusive on both ends upstream (>= 18 or <= 6).
 	const hour = localHour(svc);
 	if (hour >= 18 || hour <= 6) {
-		startWindow.setBackground?.("STARTN"); // :37 — a resref, resolved by the binding
+		viewSetBackground(startWindow, "STARTN", svc.gs ?? svc); // :37
 		let animButton = startWindow.getControl(ANIM_BUTTON); // :39
 		if (!animButton) {
 			animButton = createButton(startWindow, ANIM_BUTTON, 57, 333, 100, 100, svc); // :41
 		}
-		animButton?.setAnimation?.("MMTRCHB"); // :42
+		setAnimation(svc.gs ?? svc, animButton, "MMTRCHB"); // :42
 		setStatus(animButton, ButtonState.LOCKED); // :43
 		animButton?.setFlags?.(ButtonFlags.CENTER_PICTURES, BitOp.OR); // :44
 	}

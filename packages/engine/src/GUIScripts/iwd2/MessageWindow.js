@@ -23,7 +23,11 @@ import { registerScriptableControl, viewAddAlias } from "../../core/GUI/GUIScrip
 import { COLOR_TYPE, TextAreaFlags } from "../../core/GUI/TextArea.js";
 import { AutoresizeFlags, ViewFlags } from "../../core/GUI/View.js";
 import { WindowFlags, WindowPosition } from "../../core/GUI/Window.js";
-import { buttonSetPicture, getPlayerPortrait } from "../../plugins/GUIScript/GUIScript.js";
+import {
+	buttonSetPicture,
+	getPlayerPortrait,
+	viewSetBackground,
+} from "../../plugins/GUIScript/GUIScript.js";
 import { createTextArea } from "../GUIClasses.js";
 import { setupMenuWindowControls } from "../MenuWindow.js";
 import { GS } from "../MessageWindow.js";
@@ -228,7 +232,7 @@ export function updateControlStatus() {
 			svc.gs ?? svc,
 		);
 		overlayTA?.setColor(COLOR_WHITISH, COLOR_TYPE.NORMAL);
-		overlayTA?.setBackground?.("msgta"); // :95
+		if (overlayTA) viewSetBackground(overlayTA, "msgta", svc.gs ?? svc); // :95
 		viewAddAlias(overlayTA, "MsgSys", 1, false); // :96
 		overlayTA?.setText(""); // :97 SetText(None) clears
 		msgTA.setVisible(false); // :98
@@ -248,10 +252,18 @@ export function updateControlStatus() {
 	const largeFrame = largeMTA.frame; // :110
 
 	// :113–122 — take both areas out and put each into the other window, under the *other's*
-	// id (`AddSubview(view, None, otherID)`, GUIScript.cpp:1009–1085). The ref is replaced, not
-	// doubled, so the alias below cannot collide with the id the view is leaving behind.
-	smallMW.removeSubview(smallMTA);
-	largeMW.removeSubview(largeMTA);
+	// id (`AddSubview(view, None, otherID)`, GUIScript.cpp:1009–1085). Both give up their control
+	// names first (RemoveView's RemoveScriptingRef, :1952–1953), because each takes the other's: a
+	// name still taken is refused and its slot dropped, and the next swap then replaced "MsgSys", so
+	// the second dialogue had no text area (MSGSWAP-1).
+	for (const [win, area] of [
+		[smallMW, smallMTA],
+		[largeMW, largeMTA],
+	]) {
+		const ref = area.firstScriptingRef?.() ?? null;
+		if (ref) area.removeScriptingRef(ref);
+		win.removeSubview(area);
+	}
 
 	largeMW.addSubview(smallMTA);
 	registerScriptableControl(smallMTA, largeID, smallMTA.firstScriptingRef?.() ?? null);

@@ -151,7 +151,7 @@ export const ISCLASS_NAMES = Object.freeze([
  * right class slots there. Upstream mutates the global array; the port builds the
  * swapped copy where it is used, which is only inside initActorTables (r1812).
  */
-function classNamesFor(iwd2class) {
+export function classNamesFor(iwd2class) {
 	if (!iwd2class) return ISCLASS_NAMES;
 	const names = [...ISCLASS_NAMES];
 	names[ISCLASS.MAGE] = "WIZARD";
@@ -394,7 +394,7 @@ export function applyAbilityRoll(actor, gameData, state) {
  * clskills row for the class clab/name, then by kitlist.CLASS for each kit's usability bits,
  * kit clab and kit name. Kept as a plain object keyed by the integer (ascending iteration).
  */
-export function buildClass2Kits(gameData) {
+export function buildClass2Kits(gameData, iwd2class = false) {
 	const class2kits = {};
 	const entry = (key) =>
 		(class2kits[key] ??= {
@@ -413,6 +413,7 @@ export function buildClass2Kits(gameData) {
 		entry(i).clab = field;
 		entry(i).className = rowname;
 	}
+	if (iwd2class) return addIWD2Kits(gameData, entry, class2kits);
 	// slurp up kitlist.2da; only iwd2 has both class and kit info in the same table
 	const kitlist = gameData.loadTable("kitlist", true);
 	if (!kitlist) {
@@ -430,6 +431,38 @@ export function buildClass2Kits(gameData) {
 		e.ids.push(kitUsability);
 		e.clabs.push(kitlist.queryField(rowName, "ABILITIES"));
 		e.kitNames.push(kitlist.queryField(rowName, "ROWNAME"));
+	}
+	return class2kits;
+}
+
+/**
+ * The rows of IWD2's classes.2da (Actor.cpp:1911–1929): the classes first, with 0 in the column CLASS, then the kits, each
+ * with the number of its class there and its own bit, in hex, in CLASSID.
+ */
+function* iwd2ClassRows(classes) {
+	for (let i = 0; i < classes.getRowCount(); i++) {
+		const name = classes.getRowName(i);
+		const parent = classes.queryFieldUnsigned(name, "CLASS");
+		const kitID = Number.parseInt(classes.queryField(name, "CLASSID"), 16) >>> 0;
+		const classID = parent ? kitID : classes.queryFieldUnsigned(name, "CLASSID");
+		yield { i, name, parent, classID, clab: classes.queryField(name, "CLAB") };
+	}
+}
+
+/** The abilities of IWD2's classes and its kits, both from classes.2da (Actor.cpp:1911–1929; IWD2CLASS-1). */
+function addIWD2Kits(gameData, entry, class2kits) {
+	const classes = gameData.loadTable("classes", true);
+	if (!classes) return class2kits; // initActorTables names the missing table
+	for (const { i, name, parent, classID, clab } of iwd2ClassRows(classes)) {
+		if (!parent) {
+			entry(classID).clab = clab;
+			continue;
+		}
+		const kits = entry(parent);
+		kits.indices.push(i);
+		kits.ids.push(classID);
+		kits.clabs.push(clab);
+		kits.kitNames.push(name);
 	}
 	return class2kits;
 }
@@ -485,7 +518,8 @@ export function getClabForKitRow(class2kits, row) {
  */
 export function initActorTables(gameData) {
 	// Actor.cpp:1664–1668 — the iwd2 class-name swap; `isClassFromName` reads it below.
-	const classNames = classNamesFor(gameData.hasFeature?.(GFFlags.LEVELSLOT_PER_CLASS));
+	const iwd2class = Boolean(gameData.svc().hasFeature(GFFlags.LEVELSLOT_PER_CLASS));
+	const classNames = classNamesFor(iwd2class);
 	const resolveClass = (name) => isClassFromName(name, classNames);
 	const classes = gameData.loadTable("classes", true);
 	if (!classes) {
@@ -507,22 +541,42 @@ export function initActorTables(gameData) {
 	const className2ID = {};
 	const id2ClassName = {};
 	const numWeaponSlots = {};
-	const class2kits = buildClass2Kits(gameData);
-	if (!classes || !clasText) {
-		return {
-			classcount,
-			levelStats,
-			multiclassIDs,
-			dualSwap,
-			maxLevelForHpRoll,
-			classesiwd2,
-			xpCap,
-			className2ID,
-			id2ClassName,
-			numWeaponSlots,
-			class2kits,
-		};
+	const class2kits = buildClass2Kits(gameData, iwd2class);
+	const tables = {
+		classcount,
+		levelStats,
+		multiclassIDs,
+		dualSwap,
+		maxLevelForHpRoll,
+		classesiwd2,
+		xpCap,
+		className2ID,
+		id2ClassName,
+		numWeaponSlots,
+		class2kits,
+	};
+	if (classes && iwd2class) {
+		// Actor.cpp:1905–1937 — "we need to set up much less here due to a saner class/level system in 3ed". The attack
+		// tables of the same rows are read in boot.js. IWD2 has no clastext.2da: the numbers are in classes.2da itself.
+		for (const { i, name, parent, classID } of iwd2ClassRows(classes)) {
+			if (parent) continue;
+			if (i >= classcount) {
+				Log(
+					LogLevel.FATAL,
+					"Actor",
+					"New classes should precede any kits in classes.2da: {}",
+					name,
+				);
+				continue;
+			}
+			// the number of the class with this internal index, which is another class than this row's
+			classesiwd2[i] = classes.queryFieldUnsigned(classNames[i], "CLASSID");
+			xpCap[resolveClass(name)] = xpcap?.queryFieldSigned(name, "VALUE") ?? 0;
+			id2ClassName[classID] = name;
+		}
+		return tables;
 	}
+	if (!classes || !clasText) return tables;
 	for (let i = 0; i < classcount; i++) {
 		const classname = classes.getRowName(i);
 		let tmpindex = clasText.queryFieldUnsigned(classname, "CLASSID");
@@ -580,7 +634,7 @@ export function initActorTables(gameData) {
 		}
 	}
 	// Actor.cpp:2096–2110 — classes in numwslot.2da are keyed by active class ID.
-	if (!gameData.svc().hasFeature(GFFlags.LEVELSLOT_PER_CLASS)) {
+	if (!iwd2class) {
 		const slots = gameData.loadTable("numwslot", true);
 		for (let i = 0, count = slots?.getRowCount() ?? 0; i < count; i++) {
 			const name = slots.getRowName(i);
@@ -590,19 +644,7 @@ export function initActorTables(gameData) {
 			);
 		}
 	}
-	return {
-		classcount,
-		levelStats,
-		multiclassIDs,
-		dualSwap,
-		maxLevelForHpRoll,
-		classesiwd2,
-		xpCap,
-		className2ID,
-		id2ClassName,
-		numWeaponSlots,
-		class2kits,
-	};
+	return tables;
 }
 
 /** GetNextLevelExp (LUCommon.py:15–25) — xplevel.2da[class][level]; 0 when past the table. */

@@ -168,9 +168,9 @@ characters is not printed.
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully, and **two** font paths answer it:
   `TTFFontManager` + the platform face driver first, then `BAMFontManager`
-  (`boot.js:2757` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  (`boot.js:2784` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
   without `loadFontFace` (every headless one) resolves null for the TTF attempt
-  and lands on BAM (`boot.js:2725`), which is why the EE CHU names are all BAM
+  and lands on BAM (`boot.js:2752`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
   TTF; `Interface.js:3514–3520`) is pinned by
@@ -370,3 +370,14 @@ takes a quarter of the font's height (`TTFFont.cpp:187`), which ran words togeth
 The Enhanced Editions have states up to 206, and `statdesc.2da` names a picture for 188 and above in its
 column BAM_FILE. Those states get characters of their own (`stateGlyph`), and the font loader fills them from
 the pictures. State 193 has no text, and its picture BDMAREK is not shipped.
+
+## Outline letters for picture fonts
+
+IWD2 uses the BAM advances and line heights for layout (Font.cpp:539–665). As a presentation extension, the WebGL
+driver offers a second atlas at twice the density. The [host mappings](../../../host/src/outline-letters.js) select
+outline faces for eight fonts. The [atlas builder](../../../formats/src/core/GUI/TextSystem/OutlineLetters.js) fits
+each replacement to the original ink, retaining bitmap glyphs without a replacement. The sharp text switch selects
+which atlas to draw. The [filter](../../../screen-filters/docs/how-it-works.md) carries this detail to the display.
+
+The [IWD2 CHU review](../../../../docs/engine/archive/audits/audit-iwd2-display-2026-12-27.md) measures labels before
+wrapping. The [profile](../runtime/per-game-corrections.md) replaces the button art used as a font for Pick Script.

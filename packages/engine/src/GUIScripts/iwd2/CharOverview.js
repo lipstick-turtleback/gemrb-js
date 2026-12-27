@@ -229,8 +229,8 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 
 	const skillColumn = (tableGetValue(tables?.RaceData, raceName, "SKILL_COLUMN", GTV.INT) ?? 0) + 1; // :201
 	for (let i = 0; i < skills.getRowCount(); i++) {
-		const skill = tableGetValue(skills, i, 0, GTV.STAT); // :203
-		const ability = tableGetValue(skills, i, 1, GTV.STAT); // :204
+		const skill = tableGetValue(skills, i, 0, GTV.STAT, null, svc); // :203
+		const ability = tableGetValue(skills, i, 1, GTV.STAT, null, svc); // :204
 		const ranks = svc.GetPlayerStat?.(myChar, Number(skill), 1) ?? 0;
 		let value = ranks;
 		value += Math.trunc((svc.GetPlayerStat?.(myChar, Number(ability)) ?? 0) / 2) - 5;

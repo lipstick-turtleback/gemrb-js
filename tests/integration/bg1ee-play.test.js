@@ -37,13 +37,22 @@ async function boot(t) {
 	return { eng, frames };
 }
 
+/** The same numbers in every run. A hero of true chance has too little Constitution for these checks in one run of four. */
+function dice(seed) {
+	let state = seed;
+	return () => {
+		state = (Math.imul(state, 48271) >>> 0) % 0x7fffffff;
+		return state / 0x7fffffff;
+	};
+}
+
 test("BG1:EE: a new hero holds the starting weapon (BGEE-EQUIP-1)", { skip }, async (t) => {
 	const { eng, frames } = await boot(t);
 	const svc = eng.guiScriptSvc();
 	svc.setVar("oldgame", 1);
 	svc.setVar("PlayMode", 0);
 	await eng.loadCampaignTemplate("BALDUR");
-	const { pc } = await createRandomHero(eng, { seed: 7 });
+	const { pc } = await createRandomHero(eng, { rand: dice(7) });
 	const holdsStaff = (when) => {
 		const { item, slot } = pc.inventory.getUsedWeapon(false);
 		assert.equal(item?.ItemResRef.toUpperCase(), "STAF01", when);
@@ -62,7 +71,7 @@ test("BG1:EE: the first level always gives the full die (FIRSTHP-1)", { skip }, 
 	svc.setVar("oldgame", 1);
 	svc.setVar("PlayMode", 0);
 	await eng.loadCampaignTemplate("BALDUR");
-	const { pc } = await createRandomHero(eng, { seed: 7 });
+	const { pc } = await createRandomHero(eng, { rand: dice(7) });
 	svc.setVar("Difficulty Level", 3);
 	svc.setVar("Maximum HP", 0);
 	const gains = new Set();

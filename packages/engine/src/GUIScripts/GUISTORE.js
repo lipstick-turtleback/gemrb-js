@@ -55,6 +55,7 @@ import { asksToConfirm, getPlayerName } from "./GUICommon.js";
 import {
 	closeTopWindow,
 	createTopWinLoader,
+	iwd2PagesAtTop,
 	openWindowOnce,
 	setSelectionChangeHandler,
 } from "./GUICommonWindows.js";
@@ -1242,7 +1243,8 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 }
 
 /** GUISTORE.py:97–102 — StoreWindowPlacement: centered by default; top-aligned when the screen
- * is short (<600) or, on IWD2, below 934 px, so that the window below still fits.
+ * is short (<600) or, on IWD2, too low for the windows below. Upstream says 934 there, with 600 in
+ * its formula where the page's 433 belongs; 767 is enough (IWD2CENTRE-1).
  *
  * Port deviation (rule 25, STORE-FIT-1): the EE packs have the same need and upstream misses it.
  * Their page is 598 px high with a 112 px bar under it, so centering the page alone pushes the bar
@@ -1251,7 +1253,7 @@ export function bindStoreShoppingWindow(win, footer, svc) {
 export function storeWindowPlacement(svc) {
 	const h = svc?.getSystemVariable?.(SV_HEIGHT) ?? 0;
 	const eeBar = corrects(svc, "STORE-FIT-1");
-	if (h < 600 || (svc?.isIWD2 && h < 934) || (eeBar && h < 822)) {
+	if (h < 600 || (svc?.isIWD2 && iwd2PagesAtTop(svc)) || (eeBar && h < 822)) {
 		return WindowPosition.Hmid | WindowPosition.Top;
 	}
 	return WindowPosition.Hmid | WindowPosition.Vmid;

@@ -105,6 +105,7 @@ function windowHarness({ controls = [], width = 640, height = 480 } = {}) {
 	const handlers = new Map();
 	const disabled = [];
 	const frameSizes = [];
+	const placed = [];
 	const window = {
 		getControl: (id) => map.get(id) ?? null,
 		addControl(id) {
@@ -119,6 +120,7 @@ function windowHarness({ controls = [], width = 640, height = 480 } = {}) {
 		setFrameSize(size) {
 			frameSizes.push(size);
 		},
+		setPosition: (position) => placed.push([position, frameSizes.length]),
 		setEventHandler: (action, fn) => handlers.set(action, fn),
 		setDisabled: (value) => disabled.push(value),
 		assignScriptingRef(controlId, group) {
@@ -126,7 +128,7 @@ function windowHarness({ controls = [], width = 640, height = 480 } = {}) {
 			return { getObject: () => window, removeScriptingRef() {} };
 		},
 	};
-	return { window, map, removed, aliases, handlers, disabled, frameSizes };
+	return { window, map, removed, aliases, handlers, disabled, frameSizes, placed };
 }
 
 /** The 2DA stand-in: `tableGetValue` asks by column *name*, so answer by resolved index. */
@@ -334,6 +336,7 @@ test("InitInventoryWindow removes the pack's info label and shrinks the window b
 	assert.deepEqual(h.removed, [label], ":98 Window.RemoveSubview(Label, True)");
 	assert.equal(h.frameSizes[0].w, 640, ":101–104 SetSize(width, height - 167)");
 	assert.equal(h.frameSizes[0].h, 480 - 167);
+	assert.deepEqual(h.placed, [[0x0c | 0x01, 1]], "placed again once it is smaller (IWD2CENTRE-1)");
 });
 
 test("InitInventoryWindow binds the four INVBUT3 quick-weapon radios", () => {

@@ -2,6 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { MoviePlayer } from "@gemrb-js/engine";
+import { playMVE } from "./mve-movie.js";
 
 /**
  * The browser's movie codec, shaped as the ported `MoviePlayer`.
@@ -54,16 +55,58 @@ class BrowserMoviePlayer extends MoviePlayer {
 	}
 }
 
+const COVER =
+	"position:absolute;inset:0;width:100%;height:100%;background:#000;z-index:10;outline:none";
+
+/**
+ * MoviePlayerControls (MoviePlayer.cpp:128–141, MoviePlayer.h:116–120): 's' toggles the subtitles, any other key or a press on
+ * the picture stops the movie.
+ */
+function bindControls(doc, picture, player, listen) {
+	const control = (event) => {
+		event.preventDefault();
+		event.stopPropagation();
+		if (event.type === "keydown" && event.key === "s") {
+			player.enableSubtitles(!player.subtitlesEnabled());
+			return;
+		}
+		player.stop();
+	};
+	doc.addEventListener("keydown", control, { ...listen, capture: true });
+	picture.addEventListener("pointerdown", control, listen);
+}
+
+/** The older games keep MVE films, which no browser knows: the engine's own player decodes them onto a canvas of ours. */
+async function showMVE(canvas, ref, bytes, { own, signal, player }) {
+	const doc = canvas.ownerDocument;
+	const picture = doc.createElement("canvas");
+	const events = new AbortController();
+	picture.style.cssText = `${COVER};object-fit:contain`;
+	picture.tabIndex = 0;
+	bindControls(doc, picture, player, { signal: events.signal });
+	try {
+		canvas.parentElement.append(picture);
+		picture.focus();
+		const played = await playMVE(picture, ref, bytes, AbortSignal.any([own, signal]));
+		return signal.aborted ? false : played;
+	} finally {
+		events.abort();
+		picture.remove();
+	}
+}
+
 /**
  * Interface.cpp:2140,2228 — browser playback of the EE's WebM movies. The movie is looked up in
  * upstream's order: the localized folder, the game's `movies` folder (Interface.cpp:254–258), then
  * the BIF archives through the engine's ResourceManager (PST:EE keeps all of its movies there).
+ * A game with none of these has an MVE of that name (MVEMOVIE-1).
  * A loose file is streamed by the browser; an archived one is read whole.
  * @param {any} canvas
  * @param {any} filesystem the host's game filesystem
  * @param {AbortSignal} signal host shutdown
  * @param {() => number} getVolume `Volume Movie`, 0–100
- * @param {{ languagePath?: () => string, readArchived?: (ref: string) => Uint8Array|null }} [sources]
+ * @param {{ languagePath?: () => string, readArchived?: (ref: string) => Uint8Array|null,
+ *   readMVE?: (ref: string) => Uint8Array|null }} [sources]
  */
 export function createWebMovieFactory(canvas, filesystem, signal, getVolume, sources = {}) {
 	return (ref) => {
@@ -77,6 +120,8 @@ export function createWebMovieFactory(canvas, filesystem, signal, getVolume, sou
 			const has = (candidate) => filesystem.existsSync?.(candidate) ?? candidate === name;
 			const path = localized && has(localized) ? localized : name;
 			const archived = has(path) ? null : (sources.readArchived?.(ref) ?? null);
+			const mve = archived || has(path) ? null : (sources.readMVE?.(ref) ?? null);
+			if (mve) return showMVE(canvas, ref, mve, { own, signal, player });
 			let url = archived ? null : filesystem.mediaUrl?.(path);
 			let objectURL = false;
 			if (archived) {
@@ -109,24 +154,11 @@ export function createWebMovieFactory(canvas, filesystem, signal, getVolume, sou
 					if (!parent) {
 						throw new Error(`No display for movie ${ref}`);
 					}
-					video.style.cssText =
-						"position:absolute;inset:0;width:100%;height:100%;background:#000;z-index:10;outline:none";
+					video.style.cssText = COVER;
 					video.volume = Math.min(1, Math.max(0, getVolume() / 100));
 					video.playsInline = true;
 					video.tabIndex = 0;
-					// MoviePlayerControls (MoviePlayer.cpp:128–141, MoviePlayer.h:116–120): 's'
-					// toggles the subtitles, any other key or a press on the picture stops the movie.
-					const control = (event) => {
-						event.preventDefault();
-						event.stopPropagation();
-						if (event.type === "keydown" && event.key === "s") {
-							player.enableSubtitles(!player.subtitlesEnabled());
-							return;
-						}
-						player.stop();
-					};
-					doc.addEventListener("keydown", control, { ...listen, capture: true });
-					video.addEventListener("pointerdown", control, listen);
+					bindControls(doc, video, player, listen);
 					// Stop (MoviePlayer.cpp:96–101) and a host shutdown both end playback; a
 					// stopped movie still counts as played (PlayMovie's loop just ends, :2244).
 					own.addEventListener("abort", () => resolve(player.stopped), listen);

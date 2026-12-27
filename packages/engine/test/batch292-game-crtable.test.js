@@ -15,8 +15,7 @@ const gameWith = (table) => new Game({ loadTable: (name) => (name === "moncrate"
 
 test("LoadCRTable: fills MAX_LEVEL × MAX_CRLEVEL, clamping row/col (Game.cpp:1534–1551)", () => {
 	const g = gameWith(moncrate);
-	assert.equal(g.crtable, null);
-	g.loadCRTable();
+	assert.ok(g.crtable, "the constructor reads it (Game.cpp:118; CRTABLE-2)");
 	assert.equal(g.crtable.length, MAX_LEVEL);
 	assert.equal(g.crtable[0].length, MAX_CRLEVEL);
 	assert.equal(g.crtable[0][0], 10);

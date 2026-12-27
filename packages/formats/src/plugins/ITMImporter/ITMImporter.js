@@ -556,18 +556,11 @@ export function parseItm({ bytes, name = "itm" }) {
 	// usage=-1, Inventory.cpp:173–200 + Item.cpp:45–108). GemRB seeks to
 	// `FeatureBlockOffset + 48 * EquippingFeatureOffset` and reads
 	// `EquippingFeatureCount` consecutive 48-byte feature records
-	// (ITMImporter.cpp:245–252, "48 is the size of the feature block" :245).
-	// Deviation: V2.0 (IWD2) items store differently-sized records here;
-	// nothing on the supported discs has equipping features in such an item
-	// and the reader is not ported, so a V2 with equippingCount>0 throws.
+	// (ITMImporter.cpp:245–252, "48 is the size of the feature block" :245). The size is
+	// the same in every version; V2.0 (IWD2) only has 16 more bytes of header, which hold
+	// nothing (:190–193), before the blocks that the offsets point to (IWD2ITEM-1).
 	itm.equippingEffects = [];
 	if (itm.equippingCount > 0) {
-		if (version !== ITM_V1 && version !== ITM_V1_1) {
-			throw new UnsupportedFormatError(
-				"equipping feature blocks are only parsed for ITM V1 (V2.0 stores differently-sized records; no supported disc uses them)",
-				{ file: name },
-			);
-		}
 		const base = itm.featuresOffset + EFFECT_V1_SIZE * itm.equippingOffset;
 		if (base + EFFECT_V1_SIZE * itm.equippingCount > bytes.length) {
 			throw new BinaryFormatError("equipping feature block runs past the end of the file", {

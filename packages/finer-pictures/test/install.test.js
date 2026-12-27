@@ -31,8 +31,6 @@ class WindowManager {
 }
 
 test("the counters on the page get the numbers of the worker too", async (t) => {
-	const reticle = GameControl.prototype.drawTargetReticle;
-	t.after(() => Object.assign(GameControl.prototype, { drawTargetReticle: reticle }));
 	const { stats, stop } = installFinerPictures(driver(), {
 		detail: { art: true },
 		edges: { outline: true, circles: true },
@@ -48,9 +46,19 @@ test("the counters on the page get the numbers of the worker too", async (t) => 
 	assert.match(lines, /^Outlines/m);
 });
 
-test("after `stop` the engine draws creatures by itself again", () => {
+test("after `stop` the next game inherits no picture hooks", () => {
 	const { drawActorSprite, drawCircle } = Actor.prototype;
-	const { stop } = installFinerPictures(driver(), {
+	const video = driver();
+	const hooks = [
+		[Button.prototype, "setPicture"],
+		[Button.prototype, "stackPicture"],
+		[WindowManager.prototype, "drawCursor"],
+		[GameControl.prototype, "drawTargetReticle"],
+		[video, "spriteFit"],
+		[video, "swapBuffers"],
+		[video, "blitSprite"],
+	].map(([owner, key]) => [owner, key, owner[key]]);
+	const { stop } = installFinerPictures(video, {
 		detail: { art: false },
 		edges: { outline: true, circles: false },
 		Button,
@@ -58,7 +66,9 @@ test("after `stop` the engine draws creatures by itself again", () => {
 		redraw() {},
 	});
 	assert.notEqual(Actor.prototype.drawActorSprite, drawActorSprite);
+	for (const [owner, key, original] of hooks) assert.notEqual(owner[key], original, key);
 	stop();
+	for (const [owner, key, original] of hooks) assert.equal(owner[key], original, key);
 	assert.equal(Actor.prototype.drawActorSprite, drawActorSprite);
 	assert.equal(Actor.prototype.drawCircle, drawCircle);
 });

@@ -8,7 +8,12 @@ import { ResourceBytes } from "./core/Resources/resource-bytes.js";
 import { EXT_BY_TYPE, extToType } from "./core/Resources/resource-types.js";
 import { setPlatformFilesystem } from "./core/System/VFS.js";
 import { CachedDirectoryImporter } from "./plugins/DirectoryImporter/DirectoryImporter.js";
-import { KEYImporter, splitLocator } from "./plugins/KEYImporter/KEYImporter.js";
+import {
+	defaultCDFolders,
+	KEYImporter,
+	MAX_CD,
+	splitLocator,
+} from "./plugins/KEYImporter/KEYImporter.js";
 import { setPvrzPageSource } from "./plugins/PVRZImporter/PVRZImporter.js";
 import { setZLibCodec } from "./plugins/ZLibManager/ZLibManager.js";
 
@@ -91,7 +96,11 @@ export function openGame(filesystem, options = {}) {
 	for (const folder of folders)
 		if (filesystem.isDirectorySync(folder))
 			manager.addSource(folder, folder, () => new CachedDirectoryImporter());
-	const config = { GamePath: "", GameDataPath: "data", CD: [] };
+	const config = {
+		GamePath: "",
+		GameDataPath: "data",
+		CD: Array.from({ length: MAX_CD }, (_, i) => defaultCDFolders("", "data", i)),
+	};
 	const archives = () =>
 		new KEYImporter(config, (level, text, owner) => log(level, owner ?? "KEYImporter", text));
 	if (!manager.addSource("chitin.key", "chitin.key", archives))

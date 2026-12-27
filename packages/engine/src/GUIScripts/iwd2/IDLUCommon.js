@@ -150,7 +150,7 @@ export function setSpellFocus(svc, pc) {
 		// :169 GetValue(Row, "STAT", GTV_STAT) — the cell is a stat *name* (FEAT_ENCHANTMENT, …) and
 		// GTV_STAT translates it. CHU-42: the raw cell went through Number() and became NaN, so no
 		// spell focus ever applied.
-		const stat = tableGetValue(table, row, "STAT", GTV.STAT);
+		const stat = tableGetValue(table, row, "STAT", GTV.STAT, null, svc);
 		if (!stat) continue;
 		const column = svc.GetPlayerStat?.(pc, stat) ?? 0; // :172
 		if (!column) continue;

@@ -13,7 +13,7 @@ import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Lo
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { ColorRed } from "@gemrb-js/formats/core/RGBAColor.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
-import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
+import { getScriptingView, registerScriptableControl } from "../src/core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextArea, TextAreaFlags } from "../src/core/GUI/TextArea.js";
 import { ViewFlags } from "../src/core/GUI/View.js";
 import { Window, WindowFlags, WindowPosition } from "../src/core/GUI/Window.js";
@@ -241,6 +241,33 @@ test("UpdateControlStatus (:67–84, :113–122): a dialogue swaps the two text 
 		":138 → Scrollable_Scroll → TextArea::ScrollTo(Point) (CHU-26)",
 	);
 	assert.deepEqual([scrolled.x, scrolled.y], [0, -9999], ":138 ScrollTo(0, -9999)");
+});
+
+test("every dialogue finds the text area, not only the first (GUIScript.cpp:1952–1953; MSGSWAP-1)", () => {
+	const svc = makeSvc();
+	// a real window gives its controls their names as it loads (GUIScriptInterface.cpp RegisterScriptableControl)
+	const load = svc.loadWindow;
+	svc.loadWindow = (...args) => {
+		const win = load(...args);
+		for (const area of [...win.controls].filter((view) => view instanceof TextArea))
+			registerScriptableControl(area, area.controlId);
+		return win;
+	};
+	Iwd2.onLoad(svc);
+	svc.getView = (group, id = 0) => getScriptingView(group, id);
+	svc.gameGetFirstSelectedPC = () => null;
+	const areaIn = (win) => [...win.controls].find((view) => view instanceof TextArea);
+	const [small, large] = [svc.views.get("GUIW:0"), svc.views.get("GUIW:7")];
+	for (let talk = 1; talk <= 3; talk++) {
+		svc.game.controlStatus = GS.DIALOG | GS.LARGEDIALOG;
+		Iwd2.updateControlStatus();
+		const shown = getScriptingView("MsgSys", 0);
+		assert.ok(shown, `dialogue ${talk}: MsgSys is there`);
+		assert.equal(shown, areaIn(large), `dialogue ${talk}: and in the large window`);
+		svc.game.controlStatus = GS.SMALLDIALOG;
+		Iwd2.updateControlStatus();
+		assert.equal(getScriptingView("MsgSys", 0), areaIn(small), `after dialogue ${talk}`);
+	}
 });
 
 test("UpdateControlStatus (:86–99): an inventory sheet gets its own MsgSys overlay", () => {

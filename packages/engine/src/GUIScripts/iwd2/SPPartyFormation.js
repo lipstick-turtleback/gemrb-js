@@ -13,8 +13,13 @@ import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { ButtonFlags, ButtonState } from "../../core/GUI/Button.js";
 import { ControlAction } from "../../core/GUI/Control.js";
-import { controlSetVarAssoc } from "../../plugins/GUIScript/GUIScript.js";
+import {
+	buttonSetPicture,
+	controlSetVarAssoc,
+	getPlayerPortrait,
+} from "../../plugins/GUIScript/GUIScript.js";
 import { setSize } from "../GUIClasses.js";
+import { getPlayerName } from "../GUICommon.js";
 import { displayGeneral, displaySkills } from "./GUIREC.js";
 
 /** SPPartyFormation.py:10–12 — the three windows the flow owns. */
@@ -92,14 +97,14 @@ export function onLoad(svc) {
 
 		// :38–49 — the portrait button: a picture when the slot is filled, else a generate link
 		const button = partyFormationWindow.getControl(i - 12);
-		const portrait = call(svc, "getPlayerPortrait", slot, 1);
+		const portrait = getPlayerPortrait(svc.gs ?? svc, slot, 1);
 		if (portrait == null) {
 			// :41 — SetFlags(IE_GUI_BUTTON_NORMAL, OP_SET): NORMAL is the empty flag set
 			button?.setFlags?.(0, BitOp.SET);
 			button?.setAction?.(ControlAction.Click, () => generatePress(svc));
 			if (i === FIRST_SLOT) button?.makeDefault?.();
 		} else {
-			button?.setPicture?.(portrait.ResRef);
+			buttonSetPicture(svc.gs ?? svc, button, portrait.ResRef);
 			button?.setFlags?.(ButtonFlags.PICTURE, BitOp.OR);
 			portraits++;
 			button?.setAction?.(ControlAction.Click, () => reviewPress(svc));
@@ -113,7 +118,7 @@ export function onLoad(svc) {
 			nameButton?.setText?.(svc.getString(10264));
 			nameButton?.setAction?.(ControlAction.Click, () => generatePress(svc));
 		} else {
-			nameButton?.setText?.(String(call(svc, "getPlayerName", slot, 0) ?? ""));
+			nameButton?.setText?.(getPlayerName(svc.game?.findPC?.(slot), 0) ?? "");
 			nameButton?.setAction?.(ControlAction.Click, () => reviewPress(svc));
 		}
 	}

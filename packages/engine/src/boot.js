@@ -95,14 +95,15 @@ import { Calendar } from "./core/Calendar.js";
 import { campaignNames, readCampaign } from "./core/Campaign.js";
 import { AvatarStruct, CharAnimations } from "./core/CharAnimations.js";
 import {
+	classNamesFor,
 	correctPaladinTurning,
 	finishChargen,
 	getClabForKitRow,
 	getClassProgress,
 	getIWD2KitIndex,
 	ISCLASS,
-	ISCLASS_NAMES,
 	initActorTables,
+	isClassFromName,
 	loadClassSkills,
 	STAT_CON_HP_NORMAL,
 	STAT_CON_HP_WARRIOR,
@@ -1012,6 +1013,16 @@ export function resolveGuiScriptModule(gameType, moduleName, overlay = GAME_SCRI
 }
 
 /**
+ * Whether the game has a script of its own under this name, in place of the shared one.
+ * @param {string} gameType
+ * @param {string} moduleName
+ * @returns {boolean}
+ */
+export function hasOwnGuiScript(gameType, moduleName) {
+	return resolveGuiScriptModule(gameType, moduleName) !== GUI_SCRIPT_MODULES[moduleName];
+}
+
+/**
  * The SoundMgr resource extensions music is looked up under, in plugin registration
  * order: ACMReader registers acm + wav (ACMReader.cpp:130–131), OGGReader ogg
  * (OGGReader.cpp:163). MUSImporter::PlayMusic asks the ResourceManager for a SoundMgr
@@ -1190,6 +1201,7 @@ export function loadScriptSymbolTable(name, gameTable, sharedTables, parseIds, a
 	return gameTable;
 }
 
+import { addOutlineLetters } from "@gemrb-js/formats/core/GUI/TextSystem/OutlineLetters.js";
 import { PluginMgr } from "@gemrb-js/formats/core/PluginMgr.js";
 import { GA, IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
@@ -2721,7 +2733,19 @@ export async function loadGameFonts({
 	logger = mainLogger,
 	extraFonts = [],
 	faceSizes = {},
+	outlines = false,
+	western = false,
 }) {
+	// Port addition (owner request, 2026-12-28; OUTLINELETTERS-1): a game with nothing but picture fonts
+	// gets smooth letters in the same places, where the host has a font like it.
+	const withOutlines = (font, fontName) => {
+		const outline = outlines && font ? video?.loadOutlineFont?.(fontName) : null;
+		if (outline) {
+			const count = addOutlineLetters(font, outline, { western });
+			logger.debug("FONT", "{}: {} letters with an outline", fontName, count);
+		}
+		return font;
+	};
 	// ResourceManager.cpp:194–213 tries the preferred type first, then the other
 	// registered font type. Hosts without a face raster driver use BAM fallback.
 	async function resolveTtf(fontName, pxSize) {
@@ -2755,7 +2779,7 @@ export async function loadGameFonts({
 	await loadFonts({
 		loadTable,
 		resolveFont: async (fontName, { background, preferredType, pxSize: tableSize }) => {
-			const bam = () => loadBam(fontName, background);
+			const bam = () => withOutlines(loadBam(fontName, background), fontName);
 			const pxSize = faceSizes[fontName.toUpperCase()] ?? tableSize;
 			if (preferredType === SClassID.IE_BAM_CLASS_ID) return bam() ?? resolveTtf(fontName, pxSize);
 			return (await resolveTtf(fontName, pxSize)) ?? bam();
@@ -4515,6 +4539,8 @@ export async function bootEngine({
 		logger,
 		extraFonts: isAnyEE({ gameType }) ? MESSAGE_LOG_FONTS : [],
 		faceSizes: isBG2EE({ gameType }) || isBGEE({ gameType }) ? EE_FACE_SIZES : {},
+		outlines: isIWD2({ gameType }),
+		western: /1252|8859-1$/.test(getTLKEncoding().encoding),
 	});
 	// GameData::PreloadColors + the DisplayMessage colour lookup (DisplayMessage.cpp:131,
 	// 248–251): outline and GUI colours come from colors.2da.
@@ -4771,7 +4797,7 @@ export async function bootEngine({
 		if (classesTab) {
 			for (let i = 0; i < classesTab.getRowCount(); i++) {
 				const classname = classesTab.getRowName(i);
-				const classis = ISCLASS_NAMES.indexOf(classname); // Actor.cpp:1561–1568
+				const classis = isClassFromName(classname, classNamesFor(true)); // Actor.cpp:1561–1568, :1662–1665
 				const tohit = classesTab.queryField(classname, "TOHIT");
 				if (classis < 0 || !tohit || isStar(tohit)) continue;
 				babClassMap[classis] = tohit;
@@ -4833,7 +4859,19 @@ export async function bootEngine({
 	actorServices.numWeaponSlots = classTables.numWeaponSlots;
 	// ReadModalStates (Actor.cpp:1634–1652) and lvlmodwm.2da (:2134–2148)
 	// qslots.2da/qslot2.2da action bar rows (Actor.cpp:1837–1864)
-	Object.assign(actorServices, loadActionButtonTables(gameData, classTables.classcount));
+	// InitActorTables runs "only once, when the first actor is loaded" (Actor.cpp:271–276), so after
+	// iwd2/Start.py has set the three default buttons. Read here at once, the class rows kept the
+	// built-in ones, and IWD2's bar had no off-hand button (QSLOTLAZY-1).
+	let buttonRows = null;
+	for (const name of ["guiBTDefaults", "otherGUIButtons"])
+		Object.defineProperty(actorServices, name, {
+			configurable: true,
+			enumerable: true,
+			get: () => {
+				buttonRows ??= loadActionButtonTables(gameData, classTables.classcount);
+				return buttonRows[name];
+			},
+		});
 	actorServices.modalStates = readModalStates(gameData);
 	actorServices.wmLevelMods = loadWMLevelMods(gameData);
 	actorServices.xpCap = classTables.xpCap; // AddExperience's xpcap.2da cap (Actor.cpp:1894–1936)
@@ -5550,6 +5588,9 @@ export async function bootEngine({
 	const game = new Game({
 		gameData,
 		displaymsg,
+		// core->HasFeedback(FT_MISC): the experience (Game.cpp:1251) and reputation (:1394) messages.
+		// Unsupplied, the default "off" hid both in every game (GAMEFEEDBACK-1).
+		hasFeedback,
 		// PathFinderScheduler::Start(config.PathfinderThreadsCount, config.PathfinderMainThreadMode)
 		// (Interface.cpp:673): the two settings were parsed and never consumed (wave-16
 		// W16-S1-05). No host supplies a worker seam yet, so the count stays a recorded number
@@ -6183,6 +6224,9 @@ export async function bootEngine({
 				quiet: Boolean(flags & 1),
 				forced: Boolean(flags & 2),
 			});
+		// core->GetString for the actions that keep a text: SetToken, DisplayStringHeadNoLog, SaveGame, the
+		// kill tokens (Actions.cpp:3281, 1745, 6205, 7792). Unset, each of them wrote an empty one (RTSTRING-1).
+		script.runtime.getString = (strref, flags) => getString(strref, flags);
 		script.runtime.roll = interfaceRoll; // core->Roll (Interface.cpp:2250–2265, canonical)
 		script.runtime.dictionary = dictionary; // core->GetDictionary() (Zoom Lock, QuitGame…)
 		script.runtime.applySpell = interfaceApplySpell; // core->ApplySpell (Interface.cpp:3648–3660, canonical)
@@ -6626,8 +6670,9 @@ export async function bootEngine({
 			// GemRB.GetItem (GUIScript.cpp:9115–9201) — the scripts get the oracle's **dict**,
 			// never the engine's cached Item (`INV-36`, round 39). The engine-side seams
 			// (`actorServices.getItem`, the store session's pricing `getItem`) keep the live
-			// object: they are C++ callers, not scripts.
-			getItem: (ref) => getItemDict(svc, ref),
+			// object: they are C++ callers, not scripts. The facade has no item types of its own, and
+			// without them every lookup of an existing item threw (GETITEM-1).
+			getItem: (ref) => getItemDict({ gameData, itemTypes }, ref),
 			gameData,
 			getVar: (name) => Number(dictionary.get(name) ?? 0),
 			hasResource: (ref, type, silent) => guiHasResource(gameData, ref, type, silent),
@@ -7747,7 +7792,11 @@ export async function bootEngine({
 	// Actions.cpp:562–572,1152–1158,2004–2012 — MoveViewPoint/Fade/ScreenShake send
 	// their effects to the global timer. The script runtime must share the same timer
 	// the host drives, otherwise those authored camera/fade/shake actions are no-ops.
-	if (script) script.runtime.timer = timer;
+	if (script) {
+		script.runtime.timer = timer;
+		// Scriptable.cpp:541 — while the screen fades, a script does one action in a tick (RTFADE-1).
+		script.runtime.isFading = () => timer.isFading();
+	}
 
 	/**
 	 * Interface.cpp:837 — `timer = GlobalTimer()` on every quit/exit/load/enter:
@@ -8632,7 +8681,12 @@ export async function bootEngine({
 				hasResource: (ref) => scheduler.hasSync(ref, extToType("wmp")),
 				getVar: (name) => dictionary.get(name) ?? null,
 			});
-			quickSavePressed(isTOB, tokenDictionary, requestSaveGame);
+			const tokens = {
+				gameType,
+				SetToken: (name, value) => tokenDictionary.set(name, value),
+				getVar: (name) => dictionary.get(name) ?? null,
+			};
+			quickSavePressed(tokens, isTOB, requestSaveGame);
 			return true;
 		}
 		// CommonWindow.py:8–41 — Hide_Interface / Right_Interface rows.
@@ -8652,8 +8706,7 @@ export async function bootEngine({
 		// The host binds the shared (BG2) pages. A game with its own script of that name runs
 		// that one: `import GUIMA` finds `GUIScripts/pst` first (GUIScript.cpp:13222–13233), so
 		// PST's map button must not open BG2's GUIMAP. The load boundary stays the host's.
-		const ownScript =
-			resolveGuiScriptModule(gameType, moduleName) !== GUI_SCRIPT_MODULES[moduleName];
+		const ownScript = hasOwnGuiScript(gameType, moduleName);
 		if (
 			(!ownScript || moduleName === "GUILOAD") &&
 			guiHooks.runKeymapFunction?.(moduleName, functionName, button) === true

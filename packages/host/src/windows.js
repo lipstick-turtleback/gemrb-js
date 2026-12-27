@@ -37,6 +37,7 @@ import {
 	getDraggedItem,
 	getScriptingView,
 	hasHOW,
+	hasOwnGuiScript,
 	initInventoryWindow,
 	isBG1,
 	isBG2,
@@ -274,6 +275,7 @@ export function prepareHudWindowManager(eng, services = {}) {
 	// ONE service set for both CHU window builders: the host's direct panes below
 	// and the CHUImporter the GUIScript LoadWindow seam uses (r1053).
 	const windowCreateServices = {
+		gameType: eng.gameType,
 		windowManager: manager,
 		getString: (r) => eng.getString(r),
 		getFont,
@@ -511,7 +513,16 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	// The browser's load callback replaces the session at navigation.
 	// GUILOAD derives "ingame" from GetView ("GC") itself (GUILOAD.py:133–137), so the
 	// host no longer supplies a loadReplacesSession boolean.
-	const openLoadList = () => getLoadWindow() ?? openLoadWindow(windowServices);
+	// IWD2 and PST have a GUILOAD of their own: it is run by name, as GUIOPT.py:454–456 does, so the
+	// engine finds that game's script (IWD2LOAD-1). BG2's shared window needs no script change.
+	const openLoadList = () => {
+		const open = getLoadWindow();
+		if (open || !hasOwnGuiScript(eng.gameType, "GUILOAD")) {
+			return open ?? openLoadWindow(windowServices);
+		}
+		windowServices.setNextScript("GUILOAD");
+		return null;
+	};
 	const hasTopWindow = () =>
 		Boolean(getTopWindow() || getSaveWindow() || getLoadWindow() || manager.modalWindow());
 	// GameCheck.py:13–63 probes. The ported scripts read them two ways — the
@@ -693,8 +704,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	// A game's own script has wired its panes already (loadHudWindows); EF_PORTRAIT and EF_ACTION
 	// repaint them (Interface.cpp:728–744).
 	const hudBinding = ownScript ? null : bindMenuWindow(menuWin, hudServices);
+	// The action bar is no part of MessageWindow.OnLoad: UpdateActionsWindow finds its window by alias
+	// in every game, IWD2's own HUD included, and only PST has none (ActionsWindow.py:397–408, IWD2BAR-1).
 	const actionsBinding =
-		actWin && !ownScript
+		actWin && !isPST(gameProbe)
 			? bindActionsWindow(actWin, {
 					...hudServices,
 					getString: (ref) => eng.getString(ref),
