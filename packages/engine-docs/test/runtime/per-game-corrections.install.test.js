@@ -91,6 +91,35 @@ test("each number of a text is that of the same text in the other game (BGEE-TEX
 	for (const ref of bgee.chapters.refs) assert.ok(of1.at(ref), `chapter ${ref}`);
 });
 
+test("the hints of BG1:EE are those of BG2:EE's table, which its own table no longer names (LOADHINT-1)", {
+	skip,
+}, async () => {
+	/** The words alone: one hint has its punctuation changed, another a word less. */
+	const words = (text) => text.toLowerCase().match(/[a-z0-9]+/g) ?? [];
+	const table = (eng) => {
+		const hints = eng.gameData.loadTable("loadhint");
+		return Array.from({ length: hints.getRowCount() }, (_, row) =>
+			words(eng.getString(Number(hints.queryField(row, 0))) ?? ""),
+		);
+	};
+	const alike = (a, b) => a.filter((word) => b.includes(word)).length >= 0.9 * a.length;
+	const there = table(await boot("bg2ee"));
+	const here = await boot("bgee");
+	const own = table(here);
+	for (const ref of bgee.hints) {
+		const hint = words(here.getString(ref) ?? "");
+		assert.ok(hint.length > 5, `${ref} has a text`);
+		assert.ok(
+			there.some((other) => alike(hint, other)),
+			`${ref}: ${hint.join(" ")}`,
+		);
+		assert.ok(
+			!own.some((line) => line.length > 5 && alike(hint, line)),
+			`${ref} is not in the table`,
+		);
+	}
+});
+
 for (const [type, { profile }] of Object.entries(GAMES)) {
 	test(`every moved control of ${type} exists and stays inside its window`, { skip }, async () => {
 		const eng = await boot(type);

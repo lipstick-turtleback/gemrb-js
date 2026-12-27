@@ -31,6 +31,7 @@ import { iwdee } from "./iwdee.js";
  * @property {number} [levelUpShift] how far the list of weapons moves on the level-up page (POINTBAR-1)
  * @property {number} [skillPost] x of the post in the picture of the level-up page, between the names and the buttons of the skills
  * @property {Readonly<{left: number, width: number, row: number}>} [bookStrip] the paper strip of the mage book
+ * @property {readonly number[]} [hints] the hints of the load screen, where the table names other texts (LOADHINT-1)
  * @property {Readonly<{first: number, refs: number[]}>} [chapters] the names of the chapters
  */
 

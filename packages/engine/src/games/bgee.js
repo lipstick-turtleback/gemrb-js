@@ -120,6 +120,12 @@ const texts = Object.freeze({
 	102477: 32296,
 });
 
+/**
+ * LOADHINT-1: the hints that the game has among its interface texts. 24609 is left out: it speaks of the screen sizes
+ * of Baldur's Gate 2.
+ */
+const hints = Object.freeze([24605, 24606, 24607, 24608, 24610, 24611, 24612, 24613, 24614]);
+
 /** Labels whose own number in the window file is still that of BG2 (BGEE-TEXT-1). The game has these texts elsewhere. */
 const captions = {
 	GUICG: { "22:-1": 24406 }, // Class Kit
@@ -352,6 +358,7 @@ export const bgee = Object.freeze({
 		"SCROLLTEXT-1",
 	]),
 	texts,
+	hints,
 	captions,
 	textMargins,
 	sliderEnds: EE_SLIDER_ENDS,

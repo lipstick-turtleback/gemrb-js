@@ -2,14 +2,6 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](../../packages/engine-docs/mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
-## 2026-12-27T23:30Z · BG1:EE — lines of speech where the load hint should be
-
-Found while the gallery's pictures were taken · [decisions](decisions.md) 2026-12-27
-
-| id         | sev | port location                                                | oracle cite                       | finding                                                                                                                                                                                                                                                                                                                                                                                       | status |
-| ---------- | --- | ------------------------------------------------------------ | --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------ |
-| LOADHINT-1 | P3  | load screen · `packages/engine/src/GUIScripts/LoadScreen.js` | `GUIScripts/bg2/LoadScreen.py:30` | BG1:EE has the table `LOADHINT` of BG2, whose numbers name other texts here. After an area has loaded, the message box shows a chance line of somebody's speech, such as "Let's see what potions you've got." (60846), or nothing. Read from the game's files with and without Siege of Dragonspear: `chitin.key` is the only source of the table. What the original shows was not looked at. | open   |
-
 ## 2026-12-27T22:00Z · Siege of Dragonspear — ripples on the water
 
 [Films](../../packages/engine-docs/mechanics/presentation/map-rendering.md#films-areafilm-1) · [audit](archive/audits/audit-sod-2026-12-27.md)

@@ -18,6 +18,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { getScriptingView, viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { roll, setTimer } from "../core/Interface.js";
+import { gameProfile } from "../games/index.js";
 import {
 	buttonSetPicture,
 	controlSetVarAssoc,
@@ -32,6 +33,19 @@ const STR_LOADMOS = 0; // GUIDefines.py:310
 /** SetLoadScreen (LoadScreen.py:16–17). */
 export function SetLoadScreen() {}
 
+/**
+ * The text of a chance hint (LoadScreen.py:20–26), or null without a table.
+ * Port deviation (rule 25; LOADHINT-1): the table of BG1:EE still has the numbers of BG2, which are lines of speech
+ * there. The profile of such a game lists its own hints.
+ */
+function chooseHint(svc) {
+	const { hints } = gameProfile(svc);
+	if (hints) return hints[roll(1, hints.length, -1)];
+	const table = svc.loadTable(hasTOB(svc) ? "loadh25" : "loadhint");
+	if (!table) return null;
+	return tableGetValue(table, roll(1, table.getRowCount() - 1, 0), 0);
+}
+
 /** StartLoadScreen (LoadScreen.py:24–67). */
 export function StartLoadScreen(svc) {
 	if (typeof svc?.loadWindow !== "function") {
@@ -45,13 +59,11 @@ export function StartLoadScreen(svc) {
 	}
 	viewAddAlias(loadScreen, "LOADWIN", 0);
 
-	const table = svc.loadTable(hasTOB(svc) ? "loadh25" : "loadhint");
-	if (!table) {
+	const hintStr = chooseHint(svc);
+	if (hintStr === null) {
 		Log(LogLevel.ERROR, "LoadScreen", "StartLoadScreen: the load hint table is missing");
 		return loadScreen;
 	}
-	const tmp = roll(1, table.getRowCount() - 1, 0);
-	const hintStr = tableGetValue(table, tmp, 0);
 
 	const bar = loadScreen.getControl(0);
 	viewAddAlias(bar, "LOAD_PROG", 0);

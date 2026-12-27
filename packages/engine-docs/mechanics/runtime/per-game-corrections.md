@@ -53,6 +53,7 @@ profile from outside `games/`, and an id that is asked for but in no profile, or
 
 - **Texts (BGEE-TEXT-1).** Its interface texts are at 24130–24682 and 32192–32297. The numbers of BG2 are empty there or a line from a dialogue.
 - **Tables (BGEE-GENDER-1, BGEE-SPLKN-1, BGEE-STRINGS-1).** Pronouns, the spells of a new mage and the messages of the engine.
+- **Hints of the load screen (LOADHINT-1).** Upstream takes a row of `loadhint` (`bg2/LoadScreen.py:20–26`). The table of BG1:EE still has the numbers of BG2, which are lines of speech or empty here. The game has nine fitting hints at 24605–24614, and the profile lists them (`hints`). The table of IWD:EE is empty, so that game tells none.
 - **Pages (BG2PAGES-1).** Its window files are laid out like BG2's, but upstream's `IsBG2OrEE` leaves it out: level buttons of the books from 61, the record sheet with three more skills (RECORDROWS-1).
 - **Places.** The option pages, character creation, the custom portrait, the books, the frames of portraits and the margins of 40 texts, measured in its own art.
 

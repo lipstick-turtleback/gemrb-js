@@ -8,6 +8,14 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-27T23:30Z · BG1:EE — lines of speech where the load hint should be
+
+[Per-game corrections](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md#what-bg1ee-needed) · [decisions](decisions.md) 2026-12-27
+
+| id         | sev | port location                                                | oracle cite                       | finding                                                                                                                                                                                                                                                                                          | status                                                                                                                                                                     |
+| ---------- | --- | ------------------------------------------------------------ | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LOADHINT-1 | P3  | load screen · `packages/engine/src/GUIScripts/LoadScreen.js` | `GUIScripts/bg2/LoadScreen.py:23` | BG1:EE has the tables `LOADHINT` and `LOADH25` of BG2, whose numbers name other texts here. After an area had loaded, the message box showed a chance line of somebody's speech, such as "Let's see what potions you've got." (60846), or nothing. The game has ten of the hints at 24605–24614. | fixed 2026-12-27 — nine of them are in its profile (`gui-loadscreen.test.js`, `per-game-corrections.install.test.js`); 24609 speaks of the screen sizes of Baldur's Gate 2 |
+
 ## 2026-12-27T23:30Z · From Sarevok's death into Siege of Dragonspear
 
 [Audit](archive/audits/audit-sod-2026-12-27.md) · [Campaigns](../../packages/engine-docs/mechanics/world/campaigns.md) · [decisions](decisions.md) 2026-12-27
