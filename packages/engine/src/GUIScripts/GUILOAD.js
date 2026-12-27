@@ -10,6 +10,7 @@ import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
 import { setTimer } from "../core/Interface.js";
 import { gameProfile } from "../games/index.js";
 import { isBG1, isBG2OrEE, isIWD1, maxPartySize, portraitStride } from "./GameCheck.js";
+import { setSaveDir } from "./GUICommon.js";
 import { saveTime } from "./GUISAVE.js";
 
 const ROWS = 4;
@@ -285,7 +286,7 @@ export function loadSlotDate(svc, date, save = null) {
  * upstream loads the pack window directly (LoadWindow = GemRB.LoadWindow(0,
  * "GUILOAD")), like GUISAVE.py. */
 export function openLoadWindow(svc) {
-	svc.SetToken?.("SaveDir", "save"); // GUICommon.py:723–729
+	setSaveDir(svc); // GUILOAD.py:28
 	const window = svc.loadWindow(0, "GUILOAD");
 	if (!window) {
 		Log(LogLevel.ERROR, "GUIScript", "OpenLoadWindow: the GUILOAD pack is unavailable");

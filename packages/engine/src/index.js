@@ -19,6 +19,7 @@ export {
 	createGameDataServices,
 	createResourceCache,
 	createTlkStringCache,
+	hasOwnGuiScript,
 	loadGameFonts,
 } from "./boot.js";
 export { ArchiveImporter } from "./core/ArchiveImporter.js";

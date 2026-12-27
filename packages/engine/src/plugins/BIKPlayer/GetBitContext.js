@@ -23,9 +23,10 @@
 //     which FFmpeg permits because its buffers are padded with zeros. A JS typed
 //     array has no padding, so `readRl32` assembles the four bytes itself, treats
 //     bytes past `buffer_end` as zero — the values C would read out of the pad —
-//     and logs the overrun once per context (port addition, rule 12). The bit
-//     values therefore match C for every read the C code performs, including the
-//     trailing ones, while an overrun is visible instead of silent.
+//     and get_bits logs once per context when bits past the end are used (port
+//     addition, rule 12). The bit values therefore match C for every read the C
+//     code performs, including the trailing ones. Looking ahead is no overrun:
+//     every frame ends with a few such reads (BIKSOUND-1).
 //  3. `unsigned int` shifts: JS `>>` is arithmetic, so the port uses `>>>` and the
 //     mask `0xffffffff >>> (32 - n)` (`MASK32` below). For n in 1…31 that is the
 //     C mask; the comment in GetBitContext.cpp:18 ("don't return more than 25
@@ -93,21 +94,18 @@ function getData(table, i, wrap, size) {
 
 /**
  * AV_RL32 (GetBitContext.h:68–72) at a byte offset, treating bytes past `limit`
- * as zero and reporting the overrun once (deviation 2).
+ * as zero (deviation 2).
  * @param {Uint8Array} buffer
  * @param {number} off
  * @param {number} limit exclusive end offset
- * @param {{overrun: boolean}} flag one-shot overrun reporter
  * @returns {number} unsigned 32-bit value
  */
-function readRl32(buffer, off, limit, flag) {
+function readRl32(buffer, off, limit) {
 	let v = 0;
 	for (let i = 0; i < 4; i++) {
 		const p = off + i;
 		if (buffer && p >= 0 && p < limit && p < buffer.length) {
 			v += (buffer[p] & 0xff) * 2 ** (8 * i);
-		} else if (p >= limit) {
-			flag.overrun = true;
 		}
 	}
 	return v;
@@ -350,6 +348,14 @@ export class GetBitContext {
 	get_bits(n) {
 		const tmp = this.readRl32() >>> (this.index & 7);
 		this.index += n;
+		if (this.index > this.size_in_bits && !this.overrun) {
+			this.overrun = true;
+			Log(
+				LogLevel.WARNING,
+				"BIKPlayer",
+				`bit reader overrun: bits ${this.index} of ${this.size_in_bits}; reading zeros`,
+			);
+		}
 		return (tmp & mask32(n)) >>> 0;
 	}
 
@@ -365,17 +371,7 @@ export class GetBitContext {
 
 	/** AV_RL32 at the current byte position (deviation 2). */
 	readRl32() {
-		const flag = { overrun: false };
-		const v = readRl32(this.buffer, this.index >> 3, this.buffer_end, flag);
-		if (flag.overrun && !this.overrun) {
-			this.overrun = true;
-			Log(
-				LogLevel.WARNING,
-				"BIKPlayer",
-				`bit reader overrun: bits ${this.index} of ${this.size_in_bits}; reading zeros`,
-			);
-		}
-		return v;
+		return readRl32(this.buffer, this.index >> 3, this.buffer_end);
 	}
 
 	/**

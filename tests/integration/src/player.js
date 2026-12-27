@@ -24,6 +24,7 @@ import {
 	gameConfig,
 	gameFrame,
 	mountEngine,
+	runMenus,
 } from "@gemrb-js/host";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
@@ -115,6 +116,9 @@ const fill = (format, values) => {
  * @param {string} options.root a folder for the links to the install and for the saves
  * @param {string} options.game the install
  * @param {string} [options.save] a save made here before, instead of a new game
+ * @param {(player: object) => Promise<void>} [options.menus] presses the buttons of the game's own menus until the game
+ * starts, instead of a random hero
+ * @param {string} [options.frame] the size of the picture, as in the page's address: "1920x1080"
  * @param {() => number} [options.rand] rolls the new hero
  * @param {(line: string) => void} [options.tell] hears what the game says, and what the engine warns of
  */
@@ -122,6 +126,8 @@ export async function startPlayer({
 	root,
 	game: install,
 	save,
+	menus,
+	frame: size,
 	rand = Math.random,
 	tell = () => {},
 }) {
@@ -157,7 +163,7 @@ export async function startPlayer({
 		event: none,
 		getLevel: () => 0,
 	};
-	const frame = gameFrame(null);
+	const frame = gameFrame(size);
 	const clock = createGameClock(() => now);
 	const video = await createSDLVideo(browser.canvas, {
 		backend: "software",
@@ -190,35 +196,6 @@ export async function startPlayer({
 		missing: (area, error) => complain("error")("Player", "area {}: {}", area, error?.stack),
 	});
 
-	let start;
-	if (save) {
-		const slot = eng.getSaveGames().find((one) => one.getName() === save);
-		if (!slot) throw new Error(`no save "${save}" in ${root}`);
-		const dir = join(root, slot.getPath());
-		const read = (ending) =>
-			new Uint8Array(
-				readFileSync(
-					join(
-						dir,
-						readdirSync(dir).find((name) => name.toLowerCase().endsWith(ending)),
-					),
-				),
-			);
-		eng.clearNextScript(); // the start menu
-		await eng.loadSavedGame({ gam: read(".gam"), sav: read(".sav") });
-		const leader = eng.game.getFirstSelectedPC(true) ?? eng.game.pcs[0];
-		start = { area: leader.AreaName || eng.game.currentArea, leader, saved: true };
-	} else {
-		eng.guiScriptSvc().setVar("oldgame", 1);
-		await eng.loadCampaignTemplate();
-		const { pc, choices } = await createRandomHero(eng, { rand });
-		// The window for the skills, in one line: long sword, and sword and shield.
-		const proficiencies = [...Array(2).fill(LONG_SWORD), ...Array(2).fill(SWORD_AND_SHIELD)];
-		trainMember(eng, pc, { classId: pc.getBase(IE.IE_CLASS), proficiencies }, 1);
-		tell(`hero ${JSON.stringify(choices)}`);
-		start = { area: pc.AreaName || startArea(eng), leader: pc, saved: false };
-	}
-
 	const player = {
 		eng,
 		complaints,
@@ -237,59 +214,11 @@ export async function startPlayer({
 			return eng.game.getCurrentArea();
 		},
 	};
-	const game = await enterGame(mounted, {
-		clock,
-		start,
-		page: {
-			failed: (error) => {
-				throw error;
-			},
-			ended: (exit) => {
-				player.ended = { exit };
-			},
-			arrived: async (area) => tell(`arrived in ${area}`),
-		},
-	});
-	player.host = game;
-	await game.openWindows({
-		saves: null,
-		saveOperation: none,
-		onLoadGame: none,
-		saveConfig: none,
-	});
-
 	const plain = (text) =>
 		String(text ?? "")
 			.replace(/\[[^\]]*\]/g, "")
 			.trim();
-	const nameOf = (one) => one?.getName?.() || one?.getScriptName?.() || "";
-	const show = eng.onDisplayString;
-	eng.onDisplayString = (text, actor, how) => {
-		tell(`${nameOf(actor)}: ${plain(text)}`);
-		return show(text, actor, how);
-	};
-	const hear = eng.onDialogEvent;
-	eng.onDialogEvent = (event) => {
-		if (event.type === "line")
-			tell(
-				`${event.reply ? "  > " : ""}${nameOf(event.entity)}: ${plain(eng.getString(event.strRef))}`,
-			);
-		else if (event.type === "options" && !event.options.length)
-			player.talk ??= { ask: "end", options: [] };
-		else if (event.type === "options")
-			player.talk = {
-				ask: "options",
-				options: event.options.map((one) => ({
-					index: one.index,
-					text: plain(one.text ?? eng.getString(one.strRef)),
-				})),
-			};
-		else if (event.type === "continue" || event.type === "end")
-			player.talk = { ask: event.type, options: [] };
-		else if (event.type === "ended") player.talk = null;
-		return hear(event);
-	};
-
+	let game = null;
 	/** The engine goes on by so many steps. What waits on files gets its time between them. */
 	player.wait = async (steps = 1) => {
 		if (performance.now() > player.deadline)
@@ -298,7 +227,7 @@ export async function startPlayer({
 			now += STEP_MS;
 			frames++;
 			browser.draw(now);
-			if (i % 8 === 0 || game.waits()) await new Promise((next) => setImmediate(next));
+			if (i % 8 === 0 || game?.waits()) await new Promise((next) => setImmediate(next));
 		}
 	};
 	/** Waits for something to happen, at most so many seconds of the game. */
@@ -337,6 +266,133 @@ export async function startPlayer({
 		browser.send("document", "keyup", data);
 		await player.wait();
 	};
+	const windows = () => mounted.windows.manager.windows;
+	/** The control of an open window that shows such a text, for `pressButton`. */
+	player.buttons = () => {
+		const found = [];
+		const walk = (view, window) => {
+			for (const one of view.subViews ?? []) {
+				if (one.isVisible?.() === false) continue;
+				const text = plain(one.text ?? one.queryText?.() ?? "");
+				found.push({ window, view: one, id: one.controlID ?? one.ControlID, text });
+				walk(one, window);
+			}
+		};
+		for (const window of windows()) if (window.isVisible()) walk(window, window);
+		return found;
+	};
+	player.pressView = (view, how) => {
+		const { x, y } = view.convertPointToScreen(new Point(view.frame.w >> 1, view.frame.h >> 1));
+		return player.press({ x, y }, how);
+	};
+	player.pressButton = async (text) => {
+		const found = player.buttons().find((one) => one.text.toLowerCase() === text.toLowerCase());
+		if (!found) return false;
+		await player.pressView(found.view);
+		return true;
+	};
+
+	/** Saves the picture on the screen, for looking at a run. */
+	player.picture = async (file) => {
+		blind(false);
+		for (const window of mounted.windows.manager.windows) window.markDirty?.();
+		if (game) game.draw();
+		await (game ? game.draw() : player.wait(2)); // the menus draw themselves
+		const { w, h } = frame;
+		const shot = video.getScreenshot({ x: 0, y: 0, w, h });
+		const pixels = new Uint8Array(w * h * 4);
+		for (let y = 0, i = 0; y < h; y++)
+			for (let x = 0; x < w; x++, i += 4) {
+				const { r, g, b } = shot.getPixel({ x, y });
+				pixels.set([r, g, b, 255], i);
+			}
+		mkdirSync(join(file, ".."), { recursive: true });
+		writeFileSync(file, png(w, h, pixels));
+		blind(true);
+	};
+	let start;
+	if (save) {
+		const slot = eng.getSaveGames().find((one) => one.getName() === save);
+		if (!slot) throw new Error(`no save "${save}" in ${root}`);
+		const dir = join(root, slot.getPath());
+		const read = (ending) =>
+			new Uint8Array(
+				readFileSync(
+					join(
+						dir,
+						readdirSync(dir).find((name) => name.toLowerCase().endsWith(ending)),
+					),
+				),
+			);
+		eng.clearNextScript(); // the start menu
+		await eng.loadSavedGame({ gam: read(".gam"), sav: read(".sav") });
+		const leader = eng.game.getFirstSelectedPC(true) ?? eng.game.pcs[0];
+		start = { area: leader.AreaName || eng.game.currentArea, leader, saved: true };
+	} else if (menus) {
+		const entered = runMenus(mounted, { signal: life.signal });
+		await menus(player);
+		const { pc } = await entered;
+		start = { area: pc.AreaName, leader: pc, saved: false };
+	} else {
+		eng.guiScriptSvc().setVar("oldgame", 1);
+		await eng.loadCampaignTemplate();
+		const { pc, choices } = await createRandomHero(eng, { rand });
+		// The window for the skills, in one line: long sword, and sword and shield.
+		const proficiencies = [...Array(2).fill(LONG_SWORD), ...Array(2).fill(SWORD_AND_SHIELD)];
+		trainMember(eng, pc, { classId: pc.getBase(IE.IE_CLASS), proficiencies }, 1);
+		tell(`hero ${JSON.stringify(choices)}`);
+		start = { area: pc.AreaName || startArea(eng), leader: pc, saved: false };
+	}
+
+	game = await enterGame(mounted, {
+		clock,
+		start,
+		page: {
+			failed: (error) => {
+				throw error;
+			},
+			ended: (exit) => {
+				player.ended = { exit };
+			},
+			arrived: async (area) => tell(`arrived in ${area}`),
+		},
+	});
+	player.host = game;
+	await game.openWindows({
+		saves: null,
+		saveOperation: none,
+		onLoadGame: none,
+		saveConfig: none,
+	});
+
+	const nameOf = (one) => one?.getName?.() || one?.getScriptName?.() || "";
+	const show = eng.onDisplayString;
+	eng.onDisplayString = (text, actor, how) => {
+		tell(`${nameOf(actor)}: ${plain(text)}`);
+		return show(text, actor, how);
+	};
+	const hear = eng.onDialogEvent;
+	eng.onDialogEvent = (event) => {
+		if (event.type === "line")
+			tell(
+				`${event.reply ? "  > " : ""}${nameOf(event.entity)}: ${plain(eng.getString(event.strRef))}`,
+			);
+		else if (event.type === "options" && !event.options.length)
+			player.talk ??= { ask: "end", options: [] };
+		else if (event.type === "options")
+			player.talk = {
+				ask: "options",
+				options: event.options.map((one) => ({
+					index: one.index,
+					text: plain(one.text ?? eng.getString(one.strRef)),
+				})),
+			};
+		else if (event.type === "continue" || event.type === "end")
+			player.talk = { ask: event.type, options: [] };
+		else if (event.type === "ended") player.talk = null;
+		return hear(event);
+	};
+
 	/** Looks at a place of the world, and says where on the screen it is. */
 	player.lookAt = async (place) => {
 		eng.control.moveViewportTo(new Point(place.x, place.y), true);
@@ -378,23 +434,6 @@ export async function startPlayer({
 		return true;
 	};
 
-	player.picture = async (file) => {
-		blind(false);
-		for (const window of mounted.windows.manager.windows) window.markDirty?.();
-		game.draw();
-		game.draw();
-		const { w, h } = frame;
-		const shot = video.getScreenshot({ x: 0, y: 0, w, h });
-		const pixels = new Uint8Array(w * h * 4);
-		for (let y = 0, i = 0; y < h; y++)
-			for (let x = 0; x < w; x++, i += 4) {
-				const { r, g, b } = shot.getPixel({ x, y });
-				pixels.set([r, g, b, 255], i);
-			}
-		mkdirSync(join(file, ".."), { recursive: true });
-		writeFileSync(file, png(w, h, pixels));
-		blind(true);
-	};
 	/** Saves the game; it waits where the engine refuses, as shortly after a fight. */
 	player.save = async (name) => {
 		for (let i = 0; i < 40; i++) {
@@ -413,32 +452,6 @@ export async function startPlayer({
 	};
 
 	const { game: party } = eng;
-	const windows = () => mounted.windows.manager.windows;
-	/** The control of an open window that shows such a text, for `pressButton`. */
-	player.buttons = () => {
-		const found = [];
-		const walk = (view, window) => {
-			for (const one of view.subViews ?? []) {
-				if (one.isVisible?.() === false) continue;
-				const text = plain(one.text ?? one.queryText?.() ?? "");
-				found.push({ window, view: one, id: one.controlID ?? one.ControlID, text });
-				walk(one, window);
-			}
-		};
-		for (const window of windows()) if (window.isVisible()) walk(window, window);
-		return found;
-	};
-	player.pressView = (view, how) => {
-		const { x, y } = view.convertPointToScreen(new Point(view.frame.w >> 1, view.frame.h >> 1));
-		return player.press({ x, y }, how);
-	};
-	player.pressButton = async (text) => {
-		const found = player.buttons().find((one) => one.text.toLowerCase() === text.toLowerCase());
-		if (!found) return false;
-		await player.pressView(found.view);
-		return true;
-	};
-
 	player.people = () => player.map.actors.filter((one) => player.alive(one));
 	player.find = (name) => {
 		const wanted = name.toLowerCase();

@@ -4,8 +4,10 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Region } from "@gemrb-js/formats/core/Region.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { resolveGuiScriptModule } from "../src/boot.js";
+import { Label } from "../src/core/GUI/Label.js";
 import {
 	getCommonTables,
 	loadCommonTables,
@@ -186,7 +188,8 @@ test("r1979 GNZS appends only non-zero stats unless forced (GUIREC.py:261–265)
 
 test("r1979 ColorDiff paints green up, red down, white level (GUIREC.py:116–133)", () => {
 	const seen = [];
-	const label = { setColor: (c) => seen.push(c) };
+	const label = new Label(new Region(0, 0, 10, 10));
+	label.setColors = ({ r, g, b }) => seen.push({ r, g, b });
 	colorDiff(label, 2);
 	colorDiff(label, -2);
 	colorDiff(label, 0);

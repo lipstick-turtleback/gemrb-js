@@ -13,7 +13,13 @@ import {
 import { BitOp, GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { Item } from "@gemrb-js/formats/core/Item.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
-import { ColorBlack, ColorRed, ColorWhite, ColorYellow } from "@gemrb-js/formats/core/RGBAColor.js";
+import {
+	Color,
+	ColorBlack,
+	ColorRed,
+	ColorWhite,
+	ColorYellow,
+} from "@gemrb-js/formats/core/RGBAColor.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { bootEngine } from "../src/boot.js";
@@ -531,7 +537,7 @@ test("ChangeContainerItem refuses a full backpack and restores an item rejected 
 test("Control_SetColor follows button/label/textarea laws (GUIScript.cpp:1224–1249)", () => {
 	const button = new FakeControl(1, ControlType.BUTTON);
 	controlSetColor({}, button, ColorRed, COLOR_TYPE.BACKGROUND);
-	assert.equal(button.textColor, ColorRed);
+	assert.deepEqual(button.textColor, ColorRed);
 	assert.equal(button.textBackground, true);
 	controlSetColor({}, button, ColorWhite);
 	assert.equal(button.textBackground, false);
@@ -543,7 +549,12 @@ test("Control_SetColor follows button/label/textarea laws (GUIScript.cpp:1224–
 
 	const text = new FakeControl(3, ControlType.TEXTAREA);
 	controlSetColor({}, text, ColorRed, COLOR_TYPE.OPTIONS);
-	assert.equal(text.palette.get(COLOR_TYPE.OPTIONS), ColorRed);
+	assert.deepEqual(text.palette.get(COLOR_TYPE.OPTIONS), ColorRed);
+
+	// a script's dict becomes a Color (:1235; IWD2COLOR-1): plain, it broke the drawing of the font
+	controlSetColor({}, label, { r: 1, g: 2, b: 3 });
+	assert.ok(label.colors[0] instanceof Color);
+	assert.deepEqual(label.colors[0], new Color(1, 2, 3, 255));
 });
 
 test("SetEncumbranceLabels preserves BG2 font thresholds and IWD2/PST text/color branches (InventoryCommon.py:1156–1194)", () => {
@@ -776,7 +787,7 @@ test("Container.py PST uses one encumbrance button, numeric stacks and preserves
 		assert.equal(views.MSGWIN.visible, true);
 		assert.equal(window.getControl(54).flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE);
 		assert.equal(window.getControl(54).text, "90:\n\n100:");
-		assert.equal(window.getControl(54).textColor, ColorYellow);
+		assert.deepEqual(window.getControl(54).textColor, ColorYellow);
 		assert.equal(window.getControl(0).text, "3");
 		assert.equal(window.getControl(0).tooltip, "str:1000");
 		assert.equal(window.getControl(50).flags & ButtonFlags.NO_IMAGE, ButtonFlags.NO_IMAGE);

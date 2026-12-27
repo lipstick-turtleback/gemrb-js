@@ -133,6 +133,11 @@ function scene({ portraits = [], partySize = 3, partyIdx = 0, slot = 2 } = {}) {
 		["PartyIdx", partyIdx],
 		["Slot", slot],
 	]);
+	const heroes = portraits.map(({ ResRef }, i) => ({
+		SmallPortrait: ResRef,
+		copyPortrait: () => null,
+		getShortName: () => `PC${i + 1}`,
+	}));
 	const svc = {
 		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
 		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
@@ -141,8 +146,9 @@ function scene({ portraits = [], partySize = 3, partyIdx = 0, slot = 2 } = {}) {
 		getVar: (name) => vars.get(name) ?? null,
 		setVar: (name, value) => vars.set(name, value),
 		loadWindow: (id, pack) => windowFor(pack, id),
-		getPlayerPortrait: (which) => portraits[which - 1] ?? null,
-		getPlayerName: (which) => `PC${which}`,
+		getGame: () => svc.game,
+		game: { findPC: (which) => heroes[which - 1] ?? null },
+		getImage: (ref) => `picture of ${ref}`,
 		getPartySize: () => partySize,
 		getView: (name) => ({ name, setDisabled: (v) => (log.startwin = v) }),
 		setNextScript: (name) => log.next.push(name),
@@ -228,7 +234,7 @@ test("SPPartyFormation.py:38–60 — a filled slot shows the portrait and revie
 	const window = onLoad(svc);
 
 	const portrait = window.getControl(6);
-	assert.equal(portrait.picture, "PORTA", ":46 SetPicture");
+	assert.equal(portrait.picture, "picture of PORTA", ":46 SetPicture loads the resref");
 	assert.deepEqual(portrait.flags, [[2, BitOp.OR]], ":47 SetFlags(PICTURE, OP_OR)");
 	assert.equal(typeof portrait.handler, "function", ":49 ReviewPress");
 	assert.equal(window.getControl(6).default, undefined, "a filled slot is not the default");

@@ -249,6 +249,22 @@ export async function parseChitinKey(file) {
 
 // --- KEYImporter (KEYImporter.cpp/.h) — the synchronous ResourceSource plugin -----------------
 
+/** MAX_CD (InterfaceConfig.h:24). */
+export const MAX_CD = 6;
+
+/**
+ * The folders of CD `i + 1` when the settings name none (InterfaceConfig.cpp:346–350): `CD2` beside the key file, or in
+ * the data folder. Icewind Dale II keeps 85 of its 133 archives in the first.
+ * @param {string} gamePath
+ * @param {string} dataPath
+ * @param {number} i counts from 0
+ * @returns {string[]}
+ */
+export const defaultCDFolders = (gamePath, dataPath, i) => [
+	pathJoin(gamePath, `CD${i + 1}`),
+	pathJoin(gamePath, dataPath, `CD${i + 1}`),
+];
+
 /** AddCBF (KEYImporter.cpp:16–28) — replaces whatever follows the LAST dot
  * with "cbf" (any extension, not just .bif: foo.txt → foo.cbf); no dot →
  * append. */

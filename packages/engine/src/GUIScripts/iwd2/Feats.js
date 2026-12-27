@@ -106,10 +106,10 @@ export function isFeatUsable(svc, feat) {
 	const aStat =
 		aValue < 0
 			? tableGetValue(featReqTable, feat, "A_STAT", GTV.STR) // :40 — the callback name
-			: tableGetValue(featReqTable, feat, "A_STAT", GTV.STAT); // :43 — a stat id
-	const bStat = tableGetValue(featReqTable, feat, "B_STAT", GTV.STAT);
-	const cStat = tableGetValue(featReqTable, feat, "C_STAT", GTV.STAT);
-	const dStat = tableGetValue(featReqTable, feat, "D_STAT", GTV.STAT);
+			: tableGetValue(featReqTable, feat, "A_STAT", GTV.STAT, null, svc); // :43 — a stat id
+	const bStat = tableGetValue(featReqTable, feat, "B_STAT", GTV.STAT, null, svc);
+	const cStat = tableGetValue(featReqTable, feat, "C_STAT", GTV.STAT, null, svc);
+	const dStat = tableGetValue(featReqTable, feat, "D_STAT", GTV.STAT, null, svc);
 	let bValue = tableGetValue(featReqTable, feat, "B_VALUE", GTV.INT);
 	let cValue = tableGetValue(featReqTable, feat, "C_VALUE", GTV.INT);
 	let dValue = tableGetValue(featReqTable, feat, "D_VALUE", GTV.INT);

@@ -452,13 +452,16 @@ test("parseItm exposes equipping header fields and an empty block when count is 
 	assert.deepEqual(itm.extHeaders, []);
 });
 
-test("parseItm throws on a V2.0 item with equipping effects (record size not ported)", () => {
-	assert.throws(
-		() =>
-			parseItm({
-				bytes: itmBytes({ version: ITM_V2, equipping: [{ opcode: 2 }] }),
-			}),
-		UnsupportedFormatError,
+test("the equipping effects of a V2.0 item are read like all others (ITMImporter.cpp:245–252; IWD2ITEM-1)", () => {
+	const itm = parseItm({
+		bytes: itmBytes({ version: ITM_V2, equipping: [{ opcode: 2, parameter1: 7 }, { opcode: 98 }] }),
+	});
+	assert.deepEqual(
+		itm.equippingEffects.map(({ opcode, parameter1 }) => [opcode, parameter1]),
+		[
+			[2, 7],
+			[98, 0],
+		],
 	);
 });
 

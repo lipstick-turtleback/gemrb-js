@@ -263,6 +263,7 @@ export class Game extends Scriptable {
 		});
 
 		this.readCampaignTables();
+		this.loadCRTable(); // Game.cpp:118 — without it no kill of IWD2 gave experience (CRTABLE-2)
 	}
 
 	/** What the constructor reads from tables; again when a script moves the party to another campaign (CAMPAIGN-1). */

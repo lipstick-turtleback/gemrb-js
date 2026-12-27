@@ -20,6 +20,7 @@
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
+import { setSaveDir } from "./GUICommon.js";
 import { GS } from "./MessageWindow.js";
 
 /** Port addition: a refused dev entry must settle the host's pre-game wait. */
@@ -39,6 +40,7 @@ export async function onLoad(svc) {
 			// GUILOAD.LoadGamePress (GUILOAD.py:135–150): GemRB.LoadGame (Games[Pos]) queues
 			// the slot (SetupLoadGame), then StartLoadScreen and EnterGame; HandleFlags loads
 			// it and enters the loaded game (Interface.cpp:845–884).
+			setSaveDir(svc); // GUILOAD.py:28, for IWD's saves are in `mpsave` (SAVEDIR-1)
 			const save = findSaveSlot(svc.getSaveGames?.() ?? [], entry.saveSlot);
 			if (!save) {
 				// findSaveSlot already logs the requested slot and the available slots.

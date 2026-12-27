@@ -24,6 +24,7 @@ import { ControlAction } from "../../core/GUI/Control.js";
 import { viewAddAlias } from "../../core/GUI/GUIScriptInterface.js";
 import { WindowAction } from "../../core/GUI/Window.js";
 import {
+	controlSetColor,
 	controlSetVarAssoc,
 	gameGetPartyGold,
 	getContainer,
@@ -38,7 +39,12 @@ import {
 	setViewTooltip,
 } from "../../plugins/GUIScript/GUIScript.js";
 import { adjustWindowVisibility, getPlayerName } from "../GUICommon.js";
-import { createTopWinLoader, openWindowOnce, toggleWindow } from "../GUICommonWindows.js";
+import {
+	createTopWinLoader,
+	defaultWinPos,
+	openWindowOnce,
+	toggleWindow,
+} from "../GUICommonWindows.js";
 import {
 	bindItemSlotActions,
 	inventoryClosed,
@@ -215,6 +221,7 @@ export function initInventoryWindow(window, svc) {
 	updateControlStatus(); // :99 MessageWindow.UpdateControlStatus()
 	const { w, h } = window.Dimensions();
 	window.setFrameSize(new Size(w, h - 167)); // :101–104 SetSize(width, height - 167)
+	window.setPosition(defaultWinPos(svc)); // the page was placed at its full height (IWD2CENTRE-1)
 	// :106–115 — every inventory slot: hover pair, the ItemButton association and NUMFONT (the
 	// stack count label the other packs get from the CHU's own font).
 	const slotCount = getSlotType(svc.gs, -1).Count;
@@ -315,7 +322,7 @@ export function refreshInventoryWindow(svc) {
 	setEncumbranceLabels(window, 0x10000042, null, pc, svc.getFont, {
 		isIWD2: true,
 		getString: (ref) => svc.getString(ref),
-		setColor: (control, color) => control?.setColor?.(color),
+		setColor: (control, color) => controlSetColor(svc.gs, control, color),
 	});
 	window.getControl(0x10000038)?.setText(String(getPlayerStat(pc, IE.IE_ARMORCLASS))); // :197–199 — GetPlayerStat
 	window.getControl(0x10000039)?.setText(String(getPlayerStat(pc, IE.IE_HITPOINTS))); // :201–203

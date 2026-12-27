@@ -7,6 +7,7 @@ import test from "node:test";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { ButtonState } from "../src/core/GUI/Button.js";
+import { ControlType } from "../src/core/GUI/Control.js";
 import { COLOR_TYPE } from "../src/core/GUI/TextArea.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import {
@@ -29,6 +30,7 @@ const OTHER_CONTROLS = [
 function control(id) {
 	return {
 		id,
+		ControlType: id >= 0x10000000 ? ControlType.LABEL : ControlType.BUTTON,
 		text: null,
 		color: null,
 		picture: undefined,
@@ -40,6 +42,10 @@ function control(id) {
 		},
 		setColor(c, type) {
 			this.color = [c, type];
+		},
+		// a label has these, and no setColor (Label.h:49)
+		setColors(text) {
+			this.color = text;
 		},
 		setPicture(p) {
 			this.picture = p;

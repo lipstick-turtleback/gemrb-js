@@ -50,6 +50,7 @@ function openWith(vars) {
 		getView: () => null,
 		loadWindow: () => window,
 		gamePreview: () => null,
+		SetToken: () => {},
 		getSaveGames: () => [],
 		getString: (ref) => `[${ref}]`,
 		// the GUI dictionary (GemRB.SetVar/GetVar)
@@ -119,6 +120,7 @@ test("W10-GUISB-7: the quit dialog returns to Start after the native save succee
 			return dialog;
 		},
 		gamePreview: () => null,
+		SetToken: () => {},
 		getSaveGames: () => [],
 		getString: (ref) => `[${ref}]`,
 		gameType: "bg2ee",

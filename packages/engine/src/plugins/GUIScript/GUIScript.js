@@ -125,6 +125,7 @@ import { TABLE_NPOS } from "../../core/Table.js";
 import { VideoDriver } from "../../core/Video/Video.js";
 import { createView as createGuiView } from "../../GUIScripts/GUIClasses.js";
 import { HCStrings } from "../../includes/strrefs.js";
+import { colorFromPy } from "./PythonConversions.js";
 
 /**
  * GemRB_CreatePlayer (GUIScript.cpp:5305–5345). `playerSlot` is zero based; the
@@ -184,9 +185,10 @@ export const GTV = Object.freeze({ STR: 0, INT: 1, STAT: 2, REF: 3 });
  * cell text, GTV_REF the TLK string of its number, GTV_INT the number (0 when
  * invalid), and the default type a number when the cell parses as one, else the
  * text. GTV_STAT resolves the cell through core->TranslateStat (Interface.cpp:4154–4170,
- * ported in GameData.js since r1455; unknown names → -1 like PyLong_FromLong(~0)).
+ * ported in GameData.js since r1455; unknown names → -1 like PyLong_FromLong(~0)). Upstream's
+ * core has the names of stats.ids at hand; here `gs` brings them, for the feats have no other source (IWD2STAT-1).
  */
-export function tableGetValue(table, row, col, type = -1, getString = null) {
+export function tableGetValue(table, row, col, type = -1, getString = null, gs = null) {
 	if (!table) {
 		Log(LogLevel.ERROR, "GUIScript", "Table_GetValue: no table");
 		return null;
@@ -205,7 +207,7 @@ export function tableGetValue(table, row, col, type = -1, getString = null) {
 		case GTV.STAT:
 			// GUIScript.cpp:653 — PyLong_FromLong(core->TranslateStat(ret)); the | 0
 			// mirrors the long cast, so an unknown name's ~0 comes back as -1.
-			return translateStat(ret) | 0;
+			return translateStat(ret, gs) | 0;
 		default: {
 			const { ok, val } = validSignedNumber(ret);
 			if (type === GTV.REF) return getString ? getString(val >>> 0) : "";
@@ -2078,8 +2080,10 @@ export function controlSetVarAssoc(
 /** GemRB.Control_SetColor (GUIScript.cpp:1227–1252) — per-type text color law:
  * a button's text (or background on COLOR_BACKGROUND), a label's text plus the
  * UseColor flag, a text area's per-index palette slot. */
-export function controlSetColor(gs, control, color, colorType = COLOR_TYPE.NORMAL) {
+export function controlSetColor(_gs, control, pyColor, colorType = COLOR_TYPE.NORMAL) {
 	if (!control) return scriptError("Control_SetColor", "no control");
+	// :1235 — a script hands over a dict; unconverted, the font drawing threw on it (IWD2COLOR-1)
+	const color = colorFromPy(pyColor);
 	if (control.ControlType === ControlType.BUTTON) {
 		control.setTextColor(color, colorType === COLOR_TYPE.BACKGROUND);
 	} else if (control.ControlType === ControlType.LABEL) {

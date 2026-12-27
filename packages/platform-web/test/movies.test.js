@@ -4,7 +4,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { BufferFormat } from "@gemrb-js/engine";
 import { createWebMovieFactory } from "../src/movies.js";
+import { movieBuffer } from "../src/mve-movie.js";
 
 test("WebM playback streams the source and releases the video on end or teardown", async () => {
 	const controller = new AbortController();
@@ -228,4 +230,75 @@ test("a movie that may not play with sound yet plays without it, and fails for g
 	}
 	assert.equal(warned.mock.callCount(), 2);
 	assert.equal(failed.mock.callCount(), 1);
+});
+
+test("a film that is only in an MVE file is decoded by the engine's own player (MVEMOVIE-1)", async () => {
+	const elements = [];
+	const ownerDocument = new EventTarget();
+	ownerDocument.createElement = (kind) =>
+		Object.assign(new EventTarget(), {
+			kind,
+			style: {},
+			focus() {},
+			remove() {
+				this.removed = true;
+			},
+		});
+	const canvas = { ownerDocument, parentElement: { append: (element) => elements.push(element) } };
+	const asked = [];
+	const factory = createWebMovieFactory(
+		canvas,
+		{ existsSync: () => false },
+		new AbortController().signal,
+		() => 100,
+		{
+			readArchived: () => null,
+			readMVE: (ref) => {
+				asked.push(ref);
+				return new Uint8Array(64); // no film: refused by the player, not by the browser
+			},
+		},
+	);
+	assert.equal(await factory("WOTC").play(), false);
+	assert.deepEqual(asked, ["WOTC"]);
+	assert.deepEqual(
+		elements.map(({ kind, removed }) => [kind, removed]),
+		[["canvas", true]],
+	);
+});
+
+test("the pictures of an MVE film: RGB555, a palette, and YV12", () => {
+	const drawn = [];
+	const context = {
+		createImageData: (width, height) => ({
+			width,
+			height,
+			data: new Uint8ClampedArray(width * height * 4),
+		}),
+		putImageData: ({ data }) => drawn.push([...data]),
+	};
+	const size = { width: 2, height: 1 };
+	movieBuffer(context, { ...size, format: BufferFormat.RGB555 }).copyPixels(
+		null,
+		Uint16Array.of(0x7fff, 0x7c00),
+		4,
+	);
+	assert.deepEqual(drawn.pop(), [255, 255, 255, 255, 255, 0, 0, 255]);
+
+	const palette = { getColorAt: (i) => ({ r: i, g: 2 * i, b: 3 * i }) };
+	movieBuffer(context, { ...size, format: BufferFormat.RGBPAL8 }).copyPixels(
+		null,
+		Uint8Array.of(0, 10),
+		2,
+		palette,
+	);
+	assert.deepEqual(drawn.pop(), [0, 0, 0, 255, 10, 20, 30, 255]);
+
+	const gray = Uint8Array.of(128);
+	const yuv = movieBuffer(context, { ...size, format: BufferFormat.YV12 });
+	yuv.copyPixels(null, Uint8Array.of(16, 235), 2, gray, 1, gray, 1);
+	assert.deepEqual(drawn.pop(), [0, 0, 0, 255, 255, 255, 255, 255]);
+	yuv.copyPixels(null, Uint8Array.of(81, 81), 2, Uint8Array.of(240), 1, Uint8Array.of(90), 1);
+	const [r, g, b] = drawn.pop();
+	assert.ok(r > 250 && g < 5 && b < 5, `red stays red, not blue: ${[r, g, b]}`);
 });

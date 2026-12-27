@@ -51,6 +51,7 @@ import {
 	getKnownSpellsCount,
 	getMemorizedSpellsCount,
 	getPlayerStat,
+	getSlotItem,
 	setActionIcon,
 	setBAM,
 	setCreatureStat,
@@ -848,7 +849,9 @@ export function bindActionsWindow(win, svc) {
 			// the BG2 path reads QuickWeaponHeaders[weaponNumber] regardless.
 		}
 		if (slot === 0xffff) return { state, fistDrawn };
-		const item = pc.inventory.getSlotItem(slot);
+		// GemRB.GetSlotItem's dict, not the stored item: only the dict has `LauncherSlot`, so without
+		// it a bow was missing under the drawn arrows and IWD2's off hand stayed empty (OFFHAND-1).
+		const item = getSlotItem(gs, pc, slot, true);
 		if (!item) return { state, fistDrawn };
 		let item2ResRef = "";
 		const launcherSlot = item.LauncherSlot;
@@ -870,7 +873,7 @@ export function bindActionsWindow(win, svc) {
 			item2ResRef,
 		);
 		if (pc.PCStats) {
-			setItemText(btn, item.Usages[pc.PCStats.QuickWeaponHeaders[weaponNumber]], true);
+			setItemText(btn, item[`Usages${pc.PCStats.QuickWeaponHeaders[weaponNumber]}`], true);
 		} else {
 			setItemText(btn, 0, true);
 		}
@@ -889,23 +892,32 @@ export function bindActionsWindow(win, svc) {
 		let fistDrawn = fistDrawnIn;
 		let state = ButtonState.UNPRESSED;
 		const modalState = pc.Modal.State;
+		// The books of IWD2 are types of their own, and its castable ones are all the bits below INNATE;
+		// with BG2's two, its sorcerers and wizards had a dead Cast button (IWD2BOOK-1).
+		const iwd2 = isIWD2(svc);
 		if (action === ACT.INNATE) {
+			const spellType = iwd2
+				? (1 << IE_IWD2_SPELL_INNATE) | (1 << IE_IWD2_SPELL_SHAPE)
+				: 1 << IE_SPELL_TYPE_INNATE; // :1447–1450
 			// GUICommon.GetClassRowName (GUICommon.py:342–356): clerics/thieves keep turning
 			const clastext = gs.gameData.loadTable("clastext");
 			const classRow = clastext?.findTableValue("CLASSID", pc.getStat(IE.IE_CLASS)) ?? -1;
-			const extraTurning = classRow >= 0 && clastext.getRowName(classRow) === "CLERIC_THIEF";
-			if (!pc.spellbook?.getSpellInfoSize(1 << IE_SPELL_TYPE_INNATE) && !extraTurning)
-				state = ButtonState.DISABLED;
+			const extraTurning =
+				!iwd2 && classRow >= 0 && clastext.getRowName(classRow) === "CLERIC_THIEF";
+			if (!pc.spellbook?.getSpellInfoSize(spellType) && !extraTurning) state = ButtonState.DISABLED;
 		} else if (action === ACT.CAST) {
-			if (
-				!pc.spellbook?.getSpellInfoSize((1 << IE_SPELL_TYPE_INNATE) - 1) ||
-				!hasAnyActiveCasterLevel(pc)
-			) {
+			const spellType = (1 << (iwd2 ? IE_IWD2_SPELL_INNATE : IE_SPELL_TYPE_INNATE)) - 1; // :1457–1460
+			if (!pc.spellbook?.getSpellInfoSize(spellType) || !hasAnyActiveCasterLevel(pc)) {
 				state = ButtonState.DISABLED;
 			}
-		} else if (action === ACT.WIZARD || action === ACT.CLERIC) {
-			const spellType =
-				action === ACT.WIZARD ? 1 << IE_SPELL_TYPE_WIZARD : 1 << IE_SPELL_TYPE_PRIEST;
+		} else if (action >= ACT.BARD && action <= ACT.DOMAIN) {
+			// :1465–1477 — BARD … WIZARD, DOMAIN; the bg engine only has the cleric or wizard switch
+			const oldType = action === ACT.WIZARD ? IE_SPELL_TYPE_WIZARD : IE_SPELL_TYPE_PRIEST;
+			const spellType = 1 << (iwd2 ? action - ACT.BARD : oldType);
+			if (!pc.spellbook?.getSpellInfoSize(spellType)) state = ButtonState.DISABLED;
+		} else if (action === ACT.WILDSHAPE || action === ACT.SHAPE) {
+			// :1478–1486 — no separate shapes in the old spellbook
+			const spellType = iwd2 ? 1 << IE_IWD2_SPELL_SHAPE : 0;
 			if (!pc.spellbook?.getSpellInfoSize(spellType)) state = ButtonState.DISABLED;
 		} else if (action === ACT.NONE) {
 			// :1487–1489 — EmptiedButtonRightPress: an empty slot's right-press starts the
@@ -1048,13 +1060,13 @@ export function bindActionsWindow(win, svc) {
 	/** SetOffHandButton (ActionsWindow.py:1641–1669). */
 	function setOffHandButton(btn, pc, pcStats, magicSlot, usedSlot, fistSlot) {
 		const offhandSlot = magicSlot == null ? usedSlot + 1 : magicSlot;
-		const item = pc.inventory.getSlotItem(offhandSlot);
+		const item = getSlotItem(gs, pc, offhandSlot, true); // :1647
 		let state = ButtonState.LOCKED;
 		if (item && usedSlot !== fistSlot && item.LauncherSlot === 0) {
 			setItemIcon(gs, btn, item.ItemResRef, 4, item.Flags & IE_INV_ITEM.IDENTIFIED ? 2 : 1, 2);
 			if (pcStats && pcStats.QuickWeaponSlots.includes(offhandSlot)) {
 				const qwIdx = pcStats.QuickWeaponSlots.indexOf(offhandSlot);
-				setItemText(btn, item.Usages[pcStats.QuickWeaponHeaders[qwIdx]], true);
+				setItemText(btn, item[`Usages${pcStats.QuickWeaponHeaders[qwIdx]}`], true);
 			} else {
 				setItemText(btn, 0, true);
 			}
@@ -1079,7 +1091,7 @@ export function bindActionsWindow(win, svc) {
 	 * open the weapon ability row for the set's (possibly launcher) slot. */
 	function selectWeaponSetAbility(slot, fistSlot, pc) {
 		let effective = slot; // local: parameters stay readonly (biome noParameterAssign)
-		const item = pc.inventory.getSlotItem(gs.getGame().slotTable.querySlot(slot));
+		const item = getSlotItem(gs, pc, slot, true); // :305 — the set's slot is a slot already
 		if (item) {
 			const launcherSlot = item.LauncherSlot;
 			if (launcherSlot && launcherSlot !== fistSlot) effective = launcherSlot;

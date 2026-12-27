@@ -298,6 +298,7 @@ test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window brief
 
 	let previewCalls = 0;
 	const previewInputStates = [];
+	const tokens = new Map();
 	const saved = [];
 	const svc = {
 		gs: eng.guiScript,
@@ -318,6 +319,7 @@ test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window brief
 			previewInputStates.push(manager.gameWin.isDisabled());
 			return null;
 		},
+		SetToken: (name, value) => tokens.set(name, value),
 		getSaveGames: () => [],
 		deleteSaveGame: () => false,
 		gamePause(mode) {
@@ -331,6 +333,7 @@ test("BG2:EE stock GUISAVE opens on the HUD, previews with the game window brief
 	};
 
 	const window = openSaveWindow(svc);
+	assert.equal(tokens.get("SaveDir"), "save", "SetSaveDir (GUISAVE.py:86)");
 	assert.equal(window?.windowId, 0, "authored GUISAVE screen");
 	assert.equal(previewCalls, 1, "GetGamePreview taken once (GUISAVE.py:38)");
 	// The game window is disabled again after the screenshot (GUISAVE.py:39).

@@ -6,6 +6,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { Animation } from "@gemrb-js/formats/core/Animation.js";
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
@@ -13,6 +14,7 @@ import { resolveGuiScriptModule } from "../src/boot.js";
 import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
+import { SpriteAnimation } from "../src/core/GUI/GUIAnimation.js";
 import { ModalShadow, WindowAction } from "../src/core/GUI/Window.js";
 import { ACT } from "../src/core/Scriptable/PCStatStruct.js";
 import {
@@ -131,6 +133,10 @@ function spySvc({ hour = 12, saves = [], windows = {} } = {}) {
 		getVar: (name) => vars.get(name) ?? 0,
 		setVar: (name, v) => vars.set(name, v),
 		getString: (ref) => `str${ref}`,
+		getImage: (ref) => `picture of ${ref}`,
+		gameData: {
+			getFactoryResource: (ref) => ({ fps: 15, getCycle: () => new Animation([{ ref, Frame: { x: 0, y: 0, w: 1, h: 1 } }]) }),
+		},
 		getFont: () => ({}),
 		getButtonFont: () => ({}),
 		getSaveGames: () => saves,
@@ -234,11 +240,14 @@ test("r1969 the night artwork appears from 18:00 to 06:00 with the torch button 
 		const win = menuWindow();
 		const svc = spySvc({ hour, windows: { 0: win } });
 		onLoad(svc);
-		assert.equal(win.background === "STARTN", night, `hour ${hour}`);
+		assert.equal(win.background === "picture of STARTN", night, `hour ${hour}`);
 		const torch = win.getControl(0xfff0001);
 		if (night) {
 			assert.ok(torch, `hour ${hour}: CreateButton(0xfff0001) (:41)`);
-			assert.equal(torch.animation, "MMTRCHB");
+			assert.ok(
+				torch.animation instanceof SpriteAnimation,
+				":42 the BAM is loaded, not its name set",
+			);
 			assert.equal(torch.state, ButtonState.LOCKED);
 			assert.equal(torch.flags & ButtonFlags.CENTER_PICTURES, ButtonFlags.CENTER_PICTURES);
 		} else {
