@@ -12,7 +12,7 @@ Play the Enhanced Editions of Baldur’s Gate and Baldur’s Gate II online in y
 <a href="CONTRIBUTING.md">Contribute</a>
 </p>
 
-![Five places from Baldur's Gate II: Enhanced Edition running in GemRB.js: an elven city in the trees, a red dragon in an ice storm, meteors falling on a siege, a room of ice and the Tree of Life](gallery/collages/places.webp)
+<p align="center"><img src="gallery/installed-app/main-menu.webp" width="800" alt="GemRB.js on macOS with the main menu of Baldur's Gate II: Shadows of Amn, Throne of Bhaal and The Black Pits II"></p>
 
 Baldur's Gate came out in 1998, its sequel in 2000. Their worlds still hold up: painted maps, hundreds of voices, thousands of hand-written scripts. The programs that run them do not last as long as the files do. GemRB.js is a free, portable engine for those files, written in plain JavaScript and modelled on [GemRB](https://gemrb.org).
 
@@ -34,10 +34,6 @@ All of this is on when you first play, and every part has its own switch in **Se
 - **Outlines** puts a thin dark line around people and monsters, so that they stand out from the ground. Paperdolls and icons always have one.
 - **Snapdragon GSR** fits the picture to your screen and sharpens it. AMD FSR 1.0, 5xBRZ, a small neural network and two CRT screens are there too, under **Filter**.
 - **Film grain** lays fine moving noise over the picture.
-
-<p align="center"><img src="apps/game/docs/preparing-pictures.webp" width="720" alt="GemRB.js preparing finer pictures: a shield split down the middle, the original on the left and the finer one on the right, beside the progress of windows, icons and equipment"></p>
-
-_**Prepare finer pictures first** at work on Baldur's Gate II. Left half of the shield: the original. Right half: the finer picture._
 
 Hold **Tab** for a soft light around the living: green for friends, grey for neutrals, red for enemies. Doors and chests show with it.
 
@@ -96,9 +92,14 @@ The site delivers the engine. Your computer runs the game locally, without an ac
 2. Wait for **Ready offline** on the welcome screen. The browser has now saved the engine and launcher.
 3. Open **GemRB.js** from your apps, even without an internet connection. Choose your local game folder or select **Play the browser copy** if you made one. The browser copy leaves out movies and music.
 
-<p align="center"><img src="apps/game/docs/installed.webp" width="560" alt="GemRB.js installed on macOS, showing Ready offline, a button to choose a game folder, a button to prepare finer pictures first, and a picture of a red dragon in an ice storm"></p>
+<table>
+<tr>
+<td align="center" width="37%"><a href="apps/game/docs/installed.webp"><img src="apps/game/docs/installed.webp" alt="GemRB.js installed on macOS, showing Ready offline, a button to choose a game folder, a button to prepare finer pictures first, and a picture of a red dragon in an ice storm"></a><br><sub>The welcome screen</sub></td>
+<td align="center" width="63%"><a href="apps/game/docs/preparing-pictures.webp"><img src="apps/game/docs/preparing-pictures.webp" alt="Finer pictures being prepared: a shield, half original and half finer, beside the progress of windows, icons and equipment"></a><br><sub>Prepare finer pictures first</sub></td>
+</tr>
+</table>
 
-_The installed progressive web app (PWA) on macOS. Look for **Ready offline** at the top right, next to the button for **Settings**._
+_The installed progressive web app (PWA) on macOS. Look for **Ready offline** at the top right, next to the button for **Settings**. On the right, **Prepare finer pictures first** at work: half of the shield is the original, half the finer picture._
 
 The app shares saves with the browser tab on the same site and browser profile. [Back up your saves](docs/playing.md#keep-a-save) before clearing site data or uninstalling.
 
