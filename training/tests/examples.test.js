@@ -176,6 +176,37 @@ test("some shadows fall to the left, but never in the pictures of the test", () 
 	assert.ok(some > 4 && some < 40, `${some}`);
 });
 
+test("shadows to learn from have the colors of the games: less than half pure black, and always darker than the thing", () => {
+	const { toLearn, example } = createExamples(icons, {
+		drawn: 0,
+		threads: 0,
+		openwork: 0,
+		models: 0,
+	});
+	const lights = (kind) => {
+		const all = [];
+		for (let number = 0; number < 1000; number++) {
+			const { rgba, label } = example(toLearn, number, kind);
+			const lightOf = (i) => rgba[i * 4] + rgba[i * 4 + 1] + rgba[i * 4 + 2];
+			const [shadow, thing] = [1, 0].map((which) =>
+				[...label.keys()].filter((i) => rgba[i * 4 + 3] && label[i] === which).map(lightOf),
+			);
+			if (!shadow.length || shadow.length === 24) continue; // none, or an icon as it is
+			// the middle one: the rim may be lighter
+			const middle = (list) => list.sort((a, b) => a - b)[list.length >> 1] / 3;
+			all.push(middle(shadow));
+			if (kind === "mixed" && middle(thing) > 40)
+				assert.ok(middle(shadow) < middle(thing), `${number}`);
+		}
+		return (from, to) => all.filter((v) => v >= from && v < to).length / all.length;
+	};
+	const [taught, tested] = [lights("mixed"), lights("recolored")];
+	assert.ok(taught(0, 0.1) > 0.3 && taught(0, 0.1) < 0.5, `pure black: ${taught(0, 0.1)}`);
+	assert.ok(taught(0.1, 15) > 0.35, `nearly black: ${taught(0.1, 15)}`);
+	assert.ok(taught(15, 60) > 0.03, `lighter: ${taught(15, 60)}`);
+	assert.ok(tested(0, 0.1) > 0.55, `the test is as it was: ${tested(0, 0.1)}`);
+});
+
 test("the shadows of drawn things fall to all sides, but those of dark things only where the game has them", () => {
 	const { example } = createExamples([]);
 	const sides = { light: [0, 0], dark: [0, 0] };
@@ -267,6 +298,18 @@ test("a shadow is told by how far the thing was moved, also between strings that
 	}
 	assert.deepEqual(shadowByMove({ w, h, rgba }, [5, 3]), right);
 	assert.notDeepEqual(shadowByMove({ w, h, rgba }, [4, 3]), right);
+});
+
+test("an icon whose shadow the rules miss is not learned from, and the test keeps its icons", () => {
+	const { toLearn, toTest } = createExamples(icons);
+	const wrong = toLearn[3].name;
+	const now = createExamples(icons.map((one) => ({ ...one, isWrong: one.name === wrong })));
+	const names = (list) => list.map(({ name }) => name);
+	assert.deepEqual(names(now.toTest), names(toTest));
+	assert.deepEqual(
+		names(now.toLearn),
+		names(toLearn).filter((name) => name !== wrong),
+	);
 });
 
 test("an icon with a known answer is learned from even when it is dark, and never when the test has it", () => {

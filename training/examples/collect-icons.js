@@ -3,8 +3,18 @@
 import { findShadow } from "@gemrb-js/shadow-finder";
 import { withKnownShadow } from "./known-shadows.js";
 
-/** A shadow of a color that the rules do not know, pink: it would be taught as a part of the thing. */
-const WRONG = new Set(["Baldur's Gate Enhanced Edition/IBRAC26#0"]);
+/**
+ * Icons with a shadow that the rules do not find; it would be taught as a part of the thing. The first is pink. The others are those of
+ * 1,255 without a shadow by the rules on which the network of 2026-12-27 found one and was right.
+ */
+const WRONG = new Set([
+	"Baldur's Gate Enhanced Edition/IBRAC26#0",
+	"Icewind Dale Enhanced Edition/IXAIN#0",
+	"IBELT13#0",
+	"IBOW22#0",
+]);
+/** Those of the first game keep their place, or the test would get other icons. */
+const markWrong = (icon) => (WRONG.has(icon.name) ? { ...icon, isWrong: true } : icon);
 
 /** Each with the shadow that the rules find. */
 export const withShadow = (icons) =>
@@ -85,7 +95,7 @@ export function newOnes(more, icons) {
 export function collectIcons([first, ...more], log = console.log) {
 	const stones = stonesOf(first);
 	let [icons, plain] = [
-		withShadow(first.items).map(withKnownShadow),
+		withShadow(first.items).map(withKnownShadow).map(markWrong),
 		[...stones, ...signsOf(first, stones)],
 	];
 	for (const game of more) {

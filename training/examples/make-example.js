@@ -75,7 +75,7 @@ export function createExamples(
 	const oneOf = (list) => list[whole(0, list.length - 1)];
 
 	/** Paints a thing and its shadow. */
-	const paint = (from, draw, leftShare) => {
+	const paint = (from, draw, leftShare, isTaught = false) => {
 		const rgba = new Uint8Array(side * side * 4);
 		if (draw) draw(rgba, side, random);
 		else recolorIcon(rgba, side, oneOf(from), random);
@@ -86,7 +86,12 @@ export function createExamples(
 			label: castShadow(
 				rgba,
 				side,
-				{ isDrawn: !!draw, isLeft, isLowerRight: draw === drawThreads || draw === drawOpenwork },
+				{
+					isDrawn: !!draw,
+					isLeft,
+					isLowerRight: draw === drawThreads || draw === drawOpenwork,
+					isTaught,
+				},
 				random,
 			),
 		};
@@ -103,13 +108,13 @@ export function createExamples(
 				const icon = oneOf(oftenKnown(from));
 				if (icon.mask) return placeIcon(icon, side, random);
 			}
-			if (kind > 1 - AS_IT_IS - models) return paint(from, drawAnyModel, MODELS_TO_THE_LEFT);
+			if (kind > 1 - AS_IT_IS - models) return paint(from, drawAnyModel, MODELS_TO_THE_LEFT, true);
 			const made = kind - AS_IT_IS;
-			if (made >= drawn && made < drawn + threads) return paint(from, drawThreads, 0);
+			if (made >= drawn && made < drawn + threads) return paint(from, drawThreads, 0, true);
 			if (made >= drawn + threads && made < drawn + threads + openwork)
-				return paint(from, drawOpenwork, 0);
-			if (made >= 0 && made < drawn) return paint(from, drawThing, TO_THE_LEFT);
-			return paint(oftenKnown(from), null, TO_THE_LEFT);
+				return paint(from, drawOpenwork, 0, true);
+			if (made >= 0 && made < drawn) return paint(from, drawThing, TO_THE_LEFT, true);
+			return paint(oftenKnown(from), null, TO_THE_LEFT, true);
 		},
 		/** For the test, each kind by itself. */
 		recolored: (from) => paint(from, null, 0),

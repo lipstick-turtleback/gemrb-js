@@ -1,8 +1,9 @@
 /**
- * The three pictures of the README. All show only things that scripts draw, so no game art is in them.
+ * The pictures of the README and of the guide (docs/guide/). All show only things that scripts draw, so no game art is in them.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { findShadow } from "@gemrb-js/shadow-finder";
+import { findShadow, plausible } from "@gemrb-js/shadow-finder";
+import { askFinder, marksOf } from "@gemrb-js/shadow-finder/network";
 import { castShadow } from "../examples/cast-shadow.js";
 import { drawAnyModel, drawModel, MODELS } from "../examples/draw-models.js";
 import { drawOpenwork, OPENWORK } from "../examples/draw-openwork.js";
@@ -10,6 +11,7 @@ import { drawThing, THINGS } from "../examples/draw-thing.js";
 import { drawThreads, THREADS } from "../examples/draw-threads.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { createRandom } from "../examples/random.js";
+import { readNetwork } from "../learning/network-file.js";
 import { IN_GAME } from "../settings.js";
 import { BLUE, pixelImage, RED, writePages } from "./labeled-pictures.js";
 import { mistakesOf } from "./measured-pages.js";
@@ -163,6 +165,34 @@ function comparison(things) {
 		<div class="cards">${cards.join("")}</div></div>`;
 }
 
+/** One thing on its whole way: how the example is made, and what becomes of it. */
+async function steps() {
+	const one = modelWithShadow("lantern", SHADOW);
+	const answers = askFinder(await readNetwork(IN_GAME), one.rgba, SIDE, SIDE);
+	const found = plausible(marksOf(answers), one.rgba, SIDE, SIDE);
+	/** The same place on the picture, in colors of their own. */
+	const painted = (colorAt) => {
+		const rgba = one.rgba.slice();
+		for (let i = 0; i < SIDE * SIDE; i++) if (rgba[i * 4 + 3]) rgba.set(colorAt(i), i * 4);
+		return show({ rgba }, null, SIDE, 2);
+	};
+	const mix = (share) => RED.map((c) => Math.round(235 + share * (c - 235)));
+	const { rgba, label } = one;
+	const all = [
+		["1. A thing", show(one, label, SIDE, 2)],
+		["2. Its shape, moved and dark", show(one, null, SIDE, 2)],
+		["3. The right answer", painted((i) => mix(label[i]))],
+		["4. How sure the network is", painted((i) => mix(1 / (1 + Math.exp(-answers[i]))))],
+		["5. After the check", painted((i) => mix(found?.[i] ?? 0))],
+		["6. The thing, without it", show({ rgba }, found, SIDE, 2)],
+	];
+	const cells = all.map(
+		([title, picture]) =>
+			`<figure><div style="display: inline-block">${picture}</div><br><small>${title}</small></figure>`,
+	);
+	return `<div style="display: inline-grid; gap: 12px 40px; grid-template-columns: repeat(3, auto)">${cells.join("")}</div>`;
+}
+
 function drawnThings(example) {
 	const pair =
 		(kind) =>
@@ -196,7 +226,7 @@ function allKinds() {
 		const rgba = new Uint8Array(SIDE * SIDE * 4);
 		random.start(number);
 		draw(rgba, SIDE, random, kind);
-		castShadow(rgba, SIDE, { isDrawn: true, isLeft: false, isLowerRight }, random);
+		castShadow(rgba, SIDE, { isDrawn: true, isLeft: false, isLowerRight, isTaught: true }, random);
 		return show({ rgba }, null, SIDE, 1.5);
 	};
 	const groups = SCRIPTS.map(([title, draw, kinds, isLowerRight]) => {
@@ -221,5 +251,6 @@ export async function drawReadmePictures(folder) {
 		"rules-and-network": comparison(await comparedThings()),
 		"drawn-examples": drawnThings(example),
 		"all-kinds": allKinds(),
+		steps: await steps(),
 	});
 }

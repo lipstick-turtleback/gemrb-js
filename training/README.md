@@ -29,48 +29,19 @@ The network then practices on dark things that the rules themselves would get wr
 Some of the examples are of other kinds, each against a mistake that was seen. Nearly half are things that scripts draw; the next part shows them. One in eight is a picture without any
 shadow but with dark edges, so that it also learns when to say "none".
 
-### Things that the script draws
+### Things that scripts draw
+
+Nearly half of the examples are drawn by scripts. The games have few harps and spiders, and few examples teach little.
 
 ![Every kind of thing that the scripts can draw, 48 in all, each six times in other shapes, sizes and colors: small models such as cloaks, harps, necklaces and flames, then thin and dark things and gems, things on threads, and things with openings](docs/all-kinds.png)
 
-_All 48 kinds, six of each, as the network gets them. No two are alike in the training: shape, size, turn, colors and shadow are left to chance. `node --run examples` draws this page._
+_All 48 kinds, six of each, as the network gets them. Shape, size, turn, colors and shadow are left to chance, so no two are alike. No game art is in this picture; `node --run examples` draws it anew._
 
-![Twenty-four drawn things in three groups, each with its shadow and without. First gems, a harp, a shield, a spider, a mace, a coil of rope, a twig and a bow; then beads, a chain, a collar, a bag on cords, a bow, laces, a tangle of wire and a whip; last a lyre, a web, crossed sticks, shackles, a skeleton, a heap of bones, thorns and a cage](docs/drawn-examples.png)
+They need not be pretty. What counts is that thing and shadow meet in the way they do in the games. [Part 2 of the guide](docs/guide/2-the-examples.md#3-things-that-scripts-draw) says what each group is for.
 
-_Here some are shown twice: as the network gets them, and without their shadow, which is the right answer. No game art is in these pictures._
+### How good it is
 
-**Why draw them?** The games have few thin and dark things, and few examples teach little. The network got just these wrong: it cut the string off a bow and the cord off a bag, or it left the shadow of a harp's strings. Code can draw as many as are needed, each a little different.
-
-**Why is the answer right?** The script draws the thing first and its shadow after that, below it. So it knows for each pixel which of the two it is. With an icon of a game the thing itself comes from cutting off the old shadow, and that cut can be wrong. Here nothing is cut.
-
-**Group 1** has things that are thin, dark, in pieces, or cut like a gem. The shadows of bright ones fall to all sides, so that the network looks at the shape and not only at the lower right.
-
-**Group 2** has things on threads: necklaces, chains, collars, bags on cords, bowstrings, laces and whips. A thread in the games is lit on its upper left and dark on its lower right, and that dark side belongs to the thing. Right beside it lies a shadow that looks nearly
-the same. Their shadows always fall to the lower right, as in the games: of a black chain and its black shadow only the place tells which is which.
-
-**Group 3** has things that one can see through or that have many edges: lyres, webs, crossed sticks, shackles, skeletons, heaps of bones, wreaths, thorns and cages. In each opening lies a bit of shadow with a bit of the thing on all sides. There the network left crumbs of
-shadow, or cut off strings.
-
-**Group 4** has small models: cloaks, robes, halberds, daggers, harps, lyres, necklaces, crystals, flames, flails, boots, lanterns, keys, bows, tiles, helmets and bottles. Each is built of rods, balls and plates with light from the upper left on them, much as the games' icons were
-rendered. So they have what flat drawings lack: a dark side that belongs to the thing and lies right beside its shadow. Two in five are dark, some nearly black. Lyres, necklaces, crystals, flames, robes and tiles are among them because the network was wrong on such icons.
-
-They need not be pretty. What counts is that thing and shadow meet in the way they do in the games. Which kinds are worth drawing is found by looking at the real icons that still go wrong.
-
-### A few real icons with a known answer
-
-On some real icons the network was wrong though the right answer can be told. A shadow is the thing itself, moved, in one dark color. Where it is known how far it was moved, a pixel is shadow when it has that color and the thing lies just as far before it. That works even between the
-strings of a lyre. 16 icons are given like this in `examples/known-shadows.js`: only names and distances, no art. Each answer was looked at first, and those with a wrong bit were left out.
-
-The network sees them more often than others. So on these 16 a good result only shows that it remembers them. The test has none of them.
-
-### Learning and measuring
-
-**How it learns.** The network looks at 16 examples, compares what it says with the answers, and moves its 205,857 numbers a little towards being right. Then it gets 16 new ones. This goes on for hours, about four times a second on an Apple M4, and hardly any example comes twice.
-
-**How we know that it learned, and did not only remember.** One item in eight of Baldur's Gate II is never learned from. The network is scored on examples made from those 214 icons, always the same ones, and it is saved only when it beats its best score. So the numbers of today can be compared with those of
-last week.
-
-**What comes out.** On 600 test examples, the network in the game and the rules:
+One item in eight of Baldur's Gate II is never learned from. On 600 test examples made from those, the network in the game and the rules:
 
 |                                              | Rules | Network |
 | -------------------------------------------- | ----- | ------- |
@@ -88,10 +59,13 @@ _All marks of 2026-12-27, as `measure` draws them. "New network" is the one in t
 
 The same for [thin and dark things and gems](docs/measured/drawn-1.png) and for [things on threads](docs/measured/drawn-2.png). A script drew all of these.
 
-**Where it is weak.** Its examples are made, not marked by people. Where the rules overlook a bit of shadow or cut off a string, the network is taught that mistake. A good score on made examples is also not yet a good picture in the game. So the last step is always to look at the
-real icons, and the commands below draw those on which a mistake is most likely.
+**Where it is weak.** Its examples are made, not marked by people. Where the rules overlook a bit of shadow or cut off a string, the network is taught that mistake. A good score on made examples is also not yet a good picture in the game. So the last step is always to look at the real icons, and the commands below draw those on which a mistake is most likely.
 
-More of this is in [how it learns](docs/how-it-learns.md). [How the network works](../packages/shadow-finder/docs/how-it-works.md), with the rules and the checks on its answers, is in the package of the shadow finder.
+### Read more
+
+- **[The guide](docs/guide/README.md)** explains all of it in six parts: the problem, the examples, the network and its training, the check, the way into the game, and [the network in code](docs/guide/6-in-code.md), with excerpts and references.
+- [The notes](docs/how-it-learns.md) say why each kind of example is there, what was tried and what came out.
+- [The shadow finder](../packages/shadow-finder/docs/how-it-works.md) is the package that the game uses: rules, network and check, in short.
 
 ## Train
 
@@ -168,7 +142,7 @@ _output_/    all that the other commands write, a folder for each network; only 
     compared/           most-changed.png and others
   large/                the same for the larger one
   examples/             all-kinds.png, mixed.png, recolored.png, drawn.png, threads.png, openwork.png, models.png, left.png
-docs/        how it learns, and the pictures of this README
+docs/        guide/ explains everything in six parts, how-it-learns.md has the notes; and the pictures of both
   measured/  four pictures of `measure` that hold no game art
 ```
 

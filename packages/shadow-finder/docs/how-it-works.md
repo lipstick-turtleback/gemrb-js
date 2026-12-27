@@ -21,7 +21,7 @@ It says for each pixel whether it is shadow. It is a small U-Net with 205,857 nu
 there, its color with the dark ones spread out, its light, and how many of the pixels around have exactly its color. It runs on the processor, about 17 ms for an icon on an Apple M4, and
 learned from icons of up to 72 pixels.
 
-[The training](../../../training/docs/how-it-learns.md) is a project of its own.
+[The training](../../../training/README.md) is a project of its own. [Its guide](../../../training/docs/guide/README.md) explains the whole way step by step, [the network in code](../../../training/docs/guide/6-in-code.md) too.
 
 ## Its answer is checked
 

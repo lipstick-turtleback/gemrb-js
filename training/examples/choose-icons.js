@@ -52,8 +52,8 @@ function isWhole({ w, h, rgba, mask }) {
 }
 
 /**
- * @param {{name: string, w: number, h: number, rgba: Uint8Array, mask: Uint8Array|null, onlyToLearn?: boolean, known?: Uint8Array}[]} icons `mask` is the
- *   shadow that the rules find, `known` the right one (known-shadows.js)
+ * @param {{name: string, w: number, h: number, rgba: Uint8Array, mask: Uint8Array|null, onlyToLearn?: boolean, isWrong?: boolean, known?: Uint8Array}[]} icons `mask` is the
+ *   shadow that the rules find, `known` the right one (known-shadows.js); one that `isWrong` is not learned from
  * @returns {{toLearn: object[], toTest: object[]}} All pictures of an item, and those that look the same, are in one of the two: else the
  *   test would ask what was taught.
  */
@@ -77,5 +77,8 @@ export function chooseIcons(icons) {
 	const known = icons
 		.filter((icon) => icon.known && !items.has(itemOf(icon)) && !looks.has(icon.rgba.join()))
 		.map((icon) => ({ ...icon, mask: icon.known, isKnown: true }));
-	return { toLearn: [...good.filter((icon) => !isTested(icon) && !icon.known), ...known], toTest };
+	return {
+		toLearn: [...good.filter((icon) => !isTested(icon) && !icon.known && !icon.isWrong), ...known],
+		toTest,
+	};
 }
