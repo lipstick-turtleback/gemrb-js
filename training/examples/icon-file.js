@@ -21,6 +21,14 @@ export const keepOthers = (games, before) => {
 	return [...games, ...before.filter(({ name }) => !names.has(name))];
 };
 
+/**
+ * The signs that are carved into empty slots and buttons: an amulet, boots, a helmet. The files of the same group also hold the gears and the
+ * dial of the clock, empty slots, text cursors and formations. These are no icons, and nothing is to be learned from them.
+ */
+const SIGN =
+	/^STON(AMUL|ARM|BELT|BOOT|CLOK|FORM|GLET|HELM|ITEM|QUIV|RING|SHIL|SONG|SPEC|SPEL|WEAP)#/;
+export const onlySigns = (pictures) => pictures.filter(({ name }) => SIGN.test(name));
+
 /** @returns {Promise<GameIcons[]>} */
 export async function readIcons(path = ICONS) {
 	if (!existsSync(path))
@@ -32,6 +40,6 @@ export async function readIcons(path = ICONS) {
 		name,
 		items: own(items),
 		spells: own(spells),
-		signs: own(signs),
+		signs: own(onlySigns(signs)),
 	}));
 }

@@ -31,10 +31,10 @@ const isSpell = (icon) =>
 /** Pictures of spells without a shadow; those on which the rules find one are scrolls. */
 const stonesOf = ({ spells }) => withShadow(spells).filter(({ mask }) => mask === null);
 
-/** There are few signs, so they are there several times: one in five of the pictures without a shadow is a sign. */
-function signsOf(game, stones) {
-	const signs = game.signs.map((sign) => ({ ...sign, mask: null }));
-	const times = Math.ceil(stones.length / 4 / signs.length);
+/** There are few signs, so they are there several times: about one in ten of the pictures without a shadow is a sign. */
+function repeatSigns(signs, stones) {
+	if (!signs.length) return [];
+	const times = Math.ceil(stones.length / 9 / signs.length);
 	return Array(times).fill(signs).flat();
 }
 
@@ -93,10 +93,11 @@ export function newOnes(more, icons) {
  * @returns {{icons: object[], plain: object[]}} the icons of items, and pictures without a shadow
  */
 export function collectIcons([first, ...more], log = console.log) {
-	const stones = stonesOf(first);
-	let [icons, plain] = [
+	const bare = (signs) => signs.map((sign) => ({ ...sign, mask: null }));
+	let [icons, stones, signs] = [
 		withShadow(first.items).map(withKnownShadow).map(markWrong),
-		[...stones, ...signsOf(first, stones)],
+		stonesOf(first),
+		bare(first.signs),
 	];
 	for (const game of more) {
 		const onlyToLearn = (list) =>
@@ -104,9 +105,10 @@ export function collectIcons([first, ...more], log = console.log) {
 		const things = game.items.filter((icon) => !isSpell(icon));
 		const spells = [...game.spells, ...game.items.filter(isSpell)];
 		const items = onlyToLearn(newOnes(withShadow(things), icons)).map(markWrong);
-		plain = [...plain, ...onlyToLearn(newOnes(stonesOf({ spells }), plain))];
+		stones = [...stones, ...onlyToLearn(newOnes(stonesOf({ spells }), stones))];
+		signs = [...signs, ...onlyToLearn(newOnes(bare(game.signs), signs))];
 		icons = [...icons, ...items];
 		log(`${items.filter((icon) => !icon.isWrong).length} new icons from ${game.name}`);
 	}
-	return { icons, plain };
+	return { icons, plain: [...stones, ...repeatSigns(signs, stones)] };
 }

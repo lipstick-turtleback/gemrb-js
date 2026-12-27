@@ -7,10 +7,13 @@ import { join } from "node:path";
 import test from "node:test";
 import { openDoubtingFinder } from "../../tools/open-finder.mjs";
 import { difference, sizeOf, sortChanges } from "../reports/changes.js";
+import { folderOf, gamePages, iconTable, isDoubtful, markIcons } from "../reports/game-icons.js";
+import { generatedIcon } from "../reports/generated-icons.js";
 import { chooseHardIcons, chooseSpellsAndSigns } from "../reports/hard-icons.js";
 import { iconPage, VIEWS, writePages } from "../reports/labeled-pictures.js";
 import { createMarks, kindOf } from "../reports/marks.js";
 import { madePages, mistakesOf, realPages } from "../reports/measured-pages.js";
+import { numberedPages } from "../reports/numbered-pages.js";
 import { comparedThings } from "../reports/readme-pictures.js";
 import { runNetworks } from "../reports/run-networks.js";
 import { IN_GAME } from "../settings.js";
@@ -215,4 +218,70 @@ test("in the first picture of the README the network is nearly right where the r
 			`${name}: the rules ${rules.wrong}`,
 		);
 	}
+});
+
+test("many icons are spread over pages, and their numbers go on from page to page", () => {
+	const icon = { w: 2, h: 2, rgba: new Uint8Array(16).fill(255) };
+	const icons = Array.from({ length: 181 }, (_, n) => ({
+		icon,
+		name: `<${n}>`,
+		views: [VIEWS.asItIs()],
+	}));
+	const pages = numberedPages("page", { title: "All", text: "", icons });
+	assert.deepEqual(Object.keys(pages), ["page-1", "page-2"]);
+	assert.match(pages["page-1"], /page 1 of 2, icons 1 to 180/);
+	assert.match(pages["page-2"], />181<\/b> &#60;180&#62;/);
+	assert.deepEqual(numberedPages("page", { title: "None", text: "", icons: [] }), {});
+});
+
+test("every icon of the games is marked, and a picture that is there twice is shown once", async () => {
+	const withShadow = generatedIcon(16);
+	const bare = { ...withShadow, rgba: withShadow.rgba.slice() };
+	for (const [i, isShadow] of withShadow.label.entries())
+		if (isShadow) bare.rgba.fill(0, i * 4, i * 4 + 4);
+	const named = (name, one) => ({ name, w: one.w, h: one.h, rgba: one.rgba });
+	const empty = { name: "EMPTY#0", w: 4, h: 4, rgba: new Uint8Array(64) };
+	const games = [
+		{
+			name: "Baldur's Gate",
+			items: [named("A#0", withShadow), named("B#0", bare)],
+			spells: [],
+			signs: [empty],
+		},
+		{ name: "Another", items: [named("C#0", withShadow)], spells: [], signs: [] },
+	];
+	const marked = await markIcons(games, IN_GAME);
+	assert.deepEqual(
+		marked.map(({ icon, mask }) => [icon.name, !!mask]),
+		[
+			["A#0", true],
+			["B#0", false],
+			["EMPTY#0", false],
+			["C#0", true],
+		],
+	);
+	assert.equal(marked[3].sameAs.icon.name, "A#0");
+	const pages = gamePages(marked, "Baldur's Gate");
+	assert.deepEqual(Object.keys(pages), ["with-shadow-1", "without-shadow-1"]);
+	assert.match(pages["with-shadow-1"], /A#0/);
+	assert.doesNotMatch(pages["without-shadow-1"], /EMPTY/);
+	assert.deepEqual(
+		gamePages(marked, "Another"),
+		{},
+		"its only picture is on the pages of the first",
+	);
+	const sure = { ...marked[0] };
+	assert.equal(isDoubtful(sure), false);
+	assert.ok(isDoubtful({ ...sure, rules: null }), "the rules find none");
+	const refused = { ...sure, mask: null, rules: null, marks: sure.marks.map(() => 1) };
+	assert.ok(isDoubtful(refused), "a large shadow that the check did not believe");
+	assert.ok(!isDoubtful({ ...refused, marks: sure.marks.map((_, i) => (i === 0 ? 1 : 0)) }));
+	const inDoubt = gamePages([{ ...marked[0], mask: null }], "Baldur's Gate");
+	assert.deepEqual(Object.keys(inDoubt), ["in-doubt-1"]);
+	assert.match(inDoubt["in-doubt-1"], /network: not sure enough, rules: shadow/);
+	const lines = iconTable(marked).trim().split("\n");
+	assert.equal(lines.length, 5);
+	assert.match(lines[3], /"empty picture"/);
+	assert.match(lines[4], /"Another","item","C#0".*"Baldur's Gate: A#0"$/);
+	assert.equal(folderOf("Baldur's Gate II"), "baldurs-gate-ii");
 });

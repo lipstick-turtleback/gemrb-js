@@ -72,7 +72,7 @@ async function lookAtRealIcons(items, others, network) {
 }
 
 await run(async (argv) => {
-	const args = readArguments(argv, { size: undefined, folder: undefined });
+	const args = readArguments(argv, { size: undefined, folder: undefined, only: undefined });
 	const network = networkToMeasure(args);
 	const isInGame = network === IN_GAME;
 	console.log(

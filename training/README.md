@@ -1,6 +1,6 @@
 # Training the shadow finder
 
-This project teaches a small neural network to see one thing: which pixels of an old game icon are its shadow. It learns on your own computer, from the icons of the games you own, and ends up as a file of 412 KB that [GemRB.js](../README.md) uses while you play.
+This project teaches a small neural network to see one thing: which pixels of an old game icon are its shadow. It learns on your own computer, from the icons of the games you own and from icons that scripts draw, and ends up as a file of 412 KB that [GemRB.js](../README.md) uses while you play.
 
 ![Eight things: a cloak, a halberd, a harp, a lantern, boots, a flail, keys and a dagger. Each is shown as an icon with its shadow, then without it by the rules and by the network, with wrong pixels in color. The rules get 38 to 378 pixels wrong, the network none to 8](docs/rules-and-network.png)
 
@@ -26,18 +26,30 @@ A network learns from examples with the right answer. Here is the problem: nobod
 
 The network then practices on dark things that the rules themselves would get wrong. It can become better than the rules that helped to teach it.
 
-Some of the examples are of other kinds, each against a mistake that was seen. Nearly half are things that scripts draw; the next part shows them. One in eight is a picture without any
-shadow but with dark edges, so that it also learns when to say "none".
+One example in eight is a picture without any shadow but with dark edges, so that it also learns when to say "none".
+
+### Real icons, generated ones, or both
+
+**The network in the game learned from both.** Of 100 examples about 56 come from icons of the games and 44 are drawn by scripts. Each kind has what the other lacks:
+
+| Learns from                      | Command                                | Needs a game | Good for                                            | Lacks                                           |
+| -------------------------------- | -------------------------------------- | ------------ | --------------------------------------------------- | ----------------------------------------------- |
+| **Both**, as the one in the game | `node --run train`                     | yes          | the game                                            |                                                 |
+| Only real icons                  | `node --run train -- --only real`      | yes          | seeing what the generated ones add                  | thin, dark and open things: the games have few  |
+| Only generated icons             | `node --run train -- --only generated` | no           | trying it without a game, workshops, sharing freely | the look of real icons, which it has never seen |
+
+With `--only` the training starts from nothing, since the network in the game has already learned from both, and works in a folder of its own, `_output_/only-real/` or `_output_/only-generated/`. Its score is measured on its own kind of icons, so the scores of the three cannot be compared. `node --run measure -- --only real`
+asks all of them the same.
 
 ### Things that scripts draw
 
-Nearly half of the examples are drawn by scripts. The games have few harps and spiders, and few examples teach little.
+The games have few harps and spiders, and few examples teach little.
 
 ![Every kind of thing that the scripts can draw, 48 in all, each six times in other shapes, sizes and colors: small models such as cloaks, harps, necklaces and flames, then thin and dark things and gems, things on threads, and things with openings](docs/all-kinds.png)
 
 _All 48 kinds, six of each, as the network gets them. Shape, size, turn, colors and shadow are left to chance, so no two are alike. No game art is in this picture; `node --run examples` draws it anew._
 
-They need not be pretty. What counts is that thing and shadow meet in the way they do in the games. [Part 2 of the guide](docs/guide/2-the-examples.md#3-things-that-scripts-draw) says what each group is for.
+They need not be pretty. What counts is that thing and shadow meet in the way they do in the games. [1,000 of them](docs/generated-icons.md) are on pages of their own, each with and without its shadow. [Part 2 of the guide](docs/guide/2-the-examples.md#3-things-that-scripts-draw) says what each group is for.
 
 ### How good it is
 
@@ -64,6 +76,8 @@ The same for [thin and dark things and gems](docs/measured/drawn-1.png) and for 
 ### Read more
 
 - **[The guide](docs/guide/README.md)** explains all of it in six parts: the problem, the examples, the network and its training, the check, the way into the game, and [the network in code](docs/guide/6-in-code.md), with excerpts and references.
+- **[From an idea to a network in the game](docs/history.md)** tells how it came about, wrong turns included, as a case for a workshop: 17 lessons, exercises that need no game, and questions to discuss.
+- [The generated icons](docs/generated-icons.md): 1,000 of them, how they are made, and how to draw more.
 - [The notes](docs/how-it-learns.md) say why each kind of example is there, what was tried and what came out.
 - [The shadow finder](../packages/shadow-finder/docs/how-it-works.md) is the package that the game uses: rules, network and check, in short.
 
@@ -93,24 +107,27 @@ The training goes in rounds of 20 minutes. The score falls when a round begins a
 
 ![The first minutes of a training in a terminal: where it starts and saves, the icons of each game, and a line with the score every half a minute](docs/training-run.png)
 
-| Option                      | What it does                                                               |
-| --------------------------- | -------------------------------------------------------------------------- |
-| `--minutes 2`, `--hours 24` | trains for that long                                                       |
-| `--size large`              | trains the [larger network](#the-sizes)                                    |
-| `--folder try`              | works in `_output_/try/`, so that nothing you have is touched              |
-| `--new`                     | starts from nothing; only where there is no network yet, so none gets lost |
+| Option                      | What it does                                                                        |
+| --------------------------- | ----------------------------------------------------------------------------------- |
+| `--minutes 2`, `--hours 24` | trains for that long                                                                |
+| `--size large`              | trains the [larger network](#the-sizes)                                             |
+| `--folder try`              | works in `_output_/try/`, so that nothing you have is touched                       |
+| `--only generated`          | learns from [real or from generated icons only](#real-icons-generated-ones-or-both) |
+| `--new`                     | starts from nothing; only where there is no network yet, so none gets lost          |
 
 Options come after `--`: `node --run train -- --minutes 2`. To begin again from the network in the game, delete the folder of the network in `_output_/`.
 
 ## Look at the result
 
-| Command               | What it does                                                                                                                                            |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node --run measure`  | measures the network on icons it never learned from, beside the game's and the rules, and draws the real icons on which a mistake is likely             |
-| `node --run compare`  | draws the real icons on which the new network and the game's differ; `--icons IBOW26,OHDISMS1` draws those you name                                     |
-| `node --run examples` | draws some of what the network learns from, and all kinds of drawn things on one page; `--count 300` more of it, `--readme` the pictures of this README |
+| Command                | What it does                                                                                                                                            |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node --run measure`   | measures the network on icons it never learned from, beside the game's and the rules, and draws the real icons on which a mistake is likely             |
+| `node --run compare`   | draws the real icons on which the new network and the game's differ; `--icons IBOW26,OHDISMS1` draws those you name                                     |
+| `node --run examples`  | draws some of what the network learns from, and all kinds of drawn things on one page; `--count 300` more of it, `--readme` the pictures of this README |
+| `node --run generated` | draws 1,000 [generated icons](docs/generated-icons.md), other ones each time, without a shadow and with one; needs no game                              |
+| `node --run icons`     | draws every icon of all games on numbered pages: with a shadow, without, and in doubt; and a table of all, `icons.csv`                                  |
 
-`measure` and `compare` take the same `--size` and `--folder` as the training. In the table of `measure`, "shadow left" is the share of the shadow still there, "thing lost" the share of the thing taken away with it, and "nearly perfect" the share of pictures with
+`measure` and `compare` take the same `--size`, `--only` and `--folder` as the training. In the table of `measure`, "shadow left" is the share of the shadow still there, "thing lost" the share of the thing taken away with it, and "nearly perfect" the share of pictures with
 at most one wrong pixel in a hundred. Drawn things and shadows to the left are not counted in "all".
 
 The pictures of both have a title, names, and a text that says what to look for. Those of `measure` are in `_output_/normal/measured/`:
@@ -124,10 +141,22 @@ The pictures of both have a title, names, and a text that says what to look for.
 
 Begin with `1-made-…` to see which kind of thing needs more examples, and with `2-icons-…` to see whether the game would look better.
 
+### All icons of the games
+
+`node --run icons` takes about a minute and writes some 70 pages into `_output_/icons/`, a folder for each game. A picture that several games have is shown once, for the first of them.
+
+| Pages            | What they show                                                                                                                                               |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `with-shadow`    | network and rules both find a shadow; in red what the game takes away                                                                                        |
+| `without-shadow` | neither finds one                                                                                                                                            |
+| `in-doubt`       | they disagree, or the network found a large shadow that its check did not believe. In red what the network marks, then what the rules mark. Begin with these |
+
+`icons.csv` has a line for every icon, also for those that are there twice.
+
 ## What is where
 
 ```
-commands/    the five commands
+commands/    the seven commands
 examples/    takes the icons out of the games (extract-icons.js) and makes what the network learns from: make-example.js says how
 learning/    trains: lesson.js is the training itself, in a browser page that reaches the graphics card
 reports/     measures and draws
@@ -141,13 +170,15 @@ _output_/    all that the other commands write, a folder for each network; only 
     measured/           0-marks.png, then the worst mistakes, real icons, and spells and signs
     compared/           most-changed.png and others
   large/                the same for the larger one
-  examples/             all-kinds.png, mixed.png, recolored.png, drawn.png, threads.png, openwork.png, models.png, left.png
-docs/        guide/ explains everything in six parts, how-it-learns.md has the notes; and the pictures of both
+  icons/                every icon of the games, a folder for each game, and icons.csv
+  examples/             generated/, all-kinds.png, mixed.png, recolored.png, drawn.png, threads.png, openwork.png, models.png, left.png
+docs/        guide/ explains everything in six parts, history.md is the case for a workshop, how-it-learns.md has the notes
+  generated/ 1,000 generated icons, shown by generated-icons.md
   measured/  four pictures of `measure` that hold no game art
 ```
 
 `icons.bin` and most pictures in `_output_/` are the games' art, so they stay out of git. Of those that `measure` draws, only five hold none: `0-marks`, a table, and `1-made-drawn-1` to `-4`, which a script drew. `1-made-items` and `1-made-left` are called made
-as well, but they are icons of the games with a new shadow. Never add those, nor any `2-icons-…`, `3-spells-…` or picture of `compare`. The best network, `_output_/normal/shadow-finder.bin`, is in git: it holds only numbers, and hours of training. Commit it after each training that made it better, and every
+as well, but they are icons of the games with a new shadow. Never add those, nor any `2-icons-…`, `3-spells-…`, picture of `compare` or page in `icons/`. The pages of `generated` hold no game art. The best network, `_output_/normal/shadow-finder.bin`, is in git: it holds only numbers, and hours of training. Commit it after each training that made it better, and every
 state of it can be had again. Backups and the networks of other folders stay on your computer.
 `icons.bin` is a list of games as Node.js writes it (`v8.serialize`), packed with gzip; `examples/icon-file.js` reads and writes it. Each icon has a name, a width, a height and its pixels (RGBA). From the project around it this folder uses the engine, which reads them, and the
 game's code for shadows, so what is measured here is what the game shows.

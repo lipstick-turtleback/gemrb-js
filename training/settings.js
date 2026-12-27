@@ -6,6 +6,8 @@ import { SIZES } from "@gemrb-js/shadow-finder/network";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { DEFAULT_GAME_ROOT, parseArgs } from "../tools/chu-harness.mjs";
 
+/** What a network may learn from, when not from both: icons of the games, or things that scripts draw. */
+export const ONLY = ["real", "generated"];
 const PROJECT = resolve(import.meta.dirname, "..");
 /** All that the other commands write: made from the games' art, so not in git. */
 export const OUTPUT = resolve(import.meta.dirname, "_output_");
@@ -48,11 +50,13 @@ export function readArguments(argv, known) {
 	}
 	if (args.size !== undefined && !Object.hasOwn(SIZES, args.size))
 		throw new Error(`--size is ${Object.keys(SIZES).join(" or ")}, not ${args.size}`);
+	if (args.only !== undefined && !ONLY.includes(args.only))
+		throw new Error(`--only is ${ONLY.join(" or ")}, not ${args.only}`);
 	return args;
 }
 
-/** What the output folder of a network holds. The folder has the name of its size, or one of its own. */
-export function filesOf({ size = "normal", folder = size }) {
+/** What the output folder of a network holds. The folder has the name of its size, or `only-real` and the like, or one of its own. */
+export function filesOf({ size = "normal", only, folder = only ? `only-${only}` : size }) {
 	const home = resolve(OUTPUT, folder);
 	return {
 		network: resolve(home, "shadow-finder.bin"),
@@ -65,7 +69,7 @@ export function filesOf({ size = "normal", folder = size }) {
 export function networkToMeasure(args, exists = existsSync) {
 	const { network } = filesOf(args);
 	if (exists(network)) return network;
-	if (args.size ?? args.folder) throw new Error(`there is no ${shown(network)}`);
+	if (args.size ?? args.folder ?? args.only) throw new Error(`there is no ${shown(network)}`);
 	return IN_GAME;
 }
 

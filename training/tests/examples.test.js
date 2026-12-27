@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { newOnes } from "../examples/collect-icons.js";
+import { drawKind, SCRIPTS } from "../examples/draw-kind.js";
 import { drawAnyModel, drawModel, MODELS } from "../examples/draw-models.js";
 import { drawOpenwork, OPENWORK } from "../examples/draw-openwork.js";
 import { drawThing, THINGS } from "../examples/draw-thing.js";
@@ -298,6 +299,35 @@ test("a shadow is told by how far the thing was moved, also between strings that
 	}
 	assert.deepEqual(shadowByMove({ w, h, rgba }, [5, 3]), right);
 	assert.notDeepEqual(shadowByMove({ w, h, rgba }, [4, 3]), right);
+});
+
+test("it learns from real icons only, or from generated ones only, when asked to", () => {
+	const plain = [{ ...icons[0], mask: null }];
+	const numbers = Array.from({ length: 200 }, (_, n) => n);
+	const real = createExamples(icons, { plain, only: "real" });
+	const byHand = createExamples(icons, { plain, drawn: 0, threads: 0, openwork: 0, models: 0 });
+	for (const n of numbers)
+		assert.deepEqual(real.example(real.toLearn, n), byHand.example(byHand.toLearn, n));
+	// without a single icon of a game: anything taken from one would fail
+	const generated = createExamples([], { only: "generated" });
+	const labels = numbers.map((n) => generated.example([], n).label);
+	const withShadow = labels.filter((label) => label.includes(1)).length;
+	assert.ok(withShadow > 130 && withShadow < 190, `${withShadow} of 200 have a shadow`);
+	// the test asks each kind as before
+	const both = createExamples(icons);
+	for (const { example } of [real, generated])
+		assert.deepEqual(example([], 5, "models"), both.example([], 5, "models"));
+});
+
+test("any kind that a script draws gets a shadow when it needs one, below the same thing", () => {
+	for (const script of SCRIPTS)
+		for (const [number, kind] of script.kinds.entries()) {
+			const { rgba, label } = drawKind(script, kind, number, true);
+			assert.ok(label.includes(1), kind);
+			const usual = drawKind(script, kind, number);
+			for (let i = 0; i < label.length; i++)
+				if (!label[i]) assert.equal(rgba[i * 4 + 3], usual.label[i] ? 0 : usual.rgba[i * 4 + 3]);
+		}
 });
 
 test("an icon whose shadow the rules miss is not learned from, and the test keeps its icons", () => {

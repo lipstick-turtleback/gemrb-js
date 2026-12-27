@@ -27,7 +27,12 @@ const timeText = (minutes) => {
 export const startLines = ({ device, numbers, learnsFrom, testedOn, best }, minutes) =>
 	[
 		fact("network", `${number(numbers)} numbers, on ${device}`),
-		fact("icons", `learns from ${number(learnsFrom)}, tested on ${testedOn} others`),
+		fact(
+			"icons",
+			learnsFrom
+				? `learns from ${number(learnsFrom)}, tested on ${testedOn} others`
+				: "all drawn by scripts, none of the games",
+		),
 		fact("score", best ? `${best.toFixed(4)} to beat; 1 is perfect` : "none yet; 1 is perfect"),
 		fact("time", timeText(minutes)),
 		fact("stop", "Ctrl+C, at any time: the best one is saved, and the same command goes on"),

@@ -325,6 +325,8 @@ Rules are numbered for citation and the numbers never change. By theme:
       Node process on the machine over 4 GB (never its own ancestors); arm it
       in any session that runs Node work. `npm run mem:watchdog:once` for a
       single scan, `--pid PID` to scope it.
+    - **Not for the commands of `training/`** (owner directive, 2026-12-27): this rule and rule 19 were made for
+      the port of the engine. The shadow finder's commands are plain `node commands/….js`, without guard or heap limit.
     - `GRB_MEM_GUARD=off` is for a debugged, justified single run only; it
       logs a violation warning and is never how a commit was verified.
 

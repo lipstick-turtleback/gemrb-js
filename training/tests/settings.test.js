@@ -17,11 +17,15 @@ test("an unknown option, a wrong size and a missing value are refused before hou
 	assert.throws(() => readArguments(["--hours"], known), /--hours needs a value/);
 	assert.throws(() => readArguments(["--size"], known), /--size needs a value/);
 	assert.throws(() => readArguments(["--new", "yes"], known), /--new needs no value/);
+	const only = { only: undefined };
+	assert.equal(readArguments(["--only", "real"], only).only, "real");
+	assert.throws(() => readArguments(["--only", "both"], only), /real or generated, not both/);
 });
 
 test("each size has its folder, and what is asked for has to be there", () => {
 	assert.equal(filesOf({}).network, `${OUTPUT}/normal/shadow-finder.bin`);
 	assert.equal(filesOf({ size: "large" }).network, `${OUTPUT}/large/shadow-finder.bin`);
+	assert.equal(filesOf({ only: "real" }).network, `${OUTPUT}/only-real/shadow-finder.bin`);
 	assert.equal(filesOf({ size: "large", folder: "try" }).measured, `${OUTPUT}/try/measured`);
 	const [there, missing] = [() => true, () => false];
 	assert.equal(networkToMeasure({}, there), filesOf({}).network);

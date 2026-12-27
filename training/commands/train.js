@@ -1,6 +1,7 @@
 /** `npm run train`: teaches the network further. README.md says how it works and what the options are. */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { SIZES } from "@gemrb-js/shadow-finder/network";
 import { collectIcons } from "../examples/collect-icons.js";
 import { readIcons } from "../examples/icon-file.js";
@@ -31,24 +32,29 @@ await run(async (argv) => {
 		hours: undefined,
 		size: undefined,
 		folder: undefined,
+		only: undefined,
 		new: false,
 	});
 	const minutes = minutesOf(args);
 	const { network } = filesOf(args);
 	const widths = SIZES[args.size ?? "normal"];
-	const from = chooseStart(network, args.new);
+	const { only } = args;
+	// the network in the game has learned from both kinds, so going on from it would tell nothing
+	const from = chooseStart(network, args.new || (only !== undefined && !existsSync(network)));
 	console.log(title("Training the shadow finder"));
 	console.log(fact("starts from", from ? shown(from) : "nothing"));
 	console.log(fact("saves in", shown(network)));
 	const start = from && growNetwork(await readNetwork(from), widths);
-	const { icons, plain } = collectIcons(await readIcons(), (line) =>
-		console.log(fact("games", line)),
-	);
+	if (only) console.log(fact("learns from", `${only} icons only`));
+	const { icons, plain } =
+		only === "generated"
+			? { icons: [], plain: [] }
+			: collectIcons(await readIcons(), (line) => console.log(fact("games", line)));
 	stayAwake();
 
 	let [best, isSaved] = [0, false];
 	await runLesson(
-		{ icons, plain, widths, start, minutes },
+		{ icons, plain, widths, start, minutes, only },
 		{
 			async save(learned) {
 				await writeWhole(network, packNetwork(learned));
@@ -68,7 +74,7 @@ await run(async (argv) => {
 		},
 	);
 	const how = `Done after ${duration(minutes * 60_000)}.`;
-	const options = ["size", "folder"]
+	const options = ["size", "only", "folder"]
 		.filter((name) => args[name])
 		.map((name) => `--${name} ${args[name]}`);
 	console.log(endLines({ how, best, isSaved, options: options.join(" ") }));

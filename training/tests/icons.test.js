@@ -8,7 +8,7 @@ import test from "node:test";
 import { strToU8, zipSync } from "fflate";
 import { collectIcons } from "../examples/collect-icons.js";
 import { extractIcons } from "../examples/extract-icons.js";
-import { keepOthers, readIcons, writeIcons } from "../examples/icon-file.js";
+import { keepOthers, onlySigns, readIcons, writeIcons } from "../examples/icon-file.js";
 import { createExamples } from "../examples/make-example.js";
 import { unpack } from "../examples/unpack.js";
 
@@ -22,7 +22,7 @@ const game = (name, items) => ({
 	name,
 	items,
 	spells: [icon("SPELL#0", 90, 20, 20)],
-	signs: [icon("SIGN#0", 60, 16, 16)],
+	signs: [icon("STONRING#0", 60, 16, 16)],
 });
 const first = game(
 	"First",
@@ -120,3 +120,32 @@ test("only the files that were asked for come out of a zip, and a missing one is
 		assert.equal(await readFile(join(to, "data/a.bif"), "utf8"), "a");
 		await assert.rejects(unpack(zip, ["c.bif"], to), /all\.zip has no c\.bif/);
 	}));
+
+test("signs are taken from every game, and gears, dials, slots and text cursors from none", async () => {
+	const names = [
+		"STONHELM#0",
+		"CGEAR#1",
+		"CDIAL#0",
+		"STONSLOT#4",
+		"STONEBIG#0",
+		"STONSML#2",
+		"FORM1#0",
+	];
+	const second = { ...game("Second", []), signs: names.map((name) => icon(name, 90, 30, 12)) };
+	assert.deepEqual(
+		onlySigns(second.signs).map(({ name }) => name),
+		["STONHELM#0"],
+	);
+	await inFolder(async (folder) => {
+		const path = join(folder, "icons.bin");
+		await writeIcons([first, second], path);
+		const games = await readIcons(path);
+		assert.deepEqual(
+			games.map(({ signs }) => signs.map(({ name }) => name)),
+			[["STONRING#0"], ["STONHELM#0"]],
+		);
+		const { plain } = collectIcons(games, () => {});
+		const taught = new Set(plain.map(({ name }) => name));
+		assert.ok(taught.has("STONRING#0") && taught.has("Second/STONHELM#0"));
+	});
+});

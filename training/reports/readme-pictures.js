@@ -4,11 +4,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { findShadow, plausible } from "@gemrb-js/shadow-finder";
 import { askFinder, marksOf } from "@gemrb-js/shadow-finder/network";
-import { castShadow } from "../examples/cast-shadow.js";
-import { drawAnyModel, drawModel, MODELS } from "../examples/draw-models.js";
-import { drawOpenwork, OPENWORK } from "../examples/draw-openwork.js";
-import { drawThing, THINGS } from "../examples/draw-thing.js";
-import { drawThreads, THREADS } from "../examples/draw-threads.js";
+import { drawKind, inWords, SCRIPTS } from "../examples/draw-kind.js";
+import { drawModel } from "../examples/draw-models.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { createRandom } from "../examples/random.js";
 import { readNetwork } from "../learning/network-file.js";
@@ -208,31 +205,16 @@ function drawnThings(example) {
 	return `<div style="display: inline-grid; gap: 8px 16px; align-items: center; grid-template-columns: repeat(4, auto)">${groups.join("")}</div>`;
 }
 
-/** Each script with the names of what it draws; `isLowerRight` as the training has it. */
-const SCRIPTS = [
-	["Small models with light on them", drawAnyModel, MODELS, false],
-	["Thin, dark, in pieces, or cut like a gem", drawThing, THINGS, false],
-	["On a thread, or a thread itself", drawThreads, THREADS, true],
-	["With openings and many edges", drawOpenwork, OPENWORK, true],
-];
 /** How often each kind is on the page. */
 const TIMES = 6;
-const inWords = (name) => name.replace(/[A-Z]/g, (one) => ` ${one.toLowerCase()}`);
 
 /** Every kind of thing that the scripts can draw, each a few times, as the training gets it. */
 function allKinds() {
-	const random = createRandom();
-	const one = (draw, kind, isLowerRight, number) => {
-		const rgba = new Uint8Array(SIDE * SIDE * 4);
-		random.start(number);
-		draw(rgba, SIDE, random, kind);
-		castShadow(rgba, SIDE, { isDrawn: true, isLeft: false, isLowerRight, isTaught: true }, random);
-		return show({ rgba }, null, SIDE, 1.5);
-	};
-	const groups = SCRIPTS.map(([title, draw, kinds, isLowerRight]) => {
+	const groups = SCRIPTS.map((script) => {
+		const { title, kinds } = script;
 		const rows = kinds.map((kind, row) => {
 			const all = Array.from({ length: TIMES }, (_, n) =>
-				one(draw, kind, isLowerRight, row * TIMES + n),
+				show(drawKind(script, kind, row * TIMES + n), null, SIDE, 1.5),
 			);
 			return `<figure><div class="pair">${all.join("")}</div>${inWords(kind)}</figure>`;
 		});

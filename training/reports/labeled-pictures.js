@@ -63,7 +63,8 @@ export const VIEWS = {
 };
 
 /** What is small is shown twice as large as the others. */
-const [LARGE, SMALL, CELL] = [72, 36, 108];
+const [LARGE, SMALL] = [72, 36];
+export const CELL = 108;
 
 /** The part of a picture that is not empty: its left, top, width and height. */
 function boxOf({ w, h, rgba }) {
@@ -82,8 +83,8 @@ function boxOf({ w, h, rgba }) {
 	return [xs.min, ys.min, xs.max - xs.min + 1, ys.max - ys.min + 1];
 }
 
-/** One icon, once for each of its views. */
-function iconRow({ icon: { name, w, h, rgba }, note, views }) {
+/** One icon, once for each of its views, always at the same place. */
+export function iconCells({ w, h, rgba }, views) {
 	const [x0, y0, wide, high] = boxOf({ w, h, rgba });
 	const size = Math.max(wide, high) <= SMALL ? SMALL : LARGE;
 	const [left, top] = [wide, high].map((one) => Math.floor((size - one) / 2));
@@ -95,8 +96,13 @@ function iconRow({ icon: { name, w, h, rgba }, note, views }) {
 			return view(i, rgba.subarray(i * 4, i * 4 + 3));
 		}),
 	);
+	return `<div class="cells">${cells.join("")}</div>`;
+}
+
+function iconRow({ icon, note, views }) {
+	const { name } = icon;
 	const text = note ? ` <span>${safe(note)}</span>` : "";
-	return `<figure><div class="cells">${cells.join("")}</div><div class="name">${safe(name)}${text}</div></figure>`;
+	return `<figure>${iconCells(icon, views)}<div class="name">${safe(name)}${text}</div></figure>`;
 }
 
 /**

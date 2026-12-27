@@ -7,6 +7,8 @@ networks. Part 6 is for programmers.
 
 _The whole way, for one lantern that a script drew. Pictures 1 to 3 happen in the training, 4 to 6 in the game._
 
+How it came about is told in [From an idea to a network in the game](../history.md), a case for a workshop.
+
 ## Contents
 
 **[Part 1: The problem](1-the-problem.md)**

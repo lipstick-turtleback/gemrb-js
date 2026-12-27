@@ -18,6 +18,11 @@ import { stepSize } from "./pace.js";
 const [BATCH, FOLLOW, PAUSE] = [16, 10, 30_000];
 /** What it is scored on. Without drawn things, threads, openwork, models and shadows to the left, what it learns of them would not be saved. */
 const TEST = { recolored: 128, drawn: 32, left: 16, threads: 32, openwork: 32, models: 32 };
+/** These are icons of the games; the others are drawn by scripts. */
+const REAL = ["recolored", "left"];
+/** Trained on one kind only, it is scored on that kind: so `generated` needs no game at all. */
+export const testsFor = (only) =>
+	Object.entries(TEST).filter(([kind]) => !only || REAL.includes(kind) === (only === "real"));
 
 /** What the network sees of examples, and the right answers. */
 function toTensors(examples) {
@@ -46,8 +51,8 @@ function howWrong(model, { input, answer }) {
 }
 
 /** @returns {(model: object) => Promise<number>} scores a network, always on the same examples */
-function createTest({ example, toTest }) {
-	const tests = Object.entries(TEST).map(([kind, count]) =>
+function createTest({ example, toTest }, only) {
+	const tests = testsFor(only).map(([kind, count]) =>
 		toTensors(Array.from({ length: count }, (_, n) => example(toTest, n, kind))),
 	);
 	return async (model) => {
@@ -73,10 +78,11 @@ function createTest({ example, toTest }) {
  * @param {number[]} given.widths
  * @param {{layers: object[]}|null} given.start the network to go on from, or null for a new one
  * @param {number} given.minutes
+ * @param {"real"|"generated"} [given.only] what it learns from, when not from both
  */
-export async function learn({ icons, plain, widths, start, minutes }) {
+export async function learn({ icons, plain, widths, start, minutes, only }) {
 	await tf.ready();
-	const examples = createExamples(icons, { plain });
+	const examples = createExamples(icons, { plain, only });
 	const { toLearn, toTest, example } = examples;
 	const [model, average] = [buildModel(widths, SIDE), buildModel(widths, SIDE)];
 	if (start) setNumbers(model, start);
@@ -89,7 +95,7 @@ export async function learn({ icons, plain, widths, start, minutes }) {
 				average.getWeights().map((mean, i) => mean.add(latest[i].sub(mean).mul(share))),
 			);
 		});
-	const score = createTest(examples);
+	const score = createTest(examples, only);
 	const optimizer = tf.train.adam(stepSize(0, minutes, !start));
 	const first = start ? Date.now() % 1e9 : 0; // going on, it gets new examples
 

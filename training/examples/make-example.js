@@ -55,7 +55,8 @@ function placeIcon({ w, h, rgba: own, mask }, side, { whole }) {
 
 /**
  * @param {object[]} icons see `chooseIcons`
- * @param {{plain?: {w: number, h: number, rgba: Uint8Array}[], drawn?: number, threads?: number, openwork?: number, models?: number, side?: number}} [options] `plain` are pictures without a shadow
+ * @param {{plain?: {w: number, h: number, rgba: Uint8Array}[], drawn?: number, threads?: number, openwork?: number, models?: number, side?: number, only?: "real"|"generated"}} [options] `plain` are pictures without a shadow;
+ *   `only` leaves the other kind out of what is learned
  */
 export function createExamples(
 	icons,
@@ -66,8 +67,10 @@ export function createExamples(
 		openwork = OPENWORK,
 		models = MODELS,
 		side = SIDE,
+		only,
 	} = {},
 ) {
+	if (only === "real") [drawn, threads, openwork, models] = [0, 0, 0, 0];
 	const { toLearn, toTest } = chooseIcons(icons);
 	const known = toLearn.filter((icon) => icon.isKnown);
 	const random = createRandom();
@@ -99,16 +102,27 @@ export function createExamples(
 
 	const oftenKnown = (from) => (known.length && chance(KNOWN_SHARE) ? known : from);
 
+	/** Things that scripts draw and nothing else, each script as often beside the others as in the mix. */
+	const generated = (from) => {
+		const at = next() * (drawn + threads + openwork + models);
+		if (at < drawn) return paint(from, drawThing, TO_THE_LEFT, true);
+		if (at < drawn + threads) return paint(from, drawThreads, 0, true);
+		if (at < drawn + threads + openwork) return paint(from, drawOpenwork, 0, true);
+		return paint(from, drawAnyModel, MODELS_TO_THE_LEFT, true);
+	};
+
 	const kinds = {
 		/** What the network learns from: some of all. */
 		mixed(from) {
+			if (only === "generated") return generated(from);
 			const kind = next();
 			if (kind < AS_IT_IS && plain.length) return placeIcon(oneOf(plain), side, random);
 			if (kind > 1 - AS_IT_IS) {
 				const icon = oneOf(oftenKnown(from));
 				if (icon.mask) return placeIcon(icon, side, random);
 			}
-			if (kind > 1 - AS_IT_IS - models) return paint(from, drawAnyModel, MODELS_TO_THE_LEFT, true);
+			if (models && kind > 1 - AS_IT_IS - models)
+				return paint(from, drawAnyModel, MODELS_TO_THE_LEFT, true);
 			const made = kind - AS_IT_IS;
 			if (made >= drawn && made < drawn + threads) return paint(from, drawThreads, 0, true);
 			if (made >= drawn + threads && made < drawn + threads + openwork)

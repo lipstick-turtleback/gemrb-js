@@ -18,7 +18,7 @@ const runThread = (networks, pictures) =>
 /**
  * @param {string[]} networks their files
  * @param {{rgba: Uint8Array, w: number, h: number}[]} pictures
- * @returns {Promise<{mask: Uint8Array|null, unsure: number}[][]>} for each picture the answer of each network; null: it has no shadow
+ * @returns {Promise<{mask: Uint8Array|null, unsure: number, marks: Uint8Array}[][]>} for each picture the answer of each network; null: it has no shadow
  */
 export async function runNetworks(networks, pictures, threads = THREADS) {
 	const parts = Array.from({ length: threads }, (_, part) =>

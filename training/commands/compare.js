@@ -46,7 +46,12 @@ function comparedPage(name, list) {
 }
 
 await run(async (argv) => {
-	const args = readArguments(argv, { size: undefined, folder: undefined, icons: undefined });
+	const args = readArguments(argv, {
+		size: undefined,
+		folder: undefined,
+		only: undefined,
+		icons: undefined,
+	});
 	const network = networkToMeasure(args);
 	if (network === IN_GAME) throw new Error("there is no new network yet: run the training first");
 	const [{ items: icons }] = await readIcons();

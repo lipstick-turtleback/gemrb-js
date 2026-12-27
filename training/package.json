@@ -6,11 +6,13 @@
 	"type": "module",
 	"license": "GPL-2.0-or-later",
 	"scripts": {
-		"extract": "node --max-old-space-size=64 ../packages/test-kit/src/mem-guard.js --label extract --limit 4G -- node --max-old-space-size=1024 commands/extract.js",
-		"train": "GRB_MEM_GUARD_MAX_MS=180000000 node --max-old-space-size=64 ../packages/test-kit/src/mem-guard.js --label train --limit 4G -- node --max-old-space-size=1024 commands/train.js",
-		"measure": "node --max-old-space-size=64 ../packages/test-kit/src/mem-guard.js --label measure --limit 4G -- node --max-old-space-size=1024 commands/measure.js",
-		"compare": "node --max-old-space-size=64 ../packages/test-kit/src/mem-guard.js --label compare --limit 4G -- node --max-old-space-size=1024 commands/compare.js",
-		"examples": "node --max-old-space-size=64 ../packages/test-kit/src/mem-guard.js --label examples --limit 4G -- node --max-old-space-size=1024 commands/examples.js"
+		"extract": "node commands/extract.js",
+		"train": "node commands/train.js",
+		"measure": "node commands/measure.js",
+		"compare": "node commands/compare.js",
+		"examples": "node commands/examples.js",
+		"generated": "node commands/generated.js",
+		"icons": "node commands/icons.js"
 	},
 	"devDependencies": {
 		"@gemrb-js/shadow-finder": "file:../packages/shadow-finder",
