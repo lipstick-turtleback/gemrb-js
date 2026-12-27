@@ -57,7 +57,7 @@ One example in eight has no shadow at all: a stone behind a spell, or a carved s
 **How is it known that a picture has no shadow?** The rules decide it. When they find no dark copy of the thing beside it, and no black that ends at its lower right, the picture counts as having none. For the carved signs it is simply set. For bright icons this is good enough, and only those are used.
 
 But where the rules miss a shadow, it would be taught as a part of the thing. So the network was asked about the 1,255 icons without a shadow by the rules. It found one on 34. Most of these are only dark outlines, and there the rules were right. On three there was a real shadow: a skull, a gauntlet and a bow. They are not learned from
-any more, nor are bracers with a pink shadow found earlier. This cannot find every mistake, since the network had learned from the same icons.
+any more, nor are bracers with a pink shadow found earlier. This cannot find every mistake, since the network had learned from the same icons. So the other 1,254 were then looked through by eye. One had a shadow, a copy of the same skull in another game. Copies are left out now too.
 
 ## 6. The mix
 

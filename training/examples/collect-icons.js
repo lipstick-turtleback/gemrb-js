@@ -13,7 +13,7 @@ const WRONG = new Set([
 	"IBELT13#0",
 	"IBOW22#0",
 ]);
-/** Those of the first game keep their place, or the test would get other icons. */
+/** They stay in the list: those of the first game or the test would get other icons, the others or a copy from the next game would come in. */
 const markWrong = (icon) => (WRONG.has(icon.name) ? { ...icon, isWrong: true } : icon);
 
 /** Each with the shadow that the rules find. */
@@ -101,13 +101,12 @@ export function collectIcons([first, ...more], log = console.log) {
 	for (const game of more) {
 		const onlyToLearn = (list) =>
 			list.map((icon) => ({ ...icon, name: `${game.name}/${icon.name}`, onlyToLearn: true }));
-		const right = game.items.filter(({ name }) => !WRONG.has(`${game.name}/${name}`));
-		const things = right.filter((icon) => !isSpell(icon));
-		const spells = [...game.spells, ...right.filter(isSpell)];
-		const items = onlyToLearn(newOnes(withShadow(things), icons));
+		const things = game.items.filter((icon) => !isSpell(icon));
+		const spells = [...game.spells, ...game.items.filter(isSpell)];
+		const items = onlyToLearn(newOnes(withShadow(things), icons)).map(markWrong);
 		plain = [...plain, ...onlyToLearn(newOnes(stonesOf({ spells }), plain))];
 		icons = [...icons, ...items];
-		log(`${items.length} new icons from ${game.name}`);
+		log(`${items.filter((icon) => !icon.isWrong).length} new icons from ${game.name}`);
 	}
 	return { icons, plain };
 }

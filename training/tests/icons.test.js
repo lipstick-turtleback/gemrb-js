@@ -89,14 +89,16 @@ test("other games add what is new, only to learn from, without the icon whose sh
 		square,
 		rolled,
 	]);
+	const again = game("Siege of Dragonspear", [icon("PINK#0", 250, 6, 24)]); // the same picture in the next game
 	const lines = [];
-	const { icons, plain } = collectIcons([first, more], (line) => lines.push(line));
-	const added = icons.filter(({ onlyToLearn }) => onlyToLearn);
+	const { icons, plain } = collectIcons([first, more, again], (line) => lines.push(line));
+	const added = icons.filter(({ onlyToLearn, isWrong }) => onlyToLearn && !isWrong);
 	assert.deepEqual(
 		added.map((one) => one.name),
 		[`${name}/WIDE#0`, `${name}/ISCRL02#0`],
 	);
-	assert.deepEqual(lines, [`2 new icons from ${name}`]);
+	assert.deepEqual(lines, [`2 new icons from ${name}`, "0 new icons from Siege of Dragonspear"]);
+	assert.ok(!createExamples(icons).toLearn.some((one) => /IBRAC26|PINK/.test(one.name)));
 	const pictures = plain.filter(({ onlyToLearn }) => onlyToLearn).map((one) => one.name);
 	assert.deepEqual(
 		pictures,
