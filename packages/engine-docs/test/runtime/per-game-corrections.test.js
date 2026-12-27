@@ -212,10 +212,28 @@ test("a scroll bar on the frame gets another place, and only that one (BARPLACE-
 		const { x, y, w, h } = createWindowFromChu(chu, 0, { getBarPlace }).getControl(id).frame;
 		return [x, y, w, h];
 	};
-	assert.deepEqual(at("bg2ee", 25), [985, 161, 16, 540], "below the frame that it crossed");
-	assert.deepEqual(at("bgee", 25), [979, 133, 16, 568]);
+	assert.deepEqual(at("bg2ee", 25), [977, 161, 16, 538], "below the frame that it crossed");
+	assert.deepEqual(at("bgee", 25), [977, 133, 16, 566]);
 	assert.deepEqual(at("bg2ee", 26), [985, 126, 16, 575]);
 	assert.deepEqual(at("bg2", 25), [985, 126, 16, 575]);
+});
+
+test("Cancel and the scroll bar stand alike on the pages for saving and loading (SAVECANCEL-1)", () => {
+	const cancelAt = (gameType) => {
+		const win = new Window(new Region(0, 0, 1024, 768), null);
+		const cancel = new Button(new Region(670, 709, 299, 45));
+		win.addSubview(cancel);
+		const page = { getControl: (id) => (id === 34 ? cancel : null) };
+		placePage(page, game(gameType), "save");
+		return [cancel.frame.x, cancel.frame.y];
+	};
+	const [x, y] = cancelAt("bg2ee");
+	// the opening of the painted frame is 303 by 43 pixels at 666, 713
+	assert.ok(Math.abs(x + 299 / 2 - (666 + 303 / 2)) <= 1, "in the middle of its frame");
+	assert.ok(Math.abs(y + 45 / 2 - (713 + 43 / 2)) <= 2);
+	assert.deepEqual([x, y], [668, 714], "where the file has it on the page for loading");
+	assert.deepEqual(cancelAt("bgee"), [670, 710], "the same, in the file of BG1:EE");
+	for (const { bars } of [bg2ee, bgee]) assert.deepEqual(bars.GUISAVE, bars.GUILOAD);
 });
 
 test("two captions of the journal share a line only when they would overprint", () => {

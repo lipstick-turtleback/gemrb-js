@@ -37,6 +37,8 @@ function fakeControl(id) {
 		text: "",
 		picture: null,
 		state: null,
+		superView: null,
+		frame: { x: 0, y: 0, w: 0, h: 0 },
 		actions: new Map(),
 		setText(text) {
 			this.text = text;

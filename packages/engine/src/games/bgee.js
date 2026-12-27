@@ -331,11 +331,13 @@ const records = textBars([
 	[56, 60, 604, 835, 75],
 ]);
 const journal = [[2, null, null, null, 416]];
+/** SAVECANCEL-1: where the page for loading has it; both have one picture. */
+const save = [[34, 670, 710]];
 /** Scroll bars that touched or crossed the frame of the page: x, y, height (BARPLACE-1). */
 const bars = {
 	GUICG: { "9:78": [514, 87, 416], "24:4": [293, 64, 94] },
 	GUIINV: { "7:4": [323, 101, 57] },
-	GUILOAD: { "0:25": [979, 133, 568] },
+	GUILOAD: { "0:25": [977, 133, 566] }, // the same place on both pages: they have one picture
 	GUIREC: { "3:109": [960, 264, 193] },
 	GUISAVE: { "0:25": [977, 133, 566] },
 };
@@ -359,6 +361,7 @@ export const bgee = Object.freeze({
 		inventory,
 		records,
 		journal,
+		save,
 		...storeLists(416, 816, 339),
 		// The bar stands in the middle of the strip beside the list (STOREBAR-1).
 		storeIdentify: [[7, 386, null]],

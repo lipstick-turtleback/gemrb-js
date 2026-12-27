@@ -164,11 +164,13 @@ const records = textBars([
 	[56, 60, 604, 833, 75],
 ]);
 const journal = [[2, null, null, null, 391]];
+/** SAVECANCEL-1: in the middle of the painted frame, 303 × 43 at 666, 713, as on the page for loading. */
+const save = [[34, 668, 714]];
 /** Scroll bars that touched or crossed the frame of the page: x, y, height (BARPLACE-1). */
 const bars = {
 	GUICG: { "7:40": [970, 34, 340], "18:5": [886, 526, 129], "24:4": [293, 64, 94] },
 	GUIINV: { "7:4": [323, 101, 57] },
-	GUILOAD: { "0:25": [985, 161, 540] },
+	GUILOAD: { "0:25": [977, 161, 538] }, // the same place on both pages: they have one picture
 	GUIMAP: { "5:12": [316, 91, 56] },
 	GUISAVE: { "0:25": [977, 161, 538] },
 };
@@ -184,6 +186,7 @@ export const bg2ee = Object.freeze({
 		inventory,
 		records,
 		journal,
+		save,
 		...storeLists(410, 810, 336),
 		menu,
 		gameplay,

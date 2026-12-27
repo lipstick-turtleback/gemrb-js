@@ -12,6 +12,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getScriptingView } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
 import { gameProfile } from "../games/index.js";
+import { placePage } from "./ChuMeasures.js";
 import { isBG1, isBG2OrEE, isIWD2, isPST, portraitsPerRow } from "./GameCheck.js";
 import { closeTopWindow, returnToStart } from "./GUICommonWindows.js";
 
@@ -283,6 +284,7 @@ export function openSaveWindow(svc) {
 		// saves; the port closes here and then calls onSave, the same order (SVLW56-3).
 		if (quitAfterSave) returnToStart(svc);
 	});
+	placePage(window, svc, "save"); // Port deviation (rule 25; SAVECANCEL-1)
 	const layout = saveLayout(svc);
 	bindSaveWindow(window, {
 		saves: svc.getSaveGames?.() ?? [],
