@@ -34,20 +34,22 @@ Some mistakes can be told (`plausible`):
 - A thing that would fall into crumbs keeps its own shadow: a black spider, a skeleton, a coil of rope.
 - Loose dark specks of up to six pixels go with the shadow. They are swept away before the crumbs are counted, unless they are over 3% of the thing.
 
-Of 1,931 different icons 1,396 get a new shadow. Still wrong: two lyres with fewer strings, a necklace with a cut cord, a blue eye with a part of its shadow, and a few specks beside a lamp.
+Of 1,931 different icons 1,395 get a new shadow. Still wrong: two lyres without most of their strings, three crystals with a part of their shadow, which falls to the left, and a necklace and a ring of flames that keep all of theirs.
 
 ## How often it is right
 
-After a night and two hours of training on an Apple M4, 600 made-up examples from items it never learned from:
+After two nights of training on an Apple M4, measured on 2026-12-27 with 600 made-up examples from items it never learned from, and 150 of each kind in the last four rows:
 
 | Things           | Shadow left, network | rules | Thing lost, network | rules |
 | ---------------- | -------------------- | ----- | ------------------- | ----- |
-| all              | 1.7%                 | 16.4% | 0.4%                | 7.4%  |
-| bright           | 0.8%                 | 11.3% | 0.2%                | 3.5%  |
-| dark             | 2.2%                 | 16.6% | 0.7%                | 9.3%  |
-| nearly black     | 2.6%                 | 25.7% | 0.5%                | 12.4% |
-| without a shadow | –                    | –     | 0.0%                | 6.4%  |
-| drawn            | 6.5%                 | 43.0% | 0.7%                | 4.3%  |
-| to the left      | 5.1%                 | 55.5% | 0.5%                | 7.3%  |
+| all              | 1.3%                 | 16.4% | 0.4%                | 7.4%  |
+| bright           | 0.8%                 | 11.3% | 0.3%                | 3.5%  |
+| dark             | 1.4%                 | 16.6% | 0.7%                | 9.3%  |
+| nearly black     | 2.3%                 | 25.7% | 0.6%                | 12.4% |
+| without a shadow | –                    | –     | 0.1%                | 6.4%  |
+| drawn            | 5.3%                 | 43.0% | 0.4%                | 4.3%  |
+| on threads       | 1.6%                 | 29.0% | 0.7%                | 7.7%  |
+| with openings    | 3.8%                 | 35.2% | 0.9%                | 7.7%  |
+| to the left      | 4.0%                 | 55.5% | 0.4%                | 7.3%  |
 
-All pictures of one item are either learned from or kept for the test. The last two rows are apart, not a part of "all".
+All pictures of one item are either learned from or kept for the test. The last four rows are apart, not a part of "all".

@@ -58,10 +58,21 @@ last week.
 
 **What comes out.** On 600 test examples, the network in the game and the rules:
 
-|                                    | Rules | Network |
-| ---------------------------------- | ----- | ------- |
-| Shadow that is left on the picture | 16.4% | 1.6%    |
-| Parts of the thing that are lost   | 7.4%  | 0.4%    |
+|                                              | Rules | Network |
+| -------------------------------------------- | ----- | ------- |
+| Shadow that is left on the picture           | 16.4% | 1.3%    |
+| Parts of the thing that are lost             | 7.4%  | 0.4%    |
+| Pictures with at most 1 wrong pixel in a 100 | 29.5% | 84.0%   |
+
+![A table of nine kinds of examples, each with the marks of the rules, of the network before and of the new one. The new one leaves the least shadow in every kind but bright things, where both leave the same](docs/measured/marks.png)
+
+_All marks of 2026-12-27, as `measure` draws them. "New network" is the one in the game since that day, "network in the game" the one before it._
+
+**What it still gets wrong.** These are its worst mistakes on drawn things with openings, 30 of 150. Red is shadow that it left, blue a part of the thing that it took. Two keep their whole shadow; most others are wrong in a few pixels.
+
+![Thirty drawn things, among them skeletons, cages, webs, shackles and thorns. Each is shown as the network gets it, with the right answer, with the answer of the network, and with the wrong pixels in red and blue](docs/measured/drawn-3.png)
+
+The same for [thin and dark things and gems](docs/measured/drawn-1.png) and for [things on threads](docs/measured/drawn-2.png). A script drew all of these.
 
 **Where it is weak.** Its examples are made, not marked by people. Where the rules overlook a bit of shadow or cut off a string, the network is taught that mistake. A good score on made examples is also not yet a good picture in the game. So the last step is always to look at the
 real icons, and the commands below draw those on which a mistake is most likely.
@@ -143,9 +154,12 @@ _output_/    all that the other commands write, a folder for each network; only 
     compared/           most-changed.png and others
   large/                the same for the larger one
   examples/             mixed.png, recolored.png, drawn.png, threads.png, openwork.png, left.png
+docs/        how it learns, and the pictures of this README
+  measured/  four pictures of `measure` that hold no game art
 ```
 
-`icons.bin` and the pictures in `_output_/` are the games' art, so they stay out of git. The best network, `_output_/normal/shadow-finder.bin`, is in git: it holds only numbers, and hours of training. Commit it after each training that made it better, and every
+`icons.bin` and most pictures in `_output_/` are the games' art, so they stay out of git. Of those that `measure` draws, only four hold none: `0-marks`, a table, and `1-made-drawn-1` to `-3`, which a script drew. `1-made-items` and `1-made-left` are called made
+as well, but they are icons of the games with a new shadow. Never add those, nor any `2-icons-…`, `3-spells-…` or picture of `compare`. The best network, `_output_/normal/shadow-finder.bin`, is in git: it holds only numbers, and hours of training. Commit it after each training that made it better, and every
 state of it can be had again. Backups and the networks of other folders stay on your computer.
 `icons.bin` is a list of games as Node.js writes it (`v8.serialize`), packed with gzip; `examples/icon-file.js` reads and writes it. Each icon has a name, a width, a height and its pixels (RGBA). From the project around it this folder uses the engine, which reads them, and the
 game's code for shadows, so what is measured here is what the game shows.
@@ -155,7 +169,8 @@ game's code for shadows, so what is measured here is what the game shows.
 1. Run `measure` and `compare`, and look at the pictures.
 2. If the network is better, copy its `shadow-finder.bin` over `packages/shadow-finder/networks/shadow-finder.bin`.
 3. Raise the version of the icons in `PICTURE_VERSIONS` (`packages/finer-pictures/src/making/twin-store.js`), or players go on seeing the icons their browser has kept.
-4. Write its marks into the table below.
+4. Write its marks into the table below, and those by kind into [how the shadow finder works](../packages/shadow-finder/docs/how-it-works.md#how-often-it-is-right).
+5. Copy `0-marks.png` and the three `1-made-drawn-….png` over those in `docs/measured/`, without the number in front and without `made-`, and run `node --run examples -- --readme`.
 
 ## The sizes
 
@@ -180,6 +195,9 @@ They hold only numbers, no pictures. They are under the MIT license, as the pack
 | normal | 8 minutes, 2,026 steps                        | 4.6%        | 2.1%       | no               |
 | normal | 28 minutes, about 6,700 steps                 | 3.2%        | 0.8%       | until 2026-12-26 |
 | normal | a night more, two games and drawn thin things | 1.7%        | 0.4%       | until 2026-12-26 |
-| normal | two hours more, many drawn things, averaged   | 1.6%        | 0.4%       | yes              |
+| normal | two hours more, many drawn things, averaged   | 1.6%        | 0.4%       | until 2026-12-27 |
+| normal | a night more, things on threads, openings     | 1.3%        | 0.4%       | yes              |
 
-The last two are the same on ordinary items. On drawn things the last one leaves 6.5% of the shadow, the one before 30.6%; on shadows that fall to the left 5.1% and 81.3%. Groups 2 and 3 of the drawn things have marks of their own since 2026-12-26. The network in the game never learned from them: of things on threads it leaves 10.0% of the shadow and loses 3.1% of the thing, of those with openings 13.6% and 3.3%.
+The last one learned from things on threads and with openings, groups 2 and 3 of the drawn things, and there it gained most: 1.6% of the shadow is left on threads (10.0% before) and 3.8% in openings (13.6%), and less of the thing is lost.
+
+On real icons it is not better everywhere. A blue eye, helmets, a lamp and the cords of a bag are cleaner or more whole than before. But two lyres lose more of their strings (IMISC3N, IMISC3O), three crystals keep a part of their shadow (OHDISMS1 to 3), and a necklace (IAMUL02) and a ring of flames (IFIRSEED) keep all of it.

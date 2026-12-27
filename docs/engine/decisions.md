@@ -378,3 +378,8 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - **Each filter says what it does** (`about`), in the settings and for any page that uses the package.
   - `style.css` is six files in `styles/`; the harness pages share `base.css` with the page. The site and its offline copy hold all six.
   - Found on the way and fixed: the welcome screen was wider than a phone, and the harness page of icons asked for item files instead of their pictures and hid that it found none.
+
+- **2026-12-27 · A better shadow finder is in the game (owner request).** It trained a night more, on things on threads and with openings too. Of ordinary items it leaves 1.3% of the shadow (1.6% before), of things on threads 1.6% (10.0%), of those with openings 3.8% (13.6%).
+  - Real icons are mixed. A blue eye, helmets, a lamp and the cords of a bag got better. Two lyres lose more strings (IMISC3N, IMISC3O), three crystals keep a part of their shadow (OHDISMS1 to 3), and IAMUL02 and IFIRSEED keep all of it.
+  - Kept pictures of icons are made again (`PICTURE_VERSIONS`, 9).
+  - [The training's README](../../training/README.md) shows its marks and mistakes. Four of the 14 pictures that `measure` draws are in git, in `training/docs/measured`: the table and the three pages of things drawn by a script. All others hold the games' art (rule 2), also `1-made-items` and `1-made-left`, which are game icons with a new shadow.
