@@ -282,11 +282,19 @@ const VIEW_SCROLL = {
 /** How long a locator arrow points at who was hurt: three seconds of the game's clock (LOCATOR-1). */
 const LOCATOR_TICKS = 45;
 
+/**
+ * Port deviation (rule 25; ELSEWHERE-1): a click is meant for the members in the area that is shown.
+ * Upstream also sends a selected member who is in another area to the same place on that map
+ * (GameControl.cpp:2402–2447).
+ */
+const isHere = (game, actor) => {
+	const area = game?.getCurrentArea?.();
+	const there = actor?.getCurrentArea?.();
+	return Boolean(actor) && (!area || !there || there === area);
+};
+
 /** GameControl (GameControl.h:44–100) — the world View and its control state. */
 export class GameControl extends View {
-	/** Where onMouseOver looked last (HOVER-TAP-1). */
-	#lookedAt = null;
-
 	static DebugFlags = 0; // GameControl.h:88
 	static DebugPropVal = 0; // GameControl.h:89
 
@@ -716,11 +724,11 @@ export class GameControl extends View {
 		const max = game?.getPartySize?.(false) ?? 0;
 		for (let idx = 1; idx <= max; idx++) {
 			const act = game.findPC?.(idx);
-			if (act?.isSelected?.()) party.push(act);
+			if (act?.isSelected?.() && isHere(this.services.game, act)) party.push(act);
 		}
 		// then summons etc.
 		for (const selected of game?.selected ?? []) {
-			if (!selected.InParty) party.push(selected);
+			if (!selected.InParty && isHere(this.services.game, selected)) party.push(selected);
 		}
 		if (!party.length) return;
 		const angle = this.isFormationRotation
@@ -2121,8 +2129,9 @@ export class GameControl extends View {
 		// Port deviation (rule 25; HOVER-TAP-1): a window hears the motion that enters a view as
 		// MouseEnter only (Window.cpp:367–370), so upstream looks under the pointer from the second
 		// motion on. A finger's tap has none: it did nothing on a creature, and on the ground it
-		// went to the creature seen last. Look where the press lands.
-		if (this.#lookedAt?.x !== me.x || this.#lookedAt?.y !== me.y) this.onMouseOver(me);
+		// went to the creature seen last. Look where the press lands, also when the pointer has not moved: the view
+		// scrolls under it, and people walk (HOVER-STILL-1).
+		this.onMouseOver(me);
 		// The release acts by the cursor, which upstream picks when it draws (GameControl.cpp:417).
 		// A motion, press and release within one frame acted by the cursor of the place before.
 		this.updateCursor();
@@ -2215,7 +2224,6 @@ export class GameControl extends View {
 		const pos = me?.pos ?? me;
 		if (pos?.x !== undefined) {
 			this.screenMousePos = new Point(pos.x, pos.y);
-			this.#lookedAt = this.screenMousePos;
 		}
 		let lastActor = area.getActorByGlobalID(this.lastActorID);
 		if (lastActor) {
@@ -2667,7 +2675,9 @@ export class GameControl extends View {
 				while (i--) game.getPC(i, false)?.useExit?.(exitID);
 			} else {
 				let i = game.selected.length;
-				while (i--) game.selected[i]?.useExit?.(exitID);
+				while (i--) {
+					if (isHere(this.services.game, game.selected[i])) game.selected[i].useExit?.(exitID);
+				}
 			}
 			if (this.handleActiveRegion(this.overMe, selectedActor, p)) {
 				this.services.setEventFlag?.(2048 /* EF_RESETTARGET */);

@@ -26,6 +26,9 @@ shaman dance) is ported to `packages/engine/src/core/Scriptable/Actor.js`; see
 | 4     | TurnUndead  |
 | 5     | ShamanDance |
 
+The texts for the beginning and the end of an action are numbers in `modal.2da`. GemRB's table for BG1:EE has those of
+BG2, so a thief who looked for traps said "Thanks, Kava."; the port vendors the game's own (BGEE-MODAL-1).
+
 ## SetModal law (Actor.cpp:6557–6614)
 
 1. **Validate** (:6559–6574): the switch accepts only the six enum values;

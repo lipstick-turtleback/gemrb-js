@@ -51,6 +51,8 @@ restrictions, and the class, race, kit and ability usability bits against
 `itemuse.2da` (`core/Scriptable/Actor.cpp:10265–10327`); weapon proficiencies
 are deliberately not part of the equip check (`Actor.cpp:10324–10325`). `core/Interface.cpp:2740–2780`,
 `core/Inventory.cpp:611–652,2002–2062,2108`.
+Something dropped on the figure takes the first fitting slot by number (`Inventory.cpp:632–654`). The off hand comes
+before the weapon slots there, so the port sends a weapon to an empty main hand first (MAINHAND-1).
 [Slot and auto-equip rules](item-icons-and-trade.md#the-equipment-slot-domain--slottype-rows-are-the-slots-round-77)
 
 The held weapon's eligible ITM header sets reach, damage dice,

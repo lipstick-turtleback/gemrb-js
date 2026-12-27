@@ -167,6 +167,17 @@ test("WorldMapControl ctor: default colors, WORLDMAP type, grab cursor, area + d
 	assert.deepEqual(worldmap.calls.distances, [{ name: "AR0600", dir: 0xff }]);
 });
 
+test("the map sets out from where the party is, not from where it last left on foot (WMAPHERE-1)", () => {
+	// After the ambush of Baldur's Gate a script has carried the party on; worldMapArea still names Candlekeep.
+	const from = (currentArea) => {
+		const worldmap = makeWorldMap();
+		worldmap.getArea = (name) => (name === "AR2700" ? { AreaName: "AR2700" } : null);
+		return setup({ worldmap, game: { currentArea, worldMapArea: "AR2600" } }).control.currentArea;
+	};
+	assert.equal(from("AR2700"), "AR2700");
+	assert.equal(from("AR2602"), "AR2600", "a house is not on the map: upstream's note stands");
+});
+
 test("WorldMapControl ctor: a PST area alias replaces currentArea with the entry ResRef", () => {
 	const entry = makeEntry({ resref: "AR0601" });
 	const worldmap = makeWorldMap({ entries: [entry] });
@@ -176,25 +187,27 @@ test("WorldMapControl ctor: a PST area alias replaces currentArea with the entry
 	assert.deepEqual(worldmap.calls.distances, [{ name: "AR0601", dir: 0xff }]);
 });
 
-test("WorldMapControl selects the map from the live area and routes from WorldMapArea", () => {
+test("WorldMapControl selects the map from the live area and routes from the party's place on it (WMAPHERE-1)", () => {
 	const maps = new WorldMapArray(2);
 	const first = maps.getWorldMap(0);
 	const second = maps.getWorldMap(1);
 	const firstStart = makeEntry({ name: "AR6000", resref: "AR6000" });
 	const secondStart = makeEntry({ name: "AR6000", resref: "AR6000" });
+	const here = makeEntry({ name: "AR6001", resref: "AR6001" });
 	first.addAreaEntry(firstStart);
 	second.addAreaEntry(secondStart);
-	second.addAreaEntry(makeEntry({ name: "AR6001", resref: "AR6001" }));
+	second.addAreaEntry(here);
 	const game = { currentArea: "AR6001", worldMapArea: "AR6000" };
 	const { control } = setup({
 		game,
 		getWorldMap: (area) => maps.getWorldMap(maps.findAndSetCurrentMap(area)),
 	});
 
-	assert.equal(control.currentArea, "AR6000");
+	assert.equal(control.currentArea, "AR6001");
 	assert.equal(control.worldMap() === second, true);
 	assert.equal(firstStart.AreaStatus & WMP_ENTRY.VISITED, 0);
-	assert.equal(secondStart.AreaStatus & WMP_ENTRY.VISITED, WMP_ENTRY.VISITED);
+	assert.equal(secondStart.AreaStatus & WMP_ENTRY.VISITED, 0);
+	assert.equal(here.AreaStatus & WMP_ENTRY.VISITED, WMP_ENTRY.VISITED);
 	game.currentArea = "AR6000";
 	assert.equal(control.worldMap() === first, true, "selects from the current area again");
 });

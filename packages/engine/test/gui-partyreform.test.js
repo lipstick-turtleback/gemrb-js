@@ -312,6 +312,20 @@ test("removePlayer opens the confirm window and leaves the party", () => {
 	assert.equal(getScriptingView("WIN_REFORM", 0), null);
 });
 
+test("removePlayer: who leaves in BG1:EE takes the parting dialogue (LEAVEDLG-1)", () => {
+	const actor = makeActor(1);
+	const { svc, game, confirm } = makeSvc({ actors: [actor] });
+	game.expansion = 0;
+	svc.gs.gameData.loadTable = () => ({
+		getRowIndex: () => 0,
+		queryField: (_, column) => (column === "POST_DIALOG_FILE" ? "KHALIP" : "X"),
+	});
+	Object.assign(svc, { isBG1: true, isBG2OrEE: false, gameType: "bgee" });
+	removePlayer(svc, 1);
+	confirm.getControl(1).performAction(ControlAction.Click);
+	assert.equal(actor.dialog, "KHALIP");
+});
+
 test("removePlayer: HOW window 0, PST window 26 + texts", () => {
 	setGuiDictionary(new Map());
 	const actors = [makeActor(1)];

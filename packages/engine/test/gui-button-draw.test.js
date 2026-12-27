@@ -191,6 +191,22 @@ test("ColorAnimation: default = ended no-op; param ctor alpha/timeOffset/reverse
 	assert.equal(rep.hasEnded(), false);
 });
 
+test("RAISEDGREY-1: the cover of a portrait takes new colours also when the clip grows", () => {
+	const button = new Button(new Region(0, 0, 10, 10));
+	const grey = new Color(64, 64, 64, 255);
+	const [dark, bright] = [new Color(0x70, 0, 0, 255), new Color(0xf7, 0, 0, 255)];
+	button.setHorizontalOverlay(0, grey, grey); // dead
+	button.setHorizontalOverlay(1 / 23, dark, bright); // raised with one hit point
+	assert.deepEqual(button.overlayAnim.begin, dark);
+	assert.deepEqual(button.overlayAnim.end, bright);
+	// healing keeps the colours, so it still does not start the pulse again (Button.cpp:671)
+	const pulse = button.overlayAnim;
+	button.setHorizontalOverlay(0.5, dark, bright);
+	assert.equal(button.overlayAnim, pulse);
+	button.setHorizontalOverlay(0.4, dark, bright);
+	assert.notEqual(button.overlayAnim, pulse);
+});
+
 test("SpriteAnimation: wraps a BAM Animation (GUIAnimation.cpp:62–83)", () => {
 	assert.throws(() => new SpriteAnimation(null), /null animation/);
 	const anim = new SpriteAnimation({

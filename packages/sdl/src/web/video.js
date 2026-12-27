@@ -113,7 +113,9 @@ export async function createCanvasSDL(
 		canvas,
 		createWebGLBackend,
 		density: renderer === "webgl" ? density : 1,
-		refreshRate: () => refreshRate,
+		// A program may take 0 for a failure and stop its setup there: GemRB then leaves text input on, and no letter works as
+		// a hot key for the whole session (SDL20Video.cpp:246–255). 60 Hz is the likeliest rate of a browser that gave none.
+		refreshRate: () => refreshRate || 60,
 		setFullscreen: (on) => setCanvasFullscreen(canvas, on),
 		captureMouse: canvasMouseCapture(canvas), // SDL_CaptureMouse → pointer capture
 		pumpEvents: createGamepadPump(), // SDL_PumpEvents → SDL_JoystickUpdate

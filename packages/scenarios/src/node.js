@@ -12,6 +12,14 @@ import { buildMoment, captureSave, findDebugSave, findRecipe } from "./debug-sav
 
 export const BG2EE = gameFolder("Baldur's Gate II Enhanced Edition");
 
+/** Links the files of an install into `root`, which gets a save folder of its own. */
+export function linkInstall(root, game) {
+	if (existsSync(join(root, "save"))) return;
+	mkdirSync(join(root, "save"), { recursive: true });
+	for (const name of readdirSync(game))
+		if (name.toLowerCase() !== "save") symlinkSync(join(game, name), join(root, name));
+}
+
 /**
  * An engine on the install with a save folder of its own: the install's files are linked, never
  * written, and the player's own saves are not visible.
@@ -19,11 +27,7 @@ export const BG2EE = gameFolder("Baldur's Gate II Enhanced Edition");
  * @param {{ game?: string }} [options] the install; the others go to `bootEngine`
  */
 export async function bootOnSaves(root, { game = BG2EE, ...options } = {}) {
-	if (!existsSync(join(root, "save"))) {
-		mkdirSync(join(root, "save"), { recursive: true });
-		for (const name of readdirSync(game))
-			if (name.toLowerCase() !== "save") symlinkSync(join(game, name), join(root, name));
-	}
+	linkInstall(root, game);
 	return bootEngine({
 		filesystem: new ArchiveFilesystem(new NodeFilesystem(root)), // with its expansion, as in the page
 		compression: nodeCompression,

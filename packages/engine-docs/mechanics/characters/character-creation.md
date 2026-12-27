@@ -209,6 +209,12 @@ level; the creation screens and provisional protagonist remain unfinished.
 | AC and APR     | Finalization only sets `IE_NUMBEROFATTACKS` to 2, which is one attack per round because the stat counts rounds in pairs. AC is not a chargen value: the template, equipped armor and the Dexterity/wisdom AC pass supply it, and a monk's natural AC is `DEFAULT_AC` minus the monk AC bonus. `GUIScripts/bg2/CharGenEnd.py:34–37`, `core/Scriptable/Actor.cpp:2803–2806,7219–7299,10472,10526`.          | `finishChargen` sets the doubled APR 2 and leaves AC to the same pipeline; monk natural AC reads the `DEFAULT_AC` misc rule and falls back to 10. [Effective defense and attack cadence](../combat/attack-resolution.md).                                             |
 | Gold           | `strtgold` gives `Roll(ROLLS, SIDES, MODIFIER) × MULTIPLIER`; the table's columns are `SIDES`, `ROLLS`, `MODIFIER`, `MULTIPLIER` in that order, so a positional read inverts the die. A zero multiplier sends monk to the fighter row and sorcerer to the mage row — a classic-BG2 gap, since BG2:EE ships both rows (1d4+1 × 10) and the branch never fires there. `GUIScripts/bg2/CharGenEnd.py:56–71`. | Reads `strtgold` rolls, sides, modifier and multiplier. A zero multiplier sends monk to the fighter row and sorcerer to the mage row; a missing table yields zero rather than hard-coded demo gold.                                                                   |
 
+**A new hero is whole.** Two port deviations (rule 25). At the first level of Baldur's Gate the die is not thrown but
+counts in full. Upstream asks for the old edition only (`LUCommon.py:436`), so a hero of BG1:EE could begin with one hit point
+(FIRSTHP-1, [pin](../../../../tests/integration/bg1ee-play.test.js)). And the bonus of the constitution went to the maximum only, since
+`RefreshHP` takes the first refresh for that of a loaded game (`Actor.cpp:2992–2996`): the end of the creation fills the hit points
+up (NEWHP-1, [pin](../../../engine/test/gui-chargen-dispatch.test.js)).
+
 The active `createPartyMember` harness still accepts an explicit level and
 defaults to a provisional level-7 fighter. It assigns the campaign starting XP
 but deliberately preserves the requested level; for example, a requested

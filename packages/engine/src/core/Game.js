@@ -443,6 +443,10 @@ export class Game extends Scriptable {
 	everyoneNearPoint(area, point, flags) {
 		const nearPoint = (actor) => {
 			if (flags & ENP.OnlySelect && !actor.Selected) return true;
+			// Port deviation (rule 25; ELSEWHERE-1): upstream waits for a selected member who is in another
+			// area (Game.cpp:1302–1304), so with everybody selected no click on a way out did anything.
+			const there = actor.getCurrentArea();
+			if (flags & ENP.OnlySelect && there && there !== area) return true;
 			const state = actor.getStat(IE.IE_STATE_ID);
 			if (state & IE.STATE_DEAD) return true;
 			if (

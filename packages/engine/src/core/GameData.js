@@ -220,6 +220,8 @@ export class Explore {
 // GetXPBonus's static ignore flag (GameData.cpp:1021): once xpbonus is missing,
 // never try to load it again.
 let xpBonusIgnore = false;
+/** The rows of xpbonus.2da by XP_LOCKPICK, XP_DISARM, XP_LEARNSPELL (Scriptable.h:98–100). */
+const XP_BONUS_ROWS = Object.freeze(["PICK_LOCK", "DISARM_TRAP", "LEARN_SPELL"]);
 // GameData.cpp:1003–1017 — the ignore-latch is a function-local static (process
 // lifetime); mirror it module-level like xpBonusIgnore.
 let difficultyIgnore = false;
@@ -975,7 +977,10 @@ export class GameData {
 			return 0;
 		}
 		const col = Math.min(level, xpBonus.getColumnCount());
-		return xpBonus.queryFieldSigned(bonusType, col - 1);
+		// Port deviation (rule 25; XPROW-1): upstream takes the row by its number (GameData.cpp:1037), but BG1:EE lists
+		// the traps before the locks, so a picked lock paid as a trap. The rows have names.
+		const named = xpBonus.getRowIndex(XP_BONUS_ROWS[bonusType] ?? "");
+		return xpBonus.queryFieldSigned(named >= 0 ? named : bonusType, col - 1);
 	}
 
 	/** GetMiscRule (GameData.cpp:995–1001). */

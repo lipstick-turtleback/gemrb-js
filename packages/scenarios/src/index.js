@@ -11,6 +11,7 @@ export {
 	recipeWorldMap,
 	snapshotGame,
 } from "./debug-saves.js";
+export { trainMember } from "./debug-training.js";
 export {
 	arrangeDebugParty,
 	buildHostParty,

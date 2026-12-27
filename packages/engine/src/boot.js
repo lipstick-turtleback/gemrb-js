@@ -4125,7 +4125,7 @@ export async function bootEngine({
 			makeQueue: () => new EffectQueue(fxServices),
 			applyEffectQueue: applyEffectQueueCore,
 			// `EffectQueue::OverrideTarget` (`Item.cpp:79–82` → `EffectQueue.cpp:2332–2339`) reads the
-			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1412`)
+			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1421`)
 			// and spell (`Scriptable.js:1370`) paths already pass the seam; the item path did not,
 			// which left an `EFFECT_PRESET_TARGET` effect on the user instead of the target
 			// (round-52 USE52-3).

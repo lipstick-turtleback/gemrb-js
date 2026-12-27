@@ -102,7 +102,7 @@ remainder is then an ordinary percentage, below the subtraction: a 101 link ambu
 then 1 % of the time, and nothing spends the remainder a second time (the branch needs
 `>= 100`). The importer writes the mutated value back
 (`WMPImporter.cpp:260`), so the spend survives a save. The port keeps that order:
-`core/WorldMap.js`'s `getEncounterLink` rolls, `core/GUI/WorldMapControl.js:187` subtracts.
+`core/WorldMap.js`'s `getEncounterLink` rolls, `core/GUI/WorldMapControl.js:191` subtracts.
 Pinned by [`worldmap.chance.test.js`](../../test/world/worldmap.chance.test.js).
 
 ## 3. The link record — 216 bytes (`WMPImporter.cpp:169–182`)
@@ -216,6 +216,11 @@ travel dict (`:162–182`), the encounter branch (`:186–215`) and the `TravelT
 
 ## 7. Deviations and honest gaps
 
+- **The journey starts where the party is** (**port deviation**, rule 25, WMAPHERE-1). Upstream starts at `WorldMapArea`, the
+  place that was last left on foot (`WorldMapControl.cpp:35`, `Map.cpp:270`). A script can carry the party away without
+  noting it: after the ambush of Baldur's Gate the map set out from Candlekeep, where no way leads on. The port takes the
+  present area when the map has it, and upstream's note otherwise, as in a house ([pins](../../../engine/test/gui-worldmap-control.test.js)).
+- **BG1:EE has the maps of BG2** (WMAPNAMES-1): notes, the font of the names and all eight arrows. Upstream asks for BG2 only.
 - **No deviations recorded** for the record layout: the port's strides, direction order and
   status bit ops match the importer.
 - **The drawn map is not pinnable here**: pixel placement, the visited/unvisited tint and the
@@ -228,7 +233,7 @@ travel dict (`:162–182`), the encounter branch (`:186–215`) and the `TravelT
 - **The roll and the spend are pinned** (`worldmap.chance.test.js`): `getEncounterLink` rolls a
   scripted `rand(0, 99)` link by link — 0 loses at 0, 5 wins at 4 and loses at 5, 100 wins at
   99 — and leaves the stored chance alone; the map window's `≥ 100 → −100` step
-  (`GUIScript.cpp:2893–2895`, `WorldMapControl.js:187`) runs only after a winning roll, so 100
+  (`GUIScript.cpp:2893–2895`, `WorldMapControl.js:191`) runs only after a winning roll, so 100
   spends to 0 and 101 to 1. What is _not_ pinned is the shipped link graph itself: the test
   builds two entries by hand, while the records test measures the shipped counts only.
 - **PST's two-header form** is parsed (variant 2) but no shipped PST map is measured here: the

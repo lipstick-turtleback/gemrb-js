@@ -26,7 +26,7 @@ The [status report](port-status.md#prioritized-remaining-work-by-remaining-loc) 
 
 ## After that
 
-BG1:EE with Siege of Dragonspear is worked on next to BG2:EE since 2026-12-27, and Icewind Dale: Enhanced Edition follows (owner requests). Icewind Dale II and
+BG1:EE with Siege of Dragonspear is worked on next to BG2:EE since 2026-12-27, and Icewind Dale: Enhanced Edition follows (owner requests). It was played by script [from Candlekeep through the Nashkel mines](archive/audits/audit-bgee-campaign-2026-12-27.md); chapters 3 to 7 have not been played. Icewind Dale II and
 Planescape: Torment: Enhanced Edition wait until BG2:EE is right (owner directive, 2026-12-23). What was found out about them is in the open findings and in the older plan below.
 
 ## The older plan

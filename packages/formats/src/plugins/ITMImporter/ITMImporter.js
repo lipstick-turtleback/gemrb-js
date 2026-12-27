@@ -287,6 +287,9 @@ export function importItem(
 		const row = itemMgr.dialogTable.getRowIndex(item.Name);
 		item.DialogName = itemMgr.dialogTable.queryFieldAsStrRef(row, 0);
 		item.Dialog = itemMgr.dialogTable.queryField(row, 1) ?? "";
+		// Port deviation (rule 25; ITEMDIAL-1): an item without a row has the default of the table, `*` in BG2:EE and IWD:EE but
+		// `-1` in BG1:EE. That is not a dialogue: upstream's item window then offers a button without a word.
+		if (item.Dialog === "-1") item.Dialog = "";
 	}
 	if (itemMgr?.exclusionTable) {
 		// :217–222 — ItemMgr owns itemexcl.2da; GameData has already set Item.Name

@@ -159,6 +159,28 @@ test("r2276: bgee mounts upstream's own unhardcoded/bgee and override/bgee sets"
 // r2280: EE installs ship the EE-format ITEMTYPE.2DA (TAKESOUND/DROPSOUND/SLOT) in their BIFs,
 // which beats GemRB's unhardcoded slot table; read as one it admits only shields to equipment
 // slots. Upstream's override/bg2ee/itemtype.2da fixes BG2:EE; bgee and iwdee mount it too.
+test("BGEE-MODAL-1: the lasting actions say the texts of BG1:EE, and keep their other columns", async () => {
+	const { UNHARDCODED_BGEE } = await import("../src/data/unhardcoded/index.js");
+	const row = (table, name) =>
+		UNHARDCODED_BGEE[table]
+			.split("\n")
+			.map((line) => line.trim().split(/\s+/))
+			.find(([key]) => key === name)
+			.slice(1);
+	assert.deepEqual(
+		row("modal.2da", "DETECTTRAPS"),
+		"FINDTRAP FindTraps 24496 24497 -1 1 0".split(" "),
+	);
+	assert.deepEqual(row("modal.2da", "TURNUNDEAD"), "TURN Turn 24499 24500 -1 1 1".split(" "));
+	assert.deepEqual(
+		row("modal.2da", "BARDSONG"),
+		"BARDSONG BattleSong 24503 24504 -1 1 1".split(" "),
+	);
+	assert.deepEqual(row("modal.2da", "SHAMANDANCE"), "SPSH004 * 32399 32400 -1 0 1".split(" "));
+	assert.deepEqual(row("modal.2da", "STEALTH"), "SNEAK Hide 19944 4188 17120 0 0".split(" "));
+	assert.deepEqual(row("guibtact.2da", "Dance"), "72 73 74 75 32398 guibtact".split(" "));
+});
+
 test("r2280: every EE profile mounts upstream's EE itemtype.2da above the game data", async () => {
 	const { OVERRIDE_BG2EE } = await import("../src/data/override/index.js");
 	const { OVERRIDE_BY_TYPE } = await import("../src/core/Resources/game-sources.js");

@@ -19,7 +19,7 @@ so it updates fog of war" (`GUI/GameControl.cpp:591–592`). Selection rects,
 tracking arrows, the hover marker and the on-screen display text come after
 (`GUI/GameControl.cpp:581–620`), and in GemRB.js they are the engine's too:
 `GameControl.drawSelf` issues them through the video seam
-(`core/GUI/GameControl.js:1039–1089`) — the host receives them, it does not draw
+(`core/GUI/GameControl.js:1047–1097`) — the host receives them, it does not draw
 them. Pinned by
 [the engine-seam test](../../test/presentation/draw-order.engine-seam.test.js).
 
@@ -282,10 +282,10 @@ The port draws the same pass in the engine: `Map.drawOverheadText`
 (`core/Map.js:2822`) walks info points, containers, doors and actors and calls
 `OverHeadText.draw` — the DOM label stack the browser host used to keep is
 retired. Tab's HP-ratio/name fill is
-`GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:781–795`, pinned by
+`GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:789–803`, pinned by
 `packages/engine/test/actor-hphead.test.js` against `Actor.displayHeadHPRatio`,
 `Actor.js:6512`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
-`GameControl.js:2040–2043`).
+`GameControl.js:2048–2051`).
 
 Authored speech uses the `DS_HEAD` flag or a dialog speaker event
 (`Actions.cpp:1656–1671,1767–1786`). It wraps in a single contrast panel and

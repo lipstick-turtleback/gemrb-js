@@ -219,7 +219,7 @@ SDL behaviour the input path keeps (round r1330):
   with the refresh rate measured from `requestAnimationFrame` beforehand (bounded, 0 if
   rAF stalls). A hidden page waits until it is visible before sampling: at 0 Hz GemRB's
   `CreateSDLDisplay` returns before its `SDL_StopTextInput` (`SDL20Video.cpp:246–254`), and
-  text input would stay on (r2321, SWA-20).
+  text input would stay on (r2321, SWA-20). Where no rate can be measured, the driver is told 60 Hz (LETTERKEYS-1).
 
 - `blitVideoBufferScaled` (host camera zoom, decisions r1102) is a scaled
   `BlitSpriteNativeClipped`.

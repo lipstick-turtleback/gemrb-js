@@ -688,9 +688,14 @@ export class Button extends Control {
 	}
 
 	/** SetHorizontalOverlay (Button.cpp:669–677). DEVIATION: injected clock for the
-	 * ColorAnimation constructor (see GUIAnimation.js). */
+	 * ColorAnimation constructor (see GUIAnimation.js).
+	 * Port deviation (rule 25; RAISEDGREY-1): upstream takes the new colours only when the clip
+	 * falls. Death is grey at clip 0 and life is red above it, so a raised hero stayed grey. */
 	setHorizontalOverlay(clip, src, dest) {
-		if (this.clipping > clip || !(this.flags & ButtonFlags.HORIZONTAL)) {
+		const { begin, end } = this.overlayAnim;
+		const same = (a, b) => a.r === b.r && a.g === b.g && a.b === b.b;
+		const recoloured = !same(begin, src) || !same(end, dest);
+		if (this.clipping > clip || recoloured || !(this.flags & ButtonFlags.HORIZONTAL)) {
 			this.setFlags(ButtonFlags.HORIZONTAL, BitOp.OR);
 			this.overlayAnim = new ColorAnimation(src, dest, false, this.#clock());
 		}

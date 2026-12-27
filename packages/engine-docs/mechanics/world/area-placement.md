@@ -119,6 +119,17 @@ can use the authored use point. The limit is strictly below the operating
 distance using personal distance (`TileMap.cpp:242–269`,
 `AREImporter.cpp:615–699`, `InfoPoint.cpp:20–40,151–188`).
 
+**Two corrections of the way out (port deviations, rule 25; [pins](../../../engine/test/info-point.test.js)):**
+
+- **Beside it is near enough** (EXITNEAR-1). In many doorways the ground is blocked. The walk then ends at the next free place, outside
+  the region and too far from its points, and upstream lets nobody through; its own comment has the thought (`InfoPoint.cpp:174–175`). In
+  BG1:EE 316 of 1,039 exits have such a spot, and 17 nothing else. The port also takes an actor that was sent through, has
+  come to rest, and stands within the operating distance of the bounding box.
+- **A way out waits only for members who are in its area** (ELSEWHERE-1). Upstream counts every selected member
+  (`Game.cpp:1303–1307`), so with one in a house and all selected nobody could leave. The same holds for a click on the ground
+  or on the exit: it is meant for the members in the area that is shown
+  ([pins](../../../engine/test/gamecontrol-movement.test.js)). Where the whole party has to gather, nothing changes.
+
 **TileMap registry construction (verified 2026-11-26):** the raw `AddDoor`
 overload constructs a `Door` with overlay 0 and the supplied `DoorTrigger`, then
 copies flags, closed index, tile indices, ID and script name before appending it

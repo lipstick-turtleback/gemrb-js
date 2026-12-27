@@ -161,6 +161,17 @@ test("GetXPBonus (GameData.cpp:1019–1038)", () => {
 	assert.equal(gd.getXPBonus(XP.LOCKPICK, 99), 30, "levels past the table use the highest column");
 });
 
+test("XPROW-1: a picked lock pays as a lock, wherever its row stands in xpbonus.2da", () => {
+	const reward = (rows) => {
+		const layout = `2DA V1.0\n0\n\t1\t2\n${rows.join("\n")}\n`;
+		const gd = new GameData({ loadTable: () => new Table(layout) });
+		return [XP.LOCKPICK, XP.DISARM, XP.LEARNSPELL].map((kind) => gd.getXPBonus(kind, 1));
+	};
+	const [lock, trap, spell] = ["PICK_LOCK 25 25", "DISARM_TRAP 10 10", "LEARN_SPELL 7 8"];
+	assert.deepEqual(reward([trap, lock, spell]), [25, 10, 7], "the order of BG1:EE");
+	assert.deepEqual(reward([lock, trap, spell]), [25, 10, 7], "the order of BG2:EE");
+});
+
 test("GetXPBonus missing table is ignored forever (GameData.cpp:1021–1029)", () => {
 	// the static ignore flag is process-wide (upstream `static bool ignore`);
 	// this test runs after the table-present test in this file.

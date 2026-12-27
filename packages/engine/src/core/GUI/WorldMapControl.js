@@ -91,7 +91,11 @@ export class WorldMapControl extends Control {
 
 		const game = this.game;
 		const worldmap = this.worldMap();
-		this.currentArea = game?.worldMapArea ?? "";
+		// Port deviation (rule 25; WMAPHERE-1): a party in a place that is on the map is there. Upstream has only what
+		// Map::MoveToNewArea noted (Map.cpp:270), and a script that carries the party away notes nothing: after the
+		// ambush of Baldur's Gate the map still set out from Candlekeep, and no way led on.
+		const here = game?.currentArea;
+		this.currentArea = (here && worldmap?.getArea?.(here)?.AreaName) || (game?.worldMapArea ?? "");
 		// WorldMapControl.cpp:35 — gamedata->GetAreaAlias. r1708: this read a `getGameData`
 		// seam nothing supplies, so aliased areas never mapped to their world-map entry.
 		const gameData = this.services.getGameData?.() ?? this.services.gameData ?? null;

@@ -728,7 +728,7 @@ const avPrefix = [];
 
 /** The `avprefix.2da` pass of InitActorTables (Actor.cpp:2247–2270).
  * `loadTable(ref)` resolves an `avType.avresref` to a table; `translateStat(name)` is
- * `core->TranslateStat` (`GameData.js:249`). */
+ * `core->TranslateStat` (`GameData.js:251`). */
 export function applyAvatarTables(tm, loadTable, translateStat) {
 	avBase = 0;
 	avPrefix.length = 0;
