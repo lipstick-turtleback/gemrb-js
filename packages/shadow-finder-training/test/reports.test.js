@@ -16,9 +16,10 @@ import { createMarks, kindOf } from "../reports/marks.js";
 import { madePages, mistakesOf, realPages } from "../reports/measured-pages.js";
 import { numberedPages } from "../reports/numbered-pages.js";
 import { openDoubtingFinder } from "../reports/open-finder.js";
-import { encodePng } from "../reports/png.js";
+import { encodePng, GROUND } from "../reports/png.js";
 import { comparedThings } from "../reports/readme-pictures.js";
 import { runNetworks } from "../reports/run-networks.js";
+import { enlargedTwoWays } from "../reports/story-picture.js";
 import { IN_GAME } from "../settings.js";
 
 const mask = (...marks) => Uint8Array.from(marks);
@@ -221,6 +222,42 @@ test("in the first picture of the README the network is nearly right where the r
 			`${name}: the rules ${rules.wrong}`,
 		);
 	}
+});
+
+test("in the story's picture a shadow is hard as it is, and soft once it is taken apart from the thing", () => {
+	const [side, large] = [16, 64];
+	const [ink, color] = [
+		[14, 8, 10],
+		[210, 160, 90],
+	];
+	const [rgba, label] = [new Uint8Array(side * side * 4), new Uint8Array(side * side)];
+	const shape = new Uint8Array(side * side);
+	for (let i = 0; i < side * side; i++) {
+		const [x, y] = [i % side, Math.floor(i / side)];
+		const isIn = (from) => x >= from && x < from + 6 && y >= from && y < from + 6;
+		shape[i] = isIn(6) ? 1 : 0;
+		label[i] = isIn(6) && !isIn(3) ? 1 : 0;
+		if (isIn(3) || isIn(6)) rgba.set([...(isIn(3) ? color : ink), 255], i * 4);
+	}
+	const page = enlargedTwoWays([{ name: "square", rgba, label, shape }], side, 64);
+	const [asItIs, , apart, ...more] = [...page.matchAll(/base64,([^"]+)/g)].map(([, png]) =>
+		decodePng(
+			{ bytes: new Uint8Array(Buffer.from(png, "base64")) },
+			{ compression: nodeCompression },
+		),
+	);
+	assert.deepEqual([asItIs.width, apart.width, more.length], [side, large, 0]);
+	const at = ({ width, pixels }, x, y) => [...pixels.slice((y * width + x) * 4).slice(0, 3)];
+	assert.deepEqual(at(asItIs, 10, 10), ink);
+	assert.deepEqual(at(apart, 20, 20), color, "the thing keeps its color");
+	assert.deepEqual(at(apart, 1, 1), GROUND, "far from it there is only the ground");
+	const row = Array.from({ length: 24 }, (_, n) => at(apart, 38 + n, 40)[0]);
+	assert.ok(row[0] > ink[0] && row[0] < GROUND[0] - 40, "the new shadow lets the ground through");
+	assert.ok(new Set(row).size > 8, "and ends in many small steps");
+	assert.deepEqual(
+		row,
+		row.toSorted((a, b) => a - b),
+	);
 });
 
 test("many icons are spread over pages, and their numbers go on from page to page", () => {

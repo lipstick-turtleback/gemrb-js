@@ -13,11 +13,14 @@ import { IN_GAME } from "../settings.js";
 import { BLUE, pixelImage, RED, writePages } from "./labeled-pictures.js";
 import { mistakesOf } from "./measured-pages.js";
 import { runNetworks } from "./run-networks.js";
+import { enlargedTwoWays } from "./story-picture.js";
 
 /** The things of the comparison: on these the difference is easy to see. */
 const COMPARED = ["cloak", "halberd", "harp", "lantern", "boots", "flail", "keys", "dagger"];
 /** The shadow of all in the comparison: how far it falls, and its color. */
 const SHADOW = { dx: 9, dy: 8, ink: [14, 8, 10] };
+/** In the story of the guide: a bright and simple thing, and one with an opening. */
+const WHY_APART = ["dagger", "lantern"];
 /** Well seen, and of different kinds. */
 const DRAWN = [
 	{
@@ -90,20 +93,23 @@ function show(one, mask, size, zoom, wrong) {
 	});
 }
 
-/** A model over its shadow, and 1 for each pixel of the shadow. */
+/** A model over its shadow, with 1 for each pixel of the shadow in `label`, and in `shape` for those that the thing hides too. */
 function modelWithShadow(name, { dx, dy, ink }) {
 	const random = createRandom();
 	random.start(name.length);
 	const [rgba, label] = [new Uint8Array(SIDE * SIDE * 4), new Uint8Array(SIDE * SIDE)];
 	drawModel(rgba, SIDE, name, random);
 	const thing = label.map((_, i) => (rgba[i * 4 + 3] ? 1 : 0));
+	const shape = new Uint8Array(SIDE * SIDE);
 	for (let i = 0; i < label.length; i++) {
 		const [x, y] = [(i % SIDE) - dx, Math.floor(i / SIDE) - dy];
-		if (thing[i] || x < 0 || y < 0 || !thing[y * SIDE + x]) continue;
+		if (x < 0 || y < 0 || !thing[y * SIDE + x]) continue;
+		shape[i] = 1;
+		if (thing[i]) continue;
 		rgba.set([...ink, 255], i * 4);
 		label[i] = 1;
 	}
-	return { rgba, label };
+	return { rgba, label, shape };
 }
 
 /** The things of the first picture, each with its shadow and with what the rules and the network take for it. */
@@ -234,5 +240,10 @@ export async function drawReadmePictures(folder) {
 		"drawn-examples": drawnThings(example),
 		"all-kinds": allKinds(),
 		steps: await steps(),
+		"why-apart": enlargedTwoWays(
+			WHY_APART.map((name) => modelWithShadow(name, SHADOW)),
+			SIDE,
+			288,
+		),
 	});
 }

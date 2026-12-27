@@ -49,7 +49,7 @@ The games have few harps and spiders, and few examples teach little.
 
 _All 48 kinds, six of each, as the network gets them. Shape, size, turn, colors and shadow are left to chance, so no two are alike. No game art is in this picture; `node --run examples` draws it anew._
 
-They need not be pretty. What counts is that thing and shadow meet in the way they do in the games. [1,000 of them](docs/generated-icons.md) are on pages of their own, each with and without its shadow. [Part 2 of the guide](docs/guide/2-the-examples.md#3-things-that-scripts-draw) says what each group is for.
+They need not be pretty. What counts is that thing and shadow meet in the way they do in the games. [1,000 of them](docs/generated-icons.md) are on pages of their own, each with and without its shadow. [Chapter 6 of the guide](docs/guide/6-the-examples.md#3-things-that-scripts-draw) says what each group is for.
 
 ### How good it is
 
@@ -75,8 +75,8 @@ The same for [thin and dark things and gems](docs/measured/drawn-1.png) and for 
 
 ### Read more
 
-- **[The guide](docs/guide/README.md)** explains all of it in six parts: the problem, the examples, the network and its training, the check, the way into the game, and [the network in code](docs/guide/6-in-code.md), with excerpts and references.
-- **[From an idea to a network in the game](docs/history.md)** tells how it came about, wrong turns included, as a case for a workshop: 17 lessons, exercises that need no game, and questions to discuss.
+- **[The guide](docs/guide/README.md)** is a story of about an hour: how old games die, an engine that plays them anywhere, their small pictures on 4K screens, networks that enlarge them, and the shadows that stood in the way. It explains the examples, the network, the check, and [why these tools and these twelve layers](docs/guide/8-our-choices.md). [The network in code](docs/guide/11-in-code.md) is an extra for programmers.
+- **[The workshop](docs/workshop.md)** is for teaching it to others: a plan for half a day, 25 lessons on one page, questions for choosing tools and a network, exercises that need no game, and points to discuss.
 - [The generated icons](docs/generated-icons.md): 1,000 of them, how they are made, and how to draw more.
 - [The notes](docs/how-it-learns.md) say why each kind of example is there, what was tried and what came out.
 - [The shadow finder](../shadow-finder/docs/how-it-works.md) is the package that the game uses: rules, network and check, in short.
@@ -172,7 +172,7 @@ _output_/    all that the other commands write, a folder for each network; only 
   large/                the same for the larger one
   icons/                every icon of the games, a folder for each game, and icons.csv
   examples/             generated/, all-kinds.png, mixed.png, recolored.png, drawn.png, threads.png, openwork.png, models.png, left.png
-docs/        guide/ explains everything in six parts, history.md is the case for a workshop, how-it-learns.md has the notes
+docs/        guide/ tells the story and explains everything, workshop.md is for teaching it, how-it-learns.md has the notes
   generated/ 1,000 generated icons, shown by generated-icons.md
   measured/  four pictures of `measure` that hold no game art
 ```
@@ -182,7 +182,7 @@ as well, but they are icons of the games with a new shadow. Never add those, nor
 state of it can be had again. Backups and the networks of other folders stay on your computer.
 `icons.bin` is a list of games as Node.js writes it (`v8.serialize`), packed with gzip; `examples/icon-file.js` reads and writes it. Each icon has a name, a width, a height and its pixels (RGBA).
 
-Four packages beside this one are used, and nothing of the engine: [`formats`](../formats/README.md) reads the games' files, [`platform-node`](../platform-node/README.md) opens and unpacks them, [`shadow-finder`](../shadow-finder/README.md) is the game's own code for shadows, so what is measured here is what the game shows, and [`test-kit`](../test-kit/README.md) knows where the games are. This package is not one of the workspaces: `npm ci` in the main folder leaves it out, so nobody gets TensorFlow.js and a second browser with the game.
+Five packages beside this one are used, and nothing of the engine: [`formats`](../formats/README.md) reads the games' files, [`platform-node`](../platform-node/README.md) opens and unpacks them, [`shadow-finder`](../shadow-finder/README.md) is the game's own code for shadows, so what is measured here is what the game shows, [`upscalers`](../upscalers/README.md) enlarges one picture of the guide, and [`test-kit`](../test-kit/README.md) knows where the games are. This package is not one of the workspaces: `npm ci` in the main folder leaves it out, so nobody gets TensorFlow.js and a second browser with the game.
 
 ## Into the game
 

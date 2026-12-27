@@ -21,7 +21,7 @@ It says for each pixel whether it is shadow. It is a small U-Net with 205,857 nu
 there, its color with the dark ones spread out, its light, and how many of the pixels around have exactly its color. It runs on the processor, about 17 ms for an icon on an Apple M4, and
 learned from icons of up to 72 pixels.
 
-[The training](../../shadow-finder-training/README.md) is a package of its own. [Its guide](../../shadow-finder-training/docs/guide/README.md) explains the whole way step by step, [the network in code](../../shadow-finder-training/docs/guide/6-in-code.md) too.
+[The training](../../shadow-finder-training/README.md) is a package of its own. [Its guide](../../shadow-finder-training/docs/guide/README.md) tells the whole way as a story, [the network in code](../../shadow-finder-training/docs/guide/11-in-code.md) too.
 
 ## Its answer is checked
 

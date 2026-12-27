@@ -20,6 +20,7 @@
 		"@gemrb-js/platform-node": "file:../platform-node",
 		"@gemrb-js/shadow-finder": "file:../shadow-finder",
 		"@gemrb-js/test-kit": "file:../test-kit",
+		"@gemrb-js/upscalers": "file:../upscalers",
 		"@tensorflow/tfjs": "4.22.0",
 		"esbuild": "^0.28.2",
 		"playwright": "1.65.1",

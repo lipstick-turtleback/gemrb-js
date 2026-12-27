@@ -1,6 +1,8 @@
-# Part 6: The network in code
+# Chapter 11: The network in code
 
-[Part 5, in the game](5-in-the-game.md) · [Contents](README.md)
+[Chapter 10, in the game](10-in-the-game.md) · [Contents](README.md)
+
+_An extra for programmers, about 11 minutes. The story is complete without it._
 
 How the network is set up, trained and run, with the code that does it. The excerpts are from the project, some a little shortened; each says where it is from. You should know JavaScript. The numbers in brackets lead to the [references](#9-references).
 
@@ -40,35 +42,7 @@ Together 205,857 numbers, and at most 180 million multiplications for an icon of
 
 **What a pixel's answer depends on** was measured by changing the input and watching one pixel: an area 63 pixels wide.
 
-### Why these layers, and not others?
-
-Some of it was measured, some follows from the size of an icon, and some is only what is usual. They are kept apart here, so that nobody takes a habit for a finding.
-
-**The number of layers follows from how often the picture is halved.** With `n` halvings there are `n + 1` sizes with two layers each on the way down, one for each of `n` sizes on the way up, and one for the answer: `3n + 3`.
-
-| Halvings | Layers | An answer depends on | Fits an icon of 72 pixels?                                                                        |
-| -------- | ------ | -------------------- | ------------------------------------------------------------------------------------------------- |
-| 2        | 9      | 31 pixels            | It sees less than half of a halberd at once                                                       |
-| **3**    | **12** | **63 pixels**        | **Nearly the whole icon; the smallest picture is 9 × 9**                                          |
-| 4        | 15     | 127 pixels           | More than there is to see; the smallest would be 5 × 5, and the sides have to be a multiple of 16 |
-
-So 12 is what three halvings give. 10 or 14 would need a layer more or less at some of the sizes. That is possible, but was not tried. The 63 was measured on our network, the other two follow from the same sums.
-
-| Choice                                           | Why                                                                                               | How sure                               |
-| ------------------------------------------------ | ------------------------------------------------------------------------------------------------- | -------------------------------------- |
-| 3 × 3 pixels in each layer                       | Two in a row see as far as one of 5 × 5, with fewer numbers                                       | usual, not compared                    |
-| Two layers for each size on the way down         | The first halves, the second looks once more at what is left                                      | usual, not compared                    |
-| One on the way up, where the first U-Net has two | A layer at full size is a third of the work, and it has to run while somebody plays               | for speed, not compared                |
-| The shortcuts from down to up                    | Without them the edges would have to come out of a picture of 9 × 9; one pixel wrong is seen here | follows from the task                  |
-| 24, 32, 48, 64 values                            | See below                                                                                         | measured, but only for short trainings |
-| ReLU                                             | Cheap, and its zeros can be skipped                                                               | follows from how it runs               |
-
-**The widths are what was compared.** 12, 16, 24, 32 left 7.0% of the shadow after ten minutes of training, and the present ones 3.2% after 28 minutes, so a part of that gain is time. 24, 32, 64, 128 has twice the numbers for a third more time. After seven minutes for each, both had the same score, so the game kept the
-smaller one. The usual rule doubles the width at each halving; these grow more slowly, since most numbers would else sit in the smallest picture.
-
-**What speaks for the present size:** it leaves as much shadow on icons it learned from as on others (1.9% and 1.8%), so it does not learn them by heart. The same numbers may mean that it is a little too small. Only a long training of the large one can tell: `node --run train -- --size large`.
-
-**Is it the best one?** That is not known. It is a sensible one: large enough to see the whole icon, and small enough for 17 ms on a processor. What went wrong so far was mended by better examples each time, and not by other layers.
+Why there are twelve, and why they are as wide as they are, is told in [Chapter 8](8-our-choices.md#4-why-twelve-layers).
 
 ## 2. From a picture to numbers
 
