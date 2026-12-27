@@ -11,6 +11,7 @@ import { chooseHardIcons, chooseSpellsAndSigns } from "../reports/hard-icons.js"
 import { iconPage, VIEWS, writePages } from "../reports/labeled-pictures.js";
 import { createMarks, kindOf } from "../reports/marks.js";
 import { madePages, mistakesOf, realPages } from "../reports/measured-pages.js";
+import { comparedThings } from "../reports/readme-pictures.js";
 import { runNetworks } from "../reports/run-networks.js";
 import { IN_GAME } from "../settings.js";
 
@@ -195,5 +196,23 @@ test("a page becomes a picture, names are only text, and a picture without a pag
 		assert.deepEqual((await readdir(folder)).sort(), ["mine.png", "new.png"]);
 	} finally {
 		await rm(folder, { recursive: true });
+	}
+});
+
+test("in the first picture of the README the network is nearly right where the rules are wrong", async () => {
+	const things = await comparedThings();
+	assert.equal(things.length, 8);
+	for (const { name, rgba, label, rules, network } of things) {
+		const there = label.filter((_, i) => rgba[i * 4 + 3]).length;
+		const shadow = sizeOf(label);
+		assert.ok(shadow > 100 && there - shadow > 300, `${name} has a shadow, and more of itself`);
+		assert.ok(
+			network.wrong <= there * 0.01,
+			`${name}: ${network.wrong} of ${there} pixels are wrong`,
+		);
+		assert.ok(
+			rules.wrong >= 30 && rules.wrong > 5 * network.wrong,
+			`${name}: the rules ${rules.wrong}`,
+		);
 	}
 });

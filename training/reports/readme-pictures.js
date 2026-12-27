@@ -1,20 +1,17 @@
 /**
- * The two pictures of the README. Both show only things that the script draws, so no game art is in them.
+ * The two pictures of the README. Both show only things that a script draws, so no game art is in them.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { findShadow } from "@gemrb-js/shadow-finder";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { IN_GAME } from "../settings.js";
-import { pixelImage, writePages } from "./labeled-pictures.js";
+import { BLUE, pixelImage, RED, writePages } from "./labeled-pictures.js";
+import { mistakesOf } from "./measured-pages.js";
 import { runNetworks } from "./run-networks.js";
+import { drawShowcase, THINGS } from "./showcase-things.js";
 
-/** Chosen since the difference is easy to see: the example, its name, and what the rules do to it. */
-const COMPARED = [
-	["drawn", 268, "Cloak", "a hole is torn into it"],
-	["openwork", 146, "Harp", "its strings are cut off"],
-	["threads", 206, "Necklace", "the shadow stays"],
-	["drawn", 30, "Mace", "the shadow stays"],
-];
+/** The shadow of all in the comparison: how far it falls, and its color. */
+const SHADOW = { dx: 9, dy: 8, ink: [14, 8, 10] };
 /** Well seen, and of different kinds. */
 const DRAWN = [
 	{
@@ -72,56 +69,75 @@ function middleOf({ rgba }) {
 	return [xs, ys].map((all) => Math.round((Math.min(...all) + Math.max(...all)) / 2));
 }
 
-/** The `size` pixels around the middle, each drawn `zoom` times as large, without those that `mask` marks. */
-function show(one, mask, size, zoom) {
+/**
+ * The `size` pixels around the middle, each drawn `zoom` times as large, without those that `mask` marks. Mistakes, when given, are in color.
+ */
+function show(one, mask, size, zoom, wrong) {
 	const [left, top] = middleOf(one).map((at) => at - size / 2);
 	return pixelImage(size, size * zoom, (px, py) => {
 		const [x, y] = [left + px, top + py];
 		const i = y * SIDE + x;
 		const isThere = x >= 0 && y >= 0 && x < SIDE && y < SIDE && one.rgba[i * 4 + 3] >= 128;
+		if (isThere && wrong?.left[i]) return RED;
+		if (isThere && wrong?.lost[i]) return BLUE;
 		return isThere && !mask?.[i] ? one.rgba.subarray(i * 4, i * 4 + 3) : null;
 	});
 }
 
-async function comparison(example) {
-	const things = COMPARED.map(([kind, number, name, wrong]) => ({
-		...example([], number, kind),
-		w: SIDE,
-		h: SIDE,
-		name,
-		wrong,
-	}));
+/** The things of the first picture, each with its shadow and with what the rules and the network take for it. */
+export async function comparedThings() {
+	const things = Object.keys(THINGS).map((name) => {
+		return { ...drawShowcase(name, SIDE, SHADOW), w: SIDE, h: SIDE, name };
+	});
 	const answers = await runNetworks([IN_GAME], things);
-	const row = (title, text, cell) =>
-		`<div><b>${title}</b><br><small>${text}</small></div>${things.map(cell).join("")}`;
-	const cell =
-		(mask, note = () => "") =>
-		(one, n) =>
-			`<figure>${show(one, mask(one, n), 64, 3)}${note(one)}</figure>`;
-	return `<div style="display: inline-grid; gap: 8px; align-items: center; grid-template-columns: 170px repeat(4, auto)">
-		<span></span>${things.map(({ name }) => `<b class="top">${name}</b>`).join("")}
-		${row(
-			"The icon",
-			"with the shadow that is painted into it",
-			cell(() => null),
-		)}
-		${row(
-			"By rules",
-			"the shadow taken away by code",
-			cell(
-				({ rgba }) => findShadow(rgba, SIDE, SIDE),
-				({ wrong }) => `<span class="bad">✗ ${wrong}</span>`,
-			),
-		)}
-		${row(
-			"By the network",
-			"the shadow taken away by what this project trains",
-			cell(
-				(_, n) => answers[n][0].mask,
-				() => '<span class="good">✓ whole, and no shadow</span>',
-			),
-		)}
-	</div>`;
+	return things.map((one, n) => {
+		const judge = (mask) => {
+			const { left, lost, count } = mistakesOf(one, mask);
+			return { mask, left, lost, wrong: count.left + count.lost };
+		};
+		return {
+			...one,
+			rules: judge(findShadow(one.rgba, SIDE, SIDE)),
+			network: judge(answers[n][0].mask),
+		};
+	});
+}
+
+const COMPARISON_STYLE = `<style>
+	.compared { width: 880px; font-size: 15px; }
+	.compared .legend { display: flex; gap: 20px; margin: 0 2px 12px; color: #59636e; }
+	.compared i { display: inline-block; width: 12px; height: 12px; margin-right: 6px; border-radius: 3px; vertical-align: -1px; }
+	.compared .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+	.compared .card { padding: 10px 13px 9px; border: 1px solid #d1d9e0; border-radius: 10px; }
+	.compared .card b { font-size: 18px; }
+	.compared .tiles { display: flex; justify-content: space-between; margin-top: 6px; }
+	.compared .step { width: 128px; } .compared .step div { margin-bottom: 3px; color: #59636e; font-size: 14px; }
+	.compared .step span { display: block; margin-top: 4px; font-size: 13px; font-weight: 600; white-space: nowrap; }
+</style>`;
+
+/** For each thing a card: the icon, and what the rules and the network make of it, with their mistakes in color. */
+function comparison(things) {
+	const step = (title, picture, note = "") =>
+		`<figure class="step"><div>${title}</div>${picture}<span>${note}</span></figure>`;
+	const answer = (title, one, { mask, left, lost, wrong }, isGood) =>
+		step(
+			title,
+			show(one, mask, 64, 2, { left, lost }),
+			`<span class="${isGood ? "good" : "bad"}">${isGood ? "✓" : "✗"} ${wrong || "no"} wrong ${wrong === 1 ? "pixel" : "pixels"}</span>`,
+		);
+	const cards = things.map(
+		(
+			one,
+		) => `<div class="card"><b>${one.name[0].toUpperCase()}${one.name.slice(1)}</b><div class="tiles">
+			${step("The icon", show(one, null, 64, 2))}
+			${answer("By rules", one, one.rules, false)}
+			${answer("By the network", one, one.network, true)}
+		</div></div>`,
+	);
+	return `${COMPARISON_STYLE}<div class="compared">
+		<div class="legend"><span><i style="background: rgb(${RED})"></i>shadow that is left</span>
+			<span><i style="background: rgb(${BLUE})"></i>part of the thing that is lost</span></div>
+		<div class="cards">${cards.join("")}</div></div>`;
 }
 
 function drawnThings(example) {
@@ -143,7 +159,7 @@ function drawnThings(example) {
 export async function drawReadmePictures(folder) {
 	const { example } = createExamples([]);
 	return writePages(folder, {
-		"rules-and-network": await comparison(example),
+		"rules-and-network": comparison(await comparedThings()),
 		"drawn-examples": drawnThings(example),
 	});
 }

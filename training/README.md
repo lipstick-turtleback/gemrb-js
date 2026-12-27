@@ -2,9 +2,9 @@
 
 This project teaches a small neural network to see one thing: which pixels of an old game icon are its shadow. It learns on your own computer, from the icons of the games you own, and ends up as a file of 412 KB that [GemRB.js](../README.md) uses while you play.
 
-![A cloak, a harp, a necklace and a mace. With rules the cloak gets a hole, the harp loses its strings, and the other two keep their shadow. With the network all four are whole and have no shadow](docs/rules-and-network.png)
+![Eight things: a cloak, a halberd, a harp, a lantern, boots, a flail, keys and a dagger. Each is shown as an icon with its shadow, then without it by the rules and by the network, with wrong pixels in color. The rules get 34 to 428 pixels wrong, the network none to 11](docs/rules-and-network.png)
 
-_Four things on which the rules fail and the network does not, chosen because the difference is easy to see; how often each is wrong stands below. A script drew these things, so no game art is shown here._
+_The network never trained on these eight. They were chosen because the difference is easy to see; how often each is wrong stands below. A script drew them, so no game art is shown here._
 
 ## The idea
 
@@ -142,7 +142,7 @@ Begin with `1-made-…` to see which kind of thing needs more examples, and with
 commands/    the five commands
 examples/    takes the icons out of the games (extract-icons.js) and makes what the network learns from: make-example.js says how
 learning/    trains: lesson.js is the training itself, in a browser page that reaches the graphics card
-reports/     measures and draws
+reports/     measures and draws; showcase-things.js has the eight things of the first picture
 tests/
 settings.js  the folders, the games and the options
 _input_/     icons.bin, the icons of all games, which extract writes; not in git

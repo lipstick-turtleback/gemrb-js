@@ -48,7 +48,7 @@ export function pixelImage(size, width, colorAt) {
 }
 
 /** Red and blue on a pale gray picture: seen well on every thing, whatever its colors. */
-const [RED, BLUE] = [
+export const [RED, BLUE] = [
 	[220, 20, 30],
 	[20, 70, 235],
 ];
