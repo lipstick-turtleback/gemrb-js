@@ -5,6 +5,8 @@ Older decisions, and audit reports whose findings are recent. Current work lives
 
 ## Recent audits
 
+- [IWD2 display and CHU review](audits/audit-iwd2-display-2026-12-27.md)
+
 - [Baldur's Gate: Enhanced Edition, from Candlekeep through the Nashkel mines](audits/audit-bgee-campaign-2026-12-27.md)
 - [How Baldur's Gate: Enhanced Edition plays](audits/audit-bgee-gameplay-2026-12-27.md)
 - [The windows of Baldur's Gate: Enhanced Edition](audits/audit-bgee-windows-2026-12-27.md)

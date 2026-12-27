@@ -293,8 +293,15 @@ export function createFilterChain({
 		if (!enabled || !passes.length) return;
 		const { w: width, h: height } = pictureSize(source);
 		if (!width || !height) return; // an image or a video that has not arrived yet
-		const out = outputSize({ w: width, h: height }, displayPx);
-		const now = presented && `${presented()} ${width}x${height} ${out.w}x${out.h} ${changes}`;
+		// The filter enlarges the gathered art. Fine holds the full-resolution letters
+		// for the last pass and does not set the minimum size of the result.
+		const d = wants ? density() : 1;
+		const [gather, spreading] = d > 1 ? aroundPasses() : [];
+		const size = gather
+			? { w: Math.round(width / d), h: Math.round(height / d) }
+			: { w: width, h: height };
+		const out = outputSize(size, displayPx);
+		const now = presented && `${presented()} ${d} ${width}x${height} ${out.w}x${out.h} ${changes}`;
 		if (now && now === shown) return;
 		shown = now;
 		if (overlay.width !== out.w || overlay.height !== out.h) {
@@ -305,10 +312,7 @@ export function createFilterChain({
 		uploadSource({ w: width, h: height });
 		let tex = sourceTex;
 		let input = { w: width, h: height };
-		const d = wants ? density() : 1;
-		const [gather, spreading] = d > 1 ? aroundPasses() : [];
 		if (gather) {
-			const size = { w: Math.round(width / d), h: Math.round(height / d) };
 			sizeTarget(gathered, size.w, size.h);
 			run(gather, tex, input, gathered, size);
 			tex = gathered.tex;

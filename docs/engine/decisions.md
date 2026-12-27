@@ -437,3 +437,11 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - **Tables are read by the names of their rows** when they have names (XPROW-1), and a table's answer for a missing row is no value (ITEMDIAL-1).
   - **A browser without a refresh rate is told as 60 Hz** (LETTERKEYS-1): in the layer that plays SDL, not in the driver (rule 23).
   - Wounds at the start (NEWHP-1) and the pointer at rest (HOVER-STILL-1) were in BG2:EE as well.
+
+## 2026-12-27 · IWD2 at 1366×768 and Full HD
+
+Keep the existing game frame and the 2× letter atlas. Use the gathered frame as the minimum output of a pixel-art filter
+and composite the detail at display resolution. Restore window, icon and shape hooks when the session closes.
+See [filter sizing](../../packages/screen-filters/docs/how-it-works.md), [fonts](../../packages/engine-docs/mechanics/interface/fonts.md)
+and the [CHU review](archive/audits/audit-iwd2-display-2026-12-27.md). The interaction probe measures spare label space
+and records missing controls separately from exceptions.

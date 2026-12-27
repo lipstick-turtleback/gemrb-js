@@ -11,7 +11,9 @@ draws on a canvas that lies over the source.
   the tube screens and edge filters do that themselves). `scale` is its `scale_typeN`, `scale_xN` and `scale_yN`: `"source"` or `{x, y}` draws at a
   multiple of the step's input (`x: "viewport"` is the width of the display), and without it a step draws at the size of the display.
 - **The result has the size shown, in real pixels**, read from `device-pixel-content-box` (otherwise CSS size × devicePixelRatio),
-  and never less than the source. A fixed multiple cost about 7 million pixels a step and left the browser to shrink it, which turned the
+  and never less than the input of the filter. With pixel gathering this minimum is the logical frame.
+  A 2732×1536 texture carrying 1366×768 art and 2× letters can therefore go directly to 1920×1080.
+  Other filters keep the full source as their minimum. A fixed multiple cost about 7 million pixels a step and left the browser to shrink it, which turned the
   lines of a tube screen into moiré.
 - **It follows the source.** A page that centres the source moves it when its parent changes size, while the source keeps its own. So the
   parent is watched as well.

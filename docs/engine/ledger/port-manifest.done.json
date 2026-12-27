@@ -5202,10 +5202,11 @@
 		{
 			"id": "host-outlines",
 			"source": "Browser host outlines and renderer diagnostics",
-			"target": "packages/finer-pictures/src/drawing/creature-edges.js + packages/finer-pictures/src/drawing/outline-card.js + packages/finer-pictures/src/drawing/icon-line.js + packages/finer-pictures/src/render-stats.js",
+			"target": "packages/finer-pictures/src/install.js + packages/finer-pictures/src/drawing/creature-edges.js + packages/finer-pictures/src/drawing/outline-card.js + packages/finer-pictures/src/drawing/icon-line.js + packages/finer-pictures/src/render-stats.js",
 			"status": "verified",
-			"notes": "OUTLINECPU-1. The graphics card makes the lines of creatures, paperdolls and icons when they are first shown. The host reports cache and worker statistics on demand.",
+			"notes": "FINESTOP-1 restores drawing hooks on close. OUTLINECPU-1. The graphics card makes the lines of creatures, paperdolls and icons when they are first shown. The host reports cache and worker statistics on demand.",
 			"tests": [
+				"packages/finer-pictures/test/install.test.js",
 				"packages/finer-pictures/test/creature-edges.test.js",
 				"packages/finer-pictures/test/twin-store.test.js",
 				"packages/finer-pictures/test/scale-worker.test.js",
@@ -5233,13 +5234,14 @@
 		{
 			"id": "host-filter-default",
 			"source": "Browser host filter preference",
-			"target": "packages/screen-filters/src/list.js + apps/game/chrome/filters/index.js + apps/game/main.js",
+			"target": "packages/screen-filters/src/chain.js + packages/sdl/src/web/canvas.js + packages/screen-filters/src/list.js + apps/game/chrome/filters/index.js + apps/game/main.js",
 			"status": "verified",
-			"notes": "Snapdragon GSR is the default for the game and shader preview. The game preserves saved choices and accepts a launch override.",
+			"notes": "IWD2DISPLAY-1. Gathered art sets the minimum filter size while letters keep their dense source. Snapdragon GSR is the default for the game and shader preview. The game preserves saved choices and accepts a launch override.",
 			"tests": [
 				"apps/game/chrome/page-chrome.test.js",
 				"packages/screen-filters/test/filters.test.js",
-				"packages/screen-filters/test/chain.test.js"
+				"packages/screen-filters/test/chain.test.js",
+				"packages/sdl/test/web-canvas.test.js"
 			]
 		},
 		{
@@ -9166,7 +9168,7 @@
 				"packages/formats/test/pvrz.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
-			"notes": "r1510: found by a boot-log sweep on the retail BG2:EE disc — entering AR0600 logged nine 'PVRZ page A0600xx failed to decode: pvrz: unsupported file format' warnings and composed a floor of 0 non-black pixels (7.86 M). Cause: our invented seam — parsePvrz only inflated a compressed page when the caller passed a `compression`/`inflate` option, while upstream's importer always decompresses through DecompressStream → ZLibManager, a plugin that is always loaded. Fixed by falling back to the installed zlib codec (setZLibCodec, wired at boot via game-sources.js:274) through ZLibManager.decompress — the same fallback parseBamSync uses for BAMCV1 — with a caller-supplied service still taking precedence; the opts.inflate branch also stopped feeding the 4-byte size prefix to the inflater. Evidence: the nine warnings disappear and AR0600 composes 6,126,577 non-black pixels (23 distinct colours in the first 100 k); bite-proved by removing the fallback (back to 0 non-black pixels + nine warnings, and the new unit case fails). Pins: pvrz.test.js (no options at all with the codec installed; explicit service still wins; neither → refuse) + a GRB_TEST_EE case composing AR0600 with `compression` omitted requiring zero PVRZ warnings and a painted floor. Law recorded in mechanics/resources/bitmap-resources.md.",
+			"notes": "r1510: found by a boot-log sweep on the retail BG2:EE disc — entering AR0600 logged nine 'PVRZ page A0600xx failed to decode: pvrz: unsupported file format' warnings and composed a floor of 0 non-black pixels (7.86 M). Cause: our invented seam — parsePvrz only inflated a compressed page when the caller passed a `compression`/`inflate` option, while upstream's importer always decompresses through DecompressStream → ZLibManager, a plugin that is always loaded. Fixed by falling back to the installed zlib codec (setZLibCodec, wired at boot via game-sources.js:271) through ZLibManager.decompress — the same fallback parseBamSync uses for BAMCV1 — with a caller-supplied service still taking precedence; the opts.inflate branch also stopped feeding the 4-byte size prefix to the inflater. Evidence: the nine warnings disappear and AR0600 composes 6,126,577 non-black pixels (23 distinct colours in the first 100 k); bite-proved by removing the fallback (back to 0 non-black pixels + nine warnings, and the new unit case fails). Pins: pvrz.test.js (no options at all with the codec installed; explicit service still wins; neither → refuse) + a GRB_TEST_EE case composing AR0600 with `compression` omitted requiring zero PVRZ warnings and a painted floor. Law recorded in mechanics/resources/bitmap-resources.md.",
 			"spec": "packages/engine-docs/mechanics/resources/bitmap-resources.md",
 			"round": 1510
 		},

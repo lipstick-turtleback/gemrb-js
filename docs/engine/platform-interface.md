@@ -246,3 +246,9 @@ site are in [`mechanics/runtime/logging.md`](../../packages/engine-docs/mechanic
    differently. A new host or adapter joins the conformance tests.
 4. **The platform renders, plays, reads and reports.** It never decides game behaviour
    (rule 5), and it never stands in for an engine mechanism (rule 13).
+
+## Outline fonts
+
+The optional video method `loadOutlineFont(name)` returns a density and a glyph rasterizer or null.
+See [outline letters](../../packages/engine-docs/mechanics/interface/fonts.md#outline-letters-for-picture-fonts)
+for the bitmap metrics and fallback.

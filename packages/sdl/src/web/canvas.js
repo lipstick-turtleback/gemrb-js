@@ -9,9 +9,13 @@
  */
 export function fitCanvasToStage(canvas, stage, frame, density = 1) {
 	const scale = Math.min(stage.clientWidth / frame.w, stage.clientHeight / frame.h);
-	const width = Math.max(1, Math.floor(frame.w * scale));
+	// A strip below one CSS pixel or half a frame pixel is rounding error at the
+	// stage edge (e.g. 1366×768 fitted to 1920×1080). Keep genuine letterboxing.
+	const fit = (length, limit) =>
+		Math.max(1, limit - length < Math.max(1, scale / 2) ? limit : Math.floor(length));
+	const width = fit(frame.w * scale, stage.clientWidth);
 	canvas.style.width = `${width}px`;
-	canvas.style.height = `${Math.max(1, Math.floor(frame.h * scale))}px`;
+	canvas.style.height = `${fit(frame.h * scale, stage.clientHeight)}px`;
 	const ratio = canvas.ownerDocument?.defaultView?.devicePixelRatio ?? 1;
 	canvas.style.imageRendering = frame.w * density > Math.ceil(width * ratio) ? "auto" : "pixelated";
 }

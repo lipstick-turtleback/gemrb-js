@@ -23,7 +23,7 @@ import { createRenderStats } from "./render-stats.js";
  * @param {() => void} options.redraw draws all windows again: one of their pictures is there now
  * @param {boolean} [options.lines] the dark lines around icons and the figure in the inventory
  * @param {ReturnType<typeof createPicturePool>} [options.pool] how much memory the ready pictures may take
- * @returns {{stats: (print?: boolean) => Promise<object>, stop: () => void}} `stop` gives creatures back to the engine's own drawing
+ * @returns {{stats: (print?: boolean) => Promise<object>, stop: () => void}} `stop` restores the driver and shared engine prototypes
  */
 export function installFinerPictures(
 	video,
@@ -34,9 +34,9 @@ export function installFinerPictures(
 		mainLogger.warning("IconShadows", "{}", why),
 	);
 	const shadows = createIconShadows(video, contentName, pool, undefined, findShadow);
-	const stop = installEdges(video, edges, { Button: lines ? Button : null, caches, pool });
-	installFineShapes(video);
-	installWindowArt(video, detail, redraw, {
+	const restoreEdges = installEdges(video, edges, { Button: lines ? Button : null, caches, pool });
+	const restoreShapes = installFineShapes(video);
+	const restoreArt = installWindowArt(video, detail, redraw, {
 		Button,
 		WindowManager,
 		line: lines ? createIconLines(video, caches) : null,
@@ -45,5 +45,10 @@ export function installFinerPictures(
 		shadows,
 	});
 	forgetOldStores((why) => mainLogger.warning("PictureStore", why));
+	const stop = () => {
+		restoreArt();
+		restoreShapes();
+		restoreEdges();
+	};
 	return { stats: createRenderStats(video, caches, { art: createWorkerScale.stats }, pool), stop };
 }
