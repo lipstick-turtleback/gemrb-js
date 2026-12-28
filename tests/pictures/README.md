@@ -2,7 +2,7 @@
 
 Port addition, host tooling (owner request, 2026-12-24): GemRB has no counterpart.
 
-`npm run release:check` sets up 167 named moments of BG2:EE and BG1:EE and draws each one into
+`npm run release:check` sets up 178 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
 [`tests/pictures/approved/`](approved/README.md). The committed pictures are the expected ones: the
 check fails when a new picture differs, when one could not be taken, or when a scene has no committed picture yet.
 Git then shows what changed, before and after, and committing a new picture approves it (owner request).
@@ -14,7 +14,24 @@ The game runs on [a bare page](page/bare-page.js): the engine, SDL, the files an
 is also what the web page runs it with. There is no toolbar, no setting and no finer picture, so a mistake in those cannot fail
 a test of the engine, and none of them can hide one. `node tests/pictures/page/server.js` serves it to look at.
 
-There are four sets:
+Select a game with `--game`. The filter also applies to names, sets, `--list` and `--short`.
+
+```sh
+npm run release:check -- --game iwdee
+npm run release:check -- --game bgee
+npm run release:check -- --game bg2ee
+npm run release:check -- --game iwdee --list
+npm run release:check -- --game iwdee iwdee-autopause
+```
+
+All three auto-pause pictures use the host's first-run settings. The setup file records
+`firstRun: true` for these scenes. Fights use a fixed configuration with automatic pauses
+disabled so a pause cannot interrupt the action.
+
+There are five sets.
+
+- **iwdee** covers the options, feedback, auto-pause, enhancements, hidden settings,
+  gameplay, spellbooks, portrait picker and journal in Easthaven.
 
 - **windows**: every window of the game in the states a player meets, from the menu and character creation to
   shops, options and the dead member's inventory.
@@ -23,7 +40,7 @@ There are four sets:
 - **spells**: fights with two spells each (owner request), one from a mage and one from a priest, so that every
   kind of effect is seen: flight, impact, ground, aura, summons. Such a picture is a strip of twelve moments of the same
   fight, 0.4 to 7.5 seconds after the order.
-- **bg1**: BG1:EE has windows, colors and tables of its own, so eleven moments of it are drawn too: menu, windows, places, a
+- **bg1**: BG1:EE has windows, colors and tables of its own, so twelve moments of it are drawn too: menu, windows, places, a
   lightning bolt, and one place of Siege of Dragonspear. They are left out, with a line that says so, where BG1:EE is not installed, and on
   a page of `--url`, which has one game (`npm run release:check -- bg1 --url …` for a page with BG1:EE). An area with a film is
   not among them: a film plays by the real clock, so no two pictures of it are alike.
@@ -44,7 +61,7 @@ There are four sets:
 
 Two games run at once (`--jobs N`); three together can pass the memory guard's 4 GB, which stops everything.
 
-It needs the local installs of BG2:EE and, for its set, BG1:EE with the expansion, `cwebp` and Playwright's Chromium. Sources may be edited while it runs, but those in
+It needs the selected local games (including the expansion for BG1:EE), `cwebp` and Playwright's Chromium. Sources may be edited while it runs, but those in
 `src/`: the page is bundled once, at the start.
 
 **Before a commit** `npm run check:changed` draws the short set when something changed that the pictures show: the engine, SDL,

@@ -17,6 +17,7 @@ export function writeList(readme, scenes) {
 		windows: "Windows",
 		gameplay: "Gameplay",
 		spells: "Spells",
+		iwdee: "IWD:EE",
 		bg1: "BG1:EE and Siege of Dragonspear",
 	};
 	const lists = SETS.map((set) => {

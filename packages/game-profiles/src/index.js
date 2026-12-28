@@ -27,6 +27,7 @@ import { iwdee } from "./iwdee.js";
  * @property {string} [optionsSprite] picture of the additional options button
  * @property {number} [mageSlots] known spells in the larger mage grid
  * @property {number} [preparedSlots] number of consecutive slots in the original book grid
+ * @property {readonly number[]} [startVersion] version label in the campaign chooser, x, y, width and height
  * @property {number} [versionRise] how far above the foot of the start windows the version stands
  * @property {Readonly<{levelUp: number, creation: number}>} [barMiddles] the middle of the black bar over the points
  * @property {number} [levelUpShift] how far the list of weapons moves on the level-up page (POINTBAR-1)

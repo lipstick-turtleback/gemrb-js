@@ -42,6 +42,12 @@ test("a setting changed on the settings page is still changed after a reload", {
 	assert.equal(first.dictionary.get("Gore"), 1, "as the original starts (owner)");
 	assert.equal(first.dictionary.get("Volume Voices"), 100, "the rest is GemRB's");
 	const firstSettings = {
+		GUIEnhancements: 63,
+		"Auto Pause Center": 1,
+		"Critical Hit Screen Shake": 0,
+		"Hotkeys On Tooltips": 1,
+		"Nightmare Mode": 0,
+		"Story Mode": 0,
 		"Display Movie Subtitles": 1,
 		"Display Subtitles": 1,
 		Subtitles: 1,
@@ -61,7 +67,10 @@ test("a setting changed on the settings page is still changed after a reload", {
 	assert.equal(first.game.difficulty, 1);
 	// KEYSCROLL-1: a value the options slider can hold (0 to 50 in steps of 5).
 	assert.equal(first.dictionary.get("Keyboard Scroll Speed"), 20);
+	first.dictionary.set("Auto Pause State", 0);
 	first.dictionary.set("Maximum HP", 1);
+	first.dictionary.set("Critical Hit Screen Shake", 1);
+	first.dictionary.set("GUIEnhancements", 16);
 	first.setGameplayOption("Keyboard Scroll Speed", 35);
 	first.setGameplayOption("Difficulty Level", 4);
 	assert.equal(writeStoredConfig(first.getConfigText(), storage), true);
@@ -69,6 +78,9 @@ test("a setting changed on the settings page is still changed after a reload", {
 	// The dictionary belongs to the page, so a reload starts with an empty one.
 	first.dictionary.clear();
 	const second = await boot(readStoredConfig(storage));
+	assert.equal(second.dictionary.get("Auto Pause State"), 0);
+	assert.equal(second.dictionary.get("GUIEnhancements"), 16);
+	assert.equal(second.dictionary.get("Critical Hit Screen Shake"), 1);
 	assert.equal(second.dictionary.get("Maximum HP"), 1);
 	assert.equal(second.dictionary.get("Difficulty Level"), 4);
 	assert.equal(second.game.difficulty, 4);
@@ -144,4 +156,20 @@ test("a storage that refuses is reported, not thrown", () => {
 	assert.equal(readStoredConfig(refuse), null);
 	assert.equal(writeStoredConfig("[Game Options]\n", refuse), false);
 	assert.equal(writeStoredConfig(null, memoryStorage()), false);
+});
+
+test("the first BG2:EE session pauses on serious injuries, death, enemies and traps", {
+	skip: process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use BG2:EE",
+}, async () => {
+	const eng = await boot(FIRST_CONFIG);
+	await eng.loadCampaignTemplate();
+	const actor = eng.createPartyMember({ classId: 2, level: 1, animId: 0x6000, name: "F" });
+	const pause = actor.svc().autopause;
+	for (const flag of [AUTOPAUSE.TRAP, AUTOPAUSE.WOUNDED, AUTOPAUSE.ENEMY, AUTOPAUSE.DEAD]) {
+		assert.equal(pause(AUTOPAUSE.HIT, actor), false);
+		assert.equal(pause(flag, actor), true);
+		assert.equal(eng.isPaused(), true);
+		eng.togglePause();
+		assert.equal(eng.isPaused(), false);
+	}
 });

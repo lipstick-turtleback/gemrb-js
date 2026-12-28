@@ -23,7 +23,8 @@ import {
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { WindowFlags } from "../core/GUI/Window.js";
-import { textRef } from "../games/index.js";
+import { VideoDriver } from "../core/Video/Video.js";
+import { corrects, textRef } from "../games/index.js";
 import {
 	buttonSetPicture,
 	controlSetColor,
@@ -687,7 +688,7 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			const old = button.portrait;
 			if (old?.actor !== actor || old.ref !== portrait) {
 				// :375–376 — `SetPicture (pic, "NOPORTSM")` is Button_SetPicture (CHU-49).
-				buttonSetPicture(svc, button, actor.copyPortrait(1) ?? null, "NOPORTSM");
+				buttonSetPicture(svc, button, partyPortrait(actor, button.frame, svc), "NOPORTSM");
 			}
 			if (
 				old?.actor === actor &&
@@ -799,4 +800,14 @@ export function snapPortraitWindow(snap, svc) {
 			new Region(screenW - port.w, Math.floor((screenH - originalH) / 2), port.w, originalH),
 		);
 	}
+}
+
+// Port deviation (IWDPORT-1): CREImporter.cpp:879–884 selects S on EE reload.
+// Where the game ships only larger portraits, fit one as in PortraitFrames.
+export function partyPortrait(actor, frame, svc) {
+	const small = actor.copyPortrait(1);
+	if (small || !corrects(svc, "IWDPORT-1") || !actor.SmallPortrait?.toUpperCase().endsWith("S"))
+		return small ?? null;
+	const large = actor.copyPortrait(0);
+	return large && VideoDriver ? VideoDriver.spriteCover(large, frame.w, frame.h) : (large ?? null);
 }

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 export { createGameClock } from "./clock.js";
-export { gameConfig, MAX_FPS, worldMapOf } from "./config.js";
+export { FIRST_CONFIG, gameConfig, MAX_FPS, worldMapOf } from "./config.js";
 export { enterGame, mountEngine } from "./game.js";
 export { runMenus } from "./menus.js";
 export { readText } from "./messages.js";

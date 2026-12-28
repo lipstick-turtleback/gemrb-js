@@ -20,26 +20,7 @@
 		}
 	],
 	"windows": [7],
-	"issues": [
-		{
-			"window": "START 7",
-			"kind": "text cut",
-			"id": 268369920,
-			"type": "Label",
-			"frame": {
-				"x": 596,
-				"y": 35,
-				"w": 200,
-				"h": 25
-			},
-			"text": "GemRB.js v1.0.0",
-			"shown": "GemRB.js ",
-			"wide": 241,
-			"room": 200,
-			"line": 30,
-			"h": 25
-		}
-	],
+	"issues": [],
 	"log": [
 		"warning: [resource:ResourceManager] Couldn't find PRO 'STRMVENG'.",
 		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPSPIK'.",

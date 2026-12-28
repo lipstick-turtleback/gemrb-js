@@ -10,6 +10,8 @@ import { labelCase } from "../src/core/GUI/Label.js";
 import { setVideoDriver, Video, VideoDriver } from "../src/core/Video/Video.js";
 import { PORTRAIT_BORDER, setPortrait } from "../src/GUIScripts/PortraitFrames.js";
 
+import { partyPortrait } from "../src/GUIScripts/PortraitWindow.js";
+
 const picture = (w, h, name) => ({ name, Frame: new Region(0, 0, w, h) });
 const button = () => ({
 	frame: new Region(774, 171, 210, 330),
@@ -130,4 +132,19 @@ test("SpriteCover keeps what is clear and mixes no colour from it", () => {
 test("a page title begins with a capital (TITLECASE-1)", () => {
 	assert.equal(labelCase("dual-class"), "Dual-Class");
 	assert.equal(labelCase(""), "");
+});
+
+test("IWDPORT-1: only a missing small party picture needs a larger one", (t) => {
+	const asked = withVideo(t);
+	const frame = { w: 54, h: 84 };
+	const actor = {
+		SmallPortrait: "HEROS",
+		copyPortrait: (which) => (which ? null : picture(169, 266, "HEROM")),
+	};
+	for (const gameType of ["bgee", "bg2ee"])
+		assert.equal(partyPortrait(actor, frame, { gameType }), null);
+	assert.equal(partyPortrait(actor, frame, { gameType: "iwdee" }).name, "HEROM*");
+	actor.copyPortrait = () => picture(54, 84, "HEROS");
+	assert.equal(partyPortrait(actor, frame, { gameType: "iwdee" }).name, "HEROS");
+	assert.deepEqual(asked, [["HEROM", 54, 84]]);
 });

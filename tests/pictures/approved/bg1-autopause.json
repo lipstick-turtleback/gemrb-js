@@ -1,0 +1,533 @@
+{
+	"id": "bg1-autopause",
+	"set": "bg1",
+	"title": "BG1:EE auto-pause settings",
+	"game": "bg1",
+	"firstRun": true,
+	"save": "bg1-candlekeep",
+	"recipe": {
+		"id": "bg1-candlekeep",
+		"about": "Candlekeep, where the game begins: monks, a moat, the inn",
+		"area": "AR2600",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"level": 3,
+		"member": {
+			"Brogan": {
+				"items": [["SCRL1B", 1]]
+			}
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "o"
+		},
+		{
+			"play": 200
+		},
+		{
+			"click": "GAMEPLAY"
+		},
+		{
+			"click": "AUTO-PAUSE"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [10, 8, 2, 0, 1, 0],
+	"issues": [
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 1,
+			"type": "Button",
+			"frame": {
+				"x": 332,
+				"y": 196,
+				"w": 44,
+				"h": 44
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 2,
+			"type": "Button",
+			"frame": {
+				"x": 686,
+				"y": 196,
+				"w": 44,
+				"h": 44
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 3,
+			"type": "Button",
+			"frame": {
+				"x": 332,
+				"y": 251,
+				"w": 44,
+				"h": 44
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 4,
+			"type": "Button",
+			"frame": {
+				"x": 686,
+				"y": 251,
+				"w": 44,
+				"h": 44
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 5,
+			"type": "Button",
+			"frame": {
+				"x": 332,
+				"y": 306,
+				"w": 44,
+				"h": 44
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 13,
+			"type": "Button",
+			"frame": {
+				"x": 686,
+				"y": 306,
+				"w": 44,
+				"h": 44
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 25,
+			"type": "Button",
+			"frame": {
+				"x": 332,
+				"y": 361,
+				"w": 44,
+				"h": 44
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 26,
+			"type": "Button",
+			"frame": {
+				"x": 686,
+				"y": 361,
+				"w": 44,
+				"h": 44
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 31,
+			"type": "Button",
+			"frame": {
+				"x": 332,
+				"y": 416,
+				"w": 44,
+				"h": 44
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 34,
+			"type": "Button",
+			"frame": {
+				"x": 686,
+				"y": 416,
+				"w": 35,
+				"h": 31
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "picture and frame differ",
+			"id": 37,
+			"type": "Button",
+			"frame": {
+				"x": 512,
+				"y": 142,
+				"w": 44,
+				"h": 44
+			},
+			"art": {
+				"w": 32,
+				"h": 32
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "covers another",
+			"id": 1,
+			"type": "Button",
+			"frame": {
+				"x": 332,
+				"y": 196,
+				"w": 44,
+				"h": 44
+			},
+			"other": 18,
+			"by": {
+				"w": 14,
+				"h": 43
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "covers another",
+			"id": 3,
+			"type": "Button",
+			"frame": {
+				"x": 332,
+				"y": 251,
+				"w": 44,
+				"h": 44
+			},
+			"other": 20,
+			"by": {
+				"w": 14,
+				"h": 43
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "covers another",
+			"id": 5,
+			"type": "Button",
+			"frame": {
+				"x": 332,
+				"y": 306,
+				"w": 44,
+				"h": 44
+			},
+			"other": 22,
+			"by": {
+				"w": 14,
+				"h": 43
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "covers another",
+			"id": 25,
+			"type": "Button",
+			"frame": {
+				"x": 332,
+				"y": 361,
+				"w": 44,
+				"h": 44
+			},
+			"other": 27,
+			"by": {
+				"w": 14,
+				"h": 43
+			}
+		},
+		{
+			"window": "GUIOPT 10",
+			"kind": "covers another",
+			"id": 30,
+			"type": "Button",
+			"frame": {
+				"x": 362,
+				"y": 406,
+				"w": 312,
+				"h": 53
+			},
+			"other": 31,
+			"by": {
+				"w": 14,
+				"h": 43
+			}
+		},
+		{
+			"window": "GUIOPT 8",
+			"kind": "covers another",
+			"id": 1,
+			"type": "Slider",
+			"frame": {
+				"x": 422,
+				"y": 142,
+				"w": 262,
+				"h": 50
+			},
+			"other": 3,
+			"by": {
+				"w": 262,
+				"h": 10
+			}
+		},
+		{
+			"window": "GUIOPT 8",
+			"kind": "covers another",
+			"id": 2,
+			"type": "Slider",
+			"frame": {
+				"x": 422,
+				"y": 222,
+				"w": 262,
+				"h": 50
+			},
+			"other": 3,
+			"by": {
+				"w": 262,
+				"h": 10
+			}
+		},
+		{
+			"window": "GUIOPT 8",
+			"kind": "covers another",
+			"id": 2,
+			"type": "Slider",
+			"frame": {
+				"x": 422,
+				"y": 222,
+				"w": 262,
+				"h": 50
+			},
+			"other": 12,
+			"by": {
+				"w": 262,
+				"h": 10
+			}
+		},
+		{
+			"window": "GUIOPT 8",
+			"kind": "covers another",
+			"id": 12,
+			"type": "Slider",
+			"frame": {
+				"x": 422,
+				"y": 262,
+				"w": 262,
+				"h": 50
+			},
+			"other": 19,
+			"by": {
+				"w": 22,
+				"h": 9
+			}
+		},
+		{
+			"window": "GUIOPT 8",
+			"kind": "covers another",
+			"id": 12,
+			"type": "Slider",
+			"frame": {
+				"x": 422,
+				"y": 262,
+				"w": 262,
+				"h": 50
+			},
+			"other": 27,
+			"by": {
+				"w": 228,
+				"h": 11
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 5,
+			"type": "Button",
+			"frame": {
+				"x": 40,
+				"y": 279,
+				"w": 253,
+				"h": 69
+			},
+			"art": {
+				"w": 253,
+				"h": 65
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 42,
+				"y": 445,
+				"w": 255,
+				"h": 67
+			},
+			"art": {
+				"w": 250,
+				"h": 64
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 602,
+				"y": 359,
+				"w": 223,
+				"h": 72
+			},
+			"art": {
+				"w": 220,
+				"h": 72
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 568,
+				"y": 280,
+				"w": 257,
+				"h": 66
+			},
+			"art": {
+				"w": 254,
+				"h": 62
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 580,
+				"y": 444,
+				"w": 253,
+				"h": 67
+			},
+			"art": {
+				"w": 248,
+				"h": 61
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 37,
+				"y": 358,
+				"w": 227,
+				"h": 76
+			},
+			"art": {
+				"w": 225,
+				"h": 73
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 9,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 5,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find PRO 'STRMVENG'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPSPIK'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPBOOM'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'SPENBLD'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'.",
+		"warning: [gui:GUI] OrderRelativeTo refused: 0 or 0 not an open window",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 5: BAM 'STARTMBT' cycle 0 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 6: BAM 'STARTMBT' cycle 2 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 7: BAM 'STARTMBT' cycle 4 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 8: BAM 'STARTMBT' cycle 3 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 9: BAM 'STARTMBT' cycle 5 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 10: BAM 'STARTMBT' cycle 1 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 11: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (disabled 3), so those button states paint nothing"
+	]
+}

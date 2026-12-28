@@ -337,6 +337,7 @@ test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per 
 	const pack = guioptPack();
 	const vars = new Map([["GUIEnhancements", 0]]);
 	const svc = optionsSvc(pack, "bg2ee", { vars });
+	svc.getSystemVariable = (id) => (id === 1 ? 1366 : 768);
 	svc.GetView = svc.getView;
 	svc.getString = (ref) => {
 		assert.equal(typeof ref, "number");
@@ -395,6 +396,14 @@ test("r1460 the enhancements window labels its rows and drops the unused control
 	// 26..39 are swept (both ids)
 	assert.equal(window.getControl(26), null);
 	assert.equal(window.getControl(27 + 0x10000000), null);
+});
+
+test("EXTRATITLE-1: the hidden options header fits a tall title font", () => {
+	const pack = guioptPack();
+	const label = pack(10).getControl(0x0fffffff);
+	label.font = { ...font, LineHeight: 30 };
+	prepareBlankWindow("Hidden options", "intro", [11, 14, 15, 16], [], optionsSvc(pack, "iwdee"));
+	assert.deepEqual([label.frame.y, label.frame.h], [5, 30]);
 });
 
 // ── PrepareBlankWindow / OpenINIConfigWindow ────────────────────────────────
@@ -474,6 +483,7 @@ test("HIDDENOPT-1: the hidden options stand in groups, and what is not used here
 test("HIDDENOPT-1: a key nobody knows is still listed, and other games keep their own", () => {
 	const groups = hiddenGroups("bg2ee", `${defaultsIni}\n[Game Options]\nBrand New Option = 7\n`);
 	const other = groups.at(-3);
+	assert.ok(other.rows.every((row) => row.idle && row.help));
 	assert.equal(other.title, "Other settings in the file");
 	assert.deepEqual(
 		other.rows.map(({ key, value, control }) => [key, value, control]),
@@ -638,37 +648,54 @@ for (const [button, keeps] of [
 		assert.equal(vars.get("cheat keys"), keeps ? 1 : 0, "and in the engine too");
 	});
 
-for (const keep of [false, true])
-	test(`ENHCANCEL-1: IWD:EE captions toggle one bit and ${keep ? "Done saves" : "Cancel restores"} the whole mask`, () => {
-		const vars = new Map([["GUIEnhancements", 128]]);
-		const svc = optionsSvc(guioptPack(), "iwdee", { vars });
-		let saves = 0;
-		svc.saveConfig = () => {
-			saves++;
-		};
-		svc.GetView = svc.getView;
-		const win = openGUIEnhancementsWindow(svc);
-		for (const [id, buddy, caption] of [
-			[1, 17, 5],
-			[2, 18, 6],
-			[3, 19, 7],
-			[4, 20, 8],
-			[5, 21, 9],
-			[13, 22, 11],
-			[25, 24, 22],
-		]) {
-			const gem = win.getControl(id).frame;
-			const hit = win.getControl(buddy).frame;
-			assert.deepEqual(hit, win.getControl(0x10000000 + caption).frame);
-			assert.equal(gem.y + gem.h / 2, hit.y + hit.h / 2);
-			assert.equal(gem.x - hit.x - hit.w, 12);
-		}
-		win.getControl(20).performAction(ControlAction.Click);
-		assert.equal(vars.get("GUIEnhancements"), 128);
-		win.getControl(18).performAction(ControlAction.Click);
-		const changed = 128 | GUI_ENHANCEMENTS.TRY_IDENTIFY_ON_TRANSFER;
-		assert.equal(vars.get("GUIEnhancements"), changed);
-		win.getControl(keep ? 11 : 14).performAction(ControlAction.Click);
-		assert.equal(vars.get("GUIEnhancements"), keep ? changed : 128);
-		assert.equal(saves, keep ? 1 : 0);
-	});
+for (const gameType of ["iwdee", "bgee", "bg2ee"])
+	for (const keep of [false, true])
+		test(`ENHCANCEL-1: ${gameType} captions toggle one bit and ${keep ? "Done saves" : "Cancel restores"} the whole mask`, () => {
+			const vars = new Map([["GUIEnhancements", 128]]);
+			const svc = optionsSvc(guioptPack(), gameType, { vars });
+			let saves = 0;
+			svc.saveConfig = () => {
+				saves++;
+			};
+			svc.GetView = svc.getView;
+			const win = openGUIEnhancementsWindow(svc);
+			if (gameType === "iwdee")
+				for (const [id, buddy, caption] of [
+					[1, 17, 5],
+					[2, 18, 6],
+					[3, 19, 7],
+					[4, 20, 8],
+					[5, 21, 9],
+					[13, 22, 11],
+					[25, 24, 22],
+				]) {
+					const gem = win.getControl(id).frame;
+					const hit = win.getControl(buddy).frame;
+					assert.deepEqual(hit, win.getControl(0x10000000 + caption).frame);
+					assert.equal(gem.y + gem.h / 2, hit.y + hit.h / 2);
+					assert.equal(gem.x - hit.x - hit.w, 12);
+				}
+			assert.ok(win.getControl(25).isDisabled(), "no snapping at 640 pixels");
+			win.getControl(24).performAction(ControlAction.Click);
+			win.getControl(20).performAction(ControlAction.Click);
+			assert.equal(vars.get("GUIEnhancements"), 128);
+			win.getControl(18).performAction(ControlAction.Click);
+			const changed = 128 | GUI_ENHANCEMENTS.TRY_IDENTIFY_ON_TRANSFER;
+			assert.equal(vars.get("GUIEnhancements"), changed);
+			win.getControl(keep ? 11 : 14).performAction(ControlAction.Click);
+			assert.equal(vars.get("GUIEnhancements"), keep ? changed : 128);
+			assert.equal(saves, keep ? 1 : 0);
+		});
+
+test("IWD:EE lists a setting on only one page", () => {
+	const keys = hiddenGroups("iwdee").flatMap((group) => group.rows.map((row) => row.key));
+	for (const key of [
+		"Maximum HP",
+		"Zoom Lock",
+		"3E Thief Sneak Attack",
+		"HP Over Head",
+		"Suppress Extra Difficulty Damage",
+	])
+		assert.ok(!keys.includes(key), key);
+	assert.ok(keys.includes("Story Mode"));
+});

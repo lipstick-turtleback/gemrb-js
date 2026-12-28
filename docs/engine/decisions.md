@@ -459,3 +459,19 @@ At the owner's request the corrections moved to a dependency-free workspace,
 IWD:EE no longer inherits future BG2:EE edits. The [window audit](archive/audits/audit-iwdee-windows-2026-12-28.md)
 led to [separate measurements](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md)
 and [settings bindings](../../packages/engine-docs/mechanics/interface/options-window.md).
+
+## 2026-12-28 · Check the first session in all three Enhanced Editions
+
+The [picture runner](../../tests/pictures/README.md) selects one installation with
+`--game`. The Easthaven recipe exercises the same save and reload path as the
+Baldur's Gate scenes. That exposed missing small portraits (IWDPORT-1).
+Use the [profile fallback](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md)
+only when needed. The three auto-pause pictures use the shared
+[first-run settings](../../packages/engine-docs/mechanics/interface/options-window.md)
+so combat timing overrides cannot hide enabled switches. The four triggers are a
+host preference. BG2:EE's UI.menu supplies no corresponding fallback mask.
+
+The measurements also caught an undersized heading and a clipped BG1:EE
+version label. Keep the title on its midline and put the campaign chooser
+frame in the BG1:EE profile. The IWD2 combat test confirmed that the first-run
+preferences must be explicit. Generic host callers retain their engine settings.

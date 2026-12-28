@@ -62,11 +62,15 @@ checks separate. A new game opts into each correction independently.
 
 IWDPLACE-1 follows the installed GUIMG and GUIPR grids. GUIMG.py:106–138 and GUIPR.py:52–75 move twelve slots to
 one strip. Here both pages have eighteen prepared slots in three rows. The mage has 32 known spells on two pages
-while the priest and sorcerer have 24. GUIREC 18 and GUICG 11 share a 210 × 330 opening. Both custom portrait pages
+while the priest and sorcerer have 24. After a reload, CREImporter.cpp:879–884 asks for S.
+If this small portrait is missing, IWDPORT-1 fits the actor's larger portrait in the party bar
+(PortraitWindow.py:375–376). The original actor references stay intact. GUIREC 18 and GUICG 11 share a 210 × 330 opening. Both custom portrait pages
 put the lists below the pictures. Journal tab captions use the local string numbers (GUIJRNL.py:48–74).
 See [options](../interface/options-window.md) for IWDOPT-1.
 
 ## What BG1:EE needed
+
+- **Campaign chooser (STARTVER-2).** The profile sets the version frame to 280 × 30 around the same horizontal centre. The 241 px REALMS line outgrew even the widened 200 px label (Start.py:81–82).
 
 - **Texts (BGEE-TEXT-1).** Its interface texts are at 24130–24682 and 32192–32297. The numbers of BG2 are empty there or a line from a dialogue.
 - **Tables (BGEE-GENDER-1, BGEE-SPLKN-1, BGEE-STRINGS-1).** Pronouns, the spells of a new mage and the messages of the engine.

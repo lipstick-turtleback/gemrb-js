@@ -36,6 +36,23 @@ const THIEF_SKILLS = [
 	IE.IE_DETECTILLUSIONS,
 	IE.IE_SETTRAPS,
 ];
+export const IWDEE_RECIPES = Object.freeze([
+	{
+		id: "iwdee-easthaven",
+		about: "A party in Easthaven",
+		area: "AR1000",
+		quiet: true,
+		level: 5,
+		party: ["Brogan", "Aelis", "Selune"],
+		member: {
+			Brogan: { portrait: "HMF_" },
+			Aelis: { portrait: "DFF_" },
+			Selune: { portrait: "HFW_" },
+		},
+	},
+]);
+
+const RECIPES = [...SAVE_RECIPES, ...BG1_RECIPES, ...IWDEE_RECIPES];
 const AF_NOSAVE = 1; // Map.h:56
 const TICKS_PER_DAY = 24 * HOUR;
 
@@ -49,10 +66,10 @@ export function findRecipe(id) {
 	const wanted = String(id).toLowerCase();
 	const fight = FIGHT_ID.exec(wanted);
 	if (fight) return randomFight(Number(fight[1]));
-	const recipe = [...SAVE_RECIPES, ...BG1_RECIPES].find((candidate) => candidate.id === wanted);
+	const recipe = RECIPES.find((candidate) => candidate.id === wanted);
 	return (
 		recipe ??
-		refuse(id, `unknown; choose one of ${SAVE_RECIPES.map((r) => r.id).join(", ")}, fight-<number>`)
+		refuse(id, `unknown; choose one of ${RECIPES.map((r) => r.id).join(", ")}, fight-<number>`)
 	);
 }
 

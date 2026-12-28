@@ -396,5 +396,6 @@ export const bgee = Object.freeze({
 	customPortraitTexts,
 	unusedVideo,
 	versionRise: 55,
+	startVersion: [556, 32, 280, 30], // STARTVER-1: the full REALMS line measures 241 by 30.
 	chapters: { first: 0, refs: [16202, 16203, 16204, 16205, 16206, 16207, 16208, 16209] },
 });

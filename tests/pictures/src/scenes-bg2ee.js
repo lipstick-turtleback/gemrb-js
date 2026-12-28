@@ -253,7 +253,9 @@ const WINDOWS = [
 	w("options-sound", "Sound options", "promenade-day", options("SOUND")),
 	w("options-gameplay", "Gameplay options", "promenade-day", options("GAMEPLAY")),
 	w("options-feedback", "Feedback options", "promenade-day", options("GAMEPLAY", "FEEDBACK")),
-	w("options-autopause", "Auto-pause options", "promenade-day", options("GAMEPLAY", "AUTO-PAUSE")),
+	w("options-autopause", "Auto-pause options", "promenade-day", options("GAMEPLAY", "AUTO-PAUSE"), {
+		firstRun: true,
+	}),
 	w("options-keys", "Key bindings", "promenade-day", options("GAMEPLAY", "ASSIGN KEYS")),
 	w("save-game", "Save game", "promenade-day", options("SAVE GAME")),
 	w("load-game", "Load game", "promenade-day", options("LOAD GAME")),

@@ -3,7 +3,7 @@
 // one pixel of the canvas. It opens what the address names, with the same words as the web page:
 //
 //   ?frame=1366x768                       the size of the picture
-//   ?game=/bg1                            BG1:EE; without it BG2:EE
+//   ?game=/bg1                            BG1:EE, /iwdee for IWD:EE, otherwise BG2:EE
 //   (nothing more)                        the start menu
 //   ?scenario=<id>                        builds a prepared moment, saves it, and goes on to that save
 //   ?save=<slot>[&saveWorldMap=WORLDM25]  a saved game
@@ -28,6 +28,7 @@ import {
 	createGameClock,
 	createSDLVideo,
 	enterGame,
+	FIRST_CONFIG,
 	gameConfig,
 	gameFrame,
 	mountEngine,
@@ -74,7 +75,7 @@ async function boot(frame, clock) {
 		compression,
 		config: gameConfig({
 			frame,
-			settings: SETTINGS,
+			settings: params.has("firstRun") ? FIRST_CONFIG : SETTINGS,
 			worldMap: worldMapOf(params.get("save") && params.get("saveWorldMap")),
 		}),
 		video,

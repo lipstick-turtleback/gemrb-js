@@ -36,3 +36,31 @@ labels and disabled controls.
 
 The extended harness still lacks suitable chapter, epilogue and shop inputs.
 No conclusions about those scripts follow from their imported layouts.
+
+### Settings and picture coverage
+
+The picture runner has no IWD set and uses the game option internally for
+a file mount. Hidden settings can repeat switches supplied by a game's own
+rows. Unrecognized INI entries have no known consumer but offer editing.
+The portrait snap setting cannot move the bar on narrow displays. Check
+these cases together with the first-run values and saved preferences.
+
+The first ten captures have black party portraits. CREImporter.cpp:879–884
+selects the S suffix on reload, while the three Easthaven portraits in
+chitin.key have only M and L bitmaps. Keep the saved names intact and fit a
+larger portrait only if the expected small one is missing.
+
+The picture fixture disables all automatic pauses for combat. It also
+applied to the settings pages, showing an empty mask despite the web
+app's four triggers. BG2:EE's shipped UI.menu:4029 supplies a subtitles
+fallback of 1. Its difficulty slider delegates to Infinity_ChangeOption
+at line 2356. The menu supplies no first-run auto-pause mask, and no
+player Baldur.lua was present in the install or default Documents folder.
+
+### Measurements after loading the saved party
+
+The first-run pictures show a 30 px title font in a 20 px box on the
+Hidden options page. The BG1:EE campaign chooser clips a 241 px version
+line to 200 px. The IWD2 play test also found that applying host defaults
+to every caller of gameConfig interferes with automated combat. Only
+player-facing launches and explicit first-run checks should opt in.

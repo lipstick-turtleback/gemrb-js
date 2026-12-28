@@ -3,44 +3,13 @@
 // the next start (Interface.cpp:432–447, 2384–2425); a page may not write into the game folder, so
 // the same text is kept in browser storage and handed to bootEngine as `config.iniText`.
 
-import { AUTOPAUSE, mainLogger, UNHARDCODED_SHARED } from "@gemrb-js/engine";
+import { mainLogger, UNHARDCODED_SHARED } from "@gemrb-js/engine";
+
+export { FIRST_CONFIG } from "@gemrb-js/host";
 
 const CONFIG_KEY = "grb.config.ini";
 /** The key used before the whole file was kept: a JSON object with about 30 of the settings. */
 const OLD_CONFIG_KEY = "grb.gameplayOptions";
-
-/**
- * An enemy, a trap, a serious wound, a death. In twenty seconds of a fight "attacked" and "hit" would
- * stop the game 13 to 28 times each, "end of round" up to 10 and "weapon unusable" up to 5 times.
- */
-const FIRST_PAUSES = [AUTOPAUSE.ENEMY, AUTOPAUSE.TRAP, AUTOPAUSE.WOUNDED, AUTOPAUSE.DEAD].reduce(
-	(bits, flag) => bits | (1 << flag),
-	0,
-);
-
-/**
- * What the page starts with when nothing was saved yet (owner, 2026-12-24 and 25). The engine takes every
- * other value from GemRB's `defaults.ini`. Why each was chosen: packages/engine-docs/mechanics/interface/options-window.md
- */
-export const FIRST_CONFIG = `[Program Options]
-Display Movie Subtitles = 1
-Display Subtitles = 1
-Tooltips = 20 ; half a second
-Volume Ambients = 50 ; a brook is no louder than a sword
-Volume Movie = 70 ; not twice as loud as the music before it
-Volume Music = 50
-Volume SFX = 50
-[Game Options]
-Always Dither = 1 ; who stands behind a wall stays visible
-Auto Pause State = ${FIRST_PAUSES}
-Bored Timeout = 3000 ; GemRB's own value when the key is missing
-Cheats = 0 ; one ctrl and a letter would be enough to spoil a game
-Difficulty Level = 1 ; Normal
-Gore = 1 ; as the original game starts (owner)
-Subtitles = 1
-[Graphics]
-Zoom Lock = 0
-`;
 
 /** First line of every stored text, an INI comment. A text without one is the oldest. */
 const stamp = (version) => `; stored settings, version ${version}\n`;

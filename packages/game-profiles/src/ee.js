@@ -10,6 +10,7 @@ export const EE_CORRECTIONS = Object.freeze([
 	"CGTITLE-1",
 	"DEADOPT-1",
 	"DOTS-1",
+	"ENHCANCEL-1",
 	"DUALNAMES-1",
 	"DUALTITLE-1",
 	"GRIDBAR-1",
