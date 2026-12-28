@@ -30,3 +30,11 @@ export function stepSize(passed, minutes, isNew) {
 	const largest = isNew && round === 0 ? LARGEST : LARGE;
 	return SMALLEST + (largest - SMALLEST) * (round + 1 - at);
 }
+
+/** One cosine decay for a short trial, two for the four-hour continuation. */
+export function fineRate(passed, minutes) {
+	const rounds = Math.max(1, Math.round(minutes / 120));
+	const at = Math.min(1, passed / minutes) * rounds;
+	const phase = at - Math.min(Math.floor(at), rounds - 1);
+	return 0.000005 + (0.000145 * (1 + Math.cos(Math.PI * phase))) / 2;
+}

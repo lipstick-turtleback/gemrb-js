@@ -95,7 +95,18 @@ node --run extract
 
 The training runs in a browser without a window, which is how JavaScript reaches the graphics card; the second line fetches that browser. `extract` takes the icons out of the games, in two seconds, and writes them to `_input_/icons.bin`. All other commands read only that file and need no game. Run it again only after a change to the games or to how icons are read. A game that you deleted keeps its icons in the file; to begin from nothing, delete the file.
 
-Then:
+### Overnight experiments
+
+Run `npm run overnight` in this folder for eight hours of training plus setup and scoring. Keep the computer powered and the lid open. Each run gets a new directory under `_output_/overnight-*`. It copies the current normal network, normal backups, protected copies and the shipped network into read-only files, verifies their SHA-256 hashes and selects the highest original benchmark IoU. The current normal network is required. Neither it nor the game's network is replaced.
+
+Two one-hour trials compare losses on the normal network. A two-hour trial widens the same starting weights using the better loss. The best candidate including the baseline continues for four hours. See [how it learns](docs/how-it-learns.md#overnight-experiments) for the selection rules.
+
+Read `history.jsonl` for progress and `summary.json` for the final comparison. Use `npm run measure -- --folder overnight-XXXXXX/winner` with the printed directory name to inspect the winner before adopting it. Ctrl+C leaves saved candidates in their own directories. Running again starts a separate experiment.
+
+- `npm run overnight -- --prepare` verifies and scores the starting networks without training.
+- `npm run overnight -- --smoke` rehearses all four stages with short training and abbreviated stage scoring. Its results are only a functional check.
+
+### Ordinary training
 
 ```sh
 node --run train

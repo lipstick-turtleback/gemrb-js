@@ -17,7 +17,7 @@ const layer = (filters, more = {}) =>
 		...more,
 	});
 
-export function buildModel(widths, side) {
+export function buildModel(widths, side, logits = false) {
 	const input = tf.input({ shape: [side, side, CHANNELS] });
 	const seen = [];
 	let at = input;
@@ -30,7 +30,10 @@ export function buildModel(widths, side) {
 		at = tf.layers.upSampling2d({ size: [2, 2] }).apply(at);
 		at = layer(width).apply(tf.layers.concatenate().apply([at, seen[i]]));
 	}
-	const answer = layer(1, { activation: "sigmoid", kernelInitializer: "glorotNormal" }).apply(at);
+	const answer = layer(1, {
+		activation: logits ? "linear" : "sigmoid",
+		kernelInitializer: "glorotNormal",
+	}).apply(at);
 	return tf.model({ inputs: input, outputs: answer });
 }
 

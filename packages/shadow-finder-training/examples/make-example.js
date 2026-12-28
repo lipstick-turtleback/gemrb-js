@@ -55,7 +55,7 @@ function placeIcon({ w, h, rgba: own, mask }, side, { whole }) {
 
 /**
  * @param {object[]} icons see `chooseIcons`
- * @param {{plain?: {w: number, h: number, rgba: Uint8Array}[], drawn?: number, threads?: number, openwork?: number, models?: number, side?: number, only?: "real"|"generated"}} [options] `plain` are pictures without a shadow;
+ * @param {{plain?: {w: number, h: number, rgba: Uint8Array}[], drawn?: number, threads?: number, openwork?: number, models?: number, fineTune?: boolean, side?: number, only?: "real"|"generated"}} [options] `plain` are pictures without a shadow;
  *   `only` leaves the other kind out of what is learned
  */
 export function createExamples(
@@ -64,7 +64,8 @@ export function createExamples(
 		plain = [],
 		drawn = DRAWN,
 		threads = THREADS,
-		openwork = OPENWORK,
+		fineTune = false,
+		openwork = fineTune ? 0.12 : OPENWORK,
 		models = MODELS,
 		side = SIDE,
 		only,
@@ -102,16 +103,19 @@ export function createExamples(
 
 	const oftenKnown = (from) => (known.length && chance(KNOWN_SHARE) ? known : from);
 
+	const leftShare = fineTune ? 1 / 8 : TO_THE_LEFT;
+	const modelLeftShare = fineTune ? 1 / 5 : MODELS_TO_THE_LEFT;
 	/** Things that scripts draw and nothing else, each script as often beside the others as in the mix. */
 	const generated = (from) => {
 		const at = next() * (drawn + threads + openwork + models);
-		if (at < drawn) return paint(from, drawThing, TO_THE_LEFT, true);
+		if (at < drawn) return paint(from, drawThing, leftShare, true);
 		if (at < drawn + threads) return paint(from, drawThreads, 0, true);
 		if (at < drawn + threads + openwork) return paint(from, drawOpenwork, 0, true);
-		return paint(from, drawAnyModel, MODELS_TO_THE_LEFT, true);
+		return paint(from, drawAnyModel, modelLeftShare, true);
 	};
 
 	const kinds = {
+		plain: (from) => placeIcon(oneOf(from), side, random),
 		/** What the network learns from: some of all. */
 		mixed(from) {
 			if (only === "generated") return generated(from);
@@ -122,28 +126,28 @@ export function createExamples(
 				if (icon.mask) return placeIcon(icon, side, random);
 			}
 			if (models && kind > 1 - AS_IT_IS - models)
-				return paint(from, drawAnyModel, MODELS_TO_THE_LEFT, true);
+				return paint(from, drawAnyModel, modelLeftShare, true);
 			const made = kind - AS_IT_IS;
 			if (made >= drawn && made < drawn + threads) return paint(from, drawThreads, 0, true);
 			if (made >= drawn + threads && made < drawn + threads + openwork)
 				return paint(from, drawOpenwork, 0, true);
-			if (made >= 0 && made < drawn) return paint(from, drawThing, TO_THE_LEFT, true);
-			return paint(oftenKnown(from), null, TO_THE_LEFT, true);
+			if (made >= 0 && made < drawn) return paint(from, drawThing, leftShare, true);
+			return paint(oftenKnown(from), null, leftShare, true);
 		},
 		/** For the test, each kind by itself. */
-		recolored: (from) => paint(from, null, 0),
-		drawn: (from) => paint(from, drawThing, 0),
-		threads: (from) => paint(from, drawThreads, 0),
-		openwork: (from) => paint(from, drawOpenwork, 0),
-		models: (from) => paint(from, drawAnyModel, 0),
-		left: (from) => paint(from, null, 1),
+		recolored: (from) => paint(from, null, 0, fineTune),
+		drawn: (from) => paint(from, drawThing, 0, fineTune),
+		threads: (from) => paint(from, drawThreads, 0, fineTune),
+		openwork: (from) => paint(from, drawOpenwork, 0, fineTune),
+		models: (from) => paint(from, drawAnyModel, 0, fineTune),
+		left: (from) => paint(from, null, 1, fineTune),
 	};
 
 	/**
 	 * The same number always gives the same example, so none has to be stored.
 	 * @param {object[]} from `toLearn` or `toTest`
 	 * @param {number} number
-	 * @param {"mixed"|"recolored"|"drawn"|"threads"|"openwork"|"models"|"left"} [kind]
+	 * @param {"plain"|"mixed"|"recolored"|"drawn"|"threads"|"openwork"|"models"|"left"} [kind]
 	 * @returns {{rgba: Uint8Array, label: Uint8Array}} a picture of `side` pixels, and 1 for each pixel of its shadow
 	 */
 	const example = (from, number, kind = "mixed") => {

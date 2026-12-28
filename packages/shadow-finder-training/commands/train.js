@@ -1,6 +1,6 @@
 /** `npm run train`: teaches the network further. README.md says how it works and what the options are. */
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { spawn } from "node:child_process";
+
 import { existsSync } from "node:fs";
 import { SIZES } from "@gemrb-js/shadow-finder/network";
 import { collectIcons } from "../examples/collect-icons.js";
@@ -16,15 +16,8 @@ import {
 import { minutesOf } from "../learning/pace.js";
 import { duration, endLines, fact, scoreLine, startLines, title } from "../learning/progress.js";
 import { runLesson } from "../learning/run-lesson.js";
+import { stayAwake } from "../learning/stay-awake.js";
 import { filesOf, readArguments, run, shown } from "../settings.js";
-
-/** A Mac that falls asleep would stop the training. It may again as soon as this process ends. */
-function stayAwake() {
-	if (process.platform !== "darwin") return;
-	spawn("caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore" }).on("error", (error) =>
-		console.log(fact("awake", `the computer may fall asleep: ${error.message}`)),
-	);
-}
 
 await run(async (argv) => {
 	const args = readArguments(argv, {
