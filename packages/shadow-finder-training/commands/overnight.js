@@ -114,7 +114,9 @@ await run(async (argv) => {
 				widths,
 				start: await readNetwork(path),
 				minutes: duration,
-				trial: { held, dice, seed },
+				held,
+				dice,
+				seed,
 			},
 			{
 				save: (learned) => writeWhole(path, packNetwork(learned)),

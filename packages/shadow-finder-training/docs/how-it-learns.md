@@ -30,7 +30,9 @@ no shadow. Icons that fall apart when the rules cut them are left out, or their 
 - **The average is kept, not the latest.** Learning swings: it gets better at one kind and a little worse at another. So what is scored and saved is the average of the numbers over the last 2,000 steps or so (`learning/average.js`).
   It was found by mixing two networks: the average did as well as the better of the two at nearly everything.
 
-**Rounds.** Large steps find better ways, small ones finish what was found. So the training goes in rounds of about 20 minutes, each from large steps to small ones (`learning/pace.js`), and one can stop at any time and lose little.
+## Production training
+
+The regular `train` command uses 80% stable binary cross-entropy and 20% soft Dice. It shares the example mix, replay and 304-example checkpoint validation described below. An eight-hour run has four two-hour cosine cycles. Random weights start at 0.0009 to allow larger initial updates. Later cycles and resumed runs start at 0.00015. Every cycle ends at 0.000005. Resuming loads weights and starts a fresh optimizer. The large network uses 24, 32, 64 and 128 channels and keeps the existing game file format.
 
 **Which real icons to look at.** They have no known answer, but where a mistake is likely can be told: the thing falls into more pieces without its shadow, the network is unsure of many pixels, or it differs from the rules. `measure` draws the
 first 50 of each kind and 46 that were hard before (`reports/hard-icons.js`), each kind on a picture of its own with a text that says what to look for. It found a purple tile that keeps its purple shadow (IMISC85) and a pendant that loses its cord (OHNISL1).

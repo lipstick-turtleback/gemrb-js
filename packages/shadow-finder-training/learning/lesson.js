@@ -1,6 +1,6 @@
 /**
  * The training itself. It runs in a browser page, since that is where JavaScript reaches the graphics card; learning/run-lesson.js opens
- * the page. Every step makes 16 new examples, looks how wrong the network is on them, and moves its numbers a little.
+ * the page. Every step makes a batch of 16 examples, looks how wrong the network is on them, and moves its numbers a little.
  *
  * Every half minute it is scored on icons it never learns from. The score is the share of the pixels marked by either the network or the
  * right answer that both marked; 1 is perfect. A better network is saved at once.
@@ -12,7 +12,7 @@ import * as tf from "@tensorflow/tfjs";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { shareOf } from "./average.js";
 import { buildModel, getNumbers, setNumbers } from "./model.js";
-import { fineRate, stepSize } from "./pace.js";
+import { stepSize } from "./pace.js";
 import { pictures } from "./trials.js";
 
 /** Examples in a step, steps between two looks at the average, and milliseconds between two scores. */
@@ -66,31 +66,22 @@ async function hardest(model, batch, made) {
 	return count ? made[at] : null;
 }
 
-function howWrong(model, { input, answer }, trial) {
-	return tf.tidy(() => {
-		if (trial)
-			return fineLoss(model.apply(input, { training: true }), answer, thereOf(input), trial.dice);
-		const said = model.apply(input, { training: true }).clipByValue(1e-5, 1 - 1e-5);
-		const there = thereOf(input);
-		const right = answer.mul(said.log()).add(tf.sub(1, answer).mul(tf.sub(1, said).log()));
-		return right.neg().mul(there).sum().div(there.sum());
-	});
+function howWrong(model, { input, answer }, dice) {
+	return tf.tidy(() =>
+		fineLoss(model.apply(input, { training: true }), answer, thereOf(input), dice),
+	);
 }
 
 /** @returns {(model: object) => Promise<number>} scores a network, always on the same examples */
-function createTest(examples, only, trial) {
-	const all = Array.from(pictures(examples, trial?.held, trial ? 4200000 : 0, 1, only));
+function createTest(examples, only, held) {
+	const all = Array.from(pictures(examples, held, 4200000, 1, only));
 	const tests = [];
 	for (let i = 0; i < all.length; i += 32) tests.push(toTensors(all.slice(i, i + 32)));
 	return async (model) => {
 		let [both, either] = [0, 0];
 		for (const { input, answer } of tests) {
 			const counts = tf.tidy(() => {
-				const marked = model
-					.predict(input)
-					.greater(trial ? 0 : 0.5)
-					.toFloat()
-					.mul(thereOf(input));
+				const marked = model.predict(input).greater(0).toFloat().mul(thereOf(input));
 				return tf.stack([marked.mul(answer).sum(), marked.maximum(answer).sum()]);
 			});
 			const [inBoth, inEither] = await counts.data();
@@ -109,15 +100,27 @@ function createTest(examples, only, trial) {
  * @param {object[]} given.plain pictures without a shadow
  * @param {number[]} given.widths
  * @param {{layers: object[]}|null} given.start the network to go on from, or null for a new one
- * @param {{held:object[],dice:boolean,seed:number}} [given.trial] overnight fine-tuning
+ * @param {object[]} given.held plain icons reserved for validation
+ * @param {boolean} [given.dice] include soft Dice in the loss
+ * @param {number} [given.seed] first training example
  * @param {number} given.minutes
  * @param {"real"|"generated"} [given.only] what it learns from, when not from both
  */
-export async function learn({ icons, plain, widths, start, minutes, only, trial }) {
+export async function learn({
+	icons,
+	plain,
+	widths,
+	start,
+	minutes,
+	only,
+	held,
+	dice = true,
+	seed,
+}) {
 	await tf.ready();
-	const examples = createExamples(icons, { plain, only, fineTune: !!trial });
+	const examples = createExamples(icons, { plain, only, fineTune: true });
 	const { toLearn, toTest, example } = examples;
-	const [model, average] = [buildModel(widths, SIDE, !!trial), buildModel(widths, SIDE, !!trial)];
+	const [model, average] = [buildModel(widths, SIDE), buildModel(widths, SIDE)];
 	if (start) setNumbers(model, start);
 	average.setWeights(model.getWeights());
 	const follow = (step) =>
@@ -128,11 +131,11 @@ export async function learn({ icons, plain, widths, start, minutes, only, trial 
 				average.getWeights().map((mean, i) => mean.add(latest[i].sub(mean).mul(share))),
 			);
 		});
-	const score = createTest(examples, only, trial);
-	const rate = (t) => (trial ? fineRate(t, minutes) : stepSize(t, minutes, !start));
+	const score = createTest(examples, only, held);
+	const rate = (t) => stepSize(t, minutes, !start);
 	let replay = null;
 	const optimizer = tf.train.adam(rate(0));
-	const first = trial ? trial.seed : start ? Date.now() % 1e9 : 0; // going on, it gets new examples
+	const first = seed ?? (start ? Date.now() % 1e9 : 100000000); // going on, it gets new examples
 
 	let best = start ? await score(average) : 0; // only what is better than the start is saved
 	const save = async (now) => {
@@ -158,8 +161,8 @@ export async function learn({ icons, plain, widths, start, minutes, only, trial 
 			n === 0 && replay ? replay : example(toLearn, first + step * BATCH + n),
 		);
 		const batch = toTensors(made);
-		replay = trial && step % FOLLOW === FOLLOW - 1 ? await hardest(model, batch, made) : null;
-		const wrong = optimizer.minimize(() => howWrong(model, batch, trial), true);
+		replay = step % FOLLOW === FOLLOW - 1 ? await hardest(model, batch, made) : null;
+		const wrong = optimizer.minimize(() => howWrong(model, batch, dice), true);
 		if (step % FOLLOW === FOLLOW - 1) follow(step);
 		if (performance.now() - last > PAUSE) {
 			last = performance.now();

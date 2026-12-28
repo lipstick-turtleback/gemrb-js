@@ -82,13 +82,13 @@ export function buildModel(widths, side) {
     at = tf.layers.upSampling2d({ size: [2, 2] }).apply(at);
     at = layer(width).apply(tf.layers.concatenate().apply([at, seen[i]]));
   }
-  const answer = layer(1, { activation: "sigmoid", kernelInitializer: "glorotNormal" }).apply(at);
+  const answer = layer(1, { activation: "linear", kernelInitializer: "glorotNormal" }).apply(at);
   return tf.model({ inputs: input, outputs: answer });
 }
 ```
 
 - **Going up, each value is simply taken four times**, and a convolution follows. The other common way, a "transposed convolution", tends to leave a checkerboard in the picture [2].
-- **The last layer has a sigmoid**, which turns any number into one between 0 and 1.
+- **The last layer gives a logit.** A positive value means shadow. The Dice loss uses a sigmoid to turn the logit into a probability.
 - **The first numbers are random**, but not of any size. Too large or too small, and after twelve layers nothing useful is left. `heNormal` [3] suits layers with a ReLU, `glorotNormal` [4] the last one.
 
 ## 4. How wrong is it?
@@ -96,13 +96,11 @@ export function buildModel(widths, side) {
 From [`lesson.js`](../../learning/lesson.js):
 
 ```js
-const said = model.apply(input, { training: true }).clipByValue(1e-5, 1 - 1e-5);
-const there = thereOf(input);
-const right = answer.mul(said.log()).add(tf.sub(1, answer).mul(tf.sub(1, said).log()));
-return right.neg().mul(there).sum().div(there.sum());
+const logits = model.apply(input, { training: true });
+return fineLoss(logits, answer, thereOf(input), true);
 ```
 
-This is the **cross-entropy**, the usual measure for yes-or-no answers. For a pixel of the shadow it is `-log(said)`:
+The loss combines 80% binary **cross-entropy** with 20% soft Dice. Dice rewards overlap between the predicted and labeled shadows. For a shadow pixel the cross-entropy term is the negative logarithm of its predicted shadow probability.
 
 | The network says | It counts |
 | ---------------- | --------- |
@@ -110,7 +108,7 @@ This is the **cross-entropy**, the usual measure for yes-or-no answers. For a pi
 | 0.5              | 0.69      |
 | 0.01             | 4.6       |
 
-So being sure and wrong costs most. `there` leaves out the empty pixels: there is nothing to decide about them. `clipByValue` keeps the logarithm away from zero.
+So being sure and wrong costs most. `there` leaves out the empty pixels: there is nothing to decide about them. `softplus` computes the cross-entropy directly from logits so even confident mistakes give a gradient.
 
 This is what is made smaller. The **score** that you see in the terminal is another one: the pixels that both mark, divided by those that either marks. It is easier to understand, but it moves in jumps, so nothing can be learned from it directly.
 
@@ -124,7 +122,7 @@ for (let last = begun; performance.now() < until; step++) {
   optimizer.learningRate = stepSize((performance.now() - begun) / 60_000, minutes, !start);
   const made = Array.from({ length: BATCH }, (_, n) => example(toLearn, first + step * BATCH + n));
   const batch = toTensors(made);
-  const wrong = optimizer.minimize(() => howWrong(model, batch), true);
+  const wrong = optimizer.minimize(() => howWrong(model, batch, true), true);
   if (step % FOLLOW === FOLLOW - 1) follow(step);
   if (performance.now() - last > PAUSE) {
     last = performance.now();
@@ -137,14 +135,15 @@ for (let last = begun; performance.now() < until; step++) {
 **`optimizer.minimize`** does the learning. TensorFlow.js remembers every calculation inside `howWrong`, goes through them backwards, and so knows for each number how the error would change with it. This is called backpropagation. Then **Adam** [5] moves the numbers. It keeps for each one how steady its direction
 has been, and moves the steady ones further.
 
-**`stepSize`** says how far ([`pace.js`](../../learning/pace.js)). It falls from 0.0009 to 0.0001 in a round of 20 minutes and then begins again at the top. A new network starts its first round at 0.0026. Starting again like this is known as "warm restarts" [6]:
+**`stepSize`** says how far ([`pace.js`](../../learning/pace.js)). Each cycle takes about two hours. Only a fresh start gets a higher initial rate. The cosine curve and warm restarts [6] work like this.
 
 ```js
 const rounds = countRounds(minutes);
 const at = Math.min(passed / minutes, 1) * rounds;
 const round = Math.min(Math.floor(at), rounds - 1);
-const largest = isNew && round === 0 ? LARGEST : LARGE;
-return SMALLEST + (largest - SMALLEST) * (round + 1 - at);
+const peak = isNew && round === 0 ? 0.0009 : 0.00015;
+const floor = 0.000005;
+return floor + ((peak - floor) * (1 + Math.cos(Math.PI * (at - round)))) / 2;
 ```
 
 **`follow`** keeps the average [7]. Every ten steps, each number of the kept network moves a little towards the latest one, as much as if each step counted for 1/2,000:

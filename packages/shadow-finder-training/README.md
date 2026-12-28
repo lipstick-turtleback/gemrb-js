@@ -114,7 +114,13 @@ node --run train
 
 It goes on from the network it made before, or else from the one in the game. It runs for eight hours, but stop it whenever you like with Ctrl+C: each better network is saved at once, and the same command goes on. The network it started from is kept in `_output_/normal/backup/`, with the date and its score in the name; copy it back if you like it better. Scores can be compared only while the test stays the same. The one in the game changes only when you put another there. A Mac stays awake while it runs.
 
-The training goes in rounds of 20 minutes. The score falls when a round begins and is best when it ends. 1 is perfect.
+To train the large network from random weights for eight hours, run this once in a folder with no saved network.
+
+```sh
+npm run train -- --size large --new --hours 8
+```
+
+Resume with `npm run train -- --size large`. Both commands use [the production settings](docs/how-it-learns.md#production-training). The score now covers 304 examples with realistic shadow colors and plain icons. Compare scores only within the same validation set.
 
 ![The first minutes of a training in a terminal: where it starts and saves, the icons of each game, and a line with the score every half a minute](docs/training-run.png)
 

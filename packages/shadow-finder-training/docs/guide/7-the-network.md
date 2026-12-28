@@ -51,7 +51,7 @@ This happens about four times a second on an Apple M4, for hours. The graphics c
 
 ## 6. Rounds, and the average
 
-**Rounds.** Large moves find better ways, small ones finish what was found. So the training goes in rounds of 20 minutes: each begins with large moves and ends with small ones. The score often falls when a round begins and is best when it ends.
+**Rounds.** The learning rate falls along a cosine curve over about two hours. A new network starts with larger steps in the first round. Resumed runs use smaller steps throughout.
 
 **The average.** Learning swings: now it is better at harps, now at cloaks. We noticed it on 26 December, when a new training was better at drawn things but a little worse at ordinary items: 2.2% of the shadow left, 1.7% before. Somebody took the mean of the two networks, number by number, and it had the strengths of both.
 

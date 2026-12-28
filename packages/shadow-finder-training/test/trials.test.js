@@ -3,16 +3,16 @@
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
-import { fineRate } from "../learning/pace.js";
+import { stepSize } from "../learning/pace.js";
 import { pictures, splitPlain, winner } from "../learning/trials.js";
 
 test("fine-tuning cools over short trials and restarts only after two hours", () => {
 	const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-10);
-	near(fineRate(0, 60), 0.00015);
-	near(fineRate(30, 60), 0.0000775);
-	near(fineRate(60, 60), 0.000005);
-	near(fineRate(120, 240), 0.00015);
-	near(fineRate(240, 240), 0.000005);
+	near(stepSize(0, 60), 0.00015);
+	near(stepSize(30, 60), 0.0000775);
+	near(stepSize(60, 60), 0.000005);
+	near(stepSize(120, 240), 0.00015);
+	near(stepSize(240, 240), 0.000005);
 });
 
 test("validation keeps the benchmark and separates repeated plain pictures", () => {
@@ -24,6 +24,7 @@ test("validation keeps the benchmark and separates repeated plain pictures", () 
 	assert.throws(() => splitPlain([]), /distinct/);
 	const examples = { toTest: icons, example: (from, i) => ({ from, i }) };
 	const legacy = Array.from(pictures(examples));
+	assert.equal(Array.from(pictures(examples, held, 4200000)).length, 304);
 	assert.equal(legacy.length, 272);
 	assert.equal(legacy[128].i, 0);
 	assert.equal(Array.from(pictures(examples, null, 0, 1, "real")).length, 144);

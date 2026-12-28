@@ -91,15 +91,15 @@ So the game kept the one in the middle. The usual rule doubles the width at each
 
 ## 6. The settings of the training
 
-| Setting               | Ours                                                  | Why                                                | How sure                                     |
-| --------------------- | ----------------------------------------------------- | -------------------------------------------------- | -------------------------------------------- |
-| What counts as wrong  | Cross-entropy: being sure and wrong costs most        | Made for yes-or-no answers                         | usual                                        |
-| Who moves the numbers | Adam                                                  | It finds a fitting step for each number by itself  | usual, not compared                          |
-| Examples in a step    | 16                                                    | Enough of the kinds in each step, and quick        | not compared                                 |
-| Size of the steps     | 0.0009 down to 0.0001; a new network begins at 0.0026 | Large ones find, small ones finish                 | usual in kind; the numbers were not compared |
-| Rounds                | 20 minutes                                            | One can stop at any time and lose little           | not measured against one long round          |
-| What is kept          | The average over about 2,000 steps                    | The mean of two networks had the strengths of both | seen in a trial                              |
-| How many examples     | No end: each step makes new ones                      | It cannot learn by heart what it hardly sees twice | follows from making them                     |
+| Setting               | Ours                                                    | Why                                                | How sure                                     |
+| --------------------- | ------------------------------------------------------- | -------------------------------------------------- | -------------------------------------------- |
+| What counts as wrong  | Cross-entropy: being sure and wrong costs most          | Made for yes-or-no answers                         | usual                                        |
+| Who moves the numbers | Adam                                                    | It finds a fitting step for each number by itself  | usual, not compared                          |
+| Examples in a step    | 16                                                      | Enough of the kinds in each step, and quick        | not compared                                 |
+| Size of the steps     | 0.00015 down to 0.000005, first fresh cycle from 0.0009 | Large ones find, small ones finish                 | usual in kind; the numbers were not compared |
+| Rounds                | About two hours                                         | One can stop at any time and lose little           | not measured against one long round          |
+| What is kept          | The average over about 2,000 steps                      | The mean of two networks had the strengths of both | seen in a trial                              |
+| How many examples     | No end: each step makes new ones                        | It cannot learn by heart what it hardly sees twice | follows from making them                     |
 
 ## 7. Is it the best one?
 

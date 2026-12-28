@@ -17,6 +17,7 @@ import { minutesOf } from "../learning/pace.js";
 import { duration, endLines, fact, scoreLine, startLines, title } from "../learning/progress.js";
 import { runLesson } from "../learning/run-lesson.js";
 import { stayAwake } from "../learning/stay-awake.js";
+import { splitPlain } from "../learning/trials.js";
 import { filesOf, readArguments, run, shown } from "../settings.js";
 
 await run(async (argv) => {
@@ -43,11 +44,13 @@ await run(async (argv) => {
 		only === "generated"
 			? { icons: [], plain: [] }
 			: collectIcons(await readIcons(), (line) => console.log(fact("games", line)));
+	const { train, held } = plain.length ? splitPlain(plain) : { train: [], held: [] };
+	console.log(fact("loss", "80% binary cross-entropy + 20% soft Dice"));
 	stayAwake();
 
 	let [best, isSaved] = [0, false];
 	await runLesson(
-		{ icons, plain, widths, start, minutes, only },
+		{ icons, plain: train, held, widths, start, minutes, only },
 		{
 			async save(learned) {
 				await writeWhole(network, packNetwork(learned));

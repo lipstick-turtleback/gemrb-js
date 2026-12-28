@@ -21,7 +21,7 @@ export function duration(ms) {
 const timeText = (minutes) => {
 	const rounds = countRounds(minutes);
 	const all = duration(minutes * 60_000);
-	return rounds > 1 ? `${all} in ${rounds} rounds; the score is best at the end of each` : all;
+	return rounds > 1 ? `${all} in ${rounds} cosine cycles` : `${all} with cosine decay`;
 };
 
 export const startLines = ({ device, numbers, learnsFrom, testedOn, best }, minutes) =>
@@ -35,7 +35,7 @@ export const startLines = ({ device, numbers, learnsFrom, testedOn, best }, minu
 		),
 		fact("score", best ? `${best.toFixed(4)} to beat; 1 is perfect` : "none yet; 1 is perfect"),
 		fact("time", timeText(minutes)),
-		fact("stop", "Ctrl+C, at any time: the best one is saved, and the same command goes on"),
+		fact("stop", "Ctrl+C keeps saved weights. Omit --new to resume."),
 		"",
 		paint("dim", "       time        left     steps    loss   score    than best"),
 	].join("\n");
@@ -62,6 +62,6 @@ export const endLines = ({ how, best, isSaved, options }) =>
 		isSaved
 			? fact("measure it", `npm run measure${options && ` -- ${options}`}`)
 			: fact("saved", "nothing: none was better than the one it started from"),
-		fact("go on", "the same command again"),
+		fact("go on", "repeat the training command without --new"),
 		"",
 	].join("\n");
