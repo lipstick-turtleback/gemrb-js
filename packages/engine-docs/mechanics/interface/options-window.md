@@ -9,6 +9,17 @@ quit-confirmation (`:5`) and the GemRB-extras hidden-options page. The oracle is
 `GUIScripts/GUIOPT.js`, `GUIOPTControls.js` and `GUIOPTExtra.js` (PST has its own `pst/GUIOPT.js` for a
 different page set).
 
+## Icewind Dale Enhanced Edition
+
+IWDOPT-1 uses the [game profile](../runtime/per-game-corrections.md) for the extra switches (GUIOPT.py:144–168,315–323,365).
+Zoom, hit points, maximum hit points, sneak attacks and extra difficulty damage use the same dictionary as Hidden options.
+Bonus experience follows the damage setting (Actor.cpp:1595–1605 for difficulty, Actor.js handles the linked reward).
+The separate XP and cosmetic attack switches are disabled. The irreversible nightmare switch stays under Hidden options.
+
+The gem, its caption and the help target share a row on both versions of GUIOPT 10. For IWD:EE a caption also
+toggles its editable gem. Cancel restores the opening GUIEnhancements mask and Done saves it (ENHCANCEL-1,
+a deviation from GUIOPTExtra.py:74–76,324–325). Other games keep the existing behavior.
+
 ## One value, one store
 
 Every gameplay setting the pages touch lives in the GUI dictionary (`core->GetDictionary()`). Three

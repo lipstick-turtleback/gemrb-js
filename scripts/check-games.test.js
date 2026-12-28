@@ -4,7 +4,7 @@ import test from "node:test";
 import { problems } from "./check-games.mjs";
 
 const S = "packages/engine/src/GUIScripts/";
-const G = "packages/engine/src/games/";
+const G = "packages/game-profiles/src/";
 const file = (path, text) => ({ path, text });
 const allowed = new Map([[`${S}A.js`, 1]]);
 
@@ -23,6 +23,10 @@ test("a game check beyond the allowed number is refused, in a comment it does no
 test("only the index of the profiles is imported", () => {
 	const from = (name) => file(`${S}B.js`, `import { x } from "../games/${name}.js";`);
 	assert.deepEqual(problems([from("index")]), []);
+	assert.match(
+		problems([file(S + "A.js", 'import { bgee } from "@gemrb-js/game-profiles/bgee.js";')])[0],
+		/directly/,
+	);
 	assert.match(problems([from("bgee")])[0], /imports games\/bgee\.js/);
 });
 

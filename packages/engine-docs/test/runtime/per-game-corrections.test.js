@@ -14,19 +14,19 @@ import {
 } from "@gemrb-js/engine/GUIScripts/ChuMeasures.js";
 import { sameLine } from "@gemrb-js/engine/GUIScripts/GUIJRNL.js";
 import { loadImportWindow } from "@gemrb-js/engine/GUIScripts/ImportFile.js";
-import { bg2ee } from "@gemrb-js/engine/games/bg2ee.js";
-import { bgee } from "@gemrb-js/engine/games/bgee.js";
-import { textBars } from "@gemrb-js/engine/games/ee.js";
 import { corrects, gameProfile, hasBG2Pages, textRef } from "@gemrb-js/engine/games/index.js";
 import {
 	CHU_CONTROL,
 	createWindowFromChu,
 } from "@gemrb-js/engine/plugins/CHUImporter/CHUImporter.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
+import { bg2ee } from "@gemrb-js/game-profiles/bg2ee.js";
+import { bgee } from "@gemrb-js/game-profiles/bgee.js";
+import { textBars } from "@gemrb-js/game-profiles/ee.js";
 
 const game = (gameType) => ({ gameType });
 
-test("a game without a profile takes no correction, and IWD:EE starts as BG2:EE", () => {
+test("a game without a profile takes no correction, and IWD:EE selects its own art", () => {
 	for (const type of ["bg1", "bg2", "iwd", "pst", "pstee", "toString", undefined]) {
 		const profile = gameProfile(game(type));
 		assert.equal(profile.corrections.size, 0, `${type}`);
@@ -34,7 +34,11 @@ test("a game without a profile takes no correction, and IWD:EE starts as BG2:EE"
 		assert.equal(textRef(game(type), 34586), 34586, `${type}`);
 	}
 	assert.equal(gameProfile(null).corrections.size, 0);
-	assert.deepEqual(gameProfile(game("iwdee")), bg2ee);
+	const ice = gameProfile(game("iwdee"));
+	assert.equal(ice.optionsSprite, "GUIBUTWT");
+	assert.equal(textRef(game("iwdee"), 45485), 34592);
+	assert.equal(barPlace(game("iwdee"), "GUICG", 7, 40)[0], 806);
+	assert.notEqual(ice.places, bg2ee.places);
 	for (const id of bg2ee.corrections)
 		assert.ok(bgee.corrections.has(id), `${id} holds for BG1:EE too`);
 	for (const id of ["BG2PAGES-1", "RECORDROWS-1", "IMPORT-SPARE-1", "SCROLLTEXT-1"]) {
@@ -48,7 +52,7 @@ test("a game without a profile takes no correction, and IWD:EE starts as BG2:EE"
 test("BG1:EE has the pages of BG2, and its own numbers for their texts (BGEE-TEXT-1)", () => {
 	assert.deepEqual(
 		["bg1", "bg2", "bg2ee", "bgee", "iwdee"].filter((type) => hasBG2Pages(game(type))),
-		["bg2", "bg2ee", "bgee"],
+		["bg2", "bg2ee", "bgee", "iwdee"],
 	);
 	assert.equal(textRef(game("bgee"), 34586), 24195);
 	assert.equal(textRef(game("bgee"), 11973), 11973, "Done has the same number in both");

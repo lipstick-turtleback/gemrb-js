@@ -5,10 +5,10 @@ import test from "node:test";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
+import { bg2ee } from "@gemrb-js/game-profiles/bg2ee.js";
 import { labelCase } from "../src/core/GUI/Label.js";
 import { setVideoDriver, Video, VideoDriver } from "../src/core/Video/Video.js";
 import { PORTRAIT_BORDER, setPortrait } from "../src/GUIScripts/PortraitFrames.js";
-import { bg2ee } from "../src/games/bg2ee.js";
 
 const picture = (w, h, name) => ({ name, Frame: new Region(0, 0, w, h) });
 const button = () => ({

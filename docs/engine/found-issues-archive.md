@@ -8,6 +8,16 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-28T21:44Z · IWD:EE windows
+
+[Audit](archive/audits/audit-iwdee-windows-2026-12-28.md)
+
+| id          | sev | port location                                  | oracle cite            | finding                                                                            | status                                                 |
+| ----------- | --- | ---------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| IWDPLACE-1  | P3  | game-profiles/src/iwdee.js, GUIMG.js, GUIPR.js | GUIMG.py:106–138       | Copied places overflowed the portrait and spell pages and left blank journal tabs. | fixed 2026-12-28, per-game-corrections.install.test.js |
+| IWDOPT-1    | P3  | GUIOPT.js, GUIOPTExtra.js                      | GUIOPT.py:315–323      | Two switches shared one position and captions missed their gems.                   | fixed 2026-12-28, per-game-corrections.install.test.js |
+| ENHCANCEL-1 | P3  | GUIOPTExtra.js                                 | GUIOPTExtra.py:324–325 | Cancel left live changes behind in IWD:EE.                                         | fixed 2026-12-28, r1460-guioptextra.test.js            |
+
 ## 2026-12-27T22:43Z · IWD2 window resources
 
 [Window audit](archive/audits/audit-iwd2-window-content-2026-12-27.md)

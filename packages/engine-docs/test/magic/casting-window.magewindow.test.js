@@ -8,7 +8,7 @@
 //       EE      → SetVisible(False)
 //       classic → SetState(IE_GUI_BUTTON_DISABLED), SetText(None)
 //   else: SetState(IE_GUI_BUTTON_ENABLED), SetText(34586); EE → SetVisible(True)
-// Mapping to the port (GUIScripts/GUIMG.js:130–158): `InitMageWindow`↔`initMageWindow`, `GetControl`↔
+// Mapping to the port (GUIScripts/GUIMG.js:130–161): `InitMageWindow`↔`initMageWindow`, `GetControl`↔
 // `window.getControl`, `IsAnyEE`↔`isAnyEE` (GameCheck.js), `CountEffects`↔`countEffects`
 // (plugins/GUIScript/GUIScript.js, the same binding casting-window.test.js drives), `SetVisible`↔
 // `setVisible`, `SetState`↔`setState`, `SetText`↔`setText` through `setTextRef`.
@@ -154,4 +154,16 @@ test("BG1:EE has the button at 55, as the classic window, and its own number for
 	const c55 = buttons.get(55);
 	assert.equal(c55.isVisible(), true);
 	assert.equal(c55.queryText(), "#24195", "34586 is another text in that game (BGEE-TEXT-1)");
+});
+
+test("IWDPLACE-1: the mage uses all three prepared rows and four known rows per page", () => {
+	const { win, buttons } = windowWith([20, 51, 58, 59, 69]);
+	initMageWindow(win, services("iwdee", actorWith([])));
+	assert.equal(buttons.get(20).varName, "Memorized");
+	assert.equal(buttons.get(20).getValue(), 17);
+	for (const id of [51, 58]) {
+		assert.ok(win.getControl(id));
+		assert.equal(buttons.get(id).state, ButtonState.LOCKED);
+	}
+	assert.equal(buttons.get(59).isVisible(), false);
 });

@@ -424,6 +424,7 @@ windows, controls and BAM fonts, composited through the video seam (`@gemrb-js/s
 ```
 packages/engine          faithful GemRB port (src/core + src/plugins mirror GemRB 1:1) — all live behavior
 packages/engine/test     headless unit tests + fixtures (synthetic / GPL-demo-derived)
+packages/game-profiles   independent data for per-game corrections, selected through the engine’s games/index.js
 packages/formats         readers of game files, ported from GemRB: archives, pictures, sound, texts, tables, items, spells; works without the engine
 packages/engine-docs     how the Infinity Engine works, page by page (mechanics/), and the tests that prove each page
 packages/finer-pictures  enlarged windows, icons and figures, soft shadows, outlines, over the engine's own drawing

@@ -637,3 +637,38 @@ for (const [button, keeps] of [
 		assert.deepEqual(now(), keeps ? changed : start.map(([, value]) => value));
 		assert.equal(vars.get("cheat keys"), keeps ? 1 : 0, "and in the engine too");
 	});
+
+for (const keep of [false, true])
+	test(`ENHCANCEL-1: IWD:EE captions toggle one bit and ${keep ? "Done saves" : "Cancel restores"} the whole mask`, () => {
+		const vars = new Map([["GUIEnhancements", 128]]);
+		const svc = optionsSvc(guioptPack(), "iwdee", { vars });
+		let saves = 0;
+		svc.saveConfig = () => {
+			saves++;
+		};
+		svc.GetView = svc.getView;
+		const win = openGUIEnhancementsWindow(svc);
+		for (const [id, buddy, caption] of [
+			[1, 17, 5],
+			[2, 18, 6],
+			[3, 19, 7],
+			[4, 20, 8],
+			[5, 21, 9],
+			[13, 22, 11],
+			[25, 24, 22],
+		]) {
+			const gem = win.getControl(id).frame;
+			const hit = win.getControl(buddy).frame;
+			assert.deepEqual(hit, win.getControl(0x10000000 + caption).frame);
+			assert.equal(gem.y + gem.h / 2, hit.y + hit.h / 2);
+			assert.equal(gem.x - hit.x - hit.w, 12);
+		}
+		win.getControl(20).performAction(ControlAction.Click);
+		assert.equal(vars.get("GUIEnhancements"), 128);
+		win.getControl(18).performAction(ControlAction.Click);
+		const changed = 128 | GUI_ENHANCEMENTS.TRY_IDENTIFY_ON_TRANSFER;
+		assert.equal(vars.get("GUIEnhancements"), changed);
+		win.getControl(keep ? 11 : 14).performAction(ControlAction.Click);
+		assert.equal(vars.get("GUIEnhancements"), keep ? changed : 128);
+		assert.equal(saves, keep ? 1 : 0);
+	});

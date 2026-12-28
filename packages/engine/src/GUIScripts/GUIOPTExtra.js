@@ -42,7 +42,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
-import { hasBG2Pages } from "../games/index.js";
+import { corrects, gameProfile, hasBG2Pages } from "../games/index.js";
 import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
 import { placePage } from "./ChuMeasures.js";
 import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
@@ -196,6 +196,8 @@ function subWindow(svc) {
  * @param {object} svc
  */
 export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle = 0, svc = {}) {
+	// IWDOPT-1: use the matching wide button where the logo has no button slot (GUIOPTExtra.py:48–50).
+	const art = sprite === "GUIOSTCL" ? (gameProfile(svc).optionsSprite ?? sprite) : sprite;
 	const at = new Region(frame.x + xOff, frame.y + yOff, frame.w, frame.h);
 	let extraOpts = createButton(window, EXTRA_BUTTON_ID, at.x, at.y, at.w, at.h, svc);
 	if (!extraOpts) {
@@ -208,7 +210,7 @@ export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle =
 	}
 
 	if (isBG2EE(svc)) {
-		if (sprite === "GUIOSTCL") {
+		if (art === "GUIOSTCL") {
 			const anchor = window.getControl(12);
 			// GUIOPTExtra.py:48–50 — the EE options window owns the slot; without
 			// control 12 the button stays where it was created.
@@ -223,9 +225,9 @@ export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle =
 
 	// GUIOPTExtra.py:63–66 — IWD1/IWD2 swap the pressed and disabled frames.
 	if (isIWD1(svc) || isIWD2(svc)) {
-		setSprites(svc.gs ?? svc, extraOpts, sprite, cycle, 1, 2, 0, 3);
+		setSprites(svc.gs ?? svc, extraOpts, art, cycle, 1, 2, 0, 3);
 	} else {
-		setSprites(svc.gs ?? svc, extraOpts, sprite, cycle, 0, 1, 2, 3);
+		setSprites(svc.gs ?? svc, extraOpts, art, cycle, 0, 1, 2, 3);
 	}
 
 	extraOpts.setAction(ControlAction.Click, () => openGemRBOptionsWindow(svc));
@@ -263,8 +265,8 @@ export function openGemRBOptionsWindow(svc = {}) {
 		back.setAction(ControlAction.Click, () => window.close());
 		back.setText("Back");
 	}
-	window.getControl(3)?.setText(EXTRA_TEXT);
 	placePage(window, svc, "extras");
+	window.getControl(3)?.setText(EXTRA_TEXT);
 	window.displayModal(ModalShadow.Gray);
 	return window;
 }
@@ -320,7 +322,7 @@ export function prepareBlankWindow(
 		help.setText(introText);
 		viewAddAlias(help, "OPTHELP", 0, true);
 	}
-	// GUIOPTExtra.py:76–79 — Done is CloseConfigWindow (close + SaveConfig), Cancel is
+	// GUIOPTExtra.py:89–90 — Done is CloseConfigWindow (close + SaveConfig), Cancel is
 	// plain Window.Close, so tearing the window down must not write the config (r1702 H4).
 	// The help text is already set above (OptHelpText, :88); upstream's OptDone/OptCancel
 	// never touch it, so no help is passed. `helpControl` names the OPTHELP textarea the
@@ -1003,18 +1005,23 @@ export function openGUIEnhancementsWindow(svc = {}) {
 	}
 	// The intro is already set above (OptHelpText); OptDone/OptCancel never touch it.
 	// The option helpers write their help to the OPTHELP textarea (GemRB.GetView("OPTHELP")).
+	// Port deviation (ENHCANCEL-1): restore the live bit mask on Cancel, as the hidden options do.
+	const editable = corrects(svc, "ENHCANCEL-1");
+	const before = editable ? (svc.getOption("GUIEnhancements") ?? 0) : null;
 	const page = { ...svc, helpControl: ids.help };
 	showOptionsDialog(window, page, {
 		done: ids.done,
 		cancel: ids.cancel,
 		help: null,
 		onClose: () => closeConfigWindow(svc),
-		onCancel: () => {}, // GUIOPTExtra.py:76–79 — Cancel never saves the config
+		onCancel: () => {
+			if (editable) svc.setOption("GUIEnhancements", before);
+		}, // GUIOPTExtra.py:324–325
 	});
 
 	const rows = ["1", "2", "3", "4", "5", "6", "7"];
 	for (const [index, row] of rows.entries()) {
-		optCheckbox(window, page, {
+		const box = optCheckbox(window, page, {
 			id: ids[row],
 			label: ids[`${row}t`],
 			name: ENHANCEMENTS[index].title,
@@ -1023,6 +1030,13 @@ export function openGUIEnhancementsWindow(svc = {}) {
 			variable: "GUIEnhancements",
 			bit: ENHANCEMENTS[index].bit,
 		});
+		// Port deviation (IWDOPT-1): the name toggles the same bit as the gem,
+		// like the Hidden options rows. The fixed row still explains itself.
+		if (editable && !ENHANCEMENTS[index].always)
+			window.getControl(ids[`${row}t`])?.setAction(ControlAction.Click, () => {
+				box.doToggle();
+				box.performAction(ControlAction.Click);
+			});
 	}
 	placePage(window, svc, "enhancements");
 
@@ -1039,6 +1053,7 @@ export function openGUIEnhancementsWindow(svc = {}) {
 	for (const [index, { always }] of ENHANCEMENTS.entries()) {
 		const box = always ? window.getControl(ids[rows[index]]) : null;
 		if (!box) continue;
+		if (editable) box.bindDictVariable(null, box.getValue()); // Keep the fixed row lit on dictionary redraw.
 		box.setState(ButtonState.SELECTED, false); // shown as on, and the stored bit stays as it is
 		greyOut(box, isPST(svc) ? null : window.getControl(labelIds[index] + LABEL));
 	}

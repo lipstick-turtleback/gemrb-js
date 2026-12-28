@@ -451,3 +451,11 @@ and records missing controls separately from exceptions.
 Keep the two exceptions to CHUImporter.cpp:305–309 and :347–350 in the [game profile](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md).
 The [resource audit](archive/audits/audit-iwd2-window-content-2026-12-27.md) found a title drawn with button pictures and two missing animations.
 Use the game's other heading font and default scroll bar frames while retaining supplied replacements and the original control rectangles.
+
+## 2026-12-28 · Independent profiles and IWD:EE windows
+
+At the owner's request the corrections moved to a dependency-free workspace,
+[game-profiles](../../packages/game-profiles/src/index.js). Only the engine adapter looks up a game.
+IWD:EE no longer inherits future BG2:EE edits. The [window audit](archive/audits/audit-iwdee-windows-2026-12-28.md)
+led to [separate measurements](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md)
+and [settings bindings](../../packages/engine-docs/mechanics/interface/options-window.md).

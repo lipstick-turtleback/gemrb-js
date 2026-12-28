@@ -11,6 +11,7 @@
 	"devDependencies": {
 		"@gemrb-js/engine": "*",
 		"@gemrb-js/formats": "*",
+		"@gemrb-js/game-profiles": "*",
 		"@gemrb-js/platform-node": "*",
 		"@gemrb-js/platform-web": "*",
 		"@gemrb-js/sdl": "*",
