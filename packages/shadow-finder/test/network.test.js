@@ -8,6 +8,7 @@ const NUMBERS = 51_953;
 const halves = (values) => new Uint16Array(globalThis.Float16Array.from(values).buffer).buffer;
 
 test("the file says how wide the network is, and a cut one is refused", () => {
+	assert.deepEqual(readFinder(new ArrayBuffer(13_233 * 2)).widths, [6, 8, 12, 16]);
 	assert.deepEqual(readFinder(new ArrayBuffer(NUMBERS * 2)).widths, [12, 16, 24, 32]);
 	assert.throws(() => readFinder(new ArrayBuffer(NUMBERS * 2 - 2)), /cannot have 51952 numbers/);
 	const twice = readFinder(new ArrayBuffer(205_857 * 2));

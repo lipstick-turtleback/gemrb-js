@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import { copyFile, mkdir, readFile, rename, stat, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { readFinder } from "@gemrb-js/shadow-finder/network";
+import { readFinder, SIZES } from "@gemrb-js/shadow-finder/network";
 import { IN_GAME, shown } from "../settings.js";
 
 export async function readNetwork(path) {
@@ -44,8 +44,12 @@ export async function backUp(path, score) {
  * Which network the training begins with: the one it made before, or else the one of the game. null for a new one, which never writes
  * over another.
  */
-export function chooseStart(own, isNew, exists = existsSync) {
-	if (!isNew) return exists(own) ? own : IN_GAME;
+export function chooseStart(own, isNew, { size = "normal", only, exists = existsSync } = {}) {
+	if (!isNew) {
+		if (exists(own)) return own;
+		const narrower = SIZES[size].some((width, i) => width < SIZES.normal[i]);
+		return only || narrower ? null : IN_GAME;
+	}
 	if (exists(own))
 		throw new Error(
 			`a new network would replace ${shown(own)}: delete that one, or give a --folder`,

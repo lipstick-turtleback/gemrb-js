@@ -112,7 +112,7 @@ Read `history.jsonl` for progress and `summary.json` for the final comparison. U
 node --run train
 ```
 
-It goes on from the network it made before, or else from the one in the game. It runs for eight hours, but stop it whenever you like with Ctrl+C: each better network is saved at once, and the same command goes on. The network it started from is kept in `_output_/normal/backup/`, with the date and its score in the name; copy it back if you like it better. Scores can be compared only while the test stays the same. The one in the game changes only when you put another there. A Mac stays awake while it runs.
+It goes on from the network it made before, or else from the one in the game for normal and large. Mini and small start fresh when their own file is absent. It runs for eight hours, but stop it whenever you like with Ctrl+C: each better network is saved at once, and the same command goes on. The network it started from is kept in `_output_/normal/backup/`, with the date and its score in the name; copy it back if you like it better. Scores can be compared only while the test stays the same. The one in the game changes only when you put another there. A Mac stays awake while it runs.
 
 To train the large network from random weights for eight hours, run this once in a folder with no saved network.
 
@@ -215,9 +215,12 @@ Five packages beside this one are used, and nothing of the engine: [`formats`](.
 
 | Size   | Values          | Numbers | An icon takes |
 | ------ | --------------- | ------- | ------------- |
+| mini   | 6, 8, 12, 16    | 13,233  | unmeasured    |
 | small  | 12, 16, 24, 32  | 51,953  | 5 ms          |
 | normal | 24, 32, 48, 64  | 205,857 | 17 ms         |
 | large  | 24, 32, 64, 128 | 450,257 | 22 ms         |
+
+Run `npm run train -- --size mini` to train the smallest model. It starts from random weights on the first run and resumes from `_output_/mini/shadow-finder.bin` thereafter. Use `npm run measure -- --size mini` to check the saved model. Mini halves the channels of small at every resolution and stores 26,466 bytes of weights.
 
 More than half of the work is at the picture's own size, so the large one is wider only where the picture is small. A smaller network grows into it and keeps all it has learned. After seven minutes both were equally good. The normal one does as well on
 icons it learned from as on others (1.9% and 1.8% of the shadow left), so its size, not the examples, may hold it back; only a long training can show that.

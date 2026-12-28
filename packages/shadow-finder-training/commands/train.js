@@ -1,7 +1,6 @@
 /** `npm run train`: teaches the network further. README.md says how it works and what the options are. */
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-import { existsSync } from "node:fs";
 import { SIZES } from "@gemrb-js/shadow-finder/network";
 import { collectIcons } from "../examples/collect-icons.js";
 import { readIcons } from "../examples/icon-file.js";
@@ -33,8 +32,8 @@ await run(async (argv) => {
 	const { network } = filesOf(args);
 	const widths = SIZES[args.size ?? "normal"];
 	const { only } = args;
-	// the network in the game has learned from both kinds, so going on from it would tell nothing
-	const from = chooseStart(network, args.new || (only !== undefined && !existsSync(network)));
+	// The shipped network cannot shrink. Single-source training also needs an independent start.
+	const from = chooseStart(network, args.new, { size: args.size, only });
 	console.log(title("Training the shadow finder"));
 	console.log(fact("starts from", from ? shown(from) : "nothing"));
 	console.log(fact("saves in", shown(network)));

@@ -56,3 +56,24 @@ test("both losses correct saturated mistakes and ignore transparent pixels", asy
 			assert.ok(c === 0);
 		});
 });
+
+test("the mini training model packs into the runtime format and can grow into small", async (t) => {
+	if (!existsSync(new URL("../node_modules/@tensorflow/tfjs", import.meta.url)))
+		return t.skip("install the training dependencies for the model test");
+	const { buildModel, getNumbers } = await import("../learning/model.js");
+	const { packNetwork } = await import("../learning/network-file.js");
+	const { growNetwork } = await import("../learning/grow-network.js");
+	const { SIZES, readFinder, markShadow } = await import("@gemrb-js/shadow-finder/network");
+	const model = buildModel(SIZES.mini, 72);
+	try {
+		assert.equal(model.countParams(), 13233);
+		const bytes = packNetwork(await getNumbers(model));
+		assert.equal(bytes.length, 26466);
+		const mini = readFinder(bytes.buffer);
+		const small = readFinder(packNetwork(growNetwork(mini, SIZES.small)).buffer);
+		const rgba = new Uint8Array(13 * 7 * 4).fill(255);
+		assert.deepEqual(markShadow(mini, rgba, 13, 7), markShadow(small, rgba, 13, 7));
+	} finally {
+		model.dispose();
+	}
+});

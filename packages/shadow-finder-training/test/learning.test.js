@@ -24,10 +24,17 @@ const near = (value, wanted) => assert.ok(Math.abs(value - wanted) < 1e-9, `${va
 
 test("training goes on from its own network, or else from the game's, and a new one never replaces another", () => {
 	const [there, missing] = [() => true, () => false];
-	assert.equal(chooseStart("own.bin", false, there), "own.bin");
-	assert.equal(chooseStart("own.bin", false, missing), IN_GAME);
-	assert.equal(chooseStart("own.bin", true, missing), null);
-	assert.throws(() => chooseStart("own.bin", true, there), /would replace .*own\.bin/);
+	for (const size of ["mini", "small"]) {
+		assert.equal(chooseStart("own.bin", false, { size, exists: missing }), null);
+		assert.equal(chooseStart("own.bin", false, { size, exists: there }), "own.bin");
+		assert.throws(() => chooseStart("own.bin", true, { size, exists: there }), /would replace/);
+	}
+	assert.equal(chooseStart("own.bin", false, { size: "large", exists: missing }), IN_GAME);
+	assert.equal(chooseStart("own.bin", false, { only: "generated", exists: missing }), null);
+	assert.equal(chooseStart("own.bin", false, { exists: there }), "own.bin");
+	assert.equal(chooseStart("own.bin", false, { exists: missing }), IN_GAME);
+	assert.equal(chooseStart("own.bin", true, { exists: missing }), null);
+	assert.throws(() => chooseStart("own.bin", true, { exists: there }), /would replace .*own\.bin/);
 });
 
 test("the network from before a training is kept, named by when it was saved and by its score", async () => {
