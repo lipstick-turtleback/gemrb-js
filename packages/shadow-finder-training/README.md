@@ -134,6 +134,10 @@ Resume with `npm run train -- --size large`. Both commands use [the production s
 
 Options come after `--`: `node --run train -- --minutes 2`. To begin again from the network in the game, delete the folder of the network in `_output_/`.
 
+## Train the offline reviewer
+
+Run `npm run reviewer` to train on artificial removals and compare against simple geometry and fixed thresholds on the shipped finder. Use `npm run reviewer -- --train-only` for synthetic training without any game data. Each run writes a fresh local folder and leaves every finder unchanged. See [training, saved weights and comparisons](docs/reviewer.md).
+
 ## Look at the result
 
 | Command                 | What it does                                                                                                                                            |

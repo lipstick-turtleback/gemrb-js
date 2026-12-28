@@ -28,11 +28,8 @@ export function confidenceReport() {
 				brier += (p - y) ** 2;
 				const approved = mask?.[i] ?? 0;
 				add("raw", z > 0 ? 1 : 0, y);
-				add("current", approved, y);
-				add("cut80", approved && p > 0.8 ? 1 : 0, y);
-				// A 4:1 cost favors removal above 80% for calibrated probabilities. Fade through that boundary.
-				add("fade", approved ? Math.max(0, Math.min(1, (p - 0.7) / 0.2)) : 0, y);
-				add("strict", approved && p > 0.9 ? 1 : 0, y);
+				for (const name of ["current", "cut80", "fade", "strict"])
+					add(name, approved ? removal(name, p) : 0, y);
 				// Keep explicit cleanup edits by plausible. Only soften pixels that both stages mark.
 				add("partial", approved && z > 0 && p < 0.95 ? p : approved, y);
 			}
@@ -64,4 +61,20 @@ export function confidenceReport() {
 			};
 		},
 	};
+}
+
+/** Shared by the confidence report and offline reviewer, after the plausibility check. */
+export function removal(name, p) {
+	switch (name) {
+		case "current":
+			return 1;
+		case "strict":
+			return p > 0.9 ? 1 : 0;
+		case "cut80":
+			return p > 0.8 ? 1 : 0;
+		case "fade":
+			return Math.max(0, Math.min(1, (p - 0.7) / 0.2));
+		default:
+			throw new Error(`Unknown removal policy ${name}`);
+	}
 }

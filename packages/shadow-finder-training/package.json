@@ -10,6 +10,7 @@
 		"overnight": "node commands/overnight.js",
 		"train": "node commands/train.js",
 		"confidence": "node commands/confidence.js",
+		"reviewer": "node commands/reviewer.js",
 		"measure": "node commands/measure.js",
 		"compare": "node commands/compare.js",
 		"examples": "node commands/examples.js",

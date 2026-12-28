@@ -54,6 +54,8 @@ At four times the cost for item damage, the current mask scored 16,298. The 80% 
 
 ## Would a second network help?
 
+The [offline reviewer](reviewer.md) tests this proposal using synthetic damage and separate evaluation on finder predictions.
+
 A useful reviewer would rank alternatives for the same icon, including leaving it untouched. Start with a simple baseline. Flag newly disconnected components, severed narrow bridges, changes on strong color edges and disagreement between the rules and network. A removed shadow can itself connect separate parts, so a flag calls for inspection rather than proving damage.
 
 For a learned reviewer, freeze the finder and collect its real mistakes on held-out icons. Include overconfident mistakes, shadowless examples and older checkpoints. Train on the original icon, proposed removal map and resulting foreground. Predict item damage and residual shadow separately. Start with generated examples, where the clean foreground is known. Add paired human preferences on real rendered icons to learn which changes matter visually. Keep every variant of an item in the same split and reserve entire families for final evaluation.
