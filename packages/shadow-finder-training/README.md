@@ -136,13 +136,14 @@ Options come after `--`: `node --run train -- --minutes 2`. To begin again from 
 
 ## Look at the result
 
-| Command                | What it does                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node --run measure`   | measures the network on icons it never learned from, beside the game's and the rules, and draws the real icons on which a mistake is likely             |
-| `node --run compare`   | draws the real icons on which the new network and the game's differ; `--icons IBOW26,OHDISMS1` draws those you name                                     |
-| `node --run examples`  | draws some of what the network learns from, and all kinds of drawn things on one page; `--count 300` more of it, `--readme` the pictures of this README |
-| `node --run generated` | draws 1,000 [generated icons](docs/generated-icons.md), other ones each time, without a shadow and with one; needs no game                              |
-| `node --run icons`     | draws every icon of all games on numbered pages: with a shadow, without, and in doubt; and a table of all, `icons.csv`                                  |
+| Command                 | What it does                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node --run confidence` | [scores confidence and partial removal](docs/confidence.md) on the shipped network, or a checkpoint with `--size` or `--folder`                         |
+| `node --run measure`    | measures the network on icons it never learned from, beside the game's and the rules, and draws the real icons on which a mistake is likely             |
+| `node --run compare`    | draws the real icons on which the new network and the game's differ; `--icons IBOW26,OHDISMS1` draws those you name                                     |
+| `node --run examples`   | draws some of what the network learns from, and all kinds of drawn things on one page; `--count 300` more of it, `--readme` the pictures of this README |
+| `node --run generated`  | draws 1,000 [generated icons](docs/generated-icons.md), other ones each time, without a shadow and with one; needs no game                              |
+| `node --run icons`      | draws every icon of all games on numbered pages: with a shadow, without, and in doubt; and a table of all, `icons.csv`                                  |
 
 `measure` and `compare` take the same `--size`, `--only` and `--folder` as the training. In the table of `measure`, "shadow left" is the share of the shadow still there, "thing lost" the share of the thing taken away with it, and "nearly perfect" the share of pictures with
 at most one wrong pixel in a hundred. Drawn things and shadows to the left are not counted in "all".
