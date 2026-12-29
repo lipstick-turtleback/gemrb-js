@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1611 — TextContainer cursor laws, audited 1:1 this round and pinned (ported
 // but untested):
-//   - CursorHome / CursorEnd (TextContainer.cpp:936–949): cursorPos = 0 / textLen
+//   - CursorHome / CursorEnd (TextContainer.cpp:958–971): cursorPos = 0 / textLen
 //     + MarkDirty.
-//   - AdvanceCursor (TextContainer.cpp:943–953): cursorPos += delta, clamped via
+//   - AdvanceCursor (TextContainer.cpp:965–975): cursorPos += delta, clamped via
 //     CursorHome when < 0 and CursorEnd when >= textLen, else MarkDirty.
-//   - FindContentForChar (TextContainer.cpp:955–969): the span holding char idx
+//   - FindContentForChar (TextContainer.cpp:977–991): the span holding char idx
 //     (`charCount + len >= idx` breaks) plus the running char count.
 
 import assert from "node:assert/strict";
@@ -26,7 +26,7 @@ const mk = (spans) => {
 	return tc;
 };
 
-test("r1611 CursorHome/CursorEnd set cursorPos to 0/textLen and mark dirty (TextContainer.cpp:885–895)", () => {
+test("r1611 CursorHome/CursorEnd set cursorPos to 0/textLen and mark dirty (TextContainer.cpp:903–913)", () => {
 	const tc = mk(["hello ", "world"]);
 	tc.cursorPos = 5;
 	tc.cursorHome();
@@ -37,7 +37,7 @@ test("r1611 CursorHome/CursorEnd set cursorPos to 0/textLen and mark dirty (Text
 	assert.equal(tc.dirtyMarks, 2);
 });
 
-test("r1611 AdvanceCursor: delta applied, clamped at both ends, dirty only in range (TextContainer.cpp:897–906)", () => {
+test("r1611 AdvanceCursor: delta applied, clamped at both ends, dirty only in range (TextContainer.cpp:915–924)", () => {
 	const tc = mk(["hello ", "world"]); // textLen 11
 	tc.cursorPos = 3;
 	tc.advanceCursor(4);
@@ -51,7 +51,7 @@ test("r1611 AdvanceCursor: delta applied, clamped at both ends, dirty only in ra
 	assert.equal(tc.dirtyMarks, 3, "CursorHome marks dirty");
 });
 
-test("r1611 FindContentForChar: span holding idx + char count at its start (TextContainer.cpp:909–924)", () => {
+test("r1611 FindContentForChar: span holding idx + char count at its start (TextContainer.cpp:927–946)", () => {
 	const tc = mk(["hello ", "world", "!"]);
 	// idx 0..5 → first span (charCount 0); idx 6..10 → second (charCount 6); idx 11 → third
 	assert.deepEqual(tc.findContentForChar(0), { charCount: 0, index: 0 });

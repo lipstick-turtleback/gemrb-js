@@ -89,7 +89,7 @@ import {
 	ORIGIN_SEES_ENEMY,
 } from "../../core/GameScript/GSUtils.js";
 import { DSF } from "../../core/GameScript/ScriptFlags.js";
-import { getTokenDictionary } from "../../core/Interface.js"; // Interface.cpp:2016–2019
+import { getTokenDictionary } from "../../core/Interface.js"; // Interface.cpp:2021–2024
 import {
 	ASI,
 	IE_INV_ITEM,
@@ -132,7 +132,7 @@ import { OV } from "../../includes/overlays.js";
 import { HCStrings } from "../../includes/strrefs.js";
 
 /**
- * HandleBonus (FXOpcodes.cpp:876–890) — the save-throw / bonus-stat helper.
+ * HandleBonus (FXOpcodes.cpp:883–897) — the save-throw / bonus-stat helper.
  * BG2 sets ReverseToHit=1 (gemrb.ini:146), so the SUB arms fire: a positive
  * (beneficial) Parameter1 LOWERS the descending save stat. INSTANT_PERMANENT
  * writes the base, otherwise the modified value.
@@ -148,7 +148,7 @@ function handleBonus(target, stat, mod, timingMode, ctx) {
 	else STAT_ADD(target, stat, mod);
 }
 
-/** The five saving throws HandleBonus moves together, in upstream's order (FXOpcodes.cpp:6213–6217). */
+/** The five saving throws HandleBonus moves together, in upstream's order (FXOpcodes.cpp:6244–6248). */
 const SAVE_STATS = [
 	IE.IE_SAVEVSDEATH,
 	IE.IE_SAVEVSWANDS,
@@ -161,7 +161,7 @@ const SAVE_STATS = [
  * The saving throw bonus of an effect that stays in the queue (returns FX_APPLIED).
  *
  * Port deviation (rule 25; DRAIN-SAVES-1): upstream passes the timing to HandleBonus
- * (FXOpcodes.cpp:1775–1779, 4227–4231, 6213–6217), so an INSTANT_PERMANENT one writes the
+ * (FXOpcodes.cpp:1786–1790, 4227–4231, 6213–6217), so an INSTANT_PERMANENT one writes the
  * BASE saves — and, being kept, writes them again on every refresh. One hit of a vampire
  * (39 retail items drain with timing 1) ran the saves to the worst value in seconds, and
  * Restoration, which only removes the effect, could not bring them back. A kept effect
@@ -172,7 +172,7 @@ function handleHeldSaves(target, mod, ctx) {
 }
 
 /**
- * HandlePercentageDamage (FXOpcodes.cpp:958–968) — on first apply of a percent
+ * HandlePercentageDamage (FXOpcodes.cpp:965–975) — on first apply of a percent
  * DoT, spread the total (% of max HP) across the remaining one-second intervals
  * by rewriting Parameter1 to the per-tick amount. Returns the total damage.
  */
@@ -181,7 +181,7 @@ export function handlePercentageDamage(fx, target, ctx) {
 	if (fx.Parameter2 === OpcodeParams.RPD_PERCENT && fx.FirstApply) {
 		const ticksPerSec = ticksPerSecond(ctx);
 		const gameTime = coreGameTime(ctx);
-		// FXOpcodes.cpp:963–964 — ieDword sub wraps mod 2^32; stat_t*ieDword product wraps before the unsigned /100
+		// FXOpcodes.cpp:970–971 — ieDword sub wraps mod 2^32; stat_t*ieDword product wraps before the unsigned /100
 		const seconds = Math.trunc(((fx.Duration - gameTime) >>> 0) / ticksPerSec);
 		damage = Math.trunc((Math.imul(target.getStat(IE.IE_MAXHITPOINTS), fx.Parameter1) >>> 0) / 100);
 		// seconds is >= 1 for a live duration; guard 0 to avoid a divide-by-zero
@@ -192,10 +192,10 @@ export function handlePercentageDamage(fx, target, ctx) {
 
 /**
  * The save-throw modifiers (ops 33–37): HandleBonus + FX_PERMANENT. One body serves
- * five upstream functions — SaveVsDeathModifier (FXOpcodes.cpp:2139–2145),
- * SaveVsWandsModifier (FXOpcodes.cpp:2148–2154), SaveVsPolyModifier
- * (FXOpcodes.cpp:2157–2163), SaveVsBreathModifier (FXOpcodes.cpp:2166–2172) and
- * SaveVsSpellsModifier (FXOpcodes.cpp:2175–2181).
+ * five upstream functions — SaveVsDeathModifier (FXOpcodes.cpp:2151–2157),
+ * SaveVsWandsModifier (FXOpcodes.cpp:2160–2166), SaveVsPolyModifier
+ * (FXOpcodes.cpp:2169–2175), SaveVsBreathModifier (FXOpcodes.cpp:2178–2184) and
+ * SaveVsSpellsModifier (FXOpcodes.cpp:2187–2193).
  */
 function makeSaveModifier(stat) {
 	return (_owner, target, fx, ctx) => {
@@ -206,8 +206,8 @@ function makeSaveModifier(stat) {
 
 /**
  * STAT_MOD-only modifiers that return FX_APPLIED (no saved base variant): one body
- * for HideInShadowsModifier (FXOpcodes.cpp:7547–7552) and DetectIllusionsModifier
- * (FXOpcodes.cpp:7555–7560).
+ * for HideInShadowsModifier (FXOpcodes.cpp:7582–7587) and DetectIllusionsModifier
+ * (FXOpcodes.cpp:7590–7595).
  */
 function makeStatModApplied(stat) {
 	return (_owner, target, fx) => {
@@ -235,7 +235,7 @@ const MAIN_STAT_REF_NAMES = [
 function handleMainStatBonus(target, stat, fx, ctx) {
 	if (!ctx.hasFeature(GFFlags.RULES_3ED) || fx.Parameter2 !== MOD_TYPE.ADDITIVE) return;
 	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) return; // potion of holy transference
-	let bonus = fx.Parameter1 | 0; // FXOpcodes.cpp:900 — `int bonus = fx->Parameter1`
+	let bonus = fx.Parameter1 | 0; // FXOpcodes.cpp:907 — `int bonus = fx->Parameter1`
 	if (!bonus && fx.Parameter3 !== 0) {
 		bonus = fx.Parameter3;
 		fx.Parameter3 = 0;
@@ -258,10 +258,10 @@ function handleMainStatBonus(target, stat, fx, ctx) {
  * _modifier): HandleMainStatBonus, then BASE_MOD (permanent) or STAT_MOD,
  * FX_PERMANENT. `pre` runs the per-stat quirks (STR/DEX/CHR).
  *
- * Six upstream functions share it: FXOpcodes.cpp:1264–1291 (charisma),
- * FXOpcodes.cpp:1344–1356 (constitution), FXOpcodes.cpp:1526–1544 (dexterity),
- * FXOpcodes.cpp:1719–1731 (intelligence), FXOpcodes.cpp:2340–2373 (strength),
- * FXOpcodes.cpp:2476–2488 (wisdom).
+ * Six upstream functions share it: FXOpcodes.cpp:1271–1298 (charisma),
+ * FXOpcodes.cpp:1351–1363 (constitution), FXOpcodes.cpp:1533–1551 (dexterity),
+ * FXOpcodes.cpp:1726–1738 (intelligence), FXOpcodes.cpp:2352–2385 (strength),
+ * FXOpcodes.cpp:2488–2500 (wisdom).
  */
 function makeMainStatModifier(stat, pre) {
 	return (_owner, target, fx, ctx) => {
@@ -273,7 +273,7 @@ function makeMainStatModifier(stat, pre) {
 	};
 }
 
-// fx_strength_modifier quirk (FXOpcodes.cpp:2340): p2==3 → roll the spellpower
+// fx_strength_modifier quirk (FXOpcodes.cpp:2352): p2==3 → roll the spellpower
 // die (how/pst); iwd clamps to 18. Inert on BG2 (p2 is 0/1/2).
 function strPre(target, fx, ctx) {
 	if (fx.Parameter2 === 3) {
@@ -298,8 +298,8 @@ function dexPre(target, fx, ctx) {
 // fx_charisma_modifier quirk (pst non-stacking + diced Friends).
 function chrPre(target, fx, ctx) {
 	if (ctx.hasFeature(GFFlags.PST_STATE_FLAGS) && fx.SourceType === 2) {
-		// FXOpcodes.cpp:1272–1276 calls RemoveAllEffects(ResRef), i.e. the SOURCE removal
-		// (EffectQueue.cpp:1421) that also walks the spell's SPECIAL_UNDO features — not the
+		// FXOpcodes.cpp:1279–1283 calls RemoveAllEffects(ResRef), i.e. the SOURCE removal
+		// (EffectQueue.cpp:1424) that also walks the spell's SPECIAL_UNDO features — not the
 		// opcode overload. Passing the ResRef to removeAllEffects() resolved it as an effect
 		// name, found nothing (-1) and returned, so the PST de-dup was dead.
 		const tmp = fx.SourceRef;
@@ -312,13 +312,13 @@ function chrPre(target, fx, ctx) {
 	}
 }
 
-// fx_ac_vs_damage_type_modifier per-type bits (FXOpcodes.cpp:1022–1033): the
+// fx_ac_vs_damage_type_modifier per-type bits (FXOpcodes.cpp:1029–1040): the
 // mask 1/2/4/8 → ACCRUSHING/ACMISSILE/ACPIERCING/ACSLASHING via HandleBonus.
 // BG2 ReverseToHit=1 → SUB arms (round-308 dig); mask 0 generic + mask 16 cap
 // are the ArmorClass-object paths (Actor AC slice, later) — here only the
 // per-type bits, which write the modifier stats directly.
 /**
- * `core->Time.defaultTicksPerSec` (FXOpcodes.cpp:3080–3083 and seven sibling sites). Upstream
+ * `core->Time.defaultTicksPerSec` (FXOpcodes.cpp:3092–3095 and seven sibling sites). Upstream
  * reads a member of the Core object; a context without one is a boot bug, so the BG2 value is
  * the fallback but the refusal is named once (rule 12; wave-14 S4-05).
  */
@@ -331,13 +331,13 @@ function ticksPerSecond(ctx) {
 		log(
 			LogLevel.WARNING,
 			"FXOpcodes",
-			"no Time.defaultTicksPerSec seam: timing effects with BG2's 15 ticks/s (FXOpcodes.cpp:3080–3083)",
+			"no Time.defaultTicksPerSec seam: timing effects with BG2's 15 ticks/s (FXOpcodes.cpp:3092–3095)",
 		);
 	}
 	return 15;
 }
 
-/** `core->GetGame()->GameTime` (FXOpcodes.cpp:3078–3083). A missing game clock makes the
+/** `core->GetGame()->GameTime` (FXOpcodes.cpp:3090–3095). A missing game clock makes the
  * `GameTime % period` gates always fire, i.e. tick damage every cycle: name it once instead
  * of damaging silently (rule 12; wave-14 S4-05). */
 let warnedGameTime = false;
@@ -349,7 +349,7 @@ function coreGameTime(ctx) {
 		log(
 			LogLevel.WARNING,
 			"FXOpcodes",
-			"no Game::GameTime seam: timed effect damage fires every cycle (FXOpcodes.cpp:3078–3083)",
+			"no Game::GameTime seam: timed effect damage fires every cycle (FXOpcodes.cpp:3090–3095)",
 		);
 	}
 	return 0;
@@ -362,10 +362,10 @@ const AC_TYPE_BITS = [
 	[8, IE.IE_ACSLASHINGMOD],
 ];
 function fxAcVsDamageTypePerType(_owner, target, fx, ctx) {
-	// fx_ac_vs_damage_type_modifier (FXOpcodes.cpp:980–1035)
+	// fx_ac_vs_damage_type_modifier (FXOpcodes.cpp:987–1042)
 	if (fx.IsVariable) {
 		// has a second weapon or shield — cannot deflect arrows
-		// FXOpcodes.cpp:983–991 calls these unconditionally — an Actor always owns its
+		// FXOpcodes.cpp:990–998 calls these unconditionally — an Actor always owns its
 		// inventory, and the optional chains hid a stub target instead of failing (wave-14 S4-04).
 		const shield = target.inventory.getShieldSlot();
 		if (shield > 0 && !target.inventory.isSlotEmpty(shield)) return FX_RESULT.APPLIED;
@@ -394,7 +394,7 @@ function fxAcVsDamageTypePerType(_owner, target, fx, ctx) {
 	}
 	for (const [bit, stat] of AC_TYPE_BITS) {
 		if (type & bit) {
-			// HandleBonus (FXOpcodes.cpp:877–892): ReverseToHit games subtract,
+			// HandleBonus (FXOpcodes.cpp:884–899): ReverseToHit games subtract,
 			// others add — not a hardcoded BG2 negation.
 			handleBonus(target, stat, fx.Parameter1, fx.TimingMode, ctx);
 		}
@@ -410,14 +410,14 @@ function fxAcVsDamageTypePerType(_owner, target, fx, ctx) {
  *
  * One body, sixteen upstream functions, each cited with its file name because the
  * census reads a range's first number only:
- * FXOpcodes.cpp:2066–2076 (acid), FXOpcodes.cpp:2079–2089 (cold),
- * FXOpcodes.cpp:2092–2102 (electricity), FXOpcodes.cpp:2105–2115 (fire),
- * FXOpcodes.cpp:3325–3333 (magical fire), FXOpcodes.cpp:3336–3344 (magical cold),
- * FXOpcodes.cpp:3347–3355 (slashing), FXOpcodes.cpp:3358–3366 (crushing),
- * FXOpcodes.cpp:3369–3377 (piercing), FXOpcodes.cpp:3380–3388 (missiles),
- * FXOpcodes.cpp:3391–3399 (OpenLocks), FXOpcodes.cpp:3402–3410 (FindTraps),
- * FXOpcodes.cpp:3413–3421 (PickPockets), FXOpcodes.cpp:3424–3432 (Fatigue),
- * FXOpcodes.cpp:3435–3443 (Intoxication), FXOpcodes.cpp:3446–3454 (Tracking).
+ * FXOpcodes.cpp:2078–2088 (acid), FXOpcodes.cpp:2091–2101 (cold),
+ * FXOpcodes.cpp:2104–2114 (electricity), FXOpcodes.cpp:2117–2127 (fire),
+ * FXOpcodes.cpp:3337–3345 (magical fire), FXOpcodes.cpp:3348–3356 (magical cold),
+ * FXOpcodes.cpp:3359–3367 (slashing), FXOpcodes.cpp:3370–3378 (crushing),
+ * FXOpcodes.cpp:3381–3389 (piercing), FXOpcodes.cpp:3392–3400 (missiles),
+ * FXOpcodes.cpp:3403–3411 (OpenLocks), FXOpcodes.cpp:3414–3422 (FindTraps),
+ * FXOpcodes.cpp:3425–3433 (PickPockets), FXOpcodes.cpp:3436–3444 (Fatigue),
+ * FXOpcodes.cpp:3447–3455 (Intoxication), FXOpcodes.cpp:3458–3466 (Tracking).
  */
 function makeBaseOrStatModifier(stat) {
 	return (_owner, target, fx) => {
@@ -428,7 +428,7 @@ function makeBaseOrStatModifier(stat) {
 }
 
 // fx_lore_modifier (op 0x15) — mode 2 is "guaranteed identification" (absolute 100).
-/** fxLoreModifier (FXOpcodes.cpp:1804–1820). */
+/** fxLoreModifier (FXOpcodes.cpp:1816–1832). */
 function fxLoreModifier(_owner, target, fx) {
 	let mode = fx.Parameter2;
 	let value = fx.Parameter1;
@@ -442,7 +442,7 @@ function fxLoreModifier(_owner, target, fx) {
 }
 
 // fx_luck_modifier (op 0x16) — pst dices it on first apply; else BASE/STAT_MOD.
-/** fxLuckModifier (FXOpcodes.cpp:1823–1842). */
+/** fxLuckModifier (FXOpcodes.cpp:1835–1854). */
 function fxLuckModifier(_owner, target, fx, ctx) {
 	if (fx.FirstApply === 1 && fx.Parameter1 === 0 && fx.Parameter2 === 0) {
 		fx.Parameter1 = ctx.roll(fx.DiceThrown, fx.DiceSides, 0);
@@ -453,7 +453,7 @@ function fxLuckModifier(_owner, target, fx, ctx) {
 }
 
 // fx_alchemy_modifier (op 0x3d) — p2: 0 add, 1 set, 2 set 100 (guaranteed).
-/** fxAlchemyModifier (FXOpcodes.cpp:2736–2752). */
+/** fxAlchemyModifier (FXOpcodes.cpp:2748–2764). */
 function fxAlchemyModifier(_owner, target, fx) {
 	switch (fx.Parameter2) {
 		case 0:
@@ -471,7 +471,7 @@ function fxAlchemyModifier(_owner, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_magic_damage_resistance_modifier (op 31, FXOpcodes.cpp:2118) — no saved
+// fx_magic_damage_resistance_modifier (op 31, FXOpcodes.cpp:2130) — no saved
 // base variant, so always STAT_MOD + FX_APPLIED (not PERMANENT).
 function fxMagicDamageResistance(_owner, target, fx) {
 	STAT_MOD(target, IE.IE_MAGICDAMAGERESISTANCE, fx);
@@ -482,7 +482,7 @@ function fxMagicDamageResistance(_owner, target, fx) {
 // iwd2 monk Diamond Soul adds level×IsVariable on first apply.
 function fxMagicResistance(_owner, target, fx, ctx) {
 	if (ctx.hasFeature(GFFlags.RULES_3ED) && fx.FirstApply) {
-		fx.Parameter1 += target.getMonkLevel() * fx.IsVariable; // FXOpcodes.cpp:5177
+		fx.Parameter1 += target.getMonkLevel() * fx.IsVariable; // FXOpcodes.cpp:5204
 	}
 	STAT_MOD(target, IE.IE_RESISTMAGIC, fx);
 	return FX_RESULT.APPLIED;
@@ -490,7 +490,7 @@ function fxMagicResistance(_owner, target, fx, ctx) {
 
 // fx_poison_resistance_modifier (op 173, FXOpcodes.cpp) — EE always increments
 // (additive), else STAT_MOD; FX_APPLIED.
-/** fxPoisonResistance (FXOpcodes.cpp:5286–5296). */
+/** fxPoisonResistance (FXOpcodes.cpp:5313–5323). */
 function fxPoisonResistance(_owner, target, fx, ctx) {
 	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS))
 		target.newStat(IE.IE_RESISTPOISON, fx.Parameter1, MOD_TYPE.ADDITIVE);
@@ -502,7 +502,7 @@ function fxPoisonResistance(_owner, target, fx, ctx) {
 
 /**
  * The Eye of Fortitude (Seven Eyes) prelude shared by several state setters
- * (FXOpcodes.cpp:2188, 2403, 3060, 3279). Returns true → the caller ABORTs.
+ * (FXOpcodes.cpp:2200, 2403, 3060, 3279). Returns true → the caller ABORTs.
  * On BG2 the EyeOfFortitude ref is unregistered (resolveEffect → -2) and the
  * EXTSTATE bit is never set, so this is inert; ported faithfully for iwd2/pst.
  */
@@ -515,41 +515,41 @@ function eyeOfFortitude(target, ctx) {
 }
 
 // fx_set_nondetection_state (op 0x45) / fx_cure_nondetection_state (0x46)
-/** fxSetNondetection (FXOpcodes.cpp:2925–2934). */
+/** fxSetNondetection (FXOpcodes.cpp:2937–2946). */
 function fxSetNondetection(_o, target, fx) {
 	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(IE.STATE_NONDET);
 	else target.stateSet(IE.STATE_NONDET);
 	return FX_RESULT.PERMANENT;
 }
-/** fxCureNondetection (FXOpcodes.cpp:2938–2944). */
+/** fxCureNondetection (FXOpcodes.cpp:2950–2956). */
 function fxCureNondetection(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_NONDET);
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Nondetection"));
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cure_berserk_state (0x04, FXOpcodes.cpp:1131).
+// fx_cure_berserk_state (0x04, FXOpcodes.cpp:1138).
 function fxCureBerserk(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_BERSERK);
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Berserk"));
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cure_blind_state (0x4b, FXOpcodes.cpp:3117).
+// fx_cure_blind_state (0x4b, FXOpcodes.cpp:3129).
 function fxCureBlind(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_BLIND);
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Blind"));
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cure_infravision_state (0x40, FXOpcodes.cpp:2799).
+// fx_cure_infravision_state (0x40, FXOpcodes.cpp:2811).
 function fxCureInfravision(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_INFRA);
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Infravision"));
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cure_poisoned_state (0x0b, FXOpcodes.cpp:1360) — all three steps in bg2/iwd2.
+// fx_cure_poisoned_state (0x0b, FXOpcodes.cpp:1367) — all three steps in bg2/iwd2.
 function fxCurePoison(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_POISONED);
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Poisoned"));
@@ -557,7 +557,7 @@ function fxCurePoison(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cure_diseased_state (0x4f, FXOpcodes.cpp:3263) — the disease bit is really
+// fx_cure_diseased_state (0x4f, FXOpcodes.cpp:3275) — the disease bit is really
 // STATE_DEACTIVATED, so it removes the effect directly; also cures feeblemind.
 function fxCureDisease(_o, target, _fx, ctx) {
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Diseased"));
@@ -569,7 +569,7 @@ function fxCureDisease(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cure_confused_state (0xf2, FXOpcodes.cpp:6960) — HoW removes the confused
+// fx_cure_confused_state (0xf2, FXOpcodes.cpp:6994) — HoW removes the confused
 // icon; param2 disables icon removal (rigid thinking too).
 function fxCureConfused(_o, target, fx, ctx) {
 	target.baseStateCure(IE.STATE_CONFUSED);
@@ -581,7 +581,7 @@ function fxCureConfused(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cure_frozen_state (0x0e, FXOpcodes.cpp:1515) — defrost revives to 1 HP.
+// fx_cure_frozen_state (0x0e, FXOpcodes.cpp:1522) — defrost revives to 1 HP.
 function fxCureFrozen(_o, target, _fx) {
 	if (target.stateGet(IE.STATE_FROZEN) && target.getStat(IE.IE_HITPOINTS) < 1) {
 		target.setBase(IE.IE_HITPOINTS, 1);
@@ -591,14 +591,14 @@ function fxCureFrozen(_o, target, _fx) {
 }
 
 // fx_set_silenced_state (op 0x26) / fx_cure_silenced_state (0x30)
-/** fxSetSilenced (FXOpcodes.cpp:2184–2201). */
+/** fxSetSilenced (FXOpcodes.cpp:2196–2213). */
 function fxSetSilenced(_o, target, fx, ctx) {
 	if (eyeOfFortitude(target, ctx)) return FX_RESULT.ABORT;
 	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(IE.STATE_SILENCED);
 	else target.stateSet(IE.STATE_SILENCED);
 	return FX_RESULT.PERMANENT;
 }
-/** fxCureSilenced (FXOpcodes.cpp:2467–2473). */
+/** fxCureSilenced (FXOpcodes.cpp:2479–2485). */
 function fxCureSilenced(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_SILENCED);
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Silenced"));
@@ -606,7 +606,7 @@ function fxCureSilenced(_o, target, _fx, ctx) {
 }
 
 // fx_set_deaf_state (op 0x50) / fx_cure_deaf_state (0x51)
-/** fxSetDeaf (FXOpcodes.cpp:3278–3295). */
+/** fxSetDeaf (FXOpcodes.cpp:3290–3307). */
 function fxSetDeaf(_o, target, _fx, ctx) {
 	if (eyeOfFortitude(target, ctx)) return FX_RESULT.ABORT;
 	// adopted IWD2 method: spell failure handled internally via the spell state
@@ -615,20 +615,20 @@ function fxSetDeaf(_o, target, _fx, ctx) {
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.addPortraitIcon(PI.DEAFNESS);
 	return FX_RESULT.APPLIED;
 }
-/** fxCureDeaf (FXOpcodes.cpp:3299–3303). */
+/** fxCureDeaf (FXOpcodes.cpp:3311–3315). */
 function fxCureDeaf(_o, target, _fx, ctx) {
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Deafness"));
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_set_infravision_state (op 0x3f, FXOpcodes.cpp:2786).
+// fx_set_infravision_state (op 0x3f, FXOpcodes.cpp:2798).
 function fxSetInfravision(_o, target, fx) {
 	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) target.baseStateSet(IE.STATE_INFRA);
 	else target.stateSet(IE.STATE_INFRA);
 	return FX_RESULT.PERMANENT;
 }
 
-// fx_set_confused_state (op 0x80, FXOpcodes.cpp:4188) — bloodrage veto; the
+// fx_set_confused_state (op 0x80, FXOpcodes.cpp:4203) — bloodrage veto; the
 // portrait icon only under ENHANCED_EFFECTS (rigid thinking uses a different one).
 function fxSetConfused(_o, target, fx, ctx) {
 	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
@@ -638,13 +638,13 @@ function fxSetConfused(_o, target, fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
-// fx_visual_range_modifier (op 0x42, FXOpcodes.cpp:7254).
+// fx_visual_range_modifier (op 0x42, FXOpcodes.cpp:7288).
 function fxVisualRange(_o, target, fx) {
 	STAT_MOD(target, IE.IE_VISUALRANGE, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_sex_modifier (op 0x47, FXOpcodes.cpp:2947) — param2 sets directly, else toggle.
+// fx_sex_modifier (op 0x47, FXOpcodes.cpp:2959) — param2 sets directly, else toggle.
 function fxSex(_o, target, fx) {
 	let value;
 	if (fx.Parameter2) {
@@ -659,7 +659,7 @@ function fxSex(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_ids_modifier (op 0x48 "AIIdentifierModifier", FXOpcodes.cpp:2970).
+// fx_ids_modifier (op 0x48 "AIIdentifierModifier", FXOpcodes.cpp:2982).
 function fxIds(_o, target, fx) {
 	let stat;
 	switch (fx.Parameter2) {
@@ -692,7 +692,7 @@ function fxIds(_o, target, fx) {
 	return FX_RESULT.PERMANENT;
 }
 
-// fx_morale_modifier (op 0x17, FXOpcodes.cpp:1845).
+// fx_morale_modifier (op 0x17, FXOpcodes.cpp:1857).
 function fxMorale(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_BERSERK)) return FX_RESULT.NOT_APPLIED;
 	// EEs toggle via fx.Special, but 0 is bg2, so they use the game flag instead
@@ -704,9 +704,9 @@ function fxMorale(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_damage_bonus_modifier2 (op 0x49 iwd/iwd2, FXOpcodes.cpp:3021) — only the
+// fx_damage_bonus_modifier2 (op 0x49 iwd/iwd2, FXOpcodes.cpp:3033) — only the
 // flat bonus (type 0) has a stat; typed boni are applied when dealing damage.
-/** fxDamageBonus2 (FXOpcodes.cpp:3024–3053). */
+/** fxDamageBonus2 (FXOpcodes.cpp:3036–3065). */
 function fxDamageBonus2(_o, target, fx) {
 	switch (fx.Parameter2) {
 		case 0:
@@ -732,7 +732,7 @@ function fxDamageBonus2(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_damage_bonus_modifier (op 0x49, FXOpcodes.cpp:3008).
+// fx_damage_bonus_modifier (op 0x49, FXOpcodes.cpp:3020).
 function fxDamageBonus(_o, target, fx, ctx) {
 	if (ctx.hasFeature(GFFlags.IWD2_SCRIPTNAME)) return fxDamageBonus2(_o, target, fx);
 	STAT_MOD(target, IE.IE_DAMAGEBONUS, fx);
@@ -740,43 +740,43 @@ function fxDamageBonus(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_attackspeed_modifier (op 0xbe, FXOpcodes.cpp:5570).
+// fx_attackspeed_modifier (op 0xbe, FXOpcodes.cpp:5597).
 function fxAttackSpeed(_o, target, fx) {
 	STAT_MOD(target, IE.IE_PHYSICALSPEED, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_missile_to_hit_modifier (op 0x11e, FXOpcodes.cpp:5185).
+// fx_missile_to_hit_modifier (op 0x11e, FXOpcodes.cpp:5212).
 function fxMissileHit(_o, target, fx) {
 	STAT_MOD(target, IE.IE_MISSILEHITBONUS, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_missile_damage_modifier (op 0x120, FXOpcodes.cpp:7664).
+// fx_missile_damage_modifier (op 0x120, FXOpcodes.cpp:7699).
 function fxMissileDamage(_o, target, fx) {
 	STAT_MOD(target, IE.IE_MISSILEDAMAGE, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_disable_chunk_modifier (op 0x127, FXOpcodes.cpp:7750).
+// fx_disable_chunk_modifier (op 0x127, FXOpcodes.cpp:7785).
 function fxDisableChunk(_o, target, fx) {
 	STAT_SET(target, IE.IE_DISABLECHUNKING, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_can_use_any_item_modifier (op 0x12e, FXOpcodes.cpp:7851).
+// fx_can_use_any_item_modifier (op 0x12e, FXOpcodes.cpp:7886).
 function fxCanUseAnyItem(_o, target, fx) {
 	STAT_SET(target, IE.IE_CANUSEANYITEM, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_always_backstab_modifier (op 0x12f, FXOpcodes.cpp:7861).
+// fx_always_backstab_modifier (op 0x12f, FXOpcodes.cpp:7896).
 function fxAlwaysBackstab(_o, target, fx) {
 	STAT_SET(target, IE.IE_ALWAYSBACKSTAB, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_attacks_per_round_modifier (op 0x01, FXOpcodes.cpp:1039) — the APR encoding:
+// fx_attacks_per_round_modifier (op 0x01, FXOpcodes.cpp:1046) — the APR encoding:
 // non-percent values clamp to [-10,10], double, then fold back by 11.
 function fxAttacksPerRound(_o, target, fx) {
 	let tmp = fx.Parameter1 | 0;
@@ -793,8 +793,8 @@ function fxAttacksPerRound(_o, target, fx) {
 	return FX_RESULT.PERMANENT;
 }
 
-// fx_cure_sleep_state (op 0x02 "Cure:Sleep"/Awaken, FXOpcodes.cpp:1064).
-/** fxCureSleep (FXOpcodes.cpp:1066–1074). */
+// fx_cure_sleep_state (op 0x02 "Cure:Sleep"/Awaken, FXOpcodes.cpp:1071).
+/** fxCureSleep (FXOpcodes.cpp:1073–1081). */
 function fxCureSleep(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_SLEEP);
 	// FXOpcodes.cpp:794 — upstream's fx_set_sleep_state_ref is "State:Helpless" (0x27
@@ -805,7 +805,7 @@ function fxCureSleep(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cure_invisible_state (op 0x2f, FXOpcodes.cpp:2450) — nondetection and the
+// fx_cure_invisible_state (op 0x2f, FXOpcodes.cpp:2462) — nondetection and the
 // game state-override block the cure; PST uses a different invisibility bit.
 function fxCureInvisible(_o, target, _fx, ctx) {
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
@@ -817,32 +817,32 @@ function fxCureInvisible(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_protection_from_turn (op 0x129, FXOpcodes.cpp:7759).
+// fx_protection_from_turn (op 0x129, FXOpcodes.cpp:7794).
 function fxProtectionTurn(_o, target, fx) {
 	STAT_SET(target, IE.IE_NOTURNABLE, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_no_circle_state (op 0x11f, FXOpcodes.cpp:7672).
+// fx_no_circle_state (op 0x11f, FXOpcodes.cpp:7707).
 function fxNoCircle(_o, target) {
 	STAT_SET(target, IE.IE_NOCIRCLE, 1);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_fist_to_hit_modifier (op 0x120, FXOpcodes.cpp:7679).
-/** fxFistHit (FXOpcodes.cpp:7680–7685). */
+// fx_fist_to_hit_modifier (op 0x120, FXOpcodes.cpp:7714).
+/** fxFistHit (FXOpcodes.cpp:7715–7720). */
 function fxFistHit(_o, target, fx) {
 	STAT_MOD(target, IE.IE_FISTHIT, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_fist_damage_modifier (op 0x121, FXOpcodes.cpp:7688).
+// fx_fist_damage_modifier (op 0x121, FXOpcodes.cpp:7723).
 function fxFistDamage(_o, target, fx) {
 	STAT_MOD(target, IE.IE_FISTDAMAGE, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_slowed_state (op 0x28, FXOpcodes.cpp:2247) — free action/aegis veto;
+// fx_set_slowed_state (op 0x28, FXOpcodes.cpp:2259) — free action/aegis veto;
 // haste is cured instead, already-slowed is a no-op, else halve APR/speed.
 function fxSetSlowed(_o, target, _fx, ctx) {
 	if (target.hasSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.NOT_APPLIED;
@@ -863,7 +863,7 @@ function fxSetSlowed(_o, target, _fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
-// The disease SLOW arm (FXOpcodes.cpp:3199–3222), shared by RPD_SLOW and the
+// The disease SLOW arm (FXOpcodes.cpp:3211–3234), shared by RPD_SLOW and the
 // RPD_CONTAGION fallthrough. Returns true when free action/aegis aborts it.
 function diseaseSlowArm(owner, target, fx, ctx) {
 	if (ctx.hasFeature(GFFlags.RULES_3ED)) {
@@ -880,7 +880,7 @@ function diseaseSlowArm(owner, target, fx, ctx) {
 	return false;
 }
 
-// fx_set_diseased_state (op 0x4e, FXOpcodes.cpp:3151) — the RPD disease modes:
+// fx_set_diseased_state (op 0x4e, FXOpcodes.cpp:3163) — the RPD disease modes:
 // timed damage (seconds/percent/points), stat drains, slow/contagion, mold.
 function fxSetDiseased(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
@@ -898,13 +898,13 @@ function fxSetDiseased(owner, target, fx, ctx) {
 	const ticksPerSec = ticksPerSecond(ctx);
 	const gameTime = coreGameTime(ctx);
 	// Parameter4 is an optional frequency multiplier
-	const aRound = Math.imul(fx.Parameter4 || 1, ticksPerSec) >>> 0; // FXOpcodes.cpp:3167
+	const aRound = Math.imul(fx.Parameter4 || 1, ticksPerSec) >>> 0; // FXOpcodes.cpp:3179
 	handlePercentageDamage(fx, target, ctx);
 
 	switch (fx.Parameter2) {
 		case OpcodeParams.RPD_SECONDS:
 			damage = 1;
-			// FXOpcodes.cpp:3174 — ieDword*int product wraps mod 2^32
+			// FXOpcodes.cpp:3186 — ieDword*int product wraps mod 2^32
 			if (
 				fx.Parameter1 &&
 				gameTime % target.getAdjustedTime(Math.imul(fx.Parameter1, aRound) >>> 0)
@@ -969,7 +969,7 @@ function fxSetDiseased(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// The Eye of Venom (Seven Eyes) prelude (FXOpcodes.cpp:1928), mirroring
+// The Eye of Venom (Seven Eyes) prelude (FXOpcodes.cpp:1940), mirroring
 // eyeOfFortitude. Returns true → the caller ABORTs.
 function eyeOfVenom(target, ctx) {
 	if (!target.extstateGet(IE.EXTSTATE_EYE_VENOM)) return false;
@@ -979,7 +979,7 @@ function eyeOfVenom(target, ctx) {
 	return true;
 }
 
-// fx_set_poisoned_state (op 0x19, FXOpcodes.cpp:1921) — the RPD poison modes:
+// fx_set_poisoned_state (op 0x19, FXOpcodes.cpp:1933) — the RPD poison modes:
 // rounds/turns/seconds/percent/points timed damage, snakebite paralysis, envenom.
 function fxSetPoisoned(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
@@ -997,7 +997,7 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 	let roundScale = 1;
 	const ticksPerSec = ticksPerSecond(ctx);
 	const gameTime = coreGameTime(ctx);
-	const aRound = Math.imul(fx.Parameter4 || 1, ticksPerSec) >>> 0; // FXOpcodes.cpp:1951
+	const aRound = Math.imul(fx.Parameter4 || 1, ticksPerSec) >>> 0; // FXOpcodes.cpp:1963
 	const timeStep = target.getAdjustedTime(aRound);
 	const totalDamage = handlePercentageDamage(fx, target, ctx);
 	// ensure at least 1 damage, but shorten the duration when rounding up
@@ -1007,7 +1007,7 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 			if (fx.Parameter1 === 0) fx.Parameter1++;
 		} else if (gameTime % timeStep === 0) {
 			if ((fx.Parameter5 | 0) <= 0) return FX_RESULT.ABORT;
-			fx.Parameter5 = (fx.Parameter5 - fx.Parameter1) >>> 0; // FXOpcodes.cpp:1962 — unsigned pool
+			fx.Parameter5 = (fx.Parameter5 - fx.Parameter1) >>> 0; // FXOpcodes.cpp:1974 — unsigned pool
 		}
 	}
 
@@ -1059,7 +1059,7 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 			damage = 1;
 			break;
 	}
-	// FXOpcodes.cpp:1979,2018–2021 — multiply in tick_t with no 32-bit narrowing.
+	// FXOpcodes.cpp:1991,2030–2033 — multiply in tick_t with no 32-bit narrowing.
 	const interval = tmp * roundScale * timeStep;
 	if (Number.isSafeInteger(interval)) {
 		if (interval && gameTime % interval) return FX_RESULT.APPLIED;
@@ -1071,7 +1071,7 @@ function fxSetPoisoned(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_hasted_state (op 0x10, FXOpcodes.cpp:1548) — cures slow, doubles move
+// fx_set_hasted_state (op 0x10, FXOpcodes.cpp:1555) — cures slow, doubles move
 // rate, and cramps the three haste types into IE_IMPROVEDHASTE (highest wins).
 function fxSetHasted(_o, target, fx, ctx) {
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Slowed"));
@@ -1110,7 +1110,7 @@ function fxSetHasted(_o, target, fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
-// fx_set_regenerating_state (op 0x62, FXOpcodes.cpp:3478) — the RPD regen modes:
+// fx_set_regenerating_state (op 0x62, FXOpcodes.cpp:3490) — the RPD regen modes:
 // timed healing (turns/rounds/seconds/percent/points) with a Parameter5 next-heal
 // latch; no heal on first apply (anti cheat-heal) or for freshly-created actors.
 function fxSetRegenerating(_o, target, fx, ctx) {
@@ -1119,7 +1119,7 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 	const ticksPerSec = ticksPerSecond(ctx);
 	const roundSec = ctx.time?.round_sec ?? 0;
 	const roundsPerTurn = ctx.time?.rounds_per_turn ?? 0;
-	const aRound = Math.imul(fx.Parameter4 || 1, ticksPerSec) >>> 0; // FXOpcodes.cpp:3485 — ieDword before haste/slow
+	const aRound = Math.imul(fx.Parameter4 || 1, ticksPerSec) >>> 0; // FXOpcodes.cpp:3497 — ieDword before haste/slow
 	const timeStep = target.getAdjustedTime(aRound);
 
 	if (!fx.FirstApply) {
@@ -1132,32 +1132,32 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 	switch (fx.Parameter2) {
 		case OpcodeParams.RPD_TURNS: // param3 hp every param1 turns (→rounds→seconds)
 			tmp = Math.imul(Math.imul(tmp, roundsPerTurn), roundSec);
-			fx.Parameter5 = (gameTime + Math.imul(tmp, timeStep)) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
+			fx.Parameter5 = (gameTime + Math.imul(tmp, timeStep)) >>> 0; // FXOpcodes.cpp:3519 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 		case OpcodeParams.RPD_ROUNDS: // param3 hp every param1 rounds (→seconds)
 			tmp = Math.imul(tmp, roundSec);
-			fx.Parameter5 = (gameTime + Math.imul(tmp, timeStep)) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
+			fx.Parameter5 = (gameTime + Math.imul(tmp, timeStep)) >>> 0; // FXOpcodes.cpp:3519 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 		case OpcodeParams.RPD_SECONDS: // param3 hp every param1 seconds
-			fx.Parameter5 = (gameTime + Math.imul(tmp, timeStep)) >>> 0; // FXOpcodes.cpp:3507 — ieDword wrap
+			fx.Parameter5 = (gameTime + Math.imul(tmp, timeStep)) >>> 0; // FXOpcodes.cpp:3519 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 		case OpcodeParams.RPD_PERCENT: // handled in handlePercentageDamage
 		case OpcodeParams.RPD_POINTS: // param1 hp every second
 			damage = fx.Parameter1;
-			fx.Parameter5 = (gameTime + timeStep) >>> 0; // FXOpcodes.cpp:3516 — ieDword wrap
+			fx.Parameter5 = (gameTime + timeStep) >>> 0; // FXOpcodes.cpp:3528 — ieDword wrap
 			break;
 		default:
-			fx.Parameter5 = (gameTime + timeStep) >>> 0; // FXOpcodes.cpp:3516 — ieDword wrap
+			fx.Parameter5 = (gameTime + timeStep) >>> 0; // FXOpcodes.cpp:3528 — ieDword wrap
 			damage = fx.Parameter3 ? fx.Parameter3 : 1;
 			break;
 	}
 	// iwd2: x hp per 1 round
 	if (fx.Parameter2 === OpcodeParams.RPD_ROUNDS && ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		damage = fx.Parameter1;
-		fx.Parameter5 = (gameTime + Math.imul(roundSec, timeStep)) >>> 0; // FXOpcodes.cpp:3525 — ieDword wrap
+		fx.Parameter5 = (gameTime + Math.imul(roundSec, timeStep)) >>> 0; // FXOpcodes.cpp:3537 — ieDword wrap
 	}
 	// no heal on first apply (cheat-heal guard) or for just-created actors
 	if (fx.FirstApply || target.Timers.checkHP === 2) return FX_RESULT.APPLIED;
@@ -1166,7 +1166,7 @@ function fxSetRegenerating(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_blind_state (op 0x4a, FXOpcodes.cpp:3056) — eye-of-fortitude abort, PST
+// fx_set_blind_state (op 0x4a, FXOpcodes.cpp:3068) — eye-of-fortitude abort, PST
 // power-word-blind + EE duration rolls, the -4/-2 AC/ToHit penalty (unless the
 // BlindFight feat), and the iwd2 50% concealment miss chance.
 function fxSetBlind(_o, target, fx, ctx) {
@@ -1193,12 +1193,12 @@ function fxSetBlind(_o, target, fx, ctx) {
 	if (!target.stateGet(IE.STATE_BLIND)) {
 		target.stateSet(IE.STATE_BLIND);
 		// the feat normally exists only in IWD2, but won't hurt
-		// target->HasFeat(Feat::BlindFight) (:3093) — the bit, not the mapped stat.
+		// target->HasFeat(Feat::BlindFight) (:3105) — the bit, not the mapped stat.
 		if (!target.hasFeat?.(Feat.BlindFight)) {
 			target.addPortraitIcon(PI.BLIND);
 			if (reverse) {
 				// BG2. Port deviation (rule 25; DRAIN-SAVES-1): the effect stays in the queue, so
-				// a permanent one must not write the base (:3097–3101) again on every refresh.
+				// a permanent one must not write the base (:3109–3113) again on every refresh.
 				target.AC.HandleFxBonus(-4, false);
 				target.ToHit.HandleFxBonus(-4, false);
 			} else {
@@ -1213,7 +1213,7 @@ function fxSetBlind(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_invisible_state (op 0x14, FXOpcodes.cpp:1736) — normal/improved/weak
+// fx_set_invisible_state (op 0x14, FXOpcodes.cpp:1743) — normal/improved/weak
 // invisibility, the EE save bonuses, and the translucent fade bookkeeping.
 function fxSetInvisible(_o, target, fx, ctx) {
 	const permanent = fx.TimingMode === FX_DURATION.INSTANT_PERMANENT;
@@ -1258,7 +1258,7 @@ function fxSetInvisible(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_backstab_modifier (op 0x107, FXOpcodes.cpp:7262) — the original engine
+// fx_backstab_modifier (op 0x107, FXOpcodes.cpp:7296) — the original engine
 // rewrites INSTANT_PERMANENT to INSTANT_PERMANENT_AFTER_BONUSES (kept as-is).
 function fxBackstab(_o, target, fx) {
 	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) {
@@ -1268,7 +1268,7 @@ function fxBackstab(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_castinglevel_modifier (op 0xbf, FXOpcodes.cpp:5578) — a resource key means
+// fx_castinglevel_modifier (op 0xbf, FXOpcodes.cpp:5605) — a resource key means
 // a percentual (multiplicative) modifier, else an absolute set.
 function fxCastingLevel(_o, target, fx) {
 	switch (fx.Parameter2) {
@@ -1286,7 +1286,7 @@ function fxCastingLevel(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_spell_duration_modifier (op 0x63, FXOpcodes.cpp:3540).
+// fx_spell_duration_modifier (op 0x63, FXOpcodes.cpp:3552).
 function fxSpellDuration(_o, target, fx) {
 	switch (fx.Parameter2) {
 		case 0:
@@ -1303,7 +1303,7 @@ function fxSpellDuration(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_unconscious_state (op 0x27 "State:Sleep", FXOpcodes.cpp:2205) — blood
+// fx_set_unconscious_state (op 0x27 "State:Sleep", FXOpcodes.cpp:2217) — blood
 // rage / iwd2 elven immunity, the sleep + stand-up animation stance effects,
 // the HELPLESS|SLEEP state and the no-awaken spell states.
 function fxSetUnconscious(owner, target, fx, ctx) {
@@ -1343,35 +1343,35 @@ function fxSetUnconscious(owner, target, fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
-// fx_animation_stance (op 0x8a "AnimationStateChange", FXOpcodes.cpp:4508) —
+// fx_animation_stance (op 0x8a "AnimationStateChange", FXOpcodes.cpp:4529) —
 // works only on living actors.
 function fxAnimationStance(_o, target, fx) {
 	if (!target.stateGet(IE.STATE_DEAD)) target.setStance(fx.Parameter2);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cure_panic_state (op 0xa1, FXOpcodes.cpp:5115).
+// fx_cure_panic_state (op 0xa1, FXOpcodes.cpp:5142).
 function fxCurePanic(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_PANIC);
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Panic"));
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_protection_school (op 0xcc, FXOpcodes.cpp:5872).
+// fx_protection_school (op 0xcc, FXOpcodes.cpp:5899).
 function fxProtectionSchool(_o, target) {
 	STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.SCHOOL);
 	target.setOverlay(OV.OV_SPELLTRAP);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_protection_secondary_type (op 0xcd, FXOpcodes.cpp:5881).
+// fx_protection_secondary_type (op 0xcd, FXOpcodes.cpp:5908).
 function fxProtectionSecondaryType(_o, target) {
 	STAT_BIT_OR(target, IE.IE_IMMUNITY, IMM.SECTYPE);
 	target.setOverlay(OV.OV_SPELLTRAP);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_resist_spell (op 0xce "Protection:Spell", FXOpcodes.cpp:5890) — only the
+// fx_resist_spell (op 0xce "Protection:Spell", FXOpcodes.cpp:5917) — only the
 // first apply (Resource == SourceRef) aborts the incoming spell.
 function fxResistSpell(_o, target, fx) {
 	if (!resRefEquals(fx.Resource, fx.SourceRef)) {
@@ -1381,7 +1381,7 @@ function fxResistSpell(_o, target, fx) {
 	return FX_RESULT.ABORT;
 }
 
-// fx_protection_school_dec (op 0xdf, FXOpcodes.cpp:6337) — decrementing school
+// fx_protection_school_dec (op 0xdf, FXOpcodes.cpp:6371) — decrementing school
 // protection; Parameter1 < 1 plays the remove effect and drops.
 function fxProtectionSchoolDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
@@ -1393,8 +1393,8 @@ function fxProtectionSchoolDec(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_protection_secondary_type_dec (op 0xe0, FXOpcodes.cpp:6350).
-/** fxProtectionSecondaryTypeDec (FXOpcodes.cpp:6381–6392). */
+// fx_protection_secondary_type_dec (op 0xe0, FXOpcodes.cpp:6384).
+/** fxProtectionSecondaryTypeDec (FXOpcodes.cpp:6415–6426). */
 function fxProtectionSecondaryTypeDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
 		playRemoveEffect(target, fx, ctx);
@@ -1405,21 +1405,21 @@ function fxProtectionSecondaryTypeDec(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bounce_opcode (op 0xc6, FXOpcodes.cpp:5808).
+// fx_bounce_opcode (op 0xc6, FXOpcodes.cpp:5835).
 function fxBounceOpcode(_o, target) {
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.OPCODE);
 	target.addPortraitIcon(PI.BOUNCE2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bounce_spelllevel (op 0xc7, FXOpcodes.cpp:5817).
+// fx_bounce_spelllevel (op 0xc7, FXOpcodes.cpp:5844).
 function fxBounceSpellLevel(_o, target) {
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.LEVEL);
 	target.addPortraitIcon(PI.BOUNCE2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bounce_spelllevel_dec (op 0xc8, FXOpcodes.cpp:5826).
+// fx_bounce_spelllevel_dec (op 0xc8, FXOpcodes.cpp:5853).
 function fxBounceSpellLevelDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1 || target.stateGet(IE.STATE_DEAD)) {
 		playRemoveEffect(target, fx, ctx, "EFF_E02");
@@ -1430,27 +1430,27 @@ function fxBounceSpellLevelDec(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bounce_school (op 0xca, FXOpcodes.cpp:251,5853).
+// fx_bounce_school (op 0xca, FXOpcodes.cpp:251,5880).
 function fxBounceSchool(_o, target) {
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.SCHOOL);
 	target.addPortraitIcon(PI.BOUNCE2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bounce_secondary_type (op 0xca, FXOpcodes.cpp:5863).
+// fx_bounce_secondary_type (op 0xca, FXOpcodes.cpp:5890).
 function fxBounceSecondaryType(_o, target) {
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.SECTYPE);
 	target.addPortraitIcon(PI.BOUNCE2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bounce_spell (op 0xcf, FXOpcodes.cpp:5934).
+// fx_bounce_spell (op 0xcf, FXOpcodes.cpp:5961).
 function fxBounceSpell(_o, target) {
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.RESOURCE);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bounce_spell_dec (FXOpcodes.cpp:5943) — fictional opcode (not in the original).
+// fx_bounce_spell_dec (FXOpcodes.cpp:5970) — fictional opcode (not in the original).
 function fxBounceSpellDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
 		playRemoveEffect(target, fx, ctx, "EFF_E02");
@@ -1460,7 +1460,7 @@ function fxBounceSpellDec(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bounce_school_dec (op 0xe1, FXOpcodes.cpp:6395).
+// fx_bounce_school_dec (op 0xe1, FXOpcodes.cpp:6429).
 function fxBounceSchoolDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
 		playRemoveEffect(target, fx, ctx);
@@ -1471,7 +1471,7 @@ function fxBounceSchoolDec(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bounce_secondary_type_dec (op 0xe2, FXOpcodes.cpp:6409).
+// fx_bounce_secondary_type_dec (op 0xe2, FXOpcodes.cpp:6443).
 function fxBounceSecondaryTypeDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
 		playRemoveEffect(target, fx, ctx);
@@ -1482,13 +1482,13 @@ function fxBounceSecondaryTypeDec(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_cure_leveldrain (op 0xe0 "Cure:LevelDrain", FXOpcodes.cpp:6353) — restoration.
+// fx_cure_leveldrain (op 0xe0 "Cure:LevelDrain", FXOpcodes.cpp:6387) — restoration.
 function fxCureLevelDrain(_o, target, _fx, ctx) {
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("LevelDrainModifier"));
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_leveldrain_modifier (op 0xd8, FXOpcodes.cpp:6199) — drain levels: max HP,
+// fx_leveldrain_modifier (op 0xd8, FXOpcodes.cpp:6230) — drain levels: max HP,
 // saves, to-hit, skills and lore; current HP drops on first apply.
 function fxLevelDrain(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
@@ -1518,19 +1518,19 @@ function fxLevelDrain(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_left_to_hit_modifier (op 0x131 "OffhandHitModifier", FXOpcodes.cpp:7882).
+// fx_left_to_hit_modifier (op 0x131 "OffhandHitModifier", FXOpcodes.cpp:7917).
 function fxOffhandHit(_o, target, fx) {
 	STAT_MOD(target, IE.IE_HITBONUSLEFT, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_right_to_hit_modifier (op 0x132 "RightHitModifier", FXOpcodes.cpp:7891).
+// fx_right_to_hit_modifier (op 0x132 "RightHitModifier", FXOpcodes.cpp:7926).
 function fxRightHit(_o, target, fx) {
 	STAT_MOD(target, IE.IE_HITBONUSRIGHT, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_to_hit_modifier (op 0x133 "ToHitModifier", FXOpcodes.cpp:2551) — additive
+// fx_to_hit_modifier (op 0x133 "ToHitModifier", FXOpcodes.cpp:2563) — additive
 // via HandleFxBonus, absolute/percent set the base or the fx bonus delta.
 function fxToHit(_o, target, fx) {
 	const permanent = fx.TimingMode === FX_DURATION.INSTANT_PERMANENT;
@@ -1544,7 +1544,7 @@ function fxToHit(_o, target, fx) {
 			else target.ToHit.SetFxBonus(fx.Parameter1 - target.ToHit.GetBase(), MOD_TYPE.ADDITIVE);
 			break;
 		case MOD_TYPE.PERCENT: {
-			// FXOpcodes.cpp:2570 — int * ieDword promotes to unsigned: product wraps mod 2^32 before /100
+			// FXOpcodes.cpp:2582 — int * ieDword promotes to unsigned: product wraps mod 2^32 before /100
 			const percentage = Math.trunc(((target.ToHit.GetBase() * fx.Parameter1) >>> 0) / 100);
 			if (permanent) target.ToHit.SetBase(percentage);
 			else target.ToHit.SetFxBonus(percentage - target.ToHit.GetBase(), MOD_TYPE.ADDITIVE);
@@ -1554,7 +1554,7 @@ function fxToHit(_o, target, fx) {
 	return FX_RESULT.PERMANENT;
 }
 
-// fx_movement_modifier (op 0x7e "MovementRateModifier", FXOpcodes.cpp:4088) —
+// fx_movement_modifier (op 0x7e "MovementRateModifier", FXOpcodes.cpp:4103) —
 // free action/aegis veto, cutscene no-op, bg1 rate fixups, EE stacking mode 5.
 function fxMovementRate(_o, target, fx, ctx) {
 	if (target.hasSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.NOT_APPLIED;
@@ -1576,7 +1576,7 @@ function fxMovementRate(_o, target, fx, ctx) {
 	const value = target.getStat(IE.IE_MOVEMENTRATE);
 	// EE mode 5: multiplicative stacking percentage (not base, so it stacks)
 	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS) && fx.Parameter2 === 5) {
-		// FXOpcodes.cpp:4119 — Parameter1 * stat is an ieDword product (wraps
+		// FXOpcodes.cpp:4134 — Parameter1 * stat is an ieDword product (wraps
 		// mod 2^32) before the /100.
 		target.newStat(
 			IE.IE_MOVEMENTRATE,
@@ -1590,32 +1590,32 @@ function fxMovementRate(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_castingspeed_modifier (op 0xbd "CastingSpeedModifier", FXOpcodes.cpp:5557).
+// fx_castingspeed_modifier (op 0xbd "CastingSpeedModifier", FXOpcodes.cpp:5584).
 function fxCastingSpeed(_o, target, fx) {
 	STAT_MOD(target, IE.IE_MENTALSPEED, fx);
 	// BGEE2 param2==2 (cap casting time) is handled in the user
 	return FX_RESULT.APPLIED;
 }
 
-// fx_minimum_hp_modifier (op 0xd0, FXOpcodes.cpp:5957).
+// fx_minimum_hp_modifier (op 0xd0, FXOpcodes.cpp:5984).
 function fxMinimumHP(_o, target, fx) {
 	STAT_MOD(target, IE.IE_MINHITPOINTS, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_traps_modifier (op 0x115, FXOpcodes.cpp:7563).
+// fx_set_traps_modifier (op 0x115, FXOpcodes.cpp:7598).
 function fxSetTraps(_o, target, fx) {
 	STAT_MOD(target, IE.IE_SETTRAPS, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_to_hit_bonus_modifier (op 0x116 "ToHitBonusModifier", FXOpcodes.cpp:7570).
+// fx_to_hit_bonus_modifier (op 0x116 "ToHitBonusModifier", FXOpcodes.cpp:7605).
 function fxToHitBonus(_o, target, fx) {
 	STAT_MOD(target, IE.IE_HITBONUS, fx);
-	return FX_RESULT.PERMANENT; // FXOpcodes.cpp:7574 — INSTANT_PERMANENT expires after one apply
+	return FX_RESULT.PERMANENT; // FXOpcodes.cpp:7609 — INSTANT_PERMANENT expires after one apply
 }
 
-// fx_remove_curse (op 0x1a, FXOpcodes.cpp:2029) — unequip + drop cursed items
+// fx_remove_curse (op 0x1a, FXOpcodes.cpp:2041) — unequip + drop cursed items
 // (or just the PST jumble-curse effect when Parameter2 == 1).
 function fxRemoveCurse(_o, target, fx, ctx) {
 	if (fx.Parameter2 === 1) {
@@ -1645,7 +1645,7 @@ function fxRemoveCurse(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// Resurrect helper (FXOpcodes.cpp:941–953) — move to the caster's area if needed,
+// Resurrect helper (FXOpcodes.cpp:948–960) — move to the caster's area if needed,
 // then revive. Shared by raise-dead / mass-raise-dead / resurrection.
 function resurrectCore(owner, target, fx, ctx) {
 	const caster = (ctx.getCasterObject ? ctx.getCasterObject(fx) : null) ?? owner;
@@ -1657,7 +1657,7 @@ function resurrectCore(owner, target, fx, ctx) {
 	target.resurrect(fx.Pos);
 }
 
-// fx_mass_raise_dead (op 0x130, FXOpcodes.cpp:7868) — revive the whole party.
+// fx_mass_raise_dead (op 0x130, FXOpcodes.cpp:7903) — revive the whole party.
 function fxMassRaiseDead(owner, _target, fx, ctx) {
 	const game = ctx.game ?? owner?.services?.game;
 	let i = game?.getPartySize(false) ?? 0;
@@ -1668,14 +1668,14 @@ function fxMassRaiseDead(owner, _target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cure_dead_state (op 0x20 "Cure:Death", FXOpcodes.cpp:2128) — raise dead /
+// fx_cure_dead_state (op 0x20 "Cure:Death", FXOpcodes.cpp:2140) — raise dead /
 // resurrection; only when the target is dead (else variables get wrong).
 function fxCureDead(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) resurrectCore(owner, target, fx, ctx);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_death (op 0x0d "Death"/Death2/Death3, FXOpcodes.cpp:1418) — the death magic
+// fx_death (op 0x0d "Death"/Death2/Death3, FXOpcodes.cpp:1425) — the death magic
 // damage-type switch, eye-of-the-spirit / death-ward guards, then Damage + Die.
 function fxDeath(_o, target, fx, ctx) {
 	if (target.extstateGet(IE.EXTSTATE_EYE_SPIRIT)) {
@@ -1740,12 +1740,12 @@ function fxDeath(_o, target, fx, ctx) {
 	const killer = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
 	target.damage(0, damagetype, killer);
 	target.die(killer, giveXP); // death has a damage type too
-	// FXOpcodes.cpp:1507–1509: DeathWindowPlot only once the party is down
+	// FXOpcodes.cpp:1514–1516: DeathWindowPlot only once the party is down
 	if (ctx.game?.everyoneDead?.()) ctx.onEveryoneDead?.();
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_power_word_kill (op 0xd1, FXOpcodes.cpp:5966) — kill if a stat is below a
+// fx_power_word_kill (op 0xd1, FXOpcodes.cpp:5993) — kill if a stat is below a
 // limit (default 60 HP); eye-of-the-spirit aborts.
 function fxPowerWordKill(owner, target, fx, ctx) {
 	let limit = 60;
@@ -1762,7 +1762,7 @@ function fxPowerWordKill(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_kill_creature_type (op 0x37, FXOpcodes.cpp:2583) — IDS match converts this
+// fx_kill_creature_type (op 0x37, FXOpcodes.cpp:2595) — IDS match converts this
 // effect into a normal Death (Parameter2 4).
 function fxKillCreatureType(_o, target, fx, ctx) {
 	if (matchIds(target, fx.Parameter2, fx.Parameter1, ctx)) {
@@ -1775,20 +1775,20 @@ function fxKillCreatureType(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_power_word_sleep (op 0xd9, FXOpcodes.cpp:6241) — sleep if a stat is below a
+// fx_power_word_sleep (op 0xd9, FXOpcodes.cpp:6272) — sleep if a stat is below a
 // limit (default 20), translated into a State:Sleep effect.
 function fxPowerWordSleep(owner, target, fx, ctx) {
 	let limit = 20;
 	if (fx.Parameter1) limit = fx.Parameter1;
 	const stat = target.getStat(fx.Parameter2 & 0xffff);
-	let x = fx.Parameter2 >>> 16; // rounds — ieDword >> 16 is logical (FXOpcodes.cpp:6251, TIM25-F2)
+	let x = fx.Parameter2 >>> 16; // rounds — ieDword >> 16 is logical (FXOpcodes.cpp:6282, TIM25-F2)
 	if (!x) x = 5;
 	if (stat > limit) return FX_RESULT.NOT_APPLIED;
 	const gameTime = coreGameTime(ctx);
 	const roundSize = ctx.time?.round_size ?? 0;
 	fx.Duration = gameTime + x * roundSize;
 	fx.TimingMode = FX_DURATION.ABSOLUTE;
-	// FXOpcodes.cpp:6261 resolves fx_set_sleep_state_ref = "State:Helpless" (:794), NOT
+	// FXOpcodes.cpp:6292 resolves fx_set_sleep_state_ref = "State:Helpless" (:794), NOT
 	// "State:Sleep". Both `State:Helpless` and `State:Sleep` are bound in the bg2 and bg2ee
 	// effect tables (`effects.ids:41`, both to 0x27), so the resolve succeeds either way;
 	// the name is what matters, not a fallback (TIM25-F5, r2115).
@@ -1797,12 +1797,12 @@ function fxPowerWordSleep(owner, target, fx, ctx) {
 	return fxSetUnconscious(owner, target, fx, ctx);
 }
 
-// fx_alignment_invert (op 0x38, FXOpcodes.cpp:2601) — switch good/evil and/or
+// fx_alignment_invert (op 0x38, FXOpcodes.cpp:2613) — switch good/evil and/or
 // lawful/chaotic via the compressed alignment lookup tables.
 const AL_SWITCH_BOTH = [0, 0x33, 0x32, 0x31, 0, 0x23, 0x22, 0x21, 0, 0x13, 0x12, 0x11];
 const AL_SWITCH_LAW = [0, 0x31, 0x32, 0x33, 0, 0x21, 0x22, 0x23, 0, 0x11, 0x12, 0x13];
 const AL_SWITCH_GOOD = [0, 0x13, 0x12, 0x11, 0, 0x23, 0x22, 0x21, 0, 0x33, 0x32, 0x31];
-/** fxAlignmentInvert (FXOpcodes.cpp:2606–2634). */
+/** fxAlignmentInvert (FXOpcodes.cpp:2618–2646). */
 function fxAlignmentInvert(_o, target, fx) {
 	let newalign = target.getStat(IE.IE_ALIGNMENT);
 	if (!newalign) return FX_RESULT.APPLIED; // unset, do nothing
@@ -1823,20 +1823,20 @@ function fxAlignmentInvert(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_alignment_change (op 0x39, FXOpcodes.cpp:2636).
-/** fxAlignmentChange (FXOpcodes.cpp:2637–2642). */
+// fx_alignment_change (op 0x39, FXOpcodes.cpp:2648).
+/** fxAlignmentChange (FXOpcodes.cpp:2649–2654). */
 function fxAlignmentChange(_o, target, fx) {
 	STAT_SET(target, IE.IE_ALIGNMENT, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_power_word_stun (op 0xd2, FXOpcodes.cpp:5992) — stun if a stat is below a
+// fx_power_word_stun (op 0xd2, FXOpcodes.cpp:6019) — stun if a stat is below a
 // limit (default 90), duration scaled by the stat, translated to State:Stun.
 function fxPowerWordStun(owner, target, fx, ctx) {
 	let limit = 90;
 	if (fx.Parameter1) limit = fx.Parameter1;
 	let stat = target.getStat(fx.Parameter2 & 0xffff);
-	const x = fx.Parameter2 >>> 16; // dice sides — logical, not sign-extending (FXOpcodes.cpp:6003, TIM25-F1)
+	const x = fx.Parameter2 >>> 16; // dice sides — logical, not sign-extending (FXOpcodes.cpp:6030, TIM25-F1)
 	if (stat > limit) return FX_RESULT.NOT_APPLIED;
 	// delay is 1dx/2dx/3dx depending on the current stat
 	stat = Math.trunc((stat * 3 + limit - 1) / limit);
@@ -1847,7 +1847,7 @@ function fxPowerWordStun(owner, target, fx, ctx) {
 	return fxSetStun(owner, target, fx, ctx);
 }
 
-// fx_set_charmed_state (op 0x05 "State:Charmed"/ControlCreature, FXOpcodes.cpp:1141)
+// fx_set_charmed_state (op 0x05 "State:Charmed"/ControlCreature, FXOpcodes.cpp:1148)
 // — the charm/dire-charm/domination/thrall EA modes with the caster-enemy and
 // player-charmed latches stored in DiceThrown/DiceSides.
 function fxSetCharmed(owner, target, fx, ctx) {
@@ -1882,7 +1882,7 @@ function fxSetCharmed(owner, target, fx, ctx) {
 		playercharmed = !!fx.DiceSides;
 	}
 
-	// FXOpcodes.cpp:1196–1250 — the display sits **above** each `case 100N` label ("intentional
+	// FXOpcodes.cpp:1203–1257 — the display sits **above** each `case 100N` label ("intentional
 	// fallthrough"), so Parameter2 = 1000…1005 prints nothing at all; IESDP op005 lists the six
 	// as "no Feedback". The port had merged `case N` with `case 100N`, so every 100N charm also
 	// printed Charmed/DireCharmed/Controlled (C-F1, r2110).
@@ -1942,7 +1942,7 @@ function fxSetCharmed(owner, target, fx, ctx) {
 	return FX_RESULT.PERMANENT; // don't stick if permanent
 }
 
-// fx_imprisonment (op 0xd3, FXOpcodes.cpp:6020) — avatar removal + portrait icon;
+// fx_imprisonment (op 0xd3, FXOpcodes.cpp:6047) — avatar removal + portrait icon;
 // odd special-casing for (fake) familiars via IsVariable.
 function fxImprisonment(_o, target, fx, ctx) {
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
@@ -1975,7 +1975,7 @@ function fxImprisonment(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_freedom (op 0xd4 "Cure:Imprisonment", FXOpcodes.cpp:6051) — free from
+// fx_freedom (op 0xd4 "Cure:Imprisonment", FXOpcodes.cpp:6078) — free from
 // imprisonment and maze.
 function fxFreedom(_o, target, _fx, ctx) {
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Imprisonment"));
@@ -1983,9 +1983,9 @@ function fxFreedom(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_maze (op 0xd5, FXOpcodes.cpp:6059) — combat-only version (Parameter2) or
+// fx_maze (op 0xd5, FXOpcodes.cpp:6086) — combat-only version (Parameter2) or
 // the INT-based lucky-roll duration; avatar removal + MAZE icon + stop.
-/** fxMaze (FXOpcodes.cpp:6060–6089). */
+/** fxMaze (FXOpcodes.cpp:6087–6116). */
 function fxMaze(_o, target, fx, ctx) {
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
 	if (fx.Parameter2) {
@@ -2008,40 +2008,40 @@ function fxMaze(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_avatar_removal_modifier (op 0x13b, FXOpcodes.cpp:8031).
+// fx_avatar_removal_modifier (op 0x13b, FXOpcodes.cpp:8066).
 function fxAvatarRemoval(_o, target, fx) {
 	STAT_SET(target, IE.IE_AVATARREMOVAL, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_cure_intoxication (op 0xa4, FXOpcodes.cpp:5147).
+// fx_cure_intoxication (op 0xa4, FXOpcodes.cpp:5174).
 function fxCureIntoxication(_o, target, _fx, ctx) {
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("IntoxicationModifier"));
 	BASE_SET(target, IE.IE_INTOXICATION, 0);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cure_sanctuary_state (op 0xa0, FXOpcodes.cpp:5105).
+// fx_cure_sanctuary_state (op 0xa0, FXOpcodes.cpp:5132).
 function fxCureSanctuary(_o, target, _fx, ctx) {
 	STAT_SET(target, IE.IE_SANCTUARY, 0);
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("Overlay:Sanctuary"));
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_unpause_caster (op 0xa3 "Cure:CasterHold", FXOpcodes.cpp:7384).
+// fx_unpause_caster (op 0xa3 "Cure:CasterHold", FXOpcodes.cpp:7418).
 function fxCureCasterHold(_o, target, _fx, ctx) {
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("PauseTarget"));
 	target.setWait(0); // unsure, but makes sense
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_damageluck_modifier (op 0xfa, FXOpcodes.cpp:7033).
+// fx_damageluck_modifier (op 0xfa, FXOpcodes.cpp:7067).
 function fxDamageLuck(_o, target, fx) {
 	STAT_MOD(target, IE.IE_DAMAGELUCK, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_cure_petrified_state (op 0x2b, FXOpcodes.cpp:2322) — cure petrification;
+// fx_cure_petrified_state (op 0x2b, FXOpcodes.cpp:2334) — cure petrification;
 // iwd2 auto-joins exportable non-party actors back (no dialog available).
 function fxCurePetrification(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_PETRIFIED);
@@ -2063,7 +2063,7 @@ function fxCurePetrification(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_set_aid_state (op 0x81 "AidNonCumulative", FXOpcodes.cpp:4212) — temporary
+// fx_set_aid_state (op 0x81 "AidNonCumulative", FXOpcodes.cpp:4227) — temporary
 // HP + saves + to-hit/damage; non-cumulative.
 function fxSetAid(_o, target, fx, ctx) {
 	if (!fx.Parameter2) fx.Parameter2 = ctx.roll(fx.Parameter1, 8, 0);
@@ -2084,7 +2084,7 @@ function fxSetAid(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_bless_state (op 0x82 "BlessNonCumulative", FXOpcodes.cpp:4244) —
+// fx_set_bless_state (op 0x82 "BlessNonCumulative", FXOpcodes.cpp:4259) —
 // to-hit/damage/morale; non-cumulative, removes Bane on first apply.
 function fxSetBless(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_BLESS)) return FX_RESULT.NOT_APPLIED; // bless is non cumulative
@@ -2101,7 +2101,7 @@ function fxSetBless(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_chant_state (op 0x83 "ChantNonCumulative", FXOpcodes.cpp:4268).
+// fx_set_chant_state (op 0x83 "ChantNonCumulative", FXOpcodes.cpp:4283).
 function fxSetChant(_o, target, fx) {
 	if (target.stateGet(IE.STATE_CHANT)) return FX_RESULT.NOT_APPLIED; // chant is non cumulative
 	target.stateSet(IE.STATE_CHANT);
@@ -2110,7 +2110,7 @@ function fxSetChant(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_holy_state (op 0x84 "HolyNonCumulative", FXOpcodes.cpp:4281) — holy
+// fx_set_holy_state (op 0x84 "HolyNonCumulative", FXOpcodes.cpp:4296) — holy
 // power: STR/CON/DEX; non-cumulative.
 function fxSetHoly(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_HOLY)) return FX_RESULT.NOT_APPLIED; // holy power is non cumulative
@@ -2127,7 +2127,7 @@ function fxSetHoly(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_luck_cumulative (op 0x85 "LuckCumulative", FXOpcodes.cpp:4316).
+// fx_luck_cumulative (op 0x85 "LuckCumulative", FXOpcodes.cpp:4331).
 function fxLuckCumulative(_o, target, fx) {
 	target.setSpellState(OpcodeParams.SS_LUCK);
 	STAT_ADD(target, IE.IE_LUCK, fx.Parameter1);
@@ -2135,35 +2135,35 @@ function fxLuckCumulative(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_experience_modifier (op 0x68, FXOpcodes.cpp:3594).
+// fx_experience_modifier (op 0x68, FXOpcodes.cpp:3609).
 function fxExperience(_o, target, fx) {
 	BASE_MOD(target, IE.IE_XP, fx);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_explore_modifier (op 0x10c in effects.ids — 0x126 is ExistanceDelayModifier; FXOpcodes.cpp:320, :7338; FOG21-F3, r2111).
+// fx_explore_modifier (op 0x10c in effects.ids — 0x126 is ExistanceDelayModifier; FXOpcodes.cpp:320, :7372; FOG21-F3, r2111).
 function fxExplore(_o, target, fx) {
 	if (fx.Parameter2) STAT_SET(target, IE.IE_EXPLORE, fx.Parameter1);
 	else STAT_SET(target, IE.IE_EXPLORE, 1);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_auracleansing_modifier (op 0xbc, FXOpcodes.cpp:5549).
+// fx_auracleansing_modifier (op 0xbc, FXOpcodes.cpp:5576).
 function fxAuraCleansing(_o, target, fx) {
 	STAT_SET(target, IE.IE_AURACLEANSING, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_morale_break_modifier (op 0x6a, FXOpcodes.cpp:3633) — permanent morale
+// fx_morale_break_modifier (op 0x6a, FXOpcodes.cpp:3648) — permanent morale
 // break doesn't stick.
-/** fxMoraleBreak (FXOpcodes.cpp:3635–3643). */
+/** fxMoraleBreak (FXOpcodes.cpp:3650–3658). */
 function fxMoraleBreak(_o, target, fx) {
 	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) BASE_MOD(target, IE.IE_MORALEBREAK, fx);
 	else STAT_MOD(target, IE.IE_MORALEBREAK, fx);
 	return FX_RESULT.PERMANENT;
 }
 
-// fx_gold_modifier (op 0x69, FXOpcodes.cpp:3603) — non-party gold stat; party
+// fx_gold_modifier (op 0x69, FXOpcodes.cpp:3618) — non-party gold stat; party
 // gold lives on the game object.
 function fxGold(_o, target, fx, ctx) {
 	if (!target.InParty) {
@@ -2178,7 +2178,7 @@ function fxGold(_o, target, fx, ctx) {
 	let gold;
 	switch (fx.Parameter2) {
 		case MOD_TYPE.ADDITIVE:
-			// FXOpcodes.cpp:3617 — `gold = fx->Parameter1;` into an `int gold`, so a
+			// FXOpcodes.cpp:3632 — `gold = fx->Parameter1;` into an `int gold`, so a
 			// negative parameter stays negative on the classic-bg1 path too.
 			gold = ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE) ? -(fx.Parameter1 | 0) : fx.Parameter1 | 0;
 			break;
@@ -2196,7 +2196,7 @@ function fxGold(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_reputation_modifier (op 0x6c, FXOpcodes.cpp:3657) — individual reputation,
+// fx_reputation_modifier (op 0x6c, FXOpcodes.cpp:3672) — individual reputation,
 // or the EE party-reputation modes (Parameter2 >= 3, lower limit 100).
 function fxReputation(_o, target, fx, ctx) {
 	if (fx.Parameter2 < 3) {
@@ -2215,105 +2215,105 @@ function fxReputation(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_melee_to_hit_modifier (op 0x11c, FXOpcodes.cpp:7648).
+// fx_melee_to_hit_modifier (op 0x11c, FXOpcodes.cpp:7683).
 function fxMeleeHit(_o, target, fx) {
 	STAT_MOD(target, IE.IE_MELEETOHIT, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_melee_damage_modifier (op 0x11d, FXOpcodes.cpp:7656).
+// fx_melee_damage_modifier (op 0x11d, FXOpcodes.cpp:7691).
 function fxMeleeDamage(_o, target, fx) {
 	STAT_MOD(target, IE.IE_MELEEDAMAGE, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_strength_bonus_modifier (op 0x60, FXOpcodes.cpp:3467) — exceptional strength.
+// fx_strength_bonus_modifier (op 0x60, FXOpcodes.cpp:3479) — exceptional strength.
 function fxStrengthBonus(_o, target, fx) {
 	if (fx.TimingMode === FX_DURATION.INSTANT_PERMANENT) BASE_MOD(target, IE.IE_STREXTRA, fx);
 	else STAT_MOD(target, IE.IE_STREXTRA, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_checkforberserk_modifier (op 0xf5, FXOpcodes.cpp:7002).
+// fx_checkforberserk_modifier (op 0xf5, FXOpcodes.cpp:7036).
 function fxCheckForBerserk(_o, target, fx) {
 	STAT_SET(target, IE.IE_CHECKFORBERSERK, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_berserkstage1_modifier (op 0xf6, FXOpcodes.cpp:7008).
-/** fxBerserkStage1 (FXOpcodes.cpp:7009–7014). */
+// fx_berserkstage1_modifier (op 0xf6, FXOpcodes.cpp:7042).
+/** fxBerserkStage1 (FXOpcodes.cpp:7043–7048). */
 function fxBerserkStage1(_o, target, fx) {
 	STAT_SET(target, IE.IE_BERSERKSTAGE1, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_berserkstage2_modifier (op 0xf7, FXOpcodes.cpp:7014) — also sets the berserk state.
-/** fxBerserkStage2 (FXOpcodes.cpp:7016–7022). */
+// fx_berserkstage2_modifier (op 0xf7, FXOpcodes.cpp:7048) — also sets the berserk state.
+/** fxBerserkStage2 (FXOpcodes.cpp:7050–7056). */
 function fxBerserkStage2(_o, target, fx) {
 	STAT_SET(target, IE.IE_BERSERKSTAGE2, fx.Parameter2);
 	target.stateSet(IE.STATE_BERSERK);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_dontjump_modifier (op 0xb8, FXOpcodes.cpp:5483).
+// fx_dontjump_modifier (op 0xb8, FXOpcodes.cpp:5510).
 function fxDontJump(_o, target, fx) {
 	STAT_SET(target, IE.IE_DONOTJUMP, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_offscreenai_modifier (op 0x125, FXOpcodes.cpp:7733) — also activates.
+// fx_offscreenai_modifier (op 0x125, FXOpcodes.cpp:7768) — also activates.
 function fxOffscreenAI(_o, target, fx) {
 	STAT_SET(target, IE.IE_ENABLEOFFSCREENAI, fx.Parameter2);
 	target.activate();
 	return FX_RESULT.APPLIED;
 }
 
-// fx_existence_delay_modifier (op 0x126, FXOpcodes.cpp:7740).
-/** fxExistenceDelay (FXOpcodes.cpp:7741–7745). */
+// fx_existence_delay_modifier (op 0x126, FXOpcodes.cpp:7775).
+/** fxExistenceDelay (FXOpcodes.cpp:7776–7780). */
 function fxExistenceDelay(_o, target, fx) {
 	STAT_SET(target, IE.IE_EXISTANCEDELAY, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_npc_bump (op 0x12c, FXOpcodes.cpp:7832) — unknown effect, known stat position.
+// fx_npc_bump (op 0x12c, FXOpcodes.cpp:7867) — unknown effect, known stat position.
 function fxNPCBump(_o, target, fx) {
 	STAT_MOD(target, IE.IE_NPCBUMP, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_generic_effect (FXOpcodes.cpp:5962) — handled in the most appropriate place
+// fx_generic_effect (FXOpcodes.cpp:5989) — handled in the most appropriate place
 // elsewhere in the engine; the effect just sticks.
 function fxGenericEffect() {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_level_modifier (op 0x61, FXOpcodes.cpp:3457).
+// fx_level_modifier (op 0x61, FXOpcodes.cpp:3469).
 function fxLevel(_o, target, fx) {
 	STAT_MOD(target, IE.IE_LEVEL, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_force_surge_modifier (op 0x118, FXOpcodes.cpp:7587) — absolute set.
+// fx_force_surge_modifier (op 0x118, FXOpcodes.cpp:7622) — absolute set.
 function fxForceSurge(_o, target, fx) {
-	// FXOpcodes.cpp:7590 + EffectQueue.h:102 — STAT_MOD_VAR(IE_FORCESURGE, MOD_ABSOLUTE):
+	// FXOpcodes.cpp:7625 + EffectQueue.h:102 — STAT_MOD_VAR(IE_FORCESURGE, MOD_ABSOLUTE):
 	// value is the MOD_ABSOLUTE constant (1), the mode is Parameter2.
 	target.newStat(IE.IE_FORCESURGE, MOD_TYPE.ABSOLUTE, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_wild_surge_modifier (op 0x119, FXOpcodes.cpp:7595).
+// fx_wild_surge_modifier (op 0x119, FXOpcodes.cpp:7630).
 function fxWildSurge(_o, target, fx) {
 	STAT_MOD(target, IE.IE_SURGEMOD, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_turnlevel_modifier (op 0x121, FXOpcodes.cpp:8207).
+// fx_turnlevel_modifier (op 0x121, FXOpcodes.cpp:8242).
 function fxTurnLevel(_o, target, fx) {
 	STAT_MOD(target, IE.IE_TURNUNDEADLEVEL, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_concealment (op 0x123, FXOpcodes.cpp:8069) — melee (low byte) or
+// fx_set_concealment (op 0x123, FXOpcodes.cpp:8104) — melee (low byte) or
 // ranged (high byte) concealment on IE_ETHEREALNESS.
 function fxSetConcealment(_o, target, fx) {
 	const concealment = fx.Parameter1 & 0x64;
@@ -2322,7 +2322,7 @@ function fxSetConcealment(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_miscast_magic_modifier (op 0x3c, FXOpcodes.cpp:2695) — spell failure /
+// fx_miscast_magic_modifier (op 0x3c, FXOpcodes.cpp:2707) — spell failure /
 // dead magic by caster type, with the gemrb set-value extensions (6/7/8).
 function fxMiscastMagic(_o, target, fx) {
 	switch (fx.Parameter2) {
@@ -2362,7 +2362,7 @@ function fxMiscastMagic(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bonus_wizard_spells (op 0x2a "WizardSpellSlotsModifier", FXOpcodes.cpp:2291)
+// fx_bonus_wizard_spells (op 0x2a "WizardSpellSlotsModifier", FXOpcodes.cpp:2303)
 // — Parameter2 0 doubles slots up to Parameter1; 0x200 doubles at Parameter1
 // (HoW); else a level bitfield adds Parameter1 slots per set level.
 function fxBonusWizardSpells(_o, target, fx) {
@@ -2374,7 +2374,7 @@ function fxBonusWizardSpells(_o, target, fx) {
 		return FX_RESULT.APPLIED;
 	}
 	if (fx.Parameter2 === 0x200) {
-		// FXOpcodes.cpp:2305–2309 — unsigned j = P1-1 wraps at P1=0 and skips.
+		// FXOpcodes.cpp:2317–2321 — unsigned j = P1-1 wraps at P1=0 and skips.
 		const j = (fx.Parameter1 - 1) >>> 0;
 		if (j < MAX_SPELL_LEVEL) book.setMemorizableSpellsCount(0, IE_SPELL_TYPE_WIZARD, j, true);
 	}
@@ -2387,7 +2387,7 @@ function fxBonusWizardSpells(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_bonus_priest_spells (op 0x40 "PriestSpellSlotsModifier", FXOpcodes.cpp:2755)
+// fx_bonus_priest_spells (op 0x40 "PriestSpellSlotsModifier", FXOpcodes.cpp:2767)
 // — as wizard, but the HoW 0x200 branch adds Parameter1 (not doubles) and returns.
 function fxBonusPriestSpells(_o, target, fx) {
 	const book = target.spellbook ?? target.services.spellbook;
@@ -2398,7 +2398,7 @@ function fxBonusPriestSpells(_o, target, fx) {
 		return FX_RESULT.APPLIED;
 	}
 	if (fx.Parameter2 === 0x200) {
-		// FXOpcodes.cpp:2755+ — the 0x200 branch has no bounds check upstream
+		// FXOpcodes.cpp:2767+ — the 0x200 branch has no bounds check upstream
 		// either, but P1=0 wraps to 0xffffffff as unsigned and would index -1.
 		const j = (fx.Parameter1 - 1) >>> 0;
 		book.setMemorizableSpellsCount(fx.Parameter1, IE_SPELL_TYPE_PRIEST, j, true);
@@ -2413,10 +2413,10 @@ function fxBonusPriestSpells(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_scripting_state (op 0x11a, FXOpcodes.cpp:7603) — only positive indices <= 100.
+// fx_scripting_state (op 0x11a, FXOpcodes.cpp:7638) — only positive indices <= 100.
 function fxScriptingState(_o, target, fx) {
 	if (fx.Parameter2 > 100) return FX_RESULT.NOT_APPLIED;
-	// Port addition (rule 12): FXOpcodes.cpp:7613 writes IE_SCRIPTINGSTATE1 + Parameter2
+	// Port addition (rule 12): FXOpcodes.cpp:7648 writes IE_SCRIPTINGSTATE1 + Parameter2
 	// straight into Modified[], so Parameter2 100 addresses index 256 — one past the
 	// MAX_STATS-sized array (Actor.h:41). Upstream writes out of bounds there; the port's
 	// SetStat guard drops it, which would otherwise be silent. Still FX_APPLIED, because
@@ -2426,7 +2426,7 @@ function fxScriptingState(_o, target, fx) {
 		log(
 			LogLevel.WARNING,
 			"FXOpcodes",
-			"ScriptingState: index {} (IE_SCRIPTINGSTATE1 + {}) is past MAX_STATS {}; write dropped (FXOpcodes.cpp:7613 writes out of bounds)",
+			"ScriptingState: index {} (IE_SCRIPTINGSTATE1 + {}) is past MAX_STATS {}; write dropped (FXOpcodes.cpp:7648 writes out of bounds)",
 			stat,
 			fx.Parameter2,
 			MAX_STATS,
@@ -2437,13 +2437,13 @@ function fxScriptingState(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_ignore_dialogpause_modifier (op 0xc2, FXOpcodes.cpp:5726).
+// fx_ignore_dialogpause_modifier (op 0xc2, FXOpcodes.cpp:5753).
 function fxIgnoreDialogPause(_o, target, fx) {
 	STAT_SET(target, IE.IE_IGNOREDIALOGPAUSE, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_identify (op 0x95, FXOpcodes.cpp:4822) — party members start the identify screen.
+// fx_identify (op 0x95, FXOpcodes.cpp:4849) — party members start the identify screen.
 function fxIdentify(_o, target, _fx, ctx) {
 	if (target.InParty) {
 		BASE_SET(target, IE.IE_IDENTIFYMODE, 1);
@@ -2452,14 +2452,14 @@ function fxIdentify(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_title_modifier (op 0x120, FXOpcodes.cpp:7697).
+// fx_title_modifier (op 0x120, FXOpcodes.cpp:7732).
 function fxTitle(_o, target, fx) {
 	if (fx.Parameter2) STAT_SET(target, IE.IE_TITLE2, fx.Parameter1);
 	else STAT_SET(target, IE.IE_TITLE1, fx.Parameter1);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_blur_state (op 0x41, FXOpcodes.cpp:2808) — death stops it; PST
+// fx_set_blur_state (op 0x41, FXOpcodes.cpp:2820) — death stops it; PST
 // non-stacking removes the old spell for renewed duration.
 function fxSetBlur(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
@@ -2468,8 +2468,8 @@ function fxSetBlur(_o, target, fx, ctx) {
 		target.stateGet(IE.STATE_BLUR) &&
 		fx.SourceType === 2
 	) {
-		// FXOpcodes.cpp:2818–2822 — again RemoveAllEffects(ResRef), the source overload
-		// (EffectQueue.cpp:1421), not the opcode one.
+		// FXOpcodes.cpp:2830–2834 — again RemoveAllEffects(ResRef), the source overload
+		// (EffectQueue.cpp:1424), not the opcode one.
 		const tmp = fx.SourceRef;
 		fx.SourceRef = "";
 		target.fxqueue.removeAllEffectsBySource(tmp);
@@ -2481,13 +2481,13 @@ function fxSetBlur(_o, target, fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
-// fx_set_stat (op 0x124 "Stat:SetStat", FXOpcodes.cpp:8128) — generic stat set
+// fx_set_stat (op 0x124 "Stat:SetStat", FXOpcodes.cpp:8163) — generic stat set
 // with the EE stat translation (400 → encumbrance, 387+ → damage bonus type).
 const DAMAGE_MOD_MAP = [4, 2, 9, 3, 1, 8, 6, 5, 10, 7, 11, 12, 13];
-/** fxSetStat (FXOpcodes.cpp:8128–8155). */
+/** fxSetStat (FXOpcodes.cpp:8163–8190). */
 function fxSetStat(owner, target, fx, ctx) {
 	let stat = fx.Parameter2 & 0x0000ffff;
-	const type = fx.Parameter2 >>> 16; // ieDword >> 16 logical, then narrowed to ieWord (FXOpcodes.cpp:8134, TIM25-F3)
+	const type = fx.Parameter2 >>> 16; // ieDword >> 16 logical, then narrowed to ieWord (FXOpcodes.cpp:8169, TIM25-F3)
 	if ((stat > 255 && stat < 387) || stat > 400) return FX_RESULT.NOT_APPLIED;
 	if (stat === 400) {
 		stat = IE.IE_ENCUMBRANCE;
@@ -2501,7 +2501,7 @@ function fxSetStat(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// FXOpcodes.cpp:860–874 — the plugin's own gradients (distinct from Actor.cpp's petrify
+// FXOpcodes.cpp:860–881 — the plugin's own gradients (distinct from Actor.cpp's petrify
 // STONE_GRADIENT 93) and SetGradient. r1708: the handlers passed the strings
 // "fullstone"/"fullwhite" to setLockedPalette, and stoneskin skipped SetGradient's
 // IE_COLORS writes, so neither the stat colours nor the locked palette ever changed.
@@ -2510,7 +2510,7 @@ const FX_ICE_GRADIENT = 71;
 const fxFullstone = Object.freeze(new Array(7).fill(FX_STONE_GRADIENT));
 const fxFullwhite = Object.freeze(new Array(7).fill(FX_ICE_GRADIENT));
 
-/** SetGradient (FXOpcodes.cpp:864–874): replicate each gradient into all four colour
+/** SetGradient (FXOpcodes.cpp:867–881): replicate each gradient into all four colour
  * bytes of IE_COLORS+i, then lock the animation palette to the gradients. */
 function setGradient(target, gradients) {
 	for (let i = 0; i < 7; i++) {
@@ -2522,18 +2522,18 @@ function setGradient(target, gradients) {
 	target.setLockedPalette(gradients);
 }
 
-// fx_set_sanctuary_state (op 0x99, FXOpcodes.cpp:4991) — the sanctuary overlay;
+// fx_set_sanctuary_state (op 0x99, FXOpcodes.cpp:5018) — the sanctuary overlay;
 // the locked-palette presentation rides a seam.
 function fxSetSanctuary(_o, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_SANCTUARY)) return FX_RESULT.NOT_APPLIED;
 	if (!fx.Parameter2) fx.Parameter2 = 1;
 	STAT_SET(target, IE.IE_SANCTUARY, fx.Parameter2);
 	// bg2 gives more than iwd2, so the EE flag gates the locked palette
-	if (!ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.setLockedPalette(fxFullwhite); // :5007
+	if (!ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) target.setLockedPalette(fxFullwhite); // :5034
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_entangle_state (op 0x9a, FXOpcodes.cpp:5013).
+// fx_set_entangle_state (op 0x9a, FXOpcodes.cpp:5040).
 function fxSetEntangle(_o, target, fx) {
 	if (target.hasSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.NOT_APPLIED;
 	if (target.hasSpellState(OpcodeParams.SS_AEGIS)) return FX_RESULT.NOT_APPLIED;
@@ -2542,7 +2542,7 @@ function fxSetEntangle(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_minorglobe_state (op 0x9b, FXOpcodes.cpp:5027) — globe bit 0, resisted
+// fx_set_minorglobe_state (op 0x9b, FXOpcodes.cpp:5054) — globe bit 0, resisted
 // levels in bits 2+.
 function fxSetMinorGlobe(_o, target) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
@@ -2550,14 +2550,14 @@ function fxSetMinorGlobe(_o, target) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_shieldglobe_state (op 0x9c, FXOpcodes.cpp:5040).
+// fx_set_shieldglobe_state (op 0x9c, FXOpcodes.cpp:5067).
 function fxSetShieldGlobe(_o, target) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	STAT_SET_PCF(target, IE.IE_SHIELDGLOBE, 1);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_web_state (op 0x9d, FXOpcodes.cpp:5051) — web + held + helpless.
+// fx_set_web_state (op 0x9d, FXOpcodes.cpp:5078) — web + held + helpless.
 function fxSetWeb(_o, target) {
 	if (target.hasSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.NOT_APPLIED;
 	if (target.hasSpellState(OpcodeParams.SS_AEGIS)) return FX_RESULT.NOT_APPLIED;
@@ -2568,7 +2568,7 @@ function fxSetWeb(_o, target) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_grease_state (op 0x9e, FXOpcodes.cpp:5066) — movement rate is set by
+// fx_set_grease_state (op 0x9e, FXOpcodes.cpp:5093) — movement rate is set by
 // separate opcodes in all engines.
 function fxSetGrease(_o, target) {
 	if (target.hasSpellState(OpcodeParams.SS_FREEACTION)) return FX_RESULT.NOT_APPLIED;
@@ -2578,7 +2578,7 @@ function fxSetGrease(_o, target) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_mirror_image_modifier (op 0x9f, FXOpcodes.cpp:5079) — mirror images;
+// fx_mirror_image_modifier (op 0x9f, FXOpcodes.cpp:5106) — mirror images;
 // Parameter2 selects the reflection spell state.
 function fxMirrorImage(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
@@ -2592,7 +2592,7 @@ function fxMirrorImage(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_stoneskin_modifier (op 0xd7, FXOpcodes.cpp:6267) — stoneskin/ironskin;
+// fx_stoneskin_modifier (op 0xd7, FXOpcodes.cpp:6298) — stoneskin/ironskin;
 // the gradient presentation rides a seam.
 function fxStoneskin(_o, target, fx, ctx) {
 	if (!fx.Parameter1) {
@@ -2616,32 +2616,32 @@ function fxStoneskin(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// The color opcodes (FXOpcodes.cpp:1295–2513) — SetColorMod/SetColor are
+// The color opcodes (FXOpcodes.cpp:1302–2525) — SetColorMod/SetColor are
 // presentation seams; HackColorEffects is the off-hand gradient fixup.
 function fxSetColorGradient(_o, target, fx) {
 	target.fxqueue?.hackColorEffects?.(target, fx);
 	target.setColor?.(fx.Parameter2, fx.Parameter1);
 	return FX_RESULT.APPLIED;
 }
-/** fxSetColorRGB (FXOpcodes.cpp:1304–1312). */
+/** fxSetColorRGB (FXOpcodes.cpp:1311–1319). */
 function fxSetColorRGB(_o, target, fx) {
 	target.fxqueue?.hackColorEffects?.(target, fx);
 	target.setColorMod?.(fx.Parameter2 & 0xff, RGBModifier.ADD, -1, Color.fromBGRA(fx.Parameter1));
 	return FX_RESULT.APPLIED;
 }
-/** fxSetColorRGBGlobal (FXOpcodes.cpp:1314–1321). */
+/** fxSetColorRGBGlobal (FXOpcodes.cpp:1321–1328). */
 function fxSetColorRGBGlobal(_o, target, fx) {
 	target.setColorMod?.(0xff, RGBModifier.ADD, -1, Color.fromBGRA(fx.Parameter1));
 	return FX_RESULT.APPLIED;
 }
-/** fxSetColorPulseRGB (FXOpcodes.cpp:1324–1332). */
+/** fxSetColorPulseRGB (FXOpcodes.cpp:1331–1339). */
 function fxSetColorPulseRGB(_o, target, fx) {
 	target.fxqueue?.hackColorEffects?.(target, fx);
 	const speed = (fx.Parameter2 >> 16) & 0xff;
 	target.setColorMod?.(fx.Parameter2 & 0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1));
 	return FX_RESULT.APPLIED;
 }
-/** fxSetColorPulseRGBGlobal (FXOpcodes.cpp:1335–1341). */
+/** fxSetColorPulseRGBGlobal (FXOpcodes.cpp:1342–1348). */
 function fxSetColorPulseRGBGlobal(_o, target, fx) {
 	const speed = (fx.Parameter2 >> 16) & 0xff;
 	target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1));
@@ -2649,18 +2649,18 @@ function fxSetColorPulseRGBGlobal(_o, target, fx) {
 }
 function fxBriefRGB(_o, target, fx) {
 	const speed = (fx.Parameter2 >> 16) & 0xff;
-	// FXOpcodes.cpp:2496–2498 — Color::FromBGRA(Parameter1) (not a raw dword) and an
-	// explicit phase 0, which LOCKS GlobalColorMod (locked = !phase, Actor.cpp:8128).
+	// FXOpcodes.cpp:2508–2510 — Color::FromBGRA(Parameter1) (not a raw dword) and an
+	// explicit phase 0, which LOCKS GlobalColorMod (locked = !phase, Actor.cpp:8168).
 	target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1), 0);
 	return FX_RESULT.NOT_APPLIED;
 }
-/** fxDarkenRGB (FXOpcodes.cpp:2503–2510). */
+/** fxDarkenRGB (FXOpcodes.cpp:2515–2522). */
 function fxDarkenRGB(_o, target, fx) {
 	target.fxqueue?.hackColorEffects?.(target, fx);
 	target.setColorMod?.(fx.Parameter2 & 0xff, RGBModifier.TINT, -1, Color.fromBGRA(fx.Parameter1));
 	return FX_RESULT.APPLIED;
 }
-/** fxGlowRGB (FXOpcodes.cpp:2513–2522). */
+/** fxGlowRGB (FXOpcodes.cpp:2525–2534). */
 function fxGlowRGB(_o, target, fx) {
 	target.fxqueue?.hackColorEffects?.(target, fx);
 	target.setColorMod?.(
@@ -2672,7 +2672,7 @@ function fxGlowRGB(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_remove_effect (op 0x151 "RemoveEffect", FXOpcodes.cpp:8538) — by resource,
+// fx_remove_effect (op 0x151 "RemoveEffect", FXOpcodes.cpp:8573) — by resource,
 // by param (the 0x151 special case), or by opcode.
 function fxRemoveEffect(_o, target, fx) {
 	if (fx.Resource) {
@@ -2685,26 +2685,26 @@ function fxRemoveEffect(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_remove_immunity (op 0x10a, FXOpcodes.cpp:7323) — remove a Protection:Spell
+// fx_remove_immunity (op 0x10a, FXOpcodes.cpp:7357) — remove a Protection:Spell
 // effect by resource.
 function fxRemoveImmunity(_o, target, fx, ctx) {
 	target.fxqueue.removeAllEffectsWithResource(ctx.resolveEffect("Protection:Spell"), fx.Resource);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_dispel_school (op 0xdc, FXOpcodes.cpp:6306).
+// fx_dispel_school (op 0xdc, FXOpcodes.cpp:6340).
 function fxDispelSchool(_o, target, fx) {
 	target.fxqueue.removeLevelEffects(fx.Parameter1, RL.MATCHSCHOOL, fx.Parameter2, target);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_dispel_secondary_type (op 0xdd, FXOpcodes.cpp:6312).
+// fx_dispel_secondary_type (op 0xdd, FXOpcodes.cpp:6346).
 function fxDispelSecondaryType(_o, target, fx) {
 	target.fxqueue.removeLevelEffects(fx.Parameter1, RL.MATCHSECTYPE, fx.Parameter2, target);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_dispel_school_one (op 0xe5, FXOpcodes.cpp:6424) — remove first only.
+// fx_dispel_school_one (op 0xe5, FXOpcodes.cpp:6458) — remove first only.
 function fxDispelSchoolOne(_o, target, fx) {
 	target.fxqueue.removeLevelEffects(
 		fx.Parameter1,
@@ -2715,7 +2715,7 @@ function fxDispelSchoolOne(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_dispel_secondary_type_one (op 0xe6, FXOpcodes.cpp:6432).
+// fx_dispel_secondary_type_one (op 0xe6, FXOpcodes.cpp:6466).
 function fxDispelSecondaryTypeOne(_o, target, fx) {
 	target.fxqueue.removeLevelEffects(
 		fx.Parameter1,
@@ -2726,7 +2726,7 @@ function fxDispelSecondaryTypeOne(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_protection_spelllevel (op 0x66, FXOpcodes.cpp:3572) — minor-globe bit per
+// fx_protection_spelllevel (op 0x66, FXOpcodes.cpp:3584) — minor-globe bit per
 // level (<= 9) + the level immunity.
 function fxProtectionSpellLevel(_o, target, fx) {
 	const value = fx.Parameter1;
@@ -2738,7 +2738,7 @@ function fxProtectionSpellLevel(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_protection_spelllevel_dec (op 0xc9, FXOpcodes.cpp:250,5839–5841) — decrementing
+// fx_protection_spelllevel_dec (op 0xc9, FXOpcodes.cpp:250,5866–5868) — decrementing
 // spell-level protection. The non-decrementing `Protection:SpellLevel` is op 0x66
 // (FXOpcodes.cpp:150), so this is its own opcode, not a variant of it.
 function fxProtectionSpellLevelDec(_o, target, fx, ctx) {
@@ -2752,7 +2752,7 @@ function fxProtectionSpellLevelDec(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_no_backstab_modifier (op 0x124 "Protection:Backstab", FXOpcodes.cpp:7720).
+// fx_no_backstab_modifier (op 0x124 "Protection:Backstab", FXOpcodes.cpp:7755).
 function fxProtectionBackstab(_o, target, fx) {
 	STAT_SET(target, IE.IE_DISABLEBACKSTAB, fx.Parameter2); // bg2
 	target.extstateSet(IE.EXTSTATE_NO_BACKSTAB); // how
@@ -2760,13 +2760,13 @@ function fxProtectionBackstab(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_protection_from_tracking (op 0x134, FXOpcodes.cpp:7927).
+// fx_protection_from_tracking (op 0x134, FXOpcodes.cpp:7962).
 function fxProtectionTracking(_o, target, fx) {
 	STAT_MOD(target, IE.IE_NOTRACKING, fx);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_chantbad_state (op 0x89 "ChantBadNonCumulative", FXOpcodes.cpp:4495).
+// fx_set_chantbad_state (op 0x89 "ChantBadNonCumulative", FXOpcodes.cpp:4516).
 function fxChantBad(_o, target, fx) {
 	if (target.stateGet(IE.STATE_CHANTBAD)) return FX_RESULT.NOT_APPLIED; // non cumulative
 	target.stateSet(IE.STATE_CHANTBAD);
@@ -2775,7 +2775,7 @@ function fxChantBad(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_chaos_shield_modifier (op 0x12b, FXOpcodes.cpp:7818).
+// fx_chaos_shield_modifier (op 0x12b, FXOpcodes.cpp:7853).
 function fxChaosShield(_o, target, fx) {
 	STAT_ADD(target, IE.IE_CHAOSSHIELD, fx.Parameter1);
 	if (fx.Parameter2) target.addPortraitIcon(PI.CSHIELD);
@@ -2784,7 +2784,7 @@ function fxChaosShield(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_force_visible (op 0x88, FXOpcodes.cpp:4461) — cure invisibility + the
+// fx_force_visible (op 0x88, FXOpcodes.cpp:4482) — cure invisibility + the
 // mislead puppet fix.
 function fxForceVisible(_o, target, _fx, ctx) {
 	if (ctx.hasFeature(GFFlags.PST_STATE_FLAGS)) target.baseStateCure(IE.STATE_PST_INVIS);
@@ -2804,7 +2804,7 @@ function fxForceVisible(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_luck_non_cumulative (op 0x86 "LuckNonCumulative", FXOpcodes.cpp:4301).
+// fx_luck_non_cumulative (op 0x86 "LuckNonCumulative", FXOpcodes.cpp:4316).
 function fxLuckNonCumulative(_o, target, fx) {
 	if (target.stateGet(IE.STATE_LUCK)) return FX_RESULT.NOT_APPLIED; // non cumulative
 	target.stateSet(IE.STATE_LUCK);
@@ -2813,20 +2813,20 @@ function fxLuckNonCumulative(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_cure_slow_state (op 0xa3 "FreeAction", FXOpcodes.cpp:5140) — removes the
+// fx_cure_slow_state (op 0xa3 "FreeAction", FXOpcodes.cpp:5167) — removes the
 // MovementRateModifier2 effects.
 function fxFreeAction(_o, target, _fx, ctx) {
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("MovementRateModifier2"));
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_remove_portrait_icon (op 0xf0 "Icon:Remove", FXOpcodes.cpp:6951).
+// fx_remove_portrait_icon (op 0xf0 "Icon:Remove", FXOpcodes.cpp:6985).
 function fxRemovePortraitIcon(_o, target, fx, ctx) {
 	target.fxqueue.removeAllEffectsWithParam(ctx.resolveEffect("Icon:Display"), fx.Parameter2);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_modify_global_variable (op 0x109, FXOpcodes.cpp:7295) — set/increment a
+// fx_modify_global_variable (op 0x109, FXOpcodes.cpp:7329) — set/increment a
 // game global; the IWD empty-resource hack returns to Lonelywood.
 function fxModifyGlobalVariable(_o, target, fx, ctx) {
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
@@ -2841,7 +2841,7 @@ function fxModifyGlobalVariable(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_modify_local_variable (op 0x135, FXOpcodes.cpp:7935).
+// fx_modify_local_variable (op 0x135, FXOpcodes.cpp:7970).
 function fxModifyLocalVariable(_o, target, fx) {
 	if (!fx.IsVariable) {
 		fx.VariableName = fx.Resource + fx.Resource2 + fx.Resource3 + fx.Resource4;
@@ -2857,7 +2857,7 @@ function fxModifyLocalVariable(_o, target, fx) {
 const MAX_DEPLETE_ATTEMPTS = 1024;
 
 // fx_remove_spell (op 0xac/172 "Spell:Remove" on BG2:EE, not the 0x93 Spell:Learn;
-// FXOpcodes.cpp:5259) — the poor IE design: an 8-char resource removes known spells.
+// FXOpcodes.cpp:5286) — the poor IE design: an 8-char resource removes known spells.
 function fxRemoveSpell(_o, target, fx) {
 	const book = target.spellbook ?? target.services.spellbook;
 	switch (fx.Parameter2) {
@@ -2867,7 +2867,7 @@ function fxRemoveSpell(_o, target, fx) {
 			break;
 		}
 		case 1: {
-			// FXOpcodes.cpp:5274–5276 — `do {} while (HaveSpell(…, HS_DEPLETE))`: at least ONE
+			// FXOpcodes.cpp:5301–5303 — `do {} while (HaveSpell(…, HS_DEPLETE))`: at least ONE
 			// deplete attempt, then one per remaining copy. Each success consumes a memorized
 			// instance, so `countSpells + 1` bounds the loop (Spellbook.cpp:187–215) — plus the
 			// rule-21 absolute guard, because upstream's do-while trusts HaveSpell to go false.
@@ -2879,7 +2879,7 @@ function fxRemoveSpell(_o, target, fx) {
 			break;
 		}
 		case 2: {
-			// FXOpcodes.cpp:5277–5280 — `while (fx->Parameter1--)`: the persisted effect field
+			// FXOpcodes.cpp:5304–5307 — `while (fx->Parameter1--)`: the persisted effect field
 			// is the counter, and the post-decrement on the terminating test leaves 0xffffffff
 			// behind. r1688 W10-OPC-10: the port used a local counter, so the field was never
 			// mutated.
@@ -2901,23 +2901,23 @@ function fxRemoveSpell(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_timeless_modifier (op 0x136 "TimelessState", FXOpcodes.cpp:7958).
+// fx_timeless_modifier (op 0x136 "TimelessState", FXOpcodes.cpp:7993).
 function fxTimeless(_o, target, fx) {
 	STAT_SET(target, IE.IE_DISABLETIMESTOP, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_learn_spell (op 0x93 "Spell:Learn", FXOpcodes.cpp:196,4787) — Parameter1 toggles
+// fx_learn_spell (op 0x93 "Spell:Learn", FXOpcodes.cpp:196,4814) — Parameter1 toggles
 // the LS_STATS chance-to-learn roll (gemrb lets you skip the XP).
 function fxLearnSpell(_o, target, fx) {
 	target.learnSpell(fx.Resource, fx.Parameter1 ^ LS_STATS);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_playsound (op 0xac, FXOpcodes.cpp:5299) — spatial sound; instant.
+// fx_playsound (op 0xac, FXOpcodes.cpp:5326) — spatial sound; instant.
 function fxPlaySound(_o, target, fx, ctx) {
 	if (target && target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
-	// FXOpcodes.cpp:5306–5311 — target ⇒ Spatial preset on the Hits channel at
+	// FXOpcodes.cpp:5333–5338 — target ⇒ Spatial preset on the Hits channel at
 	// the target's position; no target ⇒ ScreenAction preset.
 	ctx.playSound?.(
 		fx.Resource,
@@ -2942,12 +2942,12 @@ function SrcSeamReport(resource) {
 	);
 }
 
-// fx_display_string (op 0x8b, FXOpcodes.cpp:4522–4546) — the strref display with the
+// fx_display_string (op 0x8b, FXOpcodes.cpp:4543–4567) — the strref display with the
 // protection-from-display-string guard; the src/2da random text rides seams.
 function fxDisplayString(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	if (fx.Resource) {
-		// gamedata->SrcManager.GetSrc(fx->Resource) (:4529) — GameData.h:263. The SRC vector
+		// gamedata->SrcManager.GetSrc(fx->Resource) (:4550) — GameData.h:263. The SRC vector
 		// parses itself (SrcMgr.cpp:24–46), so no importer plugin is involved upstream either;
 		// an absent resource yields an EMPTY vector and falls through to the 2DA list.
 		const srcManager = ctx.gameData?.SrcManager;
@@ -2976,7 +2976,7 @@ function fxDisplayString(_o, target, fx, ctx) {
 					);
 			} else {
 				fx.Parameter1 = str >>> 0; // :4538
-				ctx.displayStringCore?.(target, str, DSF.HEAD); // :4539
+				ctx.displayStringCore?.(target, str, DSF.HEAD); // :4560
 				// :4540 — the only place upstream writes this colour: the "you hear a voice"
 				// overhead text takes Parameter2's tint (Selectable.h:23 overColor).
 				target.overColor = new Color(fx.Parameter2);
@@ -3002,10 +3002,10 @@ function fxDisplayString(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_screenshake (op 0x10d, FXOpcodes.cpp:7351) — the shake vector by mode.
+// fx_screenshake (op 0x10d, FXOpcodes.cpp:7385) — the shake vector by mode.
 function fxScreenShake(_o, target, fx, ctx) {
 	const game = ctx.game ?? target?.services?.game;
-	// FXOpcodes.cpp:7356 — `fx->TimingMode != FX_PERMANENT` where FX_PERMANENT is the
+	// FXOpcodes.cpp:7390 — `fx->TimingMode != FX_PERMANENT` where FX_PERMANENT is the
 	// return-code constant 2 (EffectQueue.h:34), i.e. timing mode 2, not 1.
 	// `count` is an int fed from ieDword arithmetic (unsigned subtract, then the
 	// int assignment), so the difference wraps mod 2^32 before it is read signed.
@@ -3014,7 +3014,7 @@ function fxScreenShake(_o, target, fx, ctx) {
 			? ((fx.Duration - (game?.gameTime ?? 0)) >>> 0) | 0
 			: (ctx.time?.round_size ?? 0);
 	// The shake vector is a `Point` — `int x, y` (Region.h:28–60) — so every
-	// ieDword assignment converts to int32 (FXOpcodes.cpp:7361–7375). Mode 2's
+	// ieDword assignment converts to int32 (FXOpcodes.cpp:7395–7409). Mode 2's
 	// `fx->Parameter1 >> 16` is the *unsigned* shift on an ieDword, not a signed one.
 	let x;
 	let y;
@@ -3037,18 +3037,18 @@ function fxScreenShake(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_sparkle (op 0x29, FXOpcodes.cpp:2274) — map sparkle (presentation seam).
+// fx_sparkle (op 0x29, FXOpcodes.cpp:2286) — map sparkle (presentation seam).
 function fxSparkle(_o, target, fx, ctx) {
 	if (!target) return FX_RESULT.NOT_APPLIED;
 	const map = target.getCurrentArea();
 	if (!map) return FX_RESULT.APPLIED;
 	ctx.sparkle?.(map, fx.Duration, fx.Parameter1, fx.Parameter2, fx.Pos, fx.Parameter3);
-	return FX_RESULT.NOT_APPLIED; // FXOpcodes.cpp:2287 — the effect must not stick
+	return FX_RESULT.NOT_APPLIED; // FXOpcodes.cpp:2299 — the effect must not stick
 }
 
-// fx_play_visual_effect (op 0xd6, FXOpcodes.cpp:6123) — VVC playback; dead
+// fx_play_visual_effect (op 0xd6, FXOpcodes.cpp:6150) — VVC playback; dead
 // actors lose it, the sticky mode reactivates existing cells.
-// FXOpcodes.cpp:6123–6189 — sticky actor overlays and one-shot area cells.
+// FXOpcodes.cpp:6150–6220 — sticky actor overlays and one-shot area cells.
 function fxPlayVisualEffect(_o, target, fx, ctx) {
 	if (!target || target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	const map = target.getCurrentArea();
@@ -3059,7 +3059,7 @@ function fxPlayVisualEffect(_o, target, fx, ctx) {
 		return FX_RESULT.APPLIED; // suppressed by opcode 0x128
 	}
 	// Sticky (Parameter2): reactivate an existing cell instead of stacking a new one
-	// each re-apply (FXOpcodes.cpp:6141–6149) — otherwise the effect accumulates a
+	// each re-apply (FXOpcodes.cpp:6171–6179) — otherwise the effect accumulates a
 	// trail of VVCs as the target moves.
 	if (fx.Parameter2) {
 		const existing = target.getVVCCells?.(fx.Resource) ?? [];
@@ -3095,7 +3095,7 @@ function fxPlayVisualEffect(_o, target, fx, ctx) {
 	} else {
 		sca.setPos(new Point(target.Pos.x + sca.XOffset, target.Pos.y + sca.YOffset));
 	}
-	// Port deviation (rule 25; BODYMIDDLE-1): the map draws its effects with a height of 0 (Map.cpp:1113), so
+	// Port deviation (rule 25; BODYMIDDLE-1): the map draws its effects with a height of 0 (Map.cpp:1095), so
 	// one that stands at a creature without following it takes the height along
 	if (sca.SequenceFlags & IE_VVC.HEIGHT) sca.ZOffset += target.bodyMiddle();
 	sca.playOnce();
@@ -3103,7 +3103,7 @@ function fxPlayVisualEffect(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_visual_spell_hit (op 0x8d, FXOpcodes.cpp:4610–4642) — the shtable VVC by type,
+// fx_visual_spell_hit (op 0x8d, FXOpcodes.cpp:4631–4663) — the shtable VVC by type,
 // a one-shot area cell: at the target (Parameter1) or the effect point. Always
 // FX_NOT_APPLIED, so it never lingers in the queue re-spawning every tick.
 function fxVisualSpellHit(_o, target, fx, ctx) {
@@ -3134,7 +3134,7 @@ function fxVisualSpellHit(_o, target, fx, ctx) {
 		// remove effect if animation doesn't exist
 		if (!sca) return FX_RESULT.NOT_APPLIED;
 		sca.setPos(fx.Parameter1 ? target.Pos : fx.Pos);
-		// Port deviation (rule 25; SPELLHIT-1). FXOpcodes.cpp:4632 adds 45 to all of them, "empirical value to match
+		// Port deviation (rule 25; SPELLHIT-1). FXOpcodes.cpp:4653 adds 45 to all of them, "empirical value to match
 		// original". It fits the plain pictures of the elements. A record brings its own height (SHAIR: 32), and
 		// the pictures after them stand on the ground, such as Flame Strike.
 		if (fx.Parameter2 < 32 && !gameData.exists(art, SClassID.IE_VVC_CLASS_ID, true))
@@ -3152,7 +3152,7 @@ function fxVisualSpellHit(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cast_spell (op 0x92 "Spell:Cast", FXOpcodes.cpp:4741) — mode 0 forces a
+// fx_cast_spell (op 0x92 "Spell:Cast", FXOpcodes.cpp:4768) — mode 0 forces a
 // ForceSpellRES action (non-actor targets at a point); mode 1/2 directly cast.
 function fxCastSpell(owner, target, fx) {
 	if (owner.Type === ScriptableType.ST_ACTOR && !owner.validTarget(GA.NO_DEAD)) {
@@ -3191,7 +3191,7 @@ function fxCastSpell(owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cast_spell_point (op 0x94 "Spell:CastPoint", FXOpcodes.cpp:4798).
+// fx_cast_spell_point (op 0x94 "Spell:CastPoint", FXOpcodes.cpp:4825).
 function fxCastSpellPoint(owner, _target, fx) {
 	const runtime = owner.services.scriptRuntime;
 	if (fx.Parameter2 === 0) {
@@ -3212,7 +3212,7 @@ function fxCastSpellPoint(owner, _target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_save_bonus (op 0x145 "SaveBonus", FXOpcodes.cpp:8262) — all five saves.
+// fx_save_bonus (op 0x145 "SaveBonus", FXOpcodes.cpp:8297) — all five saves.
 function fxSaveBonus(_o, target, fx) {
 	STAT_MOD(target, IE.IE_SAVEVSDEATH, fx);
 	STAT_MOD(target, IE.IE_SAVEVSWANDS, fx);
@@ -3222,7 +3222,7 @@ function fxSaveBonus(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_change_name (op 0x67, FXOpcodes.cpp:3586) — also changes the base stat.
+// fx_change_name (op 0x67, FXOpcodes.cpp:3601) — also changes the base stat.
 function fxChangeName(_o, target, fx) {
 	target.setName?.(fx.Parameter1, 0);
 	return FX_RESULT.NOT_APPLIED;
@@ -3233,35 +3233,35 @@ function fxChangeName(_o, target, fx) {
 // intensity, Game.h:78–97). fx_change_weather masks with it, nothing else.
 const WB_TYPEMASK = 3; // Game.h:82
 
-// fx_change_weather (op 0x12f, FXOpcodes.cpp:8057) — rain/snow by type mask.
+// fx_change_weather (op 0x12f, FXOpcodes.cpp:8092) — rain/snow by type mask.
 function fxChangeWeather(_o, target, fx, ctx) {
 	const game = ctx.game ?? target?.services?.game;
 	game?.startRainOrSnow?.(false, fx.Parameter1 & WB_TYPEMASK);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_disable_overlay_modifier (op 0x123, FXOpcodes.cpp:7711).
+// fx_disable_overlay_modifier (op 0x123, FXOpcodes.cpp:7746).
 function fxDisableOverlay(_o, target, fx) {
 	STAT_SET(target, IE.IE_DISABLEOVERLAY, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// PlayRemoveEffect (FXOpcodes.cpp:934–939): the expiry sound of a decrementing protection,
+// PlayRemoveEffect (FXOpcodes.cpp:941–946): the expiry sound of a decrementing protection,
 // fx.Resource or the opcode's default (EFF_E02 for the spell-level ones).
 function playRemoveEffect(target, fx, ctx, defsound = "") {
 	const sound = fx.Resource || defsound;
 	if (sound) ctx.playSound?.(sound, target?.Pos, AudioPreset.SPATIAL, SFXChannel.ACTIONS);
 }
 
-// EAM_* allegiance modes (Interface.h:197–202).
+// EAM_* allegiance modes (Interface.h:199–204).
 const EAM_ENEMY = 2;
 const EAM_ALLY = 3;
 const EAM_DEFAULT = 5;
 
-// fx_summon_creature (op 0x43, FXOpcodes.cpp:2876) — summon near the effect
+// fx_summon_creature (op 0x43, FXOpcodes.cpp:2888) — summon near the effect
 // position; the summoning infrastructure rides a seam.
 const SUMMON_EAMODS = [EAM_ALLY, EAM_ALLY, EAM_DEFAULT, EAM_ALLY, EAM_DEFAULT, EAM_ENEMY, EAM_ALLY];
-/** fxSummonCreature (FXOpcodes.cpp:2876–2897). */
+/** fxSummonCreature (FXOpcodes.cpp:2888–2909). */
 function fxSummonCreature(owner, target, fx, ctx) {
 	let eamod = -1;
 	if (fx.Parameter2 < 6) eamod = SUMMON_EAMODS[fx.Parameter2];
@@ -3270,12 +3270,12 @@ function fxSummonCreature(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_unsummon_creature (op 0x44, FXOpcodes.cpp:2899) — doesn't work on PCs;
+// fx_unsummon_creature (op 0x44, FXOpcodes.cpp:2911) — doesn't work on PCs;
 // otherwise plays the vanish VVC and destroys the creature.
 function fxUnsummonCreature(_o, target, fx, ctx) {
 	const area = target.getCurrentArea();
 	if (!target.InParty && area) {
-		// play the vanish animation (FXOpcodes.cpp:2907–2912)
+		// play the vanish animation (FXOpcodes.cpp:2919–2924)
 		const sca = ctx.gameData?.getScriptedAnimation?.(fx.Resource, false);
 		if (sca) {
 			sca.setPos(target.Pos);
@@ -3288,14 +3288,14 @@ function fxUnsummonCreature(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_pause_target (op 0xa5, FXOpcodes.cpp:5156) — the actual pausing is elsewhere.
+// fx_pause_target (op 0xa5, FXOpcodes.cpp:5183) — the actual pausing is elsewhere.
 function fxPauseTarget(_o, target, fx) {
 	if (!fx.Parameter1) fx.Parameter1 = 1;
 	STAT_MOD(target, IE.IE_CASTERHOLD, fx);
 	return FX_RESULT.PERMANENT;
 }
 
-// fx_set_state (op 0xe9 "State:Set", FXOpcodes.cpp:8324) — IWD2/EE spell state
+// fx_set_state (op 0xe9 "State:Set", FXOpcodes.cpp:8359) — IWD2/EE spell state
 // vs the HoW extstate bits; SS_KAI maximizes damage luck.
 function fxSetState(_o, target, fx, ctx) {
 	if (fx.IsVariable || ctx.hasFeature(GFFlags.RULES_3ED)) {
@@ -3307,7 +3307,7 @@ function fxSetState(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_set_berserk_state (op 0x03, FXOpcodes.cpp:1078) — how/bg2 only on PCs;
+// fx_set_berserk_state (op 0x03, FXOpcodes.cpp:1085) — how/bg2 only on PCs;
 // Parameter2 1 always-berserk, 2 blood rage.
 function fxSetBerserk(_o, target, fx, ctx) {
 	if (!ctx.hasFeature(GFFlags.RULES_3ED) && !target.InParty) return FX_RESULT.NOT_APPLIED;
@@ -3335,7 +3335,7 @@ function fxSetBerserk(_o, target, fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
-// fx_set_petrified_state (op 0x87, FXOpcodes.cpp:4328) — eye-of-the-stone abort;
+// fx_set_petrified_state (op 0x87, FXOpcodes.cpp:4343) — eye-of-the-stone abort;
 // petrification leaves the party and can end the game.
 function fxSetPetrified(_o, target, _fx, ctx) {
 	if (target.extstateGet(IE.EXTSTATE_EYE_STONE)) {
@@ -3354,28 +3354,28 @@ function fxSetPetrified(_o, target, _fx, ctx) {
 	game?.setProtagonistMode?.(2 /* ProtagonistMode.Team */);
 	if (game?.everyoneDead()) ctx.onEveryoneDead?.();
 	game?.setProtagonistMode?.(oldPM);
-	return FX_RESULT.NOT_APPLIED; // FXOpcodes.cpp:4354 — always expires
+	return FX_RESULT.NOT_APPLIED; // FXOpcodes.cpp:4369 — always expires
 }
 
-// fx_see_invisible_modifier (op 0xc1 "InvisibleDetection", FXOpcodes.cpp:5718).
+// fx_see_invisible_modifier (op 0xc1 "InvisibleDetection", FXOpcodes.cpp:5745).
 function fxSeeInvisible(_o, target, fx) {
 	STAT_SET(target, IE.IE_SEEINVISIBLE, fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_reveal_creatures (op 0x76, FXOpcodes.cpp:3877) — doesn't work in any
+// fx_reveal_creatures (op 0x76, FXOpcodes.cpp:3892) — doesn't work in any
 // original engine version.
 function fxRevealCreatures() {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_portrait_change (op 0x6b, FXOpcodes.cpp:3649) — gemrb swaps 2 and 0.
+// fx_portrait_change (op 0x6b, FXOpcodes.cpp:3664) — gemrb swaps 2 and 0.
 function fxPortraitChange(_o, target, fx) {
 	target.setPortrait?.(fx.Resource, 2 - fx.Parameter2);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_reveal_area (op 0x75, FXOpcodes.cpp:3853) — fill the explored map.
+// fx_reveal_area (op 0x75, FXOpcodes.cpp:3868) — fill the explored map.
 function fxRevealArea(_o, target, fx, ctx) {
 	const map = target
 		? target.getCurrentArea()
@@ -3387,23 +3387,23 @@ function fxRevealArea(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_reveal_magic (op 0xe1 Reveal:Magic, FXOpcodes.cpp:6364–6378) — glow if any dispellable
+// fx_reveal_magic (op 0xe1 Reveal:Magic, FXOpcodes.cpp:6398–6412) — glow if any dispellable
 // effect, then never keep the effect: the glow is a one-shot repaint of the global colour mod.
 function fxRevealMagic(_o, target, fx) {
 	if (target.fxqueue.hasAnyDispellableEffect()) {
 		if (!fx.Parameter1) fx.Parameter1 = 0xff00; // blue
 		let speed = (fx.Parameter2 >> 16) & 0xff;
 		if (!speed) speed = 30;
-		// FXOpcodes.cpp:6370–6371 — Color::FromBGRA(Parameter1) and an explicit phase 0:
-		// SetColorMod sets locked = !phase (Actor.cpp:8128), so phase 0 locks the slot.
+		// FXOpcodes.cpp:6404–6405 — Color::FromBGRA(Parameter1) and an explicit phase 0:
+		// SetColorMod sets locked = !phase (Actor.cpp:8168), so phase 0 locks the slot.
 		target.setColorMod?.(0xff, RGBModifier.ADD, speed, Color.fromBGRA(fx.Parameter1), 0);
 	}
-	// FXOpcodes.cpp:6377 — FX_NOT_APPLIED: with APPLIED the effect never expires and
-	// re-glowes on every stat refresh (Actor.cpp:2767).
+	// FXOpcodes.cpp:6411 — FX_NOT_APPLIED: with APPLIED the effect never expires and
+	// re-glowes on every stat refresh (Actor.cpp:2770).
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_reveal_tracks (op 0x133, FXOpcodes.cpp:7900) — write a tracks.2da entry.
+// fx_reveal_tracks (op 0x133, FXOpcodes.cpp:7935) — write a tracks.2da entry.
 function fxRevealTracks(_o, target, fx, ctx) {
 	const map = target.getCurrentArea();
 	if (!map) return FX_RESULT.APPLIED;
@@ -3411,14 +3411,14 @@ function fxRevealTracks(_o, target, fx, ctx) {
 		fx.Parameter2 = 1;
 		if (map.displayTrackString?.(target)) return FX_RESULT.NOT_APPLIED;
 	}
-	// FXOpcodes.cpp:7913–7922 — iwd tracking is just the area description; otherwise
+	// FXOpcodes.cpp:7948–7957 — iwd tracking is just the area description; otherwise
 	// GameControl::SetTracker highlights living creatures in range.
 	if (ctx.hasFeature?.(GFFlags.IWD2_SCRIPTNAME)) return FX_RESULT.NOT_APPLIED;
 	ctx.getGameControl?.()?.setTracker?.(target, fx.Parameter1);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_detect_alignment (op 0x74, FXOpcodes.cpp:3789) — the GNE/LNC alignment
+// fx_detect_alignment (op 0x74, FXOpcodes.cpp:3804) — the GNE/LNC alignment
 // mask check; the display/glow ride seams.
 const DETECT_GE = [
 	IE.AL_EVIL,
@@ -3435,7 +3435,7 @@ function fxDetectAlignment(_o, target, fx, ctx) {
 			? target.getStat(IE.IE_ALIGNMENT) & IE.AL_GE_MASK
 			: target.getStat(IE.IE_ALIGNMENT) & IE.AL_LC_MASK;
 	if (stat !== msk) return FX_RESULT.NOT_APPLIED;
-	// FXOpcodes.cpp:3806–3843 — message colour = Color(Parameter1) with
+	// FXOpcodes.cpp:3821–3858 — message colour = Color(Parameter1) with
 	// a=0xff, black → the alignment's own colour; plus a 30-tick glow.
 	const msgColor = new Color(fx.Parameter1 >>> 0);
 	msgColor.a = 0xff;
@@ -3452,10 +3452,10 @@ function fxDetectAlignment(_o, target, fx, ctx) {
 		ctx.displayConstantStringName?.(HCStrings[glow[0]], color, target);
 		target.setColorMod(0xff, RGBModifier.ADD, 30, new Color(...glow[2], 0), 0);
 	}
-	return FX_RESULT.NOT_APPLIED; // FXOpcodes.cpp:3845
+	return FX_RESULT.NOT_APPLIED; // FXOpcodes.cpp:3860
 }
 
-// fx_summon_disable (op 0x10f, FXOpcodes.cpp:7394) — disable summoning + caster
+// fx_summon_disable (op 0x10f, FXOpcodes.cpp:7428) — disable summoning + caster
 // hold; Parameter2 1 also removes the avatar.
 function fxSummonDisable(_o, target, fx) {
 	STAT_SET(target, IE.IE_SUMMONDISABLE, 1);
@@ -3464,7 +3464,7 @@ function fxSummonDisable(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_magical_rest (op 0x13c, FXOpcodes.cpp:8039) — instant full rest + fatigue cure.
+// fx_magical_rest (op 0x13c, FXOpcodes.cpp:8074) — instant full rest + fatigue cure.
 function fxMagicalRest(_o, target, _fx, ctx) {
 	target.rest(8, ctx.game ?? target.services.game);
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("FatigueModifier"));
@@ -3472,7 +3472,7 @@ function fxMagicalRest(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_set_panic_state (op 0x18, FXOpcodes.cpp:1868) — bloodrage veto, eye-of-the-
+// fx_set_panic_state (op 0x18, FXOpcodes.cpp:1880) — bloodrage veto, eye-of-the-
 // mind abort, the panic state; the flee action/verbal ride seams.
 function fxSetPanic(owner, target, fx, ctx) {
 	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED;
@@ -3494,7 +3494,7 @@ function fxSetPanic(owner, target, fx, ctx) {
 	return FX_RESULT.PERMANENT;
 }
 
-// fx_uncanny_dodge (op 0x1cb, FXOpcodes.cpp:8089) — the low-byte value with the
+// fx_uncanny_dodge (op 0x1cb, FXOpcodes.cpp:8124) — the low-byte value with the
 // high "bitsy" part preserved; negative modifiers unsupported.
 function fxUncannyDodge(_o, target, fx) {
 	const mask = 0xff;
@@ -3502,7 +3502,7 @@ function fxUncannyDodge(_o, target, fx) {
 	const high = stat >> 8; // the "bitsy" part
 	const val = fx.Parameter1;
 	if ((val | 0) < 0) {
-		// upstream keeps the owner typo "FXOPCodes" (FXOpcodes.cpp:8098)
+		// upstream keeps the owner typo "FXOPCodes" (FXOpcodes.cpp:8133)
 		log(LogLevel.ERROR, "FXOPCodes", "fx_uncanny_dodge does not support negative modifiers!");
 	} else if (val === 0) {
 		STAT_SET(target, IE.IE_UNCANNY_DODGE, 0);
@@ -3514,7 +3514,7 @@ function fxUncannyDodge(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_transparency_modifier (op 0x3f, FXOpcodes.cpp:2837) — fade in/out (1/2) or
+// fx_transparency_modifier (op 0x3f, FXOpcodes.cpp:2849) — fade in/out (1/2) or
 // flat set; permanent uses the base stat.
 function fxTransparency(_o, target, fx) {
 	const permanent = fx.TimingMode === FX_DURATION.INSTANT_PERMANENT;
@@ -3543,7 +3543,7 @@ function fxTransparency(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_disable_button (op 0x90, FXOpcodes.cpp:4669) — the disabled-button bitfield;
+// fx_disable_button (op 0x90, FXOpcodes.cpp:4696) — the disabled-button bitfield;
 // iwd2 only matches the bg2 constants 0-5.
 function fxDisableButton(_o, target, fx, ctx) {
 	const book = target.spellbook ?? target.services.spellbook;
@@ -3557,7 +3557,7 @@ function fxDisableButton(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_renable_button (op 0x117, FXOpcodes.cpp:7578) — remove the disable-button effect.
+// fx_renable_button (op 0x117, FXOpcodes.cpp:7613) — remove the disable-button effect.
 function fxRenableButton(_o, target, fx, ctx) {
 	target.fxqueue.removeAllEffectsWithParamAndResource(
 		ctx.resolveEffect("DisableButton"),
@@ -3567,20 +3567,20 @@ function fxRenableButton(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_bounce_projectile (op 0xc5, FXOpcodes.cpp:5800).
+// fx_bounce_projectile (op 0xc5, FXOpcodes.cpp:5827).
 function fxBounceProjectile(_o, target) {
 	STAT_BIT_OR_PCF(target, IE.IE_BOUNCE, BNC.PROJECTILE);
 	return FX_RESULT.APPLIED;
 }
 
-// fx_local_variable (op 0x141 "Variable:StoreLocalVariable", FXOpcodes.cpp:5539)
+// fx_local_variable (op 0x141 "Variable:StoreLocalVariable", FXOpcodes.cpp:5566)
 // — the variable name spreads across the resources; resaved, not applied.
 function fxLocalVariable(_o, target, fx) {
 	target.locals.set(fx.VariableName, fx.Parameter1);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_add_innate (op 0xab "Spell:Add", FXOpcodes.cpp:5245) — learn as innate,
+// fx_add_innate (op 0xab "Spell:Add", FXOpcodes.cpp:5272) — learn as innate,
 // memorized; iwd2 forces a shape/innate lookup.
 function fxAddInnate(_o, target, fx) {
 	const book = target.spellbook ?? target.services.spellbook;
@@ -3592,7 +3592,7 @@ function fxAddInnate(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_golem_stoneskin_modifier (op 0x13a "StoneSkin2Modifier", FXOpcodes.cpp:8013).
+// fx_golem_stoneskin_modifier (op 0x13a "StoneSkin2Modifier", FXOpcodes.cpp:8048).
 function fxGolemStoneskin(_o, target, fx, ctx) {
 	if (!fx.Parameter1) {
 		playRemoveEffect(target, fx, ctx, "EFF_E02");
@@ -3604,18 +3604,18 @@ function fxGolemStoneskin(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_dither (op 0x72, FXOpcodes.cpp:3780) — doesn't work in any original engine.
+// fx_dither (op 0x72, FXOpcodes.cpp:3795) — doesn't work in any original engine.
 function fxDither() {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_play_movie (op 0x98, FXOpcodes.cpp:4983) — presentation seam.
+// fx_play_movie (op 0x98, FXOpcodes.cpp:5010) — presentation seam.
 function fxPlayMovie(_o, _target, fx, ctx) {
 	ctx.playMovie?.(fx.Resource);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_set_map_note (op 0xfd, FXOpcodes.cpp:7118) — delay if no map.
+// fx_set_map_note (op 0xfd, FXOpcodes.cpp:7152) — delay if no map.
 function fxSetMapNote(owner, target, fx) {
 	const marker = target ?? owner;
 	const map = marker.getCurrentArea();
@@ -3624,7 +3624,7 @@ function fxSetMapNote(owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_remove_map_note (op 0xfe, FXOpcodes.cpp:7129).
+// fx_remove_map_note (op 0xfe, FXOpcodes.cpp:7163).
 function fxRemoveMapNote(owner, target, fx) {
 	const marker = target ?? owner;
 	const map = marker.getCurrentArea();
@@ -3633,7 +3633,7 @@ function fxRemoveMapNote(owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_mirror_image (op 0x77, FXOpcodes.cpp:3885) — 2-8 images by caster level
+// fx_mirror_image (op 0x77, FXOpcodes.cpp:3900) — 2-8 images by caster level
 // (reflection = 1); updates an existing MirrorImageModifier or translates to it.
 function fxMirrorImageSpell(owner, target, fx, ctx) {
 	let images;
@@ -3657,11 +3657,11 @@ function fxMirrorImageSpell(owner, target, fx, ctx) {
 	return fxMirrorImage(owner, target, fx, ctx);
 }
 
-// fx_floattext (op 0x14a, FXOpcodes.cpp:8390) — the cynicism floating text;
+// fx_floattext (op 0x14a, FXOpcodes.cpp:8425) — the cynicism floating text;
 // mode 1 once-per-weapon, 2 random list, 3 verbal constant, default strref.
 function fxFloatText(_o, target, fx, ctx) {
 	switch (fx.Parameter2) {
-		// biome-ignore lint/suspicious/noFallthroughSwitchClause: FXOpcodes.cpp:8410 falls through to mode 2
+		// biome-ignore lint/suspicious/noFallthroughSwitchClause: FXOpcodes.cpp:8445 falls through to mode 2
 		case 1:
 			if (target.extstateGet(IE.EXTSTATE_FLOATTEXTS)) return FX_RESULT.APPLIED;
 			target.extstateSet(IE.EXTSTATE_FLOATTEXTS);
@@ -3674,24 +3674,24 @@ function fxFloatText(_o, target, fx, ctx) {
 		case 2:
 			if (target.extstateGet(IE.EXTSTATE_FLOATTEXTS)) {
 				const list = ctx.gameData?.getListFrom2DA?.(fx.Resource) ?? [];
-				if (list.length) ctx.displayStringCore?.(target, list[RAND(0, list.length - 1)], DSF.HEAD); // :8415
+				if (list.length) ctx.displayStringCore?.(target, list[RAND(0, list.length - 1)], DSF.HEAD); // :8450
 			}
 			return FX_RESULT.APPLIED;
 		case 3: // gemrb extension: verbal constant
-			ctx.displayStringCoreVC?.(target, fx.Parameter1, DSF.HEAD); // :8420
+			ctx.displayStringCoreVC?.(target, fx.Parameter1, DSF.HEAD); // :8455
 			break;
 		default:
-			ctx.displayStringCore?.(target, fx.Parameter1, DSF.HEAD); // :8423
+			ctx.displayStringCore?.(target, fx.Parameter1, DSF.HEAD); // :8458
 			break;
 	}
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_timestop (op 0xe7, FXOpcodes.cpp:6439) — halve the remaining duration.
+// fx_timestop (op 0xe7, FXOpcodes.cpp:6473) — halve the remaining duration.
 function fxTimestop(_o, target, fx, ctx) {
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
 	const gameTime = game?.gameTime ?? 0;
-	// FXOpcodes.cpp:6441 — `ieDword adjDuration = (fx->Duration - GameTime)/2 + GameTime`:
+	// FXOpcodes.cpp:6475 — `ieDword adjDuration = (fx->Duration - GameTime)/2 + GameTime`:
 	// the subtraction wraps at 32 bits, the halving is an unsigned shift, the add wraps again.
 	const delta = (fx.Duration - gameTime) >>> 0;
 	const adjDuration = (gameTime + (delta >>> 1)) >>> 0;
@@ -3699,7 +3699,7 @@ function fxTimestop(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_disintegrate (op 0x10c, FXOpcodes.cpp:6899) — chunking-disabled veto; IDS
+// fx_disintegrate (op 0x10c, FXOpcodes.cpp:6933) — chunking-disabled veto; IDS
 // match converts to a Death opcode (Parameter2 0x200).
 function fxDisintegrate(_o, target, fx, ctx) {
 	if (target.getStat(IE.IE_DISABLECHUNKING)) return FX_RESULT.NOT_APPLIED;
@@ -3713,7 +3713,7 @@ function fxDisintegrate(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_farsee (op 0xef, FXOpcodes.cpp:6919) — reveal a map chunk at visual range;
+// fx_farsee (op 0xef, FXOpcodes.cpp:6953) — reveal a map chunk at visual range;
 // party members open the map window instead (EF_SHOWMAP seam).
 function fxFarsee(_o, target, fx, ctx) {
 	const map = target.getCurrentArea();
@@ -3732,7 +3732,7 @@ function fxFarsee(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_turn_undead (op 0x6e, FXOpcodes.cpp:3683) — no-turnable / self veto; the
+// fx_turn_undead (op 0x6e, FXOpcodes.cpp:3698) — no-turnable / self veto; the
 // turn level is Parameter1 or the owner's turn-undead level.
 function fxTurnUndead(owner, target, fx) {
 	if (target.getStat(IE.IE_NOTURNABLE) || owner === target) return FX_RESULT.NOT_APPLIED;
@@ -3746,7 +3746,7 @@ function fxTurnUndead(owner, target, fx) {
 }
 
 // fx_resist_spell2 (op 0xce/206: "Protection:Spell2" on IWD, "Protection:Spell" on
-// BG2:EE; FXOpcodes.cpp:5901) — IWD targeting; stops the spell when the ref matches.
+// BG2:EE; FXOpcodes.cpp:5928) — IWD targeting; stops the spell when the ref matches.
 function fxResistSpell2(owner, target, fx, ctx) {
 	if (!target.fxqueue.checkIWDTargeting(owner, target, fx.Parameter1, fx.Parameter2, fx)) {
 		return FX_RESULT.NOT_APPLIED;
@@ -3755,7 +3755,7 @@ function fxResistSpell2(owner, target, fx, ctx) {
 	return FX_RESULT.ABORT;
 }
 
-// fx_resist_spell_dec (op 0x?? "Protection:SpellDec", FXOpcodes.cpp:5916) — a
+// fx_resist_spell_dec (op 0x?? "Protection:SpellDec", FXOpcodes.cpp:5943) — a
 // fictional opcode (not in the original engine); decrementing resource immunity.
 function fxResistSpellDec(_o, target, fx, ctx) {
 	if (fx.Parameter1 < 1) {
@@ -3769,12 +3769,12 @@ function fxResistSpellDec(_o, target, fx, ctx) {
 	return FX_RESULT.ABORT;
 }
 
-// fx_remove_effects (op 0x141 "RemoveEffectsByResource", FXOpcodes.cpp:8197) —
+// fx_remove_effects (op 0x141 "RemoveEffectsByResource", FXOpcodes.cpp:8232) —
 // remove by source resource with the timing-mode parameter.
 function fxRemoveEffects(_o, target, fx) {
-	// FXOpcodes.cpp:8199 passes the sum to `RemoveAllEffects(const ResRef&, ieByte
+	// FXOpcodes.cpp:8234 passes the sum to `RemoveAllEffects(const ResRef&, ieByte
 	// timing)`, and `ieByte` is `unsigned char` (ie_types.h:26), so the sum is
-	// TRUNCATED to 8 bits before the sane-timing test (EffectQueue.cpp:1477). Without
+	// TRUNCATED to 8 bits before the sane-timing test (EffectQueue.cpp:1480). Without
 	// the mask a crafted/other-game Parameter2 >= 244 lands in the mode branch
 	// instead of wrapping into a sane timing mode. Shipped BG2:EE data only uses 0
 	// and 2 (2,020 records), so this changes no retail behaviour — it keeps the
@@ -3784,7 +3784,7 @@ function fxRemoveEffects(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_slow_poison (op 0xef "SlowPoison", FXOpcodes.cpp:8346) — stretch the poison
+// fx_slow_poison (op 0xef "SlowPoison", FXOpcodes.cpp:8381) — stretch the poison
 // (or bleeding-wound) effects: seconds→rounds, rounds→turns, points spread ×8.
 function fxSlowPoison(_o, target, fx, ctx) {
 	const poisonOpcode = ctx.resolveEffect(fx.Parameter2 ? "BleedingWounds" : "State:Poisoned");
@@ -3808,7 +3808,7 @@ function fxSlowPoison(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_swap_hp (op 0x157 "SwapHP", FXOpcodes.cpp:8617) — swap caster/target HP;
+// fx_swap_hp (op 0x157 "SwapHP", FXOpcodes.cpp:8652) — swap caster/target HP;
 // mode 0 only when the caster has more HP.
 function fxSwapHP(_o, target, fx, ctx) {
 	const caster = ctx.getCasterObject ? ctx.getCasterObject(fx) : null;
@@ -3821,7 +3821,7 @@ function fxSwapHP(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_apply_effect_item (op 0xb6, FXOpcodes.cpp:5460) — apply a spell if the
+// fx_apply_effect_item (op 0xb6, FXOpcodes.cpp:5487) — apply a spell if the
 // target has the item.
 function fxApplyEffectItem(owner, target, fx, ctx) {
 	if (target.inventory.hasItem(fx.Resource, 0)) {
@@ -3831,7 +3831,7 @@ function fxApplyEffectItem(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_apply_effect_item_type (op 0xb7, FXOpcodes.cpp:5472) — apply a spell if the
+// fx_apply_effect_item_type (op 0xb7, FXOpcodes.cpp:5499) — apply a spell if the
 // target has an item of the type (immunities not checked).
 function fxApplyEffectItemType(owner, target, fx, ctx) {
 	if (target.inventory.hasItemType(fx.Parameter2)) {
@@ -3841,7 +3841,7 @@ function fxApplyEffectItemType(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_puppet_marker (op 0x108, FXOpcodes.cpp:6881) — link a puppet to its master;
+// fx_puppet_marker (op 0x108, FXOpcodes.cpp:6915) — link a puppet to its master;
 // selfdestruct if the master is gone/dead.
 function fxPuppetMarker(_o, target, fx, ctx) {
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
@@ -3858,7 +3858,7 @@ function fxPuppetMarker(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_store_spell_sequencer (op 0x100 "Sequencer:Store", FXOpcodes.cpp:7153) —
+// fx_store_spell_sequencer (op 0x100 "Sequencer:Store", FXOpcodes.cpp:7187) —
 // the sequencer portrait icon + deplete the stored spells on first apply.
 function fxStoreSpellSequencer(_o, target, fx, ctx) {
 	target.addPortraitIcon(PI.SEQUENCER);
@@ -3873,13 +3873,13 @@ function fxStoreSpellSequencer(_o, target, fx, ctx) {
 }
 
 // The EE opcodes that copy Parameter3/4/IsVariable on subsequent runs
-// (FXOpcodes.cpp:5404).
+// (FXOpcodes.cpp:5431).
 const APPLY_EFFECT_EE_OPS = new Set([
 	3, 36, 127, 213, 323, 5, 37, 129, 218, 325, 15, 39, 135, 233, 330, 33, 44, 145, 236, 331, 34, 53,
 	210, 241, 335, 35, 71, 211, 246, 342,
 ]);
 
-// fx_apply_effect (op 0xb1, FXOpcodes.cpp:5372) — execute a file effect in place
+// fx_apply_effect (op 0xb1, FXOpcodes.cpp:5399) — execute a file effect in place
 // of this one; inherits target/timing, re-rolls percents, bypasses checks once.
 function fxApplyEffect(owner, target, fx, ctx) {
 	if (target && !matchIds(target, fx.Parameter2, fx.Parameter1, ctx)) return FX_RESULT.NOT_APPLIED;
@@ -3887,7 +3887,7 @@ function fxApplyEffect(owner, target, fx, ctx) {
 	let bypass = true; // bg1/iwd1 default
 	if (ctx.hasFeature(GFFlags.HAS_EE_EFFECTS)) bypass = fx.Parameter5;
 	else if (ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE)) bypass = fx.Parameter3;
-	// Interface.cpp:3732 — core->GetEffect(fx->Resource, -1, fx->Pos): the sub-effect
+	// Interface.cpp:3730 — core->GetEffect(fx->Resource, -1, fx->Pos): the sub-effect
 	// inherits the parent's Pos (level -1 leaves Power untouched).
 	const myfx = ctx.getEffect?.(fx.Resource, -1, fx.Pos) ?? ctx.gameData?.getEffect(fx.Resource);
 	if (!myfx) return FX_RESULT.NOT_APPLIED;
@@ -3939,8 +3939,8 @@ function fxApplyEffect(owner, target, fx, ctx) {
 
 /**
  * Port deviation (rule 25; NESTED-ITEM-1): an applied Item:Create* turns itself into the
- * Item:Remove* that ends it (MaybeTransformTo, FXOpcodes.cpp:3700–3710). Upstream does that
- * on the throw-away copy fx_apply_effect made (:5428), so the parent creates the item again
+ * Item:Remove* that ends it (MaybeTransformTo, FXOpcodes.cpp:3715–3725). Upstream does that
+ * on the throw-away copy fx_apply_effect made (:5455), so the parent creates the item again
  * on every refresh and nothing takes it away — and since equipping refreshes, a squirrel's
  * paws (PLYSQUWE, PLYRABWE) never returned. The queue keeps the transformed record instead,
  * exactly as for a direct Item:CreateMagic.
@@ -3953,7 +3953,7 @@ function keepItemRemoval(target, applied, opcode, ctx) {
 	return true;
 }
 
-// fx_apply_effect_curse (op 0x11b, FXOpcodes.cpp:7618) — like ApplyEffect but
+// fx_apply_effect_curse (op 0x11b, FXOpcodes.cpp:7653) — like ApplyEffect but
 // inherits RandomValue and never bypasses resistances.
 function fxApplyEffectCurse(_o, target, fx, ctx) {
 	if (!target) return FX_RESULT.NOT_APPLIED;
@@ -3975,7 +3975,7 @@ function fxApplyEffectCurse(_o, target, fx, ctx) {
 	return ret;
 }
 
-// fx_apply_effect_repeat (op 0x110, FXOpcodes.cpp:7412) — re-apply a file effect
+// fx_apply_effect_repeat (op 0x110, FXOpcodes.cpp:7446) — re-apply a file effect
 // on a frequency; a longer-duration duplicate suppresses it.
 function fxApplyEffectRepeat(_o, target, fx, ctx) {
 	const oldfx = target.fxqueue.hasEffect("ApplyEffectRepeat");
@@ -4012,7 +4012,7 @@ function fxApplyEffectRepeat(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_add_effects_list (op 0x146 "ApplyEffectsList", FXOpcodes.cpp:8273) — IWD
+// fx_add_effects_list (op 0x146 "ApplyEffectsList", FXOpcodes.cpp:8308) — IWD
 // targeting then apply the spell (point-targeted for demon summoning).
 function fxAddEffectsList(owner, target, fx, ctx) {
 	if (!target.fxqueue.checkIWDTargeting(owner, target, fx.Parameter1, fx.Parameter2, fx)) {
@@ -4026,7 +4026,7 @@ function fxAddEffectsList(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_activate_spell_sequencer (op 0x102, FXOpcodes.cpp:7197) — cast the 1-4
+// fx_activate_spell_sequencer (op 0x102, FXOpcodes.cpp:7231) — cast the 1-4
 // stored spells then expire the sequencer store effect.
 function fxActivateSpellSequencer(owner, target, fx) {
 	if (owner?.Type !== ScriptableType.ST_ACTOR) return FX_RESULT.NOT_APPLIED;
@@ -4044,12 +4044,12 @@ function fxActivateSpellSequencer(owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_remove_projectile (op 0x111, FXOpcodes.cpp:7466) — clean up projectiles in
+// fx_remove_projectile (op 0x111, FXOpcodes.cpp:7500) — clean up projectiles in
 // radius; mode 2 a single type, 0/1 a 2da list (clearair default).
 function fxRemoveProjectile(owner, target, fx, ctx) {
 	const area = target ? target.getCurrentArea() : owner.getCurrentArea();
 	if (!area) return FX_RESULT.NOT_APPLIED;
-	// HandleProjectile (FXOpcodes.cpp:7472–7485): clean up the area's flying projectile of that
+	// HandleProjectile (FXOpcodes.cpp:7506–7519): clean up the area's flying projectile of that
 	// type when the effect point is inside its radius, and the target's matching effects.
 	// `piter` is declared but never advanced in the oracle's `while (cnt--)`, so every pass
 	// re-reads `projectiles.front()`: only the head can ever be cleaned, and a match behind it
@@ -4081,7 +4081,7 @@ function fxRemoveProjectile(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_monster_summoning (op 0x7f, FXOpcodes.cpp:4130) — the MONSUM/ANISUM 2da
+// fx_monster_summoning (op 0x7f, FXOpcodes.cpp:4145) — the MONSUM/ANISUM 2da
 // table by Parameter2; 5-9 hostile, else friendly.
 const MONSTER_SUMMONING_2DA = [
 	"MONSUM01",
@@ -4095,7 +4095,7 @@ const MONSTER_SUMMONING_2DA = [
 	"ANISUM01",
 	"ANISUM02",
 ];
-/** fxMonsterSummoning (FXOpcodes.cpp:4130–4185). */
+/** fxMonsterSummoning (FXOpcodes.cpp:4145–4200). */
 function fxMonsterSummoning(owner, target, fx, ctx) {
 	if (!owner) return FX_RESULT.NOT_APPLIED;
 	if (!owner.getCurrentArea()) return FX_RESULT.APPLIED;
@@ -4114,13 +4114,13 @@ function fxMonsterSummoning(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_restore_spell_level (op 0x105 "RestoreSpells", FXOpcodes.cpp:7247).
+// fx_restore_spell_level (op 0x105 "RestoreSpells", FXOpcodes.cpp:7281).
 function fxRestoreSpells(_o, target, fx) {
 	target.restoreSpellLevel?.(fx.Parameter1, fx.Parameter2);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_iwdee_monster_summoning (op 0x14b, FXOpcodes.cpp:8431) — the smtables 2da
+// fx_iwdee_monster_summoning (op 0x14b, FXOpcodes.cpp:8466) — the smtables 2da
 // lookup; always source-ally.
 function fxIwdeeMonsterSummoning(owner, target, fx, ctx) {
 	let table = fx.Resource;
@@ -4144,7 +4144,7 @@ function fxIwdeeMonsterSummoning(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_create_spell_sequencer (op 0x101, FXOpcodes.cpp:7176) — dupe guard then the
+// fx_create_spell_sequencer (op 0x101, FXOpcodes.cpp:7210) — dupe guard then the
 // sequencer-creation GUI event for party members.
 function fxCreateSpellSequencer(_o, target, fx, ctx) {
 	if (target.fxqueue.hasEffectWithSource("Sequencer:Store", fx.SourceRef)) {
@@ -4158,7 +4158,7 @@ function fxCreateSpellSequencer(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_resist_spell_and_message (op 0x144 "Protection:Spell3", FXOpcodes.cpp:8216)
+// fx_resist_spell_and_message (op 0x144 "Protection:Spell3", FXOpcodes.cpp:8251)
 // — IWD targeting, converts to Protection:Spell2, displays the resisted message.
 function fxResistSpellAndMessage(owner, target, fx, ctx) {
 	if (!target.fxqueue.checkIWDTargeting(owner, target, fx.Parameter1, fx.Parameter2, fx)) {
@@ -4166,7 +4166,7 @@ function fxResistSpellAndMessage(owner, target, fx, ctx) {
 	}
 	fx.Opcode = ctx.resolveEffect("Protection:Spell2");
 	if (!resRefEquals(fx.Resource, fx.SourceRef)) return FX_RESULT.APPLIED;
-	// FXOpcodes.cpp:8233–8254 — resolve Resource to an item / spell / 7-char-truncated
+	// FXOpcodes.cpp:8268–8289 — resolve Resource to an item / spell / 7-char-truncated
 	// spell, set the RESOURCE token to its name, and only then show ResResisted.
 	let sourceNameRef = 0xffffffff; // ieStrRef::INVALID
 	const res = fx.Resource;
@@ -4181,7 +4181,7 @@ function fxResistSpellAndMessage(owner, target, fx, ctx) {
 			sourceNameRef = gd.getSpell(tmp, true)?.SpellName ?? 0xffffffff;
 	}
 	if (sourceNameRef !== 0xffffffff) {
-		// FXOpcodes.cpp:8253 — `core->GetTokenDictionary()["RESOURCE"] = core->GetString(
+		// FXOpcodes.cpp:8288 — `core->GetTokenDictionary()["RESOURCE"] = core->GetString(
 		// sourceNameRef, STRING_FLAGS::NONE)`: the token dictionary, not the GetVar/SetVar
 		// one this used to write (W19-S4-03).
 		getTokenDictionary().set("RESOURCE", ctx.getString?.(sourceNameRef) ?? "");
@@ -4191,7 +4191,7 @@ function fxResistSpellAndMessage(owner, target, fx, ctx) {
 	return FX_RESULT.ABORT;
 }
 
-// fx_replace_creature (op 0x97, FXOpcodes.cpp:4937) — remove the old creature
+// fx_replace_creature (op 0x97, FXOpcodes.cpp:4964) — remove the old creature
 // (silently/chunky/normal death) then summon the replacement (no unsummon).
 function fxReplaceCreature(owner, target, fx, ctx) {
 	if (!ctx.gameData?.exists?.(fx.Resource, 0x3f1 /* IE_CRE_CLASS_ID */))
@@ -4245,7 +4245,7 @@ function fxReplaceCreature(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_teleport_field (op 0xde "RandomTeleport", FXOpcodes.cpp:6319) — random point
+// fx_teleport_field (op 0xde "RandomTeleport", FXOpcodes.cpp:6353) — random point
 // within Parameter1 of the effect position.
 function fxRandomTeleport(_o, target, fx, ctx) {
 	const map = target.getCurrentArea();
@@ -4259,7 +4259,7 @@ function fxRandomTeleport(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_dimension_door (op 0x7c, FXOpcodes.cpp:4026) — the four teleport modes.
+// fx_dimension_door (op 0x7c, FXOpcodes.cpp:4041) — the four teleport modes.
 function fxDimensionDoor(owner, target, fx) {
 	// `Point p;` default-constructs to (0,0) (Region.h:28–60), so an unhandled
 	// Parameter2 teleports to the origin rather than nowhere — FX-15 (r1805).
@@ -4289,7 +4289,7 @@ function fxDimensionDoor(owner, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_seven_eyes (op 0x14f, FXOpcodes.cpp:8519) — the eye spell state + extstate
+// fx_seven_eyes (op 0x14f, FXOpcodes.cpp:8554) — the eye spell state + extstate
 // bit; learns the eye spell on first apply.
 function fxSevenEyes(_o, target, fx) {
 	if (target.setSpellState(fx.Parameter1)) return FX_RESULT.APPLIED;
@@ -4299,7 +4299,7 @@ function fxSevenEyes(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_teleport_to_target (op 0x112, FXOpcodes.cpp:7519) — jump to a random enemy
+// fx_teleport_to_target (op 0x112, FXOpcodes.cpp:7553) — jump to a random enemy
 // farther than 20; the enemy targeting rides a seam.
 function fxTeleportToTarget(_o, target, _fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
@@ -4316,7 +4316,7 @@ function fxTeleportToTarget(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_drop_weapon (op 0x108, FXOpcodes.cpp:7275) — drop by resource, equipped
+// fx_drop_weapon (op 0x108, FXOpcodes.cpp:7309) — drop by resource, equipped
 // slot, or the given slot.
 function fxDropWeapon(_o, target, fx) {
 	if (fx.Resource) {
@@ -4337,7 +4337,7 @@ function fxDropWeapon(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_knock (op 0x7d "Unlock", FXOpcodes.cpp:4061) — unlock the door/container at
+// fx_knock (op 0x7d "Unlock", FXOpcodes.cpp:4076) — unlock the door/container at
 // the effect position if its lock difficulty is below 100.
 function fxKnock(owner, _target, fx) {
 	const map = owner.getCurrentArea();
@@ -4355,7 +4355,7 @@ function fxKnock(owner, _target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_casting_glow (op 0x8c, FXOpcodes.cpp:4561–4605) — the cgtable glow (or, for iwd2's
+// fx_casting_glow (op 0x8c, FXOpcodes.cpp:4582–4626) — the cgtable glow (or, for iwd2's
 // SpellCastEffect, the hit) VVC on the caster, offset like a projectile start and raised by
 // the creature height; out-of-table types become a sparkle. Resource is the end sound.
 function fxCastingGlow(owner, target, fx, ctx) {
@@ -4369,7 +4369,7 @@ function fxCastingGlow(owner, target, fx, ctx) {
 		// only dragons get a different z offset (x and y are the projectile's)
 		let heightmod = ctx.hasFeature(GFFlags.PST_STATE_FLAGS) ? ProHeights.None : ProHeights.Normal;
 		if (target.validTarget(GA.BIGBAD)) heightmod = ProHeights.Dragon;
-		// Projectile::GetStartOffset(target) (Projectile.cpp:2193–2252) reads only the
+		// Projectile::GetStartOffset(target) (Projectile.cpp:2183–2242) reads only the
 		// PST_STATE_FLAGS feature, so the module function takes the services directly
 		// (r1688 W10-OPC-13: the port fabricated a `this` for the prototype method).
 		const offset = getStartOffsetFor(ctx, target);
@@ -4383,7 +4383,7 @@ function fxCastingGlow(owner, target, fx, ctx) {
 		target.addVVCell(sca);
 	} else {
 		// simulate sparkle casting glows
-		// fx_sparkle_ref (FXOpcodes.cpp:4597): the ref resolved through the same registry as
+		// fx_sparkle_ref (FXOpcodes.cpp:4618): the ref resolved through the same registry as
 		// every other call site (r1688 W10-OPC-14 — an inline `opcode: -1` literal would be
 		// dropped by createEffectCopy when the fallback svc reads `ref.opcode`).
 		target.applyEffectCopy(fx, ctx.resolveEffect("Sparkle"), owner, fx.Parameter2, 3);
@@ -4395,13 +4395,13 @@ function fxCastingGlow(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_iwd_visual_spell_hit (op 0xe9, FXOpcodes.cpp:8289) — the spell-hit
+// fx_iwd_visual_spell_hit (op 0xe9, FXOpcodes.cpp:8324) — the spell-hit
 // projectile; the projectile server rides a seam.
 function fxIwdVisualSpellHit(owner, target, fx, ctx) {
 	if (!owner) return FX_RESULT.NOT_APPLIED;
 	const map = owner.getCurrentArea();
 	if (!map) return FX_RESULT.NOT_APPLIED;
-	// FXOpcodes.cpp:8301–8319: SpellHitEffectPoint's sheffect.ids indices (> 200 with
+	// FXOpcodes.cpp:8336–8354: SpellHitEffectPoint's sheffect.ids indices (> 200 with
 	// Parameter4) are projectile indices as is; the others are 0x1001 + type
 	const index = fx.Parameter4 && fx.Parameter2 > 200 ? fx.Parameter2 : 0x1001 + fx.Parameter2;
 	const pro = ctx.getProjectileByIndex?.(index);
@@ -4413,14 +4413,14 @@ function fxIwdVisualSpellHit(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_drain_items (op 0xf3, FXOpcodes.cpp:6978) — deplete magic items (bg2 only).
+// fx_drain_items (op 0xf3, FXOpcodes.cpp:7012) — deplete magic items (bg2 only).
 function fxDrainItems(_o, target, fx, ctx) {
 	if (ctx.hasFeature(GFFlags.FIXED_MORALE_OPCODE)) return FX_RESULT.NOT_APPLIED;
 	target.inventory.depleteItem(fx.Parameter1);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_drain_spells (op 0xf4, FXOpcodes.cpp:6989) — deplete Parameter1 spells of
+// fx_drain_spells (op 0xf4, FXOpcodes.cpp:7023) — deplete Parameter1 spells of
 // the priest/wizard type.
 function fxDrainSpells(_o, target, fx) {
 	const book = target.spellbook ?? target.services.spellbook;
@@ -4432,7 +4432,7 @@ function fxDrainSpells(_o, target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_remove_creature (op 0x96, FXOpcodes.cpp:5196) — destroy the target (or the
+// fx_remove_creature (op 0x96, FXOpcodes.cpp:5223) — destroy the target (or the
 // actor named by Resource); leave-party is handled automagically.
 function fxRemoveCreature(_o, target, fx, ctx) {
 	const map = target
@@ -4444,7 +4444,7 @@ function fxRemoveCreature(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_familiar_constitution_loss (op 0xc3 "FamiliarBond", FXOpcodes.cpp:5735) —
+// fx_familiar_constitution_loss (op 0xc3 "FamiliarBond", FXOpcodes.cpp:5762) —
 // when the familiar dies (STATE_NOSAVE), the protagonist loses 1 CON.
 function fxFamiliarBond(_o, target, fx, ctx) {
 	if (!target.stateGet(IE.STATE_NOSAVE)) return FX_RESULT.APPLIED;
@@ -4458,26 +4458,26 @@ function fxFamiliarBond(_o, target, fx, ctx) {
 		FX_DURATION.INSTANT_PERMANENT,
 	);
 	ctx.applyEffect?.(newfx, master, master);
-	// FXOpcodes.cpp:5750–5756 — also remove the maximum-HP bonus (multiplicative,
+	// FXOpcodes.cpp:5777–5783 — also remove the maximum-HP bonus (multiplicative,
 	// negated Parameter1) and deal crushing damage for the familiar's half HP.
 	const hpRemoval = target.fxqueue.createEffect(
 		ctx.resolveEffect("MaximumHPModifier"),
 		-(fx.Parameter1 | 0) >>> 0, // (ieDword)(-(signed)fx->Parameter1)
-		MOD_TYPE.MULTIPLICATIVE, // :5751 literal 3
+		MOD_TYPE.MULTIPLICATIVE, // :5778 literal 3
 		FX_DURATION.INSTANT_PERMANENT,
 	);
 	ctx.applyEffect?.(hpRemoval, master, master);
 	const crush = target.fxqueue.createEffect(
 		ctx.resolveEffect("Damage"),
 		fx.Parameter1,
-		DAMAGE.DAMAGE_CRUSHING << 16, // :5755
+		DAMAGE.DAMAGE_CRUSHING << 16, // :5782
 		FX_DURATION.INSTANT_PERMANENT,
 	);
 	ctx.applyEffect?.(crush, master, master);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_dispel_effects (op 0x3a, FXOpcodes.cpp:2645) — the magic-weapon dispel
+// fx_dispel_effects (op 0x3a, FXOpcodes.cpp:2657) — the magic-weapon dispel
 // (TobEx/EE upper word) then the level-based effect dispel.
 function fxDispelEffects(_o, target, fx, ctx) {
 	const slot = Inventory.getMagicSlot();
@@ -4515,7 +4515,7 @@ function fxDispelEffects(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_proficiency (op 0xe9, FXOpcodes.cpp:6707) — only raises the stat if the
+// fx_proficiency (op 0xe9, FXOpcodes.cpp:6741) — only raises the stat if the
 // previous value was smaller.
 function fxProficiency(_o, target, fx) {
 	if (fx.Parameter2 >= MAX_STATS) return FX_RESULT.NOT_APPLIED;
@@ -4523,13 +4523,13 @@ function fxProficiency(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_change_backstab (op 0x154, FXOpcodes.cpp:8605).
+// fx_change_backstab (op 0x154, FXOpcodes.cpp:8640).
 function fxChangeBackstab(_o, target, fx) {
 	target.BackstabResRef = fx.Resource;
 	return FX_RESULT.APPLIED;
 }
 
-// fx_critical_hit_modifier (op 0x12d, FXOpcodes.cpp:7840) — the EE weapon/
+// fx_critical_hit_modifier (op 0x12d, FXOpcodes.cpp:7875) — the EE weapon/
 // category/attack-type eligibility filters then the critical-hit bonus.
 function fxCriticalHit(_o, target, fx) {
 	const wi = target.weaponInfo?.[target.usedLeftHand ?? 0];
@@ -4538,7 +4538,7 @@ function fxCriticalHit(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_change_bardsong (op 0xfb, FXOpcodes.cpp:7042) — remove the other song
+// fx_change_bardsong (op 0xfb, FXOpcodes.cpp:7076) — remove the other song
 // effects (permanent timing) then set the new song.
 function fxChangeBardSong(_o, target, fx, ctx) {
 	const songType = ctx.hasFeature(GFFlags.RULES_3ED) ? IE_IWD2_SPELL_SONG : IE_SPL.SONG;
@@ -4555,7 +4555,7 @@ function fxChangeBardSong(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_select_spell (op 0xd6 "CastFromList", FXOpcodes.cpp:6093) — the UAW
+// fx_select_spell (op 0xd6 "CastFromList", FXOpcodes.cpp:6120) — the UAW
 // all-mage vs 2da-spells action level; the GUI dictionary rides a seam.
 function fxSelectSpell(_o, target, fx, ctx) {
 	const book = target.spellbook ?? target.services.spellbook;
@@ -4568,13 +4568,13 @@ function fxSelectSpell(_o, target, fx, ctx) {
 		book.setCustomSpellInfo(data, fx.SourceRef, 0);
 		ctx.setDictionary?.({ ActionLevel: 11 }); // UAW_2DASPELLS
 	}
-	// FXOpcodes.cpp:6111–6115 — force an action-bar redraw; the effect must not stick
+	// FXOpcodes.cpp:6138–6142 — force an action-bar redraw; the effect must not stick
 	ctx.setDictionary?.({ Type: -1 });
 	ctx.setEventFlag?.(8); // EF_ACTION
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cast_spell_on_condition (op 0xe8, FXOpcodes.cpp:6448–6704) — Fire Shield /
+// fx_cast_spell_on_condition (op 0xe8, FXOpcodes.cpp:6482–6738) — Fire Shield /
 // contingency: deplete the stored spells, pick the cast target, check the condition
 // and cast the stored spells directly.
 function fxCastSpellOnCondition(owner, target, fx, ctx) {
@@ -4605,7 +4605,7 @@ function fxCastSpellOnCondition(owner, target, fx, ctx) {
 			break;
 	}
 	if (!actor) return FX_RESULT.APPLIED;
-	// FXOpcodes.cpp:6513–6704 — check the condition, then cast the stored spells
+	// FXOpcodes.cpp:6547–6738 — check the condition, then cast the stored spells
 	const P = OpcodeParams;
 	const T = TRIGGER;
 	let condition = false;
@@ -4662,9 +4662,9 @@ function fxCastSpellOnCondition(owner, target, fx, ctx) {
 			break;
 		case P.COND_TIMEOFDAY: // BGEE: Night Club
 			if (actor !== target) break;
-			// FXOpcodes.cpp:6585–6590 — `parameters->int0Parameter = fx->IsVariable;
+			// FXOpcodes.cpp:6619–6624 — `parameters->int0Parameter = fx->IsVariable;
 			// GameScript::TimeOfDay(nullptr, parameters)`: the band law reads only that word
-			// (Triggers.cpp:3965–3981). Calling it directly replaces a synthesised
+			// (Triggers.cpp:3975–3991). Calling it directly replaces a synthesised
 			// "TimeOfDay(N)" string re-parsed through the install's trigger.ids (W17-S4-11).
 			condition = ctx.timeOfDay ? Boolean(ctx.timeOfDay(fx.IsVariable)) : false;
 			break;
@@ -4691,7 +4691,7 @@ function fxCastSpellOnCondition(owner, target, fx, ctx) {
 			condition = hp < fx.IsVariable;
 			break;
 		case P.COND_HP_PERCENT_LT: // HPPercentLT(Myself, 'Extra')
-			// FXOpcodes.cpp:6621 — `IsVariable * GetStat(MAXHITPOINTS) / 100` is an unsigned
+			// FXOpcodes.cpp:6655 — `IsVariable * GetStat(MAXHITPOINTS) / 100` is an unsigned
 			// product: it wraps at 2^32 before the division (SP33-3).
 			condition = hp < Math.trunc((Math.imul(fx.IsVariable, maxhp) >>> 0) / 100);
 			break;
@@ -4749,7 +4749,7 @@ function fxCastSpellOnCondition(owner, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_generate_wish (op 0x137, FXOpcodes.cpp:7966–7998) — pick a wishcode.2da row whose
+// fx_generate_wish (op 0x137, FXOpcodes.cpp:8001–8033) — pick a wishcode.2da row whose
 // [min, max] range holds the target's WIS (or Parameter2 stat), scanning down from a
 // random row, and apply its spell. The unsigned index wrap is kept: once the scan passes
 // row 0 it checks the last row and then ends one row further down.
@@ -4779,7 +4779,7 @@ function fxGenerateWish(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_immune_to_weapon (op 0x78 "Protection:Weapons", FXOpcodes.cpp:3922) — the
+// fx_immune_to_weapon (op 0x78 "Protection:Weapons", FXOpcodes.cpp:3937) — the
 // enchantment/magical/silver/twohanded/cursed/cold-iron immunity mask/value.
 function fxImmuneToWeapon(_o, _target, fx) {
 	if (!fx.FirstApply) return FX_RESULT.APPLIED;
@@ -4844,17 +4844,17 @@ function fxImmuneToWeapon(_o, _target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_visual_animation_effect (op 0x79, FXOpcodes.cpp:3984) — doesn't work in any
+// fx_visual_animation_effect (op 0x79, FXOpcodes.cpp:3999) — doesn't work in any
 // original engine version.
 function fxVisualAnimationEffect() {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_disable_spellcasting (op 0x91, FXOpcodes.cpp:4700) — the iwd2/bg2 casting
+// fx_disable_spellcasting (op 0x91, FXOpcodes.cpp:4727) — the iwd2/bg2 casting
 // disable bitfields.
 const DSC_BITS_IWD2 = [1, 14, 6, 2, 4, 8, 16];
 const DSC_BITS_BG2 = [1, 4, 2, 8, 16, 14, 6];
-/** fxDisableSpellcasting (FXOpcodes.cpp:4700–4738). */
+/** fxDisableSpellcasting (FXOpcodes.cpp:4727–4765). */
 function fxDisableSpellcasting(_o, target, fx, ctx) {
 	const book = target.spellbook ?? target.services.spellbook;
 	const mageBooks =
@@ -4879,7 +4879,7 @@ function fxDisableSpellcasting(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_create_contingency (op 0xea, FXOpcodes.cpp:6722) — cutscene veto, dupe
+// fx_create_contingency (op 0xea, FXOpcodes.cpp:6756) — cutscene veto, dupe
 // guard, then the contingency-creation GUI event.
 function fxCreateContingency(_o, target, fx, ctx) {
 	if (ctx.inCutSceneMode()) return FX_RESULT.NOT_APPLIED;
@@ -4896,7 +4896,7 @@ function fxCreateContingency(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_spelltrap (op 0x103 "Spelltrap", FXOpcodes.cpp:7222) — the spell-trap
+// fx_spelltrap (op 0x103 "Spelltrap", FXOpcodes.cpp:7256) — the spell-trap
 // overlay; absorbs spells down to zero.
 function fxSpelltrap(_o, target, fx) {
 	if (fx.Parameter3) {
@@ -4909,7 +4909,7 @@ function fxSpelltrap(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_animation_id_modifier (op 0x35, FXOpcodes.cpp:2525) — non-permanent /
+// fx_animation_id_modifier (op 0x35, FXOpcodes.cpp:2537) — non-permanent /
 // remove / permanent animation-id change.
 function fxAnimationId(_o, target, fx, ctx) {
 	switch (fx.Parameter2) {
@@ -4928,14 +4928,14 @@ function fxAnimationId(_o, target, fx, ctx) {
 	}
 }
 
-// fx_damage_animation (op 0x9a, FXOpcodes.cpp:5233) — Parameter1 is a gemrb
+// fx_damage_animation (op 0x9a, FXOpcodes.cpp:5260) — Parameter1 is a gemrb
 // extension; Parameter2's high byte affects critical damage animations (PST).
 function fxDamageAnimation(_o, target, fx) {
 	target.playDamageAnimation?.(fx.Parameter2, !fx.Parameter1);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// GetFamiliar (FXOpcodes.cpp:5603–5659): create the familiar as EA_FAMILIAR next to the
+// GetFamiliar (FXOpcodes.cpp:5630–5686): create the familiar as EA_FAMILIAR next to the
 // effect point, make it an NPC, give it FamiliarBond (half its HP), the FamiliarMarker
 // (2 on ToB) and the summoner +half-HP max-HP bonus, and play Resource2 once.
 function getFamiliar(owner, target, fx, resource, ctx) {
@@ -4975,7 +4975,7 @@ function getFamiliar(owner, target, fx, resource, ctx) {
 	return fam;
 }
 
-// fx_find_familiar (op 0xc0, FXOpcodes.cpp:5665) — the alignment-based familiar
+// fx_find_familiar (op 0xc0, FXOpcodes.cpp:5692) — the alignment-based familiar
 // lookup; the GetFamiliar summon rides a seam.
 function fxFindFamiliar(owner, target, fx, ctx) {
 	if (!target || !owner) return FX_RESULT.NOT_APPLIED;
@@ -5008,7 +5008,7 @@ function fxFindFamiliar(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_familiar_marker (op 0xc4, FXOpcodes.cpp:5762) — the ToB familiar upgrade +
+// fx_familiar_marker (op 0xc4, FXOpcodes.cpp:5789) — the ToB familiar upgrade +
 // the familiar block/owner bookkeeping.
 function fxFamiliarMarker(_o, target, fx, ctx) {
 	if (!target) return FX_RESULT.NOT_APPLIED;
@@ -5035,7 +5035,7 @@ function fxFamiliarMarker(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_set_area_effect (op 0xfc "SetTrap", FXOpcodes.cpp:7061–7114) — a thief's snare:
+// fx_set_area_effect (op 0xfc "SetTrap", FXOpcodes.cpp:7095–7148) — a thief's snare:
 // the saved-trap limit and under-attack guards, the set-traps roll (failure may spring the
 // "F" spell on the setter), then the trap is cast at the point.
 function fxSetTrap(owner, target, fx, ctx) {
@@ -5078,7 +5078,7 @@ function fxSetTrap(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_alter_animation (op 0x153, FXOpcodes.cpp:8568–8600) — every area animation named
+// fx_alter_animation (op 0x153, FXOpcodes.cpp:8603–8635) — every area animation named
 // with the Resource prefix (within IsVariable of the point on the EE opcode) gets a spell
 // hit projectile and its sequence bits changed by the Parameter1 BitOp, then restarts.
 function fxAlterAnimation(owner, _target, fx, ctx) {
@@ -5106,7 +5106,7 @@ function fxAlterAnimation(owner, _target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_cutscene2 (op 0x12a "CutScene2", FXOpcodes.cpp:350, :7767–7815) — store the party's locations (1: the
+// fx_cutscene2 (op 0x12a "CutScene2", FXOpcodes.cpp:350, :7802–7850) — store the party's locations (1: the
 // saved locations, 2: none, else the plane locations), enter cutscene mode and run the
 // cut250a (or Resource) script's blocks.
 function fxCutScene2(_o, _target, fx, ctx) {
@@ -5146,7 +5146,7 @@ function fxCutScene2(_o, _target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_item_usability (op 0x13f, FXOpcodes.cpp:8159) — the TobEx/EE actor-name /
+// fx_item_usability (op 0x13f, FXOpcodes.cpp:8194) — the TobEx/EE actor-name /
 // scripting-name / IDS usability check; Power 0 blocks, Power 1 restricts.
 function fxItemUsability(_o, target, fx, ctx) {
 	const value = fx.Parameter1;
@@ -5169,7 +5169,7 @@ function fxItemUsability(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_modal_movement_check (op 0x16b "ModalStateCheck", FXOpcodes.cpp:8643) —
+// fx_modal_movement_check (op 0x16b "ModalStateCheck", FXOpcodes.cpp:8678) —
 // queried elsewhere; any real modal state is eligible when IsVariable is None.
 function fxModalStateCheck(_o, target, fx) {
 	const state = fx.IsVariable;
@@ -5179,7 +5179,7 @@ function fxModalStateCheck(_o, target, fx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_find_traps (op 0x96, FXOpcodes.cpp:4840–4931) — reveal trapped doors/containers/
+// fx_find_traps (op 0x96, FXOpcodes.cpp:4867–4958) — reveal trapped doors/containers/
 // triggers + secret doors + dispel illusions within half the visual range.
 function fxFindTraps(_o, target, fx, ctx) {
 	const map = target.getCurrentArea();
@@ -5193,7 +5193,7 @@ function fxFindTraps(_o, target, fx, ctx) {
 		case 1: // find traps
 			if (ctx.hasFeature(GFFlags.RULES_3ED)) {
 				skill = target.getSkill?.(IE.IE_SEARCH) ?? target.getStat(IE.IE_SEARCH);
-				diSkill = (skill * 7) >>> 0; // FXOpcodes.cpp:4847,4855
+				diSkill = (skill * 7) >>> 0; // FXOpcodes.cpp:4874,4882
 			} else {
 				skill = target.getStat(IE.IE_TRAPS);
 				diSkill = target.getStat(IE.IE_DETECTILLUSIONS) >>> 0;
@@ -5233,7 +5233,7 @@ function fxFindTraps(_o, target, fx, ctx) {
 				neighbour.destroySelf?.();
 				continue;
 			}
-			const check = neighbour.luckyRoll(1, 100, 0, LR.NEGATIVE) >>> 0; // FXOpcodes.cpp:4902
+			const check = neighbour.luckyRoll(1, 100, 0, LR.NEGATIVE) >>> 0; // FXOpcodes.cpp:4929
 			if (diSkill < check) continue;
 			// remove all illusion effects, not just invisibility
 			neighbour.cureInvisibility();
@@ -5254,13 +5254,13 @@ function fxFindTraps(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_crash (op 0x104/0x138 + the unimplemented EE slots, FXOpcodes.cpp:7240) —
+// fx_crash (op 0x104/0x138 + the unimplemented EE slots, FXOpcodes.cpp:7274) —
 // the original crashes / these are unimplemented; a safe no-op.
 function fxCrash() {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** fx_unknown (FXOpcodes.cpp:8667–8671) — verified, unit-tested (fxopcodes.test.js). */
+/** fx_unknown (FXOpcodes.cpp:8702–8706) — verified, unit-tested (fxopcodes.test.js). */
 function fxUnknown(_owner, _target, fx) {
 	log(
 		LogLevel.ERROR,
@@ -5274,7 +5274,7 @@ function fxUnknown(_owner, _target, fx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// MaybeTransformTo (FXOpcodes.cpp:3701) — an expiring create-item effect becomes
+// MaybeTransformTo (FXOpcodes.cpp:3716) — an expiring create-item effect becomes
 // a delayed remove-item effect inheriting the parameters.
 function maybeTransformTo(fx, ref, ctx) {
 	if ((fx.TimingMode & 0xff) === FX_DURATION.INSTANT_LIMITED) {
@@ -5285,7 +5285,7 @@ function maybeTransformTo(fx, ref, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_create_item_days (op 0xff, FXOpcodes.cpp:7140) — create with a day expiry.
+// fx_create_item_days (op 0xff, FXOpcodes.cpp:7174) — create with a day expiry.
 function fxCreateItemDays(_o, target, fx, ctx) {
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
 	let receiver = target;
@@ -5302,7 +5302,7 @@ function fxCreateItemDays(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_create_magic_item (op 0x6f, FXOpcodes.cpp:3713) — create in the magic slot;
+// fx_create_magic_item (op 0x6f, FXOpcodes.cpp:3728) — create in the magic slot;
 // IWD blocks two-handed creation when the shield slot is filled.
 function fxCreateMagicItem(_o, target, fx, ctx) {
 	if (!fx.Parameter3) fx.Parameter3 = fx.Parameter1;
@@ -5335,14 +5335,14 @@ function fxCreateMagicItem(_o, target, fx, ctx) {
 	return maybeTransformTo(fx, "Item:Remove", ctx);
 }
 
-// fx_create_item_in_slot (op 0x8f, FXOpcodes.cpp:4659).
+// fx_create_item_in_slot (op 0x8f, FXOpcodes.cpp:4686).
 function fxCreateItemInSlot(_o, target, fx, ctx) {
 	const slot = ctx.querySlot?.(fx.Parameter2) ?? fx.Parameter2;
 	target.inventory.setSlotItemRes(fx.Resource, slot, fx.Parameter1, fx.Parameter3, fx.Parameter4);
 	return maybeTransformTo(fx, "Item:Remove", ctx);
 }
 
-// fx_create_inventory_item (op 0x7a, FXOpcodes.cpp:3992) — EE random choice of
+// fx_create_inventory_item (op 0x7a, FXOpcodes.cpp:4007) — EE random choice of
 // up to 3 resources; familiar items go to the protagonist.
 function fxCreateInventoryItem(_o, target, fx, ctx) {
 	const refs = [fx.Resource, fx.Resource2, fx.Resource3];
@@ -5365,10 +5365,10 @@ function fxCreateInventoryItem(_o, target, fx, ctx) {
 	return ret;
 }
 
-// fx_equip_item (op 0x71, FXOpcodes.cpp:3763) — equip by slot effect type.
+// fx_equip_item (op 0x71, FXOpcodes.cpp:3778) — equip by slot effect type.
 function fxEquipItem(_o, target, fx, ctx) {
 	const eff = ctx.querySlotEffects?.(fx.Parameter2) ?? 0;
-	// SLOT_EFFECT_NONE (0) / SLOT_EFFECT_MELEE (4, Interface.h:224) → set the equipped
+	// SLOT_EFFECT_NONE (0) / SLOT_EFFECT_MELEE (4, Interface.h:226) → set the equipped
 	// header; every other slot effect goes through EquipItem
 	if (eff === SLOT_EFFECT.NONE || eff === SLOT_EFFECT.MELEE)
 		target.inventory.setEquippedSlot?.(fx.Parameter2, fx.Parameter1);
@@ -5377,19 +5377,19 @@ function fxEquipItem(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_remove_item (op 0x70, FXOpcodes.cpp:3743) — destroy the first item + sound.
+// fx_remove_item (op 0x70, FXOpcodes.cpp:3758) — destroy the first item + sound.
 function fxRemoveItem(_o, target, fx, ctx) {
 	if (target.inventory.destroyItem(fx.Resource, 0, 1)) {
 		target.reinitQuickSlots?.();
 		// "EFF_M02" was hardcoded in the originals (DS_ITEM_GONE); the EEs added options
-		// (FXOpcodes.cpp:3749–3756)
+		// (FXOpcodes.cpp:3764–3771)
 		const sound = [
 			ctx.gameData?.defaultSounds?.[9 /* DS_ITEM_GONE, defsounds.h:26 */] || "EFF_M02",
 			"AMB_D02B",
 			fx.Resource2,
 		][fx.Parameter1];
 		// GemRB's three arms are `PlayDefaultSound(DS_ITEM_GONE, GUI)` and two
-		// `Play(…, AudioPreset::ScreenAction, SFXChannel::GUI)` calls (:3750–3756), so the
+		// `Play(…, AudioPreset::ScreenAction, SFXChannel::GUI)` calls (:3765–3771), so the
 		// seam gets the channel too — the GUI channel is what keeps the blip out of the
 		// positional mix. An empty Resource2 (Parameter1 2 with no resref) plays nothing,
 		// exactly like GemRB's Play("") resolves to silence.
@@ -5398,14 +5398,14 @@ function fxRemoveItem(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_remove_inventory_item (op 0x7b, FXOpcodes.cpp:4015) — works on any item;
+// fx_remove_inventory_item (op 0x7b, FXOpcodes.cpp:4030) — works on any item;
 // selective destruction via Parameter2/Parameter1 bitfield (gemrb extension).
 function fxRemoveInventoryItem(_o, target, fx) {
 	target.inventory.destroyItem(fx.Resource, fx.Parameter2 ? fx.Parameter1 : 0, 0);
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// CopyPolymorphStats (FXOpcodes.cpp:4382–4399): the polystat stats of the new creature
+// CopyPolymorphStats (FXOpcodes.cpp:4397–4416): the polystat stats of the new creature
 // into the target's polymorph cache; the stance resets (some forms lack conjure anims).
 function copyPolymorphStats(source, target, polystats) {
 	for (let i = 0; i < polystats.length; i++) {
@@ -5414,8 +5414,8 @@ function copyPolymorphStats(source, target, polystats) {
 	target.setStance(IE_ANI.AWAKE);
 }
 
-// fx_polymorph (op 0x87, FXOpcodes.cpp:4400–4459) — turn into the Resource creature: the
-// polymorph cache (Actor.h:523) keeps only the polystat.2da stats of the last form.
+// fx_polymorph (op 0x87, FXOpcodes.cpp:4417–4480) — turn into the Resource creature: the
+// polymorph cache (Actor.h:522) keeps only the polystat.2da stats of the last form.
 function fxPolymorph(_o, target, fx, ctx) {
 	if (!ctx.gameData?.exists?.(fx.Resource, 0x3f1 /* IE_CRE_CLASS_ID */)) {
 		// kill all polymorph effects + destroy the magic item slot
@@ -5429,7 +5429,7 @@ function fxPolymorph(_o, target, fx, ctx) {
 	let cached = true;
 	if (!target.polymorphCache) {
 		cached = false;
-		// Actor.h:523 — `std::unique_ptr<PolymorphCache>`; the port owns the record
+		// Actor.h:522 — `std::unique_ptr<PolymorphCache>`; the port owns the record
 		// class (core/PolymorphCache.js), so the opcode allocates the class, not a
 		// bare literal (w10 SCR-9: the class had no consumer).
 		target.polymorphCache = new PolymorphCache();
@@ -5457,7 +5457,7 @@ function fxPolymorph(_o, target, fx, ctx) {
 	return FX_RESULT.APPLIED;
 }
 
-// fx_puppet_master (op 0xec "ProjectImage", FXOpcodes.cpp:6827) — mislead /
+// fx_puppet_master (op 0xec "ProjectImage", FXOpcodes.cpp:6861) — mislead /
 // project image / simulacrum copies; CopySelf rides a seam.
 function fxProjectImage(_o, target, fx, ctx) {
 	const copy = ctx.copySelf?.(target, fx.Parameter2 === 1);
@@ -5470,10 +5470,10 @@ function fxProjectImage(_o, target, fx, ctx) {
 			puppetRef = "mislead";
 			copy.setBase(IE.IE_SEX, IE.SEX_ILLUSION);
 			copy.setBase(IE.IE_MAXHITPOINTS, Math.trunc(copy.getBase(IE.IE_MAXHITPOINTS) / 2));
-			// :6848–6852 — a mislead copy of a non-ally gets the "{:.7}m" class script
+			// :6882–6886 — a mislead copy of a non-ally gets the "{:.7}m" class script
 			if (copy.getBase(IE.IE_EA) !== IE.EA_ALLY) {
 				const classScript = String(target.getScript(SCR.CLASS) ?? "").slice(0, 7) + "m";
-				// :6850–6851 — `target->InParty != 0`: a party caster's copy loads the party AI
+				// :6884–6885 — `target->InParty != 0`: a party caster's copy loads the party AI
 				// script (.BS, GameScript.cpp:1816–1818) that the AI toggle governs; anyone
 				// else's loads the plain .BCS. (r2297: the port had the test inverted.)
 				copy.setScript(classScript, SCR.CLASS, target.InParty !== 0);
@@ -5504,7 +5504,7 @@ function fxProjectImage(_o, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_static_charge (op 0x108/0x14d, FXOpcodes.cpp:8458) — a delayed charge that
+// fx_static_charge (op 0x108/0x14d, FXOpcodes.cpp:8493) — a delayed charge that
 // strikes a random seen enemy; the damage spell rides a seam.
 function fxStaticCharge(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN)) {
@@ -5556,7 +5556,7 @@ function fxStaticCharge(owner, target, fx, ctx) {
 	return ret;
 }
 
-// fx_wing_buffet (op 0xeb, FXOpcodes.cpp:6748) — push actors by the wing-buffet
+// fx_wing_buffet (op 0xeb, FXOpcodes.cpp:6782) — push actors by the wing-buffet
 // direction/strength; large creatures are immune.
 const WING_BUFFET_COORDS = [
 	[0, 12],
@@ -5576,7 +5576,7 @@ const WING_BUFFET_COORDS = [
 	[8, 6],
 	[4, 9],
 ];
-/** fxWingBuffet (FXOpcodes.cpp:6748–6824). */
+/** fxWingBuffet (FXOpcodes.cpp:6782–6858). */
 function fxWingBuffet(_o, target, fx, ctx) {
 	// immunity by creature size, or the animation's AV_BUFFET_IMMUNITY flag
 	const anims = target.getAnims();
@@ -5609,7 +5609,7 @@ function fxWingBuffet(_o, target, fx, ctx) {
 			dir = reflectOrientation(target.getOrientation());
 			break;
 	}
-	// FXOpcodes.cpp:6810–6811 — coords * (signed) Parameter1 * ticks are two nested `int`
+	// FXOpcodes.cpp:6844–6845 — coords * (signed) Parameter1 * ticks are two nested `int`
 	// products (each wraps), then `int / 16` / `/ 12` truncate toward zero (SP33-4).
 	const newpos = {
 		x:
@@ -5626,7 +5626,7 @@ function fxWingBuffet(_o, target, fx, ctx) {
 }
 
 // fx_set_stun_state (op 0x2d) / fx_cure_stun_state (0x2e)
-// power_word_stun_iwd2 (FXOpcodes.cpp:2377–2400) — HP-tiered stun duration, ported
+// power_word_stun_iwd2 (FXOpcodes.cpp:2389–2412) — HP-tiered stun duration, ported
 // inline so the iwd2 Parameter2==2 branch is never a silent drop (FA-6).
 function powerWordStunIwd2(target, fx, ctx) {
 	const hp = target.getBase(IE.IE_HITPOINTS); // BASE_GET(IE_HITPOINTS)
@@ -5650,7 +5650,7 @@ function fxSetStun(_o, target, fx, ctx) {
 	if (target.hasSpellState(OpcodeParams.SS_BLOODRAGE)) return FX_RESULT.NOT_APPLIED; // iwd ext
 	if (eyeOfFortitude(target, ctx)) return FX_RESULT.ABORT;
 	if (fx.Parameter2 === 2 && fx.FirstApply) {
-		// power word stun (iwd2) — don't reroll the duration next time (FXOpcodes.cpp:2418–2423)
+		// power word stun (iwd2) — don't reroll the duration next time (FXOpcodes.cpp:2430–2435)
 		return powerWordStunIwd2(target, fx, ctx);
 	}
 	target.stateSet(IE.STATE_STUNNED);
@@ -5658,7 +5658,7 @@ function fxSetStun(_o, target, fx, ctx) {
 	if (fx.Parameter2 === 1) target.setSpellState(OpcodeParams.SS_AWAKE);
 	return FX_RESULT.APPLIED;
 }
-/** fxCureStun (FXOpcodes.cpp:2437–2446). */
+/** fxCureStun (FXOpcodes.cpp:2449–2458). */
 function fxCureStun(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_STUNNED);
 	const q = target.fxqueue;
@@ -5670,7 +5670,7 @@ function fxCureStun(_o, target, _fx, ctx) {
 }
 
 // fx_set_feebleminded_state (op 0x4c) / fx_cure_feebleminded_state (0x4d)
-/** fxSetFeeblemind (FXOpcodes.cpp:3126–3137). */
+/** fxSetFeeblemind (FXOpcodes.cpp:3138–3149). */
 function fxSetFeeblemind(_o, target, _fx, ctx) {
 	target.stateSet(IE.STATE_FEEBLE);
 	target.setStat(IE.IE_INT, 3, 0); // STAT_SET(IE_INT, 3)
@@ -5678,7 +5678,7 @@ function fxSetFeeblemind(_o, target, _fx, ctx) {
 	// always stored (FX_APPLIED): the portrait icon + int stat need curing
 	return FX_RESULT.APPLIED;
 }
-/** fxCureFeeblemind (FXOpcodes.cpp:3141–3148). */
+/** fxCureFeeblemind (FXOpcodes.cpp:3153–3160). */
 function fxCureFeeblemind(_o, target, _fx, ctx) {
 	target.baseStateCure(IE.STATE_FEEBLE);
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Feeblemind"));
@@ -5687,7 +5687,7 @@ function fxCureFeeblemind(_o, target, _fx, ctx) {
 }
 
 // fx_display_portrait_icon (op 0x8e) / fx_disable_portrait_icon (op 0xa9)
-/** fxDisplayPortraitIcon (FXOpcodes.cpp:4649–4656). */
+/** fxDisplayPortraitIcon (FXOpcodes.cpp:4670–4683). */
 function fxDisplayPortraitIcon(_o, target, fx, ctx) {
 	// Icon:Disable suppresses a matching icon
 	if (!target.fxqueue.hasEffectWithParam(ctx.resolveEffect("Icon:Disable"), fx.Parameter2)) {
@@ -5695,13 +5695,13 @@ function fxDisplayPortraitIcon(_o, target, fx, ctx) {
 	}
 	return FX_RESULT.APPLIED;
 }
-/** fxDisablePortraitIcon (FXOpcodes.cpp:5226–5230). */
+/** fxDisablePortraitIcon (FXOpcodes.cpp:5253–5257). */
 function fxDisablePortraitIcon(_o, target, fx) {
 	target.disablePortraitIcon(fx.Parameter2);
 	return FX_RESULT.APPLIED;
 }
 
-/** GetSpecialHealAmount (FXOpcodes.cpp:1592–1607) — op 17's special heal types. */
+/** GetSpecialHealAmount (FXOpcodes.cpp:1599–1614) — op 17's special heal types. */
 function getSpecialHealAmount(type, caster) {
 	if (!caster) return 0;
 	switch (type) {
@@ -5721,7 +5721,7 @@ function getSpecialHealAmount(type, caster) {
 // additive/absolute/percent/special-heal NewBase on IE_HITPOINTS. FX_NOT_APPLIED.
 function fxCurrentHpModifier(owner, target, fx, ctx) {
 	if (fx.Parameter2 & 0x10000)
-		resurrectCore(owner, target, fx, ctx); // Resurrect (FXOpcodes.cpp:942–954)
+		resurrectCore(owner, target, fx, ctx); // Resurrect (FXOpcodes.cpp:949–961)
 	// Port deviation (owner directive 2026-12-23, The Black Pits): a dead creature that cannot die for
 	// good (opcode 295, SPBP001) comes back when a percentage heal fills it. Upstream heals the corpse.
 	// Inferred from the shipped scene, not from a reference: OH8000.BCS counts dead members, and the
@@ -5761,7 +5761,7 @@ function fxCurrentHpModifier(owner, target, fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-// fx_maximum_hp_modifier (op 0x12, FXOpcodes.cpp:1645–1716). Types 0/3 add,
+// fx_maximum_hp_modifier (op 0x12, FXOpcodes.cpp:1652–1723). Types 0/3 add,
 // 1/4 set, 2/5 multiply; 3/4/5 skip the current-HP bonus. The non-permanent
 // add arms grant current HP once (IsVariable bit 0 latch).
 function fxMaximumHpModifier(_o, target, fx) {
@@ -5772,7 +5772,7 @@ function fxMaximumHpModifier(_o, target, fx) {
 	) {
 		return FX_RESULT.NOT_APPLIED;
 	}
-	// FXOpcodes.cpp:1654 — BASE_GET is `target->BaseStats[IE_HITPOINTS]`, an
+	// FXOpcodes.cpp:1661 — BASE_GET is `target->BaseStats[IE_HITPOINTS]`, an
 	// ieDword, so `<= 0` only matches exactly 0: a member lying below zero still
 	// receives the maximum-HP change upstream (SIGN-5).
 	if (target.getBase(IE.IE_HITPOINTS) >>> 0 <= 0) return FX_RESULT.NOT_APPLIED;
@@ -5815,7 +5815,7 @@ function fxMaximumHpModifier(_o, target, fx) {
 					MOD_TYPE.ABSOLUTE,
 				);
 				if (fx.FirstApply && !(fx.IsVariable & 1)) {
-					// FXOpcodes.cpp:1702 — GetSafeStat is an ieDword and Parameter1 is an
+					// FXOpcodes.cpp:1709 — GetSafeStat is an ieDword and Parameter1 is an
 					// ieDword, so the product wraps at 2^32 and /100 is unsigned (SP33-1).
 					target.newBase(
 						IE.IE_HITPOINTS,
@@ -5850,7 +5850,7 @@ function fxMaximumHpModifier(_o, target, fx) {
 }
 
 // fx_hold_creature_no_icon (op 0x6d) — held without the portrait icon.
-/** fxHoldCreatureNoIcon (FXOpcodes.cpp:5319–5341). */
+/** fxHoldCreatureNoIcon (FXOpcodes.cpp:5346–5368). */
 function fxHoldCreatureNoIcon(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD) || ctx.inCutSceneMode()) return FX_RESULT.NOT_APPLIED;
 	const matchIDS = matchIds(target, fx.Parameter2, fx.Parameter1, ctx);
@@ -5863,7 +5863,7 @@ function fxHoldCreatureNoIcon(_o, target, fx, ctx) {
 }
 
 // fx_hold_creature (op 0xaf / State:Hold, 0xb9 / State:Hold2) — with icon.
-/** fxHoldCreature (FXOpcodes.cpp:5346–5368). */
+/** fxHoldCreature (FXOpcodes.cpp:5373–5395). */
 function fxHoldCreature(_o, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD)) return FX_RESULT.NOT_APPLIED;
 	// iwd2 free action / blood rage / aegis disable this effect
@@ -5878,7 +5878,7 @@ function fxHoldCreature(_o, target, fx, ctx) {
 }
 
 // fx_cure_hold_state (op 0xa2) — removes both hold effects + the HELD icon.
-/** fxCureHold (FXOpcodes.cpp:5124–5132). */
+/** fxCureHold (FXOpcodes.cpp:5151–5159). */
 function fxCureHold(_o, target, _fx, ctx) {
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:Hold"));
 	target.fxqueue.removeAllEffects(ctx.resolveEffect("State:HoldNoIcon"));
@@ -5886,7 +5886,7 @@ function fxCureHold(_o, target, _fx, ctx) {
 	return FX_RESULT.NOT_APPLIED;
 }
 
-/** FXOpcodes.cpp:1395–1405 — the gemrb Parameter3 hitter extension: HitBy trigger +
+/** FXOpcodes.cpp:1402–1412 — the gemrb Parameter3 hitter extension: HitBy trigger +
  * LastHitter; a non-actor caster logs ERROR and falls back to the target itself. */
 export function applyHitterExtension(target, caster) {
 	if (caster && caster.Type === ScriptableType.ST_ACTOR) {
@@ -5904,7 +5904,7 @@ export function applyHitterExtension(target, caster) {
 	}
 }
 
-// fx_damage (op 0x0c, FXOpcodes.cpp:1372–1413) — the damage entry. Parameter2
+// fx_damage (op 0x0c, FXOpcodes.cpp:1379–1420) — the damage entry. Parameter2
 // packs the damage type in the high word and the mod type in the low 2 bits;
 // modtype 3 means "save for half" which is too late to set here, so it is
 // cleared (the save pass already halved Parameter1). The effect never sticks.
@@ -5927,7 +5927,7 @@ function fxDamage(_owner, target, fx, ctx) {
 	if (fx.Parameter3 && ctx.addHitterTrigger) ctx.addHitterTrigger(target, caster);
 
 	if (ctx.hasFeature(GFFlags.RULES_3ED) && target.getStat(IE.IE_MC_FLAGS) & IE.MC_INVULNERABLE) {
-		log(LogLevel.DEBUG, "fx_damage", "Attacking invulnerable target, skipping!"); // FXOpcodes.cpp:1408
+		log(LogLevel.DEBUG, "fx_damage", "Attacking invulnerable target, skipping!"); // FXOpcodes.cpp:1415
 		return FX_RESULT.NOT_APPLIED;
 	}
 
@@ -5952,7 +5952,7 @@ const MAX_HP_LARGEST = 6;
 /**
  * Port addition (rule 25; DRAIN-CAP-1): points drained beyond the drainer's normal maximum stay as
  * temporary extra hit points for the effect's duration. Upstream leaves them out ("TODO: drains
- * currently ignore desired non-cumulativeness", Actor.cpp:4516). IESDP, opcode 12 (BGEE): the maximum
+ * currently ignore desired non-cumulativeness", Actor.cpp:4554). IESDP, opcode 12 (BGEE): the maximum
  * only grows by what is left once the drainer is at full health; opcode 18 says how it is kept.
  * SPWI314 "temporary Hit Points last for 1 hour" carries 300, SPWI119 "after 1 turn" carries 60, and
  * the drains that "will not heal beyond the wielder's maximum" (SW2H16) carry no duration.
@@ -6002,7 +6002,7 @@ function largestExtra(target, opcode) {
 	return most;
 }
 
-/** MoveToArea (FXOpcodes.cpp:5493–5536). Parameter6 survives effect reload. */
+/** MoveToArea (FXOpcodes.cpp:5520–5563). Parameter6 survives effect reload. */
 function fxMoveToArea(_owner, target, fx, ctx) {
 	const game = ctx.game ?? target.services.game ?? target.getCurrentArea()?.game;
 	if (!game) return FX_RESULT.APPLIED;
@@ -6062,11 +6062,11 @@ export function buildFxOpcodes(ctx = {}) {
 	const UNDO = EFFECT_FLAGS.SPECIAL_UNDO;
 
 	return [
-		// fx_protection_from_string (FXOpcodes.cpp:7332–7336).
+		// fx_protection_from_string (FXOpcodes.cpp:7366–7370).
 		makeEffectDesc(
 			"Protection:String",
 			wrap((_o, _t, fx) => {
-				// FXOpcodes.cpp:7332–7336 — the "protection from string" marker only
+				// FXOpcodes.cpp:7366–7370 — the "protection from string" marker only
 				fx.Parameter2 = 0;
 				return FX_RESULT.APPLIED;
 			}),
@@ -6083,7 +6083,7 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc(
 			"ACVsCreatureType",
 			wrap(() => {
-				// FXOpcodes.cpp:3558–3562 — upstream's body is this one line: the effect just sticks
+				// FXOpcodes.cpp:3570–3574 — upstream's body is this one line: the effect just sticks
 				return FX_RESULT.APPLIED;
 			}),
 			0,
@@ -6092,27 +6092,27 @@ export function buildFxOpcodes(ctx = {}) {
 		makeEffectDesc(
 			"Protection:Opcode",
 			wrap((_o, t) => {
-				// FXOpcodes.cpp:3565–3569
+				// FXOpcodes.cpp:3577–3581
 				STAT_BIT_OR(t, IE.IE_IMMUNITY, IMM.OPCODE);
 				return FX_RESULT.APPLIED;
 			}),
 			0,
 		),
-		// fx_protection_from_projectile (FXOpcodes.cpp:3317) — IE_IMMUNITY |= IMM_PROJECTILE
+		// fx_protection_from_projectile (FXOpcodes.cpp:3329) — IE_IMMUNITY |= IMM_PROJECTILE
 		makeEffectDesc(
 			"Protection:Projectile",
 			wrap((_o, t) => {
-				// FXOpcodes.cpp:3317–3322
+				// FXOpcodes.cpp:3329–3334
 				STAT_BIT_OR(t, IE.IE_IMMUNITY, IMM.PROJECTILE);
 				return FX_RESULT.APPLIED;
 			}),
 			0,
 		),
-		// fx_set_ai_script (FXOpcodes.cpp:3306) — SetScript(Resource, Parameter2).
+		// fx_set_ai_script (FXOpcodes.cpp:3318) — SetScript(Resource, Parameter2).
 		makeEffectDesc(
 			"SetAIScript",
 			wrap((_o, t, fx) => {
-				// FXOpcodes.cpp:3306–3314
+				// FXOpcodes.cpp:3318–3326
 				// spin101 litany sics enemies at Morte but didn't set the field
 				if (!fx.Resource && fx.SourceRef === "spin101") fx.Resource = fx.SourceRef;
 				t.setScript(fx.Resource, fx.Parameter2);
@@ -6120,11 +6120,11 @@ export function buildFxOpcodes(ctx = {}) {
 			}),
 			0,
 		),
-		// fx_stealth_modifier (FXOpcodes.cpp:2686) — STAT_MOD(IE_STEALTH)
+		// fx_stealth_modifier (FXOpcodes.cpp:2698) — STAT_MOD(IE_STEALTH)
 		makeEffectDesc(
 			"StealthModifier",
 			wrap((_o, t, fx) => {
-				// FXOpcodes.cpp:2686–2692
+				// FXOpcodes.cpp:2698–2704
 				STAT_MOD(t, IE.IE_STEALTH, fx);
 				return FX_RESULT.APPLIED;
 			}),

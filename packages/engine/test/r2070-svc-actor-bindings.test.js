@@ -1,15 +1,15 @@
 // r2070 pins: FA-23 slice 4 — the actor-vs-global-id trio and the rest-refusal StrRef.
 //
 // Three separate laws are pinned here, each one a defect the slice found:
-//  1. `getPlayerPortrait` is `GemRB.GetPlayerPortrait` (GUIScript.cpp:6029–6075): the
+//  1. `getPlayerPortrait` is `GemRB.GetPlayerPortrait` (GUIScript.cpp:6047–6093): the
 //     GUI scripts pass a *party id*, but the port also lets them pass the Actor object
 //     it already holds — the same duck-typed bridge `actorOf` (GUIScript.js:2520) gives
 //     every other global-id binding, so `GetPlayerPortrait(pc, 0)` never returns null.
-//  2. `RestParty`'s `ErrorMsg` is a **StrRef** (GUIScript.cpp:11622–11635), never the
+//  2. `RestParty`'s `ErrorMsg` is a **StrRef** (GUIScript.cpp:11642–11655), never the
 //     `strings.2da` row name `Game.canPartyRest` reports internally: MenuWindow.py:321–331
 //     hands it straight to the message window / PST error window.
 //  3. The rest flags a successful rest receives are masked to Area|NoRepeats
-//     (GUIScript.cpp:11631), not the full check set.
+//     (GUIScript.cpp:11651), not the full check set.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -56,12 +56,12 @@ test("REST-1: RestParty reports ErrorMsg as the StrRef of the refusal row", () =
 	});
 });
 
-test("REST-2: a numeric reason already is a StrRef (the EE no-rest opcode, Game.cpp:1758)", () => {
+test("REST-2: a numeric reason already is a StrRef (the EE no-rest opcode, Game.cpp:1781)", () => {
 	const { gs } = fakeSvc({ cannotRest: true, reason: 4242 });
 	assert.equal(restParty(gs, 15, 0, 1).ErrorMsg, 4242);
 });
 
-test("REST-3: an unresolvable row falls back to MayNotRest (GUIScript.cpp:11611–11617)", () => {
+test("REST-3: an unresolvable row falls back to MayNotRest (GUIScript.cpp:11631–11637)", () => {
 	const { gs } = fakeSvc({ cannotRest: true, reason: "NotAStringRow" });
 	assert.equal(restParty(gs, 15, 0, 1).ErrorMsg, 1000 + HCStrings.MayNotRest);
 });
@@ -100,7 +100,7 @@ test("PORTRAIT-1: getPlayerPortrait accepts the Actor object a GUI script holds"
 	});
 });
 
-test("PORTRAIT-2: and still resolves a party id through FindPC (GUIScript.cpp:6048–6075)", () => {
+test("PORTRAIT-2: and still resolves a party id through FindPC (GUIScript.cpp:6066–6093)", () => {
 	const actor = {
 		LargePortrait: "PORTRT02",
 		SmallPortrait: "PORTRT02S",

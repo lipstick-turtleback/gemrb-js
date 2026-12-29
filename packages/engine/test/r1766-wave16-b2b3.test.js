@@ -65,7 +65,7 @@ function areaWith(actors, features, origAreaDifficulty) {
 
 const ent = (o) => ({ creResRef: "CRE", pos: { x: 10, y: 10 }, orientation: 0, name: "", ...o });
 
-test("W16-S2-01 GetActor's RULES_3ED block (AREImporter.cpp:1137–1161)", () => {
+test("W16-S2-01 GetActor's RULES_3ED block (AREImporter.cpp:1128–1152)", () => {
 	const map = areaWith(
 		[
 			ent({ flags: 2 | 4 }), // AF_SEEN_PARTY | AF_INVULNERABLE
@@ -111,7 +111,7 @@ test("W16-S5-03/04/05 the GUIScript facade carries getGame, feats and resetActio
 
 // --- B3 ---------------------------------------------------------------------------------
 
-test("W16-S2-03 a missing song-list entry is written as 0 (Map.h:470 SongList {})", () => {
+test("W16-S2-03 a missing song-list entry is written as 0 (Map.h:472 SongList {})", () => {
 	const entities = { songs: { songList: [7] }, vertices: [] };
 	for (const k of ["actors", "infoPoints", "spawns", "entrances", "containers", "doors"])
 		entities[k] = [];
@@ -176,7 +176,7 @@ test("W16-S3-03/04 SetupHP reads hpconbon row CON-1 and never rolls at BG1 charg
 	assert.equal(actor.getBase(IE.IE_MAXHITPOINTS), 10, "BG1 LowLevel 0 → maximum, no roll");
 });
 
-test("W16-S3-06 resurrect names an over-long death variable (Actor.cpp:5480–5486,5494–5499)", () => {
+test("W16-S3-06 resurrect names an over-long death variable (Actor.cpp:5518–5524,5532–5537)", () => {
 	const a = new Actor({
 		hasFeature: () => false,
 		game: { locals: { find: () => null, set() {} } },
@@ -196,7 +196,7 @@ test("W16-S6-04 every action name is registered once", () => {
 		assert.equal(names.filter((n) => n === dup).length, 1, dup);
 });
 
-test("W16-S6-05 a nullptr-bound name warns once, then runs NoAction (GameScript.cpp:2285–2290)", () => {
+test("W16-S6-05 a nullptr-bound name warns once, then runs NoAction (GameScript.cpp:2318–2323)", () => {
 	const nulls = actionLinksBatch.filter(([, fn]) => fn === null).map(([n]) => n);
 	assert.deepEqual(nulls.toSorted(), [
 		"deathmatchpositionarea",
@@ -214,7 +214,7 @@ test("W16-S6-05 a nullptr-bound name warns once, then runs NoAction (GameScript.
 	sender.releaseCurrentAction = () => released++;
 	rt.executeAction(sender, { actionID: 0, objects: [] });
 	assert.equal(released, 1);
-	// GameScript.cpp:2285–2290 prints the id *then* the symbol (`Unknown Action: %d %s`),
+	// GameScript.cpp:2318–2323 prints the id *then* the symbol (`Unknown Action: %d %s`),
 	// and GameScript.js:645 was fixed in wave 14 to match: the lookup result is gone.
 	assert.ok(
 		logs.some(([, m]) => /Unknown Action: 0 Reserved/.test(m)),

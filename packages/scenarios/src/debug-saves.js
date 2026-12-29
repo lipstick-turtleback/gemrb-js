@@ -177,7 +177,7 @@ function applyMember(id, pc, change) {
 	for (const [opcode, param1, param2] of change.effects ?? []) {
 		const fx = createEffect(opcode, param1, param2, LIMITED);
 		fx.Duration = EFFECT_SECONDS;
-		// Interface::ApplyEffect (Interface.cpp:3681): the actor's own queue would not start the clock
+		// Interface::ApplyEffect (Interface.cpp:3679): the actor's own queue would not start the clock
 		const createQueue = () => new EffectQueue(pc.fxqueue.services);
 		applyEffect(fx, pc, pc, { createQueue });
 		if (!pc.fxqueue.effects.some((live) => live.Opcode === opcode))
@@ -224,12 +224,12 @@ export async function buildMoment(eng, recipe) {
 			pc.updateAnimationID(false);
 		}
 		// A new member's own gold moves to the party's purse on its first refresh in an area
-		// (Actor.cpp:1277–1287), which would change the recipe's amount after the save.
+		// (Actor.cpp:1279–1289), which would change the recipe's amount after the save.
 		pc.setBase(IE.IE_GOLD, 0);
 		map.addActor(pc, true);
 		standApart(pc, { x: at[0], y: at[1] }, index);
 		if (companion) {
-			// The action their own dialogue runs (Actions.cpp:3097–3140): it also replaces the
+			// The action their own dialogue runs (Actions.cpp:3100–3143): it also replaces the
 			// scripts and the dialogue of the place where the campaign first shows them.
 			svc.executeString("JoinParty()", pc.getGlobalID());
 			pc.processActions(); // the string is only queued

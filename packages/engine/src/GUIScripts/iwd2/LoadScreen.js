@@ -5,8 +5,8 @@
 // (`GUIScripts/LoadScreen.js` ← `bg2/LoadScreen.py`): IWD2's own `SetLoadScreen` fills the
 // picture from `areaload` (bg2's is empty), its skull is `GTRBPSK2` (bg2 picks
 // `GTRSK00N`), and it appends the hint into `MsgSys` before pausing. `Game::LoadMap`
-// calls both halves (Game.cpp:869–872) and `Interface::LoadProgress` drives the
-// `LOAD_PROG` bar (Interface.cpp:3116–3133); at 100 the bar's EndReached ends the screen.
+// calls both halves (Game.cpp:872–875) and `Interface::LoadProgress` drives the
+// `LOAD_PROG` bar (Interface.cpp:3118–3135); at 100 the bar's EndReached ends the screen.
 //
 // `svc` seams: loadWindow, loadTable, getString, getGameString, gamePause, gs.
 
@@ -93,7 +93,7 @@ export function StartLoadScreen(svc) {
 	viewAddAlias(loadScreen, "LOADWIN", 0); // :24
 
 	// :26–28 — the area's load MOS, when the game supplies one. `SetBackground` is the C
-	// binding, so the resref goes through SpriteFromPy (GUIScript.cpp:2242–2266); handing
+	// binding, so the resref goes through SpriteFromPy (GUIScript.cpp:2243–2267); handing
 	// the string to `View::setBackground` stored a resref where the draw wants a sprite
 	// (LS-1, r2029).
 	const loadPic = svc.getGameString?.(STR_LOADMOS) ?? "";

@@ -102,7 +102,7 @@ test("bootEngine supports loose data without chitin.key", async () => {
 	);
 });
 
-test("REM-3: the booted actor effect queue releases source spell lookups (EffectQueue.cpp:1432–1470)", async () => {
+test("REM-3: the booted actor effect queue releases source spell lookups (EffectQueue.cpp:1435–1473)", async () => {
 	const filesystem = new MemoryFilesystem().addFile(
 		"override/fonts.2da",
 		"2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n",
@@ -156,7 +156,7 @@ test("DUR-3: self spell effects use whole-block immunity on boot (Spell.cpp:273�
 	);
 });
 
-test("DSP-1: direct application balances spell lookups and only tries missing resources once (Interface.cpp:3648–3660)", async () => {
+test("DSP-1: direct application balances spell lookups and only tries missing resources once (Interface.cpp:3646–3658)", async () => {
 	const filesystem = new MemoryFilesystem()
 		.addFile("override/fonts.2da", "2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n")
 		.addFile("override/effects.ids", "IDS V1.0\n44 StrengthModifier\n");
@@ -191,7 +191,7 @@ test("DSP-1: direct application balances spell lookups and only tries missing re
 	assert.equal(missingLookups, 1);
 });
 
-test("DSP-2: a non-actor can launch a spell at a point (Interface.cpp:3662–3674)", async () => {
+test("DSP-2: a non-actor can launch a spell at a point (Interface.cpp:3660–3672)", async () => {
 	const filesystem = new MemoryFilesystem().addFile(
 		"override/fonts.2da",
 		"2DA V1.0\n0\nRESREF FONT_NAME PX_SIZE STYLE BACKGRND FLAGS\n",
@@ -257,7 +257,7 @@ test("DSP-3: live spell duration uses the game round and the caster effect queue
 	assert.equal(duration(), 78);
 });
 
-test("CST-3: an imported trigger launches a scripted spell from its trap point (Scriptable.cpp:821–859)", async () => {
+test("CST-3: an imported trigger launches a scripted spell from its trap point (Scriptable.cpp:824–862)", async () => {
 	const bytes = serializeAre({
 		entities: {
 			actors: [],
@@ -416,14 +416,14 @@ test("the boot wires Game's core-> seams: GUI script engine, music, views, progr
 	);
 	const eng = await bootEngine({ filesystem, logger: quiet });
 	const svc = eng.game.services;
-	// Game.cpp:1444,1661,1668 — core->GetGUIScriptEngine()->RunFunction
+	// Game.cpp:1448,1666,1673 — core->GetGUIScriptEngine()->RunFunction
 	assert.equal(typeof svc.guiScriptEngine?.runFunction, "function");
-	// Game.cpp:1581 — core->GetMusicMgr()->IsPlaying()
+	// Game.cpp:1585 — core->GetMusicMgr()->IsPlaying()
 	// (null until a music plugin is attached; ShouldChangeSong reads it with ?.)
 	assert.equal(typeof svc.getMusicMgr, "function");
-	assert.equal(typeof svc.toggleViewsEnabled, "function"); // Game.cpp:1662
-	assert.equal(typeof svc.playMovie, "function"); // Game.cpp:1512
-	assert.equal(typeof svc.loadProgress, "function"); // Game.cpp:862
+	assert.equal(typeof svc.toggleViewsEnabled, "function"); // Game.cpp:1667
+	assert.equal(typeof svc.playMovie, "function"); // Game.cpp:1516
+	assert.equal(typeof svc.loadProgress, "function"); // Game.cpp:865
 });
 
 test("Game.loadMap uses the injected HUD window services for the authored load screen", async () => {
@@ -820,7 +820,7 @@ test("importArea mounts a parsed ARE onto an AreaMap with placed actors", () => 
 	assert.equal(importArea(null), null);
 });
 
-test("importArea loads area locals and BG2 automap notes (AREImporter.cpp:1566–1595)", () => {
+test("importArea loads area locals and BG2 automap notes (AREImporter.cpp:1557–1586)", () => {
 	const map = importArea({
 		name: "ARTEST",
 		header: {},
@@ -1138,7 +1138,7 @@ test("boot installs BALDUR as the global script and the game loop executes its a
 	assert.equal(eng.game.Scripts[0]?.name.toUpperCase(), "BALDUR");
 	// Game::Game arms the master script itself (:69–72); the world-map reload belongs to
 	// Interface::UpdateMasterScript, whose only upstream caller is GemRB_SetMasterScript
-	// (GUIScript.cpp:1515). Booting must therefore not run — or warn about — that reload.
+	// (GUIScript.cpp:1513). Booting must therefore not run — or warn about — that reload.
 	assert.equal(
 		warnings.some(([owner, format]) => owner === "Core" && format.includes("world map")),
 		false,
@@ -1259,7 +1259,7 @@ test("bootEngine loads a real area with actors (AR0601)", {
 		"all are engine Actors",
 	);
 	assert.ok(map.tileProps, "searchmap wired into the Map for pathfinding");
-	// Actor animation path (CharAnimations::GetAnimation, CharAnimations.cpp:813–1150): the
+	// Actor animation path (CharAnimations::GetAnimation, CharAnimations.cpp:911–1253): the
 	// engine loads the stance parts from their BAMs, recolours the palette, and the
 	// drawing region covers the current frame.
 	const actor = map.actors[0];
@@ -1382,7 +1382,7 @@ test("loadCampaignTemplate loads the WMP worldmap (Interface::LoadGame)", {
 		logger: quiet,
 	});
 	await eng.loadCampaignTemplate();
-	// GetWorldMap(area) (Interface.cpp:1292–1302) returns the current WorldMap.
+	// GetWorldMap(area) (Interface.cpp:1294–1303) returns the current WorldMap.
 	const wm = eng.game.services.getWorldMap("AR0602");
 	assert.ok(wm, "worldmap loaded with the campaign");
 	assert.ok(wm.getEntryCount() > 0, "worldmap has area entries");
@@ -1584,7 +1584,7 @@ test("store session: buy, sell, identify, rooms and rollback against a real stor
 	assert.ok(sess, "store opens");
 	const idx = sess.store.items.findIndex((i) => sess.price("sell", i.ItemResRef) > 0);
 	const entry = sess.store.items[idx];
-	// SelectBuy prices the entry's actual charge/stack count (GUISTORE.py:1033–1039).
+	// SelectBuy prices the entry's actual charge/stack count (GUISTORE.py:1034–1040).
 	const cost = sess.purchasePrice(entry);
 	// not enough gold: nothing changes
 	eng.game.partyGold = cost - 1;

@@ -1,4 +1,4 @@
-// r1926 — ProcessAxisMotion (SDLVideo.cpp:274–342), the axis half of the SDL driver that
+// r1926 — ProcessAxisMotion (SDLVideo.cpp:276–344), the axis half of the SDL driver that
 // had no pin: `ProcessControllerEvent` (r1337) and `GetTouchFingers` (r1338) were covered,
 // but the held-stick law — left stick moves the cursor with `|v|^accel · sign · dt · speed`
 // clamped to the screen, right stick becomes the four scroll keys on value transitions —
@@ -6,7 +6,7 @@
 //
 // The dead-zone arithmetic is the interesting part: `HandleAxisEvent` stores 0 for a stick
 // inside its dead zone, and `ProcessAxisMotion` computes the sign as
-// `(v > dz) - (v < dz)` (SDLVideo.cpp:281–282). For v = 0 that is `0 - 1 = -1`, so the
+// `(v > dz) - (v < dz)` (SDLVideo.cpp:283–284). For v = 0 that is `0 - 1 = -1`, so the
 // branch runs with a zero delta and **dispatches a motion event at the unchanged position**
 // on every tick. The port reproduces that; the last test pins it so a "clever" fix cannot
 // change the engine's event stream.
@@ -30,7 +30,7 @@ const {
 // The driver with a fake clock and screen; speed 1 (500/500) and accel 1 (100/100) keep
 // the expected pixels exact, dead zones 1 so small test values pass the gate. The
 // configuration goes through the **driver** (`SDLVideoDriver::ConfigurePointer`,
-// SDLVideo.cpp:346–349) — calling `gamepadControl.configurePointer` here would keep the
+// SDLVideo.cpp:348–351) — calling `gamepadControl.configurePointer` here would keep the
 // port's missing forwarding invisible, which is exactly how INPT-4 stayed green.
 function mkDriver() {
 	const clock = { now: 0 };
@@ -40,7 +40,7 @@ function mkDriver() {
 	video.screenSize = { w: 320, h: 200 }; // Video.h:75
 	const dispatched = [];
 	video.EvntManager = { dispatchEvent: (e) => dispatched.push(e) };
-	video.configurePointer(500, 100, 1, 1); // SDLVideo.cpp:346–349 → GamepadControl.cpp:7–13
+	video.configurePointer(500, 100, 1, 1); // SDLVideo.cpp:348–351 → GamepadControl.cpp:7–13
 	return { clock, video, dispatched, gp: video.gamepadControl };
 }
 

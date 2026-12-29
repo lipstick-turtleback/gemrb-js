@@ -1,5 +1,5 @@
 // Boot dialog pins (packages/engine-docs/mechanics/runtime/boot-order.md "dialog / interaction"): the ported
-// DialogHandler + DLGImporter driven through the Interface.cpp:1915–1955 pump on
+// DialogHandler + DLGImporter driven through the Interface.cpp:1920–1960 pump on
 // the real demo disc — Imoen's authored tree opens, options filter by trigger,
 // replies/journal/transitions execute, and the conversation ends cleanly.
 // SPDX-License-Identifier: GPL-2.0-or-later

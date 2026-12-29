@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins for the HIDE_CUT law: the scripting-alias layer (View.cpp:895–966,
-// GUIScriptInterface.cpp:39–87), the group toggles (Interface.cpp:1832–1853) and
+// GUIScriptInterface.cpp:39–87), the group toggles (Interface.cpp:1837–1858) and
 // the EF_CONTROL slice of Interface::HandleEvents (Interface.cpp:746–755) that
 // keeps them in sync with Game.ControlStatus / CS_HIDEGUI (Game.h:73).
 // GUIDict is process-static (ScriptEngine.cpp:11), so every test here uses its
@@ -31,7 +31,7 @@ import {
 
 const frame = (w = 10, h = 10) => new Region(0, 0, w, h);
 
-/** Game stub: Game::SetControlStatus (Game.cpp:1405–1412) minus the EF_CONTROL
+/** Game stub: Game::SetControlStatus (Game.cpp:1409–1416) minus the EF_CONTROL
  * raise (the host supplies that through services in the real game). */
 function makeGame(controlStatus = 0) {
 	return {
@@ -96,7 +96,7 @@ test("ToggleViewsVisible hides/shows a group and mirrors CS_HIDEGUI for HIDE_CUT
 	toggleViewsVisible(true, "HIDE_CUT", game);
 	assert.equal(cut.flags & ViewFlags.Invisible, 0);
 	assert.equal(game.controlStatus & ControlStatus.HIDEGUI, 0);
-	// Only HIDE_CUT touches the game state (Interface.cpp:1840).
+	// Only HIDE_CUT touches the game state (Interface.cpp:1845).
 	game.controlStatus = ControlStatus.HIDEGUI;
 	const other = new View(frame());
 	viewAddAlias(other, "HC_OTHER", 1);
@@ -105,7 +105,7 @@ test("ToggleViewsVisible hides/shows a group and mirrors CS_HIDEGUI for HIDE_CUT
 	assert.ok(game.controlStatus & ControlStatus.HIDEGUI); // still set
 	toggleViewsVisible(true, "HC_OTHER", game);
 	assert.ok(game.controlStatus & ControlStatus.HIDEGUI); // untouched
-	// ToggleViewsEnabled (Interface.cpp:1849–1853) — the Disabled sibling.
+	// ToggleViewsEnabled (Interface.cpp:1854–1858) — the Disabled sibling.
 	toggleViewsEnabled(false, "HC_OTHER");
 	assert.ok(other.flags & ViewFlags.Disabled);
 	toggleViewsEnabled(true, "HC_OTHER");
@@ -123,7 +123,7 @@ test("EF_CONTROL: toggle with the flag still set, clear it, then run UpdateContr
 	assert.equal(consumeControlFlag(game, flags, runGUIScript), false);
 	assert.equal(runs.length, 0);
 	// CS_HIDEGUI set → HIDE_CUT views go Invisible before the flag is cleared.
-	flags.eventFlag = 1; // EF_CONTROL (Interface.h:155)
+	flags.eventFlag = 1; // EF_CONTROL (Interface.h:157)
 	assert.equal(consumeControlFlag(game, flags, runGUIScript), true);
 	assert.ok(cut.flags & ViewFlags.Invisible);
 	assert.equal(flags.eventFlag & 1, 0);

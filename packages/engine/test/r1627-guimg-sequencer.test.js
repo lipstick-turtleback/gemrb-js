@@ -283,7 +283,7 @@ test("getMemorizedSpells groups valid resources even when some memorized spells 
 	assert.equal(list[1].SpellResRef, "spwi102");
 });
 
-test("r1628 V5: getMemorizedSpells never annotates the shared SpellCache entry (rule 5; GUIScript.cpp:8349–8375)", () => {
+test("r1628 V5: getMemorizedSpells never annotates the shared SpellCache entry (rule 5; GUIScript.cpp:8367–8393)", () => {
 	const { pc, svc } = scene({ memorized: ["spwi101", "spwi101"] });
 	const cached = svc.gameData.getSpell("spwi101", true);
 	assert.ok(cached, "fixture spell cached");

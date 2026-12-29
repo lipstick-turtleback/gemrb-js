@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // UE-RES-8 / PSTEE-20 — Planescape's map notes. Classic PST stores 532-byte records with inline
-// text in small-map coordinates behind an extra header dword (AREImporter.cpp:355–357, :1292–1347,
+// text in small-map coordinates behind an extra header dword (AREImporter.cpp:346–348, :1292–1347,
 // :2368–2399) and adds the read-only notes of autonote.ini; PST:EE stores BG2's 52-byte records.
 
 import assert from "node:assert/strict";
@@ -110,7 +110,7 @@ test("UE-RES-8: without a small map a note still survives, and the log says so",
 	assert.equal(map.getMapNote(0).text, "here");
 });
 
-test("UE-RES-8: autonote.ini adds read-only notes once (AREImporter.cpp:1318–1347)", () => {
+test("UE-RES-8: autonote.ini adds read-only notes once (AREImporter.cpp:1309–1338)", () => {
 	const ini = parseIni(
 		"[AR0100]\ncount = 2\nxPos1 = 10\nyPos1 = 20\ntext1 = 501\nxPos2 = 30\nyPos2 = 40\ntext2 = 502\n[AR0200]\ncount = -3\n",
 	);

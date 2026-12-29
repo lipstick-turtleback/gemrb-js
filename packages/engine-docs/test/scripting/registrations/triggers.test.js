@@ -88,11 +88,11 @@ test("the flags column is the static TF bit expression from GameScript.h", {
 	const header = readFileSync(new URL("GameScript.h", native), "utf8").split("\n");
 	const defines = new Map();
 	for (const line of header) {
-		const m = line.match(/^#define\s+(TF_\w+)\s+([^/]+?)\s*(?:\/\/.*)?$/);
+		const m = line.match(/^\s*(TF_\w+)\s*=\s*([^,/]+),?\s*(?:\/\/.*)?$/);
 		if (m) defines.set(m[1], m[2].trim());
 	}
 	const value = (name, depth = 0) => {
-		assert.ok(depth < 4 && defines.has(name), `TF macro ${name} is defined`);
+		assert.ok(depth < 4 && defines.has(name), `TF enum member ${name} is defined`);
 		let total = 0;
 		let op = "|";
 		for (const token of defines.get(name).replace(/[()]/g, " ").trim().split(/\s+/)) {

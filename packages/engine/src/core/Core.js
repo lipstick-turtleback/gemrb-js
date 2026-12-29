@@ -40,7 +40,7 @@ const f = Math.fround;
 
 export { feet2Pixels, ScriptableType };
 
-/** EA relation results (Interface.h:189–191). */
+/** EA relation results (Interface.h:191–193). */
 export const EARelationResult = Object.freeze({
 	EAR_FRIEND: 0,
 	EAR_NEUTRAL: 1,
@@ -200,7 +200,7 @@ export function eaRelation(owner, target) {
 }
 
 /**
- * TimeStruct (Interface.h:100–117) — the game clock constants. GetHour is
+ * TimeStruct (Interface.h:101–119) — the game clock constants. GetHour is
  * integer division throughout; note it uses defaultTicksPerSec (15), NOT the
  * configurable ticksPerSec.
  */
@@ -221,14 +221,14 @@ export class TimeStruct {
 		this.fade_reset = 0;
 	}
 
-	/** GetHour (Interface.h:115). */
-	/** GetHour (Interface.h:115) — verified, unit-tested (r1615-timestruct-schedule.test.js). */
+	/** GetHour (Interface.h:117). */
+	/** GetHour (Interface.h:117) — verified, unit-tested (r1615-timestruct-schedule.test.js). */
 	getHour(time) {
 		return Math.trunc((Math.trunc(time / this.defaultTicksPerSec) % this.day_sec) / this.hour_sec);
 	}
 
 	/**
-	 * Ticks2Ms (Interface.h:116) — `ticks * 1000 / defaultTicksPerSec` in C++, where the
+	 * Ticks2Ms (Interface.h:118) — `ticks * 1000 / defaultTicksPerSec` in C++, where the
 	 * product is an `unsigned int`: it wraps at 2^32 **before** the unsigned division.
 	 * A Number product does not wrap, so `ticks2Ms(4294968)` answered 286331200 where the
 	 * oracle answers 46 (CLK-3; the wrap is reachable through `OverHeadText.cpp:68,140`
@@ -239,7 +239,7 @@ export class TimeStruct {
 	}
 
 	/**
-	 * ReadGameTimeTable (Interface.cpp:896–916) — verified, unit-tested (r1615-timestruct-schedule.test.js).
+	 * ReadGameTimeTable (Interface.cpp:896–917) — verified, unit-tested (r1615-timestruct-schedule.test.js).
 	 * `query(row, col)` reads the gametime.2da DURATION column; hour/day are hardcoded 300s/24h upstream.
 	 */
 	readGameTimeTable(query) {
@@ -264,7 +264,7 @@ const GAMETIME_2DA = "gametime.2da";
 let bgGametime = null;
 
 /**
- * ReadGameTimeTable from a `gametime.2da` text (Interface.cpp:895–914) — the port-side entry
+ * ReadGameTimeTable from a `gametime.2da` text (Interface.cpp:895–915) — the port-side entry
  * point for a caller that holds the table bytes; `bg2TimeStruct` is the vendored default.
  * @param {string} text raw 2DA text
  * @param {string} [name]
@@ -316,7 +316,7 @@ export function bg2TimeStruct() {
  * @param {{ hour_size: number, getHour: (t: number) => number }} timeStruct the TimeStruct
  */
 export function scheduleMask(time, timeStruct) {
-	// GetHour takes unsigned int (Interface.h:115), including at game start.
+	// GetHour takes unsigned int (Interface.h:117), including at game start.
 	return 1 << timeStruct.getHour((time - Math.trunc(timeStruct.hour_size / 2)) >>> 0);
 }
 

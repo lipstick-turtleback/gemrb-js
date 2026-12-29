@@ -1,5 +1,5 @@
 // Pins Control's packed ActionKey law, keyed mouse dispatch and the held-button
-// repeat timer (Control.cpp:34–96,215–347; Interface.cpp:1030–1039,4232–4236).
+// repeat timer (Control.cpp:34–96,215–351; Interface.cpp:1031–1040,4230–4234).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -203,7 +203,7 @@ test("touch long-press sends the menu click; a short tap clicks like a mouse", (
 	assert.equal(ctrl.onTouchUp(), false); // already handled as a long press
 
 	// a release before the 500 ms timer converts through the View one-finger
-	// mouse path (Control.cpp:313–324), so it clicks
+	// mouse path (Control.cpp:315–326), so it clicks
 	const te = { numFingers: 1, pos: { x: 5, y: 5 } };
 	ctrl.onTouchDown();
 	assert.equal(ctrl.onTouchUp(te), true);

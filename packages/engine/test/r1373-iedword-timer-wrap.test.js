@@ -42,14 +42,14 @@ test("r1373 VEFObject::AddEntry wraps start and length (VEFObject.cpp:63-64)", (
 	assert.equal(vef.entries[2].length, 0xffffffff);
 });
 
-test("r1373 Actor::ResetCommentTime wraps nextComment (Actor.cpp:11363)", () => {
+test("r1373 Actor::ResetCommentTime wraps nextComment (Actor.cpp:11437)", () => {
 	const actor = new Actor({ game: { gameTime: 0xfffffff0, nextBored: 0 }, roll: () => 0x20 });
 	actor.resetCommentTime();
 	// 0xfffffff0 + 0x20 = 0x100000010 -> wraps to 0x10
 	assert.equal(actor.Timers.nextComment, 0x10, "wraps mod 2^32, not 0x100000010");
 });
 
-test("r1373 Actor::PlayExistenceSounds wraps nextComment += time and time + RAND(delay*7/4) (Actor.cpp:3889, 3907)", () => {
+test("r1373 Actor::PlayExistenceSounds wraps nextComment += time and time + RAND(delay*7/4) (Actor.cpp:3902, 3907)", () => {
 	const actor = new Actor({
 		game: { gameTime: 0xfffffff0 },
 		getListenerPosition: () => ({ x: 0, y: 0 }),

@@ -28,7 +28,7 @@ export function onLoad(svc) {
 
 	const myChar = svc.getVar("Slot");
 	if (svc.createPlayer("charbase", myChar | 0x8000, 0, CREVersion.V1_1) < 0) {
-		// GemRB_CreatePlayer raises "File not found!" (GUIScript.cpp:5341–5343).
+		// GemRB_CreatePlayer raises "File not found!" (GUIScript.cpp:5359–5361).
 		Log(LogLevel.ERROR, "CharGen", "OnLoad: CreatePlayer(charbase, {}) failed", myChar);
 		return null;
 	}

@@ -262,10 +262,10 @@ export class Effect {
 	 * - `Duration` is rewritten by `PrepareDuration` (Effect.cpp:181–184);
 	 * - `SavingThrowType` by `FixSaveFlags` (EFFImporter.cpp:54–64);
 	 * - `Parameter2`…`Parameter6` by the opcode handlers — `fx_protection_from_string` clears
-	 *   `Parameter2` (FXOpcodes.cpp:7330–7336), which is exactly what the round-40 measurement
+	 *   `Parameter2` (FXOpcodes.cpp:7364–7370), which is exactly what the round-40 measurement
 	 *   caught on AR0602's Smoke Mephit (saved `op267` holds `Parameter2` 0, the item block
 	 *   134/216);
-	 * - `Pos`/`Source`/`CasterID` by `EffectQueue.addEffectToTarget` (:1659–1666).
+	 * - `Pos`/`Source`/`CasterID` by `EffectQueue.addEffectToTarget` (:1666–1673).
 	 * What a *save* keeps is `EffectMgr::PutEffectV2`'s field list (EFFImporter.cpp:211–266);
 	 * this key is the intersection of both, so the claim recognises its own copies without
 	 * ever pairing two different equipped-block effects (Parameter1, the resources and the

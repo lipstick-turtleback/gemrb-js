@@ -2,7 +2,7 @@
 // r2026 — PST's intro and main menu. `pst/Start.py` is a single START window with three buttons, a
 // three-movie intro guarded by one variable, and a modal quit confirmation. It is also the round that
 // fixed the version label: upstream passes the fonts.2da *resref* to CreateLabel and the C binding
-// resolves it (GUIScript.cpp:2008–2019), which the port's `createWindowLabel` did not do — every
+// resolves it (GUIScript.cpp:2009–2020), which the port's `createWindowLabel` did not do — every
 // version label in every pack was being created font-less.
 
 import assert from "node:assert/strict";
@@ -96,7 +96,7 @@ function fakeFacade({ skipIntro = 0, version = "GemRB v0.9.4" } = {}) {
 			setupLoadGame: (save) => calls.push(["loadGame", save]),
 			setNextScript: (name) => calls.push(["setNextScript", name]),
 			// Start.py:33 reads `GemRB.Version`, which the module does not define (FA-45); the port
-			// reads the constant `GUIScript.cpp:13204` publishes.
+			// reads the constant `GUIScript.cpp:13225` publishes.
 			GEMRB_VERSION: version,
 		},
 	};
@@ -169,7 +169,7 @@ test("the version label is the authored 640×30 frame on FONTDLG (Start.py:32–
 	assert.equal(label.textColor.r, 255);
 	assert.equal(label.textColor.g, 255);
 	assert.equal(label.textColor.b, 255);
-	// Label.SetColor is Control_SetColor (GUIScript.cpp:1241–1243): the white only prints
+	// Label.SetColor is Control_SetColor (GUIScript.cpp:1239–1241): the white only prints
 	// with UseColor, over ColorBlack.
 	assert.ok(label.flags & LabelFlags.UseColor, "SetColor sets UseColor");
 	assert.equal(label.bgColor.a, 255);
@@ -177,7 +177,7 @@ test("the version label is the authored 640×30 frame on FONTDLG (Start.py:32–
 	assert.equal(label.alignment & IE_FONT_ALIGN_CENTER, IE_FONT_ALIGN_CENTER);
 });
 
-test("CreateLabel resolves a fonts.2da resref itself (GUIScript.cpp:2008–2019)", () => {
+test("CreateLabel resolves a fonts.2da resref itself (GUIScript.cpp:2009–2020)", () => {
 	// The law that made every version label invisible before this round: the font argument is a resref,
 	// resolved by the binding, not a Font object the caller has to thunk.
 	const manager = fakeManager();

@@ -1,4 +1,4 @@
-// r1559 — verify UpdateActorState (Actor.cpp:7877–7973) in Actor.js against upstream:
+// r1559 — verify UpdateActorState (Actor.cpp:7917–8013) in Actor.js against upstream:
 // InTrap → area->ClearTrap(this, InTrap-1); unselect when !CASTERHOLD && !ValidTarget;
 // remainingTalkSoundTime countdown on the millisecond clock + SetCircleSize; the
 // "HP Over Head" display every round_size/2 ticks for persistent actors; the attack
@@ -30,7 +30,7 @@ function baseActor({ gameTime = 0, ms = 0, dictionary = {}, anim = [{ first: {} 
 		game: { gameTime, selectActor: (...args) => selections.push(args) },
 		getMilliseconds: () => ms,
 	});
-	// core->GetDictionary() is Interface's store (Actor.cpp:7907); the actor bag carries no
+	// core->GetDictionary() is Interface's store (Actor.cpp:7947); the actor bag carries no
 	// dictionary seam, and pinning one here hid the dead read (r2333 BAG-1).
 	getDictionary().set("HP Over Head", dictionary["HP Over Head"] ?? 0);
 	a.Timers = {};

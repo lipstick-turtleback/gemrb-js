@@ -189,7 +189,7 @@ test("BG2 Inventory stacks both doll halves and the equipped overlays (bg2/GUIIN
 	assert.equal(button.pictureList.length, 2, "refresh removes the previous doll's equipment");
 });
 
-test("SWATCH-1: a colour stat of a creature file is its byte four times (GUIScript.cpp:3557)", () => {
+test("SWATCH-1: a colour stat of a creature file is its byte four times (GUIScript.cpp:3558)", () => {
 	const asked = [];
 	const sprite = { copy: () => sprite, getPalette: () => palette, setPalette() {} };
 	const palette = { copy: () => palette, copyColors() {} };

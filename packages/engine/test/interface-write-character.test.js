@@ -4,7 +4,7 @@ import test from "node:test";
 import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { writeCharacter } from "../src/core/Interface.js";
 
-test("WriteCharacter lands the .chr in the profile dir on EE and writes the .bio (Interface.cpp:3780–3811)", () => {
+test("WriteCharacter lands the .chr in the profile dir on EE and writes the .bio (Interface.cpp:3778–3809)", () => {
 	const written = [];
 	const services = {
 		config: { GamePath: "/game", GameCharactersPath: "characters", GameProfile: "gemrb" },
@@ -58,7 +58,7 @@ test("a failed write returns -1 and names the character (:3801–3804)", () => {
 	assert.equal(writeCharacter(services, "ann", null), -1);
 });
 
-test("UE-RES-2: BIOGRAPHY_RES writes the biography as .res (ResourceManager.cpp:61, Interface.cpp:3813)", () => {
+test("UE-RES-2: BIOGRAPHY_RES writes the biography as .res (ResourceManager.cpp:61, Interface.cpp:3811)", () => {
 	const written = [];
 	const services = {
 		config: { GamePath: "/game", GameCharactersPath: "characters", GameProfile: "gemrb" },

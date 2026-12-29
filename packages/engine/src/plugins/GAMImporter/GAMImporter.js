@@ -24,7 +24,7 @@ import {
 	MAZE_ENTRY_COUNT,
 	MAZE_ENTRY_SIZE,
 } from "../../core/Game.js";
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import { hasFeature as coreHasFeature, getBeastsIni } from "../../core/Interface.js";
 import { MAX_QSLOTS, PCStatsStruct } from "../../core/Scriptable/PCStatStruct.js";
 import { Scriptable } from "../../core/Scriptable/Scriptable.js";
@@ -181,7 +181,7 @@ function importGame(
 		// GAMImporter.cpp:184–188 — PST's "weird visual range": the protagonist (SPECIFIC 2)
 		// resets the *global* scan range from his fighter level, the same expression
 		// `GemRB.SetCreatureStat(IE_LEVELFIGHTER)` writes (GUIScript.cpp:…). Without it the
-		// range keeps the PST default 34 (Interface.cpp:1593–1596) instead of 30+.
+		// range keeps the PST default 34 (Interface.cpp:1598–1601) instead of 30+.
 		if (loadedVersion === GAMVersion.PST && actor.getStat(IE.IE_SPECIFIC) === 2) {
 			Scriptable.VOODOO_VISUAL_RANGE = (14 + actor.getStat(IE.IE_LEVELFIGHTER)) * 2;
 		}
@@ -246,7 +246,7 @@ export function importCampaignTemplate(game, gam, actors, options) {
 /**
  * The party record whose joined slot is the viewed one (GAMImporter.cpp:173–182). A record's slot is
  * `PartyOrder + 1` in a byte (:460), and one that comes out as 0 takes the next free slot when it
- * joins (Game.cpp:497–500). The last match wins, because upstream overwrites as it reads.
+ * joins (Game.cpp:500–503). The last match wins, because upstream overwrites as it reads.
  */
 function viewedPartyRecord(gam) {
 	return gam.party.findLast((record, index) => {
@@ -300,8 +300,8 @@ const INVALID_STRREF = 0xffffffff;
  */
 export function exportGame(game, services) {
 	const { hasEEEffects = false, width = 640, height = 480, useAsLibrary = false } = services;
-	// Upstream has one global `core->HasFeature` (CREImporter.cpp:1988–1994 MAGICBIT,
-	// :2052–2055 the EE portrait, EFFImporter.cpp:54–64 FixSaveFlags), so the writer answers it
+	// Upstream has one global `core->HasFeature` (CREImporter.cpp:1993–1999 MAGICBIT,
+	// :2057–2060 the EE portrait, EFFImporter.cpp:54–64 FixSaveFlags), so the writer answers it
 	// from the game when the caller injects no bag — the same resolution `exportArea` does
 	// (AREImporter.js:655). Without it `exportCreature` fell back to `() => false` and a
 	// GAM-embedded CRE came out with the EE-off feature set: 31/810 BG2:EE creatures differed
@@ -535,7 +535,7 @@ function writableGamVersion(version) {
 /**
  * PutGame (GAMImporter.cpp:1186–1249) for the BG, IWD, PST, BG2, ToB and IWD2 layouts. A version
  * `writableGamVersion` refuses is the -1 `Interface::WriteGame` turns into "Internal error, game
- * cannot be saved" before a file is created (Interface.cpp:3826–3841).
+ * cannot be saved" before a file is created (Interface.cpp:3824–3839).
  * @returns {number} 0 on success, -1 on failure
  */
 export function putGame(stream, game, services) {
@@ -881,7 +881,7 @@ function readActors(
 		const viewPos = point(table);
 		const modalState = table.readWord();
 		const quickData = table.read(layout.nameOffset - 0x2a);
-		// GetActor uses StringFromTLK for the saved display name (:470–472).
+		// GetActor uses StringFromTLK for the saved display name (:469–471).
 		const nameBytes = table.read(32);
 		const nul = nameBytes.indexOf(0);
 		const name = nameDecoder.decode(nul < 0 ? nameBytes : nameBytes.subarray(0, nul)).trimEnd();
@@ -914,11 +914,11 @@ function readActors(
 			viewPos,
 			modalState,
 			quickData,
-			// 3 for BG/ToB/IWD, 5 for PST (:425–433) — readPCStats needs it.
+			// 3 for BG/ToB/IWD, 5 for PST (:424–432) — readPCStats needs it.
 			itemSlots: layout.itemSlots,
-			// "gemrb"/"iwd2" select GetPCStats' extended branch (:358–425).
+			// "gemrb"/"iwd2" select GetPCStats' extended branch (:357–424).
 			extended: layout.extended,
-			// GetPCStats reads the sound folder only under SOUNDFOLDERS (:534–538).
+			// GetPCStats reads the sound folder only under SOUNDFOLDERS (:533–537).
 			soundFolders,
 			name,
 			talkCount,

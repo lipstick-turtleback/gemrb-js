@@ -2,7 +2,8 @@
 
 Date: 2026-11-12 (docs housekeeping round) · Status: **active plan** ·
 Oracle: `_refs_/gemrb-master/gemrb/` (pinned zip commit
-`cf82209b9b668ffb3ff888dc64080214044cc304` — cites are stable against it).
+`874bf8de63c31a2ef9459548857f9b638f417774`, `0.9.6-git`).
+Older line numbers refer to `cf82209`. Check the named function before reusing a citation.
 
 ## 1. Why this plan exists
 
@@ -138,11 +139,11 @@ EffectQueue result semantics restored to upstream (unconditional ABORT/
 NOT_APPLIED tombstone, Slow two-pass via FX_PERMANENT, ApplyEffect entry gates,
 reverse UpdateEffects), pinned in `effect-result-semantics.test.js`; the
 RefreshEffects stat-rebuild ordering for the ported limbs verified against
-Actor.cpp:2740–2888 (resetStats→ApplyAllEffects→endPass→DEX-AC→RefreshPCStats→
+Actor.cpp:2743–2898 (resetStats→ApplyAllEffects→endPass→DEX-AC→RefreshPCStats→
 haste-APR), and CON regen corrected to PC-only (round 235). The remaining pass-2
 items are **subsystem-dependent** and scoped in the gap review, not half-ported:
 AddBonusSpells needs the SlotCount/SlotCountWithBonus slot model (the port uses
-copy-based memorization; mxsplwis.2da, Spellbook.cpp:660–687); the PCF
+copy-based memorization; mxsplwis.2da, Spellbook.cpp:659–686); the PCF
 post-change loop, charm snap-out (needs op 5), EFFECT_REINIT_ON_LOAD (needs those
 opcodes), checkHP hack and FirstApply/SetPosition are latent on unported handlers.
 Next: pass 3 (combat) — **started round 237** with BG2 spell disruption

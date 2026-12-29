@@ -225,7 +225,7 @@ test("IWD2's sav_version reaches game.version through upstream's `> 0` guard (SV
 	assert.equal(LAYOUT_IWD2.savVersion, 22, "versions.h:15");
 });
 
-test("a zero sav_version leaves game.version alone (GUIScript.cpp:4349–4351's guard)", async () => {
+test("a zero sav_version leaves game.version alone (GUIScript.cpp:4367–4369's guard)", async () => {
 	const svc = fakeSvc({ gameType: "bg2ee" });
 	const window = openSaveWindow(svc);
 	window.getControl(LAYOUT_BG2.offset[0]).press(0);
@@ -249,12 +249,12 @@ test("the PS:T detail window focuses the edit through the window, not the contro
 	assert.doesNotMatch(
 		code,
 		/\bedit\??\.focus\(\)/u,
-		"a Control has no focus(): View_Focus is Window::SetFocused (GUIScript.cpp:2352–2364)",
+		"a Control has no focus(): View_Focus is Window::SetFocused (GUIScript.cpp:2353–2365)",
 	);
 	assert.match(source, /win\.setFocused\(edit\)/u, "the fix calls the window's own setter");
 });
 
-test("an empty save directory is not an error (VFS.h:179; SVLW56-5)", () => {
+test("an empty save directory is not an error (VFS.h:190; SVLW56-5)", () => {
 	const source = readFileSync(
 		new URL("../../../packages/engine/src/core/SaveGameIterator.js", import.meta.url),
 		"utf8",

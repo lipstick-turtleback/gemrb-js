@@ -1,9 +1,9 @@
 // r1354 — sell flow on the retail BG2:EE disc (store parity, continues r1353): an item bought
 // from the real OHBMHSM store sells back at the store-perspective buy-markup price
-// (GUISTORE.py SellPressed → ChangeStoreItem Sell, GUIScript.cpp:7561–7594), the gold credit
+// (GUISTORE.py SellPressed → ChangeStoreItem Sell, GUIScript.cpp:7579–7612), the gold credit
 // equals the quoted SellSum share, and Store::AddItem restocks the original entry. Also pins
 // the r1354 engine fix on real data: a store at Capacity refuses the sell up front with the
-// upstream "Store is full." log (GUIScript.cpp:7563–7567) — item and gold untouched.
+// upstream "Store is full." log (GUIScript.cpp:7581–7585) — item and gold untouched.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -84,7 +84,7 @@ test("r1354 EE: sell-back restocks the real store at the buy-markup price; a ful
 	assert.equal(entry.AmountInStock, stock0 - 2, "stock decremented twice");
 
 	// sell the stack back: the payout is the buy-mode price of the WHOLE slot stack
-	// (GUISTORE SellSum, GUISTORE.py:1226; Store::GetRealPrice per charge count)
+	// (GUISTORE SellSum, GUISTORE.py:1227; Store::GetRealPrice per charge count)
 	const slotOf = (resref) => pc.inventory.Slots.findIndex((s) => s && s.ItemResRef === resref);
 	const slot = slotOf(entry.ItemResRef);
 	assert.notEqual(slot, -1, "the bought item is in the PC inventory");
@@ -93,7 +93,7 @@ test("r1354 EE: sell-back restocks the real store at the buy-markup price; a ful
 	assert.equal(
 		sellQuote,
 		sess.price("buy", item.ItemResRef, item.Usages[0], item.Flags),
-		"an identified item's payout is the buy-mode price for its stack count (GUISTORE.py:1226)",
+		"an identified item's payout is the buy-mode price for its stack count (GUISTORE.py:1227)",
 	);
 	const res = sess.sell(pc, slot);
 	assert.equal(res.ok, true, `sell ok: ${JSON.stringify(res)}`);
@@ -111,7 +111,7 @@ test("r1354 EE: sell-back restocks the real store at the buy-markup price; a ful
 	);
 
 	// buy one more copy, then: a store at Capacity refuses the sell up front, with the
-	// upstream log (GUIScript.cpp:7563–7567)
+	// upstream log (GUIScript.cpp:7581–7585)
 	assert.equal(sess.buy(pc, idx).ok, true);
 	const gold1 = eng.game.partyGold;
 	const capacity0 = store.Capacity;

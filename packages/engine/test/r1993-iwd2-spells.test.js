@@ -229,7 +229,7 @@ function fakeSvc({ vars = {}, base = {}, tables = {}, book = makeBook(), gameTyp
 			base[stat] = value;
 		},
 		createDerivedStats: () => {},
-		// Actor::LearnSpell (Actor.cpp:6405–6445) is what GemRB.LearnSpell reaches
+		// Actor::LearnSpell (Actor.cpp:6445–6485) is what GemRB.LearnSpell reaches
 		learnSpell: (ref, ...rest) => book.learnSpell(ref, ...rest),
 	};
 	const loadTable = (name) => {
@@ -276,7 +276,7 @@ function fakeSvc({ vars = {}, base = {}, tables = {}, book = makeBook(), gameTyp
 
 /* -------------------------------------------------- UnsetupSpellLevels (:664–674) */
 
-test("Spellbook.py:664–674 — UnsetupSpellLevels zeroes every memorisable slot of the book", () => {
+test("Spellbook.py:677–687 — UnsetupSpellLevels zeroes every memorisable slot of the book", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable(),
@@ -295,7 +295,7 @@ test("Spellbook.py:664–674 — UnsetupSpellLevels zeroes every memorisable slo
 	}
 });
 
-test("Spellbook.py:666–669 — a missing MXSPLDRU zeroes the shared priest table instead", () => {
+test("Spellbook.py:679–682 — a missing MXSPLDRU zeroes the shared priest table instead", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable(),
@@ -310,7 +310,7 @@ test("Spellbook.py:666–669 — a missing MXSPLDRU zeroes the shared priest tab
 
 /* --------------------------------------------- GetLearnableDomainSpells (:562–588) */
 
-test("Spellbook.py:562–588 — the domain column is offset from the first cleric kit", () => {
+test("Spellbook.py:575–601 — the domain column is offset from the first cleric kit", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable(),
@@ -328,7 +328,7 @@ test("Spellbook.py:562–588 — the domain column is offset from the first cler
 	assert.deepEqual(getLearnableDomainSpells(svc.actor, 2, "CLERIC", svc), ["SPPR201"]);
 });
 
-test("Spellbook.py:573–576 — a cleric without a kit bails out instead of reading column 0", () => {
+test("Spellbook.py:586–589 — a cleric without a kit bails out instead of reading column 0", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable(),
@@ -347,7 +347,7 @@ test("Spellbook.py:573–576 — a cleric without a kit bails out instead of rea
 
 /* ----------------------------------------------------- GetIWD2Spells (:464–513) */
 
-test("Spellbook.py:464–513 — a cleric reads listspll's SPLTYPE column and drops the kit", () => {
+test("Spellbook.py:467–516 — a cleric reads listspll's SPLTYPE column and drops the kit", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable(),
@@ -363,7 +363,7 @@ test("Spellbook.py:464–513 — a cleric reads listspll's SPLTYPE column and dr
 	]);
 });
 
-test("Spellbook.py:474–485, :500–509 — a wizard's excluded and specialist schools", () => {
+test("Spellbook.py:477–488, :500–509 — a wizard's excluded and specialist schools", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable(),
@@ -388,7 +388,7 @@ test("Spellbook.py:474–485, :500–509 — a wizard's excluded and specialist 
 
 /* ------------------------------------------- LearnPriestSpell(s) (:738–768) */
 
-test("Spellbook.py:738–748 — the three LearnPriestSpell forms", () => {
+test("Spellbook.py:751–761 — the three LearnPriestSpell forms", () => {
 	installTables({ classes: classesTable(), clskills: classSkillsTable() });
 	const svc = fakeSvc({});
 	const pc = svc.actor;
@@ -405,7 +405,7 @@ test("Spellbook.py:738–748 — the three LearnPriestSpell forms", () => {
 	]);
 });
 
-test("Spellbook.py:749–768 — on IWD2 the third argument is the book type, capped at 9", () => {
+test("Spellbook.py:762–781 — on IWD2 the third argument is the book type, capped at 9", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable(),
@@ -432,7 +432,7 @@ test("Spellbook.py:749–768 — on IWD2 the third argument is the book type, ca
 
 /* ---------------------------------------------------- LearnAnySpells (:88–148) */
 
-test("IDLUCommon.py:88–148 — a cleric gets its priest book, the domain book and sppr103", () => {
+test("IDLUCommon.py:88–138 — a cleric gets its priest book, the domain book and sppr103", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable(),
@@ -469,7 +469,7 @@ test("IDLUCommon.py:88–148 — a cleric gets its priest book, the domain book 
 	);
 });
 
-test("IDLUCommon.py:106–115 — a class whose two columns match never learns its priest half", () => {
+test("IDLUCommon.py:101–110 — a class whose two columns match never learns its priest half", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable({
@@ -491,7 +491,7 @@ test("IDLUCommon.py:106–115 — a class whose two columns match never learns i
 	);
 });
 
-test("IDLUCommon.py:129–135 — a druid's shapes are topped up with the extra-shapeshifting feat", () => {
+test("IDLUCommon.py:119–125 — a druid's shapes are topped up with the extra-shapeshifting feat", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable(),
@@ -521,7 +521,7 @@ function chargenSpellsSvc(over = {}) {
 	});
 }
 
-test("Spells.py:19–70 — chargen nukes the domain slots and the known books, then skips on '*'", () => {
+test("Spells.py:19–61 — chargen nukes the domain slots and the known books, then skips on '*'", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable({
@@ -553,7 +553,7 @@ test("Spells.py:19–70 — chargen nukes the domain slots and the known books, 
 	);
 });
 
-test("Spells.py:51–66 — a level-up without a sorcerer book finishes the level-up itself", () => {
+test("Spells.py:49–57 — a level-up without a sorcerer book finishes the level-up itself", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable({
@@ -567,7 +567,7 @@ test("Spells.py:51–66 — a level-up without a sorcerer book finishes the leve
 		vars: { LUClass: 2, LevelDiff: 1, LUKit: 0 },
 		base: { [LEVELS[2]]: 3 },
 	});
-	// a wizard book is no sorcerer book, so `canLearn` is false and Spells.py:63 runs
+	// a wizard book is no sorcerer book, so `canLearn` is false and Spells.py:54 runs
 	// GUIREC.FinishLevelUp() instead of opening the picker
 	const lines = captureLogs(() => setupSpellsWindow(svc, 0));
 	assert.ok(
@@ -576,7 +576,7 @@ test("Spells.py:51–66 — a level-up without a sorcerer book finishes the leve
 	);
 });
 
-test("Spells.py:68–72 — a sorcerer book opens the picker with the book type and level", () => {
+test("Spells.py:59–63 — a sorcerer book opens the picker with the book type and level", () => {
 	const tables = {
 		classes: classesTable(),
 		clskills: classSkillsTable(),

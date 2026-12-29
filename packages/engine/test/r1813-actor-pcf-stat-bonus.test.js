@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1813 — Phase-1 item 1.1 (Actor.cpp audit), finding AC-2: the ability-score
 // PlayerChangedFlags carried a second half that was never ported.
-//   - pcf_stat_wis (Actor.cpp:1216–1230): the wisdom modifier also moves the
+//   - pcf_stat_wis (Actor.cpp:1218–1232): the wisdom modifier also moves the
 //     will save on 3ed games, and on the 2ed games the luckbon.2da bonus
 //     (+1 at 15, 18 and 25) moves IE_LUCK.
-//   - pcf_stat_dex (Actor.cpp:1232–1239): the 3ed reflex save follows the dex
+//   - pcf_stat_dex (Actor.cpp:1234–1241): the 3ed reflex save follows the dex
 //     modifier.
-//   - pcf_stat_con (Actor.cpp:1241–1251): a con change re-derives hp through
+//   - pcf_stat_con (Actor.cpp:1243–1253): a con change re-derives hp through
 //     pcf_hitpoint unless the delayed-HP timer runs, and moves the 3ed
 //     fortitude save.
 // All three only shifted BaseStats before: the save/luck/hp half was missing.
@@ -39,7 +39,7 @@ const mk = ({ third = false, gameData = null } = {}) =>
 		...(gameData ? { gameData } : {}),
 	});
 
-test("r1813 pcf_stat_wis: 3ed moves the will save by the wisdom-modifier delta (Actor.cpp:1216–1222)", () => {
+test("r1813 pcf_stat_wis: 3ed moves the will save by the wisdom-modifier delta (Actor.cpp:1218–1224)", () => {
 	const a = mk({ third: true });
 	assert.equal(a.third, true, "the ctor took RULES_3ED");
 	a.Modified[IE.IE_WIS] = 16; // modifier 3
@@ -49,7 +49,7 @@ test("r1813 pcf_stat_wis: 3ed moves the will save by the wisdom-modifier delta (
 	assert.equal(a.Modified[IE.IE_LUCK] ?? 0, 0, "3ed reads no luckbon table");
 });
 
-test("r1813 pcf_stat_wis: 2ed adds the luckbon.2da delta to luck (Actor.cpp:1224–1230)", () => {
+test("r1813 pcf_stat_wis: 2ed adds the luckbon.2da delta to luck (Actor.cpp:1226–1232)", () => {
 	const a = mk({ gameData: { loadTable: (name) => (name === "luckbon" ? luckbonTable() : null) } });
 	assert.equal(a.third, false);
 	a.Modified[IE.IE_WIS] = 16;
@@ -60,7 +60,7 @@ test("r1813 pcf_stat_wis: 2ed adds the luckbon.2da delta to luck (Actor.cpp:1224
 	assert.equal(a.Modified[IE.IE_SAVEWILL], 10, "2ed leaves the will save alone");
 });
 
-test("r1813 pcf_stat_wis: a missing luckbon.2da is a silent no-op, not a crash (Actor.cpp:1225–1230)", () => {
+test("r1813 pcf_stat_wis: a missing luckbon.2da is a silent no-op, not a crash (Actor.cpp:1227–1232)", () => {
 	const a = mk({ gameData: { loadTable: () => null } });
 	a.Modified[IE.IE_WIS] = 16;
 	a.Modified[IE.IE_LUCK] = 0;
@@ -68,7 +68,7 @@ test("r1813 pcf_stat_wis: a missing luckbon.2da is a silent no-op, not a crash (
 	assert.equal(a.Modified[IE.IE_LUCK], 0);
 });
 
-test("r1813 pcf_stat_dex: 3ed moves the reflex save only (Actor.cpp:1232–1239)", () => {
+test("r1813 pcf_stat_dex: 3ed moves the reflex save only (Actor.cpp:1234–1241)", () => {
 	const third = mk({ third: true });
 	third.Modified[IE.IE_DEX] = 18; // modifier 4
 	third.Modified[IE.IE_SAVEREFLEX] = 5;
@@ -82,14 +82,14 @@ test("r1813 pcf_stat_dex: 3ed moves the reflex save only (Actor.cpp:1232–1239)
 	assert.equal(bg2.Modified[IE.IE_SAVEREFLEX], 5, "2ed has no reflex save delta");
 });
 
-test("r1813 pcf_stat_con: re-derives hp unless the delayed-HP timer runs, and moves the 3ed fortitude save (Actor.cpp:1241–1251)", () => {
+test("r1813 pcf_stat_con: re-derives hp unless the delayed-HP timer runs, and moves the 3ed fortitude save (Actor.cpp:1243–1253)", () => {
 	const a = mk({ third: true });
 	a.Modified[IE.IE_CON] = 17; // modifier 3
 	a.Modified[IE.IE_SAVEFORTITUDE] = 4;
 	a.BaseStats[IE.IE_HITPOINTS] = 20;
 	a.Modified[IE.IE_HITPOINTS] = 5;
 	// A fresh actor starts at checkHP 2 (the ctor's "timer settled" state), and
-	// pcf_hitpoint returns on that value (Actor.cpp:1147) — clear it to model the
+	// pcf_hitpoint returns on that value (Actor.cpp:1149) — clear it to model the
 	// state a played actor is in when its con changes.
 	a.Timers.checkHP = 0;
 	pcf_stat_con(a, 15, 17); // old modifier 2

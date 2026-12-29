@@ -10,20 +10,20 @@ import { TileMap } from "@gemrb-js/engine/core/TileMap.js";
 import { GemPolygon } from "@gemrb-js/formats/core/Polygon.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 
-/** AREImporter.cpp:748–774 — a pile's synthesized box: pos-7,-5, 16×12. */
+/** AREImporter.cpp:739–765 — a pile's synthesized box: pos-7,-5, 16×12. */
 function makePile(x, y, { items = 0 } = {}) {
 	const pile = new Container();
 	pile.containerType = IE_CONTAINER_PILE;
-	pile.Pos = new Point(x, y); // AREImporter.cpp:776 SetPos
+	pile.Pos = new Point(x, y); // AREImporter.cpp:767 SetPos
 	pile.BBox = new Region(x - 7, y - 5, 16, 12);
 	for (let i = 0; i < items; i++) {
-		// Inventory.cpp:130–135 — a heap inventory appends, so Slots.length is the count
+		// Inventory.cpp:128–133 — a heap inventory appends, so Slots.length is the count
 		pile.inventory.Slots.push({ ItemResRef: `ITEM0${i}`, Usages: [1, 0, 0], Weight: 0 });
 	}
 	return pile;
 }
 
-/** A chest with an authored bbox and outline polygon (Container.h:46–53, AREImporter.cpp:766). */
+/** A chest with an authored bbox and outline polygon (Container.h:46–53, AREImporter.cpp:757). */
 function makeChest(bbox, outline = null) {
 	const chest = new Container();
 	chest.containerType = 0; // IE_CONTAINER_DEFAULT

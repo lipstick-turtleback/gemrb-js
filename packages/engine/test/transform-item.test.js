@@ -1,4 +1,4 @@
-// Synthetic pin for TransformItemCore (GSUtils.cpp:351–367): transforms matching items,
+// Synthetic pin for TransformItemCore (GSUtils.cpp:353–369): transforms matching items,
 // onlyone limits to the first match.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

@@ -54,7 +54,7 @@ test("decodes the AR0100 area bitmap (ar0100.mos, MOSCV1 → MOS V1)", async () 
 	assert.ok(varying, "first block row should not be a single flat color");
 });
 
-test("MOS V1 palettes are B,G,R on disk (red_mask 0x00ff0000), and the key is the green WORD (MOSImporter.cpp:154,164–170)", async () => {
+test("MOS V1 palettes are B,G,R on disk (red_mask 0x00ff0000), and the key is the green WORD (MOSImporter.cpp:160,169–175)", async () => {
 	const bytes = new Uint8Array(24 + 1024 + 4 + 3);
 	bytes.set(Buffer.from("MOS V1  "));
 	const header = new DataView(bytes.buffer);
@@ -73,7 +73,7 @@ test("MOS V1 palettes are B,G,R on disk (red_mask 0x00ff0000), and the key is th
 	// (S2-01) read the bytes by `Color`'s member names and swapped every V1 page (MOS-1).
 	// The alpha byte is upstream's `ReadRGBA` arithmetic, not `Col.a`: the whole pixel word
 	// (Col.a included) is compared with the key, exactly as `pixel == format.ColorKey` does
-	// on a format with amask 0 (Video/Pixels.cpp:193–201, MOSImporter.cpp:167).
+	// on a format with amask 0 (Video/Pixels.cpp:193–201, MOSImporter.cpp:172).
 	assert.deepEqual([...mos.decode().rgba], [0, 255, 0, 0, 0, 255, 0, 255, 20, 41, 107, 255]);
 });
 

@@ -2,16 +2,16 @@
 // r2125 — round-33 morale pins (MOR30-1…3), from `audit-round33-morale-2026-12-16.md`
 // (251 277 probe points, 1 331 mismatched, three defects).
 //
-// MOR30-1: `pcf_morale`'s `recovered` test (`Actor.cpp:852`) is `Modified[IE_MORALE] - diff <=
+// MOR30-1: `pcf_morale`'s `recovered` test (`Actor.cpp:854`) is `Modified[IE_MORALE] - diff <=
 // Modified[IE_MORALEBREAK]` — an `ieDword` minus an `int`, so C++ subtracts **unsigned** and a
 // morale rise from below zero wraps past the break value. Written as a JS number it came out
 // negative, "recovered", and cleared `STATE_PANIC` + the action queue where upstream keeps both.
 //
 // MOR30-2: the per-frame recovery reads `int morale = (signed) BaseStats[IE_MORALE]`
-// (`Actor.cpp:3064`); unsigned, a stored −1 takes the "high morale" arm and loses a point where
+// (`Actor.cpp:3074`); unsigned, a stored −1 takes the "high morale" arm and loses a point where
 // upstream takes the low arm and gains `1 + intoxMorale`.
 //
-// MOR30-3: `MoraleSet`'s PST delta (`Actions.cpp:3040`) is `GetBase(IE_MORALE) - oldMorale`, two
+// MOR30-3: `MoraleSet`'s PST delta (`Actions.cpp:3043`) is `GetBase(IE_MORALE) - oldMorale`, two
 // `ieDword`s, so it wraps; `ScriptEngine::Parameter` then stores an `unsigned long`
 // (`ScriptEngine.h:139–148`) and PST's `CheckKarachUpgrade` receives 4294967286 for a −10 drop.
 import assert from "node:assert/strict";
@@ -76,7 +76,7 @@ test("MOR30-2: the recovery tick reads the stored morale signed", () => {
 	actor.BaseStats[IE.IE_INTOXICATION] = 60;
 	actor.BaseStats[IE.IE_MORALE] = 0xffffffff;
 	actor.refreshPCStats();
-	// Actor.cpp:3064 — (-1) < 10, so NewBase(MORALE, 1 + 4): −1 + 5 = 4. Unsigned it would have
+	// Actor.cpp:3074 — (-1) < 10, so NewBase(MORALE, 1 + 4): −1 + 5 = 4. Unsigned it would have
 	// taken the "high morale" arm and stored 0xFFFFFFFE.
 	assert.equal(actor.getBase(IE.IE_MORALE), 4);
 });

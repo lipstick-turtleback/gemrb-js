@@ -15,7 +15,7 @@
 // Ported surface: the CoreSettings data shape + exception, plus the whole
 // InterfaceConfig.cpp loader surface — loadFromDictionary / loadFromStream /
 // loadFromCFG / loadFromArgs (LoadFromArgs/LoadFromDictionary/LoadFromCFG) and
-// sanityCheck (SanityCheck), see :118–333. Nothing of InterfaceConfig.cpp is
+// sanityCheck (SanityCheck), see :118–332. Nothing of InterfaceConfig.cpp is
 // left unported. (r1680 W10-UIC-12: this header still called the loaders
 // "stage 2" long after they landed.)
 //
@@ -39,7 +39,7 @@ export class CoreInitializationException extends Error {
 }
 
 /** GEMRB_STRING (InterfaceConfig.h:20) — the window-title prefix `LoadGemRBINI` compares
- * against and appends " running <WindowTitle>" to (Interface.cpp:1546–1553). GemRB's own
+ * against and appends " running <WindowTitle>" to (Interface.cpp:1551–1558). GemRB's own
  * define carries the version (`"GemRB v" VERSION_GEMRB`). Port addition (VERNAME-1): this is
  * the port's name, so nobody takes it for the C++ program, and it stays bare: only the
  * version labels need the number. */
@@ -49,7 +49,9 @@ export const GEMRB_STRING = "GemRB.js";
  * VERSION_GEMRB (InterfaceConfig.h:18) — the stamp of the pinned upstream checkout the port
  * mirrors (`_refs_/gemrb-master`, the committed oracle backup).
  */
-export const VERSION_GEMRB = "0.9.5-git";
+export const VERSION_GEMRB = "0.9.6-git";
+// Helpers.cmake:384 — use the /usr install prefix for the default font directory.
+const FONTS_DIR = "/usr/share/fonts/TTF";
 
 /** The port's own version, the one a player reads and every package.json carries. It says
  * nothing about upstream's: that is `VERSION_GEMRB`. The one home of the number (VERNAME-1). */
@@ -57,7 +59,7 @@ export const VERSION = "1.0.0";
 
 /**
  * GEMRB_VERSION — the module constant the GUI scripts get
- * (GUIScript.cpp:13204 `PyModule_AddStringConstant(pGemRB, "GEMRB_VERSION", GEMRB_STRING)`).
+ * (GUIScript.cpp:13225 `PyModule_AddStringConstant(pGemRB, "GEMRB_VERSION", GEMRB_STRING)`).
  * Note the upstream mismatch (FA-45): every script that shows the engine version reads
  * `GemRB.Version`, a name the module does not define, so upstream raises AttributeError and
  * its version labels stay empty. The port reads this constant instead.
@@ -77,10 +79,10 @@ export class CoreSettings {
 		this.GameLanguagePath = "lang/en_US";
 		this.GameMoviesPath = "movies";
 		this.SavePath = "";
-		this.CachePath = "./Cache2";
+		this.CachePath = "Cache2";
 		this.CD = Array.from({ length: MAX_CD }, () => []);
 		this.ModPath = [];
-		this.CustomFontPath = "/usr/share/fonts/TTF";
+		this.CustomFontPath = FONTS_DIR;
 
 		this.GemRBPath = ""; // GemDataPath() — host-resolved
 		this.AbsoluteGemRBPath = "";
@@ -144,7 +146,7 @@ export class CoreSettings {
 }
 
 /**
- * LoadFromDictionary (InterfaceConfig.cpp:154–360) — map config keys onto
+ * LoadFromDictionary (InterfaceConfig.cpp:154–359) — map config keys onto
  * CoreSettings. The filesystem helpers (fileExists/pathJoin/resolveFilePath/
  * detectPathfinderThreadsCount) and the path-list separator are injected.
  * `hardwareConcurrency` is `std::thread::hardware_concurrency()`: it lives on the host
@@ -239,11 +241,11 @@ export function loadFromDictionary(cfg, services = {}) {
 	configPath("GUIScriptsPath", "GUIScriptsPath", config.GemRBPath);
 	configPath("GamePath", "GamePath");
 
-	// :252–284 — guess GamePath from chitin.key if the configured one is bad.
+	// :251–283 — guess GamePath from chitin.key if the configured one is bad.
 	let gameFound = true;
 	let testPath = pathJoin(config.GamePath, "chitin.key");
 	if (!fileExists(testPath)) {
-		// :255–257 — the invalid configured path is reported before guessing
+		// :254–256 — the invalid configured path is reported before guessing
 		Log(
 			LogLevel.WARNING,
 			"Interface",
@@ -260,7 +262,7 @@ export function loadFromDictionary(cfg, services = {}) {
 		}
 	}
 	if (!gameFound) {
-		Log(LogLevel.WARNING, "Interface", "Invalid GamePath detected, looking for the GemRB demo!"); // :272
+		Log(LogLevel.WARNING, "Interface", "Invalid GamePath detected, looking for the GemRB demo!"); // :271
 		testPath = pathJoin("..", "demo", "chitin.key");
 		if (fileExists(testPath)) {
 			config.GamePath = pathJoin("..", "demo");
@@ -287,7 +289,7 @@ export function loadFromDictionary(cfg, services = {}) {
 	configString("ScaleQuality", "ScaleQuality");
 
 	configInt("PathfinderThreadsCount", "PathfinderThreadsCount");
-	// any negative value asks us to pick (:305–311)
+	// any negative value asks us to pick (:304–310)
 	if (config.PathfinderThreadsCount < 0) {
 		config.PathfinderThreadsCount = detectThreads();
 		Log(
@@ -296,7 +298,7 @@ export function loadFromDictionary(cfg, services = {}) {
 			"Detected {} hardware thread(s), using {} pathfinder worker threads.",
 			hardwareConcurrency(),
 			config.PathfinderThreadsCount,
-		); // :309–310
+		); // :308–309
 	}
 	const maxPathfinderThreadsCount = 65535; // std::numeric_limits<uint16_t>::max()
 	if (config.PathfinderThreadsCount > maxPathfinderThreadsCount) {
@@ -306,7 +308,7 @@ export function loadFromDictionary(cfg, services = {}) {
 			"PathfinderThreadsCount={} is above the maximum of {}, clamping it down.",
 			config.PathfinderThreadsCount,
 			maxPathfinderThreadsCount,
-		); // :314–316
+		); // :313–315
 		config.PathfinderThreadsCount = maxPathfinderThreadsCount;
 	}
 	configString("PathfinderMainThreadMode", "PathfinderMainThreadMode");
@@ -317,7 +319,7 @@ export function loadFromDictionary(cfg, services = {}) {
 		config.PathfinderMainThreadMode = "immediate";
 	}
 
-	// :329–352 — ModPath + CD1..CD6 (Get does not erase, so these also fall
+	// :328–351 — ModPath + CD1..CD6 (Get does not erase, so these also fall
 	// through into vars below — kept verbatim).
 	const modValue = cfg.getOr("ModPath", "");
 	if (modValue.length) config.ModPath = modValue.split(pathListSeparator).map(resolveFilePath);
@@ -331,7 +333,7 @@ export function loadFromDictionary(cfg, services = {}) {
 		}
 	}
 
-	// :354–357 — everything remaining becomes a game variable.
+	// :353–356 — everything remaining becomes a game variable.
 	for (const [key, val] of cfg) config.vars.set(key, Number.parseInt(val, 10) || 0);
 	return config;
 }
@@ -359,8 +361,8 @@ export function loadFromStream(text) {
 }
 
 /**
- * LoadFromCFG (InterfaceConfig.cpp:406–414) — read a CFG file. Upstream opens a FileStream and
- * throws CIE("File not found: " + file) when Open fails, after `FlushLogs()` (:409–411); the port
+ * LoadFromCFG (InterfaceConfig.cpp:405–413) — read a CFG file. Upstream opens a FileStream and
+ * throws CIE("File not found: " + file) when Open fails, after `FlushLogs()` (:408–410); the port
  * injects the reader, so a *missing seam* and a *missing file* are different failures and now say
  * so (W19-S1-04): the seam gap is a wiring defect (rule 12), the empty read is upstream's throw.
  * @param {string} file
@@ -373,13 +375,13 @@ export function loadFromCFG(file, services = {}) {
 	}
 	const text = services.readFile(file);
 	if (text == null) {
-		(services.flushLogs ?? flushLogs)(); // :409 — before the throw
+		(services.flushLogs ?? flushLogs)(); // :408 — before the throw
 		throw new CoreInitializationException(`File not found: ${file}`);
 	}
 	return loadFromStream(text);
 }
 
-/** LoadFromArgs (InterfaceConfig.cpp:362–404) — CLI parsing. The default-CFG
+/** LoadFromArgs (InterfaceConfig.cpp:361–403) — CLI parsing. The default-CFG
  * lookup is injected (LoadDefaultCFG is platform path search). */
 export function loadFromArgs(argv, services = {}) {
 	const settings = new StringMap();

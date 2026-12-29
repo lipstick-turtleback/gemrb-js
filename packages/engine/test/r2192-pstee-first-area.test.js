@@ -22,7 +22,7 @@ test("AVT-1: side tables are read by row index, so repeated row names all count"
 	const row = (id) => `${id} A B C D 5 1 0 *`;
 	const rows = parseAvatarTables({
 		avatarsText: `${head}AT1 AT2 AT3 AT4 TYPE CIRCLE PALETTE SIZE\n${row("0x10")}\n${row("0x20")}\n`,
-		// one id, two overrides: 0x2e does this in pst's own table (CharAnimations.cpp:158–180)
+		// one id, two overrides: 0x2e does this in pst's own table (CharAnimations.cpp:170–192)
 		stancesText: `${head}FROM TO\n0x10 1 2\n0x10 3 4\n`,
 		// ranges that start at the same id (:128–156, :101–127)
 		walksndText: `${head}SOUND COUNT MAX\n* WAL_A 1 0x10\n* WAL_B 2 0x20\n`,

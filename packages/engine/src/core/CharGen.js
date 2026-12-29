@@ -7,7 +7,7 @@
 // laws (ability rolls, class pick, portrait) stays a host concern. What lives
 // here is the numeric machinery, cited to its upstream law:
 //
-//  - InitActorTables (Actor.cpp:1654–2305; the BG2 class system is the :1977–2060 pass): the classes.2da +
+//  - InitActorTables (Actor.cpp:1657–2308; the BG2 class system is the :1980–2063 pass): the classes.2da +
 //    clastext.2da class system (levelStats / className2ID / multiclassIDs /
 //    maxLevelForHpRoll / classesiwd2 / xpCap). The r863 census flagged this as a
 //    genuine gap; getClassLevel/getFighterLevel/GetHpAdjustment all ride on it.
@@ -22,7 +22,7 @@
 //    class abilities, starting gold, EA_PC.
 //  - LUCommon.py:192–457: SetupSavingThrows / SetupThaco / SetupLore / SetupHP.
 //  - GUICommon.py:137–157: ResolveClassAbilities (clskills ABILITIES → ApplyClab).
-//  - Interface.cpp:3996–4011: GetConstitutionBonus (hpconbon column lookup).
+//  - Interface.cpp:3994–4009: GetConstitutionBonus (hpconbon column lookup).
 //
 // Deviations: single-class focus — the multi/dual-class limbs of SetupHP and
 // InitActorTables are ported structurally but only the single-class path is
@@ -56,7 +56,7 @@ export const ISCLASS = Object.freeze({
 export const ISCLASSES = 13;
 
 /**
- * The clskills.2da/clswpbon.2da pass of InitActorTables (Actor.cpp:1654–2305, this pass :1676–1768):
+ * The clskills.2da/clswpbon.2da pass of InitActorTables (Actor.cpp:1657–2308, this pass :1679–1771):
  * per class row,
  * the isclass bitmasks (which classes cast druid/cleric/mage spells, use bard/thief skills,
  * lay on hands, hate races, train as monks), TURNLEVEL, BOOKTYPE, the 3ed CASTING/SPLTYPE and
@@ -121,7 +121,7 @@ const CLASS_PALADIN = 6;
  * Port deviation (rule 25; PALTURN-1): a paladin turns undead "as a Cleric two levels lower, starting
  * at level 3" (class description, string 9558, and the game's manual). The TURNLEVEL of the vendored
  * clskills.2da is 5, which makes it four levels lower from level 5. The level turned at is
- * `level + 1 - offset` (Actor.cpp:10486–10492), so the described rule is an offset of 3.
+ * `level + 1 - offset` (Actor.cpp:10560–10566), so the described rule is an offset of 3.
  * Any other value is somebody's own table and stays.
  */
 export function correctPaladinTurning(turnLevelOffset) {
@@ -145,8 +145,8 @@ export const ISCLASS_NAMES = Object.freeze([
 	"CLASS13",
 ]);
 /**
- * IsClassFromName (Actor.cpp:1561–1568) over the *mutable* isclassnames table.
- * InitActorTables rewrites two entries for iwd2 (`:1664–1668`): ISTHIEF becomes
+ * IsClassFromName (Actor.cpp:1564–1571) over the *mutable* isclassnames table.
+ * InitActorTables rewrites two entries for iwd2 (`:1667–1671`): ISTHIEF becomes
  * "ROGUE" and ISMAGE "WIZARD", so `classes.2da` rows named that way resolve to the
  * right class slots there. Upstream mutates the global array; the port builds the
  * swapped copy where it is used, which is only inside initActorTables (r1812).
@@ -159,7 +159,7 @@ export function classNamesFor(iwd2class) {
 	return names;
 }
 /**
- * IsClassFromName (Actor.cpp:1561–1568) — the index of `name` in the class-name
+ * IsClassFromName (Actor.cpp:1564–1571) — the index of `name` in the class-name
  * table, or -1. `names` is the swapped table for iwd2 (see `classNamesFor`); the
  * default is the stock BG2 list.
  */
@@ -167,13 +167,13 @@ export function isClassFromName(name, names = ISCLASS_NAMES) {
 	return names.indexOf(name);
 }
 
-/** GemRB.Roll(rolls, sides, bonus) → Interface::Roll (Interface.cpp:2250–2265), guards
+/** GemRB.Roll(rolls, sides, bonus) → Interface::Roll (Interface.cpp:2255–2270), guards
  * included; the shared port lives in RNG.js (PRG-4, r2184: a local copy dropped them). */
 const rollDice = (rolls, sides, bonus = 0) => interfaceRoll(rolls, sides, bonus);
 
 /**
- * "Difficulty Level" at Core Rules. The slider counts from 0 (Actor.cpp:1600–1601).
- * Port deviation (rule 25; DIFFSTART-2): LUCommon.py:434 and Spellbook.py:728 ask for 3, "core
+ * "Difficulty Level" at Core Rules. The slider counts from 0 (Actor.cpp:1603–1604).
+ * Port deviation (rule 25; DIFFSTART-2): LUCommon.py:434 and Spellbook.py:741 ask for 3, "core
  * difficulty or higher" in their own comments, but 3 is Hard. The game's text for the slider
  * (strref 18020) gives the maximum hit points and the sure learning to Normal and Easy only.
  */
@@ -417,7 +417,7 @@ export function buildClass2Kits(gameData, iwd2class = false) {
 	// slurp up kitlist.2da; only iwd2 has both class and kit info in the same table
 	const kitlist = gameData.loadTable("kitlist", true);
 	if (!kitlist) {
-		// Actor.cpp:2117 is error() (FATAL/exit). Port deviation: log FATAL without
+		// Actor.cpp:2120 is error() (FATAL/exit). Port deviation: log FATAL without
 		// throwing, so synthetic boot harnesses without a game root still boot.
 		Log(LogLevel.FATAL, "Actor", "Missing kitlist.2da!");
 	}
@@ -436,7 +436,7 @@ export function buildClass2Kits(gameData, iwd2class = false) {
 }
 
 /**
- * The rows of IWD2's classes.2da (Actor.cpp:1911–1929): the classes first, with 0 in the column CLASS, then the kits, each
+ * The rows of IWD2's classes.2da (Actor.cpp:1914–1932): the classes first, with 0 in the column CLASS, then the kits, each
  * with the number of its class there and its own bit, in hex, in CLASSID.
  */
 function* iwd2ClassRows(classes) {
@@ -449,7 +449,7 @@ function* iwd2ClassRows(classes) {
 	}
 }
 
-/** The abilities of IWD2's classes and its kits, both from classes.2da (Actor.cpp:1911–1929; IWD2CLASS-1). */
+/** The abilities of IWD2's classes and its kits, both from classes.2da (Actor.cpp:1914–1932; IWD2CLASS-1). */
 function addIWD2Kits(gameData, entry, class2kits) {
 	const classes = gameData.loadTable("classes", true);
 	if (!classes) return class2kits; // initActorTables names the missing table
@@ -467,7 +467,7 @@ function addIWD2Kits(gameData, entry, class2kits) {
 	return class2kits;
 }
 
-/** GetIWD2KitIndex (Actor.cpp:625–654) — kit usability bits → kitlist row. */
+/** GetIWD2KitIndex (Actor.cpp:627–656) — kit usability bits → kitlist row. */
 export function getIWD2KitIndex(
 	class2kits,
 	kit,
@@ -481,7 +481,7 @@ export function getIWD2KitIndex(
 		const idx = (e?.ids ?? []).findIndex((aKit) => kit & aKit);
 		if (idx >= 0) return e.indices[idx];
 		if (strict) return -1;
-		// Actor.cpp:638–641 (LEVELSLOT_PER_CLASS-gated DEBUG)
+		// Actor.cpp:640–643 (LEVELSLOT_PER_CLASS-gated DEBUG)
 		if (hasFeature(GFFlags.LEVELSLOT_PER_CLASS)) {
 			Log(
 				LogLevel.DEBUG,
@@ -497,11 +497,11 @@ export function getIWD2KitIndex(
 		const idx = e.ids.findIndex((aKit) => kit & aKit);
 		if (idx >= 0) return e.indices[idx];
 	}
-	Log(LogLevel.ERROR, "Actor", "GetIWD2KitIndex: didn't find kit {} for any class, ignoring!", kit); // :652
+	Log(LogLevel.ERROR, "Actor", "GetIWD2KitIndex: didn't find kit {} for any class, ignoring!", kit); // :654
 	return -1;
 }
 
-/** GetClab (Actor.cpp:716–733) — the kitlist row's clab and its owning class key. */
+/** GetClab (Actor.cpp:718–735) — the kitlist row's clab and its owning class key. */
 export function getClabForKitRow(class2kits, row) {
 	for (const [key, e] of Object.entries(class2kits)) {
 		const kidx = e.indices.indexOf(row);
@@ -511,24 +511,24 @@ export function getClabForKitRow(class2kits, row) {
 }
 
 /**
- * InitActorTables (Actor.cpp:1654–2305; the BG2 class-system pass is :1977–2060) — build the class system
+ * InitActorTables (Actor.cpp:1657–2308; the BG2 class-system pass is :1980–2063) — build the class system
  * from classes.2da + clastext.2da + xpcap.2da. Returns the tables the Actor
  * class-level services consume (levelStats et al.). clastext may come from the
  * vendored GemRB fallback when the install lacks it (the demo does).
  */
 export function initActorTables(gameData) {
-	// Actor.cpp:1664–1668 — the iwd2 class-name swap; `isClassFromName` reads it below.
+	// Actor.cpp:1667–1671 — the iwd2 class-name swap; `isClassFromName` reads it below.
 	const iwd2class = Boolean(gameData.svc().hasFeature(GFFlags.LEVELSLOT_PER_CLASS));
 	const classNames = classNamesFor(iwd2class);
 	const resolveClass = (name) => isClassFromName(name, classNames);
 	const classes = gameData.loadTable("classes", true);
 	if (!classes) {
-		// Actor.cpp:1900 is error() (FATAL/exit) — same marked deviation as kitlist
+		// Actor.cpp:1903 is error() (FATAL/exit) — same marked deviation as kitlist
 		Log(LogLevel.FATAL, "Actor", "Missing classes.2da!");
 	}
 	const clasText = gameData.loadTable("clastext", true);
 	const xpcap = gameData.loadTable("xpcap", true);
-	// Actor.cpp:1683 — classcount is clskills.2da's row count (the one static every class
+	// Actor.cpp:1686 — classcount is clskills.2da's row count (the one static every class
 	// array is sized by), not classes.2da's; rows past the end of classes.2da read a blank
 	// name and are skipped (2DAImporter.cpp:150–156) (PRG-1, r2184).
 	const classcount = gameData.loadTable("clskills", true)?.getRowCount() ?? 0;
@@ -556,7 +556,7 @@ export function initActorTables(gameData) {
 		class2kits,
 	};
 	if (classes && iwd2class) {
-		// Actor.cpp:1905–1937 — "we need to set up much less here due to a saner class/level system in 3ed". The attack
+		// Actor.cpp:1908–1940 — "we need to set up much less here due to a saner class/level system in 3ed". The attack
 		// tables of the same rows are read in boot.js. IWD2 has no clastext.2da: the numbers are in classes.2da itself.
 		for (const { i, name, parent, classID } of iwd2ClassRows(classes)) {
 			if (parent) continue;
@@ -605,7 +605,7 @@ export function initActorTables(gameData) {
 		// multi-class: levels ride IE_LEVEL/2/3 in class-name order, not bit order
 		const tmpbits = countBits(tmpclass); // globals.h:253–260 (shared, r1683 W10-SVC-26)
 		const classnames = classname.split("_");
-		// Actor.cpp:2076–2083: the first component's MC_WAS flag identifies a backwards dual.
+		// Actor.cpp:2079–2086: the first component's MC_WAS flag identifies a backwards dual.
 		if (tmpbits === 2) dualSwap[tmpindex] = classes.queryFieldSigned(classnames[0], "MC_WAS_ID");
 		let foundwarrior = false;
 		let numfound = 0;
@@ -633,7 +633,7 @@ export function initActorTables(gameData) {
 			numfound++;
 		}
 	}
-	// Actor.cpp:2096–2110 — classes in numwslot.2da are keyed by active class ID.
+	// Actor.cpp:2099–2113 — classes in numwslot.2da are keyed by active class ID.
 	if (!iwd2class) {
 		const slots = gameData.loadTable("numwslot", true);
 		for (let i = 0, count = slots?.getRowCount() ?? 0; i < count; i++) {
@@ -733,8 +733,8 @@ export function getClassProgress(gameData, classRowName, levels, totalXp, dual =
 	}));
 }
 
-export const STAT_CON_HP_NORMAL = 0; // Interface.h:204
-export const STAT_CON_HP_WARRIOR = 1; // Interface.h:205
+export const STAT_CON_HP_NORMAL = 0; // Interface.h:206
+export const STAT_CON_HP_WARRIOR = 1; // Interface.h:207
 
 const classNameOf = (actor, tables) => tables.id2ClassName[actor.getBase(IE.IE_CLASS)] ?? "";
 /** GetRaceRowName (GUICommon.py:249–261): the racetext row whose ID column equals the race stat. */
@@ -1172,10 +1172,10 @@ export function resolveClassAbilities(
  * Only raises counts, never lowers.
  *
  * Both tables are read by row and column **label** (`str(Level)`, `str(i+1)`), as chargen's
- * `SetupSpellLevels` (Spellbook.py:648, called from bg2/CharGen6.py:49,89) and level-up's
- * `GetNewSpells` (LevelUp.py:638–639) do. Some tables omit low levels: MXSPLBRD starts at row
+ * `SetupSpellLevels` (Spellbook.py:661, called from bg2/CharGen6.py:49,89) and level-up's
+ * `GetNewSpells` (LevelUp.py:629–630) do. Some tables omit low levels: MXSPLBRD starts at row
  * `2`. r2298 (MECH-1): the wizard branch used to read `GetValue(Level-1, i)` by row index, the
- * addressing of ReactivateBaseClass (LevelUp.py:572), which a bard never reaches. That gave a
+ * addressing of ReactivateBaseClass (LevelUp.py:563), which a bard never reaches. That gave a
  * bard the next level's slots (a level-1 bard had a first-level slot). Reactivation keeps its
  * own index-addressed copy (core/LevelUp.js reactivateBaseClass).
  */
@@ -1227,7 +1227,7 @@ export function finishChargen(actor, gameData, tables, opts = {}) {
 	setupLore(actor, gameData, tables); // :43
 	setupHP(actor, gameData, tables, opts); // :44
 	resolveClassAbilities(actor, gameData, tables); // :47
-	setupSpellSlots(actor, gameData, tables); // LevelUp.py:565–591 (caster slots)
+	setupSpellSlots(actor, gameData, tables); // LevelUp.py:556–582 (caster slots)
 	actor.setBase(IE.IE_GOLD, startingGold(actor, gameData, tables)); // :56–66
 	actor.setBase(IE.IE_EA, IE.EA_PC); // :77
 }

@@ -8,9 +8,9 @@
 //	DualClass.js          :461        → DualClass.py:464            (:461 is `global`)
 //	GUICommonWindows.js   :266 / :268  → GUICommonWindows.py:121–124 / :248–250
 //	GUIRECCommon.js       :102        → GUIRECCommon.py:101         (SetState(IE_GUI_BUTTON_ENABLED))
-//	LUSpellSelection.js   :333        → LUSpellSelection.py:335     (GetMageSpells)
-//	ActionLinks.js        :4524       → Actions.cpp:4525            (Distance(pointParameter, Sender))
-//	ActionLinks.js        :5653       → Actions.cpp:5659–5665       (the MSO range arm)
+//	LUSpellSelection.js   :333        → LUSpellSelection.py:425     (GetMageSpells)
+//	ActionLinks.js        :4524       → Actions.cpp:4553            (Distance(pointParameter, Sender))
+//	ActionLinks.js        :5653       → Actions.cpp:5687–5693       (the MSO range arm)
 //
 // The gate is a ratchet over the whole tree, so a re-introduced stale span would also raise its
 // suspect count; this pin names the seven so the next wave can see *which* ones drifted back.
@@ -45,17 +45,17 @@ const SITES = [
 	["GUIScripts/GUIRECCommon.js", "IE_GUI_BUTTON_ENABLED) (:101)", "IE_GUI_BUTTON_ENABLED) (:102)"],
 	[
 		"GUIScripts/LUSpellSelection.js",
-		"// :335 — the page keeps the full level-1 list",
+		"// :425 — the page keeps the full level-1 list",
 		"// :333 — the page keeps the full level-1 list",
 	],
 	[
 		"core/GameScript/ActionLinks.js",
-		"// Distance(point, Sender) (:4525)",
+		"// Distance(point, Sender) (:4553)",
 		"// Distance(point, Sender) (:4524)",
 	],
 	[
 		"core/GameScript/ActionLinks.js",
-		"// :5659–5665 — the MSO range arm",
+		"// :5687–5693 — the MSO range arm",
 		"// Distance(me, actor) (:5653)",
 	],
 ];

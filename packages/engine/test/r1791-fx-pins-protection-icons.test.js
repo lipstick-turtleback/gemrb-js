@@ -83,7 +83,7 @@ function actorWithFx(reg, effects = []) {
 	return a;
 }
 
-test("op 240 Icon:Remove drops every Icon:Display effect with that Parameter2 (FXOpcodes.cpp:6951–6956)", () => {
+test("op 240 Icon:Remove drops every Icon:Display effect with that Parameter2 (FXOpcodes.cpp:6985–6990)", () => {
 	const reg = setup();
 	const a = actorWithFx(reg, [
 		fx({ Opcode: 243, Parameter2: PI.CONFUSED, TimingMode: 1 }),
@@ -100,7 +100,7 @@ test("op 240 Icon:Remove drops every Icon:Display effect with that Parameter2 (F
 	assert.equal(live[0].Parameter2, PI.RIGID);
 });
 
-test("op 201 Protection:SpellLevelDec below one plays EFF_E02 and applies nothing (FXOpcodes.cpp:5840–5847)", () => {
+test("op 201 Protection:SpellLevelDec below one plays EFF_E02 and applies nothing (FXOpcodes.cpp:5867–5874)", () => {
 	const sounds = [];
 	const reg = setup({ sounds });
 	const a = actorWithFx(reg);
@@ -119,7 +119,7 @@ test("op 201 Protection:SpellLevelDec below one plays EFF_E02 and applies nothin
 	assert.deepEqual(sounds, ["EFF_CUSTOM"]);
 });
 
-test("op 201 at one or more sets the level-dec immunity, the bounce icon and the spelltrap overlay (FXOpcodes.cpp:5848–5852)", () => {
+test("op 201 at one or more sets the level-dec immunity, the bounce icon and the spelltrap overlay (FXOpcodes.cpp:5875–5879)", () => {
 	const reg = setup();
 	const a = actorWithFx(reg);
 	const icons = [];
@@ -133,8 +133,8 @@ test("op 201 at one or more sets the level-dec immunity, the bounce icon and the
 	assert.deepEqual(icons, [PI.BOUNCE2]);
 	assert.deepEqual(overlays, [OV.OV_SPELLTRAP]);
 	// Upstream's own quirk, pinned so nobody "fixes" it into a divergence:
-	// maximum_values[IE_IMMUNITY] is 255 (Actor.cpp:1504–1524), so STAT_BIT_OR's 0x400 is
-	// clamped away by SetStat (Actor.cpp:2524). The stat ends at 255, not 0x400.
+	// maximum_values[IE_IMMUNITY] is 255 (Actor.cpp:1507–1527), so STAT_BIT_OR's 0x400 is
+	// clamped away by SetStat (Actor.cpp:2527). The stat ends at 255, not 0x400.
 	assert.equal(IMM.LEVEL_DEC, 0x400);
 	assert.equal(
 		a.getStat(IE.IE_IMMUNITY),
@@ -143,7 +143,7 @@ test("op 201 at one or more sets the level-dec immunity, the bounce icon and the
 	);
 });
 
-test("op 282 ScriptingState writes IE_SCRIPTINGSTATE1 + Parameter2 and rejects above 100 (FXOpcodes.cpp:7603–7615)", () => {
+test("op 282 ScriptingState writes IE_SCRIPTINGSTATE1 + Parameter2 and rejects above 100 (FXOpcodes.cpp:7638–7650)", () => {
 	const reg = setup();
 	const a = actorWithFx(reg);
 	const desc = reg.getOpcodeDesc(282);
@@ -163,7 +163,7 @@ test("op 282 ScriptingState writes IE_SCRIPTINGSTATE1 + Parameter2 and rejects a
 	assert.equal(a.getStat(IE.IE_SCRIPTINGSTATE1 + 101), before, "nothing is written past the guard");
 
 	// Parameter2 100 is inside the guard but addresses index 256 — one past MAX_STATS.
-	// Upstream writes out of bounds (FXOpcodes.cpp:7613); the port drops it and logs (rule 12).
+	// Upstream writes out of bounds (FXOpcodes.cpp:7648); the port drops it and logs (rule 12).
 	const logged = captureLogs(() => {
 		assert.equal(
 			desc.fn(null, a, fx({ Opcode: 282, Parameter1: 4, Parameter2: 100 })),
@@ -178,7 +178,7 @@ test("op 282 ScriptingState writes IE_SCRIPTINGSTATE1 + Parameter2 and rejects a
 	assert.equal(a.getStat(IE.IE_SCRIPTINGSTATE1 + 99), 0, "no neighbour takes the value instead");
 });
 
-test("op 102 Protection:SpellLevel covers levels 0–9 and refuses 10+ (FXOpcodes.cpp:3572–3586)", () => {
+test("op 102 Protection:SpellLevel covers levels 0–9 and refuses 10+ (FXOpcodes.cpp:3584–3601)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(102);
 	const a = actorWithFx(reg);
@@ -200,7 +200,7 @@ test("op 102 Protection:SpellLevel covers levels 0–9 and refuses 10+ (FXOpcode
 	assert.equal(b.getStat(IE.IE_IMMUNITY) & IMM.LEVEL, 0);
 });
 
-test("op 102 level 0 still sets the first minor-globe bit — the `value <= 9` bound, not `> 0` (FXOpcodes.cpp:3577)", () => {
+test("op 102 level 0 still sets the first minor-globe bit — the `value <= 9` bound, not `> 0` (FXOpcodes.cpp:3589)", () => {
 	const reg = setup();
 	const a = actorWithFx(reg);
 	assert.equal(

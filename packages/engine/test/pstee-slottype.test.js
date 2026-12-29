@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // PSTEE-17 (audit-load-pipeline-2026-12-14.md § LOAD-1): PST:EE's item-slot table. GemRB sizes an
 // actor's inventory from the CRE version — 38 positions + the fist slot for a V1_0/V1_1 record
-// (CREImporter.cpp:1090) — and addresses each saved position through the mounted slottype.2da's
-// row names (`core->QuerySlot(i + 1)`, CREImporter.cpp:1129; Interface.cpp:2737–2744). Classic
+// (CREImporter.cpp:1094) — and addresses each saved position through the mounted slottype.2da's
+// row names (`core->QuerySlot(i + 1)`, CREImporter.cpp:1133; Interface.cpp:2742–2749). Classic
 // pst's table names rows up to 46, so every PST:EE creature with an item in the 10th position hit
-// `SetSlotItem(43)` → `[[noreturn]] InvalidSlot` (Inventory.cpp:45–49, :586–590).
+// `SetSlotItem(43)` → `[[noreturn]] InvalidSlot` (Inventory.cpp:44–48, :586–590).
 // PSTEE-18 is the other half of the same story: what each item may be placed in (itemtype.2da).
 
 import assert from "node:assert/strict";
@@ -77,7 +77,7 @@ const PSTEE_SAVED_SLOTS = [
 ];
 
 test("PSTEE-17: pst's slot table names rows up to 46, past the 39 slots a CRE V1.0 gives", () => {
-	// The precondition of the crash: 38 saved positions + the fist (CREImporter.cpp:1090).
+	// The precondition of the crash: 38 saved positions + the fist (CREImporter.cpp:1094).
 	assert.equal(creItemSlotCount(CRE_V1_0) + 1, 39);
 	const pst = parse2da(UNHARDCODED_BY_TYPE.pst["slottype.2da"]);
 	// Classic pst's row 10 — the row QuerySlot(10) returns for the CRE's 10th position — is 43.
@@ -112,7 +112,7 @@ test("PSTEE-17: the pstee table is PST:EE's own 39-slot layout, in ITMSLOTS SAVE
 		PSTEE_SAVED_SLOTS.map((_, position) => Number(table.getRowName(position + 1))),
 		PSTEE_SAVED_SLOTS,
 	);
-	// SAVEORDER is PutInventory's inverse (CREImporter.cpp:1950): the CRE position of each slot.
+	// SAVEORDER is PutInventory's inverse (CREImporter.cpp:1955): the CRE position of each slot.
 	assert.deepEqual(
 		Array.from({ length: table.getRowCount() }, (_, row) => table.queryFieldSigned(row, 6)),
 		[-1, ...PSTEE_SAVED_SLOTS.map((_, position) => position)],
@@ -178,7 +178,7 @@ test("PSTEE-17: every pst row keeps its meaning, and the effects pick the right 
 		SLOT_EFFECT.MAGIC,
 		"the created-weapon slot",
 	);
-	// The slot classes SlotTable derives from these rows (Interface.cpp:2762–2800). The statics are
+	// The slot classes SlotTable derives from these rows (Interface.cpp:2767–2805). The statics are
 	// first-wins module globals, so this file must build no other slot table before this line.
 	new SlotTable(table, () => 0);
 	assert.equal(Inventory.getInventorySlot(), 18, "the inventory starts at SLOT_MISC3");
@@ -188,7 +188,7 @@ test("PSTEE-17: every pst row keeps its meaning, and the effects pick the right 
 	assert.equal(Inventory.getQuickSlot(), 15);
 });
 
-/** The 15 slot-bit cells of one itemtype.2da row (the row name is not a column: Interface.cpp:2676). */
+/** The 15 slot-bit cells of one itemtype.2da row (the row name is not a column: Interface.cpp:2681). */
 function typeCells(table, row) {
 	return Array.from({ length: table.getColumnCount() }, (_, column) =>
 		table.queryFieldUnsigned(row, column),
@@ -278,7 +278,7 @@ test("PSTEE-17/18: a real PST:EE install builds every creature, loads the failed
 
 	// PSTEE-18: the mounted table is the composed matrix (PSTEE_OVERRIDE), not the install's own
 	// ITEMTYPE.2DA — the EE-format table (TAKESOUND/DROPSOUND/SLOT, 44 rows) that, read the way
-	// `InitItemTypes` reads it (Interface.cpp:2676–2701: column j = bit j, row = item type), gave
+	// `InitItemTypes` reads it (Interface.cpp:2681–2706: column j = bit j, row = item type), gave
 	// every type SLOT_SHIELD and no row at all from item type 44 up (measured; see pstee.js).
 	const mountedTable = eng.gameData.loadTable("itemtype", true);
 	assert.equal(mountedTable.getColumnCount(), 15, "the 15 slot bits, not TAKESOUND/DROPSOUND/SLOT");

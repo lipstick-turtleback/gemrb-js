@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r1819 — Phase-1 item 1.5 (Game.cpp audit): AdvanceTime (Game.cpp:1429–1513), the
+// r1819 — Phase-1 item 1.5 (Game.cpp audit): AdvanceTime (Game.cpp:1433–1517), the
 // one time path every rest, wish and scripted wait goes through. The port matched the
 // oracle section by section; these pins are the test file the plan asked for
 // ("new game-time.test.js") and they cover each trigger in upstream order:
@@ -50,7 +50,7 @@ function mkGame({ hour = 10, pcs = [pc()], healOnRest = 0, map = {} } = {}) {
 	return { game, calls, area };
 }
 
-test("r1819 AdvanceTime fires the hour-change block only when the hour bucket moves (Game.cpp:1434–1454)", () => {
+test("r1819 AdvanceTime fires the hour-change block only when the hour bucket moves (Game.cpp:1438–1458)", () => {
 	const { game, calls } = mkGame({ hour: 10 });
 	game.advanceTime(HOUR - 1); // still hour 10
 	assert.deepEqual(calls, [], "same hour: no clock, no expiry, no song");
@@ -70,7 +70,7 @@ test("r1819 AdvanceTime fires the hour-change block only when the hour bucket mo
 	assert.ok(c2.includes("song"), "day → night changes the song");
 });
 
-test("r1819 AdvanceTime's heal-only pass suppresses the clock block (Game.cpp:1436)", () => {
+test("r1819 AdvanceTime's heal-only pass suppresses the clock block (Game.cpp:1440)", () => {
 	const { game, calls } = mkGame({ hour: 10, healOnRest: 99 });
 	game.advanceTime(2 * HOUR);
 	assert.ok(!calls.some((c) => Array.isArray(c) && c[0] === "Clock"), "no clock update");
@@ -78,7 +78,7 @@ test("r1819 AdvanceTime's heal-only pass suppresses the clock block (Game.cpp:14
 	assert.ok(!calls.includes("autoLock"), "and the >= one-hour pass returns before the doors");
 });
 
-test("r1819 AdvanceTime heals through regeneration or the constitution rate (Game.cpp:1459–1474)", () => {
+test("r1819 AdvanceTime heals through regeneration or the constitution rate (Game.cpp:1463–1478)", () => {
 	const regen = pc({ regenerating: true });
 	const con = pc({ conRate: 4 });
 	const plain = pc();
@@ -90,14 +90,14 @@ test("r1819 AdvanceTime heals through regeneration or the constitution rate (Gam
 	assert.ok(calls.includes("autoLock"), "doors close once the hour pass runs");
 });
 
-test("REG-2: hour skips divide by the unsigned Constitution rate (Game.cpp:1464–1474)", () => {
+test("REG-2: hour skips divide by the unsigned Constitution rate (Game.cpp:1468–1478)", () => {
 	const actor = pc({ conRate: -2 });
 	const { game } = mkGame({ pcs: [actor] });
 	game.advanceTime(0xfffffffe);
 	assert.deepEqual(actor.calls, ["resetComment", ["heal", 1]]);
 });
 
-test("r1819 AdvanceTime keeps the fatigue timers in step only when asked (Game.cpp:1488–1494)", () => {
+test("r1819 AdvanceTime keeps the fatigue timers in step only when asked (Game.cpp:1492–1498)", () => {
 	const tired = pc();
 	const { game } = mkGame({ pcs: [tired] });
 	game.advanceTime(2 * HOUR);
@@ -107,7 +107,7 @@ test("r1819 AdvanceTime keeps the fatigue timers in step only when asked (Game.c
 	assert.equal(tired.Timers.lastFatigueCheck, 2 * HOUR);
 });
 
-test("FAT-1/2: AdvanceTime uses an unsigned duration and preserves wide fatigue timers (Game.cpp:1429–1494)", () => {
+test("FAT-1/2: AdvanceTime uses an unsigned duration and preserves wide fatigue timers (Game.cpp:1433–1498)", () => {
 	const tired = pc({ conRate: 4 });
 	tired.Timers = { lastRested: 1, lastFatigueCheck: 2 };
 	const { game, calls } = mkGame({ pcs: [tired] });
@@ -119,12 +119,12 @@ test("FAT-1/2: AdvanceTime uses an unsigned duration and preserves wide fatigue 
 	assert.equal(tired.Timers.lastFatigueCheck, 0x100000001);
 });
 
-test("r1819 AdvanceTime plays the tileset-transition movie only for a real change (Game.cpp:1496–1513)", () => {
+test("r1819 AdvanceTime plays the tileset-transition movie only for a real change (Game.cpp:1500–1517)", () => {
 	let changed = true;
 	const { game, calls } = mkGame({ hour: 20, map: { changeMap: () => changed } });
 	game.advanceTime(2 * HOUR); // 20 → 22, i.e. day → night
 	// Upstream's naming is the transition, not the state: `IsDay()` false selects the
-	// *day* movie (`Game.cpp:1507–1511`), i.e. the day↔night clip that belongs to it.
+	// *day* movie (`Game.cpp:1511–1515`), i.e. the day↔night clip that belongs to it.
 	assert.deepEqual(
 		calls.filter((c) => Array.isArray(c) && c[0] === "movie"),
 		[["movie", "DAY0"]],
@@ -140,7 +140,7 @@ test("r1819 AdvanceTime plays the tileset-transition movie only for a real chang
 	assert.ok(!calls.some((c) => Array.isArray(c) && c[0] === "movie"));
 });
 
-test("r1819 AdvanceTime moves the familiars only in a day/night area (Game.cpp:1478–1481)", () => {
+test("r1819 AdvanceTime moves the familiars only in a day/night area (Game.cpp:1482–1485)", () => {
 	const moved = [];
 	const { game } = mkGame({
 		hour: 10,

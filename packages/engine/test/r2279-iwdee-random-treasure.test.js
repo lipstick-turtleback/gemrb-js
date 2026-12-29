@@ -7,7 +7,7 @@
  * space, so upstream's row parse (2DAImporter.cpp:56–73) gives an empty row name and
  * merges the last two cells.
  * IRT-2: ReadItemTable stores ResRefs, FixedSizeString<8> (ie_types.h:104,
- * Interface.cpp:3158–3183): keys and cells are cut to 8 characters.
+ * Interface.cpp:3160–3185): keys and cells are cut to 8 characters.
  */
 import assert from "node:assert/strict";
 import test from "node:test";

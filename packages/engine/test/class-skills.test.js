@@ -1,4 +1,4 @@
-// InitActorTables' clskills.2da/clswpbon.2da pass (Actor.cpp:1676–1768): isclass bitmasks,
+// InitActorTables' clskills.2da/clswpbon.2da pass (Actor.cpp:1679–1771): isclass bitmasks,
 // TURNLEVEL, BOOKTYPE and the ZERO_SKILL_THAC0 non-proficiency penalty.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -45,14 +45,14 @@ test("loadClassSkills builds isclass, TURNLEVEL and the non-proficiency penalty"
 test("a paladin turns undead as a cleric two levels lower, from level 3 (PALTURN-1)", () => {
 	const offsets = [0, 0, 0, 1, 0, 0, 5];
 	correctPaladinTurning(offsets);
-	const turnsAs = (level) => Math.max(0, level + 1 - offsets[6]); // Actor.cpp:10486–10492
+	const turnsAs = (level) => Math.max(0, level + 1 - offsets[6]); // Actor.cpp:10560–10566
 	assert.deepEqual([2, 3, 7].map(turnsAs), [0, 1, 5]);
 	const own = [0, 0, 0, 1, 0, 0, 4];
 	correctPaladinTurning(own);
 	assert.equal(own[6], 4, "a table with a value of its own stays");
 });
 
-test("ReadModalStates fills Modal::count entries from modal.2da (Actor.cpp:1634–1652)", async () => {
+test("ReadModalStates fills Modal::count entries from modal.2da (Actor.cpp:1637–1655)", async () => {
 	const { readModalStates, Modal } = await import("../src/core/Scriptable/Actor.js");
 	const modal = new Table(`2DA V1.0
 *
@@ -71,7 +71,7 @@ STEALTH   SNEAK    Hide       105   106   107  0   1
 	assert.equal(readModalStates({ loadTable: () => null })[1].spell, "", "missing table → defaults");
 });
 
-test("lvlmodwm.2da: one column per roll, the last row repeats past its end (Actor.cpp:2134–2148)", async () => {
+test("lvlmodwm.2da: one column per roll, the last row repeats past its end (Actor.cpp:2137–2151)", async () => {
 	const { loadWMLevelMods } = await import("../src/core/Scriptable/Actor.js");
 	const wm = new Table(`2DA V1.0
 0

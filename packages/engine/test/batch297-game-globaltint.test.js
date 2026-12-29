@@ -1,5 +1,5 @@
 // Round 674 (Batch 297): Game ApplyGlobalTint.
-// Faithful pin for ApplyGlobalTint (Game.cpp:2227–2239): fold the area global
+// Faithful pin for ApplyGlobalTint (Game.cpp:2311–2323): fold the area global
 // tint into a blit tint/flags (ShaderTint modulation vs full-alpha takeover).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -11,7 +11,7 @@ import { BlitFlags, Color, Game } from "../src/index.js";
 const AF_DREAM = 8; // Map.h:60
 const dreamArea = () => ({ AreaFlags: AF_DREAM, AreaType: 0 });
 
-test("ApplyGlobalTint: no global tint leaves tint/flags unchanged (Game.cpp:2229–2230)", () => {
+test("ApplyGlobalTint: no global tint leaves tint/flags unchanged (Game.cpp:2313–2314)", () => {
 	const g = new Game();
 	g.area = null; // getGlobalTint → null
 	const tint = new Color(10, 20, 30, 40);
@@ -21,7 +21,7 @@ test("ApplyGlobalTint: no global tint leaves tint/flags unchanged (Game.cpp:2229
 	assert.equal(t.r, 10);
 });
 
-test("ApplyGlobalTint: no COLOR_MOD → set it and take the tint at full alpha (Game.cpp:2233–2236)", () => {
+test("ApplyGlobalTint: no COLOR_MOD → set it and take the tint at full alpha (Game.cpp:2317–2320)", () => {
 	const g = new Game();
 	g.area = dreamArea(); // getGlobalTint → DREAM_TINT (0xf0,0xe0,0xd0,0x10)
 	const { tint, flags } = g.applyGlobalTint(new Color(0, 0, 0, 0), 0);
@@ -32,7 +32,7 @@ test("ApplyGlobalTint: no COLOR_MOD → set it and take the tint at full alpha (
 	assert.equal(tint.a, 255, "alpha forced to 255");
 });
 
-test("ApplyGlobalTint: COLOR_MOD already set → ShaderTint modulation (Game.cpp:2231–2232)", () => {
+test("ApplyGlobalTint: COLOR_MOD already set → ShaderTint modulation (Game.cpp:2315–2316)", () => {
 	const g = new Game();
 	g.area = dreamArea();
 	const tint = new Color(255, 255, 255, 200);

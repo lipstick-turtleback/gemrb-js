@@ -48,7 +48,7 @@ The moments were made for BG2:EE. Its files decide which areas and items exist.
 recipe on one engine, then compares the place, time, party, items, spells, effects and variables.
 
 One difference is expected: poison hurts at each refresh on a whole second
-(`FXOpcodes.cpp:2014–2022`), and loading refreshes. A poisoned member comes back a little weaker.
+(`FXOpcodes.cpp:2026–2034`), and loading refreshes. A poisoned member comes back a little weaker.
 
 An effect must enter through `Interface::ApplyEffect`. Put straight into the actor's queue, a timed
 effect keeps a duration that was never turned into an end time, and it is gone after loading.

@@ -8,7 +8,7 @@ import test from "node:test";
 
 import { Actor, IE, IF, MAX_LEVEL, MAX_STATS, MAXIMUM_VALUES, PCF_NAMES } from "../src/index.js";
 
-test("Actor construction + stat defaults (Actor.h:451–453)", () => {
+test("Actor construction + stat defaults (Actor.h:450–452)", () => {
 	const a = new Actor();
 	assert.equal(a.BaseStats.length, MAX_STATS);
 	assert.equal(a.Modified.length, MAX_STATS);
@@ -19,7 +19,7 @@ test("Actor construction + stat defaults (Actor.h:451–453)", () => {
 	assert.ok(a.hasMovementInProgress() === false, "inherits Movable");
 });
 
-test("SetStat/GetStat + ClampStat maximum_values (Actor.cpp:2505–2543)", () => {
+test("SetStat/GetStat + ClampStat maximum_values (Actor.cpp:2508–2546)", () => {
 	const a = new Actor();
 	a.setStat(IE.IE_STR, 18);
 	assert.equal(a.getStat(IE.IE_STR), 18);
@@ -32,7 +32,7 @@ test("SetStat/GetStat + ClampStat maximum_values (Actor.cpp:2505–2543)", () =>
 	assert.equal(a.setStat(999, 1), false);
 });
 
-test("ClampStat IE_SANCTUARY bitfield exception (Actor.cpp:2511–2513)", () => {
+test("ClampStat IE_SANCTUARY bitfield exception (Actor.cpp:2514–2516)", () => {
 	const a = new Actor();
 	// IE_SANCTUARY is a bitfield — never clamped even though max is 0
 	const big = 0xffffffff;
@@ -41,7 +41,7 @@ test("ClampStat IE_SANCTUARY bitfield exception (Actor.cpp:2511–2513)", () => 
 	assert.equal(a.getStat(IE.IE_SANCTUARY), big);
 });
 
-test("GetSafeStat uses PrevStats when present (Actor.cpp:451–460)", () => {
+test("GetSafeStat uses PrevStats when present (Actor.cpp:453–462)", () => {
 	const a = new Actor();
 	a.setStat(IE.IE_STR, 10);
 	assert.equal(a.getSafeStat(IE.IE_STR), 10);
@@ -51,7 +51,7 @@ test("GetSafeStat uses PrevStats when present (Actor.cpp:451–460)", () => {
 	assert.equal(a.getStat(IE.IE_STR), 10, "GetStat still Modified");
 });
 
-test("SetBase preserves the modified diff (Actor.cpp:2555–2571)", () => {
+test("SetBase preserves the modified diff (Actor.cpp:2558–2574)", () => {
 	const a = new Actor();
 	a.BaseStats[IE.IE_STR] = 10;
 	a.Modified[IE.IE_STR] = 15; // +5 modifier
@@ -63,7 +63,7 @@ test("SetBase preserves the modified diff (Actor.cpp:2555–2571)", () => {
 	assert.equal(a.getStat(IE.IE_STR), 13, "8 + 5");
 });
 
-test("SetBase PCF gated on IF_INITIALIZED (Actor.cpp:2568)", () => {
+test("SetBase PCF gated on IF_INITIALIZED (Actor.cpp:2571)", () => {
 	const a = new Actor();
 	let calls = 0;
 	a.registerPCF(IE.IE_STR, () => calls++);
@@ -76,7 +76,7 @@ test("SetBase PCF gated on IF_INITIALIZED (Actor.cpp:2568)", () => {
 	assert.equal(calls, 1);
 });
 
-test("SetStat PCF dispatch on value change (Actor.cpp:2536–2541)", () => {
+test("SetStat PCF dispatch on value change (Actor.cpp:2539–2544)", () => {
 	const a = new Actor();
 	const seen = [];
 	a.registerPCF(IE.IE_STR, (_actor, oldV, newV) => seen.push([oldV, newV]));
@@ -91,7 +91,7 @@ test("SetStat PCF dispatch on value change (Actor.cpp:2536–2541)", () => {
 	assert.equal(seen.length, 2);
 });
 
-test("SetBaseBit (Actor.cpp:2587–2607)", () => {
+test("SetBaseBit (Actor.cpp:2590–2610)", () => {
 	const a = new Actor();
 	a.setBaseBit(IE.IE_STATE_ID, 0x4, true);
 	assert.equal(a.getBase(IE.IE_STATE_ID) & 0x4, 0x4);
@@ -100,7 +100,7 @@ test("SetBaseBit (Actor.cpp:2587–2607)", () => {
 	assert.equal(a.getBase(IE.IE_STATE_ID) & 0x4, 0);
 });
 
-test("maximum_values + PCF registry tables (Actor.cpp:1504–1556)", () => {
+test("maximum_values + PCF registry tables (Actor.cpp:1507–1559)", () => {
 	assert.equal(MAXIMUM_VALUES.length, MAX_STATS);
 	assert.equal(MAX_LEVEL, 128);
 	assert.equal(MAXIMUM_VALUES[IE.IE_ARMORCLASS], 20, "AC max 20 (BG2)");

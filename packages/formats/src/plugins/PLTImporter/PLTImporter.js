@@ -33,7 +33,7 @@ const RESERVED_SIZE = 232;
 const PALETTE_SIZE = 768;
 const PAL_OVERLAY_COUNT = 5; // PAL-file transfer maps (port-only format; not overlays.h OVERLAY_COUNT)
 
-/** PLTImporter.cpp:22–72 — bottom-up intensity/palette-index pairs (paperdolls). */
+/** PLTImporter.cpp:22–77 — bottom-up intensity/palette-index pairs (paperdolls). */
 export function parsePlt({ name, bytes }) {
 	const signature = String.fromCharCode(...bytes.subarray(0, 8));
 	if (signature !== "PLT V1  " || bytes.length < 24) {
@@ -56,7 +56,7 @@ export function parsePlt({ name, bytes }) {
 					const intensity = bytes[src];
 					const color = palettes[bytes[src + 1]]?.colors[intensity];
 					if (!color) continue;
-					// PLTImporter.cpp:50–56 — **every** pixel is written, with the
+					// PLTImporter.cpp:54–60 — **every** pixel is written, with the
 					// palette colour untouched and the alpha byte the intensity alone
 					// decides: `if (intensity == 0xff) *dest++ = 0x00; else *dest++ = 0xff`.
 					// The old `color.r === 0 && color.g === 255 && color.b === 0` skip was a
@@ -68,7 +68,7 @@ export function parsePlt({ name, bytes }) {
 					);
 				}
 			}
-			// PLTImporter.cpp:63–67 — `PixelFormat fmt(4, red_mask 0x00ff0000, green_mask
+			// PLTImporter.cpp:69–73 — `PixelFormat fmt(4, red_mask 0x00ff0000, green_mask
 			// 0x0000ff00, blue_mask 0x000000ff, /*amask*/ 0); fmt.HasColorKey = true;
 			// fmt.ColorKey = green_mask;`. rgba32Bit(false) is that format in the port's
 			// r,g,b,a byte order: it swaps R and B (the GREEN mask is unchanged at

@@ -2,7 +2,7 @@
 // r2208 — the store panes and the action bar must call the bindings that exist
 // (R20-S3-01/-02/-03 and R20-S5-01, audit: docs/engine/archive/audits/audit-review-2026-12-08/).
 //
-// GUISTORE.py:1935–1963 asks for the rest through `GemRB.RestParty (18, 1, healFor)`, and
+// GUISTORE.py:1938–1966 asks for the rest through `GemRB.RestParty (18, 1, healFor)`, and
 // :1024/:1127 for rumours through `GemRB.GetRumour`. The port called `svcInner.restParty` and
 // `svcInner.getRumour` — camelCase names the GUIScript service object does not carry, behind `?.`,
 // so a rented room charged the tier price and never rested, and no drink or donation ever produced
@@ -60,7 +60,7 @@ test("the GUIScript service carries RestParty and GetRumour, not the camelCase n
 		// RestParty's dict is what RentConfirm reads (`info.Error`/`info.ErrorMsg`/`info.Cutscene`).
 		const rest = svc.RestParty(18, 1, 1);
 		assert.ok(rest && typeof rest === "object", "RestParty answers its dict");
-		assert.ok("Error" in rest, "the dict carries Error (GUIScript.cpp:11597–11635)");
+		assert.ok("Error" in rest, "the dict carries Error (GUIScript.cpp:11617–11655)");
 	} finally {
 		eng.cache?.dispose?.();
 	}

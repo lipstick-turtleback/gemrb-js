@@ -2,7 +2,7 @@
 // r2019 — IWD2's bottom HUD is wired to *its* MessageWindow, not the shared binder.
 //
 // `iwd2/Game.py` does `import MessageWindow` before `MessageWindow.OnLoad()` (`:9`, `:18`). GemRB
-// puts the game's own `GUIScripts` dir first on `sys.path` (`GUIScript.cpp:13232–13245`), so inside
+// puts the game's own `GUIScripts` dir first on `sys.path` (`GUIScript.cpp:13253–13266`), so inside
 // iwd2/Game.py that name is *iwd2*'s file — the one that loads the whole bottom HUD itself. The
 // port had iwd2/Game.js importing the shared module instead, so an IWD2 boot asked for GUIW window
 // 12 (bg2's pane, which the host had already mounted) and never built IWD2's own three windows.
@@ -52,7 +52,7 @@ test("r2019 the registry resolves IWD2's MessageWindow, and only for IWD2", () =
 	assert.equal(iwd2, Iwd2, "iwd2/MessageWindow.py wins inside an IWD2 mount");
 	assert.equal(bg2, Shared, "bg2 keeps the shared binder");
 	assert.notEqual(iwd2, bg2, "the IWD2 file is not a variant of the shared one");
-	// bg2ee/bgee share bg2's directory, so they share its MessageWindow too (GUIScript.cpp:13232–13240).
+	// bg2ee/bgee share bg2's directory, so they share its MessageWindow too (GUIScript.cpp:13253–13261).
 	assert.equal(resolveGuiScriptModule("bg2ee", "MessageWindow"), bg2);
 	assert.equal(resolveGuiScriptModule("bgee", "MessageWindow"), bg2);
 	// The two modules are told apart by what they own: the shared one binds a mounted pane, the

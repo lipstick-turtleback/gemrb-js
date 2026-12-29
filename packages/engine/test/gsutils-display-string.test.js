@@ -1,4 +1,4 @@
-// DisplayStringCore / DisplayStringCoreVC canonical law (GSUtils.cpp:468–557,
+// DisplayStringCore / DisplayStringCoreVC canonical law (GSUtils.cpp:470–559,
 // 434–466): subtitles console echo, PST onscreen-text suppression, console
 // colour by party, head/area limbs on overHead, voice channel + wait/circle
 // from the audio length. All through seams — the engine never touches audio.

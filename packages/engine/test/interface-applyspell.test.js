@@ -1,4 +1,4 @@
-// Interface::ApplySpell / ApplySpellPoint (Interface.cpp:3648–3674): the
+// Interface::ApplySpell / ApplySpellPoint (Interface.cpp:3646–3672): the
 // canonical entry delegates to the installed spell core, and logs when none
 // is installed (rule 12 — upstream is silent on a missing spell instead).
 // SPDX-License-Identifier: GPL-2.0-or-later

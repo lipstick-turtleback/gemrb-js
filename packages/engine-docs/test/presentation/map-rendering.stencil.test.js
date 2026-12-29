@@ -6,10 +6,10 @@
 // STENCIL_RED/ALPHA for a selected actor are already pinned by
 // packages/engine/test/map-stencil.test.js. This file pins the limbs that are
 // *not*: the branch precedence of Map::SetDrawingStencilForScriptable
-// (Map.cpp:1368–1391), the un-flagged scriptable type, the area-animation
+// (Map.cpp:1350–1373), the un-flagged scriptable type, the area-animation
 // stencil and its port deviation, the scripted-animation/projectile colour and
-// anchor (Map.cpp:1417–1462), and the per-object stencil cache
-// (Map.cpp:1292–1341).
+// anchor (Map.cpp:1399–1444), and the per-object stencil cache
+// (Map.cpp:1274–1323).
 //
 // Everything is observed through a recording video driver: the returned flags
 // and the points the engine asks the wall set about — never a rendered frame.
@@ -98,7 +98,7 @@ const CONTAINER = (extra) => scriptable(ScriptableType.ST_CONTAINER, extra);
 const VP = new Region(0, 0, 640, 480);
 
 test("SetDrawingStencilForScriptable picks in C++ branch order: Always Dither, then dithering off, then selection, then Highlight", () => {
-	// Map.cpp:1368–1391. A selected actor behind a wall is ALPHA only while
+	// Map.cpp:1350–1373. A selected actor behind a wall is ALPHA only while
 	// dithering is on: `Always Dither` is checked first, `DitherSprites == false`
 	// second, and both beat the per-type colour bit.
 	const on = mapBehindWall([wallQueried([])]);
@@ -128,7 +128,7 @@ test("SetDrawingStencilForScriptable picks in C++ branch order: Always Dither, t
 		"Always Dither is the first branch, so it beats DitherSprites == false",
 	);
 
-	// Containers use their own Highlight bit (Map.cpp:1383–1390).
+	// Containers use their own Highlight bit (Map.cpp:1365–1372).
 	const plain = mapBehindWall([wallQueried([])]);
 	assert.equal(
 		plain.setDrawingStencilForScriptable(CONTAINER(), VP),
@@ -141,7 +141,7 @@ test("SetDrawingStencilForScriptable picks in C++ branch order: Always Dither, t
 });
 
 test("a scriptable that is neither actor nor container keeps DITHER alone — no colour bit to pick", () => {
-	// The if/else chain at Map.cpp:1368–1390 has no branch for a door or a
+	// The if/else chain at Map.cpp:1350–1372 has no branch for a door or a
 	// trigger, so the result is STENCIL_DITHER with no RED/ALPHA/GREEN/BLUE bit.
 	// The upstream assert only requires *some* stencil bit, so this is legal there.
 	const map = mapBehindWall([wallQueried([])]);
@@ -153,7 +153,7 @@ test("a scriptable that is neither actor nor container keeps DITHER alone — no
 });
 
 test("area animations: STENCIL_GREEN unless NoWall, but the port's default is to let them draw over the walls", () => {
-	// Map.cpp:1394–1415 — the anchor is Pos + height, and the colour bit is
+	// Map.cpp:1376–1397 — the anchor is Pos + height, and the colour bit is
 	// GREEN (only WF_COVERANIMS walls may hide an animated map part).
 	const queries = [];
 	const map = mapBehindWall([wallQueried(queries)]);
@@ -189,10 +189,10 @@ test("scripted animations and projectiles are BLUE while dithering is on, RED wh
 		SequenceFlags: 0,
 		drawingRegion: () => new Region(86, 20, 28, 40),
 	};
-	// Map.cpp:1424 — p = (Pos.x + XOffset, Pos.y − ZOffset + YOffset).
+	// Map.cpp:1406 — p = (Pos.x + XOffset, Pos.y − ZOffset + YOffset).
 	assert.equal(map.setDrawingStencilForScriptedAnimation(sca, VP, 0), BlitFlags.STENCIL_BLUE);
 	assert.deepEqual(queries.at(-1), [105, 37]);
-	// IE_VVC_HEIGHT (4) lifts the anchor by the passed height (Map.cpp:1425–1426).
+	// IE_VVC_HEIGHT (4) lifts the anchor by the passed height (Map.cpp:1407–1408).
 	map.setDrawingStencilForScriptedAnimation({ ...sca, SequenceFlags: 4 }, VP, 30);
 	assert.deepEqual(queries.at(-1), [105, 7]);
 	const pro = {
@@ -209,7 +209,7 @@ test("scripted animations and projectiles are BLUE while dithering is on, RED wh
 });
 
 test("a per-object stencil is reused while its box still covers the object and rebuilt when the object outgrows it", () => {
-	// Map.cpp:1314–1333 — objectStencils caches (buffer, region) and only rebuilds
+	// Map.cpp:1296–1315 — objectStencils caches (buffer, region) and only rebuilds
 	// when RectInside(objectRgn) fails.
 	const front = { ...wallQueried([]), name: "front" };
 	const back = {

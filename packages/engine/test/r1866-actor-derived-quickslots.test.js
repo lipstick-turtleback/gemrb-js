@@ -1,4 +1,4 @@
-// Actor's last two un-pinned prose claims (r1866): CreateDerivedStats (Actor.cpp:10586–10647) and
+// Actor's last two un-pinned prose claims (r1866): CreateDerivedStats (Actor.cpp:10660–10721) and
 // ReinitQuickSlots (:5993–6099). Both were "verified r1332" doc-blocks that no test named.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

@@ -60,7 +60,7 @@ function targetingTarget(answer) {
 	return a;
 }
 
-test("op 324 with a failed IWD target check returns FX_NOT_APPLIED and rewrites nothing (FXOpcodes.cpp:8219–8221)", () => {
+test("op 324 with a failed IWD target check returns FX_NOT_APPLIED and rewrites nothing (FXOpcodes.cpp:8254–8256)", () => {
 	const reg = setup();
 	const a = targetingTarget(false);
 	const effect = fx({ Opcode: 324, Parameter1: 7, Parameter2: 9, Resource: "SPWI102" });
@@ -74,7 +74,7 @@ test("op 324 with a failed IWD target check returns FX_NOT_APPLIED and rewrites 
 	);
 });
 
-test("op 324 converts itself to Protection:Spell2 and stops when SourceRef differs (FXOpcodes.cpp:8225–8229)", () => {
+test("op 324 converts itself to Protection:Spell2 and stops when SourceRef differs (FXOpcodes.cpp:8260–8264)", () => {
 	const reg = setup();
 	const a = targetingTarget(true);
 	const effect = fx({ Opcode: 324, Parameter1: 1, Resource: "SPWI304", SourceRef: "SPWI100" });
@@ -86,8 +86,8 @@ test("op 324 converts itself to Protection:Spell2 and stops when SourceRef diffe
 	);
 });
 
-test("op 324 shows the resisted message with the item/spell name and aborts (FXOpcodes.cpp:8231–8260)", () => {
-	// FXOpcodes.cpp:8253 writes `core->GetTokenDictionary()` (Interface.cpp:2016–2019) — the
+test("op 324 shows the resisted message with the item/spell name and aborts (FXOpcodes.cpp:8266–8295)", () => {
+	// FXOpcodes.cpp:8288 writes `core->GetTokenDictionary()` (Interface.cpp:2021–2024) — the
 	// dictionary <TOKEN> tags resolve through, not the GetVar/SetVar one (W19-S4-03).
 	resetDictionaries();
 	const shown = [];
@@ -117,7 +117,7 @@ test("op 324 shows the resisted message with the item/spell name and aborts (FXO
 	assert.equal(shown[0][1], GUIColors.WHITE);
 });
 
-test("op 324 falls back to a spell, then to the one-char-shorter resref, before giving up (FXOpcodes.cpp:8240–8252)", () => {
+test("op 324 falls back to a spell, then to the one-char-shorter resref, before giving up (FXOpcodes.cpp:8275–8287)", () => {
 	const made = [];
 	const makeReg = (present) =>
 		setup({
@@ -172,7 +172,7 @@ test("op 324 falls back to a spell, then to the one-char-shorter resref, before 
 	assert.equal(getTokenDictionary().has("RESOURCE"), false, "and no RESOURCE token either");
 });
 
-test("op 197 Bounce:Projectile sets the projectile bounce bit through the PCF path (FXOpcodes.cpp:5800–5804)", () => {
+test("op 197 Bounce:Projectile sets the projectile bounce bit through the PCF path (FXOpcodes.cpp:5827–5831)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	const fired = [];
@@ -188,7 +188,7 @@ test("op 197 Bounce:Projectile sets the projectile bounce bit through the PCF pa
 	assert.equal(fired.length, 1, "STAT_BIT_OR_PCF runs the PCF, so the bounce is re-evaluated");
 });
 
-test("op 106 MoraleBreakModifier mirrors the base-or-stat law with FX_PERMANENT (FXOpcodes.cpp:3635–3643)", () => {
+test("op 106 MoraleBreakModifier mirrors the base-or-stat law with FX_PERMANENT (FXOpcodes.cpp:3650–3658)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(106);
 	const base = new Actor({});
@@ -222,7 +222,7 @@ test("op 106 MoraleBreakModifier mirrors the base-or-stat law with FX_PERMANENT 
 	assert.equal(live.getStat(IE.IE_MORALEBREAK), 4, "any other timing writes the live stat");
 });
 
-test("op 23 MoraleModifier is vetoed by berserk and by FIXED_MORALE_OPCODE (FXOpcodes.cpp:1845–1865)", () => {
+test("op 23 MoraleModifier is vetoed by berserk and by FIXED_MORALE_OPCODE (FXOpcodes.cpp:1857–1877)", () => {
 	// berserk first, before the game flag is even consulted
 	const berserk = new Actor({});
 	berserk.stateSet(IE.STATE_BERSERK);
@@ -246,7 +246,7 @@ test("op 23 MoraleModifier is vetoed by berserk and by FIXED_MORALE_OPCODE (FXOp
 	assert.equal(fixed.getBase(IE.IE_MORALE), 10, "BASE_SET(IE_MORALE, 10) (:1855)");
 });
 
-test("op 23 only modifies morale when ShouldModifyMorale allows it (FXOpcodes.cpp:1862–1864)", () => {
+test("op 23 only modifies morale when ShouldModifyMorale allows it (FXOpcodes.cpp:1874–1876)", () => {
 	const no = new Actor({});
 	no.shouldModifyMorale = () => false;
 	assert.equal(

@@ -98,7 +98,7 @@ test("GetItem's trigger walk and FindItem use the same shopper (Store.cpp:162–
 test("a StoreSession hands the game in as the shopper bag at every stock call", () => {
 	const store = makeStore();
 	const session = new StoreSession(store, { game, services: { getStore: () => store } });
-	// FindStoreItem (GUIScript.cpp:7301–7329) → FindItem + GetItem(…, true).
+	// FindStoreItem (GUIScript.cpp:7319–7347) → FindItem + GetItem(…, true).
 	assert.equal(session.stock("CONDIT01"), 1, "the conditional entry is found for its shopper");
 	assert.equal(session.stock("PLAIN001"), 0, "infinite supply counts 0 (depreciation-free)");
 

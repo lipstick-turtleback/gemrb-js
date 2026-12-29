@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// EffectQueue::RemoveBonusMemorizations / RemoveMemo (EffectQueue.cpp:1331–1392).
+// EffectQueue::RemoveBonusMemorizations / RemoveMemo (EffectQueue.cpp:1334–1395).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -65,7 +65,7 @@ test("nothing is removed when memorizations fit the base slots or the opcode dif
 	assert.deepEqual(counts(), [3, 4], "level == level count logs instead of throwing");
 });
 
-test("AddWeaponEffects copies live melee/ranged hit EFFs onto the projectile (EffectQueue.cpp:2020–2040)", async () => {
+test("AddWeaponEffects copies live melee/ranged hit EFFs onto the projectile (EffectQueue.cpp:2023–2043)", async () => {
 	const { FX_TARGET } = await import("@gemrb-js/formats/core/Effect.js");
 	const made = [];
 	const queue = new EffectQueue({

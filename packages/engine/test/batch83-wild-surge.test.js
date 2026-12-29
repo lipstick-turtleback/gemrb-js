@@ -1,5 +1,5 @@
 // Batch 83 — CheckWildSurge/HandleHardcodedSurge + CastSpell/CastSpellPoint +
-// DirectlyCastSpell* (round 550). Pins Scriptable.cpp:1219–1598 — the last
+// DirectlyCastSpell* (round 550). Pins Scriptable.cpp:1222–1601 — the last
 // slice of the spell-cast pipeline.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -83,7 +83,7 @@ function scene({ spl = mkSpell(), services = {}, surge = null } = {}) {
 	return { actor, spl, messages, appliedSpells };
 }
 
-test("CheckWildSurge: gates — type, cutscene, stats, flags (Scriptable.cpp:1427–1448)", () => {
+test("CheckWildSurge: gates — type, cutscene, stats, flags (Scriptable.cpp:1430–1451)", () => {
 	const s = scene();
 	s.actor.Modified[IE.IE_SURGEMOD] = 10;
 	assert.equal(s.actor.checkWildSurge(), 0, "roll 1 + 10 + level < 100 but no surge table → 0");
@@ -108,7 +108,7 @@ test("CheckWildSurge: gates — type, cutscene, stats, flags (Scriptable.cpp:142
 	assert.equal(high.actor.checkWildSurge(), 0);
 });
 
-test("CheckWildSurge: chaos shield averts + decrements (Scriptable.cpp:1457–1463)", () => {
+test("CheckWildSurge: chaos shield averts + decrements (Scriptable.cpp:1460–1466)", () => {
 	const decreased = [];
 	const s = scene({
 		services: {
@@ -125,7 +125,7 @@ test("CheckWildSurge: chaos shield averts + decrements (Scriptable.cpp:1457–14
 	assert.ok(s.messages.includes("const:157"), "chaos shield feedback");
 });
 
-test("CheckWildSurge: real surge spell swaps the resref (Scriptable.cpp:1466–1483)", () => {
+test("CheckWildSurge: real surge spell swaps the resref (Scriptable.cpp:1469–1486)", () => {
 	const s = scene({ surge: { spell: "SPWI304", message: 200 } });
 	s.actor.Modified[IE.IE_SURGEMOD] = 10;
 	// roll 1 + surgemod 10 + caster level (0 → but forcesurge 0 adds level) < 100
@@ -137,7 +137,7 @@ test("CheckWildSurge: real surge spell swaps the resref (Scriptable.cpp:1466–1
 	);
 });
 
-test("CheckWildSurge: hardcoded success/failure (Scriptable.cpp:1474–1480)", () => {
+test("CheckWildSurge: hardcoded success/failure (Scriptable.cpp:1477–1483)", () => {
 	const ok = scene({ surge: { spell: "0.3", message: 200 } });
 	ok.actor.Modified[IE.IE_SURGEMOD] = 10;
 	assert.equal(ok.actor.checkWildSurge(), 0);
@@ -150,7 +150,7 @@ test("CheckWildSurge: hardcoded success/failure (Scriptable.cpp:1474–1480)", (
 	assert.equal(bad.actor.StanceID, IE_ANI.READY);
 });
 
-test("HandleHardcodedSurge: mod-setting cases (Scriptable.cpp:1508–1583)", () => {
+test("HandleHardcodedSurge: mod-setting cases (Scriptable.cpp:1511–1586)", () => {
 	const s = scene();
 	const a = s.actor;
 	const spl = s.spl;
@@ -173,7 +173,7 @@ test("HandleHardcodedSurge: mod-setting cases (Scriptable.cpp:1508–1583)", () 
 	]);
 });
 
-test("HandleHardcodedSurge: case 7 picks a known spell (Scriptable.cpp:1568–1580)", () => {
+test("HandleHardcodedSurge: case 7 picks a known spell (Scriptable.cpp:1571–1583)", () => {
 	const book = {
 		getTypes: () => 2,
 		getKnownSpellsCount: (type, lvl) => (type === 1 && lvl === 2 ? 3 : 0),
@@ -184,7 +184,7 @@ test("HandleHardcodedSurge: case 7 picks a known spell (Scriptable.cpp:1568–15
 	assert.equal(s.actor.SpellResRef, "SPWI302", "roll 2 → index 2");
 });
 
-test("HandleHardcodedSurge: case 3 recursive reroll (Scriptable.cpp:1521–1562)", () => {
+test("HandleHardcodedSurge: case 3 recursive reroll (Scriptable.cpp:1524–1565)", () => {
 	// forcesurge 7 during rerolls: check = roll + surgemod (no level bonus);
 	// roll 1 + surgemod 200 → >= 100 → normal cast, no further surge
 	const s = scene({ services: { roll: () => 1 } });
@@ -214,7 +214,7 @@ test("HandleHardcodedSurge: case 3 recursive reroll (Scriptable.cpp:1521–1562)
 	assert.equal(g.actor.area.projectiles.length, 0, "inverted branch → no ground reroll cast");
 });
 
-test("CastSpellPoint: full cast path (Scriptable.cpp:1264–1296)", () => {
+test("CastSpellPoint: full cast path (Scriptable.cpp:1267–1299)", () => {
 	const s = scene();
 	const dur = s.actor.castSpellPoint(new Point(10, 20), false, false, false, 4);
 	assert.equal(dur, 45, "CastingTime 5 × 90 / 10");
@@ -227,7 +227,7 @@ test("CastSpellPoint: full cast path (Scriptable.cpp:1264–1296)", () => {
 	assert.equal(s2.actor.AuraCooldown, 0);
 });
 
-test("CastSpellPoint: stance gate + CanCast failure (Scriptable.cpp:1269–1283)", () => {
+test("CastSpellPoint: stance gate + CanCast failure (Scriptable.cpp:1272–1286)", () => {
 	// depleting cast without a spellbook aborts
 	const s = scene();
 	assert.equal(s.actor.castSpellPoint(new Point(10, 20), true, false, false, 4), -1);
@@ -240,7 +240,7 @@ test("CastSpellPoint: stance gate + CanCast failure (Scriptable.cpp:1269–1283)
 	assert.equal(s2.actor.StanceID, IE_ANI.READY);
 });
 
-test("CastSpell: actor target stored, self keeps invisibility (Scriptable.cpp:1301–1344)", () => {
+test("CastSpell: actor target stored, self keeps invisibility (Scriptable.cpp:1304–1347)", () => {
 	const s = scene();
 	const target = new Actor();
 	target.setPos(new Point(50, 60));
@@ -257,7 +257,7 @@ test("CastSpell: actor target stored, self keeps invisibility (Scriptable.cpp:13
 	assert.equal(s.actor.objects.LastSpellTarget, door.getGlobalID(), "doors are stored too");
 });
 
-test("CastSpell: self-target maintains invisibility (Scriptable.cpp:1338–1341)", () => {
+test("CastSpell: self-target maintains invisibility (Scriptable.cpp:1341–1344)", () => {
 	const s = scene();
 	s.actor.Modified[IE.IE_STATE_ID] |= IE.STATE_INVISIBLE;
 	s.actor.castSpell(s.actor, false, false, false, 4);
@@ -284,7 +284,7 @@ test("CastSpell: self-target maintains invisibility (Scriptable.cpp:1338–1341)
 	);
 });
 
-test("DirectlyCastSpellPoint: instant cast + target save/restore (Scriptable.cpp:1219–1239)", () => {
+test("DirectlyCastSpellPoint: instant cast + target save/restore (Scriptable.cpp:1222–1242)", () => {
 	const s = scene();
 	s.actor.objects.LastTargetPos = new Point(99, 99);
 	s.actor.objects.LastSpellTarget = 1234;
@@ -300,7 +300,7 @@ test("DirectlyCastSpellPoint: instant cast + target save/restore (Scriptable.cpp
 	assert.equal(s2.actor.area.projectiles.length, 0);
 });
 
-test("DirectlyCastSpell: actor-target shortcut (Scriptable.cpp:1241–1262)", () => {
+test("DirectlyCastSpell: actor-target shortcut (Scriptable.cpp:1244–1265)", () => {
 	const s = scene();
 	const target = new Actor();
 	target.setPos(new Point(50, 60));
@@ -311,7 +311,7 @@ test("DirectlyCastSpell: actor-target shortcut (Scriptable.cpp:1241–1262)", ()
 	assert.equal(s.actor.objects.LastSpellTarget, 4321, "target restored");
 });
 
-test("CST-2: a surge checks replacement existence and releases the original spell (Scriptable.cpp:1442–1492)", () => {
+test("CST-2: a surge checks replacement existence and releases the original spell (Scriptable.cpp:1445–1495)", () => {
 	const spell = mkSpell();
 	const lookedUp = [];
 	const existenceChecks = [];

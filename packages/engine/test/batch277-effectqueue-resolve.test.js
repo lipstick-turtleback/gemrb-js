@@ -1,7 +1,7 @@
 // Round 654 (Batch 277): EffectQueue resolve / target-override / effect-point.
-// Faithful pins for ResolveEffect (EffectQueue.cpp:2265–2269), OverrideTarget
-// (EffectQueue.cpp:2332–2339) and ModifyEffectPoint (both overloads,
-// EffectQueue.cpp:340–347,2243–2252), on a bound OpcodeRegistry.
+// Faithful pins for ResolveEffect (EffectQueue.cpp:2268–2272), OverrideTarget
+// (EffectQueue.cpp:2335–2342) and ModifyEffectPoint (both overloads,
+// EffectQueue.cpp:340–347,2246–2255), on a bound OpcodeRegistry.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -39,7 +39,7 @@ function resolveQueue() {
 	});
 }
 
-test("ResolveEffect: resolves a reference in place and returns the opcode (EffectQueue.cpp:2265–2269)", () => {
+test("ResolveEffect: resolves a reference in place and returns the opcode (EffectQueue.cpp:2268–2272)", () => {
 	const q = resolveQueue();
 	const ref = { name: "Ward", opcode: -1 };
 	assert.equal(q.resolveEffect(ref), 12);
@@ -49,7 +49,7 @@ test("ResolveEffect: resolves a reference in place and returns the opcode (Effec
 	assert.equal(q.resolveEffect(unknown), -2, "unresolved → -2");
 });
 
-test("OverrideTarget: EFFECT_PRESET_TARGET flag on the effect's opcode (EffectQueue.cpp:2332–2339)", () => {
+test("OverrideTarget: EFFECT_PRESET_TARGET flag on the effect's opcode (EffectQueue.cpp:2335–2342)", () => {
 	const q = resolveQueue();
 	assert.equal(q.overrideTarget(null), false, "null effect → false");
 	assert.equal(q.overrideTarget(fx({ Opcode: 40 })), true, "Preset carries PRESET_TARGET");
@@ -57,7 +57,7 @@ test("OverrideTarget: EFFECT_PRESET_TARGET flag on the effect's opcode (EffectQu
 	assert.equal(q.overrideTarget(fx({ Opcode: 999 })), false, "unbound opcode → 0 flags");
 });
 
-test("ModifyEffectPoint(opcode): first match only, no live filter, zeroes Parameter3 (EffectQueue.cpp:2243–2252)", () => {
+test("ModifyEffectPoint(opcode): first match only, no live filter, zeroes Parameter3 (EffectQueue.cpp:2246–2255)", () => {
 	const q = resolveQueue();
 	const first = add(q, fx({ Opcode: 12, Parameter3: 7 }));
 	const second = add(q, fx({ Opcode: 12, Parameter3: 9 }));
@@ -69,7 +69,7 @@ test("ModifyEffectPoint(opcode): first match only, no live filter, zeroes Parame
 	assert.equal(second.Parameter3, 9, "only the first match is modified");
 });
 
-test("ModifyEffectPoint: matches expired effects too (no MATCH_LIVE_FX) (EffectQueue.cpp:2245)", () => {
+test("ModifyEffectPoint: matches expired effects too (no MATCH_LIVE_FX) (EffectQueue.cpp:2248)", () => {
 	const q = resolveQueue();
 	const expired = add(q, fx({ Opcode: 12, Parameter3: 5, TimingMode: FX_DURATION.JUST_EXPIRED }));
 	q.modifyEffectPoint(12, 11, 22);

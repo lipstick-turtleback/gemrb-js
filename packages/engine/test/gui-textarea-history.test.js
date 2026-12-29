@@ -1,5 +1,5 @@
 // TextArea::AppendText deferred history trim via Interface::SetTimer
-// (TextArea.cpp:449–462) and TrimHistory's ClearHistoryTimer (:443).
+// (TextArea.cpp:457–470) and TrimHistory's ClearHistoryTimer (:443).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

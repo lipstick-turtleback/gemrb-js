@@ -206,7 +206,7 @@ describe("worldmap.md §1–§3 — BG2:EE's WORLDMAP.WMP", {
 			],
 		);
 		assert.equal(1315 - 1259, 56, "the links that can ambush");
-		// GUIScript.cpp:2893–2895 subtracts 100 from any chance >= 100 *after* a winning roll
+		// GUIScript.cpp:2894–2896 subtracts 100 from any chance >= 100 *after* a winning roll
 		// (100 > RAND(0,99) always), so the 42 links at >= 100 are forced for their first
 		// encounter and the 14 links below 100 are plain percentages.
 		const plain = [...hist.entries()].filter(([c]) => c > 0 && c < 100);
@@ -217,7 +217,7 @@ describe("worldmap.md §1–§3 — BG2:EE's WORLDMAP.WMP", {
 		const forced = map.links.filter((l) => l.encounterChance >= 100);
 		assert.equal(forced.length, 42);
 		// a chance-bearing link names up to five ambush areas; 54 of the 56 name one, the other
-		// two carry a chance with empty slots (a bounty-only ambush, GUIScript.cpp:2897–2905)
+		// two carry a chance with empty slots (a bounty-only ambush, GUIScript.cpp:2898–2906)
 		const chance = map.links.filter((x) => x.encounterChance > 0);
 		const named = chance.filter((l) => l.encounterAreas[0]);
 		assert.equal(named.length, 54);

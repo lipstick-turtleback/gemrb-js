@@ -3,7 +3,7 @@
 // **marker** opcode. It decides only whether the block applies and records the answer in
 // `Parameter3`; nothing here removes an item or blocks an action.
 // Oracle spans:
-//  - `fx_item_usability` FXOpcodes.cpp:8159–8194 — type 10 is the long name (`ieStrRef::INVALID`
+//  - `fx_item_usability` FXOpcodes.cpp:8194–8229 — type 10 is the long name (`ieStrRef::INVALID`
 //    means "exportable PCs", via `MC_EXPORTABLE`), type 11 is the scripting name (empty Resource
 //    means the same exportable arm, else `fx->Resource == target->GetScriptName()`), anything else
 //    is `EffectQueue::match_ids`; then `Power == 0 && match` or `Power == 1 && !match` sets the

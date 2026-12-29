@@ -50,7 +50,7 @@ function setup(hasFeature = () => false) {
 
 const fx = (o) => Object.assign(new Effect(), o);
 
-test("op 97 StrengthBonusModifier is base-or-stat on IE_STREXTRA but returns FX_APPLIED (FXOpcodes.cpp:3467–3475)", () => {
+test("op 97 StrengthBonusModifier is base-or-stat on IE_STREXTRA but returns FX_APPLIED (FXOpcodes.cpp:3479–3487)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	assert.equal(
@@ -83,7 +83,7 @@ test("op 97 StrengthBonusModifier is base-or-stat on IE_STREXTRA but returns FX_
 	assert.equal(base.getBase(IE.IE_STREXTRA), 1, "INSTANT_PERMANENT writes the base");
 });
 
-test("op 73 DamageBonusModifier adds IE_DAMAGEBONUS on BG2 and defers to op 74 on IWD2 (FXOpcodes.cpp:3008–3018)", () => {
+test("op 73 DamageBonusModifier adds IE_DAMAGEBONUS on BG2 and defers to op 74 on IWD2 (FXOpcodes.cpp:3020–3030)", () => {
 	const bg2 = new Actor({});
 	const reg = setup();
 	assert.equal(
@@ -107,7 +107,7 @@ test("op 73 DamageBonusModifier adds IE_DAMAGEBONUS on BG2 and defers to op 74 o
 	);
 });
 
-test("op 98 MinimumHPModifier is a plain STAT_MOD on IE_MINHITPOINTS (FXOpcodes.cpp:5957–5963)", () => {
+test("op 98 MinimumHPModifier is a plain STAT_MOD on IE_MINHITPOINTS (FXOpcodes.cpp:5984–5990)", () => {
 	const a = new Actor({});
 	a.setBase(IE.IE_MINHITPOINTS, 5);
 	assert.equal(
@@ -119,7 +119,7 @@ test("op 98 MinimumHPModifier is a plain STAT_MOD on IE_MINHITPOINTS (FXOpcodes.
 	assert.equal(a.getStat(IE.IE_MINHITPOINTS), 15);
 });
 
-test("op 60 MiscastMagicModifier maps all nine Parameter2 arms to their stat (FXOpcodes.cpp:2410–2455)", () => {
+test("op 60 MiscastMagicModifier maps all nine Parameter2 arms to their stat (FXOpcodes.cpp:2422–2467)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(60);
 	const cases = [
@@ -197,7 +197,7 @@ test("ops 10/15/19 are the main-stat family: HandleMainStatBonus then BASE_MOD/S
 	}
 });
 
-test("op 15 DexterityModifier's Parameter2 3 rolls the spell-ability die instead of adding (FXOpcodes.cpp:1526–1544)", () => {
+test("op 15 DexterityModifier's Parameter2 3 rolls the spell-ability die instead of adding (FXOpcodes.cpp:1533–1551)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	// Parameter2 3 is the "diced" mode: Parameter1 becomes a roll and Parameter2 is reset

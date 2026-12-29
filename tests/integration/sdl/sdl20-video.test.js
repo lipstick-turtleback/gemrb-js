@@ -121,7 +121,7 @@ test("stencil path: scratch buffer + stencilAlphaBlender hides covered pixels (:
 	assert.deepEqual(pixel(3, 0), [255, 255, 255], "uncovered pixels draw fully");
 });
 
-test("SRC/DST/ONE_MINUS_DST use the composed blenders (SDL20Video.cpp:44–58)", () => {
+test("SRC/DST/ONE_MINUS_DST use the composed blenders (SDL20Video.cpp:46–60)", () => {
 	const { video, pixel } = driver();
 	video.drawRect(new Region(0, 0, 16, 8), new Color(100, 100, 100, 255), true);
 	video.blitGameSprite(rgbaSprite(1, 1, [255, 51, 0, 255]), new Point(0, 0), F.DST);
@@ -132,7 +132,7 @@ test("SRC/DST/ONE_MINUS_DST use the composed blenders (SDL20Video.cpp:44–58)",
 	assert.deepEqual(pixel(2, 0), [255, 255, 255], "one-minus-dst: s*(1-d) + d");
 });
 
-test("mirror flags flip through SDL_RenderCopyEx; renderFlags XOR in (SDLVideo.cpp:440–447)", () => {
+test("mirror flags flip through SDL_RenderCopyEx; renderFlags XOR in (SDLVideo.cpp:438–445)", () => {
 	const { video, pixel } = driver();
 	const px = new Uint8Array([255, 0, 0, 255, 0, 255, 0, 255]);
 	const spr = new Sprite2D(new Region(0, 0, 2, 1), px, PixelFormat.rgba32Bit(), 8);
@@ -192,7 +192,7 @@ test("engine Sprite2D objects are adopted once and follow SetPalette", () => {
 	assert.equal(a.format.palette, spr.format.palette);
 });
 
-test("RLE sprites are decoded like SDLVideoDriver::CreateSprite (SDLVideo.cpp:351–366)", () => {
+test("RLE sprites are decoded like SDLVideoDriver::CreateSprite (SDLVideo.cpp:353–364)", () => {
 	const { video, pixel } = driver();
 	const pal = new Palette();
 	pal.setColor(2, new Color(10, 20, 30, 255));
@@ -241,7 +241,7 @@ test("a dropped sprite's SDL texture is destroyed when it is collected (~SDLText
 	assert.equal(renderer.textures.size, before);
 });
 
-test("BlitSpriteClipped restores the colorkey entry it hid (SDLVideo.cpp:460–482, r1504)", () => {
+test("BlitSpriteClipped restores the colorkey entry it hid (SDLVideo.cpp:458–480, r1504)", () => {
 	// The blend hack forces palette index 0 to black for the duration of the blit.
 	// Upstream copies the entry first (`Color ck = pal->GetColorAt(0)`); with a live
 	// reference the black write overwrites the saved value, `ck != ColorBlack` turns
@@ -321,4 +321,15 @@ test("WALLMASK-1: a sprite that meets no wall of the mask goes straight to the s
 	assert.equal(stencil.covers(new Region(7, 1, 1, 1)), true, "the smoothed edge counts");
 	stencil.covered = null;
 	assert.equal(stencil.covers(new Region(0, 0, 1, 1)), true, "nobody said: covered");
+});
+
+test("text input uses window coordinates and restores the render target (SDL20Video.cpp:1069–1085)", () => {
+	const { SDL, video } = driver(64, 32);
+	const rects = [];
+	SDL.setVideoHost({ setTextInputRect: (rect) => rects.push(rect) });
+	const target = SDL.SDL_GetRenderTarget(video.renderer);
+	SDL.SDL_RenderSetLogicalSize(video.renderer, 16, 16);
+	video.setTextInputRegion(new Region(1, 2, 4, 5));
+	assert.deepEqual(rects, [{ x: 18, y: 4, w: 8, h: 10 }]);
+	assert.ok(SDL.SDL_GetRenderTarget(video.renderer) === target);
 });

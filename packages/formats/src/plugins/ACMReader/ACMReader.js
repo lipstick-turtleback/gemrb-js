@@ -140,11 +140,11 @@ function unpackBand(bits, block, bands, rows, band, mode, amplitude, name) {
  *
  * Geometry (W19-S1-07 — recorded because a wave-19 probe mis-read it): CSubbandDecoder's
  * `block_size` is `1 << lev_cnt` (decoder.h:19–20), NOT the ACM block size
- * `(1 << levels) * subblocks` that ACMReader::Import computes (ACMReader.cpp:49). So
+ * `(1 << levels) * subblocks` that ACMReader::Import computes (ACMReader.cpp:51). So
  * `decode_data`'s first pass is `block_size >> 1 == bands >> 1` columns × `blocks << 1 ==
- * 2 * subblocks` rows (:21–31) and every later pass halves the columns and doubles the rows —
+ * 2 * subblocks` rows (:21–32) and every later pass halves the columns and doubles the rows —
  * exactly this ladder, for every `subblocks` value. The first pass's memory is a `short[2]` per
- * column (`(short*) mem_ptr`, :46) and later passes an `int[2]` (:49–137), which is why the
+ * column (`(short*) mem_ptr`, :48) and later passes an `int[2]` (:51–137), which is why the
  * `history` arrays below are Int16 for the first stride and Int32 after it. The ladder's
  * arithmetic is bit-identical to `sub_4d3fcc`/`sub_4d420c`; `wave19-s1-acm-synthesize.test.js`
  * pins it against a transcription of both for `subblocks` 1 and 2.
@@ -175,7 +175,7 @@ function synthesize(block, bands, rows, history) {
 }
 
 /**
- * ACMReader::Import's signature test (ACMReader.cpp:18–27) — the container sniff
+ * ACMReader::Import's signature test (ACMReader.cpp:18–28) — the container sniff
  * every SoundMgr reader does before touching the payload: a "WAVC" RIFF wrapper
  * (whose ACM header starts at offset 28) or a bare native ACM stream (the IP_ACM
  * dword at offset 0). Anything else is another reader's file — on BG2:EE most
@@ -201,7 +201,7 @@ export function isAcmSound(bytes) {
 }
 
 /**
- * ACMReader (ACMReader.cpp:13–132 / ACMReader.h:19–57) — the ACM SoundMgr.
+ * ACMReader (ACMReader.cpp:13–134 / ACMReader.h:19–57) — the ACM SoundMgr.
  *
  * Upstream never materialises a whole sound: the reader keeps the encoded stream, one decoded
  * block (`block`), a cursor into it (`values`) and the number of samples still unread
@@ -211,14 +211,14 @@ export function isAcmSound(bytes) {
  */
 export class AcmReader {
 	/**
-	 * Import (ACMReader.cpp:11–63). Throws BinaryFormatError where upstream's Import returns
+	 * Import (ACMReader.cpp:11–65). Throws BinaryFormatError where upstream's Import returns
 	 * false, because a caller that gets a reader expects a usable one.
 	 * @param {{ name?: string, bytes: Uint8Array }} resource
 	 */
 	constructor({ name = "ACM", bytes } = {}) {
 		this.name = name;
 		const reader = new MemoryStream(name, bytes);
-		// :19–28 — a WAVC RIFF wrapper puts the ACM header at offset 28; a bare IP_ACM stream
+		// :19–29 — a WAVC RIFF wrapper puts the ACM header at offset 28; a bare IP_ACM stream
 		// starts at 0; anything else belongs to another reader.
 		if (__readText(reader, 4) === "WAVC") reader.seek(WAVC_HEADER_SIZE, GEM_STREAM_START);
 		else reader.seek(0, GEM_STREAM_START);
@@ -294,18 +294,18 @@ export class AcmReader {
 		return this.samples;
 	}
 
-	/** make_new_samples (ACMReader.cpp:64–76) — unpack + inverse-transform the next block. */
+	/** make_new_samples (ACMReader.cpp:66–78) — unpack + inverse-transform the next block. */
 	makeNewSamples() {
 		if (!this.#unpackNextBlock()) return 0;
 		this.valueIndex = 0;
-		// :70–71 — samples_ready = min(block_size, samples_left), then samples_left -= it.
+		// :72–73 — samples_ready = min(block_size, samples_left), then samples_left -= it.
 		this.samplesReady = Math.min(this.blockSize, this.samplesLeft);
 		this.samplesLeft -= this.samplesReady;
 		return 1;
 	}
 
 	/**
-	 * read_samples (ACMReader.cpp:78–100) — copy up to `count` samples into `buffer` and return
+	 * read_samples (ACMReader.cpp:80–102) — copy up to `count` samples into `buffer` and return
 	 * how many were written. `buffer` may be a subarray; only `count` entries are touched.
 	 * @param {Int16Array} buffer
 	 * @param {number} count
@@ -326,7 +326,7 @@ export class AcmReader {
 	}
 
 	/**
-	 * ReadSamplesIntoChannels (ACMReader.cpp:99–125) — split an interleaved stream into two
+	 * ReadSamplesIntoChannels (ACMReader.cpp:101–127) — split an interleaved stream into two
 	 * planar channel buffers in CHANNEL_SPLIT_SAMPLE_SIZE frames at a time. Upstream reads the
 	 * frames into a `char*` scratch buffer; the port takes the two channel buffers directly and
 	 * keeps only the scratch sample block.
@@ -374,7 +374,7 @@ export class AcmReader {
 		for (let band = 0; band < bands; band++) {
 			// unpacker.cpp:46–51 — the FillerProc table maps modes 1, 2, 25, 28, 30 and 31
 			// to `return0`, i.e. get_one_block fails (:128–130) and the reader stops with
-			// the samples it already decoded (ACMReader.cpp:66–68, 81–86). They are a
+			// the samples it already decoded (ACMReader.cpp:68–70, 81–86). They are a
 			// graceful end-of-stream, not a corrupt block: the port threw and lost the
 			// whole sound.
 			const mode = bits.read(5) & 0x1f;
@@ -386,7 +386,7 @@ export class AcmReader {
 	}
 }
 
-/** ACMReader.cpp:97 — `static constexpr size_t CHANNEL_SPLIT_SAMPLE_SIZE = 2048;` (frames per read). */
+/** ACMReader.cpp:99 — `static constexpr size_t CHANNEL_SPLIT_SAMPLE_SIZE = 2048;` (frames per read). */
 export const CHANNEL_SPLIT_SAMPLE_SIZE = 2048;
 
 /**

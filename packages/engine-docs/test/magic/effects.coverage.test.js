@@ -5,7 +5,7 @@
 // three, and the coverage question in the other direction (a docs sentence about an opcode the
 // table does not dispatch) — which is **empty**; the two numeric mentions that look unbound are
 // explained in the page (§"Opcode registration law"): 322 is `Evade Area of Effect`, deliberately
-// unbound upstream (`FXOpcodes.cpp:8203`, and `unhardcoded/bg2ee/effects.ids` jumps 0x141 → 0x143),
+// unbound upstream (`FXOpcodes.cpp:8238`, and `unhardcoded/bg2ee/effects.ids` jumps 0x141 → 0x143),
 // and 446 in `scripting/variables.md` is a BCS scripting opcode, not an effect.
 // Methods, all literal and re-runnable:
 //   dispatch  — `buildFxOpcodes()` descriptors, bound through the real `OpcodeRegistry.init`

@@ -68,7 +68,7 @@ export function minimizePortraits(svc) {
  * draws over a portrait. Upstream opens the first row *before* the full ones (`states.append('\n')`
  * runs on the first loop iteration, including when the count divides evenly), so a party member
  * with exactly `columns` effect icons gets a leading blank row and the glyphs sit one row lower.
- * `columns` is 4 for IWD2 and BG2:EE, 3 otherwise (:346).
+ * `columns` is 4 for IWD2 and BG2:EE, 3 otherwise (:345).
  * — verified, unit-tested (r1875-portrait-states.test.js).
  */
 export function portraitStateText(states, columns) {
@@ -90,13 +90,13 @@ function statesFontRef(svc) {
 }
 
 /**
- * GetPortraitButtons (PortraitWindow.py:86–181): the authored slots, each with
+ * GetPortraitButtons (PortraitWindow.py:90–185): the authored slots, each with
  * its global hotkey and the `portrait` var association (which also sets the
  * control Value — Control::BindDictVariable, Control.cpp:179–203 — so Button.Value
  * is the party slot exactly like upstream). `extraSlots` widens the authored
  * count for the party-reform window (PortraitWindow.py:81).
  *
- * The generation path (:104–181) exists for parties larger than the authored slots, and it is
+ * The generation path (:108–178) exists for parties larger than the authored slots, and it is
  * reachable whenever `MaxPartySize` is configured above 6: `MAX_PARTY_SIZE` is not a compile-time
  * constant but `GemRB.GetVar("MaxPartySize")` (GameCheck.py:13), so the `PartySize > MAX_PARTY_SIZE`
  * guard does not make it dead code (r1874 — the earlier version assumed a constant 6 and dropped the
@@ -139,7 +139,7 @@ export function getPortraitButtons(win, svc, extraSlots = 0, mode = "vertical") 
 		return list;
 	}
 	// GUIWORLD doesn't have a separate portraits window, so skip the generation
-	// magic when reforming an overflowing party (:104–106).
+	// magic when reforming an overflowing party (:108–110).
 	if (partySize > maxPartySize) {
 		Log(
 			LogLevel.WARNING,
@@ -151,7 +151,7 @@ export function getPortraitButtons(win, svc, extraSlots = 0, mode = "vertical") 
 		return list;
 	}
 
-	// :108–148 — the generated-button geometry, taken from the first authored slot.
+	// :112–146 — the generated-button geometry, taken from the first authored slot.
 	const first = list[0];
 	if (!first) {
 		Log(LogLevel.ERROR, "PortraitWindow", "GetPortraitButtons: no authored portrait slot");
@@ -191,7 +191,7 @@ export function getPortraitButtons(win, svc, extraSlots = 0, mode = "vertical") 
 		}
 	}
 
-	// :150–170 — create the missing slots (an existing control with the id is reused as is).
+	// :148–168 — create the missing slots (an existing control with the id is reused as is).
 	for (let i = list.length; i < partySize; i++) {
 		if (limitStep > limit) {
 			// upstream raises SystemExit here, killing the script; log the same numbers instead.
@@ -224,12 +224,12 @@ export function getPortraitButtons(win, svc, extraSlots = 0, mode = "vertical") 
 						buttonHeight,
 					);
 		setupPortraitButton(button, i + 1, svc, statesFontRef(svc), 0);
-		setSprites(svc.gs, button, "GUIRSPOR", 0, 0, 1, 0, 0); // :167
+		setSprites(svc.gs, button, "GUIRSPOR", 0, 0, 1, 0, 0); // :165
 		list.push(button);
 		limit -= limitStep;
 	}
 
-	// :172–181 — move the shrunken buttons back up to reclaim the freed space.
+	// :169–178 — move the shrunken buttons back up to reclaim the freed space.
 	if (scale) {
 		for (let i = 0; i < partySize - 1; i++) {
 			const button = list[i];
@@ -261,7 +261,7 @@ function setupButtonBorders(button, isIWD2) {
  * dialog / shopping / level-up icons (glyph indices in the States BAM font).
  */
 function addStatusFlagLabel(button, pcID, svc, statesFontRef) {
-	// :223–226 — BG2/EE centers the label; classic aligns it top-right.
+	// :222–225 — BG2/EE centers the label; classic aligns it top-right.
 	const align = svc.isBG2OrEE
 		? IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_CENTER | IE_FONT_SINGLE_LINE
 		: IE_FONT_ALIGN_TOP | IE_FONT_ALIGN_RIGHT | IE_FONT_SINGLE_LINE;
@@ -276,7 +276,7 @@ function addStatusFlagLabel(button, pcID, svc, statesFontRef) {
 		label.frame.h -= top - label.frame.y;
 		label.frame.y = top;
 	}
-	// GUIScript.cpp:2102–2105 RegisterScriptableControl — Window.GetControl(199+pcID)
+	// GUIScript.cpp:2103–2106 RegisterScriptableControl — Window.GetControl(199+pcID)
 	// must find the created label (:349 FlagLabel.SetText).
 	registerScriptableControl(label, 199 + pcID);
 	return label;
@@ -284,8 +284,8 @@ function addStatusFlagLabel(button, pcID, svc, statesFontRef) {
 
 /** AddHPLabel (PortraitWindow.py:231–237) — the HP text created on the portrait
  * button (control 99 + pcID). IWD builds it as `Button.CreateTextArea(99 + i, x, y,
- * w, 10, "NUMFONT")` (:234), a TextArea subview of the button, so the severity
- * recolour is `SetColor(color, TA_COLOR_NORMAL)` (:79). A Label stood in before
+ * w, 10, "NUMFONT")` (:233), a TextArea subview of the button, so the severity
+ * recolour is `SetColor(color, TA_COLOR_NORMAL)` (:83). A Label stood in before
  * r2158 and its recolour never drew: Label prints its colours only with the CHU
  * UseColor flag (Label.cpp:25–33, char19-F3).
  *
@@ -343,8 +343,8 @@ const LEVEL_UP_ICON = String.fromCharCode(255);
 /**
  * SetIcons flag text (PortraitWindow.py:325–351): a blank slot plus the dialog
  * (154) / shopping (155) icon, then the level-up icon (255) with padding.
- * BARTER_PC is set by SetCurrentStore (Interface.cpp:3517–3539, the write is
- * :3534) and cleared by CloseCurrentStore (:3514); until that slice lands the
+ * BARTER_PC is set by SetCurrentStore (Interface.cpp:3515–3537, the write is
+ * :3532) and cleared by CloseCurrentStore (:3512); until that slice lands the
  * shopping icon simply never appears.
  */
 function portraitFlagText(pcID, svc, views) {
@@ -364,21 +364,21 @@ function portraitFlagText(pcID, svc, views) {
  * overlay is `Button.SetOverlay` → `Button::SetHorizontalOverlay`
  * (Button.cpp:669–677): clipping `ratio` keeps the top `ratio` of the portrait
  * picture untinted and colours the damaged band with the animated src→dest pair
- * (Button.cpp:159–172); a dead actor gets a full grey overlay (:40–42). BG2/EE
+ * (Button.cpp:159–172); a dead actor gets a full grey overlay (:39–41). BG2/EE
  * always takes the blood path; the IWD2 branch scales the authored GUIHITPT bar
  * (:66–71). `hp == "?"` has no JS equivalent — engine stats are numeric.
  */
 function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
-	// :31–38 the damage ratio
+	// :30–37 the damage ratio
 	const ratio = maxHP < 1 ? 0.0 : hp / maxHP;
 
-	// :40–42 dead → grey overlay over the whole portrait
+	// :39–41 dead → grey overlay over the whole portrait
 	if (hp < 1 || dead) {
 		const grey = new Color(64, 64, 64, 255);
 		button.setHorizontalOverlay(0, grey, grey);
 	}
 
-	// :44–58 the severity band and label colour
+	// :43–58 the severity band and label colour
 	let band = 0;
 	let color;
 	if (ratio === 1.0) {
@@ -401,7 +401,7 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 	if (svc.getVar?.("Old Portrait Health") || !isIWD2) {
 		// :61–64 the blood overlay on a living, non-dead actor
 		if (hp >= 1 && !dead) {
-			// GUIScript.cpp:2452–2457 — the `Button.SetHorizontalOverlay` binding clamps its
+			// GUIScript.cpp:2453–2458 — the `Button.SetHorizontalOverlay` binding clamps its
 			// argument to [0,1] before the call, so a `hp > maxHP` refresh stores clip 1, not 2.
 			// The pixels are the same either way (Button.cpp:162–166 clamps again), but
 			// `SetHorizontalOverlay`'s `Clipping > clip` restart test (:671) fired on the port
@@ -448,7 +448,7 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
 	if (svc.isIWD1 || isIWD2 || svc.isEE) {
 		let hpLabel = button.window?.getControl(99 + button.value);
 		if (!hpLabel) hpLabel = addHPLabel(button, button.value, svc);
-		// :79 SetColor(color, TA_COLOR_NORMAL) is Control_SetColor (GUIScript.cpp:1227–1252):
+		// :79 SetColor(color, TA_COLOR_NORMAL) is Control_SetColor (GUIScript.cpp:1225–1250):
 		// a TextArea palette slot on IWD, the EE Label's colours plus UseColor.
 		controlSetColor(svc.gs ?? svc, hpLabel, color, TA_COLOR_NORMAL);
 		hpLabel.shadow?.setText(`${hp}/${maxHP}`);
@@ -464,9 +464,9 @@ function setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2) {
  * mode and selection rules live in the host's pick handler
  * (GUICommonWindows.PortraitButtonOnPress / …OnShiftPress). */
 function setupPortraitButton(button, pcID, svc, statesFont, needcontrols) {
-	button.bindDictVariable("portrait", pcID); // :187 (also sets Value)
+	button.bindDictVariable("portrait", pcID); // :184 (also sets Value)
 	// PortraitWindow.py:185 — Button.SetFont (StatesFont): the binding resolves the
-	// resref through core->GetFont (GUIScript.cpp:2552–2572), it never hands back a Font.
+	// resref through core->GetFont (GUIScript.cpp:2553–2573), it never hands back a Font.
 	svc.Control_SetFont?.(button, statesFont);
 	button.setFlags(
 		ButtonFlags.PICTURE |
@@ -539,7 +539,7 @@ export function bindRevealDetails(win, svc) {
  * OpenPortraitWindow (PortraitWindow.py:255–314) + UpdatePortraitWindow
  * (PortraitWindow.py:316–397). `needcontrols` selects the main-game binding
  * (AI, Select All, rest/minimize) instead of the framed-view portrait list.
- * — verified, unit-tested (r1876-portrait-branches.test.js) for the flags at :263 and the
+ * — verified, unit-tested (r1876-portrait-branches.test.js) for the flags at :262 and the
  * control-8/6/7 branches, and (r1877-portrait-visibility.test.js) for the refresh loop's
  * visibility rules and the FRAME_PC_SELECTED-only border law.
  */
@@ -548,19 +548,19 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 	// pre-aliases it); it overwrites like ACTWIN in bindActionsWindow so a host rebind of a
 	// fresh pane (pack change) is not refused (the recorded MSGWIN rebind deviation).
 	viewAddAlias(win, "PORTWIN", 0, true);
-	// :263 — Window.SetFlags(WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS, OP_OR): the pane draws no
+	// :262 — Window.SetFlags(WF_BORDERLESS|IE_GUI_VIEW_IGNORE_EVENTS, OP_OR): the pane draws no
 	// ornate frame and never takes events itself (its portrait buttons still do).
 	win.setFlags(ViewFlags.IgnoreEvents | WindowFlags.Borderless, BitOp.OR);
 	const { gs, isEE, isIWD1, isIWD2, hasHOW, getFont } = svc;
-	// :323 — GemRB.GameGetSelectedPCSingle(). A host `getSingleSelection` stood in for it (the
+	// :322 — GemRB.GameGetSelectedPCSingle(). A host `getSingleSelection` stood in for it (the
 	// same Game::GetSelectedPCSingle read); the IWD2 message window binds this pane with the
 	// bare facade, which has no such member, so the first refresh threw (CHU-67).
 	const getSingleSelection = () => svc.GameGetSelectedPCSingle() ?? null;
 	const statesFont = isIWD1 || isIWD2 ? "STATES" : "STATES2"; // :16–19
 
-	// :250–293 — the extra controls of the main game pane.
+	// :249–292 — the extra controls of the main game pane.
 	if (needcontrols) {
-		// :254–263 — portrait pane hide strip (BG2/EE) or IWD's rest button.
+		// :253–262 — portrait pane hide strip (BG2/EE) or IWD's rest button.
 		const eight = win.getControl(8);
 		if (eight) {
 			if (isIWD1 || isIWD2) {
@@ -570,7 +570,7 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 				eight.setAction(ControlAction.Click, () => minimizePortraits(svc));
 			}
 		} else if (hasHOW) {
-			// :258–269 — HOW builds the rest button and a placeholder control 6.
+			// :257–268 — HOW builds the rest button and a placeholder control 6.
 			let pos = win.frame.h - 37;
 			const rest = createButton(win, 8, 6, pos, 55, 37);
 			setSprites(gs, rest, "GUIRSBUT", 0, 0, 1, 0, 0);
@@ -580,10 +580,10 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			createButton(win, 6, 6, pos, 27, 36);
 		}
 
-		// :271–277 — AI. InitOptionButton repoints OnPress at the keymap's Toggle_AI
+		// :270–276 — AI. InitOptionButton repoints OnPress at the keymap's Toggle_AI
 		// function and AIPress(0) initializes the state/tooltip.
 		//
-		// `Button.SetSprites('GUIBTACT', 0, 46, 47, 48, 49)` (:272) is upstream's fix
+		// `Button.SetSprites('GUIBTACT', 0, 46, 47, 48, 49)` (:271) is upstream's fix
 		// for the classic GUI bug where the authored AI control has no usable art —
 		// GUIBTACT's frames are the small 35×54 classic icon. BG2:EE's HUD packs
 		// author the icon themselves (GUIW10 control 6 = GUILS10 cycle 10, un/pressed/
@@ -596,7 +596,7 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 		initOptionButton(win, "Toggle_AI", svc);
 		aiPress(0, svc);
 
-		// :279–287 — Select All.
+		// :278–286 — Select All.
 		let all;
 		if (hasHOW) {
 			all = createButton(win, 7, 33, win.frame.h - 74, 27, 36);
@@ -605,12 +605,12 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			all = win.getControl(7);
 		}
 		setViewTooltip(gs, all, 10485);
-		// GUICommon.SelectAllOnPress (:92–94) — GemRB.GameSelectPC(0, 1).
+		// GUICommon.SelectAllOnPress (:96–98) — GemRB.GameSelectPC(0, 1).
 		all?.setAction(ControlAction.Click, () => selectAllOnPress(svc));
 
 		bindRevealDetails(win, svc);
 	} else if (!isIWD2) {
-		// :289–293 — the framed-view pane uses control 6 as Rest.
+		// :288–292 — the framed-view pane uses control 6 as Rest.
 		const rest = win.getControl(6);
 		if (rest) {
 			setViewTooltip(gs, rest, 11942);
@@ -654,7 +654,7 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			// UpdatePortraitWindow (PortraitWindow.py:376–388) visibility rules.
 			const dead = Boolean(actor) && Boolean(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
 			// PortraitWindow.py:387 tests only `pcID > GetPartySize()`. The port also requires a
-			// resolvable actor: a roster with an `InParty` hole (`Game::DelPC`, Game.cpp:259–274,
+			// resolvable actor: a roster with an `InParty` hole (`Game::DelPC`, Game.cpp:262–277,
 			// splices without renumbering) would draw a blank slot and then raise
 			// "Actor not found" from GetPlayerName upstream, so hiding it is the marked
 			// deviation (PORT26-PT-3, r2116). Only `GemRB.CreatePlayer`'s 0x8000 overwrite path
@@ -672,7 +672,7 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			const maxHP = actor.getStat(IE.IE_MAXHITPOINTS);
 			const states = actor.PCStats?.getStateString() ?? "";
 			const name = actor.getName();
-			// EnablePortrait's border law (:386–391): while a top window's
+			// EnablePortrait's border law (:389–394): while a top window's
 			// SelectionChangeHandler owns the selection only the single selection is
 			// marked, otherwise GemRB.GameIsPCSelected marks EVERY selected PC. Using
 			// `single` as that test is wrong — GameGetSelectedPCSingle answers with the
@@ -683,11 +683,11 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 				: Boolean(
 						svc.gameIsPCSelected ? svc.gameIsPCSelected(pcID) : svc.game?.selected?.includes(actor),
 					);
-			// :325–351 SetIcons — the status-flag label (dialog / shopping / level-up).
+			// :328–354 SetIcons — the status-flag label (dialog / shopping / level-up).
 			const flag = portraitFlagText(pcID, svc, views);
 			const old = button.portrait;
 			if (old?.actor !== actor || old.ref !== portrait) {
-				// :375–376 — `SetPicture (pic, "NOPORTSM")` is Button_SetPicture (CHU-49).
+				// :378–379 — `SetPicture (pic, "NOPORTSM")` is Button_SetPicture (CHU-49).
 				buttonSetPicture(svc, button, partyPortrait(actor, button.frame, svc), "NOPORTSM");
 			}
 			if (
@@ -703,9 +703,9 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			)
 				continue;
 
-			// :352–362 SetIcons — effect glyphs as the button label, in rows of four
+			// :355–365 SetIcons — effect glyphs as the button label, in rows of four
 			// (BG2EE/IWD2) or three; DrawLabel prints them in the States font.
-			// :355 — IWD2 and BG2:EE only; BG:EE and PST:EE keep three (CHU-80).
+			// :358 — IWD2 and BG2:EE only; BG:EE and PST:EE keep three (CHU-80).
 			const columns = isIWD2 || isBG2EE(svc) ? 4 : 3;
 			button.portrait = {
 				actor,
@@ -728,7 +728,7 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			setupDamageInfo(button, svc, actor, hp, maxHP, dead, isIWD2);
 			// :386–391 — EnablePortrait sets FRAME_PC_SELECTED and nothing else. Border 1
 			// (FRAME_PC_TARGET) is only ever *SetBorder* in SetupButtonBorders, and neither the
-			// Python nor the C++ ever enables it on a portrait (GameControl.cpp:1317 enables
+			// Python nor the C++ ever enables it on a portrait (GameControl.cpp:1324 enables
 			// border 0 for the hover pulse). The port used to light it for the current target —
 			// a yellow frame upstream never draws (PW-4, r1877).
 			button.enableBorder(FRAME_PC_SELECTED, selected);
@@ -756,13 +756,13 @@ export function updatePortraitWindow() {
 	boundPortrait.refresh();
 }
 
-// PortraitWindow.py module global `OriginalH` (:403): unset until the first snap.
+// PortraitWindow.py module global `OriginalH` (:408): unset until the first snap.
 let originalH;
 
 /**
- * SnapPortraitWindow (PortraitWindow.py:400–443) — moves PORTWIN beside WIN_TOP, or restores
+ * SnapPortraitWindow (PortraitWindow.py:405–448) — moves PORTWIN beside WIN_TOP, or restores
  * it to the right border. Unsnapping before any snap is a no-op (the upstream NameError
- * catch). GUICommonWindows.SnapPortraitWindow applies the prerequisites (:275–286).
+ * catch). GUICommonWindows.SnapPortraitWindow applies the prerequisites (:274–285).
  * `svc`: { getSystemVariable(SV), getPartySize(), getView?(alias) }.
  * — verified, unit-tested (r1875-portrait-states.test.js): the `max(6, partySize)` space
  * reservation, the lift rule and the `//` floor in the restore.
@@ -802,7 +802,7 @@ export function snapPortraitWindow(snap, svc) {
 	}
 }
 
-// Port deviation (IWDPORT-1): CREImporter.cpp:879–884 selects S on EE reload.
+// Port deviation (IWDPORT-1): CREImporter.cpp:883–888 selects S on EE reload.
 // Where the game ships only larger portraits, fit one as in PortraitFrames.
 export function partyPortrait(actor, frame, svc) {
 	const small = actor.copyPortrait(1);

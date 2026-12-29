@@ -566,7 +566,7 @@ L.push(``);
 L.push(`- **Faithful engine** (\`@gemrb-js/engine\`): ${engineLine}`);
 L.push(`- **Legacy sim:** ${simLine}`);
 L.push(``);
-L.push(`Unregistered opcodes stay queued inert — upstream ABORT parity (EffectQueue.cpp:1228).`);
+L.push(`Unregistered opcodes stay queued inert — upstream ABORT parity (EffectQueue.cpp:1231).`);
 L.push(``);
 L.push(`<!-- VERIFICATION_STATUS -->`);
 L.push(``);

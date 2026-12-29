@@ -1,4 +1,4 @@
-// r1572 — verify AdvanceAnimations (Actor.cpp:8402–8473) in Actor.js against upstream:
+// r1572 — verify AdvanceAnimations (Actor.cpp:8442–8513) in Actor.js against upstream:
 // no anims → false; PulseRGBModifiers; ClearCurrentStanceAnims; stance+face →
 // GetAnimation/GetShadowAnimation; partCount parts mapped through ZOrder(face) (partnum =
 // zOrder[part], palette from GetPartPalette(partnum)); shadows get GetShadowPalette; first

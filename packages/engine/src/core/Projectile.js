@@ -21,7 +21,7 @@
 // EndTravel/GetNextTravelState, CheckTrigger/GetNextExplosionState. Draw and the
 // animation/light/trail limbs are host raster seams (rule 5). The ProjectileServer,
 // Map (area) and game services are injected. Delivery is driven by GlobalTimer.update
-// → Map.updateProjectiles (GlobalTimer.cpp:170–171), pinned by spell-cast-delivery.test.js.
+// → Map.updateProjectiles (GlobalTimer.cpp:171–172), pinned by spell-cast-delivery.test.js.
 
 import { Animation, AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
 import { FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
@@ -54,7 +54,7 @@ import { setupPaperdollColours } from "./CharAnimations.js";
 import { distance, feet2Pixels, personalLineDistance, ScriptableType } from "./Core.js";
 import { GUIColors } from "./DisplayMessage.js";
 import { EffectQueue, matchIds } from "./EffectQueue.js";
-import { EventMgr } from "./GUI/EventMgr.js"; // Projectile.cpp:2186 — TouchInputEnabled static
+import { EventMgr } from "./GUI/EventMgr.js"; // Projectile.cpp:2176 — TouchInputEnabled static
 import { createLight } from "./Light.js";
 import { Scriptable } from "./Scriptable/Scriptable.js";
 import { IE_VVC, P_HOLD } from "./ScriptedAnimation.js";
@@ -91,7 +91,7 @@ export function ticksToMs(time) {
 const PALSIZE = 32; // Projectile.cpp:29 constexpr uint8_t PALSIZE
 const SFX_CHANNEL_MISSILE = 19; // AudioSettings.h:14–35 SFXChannel::Missile
 
-/** EffectQueue copy construction (Projectile.cpp:1034–1102,1011–1015) — the
+/** EffectQueue copy construction (Projectile.cpp:1035–1105,1012–1016) — the
  * implicit copy copies each Effect by value (queue_t + Owner, EffectQueue.h:224–240);
  * JS mirrors that with Effect.clone(). — verified, unit-tested (projectile-verify.test.js). */
 export function copyEffectQueue(eq) {
@@ -101,7 +101,7 @@ export function copyEffectQueue(eq) {
 	return copy;
 }
 
-/** GameTime (Projectile.cpp:1047,1718,1744) — core->GetGame()->GameTime behind
+/** GameTime (Projectile.cpp:1048,1708,1734) — core->GetGame()->GameTime behind
  * the DI seams; 0 when no game is wired. — verified, unit-tested (projectile-verify.test.js). */
 export function projectileGameTime(services = {}) {
 	return (
@@ -116,7 +116,7 @@ export function projectileGameTime(services = {}) {
 const GA_BIGBAD = 131072;
 
 /**
- * GetCastingOffset (Projectile.cpp:2109–2160) — hardcoded casting-glow offset for
+ * GetCastingOffset (Projectile.cpp:2099–2150) — hardcoded casting-glow offset for
  * huge (GA_BIGBAD) monsters, mirrored across the N–S axis for the east half.
  * — verified, unit-tested (projectile-verify.test.js).
  */
@@ -171,7 +171,7 @@ export function getCastingOffset(actor) {
 	return offset;
 }
 
-/** GetEllipseOffset (Projectile.cpp:2171–2178) — 2·sqrt(a·b/(a+b)) with int math. */
+/** GetEllipseOffset (Projectile.cpp:2161–2168) — 2·sqrt(a·b/(a+b)) with int math. */
 // EffectQueue.h:239–242 — operator bool is !empty(); tolerate bare test mocks
 // that carry no hasEffects() by treating them as non-empty (upstream value queue
 // is always truthy unless empty)
@@ -187,9 +187,9 @@ function getEllipseOffset(ellipse) {
 }
 
 /**
- * GetEllipseSize (Projectile.cpp:2180–2191) — selection-circle ellipse from the
+ * GetEllipseSize (Projectile.cpp:2170–2181) — selection-circle ellipse from the
  * avatar circle size (lifted from the EEs). The touch-input multiplier reads the
- * EventMgr::TouchInputEnabled static (Projectile.cpp:2186), latched by
+ * EventMgr::TouchInputEnabled static (Projectile.cpp:2176), latched by
  * Interface::Init (Interface.cpp:322 latches it right after InitVideo). Exported for the
  * headless pin.
  * — verified, unit-tested (projectile-verify.test.js).
@@ -197,7 +197,7 @@ function getEllipseOffset(ellipse) {
 export function getEllipseSize(circleSize) {
 	let w = 2 * Math.max(1, (circleSize - 1) * 8);
 	let h = Math.trunc(w * 0.6); // NOTE: not quite 12/16!
-	const multiplier = EventMgr.TouchInputEnabled ? 1.4 : 1.1; // Projectile.cpp:2186
+	const multiplier = EventMgr.TouchInputEnabled ? 1.4 : 1.1; // Projectile.cpp:2176
 	w = Math.trunc(w * multiplier);
 	h = Math.trunc(h * multiplier);
 	return { w, h };
@@ -285,10 +285,10 @@ export const PTF = Object.freeze({
 
 /**
  * The .pro travel blenders (Projectile.h TravelData::PTF_TRANS/PTF_BLEND/PTF_TRANS_BLEND) as
- * blit flags — upstream's own mapping from Projectile.cpp:1988–1996.
+ * blit flags — upstream's own mapping from Projectile.cpp:1978–1986.
  *
  * Port deviation (owner directive 2026-12-15, AGENTS.md rule 25; LINEBLEND-1): upstream inlines
- * that mapping *after* the POP and LINE branches have already returned (:1971–1987), so a popping
+ * that mapping *after* the POP and LINE branches have already returned (:1961–1977), so a popping
  * or line projectile is drawn unblended whatever its data declares, and its smoke-ringed art
  * stamps an opaque near-black rectangle. The retail data relies on the mapping: `SCORCHER.PRO`
  * (Agannazar's Scorcher) is a line projectile with TravelFlags 640, and the eight casting-glow
@@ -299,7 +299,7 @@ export const PTF = Object.freeze({
  * upstream. Row LINEBLEND-1 in docs/engine/found-issues-archive.md.
  *
  * Port deviation (rule 25; SQUAREDLIGHT-1): the third blender is for records with both bits (Projectile.h:180,
- * "PTF_TRANS | PTF_BLEND"), but Projectile.cpp:1994 asks for either, and the driver lets it win. So all light was
+ * "PTF_TRANS | PTF_BLEND"), but Projectile.cpp:1984 asks for either, and the driver lets it win. So all light was
  * multiplied by itself: faint parts were lost and the rest had hard edges. BG2:EE has 85 records with the
  * first bit alone and 48 with both, and every piece of an explosion has the first alone.
  */
@@ -319,7 +319,7 @@ export class ConeShape {
 		this.degOffset = 0;
 	}
 
-	/** SetupCone (Projectile.cpp:1104–1119). */
+	/** SetupCone (Projectile.cpp:1107–1122). */
 	setupCone(width, orientation) {
 		const saneOrientation = getMathyOrientation(orientation);
 		this.minDeg = Math.trunc((saneOrientation * (720 / MAX_ORIENT) - width) / 2);
@@ -347,7 +347,7 @@ export class TravelData {
 
 /** ProjectileExtension (Projectile.h:186). */
 /**
- * GetStartOffset (Projectile.cpp:2193–2252) as a service-taking function — the only
+ * GetStartOffset (Projectile.cpp:2183–2242) as a service-taking function — the only
  * service the law reads is `hasFeature(GFFlags.PST_STATE_FLAGS)`, so a caller without a
  * live projectile (the casting-glow opcode) can ask for the offset directly.
  * `Projectile.getStartOffset` delegates here (r1688 W10-OPC-13).
@@ -569,7 +569,7 @@ export class Projectile {
 		return new Point(this.Pos.x, this.Pos.y);
 	}
 
-	/** GetZPos (Projectile.cpp:2024–2027). */
+	/** GetZPos (Projectile.cpp:2014–2017). */
 	getZPos() {
 		return this.ZPos;
 	}
@@ -623,7 +623,7 @@ export class Projectile {
 		this.ExtFlags |= PEF.FREEZE;
 	}
 
-	/** SetupZPos (Projectile.cpp:2029–2042). */
+	/** SetupZPos (Projectile.cpp:2019–2032). */
 	setupZPos() {
 		const act = this.area?.getActorByGlobalID?.(this.Caster);
 		if (act) {
@@ -635,13 +635,13 @@ export class Projectile {
 		}
 	}
 
-	/** SetIdentifiers (Projectile.cpp:2044–2048). */
+	/** SetIdentifiers (Projectile.cpp:2034–2038). */
 	setIdentifiers(resref, idx) {
 		this.projectileName = resref;
 		this.type = idx;
 	}
 
-	/** PointInRadius (Projectile.cpp:2050–2066). */
+	/** PointInRadius (Projectile.cpp:2040–2056). */
 	pointInRadius(p) {
 		const samePos = p.x === this.Pos.x && p.y === this.Pos.y;
 		switch (this.state) {
@@ -658,7 +658,7 @@ export class Projectile {
 		return false;
 	}
 
-	/** InCone (Projectile.cpp:1121–1147). */
+	/** InCone (Projectile.cpp:1124–1150). */
 	inCone(actor, cone) {
 		if (this.Caster === actor.getGlobalID()) return false; // never affects the caster
 		const xDiff = actor.Pos.x - this.Pos.x;
@@ -695,18 +695,18 @@ export class Projectile {
 		return fail;
 	}
 
-	/** IsWaitingForTrigger (Projectile.cpp:2085–2088) — verified, unit-tested (r1872-projectile-payload.test.js). */
+	/** IsWaitingForTrigger (Projectile.cpp:2075–2078) — verified, unit-tested (r1872-projectile-payload.test.js). */
 	isWaitingForTrigger() {
 		return this.state === ProjectileState.AWAITING_TRIGGER;
 	}
 
-	/** Cleanup (Projectile.cpp:2090–2096) — drop the queue, expire. — verified, unit-tested (r1872-projectile-payload.test.js). */
+	/** Cleanup (Projectile.cpp:2080–2086) — drop the queue, expire. — verified, unit-tested (r1872-projectile-payload.test.js). */
 	cleanup() {
 		this.effects = new EffectQueue();
 		this.state = ProjectileState.EXPIRED;
 	}
 
-	/** SetGradient (Projectile.cpp:2068–2076) — `memset(Gradients, gradient, 7)` writes a
+	/** SetGradient (Projectile.cpp:2058–2066) — `memset(Gradients, gradient, 7)` writes a
 	 * *byte*, so the value is truncated the way C++ would (a 300 gradient becomes 44).
 	 * — verified, unit-tested (r1872-projectile-payload.test.js). */
 	setGradient(gradient, tinted) {
@@ -715,7 +715,7 @@ export class Projectile {
 		else this.travelData.flags |= PTF.COLOUR;
 	}
 
-	/** StaticTint (Projectile.cpp:2079–2083). */
+	/** StaticTint (Projectile.cpp:2069–2073). */
 	staticTint(newtint) {
 		this.tint = newtint;
 		this.travelData.flags &= ~PTF.TINT >>> 0;
@@ -733,28 +733,28 @@ export class Projectile {
 		return count;
 	}
 
-	/** GetTravelPos (Projectile.cpp:1824–1829). */
+	/** GetTravelPos (Projectile.cpp:1814–1819). */
 	getTravelPos(face) {
 		return this.travelData.anim[face] ? this.travelData.anim[face].getCurrentFrameIndex() : 0;
 	}
 
-	/** GetShadowPos (Projectile.cpp:1832–1838). */
+	/** GetShadowPos (Projectile.cpp:1822–1828). */
 	getShadowPos(face) {
 		return this.shadowAnim[face] ? this.shadowAnim[face].getCurrentFrameIndex() : 0;
 	}
 
-	/** SetFrames (Projectile.cpp:1840–1848). */
+	/** SetFrames (Projectile.cpp:1830–1838). */
 	setFrames(face, frame1, frame2) {
 		if (this.travelData.anim[face]) this.travelData.anim[face].setFrame(frame1);
 		if (this.shadowAnim[face]) this.shadowAnim[face].setFrame(frame2);
 	}
 
-	/** IsStillIntact (Projectile.cpp:1358–1361). */
+	/** IsStillIntact (Projectile.cpp:1361–1364). */
 	isStillIntact() {
 		return this.state !== ProjectileState.EXPIRED;
 	}
 
-	/** HasBeenHitRecently (Projectile.cpp:1018–1032). */
+	/** HasBeenHitRecently (Projectile.cpp:1019–1033). */
 	hasBeenHitRecently(targetID, time) {
 		if (!(this.ExtFlags & (PEF.LINE | PEF.WALL))) return false; // not relevant
 		const targeted = this.lineTargets.get(targetID);
@@ -764,20 +764,20 @@ export class Projectile {
 		return threshold > time;
 	}
 
-	/** LineTarget (Projectile.cpp:1039–1107) — orient-grouped line sweep; hits actors
+	/** LineTarget (Projectile.cpp:1040–1110) — orient-grouped line sweep; hits actors
 	 * within 1px of the segment, once per group run; never hits the caster twice.
 	 *
 	 * Port deviation (rule 25; BOLT-1). Upstream preselects actors with the bare box around the
-	 * segment (:1060), which for one tick of a bolt is about 33×7 px: a creature whose circle the
+	 * segment (:1061), which for one tick of a bolt is about 33×7 px: a creature whose circle the
 	 * line crosses is dropped unless its centre happens to lie in that strip, and Lightning Bolt
 	 * missed its own target in half of all casts. The box is widened here and the distance law
-	 * (:1072) alone decides. A passing bolt strikes each creature once in its flight, instead of
-	 * the projection skips (:1075–1083), which strike twice or not at all where two ticks meet. The
+	 * (:1075) alone decides. A passing bolt strikes each creature once in its flight, instead of
+	 * the projection skips (:1078–1086), which strike twice or not at all where two ticks meet. The
 	 * "bounce" of upstream only turns the picture inside a wall, so it is no reason for a second hit
 	 * (BOLTWALL-1).
 	 * — verified, unit-tested (projectile-verify.test.js, r2337-bolts-drains-dice.test.js). */
 	lineTarget(beg = null, end = null) {
-		if (!this.effects) return; // Projectile.cpp:1041
+		if (!this.effects) return; // Projectile.cpp:1042
 		// The iterator overload becomes an optional path subset; no arguments scans all nodes.
 		const nodes = Array.isArray(beg) ? beg : this.path;
 		if (!nodes?.length) {
@@ -971,9 +971,9 @@ export class Projectile {
 		}
 	}
 
-	/** The explosion play of InitExplodingPhase1 (Projectile.cpp:1490–1492) and of
-	 * GetNextExplosionState's AreaSound branch (`:1787` — not SpawnChildren, which is
-	 * :1675–1712 and calls no audio API; the attribution was wrong until PROJ16-F1, r2106). */
+	/** The explosion play of InitExplodingPhase1 (Projectile.cpp:1493–1495) and of
+	 * GetNextExplosionState's AreaSound branch (`:1777` — not SpawnChildren, which is
+	 * :1665–1702 and calls no audio API; the attribution was wrong until PROJ16-F1, r2106). */
 	explosionSound(ref) {
 		const audio = this.services.audio;
 		if (audio?.settings?.configPresetByChannel && audio?.playback?.play) {
@@ -1179,7 +1179,7 @@ export class Projectile {
 		return flags ^ (GA.NO_ALLY | GA.NO_ENEMY);
 	}
 
-	/** CheckTrigger (Projectile.cpp:969–1009) — explode when actors overlap. */
+	/** CheckTrigger (Projectile.cpp:969–1010) — explode when actors overlap. */
 	checkTrigger(radius) {
 		if (this.state === ProjectileState.AWAITING_TRIGGER) {
 			// explode only if the trigger animation passed a hardcoded sequence.
@@ -1215,7 +1215,7 @@ export class Projectile {
 	}
 
 	/**
-	 * GetStartOffset (Projectile.cpp:2193–2252) — casting glows are offset by the
+	 * GetStartOffset (Projectile.cpp:2183–2242) — casting glows are offset by the
 	 * hardcoded huge-monster offset or by the selection-circle ellipse distance.
 	 * — verified, unit-tested (projectile-verify.test.js).
 	 *
@@ -1230,7 +1230,7 @@ export class Projectile {
 	/** MoveTo (Projectile.cpp:893–906). */
 	moveTo(map, des) {
 		this.area = map;
-		// Origin/Pos/Destination are C++ Point values (copies); callers (CastSpell paths, :1843) may
+		// Origin/Pos/Destination are C++ Point values (copies); callers (CastSpell paths, :1833) may
 		// hand a plain {x,y}, which has no Point methods (Pos.equals) — normalise to Point copies.
 		this.Origin = new Point(des.x, des.y);
 		this.Pos = new Point(des.x, des.y);
@@ -1476,7 +1476,7 @@ export class Projectile {
 		return this.state;
 	}
 
-	/** SpawnFragments (Projectile.cpp:1476–1489) — tile grid inside the explosion
+	/** SpawnFragments (Projectile.cpp:1479–1492) — tile grid inside the explosion
 	 * circle (strict `i*i+j*j < r*r`). — verified, unit-tested (projectile-verify.test.js). */
 	spawnFragments(extension) {
 		const radius = extension.ExplosionRadius;
@@ -1489,7 +1489,7 @@ export class Projectile {
 		}
 	}
 
-	/** SpawnChildren (Projectile.cpp:1675–1712) — spread child projectiles; FILL expires
+	/** SpawnChildren (Projectile.cpp:1665–1702) — spread child projectiles; FILL expires
 	 * previous children so they don't accumulate (web / holy blight / horrid wilting). */
 	spawnChildren() {
 		const apFlags = this.Extension.APFlags;
@@ -1514,7 +1514,7 @@ export class Projectile {
 		if (apFlags & 2 /* FILL */) this.Extension.APFlags |= 4 /* SCATTER */;
 	}
 
-	/** InitExplodingPhase1 (Projectile.cpp:1490–1557) — explosion sound, center VVC
+	/** InitExplodingPhase1 (Projectile.cpp:1493–1547) — explosion sound, center VVC
 	 * (VEF single object or scripted animation), palette/tint, trail orientation,
 	 * wall hold vs play-once, the BG2 SPCOMEX1 twin hack. — verified, unit-tested (projectile-verify.test.js). */
 	initExplodingPhase1() {
@@ -1525,7 +1525,7 @@ export class Projectile {
 		let vvc = null;
 		if (vef) {
 			vvc = vef.getSingleObject?.() ?? null;
-			// Port deviation (rule 25; VEFPLAY-1): Projectile.cpp:1505 drops a composite effect.
+			// Port deviation (rule 25; VEFPLAY-1): Projectile.cpp:1506 drops a composite effect.
 			// Its parts carry their own look, so it is only placed.
 			if (!vvc && vef.entries?.length) {
 				vef.Pos = new Point(this.Pos.x, this.Pos.y);
@@ -1550,7 +1550,7 @@ export class Projectile {
 				if (!pal32) {
 					// TODO(unverified): upstream dereferences the missing palette; JS logs instead of
 					// throwing an unlogged JS TypeError where upstream dereferences the
-					// missing palette (Projectile.cpp:1517–1518).
+					// missing palette (Projectile.cpp:1511–1512).
 					log(
 						LogLevel.WARNING,
 						"Projectile",
@@ -1573,7 +1573,7 @@ export class Projectile {
 			vvc.playOnce();
 		}
 		vvc.setBlend();
-		// Port deviation (rule 25; VEFMOVE-1): Projectile.cpp:1503 moves the animation out of the
+		// Port deviation (rule 25; VEFMOVE-1): Projectile.cpp:1505 moves the animation out of the
 		// wrapper and then adds the empty wrapper. That one makes itself a new animation at the
 		// map's corner, untinted and looping. The animation stays in here, as in AddTrail.
 		if (vef) {
@@ -1591,7 +1591,7 @@ export class Projectile {
 		}
 	}
 
-	/** GetNextExplosionState (Projectile.cpp:1715–1805) — delay/decrement, throttled
+	/** GetNextExplosionState (Projectile.cpp:1705–1795) — delay/decrement, throttled
 	 * scorch line-target, secondary target, shake, fragments, phase flip, wall burn.
 	 * — verified, unit-tested (projectile-verify.test.js). */
 	getNextExplosionState() {
@@ -1613,7 +1613,7 @@ export class Projectile {
 			if (this.Target) this.setTarget(this.Target, false);
 			this.lineTarget();
 		}
-		// All area effects are created by secondary projectiles (Projectile.cpp:1757).
+		// All area effects are created by secondary projectiles (Projectile.cpp:1747).
 		if (this.Extension.RayCount) this.shootRays();
 		else this.secondaryTarget();
 		if (this.Shake) {
@@ -1649,7 +1649,7 @@ export class Projectile {
 		return nextState;
 	}
 
-	/** UpdateChildren (Projectile.cpp:1443–1453) — Update calls it at `:1348`. */
+	/** UpdateChildren (Projectile.cpp:1446–1456) — Update calls it at `:1351`. */
 	updateChildren() {
 		this.children = this.children.filter((c) => {
 			c.update();
@@ -1657,7 +1657,7 @@ export class Projectile {
 		});
 	}
 
-	/** Update (Projectile.cpp:1303–1355) — EXPIRED/NEW short-circuits, freeze and
+	/** Update (Projectile.cpp:1306–1358) — EXPIRED/NEW short-circuits, freeze and
 	 * timestop gates, target re-plan, per-state dispatch, children burn-down.
 	 * — verified, unit-tested (projectile-verify.test.js). */
 	update(ctx = {}) {
@@ -1757,7 +1757,7 @@ export class Projectile {
 		this.area.addVVCell(vef);
 	}
 
-	/** BendPosition (Projectile.cpp:1872–1900) — the arc offset of curving projectiles (magic
+	/** BendPosition (Projectile.cpp:1862–1890) — the arc offset of curving projectiles (magic
 	 * missile). float_t is std::float_t (32-bit float) and the Point& stays integer, so every
 	 * float operation rounds through Math.fround and the result truncates like the C++ implicit
 	 * float→int conversion. — verified, unit-tested (projectile-cluster.test.js). */
@@ -1957,7 +1957,7 @@ export class Projectile {
 		return anims;
 	}
 
-	/** Draw (Projectile.cpp:2098–2106) — verified, unit-tested (projectile-draw.test.js). */
+	/** Draw (Projectile.cpp:2088–2096) — verified, unit-tested (projectile-draw.test.js). */
 	draw(spr, p, flags, overrideTint) {
 		const pal = spr?.format?.Bpp === 1 ? this.palette : null; // spr->Format().Bpp
 		let f = flags;
@@ -1972,7 +1972,7 @@ export class Projectile {
 	}
 
 	/**
-	 * Draw(const Region& viewport, BlitFlags) (Projectile.cpp:1409–1441), the public
+	 * Draw(const Region& viewport, BlitFlags) (Projectile.cpp:1412–1444), the public
 	 * overload Map::DrawMap calls; `draw(spr, p, …)` above is the private sprite overload.
 	 * `pieces` is false where the map draws the pieces of an explosion one by one (PIECEORDER-1).
 	 */
@@ -2019,7 +2019,7 @@ export class Projectile {
 		return [EXPLODING, EXPLODING_AGAIN, BURNING_DOWN].includes(this.state) ? this.children : [];
 	}
 
-	/** DrawChildren (Projectile.cpp:1455–1461) — verified, unit-tested (r1861-projectile-prose.test.js). */
+	/** DrawChildren (Projectile.cpp:1458–1464) — verified, unit-tested (r1861-projectile-prose.test.js). */
 	drawChildren(vp, flags) {
 		for (const child of this.children) {
 			// regardless of the state, always use this draw method
@@ -2027,12 +2027,12 @@ export class Projectile {
 		}
 	}
 
-	/** DrawExplosion (Projectile.cpp:1808–1821) — verified, unit-tested (r1861-projectile-prose.test.js). */
+	/** DrawExplosion (Projectile.cpp:1798–1811) — verified, unit-tested (r1861-projectile-prose.test.js). */
 	drawExplosion(vp, flags, pieces = true) {
 		if (pieces) this.drawChildren(vp, flags);
 		// draw fragment graphics animation at the explosion center (flames, etc)
 		if (this.Extension?.AFlags & PAF.FRAGMENT) {
-			// Port deviation (rule 25; SPARKTRAIL-1): Projectile.cpp:1819 takes the view's origin off a place on
+			// Port deviation (rule 25; SPARKTRAIL-1): Projectile.cpp:1809 takes the view's origin off a place on
 			// the map, so the sparks were as far away as the view was scrolled. The same in drawTravel.
 			this.area?.sparkle?.(
 				0,
@@ -2045,11 +2045,11 @@ export class Projectile {
 		}
 	}
 
-	/** DrawLine (Projectile.cpp:1850–1870) — verified, unit-tested (r1861-projectile-prose.test.js). */
+	/** DrawLine (Projectile.cpp:1840–1860) — verified, unit-tested (r1861-projectile-prose.test.js). */
 	drawLine(vp, face, flag) {
 		const game = this.services.getGame?.();
 		// `flag` already carries the .pro's travel blenders — drawTravel applies them before this
-		// branch (LINEBLEND-1), which upstream does not (Projectile.cpp:1976–1987 vs :1988–1996).
+		// branch (LINEBLEND-1), which upstream does not (Projectile.cpp:1966–1977 vs :1978–1986).
 		let f = flag;
 		let frame;
 		if (game?.isTimestopActive?.() && !(this.travelData.flags & PTF.TIMELESS)) {
@@ -2065,7 +2065,7 @@ export class Projectile {
 		}
 	}
 
-	/** DrawPopping (Projectile.cpp:1902–1928) — verified, unit-tested (r1861-projectile-prose.test.js). */
+	/** DrawPopping (Projectile.cpp:1892–1918) — verified, unit-tested (r1861-projectile-prose.test.js). */
 	drawPopping(face, pos, flags, popTint) {
 		const game = this.services.getGame?.();
 		let f = flags;
@@ -2091,7 +2091,7 @@ export class Projectile {
 		this.draw(frame, pos, f, popTint);
 	}
 
-	/** DrawTravel (Projectile.cpp:1930–2020) — verified, unit-tested (projectile-draw.test.js). */
+	/** DrawTravel (Projectile.cpp:1920–2010) — verified, unit-tested (projectile-draw.test.js). */
 	drawTravel(viewport, flags) {
 		const game = this.services.getGame?.();
 		let f = flags;
@@ -2122,7 +2122,7 @@ export class Projectile {
 			const applied = game.applyGlobalTint?.(tint2, f);
 			if (applied) f = applied.flags;
 		}
-		// Port deviation (rule 25; LIGHTSPOT-1): Projectile.cpp:1968 draws the glow on the ground through the
+		// Port deviation (rule 25; LIGHTSPOT-1): Projectile.cpp:1958 draws the glow on the ground through the
 		// projectile's palette, which made a small ring in the colors of the sparks of it. It has its own.
 		if (this.light) {
 			(this.services?.videoDriver ?? VideoDriver)?.blitGameSpriteWithPalette(
@@ -2144,7 +2144,7 @@ export class Projectile {
 		}
 		if (this.shadowAnim[face]) {
 			// Port deviation (rule 25; SHADOWBLEND-1): the record's blending is for the shadow as well (IESDP, pro_v1,
-			// travel flags 7 to 9). Projectile.cpp:1981–1984 draws it before that is applied, so the glow that
+			// travel flags 7 to 9). Projectile.cpp:1971–1974 draws it before that is applied, so the glow that
 			// a chromatic orb throws on the ground was a black disk.
 			const frame = this.shadowAnim[face].nextFrame?.();
 			this.draw(frame, pos, travelBlend(this.travelData.flags, f), tint2);
@@ -2176,7 +2176,7 @@ export class Projectile {
 		}
 	}
 
-	/** DrawingRegion (Projectile.cpp:1363–1407) — verified, unit-tested (projectile-draw.test.js). */
+	/** DrawingRegion (Projectile.cpp:1366–1410) — verified, unit-tested (projectile-draw.test.js). */
 	drawingRegion(viewPort) {
 		// adjust position for magic missile and the like
 		const pos = { x: this.Pos.x, y: this.Pos.y };
@@ -2191,7 +2191,7 @@ export class Projectile {
 			pos.x += viewPort.origin.x;
 			pos.y += viewPort.origin.y;
 		}
-		// Upstream's Size() is a default-constructed zero-size temporary (Projectile.cpp:1363).
+		// Upstream's Size() is a default-constructed zero-size temporary (Projectile.cpp:1366).
 		const r = new Region(new Point(pos.x, pos.y), new Size());
 		r.y -= this.ZPos;
 		for (const child of this.children) {
@@ -2317,7 +2317,7 @@ export class Projectile {
 		}
 	}
 
-	/** SecondaryTarget (Projectile.cpp:1189–1300) — the AOE pass: every actor in radius that
+	/** SecondaryTarget (Projectile.cpp:1192–1303) — the AOE pass: every actor in radius that
 	 * survives the center/IDS/cone/wall gates gets an ExplProjIdx child carrying a payload copy;
 	 * only the first child runs the self part; PAF_AFFECT_ONE spends the rolled (or HD) budget;
 	 * an utter failure under APF_SPELLFAIL applies the default spell. Upstream dereferences a
@@ -2468,7 +2468,7 @@ export class Projectile {
 		}
 	}
 
-	/** SetEffectsCopy (Projectile.cpp:1011–1015) — deep copy, then re-source every effect.
+	/** SetEffectsCopy (Projectile.cpp:1012–1016) — deep copy, then re-source every effect.
 	 * — verified, unit-tested (projectile-cluster.test.js). */
 	setEffectsCopy(eq, source) {
 		this.effects = copyEffectQueue(eq);
@@ -2488,7 +2488,7 @@ export class Projectile {
 		return p;
 	}
 
-	/** SetupWall (Projectile.cpp:1152–1187) — the rotated, isometric hit rectangle of wall
+	/** SetupWall (Projectile.cpp:1155–1190) — the rotated, isometric hit rectangle of wall
 	 * projectiles. float_t is 32-bit float: each float operation rounds through Math.fround
 	 * before the static_cast<int> truncation. — verified, unit-tested (projectile-cluster.test.js). */
 	setupWall() {
@@ -2526,7 +2526,7 @@ export class Projectile {
 		this.Extension.wall = new GemPolygon(verts);
 	}
 
-	/** SpawnChild (Projectile.cpp:1560–1672) — one spread child aimed at a random point of the
+	/** SpawnChild (Projectile.cpp:1550–1662) — one spread child aimed at a random point of the
 	 * explosion circle (or cone); SPCCOLDL fans four followers; FILL children get a speed and
 	 * delay spread and replay their first-explosion spots. C++ int division truncates the cone
 	 * offset toward zero; `degree` is 32-bit float_t; RandomFlip is the RNG global (RNG.h:96–99).
@@ -2620,7 +2620,7 @@ export class Projectile {
 		this.children.push(pro);
 	}
 
-	/** SpawnFragment (Projectile.cpp:1463–1475) — PEF_RANDOM jitters the (mutated) destination
+	/** SpawnFragment (Projectile.cpp:1466–1478) — PEF_RANDOM jitters the (mutated) destination
 	 * by ±half a tile; C++ `-x / 2` truncates like `-floor(x / 2)` for these non-negative
 	 * sizes. — verified, unit-tested (projectile-cluster.test.js). */
 	spawnFragment(dest) {

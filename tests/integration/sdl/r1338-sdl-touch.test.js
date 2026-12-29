@@ -1,6 +1,6 @@
 // r1338 pins: the SDL20 touch/gesture branches are ported — GetTouchFingers
-// (SDL20Video.cpp:758–776) and the FINGERDOWN/UP/MOTION + MULTIGESTURE cases of
-// ProcessEvent (SDL20Video.cpp:876–916), replacing the former "not ported" log.
+// (SDL20Video.cpp:759–784) and the FINGERDOWN/UP/MOTION + MULTIGESTURE cases of
+// ProcessEvent (SDL20Video.cpp:884–924), replacing the former "not ported" log.
 // See decisions.md r1338.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -17,7 +17,7 @@ function touchDriver() {
 	video.screenSize = { w: 800, h: 600 };
 	const dispatched = [];
 	// a real EventMgr: its dispatchEvent runs the finger bookkeeping (EventMgr.cpp:283–305)
-	EventMgr.TouchInputEnabled = true; // Triggers.cpp:4314 static
+	EventMgr.TouchInputEnabled = true; // Triggers.cpp:4324 static
 	video.EvntManager = new EventMgr({
 		windowManager: { dispatchEvent: (e) => dispatched.push(e) },
 		getMilliseconds: () => 0,
@@ -49,7 +49,7 @@ test("FINGERDOWN/UP dispatch a one-finger TouchDown/Up with screen-scaled coords
 	assert.deepEqual(
 		fingerState(7),
 		{ id: 7, x: 400, y: 150, deltaX: 8, deltaY: -12 },
-		"FingerState tracked (EventMgr.cpp:486)",
+		"FingerState tracked (EventMgr.cpp:487)",
 	);
 	video.processEvent(
 		makeSDLEvent({
@@ -58,7 +58,7 @@ test("FINGERDOWN/UP dispatch a one-finger TouchDown/Up with screen-scaled coords
 		}),
 	);
 	assert.equal(dispatched[1].type, EventType.TouchUp);
-	assert.equal(fingerState(7), null, "TouchUp clears the finger state (EventMgr.cpp:487)");
+	assert.equal(fingerState(7), null, "TouchUp clears the finger state (EventMgr.cpp:488)");
 });
 
 test("FINGERMOTION dispatches a swipe gesture from GetTouchFingers (:889–901)", () => {
@@ -66,7 +66,7 @@ test("FINGERMOTION dispatches a swipe gesture from GetTouchFingers (:889–901)"
 	SDL.SDL_GetNumTouchFingers = () => 2;
 	SDL.SDL_GetTouchFinger = (_dev, i) =>
 		i === 0 ? { id: 1, x: 0.1, y: 0.1 } : { id: 2, x: 0.2, y: 0.2 };
-	// seed a previous position so deltas are computed (SDL20Video.cpp:770–773)
+	// seed a previous position so deltas are computed (SDL20Video.cpp:778–781)
 	video.processEvent(
 		makeSDLEvent({
 			type: SDL.SDL_FINGERDOWN,

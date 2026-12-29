@@ -1,6 +1,6 @@
 // Round 676 (Batch 299): Map cursor + map notes.
-// Faithful pins for GetCursor (Map.cpp:3277–3290), AddMapNote (Map.cpp:2780–2783)
-// and RemoveMapNote (Map.cpp:2787–2795).
+// Faithful pins for GetCursor (Map.cpp:3270–3283), AddMapNote (Map.cpp:2773–2776)
+// and RemoveMapNote (Map.cpp:2780–2788).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -17,11 +17,11 @@ const withBlocked = (bits, explored = true) => {
 	return m;
 };
 
-test("GetCursor: unexplored → invalid (Map.cpp:1091–1093)", () => {
+test("GetCursor: unexplored → invalid (Map.cpp:1073–1075)", () => {
 	assert.equal(withBlocked(1, false).getCursor(new Point(0, 0)), IE_CURSOR.IE_CURSOR_INVALID);
 });
 
-test("GetCursor: passable|travel bits → blocked/walk/travel (Map.cpp:1094–1101)", () => {
+test("GetCursor: passable|travel bits → blocked/walk/travel (Map.cpp:1076–1083)", () => {
 	const p = new Point(0, 0);
 	assert.equal(withBlocked(0).getCursor(p), IE_CURSOR.IE_CURSOR_BLOCKED, "impassable");
 	assert.equal(withBlocked(1).getCursor(p), IE_CURSOR.IE_CURSOR_WALK, "passable");
@@ -71,7 +71,7 @@ test("AddMapNote does not displace a readonly note at the point (Map.cpp:278,286
 	assert.equal(m.mapnotes[1].text, "NEW");
 });
 
-test("AddMapNote(point, color, strref|text) overloads build the note (Map.cpp:2770–2778; fx_set_map_note)", () => {
+test("AddMapNote(point, color, strref|text) overloads build the note (Map.cpp:2763–2771; fx_set_map_note)", () => {
 	const m = mkMap();
 	const p = new Point(10, 20);
 	m.addMapNote(p, 3, 4242); // (point, color, strref) — what fx_set_map_note passes

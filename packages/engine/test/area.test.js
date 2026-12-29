@@ -187,7 +187,7 @@ test("composeAreaView AR0100: doorArt pairs WED doors with their open variant", 
 	// exactly that loop, so no cells and nothing to draw open.
 	assert.deepEqual(door.cells, []);
 	// The ARE door is named SWIRDOOR — no WED door of that name exists, which
-	// is upstream's "Found door without WED entry!" case (AREImporter.cpp:912–915):
+	// is upstream's "Found door without WED entry!" case (AREImporter.cpp:903–906):
 	// the host art lookup by short name must find nothing and skip the door.
 	assert.equal(
 		doorArt.some((d) => d.name === "SWIRDOOR"),
@@ -215,7 +215,7 @@ test("composeAreaView AR0602: every ARE door finds WED art with open variants", 
 	const byName = new Map(doorArt.map((d) => [d.name, d]));
 
 	// Upstream matches ARE doors to WED doors by short name and errors
-	// otherwise ("Found door without WED entry!", AREImporter.cpp:912–915);
+	// otherwise ("Found door without WED entry!", AREImporter.cpp:903–906);
 	// this area must be clean, and the art keys are those short names.
 	for (const block of entities.doors) {
 		const art = byName.get(block.shortName.toUpperCase());
@@ -224,7 +224,7 @@ test("composeAreaView AR0602: every ARE door finds WED art with open variants", 
 
 	// Open variants: EVERY AR0602 door cell exposes secondary (anim[1]) tiles
 	// — the parallel single-tile index per overlay cell
-	// (WEDImporter.cpp:104–132; TISImporter::GetTile(indexes, secondary)
+	// (WEDImporter.cpp:104–136; TISImporter::GetTile(indexes, secondary)
 	// TISImporter.cpp:54–79) — each rasterized as a full WED tile.
 	let cells = 0;
 	let withSecondary = 0;
@@ -308,7 +308,7 @@ test("composeAreaView night mode: day-only areas stay day; extended-night swaps 
 			return this.getBytesSync(ref, type);
 		},
 	};
-	// AR0100 has no AT_EXTENDED_NIGHT in its header: night is forced to day (AREImporter.cpp:1434)
+	// AR0100 has no AT_EXTENDED_NIGHT in its header: night is forced to day (AREImporter.cpp:1425)
 	const day = await composeAreaView({ scheduler: spy, name: "AR0100", night: true });
 	assert.equal(day.night, false);
 	assert.ok(!asked.includes("AR0100N"), "no night tilemap is even requested");

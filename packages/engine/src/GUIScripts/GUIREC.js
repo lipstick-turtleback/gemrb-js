@@ -98,7 +98,7 @@ const PARTY_STATS = [
 	["KillsTotalCount", 0x10000016, 0x10000014],
 ];
 
-/** GetPCStats (GUIScript.cpp:5721–5772) keeps the first entry on a tie. */
+/** GetPCStats (GUIScript.cpp:5739–5790) keeps the first entry on a tie. */
 function favouriteResource(entries) {
 	let favourite = entries[0];
 	for (const entry of entries) {
@@ -154,7 +154,7 @@ function openInformationWindow(actor, services) {
 	set(0x10000006, setCurrentDateTokens(services, stats)); // GUIREC.py:700 SetCurrentDateTokens(stat)
 	const spell = favouriteResource(stats.FavouriteSpells);
 	const weapon = favouriteResource(stats.FavouriteWeapons);
-	// GemRB_GetPCStats (GUIScript.cpp:5751–5766) frees what it reads for each favourite.
+	// GemRB_GetPCStats (GUIScript.cpp:5769–5784) frees what it reads for each favourite.
 	const favSpell = spell ? gameData.getSpell(spell, true) : null;
 	set(0x10000007, favSpell ? text(favSpell.SpellName) : "");
 	if (favSpell) gameData.freeSpell(favSpell, spell, false);
@@ -333,7 +333,7 @@ export function updateRecordsWindow(window, svc) {
 	// GUIREC.py:114–115 — `GemRB.GetPlayerName (pc, 0)` is the **short** name (REC-1, r2148).
 	window.getControl(0x1000000e)?.setText(getPlayerName(pc, 0));
 
-	// Portrait (GUIREC.py:112–121). GemRB_Button_SetPicture (GUIScript.cpp:3371–3401)
+	// Portrait (GUIREC.py:112–121). GemRB_Button_SetPicture (GUIScript.cpp:3372–3402)
 	// falls back to the default sprite when the portrait is missing, so the slot
 	// always shows NOPORTMD/NOPORTLG — the control's own image stays hidden by
 	// NO_IMAGE either way.
@@ -372,7 +372,7 @@ export function updateRecordsWindow(window, svc) {
 		const label = window.getControl(id);
 		if (!label) return;
 		label.setText(String(text));
-		// `Label.SetColor (cstr)` is `GemRB_Control_SetColor` (GUIScript.cpp:1236–1247): a
+		// `Label.SetColor (cstr)` is `GemRB_Control_SetColor` (GUIScript.cpp:1234–1245): a
 		// LABEL takes the colour pair **and** `Label::UseColor`, a TEXTAREA takes
 		// `SetColor(color, type)`, a BUTTON `SetTextColor`. `Label::DrawSelf` only applies a
 		// pair when UseColor is set (Label.cpp:28–32), so the old `setColors`-only port wrote
@@ -566,7 +566,7 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 		svc.SetToken?.("LEVEL", String(oldLevel));
 		// the XP table holds classes only; the first class' XP is its level minimum (:370–374)
 		const xpEntry = tables?.NextLevel?.queryField(oldClass, String(oldLevel)) ?? "0";
-		const { ok, val } = validSignedNumber(xpEntry, 54); // GetValue's automatic type, GUIScript.cpp:660–671
+		const { ok, val } = validSignedNumber(xpEntry, 54); // GetValue's automatic type, GUIScript.cpp:658–669
 		svc.SetToken?.("EXPERIENCE", ok ? String(val) : xpEntry);
 		stats.push([classText(newLevel <= oldLevel ? 19719 : 19720), 1, "d"]); // inactive / active
 		stats.push("\n");
@@ -631,7 +631,7 @@ function getProficiencies(pc, cdet, svc) {
 		stats.push([textRef(svc, 61932), tohit.Base, "0"]);
 		if (pc.isDualWielding?.()) {
 			stats.push([textRef(svc, 56911), tohit.Total, "0"]); // main hand
-			// GemRB.GetCombatDetails(pc, hand) (GUIScript.cpp:12089–12179).
+			// GemRB.GetCombatDetails(pc, hand) (GUIScript.cpp:12109–12199).
 			const off = svc.GetCombatDetails?.(pc, 1)?.ToHitStats ?? { Total: tohit.Total };
 			stats.push([textRef(svc, 56910), off.Total, "0"]); // off-hand
 		} else {
@@ -647,7 +647,7 @@ function getProficiencies(pc, cdet, svc) {
 	return typeSetStats(stats, pc, svc);
 }
 
-// GUIScript.cpp:6132–6136 — read signed lore, AC modifiers and resistances.
+// GUIScript.cpp:6150–6154 — read signed lore, AC modifiers and resistances.
 function getLore(pc, svc) {
 	return typeSetStats([[LORE, Math.max(getPlayerStat(pc, IE.IE_LORE), 0), "0"]], pc, svc); // GUIREC.py:447–453
 }
@@ -720,7 +720,7 @@ function getSkills(pc, svc, tables) {
 
 /** GetActiveAIscript (GUIREC.py:506–514): the script the character runs. */
 function getActiveAIscript(pc, svc) {
-	const stats = [[2078, pc.getScript?.(SCR.CLASS) || null, ""]]; // GUIScript.cpp:6203–6215
+	const stats = [[2078, pc.getScript?.(SCR.CLASS) || null, ""]]; // GUIScript.cpp:6221–6233
 	stats.push("\n");
 	return typeSetStats(stats, pc, svc);
 }
@@ -744,7 +744,7 @@ function getWeaponProficiencies(pc, svc) {
 	const offset = usesBG2GUI(svc) ? 8 : 0;
 	for (let i = offset; i < table.getRowCount(); i++) {
 		const text = table.queryFieldSigned(i, isIWD1(svc) ? 3 : 1); // GUIREC.py:546–551
-		// GemRB.GetValue -> valid_signednumber -> strtol **base 0** (GUIScript.cpp:655–671,
+		// GemRB.GetValue -> valid_signednumber -> strtol **base 0** (GUIScript.cpp:653–669,
 		// globals.h:187–192): a hex cell is a stat, not the number 0 (LUREC-2, r2103).
 		let stat = strtosigned(table.queryField(i, 0), 32, 0).val || 0;
 		if (isBG1(svc)) stat += IE.IE_PROFICIENCYBASTARDSWORD;
@@ -870,7 +870,7 @@ function getWeaponStyleBonuses(pc, cdet, svc) {
  * post-level-up preview (LevelUpInfoPress :449–451). */
 export function getStatOverview(pc, levelDiff = [0, 0, 0], svc) {
 	const tables = getCommonTables();
-	const cdet = svc.GetCombatDetails?.(pc, 0) ?? null; // GemRB.GetCombatDetails (GUIScript.cpp:12089)
+	const cdet = svc.GetCombatDetails?.(pc, 0) ?? null; // GemRB.GetCombatDetails (GUIScript.cpp:12109)
 	let text = getClassTitles(pc, levelDiff, svc, tables);
 	text += getEffectIcons(pc, levelDiff, svc);
 	if (cdet && Object.keys(cdet).length) text += getProficiencies(pc, cdet, svc);

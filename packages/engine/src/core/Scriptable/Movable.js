@@ -82,7 +82,7 @@ const MAX_BUMP_BACK_TRIES = 16; // Actor.h:81
 const MAX_RAND_WALK = 10; // Actor.h:82
 const f = Math.fround;
 
-/** TileDistanceToSegment (Movable.cpp:174–187). */
+/** TileDistanceToSegment (Movable.cpp:174–190). */
 function tileDistanceToSegment(p, a, b) {
 	const ax = f(a.x / W);
 	const ay = f(a.y / H);
@@ -300,10 +300,10 @@ export class Movable extends Selectable {
 		return this.Destination;
 	}
 
-	/** WalkTo (Movable.cpp:783–847) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
+	/** WalkTo (Movable.cpp:768–832) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
 	walkTo(destination, minDistance = 0, repath = false) {
 		if (this.movementState === MovementState.FindPathScheduled) {
-			// Movable.cpp:796–798 — a request in flight is never reissued on top of
+			// Movable.cpp:781–783 — a request in flight is never reissued on top of
 			logDebugPathfinder(
 				"Movable::WalkTo",
 				"{}: skipped, request {} still in flight (dest={})",
@@ -323,7 +323,7 @@ export class Movable extends Selectable {
 		if (this.movementState === MovementState.PathSearchFailed) {
 			this.setMovementState(MovementState.NoMovement);
 			if (dest.equals(this.lastFailedDestination)) {
-				// Movable.cpp:816–819
+				// Movable.cpp:801–804
 				logDebugPathfinder(
 					"Movable::WalkTo",
 					"{}: reporting earlier search failure for dest={}, filing nothing",
@@ -336,7 +336,7 @@ export class Movable extends Selectable {
 		}
 		this.prevTicks = this.Ticks;
 		this.Destination = dest;
-		// Movable.cpp:824–846 — two separate refusals, each with its own trace. The old
+		// Movable.cpp:809–831 — two separate refusals, each with its own trace. The old
 		// `pathAbandoned || SMPos == Des` merge could not say which one fired (r2228).
 		if (this.pathAbandoned) {
 			logDebugPathfinder(
@@ -372,7 +372,7 @@ export class Movable extends Selectable {
 		this.scheduleFindPath(type, this.Pos, dest, minDistance);
 	}
 
-	/** AddWayPoint (Movable.cpp:617–642). */
+	/** AddWayPoint (Movable.cpp:602–627). */
 	addWayPoint(destination) {
 		if (!this.path.length) {
 			if (this.movementState === MovementState.PathSearchFailed)
@@ -384,7 +384,7 @@ export class Movable extends Selectable {
 		this.scheduleFindPath(FindPathRequestType.AddWaypoint, this.path.at(-1).point, destination, 0);
 	}
 
-	/** RunAwayFrom (Movable.cpp:849–853). */
+	/** RunAwayFrom (Movable.cpp:834–838). */
 	runAwayFrom(threat, length, noBackAway = false) {
 		this.clearPath(true);
 		this.getCurrentArea()?.runAway(this, threat, length, !noBackAway);
@@ -395,10 +395,10 @@ export class Movable extends Selectable {
 		return FindPathRequestPriority.Normal;
 	}
 
-	/** ScheduleFindPath (Movable.cpp:644–697) — cancel-then-file: request data is
+	/** ScheduleFindPath (Movable.cpp:629–682) — cancel-then-file: request data is
 	 * read on the main thread; WalkTo adds PF_ACTORS_ARE_BLOCKING + the CAN_BUMP
 	 * repath privilege; state becomes FindPathScheduled. Map.runAway migrated to
-	 * the upstream call shape (Map.cpp:2693) — the legacy fifth-slot flags shim is gone.
+	 * the upstream call shape (Map.cpp:2686) — the legacy fifth-slot flags shim is gone.
 	 * — verified, unit-tested (movable-verify.test.js). */
 	scheduleFindPath(
 		requestType,
@@ -433,7 +433,7 @@ export class Movable extends Selectable {
 		this.setMovementState(MovementState.FindPathScheduled);
 		if (map) {
 			this.pathRequestId = map.getPathFinderScheduler().requestPath(request);
-			// Movable.cpp:693–697 — filed: the id, the resolved flags and the privilege
+			// Movable.cpp:678–682 — filed: the id, the resolved flags and the privilege
 			logDebugPathfinder(
 				"Movable::ScheduleFindPath",
 				"{}: filed request ID={} type={} from {} to {} minDist={} flags={} canRepathIgnoringActors={}",
@@ -457,7 +457,7 @@ export class Movable extends Selectable {
 		this.pathRequestMap = null;
 	}
 
-	/** TrimStaleLeadingSteps (Movable.cpp:585–615). */
+	/** TrimStaleLeadingSteps (Movable.cpp:570–600). */
 	#trimStaleLeadingSteps(path, source) {
 		if (this.Pos.equals(source)) return path;
 		let dropped = 0;
@@ -471,7 +471,7 @@ export class Movable extends Selectable {
 			dropped++;
 		}
 		if (!dropped) return path;
-		// Movable.cpp:608–611
+		// Movable.cpp:593–596
 		logDebugPathfinder(
 			"Movable::OnPathCalculated",
 			"{}: dropping {} stale leading node(s) behind me (first was {}, now {}), I'm at {}, requested source={}",
@@ -487,9 +487,9 @@ export class Movable extends Selectable {
 		return remaining;
 	}
 
-	/** OnPathCalculated (Movable.cpp:699–779) — verified, unit-tested (r1595-movable-movement-cluster.test.js, r1606-movable-stale-trim.test.js). */
+	/** OnPathCalculated (Movable.cpp:684–764) — verified, unit-tested (r1595-movable-movement-cluster.test.js, r1606-movable-stale-trim.test.js). */
 	onPathCalculated(next, request) {
-		// Movable.cpp:701–706 — logged before the entry is dropped, so it can name the id
+		// Movable.cpp:686–691 — logged before the entry is dropped, so it can name the id
 		logDebugPathfinder(
 			"Movable::OnPathCalculated",
 			"{}: request ID={} type={} came back with {} nodes (first={}, last={}), I'm at {}, requested source={} dest={}",
@@ -503,7 +503,7 @@ export class Movable extends Selectable {
 			pstr(request.source),
 			pstr(request.destination),
 		);
-		// Movable.cpp:707 — the scheduler entry is dropped once consumed
+		// Movable.cpp:692 — the scheduler entry is dropped once consumed
 		this.pathRequestMap?.getPathFinderScheduler?.()?.removeFoundPath?.(this.pathRequestId);
 		this.pathRequestId = NULL_PATH_REQUEST_ID;
 		this.pathRequestMap = null;
@@ -557,7 +557,7 @@ export class Movable extends Selectable {
 		this.setMovementState(MovementState.Moving);
 	}
 
-	/** RandomWalk (Movable.cpp:855–928) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
+	/** RandomWalk (Movable.cpp:840–913) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
 	randomWalk(canStop, run, runtime) {
 		const area = this.getCurrentArea();
 		// rule-12 hardening: upstream dereferences the area unconditionally (UB);
@@ -620,7 +620,7 @@ export class Movable extends Selectable {
 		Movable.prototype.walkTo.call(this, this.HomeLocation);
 	}
 
-	/** DoStep (Movable.cpp:319–546) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
+	/** DoStep (Movable.cpp:324–531) — verified, unit-tested (r1595-movable-movement-cluster.test.js). */
 	doStep(walkScale, tick, game) {
 		if (!this.hasMovementInProgress()) {
 			if (this.bumped) this.bumpBack(game);
@@ -636,9 +636,9 @@ export class Movable extends Selectable {
 		if (time <= this.timeStartStep || !area) return;
 		if (this.movementState === MovementState.FindPathScheduled) {
 			const scheduler = area.getPathFinderScheduler();
-			// Movable.cpp:341–355 — IsPathCalculated first, then take both halves
+			// Movable.cpp:346–360 — IsPathCalculated first, then take both halves
 			if (scheduler.isPathCalculated(this.pathRequestId)) {
-				// Movable.cpp:342–344
+				// Movable.cpp:347–349
 				logDebugPathfinder(
 					"Movable::DoStep",
 					"{}: request ID={} completed, taking calculated path from the scheduler",
@@ -649,7 +649,7 @@ export class Movable extends Selectable {
 				const pathRequest = scheduler.takeCompletedRequest(this.pathRequestId);
 				this.onPathCalculated(newPath, pathRequest);
 			} else if (!scheduler.isRequestLive(this.pathRequestId)) {
-				// Movable.cpp:348–350
+				// Movable.cpp:353–355
 				logDebugPathfinder(
 					"Movable::DoStep",
 					"{}: request ID={} vanished from the scheduler without a result",
@@ -662,7 +662,7 @@ export class Movable extends Selectable {
 			}
 		}
 		if (!this.path.length) return;
-		// Movable.cpp:369–374 — skip nodes we already stand on (common with async paths)
+		// Movable.cpp:374–379 — skip nodes we already stand on (common with async paths)
 		while (this.Pos.equals(this.path[this.currentStep].point)) {
 			logDebugPathfinder(
 				"Movable::DoStep",
@@ -688,7 +688,7 @@ export class Movable extends Selectable {
 		this.stepFractionX = f(exactX - x);
 		this.stepFractionY = f(exactY - y);
 		if (!dx && !dy) {
-			// Movable.cpp:404–408 — the ZERO-DELTA trace, before the abandon. Upstream
+			// Movable.cpp:409–413 — the ZERO-DELTA trace, before the abandon. Upstream
 			// names the step target `nmptStep`; here it is the loop's `step`. The three
 			// `{:.3f}` specs upstream uses are dropped: the port's placeholder has no
 			// spec support (Format.js), and raw floats are what it prints.
@@ -710,16 +710,16 @@ export class Movable extends Selectable {
 				this.requestedGoalDistance,
 			);
 			this.clearPath(true);
-			Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm exactly at the goal"); // Movable.cpp:410
+			Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm exactly at the goal"); // Movable.cpp:415
 			this.pathAbandoned = true;
 			return;
 		}
-		// Movable.cpp:414–419: "trying to move should break the current modal action if a special
+		// Movable.cpp:419–424: "trying to move should break the current modal action if a special
 		// effect is in place" — Scriptable::As<Actor>(this) then SetModal(Modal::None).
 		if (this.fxqueue?.hasEffect?.({ name: "ModalStateCheck", opcode: -1 }))
 			if (typeof this.setModal === "function") this.setModal(0 /* Modal::None */);
 
-		// Movable.cpp:421–439 — keep the final-leg clamp in scope for the trace.
+		// REF096-1: the port still scans ahead. Movable.cpp:427–431 now checks nextPos alone.
 		let collisionLookaheadRadius = (Math.max(3, this.circleSize) - 1) * 3;
 		if (this.currentStep + 1 >= this.path.length) {
 			const stepLength = f(Math.hypot(dx, dy));
@@ -743,7 +743,7 @@ export class Movable extends Selectable {
 
 		const blocks = this.blocksSearchMap();
 		if (blocks && blocker?.blocksSearchMap()) {
-			// Movable.cpp:447–479 — distance to the destination and personal distance
+			// Movable.cpp:432–464 — distance to the destination and personal distance
 			// to the step are separate checks. Path.Size() counts already-reached nodes.
 			const distToDest = distance(this.Destination, this);
 			const withinRequestedRange =
@@ -794,7 +794,7 @@ export class Movable extends Selectable {
 				}
 				this.clearPath(true);
 				this.NewOrientation = this.Orientation;
-				Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm close to the goal"); // Movable.cpp:478
+				Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm close to the goal"); // Movable.cpp:463
 				this.pathAbandoned = true;
 				return;
 			}
@@ -802,7 +802,7 @@ export class Movable extends Selectable {
 				this.validTarget(GA.CAN_BUMP, null, game) &&
 				blocker.validTarget(GA.ONLY_BUMPABLE, null, game)
 			) {
-				// Movable.cpp:483–485
+				// Movable.cpp:468–470
 				logDebugPathfinder(
 					"Movable::DoStep",
 					"{}: bumping {} away from {} (I'm at {}, step {}/{})",
@@ -816,7 +816,7 @@ export class Movable extends Selectable {
 				blocker.bumpAway(this, dx, dy);
 			} else {
 				this.backoff();
-				// Movable.cpp:489–496 — read the rolled wait and both capabilities after backoff.
+				// Movable.cpp:474–481 — read the rolled wait and both capabilities after backoff.
 				if (trace) {
 					logDebugPathfinder(
 						"Movable::DoStep",
@@ -850,7 +850,7 @@ export class Movable extends Selectable {
 			wall(x, y + 1) &&
 			wall(x + 1, y + 1)
 		) {
-			// Movable.cpp:510–519 — the radius probe only supplies the debug trace.
+			// Movable.cpp:495–504 — the radius probe only supplies the debug trace.
 			if (inDebugMode(DebugMode.PATHFINDER)) {
 				const wallProbe = new Point(x, y);
 				logDebugPathfinder(
@@ -875,7 +875,7 @@ export class Movable extends Selectable {
 					this.CurrentAction?.actionID ?? -1,
 				);
 			}
-			Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm in front of a wall"); // Movable.cpp:520
+			Log(LogLevel.DEBUG, "PathFinder", "Abandoning because I'm in front of a wall"); // Movable.cpp:505
 			this.clearPath(true);
 			this.releaseCurrentAction(); // otherwise MoveToPoint and others that keep retrying will loop
 			this.NewOrientation = this.Orientation;
@@ -885,7 +885,7 @@ export class Movable extends Selectable {
 		this.setStanceDirect(this.InternalFlags & IF.RUNNING ? IE_ANI.RUN : IE_ANI.WALK);
 		this.setPos(new Point(x, y));
 		this.oldPos = this.Pos;
-		// Movable.cpp:535 — `if (actor && blocksSearch)`: only real actors paint the map
+		// Movable.cpp:520 — `if (actor && blocksSearch)`: only real actors paint the map
 		if (blocks && this.Type === ScriptableType.ST_ACTOR)
 			area.tileProps?.paintSearchMap(
 				this.SMPos,
@@ -897,7 +897,7 @@ export class Movable extends Selectable {
 		if (this.Pos.equals(step.point)) this.#advancePastReachedStep();
 	}
 
-	/** AdvancePastReachedStep (Movable.cpp:548–574). */
+	/** AdvancePastReachedStep (Movable.cpp:533–559). */
 	#advancePastReachedStep() {
 		this.stepFractionX = this.stepFractionY = 0;
 		this.path[this.currentStep++].waypoint = false;
@@ -911,13 +911,13 @@ export class Movable extends Selectable {
 		return false;
 	}
 
-	/** HandleAnkhegStance (Movable.cpp:979–992). Animation type arrives from the avatar data. */
+	/** HandleAnkhegStance (Movable.cpp:964–977). Animation type arrives from the avatar data. */
 	handleAnkhegStance(emerge) {
 		const stance = emerge ? IE_ANI.EMERGE : IE_ANI.HIDE;
 		if (
 			this.path.length &&
 			this.StanceID !== stance &&
-			// actor->GetAnims()->GetAnimType() == IE_ANI_TWO_PIECE (:987); was an unset service
+			// actor->GetAnims()->GetAnimType() == IE_ANI_TWO_PIECE (:972); was an unset service
 			this.getAnims?.()?.getAnimType?.() === 17
 		) {
 			this.setStance(stance);
@@ -925,16 +925,16 @@ export class Movable extends Selectable {
 		}
 	}
 
-	/** BumpAway (Movable.cpp:246–268), FindBumpSpot (Movable.cpp:203–244), IsOutOfTheWayOf (Movable.cpp:188–200) — verified, unit-tested (r1612-movable-bumpaway.test.js). */
+	/** BumpAway (Movable.cpp:251–273), FindBumpSpot (Movable.cpp:206–249), IsOutOfTheWayOf (Movable.cpp:191–203) — verified, unit-tested (r1612-movable-bumpaway.test.js). */
 	bumpAway(bumper, dx, dy) {
 		const area = this.getCurrentArea();
 		area.clearSearchMapFor(this);
 		if (!this.bumped) this.oldPos = this.Pos;
 		this.bumped = true;
 		this.bumpBackTries = 0;
-		const beforeBump = this.Pos; // Movable.cpp:254 — logged as the "from" half
+		const beforeBump = this.Pos; // Movable.cpp:259 — logged as the "from" half
 		let next = this.#findBumpSpot(area, bumper, dx, dy);
-		const foundSpotAside = Boolean(next); // Movable.cpp:256
+		const foundSpotAside = Boolean(next); // Movable.cpp:261
 		if (!next) {
 			const tile = new SearchmapPoint(this.Pos);
 			area.adjustPosition(tile, new Size(1, 1));
@@ -942,7 +942,7 @@ export class Movable extends Selectable {
 		}
 		this.setPos(next);
 		if (this.blocksSearchMap()) area.blockSearchMapFor(this);
-		// Movable.cpp:264–267
+		// Movable.cpp:269–272
 		logDebugPathfinder(
 			"Movable::BumpAway",
 			"{}: bumped away {} -> {} by {} ({}) (oldPos={}, landed on flags={})",
@@ -956,7 +956,7 @@ export class Movable extends Selectable {
 		);
 	}
 
-	/** FindBumpSpot (Movable.cpp:203–244). */
+	/** FindBumpSpot (Movable.cpp:206–249). */
 	#findBumpSpot(area, bumper, dx, dy) {
 		const tileX = f(dx / W);
 		const tileY = f(dy / H);
@@ -992,7 +992,7 @@ export class Movable extends Selectable {
 		return best;
 	}
 
-	/** IsOutOfTheWayOf (Movable.cpp:188–199). */
+	/** IsOutOfTheWayOf (Movable.cpp:191–202). */
 	#isOutOfTheWayOf(bumper, point) {
 		const clearance = Math.max(1, this.circleSize - 1);
 		let from = bumper.Pos;
@@ -1004,10 +1004,10 @@ export class Movable extends Selectable {
 		return tileDistanceToSegment(point, bumper.Destination, bumper.Destination) > clearance;
 	}
 
-	/** BumpBack (Movable.cpp:270–309) — the blocked-spot retreat: un-bump when the
+	/** BumpBack (Movable.cpp:275–314) — the blocked-spot retreat: un-bump when the
 	 * old position is passable again (or blocked only by this same actor), else
 	 * re-block and give up after MAX_BUMP_BACK_TRIES near the destination. The
-	 * non-actor/no-area guards are rule-12 additions (upstream :271 is silent).
+	 * non-actor/no-area guards are rule-12 additions (upstream :276 is silent).
 	 * — verified, unit-tested (movable-verify.test.js). */
 	bumpBack(game = this.services.game) {
 		if (this.Type !== ScriptableType.ST_ACTOR) {
@@ -1043,7 +1043,7 @@ export class Movable extends Selectable {
 			this.bumped = false;
 			this.bumpBackTries = 0;
 			if (squaredDistance(this.Pos, this.Destination) < limit) {
-				// Movable.cpp:300–305 — report abandoning the path only when we clear it.
+				// Movable.cpp:305–310 — report abandoning the path only when we clear it.
 				logDebugPathfinder(
 					"Movable::BumpBack",
 					"{}: BUMP-BACK ABANDON after {} tries at {} (dest={} dist={} < cutoff={}), original spot still blocked (flags={})",
@@ -1060,7 +1060,7 @@ export class Movable extends Selectable {
 		}
 	}
 
-	/** MoveTo (Movable.cpp:932–941). */
+	/** MoveTo (Movable.cpp:917–926). */
 	moveTo(point) {
 		const area = this.getCurrentArea();
 		// rule-12 hardening: upstream dereferences the area unconditionally (audit F2)
@@ -1078,15 +1078,15 @@ export class Movable extends Selectable {
 		if (this.blocksSearchMap()) area?.blockSearchMapFor(this);
 	}
 
-	/** Stop (Movable.cpp:943–947). */
+	/** Stop (Movable.cpp:928–932). */
 	stop(flags = 0) {
 		super.stop(flags);
 		this.clearPath(true);
 	}
 
-	/** ClearPath (Movable.cpp:949–975). */
+	/** ClearPath (Movable.cpp:934–960). */
 	clearPath(resetDestination = true) {
-		// Movable.cpp:951–953 — only a path in progress is worth a trace
+		// Movable.cpp:936–938 — only a path in progress is worth a trace
 		if (this.hasMovementInProgress())
 			logDebugPathfinder(
 				"Movable::ClearPath",

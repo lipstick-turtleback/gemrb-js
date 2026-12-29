@@ -3,7 +3,7 @@
 // never reads these masks … it draws a uniform slot even if the weight bytes are present". The
 // weights live at block +174..183 and the flag word at +172 (NearInfinity's RestSpawn); GemRB's
 // reader stops at NightChance (+170) and the loop's slot draw is `RAND(0, CreatureNum - 1)`
-// (Map.cpp:2967, 2989). This file runs the loop on a record whose weight bytes are set.
+// (Map.cpp:2960, 2989). This file runs the loop on a record whose weight bytes are set.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game } from "@gemrb-js/engine/core/Game.js";
@@ -101,7 +101,7 @@ test("the slot draw is uniform over 0..CreatureNum−1 whatever the weight bytes
 				[0, 99],
 				[0, 1],
 			],
-			"one chance roll (Map.cpp:2953) then a uniform slot draw (:2967)",
+			"one chance roll (Map.cpp:2946) then a uniform slot draw (:2967)",
 		);
 		assert.equal(left, 8);
 		assert.deepEqual(placements, ["SPAWN1"], "slot 0 is SPAWN1; no weighted pick");

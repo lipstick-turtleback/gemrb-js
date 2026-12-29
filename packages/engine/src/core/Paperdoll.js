@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
-// Upstream: core/CharAnimations.cpp:2930-2986 + core/Interface.h:643-662,400
+// Upstream: core/CharAnimations.cpp:3065-3095 + core/Interface.h:645-669,402
 // Purpose: Paperdoll body-palette assembly + BMP row-palette loader (palettes16).
 // Readiness: 100% (ported)
 // Priority: wave 1
@@ -18,13 +18,13 @@ import { setupPaperdollColours } from "./CharAnimations.js";
 // Paperdoll body-palette assembly for creatures whose avatars.2da PALETTE
 // column is "0" (BG2 creatures — e.g. Shadow Thief CHMB1, duergar CDMB1),
 // plus the BMP row-palette loader ("palettes16") it consumes.
-// Ported from GemRB core/CharAnimations.cpp:2930–2986 (SetupPaperdollColours)
-// and core/Interface.h:643–662 (LoadPalette<SIZE>) + Interface.h:400
+// Ported from GemRB core/CharAnimations.cpp:3065–3095 (SetupPaperdollColours)
+// and core/Interface.h:645–669 (LoadPalette<SIZE>) + Interface.h:402
 // (GetPalette16). Behavior law: packages/engine-docs/mechanics/presentation/avatar-selection.md.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /**
- * One palette per BMP row — GemRB `LoadPalette<SIZE>` (Interface.h:643–662):
+ * One palette per BMP row — GemRB `LoadPalette<SIZE>` (Interface.h:645–669):
  * `palettes.resize(image height)`, clip `(0, 0, SIZE, height)`,
  * `palettes[y][x] = ReadRGBA()`. BG2's `MPALETTE.BMP` (game ini
  * `[resources] Palette16 = MPALETTE`, unhardcoded/bg2ee/gemrb.ini:56) is
@@ -48,7 +48,7 @@ export function palettesFromImageRows(image, size = 16) {
 }
 
 /**
- * Interface.h:400 `GetPalette16`: out-of-range index falls back to [0].
+ * Interface.h:402 `GetPalette16`: out-of-range index falls back to [0].
  * (C++ derefs an empty vector there; we hand back null and let the caller
  * keep the embedded palette — documented deviation.)
  * @param {Palette[]} palettes16
@@ -62,7 +62,7 @@ function paletteAt(palettes16, index) {
 
 /**
  * Assemble the 256-entry paperdoll palette for one body part.
- * CharAnimations.cpp:2930–2986: seven color slots (METAL, MINOR, MAJOR,
+ * CharAnimations.cpp:3065–3095: seven color slots (METAL, MINOR, MAJOR,
  * SKIN, LEATHER, ARMOR, HAIR — docs/en/Engine/Charcolors.txt) each take
  * `colors[idx] >> 8*type` (0 for the body) as a palettes16 index and copy
  * the first 12 entries to `0x04 + idx*12`, then the hard-coded gradient

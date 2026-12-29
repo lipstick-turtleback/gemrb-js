@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins the limbs attack-resolution.md left open in round 1: reach and the
-// walk-or-swing decision (GSUtils.cpp:1512–1604, Actor.cpp:7670–7673) and the
-// THAC0 assembly in GetCombatDetails (Actor.cpp:6985–7060). The Die limbs live
+// walk-or-swing decision (GSUtils.cpp:1542–1634, Actor.cpp:7710–7713) and the
+// THAC0 assembly in GetCombatDetails (Actor.cpp:7025–7100). The Die limbs live
 // in attack-resolution.die.test.js. Literal vectors; the same seams boot injects.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -22,7 +22,7 @@ function combatant({ at = pos(0, 0), circle = 1, visual = 30, range = 4 } = {}) 
 	actor.Type = ScriptableType.ST_ACTOR;
 	actor.Modified = new Array(256).fill(0);
 	actor.BaseStats = new Array(256).fill(0);
-	// ACTIVE|VISIBLE: AttackCore's dead/removed gate (GSUtils.cpp:1545) reads it.
+	// ACTIVE|VISIBLE: AttackCore's dead/removed gate (GSUtils.cpp:1575) reads it.
 	actor.InternalFlags = IF.ACTIVE | IF.VISIBLE;
 	actor.Pos = at;
 	actor.SMPos = at;
@@ -35,7 +35,7 @@ function combatant({ at = pos(0, 0), circle = 1, visual = 30, range = 4 } = {}) 
 	actor.CurrentActionTicks = 0;
 	actor.objects = { LastTargetPersistent: 0, LastTarget: 0 };
 	actor.Inventory = null;
-	// The visibility gate (GSUtils.cpp:1543) reads svc(); the svc literal spreads
+	// The visibility gate (GSUtils.cpp:1573) reads svc(); the svc literal spreads
 	// services, so the fixture supplies the two keys Actor.svc and Scriptable.svc
 	// dereference (hasFeature, game.gameTime).
 	actor.services = { hasFeature: () => false, game: { gameTime: 5 } };
@@ -70,9 +70,9 @@ function runtime(msgs = []) {
 
 test("reach is the header range capped by the visual range, and the swing needs the footprints' distance", () => {
 	const a = combatant({ range: 4, visual: 30 });
-	assert.equal(a.getWeaponRange(false), 4); // 4 + 1 is already in wi.range (Inventory.cpp:1515)
+	assert.equal(a.getWeaponRange(false), 4); // 4 + 1 is already in wi.range (Inventory.cpp:1529)
 	const long = combatant({ range: 40, visual: 30 });
-	assert.equal(long.getWeaponRange(false), 30); // Actor.cpp:7672 — the min()
+	assert.equal(long.getWeaponRange(false), 30); // Actor.cpp:7712 — the min()
 	// 100 px apart, both circles 1: 100 - 4 - 4 = 92 personal pixels.
 	const here = combatant({ at: pos(0, 0) });
 	const there = combatant({ at: pos(100, 0) });
@@ -133,7 +133,7 @@ test("in reach, AttackCore faces the target, records it and swings once", () => 
 	assert.equal(msgs.length, 1);
 });
 
-test("a door target gets ten extra feet of reach (GSUtils.cpp:1568–1571)", () => {
+test("a door target gets ten extra feet of reach (GSUtils.cpp:1598–1601)", () => {
 	const map = mapWith();
 	const attacker = combatant({ at: pos(0, 0), range: 4 });
 	attacker.map = map;

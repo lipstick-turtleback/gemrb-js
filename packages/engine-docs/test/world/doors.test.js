@@ -25,7 +25,7 @@ import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 const PASSABLE = PATH_MAP_FLAGS.PASSABLE;
 const CLOSED_PAINT = PASSABLE;
 const OPEN_PAINT = PASSABLE | PATH_MAP_FLAGS.DOOR_OPAQUE | PATH_MAP_FLAGS.DOOR_IMPASSABLE;
-const EF_TARGETMODE = 4096; // Interface.h:166
+const EF_TARGETMODE = 4096; // Interface.h:168
 const tilesOf = (door) => door.overlay.tiles.map((tile) => tile.tileIndex);
 
 /** Self-referential map stand-in: setMap() requires area.getCurrentArea() === area. */
@@ -95,7 +95,7 @@ function makeDoor({
 test("the BCS OpenDoor pass queues no trigger and still auto-unlocks (Door.cpp:244–259)", () => {
 	const door = makeDoor({ flags: DOOR_LOCKED, ticks: 5 });
 	const area = door.getCurrentArea();
-	door.setDoorOpen(true, false, 4242, false); // Actions.cpp:2583–2589
+	door.setDoorOpen(true, false, 4242, false); // Actions.cpp:2586–2592
 	assert.equal(door.triggers.length, 0, "addTrigger = false queues nothing (:245, :260)");
 	assert.equal(door.isLocked(), false, "the auto-unlock is outside the addTrigger guard (:257)");
 	assert.equal(door.Flags & DOOR_OPEN, DOOR_OPEN, "ToggleTiles sets DOOR_OPEN (:267, :123)");
@@ -112,14 +112,14 @@ test("the BCS OpenDoor pass queues no trigger and still auto-unlocks (Door.cpp:2
 
 test("a booted door (Ticks 0) keeps its lock and queues the harmless trigger (Door.cpp:245–259)", () => {
 	const door = makeDoor({ flags: DOOR_LOCKED, ticks: 0 });
-	door.setDoorOpen(true, false, 0); // AREImporter.cpp:423–429 (addTrigger defaults true)
+	door.setDoorOpen(true, false, 0); // AREImporter.cpp:414–420 (addTrigger defaults true)
 	assert.equal(door.isLocked(), true, "Ticks > 0 is required to unlock (:257)");
 	assert.deepEqual(
 		door.triggers.map((t) => [t.triggerID, t.param1]),
 		[[TRIGGER.harmlessopened, 0]],
 		":249 harmlessopened, param1 = the opener's global id",
 	);
-	door.update(); // the map tick: Map.cpp:573–576 → Scriptable::Update
+	door.update(); // the map tick: Map.cpp:551–554 → Scriptable::Update
 	assert.equal(door.Ticks, 1, "Scriptable.cpp:161–185 ticks the door");
 	door.setDoorOpen(false, false, 0);
 	door.setDoorOpen(true, false, 0);
@@ -210,7 +210,7 @@ test("the linked InfoPoint takes INFO_DOOR while closed, via the name lookup (Do
 	const door = makeDoor({ area });
 	door.LinkedInfo = "tran0701";
 	door.updateDoor();
-	assert.equal(info.Flags & INFO_DOOR, INFO_DOOR, "TileMap.cpp:307–315 finds it ignoring case");
+	assert.equal(info.Flags & INFO_DOOR, INFO_DOOR, "TileMap.cpp:311–319 finds it ignoring case");
 	door.Flags = DOOR_OPEN;
 	door.updateDoor();
 	assert.equal(info.Flags & INFO_DOOR, 0, ":96–99 open clears the flag");

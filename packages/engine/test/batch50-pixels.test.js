@@ -81,12 +81,12 @@ const mkIter = (xdir = 1, ydir = 1) =>
 		1,
 	);
 
-test("PixelIterator position init (Pixels.h:329–341)", () => {
+test("PixelIterator position init (Pixels.h:364–376)", () => {
 	assert.deepEqual(mkIter().position(), { x: 0, y: 0 });
 	assert.deepEqual(mkIter(-1, -1).position(), { x: 3, y: 1 });
 });
 
-test("PixelIterator advance + channel read (Pixels.h:352–398)", () => {
+test("PixelIterator advance + channel read (Pixels.h:387–433)", () => {
 	const it = mkIter();
 	assert.equal(it.channel(0xff, 0), 10, "pixel 0");
 	it.advance(1);
@@ -97,7 +97,7 @@ test("PixelIterator advance + channel read (Pixels.h:352–398)", () => {
 	assert.equal(it.channel(0xff, 0), 50);
 });
 
-test("PixelIterator clone copies state (Pixels.h:357–360)", () => {
+test("PixelIterator clone copies state (Pixels.h:392–395)", () => {
 	const it = mkIter();
 	it.advance(2);
 	const c = it.clone();
@@ -180,17 +180,17 @@ test("ShaderAdditive (Pixels.h:161–168)", () => {
 	assert.equal(dst.b, 170);
 });
 
-test("SrcRGBA blender + masked alpha (Pixels.h:194–202)", () => {
+test("SrcRGBA blender + masked alpha (Pixels.h:226–234)", () => {
 	const dst = new Color(0, 0, 0, 0);
 	srcRGBA(new Color(10, 20, 30, 200), dst, 0);
 	assert.equal(dst.r, 10);
 	assert.equal(dst.a, 200);
 	srcRGBA(new Color(10, 20, 30, 200), dst, 128, true);
-	// Pixels.h:198 — assigned to uint8_t, so the masked alpha wraps mod 256
+	// Pixels.h:230 — assigned to uint8_t, so the masked alpha wraps mod 256
 	assert.equal(dst.a, (255 - 128 + 200 * 128) & 0xff);
 });
 
-test("RGBBlendingPipeline tint + greyscale (Pixels.h:215–285)", () => {
+test("RGBBlendingPipeline tint + greyscale (Pixels.h:247–320)", () => {
 	const pipe = new RGBBlendingPipeline(new Color(255, 255, 255, 255), null, SHADER.GREYSCALE);
 	const dst = new Color(0, 0, 0, 255);
 	pipe.blend(new Color(200, 100, 50, 255), dst, 0);

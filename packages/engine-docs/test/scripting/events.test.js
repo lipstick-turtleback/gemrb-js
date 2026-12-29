@@ -3,9 +3,9 @@
 //
 // The page's claim is that a *record* (TriggerEntry), the *readers* that inspect it
 // and *LastTrigger* are three separate things. All of it is engine state, so the
-// real objects are driven directly: Scriptable's trigger list (Scriptable.cpp:629–693),
-// ScriptRuntime's negated evaluation (GameScript.cpp:2067–2093) and Map's two
-// broadcast regions (Map.cpp:1899–1920).
+// real objects are driven directly: Scriptable's trigger list (Scriptable.cpp:632–696),
+// ScriptRuntime's negated evaluation (GameScript.cpp:2094–2126) and Map's two
+// broadcast regions (Map.cpp:1881–1902).
 //
 // Not pinned here: which events a retail .bcs actually has pending (the page leaves
 // that open) and SendTrigger's target resolution (covered by event-triggers.test.js).
@@ -69,7 +69,7 @@ test("AddTrigger appends a copy per recipient, keeps duplicates in arrival order
 			[0x20, 10004, 7],
 		],
 	);
-	// LastTrigger follows the delivery, not the read (Scriptable.cpp:642–657).
+	// LastTrigger follows the delivery, not the read (Scriptable.cpp:645–660).
 	assert.equal(s.objects.LastTrigger, 10004);
 	// ClearTriggers empties the list only: the force bit and LastTrigger survive.
 	s.InternalFlags |= 0x4000;
@@ -101,7 +101,7 @@ test("the three readers: MatchTrigger on param1, MatchTriggerWithObject on param
 	s.addTrigger(new TriggerEntry(0x24, 42));
 	s.addTrigger(new TriggerEntry(0x20, 10004, 7));
 	const target = { name: "pc" };
-	// param 0 is a wildcard; a nonzero param must equal param1 (Scriptable.cpp:659–670).
+	// param 0 is a wildcard; a nonzero param must equal param1 (Scriptable.cpp:662–673).
 	assert.equal(s.matchTrigger(0x24, 0), true);
 	assert.equal(s.matchTrigger(0x24, 42), true);
 	assert.equal(s.matchTrigger(0x24, 41), false);
@@ -122,7 +122,7 @@ test("the three readers: MatchTrigger on param1, MatchTriggerWithObject on param
 test("SetLastTrigger refuses an id at the MAX_TRIGGERS bound, logs, and keeps the previous value", () => {
 	const s = door({ scriptRuntime: { isSavedTrigger: () => true } });
 	s.objects.LastTrigger = 7;
-	// GameScript.h:337 — 300. Upstream asserts; the port logs (rule 12) and refuses.
+	// GameScript.h:344 — 300. Upstream asserts; the port logs (rule 12) and refuses.
 	const { lines } = capture(() => s.setLastTrigger(MAX_TRIGGERS, 9));
 	assert.equal(s.objects.LastTrigger, 7);
 	assert.ok(
@@ -136,7 +136,7 @@ test("SetLastTrigger refuses an id at the MAX_TRIGGERS bound, logs, and keeps th
 	s.addTrigger(new TriggerEntry(MAX_TRIGGERS + 2, 5));
 	assert.equal(s.triggers.length, before + 1);
 	assert.equal(s.objects.LastTrigger, 9);
-	// TF_SAVED is 2 in the handler table, independent of the event's own flags (GameScript.h:254).
+	// TF_SAVED is 2 in the handler table, independent of the event's own flags (GameScript.h:258).
 	assert.equal(TF_SAVED, 2);
 });
 
@@ -164,7 +164,7 @@ test("a negated predicate evaluates the handler once and inverts its boolean —
 		[0, 1, 0, 1],
 		[0, 1, 0, 1],
 	]);
-	// An unhandled opcode returns from the early branch (GameScript.cpp:2078–2083) BEFORE the
+	// An unhandled opcode returns from the early branch (GameScript.cpp:2105–2116) BEFORE the
 	// negation at :2087, so TF_NEGATE cannot turn an unlinkable code into a success.
 	assert.equal(runtime.evaluateTrigger({ triggerID: 0x1234, flags: TF_NEGATE }, sender([])), 0);
 });
@@ -196,7 +196,7 @@ test("SendTriggerToAll delivers to actors, then scriptables, then the area — s
 	};
 	s.sendTriggerToAll(new TriggerEntry(0x24, 42), 0);
 	assert.deepEqual(seen, [
-		// GA_NO_DEAD | GA_NO_UNSCHEDULED = 32 | 16384, radius 15 ft (Scriptable.cpp:914–928).
+		// GA_NO_DEAD | GA_NO_UNSCHEDULED = 32 | 16384, radius 15 ft (Scriptable.cpp:917–931).
 		["flags", 32 | 16384, 15, 0, 0],
 		["a1", 0x24, 42],
 		["a2", 0x24, 42],

@@ -19,7 +19,7 @@ test("GameControlDefs constants (GameControlDefs.h:7–44)", () => {
 	assert.equal(TargetMode.Cast, 3);
 });
 
-test("GameControl defaults (GameControl.h:44–100)", () => {
+test("GameControl defaults (GameControl.h:44–101)", () => {
 	const gc = new GameControl();
 	assert.equal(gc.zoomLevel, 16);
 	assert.equal(gc.DialogueFlags, DF.FREEZE_SCRIPTS);
@@ -28,13 +28,13 @@ test("GameControl defaults (GameControl.h:44–100)", () => {
 	assert.equal(gc.screenFlags, 1 << ScreenFlags.CenterOnActor);
 });
 
-test("SetTargetMode (GameControl.cpp:2652–2659) / GetTargetMode (GameControl.h:164)", () => {
+test("SetTargetMode (GameControl.cpp:2685–2692) / GetTargetMode (GameControl.h:166)", () => {
 	const gc = new GameControl();
 	gc.setTargetMode(TargetMode.Attack);
 	assert.equal(gc.getTargetMode(), TargetMode.Attack);
 });
 
-test("SetScreenFlags bit ops (GameControl.cpp:2775–2781)", () => {
+test("SetScreenFlags bit ops (GameControl.cpp:2808–2814)", () => {
 	const gc = new GameControl();
 	assert.equal(gc.setScreenFlags(ScreenFlags.Cutscene, BitOp.OR), true);
 	assert.ok(gc.getScreenFlags() & (1 << ScreenFlags.Cutscene));
@@ -48,7 +48,7 @@ test("SetScreenFlags bit ops (GameControl.cpp:2775–2781)", () => {
 	assert.equal(gc.getScreenFlags() & (1 << ScreenFlags.Cutscene), 0);
 });
 
-test("SetDialogueFlags (GameControl.cpp:2783–2787) / InDialog (GameControl.h:169)", () => {
+test("SetDialogueFlags (GameControl.cpp:2816–2820) / InDialog (GameControl.h:171)", () => {
 	const gc = new GameControl();
 	assert.equal(gc.inDialog(), false);
 	gc.setDialogueFlags(DF.IN_DIALOG, BitOp.OR);
@@ -57,7 +57,7 @@ test("SetDialogueFlags (GameControl.cpp:2783–2787) / InDialog (GameControl.h:1
 	assert.equal(gc.inDialog(), false);
 });
 
-test("SetDisplayText (GameControl.cpp:2882–2886)", () => {
+test("SetDisplayText (GameControl.cpp:2915–2919)", () => {
 	const gc = new GameControl();
 	gc.setDisplayText("Hello", 120);
 	assert.equal(gc.DisplayText, "Hello");
@@ -78,7 +78,7 @@ test("SetTracker / ClearMouseState (GameControl.cpp:94–254)", () => {
 	assert.equal(gc.isFormationRotation, false);
 });
 
-test("GameMousePos / Viewport / ConvertPointFromScreen (GameControl.cpp:1662–1800,2916–2927)", () => {
+test("GameMousePos / Viewport / ConvertPointFromScreen (GameControl.cpp:1690–1833,2949–2960)", () => {
 	const gc = new GameControl(new Region());
 	gc.viewport = new Region(10, 20, 100, 100);
 	gc.screenMousePos = { x: 1, y: 2 };
@@ -91,8 +91,8 @@ test("GameMousePos / Viewport / ConvertPointFromScreen (GameControl.cpp:1662–1
 	assert.deepEqual([gc.gameMousePos().x, gc.gameMousePos().y], [10 + 10, 20 + 14]);
 });
 
-test("ToggleAlwaysRun / SetCutSceneMode (GameControl.cpp:2695–2891)", () => {
-	// GameControl.cpp:2890 — `core->GetDictionary().Set("Always Run", AlwaysRun)`; the
+test("ToggleAlwaysRun / SetCutSceneMode (GameControl.cpp:2728–2924)", () => {
+	// GameControl.cpp:2923 — `core->GetDictionary().Set("Always Run", AlwaysRun)`; the
 	// `setDictionary` host seam it used to call was never supplied by anything (wave 19
 	// W19-S5-04), so the pin now reads the store upstream writes.
 	resetDictionaries();
@@ -112,7 +112,7 @@ test("ToggleAlwaysRun / SetCutSceneMode (GameControl.cpp:2695–2891)", () => {
 
 // ── last actor / overhead / animated ────────────────────────────────────────
 
-test("GetLastActor / GetOverheadOffset (GameControl.cpp:2798–2900)", () => {
+test("GetLastActor / GetOverheadOffset (GameControl.cpp:2831–2933)", () => {
 	const actor = { overHead: { getHeightOffset: () => 42 } };
 	const gc = new GameControl(new Region(), {
 		getCurrentArea: () => ({ getActorByGlobalID: (id) => (id === 7 ? actor : null) }),
@@ -125,7 +125,7 @@ test("GetLastActor / GetOverheadOffset (GameControl.cpp:2798–2900)", () => {
 	assert.equal(gc.getOverheadOffset(), 0);
 });
 
-test("IsAnimated reflects disabled state (GameControl.h:150)", () => {
+test("IsAnimated reflects disabled state (GameControl.h:152)", () => {
 	const gc = new GameControl();
 	assert.equal(gc.isAnimated(), true);
 	// IsDisabled is View::IsDisabled (View.cpp:150–152), i.e. the control's own flag; the
@@ -137,7 +137,7 @@ test("IsAnimated reflects disabled state (GameControl.h:150)", () => {
 
 // ── last actor / hover / display / scale ────────────────────────────────────
 
-test("SetLastActor toggles over state (GameControl.cpp:2808–2826)", () => {
+test("SetLastActor toggles over state (GameControl.cpp:2841–2859)", () => {
 	const over = [];
 	const old = { getGlobalID: () => 1, setOver: (v) => over.push(["old", v]) };
 	const next = { getGlobalID: () => 2, setOver: (v) => over.push(["new", v]) };
@@ -153,7 +153,7 @@ test("SetLastActor toggles over state (GameControl.cpp:2808–2826)", () => {
 	assert.equal(gc.lastActorID, 2);
 });
 
-test("GetHoverObject / IsOverLastActor (GameControl.cpp:2828–2838)", () => {
+test("GetHoverObject / IsOverLastActor (GameControl.cpp:2861–2871)", () => {
 	const gc = new GameControl();
 	gc.overMe = { id: "infopoint" };
 	assert.equal(gc.getHoverObject(), gc.overMe, "no last actor → overMe");
@@ -167,7 +167,7 @@ test("GetHoverObject / IsOverLastActor (GameControl.cpp:2828–2838)", () => {
 	assert.equal(gc2.isOverLastActor({ x: 5, y: 0 }), true, "5 + viewport.x 10 = 15");
 });
 
-test("DisplayText / AlwaysRun / scale (GameControl.cpp:2876–2913)", () => {
+test("DisplayText / AlwaysRun / scale (GameControl.cpp:2909–2946)", () => {
 	// the ctor reads "Always Run" from the shared Interface dictionary (GameControl.cpp:103),
 	// so a sibling test's toggle must not leak in here.
 	resetDictionaries();
@@ -182,7 +182,7 @@ test("DisplayText / AlwaysRun / scale (GameControl.cpp:2876–2913)", () => {
 	gc2.viewport = new Region(0, 0, 100, 50);
 	gc2.setScalePercent(200, false); // clamps to 160
 	assert.equal(gc2.getScalePercent(), 160);
-	// ScaleViewport (GameControl.cpp:2476–2489) from 100%: Region::Scale keeps the centre
+	// ScaleViewport (GameControl.cpp:2509–2522) from 100%: Region::Scale keeps the centre
 	assert.deepEqual(
 		[gc2.viewport.x, gc2.viewport.y, gc2.viewport.w, gc2.viewport.h],
 		[-30, -15, 160, 80],

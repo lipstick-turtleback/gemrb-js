@@ -42,7 +42,7 @@ import {
 	IE_AMBI_NOSAVE,
 } from "../../core/Audio/Ambient.js";
 import { EffectQueue } from "../../core/EffectQueue.js";
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import { hasFeature as coreHasFeature, readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
 import { AreaMap } from "../../core/Map.js";
@@ -60,27 +60,27 @@ import { ARE_V1_0, hasPstMapNotes, serializeAre } from "./AREFormat.js";
  * at their ARE stub position/orientation. tileMap/tileProps may be null until the WED
  * boot step (fog/pathfinding degrade gracefully).
  */
-/** SetupMainAmbients (AREImporter.cpp:458–481). */
+/** SetupMainAmbients (AREImporter.cpp:449–472). */
 function setupMainAmbients(mainAmbients) {
-	let mainAmbient = ""; // :460
-	if (mainAmbients?.ambient1) mainAmbient = mainAmbients.ambient1; // :461–463
-	// "the second ambient is always longer ... nowadays we can just skip the first" (:464–466)
-	if (mainAmbients?.ambient2) mainAmbient = mainAmbients.ambient2; // :467–469
-	if (!mainAmbient) return null; // :470
+	let mainAmbient = ""; // :451
+	if (mainAmbients?.ambient1) mainAmbient = mainAmbients.ambient1; // :452–454
+	// "the second ambient is always longer ... nowadays we can just skip the first" (:455–457)
+	if (mainAmbients?.ambient2) mainAmbient = mainAmbients.ambient2; // :458–460
+	if (!mainAmbient) return null; // :461
 
-	const ambi = new Ambient(); // :472
-	ambi.flags = IE_AMBI_ENABLED | IE_AMBI_LOOPING | IE_AMBI_MAIN | IE_AMBI_NOSAVE; // :473
-	ambi.gain = (mainAmbients.volume ?? 0) & 0xffff; // :474 — static_cast<ieWord>(AmbientVol)
-	ambi.sounds.push(mainAmbient); // :476
-	ambi.name = mainAmbient; // :477
-	ambi.appearance = (1 << 25) - 1; // :478 all 24 hour bits
-	ambi.radius = 50; // :479 REFERENCE_DISTANCE
-	return ambi; // :480
+	const ambi = new Ambient(); // :463
+	ambi.flags = IE_AMBI_ENABLED | IE_AMBI_LOOPING | IE_AMBI_MAIN | IE_AMBI_NOSAVE; // :464
+	ambi.gain = (mainAmbients.volume ?? 0) & 0xffff; // :465 — static_cast<ieWord>(AmbientVol)
+	ambi.sounds.push(mainAmbient); // :467
+	ambi.name = mainAmbient; // :468
+	ambi.appearance = (1 << 25) - 1; // :469 all 24 hour bits
+	ambi.radius = 50; // :470 REFERENCE_DISTANCE
+	return ambi; // :471
 }
 
-/** GetSongs main-ambient schedule (AREImporter.cpp:483–520). The song indices
+/** GetSongs main-ambient schedule (AREImporter.cpp:474–511). The song indices
  * themselves are already on the loaded record (AREFormat.js:729–739). */
-/** GetAmbient (AREImporter.cpp:1225–1262) — one ARE ambient record → Ambient.
+/** GetAmbient (AREImporter.cpp:1216–1253) — one ARE ambient record → Ambient.
  * The record is already ms-normalised in AREFormat.js (interval×1000, sounds trimmed). */
 function toAmbient(a) {
 	const amb = new Ambient();
@@ -120,15 +120,15 @@ function getSongs(songs) {
 }
 
 /**
- * MakeTileProps (AREImporter.cpp:192–269): the area's terrain is ONE packed 32-bit image,
+ * MakeTileProps (AREImporter.cpp:183–260): the area's terrain is ONE packed 32-bit image,
  * not four parallel grids — R = searchmap (PathFinderCosts passability), G = material (the
  * raw SR palette index), B = elevation (HT palette red), A = lighting (LM/LN index), sized
  * from the WED's tile extent (`tm->GetMapSize() / SEARCHMAP_TILE_{WIDTH,HEIGHT}`) and never
  * from the bitmaps, so the cells a cropped SR/HT/LM leaves uncovered keep the channel
- * defaults (:236–247, `TileProps::default*`).
+ * defaults (:227–238, `TileProps::default*`).
  *
  * Port deviation: upstream writes that image through `VideoDriver->CreateSprite` + the
- * sprite iterator's `WriteRGBA` (:222–267). The port has no packed-format sprite writer, so
+ * sprite iterator's `WriteRGBA` (:213–258). The port has no packed-format sprite writer, so
  * the channels are decoded first (`parseSearchmap`, Searchmap.js) and packed here through
  * the upstream buffer API (`OwningTileProps::MakeEmpty`, `TileProps::SetTileProp`,
  * TileProps.cpp:42–67,182–185). The product is the same packed buffer every consumer reads
@@ -200,7 +200,7 @@ export function makeTileProps(channels) {
 }
 
 /**
- * AREImporter.cpp:308–320 — the average party level gates each half of OrigAreaDifficulty:
+ * AREImporter.cpp:299–311 — the average party level gates each half of OrigAreaDifficulty:
  * `tmp = orig & 0xff` (low) and `tmp = orig & 0xff00` (high, compared as-is, upstream's own
  * quirk). `AreaDifficulty` starts at 1 for any V9.1 header and only grows when a threshold is
  * both present and reached.
@@ -217,7 +217,7 @@ function areaDifficulty(orig, game) {
 }
 
 /**
- * PST's note coordinates are in small-map space (AREImporter.cpp:1301–1305, :2378–2380).
+ * PST's note coordinates are in small-map space (AREImporter.cpp:1292–1296, :2369–2371).
  * Port addition (rule 12): upstream dereferences SmallMap unchecked. Without one the scale is 1
  * in both directions, so a note still survives a load and save.
  * @returns {{ map: {w: number, h: number}, small: {w: number, h: number} }}
@@ -236,7 +236,7 @@ function noteScale(map) {
 }
 
 /**
- * The FLAG1 note markers PST has only as two bitmaps (AREImporter.cpp:1283–1290): cycle 0 is the
+ * The FLAG1 note markers PST has only as two bitmaps (AREImporter.cpp:1274–1281): cycle 0 is the
  * built-in note's pin, cycle 1 the player's.
  */
 function makeNoteFlags(gameData) {
@@ -256,19 +256,19 @@ function makeNoteFlags(gameData) {
 	gameData.addFactoryResource(AnimationFactory, "FLAG1", frames, cycles, [0, 1]);
 }
 
-/** GetAutomapNotes (AREImporter.cpp:1262–1348). */
+/** GetAutomapNotes (AREImporter.cpp:1253–1339). */
 function getAutomapNotes(map, notes, hasFeature) {
 	if (!hasPstMapNotes(hasFeature)) {
 		// Port extension: PST:EE (hasPstMapNotes) uses this record, but like classic PST it does
 		// not let the player edit the built-in notes. All 241 of them are colour 0 and FLAG1's two
-		// cycles are the two pins, so classic PST's `readonly ? 0 : 1` (:1314) is read backwards.
+		// cycles are the two pins, so classic PST's `readonly ? 0 : 1` (:1305) is read backwards.
 		const pstee = hasFeature(GFFlags.AUTOMAP_INI);
 		for (const n of notes)
 			map.addMapNote(
 				new Point(n.point.x, n.point.y),
 				n.color,
 				n.strref,
-				pstee && n.color === 0, // BG2 allows editing the built-in notes (:1277–1278)
+				pstee && n.color === 0, // BG2 allows editing the built-in notes (:1268–1269)
 			);
 		return;
 	}
@@ -285,7 +285,7 @@ function getAutomapNotes(map, notes, hasFeature) {
 			Math.trunc((p.x * scale.map.w) / scale.small.w),
 			Math.trunc((p.y * scale.map.h) / scale.small.h),
 		);
-	// "Load user-added notes, skip any autonote.ini duplicates later" (:1292–1316)
+	// "Load user-added notes, skip any autonote.ini duplicates later" (:1283–1307)
 	const encoding = map.services.textEncoding?.() ?? "windows-1252";
 	for (const n of notes)
 		map.addMapNote(
@@ -295,7 +295,7 @@ function getAutomapNotes(map, notes, hasFeature) {
 			n.readonly,
 			n.unknowns,
 		);
-	// "Always load (readonly) notes from autonote.ini" (:1318–1347). Upstream's `while (count)`
+	// "Always load (readonly) notes from autonote.ini" (:1309–1338). Upstream's `while (count)`
 	// counts down; bound: count strictly decreases to 0, and a negative count adds nothing here
 	// where upstream would run away.
 	for (let i = count; i > 0; i--) {
@@ -303,7 +303,7 @@ function getAutomapNotes(map, notes, hasFeature) {
 			x: autonote.getKeyAsInt(scriptName, `xPos${i}`, 0),
 			y: autonote.getKeyAsInt(scriptName, `yPos${i}`, 0),
 		});
-		if (map.mapNoteAtPoint(point, 1)) continue; // already embedded in the area (:1337–1341)
+		if (map.mapNoteAtPoint(point, 1)) continue; // already embedded in the area (:1328–1332)
 		map.addMapNote(point, 0, autonote.getKeyAsInt(scriptName, `text${i}`, 0) >>> 0, true);
 	}
 }
@@ -328,7 +328,7 @@ export function importArea(record, deps = {}) {
 		hasFeature = () => false;
 	}
 	const readSvc = readItemServices({ ...(deps.actorServices ?? {}), gameData, game, hasFeature });
-	// GetSongs (AREImporter.cpp:483–488) reads the song block into the Map's own
+	// GetSongs (AREImporter.cpp:474–479) reads the song block into the Map's own
 	// SongList/dayAmbients/nightAmbients. AREFormat decoded it onto the entities
 	// record; expose it on the area header the Map reads (Map.js:304/:315–322) —
 	// without this every area fell back to a zero SongList, i.e. songlist row 0
@@ -343,53 +343,53 @@ export function importArea(record, deps = {}) {
 		gameData,
 		game,
 		hasFeature,
-		// AREImporter.cpp:301–320 — V9.1 areas resolve `OrigAreaDifficulty` against the
+		// AREImporter.cpp:292–311 — V9.1 areas resolve `OrigAreaDifficulty` against the
 		// average party level into `AreaDifficulty` (1 = level2 block allowed, 2 = the low
 		// byte threshold reached, 4 = the high byte reached). The inverted trigger and
 		// IniSpawn.2da's difficulty switch both read it, and the port never supplied it, so
 		// every V9.1 area behaved like difficulty 0 (nothing gated, nothing selected).
-		// A short header has no such dword: upstream resets AreaDifficulty to 0 (:301) and
+		// A short header has no such dword: upstream resets AreaDifficulty to 0 (:292) and
 		// never touches it again, so ARE V1.0 areas must stay at 0 (wave-13 S2-02).
 		origAreaDiff: header.origAreaDifficulty ?? 0,
 		AreaDifficulty:
 			header.origAreaDifficulty === undefined ? 0 : areaDifficulty(header.origAreaDifficulty, game),
 		AreaType: header.areaType ?? 0,
-		// GetSongs (AREImporter.cpp:483–520) builds the main-ambient list; the ARE
-		// ambient records (GetAmbient :1225–1262) are appended after them (:1598–1601)
+		// GetSongs (AREImporter.cpp:474–511) builds the main-ambient list; the ARE
+		// ambient records (GetAmbient :1216–1253) are appended after them (:1589–1592)
 		ambients: [...getSongs(header.songs), ...(entities?.ambients ?? []).map(toAmbient)],
 	};
 	// boot-injected map seams (UpdateActorState / gameControl / scriptRuntime). Copied by
 	// descriptor, not spread, so live accessors (core->DitherSprites) stay live
 	Object.defineProperties(services, Object.getOwnPropertyDescriptors(deps.mapServices ?? {}));
 	if (!tileMap) {
-		// AREImporter.cpp:396/:1445 — upstream also fails the load (return false); the port
+		// AREImporter.cpp:387/:1445 — upstream also fails the load (return false); the port
 		// tolerates a null host-injected tileMap (tests mount areas without one), so log only.
 		Log(LogLevel.ERROR, "AREImporter", "No tile map available.");
 	}
 	const map = new AreaMap(name, tileMap, services);
-	// AREImporter.cpp:1487 — `map->LastSaveTime = LastSave`, the header dword the parser used
-	// to read and drop. A library area keeps its own stamp (PutHeader :1812 writes it back).
+	// AREImporter.cpp:1478 — `map->LastSaveTime = LastSave`, the header dword the parser used
+	// to read and drop. A library area keeps its own stamp (PutHeader :1803 writes it back).
 	map.LastSaveTime = header.lastSave >>> 0;
 
-	// AREImporter.cpp:1518–1523,1601 — reverb id read after the song block; 0 → invalid
+	// AREImporter.cpp:1509–1514,1592 — reverb id read after the song block; 0 → invalid
 	// (area-type heuristic); then map->SetAmbients(ambients, reverbID)
 	let reverbID = header.songs?.reverbID ?? 0;
 	if (reverbID === 0) reverbID = EFX_PROFILE_REVERB_INVALID;
 	map.setAmbients?.(map.ambients, reverbID);
 
-	// The object order is GemRB's GetMap order (AREImporter.cpp:1529–1636): infoPoints (:1531),
-	// containers (:1536), doors (:1541), spawnpoints (:1546), actors (:1555), animations (:1562),
-	// entrances (:1569), variables (:1586), ambients (:1598), automap notes (:1604), traps (:1609),
-	// tiles (:1616), the explored bitmap (:1621), wallgroups (:1627) and the authored door state
-	// (:1629) last, "so actors can be bumped if needed". Three families are folded into the Map
+	// The object order is GemRB's GetMap order (AREImporter.cpp:1520–1627): infoPoints (:1522),
+	// containers (:1527), doors (:1532), spawnpoints (:1537), actors (:1546), animations (:1553),
+	// entrances (:1560), variables (:1577), ambients (:1589), automap notes (:1595), traps (:1600),
+	// tiles (:1607), the explored bitmap (:1612), wallgroups (:1618) and the authored door state
+	// (:1620) last, "so actors can be bumped if needed". Three families are folded into the Map
 	// constructor instead of a mount call here, because they arrive on the loaded record:
 	// spawnpoints (Map.js:390), the explored bitmap (Map.js:403–408) and the ambients
 	// (`services.ambients`, set at :262 above); wallgroups come from the WED through
-	// Map.setWallGeometry (Map.js:2035). Tiles stay where upstream mounts them (:1616, after the
+	// Map.setWallGeometry (Map.js:2035). Tiles stay where upstream mounts them (:1607, after the
 	// traps), not first: the order is the law even where the lists are disjoint.
-	// AREImporter.cpp:1499–1505 — an IWD2 area with an empty Script field gets its own resource
+	// AREImporter.cpp:1490–1496 — an IWD2 area with an empty Script field gets its own resource
 	// name as the script name ("this works only in the iwd branch of the games"), unless the area
-	// is being loaded as a library. Then the script runs from the last slot (:1507–1512).
+	// is being loaded as a library. Then the script runs from the last slot (:1498–1503).
 	// The "NONE" test is a port addition: GemRB would build a GameScript for the literal resref,
 	// which neither loads nor runs; the port keeps the empty-script outcome instead of logging a
 	// failed resource open for every such area (rule 12 would otherwise fire once per area).
@@ -400,16 +400,16 @@ export function importArea(record, deps = {}) {
 		map.setScript(areaScript, 7 /* MAX_SCRIPTS - 1 */);
 	}
 
-	// AREImporter.cpp:615–699: regions are live scriptables, not just host
+	// AREImporter.cpp:606–690: regions are live scriptables, not just host
 	// polygons. Mount before doors so Door::UpdateDoor can link its region.
 	for (const e of entities.infoPoints ?? []) tileMap?.addInfoPoint(e, map);
 
-	// AREImporter.cpp:703–800: containers are scriptables with their own
+	// AREImporter.cpp:694–791: containers are scriptables with their own
 	// inventory. The host projects this same inventory for its temporary loot UI.
 	for (const e of entities.containers ?? []) {
-		// GetContainer (AREImporter.cpp:703–800): the outline polygon, when it has vertices.
+		// GetContainer (AREImporter.cpp:694–791): the outline polygon, when it has vertices.
 		// DEVIATION (wave-14 S3-05): upstream builds a Gem_Polygon for any non-zero count
-		// (AREImporter.cpp:766–777), but Gem_Polygon asserts >= 3 vertices, a valid bbox and
+		// (AREImporter.cpp:757–768), but Gem_Polygon asserts >= 3 vertices, a valid bbox and
 		// `BBox.h >= 1` (Polygon.cpp:14–25), i.e. a malformed outline aborts upstream. The port
 		// keeps the container and drops only the unusable outline, matching the WED reader's
 		// r1741 shape; recorded in decisions.md.
@@ -421,7 +421,7 @@ export function importArea(record, deps = {}) {
 					)
 				: null;
 		const c = map.addContainer(e.name, e.type, outline);
-		c.OriginalName = e.name; // AREImporter.cpp:778
+		c.OriginalName = e.name; // AREImporter.cpp:769
 		c.Pos = new Point(e.pos.x, e.pos.y);
 		c.BBox = new Region(e.bbox.x, e.bbox.y, e.bbox.w, e.bbox.h);
 		c.LockDifficulty = e.lockDifficulty;
@@ -439,7 +439,7 @@ export function importArea(record, deps = {}) {
 			raw.Expired = item.expired;
 			raw.Usages = [...item.usages];
 			raw.Flags = item.flags;
-			// c->AddItem(core->ReadItem(str)) (AREImporter.cpp:790): random treasure, SanitizeItem
+			// c->AddItem(core->ReadItem(str)) (AREImporter.cpp:781): random treasure, SanitizeItem
 			const instance = readItem(raw, readSvc);
 			if (instance) c.addItem(instance);
 		}
@@ -449,15 +449,15 @@ export function importArea(record, deps = {}) {
 		}
 	}
 
-	// AREImporter.cpp:802–993: engine doors own the flags, names, outlines and
+	// AREImporter.cpp:793–984: engine doors own the flags, names, outlines and
 	// impeded search cells. The WED tile art is projected separately by the host.
 	for (const e of entities.doors ?? []) {
 		const door = new Door({ ...map.services, hasFeature: hasFeature ?? coreHasFeature });
 		door.setScriptName(e.longName);
-		door.OriginalName = e.longName; // AREImporter.cpp:951
+		door.OriginalName = e.longName; // AREImporter.cpp:942
 		door.setName(e.shortName);
 		door.setMap(map);
-		// AREImporter.cpp:918–925 — the IWD2 workaround: two ar6051 doors act as switches and
+		// AREImporter.cpp:909–916 — the IWD2 workaround: two ar6051 doors act as switches and
 		// their traps are detectable in the original engine, yet the flag is missing from the
 		// data while the records are marked detected ("it's just bonkers"). Forced here, after
 		// the WED indices and the REVERSE_DOOR flip, exactly where upstream forces them.
@@ -466,7 +466,7 @@ export function importArea(record, deps = {}) {
 		door.BBox = new Region(e.openedBBox.x, e.openedBBox.y, e.openedBBox.w, e.openedBBox.h);
 		door.ClosedBBox = new Region(e.closedBBox.x, e.closedBBox.y, e.closedBBox.w, e.closedBBox.h);
 		// DEVIATION (wave-14 S3-05): same Polygon.cpp:14–25 guard as the container outline —
-		// upstream constructs the trigger area for any count (AREImporter.cpp:887–910).
+		// upstream constructs the trigger area for any count (AREImporter.cpp:878–901).
 		const polygon = (points, bbox) => {
 			if (!points || points.length < 3 || bbox.w <= 0 || bbox.h <= 0) return null;
 			return new GemPolygon(
@@ -477,22 +477,22 @@ export function importArea(record, deps = {}) {
 		const openOutline = polygon(e.openPolygon, door.BBox);
 		const closedOutline = polygon(e.closedPolygon, door.ClosedBBox);
 		door.doorTrigger = new DoorTrigger(openOutline, [], closedOutline, []);
-		// AREImporter.cpp:935–947 reads these coordinates directly into SearchmapPoint.
+		// AREImporter.cpp:926–938 reads these coordinates directly into SearchmapPoint.
 		door.open_ib = (e.openImpeded ?? []).map((p) => new SearchmapPoint(p.x, p.y));
 		door.closed_ib = (e.closedImpeded ?? []).map((p) => new SearchmapPoint(p.x, p.y));
 		door.toOpen = e.toOpen.map((p) => new Point(p.x, p.y));
 		door.LockDifficulty = e.lockDifficulty;
 		door.DiscoveryDiff = e.discoveryDifficulty;
-		door.TrapDetectionDiff = switchDoor ? 30 : e.trapDetectionDifficulty; // AREImporter.cpp:923
+		door.TrapDetectionDiff = switchDoor ? 30 : e.trapDetectionDifficulty; // AREImporter.cpp:914
 		door.TrapRemovalDiff = e.trapRemovalDifficulty;
 		door.Trapped = e.trapped;
-		door.TrapDetected = switchDoor ? 0 : e.trapDetected; // AREImporter.cpp:924
+		door.TrapDetected = switchDoor ? 0 : e.trapDetected; // AREImporter.cpp:915
 		door.TrapLaunch = new Point(e.trapLaunch.x, e.trapLaunch.y);
 		door.KeyResRef = e.keyResRef;
 		door.LinkedInfo = e.linkedInfo?.replace(/\s/g, "") ?? "";
 		door.LockedStrRef = e.openFailureText;
 		door.NameStrRef = e.nameStrRef;
-		// AREImporter.cpp:970–983 — empty open/close sounds fall back to the
+		// AREImporter.cpp:961–974 — empty open/close sounds fall back to the
 		// defsound.2da defaults (DEF_HOPEN/DEF_HCLOSE for DOOR_SECRET doors).
 		const defaults = map.services.gameData?.defaultSounds ?? [];
 		const secret = (e.flags & DOOR_SECRET) !== 0;
@@ -505,9 +505,9 @@ export function importArea(record, deps = {}) {
 		if (e.dialog) door.setDialog(e.dialog);
 		if (e.script && e.script.toUpperCase() !== "NONE" && map.services.scriptRuntime)
 			door.setScript(e.script, 0);
-		// AREImporter.cpp:912–916 — GetDoorIndices(shortName, baseClosed): the door's
+		// AREImporter.cpp:903–907 — GetDoorIndices(shortName, baseClosed): the door's
 		// overlay-0 cells and which run is the closed art, then PST flips the base state.
-		// Upstream reads the WED before the door table (:370–431); a caller that has no
+		// Upstream reads the WED before the door table (:361–422); a caller that has no
 		// WED yet (the boot resolves everything in one load) leaves the defaults in place.
 		const wed = deps.wed ?? map.services.wed;
 		if (wed) {
@@ -522,21 +522,21 @@ export function importArea(record, deps = {}) {
 		tileMap?.addDoor(door);
 	}
 
-	// AREImporter.cpp:1100–1180: embedded CRE state wins over an external
+	// AREImporter.cpp:1091–1171: embedded CRE state wins over an external
 	// resource; the area's placement, schedule and nonempty script slots follow.
-	// The area entry's non-empty script slots override the CRE's (AREImporter.cpp:1172–1176).
+	// The area entry's non-empty script slots override the CRE's (AREImporter.cpp:1163–1167).
 	const scriptSlots = { override: 0, specifics: 2, class: 4, race: 5, general: 6, default: 7 };
 	for (const ent of entities.actors ?? []) {
 		const actor = ent.embedded
 			? ent.embeddedCreature
 				? importCreature(ent.embeddedCreature, deps.actorServices ?? {})
-				: null // unreadable embedded CRE: skipped (AREImporter.cpp:1107–1111)
+				: null // unreadable embedded CRE: skipped (AREImporter.cpp:1098–1102)
 			: gameData?.getCreature?.(ent.creResRef);
 		if (!actor) {
-			Log(LogLevel.ERROR, "AREImporter", "Couldn't read actor: {}!", ent.creResRef); // AREImporter.cpp:1109
+			Log(LogLevel.ERROR, "AREImporter", "Couldn't read actor: {}!", ent.creResRef); // AREImporter.cpp:1100
 			continue;
 		}
-		// AREImporter.cpp:1114–1119 — PST authors one coaxmetal copy in the mortuary
+		// AREImporter.cpp:1105–1110 — PST authors one coaxmetal copy in the mortuary
 		// (mrtghost.cre) with MC_KEEP_CORPSE and MC_REMOVE_CORPSE both set while already
 		// dead; PST's cleanup never reaches it, so upstream banishes it instead of placing
 		// it. `return false` upstream == not added to the map here (r1702 I2).
@@ -557,7 +557,7 @@ export function importArea(record, deps = {}) {
 		actor.maxWalkDistance = ent.maxDistance ?? 0;
 		actor.Spawned = ent.spawned ?? 0;
 		actor.appearance = ent.schedule ?? actor.appearance;
-		// AREImporter.cpp:1131–1136 — AF_NAME_OVERRIDE (== AF_ENABLED, reused by IWD2) or
+		// AREImporter.cpp:1122–1127 — AF_NAME_OVERRIDE (== AF_ENABLED, reused by IWD2) or
 		// IWD2_SCRIPTNAME: the area entry's variable becomes the scripting name, and the
 		// name the CRE carried is kept for the save writer (ignoredFields.origScriptName).
 		if (ent.flags & 8 /* AF_NAME_OVERRIDE */ || hasFeature?.(GFFlags.IWD2_SCRIPTNAME)) {
@@ -565,7 +565,7 @@ export function importArea(record, deps = {}) {
 			actor.ignoredFields.origScriptName = ent.name;
 			actor.setScriptName(ent.name);
 		}
-		// AREImporter.cpp:1137–1161 — IWD2 specific hacks (RULES_3ED): MC flags from the entry's
+		// AREImporter.cpp:1128–1152 — IWD2 specific hacks (RULES_3ED): MC flags from the entry's
 		// area flags, EA_EVILCUTOFF + MC_ENABLED for an enabled actor, and the difficulty margin
 		// that destroys every variant the area's AreaDifficulty does not select (r1962 pins it).
 		// W16-S2-01 filed this block as unported against the r1763 snapshot and was right at
@@ -583,7 +583,7 @@ export function importArea(record, deps = {}) {
 				// only enable actors that are difficult enough vs the area difficulty (1/2/4)
 				actor.destroySelf();
 			}
-			// "temporary hack while ar6104 causes pathfinding problems" (:1157–1160); ieVariable
+			// "temporary hack while ar6104 causes pathfinding problems" (:1148–1151); ieVariable
 			// and ResRef compare case-insensitively (strnicmp)
 			if (
 				actor.getScriptName().toLowerCase() === "troll_11" &&
@@ -595,16 +595,16 @@ export function importArea(record, deps = {}) {
 		actor.setOrientation(clampToOrientation(ent.orientation), false);
 		actor.TalkCount = ent.talkCount ?? actor.TalkCount;
 		if (ent.removalTime !== undefined) actor.Timers.removalTime = ent.removalTime;
-		// kept only to write them back (AREImporter.cpp:1060–1070,1090–1096,1162–1165)
+		// kept only to write them back (AREImporter.cpp:1051–1061,1081–1087,1153–1156)
 		actor.ignoredFields ??= {};
 		actor.ignoredFields.difficultyMargin = ent.difficultyMargin ?? 0;
 		actor.ignoredFields.maybeStar = ent.maybeStar ? ent.maybeStar.charCodeAt(0) : 0;
-		// AREImporter.cpp:1163–1166 — a V1.0 area stores the alt name unconditionally (the
-		// ARE writer emits it again at :2276); an EE V9.1 area has no such field.
+		// AREImporter.cpp:1154–1157 — a V1.0 area stores the alt name unconditionally (the
+		// ARE writer emits it again at :2267); an EE V9.1 area has no such field.
 		if ((map.version ?? header.version) === ARE_V1_0) {
 			actor.ignoredFields.altName = ent.altName ?? "";
 		}
-		if (ent.dialog) actor.setDialog(ent.dialog); // AREImporter.cpp:1170 SetDialog
+		if (ent.dialog) actor.setDialog(ent.dialog); // AREImporter.cpp:1161 SetDialog
 		if (actor.services.scriptRuntime) {
 			for (const [kind, slot] of Object.entries(scriptSlots)) {
 				const ref = ent.scripts?.[kind];
@@ -614,7 +614,7 @@ export function importArea(record, deps = {}) {
 		actor.refreshEffects();
 	}
 
-	// Area animations (AREImporter.cpp:1184 GetAreaAnimation → Map.AddAnimation,
+	// Area animations (AREImporter.cpp:1175 GetAreaAnimation → Map.AddAnimation,
 	// height-ordered). The BAM frame pipeline (InitAnimation/AnimationFactory) is
 	// the render-fidelity milestone; the host renders the BAM cycle directly from
 	// these records meanwhile.
@@ -628,17 +628,17 @@ export function importArea(record, deps = {}) {
 		anim.sequence = a.sequence;
 		anim.frame = a.frame;
 		anim.flags = a.flags;
-		// AdjustPSTFlags keeps the raw bits for resave (PutAnimations :2300–2302), so the record
+		// AdjustPSTFlags keeps the raw bits for resave (PutAnimations :2291–2293), so the record
 		// carries both the raw and the adjusted value (wave-14 S3-11).
 		anim.originalFlags = a.originalFlags ?? a.flags;
 		anim.height = a.height;
-		// AREImporter.cpp:1197–1200 — IMPLICIT_AREAANIM_BACKGROUND: height += ANI_PRI_BACKGROUND, NoWall (IA-10)
+		// AREImporter.cpp:1188–1191 — IMPLICIT_AREAANIM_BACKGROUND: height += ANI_PRI_BACKGROUND, NoWall (IA-10)
 		if (hasFeature(GFFlags.IMPLICIT_AREAANIM_BACKGROUND)) {
 			anim.height += ANI_PRI_BACKGROUND;
 			anim.flags |= AreaAnimationFlags.NoWall;
 		}
 		anim.transparency = a.transparency;
-		// AREImporter.cpp:1205–1209 — RandStart: frame = RAND(0, startFrameRange-1)
+		// AREImporter.cpp:1196–1200 — RandStart: frame = RAND(0, startFrameRange-1)
 		// (engine RNG via the roll seam); startFrameRange is then cleared unconditionally
 		// (never resaved). r1457: was deferred to a Math.random helper.
 		if (a.startFrameRange > 0 && a.flags & AreaAnimationFlags.RandStart) {
@@ -647,14 +647,14 @@ export function importArea(record, deps = {}) {
 		anim.startFrameRange = 0;
 		anim.skipcycle = a.skipCycle;
 		anim.startchance = a.startChance;
-		anim.unknown48 = a.unknown48 ?? 0; // seems utterly unused, but saved (:2311)
+		anim.unknown48 = a.unknown48 ?? 0; // seems utterly unused, but saved (:2302)
 		map.addAnimation(anim);
 	}
 
-	// Entrances then variables then notes (AREImporter.cpp:1546–1595).
+	// Entrances then variables then notes (AREImporter.cpp:1537–1586).
 	// Entrances (AddEntranceToMap).
 	for (const e of entities.entrances ?? []) {
-		// IgnoredGarbage is kept for the save (AREImporter.cpp:1578)
+		// IgnoredGarbage is kept for the save (AREImporter.cpp:1569)
 		map.entrances.push({
 			name: e.name,
 			pos: e.pos,
@@ -663,7 +663,7 @@ export function importArea(record, deps = {}) {
 		});
 	}
 
-	// AREImporter.cpp:1581–1593 — a fresh area's empty variable table uses
+	// AREImporter.cpp:1572–1584 — a fresh area's empty variable table uses
 	// Interface::LoadInitialValues with the area resref; saved locals take precedence.
 	if (!entities.variables?.length) {
 		if (game?.services?.loadInitialValues) game.services.loadInitialValues(name, map.locals);
@@ -679,7 +679,7 @@ export function importArea(record, deps = {}) {
 
 	getAutomapNotes(map, entities.notes ?? [], hasFeature);
 
-	// GetTrap (AREImporter.cpp:1350–1403). The record uses the one-based missile ID.
+	// GetTrap (AREImporter.cpp:1341–1394). The record uses the one-based missile ID.
 	for (const trap of entities.traps ?? []) {
 		const projectile = deps.actorServices?.getProjectileByIndex?.((trap.projectileId - 1) >>> 0);
 		if (!projectile) continue;
@@ -699,13 +699,13 @@ export function importArea(record, deps = {}) {
 		map.addProjectile(projectile, pos, pos);
 	}
 
-	// AREImporter.cpp:1616–1619/1427 — tiled objects (AddTile with null tile indices), mounted
-	// twelfth as upstream does, after the traps and before the explored bitmap (:1621).
+	// AREImporter.cpp:1607–1610/1427 — tiled objects (AddTile with null tile indices), mounted
+	// twelfth as upstream does, after the traps and before the explored bitmap (:1612).
 	for (const t of entities.tiles ?? []) {
 		tileMap?.addTile(t.tileset, t.name, t.flags, null, 0, null, 0);
 	}
 
-	// AREImporter.cpp:1629–1631: apply the authored door state only after every actor exists
+	// AREImporter.cpp:1620–1622: apply the authored door state only after every actor exists
 	// ("so actors can be bumped if needed"); locked doors stay locked and the searchmap
 	// footprint is painted here, not at door creation.
 	for (const door of tileMap?.getDoors?.() ?? [])
@@ -720,7 +720,7 @@ const scriptName = (scriptable, index) => {
 const point = (p) => ({ x: p?.x ?? 0, y: p?.y ?? 0 });
 const bbox = (r) => ({ x: r?.x ?? 0, y: r?.y ?? 0, w: r?.w ?? 0, h: r?.h ?? 0 });
 
-/** PutMapnotes (AREImporter.cpp:2368–2411), as the records AREFormat writes. */
+/** PutMapnotes (AREImporter.cpp:2359–2402), as the records AREFormat writes. */
 function putMapnotes(map, hasFeature) {
 	if (!hasPstMapNotes(hasFeature))
 		return map.mapnotes.map((mn, i) => ({
@@ -745,12 +745,12 @@ function putMapnotes(map, hasFeature) {
 }
 
 /**
- * GetStoredFileSize + PutArea (AREImporter.cpp:1686–2620) for BG2 V1.0 areas: the live map
+ * GetStoredFileSize + PutArea (AREImporter.cpp:1677–2611) for BG2 V1.0 areas: the live map
  * as the record serializeAre lays out, so the ARE layout stays in one writer.
  *
  * The port mounts some area data only on the loaded record the Map keeps
  * (services.area / services.areaEntities): weather, songs, the rest header, the
- * ambients (read live by the ported ambient path, AREImporter.cpp:483–520, and written back
+ * ambients (read live by the ported ambient path, AREImporter.cpp:474–511, and written back
  * from the same record) and the area script name without a script runtime. Those come from that record; everything the game
  * changes at runtime comes from the live objects. Writing tiled objects is pending.
  * @param {import("../../core/Map.js").AreaMap} map
@@ -758,20 +758,20 @@ function putMapnotes(map, hasFeature) {
  */
 export function exportArea(map, services = {}) {
 	const hasFeature = services.hasFeature ?? map.services.hasFeature ?? coreHasFeature;
-	// core->config.UseAsLibrary (AREImporter.cpp:1812): a library area keeps its own
+	// core->config.UseAsLibrary (AREImporter.cpp:1803): a library area keeps its own
 	// LastSaveTime instead of the running game's clock.
 	const useAsLibrary = services.useAsLibrary ?? map.services.useAsLibrary ?? false;
 	const header = map.services.area ?? {};
 	const loaded = map.services.areaEntities ?? {};
 	const writeActor = services.putActor ?? ((actor) => putActor(actor, { ...services, hasFeature }));
 	const tileMap = map.getTileMap?.() ?? map.tileMap;
-	// this one removes empty heaps and counts items, should be before (:1730–1731)
+	// this one removes empty heaps and counts items, should be before (:1721–1722)
 	map.consolidateContainers();
 	const containers = tileMap?.getContainers?.() ?? [];
 	const doors = tileMap?.getDoors?.() ?? [];
 	const infoPoints = tileMap?.getInfoPoints?.() ?? [];
 
-	// PutVertices (:1993–2033): containers, then doors, then regions share one pool
+	// PutVertices (:1984–2024): containers, then doors, then regions share one pool
 	const vertices = [];
 	const pool = (points) => {
 		const first = vertices.length;
@@ -796,7 +796,7 @@ export function exportArea(map, services = {}) {
 	);
 	const at = (slice) => (slice.count ? slice.first : 0);
 
-	// PutItems + PutContainers (:2035–2109)
+	// PutItems + PutContainers (:2026–2100)
 	const items = [];
 	const containerRecords = containers.map((c, i) => {
 		const itemIndex = items.length;
@@ -816,7 +816,7 @@ export function exportArea(map, services = {}) {
 			});
 		}
 		return {
-			// PutContainers (AREImporter.cpp:2069) writes `GetOriginalName()` alone — the 32-byte
+			// PutContainers (AREImporter.cpp:2060) writes `GetOriginalName()` alone — the 32-byte
 			// field is the editor's name, not a script name. The fallback saved a heap-composed
 			// `heap_77.79` for a pile `Map::GetPile` created at runtime, where GemRB writes zeros
 			// (round-48 GP48-1).
@@ -842,8 +842,8 @@ export function exportArea(map, services = {}) {
 		};
 	});
 
-	// PutDoors (:1885–1974). The sounds are "reverted to empty if we sanitized them"
-	// (:1930–1941): only the four door rows of defsound.2da count — DEF_HOPEN/DEF_OPEN for the
+	// PutDoors (:1876–1965). The sounds are "reverted to empty if we sanitized them"
+	// (:1921–1932): only the four door rows of defsound.2da count — DEF_HOPEN/DEF_OPEN for the
 	// open sound, DEF_HCLOSE/DEF_CLOSE for the close one (defsound.h rows 0–3), not any default
 	// sound the table happens to hold (wave-14 S3-06).
 	const defaults = services.defaultSounds ?? [];
@@ -1024,7 +1024,7 @@ export function exportArea(map, services = {}) {
 
 	const notes = putMapnotes(map, hasFeature);
 
-	// GetSortedTraps/PutEffects/PutTraps (AREImporter.cpp:2413–2483). The map
+	// GetSortedTraps/PutEffects/PutTraps (AREImporter.cpp:2404–2474). The map
 	// inserts equal-height projectiles first, so GemRB writes the traps in reverse.
 	const traps = [];
 	const game = services.game ?? map.services.game;
@@ -1057,17 +1057,17 @@ export function exportArea(map, services = {}) {
 	return {
 		name: map.getScriptName(),
 		// serializeAre writes the signature from this (PutHeader) and gates PutDoors'
-		// linkedInfo variant on AUTOMAP_INI (:885–891).
+		// linkedInfo variant on AUTOMAP_INI (:876–882).
 		version: header.version ?? "AREAV1.0",
 		hasAutomapIni: hasFeature(GFFlags.AUTOMAP_INI),
 		hasPstMapNotes: hasPstMapNotes(hasFeature),
 		hasInfopointDialogs: hasFeature(GFFlags.INFOPOINT_DIALOGS),
-		// PutInfoPoint's AlternatePoint half (:2150–2153) — the feature the *reader* already used
+		// PutInfoPoint's AlternatePoint half (:2141–2144) — the feature the *reader* already used
 		// to place the two dwords, so the writer needs the same flag or an IWD2 area round-trips
 		// its info points through 0,0 (wave-17 S2-01).
 		hasIwd2Scriptname: hasFeature(GFFlags.IWD2_SCRIPTNAME),
 		wedResRef: header.wedResRef ?? map.WEDResRef ?? "",
-		// AREImporter.cpp:1812 — UseAsLibrary keeps the area's own stamp; a game save
+		// AREImporter.cpp:1803 — UseAsLibrary keeps the area's own stamp; a game save
 		// stamps the current GameTime.
 		lastSave:
 			(useAsLibrary
@@ -1079,14 +1079,14 @@ export function exportArea(map, services = {}) {
 		snowProbability: header.snowProbability ?? 0,
 		fogProbability: header.fogProbability ?? 0,
 		lightningProbability: header.lightningProbability ?? 0,
-		// the saved area script is in the last script slot (:1855–1861)
+		// the saved area script is in the last script slot (:1846–1852)
 		scriptName: scriptName(map, 7) || header.scriptName || "",
 		dream1: map.dreams?.[0] ?? "",
 		dream2: map.dreams?.[1] ?? "",
 		entities: {
 			actors,
 			infoPoints: infoRecords,
-			// PutArea's INFOPOINT_DIALOGS tail (AREImporter.cpp:2149–2160).
+			// PutArea's INFOPOINT_DIALOGS tail (AREImporter.cpp:2140–2151).
 			hasInfopointDialogs: hasFeature(GFFlags.INFOPOINT_DIALOGS),
 			spawns,
 			entrances,
@@ -1100,9 +1100,9 @@ export function exportArea(map, services = {}) {
 				: new Uint8Array(),
 			doors: doorRecords,
 			animations,
-			// PutTiles (AREImporter.cpp:2493–2507) — every tiled object of the area's
+			// PutTiles (AREImporter.cpp:2484–2498) — every tiled object of the area's
 			// TileMap, in registry order. The two tile-index dwords are written as 0
-			// (:2498,2501 "can't write tiles"), so only the counts travel.
+			// (:2489,2501 "can't write tiles"), so only the counts travel.
 			tiles: Array.from({ length: tileMap?.getTileCount?.() ?? 0 }, (_, i) => tileMap.getTile(i))
 				.filter(Boolean)
 				.map((t) => ({
@@ -1120,7 +1120,7 @@ export function exportArea(map, services = {}) {
 	};
 }
 
-/** PutArea (AREImporter.cpp:2558–2614) — the live map as ARE bytes. */
+/** PutArea (AREImporter.cpp:2549–2605) — the live map as ARE bytes. */
 export function putArea(map, services = {}) {
 	return serializeAre(exportArea(map, services));
 }

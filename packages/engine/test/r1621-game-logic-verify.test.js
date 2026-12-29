@@ -3,19 +3,19 @@
 //  - STO InfiniteSupply version switch (STOImporter.cpp:177–194): V1.0 default branch
 //    normalizes any nonzero to -1; V0.0 (GemRB internal) keeps the raw value; V1.1
 //    adds the per-item trigger strref + 56 B unknown2; PutItems writes the V1.1 tail
-//    (double InfiniteSupply + unknown2) — STOImporter.cpp:340–353.
+//    (double InfiniteSupply + unknown2) — STOImporter.cpp:341–354.
 //  - storeFromRecord: crap items (signed ItemNameIdentified == -1) are dropped when the
 //    ITM is resolvable (STOImporter.cpp:108–121); version follows SaveAsOriginal
-//    (STOImporter.cpp:54–57, Store.h:181, InterfaceConfig.h:99 default 1).
-//  - StoreSession.buy: SetPurchasedAmount clamps qty to stock (GUIScript.cpp:7372–7375)
-//    and BuyPressed's `Price <= 0 → Purchased` floor (GUISTORE.py:1075–1077).
+//    (STOImporter.cpp:54–57, Store.h:182, InterfaceConfig.h:99 default 1).
+//  - StoreSession.buy: SetPurchasedAmount clamps qty to stock (GUIScript.cpp:7390–7393)
+//    and BuyPressed's `Price <= 0 → Purchased` floor (GUISTORE.py:1076–1078).
 //  - StoreSession.price threads the bartering pc to the mercantile feat check
-//    (GUISTORE.py:1760–1766).
+//    (GUISTORE.py:1763–1769).
 //  - Store.getBagDepositRefusal: no expired/resellable/cursed refusal on the bag path
-//    (SellBetweenStores → Store::AddItem, GUIScript.cpp:7388–7411 + Store.cpp:270–313).
+//    (SellBetweenStores → Store::AddItem, GUIScript.cpp:7406–7429 + Store.cpp:270–313).
 //  - Highlightable.detectTrap: C++ trunc-toward-zero division (Math.trunc) for a
 //    negative modified IE_TRAPS (Highlightable.cpp:274).
-//  - pcf_hitpoint: signed ieDword 3× multiply wraps (Math.imul) (Actor.cpp:1161–1163).
+//  - pcf_hitpoint: signed ieDword 3× multiply wraps (Math.imul) (Actor.cpp:1163–1165).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -243,7 +243,7 @@ function sessionFor(saleItems, extra = {}) {
 	return { sess, pc, game, mercantileCalls };
 }
 
-test("buy() clamps the requested qty to the finite stock (SetPurchasedAmount, GUIScript.cpp:7372–7375)", () => {
+test("buy() clamps the requested qty to the finite stock (SetPurchasedAmount, GUIScript.cpp:7390–7393)", () => {
 	const { sess, pc } = sessionFor([
 		{ resref: "SW1H01", expiration: 0, charges: [0, 0, 0], flags: 1, stock: 2, infiniteSupply: 0 },
 	]);
@@ -252,7 +252,7 @@ test("buy() clamps the requested qty to the finite stock (SetPurchasedAmount, GU
 	assert.equal(r.cost, 2 * 100, "only the 2 in stock are charged (sell markup 100% of base 100)");
 });
 
-test("buy() zero-priced entry still costs the selected count (BuyPressed, GUISTORE.py:1075–1077)", () => {
+test("buy() zero-priced entry still costs the selected count (BuyPressed, GUISTORE.py:1076–1078)", () => {
 	const { sess, pc } = sessionFor(
 		[{ resref: "FREE", expiration: 0, charges: [0, 0, 0], flags: 1, stock: 9, infiniteSupply: -1 }],
 		{ price: 0, gold: 100 },
@@ -262,7 +262,7 @@ test("buy() zero-priced entry still costs the selected count (BuyPressed, GUISTO
 	assert.equal(r.cost, 3, "Price <= 0 → Price = Purchased");
 });
 
-test("price() threads the bartering pc to the mercantile feat check (GUISTORE.py:1760–1766)", () => {
+test("price() threads the bartering pc to the mercantile feat check (GUISTORE.py:1763–1769)", () => {
 	const { sess, pc, mercantileCalls } = sessionFor([
 		{ resref: "SW1H01", expiration: 0, charges: [0, 0, 0], flags: 1, stock: 2, infiniteSupply: 0 },
 	]);
@@ -276,7 +276,7 @@ test("price() threads the bartering pc to the mercantile feat check (GUISTORE.py
 
 // --- bag deposit has no expired/cursed refusal (Store::AddItem law) --------------
 
-test("getBagDepositRefusal accepts expired/cursed items into a bag (GUIScript.cpp:7388–7411, Store.cpp:270–313)", () => {
+test("getBagDepositRefusal accepts expired/cursed items into a bag (GUIScript.cpp:7406–7429, Store.cpp:270–313)", () => {
 	const bag = new Store();
 	bag.Flags = StoreActionFlags.Sell;
 	bag.Capacity = 0;
@@ -316,7 +316,7 @@ test("detectTrap uses trunc-toward-zero division for a negative modified skill (
 
 // --- pcf_hitpoint wrap law ---------------------------------------------------------
 
-test("pcf_hitpoint hurt-cry compare uses the wrapping signed 3× multiply (Actor.cpp:1161–1163)", () => {
+test("pcf_hitpoint hurt-cry compare uses the wrapping signed 3× multiply (Actor.cpp:1163–1165)", () => {
 	const cries = [];
 	const actor = {
 		Timers: { checkHP: 0 },

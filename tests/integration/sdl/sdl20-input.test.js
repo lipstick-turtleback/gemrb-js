@@ -1,5 +1,5 @@
-// SDLVideoDriver::ProcessEvent (SDLVideo.cpp:149–258) + SDL20VideoDriver::ProcessEvent
-// (SDL20Video.cpp:829–1018): SDL events queued on the @gemrb-js/sdl API become EventMgr
+// SDLVideoDriver::ProcessEvent (SDLVideo.cpp:149–260) + SDL20VideoDriver::ProcessEvent
+// (SDL20Video.cpp:837–1044): SDL events queued on the @gemrb-js/sdl API become EventMgr
 // events through PollEvents, exactly as libSDL2 input does upstream.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -62,7 +62,7 @@ test("TranslateKeycode: named keys, F-keys and plain ASCII", () => {
 	assert.equal(seen[4].character, 106, "character comes from SDL_GetKeyFromScancode");
 });
 
-test("numpad digits only become digits while NumLock is held (SDLVideo.cpp:184–212)", () => {
+test("numpad digits only become digits while NumLock is held (SDLVideo.cpp:184–214)", () => {
 	const { SDL, video, seen, key } = driver();
 	key(SDL.SDL_KEYDOWN, SDL.SDLK_KP_8);
 	video.pollEvents();
@@ -192,8 +192,8 @@ test("PollEvents without an EventMgr stops with GEM_ERROR (SDLVideo.cpp:146)", (
 // INPT-2 — `KeyboardKey` is `unsigned short` (EventMgr.h:90), so the keycode and the
 // restamped character are 16-bit before any consumer reads them. `SDLK_KP_5` is
 // 0x4000005d, which truncates to 0x5d ('[' territory: printable) — the value the
-// text-input swallow (SDLVideo.cpp:212–217) and the gui's hotkey table see upstream.
-test("INPT-2: a scancode-masked key truncates to KeyboardKey before the text-input swallow (SDLVideo.cpp:212–217)", () => {
+// text-input swallow (SDLVideo.cpp:214–219) and the gui's hotkey table see upstream.
+test("INPT-2: a scancode-masked key truncates to KeyboardKey before the text-input swallow (SDLVideo.cpp:214–219)", () => {
 	const { SDL, video, seen, key } = driver();
 	SDL.SDL_StartTextInput();
 	key(SDL.SDL_KEYDOWN, SDL.SDLK_KP_5, 93); // SDL_SCANCODE_KP_5
@@ -207,7 +207,7 @@ test("INPT-2: a scancode-masked key truncates to KeyboardKey before the text-inp
 	SDL.SDL_StopTextInput();
 });
 
-test("INPT-2: the restamped character is 16-bit too (SDLVideo.cpp:217, EventMgr.h:118)", () => {
+test("INPT-2: the restamped character is 16-bit too (SDLVideo.cpp:219, EventMgr.h:118)", () => {
 	const { SDL, video, seen, key } = driver();
 	SDL.SDL_StartTextInput();
 	SDL.setModState(SDL.KMOD_LSHIFT); // modstate != 0, so the swallow does not apply

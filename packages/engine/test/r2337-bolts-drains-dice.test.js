@@ -144,7 +144,7 @@ function creatures() {
 		const actor = new Actor({ hasFeature: EE, rand: (low) => low });
 		actor.createStats();
 		actor.registerDefaultPCFs();
-		actor.Timers.checkHP = 0; // past the first refresh (Actor.cpp:2827)
+		actor.Timers.checkHP = 0; // past the first refresh (Actor.cpp:2830)
 		actor.InternalFlags |= IF.INITIALIZED | IF.USEDSAVE;
 		actor.fxqueue = new EffectQueue(services);
 		actor.fxqueue.setOwner(actor);

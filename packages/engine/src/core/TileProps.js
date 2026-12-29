@@ -72,8 +72,8 @@ export class TileProps {
 		this.size = new Size(); // TileProps.h:49
 		this.propImage = null; // TileProps.h:50
 		// Port addition: upstream keeps the lightmap palette on the prop IMAGE
-		// (`fmt.palette = lightmap->GetPalette()`, AREImporter.cpp:224) and QueryLighting
-		// reads it back through propImage->GetPalette() (:115–121). The port's importer
+		// (`fmt.palette = lightmap->GetPalette()`, AREImporter.cpp:215) and QueryLighting
+		// reads it back through propImage->GetPalette() (:106–112). The port's importer
 		// packs the same channels into a bare buffer instead of a sprite
 		// (AREImporter.makeTileProps), so the palette travels on the props themselves —
 		// without it every LIGHTING lookup resolved to Color() and COLOR_MOD painted

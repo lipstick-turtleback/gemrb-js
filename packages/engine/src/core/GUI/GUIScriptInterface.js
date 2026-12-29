@@ -32,7 +32,7 @@ export class ViewScriptingRef extends ScriptingRef {
 }
 
 /** WindowScriptingRef (GUIScriptInterface.h:45–69) — the Window flavor, created
- * by Window::CreateScriptingRef (Window.cpp:707–710). Deviation: the ScriptingClass()
+ * by Window::CreateScriptingRef (Window.cpp:704–707). Deviation: the ScriptingClass()
  * and Clone() overrides are not ported; our JS virtual createScriptingRef keeps
  * the ref subclass through ReplaceScriptingRef without a C++ clone virtual. */
 export class WindowScriptingRef extends ViewScriptingRef {
@@ -43,7 +43,7 @@ export class WindowScriptingRef extends ViewScriptingRef {
 }
 
 /** ControlScriptingRef (GUIScriptInterface.h:70–124) — the Control flavor, created
- * by Control::CreateScriptingRef (Control.cpp:347–350). Deviation: ScriptingClass()
+ * by Control::CreateScriptingRef (Control.cpp:351–354). Deviation: ScriptingClass()
  * is the Python proxy selector only, not ported (JS GUIScripts need no proxies). */
 export class ControlScriptingRef extends ViewScriptingRef {
 	/** GetControl (GUIScriptInterface.h:115–118). */
@@ -52,15 +52,15 @@ export class ControlScriptingRef extends ViewScriptingRef {
 	}
 }
 
-// Port seam for core->GetDictionary() (Interface.cpp:2009–2013): the GUI
+// Port seam for core->GetDictionary() (Interface.cpp:2014–2018): the GUI
 // variable store that controls bind to (radio/checkbox/slider/scrollbar
 // state). Upstream reaches it through the core singleton; here the host
 // installs the same Map it exposes to the GUI scripts, and headless runs use
 // a private Map until one is installed.
 /**
- * `Py_NoneAsInt` (GUIScript.cpp:3924) — the int32 a Python None becomes when it
+ * `Py_NoneAsInt` (GUIScript.cpp:3925) — the int32 a Python None becomes when it
  * reaches the dictionary. `GemRB.SetVar(name, None)` stores this, and every reader
- * that casts to `ieDword` (Interface.cpp:1927's `DialogChoose`, GUIScript.cpp:4061's
+ * that casts to `ieDword` (Interface.cpp:1932's `DialogChoose`, GUIScript.cpp:4062's
  * `GetVar`) sees the raw −12345 bit pattern, NOT a "missing" sentinel. A JS `null`
  * would compare unequal to -2/-3 and `null >>> 0 === 0`, i.e. it would silently
  * become option 0 — the defect found in the dialog continue window (found-issues
@@ -70,7 +70,7 @@ export const PY_NONE_AS_INT = -12345;
 
 let guiDictionary = new Map();
 
-// Port seam for core->HasFeature (Interface.cpp:1397–1400, Label.cpp:39,61): the live feature
+// Port seam for core->HasFeature (Interface.cpp:1398–1401, Label.cpp:39,61): the live feature
 // table every control can reach, even before it is parented to a window. The host installs
 // it from the active WindowManager (Interface.setWindowManager), the same shape as the GUI
 // dictionary seam below.
@@ -91,7 +91,7 @@ export function setGuiDictionary(map) {
 	guiDictionary = map ?? new Map();
 }
 
-/** Interface::GetDictionary (Interface.cpp:2010–2014). */
+/** Interface::GetDictionary (Interface.cpp:2015–2019). */
 export function getGuiDictionary() {
 	return guiDictionary;
 }
@@ -103,7 +103,7 @@ export function getWindow(id = 0, group = "", manager) {
 	return ref instanceof WindowScriptingRef ? ref.getObject() : null;
 }
 
-/** GemRB.GetView (plugins/GUIScript/GUIScript.cpp:1129–1159) with a string alias
+/** GemRB.GetView (plugins/GUIScript/GUIScript.cpp:1127–1157) with a string alias
  * — any view alias in the group with that id; the id defaults to 0. */
 export function getScriptingView(group, id = 0, manager) {
 	return ScriptEngine.getScriptingRef(group, id, manager)?.getObject() ?? null;
@@ -124,7 +124,7 @@ export function getViews(group) {
 	return views;
 }
 
-/** View.AddAlias (plugins/GUIScript/GUIScript.cpp:1087–1107, GemRB_View_AddAlias)
+/** View.AddAlias (plugins/GUIScript/GUIScript.cpp:1085–1105, GemRB_View_AddAlias)
  * — alias a view into a group; Overwrite=true evicts the incumbent first. */
 export function viewAddAlias(view, group, controlId = 0, overwrite = false) {
 	if (overwrite) {

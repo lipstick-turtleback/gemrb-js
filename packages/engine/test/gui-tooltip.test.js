@@ -35,7 +35,7 @@ test("TooltipBackground draws the paper under the curls and clips the text (Tool
 	const bg = new TooltipBackground(paper, left, right);
 	bg.setMargin(5);
 	bg.setAnimationSpeed(10);
-	// The ctor Resets before the speed lands (Interface.cpp:1539–1541), so the
+	// The ctor Resets before the speed lands (Interface.cpp:1544–1546), so the
 	// background starts fully rolled open (:22–30 → 9999) until Tooltip::SetText
 	// re-resets it (:99).
 	assert.equal(bg.animationPos, 9999);

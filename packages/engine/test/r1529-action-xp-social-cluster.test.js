@@ -1,6 +1,6 @@
 // r1529 — verify the XP/social action cluster in ActionLinks.js against upstream,
 // and fix the one real gap found: AddXPObject dropped upstream's
-// HasFeedback(FT_MISC) gate on the XP message (Actions.cpp:2953).
+// HasFeedback(FT_MISC) gate on the XP message (Actions.cpp:2956).
 // Covers AddXPObject (:2944–2964), AddExperienceParty (:2988–2992), Enemy/Ally
 // (:874–887, charm removal + EA set, familiar guard on Ally), ChangeAIScript
 // (:897–904, MAX_SCRIPTS guard), LeaveParty (:3142–3149), PlayDead
@@ -98,7 +98,7 @@ test("r1529: AddXPObject — token, feedback gate, message branch, XP, sound (:2
 		"DS_GOTXP on the Actions channel (:2963)",
 	);
 
-	// FT_MISC feedback OFF: no message, but XP and sound still happen (Actions.cpp:2953 gate, r1529 fix)
+	// FT_MISC feedback OFF: no message, but XP and sound still happen (Actions.cpp:2956 gate, r1529 fix)
 	const r2 = rt({ object: mkActor(), feedback: false });
 	h.addxpobject({}, act({ int0Parameter: 100 }), r2);
 	assert.deepEqual(r2._tokens, [["EXPERIENCEAMOUNT", 100]], "no display call when FT_MISC is off");

@@ -28,7 +28,7 @@ test("needPrepare/isEquipped tables (EffectQueue.cpp:250–264)", () => {
 	assert.ok(!isEquipped(FX_DURATION.INSTANT_LIMITED));
 });
 
-test("ApplyEffect early exits (EffectQueue.cpp:1129–1138)", () => {
+test("ApplyEffect early exits (EffectQueue.cpp:1132–1141)", () => {
 	const q = new EffectQueue();
 	assert.equal(
 		q.applyEffect(null, fx({ TimingMode: FX_DURATION.JUST_EXPIRED })),
@@ -39,7 +39,7 @@ test("ApplyEffect early exits (EffectQueue.cpp:1129–1138)", () => {
 	assert.equal(big.TimingMode, FX_DURATION.JUST_EXPIRED);
 });
 
-test("ApplyEffect first-apply: position + stat-based chance (EffectQueue.cpp:1142–1153)", () => {
+test("ApplyEffect first-apply: position + stat-based chance (EffectQueue.cpp:1145–1156)", () => {
 	const q = new EffectQueue({ getOpcodeDesc: () => desc(() => FX_RESULT.APPLIED) });
 	q.setOwner({ Type: 0, getSafeStat: (s) => (s === 50 ? 75 : 0) });
 	const target = { Pos: { x: 5, y: 6 }, fxqueue: new EffectQueue() };
@@ -57,7 +57,7 @@ test("ApplyEffect first-apply: position + stat-based chance (EffectQueue.cpp:114
 	assert.equal(f.ProbabilityRangeMax, 75, "stat-based chance");
 });
 
-test("ApplyEffect resistance gate (EffectQueue.cpp:1155–1161)", () => {
+test("ApplyEffect resistance gate (EffectQueue.cpp:1158–1164)", () => {
 	const q = new EffectQueue();
 	q.checkResistances = () => FX_RESULT.NOT_APPLIED; // spy on the method
 	const f = fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED });
@@ -66,7 +66,7 @@ test("ApplyEffect resistance gate (EffectQueue.cpp:1155–1161)", () => {
 	assert.equal(f.TimingMode, FX_DURATION.JUST_EXPIRED);
 });
 
-test("ApplyEffect duration preparation: INSTANT_LIMITED → ABSOLUTE (EffectQueue.cpp:1169–1192)", () => {
+test("ApplyEffect duration preparation: INSTANT_LIMITED → ABSOLUTE (EffectQueue.cpp:1172–1195)", () => {
 	const q = new EffectQueue({
 		getGameTime: () => 100,
 		getOpcodeDesc: () => desc(() => FX_RESULT.APPLIED),
@@ -82,7 +82,7 @@ test("ApplyEffect duration preparation: INSTANT_LIMITED → ABSOLUTE (EffectQueu
 	assert.equal(t.Duration, 5 + 100, "ticks: no ×15");
 });
 
-test("ApplyEffect delayed trigger + duration expiry (EffectQueue.cpp:1196–1218)", () => {
+test("ApplyEffect delayed trigger + duration expiry (EffectQueue.cpp:1199–1221)", () => {
 	const q = new EffectQueue({
 		getGameTime: () => 100,
 		getOpcodeDesc: () => desc(() => FX_RESULT.APPLIED),
@@ -105,7 +105,7 @@ test("ApplyEffect delayed trigger + duration expiry (EffectQueue.cpp:1196–1218
 	assert.equal(e.TimingMode, FX_DURATION.JUST_EXPIRED, "50 <= 100 expired");
 });
 
-test("ApplyEffect opcode dispatch + result handling (EffectQueue.cpp:1226–1283)", () => {
+test("ApplyEffect opcode dispatch + result handling (EffectQueue.cpp:1229–1286)", () => {
 	// unknown opcode → ABORT
 	const q0 = new EffectQueue({ getOpcodeDesc: () => null });
 	assert.equal(
@@ -143,7 +143,7 @@ test("ApplyEffect opcode dispatch + result handling (EffectQueue.cpp:1226–1283
 	assert.equal(f5.TimingMode, FX_DURATION.INSTANT_LIMITED);
 });
 
-test("ApplyEffect SF_LIMIT_EFFECT_STACKING skip (EffectQueue.cpp:1255–1262)", () => {
+test("ApplyEffect SF_LIMIT_EFFECT_STACKING skip (EffectQueue.cpp:1258–1265)", () => {
 	let executed = false;
 	const q = new EffectQueue({
 		getOpcodeDesc: () =>
@@ -152,7 +152,7 @@ test("ApplyEffect SF_LIMIT_EFFECT_STACKING skip (EffectQueue.cpp:1255–1262)", 
 				return FX_RESULT.APPLIED;
 			}),
 	});
-	// The stacking probe runs on the TARGET's queue (EffectQueue.cpp:1259).
+	// The stacking probe runs on the TARGET's queue (EffectQueue.cpp:1262).
 	const target = { fxqueue: { hasOpcodeWithSource: () => true } };
 	const f = fx({
 		Opcode: 12,

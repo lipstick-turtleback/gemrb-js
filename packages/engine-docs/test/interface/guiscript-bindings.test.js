@@ -11,11 +11,11 @@
 // The port's second half is the arity question: 214 function entries and 64 string aliases to a
 // facade member. `check-script-call-arity` reads all three shapes — the 175 inline arrows
 // directly, the 39 bare references through their `export function`, and the 64 aliases through
-// the facade member they name (`boot.js`) — so 275 of the 278 names carry an arity and the three
+// the facade member they name (`boot.js`) — so 276 of the 279 names carry an arity and the three
 // that do not are the host-overridable ones. This test fails if the gate's view and that
 // statement ever disagree, in either direction.
 //
-// Oracle: plugins/GUIScript/GUIScript.cpp:12810–13097. Port:
+// Oracle: plugins/GUIScript/GUIScript.cpp:12830–13118. Port:
 // packages/engine/src/plugins/GUIScript/GUIScript.js:2941–4764.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -83,18 +83,18 @@ const oracleNames = [
 	...new Set(tables.flatMap((table) => table.rows.map((row) => row.name))),
 ].sort();
 
-test("the oracle registers 279 rows across two tables and 278 distinct names", {
+test("the oracle registers 280 rows across two tables and 279 distinct names", {
 	skip: absent,
 }, () => {
 	assert.deepEqual(
 		tables.map((table) => [table.name, table.rows.length]),
 		[
-			["GemRBMethods", 219],
+			["GemRBMethods", 220],
 			["GemRBInternalMethods", 60],
 		],
 		"the two tables and their row counts",
 	);
-	assert.equal(oracleNames.length, 278, "distinct names across both tables");
+	assert.equal(oracleNames.length, 279, "distinct names across both tables");
 
 	const byName = new Map();
 	for (const table of tables)
@@ -102,7 +102,7 @@ test("the oracle registers 279 rows across two tables and 278 distinct names", {
 	const duplicated = [...byName].filter(([, rows]) => rows.length > 1);
 	assert.deepEqual(
 		duplicated.map(([name, rows]) => [name, rows.map((row) => row.line)]),
-		[["GetSprite", [12934, 12935]]],
+		[["GetSprite", [12954, 12955]]],
 		"one duplicated row, and it is the adjacent GetSprite pair",
 	);
 
@@ -112,7 +112,7 @@ test("the oracle registers 279 rows across two tables and 278 distinct names", {
 			METH_NOARGS: flags.filter((flag) => flag === "METH_NOARGS").length,
 			METH_VARARGS: flags.filter((flag) => flag === "METH_VARARGS").length,
 		},
-		{ METH_NOARGS: 26, METH_VARARGS: 253 },
+		{ METH_NOARGS: 27, METH_VARARGS: 253 },
 		"every row names one of the two flag forms the page quotes",
 	);
 });
@@ -151,20 +151,20 @@ test("a name dropped from either side is reported in the direction that lost it"
 	assert.deepEqual(diff(["B", "A"], ["A", "B"]), { missing: [], extra: [] }, "equal sets");
 });
 
-test("the table is 278 keys: 213 function entries and 65 facade aliases", () => {
+test("the table is 279 keys: 214 function entries and 65 facade aliases", () => {
 	const aliases = portNames.filter((name) => typeof PY_BINDINGS[name] === "string");
 	assert.deepEqual(
 		[portNames.length, portNames.length - aliases.length, aliases.length],
-		[278, 213, 65],
+		[279, 214, 65],
 		"keys, function entries, alias entries",
 	);
 });
 
-test("the arity gate resolves all three entry shapes: 275 of the 278 names carry an arity", () => {
+test("the arity gate resolves all three entry shapes: 276 of the 279 names carry an arity", () => {
 	const inline = new Set(
 		[...portSource.matchAll(/^\t([A-Za-z_$][\w$]*): \(/gmu)].map((match) => match[1]),
 	);
-	assert.equal(inline.size, 174, "inline arrows");
+	assert.equal(inline.size, 175, "inline arrows");
 	assert.equal(
 		portNames.filter((name) => typeof PY_BINDINGS[name] === "string").length,
 		65,
@@ -178,7 +178,7 @@ test("the arity gate resolves all three entry shapes: 275 of the 278 names carry
 
 	// Front half: the gate without a facade sees the inline arrows plus the 39 references.
 	const withoutFacade = bindingArities(portSource);
-	assert.equal(withoutFacade.size, 213, "174 inline + 39 references");
+	assert.equal(withoutFacade.size, 214, "175 inline + 39 references");
 	assert.deepEqual(
 		[...withoutFacade.keys()].filter((name) => !portNames.includes(name)),
 		[],
@@ -188,7 +188,7 @@ test("the arity gate resolves all three entry shapes: 275 of the 278 names carry
 	// Second half: with `boot.js` as the facade, the 65 aliases resolve through their seam.
 	const facadeSource = readFileSync(FACADE_FILE, "utf8");
 	const withFacade = bindingArities(portSource, facadeSource, moduleReader());
-	assert.equal(withFacade.size, 275, "275 of the 278 names");
+	assert.equal(withFacade.size, 276, "276 of the 279 names");
 	assert.deepEqual(
 		portNames.filter((name) => !withFacade.has(name)).sort(),
 		["DeleteSaveGame", "LoadMusicPL", "SaveGame"],

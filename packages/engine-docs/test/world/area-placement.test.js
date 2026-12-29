@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/world/area-placement.md — "checks that mobile, living party members
 // are in the area and within 400 pixels of the actor at the exit". That is
-// `Game::EveryoneNearPoint` (Game.cpp:1281–1323) driven by `InfoPoint::CheckTravel`
+// `Game::EveryoneNearPoint` (Game.cpp:1285–1327) driven by `InfoPoint::CheckTravel`
 // (InfoPoint.cpp:62–87); the engine suite only ever stubs it, so the ENP matrix, the strict
 // `> MAX_TRAVELING_DISTANCE` comparison and the familiar limb are pinned here.
 import assert from "node:assert/strict";
@@ -26,7 +26,7 @@ function actor({ ea = IE.EA_PC, pos = AT, map, selected = false, state = 0 } = {
 	return a;
 }
 
-test("a dead party member is skipped, not gathered, wherever it stands (Game.cpp:1286–1288)", () => {
+test("a dead party member is skipped, not gathered, wherever it stands (Game.cpp:1290–1292)", () => {
 	const map = area();
 	const pc = actor({ map, selected: true, pos: new Point(4000, 4000) });
 	const game = new Game();
@@ -40,7 +40,7 @@ test("a dead party member is skipped, not gathered, wherever it stands (Game.cpp
 	);
 });
 
-test("400 px is inside and 401 px is outside — the comparison is strict (Game.cpp:1308)", () => {
+test("400 px is inside and 401 px is outside — the comparison is strict (Game.cpp:1312)", () => {
 	const map = area();
 	const game = new Game();
 	const pc = actor({ map, pos: new Point(100 + 240, 100 + 320) }); // 3-4-5 triangle → 400 exactly
@@ -58,7 +58,7 @@ test("400 px is inside and 401 px is outside — the comparison is strict (Game.
 	assert.equal(game.everyoneNearPoint(map, AT, 0), true, "no area (a familiar) passes");
 });
 
-test("CanMove rejects a hostile or STATE_CANTMOVE mover, and only then (Game.cpp:1290–1300)", () => {
+test("CanMove rejects a hostile or STATE_CANTMOVE mover, and only then (Game.cpp:1294–1304)", () => {
 	const map = area();
 	const game = new Game();
 	const pc = actor({ map, ea: IE.EA_ENEMY }); // 255 > EA_GOODCUTOFF

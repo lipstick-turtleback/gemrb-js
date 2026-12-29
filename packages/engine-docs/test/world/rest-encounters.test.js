@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/world/rest-encounters.md §"Encounter decision and state transitions"
 // — the gate order, both branches and the clock/return accounting of
-// Map::CheckRestInterruptsAndPassTime (Map.cpp:2943–3005), plus the day/night band the
-// caller supplies (Triggers.cpp:3965–3979, Game.cpp:1857–1859). The placement callback is
+// Map::CheckRestInterruptsAndPassTime (Map.cpp:2936–2998), plus the day/night band the
+// caller supplies (Triggers.cpp:3975–3989, Game.cpp:1895–1897). The placement callback is
 // a documented stub: shared placement itself is area-spawns.md's law, and what the port's
 // loop decides (draws, hours, return, messages) is what these traces assert.
 import assert from "node:assert/strict";
@@ -88,7 +88,7 @@ function fixture({
 	return { run, game, map, messages, placements, budgets, advances, draws, header, hourSize };
 }
 
-/** A PC that records what the recovery pass asks of it (Game.cpp:1865–1905). */
+/** A PC that records what the recovery pass asks of it (Game.cpp:1903–1944). */
 function restPc(map, calls = []) {
 	return {
 		Pos: { x: 1, y: 1 },
@@ -129,7 +129,7 @@ test("a gate failure advances eight hours in one call and rolls no slot", () => 
 });
 
 test("the day flag is the TimeOfDay 07:00–20:59 band, sampled once by the caller", () => {
-	// Triggers.cpp:3975 — TIMEOFDAY_DAY is `hour >= 7 && hour < 21`; 06:00 is Morning and
+	// Triggers.cpp:3985 — TIMEOFDAY_DAY is `hour >= 7 && hour < 21`; 06:00 is Morning and
 	// 21:00 is Dusk, so both use NightChance even though Game::IsDay accepts hour 6.
 	assert.deepEqual(
 		[6, 7, 20, 21].map((hour) => timeOfDay(hour, TIMEOFDAY.DAY)),
@@ -210,7 +210,7 @@ test("a leftover of L credits H − L hours and scales the heal allowance", () =
 	game.getPC = () => pc;
 	game.gameTime = 7 * game.time.hour_size;
 	assert.equal(game.restParty(RestChecks.Area, -1, 5), false);
-	// H − L = 1 slept hour; hp 5 over 8 hours → max(1, trunc(5 / 8)) = 1 (Game.cpp:1859–1865).
+	// H − L = 1 slept hour; hp 5 over 8 hours → max(1, trunc(5 / 8)) = 1 (Game.cpp:1897–1903).
 	// A partial rest emits no complete-rest PartyRested.
 	assert.deepEqual(calls, [
 		["heal", 1],

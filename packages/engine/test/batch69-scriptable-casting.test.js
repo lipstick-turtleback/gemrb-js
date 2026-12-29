@@ -1,6 +1,6 @@
 // Batch 69 — Scriptable trigger broadcast + casting-state reset (round 535).
-// Pins SendTriggerToAll (Scriptable.cpp:914–927), ResetCastingState
-// (Scriptable.cpp:930–939) and WildSurgeSpellMods (Actor.h:228–236,524).
+// Pins SendTriggerToAll (Scriptable.cpp:917–930), ResetCastingState
+// (Scriptable.cpp:933–942) and WildSurgeSpellMods (Actor.h:228–236,523).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -68,7 +68,7 @@ class BroadcastActor extends Scriptable {
 	}
 }
 
-test("SendTriggerToAll flag/radius law (Scriptable.cpp:916–923)", () => {
+test("SendTriggerToAll flag/radius law (Scriptable.cpp:919–926)", () => {
 	const s = new Scriptable(ScriptableType.ST_GLOBAL);
 	const calls = [];
 	s.area = {
@@ -96,7 +96,7 @@ test("SendTriggerToAll flag/radius law (Scriptable.cpp:916–923)", () => {
 	assert.equal(calls[2].flags, GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_HIDDEN);
 });
 
-test("SendTriggerToAll reaches actors, scriptables, area — and the sender (Scriptable.cpp:914–927)", () => {
+test("SendTriggerToAll reaches actors, scriptables, area — and the sender (Scriptable.cpp:917–930)", () => {
 	const m = new AreaMap("test", null, { isVisibleLOS: () => true });
 	const sender = new BroadcastActor({ Pos: new Point(0, 0) });
 	const near = mkActor({ Pos: new Point(10, 0) });
@@ -152,7 +152,7 @@ test("SendTriggerToAll copies the entry per recipient (by-value law)", () => {
 	assert.notEqual(sender.triggers[0], near.triggers[0]);
 });
 
-test("ResetCastingState initial law (Scriptable.cpp:60,930–939)", () => {
+test("ResetCastingState initial law (Scriptable.cpp:60,933–942)", () => {
 	const s = new Scriptable(ScriptableType.ST_ACTOR);
 	assert.equal(s.SpellHeader, -1, "constructor resets to the -1 sentinel, not 0");
 	assert.equal(s.SpellResRef, "");
@@ -161,7 +161,7 @@ test("ResetCastingState initial law (Scriptable.cpp:60,930–939)", () => {
 	assert.equal(s.InterruptCasting, false);
 });
 
-test("ResetCastingState (Scriptable.cpp:930–939) clears state + surge mods, keeps InterruptCasting", () => {
+test("ResetCastingState (Scriptable.cpp:933–942) clears state + surge mods, keeps InterruptCasting", () => {
 	const s = new Scriptable(ScriptableType.ST_GLOBAL);
 	s.SpellHeader = 2;
 	s.SpellResRef = "SPWI112";
@@ -191,7 +191,7 @@ test("ResetCastingState (Scriptable.cpp:930–939) clears state + surge mods, ke
 	assert.equal(s.SpellHeader, -1);
 });
 
-test("Actor wildSurgeMods zero-init + WSTC vocabulary (Actor.h:225–236,524)", () => {
+test("Actor wildSurgeMods zero-init + WSTC vocabulary (Actor.h:225–236,523)", () => {
 	const a = new Actor();
 	assert.deepEqual(a.wildSurgeMods, {
 		num_castings: 0,

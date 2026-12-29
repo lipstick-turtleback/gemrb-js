@@ -2,15 +2,15 @@
 // r2097 pins: the store money law (TRADE-STORES-5, TRADE-STORES-7).
 //
 // GUISTORE never adjusts gold with AddGold: every transaction writes the absolute total through
-// `GemRB.GameSetPartyGold` — the purchase at GUISTORE.py:1084, the sale sum at :1131, the
+// `GemRB.GameSetPartyGold` — the purchase at GUISTORE.py:1085, the sale sum at :1131, the
 // identify charge at :1483, the donation at :1822, the healing price at :1883, the drink at
 // :1925, the cure at :1939 — and that function's default arm is a bare assignment to `ieDword
-// PartyGold` (GUIScript.cpp:4900–4913, Game.h:257). Only its optional `flag` arm calls
+// PartyGold` (GUIScript.cpp:4918–4931, Game.h:257). Only its optional `flag` arm calls
 // `Game::AddGold`, the function that clamps at zero and floats GotGold/LostGold
-// (Game.cpp:1414–1426), which is why a shop transaction is silent in the message window.
+// (Game.cpp:1418–1430), which is why a shop transaction is silent in the message window.
 //
 // The container arm of the inventory removal shares the shop arm's vanish rule
-// (GUIScript.cpp:7588–7593): an Expired or non-RESELLABLE item leaves the inventory without
+// (GUIScript.cpp:7606–7611): an Expired or non-RESELLABLE item leaves the inventory without
 // landing in the store.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -81,7 +81,7 @@ function make({ over = {}, gold = 1000, slots = [] } = {}) {
 	};
 	const game = {
 		partyGold: gold,
-		// Game::AddGold's arm (Game.cpp:1414–1426), recorded — a store path must never reach it.
+		// Game::AddGold's arm (Game.cpp:1418–1430), recorded — a store path must never reach it.
 		addGold(n) {
 			messages.push(["addGold", n]);
 			this.partyGold += n;
@@ -112,7 +112,7 @@ test("TRADE-STORES-5: a purchase writes the absolute total and floats no gold me
 	const result = session.buy(pc, 0, 1);
 	assert.equal(result.ok, true, "the purchase went through");
 	assert.equal(game.partyGold, before - result.cost, "gold is the arithmetic total");
-	assert.deepEqual(messages, [], "and no GotGold/LostGold float is printed (Game.cpp:1414–1426)");
+	assert.deepEqual(messages, [], "and no GotGold/LostGold float is printed (Game.cpp:1418–1430)");
 });
 
 test("TRADE-STORES-5: a refused purchase moves no gold and prints nothing", () => {
@@ -125,7 +125,7 @@ test("TRADE-STORES-5: a refused purchase moves no gold and prints nothing", () =
 	assert.deepEqual(messages, [], "GUISTORE's own ErrorWindow is the GUI's, not a gold float");
 });
 
-test("TRADE-STORES-7: a container deposit drops an expired or non-resellable item (GUIScript.cpp:7588–7593)", () => {
+test("TRADE-STORES-7: a container deposit drops an expired or non-resellable item (GUIScript.cpp:7606–7611)", () => {
 	const expired = {
 		ItemResRef: "SW1H01",
 		Usages: [1, 0, 0],

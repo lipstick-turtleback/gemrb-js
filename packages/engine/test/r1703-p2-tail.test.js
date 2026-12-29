@@ -99,11 +99,11 @@ test("runaway walk moves at least 3 px per passable probe, so the distance limit
 	assert.ok(dx > 0 && dx % 3 === 0, `probe step is 3 * delta px, got ${dx}`);
 });
 
-// --- EffectQueue.cpp:1890–1930 — the `default: break;` arm still adds the bonus -----------
+// --- EffectQueue.cpp:1893–1933 — the `default: break;` arm still adds the bonus -----------
 
 test("bonusAgainstCreature adds the bonus for an ids table upstream does not support", () => {
 	// `switch (ids)` covers 0–9; anything else hits `default: break;` and falls through to
-	// `sum += val` (EffectQueue.cpp:1913–1927). The port used to `continue` there and silently
+	// `sum += val` (EffectQueue.cpp:1916–1930). The port used to `continue` there and silently
 	// drop the bonus — a stricter rule than the oracle's.
 	const q = new EffectQueue();
 	q.addEffect(
@@ -142,7 +142,7 @@ test("bonusAgainstCreature adds the bonus for an ids table upstream does not sup
 	);
 	const pc = { getStat: (stat) => (stat === IE.IE_EA ? 128 : 0) };
 	assert.equal(q3.bonusAgainstCreature(100, pc), 0, "EA mismatch still excluded");
-	// ids 5 is the active class, ids 9 the class mask (EffectQueue.cpp:1909–1917).
+	// ids 5 is the active class, ids 9 the class mask (EffectQueue.cpp:1912–1920).
 	const q4 = new EffectQueue();
 	q4.addEffect(
 		fx({
@@ -212,9 +212,9 @@ test("buildGlowEffect falls back to the shipped effects.ids value and logs an un
 	assert.equal(it.buildGlowEffect(3, { getPalette32: () => null }), null);
 });
 
-// --- Game.cpp:817 — `delete map` releases the Map's terrain with it ----------------------
+// --- Game.cpp:820 — `delete map` releases the Map's terrain with it ----------------------
 
-test("DelMap (Game.cpp:747–826) tells the resource cache to release the map's WED/TIS", () => {
+test("DelMap (Game.cpp:750–829) tells the resource cache to release the map's WED/TIS", () => {
 	// Upstream's `delete map` frees the Map and its TileMap; the port's resource cache is
 	// process-wide, so the teardown has to be named. Refused deletions must not release.
 	const released = [];
@@ -224,12 +224,12 @@ test("DelMap (Game.cpp:747–826) tells the resource cache to release the map's 
 	game.getMap("active", true); // the current map can never be evicted
 	let canFree = false;
 	const away = new AreaMap("away");
-	away.canFree = () => canFree; // Game.cpp:781 — a map that cannot be freed stays
+	away.canFree = () => canFree; // Game.cpp:784 — a map that cannot be freed stays
 	away.purgeArea = () => {};
 	game.addMap(away);
 	game.pcs.push(new Actor());
 
-	assert.equal(game.delMap(1), 1, "CanFree refusal (Game.cpp:781)");
+	assert.equal(game.delMap(1), 1, "CanFree refusal (Game.cpp:784)");
 	assert.deepEqual(released, [], "a refused deletion frees nothing");
 	assert.equal(game.maps.length, 2);
 
@@ -239,7 +239,7 @@ test("DelMap (Game.cpp:747–826) tells the resource cache to release the map's 
 	assert.deepEqual(released, ["away"], "released exactly the destroyed area");
 	assert.equal(game.maps.length, 1);
 	assert.equal(game.getCurrentArea(), current, "the loaded map survives");
-	// The current map is never destroyed in any case (Game.cpp:755–758).
+	// The current map is never destroyed in any case (Game.cpp:758–761).
 	assert.equal(game.delMap(0, true), -1);
 	assert.deepEqual(released, ["away"]);
 });

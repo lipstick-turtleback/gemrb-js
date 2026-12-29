@@ -3,13 +3,13 @@
 // fallback colour that was the opposite end of the palette. Plus the silent table read that made
 // a missing `modal.2da` invisible.
 //
-//   QSLOT50-3  `ActionButtonRow& myrow = DefaultButtons;` (`Actor.cpp:9987`) is a reference, so
+//   QSLOT50-3  `ActionButtonRow& myrow = DefaultButtons;` (`Actor.cpp:10061`) is a reference, so
 //              `myrow = OtherGUIButtons[i].buttons` assigns *through* it into the static. The port
 //              built a local `source` and handed its own array to SetActionButtonRow, so the
 //              static never took the row and a later class with no matching row inherited nothing.
 //   MW50-5     `GetColor` answers `ColorRed` for a missing colour (`GameData.cpp:564–571`) —
 //              upstream's own "unknown is red", the report-the-failure colour.
-//   QSLOT50-5  `gamedata->LoadTable("modal")` (`Actor.cpp:1636`) is not silent (`GameData.h:142`
+//   QSLOT50-5  `gamedata->LoadTable("modal")` (`Actor.cpp:1639`) is not silent (`GameData.h:142`
 //              defaults `silent` false), so a missing table must log (rule 12).
 
 import assert from "node:assert/strict";
@@ -57,7 +57,7 @@ function withStaticDefaultButtons(fn) {
 
 const row = (v) => new Array(GUIBT_COUNT).fill(v);
 
-test("QSLOT50-3: a class row is assigned into the static DefaultButtons (Actor.cpp:9987–9998)", () =>
+test("QSLOT50-3: a class row is assigned into the static DefaultButtons (Actor.cpp:10061–10072)", () =>
 	withStaticDefaultButtons(() => {
 		const a = new Actor({});
 		a.createStats();
@@ -76,7 +76,7 @@ test("QSLOT50-3: a class row is assigned into the static DefaultButtons (Actor.c
 		assert.deepEqual(Array.from(DefaultButtons), row(11), "the static took the class row");
 	}));
 
-test("QSLOT50-3: SetActionButtonRow copies, so later static writes do not move an actor (Actor.cpp:9081–9086)", () =>
+test("QSLOT50-3: SetActionButtonRow copies, so later static writes do not move an actor (Actor.cpp:9155–9160)", () =>
 	withStaticDefaultButtons(() => {
 		const a = new Actor({});
 		a.createStats();
@@ -87,7 +87,7 @@ test("QSLOT50-3: SetActionButtonRow copies, so later static writes do not move a
 		assert.equal(a.PCStats.QSlots[0], 11, "the actor owns its copy of the row");
 	}));
 
-test("QSLOT50-3: a class with no matching OtherGUIButtons row keeps the static as it stands (Actor.cpp:9988–9997)", () =>
+test("QSLOT50-3: a class with no matching OtherGUIButtons row keeps the static as it stands (Actor.cpp:10062–10071)", () =>
 	withStaticDefaultButtons(() => {
 		// The oracle's fall-through: `myrow` still refers to DefaultButtons, which the *previous*
 		// classed InitButtons left holding that class's row. Nothing resets it, so the late
@@ -151,7 +151,7 @@ test("MW50-5: a known row still passes through untouched", () => {
 	assert.equal(dm.getColor(9).g, 255);
 });
 
-test("QSLOT50-5: modal.2da is read through the non-silent GameData path (Actor.cpp:1636, GameData.h:142)", async () => {
+test("QSLOT50-5: modal.2da is read through the non-silent GameData path (Actor.cpp:1639, GameData.h:142)", async () => {
 	const { readModalStates } = await import("../src/core/Scriptable/Actor.js");
 	// The read goes through GameData::LoadTable (`GameData.cpp:108–129`), whose `silent` defaults
 	// to false (`GameData.h:142`) — that default is what makes a missing table log. The port used

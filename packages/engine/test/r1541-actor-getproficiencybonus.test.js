@@ -1,5 +1,5 @@
 // r1541 — verify Actor.getProficiencyBonus (Actor.js) against upstream
-// Actor.cpp:6890–6983: racial THAC0 bonus via GetRacialTHAC0Bonus(wi.prof, race);
+// Actor.cpp:6930–7023: racial THAC0 bonus via GetRacialTHAC0Bonus(wi.prof, race);
 // third-person branch returns early (dwmods.2da table when dual wielding, with the
 // ranger light-armor free ambidexterity/2WF and the WEAPON_FINESSE off-hand SIMPLEWEAPONS
 // bonus); otherwise weapon-style selection: dual → WS.TwoWeapons (left/right THAC0+damage

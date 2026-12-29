@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1606 — Movable::TrimStaleLeadingSteps pinned through the public
-// OnPathCalculated entry (Movable.cpp:752–779, trim at :765–776): when the
+// OnPathCalculated entry (Movable.cpp:737–764, trim at :765–776): when the
 // request source differs from Pos, leading path nodes that lie behind the
 // actor (dot(towardFirst, onward) < 0) and whose successor is walkable are
 // dropped, and the new first leg's orientation is recomputed from Pos.
@@ -42,7 +42,7 @@ const request = (source, minDistance = 0) => ({
 	destination: new Point(120, 100),
 });
 
-test("r1606 OnPathCalculated drops stale leading nodes behind Pos and reorients the new first leg (Movable.cpp:765–776)", () => {
+test("r1606 OnPathCalculated drops stale leading nodes behind Pos and reorients the new first leg (Movable.cpp:750–761)", () => {
 	const mv = mk();
 	// first node (90,100) is behind Pos (100,100): dot((90-100),(110-90)) = -200 < 0 → drop;
 	// then (110,100)→(120,100): dot = 10*10 ≥ 0 → stop
@@ -60,7 +60,7 @@ test("r1606 OnPathCalculated drops stale leading nodes behind Pos and reorients 
 	assert.equal(mv.requestedGoalDistance, 16, "WalkTo keeps minDistance as goal distance");
 });
 
-test("r1606 TrimStaleLeadingSteps (Movable.cpp:585–615) no-ops when source == Pos", () => {
+test("r1606 TrimStaleLeadingSteps (Movable.cpp:570–600) no-ops when source == Pos", () => {
 	const mv = mk();
 	const next = [node(90, 100), node(110, 100)];
 	mv.onPathCalculated(next, request(new Point(100, 100)));
@@ -68,7 +68,7 @@ test("r1606 TrimStaleLeadingSteps (Movable.cpp:585–615) no-ops when source == 
 	assert.deepEqual([mv.path[0].point.x, mv.path[0].point.y], [90, 100]);
 });
 
-test("r1606 TrimStaleLeadingSteps keeps forward nodes and stops at an unwalkable successor (Movable.cpp:769–774)", () => {
+test("r1606 TrimStaleLeadingSteps keeps forward nodes and stops at an unwalkable successor (Movable.cpp:754–759)", () => {
 	const mv = mk();
 	// all nodes ahead: dot ≥ 0 → no drop at all
 	mv.onPathCalculated([node(110, 100), node(120, 100)], request(new Point(0, 0)));

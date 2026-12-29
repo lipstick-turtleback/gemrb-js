@@ -239,9 +239,9 @@ function readAscii(ms, len) {
  * @property {number} spellDesc strref @80 (SPLImporter.cpp:119)
  * @property {number} spellDescIdentified strref @84 (SPLImporter.cpp:120)
  * @property {string} completionSound ResRef @16 (Scriptable::CastSpellEnd
- *   plays it, Scriptable.cpp:1021ff)
+ *   plays it, Scriptable.cpp:1024ff)
  * @property {number} flags @24 (SF_SIMPLIFIED_DURATION = 0x10000 etc.)
- * @property {number} spellType @28 (IE_SPL_* 1..7; Scriptable.cpp:1346+)
+ * @property {number} spellType @28 (IE_SPL_* 1..7; Scriptable.cpp:1349+)
  * @property {number} exclusionSchool @30
  * @property {number} priestType @32
  * @property {number} castingGraphics @34
@@ -416,7 +416,7 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 }
 
 /**
- * ResolveSpellName / ResolveSpellNumber helpers (GSUtils.cpp:147–165): a
+ * ResolveSpellName / ResolveSpellNumber helpers (GSUtils.cpp:145–163): a
  * spell number encodes `type * 1000 + id` where the type selects the four-
  * letter suffix table {SPIT, SPPR, SPWI, SPIN, SPCL}; the id is zero-padded
  * to three digits. `type > 4` (or negative) has no suffix entry, so the
@@ -427,14 +427,14 @@ export function parseSpl({ name = "<memory>", bytes } = {}) {
 export function spellNumberToResRef(spellNumber) {
 	if (!Number.isInteger(spellNumber)) return null;
 	const type = Math.trunc(spellNumber / 1000);
-	if (type < 0 || type > 4) return null; // GSUtils.cpp:155 `if (type > 4) return false`
+	if (type < 0 || type > 4) return null; // GSUtils.cpp:153 `if (type > 4) return false`
 	const id = spellNumber % 1000;
 	if (id < 0) return null;
 	return SPELL_SUFFICES[type] + String(id).padStart(3, "0");
 }
 
 /**
- * ResolveSpellNumber inverse helper (GSUtils.cpp:174ff): "SPIN943" → 3943.
+ * ResolveSpellNumber inverse helper (GSUtils.cpp:172ff): "SPIN943" → 3943.
  * @param {string} resRef
  * @returns {number|null} spell number or null when the prefix is unknown
  */

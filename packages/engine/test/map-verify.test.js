@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins for the Map batch verified r1224: GetProjectileCount (:891–895),
-// GetEntrance (:2566–2574 + Map.h:505 index overload — case-insensitive names,
-// bug fix), GetEntranceCount (Map.h:506), GetSpawn (:3121–3129), GetSpawnCount
-// (Map.h:587), RandomWalk (:2696–2699), Dump (:2640–2669).
+// GetEntrance (:2566–2574 + Map.h:507 index overload — case-insensitive names,
+// bug fix), GetEntranceCount (Map.h:508), GetSpawn (:3121–3129), GetSpawnCount
+// (Map.h:589), RandomWalk (:2696–2699), Dump (:2640–2669).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -25,17 +25,17 @@ test("getProjectileCount resets the iterator to begin and returns the count (:89
 	assert.equal(idx.index, 0);
 });
 
-test("getEntrance: index overload, case-insensitive name scan (:2566–2574, Map.h:505)", () => {
+test("getEntrance: index overload, case-insensitive name scan (:2566–2574, Map.h:507)", () => {
 	const map = mkMap();
 	const ent = { name: "exit0602", pos: new Point(300, 400), face: 12 };
 	map.entrances = [ent];
 	assert.equal(map.getEntrance("Exit0602"), ent, "ieVariable == is case-insensitive");
 	assert.equal(map.getEntrance(0), ent, "index overload (:505)");
 	assert.equal(map.getEntrance("nope"), null, ":2573 nullptr");
-	assert.equal(map.getEntranceCount(), 1, "Map.h:506");
+	assert.equal(map.getEntranceCount(), 1, "Map.h:508");
 });
 
-test("getSpawn/getSpawnCount: case-insensitive name scan (:3121–3129, Map.h:587)", () => {
+test("getSpawn/getSpawnCount: case-insensitive name scan (:3121–3129, Map.h:589)", () => {
 	const map = mkMap({ spawns: [{ name: "Spawn01", pos: new Point(50, 60) }] });
 	assert.equal(map.getSpawn("spawn01").name, "Spawn01");
 	assert.equal(map.getSpawn("other"), null);

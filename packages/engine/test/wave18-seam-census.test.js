@@ -5,10 +5,10 @@
 // rows came from two such objects:
 //
 //   * `fxctx` (the opcode context the FX/IWD/PST handlers spread) lacked `getGameControl`
-//     (FXOpcodes.cpp:7918–7922, op 0x133's SetTracker limb — W18-S1-01) and `getListFrom2DA`
-//     (IWDOpcodes.cpp:2525–2528, op 421's projectile-immunity loop) while `fxServices` carried
-//     both; `getEffect` (Interface.cpp:3721–3736) was the third read with no supplier.
-//   * the `CharAnimations` services bag lacked `exists` (CharAnimations.cpp:396),
+//     (FXOpcodes.cpp:7953–7957, op 0x133's SetTracker limb — W18-S1-01) and `getListFrom2DA`
+//     (IWDOpcodes.cpp:2532–2535, op 421's projectile-immunity loop) while `fxServices` carried
+//     both; `getEffect` (Interface.cpp:3719–3734) was the third read with no supplier.
+//   * the `CharAnimations` services bag lacked `exists` (CharAnimations.cpp:426),
 //     `randomFlip` (:1411, :1839) and `rand` (:1274), so `!undefined` forced every
 //     `IE_ANI_TWENTYTWO` avatar to a 1-handed weapon type and three RNG draws were constants.
 //
@@ -96,7 +96,7 @@ test("every ctx.<name> an opcode handler reads is supplied by boot (the W18-S1 f
 	);
 	// The two rows this wave fixed must stay fixed even if the fill-in list is rewritten.
 	assert.ok(supplied.has("getGameControl"), "fxctx carries core->GetGameControl");
-	// W18-S1-02 — IWD2 421 EntropyShield's projectile-immunity list (IWDOpcodes.cpp:2525–2528).
+	// W18-S1-02 — IWD2 421 EntropyShield's projectile-immunity list (IWDOpcodes.cpp:2532–2535).
 	assert.ok(supplied.has("getListFrom2DA"), "fxctx carries core->GetListFrom2DA");
 	assert.ok(supplied.has("getEffect"), "fxctx carries core->GetEffect");
 });
@@ -152,7 +152,7 @@ function twentyTwo() {
 }
 
 test("SetWeaponType keeps a two-handed TWENTYTWO weapon when Exists answers true", () => {
-	// CharAnimations.cpp:391–394 — `if (!Exists(test, IE_BAM_CLASS_ID, true)) w = 0;` The port
+	// CharAnimations.cpp:421–424 — `if (!Exists(test, IE_BAM_CLASS_ID, true)) w = 0;` The port
 	// must not read a missing seam as "does not exist": that is what forced w to 0 (W18-S5-01).
 	const seen = [];
 	const ca = twentyTwo();
@@ -170,7 +170,7 @@ test("SetWeaponType keeps a two-handed TWENTYTWO weapon when Exists answers true
 	const absent = twentyTwo();
 	absent.services = { exists: () => false };
 	absent.setWeaponType(WeaponType.TWO_HANDED);
-	// CharAnimations.cpp:393 — `wt = 0`: SlashPrefix[0] is the 1-handed "a1" cycle.
+	// CharAnimations.cpp:423 — `wt = 0`: SlashPrefix[0] is the 1-handed "a1" cycle.
 	assert.equal(absent.WeaponType, 0, "a missing BAM falls back to the 1-handed animation");
 });
 

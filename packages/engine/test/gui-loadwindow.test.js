@@ -198,7 +198,7 @@ test("LoadWindow loads the pack, instantiates the CHU window and focuses it", ()
 	assert.equal(win.frame.h, 50);
 	assert.equal(win.frame.x, 400 - 50);
 	assert.equal(win.frame.y, 600 - 50);
-	// GUIScript.cpp:527–529 — the GemRB.LoadWindow binding turns AlphaChannel on.
+	// GUIScript.cpp:525–527 — the GemRB.LoadWindow binding turns AlphaChannel on.
 	assert.ok(win.flags & WindowFlags.AlphaChannel);
 	// GUIFactory.cpp:14–22 — the (pack, windowId) scripting alias.
 	assert.equal(getWindow(8, nameA), win);
@@ -217,7 +217,7 @@ test("LoadWindow loads the pack, instantiates the CHU window and focuses it", ()
 	assert.equal(area.scrollbar, win.getControl(5));
 	// The old extra pin here was `bar.textareaId === 4` — ScrollBar.h has no such
 	// back-pointer (W18-S5-08 removed it). TextArea::SetScrollbar wires the bar into the
-	// TextArea's ScrollView (TextArea.cpp:652–660), so pin that link instead.
+	// TextArea's ScrollView (TextArea.cpp:660–668), so pin that link instead.
 	assert.equal(area.scrollview.vscroll, win.getControl(5));
 });
 

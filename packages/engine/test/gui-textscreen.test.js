@@ -111,7 +111,7 @@ function makeSvc(win, flags = {}) {
 			calls.loads.push([id, pack]);
 			return win;
 		},
-		// SpriteFromPy's ImageMgr lookup (GUIScript.cpp:2257–2263): TextScreen.py:116,119
+		// SpriteFromPy's ImageMgr lookup (GUIScript.cpp:2258–2264): TextScreen.py:116,119
 		// hand a resref to SetPicture/SetBackground, which resolve it here.
 		getImage: (ref) => ({ ref, Frame: { x: 0, y: 0, w: 10, h: 10 } }),
 		getView: (group) => views.get(group) ?? null,

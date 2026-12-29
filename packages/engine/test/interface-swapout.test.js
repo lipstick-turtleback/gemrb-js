@@ -1,4 +1,4 @@
-// Interface::SwapoutArea (Interface.cpp:3739–3776): AF_NOSAVE areas log DEBUG
+// Interface::SwapoutArea (Interface.cpp:3737–3774): AF_NOSAVE areas log DEBUG
 // and drop the cache entry; a failed PutArea warns and drops the cache entry;
 // a successful write keeps the freshly committed cache file.
 // SPDX-License-Identifier: GPL-2.0-or-later

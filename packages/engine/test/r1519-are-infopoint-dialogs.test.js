@@ -1,6 +1,6 @@
 // r1519 — the ARE info-point record's INFOPOINT_DIALOGS tail.
 //
-// AREImporter.cpp:607–612 reads four extra fields for games with the feature: the enter sound, the
+// AREImporter.cpp:598–603 reads four extra fields for games with the feature: the enter sound, the
 // travel talk position, the dialog strref and the dialog resref. They sit in the first 24 of the 36
 // bytes the reader otherwise skips (the stride stays 0xC4), so skipping them never shifted the record
 // — it only blanked data the engine then uses: InfoPoint::Entered (:175–178) falls back to TalkPos
@@ -84,7 +84,7 @@ test("r1519/r1622 IA-1: INFOPOINT_DIALOGS fields are read after the 36 reserved 
 	// Everything before the tail is unaffected, and the stride is still 0xC4.
 	assert.deepEqual(ip.usePoint, { x: 120, y: 210 });
 	// The stride is still 0xC4; the always-written 144-byte song block follows it
-	// (SongHeader is never 0: AREImporter.cpp:1689, PutMapAmbients :2520–2536).
+	// (SongHeader is never 0: AREImporter.cpp:1680, PutMapAmbients :2520–2536).
 	assert.equal(are.infoPointsOffset + 0xc4, are.songHeader, "one record is exactly 0xC4 bytes");
 	assert.equal(
 		bytes.length,
@@ -92,7 +92,7 @@ test("r1519/r1622 IA-1: INFOPOINT_DIALOGS fields are read after the 36 reserved 
 		"song block 144 B + the always-written rest block",
 	);
 	// r1750 (wave-14 S3-04): RestHeader = headersize; headersize += 0xe4, unconditionally
-	// (AREImporter.cpp:1696–1697, :1867–1868).
+	// (AREImporter.cpp:1687–1688, :1867–1868).
 	assert.equal(are.restHeader, are.songHeader + 144);
 });
 
@@ -117,7 +117,7 @@ test("r1519: without the feature the tail stays unread and the stride is unchang
 test("r1519/r1622 IA-1: the dialog fields sit AFTER the 36 reserved bytes (record offset 0xAC)", () => {
 	// 32 name + 2 type + 8 bbox + 2 count + 4 first + 4 trigger + 4 cursor + 8 destination +
 	// 32 entrance + 4 flags + 4 overhead + 8 trap words + 4 launch + 8 key + 8 script + 4 usePoint
-	// + 36 reserved = 0xAC (AREImporter.cpp:603–612 seeks 36 BEFORE the reads; the
+	// + 36 reserved = 0xAC (AREImporter.cpp:594–603 seeks 36 BEFORE the reads; the
 	// r1519 pin had the fields at 0x88, i.e. inside the reserved area)
 	const TAIL = 0xac;
 	const bytes = serializeAre({ ...minimalArea(), hasInfopointDialogs: true });

@@ -1,5 +1,5 @@
 // Batch 77 — Scriptable SpellcraftCheck (round 544).
-// Pins Scriptable.cpp:1182–1215 (IWD2 spell identification) and fixes the
+// Pins Scriptable.cpp:1185–1218 (IWD2 spell identification) and fixes the
 // DisplayString overHead fallback (SetText, not setText).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -76,7 +76,7 @@ const detective = (o = {}) => ({
 	...o,
 });
 
-test("SpellcraftCheck gates: 3ed, enemy caster, area (Scriptable.cpp:1184–1186)", () => {
+test("SpellcraftCheck gates: 3ed, enemy caster, area (Scriptable.cpp:1187–1189)", () => {
 	const d = detective();
 	const non3ed = scene({ third: false, neighbours: [d] });
 	non3ed.s.spellcraftCheck(non3ed.caster, "SPWI304");
@@ -92,7 +92,7 @@ test("SpellcraftCheck gates: 3ed, enemy caster, area (Scriptable.cpp:1184–1186
 	assert.equal(noarea.rolls.length, 0, "null caster");
 });
 
-test("SpellcraftCheck: radius query flags + checker (Scriptable.cpp:1191)", () => {
+test("SpellcraftCheck: radius query flags + checker (Scriptable.cpp:1194)", () => {
 	const d = detective();
 	const { s, caster, rolls } = scene({ neighbours: [d] });
 	s.spellcraftCheck(caster, "SPWI304");
@@ -102,7 +102,7 @@ test("SpellcraftCheck: radius query flags + checker (Scriptable.cpp:1191)", () =
 	assert.equal(rolls[0].p, caster.Pos);
 });
 
-test("SpellcraftCheck: success announces overhead + roll string (Scriptable.cpp:1204–1211)", () => {
+test("SpellcraftCheck: success announces overhead + roll string (Scriptable.cpp:1207–1214)", () => {
 	const d = detective();
 	const { s, caster, rolls } = scene({ neighbours: [d], roll: () => 15 });
 	s.spellcraftCheck(caster, "SPWI304");
@@ -112,7 +112,7 @@ test("SpellcraftCheck: success announces overhead + roll string (Scriptable.cpp:
 	assert.deepEqual(rs.rollString, [ieStrRef.ROLL15, GUIColors.LIGHTGREY, d, 27, 18, 2]);
 });
 
-test("SpellcraftCheck: failure, skips, first-success break (Scriptable.cpp:1194–1212)", () => {
+test("SpellcraftCheck: failure, skips, first-success break (Scriptable.cpp:1197–1215)", () => {
 	const low = scene({ neighbours: [detective()], roll: () => 1 });
 	low.s.spellcraftCheck(low.caster, "SPWI304");
 	// 1 + 10 + 2 = 13 <= 18
@@ -136,14 +136,14 @@ test("SpellcraftCheck: failure, skips, first-success break (Scriptable.cpp:1194�
 	assert.equal(secondQueried, false, "breaks after the first success");
 });
 
-test("SCA-1: Spellcraft narrows the level plus 15 to a signed DC (Scriptable.cpp:1188–1205)", () => {
+test("SCA-1: Spellcraft narrows the level plus 15 to a signed DC (Scriptable.cpp:1191–1208)", () => {
 	const { s, caster, rolls } = scene({ spellLevel: 0xfffffffe, neighbours: [detective()] });
 	s.spellcraftCheck(caster, "SPWI304");
 	assert.equal(s.overHead.getText(0), ".:Casts Fireball:.");
 	assert.equal(rolls.find((r) => r.rollString)?.rollString[4], 13);
 });
 
-test("SCA-1: a stored skill penalty reduces the Spellcraft roll (Scriptable.cpp:1197–1205)", () => {
+test("SCA-1: a stored skill penalty reduces the Spellcraft roll (Scriptable.cpp:1200–1208)", () => {
 	const d = detective({
 		spellcraft: 0xffffffff,
 		intMod: 4,

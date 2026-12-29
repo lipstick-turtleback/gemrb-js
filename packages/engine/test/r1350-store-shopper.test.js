@@ -49,7 +49,7 @@ test("r1350: IsItemAvailable passes game->GetSelectedPCSingle(false) to the trig
 test("r1350: only the Game supplies the shopper — facade names are not a provider (Store.cpp:59)", () => {
 	// W19-S4-05 removed the three facade fallbacks this case used to pin: no caller in the
 	// tree ever handed `Store` a `GameGetSelectedPCSingle`/`getSelectedPC`/`getPC` bag (the
-	// facade binding is an alias on the host object, GUIScript.cpp:1985-2000, and every
+	// facade binding is an alias on the host object, GUIScript.cpp:1986-2001, and every
 	// engine caller wraps `{ game }`). Upstream reads `core->GetGame()` and nothing else, so
 	// a facade-shaped bag leaves the trigger with upstream's own null shopper.
 	const s = new Store();

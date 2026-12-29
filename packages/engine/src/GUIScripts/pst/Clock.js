@@ -5,7 +5,7 @@
 // clock in three tokens (`CLOCK_HOUR`, `CLOCK_MINUTE`, `CLOCK_AMPM`) derived from game seconds.
 //
 // The two files share their function names because GemRB loads them by name per game type
-// (GUIScript.cpp:13232–13245), which is why this module wins for `pst` through
+// (GUIScript.cpp:13253–13266), which is why this module wins for `pst` through
 // `GAME_SCRIPT_MODULES.pst` and the shared one stays the bg2/iwd2 dial.
 
 import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";

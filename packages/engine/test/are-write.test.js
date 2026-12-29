@@ -177,7 +177,7 @@ test("PutTraps writes dormant projectile traps and GetTrap restores them", () =>
 	const header = parseAre({ name: "AR0100", bytes: out });
 	const entities = parseAreEntities(out, header);
 	// GetSortedTraps: equal heights insert first, so the writer reverses map order
-	// (AREImporter.cpp:2413–2483); the missile ID is one-based and TRAPBOOM repeats.
+	// (AREImporter.cpp:2404–2474); the missile ID is one-based and TRAPBOOM repeats.
 	assert.deepEqual(
 		entities.traps.map((t) => [t.resref, t.projectileId, t.frequency, t.duration, t.pos, t.owner]),
 		[
@@ -189,7 +189,7 @@ test("PutTraps writes dormant projectile traps and GetTrap restores them", () =>
 		entities.traps.every((t) => t.targetType === IE.EA_EVILCUTOFF && t.effects.length === 1),
 	);
 
-	// GetTrap (AREImporter.cpp:1350–1403): rebuild each projectile with its effects and caster.
+	// GetTrap (AREImporter.cpp:1341–1394): rebuild each projectile with its effects and caster.
 	const made = [];
 	const caster = { getGlobalID: () => 501, getThiefLevel: () => 0, getXPLevel: () => 9 };
 	const actorServices = {
@@ -257,7 +257,7 @@ test("PutTraps writes dormant projectile traps and GetTrap restores them", () =>
 	assert.ok(made.every((p) => p.area === back && back.projectiles.includes(p)));
 });
 
-test("Map::LastSaveTime is decoded and written back for a library area (AREImporter.cpp:285, :1487, :1812)", () => {
+test("Map::LastSaveTime is decoded and written back for a library area (AREImporter.cpp:276, :1487, :1812)", () => {
 	const { header, map } = load();
 	assert.equal(
 		map.LastSaveTime,
@@ -274,7 +274,7 @@ test("Map::LastSaveTime is decoded and written back for a library area (AREImpor
 	assert.equal(library.lastSave, 4242, "UseAsLibrary writes the area's own stamp");
 });
 
-test("AF_NAME_OVERRIDE keeps the area variable as origScriptName (AREImporter.cpp:1131–1136)", () => {
+test("AF_NAME_OVERRIDE keeps the area variable as origScriptName (AREImporter.cpp:1122–1127)", () => {
 	const { header, entities } = load();
 	const stub = entities.actors[0];
 	stub.flags |= 8; // AF_NAME_OVERRIDE
@@ -303,7 +303,7 @@ test("AF_NAME_OVERRIDE keeps the area variable as origScriptName (AREImporter.cp
 	assert.equal(written.actors[0].name.replace(/\0+$/, ""), "OverrideName");
 });
 
-test("a V1.0 area stores ignoredFields.altName even when empty (AREImporter.cpp:1163–1166)", () => {
+test("a V1.0 area stores ignoredFields.altName even when empty (AREImporter.cpp:1154–1157)", () => {
 	const { header, entities } = load();
 	assert.equal(header.version, "AREAV1.0");
 	const stub = entities.actors[0];
@@ -325,7 +325,7 @@ test("a V1.0 area stores ignoredFields.altName even when empty (AREImporter.cpp:
 	assert.equal(actor.ignoredFields.altName, "");
 });
 
-test("PutTiles writes the area's tiled objects (AREImporter.cpp:2493–2508)", () => {
+test("PutTiles writes the area's tiled objects (AREImporter.cpp:2484–2499)", () => {
 	const { header, entities } = load();
 	const tileMap = new TileMap({});
 	const map = importArea(

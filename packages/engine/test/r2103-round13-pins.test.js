@@ -50,6 +50,6 @@ test("WMT-2/WMT-3: the world-map bags carry the gamedata and the global reader",
 	// which is this bag (createView's `svc`).
 	assert.equal(typeof svc.getGameData, "function", "the alias probe has a GameData seam");
 	assert.ok(svc.getGameData(), "…and the object itself");
-	// WorldMap.cpp:520–541 needs Game::GetGlobal for the WORLDE rows.
+	// WorldMap.cpp:517–538 needs Game::GetGlobal for the WORLDE rows.
 	assert.equal(typeof eng.game?.getGlobal, "function", "the game answers GetGlobal");
 });

@@ -10,7 +10,7 @@ import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { installPythonBindings, spriteFromPy } from "../src/plugins/GUIScript/GUIScript.js";
 
-/** The installed Python surface (GUIScript.cpp:12811–13136) over a facade with getImage. */
+/** The installed Python surface (GUIScript.cpp:12831–13157) over a facade with getImage. */
 function facade(images = {}) {
 	const gs = spyGs(images);
 	const svc = installPythonBindings({
@@ -105,7 +105,7 @@ test("r1968 a resref that does not resolve is a logged error, not a silent null 
 	assert.match(lines[0].message, /NOSUCHART/, "the log names the missing resource");
 });
 
-test("r1968 View_SetBackground: resref, colour and None keep their three laws (GUIScript.cpp:2242–2266)", () => {
+test("r1968 View_SetBackground: resref, colour and None keep their three laws (GUIScript.cpp:2243–2267)", () => {
 	const art = { Frame: { x: 0, y: 0, w: 640, h: 480 } };
 	const { svc } = facade({ STARTOLD: art });
 	const view = stubView();
@@ -130,7 +130,7 @@ test("r1968 View_SetBackground leaves the background alone when the resref is mi
 	assert.match(lines.at(-1).message, /GONE/);
 });
 
-test("r1968 Button_SetPicture resolves the resref, then the default, then clears (GUIScript.cpp:3371–3399)", () => {
+test("r1968 Button_SetPicture resolves the resref, then the default, then clears (GUIScript.cpp:3372–3400)", () => {
 	const art = { Frame: { x: 0, y: 0, w: 8, h: 8 } };
 	const fallback = { Frame: { x: 0, y: 0, w: 8, h: 8 } };
 	const { svc } = facade({ ICON: art, NOPORTSM: fallback });

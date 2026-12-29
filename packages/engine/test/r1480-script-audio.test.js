@@ -42,7 +42,7 @@ function actor({ InParty = 0, ea = IE.EA_NEUTRAL } = {}) {
 			createEffect: () => ({ Parameters: [], Parameter4: 0 }),
 		},
 		setModal: () => {},
-		// SpellCastEffect continues into the glow duration bookkeeping (Actions.cpp:7446–7474)
+		// SpellCastEffect continues into the glow duration bookkeeping (Actions.cpp:7474–7502)
 		setWait: () => {},
 		getStat2: () => 0,
 	};
@@ -92,7 +92,7 @@ test("PlaySoundNotRanged uses the ScreenAction preset, no position (Actions.cpp:
 	assert.deepEqual(r._calls[0], ["preset", "SLAM", AudioPreset.SCREEN_ACTION, SFXChannel.ACTIONS]);
 });
 
-test("SpellCastEffect picks the voice channel by party slot or EA (Actions.cpp:7437–7444)", () => {
+test("SpellCastEffect picks the voice channel by party slot or EA (Actions.cpp:7465–7472)", () => {
 	const cases = [
 		[{ InParty: 3 }, SFXChannel.CHAR0 + 2, "party slot 3 → Char0+2"],
 		[{ InParty: 0, ea: IE.EA_EVILCUTOFF + 1 }, SFXChannel.MONSTER, "evil non-party → Monster"],

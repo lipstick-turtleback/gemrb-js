@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/items/item-icons-and-trade.md — the three laws this page states
 // that the ITM decode tests do not: the timed-item word, the slot-number ↔ file-row
-// reverse lookup and the alias row (Interface.cpp:2740–2811; Inventory.h:145–180).
+// reverse lookup and the alias row (Interface.cpp:2745–2816; Inventory.h:146–181).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SlotTable } from "@gemrb-js/engine/core/Interface.js";
@@ -9,7 +9,7 @@ import { CREItem } from "@gemrb-js/engine/core/Inventory.js";
 import { Table } from "@gemrb-js/engine/core/Table.js";
 
 // Three file rows whose names are slot numbers, plus a fourth whose name is past the
-// table (upstream skips it: `if (i >= SlotTypes) continue`, Interface.cpp:2737).
+// table (upstream skips it: `if (i >= SlotTypes) continue`, Interface.cpp:2742).
 const SLOTTYPE = `2DA V1.0
 *
            SLOTTYPE   ID         RESREF     TOOLTIP    EFFECT   FLAGS  SAVEORDER

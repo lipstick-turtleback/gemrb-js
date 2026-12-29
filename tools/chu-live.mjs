@@ -134,7 +134,7 @@ for (const ref of ["SPPR101", "SPPR205", "SPPR311"])
 engine.game.joinParty(cleric);
 // Character generation sets the party reputation (BGCommon.py:25–27, REPSTART; bg2/Game.py:134
 // uses 100). The harness skips chargen, and JoinParty copied the first member's IE_REPUTATION
-// (Game.cpp:471), which the campaign CRE leaves at 0. At 0, GUISTORE's `reputation // 10 - 1`
+// (Game.cpp:474), which the campaign CRE leaves at 0. At 0, GUISTORE's `reputation // 10 - 1`
 // reads the REPMODST default column, so every store quote came out ten times its price.
 engine.game.setReputation(100);
 if (args.outcomes) {
@@ -396,7 +396,7 @@ async function clickSweep(firstWin, panel, reopen = null) {
 			console.error(`live: ${panel}: the reopened panel has no control at position ${position}`);
 			break;
 		}
-		// Window.cpp:541–545 hit-tests after converting from screen coordinates.
+		// Window.cpp:544–548 hit-tests after converting from screen coordinates.
 		const centre = control.convertPointToScreen(
 			new Point(Math.floor(control.frame.w / 2), Math.floor(control.frame.h / 2)),
 		);

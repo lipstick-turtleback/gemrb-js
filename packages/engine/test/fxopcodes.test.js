@@ -123,7 +123,7 @@ function buildRegistry(ctx = {}) {
 	return reg;
 }
 
-/** The portrait-icon law (Actor.cpp:2604–2613 → PCStatsStruct::EnableState). */
+/** The portrait-icon law (Actor.cpp:2607–2616 → PCStatsStruct::EnableState). */
 const hasIcon = (a, icon) =>
 	Boolean(a.PCStats?.States.some((state) => state.enabled && state.state === icon));
 
@@ -131,13 +131,13 @@ const hasIcon = (a, icon) =>
 function wiredActor(reg, services = {}, stats = {}) {
 	// BG2:EE ships splstate.ids whose highest value reaches SS_DISEASED=250
 	// (opcode_params.h:207), so InitActorTables sizes the spell-state bitfield to
-	// ≥8 words (Actor.cpp:2290–2302); the headless CFGCache default (6) would gate it out.
+	// ≥8 words (Actor.cpp:2293–2305); the headless CFGCache default (6) would gate it out.
 	const svc = { rand: (lo) => lo, spellStatesSize: 8, ...services };
 	const a = new Actor(svc);
-	a.createStats(); // PCStatsStruct — the portrait-icon store (Actor.cpp:6521–6528)
+	a.createStats(); // PCStatsStruct — the portrait-icon store (Actor.cpp:6561–6568)
 	a.registerDefaultPCFs();
-	// Upstream ctor checkHP=2 (Actor.h:326) skips pcf_hitpoint until the tick
-	// transition (Actor.cpp:2827) clears it; these opcode tests exercise HP law
+	// Upstream ctor checkHP=2 (Actor.h:325) skips pcf_hitpoint until the tick
+	// transition (Actor.cpp:2830) clears it; these opcode tests exercise HP law
 	// post-transition (the hack itself is pinned in actor-pcf.test.js).
 	a.Timers.checkHP = 0;
 	a.InternalFlags |= IF.INITIALIZED | IF.USEDSAVE;
@@ -174,7 +174,7 @@ test("OpcodeRegistry binds names ↔ opcodes from effects.ids (EffectQueue.cpp:3
 	assert.equal(desc.opcode, 44, "reverse-linked");
 	assert.equal(reg.getOpcodeDesc(999), null, "out of range");
 	// Stat modifiers carry EFFECT_SPECIAL_UNDO (FXOpcodes.cpp:560 effectnames[]) —
-	// RemoveLevelEffects (EffectQueue.cpp:1655) relies on it.
+	// RemoveLevelEffects (EffectQueue.cpp:1658) relies on it.
 	assert.equal(reg.getOpcodeFlags(44), EFFECT_FLAGS.SPECIAL_UNDO);
 });
 
@@ -446,7 +446,7 @@ test("END-TO-END: Protection:Opcode sets the IE_IMMUNITY bit", () => {
 });
 
 test("END-TO-END: StealthModifier STAT_MOD + AC per-type ReverseToHit sign", () => {
-	// HandleBonus reads the game's ReverseToHit feature (FXOpcodes.cpp:877–892)
+	// HandleBonus reads the game's ReverseToHit feature (FXOpcodes.cpp:884–899)
 	const reg = buildRegistry({ hasFeature: (f) => f === GFFlags.REVERSE_TOHIT });
 	const a = wiredActor(reg, {}, { [IE.IE_STEALTH]: 20 });
 	const q = spellQueue(reg);
@@ -515,7 +515,7 @@ test("END-TO-END: unknown opcode → ABORT, effect tombstoned", () => {
 	assert.equal(f.TimingMode, FX_DURATION.JUST_EXPIRED);
 });
 
-test("fx_unknown logs its full payload and expires without an actor (FXOpcodes.cpp:8667–8671)", () => {
+test("fx_unknown logs its full payload and expires without an actor (FXOpcodes.cpp:8702–8706)", () => {
 	const messages = [];
 	toggleLogging(true);
 	addLogWriter({
@@ -715,7 +715,7 @@ test("END-TO-END: State:Stun sets the bit + portrait icon; guards dead/cutscene/
 	assert.ok(awake.hasSpellState(OpcodeParams.SS_AWAKE));
 });
 
-test("r1622 FA-6: power-word stun iwd2 (Parameter2==2, FirstApply) sets HP-tiered stun (FXOpcodes.cpp:2377–2400)", () => {
+test("r1622 FA-6: power-word stun iwd2 (Parameter2==2, FirstApply) sets HP-tiered stun (FXOpcodes.cpp:2389–2412)", () => {
 	const reg = buildRegistry();
 	const a = wiredActor(reg, { roll: (n, sides) => n * sides }, { [IE.IE_HITPOINTS]: 80 });
 	const q = spellQueue(reg);
@@ -943,7 +943,7 @@ test("END-TO-END: Eye of Fortitude prelude aborts a state setter", () => {
 	let removedSpell = null;
 	const reg2 = buildRegistry();
 	const a2 = wiredActor(reg2);
-	// target->spellbook.RemoveSpell(SevenEyes[EYE_FORT]) (FXOpcodes.cpp:1930-style prelude)
+	// target->spellbook.RemoveSpell(SevenEyes[EYE_FORT]) (FXOpcodes.cpp:1942-style prelude)
 	a2.spellbook.removeSpell = (res) => {
 		removedSpell = res;
 	};
@@ -1207,7 +1207,7 @@ test("END-TO-END: State:Hold (ids-gated) + Cure:Hold", () => {
 	assert.equal(a.fxqueue.effects[1].TimingMode, FX_DURATION.JUST_EXPIRED, "HELD icon removed");
 });
 
-test("END-TO-END: State:HoldNoIcon sets HELPLESS + no portrait (FXOpcodes.cpp:5319)", () => {
+test("END-TO-END: State:HoldNoIcon sets HELPLESS + no portrait (FXOpcodes.cpp:5346)", () => {
 	const reg = buildRegistry();
 	const a = wiredActor(reg, {}, { [IE.IE_FACTION]: 5 });
 	const res = spellQueue(reg).applyEffect(
@@ -1385,7 +1385,7 @@ test("END-TO-END: skill modifiers (BASE_MOD/STAT_MOD + FX_PERMANENT)", () => {
 		);
 		assert.equal(res, FX_RESULT.PERMANENT, `op ${opcode}`);
 		assert.equal(a.getStat(stat), 30, `op ${opcode} +10`);
-		// pcf_intoxication makes intoxication changes permanent (Actor.cpp:1470–1486)
+		// pcf_intoxication makes intoxication changes permanent (Actor.cpp:1473–1489)
 		const base = stat === IE.IE_INTOXICATION ? 30 : 20;
 		assert.equal(a.getBase(stat), base, `op ${opcode} base`);
 	}
@@ -1540,7 +1540,7 @@ test("END-TO-END: HideInShadows/DetectIllusions STAT_MOD + FX_APPLIED", () => {
 
 // ── Protection:Projectile / SetAIScript (round 572) ─────────────────────────
 
-test("Protection:Projectile sets IMM_PROJECTILE — fx_protection_from_projectile (FXOpcodes.cpp:3317)", () => {
+test("Protection:Projectile sets IMM_PROJECTILE — fx_protection_from_projectile (FXOpcodes.cpp:3329)", () => {
 	const descs = buildFxOpcodes();
 	const desc = descs.find((d) => d.name === "Protection:Projectile");
 	const reg = buildRegistry();
@@ -1553,7 +1553,7 @@ test("Protection:Projectile sets IMM_PROJECTILE — fx_protection_from_projectil
 	assert.equal(a.getStat(IE.IE_IMMUNITY), before | IMM.PROJECTILE);
 });
 
-test("SetAIScript calls setScript(Resource, Parameter2) + spin101 quirk (FXOpcodes.cpp:3306)", () => {
+test("SetAIScript calls setScript(Resource, Parameter2) + spin101 quirk (FXOpcodes.cpp:3318)", () => {
 	const desc = buildFxOpcodes().find((d) => d.name === "SetAIScript");
 	const calls = [];
 	const target = { setScript: (name, idx) => calls.push([name, idx]) };
@@ -1569,9 +1569,9 @@ test("SetAIScript calls setScript(Resource, Parameter2) + spin101 quirk (FXOpcod
 	assert.deepEqual(calls.at(-1), ["", 1]);
 });
 
-// ── MaximumHPModifier (round 575, FXOpcodes.cpp:1645–1716) ──────────────────
+// ── MaximumHPModifier (round 575, FXOpcodes.cpp:1652–1723) ──────────────────
 
-test("MaximumHPModifier add/set/multiply types (FXOpcodes.cpp:1645)", () => {
+test("MaximumHPModifier add/set/multiply types (FXOpcodes.cpp:1652)", () => {
 	const desc = buildFxOpcodes().find((d) => d.name === "MaximumHPModifier");
 	const reg = buildRegistry();
 	const mk = () => {
@@ -1614,7 +1614,7 @@ test("MaximumHPModifier add/set/multiply types (FXOpcodes.cpp:1645)", () => {
 	assert.equal(a.getBase(IE.IE_HITPOINTS), 20);
 });
 
-test("MaximumHPModifier non-permanent + death/zero-hp vetoes (FXOpcodes.cpp:1650–1656)", () => {
+test("MaximumHPModifier non-permanent + death/zero-hp vetoes (FXOpcodes.cpp:1657–1663)", () => {
 	const desc = buildFxOpcodes().find((d) => d.name === "MaximumHPModifier");
 	const reg = buildRegistry();
 	// non-permanent type 0: modified max +10, current base +10 once (IsVariable latch)
@@ -1673,7 +1673,7 @@ function cureTarget(reg, stats = {}) {
 const cureDesc = (name, reg) =>
 	buildFxOpcodes({ resolveEffect: (n) => reg.resolveEffect(n) }).find((d) => d.name === name);
 
-test("Cure:Berserk/Blind/Infravision cure state + remove effect (FXOpcodes.cpp:1131,3117,2799)", () => {
+test("Cure:Berserk/Blind/Infravision cure state + remove effect (FXOpcodes.cpp:1138,3129,2811)", () => {
 	const reg = buildRegistry();
 	for (const [name, state, ref] of [
 		["Cure:Berserk", IE.STATE_BERSERK, "State:Berserk"],
@@ -1689,7 +1689,7 @@ test("Cure:Berserk/Blind/Infravision cure state + remove effect (FXOpcodes.cpp:1
 	}
 });
 
-test("Cure:Poison/Cure:Disease remove effect + portrait icon (FXOpcodes.cpp:1360,3263)", () => {
+test("Cure:Poison/Cure:Disease remove effect + portrait icon (FXOpcodes.cpp:1367,3275)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	// Poison
@@ -1712,7 +1712,7 @@ test("Cure:Poison/Cure:Disease remove effect + portrait icon (FXOpcodes.cpp:1360
 	assert.ok(t.removedParam.some(([, p]) => p === PI.FEEBLEMIND));
 });
 
-test("Cure:Confusion icon removal gated by param2 (FXOpcodes.cpp:6960)", () => {
+test("Cure:Confusion icon removal gated by param2 (FXOpcodes.cpp:6994)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	// param2=0 → removes confused + rigid icons
@@ -1728,7 +1728,7 @@ test("Cure:Confusion icon removal gated by param2 (FXOpcodes.cpp:6960)", () => {
 	assert.equal(t.removedParam.length, 0, "param2 disables icon removal");
 });
 
-test("Cure:Defrost revives frozen target to 1 HP — fx_cure_frozen_state (FXOpcodes.cpp:1515)", () => {
+test("Cure:Defrost revives frozen target to 1 HP — fx_cure_frozen_state (FXOpcodes.cpp:1522)", () => {
 	const reg = buildRegistry();
 	const { a } = cureTarget(reg, { [IE.IE_HITPOINTS]: 0 });
 	a.stateSet(IE.STATE_FROZEN);
@@ -1746,7 +1746,7 @@ test("Cure:Defrost revives frozen target to 1 HP — fx_cure_frozen_state (FXOpc
 
 const stateDesc = (name, ctx = {}) => buildFxOpcodes(ctx).find((d) => d.name === name);
 
-test("State:Infravision base vs modified (FXOpcodes.cpp:2786)", () => {
+test("State:Infravision base vs modified (FXOpcodes.cpp:2798)", () => {
 	const reg = buildRegistry();
 	const a = wiredActor(reg);
 	// permanent → base state
@@ -1763,7 +1763,7 @@ test("State:Infravision base vs modified (FXOpcodes.cpp:2786)", () => {
 	assert.ok(b.stateGet(IE.STATE_INFRA));
 });
 
-test("State:Confused bloodrage veto + timing + EE icon (FXOpcodes.cpp:4188)", () => {
+test("State:Confused bloodrage veto + timing + EE icon (FXOpcodes.cpp:4203)", () => {
 	const reg = buildRegistry();
 	// bloodrage → NOT_APPLIED
 	const br = wiredActor(reg);
@@ -1794,7 +1794,7 @@ test("State:Confused bloodrage veto + timing + EE icon (FXOpcodes.cpp:4188)", ()
 
 // ── simple stat-modifier opcodes (round 578) ────────────────────────────────
 
-test("VisualRangeModifier/SexModifier — fx_visual_range_modifier, fx_sex_modifier (FXOpcodes.cpp:7254,2947)", () => {
+test("VisualRangeModifier/SexModifier — fx_visual_range_modifier, fx_sex_modifier (FXOpcodes.cpp:7288,2959)", () => {
 	const reg = buildRegistry();
 	// VisualRange: STAT_MOD
 	const a = wiredActor(reg, {}, { [IE.IE_VISUALRANGE]: 30 });
@@ -1819,7 +1819,7 @@ test("VisualRangeModifier/SexModifier — fx_visual_range_modifier, fx_sex_modif
 	assert.equal(c.getStat(IE.IE_SEX), IE.SEX_FEMALE, "unchanged");
 });
 
-test("AIIdentifierModifier stat switch (FXOpcodes.cpp:2970)", () => {
+test("AIIdentifierModifier stat switch (FXOpcodes.cpp:2982)", () => {
 	const reg = buildRegistry();
 	const a = wiredActor(reg);
 	// param2=2 → IE_RACE, permanent → base
@@ -1839,7 +1839,7 @@ test("AIIdentifierModifier stat switch (FXOpcodes.cpp:2970)", () => {
 	);
 });
 
-test("MoraleModifier berserk veto + FIXED_MORALE_OPCODE — fx_morale_modifier (FXOpcodes.cpp:1845)", () => {
+test("MoraleModifier berserk veto + FIXED_MORALE_OPCODE — fx_morale_modifier (FXOpcodes.cpp:1857)", () => {
 	const reg = buildRegistry();
 	// berserk → NOT_APPLIED
 	const br = wiredActor(reg, {}, { [IE.IE_MORALE]: 10 });
@@ -1857,7 +1857,7 @@ test("MoraleModifier berserk veto + FIXED_MORALE_OPCODE — fx_morale_modifier (
 	assert.equal(fixed.getBase(IE.IE_MORALE), 10);
 });
 
-test("DamageBonusModifier BG2 flat + iwd2 typed (FXOpcodes.cpp:3008,3021)", () => {
+test("DamageBonusModifier BG2 flat + iwd2 typed (FXOpcodes.cpp:3020,3033)", () => {
 	const reg = buildRegistry();
 	// BG2: STAT_MOD IE_DAMAGEBONUS
 	const a = wiredActor(reg, {}, { [IE.IE_DAMAGEBONUS]: 2 });
@@ -1895,7 +1895,7 @@ test("DamageBonusModifier BG2 flat + iwd2 typed (FXOpcodes.cpp:3008,3021)", () =
 
 // ── combat/misc stat modifiers (round 579) ──────────────────────────────────
 
-test("AttackSpeed/MissileHit/MissileDamage STAT_MOD — fx_attackspeed_modifier, fx_missile_to_hit_modifier, fx_missile_damage_modifier (FXOpcodes.cpp:5570,5185,7664)", () => {
+test("AttackSpeed/MissileHit/MissileDamage STAT_MOD — fx_attackspeed_modifier, fx_missile_to_hit_modifier, fx_missile_damage_modifier (FXOpcodes.cpp:5597,5212,7699)", () => {
 	const reg = buildRegistry();
 	for (const [name, stat] of [
 		["AttackSpeedModifier", IE.IE_PHYSICALSPEED],
@@ -1913,7 +1913,7 @@ test("AttackSpeed/MissileHit/MissileDamage STAT_MOD — fx_attackspeed_modifier,
 	}
 });
 
-test("DisableChunk/CanUseAnyItem/AlwaysBackstab STAT_SET param2 (FXOpcodes.cpp:7750,7851,7861)", () => {
+test("DisableChunk/CanUseAnyItem/AlwaysBackstab STAT_SET param2 (FXOpcodes.cpp:7785,7886,7896)", () => {
 	const reg = buildRegistry();
 	for (const [name, stat] of [
 		["DisableChunk", IE.IE_DISABLECHUNKING],
@@ -1929,7 +1929,7 @@ test("DisableChunk/CanUseAnyItem/AlwaysBackstab STAT_SET param2 (FXOpcodes.cpp:7
 
 // ── AttacksPerRoundModifier / Cure:Sleep (round 580) ────────────────────────
 
-test("AttacksPerRoundModifier APR encoding (FXOpcodes.cpp:1039)", () => {
+test("AttacksPerRoundModifier APR encoding (FXOpcodes.cpp:1046)", () => {
 	const reg = buildRegistry();
 	const apr = (p1, p2 = MOD_TYPE.ADDITIVE) => {
 		const a = wiredActor(reg, {}, { [IE.IE_NUMBEROFATTACKS]: 0 });
@@ -1959,7 +1959,7 @@ test("AttacksPerRoundModifier APR encoding (FXOpcodes.cpp:1039)", () => {
 	assert.equal(pct.getStat(IE.IE_NUMBEROFATTACKS), 5, "percent bypasses encoding");
 });
 
-test("Cure:Sleep cures state + removes effect/icon + GET_UP stance (FXOpcodes.cpp:1064)", () => {
+test("Cure:Sleep cures state + removes effect/icon + GET_UP stance (FXOpcodes.cpp:1071)", () => {
 	const reg = buildRegistry();
 	const { a, removed, removedParam } = cureTarget(reg);
 	a.stateSet(IE.STATE_SLEEP);
@@ -1979,7 +1979,7 @@ test("Cure:Sleep cures state + removes effect/icon + GET_UP stance (FXOpcodes.cp
 
 // ── state/cure/protection/fist opcodes (round 581) ──────────────────────────
 
-test("Protection:Turn/NoCircleState/FistHit/FistDamage — fx_protection_from_turn, fx_no_circle_state, fx_fist_to_hit_modifier, fx_fist_damage_modifier (FXOpcodes.cpp:7759,7672,7680,7688)", () => {
+test("Protection:Turn/NoCircleState/FistHit/FistDamage — fx_protection_from_turn, fx_no_circle_state, fx_fist_to_hit_modifier, fx_fist_damage_modifier (FXOpcodes.cpp:7794,7707,7715,7723)", () => {
 	const reg = buildRegistry();
 	// STAT_SET param2
 	const a = wiredActor(reg);
@@ -1999,7 +1999,7 @@ test("Protection:Turn/NoCircleState/FistHit/FistDamage — fx_protection_from_tu
 	}
 });
 
-test("Cure:Invisible nondetection/override guards + PST branch (FXOpcodes.cpp:2450)", () => {
+test("Cure:Invisible nondetection/override guards + PST branch (FXOpcodes.cpp:2462)", () => {
 	const reg = buildRegistry();
 	const run = (game, extraState) => {
 		const t = cureTarget(reg);
@@ -2037,7 +2037,7 @@ test("Cure:Invisible nondetection/override guards + PST branch (FXOpcodes.cpp:24
 
 // ── DoT infrastructure: GetAdjustedTime + HandlePercentageDamage (round 582) ──
 
-test("Actor.getAdjustedTime haste halves / slow doubles (Actor.cpp:11699)", () => {
+test("Actor.getAdjustedTime haste halves / slow doubles (Actor.cpp:11773)", () => {
 	const mk = (hasteParam, slow) => {
 		const a = new Actor({});
 		a.fxqueue = {
@@ -2054,7 +2054,7 @@ test("Actor.getAdjustedTime haste halves / slow doubles (Actor.cpp:11699)", () =
 	assert.equal(mk(0, true).getAdjustedTime(30), 15, "haste wins over slow");
 });
 
-test("handlePercentageDamage spreads percent DoT across seconds (FXOpcodes.cpp:958)", async () => {
+test("handlePercentageDamage spreads percent DoT across seconds (FXOpcodes.cpp:965)", async () => {
 	const { handlePercentageDamage } = await import("../src/plugins/FXOpcodes/handlers.js");
 	const reg = buildRegistry();
 	const a = wiredActor(reg, {}, { [IE.IE_MAXHITPOINTS]: 100 });
@@ -2076,7 +2076,7 @@ test("handlePercentageDamage spreads percent DoT across seconds (FXOpcodes.cpp:9
 
 // ── State:Slowed / State:Diseased DoT (round 583) ───────────────────────────
 
-test("State:Slowed free-action veto / haste cure / halve APR+speed (FXOpcodes.cpp:2247)", () => {
+test("State:Slowed free-action veto / haste cure / halve APR+speed (FXOpcodes.cpp:2259)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Slowed");
@@ -2105,7 +2105,7 @@ test("State:Slowed free-action veto / haste cure / halve APR+speed (FXOpcodes.cp
 	assert.equal(h.stateGet(IE.STATE_HASTED), 0, "haste cured");
 });
 
-test("State:Diseased stat drain / points damage / dead veto (FXOpcodes.cpp:3151)", () => {
+test("State:Diseased stat drain / points damage / dead veto (FXOpcodes.cpp:3163)", () => {
 	const reg = buildRegistry();
 	const mkCtx = (gameTime = 0) => ({
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -2151,7 +2151,7 @@ test("State:Diseased stat drain / points damage / dead veto (FXOpcodes.cpp:3151)
 
 // ── State:Poisoned DoT (round 584) ──────────────────────────────────────────
 
-test("State:Poisoned dead veto / points damage / snakebite (FXOpcodes.cpp:1921)", () => {
+test("State:Poisoned dead veto / points damage / snakebite (FXOpcodes.cpp:1933)", () => {
 	const reg = buildRegistry();
 	const mkCtx = (gameTime = 0) => ({
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -2203,7 +2203,7 @@ test("State:Poisoned dead veto / points damage / snakebite (FXOpcodes.cpp:1921)"
 	assert.equal(pfx.Parameter1, 25, "per-tick (50 over 2s)");
 });
 
-test("DOT-1: poison wraps its base frequency before haste (FXOpcodes.cpp:1947–1951)", () => {
+test("DOT-1: poison wraps its base frequency before haste (FXOpcodes.cpp:1959–1963)", () => {
 	const reg = buildRegistry({ game: { gameTime: 1 }, time: { defaultTicksPerSec: 2 } });
 	const a = wiredActor(reg);
 	const damage = [];
@@ -2218,7 +2218,7 @@ test("DOT-1: poison wraps its base frequency before haste (FXOpcodes.cpp:1947–
 	assert.deepEqual(damage, [5]);
 });
 
-test("DOT-1: a wrapped zero poison interval ticks every pass (FXOpcodes.cpp:1978–1981,2018–2023)", () => {
+test("DOT-1: a wrapped zero poison interval ticks every pass (FXOpcodes.cpp:1990–1993,2030–2035)", () => {
 	const reg = buildRegistry({
 		game: { gameTime: 1 },
 		time: { defaultTicksPerSec: 4, round_sec: 0x80000000 },
@@ -2232,7 +2232,7 @@ test("DOT-1: a wrapped zero poison interval ticks every pass (FXOpcodes.cpp:1978
 	assert.deepEqual(damage, [1]);
 });
 
-test("DOT-1: percent poison stores a spent pool as an unsigned field (FXOpcodes.cpp:1953–1963)", () => {
+test("DOT-1: percent poison stores a spent pool as an unsigned field (FXOpcodes.cpp:1965–1975)", () => {
 	const game = { gameTime: 15 };
 	const reg = buildRegistry({ game, time: { defaultTicksPerSec: 15 } });
 	const a = wiredActor(reg);
@@ -2253,7 +2253,7 @@ test("DOT-1: percent poison stores a spent pool as an unsigned field (FXOpcodes.
 	assert.deepEqual(damage, [5]);
 });
 
-test("DOT-2: disease narrows both intervals before haste (FXOpcodes.cpp:3164–3184)", () => {
+test("DOT-2: disease narrows both intervals before haste (FXOpcodes.cpp:3176–3196)", () => {
 	const reg = buildRegistry({ game: { gameTime: 1 }, time: { defaultTicksPerSec: 15 } });
 	const a = wiredActor(reg);
 	const intervals = [];
@@ -2278,7 +2278,7 @@ test("DOT-2: disease narrows both intervals before haste (FXOpcodes.cpp:3164–3
 	assert.deepEqual(damage, []);
 });
 
-test("DOT-3: EE round poison uses Parameter3, resistance and the live duplicate order (FXOpcodes.cpp:1930–1939,1969–1972,2022–2023)", () => {
+test("DOT-3: EE round poison uses Parameter3, resistance and the live duplicate order (FXOpcodes.cpp:1942–1951,1981–1984,2034–2035)", () => {
 	const game = { gameTime: 0 };
 	const reg = buildRegistry({
 		game,
@@ -2317,7 +2317,7 @@ test("DOT-3: EE round poison uses Parameter3, resistance and the live duplicate 
 
 // ── State:Hasted / State:Regenerating (round 585) ───────────────────────────
 
-test("State:Hasted cures slow / doubles move / haste type priority (FXOpcodes.cpp:1548)", () => {
+test("State:Hasted cures slow / doubles move / haste type priority (FXOpcodes.cpp:1555)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Hasted");
@@ -2337,7 +2337,7 @@ test("State:Hasted cures slow / doubles move / haste type priority (FXOpcodes.cp
 	assert.equal(a.getStat(IE.IE_IMPROVEDHASTE), 1, "weak does not downgrade");
 });
 
-test("State:Regenerating first-apply guard / points heal (FXOpcodes.cpp:3478)", () => {
+test("State:Regenerating first-apply guard / points heal (FXOpcodes.cpp:3490)", () => {
 	const reg = buildRegistry();
 	const mkCtx = (gameTime) => ({
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -2371,7 +2371,7 @@ test("State:Regenerating first-apply guard / points heal (FXOpcodes.cpp:3478)", 
 
 // ── State:Blind / State:Invisible (round 586) ───────────────────────────────
 
-test("State:Blind state+icon+AC penalty / BlindFight feat / iwd2 concealment (FXOpcodes.cpp:3056)", () => {
+test("State:Blind state+icon+AC penalty / BlindFight feat / iwd2 concealment (FXOpcodes.cpp:3068)", () => {
 	const reg = buildRegistry();
 	const bg2 = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -2389,7 +2389,7 @@ test("State:Blind state+icon+AC penalty / BlindFight feat / iwd2 concealment (FX
 	assert.notEqual(a.AC.GetTotal(), acBefore, "AC penalty applied");
 	// BlindFight feat skips the penalty/icon
 	const b = wiredActor(reg);
-	b.hasFeat = () => true; // BlindFight (HasFeat, Actor.cpp:2386)
+	b.hasFeat = () => true; // BlindFight (HasFeat, Actor.cpp:2389)
 	const bAc = b.AC.GetTotal();
 	buildFxOpcodes(bg2)
 		.find((d) => d.name === "State:Blind")
@@ -2407,7 +2407,7 @@ test("State:Blind state+icon+AC penalty / BlindFight feat / iwd2 concealment (FX
 	assert.equal(c.getStat(IE.IE_ETHEREALNESS), 255, "concealment add clamps to stat max");
 });
 
-test("State:Invisible normal/improved/weak + translucent (FXOpcodes.cpp:1736)", () => {
+test("State:Invisible normal/improved/weak + translucent (FXOpcodes.cpp:1743)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
 	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Invisible");
@@ -2445,7 +2445,7 @@ test("State:Invisible normal/improved/weak + translucent (FXOpcodes.cpp:1736)", 
 
 // ── Backstab/CastingLevel/SpellDuration + RPD_ENVENOM (round 587) ───────────
 
-test("BackstabModifier timing rewrite / CastingLevelModifier / SpellDurationModifier — fx_backstab_modifier, fx_castinglevel_modifier, fx_spell_duration_modifier (FXOpcodes.cpp:7262,5578,3540)", () => {
+test("BackstabModifier timing rewrite / CastingLevelModifier / SpellDurationModifier — fx_backstab_modifier, fx_castinglevel_modifier, fx_spell_duration_modifier (FXOpcodes.cpp:7296,5605,3552)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	// Backstab: INSTANT_PERMANENT → AFTER_BONUSES, STAT_MOD
@@ -2489,7 +2489,7 @@ test("BackstabModifier timing rewrite / CastingLevelModifier / SpellDurationModi
 	);
 });
 
-test("State:Poisoned RPD_ENVENOM applies constitution effect (FXOpcodes.cpp:1995)", () => {
+test("State:Poisoned RPD_ENVENOM applies constitution effect (FXOpcodes.cpp:2007)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -2517,7 +2517,7 @@ test("State:Poisoned RPD_ENVENOM applies constitution effect (FXOpcodes.cpp:1995
 
 // ── State:Sleep / ApplyEffectCopy (round 588) ───────────────────────────────
 
-test("State:Sleep bloodrage/elf veto + HELPLESS|SLEEP + no-awaken (FXOpcodes.cpp:2205)", () => {
+test("State:Sleep bloodrage/elf veto + HELPLESS|SLEEP + no-awaken (FXOpcodes.cpp:2217)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -2550,7 +2550,7 @@ test("State:Sleep bloodrage/elf veto + HELPLESS|SLEEP + no-awaken (FXOpcodes.cpp
 	);
 });
 
-test("Actor.applyEffectCopy resets probability/level/resistance (Actor.cpp:11622)", () => {
+test("Actor.applyEffectCopy resets probability/level/resistance (Actor.cpp:11696)", () => {
 	const reg = buildRegistry();
 	const a = wiredActor(reg);
 	const oldfx = fx({
@@ -2585,7 +2585,7 @@ test("Actor.applyEffectCopy resets probability/level/resistance (Actor.cpp:11622
 
 // ── AnimationStateChange / Cure:Panic (round 589) ───────────────────────────
 
-test("AnimationStateChange living-only stance / Cure:Panic — fx_animation_stance, fx_cure_panic_state (FXOpcodes.cpp:4508,5115)", () => {
+test("AnimationStateChange living-only stance / Cure:Panic — fx_animation_stance, fx_cure_panic_state (FXOpcodes.cpp:4529,5142)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	// AnimationStateChange: living → stance set
@@ -2635,7 +2635,7 @@ test("State:Sleep first-apply now sets the sleep stance via the AnimationStateCh
 
 // ── spell-protection family (round 593) ─────────────────────────────────────
 
-test("Protection:School/SecondaryType set immunity + spelltrap overlay (FXOpcodes.cpp:5872,5881)", () => {
+test("Protection:School/SecondaryType set immunity + spelltrap overlay (FXOpcodes.cpp:5899,5908)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const a = wiredActor(reg);
@@ -2651,7 +2651,7 @@ test("Protection:School/SecondaryType set immunity + spelltrap overlay (FXOpcode
 	assert.ok(b.getStat(IE.IE_IMMUNITY) & IMM.SECTYPE, "sectype immunity");
 });
 
-test("Protection:Spell first-apply abort vs resource immunity (FXOpcodes.cpp:5890)", () => {
+test("Protection:Spell first-apply abort vs resource immunity (FXOpcodes.cpp:5917)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const desc = buildFxOpcodes(ctx).find((d) => d.name === "Protection:Spell");
@@ -2664,7 +2664,7 @@ test("Protection:Spell first-apply abort vs resource immunity (FXOpcodes.cpp:589
 	assert.ok(b.getStat(IE.IE_IMMUNITY) & IMM.RESOURCE, "resource immunity");
 });
 
-test("Protection:SchoolDec/SecondaryTypeDec decrement guard (FXOpcodes.cpp:6337,6350)", () => {
+test("Protection:SchoolDec/SecondaryTypeDec decrement guard (FXOpcodes.cpp:6371,6384)", () => {
 	const reg = buildRegistry();
 	const sounds = [];
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), playSound: (r) => sounds.push(r) };
@@ -2676,7 +2676,7 @@ test("Protection:SchoolDec/SecondaryTypeDec decrement guard (FXOpcodes.cpp:6337,
 			.fn(a, a, fx({ Parameter1: 0, Resource: "SNDEND" })),
 		FX_RESULT.NOT_APPLIED,
 	);
-	assert.deepEqual(sounds, ["SNDEND"], "PlayRemoveEffect (FXOpcodes.cpp:934)");
+	assert.deepEqual(sounds, ["SNDEND"], "PlayRemoveEffect (FXOpcodes.cpp:941)");
 	// Parameter1 >= 1 → APPLIED + overlay. NOTE: IE_IMMUNITY clamps to
 	// MAXIMUM_VALUES[203]=255 (faithful upstream), so the high dec bits
 	// (SCHOOL_DEC=0x800) clamp away — assert the overlay instead.
@@ -2698,7 +2698,7 @@ test("Protection:SchoolDec/SecondaryTypeDec decrement guard (FXOpcodes.cpp:6337,
 
 // ── bounce spell-protection family (round 594) ──────────────────────────────
 
-test("Bounce:Opcode/SpellLevel/School/SecondaryType/Spell set IE_BOUNCE bits (FXOpcodes.cpp:5808–5934)", () => {
+test("Bounce:Opcode/SpellLevel/School/SecondaryType/Spell set IE_BOUNCE bits (FXOpcodes.cpp:5835–5961)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	for (const [name, bit, icon] of [
@@ -2718,7 +2718,7 @@ test("Bounce:Opcode/SpellLevel/School/SecondaryType/Spell set IE_BOUNCE bits (FX
 	}
 });
 
-test("Bounce:*Dec Parameter1<1 guard + dead veto (FXOpcodes.cpp:5826,5943,6395,6409)", () => {
+test("Bounce:*Dec Parameter1<1 guard + dead veto (FXOpcodes.cpp:5853,5970,6429,6443)", () => {
 	const reg = buildRegistry();
 	const sounds = [];
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), playSound: (r) => sounds.push(r) };
@@ -2730,7 +2730,7 @@ test("Bounce:*Dec Parameter1<1 guard + dead veto (FXOpcodes.cpp:5826,5943,6395,6
 			.fn(a, a, fx({ Parameter1: 0 })),
 		FX_RESULT.NOT_APPLIED,
 	);
-	assert.deepEqual(sounds, ["EFF_E02"], "the spell-level default sound (FXOpcodes.cpp:5830)");
+	assert.deepEqual(sounds, ["EFF_E02"], "the spell-level default sound (FXOpcodes.cpp:5857)");
 	// SpellLevelDec: dead → NOT_APPLIED even with Parameter1>=1
 	const dead = wiredActor(reg);
 	dead.stateSet(IE.STATE_DEAD);
@@ -2764,7 +2764,7 @@ test("Bounce:*Dec Parameter1<1 guard + dead veto (FXOpcodes.cpp:5826,5943,6395,6
 
 // ── level drain + offhand/right hit modifiers (round 595) ───────────────────
 
-test("LevelDrainModifier drains HP/saves/skills/lore (FXOpcodes.cpp:6199)", () => {
+test("LevelDrainModifier drains HP/saves/skills/lore (FXOpcodes.cpp:6230)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
 	const desc = buildFxOpcodes(ctx).find((d) => d.name === "LevelDrainModifier");
@@ -2798,7 +2798,7 @@ test("LevelDrainModifier drains HP/saves/skills/lore (FXOpcodes.cpp:6199)", () =
 	assert.equal(b.getStat(IE.IE_MAXHITPOINTS), 1, "maxhp capped at 1 (5-4)");
 });
 
-test("Cure:LevelDrain + OffhandHit/RightHit modifiers (FXOpcodes.cpp:6353,7882,7891)", () => {
+test("Cure:LevelDrain + OffhandHit/RightHit modifiers (FXOpcodes.cpp:6387,7917,7926)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	// Cure:LevelDrain removes the drain effects
@@ -2822,7 +2822,7 @@ test("Cure:LevelDrain + OffhandHit/RightHit modifiers (FXOpcodes.cpp:6353,7882,7
 
 // ── ToHit/MovementRate/CastingSpeed modifiers (round 596) ───────────────────
 
-test("ToHitModifier additive/absolute/percent (FXOpcodes.cpp:2551)", () => {
+test("ToHitModifier additive/absolute/percent (FXOpcodes.cpp:2563)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const desc = buildFxOpcodes(ctx).find((d) => d.name === "ToHitModifier");
@@ -2862,7 +2862,7 @@ test("ToHitModifier additive/absolute/percent (FXOpcodes.cpp:2551)", () => {
 	);
 });
 
-test("MovementRateModifier freeaction/cutscene vetoes + haste icon (FXOpcodes.cpp:4088)", () => {
+test("MovementRateModifier freeaction/cutscene vetoes + haste icon (FXOpcodes.cpp:4103)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -2901,7 +2901,7 @@ test("MovementRateModifier freeaction/cutscene vetoes + haste icon (FXOpcodes.cp
 	assert.equal(ee.getStat(IE.IE_MOVEMENTRATE), 15, "EE mode 5: 10*150/100");
 });
 
-test("CastingSpeedModifier STAT_MOD IE_MENTALSPEED — fx_castingspeed_modifier (FXOpcodes.cpp:5557)", () => {
+test("CastingSpeedModifier STAT_MOD IE_MENTALSPEED — fx_castingspeed_modifier (FXOpcodes.cpp:5584)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const a = wiredActor(reg, {}, { [IE.IE_MENTALSPEED]: 5 });
@@ -2913,7 +2913,7 @@ test("CastingSpeedModifier STAT_MOD IE_MENTALSPEED — fx_castingspeed_modifier 
 
 // ── MinimumHP/SetTraps/ToHitBonus modifiers (round 597) ─────────────────────
 
-test("MinimumHPModifier/SetTrapsModifier/ToHitBonusModifier STAT_MOD — fx_minimum_hp_modifier, fx_set_traps_modifier, fx_to_hit_bonus_modifier (FXOpcodes.cpp:5957,7563,7570)", () => {
+test("MinimumHPModifier/SetTrapsModifier/ToHitBonusModifier STAT_MOD — fx_minimum_hp_modifier, fx_set_traps_modifier, fx_to_hit_bonus_modifier (FXOpcodes.cpp:5984,7598,7605)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	for (const [name, stat] of [
@@ -2937,7 +2937,7 @@ test("MinimumHPModifier/SetTrapsModifier/ToHitBonusModifier STAT_MOD — fx_mini
 
 // ── UnEquipItem + RemoveCurse (round 598) ───────────────────────────────────
 
-test("Inventory.unEquipItem undroppable/cursed vetoes + removecurse (Inventory.cpp:1071)", () => {
+test("Inventory.unEquipItem undroppable/cursed vetoes + removecurse (Inventory.cpp:1080)", () => {
 	const mkInv = (flags, services = {}) => {
 		const inv = new Inventory({ querySlotEffects: () => 1, ...services });
 		inv.setSlotCount(10);
@@ -2959,7 +2959,7 @@ test("Inventory.unEquipItem undroppable/cursed vetoes + removecurse (Inventory.c
 	assert.equal(empty.unEquipItem(0), false);
 });
 
-test("RemoveCurse PST branch + cursed-item unequip (FXOpcodes.cpp:2029)", () => {
+test("RemoveCurse PST branch + cursed-item unequip (FXOpcodes.cpp:2041)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const desc = buildFxOpcodes(ctx).find((d) => d.name === "RemoveCurse");
@@ -2987,7 +2987,7 @@ test("RemoveCurse PST branch + cursed-item unequip (FXOpcodes.cpp:2029)", () => 
 
 // ── Resurrect + MassRaiseDead (round 599) ───────────────────────────────────
 
-test("Actor.resurrect revives a dead actor at 1 HP — Actor::Resurrect (Actor.cpp:5455)", () => {
+test("Actor.resurrect revives a dead actor at 1 HP — Actor::Resurrect (Actor.cpp:5493)", () => {
 	const a = wiredActor(
 		buildRegistry(),
 		{},
@@ -3019,7 +3019,7 @@ test("BP-RAISE-2: only the creature that runs the cutscene keeps its actions thr
 	assert.equal(raise(false), 0);
 });
 
-test("Actor.resurrect resets the death variable (Actor.cpp:5494)", () => {
+test("Actor.resurrect resets the death variable (Actor.cpp:5532)", () => {
 	const locals = new ieVarsMap();
 	locals.set("SPRITE_IS_DEADogre", 3);
 	const game = { locals };
@@ -3029,7 +3029,7 @@ test("Actor.resurrect resets the death variable (Actor.cpp:5494)", () => {
 	assert.equal(locals.get("SPRITE_IS_DEADogre"), 0, "death var zeroed");
 });
 
-test("MassRaiseDead revives the whole party (FXOpcodes.cpp:7868)", () => {
+test("MassRaiseDead revives the whole party (FXOpcodes.cpp:7903)", () => {
 	const reg = buildRegistry();
 	const dead1 = wiredActor(reg, {}, { [IE.IE_STATE_ID]: IE.STATE_DEAD, [IE.IE_HITPOINTS]: 0 });
 	const dead2 = wiredActor(reg, {}, { [IE.IE_STATE_ID]: IE.STATE_DEAD, [IE.IE_HITPOINTS]: 0 });
@@ -3046,7 +3046,7 @@ test("MassRaiseDead revives the whole party (FXOpcodes.cpp:7868)", () => {
 
 // ── Cure:Death + Death opcodes (round 600) ──────────────────────────────────
 
-test("Cure:Death raises only dead targets (FXOpcodes.cpp:2128)", () => {
+test("Cure:Death raises only dead targets (FXOpcodes.cpp:2140)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -3062,7 +3062,7 @@ test("Cure:Death raises only dead targets (FXOpcodes.cpp:2128)", () => {
 	assert.equal(alive.getBase(IE.IE_HITPOINTS), 20, "living unchanged");
 });
 
-test("Death eye-of-spirit abort + death-ward guard + damage/die (FXOpcodes.cpp:1418)", () => {
+test("Death eye-of-spirit abort + death-ward guard + damage/die (FXOpcodes.cpp:1425)", () => {
 	const reg = buildRegistry();
 	const mkCtx = (extra = {}) => ({
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -3118,7 +3118,7 @@ test("Death eye-of-spirit abort + death-ward guard + damage/die (FXOpcodes.cpp:1
 
 // ── PowerWordKill/KillCreatureType/PowerWordSleep/Alignment (round 601) ─────
 
-test("PowerWordKill kills below the HP limit (FXOpcodes.cpp:5966)", () => {
+test("PowerWordKill kills below the HP limit (FXOpcodes.cpp:5993)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), getCasterObject: () => null };
 	const mk = (hp) => {
@@ -3142,7 +3142,7 @@ test("PowerWordKill kills below the HP limit (FXOpcodes.cpp:5966)", () => {
 	assert.equal(c.died.length, 0, "custom limit");
 });
 
-test("KillCreatureType converts to Death on IDS match (FXOpcodes.cpp:2583)", () => {
+test("KillCreatureType converts to Death on IDS match (FXOpcodes.cpp:2595)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const a = wiredActor(reg);
@@ -3156,7 +3156,7 @@ test("KillCreatureType converts to Death on IDS match (FXOpcodes.cpp:2583)", () 
 	assert.equal(fx0.TimingMode, FX_DURATION.INSTANT_PERMANENT);
 });
 
-test("PowerWordSleep translates to State:Sleep below limit (FXOpcodes.cpp:6241)", () => {
+test("PowerWordSleep translates to State:Sleep below limit (FXOpcodes.cpp:6272)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -3182,7 +3182,7 @@ test("PowerWordSleep translates to State:Sleep below limit (FXOpcodes.cpp:6241)"
 	);
 });
 
-test("Alignment:Invert/Change — fx_alignment_invert, fx_alignment_change (FXOpcodes.cpp:2606,2637)", () => {
+test("Alignment:Invert/Change — fx_alignment_invert, fx_alignment_change (FXOpcodes.cpp:2618,2649)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	// lawful good 0x11 → chaotic evil 0x33 (both)
@@ -3207,7 +3207,7 @@ test("Alignment:Invert/Change — fx_alignment_invert, fx_alignment_change (FXOp
 
 // ── PowerWordStun + State:Charmed (round 602) ───────────────────────────────
 
-test("PowerWordStun translates to State:Stun below limit (FXOpcodes.cpp:5992)", () => {
+test("PowerWordStun translates to State:Stun below limit (FXOpcodes.cpp:6019)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -3234,7 +3234,7 @@ test("PowerWordStun translates to State:Stun below limit (FXOpcodes.cpp:5992)", 
 	);
 });
 
-test("State:Charmed bloodrage veto + EA modes (FXOpcodes.cpp:1141)", () => {
+test("State:Charmed bloodrage veto + EA modes (FXOpcodes.cpp:1148)", () => {
 	const reg = buildRegistry();
 	const mkCtx = () => ({
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -3275,7 +3275,7 @@ test("State:Charmed bloodrage veto + EA modes (FXOpcodes.cpp:1141)", () => {
 
 // ── State:Imprisonment + Cure:Imprisonment (round 603) ──────────────────────
 
-test("State:Imprisonment avatar removal + familiar special-casing (FXOpcodes.cpp:6020)", () => {
+test("State:Imprisonment avatar removal + familiar special-casing (FXOpcodes.cpp:6047)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), game: { leaveParty: () => {} } };
 	const desc = buildFxOpcodes(ctx).find((d) => d.name === "State:Imprisonment");
@@ -3304,7 +3304,7 @@ test("State:Imprisonment avatar removal + familiar special-casing (FXOpcodes.cpp
 	assert.equal(fam2.getBase(IE.IE_EA), IE.EA_NEUTRAL, "familiar neutral");
 });
 
-test("Cure:Imprisonment frees imprisonment + maze (FXOpcodes.cpp:6051)", () => {
+test("Cure:Imprisonment frees imprisonment + maze (FXOpcodes.cpp:6078)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const t = cureTarget(reg);
@@ -3317,7 +3317,7 @@ test("Cure:Imprisonment frees imprisonment + maze (FXOpcodes.cpp:6051)", () => {
 
 // ── Maze opcode (round 604) ─────────────────────────────────────────────────
 
-test("Maze combat-only guard + avatar removal + INT duration (FXOpcodes.cpp:6059)", () => {
+test("Maze combat-only guard + avatar removal + INT duration (FXOpcodes.cpp:6086)", () => {
 	const reg = buildRegistry();
 	const mkCtx = (extra = {}) => ({
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -3357,7 +3357,7 @@ test("Maze combat-only guard + avatar removal + INT duration (FXOpcodes.cpp:6059
 
 // ── avatar removal + cures + damage luck (round 605) ────────────────────────
 
-test("AvatarRemovalModifier/DamageLuckModifier STAT ops (FXOpcodes.cpp:8031,7033)", () => {
+test("AvatarRemovalModifier/DamageLuckModifier STAT ops (FXOpcodes.cpp:8066,7067)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const a = wiredActor(reg);
@@ -3372,7 +3372,7 @@ test("AvatarRemovalModifier/DamageLuckModifier STAT ops (FXOpcodes.cpp:8031,7033
 	assert.equal(b.getStat(IE.IE_DAMAGELUCK), 5);
 });
 
-test("Cure:Intoxication/Sanctuary/CasterHold — fx_cure_intoxication, fx_cure_sanctuary_state, fx_unpause_caster (FXOpcodes.cpp:5147,5105,7384)", () => {
+test("Cure:Intoxication/Sanctuary/CasterHold — fx_cure_intoxication, fx_cure_sanctuary_state, fx_unpause_caster (FXOpcodes.cpp:5174,5132,7418)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	// Cure:Intoxication
@@ -3405,7 +3405,7 @@ test("Cure:Intoxication/Sanctuary/CasterHold — fx_cure_intoxication, fx_cure_s
 	assert.equal(wait, 0, "wait cleared");
 });
 
-test("Cure:Petrification cures state + iwd2 auto-join (FXOpcodes.cpp:2322)", () => {
+test("Cure:Petrification cures state + iwd2 auto-join (FXOpcodes.cpp:2334)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -3437,7 +3437,7 @@ test("Cure:Petrification cures state + iwd2 auto-join (FXOpcodes.cpp:2322)", () 
 
 // ── non-cumulative buffs Aid/Bless/Chant/Holy (round 606) ───────────────────
 
-test("AidNonCumulative temp HP + saves + non-cumulative (FXOpcodes.cpp:4212)", () => {
+test("AidNonCumulative temp HP + saves + non-cumulative (FXOpcodes.cpp:4227)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -3459,7 +3459,7 @@ test("AidNonCumulative temp HP + saves + non-cumulative (FXOpcodes.cpp:4212)", (
 	);
 });
 
-test("BlessNonCumulative removes Bane + to-hit/morale (FXOpcodes.cpp:4244)", () => {
+test("BlessNonCumulative removes Bane + to-hit/morale (FXOpcodes.cpp:4259)", () => {
 	const reg = buildRegistry();
 	const t = cureTarget(reg);
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
@@ -3478,7 +3478,7 @@ test("BlessNonCumulative removes Bane + to-hit/morale (FXOpcodes.cpp:4244)", () 
 	);
 });
 
-test("ChantNonCumulative/HolyNonCumulative — fx_set_chant_state, fx_set_holy_state (FXOpcodes.cpp:4268,4281)", () => {
+test("ChantNonCumulative/HolyNonCumulative — fx_set_chant_state, fx_set_holy_state (FXOpcodes.cpp:4283,4296)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
 	// Chant: luck add
@@ -3547,7 +3547,7 @@ test("LuckCumulative/ExperienceModifier/ExploreModifier/AuraCleansing/MoraleBrea
 	assert.equal(e.getStat(IE.IE_MORALEBREAK), 8);
 });
 
-test("GoldModifier party/non-party + ReputationModifier — fx_gold_modifier, fx_reputation_modifier (FXOpcodes.cpp:3603,3657)", () => {
+test("GoldModifier party/non-party + ReputationModifier — fx_gold_modifier, fx_reputation_modifier (FXOpcodes.cpp:3618,3672)", () => {
 	const reg = buildRegistry();
 	let goldAdded = 0;
 	const game = {
@@ -3674,7 +3674,7 @@ test("Generic effects + Level/ForceSurge/WildSurge/TurnLevel modifiers (FXOpcode
 	assert.equal(d.getStat(IE.IE_TURNUNDEADLEVEL), 5);
 });
 
-test("SetConcealment melee/ranged + MiscastMagicModifier — fx_set_concealment, fx_miscast_magic_modifier (FXOpcodes.cpp:8069,2695)", () => {
+test("SetConcealment melee/ranged + MiscastMagicModifier — fx_set_concealment, fx_miscast_magic_modifier (FXOpcodes.cpp:8104,2707)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
@@ -3701,7 +3701,7 @@ test("SetConcealment melee/ranged + MiscastMagicModifier — fx_set_concealment,
 
 // ── wizard/priest spell-slot bonuses (round 610) ────────────────────────────
 
-test("WizardSpellSlotsModifier double + bitfield (FXOpcodes.cpp:2291)", async () => {
+test("WizardSpellSlotsModifier double + bitfield (FXOpcodes.cpp:2303)", async () => {
 	const { Spellbook, IE_SPELL_TYPE_WIZARD } = await import("../src/index.js");
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
@@ -3755,7 +3755,7 @@ test("WizardSpellSlotsModifier double + bitfield (FXOpcodes.cpp:2291)", async ()
 	);
 });
 
-test("PriestSpellSlotsModifier double + HoW 0x200 (FXOpcodes.cpp:2755)", async () => {
+test("PriestSpellSlotsModifier double + HoW 0x200 (FXOpcodes.cpp:2767)", async () => {
 	const { Spellbook, IE_SPELL_TYPE_PRIEST } = await import("../src/index.js");
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
@@ -3810,7 +3810,7 @@ test("ScriptingState/IgnoreDialogPause/Identify/TitleModifier (FXOpcodes.cpp)", 
 	assert.equal(e.getStat(IE.IE_TITLE2), 9);
 });
 
-test("State:Blur dead veto + Stat:SetStat translation (FXOpcodes.cpp:2808,8128)", () => {
+test("State:Blur dead veto + Stat:SetStat translation (FXOpcodes.cpp:2820,8163)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
 	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
@@ -3873,7 +3873,7 @@ test("Overlay globes dead veto + entangle/grease/web free-action veto (FXOpcodes
 	assert.ok(w.stateGet(IE.STATE_HELPLESS), "helpless");
 });
 
-test("Overlay:Sanctuary non-stacking + stat (FXOpcodes.cpp:4991)", () => {
+test("Overlay:Sanctuary non-stacking + stat (FXOpcodes.cpp:5018)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => true };
 	const D = buildFxOpcodes(ctx).find((d) => d.name === "Overlay:Sanctuary");
@@ -3888,7 +3888,7 @@ test("Overlay:Sanctuary non-stacking + stat (FXOpcodes.cpp:4991)", () => {
 
 // ── mirror image / stoneskin / color opcodes (round 613) ────────────────────
 
-test("MirrorImageModifier dead/zero veto + images (FXOpcodes.cpp:5079)", () => {
+test("MirrorImageModifier dead/zero veto + images (FXOpcodes.cpp:5106)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
 	const D = buildFxOpcodes(ctx).find((d) => d.name === "MirrorImageModifier");
@@ -3908,7 +3908,7 @@ test("MirrorImageModifier dead/zero veto + images (FXOpcodes.cpp:5079)", () => {
 	assert.ok(b.hasSpellState(OpcodeParams.SS_REFLECTION));
 });
 
-test("StoneSkinModifier zero/dead veto + skins (FXOpcodes.cpp:6267)", () => {
+test("StoneSkinModifier zero/dead veto + skins (FXOpcodes.cpp:6298)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -3934,7 +3934,7 @@ test("StoneSkinModifier zero/dead veto + skins (FXOpcodes.cpp:6267)", () => {
 	assert.ok(b.hasSpellState(OpcodeParams.SS_IRONSKIN));
 });
 
-test("r1708: stoneskin runs SetGradient(fullstone=14) and sanctuary locks fullwhite=71 (FXOpcodes.cpp:860–874, 5007)", () => {
+test("r1708: stoneskin runs SetGradient(fullstone=14) and sanctuary locks fullwhite=71 (FXOpcodes.cpp:860–881, 5007)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -3963,7 +3963,7 @@ test("r1708: stoneskin runs SetGradient(fullstone=14) and sanctuary locks fullwh
 	assert.deepEqual(sanctuaryLocks, [new Array(7).fill(71)], "non-EE sanctuary locks fullwhite");
 });
 
-test("r1708: Actor.setLockedPalette reaches CharAnimations.lockPalette (Actor.cpp:2307–2311)", () => {
+test("r1708: Actor.setLockedPalette reaches CharAnimations.lockPalette (Actor.cpp:2310–2314)", () => {
 	const reg = buildRegistry();
 	const a = wiredActor(reg);
 	const seen = [];
@@ -3973,7 +3973,7 @@ test("r1708: Actor.setLockedPalette reaches CharAnimations.lockPalette (Actor.cp
 	assert.deepEqual(seen, [gradients]);
 });
 
-test("Color opcodes ride the SetColorMod seam (FXOpcodes.cpp:1295–2513)", () => {
+test("Color opcodes ride the SetColorMod seam (FXOpcodes.cpp:1302–2525)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const calls = [];
@@ -3981,7 +3981,7 @@ test("Color opcodes ride the SetColorMod seam (FXOpcodes.cpp:1295–2513)", () =
 	a.setColorMod = (...args) => calls.push(args);
 	a.fxqueue = { hackColorEffects: () => {} };
 	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
-	// r1622: numeric RGBModifier type + Color.fromBGRA(Parameter1) (FXOpcodes.cpp:1309–1338)
+	// r1622: numeric RGBModifier type + Color.fromBGRA(Parameter1) (FXOpcodes.cpp:1316–1345)
 	D("Color:SetRGB").fn(a, a, fx({ Parameter1: 0xff0000, Parameter2: 2 }));
 	assert.deepEqual(calls.at(-1), [2, RGBModifier.ADD, -1, Color.fromBGRA(0xff0000)]);
 	D("Color:GlowRGB").fn(a, a, fx({ Parameter1: 0x00ff00, Parameter2: 3 }));
@@ -3999,7 +3999,7 @@ test("Color opcodes ride the SetColorMod seam (FXOpcodes.cpp:1295–2513)", () =
 
 // ── remove/dispel opcodes + RemoveLevelEffects (round 614) ──────────────────
 
-test("EffectQueue.removeLevelEffects power/school/dispellable/remove-first (EffectQueue.cpp:1603)", async () => {
+test("EffectQueue.removeLevelEffects power/school/dispellable/remove-first (EffectQueue.cpp:1606)", async () => {
 	const { EffectQueue, Effect, FX_DURATION, FX_RESIST, RL } = await import("../src/index.js");
 	const q = new EffectQueue({ resolveEffect: () => -1 });
 	const mk = (power, school, resistance, source) =>
@@ -4033,7 +4033,7 @@ test("EffectQueue.removeLevelEffects power/school/dispellable/remove-first (Effe
 	assert.equal(a2.TimingMode, FX_DURATION.JUST_EXPIRED, "same resource also removed");
 });
 
-test("RemoveEffect/RemoveImmunity/Dispel handlers (FXOpcodes.cpp:8538,7323,6306)", () => {
+test("RemoveEffect/RemoveImmunity/Dispel handlers (FXOpcodes.cpp:8573,7357,6340)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
@@ -4136,7 +4136,7 @@ test("ChantBad/LuckNonCumulative non-cumulative + ChaosShield (FXOpcodes.cpp)", 
 	assert.ok(c.getStat(IE.IE_SANCTUARY) & (1 << 24), "bounce overlay");
 });
 
-test("ForceVisible/FreeAction/Icon:Remove — fx_force_visible, fx_cure_slow_state, fx_remove_portrait_icon (FXOpcodes.cpp:4461,5140,6951)", () => {
+test("ForceVisible/FreeAction/Icon:Remove — fx_force_visible, fx_cure_slow_state, fx_remove_portrait_icon (FXOpcodes.cpp:4482,5167,6985)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
 	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
@@ -4164,7 +4164,7 @@ test("ForceVisible/FreeAction/Icon:Remove — fx_force_visible, fx_cure_slow_sta
 
 // ── variable/spell-remove/timeless opcodes (round 617) ──────────────────────
 
-test("ModifyGlobalVariable/ModifyLocalVariable set + increment (FXOpcodes.cpp:7295,7935)", () => {
+test("ModifyGlobalVariable/ModifyLocalVariable set + increment (FXOpcodes.cpp:7329,7970)", () => {
 	const reg = buildRegistry();
 	const game = { locals: new ieVarsMap() };
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), game };
@@ -4201,7 +4201,7 @@ test("ModifyGlobalVariable/ModifyLocalVariable set + increment (FXOpcodes.cpp:72
 	assert.equal(b.locals.get("LOC"), 9);
 });
 
-test("Spell:Remove modes + TimelessState — fx_remove_spell, fx_timeless_modifier (FXOpcodes.cpp:5259,7957)", () => {
+test("Spell:Remove modes + TimelessState — fx_remove_spell, fx_timeless_modifier (FXOpcodes.cpp:5286,7992)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
@@ -4233,7 +4233,7 @@ test("Spell:Remove modes + TimelessState — fx_remove_spell, fx_timeless_modifi
 
 // ── Actor.learnSpell + Spell:Learn (round 618) ──────────────────────────────
 
-test("Actor.learnSpell known/invalid/ok/failed paths (Actor.cpp:6405)", async () => {
+test("Actor.learnSpell known/invalid/ok/failed paths (Actor.cpp:6445)", async () => {
 	const { Actor, IE, LSR_KNOWN, LSR_INVALID, LSR_OK, LSR_FAILED, LS_STATS } = await import(
 		"../src/index.js"
 	);
@@ -4281,7 +4281,7 @@ test("Actor.learnSpell known/invalid/ok/failed paths (Actor.cpp:6405)", async ()
 	assert.equal(mk({ explev: 0 }).a.learnSpell("SPWI112", 0), LSR_INVALID);
 });
 
-test("r1708: Actor.learnSpell LS_LEARN shows GotSpell/GotAbility/GotSong with SPECIALABILITYNAME (Actor.cpp:6443–6468)", async () => {
+test("r1708: Actor.learnSpell LS_LEARN shows GotSpell/GotAbility/GotSong with SPECIALABILITYNAME (Actor.cpp:6483–6508)", async () => {
 	const { Actor, IE, LSR_INVALID, LSR_OK } = await import("../src/index.js");
 	const { HCStrings } = await import("../src/includes/strrefs.js");
 	const { GUIColors } = await import("../src/core/DisplayMessage.js");
@@ -4322,7 +4322,7 @@ test("r1708: Actor.learnSpell LS_LEARN shows GotSpell/GotAbility/GotSong with SP
 	assert.deepEqual(failed.shown, [], "no feedback when the spellbook refused (explev 0)");
 });
 
-test("Spell:Learn handler toggles LS_STATS — fx_learn_spell (FXOpcodes.cpp:4787)", async () => {
+test("Spell:Learn handler toggles LS_STATS — fx_learn_spell (FXOpcodes.cpp:4814)", async () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const a = wiredActor(reg);
@@ -4341,7 +4341,7 @@ test("Spell:Learn handler toggles LS_STATS — fx_learn_spell (FXOpcodes.cpp:478
 
 // ── presentation opcodes (round 619) ────────────────────────────────────────
 
-test("PlaySound/DisplayString dead veto + seams (FXOpcodes.cpp:5299,4522)", () => {
+test("PlaySound/DisplayString dead veto + seams (FXOpcodes.cpp:5326,4543)", () => {
 	const reg = buildRegistry();
 	const sounds = [];
 	const strings = [];
@@ -4391,7 +4391,7 @@ test("ScreenShake/Sparkle/PlayVisualEffect/VisualSpellHit (FXOpcodes.cpp)", () =
 		a,
 		fx({ Parameter1: 5, Parameter2: 0, TimingMode: FX_DURATION.INSTANT_PERMANENT }),
 	);
-	// r1622: FXOpcodes.cpp:7356 compares against FX_PERMANENT(2), so timing mode 1
+	// r1622: FXOpcodes.cpp:7390 compares against FX_PERMANENT(2), so timing mode 1
 	// (INSTANT_PERMANENT) takes the Duration-gameTime branch: fx.Duration=0-0=0
 	assert.deepEqual(shakes.at(-1), [5, 5, 0]);
 	// ScreenShake mode 2: split x/y — the round_size branch needs timing mode 2
@@ -4415,7 +4415,7 @@ test("ScreenShake/Sparkle/PlayVisualEffect/VisualSpellHit (FXOpcodes.cpp)", () =
 	assert.equal(D("VisualSpellHit").fn(noMap, noMap, fx({})), FX_RESULT.NOT_APPLIED);
 });
 
-test("VisualSpellHit: one-shot shtable VVC at the point or the target (FXOpcodes.cpp:4610–4642)", () => {
+test("VisualSpellHit: one-shot shtable VVC at the point or the target (FXOpcodes.cpp:4631–4663)", () => {
 	const reg = buildRegistry();
 	const made = [];
 	const tables = [];
@@ -4539,7 +4539,7 @@ test("HITPUFF-1: BG2:EE's table names the puffs and the swirl, and other games k
 
 // ── Spell:Cast / Spell:CastPoint (round 620) ────────────────────────────────
 
-test("Spell:Cast dead veto + direct cast modes (FXOpcodes.cpp:4741)", () => {
+test("Spell:Cast dead veto + direct cast modes (FXOpcodes.cpp:4768)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const D = buildFxOpcodes(ctx).find((d) => d.name === "Spell:Cast");
@@ -4574,7 +4574,7 @@ test("Spell:Cast dead veto + direct cast modes (FXOpcodes.cpp:4741)", () => {
 	assert.ok(o3.actions[0].text.includes('ForceSpellRES("SPWI112"'));
 });
 
-test("Spell:CastPoint direct cast + action modes (FXOpcodes.cpp:4798)", () => {
+test("Spell:CastPoint direct cast + action modes (FXOpcodes.cpp:4825)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const D = buildFxOpcodes(ctx).find((d) => d.name === "Spell:CastPoint");
@@ -4645,7 +4645,7 @@ test("SaveBonus all-five-saves + DisableOverlay + ChangeName/Weather seams (FXOp
 
 // ── SummonCreature / UnsummonCreature (round 622) ───────────────────────────
 
-test("SummonCreature eamod + unsummon effect (FXOpcodes.cpp:2876)", () => {
+test("SummonCreature eamod + unsummon effect (FXOpcodes.cpp:2888)", () => {
 	const reg = buildRegistry();
 	const summons = [];
 	const ctx = {
@@ -4668,7 +4668,7 @@ test("SummonCreature eamod + unsummon effect (FXOpcodes.cpp:2876)", () => {
 	assert.equal(summons[2][5], -1);
 });
 
-test("UnsummonCreature non-party destroy vs party keep (FXOpcodes.cpp:2899)", () => {
+test("UnsummonCreature non-party destroy vs party keep (FXOpcodes.cpp:2911)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const D = buildFxOpcodes(ctx).find((d) => d.name === "UnsummonCreature");
@@ -4691,7 +4691,7 @@ test("UnsummonCreature non-party destroy vs party keep (FXOpcodes.cpp:2899)", ()
 
 // ── pause/state-set/berserk/petrification (round 623) ───────────────────────
 
-test("PauseTarget/State:Set/State:Berserk — fx_pause_target, fx_set_state, fx_set_berserk_state (FXOpcodes.cpp:5156,8324,1078)", () => {
+test("PauseTarget/State:Set/State:Berserk — fx_pause_target, fx_set_state, fx_set_berserk_state (FXOpcodes.cpp:5183,8359,1085)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
 	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
@@ -4725,7 +4725,7 @@ test("PauseTarget/State:Set/State:Berserk — fx_pause_target, fx_set_state, fx_
 	assert.ok(hasIcon(br, PI.BLOODRAGE));
 });
 
-test("State:Petrification eye-stone abort + petrify (FXOpcodes.cpp:4328)", () => {
+test("State:Petrification eye-stone abort + petrify (FXOpcodes.cpp:4343)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -4747,7 +4747,7 @@ test("State:Petrification eye-stone abort + petrify (FXOpcodes.cpp:4328)", () =>
 	const a = wiredActor(reg);
 	let died = 0;
 	a.sendDiedTrigger = () => died++;
-	// FXOpcodes.cpp:4354 — petrification always returns FX_NOT_APPLIED
+	// FXOpcodes.cpp:4369 — petrification always returns FX_NOT_APPLIED
 	assert.equal(D.fn(a, a, fx({})), FX_RESULT.NOT_APPLIED);
 	assert.ok(a.stateGet(IE.STATE_PETRIFIED));
 	assert.equal(died, 1);
@@ -4788,7 +4788,7 @@ test("InvisibleDetection/Reveal:Creatures/PortraitChange/Reveal:Area (FXOpcodes.
 	assert.equal(D("Reveal:Area").fn(d, d, fx({})), FX_RESULT.APPLIED);
 });
 
-test("Reveal:Magic/DetectAlignment — fx_reveal_magic, fx_detect_alignment (FXOpcodes.cpp:6364,3789)", () => {
+test("Reveal:Magic/DetectAlignment — fx_reveal_magic, fx_detect_alignment (FXOpcodes.cpp:6398,3804)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
@@ -4799,7 +4799,7 @@ test("Reveal:Magic/DetectAlignment — fx_reveal_magic, fx_detect_alignment (FXO
 	a.setColorMod = (...args) => colors.push(args);
 	D("Reveal:Magic").fn(a, a, fx({ Parameter1: 0, Parameter2: 0 }));
 	assert.equal(colors.length, 1);
-	// FA-1: the color is Color::FromBGRA(Parameter1) (FXOpcodes.cpp:6369), not a raw dword
+	// FA-1: the color is Color::FromBGRA(Parameter1) (FXOpcodes.cpp:6403), not a raw dword
 	assert.deepEqual(colors[0][3], Color.fromBGRA(0xff00), "default blue");
 	// Reveal:Magic: no dispellable → no color
 	const b = wiredActor(reg);
@@ -4812,7 +4812,7 @@ test("Reveal:Magic/DetectAlignment — fx_reveal_magic, fx_detect_alignment (FXO
 	const evil = wiredActor(reg, {}, { [IE.IE_ALIGNMENT]: IE.AL_EVIL });
 	const glows = [];
 	evil.setColorMod = (...args) => glows.push(args);
-	// detected: the Evil message and a red glow, then gone (FXOpcodes.cpp:3815–3845)
+	// detected: the Evil message and a red glow, then gone (FXOpcodes.cpp:3830–3860)
 	assert.equal(D("DetectAlignment").fn(evil, evil, fx({ Parameter2: 0 })), FX_RESULT.NOT_APPLIED);
 	assert.equal(glows.length, 1);
 	assert.deepEqual([glows[0][0], glows[0][2], glows[0][3].r], [0xff, 30, 0xff]);
@@ -4823,7 +4823,7 @@ test("Reveal:Magic/DetectAlignment — fx_reveal_magic, fx_detect_alignment (FXO
 
 // ── summon-disable/magical-rest/panic/hold-aliases (round 625) ──────────────
 
-test("SummonDisable/MagicalRest/State:Panic — fx_summon_disable, fx_magical_rest, fx_set_panic_state (FXOpcodes.cpp:7394,8039,1868)", () => {
+test("SummonDisable/MagicalRest/State:Panic — fx_summon_disable, fx_magical_rest, fx_set_panic_state (FXOpcodes.cpp:7428,8074,1880)", () => {
 	const reg = buildRegistry();
 	const ctx = {
 		resolveEffect: (n) => reg.resolveEffect(n),
@@ -5010,10 +5010,10 @@ test("PlayMovie/SetMapNote/RemoveMapNote/MirrorImage/FloatText (FXOpcodes.cpp)",
 	assert.equal(
 		float.fn(f, f, fx({ Parameter1: 200, Parameter2: 0 })),
 		FX_RESULT.NOT_APPLIED,
-		"FXOpcodes.cpp:8426",
+		"FXOpcodes.cpp:8461",
 	);
 	assert.deepEqual(strings, [200]);
-	// mode 1 falls through to mode 2: a random line of the CYNICISM list (FXOpcodes.cpp:8394–8417)
+	// mode 1 falls through to mode 2: a random line of the CYNICISM list (FXOpcodes.cpp:8429–8452)
 	const lists = [];
 	const g = wiredActor(reg);
 	const cyn = buildFxOpcodes({
@@ -5027,7 +5027,7 @@ test("PlayMovie/SetMapNote/RemoveMapNote/MirrorImage/FloatText (FXOpcodes.cpp)",
 
 // ── timestop/disintegrate/farsee (round 629) ────────────────────────────────
 
-test("Timestop/Disintegrate/Farsee — fx_timestop, fx_disintegrate, fx_farsee (FXOpcodes.cpp:6439,6899,6919)", () => {
+test("Timestop/Disintegrate/Farsee — fx_timestop, fx_disintegrate, fx_farsee (FXOpcodes.cpp:6473,6933,6953)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n) };
 	const D = (n) => buildFxOpcodes(ctx).find((d) => d.name === n);
@@ -5290,7 +5290,7 @@ test("PuppetMarker/Sequencer:Store/SetMeleeEffect/SetRangedEffect (FXOpcodes.cpp
 
 // ── apply-effect/curse/repeat (round 633) ───────────────────────────────────
 
-test("ApplyEffect/ApplyEffectCurse/ApplyEffectRepeat — fx_apply_effect, fx_apply_effect_curse, fx_apply_effect_repeat (FXOpcodes.cpp:5372,7618,7412)", () => {
+test("ApplyEffect/ApplyEffectCurse/ApplyEffectRepeat — fx_apply_effect, fx_apply_effect_curse, fx_apply_effect_repeat (FXOpcodes.cpp:5399,7653,7446)", () => {
 	const reg = buildRegistry();
 	const mkEffect = () =>
 		Object.assign(new Effect(), { Opcode: 1, Parameter3: 0, Parameter4: 0, IsVariable: 0 });
@@ -5407,7 +5407,7 @@ test("ApplyEffectsList/Sequencer:Activate/RemoveProjectile/MonsterSummoning (FXO
 	const noArea = wiredActor(reg);
 	assert.equal(D("RemoveProjectile").fn(noArea, noArea, fx({})), FX_RESULT.NOT_APPLIED);
 	// RemoveProjectile: mode 2 single projectile
-	// (FXOpcodes.cpp:7472–7485): only that type, only when its radius holds the point
+	// (FXOpcodes.cpp:7506–7519): only that type, only when its radius holds the point
 	const cleaned = [];
 	const pro = (type, inside) => ({
 		getType: () => type,
@@ -5431,7 +5431,7 @@ test("ApplyEffectsList/Sequencer:Activate/RemoveProjectile/MonsterSummoning (FXO
 		.find((d) => d.name === "RemoveProjectile")
 		.fn(c, c, fx({ Parameter2: 0 }));
 	assert.deepEqual(lists, ["clearair"]);
-	// ...but `piter` is never advanced (FXOpcodes.cpp:7477), so only the head is inspected:
+	// ...but `piter` is never advanced (FXOpcodes.cpp:7511), so only the head is inspected:
 	// the type-8 projectile sits behind a type-7 head and keeps flying (PROJ-2).
 	assert.deepEqual(cleaned, [["fx", 8]]);
 	// MonsterSummoning: no owner → NOT_APPLIED
@@ -5693,7 +5693,7 @@ test("DropWeapon/Unlock/CastingGlow/IWDVisualSpellHit (FXOpcodes.cpp)", () => {
 	);
 	D("Unlock").fn(c, c, fx({ Pos: { x: 1, y: 2 } }));
 	assert.equal(contLocked, "unchanged", "difficulty 100 not unlocked");
-	// CastingGlow (FXOpcodes.cpp:4558–4605): out of the cgtable → a Sparkle copy
+	// CastingGlow (FXOpcodes.cpp:4579–4626): out of the cgtable → a Sparkle copy
 	const copies = [];
 	const sca = {
 		XOffset: 0,
@@ -5718,7 +5718,7 @@ test("DropWeapon/Unlock/CastingGlow/IWDVisualSpellHit (FXOpcodes.cpp)", () => {
 	const glow = buildFxOpcodes(gctx).find((x) => x.name === "CastingGlow");
 	const d = wiredActor(reg);
 	// r1688 W10-OPC-14: the copy carries the RESOLVED fx_sparkle_ref opcode, not an inline
-	// `{ name, opcode: -1 }` literal (FXOpcodes.cpp:4597).
+	// `{ name, opcode: -1 }` literal (FXOpcodes.cpp:4618).
 	d.applyEffectCopy = (_fx, ref, _o, p1, p2) => copies.push([ref, p1, p2]);
 	const cells = [];
 	d.addVVCell = (v) => cells.push(v);
@@ -5916,7 +5916,7 @@ test("ChangeBardSong/CastFromList/CastSpellOnCondition/GenerateWish (FXOpcodes.c
 	// CastSpellOnCondition: no map → APPLIED
 	const d = wiredActor(reg);
 	assert.equal(D("CastSpellOnCondition").fn(d, d, fx({})), FX_RESULT.APPLIED);
-	// CastSpellOnCondition (FXOpcodes.cpp:6447–6704): Myself + COND_EVERYROUND casts the
+	// CastSpellOnCondition (FXOpcodes.cpp:6481–6738): Myself + COND_EVERYROUND casts the
 	// stored spell directly; a contingency (Parameter3) then removes itself
 	const casts = [];
 	const e = wiredActor(reg);
@@ -5940,7 +5940,7 @@ test("ChangeBardSong/CastFromList/CastSpellOnCondition/GenerateWish (FXOpcodes.c
 	cond.fn(e, e, fx({ Parameter1: 0, Parameter2: 2 /* COND_HP_HALF */, Resource: "SP3" }));
 	assert.equal(casts.length, 2);
 	// COND_TIMEOFDAY (W17-S4-11): the conditional passes `fx->IsVariable` to the band law
-	// (Triggers.cpp:3965–3981, FXOpcodes.cpp:6585–6590) instead of re-parsing a synthesised
+	// (Triggers.cpp:3975–3991, FXOpcodes.cpp:6619–6624) instead of re-parsing a synthesised
 	// "TimeOfDay(N)" string through trigger.ids.
 	const hours = [];
 	const condCtx = { ...ctx, timeOfDay: (which) => hours.push(which) > 0 && which === 3 };
@@ -5959,7 +5959,7 @@ test("ChangeBardSong/CastFromList/CastSpellOnCondition/GenerateWish (FXOpcodes.c
 	condTime.fn(e, e, fx({ Parameter1: 0, Parameter2: 13, IsVariable: 2, Resource: "SPN2" }));
 	assert.deepEqual(hours, [2]);
 	assert.equal(casts.length, castsBefore + 1, "no cast when the band does not match");
-	// GenerateWish (FXOpcodes.cpp:7966–7998): wishcode.2da [spell, min, max] rows; the row
+	// GenerateWish (FXOpcodes.cpp:8001–8033): wishcode.2da [spell, min, max] rows; the row
 	// whose range holds WIS casts. Every start row lands on the matching one.
 	const rows = [
 		["SPWISH01", "3", "9"],
@@ -6112,7 +6112,7 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 		FX_RESULT.NOT_APPLIED,
 	);
 	// FindFamiliar: alignment lookup (Parameter2=1, alignment 0)
-	// GetFamiliar (FXOpcodes.cpp:5603–5659): the familiar joins the map as an EA_FAMILIAR NPC
+	// GetFamiliar (FXOpcodes.cpp:5630–5686): the familiar joins the map as an EA_FAMILIAR NPC
 	// at the effect point with FamiliarBond + FamiliarMarker; the caster gains max HP
 	const c = wiredActor(reg);
 	c.fxqueue.createEffect = (ref, p1) => ({ Opcode: ref.name, Parameter1: p1 });
@@ -6201,7 +6201,7 @@ test("FindFamiliar/FamiliarMarker/SetTrap/AlterAnimation/CutScene2 (FXOpcodes.cp
 		[[HCStrings.NoMoreTraps, GUIColors.WHITE, g]],
 		"Map::GetTrapCount + 1 > GetTrapLimit",
 	);
-	// SetTrap success (FXOpcodes.cpp:7097–7113): a skilled thief with no enemy in sight casts the
+	// SetTrap success (FXOpcodes.cpp:7131–7147): a skilled thief with no enemy in sight casts the
 	// trap at the point and keeps the snare spell's own resref
 	const thief = wiredActor(reg, {}, { [IE.IE_EA]: IE.EA_PC, [IE.IE_SETTRAPS]: 100 });
 	thief.setMap(stubMap({ getTrapCount: () => 0, getActorCount: () => 0, getActor: () => null }));
@@ -6267,7 +6267,7 @@ test("Usability:ItemUsability/ModalStateCheck/FindTraps/crash opcodes (FXOpcodes
 	// FindTraps: no map → APPLIED
 	const c = wiredActor(reg);
 	assert.equal(D("FindTraps").fn(c, c, fx({})), FX_RESULT.APPLIED);
-	// FindTraps (FXOpcodes.cpp:4831–4931): automatic mode (skill 256) checks every door,
+	// FindTraps (FXOpcodes.cpp:4858–4958): automatic mode (skill 256) checks every door,
 	// container and trap region within half the visual range; far ones are untouched
 	const detected = [];
 	const near = (kind) => ({
@@ -6393,7 +6393,7 @@ test("createItemCore charges + Item:CreateDays/CreateInSlot/Remove/RemoveInvento
 	const e = wiredActor(reg);
 	e.inventory = { setEquippedSlot: (...args) => equipped.push(args), equipItem: () => {} };
 	e.reinitQuickSlots = () => {};
-	const ectx = { ...ctx, querySlotEffects: () => 4 }; // SLOT_EFFECT.MELEE (Interface.h:224)
+	const ectx = { ...ctx, querySlotEffects: () => 4 }; // SLOT_EFFECT.MELEE (Interface.h:226)
 	buildFxOpcodes(ectx)
 		.find((x) => x.name === "Item:Equip")
 		.fn(e, e, fx({ Parameter2: 2, Parameter1: 0 }));
@@ -6422,7 +6422,7 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 		FX_RESULT.NOT_APPLIED,
 	);
 	assert.ok(removed.some((r) => r[0] === "slot"));
-	// Polymorph (FXOpcodes.cpp:4381–4459): the new form's polystat stats land in the
+	// Polymorph (FXOpcodes.cpp:4396–4480): the new form's polystat stats land in the
 	// polymorph cache; Parameter2 copies only the animation ID (line 23), 0 copies them all
 	const polystats = Array.from({ length: 24 }, (_, i) => (i === 23 ? IE.IE_ANIMATION_ID : i + 1));
 	const form = wiredActor(reg);
@@ -6468,7 +6468,7 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 	assert.equal(copy.getBase(IE.IE_SEX), IE.SEX_ILLUSION);
 	// r1622 FB-5: mislead copy of a non-ally gets the "{:.7}m" class script (cpp:6848–6852)
 	assert.equal(copy.Scripts[4]?.getName?.(), "FIGHTERm", "class script truncated to 7 + m");
-	// r2297 (FXOpcodes.cpp:6850–6851): the class script's ai flag is `target->InParty != 0`,
+	// r2297 (FXOpcodes.cpp:6884–6885): the class script's ai flag is `target->InParty != 0`,
 	// so a non-party caster's copy loads the .BCS (ai false) and a party caster's the .BS
 	// (GameScript.cpp:1816–1818). The fake above ignored the flag, which hid an inversion.
 	for (const [inParty, wantAi] of [
@@ -6503,7 +6503,7 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 	// StaticCharge: charge 0 → NOT_APPLIED (no underflow)
 	const d = wiredActor(reg);
 	assert.equal(D("StaticCharge").fn(d, d, fx({ Parameter1: 0 })), FX_RESULT.NOT_APPLIED);
-	// StaticCharge, how style (FXOpcodes.cpp:8505–8509): a random seen enemy takes DICE_ROLL(0)
+	// StaticCharge, how style (FXOpcodes.cpp:8540–8544): a random seen enemy takes DICE_ROLL(0)
 	// electricity damage, and the effect re-arms a turn later
 	const hits = [];
 	const victim = wiredActor(reg);
@@ -6521,7 +6521,7 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 	assert.deepEqual(hits, [[12, 4 /* DAMAGE_ELECTRICITY */, charged]]);
 	assert.equal(sfx.Parameter1, 2);
 	assert.equal(sfx.Duration, 900, "rounds_per_turn × round_size");
-	// WingBuffet: large creature immune (the animation's circle size, FXOpcodes.cpp:6772)
+	// WingBuffet: large creature immune (the animation's circle size, FXOpcodes.cpp:6806)
 	const big = wiredActor(reg);
 	big.getAnims = () => ({ getCircleSize: () => 6, getFlags: () => 0 });
 	assert.equal(D("WingBuffet").fn(big, big, fx({})), FX_RESULT.NOT_APPLIED);
@@ -6542,7 +6542,7 @@ test("Polymorph/ProjectImage/StaticCharge/WingBuffet (FXOpcodes.cpp)", () => {
 
 // ── detect-illusion resolution (round 647, P2 detect-illusion leaf) ─────────
 
-test("FindTraps detect-illusion resolution: skill vs illusion level (FXOpcodes.cpp:4893)", () => {
+test("FindTraps detect-illusion resolution: skill vs illusion level (FXOpcodes.cpp:4920)", () => {
 	const reg = buildRegistry();
 	const ctx = { resolveEffect: (n) => reg.resolveEffect(n), hasFeature: () => false };
 	const D = buildFxOpcodes(ctx).find((d) => d.name === "FindTraps");
@@ -6584,7 +6584,7 @@ test("FindTraps detect-illusion resolution: skill vs illusion level (FXOpcodes.c
 	assert.equal(hidden.cured, 0, "skill too low, no cure");
 });
 
-test("THS-2: FindTraps delivers signed detection skill to doors and traps (FXOpcodes.cpp:4856–4885,4918–4929)", () => {
+test("THS-2: FindTraps delivers signed detection skill to doors and traps (FXOpcodes.cpp:4883–4912,4945–4956)", () => {
 	const reg = buildRegistry();
 	const detect = buildFxOpcodes({ hasFeature: () => false }).find((d) => d.name === "FindTraps");
 	const target = wiredActor(reg, {}, { [IE.IE_TRAPS]: 0xfffffffd });
@@ -6610,7 +6610,7 @@ test("THS-2: FindTraps delivers signed detection skill to doors and traps (FXOpc
 	assert.deepEqual(skills, [-3, -3, -3, -3]);
 });
 
-test("THS-2: IWD2 FindTraps keeps the illusion comparison unsigned (FXOpcodes.cpp:4844–4855,4890–4910)", () => {
+test("THS-2: IWD2 FindTraps keeps the illusion comparison unsigned (FXOpcodes.cpp:4871–4882,4917–4937)", () => {
 	const reg = buildRegistry();
 	const detect = buildFxOpcodes({ hasFeature: (f) => f === GFFlags.RULES_3ED }).find(
 		(d) => d.name === "FindTraps",
@@ -6634,7 +6634,7 @@ test("THS-2: IWD2 FindTraps keeps the illusion comparison unsigned (FXOpcodes.cp
 	assert.equal(cured, 1, "the unsigned roll exceeds the skill");
 });
 
-test("CutScene2 stores the party in the plane locations, enters cutscene mode and runs cut250a (FXOpcodes.cpp:7767–7815)", () => {
+test("CutScene2 stores the party in the plane locations, enters cutscene mode and runs cut250a (FXOpcodes.cpp:7802–7850)", () => {
 	const reg = buildRegistry();
 	const pcs = [
 		{ Pos: new Point(10, 20), AreaName: "AR0601" },
@@ -6678,7 +6678,7 @@ test("CutScene2 stores the party in the plane locations, enters cutscene mode an
 	assert.equal(cleared, 1);
 });
 
-test("AlterAnimation changes the matching area animations' sequence and restarts them (FXOpcodes.cpp:8568–8600)", () => {
+test("AlterAnimation changes the matching area animations' sequence and restarts them (FXOpcodes.cpp:8603–8635)", () => {
 	const reg = buildRegistry();
 	const mk = (Name, sequence) => ({
 		Name,
@@ -6712,7 +6712,7 @@ test("AlterAnimation changes the matching area animations' sequence and restarts
 	);
 });
 
-test("IWDVisualSpellHit launches the 0x1001+type spell-hit projectile at the target (FXOpcodes.cpp:8289–8320)", () => {
+test("IWDVisualSpellHit launches the 0x1001+type spell-hit projectile at the target (FXOpcodes.cpp:8324–8355)", () => {
 	const reg = buildRegistry();
 	const launched = [];
 	const owner = wiredActor(reg);
@@ -6736,7 +6736,7 @@ test("IWDVisualSpellHit launches the 0x1001+type spell-hit projectile at the tar
 	assert.deepEqual([launched[1][2].x, launched[1][2].y], [1, 2]);
 });
 
-test("CurrentHPModifier special heals: lay on hands / wholeness of body / renewal (FXOpcodes.cpp:1592–1607)", () => {
+test("CurrentHPModifier special heals: lay on hands / wholeness of body / renewal (FXOpcodes.cpp:1599–1614)", () => {
 	const paladin = new Actor({});
 	paladin.Modified[IE.IE_LAYONHANDSAMOUNT] = 14;
 	paladin.Modified[IE.IE_LEVELMONK] = 8;
@@ -6802,7 +6802,7 @@ test("a full percentage heal revives a creature that cannot die for good (port d
 	assert.equal(heal({ ee: false }), 0, "classic games keep upstream's rule");
 });
 
-test("C-F1: State:Charmed's 1000-series parameters print nothing (FXOpcodes.cpp:1196–1250)", () => {
+test("C-F1: State:Charmed's 1000-series parameters print nothing (FXOpcodes.cpp:1203–1257)", () => {
 	// The oracle's display sits ABOVE each `case 100N` label ("intentional fallthrough"), and
 	// IESDP op005 lists 1000…1005 as "no Feedback". The port merged the two labels, so every
 	// 100N charm also printed Charmed/DireCharmed/Controlled (C-F1, r2110).

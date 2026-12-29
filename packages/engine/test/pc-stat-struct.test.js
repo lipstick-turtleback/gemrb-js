@@ -137,7 +137,7 @@ test("EnableState/DisableState/GetStateString manage portrait icons", () => {
 	assert.equal(glyphState(71), 5);
 });
 
-test("Actor::GetItemSlotInfo reads a quick item slot through GetSlotAndIndex (Actor.cpp:5955–5991)", async () => {
+test("Actor::GetItemSlotInfo reads a quick item slot through GetSlotAndIndex (Actor.cpp:5993–6031)", async () => {
 	// The actor used to read {idx, headerIndex} from a camelCase getSlotAndIndex that the
 	// PascalCase struct never had, so every quick-item lookup came back empty.
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");

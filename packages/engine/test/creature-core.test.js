@@ -1,4 +1,4 @@
-// Real-disc pin for CreateCreatureCore (GSUtils.cpp:849–931): spawns the creature into
+// Real-disc pin for CreateCreatureCore (GSUtils.cpp:858–940): spawns the creature into
 // the sender's area at the offset point, sets orientation + LastMarked; missing creature
 // is a noop.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -107,7 +107,7 @@ test("CreateCreatureCore: missing creature noop", { skip }, async () => {
 });
 
 // Synthetic law pins (no game data needed): the ERROR log names the script's
-// string0 parameter (GSUtils.cpp:863–865), and a sender without an area is a
+// string0 parameter (GSUtils.cpp:872–874), and a sender without an area is a
 // logged refusal, not a silent no-op (rule 12).
 test("CreateCreatureCore: missing creature logs ERROR with string0Parameter", () => {
 	const logs = [];

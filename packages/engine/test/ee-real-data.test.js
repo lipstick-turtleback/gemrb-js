@@ -297,7 +297,7 @@ test("EE inventory bars scroll text laid out with the authored BAM fonts", {
 		assert.equal(bar.isVisible(), false);
 		assert.equal(bar.sliderPxRange(), travel);
 		area.setText("A line of inventory text.\n".repeat(20));
-		// ClearText rebuilds the TextContainer (TextArea.cpp:729–750), so read the
+		// ClearText rebuilds the TextContainer (TextArea.cpp:742–764), so read the
 		// live one after every set.
 		assert.equal(bar.isVisible(), true);
 		assert.equal(bar.max, area.textContainer.frame.h - scrollview.frame.h);
@@ -369,7 +369,7 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	assert.ok(area.text.includes(`${getString(17380)}: 12 (-2)`));
 	assert.ok(area.text.includes(`${getString(32213)}: 12%`));
 	assert.ok(area.scrollbar.isVisible());
-	// Window::DispatchEvent takes screen-space positions (Window.cpp:515) and
+	// Window::DispatchEvent takes screen-space positions (Window.cpp:518) and
 	// converts once per hop; the record window sits at x=80, so build it via
 	// ToScreen (view→super chain + the window's own origin), not ToWindow.
 	const pos = area.convertPointToScreen(new Point(24, 24));
@@ -412,7 +412,7 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 		game,
 		gameData,
 		time: { defaultTicksPerSec: 15 },
-		// GemRB_GetGameTime (GUIScript.cpp:4775–4781) divides ticks by defaultTicksPerSec; GemRB.SetToken publishes
+		// GemRB_GetGameTime (GUIScript.cpp:4793–4799) divides ticks by defaultTicksPerSec; GemRB.SetToken publishes
 		// the GAMEDAYS/HOUR the information page's date label is composed from (:3909–3922).
 		GetGameTime: () => Math.trunc(game.gameTime / 15),
 		SetToken: (name, value) => tokens.set(name, String(value)),
@@ -459,7 +459,7 @@ test("EE record window shows localized actor stats and scrolls with the wheel an
 	assert.equal(biography.focusedView(), biography.getControl(0));
 	// The old pin here was `bar.textarea === TextArea` — a field upstream never had
 	// (core/GUI/ScrollBar.h declares no back-pointer). TextArea::SetScrollbar
-	// (TextArea.cpp:652–660) wires the bar into the TextArea's ScrollView, so that is
+	// (TextArea.cpp:660–668) wires the bar into the TextArea's ScrollView, so that is
 	// the link to pin (and the operands stay scalars: comparing engine objects is what
 	// grew a test process past 1.2 GiB, see packages/test-kit/src/assert-bounds.js).
 	assert.equal(biography.getControl(0).scrollview.vscroll, biography.getControl(1));
@@ -523,7 +523,7 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		"WARN [2DAImporter] Bad signature (WEAPPROF)! Complaining, but not ignoring...",
 		"WARN [2DAImporter] Bad signature (INTMOD)! Complaining, but not ignoring...",
 		"WARN [2DAImporter] Bad signature (HPCLASS)! Complaining, but not ignoring...",
-		// read during boot since r1483 (Interface::ReadMusicTable, Interface.cpp:1116)
+		// read during boot since r1483 (Interface::ReadMusicTable, Interface.cpp:1117)
 		"WARN [2DAImporter] Bad signature (SONGLIST)! Complaining, but not ignoring...",
 		"WARN [2DAImporter] Bad signature (STATDESC)! Complaining, but not ignoring...", // STATEICON-1 reads it with the fonts
 		// EE's keymap.ini binds 'a' twice; upstream warns and keeps the first (KeyMap.cpp:69–70, r1403)
@@ -538,7 +538,7 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		// r1744 (wave-13 S6-02): FollowPath (action 37) is unbound in GemRB too — IESDP marks
 		// it `unknown: true` and Actions.cpp has no entry, so a BG2:EE script that issues it
 		// logs the same line upstream. Recorded in docs/engine/verification/known-issues.md.
-		// The line prints through printFunction (GameScript.cpp:1323–1331), which prints the
+		// The line prints through printFunction (GameScript.cpp:1327–1335), which prints the
 		// IDS symbol whole — the fmt field's width equals the paren index, so it never truncates
 		// (W17-S6-09; r1773 had wrongly cut the parameter list off).
 		"WARN [GameScript] Couldn't assign function to action: 37 followpath()",
@@ -585,10 +585,10 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		await eng.cache.prefetchArea(name);
 		eng.game.getMap(name, true).initActors?.();
 	}
-	// Game::LoadMap opens the load screen and LoadProgress draws it (Game.cpp:869–901);
+	// Game::LoadMap opens the load screen and LoadProgress draws it (Game.cpp:872–905);
 	// the headless harness has no window manager or video, so each load logs exactly
 	// those refusals and nothing else. r1522: GemRB.LoadWindow is now a real binding
-	// (GUIScript.cpp:520–529) that refuses with its own log when no manager is
+	// (GUIScript.cpp:518–527) that refuses with its own log when no manager is
 	// attached, and LoadScreen then reports the missing window (rule 12, twice).
 	// r2105: with no window manager and no video there is no loading screen at all, so the
 	// `loadProgress` seam returns before `Interface::LoadProgress` (which would log its own

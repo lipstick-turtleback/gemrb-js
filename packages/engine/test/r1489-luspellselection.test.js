@@ -171,7 +171,7 @@ function scene({ known = [], schoolSchool = 0 } = {}) {
 	return { svc, window, get, log, pc, learned, vars, schoolSchool };
 }
 
-test("the point budget is learn(level) − learn(level − diff) (LUSpellSelection.py:173–180)", () => {
+test("the point budget is learn(level) − learn(level − diff) (LUSpellSelection.py:187–194)", () => {
 	const { svc, pc, get } = scene();
 	const win = openSpellsWindow(pc, "MXSPLWIZ", 2, 1, 0, svc);
 	assert.ok(win, "the picker opened");
@@ -181,7 +181,7 @@ test("the point budget is learn(level) − learn(level − diff) (LUSpellSelecti
 	assert.equal(get(42).disabled, true, "done starts disabled");
 });
 
-test("the last pick is reserved for the specialist's own school (LUSpellSelection.py:504–512)", () => {
+test("the last pick is reserved for the specialist's own school (LUSpellSelection.py:593–601)", () => {
 	const schoolKit = 1 << (0 + 5); // SPWI102's school is PrimaryType 0
 	const { svc, pc, get, log } = scene({ schoolSchool: 0 });
 	const win = openSpellsWindow(pc, "MXSPLWIZ", 2, 1, schoolKit, svc);
@@ -208,7 +208,7 @@ test("a generalist may pick any spell (HasSpecialistSpell returns 1 for kit 0x40
 	assert.equal(get(42).disabled, false);
 });
 
-test("done learns the selection and closes the window (LUSpellSelection.py:246–305)", () => {
+test("done learns the selection and closes the window (LUSpellSelection.py:324–394)", () => {
 	const { svc, pc, get, log, learned } = scene();
 	const win = openSpellsWindow(pc, "MXSPLWIZ", 2, 1, 0x4000, svc);
 	assert.ok(win);
@@ -218,7 +218,7 @@ test("done learns the selection and closes the window (LUSpellSelection.py:246�
 	assert.equal(log.closed, true, "the window closes once no page is left");
 });
 
-test("spells the actor already knows are not offered (LUSpellSelection.py:186–193)", () => {
+test("spells the actor already knows are not offered (LUSpellSelection.py:197–204)", () => {
 	const { svc, pc, get } = scene({ known: ["SPWI101"] });
 	const win = openSpellsWindow(pc, "MXSPLWIZ", 2, 1, 0x4000, svc);
 	assert.ok(win);
@@ -227,7 +227,7 @@ test("spells the actor already knows are not offered (LUSpellSelection.py:186–
 	assert.equal(get(0x10000018).text, "0");
 });
 
-test("the picker owns SpellTopIndex, which RowIndex() reads (LUSpellSelection.py:153,665)", () => {
+test("the picker owns SpellTopIndex, which RowIndex() reads (LUSpellSelection.py:163,754)", () => {
 	const { svc, pc, get, vars } = scene();
 	vars.set("SpellTopIndex", 3); // a stale value from an earlier window
 	const win = openSpellsWindow(pc, "MXSPLWIZ", 2, 1, 0x4000, svc);

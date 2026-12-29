@@ -1,4 +1,4 @@
-// r1561 — verify CheckUsability (Actor.cpp:10167–10246) in Actor.js against upstream:
+// r1561 — verify CheckUsability (Actor.cpp:10241–10320) in Actor.js against upstream:
 // per itemuse.2da row, itemvalue = itembits[row.which] (0 = UsabilityBitmask,
 // 1 = KitUsability); stat & itemvalue → HCStrings::CantUseItem, else HCStrings::count.
 // IE_KIT rows: non-IWD2 inactive kit → row skipped, else stat = GetKitIndex(stat) with

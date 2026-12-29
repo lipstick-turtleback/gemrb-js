@@ -1,6 +1,6 @@
 // Round 658 (Batch 281): Spellbook DepleteSpell(type) — the DrainSpells path.
-// Faithful pin for DepleteSpell(int type) (Spellbook.cpp:873–892), merged with
-// the record form (Spellbook.cpp:950–958). Caller: fx_drain_spells (op 0xf4).
+// Faithful pin for DepleteSpell(int type) (Spellbook.cpp:872–891), merged with
+// the record form (Spellbook.cpp:925–933). Caller: fx_drain_spells (op 0xf4).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ function wizardSpell(sb, resref, level) {
 	return sm;
 }
 
-test("DepleteSpell(type): highest level first, then downward (Spellbook.cpp:873–892)", () => {
+test("DepleteSpell(type): highest level first, then downward (Spellbook.cpp:872–891)", () => {
 	const sb = mkBook();
 	const sm0 = wizardSpell(sb, "SPWI112", 0);
 	const sm1 = wizardSpell(sb, "SPWI212", 1);
@@ -32,13 +32,13 @@ test("DepleteSpell(type): highest level first, then downward (Spellbook.cpp:873�
 	assert.equal(sb.depleteSpell(IE_SPELL_TYPE_WIZARD), false, "nothing left");
 });
 
-test("DepleteSpell(type): bad type / empty book → false (Spellbook.cpp:875–877)", () => {
+test("DepleteSpell(type): bad type / empty book → false (Spellbook.cpp:874–876)", () => {
 	const sb = mkBook();
 	assert.equal(sb.depleteSpell(99), false, "type >= NUM_BOOK_TYPES");
 	assert.equal(sb.depleteSpell(IE_SPELL_TYPE_WIZARD), false, "no memorized spells");
 });
 
-test("DepleteSpell(type): skips depleted spells to find a charged one (Spellbook.cpp:882–884)", () => {
+test("DepleteSpell(type): skips depleted spells to find a charged one (Spellbook.cpp:881–883)", () => {
 	const sb = mkBook();
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	sb.addKnownSpell(ks);
@@ -53,7 +53,7 @@ test("DepleteSpell(type): skips depleted spells to find a charged one (Spellbook
 	assert.equal(sb.depleteSpell(IE_SPELL_TYPE_WIZARD), false, "all depleted now");
 });
 
-test("DepleteSpell(type): sorcerer also runs DepleteLevel on the page (Spellbook.cpp:886–888)", () => {
+test("DepleteSpell(type): sorcerer also runs DepleteLevel on the page (Spellbook.cpp:885–887)", () => {
 	const sb = mkBook();
 	sb.sorcerer = 1 << IE_SPELL_TYPE_WIZARD;
 	const ksA = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
@@ -71,7 +71,7 @@ test("DepleteSpell(type): sorcerer also runs DepleteLevel on the page (Spellbook
 	assert.equal(sm.memorizedSpells.filter((m) => m.Flags === 0).length, 2);
 });
 
-test("DrainSpells loop: repeated DepleteSpell(type) drains N spells (FXOpcodes.cpp:6989–6999)", () => {
+test("DrainSpells loop: repeated DepleteSpell(type) drains N spells (FXOpcodes.cpp:7023–7033)", () => {
 	const sb = mkBook();
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	sb.addKnownSpell(ks);
@@ -90,7 +90,7 @@ test("DrainSpells loop: repeated DepleteSpell(type) drains N spells (FXOpcodes.c
 	assert.equal(sm.memorizedSpells.filter((m) => m.Flags === 1).length, 1);
 });
 
-test("DepleteSpell(record): still clears spellinfo (regression, Spellbook.cpp:950–958)", () => {
+test("DepleteSpell(record): still clears spellinfo (regression, Spellbook.cpp:925–933)", () => {
 	const sb = mkBook();
 	const ms = new CREMemorizedSpell("SPWI112", 1);
 	sb.spellinfo.push({ level: 0, type: 1, spellName: "x" });

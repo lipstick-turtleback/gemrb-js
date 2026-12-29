@@ -88,7 +88,7 @@ test("stock BG2:EE: every CRE V1.0 record lays its sections out contiguously and
 					seen.exact++;
 					continue;
 				}
-				// The one legal difference: ReadResRef's rtrim (DataStream.h:142) drops spaces
+				// The one legal difference: ReadResRef's rtrim (DataStream.h:149) drops spaces
 				// inside a fixed-size field, so they re-encode as NUL.
 				let spaceOnly = out.length === bytes.length;
 				for (let i = 0; spaceOnly && i < bytes.length; i++) {

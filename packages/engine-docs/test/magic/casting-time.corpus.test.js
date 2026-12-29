@@ -5,7 +5,7 @@
 // record with the real importers (SPLImporter/ITMImporter) and count the op-189 effects by their
 // `Parameter2`. Nothing is sampled: the decoded count must equal the KEY count, and the only
 // allowed skip is the demo's zero-filled `MISCBF` stub (asserted by name).
-// Oracle for the opcode's meaning: `FXOpcodes.cpp:5556–5564` (fx_castingspeed_modifier, 0xbd) and
+// Oracle for the opcode's meaning: `FXOpcodes.cpp:5583–5591` (fx_castingspeed_modifier, 0xbd) and
 // IESDP `_opcodes/op189.html` — Type 0 increments MENTALSPEED, Type 1 sets every spell's casting
 // time, Type 2 caps a casting time above the value ("tested only for BGEE", says its note).
 // Re-run: npm run mem:guard -- --limit 3G --label casting-corpus -- node --test \

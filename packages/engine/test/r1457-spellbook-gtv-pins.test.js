@@ -1,6 +1,6 @@
 // r1457 — Spellbook::AddKnownSpell ORDERED_KNOWN_SPELLS descending-name insert
-// (Spellbook.cpp:527–541, a bg2/ees feature — GFFlags 90) and GUIScript Table_GetValue
-// GTV_STAT through the ported TranslateStat (GUIScript.cpp:659).
+// (Spellbook.cpp:526–540, a bg2/ees feature — GFFlags 90) and GUIScript Table_GetValue
+// GTV_STAT through the ported TranslateStat (GUIScript.cpp:657).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -9,7 +9,7 @@ import { GTV, tableGetValue } from "../src/plugins/GUIScript/GUIScript.js";
 
 const SPELL_NAMES = { SPWI101: "Burning Hands", SPWI102: "Armor", SPWI103: "Chromatic Orb" };
 
-test("r1457 AddKnownSpell inserts descending by spell name under ORDERED_KNOWN_SPELLS (Spellbook.cpp:527–541)", () => {
+test("r1457 AddKnownSpell inserts descending by spell name under ORDERED_KNOWN_SPELLS (Spellbook.cpp:526–540)", () => {
 	const sb = new Spellbook({
 		hasFeature: (f) => f === GFFlags.ORDERED_KNOWN_SPELLS,
 		getSpell: (ref) => ({ SpellName: { SPWI101: 101, SPWI102: 102, SPWI103: 103 }[ref] }),
@@ -23,7 +23,7 @@ test("r1457 AddKnownSpell inserts descending by spell name under ORDERED_KNOWN_S
 	assert.deepEqual(names, ["SPWI103", "SPWI101", "SPWI102"]);
 });
 
-test("r1457 AddKnownSpell appends without the feature (Spellbook.cpp:542–544)", () => {
+test("r1457 AddKnownSpell appends without the feature (Spellbook.cpp:541–543)", () => {
 	const sb = new Spellbook({ hasFeature: () => false });
 	for (const ref of ["SPWI101", "SPWI103", "SPWI102"]) {
 		sb.addKnownSpell(new CREKnownSpell(ref, 1, IE_SPELL_TYPE_WIZARD));
@@ -34,7 +34,7 @@ test("r1457 AddKnownSpell appends without the feature (Spellbook.cpp:542–544)"
 	);
 });
 
-test("r1457 Table_GetValue GTV_STAT resolves via TranslateStat; unknown → -1 (GUIScript.cpp:653)", () => {
+test("r1457 Table_GetValue GTV_STAT resolves via TranslateStat; unknown → -1 (GUIScript.cpp:651)", () => {
 	const table = {
 		getRowIndex: (k) => (k === "STR" ? 0 : -1),
 		getColumnIndex: () => 0,

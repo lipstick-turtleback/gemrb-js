@@ -1,4 +1,4 @@
-// r1394 — fidelity/rule-12: ProcessActions stale-state handling (Scriptable.cpp:517–521).
+// r1394 — fidelity/rule-12: ProcessActions stale-state handling (Scriptable.cpp:520–524).
 // Upstream logs ERROR "Last action: {}" when CurrentAction is null but the tick/state
 // counters are non-zero (its assert is debug-only) and CONTINUES with PopNextAction.
 // The port threw, aborting the whole tick. Now it logs and recovers like upstream.
@@ -33,7 +33,7 @@ function capture(fn) {
 	}
 }
 
-test("r1394 processActions: stale tick state logs 'Last action' and recovers (Scriptable.cpp:517–521)", () => {
+test("r1394 processActions: stale tick state logs 'Last action' and recovers (Scriptable.cpp:520–524)", () => {
 	const a = new Actor({});
 	a.CurrentAction = null;
 	a.CurrentActionTicks = 7; // stale: no current action but ticks non-zero

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1615 — TimeStruct::ReadGameTimeTable + GetHour + Schedule pinned
-// (Interface.cpp:895–914, Core.cpp:201–217; ported in Core.js but untested):
+// (Interface.cpp:895–915, Core.cpp:201–217; ported in Core.js but untested):
 // gametime.2da DURATION rows set round/turn/attack/fade sizes with C++ trunc
 // division for rounds_per_turn; hour/day are hardcoded 300s/24h; GetHour is an
 // unsigned day wrap; Schedule offsets by half an hour (bit 0 = 00:30–01:29).
@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bg2TimeStruct, schedule, TimeStruct } from "../src/core/Core.js";
 
-test("r1615 ReadGameTimeTable (Interface.cpp:896–916) maps gametime.2da rows into the TimeStruct", () => {
+test("r1615 ReadGameTimeTable (Interface.cpp:896–917) maps gametime.2da rows into the TimeStruct", () => {
 	const t = new TimeStruct();
 	t.defaultTicksPerSec = 15;
 	const table = {

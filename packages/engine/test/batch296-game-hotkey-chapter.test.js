@@ -1,6 +1,6 @@
 // Round 673 (Batch 296): Game SendHotKey + IncrementChapter.
-// Faithful pins for SendHotKey (Game.cpp:526–533) and IncrementChapter
-// (Game.cpp:1378–1388).
+// Faithful pins for SendHotKey (Game.cpp:529–536) and IncrementChapter
+// (Game.cpp:1382–1392).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ const mkActor = (o = {}) => ({
 	...o,
 });
 
-test("SendHotKey: queues a hotkey trigger on each selected actor (Game.cpp:1333–1340)", () => {
+test("SendHotKey: queues a hotkey trigger on each selected actor (Game.cpp:1337–1344)", () => {
 	const g = new Game();
 	const a = mkActor();
 	const b = mkActor({ Selected: 0 }); // not selected
@@ -32,13 +32,13 @@ test("SendHotKey: queues a hotkey trigger on each selected actor (Game.cpp:1333�
 	assert.equal(b.triggers.length, 0, "non-selected actor skipped");
 });
 
-test("SendHotKey: empty selection is a no-op (Game.cpp:1334)", () => {
+test("SendHotKey: empty selection is a no-op (Game.cpp:1338)", () => {
 	const g = new Game();
 	g.selected = [];
 	assert.doesNotThrow(() => g.sendHotKey(7));
 });
 
-test("IncrementChapter: bumps CHAPTER and clears per-chapter kill stats (Game.cpp:1378–1388)", () => {
+test("IncrementChapter: bumps CHAPTER and clears per-chapter kill stats (Game.cpp:1382–1392)", () => {
 	const g = new Game();
 	g.locals.set("CHAPTER", 2);
 	const stats = new PCStatsStruct();
@@ -53,14 +53,14 @@ test("IncrementChapter: bumps CHAPTER and clears per-chapter kill stats (Game.cp
 	assert.equal(stats.KillsTotalXP, 999, "total stats preserved");
 });
 
-test("IncrementChapter: creates CHAPTER when absent (Game.cpp:1381)", () => {
+test("IncrementChapter: creates CHAPTER when absent (Game.cpp:1385)", () => {
 	const g = new Game();
 	g.pcs = [];
 	g.incrementChapter();
 	assert.equal(g.locals.find("CHAPTER").value, 1, "created at 1");
 });
 
-test("IncrementChapter (Game.cpp:1378–1389): NO_NEW_VARIABLES does not create CHAPTER", () => {
+test("IncrementChapter (Game.cpp:1382–1393): NO_NEW_VARIABLES does not create CHAPTER", () => {
 	const g = new Game({ hasFeature: (f) => f === 60 /* GFFlags.NO_NEW_VARIABLES */ });
 	g.pcs = [];
 	g.incrementChapter();

@@ -294,7 +294,7 @@ test("V1 effects (totSceff=0, 48 B entries) round-trip", () => {
 });
 
 test("saves, resistances and luck decode signed — negative bytes survive", () => {
-	// GemRB reads this whole block ieByteSigned (CREImporter.cpp:1306–1331);
+	// GemRB reads this whole block ieByteSigned (CREImporter.cpp:1310–1335);
 	// shipped creatures carry negative saves/resists (a 0xCE byte is −50,
 	// and damageActor's resistance guard must see the sign).
 	const src = Uint8Array.from(syntheticCre());
@@ -319,7 +319,7 @@ test("fixed-block fields decode with correct semantics", () => {
 	assert.equal(cre.shortStrRef, UNSET); // the -1 → long fallback stays engine-side
 	assert.equal(cre.hp, -1); // signed
 	assert.equal(cre.maxHp, 10);
-	assert.equal(cre.reputation, 254); // ieByte, unsigned (CREImporter.cpp:1288)
+	assert.equal(cre.reputation, 254); // ieByte, unsigned (CREImporter.cpp:1292)
 	assert.equal(cre.animId, 0x6400);
 	assert.equal(cre.level, 9);
 	assert.deepEqual(cre.proficiencies.slice(0, 4), [0, 1, 2, 3]);

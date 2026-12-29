@@ -2,15 +2,15 @@
 /**
  * packages/engine-docs/mechanics/world/fog-of-war.md — "Which bits are read, and who reads them": the
  * page's write census. It used to say "exactly four writes"; the ARE/save import is a fifth —
- * the stored explored bytes are copied straight into the mask (`AREImporter.cpp:1621–1624`),
+ * the stored explored bytes are copied straight into the mask (`AREImporter.cpp:1612–1615`),
  * which is why a loaded area starts explored instead of blank.
  *
  * Oracle spans (verified this turn):
- * - `AREImporter.cpp:1621–1624`: `mapSize = std::min(map->ExploredBitmap.Bytes(),
+ * - `AREImporter.cpp:1612–1615`: `mapSize = std::min(map->ExploredBitmap.Bytes(),
  *   ExploredBitmapSize)`, then `str->Read(map->ExploredBitmap.data(), mapSize)` — a short
  *   section leaves the constructor's zeros (`Map.cpp:193–194`), a long one is truncated.
- * - The other four writes: `Map.cpp:3012–3015` (`FillExplored`), `:3024–3026` (`ExploreTile`),
- *   `:3090–3092` (`UpdateFog`); the read is `Map.cpp:720–726` (`FogTileUncovered`).
+ * - The other four writes: `Map.cpp:3005–3008` (`FillExplored`), `:3024–3026` (`ExploreTile`),
+ *   `:3090–3092` (`UpdateFog`); the read is `Map.cpp:702–708` (`FogTileUncovered`).
  *
  * Fixtures: synthetic 10×12 tile maps (fog 21×25 by default, 20×24 under SmallFog). No install.
  */
@@ -28,7 +28,7 @@ const smallFog = (extra = {}) => ({
 	...extra,
 });
 
-test("the ARE's explored bytes are copied into the mask (AREImporter.cpp:1621–1624)", () => {
+test("the ARE's explored bytes are copied into the mask (AREImporter.cpp:1612–1615)", () => {
 	// 21×25 bits = 525 bits = 66 bytes; byte 0 covers cells (0,0)…(7,0).
 	const bytes = new Uint8Array(66);
 	bytes[0] = 0b0000_0101; // cells 0 and 2 of row 0

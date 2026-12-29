@@ -2,7 +2,7 @@
 //
 // r2199 moved each of these ranges +5/+6 lines, so the range START became the SECOND overload's
 // definition while the comment still named both functions: `GetLinePath / GetLineEnd
-// (Map.cpp:2706–2714)` gives `GetLinePath` no line at all, and `IsVisibleLOS (Map.cpp:2319–2327)
+// (Map.cpp:2699–2707)` gives `GetLinePath` no line at all, and `IsVisibleLOS (Map.cpp:2310–2318)
 // — both the Point and the SearchmapPoint overload` contradicted itself in one line. The cause is
 // the gate's own rule — it validates only the LAST name of a grouped cite (lessons-learned §49
 // #4) — so the cure is the one the report prescribed: one name, one range.
@@ -10,8 +10,8 @@
 // The law pinned here: every function a ported comment names has its own range, the range starts
 // on that function's definition and ends on its closing brace. Two of the five sit above code that
 // is cheap to drive, so their numbers are also checked behaviourally:
-//   * `FillExplored` (Map.cpp:3012–3015) fills the explored bitmap with 0xff/0x00;
-//   * `AddVVCell` (Map.cpp:2530–2536) inserts in ascending `Pos.y` order.
+//   * `FillExplored` (Map.cpp:3005–3008) fills the explored bitmap with 0xff/0x00;
+//   * `AddVVCell` (Map.cpp:2523–2529) inserts in ascending `Pos.y` order.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -29,7 +29,7 @@ const CITES = [
 		port: "core/Map.js",
 		name: "GetLinePath",
 		oracle: "core/Map.cpp",
-		ranges: [[2701, 2704]],
+		ranges: [[2694, 2697]],
 		needles: ["Path Map::GetLinePath(const Point& start, const Point& dest"],
 	},
 	{
@@ -37,7 +37,7 @@ const CITES = [
 		port: "core/Map.js",
 		name: "GetLineEnd",
 		oracle: "core/Map.cpp",
-		ranges: [[2706, 2709]],
+		ranges: [[2699, 2702]],
 		needles: ["PathNode Map::GetLineEnd(const Point& p, int steps, orient_t orient) const"],
 	},
 	{
@@ -45,7 +45,7 @@ const CITES = [
 		port: "core/Map.js",
 		name: "FillExplored",
 		oracle: "core/Map.cpp",
-		ranges: [[3012, 3015]],
+		ranges: [[3005, 3008]],
 		needles: ["void Map::FillExplored(bool explored)"],
 	},
 	{
@@ -53,7 +53,7 @@ const CITES = [
 		port: "core/Map.js",
 		name: "ExploreTile",
 		oracle: "core/Map.cpp",
-		ranges: [[3017, 3030]],
+		ranges: [[3010, 3023]],
 		needles: ["bool Map::ExploreTile(const FogPoint& fogP, bool fogOnly)"],
 	},
 	{
@@ -64,8 +64,8 @@ const CITES = [
 		name: "IsVisibleLOS",
 		oracle: "core/Map.cpp",
 		ranges: [
-			[2314, 2317],
-			[2319, 2322],
+			[2305, 2308],
+			[2310, 2313],
 		],
 		needles: [
 			"bool Map::IsVisibleLOS(const Point& s, const Point& d) const",
@@ -78,8 +78,8 @@ const CITES = [
 		name: "IsWalkableTo",
 		oracle: "core/Map.cpp",
 		ranges: [
-			[2325, 2328],
-			[2330, 2334],
+			[2316, 2319],
+			[2321, 2325],
 		],
 		needles: [
 			"bool Map::IsWalkableTo(const Point& s, const Point& d, bool actorsAreBlocking, const Actor* caller) const",
@@ -92,8 +92,8 @@ const CITES = [
 		name: "AddVVCell",
 		oracle: "core/Map.cpp",
 		ranges: [
-			[2525, 2528],
-			[2530, 2536],
+			[2518, 2521],
+			[2523, 2529],
 		],
 		needles: [
 			"void Map::AddVVCell(std::unique_ptr<ScriptedAnimation> vvc)",
@@ -135,7 +135,7 @@ test("a grouped cite carries one range per name and no name without a line", {
 	}
 });
 
-test("FillExplored fills the explored bitmap with 0xff or 0x00 (Map.cpp:3012–3015)", () => {
+test("FillExplored fills the explored bitmap with 0xff or 0x00 (Map.cpp:3005–3008)", () => {
 	const filled = [];
 	const map = new AreaMap("W18S202", null, {});
 	map.exploredBitmap = { fill: (value) => filled.push(value) };
@@ -144,7 +144,7 @@ test("FillExplored fills the explored bitmap with 0xff or 0x00 (Map.cpp:3012–3
 	assert.deepEqual(filled, [0xff, 0x00], "the two arms of the ternary, in order");
 });
 
-test("AddVVCell inserts in ascending Pos.y order (Map.cpp:2530–2536)", () => {
+test("AddVVCell inserts in ascending Pos.y order (Map.cpp:2523–2529)", () => {
 	const map = new AreaMap("W18S202", null, {});
 	for (const y of [300, 100, 200]) map.addVVCell({ Pos: { x: 0, y } });
 	assert.deepEqual(

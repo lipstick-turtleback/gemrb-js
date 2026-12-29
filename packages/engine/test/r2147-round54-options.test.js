@@ -2,7 +2,7 @@
 // r2147 — round-53 options-window pins (OPT53-1…5).
 //
 // One shape, five faces: the port kept a *second* store for a value the oracle keeps in one place.
-// `Actor::UpdateActorConfig` writes "Difficulty Level" into the GUI dictionary (`Actor.cpp:1595`,
+// `Actor::UpdateActorConfig` writes "Difficulty Level" into the GUI dictionary (`Actor.cpp:1598`,
 // `:1605` — "also set it for GUIOPT"), the port's callback moved only `Game.difficulty`, so the
 // slider, the persisted ini and `LUCommon`'s HP-roll gate all read the pre-clamp value. The option
 // pages alias their window `SUB_WIN` and set `WF_BORDERLESS` (`GUIOPT.py:135–136` and five siblings),
@@ -49,7 +49,7 @@ async function eeBoot() {
 	return eng;
 }
 
-test("OPT53-1: UpdateActorConfig writes Difficulty Level into the dictionary (Actor.cpp:1595,1605)", () => {
+test("OPT53-1: UpdateActorConfig writes Difficulty Level into the dictionary (Actor.cpp:1598,1608)", () => {
 	const written = {};
 	const seen = [];
 	const run = (dict) =>
@@ -92,7 +92,7 @@ test("OPT53-1: the boot's dictionary callback writes both stores, so the slider 
 	assert.equal(eng.dictionary.get("Difficulty Level"), 0, "Story Mode resets the slider face");
 });
 
-test("OPT53-2: GemRB.SaveConfig refreshes the actor config before dumping (GUIScript.cpp:4294–4298)", {
+test("OPT53-2: GemRB.SaveConfig refreshes the actor config before dumping (GUIScript.cpp:4295–4299)", {
 	skip: SKIP,
 }, async () => {
 	const eng = await eeBoot();

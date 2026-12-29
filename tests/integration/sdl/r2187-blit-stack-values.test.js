@@ -132,7 +132,7 @@ test("A5-3/A5-4: a game blit hands the native copy the original src and dst; a f
 		return native(spr, src, dst, flags, tint);
 	};
 	const spr = rgbaSprite(8, 6);
-	// half off the left edge: SDL2 does not clip, the whole frame goes (SDLVideo.cpp:406–483)
+	// half off the left edge: SDL2 does not clip, the whole frame goes (SDLVideo.cpp:404–481)
 	video.blitGameSprite(spr, new Point(-2, 10), BlitFlags.NONE);
 	assert.deepEqual(calls[0].src, [0, 0, 8, 6], "the untrimmed source");
 	assert.deepEqual(calls[0].dst, [-4, 7, 8, 6], "p - Frame.origin at frame size");
@@ -149,7 +149,7 @@ test("A5-3/A5-4: a game blit hands the native copy the original src and dst; a f
 	}, TypeError);
 });
 
-test("A5-3…5: a game blit allocates almost nothing once warm (SDLVideo.cpp:376–381, SDL20Video.cpp:390–391)", async () => {
+test("A5-3…5: a game blit allocates almost nothing once warm (SDLVideo.cpp:374–379, SDL20Video.cpp:392–393)", async () => {
 	const video = headlessDriver();
 	video.blitSpriteNativeClipped = () => {}; // the proxy's own upload/queue is r2181's business
 	const spr = rgbaSprite(8, 6);

@@ -1,6 +1,6 @@
 // Simplest-leaf Game methods (round 649): saved/plane locations, SetExpansion,
 // IsTargeted, ResetPartyCommentTimes, StartRainOrSnow.
-// Port of core/Game.cpp:1129–1163,2360,2606,2456,2311.
+// Port of core/Game.cpp:1133–1167,2444,2690,2540,2395.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -15,7 +15,7 @@ const mkPC = (o = {}) => ({
 	...o,
 });
 
-test("saved/plane location accessors (Game.cpp:1129–1163)", () => {
+test("saved/plane location accessors (Game.cpp:1133–1167)", () => {
 	const g = new Game();
 	g.pcs = [mkPC(), mkPC()];
 	assert.equal(g.getSavedLocationCount(), 0);
@@ -32,7 +32,7 @@ test("saved/plane location accessors (Game.cpp:1129–1163)", () => {
 	assert.equal(g.planepositions.length, 0);
 });
 
-test("SetExpansion only upgrades + fires event (Game.cpp:2360)", () => {
+test("SetExpansion only upgrades + fires event (Game.cpp:2444)", () => {
 	const flags = [];
 	const g = new Game({ setEventFlag: (f) => flags.push(f) });
 	g.setExpansion(5);
@@ -45,7 +45,7 @@ test("SetExpansion only upgrades + fires event (Game.cpp:2360)", () => {
 	assert.equal(flags.length, 2);
 });
 
-test("IsTargeted (Game.cpp:2606–2619): PCs + controllable NPCs", () => {
+test("IsTargeted (Game.cpp:2690–2703): PCs + controllable NPCs", () => {
 	const g = new Game();
 	g.pcs = [mkPC({ objects: { LastTarget: 7, LastSpellTarget: 0 } })];
 	assert.equal(g.isTargeted(7), true);
@@ -65,13 +65,13 @@ test("IsTargeted (Game.cpp:2606–2619): PCs + controllable NPCs", () => {
 	assert.equal(g.isTargeted(10), false);
 });
 
-test("ResetPartyCommentTimes (Game.cpp:2456) / StartRainOrSnow (Game.cpp:2311)", () => {
+test("ResetPartyCommentTimes (Game.cpp:2540) / StartRainOrSnow (Game.cpp:2395)", () => {
 	let resets = 0;
 	const g = new Game();
 	g.pcs = [mkPC({ resetCommentTime: () => resets++ })]; // Actor::ResetCommentTime
 	g.resetPartyCommentTimes();
 	assert.equal(resets, 1);
-	// StartRainOrSnow sets the weather bits and the rain particles (Game.cpp:2311–2358)
+	// StartRainOrSnow sets the weather bits and the rain particles (Game.cpp:2395–2442)
 	const g2 = new Game();
 	g2.startRainOrSnow(false, 1 /* WB_RAIN */);
 	assert.ok(g2.weatherBits & 1, "rain bit");

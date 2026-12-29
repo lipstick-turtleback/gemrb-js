@@ -8,7 +8,7 @@
 // The unit pins hid it by supplying `() => 15` themselves (batch57-pstopcodes.test.js:342,
 // batch58-iwdopcodes.test.js:775,791) — a fixture that agreed with the bug instead of with
 // boot. Upstream reads `core->Time.defaultTicksPerSec` as a value everywhere
-// (PSTOpcodes.cpp:738, IWDOpcodes.cpp:2447/2449/2409/1218), so the ctx carries a number
+// (PSTOpcodes.cpp:738, IWDOpcodes.cpp:2454/2449/2409/1218), so the ctx carries a number
 // and this pin drives the handlers with exactly what boot supplies.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";

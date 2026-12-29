@@ -3,7 +3,7 @@
 //
 //  - PST-SAVE-5: GAMImporter.cpp:184–188 resets the *global* PST scan range from the
 //    protagonist's fighter level on load. Without it the range stays at the boot default
-//    34 (Interface.cpp:1593–1596) instead of `(14 + LEVELFIGHTER) * 2`.
+//    34 (Interface.cpp:1598–1601) instead of `(14 + LEVELFIGHTER) * 2`.
 //  - PST-SAVE-6: the familiar block's accounting (GAMImporter.cpp:645–654) — PST sizes and
 //    writes only the 260-byte bestiary; the 400-byte familiar table belongs to the others.
 
@@ -66,9 +66,9 @@ test("PST-SAVE-5: a PST load takes the protagonist's fighter level into the glob
 	try {
 		// TNO: IE_SPECIFIC 2, fighter level 13 → (14 + 13) * 2 = 54, the same expression
 		// GemRB.SetCreatureStat writes for IE_LEVELFIGHTER (GUIScript.cpp).
-		Scriptable.VOODOO_VISUAL_RANGE = 34; // the PST boot default (Interface.cpp:1593–1596)
+		Scriptable.VOODOO_VISUAL_RANGE = 34; // the PST boot default (Interface.cpp:1598–1601)
 		const tno = new Actor({});
-		// getStat reads Modified (Actor.cpp:441–448), which is where the CRE import leaves the value.
+		// getStat reads Modified (Actor.cpp:443–450), which is where the CRE import leaves the value.
 		tno.BaseStats[IE.IE_SPECIFIC] = tno.Modified[IE.IE_SPECIFIC] = 2;
 		tno.BaseStats[IE.IE_LEVELFIGHTER] = tno.Modified[IE.IE_LEVELFIGHTER] = 13;
 		const game = new Game();

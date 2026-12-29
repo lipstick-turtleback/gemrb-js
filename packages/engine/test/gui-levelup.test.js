@@ -247,7 +247,7 @@ test("GetLevelUpNews reports HP, save, THAC0 and lore improvements", () => {
 	const stats = { [IE.IE_MAXHITPOINTS]: 20, [IE.IE_TOHIT]: 18, [IE.IE_LORE]: 10 };
 	for (let i = 0; i < 5; i++) stats[IE.IE_SAVEVSDEATH + i] = 12 - i;
 	// LVL34-7 (r2128): upstream reads every one of these with Base = 1 (GetPlayerStat's
-	// BaseStat argument, GUIScript.cpp:6132), so the fixture is a base-stat view.
+	// BaseStat argument, GUIScript.cpp:6150), so the fixture is a base-stat view.
 	const pc = { getStat: (s) => stats[s] ?? 0, getBase: (s) => stats[s] ?? 0 };
 	const old = { hp: 12, thaco: 20, lore: 4, saves: [13, 12, 11, 10, 9] };
 	const getString = (ref) => `[${ref}]`;
@@ -412,7 +412,7 @@ for (const [edition, install, env] of [
 		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, true));
 		events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.ESCAPE, false));
 		assert.ok(manager.modalWindow() === lu, "Escape keeps Level Up open while a pick remains");
-		// LevelUp.py:253–255 pre-hides the four skill rows before SetupSkillsWindow
+		// LevelUp.py:244–246 pre-hides the four skill rows before SetupSkillsWindow
 		// ("we autohide the skills and let SetupSkillsWindow show them if needbe").
 		// A fighter keeps none of them: blank labels and disabled, imageless +/- pairs
 		// (HideSkills, :279–292) instead of four dead buttons.
@@ -429,7 +429,7 @@ for (const [edition, install, env] of [
 		assert.equal(pc.getStat(IE.IE_LEVEL), 5, "opening does not commit the level");
 		assert.ok(pc.getStat(IE.IE_MAXHITPOINTS) > oldHP, "HP is prepared before Done");
 		assert.ok(lu.getControl(110).queryText().length > 0, "news shown");
-		// LevelUpInfoPress (LevelUp.py:25,442–456): the first press shows the post-level-up
+		// LevelUpInfoPress (LevelUp.py:25,433–447): the first press shows the post-level-up
 		// stat overview (GUIREC.GetStatOverview), not the news.
 		const area = lu.getControl(110);
 		assert.ok(area.queryText().includes(eng.getString(5259)), "initial news");
@@ -457,7 +457,7 @@ for (const [edition, install, env] of [
 		assert.match(overview, header);
 		assert.equal(eng.getTokenDictionary().get("LEVEL"), "6", "preview adds the level gain once");
 		assert.equal(lu.getControl(0).text, eng.getString(11962), "Done labeled accept");
-		// LevelUp.py:228 — no HLA picks: IE_GUI_BUTTON_DISABLED (3) is ORed into the *flags*,
+		// LevelUp.py:219 — no HLA picks: IE_GUI_BUTTON_DISABLED (3) is ORed into the *flags*,
 		// i.e. NO_IMAGE|PICTURE, so the HLA button shows blank (upstream quirk, CHU-48).
 		assert.equal(lu.getControl(126).flags & 3, 3, "HLA button blanked by the flags quirk");
 		// Star.SetSprites("GUIPFC") + NO_IMAGE law (ProfsRedraw :358–371): stars show
@@ -485,10 +485,10 @@ for (const [edition, install, env] of [
 			assert.notEqual(lu.getControl(0x10000000 + 24).text, firstLabel, "scroll shifts weapon list");
 		}
 		// LevelUp.py:76–79 calls `DoneButton.MakeDefault()` and then
-		// `DoneButton.MakeEscape()`, and `Button::SetHotKey` (Button.cpp:690–711) starts with
+		// `DoneButton.MakeEscape()`, and `Button::SetHotKey` (Button.cpp:690–716) starts with
 		// `UnregisterHotKey()` — so the ESC binding *replaces* the RETURN one and the button
 		// keeps a single hotkey slot. ESC therefore runs Done (commit + close) instead of
-		// `Window::OnKeyPress`'s `Close()` (Window.cpp:673–684) — that is the anti-stacking guard
+		// `Window::OnKeyPress`'s `Close()` (Window.cpp:670–681) — that is the anti-stacking guard
 		// ("so we don't stack upgrades"), and RETURN no longer closes the window at all.
 		lu.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.ESCAPE, mod: 0 });
 		lu.dispatchEvent({ type: EventType.KeyUp, keycode: GEM_KEY.ESCAPE, mod: 0 });

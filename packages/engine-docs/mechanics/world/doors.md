@@ -56,7 +56,7 @@ BG2 flips neither flag, so there locking never moves the door.
 
 ## 2. `Door::UpdateDoor` — position, paint, InfoPoint (`Door.cpp:65–101`)
 
-Called on every state change and by the map tick (`Map.cpp:574–576`; our
+Called on every state change and by the map tick (`Map.cpp:552–554`; our
 `Door` inherits `Scriptable::update` so `Ticks++` happens —
 `Scriptable.cpp:161–185`).
 
@@ -66,10 +66,10 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
   wide door centers at +18, not +18.5. Only computed `if (outline)`: a door with
   no state polygon keeps whatever `Pos` it already had, which for a freshly
   built `Door` is `(0, 0)` (`Region.h:31`) — neither `Door`'s constructor nor
-  `AREImporter::GetDoor` (`AREImporter.cpp:802–993`) writes one. A real door
+  `AREImporter::GetDoor` (`AREImporter.cpp:793–984`) writes one. A real door
   gets its position from this line at load, once the ARE's open/closed polygons
-  (`AREImporter.cpp:887–909`) are bound to its `DoorTrigger`.
-- **Paint flags** (`:77–85`): `pmdflags = TRANSPARENT ? DOOR_IMPASSABLE(32)
+  (`AREImporter.cpp:878–900`) are bound to its `DoorTrigger`.
+- **Paint flags** (`:77–82`): `pmdflags = TRANSPARENT ? DOOR_IMPASSABLE(32)
 : DOOR_OPAQUE(16)|DOOR_IMPASSABLE(32) = 48` (`TileProps.h:33–34`, and
   `NOTDOOR = ACTOR|AREAMASK = 192|15 = 207` at `:40`).
 - **Repaint** (`:86–91`): the **opposite state's** impede-blocks are cleared
@@ -86,14 +86,14 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
   **closed**, clear it while **open**. There is no "if the door has
   `LinkedInfo`" test in the C++ — an empty `ieVariable` equals any InfoPoint
   whose script name is blank, so a door without a `linkedInfo` field still
-  marks such a region as a door (and `TileMap.cpp:277` then hides it from the
+  marks such a region as a door (and `TileMap.cpp:281` then hides it from the
   point hit-test). The port had the `LinkedInfo &&` guard; it is gone
   (`D19-F1`, r2109).
-  `TileMap::GetInfoPoint` (`TileMap.cpp:307–315`) is an **exact script-name
+  `TileMap::GetInfoPoint` (`TileMap.cpp:311–319`) is an **exact script-name
   match** (case-insensitive `ieVariable`, 32 B). `ieVariable` uses `strnicmp`
   (`ie_types.h:103`, `CString.h:184–189`), while preserving stored spelling.
   Names come from the ARE both
-  ways through `MakeVariable` (`AREImporter.cpp:990` + the InfoPoint import)
+  ways through `MakeVariable` (`AREImporter.cpp:981` + the InfoPoint import)
   = strip whitespace, preserve spelling, cap 32 B; comparisons ignore case.
   `INFO_DOOR` is the flag that makes the linked InfoPoint's cursor appear
   only when the door is open (round 69 record row §3.10). The click path and
@@ -101,9 +101,9 @@ Called on every state change and by the map tick (`Map.cpp:574–576`; our
 
 The wall stencils the door swaps are a **kept deviation** (`D19-F4`, r2109). The oracle's
 `WEDImporter` reads each door row's polygon offsets into its own members
-(`WEDImporter.cpp:255–269`) and `ClosedDoorPolygons()`/`OpenDoorPolygons()` read them back
-(`:205–217`), so after the door loop the members hold the **last** door's range and
-`AREImporter.cpp:927–930` gives every door that same group — in a multi-door area all doors draw
+(`WEDImporter.cpp:262–276`) and `ClosedDoorPolygons()`/`OpenDoorPolygons()` read them back
+(`:209–221`), so after the door loop the members hold the **last** door's range and
+`AREImporter.cpp:918–921` gives every door that same group — in a multi-door area all doors draw
 the last door's stencil. The port keys the groups by door name
 (`WEDImporter.js` `buildPolygonTable` → `Map.setWallGeometry`) and gives each door its own
 polygons: what the data means, visual only, marked in code.
@@ -122,8 +122,8 @@ which `Tile::GetAnimation()` then uses to pick
 variants needs nothing beyond the door's live state — see §14. `!` is the
 **logical** not, so the open index is 0 for any nonzero `closedIndex` and 1
 only for 0, never a bitwise complement. `closedIndex` is a bool in disguise
-anyway: `BaseClosed = DoorClosed != 0` (`WEDImporter.cpp:251`), flipped for
-`REVERSE_DOOR` (`AREImporter.cpp:912–916`), stored as an `int` (`Door.h:65`).
+anyway: `BaseClosed = DoorClosed != 0` (`WEDImporter.cpp:258`), flipped for
+`REVERSE_DOOR` (`AREImporter.cpp:903–907`), stored as an `int` (`Door.h:65`).
 `DoorTrigger::SetState` (`Door.cpp:27–40`) swaps the open/closed wall groups
 and resets the map stencil viewport (`door-verify.test.js`). The engine plays the open/close sound at `toOpen[0]` through `Door.playDoorSound`.
 
@@ -149,11 +149,11 @@ and resets the map stencil viewport (`door-verify.test.js`). The engine plays th
   outdoor doors, §record) does not — the same conclusion, by the table rather than by the dead
   test.
 
-## 5. Load-time paint (`AREImporter.cpp:1628–1632`, `:423–429`)
+## 5. Load-time paint (`AREImporter.cpp:1619–1623`, `:414–420`)
 
 The initial load ends with `door->SetDoorOpen(door->IsOpen(), false, 0)`
-(`AREImporter.cpp:1628–1632`) and the day/night tileset swap
-(`AREImporter::ChangeMap`, `AREImporter.cpp:370, 423–429`) repeats it as `oldOpen = door->IsOpen(); SetTiles(...);
+(`AREImporter.cpp:1619–1623`) and the day/night tileset swap
+(`AREImporter::ChangeMap`, `AREImporter.cpp:361, 414–420`) repeats it as `oldOpen = door->IsOpen(); SetTiles(...);
 SetDoorOpen(oldOpen, false, 0)` — i.e. **each door is toggled into its OWN
 authored state**; a `DOOR_OPEN`-authored door boots open (demo census, re-measured 2026-12-14: 31 of
 831 door records across 356 areas — pinned by
@@ -226,18 +226,18 @@ Ported as `thieving.js tryPickDoorLock(door, …)` wrapping the shared
 HC.DoorNotPickable` (67, not the container string) and `onUnlock =
 door.setDoorLocked(false)`. The core's custom-fail branch (`:361–378`) uses
 the door's ARE `openFailureText` (`Door::LockedStrRef`,
-`AREImporter.cpp:985–986`) when set — the INVALID sentinel is the unsigned
+`AREImporter.cpp:976–977`) when set — the INVALID sentinel is the unsigned
 `0xffffffff`, so the C++ `!= (ieStrRef)-1` test must reject `0xffffffff`
 (are.js stores the unsigned fixed point). Triggers (`TRIGGER_UNLOCKED 0x57`,
 `TRIGGER_PICKLOCK_FAILED 0x60`) land on the door at the call site. The BCS
 **PickLock** action (§8) and the GUI Pick target mode both reach this core: a
 Pick-mode door click runs `GameControl::TryToPick`
-(`GameControl.js:3003–3019`), which queues `PickLock([-1])` or
+(`GameControl.js:3022–3038`), which queues `PickLock([-1])` or
 `RemoveTraps([-1])` (`:2875`).
 
-## 8. BCS actions (`Actions.cpp:2572–2591` / `2593–2610` / `2520–2569` / `2612–2654`)
+## 8. BCS actions (`Actions.cpp:2575–2594` / `2593–2610` / `2520–2569` / `2612–2654`)
 
-- **OpenDoor** (`GameScript.cpp:839`): resolve the object; **null door ⇒
+- **OpenDoor** (`GameScript.cpp:843`): resolve the object; **null door ⇒
   return with NO `ReleaseCurrentAction`** (`:2576–2578`) — the script retries
   forever upstream; a quirk we keep (the runner just doesn't release). For an
   **actor sender**: `SetModal(MODAL_NONE)` (unmodeled) then
@@ -246,25 +246,25 @@ Pick-mode door click runs `GameControl::TryToPick`
   `SetDoorOpen(true, false, gid, false)` — `playsound = false`, and the one
   caller that passes **`addTrigger = false`** (no open trigger on BCS open);
   release.
-- **CloseDoor** (`GameScript.cpp:575`): same null-door and TryUnlock quirk
+- **CloseDoor** (`GameScript.cpp:579`): same null-door and TryUnlock quirk
   (`:2597–2599`, `:2604–2606`), then `SetDoorOpen(false, false, 0)` — openerID
   0 and `addTrigger` **default true**, so BCS close _does_ queue
   harmlessclosed/closed. Release.
-- **ToggleDoor** (`GameScript.cpp:834` as `"nidspecial9"` + `AF_BLOCKING`;
+- **ToggleDoor** (`GameScript.cpp:838` as `"nidspecial9"` + `AF_BLOCKING`;
   no ACTION.ids name — an internal hack, table index 772;
-  `Actions.cpp:2612–2654`): the engine's door-**use** action, queued only by
-  `GameControl::HandleDoor` (`GameControl.cpp:2036–2064`) when the player
+  `Actions.cpp:2615–2657`): the engine's door-**use** action, queued only by
+  `GameControl::HandleDoor` (`GameControl.cpp:2069–2097`) when the player
   left-clicks a door in normal target mode (`door->AddTrigger
 (trigger_clicked 0x70, actor)` then `GenerateAction("NIDSpecial9()")` with
   `int0Parameter = door->GetGlobalID()`; Attack modal → `BashDoor`, Pick
   modal → `TryToPick`, illusion → return, `Cast`+spell → spell — see
   bcs-interpreter §13). Laws kept verbatim, differences from OpenDoor:
   the door is looked up **by global ID** in the sender's area
-  (`GetDoorByGlobalID :2621`), a **null door RELEASES** (`:2622–2625`, unlike
+  (`GetDoorByGlobalID :2654`), a **null door RELEASES** (`:2655–2658`, unlike
   OpenDoor's retry), out of range **walks** instead of giving up
-  (`MoveNearerTo(Sender, *p, 40, MNT::None) :2649–2650` — keep running; 40 is
+  (`MoveNearerTo(Sender, *p, 40, MNT::None) :2682–2683` — keep running; 40 is
   `MAX_OPERATING_DISTANCE`, tripled to 120 under `AREA_OVERRIDE`,
-  `GameScript.cpp:53`,`:1743–1745`;
+  `GameScript.cpp:57`,`:1743–1745`;
   MNT::None walk-that-never-started releases per the GSUtils law), and the
   **unlock refusal RELEASES** after saying so (`:2642–2643`): custom
   `LockedStrRef` under `DOOR_LOCKEDINFOTEXT` 0x8000 (`Door.h:33`, iwd2,
@@ -276,24 +276,24 @@ Pick-mode door click runs `GameControl::TryToPick`
   then `SetWait(1)` before release (`:2652–2653`). Our sim: `action.int0`
   lookup in `owner.map ?? world.currentMap`; the iwd2 custom-string leg reads
   `door.flags & DOOR_LOCKEDINFOTEXT` + `door.openFailureText`.
-- **PickLock** (`GameScript.cpp:844` `"picklock"` `AF_BLOCKING`, real
-  ACTION.ids name; `Actions.cpp:2520–2569`): queued by
-  `GameControl::TryToPick` (`GameControl.cpp:1824–1835`) for
+- **PickLock** (`GameScript.cpp:848` `"picklock"` `AF_BLOCKING`, real
+  ACTION.ids name; `Actions.cpp:2523–2572`): queued by
+  `GameControl::TryToPick` (`GameControl.cpp:1857–1868`) for
   ST_DOOR/ST_CONTAINER when `!(Trapped && TrapDetected)` (else RemoveTraps;
   ST_ACTOR → PickPockets). Non-Actor or unresolved target → release
-  (`:2523–2531`); **ST_DOOR already open → release, no message**
-  (`:2539–2545`), pos/distance via `GetClosestApproach` (`:2546`);
+  (`:2556–2564`); **ST_DOOR already open → release, no message**
+  (`:2572–2578`), pos/distance via `GetClosestApproach` (`:2579`);
   **ST_CONTAINER**: pos = container `Pos`, distance plain
   `Distance(Pos, actor)` with **no radius term** — the `Point×Scriptable`
   overload (`Core.cpp:36–41`; port `distance` in `core/Core.js`;
   `:2548–2551`), in contrast to BashDoor's container limb which subtracts
-  the sender's radius (`Core.cpp:44`, `Actions.cpp:6620`); any other type
-  → release (`:2552–2554`). In range, `TryPickLock` runs **only when
-  `IsLocked()`** (`:2558–2561`) — door/container dispatch per §7 with the
+  the sender's radius (`Core.cpp:44`, `Actions.cpp:6648`); any other type
+  → release (`:2555–2557`). In range, `TryPickLock` runs **only when
+  `IsLocked()`** (`:2561–2564`) — door/container dispatch per §7 with the
   mount's strings (container custom fail = ARE `openFailureText` (`AREFormat.js:626`), else
   `HC.ContNotpickable`); beyond 40 px: same `MoveNearerTo` walk branch as
   ToggleDoor (`:2564–2566`). `SetWait(1)` + release (`:2568–2569`).
-- **RemoveTraps** (`GameScript.cpp:894`, `Actions.cpp:2439–2518`): **landed
+- **RemoveTraps** (`GameScript.cpp:898`, `Actions.cpp:2442–2521`): **landed
   round 74** — the full law is §12; door + container limbs ported, the
   ST_PROXIMITY/InfoPoint trap subsystem remains backlog (§10).
 
@@ -301,18 +301,18 @@ Pick-mode door click runs `GameControl::TryToPick`
 
 Upstream `Door` **does not override `Trigger()`** (nor has any timer):
 `Door.h`/`Door.cpp` declare no such method and `Map::UpdateScripts`
-(`Map.cpp:573–576`) does nothing more for a door than the base
+(`Map.cpp:551–554`) does nothing more for a door than the base
 `Scriptable::Update` — `Ticks++` and run the door's script
 (`Scriptable.cpp:161–185`). A door therefore changes state only through:
 
-- ARE boot → `SetDoorOpen(false, …, addTrigger=true)` (`AREImporter.cpp:424–428`);
-- BCS actions OpenDoor (`:2572–2592`), CloseDoor (`:2593–2610`), ToggleDoor (`:2612–2655`),
-  **SetDoorFlag** (`:2403–2437` — the page used to call this `SetDoorOpenState`, which exists
+- ARE boot → `SetDoorOpen(false, …, addTrigger=true)` (`AREImporter.cpp:415–419`);
+- BCS actions OpenDoor (`:2563–2583`), CloseDoor (`:2584–2601`), ToggleDoor (`:2603–2655`),
+  **SetDoorFlag** (`:2394–2428` — the page used to call this `SetDoorOpenState`, which exists
   nowhere in the tree) and unlock via PickLock/BashDoor. `SetDoorFlag` splits the two special
   bits out of the requested flag word — `DOOR_LOCKED` goes to `SetDoorLocked`, `DOOR_OPEN` to
-  `SetDoorOpen` (`:2414–2421`) — then ORs or clears the remainder (`:2428–2432`), rewrites iwd2's
-  `DOOR_KEY` request to `DOOR_TRANSPARENT` under `RULES_3ED` (`:2424–2426`) and re-runs
-  `UpdateDoor()` only when transparency changed (`:2433–2436`).
+  `SetDoorOpen` (`:2405–2412`) — then ORs or clears the remainder (`:2419–2423`), rewrites iwd2's
+  `DOOR_KEY` request to `DOOR_TRANSPARENT` under `RULES_3ED` (`:2415–2417`) and re-runs
+  `UpdateDoor()` only when transparency changed (`:2424–2427`).
 - the GUI click path → `GameControl::HandleDoor` → ToggleDoor/BashDoor (above);
 - BG1-only `TileMap::AutoLockDoors` (`RANDOM_BANTER_DIALOGS` gate,
   `TileMap.cpp:112–122`) — document-only, BG2 never runs it.
@@ -331,12 +331,12 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - The WED door tile overlay and wall stencils (`ToggleTiles :118–120`,
   `TileMap::UpdateDoors` → `Door::SetNewOverlay`) follow the door state
   (§3, §14; wall groups r1198).
-- Sounds are played by the engine, including ToggleDoor's refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL` (`Actions.cpp:2642–2644`, engine `ActionLinks.js`) and the pick-success `DS_PICKLOCK` (`Highlightable.js`).
+- Sounds are played by the engine, including ToggleDoor's refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL` (`Actions.cpp:2645–2647`, engine `ActionLinks.js`) and the pick-success `DS_PICKLOCK` (`Highlightable.js`).
 - The GUI door click path landed in round 73: `Door::HitTest` (§11),
   `TileMap::GetDoor(Point)` (`TileMap.cpp:75–81`) ≡ `TileMap.getDoor(point)`
   (`core/TileMap.js:145–150`; the exact-`toOpen` pick is the separate
   `GetDoorByPosition`, `:83–94`), hover through `GameControl.getHoverObject`
-  (`core/GUI/GameControl.js:597`) and the click handler `mouseDown` (`:73`),
+  (`core/GUI/GameControl.js:599`) and the click handler `mouseDown` (`:73`),
   which issues the real opcodes.
   `Door::GetCursor` (`:330–353`) is ported (r1223): concealed secret doors
   show the area cursor, and Pick mode shows the trap, lock or stealth cursor.
@@ -351,7 +351,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   the actor is already disarming (`:195–198`), and on the `TRAP_NPC` side match calls
   `TriggerTrap` (`:130–148`) before marking the object (`:200–209`).
 - Pick XP events (`kind:"xp"`) wait for `Game::ShareXP`
-  (`Game.cpp:1228–1248`, port `Game.shareXP`, `Game.js:1233`; the page used to call it
+  (`Game.cpp:1232–1252`, port `Game.shareXP`, `Game.js:1233`; the page used to call it
   `PartyGiveXP`, which exists nowhere); the engine dispatch drops them too
   (the `picklock` and `removetraps` actions, `ActionLinks.js:6507,8125`) — as
   does the host UI path.
@@ -366,11 +366,11 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   reset `:37–39`), so the overlay store is carried, not rasterised (§14).
 - `TryDetectSecret` landed round 75 (§13, together with `Door::CanDetectTrap`
   and the Ctrl+D cheat path; full law in `mechanics/characters/thieving.md`). The
-  `FindTraps` modal (`Actions.cpp:6025–6031` → `Modal::DetectTraps`) is a
+  `FindTraps` modal (`Actions.cpp:6053–6059` → `Modal::DetectTraps`) is a
   GUI cursor state only — upstream has no per-tick detector behind it — and
   the modal subsystem is backlog.
 - EF_TARGETMODE is a host seam (`GameControl.resetTargetMode`,
-  `core/GUI/GameControl.js:2665`, raised as `EventFlags.TARGETMODE`,
+  `core/GUI/GameControl.js:2684`, raised as `EventFlags.TARGETMODE`,
   `core/Interface.js:4896`), not a sim concept (rule 5: sim is model).
 
 ## 11. `Door::HitTest` and the cursor's `GetDoor(Point)` (round 73)
@@ -384,7 +384,7 @@ door's clickable region **for its current state**:
    wins and is a point-in-polygon test. ARE door records **do** carry both
    polygons: `openVerticesCount`/`openFirstVertex` and
    `closedVerticesCount`/`closedFirstVertex` index the area's shared vertex pool
-   (`AREImporter.cpp:887–909`, `mechanics/resources/are-entities.md` §"Door"),
+   (`AREImporter.cpp:878–900`, `mechanics/resources/are-entities.md` §"Door"),
    and the importer builds a `Gem_Polygon` per non-empty count. The polygon test
    is the raster span lookup `Gem_Polygon::PointIn` (`Polygon.cpp:119–134`), not
    a query-time raycast; its raster covers `BBox.h - 1` rows (`Polygon.cpp:33–37`).
@@ -400,47 +400,47 @@ doors **in ARE record order** and returns the first `HitTest` winner (overlaps
 are resolved by record order, not depth). Our mirror: `TileMap.getDoor(point)`
 (`core/TileMap.js:145–150`), called from `GameControl.getHoverObject`.
 
-Cursor law (`GameControl::UpdateCursor`, `GameControl.cpp:1360–1420`):
+Cursor law (`GameControl::UpdateCursor`, `GameControl.cpp:1367–1427`):
 `overMe = area->TMap->GetDoor(pos)` runs **before** the InfoPoint/container
-overrides (`GameControl.cpp:1382` vs `:1392–1418`) — a door beats travel spots
+overrides (`GameControl.cpp:1389` vs `:1399–1425`) — a door beats travel spots
 and piles under the same pixel; a door that fails `Visible()` sets `overMe =
-nullptr` **without falling through** (`GameControl.cpp:1385–1390`) — a hidden
+nullptr` **without falling through** (`GameControl.cpp:1392–1397`) — a hidden
 door _swallows_ whatever is beneath it. Click law: an actor under the click
-wins before `overMe` at all (`GameControl.cpp:2353–2356`,
+wins before `overMe` at all (`GameControl.cpp:2386–2389`,
 `PerformSelectedAction`), else `ST_DOOR → GameControl::HandleDoor`
-(`GameControl.cpp:2375–2376`). The full hover/menu/default
+(`GameControl.cpp:2408–2409`). The full hover/menu/default
 surface lives in [`interaction.md`](../interface/interaction.md) §9.
 
 ## 12. RemoveTraps — the trap-removal opcode (round 74)
 
-`GameScript::RemoveTraps` (`core/GameScript/Actions.cpp:2439–2518`, registered
-`GameScript.cpp:894` `"removetraps"` `AF_BLOCKING`; the disc's ACTION.ids has
+`GameScript::RemoveTraps` (`core/GameScript/Actions.cpp:2442–2521`, registered
+`GameScript.cpp:898` `"removetraps"` `AF_BLOCKING`; the disc's ACTION.ids has
 exactly `28 RemoveTraps(O:Trap*)`). It is the engine action the GUI's
 "Remove traps" verb queues — `GameControl::TryToPick` takes the RemoveTraps
-limb only where `Trapped && TrapDetected` (`GameControl.cpp:1833`,
+limb only where `Trapped && TrapDetected` (`GameControl.cpp:1866`,
 `packages/engine-docs/mechanics/interface/interaction.md` §9), which is also the menu gate, so the
 verb never fires on the silent limb below in practice.
 
-- Non-Actor sender (`Actions.cpp:2442–2446`) and unresolved operand
-  (`:2447–2451`) → release.
-- **ST_DOOR**: `IsOpen()` → silent release (`Actions.cpp:2464–2468`);
-  waypoint/distance from `GetClosestApproach(Sender, distance)` (`:2470`, §5);
-  gate `flags = Trapped && TrapDetected` (`:2471`).
+- Non-Actor sender (`Actions.cpp:2445–2449`) and unresolved operand
+  (`:2450–2454`) → release.
+- **ST_DOOR**: `IsOpen()` → silent release (`Actions.cpp:2467–2471`);
+  waypoint/distance from `GetClosestApproach(Sender, distance)` (`:2473`, §5);
+  gate `flags = Trapped && TrapDetected` (`:2474`).
 - **ST_CONTAINER**: waypoint = `container->Pos`, `distance = Distance(*p, Sender)`
-  — the plain `Point×Scriptable` overload, **no radius term** (`Actions.cpp:2475–2476`,
+  — the plain `Point×Scriptable` overload, **no radius term** (`Actions.cpp:2478–2479`,
   `Core.cpp:36–41`; same law as the PickLock container limb, §8); same gate (`:2477`).
-- **ST_PROXIMITY** (`Actions.cpp:2479–2487`) → the trigger's `Pos` and
+- **ST_PROXIMITY** (`Actions.cpp:2482–2490`) → the trigger's `Pos` and
   `Distance(tar, Sender)`, gated by `Trapped && TrapDetected &&
 CanDetectTrap()`, plus the unconditional `SetDisarmingTrap(globalID)`
   (`ActionLinks.js` RemoveTraps); default type → release (`:2488–2490`).
-- `SetOrientation` toward the waypoint (`Actions.cpp:2492`) — visual, unmodelled.
+- `SetOrientation` toward the waypoint (`Actions.cpp:2495`) — visual, unmodelled.
 - In range (≤ 40 px): `TryDisarm` runs **only when the trap gate holds**
-  (`Actions.cpp:2493–2504`, switch by type); else a SILENT "no trap here"
-  (`:2509–2511`) — no message, no trigger. Both paths then `SetWait(1)` +
-  release **unconditionally** (`:2516–2517`) — unlike PickLock, whose pick
+  (`Actions.cpp:2496–2507`, switch by type); else a SILENT "no trap here"
+  (`:2512–2514`) — no message, no trigger. Both paths then `SetWait(1)` +
+  release **unconditionally** (`:2519–2520`) — unlike PickLock, whose pick
   itself is gated on `IsLocked()` but which shares this tail.
 - Out of range: `MoveNearerTo(*p, MAX_OPERATING_DISTANCE, MNT::None)` + return,
-  action stays running (`Actions.cpp:2513–2514`); a walk that never started
+  action stays running (`Actions.cpp:2516–2517`); a walk that never started
   (`InMove` false) releases — the GSUtils law (§8).
 - The roll/triggers/messages law is `Highlightable::TryDisarm` — already
   ported as `thieving.js tryDisarm` (`mechanics/characters/thieving.md`: strict `skill+roll >
@@ -455,7 +455,7 @@ TrapRemovalDifficulty` after BG2 halving; success → `TRIGGER_DISARMED` 0x56
 The round-74 deviations (decisions.md 2026-11-10) are resolved:
 
 - ST_PROXIMITY regions are InfoPoint Scriptables with global IDs. RemoveTraps
-  keeps upstream's self-flagged waypoint (`Actions.cpp:2481–2483`) and sets
+  keeps upstream's self-flagged waypoint (`Actions.cpp:2484–2486`) and sets
   `DisarmingTrap`. `InfoPoint.entered` (`InfoPoint.cpp:151–211`) honours it:
   the `IF_INTRAP` re-entry guard, the disarming-actor exception (`:196`), the
   `TRAP_NPC ^ IsInExtendedParty()` gate, then `TriggerTrap` (`:131–149`).
@@ -469,7 +469,7 @@ Door half of the law; the full trap-detection law (virtual table,
 `mechanics/characters/thieving.md` — do not re-dig `Highlightable.cpp` / `GameControl.cpp`
 for it.
 
-- The IWD2 workaround `AREImporter.cpp:918–925` is part of the door read: two `ar6051` doors act as
+- The IWD2 workaround `AREImporter.cpp:909–916` is part of the door read: two `ar6051` doors act as
   switches, so `AR6051_Lava_Switch` and `AR6051_Acid_Switch` get `DOOR_DETECTABLE` forced on with
   `trapDetect = 30` and `trapDetected = 0`, because the original checks the bit and no script sets it
   while the records arrive marked detected (upstream's own comment: "it's just bonkers"). Without the
@@ -485,9 +485,9 @@ canDetectTrap` duck-types the virtual (calls `obj.canDetectTrap?.()`
   (signed wrap quirk kept), `DOOR_FOUND`, BG2 branch queues
   `trigger_detected (0x54)` with the **actorID**. Ported as
   `Door.tryDetectSecret()` returning the found verdict; `DS_FOUNDSECRET` plays through `playFoundSecret` (`Highlightable.js`), and the `HAS_EE_EFFECTS` branch is ported but dead on BG2.
-- Callers: the Ctrl+D cheat key only (`GameControl.cpp:945–952`, behind the
-  Ctrl modifier gate `:1153–1157` and `CheatEnabled()` `:886–888`), and the
-  cursor law (`:1382–1390`) nulls `overMe` for invisible doors, which makes
+- Callers: the Ctrl+D cheat key only (`GameControl.cpp:952–959`, behind the
+  Ctrl modifier gate `:1160–1164` and `CheatEnabled()` `:893–895`), and the
+  cursor law (`:1389–1397`) nulls `overMe` for invisible doors, which makes
   the `TryDetectSecret` leg unreachable in real play (finding requires an
   _unfound_ door; an unfound secret door is invisible, so it never becomes
   the hovered door). Hosted as the web host's Ctrl+D (deviation: debug web
@@ -499,7 +499,7 @@ canDetectTrap` duck-types the virtual (calls `obj.canDetectTrap?.()`
 The engine never paints a door from a "door image"; doors are **overlay-0
 cells of the WED tilemap** whose tile gains a second animation run:
 
-- `WEDImporter::AddOverlay` (`WEDImporter.cpp:76–145`) builds each overlay's
+- `WEDImporter::AddOverlay` (`WEDImporter.cpp:76–149`) builds each overlay's
   `TileMap` from the overlay's `TilesetResRef` TIS — for overlay 0 (the one
   that carries doors) this is the **same TIS as the floor**. Per cell
   (10 bytes at `TilemapOffset+(y·size.w+x)·10`): `startindex`, `count`,
@@ -510,23 +510,23 @@ cells of the WED tilemap** whose tile gains a second animation run:
 - **The WED door record is 26 bytes (`0x1A`), one per door.** `GetDoorIndices` seeks
   `DoorsOffset + i·0x1A` and reads, in order: short name 8 B, `DoorClosed` 2 B,
   `DoorTileStart` 2 B, `DoorTileCount` 2 B, `OpenPolyCount` 2 B, `ClosedPolyCount` 2 B,
-  `OpenPolyOffset` 4 B, `ClosedPolyOffset` 4 B (`WEDImporter.cpp:227–244`). The tile cells
+  `OpenPolyOffset` 4 B, `ClosedPolyOffset` 4 B (`WEDImporter.cpp:231–248`). The tile cells
   are a separate table, reached at `DoorTilesOffset + DoorTileStart·2` and `DoorTileCount`
-  entries long (`:247–249`), so a door's art is a **range of 16-bit tile indices**, not an
+  entries long (`:251–256`), so a door's art is a **range of 16-bit tile indices**, not an
   image — which is why §14's painting is an overlay-cell edit.
 - The tile object is `Tile { anim[2] }` and `GetAnimation() = anim[tileIndex]
 ?: anim[0]` (`Tile.h:18–50`). `Door::ToggleTiles` (`Door.cpp:103–124`)
   writes `tileIndex = State ? !closedIndex : closedIndex` (logical not ⇒ 0/1) on the door's
   cells ⇒ the open variant shows iff `open XOR closedIndex`, where
   `closedIndex` is the WED door record's `DoorClosed != 0`
-  (`WEDImporter.cpp:238,251`; flipped for `REVERSE_DOOR` at
-  `AREImporter.cpp:912–916`; stored as an `int` at `Door.h:65`).
+  (`WEDImporter.cpp:242,258`; flipped for `REVERSE_DOOR` at
+  `AREImporter.cpp:903–907`; stored as an `int` at `Door.h:65`).
 - `TileOverlay::Draw` (`TileOverlay.cpp:21–59`) blits
   `tile.GetAnimation()->NextFrame()`, and `Map::DrawMap` draws overlays
-  **after the floor and before sprites** (`Map.cpp:977`) — door art paints
+  **after the floor and before sprites** (`Map.cpp:959`) — door art paints
   over the baked floor, under actors.
 - ARE↔WED pairing is by **short name** (`GetDoorIndices`,
-  `WEDImporter.cpp:219–252`, called from `AREImporter.cpp:912–915`); a door
+  `WEDImporter.cpp:223–259`, called from `AREImporter.cpp:903–906`); a door
   with no WED twin logs `Found door without WED entry!` and gets no tile
   loop. The demo fixture shows it live: AR0100's ARE door `SWIRDOOR` has no
   WED twin (its WED door `DOOR0001` carries `DoorTileCount 0`).
@@ -563,39 +563,39 @@ and pinned (r1223, r1319).
 
 The active engine now mounts ARE doors with authored flags, names, bounds,
 impeded search cells, lock/trap data, scripts and dialogue
-(`AREImporter.cpp:802–993`). It reapplies each authored open state at load
-(`:424–428`) so `Door::UpdateDoor` paints the corresponding collision cells
+(`AREImporter.cpp:793–984`). It reapplies each authored open state at load
+(`:415–419`) so `Door::UpdateDoor` paints the corresponding collision cells
 (`Door.cpp:57–99`). The browser projects the engine door state for its art and
 queues `NIDSpecial9` for a selected party member instead of changing a
-host-owned door flag (`GameControl.cpp:2036–2064`, `Actions.cpp:2612–2654`).
+host-owned door flag (`GameControl.cpp:2069–2097`, `Actions.cpp:2615–2657`).
 Door tile art remains a host raster projection.
 
 The importer reads impeded coordinates directly as search-map cells
-(`AREImporter.cpp:935–947`). `Door::BlockedOpen` converts each cell into a
+(`AREImporter.cpp:926–938`). `Door::BlockedOpen` converts each cell into a
 world rectangle at its tile origin and checks the search-map actor bits
 (`Door.cpp:201–229`). The map includes eligible actors whose position falls
-within the rectangle or whose circle covers its origin (`Map.cpp:2194–2208`).
+within the rectangle or whose circle covers its origin (`Map.cpp:2185–2199`).
 It marks actors without an existing `IE_DONOTJUMP` value for the door's
 subsequent `JumpActors` call.
 
 The WED importer builds one shared polygon table containing the ordinary wall
 polygons and every door polygon. Door open/closed polygon offsets identify
 contiguous slices of that table, and wall spatial groups reference the same
-objects by index (`WEDImporter.cpp:192–217,255–279,352–407`). ARE loading
+objects by index (`WEDImporter.cpp:196–221,262–286,359–414`). ARE loading
 matches the WED entry by short name and gives its open and closed polygon groups
-to `DoorTrigger` alongside the ARE trigger outlines (`AREImporter.cpp:911–933`).
+to `DoorTrigger` alongside the ARE trigger outlines (`AREImporter.cpp:902–924`).
 This identity matters: changing a door's state disables its inactive group, so
 the wall stencil's spatial groups observe the very same polygon objects
 (`Door.cpp:27–40`). The engine constructs the full table and binds its door
 groups after importing the ARE entities; it then applies each already-loaded
 door state to those groups. Day/night tile replacement leaves those initial
-wall groups intact, matching `AREImporter.cpp:410–429`.
+wall groups intact, matching `AREImporter.cpp:401–420`.
 
 On-disk `WF_HOVER` stores two leading baseline points; the runtime polygon
 uses `WF_BASELINE` instead, and PST sets `WF_COVERANIMS` for every wall
-(`WEDImporter.cpp:305–347`). The importer passes the WED polygon header's
+(`WEDImporter.cpp:312–354`). The importer passes the WED polygon header's
 authored bounding rectangle to `WallPolygon`, rather than recalculating it from
-the vertices (`WEDImporter.cpp:286–301,335–340`).
+the vertices (`WEDImporter.cpp:293–308,342–347`).
 
 The demo-disc opening test checks that Imoen's `DOOR11` script operand resolves
 ARE's `Door11`, opens it, unlocks and opens `Cell03`, clears its closed-door
@@ -632,7 +632,7 @@ JumpActors(true). Trigger: Trapped → `opened/closed` (0x52/0x53), else
 `harmlessopened/closed` (0x9d/0x9e). Auto-unlock on open only when `Ticks > 0`
 and neither `REVERSE_DOOR` nor `RULES_3ED` (:257–261 — fresh loads and IWD2.9/PST
 keep locks). ToggleTiles → UpdateDoor → `SetEventFlag(EF_TARGETMODE)`
-(`Interface.h:166`, the flag itself 4096). No-area guard is a rule-12 port
+(`Interface.h:168`, the flag itself 4096). No-area guard is a rule-12 port
 addition (`Door.cpp:233` assumes a current area).
 
 **SetDoorLocked (Door.cpp:144–161)** — idempotent both directions (:146/:156);

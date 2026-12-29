@@ -28,7 +28,7 @@ async function bootSpellArena() {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
-	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1903–1905)
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");

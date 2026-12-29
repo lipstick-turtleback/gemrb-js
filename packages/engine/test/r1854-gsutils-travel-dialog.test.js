@@ -1,5 +1,5 @@
 // r1854 — the four GSUtils exports deferred from r1853 (audit-gsutils-tail-2026-12-06.md):
-//   scriptTravelPending / moveActorWithTravelEffect (GSUtils.cpp:1382–1417),
+//   scriptTravelPending / moveActorWithTravelEffect (GSUtils.cpp:1408–1447),
 //   findOffScreenPoint (:790–847) and beginDialog's refusal arms (:1109–1361).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -61,7 +61,7 @@ function travelActor({ persistent = false } = {}) {
 	};
 }
 
-test("scriptTravelPending answers only for a different area with a pending prepare (GSUtils.cpp:1382–1395)", () => {
+test("scriptTravelPending answers only for a different area with a pending prepare (GSUtils.cpp:1408–1425)", () => {
 	const games = (over) => ({
 		services: { prepareScriptTravel: () => "pending", ...over },
 		getMap: () => null,
@@ -103,7 +103,7 @@ test("scriptTravelPending answers only for a different area with a pending prepa
 	);
 });
 
-test("moveActorWithTravelEffect defers on a pending prepare and moves directly otherwise (GSUtils.cpp:1382–1417)", () => {
+test("moveActorWithTravelEffect defers on a pending prepare and moves directly otherwise (GSUtils.cpp:1408–1447)", () => {
 	const pendingGame = {
 		services: { prepareScriptTravel: () => "pending" },
 		getMap: () => null,
@@ -131,7 +131,7 @@ test("moveActorWithTravelEffect defers on a pending prepare and moves directly o
 	]);
 });
 
-test("findOffScreenPoint returns an edge point inside the centered 640x480 viewport (GSUtils.cpp:790–847)", () => {
+test("findOffScreenPoint returns an edge point inside the centered 640x480 viewport (GSUtils.cpp:799–856)", () => {
 	const map = {
 		getBlocked: () => 1, // PATH_MAP_FLAGS.PASSABLE
 		isWalkableTo: () => true,
@@ -194,12 +194,12 @@ function dialogRuntime(over = {}) {
 	return { sender, target, runtime, logs, released };
 }
 
-test("beginDialog refuses when there is no source, no target or no GameControl (GSUtils.cpp:1109–1361)", () => {
+test("beginDialog refuses when there is no source, no target or no GameControl (GSUtils.cpp:1135–1387)", () => {
 	// No speaker (BD.OWN with an unresolvable target).
 	const none = dialogRuntime();
 	none.runtime.matching.getStoredActorFromObject = () => null;
 	const noneLines = captureLogs(() => beginDialog(none.sender, {}, BD.OWN, none.runtime));
-	// GSUtils.cpp:1124 — the sender, its type and the flags (r2277, DMA-2)
+	// GSUtils.cpp:1150 — the sender, its type and the flags (r2277, DMA-2)
 	assert.ok(
 		noneLines.some((l) =>
 			l.includes("Speaker for dialog couldn't be found (Sender: GATEWARD, Type: 0) Flags:"),
@@ -215,7 +215,7 @@ test("beginDialog refuses when there is no source, no target or no GameControl (
 	const areaLines = captureLogs(() =>
 		beginDialog(area.sender, { objects: [null, object] }, 0, area.runtime),
 	);
-	// GSUtils.cpp:1136–1147 — the sender line, then the target object's dump
+	// GSUtils.cpp:1162–1173 — the sender line, then the target object's dump
 	assert.ok(
 		areaLines.some((l) =>
 			l.includes("Target for dialog couldn't be found (Sender: GATEWARD, Type: 0)."),
@@ -242,7 +242,7 @@ test("beginDialog refuses when there is no source, no target or no GameControl (
 	assert.equal(hidden.released.count, 1);
 });
 
-test("beginDialog refuses a dead speaker and an already-running dialog (GSUtils.cpp:1129–1180)", () => {
+test("beginDialog refuses a dead speaker and an already-running dialog (GSUtils.cpp:1155–1206)", () => {
 	const dead = dialogRuntime();
 	dead.sender.getStat = () => IE.STATE_DEAD;
 	beginDialog(dead.sender, {}, 0, dead.runtime);

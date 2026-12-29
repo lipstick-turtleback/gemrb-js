@@ -35,7 +35,7 @@ test("Projectile defaults (Projectile.h:227–303, .cpp:36–43)", () => {
 	assert.deepEqual([p.Pos.x, p.Pos.y], [-1, -1]);
 });
 
-test("SetCaster (Projectile.cpp:794) / GetCaster / SetIdentifiers (Projectile.cpp:2044)", () => {
+test("SetCaster (Projectile.cpp:794) / GetCaster / SetIdentifiers (Projectile.cpp:2034)", () => {
 	const p = new Projectile();
 	p.setCaster(42, 7);
 	assert.equal(p.getCaster(), 42);
@@ -77,7 +77,7 @@ test("SetDelay sets FREEZE (Projectile.cpp:382–386)", () => {
 
 // ── SetupZPos ───────────────────────────────────────────────────────────────
 
-test("SetupZPos: flying vs bigbad (Projectile.cpp:2029–2042)", () => {
+test("SetupZPos: flying vs bigbad (Projectile.cpp:2019–2032)", () => {
 	const area = { getActorByGlobalID: () => ({ validTarget: () => false }) };
 	const p = new Projectile({ area });
 	p.setCaster(1, 1);
@@ -93,7 +93,7 @@ test("SetupZPos: flying vs bigbad (Projectile.cpp:2029–2042)", () => {
 
 // ── PointInRadius ───────────────────────────────────────────────────────────
 
-test("PointInRadius by state (Projectile.cpp:2050–2066)", () => {
+test("PointInRadius by state (Projectile.cpp:2040–2056)", () => {
 	const p = new Projectile();
 	p.Pos = new Point(10, 10);
 	assert.equal(p.pointInRadius(new Point(10, 10)), false, "NEW never triggers");
@@ -109,14 +109,14 @@ test("PointInRadius by state (Projectile.cpp:2050–2066)", () => {
 
 // ── InCone / ConeShape ──────────────────────────────────────────────────────
 
-test("ConeShape SetupCone normalizes to [0,360] (Projectile.cpp:1104–1119)", () => {
+test("ConeShape SetupCone normalizes to [0,360] (Projectile.cpp:1107–1122)", () => {
 	const c = new ConeShape();
 	c.setupCone(90, 0);
 	assert.equal(c.maxDeg, c.minDeg + 90);
 	assert.ok(c.minDeg >= 0, "degOffset normalizes negative minDeg");
 });
 
-test("InCone excludes the caster and gates by angle (Projectile.cpp:1121–1147)", () => {
+test("InCone excludes the caster and gates by angle (Projectile.cpp:1124–1150)", () => {
 	const p = new Projectile();
 	p.Pos = new Point(0, 0);
 	p.setCaster(1, 1);
@@ -153,7 +153,7 @@ test("FailedIDS negation flags (Projectile.cpp:388–410)", () => {
 
 // ── SetGradient / StaticTint / Cleanup ──────────────────────────────────────
 
-test("SetGradient fills gradients and sets tint/colour flag (Projectile.cpp:2068–2076)", () => {
+test("SetGradient fills gradients and sets tint/colour flag (Projectile.cpp:2058–2066)", () => {
 	const p = new Projectile();
 	p.setGradient(7, true);
 	assert.deepEqual(p.Gradients, [7, 7, 7, 7, 7, 7, 7]);
@@ -162,14 +162,14 @@ test("SetGradient fills gradients and sets tint/colour flag (Projectile.cpp:2068
 	assert.ok(p.travelData.flags & PTF.COLOUR);
 });
 
-test("StaticTint clears area tint (Projectile.cpp:2078–2083)", () => {
+test("StaticTint clears area tint (Projectile.cpp:2068–2073)", () => {
 	const p = new Projectile();
 	p.travelData.flags = PTF.TINT;
 	p.staticTint({ r: 1, g: 2, b: 3, a: 4 });
 	assert.equal(p.travelData.flags & PTF.TINT, 0);
 });
 
-test("Cleanup neutralizes payload and expires (Projectile.cpp:2090–2096)", () => {
+test("Cleanup neutralizes payload and expires (Projectile.cpp:2080–2086)", () => {
 	const p = new Projectile();
 	p.cleanup();
 	assert.equal(p.state, ProjectileState.EXPIRED);
@@ -197,7 +197,7 @@ test("CalculateExplosionCount mage/cleric level + fallback (Projectile.cpp:615�
 	assert.equal(p.calculateExplosionCount(), 1, "min 1");
 });
 
-test("GetTravelPos / GetShadowPos / SetFrames (Projectile.cpp:1824–1845)", () => {
+test("GetTravelPos / GetShadowPos / SetFrames (Projectile.cpp:1814–1835)", () => {
 	const p = new Projectile();
 	const anim = {
 		frame: 0,
@@ -228,7 +228,7 @@ test("GetTravelPos / GetShadowPos / SetFrames (Projectile.cpp:1824–1845)", () 
 
 // ── stage 3: intact / hit-recency / target / path ───────────────────────────
 
-test("IsStillIntact / HasBeenHitRecently (Projectile.cpp:1018–1361)", () => {
+test("IsStillIntact / HasBeenHitRecently (Projectile.cpp:1019–1364)", () => {
 	const p = new Projectile();
 	p.setState(ProjectileState.EXPIRED);
 	assert.equal(p.isStillIntact(), false);
@@ -354,7 +354,7 @@ test("CalculateTargetFlag invert + neutral caster (Projectile.cpp:940–965)", (
 
 // ── stage 6: CheckTrigger ───────────────────────────────────────────────────
 
-test("CheckTrigger overlap explodes, revoked when empty (Projectile.cpp:969–1009)", () => {
+test("CheckTrigger overlap explodes, revoked when empty (Projectile.cpp:969–1010)", () => {
 	const p = new Projectile();
 	p.Extension = new ProjectileExtension();
 	p.Extension.Delay = 7;
@@ -399,7 +399,7 @@ test("MoveTo sets origin/pos/destination (Projectile.cpp:893–906)", () => {
 	assert.equal(p.Destination.y, 20);
 });
 
-test("Update NEW→TRAVELLING, EXPIRED no-op (Projectile.cpp:1303–1343)", () => {
+test("Update NEW→TRAVELLING, EXPIRED no-op (Projectile.cpp:1306–1346)", () => {
 	const p = new Projectile();
 	p.setState(ProjectileState.NEW);
 	p.update();
@@ -415,7 +415,7 @@ test("Update NEW→TRAVELLING, EXPIRED no-op (Projectile.cpp:1303–1343)", () =
 	assert.equal(p3.state, ProjectileState.TRAVELLING);
 });
 
-test("UpdateChildren prunes expired, BURNING_DOWN expires when empty (Projectile.cpp:1345–1356)", () => {
+test("UpdateChildren prunes expired, BURNING_DOWN expires when empty (Projectile.cpp:1348–1359)", () => {
 	const p = new Projectile();
 	const alive = new Projectile();
 	alive.setState(ProjectileState.TRAVELLING);
@@ -434,7 +434,7 @@ test("UpdateChildren prunes expired, BURNING_DOWN expires when empty (Projectile
 
 // ── stage 8: GetNextExplosionState ──────────────────────────────────────────
 
-test("GetNextExplosionState no-extension / delay countdown (Projectile.cpp:1363–1380)", () => {
+test("GetNextExplosionState no-extension / delay countdown (Projectile.cpp:1366–1383)", () => {
 	const p = new Projectile();
 	assert.equal(p.getNextExplosionState(), ProjectileState.EXPIRED, "no extension");
 	p.Extension = new ProjectileExtension();
@@ -444,7 +444,7 @@ test("GetNextExplosionState no-extension / delay countdown (Projectile.cpp:1363�
 	assert.equal(p.extensionDelay, 1);
 });
 
-test("GetNextExplosionState (Projectile.cpp:1715–1806): EXPLODING→EXPLODING_AGAIN→BURNING_DOWN", () => {
+test("GetNextExplosionState (Projectile.cpp:1705–1796): EXPLODING→EXPLODING_AGAIN→BURNING_DOWN", () => {
 	const p = new Projectile();
 	p.Extension = new ProjectileExtension();
 	p.Extension.Delay = 0; // no delay re-arm
@@ -465,8 +465,8 @@ test("GetNextExplosionState (Projectile.cpp:1715–1806): EXPLODING→EXPLODING_
 	assert.equal(p2.extensionExplosionCount, 1);
 });
 
-test("GetNextExplosionState wall burning-down on duration expiry (Projectile.cpp:1418–1424)", () => {
-	// Game time arrives through the projectile's injected services (Projectile.cpp:1718).
+test("GetNextExplosionState wall burning-down on duration expiry (Projectile.cpp:1421–1427)", () => {
+	// Game time arrives through the projectile's injected services (Projectile.cpp:1708).
 	const p = new Projectile({ services: { getGameTime: () => 100 } });
 	p.Extension = new ProjectileExtension();
 	p.ExtFlags = PEF.WALL;

@@ -1,6 +1,6 @@
 // Batch 75 — spell/item name resolution (round 542).
 // Pins ResolveSpellName (both overloads), ResolveSpellNumber and
-// ResolveItemName (GSUtils.cpp:195–203), including the case-insensitive
+// ResolveItemName (GSUtils.cpp:193–201), including the case-insensitive
 // ResRef prefix match and the type>4 fold-vs-fail asymmetry.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -21,7 +21,7 @@ const gameData = (spells = [], items = []) => ({
 	getItem: (ref) => (items.includes(ref.toUpperCase()) ? {} : null),
 });
 
-test("ResolveSpellName numeric: type prefixes + >4 fold (GSUtils.cpp:167–177)", () => {
+test("ResolveSpellName numeric: type prefixes + >4 fold (GSUtils.cpp:165–175)", () => {
 	assert.equal(resolveSpellNameFromNumber(2001), "SPWI001");
 	assert.equal(resolveSpellNameFromNumber(1005), "SPPR005");
 	assert.equal(resolveSpellNameFromNumber(3042), "SPIN042");
@@ -32,7 +32,7 @@ test("ResolveSpellName numeric: type prefixes + >4 fold (GSUtils.cpp:167–177)"
 	assert.equal(resolveSpellNameFromNumber(2112), "SPWI112", "3-digit zero pad");
 });
 
-test("ResolveSpellName action: resref wins, int0 decodes, >4 fails (GSUtils.cpp:151–166)", () => {
+test("ResolveSpellName action: resref wins, int0 decodes, >4 fails (GSUtils.cpp:149–164)", () => {
 	const gd = gameData(["SPWI112", "MISC01"]);
 	assert.deepEqual(resolveSpellName({ resref0Parameter: "MISC01", int0Parameter: 0 }, gd), {
 		ok: true,
@@ -51,7 +51,7 @@ test("ResolveSpellName action: resref wins, int0 decodes, >4 fails (GSUtils.cpp:
 	});
 });
 
-test("DSR-2: a spell action checks the source without loading or borrowing the spell (GSUtils.cpp:151–165)", () => {
+test("DSR-2: a spell action checks the source without loading or borrowing the spell (GSUtils.cpp:149–163)", () => {
 	let loads = 0;
 	const gameData = new GameData({
 		exists: (ref, type) => ref === "SPWI112" && type === SClassID.IE_SPL_CLASS_ID,
@@ -75,7 +75,7 @@ test("DSR-2: a spell action checks the source without loading or borrowing the s
 	assert.equal(loads, 0);
 });
 
-test("ResolveSpellNumber: inverse mapping + 0xffffffff arms (GSUtils.cpp:178–194)", () => {
+test("ResolveSpellNumber: inverse mapping + 0xffffffff arms (GSUtils.cpp:176–192)", () => {
 	assert.equal(resolveSpellNumber("SPWI112"), 2112);
 	assert.equal(resolveSpellNumber("SPPR005"), 1005);
 	assert.equal(resolveSpellNumber("SPCL007"), 4007);
@@ -95,7 +95,7 @@ test("ResolveSpellNumber: inverse mapping + 0xffffffff arms (GSUtils.cpp:178–1
 	}
 });
 
-test("ResolveItemName: slot item + existence (GSUtils.cpp:195–204)", () => {
+test("ResolveItemName: slot item + existence (GSUtils.cpp:193–202)", () => {
 	const gd = gameData([], ["SW1H01"]);
 	const act = {
 		inventory: { getSlotItem: (slot) => (slot === 3 ? { ItemResRef: "SW1H01" } : null) },

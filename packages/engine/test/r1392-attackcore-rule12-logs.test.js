@@ -1,4 +1,4 @@
-// r1392 — rule-12: AttackCore's upstream guard logs restored (GSUtils.cpp:1512–1603,
+// r1392 — rule-12: AttackCore's upstream guard logs restored (GSUtils.cpp:1542–1633,
 // GSUtils.js attackCore). Upstream logs at four bail-outs the port was silent on:
 //  - :1528 DEBUG "Tried attacking with an illusionary copy: {}!" (puppet < 3)
 //  - :1535 WARNING "Tried attacking itself: {}!"
@@ -51,7 +51,7 @@ const rt = () => ({
 	matching: { game: { gameTime: 0, services: {} } },
 });
 
-test("r1392 attackCore: self-attack logs 'Tried attacking itself' (GSUtils.cpp:1535)", () => {
+test("r1392 attackCore: self-attack logs 'Tried attacking itself' (GSUtils.cpp:1565)", () => {
 	const a = mkActor("SELF");
 	let released = 0;
 	a.releaseCurrentAction = () => released++;
@@ -65,7 +65,7 @@ test("r1392 attackCore: self-attack logs 'Tried attacking itself' (GSUtils.cpp:1
 	);
 });
 
-test("r1392 attackCore: puppet < 3 logs 'illusionary copy' at DEBUG (GSUtils.cpp:1528)", () => {
+test("r1392 attackCore: puppet < 3 logs 'illusionary copy' at DEBUG (GSUtils.cpp:1558)", () => {
 	const a = mkActor("PUPPET");
 	a.setBase(IE.IE_PUPPETMASTERTYPE, 1);
 	let released = 0;
@@ -83,7 +83,7 @@ test("r1392 attackCore: puppet < 3 logs 'illusionary copy' at DEBUG (GSUtils.cpp
 	);
 });
 
-test("r1392 attackCore: dead target logs 'invisible/dead actor' (GSUtils.cpp:1550)", () => {
+test("r1392 attackCore: dead target logs 'invisible/dead actor' (GSUtils.cpp:1580)", () => {
 	const a = mkActor("ATK");
 	const t = mkActor("DEAD");
 	t.InternalFlags |= IF.ACTIVE | IF.VISIBLE;
@@ -101,7 +101,7 @@ test("r1392 attackCore: dead target logs 'invisible/dead actor' (GSUtils.cpp:155
 	);
 });
 
-test("r1392 attackCore: no weapon logs 'Weapon unusable' (GSUtils.cpp:1564)", () => {
+test("r1392 attackCore: no weapon logs 'Weapon unusable' (GSUtils.cpp:1594)", () => {
 	const a = mkActor("UNARMED");
 	const t = mkActor("LIVE");
 	t.InternalFlags |= IF.ACTIVE | IF.VISIBLE;

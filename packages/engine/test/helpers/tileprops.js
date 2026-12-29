@@ -2,7 +2,7 @@
 // Test helper: build and mutate area terrain the way the engine does.
 //
 // The packed 32-bit prop image is the only terrain representation (TileProps.h:42–127): the
-// ARE importer makes it (MakeTileProps, AREImporter.cpp:192–269) and everything else reads it
+// ARE importer makes it (MakeTileProps, AREImporter.cpp:183–260) and everything else reads it
 // through QueryTileProp/QuerySearchMap or writes single cells through SetTileProp
 // (TileProps.cpp:42–67). Tests therefore never hand a map a decoded grid — they pack channels
 // with `makeTileProps` and rewrite cells with `fillSearchMap`.

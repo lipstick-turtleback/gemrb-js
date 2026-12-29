@@ -14,10 +14,10 @@
  * (CRESpellMemorization), with slot counts, sorcerer-style depletion, and
  * innate handling. The spellid→type lookup (GetType/alltypes) is a later stage;
  * the resref-based queries, page/slot bookkeeping and the ORDERED_KNOWN_SPELLS
- * descending-name insert (Spellbook.cpp:527–541, r1457) are ported here.
+ * descending-name insert (Spellbook.cpp:526–540, r1457) are ported here.
  */
 
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	hasFeature as coreHasFeature,
 	GFFlags,
@@ -167,7 +167,7 @@ export class SpellExtHeader {
 }
 
 /**
- * The `GetImporter<ActorMgr>(IE_CRE_CLASS_ID)` seam (Spellbook.cpp:470).
+ * The `GetImporter<ActorMgr>(IE_CRE_CLASS_ID)` seam (Spellbook.cpp:469).
  *
  * Upstream fetches the CRE importer from PluginMgr by class id and asks it for the IWD2 book
  * type. The port cannot import `plugins/CREImporter/CREImporter.js` from here: that module
@@ -228,38 +228,38 @@ export class Spellbook {
 		SBInitialized = false;
 	}
 
-	/** GetTypes (Spellbook.cpp:303–306). */
+	/** GetTypes (Spellbook.cpp:302–305). */
 	getTypes() {
 		return NUM_BOOK_TYPES;
 	}
 
-	/** IsIWDSpellBook (Spellbook.cpp:308–311) — the book-type style latch. */
+	/** IsIWDSpellBook (Spellbook.cpp:307–310) — the book-type style latch. */
 	isIWDSpellBook() {
 		return IWD2Style;
 	}
 
-	/** GetSpellLevelCount (Spellbook.cpp:313–317). */
+	/** GetSpellLevelCount (Spellbook.cpp:312–316). */
 	getSpellLevelCount(type) {
 		return this.spells[type]?.length ?? 0;
 	}
 
-	/** GetTotalPageCount (Spellbook.cpp:319–326). */
+	/** GetTotalPageCount (Spellbook.cpp:318–325). */
 	getTotalPageCount() {
 		let total = 0;
 		for (let type = 0; type < NUM_BOOK_TYPES; type++) total += this.getSpellLevelCount(type);
 		return total;
 	}
 
-	/** GetKnownSpellsCount (Spellbook.cpp:353–360). */
+	/** GetKnownSpellsCount (Spellbook.cpp:352–359). */
 	getKnownSpellsCount(type, level) {
-		// the oracle's `unsigned int level` (Spellbook.cpp:353, 552, 579, 619, 736) folds a
+		// the oracle's `unsigned int level` (Spellbook.cpp:352, 552, 579, 619, 736) folds a
 		// negative level to 0xFFFFFFFF and answers 0/null; a signed compare fell through to
 		// spells[type][-1] and threw (found-issues MAG-1)
 		if (type >= NUM_BOOK_TYPES || level >>> 0 >= this.getSpellLevelCount(type)) return 0;
 		return this.spells[type][level].knownSpells.length;
 	}
 
-	/** GetTotalKnownSpellsCount (Spellbook.cpp:328–338). */
+	/** GetTotalKnownSpellsCount (Spellbook.cpp:327–337). */
 	getTotalKnownSpellsCount() {
 		let total = 0;
 		for (let type = 0; type < NUM_BOOK_TYPES; type++) {
@@ -270,8 +270,8 @@ export class Spellbook {
 	}
 
 	/** GetMemorizedSpellsCount — the three overloads share one body: (type, real)
-	 * (Spellbook.cpp:563–577), (type, page) `Spellbook.cpp:579–592` and
-	 * (type, page, slot) `Spellbook.cpp:594–617`. */
+	 * (Spellbook.cpp:562–576), (type, page) `Spellbook.cpp:578–591` and
+	 * (type, page, slot) `Spellbook.cpp:593–616`. */
 	getMemorizedSpellsCount(type, levelOrReal, maybeReal) {
 		// (type, real) overload
 		if (typeof levelOrReal === "boolean" || levelOrReal === undefined) {
@@ -289,7 +289,7 @@ export class Spellbook {
 		// (type, level, real) overload
 		const level = levelOrReal;
 		const real = maybeReal ?? false;
-		// the oracle's `unsigned int level` (Spellbook.cpp:353, 552, 579, 619, 736) folds a
+		// the oracle's `unsigned int level` (Spellbook.cpp:352, 552, 579, 619, 736) folds a
 		// negative level to 0xFFFFFFFF and answers 0/null; a signed compare fell through to
 		// spells[type][-1] and threw (found-issues MAG-1)
 		if (type >= NUM_BOOK_TYPES || level >>> 0 >= this.getSpellLevelCount(type)) return 0;
@@ -301,7 +301,7 @@ export class Spellbook {
 		return this.spells[type][level].memorizedSpells.length;
 	}
 
-	/** GetTotalMemorizedSpellsCount (Spellbook.cpp:340–351). */
+	/** GetTotalMemorizedSpellsCount (Spellbook.cpp:339–350). */
 	getTotalMemorizedSpellsCount() {
 		let total = 0;
 		for (let type = 0; type < NUM_BOOK_TYPES; type++) {
@@ -311,25 +311,25 @@ export class Spellbook {
 		return total;
 	}
 
-	/** GetKnownSpell (Spellbook.cpp:552–561). */
+	/** GetKnownSpell (Spellbook.cpp:551–560). */
 	getKnownSpell(type, level, index) {
-		// the oracle's `unsigned int level` (Spellbook.cpp:353, 552, 579, 619, 736) folds a
+		// the oracle's `unsigned int level` (Spellbook.cpp:352, 552, 579, 619, 736) folds a
 		// negative level to 0xFFFFFFFF and answers 0/null; a signed compare fell through to
 		// spells[type][-1] and threw (found-issues MAG-1)
 		if (type >= NUM_BOOK_TYPES || level >>> 0 >= this.getSpellLevelCount(type)) return null;
 		return this.spells[type][level].knownSpells[index] ?? null;
 	}
 
-	/** GetMemorizedSpell (Spellbook.cpp:619–629). */
+	/** GetMemorizedSpell (Spellbook.cpp:618–628). */
 	getMemorizedSpell(type, level, index) {
-		// the oracle's `unsigned int level` (Spellbook.cpp:353, 552, 579, 619, 736) folds a
+		// the oracle's `unsigned int level` (Spellbook.cpp:352, 552, 579, 619, 736) folds a
 		// negative level to 0xFFFFFFFF and answers 0/null; a signed compare fell through to
 		// spells[type][-1] and threw (found-issues MAG-1)
 		if (type >= NUM_BOOK_TYPES || level >>> 0 >= this.getSpellLevelCount(type)) return null;
 		return this.spells[type][level].memorizedSpells[index] ?? null;
 	}
 
-	/** AddSpellMemorization (Spellbook.cpp:631–658) — append a page, filling gaps. */
+	/** AddSpellMemorization (Spellbook.cpp:630–657) — append a page, filling gaps. */
 	addSpellMemorization(sm) {
 		if (sm.Type >= NUM_BOOK_TYPES) return false;
 		const s = this.spells[sm.Type];
@@ -343,7 +343,7 @@ export class Spellbook {
 		return true;
 	}
 
-	/** GetSpellMemorization (Spellbook.cpp:689–712) — get or create a page. */
+	/** GetSpellMemorization (Spellbook.cpp:688–711) — get or create a page. */
 	getSpellMemorization(type, level) {
 		if (type >= NUM_BOOK_TYPES) return null;
 		if (level >= this.getSpellLevelCount(type)) {
@@ -354,7 +354,7 @@ export class Spellbook {
 		return this.spells[type][level];
 	}
 
-	/** AddKnownSpell (Spellbook.cpp:503–550) — the non-ordered path. */
+	/** AddKnownSpell (Spellbook.cpp:502–549) — the non-ordered path. */
 	addKnownSpell(spl, flg = 0) {
 		const type = spl.Type;
 		if (type >= NUM_BOOK_TYPES) return false;
@@ -363,7 +363,7 @@ export class Spellbook {
 			const sm = new CRESpellMemorization(type, level);
 			if (!this.addSpellMemorization(sm)) return false;
 		}
-		// Spellbook.cpp:525–541 — ORDERED_KNOWN_SPELLS (bg2/ees): insert in descending
+		// Spellbook.cpp:524–540 — ORDERED_KNOWN_SPELLS (bg2/ees): insert in descending
 		// spell-name order (newName.compare(curName) > 0 → insert before curName);
 		// otherwise append. Name = core->GetString(gamedata->GetSpell(ref)->SpellName).
 		if (this.services.hasFeature?.(GFFlags.ORDERED_KNOWN_SPELLS)) {
@@ -378,7 +378,7 @@ export class Spellbook {
 			this.spells[type][level].knownSpells.push(spl);
 		}
 		if (1 << type === this.innate || type === IE_IWD2_SPELL_SONG || type === IE_SPELL_TYPE_SONG) {
-			// Spellbook.cpp:543–544 — SlotCount/SlotCountWithBonus are ieWord (Spellbook.h:87–88): ++ wraps mod 2^16
+			// Spellbook.cpp:542–543 — SlotCount/SlotCountWithBonus are ieWord (Spellbook.h:87–88): ++ wraps mod 2^16
 			this.spells[type][level].SlotCount = (this.spells[type][level].SlotCount + 1) & 0xffff;
 			this.spells[type][level].SlotCountWithBonus =
 				(this.spells[type][level].SlotCountWithBonus + 1) & 0xffff;
@@ -407,7 +407,7 @@ export class Spellbook {
 		return false;
 	}
 
-	/** HaveSpell(resref, flags) (Spellbook.cpp:281–301). */
+	/** HaveSpell(resref, flags) (Spellbook.cpp:280–300). */
 	haveSpell(resref, flags = 0) {
 		if (typeof resref !== "string") return false;
 		const ref = resref.toLowerCase();
@@ -449,13 +449,13 @@ export class Spellbook {
 		return count;
 	}
 
-	/** MemorizeSpell (Spellbook.cpp:746–763). */
+	/** MemorizeSpell (Spellbook.cpp:745–762). */
 	memorizeSpell(spell, usable) {
 		const spellType = spell.Type;
 		const sm = this.spells[spellType][spell.Level];
 		if (sm.SlotCountWithBonus <= sm.memorizedSpells.length && !(this.innate & (1 << spellType))) {
 			if (!(this.sorcerer & (1 << spellType))) {
-				// Spellbook.cpp:750–753 refuses silently; the caller (GUIMG.js:491 /
+				// Spellbook.cpp:749–752 refuses silently; the caller (GUIMG.js:491 /
 				// GUIPR.js:349) only acts on true, so the refusal is invisible on screen
 				// *and* in the dev console. Rule 12 marked port addition (MEMO24-F1).
 				Log(
@@ -472,11 +472,11 @@ export class Spellbook {
 		}
 		const memSpl = new CREMemorizedSpell(spell.SpellResRef, usable ? 1 : 0);
 		sm.memorizedSpells.push(memSpl);
-		this.clearSpellInfo(); // Spellbook.cpp:761
+		this.clearSpellInfo(); // Spellbook.cpp:760
 		return true;
 	}
 
-	/** UnmemorizeSpell(const CREMemorizedSpell*) (Spellbook.cpp:765–780) — drop one
+	/** UnmemorizeSpell(const CREMemorizedSpell*) (Spellbook.cpp:764–779) — drop one
 	 * memorized entry by identity; the GemRB.UnmemorizeSpell binding resolves the
 	 * object from the type/level/index first. */
 	unmemorizeKnownSpell(spell) {
@@ -492,7 +492,7 @@ export class Spellbook {
 		return false;
 	}
 
-	/** UnmemorizeSpell(resref, deplete, flags) (Spellbook.cpp:782–813). */
+	/** UnmemorizeSpell(resref, deplete, flags) (Spellbook.cpp:781–812). */
 	unmemorizeSpell(spellRef, deplete = false, flags = 0) {
 		for (let type = 0; type < NUM_BOOK_TYPES; type++) {
 			for (const sm of this.spells[type]) {
@@ -503,7 +503,7 @@ export class Spellbook {
 					if (flags === 2 && ms.Flags === 0) continue; // only non-depleted
 					if (deplete) ms.Flags = 0;
 					else sm.memorizedSpells.splice(s, 1);
-					this.clearSpellInfo(); // Spellbook.cpp:804
+					this.clearSpellInfo(); // Spellbook.cpp:803
 					return true;
 				}
 			}
@@ -512,14 +512,12 @@ export class Spellbook {
 	}
 
 	/**
-	 * DepleteSpell (Spellbook.cpp:873–892, Spellbook.cpp:950–958) — record and type overloads
+	 * DepleteSpell (Spellbook.cpp:872–891, Spellbook.cpp:925–933) — record and type overloads
 	 * merged by first-arg type. The record form depletes a charged spell
 	 * (Flags→0, clearSpellInfo). The type form depletes the highest-level charged
 	 * spell of that book type (scanning levels downward), and for sorcerer types
 	 * also runs DepleteLevel. Returns true when a spell was depleted. Caller:
-	 * fx_drain_spells (FXOpcodes.cpp:6989–6999, op 0xf4).
-	 * The unused (type,page,slot) overload (Spellbook.cpp:907–929) is deferred — it indexes
-	 * spells[page][type], swapped vs its own bounds check (see spec).
+	 * fx_drain_spells (FXOpcodes.cpp:7023–7033, op 0xf4).
 	 */
 	depleteSpell(splOrType) {
 		if (typeof splOrType !== "number") {
@@ -546,7 +544,7 @@ export class Spellbook {
 		return false;
 	}
 
-	/** DepleteLevel (Spellbook.cpp:894–905) — sorcerer page depletion. */
+	/** DepleteLevel (Spellbook.cpp:893–904) — sorcerer page depletion. */
 	depleteLevel(sm, except) {
 		let last = "";
 		for (const cms of sm.memorizedSpells) {
@@ -564,7 +562,7 @@ export class Spellbook {
 	// --- charging / sorcerer memory (round 656, Batch 279) ---
 
 	/**
-	 * ChargeSpell (Spellbook.cpp:938–943, Spellbook.cpp:938–948) — both overloads merged by first-arg
+	 * ChargeSpell (Spellbook.cpp:913–918, Spellbook.cpp:913–923) — both overloads merged by first-arg
 	 * type. A CREMemorizedSpell is marked usable (Flags=1) and the spellinfo
 	 * cache cleared; a resref+type charges the first matching memorized spell
 	 * on each page of that type (the inner break leaves other pages scanned).
@@ -587,7 +585,7 @@ export class Spellbook {
 	}
 
 	/**
-	 * CreateSorcererMemory (Spellbook.cpp:840–851) — rebuild a sorcerer-style
+	 * CreateSorcererMemory (Spellbook.cpp:839–850) — rebuild a sorcerer-style
 	 * page: clear the memorized list, then memorize each known spell
 	 * SlotCountWithBonus times (usable). The sorcerer bit lets memorizeSpell
 	 * exceed the normal slot cap.
@@ -605,7 +603,7 @@ export class Spellbook {
 	}
 
 	/**
-	 * ChargeAllSpells (Spellbook.cpp:853–869) — restock every book type: a
+	 * ChargeAllSpells (Spellbook.cpp:852–868) — restock every book type: a
 	 * sorcerer-like page is rebuilt via CreateSorcererMemory, otherwise each
 	 * memorized spell is charged. `j` walks the sorcerer bitmask (1,2,4,…).
 	 */
@@ -625,7 +623,7 @@ export class Spellbook {
 	}
 
 	/**
-	 * FindUnchargedSpell (Spellbook.cpp:815–837) — first memorized spell with
+	 * FindUnchargedSpell (Spellbook.cpp:814–836) — first memorized spell with
 	 * Flags==0 (depleted). `type` is an EXCLUSION bitmask (set bits skip that
 	 * book type); `level` is 1-based (0 = any level). Returns the record or null.
 	 */
@@ -650,20 +648,20 @@ export class Spellbook {
 
 	// --- book type / memorization cleanup (round 657, Batch 280) ---
 
-	/** SetBookType (Spellbook.cpp:446–449) — mark book types sorcerer-style. */
+	/** SetBookType (Spellbook.cpp:445–448) — mark book types sorcerer-style. */
 	setBookType(bt) {
 		this.sorcerer |= bt;
 	}
 
 	/**
-	 * RemoveMemorization (Spellbook.cpp:362–371) — erase every memorized copy of
+	 * RemoveMemorization (Spellbook.cpp:361–370) — erase every memorized copy of
 	 * a resref from one page (known spells are untouched).
 	 */
 	removeMemorization(sm, resRef) {
 		sm.memorizedSpells = sm.memorizedSpells.filter((ms) => !resRefEquals(ms.SpellResRef, resRef));
 	}
 
-	/** RemoveSpell(resref, onlyknown) (Spellbook.cpp:429–444). */
+	/** RemoveSpell(resref, onlyknown) (Spellbook.cpp:428–443). */
 	removeSpell(resRef, onlyknown = false) {
 		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
 			for (const sm of this.spells[i]) {
@@ -676,7 +674,7 @@ export class Spellbook {
 		}
 	}
 
-	/** RemoveSpell(const CREKnownSpell*) (Spellbook.cpp:374–387) — drop one known
+	/** RemoveSpell(const CREKnownSpell*) (Spellbook.cpp:373–386) — drop one known
 	 * spell by identity (the index-based GemRB.RemoveSpell binding resolves the
 	 * object first, so only that entry and its memorizations go, not every book
 	 * holding the same resref). */
@@ -695,8 +693,8 @@ export class Spellbook {
 	}
 
 	/**
-	 * LearnSpell (Spellbook.cpp:459–501). The IWD2 book type comes from the CRE importer's
-	 * `FindSpellType` — `GetImporter<ActorMgr>(IE_CRE_CLASS_ID)` (:470), which the port asks
+	 * LearnSpell (Spellbook.cpp:458–500). The IWD2 book type comes from the CRE importer's
+	 * `FindSpellType` — `GetImporter<ActorMgr>(IE_CRE_CLASS_ID)` (:469), which the port asks
 	 * for through the resolver the CRE importer registers (PluginMgr itself is not populated
 	 * by boot; see the registry above). A services `findSpellType` still wins, so a host/test
 	 * can inject the resolver.
@@ -716,7 +714,7 @@ export class Spellbook {
 				spl.Type = Math.log2(clsmsk);
 			} else {
 				// ActorMgr.h:19 — `FindSpellType(name, level, clsMask, kit)`, with `level` an
-				// out-parameter (Spellbook.cpp:476 passes `spl->Level` by reference and reads it
+				// out-parameter (Spellbook.cpp:475 passes `spl->Level` by reference and reads it
 				// back), so the answer travels as { type, level }.
 				const finder =
 					typeof this.services.findSpellType === "function"
@@ -762,12 +760,12 @@ export class Spellbook {
 		return spell.SpellLevel;
 	}
 
-	/** BonusSpells (Spellbook.cpp:660–676) — priest mxsplwis-style boni. */
+	/** BonusSpells (Spellbook.cpp:659–675) — priest mxsplwis-style boni. */
 	bonusSpells(type, abilityLevel) {
 		const bonuses = this.services.gameData?.getBonusSpells(abilityLevel) ?? []; // gamedata->GetBonusSpells
 		if (bonuses.length === 0 || bonuses[0] === 0) return;
 		const level = this.getSpellLevelCount(type);
-		// :666 asserts `level <= bonuses.size()` in debug builds only; a narrower mxsplwis row
+		// :665 asserts `level <= bonuses.size()` in debug builds only; a narrower mxsplwis row
 		// would read past its end and poison SlotCountWithBonus with undefined → NaN, which then
 		// answers false to every later comparison silently. Fail loudly and stop instead (rule 12).
 		if (level > bonuses.length) {
@@ -790,7 +788,7 @@ export class Spellbook {
 		}
 	}
 
-	/** ClearBonus (Spellbook.cpp:678–687). */
+	/** ClearBonus (Spellbook.cpp:677–686). */
 	clearBonus() {
 		for (let type = 0; type < NUM_BOOK_TYPES; type++) {
 			const level = this.getSpellLevelCount(type);
@@ -801,12 +799,12 @@ export class Spellbook {
 		}
 	}
 
-	/** SetMemorizableSpellsCount (Spellbook.cpp:714–734). */
+	/** SetMemorizableSpellsCount (Spellbook.cpp:713–733). */
 	setMemorizableSpellsCount(value, type, level, bonus = false) {
 		if (type >= NUM_BOOK_TYPES) return;
 		const sm = this.getSpellMemorization(type, level);
 		// SlotCount/SlotCountWithBonus are ieWord (Spellbook.h:87–88) and upstream casts
-		// every store back to 16 bits (Spellbook.cpp:726, :731–732). r1686 W10-FXA-11:
+		// every store back to 16 bits (Spellbook.cpp:725, :730–731). r1686 W10-FXA-11:
 		// the port stored the un-narrowed sum, so an over-range bonus diverged from the
 		// register width `addKnownSpell` already honours (Spellbook.js:315–320).
 		if (bonus) {
@@ -821,9 +819,9 @@ export class Spellbook {
 		}
 	}
 
-	/** GetMemorizableSpellsCount (Spellbook.cpp:736–744). */
+	/** GetMemorizableSpellsCount (Spellbook.cpp:735–743). */
 	getMemorizableSpellsCount(type, level, bonus = false) {
-		// the oracle's `unsigned int level` (Spellbook.cpp:353, 552, 579, 619, 736) folds a
+		// the oracle's `unsigned int level` (Spellbook.cpp:352, 552, 579, 619, 736) folds a
 		// negative level to 0xFFFFFFFF and answers 0/null; a signed compare fell through to
 		// spells[type][-1] and threw (found-issues MAG-1)
 		if (type >= NUM_BOOK_TYPES || level >>> 0 >= this.getSpellLevelCount(type)) return 0;
@@ -883,7 +881,7 @@ export class Spellbook {
 		return false;
 	}
 
-	/** RemoveSpell(spellid) (Spellbook.cpp:394–411). */
+	/** RemoveSpell(spellid) (Spellbook.cpp:393–410). */
 	removeSpellById(spellid) {
 		const { type, bookcount, idx } = getSpellType(spellid);
 		if (type === -1) return;
@@ -896,10 +894,10 @@ export class Spellbook {
 	}
 
 	/**
-	 * RemoveSpell(spellid, type) (Spellbook.cpp:413–426) — drop every known spell
+	 * RemoveSpell(spellid, type) (Spellbook.cpp:412–425) — drop every known spell
 	 * of the book type whose resref parses to `spellid` (`atoi(resref + 4)`), and
 	 * for each hit the memorized copies **of that same resref**, then clear the
-	 * spellinfo cache (`:418–422`). Keying the memorization sweep by the parsed id
+	 * spellinfo cache (`:417–421`). Keying the memorization sweep by the parsed id
 	 * instead would also erase a different spell that shares the number
 	 * (`SPWI304` vs `SPPR304`), and skipping the cache clear would leave
 	 * `GetSpellInfoSize`/`FindSpellInfo` answering from a stale vector.
@@ -913,18 +911,18 @@ export class Spellbook {
 			);
 			for (const ks of matched) {
 				sm.knownSpells = sm.knownSpells.filter((k) => k !== ks);
-				this.removeMemorization(sm, ks.SpellResRef); // :420
-				this.clearSpellInfo(); // :421
+				this.removeMemorization(sm, ks.SpellResRef); // :419
+				this.clearSpellInfo(); // :420
 			}
 		}
 	}
 
-	/** ClearSpellInfo (Spellbook.cpp:960–963). */
+	/** ClearSpellInfo (Spellbook.cpp:935–938). */
 	clearSpellInfo() {
 		this.spellinfo.length = 0;
 	}
 
-	/** FindSpellInfo(level, type, name) (Spellbook.cpp:1025–1036). */
+	/** FindSpellInfo(level, type, name) (Spellbook.cpp:1000–1011). */
 	findSpellInfo(level, type, spellname) {
 		for (let i = this.spellinfo.length - 1; i >= 0; i--) {
 			const seh = this.spellinfo[i];
@@ -936,8 +934,8 @@ export class Spellbook {
 
 	/**
 	 * FindSpellInfo(SpellExtHeader& array, const ResRef& spellName, unsigned int type)
-	 * (Spellbook.cpp:1004–1023) — the resref+type overload, the one `GemRB.GetSpelldataIndex`
-	 * binds (GUIScript.cpp:8446, also :11166 SpellCast -3/-2 and :11224). `type` is a
+	 * (Spellbook.cpp:979–998) — the resref+type overload, the one `GemRB.GetSpelldataIndex`
+	 * binds (GUIScript.cpp:8465, also :11185 SpellCast -3/-2 and :11243). `type` is a
 	 * spellbook-type BITMASK (0 = any); the returned index is 1-BASED and counts only the
 	 * rows of the requested types (`i - offset + 1`), which is why GetSpelldataIndex reports
 	 * `ret - 1` and why a level/gap-skipping copy computes the wrong slot (r1648 W10-FXA-4).
@@ -945,7 +943,7 @@ export class Spellbook {
 	 * @returns {{index: number, header: object|null}} index 0 = not found (upstream's `return 0`)
 	 */
 	findSpellInfoByName(spellName, type = 0) {
-		if (this.spellinfo.length === 0) this.generateSpellInfo(); // Spellbook.cpp:1006
+		if (this.spellinfo.length === 0) this.generateSpellInfo(); // Spellbook.cpp:981
 		let offset = 0;
 		for (let i = 0; i < this.spellinfo.length; i++) {
 			const seh = this.spellinfo[i];
@@ -960,7 +958,7 @@ export class Spellbook {
 		return { index: 0, header: null };
 	}
 
-	/** AddSpellInfo (Spellbook.cpp:1038–1075) — resolve a spell's ext header. */
+	/** AddSpellInfo (Spellbook.cpp:1013–1050) — resolve a spell's ext header. */
 	addSpellInfo(smLevel, smType, spellname, idx) {
 		const spl = this.services.getSpell?.(spellname, true);
 		if (!spl || spl.ext_headers.length < 1) return;
@@ -989,10 +987,10 @@ export class Spellbook {
 		seh.TargetNumber = eh.TargetNumber;
 		seh.Range = eh.Range;
 		seh.Projectile = eh.ProjectileAnimation;
-		seh.CastingTime = eh.CastingTime & 0xffff; // ieWord (Spellbook.cpp:1071)
+		seh.CastingTime = eh.CastingTime & 0xffff; // ieWord (Spellbook.cpp:1046)
 		seh.strref = spl.SpellName;
-		// gamedata->FreeSpell(spl, spellname, false) (Spellbook.cpp:1079) — release the
-		// reference GetSpell took at :1040. Upstream frees only on this creating path:
+		// gamedata->FreeSpell(spl, spellname, false) (Spellbook.cpp:1054) — release the
+		// reference GetSpell took at :1015. Upstream frees only on this creating path:
 		// the two early returns and the `seh->count++` return above leak there, so the
 		// port matches it line for line rather than "fixing" upstream. `false` keeps the
 		// resource resident and drops the count, exactly like Inventory's #releaseItem
@@ -1003,7 +1001,7 @@ export class Spellbook {
 		else this.services.gameData?.freeSpell?.(spl, spellname, false);
 	}
 
-	/** GenerateSpellInfo (Spellbook.cpp:1109–1124) — from memorized spells. */
+	/** GenerateSpellInfo (Spellbook.cpp:1084–1099) — from memorized spells. */
 	generateSpellInfo() {
 		this.clearSpellInfo();
 		for (let i = 0; i < NUM_BOOK_TYPES; i++) {
@@ -1017,7 +1015,7 @@ export class Spellbook {
 		}
 	}
 
-	/** GetSpellInfo (Spellbook.cpp:965–982) — iterate by type mask. */
+	/** GetSpellInfo (Spellbook.cpp:940–957) — iterate by type mask. */
 	getSpellInfo(type, startindex = 0) {
 		if (this.spellinfo.length === 0) this.generateSpellInfo();
 		let skip = startindex;
@@ -1032,7 +1030,7 @@ export class Spellbook {
 		return null;
 	}
 
-	/** GetSpellInfoSize (Spellbook.cpp:986–1003). */
+	/** GetSpellInfoSize (Spellbook.cpp:961–978). */
 	getSpellInfoSize(type = 0) {
 		if (this.spellinfo.length === 0) this.generateSpellInfo();
 		if (!type) return this.spellinfo.length;
@@ -1068,7 +1066,7 @@ export class Spellbook {
 		this.sorcerer = wikipedia.sorcerer;
 	}
 
-	/** SetCustomSpellInfo (Spellbook.cpp:1082–1106) — custom or known-spell list. */
+	/** SetCustomSpellInfo (Spellbook.cpp:1057–1081) — custom or known-spell list. */
 	setCustomSpellInfo(data, spell, type) {
 		this.clearSpellInfo();
 		if (data.length > 0) {
@@ -1087,7 +1085,7 @@ export class Spellbook {
 		}
 	}
 
-	/** dump (Spellbook.cpp:1126–1154) — verified, unit-tested (spellbook-dump.test.js). */
+	/** dump (Spellbook.cpp:1101–1129) — verified, unit-tested (spellbook-dump.test.js). */
 	dump(print = true) {
 		let buffer = "SPELLBOOK:\n";
 		for (let type = 0; type < NUM_BOOK_TYPES; type++) {

@@ -391,7 +391,7 @@ test("SetPhase: the sound phase resets and the twin follows (:314–326)", () =>
 	assert.equal(sa.twin.Phase, P_HOLD, "the twin takes the parent's phase");
 });
 
-// ── the palette helpers (ScriptedAnimation.cpp:349–383, 704–731) ────────────
+// ── the palette helpers (ScriptedAnimation.cpp:349–382, 704–731) ────────────
 
 test("GetPaletteCopy: the colour comes from the first phase frame that has one (:708–718)", () => {
 	const src = new Palette();

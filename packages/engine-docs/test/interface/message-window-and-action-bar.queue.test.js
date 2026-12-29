@@ -2,7 +2,7 @@
 // Pins packages/engine-docs/mechanics/interface/message-window-and-action-bar.md
 // §"The message log: append-only, 100 lines, trimmed late": MessageWindow.py:31–36
 // (the SET of AUTOSCROLL|HISTORY on control 1, the resize flags and the two colours)
-// driven into the real TextArea, and TextArea.cpp:446–462's deferred 100-line trim
+// driven into the real TextArea, and TextArea.cpp:454–470's deferred 100-line trim
 // observed through the script-bound area. The timer arithmetic itself is pinned
 // engine-side by packages/engine/test/gui-textarea-history.test.js.
 
@@ -165,7 +165,7 @@ test("102 lines do not trim at once; the 500 ms timer drops exactly one row", ()
 	assert.equal(timerCount(), before + 1, "one timer armed");
 	assert.ok(oversize > 1000, "nothing trimmed synchronously");
 	// The autoscroll law (:503–508): bottom = ContentHeight() - frame.h, then -bottom.
-	// TextArea.cpp:503–508 wants a scroll at the end of *every* append, not just the first:
+	// TextArea.cpp:511–516 wants a scroll at the end of *every* append, not just the first:
 	// 102 appends of 10 px in a 100 px frame leave the first ten fitting, so 92 scrolls,
 	// the first to −(110 − 100) = −10 and the last to −(1020 − 100) = −920, each 500 ms.
 	assert.equal(scrolls.length, 92, "one scroll per append once the text overflows");
@@ -195,7 +195,7 @@ test("a second append re-arms the trim instead of stacking timers (:448–449)",
 	setTimerClock(null);
 });
 
-test("a dialogue's history is never trimmed (TextArea.cpp:429–435)", () => {
+test("a dialogue's history is never trimmed (TextArea.cpp:437–443)", () => {
 	const clock = { t: 0 };
 	setTimerClock(() => clock.t);
 	const area = bindArea();

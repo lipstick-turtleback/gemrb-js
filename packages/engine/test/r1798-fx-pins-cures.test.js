@@ -23,7 +23,7 @@ import {
 const CURES = new Map([
 	[11, ["Cure:Poison", IE.STATE_POISONED, ["State:Poisoned"], [PI.POISONED]]],
 	// Cure:Disease does NOT clear STATE_DISEASED: the bit is really STATE_DEACTIVATED
-	// (FXOpcodes.cpp:3261–3263), it clears the feeblemind state instead.
+	// (FXOpcodes.cpp:3273–3275), it clears the feeblemind state instead.
 	[
 		79,
 		[
@@ -41,7 +41,7 @@ const CURES = new Map([
 	[4, ["Cure:Berserk", IE.STATE_BERSERK, ["State:Berserk"], []]],
 	[64, ["Cure:Infravision", IE.STATE_INFRA, ["State:Infravision"], []]],
 	// Cure:Deafness only removes the effect — deafness lives in a spell state, so there
-	// is no base-state bit to clear (FXOpcodes.cpp:3299–3303).
+	// is no base-state bit to clear (FXOpcodes.cpp:3311–3315).
 	[81, ["Cure:Deafness", null, ["State:Deafness"], []]],
 ]);
 
@@ -129,7 +129,7 @@ test("each Cure row clears its base state, expires its effects and drops its ico
 	}
 });
 
-test("Cure:Confusion keeps the icons unless Parameter2 is zero (FXOpcodes.cpp:6974–6980)", () => {
+test("Cure:Confusion keeps the icons unless Parameter2 is zero (FXOpcodes.cpp:7008–7014)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	const queue = loadedQueue(reg, ["State:Confused"], [PI.CONFUSED, PI.RIGID]);
@@ -141,7 +141,7 @@ test("Cure:Confusion keeps the icons unless Parameter2 is zero (FXOpcodes.cpp:69
 	assert.equal(queue.effects[0].TimingMode, 11, "the confusion effect itself still expires");
 });
 
-test("Cure:Disease clears the feeblemind state, not STATE_DISEASED (FXOpcodes.cpp:3261–3275)", () => {
+test("Cure:Disease clears the feeblemind state, not STATE_DISEASED (FXOpcodes.cpp:3273–3287)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.fxqueue = loadedQueue(reg, [], []);

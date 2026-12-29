@@ -28,7 +28,7 @@ import { GameControl, TargetMode } from "../src/core/GUI/GameControl.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 
-// --- the actor feedback sites (Actor.cpp:5323, 5328) ------------------------------------
+// --- the actor feedback sites (Actor.cpp:5361, 5328) ------------------------------------
 
 function actorCtx({ weight = 10, max = 100, feedback = true } = {}) {
 	const reported = [];
@@ -45,7 +45,7 @@ function actorCtx({ weight = 10, max = 100, feedback = true } = {}) {
 	return { ctx, reported };
 }
 
-test("GetEncumbranceFactor reports HalfSpeed with (WHITE, this) (Actor.cpp:5323)", () => {
+test("GetEncumbranceFactor reports HalfSpeed with (WHITE, this) (Actor.cpp:5361)", () => {
 	const { ctx, reported } = actorCtx({ weight: 150, max: 100 }); // > max, <= 2*max
 	assert.equal(Actor.prototype.getEncumbranceFactor.call(ctx, true), 2);
 	assert.equal(reported.length, 1);
@@ -55,7 +55,7 @@ test("GetEncumbranceFactor reports HalfSpeed with (WHITE, this) (Actor.cpp:5323)
 	assert.equal(speaker, ctx, "the encumbered actor is the speaker");
 });
 
-test("GetEncumbranceFactor reports CantMove with (WHITE, this) (Actor.cpp:5328)", () => {
+test("GetEncumbranceFactor reports CantMove with (WHITE, this) (Actor.cpp:5366)", () => {
 	const { ctx, reported } = actorCtx({ weight: 250, max: 100 });
 	assert.equal(Actor.prototype.getEncumbranceFactor.call(ctx, true), 123456789);
 	const [strIdx, color, speaker] = reported[0];
@@ -70,9 +70,9 @@ test("the encumbrance report honours the FT_STATES feedback gate (:5322, :5327)"
 	assert.equal(reported.length, 0, "no feedback channel → no message");
 });
 
-// --- GameControl's container feedback (GameControl.cpp:2026) ----------------------------
+// --- GameControl's container feedback (GameControl.cpp:2059) ----------------------------
 
-test("a familiar picking up a container reports FamiliarNoHands in WHITE (GameControl.cpp:2026)", () => {
+test("a familiar picking up a container reports FamiliarNoHands in WHITE (GameControl.cpp:2059)", () => {
 	const reported = [];
 	const clicked = [];
 	const actor = {

@@ -53,7 +53,7 @@ export const BOOK_TYPE_COUNT = BOOK_NAMES.length;
 /**
  * GetActiveSpellBooks (GUISPL.py:73–74): the book types the actor can memorise anything in — the
  * probe is `GetMemorizableSpellsCount(pc, type, 0)` with the *bonus* argument left at its default,
- * i.e. level 0 of each type (GUIScript.cpp:8078–8103 prints the same signature).
+ * i.e. level 0 of each type (GUIScript.cpp:8096–8121 prints the same signature).
  *
  * @param {object} svc the GUI-script facade
  * @param {object} pc the selected party member

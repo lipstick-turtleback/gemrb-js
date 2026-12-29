@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// IWE-8: Actor.cpp:399–429,5343–5358. The IWD:EE profile supplies a native rate.
+// IWE-8: Actor.cpp:401–431,5381–5396. The IWD:EE profile supplies a native rate.
 
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";

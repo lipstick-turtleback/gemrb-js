@@ -2,7 +2,7 @@
 // Port addition: decodes a long sound bit by bit while it plays
 
 /**
- * Port addition (rule 25; GRADUAL-1): upstream decodes a sound as a whole before it starts (SDLAudio.cpp:372-400). In
+ * Port addition (rule 25; GRADUAL-1): upstream decodes a sound as a whole before it starts (SDLAudio.cpp:375-403). In
  * native code that is quick. Here the chant of a spell took up to 17 ms, a whole frame, and a spoken line more. So a
  * long sound is decoded a tenth of a second at a time, as the mixer comes to it. The samples are the same.
  *

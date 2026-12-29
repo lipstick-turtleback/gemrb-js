@@ -1,6 +1,6 @@
 // W18-S3-03 (Wave-18 S3-03) — the CRE writer's unusual-APR diagnostic.
 //
-// CREImporter.cpp:2077–2086 folds the player's APR for the record
+// CREImporter.cpp:2082–2091 folds the player's APR for the record
 // (`tmpByte -= 2 * IsDualWielding() + GetStyleExtraAPR(…)`) and then reports the value it had to
 // normalise: `if (tmpByte != 2) Log(DEBUG, "CREImporter", "Detected creature '{}' with uncommon
 // APR: {}", GetName(), tmpByte / 2)`. The port kept the arithmetic byte for byte and dropped the
@@ -54,7 +54,7 @@ function pc({ apr, dualWield = false, styleExtraAPR = 0 }) {
 	return actor;
 }
 
-test("an uncommon folded APR logs the halved value it stores (CREImporter.cpp:2083–2085)", () => {
+test("an uncommon folded APR logs the halved value it stores (CREImporter.cpp:2088–2090)", () => {
 	taken();
 	// 4 APR − nothing = 4, which the writer halves to 2
 	const cre = exportCreature(pc({ apr: 4 }), services);

@@ -1,4 +1,4 @@
-// r1591 — verify fx_area_effect (IWDOpcodes.cpp:2424–2476) and
+// r1591 — verify fx_area_effect (IWDOpcodes.cpp:2431–2483) and
 // fx_projectile_use_effect_list (:2666–2695) in plugins/IWDOpcodes/IWDOpcodes.js against
 // upstream. area_effect: dead target → NOT_APPLIED; map from target else game's current;
 // no map → REPEAT?APPLIED:NOT_APPLIED; FirstApply → Parameter3 = (Parameter3 || 1) *
@@ -42,7 +42,7 @@ function mkSpell(effectBlockArgs) {
 	};
 }
 
-test("DUR-2: repeating area effects wrap their deadline and release each spell lookup (IWDOpcodes.cpp:2444–2473)", () => {
+test("DUR-2: repeating area effects wrap their deadline and release each spell lookup (IWDOpcodes.cpp:2451–2480)", () => {
 	const blocks = [];
 	const spell = mkSpell(blocks);
 	const releases = [];

@@ -28,7 +28,7 @@ The public suite runs selected tests under the same memory guard as the full sui
 
 ## Test data and verification
 
-The full development setup uses the bundled [GemRB source archive](_refs_/gemrb-master.zip). Extract it once with a Unicode-aware ZIP tool. With Python 3 installed, run the following command.
+The full development setup uses the bundled [GemRB source archive](_refs_/gemrb-master.zip). After an archive update, move the previous extraction aside so removed files cannot linger. Extract the archive with a Unicode-aware ZIP tool. With Python 3 installed, run the following command.
 
 ```sh
 python3 -m zipfile -e _refs_/gemrb-master.zip _refs_

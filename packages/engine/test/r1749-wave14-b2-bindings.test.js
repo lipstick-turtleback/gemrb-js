@@ -1,6 +1,6 @@
 // r1749 — wave-14 batch B2 pins: the GemRB Python module surface is complete.
-//  S5-02 / S6-02: PY_BINDINGS carries all 278 names of the oracle's method table
-//                 (GUIScript.cpp:12811–13136); the missing 67 are aliases onto the
+//  S5-02 / S6-02: PY_BINDINGS carries all 279 names of the oracle's method table
+//                 (GUIScript.cpp:12831–13157); the missing 67 are aliases onto the
 //                 camelCase seams `guiScriptSvc()` already exposes.
 //  S5-03 / S6-07: the oracle-gated census asserts the whole table (no family filter).
 // The authoritative check needs a booted engine (the facade is built at boot), so it is
@@ -17,7 +17,7 @@ const ENABLED = process.env.GRB_TEST_EE === "1";
 const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check the booted facade";
 const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
-/** The oracle's method table (GUIScript.cpp:12811–13136) as a name set, or null without the
+/** The oracle's method table (GUIScript.cpp:12831–13157) as a name set, or null without the
  * read-only checkout. */
 function oracleNames() {
 	let cpp;
@@ -44,7 +44,7 @@ test("r1749/S5-02: PY_BINDINGS covers every name of the oracle table", (t) => {
 		t.skip("_refs_/gemrb-master is absent");
 		return;
 	}
-	assert.ok(oracle.size >= 278, `parsed only ${oracle.size} oracle names`);
+	assert.ok(oracle.size >= 279, `parsed only ${oracle.size} oracle names`);
 	const missing = [...oracle].filter((name) => !(name in PY_BINDINGS));
 	assert.deepEqual(missing, [], "every upstream name is bound");
 	assert.ok(Object.keys(PY_BINDINGS).length >= oracle.size);
@@ -73,7 +73,7 @@ test("r1749/S6-02: the 67 engine-facing aliases point at a boot seam, not at not
 	}
 });
 
-test("r1749/S5-03: the booted facade answers all 278 upstream names", { skip }, async () => {
+test("r1749/S5-03: the booted facade answers all 279 upstream names", { skip }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
 	const { nodeCompression: compression } = await import("@gemrb-js/platform-node/compression");
 	const { bootEngine } = await import("../src/boot.js");
@@ -92,4 +92,10 @@ test("r1749/S5-03: the booted facade answers all 278 upstream names", { skip }, 
 	// the game it was booted for
 	assert.equal(typeof svc.GetPartySize(), "number");
 	assert.equal(svc.GetPartySize(), eng.game.party?.length ?? 0);
+});
+
+test("CanSave converts the iterator's zero result to script success (GUIScript.cpp:4310–4313)", () => {
+	for (const result of [0, 1, -1]) {
+		assert.equal(PY_BINDINGS.CanSave({ canSave: () => result }), result === 0);
+	}
 });

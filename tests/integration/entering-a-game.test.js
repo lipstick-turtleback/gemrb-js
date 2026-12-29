@@ -333,7 +333,7 @@ test("BG2:EE ?save= queues the slot through QF_LOADGAME and enters the loaded ga
 	// the host hook's ChangeMap (Interface.cpp:871–878); the test stub replaces it
 	first.game.getMap(firstEntry.pc.AreaName, true);
 	first.game.partyGold = 4242;
-	// Game.cpp:304–320, Actor.cpp:1277–1287 — the already initialized
+	// Game.cpp:307–323, Actor.cpp:1279–1289 — the already initialized
 	// hero still carries starting gold when this fixture saves.
 	const carried = firstEntry.pc.getBase(IE.IE_GOLD);
 	assert.ok(carried > 0);

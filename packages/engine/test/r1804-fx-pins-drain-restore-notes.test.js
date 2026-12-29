@@ -44,7 +44,7 @@ function setup(ctx = {}) {
 
 const fx = (o) => Object.assign(new Effect(), o);
 
-test("op 244 DrainSpells depletes Parameter1 spells of the chosen type (FXOpcodes.cpp:6989)", () => {
+test("op 244 DrainSpells depletes Parameter1 spells of the chosen type (FXOpcodes.cpp:7023)", () => {
 	const reg = setup();
 	const calls = [];
 	let remaining = 3;
@@ -92,7 +92,7 @@ test("op 244 terminates on an adversarial Parameter1 (rule 21) — the book boun
 	assert.equal(calls, 3, "two successful depletes, then the failing one that breaks");
 });
 
-test("op 261 RestoreSpells forwards both parameters to Actor.RestoreSpellLevel (FXOpcodes.cpp:7250)", () => {
+test("op 261 RestoreSpells forwards both parameters to Actor.RestoreSpellLevel (FXOpcodes.cpp:7284)", () => {
 	const reg = setup();
 	const seen = [];
 	const a = new Actor({});
@@ -104,7 +104,7 @@ test("op 261 RestoreSpells forwards both parameters to Actor.RestoreSpellLevel (
 	assert.deepEqual(seen, [[4, 3]], "(level, type) — no transformation in the handler");
 });
 
-test("op 254 RemoveMapNote removes by position, and delays while mapless (FXOpcodes.cpp:7129)", () => {
+test("op 254 RemoveMapNote removes by position, and delays while mapless (FXOpcodes.cpp:7163)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(254);
 
@@ -122,7 +122,7 @@ test("op 254 RemoveMapNote removes by position, and delays while mapless (FXOpco
 	assert.deepEqual(removed, [e.Pos], "RemoveMapNote(fx->Pos) uses the effect position");
 });
 
-test("op 199 Bounce:SpellLevel or-ises BNC_LEVEL into IE_BOUNCE (FXOpcodes.cpp:5820)", () => {
+test("op 199 Bounce:SpellLevel or-ises BNC_LEVEL into IE_BOUNCE (FXOpcodes.cpp:5847)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.setBase(IE.IE_BOUNCE, BNC.OPCODE); // a bounce on the opcode axis
@@ -140,7 +140,7 @@ test("op 199 Bounce:SpellLevel or-ises BNC_LEVEL into IE_BOUNCE (FXOpcodes.cpp:5
 	assert.equal(icons.length, 2, "the icon is added each time, as upstream does");
 });
 
-test("op 115 DetectAlignment matches the G/E nibble for Parameter2 0–2 (FXOpcodes.cpp:3789)", () => {
+test("op 115 DetectAlignment matches the G/E nibble for Parameter2 0–2 (FXOpcodes.cpp:3804)", () => {
 	const shown = [];
 	const reg = setup({ displayConstantStringName: (...args) => shown.push(args) });
 	const a = new Actor({});
@@ -170,7 +170,7 @@ test("op 115 DetectAlignment matches the G/E nibble for Parameter2 0–2 (FXOpco
 	assert.deepEqual(glows, []);
 });
 
-test("op 115 Parameter2 3–5 checks the L/C nibble (FXOpcodes.cpp:3796–3800)", () => {
+test("op 115 Parameter2 3–5 checks the L/C nibble (FXOpcodes.cpp:3811–3815)", () => {
 	const shown = [];
 	const reg = setup({ displayConstantStringName: (...args) => shown.push(args) });
 	const a = new Actor({});
@@ -196,7 +196,7 @@ test("op 115 Parameter2 3–5 checks the L/C nibble (FXOpcodes.cpp:3796–3800)"
 	assert.equal(shown[0][0], HCStrings.Chaotic);
 });
 
-test("op 115 uses ColorBlack as the 'pick the default' sentinel (FXOpcodes.cpp:3806–3843)", () => {
+test("op 115 uses ColorBlack as the 'pick the default' sentinel (FXOpcodes.cpp:3821–3858)", () => {
 	const shown = [];
 	const reg = setup({ displayConstantStringName: (...args) => shown.push(args) });
 	const a = new Actor({});
@@ -229,7 +229,7 @@ test("op 115 with an out-of-range Parameter2 matches nothing (no silent crash)",
 	const a = new Actor({});
 	a.setStat(IE.IE_ALIGNMENT, IE.AL_EVIL);
 	a.setColorMod = () => {};
-	// upstream indexes ge[Parameter2] unchecked (FXOpcodes.cpp:3796); JS reads
+	// upstream indexes ge[Parameter2] unchecked (FXOpcodes.cpp:3811); JS reads
 	// undefined, which never equals the masked nibble — nothing is displayed
 	assert.equal(
 		reg.getOpcodeDesc(115).fn(null, a, fx({ Opcode: 115, Parameter2: 9 }), {}),

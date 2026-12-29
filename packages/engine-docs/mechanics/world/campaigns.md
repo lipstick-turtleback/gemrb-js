@@ -3,7 +3,7 @@
 [Resource search](../resources/resource-search.md#expansions-in-an-archive-addon-1) · [The Black Pits](black-pits.md) · [Saves](../persistence/save-files.md) · [Executable tests](../../test/world/campaigns.test.js)
 
 **Port addition (rule 25; CAMPAIGN-1).** GemRB reads the name of the campaign from a save (`Game.h:275`) and has an action
-`MoveToCampaign` that only logs (`Actions.cpp:7877–7881`). It cannot start Siege of Dragonspear. This page says what the data ask for
+`MoveToCampaign` that only logs (`Actions.cpp:7905–7909`). It cannot start Siege of Dragonspear. This page says what the data ask for
 and what the port does. The source is the data of BG1:EE with its expansion; the original was not watched.
 
 ## The table

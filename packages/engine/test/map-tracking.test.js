@@ -1,4 +1,4 @@
-// Map::DisplayTrackString (Map.cpp:3406–3431): the tracking roll and its three feedback lines,
+// Map::DisplayTrackString (Map.cpp:3399–3424): the tracking roll and its three feedback lines,
 // through the engine DisplayMessage and the token dictionary.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";

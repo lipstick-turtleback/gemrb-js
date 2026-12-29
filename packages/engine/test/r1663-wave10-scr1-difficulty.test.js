@@ -1,5 +1,5 @@
 // r1663 (w10-SCR-1) — pin the `svc().gameDifficulty` seam. Upstream reads CFGCache's
-// static directly at every difficulty branch (Actor.cpp:4291 CanGetChunked, :5803
+// static directly at every difficulty branch (Actor.cpp:4329 CanGetChunked, :5803
 // CheckOnDeath disintegration, :6425 LearnSpell, :8175 AddExperience, all fed by
 // UpdateActorConfig at :1623). The port's Actor svc() literal carried the difficulty-mod
 // trio but not the difficulty level itself, so the three sites that read
@@ -17,7 +17,7 @@ import { DAMAGE } from "../src/includes/damages.js";
 import { Actor, IE } from "../src/index.js";
 
 // difflvls.2da: rows are the mod kinds, columns the difficulty level
-// (GameData::GetDifficultyMod, GameData.cpp:1003–1017; 1 = XP bonus).
+// (GameData::GetDifficultyMod, GameData.cpp:1007–1021; 1 = XP bonus).
 function mkGameData(xpMods = {}) {
 	const calls = [];
 	return {
@@ -70,7 +70,7 @@ function mkActor(services = {}) {
 
 const savedDifficulty = CFGCache.gameDifficulty;
 
-test("r1663: svc().gameDifficulty is the live CFGCache level, not a built-time snapshot (Actor.cpp:1623, :4291)", () => {
+test("r1663: svc().gameDifficulty is the live CFGCache level, not a built-time snapshot (Actor.cpp:1626, :4291)", () => {
 	const a = mkActor();
 	CFGCache.gameDifficulty = Difficulty.Normal;
 	const svc = a.svc();
@@ -83,7 +83,7 @@ test("r1663: svc().gameDifficulty is the live CFGCache level, not a built-time s
 	CFGCache.gameDifficulty = savedDifficulty;
 });
 
-test("r1663: UpdateActorConfig maps the Difficulty slider onto CFGCache, and svc() follows (Actor.cpp:1595–1623)", () => {
+test("r1663: UpdateActorConfig maps the Difficulty slider onto CFGCache, and svc() follows (Actor.cpp:1598–1626)", () => {
 	const cases = [
 		[{ "Difficulty Level": 0 }, Difficulty.Easy], // slider 0 → Easy (1)
 		[{ "Difficulty Level": 2 }, Difficulty.Core], // slider 2 → Core (3)
@@ -107,7 +107,7 @@ test("r1663: UpdateActorConfig maps the Difficulty slider onto CFGCache, and svc
 	CFGCache.gameDifficulty = savedDifficulty;
 });
 
-test("r1663: CanGetChunked lets PCs chunk only above Normal (Actor.cpp:4291)", () => {
+test("r1663: CanGetChunked lets PCs chunk only above Normal (Actor.cpp:4329)", () => {
 	const a = mkActor();
 	a.InParty = true;
 	for (const [level, expected] of [
@@ -127,7 +127,7 @@ test("r1663: CanGetChunked lets PCs chunk only above Normal (Actor.cpp:4291)", (
 	CFGCache.gameDifficulty = savedDifficulty;
 });
 
-test("r1663: CheckOnDeath destroys DESTRUCTIBLE gear only above Core (Actor.cpp:5803)", () => {
+test("r1663: CheckOnDeath destroys DESTRUCTIBLE gear only above Core (Actor.cpp:5841)", () => {
 	for (const [level, destroyed] of [
 		[Difficulty.Core, 0],
 		[Difficulty.Hard, 1],
@@ -150,7 +150,7 @@ test("r1663: CheckOnDeath destroys DESTRUCTIBLE gear only above Core (Actor.cpp:
 	CFGCache.gameDifficulty = savedDifficulty;
 });
 
-test("r1663: AddExperience passes the live difficulty to GetDifficultyMod (Actor.cpp:8175)", () => {
+test("r1663: AddExperience passes the live difficulty to GetDifficultyMod (Actor.cpp:8218)", () => {
 	const gameData = mkGameData({ [Difficulty.Hard]: 50 });
 	const a = mkActor({ gameData, getWisdomBonus: () => 0, xpCap: [], classcount: 0 });
 	a.BaseStats[IE.IE_XP] = 0;

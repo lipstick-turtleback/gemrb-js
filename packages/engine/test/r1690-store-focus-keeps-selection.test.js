@@ -1,12 +1,12 @@
 // r1690 — the store pane's focus law: a press focuses the window before the release
-// (Window.cpp:395–398), and `CreateTopWinLoader` registers the pane's selection handler as
+// (Window.cpp:398–401), and `CreateTopWinLoader` registers the pane's selection handler as
 // the window's focus handler (GUICommonWindows.py:190–192 `window.OnFocus(selectionHandler)`,
 // port: createTopWinLoader in GUIScripts/GUICommonWindows.js). So `UpdateStoreShoppingWindow`
 // (GUISTORE.py:435–465) runs on **every press** and upstream only re-ranges the two bars and
 // redraws: the marked rows live in the engine's SHOP_SELECT bits, which a focus does not
 // touch. The port's `selected` maps are that state; wiping them in the focus handler ate the
 // row the player had just marked, `redraw` disabled BUY/SELL again, and the release over a
-// disabled target is absorbed (Window.cpp:585–588) — the store window therefore never bought
+// disabled target is absorbed (Window.cpp:588–591) — the store window therefore never bought
 // or sold anything, on any item (found-issues W10-UI-41, live AR0706).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -111,7 +111,7 @@ function mkSession(store) {
 				MaxStackAmount: 1,
 				Price: 10,
 				Flags: 0,
-				// the Function word reads the extended headers (GUIScript.cpp:9164–9196)
+				// the Function word reads the extended headers (GUIScript.cpp:9183–9215)
 				extHeaders: [],
 				getItemName: () => 100,
 			}),
@@ -144,7 +144,7 @@ function mkPc() {
 
 /** The default shopper, created ONCE: `GameGetSelectedPCSingle` answers the same
  * Actor instance every call (the engine's Game does), so the port's PC-change
- * law — `storePC` comparing identity, GUISTORE.py:995 — does not fire spuriously. */
+ * law — `storePC` comparing identity, GUISTORE.py:996 — does not fire spuriously. */
 const defaultPC = mkPc();
 
 function mkSvc(session, extra = {}) {

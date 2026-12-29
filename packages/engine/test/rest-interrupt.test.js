@@ -26,7 +26,7 @@ function setup({ header = {}, rolls = [], powers = { wolf: 2 }, iwd = false } = 
 	const trace = [];
 	const game = new Game({
 		hasFeature: (flag) => iwd && flag === GFFlags.IWD_REST_SPAWNS,
-		// RunFunction("Clock", "UpdateClock") (Game.cpp:1444)
+		// RunFunction("Clock", "UpdateClock") (Game.cpp:1448)
 		guiScriptEngine: {
 			runFunction: (module, fn) => {
 				if (module === "Clock" && fn === "UpdateClock")
@@ -61,7 +61,7 @@ function setup({ header = {}, rolls = [], powers = { wolf: 2 }, iwd = false } = 
 					...header,
 				};
 	const map = new AreaMap("camp", null, {
-		// displaymsg->DisplayString(strref, GOLD, STRING_FLAGS::SOUND) (Map.cpp:2971,2996)
+		// displaymsg->DisplayString(strref, GOLD, STRING_FLAGS::SOUND) (Map.cpp:2964,2989)
 		displaymsg: { displayStringRef: (ref) => trace.push(["message", ref]) },
 		areaEntities: { restHeader },
 		tileProps: makeTileProps({
@@ -79,7 +79,7 @@ function setup({ header = {}, rolls = [], powers = { wolf: 2 }, iwd = false } = 
 	});
 	game.addMap(map);
 	game.getMap("camp", true);
-	// Game::ChangeSong → the current area's PlayAreaSong (Game.cpp:2251–2274)
+	// Game::ChangeSong → the current area's PlayAreaSong (Game.cpp:2335–2358)
 	map.playAreaSong = (_song, always, force) => trace.push(["song", always, force]);
 	const pc = new Actor();
 	pc.setBase(IE.IE_LEVEL, 2);
@@ -308,7 +308,7 @@ test("full rest restores the party and familiars, then finishes the dream and tr
 		trace.push(["dream", dream]);
 		return true;
 	};
-	// Game.cpp:1996–2009: HOUR/DURATION tokens, then the Rested string through displaymsg
+	// Game.cpp:2025–2038: HOUR/DURATION tokens, then the Rested string through displaymsg
 	const tokens = new Map();
 	game.services.getTokenDictionary = () => tokens;
 	game.services.displaymsg = {
@@ -407,7 +407,7 @@ test("actor-only rest actions clear fatigue effects without advancing the clock"
 });
 
 // r1742 (wave-13 S3-15): the interrupted-rest message must reach the REAL DisplayMessage
-// message window, not only a stubbed displayStringRef (Map.cpp:2971,2996 → DisplayMessage
+// message window, not only a stubbed displayStringRef (Map.cpp:2964,2989 → DisplayMessage
 // ::DisplayString). The window control is the seam the engine paints from.
 test("an interrupted rest sends its strref through the real DisplayMessage window", async () => {
 	const { DisplayMessage } = await import("../src/core/DisplayMessage.js");

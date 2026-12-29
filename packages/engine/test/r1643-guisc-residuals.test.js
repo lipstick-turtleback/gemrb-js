@@ -2,7 +2,7 @@
 //  - w9-GUISC-14: `GUICommon.LocationPressed` (GUICommon.py:73–83) had no port, so the
 //    `Location` keymap row (the `X` "where am I" key, unhardcoded/shared keymap) resolved to
 //    the dispatcher's "not available" warning and did nothing;
-//  - its `GemRB.GetAreaInfo` (GUIScript.cpp:12699–12711) was missing from the facade too.
+//  - its `GemRB.GetAreaInfo` (GUIScript.cpp:12719–12731) was missing from the facade too.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

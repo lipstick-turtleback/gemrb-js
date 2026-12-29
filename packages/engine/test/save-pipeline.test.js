@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// SaveStore/PutStore, WriteWorldMap/PutWorldMap and CompressSave (Interface.cpp:3847–3950).
+// SaveStore/PutStore, WriteWorldMap/PutWorldMap and CompressSave (Interface.cpp:3845–3948).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -201,7 +201,7 @@ test("CompressSave copies retained AREs first and packs TOH last", async (t) => 
 		},
 		runningSave,
 		saveGameAREExtractor,
-		savedExtension, // canonical Interface law (Interface.cpp:3052–3067)
+		savedExtension, // canonical Interface law (Interface.cpp:3057–3072)
 	};
 	assert.equal(compressSave("slot", false, services), 0);
 	const sav = parseSav({ name: "BALDUR.sav", bytes: fs.files.get("slot/baldur.sav").bytes });
@@ -220,7 +220,7 @@ test("CompressSave copies retained AREs first and packs TOH last", async (t) => 
 	assert.deepEqual(compressed, ["new area", "store", "kept store", "talk"]);
 });
 
-test("CompressSave overriding the running save copies ares.blb raw and rebases the extractor (Interface.cpp:3909–3936)", async (t) => {
+test("CompressSave overriding the running save copies ares.blb raw and rebases the extractor (Interface.cpp:3907–3934)", async (t) => {
 	const fs = new MemoryFilesystem();
 	setPlatformFilesystem(fs);
 	t.after(() => {
@@ -274,7 +274,7 @@ test("CompressSave overriding the running save copies ares.blb raw and rebases t
 	assert.ok(!sav.names.includes("ares.blb"), "the blob is copied as entries, not as a file");
 	assert.deepEqual(compressed, ["new area"], "only the fresh cache entry is deflated (:3931–3933)");
 
-	// updateSaveGame rebases the registry onto the new archive (Interface.cpp:3930).
+	// updateSaveGame rebases the registry onto the new archive (Interface.cpp:3928).
 	const reloaded = sav.createAREExtractor();
 	assert.equal(
 		extractor.areLocations.get("ar0601"),

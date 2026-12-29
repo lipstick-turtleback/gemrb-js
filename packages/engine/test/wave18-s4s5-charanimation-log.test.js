@@ -54,7 +54,7 @@ function capture() {
 	};
 }
 
-test("an unhandled stance logs its FATAL under upstream's owner (CharAnimations.cpp:2711)", () => {
+test("an unhandled stance logs its FATAL under upstream's owner (CharAnimations.cpp:2856)", () => {
 	const c = capture();
 	let thrown;
 	try {
@@ -83,15 +83,15 @@ test("the census matches the oracle: 18 singular sites, 3 plural (CharAnimations
 	assert.equal(singular.length, 18, "16 fatal stance errors + 2 Log() sites");
 	// upstream's own three plural sites, all `error()`.
 	const plural = text.match(/"CharAnimations"/g) ?? [];
-	assert.equal(plural.length, 3, "CharAnimations.cpp:1145/1365/1385 say the plural");
+	assert.equal(plural.length, 3, "CharAnimations.cpp:1248/1365/1385 say the plural");
 });
 
 test("the three plural messages keep upstream's spelling (they are not the renamed class)", () => {
 	const lines = SOURCE().split("\n");
 	for (const [message, cite] of [
-		["Unknown animation type", "CharAnimations.cpp:1145"],
-		["Unknown animation type in avatars.2da row", "CharAnimations.cpp:1365"],
-		["Unsupported animation type for equipment animation.", "CharAnimations.cpp:1385"],
+		["Unknown animation type", "CharAnimations.cpp:1248"],
+		["Unknown animation type in avatars.2da row", "CharAnimations.cpp:1476"],
+		["Unsupported animation type for equipment animation.", "CharAnimations.cpp:1508"],
 	]) {
 		const line = lines.find((l) => l.includes(message) && l.includes("error("));
 		assert.ok(line, `${message} is logged (${cite})`);

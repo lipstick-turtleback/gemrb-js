@@ -1,13 +1,13 @@
-// r1378 — CREItem.Weight and Inventory.Weight are SIGNED int (Inventory.h:156,
+// r1378 — CREItem.Weight and Inventory.Weight are SIGNED int (Inventory.h:157,
 // :194 "LEAVE IT SIGNED"), while Item.Weight is ieDword (Item.h:195). So
 // CopySTOItem narrows ieDword→int (| 0) and CalculateWeight's
-// `Weight += slot->Weight * count` (Inventory.cpp:164) wraps as signed int32.
+// `Weight += slot->Weight * count` (Inventory.cpp:162) wraps as signed int32.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CREItem, IE_INV_ITEM, Inventory } from "../src/core/Inventory.js";
 
-test("r1378 CopySTOItem narrows ieDword item weight to signed int (Inventory.h:171)", () => {
+test("r1378 CopySTOItem narrows ieDword item weight to signed int (Inventory.h:172)", () => {
 	const sto = {
 		ItemResRef: "BULLET",
 		Usages: [1, 0, 0],
@@ -19,7 +19,7 @@ test("r1378 CopySTOItem narrows ieDword item weight to signed int (Inventory.h:1
 	assert.equal(cre.Weight, -2147483648, "0x80000000 as int is INT_MIN, not 2147483648");
 });
 
-test("r1378 CalculateWeight wraps the weight sum as signed int32 (Inventory.cpp:164)", () => {
+test("r1378 CalculateWeight wraps the weight sum as signed int32 (Inventory.cpp:162)", () => {
 	const inv = new Inventory({ getItem: () => null, freeItem: () => {} });
 	const slot = new CREItem();
 	slot.Weight = 0x40000000; // positive int
@@ -32,7 +32,7 @@ test("r1378 CalculateWeight wraps the weight sum as signed int32 (Inventory.cpp:
 	assert.equal(inv.Weight, -1073741824, "wraps as signed int32, not 3221225472");
 });
 
-test("r1378 CalculateWeight skips non-positive weights (Inventory.cpp:163 guard)", () => {
+test("r1378 CalculateWeight skips non-positive weights (Inventory.cpp:161 guard)", () => {
 	const inv = new Inventory({ getItem: () => null, freeItem: () => {} });
 	const zero = new CREItem();
 	zero.Weight = 0;

@@ -93,7 +93,7 @@ async function bootBar({ iwd2 = true } = {}) {
 		gc: eng.control,
 		vars: eng.dictionary,
 		getSpell: (ref) => eng.gameData.getSpell(ref, true),
-		// GemRB.SetPlayerStat (GUIScript.cpp:6171–6186) → SetCreatureStat (:223–256)
+		// GemRB.SetPlayerStat (GUIScript.cpp:6189–6204) → SetCreatureStat (:223–256)
 		SetPlayerStat: (actor, stat, value) => setCreatureStat(actor, stat, value, true, null),
 		spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
 		UseItem: () => {},
@@ -212,7 +212,7 @@ test("W18-S6-03: SetupModalFeats draws the Expertise/Power-Attack picker and Sel
 	svc.LoadTable = (name) =>
 		String(name).toLowerCase() === "mdfeats" ? mdfeats : eng.gameData.loadTable(name, true);
 	// GemRB.GetCombatDetails (:411–416) — the base attack bonus caps the picker at 5.
-	// The binding's name is GetCombatDetails (GUIScript.cpp:12089–12179), the one GUIREC also
+	// The binding's name is GetCombatDetails (GUIScript.cpp:12109–12199), the one GUIREC also
 	// reads; the camel `combatDetails` this stub used to shadow was a host-layer spelling that
 	// ActionsWindow:856 carried by accident (r2075's census forbids it there), so stubbing it
 	// left the real binding in place and the picker capped at 0.

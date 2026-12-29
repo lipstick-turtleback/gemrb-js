@@ -1,6 +1,6 @@
 // r2071 pins: FA-23 slice 5 — `getPC`, the store's own shopper law, and the binding it reads.
 //
-// Upstream `GetPC()` exists exactly once, in GUISTORE.py:990–1008: it returns
+// Upstream `GetPC()` exists exactly once, in GUISTORE.py:991–1009: it returns
 // `GemRB.GameGetSelectedPCSingle()` and, when the shopper changes, resets the four row
 // indices, closes the right-hand bag and unselects the marked rows. Everywhere else the
 // GUI scripts call the binding directly (`GUIRECCommon.py:57,123`, `InventoryCommon.py:35`,
@@ -49,7 +49,7 @@ test("GETPC-1: no GUI script reads a facade-level getPC — only the Game or the
 	assert.deepEqual(offenders, []);
 });
 
-test("GETPC-2: GUISTORE's shopper law reads GemRB.GameGetSelectedPCSingle (GUISTORE.py:994)", () => {
+test("GETPC-2: GUISTORE's shopper law reads GemRB.GameGetSelectedPCSingle (GUISTORE.py:995)", () => {
 	const source = stripComments(readFileSync(new URL("GUISTORE.js", ROOT), "utf8"));
 	const body = source.slice(source.indexOf("function storePC("));
 	const head = body.slice(0, body.indexOf("if (!previousPC)"));
@@ -68,6 +68,6 @@ test("GETPC-3: a store window seeds its own shopper, so no stale PC fires a rese
 	assert.match(
 		body,
 		/resetStorePC\(\)/,
-		"openStoreWindow clears PreviousPC before the first read (GUISTORE.py:993–1007)",
+		"openStoreWindow clears PreviousPC before the first read (GUISTORE.py:994–1008)",
 	);
 });

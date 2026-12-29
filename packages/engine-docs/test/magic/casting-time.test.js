@@ -30,7 +30,7 @@ test("actor cast delay uses the active round and the signed dword including IWD:
 });
 
 test("the level argument selects the header, and the header's CastingTime is the base", () => {
-	// casting-time.md §"The base: level → header → CastingTime" — Scriptable.cpp:1352–1360,
+	// casting-time.md §"The base: level → header → CastingTime" — Scriptable.cpp:1355–1363,
 	// Spell.cpp:62–75. Three thresholds (RequiredLevel 1/5/9) with CastingTime 3/5/2, round 90.
 	const spl = new Spell();
 	const hdr = (RequiredLevel, CastingTime) =>

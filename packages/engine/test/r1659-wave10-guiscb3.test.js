@@ -4,7 +4,7 @@
 // opening browser DOM windows and reloading the page, although GUILOAD/GUISAVE are
 // ported and registered. Upstream binds engine mechanics:
 //   LoadGamePress  GUIOPT.py:454–456 — GemRB.SetNextScript("GUILOAD")
-//                  (Interface::SetNextScript, Interface.cpp:4238–4242, consumed by
+//                  (Interface::SetNextScript, Interface.cpp:4236–4240, consumed by
 //                  the QF_CHANGESCRIPT half of HandleFlags, :889–893)
 //   OpenSaveMsgWindow GUIOPT.py:450–453 — SetVar("QuitAfterSave",0) + GUISAVE.OpenSaveWindow
 //   QuitGamePress  GUIOPT.py:466–476 — AskAndExit arm → GemRB.Quit, else
@@ -144,7 +144,7 @@ test("W10-GUISB-4: Quit Game closes the dialog and top window, quits the session
 
 test("W10-GUISB-4: a second quit (AskAndExit armed) leaves GemRB instead", () => {
 	const { win, calls, vars } = quitDialog();
-	vars.set("AskAndExit", 1); // Interface::AskAndExit, Interface.cpp:1988–2007
+	vars.set("AskAndExit", 1); // Interface::AskAndExit, Interface.cpp:1993–2012
 	win.getControl(1).performAction(ControlAction.Click);
 	assert.equal(calls.quit, 1, "GemRB.Quit (GUIOPT.py:468–470) → QF_EXITGAME");
 	assert.equal(calls.quitGame, 0, "the session-level quit is skipped");

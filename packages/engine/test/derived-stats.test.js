@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Derived-stat verification pins (round 937): Actor.CreateDerivedStatsBG
-// (Actor.cpp:10466) backstab multiplier fallback + lay-on-hands + turn undead.
+// (Actor.cpp:10540) backstab multiplier fallback + lay-on-hands + turn undead.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Actor, IE } from "../src/index.js";
@@ -23,7 +23,7 @@ const mk = (over = {}) => {
 	return a;
 };
 
-test("CreateDerivedStatsBG: backstab fallback (level+7)/4 capped 5 (Actor.cpp:10505)", () => {
+test("CreateDerivedStatsBG: backstab fallback (level+7)/4 capped 5 (Actor.cpp:10579)", () => {
 	const a = mk();
 	a.createDerivedStatsBG();
 	// thief level 8, no backstab.2da -> floor((8+7)/4) = 3
@@ -35,8 +35,8 @@ test("CreateDerivedStatsBG: backstab fallback (level+7)/4 capped 5 (Actor.cpp:10
 	assert.equal(b.BaseStats[IE.IE_BACKSTABDAMAGEMULTIPLIER], 5);
 });
 
-test("CreateDerivedStatsBG: swashbuckler backstab x1; non-PC class early-out (Actor.cpp:10498)", () => {
-	// KIT_SWASHBUCKLER = KIT_BASECLASS + 12 = 0x400C (Actor.cpp:607–608); this pin used to
+test("CreateDerivedStatsBG: swashbuckler backstab x1; non-PC class early-out (Actor.cpp:10572)", () => {
+	// KIT_SWASHBUCKLER = KIT_BASECLASS + 12 = 0x400C (Actor.cpp:609–610); this pin used to
 	// inject 0x4009 through an unset service field (r1326)
 	const a = mk({ getThiefLevel: () => 8 });
 	a.BaseStats[IE.IE_KIT] = 0x400c;
@@ -48,7 +48,7 @@ test("CreateDerivedStatsBG: swashbuckler backstab x1; non-PC class early-out (Ac
 	assert.equal(b.BaseStats[IE.IE_LAYONHANDSAMOUNT], 0, "non-PC class early-out");
 });
 
-test("CreateDerivedStatsBG: barbarian backstab immunity (Actor.cpp:10478)", () => {
+test("CreateDerivedStatsBG: barbarian backstab immunity (Actor.cpp:10552)", () => {
 	const a = mk({ getBarbarianLevel: () => 1 });
 	a.createDerivedStatsBG();
 	assert.equal(a.BaseStats[IE.IE_DISABLEBACKSTAB], 1);

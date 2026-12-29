@@ -1,6 +1,6 @@
-// Interface::GetListFrom2DAInternal/GetListFrom2DA (Interface.cpp:4128–4150):
+// Interface::GetListFrom2DAInternal/GetListFrom2DA (Interface.cpp:4126–4148):
 // column-0 unsigned list, missing table → empty list (also cached), and the
-// Interface lists cache keyed by table name (Interface.h:295).
+// Interface lists cache keyed by table name (Interface.h:297).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

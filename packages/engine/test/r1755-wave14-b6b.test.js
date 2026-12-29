@@ -91,7 +91,7 @@ test("r1755 S5-05: a negative pos.y still lands on row 0 (both signs agree)", ()
 // --- S5-08 / S5-09 — GameControl's config value and GetActor's own arguments -------------
 
 test("r1755 S5-08: EdgeScrollOffset falls back to the config default, not 0", () => {
-	// GameControl.cpp:1683 reads core->config.EdgeScrollOffset; InterfaceConfig.h:79 defaults
+	// GameControl.cpp:1711 reads core->config.EdgeScrollOffset; InterfaceConfig.h:79 defaults
 	// it to 5. With 0 the edge mask equals the frame and no scroll vector can ever be set.
 	const bare = new GameControl();
 	assert.equal(bare.edgeScrollOffset, 5, "a hand-built control takes the CoreSettings default");
@@ -117,8 +117,8 @@ test("r1755 S5-08: a real offset makes OnGlobalMouseMove set an edge scroll vect
 });
 
 test("r1755 S5-09: PerformSelectedAction passes GetActor its own two arguments", () => {
-	// Map::GetActor(const Point&, int flags, const Movable* checker = nullptr) (Map.cpp:1922);
-	// GameControl.cpp:2355 passes no checker, so the main selected actor is not filtered out.
+	// Map::GetActor(const Point&, int flags, const Movable* checker = nullptr) (Map.cpp:1904);
+	// GameControl.cpp:2388 passes no checker, so the main selected actor is not filtered out.
 	const calls = [];
 	const area = {
 		getActorAt(...args) {
@@ -134,7 +134,7 @@ test("r1755 S5-09: PerformSelectedAction passes GetActor its own two arguments",
 	assert.equal(typeof calls[0][1], "number");
 });
 
-test("r1755 S5-12: StringSizeWidth's advance is an ieWord, so kerning wraps (Font.cpp:551–555)", () => {
+test("r1755 S5-12: StringSizeWidth's advance is an ieWord, so kerning wraps (Font.cpp:553–557)", () => {
 	// `ieWord chrW = curGlyph.size.w; chrW -= GetKerningOffset(...)` — a 1px glyph with 5px of
 	// left kerning advances 65532, not -4. stringSize already kept the `& 0xffff`; this pin
 	// keeps the single-line width in step with it.

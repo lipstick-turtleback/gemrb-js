@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// HomePath/UserProfilePath (VFS.cpp:498–560) over an injected environment, and the absolute
+// HomePath/UserProfilePath (VFS.cpp:520–586) over an injected environment, and the absolute
 // paths the profile folder needs on the write seam (it lives outside the install root).
 
 import assert from "node:assert/strict";
@@ -9,14 +9,14 @@ import { join } from "node:path";
 import test from "node:test";
 import { homePathFromEnv, NodeFilesystem, userProfilePathFromEnv } from "../src/filesystem.js";
 
-test("HomePath prefers HOME, then HOMEDRIVE+HOMEPATH, else empty (VFS.cpp:498–521)", () => {
+test("HomePath prefers HOME, then HOMEDRIVE+HOMEPATH, else empty (VFS.cpp:520–547)", () => {
 	assert.equal(homePathFromEnv({ HOME: "/home/alb" }), "/home/alb");
 	assert.equal(homePathFromEnv({ HOMEDRIVE: "C:", HOMEPATH: "\\Users\\alb" }), "C:\\Users\\alb");
 	assert.equal(homePathFromEnv({}), "", "no home at all");
 	assert.equal(homePathFromEnv({ HOMEDRIVE: "C:" }), "", "a drive alone is not a home");
 });
 
-test("UserProfilePath follows the platform arms (VFS.cpp:523–560)", () => {
+test("UserProfilePath follows the platform arms (VFS.cpp:549–586)", () => {
 	assert.equal(
 		userProfilePathFromEnv({ HOME: "/Users/alb" }, () => false, "darwin"),
 		join("/Users/alb", "Documents"),

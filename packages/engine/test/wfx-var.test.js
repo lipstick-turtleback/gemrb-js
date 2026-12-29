@@ -1,4 +1,4 @@
-// VAR codec: synthetic records pinned to Interface.cpp:1855–1885 (LoadInitialValues
+// VAR codec: synthetic records pinned to Interface.cpp:1860–1890 (LoadInitialValues
 // reads 40-byte text + dword records from var.var, PST only).
 // r1629 (w7 V6): the WFX half of this file was removed together with parseWfx —
 // the oracle has no WFX reader (ResourceManager.cpp:59 only maps the extension).

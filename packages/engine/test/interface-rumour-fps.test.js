@@ -1,4 +1,4 @@
-// Interface::GetAnimationFPS (Interface.cpp:4244–4257) and GetRumour
+// Interface::GetAnimationFPS (Interface.cpp:4242–4255) and GetRumour
 // (:3551–3570): animfps row lookup with the default fallback; dialog refusal
 // logs and returns -1; rerandomize runs before the random state pick.
 // SPDX-License-Identifier: GPL-2.0-or-later

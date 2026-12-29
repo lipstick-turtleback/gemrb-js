@@ -1,4 +1,4 @@
-// CharAnimations' animation loading half (CharAnimations.cpp:900–1150), SetupColors
+// CharAnimations' animation loading half (CharAnimations.cpp:998–1253), SetupColors
 // (:496–583), DropAnims (:645–648) and Selectable::DrawCircle (Selectable.cpp:32–59).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -60,7 +60,7 @@ function anims(animType, services = {}) {
 	return ca;
 }
 
-test("GetAnimation loads each part from its BAM cycle and caches it (CharAnimations.cpp:914–981)", () => {
+test("GetAnimation loads each part from its BAM cycle and caches it (CharAnimations.cpp:1015–1082)", () => {
 	const requests = [];
 	const ca = anims(AnimCode.ONE_FILE, { getFactoryResource: factory(requests) });
 	const parts = ca.getAnimation(Stance.AWAKE, 3);
@@ -70,7 +70,7 @@ test("GetAnimation loads each part from its BAM cycle and caches it (CharAnimati
 	assert.equal(
 		parts[0].cycle,
 		1 * 16 + 3,
-		"one_file[AWAKE] (1) * 16 + orientation (CharAnimations.cpp:1281)",
+		"one_file[AWAKE] (1) * 16 + orientation (CharAnimations.cpp:1384)",
 	);
 	assert.equal(parts[0].gameAnimation, true, "affected by game flags");
 	assert.equal(ca.getAnimation(Stance.AWAKE, 3), parts, "the second call is cached");

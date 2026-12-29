@@ -1,7 +1,7 @@
 // r1427 — rule-12: AttackCore's upstream assert(attacker)/assert(target)
-// (GSUtils.cpp:1519–1520) was a silent return in the port; it now logs a WARNING
+// (GSUtils.cpp:1549–1550) was a silent return in the port; it now logs a WARNING
 // naming which operand is missing. The rest of AttackCore was re-verified
-// against GSUtils.cpp:1517–1605 (immobile/puppet/self/invisible-dead/unusable
+// against GSUtils.cpp:1547–1635 (immobile/puppet/self/invisible-dead/unusable
 // guards, weapon range +10 for doors/containers, war-cry gate, MoveNearerTo
 // approach, bash-lock branch, FaceTarget + LastTarget(Persistent) + PerformAttack)
 // — faithful.

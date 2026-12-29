@@ -152,7 +152,7 @@ test("loadAreaSearchmap logs a missing lightmap instead of silently blackening a
 	);
 });
 
-test("loadAreaSearchmap converts a truecolor lightmap like LoadImageAs8bit (SOAK-22, AREImporter.cpp:202)", () => {
+test("loadAreaSearchmap converts a truecolor lightmap like LoadImageAs8bit (SOAK-22, AREImporter.cpp:193)", () => {
 	const sr = synthBmp({ width: 2, height: 1, indices: [1, 1] });
 	const lm = synthRgbBmp(2, 1);
 	const resources = { AR0609SR: sr.bytes, AR0609LM: lm.bytes };
@@ -171,7 +171,7 @@ test("loadAreaSearchmap converts a truecolor lightmap like LoadImageAs8bit (SOAK
 
 // ── w9-WORLD-1 / w9-WORLD-3: MakeTileProps from the WED extent ─────────────
 
-test("r1633 w9-WORLD-3: the grid comes from the WED extent, not the SR bitmap (AREImporter.cpp:222–227)", () => {
+test("r1633 w9-WORLD-3: the grid comes from the WED extent, not the SR bitmap (AREImporter.cpp:213–218)", () => {
 	// 2×2 WED cells ⇒ 2*64/16 = 8 cols, ceil(2*64/12) = 11 rows; the SR image only
 	// covers 2×1 cells, so everything else keeps the channel defaults.
 	const sr = synthBmp({ width: 2, height: 1, indices: [9, 8] });
@@ -298,7 +298,7 @@ test("AR0601SR (real disc) decodes to a 160×160 terrain grid", { skip }, async 
 	assert.ok(passable > 1000, `expected walkable ground, got ${passable} cells`);
 });
 
-// PathFinderCosts (AREImporter.cpp:60–111) — the SR palette index → PathMapFlags table
+// PathFinderCosts (AREImporter.cpp:60–102) — the SR palette index → PathMapFlags table
 // comes from terrain.2da; the built-in array is only the fallback when it is missing.
 test("readPathFinderCosts: '*' keeps the built-in flag, numbers override it (:100–102)", () => {
 	const rows = [
@@ -326,7 +326,7 @@ test("readPathFinderCosts: '*' keeps the built-in flag, numbers override it (:10
 		1,
 	]);
 	assert.equal(costs.normalCost, DEFAULT_PATH_COSTS.normalCost, "'*' keeps 10");
-	assert.equal(costs.additionalCost, 7, "a number replaces 4");
+	assert.equal(costs.additionalCost, 4, "row 1 does not change movement costs");
 });
 
 test("readPathFinderCosts: a missing table answers the C++ initialiser (:61–80)", () => {

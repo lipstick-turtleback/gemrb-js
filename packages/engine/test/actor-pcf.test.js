@@ -65,7 +65,7 @@ test("IWD2 level callbacks select a matching kit CLAB for that base class", () =
 	assert.deepEqual(spellbookTypes, [1, 1]);
 });
 
-test("GetAbilityBonus AD&D modifier (Actor.cpp:10382–10390)", () => {
+test("GetAbilityBonus AD&D modifier (Actor.cpp:10456–10464)", () => {
 	const a = mkActor();
 	assert.equal(a.getAbilityBonus(IE.IE_STR, 18), 4);
 	assert.equal(a.getAbilityBonus(IE.IE_STR, 10), 0);
@@ -74,7 +74,7 @@ test("GetAbilityBonus AD&D modifier (Actor.cpp:10382–10390)", () => {
 	assert.equal(a.getAbilityBonus(IE.IE_STR), 3, "default uses current stat");
 });
 
-test("ResetStats captures prev + Modified=BaseStats (Actor.cpp:2669–2700)", () => {
+test("ResetStats captures prev + Modified=BaseStats (Actor.cpp:2672–2703)", () => {
 	const a = mkActor();
 	a.BaseStats[IE.IE_STR] = 10;
 	a.Modified[IE.IE_STR] = 15;
@@ -88,15 +88,15 @@ test("ResetStats captures prev + Modified=BaseStats (Actor.cpp:2669–2700)", ()
 	assert.ok(a.PrevStats, "PrevStats set");
 });
 
-test("pcf_hitpoint clamps to max/min, Die at <=0 (Actor.cpp:1145–1175)", () => {
+test("pcf_hitpoint clamps to max/min, Die at <=0 (Actor.cpp:1147–1177)", () => {
 	let died = false;
 	const a = mkActor({
 		die: () => {
 			died = true;
 		},
 	});
-	// Actor.h:326 inits checkHP=2 (delayed-HP hack); it drops to 0 on the next
-	// tick (Actor.cpp:2827), so the clamp law below runs post-transition.
+	// Actor.h:325 inits checkHP=2 (delayed-HP hack); it drops to 0 on the next
+	// tick (Actor.cpp:2830), so the clamp law below runs post-transition.
 	a.Timers.checkHP = 0;
 	a.setStat(IE.IE_MAXHITPOINTS, 20);
 	a.setStat(IE.IE_MINHITPOINTS, 0);
@@ -109,13 +109,13 @@ test("pcf_hitpoint clamps to max/min, Die at <=0 (Actor.cpp:1145–1175)", () =>
 	assert.ok(died, "HP 0 → Die");
 	// maxhp 0 → no clamp (ERWAN.CRE quirk)
 	const b = mkActor();
-	b.Timers.checkHP = 0; // post delayed-HP transition (Actor.h:326 → 2827)
+	b.Timers.checkHP = 0; // post delayed-HP transition (Actor.h:325 → 2827)
 	b.setStat(IE.IE_MAXHITPOINTS, 0);
 	pcf_hitpoint(b, 0, 50);
 	assert.equal(b.Modified[IE.IE_HITPOINTS], 50);
 	// minhp clamp
 	const c = mkActor();
-	c.Timers.checkHP = 0; // post delayed-HP transition (Actor.h:326 → 2827)
+	c.Timers.checkHP = 0; // post delayed-HP transition (Actor.h:325 → 2827)
 	c.setStat(IE.IE_MAXHITPOINTS, 20);
 	c.setStat(IE.IE_MINHITPOINTS, 5);
 	pcf_hitpoint(c, 10, 2);
@@ -128,10 +128,10 @@ test("pcf_hitpoint clamps to max/min, Die at <=0 (Actor.cpp:1145–1175)", () =>
 	assert.equal(d.Modified[IE.IE_HITPOINTS], 0, "checkHP 2 → no change");
 });
 
-test("pcf_maxhitpoint arms the delayed-HP timer (Actor.cpp:1177–1184)", () => {
+test("pcf_maxhitpoint arms the delayed-HP timer (Actor.cpp:1179–1186)", () => {
 	const a = mkActor({ getGameTime: () => 500 });
-	// Upstream ctor checkHP=2 (Actor.h:326) makes this PCF a no-op until the
-	// tick transition clears it (Actor.cpp:2827); test the arming law post-transition.
+	// Upstream ctor checkHP=2 (Actor.h:325) makes this PCF a no-op until the
+	// tick transition clears it (Actor.cpp:2830); test the arming law post-transition.
 	a.Timers.checkHP = 0;
 	pcf_maxhitpoint(a, 0, 20);
 	assert.equal(a.Timers.checkHP, 1);
@@ -141,7 +141,7 @@ test("pcf_maxhitpoint arms the delayed-HP timer (Actor.cpp:1177–1184)", () => 
 	assert.equal(a.Timers.checkHPTime, 500, "already armed → unchanged");
 });
 
-test("pcf_stat floor 1 / death-on-zero (Actor.cpp:1196–1207)", () => {
+test("pcf_stat floor 1 / death-on-zero (Actor.cpp:1198–1209)", () => {
 	const a = mkActor();
 	a.Modified[IE.IE_STR] = 0;
 	pcf_stat(a, 0, IE.IE_STR);
@@ -162,7 +162,7 @@ test("pcf_stat floor 1 / death-on-zero (Actor.cpp:1196–1207)", () => {
 	assert.equal(c.Modified[IE.IE_STR], 10);
 });
 
-test("applyHasteApr improved/normal/weak (Actor.cpp:2837–2855)", () => {
+test("applyHasteApr improved/normal/weak (Actor.cpp:2842–2860)", () => {
 	const a = mkActor();
 	a.setStat(IE.IE_STATE_ID, 0x8000); // STATE_HASTED
 	a.setStat(IE.IE_NUMBEROFATTACKS, 3);
@@ -190,7 +190,7 @@ test("applyHasteApr improved/normal/weak (Actor.cpp:2837–2855)", () => {
 	assert.equal(d.getStat(IE.IE_NUMBEROFATTACKS), 3);
 });
 
-test("dispatchPCFs first vs changed (Actor.cpp:2857–2864)", () => {
+test("dispatchPCFs first vs changed (Actor.cpp:2862–2869)", () => {
 	const a = mkActor();
 	const seen = [];
 	a.registerPCF(IE.IE_STR, (_a, o, n) => seen.push(["str", o, n]));

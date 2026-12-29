@@ -1,5 +1,5 @@
 // r1853 — the GSUtils tail that no test named (Phase 4 §7.2 item 2):
-//   PlaySequenceCore (GSUtils.cpp:294–349), AmbientActivateCore (:2130–2152),
+//   PlaySequenceCore (GSUtils.cpp:292–351), AmbientActivateCore (:2130–2152),
 //   InterruptSpellcasting (:2191–2233) and the MoveNearerTo point overload (:1648–1682).
 // The other four untested exports (findOffScreenPoint, scriptTravelPending,
 // moveActorWithTravelEffect, beginDialog) are pinned in r1854.
@@ -89,7 +89,7 @@ function seqRuntime(actor, { oneByteAnimid = false, log } = {}) {
 	};
 }
 
-test("PlaySequenceCore swaps AWAKE/EMERGE in iwd2 and waits one cycle (GSUtils.cpp:294–349)", () => {
+test("PlaySequenceCore swaps AWAKE/EMERGE in iwd2 and waits one cycle (GSUtils.cpp:292–351)", () => {
 	const frames = { getFrameCount: () => 8, fps: 10 };
 	const { actor, calls } = seqActor(frames);
 	playSequenceCore(
@@ -120,7 +120,7 @@ test("PlaySequenceCore swaps AWAKE/EMERGE in iwd2 and waits one cycle (GSUtils.c
 	assert.deepEqual(third.calls.stances, [IE_ANI.READY], "every other stance passes through");
 });
 
-test("PlaySequenceCore keeps PST non-blocking and logs a missing stance animation (GSUtils.cpp:338–349)", () => {
+test("PlaySequenceCore keeps PST non-blocking and logs a missing stance animation (GSUtils.cpp:336–351)", () => {
 	const { actor, calls } = seqActor(null);
 	const logs = [];
 	playSequenceCore(
@@ -171,7 +171,7 @@ test("PlaySequenceCore falls back to an area animation when the object resolves 
 	});
 });
 
-test("AmbientActivateCore flips the area-animation flags or falls back to the ambient manager (GSUtils.cpp:2130–2152)", () => {
+test("AmbientActivateCore flips the area-animation flags or falls back to the ambient manager (GSUtils.cpp:2162–2184)", () => {
 	const frames = [{ flags: 0 }, { flags: AnimationFlags.Once }];
 	const anim = { flags: 0, animation: frames };
 	const sender = { getCurrentArea: () => ({ getAnimation: () => anim }) };
@@ -201,7 +201,7 @@ test("AmbientActivateCore flips the area-animation flags or falls back to the am
 	// No matching animation: the iwd2 sound_portal path goes to the ambient manager.
 	const calls = [];
 	const empty = { getCurrentArea: () => ({ getAnimation: () => null }) };
-	// core->GetAmbientManager() (GSUtils.cpp:2138) is the Interface store; the runtime member
+	// core->GetAmbientManager() (GSUtils.cpp:2170) is the Interface store; the runtime member
 	// this test used to set was one nothing in the engine sets (CHU-96).
 	const runtime = {};
 	setAmbientManager({
@@ -236,7 +236,7 @@ function caster(over) {
 	};
 }
 
-test("InterruptSpellcasting reports the disruption and never touches a valid target (GSUtils.cpp:2191–2209)", () => {
+test("InterruptSpellcasting reports the disruption and never touches a valid target (GSUtils.cpp:2220–2238)", () => {
 	const messages = [];
 	const runtime = {
 		displaymsg: {
@@ -257,7 +257,7 @@ test("InterruptSpellcasting reports the disruption and never touches a valid tar
 	assert.equal(interruptSpellcasting(caster({ InterruptCasting: false }), runtime), false);
 });
 
-test("InterruptSpellcasting aborts only a dead, unfrozen-or-petrified target whose spell targets the dead (GSUtils.cpp:2211–2233)", () => {
+test("InterruptSpellcasting aborts only a dead, unfrozen-or-petrified target whose spell targets the dead (GSUtils.cpp:2240–2262)", () => {
 	const freed = [];
 	const make = ({ state, target = 3, ext = true, spl = true, inParty = false }) => {
 		const actor = caster({ objects: { LastSpellTarget: 77 }, InParty: inParty });
@@ -298,7 +298,7 @@ test("InterruptSpellcasting aborts only a dead, unfrozen-or-petrified target who
 	freed.length = 0;
 	const wasted = make({ state: IE.STATE_DEAD, target: 1, inParty: true });
 	assert.equal(interruptSpellcasting(wasted.actor, wasted.runtime), true);
-	assert.deepEqual(freed, ["SPWI110", "autopause"], "the cache ref is released (GSUtils.cpp:2226)");
+	assert.deepEqual(freed, ["SPWI110", "autopause"], "the cache ref is released (GSUtils.cpp:2255)");
 	assert.deepEqual(wasted.actor.stances, [IE_ANI.READY]);
 	// A spell that legitimately targets the dead (TARGET_DEAD = 3) is released and left
 	// alone: still false, no autopause, no stance change.
@@ -309,7 +309,7 @@ test("InterruptSpellcasting aborts only a dead, unfrozen-or-petrified target who
 	assert.deepEqual(intended.actor.stances, []);
 });
 
-test("MoveNearerTo point overload: not an actor, unreachable with NoRelease, or release (GSUtils.cpp:1648–1682)", () => {
+test("MoveNearerTo point overload: not an actor, unreachable with NoRelease, or release (GSUtils.cpp:1682–1716)", () => {
 	const logs = [];
 	const notActor = {
 		Type: ScriptableType.ST_AREA,

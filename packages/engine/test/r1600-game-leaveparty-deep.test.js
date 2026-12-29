@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r1600 — Game::LeaveParty deep branches (Game.cpp:335–388). batch60 pinned the
+// r1600 — Game::LeaveParty deep branches (Game.cpp:338–391). batch60 pinned the
 // remove/renumber/EA_NEUTRAL/return-index law; this pins the rest, audited 1:1 this
 // round: EF_PORTRAIT + CreateStats + IE_EXPLORE=0 prologue, reselect when the party
 // selection empties, SelectPCSingle fallback, HAS_DPLAYER script resets + MULTIJ
@@ -46,7 +46,7 @@ const mkGame = ({ features = [], moveItemCore } = {}) => {
 	return g;
 };
 
-test("r1600 LeaveParty prologue + reselect laws (Game.cpp:337–356)", () => {
+test("r1600 LeaveParty prologue + reselect laws (Game.cpp:340–359)", () => {
 	const g = mkGame();
 	const a = mkActor(1);
 	const b = mkActor(2);
@@ -64,7 +64,7 @@ test("r1600 LeaveParty prologue + reselect laws (Game.cpp:337–356)", () => {
 	g.getSelectedPCSingle = () => null;
 	g.selectPCSingle = (n) => selectedCalls.push(["pc", n]);
 	g.leaveParty(b);
-	assert.deepEqual(g._events, [["flag", EventFlags.PORTRAIT]], "EF_PORTRAIT (Interface.h:156 = 4)");
+	assert.deepEqual(g._events, [["flag", EventFlags.PORTRAIT]], "EF_PORTRAIT (Interface.h:158 = 4)");
 	assert.equal(created, 1, "CreateStats");
 	assert.equal(b.getBase(IE.IE_EXPLORE), 0);
 	assert.deepEqual(
@@ -77,7 +77,7 @@ test("r1600 LeaveParty prologue + reselect laws (Game.cpp:337–356)", () => {
 	);
 });
 
-test("r1600 LeaveParty HAS_DPLAYER: script resets + MULTIJ for exportable (Game.cpp:372–378)", () => {
+test("r1600 LeaveParty HAS_DPLAYER: script resets + MULTIJ for exportable (Game.cpp:375–381)", () => {
 	const g = mkGame({ features: [GFFlags.HAS_DPLAYER] });
 	const a = mkActor(1);
 	const b = mkActor(2);
@@ -99,7 +99,7 @@ test("r1600 LeaveParty HAS_DPLAYER: script resets + MULTIJ for exportable (Game.
 	assert.deepEqual(dialogs, ["MULTIJ"], "exportable actor gets the MULTIJ dialog");
 });
 
-test("r1600 LeaveParty SELLABLE_CRITS_NO_CONV: all critical items move to PCs[0] (Game.cpp:380–386)", () => {
+test("r1600 LeaveParty SELLABLE_CRITS_NO_CONV: all critical items move to PCs[0] (Game.cpp:383–389)", () => {
 	const moved = [];
 	const g = mkGame({
 		features: [GFFlags.SELLABLE_CRITS_NO_CONV],
@@ -140,7 +140,7 @@ test("r1600 LeaveParty SELLABLE_CRITS_NO_CONV: all critical items move to PCs[0]
 	assert.equal(moved.length, 2, "no critical return without SELLABLE_CRITS_NO_CONV");
 });
 
-test("r1600 LeaveParty fires trigger_leaves with the leaver's global ID and returns NPC index (Game.cpp:387–388)", () => {
+test("r1600 LeaveParty fires trigger_leaves with the leaver's global ID and returns NPC index (Game.cpp:390–391)", () => {
 	const g = mkGame();
 	const a = mkActor(1);
 	const b = mkActor(2);

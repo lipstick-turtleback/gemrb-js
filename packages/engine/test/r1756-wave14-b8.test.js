@@ -25,7 +25,7 @@ const fx = (o) => Object.assign(new Effect(), o);
 
 test("r1756 S1-09: a feat whose mapped stat is 0 still passes the boolean gates", () => {
 	// GetFeat returns the feat's mapped stat value (or 1, or 0/-1); HasFeat is the bitfield
-	// (Actor.cpp:10423–10452). In boolean position only HasFeat is right: a feat mapped to a
+	// (Actor.cpp:10497–10526). In boolean position only HasFeat is right: a feat mapped to a
 	// stat that happens to be 0 must still count. StrongBack is the limb we can observe
 	// through GetMaxEncumbrance (:10377, half again).
 	const a = new Actor({ getStrengthBonus: () => 100 });
@@ -58,7 +58,7 @@ function pstQueue() {
 	return new EffectQueue({ resolveEffect: (ref) => registry.resolveEffect(ref) });
 }
 
-test("r1756 S1-08: the PST armour pool soaks, then dies on overflow (Actor.cpp:7742–7751)", () => {
+test("r1756 S1-08: the PST armour pool soaks, then dies on overflow (Actor.cpp:7782–7791)", () => {
 	const queue = pstQueue();
 	const armour = fx({
 		Opcode: 42,

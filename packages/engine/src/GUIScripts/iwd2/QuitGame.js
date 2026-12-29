@@ -6,7 +6,7 @@
 // ending sequence (GUIWORLD.py:119–142). bg2's QuitGame is a *different* script with the
 // same name — it quits and then picks DemoEnd or Start by the `QuitGame3` var — which is
 // why the port keeps them in per-game tables and resolves them by GameType, exactly as
-// GemRB's `sys.path` ordering does (GUIScript.cpp:13232–13245, see boot.js
+// GemRB's `sys.path` ordering does (GUIScript.cpp:13253–13266, see boot.js
 // `GUI_SCRIPT_GAME_DIR`).
 
 import { DeathWindowEnd } from "../GUIWORLD.js";

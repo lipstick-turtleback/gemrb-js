@@ -2,8 +2,8 @@
 //  - V2: WindowManager.orderRelativeTo reads frontWin AFTER the reorder, so the
 //    FocusLost/FocusGained block is live (WindowManager.cpp:206–240).
 //  - V4: Actor.rest(hours<8) now carries the oracle's RestoreSpellLevel loop
-//    verbatim (Actor.cpp:9319–9333). NOTE: with type=-1 the default typemask is
-//    ~0, and FindUnchargedSpell treats SET bits as exclusions (Spellbook.cpp:813),
+//    verbatim (Actor.cpp:9393–9407). NOTE: with type=-1 the default typemask is
+//    ~0, and FindUnchargedSpell treats SET bits as exclusions (Spellbook.cpp:812),
 //    so the loop is a verbatim upstream no-op for spells — pinned as such.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -48,7 +48,7 @@ test("r1628 V2: orderRelativeTo fires FocusLost/FocusGained when the front chang
 
 // --- V4 ------------------------------------------------------------------------
 
-test("r1628 V4: restoreSpellLevel/findUnchargedSpell typemask laws (Actor.cpp:9290–9312, Spellbook.cpp:813–837)", () => {
+test("r1628 V4: restoreSpellLevel/findUnchargedSpell typemask laws (Actor.cpp:9364–9386, Spellbook.cpp:812–836)", () => {
 	const a = new Actor({});
 	const book = a.spellbook;
 	book.addKnownSpell(new CREKnownSpell("SPWI101", 0, 1), 0);
@@ -68,7 +68,7 @@ test("r1628 V4: restoreSpellLevel/findUnchargedSpell typemask laws (Actor.cpp:92
 	assert.equal(book.getMemorizedSpell(1, 0, 1).Flags, 0, "only one level restored per call");
 });
 
-test("DEF-2: recharge checks the exact level once and rejects the signed overflow case (Actor.cpp:9290–9312)", () => {
+test("DEF-2: recharge checks the exact level once and rejects the signed overflow case (Actor.cpp:9364–9386)", () => {
 	const actor = new Actor();
 	const searches = [];
 	actor.spellbook.findUnchargedSpell = (type, level) => {
@@ -81,7 +81,7 @@ test("DEF-2: recharge checks the exact level once and rejects the signed overflo
 	assert.deepEqual(searches, [[~2, 3]]);
 });
 
-test("r1628 V4: partial rest carries the oracle loop verbatim — no spell recharge with type=-1 (Actor.cpp:9319–9333)", () => {
+test("r1628 V4: partial rest carries the oracle loop verbatim — no spell recharge with type=-1 (Actor.cpp:9393–9407)", () => {
 	const a = new Actor({});
 	const book = a.spellbook;
 	book.addKnownSpell(new CREKnownSpell("SPWI101", 0, 1), 0);
@@ -93,7 +93,7 @@ test("r1628 V4: partial rest carries the oracle loop verbatim — no spell recha
 	const orig = a.restoreSpellLevel.bind(a);
 	a.restoreSpellLevel = (level, type) => {
 		calls++;
-		assert.equal(type, -1, "loop always passes -1 (Actor.cpp:9327)");
+		assert.equal(type, -1, "loop always passes -1 (Actor.cpp:9401)");
 		return orig(level, type);
 	};
 	a.rest(1, game); // remaining = 10
@@ -102,7 +102,7 @@ test("r1628 V4: partial rest carries the oracle loop verbatim — no spell recha
 	// verbatim upstream: typemask ~0 excludes every book → no spell recharged
 	assert.equal(book.getMemorizedSpell(1, 0, 0).Flags, 0);
 	assert.equal(book.getMemorizedSpell(1, 0, 1).Flags, 0);
-	// full rest clears fatigue and charges everything (Actor.cpp:9336–9346)
+	// full rest clears fatigue and charges everything (Actor.cpp:9410–9420)
 	a.setBase(IE.IE_FATIGUE, 5);
 	a.rest(8, game);
 	assert.equal(a.getBase(IE.IE_FATIGUE), 0);

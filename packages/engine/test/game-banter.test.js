@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Game ambient-banter pins (round 936 verification): CheckBored / CheckAreaComment /
-// CheckPartyBanter reviewed against Game.cpp:2465–2576. Deterministic via the
+// CheckPartyBanter reviewed against Game.cpp:2549–2660. Deterministic via the
 // services.rand seam (the port's existing convention, Game.cpp dream check).
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -16,7 +16,7 @@ const mkPC = (over = {}) => ({
 	...over,
 });
 
-test("CheckBored: timer threshold fires Verbal::Bored then resets (Game.cpp:2465–2493)", () => {
+test("CheckBored: timer threshold fires Verbal::Bored then resets (Game.cpp:2549–2577)", () => {
 	const game = new Game({
 		rand: always1,
 		getDictionary: (k, d) => (k === "Bored Timeout" ? 4 : d),
@@ -48,7 +48,7 @@ test("CheckBored: disabled timeout / cutscene are no-ops; unorderable PC defers 
 	assert.equal(g.nextBored, 2 - g.time.round_size, "defer by round_size");
 });
 
-test("CheckAreaComment: area-type row picks the verbal constant, night +1 (Game.cpp:2546–2576)", () => {
+test("CheckAreaComment: area-type row picks the verbal constant, night +1 (Game.cpp:2630–2660)", () => {
 	const map = { AreaType: 1 };
 	const table = (night) => ({
 		getRowCount: () => 1,
@@ -109,7 +109,7 @@ test("CheckAreaComment: combat / non-600 tick / failed roll suppress the comment
 	assert.deepEqual(c, [], "roll > 16 suppresses");
 });
 
-test("CheckPartyBanter: gates then originator.GetPartyComment on a nearby NPC (Game.cpp:2496–2543)", () => {
+test("CheckPartyBanter: gates then originator.GetPartyComment on a nearby NPC (Game.cpp:2580–2627)", () => {
 	const banttimg = {
 		queryFieldSigned: (row) =>
 			({ FREQUENCY: 1, PROBABILITY: 100, SPECIALPROBABILITY: 100 })[row] ?? 0,

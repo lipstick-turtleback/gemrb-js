@@ -2,7 +2,7 @@
 // r2322 — config.Width/Height must name the display. Upstream builds the display from
 // them (Interface.cpp:458–466), so GemRB.GetSystemVariable(SV_WIDTH/SV_HEIGHT) is always
 // the real screen. The web host built a 1024×768 display without saying so in its config,
-// so SV_WIDTH/SV_HEIGHT answered 640×480. GUIOPTExtra.py:81 then shrank the full-screen
+// so SV_WIDTH/SV_HEIGHT answered 640×480. GUIOPTExtra.py:95 then shrank the full-screen
 // "Hidden options" window from its authored 864×710 to 640×480, and
 // ScrollView::ContentView::SizeChanged (ScrollView.cpp:15–27) scrolled the content by
 // the negative delta. The title, help text and Done/Cancel ended up off screen. Boot now

@@ -1,6 +1,6 @@
-// r1562 — verify RequiresUMD (Actor.cpp:9405–9439) and TryUsingMagicDevice (:9441–9486)
+// r1562 — verify RequiresUMD (Actor.cpp:9479–9513) and TryUsingMagicDevice (:9441–9486)
 // in Actor.js against upstream, and pin the r1562 fix: the UMD failure damage was passed
-// as DAMAGE.MAGIC (undefined — no such key) instead of DAMAGE_MAGIC (0x40, Actor.cpp:9482).
+// as DAMAGE.MAGIC (undefined — no such key) instead of DAMAGE_MAGIC (0x40, Actor.cpp:9556).
 // RequiresUMD: !third → false; non wand/scroll → false; no thief/bard level → false;
 // then every class with levels must have its classesiwd2 bit inside the item's
 // UsabilityBitmask (classBit & ~itemvalue → false). TryUsingMagicDevice: no UMD → true;
@@ -142,13 +142,13 @@ test("r1562: TryUsingMagicDevice — fx.Power overrides Parameter1; failure roll
 	assert.equal(
 		damages[0][1],
 		DAMAGE.DAMAGE_MAGIC,
-		"r1562 fix: DAMAGE_MAGIC (0x40), was DAMAGE.MAGIC === undefined (Actor.cpp:9482)",
+		"r1562 fix: DAMAGE_MAGIC (0x40), was DAMAGE.MAGIC === undefined (Actor.cpp:9556)",
 	);
 	assert.equal(damages[0][1], 0x40);
 	assert.equal(damages[0][2], null);
 });
 
-test("AUI-2: a device's effect level is a signed int before the skill check (Actor.cpp:9453–9468)", () => {
+test("AUI-2: a device's effect level is a signed int before the skill check (Actor.cpp:9527–9542)", () => {
 	const { a, rolls, damages } = mkActor();
 	a.requiresUMD = () => true;
 	const effect = { Parameter1: 0xffffffff, Power: 0 };

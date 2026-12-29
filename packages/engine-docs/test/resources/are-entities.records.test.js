@@ -180,11 +180,11 @@ test("stock BG2:EE AR0700: 10 doors, one locked LINKED door, and every linkedInf
 	);
 	assert.ok(
 		e.doors.every((d) => d.flags & 512),
-		"AT_OUTDOOR forces DOOR_TRANSPARENT on every door (AREImporter.cpp:845)",
+		"AT_OUTDOOR forces DOOR_TRANSPARENT on every door (AREImporter.cpp:836)",
 	);
 	assert.ok(
 		e.doors.every((d) => d.toOpen[0].x === d.toOpen[1].x && d.toOpen[0].y === d.toOpen[1].y),
-		"toOpen is openBBox written twice (AREImporter.cpp:874–890)",
+		"toOpen is openBBox written twice (AREImporter.cpp:865–881)",
 	);
 	const infoNames = new Set(e.infoPoints.map((i) => i.name.toUpperCase()));
 	assert.ok(
@@ -218,9 +218,9 @@ test("the shipped ar0100.are: one Swirldoor with the documented region, sounds a
 		},
 		"door 32/56/156/... fields of the shipped fixture",
 	);
-	assert.equal(d.openFailureText, 0xffffffff, "openStrRef 0 → 0xffffffff (AREImporter.cpp:986)");
+	assert.equal(d.openFailureText, 0xffffffff, "openStrRef 0 → 0xffffffff (AREImporter.cpp:977)");
 	assert.equal(d.openSound, "SPELL_02");
-	// AREImporter.cpp:935–948 — both lists are SearchmapPoint indices into the vertex pool,
+	// AREImporter.cpp:926–939 — both lists are SearchmapPoint indices into the vertex pool,
 	// one pair per cell. The fixture's door is closed, so openImpeded is empty and the 23
 	// cells are the authored 10×10 region at (350,150) in searchmap space.
 	assert.deepEqual(
@@ -276,7 +276,7 @@ test("the BG2 demo's AR0700: 8 doors, one LOCKED|LINKED target at lock 60", {
 	);
 	assert.ok(
 		e.doors.every((d) => d.toOpen[0].x === d.toOpen[1].x && d.toOpen[0].y === d.toOpen[1].y),
-		"toOpen is openBBox written twice (AREImporter.cpp:874–890)",
+		"toOpen is openBBox written twice (AREImporter.cpp:865–881)",
 	);
 	const infoNames = new Set(e.infoPoints.map((i) => i.name.toUpperCase()));
 	assert.ok(

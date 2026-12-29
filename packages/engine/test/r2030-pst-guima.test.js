@@ -157,7 +157,7 @@ test("InitMapWindow builds the map around the note editor and reparents the labe
 	// :30 — the Add-Note button is the SET_NOTE switch.
 	assert.equal(win.getControl(1).dictVariable(), "ShowMapNotes");
 	assert.equal(win.getControl(1).value, MapNoteState.SET_NOTE);
-	// :48–52 — the area's MAPNAME row is a strref, which SetText resolves (GUIScript.cpp:1342).
+	// :48–52 — the area's MAPNAME row is a strref, which SetText resolves (GUIScript.cpp:1340).
 	assert.equal(win.getControl(0x10000005).text, "s22125");
 	// :59–60 — the label and the editor live under the map now.
 	assert.equal(win.getControl(0x10000005).superView, map);

@@ -6,7 +6,7 @@
 //
 // Both laws are measured on the retail BG2:EE data: a live session is built, saved,
 // then made to load a *broken* slot. Upstream would keep the running game
-// (`Interface.cpp:2607–2620`: the new Game is published at the end and `cleanup:`
+// (`Interface.cpp:2612–2625`: the new Game is published at the end and `cleanup:`
 // leaves the old one alive), so the assertion is that the party is still there.
 
 import assert from "node:assert/strict";
@@ -155,7 +155,7 @@ test("PR57-2: a GAM with no PC records loads its NPC roster instead of refusing"
 	assert.equal(eng.saveGame("NoPcs"), 0);
 
 	// Rewrite the slot's GAM with zero PC records: `GAMImporter.cpp:174–189` imports
-	// nothing and `ConsolidateParty`'s loop is a no-op at size 0 (`Game.cpp:305`).
+	// nothing and `ConsolidateParty`'s loop is a no-op at size 0 (`Game.cpp:308`).
 	const { parseGam, serializeGam } = await import("../src/plugins/GAMImporter/GAMImporter.js");
 	const path = gamPath(root, "NoPcs");
 	const gam = parseGam({ name: "NoPcs.gam", bytes: readFileSync(path) }, { enhancedEdition: true });

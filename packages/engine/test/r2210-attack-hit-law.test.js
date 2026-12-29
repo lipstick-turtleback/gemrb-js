@@ -2,7 +2,7 @@
 //
 // The ledger row said "no test pins the hit comparison": `r1340-combat-ee.test.js` and
 // `boot-combat.test.js` both assert only "the target lost HP", so flipping `>` to `>=` in
-// Actor.cpp:7573's `success = (roll + rollMod) > (ReverseToHit ? tohit : defense)` kept the
+// Actor.cpp:7613's `success = (roll + rollMod) > (ReverseToHit ? tohit : defense)` kept the
 // suite green. The comparison now lives in one exported function (`resolveNonCriticalAttack`)
 // and is pinned here at its boundaries — TIEHITS-1 (a THAC0 tie hits, as the manual says), the tie, the tie+1, the natural 1, the immobile
 // autohit, and the ReverseToHit branch.
@@ -24,20 +24,20 @@ const roll = (over = {}) => ({
 	...over,
 });
 
-test("a roll that exactly ties the defense misses (strict >, Actor.cpp:7573)", () => {
+test("a roll that exactly ties the defense misses (strict >, Actor.cpp:7613)", () => {
 	// 10 + 5 = 15 vs defense 15
 	assert.equal(resolveNonCriticalAttack(roll()), false, "tie is a miss");
 	assert.equal(resolveNonCriticalAttack(roll({ roll: 9 })), false, "one under is a miss");
 	assert.equal(resolveNonCriticalAttack(roll({ roll: 11 })), true, "one over is a hit");
 });
 
-test("a natural 1 always misses, however large the bonus (Actor.cpp:7570)", () => {
+test("a natural 1 always misses, however large the bonus (Actor.cpp:7610)", () => {
 	assert.equal(resolveNonCriticalAttack(roll({ roll: 1, rollMod: 50 })), false);
 	// ... and a natural 2 with the same bonus hits, so the branch is about the die alone
 	assert.equal(resolveNonCriticalAttack(roll({ roll: 2, rollMod: 50 })), true);
 });
 
-test("an immobile or sleeping target is hit even on a natural 1 (Actor.cpp:7566–7569)", () => {
+test("an immobile or sleeping target is hit even on a natural 1 (Actor.cpp:7606–7609)", () => {
 	// upstream tests Immobile() *before* the natural-1 branch
 	assert.equal(resolveNonCriticalAttack(roll({ roll: 1, immobile: true })), true);
 	assert.equal(resolveNonCriticalAttack(roll({ roll: 1, rollMod: -20, immobile: true })), true);

@@ -1,5 +1,5 @@
 // r1413 — rule-12: fx_overlay_iwd's default branch ERROR-logs "fx_overlay_iwd
-// called with unknown mode: {}" (IWDOpcodes.cpp:2338) — was a comment-only guard.
+// called with unknown mode: {}" (IWDOpcodes.cpp:2345) — was a comment-only guard.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -31,7 +31,7 @@ function capture(fn) {
 	}
 }
 
-test("r1413 fx_overlay_iwd logs unknown mode (IWDOpcodes.cpp:2338), known modes stay silent", () => {
+test("r1413 fx_overlay_iwd logs unknown mode (IWDOpcodes.cpp:2345), known modes stay silent", () => {
 	const descs = buildIwdOpcodes({});
 	const desc = descs.find((d) => d.name === "Overlay2");
 	assert.ok(desc, "Overlay2 (fx_overlay_iwd) registered");

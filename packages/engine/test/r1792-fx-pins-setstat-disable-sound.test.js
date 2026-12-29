@@ -41,7 +41,7 @@ function setup(extra = {}) {
 
 const fx = (o) => Object.assign(new Effect(), o);
 
-test("op 174 PlaySound plays on the Hits channel, Spatial for a target and ScreenAction for none (FXOpcodes.cpp:5299–5316)", () => {
+test("op 174 PlaySound plays on the Hits channel, Spatial for a target and ScreenAction for none (FXOpcodes.cpp:5326–5343)", () => {
 	const calls = [];
 	const reg = setup({ playSound: (...args) => calls.push(args) });
 	const desc = reg.getOpcodeDesc(174);
@@ -78,7 +78,7 @@ test("op 174 PlaySound plays on the Hits channel, Spatial for a target and Scree
 	assert.deepEqual(calls, [], "STATE_DEAD short-circuits before the audio call");
 });
 
-test("op 318 Stat:SetStat writes the low word's stat with the high word's modifier type (FXOpcodes.cpp:8128–8155)", () => {
+test("op 318 Stat:SetStat writes the low word's stat with the high word's modifier type (FXOpcodes.cpp:8163–8190)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	const desc = reg.getOpcodeDesc(318);
@@ -105,7 +105,7 @@ test("op 318 Stat:SetStat writes the low word's stat with the high word's modifi
 	assert.equal(b.getStat(IE.IE_XP), 33, "ABSOLUTE replaces it");
 });
 
-test("op 318 refuses 256–386 and above 400, maps 400 to encumbrance (FXOpcodes.cpp:8135–8147)", () => {
+test("op 318 refuses 256–386 and above 400, maps 400 to encumbrance (FXOpcodes.cpp:8170–8182)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(318);
 	const a = new Actor({});
@@ -126,7 +126,7 @@ test("op 318 refuses 256–386 and above 400, maps 400 to encumbrance (FXOpcodes
 	assert.equal(b.getStat(IE.IE_ENCUMBRANCE), 42);
 });
 
-test("op 318 rewrites 387+ into the DamageBonusModifier2 dispatch with the mapped stat (FXOpcodes.cpp:8143–8148)", () => {
+test("op 318 rewrites 387+ into the DamageBonusModifier2 dispatch with the mapped stat (FXOpcodes.cpp:8178–8183)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	const effect = fx({ Opcode: 318, Parameter1: 7, Parameter2: 387 });
@@ -143,7 +143,7 @@ test("op 318 rewrites 387+ into the DamageBonusModifier2 dispatch with the mappe
 	);
 });
 
-test("op 144 DisableButton sets 1 << Parameter2 and skips 6+ on an IWD book (FXOpcodes.cpp:4669–4692)", () => {
+test("op 144 DisableButton sets 1 << Parameter2 and skips 6+ on an IWD book (FXOpcodes.cpp:4696–4719)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(144);
 
@@ -172,7 +172,7 @@ test("op 144 DisableButton sets 1 << Parameter2 and skips 6+ on an IWD book (FXO
 	);
 });
 
-test("op 144 raises EF_ACTION only on the first apply of an uncontrollable actor (FXOpcodes.cpp:4686–4689)", () => {
+test("op 144 raises EF_ACTION only on the first apply of an uncontrollable actor (FXOpcodes.cpp:4713–4716)", () => {
 	const flags = [];
 	const reg = setup({ setEventFlag: (f) => flags.push(f) });
 	const desc = reg.getOpcodeDesc(144);
@@ -195,7 +195,7 @@ test("op 144 raises EF_ACTION only on the first apply of an uncontrollable actor
 	assert.deepEqual(flags, [], "EA_ENEMY (255) is above the controlling line");
 });
 
-test("op 145 DisableCasting maps Parameter2 through the BG2 table and the IWD2 one (FXOpcodes.cpp:4700–4738)", () => {
+test("op 145 DisableCasting maps Parameter2 through the BG2 table and the IWD2 one (FXOpcodes.cpp:4727–4765)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(145);
 	// BG2: -1 → 1 (item), 0 → 4 (mage), 1 → 2 (cleric), 2 → 8 (innate), 3 → 16 (class)
@@ -231,7 +231,7 @@ test("op 145 DisableCasting maps Parameter2 through the BG2 table and the IWD2 o
 	assert.equal(high.getStat(IE.IE_CASTING), 0, "tmp = 7 falls outside the six-entry table");
 });
 
-test("op 145 warns about a disabled mage and raises EF_ACTION on first apply (FXOpcodes.cpp:4727–4736)", () => {
+test("op 145 warns about a disabled mage and raises EF_ACTION on first apply (FXOpcodes.cpp:4754–4763)", () => {
 	const flags = [];
 	const warnings = [];
 	const reg = setup({

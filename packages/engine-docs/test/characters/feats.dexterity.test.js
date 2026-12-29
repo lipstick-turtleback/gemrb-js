@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins the BlindFight gate that mechanics/characters/feats.md §"Feat-consuming
 // mechanics" states: GetDexterityAC negates the Dexterity AC under STATE_BLIND
-// unless HasFeat(BlindFight) (Actor.cpp:2386) — but only on the third-edition
+// unless HasFeat(BlindFight) (Actor.cpp:2389) — but only on the third-edition
 // path, because the !third early return at :2367–2369 precedes it. Port:
-// Actor.getDexterityAC, Actor.js:2324–2345 (return at :2321–2323, gate at :2334).
+// Actor.getDexterityAC, Actor.js:2325–2346 (return at :2321–2323, gate at :2334).
 // Literal vectors through the real hasFeat/setFeat bitfield, no actor fixture.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -49,7 +49,7 @@ test("under third-edition rules the BlindFight bit restores the blind Dexterity 
 });
 
 test("on the 2nd-edition path the same feat is inert: the gate is never reached", () => {
-	// Actor.cpp:2367–2369 returns core->GetDexterityBonus(...) before :2386, so a
+	// Actor.cpp:2370–2372 returns core->GetDexterityBonus(...) before :2386, so a
 	// blind BG2 actor keeps the table bonus whether or not it carries the bit.
 	const blindNoFeat = actorOf({ third: false, feat: false });
 	assert.equal(blindNoFeat.hasFeat(Feat.BlindFight), false);

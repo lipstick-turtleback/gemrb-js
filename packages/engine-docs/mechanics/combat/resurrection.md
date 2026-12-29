@@ -7,92 +7,92 @@ Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_cure_dead_state`, `Resurrect` hel
 
 ## Opcode
 
-**Cure:Death = 0x20 = 32** (`fx_cure_dead_state`, FXOpcodes.cpp:2128,
+**Cure:Death = 0x20 = 32** (`fx_cure_dead_state`, FXOpcodes.cpp:2140,
 EFFECT_TAMING). The gap-review's earlier "57/58 raise dead" numbers were wrong
 (0x39 = Alignment:Change, 0x3a = DispelEffects). Handler:
 
 ```
 if STATE_GET(STATE_DEAD):
-    Resurrect(Owner, target, fx, fx->Pos)   # :2133
-return FX_NOT_APPLIED                        # :2135 (instant, does not stick)
+    Resurrect(Owner, target, fx, fx->Pos)   # :2145
+return FX_NOT_APPLIED                        # :2147 (instant, does not stick)
 ```
 
 "True seeing" has **no separate opcode** — it is a spell bundling op 193
 see-invisible, and that opcode's whole body is `STAT_SET(IE_SEEINVISIBLE,
-fx->Parameter2)` returning `FX_APPLIED` (`FXOpcodes.cpp:5717–5722`, registered as
+fx->Parameter2)` returning `FX_APPLIED` (`FXOpcodes.cpp:5744–5749`, registered as
 `InvisibleDetection` at `:571`; ported as `fxSeeInvisible`, `handlers.js:3361–3364`,
 registered `:6199`). It grants a _checking_ bonus only: `IsInvisibleTo` asks the
-checker for `IE_SEEINVISIBLE` (`Actor.cpp:11503`, port `Actor.js:8344`), never for
+checker for `IE_SEEINVISIBLE` (`Actor.cpp:11577`, port `Actor.js:8350`), never for
 `IE_DETECTILLUSIONS` — which occurs exactly once in `Actor.cpp`, the skill-column
-refresh at `:3139` (port `Actor.js:9526`). The stat's only behavioural reader is the
+refresh at `:3149` (port `Actor.js:9506`). The stat's only behavioural reader is the
 `FindTraps` illusion sweep: `diSkill = target->GetStat(IE_DETECTILLUSIONS)`
-(`FXOpcodes.cpp:4857–4858`, only under `Parameter2 == 1` and without
+(`FXOpcodes.cpp:4884–4885`, only under `Parameter2 == 1` and without
 `GFFlags::RULES_3ED`) feeds the neighbour loop where
 `diSkill < neighbour->LuckyRoll(1,100,0,LR_NEGATIVE)` skips the target and otherwise
 `CureInvisibility()` plus `RemoveLevelEffects(level, RL_MATCHSCHOOL, 5, …)` strip
-every illusion school-5 effect (`:4890–4912`; port `fxFindTraps`,
+every illusion school-5 effect (`:4917–4939`; port `fxFindTraps`,
 `handlers.js:5182–5253`, `diSkill` at `:5183`, the test at `:5230`). Op 150
 `FindTraps` with Parameter2 = 1 is therefore the "see through illusions" mechanic,
 and the see-invisible limb is pinned by the chapter test above.
 
-## Actor::Resurrect — `Actor.cpp:5455–5508`
+## Actor::Resurrect — `Actor.cpp:5493–5546`
 
 ```
-if not Modified[IE_STATE_ID] & STATE_DEAD: return   # :5457
+if not Modified[IE_STATE_ID] & STATE_DEAD: return   # :5495
 InternalFlags &= IF_FROMGAME; |= IF_ACTIVE | IF_VISIBLE
-SetBaseBit(IE_STATE_ID, STATE_DEAD, false)   # :5462
+SetBaseBit(IE_STATE_ID, STATE_DEAD, false)   # :5500
 BaseStats[IE_GENERAL] = GEN_HUMANOID
 SetBase(IE_STATE_ID, 0); SetBase(IE_AVATARREMOVAL, 0); deadArea.Reset()
-if destPoint non-zero: SetPosition(destPoint, true)  # :5467–5468
-if ShouldModifyMorale: SetBase(IE_MORALE, 10)        # :5470
-SetBase(IE_HITPOINTS, 1)                     # :5473
+if destPoint non-zero: SetPosition(destPoint, true)  # :5505–5506
+if ShouldModifyMorale: SetBase(IE_MORALE, 10)        # :5508
+SetBase(IE_HITPOINTS, 1)                     # :5511
 Stop(); SetStance(IE_ANI_EMERGE)
-# death variable afterwards: with HAS_KAPUTZ **and** APP_DEATHVAR decrement "{}_DEAD" (:5479-5493);
-# with HAS_KAPUTZ clear, zero the local (:5494-5503) - that arm ignores APP_DEATHVAR
+# death variable afterwards: with HAS_KAPUTZ **and** APP_DEATHVAR decrement "{}_DEAD" (:5517-5531);
+# with HAS_KAPUTZ clear, zero the local (:5532-5541) - that arm ignores APP_DEATHVAR
 ```
 
 The liveness test reads the **modified** `IE_STATE_ID`, so a death-flagged actor with
 a clean base stat is still a corpse; the revive clears both the base bit and the base
 stat. **HP law:** Raise Dead leaves the target at **1 HP**; a Resurrect spell sets max
-HP in a _separate_ effect (the comments at :5471–5472).
+HP in a _separate_ effect (the comments at :5509–5510).
 
 **What a raise does not charge.** There is no ability-score cost: neither
-`Actor::Resurrect` (`:5455–5508`) nor `fx_cure_dead_state` (`FXOpcodes.cpp:2128–2136`)
+`Actor::Resurrect` (`:5493–5546`) nor `fx_cure_dead_state` (`FXOpcodes.cpp:2140–2148`)
 reads or writes `IE_CON`, `IE_STR` or `IE_DEX`, so the pencil-and-paper rule that
 a raise costs a point of Constitution has no implementation here and a revived
 actor keeps all six scores. Nor is there a chapter or quest interaction: the
 raise touches `IE_STATE_ID`, `IE_GENERAL`, `IE_AVATARREMOVAL`, `IE_HITPOINTS`,
 `IE_MORALE` and the death variable, and nothing else — `grep CHAPTER` finds no
 occurrence in `Actor.cpp` at all, and the only area bookkeeping is
-`deadArea.Reset()` (`:5466`) plus the caster-area move in the shared helper
-(`FXOpcodes.cpp:948–952`). No raise path writes XP or a class level either; the level-drain
+`deadArea.Reset()` (`:5504`) plus the caster-area move in the shared helper
+(`FXOpcodes.cpp:955–959`). No raise path writes XP or a class level either; the level-drain
 consequence has its own section below.
 [The chapter test](../../test/combat/resurrection.test.js) pins the absence: a
 revive leaves `IE_CON`/`IE_STR`/`IE_DEX`/`IE_XP`/`IE_LEVELDRAIN` untouched.
 
-## Level drain and the raise — `FXOpcodes.cpp:6197–6237,6353–6360`
+## Level drain and the raise — `FXOpcodes.cpp:6228–6268,6387–6394`
 
 A drain is a stat effect, not a level or XP write. `LevelDrainModifier` (op 216)
 takes `x = min(4 × Parameter1, maxHP − 1)` off `IE_MAXHITPOINTS` and the same
 `x` off current HP on FirstApply, adds `Parameter1` to `IE_LEVELDRAIN`, moves
 each of the five saving-throw stats (`IE_SAVEVSDEATH`, `WANDS`, `POLY`,
 `BREATH`, `SPELL` — in that order) through `HandleBonus(stat, −Parameter1,
-timing)` (`:6213–6217`). The negation matters: `HandleBonus` subtracts its
-argument under `REVERSE_TOHIT` and adds it otherwise (`FXOpcodes.cpp:876–891`),
+timing)` (`:6244–6248`). The negation matters: `HandleBonus` subtracts its
+argument under `REVERSE_TOHIT` and adds it otherwise (`FXOpcodes.cpp:883–898`),
 so BG2's stored threshold grows by `Parameter1` (a drain makes the save harder)
 while a profile without that flag subtracts. It costs `Parameter1 / 2` of to-hit
 (`STAT_SUB(IE_TOHIT, mod / 2)`, so a one-level drain costs nothing),
 `20 × Parameter1` of **exactly six** skills — `IE_STEALTH`, `IE_TRAPS`,
 `IE_PICKPOCKET`, `IE_HIDEINSHADOWS`, `IE_DETECTILLUSIONS`, `IE_SETTRAPS`
-(`:6223–6226`, the hard-coded `skillStats[]`; `IE_OPENLOCKS` is _not_ in it, so
+(`:6254–6257`, the hard-coded `skillStats[]`; `IE_OPENLOCKS` is _not_ in it, so
 lockpicking survives a drain) — and `Parameter1` of lore, and shows the
 level-drain portrait icon. The saves move only while the record stays, whatever its
 timing ([DRAIN-SAVES-1](../magic/effects.md#an-effect-that-stays-may-not-write-the-base-drain-saves-1)). `Cure:LevelDrain` (op 224) only removes those records; the stat
 subtraction undoes itself when the effect leaves the queue, not when the opcode
 runs. None of the three functions reads or writes XP or a class level, and
 `Actor::Resurrect` does not either: the raise restores hit points, state and
-stance, and the comment at `:5506–5508` records that the effect queue is
-deliberately left alone (only `ResetCommentTime()` at `:5505` runs after the
+stance, and the comment at `:5533–5535` records that the effect queue is
+deliberately left alone (only `ResetCommentTime()` at `:5532` runs after the
 death-variable block). A drained corpse therefore comes back at 1 HP with its
 drain still live; only a Restoration removes it. There is no XP ordering to
 state — [the level-drain test](../../test/combat/resurrection.drain.test.js)
@@ -101,11 +101,11 @@ FirstApply-only current-HP drop, the opcode-only cure, and the untouched XP.
 
 ## Port
 
-Op 32 is `fxCureDead` (`plugins/FXOpcodes/handlers.js`, `FXOpcodes.cpp:2128`),
+Op 32 is `fxCureDead` (`plugins/FXOpcodes/handlers.js`, `FXOpcodes.cpp:2140`),
 which acts only on a dead target. It and the other raise-dead opcodes share
-`resurrectCore` (`FXOpcodes.cpp:942–954`), which moves the target to the caster's area through `moveBetweenAreasCore` when the
+`resurrectCore` (`FXOpcodes.cpp:949–961`), which moves the target to the caster's area through `moveBetweenAreasCore` when the
 areas differ, then calls `Actor.resurrect` (`core/Scriptable/Actor.js`,
-`Actor.cpp:5455–5508`). That method ports the whole upstream body, all fifteen statements in upstream
+`Actor.cpp:5493–5546`). That method ports the whole upstream body, all fifteen statements in upstream
 order: the `InternalFlags` from-game mask and the `IF_ACTIVE | IF_VISIBLE` set,
 the `STATE_DEAD` base bit, `IE_GENERAL` back to `GEN_HUMANOID`, `IE_STATE_ID`
 and `IE_AVATARREMOVAL` to 0, `deadArea.Reset()`, the destination move when the

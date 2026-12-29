@@ -1,4 +1,4 @@
-// r1577 — verify GetSoundFromFile (Actor.cpp:8883–8895), GetSoundFrom2DA (:8898–8963),
+// r1577 — verify GetSoundFromFile (Actor.cpp:8941–8953), GetSoundFrom2DA (:8898–8963),
 // GetSoundFromINI (:8966–9035), SetSoundFolder (:9190–9216) in Actor.js, incl. the r1577
 // fixes: (1) anisndex override gated only by !IsStar — an empty File cell overrides the
 // prefix to "" (:8910–8911); (2) restored the "Getting sound 2da {} entry: {}" MESSAGE log
@@ -261,7 +261,7 @@ test("r1577: SetSoundFolder — no SOUNDFOLDERS → SoundSet; else folder scan w
 	assert.equal(a.PCStats.SoundFolder, "", "no SoundFolder without the feature");
 
 	// r1708: the scan is upstream's own DirectoryIterator over <GamePath>/sounds/<folder>
-	// (Actor.cpp:9199–9214) through the VFS host filesystem: EndsWithFilter("01") ignores
+	// (Actor.cpp:9273–9288) through the VFS host filesystem: EndsWithFilter("01") ignores
 	// the extension (FileFilters.h:29–50) and the Directories flag lists directories only.
 	const tree = {
 		"sounds/HaFT": {

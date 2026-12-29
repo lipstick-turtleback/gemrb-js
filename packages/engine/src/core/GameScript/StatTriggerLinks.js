@@ -38,7 +38,7 @@ import {
 	withinRange,
 } from "../Core.js";
 import { IMM } from "../EffectQueue.js";
-import { EventMgr } from "../GUI/EventMgr.js"; // Triggers.cpp:4314 — TouchInputEnabled static
+import { EventMgr } from "../GUI/EventMgr.js"; // Triggers.cpp:4324 — TouchInputEnabled static
 import {
 	getAmbientManager,
 	getDeathVarFormat as interfaceGetDeathVarFormat,
@@ -46,7 +46,7 @@ import {
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../Inventory.js";
 import { Modal } from "../Scriptable/Actor.js";
 import { CONT_DISABLED } from "../Scriptable/Container.js";
-import { Highlightable } from "../Scriptable/Highlightable.js"; // Triggers.cpp:4901 As<Highlightable>
+import { Highlightable } from "../Scriptable/Highlightable.js"; // Triggers.cpp:4911 As<Highlightable>
 import { ACT, MAX_INTERACT } from "../Scriptable/PCStatStruct.js";
 import { IF, INFO_DOOR, TRAP, TRIGGER } from "../Scriptable/Scriptable.js";
 import { GAMVersion } from "../versions.js";
@@ -176,7 +176,7 @@ export function idClassMask(actor, parameter) {
 	return 0;
 }
 
-/** The shared CheckStat body (Triggers.cpp:2159–2285): stat compare + ENCUMBRANCE veto. */
+/** The shared CheckStat body (Triggers.cpp:2169–2295): stat compare + ENCUMBRANCE veto. */
 function checkStat(compare) {
 	return (sender, trigger, runtime) => {
 		const actor = resolveActor(sender, trigger, runtime);
@@ -193,7 +193,7 @@ function checkStat(compare) {
 	};
 }
 
-/** The shared HP body (Triggers.cpp:1928–1973): signed base-HP compare, all set hpgt. */
+/** The shared HP body (Triggers.cpp:1938–1983): signed base-HP compare, all set hpgt. */
 function hpCompare(compare) {
 	return (sender, trigger, runtime) => {
 		const actor = resolveActor(sender, trigger, runtime);
@@ -221,7 +221,7 @@ function idsStat(stat, triggerID, fallbackToSender = false) {
 	};
 }
 
-/** InParty / InPartyAllowDead (Triggers.cpp:300–333). */
+/** InParty / InPartyAllowDead (Triggers.cpp:301–334). */
 function inParty(allowDead) {
 	return (sender, trigger, runtime) => {
 		const scr = trigger.objectParameter
@@ -239,7 +239,7 @@ function inParty(allowDead) {
 	};
 }
 
-/** NumCreatures / LT / GT (Triggers.cpp:2406–2470) — object count compare. */
+/** NumCreatures / LT / GT (Triggers.cpp:2416–2480) — object count compare. */
 function numCreatures(compare) {
 	return (sender, trigger, runtime) => {
 		const value = runtime.matching.getObjectCount(sender, trigger);
@@ -252,7 +252,7 @@ const numCreaturesEqual = numCreatures((count, value) => count === value);
 const numCreaturesLT = numCreatures((count, value) => count < value);
 const numCreaturesGT = numCreatures((count, value) => count > value);
 
-/** NumCreaturesAt/GT/LTMyLevel (Triggers.cpp:2416–2479). */
+/** NumCreaturesAt/GT/LTMyLevel (Triggers.cpp:2426–2489). */
 function numCreaturesAtLevel(compare) {
 	return (sender, trigger, runtime) => {
 		const actor = asActor(sender);
@@ -264,7 +264,7 @@ function numCreaturesAtLevel(compare) {
 	};
 }
 
-/** NumCreatureVsParty/GT/LT (Triggers.cpp:2481–2500). */
+/** NumCreatureVsParty/GT/LT (Triggers.cpp:2491–2510). */
 function numCreaturesVsParty(compare) {
 	return (sender, trigger, runtime) => {
 		const { matching } = runtime;
@@ -278,7 +278,7 @@ const numCreaturesVsPartyEqual = numCreaturesVsParty((count, value) => count ===
 const numCreaturesVsPartyGT = numCreaturesVsParty((count, value) => count > value);
 const numCreaturesVsPartyLT = numCreaturesVsParty((count, value) => count < value);
 
-/** Morale family (Triggers.cpp:2502–2545) — signed IE_MORALEBREAK on the target. */
+/** Morale family (Triggers.cpp:2512–2555) — signed IE_MORALEBREAK on the target. */
 function moraleCompare(compare) {
 	return (sender, trigger, runtime) => {
 		const actor = resolveActor(sender, trigger, runtime);
@@ -326,7 +326,7 @@ function happinessCompare(compare) {
 	};
 }
 
-// --- item-trigger helpers (Triggers.cpp:890–1262, GSUtils NumItemsCore) ---
+// --- item-trigger helpers (Triggers.cpp:894–1266, GSUtils NumItemsCore) ---
 
 const invOf = (actor) => actor.inventory;
 
@@ -346,7 +346,7 @@ function itemGameData(actor, runtime) {
 }
 
 /** HasItemCore's bag recursion uses the inventory's slotmatrix seam. */
-/** core->CheckItemType (Interface.cpp:3019–3022): the item TYPE's slot mask. (This used
+/** core->CheckItemType (Interface.cpp:3024–3027): the item TYPE's slot mask. (This used
  * querySlotType(item.ItemType) — a slot-table read at an index equal to the item type — so
  * every carried item counted as a bag and its "store" was opened.) */
 function bagChecker(inv) {
@@ -354,8 +354,8 @@ function bagChecker(inv) {
 	return (item, slotType) => checkItemType(item, slotType);
 }
 
-/** PartyHasItem (Triggers.cpp:1218–1232) — the alive party's inventories, recursing into
- * bags through `HasItemCore`. `Actor.cpp:7311` asks the same question for the PST
+/** PartyHasItem (Triggers.cpp:1222–1236) — the alive party's inventories, recursing into
+ * bags through `HasItemCore`. `Actor.cpp:7351` asks the same question for the PST
  * Shadow-Mark AC bonus (with flags 0), so the law lives here once and both callers share
  * it (r1702 S2). `gameDataFor` keeps the trigger's per-actor item cache resolution. */
 export function partyHasItemCore(game, resref, flags, gameDataFor) {
@@ -454,7 +454,7 @@ const partyItemsEqual = (_s, t, r) => Number(partyItemCount(t, r, true) === t.in
 const partyItemsGT = (_s, t, r) => Number(partyItemCount(t, r, true) > t.int0Parameter);
 const partyItemsLT = (_s, t, r) => Number(partyItemCount(t, r, true) < t.int0Parameter);
 
-/** NumKilledByParty/GT/LT (Triggers.cpp:4781–4803). */
+/** NumKilledByParty/GT/LT (Triggers.cpp:4791–4813). */
 function numKilledByParty(compare) {
 	return (_sender, trigger, runtime) => {
 		const stats = runtime.matching.game?.getPC(0, false)?.PCStats;
@@ -462,7 +462,7 @@ function numKilledByParty(compare) {
 	};
 }
 
-/** NumTimesInteractedObject/GT/LT (Triggers.cpp:1443–1491). */
+/** NumTimesInteractedObject/GT/LT (Triggers.cpp:1453–1501). */
 function timesInteractedWithObject(compare) {
 	return (sender, trigger, runtime) => {
 		if (!asActor(sender)) return 0;
@@ -475,7 +475,7 @@ function timesInteractedWithObject(compare) {
 
 const bookOf = (actor) => actor.spellbook ?? actor.services.spellbook;
 
-/** HaveSpell (Triggers.cpp:1274–1291) and HaveSpellRES. A name comes first: until 798691ec0 (2026-12)
+/** HaveSpell (Triggers.cpp:1278–1296) and HaveSpellRES. A name comes first: until 798691ec0 (2026-12)
  * upstream asked for a marked spell before it, and HaveSpellRES was always false (HAVESPELL-1). */
 function haveSpell(sender, trigger) {
 	const actor = asActor(sender);
@@ -487,7 +487,7 @@ function haveSpell(sender, trigger) {
 	return spellNum && book?.haveSpellById(spellNum, 0) ? 1 : 0;
 }
 
-/** KnowSpell (Triggers.cpp:1328–1340) checks known spells, including spent ones. */
+/** KnowSpell (Triggers.cpp:1338–1350) checks known spells, including spent ones. */
 function knowSpell(sender, trigger) {
 	const actor = asActor(sender);
 	if (!actor) return 0;
@@ -496,43 +496,43 @@ function knowSpell(sender, trigger) {
 	return (ref ? book?.knowSpell(ref) : book?.knowSpellById(trigger.int0Parameter)) ? 1 : 0;
 }
 
-/** NumDead/NumDeadGT/NumDeadLT's variable (Triggers.cpp:624–665): KAPUTZ reads the
+/** NumDead/NumDeadGT/NumDeadLT's variable (Triggers.cpp:628–669): KAPUTZ reads the
  * string0 name directly; otherwise the death-var format is applied. Upstream ignores
  * Format's return here (no length check — only Dead() logs it, see deadVarFormat). */
 function deathVar(sender, trigger, runtime) {
 	if (runtime.hasFeature(GFFlags.HAS_KAPUTZ)) {
 		return runtime.variables.checkVariable(sender, trigger.string0Parameter, "KAPUTZ") >>> 0;
 	}
-	const fmt = interfaceGetDeathVarFormat(); // Triggers.cpp:632–660 Interface::GetDeathVarFormat
+	const fmt = interfaceGetDeathVarFormat(); // Triggers.cpp:636–664 Interface::GetDeathVarFormat
 	const name = fmt.replace("{}", trigger.string0Parameter);
 	return runtime.variables.checkVariable(sender, name, "GLOBAL") >>> 0;
 }
 
-/** Dead's variable format (Triggers.cpp:1813–1830): KAPUTZ appends "_DEAD", otherwise
+/** Dead's variable format (Triggers.cpp:1823–1840): KAPUTZ appends "_DEAD", otherwise
  * the death-var format; ieVariable::Format fails past 32 chars (CString.h:155–165,
  * FixedSizeString<32>) — upstream logs the ERROR and queries the truncated name. */
 function deadVarFormat(sender, trigger, runtime) {
 	const kaputz = runtime.hasFeature(GFFlags.HAS_KAPUTZ);
 	let name = kaputz
-		? `${trigger.string0Parameter}_DEAD` // Triggers.cpp:1820
-		: interfaceGetDeathVarFormat().replace("{}", trigger.string0Parameter); // :1822
+		? `${trigger.string0Parameter}_DEAD` // Triggers.cpp:1830
+		: interfaceGetDeathVarFormat().replace("{}", trigger.string0Parameter); // :1832
 	if (name.length > IE_VARIABLE_SIZE) {
 		(runtime.log ?? defaultRuntimeLog)(
 			"error",
 			`Scriptname ${trigger.string0Parameter} (sender: ${sender?.getScriptName?.() ?? ""}) is too long for generating death globals!`,
-		); // Triggers.cpp:1828
+		); // Triggers.cpp:1838
 		name = name.slice(0, IE_VARIABLE_SIZE); // Format truncates at the NUL — CString.h:160
 	}
 	return runtime.variables.checkVariable(sender, name, kaputz ? "KAPUTZ" : "GLOBAL");
 }
 
-/** RandomNum core (Triggers.cpp:2611–2633) — (int1-1) vs RandomNumValue % int0. */
+/** RandomNum core (Triggers.cpp:2621–2643) — (int1-1) vs RandomNumValue % int0. */
 function randNumCmp(trigger, runtime, cmp) {
 	if (trigger.int0Parameter <= 0 || trigger.int1Parameter <= 0) return 0;
 	return cmp(trigger.int1Parameter - 1, runtime.randomNumValue % trigger.int0Parameter) ? 1 : 0;
 }
 
-/** OutOfAmmo core (Triggers.cpp:3654–3672) — fist slot equipped == out of ammo. */
+/** OutOfAmmo core (Triggers.cpp:3664–3682) — fist slot equipped == out of ammo. */
 function outOfAmmoCore(sender, trigger, runtime) {
 	const scr = trigger.objectParameter
 		? runtime.matching.getScriptableFromObject(sender, trigger)
@@ -541,7 +541,7 @@ function outOfAmmoCore(sender, trigger, runtime) {
 	return actor && invOf(actor).getEquippedSlot() === Inventory.getFistSlot() ? 1 : 0;
 }
 
-/** HasWeaponEquipped core (Triggers.cpp:3692–3706) — not the fist slot. */
+/** HasWeaponEquipped core (Triggers.cpp:3702–3716) — not the fist slot. */
 function hasWeaponEquippedCore(sender, trigger, runtime) {
 	const actor = resolveActor(sender, trigger, runtime);
 	return actor && invOf(actor).getEquippedSlot() !== Inventory.getFistSlot() ? 1 : 0;
@@ -565,10 +565,10 @@ function objectEventTrigger(id, useParam = false) {
 			: 0;
 }
 
-const clickedTrigger = objectEventTrigger(TRIGGER.clicked); // Triggers.cpp:1704–1707
-const openFailedTrigger = objectEventTrigger(TRIGGER.failedtoopen); // Triggers.cpp:1730–1733
+const clickedTrigger = objectEventTrigger(TRIGGER.clicked); // Triggers.cpp:1714–1717
+const openFailedTrigger = objectEventTrigger(TRIGGER.failedtoopen); // Triggers.cpp:1740–1743
 
-/** AttackedBy (Triggers.cpp:3395–3403) also dispatches under PST AssaltedBy. */
+/** AttackedBy (Triggers.cpp:3405–3413) also dispatches under PST AssaltedBy. */
 function attackedBy(sender, trigger, runtime) {
 	const match = sender.matchTriggerWithObject(
 		TRIGGER.attackedby,
@@ -582,7 +582,7 @@ function attackedBy(sender, trigger, runtime) {
 	return Number(match);
 }
 
-// helptype.ids indexes (Triggers.cpp:3458–3484).
+// helptype.ids indexes (Triggers.cpp:3468–3494).
 const helpStats = [
 	null,
 	IE.IE_EA,
@@ -594,7 +594,7 @@ const helpStats = [
 	IE.IE_ALIGNMENT,
 ];
 
-/** AreaCheck (Triggers.cpp:2816–2825) compares the sender's map to a ResRef. */
+/** AreaCheck (Triggers.cpp:2826–2835) compares the sender's map to a ResRef. */
 function areaCheck(sender, trigger) {
 	const areaRef = (trigger.resref0Parameter ?? trigger.string0Parameter ?? "").slice(
 		0,
@@ -603,7 +603,7 @@ function areaCheck(sender, trigger) {
 	return Number(sender.getCurrentArea()?.getScriptRef().toLowerCase() === areaRef.toLowerCase());
 }
 
-/** AreaStartsWith (Triggers.cpp:2862–2879) uses full ResRef equality (CString.h:184–190). */
+/** AreaStartsWith (Triggers.cpp:2872–2889) uses full ResRef equality (CString.h:184–190). */
 function areaStartsWith(sender, trigger, runtime) {
 	const target = runtime.matching.getScriptableFromObject(sender, trigger);
 	const areaRef = (trigger.resref0Parameter ?? trigger.string0Parameter ?? "").slice(
@@ -616,7 +616,7 @@ function areaStartsWith(sender, trigger, runtime) {
 	);
 }
 
-/** CalledByName (Triggers.cpp:3210–3222) matches the actor's scripting name. */
+/** CalledByName (Triggers.cpp:3220–3232) matches the actor's scripting name. */
 function calledByName(sender, trigger, runtime) {
 	const actor = resolveActor(sender, trigger, runtime);
 	const name = (trigger.variable0Parameter ?? trigger.string0Parameter ?? "").slice(
@@ -626,13 +626,13 @@ function calledByName(sender, trigger, runtime) {
 	return Number(actor?.getScriptName().toLowerCase() === name.toLowerCase());
 }
 
-/** ModalState (Triggers.cpp:3910–3928) defaults to sender without an object. */
+/** ModalState (Triggers.cpp:3920–3938) defaults to sender without an object. */
 function modalState(sender, trigger, runtime) {
 	const actor = trigger.objectParameter ? resolveActor(sender, trigger, runtime) : asActor(sender);
 	return Number(actor?.Modal.State === (trigger.int0Parameter & 0xffff)); // Modal : ieWord (Actor.h:50)
 }
 
-/** MovementRate/GT/LT (Triggers.cpp:4341–4384) compare signed base rate, or zero if immobile. */
+/** MovementRate/GT/LT (Triggers.cpp:4351–4394) compare signed base rate, or zero if immobile. */
 function movementRateCompare(compare) {
 	return (sender, trigger, runtime) => {
 		const actor = resolveActor(sender, trigger, runtime);
@@ -642,7 +642,7 @@ function movementRateCompare(compare) {
 	};
 }
 
-/** Internal/GT/LT (Triggers.cpp:3145–3188) compare a signed internal stat. */
+/** Internal/GT/LT (Triggers.cpp:3155–3198) compare a signed internal stat. */
 function internalStatCompare(compare) {
 	return (sender, trigger, runtime) => {
 		const index = trigger.int0Parameter >>> 0;
@@ -653,7 +653,7 @@ function internalStatCompare(compare) {
 	};
 }
 
-/** ClassLevel/LevelInClass (Triggers.cpp:2698–2787) use opposite operand orders. */
+/** ClassLevel/LevelInClass (Triggers.cpp:2708–2797) use opposite operand orders. */
 function classLevelCompare(compare, levelFirst = false) {
 	return (sender, trigger, runtime) => {
 		const actor = resolveActor(sender, trigger, runtime);
@@ -665,7 +665,7 @@ function classLevelCompare(compare, levelFirst = false) {
 	};
 }
 
-/** UnselectableVariable family (Triggers.cpp:2789–2814) also accepts non-actors. */
+/** UnselectableVariable family (Triggers.cpp:2799–2824) also accepts non-actors. */
 function unselectableCompare(compare) {
 	return (sender, trigger, runtime) => {
 		const target = runtime.matching.getScriptableFromObject(sender, trigger);
@@ -674,15 +674,15 @@ function unselectableCompare(compare) {
 	};
 }
 
-/** CombatCounter family (Triggers.cpp:3292–3305) compares unsigned ticks. */
+/** CombatCounter family (Triggers.cpp:3302–3315) compares unsigned ticks. */
 function combatCounterCompare(compare) {
 	return (_sender, trigger, runtime) =>
 		Number(compare(runtime.matching.game?.combatCounter >>> 0, trigger.int0Parameter >>> 0));
 }
 
-/** Range (Triggers.cpp:1535–1580) — squared distance vs (int0+1)^2, DiffMode int1.
+/** Range (Triggers.cpp:1545–1590) — squared distance vs (int0+1)^2, DiffMode int1.
  * Both ends are SearchmapPoints (tile units): actors use SMPos and mark LastMarked;
- * InfoPoints with UsePoint on use it; doors use GetClosestApproach (:1546–1572). */
+ * InfoPoints with UsePoint on use it; doors use GetClosestApproach (:1556–1582). */
 function rangeTrigger(sender, trigger, runtime) {
 	const scr = runtime.matching.getScriptableFromObject(sender, trigger);
 	if (!scr) return 0;
@@ -705,7 +705,7 @@ function rangeTrigger(sender, trigger, runtime) {
 			senderPos = new SearchmapPoint(sender.Pos);
 	}
 	const distance = squaredDistance(senderPos, new SearchmapPoint(scr.Pos));
-	// Triggers.cpp:1576 — `(int0Parameter + 1) * (int0Parameter + 1)` is an `int` product, so it
+	// Triggers.cpp:1586 — `(int0Parameter + 1) * (int0Parameter + 1)` is an `int` product, so it
 	// wraps; JS doubles do not (int0 65535 → bound 0 upstream, 4 294 836 224 here). Unreachable
 	// in stock content (4,751 Range instances, int0 1…75) and still the oracle's arithmetic
 	// (R26-T1, r2116).
@@ -718,13 +718,13 @@ function rangeTrigger(sender, trigger, runtime) {
 	return 0;
 }
 
-/** LOS (Triggers.cpp:2393–2404) checks perception, then Range. */
+/** LOS (Triggers.cpp:2403–2414) checks perception, then Range. */
 function lineOfSightTrigger(sender, trigger, runtime) {
 	const see = seeCore(sender, trigger, runtime.hasFeature(GFFlags.RULES_3ED) ? 3 : 5, runtime);
 	return see ? rangeTrigger(sender, trigger, runtime) : 0;
 }
 
-/** XP family (Triggers.cpp:2101–2140) — unsigned IE_XP on the resolved target. */
+/** XP family (Triggers.cpp:2111–2150) — unsigned IE_XP on the resolved target. */
 function xpCompare(compare) {
 	return (sender, trigger, runtime) => {
 		const actor = resolveActor(sender, trigger, runtime);
@@ -733,7 +733,7 @@ function xpCompare(compare) {
 	};
 }
 
-/** NearSavedLocation (Triggers.cpp:1661–1687), shared by its PST:EE name (PSTEE-5). */
+/** NearSavedLocation (Triggers.cpp:1671–1697), shared by its PST:EE name (PSTEE-5). */
 const nearSavedLocation = (sender, trigger, runtime) => {
 	let actor = asActor(sender);
 	if (trigger.objectParameter) {
@@ -753,7 +753,7 @@ const nearSavedLocation = (sender, trigger, runtime) => {
 };
 
 export const statTriggerLinks = [
-	// Allegiance (Triggers.cpp:156–169)
+	// Allegiance (Triggers.cpp:156–170)
 	[
 		"allegiance",
 		(sender, trigger, runtime) => {
@@ -765,8 +765,8 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InParty / InPartyAllowDead (Triggers.cpp:326–338) — `inparty` passes the game's own
-	// IN_PARTY_ALLOWS_DEAD feature (`Triggers.cpp:328`), which is 1 for every game except BG2
+	// InParty / InPartyAllowDead (Triggers.cpp:327–339) — `inparty` passes the game's own
+	// IN_PARTY_ALLOWS_DEAD feature (`Triggers.cpp:329`), which is 1 for every game except BG2
 	// (`globals.js:96`, "all except bg2"); a dead PC therefore keeps `InParty(Myself)` true and
 	// their AI/dialog blocks keep running there. Found-issues TRG-1, r2091.
 	[
@@ -778,14 +778,14 @@ export const statTriggerLinks = [
 	// PartyScriptsActive() (PST:EE 0x40FC). Port deviation (PSTEE-16, owner directive 2026-12-14,
 	// AGENTS.md rule 25): IESDP lists it undescribed; every use guards a party member's AI script
 	// (PCMORTE, PCANNAH, …: InParty(Myself) PartyScriptsActive() ActionListEmpty()), so it reads the
-	// party-AI toggle GemRB keeps in Game::ControlStatus (CS_PARTY_AI, Game.h:68; Scriptable.cpp:337).
+	// party-AI toggle GemRB keeps in Game::ControlStatus (CS_PARTY_AI, Game.h:68; Scriptable.cpp:340).
 	[
 		"partyscriptsactive",
 		(_sender, _trigger, runtime) => ((runtime.matching.game?.controlStatus ?? 0) & 1 ? 1 : 0),
 		0,
 	],
 	["inpartyallowdead", inParty(true), 0],
-	// Exists (Triggers.cpp:343–351)
+	// Exists (Triggers.cpp:347–355)
 	[
 		"exists",
 		(sender, trigger, runtime) => {
@@ -796,11 +796,11 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Dead (Triggers.cpp:1813–1845) — death-global path, then the object path.
+	// Dead (Triggers.cpp:1823–1855) — death-global path, then the object path.
 	[
 		"dead",
 		(sender, trigger, runtime) => {
-			// Triggers.cpp:1814–1830: the variable0 path applies the KAPUTZ "_DEAD" /
+			// Triggers.cpp:1824–1840: the variable0 path applies the KAPUTZ "_DEAD" /
 			// death-var format with the ieVariable length ERROR (deadVarFormat)
 			if (trigger.string0Parameter) {
 				const value = deadVarFormat(sender, trigger, runtime);
@@ -812,11 +812,11 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// HP / HPGT / HPLT (Triggers.cpp:1928–1973)
+	// HP / HPGT / HPLT (Triggers.cpp:1938–1983)
 	["hp", hpCompare((a, b) => a === b), 0],
 	["hpgt", hpCompare((a, b) => a > b), 0],
 	["hplt", hpCompare((a, b) => a < b), 0],
-	// StateCheck / ExtendedStateCheck (Triggers.cpp:2566–2590)
+	// StateCheck / ExtendedStateCheck (Triggers.cpp:2576–2600)
 	[
 		"statecheck",
 		(sender, trigger, runtime) => {
@@ -830,15 +830,15 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// ExtendedStateCheck (Triggers.cpp:2581–2595) is registered further below —
+	// ExtendedStateCheck (Triggers.cpp:2591–2605) is registered further below —
 	// unlike StateCheck it must NOT SetLastTrigger; the duplicate entry that did
 	// was removed (it shadowed the correct one via findLink's first match).
-	// Race / Gender (Triggers.cpp:1898–1927), General / Specifics (Triggers.cpp:471–505)
+	// Race / Gender (Triggers.cpp:1908–1937), General / Specifics (Triggers.cpp:475–509)
 	["race", idsStat(IE.IE_RACE, TRIGGER.race), 0],
 	["gender", idsStat(IE.IE_SEX, TRIGGER.gender), 0],
 	["general", idsStat(IE.IE_GENERAL, TRIGGER.general, true), 0],
 	["specifics", idsStat(IE.IE_SPECIFIC, TRIGGER.specifics, true), 0],
-	// Kit (Triggers.cpp:453–468) — exact IE_KIT match, no LastTrigger.
+	// Kit (Triggers.cpp:457–472) — exact IE_KIT match, no LastTrigger.
 	[
 		"kit",
 		(sender, trigger, runtime) => {
@@ -848,11 +848,11 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CheckStat / CheckStatGT / CheckStatLT (Triggers.cpp:2159–2285)
+	// CheckStat / CheckStatGT / CheckStatLT (Triggers.cpp:2169–2295)
 	["checkstat", checkStat((a, b) => a === b), 0],
 	["checkstatgt", checkStat((a, b) => a > b), 0],
 	["checkstatlt", checkStat((a, b) => a < b), 0],
-	// Time / TimeGT / TimeLT (Triggers.cpp:3262–3285) — hour schedule masks.
+	// Time / TimeGT / TimeLT (Triggers.cpp:3272–3295) — hour schedule masks.
 	[
 		"time",
 		(sender, trigger, runtime) => {
@@ -889,43 +889,43 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// TimeOfDay (Triggers.cpp:3965–3981) — day/dusk/night/morning bands.
+	// TimeOfDay (Triggers.cpp:3975–3991) — day/dusk/night/morning bands.
 	[
 		"timeofday",
 		(sender, trigger, runtime) => {
 			const hour = runtime.timeStruct.getHour(gameTime(sender, runtime));
-			// Triggers.cpp:3965–3979 — the shared band law (globals.js timeOfDay).
+			// Triggers.cpp:3975–3989 — the shared band law (globals.js timeOfDay).
 			return timeOfDay(hour, trigger.int0Parameter);
 		},
 		0,
 	],
-	// NumCreatures / NumCreaturesLT / NumCreaturesGT (Triggers.cpp:2406–2470) are registered
-	// under the singular names only (GameScript.cpp:314–316). r1708: the plural spellings were
+	// NumCreatures / NumCreaturesLT / NumCreaturesGT (Triggers.cpp:2416–2480) are registered
+	// under the singular names only (GameScript.cpp:318–320). r1708: the plural spellings were
 	// port inventions that upstream's FindLink would report as unknown.
 	["numcreature", numCreaturesEqual, 0],
 	// NumCreatureLT — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturelt", numCreaturesLT, 0],
 	// NumCreatureGT — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturegt", numCreaturesGT, 0],
-	// NumCreaturesAtMyLevel (Triggers.cpp:2416–2431) — verified, unit-tested (r1830-count-triggers.test.js).
+	// NumCreaturesAtMyLevel (Triggers.cpp:2426–2441) — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturesatmylevel", numCreaturesAtLevel((count, level) => count === level), 0],
-	// NumCreaturesLTMyLevel (Triggers.cpp:2440–2455) — verified, unit-tested (r1830-count-triggers.test.js).
+	// NumCreaturesLTMyLevel (Triggers.cpp:2450–2465) — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturesltmylevel", numCreaturesAtLevel((count, level) => count < level), 0],
-	// NumCreaturesGTMyLevel (Triggers.cpp:2464–2479) — verified, unit-tested (r1830-count-triggers.test.js).
+	// NumCreaturesGTMyLevel (Triggers.cpp:2474–2489) — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturesgtmylevel", numCreaturesAtLevel((count, level) => count > level), 0],
-	// NumCreatureVsParty (Triggers.cpp:2481–2486) — verified, unit-tested (r1830-count-triggers.test.js).
+	// NumCreatureVsParty (Triggers.cpp:2491–2496) — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturevsparty", numCreaturesVsPartyEqual, 0],
-	// NumCreatureVsPartyGT (Triggers.cpp:2488–2493) — verified, unit-tested (r1830-count-triggers.test.js).
+	// NumCreatureVsPartyGT (Triggers.cpp:2498–2503) — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturevspartygt", numCreaturesVsPartyGT, 0],
-	// NumCreatureVsPartyLT (Triggers.cpp:2495–2500) — verified, unit-tested (r1830-count-triggers.test.js).
+	// NumCreatureVsPartyLT (Triggers.cpp:2505–2510) — verified, unit-tested (r1830-count-triggers.test.js).
 	["numcreaturevspartylt", numCreaturesVsPartyLT, 0],
-	// PartyLevelVs aliases NumCreatureVsParty (GameScript.cpp:384–386) — verified, unit-tested (r1830-count-triggers.test.js).
+	// PartyLevelVs aliases NumCreatureVsParty (GameScript.cpp:388–390) — verified, unit-tested (r1830-count-triggers.test.js).
 	["partylevelvs", numCreaturesVsPartyEqual, 0],
 	// PartyLevelVsGT — verified, unit-tested (r1830-count-triggers.test.js).
 	["partylevelvsgt", numCreaturesVsPartyGT, 0],
 	// PartyLevelVsLT — verified, unit-tested (r1830-count-triggers.test.js).
 	["partylevelvslt", numCreaturesVsPartyLT, 0],
-	// Morale / MoraleGT / MoraleLT (Triggers.cpp:2502–2545) — IE_MORALEBREAK, signed.
+	// Morale / MoraleGT / MoraleLT (Triggers.cpp:2512–2555) — IE_MORALEBREAK, signed.
 	["morale", moraleCompare((a, b) => a === b), 0],
 	["moralegt", moraleCompare((a, b) => a > b), 0],
 	["moralelt", moraleCompare((a, b) => a < b), 0],
@@ -933,11 +933,11 @@ export const statTriggerLinks = [
 	["reputation", reputationCompare((a, b) => a === b), 0],
 	["reputationgt", reputationCompare((a, b) => a > b), 0],
 	["reputationlt", reputationCompare((a, b) => a < b), 0],
-	// Difficulty / DifficultyGT / DifficultyLT (Triggers.cpp:3579–3603).
+	// Difficulty / DifficultyGT / DifficultyLT (Triggers.cpp:3589–3613).
 	[
 		"difficulty",
 		(_sender, trigger, runtime) => {
-			// Triggers.cpp:3581–3587 — `ieDword diff` then `diff + 1`, an unsigned add
+			// Triggers.cpp:3591–3597 — `ieDword diff` then `diff + 1`, an unsigned add
 			// (R26-T2, r2116). The dictionary value is 0..5, so this only wraps on a mod.
 			const diff = ((runtime.matching.game?.difficulty ?? 0) + 1) >>> 0;
 			// hack for compatibility: mode 0 means EQUALS
@@ -958,18 +958,18 @@ export const statTriggerLinks = [
 			((runtime.matching.game?.difficulty ?? 0) + 1) >>> 0 < trigger.int0Parameter >>> 0 ? 1 : 0,
 		0,
 	],
-	// HotKey (Triggers.cpp:3287–3290)
+	// HotKey (Triggers.cpp:3297–3300)
 	[
 		"hotkey",
 		(sender, trigger) => (sender.matchTrigger(TRIGGER.hotkey, trigger.int0Parameter) ? 1 : 0),
 		0,
 	],
-	["combatcounter", combatCounterCompare((counter, value) => counter === value), 0], // Triggers.cpp:3292–3295
-	// CombatCounterGT (Triggers.cpp:3297–3300) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	["combatcounter", combatCounterCompare((counter, value) => counter === value), 0], // Triggers.cpp:3302–3305
+	// CombatCounterGT (Triggers.cpp:3307–3310) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["combatcountergt", combatCounterCompare((counter, value) => counter > value), 0],
-	// CombatCounterLT (Triggers.cpp:3302–3305) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// CombatCounterLT (Triggers.cpp:3312–3315) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["combatcounterlt", combatCounterCompare((counter, value) => counter < value), 0],
-	// InMyArea (Triggers.cpp:2921–2932)
+	// InMyArea (Triggers.cpp:2931–2942)
 	[
 		"inmyarea",
 		(sender, trigger, runtime) => {
@@ -980,9 +980,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Range (Triggers.cpp:1535–1580) — squared distance vs (int0+1)^2, DiffMode int1.
+	// Range (Triggers.cpp:1545–1590) — squared distance vs (int0+1)^2, DiffMode int1.
 	["range", rangeTrigger, 0],
-	// See / Detect / LOS (Triggers.cpp:2377–2404) — perception via SeeCore.
+	// See / Detect / LOS (Triggers.cpp:2387–2414) — perception via SeeCore.
 	[
 		"see",
 		(sender, trigger, runtime) =>
@@ -991,29 +991,29 @@ export const statTriggerLinks = [
 	],
 	["detect", (sender, trigger, runtime) => seeCore(sender, trigger, 2, runtime), 0],
 	["los", lineOfSightTrigger, 0],
-	// InView = the registration row at GameScript.cpp:240, aliasing LOS — verified, unit-tested (r1831-alias-triggers.test.js, perception.test.js).
+	// InView = the registration row at GameScript.cpp:244, aliasing LOS — verified, unit-tested (r1831-alias-triggers.test.js, perception.test.js).
 	["inview", lineOfSightTrigger, 0],
 	// --- plain event triggers (MatchTrigger) ---
-	["wasindialog", eventTrigger(TRIGGER.wasindialog), 0], // Triggers.cpp:849
-	["die", eventTrigger(TRIGGER.die), 0], // Triggers.cpp:1873
-	["tookdamage", eventTrigger(TRIGGER.tookdamage), 0], // Triggers.cpp:3405
-	["namelessbitthedust", eventTrigger(TRIGGER.namelessbitthedust), 0], // Triggers.cpp:1888
-	// TargetUnreachable (Triggers.cpp:2977–2980) — verified, unit-tested (r1834-event-triggers.test.js).
+	["wasindialog", eventTrigger(TRIGGER.wasindialog), 0], // Triggers.cpp:853
+	["die", eventTrigger(TRIGGER.die), 0], // Triggers.cpp:1883
+	["tookdamage", eventTrigger(TRIGGER.tookdamage), 0], // Triggers.cpp:3415
+	["namelessbitthedust", eventTrigger(TRIGGER.namelessbitthedust), 0], // Triggers.cpp:1898
+	// TargetUnreachable (Triggers.cpp:2987–2990) — verified, unit-tested (r1834-event-triggers.test.js).
 	["targetunreachable", eventTrigger(TRIGGER.targetunreachable), 0],
 	// --- object event triggers (MatchTriggerWithObject) ---
-	["walkedtotrigger", objectEventTrigger(TRIGGER.walkedtotrigger), 0], // Triggers.cpp:1699
-	["clicked", clickedTrigger, 0], // Triggers.cpp:1704
-	// TriggerClick = the registration row at GameScript.cpp:464, dispatching Clicked — verified, unit-tested (r1834-event-triggers.test.js).
+	["walkedtotrigger", objectEventTrigger(TRIGGER.walkedtotrigger), 0], // Triggers.cpp:1709
+	["clicked", clickedTrigger, 0], // Triggers.cpp:1714
+	// TriggerClick = the registration row at GameScript.cpp:468, dispatching Clicked — verified, unit-tested (r1834-event-triggers.test.js).
 	["triggerclick", clickedTrigger, 0],
-	["disarmed", objectEventTrigger(TRIGGER.disarmed), 0], // Triggers.cpp:1709
-	["stealfailed", objectEventTrigger(TRIGGER.stealfailed), 0], // Triggers.cpp:1715
-	["pickpocketfailed", objectEventTrigger(TRIGGER.pickpocketfailed), 0], // Triggers.cpp:1720
-	["picklockfailed", objectEventTrigger(TRIGGER.picklockfailed), 0], // Triggers.cpp:1725
-	["openfailed", openFailedTrigger, 0], // Triggers.cpp:1730
-	// FailedToOpen = the registration row at GameScript.cpp:147, dispatching OpenFailed — verified, unit-tested (r1834-event-triggers.test.js).
+	["disarmed", objectEventTrigger(TRIGGER.disarmed), 0], // Triggers.cpp:1719
+	["stealfailed", objectEventTrigger(TRIGGER.stealfailed), 0], // Triggers.cpp:1725
+	["pickpocketfailed", objectEventTrigger(TRIGGER.pickpocketfailed), 0], // Triggers.cpp:1730
+	["picklockfailed", objectEventTrigger(TRIGGER.picklockfailed), 0], // Triggers.cpp:1735
+	["openfailed", openFailedTrigger, 0], // Triggers.cpp:1740
+	// FailedToOpen = the registration row at GameScript.cpp:151, dispatching OpenFailed — verified, unit-tested (r1834-event-triggers.test.js).
 	["failedtoopen", openFailedTrigger, 0],
-	["disarmfailed", objectEventTrigger(TRIGGER.disarmfailed), 0], // Triggers.cpp:1735
-	// Opened also fires on a failed disarm (Triggers.cpp:1741–1745).
+	["disarmfailed", objectEventTrigger(TRIGGER.disarmfailed), 0], // Triggers.cpp:1745
+	// Opened also fires on a failed disarm (Triggers.cpp:1751–1755).
 	[
 		"opened",
 		(sender, trigger) =>
@@ -1023,19 +1023,19 @@ export const statTriggerLinks = [
 				: 0,
 		0,
 	],
-	["harmlessopened", objectEventTrigger(TRIGGER.harmlessopened), 0], // Triggers.cpp:1747
-	["closed", objectEventTrigger(TRIGGER.closed), 0], // Triggers.cpp:1753
-	["harmlessclosed", objectEventTrigger(TRIGGER.harmlessclosed), 0], // Triggers.cpp:1758
-	["unlocked", objectEventTrigger(TRIGGER.unlocked), 0], // Triggers.cpp:1764
-	["entered", objectEventTrigger(TRIGGER.entered), 0], // Triggers.cpp:1769
-	["harmlessentered", objectEventTrigger(TRIGGER.harmlessentered), 0], // Triggers.cpp:1774
-	["died", objectEventTrigger(TRIGGER.died), 0], // Triggers.cpp:1878
-	["partymemberdied", objectEventTrigger(TRIGGER.partymemberdied), 0], // Triggers.cpp:1883
-	["killed", objectEventTrigger(TRIGGER.killed), 0], // Triggers.cpp:1893
-	["attackedby", attackedBy, 0], // Triggers.cpp:3395–3403
-	// PST AssaltedBy alias (GameScript.cpp:72) — verified, unit-tested (r1836-help-misc-triggers.test.js).
+	["harmlessopened", objectEventTrigger(TRIGGER.harmlessopened), 0], // Triggers.cpp:1757
+	["closed", objectEventTrigger(TRIGGER.closed), 0], // Triggers.cpp:1763
+	["harmlessclosed", objectEventTrigger(TRIGGER.harmlessclosed), 0], // Triggers.cpp:1768
+	["unlocked", objectEventTrigger(TRIGGER.unlocked), 0], // Triggers.cpp:1774
+	["entered", objectEventTrigger(TRIGGER.entered), 0], // Triggers.cpp:1779
+	["harmlessentered", objectEventTrigger(TRIGGER.harmlessentered), 0], // Triggers.cpp:1784
+	["died", objectEventTrigger(TRIGGER.died), 0], // Triggers.cpp:1888
+	["partymemberdied", objectEventTrigger(TRIGGER.partymemberdied), 0], // Triggers.cpp:1893
+	["killed", objectEventTrigger(TRIGGER.killed), 0], // Triggers.cpp:1903
+	["attackedby", attackedBy, 0], // Triggers.cpp:3405–3413
+	// PST AssaltedBy alias (GameScript.cpp:76) — verified, unit-tested (r1836-help-misc-triggers.test.js).
 	["assaltedby", attackedBy, 0],
-	// Help (Triggers.cpp:3499–3508) — verified, unit-tested (r1836-help-misc-triggers.test.js).
+	// Help (Triggers.cpp:3509–3518) — verified, unit-tested (r1836-help-misc-triggers.test.js).
 	[
 		"help",
 		(sender, trigger, runtime) => {
@@ -1048,7 +1048,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// HelpEX (Triggers.cpp:3440–3497) — verified, unit-tested (r1836-help-misc-triggers.test.js).
+	// HelpEX (Triggers.cpp:3450–3507) — verified, unit-tested (r1836-help-misc-triggers.test.js).
 	[
 		"helpex",
 		(sender, trigger, runtime) => {
@@ -1067,42 +1067,42 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	["hitby", objectEventTrigger(TRIGGER.hitby, true), 0], // Triggers.cpp:3410
-	["heard", objectEventTrigger(TRIGGER.heard, true), 0], // Triggers.cpp:3415
-	["detected", objectEventTrigger(TRIGGER.detected, true), 0], // Triggers.cpp:3420
-	["receivedorder", objectEventTrigger(TRIGGER.receivedorder, true), 0], // Triggers.cpp:3510
-	["joins", objectEventTrigger(TRIGGER.joins), 0], // Triggers.cpp:3515
-	["leaves", objectEventTrigger(TRIGGER.leaves), 0], // Triggers.cpp:3520
-	// TrapTriggered (Triggers.cpp:3307–3310) — verified, unit-tested (r1834-event-triggers.test.js).
+	["hitby", objectEventTrigger(TRIGGER.hitby, true), 0], // Triggers.cpp:3420
+	["heard", objectEventTrigger(TRIGGER.heard, true), 0], // Triggers.cpp:3425
+	["detected", objectEventTrigger(TRIGGER.detected, true), 0], // Triggers.cpp:3430
+	["receivedorder", objectEventTrigger(TRIGGER.receivedorder, true), 0], // Triggers.cpp:3520
+	["joins", objectEventTrigger(TRIGGER.joins), 0], // Triggers.cpp:3525
+	["leaves", objectEventTrigger(TRIGGER.leaves), 0], // Triggers.cpp:3530
+	// TrapTriggered (Triggers.cpp:3317–3320) — verified, unit-tested (r1834-event-triggers.test.js).
 	["traptriggered", objectEventTrigger(TRIGGER.traptriggered), 0],
-	// TurnedBy (Triggers.cpp:4267–4270) — verified, unit-tested (r1834-event-triggers.test.js).
+	// TurnedBy (Triggers.cpp:4277–4280) — verified, unit-tested (r1834-event-triggers.test.js).
 	["turnedby", objectEventTrigger(TRIGGER.turnedby), 0],
-	// SpellCast (Triggers.cpp:4216–4219) — verified, unit-tested (r1834-event-triggers.test.js).
+	// SpellCast (Triggers.cpp:4226–4229) — verified, unit-tested (r1834-event-triggers.test.js).
 	["spellcast", objectEventTrigger(TRIGGER.spellcast, true), 0],
-	// SpellCastPriest (Triggers.cpp:4221–4224) — verified, unit-tested (r1834-event-triggers.test.js).
+	// SpellCastPriest (Triggers.cpp:4231–4234) — verified, unit-tested (r1834-event-triggers.test.js).
 	["spellcastpriest", objectEventTrigger(TRIGGER.spellcastpriest, true), 0],
-	// SpellCastInnate (Triggers.cpp:4226–4229) — verified, unit-tested (r1834-event-triggers.test.js).
+	// SpellCastInnate (Triggers.cpp:4236–4239) — verified, unit-tested (r1834-event-triggers.test.js).
 	["spellcastinnate", objectEventTrigger(TRIGGER.spellcastinnate, true), 0],
-	// SpellCastOnMe (Triggers.cpp:4231–4234) — verified, unit-tested (r1834-event-triggers.test.js).
+	// SpellCastOnMe (Triggers.cpp:4241–4244) — verified, unit-tested (r1834-event-triggers.test.js).
 	["spellcastonme", objectEventTrigger(TRIGGER.spellcastonme, true), 0],
-	// SecretDoorDetected (Triggers.cpp:4840–4850) — verified, unit-tested (r1834-event-triggers.test.js).
+	// SecretDoorDetected (Triggers.cpp:4850–4860) — verified, unit-tested (r1834-event-triggers.test.js).
 	[
 		"secretdoordetected",
 		(sender, trigger, runtime) => {
 			const door = runtime.matching.getScriptableFromObject(sender, trigger);
 			if (door?.Type !== ST_DOOR) return 0;
 			if (!sender.matchTrigger(TRIGGER.secreddoordetected, door.getGlobalID())) return 0;
-			// Triggers.cpp:4847 — `door->IsOpen() == parameters->int0Parameter` promotes the
+			// Triggers.cpp:4857 — `door->IsOpen() == parameters->int0Parameter` promotes the
 			// bool to int in C++; under `===` the boolean never equals the number, so this
 			// trigger could not fire at all (r1834 ST-1).
 			return Number(door.isOpen()) === trigger.int0Parameter >>> 0 ? 1 : 0;
 		},
 		0,
 	],
-	["areacheck", areaCheck, 0], // Triggers.cpp:2816–2825
-	// CreatureInArea = the registration row at GameScript.cpp:122, aliasing AreaCheck — verified, unit-tested (r1831-alias-triggers.test.js, area-xp-triggers.test.js).
+	["areacheck", areaCheck, 0], // Triggers.cpp:2826–2835
+	// CreatureInArea = the registration row at GameScript.cpp:126, aliasing AreaCheck — verified, unit-tested (r1831-alias-triggers.test.js, area-xp-triggers.test.js).
 	["creatureinarea", areaCheck, 0],
-	// AreaCheckObject (Triggers.cpp:2827–2842) — verified, unit-tested (r1835-area-counter-triggers.test.js).
+	// AreaCheckObject (Triggers.cpp:2837–2852) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	[
 		"areacheckobject",
 		(sender, trigger, runtime) => {
@@ -1114,12 +1114,12 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CurrentAreaIs (Triggers.cpp:2845–2858) — verified, unit-tested (r1835-area-counter-triggers.test.js).
+	// CurrentAreaIs (Triggers.cpp:2855–2868) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	[
 		"currentareais",
 		(sender, trigger, runtime) => {
 			const target = runtime.matching.getScriptableFromObject(sender, trigger);
-			// Triggers.cpp:2849 — `ResRef::Format("AR{:04d}", parameters->int0Parameter)`, and the
+			// Triggers.cpp:2859 — `ResRef::Format("AR{:04d}", parameters->int0Parameter)`, and the
 			// field is a signed `int` (GameScript.h:148), so a negative int0 formats sign-aware
 			// ("ar-001"). r1835 briefly changed this to an unsigned format; ST-2 is disproven.
 			const number = trigger.int0Parameter;
@@ -1131,11 +1131,11 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InWatchersKeep (Triggers.cpp:2862–2879, GameScript.cpp:241) — verified, unit-tested (r1831-alias-triggers.test.js).
+	// InWatchersKeep (Triggers.cpp:2872–2889, GameScript.cpp:245) — verified, unit-tested (r1831-alias-triggers.test.js).
 	["inwatcherskeep", areaStartsWith, 0],
-	// Long Watcher's Keep alias (GameScript.cpp:62) — verified, unit-tested (r1831-alias-triggers.test.js).
+	// Long Watcher's Keep alias (GameScript.cpp:66) — verified, unit-tested (r1831-alias-triggers.test.js).
 	["amiinwatcherskeeppleaseignorethelackofapostophe", areaStartsWith, 0],
-	// AreaCheckAllegiance (Triggers.cpp:4868–4879) — verified, unit-tested (r1835-area-counter-triggers.test.js).
+	// AreaCheckAllegiance (Triggers.cpp:4878–4889) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	[
 		"areacheckallegiance",
 		(sender, trigger) =>
@@ -1151,7 +1151,7 @@ export const statTriggerLinks = [
 				: 0,
 		0,
 	],
-	// AreaType (Triggers.cpp:2934–2941) — area flags; no map returns 1 (upstream).
+	// AreaType (Triggers.cpp:2944–2951) — area flags; no map returns 1 (upstream).
 	[
 		"areatype",
 		(sender, trigger) => {
@@ -1161,7 +1161,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// XP / XPGT / XPLT (Triggers.cpp:2101–2140) — unsigned IE_XP compare.
+	// XP / XPGT / XPLT (Triggers.cpp:2111–2150) — unsigned IE_XP compare.
 	["xp", xpCompare((a, b) => a === b), 0],
 	["xpgt", xpCompare((a, b) => a > b), 0],
 	["xplt", xpCompare((a, b) => a < b), 0],
@@ -1187,7 +1187,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Class (Triggers.cpp:172–185) — ID_Class (*_ALL groups), marks class.
+	// Class (Triggers.cpp:173–186) — ID_Class (*_ALL groups), marks class.
 	[
 		"class",
 		(sender, trigger, runtime) => {
@@ -1201,7 +1201,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// ClassEx (Triggers.cpp:187–196) — ID_Class without the LastTrigger mark.
+	// ClassEx (Triggers.cpp:188–197) — ID_Class without the LastTrigger mark.
 	[
 		"classex",
 		(sender, trigger, runtime) => {
@@ -1210,7 +1210,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Faction / Team (Triggers.cpp:198–218) — plain stat equality, no mark.
+	// Faction / Team (Triggers.cpp:199–219) — plain stat equality, no mark.
 	[
 		"faction",
 		(sender, trigger, runtime) => {
@@ -1227,7 +1227,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// SubRace (Triggers.cpp:220–238) — subrace | (race << 16) when subrace set.
+	// SubRace (Triggers.cpp:221–239) — subrace | (race << 16) when subrace set.
 	[
 		"subrace",
 		(sender, trigger, runtime) => {
@@ -1239,33 +1239,33 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NumItems / GT / LT (Triggers.cpp:953–971) — NumItemsCore compare.
+	// NumItems / GT / LT (Triggers.cpp:957–975) — NumItemsCore compare.
 	["numitems", numItemsEqual, 0],
 	["numitemsgt", numItemsGT, 0],
 	["numitemslt", numItemsLT, 0],
-	// ObjItemCountEQ = the registration row at GameScript.cpp:360 — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
+	// ObjItemCountEQ = the registration row at GameScript.cpp:364 — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["objitemcounteq", numItemsEqual, 0],
-	// ObjItemCountGT = the registration row at GameScript.cpp:361 — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
+	// ObjItemCountGT = the registration row at GameScript.cpp:365 — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["objitemcountgt", numItemsGT, 0],
-	// ObjItemCountLT = the registration row at GameScript.cpp:362 — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
+	// ObjItemCountLT = the registration row at GameScript.cpp:366 — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["objitemcountlt", numItemsLT, 0],
-	// NumItemsParty / GT / LT (Triggers.cpp:890–927) — party stack sum, bags counted.
+	// NumItemsParty / GT / LT (Triggers.cpp:894–931) — party stack sum, bags counted.
 	["numitemsparty", partyItemsEqual, 0],
 	["numitemspartygt", partyItemsGT, 0],
 	["numitemspartylt", partyItemsLT, 0],
-	// PartyItemCountEQ = the registration row at GameScript.cpp:381 — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
+	// PartyItemCountEQ = the registration row at GameScript.cpp:385 — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["partyitemcounteq", partyItemsEqual, 0],
-	// PartyItemCountGT = the registration row at GameScript.cpp:382 — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
+	// PartyItemCountGT = the registration row at GameScript.cpp:386 — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["partyitemcountgt", partyItemsGT, 0],
-	// PartyItemCountLT = the registration row at GameScript.cpp:383 — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
+	// PartyItemCountLT = the registration row at GameScript.cpp:387 — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["partyitemcountlt", partyItemsLT, 0],
-	// TotalItemCnt / Exclude / GT / LT (Triggers.cpp:929–1018) — all items minus a resref.
+	// TotalItemCnt / Exclude / GT / LT (Triggers.cpp:933–1022) — all items minus a resref.
 	// The oracle casts the target with As<Actor> and returns 0 for non-actors (containers
 	// included), unlike NumItemsCore which legitimately accepts containers.
 	...["", "exclude"].flatMap((variant) => {
 		const count = (s, t, r) => {
 			const scr = r.matching.getScriptableFromObject(s, t);
-			if (scr?.Type !== ScriptableType.ST_ACTOR) return null; // Triggers.cpp:932–935
+			if (scr?.Type !== ScriptableType.ST_ACTOR) return null; // Triggers.cpp:936–939
 			const inv = invOf(scr);
 			const total = inv.countItems("", true);
 			return variant === "" ? total : total - inv.countItems(t.resref0Parameter, true);
@@ -1298,7 +1298,7 @@ export const statTriggerLinks = [
 			],
 		];
 	}),
-	// Contains (Triggers.cpp:1020–1034) — a container's inventory has the item.
+	// Contains (Triggers.cpp:1024–1038) — a container's inventory has the item.
 	[
 		"contains",
 		(sender, trigger, runtime) => {
@@ -1317,7 +1317,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// StoreHasItem (Triggers.cpp:1036–1043) — gemrb extension, store lookup.
+	// StoreHasItem (Triggers.cpp:1040–1047) — gemrb extension, store lookup.
 	[
 		"storehasitem",
 		(sender, trigger, runtime) =>
@@ -1330,11 +1330,11 @@ export const statTriggerLinks = [
 				: 0,
 		0,
 	],
-	// HasItem / HasItemType (Triggers.cpp:1045–1082).
+	// HasItem / HasItemType (Triggers.cpp:1049–1086).
 	["hasitem", hasItemTrigger, 0],
-	// HasItemType = the registration row at GameScript.cpp:196, aliasing HasItem — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
+	// HasItemType = the registration row at GameScript.cpp:200, aliasing HasItem — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["hasitemtype", hasItemTrigger, 0],
-	// ItemIsIdentified (Triggers.cpp:1084–1104) — Nothing filter → LastTalkedToBy.
+	// ItemIsIdentified (Triggers.cpp:1088–1108) — Nothing filter → LastTalkedToBy.
 	[
 		"itemisidentified",
 		(sender, trigger, runtime) => {
@@ -1357,13 +1357,13 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// HasItemSlot (Triggers.cpp:1106–1122).
+	// HasItemSlot (Triggers.cpp:1110–1126).
 	["hasitemslot", hasItemSlotTrigger, 0],
-	// CheckItemSlot and HasItemInSlot (GameScript.cpp:97/194) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
+	// CheckItemSlot and HasItemInSlot (GameScript.cpp:101/194) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["checkitemslot", hasItemSlotTrigger, 0],
 	// HasItemInSlot aliases HasItemSlot — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["hasiteminslot", hasItemSlotTrigger, 0],
-	// HasItemCategory (Triggers.cpp:4699–4727) — verified, unit-tested (r1837-item-turn-triggers.test.js).
+	// HasItemCategory (Triggers.cpp:4709–4737) — verified, unit-tested (r1837-item-turn-triggers.test.js).
 	[
 		"hasitemcategory",
 		(sender, trigger, runtime) => {
@@ -1387,7 +1387,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// HasItemTypeSlot (Triggers.cpp:1124–1149) — gemrb extension.
+	// HasItemTypeSlot (Triggers.cpp:1128–1153) — gemrb extension.
 	[
 		"hasitemtypeslot",
 		(sender, trigger, runtime) => {
@@ -1402,15 +1402,15 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// HasItemEquipped (Triggers.cpp:1151–1174) — not in backpack/magic slot.
+	// HasItemEquipped (Triggers.cpp:1155–1178) — not in backpack/magic slot.
 	["hasitemequipped", hasItemEquippedTrigger, 0],
-	// BG2 HasItemEquiped spelling (GameScript.cpp:190) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
+	// BG2 HasItemEquiped spelling (GameScript.cpp:194) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["hasitemequiped", hasItemEquippedTrigger, 0],
-	// HasItemEquippedReal (Triggers.cpp:1176–1215) — weapon slots need EQUIPPED.
+	// HasItemEquippedReal (Triggers.cpp:1180–1219) — weapon slots need EQUIPPED.
 	["hasitemequippedreal", hasItemEquippedRealTrigger, 0],
-	// BG2 HasItemEquipedReal spelling (GameScript.cpp:191) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
+	// BG2 HasItemEquipedReal spelling (GameScript.cpp:195) — verified, unit-tested (r1831-alias-triggers.test.js, stat-trigger-links.test.js).
 	["hasitemequipedreal", hasItemEquippedRealTrigger, 0],
-	// Acquired (Triggers.cpp:1201–1212) — sender's recently-acquired item.
+	// Acquired (Triggers.cpp:1205–1216) — sender's recently-acquired item.
 	[
 		"acquired",
 		(sender, trigger) => {
@@ -1419,7 +1419,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// PartyHasItem (Triggers.cpp:1218–1232) — gemrb extension, inventory flags.
+	// PartyHasItem (Triggers.cpp:1222–1236) — gemrb extension, inventory flags.
 	[
 		"partyhasitem",
 		(sender, trigger, runtime) =>
@@ -1431,7 +1431,7 @@ export const statTriggerLinks = [
 			),
 		0,
 	],
-	// PartyHasItemIdentified (Triggers.cpp:1232–1244).
+	// PartyHasItemIdentified (Triggers.cpp:1236–1248).
 	[
 		"partyhasitemidentified",
 		(sender, trigger, runtime) => {
@@ -1456,7 +1456,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InventoryFull (Triggers.cpp:1246–1258) — no candidate inventory slot.
+	// InventoryFull (Triggers.cpp:1250–1262) — no candidate inventory slot.
 	[
 		"inventoryfull",
 		(sender, trigger, runtime) => {
@@ -1474,11 +1474,11 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NumDead / GT / LT (Triggers.cpp:624–665) — death variable compare.
+	// NumDead / GT / LT (Triggers.cpp:628–669) — death variable compare.
 	["numdead", (s, t, r) => (deathVar(s, t, r) === t.int0Parameter >>> 0 ? 1 : 0), 0],
 	["numdeadgt", (s, t, r) => (deathVar(s, t, r) > t.int0Parameter >>> 0 ? 1 : 0), 0],
 	["numdeadlt", (s, t, r) => (deathVar(s, t, r) < t.int0Parameter >>> 0 ? 1 : 0), 0],
-	// SummoningLimit / GT / LT (Triggers.cpp:859–889) — map summon count.
+	// SummoningLimit / GT / LT (Triggers.cpp:863–893) — map summon count.
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
@@ -1492,15 +1492,15 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// GameScript.cpp:187 binds `hasinnateability` to GameScript::HaveSpell with the comment
-	// "these must be the same" — the name means HaveSpell, not Triggers.cpp:1260's
+	// GameScript.cpp:191 binds `hasinnateability` to GameScript::HaveSpell with the comment
+	// "these must be the same" — the name means HaveSpell, not Triggers.cpp:1264's
 	// HasInnateAbility (which reads the trigger's object parameter and is never registered, so
 	// upstream can only reach it through this table). Ported as the same handler, as upstream.
 	["hasinnateability", haveSpell, 0],
-	["havespell", haveSpell, 0], // Triggers.cpp:1274–1291
-	// HaveSpellRES = the registration row at GameScript.cpp:205 — verified, unit-tested (stat-trigger-links.test.js).
+	["havespell", haveSpell, 0], // Triggers.cpp:1278–1296
+	// HaveSpellRES = the registration row at GameScript.cpp:209 — verified, unit-tested (stat-trigger-links.test.js).
 	["havespellres", haveSpell, 0],
-	// HaveAnySpells (Triggers.cpp:1293–1301), as of upstream df8fd3bdd (HAVESPELL-1).
+	// HaveAnySpells (Triggers.cpp:1298–1311), as of upstream df8fd3bdd (HAVESPELL-1).
 	[
 		"haveanyspells",
 		(sender) => {
@@ -1514,7 +1514,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// HaveSpellParty (Triggers.cpp:1303–1326).
+	// HaveSpellParty (Triggers.cpp:1313–1336).
 	[
 		"havespellparty",
 		(_sender, trigger, runtime) => {
@@ -1531,16 +1531,16 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	["knowspell", knowSpell, 0], // Triggers.cpp:1328–1340
-	// HaveKnownSpell = the registration row at GameScript.cpp:201 — verified, unit-tested (stat-trigger-links.test.js).
+	["knowspell", knowSpell, 0], // Triggers.cpp:1338–1350
+	// HaveKnownSpell = the registration row at GameScript.cpp:205 — verified, unit-tested (stat-trigger-links.test.js).
 	["haveknownspell", knowSpell, 0],
-	// HaveKnownSpellRES = the registration row at GameScript.cpp:202 — verified, unit-tested (stat-trigger-links.test.js).
+	// HaveKnownSpellRES = the registration row at GameScript.cpp:206 — verified, unit-tested (stat-trigger-links.test.js).
 	["haveknownspellres", knowSpell, 0],
-	// DamageTaken / GT / LT (Triggers.cpp:1975–2015) — sender's LastDamage.
+	// DamageTaken / GT / LT (Triggers.cpp:1985–2025) — sender's LastDamage.
 	["damagetaken", (s, t) => (asActor(s) && asActor(s).LastDamage === t.int0Parameter ? 1 : 0), 0],
 	["damagetakengt", (s, t) => (asActor(s) && asActor(s).LastDamage > t.int0Parameter ? 1 : 0), 0],
 	["damagetakenlt", (s, t) => (asActor(s) && asActor(s).LastDamage < t.int0Parameter ? 1 : 0), 0],
-	// HPLost / GT / LT (Triggers.cpp:2017–2061) — maxHP minus base HP, signed.
+	// HPLost / GT / LT (Triggers.cpp:2027–2071) — maxHP minus base HP, signed.
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
@@ -1555,7 +1555,7 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// HPPercent / GT / LT (Triggers.cpp:2062–2101) — GetHPPercent, marks hpgt.
+	// HPPercent / GT / LT (Triggers.cpp:2072–2111) — GetHPPercent, marks hpgt.
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
@@ -1573,9 +1573,9 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// CheckSkill / GT / LT (Triggers.cpp:2143–2268) — GetSkill(ids=true). The skillstats
+	// CheckSkill / GT / LT (Triggers.cpp:2153–2278) — GetSkill(ids=true). The skillstats
 	// system is ported: `skillsta.2da` fills `skillStatsTable`/`stat2SkillMap` at boot
-	// (boot.js, Actor.cpp:2168–2190) and `Actor.getSkill` reads them, so the comment that
+	// (boot.js, Actor.cpp:2171–2193) and `Actor.getSkill` reads them, so the comment that
 	// claimed it "rides the actor seam until ported" was stale (R17-TH-05, r2107).
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
@@ -1592,18 +1592,18 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// RandomNum / GT / LT (Triggers.cpp:2611–2633) — the per-tick random value.
+	// RandomNum / GT / LT (Triggers.cpp:2621–2643) — the per-tick random value.
 	// upstream compares (int1-1) against RandomNumValue % int0.
 	["randomnum", (s, t, r) => randNumCmp(t, r, (a, b) => a === b), 0],
 	["randomnumgt", (s, t, r) => randNumCmp(t, r, (a, b) => a < b), 0],
 	["randomnumlt", (s, t, r) => randNumCmp(t, r, (a, b) => a > b), 0],
-	// OpenState (Triggers.cpp:2635–2661) — door open / container unlocked.
+	// OpenState (Triggers.cpp:2645–2671) — door open / container unlocked.
 	[
 		"openstate",
 		(sender, trigger, runtime) => {
 			const tar = runtime.matching.getScriptableFromObject(sender, trigger);
 			if (!tar) {
-				// Triggers.cpp:2639–2644: the ERROR is gated on trigger-debug mode upstream
+				// Triggers.cpp:2649–2654: the ERROR is gated on trigger-debug mode upstream
 				if (inDebugMode(DebugMode.TRIGGERS))
 					(runtime.log ?? defaultRuntimeLog)(
 						"error",
@@ -1618,12 +1618,12 @@ export const statTriggerLinks = [
 			(runtime.log ?? defaultRuntimeLog)(
 				"error",
 				`OpenState: Not a door/container: ${tar.getScriptName?.() ?? ""}`,
-			); // Triggers.cpp:2659
+			); // Triggers.cpp:2669
 			return 0;
 		},
 		0,
 	],
-	// IsLocked (Triggers.cpp:2663–2678) — Highlightable lock state.
+	// IsLocked (Triggers.cpp:2673–2688) — Highlightable lock state.
 	[
 		"islocked",
 		(sender, trigger, runtime) => {
@@ -1632,19 +1632,19 @@ export const statTriggerLinks = [
 				(runtime.log ?? defaultRuntimeLog)(
 					"error",
 					`Couldn't find door/container 2: ${trigger.objectParameter?.objectName ?? "<NULL>"}`,
-				); // Triggers.cpp:2667
+				); // Triggers.cpp:2677
 				return 0;
 			}
 			if (typeof tar.isLocked === "function") return tar.isLocked() ? 1 : 0;
 			(runtime.log ?? defaultRuntimeLog)(
 				"error",
 				`IsLocked: Not a door/container: ${tar.getScriptName?.() ?? ""}`,
-			); // Triggers.cpp:2676
+			); // Triggers.cpp:2686
 			return 0;
 		},
 		0,
 	],
-	// Level / GT / LT (Triggers.cpp:2680–2778) — GetXPLevel(true), unsigned.
+	// Level / GT / LT (Triggers.cpp:2690–2788) — GetXPLevel(true), unsigned.
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
@@ -1658,7 +1658,7 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// NumTimesInteracted / GT / LT (Triggers.cpp:1391–1442) — PCStats.Interact.
+	// NumTimesInteracted / GT / LT (Triggers.cpp:1401–1452) — PCStats.Interact.
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
@@ -1677,7 +1677,7 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// IsTeamBitOn (Triggers.cpp:242–256) — sender or object's IE_TEAM bit.
+	// IsTeamBitOn (Triggers.cpp:243–257) — sender or object's IE_TEAM bit.
 	[
 		"isteambiton",
 		(sender, trigger, runtime) => {
@@ -1689,7 +1689,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InPartySlot (Triggers.cpp:336–340) — the PC in slot int0 matches the object.
+	// InPartySlot (Triggers.cpp:337–344) — the PC in slot int0 matches the object.
 	[
 		"inpartyslot",
 		(sender, trigger, runtime) => {
@@ -1701,7 +1701,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsAClown (Triggers.cpp:353–360) — object is an actor.
+	// IsAClown (Triggers.cpp:357–364) — object is an actor.
 	[
 		"isaclown",
 		(sender, trigger, runtime) => {
@@ -1710,7 +1710,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsGabber (Triggers.cpp:362–375) — object is the current dialog speaker.
+	// IsGabber (Triggers.cpp:366–379) — object is the current dialog speaker.
 	[
 		"isgabber",
 		(sender, trigger, runtime) => {
@@ -1721,16 +1721,16 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsActive (Triggers.cpp:377–406) — actor schedule / container enabled /
+	// IsActive (Triggers.cpp:381–410) — actor schedule / container enabled /
 	// infopoint active; a name resolving to no scriptable falls back to the
-	// ambient manager (:380–384 — ambient sound sources are "active" too).
+	// ambient manager (:384–388 — ambient sound sources are "active" too).
 	[
 		"isactive",
 		(sender, trigger, runtime) => {
 			const scr = runtime.matching.getScriptableFromObject(sender, trigger);
 			if (!scr) {
 				const name = trigger.objectParameter?.objectNameVar ?? trigger.objectParameter?.objectName;
-				// Triggers.cpp:381 core->GetAmbientManager(); the runtime member was never set (CHU-96)
+				// Triggers.cpp:385 core->GetAmbientManager(); the runtime member was never set (CHU-96)
 				return name && getAmbientManager()?.isActive?.(name) ? 1 : 0;
 			}
 			switch (scr.Type) {
@@ -1748,7 +1748,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InTrap (Triggers.cpp:408–421) — IF_INTRAP internal flag.
+	// InTrap (Triggers.cpp:412–425) — IF_INTRAP internal flag.
 	[
 		"intrap",
 		(sender, trigger, runtime) => {
@@ -1757,7 +1757,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// School (Triggers.cpp:436–450) — IE_KIT == 0x20 << int0.
+	// School (Triggers.cpp:440–454) — IE_KIT == 0x20 << int0.
 	[
 		"school",
 		(sender, trigger, runtime) => {
@@ -1766,7 +1766,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// ObjectActionListEmpty / ActionListEmpty (Triggers.cpp:1493–1518).
+	// ObjectActionListEmpty / ActionListEmpty (Triggers.cpp:1503–1528).
 	[
 		"objectactionlistempty",
 		(sender, trigger, runtime) => {
@@ -1780,7 +1780,7 @@ export const statTriggerLinks = [
 		(sender) => (!sender.getCurrentAction() && !sender.getNextAction() ? 1 : 0),
 		0,
 	],
-	// CheckSpellState (Triggers.cpp:2547–2564) — spellStates bit, index <= 255.
+	// CheckSpellState (Triggers.cpp:2557–2574) — spellStates bit, index <= 255.
 	[
 		"checkspellstate",
 		(sender, trigger, runtime) => {
@@ -1793,7 +1793,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NotStateCheck (Triggers.cpp:2596–2610) — IE_STATE_ID, marks statecheck like
+	// NotStateCheck (Triggers.cpp:2606–2620) — IE_STATE_ID, marks statecheck like
 	// StateCheck does (the statecheck row itself is registered above; w10 GS-11 removed
 	// this shadowed copy).
 	[
@@ -1809,7 +1809,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// ExtendedStateCheck (Triggers.cpp:2581–2595) — IE_EXTSTATE_ID, no mark.
+	// ExtendedStateCheck (Triggers.cpp:2591–2605) — IE_EXTSTATE_ID, no mark.
 	[
 		"extendedstatecheck",
 		(sender, trigger, runtime) => {
@@ -1818,7 +1818,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// PersonalSpaceDistance (Triggers.cpp:1522–1533).
+	// PersonalSpaceDistance (Triggers.cpp:1532–1543).
 	[
 		"personalspacedistance",
 		(sender, trigger, runtime) => {
@@ -1827,7 +1827,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// AtLocation (Triggers.cpp:1619–1633) — strict position equality.
+	// AtLocation (Triggers.cpp:1629–1643) — strict position equality.
 	[
 		"atlocation",
 		(sender, trigger, runtime) => {
@@ -1836,7 +1836,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NearLocation (Triggers.cpp:1635–1659) — point or coordinate form.
+	// NearLocation (Triggers.cpp:1645–1669) — point or coordinate form.
 	[
 		"nearlocation",
 		(sender, trigger, runtime) => {
@@ -1854,13 +1854,13 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// TriggerTrigger (Triggers.cpp:1694–1697) — link name "trigger".
+	// TriggerTrigger (Triggers.cpp:1704–1707) — link name "trigger".
 	[
 		"trigger",
 		(sender, trigger) => (sender.matchTrigger(TRIGGER.trigger, trigger.int0Parameter) ? 1 : 0),
 		0,
 	],
-	// CreatureHidden (Triggers.cpp:1848–1866) — avatarremoval or not IF_VISIBLE.
+	// CreatureHidden (Triggers.cpp:1858–1876) — avatarremoval or not IF_VISIBLE.
 	[
 		"creaturehidden",
 		(sender, trigger, runtime) => {
@@ -1871,9 +1871,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// BecameVisible (Triggers.cpp:1868–1871).
+	// BecameVisible (Triggers.cpp:1878–1881).
 	["becamevisible", (sender) => (sender.matchTrigger(TRIGGER.becamevisible) ? 1 : 0), 0],
-	// IsOverMe (Triggers.cpp:1779–1808) — a proximity trap with an actor over it.
+	// IsOverMe (Triggers.cpp:1789–1818) — a proximity trap with an actor over it.
 	[
 		"isoverme",
 		(sender, trigger, runtime) => {
@@ -1905,7 +1905,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InLine (Triggers.cpp:1583–1617) — sender/scr1/scr2 angle < 30 degrees.
+	// InLine (Triggers.cpp:1593–1627) — sender/scr1/scr2 angle < 30 degrees.
 	[
 		"inline",
 		(sender, trigger, runtime) => {
@@ -1928,14 +1928,14 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NearSavedLocation (Triggers.cpp:1661–1687) — saved pos / HomeLocation / point var.
+	// NearSavedLocation (Triggers.cpp:1671–1697) — saved pos / HomeLocation / point var.
 	["nearsavedlocation", nearSavedLocation, 0],
 	// Port extension (PSTEE-5, audit-pstee-actions-triggers-2026-12-14.md): PST:EE renames classic
 	// PST's NearSavedLocation(I:Range*) to NearSavedLocationPST (0x4111) beside the EE form
 	// (0x40E4). GemRB's one handler already serves that signature ("EEs extend this",
-	// Triggers.cpp:1660), so the PST name shares it.
+	// Triggers.cpp:1670), so the PST name shares it.
 	["nearsavedlocationpst", nearSavedLocation, 0],
-	// PartyCount EQ/LT/GT (Triggers.cpp:2982–2995) — GetPartySize(false).
+	// PartyCount EQ/LT/GT (Triggers.cpp:2992–3005) — GetPartySize(false).
 	// "numinparty*" are the original link names; "partycount*" are aliases.
 	[
 		"partycounteq",
@@ -1967,7 +1967,7 @@ export const statTriggerLinks = [
 		(s, t, r) => (r.matching.game?.getPartySize(false) > t.int0Parameter ? 1 : 0),
 		0,
 	],
-	// PartyCountAlive EQ/LT/GT (Triggers.cpp:2997–3010) — GetPartySize(true).
+	// PartyCountAlive EQ/LT/GT (Triggers.cpp:3007–3020) — GetPartySize(true).
 	[
 		"numinpartyalive",
 		(s, t, r) => (r.matching.game?.getPartySize(true) === t.int0Parameter ? 1 : 0),
@@ -1983,7 +1983,7 @@ export const statTriggerLinks = [
 		(s, t, r) => (r.matching.game?.getPartySize(true) > t.int0Parameter ? 1 : 0),
 		0,
 	],
-	// LevelParty EQ/LT/GT (Triggers.cpp:3012–3040) — average alive level.
+	// LevelParty EQ/LT/GT (Triggers.cpp:3022–3050) — average alive level.
 	...["", "lt", "gt"].map((suffix) => {
 		const cmp =
 			suffix === "" ? (a, b) => a === b : suffix === "lt" ? (a, b) => a < b : (a, b) => a > b;
@@ -1998,7 +1998,7 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// PartyGold EQ/LT/GT (Triggers.cpp:3047–3060).
+	// PartyGold EQ/LT/GT (Triggers.cpp:3057–3070).
 	[
 		"partygold",
 		(s, t, r) => ((r.matching.game?.partyGold ?? 0) === t.int0Parameter >>> 0 ? 1 : 0),
@@ -2014,13 +2014,13 @@ export const statTriggerLinks = [
 		(s, t, r) => ((r.matching.game?.partyGold ?? 0) < t.int0Parameter >>> 0 ? 1 : 0),
 		0,
 	],
-	// CheckPartyLevel (Triggers.cpp:3835–3842) — total level >= int0.
+	// CheckPartyLevel (Triggers.cpp:3845–3852) — total level >= int0.
 	[
 		"checkpartylevel",
 		(s, t, r) => ((r.matching.game?.getTotalPartyLevel(false) ?? 0) >= t.int0Parameter ? 1 : 0),
 		0,
 	],
-	// CheckPartyAverageLevel (Triggers.cpp:3844–3873): the average level of the
+	// CheckPartyAverageLevel (Triggers.cpp:3854–3883): the average level of the
 	// non-PC party (GetTotalPartyLevel(false) / GetPartySize(false)) compared with
 	// int0Parameter under DiffMode int1Parameter. Upstream's switch falls through to a
 	// final `return 1`, so the comparison is inert — kept verbatim, but the port now
@@ -2046,11 +2046,11 @@ export const statTriggerLinks = [
 				default:
 					return 0;
 			}
-			return 1; // Triggers.cpp:3872 — upstream's fall-through (the bug, kept)
+			return 1; // Triggers.cpp:3882 — upstream's fall-through (the bug, kept)
 		},
 		0,
 	],
-	// EntirePartyOnMap / AnyPCOnMap (Triggers.cpp:2881–2907).
+	// EntirePartyOnMap / AnyPCOnMap (Triggers.cpp:2891–2917).
 	[
 		"entirepartyonmap",
 		(sender, trigger, runtime) => {
@@ -2077,7 +2077,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InActiveArea (Triggers.cpp:2909–2920) — object in the game's current area.
+	// InActiveArea (Triggers.cpp:2919–2930) — object in the game's current area.
 	[
 		"inactivearea",
 		(sender, trigger, runtime) => {
@@ -2086,9 +2086,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// PartyRested (Triggers.cpp:4017–4020).
+	// PartyRested (Triggers.cpp:4027–4030).
 	["partyrested", (sender) => (sender.matchTrigger(TRIGGER.partyrested) ? 1 : 0), 0],
-	// BeenInParty (Triggers.cpp:4324–4332) — MC_BEENINPARTY.
+	// BeenInParty (Triggers.cpp:4334–4342) — MC_BEENINPARTY.
 	[
 		"beeninparty",
 		(sender) => {
@@ -2097,10 +2097,10 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// HasBounceEffects / HasImmunityEffects (Triggers.cpp:4157–4180).
+	// HasBounceEffects / HasImmunityEffects (Triggers.cpp:4167–4190).
 	["hasbounceeffects", (s, t, r) => (resolveActor(s, t, r)?.getStat(IE.IE_BOUNCE) ? 1 : 0), 0],
 	["hasimmunityeffects", (s, t, r) => (resolveActor(s, t, r)?.getStat(IE.IE_IMMUNITY) ? 1 : 0), 0],
-	// NumMirrorImages EQ/GT/LT (Triggers.cpp:4387–4420) — signed IE_MIRRORIMAGES.
+	// NumMirrorImages EQ/GT/LT (Triggers.cpp:4397–4430) — signed IE_MIRRORIMAGES.
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
@@ -2113,7 +2113,7 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// BouncingSpellLevel / ImmuneToSpellLevel (Triggers.cpp:4426–4481).
+	// BouncingSpellLevel / ImmuneToSpellLevel (Triggers.cpp:4436–4491).
 	[
 		"bouncingspelllevel",
 		(s, t, r) => {
@@ -2138,7 +2138,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NumBouncingSpellLevel / NumImmuneToSpellLevel EQ/GT/LT (Triggers.cpp:4443–4500).
+	// NumBouncingSpellLevel / NumImmuneToSpellLevel EQ/GT/LT (Triggers.cpp:4453–4510).
 	...["bouncing", "immune"].flatMap((kind) => {
 		const core = kind === "bouncing" ? numBouncingSpellLevelCore : numImmuneToSpellLevelCore;
 		const prefix = kind === "bouncing" ? "numbouncingspelllevel" : "numimmunetospelllevel";
@@ -2152,7 +2152,7 @@ export const statTriggerLinks = [
 			];
 		});
 	}),
-	// TimeStopCounter EQ/GT/LT (Triggers.cpp:4502–4515) — remaining timestop ticks.
+	// TimeStopCounter EQ/GT/LT (Triggers.cpp:4512–4525) — remaining timestop ticks.
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
@@ -2162,7 +2162,7 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// TimeStopObject (Triggers.cpp:4518–4528) — the timestop caster.
+	// TimeStopObject (Triggers.cpp:4528–4538) — the timestop caster.
 	[
 		"timestopobject",
 		(sender, trigger, runtime) => {
@@ -2173,7 +2173,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NumTrappingSpellLevel EQ/GT/LT (Triggers.cpp:4531–4580) — SpellTrap Parameter1.
+	// NumTrappingSpellLevel EQ/GT/LT (Triggers.cpp:4541–4590) — SpellTrap Parameter1.
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
@@ -2188,7 +2188,7 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// SetLastMarkedObject (Triggers.cpp:2269–2284).
+	// SetLastMarkedObject (Triggers.cpp:2279–2294).
 	[
 		"setlastmarkedobject",
 		(sender, trigger, runtime) => {
@@ -2201,7 +2201,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// SetSpellTarget (Triggers.cpp:2286–2303) — iwd2; Nothing invalidates.
+	// SetSpellTarget (Triggers.cpp:2296–2313) — iwd2; Nothing invalidates.
 	[
 		"setspelltarget",
 		(sender, trigger, runtime) => {
@@ -2219,7 +2219,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// LastMarkedObject (Triggers.cpp:3425–3440) — MatchActor on objects.LastMarked.
+	// LastMarkedObject (Triggers.cpp:3435–3450) — MatchActor on objects.LastMarked.
 	[
 		"lastmarkedobject",
 		(sender, trigger, runtime) => {
@@ -2231,7 +2231,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Proficiency EQ/GT/LT (Triggers.cpp:3074–3110) — GetProficiency & 7.
+	// Proficiency EQ/GT/LT (Triggers.cpp:3084–3120) — GetProficiency & 7.
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
@@ -2245,7 +2245,7 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// ExtraProficiency EQ/GT/LT (Triggers.cpp:3112–3145) — signed IE_FREESLOTS (PST).
+	// ExtraProficiency EQ/GT/LT (Triggers.cpp:3122–3155) — signed IE_FREESLOTS (PST).
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "" ? (a, b) => a === b : suffix === "gt" ? (a, b) => a > b : (a, b) => a < b;
@@ -2258,9 +2258,9 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// ActuallyInCombat (Triggers.cpp:4081–4086) — any PC in combat.
+	// ActuallyInCombat (Triggers.cpp:4091–4096) — any PC in combat.
 	["actuallyincombat", (s, t, r) => (r.matching.game?.anyPCInCombat() ? 1 : 0), 0],
-	// OutOfAmmo / HaveUsableWeaponEquipped / HasWeaponEquipped (Triggers.cpp:3654–3712).
+	// OutOfAmmo / HaveUsableWeaponEquipped / HasWeaponEquipped (Triggers.cpp:3664–3722).
 	// A bow out of ammo swaps to fist, so "fist equipped" == out of ammo.
 	["outofammo", outOfAmmoCore, 0],
 	["haveusableweapon", outOfAmmoCore, 0], // BG2EE synonym
@@ -2274,7 +2274,7 @@ export const statTriggerLinks = [
 	],
 	["hasweaponequipped", hasWeaponEquippedCore, 0],
 	["hasweaponequiped", hasWeaponEquippedCore, 0], // upstream typo alias
-	// IsWeaponRanged (Triggers.cpp:4022–4034) — GetEquipped() < 0.
+	// IsWeaponRanged (Triggers.cpp:4032–4044) — GetEquipped() < 0.
 	[
 		"isweaponranged",
 		(sender, trigger, runtime) => {
@@ -2283,7 +2283,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InWeaponRange (Triggers.cpp:3625–3652) — max of both hands' weapon range.
+	// InWeaponRange (Triggers.cpp:3635–3662) — max of both hands' weapon range.
 	[
 		"inweaponrange",
 		(sender, trigger, runtime) => {
@@ -2303,7 +2303,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// ChargeCount (Triggers.cpp:3795–3833) — item Usages[int0] vs int1 by int2 mode.
+	// ChargeCount (Triggers.cpp:3805–3843) — item Usages[int0] vs int1 by int2 mode.
 	[
 		"chargecount",
 		(sender, trigger, runtime) => {
@@ -2329,7 +2329,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Sequence (Triggers.cpp:4037–4062) — area animation cycle, else actor stance.
+	// Sequence (Triggers.cpp:4047–4072) — area animation cycle, else actor stance.
 	[
 		"sequence",
 		(sender, trigger, runtime) => {
@@ -2342,7 +2342,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// AnimState (Triggers.cpp:3250–3259) — verified, unit-tested (stat-trigger-links-verify.test.js):
+	// AnimState (Triggers.cpp:3260–3269) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"animstate",
 		(sender, trigger, runtime) => {
@@ -2352,7 +2352,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// AreaFlag (Triggers.cpp:2956–2963) — verified, unit-tested (stat-trigger-links-verify.test.js):
+	// AreaFlag (Triggers.cpp:2966–2973) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"areaflag",
 		(sender, trigger) => {
@@ -2362,7 +2362,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Frame (Triggers.cpp:3891–3907) — area animation frame in [int0,int1]; verified, unit-tested (stat-trigger-links-verify.test.js):
+	// Frame (Triggers.cpp:3901–3917) — area animation frame in [int0,int1]; verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"frame",
 		(sender, trigger) => {
@@ -2375,7 +2375,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// OnScreen (Triggers.cpp:3717–3725) — verified, unit-tested (stat-trigger-links-verify.test.js):
+	// OnScreen (Triggers.cpp:3727–3735) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"onscreen",
 		(sender, trigger, runtime) => {
@@ -2385,7 +2385,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CalendarDay/GT/LT (Triggers.cpp:4237–4265) — verified, unit-tested (stat-trigger-links-verify.test.js):
+	// CalendarDay/GT/LT (Triggers.cpp:4247–4275) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "gt" ? (a, b) => a > b : suffix === "lt" ? (a, b) => a < b : (a, b) => a === b;
@@ -2401,7 +2401,7 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// Summoned (Triggers.cpp:4888–4894) — verified, unit-tested (stat-trigger-links-verify.test.js):
+	// Summoned (Triggers.cpp:4898–4904) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"summoned",
 		(sender, trigger, runtime) => {
@@ -2411,7 +2411,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Reset (Triggers.cpp:4898–4905) — the trap must be a Highlightable
+	// Reset (Triggers.cpp:4908–4915) — the trap must be a Highlightable
 	// (Scriptable::As<Highlightable>), then MatchTrigger(trigger_reset, gid).
 	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
@@ -2423,7 +2423,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InMyGroup (Triggers.cpp:4088–4104) — same IE_SPECIFIC; verified, unit-tested (stat-trigger-links-verify.test.js):
+	// InMyGroup (Triggers.cpp:4098–4114) — same IE_SPECIFIC; verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"inmygroup",
 		(sender, trigger, runtime) => {
@@ -2435,7 +2435,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Vacant (Triggers.cpp:3606–3622) — no extended-party member left on the area; verified, unit-tested (stat-trigger-links-verify.test.js):
+	// Vacant (Triggers.cpp:3616–3632) — no extended-party member left on the area; verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"vacant",
 		(sender) => {
@@ -2450,7 +2450,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsRotation (Triggers.cpp:3348–3359) — verified, unit-tested (stat-trigger-links-verify.test.js):
+	// IsRotation (Triggers.cpp:3358–3369) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"isrotation",
 		(sender, trigger, runtime) => {
@@ -2460,17 +2460,17 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// ModalState (Triggers.cpp:3910–3928) — verified, unit-tested (r1831-alias-triggers.test.js).
+	// ModalState (Triggers.cpp:3920–3938) — verified, unit-tested (r1831-alias-triggers.test.js).
 	["modalstate", modalState, 0],
-	// ModalStateObject = the registration row at GameScript.cpp:292, aliasing ModalState — verified, unit-tested (r1831-alias-triggers.test.js).
+	// ModalStateObject = the registration row at GameScript.cpp:296, aliasing ModalState — verified, unit-tested (r1831-alias-triggers.test.js).
 	["modalstateobject", modalState, 0],
-	// MovementRate (Triggers.cpp:4341–4354) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// MovementRate (Triggers.cpp:4351–4364) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["movementrate", movementRateCompare((rate, value) => rate === value), 0],
-	// MovementRateGT (Triggers.cpp:4356–4369) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// MovementRateGT (Triggers.cpp:4366–4379) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["movementrategt", movementRateCompare((rate, value) => rate > value), 0],
-	// MovementRateLT (Triggers.cpp:4371–4384) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// MovementRateLT (Triggers.cpp:4381–4394) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["movementratelt", movementRateCompare((rate, value) => rate < value), 0],
-	// IsFacingObject (Triggers.cpp:3378–3393) — verified, unit-tested (stat-trigger-links-verify.test.js):
+	// IsFacingObject (Triggers.cpp:3388–3403) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"isfacingobject",
 		(sender, trigger, runtime) => {
@@ -2482,7 +2482,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsExtendedNight (Triggers.cpp:2943–2953) — verified, unit-tested (stat-trigger-links-verify.test.js):
+	// IsExtendedNight (Triggers.cpp:2953–2963) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"isextendednight",
 		(sender) => {
@@ -2492,7 +2492,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsWeather (Triggers.cpp:3945–3953) — GemRB extension; verified, unit-tested (stat-trigger-links-verify.test.js):
+	// IsWeather (Triggers.cpp:3955–3963) — GemRB extension; verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"isweather",
 		(sender, trigger, runtime) => {
@@ -2501,7 +2501,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsCreatureHiddenInShadows (Triggers.cpp:3931–3942) — verified, unit-tested (stat-trigger-links-verify.test.js):
+	// IsCreatureHiddenInShadows (Triggers.cpp:3941–3952) — verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"iscreaturehiddeninshadows",
 		(sender) => {
@@ -2511,7 +2511,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsPathCriticalObject (Triggers.cpp:3780–3791) — MC_PLOT_CRITICAL=0x2000; verified, unit-tested (stat-trigger-links-verify.test.js):
+	// IsPathCriticalObject (Triggers.cpp:3790–3801) — MC_PLOT_CRITICAL=0x2000; verified, unit-tested (stat-trigger-links-verify.test.js):
 	[
 		"ispathcriticalobject",
 		(sender, trigger, runtime) => {
@@ -2521,7 +2521,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsFacingSavedRotation (Triggers.cpp:3364–3375) — verified, unit-tested (r1833-actorstate-triggers.test.js).
+	// IsFacingSavedRotation (Triggers.cpp:3374–3385) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"isfacingsavedrotation",
 		(sender, trigger, runtime) => {
@@ -2531,7 +2531,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// OriginalClass (Triggers.cpp:4585–4595) — verified, unit-tested (r1833-actorstate-triggers.test.js).
+	// OriginalClass (Triggers.cpp:4595–4605) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"originalclass",
 		(sender, trigger, runtime) => {
@@ -2541,9 +2541,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// HasDLC (Triggers.cpp:4319–4322) — always true; verified, unit-tested (stat-trigger-links-verify.test.js).
+	// HasDLC (Triggers.cpp:4329–4332) — always true; verified, unit-tested (stat-trigger-links-verify.test.js).
 	["hasdlc", () => 1, 0],
-	// StoryModeOn (Triggers.cpp:3562–3570) — verified, unit-tested (r1833-actorstate-triggers.test.js).
+	// StoryModeOn (Triggers.cpp:3572–3580) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	// A runtime without a game dictionary uses GemRB's default value of zero.
 	[
 		"storymodeon",
@@ -2552,7 +2552,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsInGuardianMantle (Triggers.cpp:4143–4154) — verified, unit-tested (r1833-actorstate-triggers.test.js).
+	// IsInGuardianMantle (Triggers.cpp:4153–4164) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"isinguardianmantle",
 		(sender, trigger, runtime) => {
@@ -2562,7 +2562,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// AreaRestDisabled (Triggers.cpp:2965–2975) — verified, unit-tested (r1833-actorstate-triggers.test.js).
+	// AreaRestDisabled (Triggers.cpp:2975–2985) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"arearestdisabled",
 		(sender) => {
@@ -2572,19 +2572,19 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// FallenPaladin (Triggers.cpp:3525–3533) — verified, unit-tested (r1833-actorstate-triggers.test.js).
+	// FallenPaladin (Triggers.cpp:3535–3543) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"fallenpaladin",
 		(sender) => (asActor(sender)?.getStat(IE.IE_MC_FLAGS) & IE.MC_FALLEN_PALADIN ? 1 : 0),
 		0,
 	],
-	// FallenRanger (Triggers.cpp:3535–3543) — verified, unit-tested (r1833-actorstate-triggers.test.js).
+	// FallenRanger (Triggers.cpp:3545–3553) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"fallenranger",
 		(sender) => (asActor(sender)?.getStat(IE.IE_MC_FLAGS) & IE.MC_FALLEN_RANGER ? 1 : 0),
 		0,
 	],
-	// IsPlayerNumber (Triggers.cpp:3726–3740) — verified, unit-tested (r1833-actorstate-triggers.test.js).
+	// IsPlayerNumber (Triggers.cpp:3736–3750) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"isplayernumber",
 		(sender, trigger, runtime) => {
@@ -2595,20 +2595,20 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CalledByName (Triggers.cpp:3210–3222) — verified, unit-tested (r1831-alias-triggers.test.js).
+	// CalledByName (Triggers.cpp:3220–3232) — verified, unit-tested (r1831-alias-triggers.test.js).
 	["calledbyname", calledByName, 0],
-	// IsScriptName = the registration row at GameScript.cpp:261, aliasing CalledByName — verified, unit-tested (r1831-alias-triggers.test.js).
+	// IsScriptName = the registration row at GameScript.cpp:265, aliasing CalledByName — verified, unit-tested (r1831-alias-triggers.test.js).
 	["isscriptname", calledByName, 0],
-	// Name (GameScript.cpp:299) aliases CalledByName — verified, unit-tested (r1831-alias-triggers.test.js).
+	// Name (GameScript.cpp:303) aliases CalledByName — verified, unit-tested (r1831-alias-triggers.test.js).
 	["name", calledByName, 0],
-	// PCCanSeePoint (Triggers.cpp:3742–3749) — verified, unit-tested (r1833-actorstate-triggers.test.js).
+	// PCCanSeePoint (Triggers.cpp:3752–3759) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"pccanseepoint",
 		(_sender, trigger, runtime) =>
 			runtime.matching.game?.getCurrentArea()?.isVisible(trigger.pointParameter) ? 1 : 0,
 		0,
 	],
-	// IsCreatureAreaFlag (Triggers.cpp:3766–3778) — verified, unit-tested (r1833-actorstate-triggers.test.js).
+	// IsCreatureAreaFlag (Triggers.cpp:3776–3788) — verified, unit-tested (r1833-actorstate-triggers.test.js).
 	[
 		"iscreatureareaflag",
 		(sender, trigger, runtime) =>
@@ -2617,7 +2617,7 @@ export const statTriggerLinks = [
 				: 0,
 		0,
 	],
-	// CheckDoorFlags (Triggers.cpp:3875–3887) — verified, unit-tested (r1835-area-counter-triggers.test.js).
+	// CheckDoorFlags (Triggers.cpp:3885–3897) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	[
 		"checkdoorflags",
 		(sender, trigger, runtime) => {
@@ -2626,50 +2626,50 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NumKilledByParty (Triggers.cpp:4781–4787) — verified, unit-tested (r1835-area-counter-triggers.test.js).
+	// NumKilledByParty (Triggers.cpp:4791–4797) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	["numkilledbyparty", numKilledByParty((kills, value) => kills === value), 0],
-	// NumKilledByPartyGT (Triggers.cpp:4789–4795) — verified, unit-tested (r1835-area-counter-triggers.test.js).
+	// NumKilledByPartyGT (Triggers.cpp:4799–4805) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	["numkilledbypartygt", numKilledByParty((kills, value) => kills > value), 0],
-	// NumKilledByPartyLT (Triggers.cpp:4797–4803) — verified, unit-tested (r1835-area-counter-triggers.test.js).
+	// NumKilledByPartyLT (Triggers.cpp:4807–4813) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	["numkilledbypartylt", numKilledByParty((kills, value) => kills < value), 0],
-	// NumTimesInteractedObject (Triggers.cpp:1446–1459) — verified, unit-tested (r1835-area-counter-triggers.test.js).
+	// NumTimesInteractedObject (Triggers.cpp:1456–1469) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	["numtimesinteractedobject", timesInteractedWithObject((count, value) => count === value), 0],
-	// NumTimesInteractedObjectGT (Triggers.cpp:1462–1475) — verified, unit-tested (r1835-area-counter-triggers.test.js).
+	// NumTimesInteractedObjectGT (Triggers.cpp:1472–1485) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	["numtimesinteractedobjectgt", timesInteractedWithObject((count, value) => count > value), 0],
-	// NumTimesInteractedObjectLT (Triggers.cpp:1478–1491) — verified, unit-tested (r1835-area-counter-triggers.test.js).
+	// NumTimesInteractedObjectLT (Triggers.cpp:1488–1501) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	["numtimesinteractedobjectlt", timesInteractedWithObject((count, value) => count < value), 0],
-	// OwnsFloaterMessage (Triggers.cpp:3057–3064) — verified, unit-tested (r1835-area-counter-triggers.test.js).
+	// OwnsFloaterMessage (Triggers.cpp:3067–3074) — verified, unit-tested (r1835-area-counter-triggers.test.js).
 	[
 		"ownsfloatermessage",
 		(sender, trigger, runtime) =>
 			runtime.matching.getScriptableFromObject(sender, trigger)?.overHead.isDisplaying() ? 1 : 0,
 		0,
 	],
-	// Internal (Triggers.cpp:3145–3158) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// Internal (Triggers.cpp:3155–3168) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["internal", internalStatCompare((stat, value) => stat === value), 0],
-	// InternalGT (Triggers.cpp:3160–3173) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// InternalGT (Triggers.cpp:3170–3183) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["internalgt", internalStatCompare((stat, value) => stat > value), 0],
-	// InternalLT (Triggers.cpp:3175–3188) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// InternalLT (Triggers.cpp:3185–3198) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["internallt", internalStatCompare((stat, value) => stat < value), 0],
-	// ClassLevel (Triggers.cpp:2698–2707) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// ClassLevel (Triggers.cpp:2708–2717) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["classlevel", classLevelCompare((level, value) => level === value), 0],
-	// ClassLevelGT (Triggers.cpp:2734–2743) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// ClassLevelGT (Triggers.cpp:2744–2753) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["classlevelgt", classLevelCompare((level, value) => level > value), 0],
-	// ClassLevelLT (Triggers.cpp:2767–2776) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// ClassLevelLT (Triggers.cpp:2777–2786) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["classlevellt", classLevelCompare((level, value) => level < value), 0],
-	// LevelInClass (Triggers.cpp:2712–2721) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// LevelInClass (Triggers.cpp:2722–2731) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["levelinclass", classLevelCompare((level, value) => level === value, true), 0],
-	// LevelInClassGT (Triggers.cpp:2745–2754) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// LevelInClassGT (Triggers.cpp:2755–2764) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["levelinclassgt", classLevelCompare((level, value) => level > value, true), 0],
-	// LevelInClassLT (Triggers.cpp:2778–2787) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// LevelInClassLT (Triggers.cpp:2788–2797) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["levelinclasslt", classLevelCompare((level, value) => level < value, true), 0],
-	// UnselectableVariable (Triggers.cpp:2789–2796) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// UnselectableVariable (Triggers.cpp:2799–2806) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["unselectablevariable", unselectableCompare((timer, value) => timer === value), 0],
-	// UnselectableVariableGT (Triggers.cpp:2798–2805) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// UnselectableVariableGT (Triggers.cpp:2808–2815) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["unselectablevariablegt", unselectableCompare((timer, value) => timer > value), 0],
-	// UnselectableVariableLT (Triggers.cpp:2807–2814) — verified, unit-tested (r1832-statcompare-triggers.test.js).
+	// UnselectableVariableLT (Triggers.cpp:2817–2824) — verified, unit-tested (r1832-statcompare-triggers.test.js).
 	["unselectablevariablelt", unselectableCompare((timer, value) => timer < value), 0],
-	// AnyPCSeesEnemy (Triggers.cpp:4107–4118) — verified, unit-tested (r1836-help-misc-triggers.test.js).
+	// AnyPCSeesEnemy (Triggers.cpp:4117–4128) — verified, unit-tested (r1836-help-misc-triggers.test.js).
 	[
 		"anypcseesenemy",
 		(_sender, _trigger, runtime) => {
@@ -2682,7 +2682,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CanTurn (Triggers.cpp:4805–4817) — verified, unit-tested (r1837-item-turn-triggers.test.js).
+	// CanTurn (Triggers.cpp:4815–4827) — verified, unit-tested (r1837-item-turn-triggers.test.js).
 	[
 		"canturn",
 		(sender, trigger, runtime) => {
@@ -2699,7 +2699,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsAnimationID = GameScript.cpp:245 ("isanimationid"), dispatched by AnimationID (Triggers.cpp:3236–3248) — verified, unit-tested (r1836-help-misc-triggers.test.js).
+	// IsAnimationID = GameScript.cpp:249 ("isanimationid"), dispatched by AnimationID (Triggers.cpp:3246–3258) — verified, unit-tested (r1836-help-misc-triggers.test.js).
 	[
 		"isanimationid",
 		(sender, trigger, runtime) => {
@@ -2711,7 +2711,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// ButtonDisabled (Triggers.cpp:4855–4866) — verified, unit-tested (r1836-help-misc-triggers.test.js).
+	// ButtonDisabled (Triggers.cpp:4865–4876) — verified, unit-tested (r1836-help-misc-triggers.test.js).
 	[
 		"buttondisabled",
 		(sender, trigger) => {
@@ -2723,7 +2723,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CanEquipRanged (Triggers.cpp:4819–4829) — verified, unit-tested (r1837-item-turn-triggers.test.js).
+	// CanEquipRanged (Triggers.cpp:4829–4839) — verified, unit-tested (r1837-item-turn-triggers.test.js).
 	[
 		"canequipranged",
 		(sender) => {
@@ -2732,7 +2732,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CurrentAmmo (Triggers.cpp:4676–4696) — verified, unit-tested (r1837-item-turn-triggers.test.js).
+	// CurrentAmmo (Triggers.cpp:4686–4706) — verified, unit-tested (r1837-item-turn-triggers.test.js).
 	[
 		"currentammo",
 		(sender, trigger, runtime) => {
@@ -2749,9 +2749,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// InCutSceneMode (Triggers.cpp:3066–3069) — verified, unit-tested (stat-trigger-links-verify.test.js).
+	// InCutSceneMode (Triggers.cpp:3076–3079) — verified, unit-tested (stat-trigger-links-verify.test.js).
 	["incutscenemode", (sender, trigger, runtime) => (runtime.inCutSceneMode?.() ? 1 : 0), 0],
-	// CheckAreaDiffLevel (Triggers.cpp:3572–3577) — verified, unit-tested (stat-trigger-links-verify.test.js).
+	// CheckAreaDiffLevel (Triggers.cpp:3582–3587) — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"checkareadifflevel",
 		(sender, trigger, runtime) => {
@@ -2761,8 +2761,8 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// NightmareModeOn (Triggers.cpp:3545–3562); also registered as
-	// isheartoffurymodeon (GameScript.cpp:252). IWD reads the engine dictionary,
+	// NightmareModeOn (Triggers.cpp:3555–3572); also registered as
+	// isheartoffurymodeon (GameScript.cpp:256). IWD reads the engine dictionary,
 	// IWD2 the party HOFMode; a host without game.version keeps diff 0, matching
 	// upstream on non-IWD games. — verified, unit-tested (stat-trigger-links-verify.test.js).
 	...["nightmaremodeon", "isheartoffurymodeon"].map((name) => [
@@ -2779,7 +2779,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	]),
-	// Delay (Triggers.cpp:3955–3963) — ScriptTicks modulo; verified, unit-tested (stat-trigger-links-verify.test.js).
+	// Delay (Triggers.cpp:3965–3973) — ScriptTicks modulo; verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"delay",
 		(sender, trigger) => {
@@ -2789,9 +2789,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Bones (Triggers.cpp:3981–3984): Roll of (dice,size)+bonus packed in a dword;
-	// dice law in Interface::Roll (Interface.cpp:2250–2265).
-	// RandomStatCheck (Triggers.cpp:3987–4015) — PST delta.ids mode, not diffmode.ids;
+	// Bones (Triggers.cpp:3991–3994): Roll of (dice,size)+bonus packed in a dword;
+	// dice law in Interface::Roll (Interface.cpp:2255–2270).
+	// RandomStatCheck (Triggers.cpp:3997–4025) — PST delta.ids mode, not diffmode.ids;
 	// unknown int1 logs and fails like upstream. — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"randomstatcheck",
@@ -2822,7 +2822,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// Unusable (Triggers.cpp:4120–4139) — sender Actor + item core; the HCStrings
+	// Unusable (Triggers.cpp:4130–4149) — sender Actor + item core; the HCStrings
 	// "usable" sentinel (count) means false; the item core is freed either way.
 	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
@@ -2840,7 +2840,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// SystemVariable_Trigger (Triggers.cpp:4191–4216; SYSV_* :4183–4186) — gemrb
+	// SystemVariable_Trigger (Triggers.cpp:4201–4226; SYSV_* :4193–4196) — gemrb
 	// extension: snapshots a screen/game value into a script variable.
 	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
@@ -2873,7 +2873,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// UsedExit (Triggers.cpp:4276–4310) — area ResRef and exit ieVariable are both
+	// UsedExit (Triggers.cpp:4286–4320) — area ResRef and exit ieVariable are both
 	// case-insensitive fixed-width names (ie_types.h:103–104).
 	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
@@ -2895,27 +2895,27 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsTouchGUI (Triggers.cpp:4312–4315) — reads EventMgr::TouchInputEnabled
+	// IsTouchGUI (Triggers.cpp:4322–4325) — reads EventMgr::TouchInputEnabled
 	// (EventMgr.cpp:49), latched by the Interface ctor (Interface.cpp:322).
 	// Headless without a video driver the static stays false, matching upstream.
 	// — verified, unit-tested (touch-static-parity.test.js).
 	["istouchgui", () => (EventMgr.TouchInputEnabled ? 1 : 0), 0],
-	// Assign (Triggers.cpp:4620–4624) and Eval (Triggers.cpp:4648–4652): upstream
+	// Assign (Triggers.cpp:4630–4634) and Eval (Triggers.cpp:4658–4662): upstream
 	// TODO stubs that always return 0; kept as stubs verbatim.
 	["assign", () => 0, 0],
 	["eval", () => 0, 0],
-	// E/GT/LT (Triggers.cpp:4657–4670) — EE numeric compares fed by Eval.
+	// E/GT/LT (Triggers.cpp:4667–4680) — EE numeric compares fed by Eval.
 	["e", (sender, trigger) => Number(trigger.int0Parameter === trigger.int1Parameter), 0],
 	["gt", (sender, trigger) => Number(trigger.int0Parameter > trigger.int1Parameter), 0],
 	["lt", (sender, trigger) => Number(trigger.int0Parameter < trigger.int1Parameter), 0],
-	// CutSceneBroken (Triggers.cpp:4730–4734): an upstream EE TODO that always fails.
+	// CutSceneBroken (Triggers.cpp:4740–4744): an upstream EE TODO that always fails.
 	// Port addition (CUTSKIP-1): true once the player has skipped a breakable cutscene.
 	[
 		"cutscenebroken",
 		(sender, trigger, runtime) => Number(runtime.gameControl?.cutSceneBroken?.() ?? false),
 		0,
 	],
-	// WeaponEffectiveVs (Triggers.cpp:4740–4749) and WeaponCanDamage (Triggers.cpp:4754–4763).
+	// WeaponEffectiveVs (Triggers.cpp:4750–4759) and WeaponCanDamage (Triggers.cpp:4764–4773).
 	// Port deviation (rule 25; WEAPAI-1): upstream logs a TODO and fails, and the only attack of the
 	// EE party script (BDDEFAI) and of every summoned creature (BDSUM00) asks for both, so neither
 	// ever fought by itself. Meaning from IESDP (bgeetriggers.htm#0x40EC, #0x40F2); the hand is
@@ -2936,7 +2936,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	]),
-	// INI (Triggers.cpp:4765–4778) — BG:EE lua-config probe. Upstream caches the
+	// INI (Triggers.cpp:4775–4788) — BG:EE lua-config probe. Upstream caches the
 	// stream in a function-local static, so it is resolved once per process;
 	// hosts without "baldur"/"engine" .lua streams get 0.
 	// — verified, unit-tested (r1837-item-turn-triggers.test.js).
@@ -2964,7 +2964,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsForcedRandomEncounterActive (Triggers.cpp:4834–4838) — upstream cheat:
+	// IsForcedRandomEncounterActive (Triggers.cpp:4844–4848) — upstream cheat:
 	// true iff the forced random area is present on the world map.
 	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
@@ -2975,7 +2975,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// StuffGlobalRandom (Triggers.cpp:3753–3765) — PST: stamps the precomputed
+	// StuffGlobalRandom (Triggers.cpp:3763–3775) — PST: stamps the precomputed
 	// RandomNumValue into a script variable (modulo int0+1); always true.
 	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
@@ -2993,9 +2993,9 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// CalendarDay (Triggers.cpp:4237–4244) — the typo'd spellings the shipped
+	// CalendarDay (Triggers.cpp:4247–4254) — the typo'd spellings the shipped
 	// scripts actually use: `{ "calanderday", ... } //illiterate developers O_o`
-	// (GameScript.cpp:84–88); same handlers as the calendarday/gt/lt trio.
+	// (GameScript.cpp:88–92); same handlers as the calendarday/gt/lt trio.
 	...["", "gt", "lt"].map((suffix) => {
 		const cmp =
 			suffix === "gt" ? (a, b) => a > b : suffix === "lt" ? (a, b) => a < b : (a, b) => a === b;
@@ -3011,13 +3011,13 @@ export const statTriggerLinks = [
 			0,
 		];
 	}),
-	// reserved/reserved1–3 (GameScript.cpp:413–416) — upstream link entries with nullptr
+	// reserved/reserved1–3 (GameScript.cpp:417–420) — upstream link entries with nullptr
 	// handlers: the first evaluation logs "Unhandled trigger code" and swaps in False
-	// (:2078–2083). ScriptRuntime.evaluateTrigger does the same for a null handler; the old
+	// (:2105–2116). ScriptRuntime.evaluateTrigger does the same for a null handler; the old
 	// always-false stand-ins hid that line (wave-16 W16-S6-05).
 	...["reserved", "reserved1", "reserved2", "reserved3"].map((name) => [name, null, 0]),
-	// OnIsland (Triggers.cpp:423–434) — PST island-polygon containment; the
-	// ISLANDxx.2da vertex cache is GetPolygon2DA (GSUtils.cpp:2157–2188).
+	// OnIsland (Triggers.cpp:427–438) — PST island-polygon containment; the
+	// ISLANDxx.2da vertex cache is GetPolygon2DA (GSUtils.cpp:2187–2217).
 	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	[
 		"onisland",
@@ -3030,7 +3030,7 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// IsSpellTargetValid (Triggers.cpp:2305–2338) — MSO flags (GameScript.h:44–49);
+	// IsSpellTargetValid (Triggers.cpp:2315–2348) — MSO flags (GameScript.h:44–49);
 	// the same limbs as the MarkSpellAndObject action (ActionLinks.js), minus the
 	// MSO_IGNORE_SEE / random-spell selection which this trigger does not use.
 	// — verified, unit-tested (stat-trigger-links-verify.test.js).
@@ -3058,19 +3058,19 @@ export const statTriggerLinks = [
 		},
 		0,
 	],
-	// PCInStore (Triggers.cpp:3706–3712) — true while a store screen is open.
+	// PCInStore (Triggers.cpp:3716–3722) — true while a store screen is open.
 	// — verified, unit-tested (stat-trigger-links-verify.test.js).
 	["pcinstore", (sender, trigger, runtime) => (runtime.getCurrentStore?.() ? 1 : 0), 0],
 ];
 
-/** Interface::Roll (Interface.cpp:2250–2265) — dice/size guards then RAND(1,size). */
+/** Interface::Roll (Interface.cpp:2255–2270) — dice/size guards then RAND(1,size). */
 function rollBones(runtime, dice, size, add) {
 	if (dice < 1 || size < 1) return add;
-	if (dice > 100) return add + Math.trunc(Math.imul(dice, size) / 2); // Interface.cpp:2259 — int32 wrap
+	if (dice > 100) return add + Math.trunc(Math.imul(dice, size) / 2); // Interface.cpp:2264 — int32 wrap
 	let total = add;
 	for (let i = 0; i < dice; i++) total += runtime.rand(1, size);
 	return total;
 }
 
-// Upstream function-local static (Triggers.cpp:4769): resolved once per process.
+// Upstream function-local static (Triggers.cpp:4779): resolved once per process.
 let iniStream;

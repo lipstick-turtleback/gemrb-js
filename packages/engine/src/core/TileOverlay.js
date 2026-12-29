@@ -16,7 +16,7 @@
 // Deviations: the VideoDriver (BlitGameSprite), the Game global tint and
 // core->HasFeature are injected via options; the raster is the host's.
 
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import { hasFeature as coreHasFeature, GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { Point } from "@gemrb-js/formats/core/Region.js";
 import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
@@ -33,7 +33,7 @@ export class TileOverlay {
 		this.hasFeature = options.hasFeature ?? coreHasFeature;
 	}
 
-	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */
+	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:208). */
 	get videoDriver() {
 		return this._videoDriver ?? VideoDriver;
 	}

@@ -80,7 +80,7 @@ function flashResRef(svc) {
 
 const SPELL_TYPE = IE_SPELL_TYPE_PRIEST;
 
-/** GemRB_Control_SetText (GUIScript.cpp:1332–1357) — a number is a StrRef, a string is
+/** GemRB_Control_SetText (GUIScript.cpp:1330–1355) — a number is a StrRef, a string is
  * literal text (GetPlayerName(pc, 0) already resolved its name). */
 function setTextRef(control, ref, svc) {
 	if (!control) return;
@@ -320,7 +320,7 @@ export function openPriestSpellInfoWindow(spell, svc) {
 
 	const icon = win.getControl(2);
 	// GetSpell supplies SpellResRef from Spell::Name (Spell.h:95); the binding reads it at
-	// GUIScript.cpp:8380.
+	// GUIScript.cpp:8398.
 	if (icon) setSpellIcon(svc.gs, icon, spell?.SpellResRef ?? spell?.Name, 1);
 	const text = win.getControl(3);
 	if (text) {

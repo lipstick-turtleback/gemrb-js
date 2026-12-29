@@ -11,7 +11,7 @@ test("ApplyFeats: no GUI -> logged noop; party member -> LUCommon ApplyFeats", (
 	setGuiScriptEngine(null);
 	assert.equal(Actor.prototype.applyFeats.call({ services: {} }), undefined);
 	const calls = [];
-	// core->GetGUIScriptEngine() (Actor.cpp:6213–6223)
+	// core->GetGUIScriptEngine() (Actor.cpp:6253–6263)
 	setGuiScriptEngine({ runFunction: (...a) => calls.push(a) });
 	try {
 		Actor.prototype.applyFeats.call({ InParty: 2, services: {} });

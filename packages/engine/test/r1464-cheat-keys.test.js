@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GameControl::OnCheatKeyRelease (GameControl.cpp:886–1151, round 1464). The whole
+// GameControl::OnCheatKeyRelease (GameControl.cpp:893–1158, round 1464). The whole
 // ctrl debug-key family used to be a host-injected stub (`services.onCheatKeyRelease`)
 // that boot never supplied, so every cheat key silently did nothing and `Interface::
 // CheatEnabled` had no caller at all. Now the engine owns the law, gated by
@@ -78,8 +78,8 @@ function makeActor(over = {}) {
 		clearActions() {
 			actor.acts.push("ClearActions");
 		},
-		// GameControl.cpp:990/1033 call the STRING overload (`AddAction("LeaveParty()")`),
-		// i.e. Scriptable.cpp:371–375 — compiled before it reaches the queue. Stubbing the
+		// GameControl.cpp:997/1033 call the STRING overload (`AddAction("LeaveParty()")`),
+		// i.e. Scriptable.cpp:374–378 — compiled before it reaches the queue. Stubbing the
 		// record limb here is what let a raw command string crash the tick loop (2026-12-07).
 		addActionString(text) {
 			actor.acts.push(text);

@@ -29,7 +29,7 @@ const SLOTS = Object.freeze([
 ]);
 /** Listed as one of several sounds, these are the times when the creature makes none. */
 const SILENCE = /^(blank|nosound|\*+)$/i;
-/** The letters that tell the variants of a sound apart: WAL_30, WAL_30A and so on (Actor.cpp:4700, 'a'-'g'). */
+/** The letters that tell the variants of a sound apart: WAL_30, WAL_30A and so on (Actor.cpp:4738, 'a'-'g'). */
 const LETTERS = "ABCDEFG";
 
 /**

@@ -10,11 +10,11 @@
 // Region.h:49–52 → (-1,-1)) then wrote the invalid sentinel into the viewport: the world
 // raster drew nothing (a black screen) until something re-centred the camera (a portrait
 // click → ChangeMap → MoveViewportTo). A critical hit reached it every time — the crit
-// sets `attackProjectile.Shake = 10` (Actor.cpp:11762), whose payload calls
+// sets `attackProjectile.Shake = 10` (Actor.cpp:11836), whose payload calls
 // `SetScreenShake(Point(Shake, Shake), Shake)` (Projectile.cpp:413–416).
 //
 // The fake GameControl below mirrors the ported GameControl::MoveViewportTo's very first
-// test (`differs`, GameControl.js:1361 / GameControl.cpp:1733): a request for the position
+// test (`differs`, GameControl.js:1361 / GameControl.cpp:1766): a request for the position
 // the camera already has returns false, which is the "we have moved as close to the goal
 // as possible" limb that aliased `goal`.
 
@@ -43,7 +43,7 @@ function makeControl(origin = { x: 3100, y: 2500 }, size = { w: 1024, h: 768 }) 
 			viewport.origin = new Point(p.x, p.y);
 			return true;
 		},
-		// GameControl::MoveViewportUnlockedTo (GameControl.js:1369–1379) — assigns a Point.
+		// GameControl::MoveViewportUnlockedTo (GameControl.js:1371–1381) — assigns a Point.
 		moveViewportUnlockedTo(p /* , center */) {
 			calls.unlocked.push({ x: p.x, y: p.y, aliased: p === viewport.origin });
 			viewport.origin = new Point(p.x, p.y);

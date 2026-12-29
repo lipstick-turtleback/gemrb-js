@@ -16,7 +16,7 @@
  *      can only shrink. It is empty today — the four wave-15 placeholders were fixed.
  *   4. **A symbol a check names must be in the test it links.** Wave 15 found the reach row
  *      naming `MoveNearer`, which exists nowhere (the helper is `MoveNearerTo`,
- *      `GSUtils.cpp:1587`); the row read plausibly and the test passed, because nothing
+ *      `GSUtils.cpp:1617`); the row read plausibly and the test passed, because nothing
  *      compared the two. Backticked identifiers and CamelCase words are literal, so they are
  *      checked literally — no synonym, no substring.
  *

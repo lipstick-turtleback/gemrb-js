@@ -28,7 +28,7 @@ calculation. The opening and quest examples use authored BG2 demo resources.
    position. A developer area preview has its own first-entrance or
    center fallback.
 
-`core/Game.cpp:393–431`, `core/Map.cpp:285–330`.
+`core/Game.cpp:396–434`, `core/Map.cpp:285–330`.
 [Real placement measurements](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/feature-audit.md#player-start-and-rendering-details) ·
 [Travel tests](../../../engine/test/boot-scripts.test.js)
 
@@ -44,15 +44,15 @@ For one ordinary swing, take base THAC0 20, weapon hit bonus +2 and a
 valid Strength bonus +1. Effective THAC0 is 17. With defense 5, a d20
 of 12 misses at equality and 13 hits: the comparison is strict
 (`roll + defense > toHit` under BG2's reverse-to-hit,
-`core/Scriptable/Actor.cpp:7562–7575`). With the target asleep, the
+`core/Scriptable/Actor.cpp:7602–7615`). With the target asleep, the
 provisional check succeeds even on a natural 1, because an immobile
 target is hit before the dice are read. The
 [worked-example test](../../test/verification/worked-examples.test.js)
 pins both the tie and the asleep-target case. The [fumble gate](../combat/attack-resolution.md#ordered-decision-and-side-effects) can still cancel it. If the landed hit deals
 8 points of a damage type with 25% resistance, reduction is 2 and HP
 falls by 6. At 100% resistance, a hit can connect and leave HP unchanged.
-`plugins/CREImporter/CREImporter.cpp:1302–1305`,
-`core/Scriptable/Actor.cpp:6814–6849,7455–7485,7530–7574,7815–7875`.
+`plugins/CREImporter/CREImporter.cpp:1306–1309`,
+`core/Scriptable/Actor.cpp:6854–6889,7495–7525,7570–7614,7855–7915`.
 [Damage and APR details](../combat/attack-resolution.md) ·
 [Resistance effect tests](../../../engine/test/r1794-fx-pins-resistance-family.test.js)
 
@@ -63,7 +63,7 @@ existing live helpless effect, the duration is
 the actor remains at 1 HP. A matching live effect extends its duration
 by the additional term instead. The upcoming actor effect pass
 asserts sleep and helplessness.
-`core/Scriptable/Actor.cpp:4438–4454`.
+`core/Scriptable/Actor.cpp:4476–4492`.
 [Stunning and duration details](../characters/stat-modifiers.md#sleep-on-fists-lethal-stunning-damage--statehelpless-39-round-54)
 
 ## Casting, saves, and recurring effects
@@ -78,7 +78,7 @@ port agree; 24 ticks is what the same header would cost on a
 4-second round. The spellbook's browser instant path takes
 neither countdown. On the scripted projectile path a self effect
 can land at cast end and the target effect later at impact.
-`core/Scriptable/Scriptable.cpp:1346–1390`, `core/Spell.cpp:234–289`.
+`core/Scriptable/Scriptable.cpp:1349–1393`, `core/Spell.cpp:234–289`.
 The [worked-example test](../../test/verification/worked-examples.test.js)
 drives both rounds through the real clock, so a hard-coded round fails there.
 [Casting paths](../magic/spellcasting.md#script-casting-and-impact)
@@ -91,7 +91,7 @@ the same adjustments give 13, so the death save succeeds and
 drops a normal effect. This uses two categories from one cached
 set of d20s. Damage resistance is a later calculation for a
 damage effect that reaches its target.
-`core/EffectQueue.cpp:994–1076`, `core/Scriptable/Actor.cpp:3233–3399`.
+`core/EffectQueue.cpp:997–1079`, `core/Scriptable/Actor.cpp:3243–3409`.
 [Saving throw vectors](../combat/saving-throws.md)
 
 At logical tick 30, consider a poison with a one-second cadence
@@ -102,7 +102,7 @@ on tick 46. On an uninterrupted refresh loop the following
 regeneration tick is 62. This separates poison's clock boundary
 from regeneration's per-record timer. It also separates poison
 damage resistance from the poisoned state.
-`plugins/FXOpcodes/FXOpcodes.cpp:1921–2024,3478–3535`.
+`plugins/FXOpcodes/FXOpcodes.cpp:1933–2036,3490–3547`.
 [The tick pin](../../test/verification/worked-examples.ticks.test.js) drives the
 regeneration deadlines (45, 46, 61, 62) through the real `State:Regenerating`
 handler; poison's `GameTime % timeStep` gate stays a source reading because that
@@ -138,7 +138,7 @@ The port's `getRealPrice` (`core/StorePricing.js`) uses the same two
 floors, so all three figures match; the worked-example test pins
 76, 142 and 1,420 gp, and `packages/engine/test/barter-price.test.js`
 pins the rest of the chain.
-`GUIScripts/GUISTORE.py:1747–1800`.
+`GUIScripts/GUISTORE.py:1748–1803`.
 [Inventory representation](../items/inventory.md) · [Commerce](../items/commerce.md)
 
 ## Waste Golem quest and saved state
@@ -159,8 +159,8 @@ left the pack, the XP shares persist, the restored door and
 area-variable state agree, and a replay of the reward condition
 does not issue a second reward. Include a return to a previously
 visited area to exercise restored ARE state as well as GAM
-party state. `core/GameScript/Actions.cpp:2988–2992,4151–4160`,
-`core/GameScript/GameScript.cpp:1859–1926`,
-`core/Game.cpp:1228–1270`.
+party state. `core/GameScript/Actions.cpp:2991–2995,4165–4174`,
+`core/GameScript/GameScript.cpp:1867–1934`,
+`core/Game.cpp:1232–1274`.
 [Authored script trace](../scripting/bcs-interpreter.md#20-the-waste-golem-passage-in-ar0602) ·
 [Campaign integration](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/feature-audit.md#integrated-dungeon-encounter)

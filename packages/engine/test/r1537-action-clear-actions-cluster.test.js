@@ -1,5 +1,5 @@
 // r1537 — verify ClearActions/ClearAllActions (ActionLinks.js) against upstream
-// Actions.cpp:3618–3659. ClearActions: objects[1] absent → tar=Sender; present →
+// Actions.cpp:3621–3662. ClearActions: objects[1] absent → tar=Sender; present →
 // GetScriptableFromObject, null → WARNING "Couldn't find target for ClearActions!" +
 // objects[1]->dump() and return (:3645–3649); then tar->Stop(3) and, for actors,
 // SetModal(Modal::None) (:3654–3658). ClearAllActions: every actor on the map except

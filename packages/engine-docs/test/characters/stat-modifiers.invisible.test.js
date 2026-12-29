@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins Actor::IsInvisibleTo (Actor.cpp:11482–11512) — the three flag bits the
+// Pins Actor::IsInvisibleTo (Actor.cpp:11556–11586) — the three flag bits the
 // two GetDefense callers pass as 3, the checker's IE_SEEINVISIBLE (actor-only,
 // upstream casts with Scriptable::As<Actor>) and the underground-ankheg limb.
 // The GetDefense arithmetic it feeds lives in stat-modifiers.defense.test.js.

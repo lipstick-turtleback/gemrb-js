@@ -1,6 +1,6 @@
 # GUIScript bindings — the `GemRB` module surface
 
-[Executable tests](../../test/interface/guiscript-bindings.test.js) · [The runtime law](../../test/interface/guiscript-bindings.runtime.test.js) · [Script-call arity gate](../../test/README.md#the-script-call-arity-gate) · [Specification](../index.md) · [Interaction](interaction.md) · [Arity-gate coverage](#the-arity-gates-coverage-275-of-278)
+[Executable tests](../../test/interface/guiscript-bindings.test.js) · [The runtime law](../../test/interface/guiscript-bindings.runtime.test.js) · [Script-call arity gate](../../test/README.md#the-script-call-arity-gate) · [Specification](../index.md) · [Interaction](interaction.md) · [Arity-gate coverage](#the-arity-gates-coverage-276-of-279)
 
 **Contract.** A GUIScript reaches the engine only through names the C++ registers in a
 `PyMethodDef` table, and the port must expose **exactly** that name set — no more (a name the
@@ -13,65 +13,68 @@ A name is registered by exactly one `METHOD(Name, flags)` row in one of those ta
 row is the only way a script-visible name can exist: there is no second registry, no alias file
 and no name that resolves by convention.
 
+`CanSave()` takes no script arguments. It returns true when the save iterator
+returns zero and false for each refusal code (`GUIScript.cpp:4310–4313,13004`).
+
 ## Two tables upstream, one object here
 
 | Table                  | Oracle                      | Rows | Distinct names | Module   |
 | ---------------------- | --------------------------- | ---: | -------------: | -------- |
-| `GemRBMethods`         | `GUIScript.cpp:12810–13032` |  219 |            218 | `GemRB`  |
-| `GemRBInternalMethods` | `GUIScript.cpp:13034–13097` |   60 |             60 | `_GemRB` |
+| `GemRBMethods`         | `GUIScript.cpp:12830–13053` |  220 |            219 | `GemRB`  |
+| `GemRBInternalMethods` | `GUIScript.cpp:13055–13118` |   60 |             60 | `_GemRB` |
 
 The second table exists only to implement `GUIClass.py` ("Internal module for GemRB
-metaclasses", `GUIScript.cpp:13125–13128`). No name appears in both, so the union is 278
-distinct names, and that — not 279 — is the number the port must match. The flags column is
-`METH_VARARGS` on 253 rows and `METH_NOARGS` on 26. A `METH_NOARGS` row receives no argument from
-the script, and none of the port's 26 asks for one: 10 are inline arrows that declare no script
-argument (9 as `(gs) => …`, 1 as `() => …` — `gs` is the facade, not a script argument), 3 are
+metaclasses", `GUIScript.cpp:13146–13149`). No name appears in both, so the union is 279
+distinct names, and that — not 280 — is the number the port must match. The flags column is
+`METH_VARARGS` on 253 rows and `METH_NOARGS` on 27. A `METH_NOARGS` row receives no argument from
+the script, and none of the port's 27 asks for one: 11 are inline arrows that declare no script
+argument (10 as `(gs) => …`, 1 as `() => …` — `gs` is the facade, not a script argument), 3 are
 bare references and 13 are facade aliases. The
 split is pinned against the oracle's flag column in
 [the runtime law](../../test/interface/guiscript-bindings.runtime.test.js).
 
 ## `GemRB.GetItem` publishes a dict, never the Item
 
-`GemRB_GetItem` (`GUIScript.cpp:9115–9201`) builds a `PyDict` of **23** names — the strref pair for
+`GemRB_GetItem` (`GUIScript.cpp:9134–9220`) builds a `PyDict` of **23** names — the strref pair for
 name and description (both `(signed)` casts), the resrefs (`ItemIcon`, `DescIcon`, `BrokenItem`),
 `MaxStackAmount`, `Dialog`, `DialogName`, `Price`, `Type`, `AnimationType`, `Exclusion`, `LoreToID`,
 `Enchantment`, `MaxCharge` (the _last_ header's `Charges`, because the per-header loop overwrites the
 key), `UsabilityBitmask`, `KitUsability`, the `Tooltips`/`Locations` tuples, `Function`, and `Spell`
-only for a copyable scroll. It then frees the reference (`:9200`), so a script cannot hold the item
+only for a copyable scroll. It then frees the reference (`:9219`), so a script cannot hold the item
 at all. The port's seam returned the cached `Item` until r2132, which is why window closures kept
 engine objects alive (`INV-36`); `getItemDict` now builds the same dict and `svc.getItem` answers it,
 while the engine-side seams (`actorServices.getItem`, the store session's pricing `getItem`) keep the
 live object — they stand in for C++ callers, not for scripts. The `Function`/`Spell` law
-(`:9164–9202`) has one home beside the dict builder and is re-exported from `InventoryCommon.js` for
+(`:9183–9221`) has one home beside the dict builder and is re-exported from `InventoryCommon.js` for
 its two script-side callers. Since r2168 the script call sites read the dict as well, and
 `PY_BINDINGS.CanUseItemType` frees the item it loads, as `:8967` does.
 
 ## One row is duplicated
 
-`GetSprite` is registered twice in a row (`GUIScript.cpp:12934–12935`), both times
+`GetSprite` is registered twice in a row (`GUIScript.cpp:12954–12955`), both times
 `METH_VARARGS`. That is a duplication in the table, not a second function: `PyMethodDef` lookup
-takes the first match, and the port has one key. It is the reason `GemRBMethods` has 219 rows
-and 218 names.
+takes the first match, and the port has one key. It is the reason `GemRBMethods` has 220 rows
+and 219 names.
 
 ## What the port's table holds
 
-`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3156–5017`) is one frozen
-object with 278 keys, and `installPythonBindings` (`:5014–5022`) copies every key onto the
+`PY_BINDINGS` (`packages/engine/src/plugins/GUIScript/GUIScript.js:3156–5019`) is one frozen
+object with 279 keys, and `installPythonBindings` (`:5014–5022`) copies every key onto the
 facade `boot.js` builds (`guiScriptSvc()`; the host never builds one — see below). The values come in three shapes, and the shape decides how the call is made:
 
 | Value                               | Entries | At call time                                                      |
 | ----------------------------------- | ------: | ----------------------------------------------------------------- |
-| inline arrow `(gs, …) => …`         |     174 | `impl(svc, ...args)` — the facade is the first argument           |
+| inline arrow `(gs, …) => …`         |     175 | `impl(svc, ...args)` — the facade is the first argument           |
 | bare reference `Name: someFunction` |      39 | same, through the referenced exported function of the same module |
 | string `Name: "seamName"`           |      65 | `callAlias` resolves `svc["seamName"]` per call (`:5021–5034`)    |
 
 The string form exists because the facade is assembled elsewhere, not by this module: `boot.js`
-builds it (`guiScriptSvc()`, wrapped by `installPythonBindings` at `boot.js:7408`) and the host
+builds it (`guiScriptSvc()`, wrapped by `installPythonBindings` at `boot.js:7409`) and the host
 may add hook keys only inside `guiHooks.windowServices`. The seam is
 looked up when the script calls, and a facade without it logs
 `ERROR … the facade has no '…' seam; the call does nothing` rather than becoming a silent no-op
 (`:5021–5034`, mirroring upstream's `Missing function: {} from {}` at
-`GUIScript.cpp:13420–13424`).
+`GUIScript.cpp:13441–13445`).
 
 **The surface is also pinned from the data side** (`guiscript-bindings-census.test.js`, r2122): a
 host-less boot's facade resolves **all 65 aliases** to real functions, and the **223 distinct
@@ -107,11 +110,11 @@ not pass more arguments than the binding declares, and the gate that enforces it
 its blind spots — is [the script-call arity gate](../../test/README.md#the-script-call-arity-gate).
 This page does not restate it; it records only how much of _this_ table that gate can see.
 
-## The arity gate's coverage: 275 of 278
+## The arity gate's coverage: 276 of 279
 
-`bindingArities` (`scripts/check-script-call-arity.mjs`) reads all three shapes above: the 174
+`bindingArities` (`scripts/check-script-call-arity.mjs`) reads all three shapes above: the 175
 inline arrows directly, the 39 bare references by following the identifier to its
-`export function`, and the 65 aliases through the facade member they name — so **275 of the 278**
+`export function`, and the 65 aliases through the facade member they name — so **276 of the 279**
 names carry an arity. The facade lookup also yields 117 camelCase seams, which is what lets the
 gate judge the call sites written in the port's own spelling (`svc.getString(…)`) as well as the
 upstream one (`svc.GetString(…)`): both land on the same function, `callAlias` forwarding the
@@ -140,7 +143,7 @@ name now honour their second argument — `loadTable: (name, silent = true)` and
 `getSpell: (ref, silent = true)` in `boot.js:7031` — and because the third "overflow" was
 never one: the `svc.loadTable(name, silent)` at `GUIScripts/CommonTables.js:5` sits inside a
 comment, and the scanner now blanks comments before it looks for calls.
-The test pins the split (174 / 39 / 65, 275 with an arity, the three host-overridable names) so a
+The test pins the split (175 / 39 / 65, 276 with an arity, the three host-overridable names) so a
 number cannot drift silently. `SoftEndPL` moved from an inline no-op arrow to the `softEndPL`
 seam in r2091 (found-issues M2), which is one arrow fewer and one alias more.
 
@@ -165,8 +168,8 @@ defensive, and only the gate's own unit test exercises it.
 
 ## `ApplySpell`: the binding and the service have different argument orders
 
-`GemRB.ApplySpell (globalID, spell[, casterID])` (`GUIScript.cpp:11301–11323`) resolves both ids and
-then calls `core->ApplySpell (spell, target, caster, level)` (`Interface.cpp:3648–3660`), which returns
+`GemRB.ApplySpell (globalID, spell[, casterID])` (`GUIScript.cpp:11320–11342`) resolves both ids and
+then calls `core->ApplySpell (spell, target, caster, level)` (`Interface.cpp:3646–3658`), which returns
 nothing. The port's service `gs.applySpell` is the second function and takes the second order.
 
 Until round 105 boot supplied it in the first order. Each call then looked for a spell named after the

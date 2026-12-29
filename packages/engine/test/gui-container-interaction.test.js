@@ -7,10 +7,10 @@
 // synthesized mouse press+release travels the full
 // EventMgr → WindowManager → Window.dispatchEvent → subviewAt → Button.onMouseUp
 // → doToggle → updateDictValue → performAction path that GemRB runs
-// (EventMgr.cpp:380–530, WindowManager.cpp:399–474, Window.cpp:485–611,
-// Button.cpp:631–645, Control.cpp:270–284). The handler then reads the value
+// (EventMgr.cpp:381–531, WindowManager.cpp:399–474, Window.cpp:488–614,
+// Button.cpp:631–645, Control.cpp:272–286). The handler then reads the value
 // the control just pushed into the GUI dictionary and moves the item
-// (Container.py:222–247 → GUIScript.cpp:741–781).
+// (Container.py:222–247 → GUIScript.cpp:739–779).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -254,7 +254,7 @@ function applyFlags(value, flags, op) {
 /**
  * The world under the loot bar. Two things differ from gui-container.test.js
  * because real controls are in play now:
- * — the GUI dictionary is the installed single store (Interface.cpp:2009–2013),
+ * — the GUI dictionary is the installed single store (Interface.cpp:2014–2018),
  *   and `gs.getVar`/`setVar` read/write that same Map *without* coercing to a
  *   32-bit int, so INVALID_VALUE survives a round trip;
  * — `gameData.getAnySprite` returns a Sprite2D with a real `.Frame`, since
@@ -335,7 +335,7 @@ function makeWorld({ pileRefs = [], packed = {}, encumbrance = 90, maxEncumbranc
 		// Interface::CanUseItemType (UpdateInventorySlot's overlay law): usable here
 		itemTypes: { canUseItemType: () => 1, checkItemType: () => false },
 		getGame: () => game,
-		// Interface.cpp:3477–3501 GetContainer / GUIScript's current container.
+		// Interface.cpp:3475–3499 GetContainer / GUIScript's current container.
 		getCurrentContainer: () => (containerAccess.open ? containerAccess.container : null),
 		// Interface::CloseCurrentContainer: UseContainer = false, the access is
 		// dropped; the window itself is closed by the next GUI-behaviour tick.
@@ -347,7 +347,7 @@ function makeWorld({ pileRefs = [], packed = {}, encumbrance = 90, maxEncumbranc
 		hasFeature: () => false,
 		playSound: (sound) => sounds.push(sound),
 		getString: (ref) => `str:${ref}`,
-		// core->GetDictionary() (Interface.cpp:2009–2013): the very Map the
+		// core->GetDictionary() (Interface.cpp:2014–2018): the very Map the
 		// controls write into, read back un-coerced.
 		getVar: (name) => (vars.has(name) ? vars.get(name) : null),
 		setVar: (name, value) => vars.set(name, value),
@@ -459,7 +459,7 @@ function makeSession({ gameType = "bg2", pileRefs = [], packed = {} } = {}) {
 		getString: (ref) => `str:${ref}`,
 		playSound: (sound) => world.sounds.push(sound),
 	};
-	// Interface.cpp:1957–1971 (boot.js:2982–2994): the GUI-behaviour loop runs
+	// Interface.cpp:1962–1976 (boot.js:2982–2994): the GUI-behaviour loop runs
 	// OpenContainerWindow on the tick DF_IN_CONTAINER is raised, and
 	// CloseContainerWindow once the container or UseContainer is gone. The
 	// harness drives that same step instead of calling the scripts directly.
@@ -497,7 +497,7 @@ function makeSession({ gameType = "bg2", pileRefs = [], packed = {} } = {}) {
 		dialogueFlags,
 		handleContainerBehaviour,
 		// Leave the container and let the behaviour loop close its window — the
-		// same teardown the engine performs (Interface.cpp:1957–1971).
+		// same teardown the engine performs (Interface.cpp:1962–1976).
 		close() {
 			world.containerAccess.open = false;
 			world.containerAccess.container = null;
@@ -512,12 +512,12 @@ function makeSession({ gameType = "bg2", pileRefs = [], packed = {} } = {}) {
  * the press bookkeeping (mouseButtonFlags, the repeat counter) is upstream's
  * own (EventMgr.cpp:243–282). `Control.repeatDelay` is 0 (Control.cpp:34–96),
  * so the press alone never acts: the action fires on the release
- * (Control.cpp:270–284).
+ * (Control.cpp:272–286).
  */
 function clickControl(session, control, { button = GEM_MB.ACTION, mod = 0 } = {}) {
 	const win = session.window;
 	// Event positions are screen-space; Window::DispatchEvent converts once
-	// (Window.cpp:515) and the control frames are window-local.
+	// (Window.cpp:518) and the control frames are window-local.
 	const pos = new Point(
 		win.frame.x + control.frame.x + Math.trunc(control.frame.w / 2),
 		win.frame.y + control.frame.y + Math.trunc(control.frame.h / 2),
@@ -564,7 +564,7 @@ test("clicking a full ground slot takes that pile slot into the backpack (Contai
 	const refs = ["A", "B", "C", "D", "E", "F", "G", "H"];
 	const session = makeSession({ pileRefs: refs });
 	// CONTAINER_WINDOW_POS = Bottom|Hmid anchors the authored 320×90 bar
-	// (Window.cpp:262–280), and the load turned AlphaChannel on (GUIScript.cpp:527–529).
+	// (Window.cpp:262–280), and the load turned AlphaChannel on (GUIScript.cpp:525–527).
 	assert.equal(session.window.frame.x, Math.trunc(SCREEN.w / 2) - Math.trunc(WINDOW_W / 2));
 	assert.equal(session.window.frame.y, SCREEN.h - WINDOW_H);
 
@@ -663,7 +663,7 @@ test("clicking a backpack slot puts the item back into the pile (Container.py:13
 	session.close();
 });
 
-test("a second press inside the double-click window still fires the single click (Control.cpp:277–284)", () => {
+test("a second press inside the double-click window still fires the single click (Control.cpp:279–286)", () => {
 	const session = makeSession({ pileRefs: ["A", "B"] });
 	const slot = session.window.getControl(0);
 
@@ -702,7 +702,7 @@ test("a release without a press dispatches nothing, and closing the window stops
 	// The done button's handler is LeaveContainer (Container.py:246–247): it only
 	// tells the core to drop the container (Interface::CloseCurrentContainer sets
 	// UseContainer = false); the window itself goes on the next GUI-behaviour
-	// tick (Interface.cpp:1963–1967).
+	// tick (Interface.cpp:1968–1972).
 	clickControl(session, session.window.getControl(51));
 	assert.equal(session.containerAccess.open, false, "UseContainer went false");
 	assert.equal(getContainerWindowState().window, win, "the window is still open");

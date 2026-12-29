@@ -97,7 +97,7 @@ export function onLoad(svc) {
 	const consoleOut = consoleWin.getControl(1);
 	if (consoleOut) {
 		// Console.py:29 passes no second argument, and SetFlags' default op is SET
-		// (GUIScript.cpp:2290–2297; the doc block at :2280 spells it out: "defaults to SET"): the authored CHU flag word is *replaced*, not
+		// (GUIScript.cpp:2291–2298; the doc block at :2281 spells it out: "defaults to SET"): the authored CHU flag word is *replaced*, not
 		// extended. RS-6 — the port OR-ed the bit in here and in MessageWindow.js, so a
 		// console area whose CHU record already carried a bit kept it.
 		consoleOut.setFlags(TextAreaFlags.AutoScroll, BitOp.SET);
@@ -187,7 +187,7 @@ function ev(svc, trigger) {
  */
 export function consoleScope(svc, write = () => {}) {
 	return {
-		// `print` is what upstream's redirected sys.stdout captures (Console.py:85–96).
+		// `print` is what upstream's redirected sys.stdout captures (Console.py:94–105).
 		print: (...args) => write(`${args.map((value) => String(value)).join(" ")}\n`),
 		gps: (stat, base) => gps(svc, write, stat, base),
 		sps: (stat, value, pcf) => sps(svc, stat, value, pcf),
@@ -218,7 +218,7 @@ export function consoleServices(svc) {
 
 /**
  * The console's evaluator — the JS analogue of `eval(cmd, globals(), locals0)`
- * (Console.py:97). Upstream that line is Python's own `eval`: the command is an
+ * (Console.py:106). Upstream that line is Python's own `eval`: the command is an
  * expression evaluated against the module globals (the shorthand functions) and a
  * `locals0` bag for `module.attr` forms, and `print` writes into the redirected
  * `sys.stdout` the window captures. The port's `scope` is `consoleScope(svc, write)`:
@@ -239,7 +239,7 @@ export function evaluateConsoleCommand(cmd, scope = {}, write = () => {}) {
 	const names = Object.keys(scope);
 	const body = `"use strict";\nreturn (${cmd}\n);`;
 	// `new Function`, not eval: the debug console evaluates the typed line exactly as
-	// Console.py:97 does with Python's eval. (The old `biome-ignore lint/security/noGlobalEval`
+	// Console.py:106 does with Python's eval. (The old `biome-ignore lint/security/noGlobalEval`
 	// here was unused — no rule flags a Function constructor — and biome's
 	// `suppressions/unused` turned that into a check error, r2202.)
 	const evaluate = new Function(...names, body);
@@ -247,7 +247,7 @@ export function evaluateConsoleCommand(cmd, scope = {}, write = () => {}) {
 }
 
 /**
- * Exec (Console.py:77–117) — evaluate one console line, capturing its output
+ * Exec (Console.py:85–126) — evaluate one console line, capturing its output
  * into the `CONSOLE`, 1 TextArea as `[color=ffffff]cmd: [/color][color=00ff00]
  * out[/color]` lines; a failed evaluation appends the same header in red and
  * logs the error (upstream writes it to sys.stderr).

@@ -16,13 +16,13 @@ into `core/Audio/MusicLoop.*`, chunked at `CHUNK_BUFFER_SIZE_MS = 125`
 (`MusicLoop.cpp:15`).
 
 **Output layer (the platform seam).** Core holds
-`PluginHolder<AudioBackend> AudioDriver` (`core/Interface.h:285`), selected by
-config `AudioDriverName` (`core/Interface.cpp:1099–1100`), read via `GetAudioDrv()`
-(`Interface.cpp:1319`). Core code only calls the abstract `AudioBackend`
+`PluginHolder<AudioBackend> AudioDriver` (`core/Interface.h:287`), selected by
+config `AudioDriverName` (`core/Interface.cpp:1100–1101`), read via `GetAudioDrv()`
+(`Interface.cpp:1320`). Core code only calls the abstract `AudioBackend`
 (`core/Audio/AudioBackend.h:83–97`): `CreatePlaybackSource` / `CreateStreamable` /
 `LoadSound` / listener / reverb. Callers: `AudioPlayback::Play/PlayDefaultSound/
 PlaySpeech` (`core/Audio/Playback.cpp:107,143,159`), `AmbientMgr.cpp:264`,
-reverb on map change (`Game.cpp:899`; see [Echo](#echo-of-the-place-echo-1)). Concrete drivers are plugins: `SDLAudio`
+reverb on map change (`Game.cpp:903`; see [Echo](#echo-of-the-place-echo-1)). Concrete drivers are plugins: `SDLAudio`
 (SDL_mixer), `OpenALAudio`, `NullSound`. SDL specifics live only in
 `plugins/SDLAudio/` — core never includes SDL headers.
 
@@ -43,10 +43,10 @@ reverb on map change (`Game.cpp:899`; see [Echo](#echo-of-the-place-echo-1)). Co
    open returns `-1` (`:209`).
 
 Callers keep that contract: the area-music path skips the call when the same playlist is
-already current unless a restart is forced (`core/Map.cpp:2270–2271`), the scripted song
+already current unless a restart is forced (`core/Map.cpp:2261–2262`), the scripted song
 action passes its `force` bit as `hard` (`core/GameScript/Actions.cpp:1863–1875`), and a
-movie `HardEnd`s the music and `Start`s it again afterwards (`core/Interface.cpp:2131`,
-`:2241`; quitting hard-ends it, `:2483`).
+movie `HardEnd`s the music and `Start`s it again afterwards (`core/Interface.cpp:2136`,
+`:2246`; quitting hard-ends it, `:2488`).
 
 **Ambients** are a scheduler, not a loop. `AmbientMgr` (`core/Audio/AmbientMgr.h:35–52`)
 holds one `AmbientSource` per area ambient and an `active` gate: `Deactivate()` clears the
@@ -68,14 +68,14 @@ returns the idle **60 000 ms** wait (`:171–177`). With the gate open:
 - 43 sounds in 20 areas vary in pitch each time they play, by 1 to 6 percent: ropes and wood that creak, gurgling sewers, voices. Port addition
   (rule 25; AMBIPITCH-1): upstream does that with OpenAL only (`OpenALAudio.cpp:319–326`; `SDLAudio.h:53` is empty). The port plays the
   sound at another speed, converted while it plays. The variances of pitch and volume are signed in the data, where `-1` and `-2` are common;
-  upstream reads them as unsigned (`AREImporter.cpp:1236–1237`), so that five sounds lost or gained up to half their volume.
+  upstream reads them as unsigned (`AREImporter.cpp:1227–1228`), so that five sounds lost or gained up to half their volume.
 
 **A playlist that loops to a name it lacks (MUSLOOP-1).** Port deviation (rule 25): entries are found without regard to case, and a loop to
 a name that is not in the list repeats the piece, with a warning. Upstream compares with case (`MUSImporter.h:20`) and then keeps
 whatever number is left (`MUSImporter.cpp:142–150`), which may lie past the end of a shorter list. `chants` of BG1:EE loops to `a`, and its entry is `A`.
 
 Movies are the one hard gate: `Interface::PlayMovie` calls `ambientManager->Deactivate()`
-before the picture and `Activate()` after it (`core/Interface.cpp:2132`, `:2242`).
+before the picture and `Activate()` after it (`core/Interface.cpp:2137`, `:2247`).
 
 Port: `core/MusicMgr.js` + `plugins/MUSImporter/MUSImporter.js` (`switchPlayList`
 `:242–260`) and `core/Audio/AmbientMgr.js` (`tick`, `AmbientMgr.js:337–368`). Pinned by
@@ -107,14 +107,14 @@ web adapter is the browser's "SDL driver" — not a deviation (rule 13/14).
 The resource class does **not** decide the format: `gamedata->GetResourceHolder<SoundMgr>`
 walks every resource descriptor registered for the SoundMgr `TypeID` and takes the
 first plugin whose `Import` accepts the stream (`core/ResourceManager.cpp:207–220`);
-each reader claims its own bytes (`ACMReader.cpp:18–27`, `OGGReader.cpp:61–69`,
+each reader claims its own bytes (`ACMReader.cpp:18–28`, `OGGReader.cpp:61–69`,
 `WAVReader.cpp:118–121`). The registration table matters on EE data:
 
 | plugin      | registered for                                                                      | cite                              |
 | ----------- | ----------------------------------------------------------------------------------- | --------------------------------- |
-| `ACMReader` | `acm`, `wav` — `WAVC` wrapper (ACM header at offset 28) or a raw `IP_ACM_SIG` dword | `ACMReader.cpp:18–27`, `:130–131` |
+| `ACMReader` | `acm`, `wav` — `WAVC` wrapper (ACM header at offset 28) or a raw `IP_ACM_SIG` dword | `ACMReader.cpp:18–28`, `:132–133` |
 | `OGGReader` | `ogg`, **`wav`**, **`acm`** — “ees suck, eg. GAM_04.wav is actually an ogg file”    | `OGGReader.cpp:162–166`           |
-| `WAVReader` | `wav` — RIFF/`fmt `/`data`, PCM only (`wFormatTag == 1`)                            | `WAVReader.cpp:120–171`           |
+| `WAVReader` | `wav` — RIFF/`fmt `/`data`, PCM only (`wFormatTag == 1`)                            | `WAVReader.cpp:120–172`           |
 
 **BG2:EE converted its sound library to Ogg**: `AM0604.wav` (176857 B, 2 ch / 22050 Hz,
 402197 PCM frames) and `AM0604B.wav` (mono, 173943 frames) are `OggS` streams inside
@@ -154,24 +154,24 @@ BufferInUse>` (`core/Audio/BufferCache.h:32`), fixed entry count — **40** in
 - **Stream queue:** `STREAM_QUEUE_MIN_SIZE = 16384` bytes per stream queue,
   "don't increase too much since it will make the volume slider delay"
   (`AudioBackend.h:17`); SDL ring capacity = `audioChannels * minQueueSize`
-  (`SDLAudio.cpp:366–368`), `Feed` blocks with `SDL_Delay(5)` until there is room
-  (`:247–252`, backpressure). Port: `SDLSoundStreamSourceHandle` allocates the
+  (`SDLAudio.cpp:369–371`), `Feed` blocks with `SDL_Delay(5)` until there is room
+  (`:250–255`, backpressure). Port: `SDLSoundStreamSourceHandle` allocates the
   same `audioChannels * minQueueSize` ring (`@gemrb-js/sdl`'s `Mix_*` feeds it), and
   `createStreamable(config, minQueueSize)` passes the size through. The web
   device pulls those bytes synchronously from the mixer, so the host never
   blocks a game frame.
-- **Output rate:** Port deviation (rule 25; MIXRATE-1): upstream opens the mixer at 22050 Hz (`SDLAudio.cpp:336`). Most sounds of BG2:EE have that
+- **Output rate:** Port deviation (rule 25; MIXRATE-1): upstream opens the mixer at 22050 Hz (`SDLAudio.cpp:339`). Most sounds of BG2:EE have that
   rate, but the voices the Enhanced Edition added have 24000 Hz, and 86 of its 546 pieces of music 44100 or 48000 Hz. The port opens 44100 Hz with a
   buffer and a ring of the same length in time.
-- **Speed of music:** Port deviation (rule 25; MUSICSPEED-1): `Feed` takes every piece for 22050 Hz (`SDLAudio.cpp:233`), so those 86 played at half
+- **Speed of music:** Port deviation (rule 25; MUSICSPEED-1): `Feed` takes every piece for 22050 Hz (`SDLAudio.cpp:236`), so those 86 played at half
   their speed, an octave too low: all of the Black Pits, the themes of Neera, Rasaad and Hexxat, and the music of the areas that were added. The port
   converts from the rate of the piece, and one `SDL_AudioStream` for all chunks leaves no seam between them.
 - **In-between samples:** SDL makes them with a windowed-sinc filter (`SDL_audiocvt.c`); `@gemrb-js/sdl` drew straight lines, which adds false high
   tones and dulls the true ones. It now has such a filter too: 12 samples to each side, a Kaiser window, 0.94 of the band (RESAMPLE-1). It costs 2.5 ms
   for a second of sound.
 - **Channel pool:** `Mix_OpenAudio(22050, …, 2, 1024)` + `ChannelManager::Init(24,
-RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources get
-  reserved channel 0 and fail with an ERROR log when it is taken (`:347–352`);
+RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,336–344`); priority (speech) sources get
+  reserved channel 0 and fail with an ERROR log when it is taken (`:350–355`);
   non-priority requests play on any free channel and **_fail_ when none is free**
   — `Mix_PlayChannel(-1, …)` searches from `reserved_channels` and returns −1, it
   does not steal (`Mix_PlayChannel`, tracked in `channelMap` with
@@ -191,7 +191,7 @@ RESERVED_CHANNELS=1)` (`SDLAudio.cpp:17,333–341`); priority (speech) sources g
 - **Spatial law:** `SetChannelPosition` angle = `int16(AngleFromPoints*180/π +
 90)` (+180 on ≤2-channel hardware), distance = `min(255*dist/muteDistance, 255)`
   (`SDLAudio.cpp:23–34`), re-applied on config/position/listener changes
-  (`:153–158, :409–418`). Port: the same formula in `SDLAudio.js`
+  (`:153–158, :412–421`). Port: the same formula in `SDLAudio.js`
   (`setChannelPosition`), with the int16 store and the 2-channel `+180` shift;
   `@gemrb-js/sdl`'s `Mix_SetPosition` applies it per sample. It is **idempotent**
   (SDL sets absolute pan/distance per call), which matters because SDL_mixer
@@ -269,7 +269,7 @@ case-insensitively and the current set is matched the same way, since
 installed filenames and stored names can use different case.
 
 Play sends an existing resource to speech playback on the character's audio
-channel (`GUIScript.cpp:3738–3753`). The port advances the preview index
+channel (`GUIScript.cpp:3739–3754`). The port advances the preview index
 after picking a valid sample, since advancing before play
 (`GUIRECCommon.py:194–201`) could select a missing file on sparse sets.
 It scans at most one pass and logs the absence of a playable sample. The
@@ -300,17 +300,17 @@ First sweep of the music/ambient state machines (40 ticks on a real 32-ambient a
 through the port's own `PlayMusic`, ACM output diffed against ffmpeg). The state machines themselves
 came back clean — the findings were all at the **seams around** them:
 
-- **Quitting must tear the audio down** (`Interface.cpp:2476–2496`): `music->HardEnd()` _before_ the
-  game dies (`:2481–2484`), then `ambientManager->Deactivate()` and `musicLoop->Stop()` (`:2486–2490`).
+- **Quitting must tear the audio down** (`Interface.cpp:2481–2501`): `music->HardEnd()` _before_ the
+  game dies (`:2486–2489`), then `ambientManager->Deactivate()` and `musicLoop->Stop()` (`:2491–2495`).
   Boot supplied none of the three seams, so a quit to the main menu left the area track playing and the
   abandoned area's 32 ambient sources allocated and still scheduled. `pumpQuitGame` now passes
   `music`, `ambientManager` and `musicLoop` (pinned by construction; proven live by the round's
   `grb-tmp/round5/music/p6` probe). The `game.reset()` half is a `std::unique_ptr` reset with no JS
   analogue while boot holds `const game` — recorded open as `M1-GAMERESET`.
-- **`SoftEndPL` is `MusicMgr::End()`** (`GUIScript.cpp:3841–3846`), the fade-out through the
+- **`SoftEndPL` is `MusicMgr::End()`** (`GUIScript.cpp:3842–3847`), the fade-out through the
   playlist's exit segment (`MUSImporter.cpp:161–173`). It was a logged no-op and absent from
   `PY_BINDINGS`; it now reaches a real `softEndPL` seam next to `hardEndPL`.
-- **A load should stop the ambients first** (`Interface.cpp:2604–2605`, "rarely caused crashes while
+- **A load should stop the ambients first** (`Interface.cpp:2609–2610`, "rarely caused crashes while
   loading"). The port's load body has no ambient step, so the previous game's bed plays under the
   loading screen and survives a failed load — open as `M3` (source-confirmed missing step; a headless
   load did not complete, so the audible window is unproven).
@@ -332,15 +332,15 @@ Names of files the game does not have are left out. Where a slot has no other na
 2DA below still tells. Upstream knows only the 2DA. In BG2:EE that left the creatures of 29 animations without any sound, because no table has
 the name of their art, among them skeletons, worgs, hell hounds, slimes, wyverns, minotaurs and some trolls. 66 more had some sounds of another
 creature: all spiders those of the giant spider, for one. Each attack slot belongs to one movement, so a swing plays that one,
-and `attack` only where it is empty; with the 2DA, upstream's two sounds stay (`core/Scriptable/Actor.cpp:4934–4973`). The file
+and `attack` only where it is empty; with the 2DA, upstream's two sounds stay (`core/Scriptable/Actor.cpp:4972–5011`). The file
 also names the picture at which each sound starts (SOUNDFRAME-1, below). Icewind Dale keeps the
 sounds of all creatures in one file and is not changed. Tests:
 [`animation-file.test.js`](../../../engine/test/animation-file.test.js),
 [`audio.creatures.bg2ee.test.js`](../../test/presentation/audio.creatures.bg2ee.test.js).
 
 **A creature dies with its sound.** Port deviation (rule 25; DEATHSOUND-1): upstream plays the death sound of these files only
-for a creature that also has a line to speak (`core/Scriptable/Actor.cpp:5625`), so most monsters died in silence. Every other place asks
-the opposite (`core/Scriptable/Actor.cpp:3786`, `:3800`, `:4121`), and so does the port.
+for a creature that also has a line to speak (`core/Scriptable/Actor.cpp:5663`), so most monsters died in silence. Every other place asks
+the opposite (`core/Scriptable/Actor.cpp:3798`, `:3813`, `:4159`), and so does the port.
 
 **A body hits the ground.** Port addition (rule 25; FALLSOUND-1). The slot `fall` of the same file names the sounds of a falling
 body. BG2:EE has `FAL_01B` to `FAL_03B` for
@@ -354,7 +354,7 @@ all that have one. Without it 24 kinds of creatures, trolls and minotaurs among 
 
 **A creature sounds as it moves.** Port addition (rule 25; STANCESOUND-1). Five more slots belong to a movement and sound when it begins (`Actor.playStanceSound`):
 `head_turn`, when an idle creature looks around, and `cast`, `conjure`, `emerge` and `hide`. Cows, horses, chickens and rats, trolls, mummies, goblins and orcs
-have the first; dragons growl over their spells; an ankheg digs. Upstream only guesses at the first (`core/Scriptable/Actor.cpp:8986`) and plays none. How often
+have the first; dragons growl over their spells; an ankheg digs. Upstream only guesses at the first (`core/Scriptable/Actor.cpp:9046`) and plays none. How often
 it is heard is up to the list, such as one name and four `blank`, for a movement that follows one idle circle in 25. Where the file has no name the game knows, the 2DA is
 asked (rows 4, 6, 12, 28, 30). A creature that is asleep, held or stunned makes none. `[general]` has another `cast_frame`, 4 or 9, whose meaning is not
 known (IESDP guesses at a delay of the sound); it is not read.
@@ -365,7 +365,7 @@ of their attack, abishai at the sixth or seventh, and the bodies of the undead f
 the one sound that waits and `advanceAnimations` plays it, with the last picture when the movement is shorter. An attack that is
 broken off makes none. Only attacks and falls have such numbers for sounds that BG2:EE has.
 
-**The 2DA** has the name of the animation's art, or of its row in `anisndex.2da` (`core/Scriptable/Actor.cpp:8898–8962`). One
+**The 2DA** has the name of the animation's art, or of its row in `anisndex.2da` (`core/Scriptable/Actor.cpp:8956–9020`). One
 name of the row is picked at random. In BG2:EE 414 cells of these tables hold several names, because
 the header names fewer columns than the row has. The salamander's death row, for example, is one cell
 with three sounds. Upstream's resource name keeps the first eight letters of such a cell, so only the
@@ -375,7 +375,7 @@ silence, not a missing file.
 
 ### Footsteps
 
-The avatar table names the sound of a creature's steps and the ground may replace it (`core/Scriptable/Actor.cpp:4682–4715`). Port deviation
+The avatar table names the sound of a creature's steps and the ground may replace it (`core/Scriptable/Actor.cpp:4720–4753`). Port deviation
 (rule 25; FOOTSTEP-1), from the same INI file, read by `readFootsteps`:
 
 - **`walk_sound`** is filled in for the 23 animations that came from Icewind Dale, which upstream all gives the footsteps of a large
@@ -386,14 +386,14 @@ The avatar table names the sound of a creature's steps and the ground may replac
   the long sounds both agree: that of the wolf lasts 9.8 seconds and the file asks for 10. -1 stands with creatures that do not walk, but also
   with a few that do; the port then keeps upstream's rule.
 - **Steps give way.** Sounds of quicker steps overlap, and upstream's SDL driver has 23 channels for all. Already with its rhythm 15 walkers took every one,
-  and a blow was then refused. The port has 47 (CHANNELS-1, `SDLAudio.cpp:340`), since a fight with spells needs more than 23, and
+  and a blow was then refused. The port has 47 (CHANNELS-1, `SDLAudio.cpp:343`), since a fight with spells needs more than 23, and
   leaves a step out when fewer than 32 are free (`AudioPlayback.playAt`).
 
 ## Echo of the place (ECHO-1)
 
 Each area has an echo: `reverbs.2da` names a row of `reverb.2da`, and that row gives an environment,
-a decay time, a damping and a level (`core/MapReverb.cpp:12–100`). Upstream only plays it with its OpenAL
-driver, whose library computes it (`plugins/OpenALAudio/OpenALAudio.cpp:653–684`); its SDL driver has
+a decay time, a damping and a level (`core/MapReverb.cpp:12–101`). Upstream only plays it with its OpenAL
+driver, whose library computes it (`plugins/OpenALAudio/OpenALAudio.cpp:656–688`); its SDL driver has
 none. This port runs the SDL driver, so the echo is a port addition next to it:
 
 - **What echoes.** Sounds whose playback settings carry `efx`: ambient sounds at a point, those of
@@ -405,11 +405,11 @@ none. This port runs the SDL driver, so the echo is a port addition next to it:
   whole fall by 60 dB in the decay time; high tones have the share of it that the damping gives. The echo
   rings on after its sound ends, and a silent room costs nothing.
 - **Level.** The volume times the level of the row, at most 0.15 of the sound itself. Upstream leaves both
-  columns and the damping unread (`MapReverb.cpp:73`). The table has 0.10 to 0.15 for rooms and dungeons,
+  columns and the damping unread (`MapReverb.cpp:74`). The table has 0.10 to 0.15 for rooms and dungeons,
   and 1.00 for caves and crypts, which would drown the sounds; the game's own `sndenvrn.2da` has 0.08.
 - **Stone rooms.** Seven areas use the environment `STONEROOM`, which upstream does not know, so they get
   the plain default there and are switched off (`MapReverb.cpp:50–66`). The port reads it.
-- **Changing the area.** Upstream sets the echo when an area loads (`Game.cpp:899`), so one still in memory
+- **Changing the area.** Upstream sets the echo when an area loads (`Game.cpp:903`), so one still in memory
   kept the echo of the last one loaded. The port sets it whenever the area on the screen changes.
 
 The game's own tables `sndresrf.2da` (area) and `sndenvrn.2da` (environment) list 87 areas, nearly all of
@@ -423,15 +423,15 @@ Pinned by `tests/integration/sdl/echo.test.js` and `r1497-area-reverb.test.js`.
 
 `Play` returns a handle, and three rules read its length:
 
-- a footstep waits for the one before it (`Actor.cpp:4685`, `Actor.cpp:4708–4714`), where the animation's file gives no rhythm;
-- an ambient comment moves the speaker's mouth while it sounds (`Actor.cpp:3917–3923`);
-- `ReactToDeath` reports the length of the line it played (`Actor.cpp:3652–3654`).
+- a footstep waits for the one before it (`Actor.cpp:4723`, `Actor.cpp:4746–4752`), where the animation's file gives no rhythm;
+- an ambient comment moves the speaker's mouth while it sounds (`Actor.cpp:3951–3957`);
+- `ReactToDeath` reports the length of the line it played (`Actor.cpp:3662–3664`).
 
-The time a footstep ends is kept whole. Upstream narrows it to 32 bits (`Actor.cpp:4714`), which its
+The time a footstep ends is kept whole. Upstream narrows it to 32 bits (`Actor.cpp:4752`), which its
 clock fits, but the host's calendar clock does not: every walker played a step on every update until
 all 24 channels were taken and other sounds were refused (WALKSOUND-1).
 
 `boot.js` `playSoundRes` answered 0 for every sound, so footsteps restarted on every update. It now
 returns the handle, or null when nothing was played. The ambient comment also needs the string block
-of its text (`Actor.cpp:3911`). The booted engine did not supply that lookup, so no townsperson ever
+of its text (`Actor.cpp:3945`). The booted engine did not supply that lookup, so no townsperson ever
 commented. Both are pinned on the booted engine by `r2197-area-and-actor-services.test.js`.

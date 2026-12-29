@@ -2,7 +2,7 @@
 // The pause laws of packages/engine-docs/mechanics/runtime/pause.md, driven through the real modules:
 //  - `update_scripts` is the single engine-wide answer: `Interface::IsFreezed()` is its inverse
 //    and `Animation.cpp:61,85` read it through the installed probe, so before the first
-//    `GameLoop` every game animation is frozen (Interface.h:342);
+//    `GameLoop` every game animation is frozen (Interface.h:344);
 //  - a frozen `gameAnimation` holds `time = lastTime` and sets `paused` (Animation.cpp:85–92),
 //    and on the first unfrozen call shifts `starttime` by the whole gap (:94–99) — playback
 //    resumes on the same frame instead of skipping the frames the pause lasted;
@@ -135,7 +135,7 @@ test("IsFreezed is !update_scripts, and every Animation reads that one answer", 
 	assert.equal(anim.frameIdx, 1, "unpaused: the gap is absorbed and one frame advances");
 });
 
-test("GameLoop copies DF_FREEZE_SCRIPTS into update_scripts (Interface.cpp:1892–1898)", () => {
+test("GameLoop copies DF_FREEZE_SCRIPTS into update_scripts (Interface.cpp:1897–1903)", () => {
 	const paused = { getDialogueFlags: () => DF.FREEZE_SCRIPTS };
 	const running = { getDialogueFlags: () => 0 };
 	const timer = { update: () => true, freeze: () => {} };

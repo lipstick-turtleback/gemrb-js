@@ -12,7 +12,7 @@ import { buildIwdOpcodes, FX_RESULT, IE } from "../src/index.js";
 
 // --- CBT14-1 ---------------------------------------------------------------------------------
 
-test("CBT14-1: the blinding orb doubles in ieDword (IWDOpcodes.cpp:806–810)", () => {
+test("CBT14-1: the blinding orb doubles in ieDword (IWDOpcodes.cpp:815–819)", () => {
 	const mk = (general, damage) => {
 		const t = {
 			dmg: null,
@@ -44,7 +44,7 @@ test("CBT14-1: the blinding orb doubles in ieDword (IWDOpcodes.cpp:806–810)", 
 
 // --- CBT14-2 ---------------------------------------------------------------------------------
 
-test("CBT14-2: the harpy wail passes audio enums, so the channel volume applies (IWDOpcodes.cpp:1894)", () => {
+test("CBT14-2: the harpy wail passes audio enums, so the channel volume applies (IWDOpcodes.cpp:1899)", () => {
 	const played = [];
 	const descs = buildIwdOpcodes({ playSound: (...args) => played.push(args) });
 	const wail = descs.find((d) => d.name === "HarpyWail");

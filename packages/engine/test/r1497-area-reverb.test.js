@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The area on the screen hands its EFX reverb profile to the audio driver. Upstream does so where
-// an area loads (Game.cpp:899), the port where the area changes (ECHO-1). It once read a
+// an area loads (Game.cpp:903), the port where the area changes (ECHO-1). It once read a
 // `services.audioDrv` object that nothing ever supplied, so the profile never
 // reached the mixer; the driver now comes from Interface's canonical store.
 import assert from "node:assert/strict";

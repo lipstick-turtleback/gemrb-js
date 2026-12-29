@@ -5,8 +5,8 @@
 //      with a strict `>`, each pass subtracts one interval and bumps video_frameskip, the sleep
 //      is the remainder, and timer_start runs *after* the sleep;
 //   2. the non-positive frame-wait refusal, a marked port addition (rule 21) that reads no clock;
-//   3. the extension→plugin declaration table (VLCPlayer.cpp:159–160, MVEPlayer.cpp:447,
-//      BIKPlayer.cpp:1467) including the port's added "bik" extension;
+//   3. the extension→plugin declaration table (VLCPlayer.cpp:159–160, MVEPlayer.cpp:450,
+//      BIKPlayer.cpp:1468) including the port's added "bik" extension;
 //   4. the first-success walk ResourceManager::GetResource performs over the descriptors of one
 //      type (ResourceManager.cpp:192–212), and the byte consumption that the page's §5 note
 //      about the shared stream rests on (BIKPlayer.cpp:190–202).
@@ -110,8 +110,8 @@ test("the declaration table is the extension dispatch, and .mve has two claimant
 		[
 			["wbm", "VLCPlayer"], // VLCPlayer.cpp:160 — EE movies, the default path
 			["mov", "VLCPlayer"], // VLCPlayer.cpp:159
-			["mve", "MVEPlayer"], // MVEPlayer.cpp:447 — IE_MVE_CLASS_ID
-			["mve", "BIKPlayer"], // BIKPlayer.cpp:1467 — Bink streams that carry the MVE extension
+			["mve", "MVEPlayer"], // MVEPlayer.cpp:450 — IE_MVE_CLASS_ID
+			["mve", "BIKPlayer"], // BIKPlayer.cpp:1468 — Bink streams that carry the MVE extension
 			["bik", "BIKPlayer"], // port addition: the extension Bink files carry outside IWD2
 		],
 	);
@@ -192,7 +192,7 @@ test("a refusing codec consumes what it read, and the walk rewinds for the next 
 });
 
 test("two plugins on one extension: the reported name follows the descriptor the walk returns", () => {
-	// BIKPlayer and MVEPlayer both claim ".mve" (BIKPlayer.js PLUGIN_RESOURCE, MVEPlayer.cpp:447).
+	// BIKPlayer and MVEPlayer both claim ".mve" (BIKPlayer.js PLUGIN_RESOURCE, MVEPlayer.cpp:450).
 	// A map keyed by the extension alone holds the *last* registrant, so the helper could report
 	// MVEPlayer while `create` closed over the Bink descriptor the walk tries first (MOVIE-2).
 	class FirstPlayer extends MoviePlayer {

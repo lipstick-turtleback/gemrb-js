@@ -1,4 +1,4 @@
-// Synthetic pin for InspectEdges (GSUtils.cpp:746–788): the four viewport edges with
+// Synthetic pin for InspectEdges (GSUtils.cpp:755–797): the four viewport edges with
 // offset bounds; out-of-range offset -> null.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -33,7 +33,7 @@ test("InspectEdges: invalid step -> null", () => {
 	assert.equal(inspectEdges(vp, 4, 0), null);
 });
 
-test("InspectEdges: unknown step logs the upstream bug report (GSUtils.cpp:781)", () => {
+test("InspectEdges: unknown step logs the upstream bug report (GSUtils.cpp:790)", () => {
 	const logs = [];
 	assert.equal(
 		inspectEdges(vp, 5, 50, { log: (level, msg, owner) => logs.push([level, msg, owner]) }),

@@ -1,4 +1,4 @@
-// Interface::SetCutSceneMode (Interface.cpp:2435–2448) and SetCutSceneRunner
+// Interface::SetCutSceneMode (Interface.cpp:2440–2453) and SetCutSceneRunner
 // (:2429–2432): GameControl gets the mode, HIDE_CUT views follow, entry closes
 // the top window, exit clears the runner.
 // SPDX-License-Identifier: GPL-2.0-or-later

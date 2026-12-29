@@ -1,4 +1,4 @@
-// r1593 — verify PulseRGBModifiers (CharAnimations.cpp:2723–2772) in CharAnimations.js
+// r1593 — verify PulseRGBModifiers (CharAnimations.cpp:2868–2923) in CharAnimations.js
 // against upstream: time = GetMilliseconds(); return if time-lastModUpdate <= 40; if
 // > 400 → lastModUpdate = time-40; inc = floor((time-lastModUpdate)/40); global mod
 // (type != NONE && speed > 0) → phase += inc, all change[] = true, reset when

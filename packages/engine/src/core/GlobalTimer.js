@@ -44,7 +44,7 @@ export class GlobalTimer {
 	/**
 	 * `timer = GlobalTimer()` (Interface.cpp:837) — the HandleFlags teardown
 	 * constructs a FRESH timer, and `GlobalTimer() noexcept = default`
-	 * (GlobalTimer.h:47) is exactly the member-initialiser list above: every
+	 * (GlobalTimer.h:49) is exactly the member-initialiser list above: every
 	 * counter back to zero, `fadeToFactor`/`fadeFromFactor` 1, the goal point
 	 * invalid, the viewport region empty. That clears a running cutscene's fade,
 	 * screen shake and viewport pan before the next game loads.
@@ -202,7 +202,7 @@ export class GlobalTimer {
 		return true;
 	}
 
-	/** Update (GlobalTimer.cpp:122–187) — the real-time game tick. */
+	/** Update (GlobalTimer.cpp:122–188) — the real-time game tick. */
 	update() {
 		const { getMilliseconds, gameControl, game, time } = this.svc();
 		const thisTime = getMilliseconds();
@@ -247,9 +247,9 @@ export class GlobalTimer {
 				game.checkBored();
 			}
 		}
-		// GlobalTimer.cpp:186 — `ieDword`, so the increment wraps at 2^32.
+		// GlobalTimer.cpp:187 — `ieDword`, so the increment wraps at 2^32.
 		if (thisTime) game.realTime = (game.realTime + 1) >>> 0;
-		// GlobalTimer.cpp:183 resets startTime to "now", which quantises the tick rate to whole
+		// GlobalTimer.cpp:184 resets startTime to "now", which quantises the tick rate to whole
 		// multiples of the frame time (a 29 ms frame needs 3 frames per 66 ms tick ⇒ 11.5 tps, so
 		// the game ran slow at 34 fps). Keep the remainder so the tick rate is independent of fps.
 		// Documented deviation (docs/engine/decisions.md 2026-11-18).
@@ -263,7 +263,7 @@ export class GlobalTimer {
 		this.startTime = thisTime ? thisTime - ((thisTime - this.startTime) % interval) : thisTime;
 	}
 
-	/** DoFadeStep (GlobalTimer.cpp:193–234). */
+	/** DoFadeStep (GlobalTimer.cpp:203–236). */
 	doFadeStep(count) {
 		const { windowManager } = this.svc();
 		if (this.fadeOutFallback > 0) {
@@ -304,7 +304,7 @@ export class GlobalTimer {
 		}
 	}
 
-	/** SetFadeToColor (GlobalTimer.cpp:236–250) — 0 reuses last duration. */
+	/** SetFadeToColor (GlobalTimer.cpp:238–252) — 0 reuses last duration. */
 	setFadeToColor(count, factor = 1) {
 		const { time } = this.svc();
 		let c = count;
@@ -318,7 +318,7 @@ export class GlobalTimer {
 		this.fadeToFactor = factor;
 	}
 
-	/** SetFadeFromColor (GlobalTimer.cpp:253–264). */
+	/** SetFadeFromColor (GlobalTimer.cpp:255–266). */
 	setFadeFromColor(count, factor = 1) {
 		let c = count;
 		if (c) this.lastFadeDuration = c;
@@ -329,14 +329,14 @@ export class GlobalTimer {
 		this.fadeFromFactor = factor;
 	}
 
-	/** SetScreenShake (GlobalTimer.cpp:266–278). */
+	/** SetScreenShake (GlobalTimer.cpp:268–280). */
 	setScreenShake(shake, count) {
 		this.shakeVec.x = Math.abs(shake.x);
 		this.shakeVec.y = Math.abs(shake.y);
 		this.shakeCounter = Math.max(0, count + 1);
 		if (this.goal.isInvalid()) {
 			const { gameControl } = this.svc();
-			// `currentVP = gc->Viewport(); goal = currentVP.origin;` (GlobalTimer.cpp:266–268)
+			// `currentVP = gc->Viewport(); goal = currentVP.origin;` (GlobalTimer.cpp:268–270)
 			// — both copies upstream; the goal is a Point off the snapshot, never the
 			// camera's own origin object (see snapshotViewport).
 			this.currentVP = this.snapshotViewport(gameControl);

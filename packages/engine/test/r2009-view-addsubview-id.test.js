@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r2009 — View_AddSubview's optional id (GUIScript.cpp:1009–1085). Upstream's prototype is
+// r2009 — View_AddSubview's optional id (GUIScript.cpp:1007–1083). Upstream's prototype is
 // `View_AddSubview (GView, subview[, ref[, ID]])`; the id is what IWD2's HUD passes when it moves
 // a text area into the other message window (`iwd2/MessageWindow.py:116,120`) and what
 // `GView.ReparentSubview` passes for every reparent (`GUIClasses.py:221–231`). Pinned here at the
@@ -88,7 +88,7 @@ test("View_AddSubview with an id re-registers the subview under it (:1054–1066
 	);
 });
 
-test("an id of -1 means `no id` (upstream's default, GUIScript.cpp:1016–1018)", () => {
+test("an id of -1 means `no id` (upstream's default, GUIScript.cpp:1014–1016)", () => {
 	const { second, button } = twoWindows();
 	const ref = registerScriptableControl(button, 4);
 	PY_BINDINGS.View_AddSubview(null, second, button, null, -1);

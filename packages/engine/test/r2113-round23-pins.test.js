@@ -2,20 +2,20 @@
 // shipped one P2, two P3s and a family of P4s. Each fixed row is pinned here:
 //   SCENE23-F1 (P2)  `Interface::SetCutSceneMode` toggles the chrome through
 //                    `ToggleViewsVisible(!active, "HIDE_CUT")`, which also moves
-//                    `Game::ControlStatus`'s `CS_HIDEGUI` bit (`Interface.cpp:1841–1843`).
+//                    `Game::ControlStatus`'s `CS_HIDEGUI` bit (`Interface.cpp:1846–1848`).
 //                    The port called it without a `game`, so the bit never moved (measured 0 vs 16)
 //                    and a later `EF_CONTROL` re-showed the HIDE_CUT views inside a cutscene.
 //   ITEM23-F1 (P3)   `GemRB.UseItem`'s normal-slot arm is the **GUI** slot number mapped through
-//                    `core->QuerySlot` (`GUIScript.cpp:11379`), not the engine index.
+//                    `core->QuerySlot` (`GUIScript.cpp:11394`), not the engine index.
 //   QSLOT23-F1 (P3)  in the IWD2 configure bar a quick-item press *assigns* the slot
 //                    (`ActionsWindow.py:928–936`), it does not use the item.
 //   AI23-F2  (P4)    an in-party actor without the `game` seam skipped the party-AI narrowing
-//                    silently (`Scriptable.cpp:337`); now it logs once (rule 12).
+//                    silently (`Scriptable.cpp:340`); now it logs once (rule 12).
 //   QSLOT23-F2 (P4)  `SetQSlotBtn`'s `ACT_IWDQITEM` arms answer DISABLED (`ActionsWindow.py:1399–1402`).
 //   ITEM23-F2 (P4)   `HasSpecialItem`'s depleted candidate still reaches `UseItem`
-//                    (`GUIScript.cpp:11691–11709`), whose result the binding answers.
+//                    (`GUIScript.cpp:11711–11729`), whose result the binding answers.
 //   SCENE23-F4 (P4)  the ARE ambient interval is `interval * 1000` in a 32-bit `tick_t`
-//                    (`AREImporter.cpp:1245,1247`).
+//                    (`AREImporter.cpp:1236,1238`).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -50,7 +50,7 @@ Inventory.setQuickSlot(30);
 
 // ---------------------------------------------------------------------------------------------
 // SCENE23-F1 — the cutscene's CS_HIDEGUI bit.
-test("SCENE23-F1: cutscene mode raises and clears CS_HIDEGUI (Interface.cpp:1841–1843)", () => {
+test("SCENE23-F1: cutscene mode raises and clears CS_HIDEGUI (Interface.cpp:1846–1848)", () => {
 	let status = 0;
 	const game = {
 		setControlStatus(flag, op) {
@@ -73,7 +73,7 @@ test("SCENE23-F1: cutscene mode raises and clears CS_HIDEGUI (Interface.cpp:1841
 
 // ---------------------------------------------------------------------------------------------
 // ITEM23-F1 — the GUI slot number is mapped through QuerySlot.
-test("ITEM23-F1: UseItem maps the GUI slot through QuerySlot (GUIScript.cpp:11379)", () => {
+test("ITEM23-F1: UseItem maps the GUI slot through QuerySlot (GUIScript.cpp:11394)", () => {
 	const seen = [];
 	const actor = {
 		getItemSlotInfo: (_data, slot) => seen.push(slot),
@@ -98,7 +98,7 @@ test("ITEM23-F1: UseItem maps the GUI slot through QuerySlot (GUIScript.cpp:1137
 
 // ---------------------------------------------------------------------------------------------
 // ITEM23-F2 — a depleted itemspec candidate still reaches UseItem.
-test("ITEM23-F2: a depleted special item still calls UseItem (GUIScript.cpp:11691–11709)", () => {
+test("ITEM23-F2: a depleted special item still calls UseItem (GUIScript.cpp:11711–11729)", () => {
 	// The loop walks the table backwards and reassigns `slot` on every row whose value
 	// matches, so only HOWL01 matches itemtype 1 here (upstream :11684–11699).
 	const rows = [

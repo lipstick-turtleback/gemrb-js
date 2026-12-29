@@ -8,7 +8,7 @@ const newCanvas = (width, height) =>
 	Object.assign(document.createElement("canvas"), { width, height });
 
 /**
- * Raster service for TTFFont (TTFFont.cpp:71–158): the browser's font engine stands in for
+ * Raster service for TTFFont (TTFFont.cpp:73–162): the browser's font engine stands in for
  * FreeType (a platform boundary, rule 13). Glyphs come back as coverage masks the engine
  * turns into sprites, so the SDL driver draws them like any other texture.
  * @param {Uint8Array} bytes the TTF/OTF file
@@ -27,7 +27,7 @@ export async function loadFontFace(bytes, pxSize, { density = 1, makeCanvas = ne
 	const configure = () => {
 		ctx.font = font;
 		ctx.fontKerning = "normal";
-		// FreeType is asked for letters, never for ligatures (TTFFont.cpp:74–87,162–175). The game's
+		// FreeType is asked for letters, never for ligatures (TTFFont.cpp:76–89,166–179). The game's
 		// fonts join `"s` into "š" and "aa" into "å", and a joined pair measures one letter short.
 		// Any letter spacing turns joining off, and it cancels out of the pair difference (LIGATURE-1).
 		ctx.letterSpacing = "0.001px";

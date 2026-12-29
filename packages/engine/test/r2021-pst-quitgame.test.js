@@ -6,7 +6,7 @@
 // set 0 plays the empty entry), `QuitGame3` picks between the local death window and the
 // credits-and-quit tail, and the death window is window 25 of the pack with the reason strref in
 // label 0x0fffffff and Done wired to `DonePress`. Three scripts share the name across the games,
-// which is why the port resolves them per GameType (GUIScript.cpp:13232–13245).
+// which is why the port resolves them per GameType (GUIScript.cpp:13253–13266).
 
 import assert from "node:assert/strict";
 import test from "node:test";

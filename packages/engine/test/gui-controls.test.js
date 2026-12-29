@@ -77,7 +77,7 @@ test("TextEdit: truncates to maxLength", () => {
 	assert.equal(e.queryText(), "abcd");
 });
 
-test("TextArea links its scrollbar and uses the regular font's line step (TextArea.cpp:652–678)", () => {
+test("TextArea links its scrollbar and uses the regular font's line step (TextArea.cpp:660–686)", () => {
 	const ta = new TextArea(new Region(), { LineHeight: 11 });
 	const sb = new ScrollBar(new Region());
 	ta.setScrollbar(sb);
@@ -104,7 +104,7 @@ test("TextArea wraps plain text and resets scrolling when the text is replaced",
 	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
 	font.createGlyphForCharSprite(32, { Frame: { w: 2, h: 8, y: 8 } });
 	// The text below uses B–E as well; register them so the wrap is driven by the authored
-	// widths instead of GetGlyph's fallback (Font.cpp:235–244 picks the LOWEST char code).
+	// widths instead of GetGlyph's fallback (Font.cpp:237–246 picks the LOWEST char code).
 	for (const chr of [66, 67, 68, 69]) {
 		font.createGlyphForCharSprite(chr, { Frame: { w: 4, h: 8, y: 8 } });
 	}
@@ -115,7 +115,7 @@ test("TextArea wraps plain text and resets scrolling when the text is replaced",
 	area.setText(text);
 	assert.equal(area.text, text);
 	// Layout regions stack one row per wrapped line (TextSpan::LayoutForPointInRegion,
-	// TextContainer.cpp:75–147); begin/end ranges follow upstream's carry-over.
+	// TextContainer.cpp:80–152); begin/end ranges follow upstream's carry-over.
 	const ys = area.textContainer.layout.flatMap((l) => l.regions.map((r) => r.region.y));
 	assert.deepEqual(ys, [0, 10, 20, 30, 40]);
 	assert.equal(area.textContainer.frame.h, 50);
@@ -125,7 +125,7 @@ test("TextArea wraps plain text and resets scrolling when the text is replaced",
 	assert.deepEqual(area.scrollview.scrollOffset(), new Point(0, -10));
 	area.setFrameSize({ w: 60, h: 60 });
 	// View::SetFrame does not reframe the text container upstream
-	// (View.cpp:604–631); the per-frame UpdateScrollview does (TextArea.cpp:316).
+	// (View.cpp:604–631); the per-frame UpdateScrollview does (TextArea.cpp:324).
 	area.updateTextFrame();
 	assert.equal(area.textContainer.layout.flatMap((l) => l.regions).length, 3);
 	assert.equal(bar.isVisible(), false);

@@ -2,7 +2,7 @@
 // Pins packages/engine-docs/mechanics/presentation/avatar-selection.md §"The VHR family" beyond
 // what avatar-selection.test.js covers: the equipment-dependent arms (ATTACK*/SHOOT),
 // the two-handed READY branch, the HEAD_TURN coin, HIDE's empty arm, and the fixed
-// stance→cycle offsets, all from CharAnimations.cpp:1779–1885.
+// stance→cycle offsets, all from CharAnimations.cpp:1920–2026.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -11,7 +11,7 @@ import { CharAnimations, Stance } from "@gemrb-js/engine/core/CharAnimations.js"
 
 const P = CharAnimations.prototype;
 
-// The oracle's SixteenToNine (CharAnimations.cpp:1781 / Orientation.h), copied as a
+// The oracle's SixteenToNine (CharAnimations.cpp:1922 / Orientation.h), copied as a
 // literal so the expected cycles below are independent of the engine's own table.
 const FOLD = [0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1];
 
@@ -28,7 +28,7 @@ function anims({ weaponType = 0, rangedType = 0, randomFlip } = {}) {
 	return { ctx, call };
 }
 
-test("READY takes the two-handed g13 branch only when WeaponType is IE_ANI_WEAPON_2H (CharAnimations.cpp:1853–1863)", () => {
+test("READY takes the two-handed g13 branch only when WeaponType is IE_ANI_WEAPON_2H (CharAnimations.cpp:1994–2004)", () => {
 	const w = anims();
 	// 1H at two orientations that fold differently: 0 → 0, 9 → 7, 13 → 3.
 	assert.deepEqual(w.call(Stance.READY, 0), {
@@ -54,7 +54,7 @@ test("READY takes the two-handed g13 branch only when WeaponType is IE_ANI_WEAPO
 	assert.deepEqual(w.call(Stance.READY, 13).cycle, FOLD[13] + 27);
 });
 
-test("ATTACK* appends Slash/Back/JabPrefix[WeaponType] with no cycle offset (CharAnimations.cpp:1784–1798)", () => {
+test("ATTACK* appends Slash/Back/JabPrefix[WeaponType] with no cycle offset (CharAnimations.cpp:1925–1939)", () => {
 	// SlashPrefix / BackPrefix / JabPrefix, verbatim from the oracle's tables.
 	const slash = ["a1", "a2", "a7"];
 	const back = ["a3", "a4", "a8"];
@@ -75,7 +75,7 @@ test("ATTACK* appends Slash/Back/JabPrefix[WeaponType] with no cycle offset (Cha
 	}
 });
 
-test("SHOOT appends RangedPrefix[RangedType], clamped by SetRangedType (CharAnimations.cpp:1864–1867)", () => {
+test("SHOOT appends RangedPrefix[RangedType], clamped by SetRangedType (CharAnimations.cpp:2005–2008)", () => {
 	const ranged = ["sa", "sx", "ss"];
 	for (const rt of [0, 1, 2]) {
 		const w = anims({ rangedType: rt });
@@ -84,7 +84,7 @@ test("SHOOT appends RangedPrefix[RangedType], clamped by SetRangedType (CharAnim
 		assert.equal(out.cycle, 3);
 		assert.equal(out.equipData.Suffix, ranged[rt]);
 	}
-	// SetRangedType is Math.min(Math.max(rt, 0), 2) (CharAnimations.cpp:371–374):
+	// SetRangedType is Math.min(Math.max(rt, 0), 2) (CharAnimations.cpp:401–404):
 	// a bogus projectile qualifier must not index past the table.
 	const w = anims({ rangedType: 7 });
 	P.setRangedType.call(w.ctx, 7);
@@ -95,7 +95,7 @@ test("SHOOT appends RangedPrefix[RangedType], clamped by SetRangedType (CharAnim
 	assert.equal(w.call(Stance.SHOOT, 13).dest, "CHMB1sa");
 });
 
-test("HEAD_TURN keeps upstream RandomFlip(): g12:18 or g18:72, never a fixed face (CharAnimations.cpp:1838–1848)", () => {
+test("HEAD_TURN keeps upstream RandomFlip(): g12:18 or g18:72, never a fixed face (CharAnimations.cpp:1979–1989)", () => {
 	const heads = anims({ randomFlip: () => true });
 	assert.deepEqual(heads.call(Stance.HEAD_TURN, 9), {
 		dest: "CHMB1g12",
@@ -116,7 +116,7 @@ test("HEAD_TURN keeps upstream RandomFlip(): g12:18 or g18:72, never a fixed fac
 	assert.equal(bare.call(Stance.HEAD_TURN, 9).cycle, FOLD[9] + 72);
 });
 
-test("HIDE appends nothing and leaves EquipData.Suffix unset (CharAnimations.cpp:1850–1852)", () => {
+test("HIDE appends nothing and leaves EquipData.Suffix unset (CharAnimations.cpp:1991–1993)", () => {
 	const w = anims();
 	const out = w.call(Stance.HIDE, 9);
 	assert.equal(out.dest, "CHMB1", "no suffix: the base file is asked for unchanged");
@@ -124,7 +124,7 @@ test("HIDE appends nothing and leaves EquipData.Suffix unset (CharAnimations.cpp
 	assert.deepEqual(out.equipData, { Cycle: FOLD[9] }, "upstream never writes Suffix here");
 });
 
-test("the fixed stance→cycle offsets match the oracle's table (CharAnimations.cpp:1800–1878)", () => {
+test("the fixed stance→cycle offsets match the oracle's table (CharAnimations.cpp:1941–2019)", () => {
 	// stance → [suffix, cycle offset], read off the switch statement.
 	const table = [
 		[Stance.WALK, "g11", 0],

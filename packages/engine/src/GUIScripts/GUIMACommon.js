@@ -27,7 +27,7 @@ export function getWorldMapControl() {
 
 /** GUIDefines.py:311 STR_AREANAME — GemRB.GetGameString index (GUIScript.cpp:289). */
 const STR_AREANAME = 1;
-/** GemRB.Log(LOG_MESSAGE, …) is LogLevel.MESSAGE (GUIDefines.py:340). */
+/** GemRB.Log(LOG_MESSAGE, …) is LogLevel.MESSAGE (GUIDefines.py:341). */
 const LOG_MESSAGE = LogLevel.MESSAGE;
 
 /**
@@ -76,7 +76,7 @@ export function moveToNewArea(svc) {
 	}
 	const movement = svc.CreateMovement(travel.Destination, entrance, travel.Direction ?? 0);
 	// GUIMACommon.py:34 runs CreateMovement and **ignores its answer** —
-	// `GemRB_CreateMovement` is `Py_RETURN_NONE` (`GUIScript.cpp:2650–2682`), and the
+	// `GemRB_CreateMovement` is `Py_RETURN_NONE` (`GUIScript.cpp:2651–2683`), and the
 	// clock advance and the journey message follow unconditionally (:36–57). The port
 	// read the seam's `false` as "do not travel" and skipped both (TRAVEL24-F1). The
 	// asynchronous loading seam keeps that order for an uncached destination.

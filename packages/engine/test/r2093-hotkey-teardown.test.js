@@ -1,5 +1,5 @@
 // r2093 — the destructor pass (found-issues KEYS-FOCUS-2): C++ deletes a window and every
-// control's destructor runs; `~Button` (Button.cpp:28–37) unregisters a **global** hotkey from
+// control's destructor runs; `~Button` (Button.cpp:27–36) unregisters a **global** hotkey from
 // the process-wide `EventMgr` table, and `~View` (View.cpp:35–47) deletes its subviews. The port
 // had no `dispose()` on either, so every window ever opened kept one `EventMgr.hotKeys` closure
 // retaining Button → Window → the whole control tree (40 windows → 40 callbacks, measured in
@@ -34,7 +34,7 @@ function makeWindow(manager, id) {
 	return win;
 }
 
-test("destroying a window unregisters its global hotkeys (~Button, Button.cpp:28–37)", () => {
+test("destroying a window unregisters its global hotkeys (~Button, Button.cpp:27–36)", () => {
 	const { manager, events, base } = makeManager();
 	assert.equal(callbacks(events), base, "the table starts at the EventMgr's own baseline");
 	const windows = 12;

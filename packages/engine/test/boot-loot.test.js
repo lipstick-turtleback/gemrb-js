@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Boot loot-drop pins: a dying creature drops its droppable inventory + gold into
 // a ground pile (Actor.CheckOnDeath → DropItem("",0) → Inventory.DropItemAtLocation
-// resref overload → Map.AddItemToLocation/GetPile, Actor.cpp:5808, Inventory.cpp:842).
+// resref overload → Map.AddItemToLocation/GetPile, Actor.cpp:5846, Inventory.cpp:847).
 
 import assert from "node:assert/strict";
 import test from "node:test";

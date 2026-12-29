@@ -1,5 +1,5 @@
 // r1433 — EventMgr::CreateTouchEvent's over-FINGER_MAX ERROR keeps upstream's
-// owner string "EventManager" (EventMgr.cpp:439) verbatim, and returns an empty
+// owner string "EventManager" (EventMgr.cpp:440) verbatim, and returns an empty
 // event like upstream. The CreateMouseBtnEvent no-button assert (:388) stays a
 // marked rule-12 port addition.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -33,7 +33,7 @@ function capture(fn) {
 	}
 }
 
-test("r1433 CreateTouchEvent over FINGER_MAX logs with owner EventManager (EventMgr.cpp:439)", () => {
+test("r1433 CreateTouchEvent over FINGER_MAX logs with owner EventManager (EventMgr.cpp:440)", () => {
 	const { lines, result } = capture(() => EventMgr.createTouchEvent(null, FINGER_MAX + 1, true));
 	assert.equal(result, null, "empty event like upstream Event()");
 	assert.deepEqual(lines, [

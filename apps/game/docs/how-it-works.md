@@ -50,7 +50,7 @@ The longest frame on the first press, in ms (Apple M4, 1366×768 at double densi
 ## First blows
 
 Port addition, host only (`apps/game/warmup/creature-warmup.js`, FIRSTBLOW-1). The engine reads a movement of a creature when it is
-first shown, as upstream does (`CharAnimations.cpp:914`). At the first blow of a fight that is one file for each fighter, and one
+first shown, as upstream does (`CharAnimations.cpp:1015`). At the first blow of a fight that is one file for each fighter, and one
 file held a frame for up to 31 ms. The host now asks for these files in idle moments, while the browser promises 6 ms for each:
 
 - the party and the enemies within 1500 pixels, looked for again every second. With enemies about, also those who stand between

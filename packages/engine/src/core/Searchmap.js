@@ -9,7 +9,7 @@
 
 // Phase 2 (core-mirror-gemrb): searchmap decode + PATH_MAP_FLAGS moved from
 // @grb/core formats/searchmap.js into engine core (TileProps.h:25-40 PathMapFlags;
-// AREImporter.cpp:207-247 buildTileProps). decodeBmp imported from core
+// AREImporter.cpp:198-238 buildTileProps). decodeBmp imported from core
 // transitionally (BMP absorption follows).
 
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
@@ -18,7 +18,7 @@ import { decodeBmp } from "@gemrb-js/formats/plugins/BMPImporter/BMPImporter.js"
 
 // BG2 area search/terrain maps. The per-area `<wedref>SR.bmp` (day) /
 // `…LN/SR` variants hold one pixel per searchmap cell (16×12 px), palette
-// index = terrain id (AREImporter.cpp:207-247 buildTileProps). This module
+// index = terrain id (AREImporter.cpp:198-238 buildTileProps). This module
 // turns those indices into the PathMapFlags grid the pathfinder consumes
 // (TileProps.h:25-40 PathMapFlags; AREImporter.cpp:59-77 PathFinderCosts).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -70,16 +70,15 @@ export const DEFAULT_TERRAIN_FLAGS = Object.freeze([
 	1, // 15 PASSABLE
 ]);
 
-/** PathFinderCosts' cost defaults (AREImporter.cpp:79–80). No upstream limb reads them
- * yet — the struct carries them and nothing else does — so they are surfaced for parity
- * and for the future path cost model. */
+/** Legacy PathFinderCosts defaults (cf82209b, AREImporter.cpp lines 79–80).
+ * Retained for compatibility after upstream removed the fields. */
 export const DEFAULT_PATH_COSTS = Object.freeze({ normalCost: 10, additionalCost: 4 });
 
 /**
- * PathFinderCosts (plugins/AREImporter/AREImporter.cpp:60–111) — the SR palette index →
+ * PathFinderCosts (plugins/AREImporter/AREImporter.cpp:60–102) — the SR palette index →
  * PathMapFlags table, read from `terrain.2da` row 0 (`PASSABLE`) with `*` meaning "keep
- * the built-in default" (:100–102), plus row 1 (`COST`) for NormalCost/AdditionalCost
- * (:104–110). The defaults above are the C++ initialiser (:61–80), i.e. the fallback used
+ * the built-in default" (:97–99), with fixed movement costs. Row 1 now contains terrain sounds
+ * (:101–101). The defaults above are the C++ initialiser (:61–79), i.e. the fallback used
  * only when the table is absent; the shipped `unhardcoded/bg2ee/terrain.2da` overrides
  * three of them (ids 0, 11 and 13), which is why the table must be consulted.
  *
@@ -106,14 +105,11 @@ export function readPathFinderCosts(loadTable) {
 		const poi = String(tm.queryField(0, i) ?? "");
 		if (poi[0] !== "*") costs.passable[i] = atoi(poi);
 	}
-	const normal = String(tm.queryField(1, 0) ?? "");
-	if (normal[0] !== "*") costs.normalCost = atoi(normal);
-	const additional = String(tm.queryField(1, 1) ?? "");
-	if (additional[0] !== "*") costs.additionalCost = atoi(additional);
+
 	return costs;
 }
 
-/** C `atoi` (:101–109): parse a leading integer, anything else is 0. */
+/** C `atoi` (:98–100): parse a leading integer, anything else is 0. */
 function atoi(text) {
 	const n = Number.parseInt(text, 10);
 	return Number.isNaN(n) ? 0 : n;
@@ -126,7 +122,7 @@ export const DEFAULT_LIGHTING = 0; // TileProps::defaultLighting
 
 /**
  * Copy one decoded bitmap's palette indices into a grid cell block with upstream's
- * iterator law (AREImporter.cpp:222–268): the source advances only when the cell is
+ * iterator law (AREImporter.cpp:213–259): the source advances only when the cell is
  * inside the image, so a cropped bitmap leaves the remaining cells at their defaults
  * instead of shearing the rows.
  * @param {{ width: number, height: number, indices: Uint8Array }} bmp
@@ -149,7 +145,7 @@ function copyClipped(bmp, dst, width, height) {
 }
 
 /**
- * Decode a `<wedref>SR` searchmap BMP into a cell grid (AREImporter.cpp:192–268
+ * Decode a `<wedref>SR` searchmap BMP into a cell grid (AREImporter.cpp:183–259
  * MakeTileProps): terrain/PathMapFlags from `SR`, elevation from `HT` (through the
  * image's palette red channel, `hmpal->GetColorAt(*hmit).r`), lighting index from
  * `LM`/`LN`. The grid is `size` when the caller knows the WED's tile extent — upstream
@@ -201,7 +197,7 @@ export function parseSearchmap(
 		// palette's entry 0 is a real colour, not "no data".
 		for (let i = 0; i < n; i++) {
 			if (!coveredHt[i]) continue;
-			// AreaView's loadImageAs8bit always supplies a palette (AREImporter.cpp:148–163);
+			// AreaView's loadImageAs8bit always supplies a palette (AREImporter.cpp:139–154);
 			// a bare-index caller (tests) keeps the index.
 			elev[i] = palette ? palette.getColorAt(indices[i]).r : indices[i];
 		}

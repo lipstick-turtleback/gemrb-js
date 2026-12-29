@@ -1,5 +1,5 @@
 // Real-disc verification for the quickslot law (Actor::GetQuickSlot /
-// SetEquippedQuickSlot, Actor.cpp:9352–9401): the magic slot overrides quickslots,
+// SetEquippedQuickSlot, Actor.cpp:9426–9475): the magic slot overrides quickslots,
 // and SetEquippedQuickSlot equips the quickslot's weapon/header. Skipped unless
 // BG2 demo data is enabled:
 //
@@ -131,7 +131,7 @@ test("a new mage enters the starting map with a weapon and two disabled quickslo
 		{ slot: 0xffff, item: null },
 		{ slot: 0xffff, item: null },
 	]);
-	// Actor.cpp:9396 and Inventory.cpp:1325–1349 route an invalid weapon to fists.
+	// Actor.cpp:9470 and Inventory.cpp:1333–1357 route an invalid weapon to fists.
 	assert.equal(pc.setEquippedQuickSlot(3, -1), HCStrings.count);
 	assert.equal(pc.inventory.getEquippedSlot(), Inventory.getFistSlot());
 	assert.equal(pc.inventory.getEquippedHeader(), 0);
@@ -165,7 +165,7 @@ test("the action bar follows PC quickslot mapping, refuses a cursed switch, and 
 	// ActionsWindow.ActionQWeaponPressed (ActionsWindow.py:549–567) on the real facade.
 	const svc = eng.guiScriptSvc();
 	actionQWeaponPressed(svc, fighter, 3);
-	assert.equal(inv.getEquippedSlot(), first, "a cursed set is refused (GUIScript.cpp:10952)");
+	assert.equal(inv.getEquippedSlot(), first, "a cursed set is refused (GUIScript.cpp:10971)");
 	assert.deepEqual(messages, [curseText]);
 	cursed.Flags &= ~IE_INV_ITEM.CURSED;
 	actionQWeaponPressed(svc, fighter, 3);

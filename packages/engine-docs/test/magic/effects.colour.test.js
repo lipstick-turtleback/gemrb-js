@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/magic/effects.md §"The colour writes — opcode 8, 9 and 50",
 // §"`Protection:Animation` — opcode 296" and §"`VisualSpellHit` — opcode 141 (display-only)".
-//  - Colour writes: `fx_set_color_rgb` (FXOpcodes.cpp:1304–1312), `fx_set_color_pulse_rgb`
+//  - Colour writes: `fx_set_color_rgb` (FXOpcodes.cpp:1311–1319), `fx_set_color_pulse_rgb`
 //    (`:1324–1332`), `fx_brief_rgb` (`:2491–2500`) decode `Parameter1` as BGRA
 //    (`includes/RGBAColor.h:73–76`) and `Parameter2` as location `& 0xff` (+ speed `>> 16 & 0xff`),
-//    then call `Actor::SetColorMod` (`core/Scriptable/Actor.cpp:8120–8152`): `0xff` is the global
+//    then call `Actor::SetColorMod` (`core/Scriptable/Actor.cpp:8160–8195`): `0xff` is the global
 //    slot, anything with `location & 0xffffffc8` is refused, and the rest is remapped
 //    `00xx0yyy → 000xxyyy` by `(loc & 7) | ((loc >> 1) & 0x18)`. `HackColorEffects`
-//    (`core/EffectQueue.cpp:2173–2183`) rewrites gradient nibble 0x10 → 0x20 on the shield slot only.
-//  - 296 (`fx_generic_effect`, `FXOpcodes.cpp:3558–3562`) is read by `PlayVisualEffect`'s
+//    (`core/EffectQueue.cpp:2176–2186`) rewrites gradient nibble 0x10 → 0x20 on the shield slot only.
+//  - 296 (`fx_generic_effect`, `FXOpcodes.cpp:3570–3574`) is read by `PlayVisualEffect`'s
 //    `HasEffectWithResource` scan (`:6136–6139`): a matching Resource suppresses the VVC and the
 //    effect stays APPLIED.
 //  - 141 (`:4610–4646`) spawns one `shtable` cell and returns NOT_APPLIED; its four arms are driven
@@ -240,7 +240,7 @@ test("op 141's spawn: anchor, +45 Z, palette above type 4 and below 32, blend, o
 	const h = handlers({ gameData });
 	const map = { addVVCell: () => {} };
 	const target = { Pos: { x: 5, y: 6 }, stateGet: () => false, getCurrentArea: () => map };
-	// Parameter1 == 0 → the effect's own point (FXOpcodes.cpp:4622–4626); type 8 → palette 2.
+	// Parameter1 == 0 → the effect's own point (FXOpcodes.cpp:4643–4647); type 8 → palette 2.
 	h.get("VisualSpellHit")(
 		null,
 		target,

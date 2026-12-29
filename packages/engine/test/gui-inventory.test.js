@@ -43,7 +43,7 @@ test("A control drag starts over the pressed control and hands the release to th
 	win.addSubview(source);
 	win.addSubview(dest);
 	source.setAction(ControlAction.DragDropCreate, () => {
-		// Control.cpp:236–248 — "we have to use a timer so that the dragop is set
+		// Control.cpp:238–250 — "we have to use a timer so that the dragop is set
 		// before the callback is called": the window already holds the operation.
 		assert.ok(win.drag instanceof ControlDragOp, "the drag operation is installed first");
 		assert.equal(win.drag.dragView, source);
@@ -53,7 +53,7 @@ test("A control drag starts over the pressed control and hands the release to th
 	dest.setAction(ControlAction.DragDropDest, () => order.push("dest"));
 	// Press inside the source control, then pass the 10 px drag radius without
 	// leaving it: a drag starts only while the tracked view is also hovered
-	// (Window.cpp:373–376), and the hover target follows the pointer.
+	// (Window.cpp:376–379), and the hover target follows the pointer.
 	win.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(15, 15), GEM_MB.ACTION, true));
 	assert.equal(win.drag, null, "a press alone drags nothing");
 	win.dispatchEvent({
@@ -61,7 +61,7 @@ test("A control drag starts over the pressed control and hands the release to th
 		pos: new Point(20, 15),
 		buttonStates: GEM_MB.ACTION,
 	});
-	assert.equal(win.drag, null, "still inside the mouse-drag radius (EventMgr.h:249–250)");
+	assert.equal(win.drag, null, "still inside the mouse-drag radius (EventMgr.h:250–251)");
 	win.dispatchEvent({
 		type: EventType.MouseMove,
 		pos: new Point(26, 15),
@@ -80,14 +80,14 @@ test("A control drag starts over the pressed control and hands the release to th
 	});
 	assert.equal(win.drag, op);
 	// The two controls share no variable name, so they accept each other
-	// (Control.cpp:251–261) and the release becomes a drop: Window.cpp:406–418 runs
+	// (Control.cpp:253–263) and the release becomes a drop: Window.cpp:409–421 runs
 	// the source and destination actions, tells the source its drag is over, and
 	// the mouse-up itself reaches nobody.
 	assert.ok(
 		win.dispatchEvent(EventMgr.createMouseBtnEvent(new Point(55, 15), GEM_MB.ACTION, false)),
 	);
 	assert.deepEqual(order, ["create", "source", "dest"]);
-	assert.equal(win.drag, null, "drag = NULL after the dispatch (Window.cpp:417)");
+	assert.equal(win.drag, null, "drag = NULL after the dispatch (Window.cpp:420)");
 	assert.equal(win.trackingView, null);
 });
 
@@ -134,7 +134,7 @@ test("store-backed bags retain stock on refusal and transfer equipment without c
 				slotItem = item;
 				return ASI.SUCCESS;
 			},
-			// ChangeStoreItem's one transfer home is AddStoreItem (Inventory.cpp:685–708), so a
+			// ChangeStoreItem's one transfer home is AddStoreItem (Inventory.cpp:690–713), so a
 			// bag take goes through it too — this stub answers like the real loop does.
 			addStoreItem(item, action) {
 				return Inventory.prototype.addStoreItem.call(this, item, action);
@@ -310,14 +310,14 @@ function bindShopping(eng, session, windowId = 2, services = {}, loads = null) {
 		session,
 		gs: eng.guiScript,
 		// GemRB.GetSlots answers slot-table ROWS; GUISTORE translates them with the game's
-		// slot table (Interface.cpp:2813–2819), so the harness bag needs the real game
+		// slot table (Interface.cpp:2818–2824), so the harness bag needs the real game
 		game: eng.game,
 		gameType: eng.gameType, // GameCheck reads GemRB.GameType, as the host svc carries it
 		isEE: eng.isEE,
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		// the real binding: slot-table rows in, rows out (GUIScript.cpp:8993–9050)
+		// the real binding: slot-table rows in, rows out (GUIScript.cpp:9012–9069)
 		GetSlots: (pc, slotType, flag) => eng.guiScriptSvc().GetSlots(pc, slotType, flag),
-		// GemRB.SetToken (GUIScript.cpp:3909–3922) — the store rows publish ITEMNAME/ITEMCOST
+		// GemRB.SetToken (GUIScript.cpp:3910–3923) — the store rows publish ITEMNAME/ITEMCOST
 		SetToken: (name, value) => eng.getTokenDictionary().set(name, String(value)),
 		getFont: eng.cache.peekBamFont,
 		getString: (ref) => eng.getString(ref, STRING_FLAGS.RESOLVE_TAGS),
@@ -358,7 +358,7 @@ for (const [root, dataFlag] of [
 		);
 		assert.equal(button.borders[1].enabled, !usable, ":1667–1668 unusable overlay");
 
-		// RedrawStoreShoppingWindow (GUISTORE.py:1244–1247): buying needs a free backpack slot
+		// RedrawStoreShoppingWindow (GUISTORE.py:1245–1248): buying needs a free backpack slot
 		const buy = window.getControl(2);
 		const backpack = eng.slotLayout().backpack;
 		const filled = backpack.filter((slot) => !pc.inventory.getSlotItem(slot));
@@ -499,7 +499,7 @@ test("BG2 GUISTORE opens a merchant, shows stock information and charges the sel
 	quantity.setText("2");
 	quantity.performAction(ControlAction.CustomAction);
 	assert.equal(manager.modalWindow()?.windowId, 16, "the text action keeps the amount window open");
-	amount.getControl(2).performAction(ControlAction.Click); // Done (GUISTORE.py:1361–1364)
+	amount.getControl(2).performAction(ControlAction.Click); // Done (GUISTORE.py:1362–1365)
 	assert.equal(window.getControl(0x1000002b).text, String(2 * cost));
 
 	buy.performAction(ControlAction.Click);
@@ -975,7 +975,7 @@ test("BG2:EE stock GUISTORE opens the service bar under the shopping top window"
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		// the real binding: slot-table rows in, rows out (GUIScript.cpp:8993–9050)
+		// the real binding: slot-table rows in, rows out (GUIScript.cpp:9012–9069)
 		GetSlots: (pc, slotType, flag) => eng.guiScriptSvc().GetSlots(pc, slotType, flag),
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
@@ -1236,7 +1236,7 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		// the real binding: slot-table rows in, rows out (GUIScript.cpp:8993–9050)
+		// the real binding: slot-table rows in, rows out (GUIScript.cpp:9012–9069)
 		GetSlots: (pc, slotType, flag) => eng.guiScriptSvc().GetSlots(pc, slotType, flag),
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
@@ -1246,7 +1246,7 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 		leaveStore: () => {},
 		getSpell: (ref) => eng.gameData.getSpell?.(ref, true) ?? null,
 		// GemRB.ApplySpell (globalID, resref[, casterID]) — the binding, not the engine face
-		// (GUIScript.cpp:11282–11320; r2089/FA-51).
+		// (GUIScript.cpp:11301–11339; r2089/FA-51).
 		ApplySpell: (globalID, ref, casterID = 0) =>
 			eng.scriptRuntime?.applySpell?.(
 				ref,
@@ -1259,7 +1259,7 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 
 	const bar = openStoreWindow(svc);
 	assert.equal(bar?.windowId, 3, "service bar");
-	// The temple row of `StoreButtons` (GUIScript.cpp:7079–7086): Cure is the first action.
+	// The temple row of `StoreButtons` (GUIScript.cpp:7097–7104): Cure is the first action.
 	const cure = getScriptingView("WIN_TOP", 0);
 	assert.equal(cure?.windowId, 5, "cure pane opened as the store's first service");
 	assert.equal(bar.frame.y, cure.frame.y + cure.frame.h, "bar snaps under the cure pane");
@@ -1271,7 +1271,7 @@ test("BG2:EE temple store opens the cure pane as its first service", {
 		"Heal label (strref 8786)",
 	);
 
-	// Pick a cure the living PC can receive (GUISTORE.py:764–775 shades non-living).
+	// Pick a cure the living PC can receive (GUISTORE.py:764–776 shades non-living).
 	const store = session.store;
 	let row = -1;
 	for (let i = 0; i < store.CuresCount; i++) {
@@ -1445,7 +1445,7 @@ test("BG2:EE temple donate pane: numeric entry, gold clamp, reputation feedback"
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		// the real binding: slot-table rows in, rows out (GUIScript.cpp:8993–9050)
+		// the real binding: slot-table rows in, rows out (GUIScript.cpp:9012–9069)
 		GetSlots: (pc, slotType, flag) => eng.guiScriptSvc().GetSlots(pc, slotType, flag),
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
@@ -1455,7 +1455,7 @@ test("BG2:EE temple donate pane: numeric entry, gold clamp, reputation feedback"
 		leaveStore: () => {},
 		getSpell: (ref) => eng.gameData.getSpell?.(ref, true) ?? null,
 		// GemRB.ApplySpell (globalID, resref[, casterID]) — the binding, not the engine face
-		// (GUIScript.cpp:11282–11320; r2089/FA-51).
+		// (GUIScript.cpp:11301–11339; r2089/FA-51).
 		ApplySpell: (globalID, ref, casterID = 0) =>
 			eng.scriptRuntime?.applySpell?.(
 				ref,
@@ -1613,7 +1613,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		// the real binding: slot-table rows in, rows out (GUIScript.cpp:8993–9050)
+		// the real binding: slot-table rows in, rows out (GUIScript.cpp:9012–9069)
 		GetSlots: (pc, slotType, flag) => eng.guiScriptSvc().GetSlots(pc, slotType, flag),
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
@@ -1623,7 +1623,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 		leaveStore: () => {},
 		getSpell: (ref) => eng.gameData.getSpell?.(ref, true) ?? null,
 		// GemRB.ApplySpell (globalID, resref[, casterID]) — the binding, not the engine face
-		// (GUIScript.cpp:11282–11320; r2089/FA-51).
+		// (GUIScript.cpp:11301–11339; r2089/FA-51).
 		ApplySpell: (globalID, ref, casterID = 0) =>
 			eng.scriptRuntime?.applySpell?.(
 				ref,
@@ -1642,7 +1642,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 
 	const bar = openStoreWindow(svc);
 	assert.equal(bar?.windowId, 3, "service bar");
-	// The tavern row of `StoreButtons` (GUIScript.cpp:7072–7078): Drink is the mandatory first action.
+	// The tavern row of `StoreButtons` (GUIScript.cpp:7090–7096): Drink is the mandatory first action.
 	const rumour = getScriptingView("WIN_TOP", 0);
 	assert.equal(rumour?.windowId, 8, "rumour pane opened as the tavern's first service");
 	assert.equal(bar.frame.y, rumour.frame.y + rumour.frame.h, "bar snaps under the rumour pane");
@@ -1676,7 +1676,7 @@ test("BG2:EE tavern store opens the rumour pane first and GulpDrink intoxicates"
 	const intoxBefore = fighter.getStat(IE.IE_INTOXICATION);
 	click(rumour.getControl(0));
 	assert.equal(eng.game.partyGold, goldBefore - drink.Price, "GulpDrink charges the drink");
-	// GulpDrink raises intoxication by the drink's Strength (GUISTORE.py:1926);
+	// GulpDrink raises intoxication by the drink's Strength (GUISTORE.py:1929);
 	// SetPlayerStat clamps to the stats-table max, so only the increase is pinned.
 	assert.ok(fighter.getStat(IE.IE_INTOXICATION) > intoxBefore, "intoxication rises");
 	assert.deepEqual(rumourRequests, [[drink.Strength, session.store.RumoursTavern]]);
@@ -1779,7 +1779,7 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 			name === "OPTWIN" ? menu : name === "GAMEWIN" ? manager.gameWin : getScriptingView(name, 0),
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUISTORE", pos),
 		GameGetSelectedPCSingle: () => eng.game.getSelectedPCSingle(),
-		// the real binding: slot-table rows in, rows out (GUIScript.cpp:8993–9050)
+		// the real binding: slot-table rows in, rows out (GUIScript.cpp:9012–9069)
 		GetSlots: (pc, slotType, flag) => eng.guiScriptSvc().GetSlots(pc, slotType, flag),
 		gamePause: (mode = 0, flags = 0) => {
 			if (mode === 3) return eng.isPaused() ? 1 : 0;
@@ -1789,7 +1789,7 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 		leaveStore: () => {},
 		getSpell: (ref) => eng.gameData.getSpell?.(ref, true) ?? null,
 		// GemRB.ApplySpell (globalID, resref[, casterID]) — the binding, not the engine face
-		// (GUIScript.cpp:11282–11320; r2089/FA-51).
+		// (GUIScript.cpp:11301–11339; r2089/FA-51).
 		ApplySpell: (globalID, ref, casterID = 0) =>
 			eng.scriptRuntime?.applySpell?.(
 				ref,
@@ -1800,7 +1800,7 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 		playSound: (ref) => eng.scriptRuntime?.playSound?.(null, ref),
 		// The binding name the ported GUISTORE reads (GUIScript.js:4356, r2208).
 		GetRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
-		// The inn pin stubs RestParty (GUIScript.cpp:11597–11635) so no area check
+		// The inn pin stubs RestParty (GUIScript.cpp:11617–11655) so no area check
 		// or day advance runs; the RentConfirm law around it stays engine-owned. The name is the
 		// binding's own (GUIScript.js:4391, r2208).
 		RestParty: (...args) => {
@@ -1811,13 +1811,13 @@ test("BG2:EE inn store opens the rent pane first and RentConfirm rests the party
 
 	const bar = openStoreWindow(svc);
 	assert.equal(bar?.windowId, 3, "service bar");
-	// The inn row of `StoreButtons` (GUIScript.cpp:7075–7082): RoomRent is the mandatory first action.
+	// The inn row of `StoreButtons` (GUIScript.cpp:7093–7100): RoomRent is the mandatory first action.
 	const rent = getScriptingView("WIN_TOP", 0);
 	assert.equal(rent?.windowId, 7, "rent pane opened as the inn's first service");
 	assert.equal(bar.frame.y, rent.frame.y + rent.frame.h, "bar snaps under the rent pane");
 	assert.equal(rent.getControl(11)?.text, eng.getString(14293).toUpperCase(), "Rent button label");
 	assert.equal(rent.getControl(4)?.text, eng.getString(14294).toUpperCase(), "first room name");
-	// RT-1 (GUISTORE.py:906–913 + GUIScript.cpp:1871–1882): the seed lands on tier 0 and
+	// RT-1 (GUISTORE.py:907–914 + GUIScript.cpp:1872–1883): the seed lands on tier 0 and
 	// the SetVarAssoc loop then leaves RentIndex on the LAST truthy-price tier — BERNARD
 	// offers rooms 0 and 1, so the pane opens on room 1.
 	assert.equal(rent.getControl(0x1000000d)?.text, "6", "price label for the seeded room");

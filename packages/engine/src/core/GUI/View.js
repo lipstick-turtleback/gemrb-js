@@ -287,7 +287,7 @@ export class View {
 	}
 
 	/** MouseWheelScroll (View.cpp:749–770): the platform multiplies wheel clicks by
-	 * the scroll speed (SDL20Video.cpp:919–938); step scrollers divide it back out
+	 * the scroll speed (SDL20Video.cpp:927–946); step scrollers divide it back out
 	 * (never below one step per click). HandleEvent1 then gives the scaled delta to
 	 * the proxy, or to OnMouseWheelScroll, bubbling to the superview when unhandled. */
 	mouseWheelScroll(delta) {
@@ -457,7 +457,7 @@ export class View {
 	/** DragOperation / AcceptsDragOperation / CompleteDragOperation
 	 * (View.h:225–227) — the base view neither starts nor accepts a drag, so it
 	 * hands out nothing, refuses everything and hears about nothing. Control
-	 * overrides all three (Control.cpp:232–268). */
+	 * overrides all three (Control.cpp:234–270). */
 	dragOperation() {
 		return null;
 	}
@@ -495,7 +495,7 @@ export class View {
 		if (this.backgroundColor?.a > 0) video.drawRect(frame, this.backgroundColor, true);
 		if (!this.background) return;
 		const sprite = this.background;
-		// Upstream BlitSprite(background, dp) carries BlitFlags::NONE (Video.h:151);
+		// Upstream BlitSprite(background, dp) carries BlitFlags::NONE (Video.h:153);
 		// a missing flags argument would blend (or skip) the background — the ghost
 		// trails this fixed were visible under scrolling text (deviation: we still
 		// pass the drawing frame as the clip).
@@ -578,7 +578,7 @@ export class View {
 	 * destructors, so `dispose()` is that pass; the scripting half is already done at close time
 	 * by `WindowManager.closeWindow` (a recorded deviation — several engines may share one
 	 * process-wide alias registry), so this owns the unlink + cascade. A Button's half of the
-	 * cascade is what unregisters its process-wide hotkey (`~Button`, Button.cpp:28–37).
+	 * cascade is what unregisters its process-wide hotkey (`~Button`, Button.cpp:27–36).
 	 */
 	dispose() {
 		if (this.superView) {
@@ -811,7 +811,7 @@ export class View {
 		// View.cpp:601 — ResizeSubviews marks the parent dirty itself, which is the
 		// only repaint request when a caller assigns the frame directly instead of
 		// going through SetFrame (ContentContainer::SizeChanged does exactly that,
-		// TextContainer.cpp:580–585).
+		// TextContainer.cpp:588–593).
 		this.markDirty();
 	}
 
@@ -891,7 +891,7 @@ export class View {
 	}
 
 	/** IsAnimated (View.h:154) — continually drawing views override it
-	 * (Button.cpp:338, GameControl.h:150, ScrollView.h:64). */
+	 * (Button.cpp:338, GameControl.h:152, ScrollView.h:64). */
 	isAnimated() {
 		return false;
 	}
@@ -990,7 +990,7 @@ export class View {
 	 * window, red when this view needs a redraw, green otherwise; `debuginfo` (the
 	 * hovered view, plus SHIFT outside a window and CTRL anywhere) turns the identity
 	 * text on. The text font comes from the window manager's `getTextFont` seam
-	 * (core->GetTextFont, Interface.cpp:1674–1677); a missing seam still draws the
+	 * (core->GetTextFont, Interface.cpp:1679–1682); a missing seam still draws the
 	 * outline and logs the skipped text (rule 12 — upstream's globals are live). */
 	#drawViewDebugOverlay(video) {
 		const drawFrame = this.drawingFrame();

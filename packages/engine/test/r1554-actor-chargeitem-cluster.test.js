@@ -197,7 +197,7 @@ test("r1554: SetUsedShield / SetUsedHelmet — refs + stance clear + EF_UPDATEAN
 	assert.equal(b.HelmetRef, "H9");
 });
 
-test("AUI-1: ChargeItem releases only the item reference it acquired (Actor.cpp:9924–9971)", () => {
+test("AUI-1: ChargeItem releases only the item reference it acquired (Actor.cpp:9998–10045)", () => {
 	const gameData = new GameData();
 	const counts = [];
 	const resref = "POTN01";

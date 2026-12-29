@@ -3,7 +3,7 @@
 // banter.test.js leaves open: the gate ladder's promise of *no* random draw, the target scan's
 // order and skips (map, ValidTarget(GA_SELECT), the originator herself), the accepted
 // SPECIALPROBABILITY repeat, and the boredom ladder at a timeout where truncation and division
-// agree. The oracle is Game.cpp:2465–2576; the port core/Game.js checkPartyBanter/checkBored.
+// agree. The oracle is Game.cpp:2549–2660; the port core/Game.js checkPartyBanter/checkBored.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GA, Game, IE, Table } from "@gemrb-js/engine";
@@ -75,7 +75,7 @@ test("every party gate rejects without a random draw", () => {
 });
 
 test("the block time is compared before the clock, not after", () => {
-	// Game.cpp:2500 — `BanterBlockTime > GameTime`, strictly greater, and the field decrements in
+	// Game.cpp:2584 — `BanterBlockTime > GameTime`, strictly greater, and the field decrements in
 	// the script pass, so 601 blocks at 600 while 600 lets the scheduler through.
 	const blocked = scene([]);
 	blocked.game.banterBlockTime = 601;
@@ -109,7 +109,7 @@ test("the target scan starts after the originator, wraps and stops at the first 
 });
 
 test("a repeated originator must clear SPECIALPROBABILITY before the scan", () => {
-	// Game.cpp:2521–2523 — the second draw happens only when the originator is the previous one,
+	// Game.cpp:2605–2607 — the second draw happens only when the originator is the previous one,
 	// and 25 is the shared SPECIALPROBABILITY: a 25 passes, a 26 is rejected (banter.test.js).
 	const { game, draws, asked } = scene([10, 2, 10, 2, 25]);
 	assert.equal(game.checkPartyBanter(), false);
@@ -129,7 +129,7 @@ test("a repeated originator must clear SPECIALPROBABILITY before the scan", () =
 });
 
 test("boredom truncates half the timeout, ignores combat and returns before a zero increment", () => {
-	// Game.cpp:2470–2472 — `nextBored++` then `nextBored < boredTimeout / 2`; at 4 the division and
+	// Game.cpp:2554–2556 — `nextBored++` then `nextBored < boredTimeout / 2`; at 4 the division and
 	// truncation agree, so this pins the ladder without pretending to pin BANT-2's odd timeout.
 	const { game, spoken } = scene([1, 1], { getDictionary: () => 4 });
 	game.combatCounter = 9; // Combat is absent from CheckBored's checks

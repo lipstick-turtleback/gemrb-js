@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins the Die arms attack-resolution.md §"Damage, ranged attacks, and recovery" states
-// around the order the die test leaves alone, against Actor.cpp:5613–5753:
+// around the order the die test leaves alone, against Actor.cpp:5651–5791:
 //   :5624–5629 the Verbal::Die line + its Spatial/Monster sound,
 //   :5673–5675 the PST namelessbitthedust trigger for PC(0),
 //   :5677–5681 the killer recovered from objects.LastHitter,
@@ -97,7 +97,7 @@ function killer({ state = 0, ea = 15 } = {}) {
 }
 
 test("Die: without a spoken line the animation's death sound plays, Spatial on the Monster channel", () => {
-	// Port deviation DEATHSOUND-1: Actor.cpp:5625 plays it only when there is a line.
+	// Port deviation DEATHSOUND-1: Actor.cpp:5663 plays it only when there is a line.
 	const worded = dying();
 	worded.actor.hasDieLine = true;
 	worded.actor.die(killer(), true);
@@ -108,7 +108,7 @@ test("Die: without a spoken line the animation's death sound plays, Spatial on t
 
 	const wordless = dying();
 	wordless.actor.die(killer(), true);
-	// Play(sound, AudioPreset::Spatial, SFXChannel::Monster, Pos) (Actor.cpp:5628)
+	// Play(sound, AudioPreset::Spatial, SFXChannel::Monster, Pos) (Actor.cpp:5666)
 	assert.deepEqual(
 		wordless.calls.filter(([name]) => name === "sound"),
 		[["sound", "E_DIE", pos, AudioPreset.SPATIAL, SFXChannel.MONSTER]],

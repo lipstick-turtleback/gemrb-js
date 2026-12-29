@@ -2,7 +2,7 @@
 // packages/engine-docs/mechanics/scripting/bcs-interpreter.md §11 "Warning naming" and
 // §4 "Action dispatch and queue" — the unknown-action law as the page now states
 // it: upstream names the record from the linked ACTION.ids table and installs
-// the empty `NoAction` in that dispatch slot (GameScript.cpp:2175–2177 `PrintAction`,
+// the empty `NoAction` in that dispatch slot (GameScript.cpp:2208–2210 `PrintAction`,
 // :2283–2290 the `Unknown ` warning, Actions.cpp:98–101 the empty body), so one
 // unbound id warns once and its next dispatch runs the no-op and releases.
 // Port anchors: GameScript.js:643–647 (slot write + warning), :647 (the release

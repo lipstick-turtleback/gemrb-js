@@ -62,9 +62,9 @@ checks separate. A new game opts into each correction independently.
 
 IWDPLACE-1 follows the installed GUIMG and GUIPR grids. GUIMG.py:106–138 and GUIPR.py:52–75 move twelve slots to
 one strip. Here both pages have eighteen prepared slots in three rows. The mage has 32 known spells on two pages
-while the priest and sorcerer have 24. After a reload, CREImporter.cpp:879–884 asks for S.
+while the priest and sorcerer have 24. After a reload, CREImporter.cpp:883–888 asks for S.
 If this small portrait is missing, IWDPORT-1 fits the actor's larger portrait in the party bar
-(PortraitWindow.py:375–376). The original actor references stay intact. GUIREC 18 and GUICG 11 share a 210 × 330 opening. Both custom portrait pages
+(PortraitWindow.py:374–375). The original actor references stay intact. GUIREC 18 and GUICG 11 share a 210 × 330 opening. Both custom portrait pages
 put the lists below the pictures. Journal tab captions use the local string numbers (GUIJRNL.py:48–74).
 See [options](../interface/options-window.md) for IWDOPT-1.
 

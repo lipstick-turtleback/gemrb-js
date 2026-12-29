@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // r2275: the IWD:EE game profile (decisions.md r2275). GemRB has no iwdee type
-// (GUIScript.cpp:13220–13221); the port composes it the way upstream composed bgee:
+// (GUIScript.cpp:13241–13242); the port composes it the way upstream composed bgee:
 // detection from engine.lua's engine_mode, the iwd + bg2ee unhardcoded union with four
 // adapted files, override/bgee's single wildmag.2da, and the bg2 GUI scripts.
 import assert from "node:assert/strict";
@@ -158,7 +158,7 @@ test("GameCheck and the GUI script alias treat iwdee like bgee", () => {
 	assert.equal(isIWD1(svc), false, "the classic IWD GUI paths stay off");
 	assert.equal(isBG2OrEE(svc), false, "BG2 content checks stay off, as for bgee");
 	assert.equal(GUI_SCRIPT_GAME_DIR.iwdee, "bg2");
-	assert.equal(textEncodingLabelFor("iwdee"), "UTF-8", "Interface.cpp:1609–1613 ee suffix");
+	assert.equal(textEncodingLabelFor("iwdee"), "UTF-8", "Interface.cpp:1614–1618 ee suffix");
 	assert.deepEqual(createScrollbarArgs(svc), { bam: "GUISCRCW", frames: [0, 1, 2, 3, 5, 4] });
 });
 

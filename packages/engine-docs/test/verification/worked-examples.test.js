@@ -46,7 +46,7 @@ const price = (p) => ({
 
 test("merchant price: a charged item is depreciated first, then one truncated percentage", () => {
 	// Worked example: 90 gp item carrying 2 of 3 charges → 90×2/3 = 60 gp basis
-	// (GUISTORE.py:1747–1801). 135 % SellMarkup × 95 % reputation truncates to 128 %,
+	// (GUISTORE.py:1748–1804). 135 % SellMarkup × 95 % reputation truncates to 128 %,
 	// and 60 × 128 % truncates to 76 gp.
 	assert.equal(
 		getRealPrice(price({ price: 90, maxCharge: 3, usages0: 2, markup: 135, repMod: 95 })),
@@ -58,7 +58,7 @@ test("merchant price: a charged item is depreciated first, then one truncated pe
 	// to the price separately would give.
 	assert.equal(getRealPrice(price({ price: 100, markup: 150, repMod: 95 })), 142);
 	assert.equal(getRealPrice(price({ price: 1000, markup: 150, repMod: 95 })), 1420);
-	// A price that truncates to nothing still sells for one gold (GUISTORE.py:1782).
+	// A price that truncates to nothing still sells for one gold (GUISTORE.py:1785).
 	assert.equal(getRealPrice(price({ price: 1, markup: 50, repMod: 95 })), 1);
 	// With no reputation modifier the markup is used as written.
 	assert.equal(getRealPrice(price({ price: 100, markup: 135 })), 135);
@@ -73,7 +73,7 @@ test("a capped merge fills the stack and leaves the remainder in the source", ()
 	const stack = (usages) =>
 		Object.assign(new CREItem(), {
 			ItemResRef: "MISC07",
-			// ItemsAreCompatible (Inventory.cpp:2138–2142) merges only a source that carries
+			// ItemsAreCompatible (Inventory.cpp:2162–2166) merges only a source that carries
 			// IE_INV_ITEM.STACKED and the same resref.
 			Flags: IE_INV_ITEM.STACKED,
 			MaxStackAmount: 10,
@@ -178,7 +178,7 @@ test("an attack roll that meets the number needed hits, and a sleeping target is
 });
 
 test("a casting time of 4 is 36 ticks on BG2:EE's round, because the round is read, not fixed", () => {
-	// Worked example: ct = 4, no mental-speed record → ct*round_size/10 (Scriptable.cpp:1379).
+	// Worked example: ct = 4, no mental-speed record → ct*round_size/10 (Scriptable.cpp:1382).
 	// BG2:EE ships ROUND_SECONDS 6 at 15 ticks/s, so the round is 90 ticks and the answer is
 	// 36. The old page claimed the port used a fixed 60-tick round (24 ticks); it reads the
 	// clock like the oracle does, so 60 is only what a 4-second table would give.
@@ -198,7 +198,7 @@ test("a casting time of 4 is 36 ticks on BG2:EE's round, because the round is re
 			getSpell: () => spl,
 			makeEffectQueue: () => new EffectQueue({ roll: () => 0 }),
 		});
-		actor.Modified[IE.IE_AVATARREMOVAL] = 1; // skip the casting-glow queue (Scriptable.cpp:1387)
+		actor.Modified[IE.IE_AVATARREMOVAL] = 1; // skip the casting-glow queue (Scriptable.cpp:1390)
 		actor.SpellResRef = "TRACE";
 		actor.spellbook = { haveSpell: () => true };
 		actor.getCasterLevel = () => 6;

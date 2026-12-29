@@ -1,4 +1,4 @@
-// r1563 — verify GetStyleExtraAPR (Actor.cpp:3000–3029) and GetWildMod (:5249–5274) in
+// r1563 — verify GetStyleExtraAPR (Actor.cpp:3010–3039) and GetWildMod (:5249–5274) in
 // Actor.js against upstream. GetStyleExtraAPR: 3ed or ranged weapon → 0; stars =
 // proficiency & PROFS_MASK (SS_TENSER grants 1); prof 254 (monk fists) → 0; eligibility
 // from clswpbon GETS_PROF_APR for class then kit (OR-ed, kit only when != KIT_BASECLASS);

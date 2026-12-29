@@ -1,6 +1,6 @@
 // Unit tests for the paperdoll palette port (packages/core/src/formats/paperdoll.js).
-// Goldens hand-computed from CharAnimations.cpp:2930–2986 (SetupPaperdollColours)
-// and Interface.h:643–662 (LoadPalette<SIZE>).
+// Goldens hand-computed from CharAnimations.cpp:3065–3095 (SetupPaperdollColours)
+// and Interface.h:645–669 (LoadPalette<SIZE>).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -24,7 +24,7 @@ function syntheticImage(height, width = 16) {
 	return { width, height, rgba };
 }
 
-test("palettesFromImageRows: one palette per row, clipped to 16 (Interface.h:643–662)", () => {
+test("palettesFromImageRows: one palette per row, clipped to 16 (Interface.h:645–669)", () => {
 	const pals = palettesFromImageRows(syntheticImage(3, 18));
 	assert.equal(pals.length, 3);
 	assert.ok(pals[0] instanceof Palette);
@@ -45,7 +45,7 @@ test("setupPaperdollPalette: zero colors assemble the seven groups + patches", (
 	assert.ok(pal);
 	// Slot 0 is the color key (untouched default transparent black)…
 	assert.deepEqual(pal.get(0), [0, 0, 0, 0]);
-	// …slot 1 is the opaque black shadow (CharAnimations.cpp:2977–2982).
+	// …slot 1 is the opaque black shadow (CharAnimations.cpp:3085–3087).
 	assert.deepEqual(pal.get(1), [0, 0, 0, 255]);
 	// Group METAL at 0x04+0*12: row 0 entries 0..11 (the +1 offset offset
 	// quirk lives inside the memcpy, not here).
@@ -55,7 +55,7 @@ test("setupPaperdollPalette: zero colors assemble the seven groups + patches", (
 	// Slots past a group's 12 entries still land inside the next group:
 	// 0x04+15 = 0x13 = MINOR entry 3 → row0 entry 3.
 	assert.deepEqual(pal.get(0x13), [3, 3, 3, 255]);
-	// Patch blocks (CharAnimations.cpp:2957–2975), all reading row-0 groups:
+	// Patch blocks (CharAnimations.cpp:562–578,3083–3094), all reading row-0 groups:
 	// 0x58←0x11 (minor entry 13%12=1), 0x60←0x1d (major 25%12=1), 0x70←0x05,
 	// 0xb0←0x29 (skin 37%12=1), and the leather (0x35) loops to 0xff.
 	assert.deepEqual(pal.get(0x58), [1, 1, 1, 255]);
@@ -87,7 +87,7 @@ test("setupPaperdollPalette: per-slot colors pick per-row gradients + fallback",
 	assert.deepEqual(pal.get(0x60), [33, 33, 33, 255]);
 	assert.deepEqual(pal.get(0xb0), [49, 49, 49, 255]);
 	assert.deepEqual(pal.get(0xb8), [65, 65, 65, 255]); // leather entry1 = 64+1
-	// GetPalette16 out-of-range fallback → row 0 (Interface.h:400).
+	// GetPalette16 out-of-range fallback → row 0 (Interface.h:402).
 	const fb = setupPaperdollPalette({ colors: [0, 0, 0, 0, 0, 0, 99], palettes16 });
 	assert.deepEqual(fb.get(0x04 + 6 * 12), [0, 0, 0, 255]); // HAIR row0 entry0
 });
@@ -95,7 +95,7 @@ test("setupPaperdollPalette: per-slot colors pick per-row gradients + fallback",
 test("setupPaperdollPalette: part shift for weapon/shield/helmet (type>0)", () => {
 	const palettes16 = palettesFromImageRows(syntheticImage(8));
 	// Body part (type 0, shift 0): color 3 → row 3. Weapon part (type 1,
-	// shift 8): color 0x103 = 259 → row 1 (CharAnimations.cpp:2932–2934).
+	// shift 8): color 0x103 = 259 → row 1 (CharAnimations.cpp:3067–3069).
 	const body = setupPaperdollPalette({ colors: [3, 0, 0, 0, 0, 0, 0], palettes16, type: 0 });
 	const weapon = setupPaperdollPalette({ colors: [259, 0, 0, 0, 0, 0, 0], palettes16, type: 1 });
 	assert.deepEqual(body.get(0x04), [48, 48, 48, 255]); // row3 entry0

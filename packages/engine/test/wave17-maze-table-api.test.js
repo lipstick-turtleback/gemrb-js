@@ -9,7 +9,7 @@
 //
 // The interesting half of the fix is `GetValue (-1, -1)`: GUIScript's binding casts -1 to
 // `TableMgr::index_t`, `QueryField` then fails its bounds test and answers the 2DA's DEFAULT cell
-// (GUIScript.cpp:639–658, 2DAImporter.cpp:102–108), and the binding hands it back as a number when
+// (GUIScript.cpp:637–656, 2DAImporter.cpp:102–108), and the binding hands it back as a number when
 // it parses (:671–677). `easymaze` carries the maze dimension there, so the cell is the size.
 
 import assert from "node:assert/strict";

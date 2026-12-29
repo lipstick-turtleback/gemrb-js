@@ -6,7 +6,7 @@ A 2DA maps a row label and a column label to text. Keep its ordered names, ragge
 
 ## Shared input stream for 2DA and IDS
 
-GemRB `core/Streams/DataStream.cpp:11–45`, `DataStream.cpp:110–146`, `DataStream.h:188`. Both importers check encryption before reading a line. Test the first two bytes of the complete resource. For FF FF, hide the marker, reduce logical length by two and XOR each payload byte at logical
+GemRB `core/Streams/DataStream.cpp:11–45`, `DataStream.cpp:110–146`, `DataStream.h:195`. Both importers check encryption before reading a line. Test the first two bytes of the complete resource. For FF FF, hide the marker, reduce logical length by two and XOR each payload byte at logical
 position p with key[p modulo 64]. The hide and the XOR both live inside the read itself: `MemoryStream::Read`
 copies from `data + Pos + (Encrypted ? 2 : 0)` and decrypts with `(Pos + i) & 63` (`core/Streams/MemoryStream.cpp:31–45`),
 so `Pos` stays a logical position and a payload byte at p always meets key[p modulo 64]. For other inputs rewind to the start without changing the length. A one-byte FF is ordinary data. Read the marker only once. A slice starting 17 bytes into the decoded stream starts with key index 17, even if it is the first read from that slice: the index is the _transport's_ own position, and a `SlicedStream` leaves the decryption to its parent, whose position is absolute (`SlicedStream.cpp:34–52`; the ≤16 KiB window copies plaintext into a fresh stream instead, `:82–99`).

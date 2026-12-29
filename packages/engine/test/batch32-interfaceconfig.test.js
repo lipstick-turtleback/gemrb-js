@@ -24,7 +24,7 @@ test("CoreSettings path defaults (InterfaceConfig.h:27–47)", () => {
 	assert.equal(c.GameDataPath, "data");
 	assert.equal(c.GameOverridePath, "override");
 	assert.equal(c.GameLanguagePath, "lang/en_US");
-	assert.equal(c.CachePath, "./Cache2");
+	assert.equal(c.CachePath, "Cache2");
 	assert.equal(c.CD.length, MAX_CD);
 	assert.equal(MAX_CD, 6);
 	assert.ok(Array.isArray(c.CD[0]));
@@ -80,7 +80,7 @@ const cfgOf = (obj) => {
 	return m;
 };
 
-test("LoadFromDictionary maps int + string keys (InterfaceConfig.cpp:154–224)", () => {
+test("LoadFromDictionary maps int + string keys (InterfaceConfig.cpp:154–223)", () => {
 	const cfg = loadFromDictionary(
 		cfgOf({ Width: "1024", Height: "768", GameType: "bg2", Bpp: "16" }),
 	);
@@ -96,7 +96,7 @@ test("LoadFromDictionary clamps MaxPartySize to [1,10] (InterfaceConfig.cpp:175)
 	assert.equal(loadFromDictionary(cfgOf({ MaxPartySize: "6" })).MaxPartySize, 6);
 });
 
-test("LoadFromDictionary GamePath guessing via chitin.key (InterfaceConfig.cpp:249–281)", () => {
+test("LoadFromDictionary GamePath guessing via chitin.key (InterfaceConfig.cpp:248–280)", () => {
 	const cfg = loadFromDictionary(cfgOf({ GamePath: "/bad" }), {
 		fileExists: (p) => p === "../chitin.key",
 		pathJoin: (...p) => p.join("/"),
@@ -104,7 +104,7 @@ test("LoadFromDictionary GamePath guessing via chitin.key (InterfaceConfig.cpp:2
 	assert.equal(cfg.GamePath, "..");
 });
 
-test("LoadFromDictionary pathfinder threads + mode (InterfaceConfig.cpp:305–326)", () => {
+test("LoadFromDictionary pathfinder threads + mode (InterfaceConfig.cpp:304–325)", () => {
 	const cfg = loadFromDictionary(
 		cfgOf({ PathfinderThreadsCount: "-1", PathfinderMainThreadMode: "bogus" }),
 		{
@@ -119,7 +119,7 @@ test("LoadFromDictionary pathfinder threads + mode (InterfaceConfig.cpp:305–32
 	);
 });
 
-test("LoadFromDictionary CD defaults + remaining vars (InterfaceConfig.cpp:328–358)", () => {
+test("LoadFromDictionary CD defaults + remaining vars (InterfaceConfig.cpp:327–357)", () => {
 	const cfg = loadFromDictionary(cfgOf({ GamePath: "/game", MyVar: "42" }), {
 		pathJoin: (...p) => p.join("/"),
 	});
@@ -139,7 +139,7 @@ test("LoadFromStream parses key=value, skips comments (InterfaceConfig.cpp:41–
 	assert.equal(s.contains("bad line"), false);
 });
 
-test("LoadFromCFG reads via injected reader, throws when missing (InterfaceConfig.cpp:406–414)", () => {
+test("LoadFromCFG reads via injected reader, throws when missing (InterfaceConfig.cpp:405–413)", () => {
 	const s = loadFromCFG("gemrb.cfg", { readFile: () => "Width=1024" });
 	assert.equal(s.get("Width"), "1024");
 	assert.throws(
@@ -148,7 +148,7 @@ test("LoadFromCFG reads via injected reader, throws when missing (InterfaceConfi
 	);
 });
 
-test("LoadFromArgs parses CLI flags (InterfaceConfig.cpp:362–404)", () => {
+test("LoadFromArgs parses CLI flags (InterfaceConfig.cpp:361–403)", () => {
 	const cfg = loadFromArgs(["/usr/bin/gemrb", "-q", "-f", "--color", "3", "/game"], {
 		pathJoin: (...p) => p.join("/"),
 	});
@@ -161,7 +161,7 @@ test("LoadFromArgs parses CLI flags (InterfaceConfig.cpp:362–404)", () => {
 	assert.equal(cfg.AbsoluteGemRBPath, "");
 });
 
-test("LoadFromArgs -c loads CFG (InterfaceConfig.cpp:380–384)", () => {
+test("LoadFromArgs -c loads CFG (InterfaceConfig.cpp:379–383)", () => {
 	const cfg = loadFromArgs(["gemrb", "-c", "my.cfg"], {
 		readFile: (f) => (f === "my.cfg" ? "Width=320" : null),
 		pathJoin: (...p) => p.join("/"),
@@ -169,7 +169,7 @@ test("LoadFromArgs -c loads CFG (InterfaceConfig.cpp:380–384)", () => {
 	assert.equal(cfg.Width, 320);
 });
 
-test("a bad GamePath is reported before the guess (InterfaceConfig.cpp:254–257, :270)", async () => {
+test("a bad GamePath is reported before the guess (InterfaceConfig.cpp:253–256, :270)", async () => {
 	const { addLogWriter, toggleLogging, setMainLogLevel, getMainLogLevel } = await import(
 		"@gemrb-js/formats/core/Logging/Logging.js"
 	);

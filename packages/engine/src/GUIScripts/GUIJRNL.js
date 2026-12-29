@@ -59,14 +59,14 @@ function getView(group, id = 0, svc = null) {
 	return getScriptingView(group, id) ?? svc?.getView?.(group, id) ?? null;
 }
 
-/** Control SetText with a StrRef (GUIScript.cpp:1332–1357 resolves it through
+/** Control SetText with a StrRef (GUIScript.cpp:1330–1355 resolves it through
  * core->GetString): the port resolves through svc.getString. */
 function setTextRef(control, ref, svc) {
 	if (!control) return;
 	control.setText(ref === null ? "" : svc.getString(ref));
 }
 
-/** Control_SetColor's dispatch (GUIScript.cpp:1227–1250): a label takes the
+/** Control_SetColor's dispatch (GUIScript.cpp:1225–1248): a label takes the
  * color pair + UseColor; a text area takes the COLOR_TYPE slot. */
 function setControlColor(control, color, index = COLOR_TYPE.NORMAL) {
 	if (!control) return;
@@ -91,7 +91,7 @@ function setControlColor(control, color, index = COLOR_TYPE.NORMAL) {
 export function getGameTime(time, svc) {
 	// Python's `//` floors and its `%` is non-negative for a positive divisor, while `int(hours/24)`
 	// and `int(days/365)` truncate: a GameTime whose signed projection is negative (0x80000000…,
-	// GUIScript.cpp:5055–5057) printed a negative HOUR and day-and-month (JRN30-1).
+	// GUIScript.cpp:5073–5075) printed a negative HOUR and day-and-month (JRN30-1).
 	const hours = Math.floor(time / 4500);
 	const days = Math.trunc(hours / 24);
 	const year = String(startYear + Math.trunc(days / 365));
@@ -356,7 +356,7 @@ export function addUserEntry(svc, entry = null) {
 	// title: the current date
 	const title = window.getControl(0x10000005);
 	// Port deviation (rule 25; NOTETIME-1): GUIJRNL.py:158 passes GemRB.GetGameTime(), which is in
-	// seconds (GUIScript.cpp:4779), to a function that counts ticks, so day 12 read "Day 0".
+	// seconds (GUIScript.cpp:4797), to a function that counts ticks, so day 12 read "Day 0".
 	const now = (svc.GetGameTime?.() ?? 0) * TICKS_PER_SECOND;
 	if (title) title.setText(getGameTime(entry?.GameTime ?? now, svc));
 	else Log(LogLevel.ERROR, "GUIJRNL", "AddUserEntry: editor title control missing");

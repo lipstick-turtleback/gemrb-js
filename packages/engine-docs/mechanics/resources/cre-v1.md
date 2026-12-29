@@ -3,7 +3,7 @@
 [Layout fixtures](../../test/resources/cre-v1.test.js) · [Shipped records](../../test/resources/cre-v1.demo-record.test.js) · [BG2:EE census](../../test/resources/cre-v1.bg2ee.test.js) · [Oracle offset walk](../../test/resources/cre-v1.oracle.test.js) · [Effect record layout](../../test/resources/cre-v1.eff-layout.test.js) · [V2.2/IWD2 records](cre-v2-2.md) · [Specification](../index.md)
 
 Ground truth: GemRB `plugins/CREImporter/CREImporter.cpp` (master) —
-`GetActorBG` starts at `CREImporter.cpp:1286` — cross-checked against IESDP
+`GetActorBG` starts at `CREImporter.cpp:1290` — cross-checked against IESDP
 (`_refs_/iesdp-master/file_formats/ie_formats/cre_v1.htm`) and re-measured on
 two installed sets: the classic BG2 demo (**3155** CRE rows: 3154 in
 `data/Creature.bif` plus one in `data/Default.bif`) and stock **BG2:EE**
@@ -14,7 +14,7 @@ only where `ReadResRef`'s rtrim law drops a space that padded a fixed-size field
 [the BG2:EE census](../../test/resources/cre-v1.bg2ee.test.js).
 
 The classic layout is version-tolerant: BG1 `CRE V1.0` with `TotSCEFF==1`
-(0x33) is read as "V1.1" by GemRB (`CREImporter.cpp:861-866`) — same layout,
+(0x33) is read as "V1.1" by GemRB (`CREImporter.cpp:865-870`) — same layout,
 264 B instead of 48 B effect entries. We branch on the flag, not the
 signature. `CRE V1.2` (PST) is read and written by the same codec on its own
 page, [CRE V1.2](cre-v1-2.md). The other signatures (`CRE V2.2` = IWD2,
@@ -79,7 +79,7 @@ same bytes).
 | 0x34  | 8     | small portrait resref                                                                                                                                   | `:870`                                                                                                                |
 | 0x3c  | 8     | large portrait resref                                                                                                                                   | `:871`                                                                                                                |
 | 0x44  | 1     | reputation (**unsigned** `ieByte`)                                                                                                                      | `:1288` (`ReadScalar<stat_t, ieByte>`; a `0xfa` byte is 250, not −6)                                                  |
-| 0x45  | 1     | hide in shadows                                                                                                                                         | `:1289`                                                                                                               |
+| 0x45  | 1     | hide in shadows                                                                                                                                         | `:1293`                                                                                                               |
 | 0x46  | 2     | **last computed AC — read and discarded** (signed)                                                                                                      | `:1291` (the first `ReadScalar(tmpWord)`; upstream calls it "probably just the last computed value and thus useless") |
 | 0x48  | 2     | AC natural (signed) → `AC::SetNatural`                                                                                                                  | `:1293–1294`                                                                                                          |
 | 0x4a  | 8     | AC mods: crushing, missile, piercing, slashing (signed)                                                                                                 | `:1295-1298`                                                                                                          |
@@ -111,13 +111,13 @@ same bytes).
 ### Quirks ported into the codec
 
 - **KIT word swap**: GemRB swaps the two 16-bit words on read
-  (`CREImporter.cpp:1360-1361`) and again on write, so the swap is
+  (`CREImporter.cpp:1364-1365`) and again on write, so the swap is
   self-inverse; the codec normalises to the logical kit value in
   `cre.kit` and restores the swapped form on serialize (`swapKitWords`).
   IESDP confirms: "the values of this offset are written in big endian
   style" (cre_v1 table, 0x244).
 - **Proficiencies: 20 bytes, not 21.** GemRB's loop reads 21 bytes
-  (`:1332-1334`); its 21st "proficiency" slot lands on the turn-undead byte
+  (`:1336-1338`); its 21st "proficiency" slot lands on the turn-undead byte
   at 0x82, and the subsequent tracking read lands correctly at 0x83 only by
   absorption. On disk it is 20 proficiency bytes (0x6e–0x81) + turn undead
   (0x82); the codec models that directly.
@@ -139,7 +139,7 @@ same bytes).
 | 0x2c8 | effects count                                              |
 | 0x2cc | dialog file ResRef(8) — `NONE` unless a `.DLG` is attached |
 
-GemRB reads exactly this sequence (`:1385-1398`); the fixed block ends at
+GemRB reads exactly this sequence (`:1389-1402`); the fixed block ends at
 0x2d4 = start of the first section.
 
 Two shipped records keep this table honest from the data side:
@@ -151,7 +151,7 @@ column or a wrong stride fails there without any fixture being consulted.
 
 A new `Cre` uses GemRB's classic write order of known spells, spell
 pages, memorized spells, inventory slots and items, then effects
-(`CREImporter.cpp:2749–2775`). Empty sections still receive offsets.
+(`CREImporter.cpp:2754–2780`). Empty sections still receive offsets.
 Decoded records keep their input order for the round trip.
 
 ## 4. Section entries
@@ -188,18 +188,18 @@ files (MONTARS: 17 pages, 970 memorized) stay in bounds.
 GemRB's comment: "was split into flags word and two alignment bytes" —
 treated as an opaque dword.
 
-### Item slots region — exactly 80 B (`ReadInventory`, `:1088`)
+### Item slots region — exactly 80 B (`ReadInventory`, `:1092`)
 
-`inventorySize = 38` classic BG2 (`:898`): 38 slot-index words (0xffff =
+`inventorySize = 38` classic BG2 (`:902`): 38 slot-index words (0xffff =
 empty, else index into the items array) at 0x00–0x4b, then equipped slot
 (signed word: 0–3 weapon slots, 1000 = fist, −24…−21 quiver, −1 = plain
 slot) at 0x4c, and equipped header (selected ability of the equipped slot)
 at 0x4e. GemRB resets equipped slot 0xffff/−1 and lets `EquipBestWeapon`
-decide (`:1139-1145`) — engine-side.
+decide (`:1143-1149`) — engine-side.
 
-### Items — 20 B each (`Interface::ReadItem`, `Interface.cpp:3229`; size
+### Items — 20 B each (`Interface::ReadItem`, `Interface.cpp:3231`; size
 
-comment `CREImporter.cpp:1125`)
+comment `CREImporter.cpp:1129`)
 
 | Off  | Size | Field                                                                   |
 | ---- | ---- | ----------------------------------------------------------------------- |
@@ -211,7 +211,7 @@ comment `CREImporter.cpp:1125`)
 | 0x10 | 4    | flags: bit0 identified, bit1 unstealable, bit2 stolen, bit3 undroppable |
 
 Slot indices may reference the same item entry more than once (GemRB reads
-by index, `:1123-1133`) — the codec keeps indices and entries independent.
+by index, `:1127-1137`) — the codec keeps indices and entries independent.
 
 ### Effects — 48 B (TotSCEFF=0) or 264 B (TotSCEFF=1), opaque in the codec
 
@@ -242,25 +242,25 @@ fixes, `ResolveRandomItem`/`SanitizeCharges` on items, gold loot roll.
 
 ## Live actor state at area load
 
-`CREImporter.cpp:829–844` copies MC flags, XP value, XP, gold and the stored
+`CREImporter.cpp:829–848` copies MC flags, XP value, XP, gold and the stored
 state bitmask into BaseStats. Positive HP does not mean an actor is alive:
 the demo's `DSTHIEF` has HP 5 and `STATE_DEAD` (0x800), used by six AR0602
 hallway corpses. The live importer now preserves that state instead of dropping
 it. The existing `InitStatsOnLoad` selects TWITCH, deactivates the actor and
 sets REALLYDIED for dead actors; sleeping actors select SLEEP
-(`Actor.cpp:6177–6210`). HP <= 0 with signed XP value < 0 additionally sets
-the dead bit (`CREImporter.cpp:841–844`). These transformations belong to the
+(`Actor.cpp:6217–6250`). HP <= 0 with signed XP value < 0 additionally sets
+the dead bit (`CREImporter.cpp:845–848`). These transformations belong to the
 actor importer, preserving the decoder's byte-for-byte round-trip contract.
 
 Synthetic tests pin dead/sleep poses and the signed sentinel; a real-disc test
 checks all six DSTHIEF area actors before any world tick. The stored effect
 blocks and the spellbook are imported, not just decoded: `importCreature`
 appends every saved effect to the actor's own queue in file order with its
-timing intact (`CREImporter.js:809–821`; upstream `CREImporter.cpp:915–923`),
+timing intact (`CREImporter.js:809–821`; upstream `CREImporter.cpp:919–927`),
 and `readSpellbook` rebuilds the pages, then the known and memorized lists —
 refusing a duplicate page and an out-of-range memorized index, and logging a
 dangling entry (`CREImporter.js:66–126`, called at `:684`; upstream
-`ReadSpellbook`, `CREImporter.cpp:1147`) — with `GetSpellMemorization` reading
+`ReadSpellbook`, `CREImporter.cpp:1151`) — with `GetSpellMemorization` reading
 `Number2` and then deliberately storing `Number` in both counts (`:739`,
 `:755–756`), as the codec does. Both are pinned by
 [the runtime suite](../../../engine/test/cre-runtime.test.js):
@@ -272,8 +272,8 @@ The importer restores all 100 entries of the BG2 verbal string table into
 the actor's `StrRefs`. The actor uses `-1` for the unset `0xffffffff` value.
 The decoded record retains the original unsigned word for serialization.
 Biography uses slot 74 alongside the speech slots used for dialogues and
-feedback (`CREImporter.cpp:1339–1342`, `Actor.h:432`,
-`plugins/GUIScript/GUIScript.cpp:6090–6105`).
+feedback (`CREImporter.cpp:1343–1346`, `Actor.h:431`,
+`plugins/GUIScript/GUIScript.cpp:6108–6123`).
 
 ## 5. Round-trip contract
 
@@ -281,7 +281,7 @@ feedback (`CREImporter.cpp:1339–1342`, `Actor.h:432`,
 exception**: a fixed-size string field whose bytes pad the value with spaces
 before the NUL (`"None  \0\0"`, a memorized-spell resref `"06 \0…"`, a resref
 that is a single space). `ReadResRef`/`ReadVariable` rtrim those bytes
-(`DataStream.h:142`, `String.h:89–98`), so the decoded value cannot carry them
+(`DataStream.h:149`, `String.h:89–98`), so the decoded value cannot carry them
 and re-encoding writes NULs where the file had 0x20 — which is what upstream's
 `WriteResRef` does too, so the codec cannot be "fixed" without breaking the
 reader's own law. The first shape is real: `GNOLLSU`'s General script at 0x260

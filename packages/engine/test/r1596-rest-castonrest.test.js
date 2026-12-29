@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r1596 — Game::CastOnRest (Game.cpp:2027–2134, ported as core/Rest.js) pins.
-// The fix this round: DirectlyCastSpell is void upstream (Scriptable.cpp:1241) and
+// r1596 — Game::CastOnRest (Game.cpp:2075–2218, ported as core/Rest.js) pins.
+// The fix this round: DirectlyCastSpell is void upstream (Scriptable.cpp:1244) and
 // CastOnRest applies its healing estimate UNCONDITIONALLY (:2057–2062, :2107–2109) —
 // the port previously gated the decrement on the cast's return value, which is always
 // undefined, so heal-on-rest never credited healing and always reported "still injured".
@@ -35,7 +35,7 @@ const mkActor = (name, maxHp, hp, level, memorized = {}) => ({
 const mkGame = (pcs) => ({
 	getPartySize: () => pcs.length,
 	findPC: (i) => pcs[i - 1] ?? null, // 1-based, used for the injured list
-	getPC: (i) => pcs[i] ?? null, // 0-based, used for casters (Game.cpp:2050/2077 GetPC(ps,true))
+	getPC: (i) => pcs[i] ?? null, // 0-based, used for casters (Game.cpp:2098/2077 GetPC(ps,true))
 });
 
 // cast spy: mimics DirectlyCastSpell(target, ref, level, keepStance, deplete=true)

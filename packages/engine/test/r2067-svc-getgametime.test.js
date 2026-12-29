@@ -1,6 +1,6 @@
 // r2067 pins: the clock reads the *upstream* GetGameTime binding, live.
 //
-// GUIScript.cpp:4775–4782 (GemRB_GetGameTime) returns the game clock in SECONDS:
+// GUIScript.cpp:4793–4800 (GemRB_GetGameTime) returns the game clock in SECONDS:
 // `GameTime / core->Time.defaultTicksPerSec`. The port had kept its own camelCase
 // `getGameTime` seam and the GUI scripts called that, so the upstream binding was never
 // exercised by a script (`FA-23` in docs/engine/found-issues.md). The four call sites

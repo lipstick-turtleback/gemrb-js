@@ -1,5 +1,5 @@
 // r2175 (UE-UA-5): an unset hasFeature seam reads Interface::HasFeature's store
-// (Interface.cpp:1397–1400), which upstream can never leave unset. Every such seam used to
+// (Interface.cpp:1398–1401), which upstream can never leave unset. Every such seam used to
 // fall back to `() => false`, which silently ran the base rules whatever gemrb.ini said.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

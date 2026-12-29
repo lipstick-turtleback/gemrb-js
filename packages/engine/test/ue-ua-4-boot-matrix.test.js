@@ -5,13 +5,13 @@
 // (no game data — the engine must still come up, as upstream does with its "missing data"
 // logs) once per type GemRB documents (GemRB.cfg.sample.in:20–31) plus the port's r2275
 // `iwdee` extension, and asserts the three things a type selects:
-//   1. LoadGemRBINI read that type's own gemrb.ini (Interface.cpp:1497–1604): four flags that
+//   1. LoadGemRBINI read that type's own gemrb.ini (Interface.cpp:1498–1609): four flags that
 //      tell the profiles apart — 3EdRules, HasKaputz, SoundFolders, HasEEEffects (values from
 //      unhardcoded/<type>/gemrb.ini, e.g. iwd2/gemrb.ini:76,104,109,152, pst/gemrb.ini:74,101,
 //      106,149);
 //   2. the search path mounted unhardcoded/<type> (Interface.cpp:418–421): a table only that
 //      profile ships loads;
-//   3. the GUI scripts resolve through the type's own directory (GUIScript.cpp:13227–13233).
+//   3. the GUI scripts resolve through the type's own directory (GUIScript.cpp:13248–13254).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -81,7 +81,7 @@ for (const [gameType, profile] of Object.entries(PROFILES)) {
 	});
 }
 
-test("UE-UA-4: the classic iwd2 and pst types resolve their own GUI scripts (GUIScript.cpp:13227–13233)", () => {
+test("UE-UA-4: the classic iwd2 and pst types resolve their own GUI scripts (GUIScript.cpp:13248–13254)", () => {
 	for (const module of ["Start", "QuitGame", "Game"]) {
 		const bg2 = resolveGuiScriptModule("bg2", module);
 		assert.notEqual(resolveGuiScriptModule("iwd2", module), bg2, `iwd2/${module}`);
@@ -105,7 +105,7 @@ test("UE-UA-4: a profile's unique table does not leak into another type", async 
 	);
 });
 
-test("UE-UA-3: a gemrb.ini in the game's override/ beats the mounted unhardcoded set (Interface.cpp:1499)", async () => {
+test("UE-UA-3: a gemrb.ini in the game's override/ beats the mounted unhardcoded set (Interface.cpp:1500)", async () => {
 	// GetResourceStream("gemrb", IE_INI_CLASS_ID) walks the search path, override first, so a mod
 	// that ships its own gemrb.ini changes the game's features. The port read a static map.
 	const stock = (await boot("bg2")).eng;

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2197 — what a real area needs from the engine: the clock behind FindPath's 15 s guard
 // (PathFinder.cpp:345,430–442) and the image loader behind Map::SetBackground
-// (Map.cpp:3484–3490); and what a real actor needs from it: the handle of a sound it plays,
-// whose length spaces the footsteps (Actor.cpp:4707–4714), and the string block of an ambient
-// comment (Actor.cpp:3911). Every rule had tests with hand-made services; the booted engine
+// (Map.cpp:3477–3483); and what a real actor needs from it: the handle of a sound it plays,
+// whose length spaces the footsteps (Actor.cpp:4745–4752), and the string block of an ambient
+// comment (Actor.cpp:3945). Every rule had tests with hand-made services; the booted engine
 // supplied none of them, so this runs on the area and actors the engine itself builds.
 
 import assert from "node:assert/strict";
@@ -55,7 +55,7 @@ test("an engine-built area and its actors get the services their rules use", {
 		setVideoDriver({ createSprite: (frame, pixels) => ({ Frame: frame, pixels }) });
 		t.after(() => setVideoDriver(null));
 		area.setBackground("AJANTISL", 100);
-		assert.ok(area.Background, "Map.cpp:3486 — GetResourceHolder<ImageMgr>(bgResRef)");
+		assert.ok(area.Background, "Map.cpp:3479 — GetResourceHolder<ImageMgr>(bgResRef)");
 		assert.ok(area.Background.Frame.w > 0);
 		assert.equal(area.BgDuration, 100);
 	});
@@ -75,9 +75,9 @@ test("an engine-built area and its actors get the services their rules use", {
 		started = 0;
 		pc.playWalkSound();
 		assert.equal(started, 1, "the first step sounds");
-		assert.ok(pc.Timers.nextWalkSound > clock, "Actor.cpp:4714 — thisTime + length");
+		assert.ok(pc.Timers.nextWalkSound > clock, "Actor.cpp:4752 — thisTime + length");
 		for (let i = 0; i < 10; i++) pc.playWalkSound();
-		assert.equal(started, 1, "Actor.cpp:4685 — no other step while it sounds");
+		assert.equal(started, 1, "Actor.cpp:4723 — no other step while it sounds");
 		clock = pc.Timers.nextWalkSound;
 		pc.playWalkSound();
 		assert.equal(started, 2);
@@ -89,14 +89,14 @@ test("an engine-built area and its actors get the services their rules use", {
 			const strref = actor.getVerbalConstant(Verbal.Existence1, 5);
 			return strref !== -1 && actor.services.getStringBlock?.(strref)?.Sound;
 		});
-		assert.ok(speaker, "Actor.cpp:3911 — a real NPC whose comment has a recording");
+		assert.ok(speaker, "Actor.cpp:3945 — a real NPC whose comment has a recording");
 		driver.setListenerPosition({ x: speaker.Pos.x, y: speaker.Pos.y, z: 0 });
 		started = 0;
 		eng.game.gameTime = 1000;
 		speaker.Modified[IE.IE_EXISTANCEDELAY] = 0;
 		speaker.Timers.nextComment = 900;
 		speaker.playExistenceSounds();
-		assert.equal(started, 1, "Actor.cpp:3917");
+		assert.equal(started, 1, "Actor.cpp:3951");
 		assert.ok(speaker.Timers.nextComment > 1000, "the next one is scheduled");
 	});
 });

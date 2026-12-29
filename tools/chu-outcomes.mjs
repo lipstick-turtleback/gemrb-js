@@ -347,7 +347,7 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 			assert.equal(at(helm), null, "helmet slot accepted a weapon");
 			assert.equal(held(), ref, "the weapon left the cursor");
 		});
-		// GUIScript.cpp:9557–9566 — CanUseItemType applies the class bits: a fighter/druid
+		// GUIScript.cpp:9576–9585 — CanUseItemType applies the class bits: a fighter/druid
 		// cannot wield a long sword, and the drop fails without moving the cursor item.
 		row(weapon?.c, Action.DragDropDest, "refuse a weapon the class cannot use", () => {
 			const it = gs.gameData.getItem(ref, true);
@@ -382,7 +382,7 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 			assert.equal(fighterAt(empty), ref);
 			assert.equal(held(), null);
 		});
-		// GUIScript.cpp:9589–9600 — an occupied slot swaps: the old item goes on the cursor.
+		// GUIScript.cpp:9608–9619 — an occupied slot swaps: the old item goes on the cursor.
 		row(full?.c, Action.DragDropDest, "swap with an occupied weapon slot", () => {
 			const old = fighterAt(full);
 			assert.ok(empty.c.performAction(Action.Click), "pick up refused");
@@ -422,7 +422,7 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 	checkRecords();
 	checkDialog();
 	checkDialogReply();
-	/** DialogHandler.cpp:432–438: a numbered reply on the message text area chooses its transition. */
+	/** DialogHandler.cpp:454–460: a numbered reply on the message text area chooses its transition. */
 	function checkDialogReply() {
 		const handler = engine.dialogHandler;
 		const speaker = game.findPC(2);
@@ -463,7 +463,7 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 			const options = ta.selectOptions.numOpts();
 			const text = engine.getString(state.transitions[ta.values[0]].textStrRef);
 			r.detail = `${guest.creResRef} ${guest.getDialog(0)}: ${options} replies`;
-			// DialogHandler.cpp:436–438 — the Select action calls DialogChoose with the value.
+			// DialogHandler.cpp:458–460 — the Select action calls DialogChoose with the value.
 			ta.selectAvailableOption(0);
 			engine.updateGameLoop();
 			assert.ok(ta.text.includes(text), "the chosen reply was not printed");
@@ -476,7 +476,7 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 			if (guest && area.actors.includes(guest)) area.removeActor(guest);
 		}
 	}
-	/** DialogHandler.cpp:264–435: the message window lists the replies, and picking one moves on. */
+	/** DialogHandler.cpp:273–457: the message window lists the replies, and picking one moves on. */
 	function checkDialog() {
 		const handler = engine.dialogHandler;
 		// AR0601's mephits carry no dialog; Jaheira (PC 1) does, so another PC talks to her.
@@ -496,11 +496,11 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 			r.detail = `${npc.getScriptName?.() ?? npc.getName()} ${npc.getDialog(0)}`;
 			// GSUtils BeginDialog (GameScript/GSUtils.cpp): DialogChoose = -1, then InitDialog.
 			// The loop's HandleGUIBehaviour runs GUIWORLD.DialogStarted and the first
-			// DialogChoose (Interface.cpp:1924–1955).
+			// DialogChoose (Interface.cpp:1929–1960).
 			handler.dictionary.set("DialogChoose", -1);
 			assert.ok(handler.initDialog(speaker, npc, npc.getDialog(0)), "initDialog refused");
 			// HandleGUIBehaviour reads the dialogue flags before DialogChoose sets
-			// DF_OPENCONTINUEWINDOW (Interface.cpp:1919), so that window opens a tick later.
+			// DF_OPENCONTINUEWINDOW (Interface.cpp:1924), so that window opens a tick later.
 			engine.updateGameLoop();
 			engine.updateGameLoop();
 			const ta = getScriptingView("MsgSys", 0);
@@ -515,7 +515,7 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 			if (options > 0) {
 				ta.selectAvailableOption(0);
 			} else {
-				// DialogHandler.cpp:398–416: a textless transition opens the Continue or End
+				// DialogHandler.cpp:420–438: a textless transition opens the Continue or End
 				// button (GUIWORLD.py:81–105), whose press sets DialogChoose for the loop.
 				const button = GetContinueWindow()?.getControl(0);
 				assert.ok(button, "no continue window");
@@ -627,7 +627,7 @@ export function checkOutcomes(harness, windows, manager, svc, pack, mage) {
 }
 
 /**
- * A purchase and a sale through the shopping window's own buttons (GUISTORE.py:1066–1133):
+ * A purchase and a sale through the shopping window's own buttons (GUISTORE.py:1067–1134):
  * Buy debits the quoted price and puts the item in the backpack; Sell credits SellSum and
  * hands the item back to the store; Done (GUISTORE:3 control 0) closes the pane.
  */
@@ -661,7 +661,7 @@ export async function checkStore(windows, manager, engine, pack, ref = "ROGER") 
 		[0, 1, 2, 3, 4, 5]
 			.map((i) => shop?.getControl(base + i))
 			.filter((c) => c && c.state !== 3 /* DISABLED */ && c.tooltip);
-	// The first affordable, droppable stock row the store sells (GUISTORE.py:1679 SHOP_BUY).
+	// The first affordable, droppable stock row the store sells (GUISTORE.py:1680 SHOP_BUY).
 	const stock = visible(5).find((c) => {
 		const entry = session.store.items[c.value - 1 + engine.guiScript.getVar("LeftTopIndex")];
 		return entry && session.purchasePrice(entry, hero) <= game.partyGold;

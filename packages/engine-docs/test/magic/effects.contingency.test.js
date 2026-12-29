@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/magic/effects.md §"Stored spells: CastSpellOnCondition (op 232) and
 // CreateContingency (op 234)" — the condition table and the two editors.
-//   fx_cast_spell_on_condition (FXOpcodes.cpp:6448–6704): Parameter1 picks the cast target
+//   fx_cast_spell_on_condition (FXOpcodes.cpp:6482–6738): Parameter1 picks the cast target
 //     (:6493–6513), Parameter2 is a COND_* 0…21 (includes/opcode_params.h:44–65), Parameter3 is
 //     the stored-contingency mode (:6468–6487, :6697–6700), IsVariable is the extra operand
 //     (:6603–6627), and the firing call is DirectlyCastSpell(actor, ref, fx->Power, true, false)
 //     (:6689). `per_round` is true for the 4xxx-style rows and false for the seven
 //     trigger-queue rows (:6527, :6534, :6541, :6544, :6547, :6553, :6556, :6559, :6636–6652).
-//   fx_create_contingency (FXOpcodes.cpp:6722–6745): cutscene veto (:6727), duplicate-source
+//   fx_create_contingency (FXOpcodes.cpp:6756–6779): cutscene veto (:6727), duplicate-source
 //     guard (:6729–6732), party-only dictionary + EF_SEQUENCER + LastSpellOnMe (:6735–6742).
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -179,7 +179,7 @@ test("the 22 conditions keep their numbers, and the seven trigger rows are the p
 				[HCStrings.ContingencyFail],
 			);
 		} else if (name === "COND_DIED_ME" || name === "COND_TURNEDBY") {
-			// FXOpcodes.cpp:6603/:6612 assign to `condition`, and :6653 overwrites it from `entry`
+			// FXOpcodes.cpp:6637/:6612 assign to `condition`, and :6653 overwrites it from `entry`
 			assert.equal(w.casts.length, 0, `${name} is a dead row: the per-frame arm overwrites it`);
 		} else {
 			assert.equal(w.casts.length, 1, `${name} fires off-round (per-frame row)`);

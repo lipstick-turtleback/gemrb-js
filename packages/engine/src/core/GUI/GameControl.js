@@ -20,7 +20,7 @@
 // View exactly as upstream does. Formation/reticle drawing is engine law (r1143).
 //
 // Deviations: EnumBitset<ScreenFlags> becomes a numeric bitmask; cursor sprites arrive as
-// the cursorAt service (core->Cursors, Interface.h:374).
+// the cursorAt service (core->Cursors, Interface.h:376).
 
 import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
 import {
@@ -49,7 +49,7 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { GUIColors } from "../DisplayMessage.js";
 import { SpecialSpell } from "../GameData.js";
 import { moveBetweenAreasCore } from "../GameScript/GSUtils.js";
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	cheatEnabled,
 	hasFeature as coreHasFeature,
@@ -82,6 +82,7 @@ import {
 	MOUSE_DRAG_RADIUS,
 	modState,
 	mouseDown,
+	mouseEventFromTouch,
 	numFingersDown,
 } from "./EventMgr.js";
 import { DF, ScreenFlags, SK, TargetMode } from "./GameControlDefs.js";
@@ -95,7 +96,7 @@ export { GEM_KEY, GEM_MB, GEM_MOD } from "./EventMgr.js";
 // GameControlDefs.h blocks live in their own module (r1708, one home per header).
 export { DF, ScreenFlags, SK, TargetMode };
 
-const EF_RESETTARGET = 2048; // Interface.h:165
+const EF_RESETTARGET = 2048; // Interface.h:167
 const DNJ_BIRD = 3; // Actor.h:75–78 — DNJ_BIRD = DNJ_FIT(1) | DNJ_UNHINDERED(2)
 const DEBUG_SHOW_CONTAINERS = 0x02; // Map.h:230
 const DEBUG_SHOW_DOORS = 0x04; // Map.h:231
@@ -115,7 +116,7 @@ const DEBUG_SHOW_FOG_INVISIBLE = 0x1000; // Map.h:244
 const DEBUG_SHOW_FOG_ALL = DEBUG_SHOW_FOG_UNEXPLORED | DEBUG_SHOW_FOG_INVISIBLE; // Map.h:245
 const DEBUG_SHOW_INFOPOINTS = 0x01; // Map.h:229
 
-/** ActorDump (GameControl.h:143–144). */
+/** ActorDump (GameControl.h:145–146). */
 export const ActorDump = Object.freeze({ Anims: 0, Stats: 1 });
 
 /** ScriptableType (Scriptable.h:106–111) — the `Type` values the cheat keys branch on. */
@@ -126,11 +127,11 @@ const ST_CONTAINER = 5;
 /** GameControl::TestSpell (GameControl.cpp:78) — the hardcoded ctrl-c spell. */
 const TEST_SPELL = "SPWI207";
 
-// EffectRefs of the ctrl-r / ctrl-y cheat effects (GameControl.cpp:883–885).
+// EffectRefs of the ctrl-r / ctrl-y cheat effects (GameControl.cpp:890–892).
 const healRef = { name: "CurrentHPModifier", opcode: -1 };
 const damageRef = { name: "Damage", opcode: -1 };
 
-// OnCheatKeyRelease's function-static debug-flag cyclers (GameControl.cpp:897–913):
+// OnCheatKeyRelease's function-static debug-flag cyclers (GameControl.cpp:904–920):
 // one shared index per overlay family for the process lifetime.
 const fogFlags = [0, DEBUG_SHOW_FOG_ALL, DEBUG_SHOW_FOG_INVISIBLE, DEBUG_SHOW_FOG_UNEXPLORED];
 const wallFlags = [
@@ -152,7 +153,7 @@ let fogFlagIdx = 0;
 let wallFlagIdx = 0;
 let mapFlagIdx = 0;
 
-/** PrintCollection (GameControl.cpp:876–880) — upstream `fmt::println`; the engine has
+/** PrintCollection (GameControl.cpp:883–887) — upstream `fmt::println`; the engine has
  * no stdout, so a debug dump goes to the log (the `dumpActorInfo` convention). Every
  * Variables map exposes `entries()`/iterable pairs; a plain object falls back to its
  * keys. Rule-12 log when the container cannot be enumerated at all. */
@@ -170,7 +171,7 @@ function printCollection(name, container) {
 	Log(LogLevel.MESSAGE, "GameControl", `${name} (${lines.length}):\n${lines.join("\n")}`);
 }
 
-// Scroll direction bits (GameControl.h:70–73).
+// Scroll direction bits (GameControl.h:71–74).
 export const SCROLL_LEFT = 1 << 0;
 export const SCROLL_RIGHT = 1 << 1;
 export const SCROLL_UP = 1 << 2;
@@ -248,7 +249,7 @@ function formationRow(services, formation) {
 }
 
 /**
- * PulsateBorder's body (GameControl.cpp:1308–1319) — a party member's portrait button
+ * PulsateBorder's body (GameControl.cpp:1315–1326) — a party member's portrait button
  * pulses while hovered, and its border comes back on only when the member is not
  * selected (`if (!selected) btn->EnableBorder(0, enable); btn->EnablePulsating(enable);`).
  * Pulled out of the method so the law is pin-able without a live GUI registry; the
@@ -285,7 +286,7 @@ const LOCATOR_TICKS = 45;
 /**
  * Port deviation (rule 25; ELSEWHERE-1): a click is meant for the members in the area that is shown.
  * Upstream also sends a selected member who is in another area to the same place on that map
- * (GameControl.cpp:2402–2447).
+ * (GameControl.cpp:2435–2480).
  */
 const isHere = (game, actor) => {
 	const area = game?.getCurrentArea?.();
@@ -293,15 +294,15 @@ const isHere = (game, actor) => {
 	return Boolean(actor) && (!area || !there || there === area);
 };
 
-/** GameControl (GameControl.h:44–100) — the world View and its control state. */
+/** GameControl (GameControl.h:44–101) — the world View and its control state. */
 export class GameControl extends View {
-	static DebugFlags = 0; // GameControl.h:88
-	static DebugPropVal = 0; // GameControl.h:89
+	static DebugFlags = 0; // GameControl.h:89
+	static DebugPropVal = 0; // GameControl.h:90
 
 	/**
-	 * CanLockFocus (GameControl.h:138) — **`return true` unconditionally.** The base view answers
+	 * CanLockFocus (GameControl.h:140) — **`return true` unconditionally.** The base view answers
 	 * `!(flags & (IgnoreEvents|Disabled))` (`View.js:196`), and entering a dialog or a cutscene sets
-	 * `IgnoreEvents` (`GameControl.cpp:2706,2786`), so the world view lost the focus in exactly the
+	 * `IgnoreEvents` (`GameControl.cpp:2739,2819`), so the world view lost the focus in exactly the
 	 * moments it must keep it: with `keyView` null and no `gameWin` event proxy
 	 * (`Interface.cpp:878–882`) `DispatchKey` reached neither `GameControl::OnKeyPress` nor the
 	 * hotkeys, so Space stopped pausing, `=`/digits stopped selecting and ESC fell through to
@@ -329,6 +330,7 @@ export class GameControl extends View {
 		this.isFormationRotation = false;
 		this.gameClickPoint = new Point(0, 0);
 		this.screenMousePos = new Point(0, 0);
+		this.touchDownPos = new Point(0, 0);
 		this.viewport = new Region();
 		this.updateVPTimer = true;
 		this.formationBaseAngle = 0.0;
@@ -357,7 +359,7 @@ export class GameControl extends View {
 		this.user = null;
 		this.zoomLevel = 16; // 100%
 		// DebugPropVal (GameControl.h) — the property the map debug overlay shows;
-		// ctrl+6 clears it when it leaves the map overlay family (GameControl.cpp:1142).
+		// ctrl+6 clears it when it leaves the map overlay family (GameControl.cpp:1149).
 		this.debugPropVal = 0;
 		this.overMe = null;
 		this.spellName = "";
@@ -365,12 +367,12 @@ export class GameControl extends View {
 		this.spellSlot = 0;
 		this.spellIndex = 0;
 		this.spellCount = 0;
-		// GameControl.cpp:105 — the ctor calls ResetTargetMode (:2661–2664)
+		// GameControl.cpp:105 — the ctor calls ResetTargetMode (:2694–2697)
 		this.resetTargetMode();
 	}
 
 	/**
-	 * core->config.EdgeScrollOffset — GameControl.cpp:1683 reads it straight off the config on
+	 * core->config.EdgeScrollOffset — GameControl.cpp:1711 reads it straight off the config on
 	 * every move (InterfaceConfig.h:79 defaults it to 5), so the port reads boot's live config
 	 * seam each time instead of copying it into the control (wave-15 W15-12: a host wanting a
 	 * different offset changes the config, never the control). A hand-built control falls back
@@ -384,7 +386,7 @@ export class GameControl extends View {
 	/**
 	 * View::SetFrameSize seam: the control's frame follows the presentation surface (in
 	 * the engine's logical pixels); the viewport takes the frame size, scaled by the zoom
-	 * (ScaleViewport, GameControl.cpp:2476–2489), keeping its centre.
+	 * (ScaleViewport, GameControl.cpp:2509–2522), keeping its centre.
 	 */
 	setFrameSize(w, h) {
 		this.frame.w = w;
@@ -405,7 +407,7 @@ export class GameControl extends View {
 		return game?.getFirstSelectedPC?.(false) ?? game?.selected?.[0] ?? null;
 	}
 
-	/** GetTalkInitiator (GameControl.cpp:2531–2550): only party members and familiars start talks.
+	/** GetTalkInitiator (GameControl.cpp:2564–2583): only party members and familiars start talks.
 	 * — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
 	getTalkInitiator() {
 		const game = this.services.game;
@@ -420,17 +422,17 @@ export class GameControl extends View {
 		return source;
 	}
 
-	/** GetTargetMode (GameControl.h:164). */
+	/** GetTargetMode (GameControl.h:166). */
 	getTargetMode() {
 		return this.targetMode;
 	}
 
 	/**
-	 * SetTargetMode (GameControl.cpp:2652–2660). The mode also installs the action
+	 * SetTargetMode (GameControl.cpp:2685–2693). The mode also installs the action
 	 * cursor on the portrait window (`GetWindow(0, "PORTWIN")` → `Window::SetCursor`),
 	 * which WindowManager::DrawCursor then reads through its normal priority chain
 	 * (WindowManager.cpp:509–517): upstream has no separate cursor channel. The window
-	 * resolves through the "PORTWIN" alias PortraitWindow.py registers (:262), so with
+	 * resolves through the "PORTWIN" alias PortraitWindow.py registers (:261), so with
 	 * no portrait window loaded — headless runs, or before the CHU HUD opens — there is
 	 * nothing to install and the standard arrow stays.
 	 */
@@ -439,27 +441,27 @@ export class GameControl extends View {
 		getWindow(0, "PORTWIN")?.setCursor(this.getTargetActionCursor(mode));
 	}
 
-	/** SetScreenFlags (GameControl.h:165). */
+	/** SetScreenFlags (GameControl.h:167). */
 	getScreenFlags() {
 		return this.screenFlags;
 	}
 
-	/** SetScreenFlags (GameControl.cpp:2775–2781). */
+	/** SetScreenFlags (GameControl.cpp:2808–2814). */
 	setScreenFlags(value, mode) {
 		const updated = setBits(this.screenFlags, 1 << value, mode);
 		if (updated === null) return false;
 		this.screenFlags = updated;
-		// GameControl.cpp:2775–2781 — SetBits returns true for any valid mode,
+		// GameControl.cpp:2808–2814 — SetBits returns true for any valid mode,
 		// even when the bit was already in the requested state.
 		return true;
 	}
 
-	/** GetDialogueFlags (GameControl.h:168). */
+	/** GetDialogueFlags (GameControl.h:170). */
 	getDialogueFlags() {
 		return this.DialogueFlags;
 	}
 
-	/** SetDialogueFlags (GameControl.cpp:2783–2787). */
+	/** SetDialogueFlags (GameControl.cpp:2816–2820). */
 	setDialogueFlags(value, mode) {
 		const updated = setBits(this.DialogueFlags, value, mode);
 		if (updated !== null) this.DialogueFlags = updated;
@@ -468,15 +470,15 @@ export class GameControl extends View {
 		this.setFlags(ViewFlags.IgnoreEvents, ignore ? BitOp.OR : BitOp.NAND);
 	}
 
-	/** InDialog (GameControl.h:169). */
+	/** InDialog (GameControl.h:171). */
 	inDialog() {
 		return !!(this.DialogueFlags & DF.IN_DIALOG);
 	}
 
-	/** SetDisplayText (GameControl.cpp:2882–2886,2882–2885) — the second span is the
+	/** SetDisplayText (GameControl.cpp:2915–2919,2915–2918) — the second span is the
 	 * HCStrings overload, which delegates. */
 	setDisplayText(text, time) {
-		// GameControl.cpp:2882–2885 — the HCStrings overload resolves through
+		// GameControl.cpp:2915–2918 — the HCStrings overload resolves through
 		// core->GetString(text, STRING_FLAGS::NONE); `getHCString` is that seam
 		// (audit-pause-2026-12-12 PAU-6).
 		let shown = text;
@@ -512,7 +514,7 @@ export class GameControl extends View {
 	}
 
 	/**
-	 * ConvertPointFromScreen (GameControl.cpp:2916–2927): screen pixels to game pixels at
+	 * ConvertPointFromScreen (GameControl.cpp:2949–2960): screen pixels to game pixels at
 	 * the zoom. At 100%, View's conversion includes the owning window's origin.
 	 */
 	convertPointFromScreen(p) {
@@ -521,27 +523,27 @@ export class GameControl extends View {
 		return new Point(Math.trunc((p.x * scale) / 100), Math.trunc((p.y * scale) / 100));
 	}
 
-	/** GameMousePos (GameControl.cpp:1662–1665). */
+	/** GameMousePos (GameControl.cpp:1690–1693). */
 	gameMousePos() {
 		const conv = this.convertPointFromScreen(this.screenMousePos);
 		return new Point(this.viewport.origin.x + conv.x, this.viewport.origin.y + conv.y);
 	}
 
-	/** Viewport (GameControl.cpp:1797–1800). */
+	/** Viewport (GameControl.cpp:1830–1833). */
 	getViewport() {
 		return this.viewport;
 	}
 
-	/** ToggleAlwaysRun (GameControl.cpp:2887–2891). */
+	/** ToggleAlwaysRun (GameControl.cpp:2920–2924). */
 	toggleAlwaysRun() {
 		this.AlwaysRun = !this.AlwaysRun;
-		// `core->GetDictionary().Set("Always Run", AlwaysRun)` (GameControl.cpp:2890) — the same
+		// `core->GetDictionary().Set("Always Run", AlwaysRun)` (GameControl.cpp:2923) — the same
 		// Interface dictionary the ctor reads; the unsupplied `setDictionary` seam meant the
 		// write went nowhere (wave 19 W19-S5-04).
 		getDictionary().set("Always Run", this.AlwaysRun);
 	}
 
-	/** SetCutSceneMode (GameControl.cpp:2695–2708): the cursor feedback is taken
+	/** SetCutSceneMode (GameControl.cpp:2728–2741): the cursor feedback is taken
 	 * down to MOUSE_NONE while cutting, restored from core->config.MouseFeedback. */
 	setCutSceneMode(active) {
 		const wm = this.services.windowManager ?? getWindowManager();
@@ -556,18 +558,18 @@ export class GameControl extends View {
 		this.setFlags(ViewFlags.IgnoreEvents, active || this.inDialog() ? BitOp.OR : BitOp.NAND);
 	}
 
-	/** CurrentArea (GameControl.cpp:2789) — the game's current area, injected. */
+	/** CurrentArea (GameControl.cpp:2822) — the game's current area, injected. */
 	getCurrentArea() {
 		return this.services.getCurrentArea?.() ?? null;
 	}
 
-	/** GetLastActor (GameControl.cpp:2798–2806). */
+	/** GetLastActor (GameControl.cpp:2831–2839). */
 	getLastActor() {
 		const area = this.getCurrentArea();
 		return area ? (area.getActorByGlobalID(this.lastActorID) ?? null) : null;
 	}
 
-	/** GetOverheadOffset (GameControl.cpp:2893–2900). */
+	/** GetOverheadOffset (GameControl.cpp:2926–2933). */
 	getOverheadOffset() {
 		const actor = this.getLastActor();
 		return actor ? actor.overHead.getHeightOffset() : 0;
@@ -577,12 +579,12 @@ export class GameControl extends View {
 	// A host-era `services.isDisabled` OR-arm lived here; nothing ever supplied it, so the
 	// read was a constant false and the stand-in is gone (rule 13, wave 19 W19-S5-05).
 
-	/** IsAnimated (GameControl.h:152) — always redraw unless disabled. */
+	/** IsAnimated (GameControl.h:154) — always redraw unless disabled. */
 	isAnimated() {
 		return !this.isDisabled();
 	}
 
-	/** SetLastActor (GameControl.cpp:2808–2826). */
+	/** SetLastActor (GameControl.cpp:2841–2859). */
 	setLastActor(lastActor) {
 		if (this.lastActorID) {
 			const area = this.getCurrentArea();
@@ -597,7 +599,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** IsOverLastActor (GameControl.cpp:2828–2832). */
+	/** IsOverLastActor (GameControl.cpp:2861–2865). */
 	isOverLastActor(pos) {
 		const lastActor = this.lastActorID !== 0 ? this.getLastActor() : null;
 		return (
@@ -606,18 +608,18 @@ export class GameControl extends View {
 		);
 	}
 
-	/** GetHoverObject (GameControl.cpp:2834–2838). */
+	/** GetHoverObject (GameControl.cpp:2867–2871). */
 	getHoverObject() {
 		const lastActor = this.lastActorID !== 0 ? this.getLastActor() : null;
 		return lastActor !== null ? lastActor : this.overMe;
 	}
 
-	/** GetScalePercent (GameControl.cpp:2911–2914). */
+	/** GetScalePercent (GameControl.cpp:2944–2947). */
 	getScalePercent() {
 		return 20 + this.zoomLevel * 5;
 	}
 
-	/** SetScalePercent (GameControl.cpp:2902–2908). */
+	/** SetScalePercent (GameControl.cpp:2935–2941). */
 	setScalePercent(level, force) {
 		const oldScale = this.getScalePercent();
 		const value = Math.min(Math.max(level, 25), 160);
@@ -625,7 +627,7 @@ export class GameControl extends View {
 		this.scaleViewport(force ? oldScale : 100);
 	}
 
-	/** ApplyKeyScrolling (GameControl.cpp:2506–2523) — verified, unit-tested (r1613-gamecontrol-keyscroll.test.js): the held arrow keys set the scroll vector. */
+	/** ApplyKeyScrolling (GameControl.cpp:2539–2556) — verified, unit-tested (r1613-gamecontrol-keyscroll.test.js): the held arrow keys set the scroll vector. */
 	applyKeyScrolling() {
 		this.vpVector = new Point(0, 0);
 		const keyScrollSpd = this.services.getDictionary?.("Keyboard Scroll Speed", 64) ?? 64;
@@ -675,14 +677,14 @@ export class GameControl extends View {
 		return actor.getEncumbranceFactor?.(true) === 1;
 	}
 
-	/** ChangeMap (GameControl.cpp:2726–2764) — verified, unit-tested (boot-scripts.test.js). */
+	/** ChangeMap (GameControl.cpp:2759–2797) — verified, unit-tested (boot-scripts.test.js). */
 	changeMap(pc, forced) {
 		const game = this.services.game;
 		if (forced || (pc && !resRefEquals(pc.AreaName, game?.currentArea))) {
 			// disable so drawing/events don't happen while there is no area
 			this.setDisabled?.(true);
 			this.clearMouseState();
-			// GameControl.cpp:2736 — `dialoghandler->EndDialog()`, the handler the control owns.
+			// GameControl.cpp:2769 — `dialoghandler->EndDialog()`, the handler the control owns.
 			// The unsupplied `endDialog` seam left an area change inside a live dialog
 			// (wave 19 W19-S5-03).
 			this.services.dialogHandler?.endDialog?.();
@@ -695,7 +697,7 @@ export class GameControl extends View {
 				game?.getMap(game.currentArea, true);
 				game.lastMasterArea = oldMaster;
 			}
-			// GameControl.cpp:2747 — `if (!core->InCutSceneMode())`: Interface.cpp:2452 evaluated
+			// GameControl.cpp:2780 — `if (!core->InCutSceneMode())`: Interface.cpp:2457 evaluated
 			// over *this* control. Reading an unsupplied seam made `!undefined` true, so every map
 			// change recentred the viewport over a scripted pan (wave 19 W19-S5-03).
 			if (!inCutSceneMode(() => this)) {
@@ -703,7 +705,7 @@ export class GameControl extends View {
 				this.screenFlags |= 1 << ScreenFlags.CenterOnActor;
 			}
 			this.setDisabled?.(false);
-			// GameControl.cpp:2755–2757 — `if (window) window->Focus();`: the view's own
+			// GameControl.cpp:2788–2790 — `if (window) window->Focus();`: the view's own
 			// owning window (View.h:81, kept by AddedToWindow), not a host seam, and the
 			// HasFocus-guarded Focus() rather than a bare FocusWindow().
 			this.window?.focus?.();
@@ -715,7 +717,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** CommandSelectedMovement (GameControl.cpp:2402–2452) — sorted party movement.
+	/** CommandSelectedMovement (GameControl.cpp:2435–2485) — sorted party movement.
 	 * — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
 	commandSelectedMovement(p, formation, append, tryToRun) {
 		const game = this.services.game;
@@ -750,8 +752,8 @@ export class GameControl extends View {
 		}
 		// p is a searchmap travel region or a plain travel region in pst (matching several criteria)
 		if (party[0].getCurrentArea()?.getCursor?.(p) === 34 /* IE_CURSOR_TRAVEL */ || doWorldMap) {
-			// GameControl.cpp:2450 — the string overload, which compiles the text first
-			// (Scriptable.cpp:371–375); a record limb here queued the raw string
+			// GameControl.cpp:2483 — the string overload, which compiles the text first
+			// (Scriptable.cpp:374–378); a record limb here queued the raw string
 			party[0].addActionString?.("NIDSpecial2()");
 		}
 	}
@@ -780,7 +782,7 @@ export class GameControl extends View {
 		actor.Destination = p; // just to force target reticle drawing if paused
 	}
 
-	/** CurrentArea (GameControl.cpp:2789–2795) — verified, unit-tested (gamecontrol-region.test.js). */
+	/** CurrentArea (GameControl.cpp:2822–2828) — verified, unit-tested (gamecontrol-region.test.js). */
 	currentArea() {
 		return this.services.game?.getCurrentArea?.() ?? null;
 	}
@@ -811,14 +813,14 @@ export class GameControl extends View {
 		this.overMe = null;
 	}
 
-	/** Cursor (GameControl.cpp:1284–1295): explicit override, then the hover frame pair.
-	 * The pressed frame (+1) comes from the LIVE EventMgr::MouseDown() — :1288–1290 —
+	/** Cursor (GameControl.cpp:1291–1302): explicit override, then the hover frame pair.
+	 * The pressed frame (+1) comes from the LIVE EventMgr::MouseDown() — :1295–1297 —
 	 * not from a caller-supplied flag. */
 	cursor() {
 		const override = super.cursor();
 		if (override) return override;
 		let index = this.cursorIndex;
-		// GameControl.cpp:1288 — `int idx = lastCursor & ~IE_CURSOR_GRAY;`, then `++idx` on a
+		// GameControl.cpp:1295 — `int idx = lastCursor & ~IE_CURSOR_GRAY;`, then `++idx` on a
 		// mouse-down. The port masked with IE_CURSOR_MASK (127) instead: identical for every
 		// real cursor index, but not the upstream expression (a 7-bit mask also clips bit 7+
 		// values a host may hand back as `cursorIndex`).
@@ -889,11 +891,11 @@ export class GameControl extends View {
 		return false;
 	}
 
-	/** DisplayString (GameControl.cpp:2711–2724) — verified, unit-tested (gamecontrol-draw.test.js). */
+	/** DisplayString (GameControl.cpp:2744–2757) — verified, unit-tested (gamecontrol-draw.test.js). */
 	displayString(target) {
 		if (!target || target.overHead?.empty?.() || target.overHead?.isDisplaying?.()) return;
 		// add as a "subtitle" to the main message window
-		// GameControl.cpp:2717–2721 — `core->GetDictionary().Get("Duplicate Floating Text", 0)`
+		// GameControl.cpp:2750–2754 — `core->GetDictionary().Get("Duplicate Floating Text", 0)`
 		// then `displaymsg->DisplayString(...)`; both reads went to unsupplied seams, so the
 		// duplicate never reached the message window (wave 19 W19-S5-05).
 		const lookup = getDictionary().get("Duplicate Floating Text", 0);
@@ -1029,14 +1031,14 @@ export class GameControl extends View {
 	 * Port addition (BG2:EE "Reveal Details", tooltip strref 74260): the right-pane
 	 * magnifier keeps the container/door highlight on. GemRB has no such toggle — it
 	 * sets that flag pair while ALT is held (GameControl.cpp:587–590) and from a
-	 * two-finger touch (:1569–1572), which touch-up clears unless ALT is down
-	 * (:1591–1595). The button adds those bits to the draw flags independently of
-	 * those inputs. The drawing law is `Map::DrawHighlightables` (Map.cpp:728–771).
+	 * two-finger touch (:1576–1579), which touch-up clears unless ALT is down
+	 * (:1601–1605). The button adds those bits to the draw flags independently of
+	 * those inputs. The drawing law is `Map::DrawHighlightables` (Map.cpp:710–753).
 	 * @returns {boolean} the new state
 	 */
 	toggleRevealDetails() {
 		this.revealDetails = !this.revealDetails;
-		// the same MESSAGE line the cheat key prints (:1117–1118)
+		// the same MESSAGE line the cheat key prints (:1099–1100)
 		Log(LogLevel.MESSAGE, "GameControl", `Reveal details ${this.revealDetails ? "ON" : "OFF"}`);
 		return this.revealDetails;
 	}
@@ -1240,7 +1242,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** FlagsChanged (GameControl.cpp:2766–2773) — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
+	/** FlagsChanged (GameControl.cpp:2799–2806) — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
 	flagsChanged(_oldflags) {
 		if (this.flags & ViewFlags.IgnoreEvents) {
 			this.clearMouseState();
@@ -1252,9 +1254,9 @@ export class GameControl extends View {
 
 	/** GetFormationOffset (GameControl.cpp:131–135) — verified, unit-tested (gamecontrol-formation.test.js).
 	 * `Point` is returned **by value** upstream, and `Actor::FollowOffset` is a value member
-	 * (`Actor.h:502`), so the caller gets its own point: handing out the cached row's object
+	 * (`Actor.h:501`), so the caller gets its own point: handing out the cached row's object
 	 * let `FollowObjectFormation` store a table slot in `FollowOffset`, and the next
-	 * `FollowOffset.invalidate()`/`.x=/.y=` (`Actions.cpp:7157,7179,7219–7220`) rewrote the
+	 * `FollowOffset.invalidate()`/`.x=/.y=` (`Actions.cpp:7185,7207,7247–7248`) rewrote the
 	 * engine-wide `formatio` row for every later group move (found-issues PF-1, r2091). */
 	getFormationOffset(formation, pos) {
 		const table = formationRow(this.services, formation);
@@ -1268,7 +1270,7 @@ export class GameControl extends View {
 	 * The angle is a C `float_t` and reaches `RotatePoint` (cos/sin) as a float sum twice
 	 * (GameControl.cpp:153,213), so every sum here goes through float32; keeping it in double
 	 * rounded the angle differently and moved slots by up to 1 px (found-issues PF-3, r2091).
-	 * `exclude` defaults to an empty list, as GameControl.h:111 does. */
+	 * `exclude` defaults to an empty list, as GameControl.h:112 does. */
 	getFormationPoint(origin, pos, angle, exclude = []) {
 		const game = this.services.game;
 		const area = game?.getCurrentArea?.();
@@ -1339,7 +1341,7 @@ export class GameControl extends View {
 		return formation;
 	}
 
-	/** GetTargetActionCursor (GameControl.cpp:1256–1282) — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
+	/** GetTargetActionCursor (GameControl.cpp:1263–1289) — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
 	getTargetActionCursor(mode) {
 		let curIdx = -1;
 		switch (mode) {
@@ -1365,7 +1367,7 @@ export class GameControl extends View {
 		return null;
 	}
 
-	/** HandleActiveRegion (GameControl.cpp:2068–2135) — verified, unit-tested (gamecontrol-region.test.js). */
+	/** HandleActiveRegion (GameControl.cpp:2101–2168) — verified, unit-tested (gamecontrol-region.test.js). */
 	handleActiveRegion(trap, actor, p) {
 		if (actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return false;
 		if (this.targetMode === TargetMode.Cast && this.spellCount) {
@@ -1382,13 +1384,13 @@ export class GameControl extends View {
 			case 3 /* ST_TRAVEL */:
 				trap.addTrigger?.(new TriggerEntry(TRIGGER.clicked, actor.getGlobalID()));
 				actor.objects.LastMarked = trap.getGlobalID();
-				// clear the go closer flag (GameControl.cpp:2094 — Map's field is lastGoCloser)
+				// clear the go closer flag (GameControl.cpp:2127 — Map's field is lastGoCloser)
 				trap.getCurrentArea().lastGoCloser = 0;
 				return false;
 			case 2 /* ST_TRIGGER */:
 				// pst, eg. ar1500
 				if (trap.getDialog?.() && !trap.getDialog().isEmpty?.()) {
-					trap.addActionString?.("Dialogue([PC])"); // GameControl.cpp:2093 (string overload)
+					trap.addActionString?.("Dialogue([PC])"); // GameControl.cpp:2126 (string overload)
 					return true;
 				}
 				// always display overhead text; totsc's ar0511 library relies on it
@@ -1425,7 +1427,7 @@ export class GameControl extends View {
 		return false;
 	}
 
-	/** HandleContainer (GameControl.cpp:1993–2033) — verified, unit-tested (gamecontrol-handle.test.js). */
+	/** HandleContainer (GameControl.cpp:2026–2066) — verified, unit-tested (gamecontrol-handle.test.js). */
 	handleContainer(container, actor) {
 		if (
 			actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */ ||
@@ -1455,7 +1457,7 @@ export class GameControl extends View {
 		}
 		// familiars can not pick up items
 		if (actor.getBase(IE.IE_EA) === IE.EA_FAMILIAR) {
-			// GameControl.cpp:2026 — displaymsg->DisplayConstantString(FamiliarNoHands, WHITE, actor)
+			// GameControl.cpp:2059 — displaymsg->DisplayConstantString(FamiliarNoHands, WHITE, actor)
 			this.services.displaymsg?.displayConstantString(
 				HCStrings.FamiliarNoHands,
 				GUIColors.WHITE,
@@ -1468,7 +1470,7 @@ export class GameControl extends View {
 		actor.commandActor?.(this.services.generateAction?.("UseContainer()"));
 	}
 
-	/** HandleDoor (GameControl.cpp:2036–2065) — verified, unit-tested (r1609-gamecontrol-door-defend.test.js), unit-tested
+	/** HandleDoor (GameControl.cpp:2069–2098) — verified, unit-tested (r1609-gamecontrol-door-defend.test.js), unit-tested
 	 * (r1609-gamecontrol-door-defend.test.js). */
 	handleDoor(door, actor) {
 		if (actor.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return;
@@ -1494,7 +1496,7 @@ export class GameControl extends View {
 		actor.commandActor?.(toggle);
 	}
 
-	/** InitFormation (GameControl.cpp:2139–2152) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
+	/** InitFormation (GameControl.cpp:2172–2185) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
 	initFormation(clickPoint, rotating) {
 		// single actors don't get rotated, but ensure isFormationRotation is set (OnMouseUp tests it)
 		if (this.isFormationRotation || !this.services.game?.selected?.length) return;
@@ -1504,7 +1506,7 @@ export class GameControl extends View {
 		this.cursorIndex = IE_CURSOR.IE_CURSOR_USE;
 	}
 
-	/** IsDisabledCursor (GameControl.cpp:1492–1499) — verified, unit-tested (gamecontrol-cursor.test.js). */
+	/** IsDisabledCursor (GameControl.cpp:1499–1506) — verified, unit-tested (gamecontrol-cursor.test.js). */
 	isDisabledCursor() {
 		let isDisabled = super.isDisabledCursor(); // View::IsDisabledCursor
 		if (this.lastCursor !== IE_CURSOR.IE_CURSOR_INVALID) {
@@ -1513,7 +1515,7 @@ export class GameControl extends View {
 		return isDisabled;
 	}
 
-	/** MakeSelection (GameControl.cpp:2681–2693) — verified, unit-tested (gamecontrol-selection.test.js). */
+	/** MakeSelection (GameControl.cpp:2714–2726) — verified, unit-tested (gamecontrol-selection.test.js). */
 	makeSelection(extend) {
 		const game = this.services.game;
 		if (!extend && this.highlighted.length) {
@@ -1525,12 +1527,12 @@ export class GameControl extends View {
 		}
 	}
 
-	/** MoveViewportTo (GameControl.cpp:1727–1795) — verified, unit-tested (gamecontrol-input.test.js); C trunc-toward-zero division fixed at :1107/:1118. */
+	/** MoveViewportTo (GameControl.cpp:1760–1828) — verified, unit-tested (gamecontrol-input.test.js); C trunc-toward-zero division fixed at :1107/:1118. */
 	moveViewportTo(p, center, speed) {
 		const area = this.currentArea();
 		let canMove = area != null;
 		let mwinh = 0;
-		// Point is a pair of ints in C++ (GameControl.cpp:1727). A view at half a pixel has no row in the
+		// Point is a pair of ints in C++ (GameControl.cpp:1760). A view at half a pixel has no row in the
 		// outline of a trigger, door or container under the pointer (HALFPIXEL-1).
 		const pp = new Point(p.x | 0, p.y | 0);
 		const differs = pp.x !== this.viewport.origin.x || pp.y !== this.viewport.origin.y;
@@ -1552,7 +1554,7 @@ export class GameControl extends View {
 			}
 			// TODO: make the overflow more dynamic
 			if (this.viewport.w >= mapsize.w + 64) {
-				// C int division truncates toward zero; the numerator is <= -64 here (GameControl.cpp:1762)
+				// C int division truncates toward zero; the numerator is <= -64 here (GameControl.cpp:1795)
 				pp.x = Math.trunc((mapsize.w - this.viewport.w) / 2);
 				canMove = false;
 			} else if (pp.x + this.viewport.w >= mapsize.w + 64) {
@@ -1564,7 +1566,7 @@ export class GameControl extends View {
 			}
 			const padding = 50;
 			if (this.viewport.h >= mapsize.h + mwinh + padding) {
-				// C int division truncates toward zero; the numerator is negative here (GameControl.cpp:1774)
+				// C int division truncates toward zero; the numerator is negative here (GameControl.cpp:1807)
 				pp.y = Math.trunc((mapsize.h - this.viewport.h) / 2) + padding;
 				canMove = false;
 			} else if (pp.y + this.viewport.h >= mapsize.h + mwinh + padding) {
@@ -1583,9 +1585,9 @@ export class GameControl extends View {
 		return canMove;
 	}
 
-	/** MoveViewportUnlockedTo (GameControl.cpp:1716–1725) — verified, unit-tested (r1332-verify.test.js); int Point half (Math.trunc) fixed. */
+	/** MoveViewportUnlockedTo (GameControl.cpp:1749–1758) — verified, unit-tested (r1332-verify.test.js); int Point half (Math.trunc) fixed. */
 	moveViewportUnlockedTo(p, center) {
-		// Point is int in C++: viewport.w / 2 is integer division (GameControl.cpp:1718)
+		// Point is int in C++: viewport.w / 2 is integer division (GameControl.cpp:1751)
 		const half = new Point(Math.trunc(this.viewport.w / 2), Math.trunc(this.viewport.h / 2));
 		const pp = new Point(p.x, p.y);
 		if (center) {
@@ -1597,8 +1599,8 @@ export class GameControl extends View {
 	}
 
 	/**
-	 * OnCheatKeyRelease (GameControl.cpp:886–1151) — the ctrl debug keys. Gated by
-	 * `core->CheatEnabled()` (`config.CheatFlag`, Interface.h:710–713, set from
+	 * OnCheatKeyRelease (GameControl.cpp:893–1158) — the ctrl debug keys. Gated by
+	 * `core->CheatEnabled()` (`config.CheatFlag`, Interface.h:717–720, set from
 	 * `EnableCheatKeys`, InterfaceConfig.cpp:169), it treats the last-touched actor
 	 * (`lastActorID`), the hovered object and the mouse position as the debug
 	 * handles and **always** consumes the event (`return true`, :1148–1150) so a
@@ -1684,47 +1686,47 @@ export class GameControl extends View {
 				if (lastActor?.InParty) {
 					// :989–994
 					lastActor.stop?.();
-					lastActor.addActionString?.("LeaveParty()"); // GameControl.cpp:990 (string overload)
+					lastActor.addActionString?.("LeaveParty()"); // GameControl.cpp:997 (string overload)
 				}
 				break;
 			case "l": // play an animation (vvc/bam) over an actor
-				lastActor?.addAnimation?.("S056ICBL", 0, 0, 0); // :996–1000
+				lastActor?.addAnimation?.("S056ICBL", 0, 0, 0); // :1003–1007
 				break;
 			case "M": // dump the actor's animations to the log
-				this.dumpActorInfo(ActorDump.Anims, area); // :1002–1004 (+FlushLogs)
+				this.dumpActorInfo(ActorDump.Anims, area); // :1009–1011 (+FlushLogs)
 				break;
 			case "m": // prints a debug dump (ctrl-m in the original game too)
 				if (this.overMe && this.overMe.Type !== ST_ACTOR) {
-					Log(LogLevel.MESSAGE, "GameControl", `${this.overMe.dump?.() ?? ""}`); // :1007
+					Log(LogLevel.MESSAGE, "GameControl", `${this.overMe.dump?.() ?? ""}`); // :1014
 				} else if (lastActor) {
-					this.dumpActorInfo(ActorDump.Stats, area); // :1009
+					this.dumpActorInfo(ActorDump.Stats, area); // :1016
 				} else {
-					area.dump?.(false); // :1011
+					area.dump?.(false); // :1018
 				}
 				break;
 			case "n": // prints a list of all the live actors in the area
-				area.dump?.(true); // :1015
+				area.dump?.(true); // :1022
 				break;
 			case "o": // dump Scriptable's local vars (for Game see below)
 				if (lastActor)
-					printCollection("locals", lastActor.locals); // :1019
+					printCollection("locals", lastActor.locals); // :1026
 				else if (this.overMe)
-					printCollection("locals", this.overMe.locals); // :1021
-				else printCollection("locals", area.locals); // :1023
+					printCollection("locals", this.overMe.locals); // :1028
+				else printCollection("locals", area.locals); // :1030
 				break;
-			case "p": // center on actor — screenFlags.Flip twice (:1026–1027)
+			case "p": // center on actor — screenFlags.Flip twice (:1033–1034)
 				this.setScreenFlags(ScreenFlags.CenterOnActor, BitOp.XOR);
 				this.setScreenFlags(ScreenFlags.AlwaysCenter, BitOp.XOR);
 				break;
 			case "q": // joins actor to the party
 				if (lastActor && !lastActor.InParty) {
-					// :1029–1034
+					// :1036–1041
 					lastActor.stop?.();
-					lastActor.addActionString?.("JoinParty()"); // GameControl.cpp:1033 (string overload)
+					lastActor.addActionString?.("JoinParty()"); // GameControl.cpp:1040 (string overload)
 				}
 				break;
 			case "r": // resurrects actor
-				if (!lastActor) lastActor = area.getActor?.(gameMousePos, GA.DEFAULT) ?? null; // :1037–1039
+				if (!lastActor) lastActor = area.getActor?.(gameMousePos, GA.DEFAULT) ?? null; // :1044–1046
 				if (lastActor) {
 					const fx = lastActor.fxqueue?.createEffect?.(
 						healRef,
@@ -1732,41 +1734,41 @@ export class GameControl extends View {
 						0x30001,
 						FX_DURATION.INSTANT_PERMANENT,
 					);
-					if (fx) lastActor.fxqueue.addEffect(fx); // :1041–1044
+					if (fx) lastActor.fxqueue.addEffect(fx); // :1048–1051
 				}
 				break;
 			case "s": // switches through the stance animations
-				lastActor?.getNextStance?.(); // :1047–1050
+				lastActor?.getNextStance?.(); // :1054–1057
 				break;
 			case "t": // advances time by 1 hour
-				game.advanceTime(this.services.time?.hour_size ?? 300); // :1052–1054
+				game.advanceTime(this.services.time?.hour_size ?? 300); // :1059–1061
 				break;
 			case "u": // dump GameScript GLOBAL vars
-				printCollection("locals", game.locals); // :1056–1058
+				printCollection("locals", game.locals); // :1063–1065
 				break;
 			case "U": // dump death vars
-				printCollection("kaputz", game.kaputz); // :1059–1061
+				printCollection("kaputz", game.kaputz); // :1066–1068
 				break;
 			case "V": // dump GemRB vars like the game ini settings
-				printCollection("variables", getDictionary()); // :1062–1064
+				printCollection("variables", getDictionary()); // :1069–1071
 				break;
 			case "v": // marks some of the map visited (random vision distance)
-				area.exploreMapChunk(new SearchmapPoint(gameMousePos), RAND(0, 29), true); // :1065–1067
+				area.exploreMapChunk(new SearchmapPoint(gameMousePos), RAND(0, 29), true); // :1072–1074
 				break;
 			case "w": // consolidates found ground piles under the pointed pc
-				area.moveVisibleGroundPiles?.(gameMousePos); // :1068–1070
+				area.moveVisibleGroundPiles?.(gameMousePos); // :1075–1077
 				break;
 			case "x": // shows coordinates on the map
 				Log(
 					LogLevel.MESSAGE,
 					"GameControl",
 					`${area.getScriptName?.() ?? ""}: ${gameMousePos.x}.${gameMousePos.y}`,
-				); // :1071–1073
+				); // :1078–1080
 				break;
-			// biome-ignore lint/suspicious/noFallthroughSwitchClause: ctrl-Y falls through to ctrl-y on purpose (GameControl.cpp:1087)
+			// biome-ignore lint/suspicious/noFallthroughSwitchClause: ctrl-Y falls through to ctrl-y on purpose (GameControl.cpp:1094)
 			case "Y": {
 				// damages all enemies by 300 (resistances apply)
-				let i = area.getActorCount(false); // :1077–1086
+				let i = area.getActorCount(false); // :1084–1093
 				while (i--) {
 					const victim = area.getActor(i, false);
 					if (victim?.getStat?.(IE.IE_EA) === IE.EA_ENEMY) {
@@ -1780,11 +1782,11 @@ export class GameControl extends View {
 					}
 				}
 			}
-			// fallthrough — ctrl-Y also kills the pointed actor (:1087)
+			// fallthrough — ctrl-Y also kills the pointed actor (:1094)
 			case "y": {
 				if (lastActor) {
 					// using an action so the actor is killed correctly (synchronisation)
-					lastActor.stop?.(); // :1087–1089
+					lastActor.stop?.(); // :1094–1096
 					const newfx = (type) =>
 						lastActor.fxqueue?.createEffect?.(
 							damageRef,
@@ -1792,32 +1794,32 @@ export class GameControl extends View {
 							type << 16,
 							FX_DURATION.INSTANT_PERMANENT,
 						);
-					const fx = newfx(DAMAGE.DAMAGE_MAGIC); // :1093–1094
+					const fx = newfx(DAMAGE.DAMAGE_MAGIC); // :1100–1101
 					if (fx) lastActor.fxqueue.addEffect(fx);
 					if (!(lastActor.getInternalFlag?.() & IF.REALLYDIED)) {
-						// :1095–1101 — finish off anything that resisted magic
+						// :1102–1108 — finish off anything that resisted magic
 						for (const type of [DAMAGE.DAMAGE_ACID, DAMAGE.DAMAGE_CRUSHING]) {
 							const extra = newfx(type);
 							if (extra) lastActor.fxqueue.addEffect(extra);
 						}
 					}
 				} else if (!this.overMe) {
-					break; // :1102–1103
+					break; // :1109–1110
 				} else if (this.overMe.Type === ST_CONTAINER) {
-					this.overMe.setContainerLocked?.(false); // :1104–1106
+					this.overMe.setContainerLocked?.(false); // :1111–1113
 				} else if (this.overMe.Type === ST_DOOR) {
-					this.overMe.setDoorLocked?.(0, 0); // :1107–1109
+					this.overMe.setDoorLocked?.(0, 0); // :1114–1116
 				}
 				break;
 			}
 			case "z": // shift through the avatar animations backward
-				lastActor?.getPrevAnimation?.(); // :1111–1114
+				lastActor?.getPrevAnimation?.(); // :1118–1121
 				break;
 			case "1": // change paperdoll armour level
-				lastActor?.newStat?.(IE.IE_ARMOR_TYPE, 1, MOD_TYPE.ADDITIVE); // :1116–1119
+				lastActor?.newStat?.(IE.IE_ARMOR_TYPE, 1, MOD_TYPE.ADDITIVE); // :1123–1126
 				break;
 			case "4": // show all traps and infopoints
-				// :1121–1124
+				// :1128–1131
 				GameControl.DebugFlags ^= DEBUG_SHOW_INFOPOINTS;
 				Log(
 					LogLevel.MESSAGE,
@@ -1825,13 +1827,13 @@ export class GameControl extends View {
 					`Show traps and infopoints ${GameControl.DebugFlags & DEBUG_SHOW_INFOPOINTS ? "ON" : "OFF"}`,
 				);
 				break;
-			case "5": // :1126–1130 — cycle the wall/debug-door overlays
+			case "5": // :1133–1137 — cycle the wall/debug-door overlays
 				GameControl.DebugFlags &= ~DEBUG_SHOW_WALLS_ALL;
 				GameControl.DebugFlags |= wallFlags[wallFlagIdx];
 				wallFlagIdx = (wallFlagIdx + 1) % wallFlags.length;
 				break;
 			case "6": // toggle between lightmap/heightmap/material/search
-				// :1132–1144
+				// :1139–1151
 				GameControl.DebugFlags &= ~DEBUG_SHOW_MAPS_ALL;
 				GameControl.DebugFlags |= mapFlags[mapFlagIdx];
 				mapFlagIdx = (mapFlagIdx + 1) % mapFlags.length;
@@ -1840,11 +1842,11 @@ export class GameControl extends View {
 					GameControl.DebugFlags |= DEBUG_SHOW_FOG_ALL;
 				} else {
 					GameControl.DebugFlags &= ~DEBUG_SHOW_FOG_ALL;
-					this.debugPropVal = 0; // :1142 — DebugPropVal = 0
+					this.debugPropVal = 0; // :1149 — DebugPropVal = 0
 				}
 				break;
 			case "7": // toggles fog of war
-				// :1146–1150
+				// :1153–1157
 				GameControl.DebugFlags &= ~DEBUG_SHOW_FOG_ALL;
 				GameControl.DebugFlags |= fogFlags[fogFlagIdx];
 				fogFlagIdx = (fogFlagIdx + 1) % fogFlags.length;
@@ -1853,11 +1855,11 @@ export class GameControl extends View {
 				break;
 		}
 
-		// always consume the event regardless if a key matched or not (:1148–1150)
+		// always consume the event regardless if a key matched or not (:1155–1157)
 		return true;
 	}
 
-	/** DumpActorInfo (GameControl.cpp:842–873) — verified, unit-tested (gamecontrol-debug.test.js).
+	/** DumpActorInfo (GameControl.cpp:849–880) — verified, unit-tested (gamecontrol-debug.test.js).
 	 * fmt::println goes through the MESSAGE log here (no stdout in the engine). */
 	dumpActorInfo(dump, area) {
 		if (!area) {
@@ -1891,7 +1893,7 @@ export class GameControl extends View {
 				);
 				return;
 			}
-			// fmt "{1:<{0}}" with width 10 left-pads each label (GameControl.cpp:866–869)
+			// fmt "{1:<{0}}" with width 10 left-pads each label (GameControl.cpp:873–876)
 			// and "{:#x}" prints 0x-prefixed hex; Log only expands bare "{}".
 			const label = (text) => text.padEnd(10);
 			const hex = (value) => `0x${(value >>> 0).toString(16)}`;
@@ -1901,7 +1903,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** DebugPaint (GameControl.cpp:1501–1521) — verified, unit-tested (gamecontrol-debug.test.js). */
+	/** DebugPaint (GameControl.cpp:1508–1528) — verified, unit-tested (gamecontrol-debug.test.js). */
 	debugPaint(point, sample) {
 		if (!(GameControl.DebugFlags & DEBUG_SHOW_MAPS_ALL)) return;
 		const area = this.currentArea();
@@ -1918,28 +1920,28 @@ export class GameControl extends View {
 		else area.tileProps.setTileProp(tile, property, GameControl.DebugPropVal);
 	}
 
-	/** OnControllerButtonDown (GameControl.cpp:2491–2504). */
+	/** OnControllerButtonDown (GameControl.cpp:2524–2537). */
 	onControllerButtonDown(ce) {
 		switch (ce.button) {
 			case ControllerButton.Y:
-				return runGUIFunction("GUIINV", "ToggleInventoryWindow") != null; // :2495
+				return runGUIFunction("GUIINV", "ToggleInventoryWindow") != null; // :2528
 			case ControllerButton.X:
-				return runGUIFunction("GUIMA", "ToggleMapWindow") != null; // :2497
+				return runGUIFunction("GUIMA", "ToggleMapWindow") != null; // :2530
 			case ControllerButton.BACK:
-				this.services.setEventFlag?.(EventFlags.ACTION | EF_RESETTARGET); // :2500
+				this.services.setEventFlag?.(EventFlags.ACTION | EF_RESETTARGET); // :2533
 				return true;
 			default:
-				// GameControl.cpp:2502 — everything else is the View's own handling (A/B/stick/dpad).
+				// GameControl.cpp:2535 — everything else is the View's own handling (A/B/stick/dpad).
 				return super.onControllerButtonDown(ce);
 		}
 	}
 
 	/**
-	 * OnGlobalMouseMove (GameControl.cpp:1667–1714): track the mouse and set the edge
+	 * OnGlobalMouseMove (GameControl.cpp:1695–1747): track the mouse and set the edge
 	 * scroll vector when it is within EdgeScrollOffset of the frame's border.
 	 */
 	onGlobalMouseMove(e) {
-		// GameControl.cpp:1670–1674 — "we are using the window->IsDisabled on purpose to avoid
+		// GameControl.cpp:1698–1702 — "we are using the window->IsDisabled on purpose to avoid
 		// bugs, we are disabling the window when we open one of the top windows; GC->IsDisabled
 		// is for other uses". The port read the control's own flag behind a host seam.
 		if (
@@ -1956,13 +1958,13 @@ export class GameControl extends View {
 		}
 		const mask = new Region(this.frame.x, this.frame.y, this.frame.w, this.frame.h);
 		mask.expandAllSides(-1 * this.edgeScrollOffset);
-		// Upstream reads the Event's mouse position (GameControl.cpp:1685). The port
+		// Upstream reads the Event's mouse position (GameControl.cpp:1713). The port
 		// Event carries it as `pos` (EventMgr.js) while a host-built MouseEvent uses
 		// x/y directly — reading only x/y pinned screenMousePos to (0,0) under the
 		// HUD's event tap, so every hover/click resolved at the screen origin.
 		const pos = e.pos ?? { x: e.x, y: e.y };
 		this.screenMousePos = new Point(pos.x, pos.y);
-		const mp = super.convertPointFromScreen(pos); // GameControl.cpp:1686 uses View's unscaled conversion
+		const mp = super.convertPointFromScreen(pos); // GameControl.cpp:1714 uses View's unscaled conversion
 		let mousescrollspd = this.services.getMouseScrollSpeed?.() ?? 0;
 		mousescrollspd = Math.trunc((mousescrollspd * this.getScalePercent()) / 100);
 		if (mp.x < mask.x) this.vpVector.x = -mousescrollspd;
@@ -1978,13 +1980,13 @@ export class GameControl extends View {
 		return true;
 	}
 
-	/** OnKeyPress (GameControl.cpp:704–809). `key` = { keycode, character }. */
+	/** OnKeyPress (GameControl.cpp:704–816). `key` = { keycode, character }. */
 	onKeyPress(key, mod) {
 		const game = this.services.game;
 		const keycode = key.keycode;
 		const hotKey = () => {
-			// GameControl.cpp:716 — `game->SendHotKey(towupper(Key.character))`: the trigger
-			// carries the uppercased *character code*, not a string (Game.cpp:526–533). The
+			// GameControl.cpp:719 — `game->SendHotKey(towupper(Key.character))`: the trigger
+			// carries the uppercased *character code*, not a string (Game.cpp:529–536). The
 			// port passed `String(character).toUpperCase()` ("97"), so every `HotKey(O:x)`
 			// trigger compared a string against an unsigned int and was permanently false
 			// (found-issues KEYS-FOCUS-1).
@@ -2004,7 +2006,7 @@ export class GameControl extends View {
 			case GEM_KEY.LEFT:
 			case GEM_KEY.RIGHT: {
 				if (this.inDialog()) {
-					// work around the fact that the MessageWindow is ignoring events (:728–733)
+					// work around the fact that the MessageWindow is ignoring events (:731–736)
 					const ta = getMessageTextArea();
 					if (ta) {
 						const delta = ta.lineHeight() * (keycode === GEM_KEY.UP ? 1 : -1);
@@ -2014,7 +2016,7 @@ export class GameControl extends View {
 					}
 					break;
 				}
-				if (this.flags & ViewFlags.IgnoreEvents) break; // GameControl.cpp:735–737
+				if (this.flags & ViewFlags.IgnoreEvents) break; // GameControl.cpp:738–740
 				const arrowKey = 1 << (keycode - GEM_KEY.LEFT);
 				// held keys repeat: don't reprocess (several may be held for diagonals)
 				if (this.scrollKeysDown & arrowKey) break;
@@ -2067,15 +2069,15 @@ export class GameControl extends View {
 		return true;
 	}
 
-	/** OnKeyRelease (GameControl.cpp:1153–1189). */
+	/** OnKeyRelease (GameControl.cpp:1160–1196). */
 	onKeyRelease(key, mod) {
-		// GameControl.cpp:1155–1157 — the modifier is tested *before* the key switch, so
+		// GameControl.cpp:1162–1164 — the modifier is tested *before* the key switch, so
 		// CTRL+TAB belongs to the cheat machine. The port tested TAB first and returned, so
 		// CTRL+TAB hid the overhead text it should have left alone (wave 19 W19-S5-07).
 		if (mod & GEM_MOD.CTRL) return this.onCheatKeyRelease(key, mod);
 		switch (key.keycode) {
 			case GEM_KEY.TAB: {
-				// GameControl.cpp:1161–1163 — `DisplayHeadHPNames(false, viewport)`. The port's
+				// GameControl.cpp:1168–1170 — `DisplayHeadHPNames(false, viewport)`. The port's
 				// held-reveal mirror is cleared here too, on the plain release only.
 				this.services.displayHeadHPNames?.(false, this.viewport);
 				this.tabReveal = false;
@@ -2120,14 +2122,14 @@ export class GameControl extends View {
 	}
 
 	/**
-	 * OnMouseDown (GameControl.cpp:2164–2190). `me` = { x, y, button, buttonStates,
+	 * OnMouseDown (GameControl.cpp:2197–2223). `me` = { x, y, button, buttonStates,
 	 * repeats, deltaX, deltaY } in the control's logical pixels (EventMgr.h MouseEvent).
 	 */
 	onMouseDown(point, eventOrMod) {
 		const { me, mod } = this.#mouseArgs(point, eventOrMod);
-		if (mod & GEM_MOD.CTRL) return true; // debug paint mode (GameControl.cpp:2166 — the event's own Mod)
+		if (mod & GEM_MOD.CTRL) return true; // debug paint mode (GameControl.cpp:2199 — the event's own Mod)
 		// Port deviation (rule 25; HOVER-TAP-1): a window hears the motion that enters a view as
-		// MouseEnter only (Window.cpp:367–370), so upstream looks under the pointer from the second
+		// MouseEnter only (Window.cpp:370–373), so upstream looks under the pointer from the second
 		// motion on. A finger's tap has none: it did nothing on a creature, and on the ground it
 		// went to the creature seen last. Look where the press lands, also when the pointer has not moved: the view
 		// scrolls under it, and people walk (HOVER-STILL-1).
@@ -2140,7 +2142,7 @@ export class GameControl extends View {
 		switch (me.button) {
 			case GEM_MB.MENU: // right click
 				if (this.services.hasFeature?.(GFFlags.HAS_FLOAT_MENU) && !mod) {
-					// GameControl.cpp:2176 — RunFunction("GUICommon","OpenFloatMenuWindow", p,
+					// GameControl.cpp:2209 — RunFunction("GUICommon","OpenFloatMenuWindow", p,
 					// false): `false` is report_error (ScriptEngine.h:207–213), so the point is
 					// the only Python argument. The port's facade is the stand-in for the
 					// global `GemRB` module inside the function body, so it rides after it.
@@ -2152,7 +2154,7 @@ export class GameControl extends View {
 				break;
 			case GEM_MB.ACTION:
 				// PST uses alt + left click for formation rotation (true in all games)
-				// EventMgr::ModState(GEM_MOD_ALT) — live state (GameControl.cpp:2184)
+				// EventMgr::ModState(GEM_MOD_ALT) — live state (GameControl.cpp:2217)
 				if (me.repeats !== 2 && modState(GEM_MOD.ALT))
 					this.initFormation(this.gameClickPoint, true);
 				break;
@@ -2160,10 +2162,10 @@ export class GameControl extends View {
 		return true;
 	}
 
-	/** OnMouseDrag (GameControl.cpp:1523–1565). */
+	/** OnMouseDrag (GameControl.cpp:1530–1572). */
 	onMouseDrag(point, event) {
 		const { me } = this.#mouseArgs(point, event);
-		// EventMgr::ModState (GameControl.cpp:1525) — live, not the event's mod
+		// EventMgr::ModState (GameControl.cpp:1532) — live, not the event's mod
 		if (modState(GEM_MOD.CTRL)) {
 			const p = this.convertPointFromScreen(new Point(me.x, me.y));
 			this.debugPaint(new Point(p.x + this.viewport.x, p.y + this.viewport.y), false);
@@ -2195,7 +2197,7 @@ export class GameControl extends View {
 	}
 
 	/**
-	 * `PulsateBorder` — the lambda inside OnMouseOver (GameControl.cpp:1308–1319): resolve
+	 * `PulsateBorder` — the lambda inside OnMouseOver (GameControl.cpp:1315–1326): resolve
 	 * the party member's portrait button and hand it to pulsatePortraitBorder. The C++ lambda
 	 * captures `lastActor` by reference, so the second call sees the *new* actor: callers pass
 	 * it explicitly.
@@ -2211,7 +2213,7 @@ export class GameControl extends View {
 	}
 
 	/**
-	 * OnMouseOver (GameControl.cpp:1298–1347): the actor under the mouse becomes the last
+	 * OnMouseOver (GameControl.cpp:1305–1354): the actor under the mouse becomes the last
 	 * actor (hover circle); party members can be targeted even when invisible.
 	 */
 	onMouseOver(me) {
@@ -2245,7 +2247,7 @@ export class GameControl extends View {
 		return true;
 	}
 
-	/** OnMouseUp (GameControl.cpp:2233–2350). */
+	/** OnMouseUp (GameControl.cpp:2266–2383). */
 	onMouseUp(point, eventOrMod) {
 		const { me, mod } = this.#mouseArgs(point, eventOrMod);
 		if (mod & GEM_MOD.CTRL) {
@@ -2340,7 +2342,7 @@ export class GameControl extends View {
 			}
 			if (this.targetMode !== TargetMode.None || (over && over.Type !== 0) /* ST_ACTOR */) {
 				if (!alreadyActed) this.performSelectedAction(p);
-				// Port deviation (rule 25; STICKY-MODE-1): GameControl.cpp:2279–2298 arms the mode from
+				// Port deviation (rule 25; STICKY-MODE-1): GameControl.cpp:2312–2331 arms the mode from
 				// the last hover. When that creature walked on before the click nobody is hit and
 				// upstream stays in talk or attack mode, which the player never asked for.
 				if (chosenMode === TargetMode.None && this.targetMode !== chosenMode) {
@@ -2372,7 +2374,7 @@ export class GameControl extends View {
 		return true;
 	}
 
-	/** OnMouseWheelScroll (GameControl.cpp:2454–2474): zoom in 27 steps, or pan under Zoom Lock. */
+	/** OnMouseWheelScroll (GameControl.cpp:2487–2507): zoom in 27 steps, or pan under Zoom Lock. */
 	onMouseWheelScroll(delta) {
 		if ((this.services.getDictionary?.("Zoom Lock", 0) ?? 0) === 1) {
 			// touchpad two finger scrolling: redirect to panning like a middle-click drag
@@ -2387,19 +2389,22 @@ export class GameControl extends View {
 		return true;
 	}
 
-	/** OnTouchDown (GameControl.cpp:1567–1588) — two fingers flag the container/door
+	/** OnTouchDown (GameControl.cpp:1574–1598) — two fingers flag the container/door
 	 * debug highlights; one finger acts as left mouse down via View::OnTouchDown,
 	 * then records the screen pos and shows the touched actor's HP ratio. */
 	onTouchDown(te, mod) {
 		if (numFingersDown() === 2) {
-			// container highlights (:1569–1572)
+			// container highlights (:1576–1579)
 			GameControl.DebugFlags |= DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS;
 		}
-		// TODO upstream (:1575): check pressure to distinguish tooltip vs HP modes
+		// TODO upstream (:1587): check pressure to distinguish tooltip vs HP modes
+		if (te.numFingers === 1) {
+			this.hoverAtTouch(te);
+			this.touchDownPos = new Point(te.pos.x, te.pos.y);
+		}
 		if (super.onTouchDown(te, mod)) {
 			if (te.numFingers === 1) {
-				this.screenMousePos = new Point(te.pos.x, te.pos.y); // te.Pos() (:1579)
-				// if an actor is being touched show HP (:1582–1585)
+				// if an actor is being touched show HP (:1592–1595)
 				const actor = this.getLastActor();
 				if (actor) actor.displayHeadHPRatio?.();
 			}
@@ -2408,29 +2413,43 @@ export class GameControl extends View {
 		return false;
 	}
 
-	/** OnTouchUp (GameControl.cpp:1590–1597) — clears the debug highlights unless ALT
+	/** OnTouchUp (GameControl.cpp:1600–1619) — clears the debug highlights unless ALT
 	 * is held, then the View default (one finger = left mouse up). */
 	onTouchUp(te, mod) {
 		if (!modState(GEM_MOD.ALT)) {
 			GameControl.DebugFlags &= ~(DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS);
 		}
+		if (te.numFingers === 1) this.hoverAtTouch(te);
 		return super.onTouchUp(te, mod);
 	}
+	/** HoverAtTouch (GameControl.cpp:1614–1619) */
+	hoverAtTouch(te) {
+		this.screenMousePos = new Point(te.pos.x, te.pos.y);
+		this.onMouseOver(mouseEventFromTouch(te, false));
+		this.updateCursor();
+	}
 
-	/** OnTouchGesture (GameControl.cpp:1599–1652) — 1 finger: selection rect (unless
+	/** OnTouchGesture (GameControl.cpp:1621–1680) — 1 finger: selection rect (unless
 	 * targeting); 2 fingers: rotate formation on pinch-turn, else pan the viewport;
 	 * 3 fingers: swipe up/down drives the soft keyboard + console window. */
 	onTouchGesture(gesture) {
 		if (gesture.numFingers === 1) {
 			if (this.targetMode !== TargetMode.None) {
-				// we are in a target mode; nothing here applies (:1602–1605)
+				// we are in a target mode; nothing here applies (:1624–1633)
 				return true;
 			}
+			// GameControl.cpp:1630–1634 — ignore finger wobble before a drag.
+			if (
+				!this.isSelectionRect &&
+				Math.abs(gesture.pos.x - this.touchDownPos.x) <= MOUSE_DRAG_RADIUS &&
+				Math.abs(gesture.pos.y - this.touchDownPos.y) <= MOUSE_DRAG_RADIUS
+			)
+				return true;
 			this.screenMousePos = new Point(gesture.pos.x, gesture.pos.y); // gesture.Pos()
 			this.isSelectionRect = true;
 		} else if (gesture.numFingers === 2) {
 			if (gesture.dTheta < -0.2 || gesture.dTheta > 0.2) {
-				// TODO upstream (:1610): actually figure out a good number
+				// TODO upstream (:1638): actually figure out a good number
 				if (!modState(GEM_MOD.ALT)) {
 					GameControl.DebugFlags &= ~(DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS);
 				}
@@ -2444,7 +2463,7 @@ export class GameControl extends View {
 					this.initFormation(this.screenMousePos, true);
 				}
 			} else {
-				// scroll viewport (:1623–1624): viewport.origin - gesture.Delta()
+				// scroll viewport (:1651–1652): viewport.origin - gesture.Delta()
 				this.moveViewportTo(
 					new Point(
 						this.viewport.x - (gesture.deltaX ?? 0),
@@ -2454,7 +2473,7 @@ export class GameControl extends View {
 				);
 			}
 		} else if (gesture.numFingers === 3) {
-			// keyboard/console (:1626–1651)
+			// keyboard/console (:1654–1679)
 			let swipe = 0; // SWIPE::NONE
 			if (gesture.deltaY < -MOUSE_DRAG_RADIUS)
 				swipe = 1; // UP
@@ -2466,7 +2485,7 @@ export class GameControl extends View {
 				return true;
 			}
 			if (swipe === -1) {
-				// swipe down hides both keyboard and console (:1640–1643)
+				// swipe down hides both keyboard and console (:1668–1671)
 				consoleWin.close?.();
 				this.services.video?.stopTextInput?.();
 				consoleWin.close?.();
@@ -2568,7 +2587,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** PerformActionOn (GameControl.cpp:2552–2648) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
+	/** PerformActionOn (GameControl.cpp:2585–2681) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
 	performActionOn(actor) {
 		const game = this.services.game;
 		// determining the type of the clicked actor
@@ -2585,9 +2604,9 @@ export class GameControl extends View {
 		else if (this.targetMode === TargetMode.Cast) type = 2;
 		else if (this.targetMode === TargetMode.Defend) type = 14;
 		else if (this.targetMode === TargetMode.Pick) type = 1;
-		// GameControl.cpp:2581 — the only gate; ValidTarget is called with a null
+		// GameControl.cpp:2614 — the only gate; ValidTarget is called with a null
 		// checker, so GA_NO_SELF never rejects here (the self-filter lives in the
-		// cursor law at GameControl.cpp:1334–1336, not in this dispatch)
+		// cursor law at GameControl.cpp:1341–1343, not in this dispatch)
 		if (type !== 100 /* ACT_NONE */ && !actor.validTarget?.(this.targetTypes)) return;
 		// don't zero this for spell/item (multiple targets; target mode important)
 		if (this.targetMode !== TargetMode.Cast || !this.spellCount) this.resetTargetMode();
@@ -2631,16 +2650,16 @@ export class GameControl extends View {
 		}
 	}
 
-	/** PerformSelectedAction (GameControl.cpp:2352–2400) — verified, unit-tested (r1755-wave14-b6b.test.js). The click lookup
+	/** PerformSelectedAction (GameControl.cpp:2385–2433) — verified, unit-tested (r1755-wave14-b6b.test.js). The click lookup
 	 * passes GetActor's own arguments only; the hover path's self-filter (:1334–1336) stays on
 	 * the hover path (wave-14 S5-09). */
 	performSelectedAction(p) {
 		const game = this.services.game;
 		const area = game?.getCurrentArea?.();
 		// Map::GetActor(const Point&, int flags, const Movable* checker = nullptr)
-		// (Map.cpp:1922) — upstream passes no checker here (GameControl.cpp:2355), so a click on
+		// (Map.cpp:1904) — upstream passes no checker here (GameControl.cpp:2388), so a click on
 		// the main selected actor is a valid target. The port used to pass that actor to keep the
-		// hover self-filter (GameControl.cpp:1334–1336) on the click path as well; that is an
+		// hover self-filter (GameControl.cpp:1341–1343) on the click path as well; that is an
 		// invented behaviour (rule 11), removed in wave-14 S5-09 and recorded in decisions.md.
 		const targetActor = area?.getActorAt?.(p, this.targetTypes & ~GA.NO_HIDDEN);
 		if (targetActor && targetActor.getStat(IE.IE_NOCIRCLE) === 0) {
@@ -2652,7 +2671,7 @@ export class GameControl extends View {
 		// add a check if you don't want some random monster handle doors and such
 		if (
 			this.targetMode === TargetMode.Cast &&
-			// GameControl.cpp:2368 — `gamedata->GetSpecialSpell(spellName) & SpecialSpell::AreaTarget`.
+			// GameControl.cpp:2401 — `gamedata->GetSpecialSpell(spellName) & SpecialSpell::AreaTarget`.
 			// AreaTarget is 32 (GameData.h:59), not 1: the literal 1 is SpecialSpell::Identify, so
 			// knock-class spells took the ground-cast limb and Identify-flagged ones did not
 			// (wave 19 W19-S5-01).
@@ -2693,13 +2712,13 @@ export class GameControl extends View {
 		}
 	}
 
-	/** ResetTargetMode (GameControl.cpp:2661–2665) — verified, unit-tested (gui-cursor.test.js). */
+	/** ResetTargetMode (GameControl.cpp:2694–2698) — verified, unit-tested (gui-cursor.test.js). */
 	resetTargetMode() {
 		this.targetTypes = GA.NO_DEAD | GA.NO_HIDDEN | GA.NO_UNSCHEDULED;
 		this.setTargetMode(TargetMode.None);
 	}
 
-	/** ScaleViewport (GameControl.cpp:2476–2489): Region::Unscale / Scale keep the centre.
+	/** ScaleViewport (GameControl.cpp:2509–2522): Region::Unscale / Scale keep the centre.
 	 * — verified, unit-tested (r1857-gamecontrol-unmentioned.test.js). */
 	scaleViewport(lastScale) {
 		// reset to 100% first
@@ -2709,7 +2728,7 @@ export class GameControl extends View {
 		this.viewport.scale(scale);
 	}
 
-	/** Scroll (GameControl.cpp:2525–2528). */
+	/** Scroll (GameControl.cpp:2558–2561). */
 	scroll(amt) {
 		this.moveViewportTo(
 			new Point(this.viewport.origin.x + amt.x, this.viewport.origin.y + amt.y),
@@ -2717,9 +2736,9 @@ export class GameControl extends View {
 		);
 	}
 
-	/** SelectActor (GameControl.cpp:821–838) — verified, unit-tested (gamecontrol-selection.test.js). */
+	/** SelectActor (GameControl.cpp:828–845) — verified, unit-tested (gamecontrol-selection.test.js). */
 	selectActor(whom, type) {
-		// upstream takes int type; C++ callers pass bool, which converts to 1/0 (GameControl.cpp:825/:829)
+		// upstream takes int type; C++ callers pass bool, which converts to 1/0 (GameControl.cpp:832/:829)
 		const t = type === true ? 1 : type === false ? 0 : type;
 		const game = this.services.game;
 		if (whom === -1) {
@@ -2744,7 +2763,7 @@ export class GameControl extends View {
 		}
 	}
 
-	/** SelectionRect (GameControl.cpp:2672–2679) — verified, unit-tested (gamecontrol-selection.test.js). */
+	/** SelectionRect (GameControl.cpp:2705–2712) — verified, unit-tested (gamecontrol-selection.test.js). */
 	selectionRect() {
 		const pos = this.gameMousePos();
 		if (this.isSelectionRect) {
@@ -2753,7 +2772,7 @@ export class GameControl extends View {
 		return new Region(pos.x, pos.y, 1, 1);
 	}
 
-	/** SetupCasting (GameControl.cpp:2865–2874) — verified, unit-tested (gamecontrol-casting.test.js). */
+	/** SetupCasting (GameControl.cpp:2898–2907) — verified, unit-tested (gamecontrol-casting.test.js). */
 	setupCasting(spellname, type, level, idx, targettype, cnt) {
 		this.spellName = spellname;
 		this.spellOrItem = type;
@@ -2764,7 +2783,7 @@ export class GameControl extends View {
 		this.spellCount = cnt;
 	}
 
-	/** SetupItemUse (GameControl.cpp:2846–2856) — verified, unit-tested (gamecontrol-casting.test.js). */
+	/** SetupItemUse (GameControl.cpp:2879–2889) — verified, unit-tested (gamecontrol-casting.test.js). */
 	setupItemUse(slot, header, targettype, cnt) {
 		this.spellName = "";
 		this.spellOrItem = -1;
@@ -2781,7 +2800,7 @@ export class GameControl extends View {
 		return this.canRun(actor) && this.AlwaysRun;
 	}
 
-	/** ShouldTriggerWorldMap (GameControl.cpp:2208–2232) — verified, unit-tested (gamecontrol-handle.test.js). */
+	/** ShouldTriggerWorldMap (GameControl.cpp:2241–2265) — verified, unit-tested (gamecontrol-handle.test.js). */
 	shouldTriggerWorldMap(pc) {
 		if (!this.services.hasFeature?.(GFFlags.TEAM_MOVEMENT)) return false;
 		const keyAreaVisited = this.services.checkVariable?.(pc, "AR0500_Visited", "GLOBAL") === 1;
@@ -2818,7 +2837,7 @@ export class GameControl extends View {
 	/** TooltipText (GameControl.cpp) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
 	tooltipText() {
 		const area = this.currentArea();
-		if (!area) return super.tooltipText(); // View::TooltipText (GameControl.cpp:1193)
+		if (!area) return super.tooltipText(); // View::TooltipText (GameControl.cpp:1200)
 		const gameMousePos = this.gameMousePos();
 		if (!area.isVisible?.(gameMousePos)) return super.tooltipText();
 		const actor = area.getActorAt?.(gameMousePos, GA.NO_DEAD | GA.NO_UNSCHEDULED);
@@ -2827,19 +2846,19 @@ export class GameControl extends View {
 			actor.getStat(IE.IE_MC_FLAGS) & IE.MC_NO_TOOLTIPS ||
 			(!actor.InParty && actor.isInvisibleTo?.(null))
 		) {
-			return super.tooltipText(); // GameControl.cpp:1203
+			return super.tooltipText(); // GameControl.cpp:1210
 		}
 		// pst ignores TalkCount
 		let tip = this.services.hasFeature?.(GFFlags.PST_STATE_FLAGS)
 			? actor.getName?.()
 			: actor.getDefaultName?.();
-		const hp = actor.getStat(IE.IE_HITPOINTS) | 0; // GameControl.cpp:1214 — `int hp`
+		const hp = actor.getStat(IE.IE_HITPOINTS) | 0; // GameControl.cpp:1221 — `int hp`
 		const maxhp = actor.getStat(IE.IE_MAXHITPOINTS);
 		if (actor.InParty) {
 			tip += this.services.hasFeature?.(GFFlags.ONSCREEN_TEXT) ? ": " : "\n";
 			tip += actor.hasVisibleHP?.() ? `${hp}/${maxhp}` : "?";
 		} else {
-			// a guess at a neutral check (GameControl.cpp:1229–1250)
+			// a guess at a neutral check (GameControl.cpp:1236–1257)
 			const enemy = actor.getStat(IE.IE_EA) !== IE.EA_NEUTRAL;
 			// test for an injured string being present for this game
 			const displaymsg = this.services.displaymsg;
@@ -2857,19 +2876,19 @@ export class GameControl extends View {
 		return tip ?? "";
 	}
 
-	/** TryDefaultTalk (GameControl.cpp:2155–2161) — verified, unit-tested (gamecontrol-handle.test.js). */
+	/** TryDefaultTalk (GameControl.cpp:2188–2194) — verified, unit-tested (gamecontrol-handle.test.js). */
 	tryDefaultTalk() {
 		const targetActor = this.getLastActor();
 		if (targetActor) targetActor.playSelectionSound?.(true);
 	}
 
-	/** TryToAttack (GameControl.cpp:1803–1807) — verified, unit-tested (gamecontrol-actions.test.js). */
+	/** TryToAttack (GameControl.cpp:1836–1840) — verified, unit-tested (gamecontrol-actions.test.js). */
 	tryToAttack(source, tgt) {
 		if (source.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */) return;
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial3()", tgt));
 	}
 
-	/** TryToCast (GameControl.cpp:1853–1976): the point and the actor overloads. */
+	/** TryToCast (GameControl.cpp:1886–2009): the point and the actor overloads. */
 	tryToCast(source, tgt) {
 		if (typeof tgt?.getStat === "function") {
 			this.#tryToCastActor(source, tgt);
@@ -2922,7 +2941,7 @@ export class GameControl extends View {
 		if (!this.spellCount) this.resetTargetMode();
 	}
 
-	/** TryToCast(Actor*, const Actor*) (GameControl.cpp:1909–1976). */
+	/** TryToCast(Actor*, const Actor*) (GameControl.cpp:1942–2009). */
 	#tryToCastActor(source, tgt) {
 		// pst has no aura pollution
 		let aural = true;
@@ -2937,7 +2956,7 @@ export class GameControl extends View {
 		source.stop?.();
 		// cannot target spells on invisible or sanctuaried creatures
 		if (source !== tgt && tgt.untargetable?.(this.spellName, source)) {
-			// GameControl.cpp:1927 — displaymsg->DisplayConstantStringName(NoSeeNoCast, RED, source)
+			// GameControl.cpp:1960 — displaymsg->DisplayConstantStringName(NoSeeNoCast, RED, source)
 			this.services.displaymsg?.displayConstantStringName(
 				HCStrings.NoSeeNoCast,
 				GUIColors.RED,
@@ -2984,21 +3003,21 @@ export class GameControl extends View {
 		if (!this.spellCount) this.resetTargetMode();
 	}
 
-	/** TryToDefend (GameControl.cpp:1810–1814) — verified, unit-tested (r1609-gamecontrol-door-defend.test.js), unit-tested
+	/** TryToDefend (GameControl.cpp:1843–1847) — verified, unit-tested (r1609-gamecontrol-door-defend.test.js), unit-tested
 	 * (r1609-gamecontrol-door-defend.test.js). */
 	tryToDefend(source, tgt) {
 		source.setModal?.(0 /* Modal::None */);
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial4()", tgt));
 	}
 
-	/** TryToDisarm (GameControl.cpp:1844–1850) — verified, unit-tested (gamecontrol-thief.test.js). */
+	/** TryToDisarm (GameControl.cpp:1877–1883) — verified, unit-tested (gamecontrol-thief.test.js). */
 	tryToDisarm(source, tgt) {
 		if (tgt.Type !== 1 /* ST_PROXIMITY */) return;
 		source.setModal?.(0 /* Modal::None */);
 		source.commandActor?.(this.services.generateActionDirect?.("RemoveTraps([-1])", tgt));
 	}
 
-	/** TryToPick (GameControl.cpp:1819–1841) — verified, unit-tested (gamecontrol-thief.test.js); invalid-target now logs
+	/** TryToPick (GameControl.cpp:1852–1874) — verified, unit-tested (gamecontrol-thief.test.js); invalid-target now logs
 	 * (rule 12). Unit-tested (r1609-gamecontrol-door-defend.test.js). */
 	tryToPick(source, tgt) {
 		source.setModal?.(0 /* Modal::None */);
@@ -3012,13 +3031,13 @@ export class GameControl extends View {
 				cmdString = tgt.Trapped && tgt.TrapDetected ? "RemoveTraps([-1])" : "PickLock([-1])";
 				break;
 			default:
-				Log(LogLevel.ERROR, "GameControl", "Invalid pick target of type {}", tgt?.Type); // GameControl.cpp:1837
+				Log(LogLevel.ERROR, "GameControl", "Invalid pick target of type {}", tgt?.Type); // GameControl.cpp:1870
 				return;
 		}
 		source.commandActor?.(this.services.generateActionDirect?.(cmdString, tgt));
 	}
 
-	/** TryToTalk (GameControl.cpp:1978–1991) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
+	/** TryToTalk (GameControl.cpp:2011–2024) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
 	tryToTalk(source, tgt) {
 		if (
 			source.getStat(IE.IE_SEX) === 7 /* SEX_ILLUSION */ ||
@@ -3032,7 +3051,7 @@ export class GameControl extends View {
 		source.commandActor?.(this.services.generateActionDirect?.("NIDSpecial1()", tgt));
 	}
 
-	/** UpdateCursor (GameControl.cpp:1349–1490): the cursor over the map, objects and actors. */
+	/** UpdateCursor (GameControl.cpp:1356–1497): the cursor over the map, objects and actors. */
 	updateCursor() {
 		// Clear the prior object before early exits on unexplored tiles so the
 		// a host cannot keep a stale hover or act on it after the cursor moves.
@@ -3125,7 +3144,7 @@ export class GameControl extends View {
 				area.getBlocked(gameMousePos) &
 					(PATH_MAP_FLAGS.PASSABLE | PATH_MAP_FLAGS.TRAVEL | PATH_MAP_FLAGS.ACTOR),
 			);
-			// GameControl.cpp:1470 — the same AreaTarget (32) mask, not 1 (wave 19 W19-S5-01).
+			// GameControl.cpp:1477 — the same AreaTarget (32) mask, not 1 (wave 19 W19-S5-01).
 			const ignoreSM =
 				(this.services.getSpecialSpell?.(this.spellName) & SpecialSpell.AreaTarget) !== 0;
 			if (!ignoreSM && (!blocked || (!(this.targetTypes & GA.POINT) && !lastActor))) {
@@ -3141,12 +3160,12 @@ export class GameControl extends View {
 		if (nextCursor >= 0) this.lastCursor = nextCursor;
 	}
 
-	/** UpdateTargetMode (GameControl.cpp:2667–2670) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
+	/** UpdateTargetMode (GameControl.cpp:2700–2703) — verified, unit-tested (r1860-gamecontrol-prose.test.js). */
 	updateTargetMode() {
 		this.setTargetMode(this.targetMode);
 	}
 
-	/** Viewport (GameControl.cpp:1797–1800) — verified, unit-tested (time.test.js). */
+	/** Viewport (GameControl.cpp:1830–1833) — verified, unit-tested (time.test.js). */
 	viewport() {
 		return this.viewport;
 	}
@@ -3184,7 +3203,7 @@ export class GameControl extends View {
 		}
 		// Port deviation (EDGE-SCROLL-1): the pointer left the host's window, so nothing holds the view
 		// at the edge any more. Upstream offers this as an option (`GUIEnhancements & 8`,
-		// SDL20Video.cpp:962–967), which also turns events back on during a dialogue when the pointer
+		// SDL20Video.cpp:970–975), which also turns events back on during a dialogue when the pointer
 		// returns; the port stops the edge vector alone.
 		if (
 			!this.pointerOverWorld &&

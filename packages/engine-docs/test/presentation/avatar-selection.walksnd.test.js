@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins packages/engine-docs/mechanics/presentation/avatar-selection.md § "Post-load merges":
-// the walksnd.2da law (CharAnimations.cpp:127–154). A row is
+// the walksnd.2da law (CharAnimations.cpp:139–166). A row is
 // [sound, rmin, rmax, range]; it is applied to every avatar row whose AnimID lies in
 // [rmin, rmax] (defaults 0 and 0xffff), the sound is a ResRef that a `*` cell clears
 // together with the range (:139–143), the range is stored as an ieByte (:134), and an
@@ -21,7 +21,7 @@ const AVATARS = `2DA V1.0
 `;
 
 // The walksnd row *name* is not the sound: `QueryField(i, 0)` reads column 0
-// (CharAnimations.cpp:133), so the row name here is just an index.
+// (CharAnimations.cpp:145), so the row name here is just an index.
 function walksnd(...rows) {
 	return `2DA V1.0\n*\n           SOUND      MIN        MAX        RANGE\n${rows.join("\n")}\n`;
 }
@@ -32,7 +32,7 @@ function rowsFor(walksndText) {
 
 const seen = (row) => [row.walkSound, row.walkSoundCount];
 
-test("a walksnd span covers [rmin, rmax] inclusive and leaves outside rows alone (CharAnimations.cpp:146–151)", () => {
+test("a walksnd span covers [rmin, rmax] inclusive and leaves outside rows alone (CharAnimations.cpp:158–163)", () => {
 	const rows = rowsFor(walksnd("1          WSND1      0x0100     0x0200     4"));
 	assert.deepEqual(
 		rows.map((r) => r.animId),
@@ -45,7 +45,7 @@ test("a walksnd span covers [rmin, rmax] inclusive and leaves outside rows alone
 	assert.deepEqual(seen(rows[2]), ["", 0]);
 });
 
-test("a `*` sound clears the sound and zeroes the range, and rows apply in table order (CharAnimations.cpp:139–143)", () => {
+test("a `*` sound clears the sound and zeroes the range, and rows apply in table order (CharAnimations.cpp:151–155)", () => {
 	// RANGE is a real 7 here, so the zero can only come from the IsStar branch.
 	const rows = rowsFor(
 		walksnd(
@@ -60,17 +60,17 @@ test("a `*` sound clears the sound and zeroes the range, and rows apply in table
 	assert.deepEqual(seen(rows[2]), ["WSND1", 4]);
 });
 
-test("the range is an ieByte: 0x1ff stores 0xff (CharAnimations.cpp:134)", () => {
+test("the range is an ieByte: 0x1ff stores 0xff (CharAnimations.cpp:146)", () => {
 	const rows = rowsFor(walksnd("1          WSND2      0x0300     0x0300     0x1ff"));
 	assert.deepEqual(seen(rows[2]), ["WSND2", 0xff]);
 });
 
-test("a row with only a sound spans every avatar row and defaults its range to 0 (CharAnimations.cpp:129–133)", () => {
+test("a row with only a sound spans every avatar row and defaults its range to 0 (CharAnimations.cpp:141–145)", () => {
 	const rows = rowsFor(walksnd("1          WSND5      0x0100"));
 	for (const row of rows) assert.deepEqual(seen(row), ["WSND5", 0]);
 });
 
-test("a span past 0xffff is refused, not applied, and does not stop the table (CharAnimations.cpp:144–146)", () => {
+test("a span past 0xffff is refused, not applied, and does not stop the table (CharAnimations.cpp:156–158)", () => {
 	// Without the refusal this row would cover every avatar row; with it, nothing changes.
 	// (The `rmin > rmax` arm is refused by the same test but is not observable through the
 	// row loop, which is sorted: `rmax < row.AnimID` breaks before `rmin` can match.)

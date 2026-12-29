@@ -91,7 +91,7 @@ const feature =
 	(value) =>
 		flags.includes(value);
 
-test("GameScript flag namespaces preserve upstream constants (GameScript.h:69–84,252,292–313)", () => {
+test("GameScript flag namespaces preserve upstream constants (GameScript.h:69–84,256,299–320)", () => {
 	assert.equal(ACF_FOLLOW_DONE, 0x10000000);
 	assert.equal(TF_APPLIED, 2);
 	assert.equal(TF_ADDED, 4);
@@ -740,7 +740,7 @@ test("missing cutscene runners include selector filters in diagnostics", () => {
 	script.evaluateAllBlocks();
 	assert.equal(logs[0][0], "error");
 	// GemRB logs the bare failure and dumps the object only in CUTSCENE debug mode
-	// (GameScript.cpp:1970–1973); the engine adds cutscene/sender context.
+	// (GameScript.cpp:1978–1981); the engine adds cutscene/sender context.
 	assert.match(logs[0][1], /Failed to find CutSceneID target in cutscene "newgame"/);
 	assert.equal(sender.actionQueue.length, 0);
 });
@@ -765,7 +765,7 @@ test("text wrappers enqueue generated actions at the front and preserve trigger 
 	assert.equal(runtime.evaluateString(sender, "invalid"), 0);
 });
 
-test("action-core flag vocabularies (GameScript.h:23–65,315–319)", () => {
+test("action-core flag vocabularies (GameScript.h:23–65,322–326)", () => {
 	assert.deepEqual(EscapeArea, { None: 0, Destroy: 1, DestroyNoSee: 2 });
 	assert.equal(MSO.IGNORE_SEE, 1);
 	assert.equal(MSO.IGNORE_NULL, 32);

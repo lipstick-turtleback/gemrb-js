@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port addition: no upstream counterpart — GemRB hands its paths to the OS, whose path
 // resolution gives `.` and `..` their meaning (ResolveCase first tries the path as is with
-// access(), System/VFS.cpp:349–372). The engine's filesystems are host maps, not an OS, so
+// access(), System/VFS.cpp:358–386). The engine's filesystems are host maps, not an OS, so
 // every one of them splits a game path through this one helper and answers alike
 // (audit-platform-portability UNI-1).
 

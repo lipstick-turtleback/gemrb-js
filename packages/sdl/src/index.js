@@ -82,6 +82,7 @@ const VIDEO_HOST_KEYS = Object.freeze([
 	"captureMouse",
 	"showCursor",
 	"setWindowTitle",
+	"setTextInputRect",
 	"getWindowWMInfo",
 	"pumpEvents",
 ]);
@@ -192,6 +193,7 @@ export function splitTextInput(text) {
  *   setFullscreen?: (on: boolean) => boolean,
  *   captureMouse?: (on: boolean) => boolean,
  *   showCursor?: (on: boolean) => void,
+ *   setTextInputRect?: (rect: {x:number,y:number,w:number,h:number}) => void,
  *   setWindowTitle?: (title: string) => void,
  *   pumpEvents?: (sdl: object) => void,
  *   log?: (message: string) => void,
@@ -624,7 +626,7 @@ export function createSDL(opts = {}) {
 		 * `info.subsystem` (SDL_syswm.h:154–161). A canvas host has no system window manager, so the
 		 * default is SDL_FALSE; a host that does (a Node/SDL build on Linux TTY, say) supplies
 		 * `getWindowWMInfo()` and the proxy reports its subsystem, which is what makes GemRB's KMSDRM
-		 * soft-fullscreen probe reachable (SDL20Video.cpp:154–166).
+		 * soft-fullscreen probe reachable (SDL20Video.cpp:156–168).
 		 */
 		SDL_GetWindowWMInfo(_window, info) {
 			if (typeof host.getWindowWMInfo !== "function") return 0;
@@ -905,6 +907,9 @@ export function createSDL(opts = {}) {
 		/** Host seam: the current keyboard modifier state (KMOD_* bits). */
 		setModState(state) {
 			modState = state;
+		},
+		SDL_SetTextInputRect(rect) {
+			if (rect) host.setTextInputRect?.({ ...rect });
 		},
 		SDL_StartTextInput() {
 			textInput = true;

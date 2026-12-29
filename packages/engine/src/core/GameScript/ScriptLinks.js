@@ -55,11 +55,11 @@ function wait(sender, ticks) {
 }
 
 export const noAction = () => {}; // Actions.cpp:98–101
-const falseTrigger = () => 0; // Triggers.cpp:1516
+const falseTrigger = () => 0; // Triggers.cpp:1526
 
 export const actionLinks = [
-	["actionoverride", noAction, AF_INVALID], // GameScript.cpp:488
-	["breakinstants", (sender) => sender.releaseCurrentAction(), AF_BLOCKING], // Actions.cpp:6531–6537
+	["actionoverride", noAction, AF_INVALID], // GameScript.cpp:492
+	["breakinstants", (sender) => sender.releaseCurrentAction(), AF_BLOCKING], // Actions.cpp:6559–6565
 	["continue", () => {}, AF_IMMEDIATE | AF_CONTINUE], // Actions.cpp:1957
 	["noaction", noAction, 0],
 	[
@@ -69,7 +69,7 @@ export const actionLinks = [
 			else sender.noInterrupt();
 		},
 		AF_INSTANT,
-	], // Actions.cpp:6777
+	], // Actions.cpp:6805
 	["smallwait", (sender, action) => wait(sender, action.int0Parameter), AF_BLOCKING],
 	[
 		"wait",
@@ -95,16 +95,16 @@ export const actionLinks = [
 
 export const triggerLinks = [
 	["false", falseTrigger, 0],
-	// Said uses False (GameScript.cpp:418) — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
+	// Said uses False (GameScript.cpp:422) — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	["said", falseTrigger, 0],
-	["oncreation", (sender) => Number(sender.matchTrigger(TRIGGER.oncreation)), 0], // Triggers.cpp:854
-	["or", (_sender, trigger) => trigger.int0Parameter, 0], // Triggers.cpp:1689
-	["true", () => 1, 0], // Triggers.cpp:1341
+	["oncreation", (sender) => Number(sender.matchTrigger(TRIGGER.oncreation)), 0], // Triggers.cpp:858
+	["or", (_sender, trigger) => trigger.int0Parameter, 0], // Triggers.cpp:1699
+	["true", () => 1, 0], // Triggers.cpp:1351
 	// GemRB binds NextTriggerObject to NULL and handles it inline via
-	// NextTriggerObjectID (GameScript.cpp:1592, 1604); the entry exists so the IDS
+	// NextTriggerObjectID (GameScript.cpp:1595, 1604); the entry exists so the IDS
 	// row resolves without a "couldn't assign" warning.
 	["nexttriggerobject", null, 0],
-	// Bit-family triggers (Triggers.cpp:530–604; registered GameScript.cpp:80,
+	// Bit-family triggers (Triggers.cpp:534–608; registered GameScript.cpp:84,
 	// 161–163). Unlike the actions, they never SetVariable — HandleBitMod works
 	// on the local copy and the trigger tests the result against zero. An
 	// invalid variable scope (checkVariable null) fails the trigger.
@@ -113,14 +113,14 @@ export const triggerLinks = [
 		"bitglobal",
 		(sender, trigger, runtime) => {
 			let value = runtime.variables.checkVariable(sender, trigger.string0Parameter);
-			if (value === null) return 0; // Triggers.cpp:534–535
+			if (value === null) return 0; // Triggers.cpp:538–539
 			const mod = setBits(value, trigger.int0Parameter, trigger.int1Parameter);
 			if (mod !== null) value = mod;
 			return value !== 0 ? 1 : 0;
 		},
 		TF_MERGESTRINGS,
 	],
-	// GlobalBAndGlobal_Trigger (Triggers.cpp:567–577): AND of two variables is
+	// GlobalBAndGlobal_Trigger (Triggers.cpp:571–581): AND of two variables is
 	// nonzero. — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	[
 		"globalbandglobal",
@@ -133,7 +133,7 @@ export const triggerLinks = [
 		},
 		TF_MERGESTRINGS,
 	],
-	// GlobalBAndGlobalExact (Triggers.cpp:579–589): value2's bits are all set in value1.
+	// GlobalBAndGlobalExact (Triggers.cpp:583–593): value2's bits are all set in value1.
 	// The variables are ieDword, so the comparison is unsigned — bit 31 has to match
 	// (`(v1 & v2) >>> 0 === v2 >>> 0`); the shadowed second copy in VariableLinks.js did
 	// it that way and this canonical one used a signed compare (w10 GS-11 merged the two
@@ -149,7 +149,7 @@ export const triggerLinks = [
 		},
 		TF_MERGESTRINGS,
 	],
-	// GlobalBitGlobal_Trigger (Triggers.cpp:591–604): BitOp(value1, value2) is
+	// GlobalBitGlobal_Trigger (Triggers.cpp:595–608): BitOp(value1, value2) is
 	// nonzero; value1 is never written back. — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	[
 		"globalbitglobal",
@@ -163,8 +163,8 @@ export const triggerLinks = [
 		},
 		TF_MERGESTRINGS,
 	],
-	// MarkedSpell trigger family (Triggers.cpp:2343–2370; registered
-	// GameScript.cpp:151,256,424). SetMarkedSpell_Trigger delegates to the same
+	// MarkedSpell trigger family (Triggers.cpp:2353–2380; registered
+	// GameScript.cpp:155,260,428). SetMarkedSpell_Trigger delegates to the same
 	// GSUtils.setMarkedSpell as the action and always returns true.
 	// — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	[
@@ -175,7 +175,7 @@ export const triggerLinks = [
 		},
 		0,
 	],
-	// ForceMarkedSpell_Trigger (Triggers.cpp:2351–2360): unconditional stamp,
+	// ForceMarkedSpell_Trigger (Triggers.cpp:2361–2370): unconditional stamp,
 	// 0 for non-actors. — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	[
 		"forcemarkedspell",
@@ -187,7 +187,7 @@ export const triggerLinks = [
 		},
 		0,
 	],
-	// IsMarkedSpell (Triggers.cpp:2362–2370): equality test, actor-only.
+	// IsMarkedSpell (Triggers.cpp:2372–2380): equality test, actor-only.
 	// — verified, unit-tested (r1829-scriptlinks-triggers.test.js).
 	[
 		"ismarkedspell",
@@ -201,9 +201,9 @@ export const triggerLinks = [
 ];
 
 // Objects.cpp selector families — thin wrappers over the ported Matching
-// helpers (GameScript.cpp:1090–1280 link table). Ordinal prefixes index the
+// helpers (GameScript.cpp:1094–1284 link table). Ordinal prefixes index the
 // xth-nearest helpers; the table is alphabetical because FindLink matches
-// by prefix (GameScript.cpp:1284–1298), so a name must precede its extensions.
+// by prefix (GameScript.cpp:1288–1302), so a name must precede its extensions.
 const ordinals = [
 	"",
 	"second",
@@ -236,8 +236,8 @@ for (let i = 0; i < 10; i++) {
 		],
 		[`${ord}nearestenemyoftype`, (s, t, f, m) => m.xthNearestEnemyOfType(s, t, i, f)], // :910–958
 		// Upstream binds the three "mygroupoftype" rows of the fourth/fifth/eighth families to
-		// *EnemyOfType helpers — FourthNearestEnemyOfType (GameScript.cpp:1152),
-		// FifthNearestEnemyOfType (:1145) and EighthNearestEnemyOfType (:1131), each with its own
+		// *EnemyOfType helpers — FourthNearestEnemyOfType (GameScript.cpp:1156),
+		// FifthNearestEnemyOfType (:1149) and EighthNearestEnemyOfType (:1135), each with its own
 		// ordinal — while every other family uses the real MyGroupOfType helper. The port passes
 		// `i`, so it reproduces the binding; the earlier comment's "all map to Eighth" was wrong
 		// and hid which function each row names (R26-T3, r2116).
@@ -247,17 +247,17 @@ for (let i = 0; i < 10; i++) {
 				i === 3 || i === 4 || i === 7
 					? m.xthNearestEnemyOfType(s, t, i, f)
 					: xthNearestMyGroupOfType(s, t, i, f),
-		], // :960–1008
+		], // :964–1012
 	);
 }
 // The typo aliases must reuse the *same* handler instance as the "eighth" row
-// (GemRB binds both names to one function pointer, GameScript.cpp:1132–1134);
+// (GemRB binds both names to one function pointer, GameScript.cpp:1136–1138);
 // distinct closures with identical behavior would report a false IDS collision.
 const eighthHandler = (n) => selectorLinks.find(([name]) => name === `eighth${n}`)[1];
 selectorLinks.push(
 	["farthest", (_s, t, f) => xthNearestOf(t, -1, f)], // Objects.cpp:795–803
 	["nearestenemysummoned", (s, t, f, m) => m.closestEnemySummoned(s, t, f)], // Objects.cpp:905–908
-	// iwd/bg2 typo aliases (GameScript.cpp:1132–1134)
+	// iwd/bg2 typo aliases (GameScript.cpp:1136–1138)
 	["eigthnearestenemyof", eighthHandler("nearestenemyof")],
 	["eigthnearestenemyoftype", eighthHandler("nearestenemyoftype")],
 	["eigthnearestmygroupoftype", eighthHandler("nearestmygroupoftype")],
@@ -523,7 +523,7 @@ selectorLinks.push(
 		},
 	],
 );
-// "marked" is a PST alias of LastMarkedObject (GameScript.cpp:1161,1169) — verified,
+// "marked" is a PST alias of LastMarkedObject (GameScript.cpp:1165,1173) — verified,
 // unit-tested (object-alias.test.js).
 selectorLinks.push(["marked", selectorLinks.find(([n]) => n === "lastmarkedobject")[1]]);
 export const objectLinks = [
@@ -546,7 +546,7 @@ export const objectLinks = [
 
 // Objects.cpp:1339–1386. The inactive AVClass selector always succeeds.
 // IDS targeting functions (Objects.cpp:1204–1386, idsnames table
-// GameScript.cpp:1266–1281).
+// GameScript.cpp:1270–1285).
 export const idsLinks = [
 	["align", idAlignment],
 	["alignmen", idAlignment],

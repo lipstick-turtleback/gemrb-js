@@ -82,7 +82,7 @@ const tick = (n = 1) => {
 	for (let t = 0; t < n; t++) {
 		clock += 66;
 		eng.updateGameLoop();
-		// the draw pass's UpdateDrawingState (Map.cpp:1051) — fires melee attack projectiles
+		// the draw pass's UpdateDrawingState (Map.cpp:1033) — fires melee attack projectiles
 		for (const a of map.actors) a.updateDrawingState?.();
 	}
 };

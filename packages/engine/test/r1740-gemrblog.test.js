@@ -19,7 +19,7 @@ import {
 import { pathJoin, setVFSConfig } from "@gemrb-js/formats/core/System/VFS.js";
 
 // The boot passes the real VFS PathJoin; drop case resolution so the fake roots need no
-// host filesystem (resolveCase is a no-op unless CaseSensitive, VFS.cpp:349–375).
+// host filesystem (resolveCase is a no-op unless CaseSensitive, VFS.cpp:358–389).
 setVFSConfig({ CaseSensitive: false });
 
 /** A fake `fopen(path,"wb")`: records the paths it opens and the bytes it receives. */

@@ -8,14 +8,14 @@
  * Oracle spans (verified this turn):
  * - `Bitmap.h:39–84`: `bytes = ceil(w*h/8)`, index `y*w + x`, byte `i/8`, bit `i%8` (LSB-first),
  *   `GetAt(p, oobval)` returns `oobval` outside the mask.
- * - `Map.cpp:711–717` `FogMapSize` = `XCellCount*2 + largefog` by `YCellCount*2 + largefog`,
- *   `largefog = !HasFeature(SMALL_FOG)` (`GameData.cpp:1050`); `Map.cpp:193–194` two zeroed
+ * - `Map.cpp:693–699` `FogMapSize` = `XCellCount*2 + largefog` by `YCellCount*2 + largefog`,
+ *   `largefog = !HasFeature(SMALL_FOG)` (`GameData.cpp:1054`); `Map.cpp:193–194` two zeroed
  *   bitmaps; `FogRenderer.h:44–56` `FogPoint(p) = p/32`.
- * - `Map.cpp:3017–3030` `ExploreTile`: inside → explored always, visible unless `fogOnly`;
- *   outside → false, no write. `Map.cpp:2711–2719` `IsVisible`/`IsExplored` =
+ * - `Map.cpp:3010–3023` `ExploreTile`: inside → explored always, visible unless `fogOnly`;
+ *   outside → false, no write. `Map.cpp:2704–2712` `IsVisible`/`IsExplored` =
  *   `FogTileUncovered(pos, &mask) || debug flag`, and `FogTileUncovered` returns **true** for a
  *   null mask (`:720–726`).
- * - `AREImporter.cpp:1621–1624` the explored bytes are copied up to the map's own bitmap size.
+ * - `AREImporter.cpp:1612–1615` the explored bytes are copied up to the map's own bitmap size.
  *
  * Fixtures: synthetic tile maps only (10×12 cells), so the fog map is 20×24 (SmallFog) or
  * 21×25 (default). No install needed.
@@ -127,7 +127,7 @@ describe('fog-of-war.md (opening + "which bits are read") — ExploreTile writes
 		assert.equal(m.exploreTile(new FogPoint(21, 24), false), false, "one past it is out");
 	});
 
-	it("the ARE explored bytes seed only the bytes the map has (AREImporter.cpp:1621–1624)", () => {
+	it("the ARE explored bytes seed only the bytes the map has (AREImporter.cpp:1612–1615)", () => {
 		const seeded = new Uint8Array(100).fill(0xff);
 		const m = map(smallFog({ exploredBitmap: seeded }));
 		assert.equal(m.exploredBitmap.getBytes(), 60);

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Actor paths that used to ride unwired service hooks: ApplyModal's
-// core->ApplySpellPoint (Actor.cpp:8062–8078), PersonalizePSTString (:6543–6555),
+// core->ApplySpellPoint (Actor.cpp:8102–8118), PersonalizePSTString (:6543–6555),
 // DialogInterrupt's Dialog verbal check (:4100–4114), the FT_* feedback types
-// (Interface.h:243–252) and ChunkActor (:4240–4280).
+// (Interface.h:245–254) and ChunkActor (:4240–4280).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -71,7 +71,7 @@ test("feedback checks use the real FT_* types", () => {
 	assert.deepEqual([FT.TOHIT, FT.COMBAT, FT.STATES, FT.MISC, FT.CASTING], [1, 2, 8, 32, 64]);
 });
 
-test("ChunkActor turns a visible corpse into a body-part fountain (Actor.cpp:4240–4280)", () => {
+test("ChunkActor turns a visible corpse into a body-part fountain (Actor.cpp:4278–4318)", () => {
 	const added = [];
 	const cleared = [];
 	const map = {
@@ -117,7 +117,7 @@ test("ChunkActor turns a visible corpse into a body-part fountain (Actor.cpp:424
 	assert.equal(getDictionary().get("Gore") ?? 0, 0, "Gore is off by default");
 });
 
-test("Disabled reads the CantUseItem / CantUseItemType / ItemUsability effects (Actor.cpp:10245–10262)", () => {
+test("Disabled reads the CantUseItem / CantUseItemType / ItemUsability effects (Actor.cpp:10319–10336)", () => {
 	const actor = new Actor();
 	const asked = [];
 	actor.fxqueue = {
@@ -138,7 +138,7 @@ test("Disabled reads the CantUseItem / CantUseItemType / ItemUsability effects (
 	);
 });
 
-test("UpdateFatigue: luck from fatigmod, and a rested PC loses the fatigue icon (Actor.cpp:3209–3226)", () => {
+test("UpdateFatigue: luck from fatigmod, and a rested PC loses the fatigue icon (Actor.cpp:3219–3236)", () => {
 	const removed = [];
 	const added = [];
 	let luck = -1;

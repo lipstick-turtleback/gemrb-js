@@ -45,8 +45,8 @@ let cacheBytes = 0;
  */
 class CacheDirectory extends Map {
 	/** Every insertion counts its bytes; a replaced entry's bytes leave the total first. The
-	 * directory is exported, so callers that delete straight out of it (`Interface.cpp:2530`
-	 * LoadGame, `:3767–3772` SwapoutArea) must not leave the counter counting gone bytes
+	 * directory is exported, so callers that delete straight out of it (`Interface.cpp:2535`
+	 * LoadGame, `:3765–3770` SwapoutArea) must not leave the counter counting gone bytes
 	 * (wave-16 W16-S1-01, the `delete` sibling of W15-06). */
 	set(key, bytes) {
 		if (super.has(key)) cacheBytes -= super.get(key)?.length ?? 0;
@@ -85,14 +85,14 @@ function evictCacheBytes() {
 }
 
 /**
- * `config.CachePath` (InterfaceConfig.h:48 — `path_t CachePath = "./Cache2"`). It names the
+ * `config.CachePath` (InterfaceConfig.h:48 — `path_t CachePath = "Cache2"`). It names the
  * prefix every cache entry carries; the bytes themselves live in `cacheDirectory` (this file's
  * header), so the value is the path law, not a real directory. Upstream takes it from the
  * config (Interface.cpp:281) and clears the directory at startup unless KeepCache is set
  * (:305–312); `boot` feeds the host's value in through `setCachePath` for the same reason a
  * host-supplied `GamePath` reaches the VFS.
  */
-export let CachePath = "./Cache2";
+export let CachePath = "Cache2";
 
 /**
  * Set the cache prefix from the parsed config. An empty value keeps upstream's default rather
@@ -115,7 +115,7 @@ export function setCachePath(value) {
 	return true;
 }
 
-/** A cache filename is case-insensitive: FileExists (FileCache.cpp:25) / ResolveCase (System/VFS.cpp:349). */
+/** A cache filename is case-insensitive: FileExists (FileCache.cpp:25) / ResolveCase (System/VFS.cpp:358). */
 function cacheKey(path) {
 	if (cacheDirectory.has(path)) return path;
 	const folded = path.toLowerCase();

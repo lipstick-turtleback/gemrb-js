@@ -2,14 +2,14 @@
 // packages/engine-docs/mechanics/magic/time-stop.md, driven through the engine's own Game and the
 // registered opcode-231 descriptor (the map side is the sibling time-stop.map.test.js):
 //  - the handler's unsigned halving, end = (G + floor(((D − G) mod 2^32) / 2)) mod 2^32
-//    (FXOpcodes.cpp:6439–6445), checked against a BigInt evaluation of the same expression so a
+//    (FXOpcodes.cpp:6473–6479), checked against a BigInt evaluation of the same expression so a
 //    regression to double arithmetic shows up as a wrong end, not as a rounding difference;
 //  - Effect::PrepareDuration's seconds → ticks step, 15 ticks per second
-//    (Effect.cpp:181–184, Interface.h:101);
-//  - Game::TimeStop's single owner/end pair (Game.cpp:2137–2141) and TimeStoppedFor's three
-//    exemptions, which never compare the deadline (Game.cpp:2144–2153);
+//    (Effect.cpp:181–184, Interface.h:102);
+//  - Game::TimeStop's single owner/end pair (Game.cpp:2221–2225) and TimeStoppedFor's three
+//    exemptions, which never compare the deadline (Game.cpp:2228–2237);
 //  - IsTimestopActive against RemainingTimestop at both ends of the 32-bit wrap
-//    (Game.cpp:2431–2440), and the null owner the PST opcode installs
+//    (Game.cpp:2515–2524), and the null owner the PST opcode installs
 //    (PSTOpcodes.cpp:1146–1150).
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -19,7 +19,7 @@ import { buildPstOpcodes } from "@gemrb-js/engine/plugins/PSTOpcodes/PSTOpcodes.
 
 /**
  * The oracle's arithmetic evaluated in BigInt, independent of the handler's 32-bit Number
- * arithmetic: `(fx->Duration - GameTime) / 2 + GameTime` over `ieDword` (FXOpcodes.cpp:6442).
+ * arithmetic: `(fx->Duration - GameTime) / 2 + GameTime` over `ieDword` (FXOpcodes.cpp:6476).
  */
 function oracleEnd(gameTime, duration) {
 	const g = BigInt(gameTime >>> 0);
@@ -69,7 +69,7 @@ test("the page's Signedness table: the oracle formula and the handler's end are 
 		assert.equal(game.timestopEnd, end, `port at G=${gameTime} D=${duration}`);
 	}
 	// A raw duration at or below GameTime still installs an *active* stop: `(D − G)` wraps at
-	// 32 bits and the halving is a shift (FXOpcodes.cpp:6442), so the end lands about 2³¹ ticks
+	// 32 bits and the halving is a shift (FXOpcodes.cpp:6476), so the end lands about 2³¹ ticks
 	// ahead of GameTime. Each row below is checked against `isTimestopActive`, not just its end.
 	for (const [gameTime, duration] of [
 		[100, 99],

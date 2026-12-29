@@ -69,7 +69,7 @@ test("first map load after the HUD panes appends the load hint to MsgSys", {
 		filesystem: new NodeFilesystem(path),
 		compression: nodeCompression,
 		config: { gamePath: path },
-		// Interface::LoadProgress (Interface.cpp:3116–3133) swaps the video buffers.
+		// Interface::LoadProgress (Interface.cpp:3118–3135) swaps the video buffers.
 		video: { init: () => 0, swapBuffers: () => swaps++ },
 		logger: quiet,
 	});
@@ -102,7 +102,7 @@ test("first map load after the HUD panes appends the load hint to MsgSys", {
 			return append(text);
 		};
 
-		// Game::LoadMap (Game.cpp:856–902): uncached map → StartLoadScreen/
+		// Game::LoadMap (Game.cpp:859–906): uncached map → StartLoadScreen/
 		// SetLoadScreen, then LoadProgress(100) → EndLoadScreen.
 		eng.game.services.loadMapResource = () => ({ getScriptRef: () => "AR0602" });
 		assert.equal(eng.game.loadMap("AR0602", true), 0);
@@ -203,7 +203,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	// The campaign exit is engine law (GUICommonWindows.returnToStart runs
 	// GemRB.QuitGame + GemRB.SetNextScript("Start"), GUIOPT.py:475–476), so the host has no
 	// seam to watch for it: the assertion reads the engine's own next-script field
-	// (Interface.h:344). Each phase clears it first so a stale value cannot pass.
+	// (Interface.h:346). Each phase clears it first so a stale value cannot pass.
 	const rootSvc = () => eng.guiScriptSvc();
 	const clearExit = () => rootSvc().setNextScript("");
 	const exitTarget = () => getNextScript();
@@ -302,8 +302,8 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	const records = getScriptingView("GUIREC", 2);
 	assert.equal(hud.getTopWindow(), records);
 	// GUIREC.py:121–127 — the harness PC's portrait is "None": Actor::CopyPortrait returns null
-	// for it ("skip our fallback", Actor.cpp:6481), GetPlayerPortrait's Sprite is None, and
-	// Button_SetPicture(None, "NOPORTMD") clears the button (GUIScript.cpp:3380–3382, CHU-51).
+	// for it ("skip our fallback", Actor.cpp:6521), GetPlayerPortrait's Sprite is None, and
+	// Button_SetPicture(None, "NOPORTMD") clears the button (GUIScript.cpp:3381–3383, CHU-51).
 	assert.equal(
 		records.getControl(2).picture,
 		null,
@@ -441,7 +441,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(hud.manager.modalWindow()?.windowId, 17);
 	const playback = getAudioPlayback();
 	// `GemRB.PlaySound (sound, CHAN_CHAR1, 0, 0, SND_SPEECH)` plays through `Play`, not the
-	// speech source (GUIScript.cpp:3752–3777; the SND_SPEECH flag only stops speech when the
+	// speech source (GUIScript.cpp:3753–3778; the SND_SPEECH flag only stops speech when the
 	// reference is None). Spying on `playSpeech` pinned the port's old DIVERGENT path
 	// (AUD-F1, r2111).
 	const play = playback.play.bind(playback);
@@ -859,7 +859,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	// portrait is up only beside WINHEAL, PortraitWindow.py:392–394) and through the real
 	// GemRB.ApplySpell → Interface::ApplySpell → opcode 0x20 path (APPLY-6).
 	const slain = eng.game.getPC(1, false);
-	// The state a death leaves (Actor::Die + CheckOnDeath, Actor.cpp:5788), without the loot drop.
+	// The state a death leaves (Actor::Die + CheckOnDeath, Actor.cpp:5826), without the loot drop.
 	// Raise Dead's own effects test GENERAL (splprot.2da rows 103/113).
 	slain.InternalFlags |= IF.REALLYDIED;
 	slain.setBase(IE.IE_STATE_ID, STATE_DEAD);
@@ -900,10 +900,10 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	// its date — not a TextArea option list, which is what the port used to install here.
 	const notes = (page) => page.getControl(1).text;
 	// Game::AddJournalEntry stamps every entry's chapter from the CHAPTER global
-	// (Game.cpp:1042–1045,1057–1060) and GemRB.GetJournalSize pages by that field
-	// (GUIScript.cpp:5013–5017), so the note written while chapter two was current shows on
+	// (Game.cpp:1046–1049,1061–1064) and GemRB.GetJournalSize pages by that field
+	// (GUIScript.cpp:5031–5035), so the note written while chapter two was current shows on
 	// chapter two even though the SetJournalEntry call named chapter one (that argument only
-	// becomes the entry's Group, GUIScript.cpp:5123).
+	// becomes the entry's Group, GUIScript.cpp:5141).
 	assert.match(notes(journal), /Chapter one user note/);
 	assert.match(notes(journal), /Chapter two user note/);
 	key(GEM_KEY.LEFT);
@@ -1343,7 +1343,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	assert.equal(retryPrompt.getControl(0).isDisabled(), false);
 	// AbandonGame destroyed the running session before the load was requested: upstream's
 	// `GemRB.QuitGame()` → `QuitFlag = QF_QUITGAME` → `Interface::QuitGame` → `game.reset()`
-	// (GUILOAD.py:112–114, Interface.cpp:2491), so there is no area to come back to — the refused
+	// (GUILOAD.py:112–114, Interface.cpp:2496), so there is no area to come back to — the refused
 	// load leaves the prompt over a reset session, which is the closest a JS engine can be to
 	// upstream's `game == nullptr` (GO-27-1, r2117).
 	assert.equal(eng.game.getCurrentArea(), null, "the abandoned session holds no area");
@@ -1354,7 +1354,7 @@ test("BG2:EE HUD uses original CHU windows through screen input", {
 	navigation.resolve(true);
 	await navigation.promise;
 	// The navigation is the host's stub, not a real load: upstream's `LoadGame` rebuilds the game
-	// (`game = std::move(newGame)`, Interface.cpp:2608), so put the same cast back for the second
+	// (`game = std::move(newGame)`, Interface.cpp:2613), so put the same cast back for the second
 	// half of this test instead of leaving the abandoned session empty (GO-27-1, r2117).
 	for (const pc of [fighter, mage]) eng.game.joinParty(pc);
 	eng.game.selectActor(fighter, true, 1);

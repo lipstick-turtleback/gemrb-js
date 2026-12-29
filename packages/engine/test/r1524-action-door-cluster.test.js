@@ -1,5 +1,5 @@
 // r1524 — verify the reviewed door/lock/activate action cluster in the link
-// tables against upstream (Actions.cpp:2351–2385 Lock/Unlock, :2572–2609
+// tables against upstream (Actions.cpp:2354–2388 Lock/Unlock, :2572–2609
 // OpenDoor/CloseDoor, :2764–2815 Activate/Deactivate, :3802–3812
 // MakeUnselectable), including upstream's quirks: OpenDoor on a non-door or a
 // locked door returns WITHOUT ReleaseCurrentAction.
@@ -70,7 +70,7 @@ function rt(target, { features = [], selectActor } = {}) {
 	};
 }
 
-test("r1524: Lock/Unlock set door and container locks (Actions.cpp:2351–2385)", () => {
+test("r1524: Lock/Unlock set door and container locks (Actions.cpp:2354–2388)", () => {
 	const door = mkDoor();
 	const cont = mkContainer();
 	const actor = mkActor();

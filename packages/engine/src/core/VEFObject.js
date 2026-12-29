@@ -233,7 +233,7 @@ export class VEFObject {
 	}
 
 	/** The area the drawn parts cover — what the map's wall cover test asks of an effect. Port
-	 * addition: Map.cpp:1111 passes a composite's missing single object, a null pointer. */
+	 * addition: Map.cpp:1093 passes a composite's missing single object, a null pointer. */
 	drawingRegion() {
 		const region = new Region(this.Pos.x, this.Pos.y, 0, 0);
 		for (const entry of this.drawQueue) {
@@ -348,7 +348,7 @@ export class VEFObject {
 		for (let i = 0; i < count2; i++) this.readEntry(stream);
 	}
 
-	/** GetSingleObjectUptr (VEFObject.cpp:263–275) — moves the sptr out. */
+	/** GetSingleObjectUptr (legacy cf82209b, VEFObject.cpp lines 263–275) — moves the sptr out. */
 	getSingleObjectUptr() {
 		if (this.SingleObject && this.entries.length > 0) {
 			const entry = this.entries[0];
@@ -361,7 +361,7 @@ export class VEFObject {
 		return null;
 	}
 
-	/** GetSingleObject (VEFObject.cpp:277–287). */
+	/** GetSingleObject (VEFObject.cpp:263–273). */
 	getSingleObject() {
 		if (!this.SingleObject || this.entries.length === 0) return null;
 		const entry = this.entries[0];

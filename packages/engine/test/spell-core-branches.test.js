@@ -1,4 +1,4 @@
-// Synthetic pins for the SpellCore/SpellPointCore failure law (GSUtils.cpp:2236–2517):
+// Synthetic pins for the SpellCore/SpellPointCore failure law (GSUtils.cpp:2265–2552):
 // the lost-spell WARNING mid-cast and the lost-target ERROR at the end.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -12,7 +12,7 @@ const castPoint = actionLinksBatch.find(([n]) => n === "spellpoint")[1];
 
 function mkDoor(logs) {
 	return {
-		Type: 4, // ST_DOOR — duration is forced to 0 (GSUtils.cpp:2366)
+		Type: 4, // ST_DOOR — duration is forced to 0 (GSUtils.cpp:2398)
 		SpellResRef: "OTHER",
 		CurrentActionTicks: 5,
 		CurrentActionState: 0,
@@ -51,7 +51,7 @@ function mkRuntime(logs) {
 	};
 }
 
-test("SpellCore warns when a mid-cast action lost its spell (GSUtils.cpp:2263)", () => {
+test("SpellCore warns when a mid-cast action lost its spell (GSUtils.cpp:2292)", () => {
 	const logs = [];
 	const door = mkDoor(logs);
 	cast(
@@ -70,7 +70,7 @@ test("SpellCore warns when a mid-cast action lost its spell (GSUtils.cpp:2263)",
 	);
 });
 
-test("SpellCore logs ERROR when the cast lost its target (GSUtils.cpp:2398)", () => {
+test("SpellCore logs ERROR when the cast lost its target (GSUtils.cpp:2430)", () => {
 	const logs = [];
 	const door = mkDoor(logs);
 	cast(
@@ -89,7 +89,7 @@ test("SpellCore logs ERROR when the cast lost its target (GSUtils.cpp:2398)", ()
 	assert.equal(door.released, true);
 });
 
-test("SpellPointCore warns and logs ERROR with its own owner text (GSUtils.cpp:2413, 2512)", () => {
+test("SpellPointCore warns and logs ERROR with its own owner text (GSUtils.cpp:2445, 2512)", () => {
 	const logs = [];
 	const door = mkDoor(logs);
 	castPoint(

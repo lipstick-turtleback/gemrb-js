@@ -1,4 +1,4 @@
-// Interface::LoadPlugins (Interface.cpp:1153–1190): skip/delay flags from the
+// Interface::LoadPlugins (Interface.cpp:1154–1191): skip/delay flags from the
 // config, the loader walk, zero plugins throws, required 2DA/INI/TLK/BAM
 // availability throws; RunInitializers runs after loading. Plus the audio
 // member stores (:1312–1331).

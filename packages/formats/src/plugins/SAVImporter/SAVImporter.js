@@ -41,7 +41,7 @@ const SIGNATURE = "SAV V1.0";
 
 function isEntryName(name) {
 	// IESDP sav_v1: ASCIIZ. The writer and loader use flat cache filenames
-	// (Interface.cpp:3904–3925, SAVImporter.cpp:44–55).
+	// (Interface.cpp:3902–3923, SAVImporter.cpp:44–55).
 	// Port deviation (marked): upstream only checks fnlen==0 and lowercases the
 	// name (SAVImporter.cpp:30–55); the printable/":"/duplicate rejection here is
 	// stricter than upstream, which loads such archives.

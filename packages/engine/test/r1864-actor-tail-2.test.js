@@ -1,4 +1,4 @@
-// Actor's last un-pinned prose claims, part 2 (r1864): AddAnimation (Actor.cpp:2320–2337),
+// Actor's last un-pinned prose claims, part 2 (r1864): AddAnimation (Actor.cpp:2323–2340),
 // GetActionButtonRow (:9088–9097) and GetItemSlotInfo (:5955–5991). The last one carried a real
 // divergence — the port never released the cached Item that upstream frees on both exit paths.
 // SPDX-License-Identifier: GPL-2.0-or-later

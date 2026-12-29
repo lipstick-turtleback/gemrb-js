@@ -1,7 +1,7 @@
 // r1403 — rule-12 batch: five more upstream logs restored (all were silent early-returns):
 //  - AreaAnimation::InitAnimation: "Cannot load animation: {}" (AreaAnimation.cpp:55)
 //    and "Will not load empty animation: {}" (:61)
-//  - Game::GetXPFromCR: "Cannot find moncrate.2da!" (Game.cpp:1211–1214)
+//  - Game::GetXPFromCR: "Cannot find moncrate.2da!" (Game.cpp:1215–1218)
 //  - Item::GetCastingDistance: "Cannot retrieve item header!!! required header: {},
 //    maximum: {}" (Item.cpp:248–250)
 //  - KeyMap::InitializeKeyMap: "There is no '{}' file..." (KeyMap.cpp:32–34) and
@@ -68,7 +68,7 @@ test("r1403 InitAnimation: missing BAM / empty cycle list log the upstream ERROR
 	);
 });
 
-test("r1403 GetXPFromCR: missing moncrate.2da logs ERROR (Game.cpp:1211–1214)", () => {
+test("r1403 GetXPFromCR: missing moncrate.2da logs ERROR (Game.cpp:1215–1218)", () => {
 	const { lines, result } = capture(() => Game.prototype.getXPFromCR.call({ crtable: null }, 5));
 	assert.equal(result, 0);
 	assert.ok(

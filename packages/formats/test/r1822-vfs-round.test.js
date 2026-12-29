@@ -1,5 +1,5 @@
 // r1822 — VFS.js round pins: MakeDirectories' delimiter walk, DirExists' host seam and
-// the DirectoryIterator skip flags (VFS.cpp:463–478, 168–200, 655–774).
+// the DirectoryIterator skip flags (VFS.cpp:481–500, 168–200, 655–774).
 //
 // The census fix that opened this round (scripts/port-depth.mjs selectBranches) is pinned
 // in scripts/port-depth.test.js; these are the *behavioral* laws the round re-verified
@@ -64,7 +64,7 @@ function fakeFilesystem(directories, files = [], { refuse = () => false, listabl
 
 const strip = (path) => path.replace(/^\/+|\/+$/g, "");
 
-test("MakeDirectories creates every component prefix in order (VFS.cpp:463–478)", (t) => {
+test("MakeDirectories creates every component prefix in order (VFS.cpp:481–500)", (t) => {
 	t.after(() => setPlatformFilesystem(null));
 	const fs = fakeFilesystem([]);
 	setPlatformFilesystem(fs);
@@ -93,7 +93,7 @@ test("MakeDirectories skips the empty parts of absolute and trailing-delimiter p
 	assert.deepEqual(fs.made, []);
 });
 
-test("MakeDirectories stops at the first refusal (VFS.cpp:471–473)", (t) => {
+test("MakeDirectories stops at the first refusal (VFS.cpp:493–495)", (t) => {
 	t.after(() => setPlatformFilesystem(null));
 	const fs = fakeFilesystem([], [], { refuse: (path) => path === "a/b" });
 	setPlatformFilesystem(fs);
@@ -101,7 +101,7 @@ test("MakeDirectories stops at the first refusal (VFS.cpp:471–473)", (t) => {
 	assert.deepEqual(fs.made, ["a", "a/b"], "no deeper prefix is attempted");
 });
 
-test("DirExists asks the host seam whether the path is a directory (VFS.cpp:168–200)", (t) => {
+test("DirExists asks the host seam whether the path is a directory (VFS.cpp:172–204)", (t) => {
 	t.after(() => setPlatformFilesystem(null));
 	setPlatformFilesystem(fakeFilesystem(["save", "save/slot"], ["Chitin.key"]));
 	assert.equal(dirExists("save"), true);
@@ -113,7 +113,7 @@ test("DirExists asks the host seam whether the path is a directory (VFS.cpp:168�
 	assert.equal(dirExists("save"), false);
 });
 
-test("DirectoryIterator's flags drop whole classes and follow the predicate (VFS.cpp:684–760)", (t) => {
+test("DirectoryIterator's flags drop whole classes and follow the predicate (VFS.cpp:715–791)", (t) => {
 	t.after(() => setPlatformFilesystem(null));
 	const fs = fakeFilesystem(
 		["Game", "Game/data"],
@@ -147,7 +147,7 @@ test("DirectoryIterator's flags drop whole classes and follow the predicate (VFS
 	filtered.setFilterPredicate({ test: (name) => name.endsWith(".key") });
 	assert.deepEqual(names(filtered), ["Chitin.key"]);
 
-	// a chained predicate is the conjunction of both (VFS.cpp:691–699)
+	// a chained predicate is the conjunction of both (VFS.cpp:722–730)
 	const chained = new DirectoryIterator("Game");
 	chained.setFlags(DirectoryIterator.Files, true);
 	chained.setFilterPredicate({ test: (name) => name.endsWith(".key") });
@@ -157,7 +157,7 @@ test("DirectoryIterator's flags drop whole classes and follow the predicate (VFS
 	assert.deepEqual(names(chained), [], "chain=false replaces the predicate instead");
 });
 
-test("DirectoryIterator's GetFullPath is PathAppend(Path, name) (VFS.cpp:712–719)", (t) => {
+test("DirectoryIterator's GetFullPath is PathAppend(Path, name) (VFS.cpp:743–750)", (t) => {
 	t.after(() => setPlatformFilesystem(null));
 	setPlatformFilesystem(fakeFilesystem(["Game"], ["Game/Chitin.key"], { listable: ["Game"] }));
 	const it = new DirectoryIterator("Game");

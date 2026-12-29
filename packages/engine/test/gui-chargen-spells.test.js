@@ -113,8 +113,12 @@ for (const [edition, install, env] of [
 		fillPage();
 		assert.equal(click(picker.getControl(0)), true);
 		assert.equal(book.getKnownSpellsCount(type, 0), startingKnown + initial);
-		assert.equal(manager.isOpenWindow(picker), true, "another stock spell page follows");
-
+		// GemRB 0.9.6 unhardcoded/bg2ee/splwizkn.2da:4 gives a level-one mage two first-circle picks only.
+		if (edition === "EE") {
+			assert.equal(initial, 2);
+			assert.equal(manager.isOpenWindow(picker), false);
+			assert.deepEqual(scripts.splice(0), ["GUICG6"]);
+		} else assert.equal(manager.isOpenWindow(picker), true, "another classic spell page follows");
 		picker = show();
 		assert.ok(picker);
 		const learning = eng.gameData.loadTable("splwizkn", true);

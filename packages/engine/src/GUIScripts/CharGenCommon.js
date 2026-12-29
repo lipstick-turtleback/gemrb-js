@@ -101,7 +101,7 @@ export function slotActor(svc, owner) {
 	return pc ?? null;
 }
 
-/** GemRB.SetPlayerStat (GUIScript.cpp:6171–6186) with its default pcf = 1. */
+/** GemRB.SetPlayerStat (GUIScript.cpp:6189–6204) with its default pcf = 1. */
 export function setPlayerStat(svc, pc, statID, value, pcf = true) {
 	return setCreatureStat(pc, statID, value, pcf, svc?.hasFeature ?? null);
 }

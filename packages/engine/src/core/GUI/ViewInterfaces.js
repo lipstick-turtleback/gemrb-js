@@ -15,8 +15,8 @@
 //     `core/GUI/Control.js`: `controlActionKey()` is `ControlActionKey::BuildKeyValue`
 //     (`type | mod << 8 | button << 16 | count << 24`) with `ACTION_DEFAULT_KEY` =
 //     ControlActionKey(Click, 0, GEM_MB_ACTION, 1) (Control.h:47), `responderStack` is
-//     pushed/popped around the handler (Control.cpp:319–323), and `Window.js` consumes
-//     `Responder`/`isExecutingResponseHandler` (Window.cpp:363–367,383–385,621).
+//     pushed/popped around the handler (Control.cpp:321–325), and `Window.js` consumes
+//     `Responder`/`isExecutingResponseHandler` (Window.cpp:366–370,386–388,624).
 // There is no separate JS file because the two protocols are C++ interfaces, not behavior:
 // JS needs no vtable, so each consumer owns its fold. Recorded in docs/engine/decisions.md
 // (r1744 S5-16).

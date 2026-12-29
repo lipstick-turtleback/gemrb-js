@@ -30,7 +30,7 @@ test("the console shorthands reach engine seams instead of dropping", async () =
 	eng.game.selectActor(pc, true, 1);
 	const svc = eng.guiScriptSvc();
 
-	// gps -> GemRB.GetPlayerStat (GUIScript.cpp:6122–6151).
+	// gps -> GemRB.GetPlayerStat (GUIScript.cpp:6140–6169).
 	assert.equal(svc.getPlayerStat(pc, IE.IE_HITPOINTS), pc.getStat(IE.IE_HITPOINTS));
 	assert.equal(svc.getPlayerStat(pc, IE.IE_HITPOINTS, 1), pc.getBase(IE.IE_HITPOINTS));
 	// the base/modified distinction survives: an unmodified actor's base equals current
@@ -42,7 +42,7 @@ test("the console shorthands reach engine seams instead of dropping", async () =
 	assert.equal(typeof svc.evaluateString, "function");
 	// CheckVar -> CheckVariable on GameControl's sender / the current area.
 	assert.equal(typeof svc.checkVar("CONSOLEVAR", "GLOBAL"), "number");
-	// ConsoleWindowLog clamps past the level count to DEBUG (GUIScript.cpp:7984).
+	// ConsoleWindowLog clamps past the level count to DEBUG (GUIScript.cpp:8002).
 	svc.consoleWindowLog(LOG_LEVEL.count);
 	svc.consoleWindowLog(LOG_LEVEL.ERROR);
 	// MoveToArea refuses a map that does not exist and names it (rule 12).

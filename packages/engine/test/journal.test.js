@@ -90,7 +90,7 @@ test("journal feedback builds GemRB's markup, keeps the first line and the base-
 		getStringSound: (ref) => (ref === 77 ? "notice" : ""),
 		emit: (event) => events.push(event),
 	});
-	// Game.cpp:1068–1088 — "\n[color=bcefbc]" + JournalChange + " - [/color]
+	// Game.cpp:1072–1092 — "\n[color=bcefbc]" + JournalChange + " - [/color]
 	// [p][color=ffd4a9]" + first line + "[/color][/p]"
 	const markup = (line) =>
 		`\n[color=bcefbc]Journal updated - [/color][p][color=ffd4a9]${line}[/color][/p]`;
@@ -171,7 +171,7 @@ test("addJournalEntry takes upstream's four arguments and ignores an extra chapt
 	const game = gameState();
 	const journal = new Journal(game, { getStringSound: () => "", emit: () => {} });
 	game.locals.set("CHAPTER", 3);
-	// upstream Game.cpp:1029 has no fifth parameter; extra arguments must not reach the entry
+	// upstream Game.cpp:1033 has no fifth parameter; extra arguments must not reach the entry
 	journal.addJournalEntry(31, Unsolved, 5, 0, 9);
 	const entry = journal.entries.find((e) => e.strRef === 31);
 	assert.equal(entry.chapter, 3, "the CHAPTER global, not the caller's extra argument");

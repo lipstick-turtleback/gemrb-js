@@ -40,7 +40,7 @@ test("RV59-1: IWD2's Stealth and Thieving gates ask GetSkill, not the trained ra
 	// no ranks, but a Dex bonus the skill applies to an untrained-usable skill
 	const untrainedDex = mkPc({ skills: { [IE.IE_STEALTH]: 2, [IE.IE_HIDEINSHADOWS]: 2 } });
 	assert.equal(canUseActionButton(untrainedDex, ACT.STEALTH, svc), true);
-	// ranks on paper, but GetSkill answers -1 for a trained-only skill without them (Actor.cpp:10413)
+	// ranks on paper, but GetSkill answers -1 for a trained-only skill without them (Actor.cpp:10487)
 	const lockless = mkPc({
 		raw: { [IE.IE_LOCKPICKING]: 1 },
 		skills: { [IE.IE_LOCKPICKING]: -1, [IE.IE_PICKPOCKET]: 0 },

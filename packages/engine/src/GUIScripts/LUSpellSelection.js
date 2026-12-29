@@ -45,13 +45,13 @@ const PROHIBITED = new Color(200, 0, 0, 100);
 const SPECIALIST = new Color(0, 200, 0, 100);
 
 /**
- * OpenSpellsWindow (LUSpellSelection.py:47–223) — the spell picker of every game family.
+ * OpenSpellsWindow (LUSpellSelection.py:51–301) — the spell picker of every game family.
  *
  * One function with per-game branches, as upstream has it: the classic layout (`GUICG:7` in
- * chargen, `GUIREC:8` on a level-up, 25 spell buttons) and the IWD2 one (`:77–80` thirty buttons,
- * `:131–134` the record sheet's own control ids, `:158–165` the level-up class row the walk is
- * indexed by, `:145` `EnhanceGUI` off so no scrollbar is added). `bookType` is upstream's eighth
- * parameter (`:47`), the IWD2 spellbook the picks go into.
+ * chargen, `GUIREC:8` on a level-up, 25 spell buttons) and the IWD2 one (`:82–85` thirty buttons,
+ * `:141–144` the record sheet's own control ids, `:172–179` the level-up class row the walk is
+ * indexed by, `:155` `EnhanceGUI` off so no scrollbar is added). `bookType` is upstream's eighth
+ * parameter (`:51`), the IWD2 spellbook the picks go into.
  */
 export function openSpellsWindow(
 	pc,
@@ -63,27 +63,27 @@ export function openSpellsWindow(
 	{ chargen = false, recommend = true, bookType = 0 } = {},
 ) {
 	const iwd2 = isIWD2(svc);
-	// :77–80 — IWD2's level-up window is a six-wide grid of thirty buttons; the classic one is a
+	// :82–85 — IWD2's level-up window is a six-wide grid of thirty buttons; the classic one is a
 	// five-wide grid of 24 plus the sorcerer's 25th, added below with the scrollbar.
 	const iwd2LevelUp = iwd2 && !chargen;
 	const buttonCount = iwd2LevelUp ? 30 : BUTTON_COUNT;
-	// RowIndex (:665–681) steps a page at a time: six in chargen and on IWD2, five elsewhere.
+	// RowIndex (:754–770) steps a page at a time: six in chargen and on IWD2, five elsewhere.
 	const columnCount = chargen || iwd2LevelUp ? 6 : 5;
 	// the window, once it exists — bg1's limb below closes it before its own next() runs
 	let spellsWindow = null;
-	/** :84–94 — chargen's next page when there is nothing to learn; a level-up is over. */
+	/** :102–104 — chargen's next page when there is nothing to learn; a level-up is over. */
 	const nextCharGenStep = () => {
 		if (!chargen) {
-			// CloseAndContinue (:326–328): IWD2's chain ends in FinishLevelUp, also without a new spell.
+			// CloseAndContinue (:417–419): IWD2's chain ends in FinishLevelUp, also without a new spell.
 			// Unported, a sorcerer's level without one was lost. Port deviation (rule 25; LUNOSPELL-1):
-			// :84–94 returns for a level without slots (a new bard's), which loses that level upstream.
+			// :102–104 returns for a level without slots (a new bard's), which loses that level upstream.
 			if (iwd2) finishLevelUp(svc);
 			return;
 		}
 		if (isBG2(svc) || isAnyEE(svc))
-			svc.setNextScript("GUICG6"); // :85–86
+			svc.setNextScript("GUICG6"); // :103–103
 		else if (isBG1(svc)) {
-			// :87–89 — bg1 closes the picker itself, then hands over to its own
+			// :103–103 — bg1 closes the picker itself, then hands over to its own
 			// CharGenCommon.next(); that module is not ported (bg2/EE and IWD2 are what boot).
 			spellsWindow?.close();
 			Log(
@@ -92,7 +92,7 @@ export function openSpellsWindow(
 				"OpenSpellsWindow: bg1's CharGenCommon.next is not ported; the spells step stops here",
 			);
 		} else if (isIWD2(svc))
-			svc.setNextScript("CharGen7"); // :90–91
+			svc.setNextScript("CharGen7"); // :103–103
 		else svc.setNextScript("GUICG6");
 	};
 	const slots = svc.gameData.loadTable(table, true);
@@ -110,17 +110,17 @@ export function openSpellsWindow(
 		return null;
 	}
 	const kitMask = kit || GENERALIST_KIT;
-	// :41, :77–79 — the book defaults to the mage book; on IWD2 it is the caller's spellbook (the
+	// :41, :82–84 — the book defaults to the mage book; on IWD2 it is the caller's spellbook (the
 	// class that matches the table), whatever that is.
 	let spellBookType = IE_SPELL_TYPE_WIZARD;
 	if (isIWD2(svc)) spellBookType = bookType;
-	// :181–185 — specialists get one extra pick per level in chargen (IWD2 counts it only
+	// :194–196 — specialists get one extra pick per level in chargen (IWD2 counts it only
 	// for a wizard spellbook). BonusPoints[] is what the memorisation pass later reads.
 	const specialistBonus =
 		chargen &&
 		kitMask !== GENERALIST_KIT &&
 		(!isIWD2(svc) || spellBookType === IE_IWD2_SPELL_WIZARD);
-	// :158–165 — `Class` is the actor's CLASSID, except on an IWD2 level-up, where upstream reads
+	// :172–179 — `Class` is the actor's CLASSID, except on an IWD2 level-up, where upstream reads
 	// the level-up's own class row and its CLASSID (the row is an index into classes.2da).
 	let classId = pc.getStat(IE.IE_CLASS);
 	if (iwd2LevelUp) {
@@ -145,17 +145,17 @@ export function openSpellsWindow(
 			learning.queryFieldSigned(String(level), col) -
 			learning.queryFieldSigned(String(level - diff), col);
 		if (points <= 0) continue;
-		// :186–192 — every page lists the *learnable* spells: the level's mage spells minus
+		// :197–203 — every page lists the *learnable* spells: the level's mage spells minus
 		// the ones already known. The memorisation pass is not a second list chosen up front;
-		// it is entered after the picks are spent (:288–305) and calls ShowKnownSpells().
+		// it is entered after the picks are spent (:377–394) and calls ShowKnownSpells().
 		const spells = getMageSpells(kitMask, pc.getStat(IE.IE_ALIGNMENT), i, svc, classId).filter(
 			({ ref }) => hasSpell(pc, spellBookType, i - 1, ref) < 0,
 		);
 		pages.push({
 			level: i,
-			// MemoBook (:386–420): spell-list index -> HasSpell(...) + 1 (0 = not known)
+			// MemoBook (:475–509): spell-list index -> HasSpell(...) + 1 (0 = not known)
 			memo: new Map(),
-			// Memorization flag (:158, :300) — only the post-learn pass sets it
+			// Memorization flag (:172, :389) — only the post-learn pass sets it
 			memoizing: false,
 			points: points + Number(specialistBonus),
 			bonus: Number(specialistBonus),
@@ -183,7 +183,7 @@ export function openSpellsWindow(
 	spellsWindow = window;
 	const ee = isBG2EE(svc); // the numbers of its controls
 	const inGrid = corrects(svc, "GRIDBAR-1");
-	// :107–140 — the record sheet's own ids on IWD2 (done 33, text 30, points 0x10000022)
+	// :117–150 — the record sheet's own ids on IWD2 (done 33, text 30, points 0x10000022)
 	const done = window.getControl(chargen ? 0 : iwd2 ? 33 : ee ? 42 : 28);
 	const hint = window.getControl(ee ? 41 : chargen ? 27 : iwd2 ? 30 : 26);
 	const remaining = window.getControl(chargen ? 0x1000001b : iwd2 ? 0x10000022 : 0x10000018);
@@ -193,15 +193,15 @@ export function openSpellsWindow(
 		return null;
 	}
 	// Port addition (HLA-SPARE-1): only chargen has a "pick for me" button
-	// (LUSpellSelection.py:123–128); BG2:EE's level-up window authors the same plate as 43, blank
+	// (LUSpellSelection.py:133–138); BG2:EE's level-up window authors the same plate as 43, blank
 	// and without an action.
 	if (corrects(svc, "HLA-SPARE-1") && !chargen) window.getControl(ee ? 43 : 29)?.setVisible(false);
 	const title = window.getControl(0x10000000);
-	// :63–65 — EnhanceGUI is set for every classic non-EE build and never on IWD2, so the added
+	// :68–70 — EnhanceGUI is set for every classic non-EE build and never on IWD2, so the added
 	// scrollbar and the sorcerer's 25th button do not exist there.
 	const enhance = !inGrid && !iwd2;
 	if (enhance && !chargen) {
-		// LUSpellSelection.py:143–149 adds the last icon in classic.
+		// LUSpellSelection.py:153–159 adds the last icon in classic.
 		const button = new Button(new Region(231, 345, 42, 42));
 		button.controlId = 24;
 		window.addSubview(button);
@@ -215,14 +215,14 @@ export function openSpellsWindow(
 	// creation with none, so there the spells after the 24th were out of reach.
 	const classicBar = chargen ? new Region(325, 42, 16, 252) : new Region(290, 142, 16, 252);
 	const scrollbar = iwd2 ? null : addGridScrollBar(window, buttons, classicBar, svc);
-	// LUSpellSelection.py:153 — the picker owns the GUI variable RowIndex (:665)
+	// LUSpellSelection.py:163 — the picker owns the GUI variable RowIndex (:754)
 	// reads for the scroll offset; the port tracked it locally, leaving the shared
 	// dictionary stale for every other script that looks at it (r1489).
 	svc.setVar?.("SpellTopIndex", 0);
 	let pageIndex = 0;
 	let offset = 0;
-	// The recommend button exists only in chargen (`SpellsPickButton`, :168–170); the
-	// memorisation pass disables it (:381–385).
+	// The recommend button exists only in chargen (`SpellsPickButton`, :182–184); the
+	// memorisation pass disables it (:470–474).
 	let pickButton = null;
 
 	function mark() {
@@ -231,7 +231,7 @@ export function openSpellsWindow(
 		for (let i = 0; i < buttons.length && i + offset < spells.length; i++) {
 			const { type } = spells[i + offset];
 			// A memorisation page marks only what it offers: a never-learned button was
-			// disabled by :343–349 before ShowSelectedSpells ran, so it keeps that state (SPB-2).
+			// disabled by :432–438 before ShowSelectedSpells ran, so it keeps that state (SPB-2).
 			if (page.memoizing && !page.learned?.has(spells[i + offset].ref)) continue;
 			const picked = page.memoizing ? memo.has(i + offset) : selected.has(i + offset);
 			const state = picked
@@ -274,7 +274,7 @@ export function openSpellsWindow(
 		hint.setText(svc.getString(entry.spell.SpellDesc));
 		if (!entry.type) return;
 		if (page.memoizing) {
-			// MemorizePress (LUSpellSelection.py:386–420) — toggle the MemoBook entry,
+			// MemorizePress (LUSpellSelection.py:475–509) — toggle the MemoBook entry,
 			// storing HasSpell(...) + 1 so "not known" stays 0 and is skipped on Done.
 			if (page.memo.delete(index)) {
 				page.points++;
@@ -292,7 +292,7 @@ export function openSpellsWindow(
 			page.points++;
 		} else {
 			if (!page.points) return;
-			// LUSpellSelection.py:504–511,637–663 — reserve the last pick for the school.
+			// LUSpellSelection.py:593–600,726–752 — reserve the last pick for the school.
 			if (!canPickSchool(page, entry)) {
 				hint.setText(svc.getString(textRef(svc, 33381)));
 				return;
@@ -304,7 +304,7 @@ export function openSpellsWindow(
 		mark();
 	}
 
-	/** SpellsPickPress (LUSpellSelection.py:593–635). */
+	/** SpellsPickPress (LUSpellSelection.py:682–724). */
 	function pickRecommended() {
 		const page = pages[pageIndex];
 		const ref = (hasSorcererBook(pc) & 3) === 3 ? "splautos" : "splautop";
@@ -341,13 +341,13 @@ export function openSpellsWindow(
 				button.setState(ButtonState.DISABLED);
 				button.setTooltip("");
 				button.setAction(ControlAction.Click, null);
-				setViewFlags(button, ButtonFlags.NO_IMAGE); // LUSpellSelection.py:347–349
+				setViewFlags(button, ButtonFlags.NO_IMAGE); // LUSpellSelection.py:436–438
 				continue;
 			}
-			// :343–349 — the memorisation page only offers what the learn pass put in
+			// :432–438 — the memorisation page only offers what the learn pass put in
 			// `SpellBook`; every other button is disabled, imageless and unpressable, so a spell
 			// that was never learned cannot spend the single memorisation point and then
-			// memorise nothing on Done (`HasSpell(...) == -1`, :412) — SPB-2.
+			// memorise nothing on Done (`HasSpell(...) == -1`, :501) — SPB-2.
 			if (page.memoizing && !page.learned?.has(entry.ref)) {
 				button.setState(ButtonState.DISABLED);
 				button.setTooltip("");
@@ -358,7 +358,7 @@ export function openSpellsWindow(
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.NAND);
 			button.setTooltip(svc.getString(entry.spell.SpellName));
 			button.setAction(ControlAction.Click, () => choose(index));
-			// :494–497 — BG2/EE use the unpressed/pressed pair 2/3, everything else 24/25
+			// :583–586 — BG2/EE use the unpressed/pressed pair 2/3, everything else 24/25
 			if (isBG2(svc) || isAnyEE(svc)) setSprites(svc, button, "GUIBTBUT", 0, 0, 1, 2, 3);
 			else setSprites(svc, button, "GUIBTBUT", 0, 0, 1, 24, 25);
 			setSpellIcon(svc, button, entry.ref, 1);
@@ -371,21 +371,21 @@ export function openSpellsWindow(
 			);
 		}
 		mark();
-		// LUSpellSelection.py:372,472 — the remaining-points token; the memorisation
+		// LUSpellSelection.py:461,561 — the remaining-points token; the memorisation
 		// pane and the picker share it through the TLK dictionary.
 		svc.SetToken?.("number", String(page.points));
-		// :373 (ShowKnownSpells) vs :473 (ShowSpells) — the two pages carry different hints.
-		// Port deviation (LUHINT-1): LUSpellSelection.py:473 shows chargen's 17250 at a level-up
+		// :462 (ShowKnownSpells) vs :562 (ShowSpells) — the two pages carry different hints.
+		// Port deviation (LUHINT-1): LUSpellSelection.py:562 shows chargen's 17250 at a level-up
 		// too, which speaks of "the beginning of the game" and a "Pick For Me" button this window
 		// does not have. BG2:EE ships the sorcerer's sentence as 55488 ("the ability to cast") and
 		// the new mage's as 55489 ("knowledge of"); a dual class starts at its first level (diff).
 		const levelUpHint = diff < level ? textRef(svc, 55488) : 55489;
 		const learnHint = ee && !chargen ? levelUpHint : 17250;
 		hint.setText(svc.getString(page.memoizing ? 17253 : learnHint));
-		// :336–338 — ShowKnownSpells() owns the title during the memorisation pass
+		// :426–427 — ShowKnownSpells() owns the title during the memorisation pass
 		// (17189); ShowSpells() only relabels it for a learn page.
 		if (title && !page.memoizing) {
-			svc.SetToken?.("SPELLLEVEL", String(page.level)); // LUSpellSelection.py:476
+			svc.SetToken?.("SPELLLEVEL", String(page.level)); // LUSpellSelection.py:565
 			title.setText(svc.getString(10345));
 		}
 	}
@@ -395,7 +395,7 @@ export function openSpellsWindow(
 		const count = pages[pageIndex].spells.length;
 		if (scrollbar) {
 			scrollbar.setAction(ControlAction.ValueChange, null);
-			// UpdateScrollBar (:225–244). Port deviation (rule 25; LISTTOP-1): upstream passes the
+			// UpdateScrollBar (:303–322). Port deviation (rule 25; LISTTOP-1): upstream passes the
 			// upper end as the first value, so the page opens at its last spells, and it counts one
 			// row more than there is. The page opens at the top and ends with the last spell.
 			const max = Math.max(0, Math.ceil((count - buttons.length) / columnCount));
@@ -412,11 +412,11 @@ export function openSpellsWindow(
 	}
 
 	/**
-	 * :288–305 — the memorisation pass. `SpellLevel = 0`,
+	 * :377–394 — the memorisation pass. `SpellLevel = 0`,
 	 * `SpellsSelectPointsLeft[0] = 1 + BonusPoints[0]`, `Memorization = 1`, then
-	 * `ShowKnownSpells()` refreshes the page with ALL level-1 mage spells (:331–336 refetches
+	 * `ShowKnownSpells()` refreshes the page with ALL level-1 mage spells (:422–426 refetches
 	 * without the known-spell deletions) and leaves usable only the spells that were picked
-	 * to learn — what the learn pass still holds in `SpellBook` (:343–348).
+	 * to learn — what the learn pass still holds in `SpellBook` (:432–437).
 	 */
 	function startMemorization() {
 		const level1 = pages.find((p) => p.level === 1) ?? {
@@ -424,13 +424,13 @@ export function openSpellsWindow(
 			spells: [],
 			bonus: 0,
 		};
-		// :335 — the page keeps the full level-1 list; the picks you just made stay in
+		// :425 — the page keeps the full level-1 list; the picks you just made stay in
 		// `SpellBook` and only feed the MemoBook values (`MemoBook[i] = HasSpell(...) + 1`,
-		// :412), so a spell that was not learned simply memorises nothing (:253–256).
-		// :331–336 — ShowKnownSpells refetches the list, and it passes the same `Class` the
+		// :501), so a spell that was not learned simply memorises nothing (:332–335).
+		// :422–426 — ShowKnownSpells refetches the list, and it passes the same `Class` the
 		// learn page did (IWD2 has no other way to name the book's list)
 		const spells = getMageSpells(kitMask, pc.getStat(IE.IE_ALIGNMENT), 1, svc, classId);
-		// `SpellBook` (:331–336) is carried into the memorisation pass by ResRef, not by index:
+		// `SpellBook` (:422–426) is carried into the memorisation pass by ResRef, not by index:
 		// the refetch returns the same spells, but the learn page had already filtered some out.
 		const learned = new Set([...level1.selected].map((i) => level1.spells[i]?.ref).filter(Boolean));
 		pages.length = 0;
@@ -446,30 +446,30 @@ export function openSpellsWindow(
 		});
 		pageIndex = 0;
 		svc.setVar?.("SpellTopIndex", 0);
-		// :336–338 — the title switches to the memorisation string.
+		// :426–427 — the title switches to the memorisation string.
 		title?.setText(svc.getString(17189));
-		// :381–385 — recommendations are a learn-phase affordance.
+		// :470–474 — recommendations are a learn-phase affordance.
 		pickButton?.setDisabled(true);
 		showPage();
 	}
 
 	/**
-	 * CloseAndContinue (LUSpellSelection.py:307–325) — close the window and name the next step:
+	 * CloseAndContinue (LUSpellSelection.py:396–416) — close the window and name the next step:
 	 * the chargen page for BG2/EE (`GUICG6`), IWD2's `CharGen7`, and on a level-up the record
 	 * sheet's own `FinishLevelUp` on IWD2 (the classic games simply drop back to the sheet).
 	 */
 	const closeAndContinue = () => {
-		// :311 — the classic non-EE build leaves closing to the chargen limb
+		// :400 — the classic non-EE build leaves closing to the chargen limb
 		if (!chargen || isBG2(svc) || isAnyEE(svc) || iwd2) window.close();
 		if (chargen) nextCharGenStep();
-		else if (iwd2) finishLevelUp(svc); // :62–66
+		else if (iwd2) finishLevelUp(svc); // :67–71
 	};
 
-	// SpellsDonePress (:246–305) learns the current page in spell order.
+	// SpellsDonePress (:324–394) learns the current page in spell order.
 	done.setAction(ControlAction.Click, () => {
 		const page = pages[pageIndex];
 		if (page.points) return;
-		// LUSpellSelection.py:253–258 — memorize the MemoBook picks first
+		// LUSpellSelection.py:332–337 — memorize the MemoBook picks first
 		// (GemRB.MemorizeSpell(pc, SpellBookType, SpellLevel, MemoBook[i]-1, 1));
 		// BG1/IWD2 chargen memo mode. MemoBook stores HasSpell(...)+1; 0 is skipped.
 		if (page.memo.size) {
@@ -489,14 +489,14 @@ export function openSpellsWindow(
 			}
 			page.memo.clear();
 		}
-		// :251–258 — a memorisation page only memorises; it never learns.
+		// :329–337 — a memorisation page only memorises; it never learns.
 		if (page.memoizing) {
 			closeAndContinue();
 			return;
 		}
-		// :264–269 — learn the picks. Upstream hands GemRB.LearnSpell a *book type*
+		// :354–359 — learn the picks. Upstream hands GemRB.LearnSpell a *book type*
 		// (`SpellBookType if IWD2 else -1`); the binding turns that into the book mask the actor
-		// takes (GUIScript.cpp:6005–6030), so the shift happens here.
+		// takes (GUIScript.cpp:6023–6048), so the shift happens here.
 		const sbt = iwd2 ? 1 << spellBookType : -1;
 		for (const [index, entry] of page.spells.entries()) {
 			if (!page.selected.has(index)) continue;
@@ -529,7 +529,7 @@ export function openSpellsWindow(
 		cancel?.setDisabled(false);
 		cancel?.setText(svc.getString(inGrid ? 15416 : 13727));
 		cancel?.setHotKey(GEM_KEY.ESCAPE);
-		// SpellsCancelPress (:567–591): forget every spell of *this* book, then go back the
+		// SpellsCancelPress (:565–589): forget every spell of *this* book, then go back the
 		// way the game's chargen goes back — BG2/EE "CharGen6", BG1 CharGenCommon.back(),
 		// IWD2 "Feats". The port used the wizard book and "CharGen6" for every game.
 		cancel?.setAction(ControlAction.Click, () => {

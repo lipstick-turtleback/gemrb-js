@@ -1,4 +1,4 @@
-// r1564 — verify TryToHide (Actor.cpp:11099–11169) in Actor.js against upstream:
+// r1564 — verify TryToHide (Actor.cpp:11173–11243) in Actor.js against upstream:
 // DISABLEDBUTTON bit ACT_STEALTH(0) → HideFailed + false; 3ed + already-invisible →
 // TryToHideIWD2; non-3ed d100 roll with roll==1 critical fail; seen && !shadowdancer →
 // HideFailed(1) but continues; skill = STEALTH (or (HIS+STEALTH)/2 with
@@ -176,7 +176,7 @@ test("r1564: 3ed — d20, crelight LIGHTMOD, chance = skill − trunc(light*mod*
 	assert.equal(cont.verbals.length, 0, "continuation → no Hide verbal (:11158)");
 });
 
-test("STH-1: classic hide skill wraps before averaging (Actor.cpp:11128–11147)", () => {
+test("STH-1: classic hide skill wraps before averaging (Actor.cpp:11202–11221)", () => {
 	const { a, applied } = mkHider({
 		hideInShadows: 0xfffffff0,
 		stealth: 20,
@@ -188,7 +188,7 @@ test("STH-1: classic hide skill wraps before averaging (Actor.cpp:11128–11147)
 	assert.equal(applied.length, 1);
 });
 
-test("STH-2: IWD2 narrows the light product before division (Actor.cpp:11149–11166)", () => {
+test("STH-2: IWD2 narrows the light product before division (Actor.cpp:11223–11240)", () => {
 	const { a, rollStrings } = mkHider({
 		third: true,
 		stealth: 10,
@@ -201,7 +201,7 @@ test("STH-2: IWD2 narrows the light product before division (Actor.cpp:11149–1
 	assert.deepEqual(rollStrings[0].slice(3, 5), [4294537820, 21]);
 });
 
-test("STH-2: IWD2 increments the initial d20 in unsigned arithmetic (Actor.cpp:11112–11116,11153–11160)", () => {
+test("STH-2: IWD2 increments the initial d20 in unsigned arithmetic (Actor.cpp:11186–11190,11227–11234)", () => {
 	const failed = mkHider({ third: true, stealth: 0, roll: -2 });
 	assert.equal(failed.a.tryToHide(), false, "the adjusted unsigned roll is 0xffffffff");
 	assert.deepEqual(failed.rollStrings[0].slice(3, 5), [10, -1]);

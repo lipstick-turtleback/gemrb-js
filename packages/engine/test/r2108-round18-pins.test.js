@@ -4,7 +4,7 @@
 //   LANEA-F1  a corrupt DLG threw out of the StartDialog action instead of leaving
 //             `GetDialog()` null the way DialogHandler.cpp:55–66 does.
 //   B-F2      `ConsolidateLoot` built the UseContainer action before merging the piles
-//             (GUIScript.cpp:8000–8012 merges first and builds the action last).
+//             (GUIScript.cpp:8018–8030 merges first and builds the action last).
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -61,7 +61,7 @@ test("B-F2: ConsolidateLoot merges the visible piles before it builds the action
 	assert.deepEqual(
 		calls.map((c) => c[0]),
 		["merge", "getPile", "container", "action", "command"],
-		"GUIScript.cpp:8000–8012: merge, GetPile, SetCurrentContainer, GenerateAction, CommandActor",
+		"GUIScript.cpp:8018–8030: merge, GetPile, SetCurrentContainer, GenerateAction, CommandActor",
 	);
 
 	// A host that cannot resolve the action still consolidated the loot (the old order

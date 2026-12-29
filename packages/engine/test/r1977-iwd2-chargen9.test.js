@@ -142,7 +142,7 @@ function spySvc({ win = null, vars = {}, tokens = {}, pc = null } = {}) {
 	const tokenMap = new Map(Object.entries(tokens));
 	const statWrites = [];
 	const svc = {
-		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		// the real binding (GUIScript.cpp:1379–1395), so the fake area must have the real `appendText`
 		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		Control_SetText: (ctrl, text) => PY_BINDINGS.Control_SetText(svc, ctrl, text),
 		calls,
@@ -220,7 +220,7 @@ function spySvc({ win = null, vars = {}, tokens = {}, pc = null } = {}) {
 		calls.push(["CreateItem", globalID, ref, row, count]);
 	svc.SetEquippedQuickSlot = (globalID, slot) =>
 		calls.push(["SetEquippedQuickSlot", globalID, slot]);
-	// GemRB.Roll (GUIScript.cpp:4572) is a RAND dice roll; the gold assertion needs a fixed
+	// GemRB.Roll (GUIScript.cpp:4590) is a RAND dice roll; the gold assertion needs a fixed
 	// die, and the roll semantics have their own suite.
 	svc.Roll = (dice, size, add) => {
 		calls.push(["Roll", dice, size, add]);
@@ -240,7 +240,7 @@ test("r1977 iwd2's CharGen9 is the finalising page, bg2's is only the overview",
 	assert.equal(bg2.setRaceBonuses, undefined, "bg2/CharGen9.py only shows the overview");
 });
 
-test("r1977 actorOf accepts a live actor, a slot and a global id (GUIScript.cpp:1180–1200)", () => {
+test("r1977 actorOf accepts a live actor, a slot and a global id (GUIScript.cpp:1178–1198)", () => {
 	const pc = actor();
 	const gs = {
 		game: {

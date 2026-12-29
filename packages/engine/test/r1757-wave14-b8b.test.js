@@ -8,7 +8,7 @@ import { initializeSearchPath, mainLoopFrame } from "../src/core/Interface.js";
 
 // --- S2-05 — lastGameUpdate is Main's own sample ---------------------------------------
 
-test("r1757 S2-05: the tick stores the SAME clock sample that decided it (Interface.cpp:1052,1060)", () => {
+test("r1757 S2-05: the tick stores the SAME clock sample that decided it (Interface.cpp:1053,1061)", () => {
 	// The clock is constant within a frame, so "the tick's own sample" is unambiguous: whatever
 	// of the frame's reads it took, the stamp must be that frame's value — and the read count
 	// must not grow after the game loop (the old boot driver re-sampled the clock there).

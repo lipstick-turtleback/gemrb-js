@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Map::UseExit / MoveToNewArea / RemoveActor feedback (Map.cpp:258–395,2588–2604):
+// Map::UseExit / MoveToNewArea / RemoveActor feedback (Map.cpp:258–395,2581–2597):
 // the party message, the unknown-EveryOne and invalid-map logs reach the real
 // displaymsg and Log paths, not unwired service hooks.
 
@@ -82,13 +82,13 @@ test("MoveToNewArea logs an invalid destination once (Map.cpp:280–283)", () =>
 	);
 });
 
-test("RemoveActor logs an actor that is not on the map (Map.cpp:2602)", () => {
+test("RemoveActor logs an actor that is not on the map (Map.cpp:2595)", () => {
 	const map = bareMap({ actors: [] });
 	const logs = captureLogs(() => map.removeActor({}));
 	assert.deepEqual(logs, [["Map", "RemoveActor: actor not found?"]]);
 });
 
-test("GetItemByDialog spawns the dmhead surrogate beside the mertwyn carrier (Map.cpp:2132–2171)", () => {
+test("GetItemByDialog spawns the dmhead surrogate beside the mertwyn carrier (Map.cpp:2123–2162)", () => {
 	const added = [];
 	const area = { addActor: (a, init) => added.push([a, init]) };
 	const pc = (carries) => ({

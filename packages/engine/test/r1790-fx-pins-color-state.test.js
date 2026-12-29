@@ -42,7 +42,7 @@ const fx = (o) => Object.assign(new Effect(), o);
 const run = (op, target, effect, hasFeature) =>
 	registry(hasFeature).getOpcodeDesc(op).fn(null, target, effect);
 
-test("op 7 Color:SetPalette writes the gradient byte the index selects (Actor.cpp:8083–8117)", () => {
+test("op 7 Color:SetPalette writes the gradient byte the index selects (Actor.cpp:8123–8157)", () => {
 	const target = new Actor({});
 	const base = target.Modified[IE.IE_COLORS + 5];
 	// idx = 0x05: index 5, shift 0 → the low byte of that colour takes the gradient.
@@ -64,7 +64,7 @@ test("op 7 Color:SetPalette writes the gradient byte the index selects (Actor.cp
 	assert.equal((target.Modified[IE.IE_COLORS + 2] >>> 8) & 0xff, 0x33, "byte 1 = gradient");
 });
 
-test("op 7 skips an out-of-range colour index and a shift above 3 (Actor.cpp:8091, :8105)", () => {
+test("op 7 skips an out-of-range colour index and a shift above 3 (Actor.cpp:8131, :8105)", () => {
 	const target = new Actor({});
 	const snapshot = target.Modified.slice();
 	run(7, target, fx({ Opcode: 7, Parameter1: 0x44, Parameter2: 7 })); // index 7 > 6
@@ -73,7 +73,7 @@ test("op 7 skips an out-of-range colour index and a shift above 3 (Actor.cpp:809
 	assert.deepEqual(target.Modified, snapshot, "shift > 3 (and not 15) is the second guard");
 });
 
-test("op 7 with shift 15 fills all seven colours with the repeated gradient (Actor.cpp:8098–8106)", () => {
+test("op 7 with shift 15 fills all seven colours with the repeated gradient (Actor.cpp:8138–8146)", () => {
 	const target = new Actor({});
 	run(7, target, fx({ Opcode: 7, Parameter1: 0x5a, Parameter2: 0xf0 })); // index 0, shift 15
 	// value = gradient; value |= value << 8; value |= value << 16 → all four bytes.
@@ -92,7 +92,7 @@ test("op 7 with shift 15 fills all seven colours with the repeated gradient (Act
 	);
 });
 
-test("op 8 Color:SetRGB passes Parameter2 & 0xff as the location and the BGRA colour (FXOpcodes.cpp:1304–1312)", () => {
+test("op 8 Color:SetRGB passes Parameter2 & 0xff as the location and the BGRA colour (FXOpcodes.cpp:1311–1319)", () => {
 	const target = new Actor({});
 	const calls = [];
 	target.setColorMod = (...args) => calls.push(args);
@@ -111,7 +111,7 @@ test("op 8 Color:SetRGB passes Parameter2 & 0xff as the location and the BGRA co
 	);
 });
 
-test("op 9 Color:PulseRGB takes the speed from Parameter2's high byte (FXOpcodes.cpp:1323–1332)", () => {
+test("op 9 Color:PulseRGB takes the speed from Parameter2's high byte (FXOpcodes.cpp:1330–1339)", () => {
 	const target = new Actor({});
 	const calls = [];
 	target.setColorMod = (...args) => calls.push(args);
@@ -120,7 +120,7 @@ test("op 9 Color:PulseRGB takes the speed from Parameter2's high byte (FXOpcodes
 	assert.equal(calls[0][2], 0x40, "speed = (Parameter2 >> 16) & 0xff");
 });
 
-test("op 328 State:Set picks the spell-state or the HoW extstate bit by game type (FXOpcodes.cpp:8324–8343)", () => {
+test("op 328 State:Set picks the spell-state or the HoW extstate bit by game type (FXOpcodes.cpp:8359–8378)", () => {
 	// RULES_3ED (IWD2 / EE): the 176 spell states, no extstate bit.
 	const ee = new Actor({});
 	assert.equal(
@@ -153,7 +153,7 @@ test("op 328 State:Set picks the spell-state or the HoW extstate bit by game typ
 	assert.equal(high.hasSpellState(11), false);
 });
 
-test("op 328 State:Set with SS_KAI maximises damage luck on both branches (FXOpcodes.cpp:8340–8342)", () => {
+test("op 328 State:Set with SS_KAI maximises damage luck on both branches (FXOpcodes.cpp:8375–8377)", () => {
 	for (const hasFeature of [() => false, (f) => f === GFFlags.RULES_3ED]) {
 		const target = new Actor({});
 		assert.equal(OpcodeParams.SS_KAI, 64, "SS_KAI is 64 in effects.ids");
@@ -162,7 +162,7 @@ test("op 328 State:Set with SS_KAI maximises damage luck on both branches (FXOpc
 	}
 });
 
-test("op 328 with IsVariable takes the spell-state branch even without 3E rules (FXOpcodes.cpp:8330)", () => {
+test("op 328 with IsVariable takes the spell-state branch even without 3E rules (FXOpcodes.cpp:8365)", () => {
 	const target = new Actor({});
 	run(328, target, fx({ Opcode: 328, Parameter2: 3, IsVariable: 1 }));
 	assert.equal(target.hasSpellState(3), true, "IsVariable short-circuits into SetSpellState");

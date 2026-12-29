@@ -3,9 +3,9 @@
  * lighting.md §4 — the ARE weather words measured on the shipped install.
  *
  * Layout: the four probabilities are *words* at 0x4A–0x50, after the `AreaType` word at 0x48
- * (`AREImporter.cpp:288–299`, `MapEnv` is an `ieWord`); they land on `Map::Rain/Snow/Fog/
- * Lightning` (`AREImporter.cpp:1476–1479`). The wind word follows at `0x52`; `0x54` opens the
- * version-dependent block after the header (`AREImporter.cpp:320`). `Map::HasWeather` (`Map.cpp:3292–3298`) then needs the
+ * (`AREImporter.cpp:279–290`, `MapEnv` is an `ieWord`); they land on `Map::Rain/Snow/Fog/
+ * Lightning` (`AREImporter.cpp:1467–1470`). The wind word follows at `0x52`; `0x54` opens the
+ * version-dependent block after the header (`AREImporter.cpp:311`). `Map::HasWeather` (`Map.cpp:3285–3291`) then needs the
  * `AT_WEATHER|AT_OUTDOOR` bits *and* the `Weather` dictionary entry, which is why the words
  * of a non-outdoor area are inert.
  *

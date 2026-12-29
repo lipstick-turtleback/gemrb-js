@@ -1,4 +1,4 @@
-// Map::DeleteActor (Map.cpp:1773–1795) canonical pin — stop, LeaveParty,
+// Map::DeleteActor (Map.cpp:1755–1777) canonical pin — stop, LeaveParty,
 // search-map footprint, area reference, stencil, splice.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

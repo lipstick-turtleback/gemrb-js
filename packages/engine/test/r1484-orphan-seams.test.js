@@ -2,11 +2,11 @@
 // instead of the engine object.
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-//	// Actions.cpp:4919, 4930 — QuitGame / DemoEnd
-//	core->SetNextScript("QuitGame");                    // Interface.cpp:4238–4242
-//	// Actions.cpp:3823 — the Debug action
+//	// Actions.cpp:4947, 4930 — QuitGame / DemoEnd
+//	core->SetNextScript("QuitGame");                    // Interface.cpp:4236–4240
+//	// Actions.cpp:3826 — the Debug action
 //	SetDebugMode(DebugMode(parameters->int0Parameter));  // Debug.cpp:18–22
-//	// Actions.cpp:2305 — NIDSpecial2, the worldmap travel hack
+//	// Actions.cpp:2308 — NIDSpecial2, the worldmap travel hack
 //	core->GetGUIScriptEngine()->RunFunction("GUIMA", "OpenTravelWindow", direction);
 //	// IniSpawn.cpp:810 — SpawnGroup
 //	SpawnCreature(critter);                              // the object's own method
@@ -30,13 +30,13 @@ const handlers = Object.fromEntries(actionLinksBatch.map(([n, f]) => [n, f]));
 
 // --- the action-side citations ---------------------------------------------------------
 
-test("QuitGame hands over the next GUIScript module (Actions.cpp:4919)", () => {
+test("QuitGame hands over the next GUIScript module (Actions.cpp:4947)", () => {
 	const calls = [];
 	const runtime = {
 		dictionary: { set: (k, v) => calls.push(["dict", k, v]) },
 		setNextScript: (name) => calls.push(["script", name]),
 	};
-	// QuitGame starts with ClearAllActions (Actions.cpp:3618–3638), which walks the area
+	// QuitGame starts with ClearAllActions (Actions.cpp:3621–3641), which walks the area
 	const sender = { Type: ScriptableType.ST_ACTOR, getCurrentArea: () => null };
 	handlers.quitgame(sender, { int0Parameter: 1, int1Parameter: 2, int2Parameter: 3 }, runtime);
 	assert.deepEqual(calls.at(-1), ["script", "QuitGame"]);
@@ -47,7 +47,7 @@ test("QuitGame hands over the next GUIScript module (Actions.cpp:4919)", () => {
 	);
 });
 
-test("the Debug action sets the module debug word (Actions.cpp:3823)", () => {
+test("the Debug action sets the module debug word (Actions.cpp:3826)", () => {
 	const seen = [];
 	const runtime = {
 		setDebugMode: (mode) => seen.push(mode),
@@ -58,7 +58,7 @@ test("the Debug action sets the module debug word (Actions.cpp:3823)", () => {
 	assert.equal(seen[1][0], "warning");
 });
 
-test("NIDSpecial2 ends by asking the GUIScript for the travel window (Actions.cpp:2305)", () => {
+test("NIDSpecial2 ends by asking the GUIScript for the travel window (Actions.cpp:2308)", () => {
 	// the handler's whole prologue (everyone stopped/near, edge direction) is exercised
 	// elsewhere; here we pin that the final seam receives the direction it computed.
 	const seen = [];
@@ -102,7 +102,7 @@ test("SetDebugMode writes the module debug word with the SET default (Debug.cpp:
 
 // --- Interface::SetNextScript is the canonical store ----------------------------------
 
-test("SetNextScript records the module the main loop switches to (Interface.cpp:4238–4242)", () => {
+test("SetNextScript records the module the main loop switches to (Interface.cpp:4236–4240)", () => {
 	const before = getNextScript?.();
 	setNextScript("QuitGame");
 	assert.equal(getNextScript?.(), "QuitGame");

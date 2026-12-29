@@ -481,7 +481,7 @@ test('a beast without imageKnown passes "", which clears and logs like Button_Se
 	svc.vars.set("SelectedBeast", 0);
 	const lines = captureLogs(() => onJournalBeastSelect(svc));
 	assert.equal(getBeastImage().picture, null, "the picture is cleared");
-	// GUIScript.cpp:3391–3395 — "" is a str that fails to load, not None.
+	// GUIScript.cpp:3392–3396 — "" is a str that fails to load, not None.
 	assert.ok(lines.some((l) => l.level === LogLevel.ERROR && /Neither picture/i.test(l.message)));
 });
 

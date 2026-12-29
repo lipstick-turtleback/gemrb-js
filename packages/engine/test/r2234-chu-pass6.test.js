@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2234 — CHU pass 6 (PST walk). CHU-55..57 are pinned in r2029/r2023/r2024; this file
-// pins CHU-58: LevelUp.py:189/194/199 `Label.SetTooltip (17183)` is GemRB_View_SetTooltip,
+// pins CHU-58: LevelUp.py:180/194/199 `Label.SetTooltip (17183)` is GemRB_View_SetTooltip,
 // which resolves an int as a strref — the port stored the digits on BG1/IWD1.
 
 import assert from "node:assert/strict";
@@ -30,7 +30,7 @@ import { LEVELS, setupSavingThrows } from "../src/GUIScripts/iwd2/IDLUCommon.js"
 import { openLevelUpWindow } from "../src/GUIScripts/LevelUp.js";
 import { onLoad as startOnLoad } from "../src/GUIScripts/Start.js";
 
-test("BG1/IWD1 level-up AC/HP labels carry resolved strref tooltips (LevelUp.py:185–199, CHU-58)", async (t) => {
+test("BG1/IWD1 level-up AC/HP labels carry resolved strref tooltips (LevelUp.py:176–190, CHU-58)", async (t) => {
 	resetCommonTables();
 	t.after(resetCommonTables);
 	const window = new Window(new Region(0, 0, 640, 480));

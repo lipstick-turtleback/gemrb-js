@@ -3,7 +3,7 @@
 // shipped install carries and which GemRB supplies from its own overlay, then the literal
 // cells the page's laws read — GUICG8.py:18–46 (race window), GUICG4.py:34–69 (CalcLimits,
 // the "raise … where applicable" guards), GUICG2.py:140–172 (SetClass/STARTXP) and
-// Game.cpp:393–441 (InitActorPos -> start/startpos/startare).
+// Game.cpp:396–444 (InitActorPos -> start/startpos/startare).
 //
 // The arithmetic is pinned in character-creation.test.js with synthetic tables; this file
 // checks that the shipped tables have the shape the laws assume, because a table that is
@@ -244,7 +244,7 @@ test("InitActorPos puts party slot 1 in AR0602 at (3741, 2801) facing 0", async 
 	for (const label of ["BG2:EE", "BG2 demo"]) {
 		const install = loaded.get(label);
 		if (!install) continue;
-		// Game.cpp:414–436: start.2da's NORMAL row names the startpos rows and the startare
+		// Game.cpp:417–439: start.2da's NORMAL row names the startpos rows and the startare
 		// row; startpos is read at column InParty-1; startare's column 0 is the resref.
 		const start = install.table("start");
 		const pos = install.table("startpos");

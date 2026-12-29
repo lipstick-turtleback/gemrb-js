@@ -2,12 +2,12 @@
 // The learning laws of packages/engine-docs/mechanics/magic/spellbook-and-learning.md, driven through the
 // real `fxLearnSpell` (op 147) and `Actor.learnSpell`:
 //  - the LS_* flag values and LSR_* result codes are the page's numbers (Spellbook.h:33–43);
-//  - op 147 calls `LearnSpell(fx.Resource, fx.Parameter1 ^ LS_STATS)` (FXOpcodes.cpp:4794), so the
+//  - op 147 calls `LearnSpell(fx.Resource, fx.Parameter1 ^ LS_STATS)` (FXOpcodes.cpp:4821), so the
 //    chance-to-learn roll is **on** by default and Parameter1 toggles it;
 //  - the actor side: a memorized-only copy is refused (`HaveSpell(resref, 0)` walks
-//    `memorizedSpells`, Spellbook.cpp:281–301), innate auto-memo, invalid resref, the difficulty gate,
+//    `memorizedSpells`, Spellbook.cpp:280–300), innate auto-memo, invalid resref, the difficulty gate,
 //    the Intelligence threshold, the specialist ±15 (BG2 only), the book-mask lookup, the
-//    message choice and the XP guard (Actor.cpp:6405–6477).
+//    message choice and the XP guard (Actor.cpp:6445–6517).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { EFFECT_FLAGS, FX_RESULT, OpcodeRegistry } from "@gemrb-js/engine";
@@ -95,7 +95,7 @@ test("the LS_* flags and LSR_* codes are the page's numbers", () => {
 	);
 });
 
-test("op 147 passes Parameter1 ^ LS_STATS and returns instant (FXOpcodes.cpp:4787–4796)", () => {
+test("op 147 passes Parameter1 ^ LS_STATS and returns instant (FXOpcodes.cpp:4814–4823)", () => {
 	const ids = parseIds(UNHARDCODED_BG2EE["effects.ids"], "effects.ids");
 	assert.equal(ids.valueOf("Spell:Learn"), 147, "0x93");
 	const reg = new OpcodeRegistry();
@@ -119,7 +119,7 @@ test("op 147 passes Parameter1 ^ LS_STATS and returns instant (FXOpcodes.cpp:478
 	}
 });
 
-test("known spell, missing resref and innate auto-memo (Actor.cpp:6407–6421)", () => {
+test("known spell, missing resref and innate auto-memo (Actor.cpp:6447–6461)", () => {
 	// LSR_KNOWN before any spell lookup
 	const known = learner({ known: true });
 	assert.equal(known.actor.learnSpell("SPWI304", 0), LSR_KNOWN);
@@ -157,7 +157,7 @@ test("the chance-to-learn roll: difficulty gate, Int threshold, specialist ±15"
 	assert.deepEqual(
 		fail.seen.freed,
 		["SPWI304"],
-		"the port releases on failure (Actor.cpp:6438–6440)",
+		"the port releases on failure (Actor.cpp:6478–6480)",
 	);
 	assert.deepEqual(fail.seen.learned, [], "and does not learn");
 	// roll == bonus is not a failure (`roll > bonus`)
@@ -225,7 +225,7 @@ test("the book mask: -1 means the actor's own GetBookMask, and a zero level is i
 	assert.deepEqual(ok.seen.freed, ["SPWI304"]);
 });
 
-test("feedback by spell type and the XP guard (Actor.cpp:6448–6476)", () => {
+test("feedback by spell type and the XP guard (Actor.cpp:6488–6516)", () => {
 	// LS_LEARN: GotSpell / GotAbility / GotSong by SpellType
 	for (const [type, message] of [
 		[IE_SPL.WIZARD, HCStrings.GotSpell],

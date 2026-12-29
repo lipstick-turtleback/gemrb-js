@@ -4,10 +4,10 @@
 // Upstream's default-sound calls always name their channel (Playback.cpp:124–127 routes the
 // channel through AudioSettings::ConfigPresetScreenAction):
 //
-//	Actions.cpp:2963,2985,2991,3004   PlayDefaultSound(DS_GOTXP, SFXChannel::Actions)
-//	GSUtils.cpp:2548                  PlayDefaultSound(DS_GOTXP, SFXChannel::Actions)
-//	Actions.cpp:2639–2641             PlayDefaultSound(fail, ConfigPresetByChannel(Actions, *p))
-//	Actor.cpp:9962                    PlayDefaultSound(DS_ITEM_GONE, SFXChannel::GUI)
+//	Actions.cpp:2966,2988,2994,3007   PlayDefaultSound(DS_GOTXP, SFXChannel::Actions)
+//	GSUtils.cpp:2583                  PlayDefaultSound(DS_GOTXP, SFXChannel::Actions)
+//	Actions.cpp:2642–2644             PlayDefaultSound(fail, ConfigPresetByChannel(Actions, *p))
+//	Actor.cpp:10036                    PlayDefaultSound(DS_ITEM_GONE, SFXChannel::GUI)
 //
 // The port dropped the channel at every one of those sites (`playDefaultSound(index)`), so the
 // ported AudioPlayback played them all on channel 0 — the Narrator's volume/preset — instead of
@@ -54,7 +54,7 @@ const action = (extra = {}) => ({
 	...extra,
 });
 
-test("AddExperienceParty plays DS_GOTXP on the Actions channel (Actions.cpp:2985)", () => {
+test("AddExperienceParty plays DS_GOTXP on the Actions channel (Actions.cpp:2988)", () => {
 	const r = runtime();
 	handlers.addexperienceparty({}, action({ int0Parameter: 1200 }), r);
 	const sound = r._calls.find((c) => c[0] === "default");
@@ -62,14 +62,14 @@ test("AddExperienceParty plays DS_GOTXP on the Actions channel (Actions.cpp:2985
 	assert.deepEqual(sound, ["default", 31, SFXChannel.ACTIONS]);
 });
 
-test("AddExperiencePartyGlobal plays DS_GOTXP on the Actions channel (Actions.cpp:2991)", () => {
+test("AddExperiencePartyGlobal plays DS_GOTXP on the Actions channel (Actions.cpp:2994)", () => {
 	const r = runtime();
 	handlers.addexperiencepartyglobal({}, action({ string0Parameter: "X" }), r);
 	const sound = r._calls.find((c) => c[0] === "default");
 	assert.deepEqual(sound, ["default", 31, SFXChannel.ACTIONS]);
 });
 
-// --- the failed-door sound is spatialised at the door (Actions.cpp:2639–2641) ----------
+// --- the failed-door sound is spatialised at the door (Actions.cpp:2642–2644) ----------
 
 test("a failed ToggleDoor plays the open/close failure on the Actions channel at the door", () => {
 	const reported = [];
@@ -110,9 +110,9 @@ test("a failed ToggleDoor plays the open/close failure on the Actions channel at
 	);
 });
 
-// --- the last charge of an item is a GUI sound (Actor.cpp:9962) ------------------------
+// --- the last charge of an item is a GUI sound (Actor.cpp:10036) ------------------------
 
-test("ChargeItem's DS_ITEM_GONE plays on the GUI channel (Actor.cpp:9962)", () => {
+test("ChargeItem's DS_ITEM_GONE plays on the GUI channel (Actor.cpp:10036)", () => {
 	const calls = [];
 	const ctx = {
 		services: {

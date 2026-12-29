@@ -106,7 +106,7 @@ test("TextEdit OnTextInput filters per the Alpha/Numeric flags (TextEdit.cpp:74�
 	assert.equal(edit.queryText(), "ba1c", "alpha admitted, the digit breaks again");
 });
 
-test("TextContainer key navigation, deletion and OnTextInput edit law (TextContainer.cpp:843–925)", () => {
+test("TextContainer key navigation, deletion and OnTextInput edit law (TextContainer.cpp:860–947)", () => {
 	const edit = makeEdit("abc");
 	const tc = edit.textContainer;
 	let changes = 0;
@@ -137,7 +137,7 @@ test("TextContainer key navigation, deletion and OnTextInput edit law (TextConta
 	assert.equal(tc.onKeyPress({ keycode: 0x41 }), false, "plain characters are not key events");
 });
 
-test("TextContainer UP/DOWN keep the column across lines (TextContainer.cpp:863–901)", () => {
+test("TextContainer UP/DOWN keep the column across lines (TextContainer.cpp:881–919)", () => {
 	const edit = new TextEdit(new Region(0, 0, 30, 40), 32, new Point());
 	edit.textContainer.font = fakeFont;
 	// 30px / 5px = six chars per line.
@@ -147,7 +147,7 @@ test("TextContainer UP/DOWN keep the column across lines (TextContainer.cpp:863�
 	tc.cursorPos = 2;
 	tc.onKeyPress({ keycode: GEM_KEY.DOWN });
 	assert.equal(tc.cursorPos, 7, "line 2 start (6) + the column, clamped to its one char");
-	// Moving back up re-reads the offset inside the current region (TextContainer.cpp:877):
+	// Moving back up re-reads the offset inside the current region (TextContainer.cpp:895):
 	// one char into the last line maps to one char into the first.
 	tc.onKeyPress({ keycode: GEM_KEY.UP });
 	assert.equal(tc.cursorPos, 1);
@@ -173,7 +173,7 @@ test("Window routes TextInput to the focused view and clicks place the caret", (
 	assert.equal(edit.queryText(), "abXYcdef", "Return never inserts into a single-line edit");
 });
 
-test("TextContainer drawSelf blits the core caret only when editable and focused (TextContainer.cpp:677–687)", () => {
+test("TextContainer drawSelf blits the core caret only when editable and focused (TextContainer.cpp:685–701)", () => {
 	const edit = makeEdit("abcde");
 	const { manager } = makeStack(edit);
 	const tc = edit.textContainer;

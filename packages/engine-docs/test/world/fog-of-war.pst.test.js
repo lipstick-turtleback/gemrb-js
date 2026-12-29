@@ -2,10 +2,10 @@
 // packages/engine-docs/mechanics/world/fog-of-war.md §"The current-area timer drives fog updates" and the
 // SetVisualRange paragraph: the visual range fog adds is the actor's IE_VISUALRANGE, except on a
 // PST game, where Scriptable::GetVisualRange returns the shared VOODOO_VISUAL_RANGE instead
-// (Scriptable/Scriptable.cpp:1644–1652). The value is therefore per game — 28 by default, 34 once
-// PST_STATE_FLAGS loads the config (Interface.cpp:1594–1596), (14 + fighter level) * 2 after a PST
+// (Scriptable/Scriptable.cpp:1647–1655). The value is therefore per game — 28 by default, 34 once
+// PST_STATE_FLAGS loads the config (Interface.cpp:1599–1601), (14 + fighter level) * 2 after a PST
 // GAM load (GAMImporter.cpp:186–188) — and SetVisualRange's int0 == 0 branch resets to the shared
-// constant, not to a literal (Actions.cpp:3780–3799). The engine suite pins the config half
+// constant, not to a literal (Actions.cpp:3783–3802). The engine suite pins the config half
 // (interface-gemrbini.test.js); this pins what the fog pass then reads.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -39,7 +39,7 @@ test("a PST actor's visual range is the shared voodoo value, not IE_VISUALRANGE"
 		assert.equal(
 			Scriptable.prototype.getVisualRange.call(rangeReader({ pst: true, visualRange: 7 })),
 			34,
-			"pst_flags: the stat is ignored (Scriptable.cpp:1647–1650)",
+			"pst_flags: the stat is ignored (Scriptable.cpp:1650–1653)",
 		);
 		assert.equal(
 			Scriptable.prototype.getVisualRange.call(rangeReader({ pst: false, visualRange: 7 })),
@@ -57,7 +57,7 @@ test("a PST actor's visual range is the shared voodoo value, not IE_VISUALRANGE"
 });
 
 test("a non-actor scriptable reads the shared range on any game (Type != ST_ACTOR)", () => {
-	// Scriptable.cpp:1646 — `pst_flags || Type != ST_ACTOR`: the override is not PST-only, it is
+	// Scriptable.cpp:1649 — `pst_flags || Type != ST_ACTOR`: the override is not PST-only, it is
 	// also what every non-actor object gets, so a door or an info point never owns a stat range.
 	withVoodoo(28, () => {
 		const stat = 99;
@@ -106,7 +106,7 @@ test("SetVisualRange(0) resets to the shared constant, which a PST game makes in
 	withVoodoo(34, () => {
 		const pc = actor();
 		handler(pc, { int0Parameter: 0 }, {});
-		assert.equal(pc.stats[IE.IE_VISUALRANGE], 34, "Actions.cpp:3789 reads the static");
+		assert.equal(pc.stats[IE.IE_VISUALRANGE], 34, "Actions.cpp:3792 reads the static");
 		// And the PST reader above then ignores that written stat entirely.
 		pc.pst_flags = true;
 		assert.equal(Scriptable.prototype.getVisualRange.call(pc), 34);

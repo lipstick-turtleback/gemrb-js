@@ -2,10 +2,10 @@
 //
 // The comment above the object loop described neither upstream nor the code: it listed "script,
 // regions, containers, doors, actors, animations, entrances, variables, notes, door state" where
-// AREImporter.cpp:1529–1636 loads infoPoints (:1531), containers (:1536), doors (:1541),
-// spawnpoints (:1546), actors (:1555), animations (:1562), entrances (:1569), variables (:1586),
-// ambients (:1598), automap notes (:1604), traps (:1609), tiles (:1616), the explored bitmap
-// (:1621), wallgroups (:1627) and the door state (:1629); and the code mounted tiled objects
+// AREImporter.cpp:1511–1627 loads infoPoints (:1522), containers (:1527), doors (:1532),
+// spawnpoints (:1537), actors (:1546), animations (:1553), entrances (:1560), variables (:1577),
+// ambients (:1589), automap notes (:1595), traps (:1600), tiles (:1607), the explored bitmap
+// (:1612), wallgroups (:1618) and the door state (:1629); and the code mounted tiled objects
 // second where upstream mounts them twelfth.
 //
 // The families folded into the Map constructor (spawnpoints, explored bitmap, ambients,
@@ -20,7 +20,7 @@ import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
 /**
  * The smallest ARE record with one object of each family the loop mounts through the tile map.
  * The tile map is the seam AREImporter calls (`addInfoPoint`/`addContainer`/`addDoor`/`addTile`)
- * and records the call order; `getDoors` is the door-state pass (AREImporter.cpp:1629) and hands
+ * and records the call order; `getDoors` is the door-state pass (AREImporter.cpp:1611) and hands
  * back the real Door objects the engine built, so it runs on them and not on a stand-in.
  */
 function areaRecord(order) {
@@ -85,7 +85,7 @@ function recordingTileMap(record, order) {
 	};
 }
 
-test("W19-S2-03: tiles are mounted after the traps; the door state is last (:1616, :1629)", () => {
+test("W19-S2-03: tiles are mounted after the traps; the door state is last (:1607, :1629)", () => {
 	const order = [];
 	const record = areaRecord(order);
 	const map = importArea(record, {
@@ -99,11 +99,11 @@ test("W19-S2-03: tiles are mounted after the traps; the door state is last (:161
 	assert.deepEqual(
 		order,
 		["infoPoint", "container", "door", "tile", "doorState"],
-		"AREImporter.cpp:1531→1629 order",
+		"AREImporter.cpp:1522→1629 order",
 	);
 	assert.ok(map, "the area still loads");
-	assert.equal(map.entrances.length, 1, "entrances ran (:1569)");
-	assert.equal(map.mapnotes.length, 1, "automap notes ran (:1604)");
+	assert.equal(map.entrances.length, 1, "entrances ran (:1560)");
+	assert.equal(map.mapnotes.length, 1, "automap notes ran (:1595)");
 });
 
 test("W19-S2-03: the load-order comment names upstream's families in upstream's order", () => {
@@ -117,24 +117,24 @@ test("W19-S2-03: the load-order comment names upstream's families in upstream's 
 		"the stale sentence is gone",
 	);
 	const start = source.indexOf("// The object order is GemRB's GetMap order");
-	const comment = source.slice(start, source.indexOf("// AREImporter.cpp:1499–1505"));
+	const comment = source.slice(start, source.indexOf("// AREImporter.cpp:1490–1496"));
 	assert.ok(start > 0 && comment.length > 0, "the comment is where the object loop starts");
 	let at = -1;
 	for (const family of [
-		"infoPoints (:1531)",
-		"containers (:1536)",
-		"doors (:1541)",
-		"spawnpoints (:1546)",
-		"actors (:1555)",
-		"animations (:1562)",
-		"entrances (:1569)",
-		"variables (:1586)",
-		"ambients (:1598)",
-		"notes (:1604)",
-		"traps (:1609)",
-		"tiles (:1616)",
-		"explored bitmap (:1621)",
-		"wallgroups (:1627)",
+		"infoPoints (:1522)",
+		"containers (:1527)",
+		"doors (:1532)",
+		"spawnpoints (:1537)",
+		"actors (:1546)",
+		"animations (:1553)",
+		"entrances (:1560)",
+		"variables (:1577)",
+		"ambients (:1589)",
+		"notes (:1595)",
+		"traps (:1600)",
+		"tiles (:1607)",
+		"explored bitmap (:1612)",
+		"wallgroups (:1618)",
 		"door state",
 	]) {
 		const next = comment.indexOf(family);

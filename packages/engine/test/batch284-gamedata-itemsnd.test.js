@@ -1,7 +1,7 @@
 // Round 661 (Batch 284): GameData itemsnd / itemuse table readers.
 // Faithful pins for ReadItemSounds (GameData.cpp:412–429), GetItemSound
 // (GameData.cpp:431–454), GetSwingCount (GameData.cpp:456–464) and GetItemUse
-// (GameData.cpp:962–993).
+// (GameData.cpp:966–997).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -54,7 +54,7 @@ test("GetItemSound: PST '1A'..'4A' remap to the last four rows (GameData.cpp:441
 	assert.deepEqual(gd.getItemSound(0, "1B", 0), { sound: "T0", ok: true }, "non-A id no remap");
 });
 
-test("GetItemUse: stat/table/mcol/vcol/which, which clamped 0/1 (GameData.cpp:962–993)", () => {
+test("GetItemUse: stat/table/mcol/vcol/which, which clamped 0/1 (GameData.cpp:966–997)", () => {
 	const gd = gdWith({ itemuse });
 	const rows = gd.getItemUse();
 	assert.equal(rows.length, 3);
@@ -68,7 +68,7 @@ test("GetItemUse: stat/table/mcol/vcol/which, which clamped 0/1 (GameData.cpp:96
 	assert.equal(gd.getItemUse(), rows, "cached (same array)");
 });
 
-test("GetItemUse: missing table → [] + ignore latch (GameData.cpp:971–975)", () => {
+test("GetItemUse: missing table → [] + ignore latch (GameData.cpp:975–979)", () => {
 	const gd = gdWith({});
 	assert.deepEqual(gd.getItemUse(), []);
 	gd.tables.set("itemuse", itemuse); // late arrival stays ignored

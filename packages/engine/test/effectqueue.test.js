@@ -83,7 +83,7 @@ test("add/remove/count + CreateEffect (EffectQueue.cpp:307–430)", () => {
 	assert.equal(copy.ProbabilityRangeMax, 100, "inherits characteristics");
 });
 
-test("query family: live filtering + param matching (EffectQueue.cpp:1731–1809)", () => {
+test("query family: live filtering + param matching (EffectQueue.cpp:1734–1812)", () => {
 	const q = new EffectQueue();
 	q.addEffect(fx({ Opcode: 12, Parameter2: 3, TimingMode: FX_DURATION.INSTANT_LIMITED }));
 	q.addEffect(fx({ Opcode: 12, Parameter2: 3, TimingMode: FX_DURATION.JUST_EXPIRED })); // dead
@@ -106,7 +106,7 @@ test("query family: live filtering + param matching (EffectQueue.cpp:1731–1809
 	assert.equal(q2.hasEffect({ name: "Unknown", opcode: -1 }), null);
 });
 
-test("CountEffects wildcards (EffectQueue.cpp:2211–2228)", () => {
+test("CountEffects wildcards (EffectQueue.cpp:2214–2231)", () => {
 	const q = new EffectQueue();
 	q.addEffect(fx({ Opcode: 12, Parameter1: 1, Parameter2: 2, Resource: "R1", SourceRef: "S1" }));
 	q.addEffect(fx({ Opcode: 12, Parameter1: 1, Parameter2: 3, Resource: "R1", SourceRef: "S1" }));
@@ -181,7 +181,7 @@ test("DecreaseParam3OfEffect spends live ward charges in order and returns damag
 	assert.equal(q.decreaseParam3OfEffect(12, 0xffffffff, 7), -1, "signed int return");
 });
 
-test("removal marks JUST_EXPIRED + Cleanup sweeps (EffectQueue.cpp:1321,446)", () => {
+test("removal marks JUST_EXPIRED + Cleanup sweeps (EffectQueue.cpp:1324,446)", () => {
 	const q = new EffectQueue();
 	q.addEffect(fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED }));
 	q.addEffect(fx({ Opcode: 12, TimingMode: FX_DURATION.JUST_EXPIRED })); // already dead
@@ -195,7 +195,7 @@ test("removal marks JUST_EXPIRED + Cleanup sweeps (EffectQueue.cpp:1321,446)", (
 	assert.equal(q.effects[0].Opcode, 17);
 });
 
-test("RemoveAllEffectsBySource reverses permanent special-undo spell features (EffectQueue.cpp:1421–1470)", () => {
+test("RemoveAllEffectsBySource reverses permanent special-undo spell features (EffectQueue.cpp:1424–1473)", () => {
 	const applied = [];
 	const freed = [];
 	const permanent = fx({
@@ -255,7 +255,7 @@ test("RemoveAllEffectsBySource reverses permanent special-undo spell features (E
 	assert.deepEqual(freed, [[spell, "SPWI999", false]]);
 });
 
-test("RemoveExpiredEffects duration vs permanent + overflow (EffectQueue.cpp:1623)", () => {
+test("RemoveExpiredEffects duration vs permanent + overflow (EffectQueue.cpp:1626)", () => {
 	const q = new EffectQueue({ getGameTime: () => 100 });
 	q.addEffect(fx({ Opcode: 1, TimingMode: FX_DURATION.INSTANT_LIMITED, Duration: 150 }));
 	q.addEffect(fx({ Opcode: 2, TimingMode: FX_DURATION.INSTANT_LIMITED, Duration: 50 }));
@@ -271,7 +271,7 @@ test("RemoveExpiredEffects duration vs permanent + overflow (EffectQueue.cpp:162
 	assert.equal(q2.effects[0].TimingMode, FX_DURATION.JUST_EXPIRED, "overflow → max time");
 });
 
-test("RemoveAllNonPermanentEffects (EffectQueue.cpp:1644) + RemoveEquippingEffects (EffectQueue.cpp:1396)", () => {
+test("RemoveAllNonPermanentEffects (EffectQueue.cpp:1647) + RemoveEquippingEffects (EffectQueue.cpp:1399)", () => {
 	const q = new EffectQueue();
 	q.addEffect(fx({ Opcode: 1, TimingMode: FX_DURATION.INSTANT_LIMITED })); // removable
 	q.addEffect(fx({ Opcode: 2, TimingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED })); // not removable
@@ -313,7 +313,7 @@ test("ApplyAllEffects reinit-on-load flag (EffectQueue.cpp:432–444)", () => {
 
 // ── Has* query family + CreateUnsummonEffect (round 491) ────────────────────
 
-test("HasOpcodeWithPower matches >= power (EffectQueue.cpp:2094–2104)", () => {
+test("HasOpcodeWithPower matches >= power (EffectQueue.cpp:2097–2107)", () => {
 	const q = new EffectQueue();
 	q.effects.push(fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED, Power: 5 }));
 	assert.ok(q.hasOpcodeWithPower(12, 5), "equal matches");
@@ -322,7 +322,7 @@ test("HasOpcodeWithPower matches >= power (EffectQueue.cpp:2094–2104)", () => 
 	assert.equal(q.hasOpcodeWithPower(99, 1), null, "wrong opcode");
 });
 
-test("HasSource / HasOpcodeWithSource (EffectQueue.cpp:2108–2137)", () => {
+test("HasSource / HasOpcodeWithSource (EffectQueue.cpp:2111–2140)", () => {
 	const q = new EffectQueue();
 	const a = fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED, SourceRef: "SPELL1" });
 	q.effects.push(a);
@@ -332,7 +332,7 @@ test("HasSource / HasOpcodeWithSource (EffectQueue.cpp:2108–2137)", () => {
 	assert.equal(q.hasOpcodeWithSource(12, "SPELL1", a), null, "skips sourceFx itself");
 });
 
-test("HasEffectWithResource/Power/Source resolve refs (EffectQueue.cpp:2081–2143)", () => {
+test("HasEffectWithResource/Power/Source resolve refs (EffectQueue.cpp:2084–2146)", () => {
 	const q = new EffectQueue({ resolveEffect: (ref) => (ref.name === "Damage" ? 12 : -1) });
 	q.effects.push(
 		fx({
@@ -348,7 +348,7 @@ test("HasEffectWithResource/Power/Source resolve refs (EffectQueue.cpp:2081–21
 	assert.ok(q.hasEffectWithSource({ name: "Damage" }, "S1"));
 });
 
-test("HasHostileEffects / HasAnyDispellableEffect (EffectQueue.cpp:2145–2165)", () => {
+test("HasHostileEffects / HasAnyDispellableEffect (EffectQueue.cpp:2148–2168)", () => {
 	const q = new EffectQueue();
 	q.effects.push(fx({ SourceFlags: 0x400, Resistance: 0 }));
 	assert.equal(q.hasHostileEffects(), true);
@@ -385,7 +385,7 @@ test("CreateUnsummonEffect timing gate + resource (EffectQueue.cpp:390–405)", 
 
 // ── DispelEffects / RollDispelChance / AffectAllInRange (round 492) ─────────
 
-test("RollDispelChance level differential (EffectQueue.cpp:2167–2183)", () => {
+test("RollDispelChance level differential (EffectQueue.cpp:2170–2186)", () => {
 	const mk = (roll) => new EffectQueue({ roll: () => roll });
 	assert.equal(mk(1).rollDispelChance(5, 5), false, "roll 1 always fails");
 	assert.equal(mk(100).rollDispelChance(5, 5), true, "roll 100 always succeeds");
@@ -396,13 +396,13 @@ test("RollDispelChance level differential (EffectQueue.cpp:2167–2183)", () => 
 	assert.equal(mk(55).rollDispelChance(5, 7), true);
 });
 
-test("REM-1: dispel chance compares the signed level difference (EffectQueue.cpp:1713–1729)", () => {
+test("REM-1: dispel chance compares the signed level difference (EffectQueue.cpp:1716–1732)", () => {
 	const q = new EffectQueue({ roll: () => 55 });
 	assert.equal(q.rollDispelChance(0xffffffff, 1), true, "difference +2 gives threshold 60");
 	assert.equal(q.rollDispelChance(1, 0xffffffff), false, "difference −2 gives threshold 30");
 });
 
-test("REM-1: level removal accepts an unsigned maximum and keeps a whole source (EffectQueue.cpp:1655–1695)", () => {
+test("REM-1: level removal accepts an unsigned maximum and keeps a whole source (EffectQueue.cpp:1658–1698)", () => {
 	const q = new EffectQueue({ loadTable: () => null });
 	const remove = (source, power) =>
 		add(
@@ -424,7 +424,7 @@ test("REM-1: level removal accepts an unsigned maximum and keeps a whole source 
 	assert.equal(other.TimingMode, FX_DURATION.INSTANT_LIMITED);
 });
 
-test("REM-2: scripted expiry converts the duration, then saturates the clock (EffectQueue.cpp:1623–1642)", () => {
+test("REM-2: scripted expiry converts the duration, then saturates the clock (EffectQueue.cpp:1626–1645)", () => {
 	let now = 2;
 	const q = new EffectQueue({ getGameTime: () => now });
 	const due = add(q, fx({ TimingMode: FX_DURATION.INSTANT_LIMITED, Duration: 0xfffffff3 }));
@@ -439,7 +439,7 @@ test("REM-2: scripted expiry converts the duration, then saturates the clock (Ef
 	assert.equal(permanent.TimingMode, FX_DURATION.INSTANT_PERMANENT);
 });
 
-test("DispelEffects expires dispellable effects (EffectQueue.cpp:1697–1711)", () => {
+test("DispelEffects expires dispellable effects (EffectQueue.cpp:1700–1714)", () => {
 	const q = new EffectQueue({ roll: () => 100 });
 	const dispeller = fx({ Resistance: 1, CasterLevel: 1 });
 	const target = fx({ Resistance: 1, CasterLevel: 1, TimingMode: FX_DURATION.INSTANT_LIMITED });
@@ -455,7 +455,7 @@ test("DispelEffects expires dispellable effects (EffectQueue.cpp:1697–1711)", 
 	assert.notEqual(dispeller.TimingMode, FX_DURATION.JUST_EXPIRED, "dispeller skips itself");
 });
 
-test("AffectAllInRange applies to in-range actors (EffectQueue.cpp:2200–2224)", () => {
+test("AffectAllInRange applies to in-range actors (EffectQueue.cpp:2203–2227)", () => {
 	const applied = [];
 	const q = new EffectQueue();
 	q.addAllEffects = (actor) => applied.push(actor);
@@ -473,7 +473,7 @@ test("AffectAllInRange applies to in-range actors (EffectQueue.cpp:2200–2224)"
 
 // ── saved effects / effect order (round 500) ────────────────────────────────
 
-test("GetSavedEffectsCount (EffectQueue.cpp:2254) / GetNextSavedEffect (EffectQueue.cpp:2186)", () => {
+test("GetSavedEffectsCount (EffectQueue.cpp:2257) / GetNextSavedEffect (EffectQueue.cpp:2189)", () => {
 	const q = new EffectQueue({ getGameTime: () => 100, resolveEffect: () => -1 });
 	const saved = fx({ TimingMode: FX_DURATION.INSTANT_PERMANENT });
 	const unsaved = fx({ TimingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED });
@@ -485,7 +485,7 @@ test("GetSavedEffectsCount (EffectQueue.cpp:2254) / GetNextSavedEffect (EffectQu
 	assert.equal(q.getNextSavedEffect(2), null, "past end");
 });
 
-test("GetEffectOrder 1-based position (EffectQueue.cpp:2250–2261)", () => {
+test("GetEffectOrder 1-based position (EffectQueue.cpp:2253–2264)", () => {
 	const q = new EffectQueue({ resolveEffect: (ref) => (ref.name === "Damage" ? 12 : -1) });
 	const a = fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED });
 	const b = fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED });
@@ -497,7 +497,7 @@ test("GetEffectOrder 1-based position (EffectQueue.cpp:2250–2261)", () => {
 
 // ── param decrease / bonus (round 514) ──────────────────────────────────────
 
-test("DecreaseParam1OfEffect decrease + clamp (EffectQueue.cpp:2263–2280)", () => {
+test("DecreaseParam1OfEffect decrease + clamp (EffectQueue.cpp:2266–2283)", () => {
 	const q = new EffectQueue();
 	const fx1 = fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED, Parameter1: 10 });
 	const fx2 = fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED, Parameter1: 3 });
@@ -508,7 +508,7 @@ test("DecreaseParam1OfEffect decrease + clamp (EffectQueue.cpp:2263–2280)", ()
 	assert.equal(q.decreaseParam1OfEffect(99, 5), false, "no match");
 });
 
-test("BonusForParam2 sums Parameter1 by param2 (EffectQueue.cpp:2282–2292)", () => {
+test("BonusForParam2 sums Parameter1 by param2 (EffectQueue.cpp:2285–2295)", () => {
 	const q = new EffectQueue();
 	q.effects.push(
 		fx({ Opcode: 12, TimingMode: FX_DURATION.INSTANT_LIMITED, Parameter1: 2, Parameter2: 7 }),
@@ -522,7 +522,7 @@ test("BonusForParam2 sums Parameter1 by param2 (EffectQueue.cpp:2282–2292)", (
 
 // ── IWD targeting (round 518) ───────────────────────────────────────────────
 
-test("CheckIWDTargeting source/stat/spellstate (EffectQueue.cpp:2380–2470)", () => {
+test("CheckIWDTargeting source/stat/spellstate (EffectQueue.cpp:2383–2473)", () => {
 	const target = {
 		getStat: (s) => (s === IE.IE_EA ? 250 : 0),
 		getSafeStat: () => 0,
@@ -545,7 +545,7 @@ test("CheckIWDTargeting source/stat/spellstate (EffectQueue.cpp:2380–2470)", (
 
 // ── color hack (round 522) ──────────────────────────────────────────────────
 
-test("HackColorEffects off-hand gradient fixup (EffectQueue.cpp:2472–2482)", () => {
+test("HackColorEffects off-hand gradient fixup (EffectQueue.cpp:2475–2485)", () => {
 	const owner = { inventory: { getShieldSlot: () => 5 } };
 	const q = new EffectQueue();
 	// shield slot + gradient 0x10 → remapped to 0x20

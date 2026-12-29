@@ -1,7 +1,7 @@
 // r1532 — verify the spellbook action cluster in ActionLinks.js against upstream:
-// RemoveSpell (Actions.cpp:5455–5481, type law 2/1/0), Polymorph (:6143–6150),
+// RemoveSpell (Actions.cpp:5483–5509, type law 2/1/0), Polymorph (:6143–6150),
 // ApplySpell (:6485–6505, actor vs point branch — the point branch uses Pos because
-// GetPositionFromScriptable(tar, d, false) is Pos when dest=false, GSUtils.cpp:2080–2084).
+// GetPositionFromScriptable(tar, d, false) is Pos when dest=false, GSUtils.cpp:2112–2116).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -101,7 +101,7 @@ test("r1532: RemoveSpell type law — 2 removes from book+memorization, 1 memori
 	assert.deepEqual(
 		actor._calls.removeSpell[1],
 		"SPWI101",
-		"int0 2101 → ResolveSpellName (GSUtils.cpp:151–166) builds SPWI101; type from int1 (:5470)",
+		"int0 2101 → ResolveSpellName (GSUtils.cpp:149–164) builds SPWI101; type from int1 (:5470)",
 	);
 
 	// unknown spell → no-op; non-actor → no-op

@@ -282,7 +282,7 @@ test("TurnedBy matches the cleric recorded by Actor.turn", () => {
 	const undead = new Actor({ scriptRuntime: runtime });
 	undead.Modified[IE.IE_GENERAL] = IE.GEN_UNDEAD;
 	undead.Modified[IE.IE_LEVEL] = 12;
-	// Turn needs CanSee (Actor.cpp:5399): same area, in range, and line of sight
+	// Turn needs CanSee (Actor.cpp:5437): same area, in range, and line of sight
 	const area = new AreaMap("turn-test", null, { isVisibleLOS: () => true });
 	area.addActor(cleric, true);
 	area.addActor(undead, true);
@@ -293,7 +293,7 @@ test("TurnedBy matches the cleric recorded by Actor.turn", () => {
 	assert.equal(evaluate(undead, "priest"), 1);
 	assert.equal(evaluate(undead, "other"), 0);
 
-	// an evil cleric (GameScript::ID_Alignment(cleric, AL_EVIL), Actor.cpp:5404)
+	// an evil cleric (GameScript::ID_Alignment(cleric, AL_EVIL), Actor.cpp:5442)
 	cleric.BaseStats[IE.IE_ALIGNMENT] = IE.AL_LAWFUL_EVIL;
 	cleric.Modified[IE.IE_ALIGNMENT] = IE.AL_LAWFUL_EVIL;
 	const paladin = new Actor({ scriptRuntime: runtime, getPaladinLevel: () => 12 });
@@ -389,7 +389,7 @@ test("secret door detection queues the variant event and tests the resolved door
 	assert.equal(classic.matchTrigger(TRIGGER.secreddoordetected), false);
 });
 
-test("Turn needs the cleric to see the undead (CanSee, Actor.cpp:5398–5401)", () => {
+test("Turn needs the cleric to see the undead (CanSee, Actor.cpp:5436–5439)", () => {
 	const runtime = initEventRuntime("0x8 TurnedBy(O:Object*)");
 	const cleric = mkActor();
 	cleric.setScriptName("priest");

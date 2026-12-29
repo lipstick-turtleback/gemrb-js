@@ -34,7 +34,7 @@ const validItem = () => ({
 	getExtHeader: () => ({}),
 });
 
-test("SavedExtension: priority by the first-dot suffix (Interface.cpp:3052–3067)", () => {
+test("SavedExtension: priority by the first-dot suffix (Interface.cpp:3057–3072)", () => {
 	// canonical home moved to Interface.js (r1148)
 	for (const ext of [".are", ".sto", ".wmp", ".blb"]) assert.equal(savedExtension(`file${ext}`), 2);
 	for (const ext of [".tot", ".toh"]) assert.equal(savedExtension(`file${ext}`), 1);
@@ -45,14 +45,14 @@ test("SavedExtension: priority by the first-dot suffix (Interface.cpp:3052–306
 	assert.equal(savedExtension("X.ARE"), 2, "case-insensitive");
 });
 
-test("ProtectedExtension: executables/libraries (Interface.cpp:3069–3081)", () => {
+test("ProtectedExtension: executables/libraries (Interface.cpp:3074–3086)", () => {
 	for (const ext of [".exe", ".dll", ".so"]) assert.equal(protectedExtension(`file${ext}`), true);
 	assert.equal(protectedExtension("data.are"), false);
 	assert.equal(protectedExtension("noext"), false);
 	assert.equal(protectedExtension("GAME.EXE"), true, "case-insensitive");
 });
 
-test("IsBlobSaveItem: .blb must be the final 4 chars (Interface.cpp:3888–3893)", () => {
+test("IsBlobSaveItem: .blb must be the final 4 chars (Interface.cpp:3886–3891)", () => {
 	const gd = gdWith({});
 	assert.equal(gd.isBlobSaveItem("ar0602.blb"), true);
 	assert.equal(gd.isBlobSaveItem(".blb"), true);
@@ -61,7 +61,7 @@ test("IsBlobSaveItem: .blb must be the final 4 chars (Interface.cpp:3888–3893)
 	assert.equal(gd.isBlobSaveItem("ar0602.are"), false);
 });
 
-test("GetListFrom2DA: column-0 unsigned list, cached, missing → [] (Interface.cpp:4128–4150)", () => {
+test("GetListFrom2DA: column-0 unsigned list, cached, missing → [] (Interface.cpp:4126–4148)", () => {
 	const tab = new Table("2DA V1.0\n0\nVALUE\n0 10\n1 20\n2 30");
 	const gd = gdWith({ myList: tab });
 	// canonical law + lists cache live on Interface; boot injects the delegate
@@ -73,7 +73,7 @@ test("GetListFrom2DA: column-0 unsigned list, cached, missing → [] (Interface.
 	assert.equal(gd.getListFrom2DA("missing"), gd.getListFrom2DA("missing"));
 });
 
-test("GetAnimationFPS: animfps row lookup, default on miss (Interface.cpp:4244–4257)", () => {
+test("GetAnimationFPS: animfps row lookup, default on miss (Interface.cpp:4242–4255)", () => {
 	const animfps = new Table("2DA V1.0\n0\nFPS\nWALK 20\nRUN 30");
 	const gd = gdWith({ animfps });
 	// the canonical law lives on Interface; boot injects the delegate (r1148 TDZ)
@@ -84,7 +84,7 @@ test("GetAnimationFPS: animfps row lookup, default on miss (Interface.cpp:4244�
 	assert.equal(gdWith({}).getAnimationFPS("WALK"), ANI_DEFAULT_FRAMERATE, "missing table");
 });
 
-test("ResolveStatBonus: checkcol -1 selects by row name (Interface.cpp:4177–4212)", () => {
+test("ResolveStatBonus: checkcol -1 selects by row name (Interface.cpp:4175–4210)", () => {
 	const master = new Table("2DA V1.0\n0\nSTAT CHECK READ\nstrmod STR -1 1");
 	const strmod = new Table("2DA V1.0\n0\nVALUE BONUS\n18 0 2\n19 0 3");
 	let seenStat = null;
@@ -102,7 +102,7 @@ test("ResolveStatBonus: checkcol -1 selects by row name (Interface.cpp:4177–42
 	assert.equal(gd.resolveStatBonus(actor, "nope"), 0, "missing master table");
 });
 
-test("ResolveStatBonus (Interface.cpp:4177–4213): checkcol >= 0 uses FindTableValue", () => {
+test("ResolveStatBonus (Interface.cpp:4175–4211): checkcol >= 0 uses FindTableValue", () => {
 	const master = new Table("2DA V1.0\n0\nSTAT CHECK READ\ndexmod DEX 0 1");
 	const dexmod = new Table("2DA V1.0\n0\nVALUE BONUS\n0 15 1\n1 16 2");
 	const actor = { getSafeStat: (stat) => (assert.equal(stat, IE.IE_DEX), 16) };
@@ -110,7 +110,7 @@ test("ResolveStatBonus (Interface.cpp:4177–4213): checkcol >= 0 uses FindTable
 	assert.equal(gd.resolveStatBonus(actor, "master"), 2, "findTableValue(col0, 16) → bonus 2");
 });
 
-test("ReadItemTable (Interface.cpp:3158–3184): row keys, prefix numbering, WeightOdds", () => {
+test("ReadItemTable (Interface.cpp:3160–3186): row keys, prefix numbering, WeightOdds", () => {
 	const rt = new Table("2DA V1.0\n0\n2 3 4\nrowa SW1H01 SW1H02 SW1H03\nrowb AX1H01 AX1H02");
 	const gd = gdWith({ rt });
 	assert.equal(gd.readItemTable("rt", ""), true);
@@ -126,7 +126,7 @@ test("ReadItemTable (Interface.cpp:3158–3184): row keys, prefix numbering, Wei
 	assert.equal(gd.readItemTable("nope", ""), false, "missing table");
 });
 
-test("ReadRandomItems: gold resref + single-table / count paths (Interface.cpp:3185–3219)", () => {
+test("ReadRandomItems: gold resref + single-table / count paths (Interface.cpp:3187–3221)", () => {
 	const rt = new Table("2DA V1.0\n0\n2\nrowa SW1H01");
 	// row1 cell is a table name (atoi < 1) → read that table directly
 	const single = new Table("2DA V1.0\n0\nNORM\n0 MISC07\n1 rt");
@@ -145,7 +145,7 @@ test("ReadRandomItems: gold resref + single-table / count paths (Interface.cpp:3
 	assert.equal(gdWith({ randitem: starGold, rt }).readRandomItems(), false);
 });
 
-test("ResolveRandomItem: gold / no_drop / regular / stack resolution (Interface.cpp:3407–3474)", () => {
+test("ResolveRandomItem: gold / no_drop / regular / stack resolution (Interface.cpp:3405–3472)", () => {
 	const gd = gdWith({}, { loadItem: validItem });
 	gd.GoldResRef = "MISC07";
 	// empty RtRows → true (no random tables loaded)
@@ -172,7 +172,7 @@ test("ResolveRandomItem: gold / no_drop / regular / stack resolution (Interface.
 	assert.equal(stk.Usages[0], 1);
 });
 
-test("ResolveRandomItem: UP upgrade advances the tier (Interface.cpp:3359–3400,3436–3440)", () => {
+test("ResolveRandomItem: UP upgrade advances the tier (Interface.cpp:3357–3398,3434–3438)", () => {
 	const gd = gdWith({}, { loadItem: validItem });
 	gd.GoldResRef = "MISC07";
 	gd.RtRows.set("rndm_l", { ResRefs: ["UP"], WeightOdds: false });

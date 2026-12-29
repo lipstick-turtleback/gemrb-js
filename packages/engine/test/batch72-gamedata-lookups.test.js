@@ -1,7 +1,7 @@
 // Batch 72 — GameData small table lookups (round 539).
 // Pins GetRacialTHAC0Bonus/HasInfravision/GetSpellAbilityDie/GetTrapSaveBonus/
 // GetTrapLimit/GetSummoningLimit/GetDifficultyMod/GetVBData
-// (GameData.cpp:466–552,1003–1046).
+// (GameData.cpp:466–552,1007–1050).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -86,7 +86,7 @@ test("GetSummoningLimit: summlimt by sex (GameData.cpp:533–552)", () => {
 	assert.equal(gdWith({}).getSummoningLimit(IE.SEX_SUMMON), 6, "no table");
 });
 
-test("GetDifficultyMod: difflvls lookup + latch (GameData.cpp:1003–1017)", () => {
+test("GetDifficultyMod: difflvls lookup + latch (GameData.cpp:1007–1021)", () => {
 	const gd = gdWith({ difflvls });
 	assert.equal(gd.getDifficultyMod(0, 2), 30, "mod row 0, difficulty col 2");
 	const empty = gdWith({});
@@ -95,7 +95,7 @@ test("GetDifficultyMod: difflvls lookup + latch (GameData.cpp:1003–1017)", () 
 	assert.equal(empty.getDifficultyMod(0, 0), 0, "static ignore latch");
 });
 
-test("GetVBData: vcdetail VALUE (GameData.cpp:1040–1046)", () => {
+test("GetVBData: vcdetail VALUE (GameData.cpp:1044–1050)", () => {
 	assert.equal(gdWith({ vcdetail }).getVBData("ROW1"), 42);
 	assert.equal(gdWith({}).getVBData("ROW1"), 0, "assert degrades to 0");
 });

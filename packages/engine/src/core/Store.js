@@ -15,7 +15,7 @@
 // GetOwner() is declared upstream but never defined (dead declaration) —
 // GetOwnerID/SetOwnerID are the live accessors.
 
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	CHARGE_COUNTERS,
 	hasFeature as coreHasFeature,
@@ -27,7 +27,7 @@ import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { IE_INV_ITEM } from "./Inventory.js";
 
-/** StoreType (Store.h:30–38). */
+/** StoreType (Store.h:31–39). */
 export const StoreType = Object.freeze({
 	Store: 0,
 	Tavern: 1,
@@ -39,7 +39,7 @@ export const StoreType = Object.freeze({
 	count: 7,
 });
 
-/** StoreActionType (Store.h:40–49). */
+/** StoreActionType (Store.h:41–50). */
 export const StoreActionType = Object.freeze({
 	Optional: 0x80,
 	None: 0x7f,
@@ -53,7 +53,7 @@ export const StoreActionType = Object.freeze({
 	count: 7,
 });
 
-/** StoreActionFlags (Store.h:51–68). */
+/** StoreActionFlags (Store.h:52–69). */
 export const StoreActionFlags = Object.freeze({
 	None: 0,
 	Buy: 1,
@@ -72,7 +72,7 @@ export const StoreActionFlags = Object.freeze({
 	Select: 0x20000,
 });
 
-/** STOItem (Store.h:74–92) — a store item with stock/charges. */
+/** STOItem (Store.h:75–93) — a store item with stock/charges. */
 export class STOItem {
 	constructor(creItem = null) {
 		this.ItemResRef = "";
@@ -102,7 +102,7 @@ export class STOItem {
 	}
 }
 
-/** STODrink (Store.h:101). */
+/** STODrink (Store.h:102). */
 export class STODrink {
 	constructor() {
 		this.RumourResRef = "";
@@ -112,7 +112,7 @@ export class STODrink {
 	}
 }
 
-/** STOCure (Store.h:114). */
+/** STOCure (Store.h:115). */
 export class STOCure {
 	constructor() {
 		this.CureResRef = "";
@@ -120,7 +120,7 @@ export class STOCure {
 	}
 }
 
-/** Store (Store.h:124). */
+/** Store (Store.h:125). */
 export class Store {
 	constructor() {
 		this.items = []; // STOItem[]
@@ -241,8 +241,8 @@ export class Store {
 		return ret & ~F.Sell;
 	}
 
-	/** IsValidStoreItem (GUIScript.cpp:7248–7265), the inventory-to-bag checks.
-	 * The bag path is SellBetweenStores → Store::AddItem (GUIScript.cpp:7388–7411,
+	/** IsValidStoreItem (GUIScript.cpp:7266–7283), the inventory-to-bag checks.
+	 * The bag path is SellBetweenStores → Store::AddItem (GUIScript.cpp:7406–7429,
 	 * Store.cpp:280–324), which has NO expired/resellable/cursed refusal — the vanish
 	 * rule exists only in the pc→store Sell branch (:7588–7593), so bags accept them. */
 	getBagDepositRefusal(item, type, pc, services) {

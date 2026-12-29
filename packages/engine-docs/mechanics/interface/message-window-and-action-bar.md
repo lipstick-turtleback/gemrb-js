@@ -34,7 +34,7 @@ resize law below, not the CHU/geometry code.
 - The script sets the expand button frame before the window frame, then sets
   the background and screen flags; it does not explicitly update or scroll
   either the window or text area during resizing (`MessageWindow.py:161–174`).
-  TextArea autoscroll is applied when text is appended (`TextArea.cpp:501–511`),
+  TextArea autoscroll is applied when text is appended (`TextArea.cpp:509–519`),
   not as an extra script-level resize operation.
 - **`UpdateControlStatus(init)`** (`MessageWindow.py:177–245`) is the size law.
   Every call re-arms both buttons (Expand: `SetDisabled(False)`, ResizeTop,
@@ -54,7 +54,7 @@ resize law below, not the CHU/geometry code.
   a contract click during a dialogue shrinks for one tick before the next call
   re-expands — the clicked size then becomes the restore target (upstream
   quirk, `:228–243`). `GEM_PGUP`/`GEM_PGDOWN` are global Button hotkeys
-  (`Button.cpp:690–724`), so a press just runs the OnPress handler.
+  (`Button.cpp:690–729`), so a press just runs the OnPress handler.
 
 - `GameState.ControlStatus` defaults to 0 (`Game.h:262`) — no dialog flag at
   boot, before the campaign or save supplies its flags. `GUIWORLD.OnDialogueChange` sets
@@ -137,7 +137,7 @@ into `WinSizes[size]` when that size was authored 0 (`MessageWindow.py:119–121
 the port keeps `WinSizes` per binding (a host rebind follows a pack change).
 `GetSprite` first tries the BAM path — `GetFactoryResourceAs<AnimationFactory>
 (resref, IE_BAM_CLASS_ID)` then `AnimationFactory::GetFrame(frame, cycle)`
-(`GUIScript.cpp:3519–3565`) — and falls back to `SpriteFromPy` for MOS/BMP;
+(`GUIScript.cpp:3520–3566`) — and falls back to `SpriteFromPy` for MOS/BMP;
 with `size` requested it returns `{w, h}` only.
 
 **BG2-demo data gap (not an engine bug):** the demo lacks the `GUIW10` MW
@@ -167,13 +167,13 @@ the look only, never what is said:
 - the text keeps 8 px from the left edge, and its area starts 5 px lower, below the frame art, so the
   closed window shows one whole line and nothing of the line above;
 - the line break goes between messages, so the closed window shows the last line, not an empty row;
-- the empty line a dialogue ends with (`DialogHandler.cpp:267,298,428`) waits for the next message
+- the empty line a dialogue ends with (`DialogHandler.cpp:277,308,450`) waits for the next message
   for the same reason (MSGLOG-GAP-1);
 - a message that ends in `[p]` has taken its line to the end, so no break follows it: with one, every
   message had an empty row under it (LOGROWS-1);
-- a new line appears at once. Upstream slides it in for half a second (`TextArea.cpp:505–507`), and in a
+- a new line appears at once. Upstream slides it in for half a second (`TextArea.cpp:513–515`), and in a
   fight the lines were cut in half most of the time (LOGSLIDE-1);
-- a conversation starts at the speaker's line. Upstream leaves one line above it (`TextArea.cpp:341–342`),
+- a conversation starts at the speaker's line. Upstream leaves one line above it (`TextArea.cpp:349–350`),
   and the tails of the message before showed there (TALKTOP-1);
 - a new game starts with the log open, five lines high (LOGOPEN-1, owner request). A save keeps the size it
   was saved with.
@@ -191,17 +191,17 @@ the pane is a growing log whose only removal is the trim below. (What fades is t
 overhead-text layer, `OverHeadText.cpp`, not this pane.)
 
 The log's limits live in `TextArea::AppendText` under the `ClearHistory` flag
-(`core/GUI/TextArea.cpp:446–462`) — the flag MSGWIN control 1 sets:
+(`core/GUI/TextArea.cpp:454–470`) — the flag MSGWIN control 1 sets:
 
-- `heightLimit = LineHeight * 100` — a **100-line** cap (`:451`);
+- `heightLimit = LineHeight * 100` — a **100-line** cap (`:459`);
 - it measures `ContentHeight()` _before_ appending and, when that is already over the cap,
-  computes `lines = (currHeight − heightLimit) / LineHeight` (`:452–454`);
-- the trim is **deferred 500 ms** through `core->SetTimer` (`:456–460`), so a burst costs
+  computes `lines = (currHeight − heightLimit) / LineHeight` (`:460–462`);
+- the trim is **deferred 500 ms** through `core->SetTimer` (`:464–468`), so a burst costs
   one trim and the newest rows stay;
-- `TrimHistory` (`:427–444`) scrolls by the band and deletes the top `lines` rows — and
-  returns at once while `dialogBeginNode` is set (`:429–435`): **a dialogue's history is
+- `TrimHistory` (`:435–452`) scrolls by the band and deletes the top `lines` rows — and
+  returns at once while `dialogBeginNode` is set (`:437–443`): **a dialogue's history is
   never trimmed**, so the whole conversation stays addressable while options are installed;
-- a second append cancels the pending timer first (`ClearHistoryTimer`, `:448–449`).
+- a second append cancels the pending timer first (`ClearHistoryTimer`, `:456–457`).
 
 `MessageWindow.py:31–36` authors the pane: `GetControl(1)` gets
 `IE_GUI_TEXTAREA_AUTOSCROLL|IE_GUI_TEXTAREA_HISTORY` through `SetFlags` with **no second
@@ -210,7 +210,7 @@ argument** — a set, so any other authored text-area bit is dropped — then
 the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, then
 `ScrollToY(−bottom, 500)` when positive.
 
-The port keeps the whole state machine (`core/GUI/TextArea.js:566–662`,
+The port keeps the whole state machine (`core/GUI/TextArea.js:570–666`,
 `GUIScripts/MessageWindow.js:272`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../test/interface/message-window-and-action-bar.queue.test.js).
@@ -233,7 +233,7 @@ drawn `IE_GUI_BUTTON_DISABLED` still takes its press (the whole common arm: Cast
 non-casters, Use, Bardsong, Turn Undead, thief skills). `QSLOT50-2`: `unshiftBookType` reads the
 **lowest** set bit like Python's `bin(v)[::-1].index("1")`, so with `QuickSpellBookType[0]` defaulting
 to `0xff` (`PCStatStruct.h:144`) a loaded party's first quick-spell slot is the priest book.
-`MW50-1`: the history trim is armed with `Interface.h:739`'s repeating `-1`; the repeat is what
+`MW50-1`: the history trim is armed with `Interface.h:746`'s repeating `-1`; the repeat is what
 survives a dialogue, because `TrimHistory` returns _before_ `ClearHistoryTimer` while
 `dialogBeginNode` is set. `MW50-2`/`MW50-3`: `HCStrings` is an `index_t` = `uint32_t`
 (`TableMgr.h:35`), so `-1` is an out-of-range read answering `ieStrRef::INVALID`, and `GetString`'s
@@ -322,7 +322,7 @@ every character without thief or shaman levels (`LC-F4`, 6 of 9 measured cases).
 **Every IWD2 skill read is `GemRB.GetPlayerStat`, so it is the skill, not the ranks.** In a
 RULES_3ED game `GetCreatureStat` answers `Actor::GetSkill` for a skill id
 (`plugins/GUIScript/GUIScript.cpp:186–216`), which adds the ability modifier and applies the
-untrained rule; `GetPlayerStat` then narrows a bit-31 value to its signed form (`:6132–6136`).
+untrained rule; `GetPlayerStat` then narrows a bit-31 value to its signed form (`:6150–6154`).
 That covers the Stealth and Thieving sums above, the Taming gate (`GetPlayerStat (pc, IE_ANIMALS)
 <= 0`, `ActionsWindow.py:1522`) and the identify checks (`InventoryCommon.py:604,614,630,642`,
 where `:615` notes the Int bonus is "already included in lore"). The port read the raw stat at all
@@ -332,16 +332,16 @@ with the facade's `hasFeature`.
 
 ### Where the row comes from: `DefaultButtons` is a static, and `InitButtons` writes through it (r2145)
 
-`Actor::InitButtons` (`core/Scriptable/Actor.cpp:9978–9999`) fills `PCStats->QSlots[0…GUIBT_COUNT)` from
+`Actor::InitButtons` (`core/Scriptable/Actor.cpp:10052–10073`) fills `PCStats->QSlots[0…GUIBT_COUNT)` from
 one of three sources, in this order:
 
 - `cls >= classcount` → the matching `OtherGUIButtons[i].buttons` row, if any;
 - otherwise → `GUIBTDefaults[cls]` (the `guibtbut.2da` row; see the id sets above);
-- and it returns early when `PCStats->QSlots[0] != 0xff` unless `forced` (`Actor.cpp:9983–9985`).
+- and it returns early when `PCStats->QSlots[0] != 0xff` unless `forced` (`Actor.cpp:10057–10059`).
 
-The line that matters is `ActionButtonRow& myrow = DefaultButtons;` (`Actor.cpp:9987`). It is a **reference**, so
-the assignment below it (`myrow = …`, `Actor.cpp:9988–9997`) writes _through_ into the file static before
-`SetActionButtonRow(myrow)` (`Actor.cpp:9998`) copies the row into the actor (`:9081–9086`). Two consequences the
+The line that matters is `ActionButtonRow& myrow = DefaultButtons;` (`Actor.cpp:10061`). It is a **reference**, so
+the assignment below it (`myrow = …`, `Actor.cpp:10062–10071`) writes _through_ into the file static before
+`SetActionButtonRow(myrow)` (`Actor.cpp:10072`) copies the row into the actor (`:9155–9160`). Two consequences the
 port had to reproduce, and now pins:
 
 - after any `InitButtons`, `DefaultButtons` itself holds the row that was just loaded;
@@ -353,7 +353,7 @@ move an actor that already has its row. [Pins](../../../engine/test/r2145-round5
 
 The same round closed two silent paths on this page's other surface: an unknown `colors.2da` row (or no
 colour seam at all) answers **`ColorRed`** (`GameData.cpp:564–571`), the failure colour, not black — and
-`modal.2da` is read with `LoadTable`'s default `silent = false` (`Actor.cpp:1636`, `GameData.h:142`), so an
+`modal.2da` is read with `LoadTable`'s default `silent = false` (`Actor.cpp:1639`, `GameData.h:142`), so an
 install without it logs and still gets six defaulted modal states.
 
 ## Drawing and clipping
@@ -368,7 +368,7 @@ install without it logs and still gets six defaulted modal states.
   destination with `screenClip` (`clippedDrawingRect`, `Video.cpp:54–69`) and draws nothing
   when the result is empty; `SetScreenClip(null)` resets the clip to the full `screenSize`
   (`Video.cpp:148–158`). Upstream has no resize path at all — `Interface::InitVideo` opens
-  the driver once (`Interface.cpp:1083–1093`) and the video screen _is_ the whole window
+  the driver once (`Interface.cpp:1084–1094`) and the video screen _is_ the whole window
   viewport. **The port has the same shape today:** one display at the video mode
   (`gameFrame` of `@gemrb-js/host`, 1366×768), the engine's `Video` seam exposes no
   `resize` member at all (`packages/engine/src/core/Video/Video.js`), and every pane is drawn
@@ -415,18 +415,18 @@ by GUIJRNL.py:144–177. Its discard confirmation uses GUIJRNL:8
 (GUIJRNL.py:124–142). Closing the confirmation with Cancel restores
 focus to the editable area (WindowManager.cpp:286–296).
 The journal's chapter keys are window-local so they leave caret movement
-to the focused editor (GUIJRNL.py:34–41, Window.cpp:463–483). Saving a
+to the focused editor (GUIJRNL.py:34–41, Window.cpp:466–486). Saving a
 custom note files it under the viewed chapter (GUIJRNL.py:118–122).
 In the User section, selecting a row opens the authored editor for that
-note (GUIJRNL.py:220–222, TextArea.cpp:687–714). Revert reloads the
+note (GUIJRNL.py:220–222, TextArea.cpp:695–727). Revert reloads the
 saved text. Delete passes the selected StrRef to the confirmation
 (GUIJRNL.py:124–142).
 
 - Dialogue options are numbered `"{n}. - "` (`TextArea.cpp:44`); option/text
   colors come from `SetColor` per `TA_COLOR_*` type
-  (`TextArea.cpp:391–397`, `GUICommon.py` `COLOR_TYPE`). The selector handles
+  (`TextArea.cpp:399–405`, `GUICommon.py` `COLOR_TYPE`). The selector handles
   character codes for digits 1–9 on key-down and selects clicked reply spans
-  (`TextArea.cpp:61–68,102–115,180–202`).
+  (`TextArea.cpp:61–68,102–115,188–210`).
 
 ## HIDE_CUT visibility law (alias groups + CS_HIDEGUI)
 
@@ -441,7 +441,7 @@ control-status bit — there is no per-window visibility API in play.
   `HIDE_CUT:3`+`NOT_DLG:2` (`:62–63`). `NOT_DLG` holds the side panes only —
   the dialog phase shows the message window while hiding the rest.
 - **`View::AddAlias(group, id=0, overwrite=false)`**
-  (`plugins/GUIScript/GUIScript.cpp:1087–1109`): overwrite evicts the incumbent
+  (`plugins/GUIScript/GUIScript.cpp:1085–1107`): overwrite evicts the incumbent
   by calling `RemoveScriptingRef` on **its owning object** (`GetObject()`), then
   `AssignScriptingRef`. Registry law: `ScriptEngine::GUIDict` group→id→ref
   (`core/ScriptEngine.cpp:11–35`, collision refused), `View::ReplaceScriptingRef`
@@ -453,18 +453,18 @@ control-status bit — there is no per-window visibility API in play.
   Every CHU window gets a pack alias at creation:
   `GUIFactory::CreateWindow` → `RegisterScriptableWindow(win, winPack, winId)`
   (`core/GUI/GUIFactory.cpp:14–22`, `core/GUI/GUIScriptInterface.cpp:81–87`).
-- **`ToggleViewsVisible(visible, group)`** (`core/Interface.cpp:1839–1847`): for
+- **`ToggleViewsVisible(visible, group)`** (`core/Interface.cpp:1844–1852`): for
   `group=="HIDE_CUT"` it first mirrors the intent into `Game::ControlStatus` —
   `SetControlStatus(CS_HIDEGUI, visible ? NAND : OR)` (`CS_HIDEGUI` = 16,
   `core/Game.h:68–75`) — then sets `View::Invisible` on every aliased view
   (NAND on show, OR on hide; `SetGroupViewFlags`, `:1832–1837`).
   `ToggleViewsEnabled` (`:1849–1853`) is the `View::Disabled` sibling.
   **Every** caller is a path that must reach the bit — `SetCutSceneMode`
-  (`Interface.cpp:2435–2448`) through `ToggleViewsVisible(!active, "HIDE_CUT")`
+  (`Interface.cpp:2440–2453`) through `ToggleViewsVisible(!active, "HIDE_CUT")`
   included. The port's `setCutSceneMode` called it without its `game` seam, so the
   views hid while `CS_HIDEGUI` stayed clear and the next `EF_CONTROL` re-showed the
   group inside the cutscene (measured 0 vs 16; `SCENE23-F1`, r2113).
-- **`Game::SetControlStatus`** raises `EF_CONTROL` (`core/Game.cpp:1405–1412`, the flag at `:1408`), and
+- **`Game::SetControlStatus`** raises `EF_CONTROL` (`core/Game.cpp:1409–1416`, the flag at `:1412`), and
   **`Interface::HandleEvents`** consumes it after `EF_ACTION`
   (`core/Interface.cpp:746–755`): toggle **before** clearing the flag ("handle
   this before clearing EF_CONTROL / otherwise we do this every frame"), clear,
@@ -541,7 +541,7 @@ wrong art. All six lines, with their order and levels, are pinned verbatim in
 ## On-screen text, the two colour overloads, and the drop/level-up lines (r2102)
 
 `DisplayMessage`'s entry points take a colour in **two** C++ types — a `GUIColors` ordinal and a
-`const Color&` (`core/DisplayMessage.cpp:201–205` and `:262–265`; `DisplayMessage.h:120,122`) — and C++
+`const Color&` (`core/DisplayMessage.cpp:201–205` and `:262–265`; `DisplayMessage.h:121,123`) — and C++
 resolves them by type. The port keeps one JS entry (`displayStringRef`) that branches on
 `typeof color === "number"`, so the two arms are distinguishable only by convention: **an ordinal is
 a number, a colour is a `Color` object.** `GUICommon.gain` (the chargen/level-up "you have gained a

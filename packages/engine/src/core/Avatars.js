@@ -9,7 +9,7 @@
 
 // Phase 2 (core-mirror-gemrb): the avatar-table law moved from @grb/core avatars.js
 // into the engine. This is the table-parsing/stance-selection portion of GemRB's
-// CharAnimations.cpp (LoadTable("avatars") :58, GetAnimResRef :615-641); the
+// CharAnimations.cpp (LoadTable("avatars") :70, GetAnimResRef :713-739); the
 // animation-class portion lives in core/CharAnimations.js (AvatarStruct/palette).
 // parse2da now comes from the engine 2DAImporter; the vendored unhardcoded tables
 // from engine/data.
@@ -19,7 +19,7 @@ import { error, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
 import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../data/unhardcoded/index.js";
 // IE_ANI/MAX_ANIMS constants are CharAnimations.h:29–50; the owning class is
-// CharAnimations (CharAnimations.h:150).
+// CharAnimations (CharAnimations.h:152).
 import { IE_ANI, MAX_ANIMS } from "./CharAnimations.js";
 
 export { IE_ANI, MAX_ANIMS };
@@ -36,11 +36,11 @@ export { IE_ANI, MAX_ANIMS };
  * `resources/unhardcoded-source.js`); the demo game KEY has none.
  *
  * Parity citations (upstream CharAnimations.cpp):
- *   - table load + column layout  :55-126 (AV_* columns CharAnimations.h:20-27)
- *   - sort by AnimID ascending    :124-126
- *   - bloodclr range merge        :127-157
- *   - stances.2da override        :158-180
- *   - shadows + wingbuff merges   :181-216 (r1601)
+ *   - table load + column layout  :67-138 (AV_* columns CharAnimations.h:20-27)
+ *   - sort by AnimID ascending    :126-128
+ *   - bloodclr range merge        :129-159
+ *   - stances.2da override        :160-185
+ *   - shadows + wingbuff merges   :186-222 (r1601)
  *   - floor lookup                :615-641 (`while (AvatarsRowNum--) { if
  *     (AvatarTable[AvatarsRowNum].AnimID <= AnimID) ... }`)
  *   - ONE_BYTE_ANIMID quirk       :628-633 — a *PST* feature
@@ -77,7 +77,7 @@ export const AV_TYPE = Object.freeze({
 	LR3: 5, // IE_ANI_SIX_FILES_2, e.g. MOGR
 	TWENTYTWO: 6, // IE_ANI_TWENTYTWO "5+3", e.g. MDGU1/MSKL1 (AddMHRSuffix :2015)
 	BIRD: 7,
-	FOUR_FILES_3: 18, // IE_ANI_FOUR_FILES_3 civilians (NBOY/NSIM/NFAM…): [NAME][H|L]G1[/E] (CharAnimations.cpp:695–698)
+	FOUR_FILES_3: 18, // IE_ANI_FOUR_FILES_3 civilians (NBOY/NSIM/NFAM…): [NAME][H|L]G1[/E] (CharAnimations.cpp:793–796)
 });
 
 /**
@@ -99,18 +99,18 @@ function num(str, fallback = 0) {
  * @property {number} circleSize SPACE column
  * @property {string} paletteType PALETTE column
  * @property {string|number} size SIZE column: the first char, with "*" (and an empty cell)
- *   normalized to **0** as `CharAnimations.cpp:74–77` does — `GetSize()` returning 0 is what
- *   makes `SetupEquipment` skip the equipment parts for such a row (`:936`).
- * @property {Uint8Array} stanceOverride identity by default; stances.2da remaps (:80, :176)
- * @property {number} bloodColor bloodclr merge result (:145-152)
+ *   normalized to **0** as `CharAnimations.cpp:86–89` does — `GetSize()` returning 0 is what
+ *   makes `SetupEquipment` skip the equipment parts for such a row (`:1037`).
+ * @property {Uint8Array} stanceOverride identity by default; stances.2da remaps (:92, :188)
+ * @property {number} bloodColor bloodclr merge result (:157-164)
  * @property {number} bloodFlags bloodclr merge result
- * @property {string} walkSound walksnd merge result (:148-153)
+ * @property {string} walkSound walksnd merge result (:160-165)
  * @property {number} walkSoundCount walksnd merge result (ieByte range)
- * @property {string} shadowAnimation shadows.2da merge result (:181-197)
- * @property {number} flags wingbuff.2da merge result, OR-ed in (:199-216)
- * @property {number} walkScale resdata.ini 1000/walkscale (:84–96), 0 = unset
- * @property {number} runScale resdata.ini 1000/runscale (:84–96), 0 = unset
- * @property {number} bestiary resdata.ini bestiary key (:95), -1 = unset
+ * @property {string} shadowAnimation shadows.2da merge result (:193-209)
+ * @property {number} flags wingbuff.2da merge result, OR-ed in (:211-228)
+ * @property {number} walkScale resdata.ini 1000/walkscale (:96–108), 0 = unset
+ * @property {number} runScale resdata.ini 1000/runscale (:96–108), 0 = unset
+ * @property {number} bestiary resdata.ini bestiary key (:107), -1 = unset
  */
 
 /**
@@ -120,8 +120,8 @@ function num(str, fallback = 0) {
  *
  * @param {{ avatarsText: string, stancesText?: string|null, bloodclrText?: string|null, walksndText?: string|null, shadowsText?: string|null, wingbuffText?: string|null, resdata?: object|null }} input
  *   `resdata`: the parsed resdata.ini/sounds.ini (Interface::GetResDataINI) — per-row
- *   walkscale/runscale/bestiary keyed by the PRE-SORT file row index (CharAnimations.cpp:84–96).
- * @returns {AvatarRow[]} rows sorted by animId ascending (:124-126)
+ *   walkscale/runscale/bestiary keyed by the PRE-SORT file row index (CharAnimations.cpp:96–108).
+ * @returns {AvatarRow[]} rows sorted by animId ascending (:136-138)
  */
 export function parseAvatarTables({
 	avatarsText,
@@ -132,7 +132,7 @@ export function parseAvatarTables({
 	wingbuffText = null,
 	resdata = null,
 }) {
-	// CharAnimations.cpp:58–60 — upstream error() on a missing avatars table is
+	// CharAnimations.cpp:70–72 — upstream error() on a missing avatars table is
 	// FATAL+abort; the JS error() logs FATAL and throws (r1455).
 	if (!avatarsText) error("CharAnimations", "A critical animation file is missing!");
 	const avatars = parse2da(avatarsText);
@@ -141,10 +141,10 @@ export function parseAvatarTables({
 	for (let i = 0; i < avatars.rowNames.length; i++) {
 		const name = avatars.rowNames[i];
 		const fields = avatars.getRowByIndex(i) ?? [];
-		// CharAnimations.cpp:63 — AnimID = strtounsigned(GetRowName(i)): junk → 0,
+		// CharAnimations.cpp:75 — AnimID = strtounsigned(GetRowName(i)): junk → 0,
 		// the row is NOT skipped.
 		const animId = num(name, 0) >>> 0;
-		// QueryField returns the table default for a missing cell (:64–72)
+		// QueryField returns the table default for a missing cell (:76–84)
 		const def = avatars.defaultValue ?? "*";
 		const cell = (i) => fields[i] ?? def;
 		const sizeRaw = cell(7);
@@ -152,14 +152,14 @@ export function parseAvatarTables({
 		const row = {
 			animId,
 			prefixes: [cell(0), cell(1), cell(2), cell(3)],
-			animType: num(cell(4), 0) & 0xff, // QueryFieldUnsigned<ieByte> (:70)
-			circleSize: num(cell(5), 0) & 0xff, // QueryFieldUnsigned<ieByte> (:71)
+			animType: num(cell(4), 0) & 0xff, // QueryFieldUnsigned<ieByte> (:82)
+			circleSize: num(cell(5), 0) & 0xff, // QueryFieldUnsigned<ieByte> (:83)
 			paletteType: cell(6),
-			// CharAnimations.cpp:74–77 — `char size = QueryField(i, AV_SIZE)[0]; if (size ==
+			// CharAnimations.cpp:86–89 — `char size = QueryField(i, AV_SIZE)[0]; if (size ==
 			// '*') size = 0;`: the star (and a missing cell) must read as 0, because
-			// GetSize() == 0 is what skips the equipment parts at :936 (found-issues AS-3).
+			// GetSize() == 0 is what skips the equipment parts at :1037 (found-issues AS-3).
 			size: sizeRaw === "*" || sizeRaw === "" ? 0 : sizeRaw[0],
-			// StanceOverride[j] = j (:80-82)
+			// StanceOverride[j] = j (:92-94)
 			stanceOverride: Uint8Array.from({ length: MAX_ANIMS }, (_, j) => j),
 			bloodColor: 0,
 			bloodFlags: 0,
@@ -167,12 +167,12 @@ export function parseAvatarTables({
 			walkSoundCount: 0,
 			shadowAnimation: "",
 			flags: 0,
-			walkScale: 0, // resdata.ini (CharAnimations.cpp:84–96) — 1000/walkscale, 0 = unset
+			walkScale: 0, // resdata.ini (CharAnimations.cpp:96–108) — 1000/walkscale, 0 = unset
 			runScale: 0,
 			bestiary: -1,
 		};
-		// CharAnimations.cpp:84–96 — resdata.ini section = PRE-SORT row index i
-		// (the oracle reads it inside the avatars loop, before the sort at :99).
+		// CharAnimations.cpp:96–108 — resdata.ini section = PRE-SORT row index i
+		// (the oracle reads it inside the avatars loop, before the sort at :111).
 		if (resdata) {
 			const section = String(i);
 			const walkscale = resdata.getKeyAsFloat?.(section, "walkscale", 0) ?? 0;
@@ -193,10 +193,10 @@ export function parseAvatarTables({
 	return rows;
 }
 
-/** `stances.2da`: row name = animId, col0 = from stance, col1 = to stance (:158-180). */
+/** `stances.2da`: row name = animId, col0 = from stance, col1 = to stance (:170-192). */
 function mergeStanceOverrides(rows, stances) {
 	for (const [i, name] of stances.rowNames.entries()) {
-		// CharAnimations.cpp:160–162 — `unsigned int id = 0; valid_unsignednumber(rowName, id)`:
+		// CharAnimations.cpp:172–174 — `unsigned int id = 0; valid_unsignednumber(rowName, id)`:
 		// a malformed row name leaves id at 0, so that row still receives the StanceOverride
 		// write (row 0's AnimID is 0). The port defaulted to -1, which broke out of the sorted
 		// scan immediately and silently dropped the override.
@@ -206,7 +206,7 @@ function mergeStanceOverrides(rows, stances) {
 		const s1 = num(f[0], -1);
 		const s2 = num(f[1], -1);
 		if (s1 >= MAX_ANIMS || s2 >= MAX_ANIMS) {
-			// CharAnimations.cpp:168–169 ({:#x} pre-rendered)
+			// CharAnimations.cpp:180–181 ({:#x} pre-rendered)
 			Log(
 				LogLevel.ERROR,
 				"CharAnimations",
@@ -228,15 +228,15 @@ function mergeStanceOverrides(rows, stances) {
 	}
 }
 
-/** `shadows.2da`: row name = animId, col0 = shadow BAM resref (:181–197). */
+/** `shadows.2da`: row name = animId, col0 = shadow BAM resref (:193–209). */
 function mergeShadowAnimations(rows, shadows) {
 	for (const [i, name] of shadows.rowNames.entries()) {
 		const f = shadows.getRowByIndex(i);
 		if (!f) continue;
-		// valid_unsignednumber leaves id = 0 on a junk row name (:186)
+		// valid_unsignednumber leaves id = 0 on a junk row name (:198)
 		const id = num(name, 0);
 		for (const row of rows) {
-			if (id < row.animId) break; // rows sorted (:124-126)
+			if (id < row.animId) break; // rows sorted (:136-138)
 			if (id === row.animId) {
 				row.shadowAnimation = f[0] ?? "";
 				break;
@@ -245,13 +245,13 @@ function mergeShadowAnimations(rows, shadows) {
 	}
 }
 
-/** `wingbuff.2da`: row name = animId, col0 = flags OR-ed into the row (:199–216). */
+/** `wingbuff.2da`: row name = animId, col0 = flags OR-ed into the row (:211–228). */
 function mergeWingBuff(rows, wingbuff) {
 	for (const [i, name] of wingbuff.rowNames.entries()) {
 		const f = wingbuff.getRowByIndex(i);
 		if (!f) continue;
 		const flags = num(f[0], 0);
-		const id = num(name, 0); // valid_unsignednumber leaves id = 0 on junk (:204)
+		const id = num(name, 0); // valid_unsignednumber leaves id = 0 on junk (:216)
 		for (const row of rows) {
 			if (id < row.animId) break; // rows sorted
 			if (id === row.animId) {
@@ -262,7 +262,7 @@ function mergeWingBuff(rows, wingbuff) {
 	}
 }
 
-/** `bloodclr.2da`: [value, rmin, rmax, flags] applied over [rmin..rmax] (:127-157). Row names
+/** `bloodclr.2da`: [value, rmin, rmax, flags] applied over [rmin..rmax] (:139-169). Row names
  * repeat (MSKEL, PURPLE, …), so every merge here reads `QueryField(i, …)` by index as upstream does. */
 function mergeBloodColors(rows, bloodclr) {
 	for (const f of bloodclr.rowNames.map((_, i) => bloodclr.getRowByIndex(i))) {
@@ -270,10 +270,10 @@ function mergeBloodColors(rows, bloodclr) {
 		const def = bloodclr.defaultValue ?? "0";
 		const value = num(f[0] ?? def, 0);
 		const rmin = num(f[1] ?? def, 0);
-		const rmax = num(f[2] ?? def, 0xffff); // :109 default 0xffff, was 0
+		const rmax = num(f[2] ?? def, 0xffff); // :121 default 0xffff, was 0
 		const flags = num(f[3] ?? def, 0);
 		if (rmin > rmax || rmax > 0xffff) {
-			// CharAnimations.cpp:114–115 ({:#x} pre-rendered)
+			// CharAnimations.cpp:126–127 ({:#x} pre-rendered)
 			Log(
 				LogLevel.ERROR,
 				"CharAnimations",
@@ -293,8 +293,8 @@ function mergeBloodColors(rows, bloodclr) {
 	}
 }
 
-/** `walksnd.2da`: [sound, rmin, rmax, range] applied over [rmin..rmax] (:128–154).
- * A "*" sound cell clears the sound and zeroes the range (IsStar, :140–143). */
+/** `walksnd.2da`: [sound, rmin, rmax, range] applied over [rmin..rmax] (:140–166).
+ * A "*" sound cell clears the sound and zeroes the range (IsStar, :152–155). */
 function mergeWalkSounds(rows, walksnd) {
 	for (const f of walksnd.rowNames.map((_, i) => walksnd.getRowByIndex(i))) {
 		if (!f) continue;
@@ -307,7 +307,7 @@ function mergeWalkSounds(rows, walksnd) {
 			range = 0;
 		}
 		if (rmin > rmax || rmax > 0xffff) {
-			// CharAnimations.cpp:144–145 ({:#x} pre-rendered)
+			// CharAnimations.cpp:156–157 ({:#x} pre-rendered)
 			Log(
 				LogLevel.ERROR,
 				"CharAnimations",
@@ -329,13 +329,13 @@ function mergeWalkSounds(rows, walksnd) {
 
 /**
  * Row lookup: scan from the largest row down and take the first
- * `AnimID <= animId` (:634-640) — i.e. a floor lookup over the sorted
+ * `AnimID <= animId` (:732-738) — i.e. a floor lookup over the sorted
  * table. `null` on miss (GemRB logs "Invalid or nonexistent avatar
- * entry" :641; callers decide how to report).
+ * entry" :739; callers decide how to report).
  *
  * @param {AvatarRow[]} rows sorted ascending (parseAvatarTables output)
  * @param {number} animId
- * @param {{ oneByteAnimId?: boolean }} [opts] PST-only quirk (:628-633), false for BG2
+ * @param {{ oneByteAnimId?: boolean }} [opts] PST-only quirk (:726-731), false for BG2
  */
 export function findAvatarRow(rows, animId, { oneByteAnimId = false } = {}) {
 	let id = animId;
@@ -350,7 +350,7 @@ export function findAvatarRow(rows, animId, { oneByteAnimId = false } = {}) {
 }
 
 /** Resolve a stance through the row's stances.2da override first
- * (CharAnimations.cpp:272–276), bounded to the table's stance width. */
+ * (CharAnimations.cpp:284–288), bounded to the table's stance width. */
 export function avatarStance(row, stance) {
 	return stance >= 0 && stance < MAX_ANIMS ? row.stanceOverride[stance] : stance;
 }

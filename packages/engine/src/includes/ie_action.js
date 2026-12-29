@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GemRB port: GUIScripts/GUIDefines.py:351–368 — the UpdateActionsWindow
+// GemRB port: GUIScripts/GUIDefines.py:352–369 — the UpdateActionsWindow
 // action levels. The ACT_* button ids live in their GemRB home,
 // core/Scriptable/PCStatStruct.js (PCStatStruct.h:27–74).
 
-/** UpdateActionsWindow levels (GUIDefines.py:351–368). */
+/** UpdateActionsWindow levels (GUIDefines.py:352–369). */
 export const UAW = Object.freeze({
 	STANDARD: 0,
 	EQUIPMENT: 1,

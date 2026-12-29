@@ -3,7 +3,7 @@
 //
 // Oracle: core/TileProps.h:42–127 (propPtr + size + propImage are the whole state; the API is
 // GetPropPtr/GetSize/Query{SearchMap,Material,Elevation,Lighting}/SetTileProp/QueryTileProp/
-// PaintSearchMap) and plugins/AREImporter/AREImporter.cpp:192–269 (MakeTileProps packs R =
+// PaintSearchMap) and plugins/AREImporter/AREImporter.cpp:183–260 (MakeTileProps packs R =
 // searchmap passability, G = raw SR index, B = HT palette red, A = LM/LN index into ONE
 // image). There is no decoded per-channel grid anywhere upstream, so there is none here:
 // the loader packs once (makeTileProps), and every reader goes through the packed API.
@@ -72,7 +72,7 @@ test("r1669: MakeTileProps packs R/G/B/A from the four maps and keeps defaults o
 		width: 2,
 		height: 2,
 		flags,
-		terrain: new Uint8Array([7, 9, 0, 1]), // G = raw SR index (AREImporter.cpp:245)
+		terrain: new Uint8Array([7, 9, 0, 1]), // G = raw SR index (AREImporter.cpp:236)
 		elevation: new Uint8Array([0, 255, 128, 64]), // B = HT palette red (:249)
 		lighting: new Uint8Array([11, 13, 21, 34]), // A = LM/LN index (:253)
 	});
@@ -105,7 +105,7 @@ test("r1669: MakeTileProps packs R/G/B/A from the four maps and keeps defaults o
 });
 
 test("r1669: a map reads terrain only from its packed props (Map.cpp:187–191)", () => {
-	// The ARE importer builds the props (AREImporter.cpp:401,1465) and Map's ctor takes them;
+	// The ARE importer builds the props (AREImporter.cpp:392,1456) and Map's ctor takes them;
 	// a map handed no props has no terrain, and one handed props paths off the packed bytes.
 	const bare = new AreaMap("bare", new TileMap(), {});
 	assert.equal(bare.tileProps, null);

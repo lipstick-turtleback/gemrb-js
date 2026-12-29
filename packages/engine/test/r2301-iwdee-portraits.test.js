@@ -23,7 +23,7 @@ test("IWE-6: the iwdee profile reads GemRB's iwd pictures.2da, not bg2ee's NPC l
 	assert.equal(UNHARDCODED_IWDEE["pictures.2da"], UNHARDCODED_IWD["pictures.2da"]);
 	assert.notEqual(UNHARDCODED_IWDEE["pictures.2da"], UNHARDCODED_BG2EE["pictures.2da"]);
 	const pics = parse2da(UNHARDCODED_IWDEE["pictures.2da"], "pictures");
-	assert.equal(pics.rowNameAt(0), "DFF_");
+	assert.equal(pics.rowNameAt(0), "DMC_");
 	// GUIPortraitCommon.PortraitNext/Prev filter on column 0 (GENDER): both genders present
 	const genders = new Set();
 	for (let r = 0; r < pics.rowCount; r++) genders.add(Number(pics.queryField(r, 0)));

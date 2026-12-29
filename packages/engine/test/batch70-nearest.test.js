@@ -1,5 +1,5 @@
 // Batch 70 — GetNearestOf / GetNearestEnemyOf (round 537).
-// Pins GSUtils.cpp:1930–2003 and the whoseeswho vocabulary (GSUtils.h:23–25),
+// Pins GSUtils.cpp:1964–2035 and the whoseeswho vocabulary (GSUtils.h:23–25),
 // including the upstream quirk that both visibility arms test the same
 // CanSee direction (candidate sees origin).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -34,7 +34,7 @@ test("whoseeswho vocabulary (GSUtils.h:23–25)", () => {
 	assert.equal(ORIGIN_SEES_ENEMY, 2);
 });
 
-test("GetNearestOf: nearest of any allegiance, origin skipped (GSUtils.cpp:1976–2003)", () => {
+test("GetNearestOf: nearest of any allegiance, origin skipped (GSUtils.cpp:2009–2035)", () => {
 	const map = mkMap();
 	const origin = mkActor(map, 0, IE.EA_PC);
 	const ally = mkActor(map, 30, IE.EA_PC);
@@ -56,7 +56,7 @@ test("GetNearestOf whoseeswho: both arms gate visibility the same way (quirk)", 
 	assert.equal(getNearestOf(map, origin, ORIGIN_SEES_ENEMY), near);
 });
 
-test("GetNearestEnemyOf: PC origin hunts the evil cutoff, nearest first (GSUtils.cpp:1930–1974)", () => {
+test("GetNearestEnemyOf: PC origin hunts the evil cutoff, nearest first (GSUtils.cpp:1964–2007)", () => {
 	const map = mkMap();
 	const origin = mkActor(map, 0, IE.EA_PC);
 	mkActor(map, 10, IE.EA_NEUTRAL); // neutral is not an enemy
@@ -93,7 +93,7 @@ test("GetNearestEnemyOf: dead candidates are excluded (GA_NO_DEAD)", () => {
 	assert.equal(getNearestOf(map, origin, 0), alive, "GetNearestOf filters dead too");
 });
 
-test("GetNearestEnemyOf whoseeswho gates candidates (GSUtils.cpp:1948–1957)", () => {
+test("GetNearestEnemyOf whoseeswho gates candidates (GSUtils.cpp:1982–1991)", () => {
 	const map = mkMap();
 	const origin = mkActor(map, 0, IE.EA_PC);
 	const farEvil = mkActor(map, 5000, IE.EA_ENEMY);

@@ -60,7 +60,7 @@ import { FT, GUIColors } from "../DisplayMessage.js";
 import { ENP, JP_JOIN, JP_OVERRIDE, SELECT_QUIET } from "../Game.js";
 import { DF, ScreenFlags } from "../GUI/GameControl.js";
 import { CursorFeedback } from "../GUI/WindowManager.js";
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	AUTOPAUSE,
 	checkItemType,
@@ -170,7 +170,7 @@ import {
 /** ASCRLEV.IDS (DEFAULT, GENERAL, RACE, CLASS, OVERRIDE) as script levels, for SetAreaScript. */
 const AREA_SCRIPT_LEVELS = [SCR.DEFAULT, SCR.GENERAL, SCR.RACE, SCR.CLASS, SCR.OVERRIDE];
 
-/** `core->GetGUIScriptEngine()->RunFunction(module, fn, params)` (Actions.cpp:3043, :5905).
+/** `core->GetGUIScriptEngine()->RunFunction(module, fn, params)` (Actions.cpp:3046, :5933).
  * The actions used to read `runtime.guiScriptEngine`, which nothing sets, so the optional
  * chain skipped them silently (CHU-92); a missing engine is now a logged refusal (rule 12). */
 function runGuiScriptFunction(moduleName, fnName, params = []) {
@@ -224,7 +224,7 @@ function partyAndFamiliarsPending(game, area) {
 	return familiarsTravelPending(game, area);
 }
 
-/** RandomWalk/Run and continuous aliases (Actions.cpp:5730–5778). */
+/** RandomWalk/Run and continuous aliases (Actions.cpp:5758–5806). */
 function randomWalk(sender, runtime, run) {
 	const actor = asActor(sender);
 	if (actor) actor.randomWalk(true, run, runtime);
@@ -271,7 +271,7 @@ function randomRunContinuous(sender, _action, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** RandomTurn (Actions.cpp:6089–6110). */
+/** RandomTurn (Actions.cpp:6117–6138). */
 function randomTurn(sender, action, runtime) {
 	const actor = asActor(sender);
 	if (action.int0Parameter > 1) action.int0Parameter--;
@@ -286,7 +286,7 @@ function randomTurn(sender, action, runtime) {
 	actor.setWait(actor.svc().defaultTicksPerSec * runtime.rand(1, visible ? 10 : 40));
 }
 
-/** RandomFly (Actions.cpp:5781–5796). */
+/** RandomFly (Actions.cpp:5809–5824). */
 function randomFly(sender, _action, runtime) {
 	const actor = asActor(sender);
 	if (!actor) {
@@ -342,7 +342,7 @@ function statTarget(sender, action, runtime) {
 	return asActor(scr);
 }
 
-/** SpawnPtActivate, SpawnPtDeactivate and SpawnPtSpawn (Actions.cpp:6451–6483). */
+/** SpawnPtActivate, SpawnPtDeactivate and SpawnPtSpawn (Actions.cpp:6479–6511). */
 function setSpawnPoint(sender, action, enabled, trigger = false) {
 	const name = action.objects[1]?.objectName;
 	const area = sender.getCurrentArea();
@@ -352,7 +352,7 @@ function setSpawnPoint(sender, action, enabled, trigger = false) {
 	if (trigger) area.triggerSpawn(spawn);
 }
 
-/** RestParty (Actions.cpp:5520–5527), RestPartyEx (Actions.cpp:5529–5537), RestUntilHealed (Actions.cpp:5566–5570). */
+/** RestParty (Actions.cpp:5548–5555), RestPartyEx (Actions.cpp:5557–5565), RestUntilHealed (Actions.cpp:5594–5598). */
 function restParty(sender, runtime, dream, hp, fee = 0) {
 	const game = runtime.matching.game;
 	if (game) {
@@ -362,7 +362,7 @@ function restParty(sender, runtime, dream, hp, fee = 0) {
 	sender.releaseCurrentAction();
 }
 
-/** Rest and RestNoSpells (Actions.cpp:5543–5563). */
+/** Rest and RestNoSpells (Actions.cpp:5571–5591). */
 function restActor(sender, restoreSpells) {
 	const actor = asActor(sender);
 	if (!actor) return;
@@ -375,10 +375,10 @@ function restActor(sender, restoreSpells) {
 	actor.setBase(IE.IE_FATIGUE, 0);
 }
 
-/** Attack (Actions.cpp:5295–5316) serves both the `attack` and the `backstab` action rows
- * (GameScript.cpp:530) — verified: actor/target-type/STOPATTACK guards then AttackCore. */
+/** Attack (Actions.cpp:5323–5344) serves both the `attack` and the `backstab` action rows
+ * (GameScript.cpp:534) — verified: actor/target-type/STOPATTACK guards then AttackCore. */
 /**
- * The core->/gamedata-> reach of CreateItemCore (GSUtils.cpp:1485–1512): ResolveRandomItem,
+ * The core->/gamedata-> reach of CreateItemCore (GSUtils.cpp:1515–1542): ResolveRandomItem,
  * GetItem (default charges) and SanitizeItem. Wired into every CreateItem* call site since r1455;
  * random treasure resolves, CreateItem(…, -1) gets default charges, items are sanitized.
  */
@@ -449,7 +449,7 @@ function attackAction(sender, action, runtime) {
 	attackCore(sender, tar, 0, runtime);
 }
 
-/** FindEscapePosition (Actions.cpp:6214–6231) — verified: adjustNearestTravel,
+/** FindEscapePosition (Actions.cpp:6242–6259) — verified: adjustNearestTravel,
  * viewport-edge intercept fallback. Pinned by escape-position.test.js. */
 export function findEscapePosition(pos, escapee, runtime) {
 	const map = escapee.getCurrentArea();
@@ -465,7 +465,7 @@ export function findEscapePosition(pos, escapee, runtime) {
 	return true;
 }
 
-/** JoinParty (Actions.cpp:3097–3141) — verified: same-area guard, been-in-party flag,
+/** JoinParty (Actions.cpp:3100–3144) — verified: same-area guard, been-in-party flag,
  * EA_PC, DPLAYER scripts, pdialog join file (ToB variant), JP_JOIN/JP_OVERRIDE.
  * Pinned by join-party.test.js. */
 export function joinPartyCore(sender, action, runtime) {
@@ -505,7 +505,7 @@ function lookupActionHandler(name) {
 	return actionLinksBatch.find(([n]) => n === name)?.[1];
 }
 
-/** ToggleDoor (Actions.cpp:2612–2655) — verified (2026-11-20 sweep). */
+/** ToggleDoor (Actions.cpp:2615–2658) — verified (2026-11-20 sweep). */
 function toggleDoor(sender, action, runtime) {
 	const actor = asActor(sender);
 	if (!actor) {
@@ -524,14 +524,14 @@ function toggleDoor(sender, action, runtime) {
 		actor.setOrientationFromPoints(actor.Pos, p, false);
 		if (!door.tryUnlock(actor)) {
 			if (door.Flags & DOOR_LOCKEDINFOTEXT && door.LockedStrRef !== ieStrRef.INVALID) {
-				// displaymsg->DisplayString(strref, LIGHTGREY, SOUND | SPEECH) (:2632): the message
+				// displaymsg->DisplayString(strref, LIGHTGREY, SOUND | SPEECH) (:2635): the message
 				// window, not overhead text
 				runtime.displaymsg?.displayStringRef(door.LockedStrRef, GUIColors.LIGHTGREY, 2 | 4);
 			} else {
-				runtime.displaymsg?.displayMsgAtLocation(HCStrings.DoorLocked, FT.MISC, door, actor); // Actions.cpp:2634
+				runtime.displaymsg?.displayMsgAtLocation(HCStrings.DoorLocked, FT.MISC, door, actor); // Actions.cpp:2637
 			}
 			door.addTrigger(new TriggerEntry(TRIGGER.failedtoopen, actor.getGlobalID()));
-			// playsound unsuccessful opening of door (Actions.cpp:2639–2641): the config overload,
+			// playsound unsuccessful opening of door (Actions.cpp:2642–2644): the config overload,
 			// with the preset spatialised at the door's closest-approach point.
 			const failSound = door.isOpen() ? DS.DS_CLOSE_FAIL : DS.DS_OPEN_FAIL;
 			const failConfig = runtime.audioSettings?.configPresetByChannel(SFXChannel.ACTIONS, p);
@@ -544,7 +544,7 @@ function toggleDoor(sender, action, runtime) {
 		door.setDoorOpen(!door.isOpen(), true, actor.getGlobalID());
 	} else {
 		// ToggleDoor passes the closest-approach Point → the Point overload
-		// (Actions.cpp:2648 MoveNearerTo(Sender, *p, …); GSUtils.cpp:1650).
+		// (Actions.cpp:2651 MoveNearerTo(Sender, *p, …); GSUtils.cpp:1684).
 		moveNearerToPoint(sender, p, maxDist, 0, runtime);
 		return;
 	}
@@ -587,8 +587,8 @@ export const actionLinksBatch = [
 		["runawayfromnoleavearea", 0],
 		["runawayfromnointerruptnoleavearea", RunAway.NoInterrupt],
 		["runawayfrompoint", RunAway.LeaveArea | RunAway.UsePoint],
-		// GameScript.cpp:922 binds `runfollow` to GameScript::RunAwayFrom; upstream's own
-		// RunFollow (Actions.cpp:7163–7182) is registered nowhere. The port had bound that body
+		// GameScript.cpp:926 binds `runfollow` to GameScript::RunAwayFrom; upstream's own
+		// RunFollow (Actions.cpp:7191–7210) is registered nowhere. The port had bound that body
 		// instead (ACTION-REG-1, r2187). No shipped action.ids lists the token (4 EE installs
 		// searched), so this changes no live script.
 		["runfollow", RunAway.LeaveArea],
@@ -739,7 +739,7 @@ export const actionLinksBatch = [
 			const target = displayTarget(sender, action, runtime);
 			const flags = DSF.CONSOLE | DSF.WAIT | DSF.SPEECH | DSF.HEAD;
 			// Actions.cpp:1780 — ONE DisplayStringCore call: it plays the voice (channel law +
-			// spatial preset) and sets the wait (GSUtils.cpp:521–556). A second boot-side speech
+			// spatial preset) and sets the wait (GSUtils.cpp:523–558). A second boot-side speech
 			// limb re-played the line with a fixed preset (wave-16 W16-S1-02); deleted.
 			runtime.displayString(target, action.int0Parameter, flags);
 			sender.CurrentActionState = 1;
@@ -802,7 +802,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncrementGlobal (Actions.cpp:3428–3433)
+	// IncrementGlobal (Actions.cpp:3431–3436)
 	[
 		"incrementglobal",
 		(sender, action, { variables }) => {
@@ -811,7 +811,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalSubGlobal (Actions.cpp:3450–3458)
+	// GlobalSubGlobal (Actions.cpp:3453–3461)
 	[
 		"globalsubglobal",
 		(sender, action, { variables }) => {
@@ -821,7 +821,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// Explore, UndoExplore and ExploreMapChunk (Actions.cpp:5406–5426).
+	// Explore, UndoExplore and ExploreMapChunk (Actions.cpp:5434–5454).
 	["explore", (sender) => sender.getCurrentArea()?.fillExplored(true), 0],
 	["undoexplore", (sender) => sender.getCurrentArea()?.fillExplored(false), 0],
 	[
@@ -832,7 +832,7 @@ export const actionLinksBatch = [
 				?.exploreMapChunk(new SearchmapPoint(action.pointParameter), action.int1Parameter, false),
 		0,
 	],
-	// SetVisualRange (Actions.cpp:3780–3799) — 0 resets to the voodoo default.
+	// SetVisualRange (Actions.cpp:3783–3802) — 0 resets to the voodoo default.
 	[
 		"setvisualrange",
 		(sender, action) => {
@@ -842,7 +842,7 @@ export const actionLinksBatch = [
 			if (range === 0) range = Scriptable.VOODOO_VISUAL_RANGE;
 			actor.setBase(IE.IE_VISUALRANGE, range);
 			if (actor.getStat(IE.IE_EA) < IE.EA_EVILCUTOFF) actor.setBase(IE.IE_EXPLORE, 1);
-			// Ensure the fog update happens this tick (Actions.cpp:3796–3799).
+			// Ensure the fog update happens this tick (Actions.cpp:3799–3802).
 			sender.getCurrentArea()?.updateFog?.();
 		},
 		0,
@@ -867,7 +867,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EE-only actions GemRB leaves as TODO stubs (Actions.cpp:7884–7890,7947–7952: no function is
+	// EE-only actions GemRB leaves as TODO stubs (Actions.cpp:7912–7918,7975–7980: no function is
 	// bound, so its action table logs "Couldn't assign function"). We bind them so EE area/script
 	// loading is warning-free — the documented deviation in
 	// docs/engine/archive/decisions/2026-12-03-to-2026-12-06.md (r1744
@@ -875,13 +875,13 @@ export const actionLinksBatch = [
 	// implementation and neither do we, so it keeps upstream's unbound warning instead of
 	// silently swallowing the action.
 	// `continuegame`, `disableai` and `waitforvoicechannel` are **not** in the oracle's action
-	// table, and upstream's answer to an unbound id is not silence: `GameScript.cpp:2285–2290`
+	// table, and upstream's answer to an unbound id is not silence: `GameScript.cpp:2318–2323`
 	// installs `NoAction`, logs `Unknown Action: <id> <name>` once, releases the current action
 	// and never speaks again. Three silent `() => {}` bindings swallowed that (PARTY-AI-ACTIONS-2),
 	// so they are gone and the dispatcher's own unknown-action arm (`GameScript.js`) answers —
 	// the same arm, with the same once-per-action memory.
 	// PlaySoundThroughVoice(S:Sound*) — through the speaker's voice channel = speech playback.
-	// GemRB leaves action 471 unbound (Actions.cpp:7951, only a comment), so this is our own
+	// GemRB leaves action 471 unbound (Actions.cpp:7979, only a comment), so this is our own
 	// binding; it takes PlaySound's speech limb (:1937–1939).
 	[
 		"playsoundthroughvoice",
@@ -951,11 +951,11 @@ export const actionLinksBatch = [
 	// StartCutSceneMode / EndCutSceneMode (Actions.cpp:840–848).
 	["startcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(true), 0],
 	["endcutscenemode", (_sender, _action, runtime) => runtime.setCutSceneMode(false), 0],
-	// GivePartyGold (Actions.cpp:2884–2898) — sender contributes up to its own gold.
+	// GivePartyGold (Actions.cpp:2887–2901) — sender contributes up to its own gold.
 	[
 		"givepartygold",
 		(sender, action, runtime) => {
-			let gold = action.int0Parameter >>> 0; // ieDword gold (Actions.cpp:2885)
+			let gold = action.int0Parameter >>> 0; // ieDword gold (Actions.cpp:2888)
 			const act = asActor(sender);
 			if (act) {
 				const mygold = act.getStat(IE.IE_GOLD);
@@ -963,19 +963,19 @@ export const actionLinksBatch = [
 				// will get saved, not adjusted; IE_GOLD is ieDword → wraps on store
 				act.setBase(IE.IE_GOLD, (act.getBase(IE.IE_GOLD) - gold) >>> 0);
 			}
-			// AddGold takes a SIGNED int (Game.cpp:1414) — the ieDword wraps to signed
-			// here, so GivePartyGold(-5) subtracts 5 (Actions.cpp:2897)
+			// AddGold takes a SIGNED int (Game.cpp:1418) — the ieDword wraps to signed
+			// here, so GivePartyGold(-5) subtracts 5 (Actions.cpp:2900)
 			runtime.matching.game?.addGold(gold | 0);
 		},
 		0,
 	],
-	// DestroyPartyGold (Actions.cpp:2900–2908).
+	// DestroyPartyGold (Actions.cpp:2903–2911).
 	[
 		"destroypartygold",
 		(_sender, action, runtime) => {
 			const game = runtime.matching.game;
 			if (!game) return;
-			// Actions.cpp:2901 — `int gold = core->GetGame()->PartyGold;`: the *signed* value, so a
+			// Actions.cpp:2904 — `int gold = core->GetGame()->PartyGold;`: the *signed* value, so a
 			// purse above 2^31 reads negative and the compare/add below run the other way (rule 26).
 			let gold = game.partyGold | 0;
 			if (gold > action.int0Parameter) gold = action.int0Parameter;
@@ -983,14 +983,14 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakePartyGold (Actions.cpp:2910–2921) — non-party sender receives the gold.
+	// TakePartyGold (Actions.cpp:2913–2924) — non-party sender receives the gold.
 	[
 		"takepartygold",
 		(sender, action, runtime) => {
 			const game = runtime.matching.game;
 			if (!game) return;
-			let gold = game.partyGold >>> 0; // ieDword (Actions.cpp:2911)
-			// unsigned clamp compare: `gold > (ieDword) int0Parameter` (Actions.cpp:2912)
+			let gold = game.partyGold >>> 0; // ieDword (Actions.cpp:2914)
+			// unsigned clamp compare: `gold > (ieDword) int0Parameter` (Actions.cpp:2915)
 			const want = action.int0Parameter >>> 0;
 			if (gold > want) gold = want;
 			// AddGold((ieDword)-(int)gold) — signed negation into the signed int param
@@ -1001,7 +1001,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetToken (Actions.cpp:3278–3283) — strref text into a token (TLK via host seam).
+	// SetToken (Actions.cpp:3281–3286) — strref text into a token (TLK via host seam).
 	[
 		"settoken",
 		(_sender, action, runtime) => {
@@ -1009,7 +1009,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetTokenGlobal (Actions.cpp:3286–3290) — a numeric variable into a token.
+	// SetTokenGlobal (Actions.cpp:3289–3293) — a numeric variable into a token.
 	[
 		"settokenglobal",
 		(sender, action, runtime) => {
@@ -1018,7 +1018,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// SetTokenObject (Actions.cpp:3293–3303) — the target's short name into a token.
+	// SetTokenObject (Actions.cpp:3296–3306) — the target's short name into a token.
 	[
 		"settokenobject",
 		(sender, action, runtime) => {
@@ -1128,7 +1128,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddFeat (Actions.cpp:6977–6993) — verified (2026-11-20 sweep):
+	// AddFeat (Actions.cpp:7005–7021) — verified (2026-11-20 sweep):
 	[
 		"addfeat",
 		(sender, action, runtime) => {
@@ -1148,7 +1148,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddKit (Actions.cpp:7033–7045) — verified (2026-11-20 sweep):
+	// AddKit (Actions.cpp:7061–7073) — verified (2026-11-20 sweep):
 	[
 		"addkit",
 		(sender, action) => {
@@ -1160,7 +1160,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddGlobals (Actions.cpp:3410–3415) — verified (2026-11-20 sweep):
+	// AddGlobals (Actions.cpp:3413–3418) — verified (2026-11-20 sweep):
 	[
 		"addglobals",
 		(sender, action, runtime) => {
@@ -1170,7 +1170,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AdvanceTime (Actions.cpp:5496–5500) — verified (2026-11-20 sweep):
+	// AdvanceTime (Actions.cpp:5524–5528) — verified (2026-11-20 sweep):
 	[
 		"advancetime",
 		(sender, action, runtime) => {
@@ -1192,7 +1192,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Calm (Actions.cpp:5081–5091) — verified (2026-11-20 sweep):
+	// Calm (Actions.cpp:5109–5119) — verified (2026-11-20 sweep):
 	[
 		"calm",
 		(sender) => {
@@ -1204,11 +1204,11 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// BattleSong (Actions.cpp:6015–6022) — verified (2026-11-20 sweep):
+	// BattleSong (Actions.cpp:6043–6050) — verified (2026-11-20 sweep):
 	["battlesong", (sender) => asActor(sender)?.setModal(Modal.BattleSong), AF_ALIVE],
-	// FindTraps (Actions.cpp:6024–6031) — verified (2026-11-20 sweep):
+	// FindTraps (Actions.cpp:6052–6059) — verified (2026-11-20 sweep):
 	["findtraps", (sender) => asActor(sender)?.setModal(Modal.DetectTraps), 0],
-	// Hide (Actions.cpp:6033–6043) — verified, unit-tested (r1527-action-combat-cluster.test.js).
+	// Hide (Actions.cpp:6061–6071) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"hide",
 		(sender) => {
@@ -1254,7 +1254,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddSuperKit (Actions.cpp:7047–7056) — doesn't remove old kit; verified (2026-11-20 sweep):
+	// AddSuperKit (Actions.cpp:7075–7084) — doesn't remove old kit; verified (2026-11-20 sweep):
 	[
 		"addsuperkit",
 		(sender, action) => {
@@ -1265,7 +1265,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// BitClear (Actions.cpp:3543–3549) — verified (2026-11-20 sweep):
+	// BitClear (Actions.cpp:3546–3552) — verified (2026-11-20 sweep):
 	[
 		"bitclear",
 		(sender, action, runtime) => {
@@ -1274,7 +1274,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// BitSet → GlobalBOr (GameScript.cpp:538) — verified (2026-11-20 sweep):
+	// BitSet → GlobalBOr (GameScript.cpp:542) — verified (2026-11-20 sweep):
 	[
 		"bitset",
 		(sender, action, runtime) => {
@@ -1283,7 +1283,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalShL (Actions.cpp:3551–3562) — verified (2026-11-20 sweep):
+	// GlobalShL (Actions.cpp:3554–3565) — verified (2026-11-20 sweep):
 	[
 		"globalshl",
 		(sender, action, runtime) => {
@@ -1294,7 +1294,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// ApplyDamage (Actions.cpp:4943–4958) — verified, unit-tested (r1527-action-combat-cluster.test.js).
+	// ApplyDamage (Actions.cpp:4971–4986) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"applydamage",
 		(sender, action, runtime) => {
@@ -1323,7 +1323,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GlobalAddGlobal (Actions.cpp:3418–3425) — verified (2026-11-20 sweep):
+	// GlobalAddGlobal (Actions.cpp:3421–3428) — verified (2026-11-20 sweep):
 	[
 		"globaladdglobal",
 		(sender, action, runtime) => {
@@ -1333,7 +1333,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// DayNight (Actions.cpp:5505–5512) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
+	// DayNight (Actions.cpp:5533–5540) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"daynight",
 		(sender, action, runtime) => {
@@ -1341,7 +1341,7 @@ export const actionLinksBatch = [
 			if (!game) return;
 			const hourSize = game.time.hour_size;
 			const daySize = game.time.day_size ?? 24 * hourSize;
-			// Actions.cpp:5507 — `int delta = int0Parameter * Time.hour_size - GameTime %
+			// Actions.cpp:5535 — `int delta = int0Parameter * Time.hour_size - GameTime %
 			// day_size`: the product is an `unsigned int` and the difference narrows to a
 			// signed `int` *before* the `< 0` test. Exact JS arithmetic first diverges at
 			// |param| = 477219 (the product passes 2^31), where the oracle's negative
@@ -1353,7 +1353,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddXPWorth (Actions.cpp:2976–2986) — verified (2026-11-20 sweep):
+	// AddXPWorth (Actions.cpp:2979–2989) — verified (2026-11-20 sweep):
 	[
 		"addxpworth",
 		(sender, action, runtime) => {
@@ -1365,25 +1365,25 @@ export const actionLinksBatch = [
 				);
 				return;
 			}
-			// Actions.cpp:2982 — `int xp = actor->GetStat(IE_XPVALUE);`, so a bit-31
+			// Actions.cpp:2985 — `int xp = actor->GetStat(IE_XPVALUE);`, so a bit-31
 			// value shares a negative amount instead of +4.29e9 (found-issues UI-INT-9).
 			const xp = signedStat(actor.getStat(IE.IE_XPVALUE));
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2966,2988,2994,3007
 		},
 		0,
 	],
-	// AddExperienceParty (Actions.cpp:2988–2992) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
+	// AddExperienceParty (Actions.cpp:2991–2995) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"addexperienceparty",
 		(sender, action, runtime) => {
 			runtime.matching.game?.shareXP(action.int0Parameter, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2966,2988,2994,3007
 		},
 		0,
 	],
-	// AddExperiencePartyCR (Actions.cpp:2995–2998) — verified (2026-11-20 sweep):
+	// AddExperiencePartyCR (Actions.cpp:2998–3001) — verified (2026-11-20 sweep):
 	[
 		"addexperiencepartycr",
 		(sender, action, runtime) => {
@@ -1391,22 +1391,22 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddExperiencePartyGlobal (Actions.cpp:3000–3005) — verified (2026-11-20 sweep):
+	// AddExperiencePartyGlobal (Actions.cpp:3003–3008) — verified (2026-11-20 sweep):
 	[
 		"addexperiencepartyglobal",
 		(sender, action, runtime) => {
-			// Actions.cpp:3000 — `ieDword xp = CheckVariable(…)` converted at
-			// `Game::ShareXP(int xp, …)` (Game.cpp:1228), so the sign is written here.
+			// Actions.cpp:3003 — `ieDword xp = CheckVariable(…)` converted at
+			// `Game::ShareXP(int xp, …)` (Game.cpp:1232), so the sign is written here.
 			const xp = signedStat(
 				runtime.variables.checkVariable(sender, action.string0Parameter, action.string1Parameter) ??
 					0,
 			);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2966,2988,2994,3007
 		},
 		0,
 	],
-	// SetMoraleAI (Actions.cpp:3009–3015) — verified (2026-11-20 sweep):
+	// SetMoraleAI (Actions.cpp:3012–3018) — verified (2026-11-20 sweep):
 	[
 		"setmoraleai",
 		(sender, action) => {
@@ -1415,7 +1415,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncMoraleAI (Actions.cpp:3017–3024) — verified (2026-11-20 sweep):
+	// IncMoraleAI (Actions.cpp:3020–3027) — verified (2026-11-20 sweep):
 	[
 		"incmoraleai",
 		(sender, action) => {
@@ -1424,7 +1424,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoraleSet (Actions.cpp:3027–3045) — verified (2026-11-20 sweep):
+	// MoraleSet (Actions.cpp:3030–3048) — verified (2026-11-20 sweep):
 	[
 		"moraleset",
 		(sender, action, runtime) => {
@@ -1440,7 +1440,7 @@ export const actionLinksBatch = [
 			act.setBase(IE.IE_MORALE, action.int0Parameter);
 			if (runtime.hasFeature(GFFlags.PST_STATE_FLAGS)) {
 				// host GUI-script seam: CheckKarachUpgrade(globalID, moraleDelta, 0).
-				// Actions.cpp:3040 — both operands are ieDword, so the delta wraps and
+				// Actions.cpp:3043 — both operands are ieDword, so the delta wraps and
 				// ScriptEngine::Parameter stores it as an unsigned long
 				// (ScriptEngine.h:139–148): a -10 drop reaches Game.py as 4294967286.
 				runGuiScriptFunction("Game", "CheckKarachUpgrade", [
@@ -1452,7 +1452,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoraleInc (Actions.cpp:3047–3063) — verified (2026-11-20 sweep):
+	// MoraleInc (Actions.cpp:3050–3066) — verified (2026-11-20 sweep):
 	[
 		"moraleinc",
 		(sender, action, runtime) => {
@@ -1475,7 +1475,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoraleDec (Actions.cpp:3065–3081) — verified (2026-11-20 sweep):
+	// MoraleDec (Actions.cpp:3068–3084) — verified (2026-11-20 sweep):
 	[
 		"moraledec",
 		(sender, action, runtime) => {
@@ -1498,7 +1498,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ResetMorale (Actions.cpp:3084–3094) — verified (2026-11-20 sweep):
+	// ResetMorale (Actions.cpp:3087–3097) — verified (2026-11-20 sweep):
 	[
 		"resetmorale",
 		(sender, action) => {
@@ -1509,11 +1509,11 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Attack (Actions.cpp:5295–5316) — verified (2026-11-20 sweep):
+	// Attack (Actions.cpp:5323–5344) — verified (2026-11-20 sweep):
 	["attack", attackAction, AF_BLOCKING | AF_ALIVE],
-	// Backstab → Attack (GameScript.cpp:530; actually hide+attack) — verified (2026-11-20 sweep):
+	// Backstab → Attack (GameScript.cpp:534; actually hide+attack) — verified (2026-11-20 sweep):
 	["backstab", attackAction, AF_BLOCKING | AF_ALIVE],
-	// AttackNoSound (Actions.cpp:5251–5271) — verified (2026-11-20 sweep):
+	// AttackNoSound (Actions.cpp:5279–5299) — verified (2026-11-20 sweep):
 	[
 		"attacknosound",
 		(sender, action, runtime) => {
@@ -1534,7 +1534,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// ApplySpell (Actions.cpp:6485–6505) — verified, unit-tested (r1532-action-spellbook-cluster.test.js); point branch uses tar.Pos because GetPositionFromScriptable(tar,d,false) is Pos when dest=false (GSUtils.cpp:2080–2084).
+	// ApplySpell (Actions.cpp:6513–6533) — verified, unit-tested (r1532-action-spellbook-cluster.test.js); point branch uses tar.Pos because GetPositionFromScriptable(tar,d,false) is Pos when dest=false (GSUtils.cpp:2112–2116).
 	[
 		"applyspell",
 		(sender, action, runtime) => {
@@ -1564,7 +1564,7 @@ export const actionLinksBatch = [
 		},
 		AF_IWD2_OVERRIDE,
 	],
-	// ApplySpellPoint (Actions.cpp:6508–6516) — verified (2026-11-20 sweep):
+	// ApplySpellPoint (Actions.cpp:6536–6544) — verified (2026-11-20 sweep):
 	[
 		"applyspellpoint",
 		(sender, action, runtime) => {
@@ -1581,7 +1581,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GetStat (Actions.cpp:6519–6530, gemrb extension) — verified (2026-11-20 sweep):
+	// GetStat (Actions.cpp:6547–6558, gemrb extension) — verified (2026-11-20 sweep):
 	[
 		"getstat",
 		(sender, action, runtime) => {
@@ -1591,7 +1591,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ApplyDamagePercent (Actions.cpp:4958–4975) — verified (2026-11-20 sweep):
+	// ApplyDamagePercent (Actions.cpp:4986–5003) — verified (2026-11-20 sweep):
 	[
 		"applydamagepercent",
 		(sender, action, runtime) => {
@@ -1606,7 +1606,7 @@ export const actionLinksBatch = [
 			const damager = asActor(sender) ?? damagee;
 			// percent calculated from current hp
 			damagee.damage(
-				// Actions.cpp:4971 — int * ieDword wraps mod 2^32 before the unsigned /100
+				// Actions.cpp:4999 — int * ieDword wraps mod 2^32 before the unsigned /100
 				Math.trunc(((action.int0Parameter * damagee.Modified[IE.IE_HITPOINTS]) >>> 0) / 100),
 				action.int1Parameter >> 16,
 				damager,
@@ -1614,7 +1614,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AttackOneRound (Actions.cpp:5197–5227) — verified, unit-tested (r1527-action-combat-cluster.test.js).
+	// AttackOneRound (Actions.cpp:5225–5255) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"attackoneround",
 		(sender, action, runtime) => {
@@ -1640,7 +1640,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// AttackReevaluate (Actions.cpp:5340–5388) — verified, unit-tested (r1527-action-combat-cluster.test.js).
+	// AttackReevaluate (Actions.cpp:5368–5416) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"attackreevaluate",
 		(sender, action, runtime) => {
@@ -1683,7 +1683,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// RunningAttack (Actions.cpp:5273–5293) — verified (2026-11-20 sweep):
+	// RunningAttack (Actions.cpp:5301–5321) — verified (2026-11-20 sweep):
 	[
 		"runningattack",
 		(sender, action, runtime) => {
@@ -1725,7 +1725,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// BashDoor (Actions.cpp:6594–6647) — verified (2026-11-20 sweep):
+	// BashDoor (Actions.cpp:6622–6675) — verified (2026-11-20 sweep):
 	[
 		"bashdoor",
 		(sender, action, runtime) => {
@@ -1778,7 +1778,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveStoreItem (Actions.cpp:7811–7814) — verified (2026-11-20 sweep):
+	// RemoveStoreItem (Actions.cpp:7839–7842) — verified (2026-11-20 sweep):
 	[
 		"removestoreitem",
 		(sender, action, runtime) => {
@@ -1793,7 +1793,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddStoreItem (Actions.cpp:7816–7838) — verified, unit-tested (r1538-action-addstoreitem.test.js).
+	// AddStoreItem (Actions.cpp:7844–7866) — verified, unit-tested (r1538-action-addstoreitem.test.js).
 	[
 		"addstoreitem",
 		(sender, action, runtime) => {
@@ -1805,13 +1805,13 @@ export const actionLinksBatch = [
 					"GameScript",
 					"AddStoreItem: store {} cannot be opened!",
 					action.resref0Parameter,
-				); // Actions.cpp:7820
+				); // Actions.cpp:7848
 				return;
 			}
 			const itm = new CREItem();
 			if (!createItemCore(itm, action.resref1Parameter, 1, 0, 0, 0, itemCoreSvc(runtime))) return;
 			itm.Flags |= action.int1Parameter;
-			// Actions.cpp:7832 is `while (parameters->int0Parameter--)`: a negative repeat
+			// Actions.cpp:7860 is `while (parameters->int0Parameter--)`: a negative repeat
 			// count never reaches 0 and the C++ store grows until the process dies. The port
 			// keeps the positive law and refuses a negative count loudly (rule 21/rule 12 —
 			// marked port addition; upstream has no bound here at all).
@@ -1827,7 +1827,7 @@ export const actionLinksBatch = [
 				);
 				return;
 			}
-			// Actions.cpp:7833 — `store->AddItem(item)`: upstream's Store reads the global Game for
+			// Actions.cpp:7861 — `store->AddItem(item)`: upstream's Store reads the global Game for
 			// a conditional-stock merge (Store.cpp:280–324 ⇒ :59), so the port hands the same bag
 			// its session paths do (wave 19 W19-S4-07).
 			const shopperBag = {
@@ -1840,7 +1840,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddMapnote (Actions.cpp:5185–5189) — verified (2026-11-20 sweep):
+	// AddMapnote (Actions.cpp:5213–5217) — verified (2026-11-20 sweep):
 	[
 		"addmapnote",
 		(sender, action) => {
@@ -1854,7 +1854,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveMapnote (Actions.cpp:5191–5195) — verified (2026-11-20 sweep):
+	// RemoveMapnote (Actions.cpp:5219–5223) — verified (2026-11-20 sweep):
 	[
 		"removemapnote",
 		(sender, action) => {
@@ -1862,7 +1862,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddSpecialAbility (Actions.cpp:5441–5450) — verified (2026-11-20 sweep):
+	// AddSpecialAbility (Actions.cpp:5469–5478) — verified (2026-11-20 sweep):
 	[
 		"addspecialability",
 		(sender, action, runtime) => {
@@ -1876,18 +1876,18 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// BanterBlockFlag (Actions.cpp:7701–7704) — verified (2026-11-20 sweep):
+	// BanterBlockFlag (Actions.cpp:7729–7732) — verified (2026-11-20 sweep):
 	[
 		"banterblockflag",
 		(sender, action, runtime) => {
 			const game = runtime.matching.game;
-			// Game.banterBlockFlag is what CheckPartyBanter reads (Game.cpp:2503); this wrote a
+			// Game.banterBlockFlag is what CheckPartyBanter reads (Game.cpp:2587); this wrote a
 			// PascalCase field nothing read, so scripts could never block banter
 			if (game) game.banterBlockFlag = action.int0Parameter;
 		},
 		0,
 	],
-	// BanterBlockTime (Actions.cpp:7706–7709) — verified (2026-11-20 sweep):
+	// BanterBlockTime (Actions.cpp:7734–7737) — verified (2026-11-20 sweep):
 	[
 		"banterblocktime",
 		(sender, action, runtime) => {
@@ -1896,7 +1896,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ClearActions (Actions.cpp:3641–3659) — verified, unit-tested (r1537-action-clear-actions-cluster.test.js).
+	// ClearActions (Actions.cpp:3644–3662) — verified, unit-tested (r1537-action-clear-actions-cluster.test.js).
 	[
 		"clearactions",
 		(sender, action, runtime) => {
@@ -1904,8 +1904,8 @@ export const actionLinksBatch = [
 			if (action.objects[1]) {
 				tar = runtime.matching.getScriptableFromObject(sender, action);
 				if (!tar) {
-					Log(LogLevel.WARNING, "GameScript", "Couldn't find target for ClearActions!"); // Actions.cpp:3647
-					dumpObject(action.objects[1]); // parameters->objects[1]->dump() (Actions.cpp:3648)
+					Log(LogLevel.WARNING, "GameScript", "Couldn't find target for ClearActions!"); // Actions.cpp:3650
+					dumpObject(action.objects[1]); // parameters->objects[1]->dump() (Actions.cpp:3651)
 					return;
 				}
 			}
@@ -1914,7 +1914,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ClearAllActions (Actions.cpp:3618–3639) — verified, unit-tested (r1537-action-clear-actions-cluster.test.js).
+	// ClearAllActions (Actions.cpp:3621–3642) — verified, unit-tested (r1537-action-clear-actions-cluster.test.js).
 	[
 		"clearallactions",
 		(sender, action, runtime) => {
@@ -1940,7 +1940,7 @@ export const actionLinksBatch = [
 		"addpartyexperience",
 		(sender, action, runtime) => {
 			runtime.matching.game?.shareXP(action.int0Parameter, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2966,2988,2994,3007
 		},
 		0,
 	],
@@ -1956,20 +1956,20 @@ export const actionLinksBatch = [
 				);
 				return;
 			}
-			// Actions.cpp:2982 — `int xp = actor->GetStat(IE_XPVALUE);`, so a bit-31
+			// Actions.cpp:2985 — `int xp = actor->GetStat(IE_XPVALUE);`, so a bit-31
 			// value shares a negative amount instead of +4.29e9 (found-issues UI-INT-9).
 			const xp = signedStat(actor.getStat(IE.IE_XPVALUE));
 			if (action.int0Parameter) actor.setBase(IE.IE_XPVALUE, 0);
 			runtime.matching.game?.shareXP(xp, 1 /* SX_DIVIDE */);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2966,2988,2994,3007
 		},
 		0,
 	],
-	// AddXP2DA (Actions.cpp:2966–2969) — verified (2026-11-20 sweep) with AddXPCore:
+	// AddXP2DA (Actions.cpp:2969–2972) — verified (2026-11-20 sweep) with AddXPCore:
 	["addxp2da", (sender, action, runtime) => addXPCore(action, runtime, false), 0],
-	// AddXPVar (Actions.cpp:2971–2974) — verified (2026-11-20 sweep) with AddXPCore:
+	// AddXPVar (Actions.cpp:2974–2977) — verified (2026-11-20 sweep) with AddXPCore:
 	["addxpvar", (sender, action, runtime) => addXPCore(action, runtime, true), AF_INSTANT],
-	// AddXPObject (Actions.cpp:2944–2964) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
+	// AddXPObject (Actions.cpp:2947–2967) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"addxpobject",
 		(sender, action, runtime) => {
@@ -1983,7 +1983,7 @@ export const actionLinksBatch = [
 			}
 			const xp = action.int0Parameter;
 			runtime.setTokenAsString?.("EXPERIENCEAMOUNT", xp);
-			// Actions.cpp:2953 — the XP message is gated on HasFeedback(FT_MISC)
+			// Actions.cpp:2956 — the XP message is gated on HasFeedback(FT_MISC)
 			// (r1529: the port had dropped this gate; addXPCore keeps it)
 			if (runtime.hasFeedback?.(32 /* FT_MISC */) ?? true) {
 				if (runtime.displaymsg?.hasStringReference(HCStrings.GotQuestXP)) {
@@ -1991,13 +1991,13 @@ export const actionLinksBatch = [
 						HCStrings.GotQuestXP,
 						GUIColors.XPCHANGE,
 						actor,
-					); // :2955
+					); // :2958
 				} else {
-					runtime.displaymsg?.displayConstantStringValue(HCStrings.GotXP, GUIColors.XPCHANGE, xp); // :2957
+					runtime.displaymsg?.displayConstantStringValue(HCStrings.GotXP, GUIColors.XPCHANGE, xp); // :2960
 				}
 			}
 			actor.addExperience(xp, action.int1Parameter);
-			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2963,2985,2991,3004
+			runtime.playDefaultSound?.(31 /* DS_GOTXP */, SFXChannel.ACTIONS); // Actions.cpp:2966,2988,2994,3007
 		},
 		0,
 	],
@@ -2024,7 +2024,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreatePartyGold (Actions.cpp:2879–2882) — verified (2026-11-20 sweep):
+	// CreatePartyGold (Actions.cpp:2882–2885) — verified (2026-11-20 sweep):
 	[
 		"createpartygold",
 		(sender, action, runtime) => {
@@ -2032,7 +2032,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroyGold (Actions.cpp:3945–3955) — verified (2026-11-20 sweep):
+	// DestroyGold (Actions.cpp:3948–3958) — verified (2026-11-20 sweep):
 	[
 		"destroygold",
 		(sender, action) => {
@@ -2044,7 +2044,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ScreenShake (Actions.cpp:2004–2012) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
+	// ScreenShake (Actions.cpp:2004–2015) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"screenshake",
 		(sender, action, runtime) => {
@@ -2055,7 +2055,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroyItem (Actions.cpp:3921–3927) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
+	// DestroyItem (Actions.cpp:3924–3930) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"destroyitem",
 		(sender, action) => {
@@ -2069,7 +2069,7 @@ export const actionLinksBatch = [
 		},
 		AF_DLG_INSTANT,
 	],
-	// CreateItem (Actions.cpp:4209–4259) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
+	// CreateItem (Actions.cpp:4223–4273) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"createitem",
 		(sender, action, runtime) => {
@@ -2124,7 +2124,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateItemNumGlobal (Actions.cpp:4261–4292) — verified (2026-11-20 sweep):
+	// CreateItemNumGlobal (Actions.cpp:4275–4306) — verified (2026-11-20 sweep):
 	[
 		"createitemnumglobal",
 		(sender, action, runtime) => {
@@ -2146,17 +2146,17 @@ export const actionLinksBatch = [
 			const act = asActor(sender);
 			if (myinv.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS) {
 				sender.getCurrentArea()?.addItemToLocation(sender.Pos, item); // drop it at my feet
-				// party feedback (Actions.cpp:4283–4290) was missing
+				// party feedback (Actions.cpp:4297–4304) was missing
 				if (act?.InParty) {
 					act.verbalConstant(Verbal.InventoryFull);
 					runtime.displaymsg?.displayMsgCentered(
 						HCStrings.InventoryFullItemDrop,
 						FT.MISC,
 						GUIColors.XPCHANGE,
-					); // :4254
+					); // :4268
 				}
 			} else if (act?.InParty) {
-				runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.MISC, GUIColors.XPCHANGE); // :4257
+				runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.MISC, GUIColors.XPCHANGE); // :4271
 			}
 		},
 		0,
@@ -2354,7 +2354,7 @@ export const actionLinksBatch = [
 			),
 		0,
 	],
-	// CloseDoor (Actions.cpp:2593–2609) — verified, unit-tested (r1524-action-door-cluster.test.js).
+	// CloseDoor (Actions.cpp:2596–2612) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"closedoor",
 		(sender, action, runtime) => {
@@ -2367,7 +2367,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ContainerEnable (Actions.cpp:2656–2668) — verified (2026-11-20 sweep):
+	// ContainerEnable (Actions.cpp:2659–2671) — verified (2026-11-20 sweep):
 	[
 		"containerenable",
 		(sender, action, runtime) => {
@@ -2378,7 +2378,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DetectSecretDoor (Actions.cpp:2337–2348) — verified (2026-11-20 sweep):
+	// DetectSecretDoor (Actions.cpp:2340–2351) — verified (2026-11-20 sweep):
 	[
 		"detectsecretdoor",
 		(sender, action, runtime) => {
@@ -2388,7 +2388,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeTileState (Actions.cpp:2073–2082) — verified (2026-11-20 sweep):
+	// ChangeTileState (Actions.cpp:2076–2085) — verified (2026-11-20 sweep):
 	[
 		"changetilestate",
 		(sender, action, runtime) => {
@@ -2398,13 +2398,13 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StaticStart (Actions.cpp:2084–2092) — verified (2026-11-20 sweep):
+	// StaticStart (Actions.cpp:2087–2095) — verified (2026-11-20 sweep):
 	[
 		"staticstart",
 		(sender, action) => {
 			const anim = sender.getCurrentArea()?.getAnimation(action.objects[1]?.objectNameVar);
 			if (!anim) {
-				// Actions.cpp:2088
+				// Actions.cpp:2091
 				Log(
 					LogLevel.WARNING,
 					"Actions",
@@ -2417,13 +2417,13 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StaticStop (Actions.cpp:2094–2102) — verified (2026-11-20 sweep):
+	// StaticStop (Actions.cpp:2097–2105) — verified (2026-11-20 sweep):
 	[
 		"staticstop",
 		(sender, action) => {
 			const anim = sender.getCurrentArea()?.getAnimation(action.objects[1]?.objectNameVar);
 			if (!anim) {
-				// Actions.cpp:2098
+				// Actions.cpp:2101
 				Log(
 					LogLevel.WARNING,
 					"Actions",
@@ -2436,16 +2436,16 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartMovie (Actions.cpp:3670–3674) — verified, unit-tested (r1536-action-misc-small-cluster.test.js).
+	// StartMovie (Actions.cpp:3673–3677) — verified, unit-tested (r1536-action-misc-small-cluster.test.js).
 	[
 		"startmovie",
 		(sender, action, runtime) => {
-			runtime.playMovie(action.resref0Parameter); // :3672 core->PlayMovie (CHU-96)
+			runtime.playMovie(action.resref0Parameter); // :3675 core->PlayMovie (CHU-96)
 			sender.releaseCurrentAction();
 		},
 		AF_BLOCKING,
 	],
-	// GroupAttack (Actions.cpp:5391–5405) — attack creatures with the same specific value; verified (2026-11-20 sweep):
+	// GroupAttack (Actions.cpp:5419–5433) — attack creatures with the same specific value; verified (2026-11-20 sweep):
 	[
 		"groupattack",
 		(sender, action, runtime) => {
@@ -2460,35 +2460,35 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Spell (Actions.cpp:2687–2690) — verified, unit-tested (r1531-action-spell-cluster.test.js).
+	// Spell (Actions.cpp:2690–2693) — verified, unit-tested (r1531-action-spell-cluster.test.js).
 	[
 		"spell",
 		(sender, action, runtime) =>
 			spellCore(sender, action, SC.NO_DEAD | SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, runtime),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// SpellPoint (Actions.cpp:2693–2696) — verified, unit-tested (r1531-action-spell-cluster.test.js).
+	// SpellPoint (Actions.cpp:2696–2699) — verified, unit-tested (r1531-action-spell-cluster.test.js).
 	[
 		"spellpoint",
 		(sender, action, runtime) =>
 			spellPointCore(sender, action, SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, runtime),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// SpellNoDec (Actions.cpp:2700–2703) — not depleted; verified (2026-11-20 sweep):
+	// SpellNoDec (Actions.cpp:2703–2706) — not depleted; verified (2026-11-20 sweep):
 	[
 		"spellnodec",
 		(sender, action, runtime) =>
 			spellCore(sender, action, SC.NO_DEAD | SC.RANGE_CHECK | SC.AURA_CHECK, runtime),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// SpellPointNoDec (Actions.cpp:2707–2710) — not depleted; verified (2026-11-20 sweep):
+	// SpellPointNoDec (Actions.cpp:2710–2713) — not depleted; verified (2026-11-20 sweep):
 	[
 		"spellpointnodec",
 		(sender, action, runtime) =>
 			spellPointCore(sender, action, SC.RANGE_CHECK | SC.AURA_CHECK, runtime),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// ForceAttack (Actions.cpp:5318–5338) — verified (2026-11-20 sweep):
+	// ForceAttack (Actions.cpp:5346–5366) — verified (2026-11-20 sweep):
 	[
 		"forceattack",
 		(sender, action, runtime) => {
@@ -2579,29 +2579,29 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AddWorldmapAreaFlag (Actions.cpp:5113–5120) — verified (2026-11-20 sweep):
+	// AddWorldmapAreaFlag (Actions.cpp:5141–5148) — verified (2026-11-20 sweep):
 	[
 		"addworldmapareaflag",
 		(sender, action, runtime) => {
-			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5096
+			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5124
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
 				?.setAreaStatus(action.int0Parameter, BitOp.OR);
 		},
 		0,
 	],
-	// RemoveWorldmapAreaFlag (Actions.cpp:5122–5129) — verified (2026-11-20 sweep):
+	// RemoveWorldmapAreaFlag (Actions.cpp:5150–5157) — verified (2026-11-20 sweep):
 	[
 		"removeworldmapareaflag",
 		(sender, action, runtime) => {
-			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5126
+			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5154
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
 				?.setAreaStatus(action.int0Parameter, BitOp.NAND);
 		},
 		0,
 	],
-	// GlobalBOr (Actions.cpp:3503–3509) — verified (2026-11-20 sweep):
+	// GlobalBOr (Actions.cpp:3506–3512) — verified (2026-11-20 sweep):
 	[
 		"globalbor",
 		(sender, action, runtime) => {
@@ -2610,7 +2610,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalBOrGlobal (Actions.cpp:3476–3483) — verified (2026-11-20 sweep):
+	// GlobalBOrGlobal (Actions.cpp:3479–3486) — verified (2026-11-20 sweep):
 	[
 		"globalborglobal",
 		(sender, action, runtime) => {
@@ -2620,53 +2620,53 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalMax (Actions.cpp:3527–3533) — verified (2026-11-20 sweep). Upstream quirk:
+	// GlobalMax (Actions.cpp:3530–3536) — verified (2026-11-20 sweep). Upstream quirk:
 	// it only re-writes the current value when it is already larger; never clamps up.
 	[
 		"globalmax",
 		(sender, action, runtime) => {
 			const v = (runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0) | 0;
 			if (v > (action.int0Parameter | 0))
-				// Actions.cpp:3529, int
+				// Actions.cpp:3532, int
 				runtime.variables.setVariable(sender, action.string0Parameter, v);
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalMaxGlobal (Actions.cpp:3577–3584) — verified (2026-11-20 sweep):
+	// GlobalMaxGlobal (Actions.cpp:3580–3587) — verified (2026-11-20 sweep):
 	[
 		"globalmaxglobal",
 		(sender, action, runtime) => {
 			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
 			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
-			// ieDword compare (Actions.cpp:3579–3581)
+			// ieDword compare (Actions.cpp:3582–3584)
 			if (v1 >>> 0 < v2 >>> 0) runtime.variables.setVariable(sender, action.string0Parameter, v2);
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalMin (Actions.cpp:3535–3541) — verified (2026-11-20 sweep). Upstream quirk:
+	// GlobalMin (Actions.cpp:3538–3544) — verified (2026-11-20 sweep). Upstream quirk:
 	// it only re-writes the current value when it is already smaller; never clamps down.
 	[
 		"globalmin",
 		(sender, action, runtime) => {
 			const v = (runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0) | 0;
 			if (v < (action.int0Parameter | 0))
-				// Actions.cpp:3537, int
+				// Actions.cpp:3540, int
 				runtime.variables.setVariable(sender, action.string0Parameter, v);
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalMinGlobal (Actions.cpp:3586–3593) — verified (2026-11-20 sweep):
+	// GlobalMinGlobal (Actions.cpp:3589–3596) — verified (2026-11-20 sweep):
 	[
 		"globalminglobal",
 		(sender, action, runtime) => {
 			const v1 = runtime.variables.checkVariable(sender, action.string0Parameter) ?? 0;
 			const v2 = runtime.variables.checkVariable(sender, action.string1Parameter) ?? 0;
-			// ieDword compare (Actions.cpp:3588–3590)
+			// ieDword compare (Actions.cpp:3591–3593)
 			if (v1 >>> 0 > v2 >>> 0) runtime.variables.setVariable(sender, action.string0Parameter, v2);
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalXor (Actions.cpp:3519–3525) — verified (2026-11-20 sweep):
+	// GlobalXor (Actions.cpp:3522–3528) — verified (2026-11-20 sweep):
 	[
 		"globalxor",
 		(sender, action, runtime) => {
@@ -2675,7 +2675,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalXorGlobal (Actions.cpp:3494–3501) — verified (2026-11-20 sweep):
+	// GlobalXorGlobal (Actions.cpp:3497–3504) — verified (2026-11-20 sweep):
 	[
 		"globalxorglobal",
 		(sender, action, runtime) => {
@@ -2685,7 +2685,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalAndGlobal (Actions.cpp:3458–3465) — logical AND stored as 0/1;
+	// GlobalAndGlobal (Actions.cpp:3461–3468) — logical AND stored as 0/1;
 	// verified (2026-11-20 sweep).
 	[
 		"globalandglobal",
@@ -2696,7 +2696,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalOrGlobal (Actions.cpp:3467–3474) — logical OR stored as 0/1;
+	// GlobalOrGlobal (Actions.cpp:3470–3477) — logical OR stored as 0/1;
 	// verified (2026-11-20 sweep).
 	[
 		"globalorglobal",
@@ -2707,7 +2707,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalBAndGlobal (Actions.cpp:3485–3492) — bitwise AND of two variables;
+	// GlobalBAndGlobal (Actions.cpp:3488–3495) — bitwise AND of two variables;
 	// verified (2026-11-20 sweep).
 	[
 		"globalbandglobal",
@@ -2718,8 +2718,8 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalBAnd (Actions.cpp:3511–3517) — registered as "globalband"
-	// (GameScript.cpp:730); bitwise AND with int0. — verified, unit-tested (action-links-bit-verify.test.js).
+	// GlobalBAnd (Actions.cpp:3514–3520) — registered as "globalband"
+	// (GameScript.cpp:734); bitwise AND with int0. — verified, unit-tested (action-links-bit-verify.test.js).
 	[
 		"globalband",
 		(sender, action, runtime) => {
@@ -2728,7 +2728,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// BitGlobal (Actions.cpp:3765–3770) — HandleBitMod/SetBits on int0 with the
+	// BitGlobal (Actions.cpp:3768–3773) — HandleBitMod/SetBits on int0 with the
 	// int1 BitOp; unknown op leaves the value unchanged (SetVariable still
 	// writes it). — verified, unit-tested (action-links-bit-verify.test.js).
 	[
@@ -2741,7 +2741,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalBitGlobal (Actions.cpp:3772–3778) — HandleBitMod/SetBits on str0's
+	// GlobalBitGlobal (Actions.cpp:3775–3781) — HandleBitMod/SetBits on str0's
 	// value with str1's value as the operand and int1 as the BitOp.
 	// — verified, unit-tested (action-links-bit-verify.test.js).
 	[
@@ -2755,7 +2755,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// FullHeal (Actions.cpp:4060–4072) — 0 means full healing; verified (2026-11-20 sweep):
+	// FullHeal (Actions.cpp:4074–4086) — 0 means full healing; verified (2026-11-20 sweep):
 	[
 		"fullheal",
 		(sender, action, runtime) => {
@@ -2764,7 +2764,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SendTrigger (Actions.cpp:5131–5138) — verified (2026-11-20 sweep):
+	// SendTrigger (Actions.cpp:5159–5166) — verified (2026-11-20 sweep):
 	[
 		"sendtrigger",
 		(sender, action, runtime) => {
@@ -2773,7 +2773,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Shout (Actions.cpp:5140–5152) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
+	// Shout (Actions.cpp:5168–5180) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"shout",
 		(sender, action) => {
@@ -2783,7 +2783,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GlobalShout (Actions.cpp:5154–5162) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
+	// GlobalShout (Actions.cpp:5182–5190) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"globalshout",
 		(sender, action) => {
@@ -2793,7 +2793,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Help (Actions.cpp:5164–5172) — shout 0, and NO STATE_DEAD guard upstream — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
+	// Help (Actions.cpp:5192–5200) — shout 0, and NO STATE_DEAD guard upstream — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"help",
 		(sender) => {
@@ -2802,7 +2802,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncrementExtraProficiency (Actions.cpp:3842–3850) — verified (2026-11-20 sweep):
+	// IncrementExtraProficiency (Actions.cpp:3845–3853) — verified (2026-11-20 sweep):
 	[
 		"incrementextraproficiency",
 		(sender, action, runtime) => {
@@ -2818,7 +2818,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncrementProficiency (Actions.cpp:3827–3840) — verified (2026-11-20 sweep):
+	// IncrementProficiency (Actions.cpp:3830–3843) — verified (2026-11-20 sweep):
 	[
 		"incrementproficiency",
 		(sender, action, runtime) => {
@@ -2836,7 +2836,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MakeGlobal (Actions.cpp:2817–2824) — verified (2026-11-20 sweep):
+	// MakeGlobal (Actions.cpp:2820–2827) — verified (2026-11-20 sweep):
 	[
 		"makeglobal",
 		(sender, action, runtime) => {
@@ -2845,14 +2845,14 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MakeUnselectable (Actions.cpp:3802–3812) — verified, unit-tested (r1524-action-door-cluster.test.js).
+	// MakeUnselectable (Actions.cpp:3805–3815) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"makeunselectable",
 		(sender, action, runtime) => {
 			sender.UnselectableTimer =
 				action.int0Parameter * (runtime.matching.game?.time?.defaultTicksPerSec ?? 15);
 			sender.UnselectableType = action.int1Parameter; // hidden EE mode option
-			// update colour (Actions.cpp:3808–3818): an unselectable actor is deselected, circle redrawn
+			// update colour (Actions.cpp:3811–3821): an unselectable actor is deselected, circle redrawn
 			const actor = asActor(sender);
 			if (!actor) return;
 			if (action.int0Parameter) runtime.matching.game?.selectActor(actor, false, SELECT_QUIET);
@@ -2860,7 +2860,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Lock (Actions.cpp:2351–2367) — verified, unit-tested (r1524-action-door-cluster.test.js).
+	// Lock (Actions.cpp:2354–2370) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"lock",
 		(sender, action, runtime) => {
@@ -2870,7 +2870,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Unlock (Actions.cpp:2369–2385) — verified, unit-tested (r1524-action-door-cluster.test.js).
+	// Unlock (Actions.cpp:2372–2388) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"unlock",
 		(sender, action, runtime) => {
@@ -2880,7 +2880,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// OpenDoor (Actions.cpp:2572–2591) — verified, unit-tested (r1524-action-door-cluster.test.js).
+	// OpenDoor (Actions.cpp:2575–2594) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"opendoor",
 		(sender, action, runtime) => {
@@ -2897,7 +2897,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetScriptName (Actions.cpp:5484–5491) — verified (2026-11-20 sweep):
+	// SetScriptName (Actions.cpp:5512–5519) — verified (2026-11-20 sweep):
 	[
 		"setscriptname",
 		(sender, action, runtime) => {
@@ -2906,7 +2906,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetBeenInPartyFlags (Actions.cpp:3731–3739) — bit 15 of MC flags; verified (2026-11-20 sweep):
+	// SetBeenInPartyFlags (Actions.cpp:3734–3742) — bit 15 of MC flags; verified (2026-11-20 sweep):
 	[
 		"setbeeninpartyflags",
 		(sender) => {
@@ -2915,7 +2915,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMasterArea (Actions.cpp:5033–5036) — verified (2026-11-20 sweep):
+	// SetMasterArea (Actions.cpp:5061–5064) — verified (2026-11-20 sweep):
 	[
 		"setmasterarea",
 		(sender, action, runtime) => {
@@ -2934,7 +2934,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetInternal (Actions.cpp:3871–3884) — verified (2026-11-20 sweep):
+	// SetInternal (Actions.cpp:3874–3887) — verified (2026-11-20 sweep):
 	[
 		"setinternal",
 		(sender, action, runtime) => {
@@ -2945,7 +2945,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetDialogue (Actions.cpp:2179–2186) — verified (2026-11-20 sweep):
+	// SetDialogue (Actions.cpp:2182–2189) — verified (2026-11-20 sweep):
 	[
 		"setdialogue",
 		(sender, action) => {
@@ -2954,7 +2954,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StopMoving (Actions.cpp:4933–4941) — verified (2026-11-20 sweep):
+	// StopMoving (Actions.cpp:4961–4969) — verified (2026-11-20 sweep):
 	[
 		"stopmoving",
 		(sender) => {
@@ -2963,7 +2963,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Unhide (Actions.cpp:6047–6058) — verified (2026-11-20 sweep):
+	// Unhide (Actions.cpp:6075–6086) — verified (2026-11-20 sweep):
 	[
 		"unhide",
 		(sender) => {
@@ -2975,7 +2975,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetSelection (Actions.cpp:7058–7066) — verified (2026-11-20 sweep):
+	// SetSelection (Actions.cpp:7086–7094) — verified (2026-11-20 sweep):
 	[
 		"setselection",
 		(sender, action, runtime) => {
@@ -2991,7 +2991,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EquipMostDamagingMelee (Actions.cpp:6718–6725) — verified, unit-tested (r1527-action-combat-cluster.test.js).
+	// EquipMostDamagingMelee (Actions.cpp:6746–6753) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"equipmostdamagingmelee",
 		(sender) => {
@@ -3000,7 +3000,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EquipRanged (Actions.cpp:6727–6734) — verified, unit-tested (r1527-action-combat-cluster.test.js).
+	// EquipRanged (Actions.cpp:6755–6762) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"equipranged",
 		(sender) => {
@@ -3009,7 +3009,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EquipWeapon (Actions.cpp:6737–6744) — regardless of range; verified (2026-11-20 sweep):
+	// EquipWeapon (Actions.cpp:6765–6772) — regardless of range; verified (2026-11-20 sweep):
 	[
 		"equipweapon",
 		(sender) => {
@@ -3018,7 +3018,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeColor (Actions.cpp:7018–7030) — clownrge/clownclr.ids; verified (2026-11-20 sweep):
+	// ChangeColor (Actions.cpp:7046–7058) — clownrge/clownclr.ids; verified (2026-11-20 sweep):
 	[
 		"changecolor",
 		(sender, action) => {
@@ -3031,7 +3031,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeDialogue (Actions.cpp:2188–2196) — verified (2026-11-20 sweep):
+	// ChangeDialogue (Actions.cpp:2191–2199) — verified (2026-11-20 sweep):
 	[
 		"changedialogue",
 		(sender, action, runtime) => {
@@ -3040,7 +3040,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ClearPartyEffects (Actions.cpp:5574–5582) — verified (2026-11-20 sweep):
+	// ClearPartyEffects (Actions.cpp:5602–5610) — verified (2026-11-20 sweep):
 	[
 		"clearpartyeffects",
 		(sender, action, runtime) => {
@@ -3054,7 +3054,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ClearSpriteEffects (Actions.cpp:5585–5594) — verified (2026-11-20 sweep):
+	// ClearSpriteEffects (Actions.cpp:5613–5622) — verified (2026-11-20 sweep):
 	[
 		"clearspriteeffects",
 		(sender, action, runtime) => {
@@ -3063,7 +3063,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeDestination (Actions.cpp:6688–6695) — alter travel-region destination; verified (2026-11-20 sweep):
+	// ChangeDestination (Actions.cpp:6716–6723) — alter travel-region destination; verified (2026-11-20 sweep):
 	[
 		"changedestination",
 		(sender, action) => {
@@ -3075,7 +3075,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncInternal (Actions.cpp:3886–3901) — verified (2026-11-20 sweep):
+	// IncInternal (Actions.cpp:3889–3904) — verified (2026-11-20 sweep):
 	[
 		"incinternal",
 		(sender, action, runtime) => {
@@ -3105,7 +3105,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// HideGUI (Actions.cpp:2020–2024) — verified (2026-11-20 sweep):
+	// HideGUI (Actions.cpp:2023–2027) — verified (2026-11-20 sweep):
 	[
 		"hidegui",
 		(sender, action, runtime) => {
@@ -3113,7 +3113,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UnhideGUI (Actions.cpp:2014–2018) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
+	// UnhideGUI (Actions.cpp:2017–2021) — verified, unit-tested (r1525-action-fade-shout-cluster.test.js).
 	[
 		"unhidegui",
 		(sender, action, runtime) => {
@@ -3121,7 +3121,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMyTarget (Actions.cpp:2154–2163) — Nothing invalidates; verified (2026-11-20 sweep):
+	// SetMyTarget (Actions.cpp:2157–2166) — Nothing invalidates; verified (2026-11-20 sweep):
 	[
 		"setmytarget",
 		(sender, action, runtime) => {
@@ -3130,7 +3130,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MarkObject (Actions.cpp:5596–5608) — verified (2026-11-20 sweep):
+	// MarkObject (Actions.cpp:5624–5636) — verified (2026-11-20 sweep):
 	[
 		"markobject",
 		(sender, action, runtime) => {
@@ -3141,7 +3141,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetOriginalClass (Actions.cpp:7750–7767) — verified (2026-11-20 sweep):
+	// SetOriginalClass (Actions.cpp:7778–7795) — verified (2026-11-20 sweep):
 	[
 		"setoriginalclass",
 		(sender, action, runtime) => {
@@ -3167,7 +3167,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GiveOrder (Actions.cpp:5175–5183) — verified (2026-11-20 sweep):
+	// GiveOrder (Actions.cpp:5203–5211) — verified (2026-11-20 sweep):
 	[
 		"giveorder",
 		(sender, action, runtime) => {
@@ -3201,7 +3201,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetHomeLocation (Actions.cpp:5021–5030) — verified (2026-11-20 sweep):
+	// SetHomeLocation (Actions.cpp:5049–5058) — verified (2026-11-20 sweep):
 	[
 		"sethomelocation",
 		(sender, action, runtime) => {
@@ -3294,14 +3294,14 @@ export const actionLinksBatch = [
 	[
 		"savelocation",
 		(sender, action, runtime) => {
-			// variable0Parameter aliases string0Parameter (GameScript.h:155–163 union): the
+			// variable0Parameter aliases string0Parameter (GameScript.h:157–165 union): the
 			// default name was missing, so SaveLocation() with no name saved nowhere
 			if (!action.variable0Parameter) action.variable0Parameter = "LOCALSsavedlocation";
 			runtime.variables.setPointVariable(sender, action.string0Parameter, action.pointParameter);
 		},
 		0,
 	],
-	// SetDoorFlag (Actions.cpp:2403–2436) — verified (2026-11-20 sweep):
+	// SetDoorFlag (Actions.cpp:2406–2439) — verified (2026-11-20 sweep):
 	[
 		"setdoorflag",
 		(sender, action, runtime) => {
@@ -3325,7 +3325,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Activate (Actions.cpp:2764–2788) — verified, unit-tested (r1524-action-door-cluster.test.js).
+	// Activate (Actions.cpp:2767–2791) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"activate",
 		(sender, action, runtime) => {
@@ -3349,7 +3349,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Deactivate (Actions.cpp:2790–2815) — verified, unit-tested (r1524-action-door-cluster.test.js).
+	// Deactivate (Actions.cpp:2793–2818) — verified, unit-tested (r1524-action-door-cluster.test.js).
 	[
 		"deactivate",
 		(sender, action, runtime) => {
@@ -3410,7 +3410,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ForceHide (Actions.cpp:3181–3193) — verified (2026-11-20 sweep):
+	// ForceHide (Actions.cpp:3184–3196) — verified (2026-11-20 sweep):
 	[
 		"forcehide",
 		(sender, action, runtime) => {
@@ -3421,7 +3421,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlayDead (Actions.cpp:3304–3324) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
+	// PlayDead (Actions.cpp:3307–3327) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"playdead",
 		(sender, action) => {
@@ -3444,7 +3444,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// SetGabber (Actions.cpp:4035–4047) — verified (2026-11-20 sweep):
+	// SetGabber (Actions.cpp:4049–4061) — verified (2026-11-20 sweep):
 	[
 		"setgabber",
 		(sender, action, runtime) => {
@@ -3452,11 +3452,11 @@ export const actionLinksBatch = [
 			if (tar?.Type !== ST_ACTOR) return;
 			const gc = runtime.gameControl;
 			if (gc?.inDialog?.()) gc.dialogHandler?.setSpeaker?.(tar);
-			else Log(LogLevel.WARNING, "GameScript", "Can't set gabber!"); // Actions.cpp:4045
+			else Log(LogLevel.WARNING, "GameScript", "Can't set gabber!"); // Actions.cpp:4059
 		},
 		0,
 	],
-	// ReputationSet (Actions.cpp:4049–4052) — verified (2026-11-20 sweep):
+	// ReputationSet (Actions.cpp:4063–4066) — verified (2026-11-20 sweep):
 	[
 		"reputationset",
 		(sender, action, runtime) => {
@@ -3464,7 +3464,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ReputationInc (Actions.cpp:4054–4058) — verified (2026-11-20 sweep):
+	// ReputationInc (Actions.cpp:4068–4072) — verified (2026-11-20 sweep):
 	[
 		"reputationinc",
 		(sender, action, runtime) => {
@@ -3473,7 +3473,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlayDeadInterruptible (Actions.cpp:3326–3345) — verified (2026-11-20 sweep):
+	// PlayDeadInterruptible (Actions.cpp:3329–3348) — verified (2026-11-20 sweep):
 	[
 		"playdeadinterruptible",
 		(sender, action) => {
@@ -3506,7 +3506,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetRestEncounterChance (Actions.cpp:4869–4874) — verified (2026-11-20 sweep):
+	// SetRestEncounterChance (Actions.cpp:4897–4902) — verified (2026-11-20 sweep):
 	[
 		"setrestencounterchance",
 		(sender, action) => {
@@ -3517,7 +3517,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Turn (Actions.cpp:6060–6075) — turn undead; verified (2026-11-20 sweep):
+	// Turn (Actions.cpp:6088–6103) — turn undead; verified (2026-11-20 sweep):
 	[
 		"turn",
 		(sender) => {
@@ -3530,7 +3530,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Weather (Actions.cpp:5915–5932) — verified (2026-11-20 sweep):
+	// Weather (Actions.cpp:5943–5960) — verified (2026-11-20 sweep):
 	[
 		"weather",
 		(sender, action, runtime) => {
@@ -3555,7 +3555,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TurnAMT (Actions.cpp:6077–6088) — verified (2026-11-20 sweep):
+	// TurnAMT (Actions.cpp:6105–6116) — verified (2026-11-20 sweep):
 	[
 		"turnamt",
 		(sender, action) => {
@@ -3570,7 +3570,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// RemovePaladinHood (Actions.cpp:4076–4089) — verified (2026-11-20 sweep):
+	// RemovePaladinHood (Actions.cpp:4090–4103) — verified (2026-11-20 sweep):
 	[
 		"removepaladinhood",
 		(sender, action, runtime) => {
@@ -3592,11 +3592,11 @@ export const actionLinksBatch = [
 					HCStrings.PaladinFall,
 					GUIColors.XPCHANGE,
 					act,
-				); // :4088
+				); // :4102
 		},
 		0,
 	],
-	// RegainPaladinHood (Actions.cpp:4106–4120) — verified (2026-11-20 sweep):
+	// RegainPaladinHood (Actions.cpp:4120–4134) — verified (2026-11-20 sweep):
 	[
 		"regainpaladinhood",
 		(sender, action, runtime) => {
@@ -3612,7 +3612,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveRangerHood (Actions.cpp:4091–4104) — verified (2026-11-20 sweep):
+	// RemoveRangerHood (Actions.cpp:4105–4118) — verified (2026-11-20 sweep):
 	[
 		"removerangerhood",
 		(sender, action, runtime) => {
@@ -3639,11 +3639,11 @@ export const actionLinksBatch = [
 					HCStrings.RangerFall,
 					GUIColors.XPCHANGE,
 					act,
-				); // :4103
+				); // :4117
 		},
 		0,
 	],
-	// RegainRangerHood (Actions.cpp:4122–4136) — verified (2026-11-20 sweep):
+	// RegainRangerHood (Actions.cpp:4136–4150) — verified (2026-11-20 sweep):
 	[
 		"regainrangerhood",
 		(sender, action, runtime) => {
@@ -3659,7 +3659,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// LeaveParty (Actions.cpp:3142–3149) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
+	// LeaveParty (Actions.cpp:3145–3152) — verified, unit-tested (r1529-action-xp-social-cluster.test.js).
 	[
 		"leaveparty",
 		(sender, action, runtime) => {
@@ -3668,7 +3668,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Swing (Actions.cpp:3348–3356) — verified (2026-11-20 sweep):
+	// Swing (Actions.cpp:3351–3359) — verified (2026-11-20 sweep):
 	[
 		"swing",
 		(sender, action, runtime) => {
@@ -3679,7 +3679,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// SwingOnce (Actions.cpp:3359–3367) — verified, unit-tested (r1527-action-combat-cluster.test.js).
+	// SwingOnce (Actions.cpp:3362–3370) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"swingonce",
 		(sender, action, runtime) => {
@@ -3690,7 +3690,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// Recoil (Actions.cpp:3369–3377) — verified (2026-11-20 sweep):
+	// Recoil (Actions.cpp:3372–3380) — verified (2026-11-20 sweep):
 	[
 		"recoil",
 		(sender) => {
@@ -3701,7 +3701,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// Follow (Actions.cpp:7130–7139) — verified (2026-11-20 sweep):
+	// Follow (Actions.cpp:7158–7167) — verified (2026-11-20 sweep):
 	[
 		"follow",
 		(sender, action, runtime) => {
@@ -3711,7 +3711,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// FollowCreature (Actions.cpp:7141–7161) — verified (2026-11-20 sweep):
+	// FollowCreature (Actions.cpp:7169–7189) — verified (2026-11-20 sweep):
 	[
 		"followcreature",
 		(sender, action, runtime) => {
@@ -3735,7 +3735,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// AnkhegEmerge (Actions.cpp:3379–3389) — verified (2026-11-20 sweep):
+	// AnkhegEmerge (Actions.cpp:3382–3392) — verified (2026-11-20 sweep):
 	[
 		"ankhegemerge",
 		(sender) => {
@@ -3748,7 +3748,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// AnkhegHide (Actions.cpp:3391–3401) — verified (2026-11-20 sweep):
+	// AnkhegHide (Actions.cpp:3394–3404) — verified (2026-11-20 sweep):
 	[
 		"ankheghide",
 		(sender) => {
@@ -3761,7 +3761,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// ProtectPoint (Actions.cpp:7185–7198) — verified (2026-11-20 sweep):
+	// ProtectPoint (Actions.cpp:7213–7226) — verified (2026-11-20 sweep):
 	[
 		"protectpoint",
 		(sender, action) => {
@@ -3781,7 +3781,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// ProtectObject (Actions.cpp:7200–7226) — verified (2026-11-20 sweep):
+	// ProtectObject (Actions.cpp:7228–7254) — verified (2026-11-20 sweep):
 	[
 		"protectobject",
 		(sender, action, runtime) => {
@@ -3810,7 +3810,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// FollowObjectFormation (Actions.cpp:7229–7257) — verified (2026-11-20 sweep):
+	// FollowObjectFormation (Actions.cpp:7257–7285) — verified (2026-11-20 sweep):
 	[
 		"followobjectformation",
 		(sender, action, runtime) => {
@@ -3838,7 +3838,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// Formation (Actions.cpp:7260–7284) — walk to a formation offset of target; verified (2026-11-20 sweep):
+	// Formation (Actions.cpp:7288–7312) — walk to a formation offset of target; verified (2026-11-20 sweep):
 	[
 		"formation",
 		(sender, action, runtime) => {
@@ -3869,7 +3869,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// HideCreature (Actions.cpp:3155–3178) — hides visuals only, scripts keep running; verified (2026-11-20 sweep):
+	// HideCreature (Actions.cpp:3158–3181) — hides visuals only, scripts keep running; verified (2026-11-20 sweep):
 	[
 		"hidecreature",
 		(sender, action, runtime) => {
@@ -3895,7 +3895,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetDialogueRange (Actions.cpp:5705–5712) — iwd2; verified (2026-11-20 sweep):
+	// SetDialogueRange (Actions.cpp:5733–5740) — iwd2; verified (2026-11-20 sweep):
 	[
 		"setdialoguerange",
 		(sender, action) => {
@@ -3904,8 +3904,8 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetArmourLevel (Actions.cpp:5720–5729) — upstream uses Sender (quirk kept); verified (2026-11-20 sweep):
-	// registered as "vequip" (GameScript.cpp:1109); r1708 dropped the invented "setarmourlevel".
+	// SetArmourLevel (Actions.cpp:5748–5757) — upstream uses Sender (quirk kept); verified (2026-11-20 sweep):
+	// registered as "vequip" (GameScript.cpp:1113); r1708 dropped the invented "setarmourlevel".
 	[
 		"vequip",
 		(sender, action, runtime) => {
@@ -4112,7 +4112,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// FillSlot (Actions.cpp:4437–4462) — verified (2026-11-20 sweep):
+	// FillSlot (Actions.cpp:4451–4488) — verified (2026-11-20 sweep):
 	[
 		"fillslot",
 		(sender, action) => {
@@ -4129,7 +4129,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DropInventory (Actions.cpp:4543–4551) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
+	// DropInventory (Actions.cpp:4571–4579) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"dropinventory",
 		(sender) => {
@@ -4138,7 +4138,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EquipItem (Actions.cpp:4466–4510) — iwd2 EquipUnEquip flag; verified (2026-11-20 sweep):
+	// EquipItem (Actions.cpp:4492–4538) — iwd2 EquipUnEquip flag; verified (2026-11-20 sweep):
 	[
 		"equipitem",
 		(sender, action, runtime) => {
@@ -4167,7 +4167,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DropItem (Actions.cpp:4512–4541) — verified (2026-11-20 sweep):
+	// DropItem (Actions.cpp:4540–4569) — verified (2026-11-20 sweep):
 	[
 		"dropitem",
 		(sender, action, runtime) => {
@@ -4177,7 +4177,7 @@ export const actionLinksBatch = [
 				return;
 			}
 			const point = action.pointParameter.x === -1 ? sender.Pos : action.pointParameter;
-			// Distance(point, Sender) (:4525): centre to point, not the personal distance
+			// Distance(point, Sender) (:4553): centre to point, not the personal distance
 			if (distance(point, sender) > 10) {
 				moveNearerToPoint(sender, point, 10, 0 /* MNT.None */, runtime);
 				return;
@@ -4192,7 +4192,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// DropInventoryEX (Actions.cpp:4555–4574) — keeps resref0 items; verified (2026-11-20 sweep):
+	// DropInventoryEX (Actions.cpp:4583–4602) — keeps resref0 items; verified (2026-11-20 sweep):
 	[
 		"dropinventoryex",
 		(sender, action, runtime) => {
@@ -4218,7 +4218,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Damage (Actions.cpp:4976–5019) — bones.ids dice + delta.ids mode; verified (2026-11-20 sweep):
+	// Damage (Actions.cpp:5004–5047) — bones.ids dice + delta.ids mode; verified (2026-11-20 sweep):
 	[
 		"damage",
 		(sender, action, runtime) => {
@@ -4263,7 +4263,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GlobalShLGlobal (Actions.cpp:3595–3605) — verified (2026-11-20 sweep):
+	// GlobalShLGlobal (Actions.cpp:3598–3608) — verified (2026-11-20 sweep):
 	[
 		"globalshlglobal",
 		(sender, action, runtime) => {
@@ -4274,7 +4274,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalShR (Actions.cpp:3564–3575) — verified (2026-11-20 sweep):
+	// GlobalShR (Actions.cpp:3567–3578) — verified (2026-11-20 sweep):
 	[
 		"globalshr",
 		(sender, action, runtime) => {
@@ -4285,7 +4285,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// GlobalShRGlobal (Actions.cpp:3606–3616) — verified (2026-11-20 sweep):
+	// GlobalShRGlobal (Actions.cpp:3609–3619) — verified (2026-11-20 sweep):
 	[
 		"globalshrglobal",
 		(sender, action, runtime) => {
@@ -4296,7 +4296,7 @@ export const actionLinksBatch = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// Leader (Actions.cpp:7118–7127) — verified (2026-11-20 sweep):
+	// Leader (Actions.cpp:7146–7155) — verified (2026-11-20 sweep):
 	[
 		"leader",
 		(sender, action, runtime) => {
@@ -4306,7 +4306,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// Panic (Actions.cpp:5070–5078) — verified (2026-11-20 sweep):
+	// Panic (Actions.cpp:5098–5106) — verified (2026-11-20 sweep):
 	[
 		"panic",
 		(sender) => {
@@ -4315,7 +4315,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// MatchHP (Actions.cpp:6994–7016) — verified (2026-11-20 sweep):
+	// MatchHP (Actions.cpp:7022–7044) — verified (2026-11-20 sweep):
 	[
 		"matchhp",
 		(sender, action, runtime) => {
@@ -4343,7 +4343,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetDoorLocked (Actions.cpp:2387–2401) — pst "FALSE" data bug; verified (2026-11-20 sweep):
+	// SetDoorLocked (Actions.cpp:2390–2404) — pst "FALSE" data bug; verified (2026-11-20 sweep):
 	[
 		"setdoorlocked",
 		(sender, action, runtime) => {
@@ -4355,7 +4355,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetCriticalPathObject (Actions.cpp:3716–3729) — verified (2026-11-20 sweep):
+	// SetCriticalPathObject (Actions.cpp:3719–3732) — verified (2026-11-20 sweep):
 	[
 		"setcriticalpathobject",
 		(sender, action, runtime) => {
@@ -4371,7 +4371,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetTrackString (Actions.cpp:7684–7689) — verified (2026-11-20 sweep):
+	// SetTrackString (Actions.cpp:7712–7717) — verified (2026-11-20 sweep):
 	[
 		"settrackstring",
 		(sender, action) => {
@@ -4380,7 +4380,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StateOverrideFlag (Actions.cpp:7691–7694) — verified (2026-11-20 sweep):
+	// StateOverrideFlag (Actions.cpp:7719–7722) — verified (2026-11-20 sweep):
 	[
 		"stateoverrideflag",
 		(sender, action, runtime) => {
@@ -4389,7 +4389,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StateOverrideTime (Actions.cpp:7696–7699) — verified (2026-11-20 sweep):
+	// StateOverrideTime (Actions.cpp:7724–7727) — verified (2026-11-20 sweep):
 	[
 		"stateoverridetime",
 		(sender, action, runtime) => {
@@ -4398,7 +4398,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetRestEncounterProbabilityDay (Actions.cpp:4856–4860) — verified (2026-11-20 sweep):
+	// SetRestEncounterProbabilityDay (Actions.cpp:4884–4888) — verified (2026-11-20 sweep):
 	[
 		"setrestencounterprobabilityday",
 		(sender, action) => {
@@ -4407,7 +4407,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetRestEncounterProbabilityNight (Actions.cpp:4862–4866) — verified (2026-11-20 sweep):
+	// SetRestEncounterProbabilityNight (Actions.cpp:4890–4894) — verified (2026-11-20 sweep):
 	[
 		"setrestencounterprobabilitynight",
 		(sender, action) => {
@@ -4416,11 +4416,11 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetEncounterProbability (Actions.cpp:6437–6449) — worldmap link chance; verified (2026-11-20 sweep):
+	// SetEncounterProbability (Actions.cpp:6465–6477) — worldmap link chance; verified (2026-11-20 sweep):
 	[
 		"setencounterprobability",
 		(sender, action, runtime) => {
-			// core->GetWorldMap(resref0) (:6439): the map holding that area, not the current one
+			// core->GetWorldMap(resref0) (:6467): the map holding that area, not the current one
 			const wmap = runtime.matching.game?.services?.getWorldMap?.(action.resref0Parameter) ?? null;
 			if (!wmap) return;
 			const link = wmap.getLink(action.resref0Parameter, action.resref1Parameter);
@@ -4522,7 +4522,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeArea / EscapeAreaMove (Actions.cpp:6235–6258) — verified (2026-11-20 sweep):
+	// EscapeArea / EscapeAreaMove (Actions.cpp:6263–6286) — verified (2026-11-20 sweep):
 	[
 		"escapearea",
 		(sender, action, runtime) => {
@@ -4598,7 +4598,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeAreaNoSee (Actions.cpp:6260–6281) — verified (2026-11-20 sweep):
+	// EscapeAreaNoSee (Actions.cpp:6288–6309) — verified (2026-11-20 sweep):
 	[
 		"escapeareanosee",
 		(sender, action, runtime) => {
@@ -4636,7 +4636,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeAreaDestroy (Actions.cpp:6284–6299) — verified (2026-11-20 sweep, flags checked against upstream):
+	// EscapeAreaDestroy (Actions.cpp:6312–6327) — verified (2026-11-20 sweep, flags checked against upstream):
 	[
 		"escapeareadestroy",
 		(sender, action, runtime) => {
@@ -4661,7 +4661,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeAreaObject (Actions.cpp:6302–6326) — verified, unit-tested (r1535-action-escapeareaobject.test.js).
+	// EscapeAreaObject (Actions.cpp:6330–6354) — verified, unit-tested (r1535-action-escapeareaobject.test.js).
 	[
 		"escapeareaobject",
 		(sender, action, runtime) => {
@@ -4696,7 +4696,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// EscapeAreaObjectNoSee (Actions.cpp:6332–6357) — verified (2026-11-20 sweep):
+	// EscapeAreaObjectNoSee (Actions.cpp:6360–6385) — verified (2026-11-20 sweep):
 	[
 		"escapeareaobjectnosee",
 		(sender, action, runtime) => {
@@ -4732,7 +4732,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// TakePartyItem (Actions.cpp:4151–4161) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
+	// TakePartyItem (Actions.cpp:4165–4175) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"takepartyitem",
 		(sender, action, runtime) => {
@@ -4755,7 +4755,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakePartyItemNum (Actions.cpp:4163–4176) — verified (2026-11-20 sweep):
+	// TakePartyItemNum (Actions.cpp:4177–4190) — verified (2026-11-20 sweep):
 	[
 		"takepartyitemnum",
 		(sender, action, runtime) => {
@@ -4782,7 +4782,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakePartyItemRange (Actions.cpp:4178–4188) — verified (2026-11-20 sweep):
+	// TakePartyItemRange (Actions.cpp:4192–4202) — verified (2026-11-20 sweep):
 	[
 		"takepartyitemrange",
 		(sender, action, runtime) => {
@@ -4791,7 +4791,7 @@ export const actionLinksBatch = [
 			let i = game.getPartySize(false);
 			while (i--) {
 				const ac = game.getPC(i, false);
-				// Distance(Sender, ac) (:4183): centre to centre, not the personal distance
+				// Distance(Sender, ac) (:4197): centre to centre, not the personal distance
 				if (distance(sender, ac) < (runtime.maxOperatingDistance ?? 40)) {
 					while (
 						moveItemCore(
@@ -4809,7 +4809,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakePartyItemAll (Actions.cpp:4190–4198) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
+	// TakePartyItemAll (Actions.cpp:4204–4212) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"takepartyitemall",
 		(sender, action, runtime) => {
@@ -4832,7 +4832,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GiveItem (Actions.cpp:4200–4205) — verified (2026-11-20 sweep):
+	// GiveItem (Actions.cpp:4214–4219) — verified (2026-11-20 sweep):
 	[
 		"giveitem",
 		(sender, action, runtime) => {
@@ -4841,7 +4841,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GetItem (Actions.cpp:4141–4148) — verified (2026-11-20 sweep):
+	// GetItem (Actions.cpp:4155–4162) — verified (2026-11-20 sweep):
 	[
 		"getitem",
 		(sender, action, runtime) => {
@@ -4857,7 +4857,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GivePartyAllEquipment (Actions.cpp:4577–4592) — verified (2026-11-20 sweep):
+	// GivePartyAllEquipment (Actions.cpp:4605–4620) — verified (2026-11-20 sweep):
 	[
 		"givepartyallequipment",
 		(sender, action, runtime) => {
@@ -4873,7 +4873,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakeItemReplace (Actions.cpp:4334–4355) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
+	// TakeItemReplace (Actions.cpp:4348–4369) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"takeitemreplace",
 		(sender, action, runtime) => {
@@ -4895,7 +4895,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// Plunder (Actions.cpp:4595–4627) — loot a dead actor; verified (2026-11-20 sweep):
+	// Plunder (Actions.cpp:4623–4655) — loot a dead actor; verified (2026-11-20 sweep):
 	[
 		"plunder",
 		(sender, action, runtime) => {
@@ -4928,7 +4928,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// SetTextColor (Actions.cpp:3757–3763) — float text colors; verified (2026-11-20 sweep):
+	// SetTextColor (Actions.cpp:3760–3766) — float text colors; verified (2026-11-20 sweep):
 	[
 		"settextcolor",
 		(sender, action, runtime) => {
@@ -4940,7 +4940,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveInventory → transferinventory (Actions.cpp:4629–4645) — verified (2026-11-20 sweep):
+	// MoveInventory → transferinventory (Actions.cpp:4657–4673) — verified (2026-11-20 sweep):
 	[
 		"transferinventory",
 		(sender, action, runtime) => {
@@ -4952,7 +4952,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMazeEasier (Actions.cpp:5878–5884) — pst; verified (2026-11-20 sweep):
+	// SetMazeEasier (Actions.cpp:5906–5912) — pst; verified (2026-11-20 sweep):
 	[
 		"setmazeeasier",
 		(sender, action, runtime) => {
@@ -4961,7 +4961,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMazeHarder (Actions.cpp:5886–5892) — pst; verified (2026-11-20 sweep):
+	// SetMazeHarder (Actions.cpp:5914–5920) — pst; verified (2026-11-20 sweep):
 	[
 		"setmazeharder",
 		(sender, action, runtime) => {
@@ -4970,7 +4970,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TransformItem (Actions.cpp:7286–7293) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
+	// TransformItem (Actions.cpp:7314–7321) — verified, unit-tested (r1528-action-item-transfer-cluster.test.js).
 	[
 		"transformitem",
 		(sender, action, runtime) => {
@@ -4980,7 +4980,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TransformPartyItem (Actions.cpp:7295–7303) — verified (2026-11-20 sweep):
+	// TransformPartyItem (Actions.cpp:7323–7331) — verified (2026-11-20 sweep):
 	[
 		"transformpartyitem",
 		(sender, action, runtime) => {
@@ -4991,7 +4991,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TransformItemAll (Actions.cpp:7305–7312) — verified (2026-11-20 sweep):
+	// TransformItemAll (Actions.cpp:7333–7340) — verified (2026-11-20 sweep):
 	[
 		"transformitemall",
 		(sender, action, runtime) => {
@@ -5001,7 +5001,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TransformPartyItemAll (Actions.cpp:7314–7322) — verified (2026-11-20 sweep):
+	// TransformPartyItemAll (Actions.cpp:7342–7350) — verified (2026-11-20 sweep):
 	[
 		"transformpartyitemall",
 		(sender, action, runtime) => {
@@ -5012,7 +5012,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GeneratePartyMember (Actions.cpp:7325–7342) — pst spawning; verified (2026-11-20 sweep):
+	// GeneratePartyMember (Actions.cpp:7353–7370) — pst spawning; verified (2026-11-20 sweep):
 	[
 		"generatepartymember",
 		(sender, action, runtime) => {
@@ -5031,7 +5031,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetNoOneOnTrigger (Actions.cpp:6553–6577) — verified (2026-11-20 sweep):
+	// SetNoOneOnTrigger (Actions.cpp:6581–6605) — verified (2026-11-20 sweep):
 	[
 		"setnooneontrigger",
 		(sender, action, runtime) => {
@@ -5047,8 +5047,8 @@ export const actionLinksBatch = [
 					"Actions",
 					'Script error: No trigger named "{}"',
 					action.objects[1] ? action.objects[1].objectName : "null",
-				); // Actions.cpp:6564
-				dumpAction(action); // parameters->dump() (Actions.cpp:6565)
+				); // Actions.cpp:6592
+				dumpAction(action); // parameters->dump() (Actions.cpp:6593)
 				return;
 			}
 			ip.clearTriggers();
@@ -5064,7 +5064,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UseDoor (Actions.cpp:6578–6590) — resetTargetMode + OpenDoor; verified (2026-11-20 sweep):
+	// UseDoor (Actions.cpp:6606–6618) — resetTargetMode + OpenDoor; verified (2026-11-20 sweep):
 	[
 		"usedoor",
 		(sender, action, runtime) => {
@@ -5079,7 +5079,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// MakeGlobalOverride (Actions.cpp:2827–2846) — replace same-scriptname global; verified (2026-11-20 sweep):
+	// MakeGlobalOverride (Actions.cpp:2830–2849) — replace same-scriptname global; verified (2026-11-20 sweep):
 	[
 		"makeglobaloverride",
 		(sender, action, runtime) => {
@@ -5097,7 +5097,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UnMakeGlobal (Actions.cpp:2849–2861) — gemrb extension; verified (2026-11-20 sweep):
+	// UnMakeGlobal (Actions.cpp:2852–2864) — gemrb extension; verified (2026-11-20 sweep):
 	[
 		"unmakeglobal",
 		(sender, action, runtime) => {
@@ -5112,11 +5112,11 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// JoinParty (Actions.cpp:3097–3141) — verified (2026-11-20 sweep):
+	// JoinParty (Actions.cpp:3100–3144) — verified (2026-11-20 sweep):
 	["joinparty", (sender, action, runtime) => joinPartyCore(sender, action, runtime), 0],
-	// JoinPartyOverride → JoinParty synonym (actionID>19 sets JP_OVERRIDE, Actions.cpp:3136) — verified (2026-11-20 sweep):
+	// JoinPartyOverride → JoinParty synonym (actionID>19 sets JP_OVERRIDE, Actions.cpp:3139) — verified (2026-11-20 sweep):
 	["joinpartyoverride", (sender, action, runtime) => joinPartyCore(sender, action, runtime), 0],
-	// LockScroll (Actions.cpp:2026–2033) — verified (2026-11-20 sweep):
+	// LockScroll (Actions.cpp:2029–2036) — verified (2026-11-20 sweep):
 	[
 		"lockscroll",
 		(sender, action, runtime) => {
@@ -5128,7 +5128,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GivePartyGoldGlobal (Actions.cpp:2864–2877) — verified (2026-11-20 sweep):
+	// GivePartyGoldGlobal (Actions.cpp:2867–2880) — verified (2026-11-20 sweep):
 	[
 		"givepartygoldglobal",
 		(sender, action, runtime) => {
@@ -5142,13 +5142,13 @@ export const actionLinksBatch = [
 				if (mygold >>> 0 < gold) gold = mygold;
 				act.setBase(IE.IE_GOLD, act.getBase(IE.IE_GOLD) - gold); // will get saved, not adjusted
 			}
-			// AddGold takes a SIGNED int (Game.cpp:1414) — the ieDword wraps to signed
-			// here (W6-A1, same law as givepartygold at :898–910)
+			// AddGold takes a SIGNED int (Game.cpp:1418) — the ieDword wraps to signed
+			// here (W6-A1, same law as givepartygold at :902–914)
 			runtime.matching.game?.addGold(gold | 0);
 		},
 		0,
 	],
-	// Kill (Actions.cpp:4023–4033) — verified, unit-tested (r1527-action-combat-cluster.test.js).
+	// Kill (Actions.cpp:4037–4047) — verified, unit-tested (r1527-action-combat-cluster.test.js).
 	[
 		"kill",
 		(sender, action, runtime) => {
@@ -5166,7 +5166,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncrementChapter (Actions.cpp:3710–3714) — verified (2026-11-20 sweep):
+	// IncrementChapter (Actions.cpp:3713–3717) — verified (2026-11-20 sweep):
 	[
 		"incrementchapter",
 		(sender, action, runtime) => {
@@ -5198,7 +5198,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// SetItemFlags (Actions.cpp:4301–4332) — verified (2026-11-20 sweep):
+	// SetItemFlags (Actions.cpp:4315–4346) — verified (2026-11-20 sweep):
 	[
 		"setitemflags",
 		(sender, action, runtime) => {
@@ -5219,7 +5219,7 @@ export const actionLinksBatch = [
 					"Item {} not found in inventory of {}",
 					action.string0Parameter,
 					tar.getScriptName(),
-				); // Actions.cpp:4325
+				); // Actions.cpp:4339
 				return;
 			}
 			const op = action.int1Parameter ? BitOp.OR : BitOp.NAND;
@@ -5227,7 +5227,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UnlockScroll (Actions.cpp:2035–2042) — verified (2026-11-20 sweep):
+	// UnlockScroll (Actions.cpp:2038–2045) — verified (2026-11-20 sweep):
 	[
 		"unlockscroll",
 		(sender, action, runtime) => {
@@ -5254,7 +5254,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// StartRainNow (Actions.cpp:5910–5913) — verified (2026-11-20 sweep):
+	// StartRainNow (Actions.cpp:5938–5941) — verified (2026-11-20 sweep):
 	[
 		"startrainnow",
 		(sender, action, runtime) => {
@@ -5302,7 +5302,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// GiveObjectGoldGlobal (Actions.cpp:2933–2942) — verified (2026-11-20 sweep):
+	// GiveObjectGoldGlobal (Actions.cpp:2936–2945) — verified (2026-11-20 sweep):
 	[
 		"giveobjectgoldglobal",
 		(sender, action, runtime) => {
@@ -5321,11 +5321,11 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// HideAreaOnMap (Actions.cpp:5103–5111) — verified (2026-11-20 sweep):
+	// HideAreaOnMap (Actions.cpp:5131–5139) — verified (2026-11-20 sweep):
 	[
 		"hideareaonmap",
 		(sender, action, runtime) => {
-			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5107
+			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5135
 			// WMP_ENTRY.ADJACENT so revealed bg2 areas stay unreachable from city gates
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
@@ -5333,19 +5333,19 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RevealAreaOnMap (Actions.cpp:5092–5101) — verified (2026-11-20 sweep):
+	// RevealAreaOnMap (Actions.cpp:5120–5129) — verified (2026-11-20 sweep):
 	[
 		"revealareaonmap",
 		(sender, action, runtime) => {
-			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5096
+			if (!runtime.worldmap) error("GameScript", "Can't find worldmap!"); // Actions.cpp:5124
 			runtime.worldmap
 				?.getArea(action.resref0Parameter)
 				?.setAreaStatus(WMP_ENTRY.VISIBLE | WMP_ENTRY.ADJACENT, BitOp.OR);
-			runtime.displaymsg?.displayConstantString(HCStrings.WorldmapChange, GUIColors.XPCHANGE); // :5100
+			runtime.displaymsg?.displayConstantString(HCStrings.WorldmapChange, GUIColors.XPCHANGE); // :5128
 		},
 		0,
 	],
-	// SetBestWeapon (Actions.cpp:6746–6762) — verified (2026-11-20 sweep):
+	// SetBestWeapon (Actions.cpp:6774–6790) — verified (2026-11-20 sweep):
 	[
 		"setbestweapon",
 		(sender, action, runtime) => {
@@ -5367,7 +5367,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// XEquipItem (Actions.cpp:4391–4434) — equip to a specific slot; verified (2026-11-20 sweep):
+	// XEquipItem (Actions.cpp:4405–4448) — equip to a specific slot; verified (2026-11-20 sweep):
 	[
 		"xequipitem",
 		(sender, action, runtime) => {
@@ -5389,7 +5389,7 @@ export const actionLinksBatch = [
 					const si = actor.inventory.removeItem(slot);
 					const si2 = actor.inventory.removeItem(slot2);
 					if (actor.inventory.addSlotItem(si, slot2) !== ASI.SUCCESS) {
-						// should never happen, since we just made room (Actions.cpp:4413)
+						// should never happen, since we just made room (Actions.cpp:4427)
 						error("Actions", "XEquip: suddenly no slots left!");
 					}
 					if (si2) actor.inventory.addSlotItem(si2, slot);
@@ -5406,7 +5406,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ForceSpell family (Actions.cpp:2719–2764) — verified, unit-tested (r1531-action-spell-cluster.test.js).
+	// ForceSpell family (Actions.cpp:2722–2767) — verified, unit-tested (r1531-action-spell-cluster.test.js).
 	[
 		"forcespell",
 		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL, r),
@@ -5488,7 +5488,7 @@ export const actionLinksBatch = [
 		(s, a, r) => spellCore(s, a, SC.NOINTERRUPT | SC.SETLEVEL | SC.INSTANT, r),
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
-	// Polymorph (Actions.cpp:6143–6150) — verified, unit-tested (r1532-action-spellbook-cluster.test.js).
+	// Polymorph (Actions.cpp:6171–6178) — verified, unit-tested (r1532-action-spellbook-cluster.test.js).
 	[
 		"polymorph",
 		(sender, action) => {
@@ -5497,7 +5497,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PolymorphCopy (Actions.cpp:6152–6165) — verified (2026-11-20 sweep):
+	// PolymorphCopy (Actions.cpp:6180–6193) — verified (2026-11-20 sweep):
 	[
 		"polymorphcopy",
 		(sender, action, runtime) => {
@@ -5515,7 +5515,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PolymorphCopyBase (Actions.cpp:6167–6180) — copies only animation ID; verified (2026-11-20 sweep):
+	// PolymorphCopyBase (Actions.cpp:6195–6208) — copies only animation ID; verified (2026-11-20 sweep):
 	[
 		"polymorphcopybase",
 		(sender, action, runtime) => {
@@ -5533,7 +5533,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeAnimation (Actions.cpp:6123–6130) — verified (Actor guard, effect=true):
+	// ChangeAnimation (Actions.cpp:6151–6158) — verified (Actor guard, effect=true):
 	[
 		"changeanimation",
 		(sender, action, runtime) => {
@@ -5542,7 +5542,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeAnimationNoEffect (Actions.cpp:6132–6139) — verified (Actor guard, effect=false):
+	// ChangeAnimationNoEffect (Actions.cpp:6160–6167) — verified (Actor guard, effect=false):
 	[
 		"changeanimationnoeffect",
 		(sender, action, runtime) => {
@@ -5551,12 +5551,12 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakeCreatureItems (Actions.cpp:4357–4387) — takeitm.ids slot types; verified (2026-11-20 sweep):
+	// TakeCreatureItems (Actions.cpp:4371–4401) — takeitm.ids slot types; verified (2026-11-20 sweep):
 	[
 		"takecreatureitems",
 		(sender, action, runtime) => {
 			const victim = asActor(runtime.matching.getScriptableFromObject(sender, action));
-			// Port deviation (rule 25; TAKEITEMS-1): upstream lets only an actor take (Actions.cpp:4361). In Siege of
+			// Port deviation (rule 25; TAKEITEMS-1): upstream lets only an actor take (Actions.cpp:4375). In Siege of
 			// Dragonspear chests take: Imoen's things when she leaves, and the party's own while it sleeps.
 			const taker = sender?.Type === ST_CONTAINER ? sender : asActor(sender);
 			if (!victim || !taker) {
@@ -5585,7 +5585,7 @@ export const actionLinksBatch = [
 				if (!(sType & takeItm[action.int0Parameter])) continue;
 				const slot = victim.inventory.getSlotItem(id);
 				if (!slot) continue;
-				// RemoveItem's own refusal (Inventory.cpp:557–584), which a slot does not ask for
+				// RemoveItem's own refusal (Inventory.cpp:562–589), which a slot does not ask for
 				if (slot.Flags & IE_INV_ITEM.UNDROPPABLE && !svc.hasFeature?.(GFFlags.NO_DROP_CAN_MOVE))
 					continue;
 				// Port deviation (rule 25; TAKEITEMS-1): :4385 names the item, and RemoveItem takes the last of that name.
@@ -5595,7 +5595,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveCursorPoint (Actions.cpp:6697–6702) — does nothing per IESDP; verified (2026-11-20 sweep):
+	// MoveCursorPoint (Actions.cpp:6725–6730) — does nothing per IESDP; verified (2026-11-20 sweep):
 	["movecursorpoint", () => {}, 0],
 	// SetCutSceneBreakable (Actions.cpp:866–870): upstream only logs that it is unimplemented.
 	// Port addition (CUTSKIP-1): 32 BG2:EE cutscenes allow Escape through it; see CutSceneBroken.
@@ -5608,21 +5608,21 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PauseGame (Actions.cpp:6540–6551) — verified (2026-11-20 sweep):
+	// PauseGame (Actions.cpp:6568–6579) — verified (2026-11-20 sweep):
 	[
 		"pausegame",
 		(sender, action, runtime) => {
 			const gc = runtime.gameControl;
 			if (gc) {
 				gc.setDialogueFlags(DF.FREEZE_SCRIPTS, BitOp.OR);
-				runtime.displaymsg?.displayConstantString(HCStrings.ScriptPaused, GUIColors.RED); // :6545
+				runtime.displaymsg?.displayConstantString(HCStrings.ScriptPaused, GUIColors.RED); // :6573
 			}
 			sender.setWait(1); // force a wait so actions don't continue
 			sender.releaseCurrentAction();
 		},
 		AF_BLOCKING,
 	],
-	// OverrideAreaDifficulty (Actions.cpp:7864–7869) — verified (2026-11-20 sweep):
+	// OverrideAreaDifficulty (Actions.cpp:7892–7897) — verified (2026-11-20 sweep):
 	[
 		"overrideareadifficulty",
 		(sender, action, runtime) => {
@@ -5632,7 +5632,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ZoomLock (Actions.cpp:7894–7900) — verified (2026-11-20 sweep):
+	// ZoomLock (Actions.cpp:7922–7928) — verified (2026-11-20 sweep):
 	[
 		"zoomlock",
 		(sender, action, runtime) => {
@@ -5641,7 +5641,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StoreZoomLevel (Actions.cpp:7929–7934) — verified (2026-11-20 sweep):
+	// StoreZoomLevel (Actions.cpp:7957–7962) — verified (2026-11-20 sweep):
 	[
 		"storezoomlevel",
 		(sender, action, runtime) => {
@@ -5649,7 +5649,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RestoreZoomLevel (Actions.cpp:7938–7945) — verified (2026-11-20 sweep):
+	// RestoreZoomLevel (Actions.cpp:7966–7973) — verified (2026-11-20 sweep):
 	[
 		"restorezoomlevel",
 		(sender, action, runtime) => {
@@ -5659,7 +5659,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EnableFogDither (Actions.cpp:7345–7348) — DEBUG_SHOW_FOG_ALL=0x1800; verified (2026-11-20 sweep):
+	// EnableFogDither (Actions.cpp:7373–7376) — DEBUG_SHOW_FOG_ALL=0x1800; verified (2026-11-20 sweep):
 	[
 		"enablefogdither",
 		(sender, action, runtime) => {
@@ -5675,7 +5675,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DisableFogDither (Actions.cpp:7350–7353) — verified (2026-11-20 sweep):
+	// DisableFogDither (Actions.cpp:7378–7381) — verified (2026-11-20 sweep):
 	[
 		"disablefogdither",
 		(sender, action, runtime) => {
@@ -5687,7 +5687,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EnableSpriteDither (Actions.cpp:7355–7358) — verified (2026-11-20 sweep):
+	// EnableSpriteDither (Actions.cpp:7383–7386) — verified (2026-11-20 sweep):
 	[
 		"enablespritedither",
 		(sender, action, runtime) => {
@@ -5695,7 +5695,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DisableSpriteDither (Actions.cpp:7360–7363) — verified (2026-11-20 sweep):
+	// DisableSpriteDither (Actions.cpp:7388–7391) — verified (2026-11-20 sweep):
 	[
 		"disablespritedither",
 		(sender, action, runtime) => {
@@ -5713,7 +5713,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ForceMarkedSpell (Actions.cpp:5678–5685) — unconditional LastMarkedSpell
+	// ForceMarkedSpell (Actions.cpp:5706–5713) — unconditional LastMarkedSpell
 	// stamp (no HaveSpell / already-set guard, unlike SetMarkedSpell).
 	// — verified, unit-tested (action-links-bit-verify.test.js).
 	[
@@ -5725,9 +5725,9 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetMarkedSpell (Actions.cpp:5687–5703) — verified, unit-tested (action-links-bit-verify.test.js).
+	// SetMarkedSpell (Actions.cpp:5715–5731) — verified, unit-tested (action-links-bit-verify.test.js).
 	["setmarkedspell", (sender, action) => setMarkedSpell(sender, action.int0Parameter), 0],
-	// MarkSpellAndObject (Actions.cpp:5611–5676) — MSO flags GameScript.h:44–49; verified (2026-11-20 sweep):
+	// MarkSpellAndObject (Actions.cpp:5639–5704) — MSO flags GameScript.h:44–49; verified (2026-11-20 sweep):
 	[
 		"markspellandobject",
 		(sender, action, runtime) => {
@@ -5764,7 +5764,7 @@ export const actionLinksBatch = [
 				let ok = true;
 				if (!(flags & MSO_IGNORE_HAVE) && !me.spellbook.haveSpellById(splnum, 0)) ok = false;
 				if (ok) {
-					const range = flags & MSO_IGNORE_RANGE || !actor ? 0 : distance(me, actor); // :5659–5665 — the MSO range arm
+					const range = flags & MSO_IGNORE_RANGE || !actor ? 0 : distance(me, actor); // :5687–5693 — the MSO range arm
 					if (!(flags & MSO_IGNORE_INVALID) && actor && actor.invalidSpellTarget(splnum, me, range))
 						ok = false;
 				}
@@ -5780,7 +5780,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UseItem (Actions.cpp:6820–6921) — 4 signatures — verified, unit-tested (r1533-action-useitem-cluster.test.js).
+	// UseItem (Actions.cpp:6848–6949) — 4 signatures — verified, unit-tested (r1533-action-useitem-cluster.test.js).
 	[
 		"useitem",
 		(sender, action, runtime) => {
@@ -5852,7 +5852,7 @@ export const actionLinksBatch = [
 						sender,
 					); // :6877
 					// Port deviation (rule 25, TARGETPAUSE-1): the option speaks of "a party member's
-					// opponent" (string 18037); upstream asks for the party in GSUtils.cpp:2227, not here (:6878)
+					// opponent" (string 18037); upstream asks for the party in GSUtils.cpp:2256, not here (:6878)
 					if (sender.InParty) runtime.autopause?.(AUTOPAUSE.NOTARGET, sender);
 					return;
 				}
@@ -5872,7 +5872,7 @@ export const actionLinksBatch = [
 					}
 				}
 			} finally {
-				gameData.freeItem?.(itm, itemres, false); // Actions.cpp:6879,6884,6894,6900,6905
+				gameData.freeItem?.(itm, itemres, false); // Actions.cpp:6907,6912,6922,6928,6933
 			}
 			if (!canUseTarget) {
 				(runtime.log ?? defaultRuntimeLog)(
@@ -5895,7 +5895,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// UseItemPoint (Actions.cpp:6923–6970) — verified (2026-11-20 sweep):
+	// UseItemPoint (Actions.cpp:6951–6998) — verified (2026-11-20 sweep):
 	[
 		"useitempoint",
 		(sender, action, runtime) => {
@@ -5939,7 +5939,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// Click family (Actions.cpp:7570–7638) — GEM_MB_ACTION=1; RButton names map to LButton handlers per upstream table; verified against GameScript.cpp:571–644, 826–836 (2026-11-20 sweep):
+	// Click family (Actions.cpp:7598–7666) — GEM_MB_ACTION=1; RButton names map to LButton handlers per upstream table; verified against GameScript.cpp:575–648, 826–836 (2026-11-20 sweep):
 	[
 		"clicklbuttonobject",
 		(sender, action, runtime) => {
@@ -6056,7 +6056,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// NIDSpecial3–12 (GameScript.cpp table) — internal hacks aliasing existing handlers; verified against GameScript.cpp:571–644, 826–836 (2026-11-20 sweep):
+	// NIDSpecial3–12 (GameScript.cpp table) — internal hacks aliasing existing handlers; verified against GameScript.cpp:575–648, 826–836 (2026-11-20 sweep):
 	["nidspecial3", (s, a, r) => attackAction(s, a, r), AF_BLOCKING | AF_DIRECT | AF_ALIVE],
 	[
 		"nidspecial4",
@@ -6083,10 +6083,10 @@ export const actionLinksBatch = [
 		(s, a, r) => spellPointCore(s, a, SC.RANGE_CHECK | SC.DEPLETE | SC.AURA_CHECK, r),
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// NIDSpecial9 → ToggleDoor (GameScript.cpp table); verified against GameScript.cpp:571–644, 826–836 (2026-11-20 sweep):
+	// NIDSpecial9 → ToggleDoor (GameScript.cpp table); verified against GameScript.cpp:575–648, 826–836 (2026-11-20 sweep):
 	["nidspecial9", (s, a, r) => toggleDoor(s, a, r), AF_BLOCKING],
 	// nidspecial10/11/12 (NoAction) live in DialogLinks after nidspecial1 to avoid prefix-shadow
-	// UseContainer (Actions.cpp:5799–5862) — verified (2026-11-20 sweep):
+	// UseContainer (Actions.cpp:5827–5890) — verified (2026-11-20 sweep):
 	[
 		"usecontainer",
 		(sender, action, runtime) => {
@@ -6102,15 +6102,15 @@ export const actionLinksBatch = [
 			}
 			const container = runtime.getCurrentContainer?.(actor);
 			if (!container) {
-				// Actions.cpp:5817 — only Interface::SetCurrentContainer (Interface.cpp:3494–3501)
+				// Actions.cpp:5845 — only Interface::SetCurrentContainer (Interface.cpp:3492–3499)
 				// arms this for the first selected PC, so a command from an unselected actor
 				// (or one superseded by a new selection) lands here and must say so.
-				Log(LogLevel.WARNING, "GameScript", "No container selected!"); // Actions.cpp:5817
+				Log(LogLevel.WARNING, "GameScript", "No container selected!"); // Actions.cpp:5845
 				sender.releaseCurrentAction();
 				return;
 			}
 			if (action.int2Parameter > 20) {
-				Log(LogLevel.WARNING, "GameScript", "Could not get close enough to container!"); // Actions.cpp:5822
+				Log(LogLevel.WARNING, "GameScript", "Could not get close enough to container!"); // Actions.cpp:5850
 				sender.releaseCurrentAction(); // could not get close enough
 				return;
 			}
@@ -6130,7 +6130,7 @@ export const actionLinksBatch = [
 			}
 			if (distance <= needed) {
 				if (!container.tryUnlock(actor)) {
-					runtime.displaymsg?.displayMsgAtLocation(HCStrings.ContLocked, FT.MISC, container, actor); // :5846
+					runtime.displaymsg?.displayMsgAtLocation(HCStrings.ContLocked, FT.MISC, container, actor); // :5874
 					sender.releaseCurrentAction();
 					return;
 				}
@@ -6149,7 +6149,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// ForceUseContainer (Actions.cpp:5865–5876) — verified (2026-11-20 sweep):
+	// ForceUseContainer (Actions.cpp:5893–5904) — verified (2026-11-20 sweep):
 	[
 		"forceusecontainer",
 		(sender, action, runtime) => {
@@ -6164,7 +6164,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// Berserk (Actions.cpp:5038–5068) — verified (2026-11-20 sweep):
+	// Berserk (Actions.cpp:5066–5096) — verified (2026-11-20 sweep):
 	[
 		"berserk",
 		(sender, action, runtime) => {
@@ -6206,7 +6206,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetCreatureAreaFlag (Actions.cpp:3742–3754) — verified (2026-11-20 sweep):
+	// SetCreatureAreaFlag (Actions.cpp:3745–3757) — verified (2026-11-20 sweep):
 	[
 		"setcreatureareaflag",
 		(sender, action) => {
@@ -6216,7 +6216,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveSpell (Actions.cpp:5455–5481) — verified, unit-tested (r1532-action-spellbook-cluster.test.js).
+	// RemoveSpell (Actions.cpp:5483–5509) — verified, unit-tested (r1532-action-spellbook-cluster.test.js).
 	[
 		"removespell",
 		(sender, action, runtime) => {
@@ -6258,7 +6258,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetLeavePartyDialogFile (Actions.cpp:3676–3695) — verified (2026-11-20 sweep):
+	// SetLeavePartyDialogFile (Actions.cpp:3679–3698) — verified (2026-11-20 sweep):
 	[
 		"setleavepartydialogfile",
 		(sender, action, runtime) => {
@@ -6297,7 +6297,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TextScreen (Actions.cpp:3698–3709) — PauseState.On=1, PF_QUIET=1, EF_TEXTSCREEN=8192 — verified, unit-tested (r1536-action-misc-small-cluster.test.js).
+	// TextScreen (Actions.cpp:3701–3712) — PauseState.On=1, PF_QUIET=1, EF_TEXTSCREEN=8192 — verified, unit-tested (r1536-action-misc-small-cluster.test.js).
 	[
 		"textscreen",
 		(sender, action, runtime) => {
@@ -6311,7 +6311,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// NIDSpecial2 (Actions.cpp:2241–2308) — worldmap travel hack; verified (2026-11-20 sweep):
+	// NIDSpecial2 (Actions.cpp:2244–2311) — worldmap travel hack; verified (2026-11-20 sweep):
 	[
 		"nidspecial2",
 		(sender, action, runtime) => {
@@ -6330,7 +6330,7 @@ export const actionLinksBatch = [
 				// we abort the command, everyone should be here
 				// game->Ticks, the clock Map's own LastGoCloser check uses (was gameTime)
 				if (map.lastGoCloser < game.Ticks) {
-					runtime.displaymsg?.displayMsgCentered(HCStrings.WholeParty, FT.ANY, GUIColors.WHITE); // :2259
+					runtime.displaymsg?.displayMsgCentered(HCStrings.WholeParty, FT.ANY, GUIColors.WHITE); // :2262
 					map.lastGoCloser = game.Ticks + (game.time?.round_size ?? 0);
 				}
 				sender.releaseCurrentAction();
@@ -6367,7 +6367,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// ChangeAIType (Actions.cpp:7072–7115) — objectFields → base stats by object.ids names; verified (2026-11-20 sweep):
+	// ChangeAIType (Actions.cpp:7100–7143) — objectFields → base stats by object.ids names; verified (2026-11-20 sweep):
 	[
 		"changeaitype",
 		(sender, action, runtime) => {
@@ -6399,7 +6399,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetNamelessDeath (Actions.cpp:7711–7720) — PST nameless respawn; verified (2026-11-20 sweep):
+	// SetNamelessDeath (Actions.cpp:7739–7748) — PST nameless respawn; verified (2026-11-20 sweep):
 	[
 		"setnamelessdeath",
 		(sender, action) => {
@@ -6410,7 +6410,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetNamelessDeathParty (Actions.cpp:7722–7729) — verified (2026-11-20 sweep):
+	// SetNamelessDeathParty (Actions.cpp:7750–7757) — verified (2026-11-20 sweep):
 	[
 		"setnamelessdeathparty",
 		(sender, action) => {
@@ -6420,7 +6420,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChangeStoreMarkup (Actions.cpp:6408–6435) — iwd2; store seams; verified (2026-11-20 sweep):
+	// ChangeStoreMarkup (Actions.cpp:6436–6463) — iwd2; store seams; verified (2026-11-20 sweep):
 	[
 		"changestoremarkup",
 		(sender, action, runtime) => {
@@ -6438,7 +6438,7 @@ export const actionLinksBatch = [
 				store = runtime.setCurrentStore?.(action.resref0Parameter, 0);
 			}
 			if (!store) {
-				// Actions.cpp:6425 dereferences unchecked (a crash); the port refuses instead
+				// Actions.cpp:6453 dereferences unchecked (a crash); the port refuses instead
 				// and names what failed (rule 12, port addition — w10 GS-14).
 				Log(
 					LogLevel.ERROR,
@@ -6458,7 +6458,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlaySequence (Actions.cpp:2166–2170) — verified (2026-11-20 sweep):
+	// PlaySequence (Actions.cpp:2169–2173) — verified (2026-11-20 sweep):
 	[
 		"playsequence",
 		(sender, action, runtime) => {
@@ -6466,7 +6466,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlaySequenceGlobal (Actions.cpp:2173–2177) — value from a variable; verified (2026-11-20 sweep):
+	// PlaySequenceGlobal (Actions.cpp:2176–2180) — value from a variable; verified (2026-11-20 sweep):
 	[
 		"playsequenceglobal",
 		(sender, action, runtime) => {
@@ -6503,7 +6503,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PickLock (Actions.cpp:2520–2569) — verified (2026-11-20 sweep):
+	// PickLock (Actions.cpp:2523–2572) — verified (2026-11-20 sweep):
 	[
 		"picklock",
 		(sender, action, runtime) => {
@@ -6530,7 +6530,7 @@ export const actionLinksBatch = [
 				dist = r.distance;
 			} else if (tar.Type === ST_CONTAINER) {
 				p = tar.Pos;
-				dist = distance(p, actor); // Distance(*p, Sender) (:2549), not personal
+				dist = distance(p, actor); // Distance(*p, Sender) (:2552), not personal
 			} else {
 				sender.releaseCurrentAction();
 				return;
@@ -6551,7 +6551,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// PickUpItem (Actions.cpp:6361–6406) — from GUIScript with trivial changes; verified (2026-11-20 sweep):
+	// PickUpItem (Actions.cpp:6389–6434) — from GUIScript with trivial changes; verified (2026-11-20 sweep):
 	[
 		"pickupitem",
 		(sender, action, runtime) => {
@@ -6569,7 +6569,7 @@ export const actionLinksBatch = [
 			if (res !== -1) {
 				// it is gold and we got the party pool
 				if (scr.isInExtendedParty()) {
-					// Actions.cpp:6388 — `core->GetGame()->PartyGold += res;` on an ieDword: the sum
+					// Actions.cpp:6416 — `core->GetGame()->PartyGold += res;` on an ieDword: the sum
 					// wraps at 32 bits (rule 26). The action deliberately skips AddGold's message.
 					runtime.matching.game.partyGold = (runtime.matching.game.partyGold + res) >>> 0;
 				} else {
@@ -6588,7 +6588,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// PlaySequenceTimed (Actions.cpp:2115–2131) — pst; verified (2026-11-20 sweep):
+	// PlaySequenceTimed (Actions.cpp:2118–2134) — pst; verified (2026-11-20 sweep):
 	[
 		"playsequencetimed",
 		(sender, action, runtime) => {
@@ -6602,7 +6602,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StaticPalette (Actions.cpp:2104–2112) — verified (2026-11-20 sweep):
+	// StaticPalette (Actions.cpp:2107–2115) — verified (2026-11-20 sweep):
 	[
 		"staticpalette",
 		(sender, action) => {
@@ -6612,7 +6612,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// WaitAnimation (Actions.cpp:2134–2151) — iwd2; verified (2026-11-20 sweep):
+	// WaitAnimation (Actions.cpp:2137–2154) — iwd2; verified (2026-11-20 sweep):
 	[
 		"waitanimation",
 		(sender, action, runtime) => {
@@ -6654,7 +6654,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// PickPockets (Actions.cpp:4647–4789) — FT_MISC=32, XP_PICKPOCKET=3, Verbal PickedPocket=69; verified (2026-11-21 sweep):
+	// PickPockets (Actions.cpp:4675–4817) — FT_MISC=32, XP_PICKPOCKET=3, Verbal PickedPocket=69; verified (2026-11-21 sweep):
 	[
 		"pickpockets",
 		(sender, action, runtime) => {
@@ -6677,7 +6677,7 @@ export const actionLinksBatch = [
 				sender.releaseCurrentAction();
 				return;
 			}
-			// Actions.cpp:4668 uses PersonalDistance(Scriptable*, Scriptable*), counting both circles.
+			// Actions.cpp:4696 uses PersonalDistance(Scriptable*, Scriptable*), counting both circles.
 			if (personalDistanceScriptables(sender, tar) > 10) {
 				moveNearerTo(sender, tar, 10, 0, runtime);
 				return;
@@ -6713,7 +6713,7 @@ export const actionLinksBatch = [
 						sender,
 						sender,
 						GUIColors.WHITE,
-					); // :4684
+					); // :4712
 				sender.releaseCurrentAction();
 				return;
 			}
@@ -6728,7 +6728,7 @@ export const actionLinksBatch = [
 				const realSlot = scr.inventory.svc().querySlot(slot);
 				checkDC = slotStealDC.queryFieldSigned(realSlot, 0);
 			}
-			// Actions.cpp:4701–4707 — the skills and opposing level are signed ints.
+			// Actions.cpp:4729–4735 — the skills and opposing level are signed ints.
 			let skill = snd.getStat(IE.IE_PICKPOCKET) | 0;
 			const tgt = scr.getStat(IE.IE_PICKPOCKET) | 0;
 			let check;
@@ -6768,7 +6768,7 @@ export const actionLinksBatch = [
 						sender,
 						sender,
 						GUIColors.WHITE,
-					); // :4729
+					); // :4757
 				if (breakInvisibility) {
 					snd.setModal(Modal.None);
 					snd.cureInvisibility();
@@ -6806,7 +6806,7 @@ export const actionLinksBatch = [
 							sender,
 							sender,
 							GUIColors.WHITE,
-						); // :4762
+						); // :4790
 					sender.releaseCurrentAction();
 					return;
 				}
@@ -6821,7 +6821,7 @@ export const actionLinksBatch = [
 					0,
 					itemCoreSvc(runtime),
 				);
-				// Actions.cpp:4771–4773 reports creation failure before debiting the victim.
+				// Actions.cpp:4799–4801 reports creation failure before debiting the victim.
 				if (!created) {
 					ppLog(LogLevel.ERROR, "could not create stolen gold", { money });
 					sender.releaseCurrentAction();
@@ -6840,7 +6840,7 @@ export const actionLinksBatch = [
 					sender,
 					sender,
 					GUIColors.WHITE,
-				); // :4778
+				); // :4806
 			}
 			ppLog(LogLevel.MESSAGE, ret === -1 ? "stolen (dropped: inventory full)" : "stolen", { slot });
 			runtime.displayStringCoreVC?.(snd, 69 /* Verbal.PickedPocket */, DSF.CONSOLE);
@@ -6856,13 +6856,13 @@ export const actionLinksBatch = [
 						sender,
 						sender,
 						GUIColors.WHITE,
-					); // :4786
+					); // :4814
 			}
 			sender.releaseCurrentAction();
 		},
 		AF_BLOCKING,
 	],
-	// TakeItemList (Actions.cpp:4792–4807) — gemrb extension; verified (2026-11-20 sweep):
+	// TakeItemList (Actions.cpp:4820–4835) — gemrb extension; verified (2026-11-20 sweep):
 	[
 		"takeitemlist",
 		(sender, action, runtime) => {
@@ -6878,7 +6878,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakeItemListParty (Actions.cpp:4809–4824) — verified (2026-11-20 sweep):
+	// TakeItemListParty (Actions.cpp:4837–4852) — verified (2026-11-20 sweep):
 	[
 		"takeitemlistparty",
 		(sender, action, runtime) => {
@@ -6897,7 +6897,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// TakeItemListPartyNum (Actions.cpp:4826–4853) — verified (2026-11-20 sweep):
+	// TakeItemListPartyNum (Actions.cpp:4854–4881) — verified (2026-11-20 sweep):
 	[
 		"takeitemlistpartynum",
 		(sender, action, runtime) => {
@@ -6929,7 +6929,7 @@ export const actionLinksBatch = [
 			}
 			if (count === 1) {
 				// grant the default table item to the Sender in regular games — a BLANK
-				// Action carrying only the default resref (Actions.cpp:4850–4853), so the
+				// Action carrying only the default resref (Actions.cpp:4878–4881), so the
 				// caller's count/objects never leak into CreateItem (wave-15 W15-23)
 				const granted = makeAction();
 				granted.resref0Parameter = tab.queryDefault();
@@ -6938,7 +6938,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// IncrementKillStat (Actions.cpp:7386–7402) — beasts.ini killvar; verified (2026-11-20 sweep):
+	// IncrementKillStat (Actions.cpp:7414–7430) — beasts.ini killvar; verified (2026-11-20 sweep):
 	[
 		"incrementkillstat",
 		(sender, action, runtime) => {
@@ -6952,7 +6952,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AmbientActivate (Actions.cpp:2068–2071) — verified (2026-11-20 sweep):
+	// AmbientActivate (Actions.cpp:2071–2074) — verified (2026-11-20 sweep):
 	[
 		"ambientactivate",
 		(sender, action, runtime) => {
@@ -6960,7 +6960,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetApparentName (Actions.cpp:3993–4001), registered as "setname" (GameScript.cpp:982).
+	// SetApparentName (Actions.cpp:3996–4004), registered as "setname" (GameScript.cpp:986).
 	// r1708: it lived under an invented "setapparentname" name that no IDS file carries.
 	[
 		"setname",
@@ -6977,8 +6977,8 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetRegularName (Actions.cpp:4003–4011), registered as "setregularnamestrref"
-	// (GameScript.cpp:993); r1708 dropped the invented "setregularname" name.
+	// SetRegularName (Actions.cpp:4017–4025), registered as "setregularnamestrref"
+	// (GameScript.cpp:997); r1708 dropped the invented "setregularname" name.
 	[
 		"setregularnamestrref",
 		(sender, action, runtime) => {
@@ -6994,14 +6994,14 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetToken2DA (Actions.cpp:7665–7681) — GemRB specific; verified (2026-11-20 sweep):
+	// SetToken2DA (Actions.cpp:7693–7709) — GemRB specific; verified (2026-11-20 sweep):
 	[
 		"settoken2da",
 		(sender, action, runtime) => {
 			const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 			const tm = gameData?.loadTable(action.resref0Parameter);
 			if (!tm) {
-				Log(LogLevel.ERROR, "Actions", "Cannot find {}.2da.", action.string0Parameter); // Actions.cpp:7669
+				Log(LogLevel.ERROR, "Actions", "Cannot find {}.2da.", action.string0Parameter); // Actions.cpp:7697
 				return;
 			}
 			const count = tm.getRowCount();
@@ -7009,7 +7009,7 @@ export const actionLinksBatch = [
 				// roll a random number between 0 and column #
 				const j = (runtime.rand ?? RAND)(0, tm.getColumnCount(i) - 1);
 				const tokenname = tm.getRowName(i);
-				// core->GetTokenDictionary()[tokenname] = StringFromTLK(cell) (Actions.cpp:7679): the
+				// core->GetTokenDictionary()[tokenname] = StringFromTLK(cell) (Actions.cpp:7707): the
 				// cell text itself. This wrote a property onto the Map and looked the cell up in the TLK
 				runtime.tokenDictionary.set(tokenname, tm.queryField(i, j));
 			}
@@ -7042,7 +7042,7 @@ export const actionLinksBatch = [
 		(s, a, r) => lookupActionHandler("movetosavedlocation")?.(s, a, r),
 		AF_MERGESTRINGS | AF_BLOCKING,
 	],
-	// SetWorldmap (Actions.cpp:7857–7860) — verified (2026-11-20 sweep):
+	// SetWorldmap (Actions.cpp:7885–7888) — verified (2026-11-20 sweep):
 	[
 		"setworldmap",
 		(sender, action, runtime) => {
@@ -7096,7 +7096,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SelectWeaponAbility (Actions.cpp:6786–6818) — MAX_QUICKWEAPONSLOT=8, MAX_QUICKITEMSLOT=5 — verified, unit-tested (r1534-action-selectweaponability.test.js).
+	// SelectWeaponAbility (Actions.cpp:6814–6846) — MAX_QUICKWEAPONSLOT=8, MAX_QUICKITEMSLOT=5 — verified, unit-tested (r1534-action-selectweaponability.test.js).
 	[
 		"selectweaponability",
 		(sender, action, runtime) => {
@@ -7123,13 +7123,13 @@ export const actionLinksBatch = [
 				slot -= Inventory.getQuickSlot();
 				if (slot < 0 || slot >= 5 /* MAX_QUICKITEMSLOT */) return;
 				if (scr.PCStats) {
-					scr.PCStats.QuickItemHeaders[slot] = action.int1Parameter & 0xffff; // (ieWord) cast, Actions.cpp:6814
+					scr.PCStats.QuickItemHeaders[slot] = action.int1Parameter & 0xffff; // (ieWord) cast, Actions.cpp:6842
 				}
 			}
 		},
 		0,
 	],
-	// PlayBardSong (Actions.cpp:6003–6013) — songs array Actions.cpp:6002; verified (2026-11-20 sweep):
+	// PlayBardSong (Actions.cpp:6031–6041) — songs array Actions.cpp:6030; verified (2026-11-20 sweep):
 	[
 		"playbardsong",
 		(sender, action) => {
@@ -7142,7 +7142,7 @@ export const actionLinksBatch = [
 		},
 		AF_ALIVE,
 	],
-	// Debug (Actions.cpp:3821–3825) — verified (2026-11-20 sweep):
+	// Debug (Actions.cpp:3824–3828) — verified (2026-11-20 sweep):
 	[
 		"debug",
 		(sender, action, runtime) => {
@@ -7173,11 +7173,11 @@ export const actionLinksBatch = [
 	],
 	["playsong", (s, a, r) => lookupActionHandler("startsong")?.(s, a, r), 0],
 	["setcutscenelite", (s, a, r) => lookupActionHandler("setcursorstate")?.(s, a, r), 0],
-	// reserved (GameScript.cpp:898) is bound to nullptr upstream: the first execution logs
-	// "Unknown Action" and swaps in NoAction (:2285–2290). A null handler reproduces that
+	// reserved (GameScript.cpp:902) is bound to nullptr upstream: the first execution logs
+	// "Unknown Action" and swaps in NoAction (:2318–2323). A null handler reproduces that
 	// through ScriptRuntime.executeAction instead of a silent no-op (wave-16 W16-S6-05).
 	["reserved", null, 0],
-	// QuitGame (Actions.cpp:4912–4920) — verified (2026-11-20 sweep):
+	// QuitGame (Actions.cpp:4940–4948) — verified (2026-11-20 sweep):
 	[
 		"quitgame",
 		(sender, action, runtime) => {
@@ -7189,7 +7189,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DemoEnd (Actions.cpp:4923–4931) — BG2 demo end; verified (2026-11-20 sweep):
+	// DemoEnd (Actions.cpp:4951–4959) — BG2 demo end; verified (2026-11-20 sweep):
 	[
 		"demoend",
 		(sender, action, runtime) => {
@@ -7248,7 +7248,7 @@ export const actionLinksBatch = [
 		(s, a, r) => lookupActionHandler("setleavepartydialogfile")?.(s, a, r),
 		0,
 	],
-	// TakeObjectGoldGlobal (Actions.cpp:2922–2930) — verified (2026-11-20 sweep):
+	// TakeObjectGoldGlobal (Actions.cpp:2925–2933) — verified (2026-11-20 sweep):
 	[
 		"takeobjectgoldglobal",
 		(sender, action, runtime) => {
@@ -7349,7 +7349,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CreateItemNumGlobal (Actions.cpp:4261–4296) — verified (2026-11-20 sweep):
+	// CreateItemNumGlobal (Actions.cpp:4275–4310) — verified (2026-11-20 sweep):
 	[
 		"createitemglobal",
 		(sender, action, runtime) => {
@@ -7376,7 +7376,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SaveGame (Actions.cpp:6194–6212). Boot routes requests through the host's save storage.
+	// SaveGame (Actions.cpp:6222–6240). Boot routes requests through the host's save storage.
 	[
 		"savegame",
 		(sender, action, runtime) => {
@@ -7384,7 +7384,7 @@ export const actionLinksBatch = [
 				const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 				let basename = "Auto-Save";
 				const tab = gameData?.loadTable("savegame");
-				// StringFromTLK (:6203) converts the table's own words; they are no string number.
+				// StringFromTLK (:6231) converts the table's own words; they are no string number.
 				if (tab) basename = tab.queryDefault();
 				const str = runtime.getString(action.int0Parameter, STRING_FLAGS.STRREFOFF);
 				runtime.requestSaveGame?.(`${basename} - ${str}`);
@@ -7418,7 +7418,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// Port deviation (rule 25; CAMPAIGN-1): MoveToCampaign (Actions.cpp:7877–7881) only logs upstream, and never
+	// Port deviation (rule 25; CAMPAIGN-1): MoveToCampaign (Actions.cpp:7905–7909) only logs upstream, and never
 	// releases the action, so the scene that ends Baldur's Gate and starts Siege of Dragonspear would stop there.
 	[
 		"movetocampaign",
@@ -7458,7 +7458,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// EndCredits (Actions.cpp:4877–4886) — verified (2026-11-20 sweep):
+	// EndCredits (Actions.cpp:4905–4914) — verified (2026-11-20 sweep):
 	[
 		"endcredits",
 		(sender, action, runtime) => {
@@ -7467,17 +7467,17 @@ export const actionLinksBatch = [
 				// ToB
 				runtime.executeString?.(sender, 'TextScreen("25ecred")');
 			} else {
-				runtime.playMovie("credits"); // :4883
+				runtime.playMovie("credits"); // :4911
 				lookupActionHandler("quitgame")?.(sender, action, runtime);
 			}
 		},
 		0,
 	],
-	// ExpansionEndCredits (Actions.cpp:4889–4905) — verified (2026-11-20 sweep):
+	// ExpansionEndCredits (Actions.cpp:4917–4933) — verified (2026-11-20 sweep):
 	[
 		"expansionendcredits",
 		(sender, action, runtime) => {
-			runtime.playMovie("ecredit"); // :4891
+			runtime.playMovie("ecredit"); // :4919
 			// end the game for HoW-only runs, else teleport back to Kuldahar for full iwd runs
 			const howOnly = runtime.variables.checkVariable(sender, "JOIN_POSSE", "GLOBAL") === 0;
 			if (howOnly) {
@@ -7527,7 +7527,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroyAllEquipment (Actions.cpp:3913–3919) — verified (2026-11-20 sweep):
+	// DestroyAllEquipment (Actions.cpp:3916–3922) — verified (2026-11-20 sweep):
 	[
 		"destroyallequipment",
 		(sender) => {
@@ -7541,7 +7541,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// DestroyAllDestructableEquipment (Actions.cpp:3930–3942) — verified (2026-11-20 sweep):
+	// DestroyAllDestructableEquipment (Actions.cpp:3933–3945) — verified (2026-11-20 sweep):
 	[
 		"destroyalldestructableequipment",
 		(sender, action) => {
@@ -7565,7 +7565,7 @@ export const actionLinksBatch = [
 		(s, a, r) => lookupActionHandler("destroyalldestructableequipment")?.(s, a, r),
 		0,
 	],
-	// DestroyPartyItem (Actions.cpp:3958–3975) — verified (2026-11-20 sweep):
+	// DestroyPartyItem (Actions.cpp:3961–3978) — verified (2026-11-20 sweep):
 	[
 		"destroypartyitem",
 		(sender, action, runtime) => {
@@ -7581,7 +7581,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// UnloadArea (Actions.cpp:4014–4020) — verified (2026-11-20 sweep):
+	// UnloadArea (Actions.cpp:4028–4034) — verified (2026-11-20 sweep):
 	[
 		"unloadarea",
 		(sender, action, runtime) => {
@@ -7591,7 +7591,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// StartStore (Actions.cpp:5428–5437) — verified (2026-11-20 sweep):
+	// StartStore (Actions.cpp:5456–5465) — verified (2026-11-20 sweep):
 	[
 		"startstore",
 		(sender, action, runtime) => {
@@ -7611,7 +7611,7 @@ export const actionLinksBatch = [
 		0,
 	],
 	["startcutsceneex", (s, a, r) => lookupActionHandler("startcutscene")?.(s, a, r), 0],
-	// DestroyGroundPiles (Actions.cpp:7841–7855) — verified (2026-11-20 sweep):
+	// DestroyGroundPiles (Actions.cpp:7869–7883) — verified (2026-11-20 sweep):
 	[
 		"destroygroundpiles",
 		(sender) => {
@@ -7629,7 +7629,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// CopyGroundPilesTo (Actions.cpp:5936–5962) — verified (2026-11-20 sweep):
+	// CopyGroundPilesTo (Actions.cpp:5964–5990) — verified (2026-11-20 sweep):
 	[
 		"copygroundpilesto",
 		(sender, action, runtime) => {
@@ -7660,7 +7660,7 @@ export const actionLinksBatch = [
 		AF_BLOCKING | AF_ALIVE | AF_IWD2_OVERRIDE,
 	],
 	["staticsequence", (s, a, r) => lookupActionHandler("playsequence")?.(s, a, r), 0],
-	// ForceRandomEncounter (Actions.cpp:7795–7809) — verified (2026-11-20 sweep):
+	// ForceRandomEncounter (Actions.cpp:7823–7837) — verified (2026-11-20 sweep):
 	[
 		"forcerandomencounter",
 		(sender, action, runtime) => {
@@ -7725,7 +7725,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ActivatePortalCursor (Actions.cpp:6642–6663) — PORTAL_CURSOR=1 (Scriptable.h:44); verified (2026-11-20 sweep):
+	// ActivatePortalCursor (Actions.cpp:6670–6691) — PORTAL_CURSOR=1 (Scriptable.h:44); verified (2026-11-20 sweep):
 	[
 		"activateportalcursor",
 		(sender, action) => {
@@ -7740,7 +7740,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// EnablePortalTravel (Actions.cpp:6665–6686) — PORTAL_TRAVEL=2 (Scriptable.h:45); verified (2026-11-20 sweep):
+	// EnablePortalTravel (Actions.cpp:6693–6714) — PORTAL_TRAVEL=2 (Scriptable.h:45); verified (2026-11-20 sweep):
 	[
 		"enableportaltravel",
 		(sender, action) => {
@@ -7760,7 +7760,7 @@ export const actionLinksBatch = [
 	// from its IESDP page (_data/actions/<n>-pstee.yml) out of the nearest GemRB mechanism.
 	// SetPortalCursor(O:Object*,I:Value*PORTAL,I:SetReset*BOOLEAN) (393): sets or clears portal.ids
 	// bits 1 PORTAL_CURSOR / 2 PORTAL_TRAVEL (Scriptable.h:44–45) on the region's Trapped field —
-	// classic PST's ActivatePortalCursor + EnablePortalTravel (Actions.cpp:6642–6685) in one action.
+	// classic PST's ActivatePortalCursor + EnablePortalTravel (Actions.cpp:6670–6713) in one action.
 	[
 		"setportalcursor",
 		(sender, action) => {
@@ -7804,10 +7804,10 @@ export const actionLinksBatch = [
 		AF_BLOCKING | AF_ALIVE,
 	],
 	// RandomRunContinuous() (402): "run around randomly, without pausing. Otherwise … like
-	// RandomWalkContinuous()" — randomWalkContinuous (Actions.cpp:5750–5779) queuing RunToPoint.
+	// RandomWalkContinuous()" — randomWalkContinuous (Actions.cpp:5778–5807) queuing RunToPoint.
 	["randomruncontinuous", randomRunContinuous, AF_BLOCKING | AF_ALIVE],
 	// RunToObjectFollow(O:Object*) (397): run to the target and keep following it until another
-	// action or the target leaves the area — FollowCreature (Actions.cpp:7141–7161) with IF_RUNNING.
+	// action or the target leaves the area — FollowCreature (Actions.cpp:7169–7189) with IF_RUNNING.
 	[
 		"runtoobjectfollow",
 		(sender, action, runtime) => {
@@ -7859,7 +7859,7 @@ export const actionLinksBatch = [
 	],
 	// SetRenderable(O:Target*,I:Renderable*BOOLEAN) (467): hides the creature's animation, circle
 	// and effects while it stays a valid target. Neither IE_AVATARREMOVAL nor IF_VISIBLE fits (both
-	// make it untargetable, GSUtils.cpp:1545, GSUtils.cpp:2310), so Actor.renderable is a draw-only flag read by
+	// make it untargetable, GSUtils.cpp:1575, GSUtils.cpp:2342), so Actor.renderable is a draw-only flag read by
 	// Actor.draw and Actor.shouldDrawCircle alone.
 	[
 		"setrenderable",
@@ -7897,12 +7897,12 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// deathmatchposition* are nullptr stubs in the actionnames table (GameScript.cpp:604–606): upstream
+	// deathmatchposition* are nullptr stubs in the actionnames table (GameScript.cpp:608–610): upstream
 	// warns "Unknown" once, then NoAction — the null handler reproduces it (wave-16 W16-S6-05):
 	["deathmatchpositionarea", null, 0],
 	["deathmatchpositionglobal", null, 0],
 	["deathmatchpositionlocal", null, 0],
-	// SoundActivate (Actions.cpp:2056–2064) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
+	// SoundActivate (Actions.cpp:2059–2067) — verified, unit-tested (r1530-action-ambient-cutscene-cluster.test.js).
 	[
 		"soundactivate",
 		(sender, action, runtime) => {
@@ -7916,7 +7916,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// AttachTransitionToDoor (Actions.cpp:6111–6120) — verified (2026-11-20 sweep):
+	// AttachTransitionToDoor (Actions.cpp:6139–6148) — verified (2026-11-20 sweep):
 	[
 		"attachtransitiontodoor",
 		(sender, action, runtime) => {
@@ -7926,7 +7926,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// FixEngineRoom (Actions.cpp:5899–5908) — verified (2026-11-20 sweep):
+	// FixEngineRoom (Actions.cpp:5927–5936) — verified (2026-11-20 sweep):
 	[
 		"fixengineroom",
 		(sender, action, runtime) => {
@@ -7934,7 +7934,7 @@ export const actionLinksBatch = [
 			if (value) {
 				runtime.variables.setVariable(sender, "EnginInMaze", 0, "GLOBAL");
 				// works only because the engine room exit depends only on EnginInMaze
-				runGuiScriptFunction("Maze", "CustomizeArea"); // :5905–5907
+				runGuiScriptFunction("Maze", "CustomizeArea"); // :5933–5935
 			}
 		},
 		0,
@@ -7953,12 +7953,12 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING | AF_ALIVE,
 	],
-	// More actionnames-table synonyms / stubs (GameScript.cpp:503, 540, 900, 1064); verified (2026-11-21 sweep):
+	// More actionnames-table synonyms / stubs (GameScript.cpp:507, 540, 900, 1064); verified (2026-11-21 sweep):
 	["addmapnotecolor", (s, a, r) => lookupActionHandler("addmapnote")?.(s, a, r), 0],
 	["buystuff", () => {}, 0],
 	["stopjoinrequests", () => {}, 0],
-	["resetjoinrequests", null, 0], // GameScript.cpp:900 nullptr → "Unknown Action" once (W16-S6-05)
-	// ExportParty (Actions.cpp:6182–6192) — verified (2026-11-20 sweep):
+	["resetjoinrequests", null, 0], // GameScript.cpp:904 nullptr → "Unknown Action" once (W16-S6-05)
+	// ExportParty (Actions.cpp:6210–6220) — verified (2026-11-20 sweep):
 	[
 		"exportparty",
 		(sender, action, runtime) => {
@@ -7969,11 +7969,11 @@ export const actionLinksBatch = [
 				const fname = `${action.string0Parameter}${i + 1}`;
 				runtime.writeCharacter?.(fname, actor);
 			}
-			runtime.displaymsg?.displayConstantString(HCStrings.Exported, GUIColors.XPCHANGE); // :6191
+			runtime.displaymsg?.displayConstantString(HCStrings.Exported, GUIColors.XPCHANGE); // :6219
 		},
 		0,
 	],
-	// FakeEffectExpiryCheck (Actions.cpp:6766–6775) — verified (2026-11-20 sweep):
+	// FakeEffectExpiryCheck (Actions.cpp:6794–6803) — verified (2026-11-20 sweep):
 	[
 		"fakeeffectexpirycheck",
 		(sender, action, runtime) => {
@@ -7989,7 +7989,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MultiPlayerSync (Actions.cpp:7744–7747) — verified (2026-11-20 sweep):
+	// MultiPlayerSync (Actions.cpp:7772–7775) — verified (2026-11-20 sweep):
 	[
 		"multiplayersync",
 		(sender) => {
@@ -8003,13 +8003,13 @@ export const actionLinksBatch = [
 	["sinisterpoof", (s, a, r) => lookupActionHandler("createvisualeffect")?.(s, a, r), 0],
 	["tomsstringdisplayer", (s, a, r) => lookupActionHandler("displaymessage")?.(s, a, r), 0],
 	["polymorphex", (s, a, r) => lookupActionHandler("polymorph")?.(s, a, r), 0],
-	// SetZoomViewport (Actions.cpp:7904–7925) — verified (2026-11-20 sweep):
+	// SetZoomViewport (Actions.cpp:7932–7953) — verified (2026-11-20 sweep):
 	[
 		"setzoomviewport",
 		(sender, action, runtime) => {
 			if ((runtime.dictionary?.get("Zoom Lock") ?? 0) === 1) return;
 			const gc = runtime.gameControl;
-			// :7910–7911 — core->GetWindowManager()->GetGameWindow()->Frame().w. The port read
+			// :7938–7939 — core->GetWindowManager()->GetGameWindow()->Frame().w. The port read
 			// `runtime.windowManager`, which nothing sets, and `Frame` as a field (it is a
 			// method), so every zoom assumed a 640-wide window (CHU-96).
 			const gameWin = getWindowManager()?.getGameWindow?.() ?? null;
@@ -8020,7 +8020,7 @@ export const actionLinksBatch = [
 			const gcWidth = gameWin.Frame().w;
 			const newWidth = action.pointParameter.x;
 			let bestScale = -1;
-			// Actions.cpp:7914–7917 — plain C++ int division truncates, no float fractions
+			// Actions.cpp:7942–7945 — plain C++ int division truncates, no float fractions
 			let minDiff = Math.trunc((gcWidth * 150) / 100) - newWidth;
 			for (let i = 0; i < 27; i++) {
 				const scale = 20 + i * 5; // mimicking GameControl::GetScalePercent()
@@ -8061,7 +8061,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// MoveContainerContents (Actions.cpp:5964–5998) — verified (2026-11-20 sweep):
+	// MoveContainerContents (Actions.cpp:5992–6026) — verified (2026-11-20 sweep):
 	[
 		"movecontainercontents",
 		(sender, action, runtime) => {
@@ -8104,7 +8104,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// ChunkCreature (Actions.cpp:7732–7742) — should be more graphical; verified (2026-11-20 sweep):
+	// ChunkCreature (Actions.cpp:7760–7770) — should be more graphical; verified (2026-11-20 sweep):
 	[
 		"chunkcreature",
 		(sender, action, runtime) => {
@@ -8122,7 +8122,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// RemoveTraps (Actions.cpp:2439–2517) — verified (2026-11-20 sweep):
+	// RemoveTraps (Actions.cpp:2442–2520) — verified (2026-11-20 sweep):
 	[
 		"removetraps",
 		(sender, action, runtime) => {
@@ -8153,12 +8153,12 @@ export const actionLinksBatch = [
 				flags = tar.Trapped && tar.TrapDetected;
 			} else if (type === ST_CONTAINER) {
 				p = tar.Pos;
-				dist = distance(p, actor); // Distance(*p, Sender) (:2481)
+				dist = distance(p, actor); // Distance(*p, Sender) (:2484)
 				flags = tar.Trapped && tar.TrapDetected;
 			} else if (type === ST_PROXIMITY) {
 				// this point is incorrect! will cause actor to enter trap
 				p = tar.Pos;
-				dist = distance(tar, actor); // Distance(tar, Sender) (:2489)
+				dist = distance(tar, actor); // Distance(tar, Sender) (:2492)
 				flags = tar.Trapped && tar.TrapDetected && tar.canDetectTrap();
 				actor.setDisarmingTrap(tar.getGlobalID());
 			} else {
@@ -8172,7 +8172,7 @@ export const actionLinksBatch = [
 				// else: no trap here
 			} else {
 				// RemoveTrap passes the approach Point → the Point overload
-				// (GSUtils.cpp:1650 MoveNearerTo(Sender, p, …)).
+				// (GSUtils.cpp:1684 MoveNearerTo(Sender, p, …)).
 				moveNearerToPoint(sender, p, maxDist, 0 /* MNT.None */, runtime);
 				return;
 			}
@@ -8181,7 +8181,7 @@ export const actionLinksBatch = [
 		},
 		AF_BLOCKING,
 	],
-	// GenerateMaze (Actions.cpp:5894–5897) — verified (2026-11-20 sweep):
+	// GenerateMaze (Actions.cpp:5922–5925) — verified (2026-11-20 sweep):
 	[
 		"generatemodronmaze",
 		(sender, action, runtime) => {
@@ -8202,7 +8202,7 @@ export const actionLinksBatch = [
 				return;
 			}
 			if (tar.Type === ST_ACTOR) {
-				// sticky: the actor overload (GSUtils.cpp:952)
+				// sticky: the actor overload (GSUtils.cpp:961)
 				createVisualEffectCore(tar, action.resref0Parameter, action.int0Parameter, runtime);
 			} else {
 				createVisualEffectCorePoint(
@@ -8216,7 +8216,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// FloatRebus (Actions.cpp:7365–7384) — PST hardcoded DABUS rebus; verified (2026-11-20 sweep):
+	// FloatRebus (Actions.cpp:7393–7412) — PST hardcoded DABUS rebus; verified (2026-11-20 sweep):
 	[
 		"floatrebus",
 		(sender, action, runtime) => {
@@ -8241,7 +8241,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetupWish (Actions.cpp:7645–7648) — verified (2026-11-20 sweep):
+	// SetupWish (Actions.cpp:7673–7676) — verified (2026-11-20 sweep):
 	[
 		"setupwish",
 		(sender, action, runtime) => {
@@ -8249,7 +8249,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetupWishObject (Actions.cpp:7652–7660) — column from target wisdom; verified (2026-11-20 sweep):
+	// SetupWishObject (Actions.cpp:7680–7688) — column from target wisdom; verified (2026-11-20 sweep):
 	[
 		"setupwishobject",
 		(sender, action, runtime) => {
@@ -8293,7 +8293,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SetPCStatsTokens/setfavouritestokens (Actions.cpp:7768–7793) — verified (2026-11-21 sweep):
+	// SetPCStatsTokens/setfavouritestokens (Actions.cpp:7796–7821) — verified (2026-11-21 sweep):
 	[
 		"setfavouritestokens",
 		(sender, action, runtime) => {
@@ -8302,7 +8302,7 @@ export const actionLinksBatch = [
 			const setfav = (favs, favtok, cnttok) => {
 				let fav = favs[0];
 				for (const f of favs) if (f.second > fav.second) fav = f;
-				// StringFromTLK(fav->first): the spell/weapon resref as text (Actions.cpp:7781)
+				// StringFromTLK(fav->first): the spell/weapon resref as text (Actions.cpp:7809)
 				const token = fav.second !== 0 ? String(fav.first) : "/";
 				runtime.tokenDictionary.set(favtok, token);
 				runtime.setTokenAsString?.(cnttok, fav.second);
@@ -8312,7 +8312,7 @@ export const actionLinksBatch = [
 			// kill stats
 			runtime.setTokenAsString?.("KILLCOUNT", actor.PCStats.KillsTotalCount);
 			runtime.setTokenAsString?.("KILLCOUNTCHAPTER", actor.PCStats.KillsChapterCount);
-			// core->GetTokenDictionary()["BESTKILL"] (:7792): this wrote a property onto the Map
+			// core->GetTokenDictionary()["BESTKILL"] (:7820): this wrote a property onto the Map
 			runtime.tokenDictionary.set(
 				"BESTKILL",
 				runtime.getString?.(actor.PCStats.BestKilledName) ?? "",
@@ -8320,7 +8320,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SpellCastEffect (Actions.cpp:7419–7474) — iwd casting glow + voice; verified (2026-11-20 sweep):
+	// SpellCastEffect (Actions.cpp:7447–7502) — iwd casting glow + voice; verified (2026-11-20 sweep):
 	[
 		"spellcasteffect",
 		(sender, action, runtime) => {
@@ -8328,12 +8328,12 @@ export const actionLinksBatch = [
 			const actor = asActor(src);
 			if (!actor) return;
 			const sparkle = action.int0Parameter;
-			// fx_iwd_casting_glow_ref = { "CastingGlow2", -1 } (Actions.cpp:7417); "IWDCastingGlow"
+			// fx_iwd_casting_glow_ref = { "CastingGlow2", -1 } (Actions.cpp:7445); "IWDCastingGlow"
 			// is not an effect name, so the glow never resolved
 			const opcode = actor.fxqueue.svc().resolveEffect({ name: "CastingGlow2", opcode: -1 });
 			const fx = actor.fxqueue.createEffect(opcode, 0, 0, FX_DURATION.INSTANT_LIMITED_TICKS);
 			if (!fx) return;
-			// voice (Actions.cpp:7437–7444): Dialog for non-party, Char0+party-1 for party members,
+			// voice (Actions.cpp:7465–7472): Dialog for non-party, Char0+party-1 for party members,
 			// Monster for evil creatures; SpatialVoice preset at the sender's position.
 			let channel = SFXChannel.DIALOG;
 			if (actor.InParty > 0) channel = SFXChannel.CHAR0 + actor.InParty - 1;
@@ -8343,7 +8343,7 @@ export const actionLinksBatch = [
 				AudioPreset.SPATIAL_VOICE,
 				channel,
 				sender.Pos,
-			); // :7444
+			); // :7472
 			const caster = asActor(sender);
 			let adjustedDuration = 0;
 			if (caster) {
@@ -8365,7 +8365,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SpellHitEffectSprite (Actions.cpp:7481–7531) — vvc over target; verified (2026-11-20 sweep):
+	// SpellHitEffectSprite (Actions.cpp:7509–7559) — vvc over target; verified (2026-11-20 sweep):
 	[
 		"spellhiteffectsprite",
 		(sender, action, runtime) => {
@@ -8403,7 +8403,7 @@ export const actionLinksBatch = [
 		},
 		0,
 	],
-	// SpellHitEffectPoint (Actions.cpp:7533–7567) — vvc at point; verified (2026-11-20 sweep):
+	// SpellHitEffectPoint (Actions.cpp:7561–7595) — vvc at point; verified (2026-11-20 sweep):
 	[
 		"spellhiteffectpoint",
 		(sender, action, runtime) => {

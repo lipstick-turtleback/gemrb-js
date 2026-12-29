@@ -1,7 +1,7 @@
 // r2087 pins: `GemRB.SetVar`/`GetVar` are one law with one home, and the inventory window
 // reads its TopIndex through them.
 //
-// Upstream `GemRB_SetVar` (GUIScript.cpp:3971–3978) writes `core->GetDictionary()` and then
+// Upstream `GemRB_SetVar` (GUIScript.cpp:3972–3979) writes `core->GetDictionary()` and then
 // calls `UpdateActorConfig()` — upstream's own comment there is "this is a hack to update the
 // settings deeper in the core", because a control's OnMouseUp writes the variable and the
 // cached CFGCache values (difficulty, feedback level, sound frequencies) must follow at once.
@@ -55,7 +55,7 @@ test("SETVAR-1: SetVar re-runs UpdateActorConfig, so the cached settings move at
 	const { svc } = await bootFacade();
 	const shakeBefore = CFGCache.critHitShake;
 	try {
-		// GUIScript.cpp:3974 — the "hack to update the settings deeper in the core".
+		// GUIScript.cpp:3975 — the "hack to update the settings deeper in the core".
 		svc.SetVar("Critical Hit Screen Shake", 7);
 		assert.equal(CFGCache.critHitShake, 7, "the cached shake strength follows the variable");
 		assert.equal(svc.GetVar("Critical Hit Screen Shake"), 7);
@@ -70,7 +70,7 @@ test("SETVAR-2: the difficulty slider's variable reaches Game::difficulty and th
 	skip,
 }, async () => {
 	const { eng, svc } = await bootFacade();
-	// Actor.cpp:1596–1600 — `CFGCache.gameDifficulty = diff + 1` ("slider starts at 0,
+	// Actor.cpp:1599–1603 — `CFGCache.gameDifficulty = diff + 1` ("slider starts at 0,
 	// real levels at 1"); the game keeps the canonical value the getter reads.
 	svc.SetVar("Difficulty Level", 2);
 	assert.equal(eng.game.difficulty, 2, "Game::difficulty is written alongside the dictionary");
@@ -84,7 +84,7 @@ test("SETVAR-3: None round-trips through Py_NoneAsInt, and a missing key reads N
 	skip,
 }, async () => {
 	const { svc } = await bootFacade();
-	// GUIScript.cpp:3924 magic int + :4060–4066 "we return None for both missing keys and
+	// GUIScript.cpp:3925 magic int + :4060–4066 "we return None for both missing keys and
 	// for None itself". The port used to `dictionary.delete(name)` instead, which reads back
 	// the same through GetVar but leaves SetVar(None) and SetVar(missing) indistinguishable
 	// to anything that inspects the dictionary.

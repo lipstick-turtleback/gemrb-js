@@ -1,4 +1,4 @@
-// Synthetic pin for CreateVisualEffectCore actor overload (GSUtils.cpp:952–958 via
+// Synthetic pin for CreateVisualEffectCore actor overload (GSUtils.cpp:961–967 via
 // GetVVCEffect:933): iterations 1 -> playOnce; iterations >1 -> setDefaultDuration;
 // the vvc is added to the target.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -52,7 +52,7 @@ test("CreateVisualEffectCore: missing vvc noop", () => {
 	assert.equal(t.calls.added.length, 0);
 });
 
-test("CreateVisualEffectCore point overload: VEF on the area, else a VVC at the point (GSUtils.cpp:960–979)", () => {
+test("CreateVisualEffectCore point overload: VEF on the area, else a VVC at the point (GSUtils.cpp:969–988)", () => {
 	const t = mk();
 	const area = [];
 	const sender = { getCurrentArea: () => ({ addVVCell: (v) => area.push(v) }) };

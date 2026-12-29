@@ -1,6 +1,6 @@
 // Pins the View HandleEvent law (proxy/disabled/bubble) and the touch +
 // controller event routing through EventMgr → WindowManager → Window → View
-// (View.cpp:667–684,773–892; Window.cpp:421–462,489–611; Control.cpp:306–345).
+// (View.cpp:667–684,773–892; Window.cpp:424–465,492–614; Control.cpp:308–349).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -225,9 +225,9 @@ test("Window touch dispatch tracks the control, clicks a short tap and absorbs o
 	// release while tracking but off-target: the press armed the control's
 	// long-press timer, and Control::TracksMouseDown() is exactly "my action timer
 	// runs" (Control.h:141), so the touch-up is still delivered to the tracking
-	// view (Window.cpp:443–445) — which means "touch up before the timer
+	// view (Window.cpp:446–448) — which means "touch up before the timer
 	// triggered", i.e. the press and release become one synthetic tap (a click)
-	// on the control that was pressed (Control.cpp:313–325). Touch never creates a
+	// on the control that was pressed (Control.cpp:315–327). Touch never creates a
 	// drag operation, so nothing here takes the drop branch.
 	assert.equal(win.dispatchEvent(touch(140, 100)), true);
 	assert.equal(win.trackingView, ctrl);

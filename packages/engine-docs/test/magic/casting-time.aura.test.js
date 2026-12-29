@@ -2,7 +2,7 @@
 // packages/engine-docs/mechanics/magic/casting-time.md § "The other clock: `attack_round_size` and the aura
 // cooldown". The oracle:
 //   CastSpellPoint / CastSpell set `AuraCooldown = core->Time.attack_round_size` when the cast is
-//   neither instant nor noInterrupt (Scriptable.cpp:1274,1314);
+//   neither instant nor noInterrupt (Scriptable.cpp:1277,1317);
 //   Scriptable::Update decrements it once per tick while non-zero (:165);
 //   Scriptable::AuraPolluted (:1626–1642) is false for a non-actor or a clean aura, clears the
 //   cooldown and stays false when the actor has IE_AURACLEANSING, else reports true.
@@ -43,7 +43,7 @@ function caster({ castingTime = 0 } = {}) {
 		getCasterLevel: () => 6,
 		playSound: () => undefined,
 	});
-	actor.Modified[IE.IE_AVATARREMOVAL] = 1; // skip the casting glow (Scriptable.cpp:1386)
+	actor.Modified[IE.IE_AVATARREMOVAL] = 1; // skip the casting glow (Scriptable.cpp:1389)
 	actor.SpellResRef = "TRACE";
 	actor.handleCastingStance = () => false; // the stance/deplete gate, pinned elsewhere
 	actor.canCast = () => true;
@@ -56,14 +56,14 @@ function target() {
 	return new Actor({ game: { time: TIME } });
 }
 
-test("a normal cast arms the aura with attack_round_size, not round_size (Scriptable.cpp:1314)", () => {
+test("a normal cast arms the aura with attack_round_size, not round_size (Scriptable.cpp:1317)", () => {
 	const actor = caster();
 	assert.equal(actor.castSpell(target(), false, false, false, 0), 0);
 	assert.equal(actor.AuraCooldown, 100, "the attack round, 100 ticks");
 	assert.notEqual(actor.AuraCooldown, TIME.round_size, "not the 90-tick spell round");
 });
 
-test("instant and noInterrupt casts leave the aura clean (Scriptable.cpp:1274,1314)", () => {
+test("instant and noInterrupt casts leave the aura clean (Scriptable.cpp:1277,1317)", () => {
 	const instant = caster();
 	instant.castSpell(target(), false, true, false, 0);
 	assert.equal(instant.AuraCooldown, 0, "instant: the guard is !instant && !noInterrupt");
@@ -88,7 +88,7 @@ test("Update spends exactly one tick per call and never goes negative (Scriptabl
 	assert.equal(last.AuraCooldown, 0, "the guard is `if (AuraCooldown)`, so no underflow");
 });
 
-test("AuraPolluted: dirty aura, Improved Alacrity, and the non-actor arm (Scriptable.cpp:1626–1642)", () => {
+test("AuraPolluted: dirty aura, Improved Alacrity, and the non-actor arm (Scriptable.cpp:1629–1645)", () => {
 	const actor = caster();
 	actor.AuraCooldown = 5;
 	assert.equal(actor.auraPolluted(), true, "cooldown left, no cleansing: the caster waits");
@@ -119,7 +119,7 @@ test("the aura is not the casting time: a 6-tick cast still dirties 100 ticks of
 });
 
 /**
- * The SC_AURA_CHECK gate (`SpellCore`, GSUtils.cpp:2352 / :2473) is about the action's *first*
+ * The SC_AURA_CHECK gate (`SpellCore`, GSUtils.cpp:2384 / :2473) is about the action's *first*
  * pass, not "the action has already run": `int2Parameter` is the not-yet-cast marker — set to 1
  * while the action is fresh (`:2265–2267`) and cleared to 0 once `CastSpell` has returned a
  * duration (`:2378`) — so a cast already in flight counts down through the same line.
@@ -165,7 +165,7 @@ function auraWorld({ aura, int2 }) {
 	return { calls, state: sender.CurrentActionState };
 }
 
-test("SC_AURA_CHECK holds a queued cast and lets a running one count down (GSUtils.cpp:2352)", () => {
+test("SC_AURA_CHECK holds a queued cast and lets a running one count down (GSUtils.cpp:2384)", () => {
 	const held = auraWorld({ aura: true, int2: 1 });
 	assert.equal(held.calls.cast, 0, "dirty aura, cast not started: nothing happens this tick");
 	assert.equal(held.state, 5, "and no countdown — the action is only retried");

@@ -11,7 +11,7 @@
 //
 // The GFFlags feature registry is the backbone of the roadmap's "all game
 // variants stay, gated by flags" law — transcribed mechanically from the
-// upstream enum (order IS the value; Interface.cpp:1585 reads each by name
+// upstream enum (order IS the value; Interface.cpp:1590 reads each by name
 // from the game's gemrb.ini [resources]). The Distance/Feet2Pixels/WithinRange
 // family declared here is implemented in Core.cpp (ported separately);
 // GetMilliseconds is platform time (injected, platform-interface.md).
@@ -142,8 +142,8 @@ export const WB = Object.freeze({
 });
 
 /**
- * GameScript::TimeOfDay (Triggers.cpp:3965–3979) — the one day/dusk/night/morning law. Upstream
- * it is a trigger static that `Game::RestPartyInternal` also calls (Game.cpp:1858–1859), so it
+ * GameScript::TimeOfDay (Triggers.cpp:3975–3989) — the one day/dusk/night/morning law. Upstream
+ * it is a trigger static that `Game::RestPartyInternal` also calls (Game.cpp:1896–1897), so it
  * lives next to the band enum instead of being re-spelled at each call site.
  * @param {number} hour 0–23 game hour
  * @param {number} which TIMEOFDAY band
@@ -161,7 +161,7 @@ export function timeOfDay(hour, which) {
 	return 0;
 }
 
-/** Time-of-day bands (Triggers.cpp:3968–3973) — the TimeOfDay trigger's int0Parameter. */
+/** Time-of-day bands (Triggers.cpp:3978–3983) — the TimeOfDay trigger's int0Parameter. */
 export const TIMEOFDAY = Object.freeze({
 	DAY: 0, // 7–21
 	DUSK: 1, // 21
@@ -253,7 +253,7 @@ function strToNum(str, signed, bits, base = 0) {
 	return { val, end };
 }
 
-/** Unclamped-to-destination unsigned long conversion for GemMarkup.cpp:229.
+/** Unclamped-to-destination unsigned long conversion for GemMarkup.cpp:226.
  * Preserve the low bits through the 64-bit return value used by the port. */
 export function strtoul(str) {
 	const prefix = readIntegerPrefix(str, 0);
@@ -361,7 +361,7 @@ export function feet2Pixels(feet, angle) {
 	return Math.fround(r * feet);
 }
 
-// Interface::GameFeatures (Interface.h:306) and its accessors (Interface.cpp:1387–1400).
+// Interface::GameFeatures (Interface.h:308) and its accessors (Interface.cpp:1388–1401).
 // Structural deviation (UE-UA-5, decisions.md Round 81): the bits live here beside GFFlags,
 // not in Interface.js, so the low-level modules Interface.js's own import graph loads
 // (Scriptable, Spellbook, TileOverlay, …) can read the one store without an import cycle;
@@ -374,17 +374,17 @@ export function setGameFeatures(flags) {
 	gameFeatures = flags instanceof Set ? flags : new Set(flags ?? []);
 }
 
-/** Interface::SetFeature (Interface.cpp:1387–1390). */
+/** Interface::SetFeature (Interface.cpp:1388–1391). */
 export function setFeature(flag) {
 	gameFeatures.add(flag);
 }
 
-/** Interface::ClearFeature (Interface.cpp:1392–1395). */
+/** Interface::ClearFeature (Interface.cpp:1393–1396). */
 export function clearFeature(flag) {
 	gameFeatures.delete(flag);
 }
 
-/** Interface::HasFeature (Interface.cpp:1397–1400). */
+/** Interface::HasFeature (Interface.cpp:1398–1401). */
 export function hasFeature(flag) {
 	return gameFeatures.has(flag);
 }

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins resurrection.md's missing limb: what a level drain does to the corpse
 // that is later raised, and what resurrection does (and does not) write back.
-// Oracle: FXOpcodes.cpp:6197–6230 (LevelDrainModifier), 6351–6361
-// (Cure:LevelDrain), Actor.cpp:5455–5508 (Actor::Resurrect). Neither function
+// Oracle: FXOpcodes.cpp:6228–6261 (LevelDrainModifier), 6351–6361
+// (Cure:LevelDrain), Actor.cpp:5493–5546 (Actor::Resurrect). Neither function
 // touches XP or a class level — the drain is a stat effect, the raise is a
 // hit-point write — so the two laws are independent and are pinned that way.
 import assert from "node:assert/strict";
@@ -106,7 +106,7 @@ test("a one-level drain takes min(mod × 4, max − 1) hit points from max and c
 });
 
 test("the drain's skill loop is the six-stat skillStats[] list, not every thief skill", () => {
-	// FXOpcodes.cpp:6223–6226 names exactly IE_STEALTH, IE_TRAPS, IE_PICKPOCKET,
+	// FXOpcodes.cpp:6254–6257 names exactly IE_STEALTH, IE_TRAPS, IE_PICKPOCKET,
 	// IE_HIDEINSHADOWS, IE_DETECTILLUSIONS, IE_SETTRAPS. IE_OPENLOCKS is a real
 	// thief skill and is deliberately absent, so a drain never touches it.
 	const actor = body();
@@ -154,7 +154,7 @@ test("Cure:LevelDrain removes the drain records by opcode and never sticks", () 
 test("resurrection writes no max hit points, no XP and removes no effect", () => {
 	// A 30-hp creature at 0 hp, drained to 1 modified hp by a live op-216 record:
 	// the base stats still say 30, which is what the writer and the 2DA-based
-	// recompute read. Actor::Resurrect (Actor.cpp:5455–5508) writes none of them.
+	// recompute read. Actor::Resurrect (Actor.cpp:5493–5546) writes none of them.
 	const base = new Array(256).fill(0);
 	base[IE.IE_MAXHITPOINTS] = 30;
 	base[IE.IE_HITPOINTS] = 0;
@@ -195,7 +195,7 @@ test("resurrection writes no max hit points, no XP and removes no effect", () =>
 	assert.equal(base[IE.IE_MAXHITPOINTS], 30, "the drain is not undone by the raise");
 	assert.equal(base[IE.IE_LEVELDRAIN], 1);
 	assert.equal(base[IE.IE_XP], 50000, "resurrection writes no XP");
-	assert.deepEqual(removed, [], "the drain effect survives the raise (Actor.cpp:5505–5509)");
+	assert.deepEqual(removed, [], "the drain effect survives the raise (Actor.cpp:5543–5547)");
 	assert.deepEqual(
 		calls.filter(([name]) => name === "setStance"),
 		[["setStance", IE_ANI.EMERGE]],

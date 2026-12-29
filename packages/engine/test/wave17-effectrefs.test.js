@@ -7,10 +7,10 @@
 //   * PST `fx_overlay` passed "ArmorClassModifier" (5 sites) where the oracle's ref is
 //     "ACVsDamageTypeModifier" (PSTOpcodes.cpp:688) — four PST shield spells lost their
 //     AC limb; the same file's `SaveVs*` twins were right, which is why it read as fine.
-//   * IWD2 `LichTouch` passed "HoldCreature" for "State:Hold" (IWDOpcodes.cpp:299,794).
-//   * simulacrum passed "LevelDrain" for "LevelDrainModifier" (FXOpcodes.cpp:826,6863).
+//   * IWD2 `LichTouch` passed "HoldCreature" for "State:Hold" (IWDOpcodes.cpp:299,803).
+//   * simulacrum passed "LevelDrain" for "LevelDrainModifier" (FXOpcodes.cpp:826,6897).
 //   * the DisplayString suppression guard asked for "Protection:DisplayString" for
-//     "Protection:String" (FXOpcodes.cpp:830,4552), so it never matched a queue entry.
+//     "Protection:String" (FXOpcodes.cpp:830,4573), so it never matched a queue entry.
 // The sweep below is the gate wave 17 asked for: every string literal this tree hands to
 // resolveEffect/createEffect/createEffectCopy/applyEffectCopy, diffed against the registry.
 // SPDX-License-Identifier: GPL-2.0-or-later

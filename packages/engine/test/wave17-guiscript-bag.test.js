@@ -3,7 +3,7 @@
 //
 // GUIScript.cpp installs its method table on the very object it hands the scripts, so upstream's
 // `gs` and the scripts' `GemRB` are the same dictionary: `GemRB.UseItem` reads `gs->gameControl`
-// (GUIScript.cpp:11194–11279) and that is the GameControl the scripts call through. The port had
+// (GUIScript.cpp:11213–11298) and that is the GameControl the scripts call through. The port had
 // split the `core`/`displaymsg` seams across two objects — `guiScriptSvc()` for the scripts and
 // `guiScript` for the plugin's module services — and the facade was missing `gameControl`,
 // `itemTypes`, `generateAction`, `setCurrentContainer`, `getPlt`, `getPalette256` and

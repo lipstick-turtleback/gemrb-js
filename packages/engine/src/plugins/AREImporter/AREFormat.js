@@ -65,7 +65,7 @@ export const AREA_TYPE = Object.freeze({
 });
 
 // Door.h DOOR_* flags: DOOR_TRANSPARENT forces outdoor doors see-through at area load
-// (AREImporter.cpp:845); the rest feed FixIWD2DoorFlags below. Their one home is the Door
+// (AREImporter.cpp:836); the rest feed FixIWD2DoorFlags below. Their one home is the Door
 // model (core/Scriptable/Door.js:43–52). They are restated here, not imported, because
 // Scriptable.js imports AREA_TYPE from this module: importing Door.js back closes the cycle
 // Scriptable → AREFormat → Door → Highlightable → Scriptable and throws a TDZ error for
@@ -78,7 +78,7 @@ export const DOOR_SLIDE = 2048;
 export const DOOR_USEUPKEY = 0x4000;
 export const DOOR_LOCKEDINFOTEXT = 0x8000;
 export const DOOR_WARNINGINFOTEXT = 0x10000;
-// AREImporter.cpp:434–455 — FixIWD2DoorFlags: IWD2's V9.1 door bits mean different things
+// AREImporter.cpp:425–446 — FixIWD2DoorFlags: IWD2's V9.1 door bits mean different things
 // (DOOR_TRANSPARENT is its LOCKEDINFOTEXT, DOOR_KEY its SEETHROUGH, …). The reader remaps them
 // into GemRB's meanings (`reverse == false`) and the writer maps back (`reverse == true`).
 const GEMRB_DOOR_FLAGS = [
@@ -122,7 +122,7 @@ export class Are {
 		this.version = header.version;
 		/** @type {string} 8-char WED resref (tilemap + walls) */
 		this.wedResRef = header.wedResRef;
-		/** Header LastSave (AREImporter.cpp:285) → Map::LastSaveTime (:1487). */
+		/** Header LastSave (AREImporter.cpp:276) → Map::LastSaveTime (:1478). */
 		this.lastSave = header.lastSave ?? 0;
 		this.areaFlags = header.areaFlags;
 		this.areaType = header.areaType;
@@ -159,8 +159,8 @@ export class Are {
 		this.tileOffset = header.tileOffset;
 		this.songHeader = header.songHeader;
 		this.restHeader = header.restHeader;
-		// AREImporter.cpp:301–320 — V9.1 only. Anything else leaves it undefined: the importer
-		// resets AreaDifficulty to 0 for a short header (:301) and only the V9_1 branch reads a
+		// AREImporter.cpp:292–311 — V9.1 only. Anything else leaves it undefined: the importer
+		// resets AreaDifficulty to 0 for a short header (:292) and only the V9_1 branch reads a
 		// difficulty dword, so a `?? 0` here made every ARE V1.0 area look like a V9.1 area whose
 		// thresholds were unmet (AreaDifficulty 1 instead of 0 — wave-13 S2-02).
 		this.origAreaDifficulty = header.origAreaDifficulty;
@@ -177,13 +177,13 @@ export class Are {
 		return (this.areaFlags & AREA_TYPE.EXTENDED_NIGHT) !== 0;
 	}
 
-	/** Region where the ARE's embedded CRE blobs start (AREImporter.cpp:346). */
+	/** Region where the ARE's embedded CRE blobs start (AREImporter.cpp:337). */
 	get embeddedCreOffset() {
 		return this.exploredBitmapOffset + this.exploredBitmapSize;
 	}
 }
 
-/** AdjustPSTFlags (AREImporter.cpp:1637–1676) — PST map-animation flags mean something else
+/** AdjustPSTFlags (AREImporter.cpp:1628–1667) — PST map-animation flags mean something else
  * entirely (the comment there says mixing them "even tends to break things, like stopping
  * early, hiding under FoW"): clear everything, always sync, keep Active, and map PST's
  * BLEND (GemRB's Background bit) to BlendBlack and PST's NO_WALL (GemRB's Once bit) to
@@ -203,7 +203,7 @@ function adjustPstFlags(originalFlags) {
 /**
  * @param {{name: string, bytes: Uint8Array}} resource
  * @param {{hasFeature?: (flag: number) => boolean}} [options] `hasFeature` selects the
- *   game-dependent header fields (AUTOMAP_INI's extra dword, AREImporter.cpp:355–357)
+ *   game-dependent header fields (AUTOMAP_INI's extra dword, AREImporter.cpp:346–348)
  */
 export function parseAre(resource, options = {}) {
 	const { name, bytes } = resource;
@@ -219,7 +219,7 @@ export function parseAre(resource, options = {}) {
 
 	const header = { version };
 	header.wedResRef = reader.readResRef();
-	header.lastSave = reader.readDword(); // AREImporter.cpp:285 → Map::LastSaveTime (:1487)
+	header.lastSave = reader.readDword(); // AREImporter.cpp:276 → Map::LastSaveTime (:1478)
 	header.areaFlags = reader.readDword();
 	// BG1 area-connection fields are set but unused by the engine
 	reader.seek(0x48, GEM_STREAM_START);
@@ -231,7 +231,7 @@ export function parseAre(resource, options = {}) {
 	reader.readWord(); // wind speed (EE repurposes for water alpha)
 
 	if (bigheader) {
-		// AREImporter.cpp:301–320 — V9.1's `OrigAreaDifficulty` is a real header field: it
+		// AREImporter.cpp:292–311 — V9.1's `OrigAreaDifficulty` is a real header field: it
 		// selects which of an area's per-difficulty actors/spawns are live (`AreaDifficulty`
 		// 1/2/4 is derived from it against the average party level, and IniSpawn.2da /
 		// AreaCheck read the result). Read here and carried on the header (an earlier port
@@ -270,7 +270,7 @@ export function parseAre(resource, options = {}) {
 	header.tileOffset = reader.readDword();
 	header.songHeader = reader.readDword();
 	header.restHeader = reader.readDword();
-	// AREImporter.cpp:355–357 — `if (core->HasFeature(GFFlags::AUTOMAP_INI)) str->ReadDword(tmp)`
+	// AREImporter.cpp:346–348 — `if (core->HasFeature(GFFlags::AUTOMAP_INI)) str->ReadDword(tmp)`
 	// ("skipping unknown in PST"): the PST header carries one extra dword between the rest
 	// header and the note offset, so a PST area parsed without the skip shifted every later
 	// offset by four bytes.
@@ -292,13 +292,13 @@ export function parseAre(resource, options = {}) {
 
 export const MAX_RESCOUNT = 10; // core/Map.h:122
 
-const PST_NOTE_SIZE = 0x214; // AREImporter.cpp:1796
-const PST_NOTE_TEXT = 500; // :1307
-const NOTE_SIZE = 0x34; // :1796
+const PST_NOTE_SIZE = 0x214; // AREImporter.cpp:1787
+const PST_NOTE_TEXT = 500; // :1298
+const NOTE_SIZE = 0x34; // :1787
 
 /**
- * Whether an area carries classic PST's map notes: the extra header dword (AREImporter.cpp:355)
- * and the 532-byte records with inline text (:1294–1316). Upstream asks AUTOMAP_INI alone.
+ * Whether an area carries classic PST's map notes: the extra header dword (AREImporter.cpp:346)
+ * and the 532-byte records with inline text (:1285–1307). Upstream asks AUTOMAP_INI alone.
  *
  * Port extension: PST:EE keeps the feature (its doors, animations and corpses are classic PST's)
  * but stores its notes as BG2 does, with no extra dword. All 208 of its areas do, 241 notes of
@@ -307,8 +307,8 @@ const NOTE_SIZE = 0x34; // :1796
  */
 export const hasPstMapNotes = (hasFeature) =>
 	hasFeature(GFFlags.AUTOMAP_INI) && !hasFeature(GFFlags.HAS_EE_EFFECTS);
-export const ARE_VARIABLE_SIZE = 84; // AREImporter.cpp:1586–1593
-const ARE_TRAP_SIZE = 0x1c; // AREImporter.cpp:1350–1376
+export const ARE_VARIABLE_SIZE = 84; // AREImporter.cpp:1577–1584
+const ARE_TRAP_SIZE = 0x1c; // AREImporter.cpp:1341–1367
 
 /** Flags&1 in an actor stub: the CRE is NOT embedded (loaded by resref). */
 export const AF_CRE_NOT_LOADED = 1;
@@ -323,7 +323,7 @@ export const AF_CRE_NOT_LOADED = 1;
  * @param {Uint8Array} bytes whole ARE file
  * @param {Are} are parsed header
  * @param {{ hasFeature?: (flag: number) => boolean }} [options] `hasFeature` selects the
- *   INFOPOINT_DIALOGS tail (AREImporter.cpp:607–612)
+ *   INFOPOINT_DIALOGS tail (AREImporter.cpp:598–603)
  */
 export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) {
 	const r = new MemoryStream(are.name, bytes);
@@ -344,7 +344,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		return out;
 	};
 
-	// Actors (GetActor, AREImporter.cpp:1041) — sequential, stride 272.
+	// Actors (GetActor, AREImporter.cpp:1032) — sequential, stride 272.
 	const actors = section(are.actorStubOffset, are.actorCount, 272, (rd) => {
 		const name = rd.readRTrimString(32);
 		const pos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
@@ -353,7 +353,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const spawned = rd.readWord();
 		const maybeStar = String.fromCharCode(rd.readByte());
 		const difficultyMargin = rd.readByte();
-		const animationID = rd.readDword(); // GetActor: AREImporter.cpp:1041
+		const animationID = rd.readDword(); // GetActor: AREImporter.cpp:1032
 		const orientation = rd.readDword();
 		const removalTime = rd.readDword();
 		const maxDistance = rd.readWord(); // hunting range
@@ -367,12 +367,12 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const creResRef = rd.readResRef();
 		const creOffset = rd.readDword();
 		const creSize = rd.readDword();
-		// AREImporter.cpp:1090–1099 — iwd2's V9.1 stub carries the area script (SCR_AREA) and a
+		// AREImporter.cpp:1081–1090 — iwd2's V9.1 stub carries the area script (SCR_AREA) and a
 		// 120-byte tail; everywhere else the slot is the alternate name (32 B) + 96 reserved.
 		const altName = are.version === ARE_V9_1 ? "" : rd.readRTrimString(32);
 		const areaScript = are.version === ARE_V9_1 ? rd.readResRef() : "";
 		rd.seek(rd.Pos + (are.version === ARE_V9_1 ? 120 : 96), GEM_STREAM_START);
-		// Port deviation (owner directive, rule 25; ARE-CRESIZE-1): AREImporter.cpp:1101 ignores the
+		// Port deviation (owner directive, rule 25; ARE-CRESIZE-1): AREImporter.cpp:1092 ignores the
 		// size. OH8100's "Lounge Guard 1" has an offset and size 0; its creature is the named CRE.
 		const embedded = creOffset !== 0 && creSize !== 0 && (flags & AF_CRE_NOT_LOADED) === 0;
 		return {
@@ -407,7 +407,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		};
 	});
 
-	// InfoPoints (GetInfoPoint, AREImporter.cpp:545) — stride 0xC4.
+	// InfoPoints (GetInfoPoint, AREImporter.cpp:536) — stride 0xC4.
 	const infoPoints = section(are.infoPointsOffset, are.infoPointsCount, 0xc4, (rd) => {
 		const name = rd.readRTrimString(32);
 		const type = rd.readWord();
@@ -433,7 +433,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const keyResRef = rd.readResRef();
 		const script = rd.readResRef();
 		const usePoint = { x: rd.readWordSigned(), y: rd.readWordSigned() }; // TransitionWalkTo
-		// AREImporter.cpp:592–600 — the iwds ("all iwds have the alt point") store the
+		// AREImporter.cpp:583–591 — the iwds ("all iwds have the alt point") store the
 		// AlternatePoint as two scalars right after UsePoint and then skip only 26 bytes;
 		// every other game skips the whole 36-byte tail. The stride stays 0xC4 either way,
 		// so the two layouts only disagree about where the INFOPOINT_DIALOGS fields start
@@ -444,7 +444,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 			altPoint = { x: rd.readDwordSigned(), y: rd.readDwordSigned() };
 			rd.seek(rd.Pos + 26, GEM_STREAM_START);
 		}
-		// AREImporter.cpp:603–612 — bg2 seeks the 36 reserved bytes FIRST, then reads the
+		// AREImporter.cpp:594–603 — bg2 seeks the 36 reserved bytes FIRST, then reads the
 		// four INFOPOINT_DIALOGS fields (PST and, per its gemrb.ini, BG2:EE) at 0xAC–0xC4,
 		// the LAST 24 bytes of the 60-byte tail. The record stride is 0xC4 either way.
 		if (!hasFeature(GFFlags.IWD2_SCRIPTNAME)) rd.seek(rd.Pos + 36, GEM_STREAM_START);
@@ -456,9 +456,9 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 			enterWav = rd.readResRef(); // wavResRef
 			talkPos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
 			dialogName = rd.readDword(); // ieStrRef
-			dialog = rd.readResRef(); // SetDialog when IsASCII (AREImporter.cpp:689–695)
+			dialog = rd.readResRef(); // SetDialog when IsASCII (AREImporter.cpp:680–686)
 		}
-		// Port of the vertex/bbox handling at AREImporter.cpp:615-644.
+		// Port of the vertex/bbox handling at AREImporter.cpp:606-635.
 		const bbox = {
 			x: bboxOrigin.x,
 			y: bboxOrigin.y,
@@ -502,15 +502,15 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 			keyResRef,
 			script,
 			usePoint,
-			// Present only with IWD2_SCRIPTNAME (AREImporter.cpp:594–597); the writer emits
-			// it again at :2150–2153.
+			// Present only with IWD2_SCRIPTNAME (AREImporter.cpp:585–588); the writer emits
+			// it again at :2141–2144.
 			...(altPoint ? { altPoint } : {}),
-			// Present only with INFOPOINT_DIALOGS (AREImporter.cpp:607–612, 686–695).
+			// Present only with INFOPOINT_DIALOGS (AREImporter.cpp:598–603, 686–695).
 			...(talkPos ? { enterWav, talkPos, dialogName, dialog } : {}),
 		};
 	});
 
-	// Containers (GetContainer, AREImporter.cpp:703) — stride 0xC0.
+	// Containers (GetContainer, AREImporter.cpp:694) — stride 0xC0.
 	const containers = section(are.containersOffset, are.containersCount, 0xc0, (rd) => {
 		const name = rd.readRTrimString(32);
 		const pos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
@@ -524,7 +524,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const launchPos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
 		const bboxOrigin = { x: rd.readWordSigned(), y: rd.readWordSigned() };
 		// ReadRegion(asPoints): ReadPoint origin + UNSIGNED ReadSize corner
-		// (DataStream.cpp:99–108; AREImporter.cpp:736) — see SIGN-2.
+		// (DataStream.cpp:99–108; AREImporter.cpp:727) — see SIGN-2.
 		const bboxMax = { x: rd.readWord(), y: rd.readWord() };
 		const itemIndex = rd.readDword();
 		const itemCount = rd.readDword();
@@ -537,7 +537,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		rd.seek(rd.Pos + 4, GEM_STREAM_START); // break difficulty (unused)
 		const openFailureText = rd.readDword();
 		rd.seek(rd.Pos + 56, GEM_STREAM_START); // 14 reserved dwords
-		// AREImporter.cpp:748-774: piles (no polygon) get an approximate bbox.
+		// AREImporter.cpp:739-765: piles (no polygon) get an approximate bbox.
 		const bbox = {
 			x: bboxOrigin.x,
 			y: bboxOrigin.y,
@@ -579,18 +579,18 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		};
 	});
 
-	// Doors (GetDoor, AREImporter.cpp:802–993) — stride 0xC8 (200 B).
+	// Doors (GetDoor, AREImporter.cpp:793–984) — stride 0xC8 (200 B).
 	// Disc-confirmed on BG2-demo AR0700: doorsOffset 30708 + 8*200 ==
 	// verticesOffset 32308. The linkedInfo variant is gated per-record below:
 	// AUTOMAP_INI || V9_1 → 24 B + 8 B tail; otherwise 32 B ieVariable, no tail
-	// (both sum to the same 0xC8 stride, AREImporter.cpp:874–890).
+	// (both sum to the same 0xC8 stride, AREImporter.cpp:865–881).
 	const doors = section(are.doorsOffset, are.doorsCount, 0xc8, (rd) => {
 		const longName = rd.readRTrimString(32); // ieVariable (scripting name)
 		const shortName = rd.readResRef(); // "ID" (display name)
 		let flags = rd.readDword(); // doorFlags, Door.h DOOR_*
-		// AREImporter.cpp:842–844 — a V9.1 file stores iwd2's bit meanings.
+		// AREImporter.cpp:833–835 — a V9.1 file stores iwd2's bit meanings.
 		if (are.version === ARE_V9_1) flags = fixIwd2DoorFlags(flags, false);
-		// AREImporter.cpp:845: outdoor areas force DOOR_TRANSPARENT (512)
+		// AREImporter.cpp:836: outdoor areas force DOOR_TRANSPARENT (512)
 		// ("actually true only for fog-of-war, excluding other actors").
 		if (are.areaType & AREA_TYPE.OUTDOOR) flags |= DOOR_TRANSPARENT;
 		const openFirstVertex = rd.readDword();
@@ -599,7 +599,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const closedFirstVertex = rd.readDword();
 		// ReadRegion(asPoints): the second corner is absolute (cf. info points), and
 		// it comes from ReadSize — two UNSIGNED words (DataStream.cpp:99–108,
-		// AREImporter.cpp:851–852). Only the `w -= x` / `h -= y` fold is signed
+		// AREImporter.cpp:842–843). Only the `w -= x` / `h -= y` fold is signed
 		// (Region::w is an int), which the subtraction below already gives — SIGN-3.
 		const openedBBox = { x: rd.readWordSigned(), y: rd.readWordSigned() };
 		openedBBox.w = rd.readWord() - openedBBox.x;
@@ -614,7 +614,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const hp = rd.readWord();
 		const ac = rd.readWord();
 		// openResRef — an empty value falls back to defsound.2da DEF_OPEN/DEF_HOPEN in
-		// importArea (AREImporter.cpp:970–983).
+		// importArea (AREImporter.cpp:961–974).
 		const openSound = rd.readResRef();
 		const closeSound = rd.readResRef();
 		const cursor = rd.readDword();
@@ -626,25 +626,25 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const keyResRef = rd.readResRef();
 		const script = rd.readResRef(); // script0
 		const discoveryDifficulty = rd.readDword();
-		const lockDifficulty = rd.readDword(); // lockRemoval → LockDifficulty (:990)
+		const lockDifficulty = rd.readDword(); // lockRemoval → LockDifficulty (:981)
 		const toOpen = [
 			{ x: rd.readWordSigned(), y: rd.readWordSigned() },
 			{ x: rd.readWordSigned(), y: rd.readWordSigned() },
 		];
-		let openFailureText = rd.readDword(); // openStrRef → LockedStrRef (:985)
+		let openFailureText = rd.readDword(); // openStrRef → LockedStrRef (:976)
 		// Leave the default sound untouched; the 0→-1 rewrite is the
-		// !UseAsLibrary branch (:986) — we never load areas as a library.
+		// !UseAsLibrary branch (:977) — we never load areas as a library.
 		// ieStrRef(-1) is unsigned, so the rewrite is 0xffffffff (keeps the
 		// writer's u32 re-encode a stable fixed point; cf. ar0100's one door).
 		if (openFailureText === 0) openFailureText = 0xffffffff;
-		// AREImporter.cpp:874–890 — the 24 B linkedInfo variant applies when
+		// AREImporter.cpp:865–881 — the 24 B linkedInfo variant applies when
 		// AUTOMAP_INI || version == V9_1; otherwise linkedInfo is a 32 B ieVariable
 		// (ReadVariable) and there is NO 8 B tail (the tail seek is AUTOMAP_INI-only).
 		// BG2:EE has AutomapINI = 0, so its V1.0 doors use the 32 B layout.
 		const automapIni = hasFeature(GFFlags.AUTOMAP_INI);
 		const linkedInfo = rd.readRTrimString(automapIni || are.version === ARE_V9_1 ? 24 : 32);
 		// an InfoPoint NAME paired by Door::UpdateDoor via TileMap::GetInfoPoint(ieVariable)
-		// (Door.cpp:91–98, TileMap.cpp:307–315).
+		// (Door.cpp:91–98, TileMap.cpp:311–319).
 		const nameStrRef = rd.readDword(); // trigger name
 		const dialog = rd.readResRef();
 		if (automapIni) rd.seek(rd.Pos + 8, GEM_STREAM_START); // AUTOMAP_INI tail seek, :885–886
@@ -694,7 +694,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		};
 	});
 
-	// Spawn points (GetSpawnPoint, AREImporter.cpp:996) — stride 0xC8.
+	// Spawn points (GetSpawnPoint, AREImporter.cpp:987) — stride 0xC8.
 	const spawns = section(are.spawnOffset, are.spawnCount, 0xc8, (rd) => {
 		const name = rd.readRTrimString(32);
 		const pos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
@@ -733,7 +733,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		};
 	});
 
-	// Entrances (inline loop, AREImporter.cpp:1567) — stride 104.
+	// Entrances (inline loop, AREImporter.cpp:1558) — stride 104.
 	const entrances = section(are.entrancesOffset, are.entrancesCount, 104, (rd) => {
 		const name = rd.readRTrimString(32);
 		const pos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
@@ -741,7 +741,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		return { name, pos, face, ignoredGarbage: rd.read(66) };
 	});
 
-	// Ground/container items (Interface::ReadItem, Interface.cpp:3229) — 20 B.
+	// Ground/container items (Interface::ReadItem, Interface.cpp:3231) — 20 B.
 	const items = section(are.itemsOffset, are.itemsCount, 20, (rd) => {
 		const resref = rd.readResRef();
 		const expired = rd.readWord();
@@ -750,7 +750,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		return { resref, expired, usages, flags };
 	});
 
-	// Area animations (GetAreaAnimation, AREImporter.cpp:1184) — 76 B.
+	// Area animations (GetAreaAnimation, AREImporter.cpp:1175) — 76 B.
 	const animations = section(are.animationOffset, are.animationCount, 76, (rd) => {
 		const name = rd.readRTrimString(32);
 		const pos = { x: rd.readWordSigned(), y: rd.readWordSigned() };
@@ -759,7 +759,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const sequence = rd.readWord();
 		const frame = rd.readWord();
 		const originalFlags = rd.readDword();
-		// AREImporter.cpp:1215–1222 — PST remaps the map-animation bits on load.
+		// AREImporter.cpp:1206–1213 — PST remaps the map-animation bits on load.
 		const flags = hasFeature(GFFlags.AUTOMAP_INI) ? adjustPstFlags(originalFlags) : originalFlags;
 		const height = rd.readWordSigned();
 		const transparency = rd.readWord();
@@ -788,7 +788,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		};
 	});
 
-	// Ambients (GetAmbient, AREImporter.cpp:1225) — 212 B.
+	// Ambients (GetAmbient, AREImporter.cpp:1216) — 212 B.
 	const ambients = section(are.ambientOffset, are.ambientCount, 212, (rd) => {
 		const name = rd.readRTrimString(32);
 		const origin = { x: rd.readWordSigned(), y: rd.readWordSigned() };
@@ -801,7 +801,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		for (let s = 0; s < MAX_RESCOUNT; s++) sounds.push(rd.readResRef());
 		const soundCount = rd.readWord();
 		rd.seek(rd.Pos + 2, GEM_STREAM_START);
-		// AREImporter.cpp:1245,1247 — `ambient->interval = interval * 1000` in `tick_t`
+		// AREImporter.cpp:1236,1238 — `ambient->interval = interval * 1000` in `tick_t`
 		// (32-bit): the product wraps before it is stored, so 4294968 ms becomes 704, not
 		// 4294968000 (SCENE23-F4). Math.imul gives that low 32 bits.
 		const interval = Math.imul(rd.readDword(), 1000) >>> 0; // ms in the engine
@@ -825,13 +825,13 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		};
 	});
 
-	// Automap notes (GetAutomapNotes, AREImporter.cpp:1262–1316). PST's coordinates stay in
+	// Automap notes (GetAutomapNotes, AREImporter.cpp:1253–1307). PST's coordinates stay in
 	// small-map space and its text stays raw here: both conversions need the live map.
 	const readPstNote = (rd) => {
-		const px = rd.readDword(); // :1297–1300, two plain dwords; readPoint is 16-bit
+		const px = rd.readDword(); // :1288–1291, two plain dwords; readPoint is 16-bit
 		const py = rd.readDword();
 		const text = rd.read(PST_NOTE_TEXT);
-		const zero = text.indexOf(0); // StringView(bytes) stops at the terminator (:1311)
+		const zero = text.indexOf(0); // StringView(bytes) stops at the terminator (:1302)
 		return {
 			smallPoint: { x: px, y: py },
 			text: zero < 0 ? text : text.subarray(0, zero),
@@ -851,7 +851,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		? section(are.noteOffset, are.noteCount, PST_NOTE_SIZE, readPstNote)
 		: section(are.noteOffset, are.noteCount, NOTE_SIZE, readNote);
 
-	// AREImporter.cpp:1581–1593: area locals occupy 84 bytes, including
+	// AREImporter.cpp:1572–1584: area locals occupy 84 bytes, including
 	// the 40-byte tail. Defaults from var.var belong to the Game layer.
 	const variables = section(are.variablesOffset, are.variablesCount, ARE_VARIABLE_SIZE, (rd) => {
 		const name = rd.readRTrimString(32);
@@ -861,7 +861,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		return { name, value };
 	});
 
-	// GetTrap (AREImporter.cpp:1350–1385). A bad payload invalidates only its trap.
+	// GetTrap (AREImporter.cpp:1341–1376). A bad payload invalidates only its trap.
 	if (
 		are.trapCount &&
 		(are.trapOffset < 0xcc || are.trapOffset + are.trapCount * ARE_TRAP_SIZE > bytes.length)
@@ -873,7 +873,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const resref = rd.readResRef();
 		const effectOffset = rd.readDword();
 		const effectSize = rd.readWord();
-		// AREImporter.cpp:1366–1370: a trap size that isn't a whole number of
+		// AREImporter.cpp:1357–1361: a trap size that isn't a whole number of
 		// 0x108 effect records logs an ERROR and drops the trap (return false).
 		const trapEffectCount = Math.trunc(effectSize / CRE_EFFECT_V2_SIZE);
 		if (trapEffectCount * CRE_EFFECT_V2_SIZE !== effectSize) {
@@ -920,14 +920,14 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 			songList,
 			dayAmbients: mainAmbients(),
 			nightAmbients: mainAmbients(),
-			reverbID: r.readDword(), // :1518–1521 — at SongHeader+80; 0 = NO_REVERB
+			reverbID: r.readDword(), // :1509–1512 — at SongHeader+80; 0 = NO_REVERB
 		};
 	}
 
-	// Rest encounter header at RestHeader (GetRestHeader, AREImporter.cpp:522).
+	// Rest encounter header at RestHeader (GetRestHeader, AREImporter.cpp:513).
 	let restHeader = null;
 	if (are.restHeader !== 0) {
-		r.seek(are.restHeader + 32, GEM_STREAM_START); // skip the name (:1525)
+		r.seek(are.restHeader + 32, GEM_STREAM_START); // skip the name (:1516)
 		const strrefs = [];
 		for (let s = 0; s < MAX_RESCOUNT; s++) strrefs.push(r.readDword());
 		const creatureRefs = [];
@@ -935,7 +935,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		restHeader = {
 			strrefs,
 			creatureRefs,
-			// AREImporter.cpp:535–537 — CreatureNum is clamped to MAX_RESCOUNT.
+			// AREImporter.cpp:526–528 — CreatureNum is clamped to MAX_RESCOUNT.
 			creatureNum: Math.min(r.readWord(), MAX_RESCOUNT),
 			difficulty: r.readWord(),
 			duration: r.readDword(),
@@ -948,7 +948,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		};
 	}
 
-	// Tiled objects (GetTile, AREImporter.cpp:1406–1428) — 104-byte (0x68) disc records:
+	// Tiled objects (GetTile, AREImporter.cpp:1397–1419) — 104-byte (0x68) disc records:
 	// name 32, tileset 8, flags dword, openIndex dword, openCount word, closedCount word,
 	// closedIndex dword, 48 reserved (NI TiledObject.java:120–128 agrees). GemRB's own
 	// PutTiles writer emits 108-byte records (all-dword split) — an upstream writer/reader
@@ -957,11 +957,11 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		const name = rd.readRTrimString(32);
 		const tileset = rd.readResRef();
 		const flags = rd.readDword();
-		const openIndex = rd.readDword(); // :1416 dword ("PrimarySearchSquareStart")
-		const openCount = rd.readWord(); // :1417 word
-		const closedCount = rd.readWord(); // :1418 word
-		const closedIndex = rd.readDword(); // :1419 dword
-		rd.seek(rd.Pos + 48, GEM_STREAM_START); // 12 reserved dwords, :1422
+		const openIndex = rd.readDword(); // :1407 dword ("PrimarySearchSquareStart")
+		const openCount = rd.readWord(); // :1408 word
+		const closedCount = rd.readWord(); // :1409 word
+		const closedIndex = rd.readDword(); // :1410 dword
+		rd.seek(rd.Pos + 48, GEM_STREAM_START); // 12 reserved dwords, :1413
 		return { name, tileset, flags, openIndex, openCount, closedCount, closedIndex };
 	});
 
@@ -980,7 +980,7 @@ export function parseAreEntities(bytes, are, { hasFeature = () => false } = {}) 
 		traps,
 		variables,
 		tiles,
-		// AREImporter.cpp:1621–1624. AreaMap clips these bytes to its fog dimensions.
+		// AREImporter.cpp:1612–1615. AreaMap clips these bytes to its fog dimensions.
 		exploredBitmap: bytes.slice(
 			are.exploredBitmapOffset,
 			are.exploredBitmapOffset + are.exploredBitmapSize,
@@ -1001,16 +1001,16 @@ export function actorCreBytes(bytes, actor) {
 	return bytes.subarray(actor.creOffset, actor.creOffset + actor.creSize);
 }
 
-// ARE writer — the mirror of parseAre/parseAreEntities (PutArea, AREImporter.cpp:1655–2614).
+// ARE writer — the mirror of parseAre/parseAreEntities (PutArea, AREImporter.cpp:1646–2605).
 // Round-tripping decoded entities is what lets the savegame exporter re-emit ARE files and what
 // makes the entity decoder testable against a synthetic fixture. Original layout quirks (garbage
 // fields, max-corner bboxes, dword enums) are re-encoded exactly.
 //
 // Both formats upstream writes are supported: `AREAV1.0` (BG/PST) and the V9.1/IWD2 body, whose
-// header is 16 bytes longer and whose actor-stub tail and door flags differ (:1690, :1825–1830,
-// :2272–2280, :1893–1896). Tiles, notes, variables, doors, traps, ambients, songs, the rest
+// header is 16 bytes longer and whose actor-stub tail and door flags differ (:1681, :1816–1821,
+// :2263–2271, :1884–1887). Tiles, notes, variables, doors, traps, ambients, songs, the rest
 // header and the explored bitmap are all written; the two tile *index* fields stay 0 exactly as
-// PutTiles writes them (:2493–2506). Every section the reader decodes is written back, so
+// PutTiles writes them (:2484–2497). Every section the reader decodes is written back, so
 // decode(encode(x)) == x holds for the fields the port models.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -1044,18 +1044,18 @@ const region = (w, bbox) => {
  */
 export function serializeAre(input) {
 	const e = input.entities;
-	// GetInfoPoint's INFOPOINT_DIALOGS tail (AREImporter.cpp:2149–2160) exists only for games that
+	// GetInfoPoint's INFOPOINT_DIALOGS tail (AREImporter.cpp:2140–2151) exists only for games that
 	// set the feature (PST, BG2:EE); the caller passes it in (top-level or under entities).
 	const writeInfopointDialogs =
 		input.hasInfopointDialogs === true || e.hasInfopointDialogs === true;
-	// PutInfoPoint's IWD2 tail (AREImporter.cpp:2150–2153): the game writes the AlternatePoint
+	// PutInfoPoint's IWD2 tail (AREImporter.cpp:2141–2144): the game writes the AlternatePoint
 	// back as two dwords plus 28 reserved bytes instead of the 36-byte fill. Note what upstream
-	// does NOT do: the reader skips 26 bytes there (:594–597) while the writer emits 28, so an
+	// does NOT do: the reader skips 26 bytes there (:585–588) while the writer emits 28, so an
 	// iwd area's INFOPOINT_DIALOGS tail would sit two bytes early — no iwd game sets that
 	// feature, and the port reproduces both halves rather than reconciling them.
 	const writeIwd2InfoPoint = input.hasIwd2Scriptname === true || e.hasIwd2Scriptname === true;
 	// PutDoors' linkedInfo variant is AUTOMAP_INI-only on the writer side
-	// (AREImporter.cpp:885–891 — the reader also admits V9_1, the writer does not).
+	// (AREImporter.cpp:876–882 — the reader also admits V9_1, the writer does not).
 	const writeAutomapIni = input.hasAutomapIni === true;
 	const writePstNotes = input.hasPstMapNotes === true;
 	const areVersion = input.version === ARE_V9_1 ? ARE_V9_1 : ARE_V1_0;
@@ -1081,9 +1081,9 @@ export function serializeAre(input) {
 
 	// Layout: header (0x11c, incl. 56 B reserved tail), then sections in
 	// order; section offsets computed here and patched into the header after.
-	// AREImporter.cpp:1690 — `headersize = static_cast<int>(map->version) + 0x11c`:
+	// AREImporter.cpp:1681 — `headersize = static_cast<int>(map->version) + 0x11c`:
 	// AREVersion::V9_1 is 16, so an IWD2 header carries 16 extra bytes (the OrigAreaDifficulty
-	// dword + 12 fill, PutHeader :1825–1830) and every section moves down by them.
+	// dword + 12 fill, PutHeader :1816–1821) and every section moves down by them.
 	const writeV91 = areVersion === ARE_V9_1;
 	const HEADER = 0x11c + (writeV91 ? 16 : 0);
 	const off = {};
@@ -1094,7 +1094,7 @@ export function serializeAre(input) {
 		return at;
 	};
 	// GemRB writes the embedded CREs together before the actor stubs
-	// (AREImporter.cpp:2208–2224). Absolute offsets make the remaining
+	// (AREImporter.cpp:2199–2215). Absolute offsets make the remaining
 	// section order independent of GemRB's save writer.
 	const creOffset = p;
 	for (const actor of e.actors) {
@@ -1114,7 +1114,7 @@ export function serializeAre(input) {
 	off.variable = place(e.variables.length * ARE_VARIABLE_SIZE);
 	const exploredBitmap = e.exploredBitmap ?? new Uint8Array();
 	off.explored = place(exploredBitmap.length);
-	// PutEffects (AREImporter.cpp:2413–2443) / PutTraps (AREImporter.cpp:2445–2485).
+	// PutEffects (AREImporter.cpp:2404–2434) / PutTraps (AREImporter.cpp:2436–2476).
 	const trapEffects = traps.map(({ effects }) => {
 		const size = effects.length * CRE_EFFECT_V2_SIZE;
 		if (size > 0xffff || effects.some((effect) => effect.length !== CRE_EFFECT_V2_SIZE))
@@ -1125,14 +1125,14 @@ export function serializeAre(input) {
 	off.doors = place(e.doors.length * 0xc8);
 	off.anim = place(e.animations.length * 76);
 	off.tiles = place((e.tiles?.length ?? 0) * 0x6c);
-	// SongHeader is ALWAYS the header size (AREImporter.cpp:1689); the block is
-	// SongList*4 + 0x68 = 144 B (PutMapAmbients :2520–2536: ambients + reverb + 60 fill)
+	// SongHeader is ALWAYS the header size (AREImporter.cpp:1680); the block is
+	// SongList*4 + 0x68 = 144 B (PutMapAmbients :2511–2527: ambients + reverb + 60 fill)
 	off.song = place(144);
 	// RestHeader block is 0xe4 = 228 B and always exists — `RestHeader = headersize;
-	// headersize += 0xe4` runs unconditionally (AREImporter.cpp:1696–1697), and PutHeader
-	// writes that offset without a count test (:1867–1868; wave-14 S3-04).
+	// headersize += 0xe4` runs unconditionally (AREImporter.cpp:1687–1688), and PutHeader
+	// writes that offset without a count test (:1858–1859; wave-14 S3-04).
 	off.rest = place(228);
-	off.note = place(e.notes.length * (writePstNotes ? PST_NOTE_SIZE : NOTE_SIZE)); // :1796
+	off.note = place(e.notes.length * (writePstNotes ? PST_NOTE_SIZE : NOTE_SIZE)); // :1787
 
 	const w = new ByteWriter();
 	w.bytes(new TextEncoder().encode(areVersion));
@@ -1148,16 +1148,16 @@ export function serializeAre(input) {
 	w.u16(0); // wind speed
 	if (w.size !== 0x54) throw new Error(`header cursor drift at ${w.size}`);
 	if (writeV91) {
-		// PutHeader :1825–1830 — iwd2's OrigAreaDifficulty then 12 reserved bytes.
+		// PutHeader :1816–1821 — iwd2's OrigAreaDifficulty then 12 reserved bytes.
 		w.u32(input.origAreaDiff ?? 0);
-		w.pad(12); // WriteFilling(12), PutHeader :1830
+		w.pad(12); // WriteFilling(12), PutHeader :1821
 	}
 	// empty sections write offset 0 (PutHeader: `Count ? Offset : 0`)
 	w.u32(e.actors.length ? off.actor : 0).u16(e.actors.length);
 	// InfoPointsOffset/EntrancesOffset/VerticesOffset are written unconditionally
-	// (PutHeader :1830,1832,1838) — unlike the counts that precede/follow them (:1828,1829).
+	// (PutHeader :1821,1832,1838) — unlike the counts that precede/follow them (:1819,1829).
 	// The written EntrancesOffset is still the computed value, and CalculateHeaderSize
-	// computes it as `EntrancesCount ? headersize : 0` (:1786–1788), so an area without
+	// computes it as `EntrancesCount ? headersize : 0` (:1777–1779), so an area without
 	// entrances stores 0 there (wave-15 W15-15).
 	w.u16(e.infoPoints.length).u32(off.infoPoint);
 	w.u32(e.spawns.length ? off.spawn : 0).u32(e.spawns.length);
@@ -1169,14 +1169,14 @@ export function serializeAre(input) {
 	w.u32(e.variables.length ? off.variable : 0).u32(e.variables.length);
 	w.u32(0); // unused TiledObjectFlagCount/Offset (reader consumes one dword)
 	fixed(w, input.scriptName ?? "", 8);
-	w.u32(exploredBitmap.length).u32(off.explored); // AREImporter.cpp:1858–1859
+	w.u32(exploredBitmap.length).u32(off.explored); // AREImporter.cpp:1849–1850
 	w.u32(e.doors.length).u32(e.doors.length ? off.doors : 0); // doors
 	w.u32(e.animations.length).u32(e.animations.length ? off.anim : 0);
-	// TileCount/TileOffset — Count ? Offset : 0 (PutHeader :1865–1866)
+	// TileCount/TileOffset — Count ? Offset : 0 (PutHeader :1856–1857)
 	w.u32(e.tiles?.length ?? 0).u32(e.tiles?.length ? off.tiles : 0);
-	w.u32(off.song).u32(off.rest); // SongHeader/RestHeader always written (:1867–1868)
+	w.u32(off.song).u32(off.rest); // SongHeader/RestHeader always written (:1858–1859)
 	// PST's automap fill: an extra 0xffffffff dword *before* the note table, which shrinks the
-	// reserved tail to 52 bytes (:1869–1874). Only games with the feature carry it — without one
+	// reserved tail to 52 bytes (:1860–1865). Only games with the feature carry it — without one
 	// the notes follow RestHeader directly, so writing it unconditionally would shift them.
 	// Without it a PST area cannot round-trip (wave-14 S3-03).
 	if (writePstNotes) w.u32(0xffffffff);
@@ -1205,8 +1205,8 @@ export function serializeAre(input) {
 		w.i16(a.pos.x).i16(a.pos.y).i16(a.destination.x).i16(a.destination.y);
 		w.u32(creSize ? a.flags & ~AF_CRE_NOT_LOADED : a.flags).u16(a.spawned);
 		w.u8(a.maybeStar ? a.maybeStar.charCodeAt(0) : 0);
-		// "actor animation" dword (AREImporter.cpp:1041): GemRB ignores it
-		// ("unused", AREImporter.cpp:1066), but the parser keeps it, so the
+		// "actor animation" dword (AREImporter.cpp:1032): GemRB ignores it
+		// ("unused", AREImporter.cpp:1057), but the parser keeps it, so the
 		// writer must echo it for exact round-trips.
 		w.u8(a.difficultyMargin ?? 0).u32(a.animationID ?? 0);
 		w.u32(a.orientation).u32(a.removalTime).u16(a.maxDistance).pad(2);
@@ -1220,8 +1220,8 @@ export function serializeAre(input) {
 			.u32(creSize || a.creSize);
 		nextCre += creSize;
 		if (writeV91) {
-			// AREImporter.cpp:2272–2276 — iwd2 writes the area script then 120 reserved bytes,
-			// in the slot that is the alternate name elsewhere (:2277–2280).
+			// AREImporter.cpp:2263–2267 — iwd2 writes the area script then 120 reserved bytes,
+			// in the slot that is the alternate name elsewhere (:2268–2271).
 			w.resRef(a.areaScript ?? "");
 			w.pad(120);
 		} else {
@@ -1246,7 +1246,7 @@ export function serializeAre(input) {
 		w.i16(ip.infoLaunchPoint?.x ?? 0).i16(ip.infoLaunchPoint?.y ?? 0);
 		w.resRef(ip.keyResRef ?? "").resRef(ip.script ?? "");
 		w.i16(ip.usePoint?.x ?? 0).i16(ip.usePoint?.y ?? 0);
-		// PutRegions (AREImporter.cpp:2149–2163): WriteFilling(36) FIRST, then with
+		// PutRegions (AREImporter.cpp:2140–2154): WriteFilling(36) FIRST, then with
 		// INFOPOINT_DIALOGS the wav/talkPos/dialogName/dialog fields, else WriteFilling(24).
 		if (writeIwd2InfoPoint) {
 			w.u32(ip.altPoint?.x ?? 0)
@@ -1342,10 +1342,10 @@ export function serializeAre(input) {
 		fixed(w, v.name, 32);
 		w.pad(8)
 			.u32(v.value ?? 0)
-			.pad(40); // AREImporter.cpp:2328–2337
+			.pad(40); // AREImporter.cpp:2319–2328
 	}
 	at("explored", off.explored);
-	w.bytes(exploredBitmap); // AREImporter.cpp:2489–2490
+	w.bytes(exploredBitmap); // AREImporter.cpp:2480–2481
 	for (const [i, { effects }] of traps.entries()) {
 		at("projectile trap effects", trapEffects[i].offset);
 		for (const effect of effects) w.bytes(effect);
@@ -1359,9 +1359,9 @@ export function serializeAre(input) {
 	}
 	at("doors", off.doors);
 	for (const d of e.doors) {
-		// 0xC8 record, the exact mirror of GetDoor (AREImporter.cpp:802–993).
+		// 0xC8 record, the exact mirror of GetDoor (AREImporter.cpp:793–984).
 		fixed(w, d.longName ?? "", 32); // ieVariable longName
-		// AREImporter.cpp:1893–1896 — a V9.1 door stores iwd2's bit meanings.
+		// AREImporter.cpp:1884–1887 — a V9.1 door stores iwd2's bit meanings.
 		w.resRef(d.shortName ?? "").u32(
 			(writeV91 ? fixIwd2DoorFlags(d.flags >>> 0, true) : (d.flags ?? 0)) >>> 0,
 		);
@@ -1391,12 +1391,12 @@ export function serializeAre(input) {
 			.i16(d.toOpen?.[1]?.y ?? 0);
 		w.u32(d.openFailureText ?? 0);
 		if (writeAutomapIni) {
-			fixed(w, d.linkedInfo ?? "", 24); // WriteString(_, 24), PutDoors :886
+			fixed(w, d.linkedInfo ?? "", 24); // WriteString(_, 24), PutDoors :877
 			w.u32(d.nameStrRef ?? 0);
 			w.resRef(d.dialog ?? "");
-			w.pad(8); // AUTOMAP_INI tail, PutDoors :892
+			w.pad(8); // AUTOMAP_INI tail, PutDoors :883
 		} else {
-			fixed(w, d.linkedInfo ?? "", 32); // WriteVariable, PutDoors :887–888
+			fixed(w, d.linkedInfo ?? "", 32); // WriteVariable, PutDoors :878–879
 			w.u32(d.nameStrRef ?? 0);
 			w.resRef(d.dialog ?? "");
 		}
@@ -1418,13 +1418,13 @@ export function serializeAre(input) {
 	}
 	at("tiles", off.tiles);
 	for (const t of e.tiles ?? []) {
-		// PutTiles (AREImporter.cpp:2493–2507) — 0x6c/108-byte tile object (upstream's
+		// PutTiles (AREImporter.cpp:2484–2498) — 0x6c/108-byte tile object (upstream's
 		// all-dword writer layout; the disc/reader stride is 0x68, see the reader above).
 		fixed(w, t.name ?? "", 32); // WriteVariable: 32-byte name
 		w.resRef(t.tileset ?? "");
 		// WriteDword(flags), WriteDword(openCount), WriteDword(0), WriteDword(closedCount),
 		// WriteDword(0) — "can't write tiles, otherwise now we should write a tile index"
-		// (:2496–2502). The index fields are dropped, not relocated.
+		// (:2487–2493). The index fields are dropped, not relocated.
 		w.u32(t.flags ?? 0)
 			.u32(t.openCount ?? 0)
 			.u32(0);
@@ -1432,10 +1432,10 @@ export function serializeAre(input) {
 		w.pad(48);
 	}
 	at("songs", off.song);
-	// PutArea songs (AREImporter.cpp:2566–2569) then PutMapAmbients (:2520–2536): song list,
+	// PutArea songs (AREImporter.cpp:2557–2560) then PutMapAmbients (:2511–2527): song list,
 	// day/night ambients, reverb dword (0 when invalid), 60 B fill — always written. A missing
 	// entry is 0: `std::array<ieDword, MAX_RESCOUNT> SongList {}` is zero-initialised
-	// (Map.h:470); the old 0xffffffff filler invented a value (wave-16 W16-S2-03).
+	// (Map.h:472); the old 0xffffffff filler invented a value (wave-16 W16-S2-03).
 	{
 		const songs = e.songs ?? {};
 		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(songs.songList?.[i] ?? 0);
@@ -1452,7 +1452,7 @@ export function serializeAre(input) {
 	// are the zero/0xffffffff defaults a fresh area carries.
 	if (!e.restHeader) w.pad(228);
 	if (e.restHeader) {
-		w.pad(32); // empty label — "skip the name" on load (:1525, :2540)
+		w.pad(32); // empty label — "skip the name" on load (:1516, :2540)
 		for (let i = 0; i < MAX_RESCOUNT; i++) w.u32(e.restHeader.strrefs[i] ?? 0xffffffff);
 		for (let i = 0; i < MAX_RESCOUNT; i++) w.resRef(e.restHeader.creatureRefs[i] ?? "");
 		w.u16(e.restHeader.creatureNum ?? 0).u16(e.restHeader.difficulty ?? 0);
@@ -1477,7 +1477,7 @@ export function serializeAre(input) {
 			.i16(n.point.y)
 			.u32(n.strref ?? 0);
 		w.u16(n.location ?? 0).u16(n.color ?? 0);
-		w.u32(n.id ?? 0).pad(36); // PutMapnotes writes 11 + i here (AREImporter.cpp:2401–2405)
+		w.u32(n.id ?? 0).pad(36); // PutMapnotes writes 11 + i here (AREImporter.cpp:2392–2396)
 	}
 	return w.build();
 }

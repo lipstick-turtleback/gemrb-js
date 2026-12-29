@@ -119,7 +119,7 @@ export function computeWaitUsec(duration, decodeMicros, copyMicros) {
 /** MVEPlayer (MVEPlayer.h:15–60). */
 export class MVEPlayer extends MoviePlayer {
 	/**
-	 * `PLUGIN_IE_RESOURCE(MVEPlayer, "mve", (ieWord) IE_MVE_CLASS_ID)` (MVEPlayer.cpp:447)
+	 * `PLUGIN_IE_RESOURCE(MVEPlayer, "mve", (ieWord) IE_MVE_CLASS_ID)` (MVEPlayer.cpp:450)
 	 * registers `&MVEPlayer::ID` with the plugin manager; this port's movie factory
 	 * (MoviePlayer.js registerMoviePlayerResource) keys on the same static TypeID.
 	 */
@@ -375,7 +375,7 @@ export class MVEPlayer extends MoviePlayer {
 
 		// The blittable pixels: RGB555 reads 16-bit samples, RGBPAL8 reads bytes. This is the
 		// buffer *base* only — CopyFrame takes the view at the live `back_buf1` (see below),
-		// because RenderFrame alternates halves on every delta frame (MVEPlayer.cpp:419–423).
+		// because RenderFrame alternates halves on every delta frame (MVEPlayer.cpp:422–426).
 		this.framePixels =
 			this.movieFormat === BufferFormat.RGB555
 				? new Uint16Array(
@@ -418,8 +418,8 @@ export class MVEPlayer extends MoviePlayer {
 			return;
 		}
 
-		const s = videoBuffer.size(); // :201
-		// :202–203 — `int dX = unsigned(s.w - gstData.width) >> 1`; the cast is kept so
+		const s = videoBuffer.size(); // :203
+		// :204–205 — `int dX = unsigned(s.w - gstData.width) >> 1`; the cast is kept so
 		// an undersized target behaves exactly as upstream instead of turning negative.
 		const dX = ((s.w - this.gstData.width) >>> 0) >> 1;
 		const dY = ((s.h - this.gstData.height) >>> 0) >> 1;
@@ -436,7 +436,7 @@ export class MVEPlayer extends MoviePlayer {
 			);
 		}
 
-		// :205–210 — CopyPixels(Region, back_buf1, nullptr, &palette). The half comes from the
+		// :207–212 — CopyPixels(Region, back_buf1, nullptr, &palette). The half comes from the
 		// live `back_buf1`, not from a view pinned at byte 0: RenderFrame swaps the halves on
 		// every delta frame (:419–423), so a pinned view presented the *previous* frame's half.
 		videoBuffer.copyPixels(
@@ -690,35 +690,35 @@ export class MVEPlayer extends MoviePlayer {
 		return FrameResult.OK;
 	}
 
-	/** RenderFrame (MVEPlayer.cpp:407–440) — the video-data segment. */
+	/** RenderFrame (MVEPlayer.cpp:407–443) — the video-data segment. */
 	renderFrame(size) {
 		if (this.#skip(12) !== 0) return FrameResult.ERROR; // :409–411
 
-		const flagsBuffer = this.#readExact(2); // :413–416
+		const flagsBuffer = this.#readExact(2); // :413–419
 		if (!flagsBuffer) return FrameResult.ERROR;
 		const flags = gstReadUint16LE(flagsBuffer, 0);
 
-		// :418 — `size -= 14` on a uint16_t: the mask keeps upstream's wrap when a
+		// :421 — `size -= 14` on a uint16_t: the mask keeps upstream's wrap when a
 		// malformed segment is smaller than the 14 header bytes it already consumed.
 		const dataSize = (size - 14) & 0xffff;
 
 		if (flags & MVE_VIDEO_DELTA_FRAME) {
-			// swap the back buffers (:419–423)
+			// swap the back buffers (:422–426)
 			const temp = this.gstData.back_buf1;
 			this.gstData.back_buf1 = this.gstData.back_buf2;
 			this.gstData.back_buf2 = temp;
 		}
 
 		if (this.videoLoadBuffer.length < dataSize) {
-			this.videoLoadBuffer = new Uint8Array(dataSize); // :425–427
+			this.videoLoadBuffer = new Uint8Array(dataSize); // :428–430
 		}
 
-		if (!this.#readInto(this.videoLoadBuffer, dataSize)) return FrameResult.ERROR; // :429–431
+		if (!this.#readInto(this.videoLoadBuffer, dataSize)) return FrameResult.ERROR; // :432–434
 
 		const rc =
 			this.movieFormat === BufferFormat.RGB555
 				? ipvideo_decode_frame16(this.gstData, this.videoLoadBuffer, dataSize)
-				: ipvideo_decode_frame8(this.gstData, this.videoLoadBuffer, dataSize); // :433–437
+				: ipvideo_decode_frame8(this.gstData, this.videoLoadBuffer, dataSize); // :436–440
 		if (rc !== 0) {
 			// Port addition (rule 12): upstream discards the decoder result, so a
 			// broken frame used to vanish; the flow stays the same (OK, next segment).
@@ -729,7 +729,7 @@ export class MVEPlayer extends MoviePlayer {
 			);
 		}
 
-		return FrameResult.OK; // :439
+		return FrameResult.OK; // :442
 	}
 
 	/** Read exactly n bytes, or null (logged) — `str->Read(buf, n) < n` in every caller. */
@@ -815,7 +815,7 @@ function toDataStream(stream) {
 	return null;
 }
 
-// ── plugin registration (MVEPlayer.cpp:442–448) ─────────────────────────────────────────────
+// ── plugin registration (MVEPlayer.cpp:445–451) ─────────────────────────────────────────────
 // PLUGIN_IE_RESOURCE(MVEPlayer, "mve", (ieWord) IE_MVE_CLASS_ID) — importing this module
 // declares it, exactly like the upstream macro. `registerMoviePlayerResource` is the port's
 // `mgr->RegisterResource(&MVEPlayer::ID, CreateResource<MVEPlayer>::func, "mve", ie_id)`.

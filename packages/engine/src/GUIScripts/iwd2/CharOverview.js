@@ -75,7 +75,7 @@ const STATES = [ButtonState.DISABLED, ButtonState.ENABLED];
 
 /** AddText (CharOverview.py:31–33) — append a strref, then `newlines` newlines. */
 export function addText(text, newlines = 0) {
-	// TextArea.Append is the TextArea_Append binding (GUIClasses.py:290; GUIScript.cpp:1381–1397),
+	// TextArea.Append is the TextArea_Append binding (GUIClasses.py:290; GUIScript.cpp:1379–1395),
 	// which resolves a strref. CHU-34: the engine TextArea has no `append`, so the optional call
 	// dropped every line of the overview without a log.
 	if (!overviewSvc) {
@@ -279,7 +279,7 @@ function appendSkillsAndFeats(svc, myChar, tables, raceName, classRowName) {
 	// port passed the slot number, so this block never printed (CHU-84).
 	const charActor = slotActor(svc, "iwd2/CharOverview");
 	for (const [bookType, bookRef] of bookTypes) {
-		// Spellbook.GetKnownSpells (Spellbook.py:75–91) — a module call, as
+		// Spellbook.GetKnownSpells (Spellbook.py:78–94) — a module call, as
 		// CharOverview.py:235–238 imports the module; never an `svc` member.
 		const known = charActor ? getKnownSpells(charActor, bookType, svc) : [];
 		if (!known.length) continue;

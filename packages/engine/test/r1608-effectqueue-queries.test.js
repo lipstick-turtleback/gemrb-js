@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1608 — EffectQueue query laws, audited 1:1 this round and pinned (ported but
 // untested):
-//   - MaxParam1 (EffectQueue.cpp:1963–1977): over live effects with a matching
+//   - MaxParam1 (EffectQueue.cpp:1966–1980): over live effects with a matching
 //     opcode, returns the max signed Parameter1 (positive=true) or min
 //     (positive=false); dead timing modes are skipped (MATCH_LIVE_FX).
-//   - HasOpcodeWithResource (EffectQueue.cpp:2069–2079): first live effect with
+//   - HasOpcodeWithResource (EffectQueue.cpp:2072–2082): first live effect with
 //     the opcode AND Resource match, else null.
 //   - ModifyAllEffectSources (EffectQueue.cpp:349–354): sets Source on every
 //     effect, live or not.
@@ -27,7 +27,7 @@ const fx = (Opcode, Parameter1, TimingMode = 0, Resource = "", Source = null) =>
 	Source,
 });
 
-test("r1608 MaxParam1: live-only, max for positive, min for negative, signed param (EffectQueue.cpp:1936–1952)", () => {
+test("r1608 MaxParam1: live-only, max for positive, min for negative, signed param (EffectQueue.cpp:1939–1955)", () => {
 	const q = mkQueue();
 	q.effects = [
 		fx(100, 5), // live
@@ -44,7 +44,7 @@ test("r1608 MaxParam1: live-only, max for positive, min for negative, signed par
 	assert.equal(q.maxParam1("MISSING", true), 0, "unresolved ref → opcode < 0 → 0");
 });
 
-test("r1608 HasOpcodeWithResource: first live opcode+resource match, else null (EffectQueue.cpp:2296–2307)", () => {
+test("r1608 HasOpcodeWithResource: first live opcode+resource match, else null (EffectQueue.cpp:2299–2310)", () => {
 	const q = mkQueue();
 	const a = fx(100, 1, 0, "RES1");
 	const dead = fx(100, 2, 3, "RES1"); // not live → skipped
@@ -56,7 +56,7 @@ test("r1608 HasOpcodeWithResource: first live opcode+resource match, else null (
 	assert.equal(q.hasOpcodeWithResource(200, "RES1"), null, "opcode mismatch");
 });
 
-test("r1608 ModifyAllEffectSources sets Source on every effect incl. dead ones (EffectQueue.cpp:2324–2329)", () => {
+test("r1608 ModifyAllEffectSources sets Source on every effect incl. dead ones (EffectQueue.cpp:2327–2332)", () => {
 	const q = mkQueue();
 	const p = new Point(7, 9);
 	const live = fx(100, 1, 0, "R", null);

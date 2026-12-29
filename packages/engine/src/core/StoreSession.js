@@ -23,7 +23,7 @@ export const ITEM_BAG = 2;
 export function storeFromRecord(rec, name = "", itemServices = null, opts = {}) {
 	const s = new Store();
 	s.Name = name;
-	// GetStore (STOImporter.cpp:54–57 + Store.h:181 `int version = 0`): the live Store
+	// GetStore (STOImporter.cpp:54–57 + Store.h:182 `int version = 0`): the live Store
 	// defaults to version 0 (GemRB internal, written as STORV0.0); config.SaveAsOriginal
 	// (InterfaceConfig.h:99, default 1 = compatible mode) preserves the file version
 	const saveAsOriginal = opts.saveAsOriginal ?? true;
@@ -60,7 +60,7 @@ export function storeFromRecord(rec, name = "", itemServices = null, opts = {}) 
 		...d,
 		Price: d.price,
 		DrinkName: d.nameStrRef,
-		Strength: d.strength, // STODrink::Strength (Store.h:105) — GulpDrink law
+		Strength: d.strength, // STODrink::Strength (Store.h:106) — GulpDrink law
 	}));
 	s.cures = rec.cures.map((c) => ({ CureResRef: c.resref, Price: c.price }));
 	s.DrinksCount = s.drinks.length;
@@ -219,7 +219,7 @@ export class StoreSession {
 		return out;
 	}
 
-	/** GemRB.FindStoreItem (GUIScript.cpp:7301–7329): first FindItem match's stock via
+	/** GemRB.FindStoreItem (GUIScript.cpp:7319–7347): first FindItem match's stock via
 	 * GetItem(slot, true); infinite supply counts 0 (depreciation-free), not the sum
 	 * over duplicate entries. */
 	stock(ref) {
@@ -232,7 +232,7 @@ export class StoreSession {
 
 	/** The price the party pays (`sell`) or receives (`buy`) for one entry (GUISTORE.GetRealPrice).
 	 * `pc` is the bartering PC — GetRealPrice checks FEAT_MERCANTILE_BACKGROUND on it
-	 * (GUISTORE.py:1760–1766), not on the best-charisma PC used for the chr bonus. */
+	 * (GUISTORE.py:1763–1769), not on the best-charisma PC used for the chr bonus. */
 	price(mode, ref, usages0 = 1, flags = 0, pc = null) {
 		const it = this.sv.getItem(ref);
 		// GUISTORE.py GetRealPrice tail: `if effprice == 0 and Item['Price'] > 0:
@@ -242,7 +242,7 @@ export class StoreSession {
 			mode,
 			price: base,
 			maxStack: it?.MaxStackAmount ?? 0,
-			// GUIScript.cpp:9143–9150 — GetItem's MaxCharge is overwritten per ext-header
+			// GUIScript.cpp:9162–9169 — GetItem's MaxCharge is overwritten per ext-header
 			// (last write wins), so the price uses the LAST header's Charges (w6-sto F1)
 			maxCharge: it?.extHeaders?.at(-1)?.Charges ?? 0,
 			usages0,
@@ -259,10 +259,10 @@ export class StoreSession {
 	}
 
 	/**
-	 * IsValidStoreItem (GUIScript.cpp:7245–7285) — the whole chain, not just
-	 * `Store::AcceptableItemType`: the pickpocket gate (:7250–7252), the bag-into-itself
-	 * refusal (:7256–7258), the SELECTED report hack (:7260–7262), the capacity limit
-	 * (:7264–7267) and the rhstore cross-check (:7269–7284). `type` is ITEM_PC (0),
+	 * IsValidStoreItem (GUIScript.cpp:7263–7303) — the whole chain, not just
+	 * `Store::AcceptableItemType`: the pickpocket gate (:7268–7270), the bag-into-itself
+	 * refusal (:7274–7276), the SELECTED report hack (:7278–7280), the capacity limit
+	 * (:7282–7285) and the rhstore cross-check (:7287–7302). `type` is ITEM_PC (0),
 	 * ITEM_STORE (1) or ITEM_BAG (2), and the pc-side gates apply only for 0 and 2 —
 	 * upstream passes `type == 0 || type == 2`, never an actor (w10 GS-4: the old
 	 * `actionsFor` re-applied the pc gates to stock-side queries and left three of the
@@ -271,12 +271,12 @@ export class StoreSession {
 	isValidStoreItem(pc, creItem, type = ITEM_PC, rhstore = null) {
 		const it = this.sv.getItem(creItem.ItemResRef);
 		if (!it) {
-			// GUIScript.cpp:7238–7241 — an unreadable ITM is not a valid store item.
+			// GUIScript.cpp:7256–7259 — an unreadable ITM is not a valid store item.
 			Log(LogLevel.ERROR, "StoreSession", "Invalid resource reference: {}", creItem.ItemResRef);
 			return StoreActionFlags.None;
 		}
 		const F = StoreActionFlags;
-		// GUIScript.cpp:7248 calls Store::AcceptableItemType for *every* store type, and that
+		// GUIScript.cpp:7266 calls Store::AcceptableItemType for *every* store type, and that
 		// function's pc-side gates are themselves conditional on `Type < StoreType::BG2Cont`
 		// (Store.cpp:107) — so a container store needs no special arm. The port used to answer a
 		// bag with `Sell` alone, dropping ID/Steal/Buy: a bag's stock row could never be
@@ -318,8 +318,8 @@ export class StoreSession {
 		return ret;
 	}
 
-	/** SelectBuy (GUISTORE.py:1034–1040) prices an entire stock entry's charge/stack count.
-	 * GetRealPrice itself has no bag arm (GUISTORE.py:1747–1801): a container store prices its
+	/** SelectBuy (GUISTORE.py:1035–1041) prices an entire stock entry's charge/stack count.
+	 * GetRealPrice itself has no bag arm (GUISTORE.py:1748–1804): a container store prices its
 	 * rows like any other, which is what lets the pane quote and enable them. */
 	purchasePrice(entry, pc = null) {
 		return this.price("sell", entry.ItemResRef, entry.Usages[0], entry.Flags, pc);
@@ -334,36 +334,36 @@ export class StoreSession {
 	 * The party takes `amount` of store entry `index`.
 	 *
 	 * Two upstream callers, one transfer. A shop's **Buy** prices the row first
-	 * (`BuyPressed`, GUISTORE.py:1066–1087); a container's take does not — a bag is opened
+	 * (`BuyPressed`, GUISTORE.py:1067–1088); a container's take does not — a bag is opened
 	 * while the inventory window is up (`Inventory = GemRB.GetView("WIN_INV") is not None`,
 	 * :174), and the left button is then `ToBackpackPressed` (:373–383), which calls
 	 * `ChangeStoreItem(pc, i, SHOP_BUY)` and drops its result. `ChangeStoreItem` itself has
-	 * no container arm (`GUIScript.cpp:7493–7533`), so its port — `changeStoreItem` — is the
+	 * no container arm (`GUIScript.cpp:7511–7551`), so its port — `changeStoreItem` — is the
 	 * single home for the transfer in both cases (round 37: the bag used to take its own
 	 * path through `addSlotItem`, decrementing the stock and inventing a remainder after
 	 * `ASI_PARTIAL` where `AddStoreItem` breaks and the row stays untouched,
-	 * `Inventory.cpp:685–708`).
+	 * `Inventory.cpp:690–713`).
 	 */
 	buy(pc, index, amount = 1) {
 		const si = this.stockItem(index);
 		if (!si) return { ok: false, reason: "missing" };
 		if (!Number.isSafeInteger(amount) || amount < 1) return { ok: false, reason: "stock" };
 		const infinite = si.InfiniteSupply === -1;
-		// SetPurchasedAmount clamps the requested amount to the stock (GUIScript.cpp:7372–7375)
+		// SetPurchasedAmount clamps the requested amount to the stock (GUIScript.cpp:7390–7393)
 		const qty = !infinite && si.AmountInStock < amount ? si.AmountInStock : amount;
 		const bag = this.store.isBag();
 		let cost = 0;
 		if (!bag) {
-			// Store flag Buy(1) gates the party buying FROM the store (GUISTORE.py:1679
+			// Store flag Buy(1) gates the party buying FROM the store (GUISTORE.py:1680
 			// `Flags & SHOP_BUY`, Store.cpp:98–99); Sell(2) gates the opposite direction.
 			if (!(this.store.Flags & StoreActionFlags.Buy)) return { ok: false, reason: "not-for-sale" };
 			cost = this.purchasePrice(si, pc) * qty;
-			// BuyPressed (GUISTORE.py:1075–1077): `if Price <= 0: Price = Slot['Purchased']` —
+			// BuyPressed (GUISTORE.py:1076–1078): `if Price <= 0: Price = Slot['Purchased']` —
 			// a zero-priced entry still costs the selected count
 			if (cost <= 0) cost = qty;
 			if (this.game.partyGold < cost) return { ok: false, reason: "gold", cost };
 		}
-		// the amount of items is stored in si->PurchasedAmount (GUIScript.cpp:7505–7509)
+		// the amount of items is stored in si->PurchasedAmount (GUIScript.cpp:7523–7527)
 		si.PurchasedAmount = qty;
 		if (this.changeStoreItem(pc, index, StoreActionFlags.Buy) !== ASI.SUCCESS)
 			return { ok: false, reason: "space" };
@@ -371,7 +371,7 @@ export class StoreSession {
 		return { ok: true, cost };
 	}
 
-	/** ChangeStoreItem (GUIScript.cpp:7493–7531, 7563–7584) for a shop and its open bag. */
+	/** ChangeStoreItem (GUIScript.cpp:7511–7549, 7563–7584) for a shop and its open bag. */
 	transferBetweenStores(source, destination, entry, amount, action) {
 		if (!source.items.includes(entry)) return { ok: false, reason: "missing" };
 		if (!Number.isSafeInteger(amount) || amount < 1 || amount > 0xffff)
@@ -386,7 +386,7 @@ export class StoreSession {
 		return complete ? { ok: true } : { ok: false, reason: "space" };
 	}
 
-	/** SellBetweenStores (GUIScript.cpp:7388–7411): in the two-window rhstore mode,
+	/** SellBetweenStores (GUIScript.cpp:7406–7429): in the two-window rhstore mode,
 	 * ChangeStoreItem moves `si->PurchasedAmount` copies straight from this store into
 	 * `dest` (the bag/other store) — no gold, no pc inventory. Each copy re-checks the
 	 * destination capacity with the upstream "Store is full." log. The single-session
@@ -402,16 +402,16 @@ export class StoreSession {
 			}
 			if (si.InfiniteSupply !== -1) {
 				if (!si.AmountInStock) break;
-				si.AmountInStock = (si.AmountInStock - 1) >>> 0; // GUIScript.cpp:7406 — ieDword
+				si.AmountInStock = (si.AmountInStock - 1) >>> 0; // GUIScript.cpp:7424 — ieDword
 			}
-			si.PurchasedAmount = (si.PurchasedAmount - 1) & 0xffff; // :7408 — ieWord, unguarded, wraps at 0
+			si.PurchasedAmount = (si.PurchasedAmount - 1) & 0xffff; // :7426 — ieWord, unguarded, wraps at 0
 			dest.addItem(ci, this.storeServices);
 		}
 		return ASI.SUCCESS;
 	}
 
 	/**
-	 * ChangeSelectedStoreItem (GUIScript.cpp:7441–7490) — the Select-bit branch of
+	 * ChangeSelectedStoreItem (GUIScript.cpp:7459–7508) — the Select-bit branch of
 	 * GemRB.ChangeStoreItem: toggle IE_INV_ITEM_SELECTED and keep PurchasedAmount in
 	 * step for the store-side (Buy/Steal) and bag-side (Sell/ID) entries. Returns null
 	 * for upstream's RuntimeError (the caller logs the script error).
@@ -447,7 +447,7 @@ export class StoreSession {
 	}
 
 	/**
-	 * ChangeStoreItem (GUIScript.cpp:7493–7603) — the transfer itself, without gold or
+	 * ChangeStoreItem (GUIScript.cpp:7511–7621) — the transfer itself, without gold or
 	 * the shop's Buy/Sell flag gate (GUISTORE.py has already priced and gated it).
 	 * Buy/Steal move `PurchasedAmount` copies into the pc pack (or the rhstore) and
 	 * drop the stock entry; ID marks the entry identified; Sell moves the pc's slot
@@ -460,23 +460,23 @@ export class StoreSession {
 			case F.Buy: {
 				const si = this.store.getItem(slot, true, this.stockServices);
 				if (!si) return this.#missing("Store item not found!");
-				// always stealing only one item (GUIScript.cpp:7502–7504)
+				// always stealing only one item (GUIScript.cpp:7520–7522)
 				if (action === F.Steal) si.PurchasedAmount = 1;
 				if (!rhstore) {
-					// AddStoreItem adjusts AmountInStock/PurchasedAmount (:7506–7509)
+					// AddStoreItem adjusts AmountInStock/PurchasedAmount (:7524–7527)
 					pc.inventory.addStoreItem(
 						si,
 						action === F.Steal ? StoreActionType.Steal : StoreActionType.BuySell,
 					);
 				} else {
-					this.sellBetweenStores(si, action, rhstore); // :7511
+					this.sellBetweenStores(si, action, rhstore); // :7529
 				}
-				// was not able to buy it due to lack of space (:7513–7517)
+				// was not able to buy it due to lack of space (:7531–7535)
 				if (si.PurchasedAmount) return ASI.FAILED;
-				// if no item remained, remove it (:7519–7525)
+				// if no item remained, remove it (:7537–7543)
 				if (si.AmountInStock) si.Flags &= ~IE_INV_ITEM.SELECTED;
 				else this.store.removeItem(si);
-				// (the IS_DROP sound of :7527–7531 needs the audio seam; skipped with movies/sounds)
+				// (the IS_DROP sound of :7545–7549 needs the audio seam; skipped with movies/sounds)
 				return ASI.SUCCESS;
 			}
 			case F.ID: {
@@ -492,7 +492,7 @@ export class StoreSession {
 				return ASI.SUCCESS;
 			}
 			case F.Sell: {
-				// store/bag is at full capacity (:7562–7566)
+				// store/bag is at full capacity (:7580–7584)
 				if (
 					this.store.Capacity &&
 					this.store.Capacity <= this.store.getRealStockSize(this.stockServices)
@@ -504,12 +504,12 @@ export class StoreSession {
 					const si = rhstore.getItem(slot, true, this.stockServices);
 					if (!si) return this.#missing("Bag item not found!");
 					const res = this.sellBetweenStores(si, action, this.store);
-					// if no item remained, remove it (:7584–7590)
+					// if no item remained, remove it (:7602–7608)
 					if (si.AmountInStock) si.Flags &= ~IE_INV_ITEM.SELECTED;
 					else rhstore.removeItem(si);
 					return res;
 				}
-				// this is removeitem, because the item leaves our inventory (:7592–7605)
+				// this is removeitem, because the item leaves our inventory (:7610–7623)
 				const si = pc.inventory.removeItem(this.sv.querySlot?.(slot) ?? slot);
 				if (!si) return this.#missing("Item not found!");
 				if (!si.Expired && si.Flags & IE_INV_ITEM.RESELLABLE) {
@@ -529,14 +529,14 @@ export class StoreSession {
 		return null;
 	}
 
-	/** IsValidStoreItem (GUIScript.cpp:7248–7251), stock-side eligibility — the
+	/** IsValidStoreItem (GUIScript.cpp:7266–7269), stock-side eligibility — the
 	 * store Steal flag, the item's Steal bit, and the thief's base pickpocket > 0
-	 * (`if (actor->GetBase(IE_PICKPOCKET) <= 0) ret &= ~Steal`, GUIScript.cpp:7252–7254). */
+	 * (`if (actor->GetBase(IE_PICKPOCKET) <= 0) ret &= ~Steal`, GUIScript.cpp:7270–7272). */
 	canSteal(entry, pc = null) {
 		if (!entry) return false;
 		if (!(this.store.Flags & StoreActionFlags.Steal)) return false;
 		// IsValidStoreItem clears Steal for a thief with no pickpocket skill
-		// (GUIScript.cpp:7250–7252), so that gate is not duplicated here (w10 GS-4).
+		// (GUIScript.cpp:7268–7270), so that gate is not duplicated here (w10 GS-4).
 		return Boolean(this.isValidStoreItem(pc, entry, ITEM_STORE) & StoreActionFlags.Steal);
 	}
 
@@ -556,8 +556,8 @@ export class StoreSession {
 			this.sv.stealFailed?.(pc);
 			return { ok: false, reason: "caught", closed: true };
 		}
-		// ChangeStoreItem's Steal arm (GUIScript.cpp:7498–7533) is the one transfer home here
-		// too: it sets PurchasedAmount to 1 itself (:7502–7504) and moves the copy as STOLEN.
+		// ChangeStoreItem's Steal arm (GUIScript.cpp:7516–7551) is the one transfer home here
+		// too: it sets PurchasedAmount to 1 itself (:7520–7522) and moves the copy as STOLEN.
 		if (this.changeStoreItem(pc, index, StoreActionFlags.Steal) !== ASI.SUCCESS)
 			return { ok: false, reason: "space" };
 		return { ok: true };
@@ -567,12 +567,12 @@ export class StoreSession {
 	sell(pc, slotIndex) {
 		const result = this.#sell(pc, slotIndex);
 		// ChangeStoreItem itself moves no gold; SellPressed credits SellSum once
-		// (GUISTORE.py:1131) — a single sale credits its own quote here.
+		// (GUISTORE.py:1132) — a single sale credits its own quote here.
 		if (result.ok && result.gain) this.setPartyGold(this.game.partyGold + result.gain);
 		return result;
 	}
 
-	/** SellPressed (GUISTORE.py:1113–1133): quotes are set before restocking, the
+	/** SellPressed (GUISTORE.py:1114–1134): quotes are set before restocking, the
 	 * store is fed per item, then `GameSetPartyGold(PartyGold + SellSum)` credits
 	 * the sum of ALL selected quotes once — even if an individual transfer failed
 	 * ("NOTE: what if the transaction fails?"). */
@@ -595,24 +595,24 @@ export class StoreSession {
 		return this.price("buy", item.ItemResRef, item.Usages[0], item.Flags, pc);
 	}
 
-	/** One item's share of SellSum (RedrawStoreShoppingWindow, GUISTORE.py:1215–1228): the
+	/** One item's share of SellSum (RedrawStoreShoppingWindow, GUISTORE.py:1216–1229): the
 	 * buy-mode price, but an item flagged SHOP_ID (unidentified, Store.cpp:97–99) counts 1.
 	 * SellPressed credits SellSum (:1131), so that is the payout; the row label still shows
 	 * the full price (SetupItems :1688). */
 	saleQuote(pc, item) {
 		// A container opens only from the inventory: no script of BG2:EE starts one as a shop. There
-		// upstream's button is ToBagPressed (GUISTORE.py:1101–1111), which moves no gold, and the
-		// price labels stay empty (:1255). So 0 is upstream's own answer (TRADE-STORES-4, closed r2205).
+		// upstream's button is ToBagPressed (GUISTORE.py:1102–1112), which moves no gold, and the
+		// price labels stay empty (:1256). So 0 is upstream's own answer (TRADE-STORES-4, closed r2205).
 		if (this.store.isBag()) return 0;
 		if (this.isValidStoreItem(pc, item, ITEM_PC) & StoreActionFlags.ID) return 1;
 		return this.salePrice(item, pc);
 	}
 
 	/**
-	 * GemRB.GameSetPartyGold's assigning arm (GUIScript.cpp:4900–4913) — the seam every
-	 * GUISTORE transaction uses (`:1084`, `:1131`, `:1483`, `:1822`, `:1883`, `:1925`, `:1939`).
+	 * GemRB.GameSetPartyGold's assigning arm (GUIScript.cpp:4918–4931) — the seam every
+	 * GUISTORE transaction uses (`:1082`, `:1129`, `:1481`, `:1823`, `:1884`, `:1926`, `:1940`).
 	 * It is a bare assignment to `ieDword PartyGold` (Game.h:257): no clamp, and no
-	 * GotGold/LostGold float, which is `Game::AddGold`'s arm (Game.cpp:1414–1426) and what the
+	 * GotGold/LostGold float, which is `Game::AddGold`'s arm (Game.cpp:1418–1430) and what the
 	 * shop used to call, printing a message on every purchase (TRADE-STORES-5). Public because
 	 * GUISTORE's three own flows (the trade, the temple cure, the donation) assign the same way
 	 * and must not route through AddGold (STORE17-F1, r2107).
@@ -622,7 +622,7 @@ export class StoreSession {
 	}
 
 	#sell(pc, slotIndex, quote) {
-		// store/bag is at full capacity (GUIScript.cpp:7563–7567) — checked before anything
+		// store/bag is at full capacity (GUIScript.cpp:7581–7585) — checked before anything
 		// leaves the inventory, exactly upstream; the refusal is logged (rule 12, upstream log)
 		if (
 			this.store.Capacity &&
@@ -639,7 +639,7 @@ export class StoreSession {
 			if (reason) return { ok: false, reason };
 			const taken = pc.inventory.removeItem(slotIndex);
 			if (!taken) return { ok: false, reason: "missing" };
-			// GUIScript.cpp:7588–7593 — the same vanish rule as the shop arm below: an expired
+			// GUIScript.cpp:7606–7611 — the same vanish rule as the shop arm below: an expired
 			// or non-resellable item leaves the inventory without landing in the container
 			// ("well, it shouldn't be sold at all, but if it is here it will vanish!!!");
 			// the selected bit is cleared only inside that guard, exactly upstream
@@ -654,7 +654,7 @@ export class StoreSession {
 		const gain = quote ?? this.salePrice(item);
 		const taken = pc.inventory.removeItem(slotIndex);
 		if (!taken) return { ok: false, reason: "missing" };
-		// GUIScript.cpp:7588–7593 — an expired/non-resellable item vanishes from the
+		// GUIScript.cpp:7606–7611 — an expired/non-resellable item vanishes from the
 		// store ("well, it shouldn't be sold at all, but if it is here it will
 		// vanish!!!"); the gold is still paid via SellSum in SellPressed.
 		if (!taken.Expired && taken.Flags & IE_INV_ITEM.RESELLABLE) {
@@ -666,9 +666,9 @@ export class StoreSession {
 
 	/**
 	 * Mark a pc item identified — `ChangeStoreItem(..., StoreActionFlags::ID)`
-	 * (`GUIScript.cpp:7541–7552`: `si->Flags |= IE_INV_ITEM_IDENTIFIED; res = ASI_SUCCESS`).
+	 * (`GUIScript.cpp:7559–7570`: `si->Flags |= IE_INV_ITEM_IDENTIFIED; res = ASI_SUCCESS`).
 	 * **No gold moves here.** Upstream's charge lives one layer up in the GUI script:
-	 * `IdentifyPressed` (GUISTORE.py:1458–1483) computes `EndGold = gold - IDPrice *
+	 * `IdentifyPressed` (GUISTORE.py:1459–1484) computes `EndGold = gold - IDPrice *
 	 * len(toID)` before the loop and assigns that absolute total every iteration
 	 * (`GemRB.GameSetPartyGold (EndGold)`), so a refused identify is still paid for
 	 * (ST-21). The port charged per item here and the GUI skipped failures, which made
@@ -677,16 +677,16 @@ export class StoreSession {
 	identify(pc, slotIndex) {
 		const item = pc.inventory.getSlotItem(slotIndex);
 		if (!item) return { ok: false, reason: "missing" };
-		// GUIScript.cpp:7541–7552 — `ChangeStoreItem(…, SHOP_ID)` sets the bit and answers
+		// GUIScript.cpp:7559–7570 — `ChangeStoreItem(…, SHOP_ID)` sets the bit and answers
 		// ASI_SUCCESS unconditionally: no already-identified test and no store-flag test (the
-		// ID bit only gates the footer button, `:7098–7099`). The port's two extra refusals
+		// ID bit only gates the footer button, `:7116–7117`). The port's two extra refusals
 		// made a scripted identify answer differently from the binding it ports
 		// (STORE17-F4, r2107).
 		item.Flags |= IE_INV_ITEM.IDENTIFIED;
 		return { ok: true };
 	}
 
-	/** GUIScript.cpp:7134–7145 — unavailable room tiers have no price. */
+	/** GUIScript.cpp:7152–7163 — unavailable room tiers have no price. */
 	getRoomPrice(tier) {
 		if (!Number.isInteger(tier) || tier < 0 || tier >= 4) return null;
 		if (!(this.store.AvailableRooms & (1 << tier))) return null;

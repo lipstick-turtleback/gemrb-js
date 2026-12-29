@@ -5,9 +5,9 @@
 // JRN30-1: `GUIJRNL.py:107–116` is Python, so `//` floors and `%` is non-negative for a positive
 // divisor, while `int(hours / 24)` and `int(days / 365)` truncate. The port wrote `Math.trunc` and
 // JS `%` for all of them, so a `GameTime` whose signed projection is negative
-// (`GUIScript.cpp:5055–5057`) printed a negative HOUR and day-and-month.
+// (`GUIScript.cpp:5073–5075`) printed a negative HOUR and day-and-month.
 //
-// JRN30-2: `GUIScript.cpp:5090` declares `ieDword chapter = -1`, so the "use the current chapter"
+// JRN30-2: `GUIScript.cpp:5108` declares `ieDword chapter = -1`, so the "use the current chapter"
 // sentinel is all-ones and `chapter == ieDword(-1)` fires for both spellings. The port compared a
 // JS number, so `SetJournalEntry(ref, section, 0xffffffff)` stored `(ieByte) 0xffffffff` = 255.
 import assert from "node:assert/strict";
@@ -53,7 +53,7 @@ test("JRN30-1: the journal date floors and takes a non-negative modulo, as Pytho
 		};
 	};
 
-	// `GetJournalEntry` hands the window `GameTime` as a C int (`GUIScript.cpp:5055–5057`, the
+	// `GetJournalEntry` hands the window `GameTime` as a C int (`GUIScript.cpp:5073–5075`, the
 	// port's `je.gameTime | 0`), so a save past 2^31 ticks arrives negative.
 	for (const time of [
 		0,
@@ -88,7 +88,7 @@ test("JRN30-2: the chapter sentinel is all-ones, so both spellings ask for the c
 		},
 		getGlobal: (name, fallback) => (name === "CHAPTER" ? 3 : fallback),
 	};
-	// Both spellings of ieDword(-1) are the sentinel (GUIScript.cpp:5090).
+	// Both spellings of ieDword(-1) are the sentinel (GUIScript.cpp:5108).
 	for (const chapter of [-1, 0xffffffff]) {
 		setJournalEntry(game, 4242, 1, chapter);
 	}

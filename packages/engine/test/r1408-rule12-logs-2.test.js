@@ -8,9 +8,9 @@
 //  - DisplayMessage::StrRefs::LoadTable: ERROR "Unable to initialize
 //    DisplayMessage::StrRefs" (DisplayMessage.cpp:56) on a missing table.
 //  - GSUtils displayStringCoreVC non-actor: ERROR message aligned to upstream
-//    "Verbal constant not supported for non actors!" (GSUtils.cpp:448).
+//    "Verbal constant not supported for non actors!" (GSUtils.cpp:450).
 //  - ModifyDamage / Item::GetDamageOpcodesDetails: ERROR "Unhandled
-//    damagetype: {}" (Actor.cpp:7821 owner "ModifyDamage", Item.cpp:276 owner
+//    damagetype: {}" (Actor.cpp:7861 owner "ModifyDamage", Item.cpp:276 owner
 //    "Combat") — both were comment-only notes.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -111,7 +111,7 @@ test("r1408 StrRefs.loadTable logs the StrRefs init ERROR when the table is miss
 	);
 });
 
-test("r1408 displayStringCoreVC on a non-actor logs the upstream verbal-constant ERROR (GSUtils.cpp:448)", () => {
+test("r1408 displayStringCoreVC on a non-actor logs the upstream verbal-constant ERROR (GSUtils.cpp:450)", () => {
 	const sender = {
 		Type: 1, // not ST_ACTOR (0)
 		getCurrentArea: () => ({}),
@@ -128,7 +128,7 @@ test("r1408 displayStringCoreVC on a non-actor logs the upstream verbal-constant
 	);
 });
 
-test("r1408 ModifyDamage logs Unhandled damagetype for an unknown type (Actor.cpp:7821)", () => {
+test("r1408 ModifyDamage logs Unhandled damagetype for an unknown type (Actor.cpp:7861)", () => {
 	const actor = new Actor({ damageInfo: () => new Map() });
 	const { lines, result } = capture(() => actor.handleDamageTypeMods(0x9999, null, 10));
 	assert.deepEqual(result, { damage: 10, resisted: 0 });

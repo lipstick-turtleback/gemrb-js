@@ -7,7 +7,7 @@
 //   W10-PLG-7  a foreign KEY signature is an invalid file — there is no "V1.1" version
 //              (KEYImporter.cpp:102, NearInfinity KeyFile.java:97,600)
 //   W10-PLG-15 GetAuxTlk's default.tot size validation (TlkOverride.cpp:310–337)
-//   W10-PLG-13b AddZZFeatures: the IWD1 `ZZ*` weapon bonuses (ITMImporter.cpp:97–130,236–259)
+//   W10-PLG-13b AddZZFeatures: the IWD1 `ZZ*` weapon bonuses (ITMImporter.cpp:97–130,236–267)
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect } from "@gemrb-js/formats/core/Effect.js";

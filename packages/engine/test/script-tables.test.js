@@ -319,7 +319,7 @@ MAX_OBJECT_NESTING 5`);
 	assert.ok(runtime.matching.objects[tables.object.valueOf("Myself")]);
 });
 
-test("printFunction prints the symbol whole — the fmt field never truncates (GameScript.cpp:1323–1331)", () => {
+test("printFunction prints the symbol whole — the fmt field never truncates (GameScript.cpp:1327–1335)", () => {
 	// `AppendFormat("{} {:*^{}}", value, str, len)` with len = index of '(': a centering
 	// field narrower than its text only pads a shorter one, so the parameter list stays
 	// (W17-S6-09 — the port used to slice at the paren).
@@ -351,12 +351,12 @@ test("setup diagnostics print through printFunction (upstream console text)", ()
 		},
 	);
 	const messages = logs.map(([, message]) => message);
-	// the action block names the NEW symbol (GameScript.cpp:1464), whole
+	// the action block names the NEW symbol (GameScript.cpp:1468), whole
 	assert.ok(
 		messages.some((m) => m === "beta(i:two*) is in collision with 7 beta(i:two*)"),
 		JSON.stringify(messages),
 	);
-	// W18-S6-05 — the retry pass is CheckSynonym (GameScript.cpp:1373–1381): the symbol and
+	// W18-S6-05 — the retry pass is CheckSynonym (GameScript.cpp:1377–1385): the symbol and
 	// the **link table's** name whose function already owns that id ("beta"), not
 	// printFunction(name, i). The debug-mode limb above is the one that prints a number.
 	assert.ok(
@@ -386,7 +386,7 @@ test("an override with no link logs instead of vanishing (rule 12 port addition)
 });
 
 test("W17-S6-09: debug mode logs the synonym limb; a trigger collision names the OLD symbol", () => {
-	// GameScript.cpp:1407–1411 / :1467–1471 / :1524–1528 — an already-registered id whose
+	// GameScript.cpp:1411–1415 / :1467–1471 / :1524–1528 — an already-registered id whose
 	// same link arrives under a second name logs "{} is a synonym of {}" at DEBUG when the
 	// family's DebugMode bit is on. The port had no such limb.
 	const logs = [];

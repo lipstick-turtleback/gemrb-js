@@ -142,7 +142,7 @@ test("FindNearestEntry probes exact names even on a flexible map", () => {
 	assert.equal(wm.findNearestEntry("AR-1").AreaName, "AR-001", "numeric padding follows the sign");
 });
 
-test("CalculateDistances BFS ×4 scale + GetDistance (WorldMap.cpp:483)", () => {
+test("CalculateDistances BFS ×4 scale + GetDistance (WorldMap.cpp:480)", () => {
 	const wm = buildMap();
 	assert.equal(wm.calculateDistances("AR0100", WMPDirection.EAST), 0);
 	assert.equal(wm.getDistance("AR0100"), 0);
@@ -198,7 +198,7 @@ test("GetLink + GetEncounterLink walkpath (WorldMap.cpp:337–399)", () => {
 	assert.equal(enc.link.AreaIndex, 1);
 });
 
-test("SetEncounterArea midpoint + ClearEncounterArea (WorldMap.cpp:401–481)", () => {
+test("SetEncounterArea midpoint + ClearEncounterArea (WorldMap.cpp:401–478)", () => {
 	const wm = buildMap();
 	wm.calculateDistances("AR0100", WMPDirection.EAST);
 	const link = wm.getLink("AR0100", "AR0200");
@@ -208,7 +208,7 @@ test("SetEncounterArea midpoint + ClearEncounterArea (WorldMap.cpp:401–481)", 
 	const enc = wm.getArea("ENC01");
 	assert.equal(enc.pos.x, 50, "midpoint of 0 and 100");
 	assert.equal(enc.AreaLinksCount[WMPDirection.NORTH], 2);
-	// WALK-1: `WMPAreaLink ldest = *link` (WorldMap.cpp:444) is a value copy, so the
+	// WALK-1: `WMPAreaLink ldest = *link` (WorldMap.cpp:439) is a value copy, so the
 	// EncounterAreaResRef array is copied with it; `Object.assign` used to share one array
 	// between the two synthetic links and the real table link.
 	const added = wm.area_links.slice(-2);
@@ -230,7 +230,7 @@ test("SetEncounterArea midpoint + ClearEncounterArea (WorldMap.cpp:401–481)", 
 	assert.equal(wm.getArea("ENC01"), null);
 });
 
-test("UpdateAreaVisibility reveals adjacent (WorldMap.cpp:492–511)", () => {
+test("UpdateAreaVisibility reveals adjacent (WorldMap.cpp:489–508)", () => {
 	const wm = buildMap();
 	wm.area_entries[1].AreaStatus = WMP_ENTRY.ADJACENT;
 	wm.updateAreaVisibility("AR0100", WMPDirection.EAST);
@@ -239,7 +239,7 @@ test("UpdateAreaVisibility reveals adjacent (WorldMap.cpp:492–511)", () => {
 	assert.ok(wm.area_entries[1].AreaStatus & WMP_ENTRY.ACCESSIBLE);
 });
 
-test("UpdateReachableAreas via worlde.2da globals (WorldMap.cpp:520–541)", () => {
+test("UpdateReachableAreas via worlde.2da globals (WorldMap.cpp:517–538)", () => {
 	const tab = {
 		getRowCount: () => 1,
 		queryField: (_row, col) => (col === 0 ? "SeenAR0300" : "AR0300"),
@@ -254,7 +254,7 @@ test("UpdateReachableAreas via worlde.2da globals (WorldMap.cpp:520–541)", () 
 	assert.ok(wm.area_entries[2].AreaStatus & WMP_ENTRY.ADJACENT);
 });
 
-test("InsertAreaLink (WorldMap.cpp:114) shifts indices; WorldMapArray (WorldMap.cpp:543–558)", () => {
+test("InsertAreaLink (WorldMap.cpp:114) shifts indices; WorldMapArray (WorldMap.cpp:540–555)", () => {
 	const wm = buildMap();
 	const newLink = Object.assign(new WMPAreaLink(), { AreaIndex: 2, DistanceScale: 1 });
 	wm.insertAreaLink(0, WMPDirection.EAST, newLink);

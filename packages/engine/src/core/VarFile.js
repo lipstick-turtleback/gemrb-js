@@ -12,7 +12,7 @@ import { BinaryFormatError } from "@gemrb-js/formats/core/errors.js";
 
 /**
  * VAR (script variable definitions) parser — a flat sequence of 44-byte records
- * (scope[8] + name[32] + value dword). Interface.cpp:1869–1883 reads a
+ * (scope[8] + name[32] + value dword). Interface.cpp:1874–1888 reads a
  * 40-byte text block followed by a dword. This structural decoder retains the
  * first record; LoadInitialValues skips it when applying values.
  */

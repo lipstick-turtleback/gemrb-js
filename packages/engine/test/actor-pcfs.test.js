@@ -1,5 +1,5 @@
-// The post_change_functions table (Actor.cpp:1525–1558) and the PCF bodies outside the
-// overlay family (Actor.cpp:870–1502): state palettes, EA selection, avatar removal,
+// The post_change_functions table (Actor.cpp:1528–1561) and the PCF bodies outside the
+// overlay family (Actor.cpp:872–1505): state palettes, EA selection, avatar removal,
 // intoxication, gold pooling, reputation falls and the happiness feedback.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -27,14 +27,14 @@ function mkActor(services = {}) {
 	return a;
 }
 
-test("every post_change_functions slot is registered (Actor.cpp:1525–1558)", () => {
+test("every post_change_functions slot is registered (Actor.cpp:1528–1561)", () => {
 	const a = mkActor();
 	for (const [stat, name] of Object.entries(PCF_NAMES)) {
 		assert.equal(typeof a.pcfRegistry.get(Number(stat)), "function", `${name} @${stat}`);
 	}
 });
 
-test("pcf_state locks stone/ice palettes, else re-runs infravision and unlocks (Actor.cpp:1103–1117)", () => {
+test("pcf_state locks stone/ice palettes, else re-runs infravision and unlocks (Actor.cpp:1105–1119)", () => {
 	let infra = 0;
 	const a = mkActor({ game: { infravision: () => infra++ } });
 	const locked = [];
@@ -51,7 +51,7 @@ test("pcf_state locks stone/ice palettes, else re-runs infravision and unlocks (
 	assert.equal(unlocked, 1);
 });
 
-test("pcf_ea deselects actors turning hostile (Actor.cpp:939–945)", () => {
+test("pcf_ea deselects actors turning hostile (Actor.cpp:941–947)", () => {
 	const calls = [];
 	const a = mkActor({ game: { selectActor: (...args) => calls.push(args) } });
 	a.setCircleSize = () => {};
@@ -62,7 +62,7 @@ test("pcf_ea deselects actors turning hostile (Actor.cpp:939–945)", () => {
 	assert.deepEqual(calls, [[a, false, 0]]);
 });
 
-test("pcf_avatarremoval clears or blocks the search map (Actor.cpp:1450–1460)", () => {
+test("pcf_avatarremoval clears or blocks the search map (Actor.cpp:1453–1463)", () => {
 	const a = mkActor();
 	const ops = [];
 	a.getCurrentArea = () => ({
@@ -74,7 +74,7 @@ test("pcf_avatarremoval clears or blocks the search map (Actor.cpp:1450–1460)"
 	assert.deepEqual(ops, ["clear", "block"]);
 });
 
-test("pcf_intoxication caps by intoxcon.2da and rate-limits rises (Actor.cpp:1470–1486)", () => {
+test("pcf_intoxication caps by intoxcon.2da and rate-limits rises (Actor.cpp:1473–1489)", () => {
 	const table = {
 		queryFieldUnsigned: (row, col) => (row === "10" && col === "INTOXICATION_CAP" ? 50 : 0),
 		queryFieldSigned: (row, col) => (row === "10" && col === "INTOXICATION_RATE" ? 15 : 0),
@@ -93,7 +93,7 @@ test("pcf_intoxication caps by intoxcon.2da and rate-limits rises (Actor.cpp:147
 	assert.equal(a.Modified[IE.IE_INTOXICATION], 0);
 });
 
-test("pcf_gold pools party gold unless used as a library (Actor.cpp:1277–1287)", () => {
+test("pcf_gold pools party gold unless used as a library (Actor.cpp:1279–1289)", () => {
 	let pool = 0;
 	const game = { addGold: (g) => (pool += g) };
 	const a = mkActor({ game });
@@ -109,7 +109,7 @@ test("pcf_gold pools party gold unless used as a library (Actor.cpp:1277–1287)
 	assert.equal(b.BaseStats[IE.IE_GOLD], 7);
 });
 
-test("the first RefreshEffects of a party member runs pcf_gold (Actor.cpp:2858–2864, LI57-2)", () => {
+test("the first RefreshEffects of a party member runs pcf_gold (Actor.cpp:2863–2869, LI57-2)", () => {
 	// A restored PC with carried gold donates it on its first refresh after a load:
 	// `first` runs every post-change function regardless of the stat's change. This is
 	// upstream's GemRB-only donation, not a load defect.
@@ -130,7 +130,7 @@ test("the first RefreshEffects of a party member runs pcf_gold (Actor.cpp:2858�
 	assert.equal(pool, 100);
 });
 
-test("pcf_reputation: rangers fall at the cut-off unless fallen.2da exempts the kit (Actor.cpp:904–931)", () => {
+test("pcf_reputation: rangers fall at the cut-off unless fallen.2da exempts the kit (Actor.cpp:906–933)", () => {
 	const fell = [];
 	const exempt = { value: 1 };
 	const services = {
@@ -156,7 +156,7 @@ test("pcf_reputation: rangers fall at the cut-off unless fallen.2da exempts the 
 	assert.equal(fell.length, 1, "FALLEN 0 exempts the kit");
 });
 
-test("UpdateHappiness: breaking point speaks and leaves the party (Actor.cpp:870–903)", () => {
+test("UpdateHappiness: breaking point speaks and leaves the party (Actor.cpp:872–905)", () => {
 	const left = [];
 	const spoke = [];
 	const leader = {};
@@ -187,7 +187,7 @@ test("UpdateHappiness: breaking point speaks and leaves the party (Actor.cpp:870
 	assert.equal(spoke.length, 1);
 });
 
-test("pcf_extstate faces the seven eyes overlays by eye count (Actor.cpp:1121–1138)", () => {
+test("pcf_extstate faces the seven eyes overlays by eye count (Actor.cpp:1123–1140)", () => {
 	const a = mkActor();
 	const faced = {};
 	a.findOverlay = (idx) => ({ setOrientation: (o) => (faced[idx] = o) });
@@ -196,7 +196,7 @@ test("pcf_extstate faces the seven eyes overlays by eye count (Actor.cpp:1121–
 	assert.equal(faced[OV.OV_SEVENEYES2], 5);
 });
 
-test("pcf_xp announces a possible level up once per level (Actor.cpp:1258–1275, 969)", () => {
+test("pcf_xp announces a possible level up once per level (Actor.cpp:1260–1277, 969)", () => {
 	const said = [];
 	const flags = [];
 	let can = false;

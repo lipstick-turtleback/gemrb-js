@@ -84,14 +84,14 @@ const spanPoint = (sel, idx) => {
 	return new Point(frame.x + 1, frame.y + 1);
 };
 
-test("SpanSelector mouse law: hover recolors, release selects, leave clears (TextArea.cpp:159–201)", () => {
+test("SpanSelector mouse law: hover recolors, release selects, leave clears (TextArea.cpp:167–209)", () => {
 	const ta = makeTextArea();
 	ta.setSelectOptions([
 		{ value: 3, text: "Reply A" },
 		{ value: 4, text: "Reply B" },
 	]);
 	const sel = ta.selectOptions;
-	// TextArea.cpp:160–169 reads subViews from rbegin, and the options go in with
+	// TextArea.cpp:168–177 reads subViews from rbegin, and the options go in with
 	// AddSubviewInFrontOfView (:50) — so option 0 is the *last* subView.
 	assert.equal(sel.spans[0], sel.subViews.at(-1), "option order is subViews back-to-front");
 	assert.equal(sel.onMouseOver(spanPoint(sel, 1)), true);
@@ -116,7 +116,7 @@ test("SpanSelector selection fires Action::Select through the control seam (r102
 		{ value: 9, text: "Beta" },
 	]);
 	const seen = [];
-	// TextArea.h:220 — Action::Select = ACTION_CUSTOM(0)
+	// TextArea.h:236 — Action::Select = ACTION_CUSTOM(0)
 	ta.setAction(ControlAction.CustomAction, (c) => seen.push(c.getValue()));
 	const sel = ta.selectOptions;
 	assert.equal(sel.onMouseUp(spanPoint(sel, 1)), true);
@@ -124,7 +124,7 @@ test("SpanSelector selection fires Action::Select through the control seam (r102
 	assert.deepEqual(seen, [9, 7], "mouse and key selections both fire Select with the value");
 });
 
-test("TextArea.UpdateState fires Select only when context or selection changes (TextArea.cpp:539–570)", () => {
+test("TextArea.UpdateState fires Select only when context or selection changes (TextArea.cpp:547–578)", () => {
 	const ta = makeTextArea();
 	ta.setSelectOptions([
 		{ value: 3, text: "A" },
@@ -174,7 +174,7 @@ test("TextArea.UpdateState from the bound-variable path recolors the matching sp
 	assert.equal(ta.getValue(), 4);
 });
 
-test("SetSelectOptions on an empty area keeps the text margins (TextArea.cpp:696–706)", () => {
+test("SetSelectOptions on an empty area keeps the text margins (TextArea.cpp:704–714)", () => {
 	const font = new Font(null, 10, 8);
 	const ta = new TextArea(new Region(0, 0, 400, 200), font);
 	ta.setSelectOptions(
@@ -184,12 +184,12 @@ test("SetSelectOptions on an empty area keeps the text margins (TextArea.cpp:696
 		],
 		false,
 	);
-	// TextArea.h:181 — dialogBeginNode is a Content pointer: null with no text.
+	// TextArea.h:197 — dialogBeginNode is a Content pointer: null with no text.
 	assert.equal(ta.dialogBeginNode, null);
 	const sel = ta.selectOptions;
 	assert.equal(sel.frame.y, 0, "list options start at the top");
 	// With the container auto-growing to content (UpdateTextFrame h=0,
-	// TextArea.cpp:294), an empty area has LineCount() == 0, so the option rows
+	// TextArea.cpp:302), an empty area has LineCount() == 0, so the option rows
 	// keep the plain text margins (:705–706).
 	assert.equal(sel.textAtIndex(0).frame.x, 0, "empty content keeps the text margins");
 	assert.equal(sel.id, -1, "list selectors use the -1 context id");
@@ -242,7 +242,7 @@ test("Numbered selectors register a key monitor id; lists stay -1 (TextArea.cpp:
 	assert.equal(monitors.length, 0, "clearing unregisters the monitor");
 });
 
-test("TextArea selection fires the bound Select action (TextArea.h:220, DialogHandler.cpp:436)", () => {
+test("TextArea selection fires the bound Select action (TextArea.h:236, DialogHandler.cpp:458)", () => {
 	// ACTION_CUSTOM(0) is shared by CustomAction/EndReached/Select; the dialog
 	// handler binds Select and TextArea::UpdateState performs it on selection.
 	const ta = makeTextArea();
@@ -261,7 +261,7 @@ test("TextArea selection fires the bound Select action (TextArea.h:220, DialogHa
 	// Upstream fires twice: UpdateState remembers the context BEFORE MakeSelection
 	// (the old selection is still in it), so the recursive UpdateStateWithSelection
 	// sees a changed context and runs the handler again — "beware, this will
-	// recursively call this function" (TextArea.cpp:546–560,145).
+	// recursively call this function" (TextArea.cpp:554–568,145).
 	assert.deepEqual(seen.slice(0, 2), [9, 9], "selection routed the option value to the handler");
 	ta.selectOptions.makeSelection(0);
 	assert.ok(seen.length > 2, "reselection fired the handler again");

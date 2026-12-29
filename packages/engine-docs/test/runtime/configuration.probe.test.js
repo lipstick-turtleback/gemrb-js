@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/runtime/configuration.md §4 ("The game-path probe and the version
-// check") — `LoadFromDictionary`'s chitin.key guess (`core/InterfaceConfig.cpp:252–284`).
+// check") — `LoadFromDictionary`'s chitin.key guess (`core/InterfaceConfig.cpp:251–283`).
 // The chapter test deliberately boots every case with `fileExists: () => true` ("keep the
 // probe from reaching its demo fallback"), so the chain itself was unpinned until now:
 //   :254–268  GamePath/chitin.key, then ../chitin.key, then ../../chitin.key — the first one
@@ -9,7 +9,7 @@
 //   :269–284  ../demo/chitin.key, then <GemRBPath>/demo/chitin.key; a hit sets GamePath and
 //             `GameType = "demo"`.
 //   :252      the warning names the configured path before any guess.
-// The port keeps the same order (`core/InterfaceConfig.js:242–275`), with `fileExists` and
+// The port keeps the same order (`core/InterfaceConfig.js:244–277`), with `fileExists` and
 // `pathJoin` injected.
 import assert from "node:assert/strict";
 import test from "node:test";

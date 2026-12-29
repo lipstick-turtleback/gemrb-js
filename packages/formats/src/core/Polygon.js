@@ -38,7 +38,7 @@ export class GemPolygon {
 	 * @param {{ rasterize?: boolean }} [options] `rasterize: false` is the release-build shape:
 	 *   upstream only asserts `vertices.size() >= 3` in debug builds (Polygon.cpp:18), and a
 	 *   4-vertex HOVER WED polygon legitimately decomposes to its two real vertices
-	 *   (WEDImporter.cpp:314–320). Such a wall is used through its baseline only, so it needs
+	 *   (WEDImporter.cpp:321–327). Such a wall is used through its baseline only, so it needs
 	 *   no trapezoids; every other caller keeps the guard.
 	 */
 	constructor(vertices, bbox = null, { rasterize = true } = {}) {

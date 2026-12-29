@@ -34,7 +34,7 @@ function mkActor(services = {}, stats = {}) {
 	return a;
 }
 
-test("NewStat modifier types (Actor.cpp:3403–3456)", () => {
+test("NewStat modifier types (Actor.cpp:3413–3466)", () => {
 	const a = mkActor({}, { [IE.IE_STR]: 10 });
 	a.setStat(IE.IE_STR, 10, 0);
 	assert.equal(a.newStat(IE.IE_STR, 5, MOD_TYPE.ADDITIVE), 5);
@@ -56,7 +56,7 @@ test("NewStat modifier types (Actor.cpp:3403–3456)", () => {
 	assert.equal(a.getStat(IE.IE_STR), before);
 });
 
-test("NewStat bitwise/logical types (Actor.cpp:3438–3452)", () => {
+test("NewStat bitwise/logical types (Actor.cpp:3448–3462)", () => {
 	const a = mkActor({}, { [IE.IE_STATE_ID]: 0b1010 });
 	a.newStat(IE.IE_STATE_ID, 0b0101, MOD_TYPE.BITOR);
 	assert.equal(a.getStat(IE.IE_STATE_ID), 0b1111, "base 0b1010 | 0b0101");
@@ -69,7 +69,7 @@ test("NewStat bitwise/logical types (Actor.cpp:3438–3452)", () => {
 	assert.equal(a.getStat(IE.IE_STATE_ID), 1);
 });
 
-test("NewBase mirrors NewStat on BaseStats (Actor.cpp:3458–3511)", () => {
+test("NewBase mirrors NewStat on BaseStats (Actor.cpp:3468–3521)", () => {
 	const a = mkActor({}, { [IE.IE_STR]: 10 });
 	assert.equal(a.newBase(IE.IE_STR, 5, MOD_TYPE.ADDITIVE), 5);
 	assert.equal(a.getBase(IE.IE_STR), 15);
@@ -80,7 +80,7 @@ test("NewBase mirrors NewStat on BaseStats (Actor.cpp:3458–3511)", () => {
 	assert.equal(a.getStat(IE.IE_STR), 23, "18 + 5 diff");
 });
 
-test("RollSaves pre-rolls dice once per IF_USEDSAVE cycle (Actor.cpp:3233–3242)", () => {
+test("RollSaves pre-rolls dice once per IF_USEDSAVE cycle (Actor.cpp:3243–3252)", () => {
 	let n = 0;
 	const a = mkActor({
 		rand: (_lo, _hi) => {
@@ -93,14 +93,14 @@ test("RollSaves pre-rolls dice once per IF_USEDSAVE cycle (Actor.cpp:3233–3242
 	a.rollSaves();
 	assert.deepEqual(a.lastSave.savingThrow, [7, 7, 7, 7, 7]);
 	// 10 rolls: the Scriptable ctor arms IF_USEDSAVE for ST_ACTOR (Scriptable.cpp:52),
-	// so Actor's ctor RollSaves (Actor.cpp:3233–3242) consumed 5 dice before this re-arm.
+	// so Actor's ctor RollSaves (Actor.cpp:3243–3252) consumed 5 dice before this re-arm.
 	assert.equal(n, 10);
 	assert.ok(!(a.InternalFlags & IF.USEDSAVE), "flag cleared");
 	a.rollSaves(); // no re-roll without the flag
 	assert.equal(n, 10);
 });
 
-test("GetSavingThrow 2ed (Actor.cpp:3279–3399): roll+mod+luck vs stat DC", () => {
+test("GetSavingThrow 2ed (Actor.cpp:3289–3409): roll+mod+luck vs stat DC", () => {
 	// save vs spells (type 0) DC = IE_SAVEVSSPELL
 	const a = mkActor({ rand: (lo) => lo }, { [IE.IE_SAVEVSSPELL]: 10, [IE.IE_LUCK]: 0 });
 	a.lastSave.savingThrow[0] = 12;
@@ -120,7 +120,7 @@ test("GetSavingThrow 2ed (Actor.cpp:3279–3399): roll+mod+luck vs stat DC", () 
 	assert.ok(!a.getSavingThrow(0, 0, fx({})));
 });
 
-test("GetSavingThrow 2ed (Actor.cpp:3279–3399): luck + SaveVsSchoolModifier", () => {
+test("GetSavingThrow 2ed (Actor.cpp:3289–3409): luck + SaveVsSchoolModifier", () => {
 	const a = mkActor({ rand: (lo) => lo }, { [IE.IE_SAVEVSSPELL]: 10, [IE.IE_LUCK]: 3 });
 	a.lastSave.savingThrow[0] = 6;
 	// 6 + 0 + 3 luck = 9 < 10 → fail
@@ -136,7 +136,7 @@ test("GetSavingThrow 2ed (Actor.cpp:3279–3399): luck + SaveVsSchoolModifier", 
 	assert.ok(a.getSavingThrow(0, 0, fx({ PrimaryType: 1 })));
 });
 
-test("SV-2: a decoded negation in IWD2 save stats and DC stays signed (Actor.cpp:3314–3324)", () => {
+test("SV-2: a decoded negation in IWD2 save stats and DC stays signed (Actor.cpp:3324–3334)", () => {
 	const a = mkActor(
 		{ hasFeature: (flag) => flag === GFFlags.RULES_3ED },
 		{ [IE.IE_EA]: IE.EA_PC, [IE.IE_SAVEFORTITUDE]: 0xfffffffe },
@@ -151,7 +151,7 @@ test("SV-2: a decoded negation in IWD2 save stats and DC stays signed (Actor.cpp
 	);
 });
 
-test("SV-2: school save adjustments use the native signed or unsigned result (Actor.cpp:3244–3257)", () => {
+test("SV-2: school save adjustments use the native signed or unsigned result (Actor.cpp:3254–3267)", () => {
 	const services = { resolveEffect: (r) => (r.name === "SaveVsSchoolModifier" ? 999 : -1) };
 	const a = mkActor(services, { [IE.IE_SAVEVSSPELL]: 10 });
 	a.lastSave.savingThrow[0] = 12;
@@ -169,7 +169,7 @@ test("SV-2: school save adjustments use the native signed or unsigned result (Ac
 	assert.equal(a.lastSave.prevRoll, 42949660, "unsigned low product divided by 100");
 });
 
-test("SV-2: CheckSaves passes the signed decoded modifier (EffectQueue.cpp:1000–1038)", () => {
+test("SV-2: CheckSaves passes the signed decoded modifier (EffectQueue.cpp:1003–1041)", () => {
 	const q = new EffectQueue();
 	const modifiers = [];
 	const target = {
@@ -182,7 +182,7 @@ test("SV-2: CheckSaves passes the signed decoded modifier (EffectQueue.cpp:1000�
 	assert.deepEqual(modifiers, [-3]);
 });
 
-test("GetSpecialistSaveBonus (Actor.cpp:612–622)", () => {
+test("GetSpecialistSaveBonus (Actor.cpp:614–624)", () => {
 	const a = mkActor({ getMageLevel: () => 5 }, { [IE.IE_KIT]: 1 << (3 + 5) });
 	assert.equal(a.getSpecialistSaveBonus(3), 2, "specialist in school 3");
 	assert.equal(a.getSpecialistSaveBonus(2), 0, "not specialist in school 2");
@@ -192,7 +192,7 @@ test("GetSpecialistSaveBonus (Actor.cpp:612–622)", () => {
 	assert.equal(base.getSpecialistSaveBonus(3), 0, "KIT_BASECLASS");
 });
 
-test("CheckMagicResistance 2.5 style (EffectQueue.cpp:951–991)", () => {
+test("CheckMagicResistance 2.5 style (EffectQueue.cpp:954–994)", () => {
 	const a = mkActor({}, { [IE.IE_RESISTMAGIC]: 50 });
 	const messages = [];
 	const q = new EffectQueue({
@@ -240,7 +240,7 @@ test("CheckMagicResistance 2.5 style (EffectQueue.cpp:951–991)", () => {
 	);
 });
 
-test("CheckSaves: save → NOT_APPLIED, save-for-half → half damage (EffectQueue.cpp:994–1076)", () => {
+test("CheckSaves: save → NOT_APPLIED, save-for-half → half damage (EffectQueue.cpp:997–1079)", () => {
 	// actor that always saves (DC 0)
 	const saver = mkActor({ rand: (lo) => lo }, { [IE.IE_SAVEVSSPELL]: 0 });
 	saver.lastSave.savingThrow = [20, 20, 20, 20, 20];
@@ -264,7 +264,7 @@ test("CheckSaves: save → NOT_APPLIED, save-for-half → half damage (EffectQue
 	assert.equal(f.Parameter1, 5, "FailForHalf halves on failed save");
 });
 
-test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (EffectQueue.cpp:1044–1059)", () => {
+test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (EffectQueue.cpp:1047–1062)", () => {
 	const messages = [];
 	const spellCalls = [];
 	resetDictionaries(); // the token dictionary is process-wide (Interface.h)
@@ -294,7 +294,7 @@ test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (Eff
 	assert.equal(q.checkSaves(saver, sourced), FX_RESULT.NOT_APPLIED);
 	assert.equal(sourced.Parameter1, 0);
 	assert.deepEqual(messages, [[HCStrings.Evaded1, GUIColors.WHITE, saver]]);
-	// EffectQueue.cpp:1056 writes `core->GetTokenDictionary()` (Interface.cpp:2016–2019), not
+	// EffectQueue.cpp:1059 writes `core->GetTokenDictionary()` (Interface.cpp:2021–2024), not
 	// the GetVar/SetVar dictionary a script reads (W19-S4-03).
 	assert.equal(getTokenDictionary().get("RESOURCE"), "Named Spell", "the RESOURCE token");
 	assert.equal(getDictionary().has("RESOURCE"), false, "…and not the GUI dictionary");
@@ -342,7 +342,7 @@ test("CheckSaves IWD2 evasion zeroes damage and emits source-aware feedback (Eff
 	assert.equal(messages.length, 3);
 });
 
-test("CheckSaves bonus stacking: SpellResistance + specialist (EffectQueue.cpp:1000–1015)", () => {
+test("CheckSaves bonus stacking: SpellResistance + specialist (EffectQueue.cpp:1003–1018)", () => {
 	// DC 12; roll 10; needs +2 bonus to pass
 	const a = mkActor({ rand: (lo) => lo }, { [IE.IE_SAVEVSSPELL]: 12 });
 	a.lastSave.savingThrow = [10, 10, 10, 10, 10];
@@ -360,7 +360,7 @@ test("CheckSaves bonus stacking: SpellResistance + specialist (EffectQueue.cpp:1
 	assert.equal(q.checkSaves(a, f), FX_RESULT.NOT_APPLIED);
 });
 
-test("BonusForParam2 + BonusAgainstCreature (EffectQueue.cpp:1890–1962)", () => {
+test("BonusForParam2 + BonusAgainstCreature (EffectQueue.cpp:1893–1965)", () => {
 	const q = new EffectQueue();
 	q.addEffect(
 		fx({ Opcode: 200, Parameter1: 2, Parameter2: 3, TimingMode: FX_DURATION.INSTANT_LIMITED }),
@@ -394,7 +394,7 @@ test("BonusForParam2 + BonusAgainstCreature (EffectQueue.cpp:1890–1962)", () =
 	assert.equal(q2.bonusAgainstCreature(100, other), 0, "no match");
 });
 
-test("SAVING_THROWS order (Actor.cpp:3260)", () => {
+test("SAVING_THROWS order (Actor.cpp:3270)", () => {
 	assert.deepEqual(SAVING_THROWS, [
 		IE.IE_SAVEVSSPELL,
 		IE.IE_SAVEVSBREATH,

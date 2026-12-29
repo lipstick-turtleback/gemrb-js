@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1604 — two Actor methods audited 1:1 and pinned (both were only audit-verified
 // before, no unit test):
-//   - ForceScriptCheck (Actor.cpp:8390–8400): first call seeds
+//   - ForceScriptCheck (Actor.cpp:8430–8440): first call seeds
 //     lastScriptCheck = Ticks, then it must advance 3 ticks ahead of Ticks
 //     before firing true (and resetting to Ticks).
-//   - DisplayCombatFeedback (Actor.cpp:4583–4680): zero damage+resist short-
+//   - DisplayCombatFeedback (Actor.cpp:4621–4718): zero damage+resist short-
 //     circuit, in-dialog skip, ONSCREEN_TEXT party-red "Damage N" overhead
 //     (cpp:4635–4641), detailed resisted<0 → DamageDetail3, DR_IMMUNE with a
 //     damager → immunity path, hit sound always played at the end.
@@ -44,7 +44,7 @@ const mkActor = (svc = {}) => {
 	return a;
 };
 
-test("r1604 ForceScriptCheck (Actor.cpp:8390–8400): fires only when lastScriptCheck runs 3 ahead of Ticks", () => {
+test("r1604 ForceScriptCheck (Actor.cpp:8430–8440): fires only when lastScriptCheck runs 3 ahead of Ticks", () => {
 	const a = mkActor();
 	a.Ticks = 100;
 	assert.equal(a.forceScriptCheck(), false, "first call seeds at Ticks, 1 ahead");
@@ -53,7 +53,7 @@ test("r1604 ForceScriptCheck (Actor.cpp:8390–8400): fires only when lastScript
 	assert.equal(a.forceScriptCheck(), true, "3 ahead → fires and resets");
 	assert.equal(a.Timers.lastScriptCheck, 100, "reset to Ticks");
 	// pre-seeded counter far ahead of Ticks: (1001 - 5) >>> 0 = 996 ≥ 3 → fires
-	// (C++ unsigned tick_t arithmetic, Actor.cpp:10631)
+	// (C++ unsigned tick_t arithmetic, Actor.cpp:10705)
 	const b = mkActor();
 	b.Ticks = 5;
 	b.Timers.lastScriptCheck = 1000;
@@ -61,7 +61,7 @@ test("r1604 ForceScriptCheck (Actor.cpp:8390–8400): fires only when lastScript
 	assert.equal(b.Timers.lastScriptCheck, 5, "reset to Ticks");
 });
 
-test("r1604 DisplayCombatFeedback: zero damage+resist shortcircuit and in-dialog skip (Actor.cpp:4585–4591)", () => {
+test("r1604 DisplayCombatFeedback: zero damage+resist shortcircuit and in-dialog skip (Actor.cpp:4623–4629)", () => {
 	const a = mkActor();
 	a.displayCombatFeedback(0, 0, 0, null);
 	assert.equal(a._calls.overhead.length + a._calls.constStr.length + a._calls.strName.length, 0);
@@ -72,7 +72,7 @@ test("r1604 DisplayCombatFeedback: zero damage+resist shortcircuit and in-dialog
 	assert.equal(b._calls.hitSounds, 0, "dialog skip returns before the hit sound");
 });
 
-test("r1604 DisplayCombatFeedback: ONSCREEN_TEXT party member gets red overhead 'Damage N' (Actor.cpp:4635–4641)", () => {
+test("r1604 DisplayCombatFeedback: ONSCREEN_TEXT party member gets red overhead 'Damage N' (Actor.cpp:4673–4679)", () => {
 	const a = mkActor({
 		hasFeedback: (f) => f === FT.STATES,
 		hasFeature: (f) => f === GFFlags.ONSCREEN_TEXT,
@@ -94,7 +94,7 @@ test("r1604 DisplayCombatFeedback: ONSCREEN_TEXT party member gets red overhead 
 	assert.equal(b._calls.overhead[0][3], GUIColors.WHITE);
 });
 
-test("r1604 DisplayCombatFeedback: detailed resisted<0 → DamageDetail3 with RESISTED token (Actor.cpp:4607–4633)", () => {
+test("r1604 DisplayCombatFeedback: detailed resisted<0 → DamageDetail3 with RESISTED token (Actor.cpp:4645–4671)", () => {
 	const tokens = new Map();
 	const a = mkActor({
 		hasStringReference: (ref) => ref === HCStrings.DamageDetail1,
@@ -116,7 +116,7 @@ test("r1604 DisplayCombatFeedback: detailed resisted<0 → DamageDetail3 with RE
 	assert.ok(tokens.has("AMOUNT") && tokens.has("RESISTED"), "tokens set");
 });
 
-test("r1604 DisplayCombatFeedback: DR_IMMUNE with damager → immunity path, no damage text (Actor.cpp:4658–4676)", () => {
+test("r1604 DisplayCombatFeedback: DR_IMMUNE with damager → immunity path, no damage text (Actor.cpp:4696–4714)", () => {
 	const a = mkActor({
 		hasStringReference: () => false,
 		hasFeedback: (f) => f === FT.STATES,

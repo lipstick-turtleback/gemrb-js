@@ -1,5 +1,5 @@
 // r1389 — FXOpcodes ieDword wrap laws: HandlePercentageDamage's seconds
-// (Duration - GameTime wraps mod 2^32, FXOpcodes.cpp:963) and percent damage
+// (Duration - GameTime wraps mod 2^32, FXOpcodes.cpp:970) and percent damage
 // (stat_t*Parameter1 product wraps before the unsigned /100, :964), the
 // RPD_SECONDS frequency product (:3174), and fxSetRegenerating's Parameter5
 // latch (gameTime + tmp*timeStep wraps, :3507/:3513/:3516).
@@ -9,7 +9,7 @@ import test from "node:test";
 import { OpcodeParams } from "../src/includes/opcode_params.js";
 import { buildFxOpcodes, handlePercentageDamage } from "../src/plugins/FXOpcodes/handlers.js";
 
-test("r1389 HandlePercentageDamage wraps Duration-GameTime and the percent product (FXOpcodes.cpp:963–965)", () => {
+test("r1389 HandlePercentageDamage wraps Duration-GameTime and the percent product (FXOpcodes.cpp:970–972)", () => {
 	const fx = {
 		Parameter2: OpcodeParams.RPD_PERCENT,
 		FirstApply: true,
@@ -50,7 +50,7 @@ test("r1389 non-percent or re-apply leaves fx alone", () => {
 	assert.equal(fx.Parameter1, 7);
 });
 
-test("REG-3: regeneration wraps its frequency before haste and keeps the exact latch (FXOpcodes.cpp:3485–3508)", () => {
+test("REG-3: regeneration wraps its frequency before haste and keeps the exact latch (FXOpcodes.cpp:3497–3520)", () => {
 	const ctx = { time: { defaultTicksPerSec: 15 }, game: { gameTime: 100 } };
 	const regen = buildFxOpcodes(ctx).find((d) => d.name === "State:Regenerating");
 	const fx = {
@@ -71,7 +71,7 @@ test("REG-3: regeneration wraps its frequency before haste and keeps the exact l
 	assert.equal(fx.Parameter5, 0x8000007c);
 });
 
-test("REG-3: percent regeneration keeps the low bits before dividing (FXOpcodes.cpp:958–967)", () => {
+test("REG-3: percent regeneration keeps the low bits before dividing (FXOpcodes.cpp:965–974)", () => {
 	const fx = {
 		FirstApply: true,
 		Parameter1: 0xfffffffd,

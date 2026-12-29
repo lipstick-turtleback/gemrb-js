@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// pcf_morale / pcf_morale_break (Actor.cpp:827–868) — the morale panic/recovery
+// pcf_morale / pcf_morale_break (Actor.cpp:829–870) — the morale panic/recovery
 // PCF with the state-override / cutscene / ACF_OVERRIDE panic suppression.
 
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ function mkActor(stats = {}, services = {}) {
 	return a;
 }
 
-test("pcf_morale panics on low morale (Actor.cpp:843)", () => {
+test("pcf_morale panics on low morale (Actor.cpp:845)", () => {
 	const panics = [];
 	const a = mkActor(
 		{ [IE.IE_MORALE]: 5, [IE.IE_MORALEBREAK]: 10 },
@@ -32,7 +32,7 @@ test("pcf_morale panics on low morale (Actor.cpp:843)", () => {
 	assert.equal(panics[0][1], true, "extra feedback");
 });
 
-test("pcf_morale state-override/cutscene/first-run suppress panic (Actor.cpp:840)", () => {
+test("pcf_morale state-override/cutscene/first-run suppress panic (Actor.cpp:842)", () => {
 	const mk = (services) => {
 		const panics = [];
 		const a = mkActor(
@@ -60,7 +60,7 @@ test("pcf_morale state-override/cutscene/first-run suppress panic (Actor.cpp:840
 	assert.equal(panics.length, 0, "ACF_OVERRIDE suppresses");
 });
 
-test("pcf_morale recovers from panic when morale rises (Actor.cpp:849)", () => {
+test("pcf_morale recovers from panic when morale rises (Actor.cpp:851)", () => {
 	const a = mkActor({
 		[IE.IE_MORALE]: 15,
 		[IE.IE_MORALEBREAK]: 10,
@@ -77,7 +77,7 @@ test("pcf_morale recovers from panic when morale rises (Actor.cpp:849)", () => {
 	assert.equal(cleared, 1, "actions cleared");
 });
 
-test("pcf_morale clamps morale to [0,20] (Actor.cpp:831,858)", () => {
+test("pcf_morale clamps morale to [0,20] (Actor.cpp:833,860)", () => {
 	const a = mkActor({ [IE.IE_MORALE]: -5, [IE.IE_MORALEBREAK]: 0 });
 	pcf_morale(a, 0, -5);
 	assert.equal(a.BaseStats[IE.IE_MORALE], 0, "negative clamps to 0");
@@ -86,7 +86,7 @@ test("pcf_morale clamps morale to [0,20] (Actor.cpp:831,858)", () => {
 	assert.equal(b.BaseStats[IE.IE_MORALE], 20, "high clamps to 20");
 });
 
-test("pcf_morale_break delegates with diff (Actor.cpp:864)", () => {
+test("pcf_morale_break delegates with diff (Actor.cpp:866)", () => {
 	const panics = [];
 	const a = mkActor(
 		{ [IE.IE_MORALE]: 5, [IE.IE_MORALEBREAK]: 10 },
@@ -98,7 +98,7 @@ test("pcf_morale_break delegates with diff (Actor.cpp:864)", () => {
 	assert.equal(panics.length, 0, "first-run diff path suppresses");
 });
 
-test("Panic queues the flee/wander/berserk action and sets STATE_PANIC (Actor.cpp:4040–4090)", () => {
+test("Panic queues the flee/wander/berserk action and sets STATE_PANIC (Actor.cpp:4078–4128)", () => {
 	const generated = [];
 	const services = {
 		generateAction: (text) => (generated.push([text]), { actionID: 1, text }),

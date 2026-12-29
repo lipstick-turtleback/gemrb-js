@@ -1,5 +1,5 @@
 // Wave-2 faithful port pins: Actor::RefreshEffects — the stat-rebuild
-// orchestration (Actor.cpp:2740–2888) and pcf_sanctuary (round 335). This is the
+// orchestration (Actor.cpp:2743–2898) and pcf_sanctuary (round 335). This is the
 // loop that makes the effect queue + PCF system govern an actor each tick, so
 // the tests pin the ORDER as much as the effects.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -73,10 +73,10 @@ test("RefreshEffects rebuilds Modified from Base + re-applies all queued effects
 			Duration: 100,
 		}),
 	);
-	// the no-arg overload (Actor.cpp:2890) resets Modified from Base first
+	// the no-arg overload (Actor.cpp:2900) resets Modified from Base first
 	a.refreshEffectsNow();
 	assert.equal(a.getStat(IE.IE_STR), 14, "base 10 + queued effect's +4");
-	// GUIScript.cpp:9393,9599 — drag and swap use the no-argument overload.
+	// GUIScript.cpp:9412,9618 — drag and swap use the no-argument overload.
 	a.refreshEffects();
 	a.refreshEffects();
 	assert.equal(a.getStat(IE.IE_STR), 14, "refreshing twice does not stack the same +4");
@@ -90,7 +90,7 @@ test("RefreshEffects releases PrevStats after the puppet check", () => {
 	const [a] = fxActor();
 	a.PrevStats = [...a.BaseStats];
 	a.refreshEffects(false, [...a.BaseStats]);
-	assert.equal(a.PrevStats, null, "PrevStats = nullptr (Actor.cpp:2781)");
+	assert.equal(a.PrevStats, null, "PrevStats = nullptr (Actor.cpp:2784)");
 });
 
 test("RefreshEffects marks every trigger processed (TEF_PROCESSED_EFFECTS)", () => {
@@ -102,7 +102,7 @@ test("RefreshEffects marks every trigger processed (TEF_PROCESSED_EFFECTS)", () 
 		assert.ok(t.flags & TEF_PROCESSED_EFFECTS, `trigger ${t.triggerID} marked`);
 });
 
-test("RefreshEffects: 3ed save bonuses apply BEFORE effects (Actor.cpp:2753)", () => {
+test("RefreshEffects: 3ed save bonuses apply BEFORE effects (Actor.cpp:2756)", () => {
 	// WIS 19 → ability bonus 4; the effect pass must not erase it
 	const seen = [];
 	const [a] = fxActor({ third: true }, { [IE.IE_WIS]: 19, [IE.IE_SAVEWILL]: 2 });
@@ -144,7 +144,7 @@ test("RefreshEffects: paladin level adds CHA bonus to all three saves (3ed)", ()
 	assert.equal(a.Modified[IE.IE_SAVEFORTITUDE], 4);
 });
 
-test("RefreshEffects: haste APR tail runs last (Actor.cpp:2837)", () => {
+test("RefreshEffects: haste APR tail runs last (Actor.cpp:2842)", () => {
 	// STATE_HASTED + 3 APR (odd) → normal haste (+1, round down) → 4
 	const [a] = fxActor(
 		{},
@@ -190,7 +190,7 @@ test("RefreshEffects: fresh-out-of-chargen adds the CON bonus", () => {
 	assert.equal(a.getStat(IE.IE_HITPOINTS), 13, "10 + lastConBonus 3");
 });
 
-test("RefreshEffects: charm snaps out when the charmer attacks (Actor.cpp:2785)", () => {
+test("RefreshEffects: charm snaps out when the charmer attacks (Actor.cpp:2788)", () => {
 	const [a] = fxActor({}, { [IE.IE_EA]: IE.EA_CHARMED });
 	// a live "State:Charmed" effect with param2 == 1 is what gets removed
 	const charm = fx({
@@ -215,7 +215,7 @@ test("RefreshEffects: charm snaps out when the charmer attacks (Actor.cpp:2785)"
 	a.attackedBy(attacker);
 	a.refreshEffects(false, [...a.BaseStats]);
 	assert.equal(a.getStat(IE.IE_EA), IE.EA_ENEMY, "reverted to hostile");
-	// RemoveEffect erases from the queue (Actor.cpp:2802 → EffectQueue.cpp:418),
+	// RemoveEffect erases from the queue (Actor.cpp:2805 → EffectQueue.cpp:418),
 	// it does not tombstone with JUST_EXPIRED
 	assert.ok(!a.fxqueue.effects.includes(charm), "charm effect erased from the queue");
 });
@@ -246,7 +246,7 @@ test("RefreshEffects: no charm snap when the attacker is not good-aligned", () =
 	assert.equal(charm.TimingMode, FX_DURATION.INSTANT_LIMITED, "charm effect kept");
 });
 
-test("RefreshEffects: AC wisdom/dexterity bonuses recomputed from the actor's own methods (Actor.cpp:2803–2806)", () => {
+test("RefreshEffects: AC wisdom/dexterity bonuses recomputed from the actor's own methods (Actor.cpp:2806–2809)", () => {
 	// real ArmorClass owned by the actor (round 336) — the totals mirror into it.
 	// w7 V3: upstream calls GetWisdomAC()/GetDexterityAC() on the actor itself, not a
 	// svc seam, so the test overrides the actor methods directly.
@@ -312,7 +312,7 @@ function overlaySvc(made = []) {
 	};
 }
 
-test("loadOverlayTables reads overlay.2da: bam, UNDER → hcLocations, FLAGS — InitActorTables (Actor.cpp:1805–1814)", () => {
+test("loadOverlayTables reads overlay.2da: bam, UNDER → hcLocations, FLAGS — InitActorTables (Actor.cpp:1808–1817)", () => {
 	const { hcOverlays, hcLocations } = overlaySvc();
 	assert.equal(OVERLAY_COUNT, 32, "overlays.h:14");
 	assert.equal(hcOverlays[0].bam, "SANCTRY");
@@ -320,7 +320,7 @@ test("loadOverlayTables reads overlay.2da: bam, UNDER → hcLocations, FLAGS —
 	assert.equal(hcLocations, 1 << 4, "only GREASED is drawn under the actor");
 });
 
-test("pcf_sanctuary adds/removes each changed overlay's VVC (Actor.cpp:1324–1382)", () => {
+test("pcf_sanctuary adds/removes each changed overlay's VVC (Actor.cpp:1326–1384)", () => {
 	const made = [];
 	const [a] = fxActor(overlaySvc(made));
 	a.InParty = 1;
@@ -359,7 +359,7 @@ test("handle_overlay skips invisible non-party actors; OverrideVVC honours EE Ov
 	assert.equal(overrideVVC(a, 2), "SPMAGGLO", "spelltrap is never overridden");
 });
 
-test("overlay PCFs are registered and run on SetStat (post_change_functions, Actor.cpp:1533)", () => {
+test("overlay PCFs are registered and run on SetStat (post_change_functions, Actor.cpp:1536)", () => {
 	const made = [];
 	const [a] = fxActor(overlaySvc(made));
 	a.InParty = 1;

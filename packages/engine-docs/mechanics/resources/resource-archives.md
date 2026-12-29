@@ -22,7 +22,7 @@ Read unsigned little-endian integers at byte offsets. All table and payload offs
 4. For each resource row at resourceOffset + 14 × i read the name up to NUL or eight bytes. Trim trailing LF, tab, CR and space. Skip empty names. Index case-insensitively by (name, type). First insertion wins. Identical names of different types remain distinct.
 5. On a language merge, enumerate .bif files in the incoming directory. For each name compare `data/` plus that name to the original archive name resized to the comparison length. Replace the first match's path and entry in place. This prefix comparison accommodates a trailing NUL. Do not rebuild resource locators.
 
-GemRB `plugins/KEYImporter/KEYImporter.cpp:52–75` (FindBIF), `KEYImporter.cpp:77–166` (Open), `KEYImporter.cpp:170–195` (MergeBifsFromPath), `KEYImporter.cpp:197–205` (HasResource). The [JS importer](../../../formats/src/plugins/KEYImporter/KEYImporter.js) has both a table reader and the plugin path. The latter explicitly normalizes resource keys and preserves the first locator. The [KEY/BIFF fixture test](../../test/resources/resource-archives.test.js) drives the table reader over a synthetic KEY, then mounts the same rows as a real BIFF so that each row of the conformance table below is an observed byte range rather than a restatement of the paragraph.
+GemRB `plugins/KEYImporter/KEYImporter.cpp:52–75` (FindBIF), `KEYImporter.cpp:77–170` (Open), `KEYImporter.cpp:174–199` (MergeBifsFromPath), `KEYImporter.cpp:201–209` (HasResource). The [JS importer](../../../formats/src/plugins/KEYImporter/KEYImporter.js) has both a table reader and the plugin path. The latter explicitly normalizes resource keys and preserves the first locator. The [KEY/BIFF fixture test](../../test/resources/resource-archives.test.js) drives the table reader over a synthetic KEY, then mounts the same rows as a real BIFF so that each row of the conformance table below is an observed byte range rather than a restatement of the paragraph.
 
 ## Decode the archive
 
@@ -37,7 +37,7 @@ Read eight signature bytes. All three paths converge at an uncompressed BIFF hea
 
 GemRB `plugins/BIFImporter/BIFImporter.cpp:26–135` (DecompressBIFC, DecompressBIF, OpenArchive) uses output position for chunk progress. The [JS byte reader](../../../formats/src/plugins/BIFImporter/BIFImporter.js) also checks decoded chunk lengths and refuses zero progress. Preserve that distinction when diagnosing corrupt files. The table reader and plugin API have different failure surfaces.
 
-Upstream opens an archive and reads its directory again for every resource (`KEYImporter.cpp:230–236`). The port keeps the opened archive, one per file the key names, and a large resource still gets a stream of its own (`SlicedStream.cpp:82–99`). A start of the engine opens 15 archives instead of 307 (ARCHIVE-1). An archive that would not open is tried again, and logged again, at the next request.
+Upstream opens an archive and reads its directory again for every resource (`KEYImporter.cpp:234–240`). The port keeps the opened archive, one per file the key names, and a large resource still gets a stream of its own (`SlicedStream.cpp:82–99`). A start of the engine opens 15 archives instead of 307 (ARCHIVE-1). An archive that would not open is tried again, and logged again, at the next request.
 
 | Structure                            | Byte layout                                                                                                 |
 | ------------------------------------ | ----------------------------------------------------------------------------------------------------------- |
@@ -51,7 +51,7 @@ Reject an archive with both counts zero. Ordinary-only and tileset-only archives
 
 ## Lookup algorithm
 
-GemRB `KEYImporter.cpp:207–244` (GetStream) and `KEYImporter.cpp:246–250` (GetResource), `BIFImporter.cpp:137–188` (GetStream and ReadBIF). Read shifts as logical on a 32-bit unsigned word. The type selects the table. The inner comparison does not additionally test the row type.
+GemRB `KEYImporter.cpp:211–248` (GetStream) and `KEYImporter.cpp:250–254` (GetResource), `BIFImporter.cpp:137–188` (GetStream and ReadBIF). Read shifts as logical on a 32-bit unsigned word. The type selects the table. The inner comparison does not additionally test the row type.
 
 1. For a stream request return absent for type zero or a missing key. For locator L compute archive ordinal (L >> 20) AND 0xFFF. Return absent if that ordinal is outside the archive list, including a BIFF-less demo index. Report a missing or unopenable archive and return absent.
 2. For TIS (0x03EB) select the first tileset row whose locator AND 0xFC000 equals L AND 0xFC000. Its byte length is tile count × bytes per tile. Return raw tile bytes without synthesizing a TIS header.

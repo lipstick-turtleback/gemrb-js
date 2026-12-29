@@ -1,4 +1,4 @@
-// Synthetic pin for Game::GetGlobalTint (Game.cpp:2197–2224): outdoor day/night area ->
+// Synthetic pin for Game::GetGlobalTint (Game.cpp:2281–2308): outdoor day/night area ->
 // night/dusk tint by hour; midday -> null; indoor -> null.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -8,7 +8,7 @@ import test from "node:test";
 import { Game } from "../src/core/Game.js";
 import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 
-// Game.cpp:2209 reads `core->Time.GetHour(GameTime)`, so the port reads the injected
+// Game.cpp:2293 reads `core->Time.GetHour(GameTime)`, so the port reads the injected
 // time seam (`this.time.getHour(this.gameTime)`); the services bag never carried it.
 const mk = (hour, areaType) => ({
 	getCurrentArea: () => ({ AreaFlags: 0, AreaType: areaType }),
@@ -18,7 +18,7 @@ const mk = (hour, areaType) => ({
 	weatherBits: 0,
 });
 const OUTDN = AREA_TYPE.OUTDOOR | AREA_TYPE.DAYNIGHT;
-/** NightTint (Game.cpp:2194) / DuskTint (Game.cpp:2195) — the Color RGBA the port returns. */
+/** NightTint (Game.cpp:2278) / DuskTint (Game.cpp:2279) — the Color RGBA the port returns. */
 const pick = (color) => [color?.r, color?.g, color?.b, color?.a];
 
 test("GetGlobalTint: night/dusk tinted, midday clear, indoor clear", () => {

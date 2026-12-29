@@ -62,7 +62,7 @@ function harness() {
 		},
 		getActorByGlobalID: (id) => (id === 7 ? { Pos: new Point(900, 900), getStat: () => 0 } : null),
 		getAllActorsInRadius: () => [],
-		// Map::DrawMap (Map.cpp:920) — the one world call.
+		// Map::DrawMap (Map.cpp:902) — the one world call.
 		drawMap: (vp, fog, flags) => {
 			log.push("drawMap");
 			// the outline passes ran first, so the map sees the highlight
@@ -111,7 +111,7 @@ test("drawSelf: outlines, then DrawMap, then the marker, the selection rect and 
 	h.gc.drawSelf(h.video, screen, screen);
 
 	// 1. the outline pass is the engine's, and it precedes DrawMap
-	assert.equal(h.seen.infoPointHighlightedAtDrawMap, true, "Map.cpp:1021 outlines before the map");
+	assert.equal(h.seen.infoPointHighlightedAtDrawMap, true, "Map.cpp:1003 outlines before the map");
 	// 2. DrawMap gets the injected fog renderer and the engine's debug flags
 	assert.equal(h.seen.drawMapSeams.fog, h.fogRenderer);
 	assert.deepEqual(h.seen.drawMapSeams.vp, h.gc.viewport);

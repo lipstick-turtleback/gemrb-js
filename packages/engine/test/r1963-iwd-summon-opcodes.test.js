@@ -222,7 +222,7 @@ test("r1963 SummonCreature2 clamps a corrupt Parameter1, says so, and keeps the 
 	assert.equal(lines.length, 1, "the clamp is logged, not silent (rule 12)");
 	assert.equal(lines[0].level, LogLevel.WARNING);
 	assert.match(lines[0].message, /clamped \(rule 21\)/);
-	// `while (fx->Parameter1--)`'s terminating test leaves 0xFFFFFFFF behind (IWDOpcodes.cpp:1058)
+	// `while (fx->Parameter1--)`'s terminating test leaves 0xFFFFFFFF behind (IWDOpcodes.cpp:1067)
 	assert.equal(fx.Parameter1, 0xffffffff);
 	// a zero count summons nothing and leaves the field alone
 	const zero = { Opcode: 0x103, Parameter1: 0, Parameter2: 0, Resource: "SUMMON" };

@@ -87,7 +87,7 @@ function fakeGs(slotsForItem, stores = ["bag01"]) {
 	};
 }
 
-test("GetItem's Function bits mirror the plugin's special-use detection (GUIScript.cpp:9164–9202)", () => {
+test("GetItem's Function bits mirror the plugin's special-use detection (GUIScript.cpp:9183–9221)", () => {
 	const gs = fakeGs([]);
 	const potion = fakeItem("pot01", [{ features: [] }], [SLOT.POTION]);
 	assert.equal(itemFunction(gs, potion).function, ITM_ACTIONS.DRINK);
@@ -121,7 +121,7 @@ test("GetItem's Function bits mirror the plugin's special-use detection (GUIScri
 	assert.equal(itemFunction(gs, sword).function, ITM_ACTIONS.SELECT);
 });
 
-test("HasSpell finds a known spell by resref, case-insensitively (Spellbook.py:677–687)", () => {
+test("HasSpell finds a known spell by resref, case-insensitively (Spellbook.py:690–700)", () => {
 	const pc = {
 		spellbook: {
 			getKnownSpellsCount: () => 2,
@@ -133,7 +133,7 @@ test("HasSpell finds a known spell by resref, case-insensitively (Spellbook.py:6
 	assert.equal(hasSpell(pc, 1, 2, "spcl999"), -1);
 });
 
-test("CannotLearnSlotSpell applies the scroll gates (Spellbook.py:706–730)", () => {
+test("CannotLearnSlotSpell applies the scroll gates (Spellbook.py:719–743)", () => {
 	const base = (level, knownCount, intelligence, difficulty) => ({
 		pc: {
 			getStat: (stat) => (stat === IE.IE_INT ? intelligence : 0),
@@ -145,7 +145,7 @@ test("CannotLearnSlotSpell applies the scroll gates (Spellbook.py:706–730)", (
 		svc: {
 			getSpell: () => ({ SpellLevel: level }),
 			gs: { getVar: (name) => (name === "Difficulty Level" ? difficulty : 0) },
-			// GemRB.GetAbilityBonus (GUIScript.cpp:10373–10415) — the intmod columns. The old
+			// GemRB.GetAbilityBonus (GUIScript.cpp:10392–10434) — the intmod columns. The old
 			// shape read `pc.getAbilityBonus` (Actor::GetAbilityBonus, `stat/2-5`), which answered
 			// -5/-4 for every intelligence and made every scroll "spellbook full" (r2208,
 			// R20-MAGIC-01); the actor no longer carries the seam at all.
@@ -178,7 +178,7 @@ test("CannotLearnSlotSpell applies the scroll gates (Spellbook.py:706–730)", (
 	assert.equal(cannotLearnSlotSpell({ getSpell: () => null }, knownPc, "spcl301"), LSR_INVALID);
 });
 
-test("LearnFromScroll learns with the stats flags, consumes one scroll, fires the tutorial (Spellbook.py:880–896)", () => {
+test("LearnFromScroll learns with the stats flags, consumes one scroll, fires the tutorial (Spellbook.py:893–909)", () => {
 	const calls = [];
 	const pc = {
 		getStat: () => 0,
@@ -204,7 +204,7 @@ test("LearnFromScroll learns with the stats flags, consumes one scroll, fires th
 	assert.deepEqual(calls[2], { slot: 12, count: 1 });
 	assert.deepEqual(globals, []);
 
-	// the BG2 tutorial scroll sets the global (Spellbook.py:893–895)
+	// the BG2 tutorial scroll sets the global (Spellbook.py:906–908)
 	learnFromScroll(svc, pc, 12, "ttscrl01", "spcl701");
 	assert.deepEqual(globals, [{ name: "TutorialLesson", area: "GLOBAL", value: 20 }]);
 });
@@ -274,7 +274,7 @@ test("The item description window dispatches special uses in the upstream order 
 		},
 		getString: (ref) => `Str${ref}`,
 		getSpell: () => ({ SpellLevel: 3 }),
-		// GemRB.GetAbilityBonus (GUIScript.cpp:10373–10415): the intmod columns for INT 18.
+		// GemRB.GetAbilityBonus (GUIScript.cpp:10392–10434): the intmod columns for INT 18.
 		GetAbilityBonus: (_stat, column) => (column === 1 ? 11 : 18),
 		refresh: () => {},
 		UseItem: (_actor, slot) => {
@@ -284,7 +284,7 @@ test("The item description window dispatches special uses in the upstream order 
 			press.sound = ref;
 		},
 		// InventoryCommon.py:960–968 — `GemRB.ExecuteString (text, pc)`; the sender is the
-		// second argument (an actor object, GUIScript.cpp:7878–7899). The invented
+		// second argument (an actor object, GUIScript.cpp:7896–7917). The invented
 		// `executeStringForActor` never existed on any facade (r2097).
 		executeString: (text, actor) => {
 			press.dialog = text;
@@ -338,7 +338,7 @@ test("The item description window dispatches special uses in the upstream order 
 	assert.equal(windows[7].getControl(0).text, "Str11973");
 
 	// a full book answers the BG2 "full" strref and the failure sound. The limit is the intmod
-	// column (GemRB.GetAbilityBonus, GUIScript.cpp:10373–10415), not an actor method (r2208).
+	// column (GemRB.GetAbilityBonus, GUIScript.cpp:10392–10434), not an actor method (r2208).
 	pc.spellbook.getKnownSpellsCount = () => 2;
 	svc.GetAbilityBonus = () => 1;
 	openItemInfoWindow(svc, { value: 4 }, false);
@@ -439,7 +439,7 @@ test("Dialog and familiar item uses reach the engine mechanisms (InventoryCommon
 	assert.equal(windows[5].getControl(9).text, "Str4373"); // Release Familiar
 	windows[5].getControl(9).fn();
 	// header 0, forced target 5, and the GUI slot (4) — GemRB.UseItem maps it through
-	// core->QuerySlot itself (GUIScript.cpp:11379), so the binding sees the row, not 14.
+	// core->QuerySlot itself (GUIScript.cpp:11394), so the binding sees the row, not 14.
 	assert.equal(press.use, 4);
 	resetCommonTables();
 });
@@ -658,7 +658,7 @@ test("GUIEnhancement bits: auto-identify on transfer and open-container passthro
 	closeCurrentStore();
 });
 
-// Spellbook.py:880–896, GUIScript.cpp:8523–8526 and :8667–8675.
+// Spellbook.py:893–909, GUIScript.cpp:8542–8545 and :8667–8675.
 for (const [install, flag] of [
 	["bg2-demo/game", "GRB_TEST_DATA"],
 	["Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],

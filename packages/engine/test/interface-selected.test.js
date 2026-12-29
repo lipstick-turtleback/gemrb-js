@@ -1,4 +1,4 @@
-// Interface::GetFirstSelectedPC (Interface.cpp:3573–3594) and
+// Interface::GetFirstSelectedPC (Interface.cpp:3571–3592) and
 // GetFirstSelectedActor (:3596–3603): lowest InParty slot among selected PCs,
 // forced fallback to FindPC(1), selected[0] for the actor getter.
 // SPDX-License-Identifier: GPL-2.0-or-later

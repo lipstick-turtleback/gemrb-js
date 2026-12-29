@@ -16,6 +16,8 @@ import { correctCreatures, correctDolls, correctHits, correctSteps } from "./ee-
 
 // CREATUREART-1, DOLLART-1, HITPUFF-1, STEPCOUNT-1: GemRB's tables are the same for both games, and so are the corrections.
 const correctArt = (tables) => ({
+	// DOOMSHADOW-1: the EE animation INIs leave these two shadows empty.
+	"shadows.2da": shared["shadows.2da"].replace(/^0x640[56]\s+CSHD.*\n/gm, ""),
 	"avatars.2da": correctCreatures(tables["avatars.2da"]),
 	"pdolls.2da": correctDolls(tables["pdolls.2da"]),
 	"shtable.2da": correctHits(tables["shtable.2da"]),

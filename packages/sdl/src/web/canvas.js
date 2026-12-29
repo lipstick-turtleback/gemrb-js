@@ -38,7 +38,7 @@ function holdEscape(view, held) {
 			.catch((error) => console.warn("Video: Esc leaves the full screen", error.message));
 }
 
-/** SetFullscreenMode (SDL20Video.cpp:1078–1103) — transition the host display from a user
+/** SetFullscreenMode (SDL20Video.cpp:1122–1186) — transition the host display from a user
  * gesture. This is the browser's analogue of SDL_SetWindowFullscreen, not a port of the driver. */
 export function setCanvasFullscreen(canvas, enabled) {
 	const root = canvas.parentElement ?? canvas;
@@ -64,7 +64,7 @@ export function setCanvasFullscreen(canvas, enabled) {
 const mouseCaptures = new WeakMap();
 
 /**
- * SDL20Video.cpp:1112–1115 SDL_CaptureMouse on the host: the Pointer Events capture of
+ * SDL20Video.cpp:1195–1198 SDL_CaptureMouse on the host: the Pointer Events capture of
  * the window canvas. GemRB captures on every press and releases when the last button is
  * up (EventMgr.cpp:259–274) so drags keep reporting outside the window; pointer capture
  * is the same contract — motion and the release keep targeting the canvas even past the

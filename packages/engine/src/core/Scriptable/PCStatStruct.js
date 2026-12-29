@@ -121,7 +121,7 @@ const INVALID_STATE = -1;
 
 /**
  * C++ aggregate-init quirk: `std::array<T,N> a { v }` sets a[0]=v and value-
- * initializes the rest to 0 — NOT all to v. GemRB relies on this (Actor.cpp:5770
+ * initializes the rest to 0 — NOT all to v. GemRB relies on this (Actor.cpp:5808
  * tests QuickWeaponSlots[0] != 0xffff). Reproduced faithfully.
  */
 function arrayWithFirst(n, first) {

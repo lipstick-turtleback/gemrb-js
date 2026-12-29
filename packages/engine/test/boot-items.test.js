@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { bootItemArena, ENABLED } from "./helpers/boot-item-arena.js";
 
-test("action string/resref parameters are one union field (GameScript.h:196)", {
+test("action string/resref parameters are one union field (GameScript.h:200)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
 	const { eng } = await bootItemArena();

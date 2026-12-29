@@ -11,7 +11,7 @@
 // (`-3`: inventory slots only, never the equippable ones) instead of staying on a
 // cursor the now-disabled inventory page can no longer serve.
 //
-// This drives the real `onDragItem` → `DropDraggedItem` chain (GUIScript.cpp:9443–9615,
+// This drives the real `onDragItem` → `DropDraggedItem` chain (GUIScript.cpp:9462–9634,
 // including its swap arm) over a fake actor/slot table, so the pin is the whole law and
 // not a stub: the deposits recorded below are the calls the ported binding makes.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -65,7 +65,7 @@ const AXE = { ItemResRef: "AX1H01", Usages: [1, 0, 0], Flags: IE_INV_ITEM.IDENTI
  *    the law depends on (`:155` reads the stat *after* `:145`'s drop).
  *
  * No `PCStats`: `GetSlotType` hides a quick-weapon slot's resref when the actor has
- * `PCStats` and the slot is unassigned (`GUIScript.cpp:5680–5690`), and an empty resref
+ * `PCStats` and the slot is unassigned (`GUIScript.cpp:5698–5708`), and an empty resref
  * sends `OnDragItem` down its "slot takes no items" refusal instead of the drop.
  */
 function harness({ berserkAfterEquip = true, slot = 1 } = {}) {

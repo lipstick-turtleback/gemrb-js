@@ -4,7 +4,7 @@
 //    and the host's could never roll (LUCommon.py:434–436);
 //  - wave-7 F10: a walk animation whose first part has no frame count silently produced
 //    MOVEMENTRATE 9 instead of upstream's "Unable to determine movement rate" warning
-//    (Actor.cpp:424–427);
+//    (Actor.cpp:426–429);
 //  - wave-7 F19: one method served both GetArmorSkillPenalty signatures (pinned in
 //    batch62-actor.test.js);
 //  - wave-7 F20 re-pin: the partial-rest loop is already upstream's, and terminates.

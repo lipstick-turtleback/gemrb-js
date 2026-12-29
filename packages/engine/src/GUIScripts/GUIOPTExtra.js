@@ -15,7 +15,7 @@
 //   loadTable(name, silent) GetSystemVariable(id)
 //   getConfigText()        the settings as SaveConfig would write them
 //   getIniText(name)       the gem-<INIConfig> text, when there is no getConfigText
-//   saveConfig()           Interface::SaveConfig (Interface.cpp:2384–2425)
+//   saveConfig()           Interface::SaveConfig (Interface.cpp:2389–2430)
 //   setVar(name, value)    the GUI dictionary
 //   getEnhancements()/setEnhancements(v)?  — not used: the checkboxes own the
 //                          `GUIEnhancements` dictionary variable, as upstream.
@@ -71,10 +71,10 @@ const ColorWhitish = new Color(215, 215, 215, 255);
 /** TA_COLOR_NORMAL (GUIDefines.py:63) — TextArea color slot 0. */
 const TA_COLOR_NORMAL = 0;
 
-/** The id the extras button takes (GUIOPTExtra.py:45) — 50 in both branches. */
+/** The id the extras button takes (GUIOPTExtra.py:59) — 50 in both branches. */
 const EXTRA_BUTTON_ID = 50;
 
-/** controlIDs (GUIOPTExtra.py:19–24) — the GUIOPT autopause window, reused. */
+/** controlIDs (GUIOPTExtra.py:19–25) — the GUIOPT autopause window, reused. */
 const CONTROL_IDS = Object.freeze({
 	win: 10,
 	help: 15,
@@ -98,7 +98,7 @@ const CONTROL_IDS = Object.freeze({
 	"8t": 27,
 });
 
-/** GUIOPTExtra.py:25–29 — PST reuses its own autopause window. */
+/** GUIOPTExtra.py:26–43 — PST reuses its own autopause window. */
 const PST_CONTROL_IDS = Object.freeze({
 	win: 9,
 	help: 1,
@@ -128,7 +128,7 @@ const controlIds = (svc) => (isPST(svc) ? PST_CONTROL_IDS : CONTROL_IDS);
 const LABEL = 0x10000000;
 
 /**
- * The GUIEnhancements rows (GUIOPTExtra.py:276–300): title, description and the
+ * The GUIEnhancements rows (GUIOPTExtra.py:290–314): title, description and the
  * GUIDefines.py:323–331 bit each checkbox owns. An `always` row is on whatever the bit says, and gray
  * (DEADOPT-1).
  */
@@ -174,7 +174,7 @@ const ENHANCEMENTS = Object.freeze([
 /** GUIOPTExtra.py:13 — the window text of the extras menu. */
 const EXTRA_TEXT = "Small comforts over the original, and settings without their own page.";
 
-/** The GetWindow helper's view lookup (GUIOPTExtra.py:160–162). */
+/** The GetWindow helper's view lookup (GUIOPTExtra.py:174–176). */
 function subWindow(svc) {
 	return (
 		svc.getView?.("SUB_WIN", 1) ??
@@ -185,7 +185,7 @@ function subWindow(svc) {
 }
 
 /**
- * AddGemRBOptionsButton (GUIOPTExtra.py:53–75) — the extras entry the main
+ * AddGemRBOptionsButton (GUIOPTExtra.py:67–89) — the extras entry the main
  * options window gains. The BG2:EE case reparents the new button into the
  * window's control 12 (GUIOSTCL's own placement, "can't do this in the caller")
  * and shows its caption in capitals.
@@ -196,7 +196,7 @@ function subWindow(svc) {
  * @param {object} svc
  */
 export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle = 0, svc = {}) {
-	// IWDOPT-1: use the matching wide button where the logo has no button slot (GUIOPTExtra.py:48–50).
+	// IWDOPT-1: use the matching wide button where the logo has no button slot (GUIOPTExtra.py:62–64).
 	const art = sprite === "GUIOSTCL" ? (gameProfile(svc).optionsSprite ?? sprite) : sprite;
 	const at = new Region(frame.x + xOff, frame.y + yOff, frame.w, frame.h);
 	let extraOpts = createButton(window, EXTRA_BUTTON_ID, at.x, at.y, at.w, at.h, svc);
@@ -212,7 +212,7 @@ export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle =
 	if (isBG2EE(svc)) {
 		if (art === "GUIOSTCL") {
 			const anchor = window.getControl(12);
-			// GUIOPTExtra.py:48–50 — the EE options window owns the slot; without
+			// GUIOPTExtra.py:62–64 — the EE options window owns the slot; without
 			// control 12 the button stays where it was created.
 			extraOpts = anchor ? reparentSubview(window, extraOpts, anchor) : extraOpts;
 		}
@@ -223,7 +223,7 @@ export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle =
 		extraOpts.setText("GemRB options");
 	}
 
-	// GUIOPTExtra.py:63–66 — IWD1/IWD2 swap the pressed and disabled frames.
+	// GUIOPTExtra.py:77–80 — IWD1/IWD2 swap the pressed and disabled frames.
 	if (isIWD1(svc) || isIWD2(svc)) {
 		setSprites(svc.gs ?? svc, extraOpts, art, cycle, 1, 2, 0, 3);
 	} else {
@@ -235,7 +235,7 @@ export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle =
 }
 
 /**
- * OpenGemRBOptionsWindow (GUIOPTExtra.py:33–43) — the three-way menu on GUIOPT
+ * OpenGemRBOptionsWindow (GUIOPTExtra.py:47–57) — the three-way menu on GUIOPT
  * window 5 (window 4 for PST).
  */
 export function openGemRBOptionsWindow(svc = {}) {
@@ -253,7 +253,7 @@ export function openGemRBOptionsWindow(svc = {}) {
 	if (enhancements) {
 		enhancements.setAction(ControlAction.Click, () => openGUIEnhancementsWindow(svc));
 		enhancements.setText("Enhancements");
-		window.setFocused(enhancements); // GUIOPTExtra.py:37 MakeDefault
+		window.setFocused(enhancements); // GUIOPTExtra.py:51 MakeDefault
 	}
 	const hidden = window.getControl(1);
 	if (hidden) {
@@ -271,14 +271,14 @@ export function openGemRBOptionsWindow(svc = {}) {
 	return window;
 }
 
-/** CloseConfigWindow (GUIOPTExtra.py:74–76). */
+/** CloseConfigWindow (GUIOPTExtra.py:88–90). */
 export function closeConfigWindow(svc = {}) {
 	subWindow(svc)?.close();
 	svc.saveConfig?.();
 }
 
 /**
- * PrepareBlankWindow (GUIOPTExtra.py:78–107) — reuse the autopause window as a
+ * PrepareBlankWindow (GUIOPTExtra.py:92–121) — reuse the autopause window as a
  * full-screen host: black 180-alpha background, borderless, aliased as
  * SUB_WIN:1, title label across the top, help/done/cancel wired, then every
  * unused control (1..39, both the plain and the 0x10000000-prefixed id) deleted.
@@ -305,14 +305,14 @@ export function prepareBlankWindow(
 		);
 		return null;
 	}
-	viewSetBackground(window, new Color(0, 0, 0, 180)); // GUIOPTExtra.py:80 — a colour dict
+	viewSetBackground(window, new Color(0, 0, 0, 180)); // GUIOPTExtra.py:94 — a colour dict
 	window.setFrame(new Region(0, 0, screenW, screenH));
 	window.setFlags(WindowFlags.Borderless, BitOp.OR);
 	viewAddAlias(window, "SUB_WIN", 1, true);
 
 	const titleControl = window.getControl(-1 + LABEL);
 	if (titleControl) {
-		// Port deviation (EXTRATITLE-1): keep the midline of GUIOPTExtra.py:85–87
+		// Port deviation (EXTRATITLE-1): keep the midline of GUIOPTExtra.py:99–101
 		// and make room for a complete line of the title font.
 		const height = isAnyEE(svc) ? Math.max(20, titleControl.font?.LineHeight ?? 0) : 20;
 		titleControl.setFrame(new Region(0, Math.max(0, 20 - Math.floor(height / 2)), screenW, height));
@@ -325,9 +325,9 @@ export function prepareBlankWindow(
 		help.setText(introText);
 		viewAddAlias(help, "OPTHELP", 0, true);
 	}
-	// GUIOPTExtra.py:89–90 — Done is CloseConfigWindow (close + SaveConfig), Cancel is
+	// GUIOPTExtra.py:103–104 — Done is CloseConfigWindow (close + SaveConfig), Cancel is
 	// plain Window.Close, so tearing the window down must not write the config (r1702 H4).
-	// The help text is already set above (OptHelpText, :88); upstream's OptDone/OptCancel
+	// The help text is already set above (OptHelpText, :102); upstream's OptDone/OptCancel
 	// never touch it, so no help is passed. `helpControl` names the OPTHELP textarea the
 	// shared GUIOPTControls helpers write to (GemRB.GetView("OPTHELP")).
 	showOptionsDialog(
@@ -342,7 +342,7 @@ export function prepareBlankWindow(
 		},
 	);
 
-	// GUIOPTExtra.py:87–100 — the unused-control sweep.
+	// GUIOPTExtra.py:101–114 — the unused-control sweep.
 	for (let cid = 1; cid < 40; cid++) {
 		const used = isPST(svc) ? usedPSTControls?.includes(cid) : usedControls?.includes(cid);
 		if (used) {
@@ -358,7 +358,7 @@ export function prepareBlankWindow(
 
 /**
  * configparser.read + section/key iteration, as PrepareINIKeyList uses it
- * (GUIOPTExtra.py:109–113): `inline_comment_prefixes=(';')` strips a trailing
+ * (GUIOPTExtra.py:123–127): `inline_comment_prefixes=(';')` strips a trailing
  * `;` comment, `optionxform = str` keeps key case, `[section]` opens a section
  * and `key = value` / `key: value` sets one. Values keep their inner spacing and
  * lose the surrounding whitespace, exactly like configparser's stripped values.
@@ -397,7 +397,7 @@ export function parseIniSections(text) {
  * The groups of the hidden options (owner request 2026-12-24, HIDDENOPT-1). Upstream lists
  * `inimeta.2da` and then every other key of the file under its bare name. The port keeps that list
  * (`prepareINIKeyList`) and sorts it into these groups. A row has the ini `key`, the `label` shown
- * and its `help`, which start from GUIOPTExtra.py:120–139. Optional: `min`, the smallest number that
+ * and its `help`, which start from GUIOPTExtra.py:134–153. Optional: `min`, the smallest number that
  * is taken; `also`, a second key with the same meaning; `only`, the games that read the key; and
  * `onChange`, for a value the engine keeps somewhere else as well.
  */
@@ -697,7 +697,7 @@ export function groupINIKeys(iniKeys, svc = {}) {
 }
 
 /**
- * PrepareINIKeyList (GUIOPTExtra.py:107–148): the inimeta.2da rows first, in
+ * PrepareINIKeyList (GUIOPTExtra.py:121–162): the inimeta.2da rows first, in
  * table order, then every other key the ini carries (section order), skipping the
  * ignored sections. Each row is `[cleanKey, controlType, value, desc]`.
  * @returns {Array<[string, string, string, string]>}
@@ -716,7 +716,7 @@ export function prepareINIKeyList(svc = {}) {
 	}
 
 	const iniFile = svc.getSystemVariable?.(SV_INICONF) ?? "";
-	// Upstream saves the config and reads the file back (:119–122), so the window shows the live
+	// Upstream saves the config and reads the file back (:133–136), so the window shows the live
 	// settings. The port takes that text without the round trip through a file: a host
 	// has none, and the values stayed blank (CONFLIST-1).
 	const text = svc.getConfigText?.() ?? svc.getIniText?.(`gem-${iniFile}`) ?? null;
@@ -751,7 +751,7 @@ export function prepareINIKeyList(svc = {}) {
 	return coolKeys;
 }
 
-/** GuessControlType (GUIOPTExtra.py:169–181). */
+/** GuessControlType (GUIOPTExtra.py:183–195). */
 export function guessControlType(keyData) {
 	const [key, controlType, value] = keyData;
 	if (controlType !== "") return controlType;
@@ -800,7 +800,7 @@ function addRowLabel(window, id, x, y, w, text, svc) {
 }
 
 /**
- * AddKeyControls (GUIOPTExtra.py:185–221) — one ini key's row: the value control (a checkbox, or a
+ * AddKeyControls (GUIOPTExtra.py:199–235) — one ini key's row: the value control (a checkbox, or a
  * text area standing in for a TextEdit) and the name. Port deviation (owner request, HIDDENOPT-1):
  * the value comes first, so the names line up on the left, and pointing at a row shows its help.
  */
@@ -854,7 +854,7 @@ export function addKeyControls(window, row, position, offset, introText, svc = {
 		if (!row.idle) valueCtrl.setFlags(TextAreaFlags.Editable, BitOp.OR); // IE_GUI_TEXTAREA_EDITABLE
 		valueCtrl.setColor(row.idle ? UNUSED_COLOR : ColorWhitish, TA_COLOR_NORMAL);
 		valueCtrl.setText(value ?? "");
-		// OnChange (GUIOPTExtra.py:216–216): the text becomes the ini value. Port deviation
+		// OnChange (GUIOPTExtra.py:230): the text becomes the ini value. Port deviation
 		// (rule 25, HIDDENOPT-2): upstream stores 0 while the field is empty, and a game speed of 0
 		// stops the clock at the next start. A text that is no usable number leaves the value alone.
 		if (!row.idle)
@@ -865,7 +865,7 @@ export function addKeyControls(window, row, position, offset, introText, svc = {
 				else Log(LogLevel.DEBUG, "GUIOPTExtra", "{}: '{}' is not taken as a value", key, text);
 			});
 	} else {
-		// GUIOPTExtra.py:202–204 — upstream prints; the port logs (rule 12).
+		// GUIOPTExtra.py:216–218 — upstream prints; the port logs (rule 12).
 		Log(
 			LogLevel.WARNING,
 			"GUIOPTExtra",
@@ -888,12 +888,12 @@ export function addKeyControls(window, row, position, offset, introText, svc = {
 	return valueCtrl;
 }
 
-/** GUIOPTExtra.py:228–234 in the port's words, since its list is no longer the bare file. */
+/** GUIOPTExtra.py:242–248 in the port's words, since its list is no longer the bare file. */
 const HIDDEN_INTRO =
 	"These settings have no page of their own. Point at one to see what it does.\nSome count only from the next start.";
 
 /**
- * OpenINIConfigWindow (GUIOPTExtra.py:224–284) — the "Hidden options" window, built out of the
+ * OpenINIConfigWindow (GUIOPTExtra.py:238–298) — the "Hidden options" window, built out of the
  * reused autopause window with the help area moved to the top. Port deviation (owner request,
  * HIDDENOPT-1): the keys stand in groups with headings, two groups side by side, and then the groups
  * that go across both columns.
@@ -903,7 +903,7 @@ export function openINIConfigWindow(svc = {}) {
 	const ids = controlIds(svc);
 	const screenW = svc.getSystemVariable?.(1) ?? 0;
 	// A click counts at once, as on every options page. Port deviation (rule 25, HIDDENOPT-3): upstream's
-	// Cancel (GUIOPTExtra.py:90) only closes the window, so what was clicked stayed until the next
+	// Cancel (GUIOPTExtra.py:104) only closes the window, so what was clicked stayed until the next
 	// start. Here it puts the values back.
 	const shown = groups.flatMap(({ rows }) => rows).filter((row) => !row.idle);
 	const before = new Map(
@@ -928,7 +928,7 @@ export function openINIConfigWindow(svc = {}) {
 
 	viewSetBackground(window, new Color(0, 0, 0, 235)); // the menu below must not show through the rows
 	const middle = Math.trunc(screenW / 2);
-	// GUIOPTExtra.py:246–252 — up to two columns on wide screens
+	// GUIOPTExtra.py:260–266 — up to two columns on wide screens
 	const columns =
 		screenW >= 800 ? [middle - ROW_W - 20, middle + 20] : [middle - Math.trunc(ROW_W / 2)];
 	const helpTA = svc.getView?.("OPTHELP") ?? window.getControl(ids.help);
@@ -966,7 +966,7 @@ export function openINIConfigWindow(svc = {}) {
 		y += (perColumn + 1) * ROW.H + 10;
 	}
 
-	// GUIOPTExtra.py:258–269 — the buttons rejoin at the bottom centre; a throwaway
+	// GUIOPTExtra.py:272–283 — the buttons rejoin at the bottom centre; a throwaway
 	// control below them forces the scrollview to resize (a move alone does not).
 	const yDone = y + 4;
 	const done = window.getControl(isPST(svc) ? 16 : 11);
@@ -983,7 +983,7 @@ export function openINIConfigWindow(svc = {}) {
 }
 
 /**
- * OpenGUIEnhancementsWindow (GUIOPTExtra.py:286–350) — the seven GUIEnhancements
+ * OpenGUIEnhancementsWindow (GUIOPTExtra.py:300–387) — the seven GUIEnhancements
  * toggles, each owning one GUIDefines.py:323–331 bit of the `GUIEnhancements`
  * dictionary variable.
  */
@@ -1004,7 +1004,7 @@ export function openGUIEnhancementsWindow(svc = {}) {
 
 	const titleControl = window.getControl(-1 + LABEL);
 	if (titleControl) {
-		// GUIOPTExtra.py:305–309 — PST and BG1 uppercase the caption
+		// GUIOPTExtra.py:319–323 — PST and BG1 uppercase the caption
 		titleControl.setText(
 			isPST(svc) || isBG1(svc) ? "GEMRB GUI ENHANCEMENTS" : "GemRB GUI enhancements",
 		);
@@ -1029,7 +1029,7 @@ export function openGUIEnhancementsWindow(svc = {}) {
 		onClose: () => closeConfigWindow(svc),
 		onCancel: () => {
 			if (editable) svc.setOption("GUIEnhancements", before);
-		}, // GUIOPTExtra.py:324–325
+		}, // GUIOPTExtra.py:348–349
 	});
 
 	const labelIds = [5, 6, 7, 8, 9, 11, 22, 27, 28, 31];
@@ -1062,7 +1062,7 @@ export function openGUIEnhancementsWindow(svc = {}) {
 	}
 	placePage(window, svc, "enhancements");
 
-	// GUIOPTExtra.py:335–340 — the authored labels, then PST sets the button text.
+	// GUIOPTExtra.py:359–368 — the authored labels, then PST sets the button text.
 
 	if (!isPST(svc)) {
 		for (const [index, cid] of labelIds.entries()) {
@@ -1080,7 +1080,7 @@ export function openGUIEnhancementsWindow(svc = {}) {
 		greyOut(box, isPST(svc) ? null : window.getControl(labelIds[index] + LABEL));
 	}
 
-	// GUIOPTExtra.py:342–347 — drop the other entries (shift the ranges for new rows).
+	// GUIOPTExtra.py:370–387 — drop the other entries (shift the ranges for new rows).
 	for (let cid = 26; cid < 40; cid++) {
 		if (window.getControl(cid)) deleteControl(window, cid, "GUIOPTExtra");
 		if (window.getControl(cid + LABEL)) deleteControl(window, cid + LABEL, "GUIOPTExtra");

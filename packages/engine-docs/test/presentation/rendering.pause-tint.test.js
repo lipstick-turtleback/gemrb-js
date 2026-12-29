@@ -3,11 +3,11 @@
 // § "Grey and sepia (pause, Time Stop, dreams)".
 //
 // Oracle, re-read line by line for this file:
-//   Map.cpp:928–932   the EE pause fold: HAS_EE_EFFECTS && DF_FREEZE_SCRIPTS → timestop
-//   Map.cpp:966–970   GREY on a timestop, else SEPIA on AF_DREAM, else nothing
-//   Map.cpp:977       TMap->DrawOverlays receives that flag
-//   Map.cpp:995–997   area animations follow the *folded* timestop
-//   Map.cpp:1056–1060 actors follow Game::TimeStoppedFor instead — never the fold
+//   Map.cpp:910–914   the EE pause fold: HAS_EE_EFFECTS && DF_FREEZE_SCRIPTS → timestop
+//   Map.cpp:948–952   GREY on a timestop, else SEPIA on AF_DREAM, else nothing
+//   Map.cpp:959       TMap->DrawOverlays receives that flag
+//   Map.cpp:977–979   area animations follow the *folded* timestop
+//   Map.cpp:1038–1042 actors follow Game::TimeStoppedFor instead — never the fold
 //
 // The page's player-visible claim is the asymmetry in those last two spans: a
 // pause greys the world but leaves every actor in colour, because only the caster
@@ -130,7 +130,7 @@ function actor(name) {
 	};
 }
 
-test("a pause greys the world only in an EE game (Map.cpp:929–932, :977)", () => {
+test("a pause greys the world only in an EE game (Map.cpp:911–914, :977)", () => {
 	const paused = new TintArea(services({ dialogueFlags: DF_FREEZE_SCRIPTS }));
 	paused.drawMap(VIEW, fog, 0);
 	assert.deepEqual(paused.overlayFlags, [BlitFlags.GREY]);
@@ -147,7 +147,7 @@ test("a conversation freezes the scripts but keeps its colours (TALKGREY-1)", ()
 	assert.deepEqual(talking.overlayFlags, [BlitFlags.NONE]);
 });
 
-test("GREY wins over SEPIA: a Time Stop in a dream area is grey, not sepia (Map.cpp:966–970)", () => {
+test("GREY wins over SEPIA: a Time Stop in a dream area is grey, not sepia (Map.cpp:948–952)", () => {
 	const dreamStop = new TintArea(services({ timestop: true }));
 	dreamStop.AreaFlags = AF_DREAM;
 	dreamStop.drawMap(VIEW, fog, 0);
@@ -163,7 +163,7 @@ test("GREY wins over SEPIA: a Time Stop in a dream area is grey, not sepia (Map.
 	assert.deepEqual(plain.overlayFlags, [BlitFlags.NONE]);
 });
 
-test("under a pause every actor keeps its colour, though the world greys (Map.cpp:1056–1060)", () => {
+test("under a pause every actor keeps its colour, though the world greys (Map.cpp:1038–1042)", () => {
 	const party = actor("party");
 	const caster = actor("caster");
 	const area = new TintArea(
@@ -177,14 +177,14 @@ test("under a pause every actor keeps its colour, though the world greys (Map.cp
 	area.drawMap(VIEW, fog, 0);
 
 	assert.deepEqual(area.overlayFlags, [BlitFlags.GREY]);
-	// Map.cpp:1065 — the actor blit ORs BLENDED and nothing else here.
+	// Map.cpp:1047 — the actor blit ORs BLENDED and nothing else here.
 	assert.deepEqual(party.draws, [BlitFlags.BLENDED]);
 	// Only the actor TimeStoppedFor names is grey, the caster is not exempt from
 	// the flag itself — the exemption is TimeStoppedFor's answer.
 	assert.deepEqual(caster.draws, [BlitFlags.GREY | BlitFlags.BLENDED]);
 });
 
-test("area animations follow the folded pause, not TimeStoppedFor (Map.cpp:995–997)", () => {
+test("area animations follow the folded pause, not TimeStoppedFor (Map.cpp:977–979)", () => {
 	const run = (dialogueFlags) => {
 		const area = new TintArea(services({ dialogueFlags }));
 		const anim = {

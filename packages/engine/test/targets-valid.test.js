@@ -21,7 +21,7 @@ function mkActor(services = {}, stats = {}) {
 	return a;
 }
 
-// --- ValidTarget (Actor.cpp:6245) ---
+// --- ValidTarget (Actor.cpp:6285) ---
 
 test("ValidTarget GA_NO_SELF refuses the checker itself", () => {
 	const a = mkActor();
@@ -288,7 +288,7 @@ test("FilterObjectRect drops out-of-rect entries and no-ops on a degenerate rect
 	outside.Pos = { x: 500, y: 500 };
 	t.AddTarget(inside, 1, 0);
 	t.AddTarget(outside, 2, 0);
-	// injected IsInObjectRect (GSUtils.cpp:1690) — x/y in [0, w) × [0, h)
+	// injected IsInObjectRect (GSUtils.cpp:1724) — x/y in [0, w) × [0, h)
 	const inRect = (pos, r) => pos.x >= r.x && pos.x < r.x + r.w && pos.y >= r.y && pos.y < r.y + r.h;
 	t.FilterObjectRect({ objectRect: { x: 0, y: 0, w: 100, h: 100 } }, inRect);
 	assert.deepEqual(

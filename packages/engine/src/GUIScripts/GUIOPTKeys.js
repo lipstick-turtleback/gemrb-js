@@ -7,7 +7,7 @@
 // down the side, a help box) and dialog.tlk its texts — 77522 "Assign Keys", 80749 "Click the
 // gem to adjust the key binding", 80750 "Press a key (Esc to cancel)", 80751 "has been
 // unassigned". No CHU window uses the picture, so the page borrows the autopause window (the
-// same size and the same Done, Cancel and help controls), as GUIOPTExtra.py:78–105 does.
+// same size and the same Done, Cancel and help controls), as GUIOPTExtra.py:92–119 does.
 //
 // The rows are keymap.2da's own (unhardcoded/shared/keymap.2da); what a key runs is still
 // KeyMap's business. Hard_Pause is left out: upstream names a function for it but has none.
@@ -114,7 +114,7 @@ const keyText = (code) => (code ? String.fromCharCode(code).toUpperCase() : "-")
 
 /**
  * Whether a key can be bound. The view takes digits, '-' and '=' before it asks the keymap
- * (GameControl.cpp:763–801), and KeyMap.cpp:30 reserves the function keys, Tab and Space.
+ * (GameControl.cpp:766–804), and KeyMap.cpp:30 reserves the function keys, Tab and Space.
  */
 export function isBindableKey(code) {
 	if (code <= 0x20 || code >= 0x7f) return false;

@@ -46,7 +46,7 @@ export class ResourceManager {
 		// skip empty folders?
 		if (isPlainDirectory && !(flags & RM_USE_EMPTY_SOURCE)) {
 			// ResourceManager.cpp:86–92: `DirectoryIterator it(path); if (!++it)`. The
-			// constructor's Rewind() already advances to the FIRST entry (VFS.cpp:764–775),
+			// constructor's Rewind() already advances to the FIRST entry (VFS.cpp:795–813),
 			// so the extra `++` asks for a SECOND one: upstream therefore refuses a directory
 			// holding 0 or 1 entries. A quirk of the iterator, not of readdir's dot entries —
 			// the old comment here justified the wrong law (w9-SERVICES-2, corrected r1639).

@@ -111,7 +111,7 @@ function harness({
 			checkItemType: () => false,
 		},
 		displaymsg: { displayStringRef() {}, displayConstantString() {}, getColor: () => 0 },
-		// CanMoveItem (GUIScript.cpp:9407) asks for the gold check; 0 keeps the item path.
+		// CanMoveItem (GUIScript.cpp:9426) asks for the gold check; 0 keeps the item path.
 		hasFeature: () => 0,
 		setEventFlag() {},
 	};

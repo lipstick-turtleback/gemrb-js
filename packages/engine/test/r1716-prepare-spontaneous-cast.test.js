@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GemRB.PrepareSpontaneousCast (GUIScript.cpp:11148–11169) and its only caller,
+// GemRB.PrepareSpontaneousCast (GUIScript.cpp:11167–11188) and its only caller,
 // ActionsWindow.SpellShiftPressed (ActionsWindow.py:1074–1127): shift-casting a memorized
 // spell depletes that copy, rebuilds spellinfo from the known spells of the book type and
 // returns the replacement's spellinfo index, which the action bar then casts.

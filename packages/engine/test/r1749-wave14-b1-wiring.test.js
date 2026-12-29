@@ -1,13 +1,13 @@
 // r1749 — wave-14 batch B1 pins: the dead-wiring rows, each fixed by making the law reachable.
 //  S1-02 getSkillStat reads the InitActorTables table (Actor.cpp:72–73, 10391–10395)
-//  S1-03 pcf_stat (Actor.cpp:1196–1207): MinimumBaseStats immunity asks the EffectQueue
-//  S1-04 svc().hasPlayerClass delegates to the actor (Actor.cpp:2808–2810, 11742–11749)
-//  S1-05 GetNumberOfAttacks' 3ed base is the actor's SetBaseAPRandAB (Actor.cpp:6731–6784)
+//  S1-03 pcf_stat (Actor.cpp:1198–1209): MinimumBaseStats immunity asks the EffectQueue
+//  S1-04 svc().hasPlayerClass delegates to the actor (Actor.cpp:2811–2813, 11742–11749)
+//  S1-05 GetNumberOfAttacks' 3ed base is the actor's SetBaseAPRandAB (Actor.cpp:6771–6824)
 //  S5-01 WillDraw's key-scroll cancel is View::IsReceivingEvents (GameControl.cpp:431–435)
 //  S5-07 WillDraw calls UpdateCursor unconditionally (GameControl.cpp:419)
 //  S6-03 a runtime built outside boot fills its core seams from the game's services
-//  S2-04 GSUpdate cannot report "advanced" without a timer (Interface.cpp:2466–2474)
-//  S2-07 boot's audio steps go through their InitAudio laws (Interface.cpp:1095–1148)
+//  S2-04 GSUpdate cannot report "advanced" without a timer (Interface.cpp:2471–2479)
+//  S2-07 boot's audio steps go through their InitAudio laws (Interface.cpp:1096–1149)
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -58,7 +58,7 @@ test("r1749/S1-02: getSkillStat reads the skillsta.2da table, not an instance fi
 		const a = new Actor({});
 		assert.equal(a.getSkillStat(0), IE.IE_STR);
 		assert.equal(a.getSkillStat(1), IE.IE_CON);
-		assert.equal(a.getSkillStat(2), -1, "out of range → −1 (Actor.cpp:10393)");
+		assert.equal(a.getSkillStat(2), -1, "out of range → −1 (Actor.cpp:10467)");
 	} finally {
 		skillStatsTable.length = 0;
 		for (const row of saved) skillStatsTable.push(row);
@@ -79,7 +79,7 @@ test("r1749/S1-03: pcf_stat honours MinimumBaseStats when DEATH_ON_ZERO_STAT is 
 	const immune = mk(true);
 	pcf_stat(immune, 0, IE.IE_STR);
 	assert.equal(died, 0, "the immunity effect keeps the actor alive");
-	assert.equal(immune.Modified[IE.IE_STR], 1, "and the stat is floored to 1 (Actor.cpp:1203)");
+	assert.equal(immune.Modified[IE.IE_STR], 1, "and the stat is floored to 1 (Actor.cpp:1205)");
 
 	const mortal = mk(false);
 	pcf_stat(mortal, 0, IE.IE_STR);
@@ -104,7 +104,7 @@ test("r1749/S1-05: GetNumberOfAttacks' 3ed base falls back to the actor's SetBas
 	assert.equal(a.getNumberOfAttacks(), 3, "base APR from the actor, not from a missing seam");
 });
 
-test("APR-1: IWD2 actors count their off-hand weapon using the live actor path (Actor.cpp:6689–6714)", () => {
+test("APR-1: IWD2 actors count their off-hand weapon using the live actor path (Actor.cpp:6729–6754)", () => {
 	const gameData = new GameData();
 	gameData.ItemCache.setAt("DAGGER", { Name: "DAGGER" });
 	gameData.ItemCache.setAt("SHIELD", { Name: "SHIELD" });
@@ -125,7 +125,7 @@ test("APR-1: IWD2 actors count their off-hand weapon using the live actor path (
 	);
 });
 
-test("APR-1: IWD2 returns doubled APR at the native unsigned width (Actor.cpp:6702–6714)", () => {
+test("APR-1: IWD2 returns doubled APR at the native unsigned width (Actor.cpp:6742–6754)", () => {
 	const actor = new Actor({});
 	actor.third = true;
 	actor.setBaseAPRandAB = () => 1;

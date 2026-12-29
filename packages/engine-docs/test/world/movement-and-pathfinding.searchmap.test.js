@@ -3,13 +3,13 @@
 // SIDEWALL cell comes from, and the demo census the page used to call unverified.
 //   AREImporter.cpp:59–77    PathFinderCosts::Passable[16], the *fallback*: id 0 NO_SEE,
 //                            id 8 IMPASSABLE, id 10 SIDEWALL, id 14 PASSABLE|TRAVEL.
-//   AREImporter.cpp:88–111   the ctor loads `terrain.2da` and overwrites Passable[i] for
+//   AREImporter.cpp:85–102   the ctor loads `terrain.2da` and overwrites Passable[i] for
 //                            every non-`*` cell — so the shipped table, not the array, is
 //                            the law a real run follows.
 //   gemrb/unhardcoded/bg2/terrain.2da  `PASSABLE 8 1 1 1 1 1 1 1 0 1 8 1 0 8 3 1` — id 0
 //                            is 8 (SIDEWALL), and bg2ee's copy is identical; neither
 //                            install ships a terrain.2da in its KEY, so this one governs.
-//   AREImporter.cpp:206–250  the SR bitmap → cell map: `smval` is a nibble, asserted
+//   AREImporter.cpp:197–241  the SR bitmap → cell map: `smval` is a nibble, asserted
 //                            `(smval & 0xf0) == 0`, and `r = Passable[smval]`.
 // Port side: core/Searchmap.js — DEFAULT_TERRAIN_FLAGS, readPathFinderCosts, parseSearchmap
 // (AreaView.js:556–562 composes an area's searchmap through readPathFinderCosts). The demo
@@ -39,7 +39,7 @@ const SHIPPED = [8, 1, 1, 1, 1, 1, 1, 1, 0, 1, 8, 1, 0, 8, 3, 1];
 
 /** `loadTable("terrain", true)` over a vendored unhardcoded source. */
 const loaderFor = (data) => (ref, silent) => {
-	assert.equal(ref, "terrain", "PathFinderCosts asks for terrain.2da only (AREImporter.cpp:90)");
+	assert.equal(ref, "terrain", "PathFinderCosts asks for terrain.2da only (AREImporter.cpp:87)");
 	assert.equal(silent, true);
 	const text = data[`${ref}.2da`];
 	return text ? new Table(text, ref) : null;
@@ -55,11 +55,15 @@ test("with no terrain.2da the fallback array holds; the shipped table moves id 0
 		[DEFAULT_PATH_COSTS.normalCost, DEFAULT_PATH_COSTS.additionalCost],
 	);
 
-	// AREImporter.cpp:96–103 — every non-`*` cell overwrites the fallback entry.
+	// AREImporter.cpp:93–100 — every non-`*` cell overwrites the fallback entry.
 	for (const data of [UNHARDCODED_BG2, UNHARDCODED_BG2EE]) {
 		const costs = readPathFinderCosts(loaderFor(data));
 		assert.deepEqual(costs.passable, SHIPPED, "unhardcoded terrain.2da, both BG2 flavours");
-		assert.deepEqual([costs.normalCost, costs.additionalCost], [10, 4], "COST 10 4 (:105–110)");
+		assert.deepEqual(
+			[costs.normalCost, costs.additionalCost],
+			[10, 4],
+			"SOUND row leaves movement costs unchanged",
+		);
 	}
 	// The three nibbles that become SIDEWALL in a real run: 0, 10 and 13.
 	assert.deepEqual(

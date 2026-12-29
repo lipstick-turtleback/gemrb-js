@@ -64,7 +64,7 @@ const svcStub = (over = {}) => {
 			getString: (ref) => `str${ref}`,
 			gameData: {
 				getFactoryResource: () => ({ getFrame: () => ({}) }),
-				// GemRB.GetSprite's BAM branch (GUIScript.cpp:3526–3531) — Button.SetBAM
+				// GemRB.GetSprite's BAM branch (GUIScript.cpp:3527–3532) — Button.SetBAM
 				// (GUIClasses.py:343–344) and Button_SetSprites both land here.
 				getAnySprite: (ref, cycle, frame, silent) => {
 					sprites.push([ref, cycle, frame, silent]);

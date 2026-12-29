@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // W10-GUISC3-5 — the shared window scripts' selection/portrait seams and their
-// boolean game flags lived only in the host table (`packages/host/src/windows.js:465–493`),
+// boolean game flags lived only in the host table (`packages/host/src/windows.js:466–494`),
 // so a headless boot ran GUICommonWindows/Clock/MenuWindow with every `svc.x?.()` a
 // silent no-op and every `svc.isIWD2`/`isPST`/`isBG2OrEE`/`isAnyEE` undefined.
 // The engine's own facade now supplies them, derived from the same GemRB laws:
-//   GameSelectPC            GUIScript.cpp:5833–5849
-//   GameSelectPCSingle      GUIScript.cpp:5897–5904 → Game.cpp:535–545
-//   GameIsPCSelected        GUIScript.cpp:5867–5878
-//   ActOnPC                 GUIScript.cpp:6013–6027 → GameControl.cpp:2552–2648
-//   GameControlSetScreenFlags GUIScript.cpp:3164–3171 → GameControl.cpp:315–320
+//   GameSelectPC            GUIScript.cpp:5851–5867
+//   GameSelectPCSingle      GUIScript.cpp:5915–5922 → Game.cpp:538–548
+//   GameIsPCSelected        GUIScript.cpp:5885–5896
+//   ActOnPC                 GUIScript.cpp:6031–6045 → GameControl.cpp:2585–2681
+//   GameControlSetScreenFlags GUIScript.cpp:3165–3172 → GameControl.cpp:315–320
 //   UpdatePortraitWindow / Container.CloseContainerWindow
 //                           GUICommonWindows.py:350–359
 //   InventoryCommon.OnDropItemToPC  InventoryCommon.py:161–171
@@ -32,7 +32,7 @@ const boot = () =>
 	});
 
 /** A party member with just the surface `Game::SelectActor` touches
- * (Game.cpp:1570–1640 / Actor::Select). */
+ * (Game.cpp:1574–1644 / Actor::Select). */
 function fakePC(slot) {
 	return {
 		InParty: slot,
@@ -95,7 +95,7 @@ test("W10-GUISC3-5: the portrait seams select, report and act on party members",
 	const pc1 = fakePC(1);
 	const pc2 = fakePC(2);
 	eng.game.pcs.push(pc1, pc2);
-	assert.equal(svc.getPartySize(), 2, "GetPartySize (GUIScript.cpp:4754)");
+	assert.equal(svc.getPartySize(), 2, "GetPartySize (GUIScript.cpp:4772)");
 
 	// PortraitButtonOnPress (GUICommonWindows.py:315–330): SELECT_REPLACE selects.
 	svc.gameSelectPC(1, true, 0x40 /* SELECT_REPLACE */);
@@ -117,7 +117,7 @@ test("W10-GUISC3-5: the portrait seams select, report and act on party members",
 	assert.equal(svc.gameSelectPCSingle(2), true);
 	assert.equal(eng.game.selectedSingle, 2, "Game::SelectPCSingle stores the slot");
 
-	// ActOnPC (GUIScript.cpp:6013–6027) hands the actor to GameControl.
+	// ActOnPC (GUIScript.cpp:6031–6045) hands the actor to GameControl.
 	let actedOn = null;
 	const origPerform = eng.control.performActionOn;
 	eng.control.performActionOn = (actor) => {

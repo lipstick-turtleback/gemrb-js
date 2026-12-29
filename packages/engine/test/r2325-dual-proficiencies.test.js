@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// DualClass.py:464–471, LUProfsSelection.py:429–451, LevelUp.py:529–550.
+// DualClass.py:464–471, LUProfsSelection.py:429–451, LevelUp.py:520–541.
 
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -137,7 +137,7 @@ for (const install of [
 			pc.setBase(IE.IE_XP, 5000);
 			assert.equal((await eng.levelUp(pc)).to, 3);
 			assert.equal(pc.getStat(stat), 16);
-			// LevelUp.py:529–550 — a legacy row must not treat a
+			// LevelUp.py:520–541 — a legacy row must not treat a
 			// defensive modifier as a packed proficiency on reactivation.
 			pc.setBase(IE.IE_ACMISSILEMOD, 16);
 			pc.setBase(IE.IE_XP, 10000);

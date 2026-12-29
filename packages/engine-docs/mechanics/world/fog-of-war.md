@@ -9,13 +9,13 @@ axis, plus one cell in each axis unless `SMALL_FOG` is enabled. Fog
 coordinates divide pixel coordinates by 32 with truncation toward zero.
 A search cell uses its top-left pixel at (16x, 12y). Outside the mask,
 queries return false unless their respective debug flag is set
-(`TileMap.cpp:357–360`, `Map.cpp:188–199,711–725,2711–2719`,
+(`TileMap.cpp:361–364`, `Map.cpp:188–199,693–707,2704–2712`,
 `FogRenderer.h:44–54`, `Map.h:243–245`, `Bitmap.h:62–90`).
 
 **Which bits are read, and who reads them.** There are exactly five writes to the two
 bitmaps: the constructor zeroes both (`Map.cpp:193–194`), the ARE/save import copies the stored
 explored bytes straight into the explored mask, truncated to its own size
-(`AREImporter.cpp:1621–1624` — `std::min(map->ExploredBitmap.Bytes(), ExploredBitmapSize)`, so a
+(`AREImporter.cpp:1612–1615` — `std::min(map->ExploredBitmap.Bytes(), ExploredBitmapSize)`, so a
 short section leaves the zeros and a long one is cut), `FillExplored` fills the explored mask with
 0x00/0xff (`:3012–3015`), `ExploreTile` sets explored always and visible unless `fogOnly`
 (`:3024–3026`), and `UpdateFog` clears the whole visible mask outside cutscenes (`:3090–3092`).
@@ -36,9 +36,9 @@ them, through three call sites:
   a scheduled actor runs scripts now or only on the every-3-ticks offscreen path
   (`:2418–2420`) and gates the autopause-on-sight (`:2411`); a spawn point only re-arms where
   the party **cannot** see it (`:2925–2930`), and INI spawn placement skips visible points
-  (`IniSpawn.cpp:171,653`); a point trigger reads `IsVisible` (`GameScript/Triggers.cpp:3745`)
+  (`IniSpawn.cpp:171,653`); a point trigger reads `IsVisible` (`GameScript/Triggers.cpp:3755`)
   and overhead speech is dropped when the speaker's cell is invisible
-  (`GameScript/GSUtils.cpp:478`).
+  (`GameScript/GSUtils.cpp:480`).
 
 For drawing, `FogRenderer` chooses geometry only when BAM rendering was not
 forced and the video driver reports raw-geometry support. Edge cells and
@@ -46,18 +46,18 @@ diagonal smoothing construct triangle fans with twelve colors, use alpha 128
 for half-transparent fog, and submit them to that same driver's
 `DrawRawGeometry` with `BLENDED`. Viewport-edge fuzz uses the geometry path
 when available and fog BAMs otherwise (`FogRenderer.cpp:38–44,191–289,334–341`,
-`Video.h:146,185–189`).
+`Video.h:148,187–191`).
 
 The port allocates nothing per fog cell, as upstream does with its stack points and
 member vectors: one scratch cell, neighbour probe and screen point per renderer, and
 the twelve `fogColors` entries written in place (`FogRenderer.cpp:70,218,270`).
 `ExploreMapChunk` likewise reassigns one `tile` and one `fogTile` per sample
-(`Map.cpp:3034–3050`). Why: [render performance audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-render-perf-2026-12-19.md), ALC-1 and ALC-4.
+(`Map.cpp:3027–3043`). Why: [render performance audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-render-perf-2026-12-19.md), ALC-1 and ALC-4.
 
 `Map::DrawMap` passes the tile map's pixel extent to the fog renderer:
 `XCellCount * 64` by `YCellCount * 64`. This is separate from the rounded
 search-map dimensions; the extent determines where viewport overscan becomes
-black border (`Map.cpp:1162–1170,3007–3010`, `TileMap.cpp:357–359`,
+black border (`Map.cpp:1144–1152,3000–3003`, `TileMap.cpp:361–363`,
 `FogRenderer.cpp:343–387`).
 
 For each viewport edge beyond that extent, the renderer fills the overscan
@@ -72,18 +72,18 @@ The ith offset uses (endpoint × i + 15) / 30 with signed truncation.
 Large fog adds (1,1) to each offset. Rays visit slots in reverse order,
 sampling indices from 0 up to the range, capped at 30 samples. Without
 LOS the action reveals every in-bounds sample. With LOS the ray carries a
-two-sample budget (`int Pass = 2`, `Map.cpp:3044`): a NO_SEE sample is still
+two-sample budget (`int Pass = 2`, `Map.cpp:3037`): a NO_SEE sample is still
 revealed, and the ray ends at the **next** sample, which is not marked —
-`if (block) { Pass--; if (!Pass) break; }` (`Map.cpp:3071–3074`) breaks before
-that sample's `ExploreTile` (`:3075`). A sidewall sample only arms `sidewall`
-(`:3061–3062`); the first non-sidewall sample after it spends the first budget
-point (`:3063–3064`) and the one after that ends the ray, so the run and its
+`if (block) { Pass--; if (!Pass) break; }` (`Map.cpp:3064–3067`) breaks before
+that sample's `ExploreTile` (`:3068`). A sidewall sample only arms `sidewall`
+(`:3054–3055`); the first non-sidewall sample after it spends the first budget
+point (`:3056–3057`) and the one after that ends the ray, so the run and its
 first follower are marked. Transparent impassable doors in outdoor,
 non-city areas make all subsequent samples on that ray explored-only,
-including the door sample (`:3067–3069`). Exploring successfully means a sample
+including the door sample (`:3060–3062`). Exploring successfully means a sample
 reached an in-bounds fog cell, including one already marked
-(`Map.cpp:3017–3030`, `:3038–3040` for the range clamp;
-`GameData.cpp:1048–1112`, `GameData.h:104–106` for the table).
+(`Map.cpp:3010–3023`, `:3031–3033` for the range clamp;
+`GameData.cpp:1052–1116`, `GameData.h:104–106` for the table).
 
 [`fog-of-war.test.js`](../../test/world/fog-of-war.test.js) pins that ray law
 in closed form instead of re-reading the table: `VisibilityPerimeter` is 176
@@ -93,16 +93,16 @@ in closed form instead of re-reading the table: `VisibilityPerimeter` is 176
 truncation, not floor — and LargeFog adds exactly `(1, 1)` to all 30 × 176
 offsets, none of which leaves the ±31 box. It also pins the `MaxVisibility`
 clamp on the range argument and `SetVisualRange`'s **strict** gate
-(`Actions.cpp:3792`): EA 199 sets `IE_EXPLORE`, EA 200 does not, and
+(`Actions.cpp:3795`): EA 199 sets `IE_EXPLORE`, EA 200 does not, and
 `int0 == 0` resets the range to `Scriptable::VOODOO_VISUAL_RANGE`
 (`Scriptable/Scriptable.cpp:34`). That constant is 28 only until a PST game
 touches it: `PST_STATE_FLAGS` sets 34 while the config loads
-(`Interface.cpp:1594–1596`), a PST GAM load of the actor whose `IE_SPECIFIC` is
+(`Interface.cpp:1599–1601`), a PST GAM load of the actor whose `IE_SPECIFIC` is
 2 sets `(14 + IE_LEVELFIGHTER) × 2` (`GAMImporter.cpp:186–188`), and the GUI
 fighter-level write repeats that formula under the same feature and specific
 checks (`GUIScript.cpp:246–248`).
 On such a game `GetVisualRange()` ignores the actor's `IE_VISUALRANGE` and
-returns the shared value (`Scriptable/Scriptable.cpp:1644–1652`), so
+returns the shared value (`Scriptable/Scriptable.cpp:1647–1655`), so
 `SetVisualRange` only moves the base stat there; everywhere else the stat is
 what fog reads. The gate is `pst_flags || Type != ST_ACTOR`, so it is not a
 PST-only branch: every non-actor object — info point, door, container — gets
@@ -122,7 +122,7 @@ spawn dispatch in place of C++ pointer order. Until the direct avatar
 model is available, the area uses the actor circle or an injected avatar
 circle lookup. The area executes [spawn points](area-spawns.md) directly.
 Spatial sound uses a service hook
-(`GlobalTimer.cpp:151–171`, `Map.h:47`, `Map.cpp:3086–3118,3131–3139`).
+(`GlobalTimer.cpp:151–172`, `Map.h:47`, `Map.cpp:3079–3111,3124–3132`).
 
 **Port deviation, recorded.** Upstream never has a map without the two bitmaps — the
 constructor builds both from `FogMapSize()` (`Map.cpp:193–194`) — so its null-mask rule above is
@@ -138,32 +138,32 @@ range and skips LOS checks. Visible bits last until the next ordinary
 fog update. Facing during a cutscene reveals a ten-sample LOS chunk for
 the PST Soego scene. `SetVisualRange()` refreshes fog immediately and
 enables exploration for actors below `EA_EVILCUTOFF`
-(`Actions.cpp:1800–1819,3780–3799,5406–5426`).
+(`Actions.cpp:1800–1819,3783–3802,5434–5454`).
 
 ARE files carry only the explored bytes. The importer copies up to the
 calculated bitmap size into a zero-initialized mask. A zero-byte section
 is valid, as in BG2 demo AR0601. The V1.0 writer accepts a decoded bitmap
 or the current explored bytes from a map. Visible data is transient
-(`AREImporter.cpp:1621–1624,1695–1697,1858–1859,2489–2490`).
+(`AREImporter.cpp:1612–1615,1686–1688,1849–1850,2480–2481`).
 
 The tuple itself is now pinned. [fog-of-war.drawmap.test.js](../../test/world/fog-of-war.drawmap.test.js)
 runs one `drawMap` against stubbed stencil/driver seams and reads the
 `FogMapData` the map hands the renderer (`FogRenderer.h:20–34`): the two masks,
 the viewport, `GetSize()`, `FogMapSize()` and `LargeFog`, in that order. Two
 corrections came out of writing it. `GetSize()` is `XCellCount * 64` by
-`YCellCount * 64` (`Map.cpp:3007–3010` → `TileMap.cpp:357–359`). `FogMapSize()`
+`YCellCount * 64` (`Map.cpp:3000–3003` → `TileMap.cpp:361–363`). `FogMapSize()`
 is `XCellCount * 2 + LargeFog` by `YCellCount * 2 + LargeFog`
-(`Map.cpp:711–717`), so the "+1" this page used to print is the `LargeFog`
+(`Map.cpp:693–699`), so the "+1" this page used to print is the `LargeFog`
 column, not a constant: `LargeFog = !HasFeature(SMALL_FOG)`
-(`GameData.cpp:1050`), and a SmallFog game has an even fog map (20 × 24 for a
+(`GameData.cpp:1054`), and a SmallFog game has an even fog map (20 × 24 for a
 10 × 12 tile map). The test also pins that each debug bit nulls only its own
 mask (`Map.h:243–244`) and that `DrawOverheadText` follows the fog call, as the
-oracle's own comment insists (`Map.cpp:1172–1173`).
+oracle's own comment insists (`Map.cpp:1154–1155`).
 
 **Where the cell counts come from matters.** `XCellCount`/`YCellCount` are the WED
 overlays' max (`TileMap.cpp:125–132`; `AddRainOverlay` repeats it `:134–139` and
 `ClearOverlays` keeps it `:25–29`), and `AREImporter::GetMap` builds the TileMap
-**before** the Map (`AREImporter.cpp:1443`) so the constructor's `FogMapSize()`
+**before** the Map (`AREImporter.cpp:1434`) so the constructor's `FogMapSize()`
 is already right. The port built an empty `TileMap` and filled it in
 `changeMapTerrain`, so the constructor fell back to a searchmap ÷ 32 guess: 8 of 18
 shipped areas got one fog row too many (`exploreTile` accepted a row the oracle

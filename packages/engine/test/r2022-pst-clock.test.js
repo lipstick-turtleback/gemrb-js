@@ -3,7 +3,7 @@
 // else: the shared one animates CGEAR and moves a CDIAL hand over a 24-hour dial (tooltip 16041),
 // PST's animates WMTIME, unpauses on press instead of pausing, and publishes a 12-hour clock as the
 // CLOCK_HOUR / CLOCK_MINUTE / CLOCK_AMPM tokens. GemRB loads the name per game type
-// (GUIScript.cpp:13232–13245), so `GAME_SCRIPT_MODULES.pst.Clock` is what PST resolves.
+// (GUIScript.cpp:13253–13266), so `GAME_SCRIPT_MODULES.pst.Clock` is what PST resolves.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -43,7 +43,7 @@ function fakeSvc({ time = 0, top = null } = {}) {
 	};
 	const gs = {
 		getString: (ref) => `str${ref}`,
-		// GUIScript.SetAnimation needs a BAM with a cycle (GUIScript.cpp:3621–3629).
+		// GUIScript.SetAnimation needs a BAM with a cycle (GUIScript.cpp:3622–3630).
 		gameData: {
 			getFactoryResource: () => ({ fps: 0, getCycle: () => cycle }),
 		},

@@ -1,5 +1,5 @@
-// GemRB.SpellCast / GemRB.UseItem (GUIScript.cpp:11347–11426) arming GameControl's cast
-// target mode, and the click that resolves it (TryToCast, GameControl.cpp:1853–1976).
+// GemRB.SpellCast / GemRB.UseItem (GUIScript.cpp:11366–11441) arming GameControl's cast
+// target mode, and the click that resolves it (TryToCast, GameControl.cpp:1886–2009).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -59,12 +59,12 @@ function setup() {
 		},
 	});
 	const applied = [];
-	// `gs.log` is the facade's GUIScript trace line (GUIScript.cpp:11238-11245), now unguarded.
+	// `gs.log` is the facade's GUIScript trace line (GUIScript.cpp:11257-11264), now unguarded.
 	const gs = {
 		gameControl: gc,
 		applySpell: (...args) => applied.push(args),
 		log: () => {},
-		// GemRB.UseItem maps the GUI slot through core->QuerySlot (GUIScript.cpp:11379);
+		// GemRB.UseItem maps the GUI slot through core->QuerySlot (GUIScript.cpp:11394);
 		// these fixtures are engine-slot indexed, so the table is the identity.
 		getGame: () => ({ slotTable: { querySlot: (slot) => slot } }),
 	};

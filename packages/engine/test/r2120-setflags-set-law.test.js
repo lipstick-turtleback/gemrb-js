@@ -2,7 +2,7 @@
 // r2120 pins: RS-6 — `SetFlags` is SET unless the caller says otherwise.
 //
 // `GemRB_View_SetFlags` parses `"OI|i"` into `BitOp Operation = BitOp::SET`
-// (GUIScript.cpp:2290–2297), and its doc block says so out loud — "the bit operation to
+// (GUIScript.cpp:2291–2298), and its doc block says so out loud — "the bit operation to
 // use, defaults to SET" (:2280). The GUI scripts rely on that default in dozens of
 // places: `SetFlags (IE_GUI_TEXTAREA_AUTOSCROLL)` replaces the authored CHU flag word.
 // Two port sites passed `BitOp.OR` instead, so a CHU record that authored another

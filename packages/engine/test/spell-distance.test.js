@@ -1,4 +1,4 @@
-// Real-disc pin for GetSpellDistance (GSUtils.cpp:2019–2046): magic missile returns a
+// Real-disc pin for GetSpellDistance (GSUtils.cpp:2051–2078): magic missile returns a
 // positive pixel range toward a non-zero target; zero target -> 0; unknown spell -> 0.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

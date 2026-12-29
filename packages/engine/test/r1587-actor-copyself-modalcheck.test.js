@@ -1,4 +1,4 @@
-// r1587 — verify ClearCurrentStanceAnims (Actor.cpp:10033–10037), CopySelf
+// r1587 — verify ClearCurrentStanceAnims (Actor.cpp:10107–10111), CopySelf
 // (:10664–10720) and ModalSpellSkillCheck (:11009–11033) in Actor.js against upstream.
 // ClearCurrentStanceAnims clears currentStance.anim and .shadow. CopySelf: new actor,
 // names (short 0 / long 1), ScriptName "COPY", creVersion, BaseStats copy with

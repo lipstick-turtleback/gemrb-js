@@ -1,4 +1,4 @@
-// InvalidSpellTarget(spellnum, caster, range) (Actor.cpp:11262–11278): the spell number is
+// InvalidSpellTarget(spellnum, caster, range) (Actor.cpp:11336–11352): the spell number is
 // resolved (ResolveSpellName), an existing effect from that spell or a caster who can't cast
 // it invalidates the target, and the spell's casting distance is compared to the range.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -24,7 +24,7 @@ function scene(castingDistance = 30) {
 
 test("InvalidSpellTarget resolves the spell number and checks the casting range", () => {
 	const { target, caster, asked } = scene(30);
-	// 2112 → SPWI112 (ResolveSpellName numeric overload, GSUtils.cpp:167–177)
+	// 2112 → SPWI112 (ResolveSpellName numeric overload, GSUtils.cpp:165–175)
 	assert.equal(target.invalidSpellTarget(2112, caster, 0), false, "no range → valid");
 	const inRange = target.invalidSpellTarget(2112, caster, 1);
 	assert.equal(asked.at(-1), "SPWI112", "GetSpellDistance is asked about the resolved spell");

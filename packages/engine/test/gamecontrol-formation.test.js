@@ -31,9 +31,9 @@ test("GetFormationOffset: index + clamp + default", () => {
 
 test("GetFormationOffset hands out a copy, not the cached table slot (GameControl.cpp:131–135)", () => {
 	// Upstream returns `Point` by value and `Actor::FollowOffset` is a value member
-	// (Actor.h:502). Returning the cached row's object let `FollowObjectFormation` (Actions.cpp:7152)
+	// (Actor.h:501). Returning the cached row's object let `FollowObjectFormation` (Actions.cpp:7180)
 	// store a table slot in `FollowOffset`, and every later `FollowOffset.invalidate()` /
-	// `.x = …` write (Actions.cpp:7157,7179,7219–7220) edited the engine-wide `formatio` row.
+	// `.x = …` write (Actions.cpp:7185,7207,7247–7248) edited the engine-wide `formatio` row.
 	const row = [
 		{ x: 32, y: 0 },
 		{ x: 64, y: 16 },
@@ -43,7 +43,7 @@ test("GetFormationOffset hands out a copy, not the cached table slot (GameContro
 		GameControl.prototype.getFormationOffset.call(ctx, formation, pos);
 	const slot = call(0, 1);
 	assert.notEqual(slot, row[1], "a new Point, not the cached one");
-	slot.invalidate(); // what FollowCreature/RunFollow do to FollowOffset (Actions.cpp:7157)
+	slot.invalidate(); // what FollowCreature/RunFollow do to FollowOffset (Actions.cpp:7185)
 	assert.deepEqual({ x: row[1].x, y: row[1].y }, { x: 64, y: 16 }, "the table slot is untouched");
 	// `uint8_t pos` narrows before the clamp (GameControl.cpp:131–134): 260 → 4 → slot 1,
 	// and -1 → 255 → slot 1 (a plain clamp would answer slot 9 / the empty default).

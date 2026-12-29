@@ -186,7 +186,7 @@ test("SaveGameIterator treats an empty visible save directory as unopenable", (t
 	const iterator = new SaveGameIterator({ enhancedEdition: true, tokens: new Map() });
 	assert.deepEqual(iterator.getSaveGames(), []);
 	// An existing but empty save directory is the normal state of a fresh install —
-	// `DirectoryIterator::operator bool` is `Entry != nullptr` (VFS.h:179) — and
+	// `DirectoryIterator::operator bool` is `Entry != nullptr` (VFS.h:190) — and
 	// RescanSaveGames returns false there *silently* (SaveGameIterator.cpp:283–285).
 	// The port's rule-12 log names it at DEBUG; it used to be an ERROR (SVLW56-5).
 	assert.equal(
@@ -358,7 +358,7 @@ test("GUILOAD redraws the single-page list after deleting a slot", async () => {
 			deleted.push(save);
 			return true;
 		},
-		// GemRB.LoadWindow (1, "GUILOAD") — DeleteGamePress (GUILOAD.py:200–217).
+		// GemRB.LoadWindow (1, "GUILOAD") — DeleteGamePress (GUILOAD.py:203–220).
 		loadWindow: (position, pack) => {
 			assert.equal(position, 1);
 			assert.equal(pack, "GUILOAD");

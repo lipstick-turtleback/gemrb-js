@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins packages/engine-docs/mechanics/interface/fonts.md § "Two `[resources]` ini keys …":
 // the TooltipFont call site. `Interface::CreateTooltip` builds its tooltip with
-// `GetFont(TooltipFontResRef)` (Interface.cpp:1519, :1973–1980), a third resref next to
+// `GetFont(TooltipFontResRef)` (Interface.cpp:1520, :1973–1980), a third resref next to
 // TextFont/ButtonFont — not the text font, and with no fallback when the row is missing
-// (`GetFont` is a silent nullptr, Interface.cpp:1665–1672).
+// (`GetFont` is a silent nullptr, Interface.cpp:1670–1677).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -50,7 +50,7 @@ async function load(fonts, rows = { TooltipFont: "TTF_TIP", TextFont: "TTF_TEXT"
 const tip = taggedFont("tip");
 const text = taggedFont("text");
 
-test("createTooltip resolves TooltipFont, not TextFont (Interface.cpp:1519, :1973–1980)", async () => {
+test("createTooltip resolves TooltipFont, not TextFont (Interface.cpp:1520, :1973–1980)", async () => {
 	setFontConfigResRefs({ textFont: "TextFont", buttonFont: "", movieFont: "" });
 	setTooltipFontResRef("TooltipFont");
 	await load({ TTF_TIP: tip, TTF_TEXT: text });
@@ -68,7 +68,7 @@ test("the tooltip follows TooltipFontResRef wherever it points (mutant: the text
 	setTooltipFontResRef("TooltipFont");
 });
 
-test("an unresolvable TooltipFont leaves the tooltip with no font — no TextFont fallback (Interface.cpp:1665–1672, :1979)", async () => {
+test("an unresolvable TooltipFont leaves the tooltip with no font — no TextFont fallback (Interface.cpp:1670–1677, :1979)", async () => {
 	setFontConfigResRefs({ textFont: "TextFont", buttonFont: "", movieFont: "" });
 	// A resref that no fonts.2da row defines: `GetFont` returns the silent nullptr and
 	// CreateTooltip passes it straight through rather than falling back to TextFont.

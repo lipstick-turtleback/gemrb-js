@@ -71,7 +71,7 @@ test("IsDisabledCursor answers false in a normal build, the view's own state in 
 	assert.equal(view.isDisabledCursor(), false, "the mode word is restored, not leaked");
 });
 
-test("a window forwards the hint from itself and the hovered subview (Window.cpp:495–497)", async () => {
+test("a window forwards the hint from itself and the hovered subview (Window.cpp:498–500)", async () => {
 	const { Window } = await import("../src/core/GUI/Window.js");
 	withViewsDebug(() => {
 		const win = new Window(new Region(0, 0, 100, 100));

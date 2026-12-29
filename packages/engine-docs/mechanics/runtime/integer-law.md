@@ -9,13 +9,13 @@ the declaration, and the cast is written down where C++ writes it.**
 
 ## 1. Storage holds the bit pattern
 
-`Actor::stat_t`/`stats_t` are `ieDword` (`Actor.h:448–452`), and C++ wraps on
+`Actor::stat_t`/`stats_t` are `ieDword` (`Actor.h:447–451`), and C++ wraps on
 assignment. So the port stores stats in a `Uint32Array`
 ([`statArray`](../../../formats/src/core/ie_types.js)): writing `-10`
 lands `0xFFFFFFF6`, and every reader sees what C++ would see.
 
 - **Writes** go through `setStat`/`setBase`/`newStat`/`newBase` (which clamp and
-  wrap in `clampStat`, `Actor.cpp:2505–2522`) or through a named `Actor` helper.
+  wrap in `clampStat`, `Actor.cpp:2508–2525`) or through a named `Actor` helper.
   A raw `BaseStats[...] =` outside `Actor`/`CombatInfo` is a gate failure.
 - **Reads never normalize.** `getStat`/`getBase` hand back the pattern.
 - **Comparisons are therefore C++'s for free.** `getStat(IE_HITPOINTS) <= 0` is
@@ -28,7 +28,7 @@ lands `0xFFFFFFF6`, and every reader sees what C++ would see.
   each was enumerated from the source, not guessed.
 
 Consequence for numbers a player reads: a stat that went below zero prints through
-`GemRB.GetPlayerStat`'s rule (`GUIScript.cpp:6132–6136`), i.e. `getPlayerStat()`
+`GemRB.GetPlayerStat`'s rule (`GUIScript.cpp:6150–6154`), i.e. `getPlayerStat()`
 narrows anything above `0x80000000` back to int32 — so a downed member shows
 `-10`, never `4294967286`. A label that prints a raw `getStat` where upstream
 calls `GetPlayerStat` is a defect (GUIPST-1 was one).
@@ -75,7 +75,7 @@ This is ATTR-1: shipped BG2:EE data authors penalties as bit-31 parameters
 182 opcode-0 effects are negative). Without the cast the port computed
 `±4.29e9` THAC0/AC — an attacker who never misses, or a carrier nothing can hit.
 The same shape, same fix: `HandleMainStatBonus`'s `int bonus`
-(`FXOpcodes.cpp:900`), the gold arm's `int gold` (`:3617`), and the
+(`FXOpcodes.cpp:907`), the gold arm's `int gold` (`:3632`), and the
 `GetStat × Parameter1` products that C++ computes in `ieDword` (use
 `Math.imul(...) >>> 0` before the `/100`).
 
@@ -110,52 +110,52 @@ Four shapes recur once the cast is at the right seam; each is C++'s own rule, no
 convenience:
 
 - **A narrow field truncates on store.** `Item.Usages[k]` is an `ieWord`
-  (`Inventory.h:152`), `Actor.Timers.lastRested` is a `tick_t` (`unsigned long`,
-  `Actor.h:319`) and `slot.Weight` is an `int` (`Inventory.h:156`). A write to each
+  (`Inventory.h:153`), `Actor.Timers.lastRested` is a `tick_t` (`unsigned long`,
+  `Actor.h:319`) and `slot.Weight` is an `int` (`Inventory.h:157`). A write to each
   keeps exactly what C++ keeps: `& 0xffff` for the first, zero-extension of an
   unsigned-32 estimate for the second, a sign for the third (UI-INT-6/7). A field
   that is _narrower_ than its source is where a "harmless" missing mask shows up.
 - **A cast placed before an operator is not the same cast.** `-(int) GetStat(x)` is
   not `-(GetStat(x))`: the first is a small negative number, the second is a
   4.29 e9 one, and a later `if (x < 0) x = 0` clamp turns the second into the
-  _maximum_ of the range (UI-INT-1, `Actor.cpp:7020`).
+  _maximum_ of the range (UI-INT-1, `Actor.cpp:7060`).
 - **An `int&` out-parameter is a cast site for every add into it.** `Actor::GetCombatDetails`
-  takes `int& damageBonus` (`Actor.cpp:6985`), so its `+= GetStat(IE_DAMAGEBONUSLEFT/RIGHT)`
-  and `+= GetStat(IE_DAMAGEBONUS)` adds (`:7001–7019`) are signed even though
+  takes `int& damageBonus` (`Actor.cpp:7025`), so its `+= GetStat(IE_DAMAGEBONUSLEFT/RIGHT)`
+  and `+= GetStat(IE_DAMAGEBONUS)` adds (`:7041–7059`) are signed even though
   `GetStat` returns `ieDword`; the accumulator then reaches `LuckyRoll`'s `int add`.
   Adding the raw pattern turned `BRAC11.ITM`'s −5 into +4294967291 and a 4-point hit
   into a chunking blow (M-12). Read the out-parameter's declared type before writing
   the add — the cast belongs there, not on a downstream clamp.
 - **A local declared `int` is a cast site, even when nothing about the source looks
-  signed.** `int Slottype = core->QuerySlotType(Slot)` (`GUIScript.cpp:9485`, `:9499`)
+  signed.** `int Slottype = core->QuerySlotType(Slot)` (`GUIScript.cpp:9504`, `:9518`)
   turns the `ieDword` `-1` of every backpack row of the shipped `slottype.2da` into
   `-1`; keeping `0xFFFFFFFF` made `slottype == -1` false, so three downstream arms
-  took the wrong branch — the cursed-weapon gate at `:9530` (skipped for `-1`),
-  `Slottype == SLOT_ITEM` at `:9543`, and `Interface::CanUseItemType`'s
-  "inventory takes anything" shortcut (`Interface.cpp:2929–2931`). No potion or misc
+  took the wrong branch — the cursed-weapon gate at `:9549` (skipped for `-1`),
+  `Slottype == SLOT_ITEM` at `:9562`, and `Interface::CanUseItemType`'s
+  "inventory takes anything" shortcut (`Interface.cpp:2934–2936`). No potion or misc
   item could be dragged between backpack slots at all (DRAG22-F1, a measured P1).
   The port writes the cast once at the assignment (`| 0`, the same shape as
-  `getSlotType` at `:1134` ↔ `GUIScript.cpp:5673`), never per use.
+  `getSlotType` at `:1135` ↔ `GUIScript.cpp:5691`), never per use.
 - **A product before a division wraps where C++ multiplies two 32-bit integers.**
-  `GetSafeStat(IE_HITPOINTS) * fx->Parameter1 / 100` (`FXOpcodes.cpp:1702`),
-  `OrientdX[face] * (int) Modified[IE_MOVEMENTRATE] / 20` (`Actor.cpp:8644`,
-  `:8783`), `coords[dir][i] * (signed) fx->Parameter1 * ticks / 16`
-  (`:6810–6811`) and `IsVariable * GetStat(IE_MAXHITPOINTS) / 100`
-  (`:6621`) are all products that wrap first: JS's exact float product disagrees
+  `GetSafeStat(IE_HITPOINTS) * fx->Parameter1 / 100` (`FXOpcodes.cpp:1709`),
+  `OrientdX[face] * (int) Modified[IE_MOVEMENTRATE] / 20` (`Actor.cpp:8683`,
+  `:8850`), `coords[dir][i] * (signed) fx->Parameter1 * ticks / 16`
+  (`:6850–6851`) and `IsVariable * GetStat(IE_MAXHITPOINTS) / 100`
+  (`:6661`) are all products that wrap first: JS's exact float product disagrees
   with the oracle as soon as the product passes 2^32, which happens at parameters
   the shipped data does not carry today but a mod or an overflowed stat reaches.
   Write `Math.imul(a, b)` (signed) or `Math.imul(a, b) >>> 0` (unsigned) and cite
   the oracle line — the same rule round 30 applied to `AddExperience`'s
-  `exp * (100 + bonus)` (`Actor.cpp:8201`).
+  `exp * (100 + bonus)` (`Actor.cpp:8244`).
 - **`int` op `unsigned` is unsigned.** `Frame.x / ratio` (`Video.cpp:237–238`),
   `GameTime / hour_sec` (`SaveGameIterator.cpp:74`) and `gameTime - lastRested`
-  (`Actor.cpp:3188`) are all unsigned divisions/subtractions even though their
+  (`Actor.cpp:3198`) are all unsigned divisions/subtractions even though their
   operands read as "the small number minus the big one". Reading the _declarations_
   of both operands is the only way to know; a probe that assumes `int` will
   "prove" a defect that is not there (the fatigue candidate that way).
 
 A label is the last place this shows: `GemRB.GetPlayerStat` narrows above
-`0x80000000` (`GUIScript.cpp:6132`) and every page that prints a stat goes through
+`0x80000000` (`GUIScript.cpp:6150`) and every page that prints a stat goes through
 it — the six inventory/record labels that read the raw array printed
 `4294967290` for a −6 (UI-INT-5), and the PST level-up page added its HP gain to
 the pattern instead of the number (UI-INT-3).
@@ -184,9 +184,9 @@ the pattern instead of the number (UI-INT-3).
   numbers with `strtosigned<int>` (`IDSImporter.cpp:41`), which clamps 0x80000000 and `state.ids`' 0x80101FEF
   both to 0x7FFFFFFF. A compiled script holds the full pattern, so `parseIds` keeps it as well.
 - **A producer and its guard must spell the sentinel the same way (INV-8, r2140).** `Actor.Disabled`
-  (`Actor.cpp:10245–10262`) answers `fx->Parameter1`/`IsVariable` — unsigned words — and
+  (`Actor.cpp:10319–10336`) answers `fx->Parameter1`/`IsVariable` — unsigned words — and
   `Interface::CanUseItemType` compares that answer with `ieStrRef::INVALID`
-  (`Interface.cpp:2957–2959`). The port's fallback returned a JS `-1` while the guard tested
+  (`Interface.cpp:2962–2964`). The port's fallback returned a JS `-1` while the guard tested
   `str !== -1`, so the two spellings disagreed at one seam; both now read `ieStrRef.INVALID` /
   `isInvalidStrRef`. A census of the retail install (4 515 `itm`/`spl`, 35 884 effects) finds no
   effect with opcode 260, 261 or 299 — the three names `HandleDisabled` reads — so the arm is

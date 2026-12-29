@@ -31,7 +31,7 @@
  *   (fmt::format with `{}` placeholders).
  * - SetMainLogLevel: Logging.h:24 (the GemRB.cfg `LogLevel=` knob).
  * - Message "owner" tag: every GemRB Log() call names its subsystem
- *   (e.g. Actor.cpp:4604 `Log(COMBAT, "Actor", "{} {} damage taken.")`).
+ *   (e.g. Actor.cpp:4642 `Log(COMBAT, "Actor", "{} {} damage taken.")`).
  *
  * Port-specific additions (documented, not GemRB behavior):
  * - `logger.once(key, …)` — dedupes the "documented deviation" warnings the
@@ -276,7 +276,7 @@ export const OWNER_CATEGORY = Object.freeze({
 /**
  * Category of a log line: an explicit `category` (structured port events)
  * wins, then the owner table, then an "Actor"-style owner logging at COMBAT
- * (Actor.cpp:4604 `Log(COMBAT, "Actor", …)`) lands in combat, else "other".
+ * (Actor.cpp:4642 `Log(COMBAT, "Actor", …)`) lands in combat, else "other".
  * @param {string} owner @param {number} [level] @param {string} [explicit]
  */
 export function categoryOf(owner, level, explicit) {
@@ -298,7 +298,7 @@ export const LOG_OFF = -2;
  * category shows MESSAGE or chattier, off otherwise; setDebugMode stays
  * available for the raw bits (the next filter change re-syncs these ones).
  * GUI layout overlays are explicit DebugMode options (Interface.cpp:288,
- * TextContainer.cpp:241–256,321–332; Window.cpp:192–205).
+ * TextContainer.cpp:246–264,329–340; Window.cpp:192–205).
  */
 export const CATEGORY_DEBUG_MODES = Object.freeze({
 	script: DebugMode.ACTIONS | DebugMode.TRIGGERS | DebugMode.CUTSCENE,
@@ -368,7 +368,7 @@ export function createLogger({
 	const listeners = new Set();
 	const thresholdFor = (category) => categoryLevels.get(category) ?? logger._level;
 	// A category shown at MESSAGE or chattier switches on the DebugMode bits that
-	// gate its upstream traces (InDebugMode(ACTIONS) in GameScript.cpp:2276 …),
+	// gate its upstream traces (InDebugMode(ACTIONS) in GameScript.cpp:2309 …),
 	// so one toggle drives both GemRB knobs. Only explicit setLevel /
 	// setCategoryLevel / setConfig calls sync — creating a logger never does.
 	const syncDebugModes = () => {

@@ -108,7 +108,7 @@ test("CreateAnimations: PEF_CYCLE rolls a random seq, Aim clamps to the cycle co
 	assert.equal(anims.length, 16, "not PILLAR → oriented animations");
 });
 
-test("DrawTravel: PTF TRANS/BLEND/both map to ONE_MINUS_DST/DST/SRC (SQUAREDLIGHT-1); timestop adds GREY (Projectile.cpp:1930–2020)", () => {
+test("DrawTravel: PTF TRANS/BLEND/both map to ONE_MINUS_DST/DST/SRC (SQUAREDLIGHT-1); timestop adds GREY (Projectile.cpp:1920–2010)", () => {
 	const blits = [];
 	const frame = { Frame: { x: 0, y: 0, w: 4, h: 4 } };
 	const anim = { nextFrame: () => frame, lastFrame: () => frame, animArea: new Region(0, 0, 4, 4) };
@@ -158,7 +158,7 @@ test("DrawTravel: PTF TRANS/BLEND/both map to ONE_MINUS_DST/DST/SRC (SQUAREDLIGH
 	assert.equal(main.pos.y, 200 - 10, "pos.y -= ZPos before the main blit (:2006)");
 });
 
-test("DrawingRegion: zero-size base, ZPos offset, child/travel/shadow expansion (Projectile.cpp:1363–1407)", () => {
+test("DrawingRegion: zero-size base, ZPos offset, child/travel/shadow expansion (Projectile.cpp:1366–1410)", () => {
 	const ctx = {
 		Pos: new Point(100, 200),
 		Origin: new Point(0, 0),
@@ -180,7 +180,7 @@ test("DrawingRegion: zero-size base, ZPos offset, child/travel/shadow expansion 
 
 // LINEBLEND-1 (owner directive 2026-12-15, rule 25): the .pro travel blenders reach every
 // travel shape. Upstream inlines the mapping after the POP/LINE branches return
-// (Projectile.cpp:1971–1987 vs :1988–1996), so SCORCHER.PRO (line, TravelFlags 640) and the
+// (Projectile.cpp:1961–1977 vs :1988–1996), so SCORCHER.PRO (line, TravelFlags 640) and the
 // CG* casting-glow projectiles (popping, TravelFlags 128) were painted unblended.
 function travelCtx(extFlags, travelFlags, extra = {}) {
 	const blits = [];
@@ -218,7 +218,7 @@ function travelCtx(extFlags, travelFlags, extra = {}) {
 test("drawLine: LINE gets the declared travel blenders, one blit per path node (LINEBLEND-1)", () => {
 	const { ctx, blits } = travelCtx(16384 /* PEF.LINE */, PTF.TRANS | PTF.BLEND);
 	Projectile.prototype.drawTravel.call(ctx, new Region(0, 0, 640, 480), BlitFlags.NONE);
-	assert.equal(blits.length, 2, "one blit per path node (Projectile.cpp:1865–1869)");
+	assert.equal(blits.length, 2, "one blit per path node (Projectile.cpp:1855–1859)");
 	for (const blit of blits) {
 		assert.ok(
 			blit.f & BlitFlags.SRC,

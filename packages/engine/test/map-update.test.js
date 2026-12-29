@@ -67,7 +67,7 @@ test("queues honor schedules, visibility, display stances, and inactive check ca
 		autopause: (flag, actor) =>
 			flag === 7 /* AUTOPAUSE.ENEMY */ && trace.push(["pause", actor.getScriptName()]),
 	});
-	// Map::ActorSpottedByPlayer (Map.cpp:1684) is a map method: record its calls
+	// Map::ActorSpottedByPlayer (Map.cpp:1666) is a map method: record its calls
 	map.actorSpottedByPlayer = (actor) => trace.push(["spotted", actor.getScriptName()]);
 	const visible = addActor(map, "visible", 10);
 	visible.setBase(IE.IE_EA, IE.EA_ENEMY);
@@ -202,7 +202,7 @@ test("region updates follow doors and containers, with portal, trap and travel g
 			getInfoPoints: () => [trigger, trap, inactive, travel],
 		},
 		{
-			// Map.cpp:637–640 core->GetAudioPlayback().Play(EnterWav) and :623–625
+			// Map.cpp:619–622 core->GetAudioPlayback().Play(EnterWav) and :623–625
 			// DisplayConstantString(DialogNoAreaMove)
 			playSound: () => trace.push("sound"),
 			displaymsg: { displayConstantString: () => trace.push("dialog") },
@@ -210,7 +210,7 @@ test("region updates follow doors and containers, with portal, trap and travel g
 	);
 	map.updateSpawns = () => trace.push("spawns");
 	map.moveToNewArea = () => trace.push("exit");
-	// Map.cpp:591–593 — the phase calls Map::DrawPortal(ip, Trapped & PORTAL_TRAVEL)
+	// Map.cpp:569–571 — the phase calls Map::DrawPortal(ip, Trapped & PORTAL_TRAVEL)
 	map.drawPortal = (ip, enable) => trace.push(["portal", enable, ip === travel]);
 	const pc = addActor(map, "pc", 0, { InParty: 1 });
 	pc.activate();
@@ -254,7 +254,7 @@ test("movement backs off without stepping, repaths for nearby actors and enables
 		applyNPCBump: (_, duration) => trace.push(["bump", duration]),
 	});
 	const pc = addActor(map, "pc", 0, { InParty: 1 });
-	pc.calculateSpeed = () => 4; // SetSpeed = CalculateSpeed (Actor.h:719)
+	pc.calculateSpeed = () => 4; // SetSpeed = CalculateSpeed (Actor.h:720)
 	pc.setSpeed(false);
 	pc.setBase(IE.IE_EA, IE.EA_PC);
 	pc.activate();
@@ -325,7 +325,7 @@ test("queue generation stops and detaches actors flagged for cleanup", () => {
 	const map = new AreaMap("area", null, {
 		leaveParty: () => trace.push("leave"),
 	});
-	// r1707: observe the map's own ClearSearchMapFor (Map.cpp:706–709) — the removed
+	// r1707: observe the map's own ClearSearchMapFor (Map.cpp:688–691) — the removed
 	// `services.clearSearchMapFor` stand-in is no longer a call channel.
 	const clear = map.clearSearchMapFor.bind(map);
 	map.clearSearchMapFor = (actor) => {
@@ -336,8 +336,8 @@ test("queue generation stops and detaches actors flagged for cleanup", () => {
 	actor.setMovementState(MovementState.Moving);
 	actor.InternalFlags |= IF.CLEANUP;
 	map.updateScripts(game);
-	// RemoveActor clears (Map.cpp:2595) and SetMap(nullptr) clears the old area
-	// again (Actor.cpp:5084) — faithful since the SetMap port (r926).
+	// RemoveActor clears (Map.cpp:2588) and SetMap(nullptr) clears the old area
+	// again (Actor.cpp:5122) — faithful since the SetMap port (r926).
 	assert.deepEqual(trace, ["leave", "clear", "clear"]);
 	assert.equal(actor.getCurrentArea(), null);
 	assert.equal(actor.inMove(), false);
@@ -351,7 +351,7 @@ test("UE-WR-3: with no gameControl seam the area tick reads core's stored contro
 	let flags = 0;
 	let screen = 0;
 	// The GameControl class itself: no facade inCutSceneMode, only the flag getters
-	// Interface::InCutSceneMode reads (Interface.cpp:2452–2463).
+	// Interface::InCutSceneMode reads (Interface.cpp:2457–2468).
 	setGameControl({
 		getDialogueFlags: () => flags,
 		getScreenFlags: () => screen,

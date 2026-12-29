@@ -97,7 +97,7 @@ function mkSess(store, gold = 1000) {
 	return { sess, pc, game };
 }
 
-test("T1: buy() gates on store flag Buy(1), not Sell(2) (Store.cpp:98–99, GUISTORE.py:1679)", () => {
+test("T1: buy() gates on store flag Buy(1), not Sell(2) (Store.cpp:98–99, GUISTORE.py:1680)", () => {
 	// demo ribald3.sto shape: flags 0xa5 = Buy|ID|Cure|Rent — no Sell bit, yet it sells
 	const ok = mkSess(mkStore(0xa5));
 	assert.equal(ok.sess.buy(ok.pc, 0).ok, true, "Buy flag allows the party to buy");
@@ -106,7 +106,7 @@ test("T1: buy() gates on store flag Buy(1), not Sell(2) (Store.cpp:98–99, GUIS
 	assert.deepEqual(no.sess.buy(no.pc, 0), { ok: false, reason: "not-for-sale" });
 });
 
-test("T8: canSteal requires the thief's BASE pickpocket > 0 (GUIScript.cpp:7252–7254)", () => {
+test("T8: canSteal requires the thief's BASE pickpocket > 0 (GUIScript.cpp:7270–7272)", () => {
 	const { sess, pc } = mkSess(mkStore(0x7 | StoreActionFlags.Steal));
 	assert.equal(sess.canSteal(sess.store.items[0], pc), true);
 	pc.getBase = (s) => (s === IE.IE_PICKPOCKET ? 0 : 0);
@@ -114,7 +114,7 @@ test("T8: canSteal requires the thief's BASE pickpocket > 0 (GUIScript.cpp:7252�
 	assert.equal(sess.steal(pc, 0).reason, "no-steal");
 });
 
-test("T3: GetRealPrice buy-mode keeps the 20% floor for jewelry with stock (GUISTORE.py:1780–1787)", () => {
+test("T3: GetRealPrice buy-mode keeps the 20% floor for jewelry with stock (GUISTORE.py:1783–1790)", () => {
 	// BuyMarkup 15, store holds 3 of the gem: count zeroed for jewelry, but max(mod,20) still applies
 	const price = getRealPrice({
 		mode: "buy",
@@ -252,7 +252,7 @@ function mkActor(svcOver = {}, services = {}) {
 	return a;
 }
 
-test("C2: canGetChunked — EE MC_IGNORE_RETURN and the PC difficulty gate (Actor.cpp:4282–4290)", () => {
+test("C2: canGetChunked — EE MC_IGNORE_RETURN and the PC difficulty gate (Actor.cpp:4320–4328)", () => {
 	// upstream: `if (!InParty) return true; if (gameDifficulty <= Difficulty::Normal) return false; return true;`
 	// Difficulty::Normal = 2, Core = 3 — so PCs chunk from Core up, not only Hard
 	const a = mkActor({ hasFeature: (f) => f === 13 /* HAS_EE_EFFECTS */, gameDifficulty: 4 });
@@ -268,7 +268,7 @@ test("C2: canGetChunked — EE MC_IGNORE_RETURN and the PC difficulty gate (Acto
 	assert.equal(a.canGetChunked(), false, "MC_IGNORE_RETURN (0x100000) blocks chunking on EE");
 });
 
-test("C3: stoneskin — cloak of warding soaks first, charge stacks decrement (Actor.cpp:7758–7796)", () => {
+test("C3: stoneskin — cloak of warding soaks first, charge stacks decrement (Actor.cpp:7798–7836)", () => {
 	const calls = [];
 	const a = mkActor();
 	a.fxqueue = {
@@ -296,7 +296,7 @@ test("C3: stoneskin — cloak of warding soaks first, charge stacks decrement (A
 	]);
 });
 
-test("C3b: damage<=0 vs a party attacker → WeaponIneffective + Autopause(UNUSABLE) (Actor.cpp:7799–7806)", () => {
+test("C3b: damage<=0 vs a party attacker → WeaponIneffective + Autopause(UNUSABLE) (Actor.cpp:7839–7846)", () => {
 	const events = [];
 	const a = mkActor({
 		hasFeature: () => false,
@@ -316,7 +316,7 @@ test("C3b: damage<=0 vs a party attacker → WeaponIneffective + Autopause(UNUSA
 		weaponInfo: [{ enchantment: 0 }],
 		usedLeftHand: 0,
 	};
-	// Actor.cpp:7808 — the *attacker* speaks the complaint; only the autopause
+	// Actor.cpp:7848 — the *attacker* speaks the complaint; only the autopause
 	// names the defender (:7811).
 	attacker.displayStringOrVerbalConstant = (str, vc) => events.push(["attacker-vc", str, vc]);
 	const out = a.modifyDamage(attacker, 10, DAMAGE.DAMAGE_SLASHING);
@@ -327,7 +327,7 @@ test("C3b: damage<=0 vs a party attacker → WeaponIneffective + Autopause(UNUSA
 	]);
 });
 
-test("C4: BaseAttackBonusDecrement = 5 (Actor.cpp:6716) — BAB 0 still yields APR 1", () => {
+test("C4: BaseAttackBonusDecrement = 5 (Actor.cpp:6756) — BAB 0 still yields APR 1", () => {
 	const a = mkActor();
 	assert.equal(a.BaseAttackBonusDecrement, 5);
 	assert.equal(a.bAB2APR(0, a.BaseAttackBonusDecrement, false), 2, "APR 1 stored doubled");
@@ -345,7 +345,7 @@ test("C5: RegisterFavourite routes weapons to FavouriteWeapons (PCStatStruct.h:1
 	assert.equal(JSON.stringify(pcs.FavouriteSpells).includes("SW1H01"), false, "not in spells");
 });
 
-test("C6: 2ed save feedback — FT_COMBAT, once per (type, roll) (Actor.cpp:3301–3308)", () => {
+test("C6: 2ed save feedback — FT_COMBAT, once per (type, roll) (Actor.cpp:3311–3318)", () => {
 	const shown = [];
 	const a = mkActor({
 		hasFeature: () => false,
@@ -370,7 +370,7 @@ test("C6: 2ed save feedback — FT_COMBAT, once per (type, roll) (Actor.cpp:3301
 	assert.equal(shown.length, 1, "same (type, roll) is rate-limited");
 });
 
-test("C7: bad resistance value is zeroed with the signed-cast guard (Actor.cpp:7858–7861)", () => {
+test("C7: bad resistance value is zeroed with the signed-cast guard (Actor.cpp:7898–7901)", () => {
 	const a = mkActor({
 		hasFeature: () => false,
 		damageInfo: () =>
@@ -384,7 +384,7 @@ test("C7: bad resistance value is zeroed with the signed-cast guard (Actor.cpp:7
 	assert.equal(out.resisted, 0);
 });
 
-test("C8: GetSneakAttackDamage mutates the multiplier out-param (Actor.cpp:9736–9743)", () => {
+test("C8: GetSneakAttackDamage mutates the multiplier out-param (Actor.cpp:9810–9817)", () => {
 	const applied = [];
 	const a = mkActor({}, { applySpell: (ref, t, c, lvl) => applied.push([ref, lvl]) });
 	a.Modified[IE.IE_BACKSTABDAMAGEMULTIPLIER] = 5;
@@ -393,7 +393,7 @@ test("C8: GetSneakAttackDamage mutates the multiplier out-param (Actor.cpp:9736�
 	a.luckyRoll = (dice, size) => dice * size;
 	a.services.displaymsg = { displayRollStringName: () => {} };
 	a.services.hasFeedback = () => true;
-	// upstream guard (Actor.cpp:9730): `!DISABLEBACKSTAB && !weaponImmunity && !dodgy` → fail,
+	// upstream guard (Actor.cpp:9804): `!DISABLEBACKSTAB && !weaponImmunity && !dodgy` → fail,
 	// so the pin sets DISABLEBACKSTAB to proceed (faithful to the upstream quirk)
 	const target = {
 		immobile: () => true,
@@ -408,7 +408,7 @@ test("C8: GetSneakAttackDamage mutates the multiplier out-param (Actor.cpp:9736�
 	assert.deepEqual(applied, [["x", 3]], "backstab spell cast with the MUTATED multiplier");
 });
 
-test("C9: die() checks IF_REALLYDIED before the services.die hook (Actor.cpp:5615–5617)", () => {
+test("C9: die() checks IF_REALLYDIED before the services.die hook (Actor.cpp:5653–5655)", () => {
 	let hookCalls = 0;
 	const a = mkActor({}, { die: () => hookCalls++ });
 	a.InternalFlags |= IF.REALLYDIED;
@@ -432,7 +432,7 @@ test("C10: PEF_FADE decrements tint.a as ieByte (0 wraps to 255) (Projectile.cpp
 
 // ---------- script fixes (S1, S2, S3, S4) ----------
 
-test("S1: canSee halveRange=true halves the visual range (GSUtils.cpp:573–575, 1448)", () => {
+test("S1: canSee halveRange=true halves the visual range (GSUtils.cpp:575–577, 1448)", () => {
 	// ranges are in FEET (feet2Pixels ≈ 16 px/ft at angle 0): 6 ft ≈ 96 px, 3 ft ≈ 48 px
 	const map = { isVisibleLOS: () => true };
 	const sender = {
@@ -461,7 +461,7 @@ test("S1: canSee halveRange=true halves the visual range (GSUtils.cpp:573–575,
 	);
 });
 
-test("S2: extendedstatecheck never calls SetLastTrigger (Triggers.cpp:2575–2579)", () => {
+test("S2: extendedstatecheck never calls SetLastTrigger (Triggers.cpp:2585–2589)", () => {
 	const entry = statTriggerLinks.find(([name]) => name === "extendedstatecheck");
 	assert.ok(entry, "exactly one entry resolves");
 	const marks = [];
@@ -480,7 +480,7 @@ test("S2: extendedstatecheck never calls SetLastTrigger (Triggers.cpp:2575–257
 	assert.deepEqual(marks, [], "no SetLastTrigger");
 });
 
-test("S3/S4: gold actions — unsigned clamp (take) and signed AddGold wrap (give) (Actions.cpp:2884–2921)", () => {
+test("S3/S4: gold actions — unsigned clamp (take) and signed AddGold wrap (give) (Actions.cpp:2887–2924)", () => {
 	const g = new Game({});
 	g.addGold(100);
 	const sender = { Type: 6 }; // non-actor
@@ -508,7 +508,7 @@ test("P2/P3: SwapPCs/ReversePCs raise EF_PORTRAIT|EF_SELECTION (+ leader verbal 
 	g.swapPCs(1, 2);
 	assert.equal(a.InParty, 2);
 	assert.equal(b.InParty, 1);
-	assert.deepEqual(flags, [4 | 128], "EF_PORTRAIT|EF_SELECTION (Interface.h:154–167)");
+	assert.deepEqual(flags, [4 | 128], "EF_PORTRAIT|EF_SELECTION (Interface.h:156–169)");
 	assert.deepEqual(verbals, [[6, 3]], "Verbal::Leader + SPECIAL_COUNT on slot-0 swap");
 	flags.length = 0;
 	g.reversePCs();

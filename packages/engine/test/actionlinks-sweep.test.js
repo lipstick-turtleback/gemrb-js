@@ -52,7 +52,7 @@ const vars = (init = {}) => {
 	};
 };
 
-test("GlobalShL: ieDword shift count — a negative count clears the value (Actions.cpp:3551–3562)", () => {
+test("GlobalShL: ieDword shift count — a negative count clears the value (Actions.cpp:3554–3565)", () => {
 	const variables = vars({ X: 5 });
 	handler("globalshl")({}, { string0Parameter: "X", int0Parameter: -1 }, { variables });
 	assert.equal(variables.map.get("X"), 0);
@@ -61,7 +61,7 @@ test("GlobalShL: ieDword shift count — a negative count clears the value (Acti
 	assert.equal(variables.map.get("X"), 20);
 });
 
-test("GlobalMaxGlobal / GlobalMinGlobal compare as ieDword (Actions.cpp:3577–3593)", () => {
+test("GlobalMaxGlobal / GlobalMinGlobal compare as ieDword (Actions.cpp:3580–3596)", () => {
 	const variables = vars({ A: 5, B: -1 });
 	handler("globalmaxglobal")({}, { string0Parameter: "A", string1Parameter: "B" }, { variables });
 	assert.equal(variables.map.get("A"), -1, "-1 is 0xffffffff: the larger");
@@ -85,7 +85,7 @@ test("AddMapnote clamps the colour as ieWord: -1 is 8, not 0 (Map.cpp:155)", () 
 	assert.equal(notes[0].color, 8);
 });
 
-test("SetEncounterProbability looks up the world map holding the area (Actions.cpp:6437–6449)", () => {
+test("SetEncounterProbability looks up the world map holding the area (Actions.cpp:6465–6477)", () => {
 	const link = { EncounterChance: 0 };
 	let asked = null;
 	const wmap = { getLink: (a, b) => (a === "AR1000" && b === "AR2000" ? link : null) };
@@ -192,7 +192,7 @@ test("Area flag handlers keep Map's word widths and ops (Actions.cpp:45–96)", 
 	assert.equal(map.AreaType, 0);
 });
 
-test("Global bit ops and sums are 32-bit and scope-aware (Actions.cpp:3242–3320, 3410–3415, 3494–3541)", () => {
+test("Global bit ops and sums are 32-bit and scope-aware (Actions.cpp:3245–3323, 3410–3415, 3494–3541)", () => {
 	handler("globalbor")(
 		{},
 		{ string0Parameter: "A", int0Parameter: 0b110000 },
@@ -218,7 +218,7 @@ test("Global bit ops and sums are 32-bit and scope-aware (Actions.cpp:3242–332
 		{ variables: xo },
 	);
 	assert.equal(xo.map.get("A"), 0b1001);
-	// Upstream quirk (Actions.cpp:3527–3541): GlobalMax/GlobalMin only re-write the
+	// Upstream quirk (Actions.cpp:3530–3544): GlobalMax/GlobalMin only re-write the
 	// CURRENT value when the comparison holds — they never clamp toward int0Parameter.
 	const mx = vars({ A: 5 });
 	handler("globalmax")({}, { string0Parameter: "A", int0Parameter: 3 }, { variables: mx });
@@ -248,7 +248,7 @@ test("Global bit ops and sums are 32-bit and scope-aware (Actions.cpp:3242–332
 	assert.equal(ag.map.get("A"), 8, "second call uses the updated B");
 });
 
-test("XP handlers divide, clear XPValue and add the sound (Actions.cpp:2976–3005)", () => {
+test("XP handlers divide, clear XPValue and add the sound (Actions.cpp:2979–3008)", () => {
 	const shares = [];
 	const sounds = [];
 	const target = actor({
@@ -291,7 +291,7 @@ test("XP handlers divide, clear XPValue and add the sound (Actions.cpp:2976–30
 	assert.deepEqual(shares3, [[500, 1]]);
 });
 
-test("Morale handlers set/add/subtract and hook PST's Karach upgrade (Actions.cpp:3009–3094)", (ctx) => {
+test("Morale handlers set/add/subtract and hook PST's Karach upgrade (Actions.cpp:3012–3097)", (ctx) => {
 	const runs = [];
 	const mk = () => {
 		const base = new Map([[IE.IE_MORALE, 5]]);
@@ -303,7 +303,7 @@ test("Morale handlers set/add/subtract and hook PST's Karach upgrade (Actions.cp
 		hasFeature: () => true,
 		matching: { getScriptableFromObject: () => null },
 	};
-	// core->GetGUIScriptEngine() (Actions.cpp:3043): the Interface store, not a runtime
+	// core->GetGUIScriptEngine() (Actions.cpp:3046): the Interface store, not a runtime
 	// member — the field this test used to set is one nothing in the engine sets (CHU-92).
 	setGuiScriptEngine({ runFunction: (...a) => runs.push(a) });
 	ctx.after(() => setGuiScriptEngine(null));
@@ -344,7 +344,7 @@ test("Morale handlers set/add/subtract and hook PST's Karach upgrade (Actions.cp
 	assert.equal(e.base.get(IE.IE_MORALE), 10);
 });
 
-test("Gold handlers cap the loss and pay into the party pool (Actions.cpp:2879–2882, 3945–3955)", () => {
+test("Gold handlers cap the loss and pay into the party pool (Actions.cpp:2882–2885, 3945–3955)", () => {
 	let gold = 0;
 	const runtime = { matching: { game: { addGold: (n) => (gold += n) } } };
 	handler("createpartygold")({}, { int0Parameter: 50 }, runtime);
@@ -359,7 +359,7 @@ test("Gold handlers cap the loss and pay into the party pool (Actions.cpp:2879�
 	assert.equal(rec.set.at(-1)[1], 0, "amount 0 means lose everything");
 });
 
-test("Game-flag handlers write their fields and reputation is tens (Actions.cpp:7701–7709, 5033–5036, 4054–4058)", () => {
+test("Game-flag handlers write their fields and reputation is tens (Actions.cpp:7729–7737, 5033–5036, 4054–4058)", () => {
 	const game = { banterBlockFlag: 0, banterBlockTime: 0, reputation: 20 }; // Game's fields
 	const setRep = (v) => (game.reputation = v);
 	game.setReputation = setRep;
@@ -381,7 +381,7 @@ test("Game-flag handlers write their fields and reputation is tens (Actions.cpp:
 	assert.equal(game.reputation, 40, "2 * 10");
 });
 
-test("Dialogue, movement and selection handlers reach their targets (Actions.cpp:2179–2196, 3802–3812, 7058–7066, 2817–2824, 5484–5491)", () => {
+test("Dialogue, movement and selection handlers reach their targets (Actions.cpp:2182–2199, 3802–3812, 7058–7066, 2817–2824, 5484–5491)", () => {
 	const dialogs = [];
 	const sender = actor({ setDialog: (r) => dialogs.push(r) });
 	handler("setdialogue")(sender, { resref0Parameter: "A" }, {});
@@ -421,7 +421,7 @@ test("Dialogue, movement and selection handlers reach their targets (Actions.cpp
 	assert.deepEqual(dialogs.at(-1), "MyName");
 });
 
-test("World map area flags reveal/hide with the right bits (Actions.cpp:5092–5129)", () => {
+test("World map area flags reveal/hide with the right bits (Actions.cpp:5120–5157)", () => {
 	const calls = [];
 	const area = { setAreaStatus: (m, op) => calls.push([m, op]) };
 	const runtime = {
@@ -478,7 +478,7 @@ test("StorePartyLocation writes each party member's position (Actions.cpp:1525�
 	]);
 });
 
-test("Extra proficiency lands in freeslots and clears sprite/party effects (Actions.cpp:3842–3850, 5574–5594)", () => {
+test("Extra proficiency lands in freeslots and clears sprite/party effects (Actions.cpp:3845–3853, 5574–5594)", () => {
 	const t = actor({});
 	const rec = stat(new Map([[IE.IE_FREESLOTS, 2]]), t);
 	handler("incrementextraproficiency")(
@@ -503,7 +503,7 @@ test("Extra proficiency lands in freeslots and clears sprite/party effects (Acti
 	assert.equal(party, 2);
 });
 
-test("SendTrigger attaches a trigger to the target only (Actions.cpp:5131–5138)", () => {
+test("SendTrigger attaches a trigger to the target only (Actions.cpp:5159–5166)", () => {
 	const t = actor({});
 	const got = [];
 	t.addTrigger = (tr) => got.push(tr);
@@ -517,7 +517,7 @@ test("SendTrigger attaches a trigger to the target only (Actions.cpp:5131–5138
 	assert.equal(got[0].param1, 42);
 });
 
-test("BattleSong/FindTraps set their modal (Actions.cpp:6015–6031)", () => {
+test("BattleSong/FindTraps set their modal (Actions.cpp:6043–6059)", () => {
 	const set = [];
 	const a = actor({ setModal: (m) => set.push(m) });
 	handler("battlesong")(a, {}, {});
@@ -525,7 +525,7 @@ test("BattleSong/FindTraps set their modal (Actions.cpp:6015–6031)", () => {
 	assert.deepEqual(set, [Modal.BattleSong, Modal.DetectTraps]);
 });
 
-test("GlobalShR shifts as ieDword: logical, and a negative count clears (Actions.cpp:3564–3575)", () => {
+test("GlobalShR shifts as ieDword: logical, and a negative count clears (Actions.cpp:3567–3578)", () => {
 	const variables = vars({ X: -8 });
 	handler("globalshr")({}, { string0Parameter: "X", int0Parameter: 1 }, { variables });
 	assert.equal(variables.map.get("X"), 0x7ffffffc, "0xfffffff8 >> 1 with no sign fill");
@@ -534,7 +534,7 @@ test("GlobalShR shifts as ieDword: logical, and a negative count clears (Actions
 	assert.equal(variables.map.get("X"), 0);
 });
 
-test("DropItem measures centre-to-point Distance, not the personal distance (Actions.cpp:4524)", () => {
+test("DropItem measures centre-to-point Distance, not the personal distance (Actions.cpp:4552)", () => {
 	let moved = false;
 	let dropped = null;
 	const sender = {
@@ -557,7 +557,7 @@ test("DropItem measures centre-to-point Distance, not the personal distance (Act
 	assert.equal(moved, false);
 });
 
-test("BanterBlockFlag / BanterBlockTime reach the fields CheckPartyBanter reads (Game.cpp:2503)", async () => {
+test("BanterBlockFlag / BanterBlockTime reach the fields CheckPartyBanter reads (Game.cpp:2587)", async () => {
 	const { Game } = await import("../src/core/Game.js");
 	const game = new Game({});
 	const runtime = { matching: { game } };
@@ -567,7 +567,7 @@ test("BanterBlockFlag / BanterBlockTime reach the fields CheckPartyBanter reads 
 	assert.equal(game.banterBlockTime, 500);
 });
 
-test("GivePartyGoldGlobal: an ieDword amount — a negative variable caps at the actor's gold (Actions.cpp:2864–2877)", () => {
+test("GivePartyGoldGlobal: an ieDword amount — a negative variable caps at the actor's gold (Actions.cpp:2867–2880)", () => {
 	const set = [];
 	const act = { Type: 0, getStat: () => 50, getBase: () => 50, setBase: (s, v) => set.push(v) };
 	let added = 0;
@@ -584,7 +584,7 @@ test("GivePartyGoldGlobal: an ieDword amount — a negative variable caps at the
 	assert.equal(added, 50);
 });
 
-test("PickLock faces the lock with the from/to overload and measures containers by Distance (Actions.cpp:2520–2569)", async () => {
+test("PickLock faces the lock with the from/to overload and measures containers by Distance (Actions.cpp:2523–2572)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { Point } = await import("@gemrb-js/formats/core/Region.js");
 	const a = new Actor({});
@@ -670,7 +670,7 @@ test("CopyGroundPilesTo: only (-1,-1) means 'keep each pile's position' (Region.
 	]);
 });
 
-test("UseContainer refuses without an armed container or a close approach and says why (Actions.cpp:5817, 5822)", () => {
+test("UseContainer refuses without an armed container or a close approach and says why (Actions.cpp:5845, 5822)", () => {
 	const runtime = {
 		maxOperatingDistance: 40,
 	};
@@ -682,7 +682,7 @@ test("UseContainer refuses without an armed container or a close approach and sa
 			this.released++;
 		},
 	};
-	// Interface::SetCurrentContainer (Interface.cpp:3494–3501) never armed this actor's
+	// Interface::SetCurrentContainer (Interface.cpp:3492–3499) never armed this actor's
 	// container (an unselected actor, or the selection moved on): the action must not
 	// die silently (rule 12). r1436: messages are upstream-verbatim via the Log seam.
 	const none = captureLogs(() => handler("usecontainer")(sender, {}, runtime));

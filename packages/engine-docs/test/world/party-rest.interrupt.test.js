@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/world/party-rest.md §"One pass of recovery" and §"Repetition, dreams and
 // completion" — the two interruption limbs and the repeated-rest accounting. Oracle:
-// Game::RestPartyInternal's hoursLeft block (Game.cpp:1859–1872), the recovery loop
-// (Game.cpp:1877–1905), and RestParty's repeat loop and display (Game.cpp:1927–1954).
-// Port: core/Game.js:817–863 (private pass) and :948–983 (wrapper).
+// Game::RestPartyInternal's hoursLeft block (Game.cpp:1897–1910), the recovery loop
+// (Game.cpp:1915–1944), and RestParty's repeat loop and display (Game.cpp:1966–1993).
+// Port: core/Game.js:828–874 (private pass) and :948–983 (wrapper).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game, RestChecks } from "@gemrb-js/engine/core/Game.js";
@@ -30,7 +30,7 @@ function fixture({ left = 8, hp = 0, dictionary = 0, castAnswers = [], dream = -
 		displaymsg: {
 			getStringReference: (id) => id,
 			displayString: (text) => texts.push(text),
-			// Game.cpp:1938/1953 — the ieStrRef overload; the port now hands it the strref
+			// Game.cpp:1977/1953 — the ieStrRef overload; the port now hands it the strref
 			// itself (R-02, r2099), so this records exactly what DisplayString receives.
 			displayStringRef: (id) => constants.push(id),
 			getColor: (color) => color,
@@ -75,7 +75,7 @@ function fixture({ left = 8, hp = 0, dictionary = 0, castAnswers = [], dream = -
 	return { run, game, calls, advances, constants, texts, tokens, answers, map };
 }
 
-test("a rest that sleeps nothing restores nothing and never reaches the presentation (Game.cpp:1869–1871)", () => {
+test("a rest that sleeps nothing restores nothing and never reaches the presentation (Game.cpp:1907–1909)", () => {
 	const f = fixture({ left: 8, hp: 5, dictionary: 1, castAnswers: [true] });
 	assert.equal(f.run(), false, "a fully interrupted rest returns the no-cutscene answer");
 	assert.deepEqual(f.calls, [], "no clearPath, heal, rest, PartyRested or CastOnRest");
@@ -86,7 +86,7 @@ test("a rest that sleeps nothing restores nothing and never reaches the presenta
 	assert.deepEqual(f.answers, [true], "CastOnRest was never asked");
 });
 
-test("a partial rest restores only the slept hours and suppresses the repeat (Game.cpp:1861–1872,1907–1909)", () => {
+test("a partial rest restores only the slept hours and suppresses the repeat (Game.cpp:1899–1910,1946–1948)", () => {
 	const f = fixture({ left: 4, hp: 5, castAnswers: [true] });
 	assert.equal(f.run(), false, "a partial rest returns before the dream block");
 	assert.deepEqual(
@@ -98,13 +98,13 @@ test("a partial rest restores only the slept hours and suppresses the repeat (Ga
 	assert.deepEqual(f.constants, [], "no healing summary on the partial limb");
 });
 
-test("the heal allowance floors at one when the slept fraction rounds to zero (Game.cpp:1865)", () => {
+test("the heal allowance floors at one when the slept fraction rounds to zero (Game.cpp:1903)", () => {
 	const f = fixture({ left: 7, hp: 1, castAnswers: [] });
 	assert.equal(f.run(), false);
 	assert.deepEqual(f.calls, ["clearPath", "setModal", ["heal", 1], "castOnRest", ["rest", 1]]);
 });
 
-test("the repeat loop follows CastOnRest with no pass cap and credits eight hours per pass (Game.cpp:1939–1953)", () => {
+test("the repeat loop follows CastOnRest with no pass cap and credits eight hours per pass (Game.cpp:1978–1992)", () => {
 	// First pass asks for more; then true, true, false — three extra passes, no counter stops it.
 	const f = fixture({ left: 0, hp: 1, dictionary: 1, castAnswers: [true, true, true, false] });
 	assert.equal(f.run(), false, "no dream requested");
@@ -114,13 +114,13 @@ test("the repeat loop follows CastOnRest with no pass cap and credits eight hour
 	assert.equal(
 		f.advances.at(-1).at,
 		f.game.gameTime - 8 * f.game.time.hour_size,
-		"the fake transition rewinds 8h, then advances 8h (Game.cpp:1948–1950)",
+		"the fake transition rewinds 8h, then advances 8h (Game.cpp:1987–1989)",
 	);
 	assert.deepEqual(f.constants, [HCStrings.HealingRestFull], "one full-heal summary");
 	assert.deepEqual(f.answers, [], "every scripted answer was consumed — no cap truncated the loop");
 });
 
-test("repetition allowed but not needed prints no healing summary at all (Game.cpp:1935–1939)", () => {
+test("repetition allowed but not needed prints no healing summary at all (Game.cpp:1974–1978)", () => {
 	const f = fixture({ left: 0, hp: 1, dictionary: 1, castAnswers: [false] });
 	assert.equal(f.run(), false);
 	assert.equal(f.advances.length, 0, "the repeat loop never ran");

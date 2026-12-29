@@ -1,5 +1,5 @@
 // Pin the control drag-and-drop slice: View::DragOp (View.h:205–235, View.cpp:20–28),
-// Control::DragOperation/AcceptsDragOperation/DragCursor (Control.cpp:232–268),
+// Control::DragOperation/AcceptsDragOperation/DragCursor (Control.cpp:234–270),
 // Control::ControlDragOp (Control.h:83–116), Button::CompleteDragOperation/DragCursor
 // (Button.cpp:440–456) and the window half of the protocol
 // (Window::DispatchMouseMotion/Up/TouchUp/SubviewRemoved/Cursor, Window.cpp:93–112,
@@ -58,8 +58,8 @@ function makeWindow(services = {}) {
 
 /**
  * Press `source`, then move far enough inside it to pass EventMgr::mouseDragRadius
- * (EventMgr.h:249–250) while the tracked view is still the hovered one — the only
- * way upstream creates a drag (Window.cpp:373–376). Returns the live operation.
+ * (EventMgr.h:250–251) while the tracked view is still the hovered one — the only
+ * way upstream creates a drag (Window.cpp:376–379). Returns the live operation.
  */
 function startDrag(win, source, { x = 5, y = 5 } = {}) {
 	win.dispatchEvent({ type: EventType.MouseDown, pos: new Point(x, y), button: GEM_MB.ACTION });
@@ -72,11 +72,11 @@ function startDrag(win, source, { x = 5, y = 5 } = {}) {
 	return win.drag;
 }
 
-test("A control that is repeating never starts a drag (Control.cpp:233–236)", () => {
+test("A control that is repeating never starts a drag (Control.cpp:235–238)", () => {
 	const win = makeWindow();
 	const ctrl = new Control(new Region(0, 0, 30, 30));
 	win.addSubview(ctrl);
-	// Mouse-down with a repeat delay arms the action timer (Control.cpp:287–293),
+	// Mouse-down with a repeat delay arms the action timer (Control.cpp:289–295),
 	// and that same timer is what makes the control track the press (Control.h:141).
 	ctrl.setAction(ControlAction.Click, () => {});
 	ctrl.setActionInterval(200);
@@ -97,7 +97,7 @@ test("Two controls accept each other's drag only when they share a variable name
 	const op = new ControlDragOp(source);
 
 	// Unbound controls share the empty ieVariable, so they are "swappable"
-	// (Control.cpp:251–261).
+	// (Control.cpp:253–263).
 	assert.equal(dest.acceptsDragOperation(op), true);
 	dest.varName = "INV";
 	assert.equal(dest.acceptsDragOperation(op), false, "one bound, one not: refused");
@@ -106,7 +106,7 @@ test("Two controls accept each other's drag only when they share a variable name
 	dest.varName = "OTHER";
 	assert.equal(dest.acceptsDragOperation(op), false, "different variables: refused");
 
-	// Upstream asserts the target is not the source (Control.cpp:255); the port logs
+	// Upstream asserts the target is not the source (Control.cpp:257); the port logs
 	// the refusal instead (rule 12, marked port addition).
 	const sink = [];
 	withLogCapture(() => {
@@ -153,7 +153,7 @@ test("Ending a drag runs the drop protocol in upstream order (Control.h:96–113
 	assert.deepEqual(order, ["complete:none", "source", "dest", "complete:drop"]);
 });
 
-test("The release dispatches nothing when the drop is refused (Window.cpp:352–419)", () => {
+test("The release dispatches nothing when the drop is refused (Window.cpp:355–422)", () => {
 	const win = makeWindow();
 	const source = new Button(new Region(0, 0, 30, 30));
 	const dest = new Button(new Region(50, 0, 30, 30));
@@ -182,7 +182,7 @@ test("The release dispatches nothing when the drop is refused (Window.cpp:352–
 	assert.ok(startDrag(win, source) instanceof ControlDragOp);
 	assert.equal(source.state, ButtonState.PRESSED);
 	// Moving onto the destination carries the live operation into the hover pair
-	// (Window.cpp:352–360), and leaving with the drag in hand un-presses the source
+	// (Window.cpp:355–363), and leaving with the drag in hand un-presses the source
 	// (Button.cpp:534–541).
 	win.dispatchEvent({
 		type: EventType.MouseMove,
@@ -195,11 +195,11 @@ test("The release dispatches nothing when the drop is refused (Window.cpp:352–
 	]);
 	assert.equal(source.state, ButtonState.UNPRESSED, "the source un-pressed itself on leave");
 	// The destination refuses (different variables), and the source no longer
-	// tracks the press, so upstream delivers no mouse-up to anybody (Window.cpp:410)
+	// tracks the press, so upstream delivers no mouse-up to anybody (Window.cpp:413)
 	// — neither a click on the destination nor a drop.
 	win.dispatchEvent({ type: EventType.MouseUp, pos: new Point(60, 15), button: GEM_MB.ACTION });
 	assert.deepEqual(clicks, []);
-	assert.equal(win.drag, null, "drag = NULL (Window.cpp:417)");
+	assert.equal(win.drag, null, "drag = NULL (Window.cpp:420)");
 	assert.equal(win.trackingView, null);
 });
 
@@ -277,7 +277,7 @@ test("Debug VIEWS mode gives the swap cursor and highlights the hovered view", (
 	const ctrl = new Control(new Region(0, 0, 30, 30));
 	win.addSubview(ctrl);
 	try {
-		// Outside debug mode a control has no cursor of its own (Control.cpp:263–268).
+		// Outside debug mode a control has no cursor of its own (Control.cpp:265–270).
 		setDebugMode(DebugMode.VIEWS, BitOp.NAND);
 		assert.equal(ctrl.dragCursor(), null);
 		setDebugMode(DebugMode.VIEWS, BitOp.SET);
@@ -295,7 +295,7 @@ test("Debug VIEWS mode gives the swap cursor and highlights the hovered view", (
 	}
 });
 
-test("A one-finger touch drop accepts first, a multi-finger release ignores the drag (Window.cpp:434–451)", () => {
+test("A one-finger touch drop accepts first, a multi-finger release ignores the drag (Window.cpp:437–454)", () => {
 	const win = makeWindow();
 	const source = new Button(new Region(0, 0, 30, 30));
 	const dest = new Button(new Region(50, 0, 30, 30));
@@ -321,14 +321,14 @@ test("A one-finger touch drop accepts first, a multi-finger release ignores the 
 	win.dispatchEvent(down(15, 15));
 	assert.equal(win.trackingView, source);
 	win.drag = new ControlDragOp(source);
-	// A two-finger release ignores the drag (Window.cpp:436) and ends it.
+	// A two-finger release ignores the drag (Window.cpp:439) and ends it.
 	win.dispatchEvent(up(60, 15, 2));
 	assert.deepEqual(hits, [], "a multi-finger release is not a drop");
 	assert.equal(win.drag, null);
 
 	// With one finger the accept test runs before the source test — the opposite of
 	// the mouse path — so releasing over the source itself logs the self-target
-	// refusal (Control.cpp:255) and still drops nothing.
+	// refusal (Control.cpp:257) and still drops nothing.
 	win.dispatchEvent(down(15, 15));
 	win.drag = new ControlDragOp(source);
 	const sink = [];
@@ -344,7 +344,7 @@ test("A one-finger touch drop accepts first, a multi-finger release ignores the 
 	const op = new ControlDragOp(source);
 	win.drag = op;
 	win.dispatchEvent(up(60, 15, 1));
-	assert.equal(op.destination(), dest, "dropView = target (Window.cpp:438)");
+	assert.equal(op.destination(), dest, "dropView = target (Window.cpp:441)");
 	assert.deepEqual(hits, ["source", "dest"]);
 	assert.equal(win.drag, null);
 	assert.equal(win.trackingView, null);
@@ -381,7 +381,7 @@ test("An item on the cursor is a drop or nothing at all (Button.cpp:460–506)",
 	assert.equal(dropTarget.state, ButtonState.PRESSED, "the drop branch leaves the state alone");
 	// The same release as part of a repeat sequence does not take the drop branch
 	// (Button.cpp:484: `drag && me.repeats == 1`), but Control::OnMouseUp retries the
-	// release as a single click (Control.cpp:285–288), and that retry — virtual, back
+	// release as a single click (Control.cpp:287–290), and that retry — virtual, back
 	// into Button::OnMouseUp — is a drop again.
 	dropTarget.onMouseUp(new Point(5, 5), { button: GEM_MB.ACTION, repeats: 2 });
 	assert.equal(dropTarget.state, ButtonState.UNPRESSED, "the unwind ran before the retry");
@@ -390,10 +390,10 @@ test("An item on the cursor is a drop or nothing at all (Button.cpp:460–506)",
 });
 
 // One clock law: GemRB runs GetMilliseconds everywhere (Interface.h), so the fire
-// date Timer.h:26–29 computes and the sweep Interface.cpp:1030–1039 performs share
+// date Timer.h:26–29 computes and the sweep Interface.cpp:1031–1040 performs share
 // a clock. Control::DragOperation schedules DragDropCreate with SetTimer(h, 0, 0)
-// (Control.cpp:232–250): with a clock installed, one sweep at that time runs it.
-test("DragDropCreate fires on the installed timer clock (Control.cpp:232–250)", () => {
+// (Control.cpp:234–252): with a clock installed, one sweep at that time runs it.
+test("DragDropCreate fires on the installed timer clock (Control.cpp:234–252)", () => {
 	const clock = 1000;
 	setTimerClock(() => clock);
 	try {

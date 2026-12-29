@@ -68,7 +68,7 @@ const is3ed = (flag) => flag === GFFlags.RULES_3ED;
 
 // ── W10-SCR-3: the class-level seams must forward to the actor's own law ─────
 
-test("r1674 W10-SCR-3: svc().getPaladinLevel/getBarbarianLevel forward to the actor (Actor.cpp:2762–2768, :2880–2882)", () => {
+test("r1674 W10-SCR-3: svc().getPaladinLevel/getBarbarianLevel forward to the actor (Actor.cpp:2765–2771, :2880–2882)", () => {
 	const a = new Actor({});
 	// The defect was `getPaladinLevel: () => 0` / `getBarbarianLevel: () => 0` inside
 	// svc(), so an IWD2 paladin never got its CHA save modifier and a barbarian never
@@ -79,7 +79,7 @@ test("r1674 W10-SCR-3: svc().getPaladinLevel/getBarbarianLevel forward to the ac
 	assert.equal(s.getBarbarianLevel(a), 5, "barbarian (class 3) level 5, not the stub 0");
 });
 
-test("r1674 W10-SCR-4: svc() exposes hasFeat/getSubRace/getMonkLevel (Actor.cpp:3326–3329, :3348, :3378)", () => {
+test("r1674 W10-SCR-4: svc() exposes hasFeat/getSubRace/getMonkLevel (Actor.cpp:3336–3339, :3348, :3378)", () => {
 	const a = new Actor({});
 	a.hasFeat = (feat) => feat === "SnakeBlood";
 	a.getSubRace = () => 0x20001;
@@ -93,7 +93,7 @@ test("r1674 W10-SCR-4: svc() exposes hasFeat/getSubRace/getMonkLevel (Actor.cpp:
 
 test("r1674 W10-SCR-4: a DROW's +2 turns an IWD2 will save from fail to success", () => {
 	// savingThrows[4] is IE_SAVEVSPOLY (11) — the slot upstream's 3ed branch compares
-	// against IE_SAVEWILL (Actor.cpp:3344), so the will-save bonuses are reachable.
+	// against IE_SAVEWILL (Actor.cpp:3354), so the will-save bonuses are reachable.
 	const mk = () => {
 		const a = new Actor({ hasFeature: is3ed });
 		a.InternalFlags |= IF.INITIALIZED;
@@ -109,13 +109,13 @@ test("r1674 W10-SCR-4: a DROW's +2 turns an IWD2 will save from fail to success"
 	plain.getSubRace = () => 0; // an ordinary elf
 	assert.equal(plain.getSavingThrow(4, 0, fx), false, "9 < 10");
 	const drow = mk();
-	drow.getSubRace = () => 0x20001; // Actor.cpp:3348 — DROW subrace
+	drow.getSubRace = () => 0x20001; // Actor.cpp:3358 — DROW subrace
 	assert.equal(drow.getSavingThrow(4, 0, fx), true, "9 + 2 ≥ 10");
 });
 
 // ── W10-SCR-6 / W10-SCR-7 / W10-GS-8: one home per law table, honest metadata ──
 
-test("r1674 W10-SCR-6: the 19-entry stance/cycle tables have one home (CharAnimations.cpp:455–457)", () => {
+test("r1674 W10-SCR-6: the 19-entry stance/cycle tables have one home (CharAnimations.cpp:495–497)", () => {
 	const src = readFileSync(SRC("CharAnimations.js"), "utf8");
 	assert.equal(src.match(/const StancePrefix = \[/g)?.length, 1, "StancePrefix declared once");
 	assert.equal(src.match(/const CyclePrefix = \[/g)?.length, 1, "CyclePrefix declared once");
@@ -135,7 +135,7 @@ test("r1674 W10-SCR-6: the stance table drives both AddNFSuffix and the NINE_FRA
 	assert.match(
 		src,
 		/type = StancePrefix\[this\.stanceID\]\.charCodeAt\(0\) - 49; \/\/ NINE_FRAMES_PALETTE/,
-		"NINE_FRAMES_PALETTE (CharAnimations.cpp:460) reads the shared table",
+		"NINE_FRAMES_PALETTE (CharAnimations.cpp:500) reads the shared table",
 	);
 });
 
@@ -171,7 +171,7 @@ test("r1674 W10-GS-8: DialogFlags is the complete GameControlDefs.h:9–17 block
 
 // ── W10-SCR-10: the "not found" WARNING names the factory miss only ───────────
 
-test("r1674 W10-SCR-10: a short cycle logs the assert invariant, not resource-not-found (CharAnimations.cpp:2997–3013)", () => {
+test("r1674 W10-SCR-10: a short cycle logs the assert invariant, not resource-not-found (CharAnimations.cpp:3106–3122)", () => {
 	const lines = [];
 	const stop = captureLog(lines);
 	let short;
@@ -211,7 +211,7 @@ test("r1674 W10-SCR-10: a short cycle logs the assert invariant, not resource-no
 
 // ── W10-SCR-9: the polymorph opcode allocates the owned record class ─────────
 
-test("r1674 W10-SCR-9: fx_polymorph stores a PolymorphCache instance (Actor.h:523)", () => {
+test("r1674 W10-SCR-9: fx_polymorph stores a PolymorphCache instance (Actor.h:522)", () => {
 	const form = { Modified: { 23: 99 } };
 	const handlers = buildFxOpcodes({
 		resolveEffect: (name) => (name === "Polymorph" ? 0x87 : -2),
@@ -238,7 +238,7 @@ test("r1674 W10-SCR-9: fx_polymorph stores a PolymorphCache instance (Actor.h:52
 
 // ── W10-GS-10: the store's NoRepAdj flag has one home ────────────────────────
 
-test("r1674 W10-GS-10: SHOP_NOREPADJ is StoreActionFlags.NoRepAdj (Store.h:62)", () => {
+test("r1674 W10-GS-10: SHOP_NOREPADJ is StoreActionFlags.NoRepAdj (Store.h:63)", () => {
 	assert.equal(StoreActionFlags.NoRepAdj, 0x2000);
 	assert.equal(SHOP_NOREPADJ, StoreActionFlags.NoRepAdj, "re-exported, never re-written");
 	const src = readFileSync(SRC("StorePricing.js"), "utf8");
@@ -266,7 +266,7 @@ test("r1674 W10-GS-12: getPolygon2DA caches per GameData, so a second boot sees 
 	assert.equal(
 		getPolygon2DA(10, gd1),
 		null,
-		"MAX_ISLAND_POLYGONS=10 bound kept (GSUtils.cpp:2154)",
+		"MAX_ISLAND_POLYGONS=10 bound kept (GSUtils.cpp:2186)",
 	);
 });
 
@@ -286,7 +286,7 @@ test("r1674 W10-GS-13: inspectEdges' unreachable default logs through the shared
 	assert.deepEqual(lines, ["ERROR [GSUtils] Someone broke FindOffScreenPoint, file a bug!"]);
 });
 
-test("r1674 W10-GS-14: ChangeStoreMarkup names the store it could not open (Actions.cpp:6414–6426)", async () => {
+test("r1674 W10-GS-14: ChangeStoreMarkup names the store it could not open (Actions.cpp:6442–6454)", async () => {
 	const { actionLinksBatch } = await import("../src/core/GameScript/ActionLinks.js");
 	const change = actionLinksBatch.find(([n]) => n === "changestoremarkup")[1];
 	let closed = 0;

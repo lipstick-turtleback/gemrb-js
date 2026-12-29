@@ -2,7 +2,7 @@
 // Pins for the walking-core batch verified r1222: Movable ~Movable (:164–169),
 // GetNextStep (Movable.h:141 → PathFinder.h:109–117), SetStance (:49–93),
 // SetOrientation (:95–105), GetMostLikelyPosition (:26–42), ScheduleFindPath
-// (:644–697, runAway call shape Map.cpp:2693), BumpBack (:270–309), and
+// (:644–697, runAway call shape Map.cpp:2686), BumpBack (:270–309), and
 // Scriptable SetScript (:120–138) / AddAction(string) (:371–375).
 
 import assert from "node:assert/strict";
@@ -362,7 +362,7 @@ test("Scriptable SetScript: dead-not-reset for running, NONE inert, ai level gat
 	sv4.setScript("NONE", 2, false);
 	assert.equal(holder.scripts.at(-1).idx, 2, "library mode loads NONE");
 
-	// ai flag only honored at AI_SCRIPT_LEVEL (=4, GameScript.h:340) (:135)
+	// ai flag only honored at AI_SCRIPT_LEVEL (=4, GameScript.h:347) (:135)
 	const sv5 = ScriptableStub(holder);
 	sv5.setScript("sc3", 1, true);
 	assert.equal(holder.scripts.at(-1).ai, false, ":135 idx!=AI → ai=false");

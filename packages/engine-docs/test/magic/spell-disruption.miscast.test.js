@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/magic/spell-disruption.md §"Miscast chance and Spellcraft": the miscast
-// chance is `Actor::GetSpellFailure` (Actor.cpp:2339–2363), a chain of unsigned additions that the
+// chance is `Actor::GetSpellFailure` (Actor.cpp:2342–2366), a chain of unsigned additions that the
 // page used to summarise without its per-game arm:
 //   base = arcana ? IE_SPELLFAILUREMAGE : IE_SPELLFAILUREPRIEST        (:2341)
 //   SS_DOMINATION            -> base += 100                           (:2342)
@@ -31,7 +31,7 @@ function scene({ mage = 0, priest = 0, deaf = false, dominated = false, third = 
 	return actor;
 }
 
-test("the mage and priest failure stats are separate bases (Actor.cpp:2341)", () => {
+test("the mage and priest failure stats are separate bases (Actor.cpp:2344)", () => {
 	const actor = scene({ mage: 25, priest: 10 });
 	assert.equal(actor.getSpellFailure(true), 25);
 	assert.equal(actor.getSpellFailure(false), 10);
@@ -41,13 +41,13 @@ test("the mage and priest failure stats are separate bases (Actor.cpp:2341)", ()
 	assert.equal(actor.getSpellFailure(true), 45, "25 + 4 × 5");
 });
 
-test("domination adds a flat 100 to either base (Actor.cpp:2342)", () => {
+test("domination adds a flat 100 to either base (Actor.cpp:2345)", () => {
 	const actor = scene({ mage: 25, priest: 10, dominated: true });
 	assert.equal(actor.getSpellFailure(true), 125);
 	assert.equal(actor.getSpellFailure(false), 110);
 });
 
-test("deafness is 20 % on IWD2 and 50 % everywhere else (Actor.cpp:2346–2349)", () => {
+test("deafness is 20 % on IWD2 and 50 % everywhere else (Actor.cpp:2349–2352)", () => {
 	// the oracle's comment: \"IWD2 has this as 20, other games as 50\"
 	const classic = scene({ mage: 0, deaf: true, third: false });
 	assert.equal(classic.getSpellFailure(true), 50);

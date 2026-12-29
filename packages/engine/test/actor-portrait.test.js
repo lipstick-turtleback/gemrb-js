@@ -66,7 +66,7 @@ test("CopyPortrait: imported Sprite2D.Frame drives TextArea portrait layout", ()
 	const area = new TextArea(new Region(0, 0, 80, 40), { LineHeight: 8 });
 	area.setSpeakerPicture(portrait);
 	assert.equal(area.speakerPic, portrait);
-	assert.equal(area.textContainer.frame.x, 9, "portrait width + 5 (TextArea.cpp:296–298)");
+	assert.equal(area.textContainer.frame.x, 9, "portrait width + 5 (TextArea.cpp:304–306)");
 	assert.equal(area.textContainer.frame.w, 71);
 
 	area.setSpeakerPicture(null);

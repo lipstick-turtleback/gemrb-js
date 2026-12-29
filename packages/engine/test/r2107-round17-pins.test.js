@@ -7,9 +7,9 @@
 //   VIRTS17-F1 `Window::SizeChanged` was missing; four `setFrameSize` call sites kept the old
 //              back buffer (Window.cpp:121–124).
 //   R17-TH-03  `GemRB.Roll` re-implemented only the looping arm of `Interface::Roll`
-//              (Interface.cpp:2250–2265).
-//   STORE17-F1 `GameSetPartyGold` was reached as `Game::AddGold` (GUISTORE.py:1084/1131/1822).
-//   STORE17-F9 `GemRB.GetStore` omitted the four service rates (GUIScript.cpp:7170–7173).
+//              (Interface.cpp:2255–2270).
+//   STORE17-F1 `GameSetPartyGold` was reached as `Game::AddGold` (GUISTORE.py:1085/1131/1822).
+//   STORE17-F9 `GemRB.GetStore` omitted the four service rates (GUIScript.cpp:7188–7191).
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -110,7 +110,7 @@ test("VIRTS17-F1: Window#setFrameSize recreates the back buffer, not only setFra
 	video.dispose();
 });
 
-test("R17-TH-03: core->Roll's four arms (Interface.cpp:2250–2265)", () => {
+test("R17-TH-03: core->Roll's four arms (Interface.cpp:2255–2270)", () => {
 	// dice < 1 and size < 1 answer Add untouched (no RNG consumed)
 	assert.equal(roll(0, 6, 3), 3);
 	assert.equal(roll(1, 0, 7), 7);
@@ -123,7 +123,7 @@ test("R17-TH-03: core->Roll's four arms (Interface.cpp:2250–2265)", () => {
 		assert.ok(v >= 5 && v <= 20, `roll(3,6,2) out of range: ${v}`);
 	}
 	// The binding must BE this function, not a second implementation of one arm
-	// (GUIScript.cpp:4572–4577 calls core->Roll; the port had its own loop).
+	// (GUIScript.cpp:4590–4595 calls core->Roll; the port had its own loop).
 	const bindings = readFileSync(
 		new URL("../src/plugins/GUIScript/GUIScript.js", import.meta.url),
 		"utf8",

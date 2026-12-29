@@ -193,12 +193,12 @@ test("rate and INI speed apply encumbrance and preserve the classic enemy exempt
 	let weight = 25;
 	let ini = false;
 	const inventory = new Inventory();
-	inventory.setSlotCount(38 + 1); // ReadInventory's BG2 size (CREImporter.cpp:898)
+	inventory.setSlotCount(38 + 1); // ReadInventory's BG2 size (CREImporter.cpp:902)
 	inventory.getWeight = () => weight;
 	const pc = place(map, pixel(2, 3), 1, {
 		hasFeature: (flag) => flag === GFFlags.RESDATA_INI && ini,
 		inventory,
-		// strmod column 3 = max weight (GetMaxEncumbrance, Actor.cpp:2607)
+		// strmod column 3 = max weight (GetMaxEncumbrance, Actor.cpp:2610)
 		getStrengthBonus: (column) => (column === 3 ? 20 : 0),
 		getAvatarStruct: () => ({ WalkScale: 50, RunScale: 30 }),
 	});

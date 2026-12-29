@@ -6,7 +6,7 @@
 //    formation point is computed from float32 angles, never doubles. The difference only
 //    shows on the sweep path, where the accumulated angle is large enough to move a
 //    truncated coordinate.
-//  - PF-2: Actor::CommandActor's `clearPath` defaults to true (Actor.h:729), so a one-argument
+//  - PF-2: Actor::CommandActor's `clearPath` defaults to true (Actor.h:730), so a one-argument
 //    call stops the walk in progress.
 
 import assert from "node:assert/strict";
@@ -136,7 +136,7 @@ test("PF-3: the formation point uses the float32 angle the oracle stores (GameCo
 	assert.ok(discriminating > 0, "the pinned angles are float32-sensitive");
 });
 
-test("PF-2: commandActor stops the walk when the caller omits clearPath (Actor.h:729, Actor.cpp:3808–3812)", () => {
+test("PF-2: commandActor stops the walk when the caller omits clearPath (Actor.h:730, Actor.cpp:3821–3825)", () => {
 	const walking = () => {
 		const actor = new Actor({});
 		actor.clearActions = () => {

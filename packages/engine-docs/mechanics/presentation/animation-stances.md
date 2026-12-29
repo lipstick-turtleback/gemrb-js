@@ -43,15 +43,15 @@ mirrors all four gates and the armour sound (`core/Scriptable/Movable.js:237–2
 pins each gate, including the 49/50 threshold boundary and the `TWITCH` bypass.
 The view itself no longer picks a stance: the retired host's
 `dead → DIE`, `moving → WALK`, else `READY` rule went with `apps/web/sprites.js`.
-Spawn stance is READY (`Actor.cpp:10713` `SetStance(IE_ANI_READY)`).
+Spawn stance is READY (`Actor.cpp:10787` `SetStance(IE_ANI_READY)`).
 
 ## Once stances
 
 Animations flagged `Animation::Flags::Once` hold their last frame instead of
-looping (`CharAnimations.cpp:1030–1050`): DAMAGE, SLEEP, TWITCH, DIE, PST_START,
+looping (`CharAnimations.cpp:1133–1153`): DAMAGE, SLEEP, TWITCH, DIE, PST_START,
 HEAD_TURN, CONJURE, SHOOT and the four attack stances (ATTACK, ATTACK_JAB,
-ATTACK_SLASH, ATTACK_BACKSLASH) set `Once` at `:1043`; **EMERGE and GET_UP set
-it too, together with `playReversed = true`** (`:1045–1049`) — so a get-up plays
+ATTACK_SLASH, ATTACK_BACKSLASH) set `Once` at `:1146`; **EMERGE and GET_UP set
+it too, together with `playReversed = true`** (`:1148–1152`) — so a get-up plays
 its cycle backwards. WALK / READY / AWAKE / HIDE loop.
 `core/CharAnimations.js` sets `AnimationFlags.Once` on the same stances; the set
 is pinned by `packages/engine/test/charanimations-load.test.js` (which also
@@ -59,10 +59,10 @@ asserts the EMERGE reversal).
 
 ## Idle creatures
 
-`HandleActorStance` (`core/Scriptable/Actor.cpp:8853–8880`) has two rules for the end of an idle movement: from AWAKE to HEAD_TURN once in 25
-times, and from READY to AWAKE when nothing is left to do. Upstream asks it when a movement has ended (`core/Scriptable/Actor.cpp:7948`), but
+`HandleActorStance` (`core/Scriptable/Actor.cpp:8911–8938`) has two rules for the end of an idle movement: from AWAKE to HEAD_TURN once in 25
+times, and from READY to AWAKE when nothing is left to do. Upstream asks it when a movement has ended (`core/Scriptable/Actor.cpp:7988`), but
 AWAKE and READY loop, and a loop has no end (`core/Animation.cpp:116`). So neither rule ever runs: only the party looks around, by
-`IdleActions` (`core/Scriptable/Actor.cpp:3872–3878`), and as every creature begins in READY, monsters and townspeople stand ready to fight, and the party does so for ever
+`IdleActions` (`core/Scriptable/Actor.cpp:3885–3891`), and as every creature begins in READY, monsters and townspeople stand ready to fight, and the party does so for ever
 after its first battle.
 
 Port deviation (rule 25; IDLECYCLE-1): `Animation.looped` notes that a circle is complete, and `Actor.updateActorState` takes it as the end for these two
@@ -74,17 +74,17 @@ movements. READY stays while the party's combat counter runs, ten seconds after 
 
 GemRB does **not** infer any layout. Each actor has an animation _type_ from
 its race row in `avatars.2da` (`CharAnimations::GetAnimType` reads
-`AvatarTable[AvatarsRowNum].AnimationType`, `CharAnimations.cpp:248–252`).
-`GetAnimResRef` switches on it (`CharAnimations.cpp:1248–1366`, the function is
+`AvatarTable[AvatarsRowNum].AnimationType`, `CharAnimations.cpp:260–264`).
+`GetAnimResRef` switches on it (`CharAnimations.cpp:1351–1477`, the function is
 `1244–1367`) and produces a
 `(resRef suffix, cycle)` pair — one law per type: `IE_ANI_ONE_FILE` (1),
 `IE_ANI_FOUR_FILES` (2), `IE_ANI_TWO_FILES` (3), `IE_ANI_CODE_MIRROR` (0),
 `IE_ANI_TWENTYTWO` (6), `IE_ANI_BIRD` (7), `IE_ANI_NINE_FRAMES` (12), …
 (`CharAnimations.h:54–76`), and errors on unknown types
-(`CharAnimations.cpp:1365`). The loaded animation table is always
+(`CharAnimations.cpp:1476`). The loaded animation table is always
 `Anims[stance][16 orientations]`; the type decides which orientation slots get
 filled and whether the south half is mirrored via `ReduceToHalf` +
-`NextOrientation` (`CharAnimations.cpp:1080–1146`).
+`NextOrientation` (`CharAnimations.cpp:1183–1249`).
 
 The demo bundle ships **no avatars.2da**. GemRB's own `unhardcoded/` tables are
 vendored under `packages/engine/src/data/unhardcoded/` (rule 2), and
@@ -94,8 +94,8 @@ The retired host's inference from the BAM cycle count (`bodyLayout`) is gone.
 
 ### ONE_FILE (the law most body files exhibit)
 
-`Cycle = one_file[stance] * 16 + Orient` (`CharAnimations.cpp:1281`) with the
-block table at `CharAnimations.cpp:1242`:
+`Cycle = one_file[stance] * 16 + Orient` (`CharAnimations.cpp:1384`) with the
+block table at `CharAnimations.cpp:1345`:
 
 ```
 static const int one_file[MAX_ANIMS] = { 2, 1, 0, 0, 2, 3, 0, 1, 0, 4, 1, 0, 0, 0, 3, 1, 4, 4, 4 };
@@ -116,8 +116,8 @@ together with the stance ids and the compass law below.
 `one_file` is the only per-stance table that encodes _block numbers_; the other per-stance
 tables (`StancePrefix`, `CyclePrefix`, `CycleOffset`, `:455–458`) only name NINE_FRAMES
 files. Every other animation type computes its cycle inside its own `Add*Suffix`
-(`CharAnimations.cpp:1406–2721`); which TYPE routes to which `Add*Suffix` is the dispatch
-census in [avatar-selection.md](avatar-selection.md#full-dispatch-census--getanimresref-switch-charanimationscpp12481366),
+(`CharAnimations.cpp:1547–2866`); which TYPE routes to which `Add*Suffix` is the dispatch
+census in [avatar-selection.md](avatar-selection.md#full-dispatch-census--getanimresref-switch-charanimationscpp13511477),
 not repeated here. The laws, as the
 oracle writes them — each is pinned by
 [`animation-stances.types.test.js`](../../test/presentation/animation-stances.types.test.js)
@@ -150,14 +150,14 @@ Three consequences worth stating, because each is a place a re-implementation dr
 ### Which orientation slots a type fills
 
 `Anims[stance][orient]` always has 16 slots; the type decides how many are filled
-(`CharAnimations.cpp:1080–1146`): the 16-orientation family (NINE_FRAMES, both
+(`CharAnimations.cpp:1183–1249`): the 16-orientation family (NINE_FRAMES, both
 FOUR_FRAMES, BIRD, CODE_MIRROR/2/3, SIX_FILES, ONE_FILE, TWO_FILES_5, PST_GHOST) writes
 `[Orient]` alone; the paired family (TWO_FILES, TWENTYTWO, TWO_FILES_2/3/3B/3C,
 FOUR_FILES, FOUR_FILES_2, SIX_FILES_2, TWO_PIECE, FRAGMENT, PST_STAND) writes
 `ReduceToHalf(Orient)` and `NextOrientation` of it; FOUR_FILES_3 pairs only WALK;
 TWO_FILES_4 copies one animation into **all 19×16 slots**; and the PST animation types
 pair every stance except WALK, RUN and PST_START. An unknown type errors
-("Unknown animation type", `:1145`).
+("Unknown animation type", `:1248`).
 
 ### Orientation storage families (demo-probed)
 
@@ -198,11 +198,11 @@ Root cause of "creatures use sprites from other banks". In BAM V1 a cycle's
 
 - `BAMImporter::CacheFLT` allocates `max(FirstFrame + FramesCount)` entries
   over all cycles at `FLTOffset` and reads `index_t` entries
-  (`BAMImporter.cpp:233–247`); `index_t = uint16_t` (`Animation.h:23`).
+  (`BAMImporter.cpp:233–250`); `index_t = uint16_t` (`Animation.h:23`).
 - `AnimationFactory::GetCycle`/`GetFrame` resolve `frames[FLTable[i]]`
   (`AnimationFactory.cpp:36` and :54) — the frames array is _permuted_ via the
   table.
-- BAM V2 has no FLT: identity mapping (`BAMImporter.cpp:263–266`).
+- BAM V2 has no FLT: identity mapping (`BAMImporter.cpp:267–270`).
 
 Consequences for parsing: `logicalFrameCount = flt.length` (can exceed
 `frames.length`), and every cycle/frame access must resolve
@@ -211,7 +211,7 @@ logical slots (FLT = 888 B at offset 3040); before the fix, cycle ranges were
 validated against the physical array and pointed into unrelated frames — wrong
 sprites, wrong "banks". `Bam.decodeFrameIndices` resolves the lookup for
 direct frame extraction. The runtime factory decodes each physical frame once
-and stores the FLT alongside those sprites (`BAMImporter.cpp:250–274`).
+and stores the FLT alongside those sprites (`BAMImporter.cpp:253–278`).
 
 BG2:EE's `NBEGHG1E` has ten lookup entries with the value `0xffff`.
 GemRB's `AnimationFactory` directly indexes the physical sprite array
@@ -237,13 +237,13 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `ClampToOrientation(i)` is `i & 15`
 
 - Every facing writer goes through `getOrient(dx, dy)`: the movement law sets
   facing from the old→new displacement of every committed step
-  (`Movable.cpp:540,614`; `Movable.js` keeps upstream's slow turn through
+  (`Movable.cpp:525,599`; `Movable.js` keeps upstream's slow turn through
   `NewOrientation`), script `Attack`/`FaceObject` face the target via
   `actor->SetOrientation(actor->Pos, target->Pos, false)` (`Actions.cpp:1833`), spell facing, ARE spawn placement (ARE /
   CRE / BCS orientation values **pass through raw** — they already store the
   enum).
 - The renderer indexes BAM sector arrays by the enum **directly**
-  (`GetOrientation` → cycle block, `CharAnimations.cpp:1281`); there is no
+  (`GetOrientation` → cycle block, `CharAnimations.cpp:1384`); there is no
   conversion layer anywhere in the port.
 - History (round 77): our pre-fix formula `round(atan2(dx, −dy) / 22.5) % 16`
   equals the correct value `^ 8` — every actor faced **180° opposite** its
@@ -257,8 +257,8 @@ NNE 9, NE 10, ENE 11, ESE 13, SE 14, SSE 15. `ClampToOrientation(i)` is `i & 15`
 
 `apps/game/harness/sprites.html?game=/game` loads any BAM, shows its cycles and
 frames and animates a selected cycle (type a resref such as `MIMPG1`).
-`Actor::GetNextAnimation`/`GetPrevAnimation`/`GetNextStance` (`Actor.cpp:6343–6361`,
-`:6396–6403`) are the developer cycling keys (`GameControl.cpp:926,1049,1109`: keys `a`, `s`, `z`): the first two walk the
+`Actor::GetNextAnimation`/`GetPrevAnimation`/`GetNextStance` (`Actor.cpp:6383–6401`,
+`:6436–6443`) are the developer cycling keys (`GameControl.cpp:933,1056,1116`: keys `a`, `s`, `z`): the first two walk the
 avatars.2da rows and `GetNextStance` cycles a static stance counter; none of them selects a cycle
 for the renderer. The
 retired `apps/web/anim-harness.html` and its e2e suite, which swept whole

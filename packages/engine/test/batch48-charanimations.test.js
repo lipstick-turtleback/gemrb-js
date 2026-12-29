@@ -52,7 +52,7 @@ test("PST codes + armor/weapon/ranged types (CharAnimations.h:77–95)", () => {
 	assert.equal(AV_BUFFET_IMMUNITY, 0x1000);
 });
 
-test("PaletteType enum (CharAnimations.h:100–111)", () => {
+test("PaletteType enum (CharAnimations.h:100–113)", () => {
 	assert.equal(PaletteType.MAIN, 0);
 	assert.equal(PaletteType.WEAPON, 5);
 	assert.equal(PaletteType.HELMET, 7);
@@ -60,7 +60,7 @@ test("PaletteType enum (CharAnimations.h:100–111)", () => {
 	assert.equal(PaletteType.count, 8);
 });
 
-test("AvatarStruct defaults (CharAnimations.h:113–143)", () => {
+test("AvatarStruct defaults (CharAnimations.h:115–145)", () => {
 	const a = new AvatarStruct();
 	assert.equal(a.AnimID, 0);
 	assert.equal(a.Prefixes.length, 4);
@@ -68,7 +68,7 @@ test("AvatarStruct defaults (CharAnimations.h:113–143)", () => {
 	assert.equal(a.StanceOverride.length, MAX_ANIMS);
 	assert.ok(
 		a.StanceOverride.every((v, i) => v === i),
-		"identity override (CharAnimations.cpp:81)",
+		"identity override (CharAnimations.cpp:93)",
 	);
 	assert.equal(a.ShadowAnimation, "");
 });
@@ -94,7 +94,7 @@ const mkCA = () => {
 };
 const IE_ANI_WALK = 10;
 
-test("CharAnimations accessors read the avatar row (CharAnimations.cpp:229–305)", () => {
+test("CharAnimations accessors read the avatar row (CharAnimations.cpp:241–331)", () => {
 	const ca = mkCA();
 	assert.equal(ca.getAnimationID(), 0x1234);
 	assert.equal(ca.getCircleSize(), 3);
@@ -107,7 +107,7 @@ test("CharAnimations accessors read the avatar row (CharAnimations.cpp:229–305
 	assert.equal(ca.maybeOverrideStance(IE_ANI_WALK), 9);
 });
 
-test("CharAnimations no-row sentinel defaults (CharAnimations.cpp:229–305)", () => {
+test("CharAnimations no-row sentinel defaults (CharAnimations.cpp:241–331)", () => {
 	const ca = new CharAnimations();
 	assert.equal(ca.getAnimationID(), 0);
 	assert.equal(ca.getCircleSize(), -1);
@@ -116,7 +116,7 @@ test("CharAnimations no-row sentinel defaults (CharAnimations.cpp:229–305)", (
 	assert.equal(ca.maybeOverrideStance(5), 5);
 });
 
-test("SetArmourLevel / SetRangedType / SetWeaponType (CharAnimations.cpp:359–405)", () => {
+test("SetArmourLevel / SetRangedType / SetWeaponType (CharAnimations.cpp:389–435)", () => {
 	const ca = mkCA();
 	ca.setArmourLevel(1);
 	assert.equal(ca.ResRefBase, "p1");
@@ -128,7 +128,7 @@ test("SetArmourLevel / SetRangedType / SetWeaponType (CharAnimations.cpp:359–4
 	assert.equal(ca.WeaponType, 1, "invalid ignored");
 });
 
-test("SetArmourLevel PST ghost forces level 0 (CharAnimations.cpp:350–369)", () => {
+test("SetArmourLevel PST ghost forces level 0 (CharAnimations.cpp:380–399)", () => {
 	const ca = mkCA();
 	ca.AvatarTable[0].AnimationType = PSTCode.GHOST;
 	ca.setArmourLevel(2);
@@ -137,7 +137,7 @@ test("SetArmourLevel PST ghost forces level 0 (CharAnimations.cpp:350–369)", (
 
 // ── part counts + colors ────────────────────────────────────────────────────
 
-test("GetActorPartCount by animation type (CharAnimations.cpp:307–332)", () => {
+test("GetActorPartCount by animation type (CharAnimations.cpp:333–358)", () => {
 	const ca = mkCA();
 	ca.AvatarTable[0].AnimationType = AnimCode.NINE_FRAMES;
 	assert.equal(ca.getActorPartCount(), 9);
@@ -150,7 +150,7 @@ test("GetActorPartCount by animation type (CharAnimations.cpp:307–332)", () =>
 	assert.equal(new CharAnimations().getActorPartCount(), -1, "no row");
 });
 
-test("GetActorPartCount PST ghost star prefixes (CharAnimations.cpp:318–327)", () => {
+test("GetActorPartCount PST ghost star prefixes (CharAnimations.cpp:344–353)", () => {
 	const ca = mkCA();
 	ca.AvatarTable[0].AnimationType = PSTCode.GHOST;
 	ca.AvatarTable[0].Prefixes = ["p0", "*", "p2", "p3"];
@@ -161,7 +161,7 @@ test("GetActorPartCount PST ghost star prefixes (CharAnimations.cpp:318–327)",
 	assert.equal(ca.getActorPartCount(), 4);
 });
 
-test("GetTotalPartCount equipment offsets (CharAnimations.cpp:334–348)", () => {
+test("GetTotalPartCount equipment offsets (CharAnimations.cpp:360–378)", () => {
 	const ca = mkCA();
 	ca.AvatarTable[0].AnimationType = AnimCode.FOUR_FILES;
 	assert.equal(ca.getTotalPartCount(), 2, "1 + weapon");
@@ -171,7 +171,7 @@ test("GetTotalPartCount equipment offsets (CharAnimations.cpp:334–348)", () =>
 	assert.equal(ca.getTotalPartCount(), 9, "default = actor parts");
 });
 
-test("SetColors stores + sets up all palette types (CharAnimations.cpp:462–473)", () => {
+test("SetColors stores + sets up all palette types (CharAnimations.cpp:502–513)", () => {
 	const ca = mkCA();
 	const setup = [];
 	ca.setupColors = (t) => setup.push(t);
@@ -183,7 +183,7 @@ test("SetColors stores + sets up all palette types (CharAnimations.cpp:462–473
 
 // ── color mods + prefix tables ──────────────────────────────────────────────
 
-test("CheckColorMod expires finished mods (CharAnimations.cpp:475–495)", () => {
+test("CheckColorMod expires finished mods (CharAnimations.cpp:534–581)", () => {
 	const ca = new CharAnimations();
 	ca.GlobalColorMod = { locked: false, type: RGBModifier.TINT, speed: 5 };
 	ca.ColorMods[0] = { phase: 0, type: RGBModifier.TINT, speed: 3 };
@@ -197,14 +197,14 @@ test("CheckColorMod expires finished mods (CharAnimations.cpp:475–495)", () =>
 	assert.equal(ca.paletteLocked, false);
 });
 
-test("CheckColorMod locked global mod untouched (CharAnimations.cpp:476)", () => {
+test("CheckColorMod locked global mod untouched (CharAnimations.cpp:535)", () => {
 	const ca = new CharAnimations();
 	ca.GlobalColorMod = { locked: true, type: RGBModifier.TINT, speed: 5 };
 	ca.checkColorMod();
 	assert.equal(ca.GlobalColorMod.type, RGBModifier.TINT, "locked preserved");
 });
 
-test("Stance/Cycle prefix tables (CharAnimations.cpp:455–457)", () => {
+test("Stance/Cycle prefix tables (CharAnimations.cpp:495–497)", () => {
 	assert.equal(StancePrefix.length, MAX_ANIMS);
 	assert.equal(CyclePrefix.length, MAX_ANIMS);
 	assert.equal(CycleOffset.length, MAX_ANIMS);
@@ -215,7 +215,7 @@ test("Stance/Cycle prefix tables (CharAnimations.cpp:455–457)", () => {
 
 // ── GetAnimation stance substitution + sequencing ───────────────────────────
 
-test("GetAnimation PST stance substitution (CharAnimations.cpp:822–843)", () => {
+test("GetAnimation PST stance substitution (CharAnimations.cpp:920–941)", () => {
 	const ca = mkCA();
 	ca.AvatarTable[0].AnimationType = PSTCode.STAND;
 	ca.getAnimation(Stance.READY, 0);
@@ -226,7 +226,7 @@ test("GetAnimation PST stance substitution (CharAnimations.cpp:822–843)", () =
 	assert.equal(ca2.stanceID, Stance.READY);
 });
 
-test("GetAnimation cycle sequencing autoSwitch (CharAnimations.cpp:846–884)", () => {
+test("GetAnimation cycle sequencing autoSwitch (CharAnimations.cpp:944–982)", () => {
 	const ca = mkCA();
 	ca.getAnimation(Stance.SLEEP, 0);
 	assert.equal(ca.nextStanceID, Stance.TWITCH);
@@ -240,7 +240,7 @@ test("GetAnimation cycle sequencing autoSwitch (CharAnimations.cpp:846–884)", 
 	assert.equal(ca3.autoSwitchOnEnd, false, "looping stance");
 });
 
-test("GetAnimation invalid stance is fatal, invalid anim type returns null (CharAnimations.cpp:815–824)", () => {
+test("GetAnimation invalid stance is fatal, invalid anim type returns null (CharAnimations.cpp:913–922)", () => {
 	const ca = mkCA();
 	// :815–817 — upstream error("CharAnimation", "Illegal stance ID") is FATAL+abort;
 	// the JS port's error() logs FATAL and throws (r1455 pinned the upstream law; the

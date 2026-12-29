@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Actor.js's rule-1 cites must point at the `Actor.cpp` limb they name (wave-13 S3-03: 27 of
-// them pointed at neighbouring functions, e.g. `GetHighestLevel (Actor.cpp:10803)` landed
+// them pointed at neighbouring functions, e.g. `GetHighestLevel (Actor.cpp:10877)` landed
 // inside PlayDamageAnimation). The oracle checkout is local-only; the test skips without it.
 
 import assert from "node:assert/strict";
@@ -15,32 +15,32 @@ const PORT = new URL("../src/core/Scriptable/Actor.js", import.meta.url);
 
 /** The cites repaired in r1719: [name, start, end]. */
 const REPAIRED = [
-	["ForceScriptCheck", 8390, 8400],
-	["UpdatePosCounter", 11844, 11851],
-	["GetHighestLevel", 10803, 10813],
-	["GetSubRace", 11306, 11316],
-	["GetCGGender", 2625, 2636],
-	["GetSkillStat", 10391, 10395],
-	["GetBaseCasterLevel", 5218, 5247],
-	["CastingLevelBonus", 5276, 5294],
-	["GetCasterLevel", 5296, 5300],
-	["GetStars", 6852, 6857],
-	["GetArmorWeightClass", 11435, 11450],
-	["GetSpellFailure", 2339, 2362],
-	["GetElevation", 8563, 8566],
-	["GetScript", 6529, 6540],
-	["MeleePenalty", 7062, 7067],
-	["GetRacialEnemyBonus", 10984, 11007],
-	["GetMaxEncumbrance", 10368, 10379],
-	["GetEncumbranceFactor", 5313, 5331],
-	["GetArmorFailure", 11459, 11475],
-	["GetTotalArmorFailure", 11452, 11457],
-	["GetKitName", 11722, 11734],
-	["GetClassName", 11716, 11719],
-	["GetRaceName", 11835, 11842],
-	["GetVerbalConstant", 3553, 3560],
-	["GetSoundFolder", 9217, 9239],
-	["GetAnims", 435, 438],
+	["ForceScriptCheck", 8430, 8440],
+	["GetBlurStep", 8704, 8725], // UpdatePosCounter was removed upstream.
+	["GetHighestLevel", 10877, 10887],
+	["GetSubRace", 11380, 11390],
+	["GetCGGender", 2628, 2639],
+	["GetSkillStat", 10465, 10469],
+	["GetBaseCasterLevel", 5256, 5285],
+	["CastingLevelBonus", 5314, 5332],
+	["GetCasterLevel", 5334, 5338],
+	["GetStars", 6892, 6897],
+	["GetArmorWeightClass", 11509, 11524],
+	["GetSpellFailure", 2342, 2365],
+	["GetElevation", 8603, 8606],
+	["GetScript", 6569, 6580],
+	["MeleePenalty", 7102, 7107],
+	["GetRacialEnemyBonus", 11058, 11081],
+	["GetMaxEncumbrance", 10442, 10453],
+	["GetEncumbranceFactor", 5351, 5369],
+	["GetArmorFailure", 11533, 11549],
+	["GetTotalArmorFailure", 11526, 11531],
+	["GetKitName", 11796, 11808],
+	["GetClassName", 11790, 11793],
+	["GetRaceName", 11909, 11916],
+	["GetVerbalConstant", 3563, 3570],
+	["GetSoundFolder", 9291, 9313],
+	["GetAnims", 437, 440],
 ];
 
 test("every repaired Actor cite points at the definition it names", {

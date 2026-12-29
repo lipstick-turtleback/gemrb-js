@@ -19,39 +19,39 @@ so it updates fog of war" (`GUI/GameControl.cpp:591–592`). Selection rects,
 tracking arrows, the hover marker and the on-screen display text come after
 (`GUI/GameControl.cpp:581–620`), and in GemRB.js they are the engine's too:
 `GameControl.drawSelf` issues them through the video seam
-(`core/GUI/GameControl.js:1047–1097`) — the host receives them, it does not draw
+(`core/GUI/GameControl.js:1049–1099`) — the host receives them, it does not draw
 them. Pinned by
 [the engine-seam test](../../test/presentation/draw-order.engine-seam.test.js).
 
 ## Map::DrawMap — the authoritative layer stack
 
-`Map::DrawMap` (`core/Map.cpp:920`) carries a verbatim strategy comment at
-`core/Map.cpp:939–948` ("1. Draw background … 9. draw text"); the code
+`Map::DrawMap` (`core/Map.cpp:902`) carries a verbatim strategy comment at
+`core/Map.cpp:921–930` ("1. Draw background … 9. draw text"); the code
 matches it. Bottom → top:
 
 1. **Fullscreen background override** when an area video background is active
-   (`Map.cpp:953–958`) — replaces all terrain art.
+   (`Map.cpp:935–940`) — replaces all terrain art.
 2. **Terrain + wall/roof overlays**: `TMap->DrawOverlays(viewport, rain, flags)`
-   (`Map.cpp:977`); timestop tints everything GREY, dream areas SEPIA
-   (`Map.cpp:966–970`); weather phase is passed in so overlays can pick
+   (`Map.cpp:959`); timestop tints everything GREY, dream areas SEPIA
+   (`Map.cpp:948–952`); weather phase is passed in so overlays can pick
    rain/snow sheets.
-3. **Target reticles** — "draw reticles before actors" (`Map.cpp:981`):
+3. **Target reticles** — "draw reticles before actors" (`Map.cpp:963`):
    waypoint/destination markers of the selected party go _under_ the sprite
    stack.
-4. **Wall stencils** are rebuilt (`Map.cpp:983–985`), then **background area
+4. **Wall stencils** are rebuilt (`Map.cpp:965–967`), then **background area
    animations** — every `AreaAnimation` whose `GetHeight() ==
 ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
    Background flag `AreaAnimation.cpp:126`) — are drawn before anything
-   else (`Map.cpp:987`, `1014–1017`). Other area animations do _not_ get a
+   else (`Map.cpp:969`, `1014–1017`). Other area animations do _not_ get a
    pass here; they join the depth sort below. Both passes walk the map's one
    animation list in list order, and that list is `Map::AddAnimation`'s
-   insertion order (`Map.cpp:1588–1598`): equal heights are drawn in the
+   insertion order (`Map.cpp:1570–1580`): equal heights are drawn in the
    reverse of the ARE's file order, and every load reverses them again — the
    oracle's tie-break, so nothing to match or fix
-   ([ARE entities](../resources/are-entities.md#37-area-animation-areimportercpp1184-76-b)).
-5. **Info-point / container / door / trap outlines** (`Map.cpp:1021`,
+   ([ARE entities](../resources/are-entities.md#37-area-animation-areimportercpp1175-76-b)).
+5. **Info-point / container / door / trap outlines** (`Map.cpp:1003`,
    colors + "traps always take precedence" `GUI/GameControl.cpp:540–555`).
-6. **The interleaved entity loop** (`Map.cpp:1024–1148`): actors, ground
+6. **The interleaved entity loop** (`Map.cpp:1006–1130`): actors, ground
    piles, area animations, scripted animations (spell VVC cells), projectiles
    and particles are merged **by height into a single painter pass** by
    `SelectObject` (`Map.cpp:87–142`):
@@ -62,14 +62,14 @@ ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
    - Scripted (spell) animation key = `Pos.y` (`Map.cpp:104–108`); its
      `XOffset/YOffset/ZOffset` are orientation/height-relative
      (`ScriptedAnimation.h:110`) — e.g. `ZOffset = -1` puts an effect under
-     an actor, `ZOffset = height` over it (`Scriptable/Actor.cpp:1347`,
+     an actor, `ZOffset = height` over it (`Scriptable/Actor.cpp:1349`,
      `2325`), `circleSize*20` for ground-sized glows
-     (`core/GameScript/Actions.cpp:7378`), the PST `±9999` twins force a strict
+     (`core/GameScript/Actions.cpp:7406`), the PST `±9999` twins force a strict
      under/over pair (`plugins/PSTOpcodes/PSTOpcodes.cpp:267–279`).
    - Projectile / particle key = `GetHeight()` (`Map.cpp:111–123`);
      projectiles are inserted into the list already sorted by height
-     (`Map.cpp:2474–2482`). Port deviation (rule 25; PIECEORDER-1): upstream draws an explosion as one
-     thing at its center (`Projectile.cpp:1455–1461`), so flames and clouds far behind a creature
+     (`Map.cpp:2467–2475`). Port deviation (rule 25; PIECEORDER-1): upstream draws an explosion as one
+     thing at its center (`Projectile.cpp:1458–1464`), so flames and clouds far behind a creature
      covered it. In the port each piece takes the place of its own `Pos.y` in the merge
      (`projectileLayers`, `Map.js`), and all projectiles are put in order again for each picture, because they
      move. Each piece asks for the walls in front of its own place (PIECEWALL-1, [walls](map-rendering.md));
@@ -81,7 +81,7 @@ ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
      everything alive. (The in-code comment "piles should always be drawn last" refers to being picked
      _last_ by the selector, which makes them paint at the bottom of the live stack — not on top.)
      The two limbs are `Map.cpp:126–128` (dead actor) and `:129–131` (any pile).
-   - **Which actors paint at all** (`SetPriority`, `Map.cpp:2402–2431`; `GenerateQueues` `:2437–2463`):
+   - **Which actors paint at all** (`SetPriority`, `Map.cpp:2395–2424`; `GenerateQueues` `:2430–2456`):
      `Display` = active-and-twitching-idle actors, or inactive actors in `TWITCH`/`DIE` stance (draw only);
      `RunScripts` = scheduled actors (active, or activated now because visible / `ForceScriptCheck`);
      `Ignore` = everything else (**out of schedule, or dormant and unseen ⇒ not drawn**). Display-queue
@@ -89,22 +89,22 @@ ANI_PRI_BACKGROUND` (`-9999`, `AreaAnimation.h:18`, set by the
      object kinds resolve in the order projectile → spark → area anim → scripted anim → actor (`:136–141`).
    - Actor iteration: two priority queues — `Priority::RunScripts` (active)
      and `Priority::Display` (dead/idle, draw-only) (`Map.h:220–226`,
-     `Map.cpp:2438–2463`). Each queue is sorted by `Pos.y` descending
-     (`SortQueues` `Map.cpp:2465–2471`) and walked from its tail — i.e.
+     `Map.cpp:2431–2456`). Each queue is sorted by `Pos.y` descending
+     (`SortQueues` `Map.cpp:2458–2464`) and walked from its tail — i.e.
      **ascending y, top of screen first** — Display queue exhausted before
-     active actors (`GetNextActor` `Map.cpp:790–809`; loop setup
-     `Map.cpp:1027–1029`), display-only actors counting as key 0 while their
+     active actors (`GetNextActor` `Map.cpp:772–791`; loop setup
+     `Map.cpp:1009–1011`), display-only actors counting as key 0 while their
      queue runs. Net effect: dead/inert actors are the entity floor, active
      ones interleave by feet-row with effects and animations.
-7. **Weather particles** after all entities (`Map.cpp:1152–1153`).
-8. **Debug overlays** (searchmap, lightmap, …) (`Map.cpp:1155–1157`) — this
+7. **Weather particles** after all entities (`Map.cpp:1134–1135`).
+8. **Debug overlays** (searchmap, lightmap, …) (`Map.cpp:1137–1139`) — this
    is the debug class our HUD dots/markers belong to.
-9. **Fog of war** (`Map.cpp:1159–1170`).
-10. **Overhead text — "This must go AFTER the fog!"** (`Map.cpp:1172–1173`),
+9. **Fog of war** (`Map.cpp:1141–1152`).
+10. **Overhead text — "This must go AFTER the fog!"** (`Map.cpp:1154–1155`),
     so speech/HP floats are never buried by fog or sprites; iteration order
     info points → containers → doors → actors (`DrawOverheadText`
-    `Map.cpp:1183–1201`).
-11. Debug wall polygons, last of all (`Map.cpp:1177–1180`).
+    `Map.cpp:1165–1183`).
+11. Debug wall polygons, last of all (`Map.cpp:1159–1162`).
 
 The direct `GemPolygon` port sorts scanline intersections at the bottom
 of each trapezoid, including vertex and self-intersection Y levels. It
@@ -114,35 +114,41 @@ X. That final rule can reject points in a later span of a concave polygon.
 `WallPolygon` orders baseline endpoints by X then Y and suppresses
 occlusion when disabled (`Polygon.cpp:33–171,178–367`).
 
-## What one actor draw contains (`Actor::Draw`, `Scriptable/Actor.cpp:8670–8848`)
+## What one actor draw contains (`Actor::Draw`, `Scriptable/Actor.cpp:8732–8906`)
 
 Inside its depth slot, bottom → top:
 
 1. Attached VVC effects with `YOffset < 0` (under the actor — shadows,
-   ground glows) (`Actor.cpp:8717–8724`); world-space VVCs don't live here,
+   ground glows) (`Actor.cpp:8785–8792`); world-space VVCs don't live here,
    they sort in the map loop above.
-2. Selection ground circle / reticle (`Actor.cpp:8726–8735`).
-3. Mirror-image copies behind + motion-blur copies behind
-   (`Actor.cpp:8762–8795`).
-4. **Shadow animation parts** (`Actor.cpp:8797–8799`).
+2. Selection ground circle / reticle (`Actor.cpp:8794–8803`).
+3. Mirror-image copies behind the actor
+   (`Actor.cpp:8829–8851`).
+4. **Shadow animation parts** (`Actor.cpp:8853–8855`).
 5. **The actor itself**: `currentStance.anim` parts (body + per-equipment
    parts such as weapon/shield) drawn in the part z-order for the current
-   orientation (`GetZOrder` `CharAnimations.cpp:1389`, applied
-   `Actor.cpp:8423–8431`) so a weapon flips between behind/in-front of the
+   orientation (`GetZOrder` `CharAnimations.cpp:1512`, applied
+   `Actor.cpp:8463–8471`) so a weapon flips between behind/in-front of the
    torso as the actor turns. Draw position is `Pos - viewport.origin`, then
-   `y -= GetElevation()` for flying/offset actors (`Actor.cpp:8761–8762`).
+   `y -= GetElevation()` for flying/offset actors (`Actor.cpp:8828–8829`).
 6. Blur/mirror copies in front, then attached VVC effects with
-   `YOffset ≥ 0` (over the actor) (`Actor.cpp:8818–8850`).
+   `YOffset ≥ 0` (over the actor) (`Actor.cpp:8874–8908`).
 
-Tints (`Actor.cpp:8687–8702`): translucency, invisibility, blur, per-position
+Tints (`Actor.cpp:8749–8770`): translucency, invisibility, blur, per-position
 lighting, global tint — the light model behind the last two is
 [lighting.md](lighting.md), the fold is §Global tint application below.
 
+The three blur copies are drawn over the body, nearest first, with their shadows.
+Drawing and bounds share `GetBlurStep` (`Actor.cpp:8704–8725,8873–8883`).
+Movement uses all 16 directions. Stationary sprites use eight. Vertical spacing
+is three quarters of horizontal spacing. Haste and slow affect the spacing only
+under third-edition rules.
+
 Port deviation (rule 25; BLURTRAIL-1): upstream draws a blurred creature and its three copies equally faint
-(`trans = 160`, `Actor.cpp:8696–8700`). Here the figure is drawn at `trans = 80`, so one sees who it is, and each copy
+(`trans = 160`, `Actor.cpp:8758–8768`). Here the figure is drawn at `trans = 80`, so one sees who it is, and each copy
 is fainter than the one before. Test: `r1576-actor-drawingregion.test.js`.
 
-Port deviation (rule 25; INVISPULSE-1): an invisible creature fades between `IE_TRANSLUCENT` 160 and 240 (`FXOpcodes.cpp:1782–1797`), and
+Port deviation (rule 25; INVISPULSE-1): an invisible creature fades between `IE_TRANSLUCENT` 160 and 240 (`FXOpcodes.cpp:1794–1809`), and
 at 240 nothing of it is left on the screen. Upstream draws the player's own side with these numbers, so a mage with the Staff of the
 Magi was gone for half of the time, and for good when the game was paused then. The port draws them at five eighths, 100 to 150, which is
 41 to 61 % of the figure. The stat stays as it is. Enemies are not seen at all until they show themselves, and then pulse the same. How strongly the original fades is not known. Test:
@@ -151,27 +157,27 @@ Magi was gone for half of the time, and for good when the game was paused then. 
 ## How the frame for an actor is picked and ticked
 
 `Map::DrawMap` calls `actor->UpdateDrawingState()` before every draw
-(`Map.cpp:1050`; `Actor.cpp:8568–8602`), which runs `Actor::AdvanceAnimations`
-(`Actor.cpp:8402–8470`) once per displayed frame:
+(`Map.cpp:1032`; `Actor.cpp:8608–8642`), which runs `Actor::AdvanceAnimations`
+(`Actor.cpp:8442–8510`) once per displayed frame:
 
 - **Stance** (`GetStance()`, `IE_ANI_*` 0–17, `CharAnimations.h:31–50`) is
-  set by actions: `IE_ANI_WALK` on move (`Scriptable/Movable.cpp:529`), attack
-  slash/backslash/jab per weapon prof (`Actor.cpp:7479`), `IE_ANI_CAST`,
+  set by actions: `IE_ANI_WALK` on move (`Scriptable/Movable.cpp:514`), attack
+  slash/backslash/jab per weapon prof (`Actor.cpp:7519`), `IE_ANI_CAST`,
   `IE_ANI_DAMAGE` (`4119`), `IE_ANI_DIE` (`5667–5668`); idle creatures sit
   in `IE_ANI_AWAKE` with a random 1-in-25 `IE_ANI_HEAD_TURN` per tick
-  (`HandleActorStance` `Actor.cpp:8852–8881`); `autoSwitchOnEnd` snaps back
-  to `nextStanceID` after one-shot stances (`Actor.cpp:8856–8859`).
+  (`HandleActorStance` `Actor.cpp:8910–8939`); `autoSwitchOnEnd` snaps back
+  to `nextStanceID` after one-shot stances (`Actor.cpp:8914–8917`).
 - **ResRef + cycle per (stance, orientation)** via
-  `CharAnimations::GetAnimation` (`CharAnimations.cpp:813`): avatars.2da
+  `CharAnimations::GetAnimation` (`CharAnimations.cpp:911`): avatars.2da
   gives the animation mode for `IE_ANIMATION_ID`; mode-specific suffix code
-  builds the BAM name (`GetAnimResRef` `CharAnimations.cpp:1244–1367`) — in
+  builds the BAM name (`GetAnimResRef` `CharAnimations.cpp:1347–1478`) — in
   `IE_ANI_ONE_FILE` mode the cycle index is literally
-  `Cycle = one_file[stance] * 16 + Orient` (`CharAnimations.cpp:1281`).
+  `Cycle = one_file[stance] * 16 + Orient` (`CharAnimations.cpp:1384`).
 - **Frame clock**: the first (body) part calls `Animation::NextFrame()`
   (`Animation.cpp:71–121` — 15 fps default `ANI_DEFAULT_FRAMERATE 15.0f`,
   `Animation.h:19`; ported in `core/Animation.js`), every other
   part follows with `GetSyncedNextFrame(*first)` (`Animation.cpp:126`);
-  immobile actors hold the last frame (`Actor.cpp:8445–8451`). Clocks are
+  immobile actors hold the last frame (`Actor.cpp:8485–8491`). Clocks are
   wall-time (`GetMilliseconds`) — animation advances even while scripts are
   frozen, which is why the port reads the same wall clock through the
   `getMilliseconds` time seam (`core/Animation.js:48–84`), not sim ticks.
@@ -186,7 +192,7 @@ control layer: the three outline passes, `map.drawMap(viewport, fogRenderer, deb
 the tracking arrows, the hover marker, the selection rect and the display-text countdown —
 into a driver buffer the size of the visible world rect, then scales that buffer onto the
 canvas. Zoom is the engine's `GameControl` scale (`getScalePercent`/`setScalePercent`,
-`GameControl.cpp:2902–2914`); the host's picker only sets it (`apps/game/chrome/zoom.js`),
+`GameControl.cpp:2935–2947`); the host's picker only sets it (`apps/game/chrome/zoom.js`),
 it never transforms the world itself. The "Highlight objects" checkbox is
 GemRB's Alt key (`DEBUG_SHOW_CONTAINERS | DEBUG_SHOW_DOORS`, GameControl.cpp:587–592).
 
@@ -225,10 +231,10 @@ which is the mutant that turns it red. A Display-queue actor on the same spot so
 key 0 and disappears under the key-20 animation (`Map.cpp:91–92`). The second case drives
 the real `FogRenderer` over unexplored ground: the fog's opaque fills cover the terrain,
 and the overhead string is still white pixels because `DrawOverheadText` runs after the
-fog (`Map.cpp:1172–1173`) — move the call above the fog and the string goes black.
+fog (`Map.cpp:1154–1155`) — move the call above the fog and the string goes black.
 
 What stays **unpinned**: `Actor::Draw`'s own part order (under-VVCs, circle, mirror/blur
-copies, shadow, body, over-VVCs, `Actor.cpp:8717–8850`). The port draws it, but observing
+copies, shadow, body, over-VVCs, `Actor.cpp:8785–8908`). The port draws it, but observing
 the order needs avatar/BAM art plus a `CharAnimations` avatar row — and no headless test
 calls it today (grep `Actor.prototype.draw` under `packages/engine/test` finds only
 `drawActorSprite`), which leaves `DrawActorSprite`'s tint and blit
@@ -249,7 +255,7 @@ Known deviations:
 
 ### Ground circles
 
-`Actor::Draw` draws its circle before its sprite (`Actor.cpp:8726–8735`).
+`Actor::Draw` draws its circle before its sprite (`Actor.cpp:8794–8803`).
 `Selectable::DrawCircle` falls back to an ellipse with world-space radii
 of 12 × 9 at size 1 and 16 × 12 per step above size 1
 (`Selectable.cpp:18–25, 32–60`, i.e. `CircleSize2Radius` = `(size−1)·4` clamped
@@ -257,7 +263,7 @@ up to 3, then a `baseSize·8 × baseSize·6` box centred on the actor). Size zer
 suppresses the circle. Both the radii and the suppressed case are pinned by the
 executable tests, as is the blit path a supplied circle bitmap takes.
 The size comes from the avatar row through `Actor.setCircleSize`
-(`Scriptable/Actor.js:9955–10050`, `Actor.cpp:475–528`), and the engine's
+(`Scriptable/Actor.js:9964–10036`, `Actor.cpp:477–530`), and the engine's
 `Selectable.drawCircle` (`Scriptable/Selectable.js:109`) blits or strokes it at
 `Pos − viewport.origin` — the host takes no part.
 
@@ -265,15 +271,15 @@ The palette is GemRB's, not a viewer's: `Actor.setCircleSize` switches on the
 live EA and state — green for party/ally/charmed, red for enemy/`GOODBUTRED`,
 yellow for `EVILCUTOFF`/panic, magenta while unselectable, white for the dialog
 target or a talking actor, and **cyan** for the default case
-(`Actor.js:9955–10050` ≡ `Actor.cpp:475–528`). The gate is `shouldDrawCircle`
-(`Actor.js:10441–10495` ≡ `Actor.cpp:8481–8544`): `IE_NOCIRCLE`, dead actors,
+(`Actor.js:9964–10036` ≡ `Actor.cpp:477–530`). The gate is `shouldDrawCircle`
+(`Actor.js:10434–10481` ≡ `Actor.cpp:8521–8584`): `IE_NOCIRCLE`, dead actors,
 invisible enemies, cutscenes (except the speaker) and the ankheg/underground
 case all suppress it.
 
 ### Overhead speech
 
 GemRB draws actor speech after the world, one pass over actors
-(`Map.cpp:1183–1200`, reverse actor order). Each message gets a 200 × 400 text
+(`Map.cpp:1165–1182`, reverse actor order). Each message gets a 200 × 400 text
 box whose top edge sits `heightOffset` above the anchor point:
 `rgn = (p − Point(100, heightOffset) − viewport.origin, Size(200, 400))`, with
 `heightOffset = circleSize × 50` for an actor and a flat 100 for every other
@@ -282,10 +288,10 @@ The port draws the same pass in the engine: `Map.drawOverheadText`
 (`core/Map.js:2822`) walks info points, containers, doors and actors and calls
 `OverHeadText.draw` — the DOM label stack the browser host used to keep is
 retired. Tab's HP-ratio/name fill is
-`GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:789–803`, pinned by
+`GameControl.displayHeadHPNames` (`core/GUI/GameControl.js:791–805`, pinned by
 `packages/engine/test/actor-hphead.test.js` against `Actor.displayHeadHPRatio`,
-`Actor.js:6512`), and releasing Tab clears it (`GameControl.cpp:1153–1163`,
-`GameControl.js:2048–2051`).
+`Actor.js:6512`), and releasing Tab clears it (`GameControl.cpp:1160–1170`,
+`GameControl.js:2050–2053`).
 
 Authored speech uses the `DS_HEAD` flag or a dialog speaker event
 (`Actions.cpp:1656–1671,1767–1786`). It wraps in a single contrast panel and
@@ -298,11 +304,11 @@ On the web host the letters are those of the dialog window, by the owner's choic
 There is no damage floater: upstream has no such mechanism (the `FLOAT_TXT_*`
 colours only classify overhead text, `DisplayMessage.h:47`) and the port draws
 none. Attack results and roll math remain in the game log
-(`Actor.cpp:7548–7666`).
+(`Actor.cpp:7588–7706`).
 
 ## Player body
 
-`Actor::Draw` (`Actor.cpp:8670–8848`) supplies the same body draw path for
+`Actor::Draw` (`Actor.cpp:8732–8906`) supplies the same body draw path for
 party and NPC actors, and both reach it through `Map.drawMap`'s one feet-Y
 sorted painter pass (`Map.js:2441–2539`). Facing, READY/WALK stance selection
 and the BAM hotspot come from `Actor.draw`'s own frame choice; the port has no
@@ -322,7 +328,7 @@ The data side of layer 2 (`TMap->DrawOverlays`), pinned by
 
 Finished round 665 (Batch 288, `batch288-tilemap-finish.test.js`): `AddTile`
 (`TileMap.cpp:32–43`, builds a `TileObject` with open/closed tile indices),
-`AdjustNearestTravel` (`TileMap.cpp:337–355`, nearest `ST_TRAVEL` info point by
+`AdjustNearestTravel` (`TileMap.cpp:341–359`, nearest `ST_TRAVEL` info point by
 squared distance, snaps the out-param point) and `UpdateDoors`
 (`TileMap.cpp:105–110`, points every door at `overlays[0]` via
 `Door.SetNewOverlay`, `Door.cpp:304–308`). `DrawOverlays` is the engine's too:
@@ -346,12 +352,12 @@ The world is drawn through a **viewport**, never as a whole-map blit. Dug from
   `GameControl::DrawSelf` (`GUI/GameControl.cpp:577`) draws the world with a single
   `area->DrawMap(viewport, fogRenderer, flags)` (`GUI/GameControl.cpp:591–592`).
 - **Terrain culling**: `Map::DrawMap` passes the viewport straight to
-  `TMap->DrawOverlays(viewport, rain, flags)` (`core/Map.cpp:977` →
+  `TMap->DrawOverlays(viewport, rain, flags)` (`core/Map.cpp:959` →
   `TileMap::DrawOverlays` `core/TileMap.cpp`), so only tiles intersecting the viewport
   are drawn. Wall stencils are likewise rebuilt only for `WallsIntersectingRegion(viewport)`
-  (`core/Map.cpp:983–985`).
+  (`core/Map.cpp:965–967`).
 - **Entity culling / placement**: each actor draws at `Pos - viewport.origin`
-  (`Scriptable/Actor.cpp:8761`), so anything outside the viewport lands off-screen and is
+  (`Scriptable/Actor.cpp:8828`), so anything outside the viewport lands off-screen and is
   clipped by the video driver. No pass culls first: `setDrawingStencilForScriptable`
   returns `BlitFlags.NONE` for a bbox outside the viewport (`Map.js:2728`), which only
   skips the stencil — the blit itself is the driver's clip, as upstream's is.
@@ -360,12 +366,12 @@ The world is drawn through a **viewport**, never as a whole-map blit. Dug from
 frame.h/2)` then `MoveViewportTo(viewport.origin + vpVector)` (`GUI/GameControl.cpp:422–435`).
   `MoveViewportTo` clamps the origin to the map: 64 px of overscroll left and right, 0 above,
   50 px plus the message window below, centred when the map is smaller
-  (`GUI/GameControl.cpp:1727–1795`). On area
+  (`GUI/GameControl.cpp:1760–1828`). On area
   load the camera is centered on the start position from `startare.2da`
-  (`START_AREA`/`START_XPOS`/`START_YPOS`, `core/Game.cpp:425 LoadTable("startare")`).
+  (`START_AREA`/`START_XPOS`/`START_YPOS`, `core/Game.cpp:428 LoadTable("startare")`).
 - **Zoom**: GemRB's EE-style zoom (`GetScalePercent` = 20 + 5 × zoomLevel,
-  `GUI/GameControl.cpp:2911–2914`; the 25–160 % clamp is `SetScalePercent` `:2902–2909`)
-  scales the viewport about its centre (`ScaleViewport`, `Region::Scale`, `:2476–2489`). Since milestone 5 the camera is the ported GameControl's
+  `GUI/GameControl.cpp:2944–2947`; the 25–160 % clamp is `SetScalePercent` `:2935–2942`)
+  scales the viewport about its centre (`ScaleViewport`, `Region::Scale`, `:2509–2522`). Since milestone 5 the camera is the ported GameControl's
   viewport: the host sizes it to its canvas (`setFrameSize`) and scales the drawn world
   buffer by 100 / scale onto the canvas.
 
@@ -379,11 +385,11 @@ path — the host asks it for records, walls and the searchmap only
 START_XPOS/YPOS.
 On save startup, ChangeMap centers on the first selected party member or
 slot 1 and SetScalePercent applies the saved EE zoom
-(`Interface.cpp:864–876,3573–3594`, `GameControl.cpp:2759–2763,2902–2913`).
+(`Interface.cpp:864–876,3571–3592`, `GameControl.cpp:2792–2796,2935–2946`).
 
 ## Global tint application (round 674, Batch 297)
 
-`Game::ApplyGlobalTint` (`Game.cpp:2227–2239`, pinned by
+`Game::ApplyGlobalTint` (`Game.cpp:2311–2323`, pinned by
 `batch297-game-globaltint.test.js`) folds the area's global tint (from
 `GetGlobalTint`: dream / night / dusk — which and when is
 [lighting.md](lighting.md)'s law) into a blit tint + flags. If `COLOR_MOD`

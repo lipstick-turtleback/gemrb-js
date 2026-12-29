@@ -517,7 +517,7 @@ export class Matching {
 				origin.getSafeStat(IE.IE_MC_FLAGS) & IE.MC_SEENPARTY &&
 				origin.getSafeStat(IE.IE_EA) > IE.EA_NOTEVIL
 			) {
-				// Actor::SetMCFlag (Actor.cpp:4093–4098) with BitOp::NAND acts on BaseStats.
+				// Actor::SetMCFlag (Actor.cpp:4131–4136) with BitOp::NAND acts on BaseStats.
 				origin.setBase(IE.IE_MC_FLAGS, origin.getBase(IE.IE_MC_FLAGS) & ~IE.MC_SEENPARTY);
 			}
 			targetFlags |= GA.NO_HIDDEN;

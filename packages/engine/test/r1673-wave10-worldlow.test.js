@@ -6,8 +6,8 @@
 // `Trying to set invalid entry|link (x/size)` and then *still* append; GetEncounterLink :355–390
 // logs `Something has been screwed up here (incorrect path)!` and keeps going; CalculateDistances
 // :263 logs every area it solves; UpdateAreaVisibility :497–507 logs both visibility updates.
-// core/Game.h:78–97 names the WB_ bits, core/GameScript/Triggers.cpp:3965–3979 is the one
-// day/dusk/night/morning law (`Game::RestPartyInternal` calls it too, Game.cpp:1858–1859), and
+// core/Game.h:78–97 names the WB_ bits, core/GameScript/Triggers.cpp:3975–3989 is the one
+// day/dusk/night/morning law (`Game::RestPartyInternal` calls it too, Game.cpp:1896–1897), and
 // `gamedata->GetStepTime()` (core/GameData.h:225) is the only step-time resolver.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -163,7 +163,7 @@ test("r1673: GetWeather returns the named WB bits (Game.h:78–97)", () => {
 	assert.equal(WB.FOG, 3, "the fog bit is named even though nothing draws it yet");
 });
 
-test("r1673: one day/dusk/night/morning law, shared by the trigger and by rest (Triggers.cpp:3965–3979)", () => {
+test("r1673: one day/dusk/night/morning law, shared by the trigger and by rest (Triggers.cpp:3975–3989)", () => {
 	const hours = Array.from({ length: 24 }, (_, h) => h);
 	const band = (which) => hours.filter((h) => timeOfDay(h, which) === 1);
 	assert.deepEqual(band(TIMEOFDAY.DAY), [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]);
@@ -172,7 +172,7 @@ test("r1673: one day/dusk/night/morning law, shared by the trigger and by rest (
 	assert.deepEqual(band(TIMEOFDAY.MORNING), [6]);
 
 	// The same law is what Game::RestPartyInternal passes as the interrupts' day flag
-	// (Game.cpp:1858–1859); r1594-game-rest-cluster.test.js pins that call site.
+	// (Game.cpp:1896–1897); r1594-game-rest-cluster.test.js pins that call site.
 });
 
 test("r1673: GetStepTime resolves through gameData only, and says so when there is none (GameData.h:225)", () => {
@@ -206,7 +206,7 @@ test("r1673: GetStepTime resolves through gameData only, and says so when there 
 	});
 });
 
-test("r1673: distance and visibility updates emit the oracle's lines (WorldMap.cpp:263,497–507)", () => {
+test("r1673: distance and visibility updates emit the oracle's lines (WorldMap.cpp:263,494–504)", () => {
 	const worldmap = new WorldMap();
 	worldmap.addAreaEntry(entry("AR0001"));
 	worldmap.addAreaEntry(entry("AR0002"));

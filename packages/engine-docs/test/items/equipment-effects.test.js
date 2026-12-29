@@ -2,7 +2,7 @@
 // packages/engine-docs/mechanics/items/equipment-effects.md — the equipping block's routing:
 // usage −1 selects `equipping_features`, every record is stamped with the slot and the
 // caster level, `IsEquipped` is timings 2/5/8, and removal turns a stamped record into a
-// JUST_EXPIRED tombstone (`core/Item.cpp:45–108`, `EffectQueue.cpp:251–257,1396–1408`).
+// JUST_EXPIRED tombstone (`core/Item.cpp:45–108`, `EffectQueue.cpp:251–257,1399–1411`).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { EffectQueue, isEquipped } from "@gemrb-js/engine/core/EffectQueue.js";

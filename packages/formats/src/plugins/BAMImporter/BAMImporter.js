@@ -212,7 +212,7 @@ export class Bam {
 	}
 
 	/**
-	 * GetPalette (BAMImporter.cpp:279–290) — the debug accessor: 256 palette indices laid out
+	 * GetPalette (BAMImporter.cpp:283–294) — the debug accessor: 256 palette indices laid out
 	 * as a 16×16 paletted sprite (VideoDriver::CreateSprite becomes a Sprite2D, the video seam's
 	 * own container). Returns null when the file carries no V1 palette.
 	 * @returns {import("../../core/Sprite2D.js").Sprite2D|null}
@@ -232,7 +232,7 @@ export class Bam {
 	}
 
 	/**
-	 * BAMImporter.cpp:250–274 — decode physical frames once, then keep the original FLT.
+	 * BAMImporter.cpp:253–278 — decode physical frames once, then keep the original FLT.
 	 * `allowCompression` (the `.h:52` default is true) only decides whether an RLE frame stays
 	 * compressed inside the sprite; the port's blit path takes explicit pixels, so `#decodeV1`
 	 * expands RLE at load time and both flag values yield the same sprite. The parameter is
@@ -358,7 +358,7 @@ function readBamV1(name, data, reader) {
 	const paletteOffset = reader.readDword();
 	// FLTOffset: the Animation Pointer Table (Frame Lookup Table). Cycle entries
 	// index the FLT, and the FLT maps to physical frames (CacheFLT,
-	// BAMImporter.cpp:233-247; frames[FLTable[i]], AnimationFactory.cpp:36).
+	// BAMImporter.cpp:233-250; frames[FLTable[i]], AnimationFactory.cpp:36).
 	const fltOffset = reader.readDword();
 
 	const frames = readFrames(reader, frameCount, framesOffset, "V1");
@@ -436,7 +436,7 @@ function readFrames(reader, frameCount, framesOffset, version) {
 
 /**
  * Frame Lookup Table (FLT / Animation Pointer Table). Parity: CacheFLT
- * (BAMImporter.cpp:233-247): entry count is max(firstFrame + framesCount)
+ * (BAMImporter.cpp:233-250): entry count is max(firstFrame + framesCount)
  * across all cycles, entries are `index_t` = uint16 (Animation.h:23).
  * Cycle `firstFrame` indexes the FLT, not the frame array; the FLT maps to
  * physical frames, so many logical slots can share one frame (BAMs reuse
@@ -453,7 +453,7 @@ function readFlt(name, reader, data, fltOffset, cycles) {
 	if (fltOffset === 0) return null;
 	let count = 0;
 	for (const cycle of cycles) {
-		// BAMImporter.cpp:228–247 — the FLT count is index_t (uint16_t); the
+		// BAMImporter.cpp:228–250 — the FLT count is index_t (uint16_t); the
 		// firstFrame+framesCount sum wraps mod 65536.
 		const end = (cycle.firstFrame + cycle.framesCount) & 0xffff;
 		if (end > count) count = end;

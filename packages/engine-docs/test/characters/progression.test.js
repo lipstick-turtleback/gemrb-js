@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins characters/progression.md: ShareXP division and the living-only loop
-// (Game.cpp:1228–1270), the moncrate challenge-rating lookup (Game.cpp:1190–1226),
-// SetReputation's clamp (Game.cpp:1391–1406) and IncrementChapter (Game.cpp:1378–1388).
+// (Game.cpp:1232–1274), the moncrate challenge-rating lookup (Game.cpp:1194–1230),
+// SetReputation's clamp (Game.cpp:1395–1410) and IncrementChapter (Game.cpp:1382–1392).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game, SX } from "@gemrb-js/engine/core/Game.js";

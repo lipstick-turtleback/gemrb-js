@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/scripting/bcs-interpreter.md §1 — the compiled-record laws the
 // published-bytes test does not reach: trigger-id masking and the 300 discard (which
-// upstream does AFTER indexing the flags table, ParseBCS.cpp:131 vs :136), the
+// upstream does AFTER indexing the flags table, ParseBCS.cpp:138 vs :136), the
 // NextTriggerObject carry-over (:158–170), response weight saturation and the `AC`
 // gate (:220–225), action-id saturation and the 500 discard (:231, :248) and the
 // precompiled/missing-object flags (:259–262). A wrong number in any of them still
@@ -31,7 +31,7 @@ function bcs({ triggers = [], responses = [] }) {
 			lines.push(`${a.id}OB`, a.objects?.[0] ?? NULL_OBJECT, "OB", a.objects?.[1] ?? NULL_OBJECT);
 			lines.push("OB", a.objects?.[2] ?? NULL_OBJECT, a.params ?? '2 0 0 0 0"" "" AC');
 			// every action but the last is followed by a bare AC line, which the
-			// reader's bottom read consumes without validating (ParseBCS.cpp:266–269)
+			// reader's bottom read consumes without validating (ParseBCS.cpp:273–275)
 			if (index < r.actions.length - 1) lines.push("AC");
 		}
 		lines.push("RE");

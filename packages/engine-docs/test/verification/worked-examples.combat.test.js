@@ -3,12 +3,12 @@
 // fractional APR and typed damage" — the three literal vectors that page states and nothing
 // pinned:
 //   * a raw CRE attack byte of 7 imports as 3 (×2 = 14, then the −11 fold,
-//     `plugins/CREImporter/CREImporter.cpp:1302–1305`);
+//     `plugins/CREImporter/CREImporter.cpp:1306–1309`);
 //   * a stored 3 is one and a half attacks: `InitRound` alternates 2 and 1 swings because it
-//     adds one on every other round before halving (`core/Scriptable/Actor.cpp:6835–6845`);
+//     adds one on every other round before halving (`core/Scriptable/Actor.cpp:6875–6885`);
 //   * a 6-point stunning hit on a 4-HP actor with no minimum-HP effect sleeps for
 //     `2 × round_sec + below1hp × 15` = 12 + 45 = 57 s, and the damage is cut to 3
-//     (`core/Scriptable/Actor.cpp:4438–4454`).
+//     (`core/Scriptable/Actor.cpp:4476–4492`).
 // Inputs are hand-written literals; the expectations are computed here from the cited lines,
 // not read back from the implementation.
 import assert from "node:assert/strict";
@@ -31,7 +31,7 @@ test("the CRE attack byte is doubled and folded above 10, not stored as authored
 
 test("a stored APR of 3 alternates two swings and one as the round flag flips", () => {
 	const actor = new Actor({});
-	// `getNumberOfAttacks` reads the modified stat (Actor.cpp:6709); the importer's `setBase`
+	// `getNumberOfAttacks` reads the modified stat (Actor.cpp:6749); the importer's `setBase`
 	// keeps both in step, so the vector sets both rather than pretending BaseStats is read.
 	actor.BaseStats[IE.IE_NUMBEROFATTACKS] = 3;
 	actor.Modified[IE.IE_NUMBEROFATTACKS] = 3;

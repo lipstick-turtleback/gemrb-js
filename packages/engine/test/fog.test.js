@@ -37,7 +37,7 @@ function mapWithFog(services = {}) {
 			flags: new Uint8Array(4096).fill(F.PASSABLE),
 		}),
 		hasFeature,
-		// Map.cpp:3036 reads the global gamedata->Visibility
+		// Map.cpp:3029 reads the global gamedata->Visibility
 		gameData: new GameData({ hasFeature }),
 		...services,
 	});
@@ -57,7 +57,7 @@ function explorer(map, x, y, services = {}, anims = circleAnims()) {
 	// the boot's actor colour seams (boot.js actorServices) for SetCircleSize
 	const colors = { colorGreen: ColorGreen, colorRed: ColorRed, colorCyan: ColorCyan };
 	const actor = new Actor({ InParty: 1, ...colors, ...services });
-	// UpdateFog skips actors without animations and widens LOS by their circle (Map.cpp:3100–3104)
+	// UpdateFog skips actors without animations and widens LOS by their circle (Map.cpp:3093–3097)
 	actor.anims = anims;
 	actor.getAnims = () => anims; // survive later animation resets in the scripted passes
 	actor.setPos(pixel(x, y));
@@ -72,7 +72,7 @@ test("fog packs 32-pixel cells and preserves the small/large mask offset", () =>
 	const large = mapWithFog({ hasFeature: () => false });
 	assert.deepEqual([small.fogMapSize().w, small.fogMapSize().h], [32, 24]);
 	assert.deepEqual([large.fogMapSize().w, large.fogMapSize().h], [33, 25]);
-	// Explore::Init/AddLOS (GameData.cpp:1048–1112): VisibilityMasks[distance][ray]
+	// Explore::Init/AddLOS (GameData.cpp:1052–1116): VisibilityMasks[distance][ray]
 	const rays = small.services.gameData.Visibility.get();
 	assert.equal(rays.VisibilityPerimeter, 176);
 	assert.deepEqual(rays.VisibilityMasks[1][1], tile(0, 0));

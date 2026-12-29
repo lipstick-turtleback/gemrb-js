@@ -5,12 +5,12 @@
 // Two defects, one crash (`Uncaught TypeError: Cannot read properties of null (reading
 // 'getExtHeader')` at Scriptable.js spellCast, from a trigger's ForceSpellPoint):
 //   1. Scriptable.svc()'s `getSpell` default was `() => null`. Upstream reaches the GLOBAL
-//      gamedata for every scriptable type (Scriptable.cpp:1348
+//      gamedata for every scriptable type (Scriptable.cpp:1351
 //      `gamedata->GetSpell(SpellResRef)`); only actors carry an explicit seam (boot's
 //      actorServices), so every InfoPoint/door/container cast saw a missing spell. CanCast
-//      then refused all non-interrupt casts (Scriptable.cpp:1289) and ForceSpellPoint — which
+//      then refused all non-interrupt casts (Scriptable.cpp:1292) and ForceSpellPoint — which
 //      sets NOINTERRUPT and skips CanCast — fell into SpellCast with a null.
-//   2. SpellCast copied and dereferenced that pointer unconditionally (Scriptable.cpp:1348–
+//   2. SpellCast copied and dereferenced that pointer unconditionally (Scriptable.cpp:1351–
 //      1356). A script can still name a spell the install lacks, so both the null spell and a
 //      null extended header are now logged and reported as a failed cast (-1), which every
 //      caller already treats as "illegal spell, release the action".
@@ -50,7 +50,7 @@ function captureLogs(fn) {
 	}
 }
 
-/** A minimal SPL: the copy ctor upstream does (Scriptable.cpp:1348) plus one ext header. */
+/** A minimal SPL: the copy ctor upstream does (Scriptable.cpp:1351) plus one ext header. */
 function fakeSpell({ castingTime = 5, headers = 1 } = {}) {
 	const spl = {
 		SpellType: 1,
@@ -78,7 +78,7 @@ function mapLikeServices(spell) {
 test("an InfoPoint's svc().getSpell falls through to the global gamedata", () => {
 	const { services } = mapLikeServices("SPWI304");
 	const info = new Scriptable(TRIGGER, services);
-	// Scriptable.cpp:1348 — gamedata->GetSpell, not a per-scriptable stub.
+	// Scriptable.cpp:1351 — gamedata->GetSpell, not a per-scriptable stub.
 	const spl = info.svc().getSpell("SPWI304");
 	assert.ok(spl, "the trigger resolved no spell — the null stub is back");
 	assert.equal(spl.SpellType, 1);
@@ -95,9 +95,9 @@ test("a non-actor ForceSpellPoint cast reaches SpellCast and returns its duratio
 	info.setScriptName("TestTrigger");
 	info.SpellResRef = "SPWI304";
 	const point = new Point(1371, 902);
-	// ForceSpellPoint: deplete=false, instant=false, noInterrupt=true (Actions.cpp:2719–2764)
+	// ForceSpellPoint: deplete=false, instant=false, noInterrupt=true (Actions.cpp:2722–2767)
 	const { lines, result } = captureLogs(() => info.castSpellPoint(point, false, false, true, 0));
-	// CastingTime 5 on a 6-tick round → 3 ticks (Scriptable.cpp:1364–1366).
+	// CastingTime 5 on a 6-tick round → 3 ticks (Scriptable.cpp:1367–1369).
 	assert.equal(result, 3);
 	assert.equal(info.SpellHeader, 0, "a non-actor always casts from header 0");
 	assert.deepEqual([info.objects.LastTargetPos.x, info.objects.LastTargetPos.y], [1371, 902]);

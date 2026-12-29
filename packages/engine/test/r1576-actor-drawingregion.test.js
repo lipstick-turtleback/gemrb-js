@@ -1,4 +1,4 @@
-// r1576 — verify UpdateDrawingRegion (Actor.cpp:8606–8662) in Actor.js against upstream:
+// r1576 — verify UpdateDrawingRegion (Actor.cpp:8646–8699) in Actor.js against upstream:
 // box starts as Region(Pos, Size(0,0)); each stance anim/shadow part expands it with the
 // current frame's Frame rect re-based to Pos (partBBox.x = Pos.x − frame.x, same y);
 // box.y −= elevation; SetBBox(box); each IE_MIRRORIMAGES entry expands by the BBox copy
@@ -89,29 +89,17 @@ test("r1576: mirror images expand by BBox + 3·Orientd[MirrorImageLocation[i]] (
 	assert.equal(dr.w, 70, "union covers both mirror copies");
 });
 
-test("r1576: STATE_BLUR — trunc division by 20, offset −3·blur (:8638–8648)", () => {
-	// face 8 (south): Orientd (0,-10); moveRate 25 → blury = trunc(0*25/20)=0? face 8: X 0, Y −10 → blury = trunc(−10*25/20) = trunc(−12.5) = −12 (C++ trunc toward zero)
-	const a = mkActor({ anim: [part(0, 0, 10, 10)], blur: true, moveRate: 25, face: 8 });
-	a.updateDrawingRegion();
-	// BBox 100,200,10,10; blury −12 → blurBox.y −= (−12)*3 = +36 → y 236; box expands down to 236+10=246 → h 46
-	const dr = a.drawingRegion();
-	assert.equal(dr.y, 200);
-	assert.equal(
-		dr.h,
-		46,
-		"blur expands downward for south-facing (trunc toward zero, Actor.cpp:8644–8645)",
-	);
-
-	const b = mkActor({ anim: [part(0, 0, 10, 10)], blur: true, moveRate: 25, face: 2 }); // Orientd (−7, 7)
-	b.updateDrawingRegion();
-	// blurx = trunc(−7·25/20) = −8 → blurBox.x = 100 − (−24) = 124; blury = trunc(7·25/20) = 8 → blurBox.y = 200 − 24 = 176
-	// union: x 100..134 → w 34, y 176..210 → y 176 h 34
-	const dr2 = b.drawingRegion();
-	assert.deepEqual(
-		{ x: dr2.x, y: dr2.y, w: dr2.w, h: dr2.h },
-		{ x: 100, y: 176, w: 34, h: 34 },
-		"trunc toward zero on both axes (:8644–8647)",
-	);
+test("GetBlurStep uses half directions at rest and shortens the vertical distance (Actor.cpp:8704–8725)", () => {
+	const actor = mkActor({ anim: [part(0, 0, 10, 10)], blur: true, moveRate: 25, face: 2 });
+	actor.isInMovingStance = () => false;
+	actor.updateDrawingRegion();
+	const { x, y, w, h } = actor.drawingRegion();
+	assert.deepEqual({ x, y, w, h }, { x: 100, y: 173, w: 49, h: 37 });
+	actor.isInMovingStance = () => true;
+	assert.deepEqual({ ...actor.getBlurStep() }, { x: 8, y: -6 });
+	actor.BaseStats[IE.IE_MOVEMENTRATE] = 12;
+	actor.Modified[IE.IE_STATE_ID] |= IE.STATE_HASTED;
+	assert.deepEqual({ ...actor.getBlurStep() }, { x: 4, y: -3 });
 });
 
 test("r1576: vfxQueue — the HEIGHT flag raises the overlay region by half the body, not all of it (:8650–8658, BODYMIDDLE-1)", () => {
@@ -134,9 +122,9 @@ test("r1576: vfxQueue — the HEIGHT flag raises the overlay region by half the 
 });
 
 test("Blur: the figure stays readable and its copies fade away behind it (BLURTRAIL-1)", () => {
-	for (const [face, order] of [
-		[14, [3, 2, 1, 0]], // the copies are behind: the farthest first
-		[5, [0, 1, 2, 3]],
+	for (const [face, step] of [
+		[14, -4],
+		[5, 5],
 	]) {
 		const a = mkActor({ anim: [part(10, 20, 30, 40)], blur: true, face });
 		a.updateDrawingRegion();
@@ -150,11 +138,11 @@ test("Blur: the figure stays readable and its copies fade away behind it (BLURTR
 				0,
 			);
 		draw();
-		const step = Math.trunc((OrientdX[face] * 9) / 20);
+		const order = [0, 1, 2, 3];
 		const alpha = [175, 105, 70, 35];
 		assert.deepEqual(
 			drawn,
-			order.map((k) => [100 - k * step, alpha[k]]),
+			order.map((k) => [100 + k * step, alpha[k]]),
 			`face ${face}`,
 		);
 		// somebody who fades from sight does so under Blur as well

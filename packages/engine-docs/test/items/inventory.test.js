@@ -4,8 +4,8 @@
 //
 // The table below is GemRB's own `unhardcoded/bg2ee/slottype.2da` verbatim: BG2:EE ships
 // no SLOTTYPE.2DA in its KEY (the game hardcodes the layout), so GemRB supplies the table
-// per game and `core/Interface.cpp:2730–2734` throws without it. Its row names are the
-// game's slot ids; `Interface.cpp:2737–2800` turns them into Inventory's statics.
+// per game and `core/Interface.cpp:2735–2739` throws without it. Its row names are the
+// game's slot ids; `Interface.cpp:2742–2805` turns them into Inventory's statics.
 // `packages/engine/test/inventory.test.js` already pins add/remove/merge/weight/depletion;
 // this file pins what the page states beyond that.
 import assert from "node:assert/strict";
@@ -71,9 +71,9 @@ const cre = (o) => Object.assign(new CREItem(), o);
 
 test("bg2ee slot domain: fist 10, off hand 9, quiver 11–14, quick 15–17, pack 18–33, magic 34, weapons 35–38", () => {
 	const table = new SlotTable(new Table(SLOTTYPE_BG2EE, "SLOTTYPE"), () => false);
-	// SlotTypes is the file's row count (Interface.cpp:2737)
+	// SlotTypes is the file's row count (Interface.cpp:2742)
 	assert.equal(table.slots.length, 39);
-	// the specials, by the effect column (Interface.cpp:2780–2800)
+	// the specials, by the effect column (Interface.cpp:2785–2805)
 	assert.equal(Inventory.getFistSlot(), 10);
 	assert.equal(Inventory.getMagicSlot(), 34);
 	assert.equal(Inventory.getShieldSlotStatic(), 9);

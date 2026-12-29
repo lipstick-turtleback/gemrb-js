@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Actor::SetMap's first-area block (Actor.cpp:5080–5136): ApplyFeats + ApplyExtraSettings run
+// Actor::SetMap's first-area block (Actor.cpp:5118–5174): ApplyFeats + ApplyExtraSettings run
 // for every game — the port had skipped them behind a `third` gate upstream does not have
 // (wave-13 S3-02), so a first-area actor never got its feats or persistent feat spells.
 
@@ -43,7 +43,7 @@ test("the first area runs ApplyFeats and ApplyExtraSettings, the second does not
 	actor.setPos?.({ x: 0, y: 0 });
 	actor.setMap(fakeMap());
 	assert.equal(actor.InternalFlags & IF.GOTAREA, IF.GOTAREA);
-	// ApplyFeats: not in a party → the global id (Actor.cpp:6219–6221)
+	// ApplyFeats: not in a party → the global id (Actor.cpp:6259–6261)
 	assert.deepEqual(calls, [["LUCommon", "ApplyFeats", [actor.getGlobalID()], true]]);
 	assert.deepEqual(applied, [["SPIN101", actor, actor, 3]], "only the wired, non-star feat spell");
 	// a second area does not repeat the block (:5103)
@@ -52,7 +52,7 @@ test("the first area runs ApplyFeats and ApplyExtraSettings, the second does not
 	assert.equal(applied.length, 1);
 });
 
-test("an in-party actor passes InParty as the feat id (Actor.cpp:6218–6220)", (t) => {
+test("an in-party actor passes InParty as the feat id (Actor.cpp:6258–6260)", (t) => {
 	const calls = [];
 	setGuiScriptEngine({ runFunction: (...args) => calls.push(args) });
 	t.after(() => setGuiScriptEngine(null));

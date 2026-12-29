@@ -50,13 +50,13 @@ test("the facade supplies the names its binding bodies read", async () => {
 	const engine = await bootTiny();
 	const facade = engine.guiScriptSvc();
 	for (const name of [
-		"loadSymbol", // GUIScript.cpp:923–935
-		"getWorldMap", // Interface.cpp:1292–1296
-		"updateWorldMap", // Interface.cpp:2624–2652 (the core-> action)
+		"loadSymbol", // GUIScript.cpp:921–933
+		"getWorldMap", // Interface.cpp:1294–1297
+		"updateWorldMap", // Interface.cpp:2629–2657 (the core-> action)
 		"getAnimationFactory", // CreateView's Button/ScrollView sub-bag
 		"getScrollbarTemplate", // ScrollView.cpp:114–118
-		"keyMap", // GUIScript.cpp:2972
-		"runKeymapFunction", // GUIScript.cpp:2986–2996
+		"keyMap", // GUIScript.cpp:2973
+		"runKeymapFunction", // GUIScript.cpp:2987–2997
 		"getLocalizedSoundDirectory", // TextArea_ListResources
 		"closeCurrentContainer", // GUIScript.cpp's CloseCurrentContainer
 	]) {
@@ -72,7 +72,7 @@ test("the facade supplies the names its binding bodies read", async () => {
 });
 
 test("Symbol.GetValue answers both directions through the booted facade (CHU-64)", async () => {
-	// GUIScript.cpp:964–981 → IDSImporter::GetValue (IDSImporter.cpp:39–56). The facade's IDS
+	// GUIScript.cpp:962–979 → IDSImporter::GetValue (IDSImporter.cpp:39–56). The facade's IDS
 	// adapter had no getValue, so pst/GUIREC's alignment help threw on real data.
 	const engine = await bootTiny();
 	const facade = engine.guiScriptSvc();
@@ -85,7 +85,7 @@ test("Symbol.GetValue answers both directions through the booted facade (CHU-64)
 });
 
 test("the facade carries the level-up and dual-class laws the GUI scripts run (CHU-66)", async () => {
-	// LevelUp.py:86–182 and DualClass.py:148–240 do this work in the script itself; only the
+	// LevelUp.py:86–173 and DualClass.py:148–240 do this work in the script itself; only the
 	// host bag carried the port's seams, so facade-driven windows refused both.
 	const engine = await bootTiny();
 	const facade = engine.guiScriptSvc();

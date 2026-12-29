@@ -1,5 +1,5 @@
 // Batch 71 — GetReaction / GetHappiness (round 538).
-// Pins GSUtils.cpp:69–120, including the swapped-Clamp rmodchr quirk
+// Pins GSUtils.cpp:67–118, including the swapped-Clamp rmodchr quirk
 // (Clamp<int>(0, CHR-1, 24) = max(CHR-1, 0), no upper clamp).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -31,13 +31,13 @@ const mkTarget = (services = {}) => {
 	return a;
 };
 
-test("GetReaction: base 10 without tables (GSUtils.cpp:71)", () => {
+test("GetReaction: base 10 without tables (GSUtils.cpp:69)", () => {
 	const target = mkTarget();
 	const sender = new Actor();
 	assert.equal(getReaction(target, sender, gameDataWith({}), { reputation: 100 }), 10);
 });
 
-test("GetReaction: rmodrep — PC uses party reputation, others their own (GSUtils.cpp:73–83)", () => {
+test("GetReaction: rmodrep — PC uses party reputation, others their own (GSUtils.cpp:71–81)", () => {
 	const gd = gameDataWith({ rmodrep });
 	const pc = mkTarget();
 	pc.setBase(IE.IE_EA, IE.EA_PC);
@@ -57,7 +57,7 @@ test("GetReaction: rmodrep — PC uses party reputation, others their own (GSUti
 	assert.equal(getReaction(npc, new Actor(), gd, { reputation: 0 }), 12, "own rep 30 → col 2");
 });
 
-test("GetReaction: rmodchr swapped-Clamp quirk — no upper clamp at 24 (GSUtils.cpp:85–89)", () => {
+test("GetReaction: rmodchr swapped-Clamp quirk — no upper clamp at 24 (GSUtils.cpp:83–87)", () => {
 	const gd = gameDataWith({ rmodchr });
 	const target = mkTarget();
 	target.setBase(IE.IE_CHR, 1);
@@ -70,7 +70,7 @@ test("GetReaction: rmodchr swapped-Clamp quirk — no upper clamp at 24 (GSUtils
 	assert.equal(getReaction(target, new Actor(), gd, {}), 35, "CHR 26 → col 25, NOT clamped to 24");
 });
 
-test("GetReaction: 3ed ranger racial-enemy penalty only (GSUtils.cpp:91–95)", () => {
+test("GetReaction: 3ed ranger racial-enemy penalty only (GSUtils.cpp:89–93)", () => {
 	const is3ed = (f) => f === GFFlags.RULES_3ED;
 	const target = mkTarget({ hasFeature: is3ed, getRangerLevel: () => 5 });
 	target.setBase(IE.IE_HATEDRACE, 5);
@@ -91,7 +91,7 @@ test("GetReaction: 3ed ranger racial-enemy penalty only (GSUtils.cpp:91–95)", 
 	);
 });
 
-test("GetHappiness: happy.2da lookup by reputation/alignment (GSUtils.cpp:100–120)", () => {
+test("GetHappiness: happy.2da lookup by reputation/alignment (GSUtils.cpp:98–118)", () => {
 	const gd = gameDataWith({ happy });
 	const a = new Actor();
 	a.setBase(IE.IE_ALIGNMENT, IE.AL_GOOD);
@@ -104,7 +104,7 @@ test("GetHappiness: happy.2da lookup by reputation/alignment (GSUtils.cpp:100–
 	assert.equal(getHappiness(a, 10, gd), 2, "unset alignment → neutral");
 });
 
-test("GetHappiness: reputation clamp 10..200 and zero arms (GSUtils.cpp:111–119)", () => {
+test("GetHappiness: reputation clamp 10..200 and zero arms (GSUtils.cpp:109–117)", () => {
 	const gd = gameDataWith({ happy });
 	const a = new Actor();
 	a.setBase(IE.IE_ALIGNMENT, IE.AL_GE_NEUTRAL);

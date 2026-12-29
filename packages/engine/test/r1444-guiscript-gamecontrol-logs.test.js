@@ -1,9 +1,9 @@
 // r1444 — rule-12/verbatim: Button_SetPLT's fallback now logs upstream's
-// GetPaperdollImage "BAM/PLT not found for ref: {}" WARNING (CharAnimations.cpp:2993)
+// GetPaperdollImage "BAM/PLT not found for ref: {}" WARNING (CharAnimations.cpp:3102)
 // when the BAM factory is missing, and "Paperdoll picture is null ({})" /
-// "Picture is null ({})" ERRORs (GUIScript.cpp:3477/:3484, were one rephrased
+// "Picture is null ({})" ERRORs (GUIScript.cpp:3478/:3484, were one rephrased
 // WARNING); GameControl::TryToPick's default arm is upstream's exact
-// "Invalid pick target of type {}" (GameControl.cpp:1837, was prefixed "TryToPick: ").
+// "Invalid pick target of type {}" (GameControl.cpp:1870, was prefixed "TryToPick: ").
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -54,7 +54,7 @@ function mkButton() {
 	};
 }
 
-test("r1444 setPlt BAM fallback logs BAM/PLT not found + Paperdoll picture is null (CharAnimations.cpp:2993, GUIScript.cpp:3477)", () => {
+test("r1444 setPlt BAM fallback logs BAM/PLT not found + Paperdoll picture is null (CharAnimations.cpp:3102, GUIScript.cpp:3478)", () => {
 	const gs = {
 		getPlt: () => null,
 		gameData: { getFactoryResource: () => null },
@@ -69,7 +69,7 @@ test("r1444 setPlt BAM fallback logs BAM/PLT not found + Paperdoll picture is nu
 	]);
 });
 
-test("r1444 setPlt PLT branch logs Picture is null (GUIScript.cpp:3484)", () => {
+test("r1444 setPlt PLT branch logs Picture is null (GUIScript.cpp:3485)", () => {
 	const gs = {
 		getPlt: () => ({ getSprite2D: () => null }),
 		gameData: { getFactoryResource: () => null },
@@ -81,7 +81,7 @@ test("r1444 setPlt PLT branch logs Picture is null (GUIScript.cpp:3484)", () => 
 	assert.deepEqual(lines, ["ERROR [Button_SetPLT] Picture is null (PLT01)"]);
 });
 
-test("r1444 tryToPick default arm logs upstream verbatim 'Invalid pick target of type {}' (GameControl.cpp:1837)", () => {
+test("r1444 tryToPick default arm logs upstream verbatim 'Invalid pick target of type {}' (GameControl.cpp:1870)", () => {
 	const source = { setModal() {}, commandActor() {} };
 	const tgt = { Type: 9 };
 	const { lines } = capture(() =>

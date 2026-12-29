@@ -278,7 +278,7 @@ export class TlkOverride {
 		return ref;
 	}
 
-	/** Write a compact snapshot of the live strings for CompressSave (Interface.cpp:3895–3950). */
+	/** Write a compact snapshot of the live strings for CompressSave (Interface.cpp:3893–3948). */
 	serializeAux() {
 		if (!this.dirty) return [];
 		const entries = [];

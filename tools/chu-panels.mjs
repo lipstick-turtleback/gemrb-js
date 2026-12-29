@@ -80,7 +80,7 @@ export function extendedPanels({ pc, mage, cleric, sorcerer, thief, ranger }, se
 	};
 	const chapter = (table) => (svc) => startTextScreen({ ...svc, getGameString: () => table });
 	const sequencer = (target) => (svc) => {
-		// FXOpcodes.cpp:6737–6740,7187–7190 — party slot, max level, target and spell count.
+		// FXOpcodes.cpp:6771–6774,7221–7224 — party slot, max level, target and spell count.
 		svc.setVar("P0", mage.InParty);
 		svc.setVar("P1", 4);
 		svc.setVar("P2", (target << 16) | 2);

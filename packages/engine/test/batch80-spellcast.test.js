@@ -1,5 +1,5 @@
 // Batch 80 — Scriptable SpellCast (round 547).
-// Pins Scriptable.cpp:1346–1423: level/header resolution, casting-time math
+// Pins Scriptable.cpp:1349–1426: level/header resolution, casting-time math
 // (mental speed + casting-speed cap), glow/cfb application, force-surge
 // cleanup, WMLevelMod/comment/event-flag side effects.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -59,7 +59,7 @@ function scene({ spl = mkSpell(), instant = false, target = null, level = 0, ser
 	return { actor, spl, queues, eventFlags, game, instant, target, level };
 }
 
-test("SpellCast: level/header resolution + duration math (Scriptable.cpp:1348–1378)", () => {
+test("SpellCast: level/header resolution + duration math (Scriptable.cpp:1351–1381)", () => {
 	const s = scene();
 	assert.equal(s.actor.spellCast(false, null, 0), 45, "CastingTime 5 × round 90 / 10");
 	assert.equal(s.actor.SpellHeader, 0);
@@ -82,7 +82,7 @@ test("SpellCast: level/header resolution + duration math (Scriptable.cpp:1348–
 	assert.equal(door.SpellHeader, 0);
 });
 
-test("SpellCast: mental speed + clamp + casting-speed cap (Scriptable.cpp:1360–1372)", () => {
+test("SpellCast: mental speed + clamp + casting-speed cap (Scriptable.cpp:1363–1375)", () => {
 	const s = scene();
 	s.actor.Modified[IE.IE_MENTALSPEED] = 2;
 	assert.equal(s.actor.spellCast(false), 27, "(5-2) × 90 / 10");
@@ -99,7 +99,7 @@ test("SpellCast: mental speed + clamp + casting-speed cap (Scriptable.cpp:1360�
 	assert.equal(s.actor.spellCast(false), 27, "cap 3 beats mental-speed subtraction");
 });
 
-test("CSM-1: the Slow opcode lengthens a cast from zero base mental speed (Scriptable.cpp:1373)", () => {
+test("CSM-1: the Slow opcode lengthens a cast from zero base mental speed (Scriptable.cpp:1376)", () => {
 	const { actor } = scene();
 	const slow = buildFxOpcodes({}).find((entry) => entry.name === "State:Slowed");
 	slow.fn(actor, actor, new Effect());
@@ -107,7 +107,7 @@ test("CSM-1: the Slow opcode lengthens a cast from zero base mental speed (Scrip
 	assert.equal(actor.spellCast(false), 63);
 });
 
-test("CSM-1: casting time and the effect cap read signed dwords (Scriptable.cpp:1360–1375)", () => {
+test("CSM-1: casting time and the effect cap read signed dwords (Scriptable.cpp:1363–1378)", () => {
 	const negativeCap = scene();
 	const { actor } = negativeCap;
 	actor.fxqueue.addEffect(
@@ -124,7 +124,7 @@ test("CSM-1: casting time and the effect cap read signed dwords (Scriptable.cpp:
 	assert.equal(negativeHeader.actor.spellCast(false), 0, "actor casts from a signed header time");
 });
 
-test("CSM-1: casting tick multiplication wraps before integer division (Scriptable.cpp:1378–1382)", () => {
+test("CSM-1: casting tick multiplication wraps before integer division (Scriptable.cpp:1381–1385)", () => {
 	const { actor, game, spl } = scene();
 	game.time.round_size = 0xffffffff;
 	assert.equal(actor.spellCast(false), 429496729);
@@ -136,7 +136,7 @@ test("CSM-1: casting tick multiplication wraps before integer division (Scriptab
 	assert.equal(trap.spellCast(false), 429496728, "non-actors do not clamp the casting time to ten");
 });
 
-test("SpellCast: casting glow on the caster, skipped for removal/instant (Scriptable.cpp:1381–1388)", () => {
+test("SpellCast: casting glow on the caster, skipped for removal/instant (Scriptable.cpp:1384–1391)", () => {
 	const s = scene({ spl: mkSpell({ CastingSound: 5 }) });
 	s.actor.spellCast(false);
 	// glow queue + cfb queue (+ selfqueue inside getEffectBlock)
@@ -151,7 +151,7 @@ test("SpellCast: casting glow on the caster, skipped for removal/instant (Script
 	assert.equal(s.queues.length - beforeInstant, 2, "instant skips the glow queue");
 });
 
-test("SpellCast: cfb applies to actor target, else to the caster (Scriptable.cpp:1390–1398)", () => {
+test("SpellCast: cfb applies to actor target, else to the caster (Scriptable.cpp:1393–1401)", () => {
 	const applied = [];
 	const s = scene({
 		spl: mkSpell({
@@ -179,7 +179,7 @@ test("SpellCast: cfb applies to actor target, else to the caster (Scriptable.cpp
 	assert.equal(applied.at(-1).target, s.actor, "non-actor target → caster");
 });
 
-test("SpellCast: force-surge cleanup + side effects (Scriptable.cpp:1399–1410)", () => {
+test("SpellCast: force-surge cleanup + side effects (Scriptable.cpp:1402–1413)", () => {
 	const s = scene();
 	s.actor.WMLevelMod = 7;
 	s.actor.Modified[IE.IE_FORCESURGE] = 1;
@@ -190,7 +190,7 @@ test("SpellCast: force-surge cleanup + side effects (Scriptable.cpp:1399–1410)
 	assert.equal(s.actor.WMLevelMod, 0);
 	assert.equal(queued.TimingMode, FX_DURATION.JUST_EXPIRED, "one-shot force-surge removed");
 	assert.ok(s.actor.Timers.nextComment > 0, "comment timer re-armed");
-	// the default "Bored Timeout" 3000 keeps party boredom (ResetCommentTime, Actor.cpp:11362)
+	// the default "Bored Timeout" 3000 keeps party boredom (ResetCommentTime, Actor.cpp:11436)
 	assert.deepEqual(s.eventFlags, [8], "EF_ACTION per cast");
 	// forcesurge != 1 keeps the effect
 	const s2 = scene();

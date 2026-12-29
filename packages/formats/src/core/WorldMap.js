@@ -15,7 +15,7 @@
 // runtime data model. Host reads (GetString, HasFeature, worlde.2da + game
 // globals, the icon BAM, the encounter RNG) arrive via injected services.
 
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import { BitOp, hasFeature as coreHasFeature, GFFlags, setBits } from "./globals.js";
 import { ieStrRef, RESREF_SIZE, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
@@ -450,7 +450,7 @@ export class WorldMap {
 		return { link: lastpath, encounter };
 	}
 
-	/** SetEncounterArea (WorldMap.cpp:401–463) — temporary midpoint area. */
+	/** SetEncounterArea (WorldMap.cpp:401–460) — temporary midpoint area. */
 	setEncounterArea(area, link) {
 		if (this.getArea(area)) return;
 		let j = 0;
@@ -483,7 +483,7 @@ export class WorldMap {
 
 		const backLink = this.getLink(dest.AreaName, src.AreaName);
 		if (!backLink) {
-			// WorldMap.cpp:437–440
+			// REF096-3: WorldMap.cpp:443–451 now allows a missing return link.
 			Log(
 				LogLevel.ERROR,
 				"WorldMap",
@@ -493,7 +493,7 @@ export class WorldMap {
 			);
 			return;
 		}
-		// `WMPAreaLink ldest = *link; ldest.DistanceScale /= 2;` (WorldMap.cpp:444–450) is a
+		// `WMPAreaLink ldest = *link; ldest.DistanceScale /= 2;` (WorldMap.cpp:439–451) is a
 		// **value** copy: every field, including the `std::array<Ref,5> EncounterAreaResRef`,
 		// is copied. `Object.assign` copies the array by reference, so the synthetic ambush
 		// links, the real table link and each other would share one array — a spread of the
@@ -518,7 +518,7 @@ export class WorldMap {
 		this.addAreaEntry(ae);
 	}
 
-	/** ClearEncounterArea (WorldMap.cpp:465–481). */
+	/** ClearEncounterArea (WorldMap.cpp:462–478). */
 	clearEncounterArea() {
 		// encounterArea is size_t upstream (WorldMap.h:129): -1 wraps to SIZE_MAX, so the
 		// guard also catches the "no encounter area" sentinel — compare unsigned (r1339).
@@ -530,7 +530,7 @@ export class WorldMap {
 		this.encounterArea = -1;
 	}
 
-	/** GetDistance (WorldMap.cpp:483–490).
+	/** GetDistance (WorldMap.cpp:480–487).
 	 *
 	 * `Distances` is sized by `calculateDistances` only for a non-`NONE` direction
 	 * (`:252–256`, `:265`), so an unsized table upstream is an out-of-bounds read with no defined
@@ -544,11 +544,11 @@ export class WorldMap {
 		return this.Distances[index];
 	}
 
-	/** UpdateAreaVisibility (WorldMap.cpp:492–511). */
+	/** UpdateAreaVisibility (WorldMap.cpp:489–508). */
 	updateAreaVisibility(areaName, direction) {
 		const ae = this.getArea(areaName);
 		if (!ae) return;
-		// :497–498 — "we are here, so we visited and it is visible too (i guess)"
+		// :494–495 — "we are here, so we visited and it is visible too (i guess)"
 		Log(
 			LogLevel.DEBUG,
 			"WorldMap",
@@ -562,7 +562,7 @@ export class WorldMap {
 			const al = this.area_links[ae.AreaLinksIndex[direction] + i];
 			const ae2 = this.area_entries[al.AreaIndex];
 			if (ae2.getAreaStatus(false, this.svc()) & WMP_ENTRY.ADJACENT) {
-				// :507 — the adjacent neighbour joins the visible set, and says so.
+				// :504 — the adjacent neighbour joins the visible set, and says so.
 				Log(
 					LogLevel.DEBUG,
 					"WorldMap",
@@ -574,14 +574,14 @@ export class WorldMap {
 		}
 	}
 
-	/** SetAreaStatus (WorldMap.cpp:513–518). */
+	/** SetAreaStatus (WorldMap.cpp:510–515). */
 	setAreaStatus(areaName, bits, op) {
 		const ae = this.getArea(areaName);
 		if (!ae) return;
 		ae.setAreaStatus(bits, op);
 	}
 
-	/** UpdateReachableAreas (WorldMap.cpp:520–541) — worlde.2da globals. */
+	/** UpdateReachableAreas (WorldMap.cpp:517–538) — worlde.2da globals. */
 	updateReachableAreas() {
 		const { loadTable, getGlobal } = this.svc();
 		const tab = loadTable("worlde", true);
@@ -633,7 +633,7 @@ export class WorldMapArray {
 		this.CurrentMap = index;
 	}
 
-	/** FindAndSetCurrentMap (WorldMap.cpp:548–557). */
+	/** FindAndSetCurrentMap (WorldMap.cpp:545–554). */
 	findAndSetCurrentMap(area) {
 		for (let i = 0; i < this.maps.length; i++) {
 			if (this.maps[i].getArea(area)) {

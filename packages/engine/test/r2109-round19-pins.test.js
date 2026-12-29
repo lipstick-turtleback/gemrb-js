@@ -4,7 +4,7 @@
 //   D19-F1    a door with no `linkedInfo` must still mark a blank-named region as a door
 //             (`Door.cpp:96` looks the name up unconditionally).
 //   D19-F3    `importArea` without a `hasFeature` seam must log and answer false, not throw.
-//   char19-F1 `Label.SetColor` sets `Label::UseColor` too, or nothing draws (`GUIScript.cpp:1243`).
+//   char19-F1 `Label.SetColor` sets `Label::UseColor` too, or nothing draws (`GUIScript.cpp:1241`).
 //   char19-F5 the base-to-hit row (61932) is unconditional on BG2/EE (`GUIREC.py:425–426`).
 
 import assert from "node:assert/strict";
@@ -55,7 +55,7 @@ test("D19-F3: importArea without a hasFeature seam logs and answers false, never
 
 test("char19-F1/F5: the record sheet's colour and base-to-hit laws", () => {
 	const src = readFileSync(new URL("../src/GUIScripts/GUIREC.js", import.meta.url), "utf8");
-	// GemRB_Control_SetColor: a LABEL takes the pair AND UseColor (GUIScript.cpp:1240–1243).
+	// GemRB_Control_SetColor: a LABEL takes the pair AND UseColor (GUIScript.cpp:1238–1241).
 	assert.match(src, /setFlags\(LabelFlags\.UseColor, BitOp\.OR\)/);
 	assert.match(src, /label\.ControlType === ControlType\.LABEL/);
 	// GUIREC.py:425–426 — unconditional on BG2/EE, no `getString(61932)` gate.

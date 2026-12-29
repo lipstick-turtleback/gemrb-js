@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// RefreshPCStats + GetSkillBonus pins (round 936 verification): Actor.cpp:3031–3174
-// (intox/morale/APR/lore/regen/thieving) and Actor.cpp:11320–11352 (race+DEX bonus).
+// RefreshPCStats + GetSkillBonus pins (round 936 verification): Actor.cpp:3041–3184
+// (intox/morale/APR/lore/regen/thieving) and Actor.cpp:11394–11426 (race+DEX bonus).
 // The thieving block was an unwired seam; now inline. skilldex/skillrac are absent
 // on the demo disc, so the table-driven laws are pinned with synthetic tables.
 import assert from "node:assert/strict";
@@ -9,7 +9,7 @@ import { Actor, IE } from "../src/index.js";
 
 const mk = (services = {}) => new Actor({ game: { gameTime: 0 }, ...services });
 
-test("GetSkillBonus: race + DEX rows sum for the column (Actor.cpp:11320–11352)", () => {
+test("GetSkillBonus: race + DEX rows sum for the column (Actor.cpp:11394–11426)", () => {
 	const a = mk({
 		// [lookup, col1, col2, col3]
 		skilldex: [
@@ -32,7 +32,7 @@ test("GetSkillBonus: empty skilldex returns 0 (demo disc has no tables)", () => 
 	assert.equal(a.getSkillBonus(2), 0);
 });
 
-test("RefreshPCStats: lore gains INT + WIS bonuses (Actor.cpp:3138)", () => {
+test("RefreshPCStats: lore gains INT + WIS bonuses (Actor.cpp:3148)", () => {
 	const a = mk({ getLoreBonus: (col, val) => (val >= 17 ? 10 : 0) });
 	a.refreshHP = () => {};
 	a.updateFatigue = () => {};
@@ -50,7 +50,7 @@ test("RefreshPCStats: lore gains INT + WIS bonuses (Actor.cpp:3138)", () => {
 	assert.equal(a.Modified[IE.IE_LORE], 25, "5 + 10 (INT) + 10 (WIS)");
 });
 
-test("RefreshPCStats: thieving skills adjusted inline (Actor.cpp:3151–3160)", () => {
+test("RefreshPCStats: thieving skills adjusted inline (Actor.cpp:3161–3170)", () => {
 	const a = mk({
 		skilldex: [[16, 0, 10, 0, 0, 0, 0, 0]],
 		skillrac: [],
@@ -75,7 +75,7 @@ test("RefreshPCStats: thieving skills adjusted inline (Actor.cpp:3151–3160)", 
 	assert.equal(a.Modified[IE.IE_LOCKPICKING], 10, "DEX 16 lockpicking bonus applied");
 });
 
-test("RefreshPCStats: tiefling pickpocket +20 hardcoded (Actor.cpp:3153)", () => {
+test("RefreshPCStats: tiefling pickpocket +20 hardcoded (Actor.cpp:3163)", () => {
 	const a = mk({});
 	a.refreshHP = () => {};
 	a.updateFatigue = () => {};

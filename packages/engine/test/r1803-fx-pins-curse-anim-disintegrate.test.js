@@ -53,7 +53,7 @@ function actor() {
 	return a;
 }
 
-test("op 53 AnimationIDModifier mode 0 sets the modified animation id (FXOpcodes.cpp:2525)", () => {
+test("op 53 AnimationIDModifier mode 0 sets the modified animation id (FXOpcodes.cpp:2537)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(
@@ -72,7 +72,7 @@ test("op 53 AnimationIDModifier mode 0 sets the modified animation id (FXOpcodes
 	assert.equal(b.getStat(IE.IE_ANIMATION_ID), 0x2000);
 });
 
-test("op 53 mode 1 removes every AnimationIDModifier by opcode (FXOpcodes.cpp:2535)", () => {
+test("op 53 mode 1 removes every AnimationIDModifier by opcode (FXOpcodes.cpp:2547)", () => {
 	const reg = setup();
 	const a = actor();
 	const previous = a.fxqueue.createEffect(53, 0x1000, 0, FX_DURATION.INSTANT_LIMITED);
@@ -89,7 +89,7 @@ test("op 53 mode 1 removes every AnimationIDModifier by opcode (FXOpcodes.cpp:25
 	);
 });
 
-test("op 53 mode 2 is the permanent change; Parameter1 0 means avatar removal (FXOpcodes.cpp:2536–2545)", () => {
+test("op 53 mode 2 is the permanent change; Parameter1 0 means avatar removal (FXOpcodes.cpp:2548–2557)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(53);
 
@@ -115,7 +115,7 @@ test("op 53 mode 2 is the permanent change; Parameter1 0 means avatar removal (F
 	assert.equal(old.TimingMode, FX_DURATION.JUST_EXPIRED);
 });
 
-test("op 123 Item:RemoveInventory calls DestroyItem(res, bitfield|0, 0) (FXOpcodes.cpp:4015)", () => {
+test("op 123 Item:RemoveInventory calls DestroyItem(res, bitfield|0, 0) (FXOpcodes.cpp:4030)", () => {
 	const reg = setup();
 	const a = actor();
 	const destroyed = [];
@@ -136,7 +136,7 @@ test("op 123 Item:RemoveInventory calls DestroyItem(res, bitfield|0, 0) (FXOpcod
 	);
 });
 
-test("op 281 WildSurgeModifier is STAT_MOD on IE_SURGEMOD (FXOpcodes.cpp:7598), in fx_wild_surge_modifier (FXOpcodes.cpp:7595–7600)", () => {
+test("op 281 WildSurgeModifier is STAT_MOD on IE_SURGEMOD (FXOpcodes.cpp:7633), in fx_wild_surge_modifier (FXOpcodes.cpp:7630–7635)", () => {
 	const reg = setup();
 	const a = actor();
 	a.setBase(IE.IE_SURGEMOD, 10);
@@ -156,7 +156,7 @@ test("op 281 WildSurgeModifier is STAT_MOD on IE_SURGEMOD (FXOpcodes.cpp:7598), 
 	assert.equal(absolute.getStat(IE.IE_SURGEMOD), 7);
 });
 
-test("op 238 Disintegrate vetoes on IE_DISABLECHUNKING (FXOpcodes.cpp:6902), in fx_disintegrate (FXOpcodes.cpp:6899–6912)", () => {
+test("op 238 Disintegrate vetoes on IE_DISABLECHUNKING (FXOpcodes.cpp:6936), in fx_disintegrate (FXOpcodes.cpp:6933–6946)", () => {
 	const reg = setup();
 	const a = actor();
 	a.setStat(IE.IE_DISABLECHUNKING, 1);
@@ -165,7 +165,7 @@ test("op 238 Disintegrate vetoes on IE_DISABLECHUNKING (FXOpcodes.cpp:6902), in 
 	assert.equal(e.Opcode, 238, "the effect is left alone");
 });
 
-test("op 238 rewrites itself into Death(type 0x200) on an ids match (FXOpcodes.cpp:6903–6912)", () => {
+test("op 238 rewrites itself into Death(type 0x200) on an ids match (FXOpcodes.cpp:6937–6946)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(238);
 
@@ -186,7 +186,7 @@ test("op 238 rewrites itself into Death(type 0x200) on an ids match (FXOpcodes.c
 	assert.equal(miss.Parameter2, 0, "no rewrite on a miss");
 });
 
-test("op 283 ApplyEffectCurse applies the file effect with the inherited fields (FXOpcodes.cpp:7618)", () => {
+test("op 283 ApplyEffectCurse applies the file effect with the inherited fields (FXOpcodes.cpp:7653)", () => {
 	const applied = [];
 	const inner = fx({ Opcode: 174, Parameter1: 11 });
 	const reg = setup({
@@ -223,12 +223,12 @@ test("op 283 ApplyEffectCurse applies the file effect with the inherited fields 
 	assert.equal(
 		myfx.Target,
 		FX_TARGET.PRESET,
-		"FX_TARGET_PRESET — fx_apply_effect_curse stamps it on the inner copy (FXOpcodes.cpp:7638)",
+		"FX_TARGET_PRESET — fx_apply_effect_curse stamps it on the inner copy (FXOpcodes.cpp:7673)",
 	);
 	assert.equal(myfx.CasterID, 7);
 });
 
-test("op 283 propagates the inner result, including ABORT — ApplyEffect (FXOpcodes.cpp:7640) result is returned, in fx_apply_effect_curse (FXOpcodes.cpp:7618–7645)", () => {
+test("op 283 propagates the inner result, including ABORT — ApplyEffect (FXOpcodes.cpp:7675) result is returned, in fx_apply_effect_curse (FXOpcodes.cpp:7653–7680)", () => {
 	const reg = setup({ getEffect: () => fx({ Opcode: 174 }) });
 	const a = actor();
 	a.fxqueue.applyEffect = () => FX_RESULT.ABORT;
@@ -239,7 +239,7 @@ test("op 283 propagates the inner result, including ABORT — ApplyEffect (FXOpc
 	);
 });
 
-test("op 283 is a no-op without a target, on an ids miss, or without a file effect (FXOpcodes.cpp:7623–7632)", () => {
+test("op 283 is a no-op without a target, on an ids miss, or without a file effect (FXOpcodes.cpp:7658–7667)", () => {
 	const calls = [];
 	const reg = setup({
 		getEffect: () => {

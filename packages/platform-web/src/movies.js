@@ -12,9 +12,9 @@ import { playMVE } from "./mve-movie.js";
  * `HTMLVideoElement`. That element is the codec seam, not a second movie implementation —
  * everything upstream's `MoviePlayer` owns stays here by inheritance: the `isPlaying` state
  * machine (`MoviePlayer.h:68`, `MoviePlayer.cpp:36–39,68`) that `Interface::PlayingMovie`
- * (`Interface.cpp:4278–4282`) reports and the SDL driver's cutscene gate reads
+ * (`Interface.cpp:4276–4280`) reports and the SDL driver's cutscene gate reads
  * (`SDLVideo.cpp:135`), plus `SetSubtitles`/`EnableSubtitles` and `Stop`
- * (`MoviePlayer.cpp:96–101`, used by `Interface.cpp:1994`). The decode loop
+ * (`MoviePlayer.cpp:96–101`, used by `Interface.cpp:1999`). The decode loop
  * (`MoviePlayer.cpp:41–94`) is the element's; its controls law
  * (`MoviePlayer.cpp:128–141`, `MoviePlayer.h:116–120`) is mirrored on the element events.
  */
@@ -47,7 +47,7 @@ class BrowserMoviePlayer extends MoviePlayer {
 		return done(result);
 	}
 
-	/** Stop (`MoviePlayer.cpp:96–101`) — `Interface::StopMovie` (`Interface.cpp:1994`). */
+	/** Stop (`MoviePlayer.cpp:96–101`) — `Interface::StopMovie` (`Interface.cpp:1999`). */
 	stop() {
 		this.stopped = true;
 		super.stop();
@@ -96,7 +96,7 @@ async function showMVE(canvas, ref, bytes, { own, signal, player }) {
 }
 
 /**
- * Interface.cpp:2140,2228 — browser playback of the EE's WebM movies. The movie is looked up in
+ * Interface.cpp:2145,2233 — browser playback of the EE's WebM movies. The movie is looked up in
  * upstream's order: the localized folder, the game's `movies` folder (Interface.cpp:254–258), then
  * the BIF archives through the engine's ResourceManager (PST:EE keeps all of its movies there).
  * A game with none of these has an MVE of that name (MVEMOVIE-1).

@@ -1,4 +1,4 @@
-// Interface::SavedExtension / ProtectedExtension (Interface.cpp:3044–3081) at the
+// Interface::SavedExtension / ProtectedExtension (Interface.cpp:3049–3086) at the
 // canonical home: save priority by the suffix from the FIRST dot (case-
 // insensitive), and never-save for executables/libraries.
 // SPDX-License-Identifier: GPL-2.0-or-later

@@ -8,7 +8,7 @@
 // Pins that a forced spell (the cutscene FORCESPELL path) actually delivers its
 // payload: magic missile (SPWI112) cast at a creature drops its HP and the
 // projectile is consumed. The tick must run through GlobalTimer.update (which
-// calls Map.updateProjectiles/updateEffects, GlobalTimer.cpp:170–171), not a
+// calls Map.updateProjectiles/updateEffects, GlobalTimer.cpp:171–172), not a
 // bare Game.update.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -44,7 +44,7 @@ async function bootArena() {
 		logger: quiet,
 		getMilliseconds: () => now,
 	});
-	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1903–1905)
 	await eng.loadCampaignTemplate();
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602" });
 	eng.cache.setSearchmap("AR0602", area.searchmap);

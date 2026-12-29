@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2025 — PST's `Game.py`. Two functions only: `EnterGame` (party size, protagonist mode, then PST's
-// own HUD) and `CheckKarachUpgrade`, Dak'kon's blade upgrade, which `Actions.cpp:3034–3081` runs through
+// own HUD) and `CheckKarachUpgrade`, Dak'kon's blade upgrade, which `Actions.cpp:3037–3084` runs through
 // `RunFunction` with three arguments — the reason the port's `Game` dispatch may no longer drop them.
 
 import assert from "node:assert/strict";
@@ -165,7 +165,7 @@ test("the roll picks between dak082 and dak083 (Game.py:62–65)", () => {
 	assert.deepEqual(two.sounds, ["dak083"], "a 2 plays dak083");
 });
 
-test("RunFunction forwards the three arguments to Game.CheckKarachUpgrade (Actions.cpp:3034–3081)", () => {
+test("RunFunction forwards the three arguments to Game.CheckKarachUpgrade (Actions.cpp:3037–3084)", () => {
 	// The dispatch was the bug: a `Game` call ran `fn(facade)` and dropped every argument, so
 	// `CheckKarachUpgrade(pc, moraleDiff, levelDiff)` always saw undefined and returned false. The rule
 	// now lives in its own exported function, so the law is pinned without a live Boot.
@@ -179,7 +179,7 @@ test("RunFunction forwards the three arguments to Game.CheckKarachUpgrade (Actio
 	assert.deepEqual(svc.sounds, ["dak082"]);
 });
 
-test("an unbound module with no arguments receives the facade (Interface.cpp:1959–1967)", () => {
+test("an unbound module with no arguments receives the facade (Interface.cpp:1964–1972)", () => {
 	// `PortraitWindow` is not on the bound list, so the facade arrives as the first parameter — here a
 	// window, which GetPortraitButtons accepts and turns into six slots.
 	const window = {

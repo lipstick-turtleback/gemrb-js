@@ -4,11 +4,11 @@
 //
 // Upstream splits the law in two. `ChangeStoreItem (pc, slot, SHOP_ID)` reaches
 // `StoreActionFlags::ID`, whose only work is `si->Flags |= IE_INV_ITEM_IDENTIFIED;
-// res = ASI_SUCCESS` (GUIScript.cpp:7541–7552) — no gold. The money is
+// res = ASI_SUCCESS` (GUIScript.cpp:7559–7570) — no gold. The money is
 // `IdentifyPressed`'s: it computes `EndGold = GameGetPartyGold() - Store['IDPrice'] *
 // len(toID)` before the loop, refuses only when that total is negative, and then
 // assigns the absolute total inside the loop (`GemRB.GameSetPartyGold (EndGold)`,
-// GUISTORE.py:1471,1481). So an item whose identify refused is still paid for, and
+// GUISTORE.py:1472,1482). So an item whose identify refused is still paid for, and
 // the debit is `IDPrice × selected`, not `IDPrice × succeeded`.
 //
 // The port had both halves on the wrong side: `StoreSession.identify` debited per
@@ -69,7 +69,7 @@ test("only a missing slot is refused, and nothing ever debits", () => {
 	const { game, slots, pc, sess } = fixture();
 	sess.identify(pc, 0);
 	// STORE17-F4 (r2107): `ChangeStoreItem(..., ID)` sets the bit and answers ASI_SUCCESS with
-	// no already-identified test and no store-flag test (GUIScript.cpp:7541–7552); the two
+	// no already-identified test and no store-flag test (GUIScript.cpp:7559–7570); the two
 	// refusals this test used to pin were the port's own, so they are gone.
 	assert.deepEqual(sess.identify(pc, 0), { ok: true });
 	assert.equal(sess.identify(pc, 9).reason, "missing");

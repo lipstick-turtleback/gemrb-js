@@ -1,5 +1,5 @@
 // r1545 — verify Actor.getCombatDetails (Actor.js) against upstream
-// Actor.cpp:6985–7058: SetBaseAPRandAB(true); wi = weaponInfo[leftOrRight && dual];
+// Actor.cpp:7025–7098: SetBaseAPRandAB(true); wi = weaponInfo[leftOrRight && dual];
 // no extHeader → ok:false; THAC0Bonus = header.THAC0Bonus + launcherTHAC0Bonus
 // (negated when ReverseToHit) → ToHit.SetWeaponBonus; dmg = header.DamageBonus +
 // launcherDmgBonus + dual-hand IE_DAMAGEBONUSLEFT/RIGHT + IE_DAMAGEBONUS;

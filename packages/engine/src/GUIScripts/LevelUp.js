@@ -50,7 +50,7 @@ import {
 	learnPriestSpells,
 } from "./Spellbook.js";
 
-// LevelUp.py:319–440 uses BG2 strrefs. BG:EE dialog.tlk stores the
+// LevelUp.py:310–431 uses BG2 strrefs. BG:EE dialog.tlk stores the
 // same result labels together at 24588–24603 (see AU-2316).
 const bg2News = {
 	header: 5259,
@@ -84,7 +84,7 @@ const bgeeNews = {
 };
 
 /**
- * GetLevelUpNews (LevelUp.py:319–440) — the "what you gained" text: the 5259 header (or
+ * GetLevelUpNews (LevelUp.py:310–431) — the "what you gained" text: the 5259 header (or
  * 5261 for a reactivated base class), proficiency/skill points, the five saving throws
  * (refs 5277/5278/5279 then **5282** for breath and **5292** for spell), THAC0, the two
  * spell blocks (5373/5374 with one 61269 line per level that gained a slot, the LEVEL
@@ -105,13 +105,13 @@ export function getLevelUpNews(
 	services = null,
 	{ classes = [], reactivatedClass = null, skillPoints = 0 } = {},
 ) {
-	// LevelUp.py:373–388,431–433 and GUIScript.cpp:6132–6136 — the same signed base values on
+	// LevelUp.py:364–379,422–424 and GUIScript.cpp:6150–6154 — the same signed base values on
 	// both sides of each improvement. Upstream passes `Base = 1` at every one of those reads; a
 	// shape test (`pc.getBase ? 1 : 0`) silently answered "modified" for a duck-typed actor
 	// (LVL34-7, r2128).
 	const base = (stat) => getPlayerStat(pc, stat, 1);
 	const refs = isBGEE(services) ? bgeeNews : bg2News;
-	// LevelUp.py:392–412. Force tag expansion even when the TLK
+	// LevelUp.py:383–403. Force tag expansion even when the TLK
 	// entry lacks the tag flag. IWD:EE has its own spell template.
 	function spellTier(level) {
 		services?.SetToken?.("LEVEL", String(level));
@@ -132,7 +132,7 @@ export function getLevelUpNews(
 	if (changed) news += "\n";
 	const thaco = base(IE.IE_TOHIT);
 	if (thaco < old.thaco) news += `${getString(refs.thaco)}: ${old.thaco - thaco}\n\n`;
-	// New spell slots (GetLevelUpNews :392–412): 5373 divine / 5374 wizard, then
+	// New spell slots (GetLevelUpNews :383–403): 5373 divine / 5374 wizard, then
 	// "Level <LEVEL> Spells" (61269) per level with a new count.
 	if (spells?.deltaD > 0) {
 		news += `${getString(refs.divine)}\n`;
@@ -182,7 +182,7 @@ export function getLevelUpNews(
 }
 
 /**
- * HideSkills (LevelUp.py:279–292) — blank row `i`'s label, disable and de-image both of its
+ * HideSkills (LevelUp.py:270–283) — blank row `i`'s label, disable and de-image both of its
  * +/- buttons, then blank its value label. Used for the thief-skill rows a class has no
  * points for.
  * — verified, unit-tested (r1898-levelup-skills.test.js).
@@ -234,7 +234,7 @@ function fillSkillRoom(window, profs, services) {
 }
 
 /**
- * RedrawSkills (LevelUp.py:294–316): the HLA button is disabled when no HLA picks are left,
+ * RedrawSkills (LevelUp.py:285–307): the HLA button is disabled when no HLA picks are left,
  * and Done unlocks only when the proficiency, skill and HLA budgets are all spent.
  *
  * Port seam: upstream reads the three budgets back out of the GUI dictionary
@@ -277,8 +277,8 @@ export function levelUpChrome(svc) {
 	};
 }
 
-/** OpenLevelUpWindow (LevelUp.py:52–277) prepares the stat gains and picks.
- * The class levels are committed in LevelUpDonePress (:465–484). */
+/** OpenLevelUpWindow (LevelUp.py:52–268) prepares the stat gains and picks.
+ * The class levels are committed in LevelUpDonePress (:456–475). */
 export function openLevelUpWindow(pc, services) {
 	const { loadWindow, getString, gameData, prepareLevelUp } = services;
 	// LevelUp.py:63 — LoadWindow(3, "GUIREC"): the pack argument is mandatory,
@@ -299,7 +299,7 @@ export function openLevelUpWindow(pc, services) {
 		lore: getPlayerStat(pc, IE.IE_LORE, 1),
 		saves: [0, 1, 2, 3, 4].map((i) => getPlayerStat(pc, IE.IE_SAVEVSDEATH + i, 1)),
 	};
-	// LevelUp.py:86–182 prepares the gains during the Records press, before
+	// LevelUp.py:86–173 prepares the gains during the Records press, before
 	// another input can start a second preparation.
 	const result = prepareLevelUp?.(pc);
 	if (!result?.ok) {
@@ -307,11 +307,11 @@ export function openLevelUpWindow(pc, services) {
 		window.close();
 		return;
 	}
-	// GetNewSpells (LevelUp.py:603–657): slot counts at the new vs old level per class.
+	// GetNewSpells (LevelUp.py:594–648): slot counts at the new vs old level per class.
 	const spells = getNewSpells(pc, result?.classes ?? [], services);
 
 	// LevelUp.py:80–84 calls GetPlayerName with its default short-name argument
-	// (GUIScript.cpp:5452–5467).
+	// (GUIScript.cpp:5470–5485).
 	window.getControl(0x10000000 + 90)?.setText(pc.getShortName());
 	window.getControl(0x10000000 + 106)?.setText(getActorClassTitle(pc, gameData, getString));
 	if (corrects(services, "NAMEFONT-1"))
@@ -331,13 +331,13 @@ export function openLevelUpWindow(pc, services) {
 		hpMax?.setTooltip?.(getString(17378)); // :199 (CHU-58)
 	}
 
-	// Level1 = Level - LevelDiff (LevelUp.py:244–246); the engine level-up result
+	// Level1 = Level - LevelDiff (LevelUp.py:235–237); the engine level-up result
 	// carries both per class.
 	const classes = result?.classes ?? [{ name: "", level: 0, newLevel: 0 }];
 	const { level1, level2 } = levelUpPickerLevels(pc, classes);
 
 	const done = window.getControl(0);
-	const hla = chrome.ee ? window.getControl(126) : null; // :224 — BG2/EE only
+	const hla = chrome.ee ? window.getControl(126) : null; // :215 — BG2/EE only
 	let hlaCount = getHLACount(pc, classes, services);
 	services.setVar?.("HLACount", hlaCount);
 	let skills = null;
@@ -351,7 +351,7 @@ export function openLevelUpWindow(pc, services) {
 	// Proficiency allocation (LUProfsSelection.SetupProfsWindow BG2/EE levelup
 	// branch :92–107: sum 36, buttons 1, stars 48, labels 24, press 112, 7 rows,
 	// text area 110, scrollbar 108).
-	// LevelUp.py:247–250 — `IsBG2() or IsAnyEE()` gets the defaults; anything else passes
+	// LevelUp.py:238–241 — `IsBG2() or IsAnyEE()` gets the defaults; anything else passes
 	// `0, False, 0` (no scrollbar, weapprof from row 0).
 	const bg2OrEE = isBG2(services) || isAnyEE(services);
 	const sel = setupProfsWindow(
@@ -367,12 +367,12 @@ export function openLevelUpWindow(pc, services) {
 		services,
 	);
 
-	// LevelUp.py:253–255 — "we autohide the skills and let SetupSkillsWindow show
+	// LevelUp.py:244–246 — "we autohide the skills and let SetupSkillsWindow show
 	// them if needbe": the four thief-skill rows are blanked and their +/- pairs
 	// disabled BEFORE the setup runs, because LUSkillsSelection's own redraw only
 	// hides rows it knows about (a non-thief would otherwise show dead buttons).
 	for (let i = 0; i < 4; i++) hideSkills(window, i);
-	// LevelUp.py:256–259 — classic windows have no skill scrollbar.
+	// LevelUp.py:247–250 — classic windows have no skill scrollbar.
 	skills = setupSkillsWindow(pc, 1, window, redrawSkills, level1, level2, services, {
 		scroll: bg2OrEE,
 	});
@@ -383,14 +383,14 @@ export function openLevelUpWindow(pc, services) {
 		reactivatedClass: result.reactivatedClass,
 		skillPoints: skills?.pointsLeft ?? 0,
 	};
-	const profPoints = sel?.pointsLeft ?? 0; // LevelUp.py:247–264 reads the actual picker budget.
+	const profPoints = sel?.pointsLeft ?? 0; // LevelUp.py:238–255 reads the actual picker budget.
 	const getNews = () => getLevelUpNews(pc, old, getString, profPoints, spells, services, gains);
-	// :262–267 — the news area is 110 on BG2/EE and 42 elsewhere, where the text is the stat
+	// :253–258 — the news area is 110 on BG2/EE and 42 elsewhere, where the text is the stat
 	// overview instead of the level-up news.
 	const levelDiff = classes.map((entry) => entry.newLevel - entry.level);
 	const area = window.getControl(chrome.textArea);
 	area?.setText(chrome.ee ? getNews() : getStatOverview(pc, levelDiff, services));
-	// LevelUpInfoPress (:442–456) alternates the news and the post-level preview.
+	// LevelUpInfoPress (:433–447) alternates the news and the post-level preview.
 	let infoCounter = 1; // LevelUp.py:25 — the first press shows the preview.
 	const info = chrome.info ? window.getControl(125) : null;
 	info?.setText(getString(13707));
@@ -401,7 +401,7 @@ export function openLevelUpWindow(pc, services) {
 	if (hla && hlaCount > 0) {
 		hla.setText(getString(4954));
 		hla.setAction(ControlAction.Click, () => {
-			// LevelUp.py:501–512 redraws with zero pending picks before opening the child.
+			// LevelUp.py:492–503 redraws with zero pending picks before opening the child.
 			const pending = hlaCount;
 			hlaCount = 0;
 			redrawSkills();
@@ -415,7 +415,7 @@ export function openLevelUpWindow(pc, services) {
 				redrawSkills();
 		});
 	} else if (hla) {
-		// :228 — `HLAButton.SetFlags (IE_GUI_BUTTON_DISABLED, OP_OR)`: upstream ORs the
+		// :219 — `HLAButton.SetFlags (IE_GUI_BUTTON_DISABLED, OP_OR)`: upstream ORs the
 		// *state* constant 3 into the button's flags, which is NO_IMAGE|PICTURE
 		// (GUIDefines.py:28–29, :119), so a level-up without HLA picks shows a blank HLA
 		// button. An upstream quirk with a visible effect, kept verbatim (r1935, CHU-48).
@@ -425,11 +425,11 @@ export function openLevelUpWindow(pc, services) {
 	done?.setText(getString(11962));
 	done?.makeDefault(); // LevelUp.py:76 MakeDefault.
 	// LevelUp.py:79–80 — `DoneButton.MakeEscape()`: "also disable closing by ESC, so we
-	// don't stack upgrades". `Button::SetHotKey` (Button.cpp:690–711) starts with
+	// don't stack upgrades". `Button::SetHotKey` (Button.cpp:690–716) starts with
 	// `UnregisterHotKey()`, so ESC *replaces* the RETURN binding and the button keeps one
 	// hotkey slot: ESC now runs Done (commit + close) instead of `Window::OnKeyPress`'s
-	// `Close()` (Window.cpp:673–684). RETURN still activates the focused control
-	// (Control.cpp:326–333), so Done stays keyboard-usable.
+	// `Close()` (Window.cpp:670–681). RETURN still activates the focused control
+	// (Control.cpp:328–335), so Done stays keyboard-usable.
 	done?.makeEscape?.();
 	done?.setAction(ControlAction.Click, () => {
 		// LevelUpDonePress (:458–477): profs then skills are committed on Done.
@@ -440,7 +440,7 @@ export function openLevelUpWindow(pc, services) {
 		if (result.reactivatedClass) reactivateBaseClass(pc, result.reactivatedClass, services);
 		pc.refreshEffects?.();
 		window.close();
-		// LevelUp.py:495–498 — refresh the visible party and records after closing.
+		// LevelUp.py:486–489 — refresh the visible party and records after closing.
 		services.updatePortraitWindow?.();
 		const records = getScriptingView("WIN_TOP", 0);
 		if (records) updateActorDescription(records, pc, services);
@@ -448,7 +448,7 @@ export function openLevelUpWindow(pc, services) {
 	redrawSkills();
 	window.displayModal(ModalShadow.Gray);
 	if (done) window.setFocused(done);
-	// LevelUp.py:269–277 — the sorcerer picker is modal over Level Up.
+	// LevelUp.py:260–268 — the sorcerer picker is modal over Level Up.
 	if (spells.deltaW > 0) {
 		const tables = getCommonTables();
 		for (const c of classes) {
@@ -461,7 +461,7 @@ export function openLevelUpWindow(pc, services) {
 	}
 }
 
-/** ReactivateBaseClass (LevelUp.py:515–601) restores the former class after Done.
+/** ReactivateBaseClass (LevelUp.py:506–592) restores the former class after Done.
  * The law lives in the engine core (`core/LevelUp.js reactivateBaseClass`, r1689
  * W10-ITEM-8); this wrapper supplies the GUIScripts-only seams it needs. */
 function reactivateBaseClass(pc, reactivated, svc) {
@@ -474,7 +474,7 @@ function reactivateBaseClass(pc, reactivated, svc) {
 	);
 }
 
-/** LevelUp.py:161,458–498 — engine advancement uses the same slot calculation,
+/** LevelUp.py:161,449–489 — engine advancement uses the same slot calculation,
  * spell grants and reactivation services as the Level Up window. */
 export function levelUpServices(svc) {
 	return {
@@ -483,7 +483,7 @@ export function levelUpServices(svc) {
 			const spells = getNewSpells(actor, classes, svc);
 			return () => saveNewSpells(actor, spells, svc);
 		},
-		// LevelUp.py:532–548 — use the same proficiency rows as the picker.
+		// LevelUp.py:523–539 — use the same proficiency rows as the picker.
 		isBG2OrEE: usesBG2GUI(svc),
 		isBG1: isBG1(svc),
 		applyNamedEffect,
@@ -494,12 +494,12 @@ export function levelUpServices(svc) {
 }
 
 /**
- * GetNewSpells (LevelUp.py:603–665): per-class slot counts at the new level vs the start
+ * GetNewSpells (LevelUp.py:594–656): per-class slot counts at the new level vs the start
  * level, read from the MXSPLxxx tables by the wizard/priest branch order — **mage first**
  * (`if MageTable != "*"`), then cleric, then druid *only while no cleric has been seen*
- * (`HaveCleric`, :646–649), so a ranger/cleric multi keeps the cleric profile. Specialist
- * mages add one slot per level, but only on levels that already grant one (:637–645), and
- * a divine class always contributes its class flag for the later re-learn pass (:689–701).
+ * (`HaveCleric`, :637–640), so a ranger/cleric multi keeps the cleric profile. Specialist
+ * mages add one slot per level, but only on levels that already grant one (:628–636), and
+ * a divine class always contributes its class flag for the later re-learn pass (:680–692).
  * — verified, unit-tested (r1896-levelup-newspells.test.js).
  */
 export function getNewSpells(pc, classes, services) {
@@ -522,7 +522,7 @@ export function getNewSpells(pc, classes, services) {
 		const druidTable = classSkills?.queryField?.(c.name, "DRUIDSPELL") ?? "*";
 		const mageTable = classSkills?.queryField?.(c.name, "MAGESPELL") ?? "*";
 		const divineTable = clericTable !== "*" ? clericTable : druidTable;
-		// SaveNewSpells (:689–701) learns from all divine classes even when
+		// SaveNewSpells (:680–692) learns from all divine classes even when
 		// one of them did not determine this book's slot counts.
 		if (divineTable !== "*") out.casterFlags.push(getClassFlag(divineTable));
 		if (mageTable !== "*") {
@@ -542,7 +542,7 @@ export function getNewSpells(pc, classes, services) {
 			}
 			out.deltaW = out.newW.reduce((a, b) => a + b, 0) - out.oldW.reduce((a, b) => a + b, 0);
 		} else if (clericTable !== "*" || (druidTable !== "*" && !haveCleric)) {
-			// LevelUp.py:646–665 — a cleric can override a druid profile.
+			// LevelUp.py:637–656 — a cleric can override a druid profile.
 			haveCleric ||= clericTable !== "*";
 			const ref = clericTable !== "*" ? clericTable : getPriestSpellTable(druidTable, services);
 			const table = services.gameData?.loadTable?.(ref, true);
@@ -561,15 +561,15 @@ export function getNewSpells(pc, classes, services) {
 }
 
 /**
- * SaveNewSpells (LevelUp.py:667–701) on Done: commit the new memorizable slot counts
+ * SaveNewSpells (LevelUp.py:658–692) on Done: commit the new memorizable slot counts
  * (wizard first, and only when that delta is positive), then — for each priest level the
  * book can actually memorize (`GetMemorizableSpellsCount(…, 0)`, i.e. **bonus spells do not
- * unlock a level**, :684–687) — learn what the character gained but does not know yet
+ * unlock a level**, :675–678) — learn what the character gained but does not know yet
  * (`LearnPriestSpells`).
  *
  * Port shape: upstream re-walks `Classes` here to recompute each divine class flag; the port
  * uses the `casterFlags` `getNewSpells` already collected for exactly those classes (same
- * list, same order — `LevelUp.py:689–701`), so the two cannot drift.
+ * list, same order — `LevelUp.py:680–692`), so the two cannot drift.
  * — verified, unit-tested (r1897-levelup-savespells.test.js).
  */
 export function saveNewSpells(pc, spells, services) {

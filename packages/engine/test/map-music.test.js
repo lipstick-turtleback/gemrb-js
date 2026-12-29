@@ -1,4 +1,4 @@
-// Map::PlayAreaSong law pins — Map.cpp:2222–2281 (engine Map.js:2651+).
+// Map::PlayAreaSong law pins — Map.cpp:2213–2272 (engine Map.js:2651+).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -42,11 +42,11 @@ function mapStub(opts = {}) {
 	return { map, music, disabled, game };
 }
 
-test("Invalid song index selects day or night (Map.cpp:2237–2243)", () => {
+test("Invalid song index selects day or night (Map.cpp:2228–2234)", () => {
 	const { map, music } = mapStub({
 		songList: [3, 4],
 		playlists: { 3: "day.mus", 4: "night.mus" },
-		timeOfDay: () => 0, // TimeOfDay(0) false → night (Triggers.cpp:3975)
+		timeOfDay: () => 0, // TimeOfDay(0) false → night (Triggers.cpp:3985)
 	});
 	map.playAreaSong(0xffff);
 	assert.deepEqual(music.switched, [["night.mus", false]]);

@@ -4,7 +4,7 @@
 //   ct = header->CastingTime; if a CastingSpeedModifier record with Parameter2 == 2 exists and
 //   its Parameter1 ("max") is < 10 and below ct, then ct = max and mental speed is NOT
 //   subtracted; otherwise ct -= IE_MENTALSPEED. Then clamp(ct, 0, 10) and
-//   ticks = ct * round_size / 10, integer division (Scriptable.cpp:1360–1379).
+//   ticks = ct * round_size / 10, integer division (Scriptable.cpp:1363–1382).
 // `casting-time.test.js` pins the plain arm; this file pins the two-knob branch and the
 // SpellResRef/header bookkeeping that the page states.
 import assert from "node:assert/strict";
@@ -21,7 +21,7 @@ const SPEED_MODIFIER = parseIds(UNHARDCODED_BG2EE["effects.ids"], "effects.ids")
 /**
  * A caster that can reach `spellCast()` without a live game: one ext header with the given
  * CastingTime, a round size of 90 ticks, and `IE_AVATARREMOVAL` set so the casting-glow
- * queue is skipped (Scriptable.cpp:1386).
+ * queue is skipped (Scriptable.cpp:1389).
  */
 function caster({ castingTime = 4, roundSize = 90 } = {}) {
 	const spl = new Spell();
@@ -47,7 +47,7 @@ function caster({ castingTime = 4, roundSize = 90 } = {}) {
 /**
  * Add the `CastingSpeedModifier` record the cap arm looks for. The queue needs its own
  * `resolveEffect` seam: `hasEffectWithParam("CastingSpeedModifier", 2)` resolves the name
- * before it can match the opcode (`EffectQueue.cpp:1731–1740`).
+ * before it can match the opcode (`EffectQueue.cpp:1734–1743`).
  */
 function withCap(actor, parameter1, parameter2 = 2) {
 	actor.fxqueue = new EffectQueue({
@@ -66,7 +66,7 @@ function withCap(actor, parameter1, parameter2 = 2) {
 	return actor;
 }
 
-test("mental speed is subtracted when no cap applies (Scriptable.cpp:1373)", () => {
+test("mental speed is subtracted when no cap applies (Scriptable.cpp:1376)", () => {
 	for (const [castingTime, mentalSpeed, ticks] of [
 		[4, 0, 36],
 		[4, 2, 18],

@@ -1,13 +1,13 @@
 // DisplayStringCore's flags decide the limb — the opcode handlers must pass them.
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// FXOpcodes.cpp:4539, 8415, 8420, 8423, 4553 — upstream:
+// FXOpcodes.cpp:4560, 8415, 8420, 8423, 4553 — upstream:
 //
 //	DisplayStringCore(target, str, DS_HEAD);                 // fx_display_string / fx_float_text
 //	displaymsg->DisplayStringName(ref, GUIColors::WHITE, target,
 //	                              STRING_FLAGS::SOUND | STRING_FLAGS::SPEECH);   // :4553
 //
-// `GSUtils.cpp:468–520` routes by flags: DS_CONSOLE → the message window, DS_HEAD/DS_AREA →
+// `GSUtils.cpp:470–522` routes by flags: DS_CONSOLE → the message window, DS_HEAD/DS_AREA →
 // `Sender->overHead`, and with *neither* bit the string is shown nowhere (only its sound plays).
 // Two defects hid behind seams that did not carry the flags:
 //
@@ -16,7 +16,7 @@
 //     coincidence of the seam, not of the call site;
 //   * `fx_display_string`'s normal path went through `displayStringName(strref, target)` into
 //     `displayScriptString(target, strref, 0)`. With flags 0 an actor string has neither the
-//     console nor the head limb (`GSUtils.cpp:481–520`), so a DisplayString effect displayed
+//     console nor the head limb (`GSUtils.cpp:483–522`), so a DisplayString effect displayed
 //     **nothing at all** — upstream resolves it through `displaymsg->DisplayStringName` with
 //     SOUND|SPEECH instead.
 //
@@ -40,7 +40,7 @@ const target = (extra = {}) => ({
 	...extra,
 });
 
-test("FloatText asks for the DS_HEAD limb (FXOpcodes.cpp:8423)", () => {
+test("FloatText asks for the DS_HEAD limb (FXOpcodes.cpp:8458)", () => {
 	const calls = [];
 	const floatText = desc("FloatText", { displayStringCore: (...a) => calls.push(a) });
 	const t = target();
@@ -48,7 +48,7 @@ test("FloatText asks for the DS_HEAD limb (FXOpcodes.cpp:8423)", () => {
 	assert.equal(calls.length, 1);
 	assert.equal(calls[0][0], t);
 	assert.equal(calls[0][1], 1234);
-	assert.equal(calls[0][2], DSF.HEAD, "flags 0 would show nothing at all (GSUtils.cpp:497–520)");
+	assert.equal(calls[0][2], DSF.HEAD, "flags 0 would show nothing at all (GSUtils.cpp:499–522)");
 });
 
 test("FloatText's verbal-constant mode also asks for DS_HEAD (:8420)", () => {

@@ -138,7 +138,7 @@ test("r1976 GetRace packs the subrace into the race id (IDLUCommon.py:41–46)",
 	}
 });
 
-test("r1976 SetupSavingThrows writes the race row, then the class difference (IDLUCommon.py:48–93)", () => {
+test("r1976 SetupSavingThrows writes the race row, then the class difference (IDLUCommon.py:48–92)", () => {
 	const saveRace = table({ HUMAN: { 0: 1, 1: 2, 2: 3 } });
 	const fighterSaves = table({ 0: { 0: 2, 1: 0, 2: 0 }, 1: { 0: 4, 1: 1, 2: 1 } });
 	const classes = table({ FIGHTER: { SAVE: "SAVFTR", CLASS: 1 } });

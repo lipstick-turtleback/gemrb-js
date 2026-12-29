@@ -363,7 +363,7 @@ export function extractCites(body) {
 	const cites = [];
 	const re = /([A-Za-z0-9_]+\.cpp):(\d+)(?:\s*[–-]\s*(\d+))?/g;
 	// A cite names its file once and may continue the list inside the same
-	// parenthesis: `Map.cpp:2210–2219, 2915–2932` is two ranges of Map.cpp. A
+	// parenthesis: `Map.cpp:2201–2210, 2915–2932` is two ranges of Map.cpp. A
 	// continuation counts only when it ends at a closing paren or clause boundary,
 	// so prose after a cite ("6 levels of x") stays out, and the scan resumes right
 	// after the named cite so a second named cite on the same line still matches.
@@ -390,7 +390,7 @@ export function extractCites(body) {
 
 /**
  * Does this cite document the given upstream span? Overlap, not containment of
- * the start line: `Actor.cpp:4240–4280` documents the body spanning :4241–4280.
+ * the start line: `Actor.cpp:4278–4318` documents the body spanning :4241–4280.
  */
 export function citeCoversSpan(cite, file, spanStart, spanEnd) {
 	if (basename(cite.file, ".cpp") !== basename(file ?? "", ".cpp")) return false;
@@ -401,7 +401,7 @@ export function citeCoversSpan(cite, file, spanStart, spanEnd) {
  * Bare `:NNN` cites a JS body carries for its own upstream span.
  *
  * The census cannot attribute a cite that names no file, so a port that writes
- * `// :1471` instead of `// Actor.cpp:1471` scores UNCITED on every such body
+ * `// :1471` instead of `// Actor.cpp:1474` scores UNCITED on every such body
  * (the D-4b family). This finds the ones that are safe to name: the cited line
  * must fall inside the span of the upstream function the definition is paired
  * with, so the attribution is the census's own, not a guess. Overlapping spans
@@ -455,7 +455,7 @@ function normalizeFlagToken(text) {
  *
  * A feature branch is often moved into a named helper for readability —
  * `Map::UpdateScripts` asks `core->HasFeature(GFFlags::RULES_3ED)` inline
- * (`Map.cpp:509`), while the port asks `this.#isThirdEdition(game)`, whose body
+ * (`Map.cpp:510`), while the port asks `this.#isThirdEdition(game)`, whose body
  * names the flag. Scanning only the caller reported the flag as dropped, which
  * is a false positive about the port, not a finding.
  *
@@ -1080,7 +1080,7 @@ export function scanJsFunctions(source) {
 /** Metrics for one JS definition, with the upstream span for cite accounting. */
 /**
  * Joint doc blocks: a comment that names several upstream methods
- * ("OnMouseEnter / OnMouseLeave (Control.cpp:296–304)") is written once, above
+ * ("OnMouseEnter / OnMouseLeave (Control.cpp:298–306)") is written once, above
  * the first of them, so the later bodies would read as UNCITED although the port
  * did cite them. Map each definition to the doc text of the definition before it
  * in the file; the citation only counts for a row whose upstream name appears in
@@ -1153,7 +1153,7 @@ export function jsFunctionMetrics(jsScan, definition, upstream, sharedDoc = "") 
 	// slice, including the doc block above the definition.
 	const rawBody = jsScan.raw.slice(definition.bodyStart, definition.bodyEnd);
 	const rawDoc = jsScan.raw.slice(definition.docStart ?? definition.bodyStart, definition.bodyEnd);
-	// A joint doc block ("OnMouseEnter / OnMouseLeave (Control.cpp:296–304)") is
+	// A joint doc block ("OnMouseEnter / OnMouseLeave (Control.cpp:298–306)") is
 	// written once above the FIRST of the methods it names, so the later bodies
 	// would read as UNCITED although the port did cite them. The shared block
 	// counts only when it names this upstream function (r1933).

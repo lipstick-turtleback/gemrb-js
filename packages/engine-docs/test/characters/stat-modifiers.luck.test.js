@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // mechanics/characters/stat-modifiers.md, the fatigue-to-luck limb. `RefreshPCStats` writes
-// `Modified[IE_LUCK] += ResolveStatBonus(this, "luck")` (`Actor.cpp:3209`), i.e. the luck a
+// `Modified[IE_LUCK] += ResolveStatBonus(this, "luck")` (`Actor.cpp:3219`), i.e. the luck a
 // tired party member loses comes out of `fatigmod.2da` through a three-column protocol:
 // column 0 is the stat name, column 1 the sub-table's check column (−1 = look the actor's
 // stat up by row name), column 2 the column to read from the matched sub-table row
-// (`Interface.cpp:4177–4212`). The same routine reads `dstable` at `FXOpcodes.cpp:4864`.
+// (`Interface.cpp:4175–4210`). The same routine reads `dstable` at `FXOpcodes.cpp:4891`.
 // Every expectation below is computed from that protocol, not from the port.
 import assert from "node:assert/strict";
 import test from "node:test";

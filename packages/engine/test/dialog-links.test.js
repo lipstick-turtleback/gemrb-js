@@ -131,7 +131,7 @@ function scene(features = [], map = null) {
 	});
 	runtime.dialogHandler = handler;
 	runtime.gameControl = control; // core->GetGameControl(), as boot.js wires it
-	// MoveNearerTo (GSUtils.cpp:1606–1682) drives the actor's own WalkTo/UseExit.
+	// MoveNearerTo (GSUtils.cpp:1636–1716) drives the actor's own WalkTo/UseExit.
 	for (const actor of [pc, npc]) {
 		actor.walkTo = (point, walkFlags, range) => moves.push([actor, point, walkFlags, range]);
 		actor.useExit = (id) => moves.push(id);
@@ -146,7 +146,7 @@ function scene(features = [], map = null) {
 	return { pc, npc, area, game, control, handler, runtime, textCompiler, moves, events, refs, run };
 }
 
-test("NIDSpecial10/11/12 share the canonical NoAction handler (GameScript.cpp:835–837)", () => {
+test("NIDSpecial10/11/12 share the canonical NoAction handler (GameScript.cpp:839–841)", () => {
 	const { npc, runtime, run, refs } = scene();
 	const noAction = runtime.actions[19];
 	assert.equal(typeof noAction, "function");
@@ -249,7 +249,7 @@ test("NearbyDialog aliases and InView require their respective range and LOS che
 	const { pc, npc, runtime } = scene([], map);
 	pc.setBase(IE.IE_VISUALRANGE, 28);
 	pc.setPos(new Point(0, 0));
-	// Range/LOS measure in searchmap tiles (Triggers.cpp:1546–1572): 64 px = 4 tiles
+	// Range/LOS measure in searchmap tiles (Triggers.cpp:1556–1582): 64 px = 4 tiles
 	npc.setPos(new Point(64, 0));
 	const evaluate = (text) => runtime.evaluateString(pc, text);
 	for (const name of ["NearbyDialog", "NearbyDialogue"]) {
@@ -417,7 +417,7 @@ test("checked dialogue references reject hostile or protected actors, and toggli
 	assert.equal(events.filter((event) => event.type === "verbal").length, before);
 });
 
-// --- CharName (Triggers.cpp:3225–3234) ---
+// --- CharName (Triggers.cpp:3235–3244) ---
 
 const charNameHandlers = Object.fromEntries(dialogTriggerLinks.map(([name, fn]) => [name, fn]));
 

@@ -25,7 +25,7 @@ as `GameDataPath = "data"`), strings (`GameType = "auto"`, `Encoding = "default"
 `UseAsLibrary = false`, `CaseSensitive` **true on non-WIN32 and false on WIN32**
 — `:60–62`). Two path lists carry six CD slots (`MAX_CD = 6`, `:24`) and `ModPath`; `vars` is the
 leftover dictionary of every key the loader did not consume (`InterfaceConfig.h:116`, filled at
-`InterfaceConfig.cpp:354–357`). The nine relative defaults and `SaveAsOriginal`'s integer type are
+`InterfaceConfig.cpp:353–356`). The nine relative defaults and `SaveAsOriginal`'s integer type are
 read back by [the executable tests](../../test/runtime/configuration.test.js).
 
 **Law:** the struct's defaults are what holds when the user's `gemrb.cfg` is silent, so they are
@@ -49,7 +49,7 @@ then `SYSCONF_DIR`, then, when the binary name differed, two more with the packa
 finally `./GemRB.cfg` (`:144–151`) — no config at all is not an error (`:151`).
 The port's host supplies the file; the search order is a host concern.
 
-## 3. Applying a dictionary (`core/InterfaceConfig.cpp:154–360`)
+## 3. Applying a dictionary (`core/InterfaceConfig.cpp:154–359`)
 
 Three consuming lambdas, in this order, and every key they take is **erased** so it cannot also land
 in `vars`:
@@ -63,15 +63,15 @@ in `vars`:
 Then the **clamps**, which are laws rather than conveniences:
 
 - `MaxPartySize` is clamped to `[1, 10]` at `:179` — a config asking for 20 gets 10.
-- `PathfinderThreadsCount` (`:306–318`): a **negative** value means "detect", and detection is
+- `PathfinderThreadsCount` (`:305–317`): a **negative** value means "detect", and detection is
   `Clamp(hardwareThreads - 1, 2, 8)` (`:28–32`) logged at MESSAGE; a value above 65 535 is clamped
   down with a WARNING.
-- `PathfinderMainThreadMode` (`:320–327`): only `immediate` and `queued` survive; anything else is a
+- `PathfinderMainThreadMode` (`:319–326`): only `immediate` and `queued` survive; anything else is a
   WARNING and becomes `immediate`.
 - `ModPath` and each `CD1…CD6` are exploded on the platform's `PathListSeparator` and resolved
-  (`:329–352`); an absent `CDn` is **constructed** as two candidates, `GamePath/CDn` then
+  (`:328–351`); an absent `CDn` is **constructed** as two candidates, `GamePath/CDn` then
   `GamePath/GameDataPath/CDn`.
-- Everything left in the dictionary becomes an integer in `vars` (`:354–357`).
+- Everything left in the dictionary becomes an integer in `vars` (`:353–356`).
 
 ## 4. The game-path probe and the version check
 
@@ -79,8 +79,8 @@ See [game profiles](game-profiles.md) for the later choice of type, GUI director
 
 - `LoadFromDictionary` (`InterfaceConfig.cpp`) probes `GamePath/chitin.key`; if that is missing it tries `../chitin.key` and
   `../../chitin.key`, adopting the parent that works, else falls back to the `demo` layouts — `../demo/chitin.key` first,
-  then `<GemRBPath>/demo/chitin.key` — and sets `GameType = "demo"` (`:252–284`). The demo branch is reached only when
-  all three probes miss (`gameFound = false`, `:265`), so a parent hit always wins over a demo tree beside it. That is
+  then `<GemRBPath>/demo/chitin.key` — and sets `GameType = "demo"` (`:251–283`). The demo branch is reached only when
+  all three probes miss (`gameFound = false`, `:264`), so a parent hit always wins over a demo tree beside it. That is
   why a config with no `GamePath` can still boot. The chain is pinned in
   [configuration.probe.test.js](../../test/runtime/configuration.probe.test.js), which drives `fileExists` and
   records the probe order: one probe for a valid path, `../chitin.key` before `../../chitin.key`, and `../demo` before

@@ -22,8 +22,8 @@ that one starts.
    options, TLK, palettes, sounds, window manager (again `!UseAsLibrary`,
    `:561–566`), then unconditionally **`QuitFlag = QF_CHANGESCRIPT`** (`:568`); tables,
    keymaps (`!UseAsLibrary`, `:634`). Video/audio/fonts/cursors come from the
-   helpers Init calls (`:1085–1284`). Init loads **no game, no area, no party**.
-3. **`Interface::Main`** (`:995–1081`), every frame:
+   helpers Init calls (`:1086–1286`). Init loads **no game, no area, no party**.
+3. **`Interface::Main`** (`:996–1082`), every frame:
    `while (QuitFlag && QuitFlag != QF_KILL) HandleFlags();` → if `gamectrl`:
    `HandleEvents` + `HandleGUIBehaviour` → `GameLoop` on the tick →
    `DrawWindows`.
@@ -49,7 +49,7 @@ is through scripts that raise flags**:
 | Library use (no GUI) | none — `UseAsLibrary` never arms `Start` (`:404`) and never runs `Main`                                                                                                                        | —                                                          |
 
 `GemRB.LoadGame` is `SetupLoadGame` (`plugins/GUIScript/GUIScript.cpp:326–333` →
-`Interface.cpp:2500–2505`): it only queues `gameToLoad` and raises `QF_LOADGAME`;
+`Interface.cpp:2505–2510`): it only queues `gameToLoad` and raises `QF_LOADGAME`;
 the load happens in the next `HandleFlags`. The demo's comment says why
 `SetupGame` is a separate script: "so the game loop runs and the load happens
 before other code (eg. CreatePlayer) depending on it".
@@ -73,7 +73,7 @@ One function, and its order is upstream's. Bare names below are in `boot.js`:
    tree); the port needs the same release because hosts boot again in the same realm.
 2. **The first plugin** — `registerPngPlugin({ compression })`: without it
    `IsAvailable(IE_PNG_CLASS_ID)` is false and no `.png` portrait can be decoded
-   (`Interface.cpp:2276–2281`).
+   (`Interface.cpp:2281–2286`).
 3. **Config and Interface statics** — `setConfig`, the dictionary reset,
    `QuitFlag = QF_CHANGESCRIPT` and `SetNextScript("Start")` only under `!UseAsLibrary`
    (`Interface.cpp:404–408,568`), empty gamectrl/worldmap and the worldmap name, the VFS config, `CachePath` and the `KeepCache` sweep.
@@ -82,20 +82,20 @@ One function, and its order is upstream's. Bare names below are in `boot.js`:
    (`detectGameType`, then `remountGameType`; [game profiles](game-profiles.md)) and indexes `chitin.key`. The boot logs the keyed resource count, or
    reports that the mount has no `chitin.key`.
 5. **gemrb.ini** — `loadGemRBINI` → `loadGemRBFeatures` → `setGameFeatures`, plus the
-   death-var format (`Interface.cpp:1497–1604`), i.e. the GFFlags set
+   death-var format (`Interface.cpp:1498–1609`), i.e. the GFFlags set
    [game-features](game-features.md) documents. The ini is the `gemrb` resref read through the
-   search path (`Interface.cpp:1499`), so a `gemrb.ini` in the game's `override/` beats the
+   search path (`Interface.cpp:1500`), so a `gemrb.ini` in the game's `override/` beats the
    mounted `unhardcoded/<GameType>` copy, as a mod expects (UE-UA-3, r2171). The vendored map is
    read only when the search path has no copy, with a warning.
 6. **Drivers** — audio (`setAudioDriver`; `NullSound` and a WARNING when the host has no
-   device) and video (`Interface.cpp:1083–1151`).
+   device) and video (`Interface.cpp:1084–1152`).
 7. **Tables** — the `gametime` table, or the vendored BG2 fallback with a warning
    (CLK-4 in [clocks](clocks.md)); then the TLK cache and the feedback
    seams.
 8. **Registries that need only the cache** — the effect-opcode registry and the
    projectile services/server.
 9. **`GameData`** — `new GameData(...)`, then the scalar half of gemrb.ini that
-   needs it (`loadGemRBINIScalars`, `Interface.cpp:1529–1599`) and the class tables.
+   needs it (`loadGemRBINIScalars`, `Interface.cpp:1534–1604`) and the class tables.
 10. **`Game`** — `new Game({...})`, then every effect plugin's initializer
     (`Globals::Init`), the script runtime and the real-time tick.
 
@@ -131,14 +131,14 @@ open by design and one is gated:
 | #   | Divergence                                                                                                     | Status today                                                                                                                                 |
 | --- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2970`); `r2282-dev-start.test.js`                    |
-| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`boot.js:9301–9304`), and `clearNextScript` survives only for headless drivers (D5)   |
-| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8879`) |
+| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`boot.js:9302–9305`), and `clearNextScript` survives only for headless drivers (D5)   |
+| D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8880`) |
 | D4  | Two loops: `runMenus`'s pre-game loop, then the host's game frame loop; area load happens between them         | **open** — `packages/host/src/menus.js:63,69` then `packages/host/src/frame-loop.js`                                                         |
-| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:9159` (`clearNextScript`, "hosts use armDevStart")                                                             |
-| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`enterFromMenus`, `boot.js:9171`)                                           |
+| D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:9160` (`clearNextScript`, "hosts use armDevStart")                                                             |
+| D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` lets the host refuse by name (`enterFromMenus`, `boot.js:9172`)                                           |
 
-A load into a running game replaces it, as `LoadGame` does in GemRB, all or none (`Interface.cpp:2507–2620`). The engine's
-`loadSavedGame` (`boot.js:8799`) keeps the one `Game` object and empties it only after every file of the save has been read (RELOAD-1).
+A load into a running game replaces it, as `LoadGame` does in GemRB, all or none (`Interface.cpp:2512–2625`). The engine's
+`loadSavedGame` (`boot.js:8800`) keeps the one `Game` object and empties it only after every file of the save has been read (RELOAD-1).
 A failure is logged as `Unable to load game.` and thrown on, so that the flag pump drops the queued follow-up actions
 (`Interface.js:4131–4132`). The page restarts its session for a load instead.
 
@@ -182,22 +182,22 @@ Rules for every entry:
    in `QF_LOADGAME` (`Interface.cpp:845–851`). The port's load is async, so the pass
    stops there and resumes, `QF_ENTERGAME` included, once it settles. Meanwhile the
    frame only draws, like upstream's main loop blocked inside `LoadGame` (BO-6).
-   Resuming starts at `:853` after the load. The timer sweep (`:1030–1039`) and
+   Resuming starts at `:853` after the load. The timer sweep (`:1031–1040`) and
    detach/reset (`:831–837`) have already run in that iteration. Destroying
    the Interface abandons the pass and prevents the old load from publishing
    a game or world map (`:676–699,2607–2609`, ALF-1/2).
    Missing or invalid input rejects the pass and drops entry and script
-   change. GemRB aborts on a load error (`:2614–2620`), while the hosted
+   change. GemRB aborts on a load error (`:2619–2625`), while the hosted
    port logs it and leaves the process running (ALF-3).
    The pre-game host settles entry with that same error and releases its
    prepared windows. A missing dev-slot lookup reaches the same status
    before any load is queued (ALF-5).
    With a null holder, LoadGame instead reads the configured default GAM
-   and WMPs (`:2539–2545`, ALF-4). An explicit GAM version only selects
+   and WMPs (`:2544–2550`, ALF-4). An explicit GAM version only selects
    the output format with SaveAsOriginal enabled (`GAMImporter.cpp:70–81`).
 4. **Library users** (CLI, data audits that never tick) — `config.UseAsLibrary = true`:
    no `Start` armed (`:404–408`). Library mode also changes gameplay paths
-   (`Map.initActors` skipped, `Map.cpp:1718`; party gold pooling off, `Actor.cpp:1277`;
+   (`Map.initActors` skipped, `Map.cpp:1700`; party gold pooling off, `Actor.cpp:1279`;
    area animations unstarted; item charges unsanitized), so **gameplay drivers are not
    library users**.
 5. **Headless gameplay drivers** (unit-test harnesses, soak probes) that build a game by
@@ -258,18 +258,18 @@ the old page, so nothing of an old game can act twice.
 
 ## A re-boot returns every `Interface` member to its member initialiser (r2115)
 
-Upstream's `Interface` is an object with member initialisers (`Interface.h:324–326`, `:358`, `:366`), so a
+Upstream's `Interface` is an object with member initialisers (`Interface.h:326–328`, `:360`, `:368`), so a
 new one starts empty, without a movie player, and with `EventFlag = EF_CONTROL`. The port's boot order
 represents the object with module-level stores plus `destroyInterface()` (step 0 of the next boot), and its
 contract is that the stores return to their constructed state. Three did not:
 
-- `EventFlag` (`Interface.h:366`). A boot that ended with flags pending handed them to the next boot:
+- `EventFlag` (`Interface.h:368`). A boot that ended with flags pending handed them to the next boot:
   measured `4253` → `4253` across boot 2 instead of `1`, i.e. a stale `EF_SELECTION` (128) bit. Boot 2's
   first `HandleEvents` then ran `SelectionChanged`, `UpdateAnimation`, `PortraitWindow.UpdatePortraitWindow`
   and `ActionsWindow.UpdateActionsWindow` from boot 1's leftovers. This is the one piece of state a browser
   re-boot did **not** re-initialise, and the reason the owner's "the second load is broken" report had a
   real smell behind it (`RB-R25-1`).
-- The three palette stores (`Interface.h:400–402`) and `moviePlayer` (`Interface.h:358`) were left as the
+- The three palette stores (`Interface.h:402–404`) and `moviePlayer` (`Interface.h:360`) were left as the
   previous boot had them (RB-R25-2/3).
 
 The round also censused the whole lifecycle so a later audit does not have to: 98 module-level mutable
@@ -307,7 +307,7 @@ the callback moving with the instance).
 
 ## Quitting returns to a reset Game, and the death window needs a computed window pack (r2117)
 
-- `Interface::QuitGame` (`Interface.cpp:2476–2496`) stops the cutscene, hard-ends the music, stops the
+- `Interface::QuitGame` (`Interface.cpp:2481–2501`) stops the cutscene, hard-ends the music, stops the
   ambients, then `game.reset()` + `worldmap.reset()`, `SetNextScript("Start")` only when
   `BackToMain`, and `GSUpdate(true)`. The port's `quitGame` seam list was complete except the Game
   reset: `gameReset` was declared, read at `Interface.js:1515`, and **never supplied by any caller**
@@ -358,7 +358,7 @@ process exit, so the port has to reproduce both halves — and the one that matt
 
 ## `GetSystemVariable`'s types, and a ported law with no caller is dead code (r2118)
 
-- **`GemRB.GetSystemVariable` answers a string or an int, not "the field".** `GUIScript.cpp:9657–9696`
+- **`GemRB.GetSystemVariable` answers a string or an int, not "the field".** `GUIScript.cpp:9676–9715`
   is `int value = 0; path_t path;` … `if (path.length()) return PyString(path); else
 return PyLong(value);`: the four PATH ids (`SV_GAMEPATH`, `SV_SAVEPATH`, `SV_INICONFIG`,
   `SV_UNHARDCODEDPATH`) answer the path when set and the **int 0** when not, and the numeric ids answer

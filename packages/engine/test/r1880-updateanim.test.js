@@ -1,8 +1,8 @@
 // r1880 — GUICommonWindows.UpdateAnimation (GUICommonWindows.py:32–66), the PST
 // EF_UPDATEANIM callback. It had no pin at all, and its disguise read was aimed at
 // the wrong dictionary: `GemRB.GetGameVar ("APPEARANCE")` (`:40`) is the GAME GLOBAL
-// store (`GemRB_GetGameVar` → `game->GetGlobal`, GUIScript.cpp:4175–4182), while
-// `GetVar` is the GUI dictionary (GUIScript.cpp:4053–4065). The writers are
+// store (`GemRB_GetGameVar` → `game->GetGlobal`, GUIScript.cpp:4176–4183), while
+// `GetVar` is the GUI dictionary (GUIScript.cpp:4054–4066). The writers are
 // `GemRB.SetGlobal ("APPEARANCE", "GLOBAL", …)` calls (InventoryCommon.py:111, 148,
 // 153), so the port's `getVar` read could never see a disguise.
 // SPDX-License-Identifier: GPL-2.0-or-later

@@ -66,7 +66,7 @@ export class WindowManager {
 	static TooltipTime = 0;
 	/** static Holder<Sprite2D> CursorMouseUp/CursorMouseDown (WindowManager.h:45–46),
 	 * the standard arrow pair assigned from the engine cursor table by
-	 * Interface::LoadSprites (Interface.cpp:1222–1223) and cleared again when the
+	 * Interface::LoadSprites (Interface.cpp:1223–1224) and cleared again when the
 	 * interface tears down (Interface.cpp:679–680). */
 	static CursorMouseUp = null;
 	static CursorMouseDown = null;
@@ -145,7 +145,7 @@ export class WindowManager {
 	/** LoadWindow (WindowManager.cpp:87–100) — switch the pack, then reuse the
 	 * already-aliased window (GetWindow) or instantiate it from the pack, anchor
 	 * it at the requested screen position and focus it. A missing position is
-	 * GemRB.LoadWindow's default, Window::PosCentered (GUIScript.cpp:523). */
+	 * GemRB.LoadWindow's default, Window::PosCentered (GUIScript.cpp:521). */
 	loadWindow(windowId, ref, pos = WindowPosition.Centered) {
 		const loaded = this.guifact?.loadWindowPack?.(ref) ?? false;
 		if (!loaded) {
@@ -156,7 +156,7 @@ export class WindowManager {
 		if (win && !this.isOpenWindow(win)) win = null;
 		if (!win) win = this.guifact?.getWindow?.(windowId) ?? null;
 		if (!win) {
-			// GUIScript.cpp:528 ABORT_IF_NULL — the script aborts on a missing window;
+			// GUIScript.cpp:526 ABORT_IF_NULL — the script aborts on a missing window;
 			// rule 12 turns that into a logged refusal instead of a silent null.
 			Log(LogLevel.ERROR, "GUI", "LoadWindow {}: window {} not found in the pack", windowId, ref);
 			return null;
@@ -172,7 +172,7 @@ export class WindowManager {
 					ref,
 				);
 			}
-			// GUIScript.cpp:527–529: the GemRB.LoadWindow binding turns the RGBA
+			// GUIScript.cpp:525–527: the GemRB.LoadWindow binding turns the RGBA
 			// buffer on for every loaded window (top-window loaders clear it again);
 			// that binding is folded into this seam.
 			win.setFlags(WindowFlags.AlphaChannel, BitOp.OR);
@@ -230,7 +230,7 @@ export class WindowManager {
 
 	/** GetGameWindow (WindowManager.h:145) — the borderless root window. Its
 	 * `View::Cursor` trumps every other cursor (WindowManager.cpp:503–510) and is
-	 * where Interface::DragItem installs the dragged item (Interface.cpp:3155). */
+	 * where Interface::DragItem installs the dragged item (Interface.cpp:3157). */
 	getGameWindow() {
 		return this.gameWin ?? null;
 	}
@@ -326,8 +326,8 @@ export class WindowManager {
 	 * pushes it with the window's screen origin), then the HUD buffer (screen
 	 * sized, cleared every frame) takes the modal window and the mouse tooltip.
 	 * The pushed buffers stay on the Video stack; the driver's SwapBuffers
-	 * composites them in push order (SDL20Video.cpp:293–313). The drawFrame flag drives
-	 * DrawWindowFrame (the STON* ornate border sprites, :708–710, 588–617), which lands
+	 * composites them in push order (SDL20Video.cpp:295–315). The drawFrame flag drives
+	 * DrawWindowFrame (the STON* ornate border sprites, :709–711, 588–617), which lands
 	 * on the HUD buffer above every window. */
 	drawWindows(video) {
 		if (this.hudVideo !== video) {
@@ -550,7 +550,7 @@ export class WindowManager {
 
 	/** GetScreenshot (WindowManager.cpp:734–756): a shot of one window's buffer, or
 	 * the whole screen redrawn without mouse elements, scaled down by ratio. The
-	 * video driver's GetScreenshot is the injected seam (Video.js, Video.h:169). */
+	 * video driver's GetScreenshot is the injected seam (Video.js, Video.h:171). */
 	getScreenshot(video, win = null, scaleDownRatio = 0) {
 		let screenshot;
 		if (win) {
@@ -825,7 +825,7 @@ export class WindowManager {
 	}
 
 	#dispatchTo(window, event) {
-		// Screen-space event pos; Window::DispatchEvent converts once (Window.cpp:515).
+		// Screen-space event pos; Window::DispatchEvent converts once (Window.cpp:518).
 		return window.dispatchEvent(event);
 	}
 

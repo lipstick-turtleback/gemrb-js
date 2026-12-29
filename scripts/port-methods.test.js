@@ -24,7 +24,7 @@ test("r1928: every upstream method of the class-based partial files resolves", (
 	assert.equal(present, total);
 	// Pinned so a ledger/oracle change that drops a name fails loudly instead of
 	// silently shrinking the measured population.
-	assert.equal(total, 1259);
+	assert.equal(total, 1263);
 });
 
 test("r1945: the measured population is explicit, so a finished file stays measured (LB-4)", () => {

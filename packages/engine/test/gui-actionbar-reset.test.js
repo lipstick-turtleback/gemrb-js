@@ -1,14 +1,14 @@
 // Pin the two halves of the item-drag operation's environment:
-//   1. Window::DispatchEvent's GEM_MB_MENU arm (Window.cpp:579–592) — a right-press
+//   1. Window::DispatchEvent's GEM_MB_MENU arm (Window.cpp:582–595) — a right-press
 //      that lands on empty window space (target NULL → `target = this`) or on a
-//      disabled control calls Interface::ResetActionBar (Interface.h:723–727) and is
+//      disabled control calls Interface::ResetActionBar (Interface.h:730–734) and is
 //      still absorbed; the action button never resets, and a target-less press tracks
-//      the window itself (DispatchMouseDown, Window.cpp:388–401).
-//   2. Interface::ItemDragOp (Interface.h:258–266, Interface.cpp:175–204) as a real
+//      the window itself (DispatchMouseDown, Window.cpp:391–404).
+//   2. Interface::ItemDragOp (Interface.h:260–268, Interface.cpp:175–204) as a real
 //      DragOp over the static dummy control ("itembutton"), with ~ItemDragOp refocusing
 //      WIN_INV on every path that clears the owned operation
 //      (Interface::ReleaseDraggedItem / DragItem's destroy-old branch,
-//      Interface.cpp:3135–3156).
+//      Interface.cpp:3137–3158).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -63,21 +63,21 @@ function press(win, [x, y], button) {
 	return win.dispatchEvent({ type: EventType.MouseDown, pos: new Point(x, y), button });
 }
 
-test("A right-press on empty window space resets the action bar and tracks the window (Window.cpp:579–592, 388–401)", () => {
+test("A right-press on empty window space resets the action bar and tracks the window (Window.cpp:582–595, 388–401)", () => {
 	let resets = 0;
 	const raised = [];
 	const win = makeWindow({ resetActionBar: () => resets++ }, (w) => raised.push(w));
 
 	// The action button on empty space: no reset, but the window raises itself and
-	// becomes the tracking view (Window.cpp:391–397 with target = this, 585–586).
+	// becomes the tracking view (Window.cpp:394–400 with target = this, 585–586).
 	assert.equal(press(win, [95, 35], GEM_MB.ACTION), true);
 	assert.equal(resets, 0, "only GEM_MB_MENU resets");
 	assert.equal(win.trackingView, win, "a target-less press retargets to the window");
 	assert.equal(win.focusedView(), win, "TrySetFocus(target) with target = this");
-	assert.deepEqual(raised, [win], "only GEM_MB_ACTION raises the window (Window.cpp:391–393)");
+	assert.deepEqual(raised, [win], "only GEM_MB_ACTION raises the window (Window.cpp:394–396)");
 
 	// Releasing outside every control dispatches nothing and drops the tracking
-	// (Window.cpp:410–412: the tracked view is not the target and does not track a
+	// (Window.cpp:413–415: the tracked view is not the target and does not track a
 	// press, so the release reaches nobody).
 	assert.equal(
 		win.dispatchEvent({
@@ -101,7 +101,7 @@ test("A right-press on empty window space resets the action bar and tracks the w
 	assert.equal(bare.trackingView, bare);
 });
 
-test("A right-press on a disabled control resets the action bar and is absorbed (Window.cpp:588–591)", () => {
+test("A right-press on a disabled control resets the action bar and is absorbed (Window.cpp:591–594)", () => {
 	let resets = 0;
 	const seen = [];
 	const win = makeWindow({ resetActionBar: () => resets++ });
@@ -123,7 +123,7 @@ test("A right-press on a disabled control resets the action bar and is absorbed 
 	assert.equal(resets, 1, "only GEM_MB_MENU resets");
 	assert.equal(win.trackingView, null);
 
-	// A live control is neither absorbed nor a reset (Window.cpp:587 → break).
+	// A live control is neither absorbed nor a reset (Window.cpp:590 → break).
 	const live = new Button(new Region(50, 10, 20, 20));
 	live.onMouseDown = () => seen.push("live");
 	win.addSubview(live);
@@ -154,7 +154,7 @@ function fakeGameData({ icon = "IICON01", itm = true } = {}) {
 	};
 }
 
-test('The dragged item is a DragOp over the shared dummy control bound to "itembutton" (Interface.h:252–266, Interface.cpp:175–196)', () => {
+test('The dragged item is a DragOp over the shared dummy control bound to "itembutton" (Interface.h:254–268, Interface.cpp:175–196)', () => {
 	const gd = fakeGameData();
 	const item = { ItemResRef: "MISC01" };
 	dragItem(item, gd);
@@ -165,7 +165,7 @@ test('The dragged item is a DragOp over the shared dummy control bound to "itemb
 
 	// ItemDragOp : Control::ControlDragOp : DragOp — the JS port derives it straight
 	// from DragOp (see the class comment); the drag protocol it must satisfy is the
-	// base's, and the operation owns the CREItem (`class CREItem`, Inventory.h:144).
+	// base's, and the operation owns the CREItem (`class CREItem`, Inventory.h:145).
 	assert.ok(op instanceof ItemDragOp);
 	assert.ok(op instanceof DragOp, "the interface drag is a DragOp");
 	assert.equal(op.item, item);
@@ -233,7 +233,7 @@ test("Clearing the dragged item runs ~ItemDragOp on every path (Interface.cpp:19
 	assert.equal(getDraggedItem(gd), null, "the unique_ptr slot is empty");
 
 	// DragItem's destroy-old branch clears the incumbent the same way — including the
-	// WARNING that the release was forgotten (Interface.cpp:3145–3148).
+	// WARNING that the release was forgotten (Interface.cpp:3147–3150).
 	dragItem({ ItemResRef: "MISC12" }, gd);
 	const sink = [];
 	withLogCapture(() => dragItem({ ItemResRef: "MISC13" }, gd), sink);
@@ -262,7 +262,7 @@ test("An interface drag fires no DragDropSource/DragDropDest action (Control.h:9
 	dummy.setAction(ControlAction.DragDropDest, null);
 
 	// Real controls never accept an item drag either: "itembutton" exists on the dummy
-	// alone (Control.cpp:251–261 matches on the bound GUI variable).
+	// alone (Control.cpp:253–263 matches on the bound GUI variable).
 	const real = new Control(new Region(0, 0, 10, 10));
 	real.varName = "INV01";
 	assert.equal(real.acceptsDragOperation(new ItemDragOp({ ItemResRef: "MISC22" }, gd)), false);

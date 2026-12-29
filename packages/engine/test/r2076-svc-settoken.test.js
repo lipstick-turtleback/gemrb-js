@@ -1,6 +1,6 @@
 // r2076 pins: FA-23 slice 10 — the token writes go through `GemRB.SetToken`.
 //
-// GUI scripts write TLK tokens with `GemRB.SetToken(name, value)` (GUIScript.cpp:3909–3922): a None
+// GUI scripts write TLK tokens with `GemRB.SetToken(name, value)` (GUIScript.cpp:3910–3923): a None
 // value ERASES the entry (:3915–3917), anything else is stored as its string form (:3918). The port
 // had no `GetTokenDictionary` binding at all, so the four scripts that write tokens read
 // `svc.getTokenDictionary?.()` — `undefined` on a real boot, which turned every CLASS/LEVEL/
@@ -48,7 +48,7 @@ test("SETTOKEN-1: SetToken writes the dictionary GetToken reads", { skip }, asyn
 	assert.equal(eng.getTokenDictionary().get("CLASS"), "Berserker");
 });
 
-test("SETTOKEN-2: a None value erases the token (GUIScript.cpp:3915–3917)", { skip }, async () => {
+test("SETTOKEN-2: a None value erases the token (GUIScript.cpp:3916–3918)", { skip }, async () => {
 	const eng = await boot();
 	const svc = eng.guiScriptSvc();
 	svc.SetToken("LEVEL", "4");
@@ -80,7 +80,7 @@ test("SETTOKEN-4: no GUI script reads a token dictionary any more", async () => 
 				.replaceAll(/\/\/.*$/gm, "");
 			const where = `${dir ? `${dir}/` : ""}${file}`;
 			// `game.services.getTokenDictionary()` is the port's `core->GetTokenDictionary`
-			// (Interface.cpp:2016–2019) reached from engine-side helpers; the defect was the
+			// (Interface.cpp:2021–2024) reached from engine-side helpers; the defect was the
 			// *facade* accessor, which no upstream binding provides.
 			for (const m of source.matchAll(/svc\.getTokenDictionary\b/g)) {
 				offenders.push(`${where}:${source.slice(0, m.index).split("\n").length}`);

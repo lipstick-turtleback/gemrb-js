@@ -10,7 +10,7 @@ In GemRB EffectQueue.cpp:653–687, AddAllEffects draws one integer R = d100 −
 
 Start the block result at FX_NOT_APPLIED. A non-dropped result promotes it to FX_APPLIED. An FX_ABORT stops the loop and returns FX_NOT_APPLIED even after earlier successes. There is no rollback in this loop.
 
-For first application set FirstApply and copy the target position when available. With an actor owner and probability minimum 100, replace the maximum with the owner's safe stat indexed by the old maximum, narrowed to 16 bits, and set the minimum to zero. Run the following gates only when resistance checking is requested on first application. Reprocessing an attached effect does not repeat these rolls (EffectQueue.cpp:1078–1115,1140–1167).
+For first application set FirstApply and copy the target position when available. With an actor owner and probability minimum 100, replace the maximum with the owner's safe stat indexed by the old maximum, narrowed to 16 bits, and set the minimum to zero. Run the following gates only when resistance checking is requested on first application. Reprocessing an attached effect does not repeat these rolls (EffectQueue.cpp:1081–1118,1143–1170).
 
 | Step | Operation                                                       | Early result                                            |
 | ---- | --------------------------------------------------------------- | ------------------------------------------------------- |
@@ -42,7 +42,7 @@ Timing modes 2, 5 and 8 bypass magic resistance. So does equal CasterID and targ
 
 In 2nd Edition resist when R < signed IE_RESISTMAGIC. Equality passes. With range [20,49] and resistance 40, only 40 through 49 reach the next step. This gives 10 of 100 rolls, assuming every other gate passes. Multiplying two independent probabilities would incorrectly give 18 of 100. In general the count is max(0, min(99, maximum) − max(0, minimum, resistance) + 1) when the ordinary resistance comparison applies.
 
-IWD2 instead draws d20 and resists when signed32(caster level + roll + 2 × Spell Penetration rank) < signed32(resistance). A missing caster contributes no feat bonus. A resisted sequencer activation can still reach the save check after resistance feedback (EffectQueue.cpp:251–257,746–761,951–991,1099–1115).
+IWD2 instead draws d20 and resists when signed32(caster level + roll + 2 × Spell Penetration rank) < signed32(resistance). A missing caster contributes no feat bonus. A resisted sequencer activation can still reach the save check after resistance feedback (EffectQueue.cpp:251–257,746–764,954–994,1102–1118).
 
 ## Saving throw bits and cached dice
 
@@ -56,7 +56,7 @@ Read little-endian 48-byte embedded effects. Byte +0x0d is resistance, +0x12 max
 |              3 | 0x08 | Rod, staff, wand         |        0x55 |      10 | Reflex    |
 |              4 | 0x10 | Petrification, polymorph |        0x56 |      11 | Will      |
 
-Use signed CRE bytes for these thresholds and for luck at 0x6d (CREImporter.cpp:1306–1310,1331). The comparison reads modified stats. Never index the CRE sequentially in mask order. IESDP file_formats/ie_formats/cre_v1.htm:323–347 lists a nominal 0–20 range. NearInfinity CreResource.java:1660–1664 preserves the same field order.
+Use signed CRE bytes for these thresholds and for luck at 0x6d (CREImporter.cpp:1310–1314,1335). The comparison reads modified stats. Never index the CRE sequentially in mask order. IESDP file_formats/ie_formats/cre_v1.htm:323–347 lists a nominal 0–20 range. NearInfinity CreResource.java:1660–1664 preserves the same field order.
 
 Only mask AND 31 participates in this loop. In particular bits 5–9 have separate EE opcode 322 meanings. Preserve other flags for their consumers. For games without HAS_EE_EFFECTS, if bit 25 or 23 is present, GemRB clears bit 25 and sets internal bit 23 on read, reversing the mapping on write (Effect.h, EFFImporter.cpp:54–64).
 
@@ -67,11 +67,11 @@ Only mask AND 31 participates in this loop. In particular bits 5–9 have separa
 3. For each selected bit in increasing index order, GetSavingThrow arms the bit and reads the cached die. A dead target immediately fails without changing the feedback pair. Testing another category or effect does not refresh the cache.
 4. Stop at the first successful category. If none are selected, the saved result is false and no slot was used. At the next refresh all five slots change together if any attempt armed the bit.
 
-See Scriptable.cpp:52, Actor.cpp:285,3233–3242,3258–3275,3276–3285 and Actor.h:301–306; the `3276–3285` span is a slice — the static saving-throw table and the head of `GetSavingThrow`.
+See Scriptable.cpp:52, Actor.cpp:285,3243–3252,3268–3285,3286–3295 and Actor.h:301–306; the `3276–3285` span is a slice — the static saving-throw table and the head of `GetSavingThrow`.
 
 ### Competing interpretations
 
-GemRB EffectQueue.cpp:1029–1042 tests each selected category until success. IESDP _data/file_formats/eff_v1/header.yml:182–222 instead describes a roll against the best selected save. NearInfinity BaseOpcode.java:350–366,1322–1327 identifies the bits and bonus. WeiDU src/tph/include/g_macros.tpa:202–210 writes both dwords and the special field. Neither tool selects the winning die.
+GemRB EffectQueue.cpp:1032–1045 tests each selected category until success. IESDP _data/file_formats/eff_v1/header.yml:182–222 instead describes a roll against the best selected save. NearInfinity BaseOpcode.java:350–366,1322–1327 identifies the bits and bonus. WeiDU src/tph/include/g_macros.tpa:202–210 writes both dwords and the special field. Neither tool selects the winning die.
 
 For mask 3, spell threshold 5 and breath threshold 18, a spell die of 3 fails. The cached breath die of 18 succeeds by equality. Testing only the easier spell category would fail. With independent fair d20s and no modifiers the GemRB success probability is 1 − (4/20 × 17/20) = 83%, versus 80% for the easier category alone. Use the ordered loop for GemRB compatibility. The stock data below cannot settle retail behavior.
 
@@ -86,21 +86,21 @@ Begin with signed32(SavingThrowBonus). Add the target's SpellResistance effects 
 - For a nonzero school outside PST and IWD2 subtract the caster's specialist bonus when present and add the target's. Each bonus is 2 for a mage with nonzero mage level, modified kit different from KIT_BASECLASS and kit bit (school + 5) set. Otherwise it is zero.
 - Add 2 once when IWD_REST_SPAWNS is active, the opcode resolves to Damage, the target has a druid level and Parameter2 AND 0x000c0000 is nonzero. This covers electricity and fire, including both together. Classic IWD and HoW enable it. The port's IWD:EE profile disables it.
 
-See EffectQueue.cpp:994–1027,1299–1317,1885–1960, Actor.cpp:612–622 and includes/damages.h.
+See EffectQueue.cpp:997–1030,1302–1320,1888–1963, Actor.cpp:614–624 and includes/damages.h.
 
 ### Resolve a 2nd Edition category
 
 Add cached die, modifier and modified luck with signed 32-bit interpretation. Apply the school adjustment below. In PST for SPIN101 except opcode 45 subtract GLOBAL Morte_Taunt. Success requires total ≥ signed32(modified category stat). There is no automatic failure on 1 or success on 20 in this path.
 
-With combat feedback enabled, emit the localized SaveSpell + index label and adjusted total only on success when (index, total) differs from the previous pair. Initialize both previous fields to all ones. Store the new pair even on failure and with feedback disabled. A failure at 12 followed by a threshold change and a success at 12 in the same category can therefore be silent. Refreshing dice leaves the pair intact (Actor.cpp:3282–3312).
+With combat feedback enabled, emit the localized SaveSpell + index label and adjusted total only on success when (index, total) differs from the previous pair. Initialize both previous fields to all ones. Store the new pair even on failure and with feedback disabled. A failure at 12 followed by a threshold change and a success at 12 in the same category can therefore be silent. Refreshing dice leaves the pair intact (Actor.cpp:3292–3322).
 
 ### School adjustment
 
-Use the single SaveVsSchoolModifier returned by the target's HasEffect query. Require a matching IsVariable and the low 16 bits of the incoming school. Parameter2 = 1 replaces the total with signed32(Parameter1). Mode 2 multiplies the current total by Parameter1, keeps the low unsigned 32 bits and divides by 100 rounding down. Other modes add Parameter1 and reinterpret the sum as signed32. For example −1 times 100 yields 4294967196 after wrapping, then 42949671. Apply this adjustment before the PST term in 2nd Edition and last in IWD2 (Actor.cpp:3244–3256,3285–3299,3386–3398).
+Use the single SaveVsSchoolModifier returned by the target's HasEffect query. Require a matching IsVariable and the low 16 bits of the incoming school. Parameter2 = 1 replaces the total with signed32(Parameter1). Mode 2 multiplies the current total by Parameter1, keeps the low unsigned 32 bits and divides by 100 rounding down. Other modes add Parameter1 and reinterpret the sum as signed32. For example −1 times 100 yields 4294967196 after wrapping, then 42949671. Apply this adjustment before the PST term in 2nd Edition and last in IWD2 (Actor.cpp:3254–3266,3295–3309,3396–3408).
 
 ### IWD2 branch
 
-IWD2 uses separate rules from IWD and IWD:EE. Subtract the effect's own signed bonus from the assembled modifier and include it in DC = 10 + signed spell level + signed bonus. GemRB marks this separation as uncertain. Total starts at die + signed category stat + remaining modifier. Omit luck. Apply these cumulative rules (Actor.cpp:3314–3399, GameData.cpp:503–510).
+IWD2 uses separate rules from IWD and IWD:EE. Subtract the effect's own signed bonus from the assembled modifier and include it in DC = 10 + signed spell level + signed bonus. GemRB marks this separation as uncertain. Total starts at die + signed category stat + remaining modifier. Omit luck. Apply these cumulative rules (Actor.cpp:3324–3409, GameData.cpp:503–510).
 
 | Gate                                                                      | Change                                                                                                              |
 | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
@@ -118,7 +118,7 @@ Apply the school adjustment and accept equality. The success and failure message
 
 ### Outcome table
 
-Use unsigned floor division for every halving. Define half as a nonzero IsSaveForHalfDamage or a Damage opcode with IsVariable bit 0x100. This permits an explicit marker on another opcode. The failure test for 0x200 is restricted to Damage (Actor.h:375–376, EffectQueue.cpp:1044–1076).
+Use unsigned floor division for every halving. Define half as a nonzero IsSaveForHalfDamage or a Damage opcode with IsVariable bit 0x100. This permits an explicit marker on another opcode. The failure test for 0x200 is restricted to Damage (Actor.h:374–375, EffectQueue.cpp:1047–1079).
 
 | Result                                                  | Mutation and return                                                                                                                 |
 | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |

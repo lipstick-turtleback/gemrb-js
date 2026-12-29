@@ -1,4 +1,4 @@
-// CharAnimations::SetHelmetRef / SetWeaponRef / SetOffhandRef (CharAnimations.cpp:407–437) and a
+// CharAnimations::SetHelmetRef / SetWeaponRef / SetOffhandRef (CharAnimations.cpp:437–476) and a
 // full-laws pass over AddLR2Suffix (:1966–2013). The three setters had no test naming them at all
 // (r1859, §7.2 item 4); AddLR2Suffix had a single ready-orient arm, so its five cycle blocks and its
 // g1e gate were unproven.

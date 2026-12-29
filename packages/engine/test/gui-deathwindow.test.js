@@ -88,7 +88,7 @@ test("DEATH-ESC-1: Escape does not dismiss the death window (port deviation)", (
 	window.displayModal = () => {};
 	const escapeKey = { type: EventType.KeyDown, keycode: GEM_KEY.ESCAPE, mod: 0 };
 	window.dispatchKey(escapeKey);
-	assert.equal(closed, true, "an ordinary window closes (Window.cpp:679–682)");
+	assert.equal(closed, true, "an ordinary window closes (Window.cpp:676–679)");
 	closed = false;
 	DeathWindowEnd(deathSvc({ loadWindow: () => window }));
 	window.dispatchKey(escapeKey);

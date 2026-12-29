@@ -1,5 +1,5 @@
 // Terrain from the WED/TIS (draw-move milestone 4): TISImporter::GetTile (TISImporter.cpp:
-// 54–200), WEDImporter::GetTileMap/AddOverlay (WEDImporter.cpp:76–190) and
+// 54–200), WEDImporter::GetTileMap/AddOverlay (WEDImporter.cpp:76–194) and
 // TileMap::DrawOverlays (TileMap.cpp:143–146), on synthetic files.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -128,7 +128,7 @@ function svc(tilesets) {
 	};
 }
 
-test("GetTileMap: the base overlay's cells become Tiles with their masks; used overlays load day + rain (WEDImporter.cpp:151–190)", () => {
+test("GetTileMap: the base overlay's cells become Tiles with their masks; used overlays load day + rain (WEDImporter.cpp:155–194)", () => {
 	const wed = parseWed({
 		name: "AR9999.WED",
 		bytes: wedBytes([

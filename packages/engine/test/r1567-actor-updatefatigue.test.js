@@ -1,4 +1,4 @@
-// r1567 — verify UpdateFatigue (Actor.cpp:3174–3229) in Actor.js against upstream:
+// r1567 — verify UpdateFatigue (Actor.cpp:3184–3239) in Actor.js against upstream:
 // guards (!InParty / GameTime 0 / no GameControl / InDialog / cutscene → return);
 // first call after load approximates lastRested = GameTime − 2·hour_size·(2·FATIGUE+1)
 // (uint32 wrap) and marks updated; later calls add FatigueDiff = trunc((now−rested)/(4·hour))
@@ -19,7 +19,7 @@ import { Actor, IE } from "../src/index.js";
 const HOUR = 300; // hour_size
 const ROUND = 90; // round_size
 
-/** The portrait-icon law (Actor.cpp:2604–2613 → PCStatsStruct::EnableState). */
+/** The portrait-icon law (Actor.cpp:2607–2616 → PCStatsStruct::EnableState). */
 const hasIcon = (a, icon) =>
 	Boolean(a.PCStats?.States.some((state) => state.enabled && state.state === icon));
 
@@ -49,7 +49,7 @@ function mkActor({
 			getVBData: (key) => (key === "SPECIAL_COUNT" ? 2 : 0),
 		},
 	});
-	a.createStats(); // PCStatsStruct keeps the FATIGUE icon (Actor.cpp:6521–6528)
+	a.createStats(); // PCStatsStruct keeps the FATIGUE icon (Actor.cpp:6561–6568)
 	a.InParty = inParty;
 	a.Modified[IE.IE_CON] = con;
 	a.BaseStats[IE.IE_CON] = con;
@@ -94,7 +94,7 @@ test("r1567: every 4 hours past lastRested adds FatigueDiff (:3191–3197)", () 
 	assert.equal(a.BaseStats[IE.IE_FATIGUE], 1, "NewBase wrote the base stat (:3195)");
 });
 
-test("FAT-2: a low clock after loading uses the tick_t period boundaries (Actor.cpp:3183–3192)", () => {
+test("FAT-2: a low clock after loading uses the tick_t period boundaries (Actor.cpp:3193–3202)", () => {
 	const { a } = mkActor({ gameTime: 1, conFatigueBonus: 0, luckMod: 0 });
 	a.updateFatigue();
 	assert.equal(a.Timers.lastRested, 0xfffffda9); // uint32 (1 − 600), widened to tick_t
@@ -107,7 +107,7 @@ test("FAT-2: a low clock after loading uses the tick_t period boundaries (Actor.
 	assert.equal(a.BaseStats[IE.IE_FATIGUE], 1);
 });
 
-test("FAT-3: negative modified fatigue is floored before the luck lookup (Actor.cpp:3196–3207)", () => {
+test("FAT-3: negative modified fatigue is floored before the luck lookup (Actor.cpp:3206–3217)", () => {
 	const { a } = mkActor({ gameTime: 10000 });
 	a.setStat(IE.IE_FATIGUE, -1);
 	let fatigueAtLuckLookup;

@@ -181,7 +181,7 @@ async function enterFromMenus(mounted, { params, saveConfig, way }) {
 		return { area, leader, saved, label, arrange: (map) => arrangeDebugParty(eng, map) };
 	}
 	if (!leader) throw new Error("Character generation did not enter the game");
-	return { area: leader.AreaName, leader, saved, label }; // Game.cpp:393–431
+	return { area: leader.AreaName, leader, saved, label }; // Game.cpp:396–434
 }
 
 /** The frame loop on the console: `grbDebug.pause()`, `.step(n)`, `.resume()`, `.stop()`, `.stats()`. */

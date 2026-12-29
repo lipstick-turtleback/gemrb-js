@@ -1,10 +1,10 @@
 // r2063 — the debug-flag law reads a real seam: `GameControl::DebugFlags` is a static.
 //
 // Upstream reads a process-wide static in three places the port had turned into a service seam:
-// `Map::IsVisible` (`Map.cpp:2711–2715`), `Map::IsExplored` (`:2716–2719`) and `MapControl::DrawSelf`
+// `Map::IsVisible` (`Map.cpp:2704–2708`), `Map::IsExplored` (`:2716–2719`) and `MapControl::DrawSelf`
 // (`MapControl.cpp:151`). The static is ported (`GameControl.DebugFlags`, seeded from the INI's
 // `GCDebug` by `Interface::SetupInputStatics`, `Interface.cpp:325`, and flipped by the cheat keys,
-// `GameControl.cpp:1117–1130`), but nothing supplied the seam the consumers read — so every debug
+// `GameControl.cpp:1124–1137`), but nothing supplied the seam the consumers read — so every debug
 // fog/wall view was inert in production while unit tests that pass a stub kept passing.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -71,7 +71,7 @@ test("a real map's services answer getDebugFlags from the GameControl static", {
 	}
 });
 
-test("the debug fog flags make IsVisible/IsExplored answer true (Map.cpp:2711–2719)", {
+test("the debug fog flags make IsVisible/IsExplored answer true (Map.cpp:2704–2712)", {
 	skip:
 		process.env.GRB_TEST_DATA !== "1"
 			? "demo data runs only under `npm run test:demo` (GRB_TEST_DATA=1)"

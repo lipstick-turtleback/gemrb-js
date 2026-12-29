@@ -53,7 +53,7 @@ function dollHarness({ demo = false } = {}) {
 			if (stat === IE.IE_ARMOR_TYPE) return 2;
 			return 0;
 		},
-		// GemRB.GetAvatarsValue (GUIScript.cpp:9769–9785).
+		// GemRB.GetAvatarsValue (GUIScript.cpp:9788–9804).
 		getAnims: () => ({ getArmourLevel: (level) => `AVATAR${level}` }),
 		services: { getAvatarStruct: () => ({ getArmourLevel: (level) => `AVATAR${level}` }) },
 	};
@@ -162,7 +162,7 @@ function windowHarness({
 	ground = 2,
 	items = null,
 } = {}) {
-	// GetContainerItem never null-checks the CREItem it reads (GUIScript.cpp:6815–6848), so a
+	// GetContainerItem never null-checks the CREItem it reads (GUIScript.cpp:6833–6866), so a
 	// hole must be modelled as out-of-range: by default every counted pile slot is occupied.
 	const occupied = items ?? ground;
 	const controls = new Map();

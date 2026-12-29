@@ -2,11 +2,11 @@
 // The map side of packages/engine-docs/mechanics/magic/time-stop.md, driven through the engine's own AreaMap
 // and Actors — the "Which updates run" rows that the Game-level chapter test cannot see:
 //  - Map::UpdateScripts clears the stored owner only when the deadline is inactive, and returns
-//    before that clear while DF_FREEZE_SCRIPTS is set (Map.cpp:472–478);
+//    before that clear while DF_FREEZE_SCRIPTS is set (Map.cpp:472–479);
 //  - the reverse run-queue walk skips an actor whose TimeStoppedFor is true *before* its
-//    fxqueue cleanup, and reaches the other actors in ascending Y order (Map.cpp:485–501);
+//    fxqueue cleanup, and reaches the other actors in ascending Y order (Map.cpp:486–502);
 //  - Actor::Immobile's fourth limb is that same predicate, so the owner and an
-//    IE_DISABLETIMESTOP actor keep moving (Actor.cpp:6662–6679).
+//    IE_DISABLETIMESTOP actor keep moving (Actor.cpp:6702–6719).
 // Actor#update and the actor's fxqueue are recorders here: the law is *which* actors the loop
 // reaches, not what their scripts do (that needs a script engine), and a bare `new Actor()` has no
 // fxqueue until Actor#init, so the recorder stands in for the call site.
@@ -58,7 +58,7 @@ test("the map skips a stopped actor, cleans up after that check and walks the qu
 	assert.equal(game.getTimestopOwner(), null, "the expired owner is cleared before the queue");
 });
 
-test("an immobile actor is held, still or a victim — the owner keeps moving (Actor.cpp:6662–6679)", () => {
+test("an immobile actor is held, still or a victim — the owner keeps moving (Actor.cpp:6702–6719)", () => {
 	const game = new Game();
 	game.gameTime = 100;
 	const owner = new Actor();

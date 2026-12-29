@@ -114,7 +114,7 @@ export function onLoad(svc) {
 	}
 	viewAddAlias(smallMTA, "MsgSys", 0, false);
 	viewAddAlias(smallMTA, "MTA_SM", 0, true);
-	// :32 — View_SetFlags defaults to OP_SET (GUIScript.cpp:2293), replacing the CHU flags (CHU-26)
+	// :32 — View_SetFlags defaults to OP_SET (GUIScript.cpp:2294), replacing the CHU flags (CHU-26)
 	smallMTA.setFlags(TextAreaFlags.AutoScroll | TextAreaFlags.ClearHistory, BitOp.SET);
 	smallMTA.setColor(ColorRed, COLOR_TYPE.OPTIONS);
 	smallMTA.setColor(ColorWhite, COLOR_TYPE.HOVER);
@@ -143,12 +143,12 @@ export function onLoad(svc) {
 	viewAddAlias(act, "HIDE_CUT", 1, false);
 	viewAddAlias(act, "NOT_DLG", 0, false);
 
-	// :49–53 — the portrait pane sits directly above the options pane.
+	// :53–57 — the portrait pane sits directly above the options pane.
 	const actframe = act.frame;
 	const optframe = opt.frame;
 	act.setFrame(new Region(actframe.x, actframe.y - optframe.h, actframe.w, actframe.h));
 
-	// :55–63 — the large message window: same pack, own aliases, hidden until a dialogue.
+	// :59–67 — the large message window: same pack, own aliases, hidden until a dialogue.
 	const dlg = svc.loadWindow?.(7, pack, pos) ?? null;
 	if (!dlg) {
 		Log(LogLevel.ERROR, "iwd2/MessageWindow", "OnLoad: window 7 of pack {} is unavailable", pack);
@@ -252,8 +252,8 @@ export function updateControlStatus() {
 	const largeFrame = largeMTA.frame; // :110
 
 	// :113–122 — take both areas out and put each into the other window, under the *other's*
-	// id (`AddSubview(view, None, otherID)`, GUIScript.cpp:1009–1085). Both give up their control
-	// names first (RemoveView's RemoveScriptingRef, :1952–1953), because each takes the other's: a
+	// id (`AddSubview(view, None, otherID)`, GUIScript.cpp:1007–1083). Both give up their control
+	// names first (RemoveView's RemoveScriptingRef, :1953–1954), because each takes the other's: a
 	// name still taken is refused and its slot dropped, and the next swap then replaced "MsgSys", so
 	// the second dialogue had no text area (MSGSWAP-1).
 	for (const [win, area] of [
@@ -296,7 +296,7 @@ export function updateControlStatus() {
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET); // :134
 		else buttonSetPicture(svc.gs ?? svc, button, portrait, "NOPORTSM"); // :136
 	} else {
-		// :138 ScrollTo(0, -9999) → Scrollable_Scroll (GUIScript.cpp:1184–1200) → TextArea::ScrollTo(Point);
+		// :138 ScrollTo(0, -9999) → Scrollable_Scroll (GUIScript.cpp:1182–1198) → TextArea::ScrollTo(Point);
 		// the port passed two numbers to the one-Point method, so the scroll never happened (CHU-26)
 		largeMTA.scrollTo(new Point(0, -9999));
 	}

@@ -2,7 +2,7 @@
 //
 // Upstream keeps portrait icons in `PCStats->States` and enables/disables them by
 // index (`AddPortraitIcon` → `PCStats->EnableState(UnderType(icon))`,
-// Actor.cpp:2604–2623); the refresh tail then raises `EF_PORTRAIT` when the set
+// Actor.cpp:2607–2626); the refresh tail then raises `EF_PORTRAIT` when the set
 // changed (`PCStats->States != previousStates`, :2883–2887). The port had replaced
 // that with a `hasPCStats` service latch and an off-engine `Set`, so every status
 // icon (DRUNK/FATIGUE/PROJIMAGE/…) was dead and no portrait refresh was ever
@@ -14,7 +14,7 @@ import test from "node:test";
 import { PI } from "../src/includes/opcode_params.js";
 import { Actor, EffectQueue, EventFlags, IF } from "../src/index.js";
 
-/** The portrait-icon law (Actor.cpp:2604–2613 → PCStatsStruct::EnableState). */
+/** The portrait-icon law (Actor.cpp:2607–2616 → PCStatsStruct::EnableState). */
 const hasIcon = (a, icon) =>
 	Boolean(a.PCStats?.States.some((state) => state.enabled && state.state === icon));
 
@@ -30,7 +30,7 @@ function mkActor(services = {}) {
 
 test("r1635 w9-SCRIPTABLE-2: icons live in PCStats and a creature without one ignores them", () => {
 	const pc = mkActor();
-	pc.createStats(); // Actor::CreateStats (Actor.cpp:6522–6529)
+	pc.createStats(); // Actor::CreateStats (Actor.cpp:6562–6569)
 	pc.addPortraitIcon(PI.DRUNK);
 	assert.ok(hasIcon(pc, PI.DRUNK), "PCStats->States carries the icon");
 	// EnableState re-enables the same row instead of adding a second one (:250–262)
@@ -39,7 +39,7 @@ test("r1635 w9-SCRIPTABLE-2: icons live in PCStats and a creature without one ig
 	pc.disablePortraitIcon(PI.DRUNK);
 	assert.ok(!hasIcon(pc, PI.DRUNK), "DisableState clears enabled");
 
-	// a creature with no PCStatsStruct has nowhere to show an icon (Actor.cpp:2607)
+	// a creature with no PCStatsStruct has nowhere to show an icon (Actor.cpp:2610)
 	const monster = mkActor();
 	assert.equal(monster.PCStats, null);
 	monster.addPortraitIcon(PI.HELD);
@@ -66,7 +66,7 @@ test("r1635 w9-SCRIPTABLE-2: a changed icon set raises EF_PORTRAIT exactly once"
 	a.refreshEffects(false, prev);
 	assert.deepEqual(flags, [EventFlags.PORTRAIT, EventFlags.PORTRAIT], "removal is a change");
 
-	// ResetStats clears PCStats->States (Actor.cpp:2669–2700), so the next refresh is
+	// ResetStats clears PCStats->States (Actor.cpp:2672–2703), so the next refresh is
 	// itself a change — this is how an expired effect's icon disappears.
 	a.addPortraitIcon(PI.HELD);
 	a.refreshEffects(false, prev);
@@ -76,7 +76,7 @@ test("r1635 w9-SCRIPTABLE-2: a changed icon set raises EF_PORTRAIT exactly once"
 });
 
 test("r1635 w9-SCRIPTABLE-2: PROJIMAGE reaches the portrait through the same law", () => {
-	// Mislead's projected image is the icon the audit found dead (Actor.cpp:5326 in
+	// Mislead's projected image is the icon the audit found dead (Actor.cpp:5364 in
 	// the port's numbering walks the same AddPortraitIcon path).
 	const a = mkActor();
 	a.createStats();

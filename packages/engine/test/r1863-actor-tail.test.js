@@ -1,5 +1,5 @@
 // Actor's last un-pinned prose claims, part 1 (r1863): the seven whose laws are self-contained.
-// DisplayStringOrVerbalConstant (Actor.cpp:3613–3621), Gemrb2IWD2Qslot (:9099–9128),
+// DisplayStringOrVerbalConstant (Actor.cpp:3623–3631), Gemrb2IWD2Qslot (:9099–9128),
 // GetArmorSound (:11765–11798), PlayCritDamageAnimation (:2420–2430), SetMCFlag (:4093–4098),
 // DropItem (:5937–5948) and UnlockPalette (:2313–2318).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -23,7 +23,7 @@ test("DisplayStringOrVerbalConstant: a real strref prints, an empty one falls ba
 		},
 		verbalConstant: (...a) => calls.push(["verbal", ...a]),
 	};
-	// DisplayMessage::GetStringReference (Actor.cpp:3615) is core's DisplayMessage, not a
+	// DisplayMessage::GetStringReference (Actor.cpp:3625) is core's DisplayMessage, not a
 	// service the actor carries; the one this test used to inject was never set (CHU-98).
 	setDisplayMessage({ getStringReference: (s) => (s === "A" ? 42 : -1) });
 	t.after(() => setDisplayMessage(null));

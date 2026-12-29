@@ -2,7 +2,7 @@
 // including the `svcInner.`/`svc2.` aliases of the same bag (r2210, R20-TEST-02).
 //
 // The facade is two layers (boot.js:5986 + installPythonBindings, GUIScript.js:4533): the camelCase
-// seams, then the upstream Python binding names of GemRBMethods[] (GUIScript.cpp:12810-13136). GUI
+// seams, then the upstream Python binding names of GemRBMethods[] (GUIScript.cpp:12830-13157). GUI
 // scripts must call the *upstream* name; a camelCase name the facade does not define is a TypeError
 // on the window path that uses it, and the unit suite cannot see it because each GUI-script test
 // builds its own svc fake that authors the names the module reads (the FA-22 hiding mechanism).
@@ -115,10 +115,10 @@ test("the console and ini stands the scripts read carry the boot's own values", 
 	// the empty mount root and the history file lands next to the game data, exactly
 	// where upstream's `<GamePath>/gemrb_console.txt` resolves.
 	assert.equal(svc.gamePath, "");
-	// GetIniText: GUIOPTExtra.py:110–113 hands it `gem-<INIConfig>`; a missing file is
+	// GetIniText: GUIOPTExtra.py:124–127 hands it `gem-<INIConfig>`; a missing file is
 	// null (logged by the caller), never a throw.
 	assert.equal(typeof svc.getIniText, "function");
-	// GUIOPTExtra.py:119–122 lists the settings SaveConfig has just written, so the page has a
+	// GUIOPTExtra.py:133–136 lists the settings SaveConfig has just written, so the page has a
 	// value for each of its rows whether or not a file exists (CONFLIST-1).
 	svc.setVar("Maximum Frame Rate", 45);
 	const rows = prepareINIKeyList(svc);

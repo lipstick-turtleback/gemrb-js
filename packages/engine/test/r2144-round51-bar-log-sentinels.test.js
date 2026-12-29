@@ -111,7 +111,7 @@ test("MW50-2: an HCStrings index is uint32_t, so -1 is INVALID (TableMgr.h:35)",
 	assert.equal(dm.getStringReference("0"), 1000, "a numeric string still resolves (JS keying)");
 });
 
-test("MW50-3: GetString(-1) is INVALID in the unsigned spelling (Interface.cpp:1369)", () => {
+test("MW50-3: GetString(-1) is INVALID in the unsigned spelling (Interface.cpp:1370)", () => {
 	const calls = [];
 	const seams = {
 		getStringFrom: (ref) => {
@@ -141,7 +141,7 @@ test("MW50-3: GetString(-1) is INVALID in the unsigned spelling (Interface.cpp:1
 	assert.deepEqual(calls, [["main", 4294967295]]);
 });
 
-test("MW50-1: the history trim is armed as a repeat, not a one-shot (Interface.h:739)", () => {
+test("MW50-1: the history trim is armed as a repeat, not a one-shot (Interface.h:746)", () => {
 	// The site: `setTimer(() => this.trimHistory(lines), 500)` — no third argument, so the default
 	// `repeats = -1` applies and TrimHistory's early return during a dialogue cannot spend it.
 	const source = readFileSync(join(SRC, "core/GUI/TextArea.js"), "utf8");

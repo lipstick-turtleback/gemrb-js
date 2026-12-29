@@ -50,7 +50,7 @@ const lines = [];
 addLogWriter({
 	writeLogMessage(msg) {
 		// The module's own lines plus the shared GUIScript binding refusals they delegate to
-		// (UnmemorizeSpell's "Spell not found!", GUIScript.cpp:8750–8752).
+		// (UnmemorizeSpell's "Spell not found!", GUIScript.cpp:8769–8771).
 		if (msg.owner === "iwd2/GUISPL" || msg.owner === "GUIScript") {
 			lines.push([msg.level, msg.message, msg.owner]);
 		}
@@ -82,9 +82,9 @@ function makeWindow(ids) {
 	// The real SetEventProxy needs an authored ScrollView; the law is "54 becomes the proxy".
 	window.setEventProxy = (proxy) => proxies.push(proxy);
 	window.proxies = proxies;
-	// setHotKey(…, global) registers with the window manager's event tap (Button.cpp:694–700).
+	// setHotKey(…, global) registers with the window manager's event tap (Button.cpp:694–702).
 	window.manager = {
-		// Window.displayModal asks the manager to take the window (Window.cpp:641–646).
+		// Window.displayModal asks the manager to take the window (Window.cpp:73–77).
 		presentModalWindow: (win) => {
 			modals.push(win);
 			return true;
@@ -210,7 +210,7 @@ function makeSvc({ book = makeBook(), subWindows = {}, vars = null, spells = {} 
 	};
 	const svc = {
 		gs,
-		// The shared spellbook law reads the cached Spell through svc.gameData (Spellbook.py:127–148).
+		// The shared spellbook law reads the cached Spell through svc.gameData (Spellbook.py:130–151).
 		gameData: gs.gameData,
 		gameGetSelectedPCSingle: () => pc,
 		getString: (ref) => `str${ref}`,
@@ -427,7 +427,7 @@ test("UpdateSpellBookWindow paints the known page from SpellTopIndex and sets th
 	assert.equal(scrollBar.varName, "SpellTopIndex");
 	assert.equal(scrollBar.value, 1);
 	// :241 SetVarAssoc("SpellTopIndex", 1, 0, known - 8): the binding takes unsigned ints
-	// (GUIScript.cpp:1858–1861), so 3 - 8 reaches the control as 0xfffffffb.
+	// (GUIScript.cpp:1859–1862), so 3 - 8 reaches the control as 0xfffffffb.
 	assert.deepEqual([scrollBar.min, scrollBar.max], [0, 0xfffffffb], ":241 SetVarAssoc range");
 });
 
@@ -507,7 +507,7 @@ test("OnSpellBookMemorizeSpell flashes the landing slot and repaints on the flas
 	assert.deepEqual(
 		h.book.calls.at(-1),
 		["memorizeSpell", "SPPR102", 0],
-		":317 MemorizeSpell (enabled defaults to 0, GUIScript.cpp:8700)",
+		":317 MemorizeSpell (enabled defaults to 0, GUIScript.cpp:8719)",
 	);
 	assert.equal(h.sounds.at(-1), "GAM_24", ":318 PlaySound(GAM_24)");
 	// :319–320 — the *pressed* known-spell button flashes, and its animation end runs
@@ -557,7 +557,7 @@ test("UnmemoSpell names a missing spell index instead of calling the binding wit
 	// The animation button carries no spell index (upstream only ever sets icon, tooltip,
 	// actions and label on a memorised slot), so the callback passes the control's unset
 	// value and the shared binding refuses it: GemRB's GetMemorizedSpell answers null and
-	// GemRB_UnmemorizeSpell raises "Spell not found!" (GUIScript.cpp:8749–8752).
+	// GemRB_UnmemorizeSpell raises "Spell not found!" (GUIScript.cpp:8768–8771).
 	const error = taken().find(([level]) => level === LogLevel.ERROR);
 	assert.ok(error, "the refusal is logged");
 	assert.match(error[1], /Spell not found!/);

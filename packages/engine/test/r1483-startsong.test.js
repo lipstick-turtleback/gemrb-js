@@ -8,14 +8,14 @@
 //	int ret = core->GetMusicMgr()->SwitchPlayList(poi, force);
 //	if (ret) core->DisableMusicPlaylist(parameters->int0Parameter);
 //
-// and the list behind those calls (Interface.cpp:1110–1119):
+// and the list behind those calls (Interface.cpp:1111–1120):
 //
 //	if (HasFeature(HAS_SONGLIST)) ret = ReadMusicTable("songlist", 1);
 //	else                          ret = ReadMusicTable("music", 0);
 //
 // Three separate defects hid behind the same dead action:
 //   * the list was only read inside `if (audioBackend)`, so a headless boot had an empty
-//     musiclist and every song index resolved to "*" (GetMusicPlaylist, Interface.cpp:981–985);
+//     musiclist and every song index resolved to "*" (GetMusicPlaylist, Interface.cpp:982–986);
 //   * GetMusicPlaylist/DisableMusicPlaylist were never handed to the script runtime;
 //   * SwitchPlayList *was* handed over but the ScriptRuntime constructor copied only the
 //     parameters it declared, silently dropping every other option — so it never arrived;

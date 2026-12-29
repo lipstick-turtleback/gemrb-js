@@ -1,13 +1,13 @@
 // r2093 — the reference the item cache hands out must be released on every path
 // (found-issues INV-1…4): `getItem` bumps the ItemCache refCount and `freeItem` is the only
 // release, so an early `return` between them pins the resource for the life of the session.
-// The oracle releases before each refusal (Inventory.cpp:956, :981, :995, :1012, :1017 on the
+// The oracle releases before each refusal (Inventory.cpp:961, :981, :995, :1012, :1017 on the
 // equip paths, :1467 in CacheWeaponInfo). Also pins INV-5: the container lookup must not
-// create a pile (GUIScript.cpp:6929, :6937–6939).
+// create a pile (GUIScript.cpp:6947, :6937–6939).
 //
 // INV-6 (a negative slot is an `ieDword`/`(size_t)` index, so InvalidSlot should fire) is
 // *not* fixed: making `getSlotItem` fatal turns every unconfigured-slot-table sentinel
-// (`SLOT_FIST = -1` from `Inventory::Init`, Inventory.cpp:76–81) into an abort — measured as
+// (`SLOT_FIST = -1` from `Inventory::Init`, Inventory.cpp:75–80) into an abort — measured as
 // 8 red dialog-window tests when the guard was in place. The row stays open in the ledger.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -61,7 +61,7 @@ function mkInv({ items = {}, slotEffects = {}, slots = {}, equipped = 1000, equi
 	return { inv, refs, owner };
 }
 
-test("equipItem releases the item on the fist refusal (Inventory.cpp:956)", () => {
+test("equipItem releases the item on the fist refusal (Inventory.cpp:961)", () => {
 	const fist = cre({ ItemResRef: "FIST", Usages: [1, 0, 0] });
 	const { inv, refs } = mkInv({
 		items: { FIST: Object.assign(new Item(), { extHeaders: [], AnimationType: "1A" }) },
@@ -74,7 +74,7 @@ test("equipItem releases the item on the fist refusal (Inventory.cpp:956)", () =
 	assert.deepEqual(refs, { get: 1, free: 1 }, "the acquired reference is released");
 });
 
-test("equipItem releases the item on the melee no-header refusal (Inventory.cpp:981)", () => {
+test("equipItem releases the item on the melee no-header refusal (Inventory.cpp:986)", () => {
 	const sword = cre({ ItemResRef: "NOSUCHHEADER" });
 	const { inv, refs } = mkInv({
 		items: { NOSUCHHEADER: Object.assign(new Item(), { extHeaders: [], AnimationType: "1A" }) },
@@ -85,7 +85,7 @@ test("equipItem releases the item on the melee no-header refusal (Inventory.cpp:
 	assert.deepEqual(refs, { get: 1, free: 1 });
 });
 
-test("equipItem releases the item when the same weapon is already equipped (Inventory.cpp:995)", () => {
+test("equipItem releases the item when the same weapon is already equipped (Inventory.cpp:1000)", () => {
 	const sword = cre({ ItemResRef: "SW1H01" });
 	const { inv, refs } = mkInv({
 		items: {
@@ -103,7 +103,7 @@ test("equipItem releases the item when the same weapon is already equipped (Inve
 	assert.deepEqual(refs, { get: 1, free: 1 });
 });
 
-test("equipItem releases ammo with no launcher (Inventory.cpp:1017)", () => {
+test("equipItem releases ammo with no launcher (Inventory.cpp:1022)", () => {
 	const arrow = cre({ ItemResRef: "AROW01" });
 	const { inv, refs } = mkInv({
 		items: {
@@ -120,7 +120,7 @@ test("equipItem releases ammo with no launcher (Inventory.cpp:1017)", () => {
 	assert.deepEqual(refs, { get: 1, free: 1 }, "the arrow is not pinned in the cache");
 });
 
-test("equipItem releases a headerless missile (Inventory.cpp:1012)", () => {
+test("equipItem releases a headerless missile (Inventory.cpp:1017)", () => {
 	const dart = cre({ ItemResRef: "DART" });
 	const { inv, refs } = mkInv({
 		items: { DART: Object.assign(new Item(), { extHeaders: [], AnimationType: "1A" }) },
@@ -131,7 +131,7 @@ test("equipItem releases a headerless missile (Inventory.cpp:1012)", () => {
 	assert.deepEqual(refs, { get: 1, free: 1 });
 });
 
-test("cacheWeaponInfo releases a weapon with no headers (Inventory.cpp:1467)", () => {
+test("cacheWeaponInfo releases a weapon with no headers (Inventory.cpp:1481)", () => {
 	const moonblade = cre({ ItemResRef: "MISC3B" });
 	const { inv, refs } = mkInv({});
 	inv.Slots[9] = moonblade;
@@ -159,7 +159,7 @@ test("cacheWeaponInfo releases a weapon with no headers (Inventory.cpp:1467)", (
 	assert.deepEqual(refs, { get: 1, free: 1 }, "and the reference is released");
 });
 
-test("ChangeContainerItem looks the pile up instead of creating one (GUIScript.cpp:6929)", async () => {
+test("ChangeContainerItem looks the pile up instead of creating one (GUIScript.cpp:6947)", async () => {
 	const { changeContainerItem } = await import("../src/plugins/GUIScript/GUIScript.js");
 	let created = 0;
 	let looked = 0;

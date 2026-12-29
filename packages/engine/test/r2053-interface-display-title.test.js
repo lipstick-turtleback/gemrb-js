@@ -1,9 +1,9 @@
 // r2053 — IF-1: the window title reaches the display.
 //
 // Upstream builds the title in LoadGemRBINI: when config.GameName is still GEMRB_STRING,
-// `[resources] WindowTitle` decides it (Interface.cpp:1545–1553). Interface::Setup then
+// `[resources] WindowTitle` decides it (Interface.cpp:1550–1558). Interface::Setup then
 // hands GameName to VideoDriver->CreateDisplay (Interface.cpp:458–466), where the SDL
-// driver passes it to SDL_CreateWindow (SDL20Video.cpp:140) — the OS window title.
+// driver passes it to SDL_CreateWindow (SDL20Video.cpp:142) — the OS window title.
 //
 // The port had no caller of the display seam in production (hosts created their own
 // canvas), so WindowTitle reached no consumer. r2053 makes boot the caller.
@@ -33,7 +33,7 @@ function bootFs() {
 	);
 }
 
-test("LoadGemRBINI fills GameName from [resources] WindowTitle (Interface.cpp:1545–1553)", () => {
+test("LoadGemRBINI fills GameName from [resources] WindowTitle (Interface.cpp:1550–1558)", () => {
 	// The vendored bg2ee table carries `WindowTitle = Baldur's Gate 2 EE`.
 	const config = new CoreSettings();
 	assert.equal(config.GameName, GEMRB_STRING); // InterfaceConfig.h:65 default

@@ -1,4 +1,4 @@
-// Interface::HandleGUIBehaviour (Interface.cpp:1916–1971): the dialog-choose
+// Interface::HandleGUIBehaviour (Interface.cpp:1921–1976): the dialog-choose
 // ladder (-3/-2/-1/option), the continue/end window queue, and the container
 // open/close — with DialogChoose reset only when the last node didn't start a
 // new dialog (:1943–1948).
@@ -41,7 +41,7 @@ test("-1 opens the dialog then NextDialogState and resets to -3 (:1934–1948)",
 
 test("Py_NoneAsInt is forwarded as the option (the dialog stays), never as -2 (:1927–1941)", () => {
 	// GUIWORLD.py:71 copies a *missing* DialogOption, i.e. Python None →
-	// Py_NoneAsInt (GUIScript.cpp:3924). DialogHandler.cpp:406 then finds no such
+	// Py_NoneAsInt (GUIScript.cpp:3925). DialogHandler.cpp:428 then finds no such
 	// transition and returns false, so the dialog stays open — it must NOT look
 	// like the -2 close code, and the port must never hand the pump a JS null
 	// (null >>> 0 === 0 would run transition 0).

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1699 — the engine's screen size is GemRB's config.Width/Height, and it is never 0:
-// AudioSettings::SetScreenSize (Interface.cpp:1145) feeds ConfigPresetByChannel's mute
+// AudioSettings::SetScreenSize (Interface.cpp:1146) feeds ConfigPresetByChannel's mute
 // distance (AudioSettings.cpp:183,188) and ConfigPresetSpatialVoice's (:223,228), so a
 // 0×0 screen made every spatial sound reach SetChannelPosition as Mix_SetPosition(distance
 // 255) → SDL_mixer's `distance_f = 0` → all samples scaled to silence. Boot used to read
@@ -37,7 +37,7 @@ const quiet = {
 	getLevel: () => 0,
 };
 
-/** Interface.cpp:1145 — config.Width/Height, i.e. the display the host created. */
+/** Interface.cpp:1146 — config.Width/Height, i.e. the display the host created. */
 async function bootScreenSize({ config = {}, video } = {}) {
 	const eng = await bootEngine({
 		// loose data only: boot needs fonts.2da to reach the audio setup

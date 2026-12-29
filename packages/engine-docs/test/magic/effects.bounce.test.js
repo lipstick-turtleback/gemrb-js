@@ -3,9 +3,9 @@
 // bounce row, second batch): 0xc5 `Bounce:Projectile` is the only bounce opcode whose handler does
 // nothing but set a stat bit, and the bit alone bounces nothing.
 // Oracle spans:
-//  - `fx_bounce_projectile` FXOpcodes.cpp:5800–5805 — `STAT_BIT_OR_PCF(IE_BOUNCE, BNC_PROJECTILE)`,
+//  - `fx_bounce_projectile` FXOpcodes.cpp:5827–5832 — `STAT_BIT_OR_PCF(IE_BOUNCE, BNC_PROJECTILE)`,
 //    FX_APPLIED, and (unlike 0xc6/0xc7/0xc8/0xca at :5809/:5817/:5825/:5843) no portrait icon.
-//  - the decision: `check_type`'s bounce limb EffectQueue.cpp:891–893 requires **both**
+//  - the decision: `check_type`'s bounce limb EffectQueue.cpp:894–896 requires **both**
 //    `(bounce & BNC_PROJECTILE)` and a live `Bounce:Projectile` whose Parameter2 is the incoming
 //    projectile id; `return -1` (bounced) is distinct from `0` (resisted) — :2276–2312.
 //  - the consequence: `Projectile::GetTarget` Projectile.cpp:340–380 re-points the projectile at
@@ -81,7 +81,7 @@ test("Bounce:Projectile sets the stat bit and no icon; its sibling sets both", (
 	const target = actor();
 	assert.equal(h.get("Bounce:Projectile")(null, target, new Effect()), FX_RESULT.APPLIED);
 	assert.deepEqual(target.calls.newStat, [[IE.IE_BOUNCE, BNC_PROJECTILE, MOD_BITOR]]);
-	assert.deepEqual(target.calls.icon, [], "0xc5 draws no icon (FXOpcodes.cpp:5800–5805)");
+	assert.deepEqual(target.calls.icon, [], "0xc5 draws no icon (FXOpcodes.cpp:5827–5832)");
 	// Control: Bounce:SpellLevel is the same bit-or plus the icon (:5817–5822).
 	const sibling = actor();
 	h.get("Bounce:SpellLevel")(null, sibling, new Effect());

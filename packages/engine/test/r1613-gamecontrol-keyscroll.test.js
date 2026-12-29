@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r1613 — GameControl::ApplyKeyScrolling pinned (GameControl.cpp:2506–2523,
+// r1613 — GameControl::ApplyKeyScrolling pinned (GameControl.cpp:2539–2556,
 // ported but untested): vpVector resets to (0,0); the held arrow-key flags set
 // x from LEFT/RIGHT (else-if, LEFT wins) and y from UP/DOWN (UP wins), scaled by
 // the "Keyboard Scroll Speed" dictionary value (default 64).
@@ -14,7 +14,7 @@ const mk = (dict = {}) =>
 		getDictionary: (key, dflt) => dict[key] ?? dflt,
 	});
 
-test("r1613 ApplyKeyScrolling: no keys → zero vector; single keys set one axis (GameControl.cpp:2506–2523)", () => {
+test("r1613 ApplyKeyScrolling: no keys → zero vector; single keys set one axis (GameControl.cpp:2539–2556)", () => {
 	const gc = mk();
 	gc.applyKeyScrolling();
 	assert.deepEqual([gc.vpVector.x, gc.vpVector.y], [0, 0]);

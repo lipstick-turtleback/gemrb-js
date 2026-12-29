@@ -2,8 +2,8 @@
 // Pins for the touch-input law dug this round (owner r1216): EventMgr's class
 // statics (EventMgr.cpp:47–49), the Interface::Setup latch (Interface.cpp:322–325),
 // the DispatchEvent touch filter (EventMgr.cpp:176–178), the projectile
-// selection-circle multiplier (Projectile.cpp:2186) and the IsTouchGUI trigger
-// (Triggers.cpp:4312–4315). Everything reads the ONE shared static — no host
+// selection-circle multiplier (Projectile.cpp:2176) and the IsTouchGUI trigger
+// (Triggers.cpp:4322–4325). Everything reads the ONE shared static — no host
 // stand-in (rule 13).
 
 import assert from "node:assert/strict";
@@ -107,7 +107,7 @@ test("setupInputStatics: TouchInput < 0 asks the video driver, else the config b
 	GameControl.DebugFlags = 0;
 });
 
-test("projectile selection-circle multiplier follows the touch static (Projectile.cpp:2186)", () => {
+test("projectile selection-circle multiplier follows the touch static (Projectile.cpp:2176)", () => {
 	// circleSize 5 → w=2*(4*8)=64, h=trunc(64*0.6)=38
 	assert.deepEqual(getEllipseSize(5), { w: 70, h: 41 }, "1.1x when touch is off");
 	EventMgr.TouchInputEnabled = true;
@@ -118,7 +118,7 @@ test("projectile selection-circle multiplier follows the touch static (Projectil
 	}
 });
 
-test("istouchgui mirrors EventMgr::TouchInputEnabled (Triggers.cpp:4312–4315)", () => {
+test("istouchgui mirrors EventMgr::TouchInputEnabled (Triggers.cpp:4322–4325)", () => {
 	assert.equal(handlers.istouchgui(null, trig(), {}), 0);
 	EventMgr.TouchInputEnabled = true;
 	try {

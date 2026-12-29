@@ -3,8 +3,8 @@
 // and §"`Spell:Remove` — opcode 172": the shapes the page quotes about the *shipped* BG2:EE data,
 // measured rather than asserted. The oracle spans for the behaviour are in effects.immune.test.js;
 // this file only answers "what does retail actually put in those fields?".
-//  - 101 (`FXOpcodes.cpp:3565–3569`): the blocked opcode lives in Parameter2 (`MATCH_PARAM2`,
-//    `EffectQueue.cpp:1314`), so every one of the 2329 records must have Parameter1 == 0 while
+//  - 101 (`FXOpcodes.cpp:3577–3581`): the blocked opcode lives in Parameter2 (`MATCH_PARAM2`,
+//    `EffectQueue.cpp:1317`), so every one of the 2329 records must have Parameter1 == 0 while
 //    Parameter2 carries the blocked ids.
 //  - 206 (`:5890–5898`): no parameter is read — Parameter2 is 0 in most records and Parameter1 is
 //    `0xFFFFFFFF` or an arbitrary number in the rest.

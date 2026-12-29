@@ -1,4 +1,4 @@
-// Interface::itemTypeTable queries (Interface.cpp:2869–2922) over the canonical
+// Interface::itemTypeTable queries (Interface.cpp:2874–2927) over the canonical
 // store: failures/penalties default 0, crit multiplier defaults 2, crit range
 // defaults 20, and the fallbacks when the table isn't installed yet.
 // SPDX-License-Identifier: GPL-2.0-or-later

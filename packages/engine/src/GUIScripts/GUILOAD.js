@@ -35,7 +35,7 @@ async function loadSelectedSlot(save, loadSlot, restore) {
  * 135–150, 184–228), BG2.
  *
  * Delete flow: `deleteSaveGame` is `GemRB.DeleteSaveGame` → Interface's
- * `SaveGameIterator::DeleteSaveGame` (SaveGameIterator.cpp:706–714) and
+ * `SaveGameIterator::DeleteSaveGame` (SaveGameIterator.cpp:711–719) and
  * `loadWindow` is `GemRB.LoadWindow` for the `GUILOAD:1` confirmation window.
  * Upstream's `Games` module tuple is the `saves` array here: DeleteGameConfirm
  * removes the slot from it (`del Games[Pos]`) and re-binds `TopIndex`.

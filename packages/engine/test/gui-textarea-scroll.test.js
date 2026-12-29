@@ -19,7 +19,7 @@ const area = () => {
 	return ta;
 };
 
-test("UpdateScrollview seats options below the dialog node and scrolls it to the top less a blank line (TextArea.cpp:311–348)", () => {
+test("UpdateScrollview seats options below the dialog node and scrolls it to the top less a blank line (TextArea.cpp:319–356)", () => {
 	const ta = area();
 	ta.appendText("first\n");
 	ta.appendText("second\n");

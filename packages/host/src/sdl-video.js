@@ -4,7 +4,7 @@
 // - The display has the size of the host's video mode, as Interface::Init → Video::CreateDisplay makes it from the
 //   configured Width and Height. The page scales the canvas (fitCanvasToStage), never the mode.
 // - core->config is there before Init, as upstream loads GemRB.cfg first: the driver reads GamepadSupport and
-//   ScaleQuality from it (SDL20Video.cpp:90, 111).
+//   ScaleQuality from it (SDL20Video.cpp:92, 111).
 // - The browser's font engine stands in for FreeType (loadFontFace).
 // SPDX-License-Identifier: GPL-2.0-or-later
 

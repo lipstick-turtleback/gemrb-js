@@ -1,5 +1,5 @@
 // Universal-engine review (2026-12-14) — two refusals that returned without a log (rule 12).
-// UE-WR-4: CheckPartyBanter without banttimg.2da (upstream asserts it, Game.cpp:2510) now logs
+// UE-WR-4: CheckPartyBanter without banttimg.2da (upstream asserts it, Game.cpp:2594) now logs
 // once per Game. UE-PI-7: a CHU slider with no knob steps ignores a click (Slider.cpp:56–81
 // divides by KnobStep; the guard is a port addition) and now says why.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -35,7 +35,7 @@ function captureLogs(fn) {
 
 const pc = () => ({ validTarget: () => true, getCurrentArea: () => null });
 
-test("UE-WR-4: a missing banttimg.2da refuses banter and logs once (Game.cpp:2510)", () => {
+test("UE-WR-4: a missing banttimg.2da refuses banter and logs once (Game.cpp:2594)", () => {
 	const game = new Game({ rand: () => 1, gameData: { loadTable: () => null } });
 	game.pcs = [pc(), pc()];
 	game.gameTime = 10;

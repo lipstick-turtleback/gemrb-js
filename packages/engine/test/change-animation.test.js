@@ -1,6 +1,6 @@
-// Real-disc pin for ChangeAnimationCore (GSUtils.cpp:982–1000): replaces the actor with
+// Real-disc pin for ChangeAnimationCore (GSUtils.cpp:991–1026): replaces the actor with
 // the new creature at the old spot, copies HP + orientation, and DestroySelf()s the old
-// actor — DestroySelf (Actor.cpp:5778) only flags IF_CLEANUP; Map's update loop removes it later.
+// actor — DestroySelf (Actor.cpp:5816) only flags IF_CLEANUP; Map's update loop removes it later.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -59,7 +59,7 @@ test("ChangeAnimationCore: swaps creature, copies HP", { skip }, async () => {
 	assert.ok(tar, "replacement added");
 	assert.equal(tar.BaseStats[IE.IE_HITPOINTS], 3, "HP copied");
 	assert.equal(tar.getOrientation(), 5, "orientation copied");
-	// SetPosition(pos, jump, Size(0,0)) → AdjustPosition may nudge to a free tile (Actor.cpp:5139)
+	// SetPosition(pos, jump, Size(0,0)) → AdjustPosition may nudge to a free tile (Actor.cpp:5177)
 	assert.ok(Math.hypot(tar.Pos.x - 1000, tar.Pos.y - 1000) <= 48, "placed at/near old position");
 	assert.equal(map.actors.length, before + 1, "old actor stays until Map cleanup");
 });

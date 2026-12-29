@@ -78,7 +78,7 @@ test("r1966 iwd2's EnterGame asks for protagonist mode 2 (Game.py:13–20)", () 
 		"SetSaveDir runs before the pane",
 	);
 	// iwd2/MessageWindow.OnLoad loads the *options pane* first (MessageWindow.py:19), not bg2's
-	// window 12: the game's own dir wins the `import MessageWindow` (GUIScript.cpp:13232–13245,
+	// window 12: the game's own dir wins the `import MessageWindow` (GUIScript.cpp:13253–13266,
 	// rewired in r2019). Position: Bottom(8) | Hmid(4) | Vc(2) (Window.h position bits).
 	assert.deepEqual(svc.calls[3], ["loadWindow", 0, "GUIW", 8 | 4 | 2], "iwd2 MessageWindow.OnLoad");
 });

@@ -13,10 +13,10 @@
 // overrides applied while polymorphed. A plain data record (ResRef string +
 // ieDword stat vector); the cache that owns these lives in the Actor layer.
 
-/** PolymorphCache (PolymorphCache.h:12–15). */
+/** PolymorphCache (PolymorphCache.h:14–18). */
 export class PolymorphCache {
 	constructor(resource = "", stats = []) {
-		this.Resource = resource; // PolymorphCache.h:13 (ResRef)
-		this.stats = stats; // PolymorphCache.h:14 (vector<ieDword>)
+		this.Resource = resource; // PolymorphCache.h:15 (ResRef)
+		this.stats = stats; // PolymorphCache.h:16 (vector<ieDword>)
 	}
 }

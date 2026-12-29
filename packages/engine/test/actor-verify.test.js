@@ -3,8 +3,8 @@
 // VVCSort, AddVVCell, RollSaves, ResetStats, IsRunning, IsWarrior,
 // GetDefaultName, dump, plus the clab trio ApplyClab_internal/ApplyClabEntry,
 // WeaponSlotMatchesHand and ApplyCriticalEffect. ResetStats gained the missing
-// anims->CheckColorMod() call (Actor.cpp:2671–2673); RollSaves mirrors the
-// misc-rule function-local static (Actor.cpp:3235); AddVVCell fixed to the
+// anims->CheckColorMod() call (Actor.cpp:2674–2676); RollSaves mirrors the
+// misc-rule function-local static (Actor.cpp:3245); AddVVCell fixed to the
 // multiset UPPER bound.
 
 import assert from "node:assert/strict";
@@ -22,9 +22,9 @@ function mkActor(stats = {}, services = {}) {
 	return a;
 }
 
-// --- VVCSort (Actor.cpp:9246–9249) / AddVVCell (Actor.cpp:9280–9294) ---
+// --- VVCSort (Actor.cpp:9320–9323) / AddVVCell (Actor.cpp:9354–9368) ---
 
-test("vvcSort orders by YOffset (Actor.cpp:9246–9249)", () => {
+test("vvcSort orders by YOffset (Actor.cpp:9320–9323)", () => {
 	assert.equal(vvcSort({ YOffset: 3 }, { YOffset: 5 }), true);
 	assert.equal(vvcSort({ YOffset: 5 }, { YOffset: 3 }), false);
 	assert.equal(vvcSort({ YOffset: 4 }, { YOffset: 4 }), false, "equal keys are not 'less'");
@@ -59,7 +59,7 @@ test("addVVCell: positions the cell, groups the dict by ResRef, keeps the multis
 	assert.equal(
 		flatCount(actor.vfxDict),
 		actor.vfxQueue.length,
-		"dict and queue stay in lockstep (Actor.cpp:9293 assert)",
+		"dict and queue stay in lockstep (Actor.cpp:9367 assert)",
 	);
 	function flatCount(dict) {
 		let n = 0;
@@ -68,11 +68,11 @@ test("addVVCell: positions the cell, groups the dict by ResRef, keeps the multis
 	}
 });
 
-// --- RollSaves (Actor.cpp:3233–3242) ---
+// --- RollSaves (Actor.cpp:3243–3252) ---
 
 test("rollSaves: ctor pre-rolls, re-rolls only with IF_USEDSAVE, clears the flag", () => {
 	// Scriptable.cpp:52 gives new actors IF_VISIBLE | IF_USEDSAVE, so the Actor
-	// constructor's RollSaves (Actor.cpp:3233–3242) rolls the initial throws.
+	// constructor's RollSaves (Actor.cpp:3243–3252) rolls the initial throws.
 	let next = 0;
 	const rand = (lo, hi) => {
 		next++;
@@ -96,13 +96,13 @@ test("rollSaves: ctor pre-rolls, re-rolls only with IF_USEDSAVE, clears the flag
 	assert.ok(actor.lastSave.savingThrow.every((v) => v >= 1 && v <= 20));
 	assert.notDeepEqual(actor.lastSave.savingThrow, snapshot, "re-rolled");
 	assert.equal(actor.InternalFlags & IF.USEDSAVE, 0);
-	// The dice sides are a per-process static (Actor.cpp:3235): a second actor
+	// The dice sides are a per-process static (Actor.cpp:3245): a second actor
 	// with different gameData still rolls d20.
 	const second = mkActor({}, { rand: (lo) => lo, gameData: { getMiscRule: () => 12 } });
 	assert.deepEqual(second.lastSave.savingThrow, [1, 1, 1, 1, 1], "cached static, not re-read");
 });
 
-// --- IsRunning (Actor.h:789) ---
+// --- IsRunning (Actor.h:790) ---
 
 test("isRunning mirrors IF_RUNFLAGS", () => {
 	const actor = mkActor();
@@ -143,7 +143,7 @@ test("getDefaultName: long name while talking, short name otherwise", () => {
 	assert.equal(actor.getDefaultName(), "Minsc, Boo's Friend");
 });
 
-// --- ResetStats (Actor.cpp:2669–2700) ---
+// --- ResetStats (Actor.cpp:2672–2703) ---
 
 test("resetStats: clears effect scratch, snapshots PrevStats, restores BaseStats", () => {
 	const calls = [];
@@ -153,7 +153,7 @@ test("resetStats: clears effect scratch, snapshots PrevStats, restores BaseStats
 			spellbook: { clearBonus: () => calls.push("clearBonus") },
 		},
 	);
-	actor.anims = { checkColorMod: () => calls.push("checkColorMod") }; // Actor.cpp:2671–2673
+	actor.anims = { checkColorMod: () => calls.push("checkColorMod") }; // Actor.cpp:2674–2676
 	actor.Modified[IE.IE_STR] = 18;
 	const oldModified = [...actor.Modified];
 	actor.projectileImmunity.push(true);
@@ -161,7 +161,7 @@ test("resetStats: clears effect scratch, snapshots PrevStats, restores BaseStats
 	actor.spellStates.fill(5);
 
 	const prev = actor.resetStats(false);
-	assert.deepEqual(prev, oldModified, "prev is the OLD Modified snapshot (Actor.cpp:2685–2689)");
+	assert.deepEqual(prev, oldModified, "prev is the OLD Modified snapshot (Actor.cpp:2688–2692)");
 	assert.equal(actor.Modified[IE.IE_STR], 16, "Modified copied back from BaseStats");
 	assert.equal(actor.BardSong, "");
 	assert.equal(actor.projectileImmunity.length, 0);
@@ -181,7 +181,7 @@ test("resetStats: clears effect scratch, snapshots PrevStats, restores BaseStats
 	assert.equal(actor.Modified[IE.IE_STR], 16);
 });
 
-// --- dump (Actor.cpp:5004–5069) ---
+// --- dump (Actor.cpp:5042–5107) ---
 
 test("dump returns the debug buffer with the upstream field set", () => {
 	const actor = mkActor({ [IE.IE_HITPOINTS]: 27, [IE.IE_STATE_ID]: 0x1, [IE.IE_MC_FLAGS]: 0x2000 });
@@ -227,7 +227,7 @@ test("dump reflects the ONE_BYTE_ANIMID color-count branch", () => {
 	assert.equal(plainLine.split("   ").length, 9, "7 colors for non-one-byte games");
 });
 
-// --- WeaponSlotMatchesHand (Actor.cpp:9537–9550) ---
+// --- WeaponSlotMatchesHand (Actor.cpp:9611–9624) ---
 
 test("weaponSlotMatchesHand: 0 current weapon, 1 main, 2 off-hand, 3 all", () => {
 	const wi = { item: { Name: "sw01" } };
@@ -242,7 +242,7 @@ test("weaponSlotMatchesHand: 0 current weapon, 1 main, 2 off-hand, 3 all", () =>
 	assert.equal(weaponSlotMatchesHand(4, wi, { SourceRef: "sw01" }, false), false, "unknown slot");
 });
 
-// --- AdjustEnchantment (Actor.cpp:9552–9615) ---
+// --- AdjustEnchantment (Actor.cpp:9626–9689) ---
 
 function enchantmentWeapon(flags = 0, enchantment = 0) {
 	return {
@@ -423,7 +423,7 @@ test("modifyWeaponDamage receives the wrapped ieDword adjusted enchantment", () 
 	assert.deepEqual(calls, [[0, 0]], "0xffffffff + 1 wraps to zero before WeaponImmunity");
 });
 
-// --- ApplyClab_internal / ApplyClabEntry (Actor.cpp:586–604, 531–584) ---
+// --- ApplyClab_internal / ApplyClabEntry (Actor.cpp:588–606, 531–584) ---
 
 test("applyClab: remove pass clamps levels by diff; prefix dispatch AP_/GA_/RA_", () => {
 	const applies = [];
@@ -466,7 +466,7 @@ test("applyClab: remove pass clamps levels by diff; prefix dispatch AP_/GA_/RA_"
 	assert.deepEqual(
 		removesFx,
 		["fx01", "fx02"],
-		"remove pass covers levels 0..1 only (maxLevel -= diff, Actor.cpp:595)",
+		"remove pass covers levels 0..1 only (maxLevel -= diff, Actor.cpp:597)",
 	);
 	assert.deepEqual(
 		applies.map(([ref]) => ref),
@@ -481,7 +481,7 @@ test("applyClab: remove pass clamps levels by diff; prefix dispatch AP_/GA_/RA_"
 	assert.ok(removesSpell.includes("sp01"), "GA_ remove path");
 	assert.deepEqual(removesById, [7, 8, 7, 8], "RA_ removes the ability id in both passes (atoi)");
 	actor.applyClab("MISSING", 3, false, 0);
-	assert.equal(applies.length, 3, "missing table → no-op (Actor.cpp:589)");
+	assert.equal(applies.length, 3, "missing table → no-op (Actor.cpp:591)");
 });
 
 test("applyClab2MC: class-mask order, kit override and dual-class removal match upstream", () => {
@@ -537,7 +537,7 @@ test("applyClab2MC: class-mask order, kit override and dual-class removal match 
 	);
 });
 
-// --- ApplyCriticalEffect (Actor.cpp:7336–7352) ---
+// --- ApplyCriticalEffect (Actor.cpp:7376–7392) ---
 
 test("applyCriticalEffect: casts the qualifying crit spell, respects eligibility gates", () => {
 	const casts = [];
@@ -578,13 +578,13 @@ test("applyCriticalEffect: casts the qualifying crit spell, respects eligibility
 	assert.equal(
 		casts.length,
 		1,
-		"Parameter2=1 requires SourceRef == hitting weapon (Actor.cpp:7323)",
+		"Parameter2=1 requires SourceRef == hitting weapon (Actor.cpp:7363)",
 	);
 });
 
 // --- r1324 combat/death batch (Actor.cpp) ---
 
-test("ProcessKillXP shares divided COMBAT XP; CR only with CHALLENGERATING (Actor.cpp:5573–5611, Game.h:38–40)", () => {
+test("ProcessKillXP shares divided COMBAT XP; CR only with CHALLENGERATING (Actor.cpp:5611–5649, Game.h:38–40)", () => {
 	const shares = [];
 	let cr = false;
 	const game = { shareXP: (xp, flags) => shares.push([xp, flags]) };
@@ -619,7 +619,7 @@ test("ProcessKillXP shares divided COMBAT XP; CR only with CHALLENGERATING (Acto
 	assert.equal(victim.processKillXP(pc, true), false);
 });
 
-test("WeaponDamageBonus: 3E bonus halves truncate toward zero for penalties (Actor.cpp:7675–7690)", () => {
+test("WeaponDamageBonus: 3E bonus halves truncate toward zero for penalties (Actor.cpp:7715–7730)", () => {
 	const a = mkActor(
 		{ [IE.IE_STR]: 18, [IE.IE_STREXTRA]: 50 },
 		{
@@ -640,7 +640,7 @@ test("WeaponDamageBonus: 3E bonus halves truncate toward zero for penalties (Act
 	assert.equal(a.weaponDamageBonus({ wflags: 32, itemflags: 0x200 }), 4);
 });
 
-test("IncrementDeathVariable caps ieVariable at 32 chars and logs (Actor.cpp:5924–5934)", () => {
+test("IncrementDeathVariable caps ieVariable at 32 chars and logs (Actor.cpp:5962–5972)", () => {
 	const seen = [];
 	const a = mkActor();
 	a.incrementOrCreateVariable = (_vars, key, value) => seen.push([key, value]);
@@ -654,7 +654,7 @@ test("IncrementDeathVariable caps ieVariable at 32 chars and logs (Actor.cpp:592
 	assert.equal(seen.length, 0, "an empty name sets nothing");
 });
 
-test("ShouldStopAttack / CalculateSpeed dispatch (Actor.cpp:8476–8479, 5333–5340)", () => {
+test("ShouldStopAttack / CalculateSpeed dispatch (Actor.cpp:8516–8519, 5333–5340)", () => {
 	const a = mkActor();
 	assert.equal(a.shouldStopAttack(), false);
 	a.InternalFlags |= IF.STOPATTACK;
@@ -668,7 +668,7 @@ test("ShouldStopAttack / CalculateSpeed dispatch (Actor.cpp:8476–8479, 5333–
 	assert.equal(b.calculateSpeed(false), "ini");
 });
 
-test("ReactToDeath: death.2da 0/1 verbals, Explode sound lists, IWD fallback (Actor.cpp:3623–3659)", async () => {
+test("ReactToDeath: death.2da 0/1 verbals, Explode sound lists, IWD fallback (Actor.cpp:3633–3669)", async () => {
 	const { Table } = await import("../src/core/Table.js");
 	const table = new Table(
 		"2DA V1.0\n0\n IMOEN2 JAHEIRA\nMINSC 0 1\nNALIA NOR103 NOR104,,NOR105\n",
@@ -720,7 +720,7 @@ test("ReactToDeath: death.2da 0/1 verbals, Explode sound lists, IWD fallback (Ac
 	assert.equal(verbals[0][2], 256, "DS_QUEUE (GameScript.h:38)");
 });
 
-test("Untargetable releases the spell reference on both paths (Actor.cpp:11242–11253)", () => {
+test("Untargetable releases the spell reference on both paths (Actor.cpp:11316–11327)", () => {
 	const freed = [];
 	const spells = { SEEINV: { Flags: 0x1000000 }, PLAIN: { Flags: 0 } };
 	const a = mkActor(
@@ -742,7 +742,7 @@ test("Untargetable releases the spell reference on both paths (Actor.cpp:11242�
 	]);
 });
 
-test("InvalidSpellTarget: dead/sanctuary, already affected, cannot cast, out of range (Actor.cpp:11256–11278)", () => {
+test("InvalidSpellTarget: dead/sanctuary, already affected, cannot cast, out of range (Actor.cpp:11330–11352)", () => {
 	const a = mkActor();
 	assert.equal(a.invalidSpellTarget(), false);
 	a.Modified[IE.IE_STATE_ID] = IE.STATE_DEAD;
@@ -764,7 +764,7 @@ test("InvalidSpellTarget: dead/sanctuary, already affected, cannot cast, out of 
 	assert.equal(b.invalidSpellTarget(1101, caster, 0), true, "caster cannot cast it");
 });
 
-test("VerbalConstant toggles CONSOLE|SPEECH|CIRCLE and resolves soundset lines (Actor.cpp:3577–3611)", async () => {
+test("VerbalConstant toggles CONSOLE|SPEECH|CIRCLE and resolves soundset lines (Actor.cpp:3587–3621)", async () => {
 	const { DSF } = await import("../src/core/GameScript/ScriptFlags.js");
 	const shown = [];
 	const a = mkActor(
@@ -795,7 +795,7 @@ test("VerbalConstant toggles CONSOLE|SPEECH|CIRCLE and resolves soundset lines (
 	assert.equal(flags & (DSF.WAIT | DSF.NONAME | DSF.SILENT), 0);
 });
 
-test("pcf_hitpoint: the hurt cry when HP crosses below a third of max (Actor.cpp:1145–1175)", async () => {
+test("pcf_hitpoint: the hurt cry when HP crosses below a third of max (Actor.cpp:1147–1177)", async () => {
 	const { pcf_hitpoint } = await import("../src/core/Scriptable/Actor.js");
 	const { DSF } = await import("../src/core/GameScript/ScriptFlags.js");
 	const a = mkActor({ [IE.IE_MAXHITPOINTS]: 30 }, { gameData: { getVBData: () => 2 } });
@@ -812,7 +812,7 @@ test("pcf_hitpoint: the hurt cry when HP crosses below a third of max (Actor.cpp
 	assert.equal(a.BaseStats[IE.IE_HITPOINTS], 5);
 });
 
-test("CheckOnDeath: PST APP_* death counters and disintegration use the upstream bits (Actor.cpp:5788–5922, Actor.h:199–212)", async () => {
+test("CheckOnDeath: PST APP_* death counters and disintegration use the upstream bits (Actor.cpp:5826–5960, Actor.h:199–212)", async () => {
 	const { IE_INV_ITEM } = await import("../src/core/Inventory.js");
 	const vars = [];
 	const kaputz = { tag: "kaputz" };
@@ -847,7 +847,7 @@ test("CheckOnDeath: PST APP_* death counters and disintegration use the upstream
 	);
 
 	// disintegration destroys DESTRUCTIBLE (0x20) items only past Difficulty::Core
-	// (`gameDifficulty > Difficulty::Core`, Core = 3 — Actor.cpp:5803, Actor.h:101–109),
+	// (`gameDifficulty > Difficulty::Core`, Core = 3 — Actor.cpp:5841, Actor.h:101–109),
 	// not EQUIPPED (0x40)
 	const destroyed = [];
 	const b = mkActor({}, { game, gameDifficulty: 4 }); // Hard > Core
@@ -871,7 +871,7 @@ test("CheckOnDeath: PST APP_* death counters and disintegration use the upstream
 	assert.deepEqual(destroyedCore, [], "Core difficulty (3) keeps DESTRUCTIBLE items");
 });
 
-test("Turn: no turn level, or a non-evil cleric against a paladin, does nothing (Actor.cpp:5387–5419)", () => {
+test("Turn: no turn level, or a non-evil cleric against a paladin, does nothing (Actor.cpp:5425–5457)", () => {
 	const calls = [];
 	const paladin = mkActor(
 		{ [IE.IE_GENERAL]: 1 },
@@ -890,7 +890,7 @@ test("Turn: no turn level, or a non-evil cleric against a paladin, does nothing 
 	assert.deepEqual(calls, [], "only evil clerics turn paladins (:5413–5414)");
 });
 
-test("CreateDerivedStatsBG: only KIT_SWASHBUCKLER (0x400C) loses the backstab multiplier (Actor.cpp:10498–10503)", () => {
+test("CreateDerivedStatsBG: only KIT_SWASHBUCKLER (0x400C) loses the backstab multiplier (Actor.cpp:10572–10577)", () => {
 	const mult = (kit) => {
 		// a PC class (thief 4) below classcount, so the BG derivation runs (:10475)
 		const a = mkActor(
@@ -908,7 +908,7 @@ test("CreateDerivedStatsBG: only KIT_SWASHBUCKLER (0x400C) loses the backstab mu
 	assert.equal(mult(0), 4);
 });
 
-test("RefreshPCStats sets PI_DRUNK at 50+ intoxication and clears it below (Actor.cpp:3031–3174)", async () => {
+test("RefreshPCStats sets PI_DRUNK at 50+ intoxication and clears it below (Actor.cpp:3041–3184)", async () => {
 	const { PI } = await import("../src/includes/opcode_params.js");
 	const a = mkActor(
 		{},

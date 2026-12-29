@@ -12,7 +12,7 @@ const all = () =>
 const handler = (name) => all().find(([n]) => n === name)?.[1];
 
 test("SVAR-1: GlobalMax and GlobalMin compare the stored word as a signed int", () => {
-	// Actions.cpp:3529 `int value1 = CheckVariable(...)` against `int int0Parameter`:
+	// Actions.cpp:3532 `int value1 = CheckVariable(...)` against `int int0Parameter`:
 	// 0xFFFFFFFF reads as -1, so Max(-1, 0) does not write and Min(-1, 0) does.
 	const writes = [];
 	const runtime = {

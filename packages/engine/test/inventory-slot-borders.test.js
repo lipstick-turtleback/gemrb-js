@@ -24,7 +24,7 @@ function item(over = {}) {
 	};
 }
 
-/** GemRB.CanUseItemType resolves its actor argument (GUIScript.cpp:8952–8962); the port's
+/** GemRB.CanUseItemType resolves its actor argument (GUIScript.cpp:8971–8981); the port's
  * `actorOf` takes an actor object, recognised by its `getStat`. */
 function fakeActor() {
 	return { getStat: () => 0 };

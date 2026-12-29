@@ -1,5 +1,5 @@
 // r1825 — the SDL2 soft-fullscreen law (plan §6 row 4): CalculateCustomFullscreen and the
-// SetFullscreenMode branch it feeds (SDL20Video.cpp:259–277, 1078–1104).
+// SetFullscreenMode branch it feeds (SDL20Video.cpp:261–279, 1078–1104).
 //
 // The KMSDRM probe that calls it is unreachable through the SDL proxy (SDL_GetWindowWMInfo
 // never reports KMSDRM), but the arithmetic is upstream's and the branch is real, so both are
@@ -14,7 +14,7 @@ import { createSDL } from "@gemrb-js/sdl";
 
 /** A driver at the given screen size, over the headless software SDL. `setFullscreen` is the
  * host capability hook the proxy needs: without it SDL_SetWindowFullscreen is SDL_Unsupported
- * (packages/sdl/src/index.js:348–354), which the driver reports as `false`. */
+ * (packages/sdl/src/index.js:350–356), which the driver reports as `false`. */
 function driver(w, h, { setFullscreen = () => true } = {}) {
 	const SDL = createSDL({ now: () => 0, log: () => {}, setFullscreen });
 	const video = new SDL20VideoDriver(SDL);
@@ -24,7 +24,7 @@ function driver(w, h, { setFullscreen = () => true } = {}) {
 	return { SDL, video };
 }
 
-test("CalculateCustomFullscreen keeps the screen height and matches the display aspect (SDL20Video.cpp:259–277)", () => {
+test("CalculateCustomFullscreen keeps the screen height and matches the display aspect (SDL20Video.cpp:261–279)", () => {
 	const { video } = driver(1024, 768);
 	assert.equal(video.customFullscreenSize.isInvalid(), true, "invalid until computed");
 	// 1920x1080 with a 1024x768 screen -> 1920*768/1080 = 1365.33 -> 1365 -> odd -> 1366
@@ -37,7 +37,7 @@ test("CalculateCustomFullscreen keeps the screen height and matches the display 
 	assert.equal(second.customFullscreenSize.w, 960);
 });
 
-test("CalculateCustomFullscreen refuses a display smaller than the screen (SDL20Video.cpp:262–266)", () => {
+test("CalculateCustomFullscreen refuses a display smaller than the screen (SDL20Video.cpp:264–268)", () => {
 	const { video } = driver(1024, 768);
 	video.calculateCustomFullscreen({ w: 800, h: 600 });
 	assert.equal(video.customFullscreenSize.isInvalid(), true, "smaller in both axes: untouched");
@@ -49,7 +49,7 @@ test("CalculateCustomFullscreen refuses a display smaller than the screen (SDL20
 	assert.equal(video.customFullscreenSize.h, 768);
 });
 
-test("CalculateCustomFullscreen needs a non-zero height ratio on both sides (SDL20Video.cpp:268–272)", () => {
+test("CalculateCustomFullscreen needs a non-zero height ratio on both sides (SDL20Video.cpp:270–274)", () => {
 	// a display taller than the screen keeps `mode.h / screen.h` >= 1, but the guard is on
 	// w/h being a positive integer division in both cases
 	const { video } = driver(1000, 2000);
@@ -57,7 +57,7 @@ test("CalculateCustomFullscreen needs a non-zero height ratio on both sides (SDL
 	assert.equal(video.customFullscreenSize.isInvalid(), true, "screen taller than wide: ratio 0");
 });
 
-test("SetFullscreenMode uses the custom size once computed, and the screen size on exit (SDL20Video.cpp:1078–1104)", () => {
+test("SetFullscreenMode uses the custom size once computed, and the screen size on exit (SDL20Video.cpp:1122–1187)", () => {
 	const { SDL, video } = driver(1024, 768);
 	const sizes = [];
 	const originalSet = SDL.SDL_SetWindowSize;
@@ -88,7 +88,7 @@ test("SetFullscreenMode uses the custom size once computed, and the screen size 
 	assert.equal(video.fullscreen, false);
 });
 
-test("SetFullscreenMode reports false when the host cannot change fullscreen (SDL20Video.cpp:1078–1104)", () => {
+test("SetFullscreenMode reports false when the host cannot change fullscreen (SDL20Video.cpp:1122–1187)", () => {
 	// no setFullscreen capability: the proxy answers SDL_Unsupported, so the driver's GEM_OK
 	// test fails and the state must not flip
 	const { video } = driver(1024, 768, { setFullscreen: () => false });
@@ -100,7 +100,7 @@ test("SetFullscreenMode reports false when the host cannot change fullscreen (SD
 	assert.equal(video.fullscreen, true);
 });
 
-test("CreateSDLDisplay runs the KMSDRM probe when the host reports that backend (SDL20Video.cpp:150–166)", () => {
+test("CreateSDLDisplay runs the KMSDRM probe when the host reports that backend (SDL20Video.cpp:152–168)", () => {
 	// A host that reports KMSDRM makes the probe reachable: SDL_GetWindowWMInfo must fill
 	// `subsystem` (packages/sdl/src/index.js), and the probe measures the display through a
 	// temporary fullscreen attempt, exactly as upstream does.

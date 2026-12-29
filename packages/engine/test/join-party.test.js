@@ -1,4 +1,4 @@
-// Real-disc pin for JoinParty (Actions.cpp:3097–3141): recruiting an actor sets EA_PC
+// Real-disc pin for JoinParty (Actions.cpp:3100–3144): recruiting an actor sets EA_PC
 // and adds it to the party; a different-area actor is not recruited.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

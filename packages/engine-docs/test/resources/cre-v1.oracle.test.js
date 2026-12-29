@@ -2,7 +2,7 @@
 // packages/engine-docs/mechanics/resources/cre-v1.md §2–§3, derived from the oracle: this walks
 // CREImporter::GetActorBG's own read statements from the reputation byte at 0x44 and asserts the
 // offset of every landmark the page prints, ending at the dialog resref and the fixed block's
-// 0x2d4 end (CREImporter.cpp:1286–1399). The page's header was measured on 3155 real CREs, so
+// 0x2d4 end (CREImporter.cpp:1290–1403). The page's header was measured on 3155 real CREs, so
 // this does not re-measure it — it makes the table answerable to upstream, which is what catches a
 // read that widens or a cite that drifted onto the neighbouring field. It also pins the 21-byte
 // proficiency loop, the one place where GemRB's reads and the on-disk layout disagree on purpose.
@@ -68,7 +68,7 @@ const NAMED = [
 	["dialog resref", "ReadDialog(act)"],
 ];
 
-test("GetActorBG's reads land on the page's 0x44–0x2cc offsets and end at 0x2d4 (CREImporter.cpp:1286–1399)", {
+test("GetActorBG's reads land on the page's 0x44–0x2cc offsets and end at 0x2d4 (CREImporter.cpp:1290–1403)", {
 	skip,
 }, () => {
 	const lines = readFileSync(new URL("plugins/CREImporter/CREImporter.cpp", gemrb), "utf8").split(
@@ -99,7 +99,7 @@ test("GetActorBG's reads land on the page's 0x44–0x2cc offsets and end at 0x2d
 			i = j;
 			continue;
 		}
-		// `for (auto& ref : act->StrRefs)`: Actor.h:467 is an EnumArray over the 100 Verbal slots.
+		// `for (auto& ref : act->StrRefs)`: Actor.h:466 is an EnumArray over the 100 Verbal slots.
 		if (/for \(auto& ref : act->StrRefs\)/.test(line)) {
 			let j = i + 1;
 			let body = 0;

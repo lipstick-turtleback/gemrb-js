@@ -197,7 +197,7 @@ test("CreateTopWinLoader: a replacing pausing window restores the pause before i
 	const pauses = [];
 	svc.gamePause = (mode) => {
 		pauses.push(mode);
-		if (mode === 3) return paused ? 1 : 0; // GamePause(3, …) is a query (GUIScript.cpp:10159)
+		if (mode === 3) return paused ? 1 : 0; // GamePause(3, …) is a query (GUIScript.cpp:10178)
 		paused = mode === 1;
 		return 0;
 	};

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GemRB.GameSwapPCs (GUIScript.cpp:5988–5998) and GemRB.GameControlToggleAlwaysRun
+// GemRB.GameSwapPCs (GUIScript.cpp:6006–6016) and GemRB.GameControlToggleAlwaysRun
 // (:3278–3285) — the two bindings GUICommonWindows calls when a portrait is
 // dragged onto another (:306) and when the Always Run key fires (:389). Neither
 // was supplied before r1496, so both were silent no-ops.
@@ -42,7 +42,7 @@ test("GameSwapPCs swaps two party slots through Game::SwapPCs", async () => {
 			["Ann", 2],
 			["Bob", 1],
 		],
-		"Game.cpp:1634–1652 swaps the InParty ids",
+		"Game.cpp:1638–1657 swaps the InParty ids",
 	);
 	// An unknown party id is a no-op, not a throw (findPlayer returns -1).
 	svc.gameSwapPCs(1, 9);
@@ -81,7 +81,7 @@ test("GameControlToggleAlwaysRun flips the live GameControl's AlwaysRun flag", a
 	assert.ok(gc, "boot created a GameControl");
 	const before = gc.AlwaysRun;
 	svc.gameControlToggleAlwaysRun();
-	assert.equal(gc.AlwaysRun, !before, "GameControl.cpp:2887–2891");
+	assert.equal(gc.AlwaysRun, !before, "GameControl.cpp:2920–2924");
 	svc.gameControlToggleAlwaysRun();
 	assert.equal(gc.AlwaysRun, before);
 	// GUICommonWindows.ToggleAlwaysRun is the authored caller (:404–405).

@@ -6,7 +6,7 @@
 // The missing mark was reachable: ContentContainer::SizeChanged assigns the frame
 // directly (it cannot call SetFrame, which would recurse through SizeChanged) and
 // then calls ResizeSubviews, so upstream's own dirty mark was the ONLY repaint
-// request on that path (TextContainer.cpp:580–585). Without it a re-laid-out text
+// request on that path (TextContainer.cpp:588–593). Without it a re-laid-out text
 // container's children kept their old pixels until something else dirtied them.
 //
 // The flag combinations are pinned one by one because upstream's law is not the

@@ -19,7 +19,7 @@ import { ScreenFlags, TargetMode } from "../src/core/GUI/GameControlDefs.js";
 import { getDictionary, resetDictionaries, setDisplayMessage } from "../src/core/Interface.js";
 import { IE_CURSOR } from "../src/includes/ie_cursors.js";
 
-/** A `this` good enough for updateCursor's Cast limb (GameControl.cpp:1467–1473). */
+/** A `this` good enough for updateCursor's Cast limb (GameControl.cpp:1474–1480). */
 function cursorCtx(specialSpell, { blocked = 1, targetTypes = 0 } = {}) {
 	return {
 		overMe: null,
@@ -45,7 +45,7 @@ test("W19-S5-01: AreaTarget (32) suppresses the grey cast cursor, Identify (1) d
 	assert.equal(
 		areaTarget.lastCursor & IE_CURSOR.IE_CURSOR_GRAY,
 		0,
-		"a knock-class spell casts on the ground: no grey (GameControl.cpp:1470)",
+		"a knock-class spell casts on the ground: no grey (GameControl.cpp:1477)",
 	);
 
 	const identify = cursorCtx(SpecialSpell.Identify);
@@ -57,7 +57,7 @@ test("W19-S5-01: AreaTarget (32) suppresses the grey cast cursor, Identify (1) d
 	);
 });
 
-/** A `this` for changeMap (GameControl.cpp:2726–2764). */
+/** A `this` for changeMap (GameControl.cpp:2759–2797). */
 function changeMapCtx({ endDialogCalls = [], screenFlags = 0 } = {}) {
 	const recentred = [];
 	const ctx = {
@@ -84,7 +84,7 @@ test("W19-S5-03: ChangeMap ends the dialog through the handler it owns", () => {
 	const calls = [];
 	const ctx = changeMapCtx({ endDialogCalls: calls });
 	GameControl.prototype.changeMap.call(ctx, { AreaName: "AR0601" }, true);
-	assert.deepEqual(calls, ["end"], "dialoghandler->EndDialog() (GameControl.cpp:2736)");
+	assert.deepEqual(calls, ["end"], "dialoghandler->EndDialog() (GameControl.cpp:2769)");
 });
 
 test("W19-S5-03: ChangeMap does not recentre the viewport in cutscene mode", () => {
@@ -93,7 +93,7 @@ test("W19-S5-03: ChangeMap does not recentre the viewport in cutscene mode", () 
 	assert.equal(
 		ctx.screenFlags & (1 << ScreenFlags.CenterOnActor),
 		0,
-		"`if (!core->InCutSceneMode())` (GameControl.cpp:2747) leaves a scripted pan alone",
+		"`if (!core->InCutSceneMode())` (GameControl.cpp:2780) leaves a scripted pan alone",
 	);
 
 	const plain = changeMapCtx();
@@ -132,7 +132,7 @@ test("W19-S5-04: the ctor reads Always Run and Center, and toggleAlwaysRun write
 		assert.equal(
 			getDictionary().get("Always Run"),
 			false,
-			'`core->GetDictionary().Set("Always Run", AlwaysRun)` (GameControl.cpp:2890)',
+			'`core->GetDictionary().Set("Always Run", AlwaysRun)` (GameControl.cpp:2923)',
 		);
 	} finally {
 		resetDictionaries();
@@ -159,7 +159,7 @@ test("W19-S5-05: DisplayString duplicates into the message window when the optio
 
 		getDictionary().set("Duplicate Floating Text", 1);
 		GameControl.prototype.displayString.call({ services: {} }, target);
-		assert.deepEqual(spoken, ["hello"], "displaymsg->DisplayString(text) (GameControl.cpp:2719)");
+		assert.deepEqual(spoken, ["hello"], "displaymsg->DisplayString(text) (GameControl.cpp:2752)");
 	} finally {
 		setDisplayMessage(null);
 		resetDictionaries();
@@ -221,7 +221,7 @@ test("W19-S5-07: CTRL+TAB does not clear the overhead reveal", () => {
 		GEM_MOD.CTRL,
 	);
 	assert.equal(handled, true);
-	assert.equal(cheat, 1, "the modifier is tested before the key switch (GameControl.cpp:1155)");
+	assert.equal(cheat, 1, "the modifier is tested before the key switch (GameControl.cpp:1162)");
 	assert.deepEqual(reveals, [], "CTRL+TAB never reaches DisplayHeadHPNames(false)");
 	assert.equal(ctx.tabReveal, true, "the held reveal survives a CTRL release");
 
@@ -230,7 +230,7 @@ test("W19-S5-07: CTRL+TAB does not clear the overhead reveal", () => {
 		tabReveal: true,
 	};
 	GameControl.prototype.onKeyRelease.call(plain, { keycode: GEM_KEY.TAB }, 0);
-	assert.deepEqual(reveals, [false], "plain TAB release clears the names (GameControl.cpp:1161)");
+	assert.deepEqual(reveals, [false], "plain TAB release clears the names (GameControl.cpp:1168)");
 	assert.equal(plain.tabReveal, false);
 });
 
@@ -254,12 +254,12 @@ test("W19-S5-01: no GameControl site masks getSpecialSpell with a literal", () =
 	assert.equal(
 		[...code.matchAll(/& SpecialSpell\.AreaTarget\)/g)].length,
 		2,
-		"both AreaTarget gates (GameControl.cpp:1470 and :2368) mask with the constant",
+		"both AreaTarget gates (GameControl.cpp:1477 and :2368) mask with the constant",
 	);
 });
 
 test("W19-S5-07: a CTRL release is the cheat machine's even with no boot config injected", () => {
-	// OnKeyRelease tests the modifier first (GameControl.cpp:1155–1157) and hands CTRL releases to
+	// OnKeyRelease tests the modifier first (GameControl.cpp:1162–1164) and hands CTRL releases to
 	// OnCheatKeyRelease, whose first line is `core->CheatEnabled()` (:888). Upstream always has a
 	// config; the port reads it through the `getConfig()` seam, so a headless game must get "off"
 	// rather than a null dereference (port addition, rule 12).

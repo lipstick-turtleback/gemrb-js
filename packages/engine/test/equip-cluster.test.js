@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Equip-cluster verification pins (round 937): Actor.SetupQuickSlot
-// (Actor.cpp:6237–6243), Actor.SetEquippedQuickSlot (Actor.cpp:9365–9401),
-// Inventory.EquipBestWeapon (Inventory.cpp:1784–1825).
+// (Actor.cpp:6277–6283), Actor.SetEquippedQuickSlot (Actor.cpp:9439–9475),
+// Inventory.EquipBestWeapon (Inventory.cpp:1798–1839).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Inventory, IW_NO_EQUIPPED } from "../src/core/Inventory.js";
 import { Actor, HCStrings } from "../src/index.js";
 
-test("SetupQuickSlot: init PCStats quickslot + EF_ACTION (Actor.cpp:6237–6243)", () => {
+test("SetupQuickSlot: init PCStats quickslot + EF_ACTION (Actor.cpp:6277–6283)", () => {
 	const calls = [];
 	let flag = 0;
 	const a = new Actor({ setEventFlag: (f) => (flag = f) });
@@ -20,7 +20,7 @@ test("SetupQuickSlot: init PCStats quickslot + EF_ACTION (Actor.cpp:6237–6243)
 	b.setupQuickSlot(9, 3, 0); // must not throw
 });
 
-test("SetEquippedQuickSlot: no PCStats delegates to SetEquippedSlot (Actor.cpp:9367–9370)", () => {
+test("SetEquippedQuickSlot: no PCStats delegates to SetEquippedSlot (Actor.cpp:9441–9444)", () => {
 	const a = new Actor({});
 	let equipped = null;
 	a.inventory = { setEquippedSlot: (s, h) => (equipped = [s, h]) };
@@ -29,7 +29,7 @@ test("SetEquippedQuickSlot: no PCStats delegates to SetEquippedSlot (Actor.cpp:9
 	assert.equal(r, HCStrings.count);
 });
 
-test("EquipBestWeapon: magic weapon blocks without FORCE (Inventory.cpp:1793–1796)", () => {
+test("EquipBestWeapon: magic weapon blocks without FORCE (Inventory.cpp:1807–1810)", () => {
 	const inv = new Inventory({});
 	inv.Owner = { weaponInfo: [{}, {}] };
 	// Equipped == SLOT_MAGIC - SLOT_MELEE; without EQUIP_FORCE -> false

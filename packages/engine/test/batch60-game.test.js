@@ -6,10 +6,10 @@ import test from "node:test";
 import { ieInventoryType } from "../src/core/Inventory.js";
 import { Actor, Game, IE, Inventory, JournalSection, SX } from "../src/index.js";
 
-/** A real party Actor with its creature inventory (Actor.cpp:267–270, CREImporter.cpp:1088). */
+/** A real party Actor with its creature inventory (Actor.cpp:267–270, CREImporter.cpp:1092). */
 function mkActor(InParty = 0, name = "") {
 	const a = new Actor({});
-	a.createStats(); // a party actor carries PCStats (Actor.cpp:6521–6528)
+	a.createStats(); // a party actor carries PCStats (Actor.cpp:6561–6568)
 	a.inventory = new Inventory();
 	a.inventory.setInventoryType(ieInventoryType.CREATURE);
 	a.inventory.setOwner(a);
@@ -34,7 +34,7 @@ const mkPC = (o = {}) => ({
 	...o,
 });
 
-test("OnlyNPCsSelected / AnyPCInCombat (Game.cpp:1515–1534)", () => {
+test("OnlyNPCsSelected / AnyPCInCombat (Game.cpp:1519–1538)", () => {
 	const g = new Game();
 	g.selected = [mkPC({ stats: { [IE.IE_SEX]: 1 } })]; // male PC
 	assert.equal(g.onlyNPCsSelected(), false);
@@ -45,7 +45,7 @@ test("OnlyNPCsSelected / AnyPCInCombat (Game.cpp:1515–1534)", () => {
 	assert.equal(g.anyPCInCombat(), true);
 });
 
-test("SetReputation clamps and syncs PCs (Game.cpp:1536–1551)", () => {
+test("SetReputation clamps and syncs PCs (Game.cpp:1540–1555)", () => {
 	const g = new Game();
 	const pc = mkPC();
 	g.pcs = [pc];
@@ -53,14 +53,14 @@ test("SetReputation clamps and syncs PCs (Game.cpp:1536–1551)", () => {
 	assert.equal(g.reputation, 200, "clamped to 200");
 	assert.equal(pc.getStat(IE.IE_REPUTATION), 200);
 	// r1622 GC-1: r is ieDword — -5 wraps to 0xFFFFFFFB, so Clamp(min,200) lands on 200
-	// (Game.cpp:1393, Game.h:426 default min=10)
+	// (Game.cpp:1397, Game.h:427 default min=10)
 	g.setReputation(-5, 10);
 	assert.equal(g.reputation, 200, "negative r wraps unsigned, clamps to 200");
 	g.setReputation(5);
-	assert.equal(g.reputation, 10, "default min is 10 (Game.h:426), not 0");
+	assert.equal(g.reputation, 10, "default min is 10 (Game.h:427), not 0");
 });
 
-test("GetXPFromCR moncrate lookup (Game.cpp:1553–1571)", () => {
+test("GetXPFromCR moncrate lookup (Game.cpp:1557–1575)", () => {
 	const g = new Game();
 	assert.equal(g.getXPFromCR(1), 0, "no crtable");
 	g.pcs = [mkPC(), mkPC()];
@@ -71,7 +71,7 @@ test("GetXPFromCR moncrate lookup (Game.cpp:1553–1571)", () => {
 	assert.equal(g.getXPFromCR(0), 50, "cr clamped to 1");
 });
 
-test("ShareXP (Game.cpp:1228–1271) divide among alive PCs", () => {
+test("ShareXP (Game.cpp:1232–1275) divide among alive PCs", () => {
 	const g = new Game();
 	const a = mkPC();
 	const b = mkPC();
@@ -83,7 +83,7 @@ test("ShareXP (Game.cpp:1228–1271) divide among alive PCs", () => {
 	assert.equal(dead.xp, 0, "dead skipped");
 });
 
-test("ShareXP no-divide gives full to each (Game.cpp:1573–1605)", () => {
+test("ShareXP no-divide gives full to each (Game.cpp:1577–1609)", () => {
 	const g = new Game();
 	const a = mkPC();
 	g.pcs = [a];
@@ -91,7 +91,7 @@ test("ShareXP no-divide gives full to each (Game.cpp:1573–1605)", () => {
 	assert.equal(a.xp, 30);
 });
 
-test("GetSelectedPCSingle alive filter (Game.cpp:1503–1513)", () => {
+test("GetSelectedPCSingle alive filter (Game.cpp:1507–1517)", () => {
 	const g = new Game();
 	const pc = mkPC({ InParty: 0 });
 	g.pcs = [pc];
@@ -104,7 +104,7 @@ test("GetSelectedPCSingle alive filter (Game.cpp:1503–1513)", () => {
 
 // ── party management (round 498) ────────────────────────────────────────────
 
-test("DelPC removes by slot, deselecting through Game::SelectActor (Game.cpp:575–646)", () => {
+test("DelPC removes by slot, deselecting through Game::SelectActor (Game.cpp:578–649)", () => {
 	const g = new Game();
 	const a = mkActor(1);
 	const b = mkActor(2);
@@ -118,7 +118,7 @@ test("DelPC removes by slot, deselecting through Game::SelectActor (Game.cpp:575
 	assert.equal(g.delPC(5), -1, "out of range");
 });
 
-test("ReversePCs inverts party order (Game.cpp:1626–1632)", () => {
+test("ReversePCs inverts party order (Game.cpp:1630–1636)", () => {
 	const g = new Game();
 	g.pcs = [mkPC({ InParty: 1 }), mkPC({ InParty: 2 }), mkPC({ InParty: 3 })];
 	g.reversePCs();
@@ -128,7 +128,7 @@ test("ReversePCs inverts party order (Game.cpp:1626–1632)", () => {
 	);
 });
 
-test("SwapPCs swaps party slots (Game.cpp:1634–1652)", () => {
+test("SwapPCs swaps party slots (Game.cpp:1638–1657)", () => {
 	const g = new Game();
 	const a = mkPC({ InParty: 1 });
 	const b = mkPC({ InParty: 2 });
@@ -140,7 +140,7 @@ test("SwapPCs swaps party slots (Game.cpp:1634–1652)", () => {
 	assert.equal(a.InParty, 2);
 });
 
-test("SelectPCSingle sets the selection and raises EF_SELECTION (Game.cpp:535–545)", () => {
+test("SelectPCSingle sets the selection and raises EF_SELECTION (Game.cpp:538–548)", () => {
 	const events = [];
 	const g = new Game({ setEventFlag: (flag) => events.push(flag) });
 	const pc = mkPC({ InParty: 1 });
@@ -154,7 +154,7 @@ test("SelectPCSingle sets the selection and raises EF_SELECTION (Game.cpp:535–
 
 // ── join/leave party (round 503) ────────────────────────────────────────────
 
-test("JoinParty adds actor and assigns InParty (Game.cpp:249–257)", () => {
+test("JoinParty adds actor and assigns InParty (Game.cpp:252–260)", () => {
 	const g = new Game();
 	const a = mkActor(0);
 	const slot = g.joinParty(a, 0);
@@ -167,7 +167,7 @@ test("JoinParty adds actor and assigns InParty (Game.cpp:249–257)", () => {
 	assert.equal(g.pcs.length, 1);
 });
 
-test("JoinParty JP_JOIN: reputation from the first joiner + the joins trigger (Game.cpp:448–473)", () => {
+test("JoinParty JP_JOIN: reputation from the first joiner + the joins trigger (Game.cpp:451–476)", () => {
 	const g = new Game();
 	const a = mkActor(0);
 	a.setBase(IE.IE_REPUTATION, 120);
@@ -181,7 +181,7 @@ test("JoinParty JP_JOIN: reputation from the first joiner + the joins trigger (G
 	assert.equal(g.reputation, 120, "only the first joiner sets it");
 });
 
-test("JoinParty JP_OVERRIDE drops the stored NPC with the same script name (Game.cpp:475–488)", () => {
+test("JoinParty JP_OVERRIDE drops the stored NPC with the same script name (Game.cpp:478–491)", () => {
 	const g = new Game();
 	const old = mkActor(0);
 	const fresh = mkActor(0);
@@ -193,7 +193,7 @@ test("JoinParty JP_OVERRIDE drops the stored NPC with the same script name (Game
 	assert.deepEqual(g.pcs, [fresh]);
 });
 
-test("LeaveParty removes, renumbers, sets EA_NEUTRAL and returns the NPC index (Game.cpp:335–388)", () => {
+test("LeaveParty removes, renumbers, sets EA_NEUTRAL and returns the NPC index (Game.cpp:338–391)", () => {
 	const g = new Game();
 	const a = mkActor(1);
 	const b = mkActor(2);
@@ -211,7 +211,7 @@ test("LeaveParty removes, renumbers, sets EA_NEUTRAL and returns the NPC index (
 
 // ── rest dream (round 511) ──────────────────────────────────────────────────
 
-test("GetDream area dream + area-type fallback (Game.cpp:1772–1781)", () => {
+test("GetDream area dream + area-type fallback (Game.cpp:1795–1804)", () => {
 	const g = new Game();
 	g.isDay = () => true;
 	const area = { dreams: ["nightdream", "daydream"], AreaType: 0 };
@@ -226,7 +226,7 @@ test("GetDream area dream + area-type fallback (Game.cpp:1772–1781)", () => {
 
 // ── journal delegation (round 515) ──────────────────────────────────────────
 
-test("Game::GetJournalEntry / AddJournalEntry / DeleteJournalEntry (Game.cpp:1009–1130)", () => {
+test("Game::GetJournalEntry / AddJournalEntry / DeleteJournalEntry (Game.cpp:1013–1134)", () => {
 	const g = new Game();
 	assert.equal(g.getJournalCount(), 0);
 	assert.equal(g.addJournalEntry(100, JournalSection.Unsolved, 0), true);
@@ -242,14 +242,14 @@ test("Game::GetJournalEntry / AddJournalEntry / DeleteJournalEntry (Game.cpp:100
 
 // ── global tint (round 520) ─────────────────────────────────────────────────
 
-test("GetGlobalTint dream/night/dusk (Game.cpp:2197–2224)", () => {
+test("GetGlobalTint dream/night/dusk (Game.cpp:2281–2308)", () => {
 	const g = new Game();
 	g.getCurrentArea = () => null;
 	assert.equal(g.getGlobalTint(), null, "no area");
 	// dream area
 	g.getCurrentArea = () => ({ AreaFlags: 8, AreaType: 0 });
 	assert.ok(g.getGlobalTint(), "dream tint");
-	// outdoor day/night at hour 23 → night. Game.cpp:2209 reads
+	// outdoor day/night at hour 23 → night. Game.cpp:2293 reads
 	// `core->Time.GetHour(GameTime)`, i.e. the injected time seam — the services bag never
 	// carried a getHour, so this pin's `g.services = { getHour }` never reached the port.
 	g.getCurrentArea = () => ({ AreaFlags: 0, AreaType: 1 | 2 });
@@ -265,7 +265,7 @@ test("GetGlobalTint dream/night/dusk (Game.cpp:2197–2224)", () => {
 
 // ── plane locations (round 525) ─────────────────────────────────────────────
 
-test("GetPlaneLocationCount/Entry growth + party limit (Game.cpp:2226–2245)", () => {
+test("GetPlaneLocationCount/Entry growth + party limit (Game.cpp:2310–2329)", () => {
 	const g = new Game();
 	g.pcs = [mkPC({}), mkPC({})]; // party size 2
 	assert.equal(g.getPlaneLocationCount(), 0);
@@ -278,7 +278,7 @@ test("GetPlaneLocationCount/Entry growth + party limit (Game.cpp:2226–2245)", 
 	assert.equal(g.getPlaneLocationEntry(5), null, "beyond party size");
 });
 
-test("AllocateMazeData sizes by the in-memory maze structs, not the GAM record (Game.cpp:2422–2429)", async () => {
+test("AllocateMazeData sizes by the in-memory maze structs, not the GAM record (Game.cpp:2506–2513)", async () => {
 	const { MAZE_DATA_SIZE, MAZE_DATA_SIZE_HARDCODED, MAZE_ENTRY_SIZE } = await import(
 		"../src/core/Game.js"
 	);

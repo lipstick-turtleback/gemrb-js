@@ -50,10 +50,10 @@ const taken = () => lines.splice(0, lines.length);
 function harness({ partySize = 6, inParty = 1, pileItem = null, drops = [] } = {}) {
 	const groundDrops = [];
 	const pile = {
-		// GemRB.DragItem's pile path lifts through the Container itself (GUIScript.cpp:9385
+		// GemRB.DragItem's pile path lifts through the Container itself (GUIScript.cpp:9404
 		// `cc->RemoveItem`), not its inventory — the fixture mirrors that shape.
 		removeItem: () => pileItem,
-		// a drop on the ground lands in the pile (GUIScript.cpp:9455–9458 → pile->AddItem)
+		// a drop on the ground lands in the pile (GUIScript.cpp:9474–9477 → pile->AddItem)
 		addItem: (si) => {
 			groundDrops.push([si.ItemResRef, -2]);
 			return ASI.SUCCESS;
@@ -61,7 +61,7 @@ function harness({ partySize = 6, inParty = 1, pileItem = null, drops = [] } = {
 		inventory: {
 			// an empty pile is an *out-of-range* slot: `getContainerItem` (GUIScript.js:1200)
 			// dereferences ci.ItemResRef unguarded, exactly as GemRB_GetContainerItem
-			// (GUIScript.cpp:6841–6844) does — upstream has no hole to model here.
+			// (GUIScript.cpp:6859–6862) does — upstream has no hole to model here.
 			getSlotCount: () => (pileItem ? 3 : 0),
 			getSlotItem: (i) => (i === 0 && pileItem ? pileItem : null),
 		},

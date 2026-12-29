@@ -1,4 +1,4 @@
-// Interface::PlayMovie (Interface.cpp:2107–2248): star refusal, mvesnd override,
+// Interface::PlayMovie (Interface.cpp:2112–2253): star refusal, mvesnd override,
 // missing-player failure, subtitle switches, modal playback with the cutscene
 // restored, and the played-movie config flag. IESubtitles (:2151–2192) frame law.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -157,7 +157,7 @@ test("GetMoviePlayer/PlayingMovie hold the player only while it plays (:358, :42
 	const player = {
 		isPlayingNow: () => true,
 		play() {
-			// Interface.h:358 — the Interface member is set before PlayMovie calls play().
+			// Interface.h:360 — the Interface member is set before PlayMovie calls play().
 			during = getMoviePlayer();
 			duringPlaying = isPlayingMovie();
 		},

@@ -1,4 +1,4 @@
-// UpdateActorConfig (Actor.cpp:1570–1633) — CFGCache difficulty/nightmare/story law.
+// UpdateActorConfig (Actor.cpp:1573–1636) — CFGCache difficulty/nightmare/story law.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -9,7 +9,7 @@ const mockGameData = {
 	getDifficultyMod: (mod, difficulty) => mod * 100 + difficulty,
 };
 
-test("UpdateActorConfig: slider 0 -> Easy, mods from difflvls (Actor.cpp:1601,1625–1627)", () => {
+test("UpdateActorConfig: slider 0 -> Easy, mods from difflvls (Actor.cpp:1604,1628–1630)", () => {
 	updateActorConfig({ gameData: mockGameData, getDictionaryValue: (_n, d) => d });
 	assert.equal(CFGCache.gameDifficulty, Difficulty.Easy, "slider 0 -> level 1 (Easy)");
 	assert.equal(CFGCache.difficultyDamageMod, mockGameData.getDifficultyMod(0, Difficulty.Easy));
@@ -17,7 +17,7 @@ test("UpdateActorConfig: slider 0 -> Easy, mods from difflvls (Actor.cpp:1601,16
 	assert.equal(CFGCache.difficultySaveMod, mockGameData.getDifficultyMod(3, Difficulty.Easy));
 });
 
-test("UpdateActorConfig: Difficulty Level slider maps +1 (Actor.cpp:1601)", () => {
+test("UpdateActorConfig: Difficulty Level slider maps +1 (Actor.cpp:1604)", () => {
 	updateActorConfig({
 		gameData: mockGameData,
 		getDictionaryValue: (n, d) => (n === "Difficulty Level" ? 3 : d),
@@ -25,7 +25,7 @@ test("UpdateActorConfig: Difficulty Level slider maps +1 (Actor.cpp:1601)", () =
 	assert.equal(CFGCache.gameDifficulty, Difficulty.Hard, "slider 3 -> level 4 (Hard)");
 });
 
-test("UpdateActorConfig: Nightmare Mode forces Insane + HOFMode (Actor.cpp:1593–1599)", () => {
+test("UpdateActorConfig: Nightmare Mode forces Insane + HOFMode (Actor.cpp:1596–1602)", () => {
 	const game = { hofMode: false, getPartySize: () => 0, getPC: () => null };
 	let setVal = null;
 	updateActorConfig({
@@ -41,7 +41,7 @@ test("UpdateActorConfig: Nightmare Mode forces Insane + HOFMode (Actor.cpp:1593�
 	assert.equal(setVal, Difficulty.Hard, "GUIOPT Difficulty Level set to Hard");
 });
 
-test("UpdateActorConfig: clamps to Easy..Insane (Actor.cpp:1623)", () => {
+test("UpdateActorConfig: clamps to Easy..Insane (Actor.cpp:1626)", () => {
 	updateActorConfig({
 		gameData: mockGameData,
 		getDictionaryValue: (n, d) => (n === "Difficulty Level" ? 99 : d),
@@ -49,7 +49,7 @@ test("UpdateActorConfig: clamps to Easy..Insane (Actor.cpp:1623)", () => {
 	assert.equal(CFGCache.gameDifficulty, Difficulty.Insane, "clamped high");
 });
 
-test("UpdateActorConfig: Story Mode applies OHSMODE1 and sets Easy (Actor.cpp:1604–1614)", () => {
+test("UpdateActorConfig: Story Mode applies OHSMODE1 and sets Easy (Actor.cpp:1607–1617)", () => {
 	const pc = { name: "PC" };
 	const game = { hofMode: false, getPartySize: () => 1, getPC: () => pc };
 	const cast = [];

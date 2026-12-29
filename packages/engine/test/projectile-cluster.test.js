@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Projectile-cluster verification pins (round 937): EffectQueue.AddWeaponEffects
-// (EffectQueue.cpp:2255), Projectile.SetEffectsCopy / ProcessEffects / CreateIteration.
+// (EffectQueue.cpp:2258), Projectile.SetEffectsCopy / ProcessEffects / CreateIteration.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect, FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
@@ -13,7 +13,7 @@ import { Actor } from "../src/core/Scriptable/Actor.js";
 import { OV } from "../src/includes/overlays.js";
 import { buildFxOpcodes } from "../src/plugins/FXOpcodes/handlers.js";
 
-test("AddWeaponEffects: copies live matching effects as PRESET (EffectQueue.cpp:2337)", () => {
+test("AddWeaponEffects: copies live matching effects as PRESET (EffectQueue.cpp:2340)", () => {
 	const added = [];
 	const eq = new EffectQueue({
 		resolveEffect: () => 5,
@@ -39,13 +39,13 @@ test("AddWeaponEffects: unresolved opcode is a no-op", () => {
 	assert.equal(added.length, 0);
 });
 
-test("SetEffectsCopy: copies the queue + rewrites sources (Projectile.cpp:1011–1015)", () => {
+test("SetEffectsCopy: copies the queue + rewrites sources (Projectile.cpp:1012–1016)", () => {
 	const pro = new Projectile({});
 	const eq = new EffectQueue({});
 	eq.effects = [new Effect()];
 	pro.setEffectsCopy(eq, new Point(10, 20));
 	// C++ `effects = eq;` is a value copy, not an adoption — the projectile owns
-	// its own queue (copy ctor, Projectile.cpp:1034–1102).
+	// its own queue (copy ctor, Projectile.cpp:1035–1105).
 	assert.notEqual(pro.effects, eq, "queue is copied");
 	assert.equal(pro.effects.effects.length, 1);
 	assert.equal(pro.effects.effects[0].Source.x, 10, "sources rewritten");
@@ -159,7 +159,7 @@ function spellDefenseProjectile() {
 	return { projectile, caster, target };
 }
 
-test("DEF-1: the target queue spends reflection charges and the projectile returns to its caster (EffectQueue.cpp:916–920, Projectile.cpp:356–369)", () => {
+test("DEF-1: the target queue spends reflection charges and the projectile returns to its caster (EffectQueue.cpp:919–923, Projectile.cpp:356–369)", () => {
 	const { projectile, caster, target } = spellDefenseProjectile();
 	target.Modified[IE.IE_BOUNCE] = BNC.LEVEL_DEC;
 	target.fxqueue.addEffect(
@@ -170,7 +170,7 @@ test("DEF-1: the target queue spends reflection charges and the projectile retur
 	assert.equal(target.fxqueue.effects[0].Parameter1, 1);
 });
 
-test("DEF-1: Spell Trap spends all live pools and wraps the matched spell level (EffectQueue.cpp:862–875,1823–1839)", () => {
+test("DEF-1: Spell Trap spends all live pools and wraps the matched spell level (EffectQueue.cpp:865–878,1826–1842)", () => {
 	const { projectile, target } = spellDefenseProjectile();
 	target.fxqueue.addEffect(
 		Object.assign(new Effect(), { Opcode: 259, Parameter1: 5, Parameter2: 3 }),
@@ -193,7 +193,7 @@ test("DEF-1: Spell Trap spends all live pools and wraps the matched spell level 
 	);
 });
 
-test("DEF-3: reflected spells keep the full unsigned overlay mask (EffectQueue.cpp:2297–2301)", () => {
+test("DEF-3: reflected spells keep the full unsigned overlay mask (EffectQueue.cpp:2300–2304)", () => {
 	const { projectile, target } = spellDefenseProjectile();
 	projectile.effects.checkType = () => -1;
 	target.Modified[IE.IE_SANCTUARY] = ((1 << OV.OV_DEATHARMOR) | (1 << OV.OV_BOUNCE)) >>> 0;
@@ -287,7 +287,7 @@ test("GetPaletteCopy keeps an existing palette, else copies the first frame-0 pa
 	assert.equal(pro.getPaletteCopy([], null), null);
 });
 
-test("SpawnFragment: caster carried, fixed or jittered destination (Projectile.cpp:1463–1475)", async () => {
+test("SpawnFragment: caster carried, fixed or jittered destination (Projectile.cpp:1466–1478)", async () => {
 	const { PEF } = await import("../src/core/Projectile.js");
 	const frag = new Projectile({});
 	const added = [];
@@ -314,7 +314,7 @@ test("SpawnFragment: caster carried, fixed or jittered destination (Projectile.c
 	assert.equal(added.length, 21, "no projectile at the index: nothing spawned");
 });
 
-test("SecondaryTarget: AOE children, center skip, first-only self part, AFFECT_ONE budget, SPELLFAIL (Projectile.cpp:1189–1300)", async () => {
+test("SecondaryTarget: AOE children, center skip, first-only self part, AFFECT_ONE budget, SPELLFAIL (Projectile.cpp:1192–1303)", async () => {
 	const { APF, PAF, PSF } = await import("../src/core/Projectile.js");
 	const actor = (id, level = 1) => ({
 		getGlobalID: () => id,
@@ -419,7 +419,7 @@ test("SecondaryTarget: AOE children, center skip, first-only self part, AFFECT_O
 	assert.deepEqual(added, [["radius", 6], "default"]);
 });
 
-test("SetupWall rounds through 32-bit float_t before truncating (Projectile.cpp:1152–1187)", () => {
+test("SetupWall rounds through 32-bit float_t before truncating (Projectile.cpp:1155–1190)", () => {
 	const verts = (o, name = "") => {
 		const p = new Projectile({});
 		p.Pos = new Point(500, 500);
@@ -451,7 +451,7 @@ test("SetupWall rounds through 32-bit float_t before truncating (Projectile.cpp:
 	);
 });
 
-test("BendPosition arcs by 0.3 of the travelled distance and stays integral (Projectile.cpp:1872–1900)", () => {
+test("BendPosition arcs by 0.3 of the travelled distance and stays integral (Projectile.cpp:1862–1890)", () => {
 	const bend = (b, posX, dest = new Point(100, 0)) => {
 		const q = new Projectile({});
 		q.Origin = new Point(0, 0);
@@ -472,7 +472,7 @@ test("BendPosition arcs by 0.3 of the travelled distance and stays integral (Pro
 	assert.deepEqual(bend(1, 150), { x: 150, y: 0 });
 });
 
-test("SpawnChild: random rim point, cone offset truncated like C, inherited flags (Projectile.cpp:1560–1672)", async () => {
+test("SpawnChild: random rim point, cone offset truncated like C, inherited flags (Projectile.cpp:1550–1662)", async () => {
 	const { APF, PAF, PEF, PTF } = await import("../src/core/Projectile.js");
 	const { RAND, seedInstance } = await import("@gemrb-js/formats/core/RNG.js");
 	const children = [];

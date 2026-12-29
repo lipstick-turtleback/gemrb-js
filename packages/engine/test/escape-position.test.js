@@ -1,5 +1,5 @@
-// Synthetic pin for FindEscapePosition (Actions.cpp:6214–6231) + NearEdge
-// (GSUtils.cpp:1002–1005).
+// Synthetic pin for FindEscapePosition (Actions.cpp:6242–6259) + NearEdge
+// (GSUtils.cpp:1028–1031).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

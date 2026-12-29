@@ -43,7 +43,7 @@ test("r1820 ref queries: an unresolvable EffectRef is the neutral value, not a s
 	const real = fx(100, 1, 7);
 	q.effects = [sentinel, real];
 
-	assert.equal(q.hasEffect("MISSING"), null, "HasEffect (EffectQueue.cpp:1742–1749) → nullptr");
+	assert.equal(q.hasEffect("MISSING"), null, "HasEffect (EffectQueue.cpp:1745–1752) → nullptr");
 	assert.equal(q.hasEffectWithParam("MISSING", 7), null, "HasEffectWithParam (:1784–1791)");
 	assert.equal(q.hasEffect("CHAOSSHIELD"), real, "positive control: the ref resolves");
 
@@ -105,7 +105,7 @@ test("r1820 ref removals: an unresolvable EffectRef expires nothing", () => {
 	assert.equal(
 		q.effects[1].TimingMode,
 		FX_DURATION.JUST_EXPIRED,
-		"positive control: FX_DURATION_JUST_EXPIRED (EffectQueue.cpp:1327)",
+		"positive control: FX_DURATION_JUST_EXPIRED (EffectQueue.cpp:1330)",
 	);
 	assert.equal(q.effects[2].TimingMode, FX_DURATION.JUST_EXPIRED);
 });

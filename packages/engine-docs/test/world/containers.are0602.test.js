@@ -2,7 +2,7 @@
 // packages/engine-docs/mechanics/world/containers.md §"Random treasure" — the sentence that used to read
 // "AR0602: 42 containers, 0 piles (disc census)" with nothing behind it. Measured, not quoted:
 // AR0602 is the classic demo's starting area, and the count is a property of the shipped record.
-//   AREImporter.cpp:703–800  GetContainer — one container per ARE record, flags read verbatim
+//   AREImporter.cpp:694–791  GetContainer — one container per ARE record, flags read verbatim
 //                            (CONT_DISABLED 32|128, Container.h:24); nothing creates a pile at
 //                            load, so a shipped area with zero pile records has zero piles.
 //   Map.cpp / Map.h `GetPile` is the runtime heap (dropped loot), never an ARE record —

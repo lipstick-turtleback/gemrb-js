@@ -198,7 +198,7 @@ export function readEffectV1(ms, offset) {
 		// SavingThrowBonus @40, IsVariable @44, IsSaveForHalfDamage @46
 		savingThrowType: ms.readDword(),
 		// ieDword fx->SavingThrowBonus (Effect.h:113): unsigned here, signed at the
-		// comparison sites (EffectQueue.cpp:1002/1034 use it as an int expression)
+		// comparison sites (EffectQueue.cpp:1005/1034 use it as an int expression)
 		savingThrowBonus: ms.readDword(),
 		isVariable: ms.readWord(),
 		isSaveForHalfDamage: ms.readWord(),
@@ -489,7 +489,7 @@ export function putEffectV2(fx, { hasFeature = () => false, useAsLibrary = false
 }
 
 function decodeFixed(raw) {
-	// ReadRTrimString law (DataStream.h:142–147): NUL-terminate, then rtrim
+	// ReadRTrimString law (DataStream.h:149–154): NUL-terminate, then rtrim
 	// "\n\t\r " — no case change.
 	return new TextDecoder("windows-1252")
 		.decode(raw)

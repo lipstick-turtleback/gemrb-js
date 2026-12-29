@@ -1,6 +1,6 @@
 // Round 669 (Batch 292): Game LoadCRTable (moncrate.2da).
-// Faithful pin for LoadCRTable (Game.cpp:1190–1207) and its integration with the
-// already-ported GetXPFromCR (Game.cpp:1209–1226).
+// Faithful pin for LoadCRTable (Game.cpp:1194–1211) and its integration with the
+// already-ported GetXPFromCR (Game.cpp:1213–1230).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -13,7 +13,7 @@ const moncrate = new Table("2DA V1.0\n0\nC1 C2 C3\n0 10 20 30\n1 40 50 60");
 const mkPC = (level) => ({ getStat: () => 0, getXPLevel: () => level });
 const gameWith = (table) => new Game({ loadTable: (name) => (name === "moncrate" ? table : null) });
 
-test("LoadCRTable: fills MAX_LEVEL × MAX_CRLEVEL, clamping row/col (Game.cpp:1534–1551)", () => {
+test("LoadCRTable: fills MAX_LEVEL × MAX_CRLEVEL, clamping row/col (Game.cpp:1538–1555)", () => {
 	const g = gameWith(moncrate);
 	assert.ok(g.crtable, "the constructor reads it (Game.cpp:118; CRTABLE-2)");
 	assert.equal(g.crtable.length, MAX_LEVEL);
@@ -28,13 +28,13 @@ test("LoadCRTable: fills MAX_LEVEL × MAX_CRLEVEL, clamping row/col (Game.cpp:15
 	assert.equal(g.crtable[127][31], 60);
 });
 
-test("LoadCRTable: missing table leaves crtable null (Game.cpp:1536)", () => {
+test("LoadCRTable: missing table leaves crtable null (Game.cpp:1540)", () => {
 	const g = gameWith(null);
 	g.loadCRTable();
 	assert.equal(g.crtable, null);
 });
 
-test("GetXPFromCR: party-average level indexes the CR table, halved (Game.cpp:1553–1571)", () => {
+test("GetXPFromCR: party-average level indexes the CR table, halved (Game.cpp:1557–1575)", () => {
 	const g = gameWith(moncrate);
 	g.loadCRTable();
 	g.pcs = [mkPC(4)]; // party level 4 → row index 3 (clamped to last row)
@@ -44,7 +44,7 @@ test("GetXPFromCR: party-average level indexes the CR table, halved (Game.cpp:15
 	assert.equal(g.getXPFromCR(99), 30, "cr clamps to MAX_CRLEVEL → last col");
 });
 
-test("GetXPFromCR: no table / empty party → 0 (Game.cpp:1554–1560)", () => {
+test("GetXPFromCR: no table / empty party → 0 (Game.cpp:1558–1564)", () => {
 	const noTable = gameWith(null);
 	noTable.pcs = [mkPC(4)];
 	assert.equal(noTable.getXPFromCR(2), 0, "no crtable");

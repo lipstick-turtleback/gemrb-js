@@ -88,7 +88,7 @@ export function parseGameDate(stream, { time, tokens, getString, getStringRefere
 	} finally {
 		stream.close?.();
 	}
-	// SaveGameIterator.cpp:74 — `hour_sec` is `unsigned int` (Interface.h:108), so
+	// SaveGameIterator.cpp:74 — `hour_sec` is `unsigned int` (Interface.h:109), so
 	// `(int) GameTime / hour_sec` is an UNSIGNED division.
 	const elapsedHours = Math.trunc((seconds >>> 0) / time.hour_sec);
 	const days = Math.trunc(elapsedHours / 24);
@@ -132,7 +132,7 @@ export function parseChapter(stream) {
 	}
 }
 
-/** CanSave result codes (SaveGameIterator.cpp:453–549), named for the log only. */
+/** CanSave result codes (SaveGameIterator.cpp:453–554), named for the log only. */
 const CAN_SAVE_REASONS = Object.freeze({
 	1: "cutscene or store",
 	2: "dialog",
@@ -146,7 +146,7 @@ const CAN_SAVE_REASONS = Object.freeze({
 	10: "active area-of-effect projectile",
 });
 
-/** CanSave (SaveGameIterator.cpp:453–549) — the body ends at `:548`'s `return 0`; `CreateSavePath` is `:551`. */
+/** CanSave (SaveGameIterator.cpp:453–554) — the body ends at `:553`'s `return 0`; `CreateSavePath` is `:556`. */
 export function canSave({ gameControl, game, currentStore, displayMessage, actionFlags }) {
 	const reject = (result, ref = HCStrings.CantSave) => {
 		// Port addition (debugging aid): GemRB only shows the centered string.
@@ -223,8 +223,8 @@ export class SaveGameIterator {
 	/**
 	 * The save root every slot path hangs from (SaveGameIterator.cpp:267, 323, 345, 553, 674):
 	 * `PathJoin(core->config.SavePath, SaveDir())`. `SavePath` is a config path, computed by
-	 * `CONFIG_PATH("SavePath", config.SavePath, config.GamePath)` (InterfaceConfig.cpp:297 /
-	 * InterfaceConfig.js:265), and it reaches this class on the `savePath` service key — one
+	 * `CONFIG_PATH("SavePath", config.SavePath, config.GamePath)` (InterfaceConfig.cpp:296 /
+	 * InterfaceConfig.js:267), and it reaches this class on the `savePath` service key — one
 	 * seam, four callers, so the join cannot drift between them again (w19 S2-01).
 	 *
 	 * Rule 12: a bag without `savePath` used to fall through `?? ""` and write every slot under
@@ -259,7 +259,7 @@ export class SaveGameIterator {
 		}
 		const entries = new DirectoryIterator(root);
 		if (!entries.valid()) {
-			// Port addition (rule 12): GemRB returns silently here (`VFS.h:179`'s operator bool is
+			// Port addition (rule 12): GemRB returns silently here (`VFS.h:190`'s operator bool is
 			// "has entries"). An empty save directory is the normal state of a fresh install and of
 			// a game whose last save was deleted, so it is not an error (SVLW56-5).
 			Log(LogLevel.DEBUG, "SaveGameIterator", "The save game directory '{}' is empty", root);
@@ -295,7 +295,7 @@ export class SaveGameIterator {
 		return this.getSaveGames().find((save) => save.getName() === name) ?? null;
 	}
 
-	/** CreateSaveGame(int, ...) (SaveGameIterator.cpp:573–625).
+	/** CreateSaveGame(int, ...) (SaveGameIterator.cpp:578–630).
 	 *
 	 * Upstream reads the savegame.2da row first and has **no** index guard (`QueryField`
 	 * returns "" out of range), runs the quick-save prune *before* `CanSave()` and then
@@ -318,7 +318,7 @@ export class SaveGameIterator {
 			);
 			return GEM_ERROR;
 		}
-		// SaveGameIterator.cpp:584–590 — PruneQuickSave runs before CanSave
+		// SaveGameIterator.cpp:589–595 — PruneQuickSave runs before CanSave
 		if (multipleQuickSaves && !this.#pruneQuickSave(this.getSaveGames(), slotname)) {
 			return this.#saveFailed();
 		}
@@ -398,7 +398,7 @@ export class SaveGameIterator {
 				complete++;
 			}
 			// PruneQuickSave only ages the history; the caller writes the new slot after
-			// CanSave(), exactly like SaveGameIterator.cpp:584–590 (w10 WORLD-9).
+			// CanSave(), exactly like SaveGameIterator.cpp:589–595 (w10 WORLD-9).
 			failed = false;
 			return true;
 		} finally {
@@ -414,12 +414,12 @@ export class SaveGameIterator {
 	}
 
 	/**
-	 * CreateSaveGame for a named slot (SaveGameIterator.cpp:627–698). An existing save
+	 * CreateSaveGame for a named slot (SaveGameIterator.cpp:632–703). An existing save
 	 * is replaced in its index; otherwise the next free index after the savegame.2da
 	 * rows and every existing slot is used. Services: canSave, doSaveGame,
 	 * displayMsgCentered, loadTable, saveGameAREExtractor.
 	 *
-	 * Upstream's only refusal is an empty `StringView` (`:629–631`); the `validSlotName`
+	 * Upstream's only refusal is an empty `StringView` (`:634–636`); the `validSlotName`
 	 * guard is the port's (a `\`, `/` or control character cannot be a slot folder, and
 	 * the GUI has already replaced `/` with `|` — GUISAVE.py:180, `GUISAVE.js:312`), so it
 	 * logs the reason like its `createSaveGameAtIndex` twin (`:296–299`) instead of
@@ -459,7 +459,7 @@ export class SaveGameIterator {
 				if (save2.getSaveID() >= index) index = save2.getSaveID() + 1;
 			}
 			// normal and expansion saves could share a name; skip taken folders
-			const basePath = this.#saveRoot(); // SaveGameIterator.cpp:674
+			const basePath = this.#saveRoot(); // SaveGameIterator.cpp:679
 			let path = basePath;
 			if (!makeDirectory(basePath)) {
 				Log(
@@ -467,7 +467,7 @@ export class SaveGameIterator {
 					"SaveGameIterator",
 					"Unable to create base save game directory '{}'",
 					basePath,
-				); // SaveGameIterator.cpp:677
+				); // SaveGameIterator.cpp:682
 				return GEM_ERROR;
 			}
 			index--;
@@ -521,22 +521,22 @@ export class SaveGameIterator {
 		return GEM_ERROR;
 	}
 
-	/** CreateSavePath (SaveGameIterator.cpp:551–570) — a fresh, empty slot folder. */
+	/** CreateSavePath (SaveGameIterator.cpp:556–575) — a fresh, empty slot folder. */
 	createSavePath(index, slotname) {
-		let path = this.#saveRoot(); // SaveGameIterator.cpp:553
+		let path = this.#saveRoot(); // SaveGameIterator.cpp:558
 		if (!makeDirectory(path)) {
-			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to create save game directory '{}'", path); // SaveGameIterator.cpp:557
+			Log(LogLevel.ERROR, "SaveGameIterator", "Unable to create save game directory '{}'", path); // SaveGameIterator.cpp:562
 			return null;
 		}
 		path = pathJoin(path, slotDirName(index, slotname));
 		// this is required in case the old slot wasn't recognised but still there
 		delTree(path, false);
 		if (makeDirectory(path)) return path;
-		Log(LogLevel.ERROR, "SaveGameIterator", "Unable to create save game directory '{}'", path); // SaveGameIterator.cpp:567
+		Log(LogLevel.ERROR, "SaveGameIterator", "Unable to create save game directory '{}'", path); // SaveGameIterator.cpp:572
 		return null;
 	}
 
-	/** DeleteSaveGame (SaveGameIterator.cpp:706–714). */
+	/** DeleteSaveGame (SaveGameIterator.cpp:711–719). */
 	deleteSaveGame(game) {
 		if (!game) return false;
 		const deleted = deleteSavePath(game.getPath());
@@ -673,7 +673,7 @@ const asciiLower = (value) => value.replace(/[A-Z]/g, (char) => char.toLowerCase
 const sameSlotName = (a, b) => asciiLower(a) === asciiLower(b); // strnicmp, C locale
 
 function numberedSlot(saves, index) {
-	// SaveGameIterator.cpp:592–604 — the FIRST slot with GetSaveID() == index is
+	// SaveGameIterator.cpp:597–609 — the FIRST slot with GetSaveID() == index is
 	// deleted (`break` right after), no name-based preference.
 	return saves.find((save) => save.getSaveID() === index) ?? null;
 }
@@ -714,7 +714,7 @@ function validSlotName(name) {
 	return slotNameRefusal(name) === null;
 }
 
-/** The slot folder name, fmt "{:09d}-{}" (SaveGameIterator.cpp:556,683). */
+/** The slot folder name, fmt "{:09d}-{}" (SaveGameIterator.cpp:561,688). */
 function slotDirName(index, slotname) {
 	return `${String(index).padStart(9, "0")}-${slotname}`;
 }

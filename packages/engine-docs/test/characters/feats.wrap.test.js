@@ -5,7 +5,7 @@
 //   -1   → feat 255 → out of range (Feat::count = 96), a silent no-op;
 //   -200 → feat 56  → word 1, bit 24 — a real feat, not a no-op and not a clamp.
 // A clamp or a signed comparison turns -200 into "no such feat", which is the bug FEAT-1
-// fixed for get/set/setFeatValue; FEAT-2 later did the same for HasFeat (`Actor.js:7623`),
+// fixed for get/set/setFeatValue; FEAT-2 later did the same for HasFeat (`Actor.js:7609`),
 // so all four accessors now narrow before the range check.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -18,7 +18,7 @@ function fixture() {
 	const actor = {
 		BaseStats: new Array(140).fill(0),
 		Modified: new Array(140).fill(0),
-		// setFeatValue calls through `this` (Actor.cpp:10013–10031)
+		// setFeatValue calls through `this` (Actor.cpp:10087–10105)
 		setFeat: (feat, mode) => Actor.prototype.setFeat.call(actor, feat, mode),
 		setBase: (stat, value) => {
 			actor.BaseStats[stat] = value;
@@ -51,7 +51,7 @@ test("getFeat narrows to the low byte — -200 is feat 56, -1 is out of range", 
 
 test("hasFeat narrows through Feat too — the one accessor that did not (FEAT-2)", () => {
 	const { actor, has } = fixture();
-	// Actor.cpp:10442–10450 takes `Feat` (uint8), so -200 is feat 56 and 560 is feat 48.
+	// Actor.cpp:10516–10524 takes `Feat` (uint8), so -200 is feat 56 and 560 is feat 48.
 	actor.BaseStats[IE.IE_FEATS2] = 1 << 24; // feat 56
 	assert.equal(has(-200), true, "the wrapped index reads feat 56");
 	assert.equal(has(56), true);
@@ -120,7 +120,7 @@ test("getFeat returns the mapped stat value, not the boolean, when featreq maps 
 		assert.equal(
 			get(Feat.BlindFight),
 			17,
-			"a MULTIPLE feat reports its stat (Actor.cpp:10423–10440)",
+			"a MULTIPLE feat reports its stat (Actor.cpp:10497–10514)",
 		);
 		actor.Modified[IE.IE_CHR] = 0;
 		assert.equal(get(Feat.BlindFight), 0, "the stat, not 1, even though the bit is set");

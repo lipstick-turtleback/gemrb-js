@@ -4,10 +4,10 @@
 //  MOVIE-1  MVEPlayer.cpp:187/:419 — CopyFrame presents `gstData.back_buf1`, and RenderFrame
 //           swaps the two halves on every delta frame, so the presented pixels must follow
 //           the live half rather than a view pinned at byte 0.
-//  MOVIE-2  GUIScript.cpp:4216–4220 — `GemRB.PlayMovie`'s played-once gate and its `flag`.
+//  MOVIE-2  GUIScript.cpp:4217–4221 — `GemRB.PlayMovie`'s played-once gate and its `flag`.
 //  MOVIE-3  MoviePlayer.cpp:96–101 — Stop() clears the window manager's fade so an early skip
 //           leaves no black screen (the port field is `fadeColor`, WindowManager.js:116).
-//  M2       GUIScript.cpp:3841–3846 — `GemRB.SoftEndPL` is `MusicMgr::End()`.
+//  M2       GUIScript.cpp:3842–3847 — `GemRB.SoftEndPL` is `MusicMgr::End()`.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -44,7 +44,7 @@ function setupVideo(player, format) {
 	player.gstData.back_buf2 = Math.trunc(backBufSize / 2 / 2);
 }
 
-test("MOVIE-1: copyFrame presents the half back_buf1 points at (MVEPlayer.cpp:187,419)", () => {
+test("MOVIE-1: copyFrame presents the half back_buf1 points at (MVEPlayer.cpp:187,422)", () => {
 	const player = new MVEPlayer({ audioDriver: { createStreamable: () => null } });
 	setupVideo(player, BufferFormat.RGBPAL8);
 	const halfBytes = 16 * 8;
@@ -57,7 +57,7 @@ test("MOVIE-1: copyFrame presents the half back_buf1 points at (MVEPlayer.cpp:18
 	assert.equal(target.seen.length, 1);
 	assert.equal(target.seen[0].pixels[0], 0xaa, "first frame: half A");
 
-	// RenderFrame's MVE_VIDEO_DELTA_FRAME arm swaps the halves (MVEPlayer.cpp:419–423).
+	// RenderFrame's MVE_VIDEO_DELTA_FRAME arm swaps the halves (MVEPlayer.cpp:422–426).
 	const temp = player.gstData.back_buf1;
 	player.gstData.back_buf1 = player.gstData.back_buf2;
 	player.gstData.back_buf2 = temp;
@@ -85,12 +85,12 @@ test("MOVIE-1: the same law holds for the RGB555 plane (MVEPlayer.cpp:187)", () 
 
 // --- MOVIE-2 ---------------------------------------------------------------
 
-test("MOVIE-2: PlayMovie plays a marked movie once and honours the flag (GUIScript.cpp:4216–4220)", () => {
+test("MOVIE-2: PlayMovie plays a marked movie once and honours the flag (GUIScript.cpp:4217–4221)", () => {
 	const dict = new Map([["CREDITS", 1]]);
 	const calls = [];
 	const play = (ref) => {
 		calls.push(ref);
-		dict.set(ref, 1); // Interface.playMovie's marker (Interface.cpp:2244–2246)
+		dict.set(ref, 1); // Interface.playMovie's marker (Interface.cpp:2249–2251)
 		return 0;
 	};
 	const dictionary = { get: (name, fallback) => dict.get(name) ?? fallback };
@@ -130,7 +130,7 @@ test("MOVIE-3: Stop clears the window manager's fade (MoviePlayer.cpp:96–101)"
 
 // --- M2 --------------------------------------------------------------------
 
-test("M2: SoftEndPL reaches MusicMgr::End (GUIScript.cpp:3841–3846)", () => {
+test("M2: SoftEndPL reaches MusicMgr::End (GUIScript.cpp:3842–3847)", () => {
 	const calls = [];
 	const svc = { softEndPL: () => calls.push("end") };
 	installPythonBindings(svc);

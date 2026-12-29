@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins packages/engine-docs/mechanics/presentation/animation-stances.md: the stance table
 // (CharAnimations.h:31–50), the ONE_FILE block table + cycle formula
-// (CharAnimations.cpp:1242,1281) and the compass orientation law (Orientation.h:16–69).
+// (CharAnimations.cpp:1345,1384) and the compass orientation law (Orientation.h:16–69).
 // The Once-stance flag set stays pinned by packages/engine/test/charanimations-load.test.js.
 
 import assert from "node:assert/strict";
@@ -57,8 +57,8 @@ test("stance ids are CharAnimations.h:31–50 verbatim, and MAX_ANIMS counts the
 	assert.equal(Stance.RUN, 15);
 });
 
-test("ONE_FILE: cycle = one_file[stance] * 16 + orient, with the oracle's block table (CharAnimations.cpp:1242,1281)", () => {
-	// Taken from CharAnimations.cpp:1242 as a literal — this is the vector, not a re-derivation.
+test("ONE_FILE: cycle = one_file[stance] * 16 + orient, with the oracle's block table (CharAnimations.cpp:1345,1384)", () => {
+	// Taken from CharAnimations.cpp:1345 as a literal — this is the vector, not a re-derivation.
 	const blocks = [2, 1, 0, 0, 2, 3, 0, 1, 0, 4, 1, 0, 0, 0, 3, 1, 4, 4, 4];
 	const oneFile = {
 		getAnimType: () => AnimCode.ONE_FILE,

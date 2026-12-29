@@ -26,7 +26,7 @@ function setLoadingArt(game, name) {
 	if (loadingArt) game.loadMos = loadingArt;
 }
 
-/** LeaveAreaLUA / ForceLeaveAreaLUA / LeaveAreaLUAEntry (Actions.cpp:3194–3255). */
+/** LeaveAreaLUA / ForceLeaveAreaLUA / LeaveAreaLUAEntry (Actions.cpp:3197–3258). */
 function leaveArea(actor, action, game, runtime, atEntry = false) {
 	const area = resref(action.string0Parameter);
 	const point = atEntry
@@ -67,7 +67,7 @@ function leaveAreaPanic(sender, action, runtime) {
 	else (runtime.log ?? defaultRuntimeLog)("warning", "LeaveAreaLUAPanic: missing actor or game");
 }
 
-/** MoveBetweenAreas (Actions.cpp:2671–2684) — the port's effect form. */
+/** MoveBetweenAreas (Actions.cpp:2674–2687) — the port's effect form. */
 function moveBetweenAreas(sender, action, runtime) {
 	const actor = asActor(sender);
 	const game = getGame(sender, runtime);
@@ -106,7 +106,7 @@ export const travelActionLinks = [
 		},
 		0,
 	],
-	// Actions.cpp:3237–3255. The second operand first sets LoadMos, then names the entries.2da column.
+	// Actions.cpp:3240–3258. The second operand first sets LoadMos, then names the entries.2da column.
 	[
 		"leavearealuaentry",
 		(sender, action, runtime) => {
@@ -122,7 +122,7 @@ export const travelActionLinks = [
 		},
 		AF_BLOCKING,
 	],
-	["leavearealuapanic", leaveAreaPanic, 0], // Actions.cpp:3263–3275
+	["leavearealuapanic", leaveAreaPanic, 0], // Actions.cpp:3266–3278
 	["leavearealuapanicentry", leaveAreaPanic, 0],
 	["movebetweenareas", moveBetweenAreas, 0],
 	["movebetweenareaseffect", moveBetweenAreas, 0],

@@ -107,7 +107,7 @@ test("Font: measure word boundaries, forced breaks and explicit newlines", () =>
 	assert.deepEqual(font.stringSize("AA\n"), new Size(8, 20));
 });
 
-test("Font.getGlyph falls back to the LOWEST registered char code (Font.cpp:235–244)", () => {
+test("Font.getGlyph falls back to the LOWEST registered char code (Font.cpp:237–246)", () => {
 	const font = new Font(null, 16, 12);
 	// Register in reverse code order: the fallback must still pick 65, not the first insert.
 	const high = font.createGlyphForCharSprite(90, { Frame: { w: 4, h: 10, y: 2 } });

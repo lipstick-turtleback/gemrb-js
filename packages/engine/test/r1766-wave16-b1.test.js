@@ -57,7 +57,7 @@ test("W16-S1-01 deleting straight out of the cache directory releases its bytes"
 	commit("Cache/AR0100.ARE", 1000);
 	commit("Cache/AR0200.ARE", 500);
 	assert.equal(cacheByteCount(), 1500);
-	// what LoadGame (Interface.cpp:2530) and SwapoutArea (:3767–3772) do in boot/Interface
+	// what LoadGame (Interface.cpp:2535) and SwapoutArea (:3767–3772) do in boot/Interface
 	cacheDirectory.delete("Cache/AR0100.ARE");
 	assert.equal(cacheByteCount(), 500, "the deleted entry no longer counts");
 	assert.equal(cacheDirectory.delete("Cache/NOPE.ARE"), false);
@@ -101,7 +101,7 @@ test("W16-S3-01 the five CFGCache options reach the actor's services, live", () 
 		CFGCache.warCries = 0; // UpdateActorConfig after the svc layer was cached
 		assert.equal(a.svc().warCries, 0, "a getter, not a snapshot");
 
-		// PlayWarCry (Actor.cpp:3796): with the option on, the BattleCry verbal is tried
+		// PlayWarCry (Actor.cpp:3808): with the option on, the BattleCry verbal is tried
 		CFGCache.warCries = 1;
 		const verbals = [];
 		a.verbalConstant = (...args) => {
@@ -143,7 +143,7 @@ function mkExistence(services) {
 	return { a, played };
 }
 
-test("W16-S3-02 existence sounds use the listener and Core's WithinAudibleRange (Actor.cpp:3901–3904)", () => {
+test("W16-S3-02 existence sounds use the listener and Core's WithinAudibleRange (Actor.cpp:3914–3938)", () => {
 	// listener next to the actor: the real range law (bg2 fixed 28 ft) lets the sound through
 	const near = mkExistence({
 		hasFeature: () => false,
@@ -169,7 +169,7 @@ test("W16-S3-02 existence sounds use the listener and Core's WithinAudibleRange 
 	);
 });
 
-test("W16-S4-01 the ext header carries its MeleeAnimation words (ITMImporter.cpp:314–316)", () => {
+test("W16-S4-01 the ext header carries its MeleeAnimation words (ITMImporter.cpp:322–324)", () => {
 	const item = importItem(
 		{
 			flags: 0,

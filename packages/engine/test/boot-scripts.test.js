@@ -66,7 +66,7 @@ async function bootArena(classId = 2) {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
-	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1903–1905)
 	dialogWindowStack(eng);
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
@@ -106,7 +106,7 @@ test("Thieving mode clicks a neutral creature and transfers gold through PickPoc
 	// r1708: act as the host. boot leaves the viewport at 0x7fff×0x7fff until the host sizes
 	// the control to its drawing surface (boot.js gcViewport), so the screen-space clicks
 	// below fell outside the 640×480 control. Size it, then centre on the victim
-	// (GameControl.cpp:1727).
+	// (GameControl.cpp:1760).
 	gc.setFrameSize(640, 480);
 	gc.moveViewportTo(victim.Pos, true);
 	// Interface.cpp:879 — gamewin->AddSubviewInFrontOfView(gc). Since r1694e the control's
@@ -127,7 +127,7 @@ test("Thieving mode clicks a neutral creature and transfers gold through PickPoc
 		return cursor;
 	};
 	assert.notEqual(click(pc), IE_CURSOR.IE_CURSOR_PICK);
-	// GameControl.cpp:2353–2355 — PerformSelectedAction's lookup passes no checker, so the main
+	// GameControl.cpp:2386–2388 — PerformSelectedAction's lookup passes no checker, so the main
 	// selected actor IS a click target; PerformActionOn then spends the mode (:2585
 	// ResetTargetMode, before the switch) and TryToPick queues PickPockets([-1]) on the source
 	// (:1819–1841). r2059: the old pin asserted the opposite ("a self-click does not spend
@@ -215,7 +215,7 @@ test("opening containers require approach and run the engine lock and trap check
 }, async () => {
 	const { eng, map, pc, tick } = await bootArena();
 	map.Scripts.fill(null);
-	// Interface::SetCurrentContainer (Interface.cpp:3494–3501) arms a container only
+	// Interface::SetCurrentContainer (Interface.cpp:3492–3499) arms a container only
 	// for the first selected PC — a real panel click comes from a selected actor.
 	eng.game.selectActor(pc, true);
 	const shelf = map.tileMap.getContainer("Shelf1");
@@ -346,7 +346,7 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
-	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1903–1905)
 	const guiManager = dialogWindowStack(eng);
 	const events = [];
 	const feedback = [];
@@ -391,17 +391,17 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	assert.equal(
 		map.services.getCutsceneRunner(),
 		jon,
-		"Map.CanFree keeps the runner (Map.cpp:2629)",
+		"Map.CanFree keeps the runner (Map.cpp:2622)",
 	);
 	assert.equal(eng.game.services.scriptRuntime.getCutSceneRunner(), jon);
 	assert.equal(map.canFree(eng.game), false);
-	// InCutSceneMode(checkDialog) also reports dialogs (Interface.cpp:2452–2463)
+	// InCutSceneMode(checkDialog) also reports dialogs (Interface.cpp:2457–2468)
 	const gc = eng.gameControl;
 	gc.setCutSceneMode(false);
 	assert.equal(
 		gc.getCutSceneRunner(),
 		null,
-		"leaving cutscene mode clears the runner (Interface.cpp:2447)",
+		"leaving cutscene mode clears the runner (Interface.cpp:2452)",
 	);
 	gc.setDialogueFlags(0x1 /* DF_IN_DIALOG */, 2 /* BitOp.OR */);
 	assert.equal(gc.inCutscene(), false);
@@ -460,7 +460,7 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 	);
 	assert.ok(
 		events.some((event) => event.type === "options"),
-		"the host receives the option list (DialogHandler.cpp:432–443)",
+		"the host receives the option list (DialogHandler.cpp:454–465)",
 	);
 	let cursor = 0;
 	let chosen = 0;
@@ -472,7 +472,7 @@ test("campaign opening loads and runs the authored NEWGAME cutscene", {
 				chosen++;
 			}
 		}
-		// GUIWORLD.py / Interface.cpp:1947–1954: DF_OPENCONTINUEWINDOW / DF_OPENENDWINDOW
+		// GUIWORLD.py / Interface.cpp:1952–1959: DF_OPENCONTINUEWINDOW / DF_OPENENDWINDOW
 		// are the Continue and End buttons; the headless driver "clicks" them by
 		// writing DialogChoose = DialogOption (GUIWORLD.py CloseContinueWindow).
 		// GUIWORLD.py: the pump hid or opened the Continue/End button on window 9;
@@ -563,7 +563,7 @@ test("first-region travel: AR0602 <-> AR0601 through the authored exits (ChangeM
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
-	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1903–1905)
 	const events = [];
 	const centers = [];
 	eng.onDebugEvent = (event) => events.push(event);
@@ -700,7 +700,7 @@ test("AR0602's authored dead thieves load as corpses despite their positive HP",
 	}
 });
 
-test("CRE import folds the APR byte ×2/>10→−11 (CREImporter.cpp:1302–1305)", () => {
+test("CRE import folds the APR byte ×2/>10→−11 (CREImporter.cpp:1306–1309)", () => {
 	const base = {
 		scripts: [],
 		items: [],
@@ -726,7 +726,7 @@ test("CRE import folds the APR byte ×2/>10→−11 (CREImporter.cpp:1302–1305
 	}
 });
 
-test("CRE import stamps THAC0/AC/saves signed (CREImporter.cpp:1290–1310)", () => {
+test("CRE import stamps THAC0/AC/saves signed (CREImporter.cpp:1294–1314)", () => {
 	const actor = importCreature(
 		{
 			scripts: [],
@@ -750,7 +750,7 @@ test("CRE import stamps THAC0/AC/saves signed (CREImporter.cpp:1290–1310)", ()
 	assert.equal(actor.BaseStats[IE.IE_ARMORCLASS], 7);
 	assert.equal(actor.BaseStats[IE.IE_ACCRUSHINGMOD], 1);
 	assert.equal(actor.BaseStats[IE.IE_ACSLASHINGMOD], 4);
-	// stats_t is ieDword (Actor.h:451–452): the byte -3 is stored as 0xFFFFFFFD and
+	// stats_t is ieDword (Actor.h:450–451): the byte -3 is stored as 0xFFFFFFFD and
 	// only a `(signed)` cast makes it negative again (the cast sites are enumerated
 	// in the integer-law audit).
 	assert.equal(
@@ -789,7 +789,7 @@ test("area script attaches to slot 7 and executes (real disc)", {
 	assert.equal(
 		map.Scripts[7]?.name,
 		"AR0602",
-		"area script in the last slot (AREImporter.cpp:1507)",
+		"area script in the last slot (AREImporter.cpp:1498)",
 	);
 	let executed = 0;
 	const orig = eng.scriptRuntime.executeAction.bind(eng.scriptRuntime);

@@ -6,12 +6,12 @@
 //                     always advances the clock and prints the journey line (`:36–57`). The port
 //                     read the seam's `false` as "do not travel" and skipped both.
 //   MEMO24-F1   (P4)  `Spellbook::MemorizeSpell`'s "can't memorise that many" refusal
-//                     (`Spellbook.cpp:750–753`) was silent in a port whose only caller acts on
+//                     (`Spellbook.cpp:749–752`) was silent in a port whose only caller acts on
 //                     `true`; rule 12 wants it named.
 //   SAVELOAD24-F3 (P4) the "still loading" guard compared against the **process-wide**
 //                     `core->GetGame()` holder, so a second engine in the same page made the
 //                     first one's in-flight load throw. It now tests the boot closure's own
-//                     lifetime (`close()`), which is what `Interface.cpp:2607–2609` is about.
+//                     lifetime (`close()`), which is what `Interface.cpp:2612–2614` is about.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

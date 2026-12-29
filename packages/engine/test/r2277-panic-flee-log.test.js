@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r2277 (DMA-1): fx_set_panic_state's flight (FXOpcodes.cpp:1891–1911) — the action, its
+// r2277 (DMA-1): fx_set_panic_state's flight (FXOpcodes.cpp:1903–1923) — the action, its
 // round-long marker, and the rule-12 logs where upstream would assert (:1905).
 import assert from "node:assert/strict";
 import test from "node:test";

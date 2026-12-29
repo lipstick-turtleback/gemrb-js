@@ -160,7 +160,7 @@ test("ToggleConsole outside a game does nothing (Console.py:35–37)", () => {
 	assert.doesNotThrow(() => toggleConsole(svc));
 });
 
-test("Exec appends captured output in green and the command header in white (Console.py:77–117)", () => {
+test("Exec appends captured output in green and the command header in white (Console.py:85–126)", () => {
 	resetScripting();
 	const { win, out } = makeConsoleWindow();
 	const svc = makeSvc(win);
@@ -177,7 +177,7 @@ test("Exec appends captured output in green and the command header in white (Con
 	assert.ok(text.includes("hello world\n"), "the captured line");
 });
 
-test("Exec logs a failed evaluation in red text (Console.py:111–115)", () => {
+test("Exec logs a failed evaluation in red text (Console.py:120–124)", () => {
 	resetScripting();
 	const { win, out } = makeConsoleWindow();
 	const svc = makeSvc(win);
@@ -190,7 +190,7 @@ test("Exec logs a failed evaluation in red text (Console.py:111–115)", () => {
 	assert.ok(out.queryText().includes("bogus command"));
 });
 
-test("Exec evaluates with the engine's own evaluator when the bag has none (Console.py:97)", () => {
+test("Exec evaluates with the engine's own evaluator when the bag has none (Console.py:106)", () => {
 	resetScripting();
 	const { win, out } = makeConsoleWindow();
 	const svc = makeSvc(win);

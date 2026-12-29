@@ -11,7 +11,7 @@
 //     paperdoll and the ground pile in `HorizontalSlots` order at `TopIndex * 2`.
 //   * GetActorPaperDollIWD2 (PaperDoll.py:85–115): the derived animation id (race + class + gender
 //     prefixes) and the CEMB1 fallback.
-//   * GemRB.GetEquippedQuickSlot (GUIScript.cpp:11004–11028) answers the quick index with `noTrans`,
+//   * GemRB.GetEquippedQuickSlot (GUIScript.cpp:11023–11047) answers the quick index with `noTrans`,
 //     and IDLUCommon.GetRace reads the facade spelling the boot svc actually has (both were wrong
 //     in a way only a headless boot could not see).
 

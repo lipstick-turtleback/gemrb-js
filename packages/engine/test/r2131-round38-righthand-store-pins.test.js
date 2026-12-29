@@ -52,7 +52,7 @@ test("R38-1 a bag the script loads is the store the bindings read", () => {
 	PY_BINDINGS.CloseRighthandStore({ gameData: w.gameData });
 });
 
-test("R38-1 CloseRighthandStore saves the open bag before unloading it (GUIScript.cpp:6705–6710)", () => {
+test("R38-1 CloseRighthandStore saves the open bag before unloading it (GUIScript.cpp:6723–6728)", () => {
 	const w = world();
 	PY_BINDINGS.LoadRighthandStore({ gameData: w.gameData }, "BAG02");
 	PY_BINDINGS.CloseRighthandStore({ gameData: w.gameData });

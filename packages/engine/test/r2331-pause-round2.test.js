@@ -1,6 +1,6 @@
 // r2331 — pause audit round 2 (audit-pause-2026-12-12 rows 29–42, PAU-5).
-// SetPriority reaches the one HandleAutopauseForVisible port (Map.cpp:2412,2426), and
-// a soft pause is refused in a dialog as well as a cutscene (Interface.h:457, :4055).
+// SetPriority reaches the one HandleAutopauseForVisible port (Map.cpp:2405,2419), and
+// a soft pause is refused in a dialog as well as a cutscene (Interface.h:459, :4055).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -20,7 +20,7 @@ function hostile(map, name, y) {
 	return actor;
 }
 
-test("ENEMY autopause fires only while no hostile was visible last frame (Map.cpp:2412,2426)", () => {
+test("ENEMY autopause fires only while no hostile was visible last frame (Map.cpp:2405,2419)", () => {
 	const pauses = [];
 	const game = new Game();
 	let visibleY = 0;
@@ -67,7 +67,7 @@ function mkGC({ dialog = false, cutscene = false } = {}) {
 	return gc;
 }
 
-test("a soft pause is refused in a dialog, not only a cutscene (Interface.h:457, Interface.cpp:4055)", () => {
+test("a soft pause is refused in a dialog, not only a cutscene (Interface.h:459, Interface.cpp:4053)", () => {
 	const gc = mkGC({ dialog: true });
 	const seams = { getGameControl: () => gc };
 	assert.equal(setPause(true, 0, seams), false, "InCutSceneMode(checkDialog = true)");

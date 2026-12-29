@@ -65,7 +65,7 @@ test("r1543: GetSkill — stat lookup, ability bonus unless DEX, untrained → 0
 	assert.equal(a.getSkill(SKILL_A, false), 10, "stat 60 → skill 0 via stat2skill (:10404–10406)");
 });
 
-test("SCA-3: an unmapped skill stat uses row zero, with -1 for no row (Actor.cpp:10397–10406)", () => {
+test("SCA-3: an unmapped skill stat uses row zero, with -1 for no row (Actor.cpp:10471–10480)", () => {
 	setupTables();
 	const a = mkActor({ [SKILL_A]: 10 });
 	assert.equal(a.getSkill(SKILL_B), 10);
@@ -74,7 +74,7 @@ test("SCA-3: an unmapped skill stat uses row zero, with -1 for no row (Actor.cpp
 	assert.equal(a.getSkill(SKILL_B), -1);
 });
 
-test("SCA-3: skill math widens the stat and narrows the result (Actor.cpp:10404–10418)", () => {
+test("SCA-3: skill math widens the stat and narrows the result (Actor.cpp:10478–10492)", () => {
 	setupTables();
 	const a = mkActor({ [SKILL_B]: 1, [SKILL_D]: 2 });
 	a.Modified[SKILL_B] = 0xfffffffb;

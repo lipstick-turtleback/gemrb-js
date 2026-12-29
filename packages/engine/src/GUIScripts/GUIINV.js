@@ -161,7 +161,7 @@ export function initInventoryWindow(window, svc) {
 	}
 	// bg2/GUIINV.py:100 — `GemRB.SetVar ("TopIndex", 0)`. The binding, not a facade bag:
 	// upstream keeps TopIndex in the GUIScript dictionary every `bindDictVariable` mirrors
-	// (GUIScript.cpp:3971–3978, 4053–4074).
+	// (GUIScript.cpp:3972–3979, 4053–4074).
 	svc.SetVar("TopIndex", 0);
 }
 
@@ -189,7 +189,7 @@ export function updateInventoryWindow(window, svc) {
 	const scrollBar = window.getControl(66);
 	// bg2/GUIINV.py:107–116 — initialize the thumb and clamp TopIndex to the current pile.
 	// bg2/GUIINV.py:115 — `GemRB.GetVar ("TopIndex")`; GetVar answers None for a missing
-	// key (GUIScript.cpp:4060–4066), which is why the 0 fallback is here and not in the binding.
+	// key (GUIScript.cpp:4061–4067), which is why the 0 fallback is here and not in the binding.
 	scrollBar?.bindDictVariable("TopIndex", svc.GetVar("TopIndex") ?? 0, [0, count]);
 	refreshInventoryWindow(window, svc);
 	// populate inventory slot controls

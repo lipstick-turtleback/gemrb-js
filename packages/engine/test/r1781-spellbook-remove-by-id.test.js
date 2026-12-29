@@ -1,5 +1,5 @@
 // Round 1781: Spellbook::RemoveSpell(int spellid, int type) — the id-keyed removal.
-// Pins the two laws the port had drifted from (Spellbook.cpp:413–426): the
+// Pins the two laws the port had drifted from (Spellbook.cpp:412–425): the
 // memorized sweep is keyed by the *matched resref* (`RemoveMemorization`, :420),
 // not by the parsed id, and the spellinfo cache is cleared on every removal
 // (:421).
@@ -22,7 +22,7 @@ function bookWith(entries) {
 	return { sb, page };
 }
 
-test("RemoveSpell(id,type) drops the matched resref's memorized copies only (Spellbook.cpp:413–426)", () => {
+test("RemoveSpell(id,type) drops the matched resref's memorized copies only (Spellbook.cpp:412–425)", () => {
 	// The known-spell sweep is id-keyed (`atoi(resref + 4)`, `:417`), but the
 	// memorization sweep is keyed by the *matched resref* (`RemoveMemorization`,
 	// `:420`). A memorized spell that merely shares the number — `SPPR304` next
@@ -43,7 +43,7 @@ test("RemoveSpell(id,type) drops the matched resref's memorized copies only (Spe
 	);
 });
 
-test("RemoveSpell(id,type) clears the spellinfo cache (Spellbook.cpp:421)", () => {
+test("RemoveSpell(id,type) clears the spellinfo cache (Spellbook.cpp:420)", () => {
 	const { sb } = bookWith(["SPWI304"]);
 	// populate the cache the way FindSpellInfo/GetSpellInfoSize would
 	sb.spellinfo.push({ spellName: "SPWI304", level: 2, type: IE_SPELL_TYPE_WIZARD, count: 1 });

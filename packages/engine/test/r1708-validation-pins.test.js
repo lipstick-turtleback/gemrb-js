@@ -298,7 +298,7 @@ test("V12-7: the booted engine wires PSTOpcodes' core seams (no () => 0 fallback
 		assert.equal(
 			eng.timer.fadeFromMax,
 			2,
-			"SetFadeFromColor(2) reached the GlobalTimer (GlobalTimer.cpp:245–256)",
+			"SetFadeFromColor(2) reached the GlobalTimer (GlobalTimer.cpp:247–258)",
 		);
 	} finally {
 		eng.guiHooks.windowManager = savedWm;
@@ -314,7 +314,7 @@ test("V12-7: the booted engine wires PSTOpcodes' core seams (no () => 0 fallback
 	assert.equal(variables.checkVariable(corpse, "Speak_with_Dead", "GLOBAL"), 0);
 
 	// IWDOpcodes (r1456's seams lived on fxServices, which the handlers never saw):
-	// fx_umberhulk_gaze (IWDOpcodes.cpp:907–950) sets Duration = GameTime + round_sec.
+	// fx_umberhulk_gaze (IWDOpcodes.cpp:916–959) sets Duration = GameTime + round_sec.
 	eng.guiScriptSvc().setMasterScript("BALDUR", "WORLDMAP");
 	await eng.loadCampaignTemplate("BALDUR", "WORLDMAP");
 	const game = eng.game ?? eng.gameRef?.game;
@@ -391,7 +391,7 @@ test("r1708: WorldMapControl maps an aliased area through gamedata->GetAreaAlias
 	assert.equal(control.currentArea, "AR0200");
 });
 
-test("r1708: IWD2 AddBonusSpells gives each class its casting stat's bonus in its book (Actor.cpp:2721–2733)", async () => {
+test("r1708: IWD2 AddBonusSpells gives each class its casting stat's bonus in its book (Actor.cpp:2724–2736)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { CREVersion } = await import("../src/core/versions.js");
 	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
@@ -492,7 +492,7 @@ test("r1708 row 114: destroyInterface releases every Interface member and destro
 	assert.equal(I.getDictionary().size, 0, "no setting is there before the INI (KEYSCROLL-1)");
 });
 
-test("r1708: ApplyEffect shows the opcode text via DisplayStringName(strref, WHITE, target, SOUND) (EffectQueue.cpp:1241–1245)", async () => {
+test("r1708: ApplyEffect shows the opcode text via DisplayStringName(strref, WHITE, target, SOUND) (EffectQueue.cpp:1244–1248)", async () => {
 	const { EffectQueue, FX_RESULT } = await import("../src/core/EffectQueue.js");
 	const { Effect, FX_DURATION } = await import("@gemrb-js/formats/core/Effect.js");
 	const { GUIColors } = await import("../src/core/DisplayMessage.js");

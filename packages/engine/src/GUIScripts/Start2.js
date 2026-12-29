@@ -29,7 +29,7 @@ export function addVersionLabel(window, svc, y, width, x = 0, font = "REALMS") {
 		width,
 		30,
 		// Upstream passes the fonts.2da resref here and the CreateLabel binding resolves it
-		// (GUIScript.cpp:2008–2019); the port used to thunk `svc.getFont`, which no facade publishes,
+		// (GUIScript.cpp:2009–2020); the port used to thunk `svc.getFont`, which no facade publishes,
 		// so every version label was created font-less and drew nothing.
 		font,
 		svc.GEMRB_VERSION ?? "", // GemRB.Version upstream (FA-44); the constant exists

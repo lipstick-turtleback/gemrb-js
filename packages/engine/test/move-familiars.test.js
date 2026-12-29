@@ -1,7 +1,7 @@
-// Game::MoveFamiliars (Game.cpp:2597–2604) — the familiar-only area transfer.
+// Game::MoveFamiliars (Game.cpp:2681–2688) — the familiar-only area transfer.
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Upstream law (Game.cpp:2597):
+// Upstream law (Game.cpp:2681):
 //
 //	void Game::MoveFamiliars(const ResRef& targetArea, const Point& targetPoint, int orientation) const
 //	{
@@ -43,7 +43,7 @@ test("MoveFamiliars moves EA_FAMILIAR NPCs only, gated on the base EA and a curr
 
 	const familiar = actorOn(source, { ea: IE.EA_FAMILIAR, pos: new Point(110, 110) });
 	const commoner = actorOn(source, { ea: IE.EA_NEUTRAL, pos: new Point(120, 130) });
-	// A modified-only EA_FAMILIAR must NOT be treated as one — Game.cpp:2600 reads GetBase.
+	// A modified-only EA_FAMILIAR must NOT be treated as one — Game.cpp:2684 reads GetBase.
 	const disguised = actorOn(source, { ea: IE.EA_NEUTRAL, pos: new Point(140, 150) });
 	disguised.Modified[IE.IE_EA] = IE.EA_FAMILIAR;
 	// Never placed in an area: GetCurrentArea() is null → skipped.

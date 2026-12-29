@@ -7,7 +7,7 @@
 // Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of GemRB core/Light.h + Light.cpp (round 388, wave 6).
+// REF096-4: the port retains indexed sprites. Light.cpp:38–48 now writes ARGB32.
 //
 // CreateLight builds a radial light sprite: an 8-bit intensity buffer where
 // each pixel's brightness falls off with Pythagorean distance from the center,
@@ -31,22 +31,22 @@ import { VideoDriver } from "./Video/Video.js";
 
 let lightPalette = null;
 
-/** GetLightPalette (Light.cpp:13–28) — index 0 black, 1..255 white alpha=i. */
+/** Legacy GetLightPalette (cf82209b, Light.cpp lines 13–28) — index 0 black, 1..255 white alpha=i. */
 export function getLightPalette() {
 	if (lightPalette) return lightPalette;
 	const cols = [];
 	cols[0] = ColorBlack;
 	for (let i = 1; i < 256; i++) {
-		cols[i] = new Color(0xff, 0xff, 0xff, i); // :21–22 ColorWhite, a = i
+		cols[i] = new Color(0xff, 0xff, 0xff, i); // :13–13 ColorWhite, a = i
 	}
 	lightPalette = new Palette();
 	lightPalette.copyColors(cols);
 	return lightPalette;
 }
 
-/** CreateLight (Light.cpp:31–65). */
+/** CreateLight (Light.cpp:13–49). */
 export function createLight(size, intensity, options = {}) {
-	// an injected driver (tests), else the engine-wide VideoDriver (Light.cpp:64)
+	// an injected driver (tests), else the engine-wide VideoDriver (Light.cpp:48)
 	const videoDriver = options.videoDriver ?? VideoDriver;
 	const px = new Uint8Array(size.w * size.h); // :33 calloc
 
@@ -56,7 +56,7 @@ export function createLight(size, intensity, options = {}) {
 
 	const points = plotEllipse(r); // :39
 	const lightAt = (x, y) => {
-		// :51–54 — by the power of Pythagoras (uint8 truncation).
+		// :34–37 — by the power of Pythagoras (uint8 truncation).
 		const hyp = Math.trunc(Math.hypot(x, y)) & 0xff;
 		const dist = Math.trunc((hyp / maxr) * intensity) & 0xff;
 		return Math.max(0, Math.min(intensity, intensity - dist));
@@ -87,10 +87,10 @@ export function createLight(size, intensity, options = {}) {
 		}
 	}
 
-	r.x = radii.x; // :62 r.origin = radii
+	r.x = radii.x; // :46 r.origin = radii
 	r.y = radii.y;
-	// :63 — a real PixelFormat: the old `{ paletted: true }` stand-in had no Bpp, so the
+	// :47 — a real PixelFormat: the old `{ paletted: true }` stand-in had no Bpp, so the
 	// host driver read this 1-byte buffer as RGBA and its texture upload rejected the length
 	const fmt = PixelFormat.paletted8Bit(getLightPalette(), true, 0);
-	return videoDriver?.createSprite(r, px, fmt) ?? null; // :64
+	return videoDriver?.createSprite(r, px, fmt) ?? null; // :48
 }

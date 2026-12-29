@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 const toMagnification = (scale) => Math.round(10000 / scale);
-/** GameControl::SetScalePercent (GameControl.cpp:2902–2908): the view covers 25 to 160 % of the screen, in steps of 5. */
+/** GameControl::SetScalePercent (GameControl.cpp:2935–2941): the view covers 25 to 160 % of the screen, in steps of 5. */
 const toScale = (magnification) =>
 	20 + Math.floor((Math.min(Math.max(toMagnification(magnification), 25), 160) - 20) / 5) * 5;
 

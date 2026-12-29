@@ -1,13 +1,13 @@
 // r1626 wave-6 audit pins — fixes verified against the GemRB oracle this round
 // (consolidated report: docs/engine/archive/audits/audit-wave6-report.md, raw: grb-tmp/audit-w6-*.md):
 //  - w6-gamescript2 W6-A1: givepartygoldglobal passes the ieDword gold to AddGold as a
-//    SIGNED int (Game.cpp:1414) — gold | 0, same law as givepartygold (Actions.cpp:2864–2877).
+//    SIGNED int (Game.cpp:1418) — gold | 0, same law as givepartygold (Actions.cpp:2867–2880).
 //  - w6-core2 W6-1: badSpellProtEntry.stat is USHRT_MAX (GameData.h:43), not 0 — the
 //    checkIWDTargeting STI.INVALID guard depends on it.
 //  - w6-core2 W6-2: Explode(s,'*',1) drops a trailing empty token (String.h:121–157).
 //  - w6-guiopt F1/F2/F5/F12 + w6-guimg G1 step 1: GUIOPT/GUIMOVIE/GUISAVE/MenuWindow/
 //    GUICommon/GUIMG registered in GUI_SCRIPT_MODULES; GUIOPT.openQuitMsgWindow exported
-//    (Interface.cpp:1102 RunFunction target).
+//    (Interface.cpp:1103 RunFunction target).
 //  - w6-saveload SL-3: AnotherArea follows CurrentArea only when the NPCAreaViewed PC
 //    overrides it, never for PST (GAMImporter.cpp:179–182).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -26,7 +26,7 @@ const handlers = Object.fromEntries(actionLinksBatch.map(([name, fn]) => [name, 
 
 // --- W6-A1: GivePartyGoldGlobal signed wrap --------------------------------------
 
-test("r1626 W6-A1: givepartygoldglobal wraps the ieDword to signed for AddGold (Game.cpp:1414)", () => {
+test("r1626 W6-A1: givepartygoldglobal wraps the ieDword to signed for AddGold (Game.cpp:1418)", () => {
 	let added = null;
 	const runtime = {
 		variables: { checkVariable: () => -5 },
@@ -163,7 +163,7 @@ import { openQuitMsgWindow } from "../src/GUIScripts/GUIOPT.js";
 import { optCheckbox } from "../src/GUIScripts/GUIOPTControls.js";
 
 test("r1626 F7: setGamedaysAndHourToken sets all seven date tokens from game seconds (GUICommon.py:115–131)", () => {
-	// GemRB.GetGameTime is SECONDS (GUIScript.cpp:4775–4782: GameTime /
+	// GemRB.GetGameTime is SECONDS (GUIScript.cpp:4793–4800: GameTime /
 	// core->Time.defaultTicksPerSec), so the clock is ticks and the tokens are seconds
 	// (W10-GUISC3-2, r1655).
 	const tokens = new Map();

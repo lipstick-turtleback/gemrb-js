@@ -22,7 +22,7 @@ const capture = () => {
 	};
 };
 
-test("getLightPalette: index 0 black, 1..255 white with alpha=index (Light.cpp:13–28)", () => {
+test("getLightPalette: index 0 black, 1..255 white with alpha=index (legacy palette, cf82209b, Light.cpp lines 13–28)", () => {
 	const pal = getLightPalette();
 	assert.equal(pal.colors.length, 256);
 	const c0 = pal.getColorAt(0);
@@ -34,7 +34,7 @@ test("getLightPalette: index 0 black, 1..255 white with alpha=index (Light.cpp:1
 	assert.equal(getLightPalette(), pal, "cached");
 });
 
-test("createLight builds a w*h intensity buffer with a bright center (Light.cpp:31–55)", () => {
+test("createLight builds a w*h intensity buffer with a bright center (Light.cpp:13–38)", () => {
 	const { calls, videoDriver } = capture();
 	const result = createLight(new Size(20, 10), 255, { videoDriver });
 	assert.deepEqual(result, { sprite: true });
@@ -47,7 +47,7 @@ test("createLight builds a w*h intensity buffer with a bright center (Light.cpp:
 		px.some((v) => v < 255),
 		"intensity falls off away from center",
 	);
-	assert.equal(fmt.Bpp, 1, "Paletted8Bit (Light.cpp:63): one byte per pixel");
+	assert.equal(fmt.Bpp, 1, "Paletted8Bit (Light.cpp:47): one byte per pixel");
 	assert.equal(fmt.HasColorKey, true);
 	assert.equal(fmt.ColorKey, 0);
 	assert.equal(fmt.palette, getLightPalette());
@@ -55,7 +55,7 @@ test("createLight builds a w*h intensity buffer with a bright center (Light.cpp:
 	assert.equal(r.h, 10);
 });
 
-test("createLight sets the region origin to the radii (Light.cpp:62)", () => {
+test("createLight sets the region origin to the radii (Light.cpp:46)", () => {
 	const { calls, videoDriver } = capture();
 	createLight(new Size(20, 10), 255, { videoDriver });
 	const [r] = calls[0];
@@ -63,7 +63,7 @@ test("createLight sets the region origin to the radii (Light.cpp:62)", () => {
 	assert.equal(r.y, 5);
 });
 
-test("createLight middle row is left/right symmetric (Light.cpp:55–58)", () => {
+test("createLight middle row is left/right symmetric (Light.cpp:38–42)", () => {
 	const { calls, videoDriver } = capture();
 	createLight(new Size(20, 10), 255, { videoDriver });
 	const [, px] = calls[0];
@@ -73,7 +73,7 @@ test("createLight middle row is left/right symmetric (Light.cpp:55–58)", () =>
 	}
 });
 
-test("createLight scales with intensity (Light.cpp:52–54)", () => {
+test("createLight scales with intensity (Light.cpp:35–37)", () => {
 	const { calls, videoDriver } = capture();
 	createLight(new Size(20, 10), 128, { videoDriver });
 	const [, px] = calls[0];
@@ -84,7 +84,7 @@ test("createLight scales with intensity (Light.cpp:52–54)", () => {
 	);
 });
 
-test("createLight without a video driver returns null (Light.cpp:64)", () => {
+test("createLight without a video driver returns null (Light.cpp:48)", () => {
 	assert.equal(createLight(new Size(20, 10), 255), null);
 });
 

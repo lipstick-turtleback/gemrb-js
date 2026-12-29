@@ -58,10 +58,10 @@ test("cache extraction and swapout replace the same case-insensitive file", (t) 
 test("CachePath is the config's value, not a hard-coded folder (InterfaceConfig.h:48)", (t) => {
 	cacheDirectory.clear();
 	t.after(() => {
-		setCachePath("./Cache2"); // the InterfaceConfig.h default, restored for the other tests
+		setCachePath("Cache2"); // the InterfaceConfig.h default, restored for the other tests
 		cacheDirectory.clear();
 	});
-	assert.equal(CachePath, "./Cache2", "the upstream default");
+	assert.equal(CachePath, "Cache2", "the upstream default");
 	assert.equal(setCachePath("/tmp/gemcache/"), true);
 	assert.equal(CachePath, "/tmp/gemcache", "a trailing separator is dropped");
 	const out = new CacheFileStream(`${CachePath}/AR0602.are`);
@@ -119,7 +119,7 @@ test("an unloaded area is re-imported from ARE bytes and AF_NOSAVE clears the ca
 	const again = game.getMap("ar1000", false);
 	assert.notEqual(again, a);
 	assert.equal(again.locals.get("LOOTED"), 1);
-	// ambush-style areas are not saved (Interface.cpp:3747–3752)
+	// ambush-style areas are not saved (Interface.cpp:3745–3750)
 	again.AreaFlags |= 1;
 	game.delMap(game.findMap("AR1000"), true);
 	const fresh = game.getMap("AR1000", false);
@@ -127,7 +127,7 @@ test("an unloaded area is re-imported from ARE bytes and AF_NOSAVE clears the ca
 	assert.equal(fresh.locals.get("LOOTED"), 0);
 });
 
-test("AddActor(init) marks the area visited for party members (Map.cpp:1731–1753)", async () => {
+test("AddActor(init) marks the area visited for party members (Map.cpp:1713–1735)", async () => {
 	const { GFFlags } = await import("@gemrb-js/formats/core/globals.js");
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const game = new Game({ hasFeature: (f) => f === GFFlags.AREA_VISITED_VAR });
@@ -164,7 +164,7 @@ test("DelMap unselects non-party actors of the unloaded area and detaches persis
 	);
 });
 
-test("SendDiedTrigger: neighbours get Died() and allies lose morale (Actor.cpp:5539–5561)", async () => {
+test("SendDiedTrigger: neighbours get Died() and allies lose morale (Actor.cpp:5577–5599)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const { TRIGGER } = await import("../src/core/Scriptable/Scriptable.js");

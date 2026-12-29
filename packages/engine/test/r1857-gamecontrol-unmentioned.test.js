@@ -28,7 +28,7 @@ test("getMainSelectedActor prefers the first selected PC, then any selection (Ga
 	assert.equal(gc.getMainSelectedActor(), null);
 });
 
-test("getTalkInitiator: PROTAGONIST_TALKS → protagonist, else first PC, else a familiar (GameControl.cpp:2531–2550)", () => {
+test("getTalkInitiator: PROTAGONIST_TALKS → protagonist, else first PC, else a familiar (GameControl.cpp:2564–2583)", () => {
 	const protagonist = actor({ tag: "protagonist" });
 	const pc = actor({ tag: "pc" });
 	const familiar = actor({
@@ -64,7 +64,7 @@ test("getTalkInitiator: PROTAGONIST_TALKS → protagonist, else first PC, else a
 	assert.equal(gc.getTalkInitiator(), null);
 });
 
-test("commandSelectedMovement sorts party before summons and stops only without append (GameControl.cpp:2402–2452)", () => {
+test("commandSelectedMovement sorts party before summons and stops only without append (GameControl.cpp:2435–2485)", () => {
 	const calls = [];
 	const pc1 = actor({
 		getCurrentArea: () => ({ getCursor: () => 0 }),
@@ -144,14 +144,14 @@ test("commandSelectedMovement sorts party before summons and stops only without 
 	assert.deepEqual(calls, [["move", new Point(9, 9), true]]);
 });
 
-test("commandSelectedMovement nudges NIDSpecial2 through a travel cursor or the world map (GameControl.cpp:2447–2451)", () => {
+test("commandSelectedMovement nudges NIDSpecial2 through a travel cursor or the world map (GameControl.cpp:2480–2484)", () => {
 	const run = (cursor) => {
 		const actions = [];
 		const pc = actor({
 			getCurrentArea: () => ({ getCursor: () => cursor }),
 			isSelected: () => true,
 			stop: () => {},
-			// GameControl.cpp:2450 is the string overload (Scriptable.cpp:371–375)
+			// GameControl.cpp:2483 is the string overload (Scriptable.cpp:374–378)
 			addActionString: (text) => actions.push(text),
 		});
 		const gc = new GameControl(new Region(), {
@@ -166,7 +166,7 @@ test("commandSelectedMovement nudges NIDSpecial2 through a travel cursor or the 
 	assert.deepEqual(run(0), []);
 });
 
-test("flagsChanged clears the mouse/scroll state only for IgnoreEvents (GameControl.cpp:2766–2773)", () => {
+test("flagsChanged clears the mouse/scroll state only for IgnoreEvents (GameControl.cpp:2799–2806)", () => {
 	const gc = new GameControl(new Region(), {});
 	let cleared = 0;
 	gc.clearMouseState = () => cleared++;
@@ -185,7 +185,7 @@ test("flagsChanged clears the mouse/scroll state only for IgnoreEvents (GameCont
 	);
 });
 
-test("getTargetActionCursor maps every TargetMode onto its IE_CURSOR (GameControl.cpp:1256–1282)", () => {
+test("getTargetActionCursor maps every TargetMode onto its IE_CURSOR (GameControl.cpp:1263–1289)", () => {
 	const asked = [];
 	const gc = new GameControl(new Region(), {
 		cursorAt: (idx) => {
@@ -210,7 +210,7 @@ test("getTargetActionCursor maps every TargetMode onto its IE_CURSOR (GameContro
 	assert.equal(bare.getTargetActionCursor(TargetMode.Talk), null);
 });
 
-test("scaleViewport unscales the old percentage, keeps 100% untouched and scales otherwise (GameControl.cpp:2476–2489)", () => {
+test("scaleViewport unscales the old percentage, keeps 100% untouched and scales otherwise (GameControl.cpp:2509–2522)", () => {
 	const calls = [];
 	const gc = new GameControl(new Region(), {});
 	gc.viewport = {

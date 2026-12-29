@@ -4,7 +4,7 @@
 //  - TriggerActivation (Actions.cpp:545–547): WARNING 'Script error: No Trigger
 //    Named "{}"' + action dump when the named object isn't a trigger.
 //  - SetPlayerSound (Actions.cpp:951–953): WARNING "Invalid index {} in SetPlayerSound."
-//  - StaticStart/StaticStop (Actions.cpp:2088/2098): WARNING 'No Animation Named "{}"'.
+//  - StaticStart/StaticStop (Actions.cpp:2091/2098): WARNING 'No Animation Named "{}"'.
 //  - DisplayStringHead (Actions.cpp:1661): WARNING "got no target, assuming Sender!"
 //    (plain DisplayString's fallback at :1626–1628 stays silent upstream).
 //  - FloatMessageRnd (Actions.cpp:1729/1733): ERROR on fallback / "Cannot display resource!"
@@ -132,7 +132,7 @@ test("r1391 setplayersound: index >= 100 logs 'Invalid index' (Actions.cpp:951�
 	assert.ok(!good.lines.some((l) => l.includes("Invalid index")));
 });
 
-test("r1391 staticstart/staticstop: missing animation logs 'No Animation Named' (Actions.cpp:2088/2098)", () => {
+test("r1391 staticstart/staticstop: missing animation logs 'No Animation Named' (Actions.cpp:2091/2098)", () => {
 	const sender = {
 		Type: ST_ACTOR,
 		getCurrentArea: () => ({ getAnimation: () => null }),

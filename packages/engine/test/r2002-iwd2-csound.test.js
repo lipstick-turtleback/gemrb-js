@@ -185,7 +185,7 @@ test("CSound.py:74–85 — Play writes the set and speaks the next CHARSND cons
 	});
 });
 
-test("CSound.py:14 + GUIScript.cpp:13299 — a return visit keeps SoundIndex (module state, not reset by OnLoad)", () => {
+test("CSound.py:14 + GUIScript.cpp:13320 — a return visit keeps SoundIndex (module state, not reset by OnLoad)", () => {
 	resetCSoundState();
 	withEmptySounds(() => {
 		const svc = scene({ gender: 1, listText: "FEMALE012" });

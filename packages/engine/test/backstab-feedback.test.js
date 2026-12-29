@@ -1,4 +1,4 @@
-// Backstab feedback through the engine DisplayMessage (Actor.cpp:9770–9813) and the
+// Backstab feedback through the engine DisplayMessage (Actor.cpp:9844–9887) and the
 // ieStrRef / GUIColors DisplayStringName overloads (DisplayMessage.cpp:343–372).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -30,7 +30,7 @@ function backstabber(displaymsg) {
 	return a;
 }
 
-test("GetBackstabDamage shows the multiplier strref with sound (Actor.cpp:9797–9806)", () => {
+test("GetBackstabDamage shows the multiplier strref with sound (Actor.cpp:9871–9880)", () => {
 	const lines = [];
 	const a = backstabber(mkDisplay(lines));
 	const target = new Actor({});

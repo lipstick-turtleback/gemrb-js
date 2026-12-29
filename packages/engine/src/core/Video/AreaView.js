@@ -83,7 +83,7 @@ export function overlayCellBlend(layeredWater, cell, indices) {
  * @param {string} options.name area resref (e.g. "AR0100")
  * @param {ReturnType<typeof import("@gemrb-js/formats/core/Logging/MainLogger.js").createLogger>} [options.logger]
  * @param {(flag: number) => boolean} [options.hasFeature] gemrb.ini feature table; it selects the
- *   ARE info points' INFOPOINT_DIALOGS tail (AREImporter.cpp:607–612)
+ *   ARE info points' INFOPOINT_DIALOGS tail (AREImporter.cpp:598–603)
  * @returns {Promise<AreaView>}
  */
 export async function composeAreaView({
@@ -102,12 +102,12 @@ export async function composeAreaView({
 		logger.error("ARE", "{}: area resource not found anywhere in this install", ref);
 		throw new Error(`Area resource ${name} not found`);
 	}
-	// AREImporter.cpp:355–357 — AUTOMAP_INI (PST) adds one header dword
+	// AREImporter.cpp:346–348 — AUTOMAP_INI (PST) adds one header dword
 	const are = parseAre({ name, bytes: areBytes }, { hasFeature });
 	const entities = parseAreEntities(areBytes, are, { hasFeature });
 
 	const wedName = are.wedResRef || name;
-	// Night mode (AREImporter::GetMap/ChangeMap, AREImporter.cpp:1432–1436,370–381): an area
+	// Night mode (AREImporter::GetMap/ChangeMap, AREImporter.cpp:1423–1427,361–372): an area
 	// without AT_EXTENDED_NIGHT is forced to day. Night swaps in the `{wed:.7}N` tilemap and the
 	// `LN` lightmap; searchmap/heightmap stay the day files. Missing night resources fall back to
 	// day (GemRB's ChangeMap would fail and leave the day map; the web host prefers to keep going).
@@ -263,13 +263,13 @@ export async function composeAreaView({
 	}
 
 	// Door art: ARE doors ↔ WED door table entries. TileMap::AddDoor resolves
-	// WEDImporter::GetDoorIndices(shortName, BaseClosed) (AREImporter.cpp:912–915,
-	// WEDImporter.cpp:219–252 — matched by short name, cells read from
+	// WEDImporter::GetDoorIndices(shortName, BaseClosed) (AREImporter.cpp:903–906,
+	// WEDImporter.cpp:223–259 — matched by short name, cells read from
 	// DoorTilesOffset+DoorTileStart*2, BaseClosed = DoorClosed != 0), and
 	// Door::ToggleTiles sets `tileIndex = State ? !closedIndex : closedIndex` on
 	// every one of those overlay-0 cells (Scriptable/Door.cpp:103–124). GemRB
 	// redraws overlay 0 wholesale every frame (TileMap::DrawOverlays →
-	// Map.cpp:977; Tile::GetAnimation() = anim[tileIndex] ?: anim[0], Tile.h:18–50).
+	// Map.cpp:959; Tile::GetAnimation() = anim[tileIndex] ?: anim[0], Tile.h:18–50).
 	// tileIndex 1 = the SECONDARY run (parallel single index per cell,
 	// secondary == 0xffff means none — GemRB then keeps anim[0] forever, so
 	// `closedIndex` is irrelevant to the swap and only picks WHICH run is the
@@ -437,7 +437,7 @@ export async function composeAreaView({
 
 /**
  * The area's TileProps, read synchronously the way AREImporter::GetMap builds them
- * (AREImporter.cpp:192–268): the grid extent from the WED tilemap, then `<wedref>SR.bmp`
+ * (AREImporter.cpp:183–259): the grid extent from the WED tilemap, then `<wedref>SR.bmp`
  * (terrain/PathMapFlags), `<wedref>HT.bmp` (elevation) and the `<wed:.6>LM` (day) / `LN`
  * (night) lightmap. Null when the area has no searchmap (actors will not pathfind there).
  * Engine data, shared by the host view and the engine's lazy area load.
@@ -459,7 +459,7 @@ export function loadAreaSearchmap({
 	logger = mainLogger,
 	loadTable = null,
 }) {
-	// MakeTileProps (AREImporter.cpp:222–227) sizes the grid from the WED's tile
+	// MakeTileProps (AREImporter.cpp:213–218) sizes the grid from the WED's tile
 	// extent — `mapPixels = tm->GetMapSize()`, then
 	// (w / SEARCHMAP_TILE_WIDTH, ceil(h / SEARCHMAP_TILE_HEIGHT)) — not from the
 	// bitmaps: the shipped HT/SR/LM images are occasionally cropped, and the cells
@@ -501,7 +501,7 @@ export function loadAreaSearchmap({
 			srName,
 		);
 
-	// Heightmap `<wedref>HT` — the ELEVATION channel (AREImporter.cpp:215–220). Upstream
+	// Heightmap `<wedref>HT` — the ELEVATION channel (AREImporter.cpp:206–211). Upstream
 	// throws when it is missing; the lookup keeps the default elevation and says so.
 	const htName = `${wedName.slice(0, 6)}HT`;
 	let heightmap = null;
@@ -522,7 +522,7 @@ export function loadAreaSearchmap({
 	}
 
 	// Lightmap `<wed:.6>LM` (day) / `LN` (night) — MakeTileProps packs it as the per-cell
-	// LIGHTING channel whose palette resolves GetLighting (Map.cpp:2288–2292).
+	// LIGHTING channel whose palette resolves GetLighting (Map.cpp:2279–2283).
 	let lm = null;
 	let lmName = `${wedName.slice(0, 6)}${nightMode ? "LN" : "LM"}`;
 	let lmBytes = scheduler.getBytesSync(lmName, TYPE_BY_EXT.bmp);
@@ -532,7 +532,7 @@ export function loadAreaSearchmap({
 	}
 	if (lmBytes) {
 		try {
-			// The lightmap goes through LoadImageAs8bit (AREImporter.cpp:148–163, called at :202): a truecolour lightmap converts like the
+			// The lightmap goes through LoadImageAs8bit (AREImporter.cpp:139–154, called at :193): a truecolour lightmap converts like the
 			// heightmap — SDL's fresh all-white INDEX8 palette, every cell index 0 — so actors
 			// are lit white, not left black (SOAK-22, r2289; BG:EE AR0607LM).
 			const decoded = decodeBmp({ name: lmName, bytes: lmBytes });
@@ -553,7 +553,7 @@ export function loadAreaSearchmap({
 	}
 
 	try {
-		// PathFinderCosts (AREImporter.cpp:60–111): the SR palette index is a terrain id and
+		// PathFinderCosts (AREImporter.cpp:60–102): the SR palette index is a terrain id and
 		// the flag comes from terrain.2da, not from the built-in fallback array.
 		const terrainTable = readPathFinderCosts(loadTable).passable;
 		searchmap = parseSearchmap(
@@ -576,13 +576,13 @@ export function loadAreaSearchmap({
 }
 
 /**
- * LoadImageAs8bit (AREImporter.cpp:148–163) for a decoded BMP. A paletted image passes
+ * LoadImageAs8bit (AREImporter.cpp:139–154) for a decoded BMP. A paletted image passes
  * through. A truecolour one goes through `ConvertFormatTo(Paletted8Bit(nullptr))`, which
  * the SDL driver does with `SDL_ConvertSurfaceFormat(…, SDL_PIXELFORMAT_INDEX8)`
  * (SDLSurfaceSprite2D.cpp:115–124): the new INDEX8 surface carries SDL's freshly
  * allocated palette — all 256 entries white — so every pixel maps to its nearest entry,
  * index 0. The heightmap reader then takes that entry's red, 255, for every covered
- * cell (AREImporter.cpp:255–257). `test/r2286-heightmap-8bit.test.js` checks this
+ * cell (AREImporter.cpp:246–248). `test/r2286-heightmap-8bit.test.js` checks this
  * against the `@gemrb-js/sdl` proxy's own SDL_ConvertSurfaceFormat.
  * @param {{width:number,height:number,indices?:Uint8Array,palette?:any}} image
  */

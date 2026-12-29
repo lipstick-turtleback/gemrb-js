@@ -21,7 +21,7 @@
 //   hasFeature(flag)               core->HasFeature (PST_STATE_FLAGS)
 //   setMoveViewPort(p, spd, c)     core->timer.SetMoveViewPort
 
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import { BitOp, hasFeature as coreHasFeature, GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
@@ -89,7 +89,7 @@ export class MapControl extends Control {
 	 * (contiguous 2-int rows); the JS equivalent is a packed Int32Array of x,y pairs
 	 * instead of 300k+ Point objects per repaint, and the scanline runs are emitted
 	 * in row order so the video seam can batch them into fill spans
-	 * (SDL20Video.cpp:651–663 draws the vector as points). */
+	 * (SDL20Video.cpp:652–664 draws the vector as points). */
 	drawFog(video, rgn) {
 		if (!this.MyMap) return;
 		const mapsize = this.MyMap.getSize();

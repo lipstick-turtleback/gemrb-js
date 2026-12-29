@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins the pst "marked" object selector: GameScript.cpp:1169 binds it to the same
+// Pins the pst "marked" object selector: GameScript.cpp:1173 binds it to the same
 // GameScript::LastMarkedObject function as "lastmarkedobject" (:1161).
 
 import assert from "node:assert/strict";

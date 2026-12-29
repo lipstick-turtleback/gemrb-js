@@ -5,12 +5,12 @@
 Use this grammar for GemRB's INIImporter. The engine's [startup CFG](../runtime/configuration.md), the EE engine.lua probe and scripts that rewrite installation paths have separate grammars. A generic settings library that merges sections or removes trailing comments will change the result.
 
 The one key a boot cares about is not in a game INI at all. `GameType` is the startup CFG string
-that selects the [profile](../runtime/game-profiles.md) (`core/InterfaceConfig.cpp:249`, with the
-`demo` fallbacks at `:276–284`). `GameName` is **not** a CFG key: it is a `CoreSettings` field
-defaulting to `GEMRB_STRING` (here "GemRB.js", VERNAME-1) (`core/InterfaceConfig.h:65`) that `Interface.cpp:1546–1553`
+that selects the [profile](../runtime/game-profiles.md) (`core/InterfaceConfig.cpp:248`, with the
+`demo` fallbacks at `:275–283`). `GameName` is **not** a CFG key: it is a `CoreSettings` field
+defaulting to `GEMRB_STRING` (here "GemRB.js", VERNAME-1) (`core/InterfaceConfig.h:65`) that `Interface.cpp:1551–1558`
 composes into the window title from the `[resources] WindowTitle` line — which is this reader,
 since `LoadGemRBINI` mounts `gemrb` through the INI class and reads `[resources]` from it
-(`Interface.cpp:1497–1604`, the whole of `LoadGemRBINI`). `GameType`'s own law belongs to the CFG page, not here (rule 25).
+(`Interface.cpp:1498–1609`, the whole of `LoadGemRBINI`). `GameType`'s own law belongs to the CFG page, not here (rule 25).
 
 ## Reader state
 
@@ -39,7 +39,7 @@ GemRB `core/DataFileMgr.h:97–149`. Defaults apply to missing keys or sections.
 | Float   | C atof followed by conversion to float                                    | 1.25e2 → 125, invalid text → 0                                          |
 | Boolean | Case-insensitive whole word true or false, otherwise atoi unequal to zero | TRUE → true, yes → false, -2 → true, true followed by a comment → false |
 
-Do not extrapolate integer overflow behavior from a JavaScript number. The [port](../../../formats/src/plugins/INIImporter/INIImporter.js) uses parseInt with radix 10 and parseFloat. Its float getter rounds to binary32, as `static_cast<float>` does (`DataFileMgr.h:124`): `16777217` reads as 16777216. That matters below 2^24 too: `CharAnimations.cpp:89–92` turns `walkscale` into `(int)(1000.0f / walkscale)`, and `0.3333333333333333` gives 2999 through a float but 3000 through a double. The [port](../../../engine/src/core/Avatars.js) reads that scale at `core/Avatars.js:172–175`.
+Do not extrapolate integer overflow behavior from a JavaScript number. The [port](../../../formats/src/plugins/INIImporter/INIImporter.js) uses parseInt with radix 10 and parseFloat. Its float getter rounds to binary32, as `static_cast<float>` does (`DataFileMgr.h:124`): `16777217` reads as 16777216. That matters below 2^24 too: `CharAnimations.cpp:101–104` turns `walkscale` into `(int)(1000.0f / walkscale)`, and `0.3333333333333333` gives 2999 through a float but 3000 through a double. The [port](../../../engine/src/core/Avatars.js) reads that scale at `core/Avatars.js:172–175`.
 
 ### Executable section example
 

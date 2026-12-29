@@ -1,4 +1,4 @@
-// r1584 — verify CalculateSpeedFromRate (Actor.cpp:5343–5358) and CalculateSpeedFromINI
+// r1584 — verify CalculateSpeedFromRate (Actor.cpp:5381–5396) and CalculateSpeedFromINI
 // (:5360–5385) in Actor.js against upstream (CalculateSpeed dispatch itself is already
 // verified). FromRate: movementRate = GetStat(IE_MOVEMENTRATE); encumbranceFactor =
 // GetEncumbranceFactor; EA > EA_GOODCUTOFF(30) && !third → no slowdown (drow cheat);

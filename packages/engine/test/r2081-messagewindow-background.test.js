@@ -4,7 +4,7 @@
 // MWinBG (MessageWindow.py:85–122) asks the engine two things with the *binding* names:
 // `GemRB.HasResource(bg, RES_MOS)` (:108) and `GemRB.GetSprite(bg, -1, 0, 0, 1)["h"]`
 // (:118) — the fifth argument makes GetSprite answer the image's dimensions rather than a
-// picture (GUIScript.cpp:3533–3541). The port's scripts read an invented
+// picture (GUIScript.cpp:3534–3542). The port's scripts read an invented
 // `svc.getBackgroundSprite` instead, and the ported `getSprite` helper only knew BAMs, so a
 // MOS background had neither a height nor a picture; on top of that the façade never
 // defined the camel seam `PY_BINDINGS.GetSprite` aliases, so `installPythonBindings`'
@@ -137,7 +137,7 @@ test("MWBG-5: a gradient index recolours palette entries 4..15 of a copy", { ski
 	assert.ok(tinted, "the gradient answers a picture");
 	const palette16 = svc.getPalette16(0);
 	assert.ok(palette16?.length >= 12, "core->GetPalette16(0) yields the 16-colour palette");
-	// GUIScript.cpp:3558–3561 — CopyColors(4, &pal16[0], &pal16[12]).
+	// GUIScript.cpp:3559–3562 — CopyColors(4, &pal16[0], &pal16[12]).
 	for (let i = 0; i < 12; i++) {
 		assert.deepEqual(
 			{ ...tinted.getPalette().getColorAt(4 + i) },
@@ -165,7 +165,7 @@ test("MWBG-6: SetBackground(resref) resolves through SpriteFromPy, and None clea
 	const svc = eng.guiScriptSvc();
 	const win = loadMessageWindow(eng);
 	// TextScreen.py:119 / MessageWindow.py:174 — both hand a resref to SetBackground, whose
-	// binding runs it through SpriteFromPy (GUIScript.cpp:2257–2263).
+	// binding runs it through SpriteFromPy (GUIScript.cpp:2258–2264).
 	viewSetBackground(win, BG.large, svc);
 	assert.ok(win.background, "the mosaic becomes the window background");
 	assert.equal(win.background.Frame.h, eng.cache.peekMosSprite(BG.large).Frame.h);

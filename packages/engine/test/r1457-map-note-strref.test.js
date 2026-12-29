@@ -1,5 +1,5 @@
 // r1457 — MapNote text ctor allocates a dynamic strref via core->UpdateString
-// (Map.cpp:149–153 → Interface.cpp:1344–1351 → TLK override). Previously the port held
+// (Map.cpp:149–153 → Interface.cpp:1345–1352 → TLK override). Previously the port held
 // the text inline with strref left INVALID; now the wired updateString seam assigns the
 // strref, and the text stays inline for hosts without a writable TLK override.
 // SPDX-License-Identifier: GPL-2.0-or-later

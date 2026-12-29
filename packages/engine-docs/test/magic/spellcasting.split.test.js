@@ -3,7 +3,7 @@
 // `Scriptable::SpellCast` split.
 //   `SpellCast` fetches the cached record and immediately copies it:
 //     `const Spell* splBase = gamedata->GetSpell(SpellResRef); Spell spl(*splBase);`
-//   (Scriptable.cpp:1348–1349), releasing the cache reference only at the end (:1411).
+//   (Scriptable.cpp:1351–1352), releasing the cache reference only at the end (:1411).
 //   It has to, because `Spell::GetEffectBlock` edits the record it is handed in place:
 //     `Effect& fx = features->at(i)` then `fx.CasterLevel`, `fx.Duration`, `fx.Target`
 //   (Spell.cpp:216–284; an unknown target is forced to PRESET at :265–270, and :318 does the
@@ -47,7 +47,7 @@ function caster(spl) {
 		resolveEffect: () => -1,
 		getCasterLevel: () => 6,
 	});
-	actor.Modified[IE.IE_AVATARREMOVAL] = 1; // skip the casting glow (Scriptable.cpp:1386)
+	actor.Modified[IE.IE_AVATARREMOVAL] = 1; // skip the casting glow (Scriptable.cpp:1389)
 	// the effect block is applied to the caster, so the actor needs a real queue to keep it
 	actor.fxqueue = new EffectQueue({ roll: () => 0 });
 	actor.SpellResRef = "TRACE";
@@ -59,7 +59,7 @@ test("a cast leaves the cached record untouched, so a second cast starts from th
 	const spl = cachedSpell();
 	const actor = caster(spl);
 	const first = actor.spellCast(false, null, 0);
-	assert.equal(first, 36, "4 casting-time units at round_size 90 (Scriptable.cpp:1379)");
+	assert.equal(first, 36, "4 casting-time units at round_size 90 (Scriptable.cpp:1382)");
 	assert.equal(
 		spl.casting_features[0].Target,
 		FEATURE_TARGET_UNKNOWN,

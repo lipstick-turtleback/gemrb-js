@@ -1,5 +1,5 @@
 // Round 668 (Batch 291): Inventory GetEquipmentInfo.
-// Faithful pin for GetEquipmentInfo (Inventory.cpp:1828–1892): equipment-header
+// Faithful pin for GetEquipmentInfo (Inventory.cpp:1842–1906): equipment-header
 // collection with ID-requirement gating, startindex/count pagination and the
 // per-header charges rule.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -36,7 +36,7 @@ function eqInv() {
 	return i;
 }
 
-test("GetEquipmentInfo: collects equipment headers with resref/slot/index (Inventory.cpp:1828–1892)", () => {
+test("GetEquipmentInfo: collects equipment headers with resref/slot/index (Inventory.cpp:1842–1906)", () => {
 	const i = eqInv();
 	const list = [];
 	assert.equal(i.getEquipmentInfo(list, 0, 10), false, "all fit → no more");
@@ -48,7 +48,7 @@ test("GetEquipmentInfo: collects equipment headers with resref/slot/index (Inven
 	assert.equal(list[2].itemName, "ITEM3");
 });
 
-test("GetEquipmentInfo: ID requirement vs identified flag (Inventory.cpp:1848–1852)", () => {
+test("GetEquipmentInfo: ID requirement vs identified flag (Inventory.cpp:1862–1866)", () => {
 	const i = eqInv();
 	// ITEM2 needs identification → unidentify it, should drop out
 	i.Slots[1].Flags = 0;
@@ -63,7 +63,7 @@ test("GetEquipmentInfo: ID requirement vs identified flag (Inventory.cpp:1848–
 	);
 });
 
-test("GetEquipmentInfo: startindex/count pagination + has-more flag (Inventory.cpp:1854–1862)", () => {
+test("GetEquipmentInfo: startindex/count pagination + has-more flag (Inventory.cpp:1868–1876)", () => {
 	const i = eqInv();
 	const skip = [];
 	assert.equal(i.getEquipmentInfo(skip, 1, 10), false);
@@ -81,7 +81,7 @@ test("GetEquipmentInfo: startindex/count pagination + has-more flag (Inventory.c
 	assert.equal(zero.length, 0);
 });
 
-test("GetEquipmentInfo: charges rule — 0xffff when header has none, else Usages (Inventory.cpp:1872–1884)", () => {
+test("GetEquipmentInfo: charges rule — 0xffff when header has none, else Usages (Inventory.cpp:1886–1898)", () => {
 	const i = eqInv();
 	const list = [];
 	i.getEquipmentInfo(list, 0, 10);
@@ -89,7 +89,7 @@ test("GetEquipmentInfo: charges rule — 0xffff when header has none, else Usage
 	assert.equal(list[1].Charges, 7, "ITEM2 charged → Usages[0]");
 });
 
-test("GetEquipmentInfo: skips non-equipment headers and effect-less slots (Inventory.cpp:1836–1846)", () => {
+test("GetEquipmentInfo: skips non-equipment headers and effect-less slots (Inventory.cpp:1850–1860)", () => {
 	const i = eqInv();
 	// a weapon-location header on ITEM1 is not equipment
 	i.services.getItem = (ref) =>

@@ -81,7 +81,7 @@ export function onLoad(svc) {
 		[graphicButton, 17162, () => openVideoOptions(svc)],
 	]) {
 		if (!button) continue;
-		// :48–50 SetStatus(IE_GUI_BUTTON_ENABLED) → Button::SetState (GUIScript.cpp:1772–1795)
+		// :48–50 SetStatus(IE_GUI_BUTTON_ENABLED) → Button::SetState (GUIScript.cpp:1773–1796)
 		button.setState(ButtonState.UNPRESSED);
 		button.setText(svc.getString(ref));
 		button.setAction(ControlAction.Click, onPress);

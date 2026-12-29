@@ -1,4 +1,4 @@
-// LoadSprites ground-circle block (Interface.cpp:1226–1243): empty refs stay
+// LoadSprites ground-circle block (Interface.cpp:1227–1245): empty refs stay
 // inert, a bad cycle count throws, six frames land in GroundCircles[size][i]
 // with VideoDriver::SpriteScaleDown applied when scaled.
 // SPDX-License-Identifier: GPL-2.0-or-later

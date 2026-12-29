@@ -41,7 +41,7 @@ const {
 	ST_ANY,
 } = ScriptableType;
 
-test("HandleBitMod passes every BitOp through to SetBits (GSUtils.cpp:139–142)", () => {
+test("HandleBitMod passes every BitOp through to SetBits (GSUtils.cpp:137–140)", () => {
 	assert.equal(handleBitMod(0b1010, 0b0110, BitOp.SET), 0b0110);
 	assert.equal(handleBitMod(0b1010, 0b0110, BitOp.AND), 0b0010);
 	assert.equal(handleBitMod(0b1010, 0b0110, BitOp.OR), 0b1110);
@@ -51,7 +51,7 @@ test("HandleBitMod passes every BitOp through to SetBits (GSUtils.cpp:139–142)
 	assert.equal(handleBitMod(0b1010, 0b0110, 99), null);
 });
 
-test("StoreCountItems logs and returns 0 for a missing store, else counts (GSUtils.cpp:205–215)", () => {
+test("StoreCountItems logs and returns 0 for a missing store, else counts (GSUtils.cpp:203–213)", () => {
 	const logs = [];
 	const log = (lvl, msg) => logs.push([lvl, msg]);
 	assert.equal(storeCountItems("NOPE", "ITEM", { getStore: () => null }, log), 0);
@@ -60,7 +60,7 @@ test("StoreCountItems logs and returns 0 for a missing store, else counts (GSUti
 	assert.equal(storeCountItems("BAG", "SW1H01", { getStore: () => store }), 3);
 });
 
-test("GetEntryPoint models sscanf %d.%d partial conversion (GSUtils.cpp:2005–2015)", () => {
+test("GetEntryPoint models sscanf %d.%d partial conversion (GSUtils.cpp:2037–2047)", () => {
 	const table = (cell) => ({ loadTable: () => ({ queryField: () => cell }) });
 	assert.deepEqual(getEntryPoint("AR0602", "Entry", table("123.456")), new Point(123, 456));
 	assert.deepEqual(getEntryPoint("A", "E", table("123")), new Point(123, 0)); // no 2nd component
@@ -77,7 +77,7 @@ test("GetEntryPoint models sscanf %d.%d partial conversion (GSUtils.cpp:2005–2
 	assert.deepEqual(getEntryPoint("A", "E", {}), new Point(0, 0));
 });
 
-test("NumItemsCore counts actor/container stacks and slices the ResRef view (GSUtils.cpp:2551–2569)", () => {
+test("NumItemsCore counts actor/container stacks and slices the ResRef view (GSUtils.cpp:2586–2604)", () => {
 	let seenRef = null;
 	const inv = {
 		countItems: (ref, stacks) => {
@@ -105,7 +105,7 @@ test("NumItemsCore counts actor/container stacks and slices the ResRef view (GSU
 	assert.equal(numItemsCore({}, {}, matching({ Type: ST_DOOR })), 0);
 });
 
-test("GetTalkPositionFromScriptable: InfoPoint talks from TalkPos, not TrapLaunch (GSUtils.cpp:1044–1073)", () => {
+test("GetTalkPositionFromScriptable: InfoPoint talks from TalkPos, not TrapLaunch (GSUtils.cpp:1070–1099)", () => {
 	const usePoint = new Point(1, 1);
 	const talkPos = new Point(2, 2);
 	const trapLaunch = new Point(3, 3);
@@ -148,7 +148,7 @@ test("GetTalkPositionFromScriptable: InfoPoint talks from TalkPos, not TrapLaunc
 	assert.deepEqual(getTalkPositionFromScriptable({ Type: ST_ANY, Pos: pos }), new Point(0, 0));
 });
 
-test("GetPositionFromScriptable: dest=false → Pos; dest=true InfoPoint falls through to TrapLaunch (GSUtils.cpp:1075–1108)", () => {
+test("GetPositionFromScriptable: dest=false → Pos; dest=true InfoPoint falls through to TrapLaunch (GSUtils.cpp:1101–1134)", () => {
 	const pos = new Point(5, 5);
 	const usePoint = new Point(1, 1);
 	const talkPos = new Point(2, 2);
@@ -186,7 +186,7 @@ const fxActor = (effects) => ({
 });
 const matchingFor = (target) => ({ getScriptableFromObject: () => target });
 
-test("NumBouncingSpellLevelCore: plain → 0xFFFFFFFF, decrementing → Parameter1 (GSUtils.cpp:2573–2592)", () => {
+test("NumBouncingSpellLevelCore: plain → 0xFFFFFFFF, decrementing → Parameter1 (GSUtils.cpp:2608–2627)", () => {
 	const plain = fxActor({ "Bounce:SpellLevel:3": { Parameter1: 0 } });
 	assert.equal(numBouncingSpellLevelCore({}, { int0Parameter: 3 }, matchingFor(plain)), 0xffffffff);
 	const dec = fxActor({ "Bounce:SpellLevelDec:3": { Parameter1: 5 } });
@@ -204,7 +204,7 @@ test("NumBouncingSpellLevelCore: plain → 0xFFFFFFFF, decrementing → Paramete
 	);
 });
 
-test("NumImmuneToSpellLevelCore mirrors bounce with the Protection refs (GSUtils.cpp:2596–2615)", () => {
+test("NumImmuneToSpellLevelCore mirrors bounce with the Protection refs (GSUtils.cpp:2631–2650)", () => {
 	// note the lowercase 'l' in "Protection:Spelllevel" (upstream EffectRef spelling)
 	const plain = fxActor({ "Protection:Spelllevel:2": { Parameter1: 0 } });
 	assert.equal(numImmuneToSpellLevelCore({}, { int0Parameter: 2 }, matchingFor(plain)), 0xffffffff);
@@ -214,7 +214,7 @@ test("NumImmuneToSpellLevelCore mirrors bounce with the Protection refs (GSUtils
 	assert.equal(numImmuneToSpellLevelCore({}, { int0Parameter: 2 }, matchingFor(null)), 0);
 });
 
-test("ObjectCopy deep-copies arrays/region, carries the name union, null → null (GSUtils.cpp:1710–1719)", () => {
+test("ObjectCopy deep-copies arrays/region, carries the name union, null → null (GSUtils.cpp:1744–1753)", () => {
 	const obj = {
 		objectFields: [1, 2],
 		objectFilters: [3],
@@ -234,7 +234,7 @@ test("ObjectCopy deep-copies arrays/region, carries the name union, null → nul
 	assert.ok(!("objectName" in objectCopy(bare)));
 });
 
-test("ParamCopy/ParamCopyNoOverride keep the resref/variable union aliases (GSUtils.cpp:1721–1751)", () => {
+test("ParamCopy/ParamCopyNoOverride keep the resref/variable union aliases (GSUtils.cpp:1755–1785)", () => {
 	const obj = (fields) => ({
 		objectFields: fields,
 		objectFilters: [],
@@ -273,13 +273,13 @@ test("ParamCopy/ParamCopyNoOverride keep the resref/variable union aliases (GSUt
 	assert.equal(noOverride.flags, 0);
 });
 
-test("GetVVCEffect: empty/missing → null, iterations>1 sets duration else playOnce (GSUtils.cpp:933–950)", () => {
+test("GetVVCEffect: empty/missing → null, iterations>1 sets duration else playOnce (GSUtils.cpp:942–959)", () => {
 	const logs = [];
 	const log = (_lvl, msg) => logs.push(msg);
 	assert.equal(getVVCEffect("", 1, {}, 15, log), null);
 	assert.equal(getVVCEffect(null, 1, {}, 15, log), null);
 	assert.equal(getVVCEffect("FIRE", 1, { getScriptedAnimation: () => null }, 15, log), null);
-	assert.deepEqual(logs, ["Failed to create effect."]); // r1437: verbatim, GSUtils.cpp:941
+	assert.deepEqual(logs, ["Failed to create effect."]); // r1437: verbatim, GSUtils.cpp:950
 	const calls = [];
 	const vvc = {
 		setDefaultDuration: (d) => calls.push(["dur", d]),
@@ -299,7 +299,7 @@ test("GetVVCEffect: empty/missing → null, iterations>1 sets duration else play
 	assert.deepEqual(calls, [["dur", 90]]); // getSequenceDuration(15*3)=90
 });
 
-test("StoreGetItemCore pulls a stack, decrements/removes stock, skips infinite (GSUtils.cpp:234–261)", () => {
+test("StoreGetItemCore pulls a stack, decrements/removes stock, skips infinite (GSUtils.cpp:232–259)", () => {
 	const logs = [];
 	const log = (_lvl, msg) => logs.push(msg);
 	assert.equal(storeGetItemCore({}, "NOPE", "X", 1, { getStore: () => null }, log), false);
@@ -349,7 +349,7 @@ test("StoreGetItemCore pulls a stack, decrements/removes stock, skips infinite (
 	assert.equal(infItem.Usages[0], 0, "MaxStackAmount=0 leaves Usages untouched");
 });
 
-test("GetItemContainer searches bags via checkItemType and frees each probe (GSUtils.cpp:411–433)", () => {
+test("GetItemContainer searches bags via checkItemType and frees each probe (GSUtils.cpp:413–435)", () => {
 	const bagItem = { ItemResRef: "BAG01" };
 	const inventory = { getSlotCount: () => 1, getSlotItem: () => bagItem };
 	const freed = [];

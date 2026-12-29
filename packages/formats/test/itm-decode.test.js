@@ -86,7 +86,7 @@ function itmBytes({
 	d.setUint16(0x6e, equippingOffset, true); // EquippingFeatureOffset (records)
 	d.setUint16(0x70, equippingCount, true); // EquippingFeatureCount
 	// Extended header writer, fields at the GetExtHeader offsets
-	// (ITMImporter.cpp:267–330).
+	// (ITMImporter.cpp:275–338).
 	extHeaders.forEach((h, i) => {
 		const o = exOff + i * EXT;
 		d.setUint8(o + 0x00, h.attackType ?? 0);
@@ -112,7 +112,7 @@ function itmBytes({
 		d.setUint16(o + 0x24, h.chargeDepletion ?? 0, true);
 		d.setUint32(o + 0x26, h.rechargeFlags ?? 0, true);
 		d.setUint16(o + 0x2a, h.projectileAnimation ?? 0, true);
-		// ITMImporter.cpp:314–325 — MeleeAnimation[3] at 0x2c–0x30, then the
+		// ITMImporter.cpp:322–333 — MeleeAnimation[3] at 0x2c–0x30, then the
 		// projectile-qualifier words arrow/xbow/bullet at 0x32/0x34/0x36
 		d.setUint16(o + 0x2c, h.meleeAnimation?.[0] ?? 0, true);
 		d.setUint16(o + 0x2e, h.meleeAnimation?.[1] ?? 0, true);
@@ -164,7 +164,7 @@ test("parseItm reads a full extended header from the V1 layout", () => {
 	assert.equal(itm.groundIcon, "GROUN01");
 	assert.equal(itm.weight, 30);
 	assert.equal(itm.extHeaders.length, 1);
-	// targetNumber 0 is stored as 1 ("0 is one target", ITMImporter.cpp:276).
+	// targetNumber 0 is stored as 1 ("0 is one target", ITMImporter.cpp:284).
 	assert.deepEqual(itm.extHeaders[0], {
 		attackType: 1,
 		idReq: 0,
@@ -386,7 +386,7 @@ test("parseItm rejects unknown ITM versions", () => {
 	);
 });
 
-test("parseItm decodes the equipping feature block (ITMImporter.cpp:245–252)", () => {
+test("parseItm decodes the equipping feature block (ITMImporter.cpp:245–260)", () => {
 	// One distractor record at the feature-block start, then equippingOffset=1
 	// so the decode must seek to featuresOffset + 48*1 (vampreg-style items
 	// use offset 0; the multiplication needs coverage separately).
@@ -452,7 +452,7 @@ test("parseItm exposes equipping header fields and an empty block when count is 
 	assert.deepEqual(itm.extHeaders, []);
 });
 
-test("the equipping effects of a V2.0 item are read like all others (ITMImporter.cpp:245–252; IWD2ITEM-1)", () => {
+test("the equipping effects of a V2.0 item are read like all others (ITMImporter.cpp:245–260; IWD2ITEM-1)", () => {
 	const itm = parseItm({
 		bytes: itmBytes({ version: ITM_V2, equipping: [{ opcode: 2, parameter1: 7 }, { opcode: 98 }] }),
 	});

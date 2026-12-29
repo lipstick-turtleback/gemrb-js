@@ -51,8 +51,8 @@ test("the getters read the construction-time arrays, not the table", () => {
 		gameData: new GameData({ loadTable: (n) => (n === "restmov" ? RESTMOV : null) }),
 	});
 	const city = new AreaMap("city", null, { AreaType: AREA_TYPE.CITY });
-	assert.equal(game.getDayNightMovie(city, true), "nightmv", "day → nightmovies (Game.cpp:1508)");
-	assert.equal(game.getDayNightMovie(city, false), "daymv", "night → daymovies (Game.cpp:1510)");
+	assert.equal(game.getDayNightMovie(city, true), "nightmv", "day → nightmovies (Game.cpp:1512)");
+	assert.equal(game.getDayNightMovie(city, false), "daymv", "night → daymovies (Game.cpp:1514)");
 	// a direct dream index reads restmovies without an area split
 	assert.equal(game.getRestMovie(1, city), "inn");
 	// rewrite the live arrays: a getter that re-queried the 2DA would ignore this
@@ -68,7 +68,7 @@ test("GetDream still prefers the area's own Dream block over restmovies", () => 
 		area: { dream1: "nightare", dream2: "dayare", areaType: AREA_TYPE.FOREST },
 	});
 	game.gameTime = 0;
-	assert.equal(game.getDream(camp), "nightare", "night half of area->Dream (Game.cpp:1706)");
+	assert.equal(game.getDream(camp), "nightare", "night half of area->Dream (Game.cpp:1722)");
 	game.gameTime = game.time.hour_size * 12;
 	assert.equal(game.getDream(camp), "dayare", "day half");
 	const forest = new AreaMap("forest", null, { AreaType: AREA_TYPE.FOREST });
@@ -77,7 +77,7 @@ test("GetDream still prefers the area's own Dream block over restmovies", () => 
 
 test("a rest with no current area logs once and plays no movie (rule 12 port addition)", () => {
 	const game = new Game({ gameData: new GameData({ loadTable: () => null }) });
-	assert.equal(game.getDream(null), "", "upstream would dereference the null Map (Game.cpp:1694)");
+	assert.equal(game.getDream(null), "", "upstream would dereference the null Map (Game.cpp:1710)");
 	assert.equal(game.getDream(undefined), "", "still no throw on the second call");
 	assert.equal(
 		game.getDream({ AreaType: AREA_TYPE.DUNGEON }),

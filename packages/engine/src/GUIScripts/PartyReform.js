@@ -173,7 +173,7 @@ export function removePlayer(svc, select) {
 	return window;
 }
 
-/** OpenReformPartyWindow (PartyReform.py:103–128). */
+/** OpenReformPartyWindow (PartyReform.py:108–133). */
 export function openReformPartyWindow(svc) {
 	const hideFlag = isGameGUIHidden(svc.game);
 

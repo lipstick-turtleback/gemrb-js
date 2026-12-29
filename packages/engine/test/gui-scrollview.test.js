@@ -174,14 +174,14 @@ test("TextArea clones the shared bar and ScrollView restores it on SetVScroll(nu
 	assert.equal(fallback.stepIncrement, 13);
 	// The old pin here was `fallback.textarea === area` — a field upstream never had:
 	// ScrollBar.h declares no back-pointer to the TextArea, and TextArea::SetScrollbar
-	// (TextArea.cpp:652) reaches the bar only through its ScrollView. Pin the real link
+	// (TextArea.cpp:660) reaches the bar only through its ScrollView. Pin the real link
 	// instead (the bar is the scroll view's subview once it is visible).
 	assert.equal(fallback.superView, area.scrollview);
 	const authored = new ScrollBar(new Region(80, 0, 9, 60));
 	area.setScrollbar(authored);
 	assert.equal(area.scrollview.vscroll, authored);
 	assert.equal(fallback.superView, null);
-	// SetScrollbar(null) is not a detach: upstream dereferences the bar (TextArea.cpp:654), so
+	// SetScrollbar(null) is not a detach: upstream dereferences the bar (TextArea.cpp:662), so
 	// the port refuses it and keeps the authored link. The template restore is SetVScroll(null)'s.
 	area.setScrollbar(null);
 	assert.equal(area.scrollview.vscroll, authored);

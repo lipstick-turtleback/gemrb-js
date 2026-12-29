@@ -2,7 +2,7 @@
 // mechanics/combat/attack-resolution.md, "Before the roll". The page lists the gates that
 // run before anything is drawn; the machine runs more of them than the page used to
 // number, and the interesting part is *which* of them stamp `Timers.lastAttack` and which
-// return silently. Oracle: `Actor.cpp:7361` (avatar removal), `:7363–7368` (party flag),
+// return silently. Oracle: `Actor.cpp:7401` (avatar removal), `:7363–7368` (party flag),
 // `:7373–7377` (no attacks left, the one that stamps), `:7388–7392` (same tick),
 // `:7394–7398` (`ShouldStopAttack`, "Attack by dead actor"), `:7401–7409` (missing/unknown
 // target), `:7411–7421` (the `PartyAttack` write, `AttackedBy`, the berserk stamp).

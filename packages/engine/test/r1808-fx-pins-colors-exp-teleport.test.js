@@ -49,7 +49,7 @@ function setup(ctx = {}) {
 
 const fx = (o) => Object.assign(new Effect(), o);
 
-test("op 52 Color:GlowRGB brightens at the low-byte location (FXOpcodes.cpp:2513)", () => {
+test("op 52 Color:GlowRGB brightens at the low-byte location (FXOpcodes.cpp:2525)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	const colors = [];
@@ -75,7 +75,7 @@ test("op 52 Color:GlowRGB brightens at the low-byte location (FXOpcodes.cpp:2513
 	);
 });
 
-test("op 104 ExperienceModifier is BASE_MOD(IE_XP) and never sticks (FXOpcodes.cpp:3594)", () => {
+test("op 104 ExperienceModifier is BASE_MOD(IE_XP) and never sticks (FXOpcodes.cpp:3609)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.setBase(IE.IE_XP, 1000);
@@ -88,7 +88,7 @@ test("op 104 ExperienceModifier is BASE_MOD(IE_XP) and never sticks (FXOpcodes.c
 	assert.equal(a.getBase(IE.IE_XP), 1250, "the base XP moves, not just the modified stat");
 });
 
-test("op 222 RandomTeleport rolls both axes around the effect point (FXOpcodes.cpp:6319)", () => {
+test("op 222 RandomTeleport rolls both axes around the effect point (FXOpcodes.cpp:6353)", () => {
 	const rolls = [];
 	const reg = setup({ roll: (dice, sides, adj) => (rolls.push([dice, sides, adj]), adj) });
 	const a = new Actor({});
@@ -120,7 +120,7 @@ test("op 222 RandomTeleport rolls both axes around the effect point (FXOpcodes.c
 	assert.equal(n, 0);
 });
 
-test("op 271 SummonDisable sets disable + caster hold, plus avatar removal for mode 1 (FXOpcodes.cpp:7394)", () => {
+test("op 271 SummonDisable sets disable + caster hold, plus avatar removal for mode 1 (FXOpcodes.cpp:7428)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	assert.equal(
@@ -159,7 +159,7 @@ test("op 184 DontJumpModifier (FXOpcodes.cpp:534) and op 268 ExploreModifier (FX
 	assert.equal(a.getStat(IE.IE_EXPLORE), 1, "Parameter2 0 forces 1, ignoring Parameter1");
 });
 
-test("op 167 MissileHitModifier is STAT_MOD on IE_MISSILEHITBONUS (FXOpcodes.cpp:5189), in fx_missile_to_hit_modifier (:5185–5192)", () => {
+test("op 167 MissileHitModifier is STAT_MOD on IE_MISSILEHITBONUS (FXOpcodes.cpp:5216), in fx_missile_to_hit_modifier (:5185–5192)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.setBase(IE.IE_MISSILEHITBONUS, 1);
@@ -172,7 +172,7 @@ test("op 167 MissileHitModifier is STAT_MOD on IE_MISSILEHITBONUS (FXOpcodes.cpp
 	assert.equal(a.getStat(IE.IE_MISSILEHITBONUS), 4);
 });
 
-test("op 258 Sequencer:Activate casts the four stored spells and expires the store (FXOpcodes.cpp:7197)", () => {
+test("op 258 Sequencer:Activate casts the four stored spells and expires the store (FXOpcodes.cpp:7231)", () => {
 	const reg = setup();
 	const sequencer = fx({
 		Opcode: 256,
@@ -206,7 +206,7 @@ test("op 258 Sequencer:Activate casts the four stored spells and expires the sto
 	assert.equal(sequencer.TimingMode, FX_DURATION.JUST_EXPIRED, "the store is consumed");
 });
 
-test("op 258 needs an actor owner with a stored sequencer (FXOpcodes.cpp:7202–7207)", () => {
+test("op 258 needs an actor owner with a stored sequencer (FXOpcodes.cpp:7236–7241)", () => {
 	const reg = setup();
 	const target = new Actor({});
 
@@ -230,7 +230,7 @@ test("op 258 needs an actor owner with a stored sequencer (FXOpcodes.cpp:7202–
 	assert.equal(casts, 0);
 });
 
-test("op 290 TitleModifier writes TITLE1 or IE_TITLE2 (FXOpcodes.cpp:7700), in fx_title_modifier (:7697–7702)", () => {
+test("op 290 TitleModifier writes TITLE1 or IE_TITLE2 (FXOpcodes.cpp:7735), in fx_title_modifier (:7697–7702)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	assert.equal(

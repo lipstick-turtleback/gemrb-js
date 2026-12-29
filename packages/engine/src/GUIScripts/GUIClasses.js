@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port: GUIScripts/GUIClasses.py — the GView/GWindow scripting helpers the
 // window scripts use (the shared scrollbar template, ReplaceSubview/CreateSubview
-// and the CreateView control factory of GUIScript.cpp:1984–2116).
+// and the CreateView control factory of GUIScript.cpp:1985–2117).
 
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
@@ -38,7 +38,7 @@ export const ViewType = Object.freeze({
 /**
  * The SBGLOB scrollbar template (GUIClasses.py:15–41, Main.py:44–50): the game's own default
  * scrollbar BAM and its frame order, then the six indices from the factory's cycle zero
- * (GUIScript.cpp:2021–2042).
+ * (GUIScript.cpp:2022–2043).
  *
  * `svc` selects the game through `DefaultScrollbars`; it used to be omitted and the BG2/EE pair
  * hardcoded, so every non-BG2 game drew BG2's `GUISCRCW` art while `createScrollbarArgs` below
@@ -69,7 +69,7 @@ export function createScrollbarTemplate(getAnimationFactory, svc = null) {
 }
 
 /**
- * GemRB.CreateView (GUIScript.cpp:1984–2003) — the control factory the window
+ * GemRB.CreateView (GUIScript.cpp:1985–2004) — the control factory the window
  * scripts call through ReplaceSubview/CreateSubview. Only the view types the
  * ported GUIScripts need are implemented; services are the same seams the
  * concrete control takes (getFont/getAnimationFactory/getGame/getWorldMap/…).
@@ -85,24 +85,24 @@ export function createView(id, type, frame, services = {}, args = {}) {
 	let view = null;
 	switch (type) {
 		case ViewType.BUTTON:
-			view = new Button(frame); // GUIScript.cpp:2085–2086
-			// Button ctor: SetFont(core->GetButtonFont()) (Button.cpp:24).
+			view = new Button(frame); // GUIScript.cpp:2086–2087
+			// Button ctor: SetFont(core->GetButtonFont()) (Button.cpp:23).
 			view.font = services.getButtonFont?.() ?? null;
 			if (!view.font) Log(LogLevel.WARNING, "GUIClasses", "CreateView: no button font for {}", id);
 			break;
 		case ViewType.TEXTAREA:
-			// GUIScript.cpp:2005 → TextArea.cpp:224 → ScrollView.cpp:99,114–118 (SBGLOB).
+			// GUIScript.cpp:2006 → TextArea.cpp:232 → ScrollView.cpp:99,114–118 (SBGLOB).
 			view = new TextArea(frame, args.font ?? null, null, services.getScrollbarTemplate?.());
 			break;
 		case ViewType.LABEL: {
-			// GUIScript.cpp:2011–2019 — Label(rgn, font, text) then SetAlignment.
+			// GUIScript.cpp:2012–2020 — Label(rgn, font, text) then SetAlignment.
 			const lbl = new Label(frame, args.font ?? null, args.text ?? "");
 			lbl.setAlignment(args.alignment ?? 0);
 			view = lbl;
 			break;
 		}
 		case ViewType.SCROLLBAR: {
-			// GUIScript.cpp:2021–2044 — six frames of the named BAM, by index list.
+			// GUIScript.cpp:2022–2045 — six frames of the named BAM, by index list.
 			const af = services.getAnimationFactory?.(args.bam) ?? null;
 			if (!af) {
 				Log(LogLevel.ERROR, "GUIClasses", "CreateView: {} BAM not found!", args.bam);
@@ -115,7 +115,7 @@ export function createView(id, type, frame, services = {}, args = {}) {
 			break;
 		}
 		case ViewType.MAP: {
-			// GUIScript.cpp:2053 — the note-flag BAM is always FLAG1.
+			// GUIScript.cpp:2054 — the note-flag BAM is always FLAG1.
 			const flags = services.getAnimationFactory?.("FLAG1") ?? null;
 			if (!flags)
 				Log(LogLevel.WARNING, "GUIClasses", "CreateView: FLAG1.BAM not found for IE_GUI_MAP");
@@ -125,7 +125,7 @@ export function createView(id, type, frame, services = {}, args = {}) {
 			break;
 		}
 		case ViewType.WORLDMAP: {
-			// GUIScript.cpp:2069–2075 — no colour args keeps the single-font ctor.
+			// GUIScript.cpp:2070–2076 — no colour args keeps the single-font ctor.
 			view = args.normal
 				? new WorldMapControl(
 						frame,
@@ -136,7 +136,7 @@ export function createView(id, type, frame, services = {}, args = {}) {
 						services,
 					)
 				: new WorldMapControl(frame, args.font ?? null, undefined, undefined, undefined, services);
-			// GUIScript.cpp:2077–2080 — areaIndicator = bam->GetFrame(0, 0).
+			// GUIScript.cpp:2078–2081 — areaIndicator = bam->GetFrame(0, 0).
 			const bam = args.anim ? (services.getAnimationFactory?.(args.anim) ?? null) : null;
 			if (bam) view.areaIndicator = bam.getFrame(0, 0);
 			else if (args.anim) {
@@ -145,11 +145,11 @@ export function createView(id, type, frame, services = {}, args = {}) {
 			break;
 		}
 		case ViewType.CONSOLE:
-			// GUIScript.cpp:2103–2111 — Console(rgn, GetView<TextArea>(pyta)).
+			// GUIScript.cpp:2104–2112 — Console(rgn, GetView<TextArea>(pyta)).
 			view = new Console(frame, args.textArea ?? null, args.consoleServices ?? services);
 			break;
 		default:
-			// GUIScript.cpp:2100–2102 — every other type is a bare View.
+			// GUIScript.cpp:2101–2103 — every other type is a bare View.
 			view = new View(frame);
 			break;
 	}
@@ -169,7 +169,7 @@ export function createSubview(window, newId, type, frame, services = {}, args = 
 }
 
 /** GWindow.DeleteControl (GUIClasses.py:197–200) → RemoveView(view, True)
- * (GUIScript.cpp:1926–1949): the view dies, so its scripting refs clear
+ * (GUIScript.cpp:1927–1950): the view dies, so its scripting refs clear
  * (View::~View, View.cpp:35–37) and it leaves its superview. */
 export function deleteControl(window, id, caller = "GUIClasses") {
 	const view = typeof id === "number" ? window.getControl(id) : id;
@@ -227,7 +227,7 @@ export function createScrollBar(window, control, frame, bam, svc) {
 }
 
 /**
- * The scroll bar a spell or ability page adds for its grid of icons (LUSpellSelection.py:111,145,
+ * The scroll bar a spell or ability page adds for its grid of icons (LUSpellSelection.py:121,155,
  * LUHLASelection.py:79), as control 1000. Port deviation (rule 25; GRIDBAR-1): upstream's place for
  * it is that of the classic window, which in the Enhanced Editions' lies across the third column.
  * There it stands right of the last column. Their control 40 is the bar of the description.
@@ -320,7 +320,7 @@ export function reparentSubview(window, view, newParent) {
 		return null;
 	}
 	const newId = view.controlId & 0xffffffff;
-	// RemoveSubview(view) → GemRB.RemoveView(view, False) (GUIScript.cpp:1950–1957): the
+	// RemoveSubview(view) → GemRB.RemoveView(view, False) (GUIScript.cpp:1951–1958): the
 	// view's own ref moves to the "__DEL__" group before it leaves its superview, so the
 	// AddSubview below can register the same id again. Skipping it left the old ref in
 	// place and the re-registration was refused (CHU-5).
@@ -342,7 +342,7 @@ export function reparentSubview(window, view, newParent) {
  *
  * `font` is what the GUIScripts pass — a fonts.2da **resref** like `"REALMS"`/`"FONTDLG"`, which the
  * C binding resolves itself (`Case IE_GUI_LABEL: … new Label(rgn, core->GetFont(ResRefFromPy(font)), …)`,
- * GUIScript.cpp:2008–2019). An already-resolved Font is accepted too, so callers that thunk one are not
+ * GUIScript.cpp:2009–2020). An already-resolved Font is accepted too, so callers that thunk one are not
  * forced to change; a resref that is not in the map is logged and leaves the label font-less rather than
  * throwing (rule 12).
  */
@@ -355,7 +355,7 @@ export function createWindowLabel(window, labelId, x, y, w, h, font, text, align
 	return label;
 }
 
-/** Interface::GetFont (Interface.cpp:1665–1672) with a named miss (rule 12). */
+/** Interface::GetFont (Interface.cpp:1670–1677) with a named miss (rule 12). */
 function resolveFont(resref) {
 	const font = getFont(resref);
 	if (!font)

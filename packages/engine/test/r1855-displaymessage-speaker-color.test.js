@@ -1,7 +1,7 @@
 // r1855 — DisplayMessage.GetSpeakerColor (DisplayMessage.cpp:151–192), the §7.2 item 8 law
 // that had no test. The too-dark fix-up must not write through the palette cache: upstream's
 // `auto pal16 = GetPalette16(...)` copies the ColorPal because GetPalette16 returns a
-// const reference (Interface.h:400).
+// const reference (Interface.h:402).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -35,7 +35,7 @@ test("GetSpeakerColor returns the actor's default name and major color (DisplayM
 	assert.deepEqual([color.r, color.g, color.b, color.a], [75, 75, 75, 0xff]);
 });
 
-test("GetSpeakerColor does not mutate the cached palette entry (r1855, Interface.h:400)", () => {
+test("GetSpeakerColor does not mutate the cached palette entry (r1855, Interface.h:402)", () => {
 	const rows = palette(1, 2, 3);
 	const dm = messenger({ getPalette16: () => rows });
 	const speaker = {

@@ -2,7 +2,7 @@
 // mechanics/characters/conditions.md, the Op 5 charm limb. Driven through the
 // real FXOpcodes registry (`State:Charmed` = op 5) against real Actors, so every
 // assertion is a state bit, a stat or a return code the port must produce.
-// Oracle: FXOpcodes.cpp:1145–1259 (`fx_set_charmed_state`): the blood-rage and
+// Oracle: FXOpcodes.cpp:1152–1266 (`fx_set_charmed_state`): the blood-rage and
 // protection-from-evil refusals (:1149–1159), the `Parameter1` general filter
 // (:1161), Eye of the Mind (:1164), the newest-charm suppression (:1172–1175),
 // `ClearActions` on FirstApply only (:1181), the caster-enemy cutoff
@@ -75,7 +75,7 @@ function caster(ea) {
 	return c;
 }
 
-test("blood rage and protection from evil refuse the charm before any other gate (FXOpcodes.cpp:1149–1159)", () => {
+test("blood rage and protection from evil refuse the charm before any other gate (FXOpcodes.cpp:1156–1166)", () => {
 	for (const ss of [OpcodeParams.SS_BLOODRAGE, OpcodeParams.SS_PROTFROMEVIL]) {
 		const t = victim();
 		t.setSpellState(ss);

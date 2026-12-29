@@ -42,7 +42,7 @@ function mkWav({ channels = 1, sampleRate = 22050, bits = 16, dataLen = 100, fac
 	return out;
 }
 
-test("parses a 16-bit mono WAV header (WAVReader.cpp:109–171)", () => {
+test("parses a 16-bit mono WAV header (WAVReader.cpp:109–172)", () => {
 	const h = parseWavHeader(mkWav({ channels: 1, sampleRate: 22050, bits: 16, dataLen: 100 }));
 	assert.equal(h.channels, 1);
 	assert.equal(h.sampleRate, 22050);

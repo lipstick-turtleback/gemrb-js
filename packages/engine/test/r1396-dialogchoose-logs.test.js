@@ -1,5 +1,5 @@
 // r1396 — fidelity/rule-12: DialogChoose's three bail-outs now log upstream's distinct
-// messages (DialogHandler.cpp:372–390): "Dialog aborted???" (no message area),
+// messages (DialogHandler.cpp:394–412): "Dialog aborted???" (no message area),
 // "Speaker gone???" and "Target gone???" — the port had one combined message that hid
 // which check failed. Each still ends the dialog and returns false.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -24,10 +24,10 @@ function mkHandler(logs) {
 	return handler;
 }
 
-test("r1396 dialogChoose: a vanished message area logs 'Dialog aborted???' (DialogHandler.cpp:373)", () => {
+test("r1396 dialogChoose: a vanished message area logs 'Dialog aborted???' (DialogHandler.cpp:395)", () => {
 	const logs = [];
 	const h = mkHandler(logs);
-	// DialogHandler.cpp:371–376 tests the real message text area (w10 GS-6: the boolean
+	// DialogHandler.cpp:393–398 tests the real message text area (w10 GS-6: the boolean
 	// `hasMessageArea` seam is gone). With no area *ever* seen the port runs headless; a
 	// window that was there and disappeared is upstream's abort.
 	h.getMessageTextArea = () => null;

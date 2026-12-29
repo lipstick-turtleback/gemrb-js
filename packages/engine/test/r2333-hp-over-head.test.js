@@ -1,4 +1,4 @@
-// r2333 — "HP Over Head" reaches Actor::UpdateActorState (Actor.cpp:7905–7911); the actor bag
+// r2333 — "HP Over Head" reaches Actor::UpdateActorState (Actor.cpp:7945–7951); the actor bag
 // never carried the dictionary seam the port read (audit-engine-bags-2026-12-12 BAG-1).
 // SPDX-License-Identifier: GPL-2.0-or-later
 

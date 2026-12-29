@@ -1,8 +1,8 @@
 // r1647 pins (report: docs/engine/archive/audits/audit-wave7-report.md): the wave-7 Actor residuals that were
 // still open — F8 (`svc()` froze `realTime`/`ticks` at 0, so the "fresh out of chargen" HP guard
-// stayed true forever, Actor.cpp:2837–2840), F9 (the plot-critical `DeathWindowPlot` call sat
-// before Die()'s tail, Actor.cpp:5746–5749) and F17 (`Math.floor` where upstream's C++ integer
-// division truncates toward zero, Actor.cpp:4172,4178).
+// stayed true forever, Actor.cpp:2842–2845), F9 (the plot-critical `DeathWindowPlot` call sat
+// before Die()'s tail, Actor.cpp:5784–5787) and F17 (`Math.floor` where upstream's C++ integer
+// division truncates toward zero, Actor.cpp:4210,4216).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -49,7 +49,7 @@ test("r1647 wave-7 F8: svc() re-reads Game::RealTime / Game::Ticks on every call
 test("r1647 wave-7 F9: the plot-critical death call sits at Die()'s tail, before ImmediateEvent", () => {
 	// Structural pin: the ordering only shows with a live actor, an area and a GUI engine, so the
 	// slice's call order is read from the source. Upstream ends Die() with the EXTRACOUNT
-	// bookkeeping, then the plot-critical hook, then ImmediateEvent (Actor.cpp:5727–5754).
+	// bookkeeping, then the plot-critical hook, then ImmediateEvent (Actor.cpp:5765–5792).
 	const src = readFileSync(new URL("../src/core/Scriptable/Actor.js", import.meta.url), "utf8");
 	const start = src.indexOf("\tdie(");
 	assert.ok(start > 0, "Actor.die() must exist");
@@ -66,7 +66,7 @@ test("r1647 wave-7 F9: the plot-critical death call sits at Die()'s tail, before
 	assert.match(body, /this\.third && this\.BaseStats\[IE\.IE_MC_FLAGS\] & IE\.MC_PLOT_CRITICAL/u);
 });
 
-/** A synthetic casting actor for CheckSpellDisruption (Actor.cpp:4144–4200). */
+/** A synthetic casting actor for CheckSpellDisruption (Actor.cpp:4182–4238). */
 function makeDisruptionCtx(checkMode, spellLevel) {
 	return {
 		objects: { LastSpellTarget: {}, LastTargetPos: { isInvalid: () => false } },

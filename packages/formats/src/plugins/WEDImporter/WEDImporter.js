@@ -249,7 +249,7 @@ export function readPolygon(wed, index) {
 	const countVertex = reader.readDword();
 	const flags = reader.readByte();
 	const height = reader.readByte();
-	// WEDImporter.cpp:289–296 — the bounding-rect words are ReadScalar<int, ieWord>
+	// WEDImporter.cpp:296–303 — the bounding-rect words are ReadScalar<int, ieWord>
 	// (unsigned word into int); only the vertices use ReadPoint (signed).
 	const minX = reader.readWord();
 	const maxX = reader.readWord();
@@ -317,10 +317,10 @@ export function readDoor(wed, index) {
 }
 
 /**
- * GetDoorIndices (WEDImporter.cpp:219–252) — the WED entry matching an ARE door's short
+ * GetDoorIndices (WEDImporter.cpp:223–259) — the WED entry matching an ARE door's short
  * name: its overlay-0 tile cells and `BaseClosed` (`DoorClosed != 0`). The name scan reads
- * only the 0x1A-byte headers (:229–235); a door with no WED entry logs upstream's ERROR
- * (:236–238) and yields null, so the caller keeps the door without cells.
+ * only the 0x1A-byte headers (:233–239); a door with no WED entry logs upstream's ERROR
+ * (:240–242) and yields null, so the caller keeps the door without cells.
  *
  * @param {Wed} wed
  * @param {string} resref door short name (ARE door's ID)
@@ -334,7 +334,7 @@ export function getDoorIndices(wed, resref) {
 		const entry = readDoor(wed, i);
 		return { tiles: entry.tiles, baseClosed: entry.closed };
 	}
-	// WEDImporter.cpp:236 — "The door has no representation in the WED file".
+	// WEDImporter.cpp:240 — "The door has no representation in the WED file".
 	Log(LogLevel.ERROR, "WEDImporter", "Found door without WED entry!");
 	return null;
 }
@@ -387,15 +387,15 @@ export function readWallGroups(wed) {
  */
 /** Build one WallPolygon from a readPolygon record (null for degenerate slots). */
 export function wallPolygonFromRecord(p, pstStateFlags = false) {
-	// The < 3 vertex rule is upstream's check on the AUTHORED count (WEDImporter.cpp:306–310),
+	// The < 3 vertex rule is upstream's check on the AUTHORED count (WEDImporter.cpp:313–317),
 	// which readPolygon already applied; a HOVER polygon that passes it then loses its two
-	// leading baseline vertices (:314–320) and legitimately ends up with fewer, so no second
+	// leading baseline vertices (:321–327) and legitimately ends up with fewer, so no second
 	// length test here (a 4-vertex HOVER polygon is a real 2-vertex wall).
 	if (!p) return null;
 	let wp;
 	try {
 		// ReadWallPolygons passes the authored WED bounds to WallPolygon
-		// (WEDImporter.cpp:334–340), including for hover baselines.
+		// (WEDImporter.cpp:341–347), including for hover baselines.
 		wp = new WallPolygon(
 			p.points.map((pt) => new Point(pt.x, pt.y)),
 			new Region(p.rect.x, p.rect.y, p.rect.w, p.rect.h),
@@ -409,7 +409,7 @@ export function wallPolygonFromRecord(p, pstStateFlags = false) {
 		return null;
 	}
 	// ReadWallPolygons strips the on-disk HOVER marker, promotes its explicit
-	// baseline, and forces COVERANIMS in PST (WEDImporter.cpp:314–346).
+	// baseline, and forces COVERANIMS in PST (WEDImporter.cpp:321–353).
 	wp.wallFlag = p.flags & ~(WALL_FLAGS.BASELINE | WALL_FLAGS.HOVER);
 	if (p.base0 && p.base1) {
 		wp.setBaseline(new Point(p.base0.x, p.base0.y), new Point(p.base1.x, p.base1.y));
@@ -419,7 +419,7 @@ export function wallPolygonFromRecord(p, pstStateFlags = false) {
 	return wp;
 }
 
-/** ReadWallPolygons / MakeGroupFromTableEntries (WEDImporter.cpp:192–217,255–275,352–359).
+/** ReadWallPolygons / MakeGroupFromTableEntries (WEDImporter.cpp:196–221,262–282,359–366).
  * Door groups and spatial buckets must refer to the same polygon objects. */
 export function buildPolygonTable(wed, pstStateFlags = false) {
 	const base = wed.secondary.polygonsOffset;
@@ -450,7 +450,7 @@ export function buildPolygonTable(wed, pstStateFlags = false) {
 			);
 		}
 		// GetDoorPolygonCount rounds a malformed header up when sizing the table;
-		// MakeGroupFromTableEntries still truncates the index (WEDImporter.cpp:194–215).
+		// MakeGroupFromTableEntries still truncates the index (WEDImporter.cpp:198–219).
 		count = Math.max(count, Math.ceil(delta / POLYGON_HEADER_SIZE) + size);
 		return start;
 	};
@@ -491,7 +491,7 @@ export function buildWallPolygons(wed) {
 }
 
 /**
- * AddOverlay (WEDImporter.cpp:76–149): one WED overlay as a TileOverlay — every tilemap
+ * AddOverlay (WEDImporter.cpp:76–153): one WED overlay as a TileOverlay — every tilemap
  * cell becomes a Tile from the overlay's TIS (its index list animating at the cell's
  * speed; the secondary tile, when present, as the alternate state), carrying the
  * cell's overlay mask. Extended-night areas try the `N` tileset, rain the `R` one, each
@@ -544,8 +544,8 @@ export function addOverlay(wed, tm, overlayIndex, rain, svc) {
  * The WED's cell counts — `TileMap::AddOverlay` keeps the max of the overlay sizes
  * (`core/TileMap.cpp:125–132`), `AddRainOverlay` repeats it (`:134–139`) and
  * `ClearOverlays` keeps the result (`:25–29`). `Map::FogMapSize` is derived from them
- * (`core/Map.cpp:711–717`), and `AREImporter::GetMap` builds the TileMap before the Map
- * (`AREImporter.cpp:1443`) for exactly that reason — so a map that starts from an
+ * (`core/Map.cpp:693–699`), and `AREImporter::GetMap` builds the TileMap before the Map
+ * (`AREImporter.cpp:1434`) for exactly that reason — so a map that starts from an
  * empty TileMap sizes its fog masks from a guess instead (FOG21-F2, r2138).
  *
  * @param {Wed | null | undefined} wed
@@ -562,7 +562,7 @@ export function overlayCellCounts(wed) {
 }
 
 /**
- * GetTileMap (WEDImporter.cpp:151–190): the base overlay, then each further overlay
+ * GetTileMap (WEDImporter.cpp:155–194): the base overlay, then each further overlay
  * (and its rain version) only when some base cell's mask uses it; unused slots stay null.
  * Returns the TileMap, or null when there are no overlays or the base tileset is missing.
  * @param {Wed} wed

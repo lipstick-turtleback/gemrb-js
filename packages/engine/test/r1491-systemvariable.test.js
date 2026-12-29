@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GemRB.GetSystemVariable (GUIScript.cpp:9657–9697) — the InterfaceConfig reads the
+// GemRB.GetSystemVariable (GUIScript.cpp:9676–9716) — the InterfaceConfig reads the
 // GUI scripts make through their service object. Pinned at the binding and through
 // boot's GUI-script service, since the host's own copy was retired (rule 13).
 import assert from "node:assert/strict";
@@ -26,7 +26,7 @@ const services = {
 };
 
 test("GetSystemVariable reports the InterfaceConfig attributes by index", () => {
-	// GUIScript.cpp:9662–9689 — value = core->config.<attr>, path = core-><attr>.
+	// GUIScript.cpp:9681–9708 — value = core->config.<attr>, path = core-><attr>.
 	assert.equal(getSystemVariable(SV.Bpp, services), 32, "SV_BPP");
 	assert.equal(getSystemVariable(SV.Width, services), 800, "SV_WIDTH");
 	assert.equal(getSystemVariable(SV.Height, services), 600, "SV_HEIGHT");
@@ -39,14 +39,14 @@ test("GetSystemVariable reports the InterfaceConfig attributes by index", () => 
 		"C:/gemrb/unhardcoded",
 		"SV_UNHARDCODEDPATH",
 	);
-	// GUIScript.cpp:9691 — an index outside the list is -1, not a throw.
+	// GUIScript.cpp:9710 — an index outside the list is -1, not a throw.
 	assert.equal(getSystemVariable(8, services), -1);
 	assert.equal(getSystemVariable(-1, services), -1);
 	// TouchInputEnabled is the EventMgr static (interface read, not config).
 	assert.equal(getSystemVariable(SV.Touch, { ...services, touchInput: () => false }), 0);
 	// An InterfaceConfig that never loaded answers its own member initialisers (InterfaceConfig.h:
 	// Bpp 32 :83, Width 640 :70, Height 480 :71, GamePath "." :38), and an unset PATH answers the
-	// int 0 — `if (path.length()) PyString else PyLong(value)` (GUIScript.cpp:9690–9696), never "".
+	// int 0 — `if (path.length()) PyString else PyLong(value)` (GUIScript.cpp:9709–9715), never "".
 	assert.equal(getSystemVariable(SV.Bpp, { config: {} }), 32);
 	assert.equal(getSystemVariable(SV.Width, { config: {} }), 640);
 	assert.equal(getSystemVariable(SV.Height, { config: {} }), 480);
@@ -74,7 +74,7 @@ test("boot's GUI-script service exposes GetSystemVariable from engine state", as
 	assert.equal(svc.getSystemVariable(SV.Width), eng.config.Width);
 	assert.equal(svc.getSystemVariable(SV.Height), eng.config.Height);
 	// InterfaceConfig's defaults (InterfaceConfig.h:83, :38) and the int-0 arm for an unset path
-	// (GUIScript.cpp:9690–9696) — a host-less boot answers "." here, which is what makes
+	// (GUIScript.cpp:9709–9715) — a host-less boot answers "." here, which is what makes
 	// GameCheck.HasMod's `./weidu.log` probe resolvable at all (WP28-6, r2118).
 	assert.equal(svc.getSystemVariable(SV.Bpp), eng.config.Bpp ?? 32);
 	assert.equal(svc.getSystemVariable(SV.GamePath), eng.config.GamePath ?? ".");

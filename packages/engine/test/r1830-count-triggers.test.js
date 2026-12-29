@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1830 (plan §7.1 step 2): the count/morale trigger family in StatTriggerLinks.js carried
 // `verified, unit-tested` markers on bodies no test exercised. Oracles:
-// NumCreatures/LT/GT (Triggers.cpp:2406–2470), the *MyLevel trio (:2416–2479),
-// NumCreatureVsParty* (:2481–2500) and its PartyLevelVs aliases (GameScript.cpp:384–386),
+// NumCreatures/LT/GT (Triggers.cpp:2416–2480), the *MyLevel trio (:2416–2479),
+// NumCreatureVsParty* (:2481–2500) and its PartyLevelVs aliases (GameScript.cpp:388–390),
 // Morale/GT/LT (:2502–2545).
 
 import assert from "node:assert/strict";
@@ -41,7 +41,7 @@ function rt({ count = 0, levelCount = 0, party = 0, target = null } = {}) {
 
 const trig = (int0Parameter = 0) => ({ int0Parameter });
 
-test("NumCreatureLT/GT compare the object count against int0 (Triggers.cpp:2433–2438, 2460–2465)", () => {
+test("NumCreatureLT/GT compare the object count against int0 (Triggers.cpp:2443–2448, 2460–2465)", () => {
 	assert.equal(handlers.numcreaturelt(mkSender(), trig(4), rt({ count: 3 })), 1);
 	assert.equal(handlers.numcreaturelt(mkSender(), trig(4), rt({ count: 4 })), 0, "strictly less");
 	assert.equal(handlers.numcreaturegt(mkSender(), trig(4), rt({ count: 5 })), 1);
@@ -52,7 +52,7 @@ test("NumCreatureLT/GT compare the object count against int0 (Triggers.cpp:2433�
 	);
 });
 
-test("the *MyLevel trio compares against GetXPLevel(true) and swaps the count source on int0 (Triggers.cpp:2416–2479)", () => {
+test("the *MyLevel trio compares against GetXPLevel(true) and swaps the count source on int0 (Triggers.cpp:2426–2489)", () => {
 	const sender = mkSender({ level: 5 });
 	// int0 = 0 reads the plain object count; a non-zero int0 reads the level count.
 	assert.equal(handlers.numcreaturesatmylevel(sender, trig(0), rt({ count: 5, levelCount: 1 })), 1);
@@ -73,7 +73,7 @@ test("the *MyLevel trio compares against GetXPLevel(true) and swaps the count so
 	}
 });
 
-test("NumCreatureVsParty subtracts the party size before comparing (Triggers.cpp:2481–2500)", () => {
+test("NumCreatureVsParty subtracts the party size before comparing (Triggers.cpp:2491–2510)", () => {
 	const r = rt({ count: 6, party: 2 });
 	assert.equal(handlers.numcreaturevsparty(mkSender(), trig(4), r), 1, "6 − 2 == 4");
 	assert.equal(handlers.numcreaturevsparty(mkSender(), trig(5), r), 0);
@@ -83,13 +83,13 @@ test("NumCreatureVsParty subtracts the party size before comparing (Triggers.cpp
 	assert.equal(handlers.numcreaturevspartylt(mkSender(), trig(4), r), 0);
 });
 
-test("PartyLevelVs/GT/LT are the same handlers as NumCreatureVsParty (GameScript.cpp:384–386)", () => {
+test("PartyLevelVs/GT/LT are the same handlers as NumCreatureVsParty (GameScript.cpp:388–390)", () => {
 	assert.equal(handlers.partylevelvs, handlers.numcreaturevsparty);
 	assert.equal(handlers.partylevelvsgt, handlers.numcreaturevspartygt);
 	assert.equal(handlers.partylevelvslt, handlers.numcreaturevspartylt);
 });
 
-test("Morale/GT/LT compare IE_MORALEBREAK and mark the target (Triggers.cpp:2502–2545)", () => {
+test("Morale/GT/LT compare IE_MORALEBREAK and mark the target (Triggers.cpp:2512–2555)", () => {
 	const target = mkSender({ morale: 8 });
 	const sender = mkSender();
 	assert.equal(handlers.morale(sender, trig(8), rt({ target })), 1);

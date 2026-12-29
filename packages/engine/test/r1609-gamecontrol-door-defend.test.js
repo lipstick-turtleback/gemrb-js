@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1609 — GameControl door/defend command laws, audited 1:1 this round and pinned
 // (ported but untested):
-//   - HandleDoor (GameControl.cpp:2036–2067): SEX_ILLUSION early-out; Cast+
+//   - HandleDoor (GameControl.cpp:2069–2100): SEX_ILLUSION early-out; Cast+
 //     spellCount → TryToCast at the closest approach point; else EF_RESETTARGET
 //     + Attack → BashDoor("<scriptname>"), Pick → TryToPick, default →
 //     trigger_clicked with the actor's global ID + NIDSpecial9() toggle with
 //     the door's global ID as int0Parameter.
-//   - TryToDefend (GameControl.cpp:1810–1814): Modal::None + NIDSpecial4() at tgt.
-//   - TryToPick on a door (GameControl.cpp:1857–1870): RemoveTraps([-1]) when
+//   - TryToDefend (GameControl.cpp:1843–1847): Modal::None + NIDSpecial4() at tgt.
+//   - TryToPick on a door (GameControl.cpp:1890–1903): RemoveTraps([-1]) when
 //     trapped+detected, else PickLock([-1]).
 
 import assert from "node:assert/strict";
@@ -59,7 +59,7 @@ const mk = () => {
 	return { gc, generated, events, actor, door, commands, triggers, casts, picks };
 };
 
-test("r1609 HandleDoor: illusion sex early-out; Cast+spellCount → TryToCast at closest approach (GameControl.cpp:2036–2046)", () => {
+test("r1609 HandleDoor: illusion sex early-out; Cast+spellCount → TryToCast at closest approach (GameControl.cpp:2069–2079)", () => {
 	const { gc, actor, door, events, casts } = mk();
 	actor.getStat = () => 7; // SEX_ILLUSION
 	gc.handleDoor(door, actor);
@@ -79,7 +79,7 @@ test("r1609 HandleDoor: illusion sex early-out; Cast+spellCount → TryToCast at
 	assert.equal(m.events.length, 0, "early return before EF_RESETTARGET");
 });
 
-test("r1609 HandleDoor: EF_RESETTARGET + Attack → BashDoor; Pick → TryToPick; default → clicked trigger + NIDSpecial9 toggle (GameControl.cpp:2048–2067)", () => {
+test("r1609 HandleDoor: EF_RESETTARGET + Attack → BashDoor; Pick → TryToPick; default → clicked trigger + NIDSpecial9 toggle (GameControl.cpp:2081–2100)", () => {
 	const m = mk();
 	m.gc.targetMode = TargetMode.Attack;
 	m.gc.handleDoor(m.door, m.actor);
@@ -104,7 +104,7 @@ test("r1609 HandleDoor: EF_RESETTARGET + Attack → BashDoor; Pick → TryToPick
 	assert.equal(d.commands[0][2], "DOOR9", "toggle int0Parameter = door global ID");
 });
 
-test("r1609 TryToDefend: Modal::None + NIDSpecial4() at the target (GameControl.cpp:2030–2034)", () => {
+test("r1609 TryToDefend: Modal::None + NIDSpecial4() at the target (GameControl.cpp:2063–2067)", () => {
 	const { gc, actor, commands } = mk();
 	const tgt = { tag: "tgt" };
 	gc.tryToDefend(actor, tgt);
@@ -114,7 +114,7 @@ test("r1609 TryToDefend: Modal::None + NIDSpecial4() at the target (GameControl.
 	]);
 });
 
-test("r1609 TryToPick (GameControl.cpp:1819–1841) on doors: trapped+detected → RemoveTraps, else PickLock", () => {
+test("r1609 TryToPick (GameControl.cpp:1852–1874) on doors: trapped+detected → RemoveTraps, else PickLock", () => {
 	const { gc, actor, door, generated, commands } = mk();
 	delete gc.tryToPick; // mk stubbed it for the HandleDoor Pick branch — restore the real one
 	gc.tryToPick(actor, door);

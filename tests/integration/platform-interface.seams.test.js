@@ -17,7 +17,7 @@
 //  - §time: `createTimeService()` with `now`/`schedule`/`cancel`.
 //  - §pathfinding workers: both documented worker factories exist (node and web).
 //  - §filesystem / §compression: the write seam the page calls optional is implemented by both
-//    shipped filesystems (`VFS.cpp:439–496`, `:637–655`), and both codecs expose
+//    shipped filesystems (`VFS.cpp:457–518`, `:637–655`), and both codecs expose
 //    `inflateSync` plus `inflateSyncInfo` (`ZLibManager.cpp:67–68`).
 //  - The export map: the page names `@gemrb-js/platform-web/…` subpaths as the seam, so a renamed
 //    subpath is a broken boundary, not a refactor.

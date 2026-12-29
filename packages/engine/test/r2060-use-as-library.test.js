@@ -3,10 +3,10 @@
 // One flag had two shapes and five homes: `fxServices.useAsLibrary` was
 // `() => Boolean(config.UseAsLibrary)` (a function object, so truthy for every value reader),
 // while `actorServices`/`mapServices`/game-data services never carried the key at all — so the
-// `FXOpcodes` handlers that test the value (`FXOpcodes.cpp:3682, 5707–5708`) always took the
-// library-mode arm, and the library-mode skips that read the key (`Interface.cpp:3262, 3246,
-// 3409`, `Map.cpp:1718–1728`) never fired. Upstream reads a bool member everywhere
-// (`InterfaceConfig.js:175` is the port's one home).
+// `FXOpcodes` handlers that test the value (`FXOpcodes.cpp:3697, 5707–5708`) always took the
+// library-mode arm, and the library-mode skips that read the key (`Interface.cpp:3264, 3246,
+// 3409`, `Map.cpp:1700–1710`) never fired. Upstream reads a bool member everywhere
+// (`InterfaceConfig.js:177` is the port's one home).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -50,9 +50,9 @@ test("boot hands every service bag a boolean, matching config.UseAsLibrary", asy
 		// InterfaceConfig.cpp:172 — the flag is a bool member, so both readers agree on it.
 		assert.equal(engine.fxServices.useAsLibrary, setting, "fxServices");
 		assert.equal(typeof engine.fxServices.useAsLibrary, "boolean");
-		// GameData::ResolveRandomItem's early return (Interface.cpp:3409) reads its own bag.
+		// GameData::ResolveRandomItem's early return (Interface.cpp:3407) reads its own bag.
 		assert.equal(engine.gameData.services.useAsLibrary, setting, "gameData.services");
-		// Map/TileMap/AREImporter read their own bag (Map.cpp:1718–1728).
+		// Map/TileMap/AREImporter read their own bag (Map.cpp:1700–1710).
 		assert.equal(engine.game.services.useAsLibrary ?? "absent", "absent", "game.services");
 	}
 });
@@ -77,7 +77,7 @@ function holdTarget() {
 const desc = (ctx, name) => buildFxOpcodes(ctx).find((d) => d.name === name);
 
 test("Protection:Spell2 aborts a same-resref re-apply, and only library mode extends it", () => {
-	// FXOpcodes.cpp:5901–5911 — `Resource != SourceRef || UseAsLibrary` extends the lifetime;
+	// FXOpcodes.cpp:5928–5938 — `Resource != SourceRef || UseAsLibrary` extends the lifetime;
 	// otherwise FX_ABORT stops the protection from re-applying the same spell forever.
 	const fx = { Resource: "SPWI114", SourceRef: "SPWI114", Parameter1: 0, Parameter2: 0 };
 	const { target } = holdTarget();
@@ -97,7 +97,7 @@ test("Protection:Spell2 aborts a same-resref re-apply, and only library mode ext
 });
 
 test("State:HoldNoIcon refuses a non-matching IDS, but sticks harmlessly in library mode", () => {
-	// FXOpcodes.cpp:5319–5341: `!matchIDS && !UseAsLibrary` → FX_NOT_APPLIED; `!matchIDS &&
+	// FXOpcodes.cpp:5346–5368: `!matchIDS && !UseAsLibrary` → FX_NOT_APPLIED; `!matchIDS &&
 	// UseAsLibrary` → FX_APPLIED without holding; a matching target is held either way.
 	const { target, held } = holdTarget();
 	held.stats.set(IE.IE_FACTION, 1);
@@ -117,7 +117,7 @@ test("State:HoldNoIcon refuses a non-matching IDS, but sticks harmlessly in libr
 	assert.notEqual(match.held.spellState, null, "matching IDS holds");
 });
 
-test("AvatarRemoval reads the flag as a value (IWDOpcodes.cpp:1071–1076)", async () => {
+test("AvatarRemoval reads the flag as a value (IWDOpcodes.cpp:1080–1085)", async () => {
 	const { buildIwdOpcodes } = await import("../src/plugins/IWDOpcodes/IWDOpcodes.js");
 	const target = () => ({ setBase() {}, getBase: () => 0 });
 	const normal = buildIwdOpcodes({}).find((d) => d.name === "AvatarRemoval");

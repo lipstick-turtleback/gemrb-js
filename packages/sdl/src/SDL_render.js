@@ -262,6 +262,15 @@ export function SDL_GetRendererOutputSize(renderer) {
 	return { ret: 0, w, h };
 }
 
+/** SDL_RenderLogicalToWindow (SDL_render.c) — convert output pixels to window units. */
+export function SDL_RenderLogicalToWindow(renderer, x, y) {
+	const p = renderer.px(x, y);
+	const size = renderer.backend.outputSize();
+	return {
+		x: Math.trunc((p.x * renderer.window.w) / size.w),
+		y: Math.trunc((p.y * renderer.window.h) / size.h),
+	};
+}
 /** SDL_RenderSetLogicalSize */
 export function SDL_RenderSetLogicalSize(renderer, w, h) {
 	renderer.logical = { w, h };
@@ -773,7 +782,7 @@ export function SDL_RenderCopyEx(renderer, texture, srcrect, dstrect, angle, _ce
 
 /**
  * SDL_RenderGeometryRaw — untextured triangle lists only (GemRB passes texture = NULL,
- * SDL20Video.cpp:613–649). `xy` floats, `color` RGBA bytes or {r,g,b,a} per vertex.
+ * SDL20Video.cpp:614–650). `xy` floats, `color` RGBA bytes or {r,g,b,a} per vertex.
  */
 export function SDL_RenderGeometryRaw(
 	renderer,

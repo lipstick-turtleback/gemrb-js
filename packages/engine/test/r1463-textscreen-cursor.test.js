@@ -19,7 +19,7 @@ import {
 	setEventFlagValue,
 } from "../src/core/Interface.js";
 
-test("EventFlag starts at EF_CONTROL (Interface.h:366 `int EventFlag = EF_CONTROL;`)", async () => {
+test("EventFlag starts at EF_CONTROL (Interface.h:368 `int EventFlag = EF_CONTROL;`)", async () => {
 	// fresh module instance: the default is a module-load constant
 	const fresh = await import("../src/core/Interface.js?fresh-eventflag-default");
 	assert.equal(fresh.getEventFlag(), EventFlags.CONTROL);
@@ -47,7 +47,7 @@ test("EF_TEXTSCREEN restores config MouseFeedback and opens the text screen (:80
 
 test("EF_CONTROL is handled first and returns, so EF_TEXTSCREEN waits one frame (:746–755, :805)", (t) => {
 	t.after(() => setConfig(null));
-	setEventFlagValue(EventFlags.CONTROL); // Interface.h:366 default
+	setEventFlagValue(EventFlags.CONTROL); // Interface.h:368 default
 	const seen = [];
 	const feedback = [];
 	setConfig({ MouseFeedback: CursorFeedback.MOUSE_ALL });
@@ -132,7 +132,7 @@ test("a frame's EF_TEXTSCREEN reaches the host WindowManager's cursor feedback (
 	wm.setCursorFeedback(CursorFeedback.MOUSE_NONE);
 	setEventFlag(EventFlags.TEXTSCREEN);
 
-	// Interface.h:366 boots with EF_CONTROL set and HandleEvents (:746–755) returns
+	// Interface.h:368 boots with EF_CONTROL set and HandleEvents (:746–755) returns
 	// after EF_CONTROL, so the text screen is handled on the following frame.
 	clock += 66;
 	eng.updateGameLoop();

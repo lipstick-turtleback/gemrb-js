@@ -1,16 +1,16 @@
 // The rendering/audio/text sweep (r2088) — the defects of
 // `docs/engine/archive/audits/audit-render-audio-text-2026-12-16.md`, one case each:
 //
-//   RND-1  `Color GetLighting(…)` returns BY VALUE (Map.h:437) and
-//          `ApplyGlobalTint(Color&, …)` (Game.cpp:2227) mutates its argument, so the
+//   RND-1  `Color GetLighting(…)` returns BY VALUE (Map.h:438) and
+//          `ApplyGlobalTint(Color&, …)` (Game.cpp:2311) mutates its argument, so the
 //          lightmap palette entry must never be handed out: the draw path multiplies
 //          it once per frame otherwise, decaying the cell toward black at dusk/night.
 //   RND-2  `std::min<uint8_t>(Modified[IE_TRANSLUCENT], 255)` truncates before the
-//          clamp (Actor.cpp:8689): 300 → 44 → alpha 211, not alpha 0.
-//   MAG-1  the spellbook accessors take `unsigned int level` (Spellbook.cpp:353, 552,
+//          clamp (Actor.cpp:8751): 300 → 44 → alpha 211, not alpha 0.
+//   MAG-1  the spellbook accessors take `unsigned int level` (Spellbook.cpp:352, 552,
 //          579, 619, 736): -1 folds to 0xFFFFFFFF and answers 0/null instead of throwing.
 //   AUD-1  `GetLengthMs` is two truncating integer divisions (SoundMgr.h:29–35).
-//   TXT-1  the unidentified-name fallback is `(signed) GetItemName` (GUIScript.cpp:9127):
+//   TXT-1  the unidentified-name fallback is `(signed) GetItemName` (GUIScript.cpp:9146):
 //          the field holds 0xFFFFFFFF, so the test needs the cast or the tooltip is blank.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -31,7 +31,7 @@ test("RND-1: GetLighting hands out a copy, so a tint never poisons the palette",
 	const cell = new Color(255, 255, 255, 255);
 	const tileProps = { queryLighting: () => cell };
 	const game = {
-		getGlobalTint: () => new Color(224, 128, 128, 255), // NIGHT_TINT (Game.cpp:2197)
+		getGlobalTint: () => new Color(224, 128, 128, 255), // NIGHT_TINT (Game.cpp:2281)
 		// the port's applyGlobalTint: COLOR_MOD is set, so ShaderTint modulates the
 		// argument IN PLACE (Pixels.js shaderTint)
 		applyGlobalTint(tint, flags) {
@@ -62,7 +62,7 @@ test("RND-1: GetLighting hands out a copy, so a tint never poisons the palette",
 	assert.ok(tint.r < 255, "…while the tint handed to the sprite did darken");
 });
 
-test("RND-2: translucency truncates mod 256 before the clamp (Actor.cpp:8689)", () => {
+test("RND-2: translucency truncates mod 256 before the clamp (Actor.cpp:8751)", () => {
 	const actor = new Actor({});
 	actor.Modified[IE.IE_TRANSLUCENT] = 300;
 	const calls = [];
@@ -97,7 +97,7 @@ test("AUD-1: GetLengthMs truncates twice, like SoundMgr.h:29–35", () => {
 	assert.ok(Number.isInteger(reader.getLengthMs()), "an integer millisecond count");
 });
 
-test("TXT-1: the unidentified-name ladder compares the signed value (GUIScript.cpp:9127)", () => {
+test("TXT-1: the unidentified-name ladder compares the signed value (GUIScript.cpp:9146)", () => {
 	// `(signed) item->GetItemName(false)`: the field is a raw ieDword, so an INVALID
 	// name reads 0xFFFFFFFF and only the cast makes `=== -1` fire. 74 of 730 shipped
 	// PST:EE ITMs are in exactly this state, and PST has no identification mechanic,

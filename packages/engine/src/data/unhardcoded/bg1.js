@@ -2,7 +2,7 @@
 // Upstream: unhardcoded/bg1/ (vendored GemRB engine tables, not game data)
 // Vendored verbatim from GemRB (GPL-2.0-or-later)
 // `unhardcoded/bg1/` of the pinned upstream checkout (commit
-// cf82209b9b668ffb3ff888dc64080214044cc304; see README "Upstream GemRB").
+// 874bf8de63c31a2ef9459548857f9b638f417774; see README "Upstream GemRB").
 // These are GemRB's own engine-distribution files, not game data — the real
 // engine mounts them as lowest-priority resource sources (Interface.cpp:328-401).
 //
@@ -38,6 +38,8 @@ WEB        WEBENTH    SPBOOM     WEBENTD    EFF_M19	*	8234
 # SOUND1: explosion sound
 # SOUND2: area/secondary sound
 # FLAGS: area projectile flags (APFlags, see Projectile.h)
+
+// See gemrb/docs/en/Tables/areapro.txt for a detailed explanation
 `,
 	"arrow.pro": {
 		b64: "UFJPIFYxLjACADwAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkAAABBUkFSUk9XAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALgAXGwAAAAAAAAAAAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -115,7 +117,7 @@ WEB        WEBENTH    SPBOOM     WEBENTD    EFF_M19	*	8234
 0x5012     CDMC1      CDMC2      CDMC3      CDMC4      6          2          0          S
 0x5013     CIFC1      CIFC2      CIFC3      CIFC4      6          2          0          S
 0x5100     CHMF1      CHMF2      CHMF3      CHMF4      6          2          0          L
-0x5101     CEMF1      CEMF2      CEMF3      CHMF4      6          2          0          M
+0x5101     CEMF1      CEMF2      CEMF3      CEMF4      6          2          0          M
 0x5102     CDMF1      CDMF2      CDMF3      CDMF4      6          2          0          S
 0x5103     CIMF1      CIMF2      CIMF3      CIMF4      6          2          0          S
 0x5110     CHFF1      CHFF2      CHFF3      CHFF4      6          2          0          L
@@ -187,11 +189,11 @@ WEB        WEBENTH    SPBOOM     WEBENTD    EFF_M19	*	8234
 0x6314     CIFT1      CIFT2      CIFT2      CIFT2      6          2          0          S
 0x6315     CHFT1      CHFT2      CHFT2      CHFT2      6          2          0          L
 0x6400     UDRZ1      UDRZ1      UDRZ1      UDRZ1      6          2          0          *
-0x6401     UELM1      UELM1      UELM1      UELM1      6          2          1          *
-0x6402     CMNK1      CMNK1      CMNK1      CMNK1      6          2          0          *
-0x6403     MSKL1      MSKL1      MSKL1      MSKL1      6          2          1          M
+0x6401     UELM1      UELM1      UELM1      UELM1      6          2          1          L
+0x6402     CMNK1      CMNK1      CMNK1      CMNK1      6          2          0          M
+0x6403     MSKL1      MSKL1      MSKL1      MSKL1      6          2          0          M
 0x6404     USAR1      USAR1      USAR1      USAR1      6          2          1          *
-0x6405     MDGU1      MDGU1      MDGU1      MDGU1      6          2          0          M
+0x6405     MDGU1      MDGU1      MDGU1      MDGU1      6          2          0          L
 0x6406     MDGU1      MDGU1      MDGU1      MDGU1      6          2          0          L
 0x6500     CHMM1      CHMC2      CHMC3      CHMC4      0          2          0          *
 0x6510     CHFM1      CHFC2      CHFC3      CHFC4      0          2          0          *
@@ -217,8 +219,8 @@ WEB        WEBENTH    SPBOOM     WEBENTD    EFF_M19	*	8234
 0x7501     MDOP       MDOP       MDOP       MDOP       14         2          GR         *
 0x7600     METT       METT       METT       METT       14         2          1          *
 0x7700     MGHL       MGHL       MGHL       MGHL       14         2          1          *
-0x7701     MGHL       MGHL       MGHL       MGHL       14         2          1          *
-0x7702     MGHL       MGHL       MGHL       MGHL       14         2          RE         *
+0x7701     MGHL       MGHL       MGHL       MGHL       14         2          RE         *
+0x7702     MGHL       MGHL       MGHL       MGHL       14         2          GA         *
 0x7703     MGHL       MGHL       MGHL       MGHL       14         2          GA         *
 0x7704     MSHD       MSHD       MSHD       MSHD       4          2          1          *
 0x7800     MGIB       MGIB       MGIB       MGIB       14         2          1          *
@@ -439,17 +441,19 @@ NORMAL     0x2f       0x1000     0xffff     0
 PURPLE     0x2d       0x4300     0x43ff     0
 MSKEL      0x25       0x5403     0x5403     1
 DOOMG      0x22       0x5405     0x5406     1
+NOHELMET   0x2f       0x6401     0x6402     0x2000
 MSKEL      0x25       0x6403     0x6403     1
 DOOMG      0x22       0x6405     0x6406     1
 YELLOW     0x32       0x7300     0x73ff     0
+AIR        0x32       0x7320     0x7321     2
 PURPLE     0x3c       0x7500     0x75ff     0
 YELLOW     0x32       0x7600     0x76ff     1
 BLACK      0x66       0x7700     0x77ff     1
-SLI_GR     7          0x7900     0x7900     1
-SLI_OL     0x24       0x7901     0x7901     1
-SLI_MU     0x33       0x7902     0x7902     1
-SLI_OC     0x25       0x7903     0x7903     1
-SLIME      0x1b       0x7904     0x7904     1
+SLI_GR     7          0x7900     0x7900     3
+SLI_OL     0x24       0x7901     0x7901     3
+SLI_MU     0x33       0x7902     0x7902     3
+SLI_OC     0x25       0x7903     0x7903     3
+SLIME      0x1b       0x7904     0x7904     3
 SPIDER     0x33       0x7a00     0x7aff     1
 ZOMBIE     0x25       0x7c00     0x7cff     1
 MTRO       0x33       0x7f00     0x7f00     0
@@ -682,6 +686,7 @@ TA_LB_OPTIONS		0xd7d7d7ff
 TA_LB_HOVER		0xffb400ff
 TA_LB_SELECTED		0xff6000ff
 EMPTYCONTAINER		0xd7d7beff
+TA_LB_SPOKEN		0xa4a4a4ff
 
 # To add a new color apart of adding it here you must add also the following changes:
 # On the file DisplayMessage.h put the name of the color at the end of the enum.
@@ -1173,6 +1178,7 @@ TURN_SECONDS    60
 ATTACK_ROUND    100
 FADE_RESET      75
 FADE_DEFAULT    20
+STARTING_TIME   2100
 `,
 	"gaze.pro": {
 		b64: "UFJPIFYxLjACACgAAwAAAFRSQV8wNEMAAAAAAAAAAAAAAAAAAAAAAAoAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAABUUkFWRUwAAAAAAAAAAAAAAACAAA8ACwBTVFRSQVZMMgAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -1458,7 +1464,7 @@ MovieFont = STONESML
 INIConfig = baldur.ini
 
 ; Palette bitmaps in various widths
-Palette16 = MPALETTE
+Palette12 = MPALETTE
 Palette32 = MPALETTE
 Palette256 = MPAL256
 
@@ -1671,6 +1677,16 @@ MISC89	*    	10222	3
 SW1H13	XAN	10220	2
 AROW14	ELDOTH	10221	2
 
+// This table lists special items and their extra properties.
+// Columns:
+//   USER   - the scripting name of the playable character
+//   STRREF - the displayed string
+//   FLAGS - usability bitfield
+//     1 - named actor cannot remove it
+//     2 - anyone else cannot equip it
+//     4 - can only swap it for something else
+//     8 - can only be equipped in eye slots (pst-only)
+//     16 - can only be equipped in ear slots (pst-only)
 `,
 	"itemsnd.2da": `2DA V1.0
 *
@@ -1718,6 +1734,13 @@ DEFAULT   GAM_21B    GAM_21A  *       *        *        *        *
 LEATHER   GAM_15B    GAM_15A  *       *        *        *        *
 CHAIN     GAM_16B    GAM_16A  *       *        *        *        *
 PLATE     GAM_17B    GAM_17A  *       *        *        *        *
+
+// This table assigns sounds to item types defined by itemtype.2da.
+// The last four itemtypes are mandatory and reserved for armourlevel based sounds of body armors.
+// Columns:
+//    Sound resource references for the inventory TAKE and the DROP sound.
+//    The remaining ones are set in weapons for swing sounds.
+// Rows: Item types. They must follow the item types in itemtype.2da.
 `,
 	"itemtype.2da": `2DA V1.0
 0
@@ -1761,6 +1784,8 @@ WAND       0          0          0          0          0          0          0  
 BAG        0          0          0          0          0          0          0          0          0          0          0          0          0          1          0          
 BROKEN1    0          0          0          0          0          0          0          0          0          0          0          0          0          0          0          
 BROKEN2    0          0          0          0          0          0          0          0          0          0          0          0          0          0          0          
+
+// See gemrb/docs/en/Tables/itemtype.txt for a detailed explanation
 `,
 	"itemuse.2da": `2DA V1.0
 0
@@ -1768,6 +1793,14 @@ BROKEN2    0          0          0          0          0          0          0  
 0   ALIGNMENT   aligns      3       5       0
 1   RACE        racetext    0       0       0
 2   CLASS       classes     0       2       0
+
+// This table lists the item usability flags.
+// Columns:
+//   STAT   - the stat which affects the bits
+//   FILE   - the file which contains the usability values assigned to the stat values
+//   MCOL   - the stat values
+//   VCOL   - the usability values
+//   WHICH  - which bitfield group is affected (could be only 0 or 1, since the ITM format only has two)
 `,
 	"k_m_e.2da": `2DA V1.0
 *
@@ -1834,6 +1867,14 @@ INVOKER     3015       9569       12786      0x800
 NECROMANCER 12744      9570       12787      0x1000     
 TRANSMUTER  12745      9571       12788      0x2000     
 WILDMAGE    54893      54892      54894      0x8000
+
+// This table lists the mage schools pickable in the game.
+// Columns:
+//   NAME_REF  - the name of the mage school
+//   CAP_REF   - the capitalized name of the mage school
+//   DESC_REF  - the description of the mage school
+//   KIT       - the mage school kit value (also used as usability flag)
+//   EXCLUSION - the exclusion bitmask (iwd2 only)
 `,
 	"magicmis.pro": {
 		b64: "UFJPIFYxLjACACgAAgAAAFRSQV8wMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAABTUE1BR01JUwAAAAAAAAAAAACAAA8ACwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -2136,6 +2177,13 @@ ICESHIELD1      FSHIBC1		0		0
 ICESHIELD2      FSHIBC2		1		0
 TORTOISE        TSHELLC		0		0
 DEATHARMOR      DARMORC		0		0
+
+// This table lists the hardcoded overlay animations.
+// Columns:
+//   - VVC: the associated VVC file
+//   - UNDER: affects Z-ordering; 1 if it should be drawn as a shield (below the actor), 0 if it should be drawn as an overlay
+//   - FLAGS: bit 0 enables drawing of the overlay for invisible creatures
+// Rows: resrefs for each overlay type (the slots are mandatory)
 `,
 	"pdolls.2da": `2DA V1.0
 *
@@ -2197,13 +2245,13 @@ DEATHARMOR      DARMORC		0		0
 0x6114     CIFF1INV   CIFF2INV   CIFF3INV   CIFF4INV   S
 0x6115     CHFF1INV   CHFF2INV   CHFF3INV   CHFF4INV   L
 0x6200     CHMW1INV   CHMW2INV   CHMW3INV   CHMW4INV   L
-0x6201     CEMW1INV   CEMW2INV   CEMW3INV   CHMW4INV   M
+0x6201     CEMW1INV   CEMW2INV   CEMW3INV   CEMW4INV   M
 0x6202     CDMW1INV   CDMW2INV   CDMW3INV   CHMW4INV   S
 0x6203     CIMC1INV   CIMC2INV   CIMC3INV   CIMC4INV   S
 0x6204     CIMC1INV   CIMC2INV   CIMC3INV   CIMC4INV   S
 0x6205     CHMW1INV   CHMW2INV   CHMW3INV   CHMW4INV   L
 0x6210     CHFW1INV   CHFW2INV   CHFW3INV   CHFW4INV   M
-0x6211     CEFW1INV   CEFW2INV   CEFW3INV   CHFW4INV   M
+0x6211     CEFW1INV   CEFW2INV   CEFW3INV   CEFW4INV   M
 0x6212     CDMW1INV   CDMW2INV   CDMW3INV   CDMW4INV   S
 0x6213     CIMC1INV   CIMC2INV   CIMC3INV   CIMC4INV   S
 0x6214     CIMC1INV   CIMC2INV   CIMC3INV   CIMC4INV   S
@@ -2226,6 +2274,11 @@ DEATHARMOR      DARMORC		0		0
 0x7200     MBER0INV   MBER0INV   MBER0INV   MBER0INV   *
 0x7201     MBER1INV   MBER1INV   MBER1INV   MBER1INV   *
 0x7b00     MWLF0INV   MWLF0INV   MWLF0INV   MWLF0INV   *
+
+// This table lists the paperdolls linked to each avatar animation ID.
+// Columns:
+//   LEVEL1-4 - the paperdoll for each armour level
+//   SIZE     - the size suffix (for equipment layers)
 `,
 	"pictures.2da": `2DA V1.0
 -1
@@ -2262,6 +2315,14 @@ SKIE          2          0	12	66	45
 VICONIA       2          79	83	54	60
 WOMAN1        2          3	84	61	46
 WOMAN2        2          0	84	45	58
+
+// This table lists the default avatar colours associated with portrait files.
+// Columns:
+//   GENDER - male of female portrait (the gender stat)
+//   HAIR   - the default hair colour
+//   SKIN   - the default skin colour
+//   MAJOR  - the default major armor colour
+//   MINOR  - the default minor armor colour
 `,
 	"proftype.2da": `2DA V1.0
 -1
@@ -2298,6 +2359,9 @@ WOMAN2        2          0	84	45	58
 29_SPEAR   3
 30_HALBERD 3
 
+// This table contains itemtype->weapon proficiency mapping.
+// The weapon proficiency index is not a stat number.
+// The row names are item types and need to be continuous from zero.
 `,
 	"qslots.2da": `2DA V1.0
 100
@@ -2322,6 +2386,12 @@ FIGHTER_MAGE_CLERIC	6		3		4		2		8		9		11		12		13
 CLERIC_RANGER		6		0		3		2		8		9		11		12		13
 SORCERER			3		4		5		2		8		9		11		12		13
 MONK				18		14		22		0		8		9		11		12		13
+
+// This table contains the default action buttons based on class.
+// This file is inherited from IWD2, although IWD2 uses a slightly different version.
+// The columns of the table contain the nine modifiable actions for each class.
+// A value of 100 means an unavailable slot.
+// The values may be 0-31, and represent the first 32 rows of guibtact.2da
 `,
 	"racetext.2da": `2DA V1.0
 -1
@@ -2354,6 +2424,8 @@ RNDEQU     RNDEQUIP   RNDEQUIP
 RNDMAG     RNDMAGIC   RNDMAGIC
 RNDSCR     RNDSCROL   RNDSCROL
 RNDTRE     RNDTREAS   RNDTREAS
+
+// See gemrb/docs/en/Tables/randitem.txt for a detailed explanation
 `,
 	"restmov.2da": `2DA V1.0
 *
@@ -2366,6 +2438,12 @@ RNDTRE     RNDTREAS   RNDTREAS
 5          REST		* 	* 
 6          REST		* 	* 
 7          REST		* 	* 
+
+// This table lists the resting and day/night switching movie resources.
+// The resting movie index is determined by 3 bits of the areatype. (CITY/FOREST/DUNGEON).
+// Day/night switching occurs only for areas marked by the EXTENDED_NIGHT flag (also in areatype).
+// The original engine showed only a single switching movie (for a city environment), but
+// GemRB allows for 8 different movies (based on the areatype bit combinations).
 `,
 	"reverbs.2da": `2DA V1.0
 *
@@ -2822,6 +2900,8 @@ Auto-Save
 0 Auto-Save      0
 1 Quick-Save     1
 2 Final-Save     0
+
+// lists save game names and prefixes used by the SaveGame() action
 `,
 	"script.2da": `2DA V1.0
 0
@@ -2831,6 +2911,16 @@ MAX_OBJECT_NESTING        5
 ADDITIONAL_RECT           0
 EXTRA_PARAMETERS_COUNT    0
 TRIGGER_POINT             0
+
+// Details of how script and dialog file objects and triggers should be parsed.
+// Rows:
+//   OBJECT_IDS_COUNT   - the count and names of the IDS identifiers (ea, general, race...)
+//   MAX_OBJECT_NESTING - the maximum number of object filters
+//   ADDITIONAL_RECT    - 1 if the object has an additional rectangle parameter
+//   EXTRA_PARAMETERS_COUNT  - the number of IDS after the string parameter
+//   TRIGGER_POINT      - 1 if the triggers contain an extra point parameter
+//   DIALOG_IDS_ORDER   - iwd2 uses a different evaluation order in dialogs
+//   DIALOG_IDS_COUNT   - as above, OBJECT_IDS_COUNT for dialogs
 `,
 	"shtable.2da": `2DA V1.0
 *
@@ -2884,6 +2974,9 @@ PICK_POCKETS    9597        9463        29
 OPEN_LOCKS      9598        9460        26
 FIND_TRAPS      9599        9462        28
 STEALTH         9600        9461        27
+
+// a table with extra data about thieving skills: ID and several string
+// references. It is referenced by clskills.2da (THIEFSKILL).
 `,
 	"sleep.pro": {
 		b64: "UFJPIFYxLjADABQAAwAAAFRSQV8wNEMARUZGX00wNQAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAABUUkFWRUwAAAAAAAAAAAAAAAAAAAAAAABTVFRSQVZMMgAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAEAAQAAAAAAAAAAZAAAAMUAAf9DADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
@@ -2930,6 +3023,8 @@ STEALTH         9600        9461        27
 32         -1         44         *          12013      0        1      35
 33         -1         45         *          12013      0        1      36
 34         0          0          *          0          3        0      37
+
+// See gemrb/docs/en/Tables/slottype.txt for a detailed explanation
 `,
 	"sparbknp.pro": {
 		b64: "UFJPIFYxLjADABQAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAABUUkFWRUwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAEAAQAAAAAAAAAAZAAAAMMAAf8AADQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
@@ -3081,6 +3176,24 @@ SPPR401 8      17      0
 SPPR502 8      27      0
 SPIN101 8      4       0
 SPWI207 32     0       0
+
+// This table lists spells with special properties or extra data.
+// Columns
+//  - FLAGS is the bit mask of the spell's properties:
+//    1 - spells with identification properties
+//    2 - spells that can be used while silenced
+//    4 - spells that can't be cast during a wild surge
+//    8 - spells that are autocast on rest (targeting individual pcs)
+//   16 - spells that are autocast on rest (whole party AOE like mass cure wounds)
+//   32 - spells that require their ability header targets changed to area (knock)
+//   64 - spells that can target dead actors despite its target type being 1 (pst)
+//  128 - spells that should not be copied to simulacra
+//
+// - AMOUNT and BONUS_LIMIT are currently only used for healing on rest. The
+//  first holds the expected value of the healing die (eg. 2d8), the other
+//  the caster level bonus limit (iwd2 cure light wounds adds up to +5).
+//
+// See also: HasSpecialSpell, CheckSpecialSpell
 `,
 	"spscorch.pro": {
 		b64: "UFJPIFYxLjACABkAAAAAAFRSQV8wOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAABTUEFHU0NITwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEMAAAAAAAAAAAAAAAAAAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -3095,6 +3208,18 @@ SPWI207 32     0       0
 0x6404     16          9
 0x8000     11         13
 0x8200     13         12
+
+// This table enables overriding stance animations for specified avatars.
+//
+// Columns:
+//   STANCE - the stance ID to override
+//   OVERRIDE - the stance ID to use instead
+//
+// Each row can be used to override one stance for one animation. If you need to override
+// multiple stances for the same animations, add one row for each override.
+//
+// Example (Kobold from BG1 - don't use ATTACK_JAB because that animation is for SHOOT):
+// 0x8200     13         12
 `,
 	"start.2da": `2DA V1.0
 *
@@ -3321,8 +3446,19 @@ NORMAL      0
 *
          0 1 2 3 4 5 6 7 8 9 a b c d e f
 PASSABLE 8 1 1 1 1 1 1 1 0 1 8 1 0 8 3 1
-COST  10 4
-SOUND * WAL_04 WAL_01 * WAL_05 WAL_06 WAL_01 WAL_03 * WAL_02 * * * * * WAL_04`,
+SOUND * WAL_04 WAL_01 * WAL_05 WAL_06 WAL_01 WAL_03 * WAL_02 * * * * * WAL_04
+
+// This table describes how the pathfinder must handle searchmap values.
+//
+// The first row contains 16 bitfields, one for each search map value.
+// 1 - passable (can walk through)
+// 2 - travel region
+// 4 - opaque (can't see through)
+// 8 - sidewall (blocks sight specially)
+//
+// The second row defines the walk sound per value (terrain type).
+// If present, it's used instead of the one defined by an actor's animation.
+`,
 	"textscrn.2da": `2DA V1.0
 *
            WINDOW    MUSIC     STRING
@@ -3345,6 +3481,15 @@ ISLON      58        *         17557
 ISLOFF     59        *         17557
 TOSCST     60        *         17557
 TOSCEND    61        *         17557
+
+// This table defines various attributes of text screens used in the games.
+//
+// Columns:
+//   WINDOW - window ID from the GUICHAP pack
+//   MUSIC - music to play
+//   STRING - string to display on the console
+// Rows:
+//   Each row describes one textscreen 2da file.
 `,
 	"thiefscl.2da": `2DA V1.0
 0

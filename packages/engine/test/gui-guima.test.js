@@ -1,6 +1,6 @@
 // Pins for the GUIMA/GUIMACommon/GUIClasses port: the GUIClass createView
-// factory (GUIScript.cpp:1984–2116) and ReplaceSubview (GUIClasses.py:145),
-// WorldMapControl.GetDestinationArea (GUIScript.cpp:2849–2929), the GUIMAP
+// factory (GUIScript.cpp:1985–2117) and ReplaceSubview (GUIClasses.py:145),
+// WorldMapControl.GetDestinationArea (GUIScript.cpp:2850–2930), the GUIMAP
 // window (GUIMA.py:19–252) and the GUIWMAP travel window + MoveToNewArea
 // (GUIMA.py:97–301, GUIMACommon.py:12–57).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -339,7 +339,7 @@ function makeDestination({
 	const game = makeGame({
 		currentArea,
 		worldMapArea: currentArea,
-		// Game::RandomEncounter rewrites its ResRef& argument (Game.cpp:2451)
+		// Game::RandomEncounter rewrites its ResRef& argument (Game.cpp:2535)
 		randomEncounter: (ref) => {
 			if (randomEncounter) ref.value = `${ref.value.slice(0, 4)}10`;
 			return randomEncounter;
@@ -436,10 +436,10 @@ test("GetDestinationArea: a bounty encounter redirects to the link area", () => 
 		randomEncounter: true,
 	});
 	const dict = control.getDestinationArea(true);
-	assert.equal(dict.Destination, "ENCL10", "the rewritten bounty area (GUIScript.cpp:2900–2902)");
+	assert.equal(dict.Destination, "ENCL10", "the rewritten bounty area (GUIScript.cpp:2901–2903)");
 	assert.equal(dict.Entrance, "");
 	assert.equal(dict.Distance, 16); // 20 - (2*4/2)
-	assert.equal(link.EncounterChance, 0); // >=100 decremented (GUIScript.cpp:2894)
+	assert.equal(link.EncounterChance, 0); // >=100 decremented (GUIScript.cpp:2895)
 	assert.deepEqual(worldmap.calls.ambush[0], [HCStrings.Ambush, GUIColors.XPCHANGE]);
 	assert.deepEqual(worldmap.calls.encounterAreas[0].area, "ENCL10");
 });
@@ -1346,7 +1346,7 @@ test("BG2:EE GUIW10 opens the authored GUIWMAP and travels on a destination clic
 		loadWindow: (id, packName, pos) => manager.loadWindow(id, packName, pos),
 		gameControl: eng.control,
 		gamePause: () => 0,
-		// GemRB.CreateMovement (GUIScript.cpp:2773) and ExecuteString (GUIScript.cpp:7880).
+		// GemRB.CreateMovement (GUIScript.cpp:2774) and ExecuteString (GUIScript.cpp:7898).
 		getWorldMap: (area) => eng.getWorldMap(area),
 		CreateMovement: (area, entrance, direction) =>
 			eng.guiScriptSvc().CreateMovement(area, entrance, direction),

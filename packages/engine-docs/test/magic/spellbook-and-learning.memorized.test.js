@@ -4,9 +4,9 @@
 // merely known spell does not short-circuit the learn. The page used to gloss step 1 the
 // other way round ("only a known copy counts"), which inverts the guard.
 // Oracle spans:
-//  - the guard: Actor.cpp:6405–6416 — `if (!(flags & LS_MEMO)) { if (spellbook.HaveSpell(spellname, 0)) return LSR_KNOWN; }`,
+//  - the guard: Actor.cpp:6445–6456 — `if (!(flags & LS_MEMO)) { if (spellbook.HaveSpell(spellname, 0)) return LSR_KNOWN; }`,
 //    with the comment "don't fail if the spell is also memorized (for innates)".
-//  - what HaveSpell(resref, flags) looks at: Spellbook.cpp:281–301 — it walks
+//  - what HaveSpell(resref, flags) looks at: Spellbook.cpp:280–300 — it walks
 //    `spells[i] -> memorizedSpells`, skips `!ms->Flags` (spent slots) and matches the resref;
 //    `knownSpells` is never consulted. `flags & HS_DEPLETE` only decides whether the match is
 //    spent on the way out.

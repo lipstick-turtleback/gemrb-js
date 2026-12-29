@@ -1,7 +1,7 @@
 // r2191 — wave-17 S6 store rows, verified against the oracle:
 //   S6-16  the shopping pane's backpack icon is PRESSED only when the backpack has no empty
 //          slot left; the port tested the FILLED list for emptiness (tautologically true) and
-//          always read PRESSED (GUISTORE.py:1236–1243, `free_slots == 0`).
+//          always read PRESSED (GUISTORE.py:1237–1244, `free_slots == 0`).
 //   S6-17  `StealPressed` feeds `GetVar("LeftIndex")`, the button's row, to ChangeStoreItem raw
 //          (:568–569,1584–1592), so upstream steals another item after a scroll. The port kept
 //          that until STEAL-SCROLL-1 (r2215): the marked item is the stolen one.
@@ -158,7 +158,7 @@ function mkSvc(session, pc) {
 	};
 }
 
-test("W17-S6-16: the backpack icon is PRESSED only when the backpack is full (GUISTORE.py:1236–1243)", () => {
+test("W17-S6-16: the backpack icon is PRESSED only when the backpack is full (GUISTORE.py:1237–1244)", () => {
 	// every slot filled → no free slot → PRESSED
 	let win = mkStealWindow(new WindowManager());
 	bindStoreStealWindow(win, null, mkSvc(mkSession(mkStore()), mkPc([0, 1, 2, 3, 4, 5, 6, 7])));

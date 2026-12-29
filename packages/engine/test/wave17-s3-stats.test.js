@@ -1,6 +1,6 @@
 // Wave-17 slice S3 — the three Actor/CharGen rows:
 //   S3-01  checkOnDeath's `${scriptName}_DEAD` key goes through ieVariable's 32-char buffer
-//          (Actor.cpp:5867–5876, CString.h:156–165) like the other two death-variable sites;
+//          (Actor.cpp:5905–5914, CString.h:156–165) like the other two death-variable sites;
 //   S3-02  the racial save table indexes by BASE constitution (LUCommon.py:207);
 //   S3-03  the level-up HP write adds to MODIFIED current HP and stores it as base
 //          (LUCommon.py:455–456).
@@ -37,7 +37,7 @@ test("W17-S3-01: an over-long death variable is truncated to 32 and logged", () 
 	);
 	// a name that fits is untouched
 	assert.equal(actor.deathVariable("IMOEN_DEAD"), "IMOEN_DEAD");
-	// checkOnDeath's arm goes through the same helper (Actor.cpp:5867–5876)
+	// checkOnDeath's arm goes through the same helper (Actor.cpp:5905–5914)
 	assert.match(
 		source("core/Scriptable/Actor.js"),
 		/this\.deathVariable\(`\$\{this\.getScriptName\(\)\}_DEAD`\)/,
@@ -87,8 +87,8 @@ test("W17-S3-04: the DLG/IDS/DialogHandler cites name the lines they port (rule 
 	const dlg = source("plugins/DLGImporter/DLGImporter.js");
 	assert.match(dlg, /DLGImporter\.cpp:26–30/, "version quirk cite");
 	assert.doesNotMatch(dlg, /DLGImporter\.cpp:100–110/);
-	assert.match(dlg, /GetActionLength[^\n]*DLGImporter\.cpp:222–257|DLGImporter\.cpp:222–257/);
-	assert.doesNotMatch(dlg, /DLGImporter\.cpp:222–264/);
+	assert.match(dlg, /GetActionLength[^\n]*DLGImporter\.cpp:228–263|DLGImporter\.cpp:228–263/);
+	assert.doesNotMatch(dlg, /DLGImporter\.cpp:228–270/);
 	const dialog = source("core/DialogHandler.js");
 	assert.match(dialog, /DialogHandler\.cpp:168/);
 	assert.doesNotMatch(dialog, /DialogHandler\.cpp:167/);

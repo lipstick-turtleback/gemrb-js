@@ -108,13 +108,13 @@ test("r1702 S1: the Actor feedback reads the same Map (no second plain-object al
 
 // ---------- S2: the PST laws pass a null Sender ----------
 
-test("r1702 S2: CheckVariable/PartyHasItem get a null Sender — PartyHasItem (Actor.cpp:7311), in GetDefense's PST block (:7301–7316)", () => {
+test("r1702 S2: CheckVariable/PartyHasItem get a null Sender — PartyHasItem (Actor.cpp:7351), in GetDefense's PST block (:7301–7316)", () => {
 	const actor = new Actor({ hasPCStats: true });
 	const calls = [];
 	const attacker = {
 		getStat: (stat) => {
 			if (stat === IE.IE_GENERAL) return IE.GEN_UNDEAD;
-			if (stat === IE.IE_RACE) return 54; // inside the 53..55 SHADOW_MARK range (Actor.cpp:7308)
+			if (stat === IE.IE_RACE) return 54; // inside the 53..55 SHADOW_MARK range (Actor.cpp:7348)
 			return 0;
 		},
 	};
@@ -272,7 +272,7 @@ const mkColorTarget = () => {
 	};
 };
 
-test("r1702 E1: fxRevealMagic returns NOT_APPLIED and passes an explicit phase 0 (FXOpcodes.cpp:6370–6377)", () => {
+test("r1702 E1: fxRevealMagic returns NOT_APPLIED and passes an explicit phase 0 (FXOpcodes.cpp:6404–6411)", () => {
 	const descriptor = buildFxOpcodes(ctxStub()).find((d) => d.name === "Reveal:Magic");
 	assert.ok(descriptor, "Reveal:Magic is registered");
 	const target = mkColorTarget();
@@ -283,7 +283,7 @@ test("r1702 E1: fxRevealMagic returns NOT_APPLIED and passes an explicit phase 0
 	assert.equal(fx.Parameter1, 0xff00, "the default blue is kept");
 });
 
-test("r1702 E2: fxBriefRGB restarts the global colour phase (FXOpcodes.cpp:2496–2498)", () => {
+test("r1702 E2: fxBriefRGB restarts the global colour phase (FXOpcodes.cpp:2508–2510)", () => {
 	const descriptor = buildFxOpcodes(ctxStub()).find((d) => d.name === "Color:BriefRGB");
 	const target = mkColorTarget();
 	const fx = { Parameter1: 0xff0000, Parameter2: 30 << 16, Opcode: 0x32 };
@@ -327,7 +327,7 @@ test("r1702 E3: fx_play_bam_blended's sticky arm uses GetSequenceDuration (PSTOp
 
 // ---------- I3: item features carry the item's own source ----------
 
-test("r1702 I3: ITM features are stamped SourceRef/SourceType=1 (ITMImporter.cpp:349–357)", () => {
+test("r1702 I3: ITM features are stamped SourceRef/SourceType=1 (ITMImporter.cpp:357–365)", () => {
 	const item = importItem(
 		{
 			extHeaders: [

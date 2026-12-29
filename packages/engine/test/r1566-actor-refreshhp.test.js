@@ -1,4 +1,4 @@
-// r1566 — verify RefreshHP (Actor.cpp:2921–2998) in Actor.js against upstream: single-class
+// r1566 — verify RefreshHP (Actor.cpp:2931–3008) in Actor.js against upstream: single-class
 // bonus = GetHpAdjustment(bonlevel), bonlevel clamped to maxLevelForHpRoll[class-1] when
 // !third; dual-class: oldbonus × clamped old level (+ new-class bonus only when the old
 // class is reactivated; warrior/ranger old class uses STAT_CON_HP_WARRIOR for oldbonus and

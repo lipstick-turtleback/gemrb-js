@@ -159,7 +159,7 @@ test("the three sweeps tombstone exactly the modes their rows mark", () => {
 	assert.deepEqual(survivors(expired), [1, 2, 8, 9]);
 
 	// The pass gets the *full* mode word, so an ABSOLUTE effect is Invalid — not Permanent — and
-	// falls into the duration test (EffectQueue.cpp:1636); this is why it may not mask & 0xff.
+	// falls into the duration test (EffectQueue.cpp:1639); this is why it may not mask & 0xff.
 	const absolute = new EffectQueue({
 		roll: () => 0,
 		resolveEffect: () => -1,

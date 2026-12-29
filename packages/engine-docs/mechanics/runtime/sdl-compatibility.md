@@ -38,8 +38,8 @@ for the GL sources). So the default build compiles the `#else` of every
 
 - Stencils: scratch buffer cleared, sprite copied, stencil copied with
   `stencilAlphaBlender` (dst alpha ×= 1 − stencil alpha), scratch copied to the target
-  (`SDL20Video.cpp:400–432`). Only the alpha channel is a stencil; `Map::DrawStencil`
-  dithers into alpha for this reason (`core/Map.cpp:2364`).
+  (`SDL20Video.cpp:402–433`). Only the alpha channel is a stencil; `Map::DrawStencil`
+  dithers into alpha for this reason (`core/Map.cpp:2357`).
 - GREY/SEPIA/COLOR_MOD/ALPHA_MOD of paletted sprites: palette reshading in
   `SDLSurfaceSprite2D::PrepareForRendering` (`SDLSurfaceSprite2D.cpp:200–237`). RGBA
   sprites get colour/alpha mod from `SDL_SetTextureColorMod/AlphaMod` only. GREY on
@@ -71,6 +71,14 @@ for the GL sources). So the default build compiles the `#else` of every
 
 ## Input
 
+The editable text container sends its screen bounds before starting input on
+focus, keypress and text entry (`TextContainer.cpp:830–837,865–866,945–946`).
+The SDL driver converts both corners with the window target active and then
+restores the previous target. A resize reprojects the rectangle
+(`SDL20Video.cpp:988–992,1069–1085`). The proxy passes window coordinates to
+the video hook. The web adapter can place the IME when the canvas has an
+EditContext. Without one, text entry still works with platform positioning.
+
 Under the SDL driver (the `apps/game` default) the host's own input listeners stand down. `web/input.js` turns host
 keyboard, mouse, wheel and enter/leave into `SDL_Event`s (logical coordinates, button
 auto-capture, unshifted `keysym.sym` plus physical `scancode`, `SDL_TEXTINPUT` after a
@@ -78,36 +86,36 @@ printable key while text input is on, key-ups on focus loss). Explicit
 `SDL_CaptureMouse` (`EventMgr.cpp:259–274`) maps to Pointer Events capture of the canvas
 for the latest press (`canvasMouseCapture`, `web/canvas.js`); a press already
 released by the time the engine polls it needs no capture. `SDLVideoDriver::PollEvents`
-runs inside `SwapBuffers` and the ported `ProcessEvent` chain (`SDL20Video.cpp:856–1035`
-→ `SDLVideo.cpp:143–272`, `TranslateKeycode`, `BlocksEvents`) dispatches to `EventMgr`;
+runs inside `SwapBuffers` and the ported `ProcessEvent` chain (`SDL20Video.cpp:864–1061`
+→ `SDLVideo.cpp:143–274`, `TranslateKeycode`, `BlocksEvents`) dispatches to `EventMgr`;
 `WindowManager` routes to CHU windows and `gameWin`'s `GameControl`. Upstream reads
 `SDL_GetModState()` when an event is processed, not when it was queued. `core->` state the
 driver needs (game control, movie player, AskAndExit, pause, music, config) arrives
 through the driver's `core` seam. Live AR0601: click-to-move, HUD buttons and keymap
 hotkeys (`j` journal) work through SDL alone. `ProcessControllerEvent`
-(`SDL20Video.cpp:780–854`), `ProcessAxisMotion` (`SDLVideo.cpp:274–342`) and the
+(`SDL20Video.cpp:788–862`), `ProcessAxisMotion` (`SDLVideo.cpp:276–344`) and the
 touch/gesture branches are ported and pinned headlessly (`r1337-sdl-gamepad`,
 `r1926-sdl-axis-motion`, `r1338-sdl-touch`); no pad or touch device has been tried live.
 
 The pad's virtual cursor is the driver's own state, not SDL's, and two laws keep it
 alive (INPT-1/INPT-4, [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-event-input-handlers-2026-12-14.md)):
-`ConfigurePointer` (`SDLVideo.cpp:346–349`) forwards straight to
+`ConfigurePointer` (`SDLVideo.cpp:348–351`) forwards straight to
 `gamepadControl.ConfigurePointer` (`GamepadControl.cpp:7–13` — speed = value /
 `JOY_SPEED_MOD` 500, accel = value / 100, both dead zones), the driver keeps no copy of
 its own; and every `SDL_MOUSEMOTION` first re-syncs that cursor with
 `gamepadControl.SetGamepadPosition(x, y)` while `SDL_NumJoysticks() > 0`
-(`SDLVideo.cpp:225–229`). Without the forwarding `GetPointerSpeed()` stays 0 and the left
+(`SDLVideo.cpp:227–231`). Without the forwarding `GetPointerSpeed()` stays 0 and the left
 stick never moves the cursor; without the re-sync the first stick nudge jumps the pointer
 to wherever the pad last left it. `Interface::SetupInputStatics` is the caller
 (`Interface.cpp:326`, `GamepadPointerSpeed`/`…Accel`/`…LDeadZone`/`…RDeadZone`). Pinned by
 `r1337-sdl-gamepad` and `r1926-sdl-axis-motion`.
 
 Key events narrow to GemRB's `KeyboardKey` = `unsigned short` (`EventMgr.h:90`, `:118`) at
-both places C++ does the conversion: `EventMgr::CreateKeyEvent` (`EventMgr.cpp:415–434`)
-and the driver's `SDL_GetKeyFromScancode` character restamp (`SDLVideo.cpp:217`).
+both places C++ does the conversion: `EventMgr::CreateKeyEvent` (`EventMgr.cpp:416–435`)
+and the driver's `SDL_GetKeyFromScancode` character restamp (`SDLVideo.cpp:219`).
 `SDL_Keycode`'s scancode-masked values therefore arrive as their low 16 bits
 (`SDLK_KP_5` 1073741917 → 93): the printable test (`key >= ' ' && key < GEM_LEFT`), the
-text-input swallow (`SDLVideo.cpp:212–217`) and the `(mod << 16) | keycode` hotkey table
+text-input swallow (`SDLVideo.cpp:214–219`) and the `(mod << 16) | keycode` hotkey table
 (`EventMgr.cpp:205–206`) see what upstream sees. Held to 16 bits anywhere else (e.g. the
 full `SDL_Keycode` in a hotkey registration) and the key silently stops matching. Pin:
 `gui-eventmgr`, `sdl20-input` (INPT-2).
@@ -118,7 +126,7 @@ SDL behaviour the input path keeps (round r1330):
   1/80 page make one step, y negated. `sendMouseWheel` is `SDL_SendMouseWheel`
   (SDL_mouse.c, 2.0.18+): per-axis float accumulation reset on a direction flip, whole
   steps in `wheel.x/y`, raw deltas in `preciseX/Y`, an event for every non-zero delta.
-  GemRB reads the integer steps (`SDL20Video.cpp:903–925`, incl. its `unitIsPixels` hack).
+  GemRB reads the integer steps (`SDL20Video.cpp:911–933`, incl. its `unitIsPixels` hack).
 - `SDL_Event` is a byte-exact C union (`SDL_event_union.js`, SDL 2.30, 56 bytes).
   `SDL_PushEvent` encodes the type's member, stamps `SDL_GetTicks()` and sets the press
   `state`. `SDL_PollEvent` turns the caller's event into views over one buffer, so union
@@ -185,7 +193,7 @@ SDL behaviour the input path keeps (round r1330):
   boundaries. The adapter types one code point per keydown (astral characters included),
   except Ctrl or Cmd shortcuts; Ctrl+Alt (AltGr) types. `SDL_InitSubSystem(SDL_INIT_VIDEO)`
   starts text input as `SDL_VideoInit` does; GemRB stops it in `CreateSDLDisplay` once the
-  refresh rate is known (`SDL20Video.cpp`, port :421).
+  refresh rate is known (`SDL20Video.cpp`, port :423).
 - Window events: `sendWindowEvent` drops ENTER/LEAVE when `SDL_WINDOW_MOUSE_FOCUS` already
   matches and FOCUS_GAINED/LOST when `SDL_WINDOW_INPUT_FOCUS` does. The adapter listens to
   `mouseenter`/`mouseleave` (motion to the crossing point first, `Emscripten_HandleMouseFocus`)
@@ -198,7 +206,7 @@ SDL behaviour the input path keeps (round r1330):
 - The clipboard: `@gemrb-js/sdl` keeps a mirror of the system clipboard that the host feeds
   from `paste`/`copy`/`cut` events (`setClipboardMirror`). A browser hands clipboard text
   over only in the `paste` event that follows the Ctrl+V keydown, while GemRB reads
-  `SDL_GetClipboardText` on that keydown (`SDL20Video.cpp:1015–1024`). So `web/input.js`
+  `SDL_GetClipboardText` on that keydown (`SDL20Video.cpp:1041–1050`). So `web/input.js`
   holds the Ctrl+V `SDL_KEYDOWN` until its paste event has filled the mirror (or the
   task ends without one) and then delivers it, and the driver's own paste branch runs
   as on desktop SDL. No synthetic `SDL_TEXTINPUT` is made. GemRB tests only `KMOD_CTRL`, but
@@ -218,7 +226,7 @@ SDL behaviour the input path keeps (round r1330):
 - The display is created at the host's video mode (`createSDLVideo` `width`/`height`),
   with the refresh rate measured from `requestAnimationFrame` beforehand (bounded, 0 if
   rAF stalls). A hidden page waits until it is visible before sampling: at 0 Hz GemRB's
-  `CreateSDLDisplay` returns before its `SDL_StopTextInput` (`SDL20Video.cpp:246–254`), and
+  `CreateSDLDisplay` returns before its `SDL_StopTextInput` (`SDL20Video.cpp:248–256`), and
   text input would stay on (r2321, SWA-20). Where no rate can be measured, the driver is told 60 Hz (LETTERKEYS-1).
 
 - `blitVideoBufferScaled` (host camera zoom, decisions r1102) is a scaled
@@ -241,7 +249,7 @@ ask, and nothing in `plugins/SDLVideo` reads an `SDL_GL_*` name.
 
 **`SDL_Quit` is supplied** (since 2026-12-14): it is `SDL_QuitSubSystem` over
 the whole init set, innermost first (`SDL.c`), and the instance's refcount table
-(`packages/sdl/src/index.js:224–237`, a `Uint8Array(32)` indexed by the flag's most
+(`packages/sdl/src/index.js:226–239`, a `Uint8Array(32)` indexed by the flag's most
 significant bit and saturating at 255) makes it idempotent and re-openable. GemRB's driver never calls it, so it is a host
 convenience rather than a driver need; `packages/sdl/test/sdl-quit.test.js`
 pins the contract.
@@ -250,10 +258,10 @@ pins the contract.
 no-op.** `SDL_SetWindowFullscreen` without `host.setFullscreen`, and
 `SDL_CaptureMouse` without `host.captureMouse`, return `-1` and set
 `SDL_GetError()` to `"<name> is not supported"` (`SDL_Unsupported`,
-`packages/sdl/src/SDL_error.js:42–43`, used at `packages/sdl/src/index.js:595`
-and `:598`). Both are harmless in the driver as written: `SDL_SetWindowFullscreen`
-is only acted on when it returns `GEM_OK` (`SDL20Video.cpp:1085–1087`), and the
-`SDL_CaptureMouse` return is ignored outright (`:1114`), so a refused capture
+`packages/sdl/src/SDL_error.js:42–43`, used at `packages/sdl/src/index.js:597`
+and `:600`). Both are harmless in the driver as written: `SDL_SetWindowFullscreen`
+is only acted on when it returns `GEM_OK` (`SDL20Video.cpp:1158–1167`), and the
+`SDL_CaptureMouse` return is ignored outright (`:1197`), so a refused capture
 simply leaves the canvas uncaptured. The `SDL_CaptureMouse` message is pinned by
 `packages/sdl/test/r1345-sdl-error-paths.test.js:110`.
 
@@ -269,7 +277,7 @@ window and a software renderer whose clear/present are no-ops — and a pushed
 ## The Pixi backend
 
 GemRB's `srcBlender`, `dstBlender`, `oneMinusDstBlender` and `stencilAlphaBlender`
-(`SDL20Video.cpp:40–58`) are arbitrary factor pairs. Pixi's named blend modes do not
+(`SDL20Video.cpp:42–60`) are arbitrary factor pairs. Pixi's named blend modes do not
 cover them, but `GlStateSystem.setBlendMode` reads an open `blendModesMap` and applies
 an entry with `blendFuncSeparate`/`blendEquationSeparate`; `render/pixi.js:10–12` states
 that contract and `render/pixi.js:95` registers each decomposed SDL mode in
@@ -332,8 +340,8 @@ SDL_mixer 2.x semantics (`SDL_mixer.js`), and the driver relies on each of them:
 | `Mix_SetPosition` stereo: the far ear is attenuated by quadrant, the distance is scaled by `(255 − d)/255`, and L/R are swapped past 180°     | effect_position.c | GemRB's "+180° when the hardware reports 2 channels" (SDLAudio.cpp:29–30)                                     |
 | `Mix_RegisterEffect` hands an effect a copy of the channel before its volume; on `MIX_CHANNEL_POST` it gets the finished mix                  | mixer.c           | the echo of an area ([Echo](../presentation/audio.md#echo-of-the-place-echo-1)); upstream does not use it     |
 | `Mix_FadeOutChannel` ramps the channel volume on `SDL_GetTicks`, halts at the end and restores `fade_volume_reset`                            | mixer.c           | `StopLooping` (SDLAudio.cpp:170–177)                                                                          |
-| A `Mix_HookMusic` hook runs in every callback, before the channels; `Mix_PauseMusic`/`Mix_HaltMusic` only touch SDL_mixer's own music player  | mixer.c, music.c  | the music `RingBuffer` drain (SDLAudio.cpp:300–314)                                                           |
-| `checkchunkintegral` trims `alen` to whole frames and refuses an empty chunk                                                                  | mixer.c           | `LoadSound`'s `len * len_ratio` resize (SDLAudio.cpp:394–398)                                                 |
+| A `Mix_HookMusic` hook runs in every callback, before the channels; `Mix_PauseMusic`/`Mix_HaltMusic` only touch SDL_mixer's own music player  | mixer.c, music.c  | the music `RingBuffer` drain (SDLAudio.cpp:303–317)                                                           |
+| `checkchunkintegral` trims `alen` to whole frames and refuses an empty chunk                                                                  | mixer.c           | `LoadSound`'s `len * len_ratio` resize (SDLAudio.cpp:397–401)                                                 |
 | Integer mixing uses `ADJUST_VOLUME` (`s * v / 128`, truncating) and clamps                                                                    | SDL_mixer.c       | chunk × channel volumes (SDLAudio.cpp:107, 156)                                                               |
 
 Host limits (recorded in the driver header and in decisions.md r1698):
@@ -347,4 +355,4 @@ Host limits (recorded in the driver header and in decisions.md r1698):
 - One script processor at a time: a reopen detaches the previous one first, and a refused
   `createScriptProcessor` fails the open with a logged reason (r2320).
 - The browser device runs at 22050 Hz (SDLAudio's rate). At other rates, SDLAudio's
-  `length * cvt.len_ratio` stream resize can leave a fractional frame (SDLAudio.cpp:239).
+  `length * cvt.len_ratio` stream resize can leave a fractional frame (SDLAudio.cpp:242).

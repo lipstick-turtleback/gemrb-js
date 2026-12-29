@@ -1,7 +1,7 @@
 // The GUISTORE:7 rent/rooms window. Pins found-issues row 2: a room whose
 // `AvailableRooms` bit is clear must be drawn disabled, priced as unavailable and
-// carry no press — `GUISTORE.py:916–935` gates every row on
-// `Store['StoreRoomPrices'][i]`, and `GUIScript.cpp:7134–7145` builds that tuple
+// carry no press — `GUISTORE.py:917–936` gates every row on
+// `Store['StoreRoomPrices'][i]`, and `GUIScript.cpp:7152–7163` builds that tuple
 // with `Py_None` for every room whose bit is clear (the port's earlier test was a
 // bare `price != 0`, so an unavailable room stayed clickable and Rent charged).
 // SPDX-License-Identifier: GPL-2.0-or-later

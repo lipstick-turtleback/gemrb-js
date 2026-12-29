@@ -26,7 +26,7 @@ test("DrawActorSprite: transparent tint skips; parts blit with COLOR_MOD", () =>
 	assert.equal(n, 0);
 	Actor.prototype.drawActorSprite.call(ctx, { x: 0, y: 0 }, 0, parts, { a: 255 });
 	assert.equal(n, 1);
-	assert.ok(flags & BlitFlags.COLOR_MOD, "COLOR_MOD when palette unlocked (Actor.cpp:8330–8336)");
+	assert.ok(flags & BlitFlags.COLOR_MOD, "COLOR_MOD when palette unlocked (Actor.cpp:8373–8376)");
 	assert.equal(flags & BlitFlags.HALFTRANS, 0, "an opaque tint adds no transparency");
 	Actor.prototype.drawActorSprite.call(ctx, { x: 0, y: 0 }, 0, parts, { a: 128 });
 	assert.ok(flags & BlitFlags.ALPHA_MOD, "ALPHA_MOD for a translucent tint");

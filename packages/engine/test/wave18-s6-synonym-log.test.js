@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Wave-18 S6-05 — the setup pass's retry diagnostics (W18-S6-05).
 //
-// Upstream's `CheckSynonym` (GameScript.cpp:1373–1381, called at :1438/:1494/:1546) is a plain
+// Upstream's `CheckSynonym` (GameScript.cpp:1377–1385, called at :1438/:1494/:1546) is a plain
 // two-string log: `"{} is a synonym of {}"` with the IDS symbol and the **link table's** name for
 // the shared handler (`names[i].Name`). The port printed `<symbol> is a synonym of <id> <symbol>`
 // (printFunction) — a number and a duplicate symbol where upstream names the first link whose
 // function matches.
 //
 // The neighbouring "Couldn't assign function to …" limb (printed by
-// `printFunction(buffer, table, j)`, GameScript.cpp:1333–1341) uses `table->GetValueIndex(j)`
+// `printFunction(buffer, table, j)`, GameScript.cpp:1337–1345) uses `table->GetValueIndex(j)`
 // **unmasked**, so a condition trigger reports 16404, not the masked 20. The port printed the
 // masked id.
 
@@ -47,7 +47,7 @@ function initialize(symbolText, options = {}) {
 	});
 }
 
-test("W18-S6-05: the retry synonym line names the link table's own name (GameScript.cpp:1373–1381)", () => {
+test("W18-S6-05: the retry synonym line names the link table's own name (GameScript.cpp:1377–1385)", () => {
 	const logs = [];
 	const shared = () => {};
 	initialize(
@@ -71,7 +71,7 @@ test("W18-S6-05: the retry synonym line names the link table's own name (GameScr
 	);
 });
 
-test("W18-S6-05: an unresolved row prints its unmasked IDS value (GameScript.cpp:1333–1341)", () => {
+test("W18-S6-05: an unresolved row prints its unmasked IDS value (GameScript.cpp:1337–1345)", () => {
 	const logs = [];
 	initialize(
 		{

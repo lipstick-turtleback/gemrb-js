@@ -403,7 +403,7 @@ export function renderToRgba({ video, screenBuffer }, manager, w, h) {
 	const rgba = new Uint8Array(w * h * 4);
 	for (let y = 0; y < h; y++) {
 		for (let x = 0; x < w; x++) {
-			const i = y * pitch + x * 3; // GetScreenshot reads BGR24 (SDL20Video.cpp:732)
+			const i = y * pitch + x * 3; // GetScreenshot reads BGR24 (SDL20Video.cpp:733)
 			const o = (y * w + x) * 4;
 			rgba[o] = pixels[i + 2];
 			rgba[o + 1] = pixels[i + 1];

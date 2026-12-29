@@ -1,4 +1,4 @@
-// Real-disc pin for MoveGlobalObjectCore (GSUtils.cpp:2681–2707): moving the protagonist
+// Real-disc pin for MoveGlobalObjectCore (GSUtils.cpp:2716–2742): moving the protagonist
 // to a target's area relocates the actor (MoveBetweenAreasCore path).
 // SPDX-License-Identifier: GPL-2.0-or-later
 

@@ -23,7 +23,7 @@ function setup(action, trigger) {
 }
 
 test("PSTEE-5: PST:EE's same-value action pairs are synonyms, as upstream binds one function to both", () => {
-	// The rows as PST:EE's ACTION.IDS writes them (GameScript.cpp:558/957, 564/1003, 916–917, 875/879).
+	// The rows as PST:EE's ACTION.IDS writes them (GameScript.cpp:562/957, 564/1003, 916–917, 875/879).
 	const logs = setup(
 		[
 			"IDS V1.0",

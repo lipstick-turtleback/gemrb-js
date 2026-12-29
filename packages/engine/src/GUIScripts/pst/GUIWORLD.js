@@ -98,7 +98,7 @@ export function dialogEnded(_svc) {
  */
 export function closeContinueWindow(svc) {
 	// :46 — a missing DialogOption is Python None, i.e. Py_NoneAsInt (−12345), which
-	// DialogHandler.cpp:406 refuses; 0 would run transition 0 (found-issues DLG-1).
+	// DialogHandler.cpp:428 refuses; 0 would run transition 0 (found-issues DLG-1).
 	const option = svc.getVar?.("DialogOption") ?? PY_NONE_AS_INT;
 	svc.setVar?.("DialogChoose", option);
 }

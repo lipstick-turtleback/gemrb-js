@@ -34,7 +34,7 @@ async function demoCreature(resRef) {
 	return { bytes, cre: parseCre({ name: resRef, bytes }) };
 }
 
-/** Eleven dwords at 0x2a0, read in the oracle's order (CREImporter.cpp:1385–1396). */
+/** Eleven dwords at 0x2a0, read in the oracle's order (CREImporter.cpp:1389–1400). */
 function sectionTable(bytes) {
 	const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	const at = [];

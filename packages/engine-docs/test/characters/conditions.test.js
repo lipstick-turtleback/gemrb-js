@@ -85,7 +85,7 @@ test("State:Stun is skipped for a dead or cutscene target and otherwise only stu
 	assert.ok(live.stateGet(IE.STATE_STUNNED));
 	// STATE_STILL = STUNNED|FROZEN|PETRIFIED, so the immobility machinery picks it up...
 	assert.ok(live.immobile());
-	// ...but a stun is not helpless, so its scripts keep ticking (Map.cpp:509)
+	// ...but a stun is not helpless, so its scripts keep ticking (Map.cpp:510)
 	assert.equal(live.stateGet(IE.STATE_HELPLESS), 0);
 
 	const dead = actor();
@@ -155,7 +155,7 @@ test("Overlay:Web adds helplessness on top of the hold, and FreeAction is IWD-on
 	assert.equal(a.getStat(IE.IE_HELD), 1);
 	// the one crowd-control setter that also sets HELPLESS, so scripts are skipped
 	assert.ok(a.stateGet(IE.STATE_HELPLESS));
-	// SS_FREEACTION is written by the IWD2 opcodes only (IWDOpcodes.cpp:2482), so on a
+	// SS_FREEACTION is written by the IWD2 opcodes only (IWDOpcodes.cpp:2489), so on a
 	// BG2 profile this gate can never fire — the chapter calls it dead on BG2
 	const freed = actor();
 	freed.setSpellState(OpcodeParams.SS_FREEACTION);

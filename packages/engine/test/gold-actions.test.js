@@ -40,7 +40,7 @@ test("addGold accumulates, clamps at 0, ignores 0", () => {
 	assert.equal(g.partyGold, 0, "0 is a no-op");
 });
 
-test("addGold shows GotGold/LostGold in the gold colour (Game.cpp:1414–1427)", () => {
+test("addGold shows GotGold/LostGold in the gold colour (Game.cpp:1418–1431)", () => {
 	const events = [];
 	const displaymsg = {
 		displayConstantStringValue: (idx, color, value) => events.push([idx, color, value]),

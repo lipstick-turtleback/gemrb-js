@@ -2,9 +2,9 @@
 // What a condition *does*, of mechanics/characters/conditions.md — the two laws the
 // opcode test (`conditions.test.js`) cannot see:
 //  - Map::UpdateScripts skips an actor whose STATE_HELPLESS is set, and only that bit
-//    (Map.cpp:505–512): a stun, or a bare STATE_SLEEP with no HELPLESS, still ticks;
+//    (Map.cpp:506–513): a stun, or a bare STATE_SLEEP with no HELPLESS, still ticks;
 //  - State:Helpless (op 39) writes HELPLESS|SLEEP together, and Awaken (op 2) cures
-//    only the sleep bit (FXOpcodes.cpp:2225–2227, 1069), so which side the bit landed
+//    only the sleep bit (FXOpcodes.cpp:2237–2239, 1069), so which side the bit landed
 //    on decides whether it survives ResetStats.
 // The map is the engine's own AreaMap with real Actors; only Actor#update and the
 // fxqueue are recorders, because the law is which actors the loop reaches.
@@ -53,7 +53,7 @@ test("only STATE_HELPLESS stops the script pass — a stun or bare sleep still t
 	const stunned = queued(area, game, 200);
 	stunned.Modified[IE.IE_STATE_ID] = IE.STATE_STUNNED; // STILL, not HELPLESS
 	const asleep = queued(area, game, 300);
-	asleep.Modified[IE.IE_STATE_ID] = IE.STATE_SLEEP; // the Map.cpp:506 comment's case
+	asleep.Modified[IE.IE_STATE_ID] = IE.STATE_SLEEP; // the Map.cpp:507 comment's case
 	const held = queued(area, game, 400);
 	held.Modified[IE.IE_STATE_ID] = IE.STATE_HELPLESS | IE.STATE_SLEEP;
 
@@ -64,9 +64,9 @@ test("only STATE_HELPLESS stops the script pass — a stun or bare sleep still t
 		[0, 1, 1, 0],
 		"HELPLESS alone and HELPLESS|SLEEP are skipped; a stun or a bare sleep is not",
 	);
-	// fxqueue.Cleanup() sits before the check (Map.cpp:501): the skipped actor still got it.
+	// fxqueue.Cleanup() sits before the check (Map.cpp:502): the skipped actor still got it.
 	assert.equal(helpless.cleaned, 1);
-	// SetInternalFlag(IF_JUSTDIED, NAND) is the skip's only side effect (Map.cpp:510).
+	// SetInternalFlag(IF_JUSTDIED, NAND) is the skip's only side effect (Map.cpp:511).
 	assert.equal(helpless.getInternalFlag() & IF.JUSTDIED, 0);
 	assert.ok(stunned.getInternalFlag() & IF.JUSTDIED, "a skipped-less actor keeps the flag");
 });
@@ -154,7 +154,7 @@ function sleeper() {
 
 const stateOf = (a) => a.Modified[IE.IE_STATE_ID] & (IE.STATE_HELPLESS | IE.STATE_SLEEP);
 
-test("op 39 sets HELPLESS|SLEEP on the side its timing mode names (FXOpcodes.cpp:2225–2227)", () => {
+test("op 39 sets HELPLESS|SLEEP on the side its timing mode names (FXOpcodes.cpp:2237–2239)", () => {
 	const h = harness();
 	const duration = sleeper();
 	const { fx } = h.run("State:Helpless", duration, { TimingMode: FX_DURATION.INSTANT_LIMITED });
@@ -162,7 +162,7 @@ test("op 39 sets HELPLESS|SLEEP on the side its timing mode names (FXOpcodes.cpp
 	assert.equal(stateOf(duration), IE.STATE_HELPLESS | IE.STATE_SLEEP);
 	assert.equal(duration.BaseStats[IE.IE_STATE_ID] & (IE.STATE_HELPLESS | IE.STATE_SLEEP), 0);
 	assert.equal(duration.hasSpellState(OpcodeParams.SS_NOAWAKE), true, "Parameter2 0, no EE");
-	assert.equal(duration.InterruptCasting, true, "sleep interrupts casting (FXOpcodes.cpp:2240)");
+	assert.equal(duration.InterruptCasting, true, "sleep interrupts casting (FXOpcodes.cpp:2252)");
 
 	const permanent = sleeper();
 	h.run("State:Helpless", permanent, { TimingMode: FX_DURATION.INSTANT_PERMANENT });
@@ -173,7 +173,7 @@ test("op 39 sets HELPLESS|SLEEP on the side its timing mode names (FXOpcodes.cpp
 	);
 });
 
-test("Awaken clears the sleep bit, the sleep effects and nothing else (FXOpcodes.cpp:1069)", () => {
+test("Awaken clears the sleep bit, the sleep effects and nothing else (FXOpcodes.cpp:1076)", () => {
 	const h = harness();
 	// A duration sleep: HELPLESS lives in Modified, so a refresh drops it with the effect.
 	const shortSleep = sleeper();

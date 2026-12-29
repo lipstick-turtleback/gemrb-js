@@ -97,11 +97,11 @@ export class SPLExtHeader {
 	}
 }
 
-// spell resref prefixes by type (GSUtils.cpp:147)
+// spell resref prefixes by type (GSUtils.cpp:145)
 const spellSuffices = ["SPIT", "SPPR", "SPWI", "SPIN", "SPCL"];
 
 /**
- * ResolveSpellName, numeric overload (GSUtils.cpp:167–177) — spell number →
+ * ResolveSpellName, numeric overload (GSUtils.cpp:165–175) — spell number →
  * resref. Types above 4 fold back to 0 (SPIT), unlike the action overload.
  * JS returns the string instead of writing an out-param.
  */
@@ -114,7 +114,7 @@ export function resolveSpellNameFromNumber(number) {
 }
 
 /**
- * ResolveSpellName, action overload (GSUtils.cpp:151–166) — the Spell[RES]
+ * ResolveSpellName, action overload (GSUtils.cpp:149–164) — the Spell[RES]
  * polymorphism: an explicit resref0 wins, otherwise int0 encodes type*1000+id
  * and type > 4 FAILS (no fold). GameData::Exists checks the resource sources
  * without opening a spell.
@@ -131,7 +131,7 @@ export function resolveSpellName(action, gameData) {
 	return { ok: spellResourceExists(gameData, spellRes), spellRes };
 }
 
-/** Resource-only check (GSUtils.cpp:164, Scriptable.cpp:1221,1243,1477). */
+/** Resource-only check (GSUtils.cpp:162, Scriptable.cpp:1224,1246,1480). */
 export function spellResourceExists(gameData, spellRef, lookup = gameData) {
 	if (typeof gameData?.exists === "function") {
 		return gameData.exists(spellRef, SClassID.IE_SPL_CLASS_ID, true);
@@ -144,7 +144,7 @@ export function spellResourceExists(gameData, spellRef, lookup = gameData) {
 }
 
 /**
- * ResolveSpellNumber (GSUtils.cpp:178–194) — resref → spell number, the
+ * ResolveSpellNumber (GSUtils.cpp:176–192) — resref → spell number, the
  * inverse mapping. The prefix must be one of the five suffices; the tail
  * must parse to a nonzero unsigned. 0xffffffff means "not a spell number".
  */
@@ -163,7 +163,7 @@ export function resolveSpellNumber(spellRef) {
 }
 
 /**
- * GetSpellDistance (GSUtils.cpp:2019–2046) — the spell's casting distance
+ * GetSpellDistance (GSUtils.cpp:2051–2078) — the spell's casting distance
  * for the sender; 0x7fffffff marks "no distance needed" (targeting mode 3).
  * With a nonzero target the distance is angle-adjusted to pixels (doors
  * measure from TrapLaunch). Lives here, not GSUtils, so the cast pipeline
@@ -176,7 +176,7 @@ export function getSpellDistance(spellRes, sender, target = new Point(), gameDat
 		return 0;
 	}
 	const dist = spl.getCastingDistance(sender);
-	gameData?.freeSpell?.(spl, spellRes, false); // GSUtils.cpp:2029
+	gameData?.freeSpell?.(spl, spellRes, false); // GSUtils.cpp:2061
 	// special return values (0x7fffffff = the spell doesn't need distance)
 	if (dist > 0xff000000) return 0x7fffffff;
 	if (!target.isZero()) {
@@ -232,7 +232,7 @@ export class Spell {
 	}
 
 	/**
-	 * Copy-ctor stand-in (Scriptable.cpp:1348–1349 `Spell spl(*splBase)`) — the cast
+	 * Copy-ctor stand-in (Scriptable.cpp:1351–1352 `Spell spl(*splBase)`) — the cast
 	 * pipeline mutates the copy (wild surge target/projectile mods), never
 	 * the cached base. Scalars copy by value; headers and features deep-copy.
 	 * Port addition: upstream's copy is the compiler-generated `Spell` copy ctor
@@ -345,7 +345,7 @@ export class Spell {
 			spellfocus = [],
 			spldurat = () => null,
 			round_sec = services.roundSec?.() ?? 6, // Spell.cpp:222, Interface.cpp:903
-			// Spell.cpp:269 → EffectQueue::OverrideTarget (EffectQueue.cpp:2332–2338), the
+			// Spell.cpp:269 → EffectQueue::OverrideTarget (EffectQueue.cpp:2335–2341), the
 			// same law as Item.GetEffectBlock: the injected opcode table's
 			// EFFECT_PRESET_TARGET bit, warned once when no table is supplied (r1707).
 			overrideTarget = (fx) => {

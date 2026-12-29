@@ -67,7 +67,7 @@ test("rest casts group healing first, then strongest healing, then round-robin u
 	]);
 });
 
-test("a group cast repeats while anyone is injured — the void cast result is ignored (Scriptable.cpp:1241, Game.cpp:2057–2062; fixed r1596)", () => {
+test("a group cast repeats while anyone is injured — the void cast result is ignored (Scriptable.cpp:1244, Game.cpp:2105–2110; fixed r1596)", () => {
 	let calls = 0;
 	const game = new Game({
 		gameData: new GameData({
@@ -95,7 +95,7 @@ test("player cutscene takes priority over the text dream and ARE movies override
 	const calls = [];
 	const game = new Game({
 		gameData: new GameData({
-			// gamedata->Exists("player1d", IE_BCS_CLASS_ID, true) (Game.cpp:1973)
+			// gamedata->Exists("player1d", IE_BCS_CLASS_ID, true) (Game.cpp:2002)
 			exists: (ref) => ref === "player1d",
 			loadTable: (name) =>
 				name === "restmov"
@@ -126,7 +126,7 @@ test("player cutscene takes priority over the text dream and ARE movies override
 	assert.equal(game.playRestDream(-1, map), false);
 	assert.equal(calls.length, 3);
 	// Day/night transition movie: upstream picks nightmovies (col 2) when it IS day
-	// and daymovies (col 1) at night (Game.cpp:1508–1510) — verbatim, inversion included
+	// and daymovies (col 1) at night (Game.cpp:1512–1514) — verbatim, inversion included
 	const daynight = new Table(
 		"2DA V1.0\n*\nREST DAY NIGHT\nDEFAULT camp daymv0 nightmv0\nCITY inn daymv nightmv\n",
 	);
@@ -144,8 +144,9 @@ test("text dream advances only after its chapter and chance gates and grants the
 	let roll = 34;
 	const game = new Game({
 		gameData: new GameData({
+			getResourceStream: (name) => (name === "drmtxt2" ? { size: 10 } : null),
 			loadTable: (name) => (name === "drmtxt2" ? text : null),
-			// gamedata->Exists(TextScreen, IE_2DA_CLASS_ID) (Game.cpp:1722)
+			// gamedata->Exists(TextScreen, IE_2DA_CLASS_ID) (Game.cpp:1738)
 			exists: (name) => name === "drmtxt2",
 		}),
 		rand: () => roll,
@@ -165,7 +166,7 @@ test("text dream advances only after its chapter and chance gates and grants the
 });
 
 test("a chapter that has not passed the dream counter draws nothing at all", () => {
-	// Game.cpp:1722 is one `&&` chain, so C++ stops at the first false limb:
+	// Game.cpp:1738 is one `&&` chain, so C++ stops at the first false limb:
 	// `chapter > dream` guards the `Roll(1,100,0)`, which in turn guards `Exists`.
 	// A precomputed roll would move the random stream on a rest that shows no
 	// dream, so every later draw in the session would differ from upstream.
@@ -221,4 +222,9 @@ test("full rest installs healed-message protection and the opcode clears its sec
 	effect.Parameter2 = 4;
 	desc.fn(null, actor, effect);
 	assert.equal(effect.Parameter2, 0);
+});
+
+test("an empty drmtxt2 placeholder cannot trigger a dream (Game.cpp:1760–1764)", () => {
+	const game = new Game({ gameData: { getResourceStream: () => ({ size: 0 }) } });
+	assert.equal(game.hasTextDreams(), false);
 });

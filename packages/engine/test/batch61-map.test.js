@@ -22,7 +22,7 @@ const mkActor = (o = {}) => ({
 	...o,
 });
 
-test("HasActor (Map.cpp:2578) / GetActorByResource (Map.cpp:2174)", () => {
+test("HasActor (Map.cpp:2571) / GetActorByResource (Map.cpp:2165)", () => {
 	const m = new AreaMap("test");
 	const a = mkActor({ scriptName: "guard01" });
 	m.actors.push(a);
@@ -114,7 +114,7 @@ test("GetScriptablesInRect collects doors/containers/infopoints (Map.cpp:360–3
 	assert.ok(list.includes(ip));
 });
 
-test("WhichEdge converts world pixels before scaling travel-region direction (Map.cpp:2722–2744)", () => {
+test("WhichEdge converts world pixels before scaling travel-region direction (Map.cpp:2715–2737)", () => {
 	const m = new AreaMap("test");
 	m.tileProps = { size: { w: 10, h: 10 } };
 	m.getBlocked = () => 0; // no TRAVEL
@@ -148,7 +148,7 @@ test("GetRandomEnemySeen pc group picks evil (Map.cpp:417–438)", () => {
 	const evil = { getStat: () => IE.EA_EVILCUTOFF, Pos: new Point(0, 0) };
 	const good = { getStat: () => IE.EA_PC, Pos: new Point(0, 0) };
 	m.getAllActorsInRadius = () => [evil];
-	// GetGroup (GSUtils.cpp:1920–1929) reads the origin's EA
+	// GetGroup (GSUtils.cpp:1954–1963) reads the origin's EA
 	let ea = IE.EA_PC;
 	const origin = { Pos: new Point(0, 0), getVisualRange: () => 30, getStat: () => ea };
 	assert.equal(m.getRandomEnemySeen(origin), evil, "a PC sees an evil neighbour");
@@ -161,7 +161,7 @@ test("GetRandomEnemySeen pc group picks evil (Map.cpp:417–438)", () => {
 
 // ── ground piles (round 513) ────────────────────────────────────────────────
 
-test("GetPile reuses the heap in the searchmap cell (Map.cpp:3237–3254)", () => {
+test("GetPile reuses the heap in the searchmap cell (Map.cpp:3230–3247)", () => {
 	const m = new AreaMap("test");
 	m.tileMap = new TileMap();
 	const pile = m.getPile(new Point(34, 29));
@@ -173,12 +173,12 @@ test("GetPile reuses the heap in the searchmap cell (Map.cpp:3237–3254)", () =
 	assert.equal(m.tileMap.getContainers().length, 1);
 });
 
-test("AddItemToLocation drops into pile (Map.cpp:3256–3260)", () => {
+test("AddItemToLocation drops into pile (Map.cpp:3249–3253)", () => {
 	const m = new AreaMap("test");
 	const added = [];
 	const pile = { addItem: (item) => added.push(item) };
 	m.tileMap = {
-		// Map.getPile asks the BBOX lookup (Map.cpp:3245 → TileMap.cpp:175–197), not the
+		// Map.getPile asks the BBOX lookup (Map.cpp:3238 → TileMap.cpp:175–197), not the
 		// exact-Pos one: GetContainerByPosition is a different overload (TileMap.cpp:199–222).
 		getContainer: () => pile,
 		getContainerByPosition: () => pile,
@@ -189,7 +189,7 @@ test("AddItemToLocation drops into pile (Map.cpp:3256–3260)", () => {
 
 // ── height / lighting (round 517) ───────────────────────────────────────────
 
-test("GetHeight / GetLighting convert world pixels to searchmap cells (Map.cpp:2282–2292)", () => {
+test("GetHeight / GetLighting convert world pixels to searchmap cells (Map.cpp:2273–2283)", () => {
 	const palette = new Palette();
 	palette.setColor(0, new Color(0, 0, 0, 255));
 	palette.setColor(1, new Color(255, 255, 255, 255));
@@ -213,7 +213,7 @@ test("GetHeight / GetLighting convert world pixels to searchmap cells (Map.cpp:2
 
 // ── actor queries (round 524) ───────────────────────────────────────────────
 
-test("GetActorCount (Map.cpp:1987) / GetActorByGlobalID (Map.cpp:1859) / GetActorByScriptName (Map.cpp:2184)", () => {
+test("GetActorCount (Map.cpp:1969) / GetActorByGlobalID (Map.cpp:1841) / GetActorByScriptName (Map.cpp:2175)", () => {
 	const m = new AreaMap("test");
 	const a1 = {
 		getGlobalID: () => 10,

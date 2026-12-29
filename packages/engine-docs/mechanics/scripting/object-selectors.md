@@ -12,7 +12,7 @@ nesting and disables additional rectangles.
 
 An operand describes a search. The caller supplies the sender, map, target flags, profile and a separate missing-object bit. Preserve three possible outcomes through resolution — no list, an allocated list with zero entries, or an ordered list of scriptables. They drive different fallback paths. A direct membership question and a request for the first target also use different algorithms.
 
-Read script.2da before parsing. In GemRB's BG1, BG2, BG:EE and BG2:EE profiles the serialized integers are EA, GENERAL, RACE, CLASS, SPECIFIC, GENDER, ALIGNMEN, then five OBJECT.IDS slots. A quoted name follows. Classic IWD/HoW uses ALIGN for the last predicate and permits an intervening rectangle. The port’s [IWD:EE tables](../../../engine/src/data/unhardcoded/iwdee.js) inherit the BG2:EE layout. Classic PST serializes nine fields (EA, FACTION, TEAM, then the BG order with ALIGN), an optional rectangle, and an `[x,y]` point on every trigger. PST:EE does not: all 133 236 object lines in its compiled scripts use the BG2:EE layout, and its triggers carry no point, so the port's [PST:EE tables](../../../engine/src/data/unhardcoded/pstee.js) take bg2ee's `script.2da` ([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-pstee-script-objects-2026-12-14.md), PSTEE-4). Validate the configured counts against ten object fields and five filter slots. Read any profile-specific trailing fields separately. See GameScript.cpp:1266–1282,1666–1696 and ParseBCS.cpp:48–101.
+Read script.2da before parsing. In GemRB's BG1, BG2, BG:EE and BG2:EE profiles the serialized integers are EA, GENERAL, RACE, CLASS, SPECIFIC, GENDER, ALIGNMEN, then five OBJECT.IDS slots. A quoted name follows. Classic IWD/HoW uses ALIGN for the last predicate and permits an intervening rectangle. The port’s [IWD:EE tables](../../../engine/src/data/unhardcoded/iwdee.js) inherit the BG2:EE layout. Classic PST serializes nine fields (EA, FACTION, TEAM, then the BG order with ALIGN), an optional rectangle, and an `[x,y]` point on every trigger. PST:EE does not: all 133 236 object lines in its compiled scripts use the BG2:EE layout, and its triggers carry no point, so the port's [PST:EE tables](../../../engine/src/data/unhardcoded/pstee.js) take bg2ee's `script.2da` ([audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-pstee-script-objects-2026-12-14.md), PSTEE-4). Validate the configured counts against ten object fields and five filter slots. Read any profile-specific trailing fields separately. See GameScript.cpp:1270–1286,1666–1696 and ParseBCS.cpp:48–101.
 
 ```text
 OB
@@ -22,7 +22,7 @@ OB
 This example asks for LastSeenBy(Myself). Start with no matching identifiers. Slot 1 builds a singleton containing the sender. Slot 18 replaces it with the actor whose ID the sender remembers. The first zero ends dispatch. In text compilation, inserting each nested function at the front gives this execution order. An omitted inner operand can supply Myself (ParseText.cpp:97–145).
 
 - For an IWD rectangle [x.y.right.bottom] store (x, y, right − x, bottom − y). The reader tolerates the rectangle being absent.
-- Collapse an empty name, zero first filter and all-zero primary fields to null. A rectangle or later nonzero filter alone cannot save that operand. For a trigger expecting an object, record the missing flag on a null operand. For an action expecting an object, check both override slot 0 and subject slot 1 for null before setting it (GameScript.cpp:2342–2355, ParseBCS.cpp:131,259–262).
+- Collapse an empty name, zero first filter and all-zero primary fields to null. A rectangle or later nonzero filter alone cannot save that operand. For a trigger expecting an object, record the missing flag on a null operand. For an action expecting an object, check both override slot 0 and subject slot 1 for null before setting it (GameScript.cpp:2375–2388, ParseBCS.cpp:138,266–269).
 - A manually allocated all-zero object bypasses this normalization. It seeds no actors and can finish as an empty list. A null operand takes the special enumeration path below.
 
 IESDP file_formats/ie_formats/bcs.htm:155–175, NearInfinity src/org/infinity/resource/bcs/BcsObject.java:20–42 and WeiDU src/bcs.ml:492–505 agree on the BG field order and nested identifier slots. NearInfinity maps the seven target fields to internal positions 0 and 3–8. Those skipped internal positions consume no extra words on disk. Read the IWD rectangle before the name. These sources establish the encoding. GemRB supplies the execution semantics below.
@@ -90,7 +90,7 @@ CLASS ordinarily tests GetActiveClass(). For these eight values, sum the indicat
 | 208   | Druid + Shaman          | Thief                      |
 | 209   | Ranger                  | Mage + Sorcerer            |
 
-[`object-selectors.iwd2.test.js`](../../test/scripting/object-selectors.iwd2.test.js) drives both columns through the real `idClass`: each query is answered by each of its IWD2 members alone, the BG member of the same id must _not_ answer it under `RULES_3ED` (202 is Mage+Sorcerer on BG and Bard on IWD2; 209 is the mirror), and the specific-class arm still reads `GetActiveClass()`. GemRB explicitly calls the Shaman inclusion a guess. It is reproducible in that implementation. Retail equivalence remains unverified. For profiles using ClassMask, first test bit (active class − 1), then intersection with the actor class mask. AVClass always succeeds in this implementation. See Objects.cpp:1204–1386, includes/ie_stats.h and Actor.cpp:5162–5187,11655–11680.
+[`object-selectors.iwd2.test.js`](../../test/scripting/object-selectors.iwd2.test.js) drives both columns through the real `idClass`: each query is answered by each of its IWD2 members alone, the BG member of the same id must _not_ answer it under `RULES_3ED` (202 is Mage+Sorcerer on BG and Bard on IWD2; 209 is the mirror), and the specific-class arm still reads `GetActiveClass()`. GemRB explicitly calls the Shaman inclusion a guess. It is reproducible in that implementation. Retail equivalence remains unverified. For profiles using ClassMask, first test bit (active class − 1), then intersection with the actor class mask. AVClass always succeeds in this implementation. See Objects.cpp:1204–1386, includes/ie_stats.h and Actor.cpp:5200–5225,11729–11754.
 
 ## Visibility and object filters
 
@@ -101,7 +101,7 @@ A non-actor sender supplies distance and skips these checks. Protection checks
 the sender's EA, GENERAL, RACE, active CLASS, SPECIFIC, SEX and ALIGNMENT against
 parameter pairs whose second field runs from 2 to 8. Zero in the lookup's
 first parameter matches any first parameter on the effect
-(`Matching.cpp:96–140`, `Actor.h:1081`, `EffectQueue.cpp:1796–1819`).
+(`Matching.cpp:96–140`, `Actor.h:1081`, `EffectQueue.cpp:1799–1822`).
 
 Filter-only selectors can build a list from scratch. Unnamed actor candidates
 are checked for death before filters run. Filters run in order, stop at zero,
@@ -115,7 +115,7 @@ either origin coordinate is negative, or width is nonpositive. IWD2 then
 requires a zero origin. Nonpositive height encodes a circle whose radius is the
 width. Positive height uses half-open rectangle edges. The radial form applies
 to direct actor matching. The final target-list pass skips it
-(`GSUtils.cpp:1684–1708`, `Matching.cpp:406–408`, `Targets.cpp:126–138`).
+(`GSUtils.cpp:1718–1742`, `Matching.cpp:406–408`, `Targets.cpp:126–138`).
 
 `MatchActor` looks up the actor locally, checks its rectangle, and matches by
 case-insensitive name or IDS. A filter chain receives the actor only if a name or
@@ -135,9 +135,9 @@ target and does not select a replacement (`Matching.cpp:305–331, 393–462`).
 | No list, named operand    | Retry tile objects, then search PCs and NPCs in forward roster order |
 | No list, other operand    | Return no target                                                     |
 
-The local name scan runs backwards (Map.cpp:1969–1985). A local actor failing the internal-ID validation ends that seed lookup without a tile retry. A failed name lookup stops before filters. Other failed seeds create a working list. A known filter returning zero entries destroys the list, whereas clipping the last entry after filtering leaves an allocated list. These paths explain why a failed filter can expose a global named actor that clipping hides (Game.cpp:179–220, Matching.cpp:143–180,227–259,348–391).
+The local name scan runs backwards (Map.cpp:1951–1967). A local actor failing the internal-ID validation ends that seed lookup without a tile retry. A failed name lookup stops before filters. Other failed seeds create a working list. A known filter returning zero entries destroys the list, whereas clipping the last entry after filtering leaves an allocated list. These paths explain why a failed filter can expose a global named actor that clipping hides (Game.cpp:179–220, Matching.cpp:143–180,227–259,348–391).
 
-Direct MatchActor needs a sender and local actor ID. A missing operand succeeds once that actor exists. A present operand checks the rectangle before identifiers and omits the visibility scan. Supply no target flags to its filters. A first filter of −1 violates a native assertion. In the stored-target path, subsequent ticks use the game actor lookup and ValidTarget(flags, sender). Reset CurrentActionTarget on action release (Scriptable.cpp:494–504). See [action queue](action-queue.md).
+Direct MatchActor needs a sender and local actor ID. A missing operand succeeds once that actor exists. A present operand checks the rectangle before identifiers and omits the visibility scan. Supply no target flags to its filters. A first filter of −1 violates a native assertion. In the stored-target path, subsequent ticks use the game actor lookup and ValidTarget(flags, sender). Reset CurrentActionTarget on action release (Scriptable.cpp:497–507). See [action queue](action-queue.md).
 
 Myself clears the list, resolves the sender by ID locally or through the game when between maps, and drops GA_NO_UNSCHEDULED on insertion. LastSeenBy and LastTalkedToBy use the first actor, falling back to an actor sender. Resolve LastSeen or LastTalker in that subject’s area. LastSeenBy can also use an input proximity region if no actor supplied the memory. Clear the input before returning the remembered actor at distance zero (Objects.cpp:27–42,204–228,424–438).
 
@@ -154,14 +154,14 @@ Myself clears the list, resolves the sender by ID locally or through the game wh
   `XthNearestEnemyOfType` uses strict cutoffs for candidates and requires
   scheduling. `ClosestEnemySummoned` accepts scheduled `SEX_SUMMON` actors
   outside the subject's good or evil band, including neutral summons. Its
-  loop keeps the last eligible entry (`GSUtils.cpp:1920–1929`,
+  loop keeps the last eligible entry (`GSUtils.cpp:1954–1963`,
   `Matching.cpp:587–719`).
 - `XthNearestEnemyOf` builds a list from the first actor's area, checking
   visibility, schedule, death and inclusive enemy cutoffs. IWD2 re-enables
   `GA_NO_HIDDEN` and removes `MC_SEENPARTY` from an evil origin's base flags
-  using the normal base stat setter. (Matching.cpp:721–770, Actor.cpp:4093–4098).
+  using the normal base stat setter. (Matching.cpp:721–770, Actor.cpp:4131–4136).
 - NearestAllyOf and its ordinals choose the actor rank first, then apply GA_NO_ENEMY and GA_NO_NEUTRAL on reinsertion. A rejected candidate leaves no ally. Do not retry with the next actor (Objects.cpp:1094–1141).
-- For a good origin (EA ≤ 30), the typed enemy test requires EA > 200. For an evil origin (EA ≥ 200), require EA < 30. The area rebuild accepts exactly 200 or 30 respectively. A neutral origin yields no enemies. Dispatch matters even for group filters. GemRB registers fourth, fifth and eighth NearestMyGroupOfType to their EnemyOfType counterparts, including the misspelled eighth alias (GameScript.cpp:1123–1264).
+- For a good origin (EA ≤ 30), the typed enemy test requires EA > 200. For an evil origin (EA ≥ 200), require EA < 30. The area rebuild accepts exactly 200 or 30 respectively. A neutral origin yields no enemies. Dispatch matters even for group filters. GemRB registers fourth, fifth and eighth NearestMyGroupOfType to their EnemyOfType counterparts, including the misspelled eighth alias (GameScript.cpp:1127–1268).
 
 ### Why two ranks can return the same actor
 
@@ -216,13 +216,13 @@ Use [lookup scopes](../world/area-lookup.md#lookup-scopes) for actor, region, co
 
 The Enhanced Edition scripts for party members (`BDDEFAI`) and for all 120 ordinary summoned creatures (`BDSUM00`)
 look through the six nearest enemies and keep the last one that passes both triggers. Upstream logs a TODO and answers
-no (`Triggers.cpp:4740–4763`), so the scripts fell back to the nearest enemy, even one that no weapon can hurt.
+no (`Triggers.cpp:4750–4773`), so the scripts fell back to the nearest enemy, even one that no weapon can hurt.
 
 Port deviation (AGENTS.md rule 25), with the meaning from IESDP (`0x40EC`, `0x40F2`):
 
 - `WeaponEffectiveVs(target, hand)`: the weapon passes the target's weapon immunity, asked as a real blow asks it
-  (`Actor.cpp:9617–9620`).
+  (`Actor.cpp:9691–9694`).
 - `WeaponCanDamage(target, hand)`: that, and the target resists less than 100% of the weapon's damage type
-  (`Actor.cpp:7853–7863`).
+  (`Actor.cpp:7893–7903`).
 - The hand is `HAND.IDS`: 1 main, 2 off, 3 either one.
 - Stone skins do not count. They are a number of blows, and only blows wear them off.

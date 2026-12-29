@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port addition: ECHO-1, the echo of an area. Upstream has it in its OpenAL driver only, where the
-// library computes it (OpenALAudio.cpp:653–684); its SDL driver, which this port runs, has none.
+// library computes it (OpenALAudio.cpp:656–688); its SDL driver, which this port runs, has none.
 //
 // A feedback delay network: the sound goes through a delay and two all-pass stages into eight delay
 // lines that feed each other. Every line loses what makes the whole fall by 60 dB in the decay time,
@@ -12,7 +12,7 @@ const DIFFUSERS = [0.0047, 0.0113];
 const DIFFUSION = 0.6;
 /** AL_REVERB's reference for high tones (MapReverb.h: flHFReference). */
 const HIGH_TONE = 5000;
-/** The longest decay the profiles allow (MapReverb.cpp:69), which bounds every loop over a tail. */
+/** The longest decay the profiles allow (MapReverb.cpp:70), which bounds every loop over a tail. */
 const MAX_DECAY = 20;
 
 const samplesOf = (seconds, rate) => Math.max(1, Math.round(seconds * rate)) | 1;

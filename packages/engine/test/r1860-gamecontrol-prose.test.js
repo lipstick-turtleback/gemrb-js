@@ -1,4 +1,4 @@
-// GameControl::TryToTalk (GameControl.cpp:1978–1991) and UpdateTargetMode (:2667–2670) — the two
+// GameControl::TryToTalk (GameControl.cpp:2011–2024) and UpdateTargetMode (:2667–2670) — the two
 // doc-blocks the prose-marker scan found with no test naming them at all (r1860). Both are small and
 // both are load-bearing: TryToTalk's two early returns are the "an illusion or a puppeted actor cannot
 // start a dialogue" rule, and UpdateTargetMode is what re-applies the mode after the cursor changes.

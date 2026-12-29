@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB's synchronous resource read path: ResourceManager search path (Interface.cpp:328–401)
-// → CachedDirectoryImporter / KEYImporter (KEYImporter.cpp:202–240) → BIFImporter
+// → CachedDirectoryImporter / KEYImporter (KEYImporter.cpp:206–244) → BIFImporter
 // (BIFImporter.cpp:76–157), over the platform's sync filesystem. No prefetch: a resource is read
 // the moment it is asked for.
 

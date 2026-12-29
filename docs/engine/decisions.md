@@ -485,3 +485,14 @@ determines availability, prices and results. The [inventory](../../packages/engi
 and [search](../../packages/engine-docs/mechanics/characters/thieving.md) pages describe
 the IWD:EE profile corrections. The IWD shops checked have no stealing tab.
 Keep picking pockets and shop theft separate.
+
+## 2026-12-29 · Refresh the GemRB source reference after 0.9.6
+
+Pin the [source index](port-files.md) to the bundled archive’s master commit
+`874bf8d` (2026-12-28), one day after the 0.9.6 release. Keep the original
+revision on vendored tables and historical audits. Updating the reference
+does not establish parity with new upstream behavior.
+
+## 2026-12-29 · Rebase the port and verification on 0.9.6
+
+Regenerated the table packs from `874bf8d` and moved the EE doom-guard correction into the profile layer. Historical audits retain their original revision. The [rest](../../packages/engine-docs/mechanics/world/party-rest.md), [drawing](../../packages/engine-docs/mechanics/presentation/draw-order.md) and [input](../../packages/engine-docs/mechanics/runtime/sdl-compatibility.md) pages describe the behavior and retained platform differences. The old movement loop still calls UpdatePosCounter, removed upstream. Its citation remains explicitly historical.

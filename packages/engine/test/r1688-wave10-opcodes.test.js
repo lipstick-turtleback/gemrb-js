@@ -6,11 +6,11 @@
 //   W10-OPC-9  the UseAsLibrary branches: JUST_EXPIRED un-expiry, Parameter5 → 0 and the
 //              FirstApply marker (:211–222, :241, :262–266)
 //   W10-OPC-10 Spell:Remove's two loop shapes — the do-while at-least-once case and the
-//              persisted `while (fx->Parameter1--)` mutation (FXOpcodes.cpp:5274–5280)
+//              persisted `while (fx->Parameter1--)` mutation (FXOpcodes.cpp:5301–5307)
 //   W10-OPC-13 Projectile::GetStartOffset is a service-taking law, not a fabricated `this`
-//              (Projectile.cpp:2193–2252)
+//              (Projectile.cpp:2183–2242)
 //   W10-OPC-14 the casting-glow sparkle copy uses the registry's own ref, not an inline
-//              `opcode: -1` literal (FXOpcodes.cpp:4597)
+//              `opcode: -1` literal (FXOpcodes.cpp:4618)
 //   W10-OPC-3  an unwired SrcManager seam is reported instead of silently skipping the SRC
 //              display path (GameData.h:263, rule 12)
 import assert from "node:assert/strict";
@@ -220,7 +220,7 @@ test("W10-OPC-13: GetStartOffset is a service-taking law", () => {
 	};
 	const normal = getStartOffsetFor({}, actor);
 	assert.notEqual(normal.y, 0, "a south-facing selection circle offsets the glow");
-	// PST_STATE_FLAGS is the only service the law reads (Projectile.cpp:2193–2252)
+	// PST_STATE_FLAGS is the only service the law reads (Projectile.cpp:2183–2242)
 	const pst = getStartOffsetFor({ hasFeature: (f) => f === GFFlags.PST_STATE_FLAGS }, actor);
 	assert.deepEqual({ x: pst.x, y: pst.y }, { x: 0, y: 0 }, "PST has no casting-glow offset");
 	// the method is the same law with the instance's own services
@@ -242,7 +242,7 @@ test("W10-OPC-14: an out-of-table casting glow copies the registry's Sparkle ref
 			captured = ref;
 		},
 	};
-	// Parameter2 past the glow table → the sparkle stand-in (FXOpcodes.cpp:4596–4598)
+	// Parameter2 past the glow table → the sparkle stand-in (FXOpcodes.cpp:4617–4619)
 	glow.fn(null, target, fx({ Opcode: 0x8c, Parameter2: 99, Parameter1: 5 }));
 	assert.equal(
 		captured,

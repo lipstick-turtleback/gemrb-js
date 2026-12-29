@@ -146,10 +146,10 @@ test("GetDestinationArea redirects to a link encounter area and SetEncounterArea
 	assert.equal(
 		dict.Destination,
 		"AR0041",
-		"encounter redirects to the link's encounter area (GUIScript.cpp:2906–2925)",
+		"encounter redirects to the link's encounter area (GUIScript.cpp:2907–2926)",
 	);
 	assert.equal(dict.Entrance, "");
-	// the temporary midpoint entry was added (WorldMap.cpp:401–463)
+	// the temporary midpoint entry was added (WorldMap.cpp:401–460)
 	assert.equal(wm.encounterArea, 2);
 	assert.equal(wm.area_entries[2].AreaName, "AR0041");
 	assert.equal(wm.area_links.at(-1).EncounterChance, 0, "back links carry chance 0");

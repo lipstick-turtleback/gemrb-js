@@ -12,8 +12,8 @@
 // GetAvatarTable), stance suffix builders (AddNFSuffix/AddPSTSuffix/…),
 // GetAnimation/GetAnimResRef, the part-palette setup (GetPartPalette,
 // SetupColors) — plus the file-scope helpers ScriptedAnimation needs: applyMod
-// (CharAnimations.cpp:2774–2853), SetupGlobalRGBModification (:2910–2925) and
-// GetPaperdollImage (:2989–3029). No animation-selection law is left for a later
+// (CharAnimations.cpp:2925–2988), SetupGlobalRGBModification (:3045–3060) and
+// GetPaperdollImage (:3098–3138). No animation-selection law is left for a later
 // wave (w10 SCR-7: the old header claimed the class was still missing).
 
 import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
@@ -33,9 +33,9 @@ import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 
-/** GetPaperdollImage (CharAnimations.cpp:2989–3029): two distinct frames of cycle zero.
+/** GetPaperdollImage (CharAnimations.cpp:3098–3138): two distinct frames of cycle zero.
  * `resref` is the requested doll reference, needed only for the missing-factory
- * WARNING — upstream logs it there and nowhere else (CharAnimations.cpp:2991–2993),
+ * WARNING — upstream logs it there and nowhere else (CharAnimations.cpp:3100–3102),
  * so this is the single owning site of that line (w9 MG-4). */
 export function getPaperdollImages(
 	factory,
@@ -45,17 +45,17 @@ export function getPaperdollImages(
 	translucentShadows,
 	resref = "",
 ) {
-	// CharAnimations.cpp:2991–2994 — the *factory* miss is the one event upstream
+	// CharAnimations.cpp:3100–3103 — the *factory* miss is the one event upstream
 	// logs here (w10 SCR-10: a loaded BAM with an empty cycle must not report a
 	// resource-not-found line that names the wrong cause).
 	if (!factory) {
 		Log(LogLevel.WARNING, "GetPaperdollImage", "BAM/PLT not found for ref: {}", resref);
 		return [];
 	}
-	// CharAnimations.cpp:2997–2999 — `if (af->GetFrameCount() < 2) return nullptr;`
-	// Upstream is silent here; the caller reports the null picture (GUIScript.cpp:3477).
+	// CharAnimations.cpp:3106–3108 — `if (af->GetFrameCount() < 2) return nullptr;`
+	// Upstream is silent here; the caller reports the null picture (GUIScript.cpp:3478).
 	if (factory.getFrameCount() < 2) return [];
-	// CharAnimations.cpp:3001–3013 — first = first frame of cycle 0, second = the
+	// CharAnimations.cpp:3110–3122 — first = first frame of cycle 0, second = the
 	// first frame that differs from it (mod paperdolls can be unsorted).
 	let first;
 	let second;
@@ -68,7 +68,7 @@ export function getPaperdollImages(
 			break;
 		}
 	}
-	// CharAnimations.cpp:3013 (`assert(first && second)`) — upstream aborts; the port
+	// CharAnimations.cpp:3122 (`assert(first && second)`) — upstream aborts; the port
 	// logs the failed invariant instead of crashing (port addition, rule 12).
 	if (!first || !second) {
 		Log(
@@ -93,10 +93,10 @@ export function getPaperdollImages(
 	return sprites;
 }
 
-/** applyMod (CharAnimations.cpp:2774–2853) — apply an RGBModifier to a color.
+/** applyMod (CharAnimations.cpp:2925–2988) — apply an RGBModifier to a color.
  * The static (speed==-1) and pulsing (speed>0) TINT/BRIGHTEN/ADD branches are
  * kept verbatim, including the dynamic-BRIGHTEN quirk where r uses `+` while
- * g/b use `*` (CharAnimations.cpp:2825–2833). */
+ * g/b use `*` (CharAnimations.cpp:2968–2976). */
 function applyMod(src, dest, mod) {
 	dest.a = src.a;
 	if (mod.speed === -1) {
@@ -130,7 +130,7 @@ function applyMod(src, dest, mod) {
 			dest.b = src.b;
 		}
 	} else if (mod.speed > 0) {
-		// :2812–2818 — the pulse phase (a triangle wave).
+		// :2955–2961 — the pulse phase (a triangle wave).
 		let phase = mod.phase % (2 * mod.speed);
 		if (phase > mod.speed) {
 			phase = 512 - Math.trunc((256 * phase) / mod.speed);
@@ -142,7 +142,7 @@ function applyMod(src, dest, mod) {
 			dest.g = (src.g * (256 * 256 + phase * mod.rgb.g - 256 * phase)) >> 16;
 			dest.b = (src.b * (256 * 256 + phase * mod.rgb.b - 256 * phase)) >> 16;
 		} else if (mod.type === RGBModifier.BRIGHTEN) {
-			// :2825–2833 — r uses +, g/b use * (upstream quirk, kept).
+			// :2968–2976 — r uses +, g/b use * (upstream quirk, kept).
 			let r = src.r + (256 * 256 + phase * mod.rgb.r - 256 * phase);
 			if (r & ~0x7ffff) r = 0x7ffff;
 			dest.r = r >> 11;
@@ -174,12 +174,12 @@ function applyMod(src, dest, mod) {
 	}
 }
 
-/** SetupGlobalRGBModification (CharAnimations.cpp:2910–2925). */
+/** SetupGlobalRGBModification (CharAnimations.cpp:3045–3060). */
 export function setupGlobalRGBModification(src, mod) {
 	const pal = new Palette();
 	const buffer = Array.from({ length: 256 }, () => new Color());
-	const srcData = src.colors; // ColorData() as Colors (CharAnimations.cpp:2865, 2915)
-	// :2915–2918 — don't modify the transparency and shadow colour.
+	const srcData = src.colors; // ColorData() as Colors (CharAnimations.cpp:3000, 2915)
+	// :3050–3053 — don't modify the transparency and shadow colour.
 	for (let i = 0; i < 2; i++) buffer[i] = srcData[i];
 	for (let i = 2; i < 256; i++) applyMod(srcData[i], buffer[i], mod);
 	pal.copyColors(buffer);
@@ -196,7 +196,7 @@ export function colorLocation(type) {
 }
 
 /**
- * SetupRGBModification (CharAnimations.cpp:2855–2908) — apply the per-part
+ * SetupRGBModification (CharAnimations.cpp:2990–3043) — apply the per-part
  * ColorMods (8 RGBModifiers per colour location) across the palette's gradient ranges,
  * copying the transparency/shadow (0–3) and 0xA8–0xAF blocks unchanged.
  * — verified, unit-tested (charanimations-palette-verify.test.js).
@@ -204,7 +204,7 @@ export function colorLocation(type) {
 export function setupRGBModification(src, mods, type) {
 	const pal = new Palette();
 	const buffer = Array.from({ length: 256 }, () => new Color());
-	const srcData = src.colors; // ColorData() as Colors (CharAnimations.cpp:2865, 2915)
+	const srcData = src.colors; // ColorData() as Colors (CharAnimations.cpp:3000, 2915)
 	const base = 8 * colorLocation(type);
 	const tm = (n) => mods[base + n];
 	const range = (start, count, mod) => {
@@ -234,7 +234,7 @@ export function setupRGBModification(src, mods, type) {
 }
 
 /**
- * SetupPaperdollColours (CharAnimations.cpp:2930–2984) — build the paperdoll palette
+ * SetupPaperdollColours (CharAnimations.cpp:3065–3092) — build the paperdoll palette
  * from the actor's Colors array: seven 12-color gradients (metal/minor/major/skin/
  * leather/armor/hair) selected by a type-dependent byte shift, then the 8-color
  * minor/major/metal/leather/skin blocks copied into their palette slots, and the
@@ -422,7 +422,7 @@ export const RangedType = Object.freeze({ RANGED_BOW: 0, RANGED_XBOW: 1, RANGED_
 export const AV_NO_BODY_HEAT = 1;
 export const AV_BUFFET_IMMUNITY = 0x1000;
 
-/** PaletteType (CharAnimations.h:121). */
+/** PaletteType (CharAnimations.h:123). */
 export const PaletteType = Object.freeze({
 	MAIN: 0,
 	MAIN_2: 1,
@@ -436,7 +436,7 @@ export const PaletteType = Object.freeze({
 	count: 8,
 });
 
-/** AvatarStruct (CharAnimations.h:118) — one avatars.2da row. */
+/** AvatarStruct (CharAnimations.h:120) — one avatars.2da row. */
 export class AvatarStruct {
 	constructor() {
 		this.AnimID = 0;
@@ -448,16 +448,16 @@ export class AvatarStruct {
 		this.BloodColor = 0;
 		this.Flags = 0;
 		this.Bestiary = -1;
-		this.WalkScale = 0; // CharAnimations.h:132 — 1000 / walkscale from resdata.ini
-		this.RunScale = 0; // CharAnimations.h:133 — 1000 / runscale
+		this.WalkScale = 0; // CharAnimations.h:134 — 1000 / walkscale from resdata.ini
+		this.RunScale = 0; // CharAnimations.h:135 — 1000 / runscale
 		this.WalkSound = "";
 		this.WalkSoundCount = 0;
-		this.StanceOverride = Array.from({ length: MAX_ANIMS }, (_, i) => i); // identity (CharAnimations.cpp:81)
+		this.StanceOverride = Array.from({ length: MAX_ANIMS }, (_, i) => i); // identity (CharAnimations.cpp:93)
 		this.ShadowAnimation = "";
 	}
 }
 
-// Weapon animation prefixes (CharAnimations.cpp:376–380).
+// Weapon animation prefixes (CharAnimations.cpp:406–410).
 const SlashPrefix = ["a1", "a2", "a7"];
 
 const NO_ROW = 0xffffffff; // AvatarsRowNum == ~0u sentinel
@@ -466,7 +466,7 @@ const NO_ROW = 0xffffffff; // AvatarsRowNum == ~0u sentinel
 const newAnimTable = () =>
 	Array.from({ length: MAX_ANIMS }, () => new Array(MAX_ORIENT).fill(null));
 
-// StanceCyclePrefix tables (CharAnimations.cpp:455–457) — the ONE home of each
+// StanceCyclePrefix tables (CharAnimations.cpp:495–497) — the ONE home of each
 // table in the port (w10 SCR-6: the 19-entry stance table used to be written three
 // times in this file, so the palette copy could drift from the suffix copy).
 export const StancePrefix = [
@@ -513,13 +513,13 @@ export const CyclePrefix = [
 ];
 export const CycleOffset = [0, 0, 0, 0, 0, 9, 0, 0, 0, 18, 0, 0, 9, 18, 0, 0, 0, 0, 0];
 
-// NINE_FRAMES_PALETTE (CharAnimations.cpp:460): dragons pick a palette per stance.
+// NINE_FRAMES_PALETTE (CharAnimations.cpp:500): dragons pick a palette per stance.
 const ninePalette = (stance) => StancePrefix[stance].charCodeAt(0) - 49;
 
-/** CharAnimations (CharAnimations.h:150) — the avatar accessor slice. The
+/** CharAnimations (CharAnimations.h:152) — the avatar accessor slice. The
  * animation loading / palette setup / drawing are later stages (host raster). */
 export class CharAnimations {
-	/** `CharAnimations::CharAnimations(AnimID, ArmourLevel)` (CharAnimations.cpp:615–642) also
+	/** `CharAnimations::CharAnimations(AnimID, ArmourLevel)` (CharAnimations.cpp:713–740) also
 	 * resolved the avatar row (`AvatarsRowNum = GetAvatarsCount()`, the ONE_BYTE_ANIMID
 	 * 0x6000/0xe000 collapse, the descending floor scan) and called `SetArmourLevel`. The port's
 	 * constructor takes neither: the row is resolved by the boot seam that owns the Avatars table
@@ -542,13 +542,13 @@ export class CharAnimations {
 		this.nextStanceID = 0;
 		this.paletteLocked = false; // CharAnimations.h — distinct from the lockPalette method
 		this.GlobalColorMod = { locked: false, type: RGBModifier.NONE, speed: 0 }; // CharAnimations.h
-		// CharAnimations.cpp:619–622 — initial phase = 5*i ("less even" pulse)
+		// CharAnimations.cpp:717–720 — initial phase = 5*i ("less even" pulse)
 		this.ColorMods = Array.from({ length: PaletteType.MAX * 8 }, (_, i) => ({
 			phase: 5 * i,
 			type: RGBModifier.NONE,
 			speed: 0,
 		}));
-		this.change = new Array(PaletteType.MAX).fill(true); // :615–617 — all-true (w9 A4)
+		this.change = new Array(PaletteType.MAX).fill(true); // :713–715 — all-true (w9 A4)
 		this.Colors = null;
 		this.autoSwitchOnEnd = false;
 		this.lastFrameOnly = false;
@@ -563,12 +563,12 @@ export class CharAnimations {
 		this.armed = false;
 	}
 
-	/** GetAnimationID (CharAnimations.cpp:229–233). */
+	/** GetAnimationID (CharAnimations.cpp:241–245). */
 	getAnimationID() {
 		return this.AvatarsRowNum === NO_ROW ? 0 : this.AvatarTable[this.AvatarsRowNum].AnimID;
 	}
 
-	/** GetCircleSize (CharAnimations.cpp:235–239). */
+	/** GetCircleSize (CharAnimations.cpp:247–251). */
 	getCircleSize() {
 		if (this.ownCircleSize) return this.ownCircleSize;
 		return this.AvatarsRowNum === NO_ROW ? -1 : this.AvatarTable[this.AvatarsRowNum].CircleSize;
@@ -588,56 +588,56 @@ export class CharAnimations {
 			this.ownCircleSize = (look.space + 1) / 2;
 	}
 
-	/** GetPaletteType (CharAnimations.cpp:242–246). */
+	/** GetPaletteType (CharAnimations.cpp:254–258). */
 	getPaletteType() {
 		return this.AvatarsRowNum === NO_ROW ? "" : this.AvatarTable[this.AvatarsRowNum].PaletteType;
 	}
 
-	/** GetAnimType (CharAnimations.cpp:248–252). */
+	/** GetAnimType (CharAnimations.cpp:260–264). */
 	getAnimType() {
 		return this.AvatarsRowNum === NO_ROW ? -1 : this.AvatarTable[this.AvatarsRowNum].AnimationType;
 	}
 
-	/** GetSize (CharAnimations.cpp:254–258). */
+	/** GetSize (CharAnimations.cpp:266–270). */
 	getSize() {
 		return this.AvatarsRowNum === NO_ROW ? 0 : this.AvatarTable[this.AvatarsRowNum].Size;
 	}
 
-	/** GetBloodColor (CharAnimations.cpp:260–264). */
+	/** GetBloodColor (CharAnimations.cpp:272–276). */
 	getBloodColor() {
 		return this.AvatarsRowNum === NO_ROW ? 0 : this.AvatarTable[this.AvatarsRowNum].BloodColor;
 	}
 
-	/** GetFlags (CharAnimations.cpp:266–270). */
+	/** GetFlags (CharAnimations.cpp:278–282). */
 	getFlags() {
 		return this.AvatarsRowNum === NO_ROW ? 0 : this.AvatarTable[this.AvatarsRowNum].Flags;
 	}
 
-	/** MaybeOverrideStance (CharAnimations.cpp:272–276). */
+	/** MaybeOverrideStance (CharAnimations.cpp:284–288). */
 	maybeOverrideStance(stance) {
 		return this.AvatarsRowNum === NO_ROW
 			? stance
 			: this.AvatarTable[this.AvatarsRowNum].StanceOverride[stance];
 	}
 
-	/** GetWalkSound (CharAnimations.cpp:295–299). */
+	/** GetWalkSound (CharAnimations.cpp:321–325). */
 	getWalkSound() {
 		return this.AvatarsRowNum === NO_ROW ? "" : this.AvatarTable[this.AvatarsRowNum].WalkSound;
 	}
 
-	/** GetWalkSoundCount (CharAnimations.cpp:301–305). */
+	/** GetWalkSoundCount (CharAnimations.cpp:327–331). */
 	getWalkSoundCount() {
 		return this.AvatarsRowNum === NO_ROW ? 0 : this.AvatarTable[this.AvatarsRowNum].WalkSoundCount;
 	}
 
-	/** GetArmourLevel (CharAnimations.cpp:350–357) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
+	/** GetArmourLevel (CharAnimations.cpp:380–387) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
 	getArmourLevel(level) {
 		// ignore ArmourLevel for the static pst anims.
 		const lvl = this.AvatarTable[this.AvatarsRowNum].AnimationType === PSTCode.GHOST ? 0 : level;
 		return this.AvatarTable[this.AvatarsRowNum].Prefixes[lvl];
 	}
 
-	/** SetArmourLevel (CharAnimations.cpp:359–369) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
+	/** SetArmourLevel (CharAnimations.cpp:389–399) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
 	setArmourLevel(level) {
 		if (this.AvatarsRowNum === NO_ROW) return;
 		const lvl = this.AvatarTable[this.AvatarsRowNum].AnimationType === PSTCode.GHOST ? 0 : level;
@@ -645,18 +645,18 @@ export class CharAnimations {
 		this.dropAnims();
 	}
 
-	/** SetRangedType (CharAnimations.cpp:371–374) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
+	/** SetRangedType (CharAnimations.cpp:401–404) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
 	setRangedType(rt) {
 		this.RangedType = Math.min(Math.max(rt, 0), 2);
 	}
 
-	/** SetWeaponType (CharAnimations.cpp:388–405) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
+	/** SetWeaponType (CharAnimations.cpp:418–435) — verified, unit-tested (r1617-charanim-armour-weapon.test.js). */
 	setWeaponType(wt) {
 		if (wt === WeaponType.WEAPON_INVALID) return;
 		let w = wt;
 		if (this.getAnimType() === AnimCode.TWENTYTWO) {
 			const test = this.ResRefBase + SlashPrefix[w];
-			// Exists(test, IE_BAM_CLASS_ID, true) — BAM-only, silent (CharAnimations.cpp:391–394, w9 A5)
+			// Exists(test, IE_BAM_CLASS_ID, true) — BAM-only, silent (CharAnimations.cpp:421–424, w9 A5)
 			if (!this.services.exists?.(test, SClassID.IE_BAM_CLASS_ID, true)) w = 0;
 		}
 		if (w !== this.WeaponType) {
@@ -665,7 +665,7 @@ export class CharAnimations {
 		}
 	}
 
-	/** GetActorPartCount (CharAnimations.cpp:307–332). */
+	/** GetActorPartCount (CharAnimations.cpp:333–358). */
 	getActorPartCount() {
 		if (this.AvatarsRowNum === NO_ROW) return -1;
 		const av = this.AvatarTable[this.AvatarsRowNum];
@@ -687,7 +687,7 @@ export class CharAnimations {
 		}
 	}
 
-	/** GetTotalPartCount (CharAnimations.cpp:334–348). */
+	/** GetTotalPartCount (CharAnimations.cpp:360–378). */
 	getTotalPartCount() {
 		if (this.AvatarsRowNum === NO_ROW) return -1;
 		switch (this.AvatarTable[this.AvatarsRowNum].AnimationType) {
@@ -702,7 +702,7 @@ export class CharAnimations {
 		}
 	}
 
-	/** SetColors (CharAnimations.cpp:462–473). */
+	/** SetColors (CharAnimations.cpp:502–513). */
 	setColors(arg) {
 		this.Colors = arg;
 		for (const pt of [
@@ -726,7 +726,7 @@ export class CharAnimations {
 		}
 	}
 
-	/** CheckColorMod (CharAnimations.cpp:475–495) — expire finished color mods. */
+	/** CheckColorMod (CharAnimations.cpp:534–581) — expire finished color mods. */
 	checkColorMod() {
 		if (!this.GlobalColorMod.locked && this.GlobalColorMod.type !== RGBModifier.NONE) {
 			this.GlobalColorMod.type = RGBModifier.NONE;
@@ -744,11 +744,11 @@ export class CharAnimations {
 		this.paletteLocked = false;
 	}
 
-	/** GetAnimation (CharAnimations.cpp:813–905) — stance substitution + cycle
+	/** GetAnimation (CharAnimations.cpp:911–1006) — stance substitution + cycle
 	 * sequencing. The animation resource loading is the host raster seam. */
 	getAnimation(stance, orient) {
 		if (stance >= MAX_ANIMS) {
-			// CharAnimations.cpp:815–817 — upstream error() is FATAL + abort; JS throws
+			// CharAnimations.cpp:913–915 — upstream error() is FATAL + abort; JS throws
 			error("CharAnimation", "Illegal stance ID");
 		}
 		let face = orient;
@@ -805,7 +805,7 @@ export class CharAnimations {
 				this.autoSwitchOnEnd = true;
 				break;
 			default:
-				Log(LogLevel.MESSAGE, "CharAnimation", "Invalid Stance: {}", this.stanceID); // CharAnimations.cpp:882
+				Log(LogLevel.MESSAGE, "CharAnimation", "Invalid Stance: {}", this.stanceID); // CharAnimations.cpp:980
 				break;
 		}
 		// IE_ANI_RUN == IE_ANI_HIDE; limit to anim types where it matters.
@@ -825,7 +825,7 @@ export class CharAnimations {
 		this.lastFrameOnly = lastFrameOnly;
 		this.animOrient = face; // orientation the animation would load for
 
-		// :901–912 — cached parts for this stance/orientation
+		// :999–1013 — cached parts for this stance/orientation
 		const cached = this.Anims[this.stanceID][face];
 		if (cached?.length) {
 			const anim = cached[0];
@@ -835,7 +835,7 @@ export class CharAnimations {
 			return cached;
 		}
 
-		// :914–1078 — load every part from its BAM
+		// :1015–1181 — load every part from its BAM
 		const partCount = this.getTotalPartCount();
 		const actorPartCount = this.getActorPartCount();
 		if (partCount <= 0) return null;
@@ -898,7 +898,7 @@ export class CharAnimations {
 				continue; // not fatal if animation for equipment is missing
 			}
 
-			// :983–1018 — the first load of a part type copies its BAM palette and sets up colours
+			// :1084–1121 — the first load of a part type copies its BAM palette and sets up colours
 			if (part < actorPartCount) {
 				let ptype = PaletteType.MAIN;
 				// these animations use several palettes
@@ -927,7 +927,7 @@ export class CharAnimations {
 			newanim.gameAnimation = true;
 			newanim.setFrame(lastFrameOnly ? newanim.getFrameCount() - 1 : 0);
 
-			// :1028–1050 — the sequencing of animation cycles
+			// :1131–1153 — the sequencing of animation cycles
 			switch (this.stanceID) {
 				case Stance.DAMAGE:
 				case Stance.SLEEP:
@@ -951,7 +951,7 @@ export class CharAnimations {
 				default:
 					break;
 			}
-			// :1051–1070 — orientations above 8 are the mirrored west half
+			// :1154–1173 — orientations above 8 are the mirrored west half
 			switch (animType) {
 				case AnimCode.NINE_FRAMES: // dragon animations
 				case AnimCode.FOUR_FRAMES: // wyvern animations
@@ -976,7 +976,7 @@ export class CharAnimations {
 			if (part > 0) newparts[0]?.addAnimArea(newanim);
 		}
 
-		// :1081–1145 — store the parts under every orientation they serve
+		// :1184–1248 — store the parts under every orientation they serve
 		let o = face;
 		const S = this.stanceID;
 		const pair = () => {
@@ -1037,7 +1037,7 @@ export class CharAnimations {
 	/**
 	 * Port deviation (rule 25; HALFPALETTE-1): the frames of golems, djinn and others come in two halves, G1 and
 	 * G2, with their colors in a different order, so the game has a palette for each (`palette1` and `palette2`
-	 * of its animation INI). Upstream takes the first for all (CharAnimations.cpp:535–543), and a golem that
+	 * of its animation INI). Upstream takes the first for all (CharAnimations.cpp:628–636), and a golem that
 	 * strikes, in G2, is a rainbow. Its name for them also misses the ice golem (MFIS) and the burning one (G3).
 	 * @returns {string | null} null when one palette is for all
 	 */
@@ -1055,7 +1055,7 @@ export class CharAnimations {
 	}
 
 	/**
-	 * SetupColors (CharAnimations.cpp:496–583): recolour one part palette — PST colour
+	 * SetupColors (CharAnimations.cpp:582–682): recolour one part palette — PST colour
 	 * slots, a named palette (avatars PALETTE column, e.g. MBER_BL), or the paperdoll
 	 * gradients from the actor's colours — then apply the RGB colour mods.
 	 */
@@ -1126,12 +1126,12 @@ export class CharAnimations {
 		}
 	}
 
-	/** DropAnims (CharAnimations.cpp:645–648) — we have to drop them when the armour level changes. */
+	/** DropAnims (CharAnimations.cpp:743–746) — we have to drop them when the armour level changes. */
 	dropAnims() {
 		this.Anims = newAnimTable();
 	}
 
-	/** AddFF2Suffix (CharAnimations.cpp:1704–1764) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** AddFF2Suffix (CharAnimations.cpp:1845–1905) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addFF2Suffix(dest, stance, cycle, orient, part) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -1185,7 +1185,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddFFSuffix (CharAnimations.cpp:1640–1702) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** AddFFSuffix (CharAnimations.cpp:1781–1843) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addFFSuffix(dest, stance, cycle, orient, part) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -1240,7 +1240,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddHLSuffix (CharAnimations.cpp:2662–2721) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** AddHLSuffix (CharAnimations.cpp:2807–2866) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addHLSuffix(dest, stance, cycle, orient) {
 		// even orientations in 'h', odd in 'l'; WALK (fewer orientations) is first in h,
 		// so all other stances in that file are offset by those cycles
@@ -1288,7 +1288,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddLR2Suffix (CharAnimations.cpp:1966–2013) — verified, unit-tested (charanimations-lrsuffix.test.js, r1859-charanimations-refs-and-lr2.test.js). Returns {dest, cycle}. */
+	/** AddLR2Suffix (CharAnimations.cpp:2107–2154) — verified, unit-tested (charanimations-lrsuffix.test.js, r1859-charanimations-refs-and-lr2.test.js). Returns {dest, cycle}. */
 	addLR2Suffix(dest, stance, cycle, orient) {
 		const o = Math.floor(orient / 2);
 		let c = cycle;
@@ -1330,7 +1330,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddLR3Suffix (CharAnimations.cpp:2447–2510) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** AddLR3Suffix (CharAnimations.cpp:2592–2655) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addLR3Suffix(dest, stance, cycle, orient) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1389,7 +1389,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddLRSuffix (CharAnimations.cpp:2369–2436) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle, equipData}. */
+	/** AddLRSuffix (CharAnimations.cpp:2507–2574) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle, equipData}. */
 	addLRSuffix(dest, stance, cycle, orient, equipData) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1462,7 +1462,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddLRSuffix2 (CharAnimations.cpp:2246–2309) — verified, unit-tested (r1858-charanimations-suffix2.test.js). Returns {dest, cycle, equipData}. */
+	/** AddLRSuffix2 (CharAnimations.cpp:2384–2447) — verified, unit-tested (r1858-charanimations-suffix2.test.js). Returns {dest, cycle, equipData}. */
 	addLRSuffix2(dest, stance, cycle, orient, equipData) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1531,7 +1531,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddMHRSuffix (CharAnimations.cpp:2015–2128) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle, equipData}. */
+	/** AddMHRSuffix (CharAnimations.cpp:2156–2269) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle, equipData}. */
 	addMHRSuffix(dest, stance, cycle, orient, equipData) {
 		const SlashPrefix = ["a1", "a2", "a7"];
 		const BackPrefix = ["a3", "a4", "a8"];
@@ -1629,7 +1629,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** AddMMR2Suffix (CharAnimations.cpp:2512–2583) — verified, unit-tested (r1858-charanimations-suffix2.test.js). Returns {dest, cycle}. */
+	/** AddMMR2Suffix (CharAnimations.cpp:2657–2728) — verified, unit-tested (r1858-charanimations-suffix2.test.js). Returns {dest, cycle}. */
 	addMMR2Suffix(dest, stance, cycle, orient) {
 		const h = Math.floor(orient / 2);
 		let c = cycle;
@@ -1692,7 +1692,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddMMRSuffix (CharAnimations.cpp:2585–2660) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** AddMMRSuffix (CharAnimations.cpp:2730–2805) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addMMRSuffix(dest, stance, cycle, orient, mirror) {
 		const c = mirror ? SixteenToFive[orient] : Math.floor(orient / 2);
 		let d = dest;
@@ -1750,9 +1750,9 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddNFSuffix (CharAnimations.cpp:1766–1777) — verified, unit-tested (r1674-wave10-lowbatch2.test.js). Returns {dest, cycle}. */
+	/** AddNFSuffix (CharAnimations.cpp:1907–1918) — verified, unit-tested (r1674-wave10-lowbatch2.test.js). Returns {dest, cycle}. */
 	addNFSuffix(dest, stance, cycle, orient, part) {
-		// StancePrefix / CyclePrefix / CycleOffset: module tables (CharAnimations.cpp:455–457).
+		// StancePrefix / CyclePrefix / CycleOffset: module tables (CharAnimations.cpp:495–497).
 		let c = SixteenToNine[orient];
 		let prefix = `${dest}${StancePrefix[stance]}${(part + 1) % 100}${CyclePrefix[stance]}${c}`;
 		if (prefix.length > 8) prefix = prefix.slice(0, 8);
@@ -1761,7 +1761,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddPSTSuffix (CharAnimations.cpp:1406–1488) — verified, unit-tested (r1455-parity-log-gaps.test.js). Returns {dest, cycle}. */
+	/** AddPSTSuffix (CharAnimations.cpp:1547–1629) — verified, unit-tested (r1455-parity-log-gaps.test.js). Returns {dest, cycle}. */
 	addPSTSuffix(dest, stance, cycle, orient) {
 		const prefixes = ["sf2", "sf1"];
 		const flip = this.services.randomFlip?.() ?? 0;
@@ -1835,14 +1835,14 @@ export class CharAnimations {
 			default: // just in case
 				c = SixteenToFive[orient];
 				prefix = "stc";
-				Log(LogLevel.DEBUG, "CharAnimation", "Unhandled pst stance: {}", s); // CharAnimations.cpp:1484
+				Log(LogLevel.DEBUG, "CharAnimation", "Unhandled pst stance: {}", s); // CharAnimations.cpp:1625
 				break;
 		}
 		const d = `${this.ResRefBase[0]}${prefix}${this.ResRefBase.slice(1)}`;
 		return { dest: d, cycle: c };
 	}
 
-	/** AddSixSuffix (CharAnimations.cpp:1900–1964) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** AddSixSuffix (CharAnimations.cpp:2041–2105) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addSixSuffix(dest, stance, cycle, orient) {
 		let c = cycle;
 		let d = dest;
@@ -1899,7 +1899,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddTwoFileSuffix (CharAnimations.cpp:2143–2174) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** AddTwoFileSuffix (CharAnimations.cpp:2284–2315) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addTwoFileSuffix(dest, stance, cycle, orient) {
 		const h = Math.floor(orient / 2);
 		let c;
@@ -1932,7 +1932,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddTwoFiles5Suffix (CharAnimations.cpp:2176–2244) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** AddTwoFiles5Suffix (CharAnimations.cpp:2317–2382) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addTwoFiles5Suffix(dest, stance, cycle, orient) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -1994,7 +1994,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddTwoPieceSuffix (CharAnimations.cpp:2311–2367) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** AddTwoPieceSuffix (CharAnimations.cpp:2449–2505) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addTwoPieceSuffix(dest, stance, cycle, orient, part) {
 		let d = dest;
 		if (part === 1) d += "d";
@@ -2050,7 +2050,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddVHR2Suffix (CharAnimations.cpp:1490–1566) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** AddVHR2Suffix (CharAnimations.cpp:1631–1707) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addVHR2Suffix(dest, stance, cycle, orient) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -2116,7 +2116,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddVHR3Suffix (CharAnimations.cpp:1568–1638) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** AddVHR3Suffix (CharAnimations.cpp:1709–1779) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	addVHR3Suffix(dest, stance, cycle, orient) {
 		let c = SixteenToNine[orient];
 		let d = dest;
@@ -2177,7 +2177,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** AddVHRSuffix (CharAnimations.cpp:1779–1885) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle, equipData}. */
+	/** AddVHRSuffix (CharAnimations.cpp:1920–2026) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle, equipData}. */
 	addVHRSuffix(dest, stance, cycle, orient, equipData) {
 		const SlashPrefix = ["a1", "a2", "a7"];
 		const BackPrefix = ["a3", "a4", "a8"];
@@ -2277,7 +2277,7 @@ export class CharAnimations {
 	// The CharAnimations constructor is ported as `constructor` above; the
 	// round-650 generator emitted a `Class::Class` duplicate stub (removed r659).
 
-	/** GetAnimResRef (CharAnimations.cpp:1244–1367) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle, equipData}. */
+	/** GetAnimResRef (CharAnimations.cpp:1347–1478) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle, equipData}. */
 	getAnimResRef(stance, orient, newResRef, cycle, part, equipData) {
 		let d = newResRef;
 		let c = cycle;
@@ -2384,17 +2384,17 @@ export class CharAnimations {
 		return { dest: d, cycle: c, equipData: ed };
 	}
 
-	/** GetAvatarStruct (CharAnimations.cpp:224–227) — verified, unit-tested (charanimations-lrsuffix.test.js). */
+	/** GetAvatarStruct (CharAnimations.cpp:236–239) — verified, unit-tested (charanimations-lrsuffix.test.js). */
 	getAvatarStruct(rowNum) {
 		return this.services.getAvatarStruct?.(rowNum) ?? this.AvatarTable[rowNum] ?? null;
 	}
 
-	/** GetAvatarsCount (CharAnimations.cpp:219–222) — verified, unit-tested (charanimations-lrsuffix.test.js). */
+	/** GetAvatarsCount (CharAnimations.cpp:231–234) — verified, unit-tested (charanimations-lrsuffix.test.js). */
 	getAvatarsCount() {
 		return this.services.getAvatarsCount?.() ?? this.AvatarTable.length;
 	}
 
-	/** GetEquipmentResRef (CharAnimations.cpp:1369–1387) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** GetEquipmentResRef (CharAnimations.cpp:1480–1510) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	getEquipmentResRef(equipRef, offhand, dest, cycle, equip) {
 		switch (this.getAnimType()) {
 			case AnimCode.FOUR_FILES:
@@ -2409,14 +2409,14 @@ export class CharAnimations {
 		}
 	}
 
-	/** GetLREquipmentRef (CharAnimations.cpp:2438–2445) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** GetLREquipmentRef (CharAnimations.cpp:2576–2590) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	getLREquipmentRef(dest, cycle, equipRef, offhand, equip) {
 		const c = equip.Cycle;
 		const d = `${this.ResRefBase}${equipRef}${equip.Suffix}`;
 		return { dest: d, cycle: c };
 	}
 
-	/** GetMHREquipmentRef (CharAnimations.cpp:2130–2141) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** GetMHREquipmentRef (CharAnimations.cpp:2271–2282) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	getMHREquipmentRef(dest, cycle, equipRef, offhand, equip) {
 		const c = equip.Cycle;
 		// no offhand stuff for bg1; use the bg2 equivalent
@@ -2426,7 +2426,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** GetPartPalette (CharAnimations.cpp:585–608) — verified, unit-tested (charanimations-lrsuffix.test.js). */
+	/** GetPartPalette (CharAnimations.cpp:684–706) — verified, unit-tested (charanimations-lrsuffix.test.js). */
 	getPartPalette(part) {
 		const actorPartCount = this.getActorPartCount?.() ?? 0;
 		let type = PaletteType.MAIN;
@@ -2452,7 +2452,7 @@ export class CharAnimations {
 		return this.PartPalettes[type];
 	}
 
-	/** GetShadowAnimation (CharAnimations.cpp:1152–1242) — verified, unit-tested (charanimations-lrsuffix.test.js). */
+	/** GetShadowAnimation (CharAnimations.cpp:1255–1345) — verified, unit-tested (charanimations-lrsuffix.test.js). */
 	getShadowAnimation(stance, orientation) {
 		if (this.getTotalPartCount() <= 0 || this.getAnimType() !== AnimCode.TWENTYTWO) return null;
 		const newStanceID = this.maybeOverrideStance(stance);
@@ -2494,7 +2494,7 @@ export class CharAnimations {
 		if (!animation) return null;
 		newparts[0] = animation;
 		if (!this.shadowPalette) {
-			// CharAnimations.cpp:1204 — `shadowPalette = MakeHolder<Palette>(*animation->
+			// CharAnimations.cpp:1307 — `shadowPalette = MakeHolder<Palette>(*animation->
 			// GetFrame(0)->GetPalette())`, a **copy**. Storing the live frame palette meant any
 			// later SetColor on that frame (colour mods, TranslucentShadowColor, lock-palette
 			// effects) silently recoloured every shadow of the avatar (r1694f).
@@ -2520,7 +2520,7 @@ export class CharAnimations {
 		animation.gameAnimation = true;
 		animation.setFrame?.(0);
 		newparts[0].addAnimArea?.(animation);
-		// CharAnimations.cpp:1235–1238 — ReduceToHalf = clamp(orient & ~1), store the pair
+		// CharAnimations.cpp:1338–1341 — ReduceToHalf = clamp(orient & ~1), store the pair
 		const half = reduceToHalf(orientation);
 		this.shadowAnimations[newStanceID] ??= [];
 		this.shadowAnimations[newStanceID][half] = newparts;
@@ -2528,12 +2528,12 @@ export class CharAnimations {
 		return this.shadowAnimations[newStanceID][half];
 	}
 
-	/** GetShadowPalette (CharAnimations.cpp:610–613) — verified, unit-tested (charanimations-lrsuffix.test.js). */
+	/** GetShadowPalette (CharAnimations.cpp:708–711) — verified, unit-tested (charanimations-lrsuffix.test.js). */
 	getShadowPalette() {
 		return this.shadowPalette ?? null;
 	}
 
-	/** GetVHREquipmentRef (CharAnimations.cpp:1887–1898) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
+	/** GetVHREquipmentRef (CharAnimations.cpp:2028–2039) — verified, unit-tested (charanimations-lrsuffix.test.js). Returns {dest, cycle}. */
 	getVHREquipmentRef(dest, cycle, equipRef, offhand, equip) {
 		const c = equip.Cycle;
 		let d = `wq${this.getSize()}${equipRef}`;
@@ -2542,7 +2542,7 @@ export class CharAnimations {
 		return { dest: d, cycle: c };
 	}
 
-	/** GetZOrder (CharAnimations.cpp:1389–1404) — equipment part draw order per
+	/** GetZOrder (CharAnimations.cpp:1512–1545) — equipment part draw order per
 	 * orientation (weapon flips behind/in-front of the torso). Pinned by
 	 * charanimations-zorder.test.js. */
 	getZOrder(orient) {
@@ -2560,7 +2560,7 @@ export class CharAnimations {
 		}
 	}
 
-	/** LockPalette (CharAnimations.cpp:439–452) — PST anims never lock; forces
+	/** LockPalette (CharAnimations.cpp:479–492) — PST anims never lock; forces
 	 * color+animation init; locks only once a MAIN palette exists. —
 	 * verified, unit-tested (charanimations-palette-verify.test.js). */
 	lockPalette(gradients) {
@@ -2574,7 +2574,7 @@ export class CharAnimations {
 		if (this.PartPalettes[PaletteType.MAIN]) this.paletteLocked = true;
 	}
 
-	/** MaybeUpdateMainPalette (CharAnimations.cpp:281–295) — verified, unit-tested (charanimations-lrsuffix.test.js). */
+	/** MaybeUpdateMainPalette (CharAnimations.cpp:293–321) — verified, unit-tested (charanimations-lrsuffix.test.js). */
 	maybeUpdateMainPalette(anim) {
 		if (this.previousStanceID !== this.stanceID && this.getAnimType() !== AnimCode.TWO_PIECE) {
 			// test if the palette in question is actually different to the one loaded
@@ -2584,13 +2584,13 @@ export class CharAnimations {
 			const main = this.PartPalettes[PaletteType.MAIN];
 			if (!main?.equals?.(palette)) {
 				this.PaletteResRef[PaletteType.MAIN] = "";
-				if (palette) this.PartPalettes[PaletteType.MAIN] = palette.copy(); // copy-construct, CharAnimations.cpp:289
+				if (palette) this.PartPalettes[PaletteType.MAIN] = palette.copy(); // copy-construct, CharAnimations.cpp:301
 				this.setupColors(PaletteType.MAIN);
 			}
 		}
 	}
 
-	/** PulseRGBModifiers (CharAnimations.cpp:2723–2772) — verified, unit-tested (r1593-charanimations-pulse-rgb.test.js). */
+	/** PulseRGBModifiers (CharAnimations.cpp:2868–2923) — verified, unit-tested (r1593-charanimations-pulse-rgb.test.js). */
 	pulseRGBModifiers() {
 		const time = this.services.getMilliseconds?.() ?? 0;
 		this.lastModUpdate ??= 0;
@@ -2629,7 +2629,7 @@ export class CharAnimations {
 		this.lastModUpdate += inc * 40;
 	}
 
-	/** SetHelmetRef (CharAnimations.cpp:407–417) — verified, unit-tested (r1859-charanimations-refs-and-lr2.test.js). */
+	/** SetHelmetRef (CharAnimations.cpp:437–455) — verified, unit-tested (r1859-charanimations-refs-and-lr2.test.js). */
 	setHelmetRef(ref) {
 		this.HelmetRef = ref;
 		// only drop helmet anims? (doesn't happen often, not a bottleneck)
@@ -2640,7 +2640,7 @@ export class CharAnimations {
 		this.ModPartPalettes[PaletteType.HELMET] = null;
 	}
 
-	/** SetOffhandRef (CharAnimations.cpp:429–437) — verified, unit-tested (r1859-charanimations-refs-and-lr2.test.js). */
+	/** SetOffhandRef (CharAnimations.cpp:468–476) — verified, unit-tested (r1859-charanimations-refs-and-lr2.test.js). */
 	setOffhandRef(ref) {
 		this.OffhandRef = ref;
 		// TODO: only drop shield/offhand anims?
@@ -2651,7 +2651,7 @@ export class CharAnimations {
 		this.ModPartPalettes[PaletteType.OFFHAND] = null;
 	}
 
-	/** SetWeaponRef (CharAnimations.cpp:419–427) — verified, unit-tested (r1859-charanimations-refs-and-lr2.test.js). */
+	/** SetWeaponRef (CharAnimations.cpp:457–466) — verified, unit-tested (r1859-charanimations-refs-and-lr2.test.js). */
 	setWeaponRef(ref) {
 		this.WeaponRef = ref;
 		// TODO: only drop weapon anims?

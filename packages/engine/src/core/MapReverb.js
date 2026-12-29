@@ -203,7 +203,7 @@ export class MapReverb {
 		}
 	}
 
-	/** loadProperties (MapReverb.cpp:37–73). */
+	/** loadProperties (MapReverb.cpp:37–74). */
 	loadProperties(reverbs, reverbIdx) {
 		if (reverbIdx > reverbs.getRowCount()) return EFX_PROFILE_REVERB_INVALID;
 		const efxProfileName = reverbs.queryField(reverbIdx, 0);
@@ -224,7 +224,7 @@ export class MapReverb {
 		const parsed = Number.parseFloat(reverbs.queryField(reverbIdx, 2));
 		const decay = Number.isNaN(parsed) ? 0 : parsed;
 		if (decay >= 0.0 && decay <= 20.0) this.properties.reverbData.flDecayTime = decay;
-		// Port addition (ECHO-1): "TODO: deal with DAMPING, REVERB_LEVEL, VOLUME" (MapReverb.cpp:73).
+		// Port addition (ECHO-1): "TODO: deal with DAMPING, REVERB_LEVEL, VOLUME" (MapReverb.cpp:74).
 		// The damping is the share of the decay time that high tones have: the game's own numbers in
 		// sndenvrn.2da are the EAX ones of each environment. The other two multiply to a level.
 		const [volume, damping, level] = [1, 3, 4].map((column) =>
@@ -235,7 +235,7 @@ export class MapReverb {
 		return reverbIdx;
 	}
 
-	/** obtainProfile (MapReverb.cpp:75–99) — area resref → profile index. */
+	/** obtainProfile (MapReverb.cpp:76–100) — area resref → profile index. */
 	static obtainProfile(mapref, loadTable) {
 		const reverbMapping = loadTable("reverbs", true);
 		if (!reverbMapping) return EFX_PROFILE_REVERB_INVALID;
@@ -243,7 +243,7 @@ export class MapReverb {
 		let configValue = 0;
 		for (let i = 0; i < rows; i++) {
 			const mapName = reverbMapping.getRowName(i);
-			// MapReverb.cpp:85–90 — ResRef == is case-insensitive
+			// MapReverb.cpp:86–91 — ResRef == is case-insensitive
 			if (mapName.toLowerCase() === String(mapref).toLowerCase()) {
 				const profile = reverbMapping.queryFieldUnsigned(i, 0, 8);
 				if (profile < EFX_MAX_REVERB_PROFILE_INDEX) configValue = profile;

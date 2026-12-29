@@ -29,7 +29,7 @@ import {
 } from "../src/plugins/GAMImporter/GAMImporter.js";
 
 /** GAM quick slots in the BG2 layout (GAMImporter.cpp:893–944). */
-// Slot 0 holds a weapon: SetPersistent refills an empty first slot on load (Actor.cpp:5770–5774).
+// Slot 0 holds a weapon: SetPersistent refills an empty first slot on load (Actor.cpp:5808–5812).
 function quickData({ happiness = 0, weapons = [10, 0xffff, 0xffff, 0xffff], spells = [] } = {}) {
 	const bytes = new Uint8Array(0xc0 - 0x2a);
 	const view = new DataView(bytes.buffer);
@@ -198,7 +198,7 @@ test("ToB keeps GAMEV2.1; other versions are refused; WriteGame names the file",
 	assert.deepEqual(logs, [], "a written game reaches no failure log");
 
 	// A game the writer cannot size is upstream's "internal error, game cannot be saved"
-	// branch (Interface.cpp:3826–3828, 3838–3841): refused before any stream is created, so
+	// branch (Interface.cpp:3824–3826, 3838–3841): refused before any stream is created, so
 	// no empty .gam is left behind and PutGame's own refusal never runs.
 	fs.makeDirectorySync("slot2");
 	const lines = captureLogs(() => {
@@ -219,7 +219,7 @@ test("ToB keeps GAMEV2.1; other versions are refused; WriteGame names the file",
 	assert.equal(fs.files.has("slot3/baldur.gam"), false);
 });
 
-/** Interface.cpp:3838–3841 names the folder; capture the engine Log line that carries it. */
+/** Interface.cpp:3836–3839 names the folder; capture the engine Log line that carries it. */
 function captureLogs(fn) {
 	const lines = [];
 	const writer = {

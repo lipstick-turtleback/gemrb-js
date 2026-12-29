@@ -6,10 +6,10 @@
 // Oracle:
 //   GUISTORE.py:174            a bag is opened with the inventory window up, so `Inventory` is true
 //   GUISTORE.py:373–383        the left button is then ToBackpackPressed, never the priced BuyPressed
-//   GUISTORE.py:1054–1064      ToBackpackPressed → ChangeStoreItem(pc, i, SHOP_BUY), free, result dropped
-//   GUIScript.cpp:7493–7533    ChangeStoreItem has no container arm; AddStoreItem is the transfer
-//   GUIScript.cpp:7506–7512    a leftover PurchasedAmount is the refusal signal
-//   Inventory.cpp:685–708      AddStoreItem breaks on any non-success and decrements only after one
+//   GUISTORE.py:1055–1065      ToBackpackPressed → ChangeStoreItem(pc, i, SHOP_BUY), free, result dropped
+//   GUIScript.cpp:7511–7551    ChangeStoreItem has no container arm; AddStoreItem is the transfer
+//   GUIScript.cpp:7524–7530    a leftover PurchasedAmount is the refusal signal
+//   Inventory.cpp:690–713      AddStoreItem breaks on any non-success and decrements only after one
 //
 // The port used to take a bag's row with its own `addSlotItem` call, decrementing the stock even
 // when the add failed and inventing a one-unit remainder after ASI_PARTIAL.
@@ -88,7 +88,7 @@ function make(over = {}, opts = {}) {
 	return { session, pc, game, slots };
 }
 
-test("R37-1 a container store's take is free and spends no gold (GUISTORE.py:1054–1064)", () => {
+test("R37-1 a container store's take is free and spends no gold (GUISTORE.py:1055–1065)", () => {
 	const { session, pc, game } = make();
 	const taken = session.buy(pc, 0);
 	assert.deepEqual(taken, { ok: true, cost: 0 });
@@ -96,14 +96,14 @@ test("R37-1 a container store's take is free and spends no gold (GUISTORE.py:105
 	assert.equal(session.store.items[0].AmountInStock, 1, "AddStoreItem decremented the stock");
 });
 
-test("R37-1 the last unit removes the row (GUIScript.cpp:7523–7525)", () => {
+test("R37-1 the last unit removes the row (GUIScript.cpp:7541–7543)", () => {
 	const { session, pc } = make({}, {});
 	session.store.items[0].AmountInStock = 1;
 	assert.deepEqual(session.buy(pc, 0), { ok: true, cost: 0 });
 	assert.equal(session.store.items.length, 0);
 });
 
-test("R37-1 qty n moves n units through the one AddStoreItem loop (Inventory.cpp:685–708)", () => {
+test("R37-1 qty n moves n units through the one AddStoreItem loop (Inventory.cpp:690–713)", () => {
 	const { session, pc, slots } = make();
 	assert.deepEqual(session.buy(pc, 0, 2), { ok: true, cost: 0 });
 	assert.equal(session.store.items.length, 0, "both units left the bag");
@@ -123,7 +123,7 @@ test("R37-1 a partially merged stack reports failure and leaves the row untouche
 	assert.equal(session.store.items[0].PurchasedAmount, 1, "the refusal is the leftover count");
 });
 
-test("R37-1 a shop purchase is still priced (BuyPressed, GUISTORE.py:1066–1087)", () => {
+test("R37-1 a shop purchase is still priced (BuyPressed, GUISTORE.py:1067–1088)", () => {
 	const { session, pc, game } = make({
 		type: 0,
 		flags: StoreActionFlags.Buy,
@@ -144,7 +144,7 @@ test("R37-1 steal uses the same ChangeStoreItem home and marks the copy STOLEN",
 	assert.equal(slots.length, 1, "one copy in the pack");
 	assert.ok(
 		slots[0].Flags & IE_INV_ITEM.STOLEN,
-		"ShopSteal marks it stolen (Inventory.cpp:691–693)",
+		"ShopSteal marks it stolen (Inventory.cpp:696–698)",
 	);
 	assert.equal(session.store.items[0].AmountInStock, 1);
 	assert.equal(session.store.items[0].PurchasedAmount, 0);

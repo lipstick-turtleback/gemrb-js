@@ -6,17 +6,17 @@ Once the game type is known, resolve one setup resource and apply its values to 
 
 ## Selection and lifetime
 
-GemRB `core/Interface.cpp:418–428,1387–1399,1497–1513,1584–1591`. After game detection replace the type-specific override and unhardcoded mounts. Resolve gemrb.ini by the [normal search order](../resources/resource-search.md). Failure to obtain a stream raises an exception. Open the selected file with the INI importer and read the first matching resources section. Do not merge missing keys from a lower-priority file.
+GemRB `core/Interface.cpp:418–428,1388–1400,1498–1514,1589–1596`. After game detection replace the type-specific override and unhardcoded mounts. Resolve gemrb.ini by the [normal search order](../resources/resource-search.md). Failure to obtain a stream raises an exception. Open the selected file with the INI importer and read the first matching resources section. Do not merge missing keys from a lower-priority file.
 
 The game_flags array maps enum ordinals to INI keys. For each ordinal read the Boolean with default false, then explicitly set or clear that slot. Treat these numbers as array indices. A single 32-bit mask cannot store them. Reapplying a shorter setup clears omitted features. Later calls to SetFeature or ClearFeature can change individual values. The matrix below is the initial state before such changes.
 
-In [GemRB.js boot](../../../engine/src/boot.js), `loadGemRBINI` reads the `gemrb` INI resref through the search path, as `Interface.cpp:1499` does, so a `gemrb.ini` in the game's `override/` beats the mounted `unhardcoded/<GameType>` copy (UE-UA-3, r2171). The mount is the game's own set, so every shipped type reads its own setup; only a type whose search path has no copy falls back to the type-indexed vendored map, with a warning, and an unknown type there uses bg2's. The port installs a new feature set and also allows an injected feature service. The [dispatch check](../../test/runtime/game-features.dispatch.test.js) pins that routing: each of the nine shipped types is asserted against a hand-written StepTime/HasEXPTABLE vector and then against all 91 feature keys of its own vendored bytes, so a misrouted entry fails the test. Its [feature and scalar loaders](../../../engine/src/core/Interface.js) run separately.
+In [GemRB.js boot](../../../engine/src/boot.js), `loadGemRBINI` reads the `gemrb` INI resref through the search path, as `Interface.cpp:1500` does, so a `gemrb.ini` in the game's `override/` beats the mounted `unhardcoded/<GameType>` copy (UE-UA-3, r2171). The mount is the game's own set, so every shipped type reads its own setup; only a type whose search path has no copy falls back to the type-indexed vendored map, with a warning, and an unknown type there uses bg2's. The port installs a new feature set and also allows an injected feature service. The [dispatch check](../../test/runtime/game-features.dispatch.test.js) pins that routing: each of the nine shipped types is asserted against a hand-written StepTime/HasEXPTABLE vector and then against all 91 feature keys of its own vendored bytes, so a misrouted entry fails the test. Its [feature and scalar loaders](../../../engine/src/core/Interface.js) run separately.
 
 ## Non-Boolean settings
 
-GemRB `core/Interface.cpp:1511–1604`, `core/Interface.h:194,310–311`, `includes/ie_stats.h:533`. All keys below are read from resources. Integer values use the INI reader's signed decimal prefix.
+GemRB `core/Interface.cpp:1512–1609`, `core/Interface.h:196,312–313`, `includes/ie_stats.h:533`. All keys below are read from resources. Integer values use the INI reader's signed decimal prefix.
 
-1. Assign MainCursorsImage, TextCursorBAM, ScrollCursorBAM, ButtonFont, TooltipFont, MovieFont, TooltipBack, TextFont, Palette16, Palette32 and Palette256 as resource names. Each defaults to empty. Set FistStat, default IE_CLASS (232).
+1. Assign MainCursorsImage, TextCursorBAM, ScrollCursorBAM, ButtonFont, TooltipFont, MovieFont, TooltipBack, TextFont, Palette12, Palette32 and Palette256 as resource names. Each defaults to empty. Set FistStat, default IE_CLASS (232).
 2. With a nonempty TooltipBack outside library mode, request its BAM animation factory. On success construct a background from GetFrame(0, 0), GetFrame(0, 1) and GetFrame(0, 2). Apply TooltipSpeed (default 0) and TooltipMargin (default 10).
 3. Only when GameName equals the engine's default name, append a space, the word running, a space and WindowTitle. A missing key falls back to the engine name. An empty result uses the words unknown game. An empty assignment normally leaves the key missing.
 4. Set the step time, default 566. For GroundCircleBAM1 through GroundCircleBAM3 use the corresponding zero-based slot. A missing string leaves it unchanged. At the first slash split the resource name from a decimal scale divisor. For example wmpickl/3 sets name wmpickl and scale 3. Without a slash assign only the name. The scale array starts at zero.
@@ -38,7 +38,7 @@ These are stored strings. For example the BG2 opcode setting has a numeric prefi
 | minheight        | 480                     | 480                   | 480                    | 480                           | 480                | 480                | 480                |
 | minwidth         | 640                     | 640                   | 640                    | 640                           | 640                | 640                | 640                |
 | moviefont        | STONESML                | STONESML              | REALMS2                | NORMAL                        | STONESML           | STONESML           | STONESML           |
-| palette16        | MPALETTE                | MPALETTE              | MPALETTE               | MPALETTE                      | MPALETTE           | MPALETTE           | MPALETTE           |
+| palette12        | MPALETTE                | MPALETTE              | MPALETTE               | MPALETTE                      | MPALETTE           | MPALETTE           | MPALETTE           |
 | palette256       | MPAL256                 | MPAL256               | MPAL256                | MPAL256                       | MPAL256            | MPAL256            | MPAL256            |
 | palette32        | MPALETTE                | MPALETTE              | MPALETTE               | MPALETTE                      | MPALETTE           | MPALETTE           | MPALETTE           |
 | scrollcursorbam  | CURSARW                 | CURSARW               | CURSARW                | CURSARW                       | CURSARW            | CURSARW            | CURSARW            |
@@ -56,7 +56,7 @@ These are stored strings. For example the BG2 opcode setting has a numeric prefi
 
 Read columns as initial Boolean values. A dash means no stored key, resulting in false. Zero means an explicitly stored false value. Equal numbers of active flags do not imply identical behavior.
 
-- GemRB sources are `includes/globals.h:37–131`, `core/Interface.cpp:1402–1494` and `unhardcoded/<type>/gemrb.ini` for bg1, bg2, iwd, how, bgee and bg2ee. Match by array position, including the key 3EdRules at RULES_3ED. Comments beside the array can use obsolete enum spellings.
+- GemRB sources are `includes/globals.h:37–131`, `core/Interface.cpp:1403–1495` and `unhardcoded/<type>/gemrb.ini` for bg1, bg2, iwd, how, bgee and bg2ee. Match by array position, including the key 3EdRules at RULES_3ED. Comments beside the array can use obsolete enum spellings.
 - The iwdee column uses the [port's composition](../../../engine/src/data/unhardcoded/iwdee.js) and its [patch](../../../engine/src/data/unhardcoded/iwdee-patch.js). GemRB supplies no iwdee file in this checkout. Only SpawnIni changes as a Boolean from bg2ee. WindowTitle also changes.
 - In column order the active counts are 20, 29, 30, 31, 31, 31 and 32. For verification extract the keys in source order, parse each setup, run loadGemRBFeatures, compare membership at each index, and separately check missing keys against the raw string lookup. All 637 cells were checked, and the [matrix check](../../test/runtime/game-features.matrix.test.js) now re-derives them on every run: it reads this page's own table, parses each `unhardcoded/<type>/gemrb.ini` from the oracle checkout (the iwdee column from the port's composition) and compares cell by cell, so a flipped cell or a drifted vendored INI fails `node --test packages/engine-docs/test/runtime/game-features.matrix.test.js`. [Feature tests](../../../engine/test/gemrb-ini-features.test.js) and [scalar tests](../../../engine/test/interface-gemrbini.test.js) exercise the production readers.
 
@@ -165,12 +165,12 @@ Read columns as initial Boolean values. A dash means no stored key, resulting in
 | IWDRestSpawns enabled                  | The flag also grants a saving throw bonus of 2 to an actor with a nonzero druid level against a damage opcode whose Parameter2 high word contains the fire or electricity bit. Changing this flag solely to tune encounters changes saves too. |
 | EfficientORTrigger off in every column | The script interpreter still evaluates subsequent triggers inside a successful OR block. An implementation using short-circuit Boolean expressions can lose side effects.                                                                      |
 
-Consumers are in GemRB `core/Interface.cpp:1354–1373`, `core/Game.cpp:888–897`, `core/Map.cpp:2959–2985`, `core/EffectQueue.cpp:1019–1037` and `core/GameScript/GameScript.cpp:2026–2048`. IESDP, NearInfinity and WeiDU provide [independent INI format evidence](../resources/ini-format.md#why-different-tools-report-different-values). The GemRB-specific flag names and their ordering are internal engine interfaces.
+Consumers are in GemRB `core/Interface.cpp:1355–1374`, `core/Game.cpp:892–901`, `core/Map.cpp:2952–2978`, `core/EffectQueue.cpp:1022–1040` and `core/GameScript/GameScript.cpp:2053–2075`. IESDP, NearInfinity and WeiDU provide [independent INI format evidence](../resources/ini-format.md#why-different-tools-report-different-values). The GemRB-specific flag names and their ordering are internal engine interfaces.
 
 ## An unset feature seam reads the one store (r2175)
 
-Upstream has one `GameFeatures` bitset on `Interface` (`Interface.h:306`), and `HasFeature`
-(`Interface.cpp:1397–1400`) can never be missing. The port injects `hasFeature` as a seam, and 16
+Upstream has one `GameFeatures` bitset on `Interface` (`Interface.h:308`), and `HasFeature`
+(`Interface.cpp:1398–1401`) can never be missing. The port injects `hasFeature` as a seam, and 16
 seams across `core/` and `plugins/` used to default an unset seam to `() => false`. A store, tile
 overlay, world map or CRE read built without the seam then ran the base rules whatever `gemrb.ini`
 said (UE-UA-5). Each now defaults to the canonical store. Its bits live in `core/globals.js` beside
@@ -183,12 +183,12 @@ constant-false fallback.
 
 ## A feature flag is read live, never cached in a field (r2116)
 
-`TextArea`'s four `GFFlags::DIALOGUE_SCROLLS` arms (`TextArea.cpp:254`, `:326`, `:348`, `:647`) each
+`TextArea`'s four `GFFlags::DIALOGUE_SCROLLS` arms (`TextArea.cpp:262`, `:334`, `:356`, `:655`) each
 call `core->HasFeature`, so the port asks the canonical feature set at each use. It used to keep a
 `dialogueScrolls` field that nothing wrote: `GFFlags.DIALOGUE_SCROLLS` had **zero** references in
 `packages/engine/src` while `unhardcoded/pst/gemrb.ini` sets `DialogueScrolls = 1`, so PST and PST:EE
 took BG2's arm at all four sites — a speaker portrait was installed (and the text container shifted
-right by its width, `TextArea.cpp:300–306`) and the options block scrolled without the 500 ms
+right by its width, `TextArea.cpp:308–314`) and the options block scrolled without the 500 ms
 animation instead of to `dialogScrollTarget`/`dialogBeginNode` (`GS-1`). Two tests armed the field by
 hand, which is exactly why the wiring was never noticed; they now arm the feature set.
 
@@ -199,6 +199,6 @@ port-only profiles with no oracle directory to compare, and their measured sets 
 
 Two more defects from this round's game-specific lane are the same shape — a value's _type_ or its
 _presence_ decided by truthiness: `CheckFeatCondition`'s op default tested the value where
-`GUIScript.cpp:10238` tests the pointer (a present `0` is `LESS_OR_EQUALS`, not `GREATER_OR_EQUALS`;
+`GUIScript.cpp:10257` tests the pointer (a present `0` is `LESS_OR_EQUALS`, not `GREATER_OR_EQUALS`;
 shipped `featreq.2da` only uses `*`/1/2, so it was latent), and `ModalFeat` was transcribed with 8 of
 its 16 `PCStatStruct.h:78–97` names.

@@ -1,7 +1,7 @@
 // Wave-17 slice S2 (area/world-map spine) — the rows that are about a claim the file makes
 // about itself rather than about a value it computes:
 //   S2-02  the AREImporter comment's round number (the body landed in r1766, not r1702)
-//   S2-04  Map::UpdateScripts logs the backoff expiry (Map.cpp:530–537)
+//   S2-04  Map::UpdateScripts logs the backoff expiry (Map.cpp:531–537)
 //   S2-05  PutWorldMap writes the WorldMapsOffset Open() memorised (WMPImporter.cpp:230–244)
 //   S2-06  readSpawnGroups' out-of-bounds guard is a stated deviation (Map.cpp:56–84)
 //   S2-07  AreaAnimation's two-sided cites carry the file name so no bare span binds a wrong line
@@ -31,11 +31,11 @@ test("W17-S2-02: the AREImporter note credits r1766, the round that landed the b
 	assert.doesNotMatch(js, /was stale/);
 });
 
-test("W17-S2-04: Map::UpdateScripts logs the expired backoff before re-pathing (Map.cpp:530–537)", () => {
+test("W17-S2-04: Map::UpdateScripts logs the expired backoff before re-pathing (Map.cpp:531–537)", () => {
 	const js = source("core/Map.js");
 	assert.match(js, /logDebugPathfinder\(\s*"Map::UpdateScripts"/);
 	assert.match(js, /backoff expired at \{\}, re-pathing to \{\}/);
-	assert.match(js, /Map\.cpp:532–536/);
+	assert.match(js, /Map\.cpp:533–537/);
 });
 
 test("W17-S2-05: PutWorldMap writes the header offset Open() memorised (WMPImporter.cpp:230–244)", () => {

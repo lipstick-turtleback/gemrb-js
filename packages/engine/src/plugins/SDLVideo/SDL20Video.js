@@ -15,17 +15,17 @@
 // the injected SDL API (./SDL.js) exactly where upstream calls libSDL2.
 //
 // Deviations:
-// - Window icon (BAKE_ICON, SDL20Video.cpp:20–36) is omitted: the icon array is generated at
+// - Window icon (BAKE_ICON, SDL20Video.cpp:22–38) is omitted: the icon array is generated at
 //   configure time from gemrb.png, an asset this port does not carry, and the host owns the
-//   window/page icon. The KMSDRM soft-fullscreen probe (SDL20Video.cpp:150–166) IS ported: the
+//   window/page icon. The KMSDRM soft-fullscreen probe (SDL20Video.cpp:152–168) IS ported: the
 //   proxy's SDL_GetWindowWMInfo reports a subsystem when the host supplies `getWindowWMInfo`, so a
 //   KMSDRM host gets upstream's measure-then-window behaviour and a canvas host skips it exactly as
 //   SDL_FALSE does (r1826).
 // - Input: ProcessEvent is ported; ProcessControllerEvent (r1337) handles controller
 //   device/axis/button events when config.GamepadSupport is on, incl. the d-pad soft
 //   keyboard during text input. The touch/gesture branches are ported too (r1338:
-//   GetTouchFingers + FINGERDOWN/UP/MOTION + MULTIGESTURE, SDL20Video.cpp:758–776,
-//   876–916); SDL_DOLLARGESTURE stays a faithful no-op TODO (:902).
+//   GetTouchFingers + FINGERDOWN/UP/MOTION + MULTIGESTURE, SDL20Video.cpp:759–784,
+//   876–916); SDL_DOLLARGESTURE stays a faithful no-op TODO (:910).
 // - blitVideoBufferScaled is a host-requested seam (decisions.md r1102): the same
 //   BlitSpriteNativeClipped with a scaled destination rect.
 
@@ -50,7 +50,7 @@ const floatToInt = (v) => Math.trunc(Math.fround(v));
 
 /** RectFromRegion (SDLVideo.h) — Region and SDL_Rect share x/y/w/h. */
 const RectFromRegion = (r) => ({ x: r.x, y: r.y, w: r.w, h: r.h });
-/** RectFromRegion into a caller-owned SDL_Rect (the stack `SDL_Rect`s of SDL20Video.cpp:390–391). */
+/** RectFromRegion into a caller-owned SDL_Rect (the stack `SDL_Rect`s of SDL20Video.cpp:392–393). */
 function rectInto(out, r) {
 	out.x = r.x;
 	out.y = r.y;
@@ -248,13 +248,13 @@ export class SDLTextureVideoBuffer extends VideoBuffer {
 
 /** SDL20VideoDriver (SDL20Video.h:207). */
 export class SDL20VideoDriver extends SDLVideoDriver {
-	/** `static bool unitIsPixels` of ProcessEvent's wheel heuristic (SDL20Video.cpp:907). */
+	/** `static bool unitIsPixels` of ProcessEvent's wheel heuristic (SDL20Video.cpp:915). */
 	static unitIsPixels = false;
 
-	/** SDL20VideoDriver (SDL20Video.cpp:39–66). */
+	/** SDL20VideoDriver (SDL20Video.cpp:41–68). */
 	constructor(sdl) {
 		super(sdl);
-		// BlitSpriteNativeClipped's stack SDL_Rects (SDL20Video.cpp:390–391), refilled per blit
+		// BlitSpriteNativeClipped's stack SDL_Rects (SDL20Video.cpp:392–393), refilled per blit
 		this.nativeRects = { src: { x: 0, y: 0, w: 0, h: 0 }, dst: { x: 0, y: 0, w: 0, h: 0 } };
 		this.renderer = null;
 		this.window = null;
@@ -313,11 +313,11 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 
 		this.gameController = null; // SDL20Video.h:218 SDL_GameController*
 		this.dPadSoftKeyboard = new DPadSoftKeyboard(); // SDL20Video.h:219
-		/** SDL20Video.h:224 `Size customFullscreenSize` — invalid until CalculateCustomFullscreen runs. */
+		/** SDL20Video.h:225 `Size customFullscreenSize` — invalid until CalculateCustomFullscreen runs. */
 		this.customFullscreenSize = new Size();
 	}
 
-	/** ~SDL20VideoDriver (SDL20Video.cpp:69–85). */
+	/** ~SDL20VideoDriver (SDL20Video.cpp:71–87). */
 	dispose() {
 		// we must release all buffers before SDL_DestroyRenderer
 		this.scratchBuffer = null;
@@ -327,7 +327,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		super.dispose();
 	}
 
-	/** Init (SDL20Video.cpp:88–110). */
+	/** Init (SDL20Video.cpp:90–112). */
 	init() {
 		const ret = super.init();
 
@@ -353,12 +353,12 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return ret;
 	}
 
-	/** SetWindowTitle (SDL20Video.h:232–232). */
+	/** SetWindowTitle (SDL20Video.h:240). */
 	setWindowTitle(title) {
 		SDL.SDL_SetWindowTitle(this.window, title);
 	}
 
-	/** CreateSDLDisplay (SDL20Video.cpp:114–261), OPENGL_BACKEND=None. */
+	/** CreateSDLDisplay (SDL20Video.cpp:116–263), OPENGL_BACKEND=None. */
 	createSDLDisplay(title, vsync) {
 		Log(LogLevel.MESSAGE, "SDL 2 Driver", "Creating display");
 		SDL.SDL_SetHint(SDL.SDL_HINT_RENDER_SCALE_QUALITY, this.coreConfig().ScaleQuality);
@@ -382,7 +382,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			return GEM_ERROR;
 		}
 
-		// SDL20Video.cpp:150–166 — the KMSDRM soft-fullscreen probe. On a slow device launched from a
+		// SDL20Video.cpp:152–168 — the KMSDRM soft-fullscreen probe. On a slow device launched from a
 		// TTY, SDL2 does EGL + KMS and a true fullscreen can be painfully slow at high resolutions, so
 		// upstream measures the display once (a fullscreen attempt is what makes SDL learn its size)
 		// and keeps a window at the same aspect instead. That needs `SDL_GetWindowWMInfo` to name the
@@ -417,7 +417,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		this.renderer = SDL.SDL_CreateRenderer(this.window, -1, rendererFlags);
 
 		// Deviation, ordering only (rule 12): upstream calls SDL_RenderSetLogicalSize and
-		// SDL_GetRendererInfo *before* its null check (SDL20Video.cpp:197–207), which dereferences a
+		// SDL_GetRendererInfo *before* its null check (SDL20Video.cpp:199–209), which dereferences a
 		// null renderer on failure. The port checks the renderer first and then does the same two
 		// calls, so the successful path is identical and the failing one is a logged error.
 		if (this.renderer === null) {
@@ -455,7 +455,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return GEM_OK;
 	}
 
-	/** NewVideoBuffer (SDL20Video.cpp:280–293). */
+	/** NewVideoBuffer (SDL20Video.cpp:282–295). */
 	newVideoBuffer(r, fmt) {
 		const format = SDLPixelFormatFromBufferFormat(fmt, this.renderer);
 		if (format === SDL.SDL_PIXELFORMAT_UNKNOWN) {
@@ -483,7 +483,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		buffer?.dispose?.();
 	}
 
-	/** SwapBuffers (SDL20Video.cpp:295–329). */
+	/** SwapBuffers (SDL20Video.cpp:297–331). */
 	swapBuffersImp(buffers) {
 		SDL.SDL_SetRenderTarget(this.renderer, null);
 		SDL.SDL_SetRenderDrawColor(this.renderer, 0, 0, 0, SDL.SDL_ALPHA_OPAQUE);
@@ -501,22 +501,22 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return SDL.SDL_GetTicks64();
 	}
 
-	/** ScratchBuffer (SDL20Video.cpp:326–330). */
+	/** ScratchBuffer (SDL20Video.cpp:328–332). */
 	ScratchBuffer() {
 		return this.scratchBuffer.getTexture();
 	}
 
-	/** CurrentRenderBuffer (SDL20Video.cpp:332–336). */
+	/** CurrentRenderBuffer (SDL20Video.cpp:334–338). */
 	CurrentRenderBuffer() {
 		return this.drawingBuffer.getTexture();
 	}
 
-	/** CurrentStencilBuffer (SDL20Video.cpp:338–342). */
+	/** CurrentStencilBuffer (SDL20Video.cpp:340–344). */
 	CurrentStencilBuffer() {
 		return this.stencilBuffer.getTexture();
 	}
 
-	/** UpdateRenderTarget (SDL20Video.cpp:344–378). */
+	/** UpdateRenderTarget (SDL20Video.cpp:346–380). */
 	updateRenderTarget(color = null, flags = BlitFlags.NONE) {
 		// TODO: add support for BlitFlags::HALFTRANS, BlitFlags::COLOR_MOD, and others (no use for them ATM)
 
@@ -551,8 +551,8 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 	}
 
 	/**
-	 * BlitSpriteNativeClipped — both overloads: the sprite one (SDL20Video.cpp:384–389)
-	 * and the SDL_Texture one (:391–441, non-GL branch).
+	 * BlitSpriteNativeClipped — both overloads: the sprite one (SDL20Video.cpp:386–391)
+	 * and the SDL_Texture one (:393–442, non-GL branch).
 	 */
 	blitSpriteNativeClipped(spr, src, dst, flagsIn = BlitFlags.NONE, tint = null) {
 		let flags = flagsIn;
@@ -564,7 +564,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			texSprite = native.getTexture(this.renderer);
 		}
 
-		// stack SDL_Rects upstream (:390–391): the driver's own pair, refilled per blit. SDL copies
+		// stack SDL_Rects upstream (:392–393): the driver's own pair, refilled per blit. SDL copies
 		// rect values it keeps (SDL_RenderCopyEx goes through the renderer's scratch), and the
 		// stencil branch copies drect before shifting it (ALC-5 A5-5).
 		const srect = rectInto(this.nativeRects.src, src);
@@ -576,7 +576,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 
 		let ret = 0;
 		if (flags & BlitFlags.STENCIL_MASK) {
-			// Port deviation (rule 25; WALLMASK-1): SDL20Video.cpp:400–432 clears a segment of the scratchpad,
+			// Port deviation (rule 25; WALLMASK-1): SDL20Video.cpp:402–433 clears a segment of the scratchpad,
 			// blends the sprite into it and blends that onto the screen. So see-through art was weakened by its
 			// own alpha twice, light that takes the ground's color (DST) met black and vanished, SRC light was
 			// squared twice, and no light was hidden, because only alpha was masked. Here the sprite is copied as it
@@ -596,7 +596,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			stencilRect.y -= this.stencilBuffer.origin().y;
 			SDL.SDL_RenderCopy(this.renderer, stencilTex, stencilRect, drect);
 
-			// Port deviation (rule 25; MASKALPHA-1): SDL20Video.cpp:418–428 sets the scratchpad's alpha only for a
+			// Port deviation (rule 25; MASKALPHA-1): SDL20Video.cpp:420–429 sets the scratchpad's alpha only for a
 			// transparent sprite and never sets it back, so after one half-transparent creature behind a wall
 			// every creature behind a wall was as transparent.
 			let alpha = flags & BlitFlags.ALPHA_MOD ? tint.a : SDL.SDL_ALPHA_OPAQUE;
@@ -615,7 +615,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		}
 	}
 
-	/** BlitVideoBuffer (SDL20Video.cpp:443–452). */
+	/** BlitVideoBuffer (SDL20Video.cpp:444–453). */
 	blitVideoBuffer(buf, p, flags, tint = NO_TINT) {
 		const tex = buf.getTexture();
 		const r = buf.getRect();
@@ -631,13 +631,13 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		this.blitSpriteNativeClipped(buf.getTexture(), src, dst, flags, tint);
 	}
 
-	/** BlitVideoBufferFully (SDL20Video.cpp:454–458). */
+	/** BlitVideoBufferFully (SDL20Video.cpp:455–459). */
 	blitVideoBufferFully(buf, flags, tint = NO_TINT) {
 		const tex = buf.getTexture();
 		this.blitSpriteNativeClipped(tex, buf.getRect(), this.drawingBuffer.getRect(), flags, tint);
 	}
 
-	/** RenderCopyShaded (SDL20Video.cpp:460–588), non-GL branch. */
+	/** RenderCopyShaded (SDL20Video.cpp:461–589), non-GL branch. */
 	renderCopyShaded(texture, srcrect, dstrect, flags, tint = null) {
 		let alpha = SDL.SDL_ALPHA_OPAQUE;
 		if (flags & BlitFlags.ALPHA_MOD) {
@@ -665,7 +665,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return SDL.SDL_RenderCopyEx(this.renderer, texture, srcrect, dstrect, 0.0, null, flipflags);
 	}
 
-	/** SetTextureBlendMode (SDL20Video.cpp:590–611). */
+	/** SetTextureBlendMode (SDL20Video.cpp:591–612). */
 	setTextureBlendMode(texture, flags) {
 		if (flags & BlitFlags.ADD) {
 			SDL.SDL_SetTextureBlendMode(texture, SDL.SDL_BLENDMODE_ADD);
@@ -686,7 +686,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		}
 	}
 
-	/** DrawRawGeometry (SDL20Video.cpp:613–649). `vertices` are x,y floats. */
+	/** DrawRawGeometry (SDL20Video.cpp:614–650). `vertices` are x,y floats. */
 	drawRawGeometry(vertices, colors, blitFlags) {
 		if (blitFlags & BlitFlags.BLENDED) {
 			SDL.SDL_SetRenderDrawBlendMode(this.renderer, SDL.SDL_BLENDMODE_BLEND);
@@ -708,12 +708,12 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		);
 	}
 
-	/** DrawPointsImp (SDL20Video.cpp:651–654). */
+	/** DrawPointsImp (SDL20Video.cpp:652–655). */
 	drawPointsImp(points, color, flags) {
 		this.drawSDLPoints(points, color, flags);
 	}
 
-	/** DrawSDLPoints (SDL20Video.cpp:656–663). */
+	/** DrawSDLPoints (SDL20Video.cpp:657–664). */
 	drawSDLPoints(points, color, flags = BlitFlags.NONE) {
 		if (points.length === 0) {
 			return;
@@ -722,18 +722,18 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		SDL.SDL_RenderDrawPoints(this.renderer, points);
 	}
 
-	/** DrawPointImp (SDL20Video.cpp:665–669). */
+	/** DrawPointImp (SDL20Video.cpp:666–670). */
 	drawPointImp(p, color, flags) {
 		this.updateRenderTarget(color, flags);
 		SDL.SDL_RenderDrawPoint(this.renderer, p.x, p.y);
 	}
 
-	/** DrawLinesImp (SDL20Video.cpp:671–674). */
+	/** DrawLinesImp (SDL20Video.cpp:672–675). */
 	drawLinesImp(points, color, flags) {
 		this.drawSDLLines(points, color, flags);
 	}
 
-	/** DrawSDLLines (SDL20Video.cpp:676–683). */
+	/** DrawSDLLines (SDL20Video.cpp:677–684). */
 	drawSDLLines(points, color, flags = BlitFlags.NONE) {
 		if (points.length === 0) {
 			return;
@@ -742,13 +742,13 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		SDL.SDL_RenderDrawLines(this.renderer, points);
 	}
 
-	/** DrawLineImp (SDL20Video.cpp:685–689). */
+	/** DrawLineImp (SDL20Video.cpp:686–690). */
 	drawLineImp(p1, p2, color, flags) {
 		this.updateRenderTarget(color, flags);
 		SDL.SDL_RenderDrawLine(this.renderer, p1.x, p1.y, p2.x, p2.y);
 	}
 
-	/** DrawRectImp (SDL20Video.cpp:691–699). */
+	/** DrawRectImp (SDL20Video.cpp:692–700). */
 	drawRectImp(rgn, color, fill, flags) {
 		this.updateRenderTarget(color, flags);
 		if (fill) {
@@ -758,7 +758,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		}
 	}
 
-	/** DrawPolygonImp (SDL20Video.cpp:701–730). Raster rows are BBox-relative spans. */
+	/** DrawPolygonImp (SDL20Video.cpp:702–731). Raster rows are BBox-relative spans. */
 	drawPolygonImp(poly, origin, color, fill, flags) {
 		if (fill) {
 			this.updateRenderTarget(color, flags);
@@ -789,7 +789,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		}
 	}
 
-	/** GetScreenshot (SDL20Video.cpp:732–754). */
+	/** GetScreenshot (SDL20Video.cpp:733–755). */
 	getScreenshot(r, buf = null) {
 		const rect = RectFromRegion(r);
 
@@ -821,7 +821,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return screenshot;
 	}
 
-	/** ProcessControllerEvent (SDL20Video.cpp:780–863) — ported r1337. Handles the
+	/** ProcessControllerEvent (SDL20Video.cpp:788–871) — ported r1337. Handles the
 	 * controller device add/remove, axis motion through gamepadControl, and the
 	 * d-pad soft keyboard while text input is active; other buttons dispatch a
 	 * ControllerButton event. Returns whether the event was consumed. */
@@ -897,7 +897,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return processed;
 	}
 
-	/** GetTouchFingers (SDL20Video.cpp:758–776) — ported r1338. Fills `fingers` with up to
+	/** GetTouchFingers (SDL20Video.cpp:759–784) — ported r1338. Fills `fingers` with up to
 	 * FINGER_MAX {id,x,y,deltaX,deltaY} entries (screen pixels; deltas vs FingerState). */
 	getTouchFingers(fingers, device) {
 		const numf = SDL.SDL_GetNumTouchFingers(device);
@@ -919,12 +919,12 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return numf;
 	}
 
-	/** ProcessEvent (SDL20Video.cpp:856–1035). */
+	/** ProcessEvent (SDL20Video.cpp:864–1061). */
 	processEvent(event) {
-		const modstate = GetModState(SDL.SDL_GetModState()); // :831
+		const modstate = GetModState(SDL.SDL_GetModState()); // :839
 		let e;
 
-		// `core->config.GamepadSupport && ProcessControllerEvent(event)` (:834–836)
+		// `core->config.GamepadSupport && ProcessControllerEvent(event)` (:842–844)
 		if (this.coreConfig().GamepadSupport && this.processControllerEvent(event)) {
 			return GEM_OK;
 		}
@@ -935,15 +935,15 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 			case SDL.SDL_CONTROLLERAXISMOTION:
 			case SDL.SDL_CONTROLLERBUTTONDOWN:
 			case SDL.SDL_CONTROLLERBUTTONUP:
-				// ignore, handled in ProcessControllerEvent when needed (:866–872)
+				// ignore, handled in ProcessControllerEvent when needed (:874–880)
 				break;
-			// FINGERDOWN shares FINGERUP's body (SDL20Video.cpp:876); the two labels are
+			// FINGERDOWN shares FINGERUP's body (SDL20Video.cpp:884); the two labels are
 			// adjacent, so this is a label pair, not a fallthrough clause — the suppression
 			// comment this code carried was unused, and biome reports an unused suppression
 			// as an error (r2202).
 			case SDL.SDL_FINGERDOWN:
 			case SDL.SDL_FINGERUP: {
-				// :876–888
+				// :884–896
 				const fingers = [{}];
 				// float * int stored into ScreenEvent's int fields (EventMgr.h:99–100)
 				fingers[0].x = floatToInt(event.tfinger.x * this.screenSize.w);
@@ -1047,7 +1047,10 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 					case SDL.SDL_WINDOWEVENT_RESTORED: //SDL 1.3
 						this.coreCall("resumeMusic"); //this is for ANDROID mostly
 						break;
-					// SDL_WINDOWEVENT_RESIZED and SDL_WINDOWEVENT_SIZE_CHANGED are handled automatically
+					case SDL.SDL_WINDOWEVENT_SIZE_CHANGED: // SDL20Video.cpp:988–992
+						if (this.textInputRegion && !this.textInputRegion.size.isInvalid())
+							this.setTextInputRegion(this.textInputRegion);
+						break;
 					default:
 						break;
 				}
@@ -1106,32 +1109,43 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return GEM_OK;
 	}
 
-	/** StopTextInput (SDL20Video.cpp:1037–1041) — stops the D-pad soft keyboard too. */
+	/** StopTextInput (SDL20Video.cpp:1063–1067) — stops the D-pad soft keyboard too. */
 	stopTextInput() {
 		SDL.SDL_StopTextInput();
 	}
 
-	/** StartTextInput (SDL20Video.cpp:1043–1049). */
+	/** SetTextInputRegion (SDL20Video.cpp:1069–1085) */
+	setTextInputRegion(region) {
+		const rect = RectFromRegion(region);
+		this.textInputRegion = new Region(rect.x, rect.y, rect.w, rect.h);
+		const target = SDL.SDL_GetRenderTarget(this.renderer);
+		SDL.SDL_SetRenderTarget(this.renderer, null);
+		const origin = SDL.SDL_RenderLogicalToWindow(this.renderer, rect.x, rect.y);
+		const end = SDL.SDL_RenderLogicalToWindow(this.renderer, rect.x + rect.w, rect.y + rect.h);
+		SDL.SDL_SetRenderTarget(this.renderer, target);
+		SDL.SDL_SetTextInputRect({ ...origin, w: end.x - origin.x, h: end.y - origin.y });
+	}
+	/** StartTextInput (SDL20Video.cpp:1087–1093). */
 	startTextInput() {
 		SDL.SDL_StartTextInput();
 	}
 
-	/** InTextInput (SDL20Video.cpp:1051–1054). */
+	/** InTextInput (SDL20Video.cpp:1095–1098). */
 	inTextInput() {
 		return Boolean(SDL.SDL_IsTextInputActive());
 	}
 
-	/** TouchInputEnabled (SDL20Video.cpp:1056–1060). */
+	/** TouchInputEnabled (SDL20Video.cpp:1100–1104). */
 	touchInputEnabled() {
 		return SDL.SDL_GetNumTouchDevices() > 0;
 	}
 
-	/** CanDrawRawGeometry (SDL20Video.cpp:1062–1069). */
+	/** CanDrawRawGeometry (SDL20Video.cpp:1106–1113). */
 	canDrawRawGeometry() {
 		return SDL.SDL_VERSION_ATLEAST(2, 0, 18);
 	}
 
-	/** SetGamma (SDL20Video.cpp:1071–1076) — consumed only by the GL shader upstream. */
+	/** SetGamma (SDL20Video.cpp:1115–1120) — consumed only by the GL shader upstream. */
 	setGamma(newBrightness, newContrast) {
 		// Steps chosen empirically to give ranges close to originals.
 		this.brightness = 1.0 + newBrightness * 0.0015;
@@ -1139,9 +1153,9 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 	}
 
 	/**
-	 * CalculateCustomFullscreen (SDL20Video.cpp:259–277) — the KMSDRM soft-fullscreen size: keep the
+	 * CalculateCustomFullscreen (SDL20Video.cpp:261–279) — the KMSDRM soft-fullscreen size: keep the
 	 * game's height and take the width the display's aspect ratio implies, rounded up to an even number.
-	 * Upstream calls it from CreateSDLDisplay's KMSDRM probe (:154–166), which this port cannot reach
+	 * Upstream calls it from CreateSDLDisplay's KMSDRM probe (:156–168), which this port cannot reach
 	 * (the SDL proxy's `SDL_GetWindowWMInfo` never reports KMSDRM), but the arithmetic and the
 	 * `SetFullscreenMode` branch it feeds are ported so a host that does report it behaves identically.
 	 * @param {{w: number, h: number}} mode the current display mode
@@ -1158,7 +1172,7 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		this.customFullscreenSize = new Size(width, this.screenSize.h);
 	}
 
-	/** SetFullscreenMode (SDL20Video.cpp:1078–1104) — desktop fullscreen, or the custom soft-fullscreen
+	/** SetFullscreenMode (SDL20Video.cpp:1122–1187) — desktop fullscreen, or the custom soft-fullscreen
 	 * size once CalculateCustomFullscreen has set one. */
 	setFullscreenMode(set) {
 		if (this.customFullscreenSize.isInvalid()) {
@@ -1182,14 +1196,14 @@ export class SDL20VideoDriver extends SDLVideoDriver {
 		return true;
 	}
 
-	/** ToggleGrabInput (SDL20Video.cpp:1105–1110). */
+	/** ToggleGrabInput (SDL20Video.cpp:1188–1193). */
 	toggleGrabInput() {
 		const isGrabbed = SDL.SDL_GetWindowGrab(this.window);
 		SDL.SDL_SetWindowGrab(this.window, !isGrabbed);
 		return isGrabbed !== SDL.SDL_GetWindowGrab(this.window);
 	}
 
-	/** CaptureMouse (SDL20Video.cpp:1112–1115). */
+	/** CaptureMouse (SDL20Video.cpp:1195–1198). */
 	captureMouse(enabled) {
 		SDL.SDL_CaptureMouse(Boolean(enabled));
 	}

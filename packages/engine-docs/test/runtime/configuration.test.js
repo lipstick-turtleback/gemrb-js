@@ -6,7 +6,7 @@
 // warning on a bad line, the auto-detect's log line and the 65535 ceiling; this file
 // pins the page's own sentences: the first-`=` split, the trim, `atoi`-then-cast, the
 // erase law that keeps consumed keys out of `vars`, the literal clamp arithmetic and the
-// constructed CD candidates (`core/InterfaceConfig.cpp:42–73,154–216,306–352`).
+// constructed CD candidates (`core/InterfaceConfig.cpp:42–73,154–216,305–351`).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { loadFromDictionary, loadFromStream } from "@gemrb-js/engine/core/InterfaceConfig.js";
@@ -137,11 +137,7 @@ test("nine `path_t` fields keep relative defaults; SaveAsOriginal is an int (:38
 		],
 		"the nine relative path defaults (`InterfaceConfig.h:38–46`)",
 	);
-	assert.equal(
-		c.CachePath,
-		"./Cache2",
-		"the cache path is relative too, but it is not a game path",
-	);
+	assert.equal(c.CachePath, "Cache2", "the cache path is relative too, but it is not a game path");
 	assert.equal(
 		typeof c.SaveAsOriginal,
 		"number",

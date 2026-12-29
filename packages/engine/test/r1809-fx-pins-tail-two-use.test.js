@@ -78,7 +78,7 @@ function actor() {
 	return a;
 }
 
-test("op 247 BerserkStage2Modifier sets the stat and STATE_BERSERK (FXOpcodes.cpp:7020), in fx_berserkstage2_modifier (FXOpcodes.cpp:7016–7022)", () => {
+test("op 247 BerserkStage2Modifier sets the stat and STATE_BERSERK (FXOpcodes.cpp:7054), in fx_berserkstage2_modifier (FXOpcodes.cpp:7050–7056)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(
@@ -93,7 +93,7 @@ test("op 247 BerserkStage2Modifier sets the stat and STATE_BERSERK (FXOpcodes.cp
 	assert.equal(Boolean(a.stateGet(IE.STATE_BERSERK)), true, "the state is never cured here");
 });
 
-test("op 51 Color:DarkenRGB tints instead of brightening (FXOpcodes.cpp:2505)", () => {
+test("op 51 Color:DarkenRGB tints instead of brightening (FXOpcodes.cpp:2517)", () => {
 	const reg = setup();
 	const a = actor();
 	const colors = [];
@@ -114,7 +114,7 @@ test("op 51 Color:DarkenRGB tints instead of brightening (FXOpcodes.cpp:2505)", 
 	assert.deepEqual([colors[0][3].r, colors[0][3].g, colors[0][3].b], [0x80, 0xff, 0x00]);
 });
 
-test("op 14 Cure:Defrost revives a frozen corpse to 1 HP and cures the state (FXOpcodes.cpp:1515)", () => {
+test("op 14 Cure:Defrost revives a frozen corpse to 1 HP and cures the state (FXOpcodes.cpp:1522)", () => {
 	const reg = setup();
 	const a = actor();
 	a.stateSet(IE.STATE_FROZEN);
@@ -133,7 +133,7 @@ test("op 14 Cure:Defrost revives a frozen corpse to 1 HP and cures the state (FX
 	assert.equal(b.getBase(IE.IE_HITPOINTS), 7);
 });
 
-test("op 332 DamageBonusModifier2 maps the damage-type modes onto IE_DAMAGEBONUS (FXOpcodes.cpp:3030), in fx_damage_bonus_modifier2 (FXOpcodes.cpp:3024–3053)", () => {
+test("op 332 DamageBonusModifier2 maps the damage-type modes onto IE_DAMAGEBONUS (FXOpcodes.cpp:3042), in fx_damage_bonus_modifier2 (FXOpcodes.cpp:3036–3065)", () => {
 	const reg = setup();
 	const a = actor();
 	a.setBase(IE.IE_DAMAGEBONUS, 2);
@@ -162,7 +162,7 @@ test("op 332 DamageBonusModifier2 maps the damage-type modes onto IE_DAMAGEBONUS
 	);
 });
 
-test("op 289 FistDamageModifier is STAT_MOD on IE_FISTDAMAGE (FXOpcodes.cpp:7691), in fx_fist_damage_modifier (FXOpcodes.cpp:7688–7693)", () => {
+test("op 289 FistDamageModifier is STAT_MOD on IE_FISTDAMAGE (FXOpcodes.cpp:7726), in fx_fist_damage_modifier (FXOpcodes.cpp:7723–7728)", () => {
 	const reg = setup();
 	const a = actor();
 	a.setBase(IE.IE_FISTDAMAGE, 1);
@@ -175,7 +175,7 @@ test("op 289 FistDamageModifier is STAT_MOD on IE_FISTDAMAGE (FXOpcodes.cpp:7691
 	assert.equal(a.getStat(IE.IE_FISTDAMAGE), 3);
 });
 
-test("op 316 MagicalRest rests, then clears fatigue and its icon (FXOpcodes.cpp:8039)", () => {
+test("op 316 MagicalRest rests, then clears fatigue and its icon (FXOpcodes.cpp:8074)", () => {
 	const reg = setup();
 	const a = actor();
 	const rested = [];
@@ -187,7 +187,7 @@ test("op 316 MagicalRest rests, then clears fatigue and its icon (FXOpcodes.cpp:
 	assert.deepEqual(a.fxqueue.removedParams, [[142, PI.FATIGUE]], "and the fatigue portrait icon");
 });
 
-test("op 293 OffscreenAIModifier writes the stat and activates the actor (FXOpcodes.cpp:7733)", () => {
+test("op 293 OffscreenAIModifier writes the stat and activates the actor (FXOpcodes.cpp:7768)", () => {
 	const reg = setup();
 	const a = actor();
 	let activated = 0;
@@ -200,7 +200,7 @@ test("op 293 OffscreenAIModifier writes the stat and activates the actor (FXOpco
 	assert.equal(activated, 1, "Activate() runs after the stat write");
 });
 
-test("op 107 PortraitChange swaps 0 and 2 for gemrb's portrait order (FXOpcodes.cpp:3649)", () => {
+test("op 107 PortraitChange swaps 0 and 2 for gemrb's portrait order (FXOpcodes.cpp:3664)", () => {
 	const reg = setup();
 	const a = actor();
 	const calls = [];
@@ -217,7 +217,7 @@ test("op 107 PortraitChange swaps 0 and 2 for gemrb's portrait order (FXOpcodes.
 	]);
 });
 
-test("op 117 Reveal:Area fills the explored map, and delays while mapless (FXOpcodes.cpp:3853)", () => {
+test("op 117 Reveal:Area fills the explored map, and delays while mapless (FXOpcodes.cpp:3868)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(117);
 

@@ -1,7 +1,7 @@
 // Round 1783: the two debug traces `Movable.cpp` builds every LogDebugPathfinder
 // line from, plus the TRIGGERS line `Scriptable::SetLastTrigger` had dropped.
 //   · MoveTag (Movable.cpp:21–24) — the `[t=<ticks>] <script name>` prefix.
-//   · SetLastTrigger's `ScriptDebugLog(DebugMode::TRIGGERS, …)` (Scriptable.cpp:654).
+//   · SetLastTrigger's `ScriptDebugLog(DebugMode::TRIGGERS, …)` (Scriptable.cpp:657).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -53,7 +53,7 @@ test("moveTag is upstream's `[t=ticks] scriptName` prefix (Movable.cpp:21–24)"
 	assert.equal(moveTag({ svc: () => ({}), getScriptName: () => "JAHEIRA" }), "[t=0] JAHEIRA");
 });
 
-test("setLastTrigger records TF_SAVED triggers and traces them (Scriptable.cpp:645–656)", () => {
+test("setLastTrigger records TF_SAVED triggers and traces them (Scriptable.cpp:648–659)", () => {
 	const saved = new Set([7]);
 	const s = new Scriptable(ScriptableType.ST_GLOBAL, {
 		scriptRuntime: { isSavedTrigger: (id) => saved.has(id) },
@@ -95,7 +95,7 @@ test("setLastTrigger's TRIGGERS line is gated by the debug bit", () => {
 });
 
 test("setLastTrigger refuses an out-of-range trigger id instead of asserting (rule 12)", () => {
-	// upstream `assert(triggerID < MAX_TRIGGERS)` (Scriptable.cpp:644); the port logs
+	// upstream `assert(triggerID < MAX_TRIGGERS)` (Scriptable.cpp:647); the port logs
 	// an ERROR through `log` and refuses, so a caller bug cannot crash a running game
 	const s = new Scriptable(ScriptableType.ST_GLOBAL, {
 		scriptRuntime: { isSavedTrigger: () => true },

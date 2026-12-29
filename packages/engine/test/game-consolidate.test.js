@@ -75,7 +75,7 @@ test("ConsolidateParty repairs duplicate and absent slots without reordering eff
 	);
 });
 
-test("ConsolidateParty restores a song as the modal spell, else clears it (Game.cpp:319–331)", () => {
+test("ConsolidateParty restores a song as the modal spell, else clears it (Game.cpp:322–334)", () => {
 	const modal = [];
 	const mk = (n, song) => ({
 		InParty: n,
@@ -100,7 +100,7 @@ test("ConsolidateParty restores a song as the modal spell, else clears it (Game.
 	]);
 });
 
-test("InitActorPos (Game.cpp:393–431) reads START by play mode, STARTPOS by slot and STARTARE", async () => {
+test("InitActorPos (Game.cpp:396–434) reads START by play mode, STARTPOS by slot and STARTARE", async () => {
 	const { Table } = await import("../src/core/Table.js");
 	const { Point } = await import("@gemrb-js/formats/core/Region.js");
 	const tables = {

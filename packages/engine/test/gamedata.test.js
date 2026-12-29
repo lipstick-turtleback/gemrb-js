@@ -135,7 +135,7 @@ test("Factory resources cache by type/name and AddFactoryResource forwards const
 	assert.equal(gd.getFactoryResource("UNSUPPORTED", SClassID.IE_CRE_CLASS_ID), null);
 });
 
-test("GetMiscRule + GetReputationMod clamp (GameData.cpp:672–686,995–1001)", () => {
+test("GetMiscRule + GetReputationMod clamp (GameData.cpp:672–686,999–1005)", () => {
 	const gd = new GameData({
 		loadTable: (ref) => {
 			if (ref === "miscrule") return t2da("2DA V1.0\n0\n  VALUE\nITEM_CASTERLEVEL  10\n");
@@ -238,7 +238,7 @@ test("GameData vocabularies (GameData.h:38–81)", () => {
 	assert.equal(gd.getTextSpeed(), 30);
 });
 
-// ── AbilityTables loader + Get*Bonus (round 574, Interface.cpp:75–163,3955–4041) ──
+// ── AbilityTables loader + Get*Bonus (round 574, Interface.cpp:75–163,3953–4039) ──
 
 // Build a 2DA with `rows` rows (labelled 0..rows-1) and `cols` columns.
 const bonus2da = (rows, cols, fn) => {
@@ -272,7 +272,7 @@ function bonusGD(services = {}) {
 	});
 }
 
-test("ReadAbilityTable column-major + GetStrengthBonus strmodex (Interface.cpp:140,3955)", () => {
+test("ReadAbilityTable column-major + GetStrengthBonus strmodex (Interface.cpp:140,3953)", () => {
 	const gd = bonusGD();
 	// strmod[row*1 + col] layout: column-major, value=row
 	assert.equal(gd.getStrengthBonus(0, 10), 10);
@@ -287,7 +287,7 @@ test("ReadAbilityTable column-major + GetStrengthBonus strmodex (Interface.cpp:1
 	assert.equal(gd.getStrengthBonus(-1, 10), -9999);
 });
 
-test("GetDexterity/Constitution/Intelligence bonuses (Interface.cpp:3974–4011)", () => {
+test("GetDexterity/Constitution/Intelligence bonuses (Interface.cpp:3972–4009)", () => {
 	const gd = bonusGD();
 	assert.equal(gd.getIntelligenceBonus(2, 10), 12, "intmod row+col");
 	assert.equal(gd.getIntelligenceBonus(5, 10), -9999);
@@ -297,7 +297,7 @@ test("GetDexterity/Constitution/Intelligence bonuses (Interface.cpp:3974–4011)
 	assert.equal(gd.getConstitutionBonus(5, 10), -9999);
 });
 
-test("3ed ability bonuses use value/2-5 (Interface.cpp:3985,4001)", () => {
+test("3ed ability bonuses use value/2-5 (Interface.cpp:3983,3999)", () => {
 	const gd = bonusGD({ hasFeature: (f) => f === GFFlags.RULES_3ED });
 	assert.equal(gd.getDexterityBonus(0, 18), 4, "18/2-5");
 	assert.equal(gd.getConstitutionBonus(0, 16), 3, "16/2-5");
@@ -305,7 +305,7 @@ test("3ed ability bonuses use value/2-5 (Interface.cpp:3985,4001)", () => {
 	assert.equal(gd.getLoreBonus(0, 10), 0, "no lorebon in iwd2");
 });
 
-test("REG-1: actors share the Constitution table and only the TNO rate is unscaled (Actor.cpp:3158–3171)", () => {
+test("REG-1: actors share the Constitution table and only the TNO rate is unscaled (Actor.cpp:3168–3181)", () => {
 	let pst = false;
 	let third = false;
 	const hasFeature = (f) =>
@@ -327,7 +327,7 @@ test("REG-1: actors share the Constitution table and only the TNO rate is unscal
 	assert.equal(companion.getConHealAmount(), 0, "3ed has no ordinary Constitution regeneration");
 });
 
-test("GetCharisma/Lore/Wisdom bonuses (Interface.cpp:4013–4041)", () => {
+test("GetCharisma/Lore/Wisdom bonuses (Interface.cpp:4011–4039)", () => {
 	const gd = bonusGD();
 	assert.equal(gd.getCharismaBonus(5, 0), 10, "chrmodst single row, col*2");
 	assert.equal(gd.getCharismaBonus(26, 0), -9999, "column > max-1");

@@ -3,8 +3,8 @@
 // three findings where a C++ *parameter type* narrows a value at the seam and the port did not.
 //
 // THF34-1 (P2): `GUISTORE.StealPressed` reads the skill with `GemRB.GetPlayerStat (pc,
-// IE_PICKPOCKET)` (GUISTORE.py:1591), and that binding reports anything above 0x8000'0000 as
-// its signed form (GUIScript.cpp:6133–6136 — `int64_t StatValue`, `static_cast<int32_t>`).
+// IE_PICKPOCKET)` (GUISTORE.py:1592), and that binding reports anything above 0x8000'0000 as
+// its signed form (GUIScript.cpp:6151–6154 — `int64_t StatValue`, `static_cast<int32_t>`).
 // boot.js's `pickpocket` seam called GetCreatureStat directly, so a pickpocket stat that wraps
 // negative (a 0x5C "Pick Pockets Modifier" of −12 on skill 5 ⇒ 0xFFFFFFF9) compared as
 // 4 294 967 289 and *stole* where upstream is caught.
@@ -28,7 +28,7 @@ import { getPlayerStat } from "../src/plugins/GUIScript/GUIScript.js";
 const noFeature = () => false;
 
 test("THF34-1: GetPlayerStat narrows a wrapped-negative stat to its signed form", () => {
-	// GUIScript.cpp:6134 — `> 0x8000'0000`, strictly: exactly INT32_MIN stays unsigned.
+	// GUIScript.cpp:6152 — `> 0x8000'0000`, strictly: exactly INT32_MIN stays unsigned.
 	const stat = (value) => ({
 		getStat: (id) => (id === IE.IE_PICKPOCKET ? value : 0),
 		getBase: (id) => (id === IE.IE_PICKPOCKET ? value : 0),
@@ -46,7 +46,7 @@ test("THF34-1: GetPlayerStat narrows a wrapped-negative stat to its signed form"
 });
 
 test("THF34-1: boot's pickpocket seam is the ported GetPlayerStat, not the raw stat read", () => {
-	// The binding is the only place the narrowing happens (GUIScript.cpp:6134), so the seam
+	// The binding is the only place the narrowing happens (GUIScript.cpp:6152), so the seam
 	// must call it. `getCreatureStat` alone (the pre-fix call) skips the cast.
 	const src = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
 	const line = src.split("\n").find((l) => l.includes("pickpocket: (pc) =>"));

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/magic/wild-surge.md §"WildSurgeSpellMods (Actor.h:228–236) + WSTC":
 // where the surge mods are actually consumed. The page used to call this "the SpellCast
-// spell-shaping"; the oracle applies them in `Scriptable::ModifyProjectile` (Scriptable.cpp:696–795),
+// spell-shaping"; the oracle applies them in `Scriptable::ModifyProjectile` (Scriptable.cpp:699–798),
 // which `CreateProjectile` calls when it has fetched the projectile (`:848`) — `SpellCast`
 // (`:1346–1414`) never sees `wildSurgeMods`. Port: `modifyProjectile`
 // (`core/Scriptable/Scriptable.js:1358`), called from `createProjectile` at `:1502`.
@@ -41,7 +41,7 @@ function shaping({ savingThrow = 0, speed = 0 } = {}) {
 	return { caster, spl, pro: { Speed: 50 } };
 }
 
-test("saving_throw_mod is added to every feature, in ModifyProjectile (Scriptable.cpp:765–768)", () => {
+test("saving_throw_mod is added to every feature, in ModifyProjectile (Scriptable.cpp:768–771)", () => {
 	const { caster, spl, pro } = shaping({ savingThrow: 3 });
 	const out = caster.modifyProjectile(pro, spl, 0, 1);
 	assert.equal(out, pro, "no refetch arm ran, so the same projectile comes back");
@@ -53,7 +53,7 @@ test("saving_throw_mod is added to every feature, in ModifyProjectile (Scriptabl
 	assert.equal(spl.ext_headers[0].ProjectileAnimation, 7, "and the projectile id is untouched");
 });
 
-test("projectile_speed_mod is a percentage of the fetched speed, floored at one (Scriptable.cpp:789–794)", () => {
+test("projectile_speed_mod is a percentage of the fetched speed, floored at one (Scriptable.cpp:792–797)", () => {
 	const half = shaping({ speed: 50 });
 	assert.equal(half.caster.modifyProjectile(half.pro, half.spl, 0, 1).Speed, 25, "50 % of 50");
 	const slow = shaping({ speed: 1 });

@@ -2,11 +2,11 @@
 //
 // `InitStoreDonateWindow` / `UpdateStoreDonateWindow` / `DonateGold` (`GUISTORE.py:634–698`,
 // `:1802–1835`) are small but three laws meet in them: the amount clamp against the party's gold,
-// the reputation purchase (`IncreaseReputation`, `GUIScript.cpp:4845–4860` — repmod.2da rows 8 and
+// the reputation purchase (`IncreaseReputation`, `GUIScript.cpp:4863–4878` — repmod.2da rows 8 and
 // 4), and the rumour chance (`donarumr.2da`, capped at 100, "the cap is from the original").
 //
 // DT-1: the +/− handlers read the field with `Number(text)`, where upstream calls
-// `Field.QueryInteger()` (`GUIScript.cpp:10536–10542`). An empty or garbage entry therefore
+// `Field.QueryInteger()` (`GUIScript.cpp:10555–10561`). An empty or garbage entry therefore
 // produced `NaN`, and "+" wrote the literal string "NaN" into the field and left Donate enabled.
 // The port now parses once, tolerantly, and every reader shares that parse.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -94,7 +94,7 @@ function mkSvc({ gold = 1000, repMods = { 4: 1, 8: 100 }, rumour = 42, factor = 
 		game,
 		gameData: {
 			// GetReputationMod (TableMgr) — repmod.2da column 1, row 8 = the donation floor,
-			// row 4 = how much reputation one donation buys (GUIScript.cpp:4852–4858).
+			// row 4 = how much reputation one donation buys (GUIScript.cpp:4870–4876).
 			getReputationMod: (row) => repMods[row] ?? 0,
 			loadTable: (name) =>
 				name === "donarumr" ? new Table(`2DA V1.0\n*\nVALUE\nRUMORRATE ${factor}\n`) : null,
@@ -171,7 +171,7 @@ test("r1922: DonateGold pays, buys reputation past the floor, and appends both t
 	field.performAction(TextEdit.Action.Change); // the entry's OnChange (:662) enables Donate
 	win.getControl(3).performAction(ControlAction.Click);
 
-	// GUISTORE.py:1825–1828 — the gold leaves regardless, the feedback string depends on the
+	// GUISTORE.py:1828–1831 — the gold leaves regardless, the feedback string depends on the
 	// reputation result (10468 good / 10469 bad), and the rumour text follows when there is one.
 	assert.equal(svc.game.partyGold, 350);
 	assert.equal(svc.game.reputation, 11, "repmod row 4 = 1 point");
@@ -211,7 +211,7 @@ test("r1922: the rumour chance never exceeds 100 and scales with the factor", ()
 	}
 });
 
-test("W17-S6-18 disproven: DonatePress spends the typed amount unclamped (GUISTORE.py:1813)", () => {
+test("W17-S6-18 disproven: DonatePress spends the typed amount unclamped (GUISTORE.py:1816)", () => {
 	// The row read the redraw's clamp (:693–695, pinned above) as if it lived in the press.
 	// Upstream's DonateGold reads `int("0"+Field.QueryText())` and subtracts it with no clamp,
 	// so a typed overdraft goes through and the party can be driven past zero — a quirk the

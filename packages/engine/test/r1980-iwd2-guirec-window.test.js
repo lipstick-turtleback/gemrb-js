@@ -89,7 +89,7 @@ function spySvc({ pcStats = {}, partySize = 0, game = null } = {}) {
 	const calls = [];
 	const varMap = new Map();
 	const svc = {
-		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		// the real binding (GUIScript.cpp:1379–1395), so the fake area must have the real `appendText`
 		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		calls,
 		varMap,
@@ -98,7 +98,7 @@ function spySvc({ pcStats = {}, partySize = 0, game = null } = {}) {
 		GetString: (ref) => `str${ref}`,
 		getString: (ref) => `str${ref}`,
 		// GemRB.GetGameTime is SECONDS and GemRB.SetToken writes the dictionary the
-		// date helpers publish into (GUIScript.cpp:4775–4782, 3909–3922).
+		// date helpers publish into (GUIScript.cpp:4793–4800, 3909–3922).
 		GetGameTime: () => Math.trunc((game?.gameTime ?? 0) / (svc.time?.defaultTicksPerSec || 15)),
 		SetToken: (name, value) => game?.services?.getTokenDictionary?.()?.set(name, String(value)),
 		SetVar: (name, value) => {

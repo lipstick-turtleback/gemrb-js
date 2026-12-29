@@ -79,7 +79,7 @@ function fakePc() {
 	};
 }
 
-test("r1972 MakeSpellCount only tops the innate up, never down (IDLUCommon.py:170–176)", () => {
+test("r1972 MakeSpellCount only tops the innate up, never down (IDLUCommon.py:160–166)", () => {
 	const svc = spySvc({ spells: { SPIN275: 3 } });
 	makeSpellCount(svc, 1, "SPIN275", 2);
 	assert.deepEqual(svc.pc.learned, [], "already above the count: nothing learned");
@@ -88,7 +88,7 @@ test("r1972 MakeSpellCount only tops the innate up, never down (IDLUCommon.py:17
 	assert.equal(svc.pc.learned[0].types, 1 << 8, "the innate book (IE_IWD2_SPELL_INNATE)");
 });
 
-test("r1972 SetSpell grants the payload for a feat and removes it otherwise (IDLUCommon.py:164–168)", () => {
+test("r1972 SetSpell grants the payload for a feat and removes it otherwise (IDLUCommon.py:154–158)", () => {
 	const has = spySvc({ feats: [Feat.PowerAttack] });
 	setSpell(has, 1, "SPIN275", Feat.PowerAttack);
 	assert.deepEqual(has.calls[0], ["HasFeat", 1, Feat.PowerAttack]);
@@ -102,7 +102,7 @@ test("r1972 SetSpell grants the payload for a feat and removes it otherwise (IDL
 	assert.deepEqual(lacks.calls.at(-1), ["RemoveSpell", 1, "SPIN275"], "and taken away otherwise");
 });
 
-test("r1972 rage picks the greater copy above level 15 (IDLUCommon.py:238–251)", () => {
+test("r1972 rage picks the greater copy above level 15 (IDLUCommon.py:228–241)", () => {
 	const low = spySvc({ stats: { [IE.IE_LEVELBARBARIAN]: 8 } });
 	learnExtraFeats(low, 1);
 	assert.ok(low.calls.some((c) => c[0] === "RemoveSpell" && c[2] === "SPIN260"));
@@ -122,7 +122,7 @@ test("r1972 rage picks the greater copy above level 15 (IDLUCommon.py:238–251)
 	);
 });
 
-test("r1972 turning counts the charisma bonus and cannot go below one (IDLUCommon.py:261–269)", () => {
+test("r1972 turning counts the charisma bonus and cannot go below one (IDLUCommon.py:251–259)", () => {
 	const svc = spySvc({
 		stats: { [IE.IE_TURNUNDEADLEVEL]: 3, [IE.IE_CHR]: 3, [IE.IE_FEAT_EXTRA_TURNING]: 2 },
 	});
@@ -133,7 +133,7 @@ test("r1972 turning counts the charisma bonus and cannot go below one (IDLUCommo
 	assert.ok(counted, "the turning spell is sized");
 });
 
-test("r1972 SetSpellFocus skips duplicates and replaces a weaker focus (IDLUCommon.py:178–188)", () => {
+test("r1972 SetSpellFocus skips duplicates and replaces a weaker focus (IDLUCommon.py:168–178)", () => {
 	// a real Table in splfocus.2da's shape (unhardcoded/iwd2/splfocus.2da): the STAT column holds a
 	// stat *name*, which GTV_STAT translates (CHU-42 — the old fake answered a numeric string, which
 	// hid that the port never translated the name)
@@ -175,7 +175,7 @@ test("r1972 SetSpellFocus skips duplicates and replaces a weaker focus (IDLUComm
 	);
 });
 
-test("r1972 LearnFeatInnates(setup) grants the nine fixed spells and stops (IDLUCommon.py:195–213)", () => {
+test("r1972 LearnFeatInnates(setup) grants the nine fixed spells and stops (IDLUCommon.py:185–203)", () => {
 	resetFeatSpellCache();
 	// every feat of the fixed list, so the payouts (not the removals) are what runs
 	const svc = spySvc({
@@ -218,7 +218,7 @@ test("r1972 LearnFeatInnates(setup) grants the nine fixed spells and stops (IDLU
 	assert.equal(featSpellCache(), null, "and never fills the cache either");
 });
 
-test("r1972 an NPC (not party) still gets the fixed spells; a party member without setup does not (IDLUCommon.py:195)", () => {
+test("r1972 an NPC (not party) still gets the fixed spells; a party member without setup does not (IDLUCommon.py:185)", () => {
 	// an NPC carries no feats of its own, so the fixed list runs as removals — the point
 	// is that it *runs* outside a party (:195 `setup or not party`)
 	const npc = spySvc();
@@ -241,7 +241,7 @@ test("r1972 an NPC (not party) still gets the fixed spells; a party member witho
 	assert.ok(Array.isArray(featSpellCache()));
 });
 
-test("r1972 the payload scan applies only feats whose spell exists, and not twice at level-up (IDLUCommon.py:216–233)", () => {
+test("r1972 the payload scan applies only feats whose spell exists, and not twice at level-up (IDLUCommon.py:206–223)", () => {
 	resetFeatSpellCache();
 	const svc = spySvc({ feats: [Feat.PowerAttack, Feat.RapidShot], resources: ["FEAT2F"] });
 	learnFeatInnates(svc, 1, 1, false);

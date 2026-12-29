@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/scripting/dialog.md §4–§6 — the parts the existing sibling does not
 // reach: `GetDialogOptions` only *raises* DF_OPENCONTINUEWINDOW / DF_OPENENDWINDOW
-// (DialogHandler.cpp:195–228) and `Interface::HandleGUIBehaviour` consumes them and clears both
-// (Interface.cpp:1919–1954); `EndDialog` is the one place the exit trigger is sent and the whole
+// (DialogHandler.cpp:203–237) and `Interface::HandleGUIBehaviour` consumes them and clears both
+// (Interface.cpp:1924–1959); `EndDialog` is the one place the exit trigger is sent and the whole
 // control-flag word is reset (DialogHandler.cpp:131–175); a final reply with actions builds
 // SetInterrupt(FALSE) … ACF_REALLOW_SCRIPTS … SetInterrupt(TRUE) before it ends (:271–299).
 // packages/engine/test pins the two halves separately; the coupling and the identities are here.
@@ -116,11 +116,11 @@ function open(transitions, { word = 0, sections = true, features = [] } = {}) {
 test("a final textless reply raises the END window, which the pump opens once and clears", () => {
 	const { handler } = open([reply(0x11, 11), reply(0x18)]);
 	assert.equal(handler.dictionary.get("DialogOption"), 1);
-	assert.ok(handler.gameControl.getDialogueFlags() & DF_OPENENDWINDOW, "DialogHandler.cpp:212");
+	assert.ok(handler.gameControl.getDialogueFlags() & DF_OPENENDWINDOW, "DialogHandler.cpp:220");
 	assert.equal(handler.gameControl.getDialogueFlags() & DF_OPENCONTINUEWINDOW, 0);
 
 	// GUIWORLD.CloseContinueWindow copies DialogOption into DialogChoose (GUIWORLD.py:69–71);
-	// Interface::HandleGUIBehaviour reads it (Interface.cpp:1927) and the window flags after.
+	// Interface::HandleGUIBehaviour reads it (Interface.cpp:1932) and the window flags after.
 	// -3 means "nothing chosen yet", so the pump only consumes the window flag here.
 	const vars = new Map([["DialogChoose", -3]]);
 	const gui = [];
@@ -140,7 +140,7 @@ test("a final textless reply raises the END window, which the pump opens once an
 	const after = h2.gameControl.getDialogueFlags();
 	assert.equal(after & (DF_OPENENDWINDOW | DF_OPENCONTINUEWINDOW), 0, "both bits cleared");
 
-	// The flag sample is taken once at entry (Interface.cpp:1921). A choice that ends the
+	// The flag sample is taken once at entry (Interface.cpp:1926). A choice that ends the
 	// dialog therefore still opens the window the *entry* flags asked for, after NextDialogState.
 	const ending = new Map([["DialogChoose", 1]]);
 	const gui2 = [];
@@ -163,7 +163,7 @@ test("a final textless reply raises the END window, which the pump opens once an
 
 test("a textless Continue raises the CONTINUE window, and no passing option raises END", () => {
 	const continuing = open([reply(0x11, 11), reply(0x12)]);
-	assert.ok(continuing.flags() & DF_OPENCONTINUEWINDOW, "DialogHandler.cpp:219");
+	assert.ok(continuing.flags() & DF_OPENCONTINUEWINDOW, "DialogHandler.cpp:227");
 	assert.equal(continuing.flags() & DF_OPENENDWINDOW, 0);
 
 	const empty = open([reply(0x12, 0xffffffff, () => false)]);
@@ -176,7 +176,7 @@ test("EndDialog sends WasInDialog to both participants and resets the whole flag
 	handler.gameControl.setDialogueFlags(DF_POSTPONE_SCRIPTS, BitOp.OR);
 	handler.endDialog();
 	const triggerIDs = (actor) => actor.triggers.map((t) => t.triggerID);
-	assert.ok(triggerIDs(target).includes(0xa5), "target WasInDialog (Scriptable.cpp:577–580)");
+	assert.ok(triggerIDs(target).includes(0xa5), "target WasInDialog (Scriptable.cpp:580–583)");
 	assert.ok(triggerIDs(speaker).includes(0xa5), "speaker WasInDialog — the only exit trigger");
 	assert.equal(handler.speakerID, 0);
 	assert.equal(handler.targetID, 0);

@@ -4,7 +4,7 @@
 // The page states three laws that need no host canvas, because the engine owns
 // the decision and only the blit is the host's:
 //   1. the SelectObject painter merge (Map.cpp:86–140) plus its depth keys,
-//   2. the Map::DrawMap layer stack (Map.cpp:920–1181),
+//   2. the Map::DrawMap layer stack (Map.cpp:902–1163),
 //   3. the world-space ground circle Selectable::DrawCircle (Selectable.cpp:32–60).
 // Everything here is observed through the engine's own seams (Video stand-in,
 // recording overrides), never through a rendered image.
@@ -212,8 +212,8 @@ test("DrawMap paints the layer stack bottom-up: overlays → reticles → stenci
 		"fog",
 		"text",
 	]);
-	// Map.cpp:983–985 sets the shared wall stencil before the painter pass and
-	// Map.cpp:1150 drops it before weather/fog. No stencil buffer exists here
+	// Map.cpp:965–967 sets the shared wall stencil before the painter pass and
+	// Map.cpp:1132 drops it before weather/fog. No stencil buffer exists here
 	// (services.wallStencil is null), so the trace is [null, null] — the *pair*
 	// of calls is the law, not the buffer identity.
 	assert.deepEqual(services.videoDriver.stencilCalls, [null, null]);
@@ -287,8 +287,8 @@ test("a fullscreen background override replaces terrain and skips outlines, but 
 
 	area.drawMap(new Region(0, 0, 640, 480), services.fogRenderer, 0);
 
-	// Map.cpp:953–958 blits the override at the screen origin with no flags, then
-	// Map.cpp:1021 is gated on `!bgoverride`; reticles/stencil/weather/fog/text stay.
+	// Map.cpp:935–940 blits the override at the screen origin with no flags, then
+	// Map.cpp:1003 is gated on `!bgoverride`; reticles/stencil/weather/fog/text stay.
 	assert.deepEqual(trace, ["blit", "reticles", "walls", "stencil", "weather", "fog", "text"]);
 	const [spr, at, clip, flags] = services.videoDriver.blits[0];
 	assert.equal(spr, area.Background);

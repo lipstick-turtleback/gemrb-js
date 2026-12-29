@@ -21,7 +21,7 @@ Here `EnterGame` chooses the team rule: the game ends when all six are down. `in
 - In the arena `OHBDEF01.BCS` ends the game with `GameOver(103098)` (action 366). Its number is the
   text of the death window. A wipe the engine notices itself still shows the usual text, 16498.
 - Escape does not close the death window, in any campaign. Upstream closes every window on Escape
-  (`Window.cpp:679–682`), which left a dead party with nothing to click.
+  (`Window.cpp:676–679`), which left a dead party with nothing to click.
 
 ## The raise
 
@@ -32,12 +32,12 @@ mass raise in the same scene (`SPPR729`) reaches only creatures of specific 69, 
 
 ## After a fight
 
-- `AreaCheckAllegiance` counts the living only. Upstream counts corpses (`Triggers.cpp:4868`), and
+- `AreaCheckAllegiance` counts the living only. Upstream counts corpses (`Triggers.cpp:4878`), and
   `OHBVIC01.BCS` would never see a victory. All its users in BG2:EE ask who is left.
 - Dennaton's closing talk is opened with `Player1` alone, before the raise. When the hero is dead
   and the team rule holds, the first living member in the area answers (`standInForFallenHero`).
 - The view follows a party that has left the shown area even when nobody is selected. Upstream
-  needs a selection (`Interface.cpp:1903`), and a raised party has none.
+  needs a selection (`Interface.cpp:1908`), and a raised party has none.
 - Voghiln greets the party once. The script remembers it in the creature's own variables; see
   [creature variables](../scripting/variables.md#a-creatures-own-variables-across-saves).
 
@@ -52,7 +52,7 @@ campaign (`OHB_501` to `OHB_505`), with `OHB_POSTGAME` set by hand. How well the
   by sight (`Matching.cpp:96–122`), so the scene never ended. In a cutscene of an Enhanced Edition the
   nearest living party member in the area is addressed (`partyMemberOutOfSight`).
 - `OHBCUT30.BCS`, the way back to the hub, runs as `Player1` and raises the party halfway. Upstream's
-  `Resurrect` stops a creature's actions (`core/Scriptable/Actor.cpp:5474`), so with a fallen hero
+  `Resurrect` stops a creature's actions (`core/Scriptable/Actor.cpp:5512`), so with a fallen hero
   the ending stopped there. The creature that runs the cutscene keeps its actions here.
 - `OHBARE2.BCS` clears the arena with the area-cast spell `OHBRSET` and places Elgia in the same
   response. See [spells cast by an area](../magic/projectiles.md#spells-cast-by-an-area).

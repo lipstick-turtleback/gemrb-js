@@ -157,8 +157,8 @@ test("ByteWriter emits upstream's write_check_le.bin bytes (Test_DataStream.cpp:
 	w.pad(7); // WriteFilling
 	w.u16(0x8).u16(0x9); // WritePoint
 	writeFixed(w, "String", 6);
-	writeFixed(w, "StRING".toLowerCase(), 6); // WriteStringLC (DataStream.h:163–168)
-	writeFixed(w, "sTring".toUpperCase(), 6); // WriteStringUC (DataStream.h:170–175)
+	writeFixed(w, "StRING".toLowerCase(), 6); // WriteStringLC (DataStream.h:170–175)
+	writeFixed(w, "sTring".toUpperCase(), 6); // WriteStringUC (DataStream.h:177–182)
 	const built = w.build();
 	assert.equal(built.length, writeCheck.length, "the record is exactly 35 bytes");
 	assert.deepEqual(Array.from(built), Array.from(writeCheck), "byte-for-byte upstream's fixture");

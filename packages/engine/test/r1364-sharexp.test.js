@@ -1,4 +1,4 @@
-// r1364 — ShareXP fidelity (Game.cpp:1228–1270): the SX_DIVIDE share is C++ int
+// r1364 — ShareXP fidelity (Game.cpp:1232–1274): the SX_DIVIDE share is C++ int
 // division, i.e. truncation toward zero — negative xp scripts (e.g. -7 over 2 alive)
 // give -3 each, not floor's -4. Also pins the FT_MISC feedback block that was missing:
 // the TOTAL post-CR amount is reported as GotXP (or LostXP for negative), skipped
@@ -30,8 +30,8 @@ function mkGame(feedback = true, onscreen = false) {
 	const messages = [];
 	const displayTexts = [];
 	const g = new Game({
-		// FT_MISC is a FeedbackLevel bit (Interface.h:243–253), queried via the
-		// hasFeedback seam — not hasFeature (Game.cpp:1250, B6 fix)
+		// FT_MISC is a FeedbackLevel bit (Interface.h:245–255), queried via the
+		// hasFeedback seam — not hasFeature (Game.cpp:1254, B6 fix)
 		hasFeedback: (f) => feedback && f === FT.MISC,
 		hasFeature: (f) => onscreen && f === 43, // ONSCREEN_TEXT
 		displaymsg: {
@@ -46,7 +46,7 @@ function mkGame(feedback = true, onscreen = false) {
 	return { g, messages, displayTexts };
 }
 
-test("r1364 ShareXP SX_DIVIDE truncates toward zero like C++ int division (Game.cpp:1240)", () => {
+test("r1364 ShareXP SX_DIVIDE truncates toward zero like C++ int division (Game.cpp:1244)", () => {
 	const g = new Game();
 	const a = mkPC();
 	const b = mkPC();
@@ -58,7 +58,7 @@ test("r1364 ShareXP SX_DIVIDE truncates toward zero like C++ int division (Game.
 	assert.equal(a.xp, 0, "-3 + trunc(7/2)=3");
 });
 
-test("r1364 ShareXP reports the TOTAL amount via FT_MISC (Game.cpp:1250–1261)", () => {
+test("r1364 ShareXP reports the TOTAL amount via FT_MISC (Game.cpp:1254–1265)", () => {
 	const { g, messages } = mkGame();
 	const a = mkPC();
 	const b = mkPC();
@@ -80,7 +80,7 @@ test("r1364 ShareXP reports the TOTAL amount via FT_MISC (Game.cpp:1250–1261)"
 	);
 });
 
-test("r1364 ShareXP zero share shows no feedback (Game.cpp:1247)", () => {
+test("r1364 ShareXP zero share shows no feedback (Game.cpp:1251)", () => {
 	const { g, messages } = mkGame();
 	g.pcs = [mkPC(), mkPC(), mkPC()];
 	g.shareXP(2, SX.DIVIDE); // individual 0 -> early return before the feedback
@@ -88,7 +88,7 @@ test("r1364 ShareXP zero share shows no feedback (Game.cpp:1247)", () => {
 	assert.deepEqual(messages, []);
 });
 
-test("r1364 ShareXP ONSCREEN_TEXT variant routes to GameControl::SetDisplayText (GameControl.cpp:2882)", () => {
+test("r1364 ShareXP ONSCREEN_TEXT variant routes to GameControl::SetDisplayText (GameControl.cpp:2915)", () => {
 	const { g, messages, displayTexts } = mkGame(true, true);
 	g.pcs = [mkPC()];
 	g.shareXP(500, 0);

@@ -1,9 +1,9 @@
 // W19-S4-03 — `<RESOURCE>` belongs in the token dictionary, not the GUI one.
 //
 // Oracle: `core->GetTokenDictionary()["RESOURCE"] = core->GetString(spl->SpellName)`
-// (EffectQueue.cpp:1050–1056, the IWD2 evasion feedback) and the same write for op 0x144
-// "Protection:Spell3" (FXOpcodes.cpp:8251–8253). `GetTokenDictionary` is Interface's
-// `tokens` map (Interface.cpp:2016–2019) — what `<TOKEN>` tags resolve through — while
+// (EffectQueue.cpp:1053–1059, the IWD2 evasion feedback) and the same write for op 0x144
+// "Protection:Spell3" (FXOpcodes.cpp:8286–8288). `GetTokenDictionary` is Interface's
+// `tokens` map (Interface.cpp:2021–2024) — what `<TOKEN>` tags resolve through — while
 // `GetDictionary` (:2012–2015) is the GetVar/SetVar store a GUI script reads. The port wrote
 // the latter, so the Evaded1 / ResResisted lines rendered an unexpanded tag.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -17,7 +17,7 @@ import { getDictionary, getTokenDictionary, resetDictionaries } from "../src/cor
 import { HCStrings } from "../src/includes/strrefs.js";
 import { buildFxOpcodes, Effect, OpcodeRegistry } from "../src/index.js";
 
-/** An IWD2 evader: evasion gates on thief level > 1 or a monk level (EffectQueue.cpp:1047). */
+/** An IWD2 evader: evasion gates on thief level > 1 or a monk level (EffectQueue.cpp:1050). */
 const evader = () => ({
 	fxqueue: null,
 	getGlobalID: () => 7,
@@ -42,7 +42,7 @@ const damageFx = () =>
 		SourceType: 2,
 	});
 
-test("evasion writes <RESOURCE> to the token dictionary only (EffectQueue.cpp:1050–1056)", () => {
+test("evasion writes <RESOURCE> to the token dictionary only (EffectQueue.cpp:1053–1059)", () => {
 	resetDictionaries();
 	const guiWrites = [];
 	const queue = new EffectQueue({
@@ -92,7 +92,7 @@ function targetingTarget() {
 	return { fxqueue: { checkIWDTargeting: () => true }, Pos: { x: 0, y: 0 } };
 }
 
-test("op 0x144 writes <RESOURCE> to the token dictionary only (FXOpcodes.cpp:8251–8253)", () => {
+test("op 0x144 writes <RESOURCE> to the token dictionary only (FXOpcodes.cpp:8286–8288)", () => {
 	resetDictionaries();
 	const guiWrites = [];
 	const shown = [];
@@ -115,7 +115,7 @@ test("op 0x144 writes <RESOURCE> to the token dictionary only (FXOpcodes.cpp:825
 });
 
 test("a resolved source still writes an empty token rather than skipping the write", () => {
-	// FXOpcodes.cpp:8253 has no guard: GetString's answer goes in the token unconditionally.
+	// FXOpcodes.cpp:8288 has no guard: GetString's answer goes in the token unconditionally.
 	resetDictionaries();
 	const reg = resistSpell3({ getString: () => "", displayConstantStringName: () => {} });
 	const effect = Object.assign(new Effect(), {

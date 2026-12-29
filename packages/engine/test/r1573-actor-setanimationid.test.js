@@ -1,4 +1,4 @@
-// r1573 — verify SetAnimationID (Actor.cpp:347–433) in Actor.js against upstream, incl.
+// r1573 — verify SetAnimationID (Actor.cpp:347–435) in Actor.js against upstream, incl.
 // the r1573 fixes: (1) the PST 0xe000 "real colored" WARNING only fires when COLORCOUNT was
 // nonzero (:367–371 — the port logged unconditionally); (2) the moverate.2da lookup key uses
 // fmt {:#04x} — total width 4 INCLUDING "0x", so hex digits pad to 2, not 4 (:410); (3) the
@@ -162,7 +162,7 @@ test("r1573: movement rate — fallback 9, moverate row (fmt {:#04x} key, r1573 
 	assert.deepEqual(
 		keys,
 		["0x60"],
-		"{:#04x} of 0x60 is 0x60 — total width 4 incl. 0x (r1573 fix, Actor.cpp:410)",
+		"{:#04x} of 0x60 is 0x60 — total width 4 incl. 0x (r1573 fix, Actor.cpp:412)",
 	);
 	assert.equal(w.a.BaseStats[IE.IE_MOVEMENTRATE], 5, "moverate row rate wins over fallback 9");
 

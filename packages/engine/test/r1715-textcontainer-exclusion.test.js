@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// TextSpan::LayoutContents' exclusion loop (TextContainer.cpp:100–145): when a line loses all
+// TextSpan::LayoutContents' exclusion loop (TextContainer.cpp:105–150): when a line loses all
 // its width the code jumps to `newline`, which only starts the NEXT line — upstream never skips
 // the rows an exclusion covers. The port advanced `lineRgn.y` to the exclusion's bottom, so a
 // blocked line landed one or more rows lower than upstream (wave-13 S5-08).

@@ -35,7 +35,7 @@ test("r1551: CheckPuppet — type 1 simulacrum, type 2 projimage + dispel, unkno
 		destroySelf() {
 			this.destroyed++;
 		},
-		getGlobalID: () => 7, // ieDword (Actor.cpp:2667)
+		getGlobalID: () => 7, // ieDword (Actor.cpp:2670)
 	};
 
 	// null / dead puppet → nothing

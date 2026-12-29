@@ -60,7 +60,7 @@ function actorWith(rows) {
 }
 
 const LIVE = FX_DURATION.INSTANT_LIMITED;
-const NON_LIVE = FX_DURATION.DELAY_LIMITED; // fx_live[3] === false (EffectQueue.cpp:1300–1304)
+const NON_LIVE = FX_DURATION.DELAY_LIMITED; // fx_live[3] === false (EffectQueue.cpp:1303–1307)
 
 test("CountEffects: wildcards on opcode, both parameters, resource and source", () => {
 	const { actor, reg } = actorWith([

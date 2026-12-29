@@ -59,7 +59,7 @@ test("r1619 B5: importSpell stamps SourceRef/SourceType=2/Primary/Secondary on e
 	assert.equal(spl.casting_features[0].Target, 1, "PRESET target becomes SELF (:160–163)");
 });
 
-// ---------- B6: SetReputation LostRep/GotRep under hasFeedback(FT_MISC) (Game.cpp:1391–1403) ----------
+// ---------- B6: SetReputation LostRep/GotRep under hasFeedback(FT_MISC) (Game.cpp:1395–1407) ----------
 
 test("r1619 B6: setReputation emits LostRep/GotRep via the hasFeedback seam, not hasFeature", () => {
 	const messages = [];
@@ -103,7 +103,7 @@ test("r1619 B6b: shareXP gates feedback on hasFeedback(FT.MISC), not hasFeature"
 	assert.deepEqual(messages, [[HCStrings.GotXP, 50]]);
 });
 
-// ---------- B9: empty AnimationType → armorLevel -49 (Inventory.cpp:943) ----------
+// ---------- B9: empty AnimationType → armorLevel -49 (Inventory.cpp:948) ----------
 
 test("r1619 B9: empty AnimationType takes the shield branch (-49), not armor level 0", () => {
 	// equipItem computes (AnimationType[0]?.charCodeAt(0) ?? 0) - 49
@@ -143,7 +143,7 @@ test("r1619 B10: STO stock 0 is hack-fixed to 1 on load", () => {
 
 test("r1619 A2: Button ctor sets IE_GUI_BUTTON_SOUND and press plays DS_BUTTON_PRESSED on GUI", () => {
 	const b = new Button(new Region(0, 0, 10, 10));
-	assert.equal(b.flags & 0x4, 0x4, "IE_GUI_BUTTON_NORMAL(=SOUND) set in ctor (Button.cpp:25)");
+	assert.equal(b.flags & 0x4, 0x4, "IE_GUI_BUTTON_NORMAL(=SOUND) set in ctor (Button.cpp:24)");
 	const played = [];
 	const mgr = { services: { playDefaultSound: (idx, ch) => played.push([idx, ch]) } };
 	b.window = { manager: mgr };
@@ -187,7 +187,7 @@ test("r1619 A5: an 'end'-tagged MUS entry restarts the playlist at 0 (unsigned w
 	assert.equal(mus.plNext, 0, "pos+1 past the end wraps to 0");
 });
 
-// ---------- A6: anisndex row key is space-padded "0x  C8" (Actor.cpp:8907 fmt "0x{:4X}") ----------
+// ---------- A6: anisndex row key is space-padded "0x  C8" (Actor.cpp:8965 fmt "0x{:4X}") ----------
 
 test('r1619 A6: the anisndex row key space-pads like fmt::format("0x{:4X}")', () => {
 	const row = `0x${(0xc8).toString(16).toUpperCase().padStart(4, " ")}`;
@@ -274,7 +274,7 @@ test("r1619 I1: cursor() reads live mouseDown() — no caller-supplied flag", as
 	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_DOOR);
 });
 
-// ---------- V3: ARE tile objects round-trip (AREImporter.cpp:1616–1619, PutTiles :2492–2506) ----------
+// ---------- V3: ARE tile objects round-trip (AREImporter.cpp:1607–1610, PutTiles :2492–2506) ----------
 
 test("r1619 V3/r1622: tile writer keeps PutTiles' 0x6c layout; the READER strides the 0x68 disc format", () => {
 	const area = {
@@ -310,7 +310,7 @@ test("r1619 V3/r1622: tile writer keeps PutTiles' 0x6c layout; the READER stride
 	const a = parseAre({ name: "AR9000", bytes });
 	assert.equal(a.tileCount, 1);
 	assert.notEqual(a.tileOffset, 0);
-	// Writer keeps PutTiles' 0x6c/108-byte all-dword layout (AREImporter.cpp:2492–2506) —
+	// Writer keeps PutTiles' 0x6c/108-byte all-dword layout (AREImporter.cpp:2483–2497) —
 	// an upstream writer/reader asymmetry: GetTile (:1406–1428) and NI's TiledObject
 	// (:120–128) stride the 104-byte (0x68) disc format with the word/dword split.
 	const dv = new DataView(bytes.buffer, bytes.byteOffset);

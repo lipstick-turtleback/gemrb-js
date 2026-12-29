@@ -1,13 +1,13 @@
 // r2098 — M-12: `damageBonus` is an `int` in the oracle, so a negative IE_DAMAGEBONUS
 // (stored as an ieDword bit pattern) must subtract, not add ~4.29e9.
-// Actor.cpp:6985 `int &damageBonus` out-param; :6998 `damageBonus = header + launcher`;
+// Actor.cpp:7025 `int &damageBonus` out-param; :6998 `damageBonus = header + launcher`;
 // :7001–7007 `if (leftOrRight) damageBonus += GetStat(IE_DAMAGEBONUSLEFT) else …RIGHT`
 // then `damageBonus += GetStat(IE_DAMAGEBONUS)` — each add converts the stored ieDword
 // to a signed int. Seen live via BRAC11.ITM (opcode 0x49 with parameter1 = 0xFFFFFFFB)
 // turning a 4-point hit into 4294967295 and chunking the target (see the round-9 combat
 // audit). Storage stays unsigned (AGENTS rule 26: BaseStats holds the bit pattern);
 // the cast belongs at this line, exactly like UI-INT-1 (`-signedStat(...PHYSICALSPEED)`,
-// Actor.cpp:7019).
+// Actor.cpp:7059).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -110,7 +110,7 @@ test("r2098/M-12: positive bonuses and the header addends are unchanged", () => 
 test("r2098/M-12: a negative bonus floors the swing at 1, it never wraps", () => {
 	const a = mkActor({ [IE.IE_DAMAGEBONUS]: 0xfffffffb });
 	const r = a.getCombatDetails(0, false, 0, 0, 0, 0, null);
-	// Actor.cpp:7581-style clamp consumer (`if (damage <= 0) damage = 1;`): with the
+	// Actor.cpp:7621-style clamp consumer (`if (damage <= 0) damage = 1;`): with the
 	// signed add the worst case is a small negative the clamp absorbs; the pre-fix
 	// value (4294967291-ish) sailed past every clamp and chunked the target.
 	const rolled = 4 + r.damageBonus;

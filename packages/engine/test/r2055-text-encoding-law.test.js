@@ -4,7 +4,7 @@
 // "bg2ee"` guess (so every other EE game — bgee/iwdee/pstee — read its text as windows-1252),
 // and the TLK cache decided the charset from the *path* it found dialog.tlk at. Upstream has
 // one struct: `Interface::TLKEncoding`, filled by LoadEncoding — EEs by game-type suffix
-// (Interface.cpp:1608–1612), classic games from their `config.Encoding` INI (:1616–1629),
+// (Interface.cpp:1613–1617), classic games from their `config.Encoding` INI (:1616–1629),
 // otherwise EncodingStruct's ISO-8859-1 default (StringConversion.h:13–18). Both homes now ask
 // that law.
 // SPDX-License-Identifier: GPL-2.0-or-later

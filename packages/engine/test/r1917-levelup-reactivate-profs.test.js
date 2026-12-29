@@ -1,4 +1,4 @@
-// r1917 — `ReactivateBaseClass`'s proficiency restore (LevelUp.py:529–550), the half r1895 left
+// r1917 — `ReactivateBaseClass`'s proficiency restore (LevelUp.py:520–541), the half r1895 left
 // out because its harness had an empty weapprof. Three family branches live in six lines:
 //   :531–534  ProfsTableOffset = 8 on IsBG2OrEE, 0 otherwise
 //   :537–538  IsBG1 shifts the stat id by IE_PROFICIENCYBASTARDSWORD

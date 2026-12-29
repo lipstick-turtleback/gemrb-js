@@ -1,7 +1,7 @@
 // r2223 — the facade's level-up end to end, including that a repeat call is a no-op.
 //
-// `levelUpActor` is the host facade's whole chain: `prepareLevelUpActor` (LevelUp.py:148–182 —
-// resolve the gained levels, then the Setup* laws) and its `commit` half (LevelUp.py:471–491 — write
+// `levelUpActor` is the host facade's whole chain: `prepareLevelUpActor` (LevelUp.py:148–173 —
+// resolve the gained levels, then the Setup* laws) and its `commit` half (LevelUp.py:462–482 — write
 // the new level stats, the CLAB entries and the proficiency points, then reactivate a base class if
 // the new one overtook it). R20-TEST-04 notes that no test spanned the chain; r2217/r2221 pinned the
 // numbers it writes, this pins its *state machine* on retail BG2:EE data:

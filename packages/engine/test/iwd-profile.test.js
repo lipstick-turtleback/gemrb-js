@@ -2,7 +2,7 @@
 // IWD-PROF-1 — classic IWD boots on its own `unhardcoded/` profile, not on bg2's.
 //
 // Upstream mounts `unhardcoded/<GameType>` below the game files (Interface.cpp:395) and
-// `LoadGemRBINI` reads the `gemrb` resref through that path (Interface.cpp:1499), so a classic IWD
+// `LoadGemRBINI` reads the `gemrb` resref through that path (Interface.cpp:1500), so a classic IWD
 // game reads `unhardcoded/iwd/gemrb.ini`. That set has been vendored since r2275 — but only as
 // the base layer of the IWD:EE composition — and `UNHARDCODED_BY_TYPE` had no `iwd` key, so a
 // classic IWD install mounted `unhardcoded/shared` alone. The shared pack is 110 files and holds
@@ -62,8 +62,8 @@ const quiet = { message() {}, warning() {}, error() {} };
 test("the iwd pack is vendored whole and is not the shared set", () => {
 	assert.deepEqual(packDigest(UNHARDCODED_IWD), {
 		files: 387,
-		bytes: 430362,
-		digest: "b1814ab60a4094d0a25c1cb2e1f5381299151943ce2b0249467e98397ae09122",
+		bytes: 435898,
+		digest: "0d637e10278f5ec109e08fe1490501f2b728ac7d2572689c459cc05f94ccfc67",
 	});
 	assert.equal(typeof UNHARDCODED_IWD["gemrb.ini"], "string", "the iwd pack carries its own ini");
 	// The shared pack is not a substitute: it has no gemrb.ini at all, so before the key an IWD
@@ -122,15 +122,15 @@ test("a classic IWD game mounts its own pack plus the shared one", async () => {
 	assert.equal(rm.exists("comet", extToType("pro"), true), false, "bg2-only file is not mounted");
 });
 
-test("the IWD:EE composition is byte-identical to what it was before the key", () => {
+test("the IWD:EE composition matches the 0.9.6 pack and profile corrections", () => {
 	// Recorded before `iwd` was keyed (wave 19 baseline); the composition reads UNHARDCODED_IWD
 	// directly (data/unhardcoded/iwdee.js), so the map change must not move a single byte.
 	// Since BGEE-EQUIP-1 it has one more row in gemact.ids: `499 EquipWeapon()`, 18 bytes.
 	// IWDMODAL-1 rewrites three modal.2da rows with IWD:EE messages and single spaces (-114 bytes).
 	assert.deepEqual(packDigest(UNHARDCODED_IWDEE), {
 		files: 430,
-		bytes: 435142,
-		digest: "0de6ae8e393b71eac1b99f696bbd710d8e22d7ae6b6c8f948e989d25e1ea23ab",
+		bytes: 441487,
+		digest: "176fd4d555747d2a44c2d7a92401f4ae27a31fed4ca51b542a2f8387ed7bb97a",
 	});
 	assert.equal(UNHARDCODED_BY_TYPE.iwdee, UNHARDCODED_IWDEE, "iwdee still mounts its own pack");
 });

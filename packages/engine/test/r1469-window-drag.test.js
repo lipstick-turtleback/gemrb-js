@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Window dragging (core/GUI/Window.cpp:316–325 IsDraggable, :551–553 the
+// Window dragging (core/GUI/Window.cpp:319–328 IsDraggable, :551–553 the
 // target-less retarget, :571–577 "move windows that otherwise ignore events",
 // :658–669 OnMouseDrag). The port used to answer `!modal` and left the move to
 // the host, so no engine window could be dragged.
@@ -30,7 +30,7 @@ function makeWindow(flags = 0) {
 	return { manager, win };
 }
 
-test("IsDraggable needs a window-tracking press, then the CHU flag or Ctrl+action (Window.cpp:316–325)", () => {
+test("IsDraggable needs a window-tracking press, then the CHU flag or Ctrl+action (Window.cpp:319–328)", () => {
 	const { win } = makeWindow();
 	try {
 		assert.equal(win.isDraggable(), false, "nothing tracked yet");
@@ -57,7 +57,7 @@ test("IsDraggable needs a window-tracking press, then the CHU flag or Ctrl+actio
 	}
 });
 
-test("Ctrl + action button drags any tracked window (Window.cpp:320–324)", () => {
+test("Ctrl + action button drags any tracked window (Window.cpp:323–327)", () => {
 	const { manager, win } = makeWindow();
 	const events = new EventMgr({ windowManager: manager });
 	try {
@@ -75,7 +75,7 @@ test("Ctrl + action button drags any tracked window (Window.cpp:320–324)", () 
 	}
 });
 
-test("dragging the window's empty space moves the frame and skips motion dispatch (Window.cpp:551–577, :658–669)", () => {
+test("dragging the window's empty space moves the frame and skips motion dispatch (Window.cpp:554–580, :658–669)", () => {
 	const { manager, win } = makeWindow(WindowFlags.Draggable);
 	const events = new EventMgr({ windowManager: manager });
 	events.dispatchEvent({
@@ -98,7 +98,7 @@ test("dragging the window's empty space moves the frame and skips motion dispatc
 	assert.equal(win.hoverView, null, "DispatchMouseMotion is skipped while the window drags");
 });
 
-test("a window without the flag stays put on a drag (Window.cpp:658–663)", () => {
+test("a window without the flag stays put on a drag (Window.cpp:655–660)", () => {
 	const { manager, win } = makeWindow();
 	const events = new EventMgr({ windowManager: manager });
 	events.dispatchEvent({
@@ -149,11 +149,11 @@ test("a press on a control keeps the control's tracking, not a window drag", () 
 // --- INPT-3: the tracked-drag dispatch hands `(viewLocalPoint, event)` ---------------
 // `Window.#dispatchMouse` passes the converted Point first and the MouseEvent second
 // (the `Slider`/`GameControl` convention), but `Window::OnMouseDrag`
-// (Window.cpp:656–666) and `ScrollView::OnMouseDrag` (ScrollView.cpp:392–400) read
+// (Window.cpp:653–663) and `ScrollView::OnMouseDrag` (ScrollView.cpp:392–400) read
 // `me.Delta()`/`MouseButtonState` from the event. Both overrides now take
 // `(point, event)` and read `event ?? point`, so either call shape sees the event.
 
-test("INPT-3: a window drag moves on even when the motion lands on one of its controls (Window.cpp:366–382, :656–666)", () => {
+test("INPT-3: a window drag moves on even when the motion lands on one of its controls (Window.cpp:369–385, :656–666)", () => {
 	const { manager, win } = makeWindow(WindowFlags.Draggable);
 	const button = new Button(new Region(60, 60, 30, 30)); // window-local
 	button.controlId = 9;
@@ -180,7 +180,7 @@ test("INPT-3: a window drag moves on even when the motion lands on one of its co
 	);
 });
 
-test("INPT-3: a window's tracked drag scrolls its content (Window.cpp:663 → ScrollView.cpp:392–400)", () => {
+test("INPT-3: a window's tracked drag scrolls its content (Window.cpp:660 → ScrollView.cpp:392–400)", () => {
 	const sprites = Array(6).fill(new Sprite2D(new Region(0, 0, 8, 4)));
 	const template = new ScrollBar(new Region(), sprites);
 	const manager = new WindowManager();
@@ -196,7 +196,7 @@ test("INPT-3: a window's tracked drag scrolls its content (Window.cpp:663 → Sc
 		type: EventType.MouseMove,
 		pos: new Point(175, 120),
 		deltaX: 0,
-		deltaY: -10, // Delta() = MousePos − pos (EventMgr.cpp:398–399)
+		deltaY: -10, // Delta() = MousePos − pos (EventMgr.cpp:399–400)
 		buttonStates: GEM_MB.ACTION,
 	});
 	assert.equal(win.vscroll.value, 10, "ScrollDelta(me.Delta()) ran");

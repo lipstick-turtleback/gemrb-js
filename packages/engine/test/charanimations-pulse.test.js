@@ -1,14 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Animation-drive pins (round 936 verification): CharAnimations.PulseRGBModifiers
-// (CharAnimations.cpp:2723–2772, 40ms step) and Actor.AdvanceAnimations
-// (Actor.cpp:8402–8473, stance parts in z-order, synced frame advance).
+// (CharAnimations.cpp:2868–2923, 40ms step) and Actor.AdvanceAnimations
+// (Actor.cpp:8442–8513, stance parts in z-order, synced frame advance).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { RGBModifier } from "@gemrb-js/formats/core/Palette.js";
 import { CharAnimations, PaletteType } from "../src/core/CharAnimations.js";
 import { Actor } from "../src/index.js";
 
-test("PulseRGBModifiers: 40ms gate, phase step, change flags (CharAnimations.cpp:2726–2750)", () => {
+test("PulseRGBModifiers: 40ms gate, phase step, change flags (CharAnimations.cpp:2871–2895)", () => {
 	let clock = 0;
 	const ca = new CharAnimations({ getMilliseconds: () => clock });
 	let setup = 0;
@@ -25,7 +25,7 @@ test("PulseRGBModifiers: 40ms gate, phase step, change flags (CharAnimations.cpp
 	assert.equal(setup, PaletteType.MAX, "all palette slots flagged changed");
 });
 
-test("PulseRGBModifiers: phase > 2*speed resets the modifier (CharAnimations.cpp:2740–2746)", () => {
+test("PulseRGBModifiers: phase > 2*speed resets the modifier (CharAnimations.cpp:2885–2891)", () => {
 	let clock = 0;
 	const ca = new CharAnimations({ getMilliseconds: () => clock });
 	ca.setupColors = () => {};
@@ -38,7 +38,7 @@ test("PulseRGBModifiers: phase > 2*speed resets the modifier (CharAnimations.cpp
 	assert.equal(ca.GlobalColorMod.locked, false);
 });
 
-test("PulseRGBModifiers: per-slot ColorMods step independently (CharAnimations.cpp:2752–2764)", () => {
+test("PulseRGBModifiers: per-slot ColorMods step independently (CharAnimations.cpp:2897–2909)", () => {
 	let clock = 0;
 	const ca = new CharAnimations({ getMilliseconds: () => clock });
 	ca.setupColors = () => {};
@@ -49,7 +49,7 @@ test("PulseRGBModifiers: per-slot ColorMods step independently (CharAnimations.c
 	assert.equal(ca.ColorMods[3].type, 1, "not reset (phase < 2*speed)");
 });
 
-test("AdvanceAnimations: z-ordered parts, synced frame advance (Actor.cpp:8402–8473)", () => {
+test("AdvanceAnimations: z-ordered parts, synced frame advance (Actor.cpp:8442–8513)", () => {
 	const a = new Actor({});
 	const calls = [];
 	const mkAnim = (tag) => ({
@@ -83,7 +83,7 @@ test("AdvanceAnimations: z-ordered parts, synced frame advance (Actor.cpp:8402�
 	assert.ok(calls.includes("SA:next"), "shadow advances");
 });
 
-test("AdvanceAnimations: immobile holds last frame; no anims returns false (Actor.cpp:8443–8453)", () => {
+test("AdvanceAnimations: immobile holds last frame; no anims returns false (Actor.cpp:8483–8493)", () => {
 	const a = new Actor({});
 	a.getAnims = () => null;
 	assert.equal(a.advanceAnimations(), false);

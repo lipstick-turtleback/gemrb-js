@@ -97,7 +97,7 @@ let WindowButtonPosition = CHARGEN_BUTTONS;
 const gameDataOf = (svc) => svc.gs?.gameData ?? svc.gameData ?? null;
 const getVar = (svc, name) => svc.gs?.getVar?.(name) ?? getGuiDictionary().get(name);
 
-/** Button.SetPicture(resref, default) — the shared binding (GUIScript.cpp:3371–3399). */
+/** Button.SetPicture(resref, default) — the shared binding (GUIScript.cpp:3372–3400). */
 const setPicture = (button, frame, pic, defaultPic) => {
 	const inCreation = `creation${frame[0].toUpperCase()}${frame.slice(1)}`;
 	return setPortrait(services, button, InGUIRECMode ? frame : inCreation, pic, defaultPic);

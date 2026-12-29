@@ -1,7 +1,7 @@
 // r2084 pins: FA-45 — the version label's law, and the upstream name that does not exist.
 //
 // The GUIScript module publishes exactly one version constant: `GEMRB_VERSION`
-// (`PyModule_AddStringConstant(pGemRB, "GEMRB_VERSION", GEMRB_STRING)`, GUIScript.cpp:13204), whose
+// (`PyModule_AddStringConstant(pGemRB, "GEMRB_VERSION", GEMRB_STRING)`, GUIScript.cpp:13225), whose
 // value is `GEMRB_STRING` = `"GemRB v" VERSION_GEMRB` (InterfaceConfig.h:18–20). Every script that
 // shows the engine version reads `GemRB.Version` instead — `bg2/Start.py:46,82,148`, `Start2.py:43`,
 // `StartOpt.py:26`, `GUIOPT.py:75`, `pst/Start.py:33`, `iwd2/Start.py:56`, `iwd2/Options.py:26` — a
@@ -29,10 +29,10 @@ const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
 const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 test("VER-1: InterfaceConfig carries the pinned upstream's version stamp", () => {
-	// InterfaceConfig.h:18 — `#define VERSION_GEMRB "0.9.5-git"` in the oracle checkout the port
+	// InterfaceConfig.h:18 — `#define VERSION_GEMRB "0.9.6-git"` in the oracle checkout the port
 	// mirrors; :20 builds GEMRB_STRING from it. The port keeps the bare GEMRB_STRING (the window
-	// title compares against it, Interface.cpp:1546–1553) and derives the version constant.
-	assert.equal(VERSION_GEMRB, "0.9.5-git");
+	// title compares against it, Interface.cpp:1551–1558) and derives the version constant.
+	assert.equal(VERSION_GEMRB, "0.9.6-git");
 	// VERNAME-1: the port's own name and version, never upstream's.
 	assert.equal(GEMRB_STRING, "GemRB.js", "the title prefix stays the bare name");
 	assert.equal(GEMRB_VERSION, `GemRB.js v${VERSION}`);
@@ -60,7 +60,7 @@ test("VER-2: the booted facade publishes GEMRB_VERSION and no invented `version`
 		getMilliseconds: () => 0,
 	});
 	const svc = eng.guiScriptSvc();
-	// GUIScript.cpp:13204 — the one constant the module registers.
+	// GUIScript.cpp:13225 — the one constant the module registers.
 	assert.equal(svc.GEMRB_VERSION, GEMRB_VERSION);
 	assert.ok(svc.GEMRB_VERSION.startsWith("GemRB.js v"));
 	// The port's own spelling is gone; a script reading `GemRB.Version` now finds nothing, which is

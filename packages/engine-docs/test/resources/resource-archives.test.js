@@ -118,11 +118,11 @@ function mounted() {
 	});
 	// Four archives; the fixture is ordinal 3. Only the mounted BYTES matter here, the
 	// other three are placeholders because the fixture is read from the cache.
-	cacheDirectory.set("./Cache2/FIXTURE.BIF", bytes);
+	cacheDirectory.set("Cache2/FIXTURE.BIF", bytes);
 	const importer = new KEYImporter({ GamePath: ".", GameDataPath: "data", CD: [] });
 	importer.biffiles = [0, 1, 2, 3].map((i) => ({
 		name: `A${i}.BIF`,
-		path: i === 3 ? "./Cache2/FIXTURE.BIF" : `./Cache2/A${i}.BIF`,
+		path: i === 3 ? "Cache2/FIXTURE.BIF" : `Cache2/A${i}.BIF`,
 		found: true,
 		cd: 0,
 		BIFLocator: i,
@@ -274,4 +274,4 @@ test("BIFF structure: both counts zero is refused, an ordinary-only or tile-only
 
 // The mounted fixture writes one entry into the in-memory CachePath; drop it so a
 // later suite in the same process cannot read it (rule 21: no retained state).
-after(() => cacheDirectory.delete("./Cache2/FIXTURE.BIF"));
+after(() => cacheDirectory.delete("Cache2/FIXTURE.BIF"));

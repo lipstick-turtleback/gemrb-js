@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins characters/feats.md: the 96-bit IE_FEATS field, its three stat words and the
-// IWD2 enum indices (ie_feats.h:12–90, Actor.cpp:10442–10450, 10001–10011).
+// IWD2 enum indices (ie_feats.h:12–90, Actor.cpp:10516–10524, 10001–10011).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";

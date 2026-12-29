@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GUIScript.cpp:6132–6136, LUSkillsSelection.py:279–296, GUIRECCommon.py:486–500.
+// GUIScript.cpp:6150–6154, LUSkillsSelection.py:279–296, GUIRECCommon.py:486–500.
 
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -123,7 +123,7 @@ for (const install of [
 	});
 }
 
-// LevelUp.py:373–388 — a bonus can move the base save below zero.
+// LevelUp.py:364–379 — a bonus can move the base save below zero.
 test("Level Up counts improvements across zero", () => {
 	const stats = {
 		[IE.IE_SAVEVSDEATH]: -2 >>> 0,

@@ -1,5 +1,5 @@
 // Round 672 (Batch 295): Game SelectActor.
-// Faithful pin for SelectActor (Game.cpp:575–640): single/all (de)selection,
+// Faithful pin for SelectActor (Game.cpp:578–643): single/all (de)selection,
 // SELECT_REPLACE / SELECT_QUIET, invalid targets, selection sound and event.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -46,7 +46,7 @@ function setup() {
 	return g;
 }
 
-test("SelectActor: select adds to selection, fires event + sound (Game.cpp:594–620)", () => {
+test("SelectActor: select adds to selection, fires event + sound (Game.cpp:597–623)", () => {
 	const g = setup();
 	const a = mkActor();
 	assert.equal(g.selectActor(a, true), true);
@@ -56,7 +56,7 @@ test("SelectActor: select adds to selection, fires event + sound (Game.cpp:594�
 	assert.ok(g.events.includes(128), "EF_SELECTION fired");
 });
 
-test("SelectActor: already selected (non-replace) is a no-op (Game.cpp:605–607)", () => {
+test("SelectActor: already selected (non-replace) is a no-op (Game.cpp:608–610)", () => {
 	const g = setup();
 	const a = mkActor();
 	g.selectActor(a, true);
@@ -64,7 +64,7 @@ test("SelectActor: already selected (non-replace) is a no-op (Game.cpp:605–607
 	assert.equal(g.selected.length, 1, "no duplicate");
 });
 
-test("SelectActor: invalid target returns false (Game.cpp:595–596)", () => {
+test("SelectActor: invalid target returns false (Game.cpp:598–599)", () => {
 	const g = setup();
 	const a = mkActor({ validTarget: () => false });
 	assert.equal(g.selectActor(a, true), false);
@@ -72,7 +72,7 @@ test("SelectActor: invalid target returns false (Game.cpp:595–596)", () => {
 	assert.equal(a.Selected, 0);
 });
 
-test("SelectActor: SELECT_REPLACE deselects the rest (Game.cpp:598–604)", () => {
+test("SelectActor: SELECT_REPLACE deselects the rest (Game.cpp:601–607)", () => {
 	const g = setup();
 	const a = mkActor();
 	const b = mkActor({ InParty: 2 });
@@ -83,7 +83,7 @@ test("SelectActor: SELECT_REPLACE deselects the rest (Game.cpp:598–604)", () =
 	assert.equal(b.Selected, 1);
 });
 
-test("SelectActor: SELECT_REPLACE on the already-only selection is a no-op (Game.cpp:599–602)", () => {
+test("SelectActor: SELECT_REPLACE on the already-only selection is a no-op (Game.cpp:602–605)", () => {
 	const g = setup();
 	const a = mkActor();
 	g.selectActor(a, true);
@@ -91,7 +91,7 @@ test("SelectActor: SELECT_REPLACE on the already-only selection is a no-op (Game
 	assert.deepEqual(g.selected, [a]);
 });
 
-test("SelectActor: deselect removes from selection (Game.cpp:622–633)", () => {
+test("SelectActor: deselect removes from selection (Game.cpp:625–636)", () => {
 	const g = setup();
 	const a = mkActor();
 	g.selectActor(a, true);
@@ -102,7 +102,7 @@ test("SelectActor: deselect removes from selection (Game.cpp:622–633)", () => 
 	assert.equal(g.selectActor(a, false), true);
 });
 
-test("SelectActor: null actor deselects all (Game.cpp:577–592)", () => {
+test("SelectActor: null actor deselects all (Game.cpp:580–595)", () => {
 	const g = setup();
 	const a = mkActor();
 	const b = mkActor({ InParty: 2 });
@@ -115,14 +115,14 @@ test("SelectActor: null actor deselects all (Game.cpp:577–592)", () => {
 	assert.equal(a.over, false);
 });
 
-test("SelectActor: null actor + select asks the area to select (Game.cpp:583–585)", () => {
+test("SelectActor: null actor + select asks the area to select (Game.cpp:586–588)", () => {
 	const g = setup();
 	map.selectActorsCalls = 0;
 	assert.equal(g.selectActor(null, true), true);
 	assert.equal(map.selectActorsCalls, 1);
 });
 
-test("SelectActor: SELECT_QUIET suppresses the event and sound (Game.cpp:617,635)", () => {
+test("SelectActor: SELECT_QUIET suppresses the event and sound (Game.cpp:620,638)", () => {
 	const g = setup();
 	const a = mkActor();
 	g.selectActor(a, true, SELECT_QUIET);

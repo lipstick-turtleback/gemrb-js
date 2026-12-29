@@ -96,21 +96,21 @@ test("Slider grabs its knob, tracks a drag outside its bounds, and handles arrow
 	assert.equal(slider.state, SliderImage.Knob);
 	assert.deepEqual(changes, [4]);
 	// No Slider OnKeyPress upstream: an arrow key falls through to Control::OnKeyPress
-	// (Control.cpp:326–333), which only acts on RETURN, so the knob stays put (r1702 G2).
+	// (Control.cpp:328–335), which only acts on RETURN, so the knob stays put (r1702 G2).
 	events.dispatchEvent(EventMgr.createKeyEvent(GEM_KEY.LEFT, true));
 	assert.deepEqual(changes, [4], "an arrow key never moves the knob");
 	assert.equal(slider.onKeyPress({ keycode: GEM_KEY.LEFT }), false);
 	assert.deepEqual(changes, [4]);
 });
 
-// GemRB.GetView (GUIScript.cpp:1129–1160) — the ported helpers read the page's help textarea
-// back through its OPTHELP alias (GUIOPTControls.py:36,88,159), so every fake facade needs
+// GemRB.GetView (GUIScript.cpp:1127–1158) — the ported helpers read the page's help textarea
+// back through its OPTHELP alias (GUIOPTControls.py:36,88,163), so every fake facade needs
 // the binding the real one installs.
 const GetView = (name, id = 0) => getScriptingView(name, id);
 
 /**
  * A synthetic svc's option store must BE the engine dictionary: `Control_SetVarAssoc`
- * (GUIScript.cpp:1863–1880) and `Slider::UpdateState` (Slider.cpp:84–90) read
+ * (GUIScript.cpp:1864–1881) and `Slider::UpdateState` (Slider.cpp:84–90) read
  * `core->GetDictionary()`, never the script's `GetVar` seam, so a fake svc whose
  * `getOption` reads a private object leaves the sliders bound to an empty map (the
  * oracle starts them from the live value). Returns the store the assertions read.
@@ -322,9 +322,9 @@ for (const [edition, install, env] of [
 		const configuredSpeed = eng.dictionary.get("Mouse Scroll Speed");
 		assert.equal(eng.getMouseScrollSpeed(), Math.max(Math.trunc(configuredSpeed), 1) * 2);
 		// Pin the input value; the install's defaults need not be 10. `Interface::Main` derives the
-		// step once (`Interface.cpp:996–1013`) and the canonical store is the law afterwards, so the
+		// step once (`Interface.cpp:997–1014`) and the canonical store is the law afterwards, so the
 		// pin moves the store the way the GUIOPT slider does — `GemRB.SetMouseScrollSpeed`
-		// (`GUIOPT.py:335–338`, `Interface.cpp:3541–3544`) — rather than rewriting the dictionary
+		// (`GUIOPT.py:335–338`, `Interface.cpp:3539–3542`) — rather than rewriting the dictionary
 		// behind it (round-53 OPT53-6 retired the boot-private shadow that used to do that).
 		eng.setGameplayOption("Mouse Scroll Speed", 10, { startup: true });
 		eng.guiScriptSvc().SetMouseScrollSpeed(10);
@@ -415,7 +415,7 @@ for (const [edition, install, env] of [
 		assert.equal(ref("Keyboard Scroll Speed"), 15);
 		stepSlider(gameplay.getControl(12));
 		// The slider starts from the store the engine reads: `Difficulty Level` is 2, Core
-		// Rules, at boot (DIFFSTART-2), so one step lands on 3 (`Actor.cpp:1600–1601`; the field
+		// Rules, at boot (DIFFSTART-2), so one step lands on 3 (`Actor.cpp:1603–1604`; the field
 		// used to start at 0 and disagree with the dictionary — R15-2, r2105).
 		assert.equal(eng.game.difficulty, 3);
 		pressOption(gameplay.getControl(50));
@@ -450,8 +450,8 @@ for (const [edition, install, env] of [
 		pc.damage(1, 0, null, 0, 0, 0);
 		// both lines go through the engine displaymsg. Classic BG2 has no DamageDetail1 and this
 		// hit has no damager, so the damage line is the bg1/iwd branch, DisplayStringName of
-		// "<Damage1> (1)" (Actor.cpp:4642–4648); the autopause notice is
-		// DisplayConstantStringName (Interface.cpp:4088). r1708: the test pinned the IWD2
+		// "<Damage1> (1)" (Actor.cpp:4680–4686); the autopause notice is
+		// DisplayConstantStringName (Interface.cpp:4086). r1708: the test pinned the IWD2
 		// detailed branch (:4633), which classic BG2 never takes.
 		// EE takes the detailed branch (:4608–4633) and shifts to Damage1, whose text there has no
 		// amount: the port adds it the same way (DAMAGE-AMOUNT-1).
@@ -905,7 +905,7 @@ test("BG2:EE stock GUIOPT opens behind the top-window law and pauses the game", 
 		getSystemVariable: (id) => (id === SV_WIDTH ? 1280 : id === SV_HEIGHT ? 756 : 0),
 		getView: (name) => views[name] ?? null,
 		// The opened pages read their OPTHELP alias through GemRB.GetView — the real
-		// registry, not this HUD-only map (GUIOPTControls.py:36,88,159).
+		// registry, not this HUD-only map (GUIOPTControls.py:36,88,163).
 		GetView,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? "GUIOPT", pos),
 		gamePause,

@@ -145,7 +145,7 @@ test("the browser movie player is a MoviePlayer: IsPlaying tracks playback (Movi
 	assert.equal(player.isPlayingNow(), false); // the loop exited
 });
 
-test("Stop aborts the element and counts as a played movie (MoviePlayer.cpp:96–101, Interface.cpp:1994)", async () => {
+test("Stop aborts the element and counts as a played movie (MoviePlayer.cpp:96–101, Interface.cpp:1999)", async () => {
 	const { canvas, elements } = movieCanvas();
 	const player = createWebMovieFactory(
 		canvas,

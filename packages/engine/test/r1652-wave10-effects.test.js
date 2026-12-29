@@ -156,7 +156,7 @@ test("r1652 W10-FXA-2: a queue without GetSpellProt reports it once, not per eff
 test("r1652 W10-FXA-2: a supplied GetSpellProt seam drives the ids matcher", () => {
 	const target = actorStub(1, { getStat: (stat) => (stat === IE.IE_GENERAL ? 2 : 0) });
 	const q = new EffectQueue({
-		// EffectQueue.cpp:2382 — gamedata->GetSpellProt(type) = {stat, value, relation};
+		// EffectQueue.cpp:2385 — gamedata->GetSpellProt(type) = {stat, value, relation};
 		// 0x10b is STI.GENERAL (EffectQueue.h:169), rel 0 = DiffMode.EQUALS.
 		getSpellProt: (type) => (type === 0x10b ? { stat: 0x10b, value: 2, relation: 0 } : null),
 	});
@@ -172,7 +172,7 @@ test("r1652 W10-FXA-2: a supplied GetSpellProt seam drives the ids matcher", () 
 	);
 });
 
-// ── W10-FXA-4: FindSpellInfo(resref, type) (Spellbook.cpp:1004–1023) ────────
+// ── W10-FXA-4: FindSpellInfo(resref, type) (Spellbook.cpp:979–998) ────────
 
 test("r1652 W10-FXA-4: the resref overload returns a 1-based per-type index", () => {
 	const book = new Spellbook();
@@ -206,7 +206,7 @@ test("r1652 W10-FXA-4: the resref overload has no level test (two levels, one re
 		{ type: 1, spellName: "SPWI304", level: 5 },
 	);
 	assert.equal(book.findSpellInfoByName("SPWI304", 2).header.level, 3, "first row wins");
-	// the level overload still separates them (Spellbook.cpp:1025–1036)
+	// the level overload still separates them (Spellbook.cpp:1000–1011)
 	assert.equal(book.findSpellInfo("5", 1, "SPWI304"), null, "string level != numeric level");
 	assert.equal(book.findSpellInfo(3, 1, "SPWI304").level, 3);
 	assert.equal(book.findSpellInfo(5, 1, "SPWI304").level, 5);
@@ -299,7 +299,7 @@ test("r1652 W10-ITEM-3: dual-class minimums read the BASE stat, not the modified
 	assert.deepEqual(
 		canDualClass(f.actor, f.gameData, f.classTables),
 		{ can: false, reason: "new-stats" },
-		"an INT-boosting item must not unlock a dual class (GUIScript.cpp:6132 inverts Base)",
+		"an INT-boosting item must not unlock a dual class (GUIScript.cpp:6150 inverts Base)",
 	);
 	// (b) a drain lowers the MODIFIED stat: still allowed, the base is what counts.
 	f = dualFixture({ base: { [IE.IE_STR]: 12, [IE.IE_INT]: 12 }, modified: { [IE.IE_INT]: 3 } });
@@ -487,11 +487,11 @@ test("r1652 W10-ITEM-6: TNO levels off his own XP pool (IE_XP_MAGE), not the mai
 	assert.equal(canLevelUp(f.actor, f.gameData, f.classTables).can, false);
 });
 
-// ── W10-OPC-1 / W10-OPC-2: fx_display_string (FXOpcodes.cpp:4522–4546) ─────
+// ── W10-OPC-1 / W10-OPC-2: fx_display_string (FXOpcodes.cpp:4543–4567) ─────
 
 function displayStringDesc(ctx) {
 	const desc = buildFxOpcodes(ctx).find((d) => d.name === "DisplayString");
-	assert.ok(desc, "DisplayString is registered (FXOpcodes.cpp:5888)");
+	assert.ok(desc, "DisplayString is registered (FXOpcodes.cpp:5915)");
 	return desc;
 }
 

@@ -68,7 +68,7 @@ test("scalar reads: LE words/dwords, sign extension at source width", () => {
 	assert.equal(w.readByte(), 0x80);
 	assert.equal(mem().readByte(), null, "EOF → null");
 	// ReadScalar<int8> (ieByteSigned): sign extension at byte width — the CRE
-	// HP/ToHit/saves/resists reads (CREImporter.cpp:1299–1321). 0xCE → −50.
+	// HP/ToHit/saves/resists reads (CREImporter.cpp:1303–1325). 0xCE → −50.
 	assert.equal(mem(0x80).readByteSigned(), -128);
 	assert.equal(mem(0xce).readByteSigned(), -50);
 	assert.equal(mem(0x7f).readByteSigned(), 127);
@@ -76,7 +76,7 @@ test("scalar reads: LE words/dwords, sign extension at source width", () => {
 	assert.equal(mem().readByteSigned(), null, "EOF → null");
 });
 
-test("ReadResRef/ReadVariable: NUL terminate + RTrim whitespace (DataStream.h:142)", () => {
+test("ReadResRef/ReadVariable: NUL terminate + RTrim whitespace (DataStream.h:149)", () => {
 	// "AR0601" + 2 NULs
 	const s = new MemoryStream("t", bytes(65, 82, 48, 54, 48, 49, 0, 0));
 	assert.equal(s.readResRef(), "AR0601");

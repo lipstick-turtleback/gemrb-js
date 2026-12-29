@@ -80,7 +80,7 @@ test("EventMgr: touch filtered when disabled; taps observe without consuming", (
 	EventMgr.TouchInputEnabled = false; // restore the EventMgr.cpp:49 default
 });
 
-test("EventMgr: RegisterHotKeyCallback refuses keys below 0x20 (EventMgr.cpp:328–354)", () => {
+test("EventMgr: RegisterHotKeyCallback refuses keys below 0x20 (EventMgr.cpp:328–355)", () => {
 	const mgr = new EventMgr();
 	assert.equal(
 		mgr.registerHotKeyCallback(() => true, 0x1f),
@@ -188,7 +188,7 @@ test("EventMgr: presses capture the mouse, non-screen events stop text input (Ev
 	assert.equal(modState(2), false);
 });
 
-test("EventMgr: event helpers stamp upstream fields (EventMgr.cpp:380–530)", async () => {
+test("EventMgr: event helpers stamp upstream fields (EventMgr.cpp:381–531)", async () => {
 	const { mousePos } = await import("../src/core/GUI/EventMgr.js");
 	const cursor = mousePos();
 	const motion = EventMgr.createMouseMotionEvent({ x: 10, y: 20 }, 1);
@@ -228,7 +228,7 @@ test("EventMgr: event helpers stamp upstream fields (EventMgr.cpp:380–530)", a
 	assert.equal(redraw.isScreen, false);
 });
 
-test("EventMgr: touch/controller helpers (EventMgr.cpp:447–529)", () => {
+test("EventMgr: touch/controller helpers (EventMgr.cpp:448–530)", () => {
 	const fingers = [
 		{ id: 1, x: 10, y: 20, deltaX: 2, deltaY: -1 },
 		{ id: 2, x: 30, y: 40, deltaX: -5, deltaY: 0 },
@@ -262,7 +262,7 @@ test("EventMgr: touch/controller helpers (EventMgr.cpp:447–529)", () => {
 	const btn = EventMgr.createControllerButtonEvent(0, true);
 	assert.equal(btn.type, EventType.ControllerButtonDown);
 	assert.equal(btn.button, 0);
-	// button A is enum 0, so upstream's bitmask |= 0 never records it (EventMgr.cpp:511–519)
+	// button A is enum 0, so upstream's bitmask |= 0 never records it (EventMgr.cpp:512–520)
 	assert.equal(btn.buttonStates, 0);
 	assert.equal(btn.isScreen, true);
 	const b = EventMgr.createControllerButtonEvent(1, true); // B = bit 1
@@ -297,7 +297,7 @@ test("EventMgr: controller buttons mirror onto the mouse flags (EventMgr.cpp:215
 	assert.equal(mouseDown(), false, "release clears the mirrored mouse flag");
 
 	// A/B differ only in e.button — A is enum 0, which the buttonStates bitmask
-	// cannot record (EventMgr.cpp:511–519); B (bit 1) can
+	// cannot record (EventMgr.cpp:512–520); B (bit 1) can
 	mgr.dispatchEvent(EventMgr.createControllerButtonEvent(1, true));
 	assert.equal(controllerButtonState(1), true);
 	mgr.dispatchEvent(EventMgr.createControllerButtonEvent(1, false));
@@ -325,8 +325,8 @@ test("EventMgr: controller buttons mirror onto the mouse flags (EventMgr.cpp:215
 // INPT-2 — `KeyboardKey` is `unsigned short` upstream (EventMgr.h:90), so every
 // keycode truncates to 16 bits on the way into an event. The port kept the full
 // `SDL_Keycode`, and the scancode-masked keys (`SDLK_KP_5` = 0x4000005d → 0x005d)
-// therefore skipped the printable test (EventMgr.cpp:421) and missed the hotkey table.
-test("EventMgr: CreateKeyEvent stores 16-bit KeyboardKey values (EventMgr.h:90, EventMgr.cpp:415–434)", () => {
+// therefore skipped the printable test (EventMgr.cpp:422) and missed the hotkey table.
+test("EventMgr: CreateKeyEvent stores 16-bit KeyboardKey values (EventMgr.h:90, EventMgr.cpp:416–435)", () => {
 	const kp5 = EventMgr.createKeyEvent(0x4000005d, true, 0); // SDLK_KP_5
 	assert.equal(kp5.keycode, 0x5d, "the keycode truncates to the KeyboardKey width");
 	assert.equal(kp5.character, 0x5d, "0x5d is printable, so it carries a character too");

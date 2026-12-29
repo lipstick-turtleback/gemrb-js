@@ -10,7 +10,7 @@ import { AreaMap } from "../src/core/Map.js";
 test("AddSpawn: records name/pos/creatures", () => {
 	const ctx = { spawns: [] };
 	const sp = AreaMap.prototype.addSpawn.call(ctx, "Spawn Point 1", { x: 1, y: 2 }, ["c"]);
-	// Map.cpp:2551 — `sp->Name = MakeVariable(Name)` drops every whitespace character, and the
+	// Map.cpp:2544 — `sp->Name = MakeVariable(Name)` drops every whitespace character, and the
 	// field is the *only* name a spawn has (SPAWN-R25-F3 removed the dead `Name`/`Pos`/`Creatures`
 	// aliases; Map.h:164 has a single `Name`).
 	assert.equal(sp.name, "SpawnPoint1");

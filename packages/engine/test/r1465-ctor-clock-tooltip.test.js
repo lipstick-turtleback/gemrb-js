@@ -90,7 +90,7 @@ test("ApplyMaximumFrameRate: Time.ticksPerSec is half 'Maximum Frame Rate' (Inte
 	assert.ok(missing.lines.some((line) => line.includes("ApplyMaximumFrameRate")));
 });
 
-test("ApplyTooltipDelay takes the canonical feature set and dictionary by default (Interface.cpp:4259–4276)", () => {
+test("ApplyTooltipDelay takes the canonical feature set and dictionary by default (Interface.cpp:4257–4274)", () => {
 	// core->ApplyTooltipDelay() reads core->HasFeature and core->vars; the port's
 	// canonical stores are Interface::GameFeatures and the GUI dictionary.
 	const dictionary = new Map([["Tooltips", 50]]);
@@ -230,7 +230,7 @@ for (const [edition, install, env] of [
 		assert.equal(
 			WindowManager.ToolTipDelay,
 			tooltips >= 100 ? 0x7fffffff : tooltips * 25,
-			"Interface.cpp:4259–4276 — ApplyTooltipDelay ran during boot",
+			"Interface.cpp:4257–4274 — ApplyTooltipDelay ran during boot",
 		);
 		assert.equal(WindowManager.ToolTipDelay, 1250);
 	});

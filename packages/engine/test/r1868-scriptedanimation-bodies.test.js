@@ -1,5 +1,5 @@
 // ScriptedAnimation's three load-bearing bodies, second slice of §7.2 item 5 (r1868):
-// UpdatePhase (ScriptedAnimation.cpp:435–520, the `goto retry` state machine),
+// UpdatePhase (ScriptedAnimation.cpp:434–520, the `goto retry` state machine),
 // UpdateDrawingState (:550–585) and Draw (:586–649, the flag/tint chain).
 // SPDX-License-Identifier: GPL-2.0-or-later
 

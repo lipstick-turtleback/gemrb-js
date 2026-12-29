@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/combat/attack-resolution.md §"From attack order to swing" — the
 // line-of-sight limb of the walk-or-swing gate, wired to the real ray instead of a stub:
-//   GSUtils.cpp:1582–1588  the gate is area → WithinPersonalRange → IsVisibleLOS → CanSee;
+//   GSUtils.cpp:1612–1618  the gate is area → WithinPersonalRange → IsVisibleLOS → CanSee;
 //                          any failure walks to Feet2Pixels(weaponRange, angle).
-//   GSUtils.cpp:1585       the LOS call passes `Pos` (navmap pixels), never `SMPos`.
-//   GSUtils.cpp:1637–1642  the walk adds CircleSize2Radius()*3 for the mover, and the same
+//   GSUtils.cpp:1615       the LOS call passes `Pos` (navmap pixels), never `SMPos`.
+//   GSUtils.cpp:1671–1676  the walk adds CircleSize2Radius()*3 for the mover, and the same
 //                          again for the target only when it is an ST_ACTOR.
-//   Map.cpp:2313–2322      Map::IsVisibleLOS' two overloads — Point (pixels) and
+//   Map.cpp:2304–2313      Map::IsVisibleLOS' two overloads — Point (pixels) and
 //                          SearchmapPoint (cells) — both delegating to PathFinder.
 //   PathFinder.cpp:816–834 the ray: SIDEWALL blocks, nothing else does; DOOR_OPAQUE becomes
 //                          SIDEWALL in GetBlockedTile's SearchMapFixupEntry (PathFinder.h:164–177).
@@ -154,7 +154,7 @@ test("AttackCore asks the pixel overload with Pos, and the cell overload agrees"
 	const target = combatant({ cell: [5, 2] });
 	const seen = fight(map, attacker, target);
 	const [from, to] = seen[0];
-	assert.equal(from instanceof SearchmapPoint, false, "GSUtils.cpp:1585 passes Pos, not SMPos");
+	assert.equal(from instanceof SearchmapPoint, false, "GSUtils.cpp:1615 passes Pos, not SMPos");
 	assert.equal(to instanceof SearchmapPoint, false);
 	assert.equal(map.isVisibleLOS(attacker.SMPos, target.SMPos), false, "the cell ray sees it too");
 	const clear = field(8, 5, []);

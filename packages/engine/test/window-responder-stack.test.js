@@ -1,4 +1,4 @@
-// Responder stack pins — ViewInterfaces.h:57–64/:91, Window.cpp:618–627.
+// Responder stack pins — ViewInterfaces.h:57–64/:91, Window.cpp:621–630.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

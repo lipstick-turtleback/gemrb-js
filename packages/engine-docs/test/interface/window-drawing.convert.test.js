@@ -108,7 +108,7 @@ class Probe extends Control {
 	}
 }
 
-test("a screen press lands on the third-level control at its local point (Window.cpp:326–338, 489–611)", () => {
+test("a screen press lands on the third-level control at its local point (Window.cpp:329–341, 489–611)", () => {
 	const root = new Window(new Region(ROOT));
 	const child = new View(new Region(CHILD));
 	const grand = new View(new Region(GRAND));

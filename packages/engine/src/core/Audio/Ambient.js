@@ -14,7 +14,7 @@ import { RAND } from "@gemrb-js/formats/core/RNG.js";
 
 /**
  * Port deviation (rule 25; AMBIPITCH-1): the variances of an area's sound are signed, and -1 varies as much as 1. Upstream reads
- * them as unsigned (AREImporter.cpp:1236-1237): 65535 then means half the volume, and 4294967295 any pitch at all.
+ * them as unsigned (AREImporter.cpp:1227-1228): 65535 then means half the volume, and 4294967295 any pitch at all.
  */
 const gainRange = (variance) => Math.abs((variance << 16) >> 16);
 const pitchRange = (variance) => Math.abs(signedStat(variance));

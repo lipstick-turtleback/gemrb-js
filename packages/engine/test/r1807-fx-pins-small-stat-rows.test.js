@@ -46,7 +46,7 @@ function setup(ctx = {}) {
 
 const fx = (o) => Object.assign(new Effect(), o);
 
-test("op 63 State:Infravision sets the state or the base state, and is FX_PERMANENT (FXOpcodes.cpp:2794)", () => {
+test("op 63 State:Infravision sets the state or the base state, and is FX_PERMANENT (FXOpcodes.cpp:2806)", () => {
 	const reg = setup();
 	const transient = new Actor({});
 	assert.equal(
@@ -78,7 +78,7 @@ test("op 295 DisableChunk / op 287 NoCircleState / op 310 TimelessState stat wri
 	reg.getOpcodeDesc(295).fn(null, a, fx({ Opcode: 295, Parameter2: 0 }), {});
 	assert.equal(a.getStat(IE.IE_DISABLECHUNKING), 0);
 
-	// NoCircleState has no Parameter at all — it always writes 1 (FXOpcodes.cpp:7672)
+	// NoCircleState has no Parameter at all — it always writes 1 (FXOpcodes.cpp:7707)
 	assert.equal(reg.getOpcodeDesc(287).fn(null, a, fx({ Opcode: 287 }), {}), FX_RESULT.APPLIED);
 	assert.equal(a.getStat(IE.IE_NOCIRCLE), 1);
 
@@ -91,7 +91,7 @@ test("op 295 DisableChunk / op 287 NoCircleState / op 310 TimelessState stat wri
 	assert.equal(a.getStat(IE.IE_DISABLETIMESTOP), 0);
 });
 
-test("op 277 SetTrapsModifier and op 305 OffhandHitModifier are STAT_MOD rows (FXOpcodes.cpp:7563, 7882)", () => {
+test("op 277 SetTrapsModifier and op 305 OffhandHitModifier are STAT_MOD rows (FXOpcodes.cpp:7598, 7882)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.setBase(IE.IE_SETTRAPS, 20);
@@ -114,7 +114,7 @@ test("op 277 SetTrapsModifier and op 305 OffhandHitModifier are STAT_MOD rows (F
 	assert.equal(a.getStat(IE.IE_HITBONUS), 0);
 });
 
-test("op 105 GoldModifier: non-party actors use the stat, party members the game (FXOpcodes.cpp:3603)", () => {
+test("op 105 GoldModifier: non-party actors use the stat, party members the game (FXOpcodes.cpp:3618)", () => {
 	const added = [];
 	const game = {
 		partyGold: 1000,
@@ -151,7 +151,7 @@ test("op 105 GoldModifier: non-party actors use the stat, party members the game
 	assert.deepEqual(added, [250, 500, -500, -40]);
 });
 
-test("op 105 FIXED_MORALE_OPCODE flips ADDITIVE to a subtraction (FXOpcodes.cpp:3613)", () => {
+test("op 105 FIXED_MORALE_OPCODE flips ADDITIVE to a subtraction (FXOpcodes.cpp:3628)", () => {
 	const added = [];
 	const reg = setup({
 		game: { partyGold: 500, addGold: (g) => added.push(g) },
@@ -185,7 +185,7 @@ test("op 105/108 use the ieDword wrap on the party numbers (FX-17)", () => {
 	assert.deepEqual(reps, [[0, 100]]);
 });
 
-test("op 108 ReputationModifier: individual below mode 3, party modes above (FXOpcodes.cpp:3657)", () => {
+test("op 108 ReputationModifier: individual below mode 3, party modes above (FXOpcodes.cpp:3672)", () => {
 	const reps = [];
 	const game = { reputation: 10, setReputation: (r, min) => reps.push([r, min]) };
 	const reg = setup({ game });
@@ -210,7 +210,7 @@ test("op 108 ReputationModifier: individual below mode 3, party modes above (FXO
 	]);
 });
 
-test("op 253 SetMapNote adds the note, and delays while mapless (FXOpcodes.cpp:7118)", () => {
+test("op 253 SetMapNote adds the note, and delays while mapless (FXOpcodes.cpp:7152)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(253);
 

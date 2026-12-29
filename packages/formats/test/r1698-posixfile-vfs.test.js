@@ -51,7 +51,7 @@ test('F5: a stream opened with OpenNew (fopen "wb") is write-only', () => {
 	setPlatformFilesystem(null);
 });
 
-test("F6: FileModificationTime reports tm_isdst like localtime (VFS.cpp:231–283)", () => {
+test("F6: FileModificationTime reports tm_isdst like localtime (VFS.cpp:235–287)", () => {
 	const jan = new Date(2026, 0, 15, 12, 0, 0);
 	const jul = new Date(2026, 6, 15, 12, 0, 0);
 	setPlatformFilesystem({

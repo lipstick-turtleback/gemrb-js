@@ -162,11 +162,11 @@ function harness({ rows = 60, avCell = "0,1,2", patch = {} } = {}) {
 			extHeaders: [],
 		}),
 		freeItem() {}, // the reference every GetItem owes (INV-30…36)
-		exists: () => false, // GetItem's CAN_STUFF probe (GUIScript.cpp:9199–9200)
-		getItemSound: () => null, // the drop's OverrideSound (GUIScript.cpp:6865–6882)
+		exists: () => false, // GetItem's CAN_STUFF probe (GUIScript.cpp:9218–9219)
+		getItemSound: () => null, // the drop's OverrideSound (GUIScript.cpp:6883–6900)
 		getAnySprite: (ref) => ({ ref, Frame: { x: 0, y: 0, w: 10, h: 10 } }),
 		getBAMSprite: () => ({ Frame: { x: 0, y: 0, w: 10, h: 10 } }),
-		// Button_SetSprites asks the BAM factory for four frames (GUIScript.cpp:2386–2419).
+		// Button_SetSprites asks the BAM factory for four frames (GUIScript.cpp:2387–2420).
 		getFactoryResource: () => ({
 			fps: 15,
 			getFrame: () => ({ Frame: { x: 0, y: 0, w: 10, h: 10 } }),

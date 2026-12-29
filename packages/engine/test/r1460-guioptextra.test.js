@@ -112,7 +112,7 @@ function guioptPack() {
 	};
 }
 
-/** The GemRB module facade GUIOPTExtra talks to (GUIOPTExtra.py:33–350). */
+/** The GemRB module facade GUIOPTExtra talks to (GUIOPTExtra.py:47–387). */
 function optionsSvc(pack, gameType, { vars = new Map(), iniText = null } = {}) {
 	const opened = [];
 	return {
@@ -151,7 +151,7 @@ test("r1460 reparentSubview moves a view into a parent and shifts its frame (GUI
 	assert.deepEqual([view.frame.x, view.frame.y, view.frame.w, view.frame.h], [60, 40, 61, 30]);
 });
 
-test("CHU-5 reparentSubview retires the old ref before re-registering the id (GUIScript.cpp:1950–1957)", () => {
+test("CHU-5 reparentSubview retires the old ref before re-registering the id (GUIScript.cpp:1951–1958)", () => {
 	const window = guioptPack()(10);
 	// a pack window carries its alias (GUIFactory::CreateWindow), so the button's ref is window-scoped
 	registerScriptableWindow(window, "CHUH5TEST", 10);
@@ -192,7 +192,7 @@ test("r1460 Table::GetRowName keeps the authored case; lookups stay case-insensi
 
 // ── configparser mirror ─────────────────────────────────────────────────────
 
-test("r1460 parseIniSections mirrors configparser's sections/keys, case and inline ';' comments (GUIOPTExtra.py:109–113)", () => {
+test("r1460 parseIniSections mirrors configparser's sections/keys, case and inline ';' comments (GUIOPTExtra.py:123–127)", () => {
 	const text = [
 		"stray = ignored",
 		"# comment",
@@ -237,7 +237,7 @@ function iniSvc(overrides = {}) {
 	};
 }
 
-test("r1460 prepareINIKeyList lists inimeta rows first, then the ini's other keys (GUIOPTExtra.py:105–146)", () => {
+test("r1460 prepareINIKeyList lists inimeta rows first, then the ini's other keys (GUIOPTExtra.py:119–160)", () => {
 	const keys = prepareINIKeyList(iniSvc());
 	assert.deepEqual(
 		keys.map(([key, type, value]) => [key, type, value]),
@@ -254,7 +254,7 @@ test("r1460 prepareINIKeyList lists inimeta rows first, then the ini's other key
 	assert.match(keys[0][3], /not drawing FPS/u);
 });
 
-test("r1460 guessControlType only guesses when the table has no type (GUIOPTExtra.py:148–161)", () => {
+test("r1460 guessControlType only guesses when the table has no type (GUIOPTExtra.py:162–175)", () => {
 	assert.equal(guessControlType(["Cheats", "checkbox", "1"]), "checkbox");
 	assert.equal(guessControlType(["Cheats", "", "1"]), "checkbox");
 	assert.equal(guessControlType(["Cheats", "", "0"]), "checkbox");
@@ -267,7 +267,7 @@ test("r1460 guessControlType only guesses when the table has no type (GUIOPTExtr
 
 // ── AddGemRBOptionsButton ───────────────────────────────────────────────────
 
-test("r1460 BG2:EE reparents the extras button into control 12 with the wide caption (GUIOPTExtra.py:45–52)", () => {
+test("r1460 BG2:EE reparents the extras button into control 12 with the wide caption (GUIOPTExtra.py:59–66)", () => {
 	const window = guioptPack()(10);
 	const svc = optionsSvc(guioptPack(), "bg2ee");
 	const returnFrame = window.getControl(11).frame;
@@ -282,7 +282,7 @@ test("r1460 BG2:EE reparents the extras button into control 12 with the wide cap
 	assert.ok(extra.flags & 0x8, "CAPS (Button.h:33)");
 });
 
-test("r1460 classic BG2 keeps the button in place with the narrow caption (GUIOPTExtra.py:54–58)", () => {
+test("r1460 classic BG2 keeps the button in place with the narrow caption (GUIOPTExtra.py:68–72)", () => {
 	const pack = guioptPack();
 	const window = pack(10);
 	const extra = addGemRBOptionsButton(
@@ -315,7 +315,7 @@ test("r1460 bindOptionsWindow adds the extras button at the authored offset per 
 
 // ── OpenGemRBOptionsWindow ──────────────────────────────────────────────────
 
-test("r1460 the extras menu wires Enhancements / Hidden options / Back on window 5 (GUIOPTExtra.py:33–43)", () => {
+test("r1460 the extras menu wires Enhancements / Hidden options / Back on window 5 (GUIOPTExtra.py:47–57)", () => {
 	const pack = guioptPack();
 	const svc = optionsSvc(pack, "bg2ee");
 	const opened = openGemRBOptionsWindow(svc);
@@ -333,7 +333,7 @@ test("r1460 the extras menu wires Enhancements / Hidden options / Back on window
 
 // ── OpenGUIEnhancementsWindow ───────────────────────────────────────────────
 
-test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per row (GUIOPTExtra.py:314–333)", () => {
+test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per row (GUIOPTExtra.py:338–357)", () => {
 	const pack = guioptPack();
 	const vars = new Map([["GUIEnhancements", 0]]);
 	const svc = optionsSvc(pack, "bg2ee", { vars });
@@ -345,7 +345,7 @@ test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per 
 	};
 	openGUIEnhancementsWindow(svc);
 	const window = pack(10);
-	// GUIOPT window 10's checkbox ids, in GUIOPTExtra.py:342 order
+	// GUIOPT window 10's checkbox ids, in GUIOPTExtra.py:370 order
 	const rows = [1, 2, 3, 5, 13, 25];
 	const bits = [
 		GUI_ENHANCEMENTS.CONTAINERS,
@@ -380,11 +380,11 @@ test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per 
 	assert.equal(vars.get("GUIEnhancements"), 0, "showing it does not change the stored bit");
 });
 
-test("r1460 the enhancements window labels its rows and drops the unused controls (GUIOPTExtra.py:335–347)", () => {
+test("r1460 the enhancements window labels its rows and drops the unused controls (GUIOPTExtra.py:359–387)", () => {
 	const pack = guioptPack();
 	openGUIEnhancementsWindow(optionsSvc(pack, "bg2ee"));
 	const window = pack(10);
-	// GUIOPTExtra.py:336–340 titles the label ids [5,6,7,8,9,11,22] in row order
+	// GUIOPTExtra.py:360–368 titles the label ids [5,6,7,8,9,11,22] in row order
 	assert.equal(window.getControl(5 + 0x10000000).text, "New color for empty containers");
 	const always = window.getControl(8 + 0x10000000);
 	assert.equal(always.text, "Stop scrolling on focus loss");
@@ -408,7 +408,7 @@ test("EXTRATITLE-1: the hidden options header fits a tall title font", () => {
 
 // ── PrepareBlankWindow / OpenINIConfigWindow ────────────────────────────────
 
-test("r1460 prepareBlankWindow keeps only the named controls and retitles the window (GUIOPTExtra.py:74–103)", () => {
+test("r1460 prepareBlankWindow keeps only the named controls and retitles the window (GUIOPTExtra.py:88–117)", () => {
 	const pack = guioptPack();
 	const window = prepareBlankWindow(
 		"title",
@@ -426,7 +426,7 @@ test("r1460 prepareBlankWindow keeps only the named controls and retitles the wi
 	assert.equal(window.getControl(12), null);
 	assert.equal(window.getControl(12 + 0x10000000), null);
 	assert.equal(window.getControl(15).text, "intro");
-	// GUIOPTExtra.py:80 — the colour dict is a flat fill (GUIScript.cpp:2254–2256), not
+	// GUIOPTExtra.py:94 — the colour dict is a flat fill (GUIScript.cpp:2255–2257), not
 	// a sprite: a Color stored as the background sprite threw on draw (no Frame).
 	assert.equal(window.background, null);
 	assert.deepEqual(

@@ -28,7 +28,7 @@ test("WindowPosition mirrors Window.h:38–45 and the WINDOW_* script constants"
 	);
 });
 
-test("LoadWindow without a position centers the window (GUIScript.cpp:523)", () => {
+test("LoadWindow without a position centers the window (GUIScript.cpp:521)", () => {
 	const { win } = make(200, 100, 1024, 768);
 	win.setPosition(WindowPosition.Centered);
 	assert.deepEqual([win.frame.x, win.frame.y], [412, 334]);

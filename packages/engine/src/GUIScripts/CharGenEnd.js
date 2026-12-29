@@ -159,7 +159,7 @@ export function onLoad(svc) {
 
 /**
  * Port deviation (rule 25; NEWHP-1): the bonus of the constitution goes to the maximum of a new hero only, since
- * RefreshHP takes the first refresh for that of a loaded game (Actor.cpp:2992–2996). So every hero with a constitution
+ * RefreshHP takes the first refresh for that of a loaded game (Actor.cpp:3002–3006). So every hero with a constitution
  * above 14 began the story wounded.
  */
 function startUnhurt(pc, svc) {
@@ -170,7 +170,7 @@ function startUnhurt(pc, svc) {
 /** CustomizeChar (CharGenEnd.py:95–111) — name, portraits and biography. */
 export function customizeChar(myChar, svc) {
 	// save the name and starting xp (can level right away in game) — GemRB.SetPlayerName
-	// (GUIScript.cpp:5497–5510)
+	// (GUIScript.cpp:5515–5528)
 	myChar.setName(svc.GetToken?.("CHARNAME") ?? "", 0);
 	myChar.setMCFlag(IE.MC_EXPORTABLE, BitOp.OR);
 
@@ -186,7 +186,7 @@ export function customizeChar(myChar, svc) {
 		bioStrRef = textRef(svc, 62016);
 		call(svc, "createString", bioStrRef, bio);
 	}
-	// GemRB.SetPlayerString (GUIScript.cpp:5552–5572): StrRefs[74]
+	// GemRB.SetPlayerString (GUIScript.cpp:5570–5590): StrRefs[74]
 	myChar.StrRefs[Verbal.Bio] = bioStrRef;
 }
 
@@ -304,7 +304,7 @@ export function giveStartingItem(pc, type, cell, svc, state = { exclusion: 0 }) 
 		// Exclude the offhand (CharGenEnd.py:182–184). Port deviation (rule 25; STARTWEAP-1):
 		// - by its slot, not as the first free one, which with a shield worn is a weapon slot;
 		// - a class with two weapon slots (numwslot.2da) got its third weapon in a slot the
-		//   inventory does not show (GetSlotType gives it no ResRef, GUIScript.cpp:5687–5690),
+		//   inventory does not show (GetSlotType gives it no ResRef, GUIScript.cpp:5705–5708),
 		//   out of the player's reach. Such a slot is no choice either.
 		const offhand = inventory.getShieldSlot();
 		choices = choices.filter(

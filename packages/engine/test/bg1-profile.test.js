@@ -3,11 +3,11 @@
 //
 // Upstream mounts `unhardcoded/<GameType>` below the game files and `unhardcoded/shared`
 // after it (Interface.cpp:395–402), and `LoadGemRBINI` asks for the `gemrb` resref
-// (Interface.cpp:1499), so the search path answers with the running game's own ini. bg1's
+// (Interface.cpp:1500), so the search path answers with the running game's own ini. bg1's
 // set is not bg2's: `unhardcoded/bg1/gemrb.ini:143` sets `RandomBanterDialogs = 1` where
 // `unhardcoded/bg2/gemrb.ini:144` sets 0, and that flag is the branch `HandleInteractV1`
-// reads (`Actor.cpp:3713–3716`; the flag name is Interface.cpp:1478, the V1 helper it calls is
-// `Actor.cpp:3703–3708`). The port vendored bg2/bg2ee/bgee/iwd/iwd2/iwdee/pst
+// reads (`Actor.cpp:3723–3726`; the flag name is Interface.cpp:1479, the V1 helper it calls is
+// `Actor.cpp:3713–3718`). The port vendored bg2/bg2ee/bgee/iwd/iwd2/iwdee/pst
 // but had no `bg1` entry in either the mount map or the ini map, so a BG1 game ran with
 // BG2's value and the V1 banter branch was unreachable.
 //
@@ -43,7 +43,7 @@ function bytesOf(entry) {
 /**
  * Provenance digest over `name\0length\0bytes` for every file, sorted by name. Computed
  * independently over `_refs_/gemrb-master/gemrb/unhardcoded/bg1/` at the pinned checkout
- * (commit cf82209b, 163 files, 268 352 bytes) and identical to the vendored pack, so a
+ * (commit 874bf8de, 163 files, 275 068 bytes) and identical to the vendored pack, so a
  * truncated, re-encoded or partially copied pack fails here.
  */
 function packDigest(set) {
@@ -62,11 +62,11 @@ test("bg1 pack is GemRB's whole unhardcoded/bg1 directory, byte-identical", () =
 	assert.deepEqual(
 		packDigest(UNHARDCODED_BG1),
 		{
-			digest: "9fd100d454a1b4956e3d1e59362979a38f54d2c8c33bd62e62e3caa3dd1d2e59",
-			bytes: 268352,
+			digest: "7079eb14b9a3bc65eaf86186a790e00815c2a6f471289466a649eacc17839009",
+			bytes: 275068,
 			files: 163,
 		},
-		"163 files / 268 352 bytes of upstream unhardcoded/bg1",
+		"163 files / 275 068 bytes of upstream unhardcoded/bg1",
 	);
 	// The files whose presence a profile reader relies on: the ini (flags), the chargen
 	// biography table (bg1 ships bios.2da, bg2 does not) and a bg1-only kit list.
@@ -88,7 +88,7 @@ test("both profile maps select bg1's pack for bg1 and bg2's for bg2", () => {
 	);
 });
 
-test("bg1's gemrb.ini sets RandomBanterDialogs, bg2's clears it (Actor.cpp:3713–3716)", () => {
+test("bg1's gemrb.ini sets RandomBanterDialogs, bg2's clears it (Actor.cpp:3723–3726)", () => {
 	const collected = [];
 	const logger = {
 		message: (...args) => collected.push(["message", ...args]),

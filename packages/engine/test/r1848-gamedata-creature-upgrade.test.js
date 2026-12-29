@@ -1,6 +1,6 @@
 // r1848 — the two GameData cores that had no pin of their own:
 //   * GetCreature (GameData.cpp:49–58) — the refuse/empty and failed-load logging contract.
-//   * UpgradeRandomItem (Interface.cpp:3359–3400) — the IWD random-loot "UP" tier walk.
+//   * UpgradeRandomItem (Interface.cpp:3357–3398) — the IWD random-loot "UP" tier walk.
 // Everything else in the file's ten bare markers is asserted by gamedata-cores.test.js
 // and gamedata.test.js.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -72,7 +72,7 @@ test("GetCreature logs both refusals instead of failing silently (rule 12)", () 
 	assert.equal(new GameData({}).getCreature("IMOEN"), null);
 });
 
-test("UpgradeRandomItem walks the lmrvvvvv tier by the picked entry's last char (Interface.cpp:3359–3400)", () => {
+test("UpgradeRandomItem walks the lmrvvvvv tier by the picked entry's last char (Interface.cpp:3357–3398)", () => {
 	// work resref ends in 'l' → progression index 0; the picked cell is "UP<n>" and
 	// only its last character matters (1/2/3 → +1/+2/+3 tiers).
 	assert.equal(upgradeRandomItem("UP1", "sw1h_l"), "sw1h_m");

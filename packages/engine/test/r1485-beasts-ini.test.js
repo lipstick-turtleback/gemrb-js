@@ -1,7 +1,7 @@
 // r1485 pins: two behaviours that read names no live object ever carried.
 //
-// 1. IncrementKillStat (Actions.cpp:7386–7402) needs core->GetBeastsINI()
-//    (Interface.h:465–468). The Interface store existed and boot filled it, but
+// 1. IncrementKillStat (Actions.cpp:7414–7430) needs core->GetBeastsINI()
+//    (Interface.h:467–470). The Interface store existed and boot filled it, but
 //    the script runtime never carried `beastsINI`, so the action was a silent
 //    no-op — PST kill-count quest variables never moved.
 // 2. InWeaponRange / idClass live in stat-trigger-links.test.js (same round).
@@ -26,7 +26,7 @@ function mkVariables() {
 	};
 }
 
-test("IncrementKillStat bumps the beasts.ini killvar in GLOBAL (Actions.cpp:7386–7402)", () => {
+test("IncrementKillStat bumps the beasts.ini killvar in GLOBAL (Actions.cpp:7414–7430)", () => {
 	assert.equal(typeof incrementKillStat, "function");
 	const variables = mkVariables();
 	const ini = {
@@ -50,7 +50,7 @@ const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME = gameFolder("bg2-demo/game/");
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, getLevel: () => 0 };
 
-test("the booted script runtime carries beastsINI onto the Interface store (Interface.h:465)", {
+test("the booted script runtime carries beastsINI onto the Interface store (Interface.h:467)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to boot the BG2 demo",
 }, async () => {
 	const { bootEngine } = await import("../src/boot.js");

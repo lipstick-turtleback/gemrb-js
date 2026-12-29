@@ -80,7 +80,7 @@ export class TileMap {
 		return this.infoPoints.length;
 	}
 
-	/** GetTravelTo (TileMap.cpp:325–336). */
+	/** GetTravelTo (TileMap.cpp:329–340). */
 	getTravelTo(destination) {
 		return (
 			this.infoPoints.find(
@@ -91,7 +91,7 @@ export class TileMap {
 	}
 
 	/**
-	 * AddInfoPoint (TileMap.cpp:242–269) — verified, unit-tested (batch288-tilemap-finish.test.js).
+	 * AddInfoPoint (TileMap.cpp:246–273) — verified, unit-tested (batch288-tilemap-finish.test.js).
 	 * Upstream form: `(name, type, outline)` — the third argument is the outline whose BBox the
 	 * info point takes (:263–266). The decoded-ARE `(record, map, services)` form remains as the
 	 * importer compatibility seam, where the third argument is InfoPoint.fromARE's services
@@ -120,8 +120,8 @@ export class TileMap {
 		return info;
 	}
 
-	/** GetInfoPoint — index (TileMap.cpp:272–305), name (TileMap.cpp:307–315) and
-	 * position (TileMap.cpp:317–323) overloads. */
+	/** GetInfoPoint — index (TileMap.cpp:276–309), name (TileMap.cpp:311–319) and
+	 * position (TileMap.cpp:321–327) overloads. */
 	getInfoPoint(indexNameOrPoint, skipSilent = false) {
 		if (typeof indexNameOrPoint === "number") return this.infoPoints[indexNameOrPoint] ?? null;
 		if (typeof indexNameOrPoint === "string")
@@ -199,7 +199,7 @@ export class TileMap {
 		return created;
 	}
 
-	/** GetMapSize (TileMap.cpp:357–360) — 64px per cell. */
+	/** GetMapSize (TileMap.cpp:361–364) — 64px per cell. */
 	getMapSize() {
 		return new Size(this.XCellCount * 64, this.YCellCount * 64);
 	}
@@ -230,7 +230,7 @@ export class TileMap {
 		return null;
 	}
 
-	/** CleanupContainer (TileMap.cpp:224–239) — remove an emptied ground pile. */
+	/** CleanupContainer (TileMap.cpp:224–243) — remove an emptied ground pile. */
 	cleanupContainer(container) {
 		if (container.containerType !== IE_CONTAINER_PILE) return 0;
 		if (container.inventory.getSlotCount()) return 0;
@@ -287,7 +287,7 @@ export class TileMap {
 	}
 
 	/**
-	 * AdjustNearestTravel (TileMap.cpp:337–356) — the nearest ST_TRAVEL info
+	 * AdjustNearestTravel (TileMap.cpp:341–360) — the nearest ST_TRAVEL info
 	 * point by squared distance; snaps `p` to its position (out-param) and
 	 * returns it, or null when there is none.
 	 */

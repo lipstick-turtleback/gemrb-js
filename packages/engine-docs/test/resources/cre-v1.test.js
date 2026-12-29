@@ -204,7 +204,7 @@ test("CRE V1.0 header: strrefs, stats, kit swap and script order sit at their do
 		[14, 6, 0x40, 60, 0x7f],
 		"0x23f–0x243",
 	);
-	assert.equal(c.kit, 1, "0x244 word swap: 0x0001_0000 reads as kit 1 (CREImporter.cpp:1360–1361)");
+	assert.equal(c.kit, 1, "0x244 word swap: 0x0001_0000 reads as kit 1 (CREImporter.cpp:1364–1365)");
 	assert.deepEqual(
 		[c.scripts[0], c.scripts[1], c.scripts[2], c.scripts[3], c.scripts[4]],
 		["OVERRIDE", "CLASSSCR", "RACESCR", "GENSCR", "DEFSCR"],

@@ -78,7 +78,7 @@ test("a canvas with more pixels than the screen is shrunk smoothly (SHARPSHRINK-
 	assert.equal(rendering(2, 1000, 1.5), "auto");
 });
 
-test("SDL_CaptureMouse maps to pointer capture of the latest press (SDL20Video.cpp:1112, EventMgr.cpp:259-274)", () => {
+test("SDL_CaptureMouse maps to pointer capture of the latest press (SDL20Video.cpp:1195, EventMgr.cpp:259-274)", () => {
 	const calls = [];
 	const canvas = Object.assign(new EventTarget(), {
 		captured: null,

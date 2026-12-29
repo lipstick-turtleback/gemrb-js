@@ -1,6 +1,6 @@
 // Batch 79 — Actor casting helpers (round 546).
-// Pins HandleCastingStance (Actor.cpp:4201–4213), CureInvisibility
-// (Actor.cpp:10922–10947) and ResetCommentTime (Actor.cpp:11359–11368).
+// Pins HandleCastingStance (Actor.cpp:4239–4251), CureInvisibility
+// (Actor.cpp:10996–11021) and ResetCommentTime (Actor.cpp:11433–11442).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -11,7 +11,7 @@ import { Actor, EffectQueue, GFFlags, IE, IE_ANI, TRIGGER } from "../src/index.j
 
 const is3ed = (f) => f === GFFlags.RULES_3ED;
 
-test("HandleCastingStance: deplete gate + stances (Actor.cpp:4201–4213)", () => {
+test("HandleCastingStance: deplete gate + stances (Actor.cpp:4239–4251)", () => {
 	const a = new Actor();
 	// no spellbook → depleting cast aborts
 	assert.equal(a.handleCastingStance("SPWI112", true, false), true);
@@ -39,7 +39,7 @@ test("HandleCastingStance: deplete gate + stances (Actor.cpp:4201–4213)", () =
 	assert.equal(d.StanceID, IE_ANI.CAST);
 });
 
-test("CureInvisibility: ForceVisible + BecameVisible trigger (Actor.cpp:10924–10932)", () => {
+test("CureInvisibility: ForceVisible + BecameVisible trigger (Actor.cpp:10998–11006)", () => {
 	const applied = [];
 	const queue = new EffectQueue({
 		resolveEffect: (name) => ({ ForceVisible: 142, "State:Invisible": 100 })[name] ?? 0xffffffff,
@@ -66,7 +66,7 @@ test("CureInvisibility: ForceVisible + BecameVisible trigger (Actor.cpp:10924–
 	assert.equal(c.matchTrigger(TRIGGER.becamevisible), false);
 });
 
-test("CureInvisibility: improved invisibility downgrade (Actor.cpp:10935–10946)", () => {
+test("CureInvisibility: improved invisibility downgrade (Actor.cpp:11009–11020)", () => {
 	const queue = new EffectQueue({
 		resolveEffect: (name) => ({ ForceVisible: 142, "State:Invisible": 100 })[name] ?? 0xffffffff,
 	});
@@ -84,7 +84,7 @@ test("CureInvisibility: improved invisibility downgrade (Actor.cpp:10935–10946
 	assert.equal(queue.effects[2].Parameter2, 1, "other opcodes untouched");
 });
 
-test("CureInvisibility: PST uses STATE_PST_INVIS (Actor.cpp:1666–1670)", () => {
+test("CureInvisibility: PST uses STATE_PST_INVIS (Actor.cpp:1669–1673)", () => {
 	const queue = new EffectQueue({ resolveEffect: () => 142 });
 	let applied = 0;
 	queue.applyEffect = (target) => {
@@ -100,12 +100,12 @@ test("CureInvisibility: PST uses STATE_PST_INVIS (Actor.cpp:1666–1670)", () =>
 	assert.equal(applied, 1);
 });
 
-test("ResetCommentTime: boredom timer re-arm (Actor.cpp:11359–11368)", () => {
+test("ResetCommentTime: boredom timer re-arm (Actor.cpp:11433–11442)", () => {
 	const game = { gameTime: 1000, nextBored: 5 };
 	const roll = (dice, _size, adj) => dice + adj;
 	const saved = CFGCache.boredTimeout;
 	try {
-		// CFGCache.boredTimeout = "Bored Timeout" (UpdateActorConfig, Actor.cpp:1583)
+		// CFGCache.boredTimeout = "Bored Timeout" (UpdateActorConfig, Actor.cpp:1586)
 		CFGCache.boredTimeout = 0;
 		const a = new Actor({ game, roll });
 		a.resetCommentTime();

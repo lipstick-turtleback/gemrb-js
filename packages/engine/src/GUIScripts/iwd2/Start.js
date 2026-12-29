@@ -77,7 +77,7 @@ export function localHour(svc) {
 	return 12;
 }
 
-/** SetStatus (GUIScript.cpp:1772–1795) on a button is its state. */
+/** SetStatus (GUIScript.cpp:1773–1796) on a button is its state. */
 function setStatus(control, state) {
 	control?.setState?.(state);
 }

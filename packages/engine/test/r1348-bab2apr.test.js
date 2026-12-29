@@ -1,5 +1,5 @@
 // r1348 pins: BAB2APR's division is C++ int division (trunc toward zero,
-// Actor.cpp:6800), not Math.floor — with BAB 0 and decrement > 1 upstream yields
+// Actor.cpp:6840), not Math.floor — with BAB 0 and decrement > 1 upstream yields
 // APR 1 (stored doubled as 2), while Math.floor wrongly yielded 0.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -14,7 +14,7 @@ function bareActor() {
 	return a;
 }
 
-test("r1348: BAB2APR truncates toward zero like C++ int division (Actor.cpp:6800)", () => {
+test("r1348: BAB2APR truncates toward zero like C++ int division (Actor.cpp:6840)", () => {
 	const a = bareActor();
 	// BAB 0, decrement 5: (0-1)/5 == 0 in C++ (trunc), -1 with Math.floor
 	assert.equal(a.bAB2APR(0, 5, false), 2, "BAB 0 → APR 1, stored doubled");

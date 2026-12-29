@@ -1,5 +1,5 @@
 // Pins for the bottom HUD window law: GUICommon.GetWindowPack (GUICommon.py:21–71)
-// and TextArea::SetColor (TextArea.cpp:399–405), the two MessageWindow.py OnLoad
+// and TextArea::SetColor (TextArea.cpp:407–413), the two MessageWindow.py OnLoad
 // color calls (MessageWindow.py:34–35, ColorRed/ColorWhite GUIDefines.py:70,72).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -53,7 +53,7 @@ test("SetMWSize resizes the authored views without forcing scroll positions", ()
 		aimDialogCamera: () => aimed.push(win.frame.h),
 		getWindowPack: () => "GUIW",
 		// MessageWindow.py:108,118 — HasResource(bg, RES_MOS) and the size flag of
-		// GetSprite, whose dict carries WinSizes[size] (GUIScript.cpp:3533–3541).
+		// GetSprite, whose dict carries WinSizes[size] (GUIScript.cpp:3534–3542).
 		getImage: () => sprite,
 		getSprite: () => ({ w: sprite.Frame.w, h: sprite.Frame.h }),
 		hasResource: () => true,
@@ -149,16 +149,16 @@ test("GetWindowPack: wide-screen mod", () => {
 	assert.equal(getWindowPack({ width: 1024, height: 768, isPST: true, ...mod }), "GUIWORLD");
 });
 
-test("TextArea ctor colors: normal starts white (TextArea.h:197), options/hover/selected from GUIColors", () => {
+test("TextArea ctor colors: normal starts white (TextArea.h:213), options/hover/selected from GUIColors", () => {
 	const ta = new TextArea(new Region());
 	assert.deepEqual(ta.colors.normal, new Color(0xffffffff)); // { ColorWhite } first slot
 	assert.deepEqual(ta.colors.options, new Color(0xd7d7d7ff)); // TA_LB_OPTIONS
 	assert.deepEqual(ta.colors.hover, new Color(0xffb400ff)); // TA_LB_HOVER
 	assert.deepEqual(ta.colors.selected, new Color(0x376400ff)); // TA_LB_SELECTED
-	assert.deepEqual(ta.colors.background, new Color(0)); // TextArea.h:197
+	assert.deepEqual(ta.colors.background, new Color(0)); // TextArea.h:213
 });
 
-test("TextArea::SetColor recolors the text container and subsequent markup (TextArea.cpp:391–397)", () => {
+test("TextArea::SetColor recolors the text container and subsequent markup (TextArea.cpp:399–405)", () => {
 	const font = new Font(null, 10, 8);
 	font.createGlyphForCharSprite(65, { Frame: { w: 4, h: 8, y: 8 } });
 	const ta = new TextArea(new Region(0, 0, 60, 60), font);

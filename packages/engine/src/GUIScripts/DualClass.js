@@ -139,9 +139,9 @@ function canDualInto(index, pc, svc) {
  * actor's feet). Only the equipment slot types are visited — the carried inventory is not.
  *
  * Port notes: upstream passes `Item["ItemIcon"]` as `DragItem`'s third argument, which is the
- * **pickup sound** resref (`GUIScript.cpp:9351–9355`), and sound is a no-op seam here, so the
+ * **pickup sound** resref (`GUIScript.cpp:9370–9374`), and sound is a no-op seam here, so the
  * port's call carries no sound. The usability test is `GemRB.CanUseItemType(slottype, resref, pc)`
- * — the **resref** form (`GUIScript.cpp:3288–3310`), not the `item` form the drop path uses.
+ * — the **resref** form (`GUIScript.cpp:3289–3311`), not the `item` form the drop path uses.
  * — verified, unit-tested (r1899-dualclass-dump.test.js). The two drop arms need a slot-type
  * fake that answers the *inventory* type for `-3` while answering 0 for the equipment slot the
  * dump is testing; a fake that answers 0 to both makes the drop refuse before it is reached.
@@ -175,10 +175,10 @@ export function dumpUnusableItems(pc, svc) {
 			}
 			// GemRB.CanUseItemType(slottype, resref, pc) (the resref form of the binding):
 			// 0 means the new class cannot use it.
-			// GUIScript.cpp:3288–3310 — a zero party index skips the actor
+			// GUIScript.cpp:3289–3311 — a zero party index skips the actor
 			// check. Direct callers may be switching a character before joining.
 			if (PY_BINDINGS.CanUseItemType(gs, type.Type, ci.ItemResRef, pc.InParty || pc)) continue;
-			// GUIScript.cpp:9351–9415 — DragItem refuses a second lift.
+			// GUIScript.cpp:9370–9434 — DragItem refuses a second lift.
 			// Never deposit a different item already held by the player.
 			if (isDraggingItem(gs)) return;
 			dragItem(gs, pc, slot, 0, 0);
@@ -265,7 +265,7 @@ export function openDualClassWindow(pc, svc) {
 	// outside the `if`, so every game gets a working Back button.
 	button(5, usesBG2GUI(svc) ? 15416 : null, () => dcMainBackPress(), true);
 
-	// DualClass.py:97–101, GUIScript.cpp:3385–3397 — portrait with NOPORTMD fallback.
+	// DualClass.py:97–101, GUIScript.cpp:3386–3398 — portrait with NOPORTMD fallback.
 	const picture = window.getControl(6);
 	picture?.setState(ButtonState.LOCKED);
 	picture?.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.SET);
@@ -536,7 +536,7 @@ function dcProfsRedraw() {
  * table is the *first* of (cleric, druid) that is not `"*"` — the `break` is upstream's and it
  * is what makes a paladin/ranger's later divine casting wait: if that first table's row 0 is not
  * the string `"1"`, the mask stays 0 and the second table is never even looked at. The druid
- * table alone is resolved through `GetPriestSpellTable` (`Spellbook.py:627–633`), because EE
+ * table alone is resolved through `GetPriestSpellTable` (`Spellbook.py:640–646`), because EE
  * ships no `MXSPLDRU`.
  *
  * Port seam: upstream reads the `pc`/`ClassName` globals; the port hands the same state in, and
@@ -865,7 +865,7 @@ export async function dcMainDonePressIn(
 		newMageSpells: Boolean(state.newMageSpells),
 		saveProfs: (actor) => state.profsSel?.save(actor),
 		// DualClass.py:178–182 — the book must exist when the refresh
-		// applies Wisdom bonuses (Actor.cpp:2721–2738,2873).
+		// applies Wisdom bonuses (Actor.cpp:2724–2741,2883).
 		grantSpells: (actor) => grantPriestSpells(actor, state.newPriestMask, svc, learnPriest),
 		saveSkills: (actor) => state.skillsSel?.save?.(actor),
 		dumpItems: (actor) => dumpItems(actor, svc), // DualClass.py:236–238

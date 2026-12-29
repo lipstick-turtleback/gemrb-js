@@ -1,4 +1,4 @@
-// Synthetic pin for MoveToObjectCore (GSUtils.cpp:1425–1483): within personal distance
+// Synthetic pin for MoveToObjectCore (GSUtils.cpp:1455–1513): within personal distance
 // releases the action; far target walks; untilsee+visible releases with LastSeen.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

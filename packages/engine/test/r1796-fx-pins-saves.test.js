@@ -53,7 +53,7 @@ function setup(hasFeature = () => false) {
 
 const fx = (o) => Object.assign(new Effect(), o);
 
-test("ops 33–37 each write their own save stat and return FX_PERMANENT (FXOpcodes.cpp:2139–2181)", () => {
+test("ops 33–37 each write their own save stat and return FX_PERMANENT (FXOpcodes.cpp:2151–2193)", () => {
 	const reg = setup();
 	for (const [op, name, stat] of SAVES) {
 		const desc = reg.getOpcodeDesc(op);
@@ -69,7 +69,7 @@ test("ops 33–37 each write their own save stat and return FX_PERMANENT (FXOpco
 	}
 });
 
-test("HandleBonus (FXOpcodes.cpp:876–890) subtracts instead of adding under REVERSE_TOHIT", () => {
+test("HandleBonus (FXOpcodes.cpp:883–897) subtracts instead of adding under REVERSE_TOHIT", () => {
 	// BG2 sets REVERSE_TOHIT=1 (gemrb.ini:146) because its save stats descend.
 	const reg = setup((f) => f === GFFlags.REVERSE_TOHIT);
 	const a = new Actor({});
@@ -84,7 +84,7 @@ test("HandleBonus (FXOpcodes.cpp:876–890) subtracts instead of adding under RE
 	);
 });
 
-test("HandleBonus writes the base on INSTANT_PERMANENT, the live stat otherwise (FXOpcodes.cpp:878–886)", () => {
+test("HandleBonus writes the base on INSTANT_PERMANENT, the live stat otherwise (FXOpcodes.cpp:885–893)", () => {
 	const reg = setup();
 	const base = new Actor({});
 	base.setBase(IE.IE_SAVEVSWANDS, 10);
@@ -102,7 +102,7 @@ test("HandleBonus writes the base on INSTANT_PERMANENT, the live stat otherwise 
 	assert.equal(live.getBase(IE.IE_SAVEVSWANDS), 10, "the timed path leaves the base alone");
 });
 
-test("op 325 SaveBonus adds the same Parameter1 to all five saves and sticks (FXOpcodes.cpp:8262–8269)", () => {
+test("op 325 SaveBonus adds the same Parameter1 to all five saves and sticks (FXOpcodes.cpp:8297–8304)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	for (const [, , stat] of SAVES) a.setBase(stat, 5);
@@ -131,7 +131,7 @@ test("op 325 uses STAT_MOD, so Parameter2 is the modifier type (it is not Handle
 	assert.equal(a.getStat(IE.IE_SAVEVSDEATH), 13);
 });
 
-test("ops 275/276 are STAT_MOD rows that return FX_APPLIED (FXOpcodes.cpp:7547–7560)", () => {
+test("ops 275/276 are STAT_MOD rows that return FX_APPLIED (FXOpcodes.cpp:7582–7595)", () => {
 	const reg = setup();
 	for (const [op, name, stat] of [
 		[275, "HideInShadowsModifier", IE.IE_HIDEINSHADOWS],

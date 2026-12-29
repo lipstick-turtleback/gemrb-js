@@ -74,7 +74,7 @@ const point = (options = {}) => ({
 
 function partyMember(game, level) {
 	const actor = new Actor({ InParty: 1 });
-	// UpdateFog explores only for actors with animations (Map.cpp:3100–3104)
+	// UpdateFog explores only for actors with animations (Map.cpp:3093–3097)
 	actor.getAnims = () => ({ getCircleSize: () => 1 });
 	actor.setBase(IE.IE_EA, IE.EA_PC);
 	actor.setBase(IE.IE_LEVEL, level);

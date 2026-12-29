@@ -3,7 +3,7 @@
 // routes a line through four sinks: the inline-console Label ("MsgSys", 1), the
 // inventory TextArea ("MsgSys", 1), the message TextArea ("MsgSys", 0) and only
 // then overhead text. The port jumped straight to a host sink, so `GetMessageLabel`
-// (Interface.cpp:3024–3027) and the textarea branch had no caller at all.
+// (Interface.cpp:3029–3032) and the textarea branch had no caller at all.
 
 import assert from "node:assert/strict";
 import path from "node:path";
@@ -172,7 +172,7 @@ for (const [edition, install, env] of [
 			assert.equal(emitted.length, 1, "the host sink is no longer the display path");
 
 			// GetMessageTextArea(1) and GetMessageLabel both address "MsgSys",1 — the
-			// class decides which one resolves (Interface.cpp:3024–3031).
+			// class decides which one resolves (Interface.cpp:3029–3036).
 			viewAddAlias(ta, "MsgSys", 1, true);
 			assert.equal(dm.services.getMessageTextArea(1), ta);
 			assert.equal(dm.services.getMessageLabel(), null);

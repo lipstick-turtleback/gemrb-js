@@ -1,12 +1,12 @@
 // r1393 — rule-12: dropped upstream logs restored in StatTriggerLinks triggers:
-//  - Dead (Triggers.cpp:1827–1828): ieVariable::Format fails past 32 chars
+//  - Dead (Triggers.cpp:1837–1838): ieVariable::Format fails past 32 chars
 //    (CString.h:155–165), upstream logs ERROR "Scriptname {} (sender: {}) is too long
 //    for generating death globals!" and queries the truncated name. deathVar now
 //    emulates that; the "dead" handler routes through deathVar (also picking up
 //    Interface::GetDeathVarFormat instead of a hardcoded SPRITE_IS_DEAD).
-//  - OpenState (Triggers.cpp:2639–2644 debug-gated / :2659): "Couldn't find
+//  - OpenState (Triggers.cpp:2649–2654 debug-gated / :2659): "Couldn't find
 //    door/container" / "OpenState: Not a door/container" were silent.
-//  - IsLocked (Triggers.cpp:2667 / :2676): "Couldn't find door/container 2" /
+//  - IsLocked (Triggers.cpp:2677 / :2676): "Couldn't find door/container 2" /
 //    "IsLocked: Not a door/container" were silent.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -41,7 +41,7 @@ const trig = (o = {}) => ({
 	...o,
 });
 
-test("r1393 dead: over-long scriptname logs the death-globals ERROR and truncates (Triggers.cpp:1827–1828)", () => {
+test("r1393 dead: over-long scriptname logs the death-globals ERROR and truncates (Triggers.cpp:1837–1838)", () => {
 	const sender = { getScriptName: () => "SENDER" };
 	const longName = "X".repeat(40); // SPRITE_IS_DEAD (14) + 40 = 54 > 32
 	const truncated = `SPRITE_IS_DEAD${"X".repeat(18)}`; // 32 chars
@@ -66,7 +66,7 @@ test("r1393 dead: over-long scriptname logs the death-globals ERROR and truncate
 	assert.equal(logs2.length, 0);
 });
 
-test("r1393 openstate: wrong-type target logs 'Not a door/container'; missing target logs only in trigger-debug mode (Triggers.cpp:2639/2659)", () => {
+test("r1393 openstate: wrong-type target logs 'Not a door/container'; missing target logs only in trigger-debug mode (Triggers.cpp:2649/2659)", () => {
 	const sender = {};
 	const actorTar = { Type: ScriptableType.ST_ACTOR, getScriptName: () => "ACT1" };
 	const logs = [];
@@ -116,7 +116,7 @@ test("r1393 openstate: wrong-type target logs 'Not a door/container'; missing ta
 	assert.equal(logs4.length, 0);
 });
 
-test("r1393 islocked: missing/non-highlightable target logs the upstream ERRORs (Triggers.cpp:2667/2676)", () => {
+test("r1393 islocked: missing/non-highlightable target logs the upstream ERRORs (Triggers.cpp:2677/2676)", () => {
 	const sender = {};
 	const logs = [];
 	assert.equal(

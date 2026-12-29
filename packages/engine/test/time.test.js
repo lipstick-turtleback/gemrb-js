@@ -103,7 +103,7 @@ function hostMocks() {
 	return { gc, wm, game, map, calls };
 }
 
-test("GlobalTimer fade setup + 0-duration reuse (GlobalTimer.cpp:229–256)", () => {
+test("GlobalTimer fade setup + 0-duration reuse (GlobalTimer.cpp:234–258)", () => {
 	const gt = new GlobalTimer();
 	gt.setFadeToColor(10);
 	assert.equal(gt.fadeToCounter, 10);
@@ -117,7 +117,7 @@ test("GlobalTimer fade setup + 0-duration reuse (GlobalTimer.cpp:229–256)", ()
 	assert.equal(gt.fadeOutFallback, 0);
 });
 
-test("GlobalTimer DoFadeStep fade-to alpha + fallback (GlobalTimer.cpp:186–227)", () => {
+test("GlobalTimer DoFadeStep fade-to alpha + fallback (GlobalTimer.cpp:187–233)", () => {
 	const { wm } = hostMocks();
 	const gt = new GlobalTimer({ windowManager: wm });
 	gt.setFadeToColor(10);
@@ -135,7 +135,7 @@ test("GlobalTimer DoFadeStep fade-to alpha + fallback (GlobalTimer.cpp:186–227
 	assert.equal(wm.fadeColor.a, 0, "fallback expiry clears");
 });
 
-test("GlobalTimer SetScreenShake + DoStep interpolation (GlobalTimer.cpp:62–104,258–270)", () => {
+test("GlobalTimer SetScreenShake + DoStep interpolation (GlobalTimer.cpp:62–104,260–272)", () => {
 	const { gc } = hostMocks();
 	seedInstance(1);
 	const gt = new GlobalTimer({ gameControl: gc });
@@ -167,7 +167,7 @@ test("GlobalTimer UpdateViewport interval gating (GlobalTimer.cpp:106–117)", (
 	assert.equal(gt.updateViewport(100), true, "100ms >= 66ms");
 });
 
-test("GlobalTimer Update orchestration (GlobalTimer.cpp:119–184)", () => {
+test("GlobalTimer Update orchestration (GlobalTimer.cpp:119–185)", () => {
 	const { gc, wm, game, calls } = hostMocks();
 	let now = 1000;
 	const gt = new GlobalTimer({

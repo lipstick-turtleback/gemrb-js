@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/magic/time-stop.md, the "Projectile" row of "Which updates run": with only
 // a time stop running, ordinary projectiles stop and PTF_TIMELESS ones keep flying.
-//   Projectile::Update (Projectile.cpp:1303–1331), in this order:
+//   Projectile::Update (Projectile.cpp:1306–1334), in this order:
 //     state == EXPIRED                     → return (nothing runs)
 //     state == NEW                         → Setup(), state = TRAVELLING, return
 //     core->IsFreezed()                    → return   (:1315–1318)
@@ -41,7 +41,7 @@ function scene({
 	return { pro, ctx, steps, setups };
 }
 
-test("a NEW projectile is set up and leaves NEW even under a freeze and a time stop (Projectile.cpp:1309–1313)", () => {
+test("a NEW projectile is set up and leaves NEW even under a freeze and a time stop (Projectile.cpp:1312–1316)", () => {
 	const { pro, ctx, steps, setups } = scene({
 		frozen: true,
 		stopped: true,
@@ -53,7 +53,7 @@ test("a NEW projectile is set up and leaves NEW even under a freeze and a time s
 	assert.deepEqual(steps, [], "and the step does not: NEW returns before the gates");
 });
 
-test("an EXPIRED projectile is a no-op, gates or not (Projectile.cpp:1305–1307)", () => {
+test("an EXPIRED projectile is a no-op, gates or not (Projectile.cpp:1308–1310)", () => {
 	const { pro, ctx, steps, setups } = scene({ state: ProjectileState.EXPIRED });
 	pro.update(ctx);
 	assert.equal(pro.state, ProjectileState.EXPIRED);
@@ -61,7 +61,7 @@ test("an EXPIRED projectile is a no-op, gates or not (Projectile.cpp:1305–1307
 	assert.deepEqual(setups, []);
 });
 
-test("a frozen world does not step, and PTF_TIMELESS does not exempt the freeze (Projectile.cpp:1315–1318)", () => {
+test("a frozen world does not step, and PTF_TIMELESS does not exempt the freeze (Projectile.cpp:1318–1321)", () => {
 	const { pro, ctx, steps } = scene({ frozen: true });
 	pro.update(ctx);
 	assert.deepEqual(steps, [], "a frozen world does not step, stop or no stop");
@@ -73,7 +73,7 @@ test("a frozen world does not step, and PTF_TIMELESS does not exempt the freeze 
 	assert.deepEqual(timeless.steps, [], "PTF_TIMELESS is not an exemption from the freeze");
 });
 
-test("with only a time stop, an ordinary projectile holds and a PTF_TIMELESS one flies (Projectile.cpp:1320–1323)", () => {
+test("with only a time stop, an ordinary projectile holds and a PTF_TIMELESS one flies (Projectile.cpp:1323–1326)", () => {
 	const ordinary = scene({ stopped: true });
 	ordinary.pro.update(ordinary.ctx);
 	assert.deepEqual(ordinary.steps, [], "the stop holds ordinary projectiles");

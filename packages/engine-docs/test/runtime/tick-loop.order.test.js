@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Interface::Main's per-frame order (Interface.cpp:1030–1079) and Interface::GameLoop
-// (Interface.cpp:1892–1913), driven through the real `mainLoopFrame`. The point is the
+// Interface::Main's per-frame order (Interface.cpp:1031–1080) and Interface::GameLoop
+// (Interface.cpp:1897–1918), driven through the real `mainLoopFrame`. The point is the
 // order a player feels: timer sweep → HandleEvents/HandleGUIBehaviour → the 1000/15 ms
 // gate → GameLoop (freeze-or-update, ChangeMap, UpdateScripts) → colour cycle → draw,
 // with drawing happening on every frame and the script pass only on a due tick.
@@ -48,8 +48,8 @@ const harness = (clock) => {
 	return { seq, opts, gameControl, timer, flagCalls };
 };
 
-test("a due frame runs the timer, events, GameLoop, the cycle and the draw in that order (Interface.cpp:1030–1079)", () => {
-	setEventFlagValue(1); // EF_CONTROL is set at boot (Interface.h:366)
+test("a due frame runs the timer, events, GameLoop, the cycle and the draw in that order (Interface.cpp:1031–1080)", () => {
+	setEventFlagValue(1); // EF_CONTROL is set at boot (Interface.h:368)
 	const clock = { t: 100 };
 	const { seq, opts, flagCalls } = harness(clock);
 	const cycleTimes = [];
@@ -77,7 +77,7 @@ test("a due frame runs the timer, events, GameLoop, the cycle and the draw in th
 	assert.equal(opts.frameClock.lastGameUpdate, 100, "lastGameUpdate is Main's own :1053 sample");
 });
 
-test("a frame inside the tick interval only draws (Interface.cpp:1055–1065)", () => {
+test("a frame inside the tick interval only draws (Interface.cpp:1056–1066)", () => {
 	setEventFlagValue(0);
 	const clock = { t: 100 };
 	const { seq, opts, flagCalls } = harness(clock);
@@ -101,7 +101,7 @@ test("a frame inside the tick interval only draws (Interface.cpp:1055–1065)", 
 	]);
 });
 
-test("paused: the timer freezes and no scripts run, but ChangeMap still does (Interface.cpp:1898–1910)", () => {
+test("paused: the timer freezes and no scripts run, but ChangeMap still does (Interface.cpp:1903–1915)", () => {
 	setEventFlagValue(0);
 	const clock = { t: 200 };
 	const { seq, opts, gameControl } = harness(clock);
@@ -112,7 +112,7 @@ test("paused: the timer freezes and no scripts run, but ChangeMap still does (In
 	assert.ok(seq.includes("changeMap"), "map retargeting is outside the do_update gate");
 });
 
-test("no selection: GameLoop never retargets the map (Interface.cpp:1904)", () => {
+test("no selection: GameLoop never retargets the map (Interface.cpp:1909)", () => {
 	setEventFlagValue(0);
 	const clock = { t: 300 };
 	const { seq, opts, gameControl } = harness(clock);

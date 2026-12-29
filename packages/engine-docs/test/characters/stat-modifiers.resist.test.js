@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins the half of characters/stat-modifiers.md that was unaudited: the damage-type
-// fold (ConvertDamageType, Actor.cpp:4729–4782), the resistance pass
-// (HandleDamageTypeMods, Actor.cpp:7816–7874), the defense term (GetDefense,
-// Actor.cpp:7219–7300) and the STR/STRMODEX rows (GetStrengthBonus,
-// Interface.cpp:3955–3971). Literal vectors only; every number is hand-computed.
+// fold (ConvertDamageType, Actor.cpp:4767–4820), the resistance pass
+// (HandleDamageTypeMods, Actor.cpp:7856–7914), the defense term (GetDefense,
+// Actor.cpp:7259–7340) and the STR/STRMODEX rows (GetStrengthBonus,
+// Interface.cpp:3953–3969). Literal vectors only; every number is hand-computed.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GameData } from "@gemrb-js/engine/core/GameData.js";
@@ -51,7 +51,7 @@ function actorOf({ resistance = 0, resistStat = IE.IE_RESISTCRUSHING, third = fa
 		resolveEffect: () => -1,
 		// BG2 ships ReverseToHit = 1 (unhardcoded/bg2/gemrb.ini:146), the live branch.
 		isReverseToHit: () => true,
-		// IsInvisibleTo (Actor.cpp:11482–11512): the FIRST argument is the subject being
+		// IsInvisibleTo (Actor.cpp:11556–11586): the FIRST argument is the subject being
 		// tested, so `isInvisibleTo(attacker, this)` asks "is the attacker invisible?".
 		isInvisibleTo: (subject) => Boolean(subject?.invisible),
 	});
@@ -70,7 +70,7 @@ test("ConvertDamageType folds the header byte, and mixed types flip on the resis
 	assert.equal(plain.convertDamageType(5), DAMAGE.DAMAGE_STUNNING);
 	assert.equal(plain.convertDamageType(9), DAMAGE.DAMAGE_CRUSHINGMISSILE); // not MAGICCOLD
 	assert.equal(plain.convertDamageType(10), DAMAGE.DAMAGE_CRUSHING);
-	// IWD2 (RULES_3ED) folds 4 to the 3ed missile bit (Actor.cpp:4749–4755).
+	// IWD2 (RULES_3ED) folds 4 to the 3ed missile bit (Actor.cpp:4787–4793).
 	assert.equal(actorOf({ third: true }).convertDamageType(4), DAMAGE.DAMAGE_PIERCINGMISSILE);
 	// 6 → PIERCING only when crushing resistance is the higher one.
 	const flip6 = actorOf({ resistance: 50, resistStat: IE.IE_RESISTCRUSHING });
@@ -124,7 +124,7 @@ test("a resistance percentage truncates toward zero, and only the remainder land
 });
 
 test("the buggy-data guard zeroes a resistance above maximum_values[stat]", () => {
-	// RESISTFIRE's clamp is 200 in Actor.cpp:1504–1525; 300 is out of range.
+	// RESISTFIRE's clamp is 200 in Actor.cpp:1507–1528; 300 is out of range.
 	assert.ok(MAXIMUM_VALUES[IE.IE_RESISTFIRE] > 150);
 	const bad = actorOf({ resistance: 300, resistStat: IE.IE_RESISTFIRE });
 	bad.info = new Map([[DAMAGE.DAMAGE_CRUSHING, { resistStat: IE.IE_RESISTFIRE }]]);
@@ -150,7 +150,7 @@ test("GetDefense adds the armor total, the bypass quirk and the invisibility arm
 	// A bypass swing drops armor and shields but keeps deflection: 5 - 3 + 2.
 	assert.equal(plain.getDefense(0, WEAPON.BYPASS), 4);
 	// Without ReverseToHit the bypass arm drops the armor and shield buckets instead
-	// (Actor.cpp:7265–7278).
+	// (Actor.cpp:7305–7318).
 	const forward = actorOf();
 	forward.svc = () => ({ ...actorOf().svc(), isReverseToHit: () => false });
 	forward.Modified[IE.IE_ACCRUSHINGMOD] = 2;
@@ -212,7 +212,7 @@ test("GetStrengthBonus reads strmod, adds strmodex at 18 and clamps to MaximumAb
 
 test("GetDexterityBonus indexes the dexmod AC column the page quotes", () => {
 	// dexmod.2da column 2 on the demo disc: dex 0-5 5,5,4,3,2,1; 6-14 zero;
-	// 15-25 -1,-2,-3,-4,-4,-4,-5,-5,-5,-6,-6 (Interface.cpp:3982–3994).
+	// 15-25 -1,-2,-3,-4,-4,-4,-5,-5,-5,-6,-6 (Interface.cpp:3980–3992).
 	const ac = [
 		5, 5, 4, 3, 2, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, -1, -2, -3, -4, -4, -4, -5, -5, -5, -6, -6,
 	];

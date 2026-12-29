@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// MakeUnselectable (Actions.cpp:3802–3819): timer + type on the sender, and for actors a quiet
+// MakeUnselectable (Actions.cpp:3805–3822): timer + type on the sender, and for actors a quiet
 // deselect (when the duration is non-zero) followed by SetCircleSize.
 import assert from "node:assert/strict";
 import test from "node:test";

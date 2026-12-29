@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins Spellbook::dump (Spellbook.cpp:1126–1154): header, per-page known/memorized
+// Pins Spellbook::dump (Spellbook.cpp:1101–1129): header, per-page known/memorized
 // sections, fmt " {:2d}: {} L: {} T: {}" and " {:2d}: {} {:#x}", DEBUG log when printing.
 
 import assert from "node:assert/strict";

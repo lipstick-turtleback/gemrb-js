@@ -1,4 +1,4 @@
-// Synthetic pin for CharAnimations::AddLRSuffix (CharAnimations.cpp:2369+): the LR
+// Synthetic pin for CharAnimations::AddLRSuffix (CharAnimations.cpp:2507+): the LR
 // stance → suffix/cycle mapping (g2 attack/cast/shoot blocks, g1 walk/ready/etc),
 // with the east-half "e" mirror suffix for orient > 9.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -350,7 +350,7 @@ test("GetShadowAnimation: ReduceToHalf stores the orientation pair, not orientat
 
 test("suffix default arms throw like upstream error() (r1332)", () => {
 	// The log owner is upstream's "CharAnimation" at every fatal stance site
-	// (CharAnimations.cpp:1882; wave-18 W18-S5-09 corrected the plural rename).
+	// (CharAnimations.cpp:2023; wave-18 W18-S5-09 corrected the plural rename).
 	assert.throws(
 		() => CharAnimations.prototype.addVHRSuffix.call({}, "X", 999, 0, 0, {}),
 		/CharAnimation: VHR Animation: unhandled stance/,

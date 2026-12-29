@@ -2,7 +2,7 @@
 // The per-type selection table of packages/engine-docs/mechanics/presentation/animation-stances.md
 // §"Animation type: the per-race law lives in avatars.2da". animation-stances.test.js pins
 // the ONE_FILE block table; this sibling pins the rest of `GetAnimResRef`'s switch
-// (CharAnimations.cpp:1248–1366) — which suffix and which cycle each animation type hands
+// (CharAnimations.cpp:1351–1477) — which suffix and which cycle each animation type hands
 // back for a stance and facing, read off the oracle's Add*Suffix bodies, not off the port.
 //
 // Oracle spans per row: FOUR_FRAMES 1640–1700, FOUR_FILES 2369–2436 (incl. the `e` letter

@@ -4,9 +4,9 @@
 // Audit: docs/engine/archive/audits/audit-recent-30-commits-2026-12-17.md
 //
 // RV58-1: `GemRB_LoadRighthandStore` assigns `rhstore = newrhstore` unconditionally
-// (GUIScript.cpp:6684–6688); the port kept the old store when the new one failed to load, after
+// (GUIScript.cpp:6702–6706); the port kept the old store when the new one failed to load, after
 // `SaveStore` had already written it back.
-// RV58-2: `GemRB_SaveConfig` runs `UpdateActorConfig()` before the dump (GUIScript.cpp:4294–4298)
+// RV58-2: `GemRB_SaveConfig` runs `UpdateActorConfig()` before the dump (GUIScript.cpp:4295–4299)
 // whoever persists — the round-54 fix covered only the facade's no-host fallback.
 
 import assert from "node:assert/strict";
@@ -45,7 +45,7 @@ async function eeBoot() {
 	return eng;
 }
 
-test("RV58-1: a failed LoadRighthandStore leaves no right-hand store (GUIScript.cpp:6688)", () => {
+test("RV58-1: a failed LoadRighthandStore leaves no right-hand store (GUIScript.cpp:6706)", () => {
 	const saved = [];
 	const bag = { Name: "BAG01" };
 	const gs = {
@@ -62,7 +62,7 @@ test("RV58-1: a failed LoadRighthandStore leaves no right-hand store (GUIScript.
 	assert.deepEqual(saved, ["BAG01"], "closing an empty pane saves nothing");
 });
 
-test("RV58-2: the facade's SaveConfig refreshes before a host sink persists (GUIScript.cpp:4294–4298)", {
+test("RV58-2: the facade's SaveConfig refreshes before a host sink persists (GUIScript.cpp:4295–4299)", {
 	skip: SKIP,
 }, async () => {
 	const eng = await eeBoot();

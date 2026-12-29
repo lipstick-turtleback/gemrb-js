@@ -1,4 +1,4 @@
-// Synthetic pin for EscapeAreaCore (GSUtils.cpp:1007–1042): Destroy flag queues
+// Synthetic pin for EscapeAreaCore (GSUtils.cpp:1033–1068): Destroy flag queues
 // DestroySelf; otherwise MoveBetweenAreas; wait sets the speaker wait.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -52,7 +52,7 @@ test("EscapeAreaCore: wait sets speaker wait", () => {
 	assert.equal(s.wait, 5);
 });
 
-// The approach gate (GSUtils.cpp:1009–1021): within 100 ticks a far escape point
+// The approach gate (GSUtils.cpp:1035–1047): within 100 ticks a far escape point
 // first walks nearer; MoveNearerTo's MNT result decides whether the escape is
 // blocked (still moving, not near an edge) or proceeds (target unreachable).
 function mkMovingActor({ moving, ticks = 50 }) {
@@ -69,7 +69,7 @@ function mkMovingActor({ moving, ticks = 50 }) {
 	return s;
 }
 
-test("approach gate blocks while the actor is moving toward the point (GSUtils.cpp:1012–1020)", () => {
+test("approach gate blocks while the actor is moving toward the point (GSUtils.cpp:1038–1046)", () => {
 	const s = mkMovingActor({ moving: true });
 	const logs = [];
 	const runtime = {
@@ -98,11 +98,11 @@ test("approach gate proceeds when the point is unreachable (MNT flags result)", 
 	assert.deepEqual(
 		logs.map((l) => l[1]),
 		["Executing DestroySelf() in EscapeAreaCore"],
-		"MESSAGE trace names the queued action (GSUtils.cpp:1032)",
+		"MESSAGE trace names the queued action (GSUtils.cpp:1058)",
 	);
 });
 
-test("non-actor escape beyond range logs the actor error and blocks (GSUtils.cpp:1652–1656, 1016–1019)", () => {
+test("non-actor escape beyond range logs the actor error and blocks (GSUtils.cpp:1686–1690, 1016–1019)", () => {
 	const s = mkSender();
 	s.Type = 2; // ST_TRIGGER — MoveNearerTo rejects non-actors
 	s.CurrentActionTicks = 50;
@@ -123,7 +123,7 @@ test("non-actor escape beyond range logs the actor error and blocks (GSUtils.cpp
 	]);
 });
 
-test("wait logs the upstream warning before setting it (GSUtils.cpp:1036–1039)", () => {
+test("wait logs the upstream warning before setting it (GSUtils.cpp:1062–1065)", () => {
 	const s = mkSender();
 	const logs = [];
 	const runtime = {
@@ -139,7 +139,7 @@ test("wait logs the upstream warning before setting it (GSUtils.cpp:1036–1039)
 	]);
 });
 
-test("the EscapeArea action finds the escape point and destroys the sender (Actions.cpp:6235–6258)", async () => {
+test("the EscapeArea action finds the escape point and destroys the sender (Actions.cpp:6263–6286)", async () => {
 	// the handler built a Point it never imported: it threw a ReferenceError on first use
 	const { actionLinksBatch } = await import("../src/core/GameScript/ActionLinks.js");
 	const handler = actionLinksBatch.find(([n]) => n === "escapearea")[1];

@@ -1,4 +1,4 @@
-// r1446 — pin the ApplyEffect tail (EffectQueue.cpp:1127–1284) slice-verified this
+// r1446 — pin the ApplyEffect tail (EffectQueue.cpp:1130–1287) slice-verified this
 // round: JUST_EXPIRED early-out, opcode>=MAX_EFFECTS abort, the Delayed/Duration/
 // Permanent/triggered timing switch incl. the "Unknown delay type" ERROR, the
 // targetless-without-NO_ACTOR MESSAGE, and the FX result transitions
@@ -62,7 +62,7 @@ const mkQueue = (svc = {}) =>
 		...svc,
 	});
 
-test("r1446 JUST_EXPIRED and opcode>=MAX_EFFECTS short-circuit (EffectQueue.cpp:1128–1136)", () => {
+test("r1446 JUST_EXPIRED and opcode>=MAX_EFFECTS short-circuit (EffectQueue.cpp:1131–1139)", () => {
 	const q = mkQueue();
 	assert.equal(
 		q.applyEffect(null, mkFx({ TimingMode: FX_DURATION.JUST_EXPIRED })),
@@ -73,7 +73,7 @@ test("r1446 JUST_EXPIRED and opcode>=MAX_EFFECTS short-circuit (EffectQueue.cpp:
 	assert.equal(fx.TimingMode, FX_DURATION.JUST_EXPIRED, "oversized opcode tombstoned");
 });
 
-test("r1446 unknown delay type is FATAL (EffectQueue.cpp:1249 error())", () => {
+test("r1446 unknown delay type is FATAL (EffectQueue.cpp:1252 error())", () => {
 	const q = mkQueue();
 	const fx = mkFx({ TimingMode: 0xff00 | 0x77 }); // low byte 0x77 → delayType lookup → default arm
 	// upstream calls error(): FATAL log + throw, not a recoverable ERROR line
@@ -92,7 +92,7 @@ test("r1446 unknown delay type is FATAL (EffectQueue.cpp:1249 error())", () => {
 	assert.match(String(result), /^THROW EffectQueue:/, "it throws");
 });
 
-test("r1446 targetless opcode without NO_ACTOR logs MESSAGE and returns NOT_APPLIED (EffectQueue.cpp:1237–1241)", () => {
+test("r1446 targetless opcode without NO_ACTOR logs MESSAGE and returns NOT_APPLIED (EffectQueue.cpp:1240–1244)", () => {
 	const q = mkQueue({
 		getOpcodeDesc: () => ({ flags: 0, strref: 0, fn: () => FX_RESULT.APPLIED }),
 	});
@@ -106,7 +106,7 @@ test("r1446 targetless opcode without NO_ACTOR logs MESSAGE and returns NOT_APPL
 	);
 });
 
-test("r1446 result transitions: ABORT/NOT_APPLIED tombstone; INSTANT_PERMANENT expires on INSERT/PERMANENT; unknown result is logged (EffectQueue.cpp:1256–1280)", () => {
+test("r1446 result transitions: ABORT/NOT_APPLIED tombstone; INSTANT_PERMANENT expires on INSERT/PERMANENT; unknown result is logged (EffectQueue.cpp:1259–1283)", () => {
 	const target = {
 		fxqueue: { hasOpcodeWithSource: () => false, hasEffectWithParamPair: () => null },
 	};
@@ -122,7 +122,7 @@ test("r1446 result transitions: ABORT/NOT_APPLIED tombstone; INSTANT_PERMANENT e
 	assert.equal(q.applyEffect(target, fx), FX_RESULT.INSERT);
 	assert.equal(fx.TimingMode, FX_DURATION.JUST_EXPIRED);
 
-	// unknown result → FATAL (EffectQueue.cpp:1311 error()), no tombstone change
+	// unknown result → FATAL (EffectQueue.cpp:1314 error()), no tombstone change
 	q = mkQueue({ getOpcodeDesc: () => ({ flags: 1, strref: 0, fn: () => 0x77 }) });
 	fx = mkFx({ TimingMode: FX_DURATION.ABSOLUTE, Duration: 9999 });
 	const { lines, result } = capture(() => {
@@ -141,7 +141,7 @@ test("r1446 result transitions: ABORT/NOT_APPLIED tombstone; INSTANT_PERMANENT e
 	assert.equal(fx.TimingMode, FX_DURATION.ABSOLUTE, "unknown result leaves timing alone");
 });
 
-test("r1446 delayed trigger: Duration>GameTime NOT_APPLIED, then fires and re-arms (EffectQueue.cpp:1198–1208)", () => {
+test("r1446 delayed trigger: Duration>GameTime NOT_APPLIED, then fires and re-arms (EffectQueue.cpp:1201–1211)", () => {
 	let time = 100;
 	const q = mkQueue({ getGameTime: () => time });
 	const target = {

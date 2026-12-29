@@ -45,7 +45,7 @@ import { eaRelation, withinRange } from "./Core.js";
 import { GUIColors } from "./DisplayMessage.js";
 import { diffCore } from "./GameScript/GSUtils.js";
 import { idAllegiance } from "./GameScript/StatTriggerLinks.js";
-import { getTokenDictionary } from "./Interface.js"; // core->GetTokenDictionary (Interface.cpp:2016–2019)
+import { getTokenDictionary } from "./Interface.js"; // core->GetTokenDictionary (Interface.cpp:2021–2024)
 import { DamageFlags, MOD_TYPE } from "./Scriptable/Actor.js";
 import { memoSvc } from "./ServiceCache.js";
 
@@ -88,7 +88,7 @@ const IE_RESISTMAGIC = IE.IE_RESISTMAGIC;
 const DAMAGE_ELECTRICITY = DAMAGE.DAMAGE_ELECTRICITY;
 const DAMAGE_FIRE = DAMAGE.DAMAGE_FIRE;
 
-/** ids_stats (EffectQueue.cpp:1887) — BonusAgainstCreature ids → stat index. */
+/** ids_stats (EffectQueue.cpp:1890) — BonusAgainstCreature ids → stat index. */
 const IDS_STATS = [
 	IE.IE_FACTION,
 	IE.IE_TEAM,
@@ -247,7 +247,7 @@ export function isRemovable(timingmode) {
 	if (timingmode >= MAX_TIMING_MODE) return true;
 	return fx_removable[timingmode];
 }
-/** IsLive (EffectQueue.cpp:1300–1304) — the fx_live row, masked to ieByte (line 21). */
+/** IsLive (EffectQueue.cpp:1303–1307) — the fx_live row, masked to ieByte (line 21). */
 export function isLive(timingmode) {
 	const t = timingmode & 0xff;
 	if (t >= MAX_TIMING_MODE) return false;
@@ -365,7 +365,7 @@ export class EffectQueue {
 			hasFeature: () => false,
 			checkMagicResistance: (target, fx, caster) => this.checkMagicResistance(target, fx, caster),
 			checkSaves: (target, fx) => this.checkSaves(target, fx),
-			// gamedata->LoadTable / displaymsg->DisplayRollStringName (EffectQueue.cpp:1679–1691).
+			// gamedata->LoadTable / displaymsg->DisplayRollStringName (EffectQueue.cpp:1682–1694).
 			// A harness that supplies neither is named instead of silently losing the line.
 			loadTable: (ref) => {
 				Log(LogLevel.WARNING, "EffectQueue", "LoadTable({}): no table service supplied", ref);
@@ -423,7 +423,7 @@ export class EffectQueue {
 	/**
 	 * Port-only (owner directive 2026-12-16, SL39-F1). The oracle has no way to tell an
 	 * effect restored from a saved actor from one applied by the running game, so
-	 * `Inventory::AddSlotEffects` (Inventory.cpp:173–200) re-applies an equipping block
+	 * `Inventory::AddSlotEffects` (Inventory.cpp:171–205) re-applies an equipping block
 	 * the save already carries — a save/load cycle grows the queue every time (round-39
 	 * measurement: AR0602's Smoke Mephit 15 → 22 → 29 effects, +1 848 B per load). The
 	 * importers register restored effects here so `Inventory.addSlotEffects` can claim
@@ -443,8 +443,8 @@ export class EffectQueue {
 	 * the effects this queue already holds from a save, and consume those markers.
 	 *
 	 * Upstream re-applies each equipped item's block whenever an actor gets its first area
-	 * (`Actor::SetMap`, Actor.cpp:5100–5134 → `Inventory::EquipItem`/`SetEquippedSlot` →
-	 * `Inventory::AddSlotEffects`, Inventory.cpp:173–200 → `Item::GetEffectBlock`,
+	 * (`Actor::SetMap`, Actor.cpp:5138–5172 → `Inventory::EquipItem`/`SetEquippedSlot` →
+	 * `Inventory::AddSlotEffects`, Inventory.cpp:171–205 → `Item::GetEffectBlock`,
 	 * Item.cpp:42–118), on top of the block a restored CRE already carries, so every save/load
 	 * cycle appended another copy (round-39 measurement: AR0602's Smoke Mephit held 15 effects
 	 * on a fresh load, 22 after one cycle, 29 after two; `ar0602.are` grew +1 848 B each time).
@@ -457,7 +457,7 @@ export class EffectQueue {
 	 * so both that site and `Inventory.addSlotEffects`' returned queue go through this one law.
 	 *
 	 * Matching is per `Effect.savedSignature` and **counted**, not paired: handlers rewrite
-	 * `Parameter2`…`Parameter6` while applying (e.g. FXOpcodes.cpp:7330–7336), so the queue's
+	 * `Parameter2`…`Parameter6` while applying (e.g. FXOpcodes.cpp:7364–7370), so the queue's
 	 * copy and the item's fresh copy differ there. Copies of a signature are interchangeable,
 	 * so `min(block count, saved count)` claims; a block effect whose family the queue does not
 	 * hold still applies. Returns the effects to apply — the caller's list when nothing matched.
@@ -494,9 +494,9 @@ export class EffectQueue {
 	 * Port deviation (rule 25; WORN-TWICE-1): run `equip`, which applies the block of the
 	 * item `ref` worn in `slot` again, so that it adds only what this queue does not hold.
 	 *
-	 * `Actor::SetMap`'s first-area pass (Actor.cpp:5095–5133) means to *delay* the equipping
-	 * effects until the actor has an area, but `Inventory::AddSlotItem` (Inventory.cpp:625)
-	 * and GemRB.CreateItem (GUIScript.cpp:9747) have applied them already, so an actor that
+	 * `Actor::SetMap`'s first-area pass (Actor.cpp:5133–5171) means to *delay* the equipping
+	 * effects until the actor has an area, but `Inventory::AddSlotItem` (Inventory.cpp:630)
+	 * and GemRB.CreateItem (GUIScript.cpp:9766) have applied them already, so an actor that
 	 * got its gear before its first area kept every worn item twice. The claim is SL39-F1's;
 	 * marks nothing consumed are taken back, so later live equipping never matches.
 	 */
@@ -514,7 +514,7 @@ export class EffectQueue {
 
 	/**
 	 * `EffectQueue(fxqueue)`, the copy `Actor::CopySelf` hands to `AddEffects`
-	 * (Actor.cpp:10717): the source keeps its owner. What `holder` — the new actor, already
+	 * (Actor.cpp:10791): the source keeps its owner. What `holder` — the new actor, already
 	 * wearing the copied items — holds by itself is left out (port deviation, WORN-TWICE-1).
 	 */
 	copyFor(holder) {
@@ -568,7 +568,7 @@ export class EffectQueue {
 
 	// --- query family (MATCH_OPCODE + MATCH_LIVE_FX [+ params]) ---
 
-	/** HasOpcode (EffectQueue.cpp:1731–1740,1751–1760) — the const and non-const twins are
+	/** HasOpcode (EffectQueue.cpp:1734–1743,1754–1763) — the const and non-const twins are
 	 * the same scan; JS has no const overload, so one body serves both. */
 	hasOpcode(opcode) {
 		for (const fx of this.effects) {
@@ -579,7 +579,7 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** HasEffect (EffectQueue.cpp:1742–1749,1762–1769) — EffectRef or opcode (const and
+	/** HasEffect (EffectQueue.cpp:1745–1752,1765–1772) — EffectRef or opcode (const and
 	 * non-const twins share this body). */
 	hasEffect(ref) {
 		const opcode = this.svc().resolveEffect(ref);
@@ -587,7 +587,7 @@ export class EffectQueue {
 		return this.hasOpcode(opcode);
 	}
 
-	/** HasOpcodeWithParam (EffectQueue.cpp:1772–1782). */
+	/** HasOpcodeWithParam (EffectQueue.cpp:1775–1785). */
 	hasOpcodeWithParam(opcode, param2) {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -598,7 +598,7 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** HasEffectWithParam (EffectQueue.cpp:1784–1791) — resolve the ref, then
+	/** HasEffectWithParam (EffectQueue.cpp:1787–1794) — resolve the ref, then
 	 * hasOpcodeWithParam (delegation upstream does too). */
 	hasEffectWithParam(ref, param2) {
 		const opcode = this.svc().resolveEffect(ref);
@@ -606,7 +606,7 @@ export class EffectQueue {
 		return this.hasOpcodeWithParam(opcode, param2);
 	}
 
-	/** HasOpcodeWithParamPair (EffectQueue.cpp:1796–1810) — param1 0 wildcard. */
+	/** HasOpcodeWithParamPair (EffectQueue.cpp:1799–1813) — param1 0 wildcard. */
 	hasOpcodeWithParamPair(opcode, param1, param2) {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -618,15 +618,15 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** HasEffectWithParamPair (EffectQueue.cpp:1813–1820). */
+	/** HasEffectWithParamPair (EffectQueue.cpp:1816–1823). */
 	hasEffectWithParamPair(effectReference, param1, param2) {
 		const opcode = this.svc().resolveEffect(effectReference);
 		if (opcode < 0) return null;
 		return this.hasOpcodeWithParamPair(opcode, param1, param2);
 	}
 
-	/** HasEffectWithResource (EffectQueue.cpp:2081). */
-	/** HasOpcodeWithResource (EffectQueue.cpp:2069–2079) — verified, unit-tested (r1608-effectqueue-queries.test.js). */
+	/** HasEffectWithResource (EffectQueue.cpp:2084). */
+	/** HasOpcodeWithResource (EffectQueue.cpp:2072–2082) — verified, unit-tested (r1608-effectqueue-queries.test.js). */
 	hasOpcodeWithResource(opcode, resource) {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -637,17 +637,17 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** HasEffectWithResource (EffectQueue.cpp:2081–2085). */
+	/** HasEffectWithResource (EffectQueue.cpp:2084–2088). */
 	hasEffectWithResource(ref, resource) {
 		return this.hasOpcodeWithResource(this.svc().resolveEffect(ref), resource);
 	}
 
-	/** HasEffectWithPower (EffectQueue.cpp:2088–2092). */
+	/** HasEffectWithPower (EffectQueue.cpp:2091–2095). */
 	hasEffectWithPower(ref, power) {
 		return this.hasOpcodeWithPower(this.svc().resolveEffect(ref), power);
 	}
 
-	/** HasOpcodeWithPower (EffectQueue.cpp:2094–2104) — matches >= power. */
+	/** HasOpcodeWithPower (EffectQueue.cpp:2097–2107) — matches >= power. */
 	hasOpcodeWithPower(opcode, power) {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -658,7 +658,7 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** HasSource (EffectQueue.cpp:2108–2118). */
+	/** HasSource (EffectQueue.cpp:2111–2121). */
 	hasSource(removed) {
 		for (const fx of this.effects) {
 			if (!isLive(fx.TimingMode)) continue;
@@ -669,7 +669,7 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** HasOpcodeWithSource (EffectQueue.cpp:2122–2137). */
+	/** HasOpcodeWithSource (EffectQueue.cpp:2125–2140). */
 	hasOpcodeWithSource(opcode, removed, sourceFx = null) {
 		for (const fx of this.effects) {
 			if (fx.Opcode !== opcode) continue;
@@ -681,12 +681,12 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** HasEffectWithSource (EffectQueue.cpp:2139–2143). */
+	/** HasEffectWithSource (EffectQueue.cpp:2142–2146). */
 	hasEffectWithSource(ref, resource) {
 		return this.hasOpcodeWithSource(this.svc().resolveEffect(ref), resource);
 	}
 
-	/** HasHostileEffects (EffectQueue.cpp:2340–2352). */
+	/** HasHostileEffects (EffectQueue.cpp:2343–2355). */
 	hasHostileEffects() {
 		for (const fx of this.effects) {
 			if (fx.SourceFlags & 0x400) return true; // SF_HOSTILE
@@ -694,7 +694,7 @@ export class EffectQueue {
 		return false;
 	}
 
-	/** HasAnyDispellableEffect (EffectQueue.cpp:2145–2153). */
+	/** HasAnyDispellableEffect (EffectQueue.cpp:2148–2156). */
 	hasAnyDispellableEffect() {
 		for (const fx of this.effects) {
 			if (fx.Resistance & 1) return true; // FX_CAN_DISPEL
@@ -724,9 +724,9 @@ export class EffectQueue {
 		return newfx;
 	}
 
-	/** RollDispelChance (EffectQueue.cpp:1713–1729) — 50% base, +5%/-10% per level. */
+	/** RollDispelChance (EffectQueue.cpp:1716–1732) — 50% base, +5%/-10% per level. */
 	rollDispelChance(casterLevel, level) {
-		const diff = (level - casterLevel) | 0; // EffectQueue.cpp:1717 — signed level difference
+		const diff = (level - casterLevel) | 0; // EffectQueue.cpp:1720 — signed level difference
 		const threshold = (50 + Math.imul(diff, diff > 0 ? 5 : 10)) | 0;
 		const roll = this.svc().roll(1, 100, 0);
 		if (roll === 1) return false; // always at least 1% failure
@@ -734,7 +734,7 @@ export class EffectQueue {
 		return false;
 	}
 
-	/** DispelEffects (EffectQueue.cpp:1697–1711). */
+	/** DispelEffects (EffectQueue.cpp:1700–1714). */
 	dispelEffects(dispeller, level) {
 		for (const fx of this.effects) {
 			if (fx === dispeller) continue;
@@ -744,7 +744,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** AffectAllInRange (EffectQueue.cpp:2307–2338) — area effect application. */
+	/** AffectAllInRange (EffectQueue.cpp:2310–2341) — area effect application. */
 	affectAllInRange(map, pos, idstype, idsvalue, range, except) {
 		let cnt = map.getActorCount(true);
 		while (cnt--) {
@@ -757,7 +757,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** GetSavedEffectsCount (EffectQueue.cpp:2254–2269). */
+	/** GetSavedEffectsCount (EffectQueue.cpp:2257–2272). */
 	getSavedEffectsCount() {
 		const gameTime = this.svc().getGameTime();
 		const resolve = (ref) => this.svc().resolveEffect(ref);
@@ -766,7 +766,7 @@ export class EffectQueue {
 		return cnt;
 	}
 
-	/** GetNextSavedEffect (EffectQueue.cpp:2186–2209) — iterator-style scan. */
+	/** GetNextSavedEffect (EffectQueue.cpp:2189–2212) — iterator-style scan. */
 	getNextSavedEffect(startIndex = 0) {
 		const gameTime = this.svc().getGameTime();
 		const resolve = (ref) => this.svc().resolveEffect(ref);
@@ -777,7 +777,7 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** GetEffectOrder (EffectQueue.cpp:2229–2241) — 1-based position of fx2. */
+	/** GetEffectOrder (EffectQueue.cpp:2232–2244) — 1-based position of fx2. */
 	getEffectOrder(ref, fx2) {
 		let cnt = 1;
 		const opcode = this.svc().resolveEffect(ref);
@@ -790,7 +790,7 @@ export class EffectQueue {
 		return cnt;
 	}
 
-	/** DecreaseParam1OfEffect (EffectQueue.cpp:1823–1848). */
+	/** DecreaseParam1OfEffect (EffectQueue.cpp:1826–1851). */
 	decreaseParam1OfEffect(opcode, amount) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return false;
@@ -807,7 +807,7 @@ export class EffectQueue {
 		return found;
 	}
 
-	/** DecreaseParam3OfEffect (EffectQueue.cpp:1852–1885) — damage left after absorption. */
+	/** DecreaseParam3OfEffect (EffectQueue.cpp:1855–1888) — damage left after absorption. */
 	decreaseParam3OfEffect(effectReference, amount, param2) {
 		const opcode =
 			typeof effectReference === "number"
@@ -816,7 +816,7 @@ export class EffectQueue {
 		let remaining = amount >>> 0;
 		if (opcode < 0) return remaining | 0;
 		for (const fx of this.effects) {
-			// `fx->Parameter2 != param2` compares ieDwords (EffectQueue.cpp:1850–1883): the PRST
+			// `fx->Parameter2 != param2` compares ieDwords (EffectQueue.cpp:1853–1886): the PRST
 			// armour block passes -1, which is 0xffffffff in the stored field.
 			if (fx.Opcode !== opcode || !isLive(fx.TimingMode) || fx.Parameter2 >>> 0 !== param2 >>> 0)
 				continue;
@@ -829,10 +829,10 @@ export class EffectQueue {
 		return remaining | 0;
 	}
 
-	/** CheckIWDTargeting (EffectQueue.cpp:2380–2470) — spell-prot IDS targeting. */
+	/** CheckIWDTargeting (EffectQueue.cpp:2383–2473) — spell-prot IDS targeting. */
 	checkIWDTargeting(owner, target, value, type, fx) {
 		const s = this.svc();
-		// gamedata->GetSpellProt (EffectQueue.cpp:2382). Without the splprot table every
+		// gamedata->GetSpellProt (EffectQueue.cpp:2385). Without the splprot table every
 		// STI entry silently returns false, i.e. the whole IWD/EE targeting-ids matcher is
 		// dead — name it instead (rule 12). One line per queue instance: the miss is a
 		// property of the service set, not of this effect, so the log is bounded (rule 21).
@@ -964,7 +964,7 @@ export class EffectQueue {
 		return diffCore(stat, val, rel);
 	}
 
-	/** HackColorEffects (EffectQueue.cpp:2173–2183) — off-hand gradient fixup. */
+	/** HackColorEffects (EffectQueue.cpp:2176–2186) — off-hand gradient fixup. */
 	hackColorEffects(owner, fx) {
 		const inventory = owner.inventory ?? this.svc().inventory;
 		if (fx.InventorySlot !== inventory?.getShieldSlot?.()) return;
@@ -976,7 +976,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** CountEffects (EffectQueue.cpp:326–335,2211–2227) — wildcard parameters and
+	/** CountEffects (EffectQueue.cpp:326–335,2214–2230) — wildcard parameters and
 	 * resource/source filters; the first span is the EffectRef overload. */
 	countEffects(opcode, param1 = 0xffffffff, param2 = 0xffffffff, resource = "", source = "") {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
@@ -1001,7 +1001,7 @@ export class EffectQueue {
 
 	// --- removal (mark JUST_EXPIRED; Cleanup sweeps) ---
 
-	/** RemoveAllEffects (EffectQueue.cpp:1321–1329,1503–1510) — opcode/EffectRef. */
+	/** RemoveAllEffects (EffectQueue.cpp:1324–1332,1506–1513) — opcode/EffectRef. */
 	removeAllEffects(opcode) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return;
@@ -1013,7 +1013,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * RemoveAllEffects(resource) (EffectQueue.cpp:1421–1470) — expire all live
+	 * RemoveAllEffects(resource) (EffectQueue.cpp:1424–1473) — expire all live
 	 * effects from a source, then undo the source spell's INSTANT_PERMANENT
 	 * SPECIAL_UNDO effects by applying the reverse (Parameter1 = ~Parameter1), so
 	 * permanent stat mods from a removed clab are reverted (e.g. the Oozemaster
@@ -1064,13 +1064,13 @@ export class EffectQueue {
 				this.applyEffect(ownerActor, fx, 1, 0);
 			}
 		} finally {
-			// EffectQueue.cpp:1469. The port also releases the acquisition for a marker spell.
+			// EffectQueue.cpp:1472. The port also releases the acquisition for a marker spell.
 			svc.freeSpell(spell, removed, false);
 		}
 	}
 
 	/**
-	 * RemoveAllEffects(resource, timing) (EffectQueue.cpp:1473–1511) — by source
+	 * RemoveAllEffects(resource, timing) (EffectQueue.cpp:1476–1514) — by source
 	 * resource; a sane timing matches as-is, otherwise timing-MAX is a mode
 	 * (1 equipping-only, 2 timed-only, 0/other all).
 	 */
@@ -1093,7 +1093,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** RemoveAllEffectsWithProjectile (EffectQueue.cpp:1411–1419). */
+	/** RemoveAllEffectsWithProjectile (EffectQueue.cpp:1414–1422). */
 	removeAllEffectsWithProjectile(projectile) {
 		for (const fx of this.effects) {
 			if (fx.Projectile !== projectile) continue;
@@ -1101,7 +1101,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** RemoveAllEffectsWithResource (EffectQueue.cpp:1513–1531). */
+	/** RemoveAllEffectsWithResource (EffectQueue.cpp:1516–1534). */
 	removeAllEffectsWithResource(opcode, resource) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return;
@@ -1114,7 +1114,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * RemoveLevelEffects (EffectQueue.cpp:1655–1695) — dispel by power level with
+	 * RemoveLevelEffects (EffectQueue.cpp:1658–1698) — dispel by power level with
 	 * school/secondary-type matching, the dispellable filter, and the
 	 * remove-first (one resource) mode. The mschool/msectype feedback rides a seam.
 	 */
@@ -1132,7 +1132,7 @@ export class EffectQueue {
 			if (flags & RL.DISPELLABLE && !(fx.Resistance & FX_RESIST.CAN_DISPEL)) continue;
 			fx.TimingMode = FX_DURATION.JUST_EXPIRED;
 			if (flags & RL.REMOVEFIRST) removed = fx.SourceRef;
-			// provide feedback (EffectQueue.cpp:1679–1691): the spell-school / secondary
+			// provide feedback (EffectQueue.cpp:1682–1694): the spell-school / secondary
 			// type table's first column is the removable-spell line, shown with
 			// DisplayRollStringName(msg, WHITE, target). The port had invented a
 			// `displayDispelFeedback` seam that nothing supplied, so the line was lost
@@ -1151,7 +1151,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** RemoveAllEffectsWithParam (EffectQueue.cpp:1572–1598) — param1=false matches Parameter2. */
+	/** RemoveAllEffectsWithParam (EffectQueue.cpp:1575–1601) — param1=false matches Parameter2. */
 	removeAllEffectsWithParam(opcode, param, param1 = false) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return;
@@ -1165,12 +1165,12 @@ export class EffectQueue {
 		}
 	}
 
-	/** RemoveAllEffectsWithParam1 (EffectQueue.cpp:1594–1598). */
+	/** RemoveAllEffectsWithParam1 (EffectQueue.cpp:1597–1601). */
 	removeAllEffectsWithParam1(effectReference, param1) {
 		this.removeAllEffectsWithParam(this.svc().resolveEffect(effectReference), param1, true);
 	}
 
-	/** RemoveAllEffectsWithParamAndResource (EffectQueue.cpp:1601–1619). */
+	/** RemoveAllEffectsWithParamAndResource (EffectQueue.cpp:1604–1622). */
 	removeAllEffectsWithParamAndResource(opcode, param2, resource) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
 		if (op < 0) return;
@@ -1183,7 +1183,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** RemoveEquippingEffects (EffectQueue.cpp:1396–1408). */
+	/** RemoveEquippingEffects (EffectQueue.cpp:1399–1411). */
 	removeEquippingEffects(slotCode) {
 		let removed = false;
 		for (const fx of this.effects) {
@@ -1196,7 +1196,7 @@ export class EffectQueue {
 		return removed;
 	}
 
-	/** RemoveExpiredEffects (EffectQueue.cpp:1623–1642). */
+	/** RemoveExpiredEffects (EffectQueue.cpp:1626–1645). */
 	removeExpiredEffects(futuretime) {
 		const { getGameTime } = this.svc();
 		const deadline = Math.min(0xffffffff, (getGameTime() >>> 0) + (futuretime >>> 0));
@@ -1207,7 +1207,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** RemoveAllNonPermanentEffects (EffectQueue.cpp:1644–1653). */
+	/** RemoveAllNonPermanentEffects (EffectQueue.cpp:1647–1656). */
 	removeAllNonPermanentEffects() {
 		for (const fx of this.effects) {
 			if (isRemovable(fx.TimingMode)) fx.TimingMode = FX_DURATION.JUST_EXPIRED;
@@ -1220,7 +1220,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * ApplyEffect (EffectQueue.cpp:1127–1284) — the timing transition + opcode
+	 * ApplyEffect (EffectQueue.cpp:1130–1287) — the timing transition + opcode
 	 * dispatch. CheckResistances/AttackedBy/DisplayString/the opcode handler are
 	 * injected; the timing law (first-apply preparation, delayed trigger,
 	 * duration expiry, result handling) is ported 1:1.
@@ -1241,7 +1241,7 @@ export class EffectQueue {
 			const OwnerActor = this.Owner && this.Owner.Type === 0 ? this.Owner : null;
 			if (fx.ProbabilityRangeMin === 100 && OwnerActor) {
 				fx.ProbabilityRangeMin = 0;
-				// EffectQueue.cpp:1151 — `static_cast<ieWord>(…)`: the stat is truncated to 16 bits.
+				// EffectQueue.cpp:1154 — `static_cast<ieWord>(…)`: the stat is truncated to 16 bits.
 				fx.ProbabilityRangeMax = OwnerActor.getSafeStat(fx.ProbabilityRangeMax) & 0xffff;
 			}
 			if (resistance) {
@@ -1275,7 +1275,7 @@ export class EffectQueue {
 					inTicks = true;
 				}
 				if (inTicks) {
-					// ieDword addition wraps mod 2^32 (EffectQueue.cpp:1191)
+					// ieDword addition wraps mod 2^32 (EffectQueue.cpp:1194)
 					fx.Duration = ((fx.Duration ? fx.Duration : 1) + GameTime) >>> 0;
 				} else {
 					fx.prepareDuration(GameTime, s.defaultTicksPerSec);
@@ -1299,8 +1299,8 @@ export class EffectQueue {
 			case TimingType.Permanent:
 				break;
 			default:
-				// EffectQueue.cpp:1223 is `error(...)` — FATAL + throw, not a recoverable log
-				// (:1249 is the tobex stacking guard):
+				// EffectQueue.cpp:1226 is `error(...)` — FATAL + throw, not a recoverable log
+				// (:1252 is the tobex stacking guard):
 				// the effect pipeline cannot continue with an unknown delay type.
 				logError(
 					"EffectQueue",
@@ -1315,7 +1315,7 @@ export class EffectQueue {
 		if (fx.Opcode >= MAX_EFFECTS) return res;
 		const ed = s.getOpcodeDesc(fx.Opcode);
 		if (!ed) {
-			// unknown opcode → FX_ABORT (EffectQueue.cpp:1226), silent upstream because
+			// unknown opcode → FX_ABORT (EffectQueue.cpp:1229), silent upstream because
 			// GemRB registers every opcode). Port addition: in this port a missing
 			// descriptor means an unported opcode, so it is reported once per opcode.
 			this._unportedOpcodes ??= new Set();
@@ -1332,7 +1332,7 @@ export class EffectQueue {
 			return res;
 		}
 		if (!target && !(ed.flags & EFFECT_FLAGS.NO_ACTOR)) {
-			// EffectQueue.cpp:1237
+			// EffectQueue.cpp:1240
 			Log(
 				LogLevel.MESSAGE,
 				"EffectQueue",
@@ -1343,7 +1343,7 @@ export class EffectQueue {
 		}
 
 		if (target && fx.FirstApply) {
-			// EffectQueue.cpp:1242 — the ONLY suppressor is the target's own
+			// EffectQueue.cpp:1245 — the ONLY suppressor is the target's own
 			// Protection:String effect with the same Parameter1 (the mass-cure spam guard).
 			// The port used to add a second, host-supplied lookup; an actor passed where an
 			// effect reference belongs made it inert, and a host that supplied the seam would
@@ -1354,7 +1354,7 @@ export class EffectQueue {
 				0,
 			);
 			if (!suppressed) {
-				// EffectQueue.cpp:1243 — DisplayStringName(ed.Strref, WHITE, target, SOUND): the
+				// EffectQueue.cpp:1246 — DisplayStringName(ed.Strref, WHITE, target, SOUND): the
 				// speaker-prefixed, white line with the string's sound. r1708: the port emitted the
 				// bare text through a host string seam, dropping the name, colour and sound.
 				s.displayStringName(ed.strref, GUIColors.WHITE, target, STRING_FLAGS.SOUND);
@@ -1386,7 +1386,7 @@ export class EffectQueue {
 				}
 				break;
 			default:
-				// EffectQueue.cpp:1311 — `error(...)`, i.e. FATAL: no handler may return an
+				// EffectQueue.cpp:1314 — `error(...)`, i.e. FATAL: no handler may return an
 				// unknown FX_RESULT and continue.
 				logError("EffectQueue", "Unknown effect result '{}', aborting ...", res);
 				break;
@@ -1403,7 +1403,7 @@ export class EffectQueue {
 		}
 	}
 
-	// --- resistance pipeline (EffectQueue.cpp:736–1115) ---
+	// --- resistance pipeline (EffectQueue.cpp:736–1118) ---
 
 	/** CheckProbability (EffectQueue.cpp:737–745) — d100 in [Min, Max]. */
 	checkProbability(fx) {
@@ -1442,7 +1442,7 @@ export class EffectQueue {
 		return false;
 	}
 
-	/** CheckOpcodeImmunity (EffectQueue.cpp:746–762) — op 101 / iwd op2. */
+	/** CheckOpcodeImmunity (EffectQueue.cpp:746–765) — op 101 / iwd op2. */
 	checkOpcodeImmunity(fx, target) {
 		const s = this.svc();
 		const imm1 = s.resolveEffect({ name: "Protection:Opcode", opcode: -1 });
@@ -1453,7 +1453,7 @@ export class EffectQueue {
 				"{} is immune to effect: {}",
 				target.getName?.() ?? "unknown",
 				s.getOpcodeDesc(fx.Opcode)?.name ?? fx.Opcode,
-			); // :752
+			); // :755
 			return FX_RESULT.NOT_APPLIED;
 		}
 		const imm2 = s.resolveEffect({ name: "Protection:Opcode2", opcode: -1 });
@@ -1464,14 +1464,14 @@ export class EffectQueue {
 				"{} is immune2 to effect: {}",
 				target.getName?.() ?? "unknown",
 				s.getOpcodeDesc(fx.Opcode)?.name ?? fx.Opcode,
-			); // :757
+			); // :760
 			return FX_RESULT.ABORT;
 		}
 		return -1;
 	}
 
 	/**
-	 * CheckResistances (EffectQueue.cpp:1078–1115) — probability → level →
+	 * CheckResistances (EffectQueue.cpp:1081–1118) — probability → level →
 	 * antimagic → opcode immunity → magic resistance → saves. MR/saves injected.
 	 * Returns -1 when not resisted, else the FX_RESULT to abort with.
 	 */
@@ -1496,7 +1496,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * CheckMagicResistance (EffectQueue.cpp:951–991) — self/equipped exempt;
+	 * CheckMagicResistance (EffectQueue.cpp:954–994) — self/equipped exempt;
 	 * 3ed (iwd2fx) rolls d20+casterLevel+penetration vs RESISTMAGIC, 2.5 compares
 	 * the pre-rolled RandomValue. Returns FX_NOT_APPLIED if resisted, else -1.
 	 */
@@ -1510,13 +1510,13 @@ export class EffectQueue {
 			const roll = s.roll(1, 20, 0);
 			let check = fx.CasterLevel + roll;
 			let penetration = 0;
-			// EffectQueue.cpp:973 — `caster->GetFeat(Feat::SpellPenetration)`. The enum, never
+			// EffectQueue.cpp:976 — `caster->GetFeat(Feat::SpellPenetration)`. The enum, never
 			// a name: `getFeat` compares `idx >= Feat.count` and shifts it, so a string
 			// short-circuits to 0 and the (greater) spell-penetration feat never counted.
 			if (caster?.getFeat) penetration = 2 * caster.getFeat(Feat.SpellPenetration);
 			check += penetration;
 			resisted = (check | 0) < (val | 0);
-			// EffectQueue.cpp:974–977 — the ~Spell Resistance check~ roll line
+			// EffectQueue.cpp:977–980 — the ~Spell Resistance check~ roll line
 			// (ieStrRef::ROLL16): "%d vs. (d20 + caster level + spell resistance mod) =
 			// %d + %d + %d". r1686 W10-FXA-14: the port skipped it even though the
 			// displayRollStringName service is wired.
@@ -1547,7 +1547,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * CheckSaves (EffectQueue.cpp:994–1076) — the saving-throw orchestration:
+	 * CheckSaves (EffectQueue.cpp:997–1079) — the saving-throw orchestration:
 	 * school/creature/focus/specialist bonuses, the 5 save-type loop, and the
 	 * save-for-half / evasion / fail-for-half damage adjustments.
 	 */
@@ -1600,7 +1600,7 @@ export class EffectQueue {
 				((actor.getThiefLevel && actor.getThiefLevel() > 1) || actor.getMonkLevel?.())
 			) {
 				fx.Parameter1 = 0; // evasion: no damage
-				/** CheckSaves evasion feedback (EffectQueue.cpp:1044–1059) — verified, unit-tested (r1828-effectqueue-evasion-feedback.test.js). */
+				/** CheckSaves evasion feedback (EffectQueue.cpp:1047–1062) — verified, unit-tested (r1828-effectqueue-evasion-feedback.test.js). */
 				if (!fx.SourceRef || fx.SourceType !== 2) {
 					s.displayConstantStringName(HCStrings.Evaded2, GUIColors.WHITE, actor);
 				} else {
@@ -1614,7 +1614,7 @@ export class EffectQueue {
 						);
 					} else {
 						const resourceName = s.getString?.(spell.SpellName) ?? "";
-						// EffectQueue.cpp:1056 — `core->GetTokenDictionary()["RESOURCE"] =
+						// EffectQueue.cpp:1059 — `core->GetTokenDictionary()["RESOURCE"] =
 						// core->GetString(spl->SpellName)`: the *token* dictionary, the one
 						// <TOKEN> tags resolve through, which is not `core->GetDictionary()`
 						// (the GetVar/SetVar store this used to write — W19-S4-03).
@@ -1636,7 +1636,7 @@ export class EffectQueue {
 			return FX_RESULT.NOT_APPLIED;
 		} else {
 			if (isDamageFx && fx.IsVariable & DamageFlags.FailForHalf) fx.Parameter1 >>>= 1;
-			// EffectQueue.cpp:1071 — `actor->HasFeat(Feat::ImprovedEvasion)`: a string name
+			// EffectQueue.cpp:1074 — `actor->HasFeat(Feat::ImprovedEvasion)`: a string name
 			// makes the bit test read `BaseStats[NaN]`, i.e. the arm was dead.
 			if (s.iwd2fx && fx.IsSaveForHalfDamage && actor.hasFeat?.(Feat.ImprovedEvasion)) {
 				fx.Parameter1 >>>= 1;
@@ -1645,7 +1645,7 @@ export class EffectQueue {
 		return -1;
 	}
 
-	/** BonusForParam2 (EffectQueue.cpp:1942–1952,1954–1961) — sum Parameter1 of the
+	/** BonusForParam2 (EffectQueue.cpp:1945–1955,1957–1964) — sum Parameter1 of the
 	 * matching live effects; the second span is the EffectRef overload. */
 	bonusForParam2(opcode, param2) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
@@ -1655,7 +1655,7 @@ export class EffectQueue {
 			if (fx.Opcode !== op) continue;
 			if (!isLive(fx.TimingMode)) continue;
 			if (fx.Parameter2 !== param2) continue;
-			// EffectQueue.cpp:1949 — `int sum` accumulates an `ieDword`, so a negative
+			// EffectQueue.cpp:1952 — `int sum` accumulates an `ieDword`, so a negative
 			// Parameter1 (0xfffffff6 = -10) wraps to its signed value; `| 0` is that wrap.
 			sum = (sum + fx.Parameter1) | 0;
 		}
@@ -1663,7 +1663,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * MaxParam1 (EffectQueue.cpp:1963–1977,1979–1986) — extreme signed Parameter1 of the
+	 * MaxParam1 (EffectQueue.cpp:1966–1980,1982–1989) — extreme signed Parameter1 of the
 	 * matching live effects; the EffectRef overload resolves the reference then delegates.
 	 * Verified, unit-tested (r1608-effectqueue-queries.test.js).
 	 */
@@ -1680,7 +1680,7 @@ export class EffectQueue {
 		return max;
 	}
 
-	/** BonusAgainstCreature (EffectQueue.cpp:1890–1931,1933–1940) — ids-targeted bonus
+	/** BonusAgainstCreature (EffectQueue.cpp:1893–1934,1936–1943) — ids-targeted bonus
 	 * sum; the second span is the EffectRef overload. */
 	bonusAgainstCreature(opcode, actor) {
 		const op = typeof opcode === "number" ? opcode : this.svc().resolveEffect(opcode);
@@ -1702,12 +1702,12 @@ export class EffectQueue {
 					param1 = actor.getStat(IDS_STATS[ids]);
 					if (param1 !== fx.Parameter1) continue;
 				}
-				// EffectQueue.cpp:1913–1914 — upstream's `default: break;` falls out of the switch
+				// EffectQueue.cpp:1916–1917 — upstream's `default: break;` falls out of the switch
 				// and still adds the bonus, so an effect aimed at an ids table the engine does not
 				// support (ids > 9) counts as an unconditional bonus. r1703: the port `continue`d
 				// here and silently dropped it (a stricter rule than the oracle's).
 			}
-			// EffectQueue.cpp:1922–1929 — an ieDword sum (Parameter3 is a dword, 0 → 2),
+			// EffectQueue.cpp:1925–1932 — an ieDword sum (Parameter3 is a dword, 0 → 2),
 			// returned through static_cast<int>, so a negative amount stays negative.
 			sum = (sum + (fx.Parameter3 >>> 0 || 2)) >>> 0;
 		}
@@ -1865,7 +1865,7 @@ export class EffectQueue {
 	// --- weapon immunity / damage reduction / taming (round 653, Batch 276) ---
 
 	/**
-	 * WeaponImmunity (EffectQueue.cpp:1988–2018) — both overloads merged by
+	 * WeaponImmunity (EffectQueue.cpp:1991–2021) — both overloads merged by
 	 * arity. 3-arg `(opcode, enchantment, weapontype)` scans live effects of
 	 * that opcode; 2-arg `(enchantment, weapontype)` resolves
 	 * "Protection:Weapons" first (fx_weapon_immunity_ref, :178).
@@ -1902,14 +1902,14 @@ export class EffectQueue {
 	}
 
 	/**
-	 * SumDamageReduction (EffectQueue.cpp:2043–2067) — physical damage reduction
+	 * SumDamageReduction (EffectQueue.cpp:2046–2070) — physical damage reduction
 	 * for a weapon enchantment. Returns `{ remaining, total }`: `remaining`
 	 * sums Parameter1 of live effects whose Parameter2 is 0 (ignores
 	 * enchantment) or > weaponEnchantment; `total` sums all live matches.
-	 * Both sums narrow to signed int (EffectQueue.cpp:2043–2059).
+	 * Both sums narrow to signed int (EffectQueue.cpp:2046–2062).
 	 * `remaining` is -1 when nothing matched. The upstream `int& total`
 	 * out-param becomes the returned object (caller: Actor::GetDamageReduction,
-	 * Actor.cpp:7704–7707).
+	 * Actor.cpp:7744–7747).
 	 */
 	sumDamageReduction(effectReference, weaponEnchantment) {
 		const opcode = this.svc().resolveEffect(effectReference);
@@ -1930,7 +1930,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * IsTamingOpcode (EffectQueue.cpp:2354–2358) — EFFECT_TAMING flag on the
+	 * IsTamingOpcode (EffectQueue.cpp:2357–2361) — EFFECT_TAMING flag on the
 	 * bound opcode descriptor. Static upstream (Globals::Get().Opcodes); the
 	 * port reads the injected registry via svc().opcodeFlags.
 	 */
@@ -1941,7 +1941,7 @@ export class EffectQueue {
 	// --- resolve / target-override / effect-point (round 654, Batch 277) ---
 
 	/**
-	 * ResolveEffect (EffectQueue.cpp:2265–2269) — resolve the reference in place
+	 * ResolveEffect (EffectQueue.cpp:2268–2272) — resolve the reference in place
 	 * and return its opcode. Thin wrapper over the injected resolver.
 	 */
 	resolveEffect(effectReference) {
@@ -1949,7 +1949,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * OverrideTarget (EffectQueue.cpp:2332–2339) — whole-block check: true when
+	 * OverrideTarget (EffectQueue.cpp:2335–2342) — whole-block check: true when
 	 * the first effect's opcode carries EFFECT_PRESET_TARGET. (The upstream
 	 * comment mentions 0/-1 returns, but the body is a plain flag test.)
 	 */
@@ -1959,7 +1959,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * ModifyEffectPoint (EffectQueue.cpp:340–347,2243–2252) — both overloads
+	 * ModifyEffectPoint (EffectQueue.cpp:340–347,2246–2255) — both overloads
 	 * merged by first-arg type (number = opcode form, ref = resolve form).
 	 * Sets the FIRST effect of the opcode to Point(x,y) and zeroes Parameter3.
 	 * NOTE: MATCH_OPCODE only — no live-effect filter, and it stops at the
@@ -1982,7 +1982,7 @@ export class EffectQueue {
 	// --- detrimental removal + effect iteration (round 655, Batch 278) ---
 
 	/**
-	 * RemoveAllDetrimentalEffects (EffectQueue.cpp:1535–1566) — both overloads
+	 * RemoveAllDetrimentalEffects (EffectQueue.cpp:1538–1569) — both overloads
 	 * merged by first-arg type (number = opcode form, ref = resolve form).
 	 * Expires live effects of the opcode whose Parameter1 makes them a penalty,
 	 * judged by Parameter2 (the stat-modifier mode):
@@ -2021,7 +2021,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * GetNextEffect (EffectQueue.cpp:2205–2214) — the upstream iterator accessor
+	 * GetNextEffect (EffectQueue.cpp:2208–2217) — the upstream iterator accessor
 	 * (`return &(*f++)`) becomes an index-based step, matching getNextSavedEffect:
 	 * returns `{ effect, next }` or null at the end. JS `for…of` covers most
 	 * upstream call sites; this keeps the stepped-scan contract available.
@@ -2033,7 +2033,7 @@ export class EffectQueue {
 		return null;
 	}
 
-	/** AddWeaponEffects (EffectQueue.cpp:2020–2040) — every live SetMelee/RangedEffect
+	/** AddWeaponEffects (EffectQueue.cpp:2023–2043) — every live SetMelee/RangedEffect
 	 * contributes its EFF resource (at its power) to the attack projectile. A zero
 	 * param2 matches only effects with param2 0. Verified. */
 	addWeaponEffects(fxqueue, fxRef, param2 = 1) {
@@ -2055,7 +2055,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** CheckImmunity (EffectQueue.cpp:2277–2303). */
+	/** CheckImmunity (EffectQueue.cpp:2280–2306). */
 	checkImmunity(target) {
 		// don't resist if target is non living
 		if (!target) return 1;
@@ -2073,7 +2073,7 @@ export class EffectQueue {
 	}
 
 	/**
-	 * CheckType (check_type, EffectQueue.cpp:774–949) — the immunity/bounce gauntlet:
+	 * CheckType (check_type, EffectQueue.cpp:777–952) — the immunity/bounce gauntlet:
 	 * level/source/projectile/school/sectype immunities (plain + decrementing),
 	 * spelltrap absorption, then the bounce checks. 1 = applies, 0 = resisted,
 	 * -1 = bounced (getTarget redirects to the caster).
@@ -2089,7 +2089,7 @@ export class EffectQueue {
 		const pierce = fx.SecondaryType === 4;
 		const bypassBounce = fx.Resistance === FX_RESIST.NO_RESIST_BYPASS_BOUNCE;
 		const dec = (efx) => {
-			// DecreaseEffect (EffectQueue.cpp:764–771)
+			// DecreaseEffect (EffectQueue.cpp:767–774)
 			if (efx?.Parameter1) {
 				efx.Parameter1--;
 				return true;
@@ -2102,30 +2102,30 @@ export class EffectQueue {
 			q.hasEffectWithParamPair({ name: "Protection:SpellLevel", opcode: -1 }, fx.Power, 0) &&
 			!self
 		) {
-			Log(LogLevel.DEBUG, "EffectQueue", "Resisted by level immunity"); // :787
+			Log(LogLevel.DEBUG, "EffectQueue", "Resisted by level immunity"); // :790
 			return 0;
 		}
 		// source immunity (spell name); unspecified source is never resisted
 		if (fx.SourceRef !== "") {
 			if (q.hasEffectWithResource({ name: "Protection:Spell", opcode: -1 }, fx.SourceRef)) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by spell immunity ({})", fx.SourceRef); // :800
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by spell immunity ({})", fx.SourceRef); // :803
 				return 0;
 			}
 			if (q.hasEffectWithResource({ name: "Protection:Spell2", opcode: -1 }, fx.SourceRef)) {
-				// "detect" is our secret door pervasive effect — no log upstream (:805–806)
+				// "detect" is our secret door pervasive effect — no log upstream (:808–809)
 				if (!resRefEquals(fx.SourceRef, "detect"))
 					Log(LogLevel.DEBUG, "EffectQueue", "Resisted by spell immunity2 ({})", fx.SourceRef);
 				return 0;
 			}
 		}
 		if (q.hasEffectWithParam({ name: "Protection:Projectile", opcode: -1 }, fx.Projectile)) {
-			Log(LogLevel.DEBUG, "EffectQueue", "Resisted by projectile"); // :815
+			Log(LogLevel.DEBUG, "EffectQueue", "Resisted by projectile"); // :818
 			return 0;
 		}
 		// primary type immunity (school)
 		if (fx.PrimaryType && !self && !pierce) {
 			if (q.hasEffectWithParam({ name: "Protection:School", opcode: -1 }, fx.PrimaryType)) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by school/primary type"); // :823
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by school/primary type"); // :826
 				return 0;
 			}
 		}
@@ -2134,7 +2134,7 @@ export class EffectQueue {
 			if (
 				q.hasEffectWithParam({ name: "Protection:SecondaryType", opcode: -1 }, fx.SecondaryType)
 			) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by usage/secondary type"); // :831
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by usage/secondary type"); // :834
 				return 0;
 			}
 		}
@@ -2147,7 +2147,7 @@ export class EffectQueue {
 			q.hasEffectWithParam({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)
 		) {
 			if (q.decreaseParam1OfEffect({ name: "Protection:SpellLevelDec", opcode: -1 }, fx.Power)) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by level immunity (decrementing)"); // :831
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by level immunity (decrementing)"); // :834
 				return 0;
 			}
 		}
@@ -2158,7 +2158,7 @@ export class EffectQueue {
 				fx.SourceRef,
 			);
 			if (efx && dec(efx)) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by spell immunity (decrementing)"); // :841
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by spell immunity (decrementing)"); // :844
 				return 0;
 			}
 		}
@@ -2169,7 +2169,7 @@ export class EffectQueue {
 				fx.PrimaryType,
 			);
 			if (efx && dec(efx)) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by school immunity (decrementing)"); // :849
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by school immunity (decrementing)"); // :852
 				return 0;
 			}
 		}
@@ -2180,7 +2180,7 @@ export class EffectQueue {
 				fx.SecondaryType,
 			);
 			if (efx && dec(efx)) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by usage/sectype immunity (decrementing)"); // :857
+				Log(LogLevel.DEBUG, "EffectQueue", "Resisted by usage/sectype immunity (decrementing)"); // :860
 				return 0;
 			}
 		}
@@ -2188,9 +2188,9 @@ export class EffectQueue {
 		if (fx.Power && !bypassBounce && !self && !pierce) {
 			const efx = q.hasEffectWithParamPair({ name: "SpellTrap", opcode: -1 }, 0, fx.Power);
 			if (efx) {
-				efx.Parameter3 = (efx.Parameter3 + fx.Power) >>> 0; // EffectQueue.cpp:867
+				efx.Parameter3 = (efx.Parameter3 + fx.Power) >>> 0; // EffectQueue.cpp:870
 				if (q.decreaseParam1OfEffect({ name: "SpellTrap", opcode: -1 }, fx.Power)) {
-					Log(LogLevel.DEBUG, "EffectQueue", "Absorbed by spelltrap"); // :872
+					Log(LogLevel.DEBUG, "EffectQueue", "Absorbed by spelltrap"); // :875
 					return 0;
 				}
 			}
@@ -2203,7 +2203,7 @@ export class EffectQueue {
 				bounce & BNC.LEVEL &&
 				q.hasEffectWithParamPair({ name: "Bounce:SpellLevel", opcode: -1 }, 0, fx.Power)
 			) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by level"); // :886
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by level"); // :889
 				return -1;
 			}
 		}
@@ -2211,7 +2211,7 @@ export class EffectQueue {
 			bounce & BNC.PROJECTILE &&
 			q.hasEffectWithParam({ name: "Bounce:Projectile", opcode: -1 }, fx.Projectile)
 		) {
-			Log(LogLevel.DEBUG, "EffectQueue", "Bounced by projectile"); // :892
+			Log(LogLevel.DEBUG, "EffectQueue", "Bounced by projectile"); // :895
 			return -1;
 		}
 		if (
@@ -2219,18 +2219,18 @@ export class EffectQueue {
 			bounce & BNC.RESOURCE &&
 			q.hasEffectWithResource({ name: "Bounce:Spell", opcode: -1 }, fx.SourceRef)
 		) {
-			Log(LogLevel.DEBUG, "EffectQueue", "Bounced by resource"); // :898
+			Log(LogLevel.DEBUG, "EffectQueue", "Bounced by resource"); // :901
 			return -1;
 		}
 		if (fx.PrimaryType && bounce & BNC.SCHOOL && !pierce) {
 			if (q.hasEffectWithParam({ name: "Bounce:School", opcode: -1 }, fx.PrimaryType)) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by school"); // :904
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by school"); // :907
 				return -1;
 			}
 		}
 		if (fx.SecondaryType && bounce & BNC.SECTYPE) {
 			if (q.hasEffectWithParam({ name: "Bounce:SecondaryType", opcode: -1 }, fx.SecondaryType)) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by usage/sectype"); // :910
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by usage/sectype"); // :913
 				return -1;
 			}
 		}
@@ -2242,7 +2242,7 @@ export class EffectQueue {
 			q.hasEffectWithParamPair({ name: "Bounce:SpellLevelDec", opcode: -1 }, 0, fx.Power)
 		) {
 			if (q.decreaseParam1OfEffect({ name: "Bounce:SpellLevelDec", opcode: -1 }, fx.Power)) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by level (decrementing)"); // :918
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by level (decrementing)"); // :921
 				return -1;
 			}
 		}
@@ -2250,14 +2250,14 @@ export class EffectQueue {
 			// upstream passes fx.Resource here (not SourceRef) — kept verbatim
 			const efx = q.hasEffectWithResource({ name: "Bounce:SpellDec", opcode: -1 }, fx.Resource);
 			if (efx && dec(efx)) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by resource (decrementing)"); // :927
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by resource (decrementing)"); // :930
 				return -1;
 			}
 		}
 		if (fx.PrimaryType && bounce & BNC.SCHOOL_DEC && !pierce) {
 			const efx = q.hasEffectWithParam({ name: "Bounce:SchoolDec", opcode: -1 }, fx.PrimaryType);
 			if (efx && dec(efx)) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by school (decrementing)"); // :935
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by school (decrementing)"); // :938
 				return -1;
 			}
 		}
@@ -2267,19 +2267,19 @@ export class EffectQueue {
 				fx.SecondaryType,
 			);
 			if (efx && dec(efx)) {
-				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by usage (decrementing)"); // :943
+				Log(LogLevel.DEBUG, "EffectQueue", "Bounced by usage (decrementing)"); // :946
 				return -1;
 			}
 		}
 		return 1;
 	}
 
-	/** RemoveMemo (EffectQueue.cpp:1331–1344) — drop the memorized copies the bonus
+	/** RemoveMemo (EffectQueue.cpp:1334–1347) — drop the memorized copies the bonus
 	 * slots allowed, at most the bonus amount when one is given. Verified. */
 	#removeMemo(ownerActor, type, idx, bonus = 0) {
 		const sm = ownerActor.spellbook.getSpellMemorization(type, idx);
 		if (!sm) {
-			// :1376 lets level == GetSpellLevelCount through; upstream reads past the end.
+			// :1379 lets level == GetSpellLevelCount through; upstream reads past the end.
 			Log(LogLevel.ERROR, "EffectQueue", "RemoveMemo: no spell level {} of type {}", idx, type);
 			return false;
 		}
@@ -2294,7 +2294,7 @@ export class EffectQueue {
 		return true;
 	}
 
-	/** RemoveBonusMemorizations (EffectQueue.cpp:1346–1392) — undo the extra
+	/** RemoveBonusMemorizations (EffectQueue.cpp:1349–1395) — undo the extra
 	 * memorizations a removed spell-slot bonus granted: up to a level (param2 0),
 	 * at one level (0x200), or by the param2 level mask. Verified. */
 	removeBonusMemorizations(fx) {
@@ -2335,7 +2335,7 @@ export class EffectQueue {
 		}
 	}
 
-	/** dump (EffectQueue.cpp:2155–2170). */
+	/** dump (EffectQueue.cpp:2158–2173). */
 	dump(print = true) {
 		let buffer = "EFFECT QUEUE:\n";
 		let i = 0;

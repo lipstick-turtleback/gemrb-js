@@ -64,7 +64,7 @@ test("r1345: color-key / palette / fill / blit NULL-arg failures are logged", ()
 	assert.equal(
 		logged.length,
 		loggedBeforeGet,
-		"routine no-colorkey query is not log-hooked (SDLPixelIterator.h:30 ignores it; would spam per blit)",
+		"routine no-colorkey query is not log-hooked (SDLPixelIterator.h:32 ignores it; would spam per blit)",
 	);
 
 	assert.equal(SDL_SetPaletteColors(null, [], 0, 0), -1);

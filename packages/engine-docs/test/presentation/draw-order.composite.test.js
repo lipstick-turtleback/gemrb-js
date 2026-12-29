@@ -2,7 +2,7 @@
 // The composited world frame of packages/engine-docs/mechanics/presentation/draw-order.md, as
 // framebuffer pixels through the real video seam (SDL20VideoDriver over createSDL(), the
 // harness of interface/fonts.draw.test.js). draw-order.test.js pins the *call list* of
-// `Map::DrawMap` (Map.cpp:920–1181) with overridden seams; this file pins the same frame
+// `Map::DrawMap` (Map.cpp:902–1163) with overridden seams; this file pins the same frame
 // as a raster, so a wrong order shows as a wrong colour rather than a reordered array.
 //
 // What is real here: the layer stack (`AreaMap.drawMap`), the terrain
@@ -11,7 +11,7 @@
 // FogRenderer.cpp:389–393). The two entity pushers are seams standing in for the sprite
 // pass — an `AreaAnimation` (real `AreaAnimation::Draw`, AreaAnimation.cpp:144–162, key
 // `Pos.y + height`, Map.cpp:98) and an actor-row stand-in blitting `Pos − viewport.origin`
-// (Actor.cpp:8761); `Actor::Draw`'s own part order is the page's other section and is not
+// (Actor.cpp:8828); `Actor::Draw`'s own part order is the page's other section and is not
 // re-pinned here.
 //
 // Spans: strategy comment 939–948, background 951–958, terrain 962–977, reticles 980–981,
@@ -71,7 +71,7 @@ function composer() {
 	return { video, at };
 }
 
-/** The Game globals Map::DrawMap reads (Map.cpp:925–931, 1004, 1064, 1153). */
+/** The Game globals Map::DrawMap reads (Map.cpp:907–913, 1004, 1064, 1153). */
 function gameStub() {
 	return {
 		gameTime: 10,
@@ -130,7 +130,7 @@ function areaAnim(video, x, y, height, sprite) {
 	return anim;
 }
 
-/** The actor row: an 8×8 sprite at `Pos − viewport.origin` (Actor.cpp:8761). */
+/** The actor row: an 8×8 sprite at `Pos − viewport.origin` (Actor.cpp:8828). */
 function actorRow(video, x, y) {
 	const sprite = solid(8, 8, ACTOR);
 	const actor = {
@@ -194,7 +194,7 @@ test("fog covers the terrain and the entities, and the overhead text is painted 
 	const actor = actorRow(video, 24, 24);
 	actor.draw = () => assert.fail("an unexplored actor must not draw its sprite");
 	// The overhead string: eight white pixels over the actor, drawn by the same
-	// `DrawOverheadText` pass that runs after the fog (Map.cpp:1172–1173).
+	// `DrawOverheadText` pass that runs after the fog (Map.cpp:1154–1155).
 	actor.overHead = {
 		draw: () => video.drawRect(new Region(24, 12, 8, 4), new Color(255, 255, 255, 255), true),
 	};

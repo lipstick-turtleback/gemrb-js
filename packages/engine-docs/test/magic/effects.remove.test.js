@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/magic/effects.md §2 "The static timing tables": the two readers of the
 // mode word that a table row alone cannot show, and the deadline clamp.
-//  - RemoveAllEffects(resref, timing) (EffectQueue.cpp:1473–1500) is opcode 0x141's engine side
-//    (FXOpcodes.cpp:8199). Below MAX_TIMING_MODE the byte names one exact mode; MAX_TIMING_MODE
+//  - RemoveAllEffects(resref, timing) (EffectQueue.cpp:1476–1503) is opcode 0x141's engine side
+//    (FXOpcodes.cpp:8234). Below MAX_TIMING_MODE the byte names one exact mode; MAX_TIMING_MODE
 //    itself (and anything else) means every mode of that SourceRef; +1 means mode 2 *alone* —
 //    deliberately not fx_equipped's {2,5,8} ("IsEquipped excludes too many to match ee's opcode
 //    321"); +2 means every mode but 2 and 9. The opcode truncates Parameter2 to an ieByte before
 //    the mode is chosen, so Parameter2 250 selects mode 6.
-//  - RemoveExpiredEffects (EffectQueue.cpp:1626–1631) clamps gameTime + futuretime to 0xFFFFFFFF
+//  - RemoveExpiredEffects (EffectQueue.cpp:1629–1634) clamps gameTime + futuretime to 0xFFFFFFFF
 //    when the sum wraps, so a wrapped deadline expires everything due rather than nothing.
 // The mode tables themselves are literal vectors in effects.records.test.js; this file uses the
 // mode word only as the selector it is.
@@ -48,7 +48,7 @@ const tombstoned = (q) =>
 
 test("op 321 selects modes by its timing byte, and 'equipping' there is mode 2 alone", () => {
 	const SRC = "SPWI304";
-	// timing < MAX_TIMING_MODE: an exact mode match (EffectQueue.cpp:1477–1478).
+	// timing < MAX_TIMING_MODE: an exact mode match (EffectQueue.cpp:1480–1481).
 	const exact = sourcedQueue(SRC);
 	exact.removeAllEffectsByResource(SRC, 3);
 	assert.equal(tombstoned(exact), 1);
@@ -71,7 +71,7 @@ test("op 321 selects modes by its timing byte, and 'equipping' there is mode 2 a
 		assert.notEqual(timed.effects[kept].TimingMode, FX_DURATION.JUST_EXPIRED);
 });
 
-test("op 321's Parameter2 is truncated to a byte before the mode is chosen (FXOpcodes.cpp:8199)", () => {
+test("op 321's Parameter2 is truncated to a byte before the mode is chosen (FXOpcodes.cpp:8234)", () => {
 	const SRC = "SPWI304";
 	// 12 + 250 = 262, truncated to 6: an exact mode match, not "remove everything".
 	const queue = sourcedQueue(SRC);
@@ -82,7 +82,7 @@ test("op 321's Parameter2 is truncated to a byte before the mode is chosen (FXOp
 	assert.equal(queue.effects[6].TimingMode, FX_DURATION.JUST_EXPIRED);
 });
 
-test("RemoveExpiredEffects clamps an overflowing deadline to 0xFFFFFFFF (EffectQueue.cpp:1626–1631)", () => {
+test("RemoveExpiredEffects clamps an overflowing deadline to 0xFFFFFFFF (EffectQueue.cpp:1629–1634)", () => {
 	const scene = (gameTime) => {
 		const q = new EffectQueue({
 			roll: () => 0,

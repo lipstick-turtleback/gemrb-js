@@ -1,4 +1,4 @@
-// r1588 — verify EquipItem (Inventory.cpp:923–1064) and SetEquippedSlot (:1311–1375) in
+// r1588 — verify EquipItem (Inventory.cpp:928–1073) and SetEquippedSlot (:1311–1375) in
 // Inventory.js against upstream. EquipItem: no Owner → false; empty slot → false; missing
 // item → ERROR log + false; FIST → unequip via SetEquippedSlot(IW_NO_EQUIPPED,0) (effect=0)
 // or false when already fists; LEFT → UpdateShieldAnimation+CacheAllWeaponInfo or ret=false;

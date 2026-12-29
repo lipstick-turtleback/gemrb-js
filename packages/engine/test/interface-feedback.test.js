@@ -1,5 +1,5 @@
-// Interface::FeedbackLevel/SetFeedbackLevel/HasFeedback (Interface.cpp:3040–3049,
-// Interface.h:697) driven by Actor::UpdateActorConfig (Actor.cpp:1574–1575), plus
+// Interface::FeedbackLevel/SetFeedbackLevel/HasFeedback (Interface.cpp:3045–3054,
+// Interface.h:704) driven by Actor::UpdateActorConfig (Actor.cpp:1577–1578), plus
 // GameControl::SetCutSceneMode's cursor feedback through the canonical WindowManager.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -32,7 +32,7 @@ test("UpdateActorConfig writes the store from the dictionary (:1574–1575)", ()
 	assert.equal(hasFeedback(8), false);
 });
 
-test("the config store is canonical core->config (Interface.h:331)", () => {
+test("the config store is canonical core->config (Interface.h:333)", () => {
 	setConfig(null);
 	assert.equal(getConfig(), null);
 	setConfig({ MouseFeedback: 3, CapFPS: 30 });

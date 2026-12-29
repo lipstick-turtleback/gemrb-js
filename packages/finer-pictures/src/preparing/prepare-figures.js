@@ -8,13 +8,13 @@ import { COST } from "./prepare-pictures.js";
 
 /** The sizes of figures, by the letter in the names of their pictures (PDOLLS.2DA, SIZE). */
 const SIZES = [..."SLMNH"];
-/** What an effect's Parameter2 >> 4 colors (Actor::SetColor, Actor.cpp:8090-8118), and the pictures that are drawn with it. */
+/** What an effect's Parameter2 >> 4 colors (Actor::SetColor, Actor.cpp:8130-8158), and the pictures that are drawn with it. */
 const WEAPON = 1;
 const OFF_HAND = 2;
 const HELMET = 3;
 const PARTS = [
 	{ colors: WEAPON, type: WEAPON, suffix: "INV" },
-	{ colors: WEAPON, type: OFF_HAND, suffix: "OIN" }, // a second weapon (EffectQueue.cpp:2234-2258)
+	{ colors: WEAPON, type: OFF_HAND, suffix: "OIN" }, // a second weapon (EffectQueue.cpp:2237-2261)
 	{ colors: OFF_HAND, type: OFF_HAND, suffix: "INV" },
 	{ colors: HELMET, type: HELMET, suffix: "INV" },
 ];
@@ -46,7 +46,7 @@ const sameLook = (one, other) => {
 /**
  * One entry for each item that shows on a figure.
  * @param {object} engine `items`, their names; `getItem(name)`, `freeItem(item, name)`; `titleOf(item)`; `has(picture)`;
- *   `halves(picture, colors, type)`, the two halves the engine draws (GetPaperdollImage, CharAnimations.cpp:2988-3029)
+ *   `halves(picture, colors, type)`, the two halves the engine draws (GetPaperdollImage, CharAnimations.cpp:3097-3138)
  */
 export function figures({ items, getItem, freeItem, titleOf, has, halves }) {
 	const seen = new Set();

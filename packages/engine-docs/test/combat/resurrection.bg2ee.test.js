@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins the one claim in combat/resurrection.md that lives in a shipped table rather
 // than in code: GemRB's BG2:EE effects.ids binds 0x20 to Cure:Death, and 0x39/0x3a to
-// Alignment:Change / DispelEffects (FXOpcodes.cpp:2636, :2644) — not to raise dead.
+// Alignment:Change / DispelEffects (FXOpcodes.cpp:2648, :2644) — not to raise dead.
 // Globals::Init binds these numbers (EffectQueue.cpp:65–123); buildFxOpcodes() itself
 // is in source order, so the number is only observable through the table.
 import assert from "node:assert/strict";

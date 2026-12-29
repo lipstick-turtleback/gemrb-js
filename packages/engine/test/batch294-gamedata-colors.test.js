@@ -13,7 +13,7 @@ const colors = new Table("2DA V1.0\n0\nVALUE\nCOLOR1 305419896\nRED 4278190335")
 const gdWith = (table, services = {}) =>
 	new GameData({ loadTable: (name) => (name === "colors" ? table : null), ...services });
 
-test("PreloadColors: colors.2da into the name → Color map (GameData.cpp:999–1008)", () => {
+test("PreloadColors: colors.2da into the name → Color map (GameData.cpp:1003–1012)", () => {
 	const gd = gdWith(colors);
 	assert.equal(gd.colors.size, 0);
 	gd.preloadColors();
@@ -25,13 +25,13 @@ test("PreloadColors: colors.2da into the name → Color map (GameData.cpp:999–
 	assert.equal(c.a, 0x78);
 });
 
-test("PreloadColors: missing table is a no-op (GameData.cpp:1001)", () => {
+test("PreloadColors: missing table is a no-op (GameData.cpp:1005)", () => {
 	const gd = gdWith(null);
 	gd.preloadColors();
 	assert.equal(gd.colors.size, 0);
 });
 
-test("GetColor: named color, default red (GameData.cpp:1010–1017)", () => {
+test("GetColor: named color, default red (GameData.cpp:1014–1021)", () => {
 	const gd = gdWith(colors);
 	gd.preloadColors();
 	assert.equal(gd.getColor("COLOR1").r, 0x12);

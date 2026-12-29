@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // QSLOT50-4 (r2182): GemRB.SetupQuickSpell stores the book type through
-// static_cast<ieByte> (GUIScript.cpp:10826). IWD2's `1 << IE_IWD2_SPELL_SONG` is 256,
+// static_cast<ieByte> (GUIScript.cpp:10845). IWD2's `1 << IE_IWD2_SPELL_SONG` is 256,
 // which upstream stores as 0; the port kept 256 in the quick-slot byte.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { setupQuickSpell } from "../src/plugins/GUIScript/GUIScript.js";
 
-test("QSLOT50-4: SetupQuickSpell narrows the book type to a byte (GUIScript.cpp:10826)", () => {
+test("QSLOT50-4: SetupQuickSpell narrows the book type to a byte (GUIScript.cpp:10845)", () => {
 	const actor = {
 		PCStats: { QuickSpells: [], QuickSpellBookType: [] },
 		spellbook: { getSpellInfo: () => ({ spellName: "SPIN101", Target: 1 }) },

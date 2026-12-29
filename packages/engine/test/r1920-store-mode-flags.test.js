@@ -67,7 +67,7 @@ const ITEM = {
 	Price: 10,
 	Flags: 0,
 	// A real ITM always carries its extended headers; `itemFunction` reads them (the
-	// Function word, GUIScript.cpp:9164–9196).
+	// Function word, GUIScript.cpp:9183–9215).
 	extHeaders: [],
 	getItemName: () => 100,
 	getItemDesc: () => 200,
@@ -108,7 +108,7 @@ function mkSession(store, { idFlags = 0 } = {}) {
 		purchasePrice: () => 10,
 		salePrice: () => 5,
 		saleQuote: () => 5,
-		// Buy | Sell (Store.h:52–53), plus SHOP_ID when the test asks for it (:54).
+		// Buy | Sell (Store.h:53–54), plus SHOP_ID when the test asks for it (:54).
 		isValidStoreItem: () => 3 | idFlags,
 		canSteal: () => true,
 		buy: () => ({ ok: true }),
@@ -211,7 +211,7 @@ test("r1920: the two action captions follow Inventory and the game family (:374�
 });
 
 test("r1920: without an inventory window the left column quotes the charge (:1671–1683)", () => {
-	// GUISTORE.py:1671 sets `Price = GetRealPrice(pc, "buy", …)` — the party's payout — and
+	// GUISTORE.py:1672 sets `Price = GetRealPrice(pc, "buy", …)` — the party's payout — and
 	// :1682–1683 overrides it with the "sell" price (the charge) only `if not Inventory`.
 	// An empty backpack: the right column draws no rows, so ITEMCOST is the left column's.
 	let svc = mkSvc(mkSession(mkStore()), { backpack: [] });
@@ -258,9 +258,9 @@ test("r1920: a SHOP_ID row is worth exactly one gold in SellSum (:1232–1234)",
 	assert.equal(win.getControl(0x1000002c).text, "1", "SHOP_ID overrides the price with 1");
 });
 
-test("r2093: a bag row is clickable only through CAN_STUFF (GUIScript.cpp:9110) at GUISTORE.py:1148", () => {
+test("r2093: a bag row is clickable only through CAN_STUFF (GUIScript.cpp:9129) at GUISTORE.py:1149", () => {
 	// `Item['Function'] & ITM_F_CONTAINER` is the only reason a refused row still enables
-	// (:1694–1696). The word comes from GemRB.GetItem (GUIScript.cpp:9114): a SLOT_BAG
+	// (:1694–1696). The word comes from GemRB.GetItem (GUIScript.cpp:9133): a SLOT_BAG
 	// itemtype *and* an existing .sto. The port read an invented `svc.storeExists`, so no
 	// bag was ever openable on a real boot.
 	const rowState = (stoExists) => {

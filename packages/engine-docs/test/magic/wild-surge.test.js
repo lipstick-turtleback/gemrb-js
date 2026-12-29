@@ -3,8 +3,8 @@
 // numbers rather than from the code paths (batch83-wild-surge.test.js already drives those):
 //  1. the check arithmetic — `check = d100 + surgemod (+ caster level unless forcesurge == 7)`,
 //     a surge only for `0 < check < 100`, and the table row is `check - 1`
-//     (Scriptable.cpp:1425–1489);
-//  2. the `HandleHardcodedSurge` prefix table (Scriptable.cpp:1495–1598);
+//     (Scriptable.cpp:1428–1492);
+//  2. the `HandleHardcodedSurge` prefix table (Scriptable.cpp:1498–1601);
 //  3. the seven `EFFECT_TAMING` opcodes of the page's table, read out of the vendored BG2:EE
 //     effects.ids through the real opcode registration.
 import assert from "node:assert/strict";
@@ -90,7 +90,7 @@ const MATRIX = [
 	[9, 0, 1, 3, 11],
 ];
 
-test("the check arithmetic and the check-1 row index (Scriptable.cpp:1437–1489)", () => {
+test("the check arithmetic and the check-1 row index (Scriptable.cpp:1440–1492)", () => {
 	for (const [roll, surgemod, forcesurge, level, want] of MATRIX) {
 		// when a row is expected, make its spell findable so the cast continues (the row index is
 		// the observation; the abort path is pinned separately below)
@@ -126,7 +126,7 @@ test("a findable surge spell replaces the cast; a missing one aborts it (:1477�
 	assert.equal(missing.actor.SpellResRef, "", "the ref is reset");
 });
 
-test("chaos shield zeroes the check and consumes one counter (Scriptable.cpp:1461–1466)", () => {
+test("chaos shield zeroes the check and consumes one counter (Scriptable.cpp:1464–1469)", () => {
 	const decayed = [];
 	const { actor, rows } = caster({ roll: 1, surgemod: 50, chaos: 2 });
 	actor.fxqueue = {
@@ -161,7 +161,7 @@ function hardcoded(row, { level = 3, spells = [] } = {}) {
 	return { ok, actor, applied, mods: actor.wildSurgeMods };
 }
 
-test("the case-prefix table (Scriptable.cpp:1495–1598)", () => {
+test("the case-prefix table (Scriptable.cpp:1498–1601)", () => {
 	// '+' — cast the named spell on the caster at the caster level, then cast normally
 	const plus = hardcoded("+SPWM199", { level: 7 });
 	assert.deepEqual(plus.ok, true);

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Wave-18 S6-01 — the UAW_ALLMAGE row lists *known* wizard spells and resets Type (W18-S6-01).
 //
-// Nahal's Reckless Dweomer can use any known spell. Spellbook.py:221–223's `BookType == -1` arm
+// Nahal's Reckless Dweomer can use any known spell. Spellbook.py:224–226's `BookType == -1` arm
 // therefore reads `GetKnownSpells (actor, IE_SPELL_TYPE_WIZARD)` — no 1<<t mask walk, no
 // SortUsableSpells (:240–241) — and :236–239 then resets `Type` to 3 "so we can choose the surge
 // spell instead of just getting a redraw of the action bar". :312–313 also refuses to offer the
@@ -72,7 +72,7 @@ async function bootMage() {
 		getFont: eng.cache.peekBamFont,
 		gc: eng.control,
 		vars: eng.dictionary,
-		// GemRB.GetSpell (GUIScript.cpp:8352–8380) — GetKnownSpells' own read
+		// GemRB.GetSpell (GUIScript.cpp:8370–8398) — GetKnownSpells' own read
 		getSpell: (ref) => eng.gameData.getSpell(ref, true),
 		SetPlayerStat: (actor, stat, value) => eng.guiScript.SetPlayerStat?.(actor, stat, value),
 		spellCast: (actor, type, spell) => {
@@ -113,7 +113,7 @@ test("W18-S6-01: UAW_ALLMAGE lists a known-but-unmemorized wizard spell and rese
 	eng.dictionary.set("Type", -1);
 	binding.refresh();
 
-	assert.equal(eng.dictionary.get("Type"), 3, "Spellbook.py:236–239 resets Type to 3");
+	assert.equal(eng.dictionary.get("Type"), 3, "Spellbook.py:239–242 resets Type to 3");
 	const tooltips = rowButtons(win).map((btn) => btn.tooltip);
 	for (const spell of known.slice(0, 12)) {
 		assert.ok(
@@ -137,7 +137,7 @@ test("W18-S6-01: the row encodes SpellIndex + spellIdx, so SpellPressed decodes 
 	eng.dictionary.set("Type", -1);
 	binding.refresh();
 
-	// Spellbook.py:306–309 — `SetVarAssoc("Spell", SpellIndex + spellIdx)`; GetKnownSpells'
+	// Spellbook.py:309–312 — `SetVarAssoc("Spell", SpellIndex + spellIdx)`; GetKnownSpells'
 	// SpellIndex is `1000 * (1 << WIZARD)` = 2000, so the second row entry is 2001 and
 	// SpellPressed (:1143–1145) decodes it as type 2 (wizard), index 1.
 	const second = rowButtons(win).find((btn) => btn.tooltip === eng.getString(known[1].SpellName));
@@ -151,12 +151,12 @@ test("W18-S6-01: the row encodes SpellIndex + spellIdx, so SpellPressed decodes 
 	);
 });
 
-test("W18-S6-01: the surge spell itself is disabled on the all-mage row only (Spellbook.py:313–314)", async () => {
+test("W18-S6-01: the surge spell itself is disabled on the all-mage row only (Spellbook.py:316–317)", async () => {
 	const { eng, pc, win, binding } = await bootMage();
 	const svc = { getSpell: (ref) => eng.gameData.getSpell(ref, true) };
 	const known = getKnownSpells(pc, 1, svc);
 	const surgeRef = known[0].SpellResRef.toUpperCase();
-	// GemRB.CheckSpecialSpell (GUIScript.cpp:8408–8419) → GameData::CheckSpecialSpell → splspec.2da;
+	// GemRB.CheckSpecialSpell (GUIScript.cpp:8427–8438) → GameData::CheckSpecialSpell → splspec.2da;
 	// the arm under test only
 	// needs one spell flagged SP_SURGE.
 	const real = eng.gameData.checkSpecialSpell.bind(eng.gameData);
@@ -169,7 +169,7 @@ test("W18-S6-01: the surge spell itself is disabled on the all-mage row only (Sp
 	pc.spellbook.clearSpellInfo();
 	pc.spellbook.setMemorizableSpellsCount(4, 1, 0);
 	assert.equal(eng.memorizeSpell(pc, 1, 0, known[0].SpellResRef), true, "surge spell memorized");
-	// a memorized-but-not-yet-cast copy: Flags is the remaining-count field (Spellbook.py:39–41)
+	// a memorized-but-not-yet-cast copy: Flags is the remaining-count field (Spellbook.py:43–45)
 	const memo = pc.spellbook.spells[1][0].memorizedSpells.find(
 		(slot) => slot.SpellResRef === known[0].SpellResRef,
 	);

@@ -109,7 +109,7 @@ test("r1347 EE: save → parse → reboot → load restores party, area, locals 
 				),
 			),
 		);
-	// M3 (r2092): Interface.cpp:2604–2605 — "rarely caused crashes while loading, so stop the
+	// M3 (r2092): Interface.cpp:2609–2610 — "rarely caused crashes while loading, so stop the
 	// ambients" runs right before the loaded objects are published, so a load cannot leave the
 	// previous game's ambient bed playing under the loading screen.
 	const ambient = getAmbientManager();
@@ -125,7 +125,7 @@ test("r1347 EE: save → parse → reboot → load restores party, area, locals 
 	assert.equal(
 		ambientResets,
 		1,
-		"LoadGame stops the ambients before the swap (Interface.cpp:2604–2605)",
+		"LoadGame stops the ambients before the swap (Interface.cpp:2609–2610)",
 	);
 	assert.equal(next.game.partyGold, 777, "gold restored from the EE GAM");
 	assert.equal(next.game.pcs.length, 1, "party restored");

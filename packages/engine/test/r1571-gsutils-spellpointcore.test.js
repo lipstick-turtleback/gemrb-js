@@ -1,4 +1,4 @@
-// r1571 — verify SpellPointCore (GSUtils.cpp:2407–2517) in GSUtils.js against upstream:
+// r1571 — verify SpellPointCore (GSUtils.cpp:2439–2552) in GSUtils.js against upstream:
 // resolve fail → release; SpellResRef set (+ lost-spell warning mid-cast); int2 = 1 on first
 // tick; SETLEVEL int0/int1; Immobile → release; RANGE_CHECK: personal distance to the point
 // > spell distance → MoveNearerToPoint + return; LOS fail → freeSpell in BOTH arms, move only
@@ -198,7 +198,7 @@ test("r1571: duration 0 → CastSpellPointEnd when LastTargetPos valid, else los
 	assert.equal(w2.calls.pointEnd.length, 0);
 	assert.ok(
 		w2.calls.logs.some((l) => l[0] === "error" && l[1].includes("lost target")),
-		"GSUtils.cpp:2512 error log",
+		"GSUtils.cpp:2547 error log",
 	);
 	assert.equal(w2.calls.release, 1);
 

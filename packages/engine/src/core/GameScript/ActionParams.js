@@ -8,7 +8,7 @@
 // End GemRB port metadata
 
 // Upstream Action/Trigger store the string parameter three ways in a union
-// (GameScript.h:155–163,196–204): string0Parameter / variable0Parameter /
+// (GameScript.h:157–165,200–208): string0Parameter / variable0Parameter /
 // resref0Parameter are the SAME field. The port's records carry
 // string0Parameter as the own property; the other two names are accessors, so
 // text-compiled actions (which fill string0Parameter) satisfy handlers that

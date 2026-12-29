@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins the measured half of packages/engine-docs/mechanics/presentation/avatar-selection.md
 // §"Body palette law" and §"Palette build law":
-//   * the gradient source is `Palette16 = MPALETTE` at line 56 of the vendored
+//   * the gradient source is `Palette12 = MPALETTE` at line 56 of the vendored
 //     `unhardcoded/bg2ee/gemrb.ini` (the file strtobuf copies verbatim);
 //   * the only MPALETTE.bmp GemRB itself ships is 32 × 79 @24 bpp
 //     (`unhardcoded/pst/MPALETTE.bmp`); the 256-wide bitmaps are `mpal256.bmp`,
@@ -23,10 +23,10 @@ const blob = (rel) => gameFolder(rel);
 const REFS = new URL("../../../../_refs_/", import.meta.url);
 const ref = (rel) => fileURLToPath(new URL(rel, REFS));
 
-test("gemrb.ini line 56 selects MPALETTE for Palette16 (bg2ee pack)", () => {
+test("gemrb.ini line 56 selects MPALETTE for Palette12 (bg2ee pack)", () => {
 	const lines = UNHARDCODED_BG2EE["gemrb.ini"].split("\n");
 	assert.match(lines[54], /^; Palette bitmaps in various widths/, "the section comment is line 55");
-	assert.equal(lines[55], "Palette16 = MPALETTE", "line 56");
+	assert.equal(lines[55], "Palette12 = MPALETTE", "line 56");
 	assert.equal(lines[56], "Palette32 = MPALETTE", "line 57");
 	assert.equal(lines[57], "Palette256 = MPAL256", "line 58 selects the 256-wide file");
 });

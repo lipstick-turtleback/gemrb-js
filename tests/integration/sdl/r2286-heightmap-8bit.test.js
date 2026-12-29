@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2286 (SOAK-13): a truecolour <wed>HT heightmap goes through LoadImageAs8bit
-// (AREImporter.cpp:148–163) → ConvertFormatTo(Paletted8Bit) → SDL_ConvertSurfaceFormat(INDEX8)
+// (AREImporter.cpp:139–154) → ConvertFormatTo(Paletted8Bit) → SDL_ConvertSurfaceFormat(INDEX8)
 // (SDLSurfaceSprite2D.cpp:115–124). The port's loadImageAs8bit must give what the @gemrb-js/sdl
 // proxy (rule 23: SDL's own semantics) gives for the same pixels.
 import assert from "node:assert/strict";

@@ -1,4 +1,4 @@
-// Interface::EventFlag inline law (Interface.h:714–726): OR/AND-NOT flag ops and
+// Interface::EventFlag inline law (Interface.h:721–733): OR/AND-NOT flag ops and
 // ResetActionBar writing ActionLevel=0 plus EF_ACTION.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -14,7 +14,7 @@ import {
 	setEventFlagValue,
 } from "../src/core/Interface.js";
 
-test("SetEventFlag ORs, ResetEventFlag clears only that bit (Interface.h:714–720)", () => {
+test("SetEventFlag ORs, ResetEventFlag clears only that bit (Interface.h:721–727)", () => {
 	setEventFlagValue(0);
 	setEventFlag(EventFlags.SELECTION);
 	setEventFlag(EventFlags.ACTION);
@@ -23,7 +23,7 @@ test("SetEventFlag ORs, ResetEventFlag clears only that bit (Interface.h:714–7
 	assert.equal(getEventFlag(), EventFlags.SELECTION);
 });
 
-test("ResetActionBar sets ActionLevel=0 and EF_ACTION (Interface.h:721–726)", () => {
+test("ResetActionBar sets ActionLevel=0 and EF_ACTION (Interface.h:728–733)", () => {
 	setEventFlagValue(0);
 	const dictionary = new Map([["ActionLevel", 3]]);
 	resetActionBar(dictionary);

@@ -145,7 +145,7 @@ test("the owner → category table, with the documented exceptions", () => {
 	}
 	// case-insensitive lookup, and the three fallbacks
 	assert.equal(categoryOf("gamescript", LOG_LEVEL.MESSAGE), "script");
-	assert.equal(categoryOf("Actor", LOG_LEVEL.COMBAT), "combat", "Actor at COMBAT (Actor.cpp:4604)");
+	assert.equal(categoryOf("Actor", LOG_LEVEL.COMBAT), "combat", "Actor at COMBAT (Actor.cpp:4642)");
 	assert.equal(categoryOf("Actor", LOG_LEVEL.MESSAGE), "state", "Actor otherwise");
 	assert.equal(categoryOf("NotAnOwner", LOG_LEVEL.COMBAT), "combat", "unknown at COMBAT");
 	assert.equal(categoryOf("NotAnOwner", LOG_LEVEL.MESSAGE), "other", "unknown elsewhere");

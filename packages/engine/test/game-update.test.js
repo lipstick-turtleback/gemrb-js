@@ -37,14 +37,14 @@ test("world script pass updates the game, drains paths, and visits maps added du
 	const first = new AreaMap("first");
 	const second = new AreaMap("second");
 	// Map::CanFree keeps both areas; Game::ChangeSong reaches the current area's
-	// PlayAreaSong (Game.cpp:2251–2274)
+	// PlayAreaSong (Game.cpp:2335–2358)
 	first.canFree = () => false;
 	second.canFree = () => false;
 	first.playAreaSong = (...args) => trace.push(["song", ...args]);
 	game.pcs.push(new Actor());
 	game.addMap(first);
 	game.getMap("first", true);
-	trace.length = 0; // SetCurrentMap's own ChangeSong (Game.cpp:2251–2274)
+	trace.length = 0; // SetCurrentMap's own ChangeSong (Game.cpp:2335–2358)
 	game.partyAttack = true;
 	game.stateOverrideTime = 2;
 	game.banterBlockTime = 1;
@@ -78,7 +78,7 @@ test("combat transitions and accumulated silent ticks drive song changes", () =>
 	let playing = false;
 	const songs = [];
 	const game = new Game({
-		// core->GetMusicMgr()->IsPlaying() (Game.cpp:1581)
+		// core->GetMusicMgr()->IsPlaying() (Game.cpp:1585)
 		getMusicMgr: () => ({ isPlaying: () => playing }),
 	});
 	game.time = Object.assign(Object.create(game.time), { round_size: 2 });
@@ -103,7 +103,7 @@ test("combat transitions and accumulated silent ticks drive song changes", () =>
 	game.updateScripts();
 	assert.equal(game.combatCounter, 1);
 	// a second battle-song request while still in combat is swallowed by the
-	// function-static BattleSong counter (Game.cpp:2254–2273)
+	// function-static BattleSong counter (Game.cpp:2338–2357)
 	assert.deepEqual(songs, [[false, true, 3]]);
 	game.updateScripts();
 	assert.equal(game.combatCounter, 0);
@@ -117,7 +117,7 @@ test("combat transitions and accumulated silent ticks drive song changes", () =>
 
 test("area eviction preserves the current map and keeps the forward-index pass after removal", () => {
 	const trace = [];
-	// the map's own INISpawn / CanFree / PurgeArea (Game.cpp:801), inside DelMap (Game.cpp:747–810)
+	// the map's own INISpawn / CanFree / PurgeArea (Game.cpp:804), inside DelMap (Game.cpp:750–813)
 	const traced = (name) => {
 		const map = new AreaMap(name);
 		map.INISpawn = { exitSpawn: () => trace.push(["exit", name]) };
@@ -186,7 +186,7 @@ test("eviction repositions resident familiars except those running EscapeArea", 
 	const mapless = new Actor();
 	for (const actor of [familiar, escaping, mapless]) {
 		actor.setBase(IE.IE_EA, IE.EA_FAMILIAR);
-		actor.setPosition = (pos, jump) => moved.push([actor, pos, jump]); // Game.cpp:790
+		actor.setPosition = (pos, jump) => moved.push([actor, pos, jump]); // Game.cpp:793
 	}
 	familiar.setMap(map);
 	escaping.setMap(map);
@@ -202,7 +202,7 @@ test("timed events fire on the zero-count pass before game-over and suppress par
 	const trace = [];
 	const game = new Game({
 		gameControl: { getDialogueFlags: () => 0 },
-		// core->GetGUIScriptEngine()->RunFunction (Game.cpp:1661,1668)
+		// core->GetGUIScriptEngine()->RunFunction (Game.cpp:1666,1673)
 		guiScriptEngine: {
 			runFunction: (module, fn) =>
 				trace.push(module === "GUIWORLD" && fn === "DeathWindow" ? "death" : `${module}.${fn}`),
@@ -284,7 +284,7 @@ test("team death uses the no-save states, and PST mode can respawn Nameless", ()
 	const pc = new Actor();
 	const other = new Actor();
 	const map = new AreaMap("area");
-	map.INISpawn = { respawnNameless: () => respawns.push(map) }; // Game.cpp:1553–1555
+	map.INISpawn = { respawnNameless: () => respawns.push(map) }; // Game.cpp:1557–1559
 	game.setMap(map);
 	game.pcs.push(pc, other);
 	game.setProtagonistMode(ProtagonistMode.Team);
@@ -318,4 +318,45 @@ test("time stop exempts its caster and immune actors and uses a strict expiry bo
 	assert.equal(game.timeStoppedFor(target), true);
 	game.gameTime++;
 	assert.equal(game.remainingTimestop(), 0);
+});
+
+test("a kept timed event survives a replacement until it fires (Game.cpp:1653–1659,1678–1693)", () => {
+	const game = new Game();
+	const fired = [];
+	game.setTimedEvent(() => fired.push(game.timedEventKept()), 0, true);
+	game.setTimedEvent(() => fired.push("replaced"), 1);
+	assert.equal(game.timedEventKept(), true);
+	game.updateScripts();
+	assert.deepEqual(fired, [false]);
+	game.setTimedEvent(() => fired.push("later"), 0);
+	game.updateScripts();
+	assert.deepEqual(fired, [false, "later"]);
+});
+
+test("map entry removes only expired nonpersistent corpses with a removal time (Map.cpp:2006–2025)", () => {
+	const game = new Game();
+	game.gameTime = 10;
+	const area = new AreaMap("first");
+	game.addMap(area);
+	const add = (time, state = IE.STATE_DEAD, flags = 0, persistent = false) => {
+		const actor = new Actor();
+		actor.Modified[IE.IE_STATE_ID] = state;
+		actor.Modified[IE.IE_MC_FLAGS] = flags;
+		actor.Timers.removalTime = time;
+		actor.persistent = () => persistent;
+		area.actors.push(actor);
+		return actor;
+	};
+	const kept = [
+		add(0),
+		add(11),
+		add(1, IE.STATE_PETRIFIED),
+		add(1, IE.STATE_DEAD, IE.MC_KEEP_CORPSE),
+		add(1, IE.STATE_DEAD, 0, true),
+	];
+	add(10);
+	add(1);
+	area.removeExpiredCorpses();
+	assert.equal(area.actors.length, kept.length);
+	for (const [i, actor] of kept.entries()) assert.ok(area.actors[i] === actor);
 });

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2095 pins: the round-8 projectile findings.
 //
-// PROJ-1 — `Map::UpdateProjectiles` (Map.cpp:1610–1621) walks a `std::list` with an iterator
+// PROJ-1 — `Map::UpdateProjectiles` (Map.cpp:1592–1603) walks a `std::list` with an iterator
 // bound to the node it updated, so a projectile may insert children into that same list
-// (`Map::AddProjectile`, Map.cpp:2475–2483, inserts before the first entry whose height is
+// (`Map::AddProjectile`, Map.cpp:2468–2476, inserts before the first entry whose height is
 // >= the new one) without disturbing the walk. The port walked a numeric index instead.
-// PROJ-2 — `fx_remove_projectile`'s `HandleProjectile` lambda (FXOpcodes.cpp:7472–7485)
+// PROJ-2 — `fx_remove_projectile`'s `HandleProjectile` lambda (FXOpcodes.cpp:7506–7519)
 // declares `piter` and never advances it, so every pass re-reads `projectiles.front()`.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -34,7 +34,7 @@ function fakeProjectile(id, { intact = true, onUpdate = null } = {}) {
 	return pro;
 }
 
-test("PROJ-1a: an expiring spawner erases itself, never the child it just inserted (Map.cpp:1613–1620)", () => {
+test("PROJ-1a: an expiring spawner erases itself, never the child it just inserted (Map.cpp:1595–1602)", () => {
 	const map = Object.create(AreaMap.prototype);
 	const log = [];
 	const child = fakeProjectile("child");
@@ -76,7 +76,7 @@ test("PROJ-1b: a surviving spawner is not updated twice by its own insert (:1613
 	assert.equal(tail.updated, 1, "the walk still reaches the entry after it");
 });
 
-test("PROJ-2: opcode 0x111 only inspects the head, as the oracle's un-advanced piter does (FXOpcodes.cpp:7472–7485)", () => {
+test("PROJ-2: opcode 0x111 only inspects the head, as the oracle's un-advanced piter does (FXOpcodes.cpp:7506–7519)", () => {
 	const head = fakeProjectile("head");
 	head.type = 99; // a different projectile type
 	const behind = fakeProjectile("behind");

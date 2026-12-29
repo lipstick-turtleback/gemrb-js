@@ -4,11 +4,11 @@
 //
 // The action bar used to carry a private copy that diverged three ways (found-issues
 // FM-1): `NonHostile` was hard-wired to 0 instead of
-// `!(Flags & SF_HOSTILE) && !ContainsDamageOpcode()` (GUIScript.cpp:8379); the index was
+// `!(Flags & SF_HOSTILE) && !ContainsDamageOpcode()` (GUIScript.cpp:8397); the index was
 // the raw `spellinfo` position instead of the `+ 1000 * (1 << BookType)` encoding
-// `SpellPressed` decodes (Spellbook.py:310, ActionsWindow.py:1142–1144); and its lookup
+// `SpellPressed` decodes (Spellbook.py:313, ActionsWindow.py:1142–1144); and its lookup
 // matched `(type, level, resref)` against the vector while `GetSpelldataIndex` uses
-// `FindSpellInfo`'s per-type offset (Spellbook.cpp:1004–1023). With a gap in the vector
+// `FindSpellInfo`'s per-type offset (Spellbook.cpp:979–998). With a gap in the vector
 // the three agree by accident only while every row sits at its level's first slot.
 //
 // This test builds exactly that gap: a priest row between two mage rows, so the raw
@@ -29,7 +29,7 @@ import { getUsableMemorizedSpells } from "../src/GUIScripts/Spellbook.js";
 function gappedBook() {
 	const book = new Spellbook();
 	// FindSpellInfo only generates the vector when it is empty, so a hand-built one is the
-	// whole model here (Spellbook.cpp:1006).
+	// whole model here (Spellbook.cpp:981).
 	book.spellinfo = [
 		{ type: 0, level: 1, spellName: "SPWI101" },
 		{ type: 1, level: 1, spellName: "SPPR101" },

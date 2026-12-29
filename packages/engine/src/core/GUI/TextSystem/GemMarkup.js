@@ -9,7 +9,7 @@
 
 // GemRB port: core/GUI/TextSystem/GemMarkup.cpp — the [color]/[cap]/[p]/[int]
 // markup parser. It walks the string as a state machine and appends colored
-// spans to a TextContainer (ParseMarkupStringIntoContainer, GemMarkup.cpp:115–249).
+// spans to a TextContainer (ParseMarkupStringIntoContainer, GemMarkup.cpp:115–246).
 
 import { strtoul } from "@gemrb-js/formats/core/globals.js";
 import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
@@ -47,7 +47,7 @@ export function markupToPlainText(text) {
 	return out;
 }
 
-/** GemMarkupParser (GemMarkup.cpp:93–252). The container receives
+/** GemMarkupParser (GemMarkup.cpp:93–247). The container receives
  * appendSpan(text, color, cap) for marked runs and appendText(text) for plain
  * ones. `cap` swaps the font and colors together (GemMarkup.h:65–69). */
 export class GemMarkupParser {
@@ -82,7 +82,7 @@ export class GemMarkupParser {
 		while (this.context.length > 1) this.context.pop();
 	}
 
-	/** ParseMarkupStringIntoContainer (GemMarkup.cpp:116–250). */
+	/** ParseMarkupStringIntoContainer (GemMarkup.cpp:116–247). */
 	parseMarkupStringIntoContainer(text, container) {
 		const tagPos = text.indexOf("[");
 		if (tagPos !== 0) {
@@ -175,7 +175,7 @@ export class GemMarkupParser {
 					break;
 				case STATE.INT:
 					if (ch === "]") {
-						// GemMarkup.cpp:229–231 narrows wcstoul's result into one
+						// GemMarkup.cpp:226–228 narrows wcstoul's result into one
 						// char16_t in the String, including for state-font glyphs.
 						token = String.fromCharCode(Number(BigInt.asUintN(16, strtoul(token))));
 						this.state = STATE.TEXT;

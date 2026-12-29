@@ -1,8 +1,8 @@
 // Round 2208 (R20-MAGIC-06): FindPC/FindNPC must accept an already-resolved roster actor.
 //
-// Upstream has two `GetSelectedPCSingle` overloads — the party index (Game.cpp:547–550) and
+// Upstream has two `GetSelectedPCSingle` overloads — the party index (Game.cpp:550–553) and
 // the Actor (:552–561) — and `GemRB_GetAbilityBonus` calls the upstream-shaped
-// `game->FindPC(game->GetSelectedPCSingle())` (GUIScript.cpp:10373). This port's getter
+// `game->FindPC(game->GetSelectedPCSingle())` (GUIScript.cpp:10392). This port's getter
 // mirrors the Actor overload, so that call shape handed `findRosterActor` an object; the
 // string branch then ran `selector.toLowerCase` and threw a TypeError instead of answering
 // (a hard crash on every `GemRB.GetAbilityBonus` call, i.e. the scroll-scribing path).
@@ -38,13 +38,13 @@ test("findPC: an already-resolved roster actor is returned as-is (r2208)", () =>
 	assert.equal(g.findPC(stranger), null);
 });
 
-test("findPC(findPC.getSelectedPCSingle()) does not throw (GUIScript.cpp:10373)", () => {
+test("findPC(findPC.getSelectedPCSingle()) does not throw (GUIScript.cpp:10392)", () => {
 	const g = new Game();
 	const [a, b] = [pc(1, "Jaheira"), pc(2, "Minsc")];
 	g.pcs = [a, b];
 	g.selectedSingle = 2;
 	const selected = g.getSelectedPCSingle();
-	assert.equal(selected, b, "the port's getter answers the Actor overload (Game.cpp:552–561)");
+	assert.equal(selected, b, "the port's getter answers the Actor overload (Game.cpp:555–564)");
 	assert.doesNotThrow(() => g.findPC(selected));
 	assert.equal(g.findPC(selected), b);
 });

@@ -73,7 +73,7 @@ export class Tlk {
 		this.count = header.count;
 		this.stringsOffset = header.stringsOffset;
 		this.language = header.language;
-		// GemRB LoadEncoding (Interface.cpp:1607–1613): EEs ship UTF-8 TLKs; the
+		// GemRB LoadEncoding (Interface.cpp:1612–1618): EEs ship UTF-8 TLKs; the
 		// classic games use the windows-1252 codepage. The caller selects it.
 		this.encoding = header.encoding ?? "windows-1252";
 	}
@@ -502,7 +502,7 @@ export class TLKImporter {
 		// (ambush, incomplete party); SPEECH uses the persistent speech channel
 		// (dialog voice-over) and clears core->strrefHandle, otherwise the
 		// one-shot handle is stored so PlayMovie can stop it
-		// (Interface.cpp:2133–2138). r1648 W10-PLG-1: this branch was missing,
+		// (Interface.cpp:2138–2143). r1648 W10-PLG-1: this branch was missing,
 		// so every string-attached sound was silent.
 		const { audio } = this.services;
 		if (type & TLK_FLAG_SOUND && flags & SF.SOUND && soundRef && audio) {

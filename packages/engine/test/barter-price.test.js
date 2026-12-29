@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GetRealPrice (GUISTORE.py:1747–1801)
+// GetRealPrice (GUISTORE.py:1748–1804)
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getRealPrice, SHOP_NOREPADJ } from "../src/core/StorePricing.js";

@@ -1,12 +1,12 @@
 // r2110 pin: GemRB.SetJournalEntry allocates new text through core->UpdateString.
 //
-// GUIScript.cpp:5104–5108 makes a non-numeric first argument a *new* string:
+// GUIScript.cpp:5122–5126 makes a non-numeric first argument a *new* string:
 // `strref = core->strings->GetNextStrRef (); strref = core->UpdateString (strref, text);`
-// (Interface.cpp:1344–1351, the TLK override table). The port's binding spread its arguments
+// (Interface.cpp:1345–1352, the TLK override table). The port's binding spread its arguments
 // straight into `setJournalEntry`, whose text branch needs the allocator callback — with none it
 // logged "no string table for new text" and returned, so every user note written through the
 // binding (GUIJRNL.py:118–122) was dropped. The facade's `CreateString` is that upstream call
-// (GUIScript.cpp:5525–5534), and the binding threads it now.
+// (GUIScript.cpp:5543–5552), and the binding threads it now.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -53,10 +53,10 @@ test("SetJournalEntry stores new text through the facade's CreateString", () => 
 
 test("SetJournalEntry still pages by the chapter global and deletes by ref", () => {
 	const { svc, added } = facade();
-	// GUIScript.cpp:5114–5116 — chapter -1 is the GLOBAL CHAPTER.
+	// GUIScript.cpp:5132–5134 — chapter -1 is the GLOBAL CHAPTER.
 	svc.SetJournalEntry(12345, 0);
 	assert.equal(added[0].chapter, 3);
-	// GUIScript.cpp:5117–5119 — a numeric ref with section -1 deletes.
+	// GUIScript.cpp:5135–5137 — a numeric ref with section -1 deletes.
 	svc.SetJournalEntry(12345);
 	assert.deepEqual(added[1], { deleted: 12345 });
 });

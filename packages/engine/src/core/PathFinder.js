@@ -47,7 +47,7 @@ export function logDebugPathfinder(owner, message, ...args) {
 	if (inDebugMode(DebugMode.PATHFINDER)) log(LogLevel.DEBUG, owner, message, ...args);
 }
 
-/** Interface.h:194 — `#define MAX_CIRCLE_SIZE 3` (ground-circle slots), NOT
+/** Interface.h:196 — `#define MAX_CIRCLE_SIZE 3` (ground-circle slots), NOT
  * TileProps.h's MAX_CIRCLESIZE (8, the searchmap paint radius cap). ClearSearchMapFor
  * measures its neighbour-restore radius in MAX_CIRCLE_SIZE feet (PathFinder.cpp:660, 686). */
 const MAX_CIRCLE_SIZE = 3;

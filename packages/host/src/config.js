@@ -59,7 +59,7 @@ export function gameConfig({ frame, worldMap = "WORLDMAP", settings }) {
 		// that fill the screen shrank to that.
 		Width: frame.w,
 		Height: frame.h,
-		// The step of edge scrolling is per frame (Interface.cpp:996–1013). Without the cap it came from the
+		// The step of edge scrolling is per frame (Interface.cpp:997–1014). Without the cap it came from the
 		// display's rate, measured once and far too low on a page that opened in the background (RV58-3).
 		CapFPS: MAX_FPS,
 		worldMap,

@@ -55,7 +55,7 @@ const damageFx = (parameter1 = 20) => ({
 	CasterLevel: 1,
 });
 
-test("W15-01 an IWD2 actor with ImprovedEvasion takes half of a failed half-save (EffectQueue.cpp:1071)", () => {
+test("W15-01 an IWD2 actor with ImprovedEvasion takes half of a failed half-save (EffectQueue.cpp:1074)", () => {
 	// A failed save halves for FailForHalf (:1063–1066); the feat halves again (:1071).
 	const withFeat = damageFx(20);
 	queue().checkSaves(actor({ feats: new Set([Feat.ImprovedEvasion]) }), withFeat);
@@ -70,13 +70,13 @@ test("W15-01 an IWD2 actor with ImprovedEvasion takes half of a failed half-save
 	assert.equal(withoutFeat.Parameter1, 10, "control: without the feat only FailForHalf applies");
 });
 
-test("W15-01b the evasion arm is IWD2-only (globals.iwd2fx gate, EffectQueue.cpp:1071)", () => {
+test("W15-01b the evasion arm is IWD2-only (globals.iwd2fx gate, EffectQueue.cpp:1074)", () => {
 	const fx = damageFx(20);
 	queue({ iwd2fx: false }).checkSaves(actor({ feats: new Set([Feat.ImprovedEvasion]) }), fx);
 	assert.equal(fx.Parameter1, 10, "a BG2 actor with the bit set is not an IWD2 evasion check");
 });
 
-test("W15-02 SpellPenetration raises the 3ed caster check by 2 per point (EffectQueue.cpp:973)", () => {
+test("W15-02 SpellPenetration raises the 3ed caster check by 2 per point (EffectQueue.cpp:976)", () => {
 	const fx = () => ({
 		CasterID: 99,
 		TimingMode: FX_DURATION.INSTANT,
@@ -100,7 +100,7 @@ test("W15-02 SpellPenetration raises the 3ed caster check by 2 per point (Effect
 	);
 });
 
-test("W15-03 bonusForParam2 accumulates Parameter1 as a signed int (EffectQueue.cpp:1942–1952)", () => {
+test("W15-03 bonusForParam2 accumulates Parameter1 as a signed int (EffectQueue.cpp:1945–1955)", () => {
 	const q = queue();
 	// -10 stored as an ieDword plus +3: upstream's `int sum += ieDword` wraps to -7.
 	q.effects = [

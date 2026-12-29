@@ -43,7 +43,7 @@ const inv = (n, services) => {
 	return i;
 };
 
-test("static slot config + IWD2 quickslot mapping (Inventory.cpp:1166–1290)", () => {
+test("static slot config + IWD2 quickslot mapping (Inventory.cpp:1175–1298)", () => {
 	configSlots();
 	assert.equal(Inventory.getWeaponSlot(), 3);
 	assert.equal(Inventory.getInventorySlot(), 4);
@@ -56,7 +56,7 @@ test("static slot config + IWD2 quickslot mapping (Inventory.cpp:1166–1290)", 
 	configSlots();
 });
 
-test("weight law: cached weight, stack multiply, MOVABLE→UNDROPPABLE (Inventory.cpp:137–171)", () => {
+test("weight law: cached weight, stack multiply, MOVABLE→UNDROPPABLE (Inventory.cpp:135–169)", () => {
 	const i = inv(4, { getItem: () => ({ Weight: 5 }) });
 	i.Slots[0] = cre({
 		ItemResRef: "A",
@@ -108,7 +108,7 @@ test("queries: hasItemInSlot/isSlotEmpty/countItems/hasItem/findItem", () => {
 	assert.equal(i.findItem("X", IE_INV_ITEM.UNDROPPABLE), 5);
 });
 
-test("removeItem splits stacks; removeItemByRef flag mask (Inventory.cpp:530–584)", () => {
+test("removeItem splits stacks; removeItemByRef flag mask (Inventory.cpp:535–589)", () => {
 	const i = inv(6);
 	i.Slots[4] = cre({
 		ItemResRef: "POTN08",
@@ -130,7 +130,7 @@ test("removeItem splits stacks; removeItemByRef flag mask (Inventory.cpp:530–5
 	assert.equal(i.removeItemByRef("X", IE_INV_ITEM.UNDROPPABLE).slot, 5);
 });
 
-test("killSlot: heap erase vs creature null (Inventory.cpp:329–360)", () => {
+test("killSlot: heap erase vs creature null (Inventory.cpp:334–365)", () => {
 	const heap = new Inventory();
 	heap.setInventoryType(ieInventoryType.HEAP);
 	heap.addItem(cre({ ItemResRef: "A", Weight: 1 }));
@@ -146,7 +146,7 @@ test("killSlot: heap erase vs creature null (Inventory.cpp:329–360)", () => {
 	assert.equal(cre_inv.getSlotCount(), 4);
 });
 
-test("destroyItem count + stacked (Inventory.cpp:479–528)", () => {
+test("destroyItem count + stacked (Inventory.cpp:484–533)", () => {
 	const i = inv(6);
 	i.Slots[4] = cre({
 		ItemResRef: "POTN08",
@@ -164,7 +164,7 @@ test("destroyItem count + stacked (Inventory.cpp:479–528)", () => {
 	assert.equal(i.Slots[4].Usages[0], 2, "5 − 3 taken from second... reverse scan");
 });
 
-test("addSlotItem: heap, specific slot, merge, autoequip (Inventory.cpp:603–656)", () => {
+test("addSlotItem: heap, specific slot, merge, autoequip (Inventory.cpp:608–661)", () => {
 	const heap = new Inventory();
 	heap.setInventoryType(ieInventoryType.HEAP);
 	assert.equal(heap.addSlotItem(cre({ ItemResRef: "A", Weight: 1 }), -1), ASI.SUCCESS);
@@ -196,7 +196,7 @@ test("addSlotItem: heap, specific slot, merge, autoequip (Inventory.cpp:603–65
 	assert.equal(blocked.addSlotItem(cre({ ItemResRef: "X" }), 3), ASI.FAILED);
 });
 
-test("mergeItems chunk clamp + partial (Inventory.cpp:2152–2177)", () => {
+test("mergeItems chunk clamp + partial (Inventory.cpp:2176–2201)", () => {
 	const i = inv(6);
 	i.Slots[4] = cre({
 		ItemResRef: "POTN08",
@@ -243,7 +243,7 @@ test("mergeItems chunk clamp + partial (Inventory.cpp:2152–2177)", () => {
 	);
 });
 
-test("addStoreItem copies and decrements stock, clearing selection and expiry (Inventory.cpp:677–711)", () => {
+test("addStoreItem copies and decrements stock, clearing selection and expiry (Inventory.cpp:682–716)", () => {
 	const i = inv(8);
 	i.setInventoryType(ieInventoryType.CREATURE);
 	const sto = Object.assign(new STOItem(), {
@@ -269,7 +269,7 @@ test("addStoreItem copies and decrements stock, clearing selection and expiry (I
 	}
 });
 
-test("addStoreItem stops on partial insertion without undoing earlier copies (Inventory.cpp:677–711)", () => {
+test("addStoreItem stops on partial insertion without undoing earlier copies (Inventory.cpp:682–716)", () => {
 	const i = inv(8);
 	i.setInventoryType(ieInventoryType.CREATURE);
 	const sto = Object.assign(new STOItem(), {
@@ -292,7 +292,7 @@ test("addStoreItem stops on partial insertion without undoing earlier copies (In
 	assert.equal(sto.AmountInStock, 2);
 });
 
-test("addStoreItem marks theft outside PST and preserves infinite stock (Inventory.cpp:677–711)", () => {
+test("addStoreItem marks theft outside PST and preserves infinite stock (Inventory.cpp:682–716)", () => {
 	for (const pst of [false, true]) {
 		const i = inv(8, { hasFeature: () => pst });
 		i.setInventoryType(ieInventoryType.CREATURE);
@@ -312,7 +312,7 @@ test("addStoreItem marks theft outside PST and preserves infinite stock (Invento
 	}
 });
 
-test("depleteItem + chargeAllItems (Inventory.cpp:730–766, 2070–2091)", () => {
+test("depleteItem + chargeAllItems (Inventory.cpp:735–771, 2070–2091)", () => {
 	const itm = new Item();
 	itm.ItemType = 5;
 	itm.extHeaders = [
@@ -357,7 +357,7 @@ test("backpack/blocked/equipped-slot arithmetic + expiry (Inventory.cpp)", () =>
 	assert.equal(broken, 4);
 });
 
-test("copyFrom marks undroppable + preserves equipped (Inventory.cpp:99–128)", () => {
+test("copyFrom marks undroppable + preserves equipped (Inventory.cpp:97–126)", () => {
 	const src = inv(6);
 	src.Slots[3] = cre({ ItemResRef: "SW1H01", Weight: 3, Flags: IE_INV_ITEM.IDENTIFIED });
 	src.setEquipped(0, 1);
@@ -404,7 +404,7 @@ test("Expiry replaces a breakable item and clears a temporary magic-slot item", 
 
 // ── equip-state queries + thieving/critical helpers (round 540) ─────────────
 
-test("FistsEquipped / MagicSlotEquipped (Inventory.cpp:1551–1562)", () => {
+test("FistsEquipped / MagicSlotEquipped (Inventory.cpp:1565–1576)", () => {
 	const i = inv(10);
 	assert.equal(i.fistsEquipped(), true, "IW_NO_EQUIPPED initially");
 	i.setEquipped(0, 0);
@@ -417,7 +417,7 @@ test("FistsEquipped / MagicSlotEquipped (Inventory.cpp:1551–1562)", () => {
 	configSlots();
 });
 
-test("GetShieldItemType / GetArmorItemType (Inventory.cpp:1674–1705)", () => {
+test("GetShieldItemType / GetArmorItemType (Inventory.cpp:1688–1719)", () => {
 	const items = { SHLD01: { ItemType: 12 }, PLAT01: { ItemType: 7 } };
 	const i = inv(10, { getItem: (ref) => items[ref] ?? null });
 	assert.equal(i.getShieldItemType(), 0xffff, "empty shield slot");
@@ -432,7 +432,7 @@ test("GetShieldItemType / GetArmorItemType (Inventory.cpp:1674–1705)", () => {
 	assert.equal(i.getArmorItemType(), 0xffff, "unloadable item");
 });
 
-test("GetEquipExclusion (Inventory.cpp:1896–1910)", () => {
+test("GetEquipExclusion (Inventory.cpp:1910–1924)", () => {
 	const i = inv(10, { getItem: () => ({ ItemExcl: 0x0f }) });
 	i.ItemExcl = 0xff;
 	assert.equal(i.getEquipExclusion(-1), 0xff, "negative index → raw bits");
@@ -441,7 +441,7 @@ test("GetEquipExclusion (Inventory.cpp:1896–1910)", () => {
 	assert.equal(i.getEquipExclusion(0), 0xf0, "item exclusion cleared");
 });
 
-test("ProvidesCriticalAversion: TOGGLE_CRITS xor helmet (Inventory.cpp:2123–2151)", () => {
+test("ProvidesCriticalAversion: TOGGLE_CRITS xor helmet (Inventory.cpp:2147–2175)", () => {
 	const items = {
 		TOGGLE: { Flags: IE_ITEM.TOGGLE_CRITS },
 		PLAIN: { Flags: 0 },
@@ -465,7 +465,7 @@ test("ProvidesCriticalAversion: TOGGLE_CRITS xor helmet (Inventory.cpp:2123–21
 	assert.equal(i.providesCriticalAversion(), false, "backpack items ignored");
 });
 
-test("FindStealableItem: slot walk + flag gates (Inventory.cpp:2095–2122)", () => {
+test("FindStealableItem: slot walk + flag gates (Inventory.cpp:2119–2146)", () => {
 	// default roll → start 0, inc -1: scans 9,8,...,0; only inventory slots stealable
 	const services = { querySlotFlags: (slot) => (slot >= 4 && slot <= 7 ? 1 : 0) };
 	const i = inv(10, services);
@@ -491,7 +491,7 @@ test("FindStealableItem: slot walk + flag gates (Inventory.cpp:2095–2122)", ()
 	assert.equal(j.findStealableItem(), -1, "shield excluded");
 });
 
-test("FindStealableItem follows the injected roll's parity and wraps (Inventory.cpp:2095–2118)", () => {
+test("FindStealableItem follows the injected roll's parity and wraps (Inventory.cpp:2119–2142)", () => {
 	const rolls = [];
 	let start = 1;
 	const i = inv(10, {
@@ -517,7 +517,7 @@ test("FindStealableItem follows the injected roll's parity and wraps (Inventory.
 	]);
 });
 
-test("autoequip skips a weapon slot whose quick slot the actor disabled (Inventory.cpp:643–646)", () => {
+test("autoequip skips a weapon slot whose quick slot the actor disabled (Inventory.cpp:648–651)", () => {
 	// only slot 3 (melee) accepts the item; the Owner's quick slot 0 is 0xffff
 	const i = inv(8, { getItem: () => ({ Weight: 1 }), querySlotType: (s) => (s === 3 ? 1 : 0) });
 	i.setInventoryType(ieInventoryType.CREATURE);
@@ -558,7 +558,7 @@ test("MAINHAND-1: a weapon finds the empty main hand before the off hand", () =>
 	assert.ok(without.Slots[2]);
 });
 
-test("CountItems looks inside bags by the item TYPE's slots, not a slot index (Inventory.cpp:283–288)", () => {
+test("CountItems looks inside bags by the item TYPE's slots, not a slot index (Inventory.cpp:288–293)", () => {
 	// querySlotType(itemType) read the slot table at index = item type, so a long sword (type 20)
 	// counted as a bag and its "store" SW1H01.sto was requested
 	const stores = [];
@@ -575,7 +575,7 @@ test("CountItems looks inside bags by the item TYPE's slots, not a slot index (I
 });
 const SLOT_ANY_FOR_TEST = 0xffffffff;
 
-test("DestroyItem with count ~0 destroys everything (ieDword count, Inventory.cpp:479–520)", async () => {
+test("DestroyItem with count ~0 destroys everything (ieDword count, Inventory.cpp:484–525)", async () => {
 	const { Inventory, CREItem, ieInventoryType } = await import("../src/core/Inventory.js");
 	const inv = new Inventory({ displayMsg() {} });
 	inv.setInventoryType(ieInventoryType.CREATURE); // a heap erases killed slots

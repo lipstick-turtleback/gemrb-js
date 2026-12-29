@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/world/area-lookup.md §"Lookup scopes" — the four global-ID
-// searches and the map registry. Oracle: Map.cpp:1797–1870 (actor → info point →
+// searches and the map registry. Oracle: Map.cpp:1779–1852 (actor → info point →
 // container → door → self), Game.cpp:207–220 (PCs, then NPCs), 2413–2420 (loaded maps in
 // registry order, then the rosters), 665–743 (FindMap newest-first, GetMap change form,
 // AddMap master-area insert). The engine suite pins the container and door leaves
@@ -20,9 +20,9 @@ const entity = (id) => ({ getGlobalID: () => id });
 function area(name, { doors = [], containers = [], infoPoints = [], master = false } = {}) {
 	const tileMap = new TileMap({ doors, containers });
 	tileMap.infoPoints = infoPoints;
-	// Map::MasterArea is a load-time flag (Game.cpp:727–731), not read from the registry here.
+	// Map::MasterArea is a load-time flag (Game.cpp:730–734), not read from the registry here.
 	const map = new AreaMap(name, tileMap, { masterArea: master });
-	// The tail of Game::GetMap(name, true) (Game.cpp:700–714) is not this page's law.
+	// The tail of Game::GetMap(name, true) (Game.cpp:703–717) is not this page's law.
 	map.changeMap = () => {};
 	map.setupAmbients = () => {};
 	return map;
@@ -87,7 +87,7 @@ test("Map.GetActorByGlobalID is first-match in list order and never crosses maps
 	a2.globalID = a1.globalID;
 	assert.equal(mapA.getActorByGlobalID(a1.globalID), a1, "the earlier list entry wins");
 	assert.equal(mapB.getActorByGlobalID(a1.globalID), a2, "each map answers from its own list");
-	assert.equal(mapA.getActorByGlobalID(0), null, "Map.cpp:1864 rejects zero");
+	assert.equal(mapA.getActorByGlobalID(0), null, "Map.cpp:1846 rejects zero");
 });
 
 test("Game.GetGlobalActorByGlobalID is PCs then NPCs; a map-local actor is invisible", () => {
@@ -124,7 +124,7 @@ test("Game.GetGlobalActorByGlobalID is PCs then NPCs; a map-local actor is invis
 	game.npcs.push(corpse);
 	assert.equal(game.getGlobalActorByGlobalID(corpse.getGlobalID()), corpse);
 	assert.equal(game.getActorByGlobalID(corpse.getGlobalID()), corpse);
-	assert.equal(game.getActorByGlobalID(0), null, "zero matches nothing (Game.cpp:2417)");
+	assert.equal(game.getActorByGlobalID(0), null, "zero matches nothing (Game.cpp:2501)");
 });
 
 test("FindPC and FindNPC take a party id or a script name, first match, names without case", () => {

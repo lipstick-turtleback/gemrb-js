@@ -11,7 +11,7 @@
 // Two details the port keeps: the window is *always* `mpsave` (`:23` — IWD2 has no
 // campaign selector, so the save directory is fixed before the list is read), and Delete
 // asks first in a second window (GUILOAD 1) that only carries the row number into its own
-// Delete button (`:174`).
+// Delete button (`:177`).
 //
 // `GetQuickLoadSlot` is the quick-load half of the same file and walks the same list: the
 // quick save is `GetSaveID() == 1`, except in the expansions where it is the *second*
@@ -38,7 +38,7 @@ let scrollBar = null;
 /** GUILOAD.py:164 — the delete confirmation, which only exists while it is up. */
 let confirmWindow = null;
 
-/** GUILOAD.py:24, :166 — the two GUILOAD windows. */
+/** GUILOAD.py:24, :169 — the two GUILOAD windows. */
 const WINDOW_ID = 0;
 const CONFIRM_WINDOW_ID = 1;
 const WINDOW_PACK = "GUILOAD";
@@ -147,56 +147,56 @@ export function getQuickLoadSlot(svc) {
 export function quickLoadPressed(svc) {
 	const quickLoadSlot = getQuickLoadSlot(svc); // :134
 	if (!quickLoadSlot) return; // :135
-	StartLoadScreen(svc); // :136
-	svc.LoadGame(quickLoadSlot); // :137
-	svc.EnterGame(); // :138
+	StartLoadScreen(svc); // :139
+	svc.LoadGame(quickLoadSlot); // :140
+	svc.EnterGame(); // :141
 }
 
 /**
- * The scrollbar's upper bound: `max(0, len(Games) - 5)` (`:59`, `:150`).
+ * The scrollbar's upper bound: `max(0, len(Games) - 5)` (`:59`, `:153`).
  */
 function lastTopIndex() {
 	return Math.max(0, games.length - ROW_COUNT);
 }
 
 /**
- * DeleteGameConfirm (GUILOAD.py:141–155) — remove the save, then redraw the page.
+ * DeleteGameConfirm (GUILOAD.py:144–158) — remove the save, then redraw the page.
  * @param {object} svc the GUI-script facade
  * @param {object} btn the confirmation's Delete button (its `value` is the row offset)
  */
 export function deleteGameConfirm(svc, btn) {
-	let topIndex = svc.GetVar("TopIndex"); // :144
-	const pos = topIndex + (btn?.getValue?.() ?? 0); // :145
+	let topIndex = svc.GetVar("TopIndex"); // :147
+	const pos = topIndex + (btn?.getValue?.() ?? 0); // :148
 	const game = games[pos];
 	if (!game) {
 		Log(LogLevel.ERROR, "GUILOAD", "DeleteGameConfirm: no save at row {}", pos);
 		return;
 	}
-	svc.DeleteSaveGame(game); // :146
-	games.splice(pos, 1); // :147
-	if (topIndex > 0) topIndex -= 1; // :148–149
-	controlSetVarAssoc(svc.gs ?? svc, scrollBar, "TopIndex", topIndex, 0, lastTopIndex()); // :150
-	scrollBarPress(svc); // :151
-	confirmWindow?.close?.(); // :152–153
-	loadWindow?.focus?.(); // :154
+	svc.DeleteSaveGame(game); // :149
+	games.splice(pos, 1); // :150
+	if (topIndex > 0) topIndex -= 1; // :151–152
+	controlSetVarAssoc(svc.gs ?? svc, scrollBar, "TopIndex", topIndex, 0, lastTopIndex()); // :153
+	scrollBarPress(svc); // :154
+	confirmWindow?.close?.(); // :155–156
+	loadWindow?.focus?.(); // :157
 }
 
 /**
- * DeleteGameCancel (GUILOAD.py:157–161) — drop the question.
+ * DeleteGameCancel (GUILOAD.py:160–164) — drop the question.
  * @param {object} svc the GUI-script facade
  */
 export function deleteGameCancel(svc) {
-	confirmWindow?.close?.(); // :158–159
-	loadWindow?.focus?.(); // :160
+	confirmWindow?.close?.(); // :161–162
+	loadWindow?.focus?.(); // :163
 }
 
 /**
- * DeleteGamePress (GUILOAD.py:163–181) — ask first, in GUILOAD window 1.
+ * DeleteGamePress (GUILOAD.py:166–184) — ask first, in GUILOAD window 1.
  * @param {object} svc the GUI-script facade
  * @param {object} btn the row's Delete button
  */
 export function deleteGamePress(svc, btn) {
-	confirmWindow = svc.LoadWindow?.(CONFIRM_WINDOW_ID, WINDOW_PACK); // :166
+	confirmWindow = svc.LoadWindow?.(CONFIRM_WINDOW_ID, WINDOW_PACK); // :169
 	if (!confirmWindow) {
 		Log(
 			LogLevel.ERROR,
@@ -206,19 +206,19 @@ export function deleteGamePress(svc, btn) {
 		);
 		return;
 	}
-	confirmWindow.setFlags?.(WindowFlags.AlphaChannel, BitOp.OR); // :167
+	confirmWindow.setFlags?.(WindowFlags.AlphaChannel, BitOp.OR); // :170
 
-	confirmWindow.getControl?.(0)?.setText?.(svc.GetString(STR_CONFIRM)); // :169–170
-	const deleteButton = confirmWindow.getControl?.(1); // :171–174
+	confirmWindow.getControl?.(0)?.setText?.(svc.GetString(STR_CONFIRM)); // :172–173
+	const deleteButton = confirmWindow.getControl?.(1); // :174–177
 	deleteButton?.setText?.(svc.GetString(STR_DELETE));
 	deleteButton?.setAction?.(ControlAction.Click, () => deleteGameConfirm(svc, deleteButton));
 	deleteButton?.setValue?.(btn?.getValue?.() ?? 0);
-	const cancelButton = confirmWindow.getControl?.(2); // :175–177
+	const cancelButton = confirmWindow.getControl?.(2); // :178–180
 	cancelButton?.setText?.(svc.GetString(STR_CANCEL));
 	cancelButton?.setAction?.(ControlAction.Click, () => deleteGameCancel(svc));
-	cancelButton?.makeEscape?.(); // :178
+	cancelButton?.makeEscape?.(); // :181
 
-	confirmWindow.displayModal?.(ModalShadow.Gray); // :180 — ShowModal(MODAL_SHADOW_GRAY)
+	confirmWindow.displayModal?.(ModalShadow.Gray); // :183 — ShowModal(MODAL_SHADOW_GRAY)
 }
 
 /**
@@ -279,7 +279,7 @@ export function onLoad(svc) {
 	return loadWindow;
 }
 
-/** The module state (GUILOAD.py:15–18, :164), for tests. */
+/** The module state (GUILOAD.py:15–18, :167), for tests. */
 export function getLoadWindow() {
 	return loadWindow;
 }

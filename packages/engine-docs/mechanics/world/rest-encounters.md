@@ -26,14 +26,14 @@ Read a little-endian unsigned dword at file offset 0xC0. For a populated table t
 
 Example with R = 1024 and index 2. Read the message at 1064, the eight-byte name at 1112, the count at 1176 and the day chance at 1192. The record ends just before byte 1252. Keep the full ten slots in both arrays even if the count is one.
 
-GemRB `plugins/AREImporter/AREImporter.cpp:354,522–542,1525–1526,1692–1693,2536–2555`. The loader seeks to R + 32 unconditionally at this call site. With R = 0 that points
+GemRB `plugins/AREImporter/AREImporter.cpp:345,513–533,1516–1517,1683–1684,2527–2546`. The loader seeks to R + 32 unconditionally at this call site. With R = 0 that points
 into the file header: offset 32 is the start of the bg1 area-connection block that the
-header reader jumps over (`AREImporter.cpp:288`), so the ten strrefs upstream decodes are
+header reader jumps over (`AREImporter.cpp:279`), so the ten strrefs upstream decodes are
 that block's bytes and its `CreatureNum`/`Enabled`/`Maximum` come from file offsets
-152/166/164 (`AREImporter.cpp:1525–1541`). Measured 2026-12-14 over the shipped installs
+152/166/164 (`AREImporter.cpp:1516–1532`). Measured 2026-12-14 over the shipped installs
 (KEY type 0x03F2, signature AREAV1.0, dword at 0xC0): BG:EE has 17 zero pointers in 520
 areas, BG2:EE 0 in 423, IWD:EE 0 in 173. All 17 decode `Enabled = 0` and `Maximum = 0`,
-so `Map.cpp:2946` short-circuits before the chance roll and upstream's bogus record only
+so `Map.cpp:2939` short-circuits before the chance roll and upstream's bogus record only
 advances time — the same trace the port's `null` produces. The [port](../../../engine/src/plugins/AREImporter/AREFormat.js) lines 896–920 and 1431–1450 leaves the object null at offset zero, then emits a zero-filled 228-byte block for an absent object when writing. The [record fixture](../../test/world/rest-encounters.records.test.js) builds this block as bytes with the 0xC0 pointer: every field above at its offset, the ten-entry clamp on CreatureNum, the writer's `notes − rest = 228` stride and its zero fill of the label and the EE region. It also pins the zero pointer (**PRST-2**): the reader answers `null` and never decodes the bytes at +32, while the writer still allocates its 228-byte block, so a null block comes back zero-valued instead of null. The port exposes no field for +172..+183, because the engine never reads them. Round-trip equality of modeled fields does not imply equality of original bytes.
 
 ### Independent format checks
@@ -55,7 +55,7 @@ NearInfinity models a 16-bit flag word at 172, ten unsigned byte weights at 174 
 | 0x0200 | Adjust probability with game difficulty                             |
 | 0x0400 | Suppress extra Nightmare Mode creatures                             |
 
-The GemRB loop never reads these masks: the reader stops at NightChance and the slot draw stays `RAND(0, CreatureNum − 1)` even with the weight bytes present (`core/Map.cpp:2967,2989`). The [weight fixture](../../test/world/rest-encounters.weights.test.js) parses a block whose weights and flag word are set and pins that draw shape, including a narrowed CreatureNum. Whether retail evaluated the masks is not decidable from the engine or from a directory layout, so no weighted fallback is claimed.
+The GemRB loop never reads these masks: the reader stops at NightChance and the slot draw stays `RAND(0, CreatureNum − 1)` even with the weight bytes present (`core/Map.cpp:2960,2982`). The [weight fixture](../../test/world/rest-encounters.weights.test.js) parses a block whose weights and flag word are set and pins that draw shape, including a narrowed CreatureNum. Whether retail evaluated the masks is not decidable from the engine or from a directory layout, so no weighted fallback is claimed.
 
 ### PROPOSED-0002
 
@@ -63,19 +63,19 @@ For an EE editor that must preserve unknown data, retain the original label and 
 
 ## Encounter decision and state transitions
 
-GemRB `core/Game.cpp:650–662,1849–1911,1920–1935`, `core/GameScript/Triggers.cpp:3965–3978`, `core/Map.cpp:2819–2866,2943–3005`. Assume a positive integer H, normally eight, and a party that passed rest eligibility.
+GemRB `core/Game.cpp:653–665,1887–1950,1959–1974`, `core/GameScript/Triggers.cpp:3975–3988`, `core/Map.cpp:2812–2859,2936–2998`. Assume a positive integer H, normally eight, and a party that passed rest eligibility.
 
 1. With no Area check the party code advances H game hours and bypasses the encounter reader. Otherwise use GetPC(0, true)'s position. Sample the starting hour once. Day is 07:00 through 20:59 inclusive. For this check 06:00 and 21:00 both use NightChance.
 2. If count, enabled or maximum is zero, advance H hours in one call and return zero. Consume no random numbers. Otherwise draw once from 0 through 99 inclusive. A draw **equal to or above** the chosen chance also advances H hours and returns zero. Thus a zero chance still consumes one draw and 100 always passes.
-3. Choose the branch using IWDRestSpawns (`Interface.cpp:1487`). The shipped profiles set it
-   to 1 in `iwd` and `how` (`data/unhardcoded/iwd.js:2191`, `how.js:2207`) and to 0 in bg1, bg2,
+3. Choose the branch using IWDRestSpawns (`Interface.cpp:1488`). The shipped profiles set it
+   to 1 in `iwd` and `how` (`data/unhardcoded/iwd.js:2194`, `how.js:2207`) and to 0 in bg1, bg2,
    bgee, bg2ee, iwd2, pst and the project's `iwdee` patch layer (`iwdee-patch.js:197`). `SpawnIni`
    has a different purpose.
 4. Both branches probe the selected name directly as a CRE before placement. This matters when a name exists only as a spawngrp.2da column. A failed direct probe never reaches group expansion. On success display the paired strref in gold with SOUND before asking for a fresh creature. Use the party position, radius 20 × 20 and the record's RandomWalkDistance.
 
 **What disables an interrupt.** Only three things, and none of them is the party: a zero
-`CreatureNum`, `Enabled` or `Maximum` (`Map.cpp:2946–2949`), a chance the draw does not beat
-(`:2952–2957`), and the caller not asking for the `Area` check at all (`Game.cpp:1853–1875`). The
+`CreatureNum`, `Enabled` or `Maximum` (`Map.cpp:2939–2942`), a chance the draw does not beat
+(`:2945–2950`), and the caller not asking for the `Area` check at all (`Game.cpp:1891–1913`). The
 function reads no party size, no game type and no `NONE` sentinel; `IWD_REST_SPAWNS` selects the
 branch but never suppresses the roll (`:2961`). A single-PC party interrupts exactly like a full
 one. Outside this function two things suppress it: `AF_NOSAVE` stops the rest before the reader
@@ -83,9 +83,9 @@ is ever called ([party rest](party-rest.md#eligibility-in-evaluation-order)), an
 chance of 0 leaves the roll in place but never lets it pass, below.
 
 **The chance is mutable at runtime.** Three actions write the header fields the roll reads:
-`SetRestEncounterProbabilityDay` sets `DayChance` from `int0` (`Actions.cpp:4855–4860`),
-`SetRestEncounterProbabilityNight` sets `NightChance` (`:4862–4866`), and the IWD
-`SetRestEncounterChance` sets both from `int0`/`int1` (`:4868–4874`), each through an `(ieWord)`
+`SetRestEncounterProbabilityDay` sets `DayChance` from `int0` (`Actions.cpp:4883–4888`),
+`SetRestEncounterProbabilityNight` sets `NightChance` (`:4890–4894`), and the IWD
+`SetRestEncounterChance` sets both from `int0`/`int1` (`:4896–4902`), each through an `(ieWord)`
 cast. The port links all three (`core/GameScript/ActionLinks.js:3497–3504,4383–4397`). A script
 therefore disables the interruption for its area by writing chance 0 — the roll still happens and
 still costs one draw — or forces it with 100. The

@@ -312,7 +312,7 @@ export class MoviePlayerControls extends View {
 // ── the movie-player dispatch (resource type → player class) ────────────────────────────────
 //
 // Interface::PlayMovie gets its player from the resource manager:
-//   `moviePlayer = gamedata->GetResourceHolder<MoviePlayer>(actualMovieRef)` (Interface.cpp:2140)
+//   `moviePlayer = gamedata->GetResourceHolder<MoviePlayer>(actualMovieRef)` (Interface.cpp:2145)
 // which, for a resource *type*, walks the ResourceDescs registered against
 // `MoviePlayer::ID` in registration order and Creates the first whose stream opens
 // (ResourceManager.cpp:185–229, printed candidates :112–118). A plugin declares those
@@ -325,13 +325,13 @@ export class MoviePlayerControls extends View {
 /**
  * The movie plugins upstream ships, as (extension, plugin class name) pairs — the
  * `PLUGIN_RESOURCE` / `PLUGIN_IE_RESOURCE` declarations of the movie plugins:
- * `VLCPlayer.cpp:159–160` (`mov`, `wbm`), `MVEPlayer.cpp:447`
- * (`PLUGIN_IE_RESOURCE(MVEPlayer, "mve", IE_MVE_CLASS_ID)`) and `BIKPlayer.cpp:1467`
+ * `VLCPlayer.cpp:159–160` (`mov`, `wbm`), `MVEPlayer.cpp:450`
+ * (`PLUGIN_IE_RESOURCE(MVEPlayer, "mve", IE_MVE_CLASS_ID)`) and `BIKPlayer.cpp:1468`
  * (`PLUGIN_RESOURCE(BIKPlayer, "mve")`). Both `mve` entries exist upstream; which one is
  * tried first is the plugin load order, so the native MVE decoder is listed first here.
  *
  * PORT ADDITION — `bik`: upstream registers BIKPlayer for `mve` only, yet its own
- * GUIScript.cpp:4195 documents a movie ref as "a .mve/.bik (or vlc compatible) resource",
+ * GUIScript.cpp:4196 documents a movie ref as "a .mve/.bik (or vlc compatible) resource",
  * and the Bink decoder is the only reader of a `.bik` file. A probe by extension
  * (ResourceManager.cpp:145–164) would otherwise find no producer for `.bik` at all.
  *
@@ -341,8 +341,8 @@ export class MoviePlayerControls extends View {
 export const MOVIE_PLAYER_PLUGINS = Object.freeze([
 	{ ext: "wbm", className: "VLCPlayer" }, // VLCPlayer.cpp:160 — EE movies, the default path
 	{ ext: "mov", className: "VLCPlayer" }, // VLCPlayer.cpp:159
-	{ ext: "mve", className: "MVEPlayer" }, // MVEPlayer.cpp:447 — IE_MVE_CLASS_ID
-	{ ext: "mve", className: "BIKPlayer" }, // BIKPlayer.cpp:1467 — also claims "mve"
+	{ ext: "mve", className: "MVEPlayer" }, // MVEPlayer.cpp:450 — IE_MVE_CLASS_ID
+	{ ext: "mve", className: "BIKPlayer" }, // BIKPlayer.cpp:1468 — also claims "mve"
 	{ ext: "bik", className: "BIKPlayer" }, // port addition (see above)
 ]);
 
@@ -484,11 +484,11 @@ export function moviePlayerTypeFor(resRef) {
 }
 
 /**
- * Interface::PlayMovie's player acquisition (Interface.cpp:2140): build the player that owns
+ * Interface::PlayMovie's player acquisition (Interface.cpp:2145): build the player that owns
  * this movie resource. `null` + an ERROR line whenever the movie cannot be played — no
  * plugin for the extension, a plugin class that is not ported/registered yet, or a plugin
  * whose Import refused the stream (rule 12; upstream's GetResource simply yields no holder
- * and PlayMovie returns -1 at :2141–2143).
+ * and PlayMovie returns -1 at :2146–2148).
  * @param {string} resRef
  * @param {any} [stream] the movie resource's DataStream
  * @returns {MoviePlayer|null}

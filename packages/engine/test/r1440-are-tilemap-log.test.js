@@ -1,4 +1,4 @@
-// r1440 — rule-12: AREImporter's "No tile map available." ERROR (AREImporter.cpp:396
+// r1440 — rule-12: AREImporter's "No tile map available." ERROR (AREImporter.cpp:387
 // and :1445, the day/night GetMap branches) fires when the host-injected tileMap is
 // missing. Upstream also fails the load there; the port logs and tolerates null
 // (tests mount areas without a tile map) — the deviation is noted at the log site.
@@ -35,7 +35,7 @@ function capture(fn) {
 
 const record = { name: "AR0000", header: {}, entities: {} };
 
-test("r1440 importArea without a tileMap logs 'No tile map available.' (AREImporter.cpp:396/:1445)", () => {
+test("r1440 importArea without a tileMap logs 'No tile map available.' (AREImporter.cpp:387/:1445)", () => {
 	const { lines, result } = capture(() => importArea(record, { gameData: {} }));
 	assert.ok(result, "port tolerates the null tileMap");
 	assert.ok(

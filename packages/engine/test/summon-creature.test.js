@@ -1,4 +1,4 @@
-// Interface::SummonCreature (Interface.cpp:1691–1828) on fakes: allegiance by EAM mode,
+// Interface::SummonCreature (Interface.cpp:1696–1833) on fakes: allegiance by EAM mode,
 // the summon sex mark, the party's summoning limit, the XP budget loop and the unsummon
 // effect copy.
 // SPDX-License-Identifier: GPL-2.0-or-later

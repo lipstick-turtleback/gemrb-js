@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1832 (plan §7.1 step 2): StatTriggerLinks' four stat-comparison families carried bare
-// `verified, unit-tested` markers. Oracles: Internal/GT/LT (Triggers.cpp:3145–3188),
+// `verified, unit-tested` markers. Oracles: Internal/GT/LT (Triggers.cpp:3155–3198),
 // ClassLevel/LevelInClass + GT/LT (:2698–2787, opposite operand orders), UnselectableVariable
 // family (:2789–2814, non-actors allowed), MovementRate family (:4341–4384, immobile → 0) and
 // CombatCounter GT/LT (:3292–3305, unsigned).
@@ -31,7 +31,7 @@ const rt = (target, game = {}) => ({
 
 const trig = (int0Parameter = 0, int1Parameter = 0) => ({ int0Parameter, int1Parameter });
 
-test("Internal/GT/LT compare a signed internal stat and bound the index at 15 (Triggers.cpp:3145–3188)", () => {
+test("Internal/GT/LT compare a signed internal stat and bound the index at 15 (Triggers.cpp:3155–3198)", () => {
 	const actor = mkActor({ internal: { 3: 42 } });
 	const r = rt(actor);
 	assert.equal(handlers.internal(null, trig(3, 42), r), 1);
@@ -45,7 +45,7 @@ test("Internal/GT/LT compare a signed internal stat and bound the index at 15 (T
 	assert.equal(handlers.internal(null, trig(-1, 0), r), 0, "int0 >>> 0 makes -1 a huge index");
 });
 
-test("ClassLevel keeps class in int0/value in int1; LevelInClass swaps them (Triggers.cpp:2698–2787)", () => {
+test("ClassLevel keeps class in int0/value in int1; LevelInClass swaps them (Triggers.cpp:2708–2797)", () => {
 	const actor = mkActor({ classLevels: { 2: 7 } }); // class 2 at level 7
 	const r = rt(actor);
 	assert.equal(handlers.classlevel(null, trig(2, 7), r), 1);
@@ -71,7 +71,7 @@ test("ClassLevel keeps class in int0/value in int1; LevelInClass swaps them (Tri
 	}
 });
 
-test("UnselectableVariable compares UnselectableTimer unsigned and accepts non-actors (Triggers.cpp:2789–2814)", () => {
+test("UnselectableVariable compares UnselectableTimer unsigned and accepts non-actors (Triggers.cpp:2799–2824)", () => {
 	const trigger = { Type: ScriptableType.ST_TRIGGER, UnselectableTimer: 5 };
 	const r = rt(trigger);
 	assert.equal(handlers.unselectablevariable(null, trig(5), r), 1);
@@ -83,7 +83,7 @@ test("UnselectableVariable compares UnselectableTimer unsigned and accepts non-a
 	assert.equal(handlers.unselectablevariable(null, trig(5), rt(null)), 0, "no target → 0");
 });
 
-test("MovementRate family reads the base stat and collapses to 0 when immobile (Triggers.cpp:4341–4384)", () => {
+test("MovementRate family reads the base stat and collapses to 0 when immobile (Triggers.cpp:4351–4394)", () => {
 	assert.equal(handlers.movementrate(null, trig(9), rt(mkActor({ movementRate: 9 }))), 1);
 	assert.equal(
 		handlers.movementrate(null, trig(9), rt(mkActor({ movementRate: 9, immobile: true }))),
@@ -101,7 +101,7 @@ test("MovementRate family reads the base stat and collapses to 0 when immobile (
 	assert.equal(handlers.movementrate(null, trig(0), rt({ Type: ScriptableType.ST_CONTAINER })), 0);
 });
 
-test("CombatCounter GT/LT compare the unsigned game counter (Triggers.cpp:3292–3305)", () => {
+test("CombatCounter GT/LT compare the unsigned game counter (Triggers.cpp:3302–3315)", () => {
 	const game = { combatCounter: 4 };
 	assert.equal(handlers.combatcountergt(null, trig(3), rt(null, game)), 1);
 	assert.equal(handlers.combatcountergt(null, trig(4), rt(null, game)), 0, "strictly greater");

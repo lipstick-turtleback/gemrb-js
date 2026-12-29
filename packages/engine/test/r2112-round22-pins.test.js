@@ -1,12 +1,12 @@
 // r2112 — round 22's four audits (casting, saves, drag-and-drop) shipped four defects plus two
 // stale-cite/doc rows. Each is pinned here:
 //   DRAG22-F1 (P1)  `DropDraggedItem` kept the ieDword `QuerySlotType` answer where the oracle
-//                   narrows it to `int Slottype` (GUIScript.cpp:9485, :9499). Every backpack row
+//                   narrows it to `int Slottype` (GUIScript.cpp:9504, :9499). Every backpack row
 //                   of the shipped slottype.2da is `-1`, so in the port `slottype !== -1` held,
 //                   `slottype & SLOT_WEAPON` was non-zero and `CanUseItemType` never reached its
-//                   `-1 → SLOT_INVENTORY` shortcut (Interface.cpp:2929–2931): a potion or misc
+//                   `-1 → SLOT_INVENTORY` shortcut (Interface.cpp:2934–2936): a potion or misc
 //                   item could not be dragged between backpack slots at all, and a wielded
-//                   cursed weapon refused *every* backpack drop (GUIScript.cpp:9530 skips that
+//                   cursed weapon refused *every* backpack drop (GUIScript.cpp:9549 skips that
 //                   gate for `Slottype == -1`).
 //   DRAG22-F2 (P3)  the split-amount window painted an invented item-description icon; upstream
 //                   `OpenItemAmountWindow` touches only controls 0, 6, 4, 3, 2, 1
@@ -16,7 +16,7 @@
 //   DRAG22-F4 (P4)  with nothing on the cursor the binding answers `None` (:9450–9452), not 0.
 //   SAVE22-F1 (P4)  `Damage`'s MOD_PERCENT multiplies an `ieDword` by an `int` (:4329): 32-bit
 //                   wrap first, division after. Double precision rounded the product.
-//   cast22    (P4)  a rule-12 marker on the missing-spell log (GSUtils.cpp:2218 is silent) and
+//   cast22    (P4)  a rule-12 marker on the missing-spell log (GSUtils.cpp:2247 is silent) and
 //                   the SpellCast cite range (:1346–1414, not :1423).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -44,7 +44,7 @@ import { HCStrings } from "../src/includes/strrefs.js";
 import { dropDraggedItem, isDraggingItem } from "../src/plugins/GUIScript/GUIScript.js";
 
 // ---------------------------------------------------------------------------------------------
-// The shipped slot table: rows named by slot index, field 0 = SLOTTYPE (Interface.cpp:2730–2800).
+// The shipped slot table: rows named by slot index, field 0 = SLOTTYPE (Interface.cpp:2735–2805).
 // Every backpack row carries -1, which Table reads as the ieDword 0xFFFFFFFF.
 const slottypeTable = new Table(UNHARDCODED_BG2EE["slottype.2da"], "slottype");
 const slotTable = new SlotTable(slottypeTable, () => false);
@@ -140,7 +140,7 @@ function world({ cursedWeapon = false } = {}) {
 		itemTypes: {
 			canUseItemType: (type, _item, _actor, feedback, _equipped, say) => {
 				seen.push(type);
-				// Interface.cpp:2929–2931 — "inventory is a special case, we allow any items to
+				// Interface.cpp:2934–2936 — "inventory is a special case, we allow any items to
 				// enter it".
 				if (type === -1) return SLOT.INVENTORY;
 				// A potion has no equipment ability and no weapon header, so the equip-feedback
@@ -183,7 +183,7 @@ test("DRAG22-F1: a potion drops between backpack slots (int Slottype == -1)", ()
 	assert.equal(
 		w.seen.at(-1),
 		-1,
-		"CanUseItemType is asked with the signed -1 (GUIScript.cpp:9499)",
+		"CanUseItemType is asked with the signed -1 (GUIScript.cpp:9518)",
 	);
 	assert.equal(res, ASI.SUCCESS, "the drop succeeds");
 	assert.deepEqual(
@@ -196,7 +196,7 @@ test("DRAG22-F1: a potion drops between backpack slots (int Slottype == -1)", ()
 	assert.equal(isDraggingItem(w.gs), false, "the cursor is cleared");
 });
 
-test("DRAG22-F1: a wielded cursed weapon does not refuse a backpack drop (GUIScript.cpp:9530)", () => {
+test("DRAG22-F1: a wielded cursed weapon does not refuse a backpack drop (GUIScript.cpp:9549)", () => {
 	const src = backpackRows[1];
 	const dst = backpackRows[3];
 	const w = world({ cursedWeapon: true });
@@ -224,7 +224,7 @@ test("DRAG22-F1 preservation: a real equip slot still runs the gate and refuses 
 	assert.equal(isDraggingItem(w.gs), true, "the item stays on the cursor");
 });
 
-test("DRAG22-F4: nothing on the cursor answers None (GUIScript.cpp:9450–9452)", () => {
+test("DRAG22-F4: nothing on the cursor answers None (GUIScript.cpp:9469–9471)", () => {
 	const w = world();
 	assert.equal(isDraggingItem(w.gs), false);
 	assert.equal(dropDraggedItem(w.gs, w.actor, -3), null, "Py_RETURN_NONE, not 0");
@@ -425,7 +425,7 @@ test("DRAG22-F3 preservation: a non-stackable item returns before any redraw (:6
 });
 
 // ---------------------------------------------------------------------------------------------
-// SAVE22-F1 — Actor::Damage MOD_PERCENT (Actor.cpp:4329).
+// SAVE22-F1 — Actor::Damage MOD_PERCENT (Actor.cpp:4367).
 function mkTarget(hp, maxHp) {
 	const t = new Actor({});
 	t.maximumValues[IE.IE_HITPOINTS] = 0; // lift the clamp to observe raw HP
@@ -436,7 +436,7 @@ function mkTarget(hp, maxHp) {
 	return t;
 }
 
-test("SAVE22-F1: MOD_PERCENT wraps the ieDword*int product before dividing (Actor.cpp:4329)", () => {
+test("SAVE22-F1: MOD_PERCENT wraps the ieDword*int product before dividing (Actor.cpp:4367)", () => {
 	const maxHp = 1000000007;
 	const dmg = 1000000009;
 	// The oracle's arithmetic, independently: `ieDword * int` promotes to unsigned 32-bit, so
@@ -463,12 +463,12 @@ test("cast22: the missing-spell log is a marked rule-12 addition; SpellCast cite
 	assert.match(
 		gsutils,
 		/port addition \(rule 12\)[\s\S]{0,200}Cast spell \$\{sender\.SpellResRef\} not found/,
-		"GSUtils.cpp:2218 is silent, so the log must say it is ours",
+		"GSUtils.cpp:2247 is silent, so the log must say it is ours",
 	);
 	const scriptable = readFileSync(
 		new URL("../src/core/Scriptable/Scriptable.js", import.meta.url),
 		"utf8",
 	);
-	assert.match(scriptable, /SpellCast \(Scriptable\.cpp:1346–1414\)/);
-	assert.doesNotMatch(scriptable, /SpellCast \(Scriptable\.cpp:1346–1423\)/);
+	assert.match(scriptable, /SpellCast \(Scriptable\.cpp:1349–1417\)/);
+	assert.doesNotMatch(scriptable, /SpellCast \(Scriptable\.cpp:1349–1426\)/);
 });

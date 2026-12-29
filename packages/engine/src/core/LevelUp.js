@@ -235,7 +235,7 @@ export function canLevelUp(actor, gameData, tables, opts = {}) {
 	return any ? { can: true, classes: out, dual: null } : { can: false, reason: "not-enough-xp" };
 }
 
-/** LUCommon.py:30–78, LevelUp.py:244–256 — picker levels are in class
+/** LUCommon.py:30–78, LevelUp.py:235–247 — picker levels are in class
  * order. A dual's advancing class is first even when stored in IE_LEVEL2.
  * Its former class stays in the second entry on both sides of the gain. */
 export function levelUpPickerLevels(actor, classes) {
@@ -295,8 +295,8 @@ export function profsPointsFromLevels(level1, level2, rate, index) {
 	return Math.floor(level2[index] / rate) - Math.floor(level1[index] / rate);
 }
 
-/** LevelUp.py:148–182 prepares gains on open. Levels and their CLAB callbacks
- * are written by Done (:471–478), after the proficiency and skill picks. */
+/** LevelUp.py:148–173 prepares gains on open. Levels and their CLAB callbacks
+ * are written by Done (:462–469), after the proficiency and skill picks. */
 export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 	// opts carries the injected game flags (isAnyEE/isIWD2/isPST) — hand them on, or the
 	// level check and the HP law disagree about the game.
@@ -315,7 +315,7 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 	// The picker's Level[] in class order — the oracle's `Level` global (LevelUp.py:149): the
 	// proficiency budget and the Done write both read it.
 	const picker = levelUpPickerLevels(actor, check.classes);
-	// LevelUp.py:180–183 — saves, THAC0 and lore first, **HP last** ("we set up these labels so
+	// LevelUp.py:171–174 — saves, THAC0 and lore first, **HP last** ("we set up these labels so
 	// late, so they can show the new HP"; LVL34-5, r2128).
 	setupSavingThrows(actor, gameData, tables, classes);
 	setupThaco(actor, gameData, tables, classes);
@@ -379,13 +379,13 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 		commit(withSpellSlots = false) {
 			if (committed) return;
 			committed = true;
-			// LevelUp.py:471–478 — the picker's Level[] is written to all three level stats, `0`
+			// LevelUp.py:462–469 — the picker's Level[] is written to all three level stats, `0`
 			// for a class the actor does not have, and IE_LEVEL/IE_LEVEL2 swap on DualSwap (the
 			// advancing class stored in IE_LEVEL2). LVL34-6, r2128.
 			const swap = Boolean(check.dual && check.dual.newIdx === 1);
 			const dest = swap ? [LEVEL_STATS[1], LEVEL_STATS[0], LEVEL_STATS[2]] : LEVEL_STATS;
 			for (let i = 0; i < LEVEL_STATS.length; i++) actor.setBase(dest[i], picker.level2[i] ?? 0);
-			// GUIScript.cpp:250–256,6171–6184 — SetPlayerStat rebuilds class
+			// GUIScript.cpp:250–256,6189–6202 — SetPlayerStat rebuilds class
 			// stats. Recompute once after the complete level layout is in place.
 			actor.createDerivedStats?.();
 			if (withSpellSlots) setupSpellSlots(actor, gameData, tables, classes);
@@ -394,7 +394,7 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 }
 
 /**
- * ReactivateBaseClass (LevelUp.py:515–610) — once the new class overtakes the old one, the
+ * ReactivateBaseClass (LevelUp.py:506–601) — once the new class overtakes the old one, the
  * base class's abilities come back: the profs stored in the hi-bits of each proficiency stat,
  * the better THAC0 and saves, and the old class's spell slots (plus its re-learnable priest
  * spells).
@@ -409,7 +409,7 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
  * `core/` → `GUIScripts/` boundary (rule 14); a missing one is reported, never silent.
  * `isBG2OrEE` is read the same way: absent is neither true nor false — a caller that reports
  * `isBG1` has answered it, and otherwise the proficiency limb is refused with a log
- * (LevelUp.py:532–533 asks `GameCheck.IsBG2OrEE()` unconditionally; W18-S3-02).
+ * (LevelUp.py:523–524 asks `GameCheck.IsBG2OrEE()` unconditionally; W18-S3-02).
  * @param {{name: string, level: number}} reactivated the class to restore
  * @param {{isBG2OrEE?: boolean, isBG1?: boolean, applyNamedEffect?: Function,
  *   getPriestSpellTable?: Function, getClassFlag?: Function, learnPriestSpells?: Function}} [opts]
@@ -418,7 +418,7 @@ export function prepareLevelUpActor(actor, gameData, tables, opts = {}) {
 export function reactivateBaseClass(actor, gameData, tables, reactivated, opts = {}) {
 	if (!reactivated?.name) return null;
 	const { name, level } = reactivated;
-	// LevelUp.py:532–533, :545–548 — upstream asks `GameCheck.IsBG2OrEE()` (bg2 | bg2ee,
+	// LevelUp.py:523–524, :536–539 — upstream asks `GameCheck.IsBG2OrEE()` (bg2 | bg2ee,
 	// GameCheck.py:39–40) itself. core/ cannot import GUIScripts/GameCheck.js (rule 14), so
 	// the module's answer arrives as `opts.isBG2OrEE`; GameCheck's families are disjoint
 	// (`IsBG1` is exactly "bg1", :30–31), so a caller that reports BG1 has answered this too.
@@ -428,15 +428,15 @@ export function reactivateBaseClass(actor, gameData, tables, reactivated, opts =
 	// (wave-18 W18-S3-02). `null` means "the game type is unknown" and refuses the limb below.
 	let isBG2OrEE = typeof opts.isBG2OrEE === "boolean" ? opts.isBG2OrEE : null;
 	if (isBG2OrEE === null && opts.isBG1 === true) isBG2OrEE = false;
-	// LevelUp.py:524–527 — force the fact PCF to run, so the action bar rebuilds
+	// LevelUp.py:515–518 — force the fact PCF to run, so the action bar rebuilds
 	const classId = actor.getStat(IE.IE_CLASS);
 	actor.setBaseNoPCF(IE.IE_CLASS, 0);
 	actor.setBase(IE.IE_CLASS, classId);
 
-	// LevelUp.py:529–550 — the stored proficiencies live in the hi three bits (level/2 picks)
+	// LevelUp.py:520–541 — the stored proficiencies live in the hi three bits (level/2 picks)
 	const profs = gameData.loadTable("weapprof", true);
 	if (!profs) Log(LogLevel.ERROR, "LevelUp", "ReactivateBaseClass: weapprof is unavailable.");
-	const offset = isBG2OrEE ? 8 : 0; // LevelUp.py:532–533 — skip bg1 weapprof.2da rows
+	const offset = isBG2OrEE ? 8 : 0; // LevelUp.py:523–524 — skip bg1 weapprof.2da rows
 	// Neither upstream limb may run on a guess: with no game-family answer the rows stay
 	// stored (the same observable outcome as the ApplyEffect seam's absence below) and the
 	// refusal is logged, where the silent BG1 arm used to be (rule 12, W18-S3-02).
@@ -471,7 +471,7 @@ export function reactivateBaseClass(actor, gameData, tables, reactivated, opts =
 		opts.applyNamedEffect(actor, "Proficiency", restored, stat); // GUIScript.cpp ApplyEffect
 	}
 
-	// LevelUp.py:552–557 — keep the better (lower) THAC0 of the two classes.
+	// LevelUp.py:543–548 — keep the better (lower) THAC0 of the two classes.
 	// The read is `ThacoTable.GetValue(Classes[1]-1, Level[1]-1, GTV_INT)`: a **row index** of
 	// the old class's CLASSID minus one, not a row name (LevelUp.py:131–132 fills `Classes` with
 	// clastext CLASSIDs, and the two namespaces disagree — a DRUID reads the FIGHTER_THIEF row).
@@ -497,7 +497,7 @@ export function reactivateBaseClass(actor, gameData, tables, reactivated, opts =
 		if (tmpThac0 < actor.getBase(IE.IE_TOHIT)) actor.ToHit.SetBase(tmpThac0);
 	}
 
-	// LevelUp.py:559–567 — and the better of each saving throw
+	// LevelUp.py:550–558 — and the better of each saving throw
 	const saveRef = gameData.loadTable("classes", true)?.queryField(name, "SAVE");
 	const saves = saveRef && saveRef !== "*" ? gameData.loadTable(saveRef, true) : null;
 	if (!saves)
@@ -514,7 +514,7 @@ export function reactivateBaseClass(actor, gameData, tables, reactivated, opts =
 		if (value < actor.getBase(stat)) actor.setBase(stat, value);
 	}
 
-	// LevelUp.py:569–601 — the old class's spell slots (and its re-learnable priest spells)
+	// LevelUp.py:560–592 — the old class's spell slots (and its re-learnable priest spells)
 	const classSkills = gameData.loadTable("clskills", true);
 	if (!classSkills) {
 		Log(LogLevel.ERROR, "LevelUp", "ReactivateBaseClass: clskills is unavailable.");
@@ -558,7 +558,7 @@ export function reactivateBaseClass(actor, gameData, tables, reactivated, opts =
 		if (count > book.getMemorizableSpellsCount(type, i, true))
 			book.setMemorizableSpellsCount(count, type, i);
 		if (wizard) continue;
-		// LevelUp.py:590–601 — re-learn what this class could cast at that level
+		// LevelUp.py:581–592 — re-learn what this class could cast at that level
 		if (typeof opts.learnPriestSpells !== "function" || typeof opts.getClassFlag !== "function") {
 			Log(
 				LogLevel.ERROR,
@@ -584,14 +584,14 @@ export function levelUpActor(actor, gameData, tables, opts = {}) {
 		tables,
 		opts,
 	);
-	// LevelUp.py:161,472–483 — read both class progressions before writing
+	// LevelUp.py:161,463–474 — read both class progressions before writing
 	// levels. Only bare core callers without GUI services use the slot helper.
 	const saveSpells = commit && opts.prepareSpellChanges?.(actor, result.classes);
-	// LevelUp.py:468–478 — SkillsSave precedes the level writes.
+	// LevelUp.py:459–469 — SkillsSave precedes the level writes.
 	if (commit) opts.saveAutomaticSkills?.(actor, result.classes);
 	commit?.(!saveSpells);
 	saveSpells?.();
-	// LevelUp.py:485–491 — after the level write, the new class may have overtaken the old one
+	// LevelUp.py:476–482 — after the level write, the new class may have overtaken the old one
 	result.reactivated = reactivatedClass
 		? reactivateBaseClass(actor, gameData, tables, reactivatedClass, opts)
 		: null;

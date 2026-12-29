@@ -10,7 +10,7 @@ import { Game } from "../src/core/Game.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 import { Movable } from "../src/core/Scriptable/Movable.js";
 
-test("ModifyDamage hands the hitting actor on (Actor.cpp:7731 Scriptable::As<Actor>)", () => {
+test("ModifyDamage hands the hitting actor on (Actor.cpp:7771 Scriptable::As<Actor>)", () => {
 	const victim = new Actor({});
 	const hitter = new Actor({});
 	assert.equal(hitter.Type, ScriptableType.ST_ACTOR);
@@ -32,7 +32,7 @@ test("GetRandomWalkCounter (Movable.h:178) feeds Map's return-home pass", () => 
 	assert.equal(m.getRandomWalkCounter(), 3);
 });
 
-test("HasSpecialDeathReaction reads death.2da by reacting row and dead column (Game.cpp:1330–1336)", async () => {
+test("HasSpecialDeathReaction reads death.2da by reacting row and dead column (Game.cpp:1334–1340)", async () => {
 	// a real Table: the fake this replaced had a rowIndex() the game's tables don't (crash on death)
 	const { Table } = await import("../src/core/Table.js");
 	const table = new Table("2DA V1.0\n0\n      MINSC JAHEIRA\nIMOEN 1     0\n");
@@ -201,7 +201,7 @@ test("GameData::GetVEFObject (GameData.cpp:259–280): VEF, else 2DA, else a lon
 	assert.equal(gd.getVEFObject("NOPE", false), null);
 });
 
-test("SetupWall builds a real polygon the hit test can query (Projectile.cpp:1152–1186)", async () => {
+test("SetupWall builds a real polygon the hit test can query (Projectile.cpp:1155–1189)", async () => {
 	const { Projectile } = await import("../src/core/Projectile.js");
 	const { Point } = await import("@gemrb-js/formats/core/Region.js");
 	const p = new Projectile();
@@ -214,7 +214,7 @@ test("SetupWall builds a real polygon the hit test can query (Projectile.cpp:115
 	assert.equal(p.Extension.wall.pointIn(new Point(900, 900)), false);
 });
 
-test("the CharAnimations avatar statics reach the actor and projectile porters — GetAvatarsCount (CharAnimations.cpp:219–222)", async () => {
+test("the CharAnimations avatar statics reach the actor and projectile porters — GetAvatarsCount (CharAnimations.cpp:231–234)", async () => {
 	const { createCharAnimationsFactory } = await import("../src/boot.js");
 	const { avatarTablesFromUnhardcoded } = await import("../src/core/Avatars.js");
 	const f = createCharAnimationsFactory(avatarTablesFromUnhardcoded());
@@ -224,7 +224,7 @@ test("the CharAnimations avatar statics reach the actor and projectile porters �
 	assert.equal(f.getAvatarStruct(1e6), null);
 });
 
-test("item type data: crit range/multiplier and armor penalties (Interface.cpp:2703–2727, 2866–2922)", async () => {
+test("item type data: crit range/multiplier and armor penalties (Interface.cpp:2708–2732, 2866–2922)", async () => {
 	const { ItemTypeTable } = await import("../src/core/Interface.js");
 	const { Table } = await import("../src/core/Table.js");
 	// 3 types: 0 misc (inventory only), 1 armor (slot bit 2 → column 1), 2 weapon (bit 256 → column 8)
@@ -250,7 +250,7 @@ test("item type data: crit range/multiplier and armor penalties (Interface.cpp:2
 	assert.equal(iwd2.getCriticalMultiplier(2), 3);
 });
 
-test("ClearActions drops a pending attack projectile and the dialog target (Scriptable.cpp:441–486)", async () => {
+test("ClearActions drops a pending attack projectile and the dialog target (Scriptable.cpp:444–489)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const a = new Actor({});
 	let target = "me";
@@ -268,7 +268,7 @@ test("ClearActions drops a pending attack projectile and the dialog target (Scri
 	assert.ok(a.attackProjectile, "skipFlags 4 keeps it");
 });
 
-test("HandleAnkhegStance reads the animation type from the actor's anims (Movable.cpp:979–991)", async () => {
+test("HandleAnkhegStance reads the animation type from the actor's anims (Movable.cpp:964–976)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const a = new Actor({});
 	let stance = null;
@@ -280,7 +280,7 @@ test("HandleAnkhegStance reads the animation type from the actor's anims (Movabl
 	assert.notEqual(stance, null, "was an unset getAnimationType service: ankhegs never emerged");
 });
 
-test("TryToHide (Actor.cpp:11099–11168) calls HideFailed (Actor.cpp:11036–11064): ref_lightness 43, signed light math, stealth disabled on failure", async () => {
+test("TryToHide (Actor.cpp:11173–11242) calls HideFailed (Actor.cpp:11110–11138): ref_lightness 43, signed light math, stealth disabled on failure", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const mk = (lightness, rollValue) => {
@@ -319,7 +319,7 @@ test("TryToHide (Actor.cpp:11099–11168) calls HideFailed (Actor.cpp:11036–11
 	assert.equal(mk(0, 69).a.tryToHide(), false);
 });
 
-test("Verbal is the constant table of Actor.h:381–438, not a set of unset services", async () => {
+test("Verbal is the constant table of Actor.h:380–437, not a set of unset services", async () => {
 	const { Verbal } = await import("../src/core/Scriptable/Actor.js");
 	assert.equal(Verbal.Die, 19);
 	assert.equal(Verbal.Damage, 18);
@@ -330,7 +330,7 @@ test("Verbal is the constant table of Actor.h:381–438, not a set of unset serv
 	assert.equal(Verbal.count, 100);
 });
 
-test("GetPartyComment: interact.2da drives V2 banter; I_DIALOG is 6 (Actor.cpp:3661–3741)", async () => {
+test("GetPartyComment: interact.2da drives V2 banter; I_DIALOG is 6 (Actor.cpp:3671–3751)", async () => {
 	const { Actor, I } = await import("../src/core/Scriptable/Actor.js");
 	const { Table } = await import("../src/core/Table.js");
 	// a "*" cell reads as the default value (2DAImporter.cpp:110); a "*" default means banter
@@ -380,7 +380,7 @@ test("dice-count AoE targets roll through core->Roll when no roll is injected (P
 	assert.deepEqual([...counts], [3]);
 });
 
-test("EXTRACOUNT decrements the area variable on death (Actor.cpp:5725–5743)", async () => {
+test("EXTRACOUNT decrements the area variable on death (Actor.cpp:5763–5781)", async () => {
 	const { ieVarsMap } = await import("@gemrb-js/formats/core/ie_types.js");
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
@@ -394,7 +394,7 @@ test("EXTRACOUNT decrements the area variable on death (Actor.cpp:5725–5743)",
 	assert.equal(locals.get("EXTRACOUNT2"), 2, "was set as an object property");
 });
 
-test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:351–376, GSUtils.cpp:397)", async () => {
+test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:351–376, GSUtils.cpp:399)", async () => {
 	const { GameData } = await import("../src/core/GameData.js");
 	const { Store } = await import("../src/core/Store.js");
 	const { removeStoreItem, storeCountItems } = await import("../src/core/GameScript/GSUtils.js");
@@ -447,7 +447,7 @@ test("GameData::GetStore builds a Store, so RemoveStoreItem works (GameData.cpp:
 	assert.equal(storeCountItems("BAG01", "POTN08", gd), 0);
 });
 
-test("ReadItem's tail: random treasure, iwd gold roll, SanitizeItem; a bad entry is dropped (Interface.cpp:3229–3256)", async () => {
+test("ReadItem's tail: random treasure, iwd gold roll, SanitizeItem; a bad entry is dropped (Interface.cpp:3231–3258)", async () => {
 	const { readItem } = await import("../src/core/Interface.js");
 	const { CREItem, IE_INV_ITEM } = await import("../src/core/Inventory.js");
 	const potion = { Flags: 0, MaxStackAmount: 10, LoreToID: 0, getExtHeader: () => null };
@@ -514,7 +514,7 @@ test("Highlightable members default as upstream; a container outline draws (High
 	assert.ok(drawn.length >= 1 && drawn.every((col) => col && "r" in col));
 });
 
-test("CanMoveItem: 0 undroppable, -1 an item, the stack for gold (Interface.cpp:3632–3645)", async () => {
+test("CanMoveItem: 0 undroppable, -1 an item, the stack for gold (Interface.cpp:3630–3643)", async () => {
 	const { canMoveItem } = await import("../src/core/Interface.js");
 	const svc = { goldResRef: "MISC07", hasFeature: () => false };
 	assert.equal(canMoveItem({ Flags: 8, ItemResRef: "SW1H01", Usages: [1] }, svc), 0);
@@ -529,7 +529,7 @@ test("CanMoveItem: 0 undroppable, -1 an item, the stack for gold (Interface.cpp:
 	assert.equal(canMoveItem({ Flags: 0, ItemResRef: "misc07", Usages: [25] }, svc), 25);
 });
 
-test("TryToHide truncates the IWD2 light penalty after unsigned multiplication (Actor.cpp:11153–11160)", async () => {
+test("TryToHide truncates the IWD2 light penalty after unsigned multiplication (Actor.cpp:11227–11234)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const mk = (rollValue) => {
@@ -542,7 +542,7 @@ test("TryToHide truncates the IWD2 light penalty after unsigned multiplication (
 			game: { getCurrentArea: () => ({ getLightLevel: () => 61 }) },
 			gameData: { loadTable: () => ({ queryFieldSigned: () => 64 }) },
 		};
-		a.third = true; // IWD2 branch (Actor.cpp:11150–11156)
+		a.third = true; // IWD2 branch (Actor.cpp:11224–11230)
 		a.fxqueue = { svc: () => ({ resolveEffect: () => -1 }), createEffect: () => ({}) };
 		a.luckyRoll = () => rollValue;
 		a.getArmorSkillPenalty = () => 0;

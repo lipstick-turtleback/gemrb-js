@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The six early returns of `GameControl::UpdateCursor` (GameControl.cpp:1349–1490) that fire
+// The six early returns of `GameControl::UpdateCursor` (GameControl.cpp:1356–1497) that fire
 // before the EA decision — the limbs packages/engine-docs/mechanics/interface/interaction.md §1 lists
 // but interaction.test.js does not touch:
 //
@@ -75,7 +75,7 @@ const run = (context) => {
 	return context.lastCursor;
 };
 
-test("an invisible enemy in a blocked cell answers WALK, not the EA decision (GameControl.cpp:1363–1371)", () => {
+test("an invisible enemy in a blocked cell answers WALK, not the EA decision (GameControl.cpp:1370–1378)", () => {
 	// The hostile EA would otherwise give ATTACK: the arm's whole point is the return.
 	const hidden = actor({ ea: IE.EA_EVILCUTOFF, invisible: true });
 	assert.equal(
@@ -93,7 +93,7 @@ test("an invisible enemy in a blocked cell answers WALK, not the EA decision (Ga
 	);
 });
 
-test("a ground cursor of IE_CURSOR_INVALID latches BLOCKED (GameControl.cpp:1360–1363)", () => {
+test("a ground cursor of IE_CURSOR_INVALID latches BLOCKED (GameControl.cpp:1367–1370)", () => {
 	assert.equal(
 		run(ctx({ ground: CURSOR.IE_CURSOR_INVALID, lastCursor: CURSOR.IE_CURSOR_TALK })),
 		CURSOR.IE_CURSOR_BLOCKED,
@@ -105,14 +105,14 @@ test("a ground cursor of IE_CURSOR_INVALID latches BLOCKED (GameControl.cpp:1360
 	);
 });
 
-test("a travel region is refused while only NPCs are selected (GameControl.cpp:1404–1407)", () => {
+test("a travel region is refused while only NPCs are selected (GameControl.cpp:1411–1414)", () => {
 	const travel = CURSOR.IE_CURSOR_TRAVEL;
 	assert.equal(run(ctx({ ground: travel, onlyNPCs: true })), CURSOR.IE_CURSOR_BLOCKED);
 	// Without the gate the travel cursor survives: the arm is the selection rule, not the region.
 	assert.equal(run(ctx({ ground: travel, onlyNPCs: false })), travel);
 });
 
-test("a door or container whose cursor is INVALID latches BLOCKED after the recheck (GameControl.cpp:1423–1426)", () => {
+test("a door or container whose cursor is INVALID latches BLOCKED after the recheck (GameControl.cpp:1430–1433)", () => {
 	const expired = { Type: 4, visible: () => true, getCursor: () => CURSOR.IE_CURSOR_INVALID };
 	assert.equal(
 		run(ctx({ overMe: expired, lastCursor: CURSOR.IE_CURSOR_WALK })),

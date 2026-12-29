@@ -2,7 +2,7 @@
 // The op 146 / 148 laws of packages/engine-docs/mechanics/magic/spell-cast-opcode.md, driven through the
 // real handlers. The names→numbers come from the vendored BG2:EE effects.ids, so the page's
 // 0x92/0x93/0x94 are pinned from data, not from the test's own table:
-//  - op 146 refuses on a dead caster (FXOpcodes.cpp:4745–4750);
+//  - op 146 refuses on a dead caster (FXOpcodes.cpp:4772–4777);
 //  - Parameter2 == 0 (or a container/door/infopoint at fx.Pos with no actor target) queues
 //    `ForceSpellRES("<Resource>",[-1],<Parameter1>)` in **front** of the caster's queue and fires
 //    ImmediateEvent (:4761–4770); modes 1 and 2 cast instantly at CasterLevel / Parameter1 and
@@ -91,13 +91,13 @@ test("the three opcode numbers and the two registration flags", () => {
 	const reg = registry();
 	assert.equal(reg.getOpcodeDesc(146).name, "Spell:Cast");
 	assert.equal(reg.getOpcodeDesc(148).name, "Spell:CastPoint");
-	// FXOpcodes.cpp:4741/4798 — only op 146 carries EFFECT_NO_ACTOR
+	// FXOpcodes.cpp:4768/4798 — only op 146 carries EFFECT_NO_ACTOR
 	assert.ok(reg.getOpcodeDesc(146).flags & EFFECT_FLAGS.NO_ACTOR, "op 146 is EFFECT_NO_ACTOR");
 	assert.equal(reg.getOpcodeDesc(148).flags & EFFECT_FLAGS.NO_ACTOR, 0, "op 148 is not");
 	assert.equal(reg.getOpcodeDesc(147).flags & EFFECT_FLAGS.NO_ACTOR, 0, "op 147 is not");
 });
 
-test("op 146: a dead caster vetoes every mode (FXOpcodes.cpp:4745–4750)", () => {
+test("op 146: a dead caster vetoes every mode (FXOpcodes.cpp:4772–4777)", () => {
 	const cast = fn(registry(), 146);
 	for (const Parameter2 of [0, 1, 2]) {
 		const dead = owner({ dead: true });
@@ -185,7 +185,7 @@ test("op 146 with no actor target: a container at fx.Pos is refetched as the tar
 	assert.equal(bare.events, 0);
 });
 
-test("the non-actor probe only runs with no actor target, so mode 1 stays instant (FXOpcodes.cpp:4753)", () => {
+test("the non-actor probe only runs with no actor target, so mode 1 stays instant (FXOpcodes.cpp:4780)", () => {
 	// `bool allowsNATarget = !target && map;` — the container/door/infopoint scan is skipped
 	// whenever a Target exists, even if one sits exactly on fx.Pos.
 	const door = { kind: "container" };
@@ -257,7 +257,7 @@ test("op 146 modes 1 and 2 cast instantly and restore the caster's SpellResRef",
 	assert.equal(mode9.casts.at(-1).level, 4, "everything above 1 falls into the provided-level arm");
 });
 
-test("op 148: no dead gate, point text, and the two instant modes (FXOpcodes.cpp:4798–4828)", () => {
+test("op 148: no dead gate, point text, and the two instant modes (FXOpcodes.cpp:4825–4855)", () => {
 	const cast = fn(registry(), 148);
 	const dead = owner({ dead: true });
 	dead.services.scriptRuntime = { generateAction: (text) => ({ text }) };

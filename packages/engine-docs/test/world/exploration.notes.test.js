@@ -2,8 +2,8 @@
 // packages/engine-docs/mechanics/world/exploration.md §"Map notes and the area map" — the map-note
 // model and its three operations. Oracle: MapNote ctors and colour clamp (Map.cpp:144–157),
 // MapNote::GetColor's nine-colour table (Map.cpp:159–174, literals from includes/RGBAColor.h:95–105),
-// AddMapNote (Map.cpp:2780–2785), RemoveMapNote (Map.cpp:2787–2795) and MapNoteAtPoint
-// (Map.cpp:2797–2806). Port: core/Map.js MapNote (275–311), addMapNote (1987–2015),
+// AddMapNote (Map.cpp:2773–2778), RemoveMapNote (Map.cpp:2780–2788) and MapNoteAtPoint
+// (Map.cpp:2790–2799). Port: core/Map.js MapNote (275–311), addMapNote (1987–2015),
 // removeMapNote (3294–3300), mapNoteAtPoint (526–531).
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -36,7 +36,7 @@ test("the colour index clamps to 0..8 and GetColor returns the literal table (Ma
 	});
 });
 
-test("adding at a point replaces an editable note but keeps a readonly one (Map.cpp:2780–2795)", () => {
+test("adding at a point replaces an editable note but keeps a readonly one (Map.cpp:2773–2788)", () => {
 	const map = new AreaMap("AR0001", null, {});
 	const at = new Point(100, 200);
 
@@ -70,7 +70,7 @@ test("adding at a point replaces an editable note but keeps a readonly one (Map.
 	assert.equal(map.getMapNoteCount(), 1, "a second removal is a no-op: only readonly is left");
 });
 
-test("MapNoteAtPoint scans backwards and needs Distance < radius strictly (Map.cpp:2797–2806)", () => {
+test("MapNoteAtPoint scans backwards and needs Distance < radius strictly (Map.cpp:2790–2799)", () => {
 	const map = new AreaMap("AR0001", null, {});
 	const older = note(1);
 	const newer = note(2);

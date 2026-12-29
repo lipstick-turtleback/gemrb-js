@@ -1,4 +1,4 @@
-// Interface::InitVideo (Interface.cpp:1083–1092) and InitAudio (:1095–1149):
+// Interface::InitVideo (Interface.cpp:1084–1093) and InitAudio (:1095–1149):
 // driver selection, throw-on-missing/failed-init, music list dispatch on
 // HAS_SONGLIST, and the audio member construction.
 // SPDX-License-Identifier: GPL-2.0-or-later

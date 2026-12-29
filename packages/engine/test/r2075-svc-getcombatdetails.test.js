@@ -1,6 +1,6 @@
 // r2075 pins: FA-23 slice 9 — GetCombatDetails, the third name for one binding.
 //
-// `GemRB.GetCombatDetails(globalID, leftOrRight)` (GUIScript.cpp:12089–12179) is the report the
+// `GemRB.GetCombatDetails(globalID, leftOrRight)` (GUIScript.cpp:12109–12199) is the report the
 // records window prints and the inventory computes its style AC bonus from. The port had it on the
 // facade as the binding, and the GUI scripts also read it as `svc.combatDetails` — a third spelling
 // that exists nowhere, so both GUIREC's "to hit" line and GUICommon's GetACStyleBonus silently lost

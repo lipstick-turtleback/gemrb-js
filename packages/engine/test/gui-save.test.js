@@ -99,7 +99,7 @@ test("GUISAVE presents an empty row and accepts a name through the edit control"
 	assert.equal(dialog.focusedView(), name);
 	assert.equal(dialog.getControl(7).isDisabled(), true);
 	// MakeDefault (GUISAVE.py:243): Return is the Save button's window hotkey, which
-	// Window::DispatchKey runs before the focused edit (Window.cpp:463–469).
+	// Window::DispatchKey runs before the focused edit (Window.cpp:466–472).
 	assert.equal(dialog.hotKeys.has(GEM_KEY.RETURN), true);
 	menu.key(GEM_KEY.RETURN);
 	assert.deepEqual(saved, []);

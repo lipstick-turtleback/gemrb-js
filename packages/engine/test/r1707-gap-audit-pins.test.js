@@ -268,8 +268,8 @@ test("GD-2: SetExpansion(0) sets PlayMode 2 and re-places every PC", () => {
 		{ InParty: 2, PCStats: {} },
 	];
 	game.setExpansion(0);
-	assert.deepEqual(placed, [2, 1], "`while (i--)` visits size-1 … 0 (Game.cpp:2379)");
-	assert.equal(getDictionary().get("PlayMode"), 2, "the PlayMode hack (Game.cpp:2377)");
+	assert.deepEqual(placed, [2, 1], "`while (i--)` visits size-1 … 0 (Game.cpp:2463)");
+	assert.equal(getDictionary().get("PlayMode"), 2, "the PlayMode hack (Game.cpp:2461)");
 });
 
 test("GD-2b: SetExpansion(n) only upgrades and never re-places the party", () => {
@@ -307,7 +307,7 @@ test("GD-3: entering an area runs Maze.CustomizeArea for an AREA_OVERRIDE game o
 		game.placePersistents = () => {};
 		return game;
 	};
-	// Game.cpp:706–714 guards on GFFlags::AREA_OVERRIDE
+	// Game.cpp:709–717 guards on GFFlags::AREA_OVERRIDE
 	makeGame((flag) => flag === GFFlags.AREA_OVERRIDE).getMap("AR0000", true);
 	assert.deepEqual(calls, [["Maze", "CustomizeArea"]]);
 	calls.length = 0;
@@ -386,7 +386,7 @@ test("MAP-1: the NPCBump fallback effect uses the seconds timing mode, not ticks
 	const body = src.slice(start, src.indexOf("DeleteActor (Map.cpp", start));
 	assert.ok(
 		body.includes("FX_DURATION.INSTANT_LIMITED)"),
-		"Map.cpp:554's FX_DURATION_INSTANT_LIMITED (0)",
+		"cf82209b, Map.cpp line 554's FX_DURATION_INSTANT_LIMITED (0)",
 	);
 	assert.ok(
 		!body.includes("INSTANT_LIMITED_TICKS"),
@@ -406,10 +406,10 @@ test("MAP-2: painting a search map with no tile props warns once instead of vani
 });
 
 test("MAP-3: a dead script's slot is released after Update (documented deviation)", () => {
-	// Scriptable.cpp:349–354 keeps a dead script in its slot (the Holder copy means
+	// Scriptable.cpp:352–357 keeps a dead script in its slot (the Holder copy means
 	// `script.reset()` only drops the local reference) and GameScript::Update has no
 	// `dead` test, so upstream keeps re-evaluating it. The port follows the header's
-	// intent (GameScript.h:361 "should be deleted when done running") and releases it —
+	// intent (GameScript.h:367 "should be deleted when done running") and releases it —
 	// recorded in docs/engine/decisions.md (r1707).
 	const calls = [];
 	const scriptable = new Scriptable(2 /* ST_TRIGGER */, { hasFeature: () => false });
@@ -451,7 +451,7 @@ test("MAP-5: UpdateFog without a fog bitmap still runs the actor/spawn pass", ()
 	const spawn = { id: "spawn" };
 	const triggered = [];
 	let explored = 0;
-	map.spawns = [spawn]; // Map.cpp:3116–3118 triggers points from the map's own list, in order
+	map.spawns = [spawn]; // Map.cpp:3109–3111 triggers points from the map's own list, in order
 	map.getSpawnRadius = () => spawn;
 	map.triggerSpawn = (s) => triggered.push(s);
 	map.exploreMapChunk = () => {

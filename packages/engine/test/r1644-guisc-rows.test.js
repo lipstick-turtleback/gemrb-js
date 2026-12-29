@@ -3,7 +3,7 @@
 //    the whole pane to the host. The ported OnLoad now loads GUIW window 12 through the
 //    facade, or binds the pane a host already mounted, and says which side owns it;
 //  - w9-GUISC-8 re-pin: `Clock.UpdateClock` is dispatched by the engine again
-//    (Game.cpp:1444) and its dial refresher lives in Clock.js, not in the host;
+//    (Game.cpp:1448) and its dial refresher lives in Clock.js, not in the host;
 //  - w9-GUISC-11 / -16 disproven for the BG2:EE target: `Game.CheckKarachUpgrade` exists
 //    only in `pst/Game.py` and `GUISPL` only in `iwd2/GUISPL.py`, so upstream's own
 //    `RunFunction`/`import` fail exactly as the port's logged refusal does.

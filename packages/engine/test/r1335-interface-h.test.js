@@ -31,9 +31,9 @@ import {
 	setQuestsIni,
 } from "../src/core/Interface.js";
 
-// --- GetPalette16/32/256 (Interface.h:400–402) ----------------------------------------
+// --- GetPalette16/32/256 (Interface.h:402–404) ----------------------------------------
 
-test("palette accessors fall back to palette 0 on an out-of-range idx (Interface.h:400–402)", () => {
+test("palette accessors fall back to palette 0 on an out-of-range idx (Interface.h:402–404)", () => {
 	try {
 		const p0 = { colors: ["zero"] };
 		const p1 = { colors: ["one"] };
@@ -55,9 +55,9 @@ test("palette accessors fall back to palette 0 on an out-of-range idx (Interface
 	}
 });
 
-// --- SetGame/GetGame (Interface.h:478–482) ---------------------------------------------
+// --- SetGame/GetGame (Interface.h:480–484) ---------------------------------------------
 
-test("setGame/getGame is the canonical core->GetGame() home (Interface.h:478–482)", () => {
+test("setGame/getGame is the canonical core->GetGame() home (Interface.h:480–484)", () => {
 	assert.equal(getGame(), null, "no game before boot");
 	const fake = { kind: "game" };
 	setGame(fake);
@@ -66,7 +66,7 @@ test("setGame/getGame is the canonical core->GetGame() home (Interface.h:478–4
 	assert.equal(getGame(), null);
 });
 
-// --- GetPartyINI/GetBeastsINI/GetQuestsINI (Interface.h:469–480) ------------------------
+// --- GetPartyINI/GetBeastsINI/GetQuestsINI (Interface.h:471–482) ------------------------
 
 test("party/beasts/quests INI getters default to null (BG2 ships none; Interface.cpp:572–606)", () => {
 	assert.equal(getPartyIni(), null);
@@ -85,7 +85,7 @@ test("party/beasts/quests INI getters default to null (BG2 ships none; Interface
 	assert.equal(getPartyIni(), null);
 });
 
-// --- GetResDataINI store (Interface.h:473–476, Interface.cpp:1127–1136) ------------------
+// --- GetResDataINI store (Interface.h:475–478, Interface.cpp:1128–1137) ------------------
 
 test("setIniResdata/getIniResdata round trip (Interface::INIresdata)", () => {
 	const ini = { getKeyAsInt: () => 3 };
@@ -95,9 +95,9 @@ test("setIniResdata/getIniResdata round trip (Interface::INIresdata)", () => {
 	assert.equal(getIniResdata(), null);
 });
 
-// --- SetEventFlag/ResetEventFlag (Interface.h:719–725) — already canonical, pinned here --
+// --- SetEventFlag/ResetEventFlag (Interface.h:726–732) — already canonical, pinned here --
 
-test("event flag inline accessors set/reset bits (Interface.h:714–720)", () => {
+test("event flag inline accessors set/reset bits (Interface.h:721–727)", () => {
 	setEventFlagValue(0);
 	setEventFlag(EventFlags.CONTROL | EventFlags.ACTION);
 	assert.equal(getEventFlag(), EventFlags.CONTROL | EventFlags.ACTION);

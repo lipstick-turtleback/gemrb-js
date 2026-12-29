@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port addition: no upstream counterpart (rule 25; CAMPAIGN-1). GemRB has the campaign's name in the save
-// (Game.h:275) and an action that only logs (Actions.cpp:7877–7881).
+// (Game.h:275) and an action that only logs (Actions.cpp:7905–7909).
 
 /**
  * A campaign beside the game's own one, as CAMPAIGN.2DA of the Enhanced Editions describes it: a row names the

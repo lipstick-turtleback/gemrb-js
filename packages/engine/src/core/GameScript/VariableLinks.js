@@ -17,7 +17,7 @@ const equal = (a, b) => a === b;
 const greater = (a, b) => a > b;
 const less = (a, b) => a < b;
 
-/** Signed comparisons, with an invalid-scope veto (Triggers.cpp:666–735). */
+/** Signed comparisons, with an invalid-scope veto (Triggers.cpp:670–739). */
 function compareVariable(compare, context = "") {
 	return (sender, trigger, { variables }) => {
 		const value = variables.checkVariable(sender, trigger.string0Parameter, context);
@@ -31,7 +31,7 @@ function compareVariables(compare, context = "") {
 		if (first === null) return false;
 		const second = variables.checkVariable(sender, trigger.string1Parameter, context);
 		if (second === null) return false;
-		// Explicit Globals/Locals compare unsigned words (Triggers.cpp:737–777).
+		// Explicit Globals/Locals compare unsigned words (Triggers.cpp:741–781).
 		return context ? compare(first, second) : compare(first | 0, second | 0);
 	};
 }
@@ -41,7 +41,7 @@ function clock(sender, runtime, real) {
 	return (real ? (game?.realTime ?? 0) : (game?.gameTime ?? sender.svc().getGameTime())) >>> 0;
 }
 
-/** Global and real-time timer comparisons (Triggers.cpp:779–837). */
+/** Global and real-time timer comparisons (Triggers.cpp:783–841). */
 function compareTimer(compare, real = false, allowZero = () => false) {
 	return (sender, trigger, runtime) => {
 		const value = runtime.variables.checkVariable(
@@ -69,13 +69,13 @@ function writeTimer(sender, action, runtime, seconds, real = false) {
 
 const setGlobal = (sender, action, { variables }) =>
 	variables.setVariable(sender, action.string0Parameter, action.int0Parameter); // Actions.cpp:108–111
-const globalsEqual = compareVariables(equal, "GLOBAL"); // Triggers.cpp:737–742
+const globalsEqual = compareVariables(equal, "GLOBAL"); // Triggers.cpp:741–746
 const incrementOnce = (sender, action, { variables }) => {
 	if (variables.checkVariable(sender, action.string0Parameter)) return;
 	variables.setVariable(sender, action.string0Parameter, 1);
 	const value = variables.checkVariable(sender, action.string1Parameter);
 	variables.setVariable(sender, action.string1Parameter, value + action.int0Parameter);
-}; // Actions.cpp:3437–3447
+}; // Actions.cpp:3440–3450
 
 export const variableActionLinks = [
 	["globalset", setGlobal, AF_MERGESTRINGS],
@@ -86,8 +86,8 @@ export const variableActionLinks = [
 			variables.setVariable(sender, action.string1Parameter, value);
 		},
 		AF_MERGESTRINGS,
-	], // Actions.cpp:3403–3407
-	// IncrementGlobal (Actions.cpp:3428–3433) lives in ActionLinks.js only: this file's copy was
+	], // Actions.cpp:3406–3410
+	// IncrementGlobal (Actions.cpp:3431–3436) lives in ActionLinks.js only: this file's copy was
 	// registered second and never reached (wave-16 W16-S6-04).
 	["incrementglobalonce", incrementOnce, AF_MERGESTRINGS],
 	["incrementglobalonceex", incrementOnce, 0],
@@ -124,7 +124,7 @@ export const variableActionLinks = [
 		},
 		AF_MERGESTRINGS,
 	],
-	// SetGlobalTint (Actions.cpp:5714–5718) — verified, unit-tested (boot.test.js):
+	// SetGlobalTint (Actions.cpp:5742–5746) — verified, unit-tested (boot.test.js):
 	// (kept in VariableLinks after setglobal: findLink is a startsWith prefix match, so a
 	//  setglobaltint entry in an earlier array would shadow setglobal)
 	[
@@ -201,7 +201,7 @@ export const variableTriggerLinks = [
 		(sender, trigger, { variables }) =>
 			variables.variableExists(sender, trigger.string0Parameter, trigger.string1Parameter),
 		0,
-	], // Triggers.cpp:840–846
+	], // Triggers.cpp:844–850
 	["localsequal", compareVariables(equal, "LOCALS"), 0],
 	["localsgt", compareVariables(greater, "LOCALS"), 0],
 	["localslt", compareVariables(less, "LOCALS"), 0],
@@ -220,13 +220,13 @@ export const variableTriggerLinks = [
 			return 1;
 		},
 		0,
-	], // Triggers.cpp:4881–4886
-	["timeractive", (sender, trigger) => sender.timerActive(trigger.int0Parameter >>> 0), 0], // Triggers.cpp:4072–4078
-	["timerexpired", (sender, trigger) => sender.timerExpired(trigger.int0Parameter >>> 0), 0], // Triggers.cpp:4064–4070
-	// BitCheck / GlobalBit combinations (Triggers.cpp:507–622). The valid flag
+	], // Triggers.cpp:4891–4896
+	["timeractive", (sender, trigger) => sender.timerActive(trigger.int0Parameter >>> 0), 0], // Triggers.cpp:4082–4088
+	["timerexpired", (sender, trigger) => sender.timerExpired(trigger.int0Parameter >>> 0), 0], // Triggers.cpp:4074–4080
+	// BitCheck / GlobalBit combinations (Triggers.cpp:511–626). The valid flag
 	// is the engine's null-scope veto (checkVariable returns null when absent).
 	[
-		"bitcheck", // also "globalband" (GameScript.cpp:160 alias)
+		"bitcheck", // also "globalband" (GameScript.cpp:164 alias)
 		(sender, trigger, { variables }) => {
 			const value = variables.checkVariable(sender, trigger.string0Parameter, "");
 			return value !== null && value & trigger.int0Parameter ? 1 : 0;
@@ -266,7 +266,7 @@ export const variableTriggerLinks = [
 		TF_MERGESTRINGS,
 	],
 	[
-		"triggersetglobal", // iwd2, never used (Triggers.cpp:608–613)
+		"triggersetglobal", // iwd2, never used (Triggers.cpp:612–617)
 		(sender, trigger, { variables }) => {
 			variables.setVariable(sender, trigger.string0Parameter, trigger.int0Parameter);
 			return 1;
@@ -282,7 +282,7 @@ export const variableTriggerLinks = [
 		TF_MERGESTRINGS,
 	],
 ];
-// "globalband" is an alias of BitCheck (GameScript.cpp:160).
+// "globalband" is an alias of BitCheck (GameScript.cpp:164).
 variableTriggerLinks.push([
 	"globalband",
 	variableTriggerLinks.find(([n]) => n === "bitcheck")[1],

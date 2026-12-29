@@ -61,9 +61,9 @@ function captureLogs(fn) {
 	}
 }
 
-// --- damage.2da pass (Actor.cpp:1785–1803) -------------------------------------------
+// --- damage.2da pass (Actor.cpp:1788–1806) -------------------------------------------
 
-test("applyDamageTable overwrites the damage statics; '*' resets a ResRef (Actor.cpp:1790–1796)", () => {
+test("applyDamageTable overwrites the damage statics; '*' resets a ResRef (Actor.cpp:1793–1799)", () => {
 	const snapshot = [
 		[...damageMainResources],
 		[...damageSparks],
@@ -87,7 +87,7 @@ test("applyDamageTable overwrites the damage statics; '*' resets a ResRef (Actor
 		assert.equal(damageGradients[0], 42);
 		assert.equal(damageBlendFlags[1], true, "BLEND > 0");
 		assert.equal(damageBlendFlags[0], false);
-		applyDamageTable(null); // missing table is a no-op (Actor.cpp:1785 `if (tm)`)
+		applyDamageTable(null); // missing table is a no-op (Actor.cpp:1788 `if (tm)`)
 		assert.equal(damageMainResources[0], "MROW0");
 	} finally {
 		damageMainResources.splice(0, damageMainResources.length, ...snapshot[0]);
@@ -144,7 +144,7 @@ test("damage statics carry the upstream defaults (Actor.cpp:175–207)", () => {
 	assert.equal(DAMAGE.DL_ACID, 13);
 });
 
-test("playDamageAnimation uses the statics + DL_* spark levels (Actor.cpp:2432–2502)", () => {
+test("playDamageAnimation uses the statics + DL_* spark levels (Actor.cpp:2435–2505)", () => {
 	const added = [];
 	const ctx = {
 		getAnims: () => ({ getBloodColor: () => 0 }),
@@ -174,7 +174,7 @@ test("playDamageAnimation uses the statics + DL_* spark levels (Actor.cpp:2432�
 	};
 	Actor.prototype.playDamageAnimation.call(jelly, 1, true);
 	assert.deepEqual(added, [["BLOODS", 51, 22, 1]]);
-	// unknown type logs and returns (Actor.cpp:2493–2494)
+	// unknown type logs and returns (Actor.cpp:2496–2497)
 	added.length = 0;
 	const { lines, result } = captureLogs(() =>
 		Actor.prototype.playDamageAnimation.call(ctx, 40, true),
@@ -189,7 +189,7 @@ test("playDamageAnimation uses the statics + DL_* spark levels (Actor.cpp:2432�
 
 // --- verbal sound statics (Actor.cpp:90, 93, 4785–4786) --------------------------------
 
-test("vcMap defaults to identity; csound drives the bg1/bg2 suffix (Actor.cpp:2150–2166, 9062–9068)", () => {
+test("vcMap defaults to identity; csound drives the bg1/bg2 suffix (Actor.cpp:2153–2169, 9062–9068)", () => {
 	assert.equal(vcMap.length, Verbal.count);
 	assert.ok(
 		vcMap.every((v, i) => v === i),
@@ -217,7 +217,7 @@ test("vcMap defaults to identity; csound drives the bg1/bg2 suffix (Actor.cpp:21
 	}
 });
 
-test("playHitSound: IWD2 H_<dmg>_<armor> fragments from the Actor.cpp:4785–4786 statics", () => {
+test("playHitSound: IWD2 H_<dmg>_<armor> fragments from the Actor.cpp:4823–4824 statics", () => {
 	const played = [];
 	const ctx = {
 		BaseStats: new Array(256).fill(0),
@@ -236,7 +236,7 @@ test("playHitSound: IWD2 H_<dmg>_<armor> fragments from the Actor.cpp:4785–478
 	ctx.services.hasFeature = () => false;
 	Actor.prototype.playHitSound.call(ctx, null, DAMAGE.DAMAGE_PIERCING, true);
 	assert.equal(played[0], "HIT_01A1", "type 1 piercing, armor 0 -> 'A', suffix 1");
-	// fire is the odd one out: plays FIRE and returns (Actor.cpp:4838–4840)
+	// fire is the odd one out: plays FIRE and returns (Actor.cpp:4876–4878)
 	played.length = 0;
 	Actor.prototype.playHitSound.call(ctx, null, DAMAGE.DAMAGE_FIRE, false);
 	assert.deepEqual(played, ["FIRE"]);
@@ -244,7 +244,7 @@ test("playHitSound: IWD2 H_<dmg>_<armor> fragments from the Actor.cpp:4785–478
 
 // --- featreq.2da statics (Actor.cpp:78–79, 1874–1891) ----------------------------------
 
-test("setFeatValue/getFeat use the featStats/featMax statics (Actor.cpp:10013–10031, 10423–10440)", () => {
+test("setFeatValue/getFeat use the featStats/featMax statics (Actor.cpp:10087–10105, 10423–10440)", () => {
 	const idx = 0;
 	const savedStat = featStats[idx];
 	const savedMax = featMax[idx];
@@ -272,7 +272,7 @@ test("setFeatValue/getFeat use the featStats/featMax statics (Actor.cpp:10013–
 
 // --- skillsta.2da statics (Actor.cpp:72–73, 2168–2190) ----------------------------------
 
-test("getSkill maps stat->skill via stat2skill and reads skillstats rows (Actor.cpp:10391–10420)", () => {
+test("getSkill maps stat->skill via stat2skill and reads skillstats rows (Actor.cpp:10465–10494)", () => {
 	const savedStats = skillStatsTable.splice(0, skillStatsTable.length);
 	const savedMap = { ...stat2SkillMap };
 	for (const k of Object.keys(stat2SkillMap)) delete stat2SkillMap[k];
@@ -295,7 +295,7 @@ test("getSkill maps stat->skill via stat2skill and reads skillstats rows (Actor.
 
 // --- racetext.2da raceID2Name (Actor.cpp:88, 2279–2286) ---------------------------------
 
-test("getRaceName resolves the race id through the raceID2Name static (Actor.cpp:2686–2693)", () => {
+test("getRaceName resolves the race id through the raceID2Name static (Actor.cpp:2689–2696)", () => {
 	const saved = raceID2Name[7];
 	try {
 		raceID2Name[7] = "DWARF";
@@ -312,7 +312,7 @@ test("getRaceName resolves the race id through the raceID2Name static (Actor.cpp
 
 // --- booksiwd2 / levelslotsiwd2 (Actor.cpp:135–137, 160–162) ----------------------------
 
-test("getBookMask uses iwd2LevelStats + booksiwd2 statics (Actor.cpp:11293–11303)", () => {
+test("getBookMask uses iwd2LevelStats + booksiwd2 statics (Actor.cpp:11367–11377)", () => {
 	assert.equal(booksiwd2[1], IE_IWD2_SPELL_WIZARD, "mage -> wizard book");
 	const a = new Actor({});
 	a.Modified[IE.IE_LEVELMAGE] = 2;
@@ -321,9 +321,9 @@ test("getBookMask uses iwd2LevelStats + booksiwd2 statics (Actor.cpp:11293–113
 	assert.equal(a.getBookMask(), 0);
 });
 
-// --- GetIWD2BoonBonus / SetLevelBAB module fns (Actor.cpp:5193–5207, 6717–6728) ---------
+// --- GetIWD2BoonBonus / SetLevelBAB module fns (Actor.cpp:5231–5245, 6717–6728) ---------
 
-test("castingLevelBonus(INNATE) is the IWD2 boon bonus (Actor.cpp:5193–5207)", () => {
+test("castingLevelBonus(INNATE) is the IWD2 boon bonus (Actor.cpp:5231–5245)", () => {
 	const a = new Actor({});
 	a.third = true;
 	a.getClericLevel = () => 3;
@@ -341,7 +341,7 @@ test("castingLevelBonus(INNATE) is the IWD2 boon bonus (Actor.cpp:5193–5207)",
 	assert.equal(a.castingLevelBonus(1, IE_SPL.INNATE), 0, "no cleric levels -> no bonus");
 });
 
-test("setBaseAPRandAB reads BABClassMap/IWD2HitTable; missing table logs (Actor.cpp:6717–6728)", () => {
+test("setBaseAPRandAB reads BABClassMap/IWD2HitTable; missing table logs (Actor.cpp:6757–6768)", () => {
 	const savedRef = babClassMap[0];
 	const savedTable = iwd2HitTable.get("CLSTAB");
 	for (const k of Object.keys(babClassMap)) delete babClassMap[k];
@@ -379,7 +379,7 @@ test("setBaseAPRandAB reads BABClassMap/IWD2HitTable; missing table logs (Actor.
 
 // --- inlined constants -------------------------------------------------------------------
 
-test("getHit sleep check uses the EXTSTATE_NO_WAKEUP | DOESNT_AWAKEN_ON_DAMAGE mask (Actor.cpp:4129)", () => {
+test("getHit sleep check uses the EXTSTATE_NO_WAKEUP | DOESNT_AWAKEN_ON_DAMAGE mask (Actor.cpp:4167)", () => {
 	assert.equal(IE.EXTSTATE_NO_WAKEUP, 0x80000000);
 	assert.equal(IE.EXTSTATE_DOESNT_AWAKEN_ON_DAMAGE, 0x08000000);
 	const made = [];
@@ -406,7 +406,7 @@ test("getHit sleep check uses the EXTSTATE_NO_WAKEUP | DOESNT_AWAKEN_ON_DAMAGE m
 	assert.deepEqual(made, ["CureSleep"], "awake-able sleep gets fx_cure_sleep_ref");
 });
 
-test("voodoo existence delay default is 300 ticks, not 30 (voodooconst.h:38, Actor.cpp:3897)", () => {
+test("voodoo existence delay default is 300 ticks, not 30 (voodooconst.h:38, Actor.cpp:3910)", () => {
 	assert.equal(VOODOO_EXISTENCE_DELAY_DEFAULT, 300);
 });
 

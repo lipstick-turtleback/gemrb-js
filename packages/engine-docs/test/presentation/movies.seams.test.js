@@ -5,8 +5,8 @@
 // The page's rule-13 claim is that the formats split at a named seam, and that the split is
 // the same one upstream has:
 //   - the ENGINE decodes the Interplay and Bink containers: `PLUGIN_IE_RESOURCE(MVEPlayer,
-//     "mve", IE_MVE_CLASS_ID)` (MVEPlayer.cpp:447), `PLUGIN_RESOURCE(BIKPlayer, "mve")`
-//     (BIKPlayer.cpp:1467), and the walk that lets both claim one extension is
+//     "mve", IE_MVE_CLASS_ID)` (MVEPlayer.cpp:450), `PLUGIN_RESOURCE(BIKPlayer, "mve")`
+//     (BIKPlayer.cpp:1468), and the walk that lets both claim one extension is
 //     ResourceManager::GetResource (ResourceManager.cpp:192–212);
 //   - `.wbm`/`.mov` belong to `VLCPlayer`, whose decoder is libVLC — a native library the
 //     port models as a backend seam (VLCPlayer.cpp:159–160);
@@ -47,7 +47,7 @@ function movieCanvas() {
 }
 
 test("the declaration table is the four upstream registrations plus the .bik addition, in registration order", () => {
-	// MVEPlayer.cpp:447, BIKPlayer.cpp:1467, VLCPlayer.cpp:159–160 — and the port's one addition.
+	// MVEPlayer.cpp:450, BIKPlayer.cpp:1468, VLCPlayer.cpp:159–160 — and the port's one addition.
 	assert.deepEqual(
 		MOVIE_PLAYER_PLUGINS.map((p) => [p.ext, p.className]),
 		[
@@ -94,8 +94,8 @@ test("the web factory asks for the WebM resource and hands decoding to the eleme
 
 test("the two halves do not cross: an MVE reaches the engine decoder, never the element", async () => {
 	// Importing the two plugins is what registers their descriptors; the walk then hands a
-	// .mve to the native decoder first (MVEPlayer.cpp:447) and Bink is the fallback
-	// (BIKPlayer.cpp:1467) — MOVIE-1's reopen-and-retry law, observed from the dispatch side.
+	// .mve to the native decoder first (MVEPlayer.cpp:450) and Bink is the fallback
+	// (BIKPlayer.cpp:1468) — MOVIE-1's reopen-and-retry law, observed from the dispatch side.
 	await import("@gemrb-js/engine/plugins/MVEPlayer/MVEPlayer.js");
 	await import("@gemrb-js/engine/plugins/BIKPlayer/BIKPlayer.js");
 	// A live descriptor claims `.mve` (not the name-only declaration fallback, whose

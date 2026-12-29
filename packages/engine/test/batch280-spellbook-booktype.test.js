@@ -1,7 +1,7 @@
 // Round 657 (Batch 280): Spellbook book type / memorization cleanup + deplete fix.
-// Faithful pins for SetBookType (Spellbook.cpp:446–449), RemoveMemorization
-// (Spellbook.cpp:362–371), ReleaseMemory (Spellbook.cpp:57–60) and the
-// DepleteSpell(record) ClearSpellInfo fix (Spellbook.cpp:950–958).
+// Faithful pins for SetBookType (Spellbook.cpp:445–448), RemoveMemorization
+// (Spellbook.cpp:361–370), ReleaseMemory (Spellbook.cpp:57–60) and the
+// DepleteSpell(record) ClearSpellInfo fix (Spellbook.cpp:925–933).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -21,7 +21,7 @@ import {
 
 const mkBook = () => new Spellbook();
 
-test("SetBookType: OR-accumulates the sorcerer bitmask (Spellbook.cpp:446–449)", () => {
+test("SetBookType: OR-accumulates the sorcerer bitmask (Spellbook.cpp:445–448)", () => {
 	const sb = mkBook();
 	assert.equal(sb.sorcerer, 0);
 	sb.setBookType(1 << IE_SPELL_TYPE_WIZARD);
@@ -32,7 +32,7 @@ test("SetBookType: OR-accumulates the sorcerer bitmask (Spellbook.cpp:446–449)
 	assert.equal(sb.sorcerer, (1 << IE_SPELL_TYPE_WIZARD) | (1 << IE_SPELL_TYPE_PRIEST));
 });
 
-test("RemoveMemorization: erases all copies of a resref, keeps known spells (Spellbook.cpp:362–371)", () => {
+test("RemoveMemorization: erases all copies of a resref, keeps known spells (Spellbook.cpp:361–370)", () => {
 	const sb = mkBook();
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	const ks2 = new CREKnownSpell("SPWI110", 0, IE_SPELL_TYPE_WIZARD);
@@ -52,7 +52,7 @@ test("RemoveMemorization: erases all copies of a resref, keeps known spells (Spe
 	assert.equal(sm.memorizedSpells.length, 1);
 });
 
-test("DepleteSpell(record): clears spellinfo on deplete (Spellbook.cpp:950–958)", () => {
+test("DepleteSpell(record): clears spellinfo on deplete (Spellbook.cpp:925–933)", () => {
 	const sb = mkBook();
 	const ms = new CREMemorizedSpell("SPWI112", 1); // charged
 	sb.spellinfo.push({ level: 0, type: 1, spellName: "x" });

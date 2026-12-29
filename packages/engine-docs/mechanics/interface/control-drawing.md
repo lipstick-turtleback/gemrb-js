@@ -34,7 +34,7 @@ Three lists get confused with each other, and the page only ever treated part of
 | `IE_GUI_PROGRESSBAR` |     1 |   yes   | `Progressbar`     | `Progressbar.cpp:33–65`      | this page                                                         |
 | `IE_GUI_SLIDER`      |     2 |   yes   | `Slider`          | `Slider.cpp:22–36`           | this page                                                         |
 | `IE_GUI_EDIT`        |     3 |   yes   | `TextEdit`        | none                         | this page                                                         |
-| `IE_GUI_TEXTAREA`    |     5 |   yes   | `TextArea`        | `TextArea.cpp:245–250`       | [window drawing](window-drawing.md#textarea--scrollview)          |
+| `IE_GUI_TEXTAREA`    |     5 |   yes   | `TextArea`        | `TextArea.cpp:253–258`       | [window drawing](window-drawing.md#textarea--scrollview)          |
 | `IE_GUI_LABEL`       |     6 |   yes   | `Label`           | `Label.cpp:25–33`            | this page                                                         |
 | `IE_GUI_SCROLLBAR`   |     7 |   yes   | `ScrollBar`       | `ScrollBar.cpp:114–157`      | this page                                                         |
 | `IE_GUI_WORLDMAP`    |     8 |   no    | `WorldMapControl` | `WorldMapControl.cpp:69–162` | [world map](../world/worldmap.md)                                 |
@@ -48,7 +48,7 @@ All three lists are compared with the port's in
 the minimap below through a recording video seam: a dropped importer arm, a changed
 `ControlType` value or a lost `drawSelf` fails there rather than in a screenshot.
 
-## GUIAnimation (core/GUI/GUIAnimation.cpp:9–82, GUIAnimation.h:17–122)
+## GUIAnimation (core/GUI/GUIAnimation.cpp:9–82, GUIAnimation.h:17–123)
 
 - **`Next(time)`**: if `HasEnded() === false`, `current = GenerateNext(time)`;
   return `current`. Once ended, the animation is frozen — the class never
@@ -67,7 +67,7 @@ the minimap below through a recording video seam: a dropped importer arm, a chan
   `Blend(c1, c2)` mixes
   `(c1.ch * step + c2.ch * (8 - step)) >> 3` per RGB and keeps **`a = c1.a`**
   — not a constant, not the average. Upstream advances the global instance once
-  per frame in `Interface::UpdateAnimations` (Interface.cpp:1061); the shared
+  per frame in `Interface::UpdateAnimations` (Interface.cpp:1062); the shared
   engine loop owns that wiring.
 - **`PointAnimation`** (cpp:29–48): `endtime = begintime + duration`; the ctor
   calls `Next(begintime)`. `GenerateNext` interpolates
@@ -276,7 +276,7 @@ knob-only draw plus the `View::SetBackground` hand-off, the TextEdit's single-li
 - **Label::DrawSelf** (`Label.cpp:25–33`): nothing without a font or text; with
   `UseColor` it prints `PrintColors(textColor, bgColor)`, otherwise with `null`
   colors (the plain white pass). Both colours start as `Color()` = `{0,0,0,0}`
-  (`Label.h:56`, `Font.h:82–85`), so a label recoloured with only a foreground prints
+  (`Label.h:56`, `Font.h:83–86`), so a label recoloured with only a foreground prints
   over a transparent background (LBL64-1). A script colour dict reaches `SetColor`
   through `ColorFromPy` (`PythonConversions.cpp:16–39`), which makes a dict without
   `a` opaque (0xff), reads a missing channel as 0 and wraps out-of-range values as
@@ -360,7 +360,7 @@ video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
 | `core->HasFeature(GREY_DISABLED_CONTROLS)` | `window.manager.services.hasFeature` (Button.cpp:113)                                                                                                 |
 | `GetGame()->GetGameTime()` draw clock      | `window.manager.services.getMilliseconds` (Button DidDraw)                                                                                            |
 | `gamedata->GetTextFont()` label fallback   | engine-injected `services.getButtonFont` (boot wires `Interface.getButtonFont`, `boot.js:7057`) via `CHUImporter.GetButton` (CHUImporter.cpp:250,278) |
-| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:5018` ≡ Interface.cpp:1061)                                      |
+| `core->GetGUIFPS()` cycle advance          | `Interface.update`'s game-state step → `globalColorCycle.advanceTime` (`Interface.js:5018` ≡ Interface.cpp:1062)                                      |
 
 ## Window anchors — `Window::SetPosition` (Window.cpp:262–282)
 
@@ -380,9 +380,9 @@ video seam (a 100×80 frame, a 60×40 MOS at (30,40), two PCs and two notes).
 
 HUD window anchors (GUIScript `SetWindowPos` rows, not host layout): OptionsWin
 `Left|Vmid` (MessageWindow.py:52/54), PortraitWin `Right|Vmid`
-(PortraitWindow.py:255). Event-space counterpart: dispatch `pos`
+(PortraitWindow.py:254). Event-space counterpart: dispatch `pos`
 is screen-absolute; `Window::DispatchEvent`/`hitTest` convert once
-(Window.cpp:515).
+(Window.cpp:518).
 
 ## Options-window laws the control wiring follows (r2102)
 
@@ -450,7 +450,7 @@ UNPRESSED; the buddy label carries the same tooltip and help Click action.
 Defaults are `Always Dither=0`, `Gore=0`, `Infravision=0`, `Weather=1`, and
 `Heal Party on Rest=0` (`packages/engine/src/data/unhardcoded/shared.js`). The
 same dictionary is what `Interface.saveConfig` writes back
-(`Interface.js:1870` ≡ `Interface.cpp:2384–2425`); the host only supplies the
+(`Interface.js:1870` ≡ `Interface.cpp:2389–2430`); the host only supplies the
 filesystem.
 
 Button 51 is authored for BG2/EE with strref 816 ("Assign Keys") and a real
@@ -469,7 +469,7 @@ records no page errors.
 
 On the parent Audio Options window, the Ambient and Music sliders refresh the
 running sources through UpdateVolume after writing the new setting
-(`GUIOPT.py:208–238`, `GUIScript.cpp:7963–7975`). SFX, Voices, and Movie use the
+(`GUIOPT.py:208–238`, `GUIScript.cpp:7981–7993`). SFX, Voices, and Movie use the
 stored values when preparing playback (`AudioSettings.cpp:113–118,181–191,210–218`).
 
 Audio Options button 13 is authored with strref 17778 and opens window 12
@@ -485,11 +485,11 @@ Audio Options Done/Cancel then close the parent and call `TrySavingConfiguration
 | 7        | 19          | 17140          | 18014       | `Footsteps`         |
 
 The defaults are `Subtitles=0`, `Attack Sounds=1` and `Footsteps=1`
-(`packages/engine/src/data/unhardcoded/shared.js:343–371`). Each checkbox uses
+(`packages/engine/src/data/unhardcoded/shared.js:344–372`). Each checkbox uses
 the shared BG2 `ROUNDBUT` binding, XORs its own bit and refreshes its visible
 state. Writes also refresh `CFGCache`, matching `GemRB.SetVar`'s mandatory
-`UpdateActorConfig` call (`plugins/GUIScript/GUIScript.cpp:3971–3974`), so Attack
-Sounds and Footsteps affect `Actor.cpp:1584–1585` consumers immediately.
+`UpdateActorConfig` call (`plugins/GUIScript/GUIScript.cpp:3972–3975`), so Attack
+Sounds and Footsteps affect `Actor.cpp:1587–1588` consumers immediately.
 
 | Radio group                | Control ids | Buddy label | Values (Always/Seldom/Never) | Click help |
 | -------------------------- | ----------- | ----------- | ---------------------------- | ---------- |
@@ -504,8 +504,8 @@ Both variables default to 2. `OptRadio` carries the group value and custom help
 action; `PreselectRadioGroup`'s visible selected/unpressed law is applied after
 all three controls exist (`GUIOPT.py:113–125,257–274`). The radio buddy labels
 have no focused text in this upstream call, so their BG2 Click clears the help
-area (`GUIOPTControls.py:143–164`; `None` clears text at
-`GUIScript.cpp:1342–1347`).
+area (`GUIOPTControls.py:143–168`; `None` clears text at
+`GUIScript.cpp:1340–1345`).
 
 Pins: `packages/engine/test/gui-options.test.js` covers the synthetic parent,
 child, both real-data packs, dictionary writes, `CFGCache`, help clearing and

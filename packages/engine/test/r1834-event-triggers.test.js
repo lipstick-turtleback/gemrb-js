@@ -2,7 +2,7 @@
 // r1834 (plan §7.1 step 2): StatTriggerLinks' event triggers. Their law is the *dispatch*: which
 // MatchTrigger/MatchTriggerWithObject id is asked, whether the object parameter and int0 are handed
 // over, and the extra gate (SecretDoorDetected's door type + open state). Oracles:
-// TargetUnreachable (Triggers.cpp:2977–2980), TriggerClick as a triggernames row (GameScript.cpp:464),
+// TargetUnreachable (Triggers.cpp:2987–2990), TriggerClick as a triggernames row (GameScript.cpp:468),
 // FailedToOpen (:147), TrapTriggered (:3307–3310), TurnedBy (:4267–4270), SpellCast family
 // (:4216–4234), SecretDoorDetected (:4840–4850).
 
@@ -32,7 +32,7 @@ function mkSender({ fired = false } = {}) {
 
 const trig = (o = {}) => ({ int0Parameter: 0, objectParameter: null, ...o });
 
-test("TargetUnreachable asks MatchTrigger(targetunreachable) (Triggers.cpp:2977–2980)", () => {
+test("TargetUnreachable asks MatchTrigger(targetunreachable) (Triggers.cpp:2987–2990)", () => {
 	const fired = mkSender({ fired: true });
 	assert.equal(handlers.targetunreachable(fired, trig()), 1);
 	assert.deepEqual(fired.calls, [["match", TRIGGER.targetunreachable]]);
@@ -40,7 +40,7 @@ test("TargetUnreachable asks MatchTrigger(targetunreachable) (Triggers.cpp:2977�
 	assert.equal(handlers.targetunreachable(quiet, trig()), 0);
 });
 
-test("TriggerClick and FailedToOpen are the Clicked/OpenFailed object events (GameScript.cpp:464, 147)", () => {
+test("TriggerClick and FailedToOpen are the Clicked/OpenFailed object events (GameScript.cpp:468, 147)", () => {
 	const click = mkSender({ fired: true });
 	const object = { objectFields: [1] };
 	assert.equal(handlers.triggerclick(click, trig({ objectParameter: object })), 1);
@@ -51,7 +51,7 @@ test("TriggerClick and FailedToOpen are the Clicked/OpenFailed object events (Ga
 	assert.deepEqual(failed.calls, [["matchObject", TRIGGER.failedtoopen, object, 0]]);
 });
 
-test("TrapTriggered and TurnedBy are plain object events, int0 not forwarded (Triggers.cpp:3307–3310, 4267–4270)", () => {
+test("TrapTriggered and TurnedBy are plain object events, int0 not forwarded (Triggers.cpp:3317–3320, 4267–4270)", () => {
 	const trap = mkSender({ fired: true });
 	handlers.traptriggered(trap, trig({ int0Parameter: 7 }));
 	assert.deepEqual(trap.calls, [["matchObject", TRIGGER.traptriggered, null, 0]], "int0 stays 0");
@@ -60,7 +60,7 @@ test("TrapTriggered and TurnedBy are plain object events, int0 not forwarded (Tr
 	assert.deepEqual(turned.calls, [["matchObject", TRIGGER.turnedby, null, 0]]);
 });
 
-test("the SpellCast family forwards int0 as the casting-mode filter (Triggers.cpp:4216–4234)", () => {
+test("the SpellCast family forwards int0 as the casting-mode filter (Triggers.cpp:4226–4244)", () => {
 	for (const [name, id] of [
 		["spellcast", TRIGGER.spellcast],
 		["spellcastpriest", TRIGGER.spellcastpriest],
@@ -78,7 +78,7 @@ test("the SpellCast family forwards int0 as the casting-mode filter (Triggers.cp
 	}
 });
 
-test("SecretDoorDetected requires a door, the event, and a matching open state (Triggers.cpp:4840–4850)", () => {
+test("SecretDoorDetected requires a door, the event, and a matching open state (Triggers.cpp:4850–4860)", () => {
 	const door = (open) => ({
 		Type: ScriptableType.ST_DOOR,
 		getGlobalID: () => 42,

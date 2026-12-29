@@ -1,11 +1,11 @@
 // r2047 — the two claims the `IWDOpcodes` cite-debt read rests on, pinned so the
 // round's "nothing behavioural changed" stays checkable:
-//   1. `ChillTouchPanic` (`IWDOpcodes.cpp:496–515`), the census's only SHALLOW
+//   1. `ChillTouchPanic` (`IWDOpcodes.cpp:505–524`), the census's only SHALLOW
 //      row, is a one-line-per-branch compression of upstream — its two
 //      Parameter2 arms, its two TimingMode arms, the ENHANCED_EFFECTS portrait
 //      icon and the FX_PERMANENT result are all present.
 //   2. The eight IWD2 skill modifiers are eight *distinct* registered handlers
-//      (`IWDOpcodes.cpp:1943–2006`), each passing its own `IE_*` skill stat to
+//      (`IWDOpcodes.cpp:1948–2011`), each passing its own `IE_*` skill stat to
 //      `NewStat` — the property the removed `skillHandler` factory's single
 //      (wrong) `:1149–1247` cite used to hide.
 // SPDX-License-Identifier: GPL-2.0-or-later

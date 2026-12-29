@@ -225,7 +225,7 @@ function scene({
 	return { svc, win, get, log, pc, level, diff, bookType };
 }
 
-test("LUSpellSelection.py:130–134 — an IWD2 level-up is GUIREC:8 with the sheet's own ids", () => {
+test("LUSpellSelection.py:140–144 — an IWD2 level-up is GUIREC:8 with the sheet's own ids", () => {
 	const tables = installTables();
 	const { svc, get, log, pc } = scene({ tables });
 	const window = openSpellsWindow(pc, "mxsplclr", 3, 1, 0, svc, {
@@ -244,7 +244,7 @@ test("LUSpellSelection.py:130–134 — an IWD2 level-up is GUIREC:8 with the sh
 	// `advance`/CloseAndContinue's IWD2 limb: GUIREC.FinishLevelUp() (:62–66)
 });
 
-test("LUSpellSelection.py:77–80 — thirty spell buttons, no added scrollbar (EnhanceGUI off)", () => {
+test("LUSpellSelection.py:82–85 — thirty spell buttons, no added scrollbar (EnhanceGUI off)", () => {
 	const tables = installTables();
 	const { svc, get, log, pc } = scene({ tables });
 	/* const window = */ openSpellsWindow(pc, "mxsplclr", 3, 1, 0, svc, {
@@ -261,7 +261,7 @@ test("LUSpellSelection.py:77–80 — thirty spell buttons, no added scrollbar (
 	assert.deepEqual(log.subviews, [], "IWD2 adds no 25th button and no scrollbar");
 });
 
-test("LUSpellSelection.py:158–165 — the walk is indexed by the level-up class row", () => {
+test("LUSpellSelection.py:172–179 — the walk is indexed by the level-up class row", () => {
 	const tables = installTables();
 	const { svc, get, pc } = scene({ luClass: 1, tables });
 	openSpellsWindow(pc, "mxsplclr", 3, 1, 0, svc, { chargen: false, recommend: true, bookType: 1 });
@@ -271,7 +271,7 @@ test("LUSpellSelection.py:158–165 — the walk is indexed by the level-up clas
 	assert.equal(get(1).handler, null, "only the cleric column's spell is listed");
 });
 
-test("LUSpellSelection.py:264 — the learn call names the book type, and Done finishes the level-up", () => {
+test("LUSpellSelection.py:354 — the learn call names the book type, and Done finishes the level-up", () => {
 	const tables = installTables();
 	const { svc, get, log, pc } = scene({ bookType: 1, tables });
 	openSpellsWindow(pc, "mxsplclr", 3, 1, 0, svc, { chargen: false, recommend: true, bookType: 1 });
@@ -283,7 +283,7 @@ test("LUSpellSelection.py:264 — the learn call names the book type, and Done f
 	assert.ok(Array.isArray(lines));
 });
 
-test("LUSpellSelection.py:90–91 — an IWD2 chargen with no slots goes straight to CharGen7", () => {
+test("LUSpellSelection.py:101–104 — an IWD2 chargen with no slots goes straight to CharGen7", () => {
 	const tables = installTables();
 	const { svc, log, pc } = scene({ noSlots: true, tables });
 	const window = openSpellsWindow(pc, "mxsplwiz", 3, 1, 0, svc, {
@@ -296,7 +296,7 @@ test("LUSpellSelection.py:90–91 — an IWD2 chargen with no slots goes straigh
 	assert.equal(log.closed, false);
 });
 
-test("LUSpellSelection.py:288–305 — an IWD2 wizard chargen memorises after learning", () => {
+test("LUSpellSelection.py:377–394 — an IWD2 wizard chargen memorises after learning", () => {
 	const tables = installTables();
 	const { svc, get, log, pc } = scene({ bookType: 6, classId: 3, tables });
 	// WIZARD's MAGESPELL is mxsplwiz, whose level-3 row grants one pick
@@ -319,7 +319,7 @@ test("LUSpellSelection.py:288–305 — an IWD2 wizard chargen memorises after l
 	assert.equal(log.nextScript, "CharGen7");
 });
 
-test("LUSpellSelection.py:567–591 — an IWD2 chargen Cancel forgets its own book and goes to Feats", () => {
+test("LUSpellSelection.py:656–680 — an IWD2 chargen Cancel forgets its own book and goes to Feats", () => {
 	const tables = installTables();
 	const { svc, get, log, pc } = scene({ bookType: 6, classId: 3, tables });
 	const window = openSpellsWindow(pc, "mxsplwiz", 3, 1, 0, svc, {

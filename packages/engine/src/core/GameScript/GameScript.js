@@ -96,7 +96,7 @@ export function makeObject() {
 	return Object.defineProperties(object, NAME_UNION);
 }
 
-/** Trigger (GameScript.h:143–170) — verified, unit-tested (game-script.test.js). */
+/** Trigger (GameScript.h:143–172) — verified, unit-tested (game-script.test.js). */
 export function makeTrigger() {
 	return defineStringUnion({
 		triggerID: 0,
@@ -111,7 +111,7 @@ export function makeTrigger() {
 	});
 }
 
-/** Action::MakeAction (GameScript.cpp:2377–2381) — verified, unit-tested (game-script.test.js). */
+/** Action::MakeAction (GameScript.cpp:2410–2414) — verified, unit-tested (game-script.test.js). */
 export function makeAction() {
 	return defineStringUnion({
 		actionID: 0,
@@ -126,8 +126,8 @@ export function makeAction() {
 	});
 }
 
-// TODO(unverified): Canary::AssertCanary calls (GameScript.cpp:2319,2360,2384) have no JS lifetime analogue.
-/** Object::dump (GameScript.cpp:2318–2339) — verified, unit-tested (game-script.test.js). */
+// TODO(unverified): Canary::AssertCanary calls (GameScript.cpp:2352,2393,2417) have no JS lifetime analogue.
+/** Object::dump (GameScript.cpp:2351–2372) — verified, unit-tested (game-script.test.js). */
 export function dumpObject(object, print = true) {
 	let buffer;
 	if (object.objectName?.[0]) {
@@ -141,7 +141,7 @@ export function dumpObject(object, print = true) {
 	return buffer;
 }
 
-/** Object::isNull (GameScript.cpp:2342–2356) — verified, unit-tested (game-script.test.js). */
+/** Object::isNull (GameScript.cpp:2375–2389) — verified, unit-tested (game-script.test.js). */
 export function objectIsNull(object, objectFieldsCount = 7) {
 	if (object.objectName?.[0]) return false;
 	if (object.objectFilters[0]) return false;
@@ -151,7 +151,7 @@ export function objectIsNull(object, objectFieldsCount = 7) {
 	return true;
 }
 
-/** Trigger::dump (GameScript.cpp:2358–2375) — verified, unit-tested (game-script.test.js). */
+/** Trigger::dump (GameScript.cpp:2391–2408) — verified, unit-tested (game-script.test.js). */
 export function dumpTrigger(trigger) {
 	const point = trigger.pointParameter;
 	let buffer = `Trigger: ${trigger.triggerID}\n`;
@@ -165,7 +165,7 @@ export function dumpTrigger(trigger) {
 	return buffer;
 }
 
-/** Action::dump (GameScript.cpp:2383–2402) — verified, unit-tested (game-script.test.js). */
+/** Action::dump (GameScript.cpp:2416–2435) — verified, unit-tested (game-script.test.js). */
 export function dumpAction(action) {
 	const point = action.pointParameter;
 	let buffer = `Int0: ${action.int0Parameter}, Int1: ${action.int1Parameter}, Int2: ${action.int2Parameter}\n`;
@@ -176,14 +176,14 @@ export function dumpAction(action) {
 			? `${i + 1}. ${dumpObject(action.objects[i], false)}`
 			: `${i + 1}. Object - NULL\n`;
 	}
-	// TODO(unverified): Action::dump refcount (GameScript.cpp:2399) is unavailable with JS GC; omit that debug-only field.
+	// TODO(unverified): Action::dump refcount (GameScript.cpp:2432) is unavailable with JS GC; omit that debug-only field.
 	Log(LogLevel.WARNING, "GameScript", "Action::dump cannot report the C++ shared_ptr refcount");
 	buffer += `actionID: ${action.actionID}\n`;
 	Log(LogLevel.DEBUG, "GameScript", "{}", buffer);
 	return buffer;
 }
 
-/** JSON-friendly action payload for logs (PrintAction role, GameScript.cpp:1559). */
+/** JSON-friendly action payload for logs (PrintAction role, GameScript.cpp:1563). */
 function actionLogData(name, sender, action) {
 	return {
 		action: name,
@@ -233,7 +233,7 @@ export function fillCoreSeams(runtime) {
 	return missing;
 }
 
-/** The game-wide state and dispatch services used by GameScript.cpp:2020–2316. */
+/** The game-wide state and dispatch services used by GameScript.cpp:2047–2349. */
 export class ScriptRuntime {
 	constructor({
 		triggers = [],
@@ -242,7 +242,7 @@ export class ScriptRuntime {
 		triggerFlags = [],
 		hasFeature = () => false,
 		rand = RAND,
-		// core->Roll(dice, size, add) (Interface.cpp:2250–2265) — the dice limb used by
+		// core->Roll(dice, size, add) (Interface.cpp:2255–2270) — the dice limb used by
 		// StartRandomTimer (Actions.cpp:132–136) and SetGlobalRandom (:113–125). Declared
 		// here so a runtime that is not the booted one still rolls instead of silently
 		// falling back to 0 (wave-13 S6-04); boot overwrites it with Interface::roll.
@@ -259,7 +259,7 @@ export class ScriptRuntime {
 		reallowScripts,
 		dialogHandler = null,
 		dialogTokens = new Map(),
-		// core->GetDictionary() (Triggers.cpp:3564), with the caller's defaults.
+		// core->GetDictionary() (Triggers.cpp:3574), with the caller's defaults.
 		dictionary,
 		// core->GetTokenDictionary() — the global dialog/text token substitution map.
 		tokenDictionary = new Map(),
@@ -320,9 +320,9 @@ export class ScriptRuntime {
 				noCreate: hasFeature(GFFlags.NO_NEW_VARIABLES),
 				hasKaputz: hasFeature(GFFlags.HAS_KAPUTZ),
 			});
-		// core->GetGame()->journal, resolved at call time (Actions.cpp:3853–3869),
+		// core->GetGame()->journal, resolved at call time (Actions.cpp:3856–3872),
 		// DialogHandler.cpp:35–48). Game#reset() builds a fresh Journal — Interface::LoadGame
-		// replaces the whole Game upstream (Interface.cpp:2608) — so a Journal captured here
+		// replaces the whole Game upstream (Interface.cpp:2613) — so a Journal captured here
 		// goes stale on the first load and every AddJournalEntry/JournalEntryDone/SetQuestDone
 		// after it writes into an orphan (JRNL-STALE-1). The explicit option stays the override
 		// the unit tests use; the getter below is the live answer.
@@ -339,7 +339,7 @@ export class ScriptRuntime {
 		this.getCurrentContainer = getCurrentContainer;
 		this.setCurrentContainer = setCurrentContainer;
 		this.onDebugEvent = onDebugEvent;
-		this.maxOperatingDistance = hasFeature(GFFlags.AREA_OVERRIDE) ? 120 : 40; // GameScript.cpp:53,1743–1745
+		this.maxOperatingDistance = hasFeature(GFFlags.AREA_OVERRIDE) ? 120 : 40; // GameScript.cpp:57,1743–1745
 		this.inDialog =
 			inDialog ??
 			(() => Boolean(this.dialogHandler?.gameControl?.getDialogueFlags() & DF_IN_DIALOG));
@@ -375,15 +375,15 @@ export class ScriptRuntime {
 		this.randomNumValue = 0;
 		this.readScriptStream = readScriptStream;
 		this.parser = parser ?? new ParseBCS({ actionFlags, triggerFlags, log });
-		// core->Time — the game clock the Time/TimeOfDay triggers read (Interface.h:100).
+		// core->Time — the game clock the Time/TimeOfDay triggers read (Interface.h:101).
 		this.timeStruct = timeStruct ?? bg2TimeStruct();
 		this.bcsCache = new RCCache();
 	}
 
 	/**
-	 * The live journal: `core->GetGame()->journal` at call time (Actions.cpp:3853–3869,
+	 * The live journal: `core->GetGame()->journal` at call time (Actions.cpp:3856–3872,
 	 * DialogHandler.cpp:35–48). `Game#reset()` builds a fresh `Journal` (the port's stand-in
-	 * for Interface::LoadGame's `game = std::move(newGame)`, Interface.cpp:2608), so a journal
+	 * for Interface::LoadGame's `game = std::move(newGame)`, Interface.cpp:2613), so a journal
 	 * captured at construction is an orphan after the first load — every AddJournalEntry,
 	 * JournalEntryDone and SetQuestDone would then update a journal no save ever writes
 	 * (JRNL-STALE-1). A journal passed to the constructor (tests, hosts) still wins.
@@ -392,12 +392,12 @@ export class ScriptRuntime {
 		return this.journalOverride ?? this.variables?.game?.journal ?? this.journalFallback;
 	}
 
-	/** Trigger metadata used by Scriptable::SetLastTrigger (Scriptable.cpp:642–645). */
+	/** Trigger metadata used by Scriptable::SetLastTrigger (Scriptable.cpp:645–648). */
 	isSavedTrigger(id) {
 		return Boolean(this.triggerFlags[id] & TF_SAVED);
 	}
 
-	/** CacheScript (GameScript.cpp:1816–1849) — verified, unit-tested (script-tick.test.js). */
+	/** CacheScript (GameScript.cpp:1816–1857) — verified, unit-tested (script-tick.test.js). */
 	cacheScript(name, ai = false) {
 		// ResRef comparison folds case, and the cache key excludes the resource type.
 		const key = name.toLowerCase();
@@ -406,7 +406,7 @@ export class ScriptRuntime {
 		const type = ai ? SClassID.IE_BS_CLASS_ID : SClassID.IE_BCS_CLASS_ID;
 		const stream = this.readScriptStream(name, type);
 		if (!stream) {
-			// GemRB is silent here (GameScript.cpp:1828–1830); logged as a marked port
+			// GemRB is silent here (GameScript.cpp:1828–1841); logged as a marked port
 			// addition per rule 12 (no silent failures).
 			Log(LogLevel.WARNING, "GameScript", `Script file "${name}" not found`);
 			return null;
@@ -425,7 +425,7 @@ export class ScriptRuntime {
 		return instance;
 	}
 
-	/** Condition::Evaluate (GameScript.cpp:2020–2064). */
+	/** Condition::Evaluate (GameScript.cpp:2047–2091). */
 	evaluateCondition(condition, sender) {
 		let remaining = 0;
 		let result = 0;
@@ -457,7 +457,7 @@ export class ScriptRuntime {
 		return true;
 	}
 
-	/** Trigger::Evaluate (GameScript.cpp:2067–2093). */
+	/** Trigger::Evaluate (GameScript.cpp:2094–2126). */
 	evaluateTrigger(trigger, sender) {
 		const id = trigger.triggerID;
 		if (id >= MAX_TRIGGERS) {
@@ -473,7 +473,7 @@ export class ScriptRuntime {
 			return target ? this.evaluateTrigger(own, target) : 0;
 		}
 		const evaluate = this.triggers[id];
-		// :2074–2077 — the name is looked up for every trigger, handled or not, because the
+		// :2101–2104 — the name is looked up for every trigger, handled or not, because the
 		// TRIGGERS trace below names it too (wave-15 W15-24)
 		const name = this.getTriggerName(id) || this.getTriggerName(id | 0x4000);
 		if (!evaluate) {
@@ -481,7 +481,7 @@ export class ScriptRuntime {
 			this.log("warning", `Unhandled trigger code: 0x${id.toString(16)} ${name}`);
 			return 0;
 		}
-		// :2084 ScriptDebugLog(DebugMode::TRIGGERS, …)
+		// :2117 ScriptDebugLog(DebugMode::TRIGGERS, …)
 		scriptDebugLog(
 			DebugMode.TRIGGERS,
 			"Executing trigger code: {} {} (Sender: {} / {})",
@@ -494,7 +494,7 @@ export class ScriptRuntime {
 		return trigger.flags & TF_NEGATE ? Number(!result) : result;
 	}
 
-	/** ResponseSet::Execute (GameScript.cpp:2095–2135). */
+	/** ResponseSet::Execute (GameScript.cpp:2128–2168). */
 	executeResponseSet(responseSet, sender) {
 		const { responses } = responseSet;
 		if (!responses.length) return 0;
@@ -514,9 +514,9 @@ export class ScriptRuntime {
 		return 0;
 	}
 
-	/** Response::Execute (GameScript.cpp:2142–2173) — the three action-flow limbs. Deviation
+	/** Response::Execute (GameScript.cpp:2175–2206) — the three action-flow limbs. Deviation
 	 * (r1955): upstream caches `static bool startActive = core->HasFeature(GFFlags::START_ACTIVE)`
-	 * on the first call (:2144); the port asks per action. Behaviour is identical while the
+	 * on the first call (:2177); the port asks per action. Behaviour is identical while the
 	 * feature table is fixed for a boot, and it avoids a process-global latch that would leak a
 	 * first game's flag into a second — the same reasoning as `CFGCache.currentGameType` (AC-1). */
 	executeResponse(response, sender) {
@@ -543,7 +543,7 @@ export class ScriptRuntime {
 		return result;
 	}
 
-	/** HandleActionOverride (GameScript.cpp:2180–2207). */
+	/** HandleActionOverride (GameScript.cpp:2213–2240). */
 	#handleActionOverride(target, action, flags) {
 		const next = paramCopyNoOverride(action);
 		next.flags |= ACF_OVERRIDE;
@@ -556,7 +556,7 @@ export class ScriptRuntime {
 		if (!(flags & AF_INSTANT)) target.CurrentActionInterruptible = false;
 	}
 
-	/** CheckSleepException (GameScript.cpp:2209–2220). */
+	/** CheckSleepException (GameScript.cpp:2242–2253). */
 	#sleepException(sender, flags) {
 		return (
 			sender.Type === ST_ACTOR &&
@@ -565,13 +565,13 @@ export class ScriptRuntime {
 		);
 	}
 
-	/** ExecuteAction (GameScript.cpp:2234–2316). */
+	/** ExecuteAction (GameScript.cpp:2267–2349). */
 	executeAction(sender, action) {
 		const id = action.actionID;
 		const flags = this.actionFlags[id];
 		// Debug seam: blocking actions dispatch on every tick. Report only their
 		// first dispatch, excluding waits/interpreter bookkeeping. This observes
-		// GameScript.cpp:2234–2316 without changing action execution.
+		// GameScript.cpp:2267–2349 without changing action execution.
 		const actionName = this.getActionName(id) || `action ${id}`;
 		const verb = actionName.split("(")[0].toLowerCase();
 		if ((sender.CurrentAction !== action || !sender.CurrentActionTicks) && !QUIET_ACTIONS.has(verb))
@@ -580,7 +580,7 @@ export class ScriptRuntime {
 		const overrider = action.objects[0];
 		if (overrider) {
 			let target = this.matching.getScriptableFromObject(sender, overrider);
-			// CheckDeadException (GameScript.cpp:2223–2232) applies only to the override lookup.
+			// CheckDeadException (GameScript.cpp:2256–2265) applies only to the override lookup.
 			if (
 				target?.Type === ST_ACTOR &&
 				target.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD &&
@@ -627,7 +627,7 @@ export class ScriptRuntime {
 			sender.releaseCurrentAction();
 			return;
 		}
-		// GameScript.cpp:2276–2281 — the ACTIONS trace. Deviations: logged once per
+		// GameScript.cpp:2309–2314 — the ACTIONS trace. Deviations: logged once per
 		// action start (blocking actions re-dispatch every tick; same filter as the
 		// debug event above) and at MESSAGE, not WARNING: upstream picks WARNING only
 		// to survive its single global LogLevel; the per-category filter makes that
@@ -635,8 +635,8 @@ export class ScriptRuntime {
 		const firstDispatch =
 			(sender.CurrentAction !== action || !sender.CurrentActionTicks) && !QUIET_ACTIONS.has(verb);
 		if (firstDispatch && inDebugMode(DebugMode.ACTIONS)) {
-			// GameScript.cpp:2175–2178 (PrintAction: "Action: {id} {ids value}") and
-			// :2276–2281 ("Sender: {script name}") — the buffer's exact shape, so a
+			// GameScript.cpp:2208–2211 (PrintAction: "Action: {id} {ids value}") and
+			// :2309–2314 ("Sender: {script name}") — the buffer's exact shape, so a
 			// trace reads the same as upstream's.
 			logData(
 				LogLevel.MESSAGE,
@@ -650,7 +650,7 @@ export class ScriptRuntime {
 		}
 		// Port addition (owner request: no silent target failures): an action whose
 		// target object selects nothing is reported once per start. Player2–6 are
-		// exempt for the same reason as ActionOverride above (GameScript.cpp:2262).
+		// exempt for the same reason as ActionOverride above (GameScript.cpp:2295).
 		const targetObject = action.objects?.[1];
 		if (firstDispatch && targetObject && this.matching?.getScriptableFromObject) {
 			const filter = targetObject.objectFilters?.[0];
@@ -683,7 +683,7 @@ export class ScriptRuntime {
 		if (!(flags & (AF_IMMEDIATE | AF_BLOCKING))) sender.releaseCurrentAction();
 	}
 
-	/** ExecuteString / EvaluateString (GameScript.cpp:1994–2018). Text generation is injected. */
+	/** ExecuteString / EvaluateString (GameScript.cpp:2002–2026). Text generation is injected. */
 	executeString(sender, text) {
 		if (!text) return;
 		const action = this.generateAction(text);
@@ -711,7 +711,7 @@ export class GameScript {
 		this.releaseCachedScript = null;
 	}
 
-	/** GetName (GameScript.h:364). */
+	/** GetName (GameScript.h:370). */
 	getName() {
 		return this.name;
 	}
@@ -723,7 +723,7 @@ export class GameScript {
 		this.script = null;
 	}
 
-	/** Update (GameScript.cpp:1859–1927). The optional objects carry bool* output values. */
+	/** Update (GameScript.cpp:1867–1935). The optional objects carry bool* output values. */
 	update(continuing, done) {
 		const sender = this.owner;
 		if (!sender || !this.script || !(sender.getInternalFlag() & IF.ACTIVE)) return false;
@@ -756,7 +756,7 @@ export class GameScript {
 		return keepGoing;
 	}
 
-	/** EvaluateAllBlocks (GameScript.cpp:1936–1992). */
+	/** EvaluateAllBlocks (GameScript.cpp:1944–2000). */
 	evaluateAllBlocks(testConditions = false) {
 		const sender = this.owner;
 		if (!sender || !(sender.getInternalFlag() & IF.ACTIVE) || !this.script) return;
@@ -773,7 +773,7 @@ export class GameScript {
 			const target = this.runtime.matching.getScriptableFromObject(sender, firstAction.objects[1]);
 			if (!target) {
 				// GemRB logs the bare message + dumps the object in CUTSCENE debug mode
-				// (GameScript.cpp:1970–1973); retain the cutscene and sender as context.
+				// (GameScript.cpp:1978–1981); retain the cutscene and sender as context.
 				const obj = firstAction.objects[1];
 				this.runtime.log(
 					"error",

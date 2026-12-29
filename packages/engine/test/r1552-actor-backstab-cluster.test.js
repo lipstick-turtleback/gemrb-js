@@ -1,5 +1,5 @@
 // r1552 — verify GetSneakAttackDamage/GetBackstabDamage in Actor.js against upstream
-// Actor.cpp:9706–9768 and :9770–9818. NOTE: the fail gate at :9728 is literally
+// Actor.cpp:9780–9842 and :9770–9818. NOTE: the fail gate at :9728 is literally
 // `!DISABLEBACKSTAB && !weaponImmunity && !dodgy` — pinned as written, along with the
 // uncanny-dodge level clear (:9726) and the ToBEx ALWAYSBACKSTAB bits (1 = ignore both,
 // 2 = invis, 4 = position).
@@ -143,7 +143,7 @@ test("r1552: GetSneakAttackDamage — gates then mult×6, feats, uncanny dodge (
 	assert.equal(a.BackstabResRef, "", "BackstabResRef reset (:9752)");
 });
 
-test("BSD-2: Crippling Strike applies after a sneak-attack payload clears (Actor.cpp:9739–9756)", () => {
+test("BSD-2: Crippling Strike applies after a sneak-attack payload clears (Actor.cpp:9813–9830)", () => {
 	const applied = [];
 	const a = mkActor(
 		{ applySpell: (resref, _target, _source, power) => applied.push([resref, power]) },

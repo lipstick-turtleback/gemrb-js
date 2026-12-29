@@ -89,7 +89,7 @@ function readInstallText(filesystem, name, logger) {
 export { ResourceBytes };
 
 /**
- * The port's choice of GemRB's game type (GemRB.cfg `GameType`, InterfaceConfig.cpp:249).
+ * The port's choice of GemRB's game type (GemRB.cfg `GameType`, InterfaceConfig.cpp:248).
  * - An explicit `config.gameType` wins, as the config line does upstream.
  * - Unset means `auto`, upstream's own default (InterfaceConfig.h `GameType = "auto"`).
  * - `auto` with an `engine.lua` at the root is an Enhanced Edition, named by its `engine_mode`
@@ -98,10 +98,10 @@ export { ResourceBytes };
  *   vote answers `bg2` for each of them (UE-UA-2). Upstream has the user write the type into
  *   GemRB.cfg (`GemRB.cfg.sample.in:20–31`); the hosts here have no such file.
  * - Otherwise `GUIScript::Autodetect` executes every game's `Autodetect.py` and the heaviest hint
- *   wins (GUIScript.cpp:13256–13283). The checkout ships seven, and boot injects the ported
+ *   wins (GUIScript.cpp:13277–13304). The checkout ships seven, and boot injects the ported
  *   bg1, bg2, demo, iwd, iwd2, pst and test bodies as `autodetect` (boot.js `AUTODETECT_MODULES`), which keeps core free of the GUIScripts layer.
  * - With no hint upstream leaves "auto" in place and every later module lookup fails
- *   (GUIScript.cpp:13279 logs it). The port says so and tries "bg2" (decisions.md, r2004).
+ *   (GUIScript.cpp:13300 logs it). The port says so and tries "bg2" (decisions.md, r2004).
  * Downstream branches stay data-driven so every game type slots in (AGENTS.md rule 15).
  * @param {{ existsSync?: (path: string) => boolean }} [filesystem]
  * @param {{ gameType?: string }} [config]
@@ -224,8 +224,8 @@ export const UNHARDCODED_BY_TYPE = Object.freeze({
 	bg2: UNHARDCODED_BG2,
 	// BG1PROF-1: upstream mounts `unhardcoded/<GameType>` (Interface.cpp:395), and bg1's set is
 	// not bg2's — its gemrb.ini:143 sets RandomBanterDialogs = 1 where bg2/gemrb.ini:144 sets 0,
-	// which is the flag `Actor::GetPartyComment`'s V1 branch reads (Actor.cpp:3713–3716; the flag
-	// name itself is Interface.cpp:1478, the V1 helper it calls Actor.cpp:3703–3708).
+	// which is the flag `Actor::GetPartyComment`'s V1 branch reads (Actor.cpp:3723–3726; the flag
+	// name itself is Interface.cpp:1479, the V1 helper it calls Actor.cpp:3713–3718).
 	bg1: UNHARDCODED_BG1,
 	// IWD-PROF-1 (wave 19): classic IWD's own 387-file set. It has been vendored since r2275 as
 	// the base layer of the IWD:EE composition, but the type itself had no key, so a classic IWD
@@ -286,7 +286,7 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	// "auto" stays in place while the search path is built, because the vote below reads the
 	// mounted game (Interface.cpp:342–402, then GUIScript::Init at :409).
 	settings.GameType = config.gameType || "auto";
-	// InterfaceConfig.cpp:337–352 — CDs that the settings do not name are looked for beside the key file (CDPATHS-1).
+	// InterfaceConfig.cpp:336–351 — CDs that the settings do not name are looked for beside the key file (CDPATHS-1).
 	settings.CD = settings.CD.map((_, i) =>
 		i === 0 && config.cdPaths?.length
 			? config.cdPaths
@@ -305,8 +305,8 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	// able to shadow. Both sets follow the DETECTED type (rule 15): a non-BG2 install must not
 	// receive BG2's tables through the lowest-priority source (r1693, W10-SVC-27).
 	// AddGameOverrides(true, config) runs before the game directories (Interface.cpp:353–354).
-	// The profile path comes from the host (VFS UserProfilePath, VFS.cpp:523–560); the folder
-	// name from `<GamePath>/engine.lua`'s `engine_name` (:226–253), read here because the file
+	// The profile path comes from the host (VFS UserProfilePath, VFS.cpp:549–586); the folder
+	// name from `<GamePath>/engine.lua`'s `engine_name` (:230–257), read here because the file
 	// sits in the install, not in a BIF.
 	const keyed = initializeSearchPath(rm, settings, {
 		gemrbOverride: OVERRIDE_BY_TYPE[settings.GameType] ?? null,
@@ -321,8 +321,8 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 	});
 
 	// Upstream keeps ONE CoreSettings object (Interface::config): AddGameOverrides(true) sets
-	// config.GameProfile from engine.lua (Interface.cpp:253) and GetResourceDirectory (:2273),
-	// WriteCharacter (:3791) and GameData (:68) read it back. The port's `settings` is that
+	// config.GameProfile from engine.lua (Interface.cpp:253) and GetResourceDirectory (:2278),
+	// WriteCharacter (:3789) and GameData (:68) read it back. The port's `settings` is that
 	// object for the search path, so publish the name to the caller's config as well.
 	config.GameProfile = settings.GameProfile;
 

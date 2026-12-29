@@ -45,7 +45,7 @@ DEFAULT
 
 // --- A2: resdata.ini merge, keyed by PRE-SORT file row index -------------------
 
-test("r1630 w9-A2: resdata.ini walkscale/runscale/bestiary land on the pre-sort row (CharAnimations.cpp:84–96)", () => {
+test("r1630 w9-A2: resdata.ini walkscale/runscale/bestiary land on the pre-sort row (CharAnimations.cpp:96–108)", () => {
 	const resdata = {
 		getKeyAsFloat: (tag, key, def) => (tag === "1" && key === "walkscale" ? 2.5 : def),
 		getKeyAsInt: (tag, key, def) => (tag === "2" && key === "bestiary" ? 7 : def),
@@ -75,7 +75,7 @@ function mkFactory(rows, hasFeature = () => false) {
 	});
 }
 
-test("r1630 w9-A1: AvatarStruct.Flags = bloodclr flags | wingbuff flags (CharAnimations.cpp:150–151,211)", () => {
+test("r1630 w9-A1: AvatarStruct.Flags = bloodclr flags | wingbuff flags (CharAnimations.cpp:162–163,223)", () => {
 	const rows = parseAvatarTables({
 		avatarsText: AVATARS,
 		bloodclrText: "2DA V1.0\n*\n\tVALUE\tRMIN\tRMAX\tFLAGS\nname\t254\t0x1000\t0x1000\t1\n", // FLAGS=AV_NO_BODY_HEAT
@@ -95,7 +95,7 @@ test("r1630 w9-A1: AvatarStruct.Flags = bloodclr flags | wingbuff flags (CharAni
 	assert.equal(structFor(0x23).Flags, 0, "untouched row keeps Flags 0");
 });
 
-test("r1630 w9-A2: factory maps WalkScale/RunScale/Bestiary into AvatarStruct (CharAnimations.h:118)", () => {
+test("r1630 w9-A2: factory maps WalkScale/RunScale/Bestiary into AvatarStruct (CharAnimations.h:120)", () => {
 	const resdata = {
 		getKeyAsFloat: (tag, key, def) => (tag === "0" && key === "runscale" ? 4 : def),
 		getKeyAsInt: (tag, key, def) => (tag === "0" && key === "bestiary" ? 3 : def),
@@ -108,7 +108,7 @@ test("r1630 w9-A2: factory maps WalkScale/RunScale/Bestiary into AvatarStruct (C
 	assert.equal(s0.Bestiary, 3);
 });
 
-test("r1630 w9-A3: ONE_BYTE_ANIMID collapses 0x6xxx/0xExxx to the low byte before the floor lookup (CharAnimations.cpp:628–633)", () => {
+test("r1630 w9-A3: ONE_BYTE_ANIMID collapses 0x6xxx/0xExxx to the low byte before the floor lookup (CharAnimations.cpp:726–731)", () => {
 	const rows = parseAvatarTables({ avatarsText: AVATARS });
 	const oneByte = (f) => f === GFFlags.ONE_BYTE_ANIMID;
 	const factory = mkFactory(rows, oneByte);
@@ -143,7 +143,7 @@ test("r1630 w9-A3: ONE_BYTE_ANIMID collapses 0x6xxx/0xExxx to the low byte befor
 
 import { CharAnimations, getPaperdollImages, PaletteType } from "../src/core/CharAnimations.js";
 
-test("r1630 w9-A4: ctor inits change[] all-true and ColorMods phase = 5*i (CharAnimations.cpp:615–622)", () => {
+test("r1630 w9-A4: ctor inits change[] all-true and ColorMods phase = 5*i (CharAnimations.cpp:713–720)", () => {
 	const ca = new CharAnimations({});
 	assert.ok(
 		ca.change.every((c) => c === true),
@@ -155,7 +155,7 @@ test("r1630 w9-A4: ctor inits change[] all-true and ColorMods phase = 5*i (CharA
 	assert.equal(ca.ColorMods[7].phase, 35);
 });
 
-test("r1630 w9-A11: getPaperdollImages logs the upstream warning on a missing BAM/PLT (CharAnimations.cpp:2991–2993, rule 12)", () => {
+test("r1630 w9-A11: getPaperdollImages logs the upstream warning on a missing BAM/PLT (CharAnimations.cpp:3100–3102, rule 12)", () => {
 	// The one owning site of the line (w9 MG-4): owner "GetPaperdollImage", message
 	// "BAM/PLT not found for ref: {}", naming the requested resref — and only for a
 	// missing *factory* (w10 SCR-10: a loaded BAM with a short cycle is not a

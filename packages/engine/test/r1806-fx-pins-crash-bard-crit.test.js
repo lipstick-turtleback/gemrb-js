@@ -54,7 +54,7 @@ function actor() {
 	return a;
 }
 
-test("ops 260/336/365/366 are the disabled crash slots — a plain no-op (FXOpcodes.cpp:7240)", () => {
+test("ops 260/336/365/366 are the disabled crash slots — a plain no-op (FXOpcodes.cpp:7274)", () => {
 	const reg = setup();
 	const a = actor();
 	for (const opcode of [260, 336, 365, 366]) {
@@ -70,7 +70,7 @@ test("ops 260/336/365/366 are the disabled crash slots — a plain no-op (FXOpco
 	assert.equal(reg.getOpcodeDesc(365).name, "MakeUnselectable");
 });
 
-test("op 251 ChangeBardSong sets BardSong and purges the other song rows (FXOpcodes.cpp:7042)", () => {
+test("op 251 ChangeBardSong sets BardSong and purges the other song rows (FXOpcodes.cpp:7076)", () => {
 	const reg = setup();
 	const a = actor();
 	// one live BardSong effect and a spellbook with 4 song slots
@@ -95,7 +95,7 @@ test("op 251 ChangeBardSong sets BardSong and purges the other song rows (FXOpco
 	);
 });
 
-test("op 251 does nothing when there is no existing song or no song slots (FXOpcodes.cpp:7050)", () => {
+test("op 251 does nothing when there is no existing song or no song slots (FXOpcodes.cpp:7084)", () => {
 	const reg = setup();
 	const a = actor();
 	const removed = [];
@@ -115,7 +115,7 @@ test("op 251 does nothing when there is no existing song or no song slots (FXOpc
 	assert.equal(a.BardSong, "NEW2");
 });
 
-test("op 251 uses the iwd2 song type under RULES_3ED (FXOpcodes.cpp:7047)", () => {
+test("op 251 uses the iwd2 song type under RULES_3ED (FXOpcodes.cpp:7081)", () => {
 	const seen = [];
 	const reg = setup({
 		hasFeature: (f) => f === GFFlags.RULES_3ED,
@@ -134,7 +134,7 @@ test("op 251 uses the iwd2 song type under RULES_3ED (FXOpcodes.cpp:7047)", () =
 	assert.notEqual(seen[0], 0, "1 << songType is a real bit mask");
 });
 
-test("op 301 CriticalHitModifier forwards through the eligibility filter (FXOpcodes.cpp:7840)", () => {
+test("op 301 CriticalHitModifier forwards through the eligibility filter (FXOpcodes.cpp:7875)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(301);
 	const wi = { item: { Name: "SW1H01", ItemType: 5 }, extHeader: { AttackType: ITEM_AT.MELEE } };
@@ -161,7 +161,7 @@ test("op 301 CriticalHitModifier forwards through the eligibility filter (FXOpco
 	assert.equal(
 		desc.fn(null, b, fx({ Opcode: 301, Parameter1: 5, Parameter2: 1, SourceRef: "sw1h01" }), {}),
 		FX_RESULT.APPLIED,
-		"the resref compare is case-insensitive (Actor.cpp:7323)",
+		"the resref compare is case-insensitive (Actor.cpp:7363)",
 	);
 
 	// IsVariable selects the attack type: 2 wants a bow/projectile
@@ -175,7 +175,7 @@ test("op 301 CriticalHitModifier forwards through the eligibility filter (FXOpco
 	);
 });
 
-test("op 170 DamageAnimation is a presentation seam returning FX_NOT_APPLIED (FXOpcodes.cpp:5240)", () => {
+test("op 170 DamageAnimation is a presentation seam returning FX_NOT_APPLIED (FXOpcodes.cpp:5267)", () => {
 	const reg = setup();
 	const a = actor();
 	const calls = [];
@@ -195,7 +195,7 @@ test("op 170 DamageAnimation is a presentation seam returning FX_NOT_APPLIED (FX
 	);
 });
 
-test("op 280 ForceSurgeModifier is STAT_MOD_VAR(IE_FORCESURGE, MOD_ABSOLUTE) (FXOpcodes.cpp:7587)", () => {
+test("op 280 ForceSurgeModifier is STAT_MOD_VAR(IE_FORCESURGE, MOD_ABSOLUTE) (FXOpcodes.cpp:7622)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(280);
 
@@ -213,7 +213,7 @@ test("op 280 ForceSurgeModifier is STAT_MOD_VAR(IE_FORCESURGE, MOD_ABSOLUTE) (FX
 	assert.equal(additive.getStat(IE.IE_FORCESURGE), 41);
 });
 
-test("op 297 Protection:Turn sets IE_NOTURNABLE from Parameter2 (FXOpcodes.cpp:7761)", () => {
+test("op 297 Protection:Turn sets IE_NOTURNABLE from Parameter2 (FXOpcodes.cpp:7796)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(
@@ -227,7 +227,7 @@ test("op 297 Protection:Turn sets IE_NOTURNABLE from Parameter2 (FXOpcodes.cpp:7
 	assert.equal(a.getStat(IE.IE_NOTURNABLE), 0, "STAT_SET clears it");
 });
 
-test("CountEffects normalises a literal -1 to the 0xffffffff wildcard (FX-16, EffectQueue.cpp:2211)", () => {
+test("CountEffects normalises a literal -1 to the 0xffffffff wildcard (FX-16, EffectQueue.cpp:2214)", () => {
 	const a = actor();
 	a.fxqueue.effects.push(a.fxqueue.createEffect(251, 0, 1, 0));
 	a.fxqueue.effects.push(a.fxqueue.createEffect(251, 0, 3, 0));

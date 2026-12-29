@@ -60,7 +60,7 @@ test("resetAttackProjectile forgets the cached projectile, and getShamanLevel is
 	assert.equal(a.getShamanLevel(), 4);
 });
 
-test("forceOverrideAction stops and queues a generated action, and logs an unparseable one (Actor.cpp:3929–3936)", () => {
+test("forceOverrideAction stops and queues a generated action, and logs an unparseable one (Actor.cpp:3964–3974)", () => {
 	const a = new Actor();
 	const calls = [];
 	a.stop = () => calls.push("stop");
@@ -83,7 +83,7 @@ test("forceOverrideAction stops and queues a generated action, and logs an unpar
 	);
 });
 
-test("changeSorcererType maps bookTypes onto the spellbook's sorcerer mask (Actor.cpp:1063–1092)", () => {
+test("changeSorcererType maps bookTypes onto the spellbook's sorcerer mask (Actor.cpp:1065–1094)", () => {
 	const make = ({ third = false, bookTypes = [], classcount = 3 } = {}) => {
 		const seen = [];
 		const a = new Actor({ classcount, bookTypes, iwd2SPLTypes: [3, 4, 5], spellbook: null });
@@ -113,7 +113,7 @@ test("changeSorcererType maps bookTypes onto the spellbook's sorcerer mask (Acto
 	assert.deepEqual(seen, [0]);
 });
 
-test("createDerivedStatsIWD2 guards PC classes and derives backstab + turn undead (Actor.cpp:10536–10570)", () => {
+test("createDerivedStatsIWD2 guards PC classes and derives backstab + turn undead (Actor.cpp:10610–10644)", () => {
 	// A non-PC class id (>= classcount) leaves the derived stats untouched.
 	const npc = new Actor({ classcount: 2 });
 	npc.BaseStats[IE.IE_CLASS] = 5;
@@ -151,7 +151,7 @@ test("createDerivedStatsIWD2 guards PC classes and derives backstab + turn undea
 	assert.equal(pc.BaseStats[IE.IE_TURNUNDEADLEVEL], 4, "level + 1 - offset for the one class");
 });
 
-test("initStatsOnLoad picks the stance from STATE_ID/animation and re-derives the stats (Actor.cpp:6177–6211)", () => {
+test("initStatsOnLoad picks the stance from STATE_ID/animation and re-derives the stats (Actor.cpp:6217–6251)", () => {
 	const make = ({ state = 0, animType = 0 } = {}) => {
 		const calls = [];
 		const a = new Actor({ classcount: 2, getString: () => "" });
@@ -208,7 +208,7 @@ test("initStatsOnLoad picks the stance from STATE_ID/animation and re-derives th
 	assert.equal(calls.find(([k]) => k === "stance")[1], IE_ANI.AWAKE);
 });
 
-test("setFeat writes the Feat bitfield over IE_FEATS1, honouring Feat.count and the BitOp (Actor.cpp:10001–10011)", () => {
+test("setFeat writes the Feat bitfield over IE_FEATS1, honouring Feat.count and the BitOp (Actor.cpp:10075–10085)", () => {
 	const a = new Actor();
 	const last = Feat.count - 1;
 	a.setFeat(0, BitOp.OR);
@@ -228,7 +228,7 @@ test("setFeat writes the Feat bitfield over IE_FEATS1, honouring Feat.count and 
 
 test("a feat index outside 0–255 wraps to its low byte, because the enum is uint8_t (ie_feats.h:12)", () => {
 	// The BCS action and the Python binding both hand SetFeatValue/GetFeat a
-	// \`static_cast<Feat>(intParameter)\` (Actions.cpp:6988, GUIScript.cpp:10319) and \`Feat\` is
+	// \`static_cast<Feat>(intParameter)\` (Actions.cpp:7016, GUIScript.cpp:10338) and \`Feat\` is
 	// \`enum class Feat : uint8_t\`, so -1 becomes 255 and is out of range — it must not fold into a
 	// live bit of the last feats word (found-issues FEAT-1).
 	const a = new Actor();
@@ -250,8 +250,8 @@ test("a feat index outside 0–255 wraps to its low byte, because the enum is ui
 	assert.equal(a.getFeat(95), 0, "300 wraps to 44; feat 95 stays clear");
 });
 
-test("dumpMaxValues logs every stat through the injected symbol table (Actor.cpp:4991–5000, #if 0)", () => {
-	// The field is `maximumValues` (MAXIMUM_VALUES, Actor.js:962) — `maximum_values` is the
+test("dumpMaxValues logs every stat through the injected symbol table (Actor.cpp:5029–5038, #if 0)", () => {
+	// The field is `maximumValues` (MAXIMUM_VALUES, Actor.js:963) — `maximum_values` is the
 	// spelling of the dead `#if 0` body and exists nowhere in the port (W19-S3-03).
 	const a = new Actor({
 		loadSymbol: (table) => (table === "stats" ? { getValue: (i) => `stat${i}` } : null),

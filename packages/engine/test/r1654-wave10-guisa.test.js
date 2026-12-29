@@ -113,7 +113,7 @@ test("the spell row's right-click opens the spell description and shift-click ca
 		.map((i) => win.getControl(i))
 		.find((b) => b.picture && b.supportsAction(ControlAction.Click));
 	assert.ok(spellButton, "a memorized spell icon is shown");
-	// Spellbook.py:326,328 binds both presses on the same button.
+	// Spellbook.py:329,331 binds both presses on the same button.
 	assert.equal(spellButton.supportsAction(ControlAction.RightClick), true, "right-click bound");
 	assert.equal(spellButton.supportsAction(ControlAction.ShiftClick), true, "shift-click bound");
 
@@ -183,7 +183,7 @@ test("the extra action levels build a spell row and publish Type", async () => {
 		assert.notEqual(eng.dictionary.get("Type"), undefined, `level ${level} publishes Type`);
 		if (level !== UAW.BOOK) {
 			// The all-mage row (Nahal's Reckless Dweomer) is the one arm that overwrites the
-			// mask: Spellbook.py:236–239 sets `Type = 3` after listing the known wizard
+			// mask: Spellbook.py:239–242 sets `Type = 3` after listing the known wizard
 			// spells, which W18-S6-01 ported. The -1 this pin used to expect was the
 			// pre-fix behaviour (the row ran the generic mask loop with -1).
 			assert.equal(
@@ -194,7 +194,7 @@ test("the extra action levels build a spell row and publish Type", async () => {
 		}
 		const pictures = [...Array(12).keys()].filter((i) => win.getControl(i).picture);
 		if (level === UAW.ALLMAGE) {
-			// The all-mage row lists the KNOWN wizard spells (Spellbook.py:221–223), and this
+			// The all-mage row lists the KNOWN wizard spells (Spellbook.py:224–226), and this
 			// fixture knows none: upstream's empty arm (:229–234) draws the twelve buttons
 			// with no picture at all. The pre-W18-S6-01 port drew spell icons here because
 			// it ran the generic mask loop with -1.
@@ -267,7 +267,7 @@ test("the Abilities dialog uses SetupQuickItemSlot's equipped header and cache u
 	controls.get(2).performAction((await import("@gemrb-js/engine")).ControlAction.Click);
 	controls.get(7).performAction((await import("@gemrb-js/engine")).ControlAction.Click);
 	assert.equal(closed, true, "Done closes the dialog");
-	// SetupQuickItemSlot (GUIScript.cpp:10914–10917) updates the header, slot, then cache.
+	// SetupQuickItemSlot (GUIScript.cpp:10933–10936) updates the header, slot, then cache.
 	assert.deepEqual(writes, [["setEquipped", 0, 1], ["quickSlot", 0, 1, 1], ["cacheAllWeaponInfo"]]);
 	// The picked row is the radio-selected one (refresh(), InventoryCommon.py:1040–1046).
 	assert.equal(controls.get(2).state, ButtonState.SELECTED, "ability #2 stays picked");

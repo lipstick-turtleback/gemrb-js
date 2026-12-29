@@ -1,15 +1,15 @@
 // r1594 — verify the rest cluster in core/Game.js against upstream: CanPartyRest
-// (Game.cpp:1744–1848), RestPartyInternal (:1849–1911) and RestParty (:1920–2012).
+// (Game.cpp:1767–1886), RestPartyInternal (:1849–1911) and RestParty (:1920–2012).
 // CanPartyRest: NoCheck → true; DisableRest effect with Parameter2 != 1 →
 // err = Parameter1; InControl → STATE_MINDLESS/IE_CHECKFORBERSERK → CantRestNoControl;
 // Scattered → !EveryoneNearPoint → Scattered; Enemies → CombatCounter (AnyPCInCombat
-// is just CombatCounter != 0, Game.cpp:1533–1540) or area->AnyEnemyNearPoint →
+// is just CombatCounter != 0, Game.cpp:1537–1544) or area->AnyEnemyNearPoint →
 // CantRestMonsters; Area → AF_NOSAVE → MayNotRest; AREA_OVERRIDE → PST tutorial/
 // deadmagic flag combos (PST_REST_PERM / PST_REST_NOT_HERE / MayNotRest); else
 // AreaType must have FOREST|DUNGEON|CAN_REST_INDOORS, with the AT_OUTDOOR &&
 // !AREA_VISITED_VAR escape returning true; familiar NPCs in incompatible areas →
 // MayNotRest. RestPartyInternal: Area check → CheckRestInterruptsAndPassTime(pos, 8,
-// TimeOfDay(int0=0) ≡ hour 7..20 (Triggers.cpp:3965–3983)); partial rest adjusts
+// TimeOfDay(int0=0) ≡ hour 7..20 (Triggers.cpp:3975–3993)); partial rest adjusts
 // hp = max(1, int32(hp*slept)/8) and bails if slept==0; else AdvanceTime(8*hour_size).
 // Each alive PC (reverse roster order): ClearPath(true) (Movable.h:186 default true),
 // SetModal(None, false), Heal(amount); CastOnRest once at index==count-1; Rest(slept);
@@ -75,7 +75,7 @@ function mkGame({ pcs = [], npcs = [], combat = 0, features = [], map = null, di
 		gameData: { loadTable: () => null, exists: () => false },
 		displaymsg: {
 			getStringReference: (h) => h,
-			// Game.cpp:1938/1953 — the ieStrRef overload (R-02); record it as [strref, color, flags]
+			// Game.cpp:1977/1953 — the ieStrRef overload (R-02); record it as [strref, color, flags]
 			displayStringRef: (...a) => {
 				g.msgs ??= [];
 				g.msgs.push(a);
@@ -377,7 +377,7 @@ test("r1594: RestParty — repeat-until-healed loop + time replay + messages (:1
 	assert.ok(g.gameTime >= before, "time only moves forward net");
 });
 
-test("r1673: RestPartyInternal hands the interrupts the TIMEOFDAY_DAY band (Game.cpp:1858–1859)", () => {
+test("r1673: RestPartyInternal hands the interrupts the TIMEOFDAY_DAY band (Game.cpp:1896–1897)", () => {
 	// Upstream: parameters.int0Parameter = 0 (TIMEOFDAY_DAY) and the flag is
 	// GameScript::TimeOfDay(nullptr, &parameters) — 7..21, not an inline comparison.
 	const flags = [];

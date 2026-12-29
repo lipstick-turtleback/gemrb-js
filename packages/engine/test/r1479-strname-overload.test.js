@@ -8,12 +8,12 @@
 //
 // The port kept both (displayStringNameRef / displayStringName) but four call sites reached the
 // text seam with a **strref**: `Actor::SetModal`'s leaving/entering/failed notices (strrefs from
-// PersonalizePSTString, Actor.cpp:6597, 8046, 8051) and `Projectile::Setup`'s PEF_TEXT line
+// PersonalizePSTString, Actor.cpp:6637, 8046, 8051) and `Projectile::Setup`'s PEF_TEXT line
 // (Projectile.cpp:222). The boot seams behind them were `(strref, actor) => emitString(
 // getString(strref), actor)` / `(text, actor) => emitString(text, actor)`, so the strref was
 // handed to the host as a number — no colour, no speaker, and a number where the message window
-// expects text. The damage line (Actor.cpp:4648) and the IWD turning notices
-// (IWDOpcodes.cpp:1604/1611/1625) also lost their colour and speaker to the same seams.
+// expects text. The damage line (Actor.cpp:4686) and the IWD turning notices
+// (IWDOpcodes.cpp:1609/1611/1625) also lost their colour and speaker to the same seams.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -25,7 +25,7 @@ import { Actor, Modal } from "../src/core/Scriptable/Actor.js";
 
 const STRREF = 30000;
 
-// --- Actor::SetModal passes a strref to the ieStrRef overload (Actor.cpp:6597) ----------
+// --- Actor::SetModal passes a strref to the ieStrRef overload (Actor.cpp:6637) ----------
 
 function modalCtx({ state = Modal.Stealth, leaving = STRREF } = {}) {
 	const shown = [];
@@ -48,7 +48,7 @@ function modalCtx({ state = Modal.Stealth, leaving = STRREF } = {}) {
 	return { ctx, shown };
 }
 
-test("SetModal's leaving notice uses the ieStrRef overload with SOUND|SPEECH (Actor.cpp:6597)", () => {
+test("SetModal's leaving notice uses the ieStrRef overload with SOUND|SPEECH (Actor.cpp:6637)", () => {
 	const { ctx, shown } = modalCtx();
 	Actor.prototype.setModal.call(ctx, Modal.None);
 	assert.equal(shown.length, 1);

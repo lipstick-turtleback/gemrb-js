@@ -93,7 +93,7 @@ test("OpenInventoryWindowClick: select the PC, then GUIINV.OpenInventoryWindow (
 	const prior = getGuiScriptEngine();
 	// The call is upstream's `import GUIINV; GUIINV.OpenInventoryWindow ()`, resolved by
 	// sys.path — i.e. RunFunction, which picks the game's own GUIINV (:288–291,
-	// GUIScript.cpp:13245). A facade member would be an invented name: the getter throws,
+	// GUIScript.cpp:13266). A facade member would be an invented name: the getter throws,
 	// so any `svc.openInventoryWindow` read fails the test instead of passing silently.
 	const svc = {
 		gameSelectPC: (...args) => calls.push(["select", ...args]),

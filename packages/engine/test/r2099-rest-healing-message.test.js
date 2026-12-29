@@ -1,5 +1,5 @@
 // r2099 — R-02: the rest message goes through the oracle's *ieStrRef* overload.
-// Game.cpp:1937–1938 (`RestParty`'s "Healing spells cast on rest") and :1952–1953 (the
+// Game.cpp:1976–1977 (`RestParty`'s "Healing spells cast on rest") and :1952–1953 (the
 // "until fully healed" branch) both call
 //   displaymsg->DisplayString(DisplayMessage::GetStringReference(idx), GUIColors::WHITE,
 //                             STRING_FLAGS::NONE);
@@ -97,7 +97,7 @@ test("r2099/R-02: a BG2:EE rest prints no healing line (rows 193/194 are -1)", (
 	assert.equal(
 		lines.includes("str11202"),
 		true,
-		"the 'you have rested' line still prints (Game.cpp:1996–2009)",
+		"the 'you have rested' line still prints (Game.cpp:2025–2038)",
 	);
 });
 
@@ -154,7 +154,7 @@ test("r2099/R-02: the repeat branch uses HEALING_REST_FULL through the same over
 
 test("REST30-1: a strings.2da cell of -1 never reaches the message pane", () => {
 	// The data path R-02's own pin could not see: BG2:EE ships rows 193/194 as -1, so the cell the
-	// importer hands back is *signed* while `ieStrRef` is unsigned. `Game.cpp:1937` resolves the ref
+	// importer hands back is *signed* while `ieStrRef` is unsigned. `Game.cpp:1976` resolves the ref
 	// first and `DisplayMessage.cpp:203` returns on INVALID — no `displayString` call at all.
 	const cell = (value) => ({
 		loadTable: (name) =>

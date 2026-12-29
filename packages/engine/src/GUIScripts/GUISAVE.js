@@ -97,7 +97,7 @@ export function saveTime(svc, save, { getString, getGameVar, getToken }) {
 
 /** QuickSavePressed (GUISAVE.py:153–161). */
 export function quickSavePressed(svc, isTOB, save) {
-	setSaveDir(svc); // :155
+	setSaveDir(svc); // :158
 	save(isTOB ? 4 : 1, "quicksave");
 }
 
@@ -279,7 +279,7 @@ export function openSaveWindow(svc) {
 	const quitAfterSave = Number(svc.gs?.getVar?.("QuitAfterSave") ?? 0) === 1;
 	window.setEventHandler(WindowAction.Closed, () => {
 		gameWin?.setDisabled(wasDisabled);
-		// CloseSaveWindow (GUISAVE.py:310–318) honours the flag on **every** close — Cancel
+		// CloseSaveWindow (GUISAVE.py:311–319) honours the flag on **every** close — Cancel
 		// included — and does not clear it (GUIOPT.py:446–447 clears it on a plain save). The
 		// window closes *before* ConfirmedSaveGame writes (:185–193), so upstream quits and then
 		// saves; the port closes here and then calls onSave, the same order (SVLW56-3).
@@ -304,7 +304,7 @@ export function openSaveWindow(svc) {
 			// before saving. TopWindowClosed then restores pause and gameplay input.
 			closeTopWindow(svc);
 			try {
-				// GemRB_SaveGame (GUIScript.cpp:4348–4350) sets `game->version` from the layout's
+				// GemRB_SaveGame (GUIScript.cpp:4366–4368) sets `game->version` from the layout's
 				// `sav_version` when it is positive; 0 (BG2/BG2:EE/PST) leaves the game's own
 				// version untouched (SVLW56-4).
 				if (layout.savVersion > 0 && svc.game) svc.game.version = layout.savVersion;

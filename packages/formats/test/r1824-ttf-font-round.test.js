@@ -1,5 +1,5 @@
 // r1824 — TTF round pins (plan §6 row 3): the kerning contract, missing-glyph aliasing and the
-// deferred face open (TTFFont.cpp:19–167, TTFFontManager.cpp:37–151).
+// deferred face open (TTFFont.cpp:20–171, TTFFontManager.cpp:37–151).
 //
 // The face is a synthetic platform seam here: a plain object, no FreeType, so the engine laws run
 // headlessly (rule 8). The existing ttf-font.test.js already pins glyph caching, the whitespace
@@ -40,7 +40,7 @@ function face({ kerning = null, raster = { width: 2, height: 1, top: 10 } } = {}
 	return face;
 }
 
-test("GetKerningOffset truncates toward zero like the C++ cast (TTFFont.cpp:152–167)", () => {
+test("GetKerningOffset truncates toward zero like the C++ cast (TTFFont.cpp:154–171)", () => {
 	// `(int) (-kerning.x / 64)`: a fractional pixel value truncates, it does not round.
 	for (const [seam, expected] of [
 		[1.7, 1],
@@ -67,7 +67,7 @@ test("GetKerningOffset is per ordered pair, cached, and 0 without a seam", () =>
 	assert.equal(bare.getKerningOffset(65, 66), 0, "the 0 is cached too");
 });
 
-test("GetGlyph aliases a missing or empty glyph to the space, once (TTFFont.cpp:19–26,88–97)", () => {
+test("GetGlyph aliases a missing or empty glyph to the space, once (TTFFont.cpp:20–27,90–99)", () => {
 	const seam = face();
 	const font = new TTFFont(palette(), seam);
 	const space = font.getGlyph(32);

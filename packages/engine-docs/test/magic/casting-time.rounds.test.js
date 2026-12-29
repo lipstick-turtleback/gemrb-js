@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/magic/casting-time.md: where `round_size` comes from, and why the cast
 // delay is nine ticks per casting-time unit.
-//   `Interface::ReadGameTimeTable` (Interface.cpp:896–916) fills the TimeStruct:
+//   `Interface::ReadGameTimeTable` (Interface.cpp:896–917) fills the TimeStruct:
 //     round_sec = ROUND_SECONDS; round_size = round_sec × 15; rounds_per_turn = turn/round;
 //     attack_round_size = ATTACK_ROUND (copied, never derived);
 //     hour_sec/day_sec are hardcoded 300 / 7200 s, fade_* from their rows
 //   and `Scriptable::SpellCast` divides by ten: `duration = casting_time * round_size / 10`
-//   (Scriptable.cpp:1379), so a 6-second round (90 ticks) is 9 ticks per unit.
+//   (Scriptable.cpp:1382), so a 6-second round (90 ticks) is 9 ticks per unit.
 // **The retail BG2:EE install ships no `gametime.2da`** — its chitin.key indexes none, and the
 // engine's own log shows the lookup missing. The table the numbers come from is GemRB's vendored
 // `unhardcoded/bg2/gametime.2da`, mounted as a resource source (Interface.cpp:421–422); that is
@@ -47,7 +47,7 @@ test("the retail BG2:EE chitin.key indexes no gametime.2da — the shipped numbe
 
 test("gametime.2da → round_size 90 and attack_round_size 100, one derived and one copied", () => {
 	const t = shipped();
-	assert.equal(t.defaultTicksPerSec, 15, "the hardcoded tick rate (Interface.h:101)");
+	assert.equal(t.defaultTicksPerSec, 15, "the hardcoded tick rate (Interface.h:102)");
 	assert.equal(t.round_sec, 6, "ROUND_SECONDS");
 	assert.equal(t.round_size, 90, "round_size = round_sec × 15");
 	assert.equal(t.turn_sec, 60, "TURN_SECONDS");
@@ -104,7 +104,7 @@ test("Scriptable::SpellCast divides by ten: one casting-time unit is nine ticks 
 });
 
 test("the round is per-game table data, not a 6-second constant", () => {
-	// Interface.cpp:896–916 fills the TimeStruct per game; `round_size = ROUND_SECONDS × 15`.
+	// Interface.cpp:896–917 fills the TimeStruct per game; `round_size = ROUND_SECONDS × 15`.
 	// IWD/IWD2 run 7-second rounds and PS:T 5-second ones, so a cast of `N` units is
 	// N × round_size / 10 ticks — 9 on BG, 10.5 on IWD, 7.5 on PS:T before the integer cast.
 	for (const [label, mod, sec] of [

@@ -6,7 +6,7 @@ Track admission, hours credited, time advanced, recovery, and cutscene selection
 
 ## Entry points
 
-GemRB `GUIScripts/MenuWindow.py:307–333`, `GUIScripts/GameCheck.py:39–40`, `GUIScripts/GUISTORE.py:1935–1945`, `plugins/GUIScript/GUIScript.cpp:11536–11574,11597–11631`, `core/GameScript/Actions.cpp:5520–5570`.
+GemRB `GUIScripts/MenuWindow.py:307–333`, `GUIScripts/GameCheck.py:39–40`, `GUIScripts/GUISTORE.py:1938–1948`, `plugins/GUIScript/GUIScript.cpp:11552–11594,11617–11651`, `core/GameScript/Actions.cpp:5548–5598`.
 
 | Caller                 |     Checks | Dream                                                      | HP                                 | Other effects                                                                                                     |
 | ---------------------- | ---------: | ---------------------------------------------------------- | ---------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -24,7 +24,7 @@ GemRB `GUIScripts/MenuWindow.py:307–333`, `GUIScripts/GameCheck.py:39–40`, `
 
 ### Script IDs and differing interpretations
 
-GemRB `core/GameScript/GameScript.cpp:903–909,1448–1481,1571–1586` installs the first linked handler per ID, with a separate override pass. Scanning the indexed ACTION.IDS in each [installation](../resources/resource-archives.md#reproducible-installation-observations) showed 96 Rest, 230 RestParty and 243 RestNoSpells. All three EE files also list 230 RestPartyEx after RestParty. None of the four sampled files lists RestUntilHealed. A handler's existence does not guarantee its name resolves from stock data.
+GemRB `core/GameScript/GameScript.cpp:907–913,1452–1485,1575–1590` installs the first linked handler per ID, with a separate override pass. Scanning the indexed ACTION.IDS in each [installation](../resources/resource-archives.md#reproducible-installation-observations) showed 96 Rest, 230 RestParty and 243 RestNoSpells. All three EE files also list 230 RestPartyEx after RestParty. None of the four sampled files lists RestUntilHealed. A handler's existence does not guarantee its name resolves from stock data.
 
 IESDP `_data/actions/230.yml` and `230-2-bgee.yml` support the extended parameters and inn override. The IWD entry `230-iwd1.yml` allows area interruption, unlike GemRB's NoCheck path. Entry `243.yml` describes party rest, while GemRB changes the actor alone. NearInfinity and WeiDU provide [ARE record evidence](rest-encounters.md#independent-format-checks). No independent implementation of these action bodies was established there.
 
@@ -32,7 +32,7 @@ The [port binder](../../../engine/src/core/GameScript/ScriptTables.js) explicitl
 
 ## Eligibility in evaluation order
 
-GemRB `core/Game.h:100–107`, `core/Game.cpp:1282–1327,1533–1539,1743–1846`, `core/Map.cpp:1659–1682`, `core/Map.h:47–78`, `core/Scriptable/Scriptable.h:30`, `includes/ie_stats.h:37`. Stop at the first rejection. NoRepeats (16) changes later repetition, but by itself still enters the nonzero checks.
+GemRB `core/Game.h:100–107`, `core/Game.cpp:1286–1331,1537–1543,1766–1869`, `core/Map.cpp:1641–1664`, `core/Map.h:47–78`, `core/Scriptable/Scriptable.h:30`, `includes/ie_stats.h:37`. Stop at the first rejection. NoRepeats (16) changes later repetition, but by itself still enters the nonzero checks.
 
 1. Exact zero succeeds immediately. Otherwise for every PC query DisableRest. A returned effect with Parameter2 other than 1 denies rest with Parameter1 as the reason. This scan does not first exclude dead PCs.
 2. InControl (4) rejects STATE_MINDLESS or nonzero IE_CHECKFORBERSERK with CantRestNoControl.
@@ -44,7 +44,7 @@ GemRB `core/Game.h:100–107`, `core/Game.cpp:1282–1327,1533–1539,1743–184
 **Where the area's rest permission actually lives.** Not one flag but three different fields:
 
 - `AF_NOSAVE` (1) is the prohibition (`Map.h:56`): set, the Area limb returns MayNotRest before
-  anything else (`Game.cpp:1801–1804`).
+  anything else (`Game.cpp:1824–1827`).
 - `AT_CAN_REST_INDOORS` (0x80, `Map.h:76`) is the permission the "can rest other" bit means; the
   `SetAreaRestFlag` action sets or clears it (`Actions.cpp:55–64`) and `AddAreaFlag` /
   `RemoveAreaFlag` OR/AND arbitrary flags such as `AF_NOSAVE` at runtime (`:66–76`). Both are
@@ -56,27 +56,27 @@ GemRB `core/Game.h:100–107`, `core/Game.cpp:1282–1327,1533–1539,1743–184
   feature, not a port regression — do not "fix" it against the oracle.
 
 The port adds one guard upstream does not have: when the leader has no current area it denies
-MayNotRest (`core/Game.js:850–852`) instead of dereferencing the assert at `Game.cpp:1773–1775`.
+MayNotRest (`core/Game.js:851–853`) instead of dereferencing the assert at `Game.cpp:1796–1798`.
 [`party-rest.area.test.js`](../../test/world/party-rest.area.test.js) pins the three fields,
 both actions, the PST flag reuse and the familiar limb (forest is not a familiar rest type, and
 the outdoor early return skips that scan entirely).
 
 ## One pass of recovery
 
-GemRB `core/Game.cpp:145–151,171–177,222–237,510–523,1849–1911`, `core/Scriptable/Actor.cpp:8162–8170,9290–9349`, `core/Inventory.cpp:2070–2091`, `core/Item.h:61`, `core/Spellbook.cpp:815–835`, `core/Interface.cpp:908`.
+GemRB `core/Game.cpp:145–151,171–177,222–240,513–526,1887–1950`, `core/Scriptable/Actor.cpp:8205–8213,9364–9423`, `core/Inventory.cpp:2094–2115`, `core/Item.h:61`, `core/Spellbook.cpp:814–834`, `core/Interface.cpp:908`.
 
 Begin with eight hours. Use [encounter resolution and HP scaling](rest-encounters.md#caller-interpretation) to obtain the credited duration and HP argument.
 
 **The two interruption arms are not the same.** If the encounter reader reports that all H hours
-were consumed, the pass bails before touching anyone (`Game.cpp:1869–1871`): a fully interrupted
+were consumed, the pass bails before touching anyone (`Game.cpp:1907–1909`): a fully interrupted
 rest restores **nothing** — no `ClearPath`, no `Heal`, no `Rest`, no `PartyRested`, no
 `CastOnRest`, and `RestParty` returns before the dream, movie, healing summary, `PartyRested` and
 the HOUR token. The port's private pass returns `{slept: 0}` before its loop
-(`core/Game.js:873–874`) and the wrapper returns false on `slept !== 8` (`:971`). A **partial**
+(`core/Game.js:884–885`) and the wrapper returns false on `slept !== 8` (`:971`). A **partial**
 rest is the opposite arm: it heals `max(1, trunc(hp × slept / H))` (zero HP keeps its full-heal
 meaning), calls `Rest(slept)` so detox and item recharge follow the partial rules, suppresses the
 repeat, emits no `PartyRested`, and also returns without presentation
-(`Game.cpp:1861–1872,1907–1909`). The zero-slept arm is the only one that is a no-op. Both are
+(`Game.cpp:1899–1910,1946–1948`). The zero-slept arm is the only one that is a no-op. Both are
 pinned by [`party-rest.interrupt.test.js`](../../test/world/party-rest.interrupt.test.js),
 including the floor at one and the absence of a healing summary on the partial limb. Otherwise process PCs in descending index order from living count minus one. For each, clear the path, set modal state to None with force false, then heal. A positive argument gives min(base current HP + argument, modified maximum HP). A nonpositive argument sets base current HP to the modified maximum.
 
@@ -87,8 +87,8 @@ Run CastOnRest once, directly after the first processed index's heal and **befor
 GetPartySize(true) counts actors without STATE_DEAD, and GetPC(i, true) returns the i-th of them, so a loop
 over both meets every living member (LIVING-1, upstream `b005405cc`). FindPC(k) searches InParty for party ID k.
 Until December 2026 upstream let the dead take up an index in GetPC(i, true): the last living members
-did not rest, and both the recovery loop (`Game.cpp:1880–1881`) and the pre-rest script loop
-(`GUIScript.cpp:11557–11558`) could dereference null (REST-1). The port had copied that, with a null check.
+did not rest, and both the recovery loop (`Game.cpp:1918–1919`) and the pre-rest script loop
+(`GUIScript.cpp:11577–11578`) could dereference null (REST-1). The port had copied that, with a null check.
 
 | Dead slot | Slots visited in order, in both loops |
 | --------- | ------------------------------------- |
@@ -121,7 +121,7 @@ every one. All four are read back by
 
 ## Automatic spell selection
 
-GemRB `core/GameData.h:47–62,208`, `core/GameData.cpp:724–746`, `core/Game.cpp:39–65,2014–2134`. The special-spell cache uses splspec.2da row names as spell references and columns 0, 1 and 2 as flags, amount and bonus limit. CastOnRest reads the cache. An empty list returns false. The preference Heal Party on Rest controls repetition in the caller. The selection pass itself is reached before that decision.
+GemRB `core/GameData.h:47–62,208`, `core/GameData.cpp:724–746`, `core/Game.cpp:39–65,2043–2218`. The special-spell cache uses splspec.2da row names as spell references and columns 0, 1 and 2 as flags, amount and bonus limit. CastOnRest reads the cache. An empty list returns false. The preference Heal Party on Rest controls repetition in the caller. The selection pass itself is reached before that decision.
 
 1. For every living member append the signed deficit = modified maximum HP − modified current HP. Sort ascending by deficit. Negative values are allowed. The upstream code assumes at least one target. The port returns false for an empty list.
 2. Visit special rows backwards and ignore rows without Rest (8). For each row visit caster indices backwards using GetPC(i, true). Estimate healing as amount plus min(any active caster level, bonus limit) when the limit is positive. Otherwise use amount. This estimate guides selection independently of actual delayed spell effects.
@@ -130,7 +130,7 @@ GemRB `core/GameData.h:47–62,208`, `core/GameData.cpp:724–746`, `core/Game.c
 5. Sort healing resources by estimated amount ascending. While the largest deficit is positive and resources remain, cast the strongest available spell on the most injured target. Decrement copies and subtract the estimate even though the cast operation has no success return. Re-sort targets, popping depleted resources. Equal deficits or estimates have no explicit secondary ordering in the C++ comparators.
 6. Consume nonhealing resources from the back. Start at target index zero of the sorted list, advance one per cast and wrap. Finally return whether the largest estimated deficit is still positive.
 
-**At once, for a rest until healed (RESTDEAD-1, upstream `f58734dea`).** When the rest may be repeated, delayed spells and
+**At once, for a rest until healed (RESTDEAD-1, `Game.cpp:1872–1884,2061–2071`).** When the rest may be repeated, delayed spells and
 estimates don't do: the party would sleep on although it is healed, or wait for ever for a member who is dead. Then each
 healing spell is depleted and applied before the next is chosen, at the caster's level for it, and the hit points
 really missing count. A spell for everybody that helped nobody is not cast again that night. For the most injured member the
@@ -144,18 +144,18 @@ GemRB's unhardcoded splspec tables contain four flags-8 rows for bg1, five each 
 
 ## Repetition, dreams and completion
 
-GemRB `core/Game.cpp:86–97,1694–1741,1920–2010,2241–2249`.
+GemRB `core/Game.cpp:86–97,1710–1757,1959–2039,2325–2333`.
 
-1. Read Heal Party on Rest (default zero) and test NoRepeats before the initial pass. A partial pass ends the wrapper. A full pass with HP zero or repetition disabled displays HealingRest. Otherwise repeat only if CastOnRest reported unmet need. When repetition is allowed and the first pass needs no repeat, neither healing summary branch runs. **Both summaries go through the `ieStrRef` overload** — `DisplayString(GetStringReference(idx), WHITE, STRING_FLAGS::NONE)` (`Game.cpp:1937–1938`, `:1952–1953`) — whose INVALID guard (`DisplayMessage.cpp:203`) drops the line. BG2:EE's `strings.2da` stores HEALING_REST and HEALING_REST_FULL (rows 193/194) as `-1`, so **a BG2:EE rest prints no healing summary at all**; classic profiles ship the strings and do print it. Using the HCStrings overload (`DisplayConstantString`) instead prints an empty line _and_ adds the SOUND flag there, which is what this port did until **R-02** (r2099); [the rest-message test](../../../engine/test/r2099-rest-healing-message.test.js) pins the INVALID drop, the absence of the sound flag, and the classic preservation case. The guard itself is **unsigned**: a `strings.2da` cell arrives through `Table.queryFieldAsStrRef` `= queryFieldUnsigned` (`TableMgr.h:72–77`) as `4294967295`, so a `=== -1` test never fires and the blank line returns — that was **REST30-1** (r2121), fixed by `isInvalidStrRef` (`core/DisplayMessage.js`) behind all four guards and pinned against a `-1`-answering table. The repeat passes read a private `#restHealOnly` flag instead of setting the `Heal Party on Rest` dictionary value to 99 as `Game.cpp:1945,1948` does; the only oracle reader of that value is `AdvanceTime`'s `healOnly` (`Game.cpp:1438`), which the flag reproduces, and nothing else reads it mid-rest, so the difference is unobservable and deliberate (**REST30-3**).
+1. Read Heal Party on Rest (default zero) and test NoRepeats before the initial pass. A partial pass ends the wrapper. A full pass with HP zero or repetition disabled displays HealingRest. Otherwise repeat only if CastOnRest reported unmet need. When repetition is allowed and the first pass needs no repeat, neither healing summary branch runs. **Both summaries go through the `ieStrRef` overload** — `DisplayString(GetStringReference(idx), WHITE, STRING_FLAGS::NONE)` (`Game.cpp:1976–1977`, `:1991–1992`) — whose INVALID guard (`DisplayMessage.cpp:203`) drops the line. BG2:EE's `strings.2da` stores HEALING_REST and HEALING_REST_FULL (rows 193/194) as `-1`, so **a BG2:EE rest prints no healing summary at all**; classic profiles ship the strings and do print it. Using the HCStrings overload (`DisplayConstantString`) instead prints an empty line _and_ adds the SOUND flag there, which is what this port did until **R-02** (r2099); [the rest-message test](../../../engine/test/r2099-rest-healing-message.test.js) pins the INVALID drop, the absence of the sound flag, and the classic preservation case. The guard itself is **unsigned**: a `strings.2da` cell arrives through `Table.queryFieldAsStrRef` `= queryFieldUnsigned` (`TableMgr.h:72–77`) as `4294967295`, so a `=== -1` test never fires and the blank line returns — that was **REST30-1** (r2121), fixed by `isInvalidStrRef` (`core/DisplayMessage.js`) behind all four guards and pinned against a `-1`-answering table. The repeat passes read a private `#restHealOnly` flag instead of setting the `Heal Party on Rest` dictionary value to 99 as `Game.cpp:1984,1987` does; the only oracle reader of that value is `AdvanceTime`'s `healOnly` (`Game.cpp:1442`), which the flag reproduces, and nothing else reads it mid-rest, so the difference is unobservable and deliberate (**REST30-3**).
 2. For repeats set the preference to 99, run unchecked eight-hour passes and add eight to the displayed duration only when an extra pass requests another pass. Restore the preference, subtract eight hours from the game clock and advance those hours again to present the final transition. Display HealingRestFull. Example with repeat results true then false gives 16 elapsed hours and a displayed count of 8. The port's private guard (`#restHealOnly`) only suppresses the clock and day/night transitions
-   during those extra passes (`core/Game.js:1033–1050`, `:1078–1079`); it is **not** a pass bound. The
+   during those extra passes (`core/Game.js:1053–1070`, `:1078–1079`); it is **not** a pass bound. The
    loop ends when `CastOnRest` answers false. Port addition: it also ends, with a line in the log, after a
    night that leaves the living no better off than before, which would repeat for ever. The
    [interrupt test](../../test/world/party-rest.interrupt.test.js) runs three extra passes and
    observes 24 displayed hours, four `advanceTime` calls and no cap, plus the rule that a first pass
    needing no repeat prints neither healing summary.
 3. For each living index with a creatable effect, enqueue Protection:String for strref 14022, Parameter2 zero, instant limited timing and Duration set to GameTime + round_size. It suppresses delayed healing messages.
-4. Negative dream skips the dream and movie block. Otherwise prefer player1d.bcs. When present, mark cutscene true and update that script once on GetPC(0, true) if available. Otherwise a nonempty drmtxt2.2da stream selects the text branch and marks cutscene true **before** its eligibility test. The C++ expression assumes a stream exists (`GetResourceStream(...)->Size() > 0`, `Game.cpp:1977`). The port tests table loadability instead (**PRST-4**): a file that exists but does not parse answers no branch. The [dreams test](../../test/world/party-rest.dreams.test.js) pins the movie selection, the player1d-before-drmtxt2 order, and a canary for that parse-vs-stream difference.
+4. Negative dream skips the dream and movie block. Otherwise prefer player1d.bcs. When present, mark cutscene true and update that script once on GetPC(0, true) if available. Otherwise a nonempty drmtxt2.2da stream selects the text branch and marks cutscene true **before** its eligibility test. Both implementations check the stream for existence and positive length before parsing (`Game.cpp:1760–1764,2006`). The [dreams test](../../test/world/party-rest.dreams.test.js) covers absent, empty and malformed inputs.
 5. TextDream reads CHAPTER default 0 and DREAM default 1, and sets TextScreen to drmtxt followed by DREAM + 1. Require chapter greater than dream, then 1d100 ≤ 33, then existence of that table. C++ short-circuits in that order. The port draws only after the chapter limb passes, so an ineligible chapter leaves the [random stream](../runtime/random-draws.md) untouched, exactly as the C++ short-circuit does (`core/Game.js` `textDream`; pinned by [the draw-count test](../../../engine/test/rest-completion.test.js)). If eligible, choose GOOD_POWER at reputation ≥ 100, otherwise BAD_POWER. When that row exists, GetPC(0, false) learns and memorizes the spell in column zero. Even if table loading or row selection fails after the existence check, update local DREAM and signal EF_TEXTSCREEN.
 6. Still inside the nonnegative dream branch, play a movie regardless of the previous result. Values 1 through 7 index restmovies directly. Zero or above 7 selects the area's Dream[IsDay()] if nonempty, else index (AreaType & 0x38) shifted right three bits. Here IsDay includes 06:00 through 20:59. The encounter day band begins one hour later. Initialize the eight rest, day and night names to eight asterisks, then read restmov.2da columns 0, 1 and 2 when available.
 7. Emit PartyRested on the game and area, request the action bar update, and set HOUR to the displayed duration as decimal. If either Hours or Rested is invalid return the cutscene Boolean. Otherwise resolve Hours into DURATION and display Rested in white before returning that Boolean.

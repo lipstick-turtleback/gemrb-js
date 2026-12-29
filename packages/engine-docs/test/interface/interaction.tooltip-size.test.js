@@ -4,8 +4,8 @@
 // `metrics.size = background->MaxTextSize()` and `forceBreak` (Tooltip.cpp:89–100), and
 // `MaxTextSize` is `(bg.w − margin*2, bg.h)` with `margin = 5` by default (Tooltip.cpp:42–45,
 // Tooltip.h:17). A hint therefore wraps at the paper width minus two margins, at the strict
-// `lineW + w > stop->w` boundary (Font.cpp:572–573), and its height is `LineHeight * lines`
-// (Font.cpp:655). Without a background the fallback is `Size(128, 128)` (Tooltip.cpp:95);
+// `lineW + w > stop->w` boundary (Font.cpp:574–575), and its height is `LineHeight * lines`
+// (Font.cpp:657). Without a background the fallback is `Size(128, 128)` (Tooltip.cpp:95);
 // `SetText` re-arms the unroll through `background->Reset()` (:98–99, :22–30).
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -38,7 +38,7 @@ test("MaxTextSize is the paper minus two margins, and the default margin is 5 (T
 	assert.deepEqual(bg.maxTextSize(), new Size(40, 20), "no margin, no deduction");
 });
 
-test("a hint wraps at MaxTextSize, strictly — 30 px fits, 36 px breaks mid-word (Font.cpp:572–573)", () => {
+test("a hint wraps at MaxTextSize, strictly — 30 px fits, 36 px breaks mid-word (Font.cpp:574–575)", () => {
 	const font = font6();
 	const bg = paper40();
 	// "abcde" is exactly 30 px: `lineW + w > stop->w` is false at equality, so one line.
@@ -48,7 +48,7 @@ test("a hint wraps at MaxTextSize, strictly — 30 px fits, 36 px breaks mid-wor
 	assert.deepEqual(new Tooltip("abcdef", font, null, bg).TextSize(), new Size(30, 20));
 	// "abcdefg" is 42 px: still two lines, because 6 px of it fits on the second.
 	assert.deepEqual(new Tooltip("abcdefg", font, null, bg).TextSize(), new Size(30, 20));
-	assert.equal(font.LineHeight, 10, "Font.cpp:655 multiplies this");
+	assert.equal(font.LineHeight, 10, "Font.cpp:657 multiplies this");
 });
 
 test("without a background the same text measures against the 128 px fallback (Tooltip.cpp:95)", () => {

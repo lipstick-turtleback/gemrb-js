@@ -1,10 +1,10 @@
 // r1390 — rule-12/fidelity: three upstream log behaviors restored in the importers.
 //  1. 2DAImporter.cpp:25–30: a signature other than "2DA V1.0" WARNS but the table
 //     still parses (upstream's `return false` is commented out) — the port threw.
-//  2. CREImporter.cpp:918–920: ReadEffects is guarded on IsAvailable(IE_EFF_CLASS_ID);
+//  2. CREImporter.cpp:922–924: ReadEffects is guarded on IsAvailable(IE_EFF_CLASS_ID);
 //     when the EFF importer is unavailable upstream logs ERROR "Effect importer is
 //     unavailable!" — the port applied saved effects unconditionally and silently.
-//  3. AREImporter.cpp:1366–1370: a trap whose effect size isn't a whole number of
+//  3. AREImporter.cpp:1357–1361: a trap whose effect size isn't a whole number of
 //     0x108 records logs ERROR "TrapEffectSize in game: {} != {}. Clearing it" and
 //     drops the trap — the port dropped it silently.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -67,7 +67,7 @@ test("r1390 2DA: bad signature warns but still parses the table (2DAImporter.cpp
 	assert.ok(v2.lines.some((l) => l.includes("Bad signature (v2.2da)!")));
 });
 
-test("r1390 CRE: unavailable EFF importer logs ERROR and skips saved effects (CREImporter.cpp:918–920)", () => {
+test("r1390 CRE: unavailable EFF importer logs ERROR and skips saved effects (CREImporter.cpp:922–924)", () => {
 	const parsed = {
 		scripts: [],
 		items: [],
@@ -104,7 +104,7 @@ test("r1390 CRE: unavailable EFF importer logs ERROR and skips saved effects (CR
 	assert.ok(!onLines.some((l) => l.includes("Effect importer is unavailable!")));
 });
 
-test("r1390 ARE: trap effect size not a multiple of 0x108 logs ERROR and drops the trap (AREImporter.cpp:1366–1370)", () => {
+test("r1390 ARE: trap effect size not a multiple of 0x108 logs ERROR and drops the trap (AREImporter.cpp:1357–1361)", () => {
 	const entities = {
 		vertices: [],
 		exploredBitmap: new Uint8Array(0),

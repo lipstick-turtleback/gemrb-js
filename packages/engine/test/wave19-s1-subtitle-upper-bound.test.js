@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Wave 19, W19-S1-06 — Interface::IESubtitles::SubtitleAtFrame (Interface.cpp:2178–2191).
+// Wave 19, W19-S1-06 — Interface::IESubtitles::SubtitleAtFrame (Interface.cpp:2183–2196).
 //
 // `subs` is a `std::map<size_t, ieStrRef>` upstream, so `subs.upper_bound(frameNum)` walks the
 // frames in KEY order. The port scanned a JS `Map`, i.e. 2DA row order, so an unsorted `.mov`

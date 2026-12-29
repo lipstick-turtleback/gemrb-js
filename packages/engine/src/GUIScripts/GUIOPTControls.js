@@ -26,12 +26,12 @@ export function optButton(window, svc, id, strref, action) {
 	return button;
 }
 
-// GUIOPTExtra.py:195–209,327–333 passes literal help alongside GUIOPT.py's strrefs.
+// GUIOPTExtra.py:209–223,351–357 passes literal help alongside GUIOPT.py's strrefs.
 function optionText(svc, ref) {
 	return typeof ref === "number" ? svc.getString(textRef(svc, ref)) : (ref ?? "");
 }
 
-/** GUIOPTControls.py:36–48,88–97,159–164. Resolve the page before a nested
+/** GUIOPTControls.py:36–48,88–97,163–168. Resolve the page before a nested
  * options window can replace OPTHELP. Only the buddy carries the row name. */
 function bindHelp(window, svc, label, name, help, defaultHelp) {
 	const area = svc.GetView?.("OPTHELP");
@@ -59,7 +59,7 @@ export function optSlider(
 	const dict = getGuiDictionary();
 	// `Control_SetVarAssoc` is the whole law: it binds, then for a slider runs
 	// `UpdateState(realVal)` and **writes the quantised value back** —
-	// `dict.Set(name, val * GetPosition())` (GUIScript.cpp:1876–1880, Slider.cpp:84–90). The port
+	// `dict.Set(name, val * GetPosition())` (GUIScript.cpp:1877–1881, Slider.cpp:84–90). The port
 	// used to clamp the value into the authored range before the bind and restore the raw value
 	// after it, which is a different law twice:
 	//   (i) upstream's `Keyboard Scroll Speed` = 64 with factor 5 and 11 steps — the oracle lands on knob
@@ -222,7 +222,7 @@ export function showOptionsDialog(
 	window.displayModal(ModalShadow.Gray);
 }
 
-/** HasMouseOver (GUIOPTControls.py:170–171) — PST and IWD2 are hover-driven. */
+/** HasMouseOver (GUIOPTControls.py:174–175) — PST and IWD2 are hover-driven. */
 export function hasMouseOver(svc) {
 	return isPST(svc) || isIWD2(svc);
 }
@@ -250,7 +250,7 @@ export function optHelpText(window, svc, textId, strref) {
 }
 
 /**
- * OptBuddyLabel (GUIOPTControls.py:143–164) — the name label next to a control becomes a
+ * OptBuddyLabel (GUIOPTControls.py:143–168) — the name label next to a control becomes a
  * locked, image-less hotspot that drives the help textarea. PST additionally paints it
  * with `GPERBU10` and sets its text (:149–158), because only the drawn pixels take events.
  * @param {object} window the page's window
@@ -278,17 +278,17 @@ export function optBuddyLabel(
 	button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET); // :155
 	button.setState(ButtonState.LOCKED); // :156
 	if (strref && isPST(svc)) button.setText(optionText(svc, strref)); // :157–158
-	const help = svc.GetView?.("OPTHELP") ?? null; // :159 GemRB.GetView("OPTHELP")
+	const help = svc.GetView?.("OPTHELP") ?? null; // :163 GemRB.GetView("OPTHELP")
 	if (!help) {
 		Log(LogLevel.WARNING, "GUIOPTControls", "OptBuddyLabel: no help textarea on the page");
 		return button;
 	}
 	if (hasMouseOver(svc)) {
-		// :161–162 — hover shows the focused text and restores the default on leave
+		// :165–166 — hover shows the focused text and restores the default on leave
 		button.setAction(ControlAction.HoverBegin, () => help.setText(String(focusedText ?? "")));
 		button.setAction(ControlAction.HoverEnd, () => help.setText(String(defaultText ?? "")));
 	} else {
-		button.setAction(ControlAction.Click, () => help.setText(String(focusedText ?? ""))); // :164
+		button.setAction(ControlAction.Click, () => help.setText(String(focusedText ?? ""))); // :168
 	}
 	return button;
 }

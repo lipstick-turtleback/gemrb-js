@@ -92,7 +92,7 @@ test("PSTEE-1/18: the override set is pst/clastext.2da plus the itemtype matrix"
 	assert.ok(parse2da(OVERRIDE_BY_TYPE.pstee["itemtype.2da"]).rowNames.length > 77);
 	assert.equal(OVERRIDE_BY_TYPE.pstee["clastext.2da"], UNHARDCODED_PST["clastext.2da"]);
 	// InitActorTables indexes levelStats (sized by classes.2da's rows) with CLASSID-1
-	// (Actor.cpp:1977–1995): every classes.2da row must read a CLASSID in 0..rowCount.
+	// (Actor.cpp:1980–1998): every classes.2da row must read a CLASSID in 0..rowCount.
 	const classes = parse2da(UNHARDCODED_PST["classes.2da"]);
 	const clastext = parse2da(OVERRIDE_BY_TYPE.pstee["clastext.2da"]);
 	const id = clastext.columns.indexOf("CLASSID");
@@ -150,7 +150,7 @@ test("PSTEE-1: a real PST:EE install boots as pstee", {
 	assert.equal(projectiles[270]?.resname, "spwi001");
 	assert.equal(projectiles[298]?.resname, "spwi010");
 	assert.ok(projectiles.every((p) => p.resname.length <= 8 && !p.resname.includes("/")));
-	// PSTEE-11: the music list is the game's SONGLIST.2DA column 1 (Interface.cpp:1115–1116).
+	// PSTEE-11: the music list is the game's SONGLIST.2DA column 1 (Interface.cpp:1116–1117).
 	assert.equal(getMusicPlaylist(1).toUpperCase(), "MAIN.MUS");
 	assert.equal(getMusicPlaylist(35).toUpperCase(), "END_02.MUS");
 	// PSTEE-7: the beast/quest INI feature is off, so neither file is looked for (Interface.cpp:588).
@@ -179,7 +179,7 @@ test("PSTEE-6/7/11: gemrb.ini is pst's with five keys changed", () => {
 		"PVRZ TIS, GAM V2.0 EE fields (TISImporter.cpp:45)",
 	);
 	assert.equal(key(pstee, "MaxFXOpcode"), "383", "bg2ee/gemrb.ini:64 says 383 in pstee");
-	// PSTEE-11: PST:EE ships SONGLIST.2DA (Interface.cpp:1115–1121); PSTStateFlags stays below.
+	// PSTEE-11: PST:EE ships SONGLIST.2DA (Interface.cpp:1116–1122); PSTStateFlags stays below.
 	assert.equal(key(pst, "HasSongList"), "0");
 	assert.equal(key(pstee, "HasSongList"), "1", "the game's own SONGLIST.2DA");
 	// PSTEE-7: no beast.ini/quests.ini in PST:EE, and its V2.0 saves have no room for GemRB's bestiary.

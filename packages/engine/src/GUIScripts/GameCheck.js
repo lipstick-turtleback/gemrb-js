@@ -19,7 +19,7 @@ const SV_GAMEPATH = 3;
 
 /** GameCheck.py:13 `GemRB.GetVar("MaxPartySize")`. The value lives in the GUI
  * dictionary at runtime; InterfaceConfig keeps the same authored default (6,
- * clamped to 1–10 in InterfaceConfig.js:91/158). */
+ * clamped to 1–10 in InterfaceConfig.js:93/158). */
 export const MAX_PARTY_SIZE = 6;
 
 /** GameCheck.MAX_PARTY_SIZE resolved through the dictionary, with the authored
@@ -244,7 +244,7 @@ export function hasCA(svc) {
  */
 export function hasMod(svc, modName) {
 	// GemRB.GetSystemVariable(SV_GAMEPATH) answers the path or, when it is unset, the int 0
-	// (GUIScript.cpp:9690–9696) — `os.path.join(0, "weidu.log")` raises upstream, so the port names
+	// (GUIScript.cpp:9709–9715) — `os.path.join(0, "weidu.log")` raises upstream, so the port names
 	// the miss and keeps the InterfaceConfig default "." (InterfaceConfig.h:38).
 	const raw = svc?.getSystemVariable?.(SV_GAMEPATH);
 	const gamePath = typeof raw === "string" && raw.length ? raw : null;

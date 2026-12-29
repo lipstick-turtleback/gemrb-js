@@ -8,12 +8,12 @@
 //
 // Two non-defects found while building it, recorded so a later round does not "fix" them:
 //  - party gold can *grow* on the first map refresh after a load: `pcf_gold`
-//    (Actor.cpp:1277–1287) makes a party member donate `BaseStats[IE_GOLD]` to the pool once,
+//    (Actor.cpp:1279–1289) makes a party member donate `BaseStats[IE_GOLD]` to the pool once,
 //    and a harness that adds an actor with `addActor` (rather than `setMap`) skips that
 //    refresh before saving, so the donated stat is written and paid out on load. Upstream
 //    behaves identically; the assertion below reads gold immediately after the load for that
 //    reason (it is exact there: GAM partyGold → game.partyGold).
-//  - `addKnownSpell` takes a CRE known-spell record (`CREKnownSpell`/: Spellbook.cpp:503), not
+//  - `addKnownSpell` takes a CRE known-spell record (`CREKnownSpell`/: Spellbook.cpp:502), not
 //    a parsed `Spell` — passing a `Spell` answers a silent `false` (no Type/Level).
 // SPDX-License-Identifier: GPL-2.0-or-later
 

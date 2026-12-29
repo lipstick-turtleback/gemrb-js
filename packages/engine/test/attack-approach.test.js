@@ -1,4 +1,4 @@
-// Real-disc pin for MoveNearerTo (GSUtils.cpp:1606–1682) via the attack approach:
+// Real-disc pin for MoveNearerTo (GSUtils.cpp:1636–1716) via the attack approach:
 // attacking a target beyond weapon range makes the actor walk nearer (Destination
 // set toward the target), rather than attacking in place or releasing.
 // SPDX-License-Identifier: GPL-2.0-or-later

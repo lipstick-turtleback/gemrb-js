@@ -6,7 +6,7 @@
  *
  * Oracle: WorldMap.cpp:361–396 (`GetEncounterLink`: walk back along `GotHereFrom`, roll
  * `EncounterChance > RAND(0, 99)` at :389, the first link that beats it wins, and `lastpath`
- * is returned even when nothing beat the roll); plugins/GUIScript/GUIScript.cpp:2871 (the
+ * is returned even when nothing beat the roll); plugins/GUIScript/GUIScript.cpp:2872 (the
  * roll) and :2893–2895 (the subtract, reached only after `if (!encounter) return` at
  * :2889–2891); WMPImporter.cpp:260 (the mutated chance is written back).
  *
@@ -178,7 +178,7 @@ describe("worldmap.md §5 — the map window spends a forced encounter after the
 		assert.equal(
 			dict.Destination,
 			"ARNEW01",
-			"the rewritten bounty area (GUIScript.cpp:2900–2902)",
+			"the rewritten bounty area (GUIScript.cpp:2901–2903)",
 		);
 		assert.equal(dict.Entrance, "", "a bounty has no entry point");
 		assert.equal(dict.Distance, 10, "20 − (5 × 4)/2");

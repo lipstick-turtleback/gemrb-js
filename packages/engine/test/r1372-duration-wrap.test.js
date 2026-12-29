@@ -1,5 +1,5 @@
 // r1372 — ieDword duration wrap: Effect::PrepareDuration (Effect.cpp:181–184) and the
-// inTicks arm of EffectQueue::ApplyEffect (EffectQueue.cpp:1191–1223): add gameTime to Duration as
+// inTicks arm of EffectQueue::ApplyEffect (EffectQueue.cpp:1194–1226): add gameTime to Duration as
 // UNSIGNED 32-bit — the sum wraps mod 2^32, it does not grow past 2^32 in JS.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -31,7 +31,7 @@ test("DUR-1: duration conversion preserves the low product before adding the clo
 	assert.equal(effect.Duration, 101);
 });
 
-test("r1372 EffectQueue inTicks arm wraps Duration + GameTime mod 2^32 (EffectQueue.cpp:1191)", () => {
+test("r1372 EffectQueue inTicks arm wraps Duration + GameTime mod 2^32 (EffectQueue.cpp:1194)", () => {
 	const q = new EffectQueue({
 		getGameTime: () => 0xffffff00,
 		defaultTicksPerSec: 15,

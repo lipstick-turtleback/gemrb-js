@@ -201,7 +201,7 @@ export function openOptionsWindow(svc, button = null) {
 let quitMsgWindow = null;
 
 /** OpenQuitMsgWindow (GUIOPT.py:480–516, called via RunFunction from
- * Interface::AskAndExit, Interface.cpp:1102): Save / Quit / Cancel confirmation. */
+ * Interface::AskAndExit, Interface.cpp:1103): Save / Quit / Cancel confirmation. */
 export function openQuitMsgWindow(svc) {
 	if (quitMsgWindow) return; // GUIOPT.py:483–484
 	const window = svc.loadWindow(5, "GUIOPT"); // GUIOPT.py:486
@@ -232,11 +232,11 @@ export function openQuitMsgWindow(svc) {
 		if (!openSaveWindow(svc)) svc.gs?.setVar?.("QuitAfterSave", 0);
 	});
 	/** QuitGamePress (GUIOPT.py:466–476) — with AskAndExit armed (a second ctrl-C /
-	 * quit request, Interface.cpp:1988–2007) it leaves GemRB; otherwise it closes the
+	 * quit request, Interface.cpp:1993–2012) it leaves GemRB; otherwise it closes the
 	 * dialog and the current top window, ends the session and returns to Start. */
 	const quitGamePress = () => {
 		if (Number(svc.getVar?.("AskAndExit") ?? 0) === 1) {
-			svc.quit?.(); // GemRB.Quit → QF_EXITGAME (GUIScript.cpp:3796–3800)
+			svc.quit?.(); // GemRB.Quit → QF_EXITGAME (GUIScript.cpp:3797–3801)
 			return;
 		}
 		closeQuitMsg();
@@ -257,7 +257,7 @@ export function openQuitMsgWindow(svc) {
  * ^OptHelpText per page — GUIOPT.py's first statement after LoadWindow (`:138`, `:214`,
  * `:248`, `:300`, `:349`, `:386`): it registers the OPTHELP alias on the page's own help
  * textarea and writes the page's default strref into it. The control helpers then read the
- * alias (`GemRB.GetView("OPTHELP")`, GUIOPTControls.py:36,88,159), which is how the
+ * alias (`GemRB.GetView("OPTHELP")`, GUIOPTControls.py:36,88,163), which is how the
  * sub-pages find the textarea without being told a control id.
  * @param {object} svc the GUI-script facade
  * @param {object} window the page's loaded window
@@ -280,8 +280,8 @@ export function openGameplayOptions(svc) {
 	const controls = optHelp(svc, window, 40, 18042);
 	// The sliders' OnChange actions (GUIOPTControls.py:40–45). DisplayHelpTooltipDelay
 	// (GUIOPT.py:330–333) shows the help text and then calls
-	// GemRB.UpdateTooltipDelay (GUIScript.cpp:11494–11499) →
-	// Interface::ApplyTooltipDelay (Interface.cpp:4259–4276), so a moved slider
+	// GemRB.UpdateTooltipDelay (GUIScript.cpp:11509–11514) →
+	// Interface::ApplyTooltipDelay (Interface.cpp:4257–4274), so a moved slider
 	// takes effect without closing the window.
 	const sliderActions = {
 		Tooltips: (show) => {
@@ -290,7 +290,7 @@ export function openGameplayOptions(svc) {
 		},
 		// DisplayHelpMouseScrollingSpeed (`GUIOPT.py:335–338`): the help text, then
 		// `GemRB.SetMouseScrollSpeed(GemRB.GetVar("Mouse Scroll Speed"))` →
-		// `Interface::SetMouseScrollSpeed` (`Interface.cpp:3541–3544`). The row had no action at all
+		// `Interface::SetMouseScrollSpeed` (`Interface.cpp:3539–3542`). The row had no action at all
 		// and the live speed was delivered by a name-keyed branch in `setGameplayOption` instead
 		// (round-53 OPT53-6).
 		"Mouse Scroll Speed": (show) => {
@@ -483,7 +483,7 @@ export function openVideoOptions(svc) {
 		help: 18000,
 		variable: "Full Screen",
 		// DisplayHelpFullScreen (GUIOPT.py:176–178): GemRB.SetFullScreen(GetVar("Full Screen"))
-		// → Video::SetFullscreenMode (GUIScript.cpp:11518–11524).
+		// → Video::SetFullscreenMode (GUIScript.cpp:11533–11539).
 		onPress: () => svc.setFullScreen?.(svc.getOption("Full Screen") & 1),
 	});
 	if (!svc.isEE) {

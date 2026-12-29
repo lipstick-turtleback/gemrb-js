@@ -1,4 +1,4 @@
-// r1578 — verify PlayWalkSound (Actor.cpp:4682–4716), PlayWarCry (:3794–3804),
+// r1578 — verify PlayWalkSound (Actor.cpp:4720–4754), PlayWarCry (:3794–3804),
 // PlayArmorSound (:11800–11818) in Actor.js against upstream. PlayWalkSound: ms-time gate
 // vs Timers.nextWalkSound; walk sound count → Roll(1, count, −1); terrain resolve fallback
 // to the raw walk sound; empty/star → return; suffix 'a'+n (or '1'+n for FS_ with
@@ -116,7 +116,7 @@ test("r1578: PlayWalkSound — gate, roll, terrain fallback, suffix, 8-char trun
 	e.a.playWalkSound();
 	assert.equal(e.played.length, 0, "star sound → return (:4692)");
 
-	// uint8_t length wrap (Actor.cpp:4696): a 256-char sound wraps to l=0 < 8 → suffix appended
+	// uint8_t length wrap (Actor.cpp:4734): a 256-char sound wraps to l=0 < 8 → suffix appended
 	const f = mkActor({ ms: 0, walkCount: 1, walkSound: "X".repeat(256), terrain: "" });
 	f.a.playWalkSound();
 	assert.equal(f.played[0][0], "XXXXXXXXa", "Sound.length & 0xff wraps mod 256 (:4696)");

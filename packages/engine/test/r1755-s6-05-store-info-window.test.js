@@ -1,6 +1,6 @@
 // r1755 (wave-14 batch B6, part 2) — S6-05: GUISTORE's InfoWindow deletes control 9.
 //
-// GUISTORE.py:1577–1579 hides the empty button by REMOVING it:
+// GUISTORE.py:1578–1580 hides the empty button by REMOVING it:
 //   if GameCheck.IsBG2OrEE() or GameCheck.IsIWD2(): Window.DeleteControl (9)
 // The port called `win.getControl(9)?.setVisible(false)`, which leaves the control in the
 // window's list: it keeps taking focus, hotkey and mouse dispatch that upstream's removal
@@ -32,7 +32,7 @@ function mkInfoWindow() {
 }
 
 /** PST's info window: 0x0fffffff name, 0x10000000 fake label, 4 description, 6 the
- * description icon, 3 Done (GUISTORE.py:1530–1532, :1538). */
+ * description icon, 3 Done (GUISTORE.py:1531–1533, :1538). */
 function mkPstInfoWindow() {
 	const win = new WindowManager().createWindow(12, new Region(0, 0, 400, 300));
 	const add = (id, control) => {
@@ -67,7 +67,7 @@ function mkSvc(win, gameType = "bg2") {
 	};
 }
 
-/** The `GemRB.GetItem` dict InfoWindow reads (GUISTORE.py:1565–1570). */
+/** The `GemRB.GetItem` dict InfoWindow reads (GUISTORE.py:1566–1571). */
 const ITEM = {
 	ItemName: 100,
 	ItemNameIdentified: 101,
@@ -81,7 +81,7 @@ test("r1755 S6-05: BG2's InfoWindow deletes control 9 instead of hiding it", () 
 	const entry = { ItemResRef: "sw1h01", Flags: 0 };
 	assert.ok(win.getControl(9), "the loaded window carries the empty button");
 	infoWindow(svc, entry, ITEM);
-	assert.equal(win.getControl(9), null, "GUISTORE.py:1579 — Window.DeleteControl(9)");
+	assert.equal(win.getControl(9), null, "GUISTORE.py:1580 — Window.DeleteControl(9)");
 	// The name/description went through the normal control path.
 	assert.equal(win.getControl(0x10000000).text, "str100");
 	assert.equal(win.getControl(5).text, "str200");

@@ -13,7 +13,7 @@ import { Video } from "../src/core/Video/Video.js";
 import { EventType, Point, Region, ScrollBar, View, WindowManager } from "../src/index.js";
 
 test("Interface::Main derives the edge-scroll step from refresh rate or FPS cap", () => {
-	// Interface.cpp:996–1013 — unknown refresh and no cap keep (speed + 1), doubled by :3543.
+	// Interface.cpp:997–1014 — unknown refresh and no cap keep (speed + 1), doubled by :3543.
 	assert.equal(mouseScrollSpeed(15), 32);
 	assert.equal(mouseScrollSpeed(10, 0, 0), 22);
 	// 1080 * (15 / 36) / 60 = 7.5 → 7, so 14 px per frame at 60 Hz and 6 at 120 Hz.
@@ -101,7 +101,7 @@ test("View::MouseWheelScroll divides speed-scaled clicks back into scrollbar ste
 	assert.equal(bar.value, 0);
 });
 
-test("Window reads an EventMgr wheel event's Delta() = (deltaX, deltaY) (Window.cpp:557–567)", async () => {
+test("Window reads an EventMgr wheel event's Delta() = (deltaX, deltaY) (Window.cpp:560–570)", async () => {
 	const { EventMgr } = await import("../src/core/GUI/EventMgr.js");
 	const windows = new WindowManager({ getMouseScrollSpeed: () => 1 });
 	const win = windows.createWindow(0, new Region(0, 0, 100, 100));

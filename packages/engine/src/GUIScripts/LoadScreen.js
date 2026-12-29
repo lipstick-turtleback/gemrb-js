@@ -7,8 +7,8 @@
 // Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 //
-// Game::LoadMap runs StartLoadScreen then SetLoadScreen (Game.cpp:856–859), and
-// Interface::LoadProgress drives the LOAD_PROG bar (Interface.cpp:3116–3133); at
+// Game::LoadMap runs StartLoadScreen then SetLoadScreen (Game.cpp:859–862), and
+// Interface::LoadProgress drives the LOAD_PROG bar (Interface.cpp:3118–3135); at
 // 100 the bar's EndReached closes the window. `svc` seams: loadWindow,
 // loadTable, getVar, getString, getGameString, getPicture, gamePause, gs.
 
@@ -79,7 +79,7 @@ export function StartLoadScreen(svc) {
 		let loadPic = svc.getGameString?.(STR_LOADMOS) ?? "";
 		// the addition of 1 is not an error, bg2 loadpic resrefs are GTRSK002-GTRSK006
 		if (loadPic === "") loadPic = `GTRSK00${roll(1, 5, 1)}`;
-		// Button_SetPicture (GUIScript.cpp:3371–3401) through the SpriteFromPy seam
+		// Button_SetPicture (GUIScript.cpp:3372–3402) through the SpriteFromPy seam
 		buttonSetPicture(svc, middle, loadPic); // :45 Middle.SetPicture (LoadPic)
 	} else if (!isBG2EE(svc)) {
 		// During loading, this fn is called at 0% and 70%: the "quiet" frame first and
