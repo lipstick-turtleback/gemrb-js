@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2110 — round 20 pins (audit: docs/engine/archive/audits/audit-round20-party-movement-effects-2026-12-16.md).
 //
-//   party20-F1  `BARTER_PC` holds the party slot int, not the Actor (Interface.cpp:3534).
+//   party20-F1  `BARTER_PC` holds the party slot int, not the Actor (Interface.cpp:3532).
 //   LANEB-F1    the path time guard's counter advances without a clock seam.
 //   LANEB-F2    the "can't fit" log precedes the off-map return (PathFinder.cpp:326–335).
 
@@ -16,7 +16,7 @@ test("party20-F1: BARTER_PC is the selected party slot, not the actor object", (
 	const actor = { globalID: 9001, getName: () => "CHARNAME" };
 	const game = { selectedSingle: 3, getSelectedPCSingle: () => actor };
 	assert.ok(setCurrentStore("SHOP", 0, { gamedata: { getStore: () => store }, game }));
-	// Interface.cpp:3534 — `vars.Set("BARTER_PC", game->GetSelectedPCSingle())` is the int
+	// Interface.cpp:3532 — `vars.Set("BARTER_PC", game->GetSelectedPCSingle())` is the int
 	// overload; PortraitWindow compares it with `=== pcID`, so an Actor could never match.
 	assert.equal(getDictionary().get("BARTER_PC"), 3, "the party slot");
 	closeCurrentStore({ saveStore() {} });

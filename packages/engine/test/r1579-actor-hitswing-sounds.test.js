@@ -1,4 +1,4 @@
-// r1579 — verify PlayHitSound (Actor.cpp:4790–4903) and PlaySwingSound (:4931–4987) in
+// r1579 — verify PlayHitSound (Actor.cpp:4828–4941) and PlaySwingSound (:4931–4987) in
 // Actor.js against upstream. PlayHitSound: damagetype→type/levels switch (FIRE and
 // non-third MAGICFIRE play "FIRE" and return; default returns); resdata armor via
 // animid section (ONE_BYTE_ANIMID masks & 0xff), armor bounds [0,35]; stun (type<0)

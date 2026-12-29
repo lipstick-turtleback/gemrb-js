@@ -6,7 +6,7 @@ import { composeAreaView } from "@gemrb-js/engine";
 import { bootEngine } from "../src/boot.js";
 import { ENABLED, GAME, quiet } from "./helpers/boot-item-arena.js";
 
-test("actors read IDS symbols: the racial kill counter's race name (Actor.cpp:5873, GetVarName :5510)", {
+test("actors read IDS symbols: the racial kill counter's race name (Actor.cpp:5911, GetVarName :5510)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");

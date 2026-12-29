@@ -11,13 +11,13 @@
  *
  * The BG2:EE `itemtype.2da` here is the one that matters for the port: BG2:EE
  * ships its own `itemtype.2da` with TAKESOUND/DROPSOUND/SLOT columns, and
- * `Interface::InitItemTypes` (Interface.cpp:2676–2701) needs the slot-bitmask
+ * `Interface::InitItemTypes` (Interface.cpp:2681–2706) needs the slot-bitmask
  * matrix — the override is how upstream supplies it, so `ItemTypes` ends up 39
  * (the override's row count), not BG2:EE's 74.
  *
  * Reads from the local upstream checkout (default: _refs_/gemrb-master, pinned
  * zip: _refs_/gemrb-master.zip, upstream commit
- * cf82209b9b668ffb3ff888dc64080214044cc304). Run from the repo root:
+ * 874bf8de63c31a2ef9459548857f9b638f417774). Run from the repo root:
  *
  *   node scripts/vendor-override.mjs [srcDir] [outDir]
  *
@@ -85,7 +85,7 @@ const HEADER = (name, srcDir) => `// SPDX-License-Identifier: GPL-2.0-or-later
 // Upstream: gemrb/override/${srcDir}/ — GemRB engine-distribution data, vendored verbatim
 // (GPL-2.0-or-later)
 // \`override/${srcDir}/\` of the pinned upstream checkout (commit
-// cf82209b9b668ffb3ff888dc64080214044cc304; see README "Upstream GemRB").
+// 874bf8de63c31a2ef9459548857f9b638f417774; see README "Upstream GemRB").
 // These are GemRB's own engine-distribution files, not game data — the real
 // engine mounts them ABOVE the game files (Interface.cpp:347–360), so a file
 // here shadows the same resource in the game's BIFs.

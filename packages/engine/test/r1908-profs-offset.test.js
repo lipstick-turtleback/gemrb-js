@@ -97,7 +97,7 @@ function fixture() {
 			return null; // clasweap is BG1/IWD1-only
 		},
 		// ProfsRedraw's Star.SetSprites("GUIPFC", …) reads the BAM through gameData
-		// (GemRB.Button_SetSprites, GUIScript.cpp:2386–2419).
+		// (GemRB.Button_SetSprites, GUIScript.cpp:2387–2420).
 		getFactoryResource: () => ({ getFrame: () => null }),
 	};
 	const svc = {
@@ -211,7 +211,7 @@ test("DCClass's profs window branches on IsBG2OrEE — which is BG2 families onl
 test("ProfsRedraw gives every star GUIPFC's frame in all four states, via Button_SetSprites (:365)", () => {
 	const f = fixture();
 	const asked = [];
-	// GemRB.Button_SetSprites (GUIScript.cpp:2386–2419) resolves the BAM once and copies
+	// GemRB.Button_SetSprites (GUIScript.cpp:2387–2420) resolves the BAM once and copies
 	// the same frame into Unpressed/Pressed/Selected/Disabled.
 	f.gameData.getFactoryResource = (ref, type, silent) => {
 		asked.push([ref, type, silent]);

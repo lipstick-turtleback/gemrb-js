@@ -7,7 +7,7 @@ import test from "node:test";
 import { BG1_RECIPES, IWDEE_RECIPES, SAVE_RECIPES } from "@gemrb-js/scenarios";
 import { markFailed, selectScenes } from "../src/check.js";
 import { failureOf, PICTURES } from "../src/places.js";
-import { describeIssue, writeList, writeSheet } from "../src/report.js";
+import { describeIssue, pictureBaseline, writeList, writeSheet } from "../src/report.js";
 import { SCENES, SETS, SHORT } from "../src/scenes.js";
 import { bySave, chooseScenes, describeSetup, shares } from "../src/setup.js";
 
@@ -26,7 +26,7 @@ const VERBS = [
 ];
 
 test("the release check covers all three games, each from a save that can be made", () => {
-	assert.ok(SCENES.length >= 185, String(SCENES.length));
+	assert.ok(SCENES.length >= 187, String(SCENES.length));
 	assert.equal(new Set(SCENES.map(({ id }) => id)).size, SCENES.length, "one name each");
 	const recipes = new Set([...SAVE_RECIPES, ...BG1_RECIPES, ...IWDEE_RECIPES].map(({ id }) => id));
 	for (const { id, set, title, save, steps } of SCENES) {
@@ -124,6 +124,18 @@ test("a setup file holds all that makes the scene", () => {
 	);
 });
 
+test("pictures use HEAD unless the reviewer explicitly selects a frozen Git index", () => {
+	const calls = [];
+	const git = (cmd, args) => {
+		calls.push([cmd, ...args]);
+		return "abc123\n";
+	};
+	assert.equal(pictureBaseline(undefined, git), "HEAD");
+	assert.deepEqual(calls, []);
+	assert.equal(pictureBaseline(true, git), "abc123");
+	assert.deepEqual(calls, [["git", "write-tree"]]);
+});
+
 test("every scene has its approved picture, made as the scene says now", () => {
 	const files = readdirSync(PICTURES).filter((name) => /\.(webp|json)$/.test(name));
 	const wanted = SCENES.flatMap(({ id }) => [`${id}.json`, `${id}.webp`]);
@@ -155,7 +167,7 @@ test("the work is shared out in small groups, each from one save, with nothing l
 test("the game filter applies before matching names, sets and short lists", () => {
 	for (const [game, tag, count] of [
 		["bgee", "bg1", 12],
-		["bg2ee", undefined, 156],
+		["bg2ee", undefined, 158],
 		["iwdee", "iwdee", 17],
 	]) {
 		const selected = selectScenes([], game);

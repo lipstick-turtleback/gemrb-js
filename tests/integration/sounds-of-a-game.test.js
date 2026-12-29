@@ -50,7 +50,7 @@ test("script PlaySound reaches the audio seam; a missing sound warns like Resour
 		audio,
 		getMilliseconds: () => 0,
 	});
-	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1903–1905)
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");
@@ -65,7 +65,7 @@ test("script PlaySound reaches the audio seam; a missing sound warns like Resour
 	pc.addAction(eng.textCompiler.generateAction('PlaySound("EFF_M20")'), eng.scriptRuntime);
 	pc.addAction(eng.textCompiler.generateAction('PlaySound("NOSUCHSD")'), eng.scriptRuntime);
 	for (let i = 0; i < 5; i++) eng.game.updateScripts();
-	// AudioPlayback::Play → SDLAudioBackend::LoadSound (SDLAudio.cpp:371–402) → Mix_PlayChannel
+	// AudioPlayback::Play → SDLAudioBackend::LoadSound (SDLAudio.cpp:374–405) → Mix_PlayChannel
 	// (ChannelManager.cpp:44)
 	assert.equal(played.length, 1, "the existing sound reaches a mixer channel");
 	assert.ok(played[0] > 1000, "with its decoded PCM");
@@ -94,7 +94,7 @@ test("playDefaultSound resolves DS_* indices through defsound.2da and plays the 
 	assert.ok(played[0] > 0);
 });
 
-test("DisplayStringCoreVC (GSUtils.cpp:434–466): strref → console text; no strref → the soundset's WAV", {
+test("DisplayStringCoreVC (GSUtils.cpp:436–468): strref → console text; no strref → the soundset's WAV", {
 	skip,
 }, async () => {
 	const { audio, played } = listening();

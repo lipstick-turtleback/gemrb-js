@@ -37,7 +37,7 @@ const MOS_V1 = "MOS V1  ";
 const MOS_V2 = "MOS V2  ";
 const MOS_C1 = "MOSCV1  ";
 const HEADER_SIZE = 24;
-/** The V1 colour key. `green_mask = 0x0000ff00` (MOSImporter.cpp:165) is byte-identical
+/** The V1 colour key. `green_mask = 0x0000ff00` (MOSImporter.cpp:170) is byte-identical
  * in this port's layout: `PixelFormat.rgba32Bit` swaps R and B for r,g,b,a byte order
  * (Pixels.js:101–107), never G. */
 const GREEN_KEY = 0x0000ff00;
@@ -105,13 +105,13 @@ export class Mos {
 					for (let x = 0; x < bw; x++) {
 						const p = pixels[srcRow + x] * 4;
 						const d = destRow + x * 4;
-						// MOSImporter.cpp:148–154 copies the four file bytes, and :164–167 names the
+						// MOSImporter.cpp:158–160 copies the four file bytes, and :169–172 names the
 						// THIRD one red (red_mask 0x00ff0000): the palette is BGRA, whatever the
 						// `Color` members it passes through are called (MOS-1).
 						rgba[d] = pal[p + 2];
 						rgba[d + 1] = pal[p + 1];
 						rgba[d + 2] = pal[p];
-						// MOSImporter.cpp:154 copies `Col[*bp].a` into the pixel and :167–169
+						// MOSImporter.cpp:160 copies `Col[*bp].a` into the pixel and :172–174
 						// publish `HasColorKey/ColorKey = green_mask` on a format whose amask is
 						// **0** — so that alpha byte never reaches a consumer: `ReadRGBA` answers
 						// `format.Amask ? … : (pixel == ColorKey ? 0 : 255)`
@@ -141,11 +141,11 @@ export class Mos {
 		return { width, height, rgba };
 	}
 
-	/** GetSprite2D (MOSImporter.cpp:77–110,164–171). V1 publishes upstream's colour-key pair. */
+	/** GetSprite2D (MOSImporter.cpp:77–110,169–176). V1 publishes upstream's colour-key pair. */
 	getSprite2D() {
 		const { width, height, rgba } = this.decode();
 		const format = PixelFormat.rgba32Bit();
-		// MOSImporter.cpp:164–169 (GetSprite2Dv1): `PixelFormat fmt(4, red_mask, green_mask,
+		// MOSImporter.cpp:169–174 (GetSprite2Dv1): `PixelFormat fmt(4, red_mask, green_mask,
 		// blue_mask, 0); fmt.HasColorKey = true; fmt.ColorKey = green_mask;`. The V2 path
 		// (:107) builds `PixelFormat::ARGB32Bit()` with no key, so the pair belongs to V1
 		// only. Same word as the PLT importer (W18-S5-04): the green mask is 0x0000ff00 in

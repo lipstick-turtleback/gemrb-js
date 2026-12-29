@@ -1,4 +1,4 @@
-// PlaySequenceCore law (GSUtils.cpp:294–349): animation-target arm, AWAKE↔EMERGE
+// PlaySequenceCore law (GSUtils.cpp:292–351): animation-target arm, AWAKE↔EMERGE
 // swap, stance set, then the one-cycle blocking wait unless ONE_BYTE_ANIMID.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -41,7 +41,7 @@ function runtimeFor({ hasFeature = () => false, target = null, logs = [] }) {
 	};
 }
 
-test("PlaySequence swaps AWAKE to EMERGE and waits one stance cycle (GSUtils.cpp:333–349)", () => {
+test("PlaySequence swaps AWAKE to EMERGE and waits one stance cycle (GSUtils.cpp:331–351)", () => {
 	const actor = mkActor();
 	const runtime = runtimeFor({});
 	handler(actor, { objects: [], int0Parameter: IE_ANI.AWAKE }, runtime);
@@ -50,7 +50,7 @@ test("PlaySequence swaps AWAKE to EMERGE and waits one stance cycle (GSUtils.cpp
 	assert.equal(actor.wait, 30);
 });
 
-test("ONE_BYTE_ANIMID (pst) skips the blocking wait (GSUtils.cpp:338)", () => {
+test("ONE_BYTE_ANIMID (pst) skips the blocking wait (GSUtils.cpp:336)", () => {
 	const actor = mkActor();
 	const runtime = runtimeFor({ hasFeature: (f) => f === 9 /* ONE_BYTE_ANIMID */ });
 	handler(actor, { objects: [], int0Parameter: IE_ANI.TWITCH }, runtime);
@@ -58,7 +58,7 @@ test("ONE_BYTE_ANIMID (pst) skips the blocking wait (GSUtils.cpp:338)", () => {
 	assert.equal(actor.wait, 0, "non-blocking family on pst");
 });
 
-test("an unresolved object can name an area animation (GSUtils.cpp:298–311)", () => {
+test("an unresolved object can name an area animation (GSUtils.cpp:296–309)", () => {
 	const anim = {
 		sequence: 0,
 		frame: 4,

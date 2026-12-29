@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Interface::LoadGemRBINI's feature loop (Interface.cpp:1402–1494 game_flags, :1584–1591) and the
-// GameType choice that picks the gemrb.ini (InterfaceConfig.cpp:249; EE marker engine.lua,
+// Interface::LoadGemRBINI's feature loop (Interface.cpp:1403–1495 game_flags, :1584–1591) and the
+// GameType choice that picks the gemrb.ini (InterfaceConfig.cpp:248; EE marker engine.lua,
 // Interface.cpp:219–225). Before this, boot hard-coded two flags and every other GFFlags was off
-// (EE Irenicus resisted his own Dimension Door: SELECTIVE_MAGIC_RES, EffectQueue.cpp:951–957).
+// (EE Irenicus resisted his own Dimension Door: SELECTIVE_MAGIC_RES, EffectQueue.cpp:954–960).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -18,7 +18,7 @@ const quiet = { warning() {}, debug() {}, message() {}, error() {}, once() {}, g
 const ENABLED = process.env.GRB_TEST_DATA === "1";
 const GAME = gameFolder("bg2-demo/game/");
 
-test("game_flags names every GFFlags value in enum order (Interface.cpp:1402–1494)", () => {
+test("game_flags names every GFFlags value in enum order (Interface.cpp:1403–1495)", () => {
 	assert.equal(game_flags.length, GFFlags.COUNT);
 	assert.equal(game_flags[GFFlags.HAS_KAPUTZ], "HasKaputz");
 	assert.equal(game_flags[GFFlags.RULES_3ED], "3EdRules");
@@ -26,7 +26,7 @@ test("game_flags names every GFFlags value in enum order (Interface.cpp:1402–1
 	assert.equal(game_flags[GFFlags.ORDERED_KNOWN_SPELLS], "OrderedKnownSpells");
 });
 
-test("LoadGemRBINI: [resources] keys set or clear each flag, absent = off (Interface.cpp:1584–1591)", () => {
+test("LoadGemRBINI: [resources] keys set or clear each flag, absent = off (Interface.cpp:1589–1596)", () => {
 	const ini = parseIni("[resources]\nSelectiveMagicRes = 1\nReverseToHit = 0\nHasKaputz = 1\n");
 	const f = loadGemRBFeatures(ini);
 	assert.ok(f.has(GFFlags.SELECTIVE_MAGIC_RES));

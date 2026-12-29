@@ -11,17 +11,17 @@ Implementation: `packages/engine/src/core/Scriptable/Container.js` and its live
 ## 1. Containers are map entities, not items
 
 ARE **ITEM blocks** (20 B each) are never "items on the ground" on their own — they are
-**container contents**: `AREImporter.cpp:790` does `c->AddItem(core->ReadItem(str))` for the
+**container contents**: `AREImporter.cpp:781` does `c->AddItem(core->ReadItem(str))` for the
 `itemIndex..+itemCount` slice of every CONTAINER block. Ground items are CONTAINER blocks of
 type `IE_CONTAINER_PILE` (`TileMap.h:16`, value 4). A pile's ARE block normally carries no
 outline: `vertCount == 0` takes the outline-less branch, and **when the authored bbox has a
 non-positive side** (`Size::IsInvalid`, `Region.h:137`) the loader synthesizes one around the
-position — `AREImporter.cpp:760–764` uses `pos-7,-5, 16×12` (the engine's
+position — `AREImporter.cpp:751–755` uses `pos-7,-5, 16×12` (the engine's
 `plugins/AREImporter/AREFormat.js` applies the same fallback). The test is the _bbox_, not the
 container type: a `vertCount == 0` record with a valid authored box keeps it, which is exactly
 the question upstream's own comment leaves open at `:757–759`.
 
-`Map::AddContainer` (`Map.cpp:3262–3275`) builds the `Container`, sets its script name,
+`Map::AddContainer` (`Map.cpp:3255–3268`) builds the `Container`, sets its script name,
 `containerType` and outline, points it at the map (`SetMap(this)`), copies `outline->BBox` when an
 outline exists, and only then appends it to the tile map; ownership/`globalId` bookkeeping is
 GemRB-internal.
@@ -76,32 +76,32 @@ law (`TryUnlock` never consumes the key, and opening an already-unlocked contain
 ## 4. Random treasure at mount time
 
 Container contents may name **random treasure tables** (ITM resrefs like `RNDTRE01`). GemRB
-resolves them inside `ReadItem` (`Interface.cpp:3229` → `ResolveRandomItem :3407`) at load — the engine does the same in `core/Interface.js` `readItem` and `GameData.resolveRandomItem`. A null resolution is dropped.
+resolves them inside `ReadItem` (`Interface.cpp:3231` → `ResolveRandomItem :3405`) at load — the engine does the same in `core/Interface.js` `readItem` and `GameData.resolveRandomItem`. A null resolution is dropped.
 
-- `ReadRandomItems` (`Interface.cpp:3186–3219`) reads `difflev = vars.Get("Nightmare Mode", 0)`
-  (0 outside dreams) **first** (`:3189`), clears the row map (`:3190`) and only then loads
-  `randitem` **once** (`:3192–3195`); a `difflev` at or past the column count is replaced by
-  `GetColumnCount() - 1` (`:3196–3198`); `GoldResRef = QueryField(0, 0)`, and a `*` there fails
-  the whole load (`:3201–3204`); `i = atoi(QueryField(1, difflev))` picks the shape:
-  `i < 1` → that cell **is** a table name, `ReadItemTable(cell, "")` (`:3206–3210`);
-  `i > 5` → `i = 5` (`:3211–3213`); then `i` families from `QueryField(2 + i, difflev)`, with the
-  **row name** `GetRowName(2 + i)` as the prefix (`:3214–3217`). BG2's second column holds `5`,
+- `ReadRandomItems` (`Interface.cpp:3188–3221`) reads `difflev = vars.Get("Nightmare Mode", 0)`
+  (0 outside dreams) **first** (`:3191`), clears the row map (`:3192`) and only then loads
+  `randitem` **once** (`:3194–3197`); a `difflev` at or past the column count is replaced by
+  `GetColumnCount() - 1` (`:3198–3200`); `GoldResRef = QueryField(0, 0)`, and a `*` there fails
+  the whole load (`:3203–3206`); `i = atoi(QueryField(1, difflev))` picks the shape:
+  `i < 1` → that cell **is** a table name, `ReadItemTable(cell, "")` (`:3208–3212`);
+  `i > 5` → `i = 5` (`:3213–3215`); then `i` families from `QueryField(2 + i, difflev)`, with the
+  **row name** `GetRowName(2 + i)` as the prefix (`:3216–3219`). BG2's second column holds `5`,
   so five `RNDTRExx`-style tables load.
-- `ReadItemTable` (`Interface.cpp:3158–3184`): one `ItemList` per row, keyed by
+- `ReadItemTable` (`Interface.cpp:3160–3186`): one `ItemList` per row, keyed by
   `prefix + pad2((j + 1) % 100)` — a `ResRef`, so at most 8 characters and case-insensitive when
   looked up — or by the row name when the prefix is empty; the value is the **whole row**, and
-  `label = atoi(ColumnName(0))` (`Interface.cpp:3176`).
-- `ItemList` ctor (`Interface.h:132–140`): `WeightOdds = (refs.size() & 1) && label == 2`.
-- `ResolveRandomItem` (`Interface.cpp:3407`), 10 attempts:
+  `label = atoi(ColumnName(0))` (`Interface.cpp:3178`).
+- `ItemList` ctor (`Interface.h:134–142`): `WeightOdds = (refs.size() & 1) && label == 2`.
+- `ResolveRandomItem` (`Interface.cpp:3405`), 10 attempts:
   - non-key entry → `GetItem(resref, true)` (must exist);
   - pick from row: `WeightOdds ? Roll(2,(N+1)/2,-2) : Roll(1,N,-1)`;
-  - `"UP"` (IWD) on a key ending `_` → `UpgradeRandomItem` (`Interface.cpp:3357–3397`), which
+  - `"UP"` (IWD) on a key ending `_` → `UpgradeRandomItem` (`Interface.cpp:3355–3395`), which
     advances the last character along `lmrvvvvv` from the tier the key ends in; the resolve fails
-    only when the upgrade hands back the same resref (`:3437–3442`). `*`-split → stack,
-    `Usages[0] = 1+Roll(die)-1` (`:3469`);
+    only when the upgrade hands back the same resref (`:3435–3440`). `*`-split → stack,
+    `Usages[0] = 1+Roll(die)-1` (`:3467`);
   - all-digit single part → **gold** into `GoldResRef` (`QueryField(0,0)` of the row, i.e.
     `MISC07`) `Usages[0] = amount`; `no_drop` row → fail (BG2 has no `UP` rows).
-- `ReadItem` (`Interface.cpp:3229–3252`): resref8, **expired word**, 3×word usages, flags dword
+- `ReadItem` (`Interface.cpp:3231–3254`): resref8, **expired word**, 3×word usages, flags dword
   (20 B) — matches
   the ARE ITEM block decode in `AREFormat.js`.
 
@@ -124,7 +124,7 @@ second docs test restates it here.
 ## Showing what can be opened
 
 Holding Alt, or Tab in the Enhanced Editions, outlines doors and containers
-(`GameControl.cpp:587–590`, `Map.cpp:728–771`): cyan for a container with something in it, pale grey for an
+(`GameControl.cpp:587–590`, `Map.cpp:710–753`): cyan for a container with something in it, pale grey for an
 empty one, magenta for a door. A container behind a closed door is left out.
 
 Port addition: the magnifier in the lower right corner of Baldur's Gate II: Enhanced Edition keeps the outlines
@@ -140,17 +140,17 @@ opens the GUI script's `Container.js` window (`core/Interface.js`). Lock picking
 drawing (`MAX_GROUND_ICON_DRAWN`, `Container.js`) are all ported.
 
 Two writer-side laws that a pile exercises (round 49), and one premise that did not survive.
-`PutContainers` (`AREImporter.cpp:2069`) writes **`GetOriginalName()` alone** into the 32-byte name
+`PutContainers` (`AREImporter.cpp:2060`) writes **`GetOriginalName()` alone** into the 32-byte name
 field — it is the editor's name, not a script name — so a pile that `Map::GetPile` created at runtime
 saves zeros instead of a heap-composed `heap_77.79` (`GP48-1`). And `Map::MergePiles`'
-`assert(slot != -1)` (`Map.cpp:3171`) exists because `Container::CountItems` counts by resref while
+`assert(slot != -1)` (`Map.cpp:3164`) exists because `Container::CountItems` counts by resref while
 `FindItem(resref, 0, skip)` also skips `IE_INV_ITEM_UNDROPPABLE`: an undroppable duplicate exhausts
 the search. The port logs the unreconciled count and gives the item its own slot instead of
 dereferencing `undefined` (`GP48-2`, rule 12 — upstream aborts).
 
 **`GP48-3` was disproven while pinning it.** The round-48 lane read the port's entity-level
 `serializeAre` re-emitting a decoded `firstIndex` and a lower-case item resref where `PutContainers`
-keeps a running `VertIndex` (`:2061–2106`) and `PutItems` writes `WriteResRefUC` (`:2043`). But
+keeps a running `VertIndex` (`:2052–2097`) and `PutItems` writes `WriteResRefUC` (`:2039`). But
 upstream's `VertIndex` is computed inside the same function that writes it, while the port splits the
 two: `exportArea` builds the vertex pool and passes the recomputed index (`at(slice)`), exactly as
 `PutVertices` runs before `PutContainers`. So the raw encoder's `firstIndex`/`resref` are **inputs**,
@@ -175,13 +175,13 @@ colour, `Container.cpp:144`),
 ### Engine boot container registry
 
 The game loop opens and closes the container window through the GUI script
-engine with no arguments (`Interface.cpp:1959–1967`). The bound Container
+engine with no arguments (`Interface.cpp:1964–1972`). The bound Container
 module obtains its services from its binding; it does not receive the dialogue
 module's services. The same dispatch applies to the bound MessageWindow module.
 
 BG2:EE Quick Loot uses action-bar control 63 (`ActionsWindow.py:1322–1325`).
 `ConsolidateLoot` collects explored ground piles at the selected PC and issues
-`UseContainer()` (`GUIScript.cpp:7989–8011`, `Map.cpp:3195–3254`).
+`UseContainer()` (`GUIScript.cpp:8007–8029`, `Map.cpp:3188–3247`).
 Window 8 shows the current pile on the left and the selected PC's occupied
 backpack slots on the right. Clicking either side transfers the pictured
 entry and refreshes the counts. Done and Escape release the container through
@@ -193,30 +193,30 @@ releases container access when the window fails to load.
 
 The type sound and icon come from `containr.2da`, read with `noerror` off
 (`Container.py:198`). Without the table `GemRB.LoadTable` raises "Can't find
-resource" (`GUIScript.cpp:581–586`), so the rest of `OpenContainerWindow` never
+resource" (`GUIScript.cpp:579–584`), so the rest of `OpenContainerWindow` never
 runs: the Done button gets no action or Escape key and the scroll indices are
 not reset. The port stops at the same point and logs an ERROR (B-F1, r2179;
 unreachable on a retail install). On close the raise comes after the window
 has closed and the panes are back (`Container.py:236`), so the port's logged
 skip of the CLOSE sound changes nothing a player sees.
 
-`AREImporter::GetContainer` (`AREImporter.cpp:703–800`) registers each
+`AREImporter::GetContainer` (`AREImporter.cpp:694–791`) registers each
 container on the map, attaches its position, lock/trap state and key, copies
 its item records to the container's own inventory, and attaches its script.
-`Map::AddContainer` (`Map.cpp:3262–3275`) assigns its script name and map.
+`Map::AddContainer` (`Map.cpp:3255–3268`) assigns its script name and map.
 `Inventory::AddItem` immediately recalculates weight, loading each uncached
 item's ITM silently and releasing the item cache reference after reading its
 weight; a failed lookup sets that slot's weight to zero
-(`Inventory.cpp:130–170`). Container and ground-pile inventories therefore
+(`Inventory.cpp:128–168`). Container and ground-pile inventories therefore
 need the same live `GameData` lookup and release services as actor inventories.
 The active engine boot imports these fields and item instances and prefetches
 container scripts and item resources. The temporary host's loot panel reads
 the same inventory. The wiring is in place: the ARE importer mounts each
 container with its outline polygon and script
 (`plugins/AREImporter/AREImporter.js:423–448`), the area pass updates
-containers beside doors (`Map.cpp:573–580` → `core/Map.js:932–933`), and the
+containers beside doors (`Map.cpp:551–558` → `core/Map.js:931–932`), and the
 cursor hit-tests them through the point form of `TileMap.getContainer`
-(`core/TileMap.js:158–174`, called at `core/GUI/GameControl.js:3053`). The
+(`core/TileMap.js:158–174`, called at `core/GUI/GameControl.js:3072`). The
 pick law itself is §2's, pinned by
 [`containers.test.js`](../../test/world/containers.test.js).
 
@@ -249,9 +249,9 @@ pick law itself is §2's, pinned by
 
 ## A slot index is unsigned (r2115)
 
-`Inventory::GetSlotItem` takes an `ieDword` (`Inventory.cpp:894–900`), so a negative index is a huge
-unsigned one and the answer is `[[noreturn]] InvalidSlot` (`:45–49`) — a fatal, logged error, not
-`undefined`. `GemRB.GetContainerItem` guards the **upper** bound only (`GUIScript.cpp:6836`), so a negative
+`Inventory::GetSlotItem` takes an `ieDword` (`Inventory.cpp:899–905`), so a negative index is a huge
+unsigned one and the answer is `[[noreturn]] InvalidSlot` (`:44–48`) — a fatal, logged error, not
+`undefined`. `GemRB.GetContainerItem` guards the **upper** bound only (`GUIScript.cpp:6854`), so a negative
 index reaches that fatal upstream.
 
 The port cannot follow it all the way: `SLOT_FIST` and `SLOT_MAGIC` are `-1` on both sides
@@ -273,11 +273,11 @@ button 63.
 ## Chests that take (TAKEITEMS-1)
 
 **Port deviation (rule 25).** `TakeCreatureItems` moves what a creature carries, by the kind of slot (`takeitm.ids`), to the one that runs the action.
-Upstream returns when that is no actor (`Actions.cpp:4361`). In Siege of Dragonspear 15 scripts let a chest run it:
+Upstream returns when that is no actor (`Actions.cpp:4375`). In Siege of Dragonspear 15 scripts let a chest run it:
 `ActionOverride("PlayerChest00",TakeCreatureItems(Player1,1))`. So a container may take as well. Three more points:
 
-- upstream names the item (`:4385`), and `RemoveItem` takes the last of that name. Of two stacks one was moved and one lost. The port moves each slot;
-- items that cannot be dropped stay, as `RemoveItem` has it (`Inventory.cpp:557–584`);
+- upstream names the item (`:4399`), and `RemoveItem` takes the last of that name. Of two stacks one was moved and one lost. The port moves each slot;
+- items that cannot be dropped stay, as `RemoveItem` has it (`Inventory.cpp:562–589`);
 - a missing taker or creature is logged.
 
 `MoveContainerContents`, action 394 of the Enhanced Editions, empties one container into another, also in another area. It did not run before

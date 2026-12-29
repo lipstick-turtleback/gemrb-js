@@ -150,7 +150,7 @@ export class OverHeadText {
 	svc() {
 		// The upstream globals behind OverHeadMsg::Draw (:140–194) arrive as
 		// injected seams: video (the driver), getTextFont (core->GetTextFont,
-		// Interface.cpp:1674–1677), displaymsg (Interface.cpp:554) and
+		// Interface.cpp:1679–1682), displaymsg (Interface.cpp:554) and
 		// getGameControl (core->GetGameControl). Boot wires them; a missing seam
 		// skips the paint with a logged refusal (rule 12 — upstream is silent).
 		// `core->Time` — the live TimeStruct the game already carries (`Scriptable.svc().getTime`
@@ -166,7 +166,7 @@ export class OverHeadText {
 			time: {
 				ticksPerSec: clock?.ticksPerSec ?? 15,
 				defaultTicksPerSec: clock?.defaultTicksPerSec ?? 15,
-				// Interface.h:116 — `ticks * 1000 / defaultTicksPerSec` in an `unsigned int`, so
+				// Interface.h:118 — `ticks * 1000 / defaultTicksPerSec` in an `unsigned int`, so
 				// the product wraps at 2^32 before the division; a Number product does not
 				// (SCREENTEXT-2, r2117).
 				ticks2Ms: (n) => clock?.ticks2Ms?.(n) ?? Math.trunc((Math.imul(n, 1000) >>> 0) / 15),

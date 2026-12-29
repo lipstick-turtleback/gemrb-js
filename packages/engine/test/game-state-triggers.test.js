@@ -56,7 +56,7 @@ const trig = (o = {}) => ({
 
 // --- DiffCore ---
 
-test("diffCore: every comparison/binary mode (GSUtils.cpp:1890)", () => {
+test("diffCore: every comparison/binary mode (GSUtils.cpp:1924)", () => {
 	assert.equal(diffCore(3, 5, DiffMode.LESS_THAN), true);
 	assert.equal(diffCore(5, 5, DiffMode.EQUALS), true);
 	assert.equal(diffCore(6, 5, DiffMode.GREATER_THAN), true);
@@ -184,7 +184,7 @@ test("range: squared distance vs (int0+1)^2, marks LastMarked + LastTrigger", ()
 	sender.area = area;
 	target.area = area;
 	sender.setPos(new Point(0, 0));
-	// Range measures in searchmap tiles (Triggers.cpp:1572 — both ends are
+	// Range measures in searchmap tiles (Triggers.cpp:1582 — both ends are
 	// SearchmapPoints), so 3 px → 0 tiles; 48 px = 3 tiles → squared distance 9
 	target.setPos(new Point(48, 0));
 	const r = rt({ target });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/magic/effects.md §4 "Magic item / spell → effect application". The cast
-// ends in Scriptable::CastSpellEnd / CastSpellPointEnd (Scriptable.cpp:1021, :941); both hand the
+// ends in Scriptable::CastSpellEnd / CastSpellPointEnd (Scriptable.cpp:1024, :941); both hand the
 // spell to Scriptable::CreateProjectile (:797), the effect block rides on the projectile
 // (Spell::GetProjectile, Spell.cpp:291–303 — GetProjectileByIndex :299, pro->SetEffects :302) and
 // is applied at impact by Projectile::Payload → ProcessEffects → core->ApplyEffectQueue

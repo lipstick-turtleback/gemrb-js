@@ -3,7 +3,7 @@
 //
 // The page's law is "ask the name the oracle asks for". `GemRB.GetPlayerName`'s four arms are
 // already pinned by `packages/engine/test/r1720-python-bindings-gui.test.js`; what was wrong was
-// eight *call sites* that reached for `actor.getName()` (which is `GetLongName`, `Scriptable.cpp:1600–1624`)
+// eight *call sites* that reached for `actor.getName()` (which is `GetLongName`, `Scriptable.cpp:1603–1627`)
 // where the oracle wrote `GetPlayerName (pc, 0)`. So this file pins the biography laws that had no
 // counterpart at all — `GetProtagonistBiography` and `BioStrRefSlot` — plus a census of the source
 // tree: the day a short-name label grows a long name again, the census names the file.
@@ -187,10 +187,10 @@ test("no GUI script prints an actor's long name into a short-name label (NAME55-
 		["GUIINV.js", "bg2/GUIINV.py:133–134", "set(0x10000032, getPlayerName(pc, 0))"],
 		["GUIMG.js", "GUIMG.py:158–160", "0x10000035), getPlayerName(pc, 0)"],
 		["GUIPR.js", "GUIPR.py:94–96", "0x10000035), getPlayerName(pc, 0)"],
-		["GUISTORE.js", "GUISTORE.py:984", "getControl(0x10000027).setText(getPlayerName(pc, 0))"],
+		["GUISTORE.js", "GUISTORE.py:985", "getControl(0x10000027).setText(getPlayerName(pc, 0))"],
 		[
 			"GUISTORE.js",
-			"GUISTORE.py:984",
+			"GUISTORE.py:985",
 			"getControl(0x1000002e).setText(getPlayerName(storePC(svc).pc, 0))",
 		],
 		[

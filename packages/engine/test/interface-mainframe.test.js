@@ -1,4 +1,4 @@
-// One frame of Interface::Main (Interface.cpp:995–1081): the tick gate
+// One frame of Interface::Main (Interface.cpp:996–1082): the tick gate
 // (oneTick = 1000/Time.ticksPerSec, :1054–1055), flag drain while quitting is
 // pending (:1041–1043), events only with a game control (:1045–1050), and the
 // DrawFPS counter math (:1066–1074).
@@ -120,7 +120,7 @@ test("r1740 S1-18: the timer sweep uses the previous frame's sample, not a fresh
 	timer.invalidate();
 });
 
-test("SCRIPTCHAIN-1: scripts that hand on while they load all run in one frame (Interface.cpp:1040–1043)", {
+test("SCRIPTCHAIN-1: scripts that hand on while they load all run in one frame (Interface.cpp:1041–1044)", {
 	timeout: 5000,
 }, () => {
 	const next = { Skills: "Proficiencies", Proficiencies: "Name" };

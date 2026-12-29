@@ -189,7 +189,7 @@ function gsOf(svc) {
 	return svc?.gs ?? svc;
 }
 
-/** `GemRB.GetPlayerStat` for the port's actors (GUIScript.cpp:6132–6136): a value
+/** `GemRB.GetPlayerStat` for the port's actors (GUIScript.cpp:6150–6154): a value
  * above INT32_MAX is reported in its signed form, so a stat an effect pushed below
  * zero prints "-2" and not "4294967294". */
 function stat(pc, which, base = 0) {

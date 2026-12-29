@@ -14,7 +14,7 @@ const { ST_ACTOR, ST_TRAVEL, ST_PROXIMITY, ST_TRIGGER } = ScriptableType;
 const action = (name) => actionLinks.find(([n]) => n === name)?.[1];
 const trigger = (name) => triggerLinks.find(([n]) => n === name)?.[1];
 
-test("SetPortalCursor sets or clears portal.ids bits on Trapped (Actions.cpp:6642–6685, Scriptable.h:44–45)", () => {
+test("SetPortalCursor sets or clears portal.ids bits on Trapped (Actions.cpp:6670–6713, Scriptable.h:44–45)", () => {
 	const region = { Type: ST_TRAVEL, Trapped: 0 };
 	const run = (value, set) =>
 		action("setportalcursor")(region, { objects: [], int0Parameter: value, int1Parameter: set });
@@ -59,7 +59,7 @@ test("RandomFace turns to a random orientation once and releases (Face's -1 bran
 	assert.deepEqual(calls.slice(1), [["wait", 1], ["release"]]);
 });
 
-test("RandomRunContinuous queues a running step and itself, like RandomWalkContinuous (Actions.cpp:5750–5779)", () => {
+test("RandomRunContinuous queues a running step and itself, like RandomWalkContinuous (Actions.cpp:5778–5807)", () => {
 	const front = [];
 	const actor = {
 		Type: ST_ACTOR,
@@ -140,7 +140,7 @@ test("SetRenderable hides drawing and the circle only; the creature stays target
 		throw new Error("draw went past the renderable check");
 	};
 	actor.draw({}, null, null, 0);
-	// Targeting flags are untouched (GSUtils.cpp:1545, GSUtils.cpp:2310 checks IF_VISIBLE and AVATARREMOVAL).
+	// Targeting flags are untouched (GSUtils.cpp:1575, GSUtils.cpp:2342 checks IF_VISIBLE and AVATARREMOVAL).
 	assert.equal(actor.Modified[IE.IE_AVATARREMOVAL], 0);
 	assert.notEqual(actor.InternalFlags & 0x40000, 0, "IF_VISIBLE kept");
 	action("setrenderable")({}, { int0Parameter: 1 }, runtime);

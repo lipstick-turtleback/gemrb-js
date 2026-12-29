@@ -7,9 +7,9 @@
 // Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// PixelFormatForSurface (SDLPixelIterator.h:14–37). The SDLPixelIterator wrapper
-// (:40–60), MakeSDLPixelIterator, SurfaceRect, ColorFill, Blit and BlitBlendedRect
-// (:63–121) are used only by the SDL 1.2 driver (SDL12Video.cpp:109,289–369) and are
+// PixelFormatForSurface (SDLPixelIterator.h:16–39). The SDLPixelIterator wrapper
+// (:42–62), MakeSDLPixelIterator, SurfaceRect, ColorFill, Blit and BlitBlendedRect
+// (:65–123) are used only by the SDL 1.2 driver (SDL12Video.cpp:112,292–378) and are
 // intentionally not ported: this compat layer targets SDL2, where SDLSurfaceSprite2D
 // reads the surface through the PixelFormat this returns.
 
@@ -20,12 +20,12 @@ import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
 import { SDL } from "./SDL.js";
 
-/** PixelFormatForSurface (SDLPixelIterator.h:14–37). */
+/** PixelFormatForSurface (SDLPixelIterator.h:16–39). */
 export function PixelFormatForSurface(surf, pal = null) {
 	const fmt = surf.format;
 	let palette = pal;
 	if (fmt.palette && palette === null) {
-		// Rule-12 port addition: upstream asserts ncolors <= 256 (SDLPixelIterator.h:18).
+		// Rule-12 port addition: upstream asserts ncolors <= 256 (SDLPixelIterator.h:20).
 		if (fmt.palette.ncolors > 256) {
 			Log(
 				LogLevel.WARNING,

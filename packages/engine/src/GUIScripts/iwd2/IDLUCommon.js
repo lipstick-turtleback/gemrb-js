@@ -7,8 +7,8 @@
 // resistances, spell levels, level-up — lands with the level-up flow, in this same home.
 //
 // Faithful quirks kept on purpose: the `FeatSPLs` cache is module state (IDLUCommon.py:18,
-// :216–220) and only fills when the cast is not `setup`; `setup == True` returns *after*
-// the fixed SPIN list but before the payload scan (:212–213).
+// :206–210) and only fills when the cast is not `setup`; `setup == True` returns *after*
+// the fixed SPIN list but before the payload scan (:202–203).
 
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
@@ -35,13 +35,13 @@ import {
 	setupSpellLevels,
 } from "../Spellbook.js";
 
-/** MAX_FEATS (IDLUCommon.py:217, 225) — the feat-spell scan bound: 3 × 32 bitfield words. */
+/** MAX_FEATS (IDLUCommon.py:207, 225) — the feat-spell scan bound: 3 × 32 bitfield words. */
 const MAX_FEATS = 96;
 
 /** IDLUCommon.py:18 — the feat-payload cache, filled once per session. */
 let featSPLs = null;
 
-/** IDLUCommon.py:196–205 — the nine fixed feat spells, in file order. */
+/** IDLUCommon.py:186–195 — the nine fixed feat spells, in file order. */
 const FIXED_FEAT_SPELLS = Object.freeze([
 	["SPIN111", Feat.WildshapeBoar],
 	["SPIN197", Feat.MaximizedAttacks],
@@ -55,29 +55,29 @@ const FIXED_FEAT_SPELLS = Object.freeze([
 	["SPIN279", Feat.RapidShot],
 ]);
 
-/** `FEAT{:02x}` — the payload spell's resref (IDLUCommon.py:218, :229). */
+/** `FEAT{:02x}` — the payload spell's resref (IDLUCommon.py:208, :219). */
 function featSpellName(i) {
 	return `FEAT${i.toString(16).padStart(2, "0").toUpperCase()}`;
 }
 
 /**
- * MakeSpellCount (IDLUCommon.py:157–164) — top the innate's count up to `count`, never
+ * MakeSpellCount (IDLUCommon.py:147–154) — top the innate's count up to `count`, never
  * down: the spell is learned in the innate book at level 0 with `LS_MEMO`.
  */
 export function makeSpellCount(svc, pc, spell, count) {
-	const have = svc.CountSpells?.(pc, spell, -1, 1) ?? 0; // :172
+	const have = svc.CountSpells?.(pc, spell, -1, 1) ?? 0; // :162
 	if (count <= have) return;
 	const actor = actorOf(svc.gs ?? svc, pc); // Spellbook.LearnSpell gets the actor
 	if (!actor) {
 		Log(LogLevel.ERROR, "iwd2/IDLUCommon", "MakeSpellCount: no actor for {}", pc);
 		return;
 	}
-	// only used for innates, which are all level 1 (:174)
-	learnSpellCopies(actor, spell, IE_IWD2_SPELL_INNATE, 0, count - have, LS_MEMO); // :174
+	// only used for innates, which are all level 1 (:164)
+	learnSpellCopies(actor, spell, IE_IWD2_SPELL_INNATE, 0, count - have, LS_MEMO); // :164
 }
 
 /**
- * SetSpell (IDLUCommon.py:150–155) — a feat with a payload spell gets it, a feat without
+ * SetSpell (IDLUCommon.py:140–145) — a feat with a payload spell gets it, a feat without
  * loses it. The removal is the half that makes the call idempotent after a respec.
  */
 export function setSpell(svc, pc, spellName, feat) {
@@ -86,12 +86,12 @@ export function setSpell(svc, pc, spellName, feat) {
 }
 
 /**
- * LearnExtraFeats (IDLUCommon.py:237–276) — the counted class innates: rage (the GREATER
+ * LearnExtraFeats (IDLUCommon.py:227–266) — the counted class innates: rage (the GREATER
  * copy above level 15), smiting, turning and stunning fist. Each branch removes the spell
  * when the class is absent, so a level-up that loses the class cleans up.
  */
 export function learnExtraFeats(svc, myChar) {
-	// extra rage (:238–251)
+	// extra rage (:228–241)
 	const barbarian = svc.GetPlayerStat?.(myChar, IE.IE_LEVELBARBARIAN) ?? 0;
 	if (barbarian > 0) {
 		const spell = barbarian >= 15 ? "SPIN260" : "SPIN236";
@@ -104,7 +104,7 @@ export function learnExtraFeats(svc, myChar) {
 		svc.RemoveSpell?.(myChar, "SPIN260");
 	}
 
-	// extra smiting (:253–259)
+	// extra smiting (:243–249)
 	const paladin = svc.GetPlayerStat?.(myChar, IE.IE_LEVELPALADIN) ?? 0;
 	if (paladin > 1) {
 		const count = (svc.GetPlayerStat?.(myChar, IE.IE_FEAT_EXTRA_SMITING) ?? 0) + 1;
@@ -113,18 +113,18 @@ export function learnExtraFeats(svc, myChar) {
 		svc.RemoveSpell?.(myChar, "SPIN152");
 	}
 
-	// extra turning (:261–269)
+	// extra turning (:251–259)
 	const turnLevel = svc.GetPlayerStat?.(myChar, IE.IE_TURNUNDEADLEVEL) ?? 0;
 	if (turnLevel > 0) {
 		let count = getAbilityBonus(svc, myChar, IE.IE_CHR) + 3;
-		if (count < 1) count = 1; // :265
+		if (count < 1) count = 1; // :255
 		count += svc.GetPlayerStat?.(myChar, IE.IE_FEAT_EXTRA_TURNING) ?? 0;
 		makeSpellCount(svc, myChar, "SPIN970", count);
 	} else {
 		svc.RemoveSpell?.(myChar, "SPIN970");
 	}
 
-	// stunning fist (:271–276)
+	// stunning fist (:261–266)
 	if (svc.HasFeat?.(myChar, Feat.StunningFist)) {
 		const count = Math.trunc((svc.GetPlayerStat?.(myChar, IE.IE_CLASSLEVELSUM) ?? 0) / 4);
 		makeSpellCount(svc, myChar, "SPIN232", count);
@@ -134,7 +134,7 @@ export function learnExtraFeats(svc, myChar) {
 }
 
 /**
- * SetSpellFocus (IDLUCommon.py:165–188) — the `splfocus` table maps a feat stat to the
+ * SetSpellFocus (IDLUCommon.py:155–178) — the `splfocus` table maps a feat stat to the
  * column holding its bonus; the effect is cumulative, so it is only re-applied when the
  * same row/bonus is not already on the actor, and an upgraded focus (greater spell focus)
  * replaces the weaker one first.
@@ -146,17 +146,17 @@ export function setSpellFocus(svc, pc) {
 		return;
 	}
 	for (let i = 0; i < table.getRowCount(); i++) {
-		const row = table.getRowName(i); // :181
-		// :169 GetValue(Row, "STAT", GTV_STAT) — the cell is a stat *name* (FEAT_ENCHANTMENT, …) and
+		const row = table.getRowName(i); // :171
+		// :159 GetValue(Row, "STAT", GTV_STAT) — the cell is a stat *name* (FEAT_ENCHANTMENT, …) and
 		// GTV_STAT translates it. CHU-42: the raw cell went through Number() and became NaN, so no
 		// spell focus ever applied.
 		const stat = tableGetValue(table, row, "STAT", GTV.STAT, null, svc);
 		if (!stat) continue;
-		const column = svc.GetPlayerStat?.(pc, stat) ?? 0; // :172
+		const column = svc.GetPlayerStat?.(pc, stat) ?? 0; // :162
 		if (!column) continue;
-		const bonus = tableGetValue(table, i, column); // :175 — GetValue answers the number
+		const bonus = tableGetValue(table, i, column); // :165 — GetValue answers the number
 		if (!bonus) continue;
-		// :190–195 — never duplicate the effect, it is cumulative
+		// :180–185 — never duplicate the effect, it is cumulative
 		if (svc.CountEffects?.(pc, "SpellFocus", bonus, i)) continue;
 		if (svc.CountEffects?.(pc, "SpellFocus", -1, i)) {
 			svc.DispelEffect?.(pc, "SpellFocus", i);
@@ -166,7 +166,7 @@ export function setSpellFocus(svc, pc) {
 }
 
 /**
- * LearnFeatInnates (IDLUCommon.py:190–234) — give a character the feat spells its CRE
+ * LearnFeatInnates (IDLUCommon.py:180–224) — give a character the feat spells its CRE
  * does not carry. NPCs are missing them (`00solbas` has no power attack); party members
  * are handled during chargen and level-up.
  *
@@ -176,17 +176,17 @@ export function setSpellFocus(svc, pc) {
  * @param {boolean|number} setup `True` for chargen (fixed spells only), `2` during level-up
  */
 export function learnFeatInnates(svc, pc, party, setup) {
-	// :195–209 — "npcs don't have these feat spells yet"
+	// :185–199 — "npcs don't have these feat spells yet"
 	if (setup || !party) {
 		for (const [spell, feat] of FIXED_FEAT_SPELLS) setSpell(svc, pc, spell, feat);
 		learnExtraFeats(svc, pc);
-		setSpellFocus(svc, pc); // :209 — "recheck if we need to do anything"
+		setSpellFocus(svc, pc); // :199 — "recheck if we need to do anything"
 	}
 
-	// :212–213 — everything else waits for area entry
+	// :202–203 — everything else waits for area entry
 	if (setup === true) return;
 
-	// :216–220 — the payload cache, filled once
+	// :206–210 — the payload cache, filled once
 	if (!featSPLs) {
 		featSPLs = [];
 		for (let i = 0; i < MAX_FEATS; i++) {
@@ -195,13 +195,13 @@ export function learnFeatInnates(svc, pc, party, setup) {
 		}
 	}
 
-	// :225–233 — the spells have non-permanent timing and do not survive saves, so they
+	// :215–223 — the spells have non-permanent timing and do not survive saves, so they
 	// are re-applied on everyone who has the feat
 	for (let i = 0; i < MAX_FEATS; i++) {
 		if (!svc.HasFeat?.(pc, i)) continue;
 		const featSPL = featSpellName(i);
 		if (!featSPLs.includes(featSPL)) continue;
-		// :232 — "make sure it's not applied already if called from level up"
+		// :222 — "make sure it's not applied already if called from level up"
 		if (setup !== 2 || !svc.CountEffects?.(pc, "", -1, -1, "", featSPL)) {
 			svc.ApplySpell?.(pc, featSPL, pc);
 		}
@@ -273,7 +273,7 @@ export function addResistances(svc, myChar, rowname, table) {
 
 /** GetRace (IDLUCommon.py:41–46) — the race row, with the subrace packed into the id. */
 export function getRace(svc, pc, tables) {
-	// GemRB.GetPlayerStat (GUIScript.cpp:6122–6151). The facade spells it camelCase, and
+	// GemRB.GetPlayerStat (GUIScript.cpp:6140–6169). The facade spells it camelCase, and
 	// only the Python-side binder ever saw the capitalised name, so read both (r2016 —
 	// without the fallback the IWD2 race lookup answered 0 for every character on a real
 	// boot, and the paperdoll fell back to the elven doll).
@@ -293,27 +293,27 @@ export function getRace(svc, pc, tables) {
 }
 
 /**
- * LearnAnySpells (IDLUCommon.py:88–148) — give a class its spell book: memorisable counts, the
+ * LearnAnySpells (IDLUCommon.py:88–138) — give a class its spell book: memorisable counts, the
  * priest spells it should already know, the healer's `sppr103` hack, the druid's shapes and a
  * cleric's domain list.
  *
  * The loop walks `(MageTable, ClericTable)` in that order and skips the priest half by *comparing
- * the table name to the mage table* (`:106–115`), so a class whose two columns name the same table
+ * the table name to the mage table* (`:101–110`), so a class whose two columns name the same table
  * never learns its priest spells — upstream behaviour, kept. `Level` is the caster level to reach:
- * 1 in chargen, otherwise `LevelDiff` plus the class's existing level in that book (`:97–103`).
+ * 1 in chargen, otherwise `LevelDiff` plus the class's existing level in that book (`:92–98`).
  */
 export function learnAnySpells(svc, pc, baseClassName, chargen = 1) {
 	const tables = getCommonTables();
 	const mageTableRaw = tableGetValue(tables?.ClassSkills, baseClassName, "MAGESPELL", GTV.STR); // :89
 	const clericTable = tableGetValue(tables?.ClassSkills, baseClassName, "CLERICSPELL", GTV.STR); // :90
-	// :92–95 — sorcerer books learn from their own table, so they do not get too many spells
+	// :92–92 — sorcerer books learn from their own table, so they do not get too many spells
 	const mageTable = hasSorcererBook(pc, baseClassName, tables)
 		? getSpellLearningTable(mageTableRaw)
 		: mageTableRaw;
 
-	let level = 1; // :98
+	let level = 1; // :93
 	if (!chargen) {
-		// :100–103 — LevelDiff plus whatever caster level of this type the actor had
+		// :95–98 — LevelDiff plus whatever caster level of this type the actor had
 		level = svc.GetVar("LevelDiff") || 0;
 		const classIndex = tables?.Classes?.getRowIndex?.(baseClassName) ?? -1;
 		if (classIndex < 0 || !LEVELS[classIndex]) {
@@ -323,14 +323,14 @@ export function learnAnySpells(svc, pc, baseClassName, chargen = 1) {
 		level += svc.GetPlayerStat(pc, LEVELS[classIndex], 1);
 	}
 
-	const bonus = 0; // :105 — ignore the high-stat bonus slots here
+	const bonus = 0; // :100 — ignore the high-stat bonus slots here
 	for (const table of [mageTable, clericTable]) {
-		if (table === "*") continue; // :107–108
-		const booktype = tableGetValue(tables?.ClassSkills, baseClassName, "SPLTYPE", GTV.INT); // :110
-		setupSpellLevels(pc, table, booktype, level, svc); // :112
-		if (table === mageTable) continue; // :114–115
+		if (table === "*") continue; // :102–103
+		const booktype = tableGetValue(tables?.ClassSkills, baseClassName, "SPLTYPE", GTV.INT); // :105
+		setupSpellLevels(pc, table, booktype, level, svc); // :107
+		if (table === mageTable) continue; // :109–110
 
-		// :117–122 — learn the priest spells up to the first level without a slot
+		// :112–117 — learn the priest spells up to the first level without a slot
 		for (let slevel = 0; slevel < 9; slevel++) {
 			if (svc.GetMemorizableSpellsCount(pc, booktype, slevel, bonus) <= 0) {
 				learnPriestSpells(pc, slevel, booktype, svc, baseClassName);
@@ -338,25 +338,25 @@ export function learnAnySpells(svc, pc, baseClassName, chargen = 1) {
 			}
 		}
 
-		// :124–127 — the healing-spell hack, until there is a memorisation phase of its own
+		// :119–119 — the healing-spell hack, until there is a memorisation phase of its own
 		const idx = hasSpell(pc, booktype, 0, "sppr103");
 		if (idx !== -1) svc.MemorizeSpell(pc, booktype, 0, idx, 1);
 
-		// :129–135 — druid shapes
+		// :119–125 — druid shapes
 		if (!chargen && booktype === IE_IWD2_SPELL_DRUID) {
 			const shapeTable = svc.LoadTable("mxdrdshp");
 			if (!shapeTable) {
 				Log(LogLevel.ERROR, "iwd2/IDLUCommon", "LearnAnySpells: mxdrdshp is missing");
 			} else {
-				const newUses = tableGetValue(shapeTable, String(level), "USES_PER_DAY", GTV.INT); // :132
-				const extras = svc.HasFeat(pc, FEAT.FEAT_EXTRA_SHAPESHIFTING); // :134
-				svc.SetMemorizableSpellsCount(pc, newUses + extras, IE_IWD2_SPELL_SHAPE, 0); // :135
+				const newUses = tableGetValue(shapeTable, String(level), "USES_PER_DAY", GTV.INT); // :122
+				const extras = svc.HasFeat(pc, FEAT.FEAT_EXTRA_SHAPESHIFTING); // :124
+				svc.SetMemorizableSpellsCount(pc, newUses + extras, IE_IWD2_SPELL_SHAPE, 0); // :125
 			}
 		}
 
-		if (booktype !== IE_IWD2_SPELL_CLERIC) return; // :137–138
+		if (booktype !== IE_IWD2_SPELL_CLERIC) return; // :127–128
 
-		// :140–148 — every cleric gets its domain book as well
+		// :130–138 — every cleric gets its domain book as well
 		setupSpellLevels(pc, table, IE_IWD2_SPELL_DOMAIN, level, svc);
 		for (let slevel = 0; slevel < 9; slevel++) {
 			if (svc.GetMemorizableSpellsCount(pc, IE_IWD2_SPELL_DOMAIN, slevel, bonus) <= 0) {
@@ -368,7 +368,7 @@ export function learnAnySpells(svc, pc, baseClassName, chargen = 1) {
 }
 
 /**
- * SetupSavingThrows (IDLUCommon.py:48–93) — the save progression: during chargen the three
+ * SetupSavingThrows (IDLUCommon.py:48–92) — the save progression: during chargen the three
  * racial bonuses from `SAVERACE` are written first, then the class table's absolute values
  * are applied as a *difference* against the previous row, because permanent effects sit on
  * top of the base save and must survive (`:89`).
@@ -417,7 +417,7 @@ export function setupSavingThrows(svc, pc, cls, chargen = false) {
 		return;
 	}
 
-	// :82–93 — the absolute value becomes a difference against the previous row
+	// :82–92 — the absolute value becomes a difference against the previous row
 	for (let i = 0; i < 3; i++) {
 		const base = svc.GetPlayerStat?.(pc, IE.IE_SAVEFORTITUDE + i, 1) ?? 0;
 		// :84–85 — GetValue answers ints; queryField's text made `base + classBonus` concatenate

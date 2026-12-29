@@ -4,7 +4,7 @@
 //
 // The engine's save writer already produces a real save slot: `<GameName>.gam`,
 // `<GameName>.sav`, the portrait BMPs, the preview and (classic games) the WMP, all under
-// `save/NNNNNNNNN-Name/` (SaveGameIterator.cpp:387–450, Interface.cpp:3895–3948). That
+// `save/NNNNNNNNN-Name/` (SaveGameIterator.cpp:387–450, Interface.cpp:3893–3946). That
 // folder is exactly what NearInfinity and IESDP describe, so the debug export wraps those
 // untouched bytes in a ZIP and nothing else: unzip it with any tool and the files inside are
 // the ones the engine wrote. The import half reads the same layout, whether it came from this
@@ -26,7 +26,7 @@ export const BUNDLE_FORMAT = "grb-debug-save";
 export const BUNDLE_VERSION = 1;
 export const MANIFEST_PATH = "debug-export.json";
 
-/** A slot folder is `fmt "{:09d}-{}"` (SaveGameIterator.cpp:556,683). */
+/** A slot folder is `fmt "{:09d}-{}"` (SaveGameIterator.cpp:561,688). */
 const SLOT_FOLDER = /^(\d{9})-(.+)$/u;
 
 /** Bounded search for a free slot folder (rule 21: a proven probe cap, not an open loop). */

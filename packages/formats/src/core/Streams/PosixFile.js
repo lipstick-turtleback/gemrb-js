@@ -45,7 +45,7 @@ export class PosixFile {
 		try {
 			this.file = fs.openSync(name);
 		} catch (e) {
-			// rule 12 port addition (upstream VFS.cpp:744/771 leaves this silent):
+			// rule 12 port addition (upstream VFS.cpp:775/771 leaves this silent):
 			// a refused open must name the file in the log
 			Log(LogLevel.WARNING, "VFS", "Cannot open {}: {}", name, e?.message ?? e);
 			this.file = null;

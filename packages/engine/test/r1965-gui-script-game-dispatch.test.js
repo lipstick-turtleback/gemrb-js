@@ -3,7 +3,7 @@
 //
 // GemRB resolves a window by putting the generic `GUIScripts/` directory on `sys.path` and then
 // inserting the game's own directory BEFORE it, so a game-specific file wins and everything else
-// falls through to the shared one (GUIScript.cpp:13232–13245). Three game types share another
+// falls through to the shared one (GUIScript.cpp:13253–13266). Three game types share another
 // game's directory: `how` → `iwd`, `bg2ee`/`bgee` → `bg2`. The port mirrors that as
 // `GUI_SCRIPT_GAME_DIR` + `resolveGuiScriptModule`, and `iwd2/QuitGame.py` is the first window
 // that actually differs from its bg2 namesake.
@@ -34,7 +34,7 @@ function deathSpy() {
 	return svc;
 }
 
-test("r1965 the game directory aliases follow GUIScript.cpp:13232–13240", () => {
+test("r1965 the game directory aliases follow GUIScript.cpp:13253–13261", () => {
 	// iwdee (r2275) and pstee (2026-12-14) are port extensions: upstream has no IWD:EE or
 	// PST:EE mapping (decisions.md)
 	assert.deepEqual(

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2184 — three CharGen.js laws read against the oracle:
-//   PRG-4 starting gold rolls through Interface::Roll's guards (Interface.cpp:2250–2265);
+//   PRG-4 starting gold rolls through Interface::Roll's guards (Interface.cpp:2255–2270);
 //   PRG-2 GetNextLevelFromExp bounds by GetColumnCount() — row 0 (LUCommon.py:255);
-//   PRG-1 classcount is clskills.2da's row count (Actor.cpp:1683).
+//   PRG-1 classcount is clskills.2da's row count (Actor.cpp:1686).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { getLevelFromExp, initActorTables, startingGold } from "../src/core/CharGen.js";
@@ -34,11 +34,11 @@ test("PRG-4: starting gold rolls through Interface::Roll, so >100 dice take the 
 	const strtgold = table({ FIGHTER: { MULTIPLIER: 2, ROLLS: 101, SIDES: 6, MODIFIER: 5 } });
 	const gameData = { loadTable: (ref) => (ref === "strtgold" ? strtgold : null) };
 	const actor = { getBase: () => 2 };
-	// Interface.cpp:2259 — 5 + 101*6/2 = 308, ×2.
+	// Interface.cpp:2264 — 5 + 101*6/2 = 308, ×2.
 	assert.equal(startingGold(actor, gameData, { id2ClassName: { 2: "FIGHTER" } }), 616);
 });
 
-test("PRG-4: zero sides return the bonus untouched (Interface.cpp:2253–2256)", () => {
+test("PRG-4: zero sides return the bonus untouched (Interface.cpp:2258–2261)", () => {
 	const strtgold = table({ FIGHTER: { MULTIPLIER: 3, ROLLS: 2, SIDES: 0, MODIFIER: 7 } });
 	const gameData = { loadTable: (ref) => (ref === "strtgold" ? strtgold : null) };
 	assert.equal(
@@ -55,7 +55,7 @@ test("PRG-2: a ragged xplevel row is bounded by row 0's width (LUCommon.py:255�
 	assert.equal(getLevelFromExp(gameData, "MAGE", 3000), 3);
 });
 
-test("PRG-1: classcount follows clskills.2da's rows, not classes.2da's (Actor.cpp:1683)", () => {
+test("PRG-1: classcount follows clskills.2da's rows, not classes.2da's (Actor.cpp:1686)", () => {
 	const clskills = table({ A: {}, B: {}, C: {}, D: {} });
 	const classes = table({ MAGE: { ID: 1 }, FIGHTER: { ID: 2 } });
 	const clastext = table({ MAGE: { CLASSID: 1 }, FIGHTER: { CLASSID: 2 } });

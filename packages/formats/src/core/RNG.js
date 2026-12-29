@@ -210,13 +210,13 @@ export function RAND(min = 0, max = 0x7ffffffe) {
 }
 
 /**
- * Roll (Interface.cpp:2250–2265) — dice/size guards, the >100-dice shortcut,
+ * Roll (Interface.cpp:2255–2270) — dice/size guards, the >100-dice shortcut,
  * then sum of RAND(1,size) — verified, unit-tested (rng.test.js).
  */
 export function roll(dice, size, add) {
 	if (dice < 1) return add;
 	if (size < 1) return add;
-	// Interface.cpp:2259 — int*int product wraps as signed int32 before the /2
+	// Interface.cpp:2264 — int*int product wraps as signed int32 before the /2
 	if (dice > 100) return add + Math.trunc(Math.imul(dice, size) / 2);
 	// C++ accumulates into its by-value `add` param; a local keeps that law.
 	let total = add;

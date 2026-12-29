@@ -1,6 +1,6 @@
 # Release pictures
 
-What this engine draws in 185 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
+What this engine draws in 187 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
 states a player meets, and places, talk, spells and fights. They are the expected drawings of
 `npm run release:check`, which sets up each moment the same way, draws it again and fails when a picture differs.
 
@@ -76,6 +76,8 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 
 ## Gameplay
 
+- [A companion steps aside and returns](party-passage.webp) · [setup](party-passage.json)
+- [A round projectile glow over the Docks at night](projectile-glow.webp) · [setup](projectile-glow.json)
 - [Waukeen's Promenade by day](promenade-day.webp) · [setup](promenade-day.json)
 - [The same at night](promenade-night.webp) · [setup](promenade-night.json)
 - [Irenicus' dungeon](dungeon.webp) · [setup](dungeon.json)

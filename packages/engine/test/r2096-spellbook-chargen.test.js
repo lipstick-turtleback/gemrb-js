@@ -249,7 +249,7 @@ function press(c) {
 	c.handler(c);
 }
 
-test("SPB-1: a 25-spell chargen page scrolls at ButtonCount 24 (LUSpellSelection.py:228–241)", () => {
+test("SPB-1: a 25-spell chargen page scrolls at ButtonCount 24 (LUSpellSelection.py:306–319)", () => {
 	const full = scene({ gameType: "bg2", spells: 25 });
 	openSpellsWindow(full.pc, "MXSPLWIZ", 1, 1, 0, full.svc, { chargen: true });
 	assert.deepEqual(full.log.visible.at(-1), [1000, true], "25 spells exceed 24 + 0");

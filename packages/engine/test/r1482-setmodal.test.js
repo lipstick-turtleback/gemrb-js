@@ -1,11 +1,11 @@
 // SetModal's `force` default, and the two call sites that reached it through a seam nothing set.
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-//	// Actor.h:826
+//	// Actor.h:827
 //	void SetModal(enum Modal newstate, bool force = true);
 //
-//	// Game.cpp:1882 (RestParty)      tar->SetModal(Modal::None, false);
-//	// Movable.cpp:416–419            if (actor && actor->fxqueue.HasEffect(fx_modal_movement_check_ref))
+//	// Game.cpp:1920 (RestParty)      tar->SetModal(Modal::None, false);
+//	// Movable.cpp:421–424            if (actor && actor->fxqueue.HasEffect(fx_modal_movement_check_ref))
 //	//	                                  actor->SetModal(Modal::None);
 //
 // The port's `Actor.setModal(newstate, force)` had **no** default, so every one-argument call
@@ -33,7 +33,7 @@ import {
 } from "../src/index.js";
 import { makeTileProps } from "./helpers/tileprops.js";
 
-// --- the default (Actor.h:826) ---------------------------------------------------------
+// --- the default (Actor.h:827) ---------------------------------------------------------
 
 function modalCtx(state, { selected = false } = {}) {
 	const shown = [];
@@ -53,8 +53,8 @@ function modalCtx(state, { selected = false } = {}) {
 	};
 }
 
-test("a one-argument SetModal forces the state instead of toggling it off (Actor.h:826)", () => {
-	// the toggle branch only runs for a selected actor (Actor.cpp:6592), so select it
+test("a one-argument SetModal forces the state instead of toggling it off (Actor.h:827)", () => {
+	// the toggle branch only runs for a selected actor (Actor.cpp:6632), so select it
 	const ctx = modalCtx(Modal.DetectTraps, { selected: true });
 	Actor.prototype.setModal.call(ctx, Modal.DetectTraps);
 	assert.equal(ctx.Modal.State, Modal.DetectTraps, "upstream keeps the state (force == true)");
@@ -66,16 +66,16 @@ test("a one-argument SetModal forces the state instead of toggling it off (Actor
 	assert.equal(fresh.Modal.State, Modal.Stealth, "no implicit toggle on a repeat call");
 });
 
-test("an explicit force == false still toggles the state off (Actor.cpp:6605–6610)", () => {
-	// the toggle lives inside SetModal's `if (IsSelected())` block (Actor.cpp:6592–6610)
+test("an explicit force == false still toggles the state off (Actor.cpp:6645–6650)", () => {
+	// the toggle lives inside SetModal's `if (IsSelected())` block (Actor.cpp:6632–6650)
 	const ctx = modalCtx(Modal.Stealth, { selected: true });
 	Actor.prototype.setModal.call(ctx, Modal.Stealth, false);
 	assert.equal(ctx.Modal.State, Modal.None, "force false + same state → MS_NONE");
 });
 
-// --- Game::RestParty clears the modal (Game.cpp:1882) ---------------------------------
+// --- Game::RestParty clears the modal (Game.cpp:1920) ---------------------------------
 
-test("RestParty clears a party member's modal state (Game.cpp:1882)", () => {
+test("RestParty clears a party member's modal state (Game.cpp:1920)", () => {
 	const game = new Game();
 	const actor = new Actor({ InParty: 1 });
 	actor.setBase(IE.IE_MAXHITPOINTS, 40);
@@ -92,7 +92,7 @@ test("RestParty clears a party member's modal state (Game.cpp:1882)", () => {
 	assert.equal(actor.Modal.State, Modal.None, "the rest cleared the modal (was a silent no-op)");
 });
 
-// --- Movable::DoStep breaks a ModalStateCheck modal (Movable.cpp:416–419) -------------
+// --- Movable::DoStep breaks a ModalStateCheck modal (Movable.cpp:421–424) -------------
 
 const cell = (x, y) => new SearchmapPoint(x, y);
 const pixel = (x, y) => cell(x, y).toNavmapCenter();
@@ -117,7 +117,7 @@ function walkingActor({ modalCheck }) {
 	actor.setPos(pixel(2, 3));
 	actor.activate();
 	map.addActor(actor, true);
-	// the fxqueue is the only thing the modal-movement check reads (Movable.cpp:416–418)
+	// the fxqueue is the only thing the modal-movement check reads (Movable.cpp:421–423)
 	actor.fxqueue = {
 		hasEffect: (ref) => (ref?.name === "ModalStateCheck" && modalCheck ? {} : null),
 	};
@@ -131,7 +131,7 @@ function walkingActor({ modalCheck }) {
 	return { actor, game };
 }
 
-test("moving breaks a ModalStateCheck modal (Movable.cpp:416–419)", () => {
+test("moving breaks a ModalStateCheck modal (Movable.cpp:421–424)", () => {
 	const on = walkingActor({ modalCheck: true });
 	on.actor.doStep(100, 1, on.game);
 	assert.equal(on.actor.Modal.State, Modal.None, "the step cleared DetectTraps");

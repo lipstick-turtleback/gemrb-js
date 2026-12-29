@@ -1,12 +1,12 @@
-// GetRealPrice (GUIScripts/GUISTORE.py:1747–1801) — the barter price chain, kept pure so it
+// GetRealPrice (GUIScripts/GUISTORE.py:1748–1804) — the barter price chain, kept pure so it
 // is unit-testable. "sell" = the store sells to the party (SellMarkup, charisma, reputation);
 // "buy" = the store buys from the party (BuyMarkup, depreciation by stock already held).
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GemRB port: GUIScripts/GUISTORE.py:1747–1801 (GetRealPrice) — the barter price chain.
+// GemRB port: GUIScripts/GUISTORE.py:1748–1804 (GetRealPrice) — the barter price chain.
 
 import { StoreActionFlags } from "./Store.js";
 
-// StoreActionFlags::NoRepAdj (Store.h:62) — re-exported, never re-written: the
+// StoreActionFlags::NoRepAdj (Store.h:63) — re-exported, never re-written: the
 // Store flag enum is the one home (w10 GS-10: this file used to carry a second
 // 0x2000 literal that would desync silently if the flag enum changed).
 export const SHOP_NOREPADJ = StoreActionFlags.NoRepAdj;
@@ -21,12 +21,12 @@ export function getRealPrice(p) {
 	if (p.maxStack > 1) price *= p.usages0;
 	else if (p.maxCharge > 0) price = Math.floor((price * p.usages0) / p.maxCharge);
 	let mod = p.markup;
-	// FEAT_MERCANTILE_BACKGROUND shifts the markup by 5 in both directions (GUISTORE.py:1760–1766)
+	// FEAT_MERCANTILE_BACKGROUND shifts the markup by 5 in both directions (GUISTORE.py:1763–1769)
 	if (p.mercantile) mod += p.mode === "buy" ? 5 : -5;
 	if (p.mode === "buy") {
 		let count = p.storeCount;
 		// the 20% floor applies whenever the store holds stock, even for jewelry
-		// (the count is zeroed inside the `if count:` block — GUISTORE.py:1780–1787)
+		// (the count is zeroed inside the `if count:` block — GUISTORE.py:1783–1790)
 		if (count) {
 			// jewelry doesn't suffer from depreciation, at least in BG2
 			if (p.jewelry) count = 0;

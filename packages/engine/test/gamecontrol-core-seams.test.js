@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GameControl paths that used to ride unwired hooks: the enemy injured string
-// (GameControl.cpp:1229–1250), the dialog arrow-key scroll of the message window
+// (GameControl.cpp:1236–1257), the dialog arrow-key scroll of the message window
 // (:728–733) and the controller / float-menu RunFunction calls (:2176,2495–2497).
 
 import assert from "node:assert/strict";
@@ -85,7 +85,7 @@ test("controller Y/X run the GUIINV/GUIMA toggles through the GUI script engine"
 		const gc = Object.create(GameControl.prototype);
 		gc.services = {};
 		// ce.button is the numeric ControllerButton (EventMgr.h:70–86); the old pin used
-		// the strings "Y"/"X", which the switch could never match (GameControl.cpp:2491–2504).
+		// the strings "Y"/"X", which the switch could never match (GameControl.cpp:2524–2537).
 		assert.equal(gc.onControllerButtonDown({ button: ControllerButton.Y }), true);
 		assert.equal(gc.onControllerButtonDown({ button: ControllerButton.X }), true);
 		assert.deepEqual(

@@ -1,6 +1,6 @@
 // r2139 — TRADE-STORES-6: BuySum/SellSum's per-row law, as one function with its own pin.
 //
-// Oracle: GUISTORE.py:1210–1234. With an inventory window open both sums are **row
+// Oracle: GUISTORE.py:1211–1235. With an inventory window open both sums are **row
 // counters** ("Price = 1", :1216–1219 and :1223–1226); otherwise
 //   left  (sell): `Price = GetRealPrice(pc, "sell", Item, Slot) * Slot['Purchased']`,
 //                 floored to `Slot['Purchased']` when the price is <= 0 (:1220–1222);
@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { storeRowSubtotal } from "../src/GUIScripts/GUISTORE.js";
 
-test("r2139 an inventory window makes both sums row counters (GUISTORE.py:1216–1226)", () => {
+test("r2139 an inventory window makes both sums row counters (GUISTORE.py:1217–1227)", () => {
 	for (const side of [0, 1]) {
 		assert.equal(
 			storeRowSubtotal({ side, qty: 3, inventory: true, purchasePrice: 40, salePrice: 25 }),
@@ -28,7 +28,7 @@ test("r2139 an inventory window makes both sums row counters (GUISTORE.py:1216�
 	}
 });
 
-test("r2139 the buy side is price x qty, floored to qty (GUISTORE.py:1220–1222)", () => {
+test("r2139 the buy side is price x qty, floored to qty (GUISTORE.py:1221–1223)", () => {
 	assert.equal(storeRowSubtotal({ side: 0, qty: 3, purchasePrice: 10 }), 30);
 	assert.equal(storeRowSubtotal({ side: 0, qty: 4, purchasePrice: 1 }), 4);
 	// a zero or negative quote is not free: it costs the count
@@ -36,7 +36,7 @@ test("r2139 the buy side is price x qty, floored to qty (GUISTORE.py:1220–1222
 	assert.equal(storeRowSubtotal({ side: 0, qty: 4, purchasePrice: -7 }), 4);
 });
 
-test("r2139 the sell side pays qty only while a bag is open (GUISTORE.py:1226–1227)", () => {
+test("r2139 the sell side pays qty only while a bag is open (GUISTORE.py:1227–1228)", () => {
 	// the TRADE-STORES-6 case: three units into an open bag at 5 gp each is 15, not 5
 	assert.equal(storeRowSubtotal({ side: 1, qty: 3, salePrice: 5, bagOpen: true }), 15);
 	// without a bag the multiplier never applies (upstream's `if Bag` is inside the branch)
@@ -49,13 +49,13 @@ test("r2139 the sell side pays qty only while a bag is open (GUISTORE.py:1226–
 	);
 });
 
-test("r2139 an unidentified row is worth exactly 1 (GUISTORE.py:1232–1234)", () => {
+test("r2139 an unidentified row is worth exactly 1 (GUISTORE.py:1233–1235)", () => {
 	assert.equal(
 		storeRowSubtotal({ side: 1, qty: 9, salePrice: 40, bagOpen: true, needsIdentification: true }),
 		1,
 	);
 	// …and only there: upstream's `if Flags & SHOP_ID` sits in the *sell* loop, so the
-	// BuySum side prices an unidentified row like any other (GUISTORE.py:1220–1222).
+	// BuySum side prices an unidentified row like any other (GUISTORE.py:1221–1223).
 	assert.equal(
 		storeRowSubtotal({ side: 0, qty: 9, purchasePrice: 40, needsIdentification: true }),
 		360,

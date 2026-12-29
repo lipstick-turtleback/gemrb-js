@@ -1,4 +1,4 @@
-// Game::dump (Game.cpp:2385–2408) — the debug buffer layout, area refs, global
+// Game::dump (Game.cpp:2469–2492) — the debug buffer layout, area refs, global
 // script, game-time days/hours, party roster and NPC lines.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -7,7 +7,7 @@ import test from "node:test";
 
 import { Game } from "../src/index.js";
 
-test("dump mirrors the upstream buffer (Game.cpp:2385–2408)", () => {
+test("dump mirrors the upstream buffer (Game.cpp:2469–2492)", () => {
 	const game = new Game({});
 	game.maps = [{ getScriptName: () => "AR0602" }, { getScriptName: () => "AR0601" }];
 	game.currentArea = "AR0601";

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// LevelUp.py:471–483, GUIScript.cpp:250–256, Actor.cpp:10468–10532,2890–2894.
+// LevelUp.py:462–474, GUIScript.cpp:250–256, Actor.cpp:10542–10606,2900–2904.
 
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";

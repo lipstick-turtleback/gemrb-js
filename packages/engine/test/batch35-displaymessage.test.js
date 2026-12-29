@@ -196,7 +196,7 @@ test("DisplayMsgCentered dispatch (DisplayMessage.cpp:385–395)", () => {
 	);
 });
 
-test("DisplayRollStringName gated by EnableRollFeedback (DisplayMessage.h:128–137)", () => {
+test("DisplayRollStringName gated by EnableRollFeedback (DisplayMessage.h:129–138)", () => {
 	appended = [];
 	const dm = mkDm({
 		getDictionary: (k) => (k === "EnableRollFeedback" ? 1 : 0),

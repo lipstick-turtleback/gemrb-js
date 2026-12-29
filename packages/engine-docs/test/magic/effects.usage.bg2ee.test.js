@@ -7,7 +7,7 @@
 // sampled: `decoded` must equal the KEY's row count, so a record that fails to parse fails the test
 // rather than shrinking the denominator.
 // Oracle for the counts: this is data, not behaviour. The handler spans that give each of the eight
-// ids its meaning are on the page (FXOpcodes.cpp:4649/5226/8324/8128/2736/3299/5115/3885) and their
+// ids its meaning are on the page (FXOpcodes.cpp:4670/5226/8324/8128/2736/3299/5115/3885) and their
 // behaviour is driven in effects.opcodes.test.js; this file only measures how often the shipped
 // records use them.
 // Re-run: npm run mem:guard -- --limit 4G --label magic-usage -- node --test \

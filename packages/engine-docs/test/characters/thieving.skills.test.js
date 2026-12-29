@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins the Actor side of characters/thieving.md: GetSkillBonus
-// (Actor.cpp:11320–11351), the RefreshPCStats thieving block (:3128–3143) with
+// (Actor.cpp:11394–11425), the RefreshPCStats thieving block (:3128–3143) with
 // its `!third` columns and the tiefling +20 (:3131–3133), and the 3ed GetSkill
 // mapping (:10397–10419). The five skilldex values are distinct powers of two,
 // so every delta names the column that produced it.

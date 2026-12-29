@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2142 — the party purse has one representation (round-48 audit, MONEY48-2…6).
 //
-// `ieDword PartyGold` (Game.h:257) is a **bit pattern**, not a JS number: `Triggers.cpp:3044–3060`
+// `ieDword PartyGold` (Game.h:257) is a **bit pattern**, not a JS number: `Triggers.cpp:3054–3070`
 // compares it against `(ieDword) parameters->int0Parameter`, while the GUIScript bindings narrow it
-// on the way out (`int Gold = game->PartyGold;`, GUIScript.cpp:4880) and on the way in
+// on the way out (`int Gold = game->PartyGold;`, GUIScript.cpp:4898) and on the way in
 // (`PARSE_ARGS("i")`, :4906). `AddGold` narrows its `int add`, sums in int and clamps at 0
-// (`Game.cpp:1416–1429`); the two `PartyGold += res` arms (`GUIScript.cpp:6973/6997`,
-// `Actions.cpp:6388`) are plain ieDword sums that wrap; `DestroyPartyGold` reads the **signed**
-// value (`Actions.cpp:2901`). This pins the whole family plus the "one access path" invariant the
+// (`Game.cpp:1420–1433`); the two `PartyGold += res` arms (`GUIScript.cpp:6991/6997`,
+// `Actions.cpp:6416`) are plain ieDword sums that wrap; `DestroyPartyGold` reads the **signed**
+// value (`Actions.cpp:2904`). This pins the whole family plus the "one access path" invariant the
 // GUI pages now obey.
 
 import assert from "node:assert/strict";
@@ -33,7 +33,7 @@ const triggers = Object.fromEntries(statTriggerLinks.map(([name, fn]) => [name, 
 const runtime = (game) => ({ matching: { game } });
 const action = (o = {}) => ({ int0Parameter: 0, objects: [null, null, null], flags: 0, ...o });
 
-/** Transcript of `void Game::AddGold(int add)` (Game.cpp:1416–1429). */
+/** Transcript of `void Game::AddGold(int add)` (Game.cpp:1420–1433). */
 const oracleAddGold = (partyGold, add) => {
 	const a = I32(add);
 	if (!a) return U32(partyGold);
@@ -41,7 +41,7 @@ const oracleAddGold = (partyGold, add) => {
 	return U32(Math.max(0, sum)); // std::max(0, …) into the ieDword field
 };
 
-test("addGold = std::max(0, signed(PartyGold) + add) over the whole purse grid (Game.cpp:1419)", () => {
+test("addGold = std::max(0, signed(PartyGold) + add) over the whole purse grid (Game.cpp:1423)", () => {
 	const purses = [0, 1, 100, 0x7fffffff, 0x80000000, 0xfffffffb, 0xfffffffe, 0xffffffff];
 	const adds = [0, 1, -1, 5, -5, 100, -100, 0x7fffffff, -0x80000000, 0x7ffffff0, -0x7ffffff0];
 	let points = 0;
@@ -78,7 +78,7 @@ test("addGold's named edges: the 2^31 wrap and the clamp (MONEY48-4)", () => {
 	assert.equal(g.partyGold, 0, "INT_MIN clamps at 0");
 });
 
-test("GameGetPartyGold narrows like `int Gold = game->PartyGold;` (GUIScript.cpp:4880)", () => {
+test("GameGetPartyGold narrows like `int Gold = game->PartyGold;` (GUIScript.cpp:4898)", () => {
 	assert.equal(gameGetPartyGold({ game: { partyGold: 0xfffffffb } }), -5);
 	assert.equal(gameGetPartyGold({ game: { partyGold: 0x80000000 } }), -2147483648);
 	assert.equal(gameGetPartyGold({ game: { partyGold: 0x7fffffff } }), 2147483647);
@@ -95,7 +95,7 @@ test("GameGetPartyGold narrows like `int Gold = game->PartyGold;` (GUIScript.cpp
 	);
 });
 
-test("GameSetPartyGold stores the pattern; the flag arm is AddGold (GUIScript.cpp:4906–4912)", () => {
+test("GameSetPartyGold stores the pattern; the flag arm is AddGold (GUIScript.cpp:4924–4930)", () => {
 	const g = new Game({});
 	gameSetPartyGold({ game: g }, -5);
 	assert.equal(g.partyGold, 0xfffffffb, "int → ieDword keeps the bit pattern");
@@ -115,7 +115,7 @@ test("GameSetPartyGold stores the pattern; the flag arm is AddGold (GUIScript.cp
 	assert.equal(events.length, 1, "the feedback rides on AddGold");
 });
 
-test("the trigger family compares the ieDword, not a JS number (Triggers.cpp:3047–3060)", () => {
+test("the trigger family compares the ieDword, not a JS number (Triggers.cpp:3057–3070)", () => {
 	const g = new Game({});
 	g.partyGold = 0xfffffffb; // -5, as a signed writer would store it
 	const eq = (game, t) => triggers.partygold(null, { int0Parameter: t }, runtime(game));
@@ -133,7 +133,7 @@ test("the trigger family compares the ieDword, not a JS number (Triggers.cpp:304
 	assert.equal(eq(g2, -5), 1);
 });
 
-test("DestroyPartyGold reads the signed purse (Actions.cpp:2901)", () => {
+test("DestroyPartyGold reads the signed purse (Actions.cpp:2904)", () => {
 	const g = new Game({});
 	const give = handlers.destroypartygold;
 	// purse 0xFFFFFFFB (-5): int gold = -5; -5 > 3 is false, so gold stays -5 and AddGold(-(-5))
@@ -151,7 +151,7 @@ test("DestroyPartyGold reads the signed purse (Actions.cpp:2901)", () => {
 });
 
 test("every writing arm keeps the pattern (no third spelling)", () => {
-	// the container-transfer gold arms are plain ieDword sums (GUIScript.cpp:6973/6997)
+	// the container-transfer gold arms are plain ieDword sums (GUIScript.cpp:6991/6997)
 	const src = readFileSync(join(SRC, "plugins/GUIScript/GUIScript.js"), "utf8");
 	assert.equal(
 		src.match(/game\.partyGold = \(game\.partyGold \+ res\) >>> 0; \/\/ it is gold!/g)?.length,
@@ -162,21 +162,21 @@ test("every writing arm keeps the pattern (no third spelling)", () => {
 		!/partyGold = gold \| 0/.test(src),
 		"GameSetPartyGold no longer stores the signed value",
 	);
-	// GetStoreItem's `int price` and `price *= si->Usages[0]` (GUIScript.cpp:7707)
+	// GetStoreItem's `int price` and `price *= si->Usages[0]` (GUIScript.cpp:7725)
 	assert.ok(
 		src.includes(
 			"let price = Math.trunc((Math.imul(item.Price, store.SellMarkup) >>> 0) / 100) | 0;",
 		),
 	);
 	assert.ok(src.includes("price = Math.imul(price, si.Usages[0]) | 0;"));
-	// the action arm (Actions.cpp:6388)
+	// the action arm (Actions.cpp:6416)
 	const actions = readFileSync(join(SRC, "core/GameScript/ActionLinks.js"), "utf8");
 	assert.ok(
 		actions.includes(
 			"runtime.matching.game.partyGold = (runtime.matching.game.partyGold + res) >>> 0;",
 		),
 	);
-	// RestPartyEx's fee debit is an ieDword subtraction (Actions.cpp:5534)
+	// RestPartyEx's fee debit is an ieDword subtraction (Actions.cpp:5562)
 	assert.ok(actions.includes("game.partyGold = (game.partyGold - fee) >>> 0;"));
 });
 

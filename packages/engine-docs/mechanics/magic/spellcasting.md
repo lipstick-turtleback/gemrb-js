@@ -11,8 +11,8 @@ usable flag controls whether it can be cast. Casting with depletion
 spends a usable copy. Sorcerer-style books also spend the shared
 level pool. Rest recharges prepared copies and rebuilds spontaneous
 memory. Arcane spell selection, priest access, and learning from
-scrolls have different eligibility paths. `core/Spellbook.cpp:281–301,459–500,746–763,853–869`,
-`GUIScripts/Spellbook.py:515–674,706–775,860–896`.
+scrolls have different eligibility paths. `core/Spellbook.cpp:280–300,458–499,745–762,852–868`,
+`GUIScripts/Spellbook.py:518–687,719–788,873–909`.
 
 **GemRB.js.** `core/Spellbook.js` is the ported spellbook: known spells,
 the per-book/level memorization pages and the individual memorized copies
@@ -20,12 +20,12 @@ are separate state, `memorizeSpell` respects the slot limit, and
 `haveSpell(resref, flags)` walks the memorized copies — a copy whose usable
 flag is clear does not count, and `HS_DEPLETE` spends it (the "does
 `HaveSpell` ignore the flag" question this page used to raise is answered by
-the flag argument itself, `core/Spellbook.js:411–428`; `Spellbook.cpp:281–301`).
+the flag argument itself, `core/Spellbook.js:411–428`; `Spellbook.cpp:280–300`).
 Casting depletes through the same code (`depleteSpell`, sorcerer level
 pools included), and rest recharges memorized copies and rebuilds
 spontaneous memory (`core/Rest.js`). Scroll learning, priest access and
 the class/kit eligibility paths are the GUIScripts side
-(`GUIScripts/Spellbook.js`, `Spellbook.py:515–674,706–775,860–896`).
+(`GUIScripts/Spellbook.js`, `Spellbook.py:518–687,719–788,873–909`).
 [CRE spell records](../resources/cre-v1.md#4-section-entries) ·
 [Scroll-scribing pin](../../../engine/test/r2208-scroll-scribing.test.js) ·
 [Casting code](../../../engine/src/core/Scriptable/Scriptable.js)
@@ -38,40 +38,40 @@ finishes it. The ladder, with the span for each rung (`core/GameScript/GSUtils.c
 `core/Scriptable/Scriptable.cpp`):
 
 1. **Resolve the resref** — from the action's numeric spell id or its explicit resref
-   (`GSUtils.cpp:2255–2265`); an IWD2 marked spell uses `objects.LastMarkedSpell` instead
-   (`:2245–2251`). The result is stored in `SpellResRef` (`:2262`, `:2421`) and is the cast's
+   (`GSUtils.cpp:2284–2294`); an IWD2 marked spell uses `objects.LastMarkedSpell` instead
+   (`:2274–2280`). The result is stored in `SpellResRef` (`:2291`, `:2453`) and is the cast's
    identity from here on.
 2. **Resolve the level** — `SC_SETLEVEL` takes it from the action: `int0Parameter` when the action
-   named a resref, `int1Parameter` when it named a spell id (`:2269–2276`). Zero means "use the
-   caster's level", and it is resolved lazily at cast end, per spell type (`:954–961`).
-3. **Cheap gates, in order** — an immobile sender releases the action (`GSUtils.cpp:2281–2284`); a target that
+   named a resref, `int1Parameter` when it named a spell id (`:2298–2305`). Zero means "use the
+   caster's level", and it is resolved lazily at cast end, per spell type (`:963–970`).
+3. **Cheap gates, in order** — an immobile sender releases the action (`GSUtils.cpp:2313–2316`); a target that
    cannot be seen (invisible, not active-and-visible, or `IE_AVATARREMOVAL`) releases with
-   `targetunreachable` (`:2304–2318`); range and line of sight walk the caster closer and return
-   (`:2321–2340`); the modal is cleared and the caster faces the target (`:2342–2349`).
+   `targetunreachable` (`:2336–2350`); range and line of sight walk the caster closer and return
+   (`:2353–2372`); the modal is cleared and the caster faces the target (`:2374–2381`).
 4. **`SC_AURA_CHECK`** — with a dirty aura the action simply returns and is retried next tick
-   (`:2352`), never released (see [casting time](casting-time.md) for the cooldown itself).
+   (`:2384`), never released (see [casting time](casting-time.md) for the cooldown itself).
 5. **`CastSpell(Point)`** — `HandleCastingStance` refuses a spell the caster does not know or have
-   memorized (`:1269–1272`, `:1306–1309`), `CanCast` runs the concentration-side checks
-   (`:1099–1178`), then `CheckWildSurge` may replace or abort the spell (`:1425–1494`).
+   memorized (`:1295–1298`, `:1332–1335`), `CanCast` runs the concentration-side checks
+   (`:1125–1204`), then `CheckWildSurge` may replace or abort the spell (`:1455–1524`).
 6. **`SpellCast`** — the delay and the feature block ([casting time](casting-time.md) owns the
    arithmetic).
 7. **The countdown** — `SpellCore` stores the returned duration in `CurrentActionState` and clears
-   its own first-tick flag (`:2375–2379`); every later tick takes the other arm
-   (`:2364–2365`) and decrements it by one. The cast resolves on the tick the counter reaches
+   its own first-tick flag (`:2407–2411`); every later tick takes the other arm
+   (`:2396–2397`) and decrements it by one. The cast resolves on the tick the counter reaches
    zero, when the same function calls `CastSpellEnd` (stored actor target) or `CastSpellPointEnd`
-   (`:2392–2397`), which fire the projectile and the `spellcast*` triggers. An instant cast has
+   (`:2424–2429`), which fire the projectile and the `spellcast*` triggers. An instant cast has
    duration 0 and finishes inside the call that started it.
 
 Two consequences a reader usually gets wrong. First, the countdown is _action state_, not a timer
 inside `SpellCast`: `SpellCast` returns a number and never schedules anything. Second, the argument
 `CastSpell*End` receives is named `keepStance` upstream, but `SpellCore` passes its `SC_INSTANT`
-flag (`:2394`, `:2397`), so "instant" also means "keep the stance and stay silent".
+flag (`:2426`, `:2429`), so "instant" also means "keep the stance and stay silent".
 
 ### The `Spell` record and `Scriptable::SpellCast`
 
 `Spell` is the decoded SPL file; `Scriptable::SpellCast` is the engine step that turns it into a
 cast. They are separated by a **copy**: `SpellCast` fetches the cached record and clones it before
-using it (`:1348–1349`), and releases the cache reference at the end (`:1411`). The copy is not
+using it (`:1374–1375`), and releases the cache reference at the end (`:1441`). The copy is not
 defensive style — `Spell::GetEffectBlock` rewrites the records it is handed
 (`Effect& fx = features->at(i)`, then `fx.CasterLevel`, `fx.Duration`, `fx.SourceFlags`,
 `fx.Target`, `Spell.cpp:216–284`), so a second cast of the same spell would otherwise start from a
@@ -87,29 +87,29 @@ reduced by the signed `IE_MENTALSPEED`, clamped to `[0, 10]`, then
 `ticks = ct × round_size / 10` (`:1360–1379`). Two independent knobs share one record:
 `Parameter2 == 2` _selects_ the record (it is also the mod type the handler passes to `NewStat`),
 and `Parameter1` is the cap — the cap applies only while it is under 10 and under the header time,
-and when it does, mental speed is not subtracted at all (`Scriptable.cpp:1365–1375`, the handler at `FXOpcodes.cpp:5557–5563` only
+and when it does, mental speed is not subtracted at all (`Scriptable.cpp:1368–1378`, the handler at `FXOpcodes.cpp:5584–5590` only
 passes the record on).
 [casting-time.md](casting-time.md) owns the derivation of `round_size` (**90** ticks on BG2:EE,
 from the vendored `unhardcoded/bg2/gametime.2da` — the retail install ships none) and its pin;
 the vectors are `4 / mental 2 → 18`, `4 / mental −3 → 63`, `4 + cap 2 / mental 3 → 18` (not 9),
 `4 + cap 12 / mental 1 → 27`, and the clamp at `40 → 90`
 ([`spellcasting.cast.test.js`](../../test/magic/spellcasting.cast.test.js)).
-Depleting script casts carry `SC_DEPLETE` into `CastSpell` (`GSUtils.cpp:2367`), and the spend
+Depleting script casts carry `SC_DEPLETE` into `CastSpell` (`GSUtils.cpp:2399`), and the spend
 happens in `Actor::HandleCastingStance`: with `deplete` set it asks
 `spellbook.HaveSpell(resref, HS_DEPLETE)` — the flag that spends one memorized copy — and refuses
-the cast when that fails, except under 3E rules (`Actor.cpp:4201–4213`). Concentration is not decided here: the damage/threshold side is
+the cast when that fails, except under 3E rules (`Actor.cpp:4239–4251`). Concentration is not decided here: the damage/threshold side is
 [spell-disruption.md](spell-disruption.md)'s, and the gate that consumes it is
-`InterruptSpellcasting` (`GSUtils.cpp:2191–2233`), called from `SpellCore` between the cast and its
-completion (`:2380`, `:2386`) and again on the point-cast path (`:2500`, `:2505`) — never from
-`CanCast`, whose own last gate is `actor->ConcentrationCheck()` (`Scriptable.cpp:1173`).
+`InterruptSpellcasting` (`GSUtils.cpp:2220–2262`), called from `SpellCore` between the cast and its
+completion (`:2412`, `:2418`) and again on the point-cast path (`:2535`, `:2540`) — never from
+`CanCast`, whose own last gate is `actor->ConcentrationCheck()` (`Scriptable.cpp:1176`).
 
 `SpellResRef` is the cast's identity and it outlives the action that set it:
-`SpellCore` writes it when the action starts (`GSUtils.cpp:2262,2421`),
-`SpellCast` reads it to fetch and copy the cached spell (`:1348`), and
-`ResetCastingState` (`:930–939`) clears it — together with `SpellHeader = -1`,
+`SpellCore` writes it when the action starts (`GSUtils.cpp:2291,2453`),
+`SpellCast` reads it to fetch and copy the cached spell (`:1374`), and
+`ResetCastingState` (`:939–948`) clears it — together with `SpellHeader = -1`,
 the stored target/point and the wild-surge mods — from `CastSpellEnd` and
 `CastSpellPointEnd`, on the success path and the early return alike
-(`:978,1018,1056,1095`). Anything that reads the ref during the countdown (the
+(`:987,1018,1056,1095`). Anything that reads the ref during the countdown (the
 disruption check, op 146's save/restore) sees the in-flight spell, which is why
 both of those save and restore it rather than assuming a value.
 [Casting-time spec](casting-time.md)
@@ -125,9 +125,9 @@ radius, cone-shaped areas, area-extension projectiles with their cold
 definitions, and the bam/aoe scale factor (`core/Projectile.js:1067,
 :1137, :2134, :2264`). Area-target selection is `SpecialSpell.AreaTarget` (32,
 `GameData.h:59`) at both click-to-cast gates — the hover/target-mode gate
-(`GameControl.cpp:1470`) and the click gate (`:2368`), ported at
-`core/GUI/GameControl.js:2625–2629` and `core/GUI/GameControl.js:3098–3100`.
-`core/Spell.cpp:234–289`, `core/Projectile.cpp:411–516,555–646,1303–1355,1490–2042`.
+(`GameControl.cpp:1477`) and the click gate (`:2401`), ported at
+`core/GUI/GameControl.js:2644–2648` and `core/GUI/GameControl.js:3117–3119`.
+`core/Spell.cpp:234–289`, `core/Projectile.cpp:411–516,555–646,1306–1358,1493–2032`.
 [Projectile spec](projectiles.md) ·
 [Ranged combat pin](../../../engine/test/r1340-combat-ee.test.js)
 
@@ -137,27 +137,27 @@ SPL, ITM, and CRE effects use the same effect records. Effects in
 an application share the probability roll. The five save-bit
 positions are spell, breath, death, wands, and polymorph, in that
 order. **On classic (2E) rules** each save uses its cached category d20 (`RollSaves`,
-`Actor.cpp:3233–3241`) plus the effect's signed modifier and the defender's
+`Actor.cpp:3243–3251`) plus the effect's signed modifier and the defender's
 Luck, a live `SaveVsSchoolModifier` record rewrites the sum by its `Parameter2`
 mode — replace (1), scale by percent (2), or add (`AdjustSaveVsSchool`,
-`:3244–3256`, called from `:3292`) — and it succeeds when the sum **reaches** the
-category's saving throw stat (`ret >= GetStat(savingThrows[type])`, `:3301`;
-the table is `:3276`). The school rewrite is the one term that also runs under
+`:3254–3266`, called from `:3302`) — and it succeeds when the sum **reaches** the
+category's saving throw stat (`ret >= GetStat(savingThrows[type])`, `:3311`;
+the table is `:3286`). The school rewrite is the one term that also runs under
 3E rules, on `roll + save + modifier` against `10 + spell level + effect save
-bonus` (`:3388` applies the record, `:3323` builds the DC, `:3390` compares); the
+bonus` (`:3398` applies the record, `:3333` builds the DC, `:3400` compares); the
 Luck term and the table comparison are 2E-only, which is why an IWD2 game reads
-the same stat as a _bonus_ and the classic game as a _limit_ (`:3273–3275`). Before that, the modifier already carries the
+the same stat as a _bonus_ and the classic game as a _limit_ (`:3283–3285`). Before that, the modifier already carries the
 school terms: `SavingThrowBonus` plus the defender's `SpellResistance`
 record for this school, plus the `ACVsCreatureType` bonus against this
 caster, minus the caster's `SpellFocus` bonus for the same school, and the
-specialist-mage ±2 pair (`EffectQueue.cpp:1002–1015`). For a
+specialist-mage ±2 pair (`EffectQueue.cpp:1005–1018`). For a
 multi-bit effect the first successful category is enough. A save normally
 drops the effect. The save-for-half and fail-for-half flags have separate
 behavior (halve `Parameter1`, or drop it on a successful save; an IWD2
 thief/monk evades for nothing) and are absent from the sampled classic BG2
 effects. Typed damage resistance is applied by the damage path.
-`core/EffectQueue.cpp:659–664,994–1076`,
-`core/Scriptable/Actor.cpp:3233–3399`.
+`core/EffectQueue.cpp:659–664,997–1079`,
+`core/Scriptable/Actor.cpp:3243–3409`.
 [Saving throw details](../combat/saving-throws.md) ·
 [Resistance and damage types](../combat/attack-resolution.md#damage-ranged-attacks-and-recovery)
 
@@ -170,8 +170,8 @@ effects. Expiry or unequipping removes the source from that
 calculation. Effects that permanently change the base use the
 opcode's own write rules. The effect queue also distinguishes
 single-application effects from recurring effects and can remove
-a record explicitly. `core/EffectQueue.cpp:1127–1280`,
-`core/Scriptable/Actor.cpp:2740–2855`.
+a record explicitly. `core/EffectQueue.cpp:1130–1283`,
+`core/Scriptable/Actor.cpp:2743–2860`.
 [Timing and persistence](effects.md) ·
 [Stat stacks and states](../characters/stat-modifiers.md)
 

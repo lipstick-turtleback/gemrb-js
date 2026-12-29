@@ -15,7 +15,7 @@
 // runtime data model. Host reads (GetString, HasFeature, worlde.2da + game
 // globals, the icon BAM, the encounter RNG) arrive via injected services.
 
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import { BitOp, hasFeature as coreHasFeature, GFFlags, setBits } from "./globals.js";
 import { ieStrRef, RESREF_SIZE, resRefEquals } from "./ie_types.js";
 import { LogLevel } from "./Logging/Logger.js";
@@ -450,7 +450,7 @@ export class WorldMap {
 		return { link: lastpath, encounter };
 	}
 
-	/** SetEncounterArea (WorldMap.cpp:401–463) — temporary midpoint area. */
+	/** SetEncounterArea (WorldMap.cpp:401–460) — temporary midpoint area. */
 	setEncounterArea(area, link) {
 		if (this.getArea(area)) return;
 		let j = 0;
@@ -470,7 +470,7 @@ export class WorldMap {
 		ae.AreaResRef = area;
 		ae.LocCaptionName = ieStrRef.INVALID;
 		ae.LocTooltipName = ieStrRef.INVALID;
-		// WorldMap.cpp:431 stores -1 into an `ieDword` field (WorldMap.h:79), so the pattern is
+		// WorldMap.cpp:427 stores -1 into an `ieDword` field (WorldMap.h:79), so the pattern is
 		// 0xFFFFFFFF — which is exactly what GetMapIcon compares against (`:44`,
 		// `IconSeq == (ieDword) -1`). A JS -1 slipped past that guard, indexed `cycles[-1]` and
 		// threw on every draw after the first random encounter (WMT-1, r2103).
@@ -481,44 +481,28 @@ export class WorldMap {
 		ae.pos.x = src.pos.x + Math.trunc((dest.pos.x - src.pos.x) / 2);
 		ae.pos.y = src.pos.y + Math.trunc((dest.pos.y - src.pos.y) / 2);
 
-		const backLink = this.getLink(dest.AreaName, src.AreaName);
-		if (!backLink) {
-			// WorldMap.cpp:437–440
-			Log(
-				LogLevel.ERROR,
-				"WorldMap",
-				"Could not find link from {} to {}",
-				dest.AreaName,
-				src.AreaName,
-			);
-			return;
-		}
-		// `WMPAreaLink ldest = *link; ldest.DistanceScale /= 2;` (WorldMap.cpp:444–450) is a
-		// **value** copy: every field, including the `std::array<Ref,5> EncounterAreaResRef`,
-		// is copied. `Object.assign` copies the array by reference, so the synthetic ambush
-		// links, the real table link and each other would share one array — a spread of the
-		// array restores the C++ copy (WALK-1). Nothing mutates it today, which is why the
-		// row is P4, but the shared value would surface the moment anything rewrites it.
-		const copyLink = () =>
-			Object.assign(new WMPAreaLink(), backLink, {
-				DistanceScale: Math.trunc(backLink.DistanceScale / 2),
+		// WorldMap.cpp:437–456 — each direction is a value copy (WALK-1).
+		// A one-way route still has an onward link, e.g. AR4800 to AR5400.
+		const copyLink = (original) =>
+			Object.assign(new WMPAreaLink(), original, {
+				DistanceScale: Math.trunc(original.DistanceScale / 2),
 				EncounterChance: 0,
-				EncounterAreaResRef: [...(backLink.EncounterAreaResRef ?? [])],
+				EncounterAreaResRef: [...original.EncounterAreaResRef],
 			});
-		const ldest = copyLink();
-		const lsrc = copyLink();
-		const idx = this.area_links.length >>> 0;
-		this.addAreaLink(ldest);
-		this.addAreaLink(lsrc);
+		const idx = this.area_links.length;
+		const onward = copyLink(link);
+		const backLink = this.getLink(dest.AreaName, src.AreaName);
+		if (backLink) this.addAreaLink(copyLink(backLink));
+		this.addAreaLink(onward);
 		for (const dir of DIRECTIONS) {
-			ae.AreaLinksCount[dir] = 2;
+			ae.AreaLinksCount[dir] = this.area_links.length - idx;
 			ae.AreaLinksIndex[dir] = idx;
 		}
 		this.encounterArea = this.area_entries.length;
 		this.addAreaEntry(ae);
 	}
 
-	/** ClearEncounterArea (WorldMap.cpp:465–481). */
+	/** ClearEncounterArea (WorldMap.cpp:462–478). */
 	clearEncounterArea() {
 		// encounterArea is size_t upstream (WorldMap.h:129): -1 wraps to SIZE_MAX, so the
 		// guard also catches the "no encounter area" sentinel — compare unsigned (r1339).
@@ -530,7 +514,7 @@ export class WorldMap {
 		this.encounterArea = -1;
 	}
 
-	/** GetDistance (WorldMap.cpp:483–490).
+	/** GetDistance (WorldMap.cpp:480–487).
 	 *
 	 * `Distances` is sized by `calculateDistances` only for a non-`NONE` direction
 	 * (`:252–256`, `:265`), so an unsized table upstream is an out-of-bounds read with no defined
@@ -544,11 +528,11 @@ export class WorldMap {
 		return this.Distances[index];
 	}
 
-	/** UpdateAreaVisibility (WorldMap.cpp:492–511). */
+	/** UpdateAreaVisibility (WorldMap.cpp:489–508). */
 	updateAreaVisibility(areaName, direction) {
 		const ae = this.getArea(areaName);
 		if (!ae) return;
-		// :497–498 — "we are here, so we visited and it is visible too (i guess)"
+		// :494–495 — "we are here, so we visited and it is visible too (i guess)"
 		Log(
 			LogLevel.DEBUG,
 			"WorldMap",
@@ -562,7 +546,7 @@ export class WorldMap {
 			const al = this.area_links[ae.AreaLinksIndex[direction] + i];
 			const ae2 = this.area_entries[al.AreaIndex];
 			if (ae2.getAreaStatus(false, this.svc()) & WMP_ENTRY.ADJACENT) {
-				// :507 — the adjacent neighbour joins the visible set, and says so.
+				// :504 — the adjacent neighbour joins the visible set, and says so.
 				Log(
 					LogLevel.DEBUG,
 					"WorldMap",
@@ -574,14 +558,14 @@ export class WorldMap {
 		}
 	}
 
-	/** SetAreaStatus (WorldMap.cpp:513–518). */
+	/** SetAreaStatus (WorldMap.cpp:510–515). */
 	setAreaStatus(areaName, bits, op) {
 		const ae = this.getArea(areaName);
 		if (!ae) return;
 		ae.setAreaStatus(bits, op);
 	}
 
-	/** UpdateReachableAreas (WorldMap.cpp:520–541) — worlde.2da globals. */
+	/** UpdateReachableAreas (WorldMap.cpp:517–538) — worlde.2da globals. */
 	updateReachableAreas() {
 		const { loadTable, getGlobal } = this.svc();
 		const tab = loadTable("worlde", true);
@@ -633,7 +617,7 @@ export class WorldMapArray {
 		this.CurrentMap = index;
 	}
 
-	/** FindAndSetCurrentMap (WorldMap.cpp:548–557). */
+	/** FindAndSetCurrentMap (WorldMap.cpp:545–554). */
 	findAndSetCurrentMap(area) {
 		for (let i = 0; i < this.maps.length; i++) {
 			if (this.maps[i].getArea(area)) {

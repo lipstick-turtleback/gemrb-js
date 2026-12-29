@@ -7,7 +7,7 @@
 // 0/207 198 TLK entries and 0/24 literal script calls carry one — but a different string is a
 // different law).
 //
-// TT30-5: `Interface.cpp:1532` builds the tooltip background only `if (!tooltipBG.IsEmpty() &&
+// TT30-5: `Interface.cpp:1537` builds the tooltip background only `if (!tooltipBG.IsEmpty() &&
 // !config.UseAsLibrary)`, the same rule the Start script (`boot.js:2901`) and the fog renderer
 // (`:3056`) already follow. The port ignored the flag: latent, since no shipped caller sets it.
 import assert from "node:assert/strict";
@@ -43,16 +43,16 @@ test("TT30-5: a library host builds no tooltip background", () => {
 	assert.match(
 		boot,
 		/if \(tooltipBackRef && !config\.UseAsLibrary\) \{/,
-		"Interface.cpp:1532's guard is present",
+		"Interface.cpp:1537's guard is present",
 	);
 });
 
 // ---- KEY30-1/2/3: the focus locks and the repeat counter -------------------------------------
 
 test("KEY30-1: the world view keeps the keyboard focus through a dialog or a cutscene", async () => {
-	// `GameControl.h:138` is `bool CanLockFocus() const override { return true; }` — unconditional.
+	// `GameControl.h:140` is `bool CanLockFocus() const override { return true; }` — unconditional.
 	// The base view answers `!(flags & (IgnoreEvents|Disabled))`, and a dialog/cutscene *sets*
-	// IgnoreEvents (`GameControl.cpp:2706,2786`), so the world lost the focus exactly when it had to
+	// IgnoreEvents (`GameControl.cpp:2739,2819`), so the world lost the focus exactly when it had to
 	// keep it: `DispatchKey` then had no keyView and no gameWin proxy, so Space stopped pausing,
 	// `=`/digits stopped selecting and ESC reached `Window::OnKeyPress`'s hide-the-window arm.
 	const { GameControl } = await import("../src/core/GUI/GameControl.js");
@@ -68,7 +68,7 @@ test("KEY30-1: the world view keeps the keyboard focus through a dialog or a cut
 });
 
 test("KEY30-2: the dialog option selector is not a focus holder", async () => {
-	// `TextArea.h:111` — `SpanSelector` answers false, so a click on the option margin cannot steal
+	// `TextArea.h:127` — `SpanSelector` answers false, so a click on the option margin cannot steal
 	// the focus from the text area's text input.
 	const { SpanSelector } = await import("../src/core/GUI/TextArea.js");
 	const selector = Object.create(SpanSelector.prototype);

@@ -3,7 +3,7 @@
 // ("Merge" bullet) against the oracle:
 //   ResourceManager::AddPathToSource (ResourceManager.cpp:102–110) calls MergeBifsFromPath on the
 //   FIRST exact description match and nothing else; KEYImporter::MergeBifsFromPath
-//   (plugins/KEYImporter/KEYImporter.cpp:170–195) walks the directory's *.bif files, builds
+//   (plugins/KEYImporter/KEYImporter.cpp:174–199) walks the directory's *.bif files, builds
 //   `data/<name>` (checkName), finds the first BIF entry whose KEY name equals it and REPLACES
 //   that entry with `{ found = true, name = <bare name>, path = <dir>/<name> }`.
 // So a language directory overrides an archive's path in place: the entry count and its index do
@@ -64,7 +64,7 @@ const configFor = (root) => ({
 	CD: [],
 });
 
-test("a language BIFF replaces the KEY's archive path in place (KEYImporter.cpp:170–195)", (t) => {
+test("a language BIFF replaces the KEY's archive path in place (KEYImporter.cpp:174–199)", (t) => {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "grb-merge-"));
 	t.after(() => {
 		setPlatformFilesystem(null);
@@ -140,9 +140,9 @@ test("AddPathToSource merges into the first description match and adds no source
 	assert.equal(rm.searchPath[0].biffiles[0].path, untouched);
 });
 
-test("an empty language data directory merges nothing (KEYImporter.js:385–404 vs KEYImporter.cpp:170–195)", (t) => {
+test("an empty language data directory merges nothing (KEYImporter.js:385–404 vs KEYImporter.cpp:174–199)", (t) => {
 	// Upstream opens the enumeration with `do { … } while (++dirIt)`, so a directory with no `.bif`
-	// still runs the body once: GetName() returns "" for the null entry (core/System/VFS.cpp:706–710),
+	// still runs the body once: GetName() returns "" for the null entry (core/System/VFS.cpp:737–741),
 	// checkName becomes "data/", and the resized comparison matches the first `data/…` KEY name —
 	// upstream rewrites that archive to an empty name. Interface.cpp:388–391 makes it reachable
 	// whenever the language data directory exists and holds no archive. The port iterates only valid

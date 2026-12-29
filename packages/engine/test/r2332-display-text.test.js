@@ -1,6 +1,6 @@
 // r2332 — GameControl::SetDisplayText reaches every caller (audit-pause-2026-12-12 PAU-6).
-// The HCStrings overload resolves through core->GetString (GameControl.cpp:2882–2885), and
-// SetPause writes the "Paused" line with time 0 (Interface.cpp:4068) through the boot bag.
+// The HCStrings overload resolves through core->GetString (GameControl.cpp:2915–2918), and
+// SetPause writes the "Paused" line with time 0 (Interface.cpp:4066) through the boot bag.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -24,7 +24,7 @@ test("SetDisplayText: a string is stored, an HCStrings id resolves through getHC
 	gc.setDisplayText(HCStrings.Paused, 0);
 	assert.deepEqual(asked, [HCStrings.Paused]);
 	assert.equal(gc.DisplayText, `text#${HCStrings.Paused}`);
-	assert.equal(gc.DisplayTextTime, 0, "time 0 = removed on unpause (Interface.cpp:4068)");
+	assert.equal(gc.DisplayTextTime, 0, "time 0 = removed on unpause (Interface.cpp:4066)");
 });
 
 test("SetDisplayText without the seam logs and stores an empty line (rule 12)", () => {

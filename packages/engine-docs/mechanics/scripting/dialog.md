@@ -63,17 +63,17 @@ pointing to **plain text, one BCS-style line per trigger/action**
 `GenerateTrigger`/`GenerateAction` compilers the BCS interpreter uses.
 Zero-length state trigger = no condition (nullptr).
 
-For state conditions only, trigger index 0xffffffff reads trigger zero. The order array still uses the original unsigned index. Initialize one zero entry per state, assign only when the index is below StatesCount, and let later assignments overwrite earlier ones. An out-of-range condition index after remapping yields no condition. A transition index outside TransitionsCount returns null (DLGImporter.cpp:68–84,95–99,147–152).
+For state conditions only, trigger index 0xffffffff reads trigger zero. The order array still uses the original unsigned index. Initialize one zero entry per state, assign only when the index is below StatesCount, and let later assignments overwrite earlier ones. An out-of-range condition index after remapping yields no condition. A transition index outside TransitionsCount returns null (DLGImporter.cpp:68–84,95–99,153–158).
 
 | Transition mask | Interpretation in GemRB                                                                                   | Read at                   |
 | --------------- | --------------------------------------------------------------------------------------------------------- | ------------------------- |
 | 0x001           | `TR_TEXT`: player text present, otherwise textStrRef is invalidated                                       | DLGImporter.cpp:105       |
 | 0x002           | `TR_TRIGGER`: compile the transition condition                                                            | DLGImporter.cpp:118       |
 | 0x004           | `TR_ACTION`: compile the action list                                                                      | DLGImporter.cpp:123       |
-| 0x008           | `TR_FINAL`: last reply — `EndDialog`, return -1, postponing the transition's scripts if any               | DialogHandler.cpp:295–300 |
+| 0x008           | `TR_FINAL`: last reply — `EndDialog`, return -1, postponing the transition's scripts if any               | DialogHandler.cpp:305–310 |
 | 0x010           | `TR_JOURNAL`: journalStrRef present — the gate on the transition's journal write                          | DialogHandler.cpp:37      |
 | 0x040, 0x100    | `UNSOLVED`, `SOLVED`: contribute 1 and 2 to the section-map index                                         | DialogHandler.cpp:40–45   |
-| 0x200           | `IMMEDIATE`: skip the `BreakInstants()` that otherwise defers the queued actions to the next cycle (BGEE) | DialogHandler.cpp:284     |
+| 0x200           | `IMMEDIATE`: skip the `BreakInstants()` that otherwise defers the queued actions to the next cycle (BGEE) | DialogHandler.cpp:294     |
 | 0x080           | `ADDJOURNAL` — **defined, never read**: no test site in the C++; the write is gated by 0x010 alone        | Dialog.h:24               |
 | 0x4000          | `QUEST_GROUP` — **defined, never read**: a GemRB extension kept for the record, nothing branches on it    | Dialog.h:30               |
 | 0x020, 0x400    | **comment-only**: the "interjection" bit and EE's "clear actions" have no macro, so no code can test them | Dialog.h:22,27–28         |
@@ -86,7 +86,7 @@ note and a TODO, so there is nothing to implement a branch against. The
 [flag count test](../../test/scripting/dialog.flags.test.js) parses both ends and pins the
 eight, the two, and the `>> 16`.
 
-See core/Dialog.h:17–30, plugins/DLGImporter/DLGImporter.cpp:103–127 and core/DialogHandler.cpp:35–47,273–299. A reply with flags 0x00030250 therefore adds an unsolved entry in group 3 and sets immediate execution. It does not choose whether entering the conversation pauses the game.
+See core/Dialog.h:17–30, plugins/DLGImporter/DLGImporter.cpp:103–127 and core/DialogHandler.cpp:35–47,283–309. A reply with flags 0x00030250 therefore adds an unsolved entry in group 3 and sets immediate execution. It does not choose whether entering the conversation pauses the game.
 
 ## 2. Runtime objects
 
@@ -103,7 +103,7 @@ the same transition index. A zero-length state trigger yields no condition.
 A zero-length transition trigger at a valid index yields an empty condition.
 Out-of-range transition indices give null entries. Version 100 defaults
 to flag 1 unless `FORCE_DIALOGPAUSE` is enabled. Version 104 reads the
-stored flags (`DLGImporter.cpp:20–49,118–219`).
+stored flags (`DLGImporter.cpp:20–49,118–225`).
 
 Statement extraction counts calls before extracting them. Balanced calls
 can be adjacent, and a newline resets the count pass if a quote or comment
@@ -112,17 +112,17 @@ before a comma and tolerates the PST semicolon immediately before CRLF and
 `SetGlobal`. A leading comment is skipped by the action-length scan. A
 comment without a closing call can consume the remaining text and leave
 empty statements. Invalid statements are logged and omitted from the
-compiled condition or action list (`DLGImporter.cpp:131–144,193–356`).
+compiled condition or action list (`DLGImporter.cpp:131–150,199–362`).
 
 ### Entry order and random rumours
 
-`FindFirstState` iterates all StatesCount slots of Order, including any repeated indices. Resolve each to a state. Skip a null condition and return the first index whose condition evaluates true against the target. An empty compiled condition succeeds. If the scan runs out, return −1 (Dialog.cpp:24–33, GameScript.cpp:2020–2028).
+`FindFirstState` iterates all StatesCount slots of Order, including any repeated indices. Resolve each to a state. Skip a null condition and return the first index whose condition evaluates true against the target. An empty compiled condition succeeds. If the scan runs out, return −1 (Dialog.cpp:24–33, GameScript.cpp:2047–2055).
 
 For indices [2,0,0,0xffffffff], the order array becomes [2,0,0,0]. State 2 overwrites state 1 at slot zero. Slot 2 explicitly selects state 0. Unwritten slots 1 and 3 also resolve to state 0. A condition with side effects can observe three visits to the same state. Sorting the states by index or removing duplicates changes execution.
 
 IESDP dlg_v1.htm:12–28 gives a simplified example starting at state zero and ending with an unconditional fallback. In GemRB a missing condition alone cannot open a conversation. NearInfinity dlg/State.java:83–86 retains the trigger index. WeiDU src/dlg.ml:187–193,260–277 represents nonempty state conditions with weights and sorts for emission. Reconstruct the runtime order from the resulting disk indices.
 
-For a [store rumour](../items/commerce.md), Interface.cpp:3551–3571 loads the DLG, returns an invalid string reference on load failure, obtains the selected PC and refreshes RandomNumValue before invoking FindRandomState. For N = 0 return −1 from the selector without drawing a start index. Otherwise draw once in [0,N−1]. Visit physical states from that index through N−1 and then 0 through start−1. Return the first passing non-null condition or −1. A successful rumour returns that state's text reference. See Dialog.cpp:35–53 and [random draws](../runtime/random-draws.md).
+For a [store rumour](../items/commerce.md), Interface.cpp:3549–3569 loads the DLG, returns an invalid string reference on load failure, obtains the selected PC and refreshes RandomNumValue before invoking FindRandomState. For N = 0 return −1 from the selector without drawing a start index. Otherwise draw once in [0,N−1]. Visit physical states from that index through N−1 and then 0 through start−1. Return the first passing non-null condition or −1. A successful rumour returns that state's text reference. See Dialog.cpp:35–53 and [random draws](../runtime/random-draws.md).
 
 For five physical states with only 0 and 2 passing, starts [0,1,2,3,4] produce [0,2,2,0,0]. For uniformly sampled starts and fixed conditions, the probabilities are 3/5 and 2/5. Each passing state inherits all starts in the gap after the preceding passing state, plus its own start.
 
@@ -141,12 +141,12 @@ A mixed state references at least one visible and one textless reply before trig
 
 ## 3. Starting a dialog (`BeginDialog` action → `InitDialog`, DialogHandler.cpp:51)
 
-The handler starts with initialState = −1, no participants and no original target. The following steps use core/DialogHandler.h:49–56 and core/DialogHandler.cpp:51–128.
+The handler starts with initialState = −1, no participants and no original target. The following steps use core/DialogHandler.h:53–60 and core/DialogHandler.cpp:51–128.
 
 1. Clear the current dialogue pointer. Reject an empty or star reference. Load and parse the requested DLG. On failure log the missing resource and return false. **A broken file is that same failure, not an exception**: `DLGImporter.cpp:18–22` answers version 0 for a bad signature and the handler's `dm->GetDialog()` stays null (`DialogHandler.cpp:63–66`). The port's importer throws `BinaryFormatError` instead, so the loader at the `initDialog` seam catches it, logs and answers null — without that catch the throw escaped the `StartDialog` action before its `releaseCurrentAction()` and left the speaker's blocking dialog action queued (`LANEA-F1`, r2108).
 2. Stamp the resource name, remember the previous local actor, store speaker and target, and cache the original target ID if still zero. For an actor target, set reciprocal LastTalker IDs and refresh its circle. Refresh the old actor's circle if present. A missing game control fails at this point.
 3. When initialState equals −1, run FindFirstState on the target. Otherwise, when the target ID equals the original target ID, try FindFirstState and fall back to the supplied state if no condition succeeds. For another target use the supplied state directly. Store the result in initialState. A negative result fails before disabling views. Earlier participant writes have already happened.
-4. Disable the NOT_DLG views, save the current viewport origin and move toward the target with centering enabled. GemRB's DIALOG_MOVE_SPEED is 75. Its source calls it an arbitrary guess (DialogHandler.cpp:24–25). This value describes the implementation only. **Port deviation (rule 25, DLGVIEW-1):** the camera aims a second time when the message window has grown to its dialog size. Its centre and its lower limit use that window's height (GameControl.cpp:1743–1746 and GameControl.cpp:1776), and upstream reads the height before the window grows. The box then stood over the speaker, wholly so near the map's lower edge.
+4. Disable the NOT_DLG views, save the current viewport origin and move toward the target with centering enabled. GemRB's DIALOG_MOVE_SPEED is 75. Its source calls it an arbitrary guess (DialogHandler.cpp:24–25). This value describes the implementation only. **Port deviation (rule 25, DLGVIEW-1):** the camera aims a second time when the message window has grown to its dialog size. Its centre and its lower limit use that window's height (GameControl.cpp:1776–1779 and GameControl.cpp:1809), and upstream reads the height before the window grows. The box then stood over the speaker, wholly so near the map's lower edge.
 5. OR DF_IN_DIALOG into the existing control flags. Include DF_FREEZE_SCRIPTS when the low three header flag bits are clear.
 
 The [pause bit](../runtime/pause.md) has no reference count. A header value of 0 or 8 sets freeze. A value of 1, 2 or 4 leaves a pre-existing freeze intact and permits an unpaused game to continue. The freeze decision is the OR at DialogHandler.cpp:117–126. Ending the dialogue resets the entire control flag word (:172). The game loop samples freeze at entry and an [area update](../world/area-activation.md) checks it again after area actions. These two observations can differ within one frame.
@@ -169,23 +169,23 @@ Resolve the stored living target first. The source starts as the sender except f
 | NIDSpecial1                    | Checked target rule                     | Yes            | Yes                  | Talk                      |
 | Interact                       | [INTERDIA](banter.md#interact-dispatch) | No             | No                   | Interact                  |
 
-GemRB GameScript/Actions.cpp:2045–2053,2199–2239,2310–2334 and the [port registrations](../../../engine/src/core/GameScript/DialogLinks.js) supply the flags. Override forms also set BD_ITEM when integer argument 2 is nonzero. No additional item branch appears in this BeginDialog body. DialogueInterrupt without Start or Force is a different operation. It changes MC_NO_TALK on the sender (Actions.cpp:6705–6716).
+GemRB GameScript/Actions.cpp:2048–2056,2202–2242,2313–2337 and the [port registrations](../../../engine/src/core/GameScript/DialogLinks.js) supply the flags. Override forms also set BD_ITEM when integer argument 2 is nonzero. No additional item branch appears in this BeginDialog body. DialogueInterrupt without Start or Force is a different operation. It changes MC_NO_TALK on the sender (Actions.cpp:6733–6744).
 
-1. For a distance-checked actor, compare personal distance to MAX_OPERATING_DISTANCE + base IE_DIALOGRANGE, adding 160 with PST_STATE_FLAGS. The operating distance begins at 40 and becomes 120 with AREA_OVERRIDE. A different area or distance strictly above the limit requests MoveNearerTo with the operating distance as the final distance. Return for a later attempt. For inanimate sources wait while the target moves and resolve the appropriate use point, talk position or trap launch point (GameScript.cpp:51–53,1743–1745, GSUtils.cpp:1044–1073,1169–1197,1606–1682).
+1. For a distance-checked actor, compare personal distance to MAX_OPERATING_DISTANCE + base IE_DIALOGRANGE, adding 160 with PST_STATE_FLAGS. The operating distance begins at 40 and becomes 120 with AREA_OVERRIDE. A different area or distance strictly above the limit requests MoveNearerTo with the operating distance as the final distance. Return for a later attempt. For inanimate sources wait while the target moves and resolve the appropriate use point, talk position or trap launch point (GameScript.cpp:55–57,1743–1745, GSUtils.cpp:1070–1099,1195–1223,1636–1716).
 2. Require GameControl. If a conversation exists and interruption is requested, attempt EndDialog(true). Refuse if still in dialogue. Clear cutscene mode before selecting the resource.
 3. For Source use the actor's normal reference on a swap or request GD_FEEDBACK otherwise. An inanimate source uses its stored dialogue. For Checked target use the source's normal reference on a swap or self-target, otherwise request the target's GD_FEEDBACK. The Source route ignores a quoted resource operand.
 4. For distinct participants reject a pre-swap target with IF_NOINT, no current action and a queued next action. Apply a requested swap. Without a swap or interruption, a current or next target action also refuses a distinct pair. IWD2 clears each party member's queue in spell-preserving mode. See [cancellation](action-queue.md).
-5. Face distinct participants toward each other when mobile, awake and allowed to turn. A party member turning here adopts the ready stance. For an eligible listener outside cutscene mode, temporarily set DF_IN_DIALOG around its greeting to suppress spatial treatment, then clear it. Request the counter flag, write DialogChoose = −1 and initialize the conversation. On failure report NothingToSay unless BD_NOEMPTY applies. Release the sender's current action (GSUtils.cpp:1199–1361).
+5. Face distinct participants toward each other when mobile, awake and allowed to turn. A party member turning here adopts the ready stance. For an eligible listener outside cutscene mode, temporarily set DF_IN_DIALOG around its greeting to suppress spatial treatment, then clear it. Request the counter flag, write DialogChoose = −1 and initialize the conversation. On failure report NothingToSay unless BD_NOEMPTY applies. Release the sender's current action (GSUtils.cpp:1225–1387).
 
 ### Greeting slots
 
-Actor::DialogInterrupt first rejects MC_NO_TALK. A hostile listener at or above EA_EVILCUTOFF requests Hostile slot 61. Otherwise, when TalkCount is nonzero and Dialog slot 62 is valid, request that slot. Fall back to InitialMeet slot 0. The source marks this ordering as uncertain for retail parity (Scriptable/Actor.cpp:4100–4114, Scriptable/Actor.h:382–420). Follow the [verbal playback rules](banter.md#verbal-selection-and-playback). The JS action path emits a verbal event carrying the chosen kind.
+Actor::DialogInterrupt first rejects MC_NO_TALK. A hostile listener at or above EA_EVILCUTOFF requests Hostile slot 61. Otherwise, when TalkCount is nonzero and Dialog slot 62 is valid, request that slot. Fall back to InitialMeet slot 0. The source marks this ordering as uncertain for retail parity (Scriptable/Actor.cpp:4138–4152, Scriptable/Actor.h:381–419). Follow the [verbal playback rules](banter.md#verbal-selection-and-playback). The JS action path emits a verbal event carrying the chosen kind.
 
-In [CRE V1.0](../resources/cre-v1.md) inspect the little-endian u32 at 0xa4 + 4 × slot (CREImporter.cpp:1338–1340). The indexed DUECLA01 greeting in slot 0 is string 4934 in the BG2 demo and 4939 in BG2:EE. Slots 61 and 62 are unset in both. IGOLEM01 and IMOEN10 have 0xffffffff in all three positions in both installations. The same resource name therefore cannot serve as a cross-edition string index.
+In [CRE V1.0](../resources/cre-v1.md) inspect the little-endian u32 at 0xa4 + 4 × slot (CREImporter.cpp:1342–1344). The indexed DUECLA01 greeting in slot 0 is string 4934 in the BG2 demo and 4939 in BG2:EE. Slots 61 and 62 are unset in both. IGOLEM01 and IMOEN10 have 0xffffffff in all three positions in both installations. The same resource name therefore cannot serve as a cross-edition string index.
 
 The 100 references occupy [0xa4, 0x234). IESDP cre_v1.htm:726–730 and files/ids/bg2/sndslot.htm supply the range and names. NearInfinity CreResource.java:1189–1193,1777–1784 first advances eight bytes and then adds 156, giving 164 decimal. WeiDU src/tph/include/fj_cre_validity.tpa:114–115 walks the same positions in its Tutu reindex branch. These readers establish the field layout. The greeting choice above follows GemRB.
 
-## 4. Presenting a state (`DialogChoose(choose)`, DialogHandler.cpp:369)
+## 4. Presenting a state (`DialogChoose(choose)`, DialogHandler.cpp:391)
 
 `choose == -1` is the initial entry:
 `DialogChooseInitial`: consume `DF_TALKCOUNT` → `target->TalkCount++`
@@ -195,14 +195,14 @@ The 100 references occupy [0xa4, 0x234). IESDP cre_v1.htm:726–730 and files/id
 For a successful initial choice, test the entry condition against the old
 count before incrementing it. Stop clears the queue as well as current work
 and movement under the [cancellation rules](action-queue.md)
-(`core/DialogHandler.cpp:230–257`, `core/Scriptable/Movable.cpp:943–947`).
-Redirected states enter through the transition path (`core/DialogHandler.cpp:306–367`).
+(`core/DialogHandler.cpp:239–266`, `core/Scriptable/Movable.cpp:928–932`).
+Redirected states enter through the transition path (`core/DialogHandler.cpp:316–377`).
 
 ### Build the reply list
 
-For a missing message area, speaker or target, GemRB ends dialogue and returns false. **Port deviation (DLG50-1, kept):** the JS port permits a headless session until it has seen a message area, and losing it later aborts the conversation as upstream does. The live host always has `MsgSys` by the time a dialogue starts, so there the oracle's abort is the only path. The headless arm serves the 14 dialogue tests and tools that run with no GUI (measured 2026-12-19: making the abort unconditional turns exactly those 14 red), and it logs a warning on every headless choose. A non-initial choice outside the current state's transition range returns false without dispatch. An unavailable destination state ends the dialogue (DialogHandler.cpp:369–418).
+For a missing message area, speaker or target, GemRB ends dialogue and returns false. **Port deviation (DLG50-1, kept):** the JS port permits a headless session until it has seen a message area, and losing it later aborts the conversation as upstream does. The live host always has `MsgSys` by the time a dialogue starts, so there the oracle's abort is the only path. The headless arm serves the 14 dialogue tests and tools that run with no GUI (measured 2026-12-19: making the abort unconditional turns exactly those 14 red), and it logs a warning on every headless choose. A non-initial choice outside the current state's transition range returns false without dispatch. An unavailable destination state ends the dialogue (DialogHandler.cpp:391–440).
 
-Display the target's portrait when the target is an actor. Print the state string using DIALOG color and SOUND and SPEECH flags. Then apply DialogHandler.cpp:195–228,420–448. Index x is **local to the state's transition slice**. The disk record is firstTransitionIndex + x.
+Display the target's portrait when the target is an actor. Print the state string using DIALOG color and SOUND and SPEECH flags. Then apply DialogHandler.cpp:203–237,442–470. Index x is **local to the state's transition slice**. The disk record is firstTransitionIndex + x.
 
 ```text
 accepted = 0
@@ -217,21 +217,21 @@ for x from transitionsCount - 1 down to 0:
         continue
     dictionary.DialogOption = x
     if t.final:
-        request End (OR DF_OPENENDWINDOW, DialogHandler.cpp:212)
+        request End (OR DF_OPENENDWINDOW, DialogHandler.cpp:220)
         break
     if hasTriggerBit(t) and t.condition exists and not evaluate(t.condition, target):
         continue
-    request Continue (OR DF_OPENCONTINUEWINDOW, :219)
+    request Continue (OR DF_OPENCONTINUEWINDOW, :227)
     break
 reverse(options)
 install options with their original x values
 if accepted == 0:
-    log warning (:443) and request End (:444)
+    log warning (:465) and request End (:466)
 ```
 
-Upstream dereferences every `transitions[x]`, because the DLG importer fills each slot. The port skips a missing record with a logged ERROR. A player choice outside `transitionsCount` returns false (`DialogHandler.cpp:406`), and the port logs that too (DLG50-3, r2185). A DLG that fails to decode takes `InitDialog`'s "Cannot start dialog" arm, as a null `GetDialog()` does upstream (`DialogHandler.cpp:59–66`); the decoder's error never reaches the action processor (DLG50-2).
+Upstream dereferences every `transitions[x]`, because the DLG importer fills each slot. The port skips a missing record with a logged ERROR. A player choice outside `transitionsCount` returns false (`DialogHandler.cpp:428`), and the port logs that too (DLG50-3, r2185). A DLG that fails to decode takes `InitDialog`'s "Cannot start dialog" arm, as a null `GetDialog()` does upstream (`DialogHandler.cpp:59–66`); the decoder's error never reaches the action processor (DLG50-2).
 
-The window bits are a request, not a window: the presentation pass only ORs them into the dialogue flags. `Interface::HandleGUIBehaviour` reads the flag word once at entry and afterwards opens `GUIWORLD.OpenContinueMessageWindow` or `GUIWORLD.OpenEndMessageWindow`, clearing both bits. A choose that ends the dialogue is therefore decided by the flags the entry sample saw, not by the state the choose reaches. `GUIWORLD.CloseContinueWindow` stores the selected index in `DialogChoose` and `HandleGUIBehaviour` passes that value to `DialogChoose`, so the continue window re-enters through the same dictionary slot as a reply selection (`core/Interface.cpp:1919–1954`, `GUIScripts/GUIWORLD.py:69–71`). The [window test](../../test/scripting/dialog.windows.test.js) pins that producer and consumer pair.
+The window bits are a request, not a window: the presentation pass only ORs them into the dialogue flags. `Interface::HandleGUIBehaviour` reads the flag word once at entry and afterwards opens `GUIWORLD.OpenContinueMessageWindow` or `GUIWORLD.OpenEndMessageWindow`, clearing both bits. A choose that ends the dialogue is therefore decided by the flags the entry sample saw, not by the state the choose reaches. `GUIWORLD.CloseContinueWindow` stores the selected index in `DialogChoose` and `HandleGUIBehaviour` passes that value to `DialogChoose`, so the continue window re-enters through the same dictionary slot as a reply selection (`core/Interface.cpp:1924–1959`, `GUIScripts/GUIWORLD.py:69–71`). The [window test](../../test/scripting/dialog.windows.test.js) pins that producer and consumer pair.
 
 A missing transition record is distinct from a missing condition. The port skips null records during presentation. The native loop dereferences each record directly and supplies no defined recovery for such malformed input. A missing condition on a present transition passes the filter, even with its trigger bit set.
 
@@ -251,9 +251,9 @@ bridge now follows this for `closeDialogChoice` as well as `continueDialog`.
 The real demo rescue test pins Imoen's final `JoinParty()` action, recruitment
 of the same actor and the switch to her joined dialogue.
 
-## 5. Executing a transition (`DialogChooseTransition`, `DialogHandler.cpp:259`)
+## 5. Executing a transition (`DialogChooseTransition`, `DialogHandler.cpp:268`)
 
-Use [insertion and dispatch](action-queue.md#from-response-to-queue) for each AddAction. BreakInstants can defer later instants until queue processing. It releases on dispatch without setting WaitCounter (`core/DialogHandler.cpp:270–300`, `core/GameScript/Actions.cpp:6531–6537`).
+Use [insertion and dispatch](action-queue.md#from-response-to-queue) for each AddAction. BreakInstants can defer later instants until queue processing. It releases on dispatch without setting WaitCounter (`core/DialogHandler.cpp:280–310`, `core/GameScript/Actions.cpp:6559–6565`).
 
 ```
 tr = ds->transitions[choose]
@@ -288,25 +288,25 @@ It clears the participant IDs and dialogue flags, sends `WasInDialog` to the
 speaker and to the target, and restores the saved viewport. `WasInDialog` is
 the only script trigger a conversation emits. A state carries one condition
 and no entry trigger exists, so a script learns about a conversation only
-when it has left one, including the redirect at `DialogHandler.cpp:314`. The
-trigger is registered for every game (`core/GameScript/GameScript.cpp:476`,
-matched at `core/GameScript/Triggers.cpp:849–851`) but its id `0xa5` is a PST
+when it has left one, including the redirect at `DialogHandler.cpp:324`. The
+trigger is registered for every game (`core/GameScript/GameScript.cpp:480`,
+matched at `core/GameScript/Triggers.cpp:853–855`) but its id `0xa5` is a PST
 id (`Scriptable/Scriptable.h:178`), so only PST scripts can name it
-(`DialogHandler.cpp:131–175`, `Scriptable/Scriptable.cpp:577–580`). The final transition
+(`DialogHandler.cpp:131–175`, `Scriptable/Scriptable.cpp:580–583`). The final transition
 sets `DF_POSTPONE_SCRIPTS` before ending and the native end path then resets
 the full flag word to zero. The last queued action still carries
-`ACF_REALLOW_SCRIPTS` (`DialogHandler.cpp:273–299`).
+`ACF_REALLOW_SCRIPTS` (`DialogHandler.cpp:283–309`).
 
 ### External link trace
 
-Suppose dialogue A links to state 1 in B. The original actor now advertises B. State 0 in B passes an opening condition while state 1 has no opening condition. Reinitialization selects 0 as initialState. DialogChooseTransition still returns the authored link index 1. The caller displays B[1] and never increments TalkCount a second time (DialogHandler.cpp:95–109,304–366,397–418). The [executable trace](../../test/scripting/dialog.test.js) asserts the selected and displayed indices separately.
+Suppose dialogue A links to state 1 in B. The original actor now advertises B. State 0 in B passes an opening condition while state 1 has no opening condition. Reinitialization selects 0 as initialState. DialogChooseTransition still returns the authored link index 1. The caller displays B[1] and never increments TalkCount a second time (DialogHandler.cpp:95–109,314–376,419–440). The [executable trace](../../test/scripting/dialog.test.js) asserts the selected and displayed indices separately.
 
-Resolve an original actor by ID in the current area and check its normal dialogue first. If that fails, use the area's scriptable lookup by dialogue. Next search INTERDIA column 25FILE in ToB or FILE otherwise, using the matching row name as an actor script name. With AREA_OVERRIDE a final lookup can resolve an item. A missing target or failed reinitialization calls EndDialog and returns −1 (DialogHandler.cpp:180–193,347–365). EndDialog clears originalTargetID but leaves initialState untouched. Preserve the distinction when reusing the handler.
+Resolve an original actor by ID in the current area and check its normal dialogue first. If that fails, use the area's scriptable lookup by dialogue. Next search INTERDIA column 25FILE in ToB or FILE otherwise, using the matching row name as an actor script name. With AREA_OVERRIDE a final lookup can resolve an item. A missing target or failed reinitialization calls EndDialog and returns −1 (DialogHandler.cpp:180–193,357–375). EndDialog clears originalTargetID but leaves initialState untouched. Preserve the distinction when reusing the handler.
 
 ## 6. Interlocks with the rest of the engine
 
-- Actor::GetDialog with GD_NORMAL returns the stored reference. A nonzero check rejects modified allegiance at or above EA_EVILCUTOFF and rejects IF_NOINT together with a current action. A busy check stronger than GD_CHECK also sets TARGET to the short name and displays TargetBusy (Scriptable/Actor.cpp:6487–6504).
-- NumTimesTalkedTo resolves its object, falls back to the sender on failed resolution, requires an actor and compares its unsigned TalkCount. The GT and LT variants use the corresponding comparison. SetNumTimesTalkedTo writes the first integer argument to an actor sender (GameScript/Triggers.cpp:1349–1389, GameScript/Actions.cpp:3661–3668). This lets the same DLG offer different opening states.
+- Actor::GetDialog with GD_NORMAL returns the stored reference. A nonzero check rejects modified allegiance at or above EA_EVILCUTOFF and rejects IF_NOINT together with a current action. A busy check stronger than GD_CHECK also sets TARGET to the short name and displays TargetBusy (Scriptable/Actor.cpp:6527–6544).
+- NumTimesTalkedTo resolves its object, falls back to the sender on failed resolution, requires an actor and compares its unsigned TalkCount. The GT and LT variants use the corresponding comparison. SetNumTimesTalkedTo writes the first integer argument to an actor sender (GameScript/Triggers.cpp:1359–1399, GameScript/Actions.cpp:3664–3671). This lets the same DLG offer different opening states.
 - The [header flags](#header-selection-and-pause) describe hostile responses in IESDP. The observed InitDialog branch consumes the low bits for pause. That branch alone supplies no evidence that a hostility action was dispatched.
 - Follow the [action queue](action-queue.md) for IF_NOINT and cancellation, [area activation](../world/area-activation.md) for freeze, and [journal](journal.md) for writes before action dispatch.
 
@@ -370,9 +370,9 @@ Two controls isolate the ordering dependencies.
   clear and 0 0 0. The next visit gives 1 0 1. No condition runs again.
 
 The [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-action-queue-2026-12-13.md) records
-the harness scope. See `core/GameScript/GameScript.cpp:1885–1927`,
-`core/Scriptable/Scriptable.cpp:377–411,494–554` and
-`core/DialogHandler.cpp:230–367` for the individual decisions.
+the harness scope. See `core/GameScript/GameScript.cpp:1893–1935`,
+`core/Scriptable/Scriptable.cpp:380–414,497–557` and
+`core/DialogHandler.cpp:239–377` for the individual decisions.
 
 ## 8. Implementation and test entry points
 
@@ -396,7 +396,7 @@ parameter zero using equality, strict greater and strict less respectively.
 Only success calls SetLastTrigger on the sender with trigger_reaction and
 the target ID for all three variants.
 
-Compute the signed score from `core/GameScript/GSUtils.cpp:69–98`.
+Compute the signed score from `core/GameScript/GSUtils.cpp:67–96`.
 Start at 10. Each missing table contributes zero independently.
 Use zero-based data cells in the [2DA reader](../resources/2da-format.md).
 
@@ -424,10 +424,10 @@ column (good, neutral, evil). Clamp reputation to 10 through 200, truncate
 division by ten and subtract one for the row. Read a signed 16-bit cell.
 The Happiness, HappinessGT and HappinessLT triggers use the game reputation
 and compare this fresh lookup with integer parameter zero. BreakingPoint
-tests strictly below −300 (`core/GameScript/GSUtils.cpp:100–119`,
+tests strictly below −300 (`core/GameScript/GSUtils.cpp:98–117`,
 `includes/ie_stats.h:66–68`, `core/GameScript/Triggers.cpp:34–38,91–107`).
 
-UpdateHappiness (`core/Scriptable/Actor.cpp:870–902,930,1447`) requires
+UpdateHappiness (`core/Scriptable/Actor.cpp:872–904,932,1450`) requires
 party membership, the [Happiness feature](../runtime/game-features.md)
 and PCStats. Return if unchanged. Store the new value in PCStats.Happiness
 before checking actor Ticks. At zero ticks skip all feedback and departure.
@@ -473,14 +473,14 @@ and [actor update](../../../engine/src/core/Scriptable/Actor.js).
 `CloseContinueWindow` is one line — `SetVar("DialogChoose", GetVar("DialogOption"))`
 (`GUIWORLD.py:69–72`) — and the port had three copies of it: the ported GUI script and two `boot.js`
 seams (`continueDialog`, `closeDialogChoice`). They agreed, including the missing-key case
-(`Py_NoneAsInt` = −12345, which `DialogHandler.cpp:406` refuses), but three homes for one line is how
+(`Py_NoneAsInt` = −12345, which `DialogHandler.cpp:428` refuses), but three homes for one line is how
 two of them drift apart; both seams now call the ported function (`DLG26-3`).
 
 The dialog-start block in `GUIWORLD.js` named `DialogHandler::BeginDialog`, which does not exist —
 the block is `DialogHandler::InitDialog` (`DialogHandler.cpp:112–127`, the
 `ToggleViewsEnabled(false, "NOT_DLG")` at `:112` and the `DF_IN_DIALOG|DF_FREEZE_SCRIPTS` write at
-`:117–126`), and `BeginDialog` is the free function in `GSUtils.cpp:1109` (`DLG26-1`). A second span
-started on a blank line (`:419`, the code is `:420–431`, `DLG26-2`).
+`:117–126`), and `BeginDialog` is the free function in `GSUtils.cpp:1135` (`DLG26-1`). A second span
+started on a blank line (`:421`, the code is `:422–433`, `DLG26-2`).
 
 The lane's measurement is the useful part: **2,014,106 assertions, 0 mismatches** — 20,838 synthetic
 over 15 families (reply-list shapes, the `Order` walk over all 256 tuples, `DialogChoose` with

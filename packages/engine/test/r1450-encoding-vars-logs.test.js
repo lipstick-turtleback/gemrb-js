@@ -1,5 +1,5 @@
 // r1450 — Interface boot-log fidelity: LoadEncoding is silent on a missing stream
-// (Interface.cpp:1620–1622) — the ERROR "Cannot load encoding from {}." belongs to the
+// (Interface.cpp:1625–1627) — the ERROR "Cannot load encoding from {}." belongs to the
 // Interface::Init caller (:493, now wired in boot.js), and only for a non-default
 // encoding; InitializeVarsWithINI's failure is likewise caller-logged as
 // "Unable to set dictionary default values!" (:446, boot.js). The helper used to log
@@ -37,7 +37,7 @@ function capture(fn) {
 	}
 }
 
-test("r1450 loadEncoding: missing stream returns false silently (Interface.cpp:1620-1622; caller logs :493)", () => {
+test("r1450 loadEncoding: missing stream returns false silently (Interface.cpp:1625-1627; caller logs :493)", () => {
 	const { lines, result } = capture(() =>
 		loadEncoding({
 			config: { GameType: "bg2", Encoding: "default" },
@@ -51,7 +51,7 @@ test("r1450 loadEncoding: missing stream returns false silently (Interface.cpp:1
 	);
 });
 
-test("r1450 loadEncoding: EE short-circuits to UTF-8 without any stream (Interface.cpp:1610-1614)", () => {
+test("r1450 loadEncoding: EE short-circuits to UTF-8 without any stream (Interface.cpp:1615-1619)", () => {
 	const { result } = capture(() =>
 		loadEncoding({
 			config: { GameType: "bg2ee", Encoding: "default" },

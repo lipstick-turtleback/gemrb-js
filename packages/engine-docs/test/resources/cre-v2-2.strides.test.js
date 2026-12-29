@@ -3,7 +3,7 @@
 // the oracle's own read stream. The two siblings stop short of this: cre-v2-2.test.js checks that
 // the page's offsets chain to each other and cre-v2-2.oracle.test.js checks eight landmarks
 // (767, 892, 903, 904, 906, 908, 940, 946). Neither notices a middle row that is coherent with its
-// neighbours but does not start where CREImporter::GetActorIWD2 reads (CREImporter.cpp:1463–1681).
+// neighbours but does not start where CREImporter::GetActorIWD2 reads (CREImporter.cpp:1467–1685).
 // This file walks that body's statements once, keeps every read boundary, and asserts that each of
 // the page's offsets is one of them and that each row's width equals the bytes consumed over its
 // span — so a stride error anywhere in 60…946 fails, not only at the landmarks.
@@ -116,7 +116,7 @@ function oracleBoundaries() {
 	return { at, end: cursor };
 }
 
-test("every §2 row starts where GetActorIWD2 actually reads (CREImporter.cpp:1463–1681)", {
+test("every §2 row starts where GetActorIWD2 actually reads (CREImporter.cpp:1467–1685)", {
 	skip,
 }, () => {
 	const { at } = oracleBoundaries();

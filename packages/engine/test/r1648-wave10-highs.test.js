@@ -93,7 +93,7 @@ function slotSvc(item) {
 		isAnyEE: false,
 		gs: {
 			// the Python binding resolves an integer through Interface::GetString
-			// (GUIScript.cpp:1431–1447)
+			// (GUIScript.cpp:1429–1445)
 			getString: (ref) => ({ 100: "Long Sword", 200: "Long Sword +1" })[ref] ?? "",
 			getVar: () => 0,
 			gameData: {
@@ -225,7 +225,7 @@ test("r1648 W10-PLG-1: a sound-flagged entry plays on SOUND and stores core->str
 	tlk.getString(7, STRING_FLAGS.SOUND);
 	assert.equal(played.length, 1);
 	assert.deepEqual(played[0].slice(0, 2), ["play", "HELLO01"]);
-	assert.equal(getStrrefHandle(), handle, "Interface.h:372 keeps the one-shot handle");
+	assert.equal(getStrrefHandle(), handle, "Interface.h:374 keeps the one-shot handle");
 });
 
 test("r1648 W10-PLG-1: SPEECH rides the speech channel, interrupt = !ALLOW_ZERO, and clears the handle", () => {
@@ -374,7 +374,7 @@ test("r1648 W10-FXA-1: createGameDataServices defines audio / getPalette16 / get
 	assert.equal(typeof services.getDictionary, "function");
 	assert.ok(services.audio && typeof services.audio === "object");
 	// they are live core-> seams, not frozen copies: the audio trio resolves from
-	// Interface's holders (Interface.cpp:1145; AudioSettings.cpp:105–234)
+	// Interface's holders (Interface.cpp:1146; AudioSettings.cpp:105–234)
 	assert.equal(services.getDictionary(), services.getDictionary());
 	setAudioSettings(null);
 	assert.equal(services.audio.settings, null);

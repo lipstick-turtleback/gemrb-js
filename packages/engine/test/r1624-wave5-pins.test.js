@@ -3,15 +3,15 @@
 //  - WorldMap D1: getEncounterLink uses the non-const flexible GetArea pass
 //    (WorldMap.cpp:361–366) — FLEXIBLE_WMAP rounded names resolve there.
 //  - WorldMap D2: DistanceScale*4 BFS accumulation wraps mod 2^32 (WorldMap.cpp:296–297)
-//    and WorldMapControl truncates the wrapped product (GUIScript.cpp:2905/2920).
+//    and WorldMapControl truncates the wrapped product (GUIScript.cpp:2906/2920).
 //  - Scriptable F1: AuraPolluted emits the AuraCleansed feedback message when
-//    IE_AURACLEANSING clears the cooldown (Scriptable.cpp:1634–1637).
+//    IE_AURACLEANSING clears the cooldown (Scriptable.cpp:1637–1640).
 //  - GAM bestiary (SL-2): importSavedGame loads gam.beasts into Game.beasts
 //    (GAMImporter.cpp:281–288).
 //  - boot soundDurationMs (A1): truncating GetLengthMs law with the /channels step
-//    for ACM sources (SoundMgr.h:27–28) and the WAV samples law (WAVReader.cpp:172–176).
+//    for ACM sources (SoundMgr.h:27–28) and the WAV samples law (WAVReader.cpp:173–177).
 //  - LUSpellSelection G3: chargen memo mode (BG1/IWD2 wizard) toggles MemoBook via
-//    MemorizePress (LUSpellSelection.py:386–420) and Done memorizes the picks first
+//    MemorizePress (LUSpellSelection.py:475–509) and Done memorizes the picks first
 //    (SpellsDonePress :253–258).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -108,7 +108,7 @@ class TestActor extends Scriptable {
 	}
 }
 
-test("r1624 Scriptable F1: AuraPolluted emits AuraCleansed feedback (Scriptable.cpp:1634–1637)", () => {
+test("r1624 Scriptable F1: AuraPolluted emits AuraCleansed feedback (Scriptable.cpp:1637–1640)", () => {
 	const s = new TestActor({ [IE.IE_AURACLEANSING]: 1 });
 	s.AuraCooldown = 5;
 	const calls = [];
@@ -211,7 +211,7 @@ test("r1624 A1: ACM length truncates at each step and divides by channels (Sound
 	assert.equal(soundDurationMs(acmBytes(100, 0, 22050)), 0, "zero channels -> 0");
 });
 
-test("r1624 A1: WAV length uses the samples law + trunc (WAVReader.cpp:172–176)", () => {
+test("r1624 A1: WAV length uses the samples law + trunc (WAVReader.cpp:173–177)", () => {
 	// 8-bit mono 8000 Hz, 44101 data bytes: trunc(44101 * 1000 / 8000) = trunc(5512.625) = 5512
 	assert.equal(
 		soundDurationMs(wavBytes({ channels: 1, rate: 8000, bits: 8, dataSize: 44101 })),
@@ -386,7 +386,7 @@ function memoScene() {
 	return { log, controls, pc, svc };
 }
 
-test("r1624 G3: chargen learns, then the memorisation page toggles MemoBook picks (LUSpellSelection.py:253–258,288–305,386–420)", () => {
+test("r1624 G3: chargen learns, then the memorisation page toggles MemoBook picks (LUSpellSelection.py:332–337,377–394,475–509)", () => {
 	const { log, controls, pc, svc } = memoScene();
 	const win = openSpellsWindow(pc, "MXSPLWIZ", 2, 1, 0, svc, { chargen: true });
 	assert.ok(win, "window opened");
@@ -412,7 +412,7 @@ test("r1624 G3: chargen learns, then the memorisation page toggles MemoBook pick
 
 // --- G2: GUIScript.SetupQuickSlot + ACT.CLEAR/RESTORE ---------------------------
 
-test("r1624 G2: SetupQuickSlot assigns via Gemrb2IWD2Qslot, -1 reverts, range guarded (GUIScript.cpp:10850–10870)", () => {
+test("r1624 G2: SetupQuickSlot assigns via Gemrb2IWD2Qslot, -1 reverts, range guarded (GUIScript.cpp:10869–10889)", () => {
 	assert.equal(ACT.CLEAR, 34, "ie_action.py:41");
 	assert.equal(ACT.RESTORE, 35, "ie_action.py:42");
 	const calls = [];

@@ -1,6 +1,6 @@
 // Actor upstream constants that used to be read from unset services: summon kill XP
-// (Actor.cpp:5596, SEX_SUMMON/EA_CONTROLLED), corpse removal after core->Time.day_size
-// (Actor.cpp:5913), the fatigue clock's hour_size (Actor.cpp:3185) and Turn's control refs.
+// (Actor.cpp:5634, SEX_SUMMON/EA_CONTROLLED), corpse removal after core->Time.day_size
+// (Actor.cpp:5951), the fatigue clock's hour_size (Actor.cpp:3195) and Turn's control refs.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -9,7 +9,7 @@ import { bg2TimeStruct } from "../src/core/Core.js";
 import { AreaMap } from "../src/core/Map.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 
-test("a controlled summon's kill grants party XP (Actor.cpp:5596)", () => {
+test("a controlled summon's kill grants party XP (Actor.cpp:5634)", () => {
 	const shared = [];
 	const victim = new Actor({ game: { shareXP: (xp, flags) => shared.push([xp, flags]) } });
 	victim.Modified[IE.IE_XPVALUE] = 120;
@@ -33,7 +33,7 @@ test("core->Time comes from the game's TimeStruct, BG2 table when headless", () 
 	assert.equal(a.svc().getTime(), custom, "Scriptable.svc().getTime is the game's TimeStruct");
 });
 
-test("Turn: an evil cleric controls undead via the ControlCreature effect ref (Actor.cpp:5437–5446)", () => {
+test("Turn: an evil cleric controls undead via the ControlCreature effect ref (Actor.cpp:5475–5484)", () => {
 	const applied = [];
 	const undead = new Actor({
 		applyEffect: (fx, target, caster) => applied.push([fx, target, caster]),
@@ -63,7 +63,7 @@ test("Turn: an evil cleric controls undead via the ControlCreature effect ref (A
 	assert.equal(caster, cleric);
 });
 
-test("UpdateFatigue subtracts the STAT_CON_FATIGUE bonus instead of zeroing fatigue (Actor.cpp:3194–3205)", () => {
+test("UpdateFatigue subtracts the STAT_CON_FATIGUE bonus instead of zeroing fatigue (Actor.cpp:3204–3215)", () => {
 	const columns = [];
 	const a = new Actor({
 		InParty: 1,

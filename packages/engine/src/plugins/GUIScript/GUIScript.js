@@ -128,7 +128,7 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { colorFromPy } from "./PythonConversions.js";
 
 /**
- * GemRB_CreatePlayer (GUIScript.cpp:5305–5345). `playerSlot` is zero based; the
+ * GemRB_CreatePlayer (GUIScript.cpp:5323–5363). `playerSlot` is zero based; the
  * 0x8000 bit overwrites the slot: the PC holding that party id leaves its area and
  * the party first (GetPC / RemoveActor / DelPC). Without the bit an occupied slot
  * is refused. A non-empty resref loads through GameData::LoadCreature; an empty one
@@ -180,11 +180,11 @@ export function createPlayer(
 export const GTV = Object.freeze({ STR: 0, INT: 1, STAT: 2, REF: 3 });
 
 /**
- * GemRB_Table_GetValue (GUIScript.cpp:624–673). Rows and columns are names or
- * indices; an unknown name reads the table default (:647). GTV_STR returns the
+ * GemRB_Table_GetValue (GUIScript.cpp:622–671). Rows and columns are names or
+ * indices; an unknown name reads the table default (:645). GTV_STR returns the
  * cell text, GTV_REF the TLK string of its number, GTV_INT the number (0 when
  * invalid), and the default type a number when the cell parses as one, else the
- * text. GTV_STAT resolves the cell through core->TranslateStat (Interface.cpp:4154–4170,
+ * text. GTV_STAT resolves the cell through core->TranslateStat (Interface.cpp:4152–4168,
  * ported in GameData.js since r1455; unknown names → -1 like PyLong_FromLong(~0)). Upstream's
  * core has the names of stats.ids at hand; here `gs` brings them, for the feats have no other source (IWD2STAT-1).
  */
@@ -205,7 +205,7 @@ export function tableGetValue(table, row, col, type = -1, getString = null, gs =
 		case GTV.STR:
 			return ret;
 		case GTV.STAT:
-			// GUIScript.cpp:653 — PyLong_FromLong(core->TranslateStat(ret)); the | 0
+			// GUIScript.cpp:651 — PyLong_FromLong(core->TranslateStat(ret)); the | 0
 			// mirrors the long cast, so an unknown name's ~0 comes back as -1.
 			return translateStat(ret, gs) | 0;
 		default: {
@@ -266,14 +266,14 @@ export function getCreatureStat(actor, statID, mod, hasFeature = null) {
 }
 
 /**
- * GemRB.GetPlayerStat (GUIScript.cpp:6122–6151) — GetCreatureStat plus the two
+ * GemRB.GetPlayerStat (GUIScript.cpp:6140–6169) — GetCreatureStat plus the two
  * conversions the binding performs: a value above INT32_MAX is reported as its
  * signed form (wild mages' stats), and a hidden HP total reads "?".
  */
 export function getPlayerStat(actor, statID, base = 0, hasFeature = null) {
 	const value = getCreatureStat(actor, statID, !base, hasFeature);
 	if (value > 0x80000000) return value | 0;
-	// Actor::HasVisibleHP (GUIScript.cpp:6145–6147) — only an actor that *reports*
+	// Actor::HasVisibleHP (GUIScript.cpp:6163–6165) — only an actor that *reports*
 	// hidden HP gets "?"; a bare object without the method is not a claim of hiding.
 	if (statID === IE.IE_HITPOINTS && actor?.hasVisibleHP?.() === false) return "?";
 	return value;
@@ -331,8 +331,8 @@ export function setCreatureStat(actor, statID, statValue, pcf = true, hasFeature
 	return 1;
 }
 
-/** GemRB.ApplyEffect (GUIScript.cpp:11790–11825), with the script defaults.
- * resref2/resref3/source map to Resource2/Resource3/SourceRef (:11815–11818) —
+/** GemRB.ApplyEffect (GUIScript.cpp:11810–11845), with the script defaults.
+ * resref2/resref3/source map to Resource2/Resource3/SourceRef (:11835–11838) —
  * needed by the contingency/sequencer commit (GUIMG.ContingencyOk). */
 export function applyNamedEffect(
 	actor,
@@ -363,7 +363,7 @@ export function applyNamedEffect(
 	return true;
 }
 
-/** GemRB.GetEffects (GUIScript.cpp:11932–11990) — the matching effects as dicts:
+/** GemRB.GetEffects (GUIScript.cpp:11952–12010) — the matching effects as dicts:
  * Param1/Param2, Resource1–3, and Spell1Icon–3 (the spells' SpellbookIcon). */
 export function getEffects(gs, globalID, name) {
 	return collectEffects(gs, globalID, name, false);
@@ -371,7 +371,7 @@ export function getEffects(gs, globalID, name) {
 
 /** Port deviation (owner directive, CH62-2): the stored-spell list needs
  * a per-instance removal action. DispelEffect removes every effect with
- * the same parameter (GUIScript.cpp:8547–8560). Keep GetEffects unchanged. */
+ * the same parameter (GUIScript.cpp:8566–8579). Keep GetEffects unchanged. */
 export function getStoredSpellRows(gs, globalID, name) {
 	return collectEffects(gs, globalID, name, true);
 }
@@ -422,7 +422,7 @@ function collectEffects(gs, globalID, name, stored) {
 	return out;
 }
 
-/** GemRB.DispelEffect (GUIScript.cpp:8547–8560) — RemoveAllEffectsWithParam. */
+/** GemRB.DispelEffect (GUIScript.cpp:8566–8579) — RemoveAllEffectsWithParam. */
 export function dispelEffect(gs, globalID, name, param2) {
 	const game = gs.getGame();
 	if (!game) return scriptError("DispelEffect", "No game loaded");
@@ -433,7 +433,7 @@ export function dispelEffect(gs, globalID, name, param2) {
 	return true;
 }
 
-/** GemRB.GetSpellCastOn (GUIScript.cpp:12334–12347) — objects.LastSpellOnMe resolved
+/** GemRB.GetSpellCastOn (GUIScript.cpp:12354–12367) — objects.LastSpellOnMe resolved
  * to a resref (0xffffffff → ""). */
 export function getSpellCastOn(gs, globalID) {
 	const game = gs.getGame();
@@ -445,12 +445,12 @@ export function getSpellCastOn(gs, globalID) {
 	return resolveSpellNameFromNumber(id) ?? "";
 }
 
-/** Control_SetFont (GUIScript.cpp:2552–2572) — resolve the resref through the font
+/** Control_SetFont (GUIScript.cpp:2553–2573) — resolve the resref through the font
  * cache and dispatch on ControlType: Button/Label get SetFont(font), TextArea gets
  * SetFont(font, which). Never stores the raw resref string (Button.font is a Font). */
 export function controlSetFont(gs, control, fontResref, which = 0) {
 	if (!control) return scriptError("SetFont", "no control");
-	// Interface::GetFont (Interface.cpp:1665–1682) is the one font home; the facade carries it
+	// Interface::GetFont (Interface.cpp:1670–1687) is the one font home; the facade carries it
 	// (wave 18 W18-S5-03 — the invented `gs.cache.peekBamFont` second hop was dead).
 	const font = gs?.getFont?.(fontResref) ?? null;
 	if (!font) {
@@ -467,7 +467,7 @@ export function controlSetFont(gs, control, fontResref, which = 0) {
 	return true;
 }
 
-/** GemRB.CountEffects (GUIScript.cpp:11857–11871; EffectQueue.cpp:326–335). */
+/** GemRB.CountEffects (GUIScript.cpp:11877–11891; EffectQueue.cpp:326–335). */
 export function countEffects(gs, globalID, name, param1, param2, resource = "", source = "") {
 	const game = gs.getGame();
 	if (!game) return scriptError("CountEffects", "No game loaded");
@@ -504,7 +504,7 @@ export function getQuickWeapon(actor, index) {
 	return { slot, item: inventory.isSlotEmpty(slot) ? null : inventory.getSlotItem(slot) };
 }
 
-/** GemRB.SetupQuickSlot (GUIScript.cpp:10850–10870) — assign an action-bar action
+/** GemRB.SetupQuickSlot (GUIScript.cpp:10869–10889) — assign an action-bar action
  * id to a quick-slot button (0–11); -1 reverts the bar to class defaults.
  * Upstream notes this is only used in IWD2; ported for the configure-bar row (G2). */
 export function setupQuickSlot(gs, actor, qslotID, actionIdx) {
@@ -529,7 +529,7 @@ export function setupQuickSlot(gs, actor, qslotID, actionIdx) {
 	return true;
 }
 
-/** GemRB.SetEquippedQuickSlot (GUIScript.cpp:10939–10984). */
+/** GemRB.SetEquippedQuickSlot (GUIScript.cpp:10958–11003). */
 export function setEquippedQuickSlot(gs, actor, slot, ability = -1) {
 	const inventory = actor.inventory;
 	const { item } = inventory.getUsedWeapon(false);
@@ -540,7 +540,7 @@ export function setEquippedQuickSlot(gs, actor, slot, ability = -1) {
 	const paired = gs.hasFeature(GFFlags.HAS_WEAPON_SETS) && actor.PCStats;
 	if (paired) {
 		const shield = inventory.getShieldSlot();
-		// GUIScript.cpp:10966–10970 skips an empty or unassigned offhand.
+		// GUIScript.cpp:10985–10989 skips an empty or unassigned offhand.
 		if (!inventory.isSlotEmpty(shield) && inventory.unEquipItem(shield, false)) {
 			actor.setUsedShield("", WeaponType.WEAPON_INVALID);
 		}
@@ -558,7 +558,7 @@ export function setEquippedQuickSlot(gs, actor, slot, ability = -1) {
 }
 
 /**
- * GemRB.SpellCast (GUIScript.cpp:11194–11279): positive types filter the
+ * GemRB.SpellCast (GUIScript.cpp:11213–11298): positive types filter the
  * spellbook by bitmask. -1 reinitialises the spell list, -2 looks up a
  * quick spell, and -3 casts a resource directly. Self and no-target spells
  * cast at once; the rest arm GameControl's cast target mode.
@@ -575,7 +575,7 @@ export function spellCast(gs, actor, type, spell, resRef = "") {
 		actor.spellbook.setCustomSpellInfo([resRef], "", 0);
 		spelldata = actor.spellbook.getSpellInfo(255, 0);
 	} else if (type === -2) {
-		// GUIScript.cpp:11217–11228 — quick-slot index is separate from the
+		// GUIScript.cpp:11236–11247 — quick-slot index is separate from the
 		// spell list. Resolve the saved resource and book against ready spells.
 		const stats = actor.PCStats;
 		const quickSpell = stats?.QuickSpells[spell];
@@ -642,11 +642,11 @@ export function spellCast(gs, actor, type, spell, resRef = "") {
 }
 
 /**
- * GemRB.UseItem (GUIScript.cpp:11347–11427): use the `header` ability of the item in
+ * GemRB.UseItem (GUIScript.cpp:11366–11442): use the `header` ability of the item in
  * inventory `slot` (-1: the equipment list entry `header`; -2: quick slot `header`).
  * `forcetarget` overrides the header's target type.
  * A normal slot is the **GUI** slot number, mapped through `core->QuerySlot` exactly as
- * `:11379` does (the two differ wherever `slottype.2da` has an alias row: BG2:EE 21→17,
+ * `:11394` does (the two differ wherever `slottype.2da` has an alias row: BG2:EE 21→17,
  * PST:EE 15→12). The port used to treat it as the engine index, so PST's float-menu
  * "use quick item" (`FloatMenuWindow.py:65` passes `21 + selected`) read a plain IVSLOT
  * row (ITEM23-F1).
@@ -720,7 +720,7 @@ export function useItem(gs, actor, slot, header, forcetarget = -1) {
 
 // ---------------------------------------------------------------- inventory (drag & drop)
 
-const EF_SELECTION = 128; // Interface.h:161
+const EF_SELECTION = 128; // Interface.h:163
 
 /** RuntimeError / AttributeError (PythonErrors.cpp): the script call fails, and says why. */
 function scriptError(fn, message, data = "") {
@@ -728,7 +728,7 @@ function scriptError(fn, message, data = "") {
 	return null;
 }
 
-/** GemRB.AddNewArea (GUIScript.cpp:2642–2751). */
+/** GemRB.AddNewArea (GUIScript.cpp:2643–2752). */
 export function addNewArea(gs, worldmap, ref) {
 	const areas = gs.gameData.loadTable(ref);
 	if (!areas || !worldmap)
@@ -787,14 +787,14 @@ export function addNewArea(gs, worldmap, ref) {
 	}
 }
 
-/** ConsolidateLoot (GUIScript.cpp:7989–8011). */
+/** ConsolidateLoot (GUIScript.cpp:8007–8029). */
 export function consolidateLoot(gs) {
 	const game = gs.getGame();
 	const pc = game?.getFirstSelectedPC(true);
 	const map = game?.getCurrentArea();
 	if (!pc || !map)
 		return scriptError("ConsolidateLoot", "No selected party member or current area");
-	// GUIScript.cpp:8000–8012 — upstream's order is Merge → GetPile → SetCurrentContainer →
+	// GUIScript.cpp:8018–8030 — upstream's order is Merge → GetPile → SetCurrentContainer →
 	// GenerateAction("UseContainer()") → CommandActor; the action is built last, so a
 	// resolution failure cannot leave the piles unmerged. The port generated it first and
 	// returned early, which scattered the loot (LANEA/B-F2, r2108).
@@ -809,7 +809,7 @@ export function consolidateLoot(gs) {
 	return true;
 }
 
-/** Feedback for CanUseItemType: HCStrings, or a custom strref when `custom` (Interface.cpp:2924–3010). */
+/** Feedback for CanUseItemType: HCStrings, or a custom strref when `custom` (Interface.cpp:2929–3015). */
 function sayTo(gs) {
 	return (str, custom = false) => {
 		if (custom) gs.displaymsg?.displayStringRef(str, gs.displaymsg.getColor(GUIColors.WHITE));
@@ -817,7 +817,7 @@ function sayTo(gs) {
 	};
 }
 
-/** UsedItemType (GUIScript.cpp:77–83) rows from item_use.2da, read once (ReadUsedItems, :7758–7784). */
+/** UsedItemType (GUIScript.cpp:77–83) rows from item_use.2da, read once (ReadUsedItems, :7776–7802). */
 const usedItemsByGameData = new WeakMap();
 function readUsedItems(gs) {
 	const usedItems = [];
@@ -844,7 +844,7 @@ function readUsedItems(gs) {
 /** CRI (GUIScript.cpp CheckRemoveItem actions). */
 export const CRI = Object.freeze({ Remove: 0, Equip: 1, Swap: 2, RemoveForSwap: 3 });
 
-/** CheckRemoveItem (GUIScript.cpp:9220–9273): 1 when the actor's liking keeps the item put. */
+/** CheckRemoveItem (GUIScript.cpp:9239–9292): 1 when the actor's liking keeps the item put. */
 export function checkRemoveItem(gs, actor, si, action) {
 	const usedItems = usedItemsByGameData.get(gs.gameData) ?? readUsedItems(gs);
 	for (const used of usedItems) {
@@ -883,7 +883,7 @@ export function checkRemoveItem(gs, actor, si, action) {
 	return 0;
 }
 
-/** CheckEyeEarMatch (GUIScript.cpp:9275–9297): pst's eye and ear slots share one type. */
+/** CheckEyeEarMatch (GUIScript.cpp:9294–9316): pst's eye and ear slots share one type. */
 function checkEyeEarMatch(gs, newItem, slot) {
 	const usedItems = usedItemsByGameData.get(gs.gameData) ?? readUsedItems(gs);
 	for (const used of usedItems) {
@@ -895,7 +895,7 @@ function checkEyeEarMatch(gs, newItem, slot) {
 	return true;
 }
 
-/** TryToUnequip (GUIScript.cpp:9299–9332): take an item out of a slot unless it is stuck. */
+/** TryToUnequip (GUIScript.cpp:9318–9351): take an item out of a slot unless it is stuck. */
 function tryToUnequip(gs, actor, slot, count) {
 	// we should use getslotitem, because getitem would remove the item from the inventory!
 	const si = actor.inventory.getSlotItem(slot);
@@ -925,19 +925,19 @@ function tryToUnequip(gs, actor, slot, count) {
 	return actor.inventory.removeItem(slot, count);
 }
 
-/** The file-static DragItem (GUIScript.cpp:9207–9219). */
+/** The file-static DragItem (GUIScript.cpp:9226–9238). */
 function dragCREItem(gs, si) {
 	if (!si) return;
 	coreDragItem(si, gs.gameData);
 }
 
-/** GemRB.IsDraggingItem (GUIScript.cpp:9629–9632). */
+/** GemRB.IsDraggingItem (GUIScript.cpp:9648–9651). */
 export function isDraggingItem(gs) {
 	return getDraggedItem(gs.gameData) !== null;
 }
 
 /**
- * GemRB.DragItem (GUIScript.cpp:9351–9415): lift `slot` (GUI slot number, or a pile index
+ * GemRB.DragItem (GUIScript.cpp:9370–9434): lift `slot` (GUI slot number, or a pile index
  * with `type`) onto the cursor. Gold is banked instead. Item sounds are skipped (sound is a
  * no-op seam for now).
  */
@@ -978,20 +978,20 @@ export function dragItem(gs, actor, slot, count = 0, type = 0) {
 }
 
 /**
- * GemRB.DropDraggedItem (GUIScript.cpp:9443–9615): put the cursor item into `slot` (GUI slot
+ * GemRB.DropDraggedItem (GUIScript.cpp:9462–9634): put the cursor item into `slot` (GUI slot
  * number), or -1 any equippable slot, -2 the ground pile, -3 any inventory slot.
  * @returns {number|null} ASI result (0 failed, 1 partial, 2 success, 3 swapped), or `null`
- *   when nothing is on the cursor — `Py_RETURN_NONE` at GUIScript.cpp:9450–9452.
+ *   when nothing is on the cursor — `Py_RETURN_NONE` at GUIScript.cpp:9469–9471.
  */
 export function dropDraggedItem(gs, actor, slot) {
 	const dragged = getDraggedItem(gs.gameData);
 	if (!dragged) {
-		// :9450–9452 — `if (!core->GetDraggedItem()) { Py_RETURN_NONE; }`: the binding
+		// :9469–9471 — `if (!core->GetDraggedItem()) { Py_RETURN_NONE; }`: the binding
 		// answers None, not 0 (the log is a rule-12 port addition).
 		Log(LogLevel.DEBUG, "GUIScript", "DropDraggedItem: nothing is being dragged");
 		return null;
 	}
-	// GUIScript.cpp:9454–9458 — Label* l = core->GetMessageLabel(); if (l) l->SetText("")
+	// GUIScript.cpp:9473–9477 — Label* l = core->GetMessageLabel(); if (l) l->SetText("")
 	// clears the temporary contents, not the whole MSGWIN history. The port called an
 	// unsupplied `gs.clearMessageLabel` seam, so the label kept its text (r1499).
 	getMessageLabel()?.setText("");
@@ -1025,10 +1025,10 @@ export function dropDraggedItem(gs, actor, slot) {
 			break;
 		default:
 			Slot = slots.querySlot(slot);
-			// GUIScript.cpp:9485 `int Slottype, Effect;` → :9499 assigns the ieDword
+			// GUIScript.cpp:9504 `int Slottype, Effect;` → :9518 assigns the ieDword
 			// QuerySlotType answer to an int, so the shipped slottype.2da's `-1` (every
 			// backpack row) stays **-1**. Kept as `0xFFFFFFFF` it reads as "an equip slot
-			// with every bit set": the cursed gate at :9530 stopped being skipped and
+			// with every bit set": the cursed gate at :9549 stopped being skipped and
 			// CanUseItemType lost its `-1 → SLOT_INVENTORY` shortcut, so potions and misc
 			// items could not be dragged between backpack slots at all (r2112 DRAG22-F1).
 			slottype = slots.querySlotType(Slot) | 0;
@@ -1060,7 +1060,7 @@ export function dropDraggedItem(gs, actor, slot) {
 		return ASI.FAILED;
 	}
 	const ranged = item.getWeaponHeader(true) != null;
-	// GUIScript.cpp:9514→:9563 — `getItem` hands out a reference-counted Item and *every*
+	// GUIScript.cpp:9533→:9582 — `getItem` hands out a reference-counted Item and *every*
 	// exit owes it a FreeItem (GameData.cpp:174–177): the four refusals free on their own
 	// path, and :9554 frees once for everything after CanUseItemType. The closure keeps it
 	// to exactly one release however many branches run (INV-30).
@@ -1168,7 +1168,7 @@ export function dropDraggedItem(gs, actor, slot) {
 	return res;
 }
 
-/** GemRB.GetSlotType (GUIScript.cpp:5649–5697); `actor` hides unassigned quick weapon slots. */
+/** GemRB.GetSlotType (GUIScript.cpp:5667–5715); `actor` hides unassigned quick weapon slots. */
 export function getSlotType(gs, idx, actor = null) {
 	const slots = gs.getGame().slotTable;
 	if (idx === -1) return { Count: slots.slots.length - 1 };
@@ -1197,7 +1197,7 @@ export function getSlotType(gs, idx, actor = null) {
 	return dict;
 }
 
-/** The CREItem dict of GetSlotItem (GUIScript.cpp:8837–8880) and GetContainerItem (GUIScript.cpp:6815–6862). */
+/** The CREItem dict of GetSlotItem (GUIScript.cpp:8856–8899) and GetContainerItem (GUIScript.cpp:6833–6880). */
 function itemDict(ci) {
 	return {
 		ItemResRef: ci.ItemResRef,
@@ -1209,14 +1209,14 @@ function itemDict(ci) {
 }
 
 /**
- * GemRB.GetSlotItem(globalID, idx[, translated]) (GUIScript.cpp:8837–8880).
+ * GemRB.GetSlotItem(globalID, idx[, translated]) (GUIScript.cpp:8856–8899).
  *
  * The two index spaces are the whole law: `GemRB.GetSlots` answers slot-TABLE ROWS
- * (`:9029` pushes the loop index) while the inventory is keyed by slot ID, so the
+ * (`:9048` pushes the loop index) while the inventory is keyed by slot ID, so the
  * binding translates through `core->QuerySlot` unless the caller says the index is
- * already translated (`:8851`). The dict carries `Slot` (the index as passed),
- * `Header` (`PCStats->GetHeaderForSlot`, :8853) and `LauncherSlot` (:8855–8858, reset
- * to 0 when it is the fist slot). `globalID` 0 reads the dragged item (:8848–8850).
+ * already translated (`:8870`). The dict carries `Slot` (the index as passed),
+ * `Header` (`PCStats->GetHeaderForSlot`, :8872) and `LauncherSlot` (:8874–8877, reset
+ * to 0 when it is the fist slot). `globalID` 0 reads the dragged item (:8867–8869).
  */
 export function getSlotItem(gs, actor, idx, translated = false) {
 	if (!actor) {
@@ -1232,7 +1232,7 @@ export function getSlotItem(gs, actor, idx, translated = false) {
 	return { ...itemDict(si), Slot: idx, Header: header, LauncherSlot: launcherSlot };
 }
 
-/** GetContainer (GUIScript.cpp:6753–6787) — the current container, or the pile
+/** GetContainer (GUIScript.cpp:6771–6805) — the current container, or the pile
  * at the actor's feet when autoselect is set. PartyID 0 resolves the first
  * selected PC first, so the no-actor call still has an owner for the pile. */
 export function getContainer(gs, actor = null, autoselect = 0) {
@@ -1251,7 +1251,7 @@ export function getContainer(gs, actor = null, autoselect = 0) {
 	return { Type: container.containerType, ItemCount: container.inventory.getSlotCount() };
 }
 
-/** GemRB.GetContainerItem(pc, index) (GUIScript.cpp:6815–6855) from the pile at
+/** GemRB.GetContainerItem(pc, index) (GUIScript.cpp:6833–6873) from the pile at
  * the actor's feet, or from the current container when no actor is given. */
 export function getContainerItem(gs, actor, index) {
 	let container;
@@ -1263,8 +1263,8 @@ export function getContainerItem(gs, actor, index) {
 		container = gs.getCurrentContainer() ?? null;
 	}
 	if (!container) return scriptError("GetContainerItem", "No current container!");
-	if (index >= container.inventory.getSlotCount()) return null; // GUIScript.cpp:6836
-	// GUIScript.cpp:6836 guards the upper bound only, and a negative `index` reaches
+	if (index >= container.inventory.getSlotCount()) return null; // GUIScript.cpp:6854
+	// GUIScript.cpp:6854 guards the upper bound only, and a negative `index` reaches
 	// Inventory::GetSlotItem(ieDword) → InvalidSlot, which is fatal upstream. The port must
 	// answer `None` (a GUI script cannot be crashed by a bad index) and name the caller's bug
 	// instead of folding it into the silent `None` arm (rule 12, C-R25-1, r2115).
@@ -1295,14 +1295,14 @@ export function getContainerItem(gs, actor, index) {
 		ItemName: item.getItemName(identified),
 		ItemDesc: item.getItemDesc(identified),
 	};
-	// GUIScript.cpp:6860 — the projection is plain data, so the Item reference is released
+	// GUIScript.cpp:6878 — the projection is plain data, so the Item reference is released
 	// before it returns (INV-33)
 	gs.gameData.freeItem(item, ci.ItemResRef, false);
 	return dict;
 }
 
 /**
- * GemRB.GetSlots(pc, SlotType, Flag) (GUIScript.cpp:8993–9050) — the member
+ * GemRB.GetSlots(pc, SlotType, Flag) (GUIScript.cpp:9012–9069) — the member
  * slots matching the type mask; Flag <0 empty, 0 all, >0 filled (default).
  * Returns the slot-table ROW indices (GetSlotItem's untranslated form).
  */
@@ -1323,7 +1323,7 @@ export function getSlots(gs, actor, slotType, flag = 1) {
 	return indices;
 }
 
-/** GemRB.CreateItem (GUIScript.cpp:9713–9751). The input is a slot-table row. */
+/** GemRB.CreateItem (GUIScript.cpp:9732–9770). The input is a slot-table row. */
 export function createItem(gs, actor, ref, row = -1, count = 1, charge1 = 0, charge2 = 0) {
 	const inventory = actor.inventory;
 	const slot =
@@ -1345,7 +1345,7 @@ export function createItem(gs, actor, ref, row = -1, count = 1, charge1 = 0, cha
 }
 
 /**
- * GemRB.ChangeContainerItem(PartyID, slot, action) (GUIScript.cpp:6906–7010) —
+ * GemRB.ChangeContainerItem(PartyID, slot, action) (GUIScript.cpp:6924–7028) —
  * action 0 moves the PC's slot item into the container, 1 takes it back.
  * Sound playback is the host seam (the boot plan skips sounds).
  */
@@ -1358,9 +1358,9 @@ export function changeContainerItem(gs, globalId, slot, action) {
 		if (!actor) return scriptError("ChangeContainerItem", "Actor not found!");
 		const map = actor.getCurrentArea();
 		if (!map) return scriptError("ChangeContainerItem", "No current area!", actor.getScriptName());
-		// GUIScript.cpp:6929 — `map->TMap->GetContainer(actor->Pos, IE_CONTAINER_PILE)` is a
-		// *lookup*, not `Map::GetPile` (:3237–3254), which creates the pile on a miss: through
-		// getPile the "No current container!" refusal below (:6937–6939) was unreachable and a
+		// GUIScript.cpp:6947 — `map->TMap->GetContainer(actor->Pos, IE_CONTAINER_PILE)` is a
+		// *lookup*, not `Map::GetPile` (:3238–3255), which creates the pile on a miss: through
+		// getPile the "No current container!" refusal below (:6955–6957) was unreachable and a
 		// miss silently materialised an empty `heap_x.y` and moved the PC's item into it
 		// (found-issues INV-5).
 		container = map.tileMap?.getContainer(actor.Pos, IE_CONTAINER_PILE) ?? null;
@@ -1396,7 +1396,7 @@ export function changeContainerItem(gs, globalId, slot, action) {
 		}
 		sound = overrideSound(gs, si.ItemResRef, IS_DROP);
 		if (res !== -1) {
-			// `game->PartyGold += res` on an ieDword (GUIScript.cpp:6973) — no narrow, no feedback
+			// `game->PartyGold += res` on an ieDword (GUIScript.cpp:6991) — no narrow, no feedback
 			// message (unlike AddGold) and the sum wraps at 32 bits (rule 26).
 			game.partyGold = (game.partyGold + res) >>> 0; // it is gold!
 		} else {
@@ -1425,7 +1425,7 @@ export function changeContainerItem(gs, globalId, slot, action) {
 		sound = overrideSound(gs, si.ItemResRef, IS_GET);
 		actor.reinitQuickSlots();
 		if (res !== -1) {
-			// GUIScript.cpp:6997 — same ieDword sum as the withdraw arm above.
+			// GUIScript.cpp:7015 — same ieDword sum as the withdraw arm above.
 			game.partyGold = (game.partyGold + res) >>> 0; // it is gold!
 		} else {
 			container.addItem(si); // Container::AddItem refreshes pile ground icons
@@ -1442,7 +1442,7 @@ export function changeContainerItem(gs, globalId, slot, action) {
 const IS_DROP = 0;
 const IS_GET = 1;
 
-/** OverrideSound (GUIScript.cpp:6865–6882): the PST pick/drop sound override
+/** OverrideSound (GUIScript.cpp:6883–6900): the PST pick/drop sound override
  * columns win on builds with HAS_PICK_SOUND, otherwise item sounds.2da decides. */
 function overrideSound(gs, itemRef, col) {
 	const item = gs.gameData.getItem(itemRef);
@@ -1451,12 +1451,12 @@ function overrideSound(gs, itemRef, col) {
 	let sound = "";
 	if (gs.hasFeature?.(GFFlags.HAS_PICK_SOUND) && candidate) sound = candidate;
 	else sound = gs.gameData.getItemSound(item.ItemType, item.AnimationType, col)?.sound ?? "";
-	// GUIScript.cpp:6879 — OverrideSound releases before returning the ResRef (INV-34)
+	// GUIScript.cpp:6897 — OverrideSound releases before returning the ResRef (INV-34)
 	gs.gameData.freeItem(item, itemRef, false);
 	return sound;
 }
 
-/** GemRB.LeaveContainer (GUIScript.cpp:6726–6730) — close the current container. */
+/** GemRB.LeaveContainer (GUIScript.cpp:6744–6748) — close the current container. */
 export function leaveContainer(gs) {
 	gs.closeCurrentContainer?.();
 }
@@ -1476,16 +1476,16 @@ export function fitItemIcon(btn, icon) {
 }
 
 /**
- * SetItemIcon (GUIScript.cpp:6513–6590), the Which 0/1 inventory-icon cases and the
+ * SetItemIcon (GUIScript.cpp:6531–6608), the Which 0/1 inventory-icon cases and the
  * extended-header use icons. Tooltip and F-key binding are left to the caller.
  */
-/** GetUsedWeaponIcon (GUIScript.cpp:6462–6472) — melee/ranged ability icon. */
+/** GetUsedWeaponIcon (GUIScript.cpp:6480–6490) — melee/ranged ability icon. */
 function getUsedWeaponIcon(gs, item, which) {
 	const ieh = item.getWeaponHeader(false) ?? item.getWeaponHeader(true);
 	return gs.gameData.getAnySprite(ieh ? ieh.UseIcon : item.ItemIcon, -1, which, true);
 }
 
-/** GemRB_Button_SetItemIcon (GUIScript.cpp:6592–6608) — the item icon in its cycle
+/** GemRB_Button_SetItemIcon (GUIScript.cpp:6610–6626) — the item icon in its cycle
  * (`which`), optional tooltip/hotkey and the stacked second/third icons.
  * — verified, unit-tested (r1882-inventory-icons.test.js) for the `bam3ResRef`
  * third icon (:6585–6588); the `which` cycles are pinned by the GUI window suites. */
@@ -1523,7 +1523,7 @@ export function setItemIcon(
 		}
 		setpicture = false;
 	} else if (which === 4 || which === 5) {
-		// GUIScript.cpp:6550–6568 — weapon icon, projectile stacked beneath
+		// GUIScript.cpp:6568–6586 — weapon icon, projectile stacked beneath
 		picture = getUsedWeaponIcon(gs, item, which - 4);
 		if (item2ResRef) {
 			btn.setPicture(null);
@@ -1531,14 +1531,14 @@ export function setItemIcon(
 			if (item2) {
 				const picture2 = gs.gameData.getAnySprite(item2.ItemIcon, -1, which - 4, true);
 				if (picture2) btn.stackPicture(fitItemIcon(btn, picture2));
-				// GUIScript.cpp:6563 — the second item's reference is released right here
+				// GUIScript.cpp:6581 — the second item's reference is released right here
 				gs.gameData.freeItem(item2, item2ResRef, false);
 			}
 			if (picture) btn.stackPicture(fitItemIcon(btn, picture));
 			setpicture = false;
 		}
 	} else if (which === 3) {
-		// GUIScript.cpp:6535–6539 — `case 2` falls through to `case 3`, whose whole job is
+		// GUIScript.cpp:6553–6557 — `case 2` falls through to `case 3`, whose whole job is
 		// `setpicture = false`: the stacked description icons stay on the button. Treating 3
 		// as unported fell through to `btn.setPicture(null)` and wiped them.
 		setpicture = false;
@@ -1551,25 +1551,25 @@ export function setItemIcon(
 	}
 	if (setpicture) btn.setPicture(fitItemIcon(btn, picture));
 	if (tooltip) {
-		// GUIScript.cpp:6578 — resolve the item name strref before setting the tooltip.
+		// GUIScript.cpp:6596 — resolve the item name strref before setting the tooltip.
 		setViewTooltip(gs, btn, item.getItemName(tooltip === 2));
-		// GUIScript.cpp:6579 — SetHotKey(GEM_FUNCTIONX(Function), 0, true), only
+		// GUIScript.cpp:6597 — SetHotKey(GEM_FUNCTIONX(Function), 0, true), only
 		// with a tooltip (w8 V3).
 		btn.setHotKey?.(0x8f + functionKey, 0, true);
 	}
-	// GUIScript.cpp:6585–6588 — the optional third icon stacked over the item icon
+	// GUIScript.cpp:6603–6606 — the optional third icon stacked over the item icon
 	// (the IWD2 magical shimmer, "STORTIN3" in UpdateInventorySlot).
 	if (bam3ResRef) {
 		const picture3 = gs.gameData.getAnySprite(bam3ResRef, -1, 0, true);
 		if (picture3) btn.stackPicture(picture3);
 	}
-	// GUIScript.cpp:6587 — one FreeItem for every SetItemIcon exit (INV-32); no caller uses
+	// GUIScript.cpp:6605 — one FreeItem for every SetItemIcon exit (INV-32); no caller uses
 	// the returned object, and the icon sprites above are already resolved.
 	gs.gameData.freeItem(item, itemResRef, false);
 	return item;
 }
 
-/** GemRB.Button_SetSprites (GUIScript.cpp:2386–2419): one BAM cycle's four state frames. */
+/** GemRB.Button_SetSprites (GUIScript.cpp:2387–2420): one BAM cycle's four state frames. */
 export function setSprites(gs, btn, resref, cycle, unpressed, pressed, selected, disabled) {
 	if (!btn) return scriptError("Button_SetSprites", "no button");
 	if (!resref) {
@@ -1585,7 +1585,7 @@ export function setSprites(gs, btn, resref, cycle, unpressed, pressed, selected,
 	return btn;
 }
 
-/** Button_SetPLT (GUIScript.cpp:3432–3499): prefer PLT, then the two-frame BAM. */
+/** Button_SetPLT (GUIScript.cpp:3433–3500): prefer PLT, then the two-frame BAM. */
 export function setPlt(gs, button, ref, colors, type) {
 	if (!ref || ref === "*") {
 		button.setPicture(null);
@@ -1594,13 +1594,13 @@ export function setPlt(gs, button, ref, colors, type) {
 	const plt = gs.getPlt(ref);
 	let sprites;
 	if (plt && gs.getPalette256(0)) {
-		// PLT branch (GUIScript.cpp:3481–3487)
+		// PLT branch (GUIScript.cpp:3482–3488)
 		const pic = plt.getSprite2D(type, colors, gs.getPalette256);
-		if (!pic) Log(LogLevel.ERROR, "Button_SetPLT", "Picture is null ({})", ref); // GUIScript.cpp:3484
+		if (!pic) Log(LogLevel.ERROR, "Button_SetPLT", "Picture is null ({})", ref); // GUIScript.cpp:3485
 		sprites = pic ? [pic] : [];
 	} else {
-		// BAM fallback (GUIScript.cpp:3474–3479): GetPaperdollImage logs a missing factory
-		// once (CharAnimations.cpp:2991–2993) — the port keeps that single site (w9 MG-4).
+		// BAM fallback (GUIScript.cpp:3475–3480): GetPaperdollImage logs a missing factory
+		// once (CharAnimations.cpp:3100–3102) — the port keeps that single site (w9 MG-4).
 		const factory = gs.gameData.getFactoryResource(ref, SClassID.IE_BAM_CLASS_ID, true);
 		sprites = getPaperdollImages(
 			factory,
@@ -1611,7 +1611,7 @@ export function setPlt(gs, button, ref, colors, type) {
 			ref,
 		);
 		if (!sprites.length)
-			Log(LogLevel.ERROR, "Button_SetPLT", "Paperdoll picture is null ({})", ref); // GUIScript.cpp:3477
+			Log(LogLevel.ERROR, "Button_SetPLT", "Paperdoll picture is null ({})", ref); // GUIScript.cpp:3478
 	}
 	if (!sprites.length) return;
 	if (type === 0) button.clearPictureList();
@@ -1620,7 +1620,7 @@ export function setPlt(gs, button, ref, colors, type) {
 	else if (type === 0) button.setFlags(ButtonFlags.BG1_PAPERDOLL, BitOp.NAND);
 }
 
-/** ReadActionButtons (GUIScript.cpp:10462–10481) — guibtact.2da: four BAM
+/** ReadActionButtons (GUIScript.cpp:10481–10500) — guibtact.2da: four BAM
  * cycles, tooltip strref, BAM resref and the row name (the action event).
  * Cached on the gs instance (upstream keeps process-global arrays). */
 export function readActionButtons(gs) {
@@ -1643,7 +1643,7 @@ export function readActionButtons(gs) {
 	return rows;
 }
 
-/** Button_SetActionIcon (GUIScript.cpp:10569–10582) — image, tooltip and the
+/** Button_SetActionIcon (GUIScript.cpp:10588–10601) — image, tooltip and the
  * Click/RightClick handlers from the guibtact row. `handlers` maps
  * `${event}Pressed` / `${event}RightPressed` (the Python dict lookup). */
 export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
@@ -1651,7 +1651,7 @@ export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
 	const rows = readActionButtons(gs);
 	if (!rows || index >= rows.length)
 		return scriptError("SetActionIcon", `bad action index ${index}`);
-	// GUIScript.cpp:10515–10521 — BindDictVariable runs first: with SettingButtons
+	// GUIScript.cpp:10534–10540 — BindDictVariable runs first: with SettingButtons
 	// unset the quickslot slot is Function-1; while customizing, the button's
 	// current place moves to SecondLevelActionButton (w8 V3).
 	const settingButtons = gs.getVar?.("SettingButtons") ?? 0;
@@ -1677,7 +1677,7 @@ export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
 	btn.setFlags(ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, BitOp.NAND);
 	// The engine's 2DA parser uppercases row names (2DAImporter.js parse2da);
 	// GemRB preserves file case for the Action%sPressed dict lookup
-	// (GUIScript.cpp:10543–10550), so match the handlers case-insensitively.
+	// (GUIScript.cpp:10562–10569), so match the handlers case-insensitively.
 	const findHandler = (suffix) => {
 		const want = `${row.event}${suffix}`.toLowerCase();
 		for (const [name, fn] of Object.entries(handlers)) {
@@ -1687,19 +1687,19 @@ export function setActionIcon(gs, btn, index, functionKey, handlers = {}) {
 	};
 	btn.setAction(ControlAction.Click, findHandler("Pressed"));
 	btn.setAction(ControlAction.RightClick, findHandler("RightPressed"));
-	// SetViewTooltipFromRef (GUIScript.cpp:1399–1405, called at :10560): the 2DA
+	// SetViewTooltipFromRef (GUIScript.cpp:1397–1403, called at :10579): the 2DA
 	// tooltip column is a StrRef, not text.
 	if (row.tooltip !== ieStrRef.INVALID) {
 		if (typeof gs.getString === "function") btn.setTooltip(gs.getString(row.tooltip));
 		else scriptError("SetActionIcon", "gs.getString missing for tooltip StrRef");
 	}
-	// SetHotKey (GUIScript.cpp:10563) — GEM_FUNCTIONX(Function) = 0x8F + Function
+	// SetHotKey (GUIScript.cpp:10582) — GEM_FUNCTIONX(Function) = 0x8F + Function
 	// (EventMgr.h:48–49), a global EventMgr binding (w8 V3: was never installed).
 	btn.setHotKey?.(0x8f + functionKey, 0, true);
 	return null;
 }
 
-/** GemRB_View_SetFlags (GUIScript.cpp:2290–2308) preserves a script button's Disabled state. */
+/** GemRB_View_SetFlags (GUIScript.cpp:2291–2309) preserves a script button's Disabled state. */
 export function setViewFlags(view, flags, operation = BitOp.SET) {
 	const disabled = view instanceof Button && operation === BitOp.SET && view.isDisabled();
 	const changed = view.setFlags(flags, operation);
@@ -1707,10 +1707,10 @@ export function setViewFlags(view, flags, operation = BitOp.SET) {
 	return changed;
 }
 
-/** GemRB_View_SetTooltip (GUIScript.cpp:1431–1447) — the Python binding law the
+/** GemRB_View_SetTooltip (GUIScript.cpp:1429–1445) — the Python binding law the
  * GUI scripts' `Button.SetTooltip(x)` calls relied on: a string is literal text,
  * an integer is a StrRef resolved through Interface::GetString
- * (SetViewTooltipFromRef, :1399–1405). */
+ * (SetViewTooltipFromRef, :1397–1403). */
 export function setViewTooltip(gs, view, value) {
 	if (!view) return null;
 	if (typeof value === "number") view.setTooltip(gs.getString ? gs.getString(value) : "");
@@ -1718,14 +1718,14 @@ export function setViewTooltip(gs, view, value) {
 	return null;
 }
 
-/** GemRB_Button_SetHotKey (GUIScript.cpp:2950–3005) — the keymap.2da row-name
+/** GemRB_Button_SetHotKey (GUIScript.cpp:2951–3006) — the keymap.2da row-name
  * form the GUIScripts pass (`Button.SetHotKey("Inventory", True)`): resolve the
- * row, repoint OnPress at the keymap function (GUIScript.cpp:2986–2996 import +
- * SetAction) and bind the row's key (:3000 SetHotKey). */
+ * row, repoint OnPress at the keymap function (GUIScript.cpp:2987–2997 import +
+ * SetAction) and bind the row's key (:3001 SetHotKey). */
 export function setKeymapHotKey(gs, btn, name, global = false) {
 	const func = gs.keyMap?.lookupFunction?.(String(name).toLowerCase());
 	if (!func) {
-		// GUIScript.cpp:2977–2980 logs a missing entry at DEBUG and returns None.
+		// GUIScript.cpp:2978–2981 logs a missing entry at DEBUG and returns None.
 		Log(LogLevel.DEBUG, "GUIScript", "SetHotKey: no keymap entry for {}", name);
 		return null;
 	}
@@ -1746,17 +1746,17 @@ export function refreshKeymapHotKeys(gs, view) {
 	for (const child of view.subViews) refreshKeymapHotKeys(gs, child);
 }
 
-/** GemRB_Button_SetAnimation (GUIScript.cpp:3583–3650) string form: the BAM
+/** GemRB_Button_SetAnimation (GUIScript.cpp:3584–3651) string form: the BAM
  * cycle becomes a SpriteAnimation; the GAMEANIM flag (Animation::Flags::Unused
  * repurposed) selects game-clock playback, which is why it is masked back out
- * of the stored flags (:3636–3640). */
+ * of the stored flags (:3637–3641). */
 export function setAnimation(gs, btn, resref, cycle = 0, flags = 0, cols = null) {
 	if (!btn) return scriptError("SetAnimation", "no button");
 	if (resref === null || resref === undefined) {
 		btn.setAnimation(null);
 		return null;
 	}
-	// GUIScript.cpp:3610–3619 — the *list* form: the sprites become an Animation whose fps is
+	// GUIScript.cpp:3611–3620 — the *list* form: the sprites become an Animation whose fps is
 	// derived from the requested duration (`fps = frames.size() / (cycle / 1000.0)`), so `cycle`
 	// is a duration in milliseconds here, not a cycle number. PST's portrait animation is the
 	// only caller (`pst/PortraitWindow.py:125`).
@@ -1779,7 +1779,7 @@ export function setAnimation(gs, btn, resref, cycle = 0, flags = 0, cols = null)
 	anim.flags = (flags | AnimationFlags.Active) & ~AnimationFlags.Unused;
 	anim.gameAnimation = Boolean(flags & AnimationFlags.Unused);
 	if (cols) {
-		// Button_SetAnimation (GUIScript.cpp:3621–3629): the paperdoll palette from
+		// Button_SetAnimation (GUIScript.cpp:3622–3630): the paperdoll palette from
 		// the colour stats, shared across the cycle's sprites.
 		const indices = cols.slice(0, 8).map(Number);
 		const palette = setupPaperdollColours(indices, 0, gs.getPalette16);
@@ -1791,7 +1791,7 @@ export function setAnimation(gs, btn, resref, cycle = 0, flags = 0, cols = null)
 }
 
 /**
- * GemRB.GameGetFormation (GUIScript.cpp:4931–4953) — with no index it answers the selected
+ * GemRB.GameGetFormation (GUIScript.cpp:4949–4971) — with no index it answers the selected
  * formation index (`WhichFormation`), with one it answers `Game::Formations[which]`; only five
  * slots exist, so anything past four reads as None (`pst/GUIWORLD.py:89` asks for index 0).
  */
@@ -1803,7 +1803,7 @@ export function gameGetFormation(gs, which = -1) {
 }
 
 /**
- * GemRB.GameGetPartyGold (GUIScript.cpp:4877–4887) — `int Gold = game->PartyGold;`: the binding
+ * GemRB.GameGetPartyGold (GUIScript.cpp:4895–4905) — `int Gold = game->PartyGold;`: the binding
  * **narrows** the ieDword purse to `int`, which is why every GUI page prints a negative purse for
  * a pattern above 2^31. It equally reads as 0 before a game exists
  * (`pst/MessageWindow.py:109` prints it into the dialog pane).
@@ -1813,7 +1813,7 @@ export function gameGetPartyGold(gs) {
 }
 
 /**
- * GemRB.GameSetPartyGold (GUIScript.cpp:4900–4915) — `PARSE_ARGS("i|i")` narrows the argument to
+ * GemRB.GameSetPartyGold (GUIScript.cpp:4918–4933) — `PARSE_ARGS("i|i")` narrows the argument to
  * `int`, then either `AddGold(Gold)` or `PartyGold = Gold`, which is an int→ieDword conversion:
  * the field keeps the bit pattern (rule 26).
  */
@@ -1825,7 +1825,7 @@ export function gameSetPartyGold(gs, gold, flag = 0) {
 }
 
 /**
- * GemRB.GameControlLocateActor (GUIScript.cpp:3249–3266) — `-1` clears the last actor, anything
+ * GemRB.GameControlLocateActor (GUIScript.cpp:3250–3267) — `-1` clears the last actor, anything
  * else makes that party slot the sender for the next SetGlobal. The portrait pane's hover actions
  * are the negative form (`pst/PortraitWindow.py:55`).
  */
@@ -1843,10 +1843,10 @@ export function gameControlLocateActor(gs, globalID = -1) {
 }
 
 /**
- * GemRB.GetSprite (GUIScript.cpp:3519–3563) — a resref (a BAM is tried first, then any
+ * GemRB.GetSprite (GUIScript.cpp:3520–3564) — a resref (a BAM is tried first, then any
  * ImageMgr: MOS/BMP/PNG) or an already-made sprite, plus the gradient/cycle/frame
  * arguments. The fifth argument is upstream's `size` flag: it answers the picture's
- * **dimensions** instead of the picture (`:3533–3541`), which is what
+ * **dimensions** instead of the picture (`:3534–3542`), which is what
  * `MessageWindow.py:118` reads as `["h"]` to size the message pane. Resolution order is
  * upstream's exactly: the BAM factory (`:3526–3531`), then `SpriteFromPy` (`:3533`), and
  * the size dictionary only on that second branch — a BAM that resolved ignores `size`.
@@ -1875,7 +1875,7 @@ export function setBAM(gs, btn, resref, cycle, frame, pal = -1) {
 	if (!btn) return scriptError("SetBAM", "no button");
 	// Button::SetBAM (GUIClasses.py:343–344) — GetSprite(resref, pal, cycle, frame)
 	let sprite = gs.gameData.getAnySprite(resref, cycle, frame, true);
-	// GetSprite (GUIScript.cpp:3555–3562): replace colors 4..15 with the gradient palette
+	// GetSprite (GUIScript.cpp:3556–3563): replace colors 4..15 with the gradient palette
 	if (sprite && pal >= 0) sprite = applyGradient(gs, sprite, pal) ?? sprite;
 	btn.setPicture(sprite);
 	return btn;
@@ -1911,7 +1911,7 @@ export function textAreaSetChapterText(gs, ta, text) {
 	return null;
 }
 
-/** GemRB.TextArea_SetOptions (GUIScript.cpp:4707–4738) — a Python list of strings
+/** GemRB.TextArea_SetOptions (GUIScript.cpp:4725–4756) — a Python list of strings
  * or strrefs becomes the TextArea's selectable options (value = list index). */
 export function textAreaSetOptions(gs, ta, list) {
 	if (!ta) return scriptError("TextArea_SetOptions", "no text area");
@@ -1961,11 +1961,11 @@ export function spriteFromPy(gs, value, dims = null) {
 }
 
 /**
- * `GemRB_Button_SetPicture` (GUIScript.cpp:3371–3399), the one home for GUI scripts
+ * `GemRB_Button_SetPicture` (GUIScript.cpp:3372–3400), the one home for GUI scripts
  * that call `Button.SetPicture`: a null picture (Python `None`) clears the button outright;
- * otherwise both arguments go through SpriteFromPy (:3385, :3389)
+ * otherwise both arguments go through SpriteFromPy (:3386, :3390)
  * — a resref is looked up, a sprite passes through — then the first picture, else the
- * default one, else a cleared picture plus the logged refusal (:3391–3395).
+ * default one, else a cleared picture plus the logged refusal (:3392–3396).
  * @param {object} gs the GUI-script facade
  * @param {object} btn
  * @param {string|object|null} picture
@@ -1974,7 +1974,7 @@ export function spriteFromPy(gs, value, dims = null) {
  */
 export function buttonSetPicture(gs, btn, picture, defaultPicture = null) {
 	if (!btn) return scriptError("Button_SetPicture", "no button");
-	// :3380–3382 — `None` (null here) clears the picture and the default is never tried: a
+	// :3381–3383 — `None` (null here) clears the picture and the default is never tried: a
 	// portraitless PC's GetPlayerPortrait()["Sprite"] is None (PythonConversions.h:53–60,
 	// :88), so its button goes blank rather than showing NOPORT* (CHU-51). Only a picture
 	// that fails to load (a missing resref, "") falls back to the default.
@@ -1989,10 +1989,10 @@ export function buttonSetPicture(gs, btn, picture, defaultPicture = null) {
 }
 
 /**
- * The gradient half of `GemRB.GetSprite` (GUIScript.cpp:3555–3562): the picture is copied
+ * The gradient half of `GemRB.GetSprite` (GUIScript.cpp:3556–3563): the picture is copied
  * and palette entries 4..15 are replaced with `core->GetPalette16(palidx)`'s first twelve
  * colours (`Palette::CopyColors`). A picture without a palette aborts the call upstream —
- * `ABORT_IF_NULL(pal)` (:3558) — so the answer here is null, logged (rule 12).
+ * `ABORT_IF_NULL(pal)` (:3559) — so the answer here is null, logged (rule 12).
  * @param {object} gs the GUI-script facade (`getPalette16` is core->GetPalette16)
  * @param {object} sprite
  * @param {number} palidx the gradient index
@@ -2010,10 +2010,10 @@ function applyGradient(gs, sprite, palidx) {
 		);
 		return null; // ABORT_IF_NULL(pal)
 	}
-	// GUIScript.cpp:3557 — static_cast<uint8_t>(palidx): a creature file stores a colour as its
+	// GUIScript.cpp:3558 — static_cast<uint8_t>(palidx): a creature file stores a colour as its
 	// byte four times (0x63636363), and only the low byte is the gradient (SWATCH-1). Port
 	// deviation: from gradient 128 up the packed number is negative in C++, which skips the
-	// recolouring there (:3550); a stat is unsigned here, so those swatches are coloured too.
+	// recolouring there (:3551); a stat is unsigned here, so those swatches are coloured too.
 	const pal16 = gs?.getPalette16?.(palidx & 0xff) ?? null;
 	if (!pal16) {
 		Log(LogLevel.ERROR, "GUIScript", "GetSprite: no gradient palette {}", palidx);
@@ -2024,29 +2024,29 @@ function applyGradient(gs, sprite, palidx) {
 	return copy;
 }
 
-/** GemRB.View_SetBackground (GUIScript.cpp:2242–2266): None clears the background,
- * a colour dict (PyDict_Check, :2254) becomes `SetBackground(nullptr, &color)` — a flat
- * fill with no sprite — and anything else goes through SpriteFromPy (:2257–2263):
+/** GemRB.View_SetBackground (GUIScript.cpp:2243–2267): None clears the background,
+ * a colour dict (PyDict_Check, :2255) becomes `SetBackground(nullptr, &color)` — a flat
+ * fill with no sprite — and anything else goes through SpriteFromPy (:2258–2264):
  * a resref resolves to its ImageMgr sprite, a sprite is used as it is. A colour handed
  * to View::setBackground as the sprite would be blitted (its missing Frame threw while
  * drawing GUIOPTExtra's full-screen window). A colour carries r/g/b and no Frame; a
  * Sprite2D always has a Frame. */
 export function viewSetBackground(view, background, gs = null) {
 	if (background == null) {
-		view.setBackground(null); // :2252–2253
+		view.setBackground(null); // :2253–2254
 		return;
 	}
 	if (typeof background !== "string" && typeof background.r === "number" && !background.Frame) {
-		view.setBackground(null, background); // :2254–2256 ColorFromPy
+		view.setBackground(null, background); // :2255–2257 ColorFromPy
 		return;
 	}
-	const sprite = spriteFromPy(gs, background); // :2257–2263
+	const sprite = spriteFromPy(gs, background); // :2258–2264
 	if (sprite) view.setBackground(sprite);
 	// a string that did not resolve leaves the background as it was, with the
 	// SpriteFromPy log naming the resource (rule 12); upstream raised out of the call
 }
 
-/** GemRB.Control_SetVarAssoc (GUIScript.cpp:1854–1885) — bind a GUI dictionary
+/** GemRB.Control_SetVarAssoc (GUIScript.cpp:1855–1886) — bind a GUI dictionary
  * variable (and optionally a value range) to the control; SetValue then mirrors
  * the value into the dictionary. Sliders keep the variable as a multiplier. */
 export function controlSetVarAssoc(
@@ -2063,7 +2063,7 @@ export function controlSetVarAssoc(
 	const name = String(varName ?? "");
 	const dict = getGuiDictionary();
 	const realVal = dict.get(name) ?? 0;
-	// The binding takes unsigned ints for the range (GUIScript.cpp:1858–1861 `PARSE_ARGS(… "OOO|II" …)`),
+	// The binding takes unsigned ints for the range (GUIScript.cpp:1859–1862 `PARSE_ARGS(… "OOO|II" …)`),
 	// so a negative range end wraps — GUISPL's `SetVarAssoc("SpellTopIndex", v, 0, known - 8)` on a
 	// three-spell page passes max = 0xfffffffb, and Control::SetValue's Clamp then leaves the scroll
 	// position alone instead of collapsing it to the min. Keep the wrap: it is upstream's behaviour.
@@ -2077,12 +2077,12 @@ export function controlSetVarAssoc(
 	return null;
 }
 
-/** GemRB.Control_SetColor (GUIScript.cpp:1227–1252) — per-type text color law:
+/** GemRB.Control_SetColor (GUIScript.cpp:1225–1250) — per-type text color law:
  * a button's text (or background on COLOR_BACKGROUND), a label's text plus the
  * UseColor flag, a text area's per-index palette slot. */
 export function controlSetColor(_gs, control, pyColor, colorType = COLOR_TYPE.NORMAL) {
 	if (!control) return scriptError("Control_SetColor", "no control");
-	// :1235 — a script hands over a dict; unconverted, the font drawing threw on it (IWD2COLOR-1)
+	// :1233 — a script hands over a dict; unconverted, the font drawing threw on it (IWD2COLOR-1)
 	const color = colorFromPy(pyColor);
 	if (control.ControlType === ControlType.BUTTON) {
 		control.setTextColor(color, colorType === COLOR_TYPE.BACKGROUND);
@@ -2095,7 +2095,7 @@ export function controlSetColor(_gs, control, pyColor, colorType = COLOR_TYPE.NO
 	return null;
 }
 
-/** GemRB.GetPlayerPortrait (GUIScript.cpp:6048–6069) — { Sprite, ResRef } for a
+/** GemRB.GetPlayerPortrait (GUIScript.cpp:6066–6087) — { Sprite, ResRef } for a
  * party slot, or null when the slot has no actor. `which` is SmallOrLarge. */
 export function getPlayerPortrait(gs, partyID, which = 0) {
 	// GUIScript.cpp's GemRB_GetPlayerPortrait parses an int PartyID and calls
@@ -2113,7 +2113,7 @@ export function getPlayerPortrait(gs, partyID, which = 0) {
 	};
 }
 
-/** GemRB.FillPlayerInfo (GUIScript.cpp:6324–6377) — apply the chosen portraits,
+/** GemRB.FillPlayerInfo (GUIScript.cpp:6342–6395) — apply the chosen portraits,
  * rebuild the animation id (avprefix chain), optionally clear the chargen PCStats
  * (keeping away-time, happiness, sound folder/set and portrait states), drop the
  * hover flag, and force-reinit the action bar. */
@@ -2135,7 +2135,7 @@ export function fillPlayerInfo(gs, actor, portrait1 = null, portrait2 = null, cl
 	}
 
 	// clear several fields (only useful for chargen; upstream notes it matters in
-	// iwd2 today) — fixes random action-bar mess, kill stats, join time (:6357–6372)
+	// iwd2 today) — fixes random action-bar mess, kill stats, join time (:6375–6390)
 	if (clear) {
 		const old = actor.PCStats;
 		if (old) {
@@ -2153,14 +2153,14 @@ export function fillPlayerInfo(gs, actor, portrait1 = null, portrait2 = null, cl
 	actor.setOver(false);
 	actor.initButtons(actor.getActiveClass?.() ?? 0, true);
 
-	// what about multiplayer? (:6375–6378)
+	// what about multiplayer? (:6393–6396)
 	if (actor.InParty === 1 && gs.hasFeature?.(GFFlags.HAS_DPLAYER)) {
 		actor.setScript("DPLAYER3", SCR.DEFAULT, false);
 	}
 	return true;
 }
 
-/** SetLeavePartyDialogFile (Actions.cpp:3676–3695) — swap the dialog to the
+/** SetLeavePartyDialogFile (Actions.cpp:3679–3698) — swap the dialog to the
  * pdialog POST row before the leave dialog starts. */
 function setLeavePartyDialogFile(gs, actor) {
 	const game = gs.getGame();
@@ -2179,16 +2179,16 @@ function setLeavePartyDialogFile(gs, actor) {
 	actor.setDialog(resRef);
 }
 
-/** GemRB.LeaveParty (GUIScript.cpp:10436–10455) — optionally start the leave
+/** GemRB.LeaveParty (GUIScript.cpp:10455–10474) — optionally start the leave
  * dialog, then remove the member without returning critical items. */
 export function leaveParty(gs, globalId, initDialog = 0) {
 	const game = gs.getGame();
-	// GUIScript.cpp:10441,123–132 — GET_ACTOR_GLOBAL accepts party slots as well.
+	// GUIScript.cpp:10460,123–132 — GET_ACTOR_GLOBAL accepts party slots as well.
 	const actor = globalId > 1000 ? game?.getActorByGlobalID(globalId) : game?.findPC(globalId);
 	if (!actor) return scriptError("LeaveParty", "actor not found", globalId);
 	if (initDialog) {
 		if (initDialog === 2) setLeavePartyDialogFile(gs, actor);
-		// GUIScript.cpp:10447 — GetBase returns ieDword, so a dead member (stored
+		// GUIScript.cpp:10466 — GetBase returns ieDword, so a dead member (stored
 		// below zero here) still counts as > 0 upstream and gets Stop() + the leave
 		// dialogue; without the fold the farewell never ran (SIGN-5).
 		if (actor.getBase(IE.IE_HITPOINTS) >>> 0 > 0) {
@@ -2201,7 +2201,7 @@ export function leaveParty(gs, globalId, initDialog = 0) {
 	return null;
 }
 
-/** RunRestScripts (GUIScript.cpp:11536–11574): run the living party's pre-rest scripts. */
+/** RunRestScripts (GUIScript.cpp:11552–11594): run the living party's pre-rest scripts. */
 export function runRestScripts(gs) {
 	const game = gs.getGame();
 	const runtime = game?.services.scriptRuntime;
@@ -2213,7 +2213,7 @@ export function runRestScripts(gs) {
 	if (pdialog.getColumnIndex("DREAM_SCRIPT_FILE") < 0) return false;
 	const column = game.expansion === GAME_TOB ? "25DREAM_SCRIPT_FILE" : "DREAM_SCRIPT_FILE";
 	let handled = false;
-	// GUIScript.cpp:11554–11558 walks the living backward.
+	// GUIScript.cpp:11574–11578 walks the living backward.
 	for (let i = game.getPartySize(true) - 1; i >= 0; i--) {
 		const actor = game.getPC(i, true);
 		const row = pdialog.getRowIndex(actor.getScriptName());
@@ -2230,7 +2230,7 @@ export function runRestScripts(gs) {
 	return handled;
 }
 
-/** GemRB.SetupQuickItemSlot (GUIScript.cpp:10899–10919): set a quick slot's item
+/** GemRB.SetupQuickItemSlot (GUIScript.cpp:10918–10938): set a quick slot's item
  * and ability header, recaching weapon info. */
 export function setupQuickItemSlot(gs, actor, qslotID, slot, headerIndex = 0, translation = 1) {
 	const realSlot = translation ? gs.getGame().slotTable.querySlot(slot) : slot;
@@ -2240,29 +2240,29 @@ export function setupQuickItemSlot(gs, actor, qslotID, slot, headerIndex = 0, tr
 	inv.cacheAllWeaponInfo(); // after SetupQuickSlot so QuickWeaponHeaders is updated
 }
 
-/** GemRB.SetupQuickSpell (GUIScript.cpp:10805–10829): bind a memorized spell to a
+/** GemRB.SetupQuickSpell (GUIScript.cpp:10824–10848): bind a memorized spell to a
  * quick-spell slot; returns the spell's target type. */
 export function setupQuickSpell(gs, actor, slot, which, type) {
 	if (!actor.PCStats) return null; // no quick slots, not fatal
 	const spelldata = actor.spellbook.getSpellInfo(type, which);
 	if (!spelldata?.spellName) return scriptError("SetupQuickSpell", "Spell not found");
 	actor.PCStats.QuickSpells[slot] = spelldata.spellName;
-	actor.PCStats.QuickSpellBookType[slot] = type & 0xff; // GUIScript.cpp:10826 static_cast<ieByte> (QSLOT50-4)
+	actor.PCStats.QuickSpellBookType[slot] = type & 0xff; // GUIScript.cpp:10845 static_cast<ieByte> (QSLOT50-4)
 	return spelldata.Target;
 }
 
 /**
- * RestParty (GUIScript.cpp:11597–11635): ask CanPartyRest, then rest with only
- * Area|NoRepeats left in the flags (:11631). `ErrorMsg` is a **StrRef** — the
+ * RestParty (GUIScript.cpp:11617–11655): ask CanPartyRest, then rest with only
+ * Area|NoRepeats left in the flags (:11651). `ErrorMsg` is a **StrRef** — the
  * rest-error windows and MenuWindow's DisplayString consume it directly.
  *
  * Deviation (port, documented here): `Game.canPartyRest` reports the
  * `strings.2da` **row name** it refused on (plus a raw StrRef for the EE
- * no-rest opcode, Game.cpp:1758), where upstream writes the StrRef straight
+ * no-rest opcode, Game.cpp:1781), where upstream writes the StrRef straight
  * through `*err`. This binding owns the row-name → StrRef step, so every caller
  * — the GUI scripts, the boot facade's own `restParty` seam — gets upstream's
  * value shape from one place (rule 4), and an unresolvable row falls back to the
- * generic MayNotRest exactly like GUIScript.cpp:11611–11617.
+ * generic MayNotRest exactly like GUIScript.cpp:11631–11637.
  */
 export function restParty(gs, flags, dream, hp) {
 	const game = gs.getGame?.() ?? gs.game;
@@ -2280,7 +2280,7 @@ export function restParty(gs, flags, dream, hp) {
 }
 
 /** The row-name → StrRef half of the deviation above. A numeric reason is
- * already a StrRef (`ieStrRef(fx->Parameter1)`, Game.cpp:1758). */
+ * already a StrRef (`ieStrRef(fx->Parameter1)`, Game.cpp:1781). */
 function restErrorStrRef(gs, game, reason) {
 	if (typeof reason === "number" || typeof reason === "bigint") return Number(reason);
 	const displaymsg = game.services?.displaymsg ?? gs.displaymsg ?? null;
@@ -2304,7 +2304,7 @@ function restErrorStrRef(gs, game, reason) {
 	return fallback;
 }
 
-/** Button_SetSpellIcon (GUIScript.cpp:6380–6425) — memorized or spellbook icon. */
+/** Button_SetSpellIcon (GUIScript.cpp:6398–6443) — memorized or spellbook icon. */
 export function setSpellIcon(gs, btn, spellResRef, type, tooltip = 0, functionKey = 0) {
 	if (!btn) return scriptError("SetSpellIcon", "no button");
 	if (!spellResRef) {
@@ -2320,7 +2320,7 @@ export function setSpellIcon(gs, btn, spellResRef, type, tooltip = 0, functionKe
 	const iconResRef = type ? spell.ext_headers?.[0]?.memorisedIcon : spell.SpellbookIcon;
 	const af = gs.gameData.getFactoryResource(iconResRef, SClassID.IE_BAM_CLASS_ID, true);
 	if (!af) return scriptError("SetSpellIcon", `${iconResRef} BAM not found`);
-	// PST packs four states in cycle 0; others overlay one picture (GUIScript.cpp:6408–6417)
+	// PST packs four states in cycle 0; others overlay one picture (GUIScript.cpp:6426–6435)
 	if ((af.cycles[0]?.FramesCount ?? 0) === 4) {
 		btn.setImage(ButtonImage.Unpressed, af.getFrame(0, 0));
 		btn.setImage(ButtonImage.Pressed, af.getFrame(1, 0));
@@ -2329,9 +2329,9 @@ export function setSpellIcon(gs, btn, spellResRef, type, tooltip = 0, functionKe
 	} else {
 		btn.setPicture(af.getFrame(0, 0));
 	}
-	// SetViewTooltipFromRef (GUIScript.cpp:1399–1405, called at :6438): resolve
+	// SetViewTooltipFromRef (GUIScript.cpp:1397–1403, called at :6456): resolve
 	// the spell-name StrRef to text. The hotkey rides along only with a tooltip
-	// (:6439 SetHotKey(GEM_FUNCTIONX(Function), 0, true) — w8 V3).
+	// (:6457 SetHotKey(GEM_FUNCTIONX(Function), 0, true) — w8 V3).
 	if (tooltip) {
 		if (typeof gs.getString === "function") btn.setTooltip(gs.getString(spell.SpellName));
 		else scriptError("SetSpellIcon", "gs.getString missing for tooltip StrRef");
@@ -2340,7 +2340,7 @@ export function setSpellIcon(gs, btn, spellResRef, type, tooltip = 0, functionKe
 	return null;
 }
 
-/** GemRB.GetInventoryInfo (GUIScript.cpp:8778–8800). */
+/** GemRB.GetInventoryInfo (GUIScript.cpp:8797–8819). */
 export function getInventoryInfo(gs, actor) {
 	const magicSlot = Inventory.getMagicSlot();
 	return {
@@ -2352,7 +2352,7 @@ export function getInventoryInfo(gs, actor) {
 	};
 }
 
-/** GemRB.GetJournalSize (GUIScript.cpp:5004–5027) — entries of one chapter, in
+/** GemRB.GetJournalSize (GUIScript.cpp:5022–5045) — entries of one chapter, in
  * one section (section -1 counts every section). */
 export function getJournalSize(game, chapter, section = -1) {
 	if (!game?.journal) {
@@ -2367,7 +2367,7 @@ export function getJournalSize(game, chapter, section = -1) {
 	return count;
 }
 
-/** GemRB.GetJournalEntry (GUIScript.cpp:5043–5070) — the chapter/section-local
+/** GemRB.GetJournalEntry (GUIScript.cpp:5061–5088) — the chapter/section-local
  * entry index as the Python dict {Text, GameTime, Section, Chapter}, or null. */
 export function getJournalEntry(game, chapter, index, section = -1) {
 	if (!game?.journal) {
@@ -2380,7 +2380,7 @@ export function getJournalEntry(game, chapter, index, section = -1) {
 		if ((section === -1 || section === je.section) && chapter === je.chapter) {
 			if (index === count) {
 				return {
-					// GUIScript.cpp:5055–5057 — `"Text", (signed) je->Text` and a `"i"` vararg
+					// GUIScript.cpp:5073–5075 — `"Text", (signed) je->Text` and a `"i"` vararg
 					// read back as an int, so both fields reach the window signed
 					// (JRNL-DICT-SIGN-1); Section/Chapter are ieByte cells.
 					Text: je.strRef | 0,
@@ -2395,7 +2395,7 @@ export function getJournalEntry(game, chapter, index, section = -1) {
 	return null;
 }
 
-/** GemRB.SetJournalEntry (GUIScript.cpp:5087–5125). A numeric ref with section
+/** GemRB.SetJournalEntry (GUIScript.cpp:5105–5143). A numeric ref with section
  * -1 deletes (INVALID clears the whole journal); a non-numeric argument is new
  * text, allocated through `updateString(text)` (core->GetNextStrRef +
  * UpdateString). Chapter -1 means the current GLOBAL CHAPTER. */
@@ -2433,17 +2433,17 @@ export function setJournalEntry(
 		return;
 	}
 	let group = chapter;
-	// GUIScript.cpp:5090/5118 — `chapter` is an ieDword starting at -1, so the "current chapter"
+	// GUIScript.cpp:5108/5118 — `chapter` is an ieDword starting at -1, so the "current chapter"
 	// sentinel is all-ones and both spellings fire it (JRN30-2).
 	if (group >>> 0 === 0xffffffff) group = game.getGlobal("CHAPTER", -1);
 	// GUIJRNL.py:118–122 passes the page's chapter for a new note. Upstream
-	// GUIScript.cpp:5118–5121 passes it as the GROUP only — the entry's own chapter keeps
-	// coming from the CHAPTER global inside AddJournalEntry (Game.cpp:1042–1045).
+	// GUIScript.cpp:5136–5139 passes it as the GROUP only — the entry's own chapter keeps
+	// coming from the CHAPTER global inside AddJournalEntry (Game.cpp:1046–1049).
 	game.journal.addJournalEntry(strRef, dest, group, feedback);
 }
 
 /** Update the selected user note in place. The text uses the same TLK override
- * as SetJournalEntry (GUIScript.cpp:5104–5108), and the journal keeps its date
+ * as SetJournalEntry (GUIScript.cpp:5122–5126), and the journal keeps its date
  * and chapter. GUIJRNL.py:220–222 leaves the edit action for the UI to wire. */
 export function updateJournalNote(game, ref, chapter, text, updateString) {
 	const entry = game?.journal?.findJournalEntry(ref);
@@ -2470,13 +2470,13 @@ export function updateJournalNote(game, ref, chapter, text, updateString) {
  * GemRB.GetKnownSpell / GetKnownSpellsCount / GetMemorizedSpell /
  * GetMemorizedSpellsCount / MemorizeSpell / UnmemorizeSpell / RemoveSpell. */
 
-/** GemRB.GetMemorizableSpellsCount (GUIScript.cpp:8094–8105) — "this isn't in the
+/** GemRB.GetMemorizableSpellsCount (GUIScript.cpp:8112–8123) — "this isn't in the
  * actor's spellbook, handles Wisdom"; Bonus defaults to 1. */
 export function getMemorizableSpellsCount(gs, actor, spellType, level, bonus = 1) {
 	return actor.spellbook.getMemorizableSpellsCount(spellType, level, Boolean(bonus));
 }
 
-/** GemRB.GetKnownSpellsCount (GUIScript.cpp:8190–8205): Level < 0 sums the nine levels. */
+/** GemRB.GetKnownSpellsCount (GUIScript.cpp:8208–8223): Level < 0 sums the nine levels. */
 export function getKnownSpellsCount(gs, actor, spellType, level = -1) {
 	if (level < 0) {
 		let tmp = 0;
@@ -2486,14 +2486,14 @@ export function getKnownSpellsCount(gs, actor, spellType, level = -1) {
 	return actor.spellbook.getKnownSpellsCount(spellType, level);
 }
 
-/** GemRB.GetKnownSpell (GUIScript.cpp:8227–8238) — { SpellResRef }. */
+/** GemRB.GetKnownSpell (GUIScript.cpp:8245–8256) — { SpellResRef }. */
 export function getKnownSpell(gs, actor, spellType, level, index) {
 	const ks = actor.spellbook.getKnownSpell(spellType, level, index);
 	if (!ks) return scriptError("GetKnownSpell", "Spell not found!");
 	return { SpellResRef: ks.SpellResRef };
 }
 
-/** GemRB.GetMemorizedSpellsCount (GUIScript.cpp:8262–8279): Level < 0 asks the
+/** GemRB.GetMemorizedSpellsCount (GUIScript.cpp:8280–8297): Level < 0 asks the
  * castable-spell cache size when castable, else the whole-book count. */
 export function getMemorizedSpellsCount(gs, actor, spellType, level, castable) {
 	const book = actor.spellbook;
@@ -2505,7 +2505,7 @@ export function getMemorizedSpellsCount(gs, actor, spellType, level, castable) {
 	return book.getMemorizedSpellsCount(spellType, level, castable);
 }
 
-/** GemRB.GetMemorizedSpell (GUIScript.cpp:8301–8313) — { SpellResRef, Flags };
+/** GemRB.GetMemorizedSpell (GUIScript.cpp:8319–8331) — { SpellResRef, Flags };
  * Flags is "castable" (0 = spent). */
 export function getMemorizedSpell(gs, actor, spellType, level, index) {
 	const ms = actor.spellbook.getMemorizedSpell(spellType, level, index);
@@ -2513,7 +2513,7 @@ export function getMemorizedSpell(gs, actor, spellType, level, index) {
 	return { SpellResRef: ms.SpellResRef, Flags: ms.Flags };
 }
 
-/** GemRB.RemoveSpell (GUIScript.cpp:8613–8635). Two forms, exactly as upstream
+/** GemRB.RemoveSpell (GUIScript.cpp:8632–8654). Two forms, exactly as upstream
  * probes the argument tuple: (actor, resref) → whether it was known, then it is
  * removed from every book; (actor, type, level, index) → removes that one known
  * entry and its memorizations, returning success. */
@@ -2530,7 +2530,7 @@ export function removeSpell(gs, actor, ...rest) {
 	return actor.spellbook.removeKnownSpell(ks);
 }
 
-/** GemRB.MemorizeSpell (GUIScript.cpp:8698–8718) — memorize the known spell at
+/** GemRB.MemorizeSpell (GUIScript.cpp:8717–8737) — memorize the known spell at
  * `index`; innate books auto-refresh ("memorisation defaults to depleted"). */
 export function memorizeSpell(gs, actor, spellType, level, index, enabled = 0) {
 	const ks = actor.spellbook.getKnownSpell(spellType, level, index);
@@ -2544,7 +2544,7 @@ export function memorizeSpell(gs, actor, spellType, level, index, enabled = 0) {
 	return actor.spellbook.memorizeSpell(ks, usable);
 }
 
-/** GemRB.UnmemorizeSpell (GUIScript.cpp:8741–8760) — drop the memorized spell at
+/** GemRB.UnmemorizeSpell (GUIScript.cpp:8760–8779) — drop the memorized spell at
  * `index`; `onlyDepleted` limits removal to a spent (1) or unspent (2) copy. */
 export function unmemorizeSpell(gs, actor, spellType, level, index, onlyDepleted = 0) {
 	const ms = actor.spellbook.getMemorizedSpell(spellType, level, index);
@@ -2554,7 +2554,7 @@ export function unmemorizeSpell(gs, actor, spellType, level, index, onlyDepleted
 		: actor.spellbook.unmemorizeKnownSpell(ms);
 }
 
-/** GemRB.PrepareSpontaneousCast (GUIScript.cpp:11148–11169) — deplete the memorized
+/** GemRB.PrepareSpontaneousCast (GUIScript.cpp:11167–11188) — deplete the memorized
  * copy (`UnmemorizeSpell(resref, true, 2)`: only the non-depleted one, flagged spent),
  * rebuild `spellinfo` from every known spell of `type`, and return the replacement's
  * spellinfo index minus one — `ActionsWindow.py:1117–1122` then casts that index.
@@ -2566,7 +2566,7 @@ export function prepareSpontaneousCast(gs, actor, spellRef, type, level, replace
 	return actor.spellbook.findSpellInfoByName(replacementSpell, 1 << type).index - 1;
 }
 
-/** GemRB.HasSpecialSpell (GUIScript.cpp:11729–11752) — memorized spell whose splspec.2da
+/** GemRB.HasSpecialSpell (GUIScript.cpp:11749–11772) — memorized spell whose splspec.2da
  * row carries the requested flag bit (`useup` rides into Spellbook::HaveSpell as flags). */
 export function hasSpecialSpell(gs, actor, specialType, useup = 0) {
 	const special = gs.gameData.getSpecialSpells();
@@ -2581,7 +2581,7 @@ export function hasSpecialSpell(gs, actor, specialType, useup = 0) {
 	return false;
 }
 
-// ReadSpecialItems (GUIScript.cpp:7786–7798) — itemspec.2da: row name = resref,
+// ReadSpecialItems (GUIScript.cpp:7804–7816) — itemspec.2da: row name = resref,
 // column 0 = the special-use bitfield (1 = identify). Cached like the C++ statics.
 let specialItems = null;
 
@@ -2600,7 +2600,7 @@ function readSpecialItems(gs) {
 	return specialItems;
 }
 
-/** GemRB.HasSpecialItem (GUIScript.cpp:11673–11712) — itemtype 1 = identify. The
+/** GemRB.HasSpecialItem (GUIScript.cpp:11693–11732) — itemtype 1 = identify. The
  * candidate must still have charges (Usages[0]); `useup` spends one use through
  * UseItem with the silent/fake/no-aura flags. */
 export function hasSpecialItem(gs, actor, itemtype, useup = 0) {
@@ -2611,20 +2611,20 @@ export function hasSpecialItem(gs, actor, itemtype, useup = 0) {
 		slot = actor.inventory.findItem(specialItems[i].resref, 0);
 		if (slot === -1) continue;
 		const si = actor.inventory.getSlotItem(slot);
-		// "check if candidate is good enough — not depleted" (:11692). The `continue` leaves
+		// "check if candidate is good enough — not depleted" (:11712). The `continue` leaves
 		// `slot` set, exactly as upstream does, so a depleted candidate still reaches the
-		// `UseItem` call below (:11705–11709) and its result is what the binding answers —
+		// `UseItem` call below (:11725–11729) and its result is what the binding answers —
 		// the port used to answer 0 without ever calling it (ITEM23-F2).
 		if (!si?.Usages[0]) continue;
 		if (useup) break;
 		return 1;
 	}
-	if (slot < 0) return 0; // :11701–11703 — nothing matched at all
+	if (slot < 0) return 0; // :11721–11723 — nothing matched at all
 	if (useup) return actor.useItem(slot, 0, actor, UI_SILENT | UI_FAKE | UI_NOAURA) ? 1 : 0;
 	return useup;
 }
 
-// ExtractPaths (GUIScript.cpp:4582–4608) — collect directory entry names without
+// ExtractPaths (GUIScript.cpp:4600–4626) — collect directory entry names without
 // their extension; CHR_SOUNDS also drops the trailing soundset letter.
 function extractPaths(strings, dirIt, type, dirs) {
 	if (!dirIt.valid()) return;
@@ -2641,7 +2641,7 @@ function extractPaths(strings, dirIt, type, dirs) {
 	} while (dirIt.next().valid());
 }
 
-/** TextArea::ListResources (GUIScript.cpp:4626–4701) — list the resources of a type
+/** TextArea::ListResources (GUIScript.cpp:4644–4719) — list the resources of a type
  * as selectable options in the TextArea, from the game dir and the (empty on this
  * host) profile dir, sorted. Returns the option strings. `gs.getResourceDirectory`
  * is the Interface::GetResourceDirectory seam. */
@@ -2672,7 +2672,7 @@ export function textAreaListResources(gs, textArea, type, flags = 0) {
 		if (localized) directories.unshift(localized);
 	}
 	const strings = [];
-	// The same format filters apply to each directory (GUIScript.cpp:4637–4685).
+	// The same format filters apply to each directory (GUIScript.cpp:4655–4703).
 	for (const dirIt of directories) {
 		if (nameFilter) dirIt.setFilterPredicate(nameFilter, true);
 		dirIt.setFlags(itflags, true);
@@ -2697,7 +2697,7 @@ export function textAreaListResources(gs, textArea, type, flags = 0) {
 }
 
 /**
- * GetSystemVariable's index values (GUIScript.cpp:9634–9655 doc block; the
+ * GetSystemVariable's index values (GUIScript.cpp:9653–9674 doc block; the
  * `SV_*` constants GemRB.h defines for the binding). The GUIScript-side copies
  * (GameCheck.js, GUIOPTExtra.js) mirror GUIDefines.py's own imports; this table
  * is the binding's list, which is what the boot service needs.
@@ -2714,10 +2714,10 @@ export const SV = Object.freeze({
 });
 
 /**
- * GemRB.GetSystemVariable (GUIScript.cpp:9657–9697): report `core->config`'s
+ * GemRB.GetSystemVariable (GUIScript.cpp:9676–9716): report `core->config`'s
  * screen/path attributes, the static `EventMgr::TouchInputEnabled`, and
  * `core->INIConfig`. Paths come back as strings, numbers as numbers, and an
- * index outside the list as -1 (`:9691`).
+ * index outside the list as -1 (`:9710`).
  * @param {number} index the SV_* index
  * @param {{config: object, getINIConfig: () => string, touchInput: () => boolean}} services
  *   the `core->` reads: InterfaceConfig (Width/Height/Bpp/GamePath/SavePath/
@@ -2725,7 +2725,7 @@ export const SV = Object.freeze({
  * @returns {number|string} the value, or -1 when the index is unknown
  */
 export function getSystemVariable(index, services) {
-	// GUIScript.cpp:9657–9697. `int value = 0; path_t path;` and the tail is
+	// GUIScript.cpp:9676–9716. `int value = 0; path_t path;` and the tail is
 	// `if (path.length()) return PyString(path); else return PyLong(value);` — so the four PATH ids
 	// answer the path when it is set and the **int 0** when it is not (never ""), while the numeric
 	// ids answer InterfaceConfig's own defaults: Bpp 32, Width 640, Height 480 (InterfaceConfig.h:83,
@@ -2790,7 +2790,7 @@ export function getGameString(index, game) {
 }
 
 /* ==========================================================================
- * The GemRB Python module surface (GUIScript.cpp:12811–13136 method table).
+ * The GemRB Python module surface (GUIScript.cpp:12831–13157 method table).
  *
  * The port has no Python interpreter: GUI scripts are JS modules that import the
  * engine classes, and the host drives the game through `guiScriptSvc` (the free
@@ -2808,7 +2808,7 @@ export function getGameString(index, game) {
  * hands the store a shopper (wave 18 W18-S4-02). */
 const storeServices = (gs) => ({ game: gs?.getGame?.() ?? null });
 
-/** GemRB.GemRB_LoadSymbol (GUIScript.cpp:923–935) — LoadSymbol(.ids) → Symbol. */
+/** GemRB.GemRB_LoadSymbol (GUIScript.cpp:921–933) — LoadSymbol(.ids) → Symbol. */
 function loadSymbol(gs, resref) {
 	const table = gs.loadSymbol?.(resref);
 	if (!table) {
@@ -2857,9 +2857,9 @@ function findInfoPoint(gs, name) {
 	return null;
 }
 
-/** StoreActionType::Optional (Store.h:38) — the button table's "only if the store
+/** StoreActionType::Optional (Store.h:39) — the button table's "only if the store
  * allows it" marker. */
-/** storebuttons (GUIScript.cpp:7047–7089) — the per-store-type button order, before
+/** storebuttons (GUIScript.cpp:7065–7107) — the per-store-type button order, before
  * the Optional filtering. Values are StoreActionType. */
 const storeButtonTable = [
 	// Store
@@ -2933,7 +2933,7 @@ const storeButtonTable = [
 		StoreActionType.None,
 	],
 ];
-/** storeBits (GUIScript.cpp:7098–7099) — the Flag each optional button needs. */
+/** storeBits (GUIScript.cpp:7116–7117) — the Flag each optional button needs. */
 const storeActionBits = {
 	[StoreActionType.BuySell]: StoreActionFlags.Buy | StoreActionFlags.Sell,
 	[StoreActionType.Identify]: StoreActionFlags.ID,
@@ -2947,7 +2947,7 @@ const storeActionBits = {
 /** GUIScript.cpp's `rhstore` static (the two-window container view's second store). */
 let rhStore = null;
 
-/** GemRB_LoadRighthandStore (GUIScript.cpp:6677–6690) — the *argument* is the store to load;
+/** GemRB_LoadRighthandStore (GUIScript.cpp:6695–6708) — the *argument* is the store to load;
  * a different store already open is saved to the cache first. The one home for upstream's
  * `rhstore`: the GUI scripts read it through `getRighthandStore` (round 38, STORE17-F10). */
 export function loadRighthandStore(gs, resref) {
@@ -2958,13 +2958,13 @@ export function loadRighthandStore(gs, resref) {
 		Log(LogLevel.ERROR, "GUIScript", "LoadRighthandStore: store '{}' is unavailable", resref);
 	}
 	if (rhStore && rhStore !== store) gs.gameData?.saveStore?.(rhStore);
-	// GUIScript.cpp:6688 — `rhstore = newrhstore;`, null included. Keeping the old store here
+	// GUIScript.cpp:6706 — `rhstore = newrhstore;`, null included. Keeping the old store here
 	// (`store ?? rhStore`) held one that `SaveStore` had just written back to the cache (RV58-1).
 	rhStore = store;
 	return rhStore;
 }
 
-/** GemRB_CloseRighthandStore (GUIScript.cpp:6705–6710): save it to the cache, then unload.
+/** GemRB_CloseRighthandStore (GUIScript.cpp:6723–6728): save it to the cache, then unload.
  * The save is upstream's (`gamedata->SaveStore(rhstore)`), and the port skipped it until
  * round 38. */
 export function closeRighthandStore(gs) {
@@ -2985,7 +2985,7 @@ function regionFromRect(r) {
 	return new Region();
 }
 
-/** GetView (GUIScript.cpp:1984's GetView<…>): a scripting ref resolves to its object. */
+/** GetView (GUIScript.cpp:1985's GetView<…>): a scripting ref resolves to its object. */
 function scriptingViewOf(pyView) {
 	if (!pyView) return null;
 	const view = pyView.getObject?.() ?? pyView;
@@ -3027,8 +3027,8 @@ let gameTypeHint = "";
 let gameTypeHintWeight = 0;
 
 /**
- * AddGameTypeHint (GUIScript.cpp:12672–12685) — the highest weight wins and a tie keeps the
- * first hint (a plain `>`, `:12679`). Exported so the autodetect runner can be given a
+ * AddGameTypeHint (GUIScript.cpp:12692–12705) — the highest weight wins and a tie keeps the
+ * first hint (a plain `>`, `:12699`). Exported so the autodetect runner can be given a
  * facade that only carries this one binding.
  * @param {string} type the game type, e.g. "bg2" | "iwd2"
  * @param {number} weight the confidence; standard games stay at or below 100
@@ -3053,7 +3053,7 @@ export function resetGameTypeHint() {
 }
 
 /**
- * GUIScript::Autodetect (GUIScript.cpp:13256–13283) — run every game's `Autodetect` module
+ * GUIScript::Autodetect (GUIScript.cpp:13277–13304) — run every game's `Autodetect` module
  * and answer the winning hint. Upstream walks the `GUIScripts/` directory and executes each
  * `<game>/Autodetect.py` (`:13267`); the port has its modules in a registry passed in (there
  * is no scripts tree on disk). That is the only deviation, and it cannot change the answer:
@@ -3083,7 +3083,7 @@ export function autodetectGameType(svc, modules) {
 const ModalShadow = Object.freeze({ None: 0, Grey: 1, Black: 2 });
 
 /**
- * GemRB.CreateMovement (GUIScript.cpp:2773–2789) — `Map::MoveToNewArea` with the
+ * GemRB.CreateMovement (GUIScript.cpp:2774–2790) — `Map::MoveToNewArea` with the
  * feature-selected travel mode (TEAM_MOVEMENT sends the whole party, `CT_WHOLE`;
  * every other game only the members coming closer, `CT_GO_CLOSER`). Upstream returns
  * None after a synchronous load; a platform whose filesystem is asynchronous
@@ -3154,20 +3154,20 @@ export function createMovement(gs, area, entrance, direction = 0) {
 }
 
 export const PY_BINDINGS = Object.freeze({
-	/* ---- Button (GUIScript.cpp:2386–3637) ---- */
-	/** Button_EnableBorder (GUIScript.cpp:2524–2534). */
+	/* ---- Button (GUIScript.cpp:2387–3638) ---- */
+	/** Button_EnableBorder (GUIScript.cpp:2525–2535). */
 	Button_EnableBorder: (_gs, btn, index, enabled) => {
 		if (!btn) return scriptError("Button_EnableBorder", "no button");
 		btn.enableBorder(index, enabled !== 0);
 		return null;
 	},
-	/** Button_SetAnchor (GUIScript.cpp:2589–2599). */
+	/** Button_SetAnchor (GUIScript.cpp:2590–2600). */
 	Button_SetAnchor: (_gs, btn, x, y) => {
 		if (!btn) return scriptError("Button_SetAnchor", "no button");
 		btn.setAnchor(x, y);
 		return null;
 	},
-	/** Button_SetBorder (GUIScript.cpp:2491–2522) — the C++ signature is
+	/** Button_SetBorder (GUIScript.cpp:2492–2523) — the C++ signature is
 	 * SetBorder(BorderIndex, rgn, color, enabled, filled); the port's own
 	 * setBorder takes (index, color, enabled, filled, rect) and defaults the region
 	 * to the button's frame, which is upstream's `Region(Point(), Dimensions())`. */
@@ -3176,7 +3176,7 @@ export const PY_BINDINGS = Object.freeze({
 		btn.setBorder(index, color, enabled !== 0, filled !== 0, rect ?? null);
 		return null;
 	},
-	/** Button_SetHotKey (GUIScript.cpp:2950–3005): three forms — None clears, a
+	/** Button_SetHotKey (GUIScript.cpp:2951–3006): three forms — None clears, a
 	 * one-character string is a literal key, a longer string names a keymap. */
 	Button_SetHotKey: (gs, btn, key, mods = 0, global = 0) => {
 		if (!btn) return scriptError("Button_SetHotKey", "no button");
@@ -3186,7 +3186,7 @@ export const PY_BINDINGS = Object.freeze({
 		else setKeymapHotKey(gs, btn, String(key), global !== 0);
 		return null;
 	},
-	/** Button_SetItemIcon (GUIScript.cpp:6592–6604) → SetItemIcon (:6550). */
+	/** Button_SetItemIcon (GUIScript.cpp:6610–6622) → SetItemIcon (:6568). */
 	Button_SetItemIcon: (
 		gs,
 		btn,
@@ -3197,7 +3197,7 @@ export const PY_BINDINGS = Object.freeze({
 		item2 = null,
 		bam3 = null,
 	) => setItemIcon(gs, btn, resref, which, tooltip, functionKey, item2 ?? ""),
-	/** Button_SetOverlay (GUIScript.cpp:2439–2461) — SetHorizontalOverlay with the
+	/** Button_SetOverlay (GUIScript.cpp:2440–2462) — SetHorizontalOverlay with the
 	 * ratio clamped (the comment says clipping cannot be used: changing the ratio
 	 * is what starts the colour animation). */
 	Button_SetOverlay: (_gs, btn, clipping, src, dest) => {
@@ -3205,53 +3205,53 @@ export const PY_BINDINGS = Object.freeze({
 		btn.setHorizontalOverlay(Math.min(1, Math.max(0, clipping)), src, dest);
 		return null;
 	},
-	/** Button_SetPictureClipping (GUIScript.cpp:3339–3349). */
+	/** Button_SetPictureClipping (GUIScript.cpp:3340–3350). */
 	Button_SetPictureClipping: (_gs, btn, clip) => {
 		btn.setPictureClipping(clip);
 		return null;
 	},
-	/** Button_SetPushOffset (GUIScript.cpp:2616–2626). */
+	/** Button_SetPushOffset (GUIScript.cpp:2617–2627). */
 	Button_SetPushOffset: (_gs, btn, x, y) => {
 		if (!btn) return scriptError("Button_SetPushOffset", "no button");
 		btn.setPushOffset(x, y);
 		return null;
 	},
-	/** Button_SetState (GUIScript.cpp:3310–3320). */
+	/** Button_SetState (GUIScript.cpp:3311–3321). */
 	Button_SetState: (_gs, btn, state) => {
 		if (!btn) return scriptError("Button_SetState", "no button");
 		btn.setState(state);
 		return null;
 	},
-	/** Button_SetActionIcon (GUIScript.cpp:10569–10581) → SetActionIcon (:10500):
+	/** Button_SetActionIcon (GUIScript.cpp:10588–10600) → SetActionIcon (:10519):
 	 * Python passes (btn, dict, Index[, Function]); the port's setActionIcon takes
 	 * the handlers map last. */
 	Button_SetActionIcon: (gs, btn, handlers, index, functionKey = 0) =>
 		setActionIcon(gs, btn, index, functionKey, handlers ?? {}),
-	/** Button_SetAnimation (GUIScript.cpp:3583–3637). */
+	/** Button_SetAnimation (GUIScript.cpp:3584–3638). */
 	Button_SetAnimation: (gs, btn, resref, cycle = 0, flags = 0, cols = null) =>
 		setAnimation(gs, btn, resref, cycle, flags, cols),
-	/** Button_SetPLT (GUIScript.cpp:3432–3499). */
+	/** Button_SetPLT (GUIScript.cpp:3433–3500). */
 	Button_SetPLT: (gs, btn, ref, colors, type = 0) => setPlt(gs, btn, ref, colors, type),
-	/** Button_SetPicture (GUIScript.cpp:3371–3399): both arguments go through
-	 * SpriteFromPy (:3385, :3389) — a resref is looked up, a sprite passes through —
+	/** Button_SetPicture (GUIScript.cpp:3372–3400): both arguments go through
+	 * SpriteFromPy (:3386, :3390) — a resref is looked up, a sprite passes through —
 	 * then the first picture, else the default one, else a cleared picture plus the
-	 * logged refusal (:3391–3395). */
+	 * logged refusal (:3392–3396). */
 	Button_SetPicture: (gs, btn, picture, defaultPicture = null) =>
 		buttonSetPicture(gs, btn, picture, defaultPicture),
-	/** Button_SetSpellIcon (GUIScript.cpp:6446–6458) → SetSpellIcon (:6400). */
+	/** Button_SetSpellIcon (GUIScript.cpp:6464–6476) → SetSpellIcon (:6418). */
 	Button_SetSpellIcon: (gs, btn, resref, type, tooltip = 0, functionKey = 0) =>
 		setSpellIcon(gs, btn, resref, type, tooltip, functionKey),
-	/** Button_SetSprites (GUIScript.cpp:2386–2420). */
+	/** Button_SetSprites (GUIScript.cpp:2387–2421). */
 	Button_SetSprites: (gs, btn, resref, cycle, unpressed, pressed, selected, disabled) =>
 		setSprites(gs, btn, resref, cycle, unpressed, pressed, selected, disabled),
 
-	/* ---- Control (GUIScript.cpp:1224–1854) ---- */
-	/** Control_QueryText (GUIScript.cpp:1278–1288) → Control::QueryText. */
+	/* ---- Control (GUIScript.cpp:1222–1855) ---- */
+	/** Control_QueryText (GUIScript.cpp:1276–1286) → Control::QueryText. */
 	Control_QueryText: (_gs, ctrl) => {
 		if (!ctrl) return scriptError("Control_QueryText", "no control");
 		return ctrl.queryText();
 	},
-	/** Control_SetAction (GUIScript.cpp:1658–1674) → Control::SetAction(handler,
+	/** Control_SetAction (GUIScript.cpp:1659–1675) → Control::SetAction(handler,
 	 * Action, button, mod, count); controlActionKey packs (type, mod, button, count). */
 	Control_SetAction: (
 		_gs,
@@ -3266,18 +3266,18 @@ export const PY_BINDINGS = Object.freeze({
 		ctrl.setAction(controlActionKey(type, mod, button, count), handler ?? null);
 		return null;
 	},
-	/** Control_SetActionInterval (GUIScript.cpp:1695–1707). */
+	/** Control_SetActionInterval (GUIScript.cpp:1696–1708). */
 	Control_SetActionInterval: (_gs, ctrl, interval = Control.ActionRepeatDelay) => {
 		if (!ctrl) return scriptError("Control_SetActionInterval", "no control");
 		ctrl.setActionInterval(interval);
 		return null;
 	},
-	/** Control_SetColor (GUIScript.cpp:1227–1249). */
+	/** Control_SetColor (GUIScript.cpp:1225–1247). */
 	Control_SetColor: (gs, ctrl, color, colorType = COLOR_TYPE.NORMAL) =>
 		controlSetColor(gs, ctrl, color, colorType),
-	/** Control_SetFont (GUIScript.cpp:2552–2570). */
+	/** Control_SetFont (GUIScript.cpp:2553–2571). */
 	Control_SetFont: (gs, ctrl, resref, which = 0) => controlSetFont(gs, ctrl, resref, which),
-	/** Control_SetStatus (GUIScript.cpp:1772–1795) — a button takes the state, a
+	/** Control_SetStatus (GUIScript.cpp:1773–1796) — a button takes the state, a
 	 * world map ignores it, everything else takes it as its value. */
 	Control_SetStatus: (_gs, ctrl, status) => {
 		if (!ctrl) return scriptError("Control_SetStatus", "no control");
@@ -3285,7 +3285,7 @@ export const PY_BINDINGS = Object.freeze({
 		else if (ctrl.ControlType !== ControlType.WORLDMAP) ctrl.setValue(status);
 		return null;
 	},
-	/** Control_SetText (GUIScript.cpp:1332–1352) — a number is a StrRef, None
+	/** Control_SetText (GUIScript.cpp:1330–1350) — a number is a StrRef, None
 	 * clears, anything else is the text itself. */
 	Control_SetText: (gs, ctrl, text) => {
 		if (!ctrl) return scriptError("Control_SetText", "no control");
@@ -3294,18 +3294,18 @@ export const PY_BINDINGS = Object.freeze({
 		else ctrl.setText(String(text));
 		return null;
 	},
-	/** Control_SetValue (GUIScript.cpp:1814–1833). */
+	/** Control_SetValue (GUIScript.cpp:1815–1834). */
 	Control_SetValue: (_gs, ctrl, value) => {
 		if (!ctrl) return scriptError("Control_SetValue", "no control");
 		ctrl.setValue(typeof value === "number" ? value >>> 0 : INVALID_VALUE);
 		return null;
 	},
-	/** Control_SetVarAssoc (GUIScript.cpp:1854–1880). */
+	/** Control_SetVarAssoc (GUIScript.cpp:1855–1881). */
 	Control_SetVarAssoc: (gs, ctrl, varName, value, min = INVALID_VALUE, max = INVALID_VALUE) =>
 		controlSetVarAssoc(gs, ctrl, varName, value, min, max),
 
-	/* ---- View / Window / Scrollable (GUIScript.cpp:1009–2352, 1184) ---- */
-	/** View_AddAlias (GUIScript.cpp:1087–1111) → View::AssignScriptingRef. */
+	/* ---- View / Window / Scrollable (GUIScript.cpp:1007–2353, 1184) ---- */
+	/** View_AddAlias (GUIScript.cpp:1085–1109) → View::AssignScriptingRef. */
 	View_AddAlias: (_gs, view, group, controlId = 0, overwrite = 0) => {
 		if (!view) return scriptError("View_AddAlias", "no view");
 		if (overwrite) {
@@ -3315,14 +3315,14 @@ export const PY_BINDINGS = Object.freeze({
 		view.assignScriptingRef(controlId, group);
 		return null;
 	},
-	/** View_AddSubview (GUIScript.cpp:1009–1085): AddSubviewInFrontOfView(sub,
+	/** View_AddSubview (GUIScript.cpp:1007–1083): AddSubviewInFrontOfView(sub,
 	 * sibling), and when an `id` is passed the subview takes a new scripting ref under it —
 	 * upstream's optional third argument, which `GView.ReparentSubview` and IWD2's HUD use
 	 * to move a control into another window without keeping its old id
 	 * (`GUIClasses.py:221–231`; `iwd2/MessageWindow.py:116`).
 	 *
 	 * Deviation, stated: upstream leaves the old ref registered (it lives in the previous
-	 * window's group and Python objects may still hold it, GUIScript.cpp:1054–1066). The port
+	 * window's group and Python objects may still hold it, GUIScript.cpp:1052–1064). The port
 	 * has no such holders, and a stale twin turns the new registration into an alias refusal
 	 * (`registerScriptableControl` -> assignScriptingRef, View.js:997–1000), so the ref is
 	 * *replaced*: one ref per view, the new id. */
@@ -3335,7 +3335,7 @@ export const PY_BINDINGS = Object.freeze({
 		}
 		return null;
 	},
-	/** View_Focus (GUIScript.cpp:2352–2365). */
+	/** View_Focus (GUIScript.cpp:2353–2366). */
 	View_Focus: (_gs, view) => {
 		if (!view) return scriptError("View_Focus", "no view");
 		const win = view.getWindow?.();
@@ -3343,13 +3343,13 @@ export const PY_BINDINGS = Object.freeze({
 		win.setFocused(view);
 		return null;
 	},
-	/** View_GetFrame (GUIScript.cpp:2174–2182) — Python gets {x, y, w, h}. */
+	/** View_GetFrame (GUIScript.cpp:2175–2183) — Python gets {x, y, w, h}. */
 	View_GetFrame: (_gs, view) => {
 		if (!view) return scriptError("View_GetFrame", "no view");
 		const frame = view.Frame();
 		return { x: frame.x, y: frame.y, w: frame.w, h: frame.h };
 	},
-	/** View_SetBackground (GUIScript.cpp:2242–2266) — None clears, a colour dict
+	/** View_SetBackground (GUIScript.cpp:2243–2267) — None clears, a colour dict
 	 * paints a flat colour, a resref resolves through SpriteFromPy, anything else is
 	 * already a sprite. */
 	View_SetBackground: (gs, view, background) => {
@@ -3357,29 +3357,29 @@ export const PY_BINDINGS = Object.freeze({
 		viewSetBackground(view, background, gs);
 		return null;
 	},
-	/** View_SetEventProxy (GUIScript.cpp:2137–2152). */
+	/** View_SetEventProxy (GUIScript.cpp:2138–2153). */
 	View_SetEventProxy: (_gs, view, proxy) => {
 		if (!view) return scriptError("View_SetEventProxy", "no view");
 		view.setEventProxy(proxy ?? null);
 		return null;
 	},
-	/** View_SetFlags (GUIScript.cpp:2290–2308). */
+	/** View_SetFlags (GUIScript.cpp:2291–2309). */
 	View_SetFlags: (_gs, view, flags, operation = BitOp.SET) => setViewFlags(view, flags, operation),
-	/** View_SetFrame (GUIScript.cpp:2205–2218). */
+	/** View_SetFrame (GUIScript.cpp:2206–2219). */
 	View_SetFrame: (_gs, view, rect) => {
 		if (!view) return scriptError("View_SetFrame", "no view");
 		view.setFrame(rect);
 		return null;
 	},
-	/** View_SetResizeFlags (GUIScript.cpp:2330–2340). */
+	/** View_SetResizeFlags (GUIScript.cpp:2331–2341). */
 	View_SetResizeFlags: (_gs, view, flags, operation = BitOp.SET) => {
 		if (!view) return scriptError("View_SetResizeFlags", "no view");
 		view.setAutoResizeFlags(flags, operation);
 		return null;
 	},
-	/** View_SetTooltip (GUIScript.cpp:1431–1447). */
+	/** View_SetTooltip (GUIScript.cpp:1429–1445). */
 	View_SetTooltip: (gs, view, value) => setViewTooltip(gs, view, value),
-	/** Window_Focus (GUIScript.cpp:1464–1483) — a subview must belong to the
+	/** Window_Focus (GUIScript.cpp:1462–1481) — a subview must belong to the
 	 * window; no argument focuses the window itself. */
 	Window_Focus: (_gs, win, view = null) => {
 		if (!win) return scriptError("Window_Focus", "no window");
@@ -3389,20 +3389,20 @@ export const PY_BINDINGS = Object.freeze({
 		} else win.focus();
 		return null;
 	},
-	/** Window_SetAction (GUIScript.cpp:1610–1625) → Window::SetAction(handler, Action). */
+	/** Window_SetAction (GUIScript.cpp:1611–1626) → Window::SetAction(handler, Action). */
 	Window_SetAction: (_gs, win, handler, action = 0) => {
 		if (!win) return scriptError("Window_SetAction", "no window");
 		win.setEventHandler(action, handler ?? null);
 		return null;
 	},
-	/** Window_ShowModal (GUIScript.cpp:1537–1553). */
+	/** Window_ShowModal (GUIScript.cpp:1535–1551). */
 	Window_ShowModal: (_gs, win, shadow = ModalShadow.None) => {
 		if (!win) return scriptError("Window_ShowModal", "no window");
 		if (!win.displayModal(shadow))
 			return scriptError("Window_ShowModal", "window is already closed");
 		return null;
 	},
-	/** Scrollable_Scroll (GUIScript.cpp:1184–1200) — a relative delta or an absolute
+	/** Scrollable_Scroll (GUIScript.cpp:1182–1198) — a relative delta or an absolute
 	 * position; ScrollBar/flat-list views are the Scrollable implementors. */
 	Scrollable_Scroll: (_gs, view, x, y, relative = 0) => {
 		if (!view) return scriptError("Scrollable_Scroll", "no view");
@@ -3410,28 +3410,28 @@ export const PY_BINDINGS = Object.freeze({
 		else view.scrollTo?.({ x, y });
 		return null;
 	},
-	/** TextArea_Append (GUIScript.cpp:1381–1397) — a number is a StrRef. */
+	/** TextArea_Append (GUIScript.cpp:1379–1395) — a number is a StrRef. */
 	TextArea_Append: (gs, ta, text, flags = 0) => {
 		if (!ta) return scriptError("TextArea_Append", "no text area");
 		if (typeof text === "number") ta.appendText(gs.getString(text, flags));
 		else ta.appendText(String(text));
 		return null;
 	},
-	/** TextEdit_SetBufferLength (GUIScript.cpp:1300–1310). */
+	/** TextEdit_SetBufferLength (GUIScript.cpp:1298–1308). */
 	TextEdit_SetBufferLength: (_gs, edit, length) => {
 		if (!edit) return scriptError("TextEdit_SetBufferLength", "no text edit");
 		edit.setBufferLength(length);
 		return null;
 	},
 
-	/* ---- Table / Symbol sections — GUIScript.cpp:695–896 (table), 923–1005 (symbol) ---- */
-	/** Table_FindValue (GUIScript.cpp:695–735) — npos reads as None. */
+	/* ---- Table / Symbol sections — GUIScript.cpp:693–894 (table), 923–1005 (symbol) ---- */
+	/** Table_FindValue (GUIScript.cpp:693–733) — npos reads as None. */
 	Table_FindValue: (_gs, table, column, value, start = 0) => {
 		const found = table.findTableValue(column, value, start);
 		return found === TABLE_NPOS ? null : found;
 	},
-	/** Table_GetValue (GUIScript.cpp:624–673) — row and column must be the same
-	 * kind (:641–643 AttributeError); GTV_REF resolves the cell through the string
+	/** Table_GetValue (GUIScript.cpp:622–671) — row and column must be the same
+	 * kind (:639–641 AttributeError); GTV_REF resolves the cell through the string
 	 * table, which is what `getString` supplies here. */
 	Table_GetValue: (gs, table, row, col, type = -1) => {
 		if (row !== null && col !== null && typeof row !== typeof col) {
@@ -3439,31 +3439,31 @@ export const PY_BINDINGS = Object.freeze({
 		}
 		return tableGetValue(table, row, col, type, gs.getString ? (ref) => gs.getString(ref) : null);
 	},
-	/** Table_GetColumnCount (GUIScript.cpp:896–907). */
+	/** Table_GetColumnCount (GUIScript.cpp:894–905). */
 	Table_GetColumnCount: (_gs, table, row = 0) => table.getColumnCount(row),
-	/** Table_GetColumnIndex (GUIScript.cpp:808–826) — npos reads as None. */
+	/** Table_GetColumnIndex (GUIScript.cpp:806–824) — npos reads as None. */
 	Table_GetColumnIndex: (_gs, table, name) => {
 		const index = table.getColumnIndex(name);
 		return index === TABLE_NPOS ? null : index;
 	},
-	/** Table_GetColumnName (GUIScript.cpp:840–855). */
+	/** Table_GetColumnName (GUIScript.cpp:838–853). */
 	Table_GetColumnName: (_gs, table, column) => table.getColumnName(column),
-	/** Table_GetRowCount (GUIScript.cpp:869–880). */
+	/** Table_GetRowCount (GUIScript.cpp:867–878). */
 	Table_GetRowCount: (_gs, table) => table.getRowCount(),
-	/** Table_GetRowIndex (GUIScript.cpp:747–765) — npos reads as None. */
+	/** Table_GetRowIndex (GUIScript.cpp:745–763) — npos reads as None. */
 	Table_GetRowIndex: (_gs, table, name) => {
 		const index = table.getRowIndex(name);
 		return index === TABLE_NPOS ? null : index;
 	},
-	/** Table_GetRowName (GUIScript.cpp:779–791). */
+	/** Table_GetRowName (GUIScript.cpp:777–789). */
 	Table_GetRowName: (_gs, table, row) => table.getRowName(row),
-	/** Symbol_GetValue (GUIScript.cpp:964–1005) — a string looks up its value, a
+	/** Symbol_GetValue (GUIScript.cpp:962–1003) — a string looks up its value, a
 	 * number looks up its string (SymbolMgr.h:31–32's overload pair). */
 	Symbol_GetValue: (_gs, symbols, key) => {
 		if (!symbols) return scriptError("Symbol_GetValue", "no symbol table");
 		return symbols.getValue(key);
 	},
-	/** LoadSymbol (GUIScript.cpp:923–935) — an unknown .IDS reads as None. */
+	/** LoadSymbol (GUIScript.cpp:921–933) — an unknown .IDS reads as None. */
 	LoadSymbol: (gs, resref) => loadSymbol(gs, resref),
 
 	ChangeContainerItem: changeContainerItem,
@@ -3482,7 +3482,7 @@ export const PY_BINDINGS = Object.freeze({
 	GetMemorizedSpellsCount: getMemorizedSpellsCount,
 	GetPlayerPortrait: getPlayerPortrait,
 	GetSlotType: getSlotType,
-	// GetSlots (GUIScript.cpp:8993–9050) reads the slot table through `gs.getGame()`
+	// GetSlots (GUIScript.cpp:9012–9069) reads the slot table through `gs.getGame()`
 	// and asks the actor for each slot, and upstream's GET_ACTOR_GLOBAL (:123–132) is the
 	// id law, so the binding resolves a party slot / global id as well as a live actor.
 	GetSlots: (gs, globalID, ...rest) => {
@@ -3498,7 +3498,7 @@ export const PY_BINDINGS = Object.freeze({
 	LeaveParty: leaveParty,
 	MemorizeSpell: memorizeSpell,
 	PrepareSpontaneousCast: prepareSpontaneousCast,
-	// RemoveSpell (GUIScript.cpp:8613–8635) — a global id, like every binding here; the
+	// RemoveSpell (GUIScript.cpp:8632–8654) — a global id, like every binding here; the
 	// script layer calls it with `GemRB.GetVar("Slot")` (`IDLUCommon.setSpell`).
 	RemoveSpell: (gs, globalID, ...rest) => {
 		const actor = actorOf(gs, globalID);
@@ -3506,7 +3506,7 @@ export const PY_BINDINGS = Object.freeze({
 		return removeSpell(gs, actor, ...rest);
 	},
 	RunRestScripts: runRestScripts,
-	// SetEquippedQuickSlot (GUIScript.cpp:10939–11009) — takes the actor's global id.
+	// SetEquippedQuickSlot (GUIScript.cpp:10958–11028) — takes the actor's global id.
 	SetEquippedQuickSlot: (gs, globalID, slot, ability = -1) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("SetEquippedQuickSlot", "actor not found", String(globalID));
@@ -3520,14 +3520,14 @@ export const PY_BINDINGS = Object.freeze({
 	TextArea_SetOptions: textAreaSetOptions,
 	UnmemorizeSpell: unmemorizeSpell,
 	UseItem: useItem,
-	/** GetJournalSize (GUIScript.cpp:5004–5013) / GetJournalEntry (GUIScript.cpp:5043–5064) — the
+	/** GetJournalSize (GUIScript.cpp:5022–5031) / GetJournalEntry (GUIScript.cpp:5061–5082) — the
 	 * facade's game replaces upstream's `GET_GAME()` here. */
 	GetJournalSize: (gs, chapter, section = -1) => getJournalSize(gs.getGame?.(), chapter, section),
 	GetJournalEntry: (gs, chapter, index, section = -1) =>
 		getJournalEntry(gs.getGame?.(), chapter, index, section),
-	/** SetJournalEntry (GUIScript.cpp:5066–5121) — game comes from the facade, and new
-	 * text is allocated through `core->UpdateString` (`:5104–5108`), which the facade's
-	 * `CreateString` is (`:5525–5534` → Interface.cpp:1344–1351). Passing no allocator
+	/** SetJournalEntry (GUIScript.cpp:5084–5139) — game comes from the facade, and new
+	 * text is allocated through `core->UpdateString` (`:5122–5126`), which the facade's
+	 * `CreateString` is (`:5543–5552` → Interface.cpp:1345–1352). Passing no allocator
 	 * made every user note a logged refusal ("no string table for new text"), so a
 	 * binding-only bag (no host member over it) dropped the text GUIJRNL.py:118–122
 	 * stores. */
@@ -3539,14 +3539,14 @@ export const PY_BINDINGS = Object.freeze({
 		return setJournalEntry(gs.getGame?.() ?? gs, refOrText, section, chapter, feedback, allocate);
 	},
 
-	/* ---- the player / party readouts (GUIScript.cpp:4775–6261, 9769–12310) ---- */
-	/** GetPlayerLevel (GUIScript.cpp:5422–5432). */
+	/* ---- the player / party readouts (GUIScript.cpp:4793–6279, 9769–12310) ---- */
+	/** GetPlayerLevel (GUIScript.cpp:5440–5450). */
 	GetPlayerLevel: (gs, globalID, classis) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("GetPlayerLevel", "actor not found", String(globalID));
 		return actor.getClassLevel(classis);
 	},
-	/** GetPlayerName (GUIScript.cpp:5452–5477) — 0 short, 1 long, 2 script, else
+	/** GetPlayerName (GUIScript.cpp:5470–5495) — 0 short, 1 long, 2 script, else
 	 * the default name (the one the records/death windows show). */
 	GetPlayerName: (gs, globalID, which = 0) => {
 		const actor = actorOf(gs, globalID);
@@ -3556,26 +3556,26 @@ export const PY_BINDINGS = Object.freeze({
 		if (which === 0) return actor.getShortName();
 		return actor.getDefaultName();
 	},
-	/** GetPlayerScript (GUIScript.cpp:6203–6215) — an empty slot reads as None. */
+	/** GetPlayerScript (GUIScript.cpp:6221–6233) — an empty slot reads as None. */
 	GetPlayerScript: (gs, globalID, index = SCR.CLASS) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("GetPlayerScript", "actor not found", String(globalID));
 		const script = actor.getScript(index);
 		return script ? script : null;
 	},
-	/** GetPlayerSound (GUIScript.cpp:5612–5623). */
+	/** GetPlayerSound (GUIScript.cpp:5630–5641). */
 	GetPlayerSound: (gs, globalID, flag = 0) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("GetPlayerSound", "actor not found", String(globalID));
 		return actor.getSoundFolder(flag !== 0);
 	},
-	/** GetPlayerStates (GUIScript.cpp:5367–5377) — PCStats::GetStateString. */
+	/** GetPlayerStates (GUIScript.cpp:5385–5395) — PCStats::GetStateString. */
 	GetPlayerStates: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.PCStats) return scriptError("GetPlayerStates", "actor has no PCStats");
 		return actor.PCStats.getStateString();
 	},
-	/** GetPlayerString (GUIScript.cpp:6090–6104) — the verbal-constant StrRef. */
+	/** GetPlayerString (GUIScript.cpp:6108–6122) — the verbal-constant StrRef. */
 	GetPlayerString: (gs, globalID, index) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("GetPlayerString", "actor not found", String(globalID));
@@ -3583,7 +3583,7 @@ export const PY_BINDINGS = Object.freeze({
 			return scriptError("GetPlayerString", "string slot out of range", String(index));
 		return actor.StrRefs[index] ?? 0;
 	},
-	/** SetPlayerName (GUIScript.cpp:5497–5512) — upstream also sets MC_EXPORTABLE. */
+	/** SetPlayerName (GUIScript.cpp:5515–5530) — upstream also sets MC_EXPORTABLE. */
 	SetPlayerName: (gs, globalID, name, which = 0) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("SetPlayerName", "actor not found", String(globalID));
@@ -3591,21 +3591,21 @@ export const PY_BINDINGS = Object.freeze({
 		actor.setBase?.(IE.IE_MC_FLAGS, (actor.getBase?.(IE.IE_MC_FLAGS) ?? 0) | IE.MC_EXPORTABLE);
 		return null;
 	},
-	/** SetPlayerScript (GUIScript.cpp:6235–6248) — SetScript(ref, Index, true). */
+	/** SetPlayerScript (GUIScript.cpp:6253–6266) — SetScript(ref, Index, true). */
 	SetPlayerScript: (gs, globalID, resref, index = SCR.CLASS) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("SetPlayerScript", "actor not found", String(globalID));
 		actor.setScript(String(resref ?? ""), index, true);
 		return null;
 	},
-	/** SetPlayerSound (GUIScript.cpp:5585–5598). */
+	/** SetPlayerSound (GUIScript.cpp:5603–5616). */
 	SetPlayerSound: (gs, globalID, sound) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("SetPlayerSound", "actor not found", String(globalID));
 		actor.setSoundFolder(String(sound ?? ""));
 		return null;
 	},
-	/** SetPlayerString (GUIScript.cpp:5552–5570). */
+	/** SetPlayerString (GUIScript.cpp:5570–5588). */
 	SetPlayerString: (gs, globalID, index, ref) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("SetPlayerString", "actor not found", String(globalID));
@@ -3614,56 +3614,56 @@ export const PY_BINDINGS = Object.freeze({
 		actor.StrRefs[index] = ref >>> 0;
 		return null;
 	},
-	/** SetPlayerDialog (GUIScript.cpp:6261–6272). */
+	/** SetPlayerDialog (GUIScript.cpp:6279–6290). */
 	SetPlayerDialog: (gs, globalID, resref) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("SetPlayerDialog", "actor not found", String(globalID));
 		actor.setDialog(String(resref ?? ""));
 		return null;
 	},
-	/** GetSelectedActors (GUIScript.cpp:12310–12324) — global ids, in order. */
+	/** GetSelectedActors (GUIScript.cpp:12330–12344) — global ids, in order. */
 	GetSelectedActors: (gs) => (gs.game?.selected ?? []).map((actor) => actor.getGlobalID()),
-	/** GetSelectedSize (GUIScript.cpp:12292–12300). */
+	/** GetSelectedSize (GUIScript.cpp:12312–12320). */
 	GetSelectedSize: (gs) => gs.game?.selected?.length ?? 0,
-	/** GameGetPartyGold (GUIScript.cpp:4877–4887) — see the exported helper. */
+	/** GameGetPartyGold (GUIScript.cpp:4895–4905) — see the exported helper. */
 	GameGetPartyGold: gameGetPartyGold,
-	/** GameSetPartyGold (GUIScript.cpp:4900–4915) — see the exported helper. */
+	/** GameSetPartyGold (GUIScript.cpp:4918–4933) — see the exported helper. */
 	GameSetPartyGold: (gs, gold, flag = 0) => gameSetPartyGold(gs, gold, flag),
-	/** GameGetFormation (GUIScript.cpp:4931–4953) — see the exported helper. */
+	/** GameGetFormation (GUIScript.cpp:4949–4971) — see the exported helper. */
 	GameGetFormation: gameGetFormation,
-	/** GameSetFormation (GUIScript.cpp:4966–4990). */
+	/** GameSetFormation (GUIScript.cpp:4984–5008). */
 	GameSetFormation: (gs, formation, which = -1) => {
 		if (!gs.game) return scriptError("GameSetFormation", "no game");
 		if (which < 0) gs.game.whichFormation = formation & 0xffff;
 		else if (which <= 4) gs.game.formations[which] = formation & 0xffff;
 		return null;
 	},
-	/** GameGetExpansion (GUIScript.cpp:3076–3086). */
+	/** GameGetExpansion (GUIScript.cpp:3077–3087). */
 	GameGetExpansion: (gs) => gs.game?.expansion ?? 0,
-	/** GameGetFirstSelectedActor (GUIScript.cpp:5961–5977) — the party slot when the
+	/** GameGetFirstSelectedActor (GUIScript.cpp:5979–5995) — the party slot when the
 	 * actor is a PC, else its global id; 0 with nothing selected. */
 	GameGetFirstSelectedActor: (gs) => {
 		const actor = gs.game?.selected?.[0];
 		if (!actor) return 0;
 		return actor.InParty ? actor.InParty : actor.getGlobalID();
 	},
-	/** GetCurrentArea (GUIScript.cpp:8027–8037). */
+	/** GetCurrentArea (GUIScript.cpp:8045–8055). */
 	GetCurrentArea: (gs) => gs.game?.currentArea ?? "",
-	/** GetGameTime (GUIScript.cpp:4775–4787) — game time in seconds. */
+	/** GetGameTime (GUIScript.cpp:4793–4805) — game time in seconds. */
 	GetGameTime: (gs) => {
 		const game = gs.game;
 		if (!game) return 0;
 		return Math.trunc(game.gameTime / (game.time?.defaultTicksPerSec ?? 15));
 	},
-	/** GemRB.GetGameVar (GUIScript.cpp:4175–4187) — an unknown variable reads 0. */
+	/** GemRB.GetGameVar (GUIScript.cpp:4176–4188) — an unknown variable reads 0. */
 	GetGameVar: (gs, name) => (gs.game ? gs.game.getGlobal(String(name ?? ""), 0) >>> 0 : 0),
-	/** GetMaxEncumbrance (GUIScript.cpp:10337–10347). */
+	/** GetMaxEncumbrance (GUIScript.cpp:10356–10366). */
 	GetMaxEncumbrance: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("GetMaxEncumbrance", "actor not found", String(globalID));
 		return actor.getMaxEncumbrance();
 	},
-	/** GetDamageReduction (GUIScript.cpp:12201–12224) — missile or crushing. */
+	/** GetDamageReduction (GUIScript.cpp:12221–12244) — missile or crushing. */
 	GetDamageReduction: (gs, globalID, enchantment, missile = 0) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("GetDamageReduction", "actor not found", String(globalID));
@@ -3672,19 +3672,19 @@ export const PY_BINDINGS = Object.freeze({
 			enchantment,
 		);
 	},
-	/** GetAvatarsValue (GUIScript.cpp:9769–9785) — the armour-level resref. */
+	/** GetAvatarsValue (GUIScript.cpp:9788–9804) — the armour-level resref. */
 	GetAvatarsValue: (gs, globalID, col) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("GetAvatarsValue", "actor not found", String(globalID));
 		return actor.getAnims().getArmourLevel(col);
 	},
-	/** IsDualWielding (GUIScript.cpp:12269–12280). */
+	/** IsDualWielding (GUIScript.cpp:12289–12300). */
 	IsDualWielding: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("IsDualWielding", "actor not found", String(globalID));
 		return actor.isDualWielding();
 	},
-	/** GetSpellFailure (GUIScript.cpp:12233–12258) — `cleric` flips the arcane flag
+	/** GetSpellFailure (GUIScript.cpp:12253–12278) — `cleric` flips the arcane flag
 	 * (the C++ passes !cleric), plus the separate armour/shield penalties. */
 	GetSpellFailure: (gs, globalID, cleric = 0) => {
 		const actor = actorOf(gs, globalID);
@@ -3696,12 +3696,12 @@ export const PY_BINDINGS = Object.freeze({
 			Shield: penalties.shield ?? 0,
 		};
 	},
-	/** GameControlGetTargetMode (GUIScript.cpp:3231–3241). */
+	/** GameControlGetTargetMode (GUIScript.cpp:3232–3242). */
 	GameControlGetTargetMode: "gameControlGetTargetMode",
 
-	/* ---- flow / modal / debug controls (GUIScript.cpp:3136–12000) ---- */
-	/** ClearActions (GUIScript.cpp:10740–10760) — IF_NOINT refuses to break, and an
-	 * actor with nothing pending has nothing to break (:3157–3162). */
+	/* ---- flow / modal / debug controls (GUIScript.cpp:3137–12020) ---- */
+	/** ClearActions (GUIScript.cpp:10759–10779) — IF_NOINT refuses to break, and an
+	 * actor with nothing pending has nothing to break (:3158–3163). */
 	ClearActions: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("ClearActions", "actor not found", String(globalID));
@@ -3712,7 +3712,7 @@ export const PY_BINDINGS = Object.freeze({
 		const lastPos = actor.objects?.LastTargetPos;
 		const idle =
 			!actor.hasMovementInProgress?.() &&
-			!actor.Modal?.State && // Actor.h:488 — capital `Modal` (r2208, R20-S5-02)
+			!actor.Modal?.State && // Actor.h:487 — capital `Modal` (r2208, R20-S5-02)
 			!actor.objects?.LastTarget &&
 			(!lastPos || lastPos.isInvalid?.()) &&
 			!actor.objects?.LastSpellTarget;
@@ -3724,7 +3724,7 @@ export const PY_BINDINGS = Object.freeze({
 		actor.setModal(Modal.None);
 		return null;
 	},
-	/** SetDefaultActions (GUIScript.cpp:10778–10785) — Actor::SetDefaultActions is a
+	/** SetDefaultActions (GUIScript.cpp:10797–10804) — Actor::SetDefaultActions is a
 	 * static upstream, so the module-level default-button table is written here. */
 	SetDefaultActions: (_gs, qslot, slot1, slot2, slot3) => {
 		Actor.prototype.setDefaultActions.call(
@@ -3736,16 +3736,16 @@ export const PY_BINDINGS = Object.freeze({
 		);
 		return null;
 	},
-	/** GetModalState (GUIScript.cpp:11078–11086). */
+	/** GetModalState (GUIScript.cpp:11097–11105). */
 	GetModalState: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("GetModalState", "actor not found", String(globalID));
-		// Actor.h:488 — the field is `Modal` (capital); a lowercase read answered 0 for
+		// Actor.h:487 — the field is `Modal` (capital); a lowercase read answered 0 for
 		// every state and made SetModalState throw on a real actor (r2208, R20-S5-02).
 		return actor.Modal?.State ?? 0;
 	},
-	/** SetModalState (GUIScript.cpp:11113–11129) — the skill-checked modal applies
-	 * immediately (:11917–11919). */
+	/** SetModalState (GUIScript.cpp:11132–11148) — the skill-checked modal applies
+	 * immediately (:11937–11939). */
 	SetModalState: (gs, globalID, state, spell = "") => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("SetModalState", "actor not found", String(globalID));
@@ -3754,44 +3754,44 @@ export const PY_BINDINGS = Object.freeze({
 		if (actor.modalSpellSkillCheck?.()) actor.applyModal(actor.Modal.Spell);
 		return null;
 	},
-	/** DumpActor (GUIScript.cpp:4236–4246) — Actor::dump writes the debug block. */
+	/** DumpActor (GUIScript.cpp:4237–4247) — Actor::dump writes the debug block. */
 	DumpActor: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("DumpActor", "actor not found", String(globalID));
 		actor.dump();
 		return null;
 	},
-	/** Log (GUIScript.cpp:12734–12746) — the Python level, owner and message are
+	/** Log (GUIScript.cpp:12754–12766) — the Python level, owner and message are
 	 * passed through unchanged. */
 	Log: (_gs, level, owner, message) => {
 		Log(level, owner, "{0}", String(message ?? ""));
 		return null;
 	},
-	/** Roll (GUIScript.cpp:4572–4577) — `core->Roll` itself, so the four arms of
-	 * `Interface.cpp:2250–2265` hold here too: `dice < 1` and `size < 1` answer `Add`,
+	/** Roll (GUIScript.cpp:4590–4595) — `core->Roll` itself, so the four arms of
+	 * `Interface.cpp:2255–2270` hold here too: `dice < 1` and `size < 1` answer `Add`,
 	 * `dice > 100` answers `Add + dice*size/2`, else one RAND(1, Size) per die. This
 	 * binding used to re-implement only the looping arm, so a scripted `Roll(0, 6, 3)`
 	 * returned 3+noise instead of 3 (R17-TH-03, r2107 — one law, `core/RNG.js`). */
 	Roll: (_gs, dice, size, add) => roll(dice, size, add),
-	/** SetTimer (GUIScript.cpp:12362–12377) — Interface::SetTimer (Interface.cpp:4232). */
+	/** SetTimer (GUIScript.cpp:12382–12397) — Interface::SetTimer (Interface.cpp:4230). */
 	SetTimer: (_gs, handler, interval = 0, repeats = -1) => {
 		if (typeof handler !== "function")
 			return scriptError("SetTimer", "the handler is not callable");
 		setTimer(handler, interval, repeats);
 		return null;
 	},
-	/** EnableCheatKeys (GUIScript.cpp:547–553) — the Interface config flag. */
+	/** EnableCheatKeys (GUIScript.cpp:545–551) — the Interface config flag. */
 	EnableCheatKeys: (_gs, flag) => {
 		enableCheatKeys(getConfig(), flag);
 		return null;
 	},
-	/** AddGameTypeHint (GUIScript.cpp:12672–12685) — the heaviest hint wins, so the
+	/** AddGameTypeHint (GUIScript.cpp:12692–12705) — the heaviest hint wins, so the
 	 * facade can report one game-type guess to the host. */
 	AddGameTypeHint: (_gs, type, weight, _flags = 0) => {
 		addGameTypeHint(type, weight);
 		return null;
 	},
-	/** SetGlobal (GUIScript.cpp:4127–4154) — MYAREA/LOCALS resolve against the last
+	/** SetGlobal (GUIScript.cpp:4128–4155) — MYAREA/LOCALS resolve against the last
 	 * actor (or the current area), everything else is the game variable. */
 	SetGlobal: (gs, variable, context, value) => {
 		const name = String(variable ?? "");
@@ -3806,19 +3806,19 @@ export const PY_BINDINGS = Object.freeze({
 		vars.setVariable(sender, name, value, ctx);
 		return null;
 	},
-	/** UpdateTooltipDelay (GUIScript.cpp:1309? Interface::ApplyTooltipDelay) — the
+	/** UpdateTooltipDelay (GUIScript.cpp:1307? Interface::ApplyTooltipDelay) — the
 	 * tooltip delay the GUIOPT window sets from its slider. */
 	UpdateTooltipDelay: () => {
 		applyTooltipDelay();
 		return null;
 	},
-	/** SetMouseScrollSpeed (GUIScript.cpp:11475–11481); the step is derived as at the start
+	/** SetMouseScrollSpeed (GUIScript.cpp:11490–11496); the step is derived as at the start
 	 * (EDGESPEED-1). */
 	SetMouseScrollSpeed: (_gs, speed) => {
 		changeMouseScrollSpeed(speed);
 		return null;
 	},
-	/** SetGamma (GUIScript.cpp:11444–11459) — brightness 0–40, contrast 0–5. */
+	/** SetGamma (GUIScript.cpp:11459–11474) — brightness 0–40, contrast 0–5. */
 	SetGamma: (_gs, brightness, contrast) => {
 		if (brightness < 0 || brightness > 40)
 			return scriptError("SetGamma", "brightness must be 0-40");
@@ -3827,7 +3827,7 @@ export const PY_BINDINGS = Object.freeze({
 		VideoDriver.setGamma(brightness, contrast);
 		return null;
 	},
-	/** GetGamePreview (GUIScript.cpp:4537–4548) — the window manager's scaled
+	/** GetGamePreview (GUIScript.cpp:4555–4566) — the window manager's scaled
 	 * screenshot; no manager (headless) reads as None. */
 	GetGamePreview: (gs) => {
 		const wm = gs.windowManager;
@@ -3835,8 +3835,8 @@ export const PY_BINDINGS = Object.freeze({
 		if (!VideoDriver) return null;
 		return wm.getScreenshotPreview(VideoDriver);
 	},
-	/** VerbalConstant (GUIScript.cpp:3689–3712) — the sound-set entry to speak;
-	 * out-of-range slots are refused (:6050–6052). */
+	/** VerbalConstant (GUIScript.cpp:3690–3713) — the sound-set entry to speak;
+	 * out-of-range slots are refused (:6068–6070). */
 	VerbalConstant: (gs, globalID, index) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("VerbalConstant", "actor not found", String(globalID));
@@ -3845,15 +3845,15 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 
-	/* ---- game state, slots and exploration (GUIScript.cpp:4000–11500) ---- */
-	/** GameSetReputation (GUIScript.cpp:4818–4827). */
+	/* ---- game state, slots and exploration (GUIScript.cpp:4001–11515) ---- */
+	/** GameSetReputation (GUIScript.cpp:4836–4845). */
 	GameSetReputation: (gs, reputation) => {
 		if (!gs.game) return scriptError("GameSetReputation", "no game");
 		gs.game.setReputation(reputation >>> 0);
 		return null;
 	},
-	/** IncreaseReputation (GUIScript.cpp:4845–4862) — a donation below the
-	 * reputation table's threshold buys nothing (:10713–10716). */
+	/** IncreaseReputation (GUIScript.cpp:4863–4880) — a donation below the
+	 * reputation table's threshold buys nothing (:10732–10735). */
 	IncreaseReputation: (gs, donation) => {
 		const game = gs.game;
 		const data = gs.gameData;
@@ -3864,27 +3864,27 @@ export const PY_BINDINGS = Object.freeze({
 		if (increase) game.setReputation(game.reputation + increase);
 		return increase;
 	},
-	/** GameSetPartySize (GUIScript.cpp:3021–3031). */
+	/** GameSetPartySize (GUIScript.cpp:3022–3032). */
 	GameSetPartySize: (gs, flags) => {
 		if (!gs.game) return scriptError("GameSetPartySize", "no game");
 		gs.game.setPartySize(flags);
 		return null;
 	},
-	/** GameSetProtagonistMode (GUIScript.cpp:3052–3062). */
+	/** GameSetProtagonistMode (GUIScript.cpp:3053–3063). */
 	GameSetProtagonistMode: (gs, mode) => {
 		if (!gs.game) return scriptError("GameSetProtagonistMode", "no game");
 		gs.game.setProtagonistMode(mode & 0xff);
 		return null;
 	},
-	/** GameSetScreenFlags (GUIScript.cpp:3136–3143) — Game::SetControlStatus returns the
+	/** GameSetScreenFlags (GUIScript.cpp:3137–3144) — Game::SetControlStatus returns the
 	 * changed flag. */
 	GameSetScreenFlags: (gs, flags, operation) => {
 		if (!gs.game) return scriptError("GameSetScreenFlags", "no game");
 		return gs.game.setControlStatus(flags, operation);
 	},
-	/** GameControlLocateActor (GUIScript.cpp:3249–3266) — see the exported helper. */
+	/** GameControlLocateActor (GUIScript.cpp:3250–3267) — see the exported helper. */
 	GameControlLocateActor: gameControlLocateActor,
-	/** GetEquippedAmmunition (GUIScript.cpp:11045–11060) — the inventory slot index of
+	/** GetEquippedAmmunition (GUIScript.cpp:11064–11079) — the inventory slot index of
 	 * the equipped missile, or -1 when the equipped slot is not a missile. */
 	GetEquippedAmmunition: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
@@ -3895,8 +3895,8 @@ export const PY_BINDINGS = Object.freeze({
 		const equipped = actor.inventory.getEquippedSlot();
 		return slots.querySlotEffects(equipped) === SLOT_EFFECT.MISSILE ? slots.findSlot(equipped) : -1;
 	},
-	/** CanUseItemType (GUIScript.cpp:8935–8969) — the slot type law; a missing item
-	 * reads 0 with the logged refusal (:3300–3303). */
+	/** CanUseItemType (GUIScript.cpp:8954–8988) — the slot type law; a missing item
+	 * reads 0 with the logged refusal (:3301–3304). */
 	CanUseItemType: (gs, slotType, resref, globalID = 0, equipped = 0) => {
 		if (!resref) return 0;
 		const item = gs.gameData?.getItem?.(resref, true);
@@ -3911,10 +3911,10 @@ export const PY_BINDINGS = Object.freeze({
 		}
 		if (!gs.itemTypes?.canUseItemType) return scriptError("CanUseItemType", "no slot-type law");
 		const ret = gs.itemTypes.canUseItemType(slotType, item, actor, false, equipped !== 0);
-		gs.gameData.freeItem(item, resref, false); // :8967 — the GetItem reference is released
+		gs.gameData.freeItem(item, resref, false); // :8986 — the GetItem reference is released
 		return ret;
 	},
-	/** ChangeItemFlag (GUIScript.cpp:5706?) — Inventory::ChangeItemFlag at the resolved
+	/** ChangeItemFlag (GUIScript.cpp:5724?) — Inventory::ChangeItemFlag at the resolved
 	 * Interface slot. */
 	ChangeItemFlag: (gs, globalID, slot, flags, mode) => {
 		const actor = actorOf(gs, globalID);
@@ -3924,26 +3924,26 @@ export const PY_BINDINGS = Object.freeze({
 		if (!slots) return scriptError("ChangeItemFlag", "no slot table");
 		return actor.inventory.changeItemFlag(slots.querySlot(slot), flags, mode) ? 1 : 0;
 	},
-	/** CheckSpecialSpell (GUIScript.cpp:8408–8418) — GameData::CheckSpecialSpell. */
+	/** CheckSpecialSpell (GUIScript.cpp:8427–8437) — GameData::CheckSpecialSpell. */
 	CheckSpecialSpell: (gs, globalID, resref) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("CheckSpecialSpell", "actor not found", String(globalID));
 		return gs.gameData?.checkSpecialSpell?.(resref, actor) ?? 0;
 	},
-	/** ValidTarget (GUIScript.cpp:3664–3673) — the actor against itself. */
+	/** ValidTarget (GUIScript.cpp:3665–3674) — the actor against itself. */
 	ValidTarget: (gs, globalID, flags) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("ValidTarget", "actor not found", String(globalID));
 		return actor.validTarget(flags, actor);
 	},
-	/** RevealArea (GUIScript.cpp:10042–10055) — ExploreMapChunk at the searchmap point. */
+	/** RevealArea (GUIScript.cpp:10061–10074) — ExploreMapChunk at the searchmap point. */
 	RevealArea: (gs, x, y, radius, value) => {
 		const map = gs.game?.getCurrentArea?.();
 		if (!map?.exploreMapChunk) return scriptError("RevealArea", "no map");
 		map.exploreMapChunk({ x, y }, radius, value);
 		return null;
 	},
-	/** ExploreArea (GUIScript.cpp:10074–10085) — FillExplored(true|false). */
+	/** ExploreArea (GUIScript.cpp:10093–10104) — FillExplored(true|false). */
 	ExploreArea: (gs, explored = false) => {
 		const map = gs.game?.getCurrentArea?.();
 		if (!map?.fillExplored) return scriptError("ExploreArea", "no map");
@@ -3951,8 +3951,8 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 
-	/* ---- effects and the spellbook (GUIScript.cpp:8446–12380) ---- */
-	/** ApplyEffect (GUIScript.cpp:11790–11825) — name+params+3 resrefs+source, with
+	/* ---- effects and the spellbook (GUIScript.cpp:8465–12400) ---- */
+	/** ApplyEffect (GUIScript.cpp:11810–11845) — name+params+3 resrefs+source, with
 	 * the timing word the C++ appends to the signature. */
 	ApplyEffect: (
 		gs,
@@ -3980,27 +3980,27 @@ export const PY_BINDINGS = Object.freeze({
 			timing,
 		);
 	},
-	/** RemoveEffects (GUIScript.cpp:8580–8591) — EffectQueue::RemoveAllEffects. */
+	/** RemoveEffects (GUIScript.cpp:8599–8610) — EffectQueue::RemoveAllEffects. */
 	RemoveEffects: (gs, globalID, resref) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.fxqueue) return scriptError("RemoveEffects", "actor not found", String(globalID));
 		actor.fxqueue.removeAllEffects(resref);
 		return null;
 	},
-	/** ModifyEffect (GUIScript.cpp:11893–11906) — EffectQueue::ModifyEffectPoint. */
+	/** ModifyEffect (GUIScript.cpp:11913–11926) — EffectQueue::ModifyEffectPoint. */
 	ModifyEffect: (gs, globalID, name, px, py) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.fxqueue) return scriptError("ModifyEffect", "actor not found", String(globalID));
 		actor.fxqueue.modifyEffectPoint({ name, opcode: -1 }, px, py);
 		return null;
 	},
-	/** CountSpells (GUIScript.cpp:8159–8169) — Spellbook::CountSpells(name, type, flag). */
+	/** CountSpells (GUIScript.cpp:8177–8187) — Spellbook::CountSpells(name, type, flag). */
 	CountSpells: (gs, globalID, resref, spellType = -1, flag = 0) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.spellbook) return scriptError("CountSpells", "actor not found", String(globalID));
 		return actor.spellbook.countSpells(resref, spellType === -1 ? 0xffffffff : spellType, flag);
 	},
-	/** GetSpelldata (GUIScript.cpp:8464–8482) — the known spell names for a type
+	/** GetSpelldata (GUIScript.cpp:8483–8501) — the known spell names for a type
 	 * mask, upper-cased like `StringToUpper(spelldata.spellName)`. */
 	GetSpelldata: (gs, globalID, type = 2047) => {
 		const actor = actorOf(gs, globalID);
@@ -4014,7 +4014,7 @@ export const PY_BINDINGS = Object.freeze({
 		}
 		return list;
 	},
-	/** GetSpelldataIndex (GUIScript.cpp:8435–8448) — the 1-based FindSpellInfo
+	/** GetSpelldataIndex (GUIScript.cpp:8454–8467) — the 1-based FindSpellInfo
 	 * index minus one, so an absent spell reads -1. */
 	GetSpelldataIndex: (gs, globalID, resref, type) => {
 		const actor = actorOf(gs, globalID);
@@ -4023,8 +4023,8 @@ export const PY_BINDINGS = Object.freeze({
 		const { index } = actor.spellbook.findSpellInfoByName(resref, type);
 		return index - 1;
 	},
-	/** LearnSpell (GUIScript.cpp:8509–8528) — Booktype is a bit index, and a success
-	 * sets EF_ACTION like the C++ (:6022–6023). */
+	/** LearnSpell (GUIScript.cpp:8528–8547) — Booktype is a bit index, and a success
+	 * sets EF_ACTION like the C++ (:6040–6041). */
 	LearnSpell: (gs, globalID, spell, flags = 0, booktype = -1, level = -1) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.learnSpell) return scriptError("LearnSpell", "actor not found", String(globalID));
@@ -4033,7 +4033,7 @@ export const PY_BINDINGS = Object.freeze({
 		if (!ret) setEventFlag(EventFlags.ACTION);
 		return ret;
 	},
-	/** SetMemorizableSpellsCount (GUIScript.cpp:8124–8135) — the wisdom bonus is
+	/** SetMemorizableSpellsCount (GUIScript.cpp:8142–8153) — the wisdom bonus is
 	 * the core's job, so `bonus` is false here. */
 	SetMemorizableSpellsCount: (gs, globalID, value, spellType, level) => {
 		const actor = actorOf(gs, globalID);
@@ -4043,33 +4043,33 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 
-	/* ---- the IWD2 party/beasts/quests INI tables (GUIScript.cpp:5100–5230) ---- */
-	/** GetINIBeastsKey (GUIScript.cpp:5210–5228) — no beasts.ini reads as None. */
+	/* ---- the IWD2 party/beasts/quests INI tables (GUIScript.cpp:5118–5248) ---- */
+	/** GetINIBeastsKey (GUIScript.cpp:5228–5246) — no beasts.ini reads as None. */
 	GetINIBeastsKey: (_gs, tag, key, def = "") => {
 		const ini = getBeastsIni();
 		if (!ini) return null;
 		return ini.getKeyAsString(String(tag), String(key), String(def));
 	},
-	/** GetINIPartyCount (GUIScript.cpp:5167–5174) — the party.ini tag count. */
+	/** GetINIPartyCount (GUIScript.cpp:5185–5192) — the party.ini tag count. */
 	GetINIPartyCount: () => {
 		const ini = getPartyIni();
 		if (!ini) return scriptError("GetINIPartyCount", "party.ini not loaded");
 		return ini.getTagsCount();
 	},
-	/** GetINIPartyKey (GUIScript.cpp:5255–5266). */
+	/** GetINIPartyKey (GUIScript.cpp:5273–5284). */
 	GetINIPartyKey: (_gs, tag, key, def = "") => {
 		const ini = getPartyIni();
 		if (!ini) return scriptError("GetINIPartyKey", "party.ini not loaded");
 		return ini.getKeyAsString(String(tag), String(key), String(def));
 	},
-	/** GetINIQuestsKey (GUIScript.cpp:5194–5206). */
+	/** GetINIQuestsKey (GUIScript.cpp:5212–5224). */
 	GetINIQuestsKey: (_gs, tag, key, def = "") => {
 		const ini = getQuestsIni();
 		if (!ini) return scriptError("GetINIQuestsKey", "quests.ini not loaded");
 		return ini.getKeyAsString(String(tag), String(key), String(def));
 	},
 
-	/* ---- the PST maze buffer (GUIScript.cpp:4200–4700, Game.h:138–193) ----
+	/* ---- the PST maze buffer (GUIScript.cpp:4201–4718, Game.h:138–193) ----
 	 * Layout: 64 entries of 28 bytes (me_override@0, valid@4, accessible@8,
 	 * trapped@12, traptype@16, walls@20 as an ieWord, visited@24), then the 56-byte
 	 * header (Game.h:148–179 — the same strides the GAM importer packs in
@@ -4088,7 +4088,7 @@ export const PY_BINDINGS = Object.freeze({
 			Visited: view.getUint32(base + 24, true),
 		};
 	},
-	/** GetMazeHeader (GUIScript.cpp:12586–12609) — no maze reads as None. */
+	/** GetMazeHeader (GUIScript.cpp:12606–12629) — no maze reads as None. */
 	GetMazeHeader: (gs) => {
 		const view = mazeView(gs);
 		if (!view) return null;
@@ -4109,7 +4109,7 @@ export const PY_BINDINGS = Object.freeze({
 			Inited: word(11),
 		};
 	},
-	/** SetMazeData (GUIScript.cpp:12520–12575) — MH_POS1X (0) is header word 2. */
+	/** SetMazeData (GUIScript.cpp:12540–12595) — MH_POS1X (0) is header word 2. */
 	SetMazeData: (gs, entry, value) => {
 		const view = mazeView(gs);
 		if (!view) return scriptError("SetMazeData", "no maze set up");
@@ -4118,8 +4118,8 @@ export const PY_BINDINGS = Object.freeze({
 		view.setUint32(h + (entry + 2) * 4, value >>> 0, true);
 		return null;
 	},
-	/** SetMazeEntry (GUIScript.cpp:12434–12505) — ME_OVERRIDE/TRAP/WALLS/VISITED write;
-	 * VALID and ACCESSIBLE are refused, and a wall also marks the neighbour (:4660). */
+	/** SetMazeEntry (GUIScript.cpp:12454–12525) — ME_OVERRIDE/TRAP/WALLS/VISITED write;
+	 * VALID and ACCESSIBLE are refused, and a wall also marks the neighbour (:4678). */
 	SetMazeEntry: (gs, entry, index, value) => {
 		if (entry < 0 || entry > MAZE_ENTRY_COUNT - 1) return null;
 		const view = mazeView(gs);
@@ -4163,7 +4163,7 @@ export const PY_BINDINGS = Object.freeze({
 		}
 		return null;
 	},
-	/** SetupMaze (GUIScript.cpp:12392–12415) — sizes clamped to MAZE_MAX_DIM, every
+	/** SetupMaze (GUIScript.cpp:12412–12435) — sizes clamped to MAZE_MAX_DIM, every
 	 * in-range cell valid and accessible. */
 	SetupMaze: (gs, xsize, ysize) => {
 		const game = gs.game;
@@ -4182,8 +4182,8 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 
-	/* ---- the store window's store access (GUIScript.cpp:6800–7600) ---- */
-	/** GetStoreCure (GUIScript.cpp:7827–7841) — the cure plus its TLK description. */
+	/* ---- the store window's store access (GUIScript.cpp:6818–7618) ---- */
+	/** GetStoreCure (GUIScript.cpp:7845–7859) — the cure plus its TLK description. */
 	GetStoreCure: (gs, index) => {
 		const store = getCurrentStore();
 		if (!store) return scriptError("GetStoreCure", "no current store");
@@ -4193,7 +4193,7 @@ export const PY_BINDINGS = Object.freeze({
 		const desc = gs.gameData?.getSpell?.(cure.CureResRef, true)?.SpellDesc ?? -1;
 		return { CureResRef: cure.CureResRef, Price: cure.Price, Description: desc };
 	},
-	/** GetStoreDrink (GUIScript.cpp:7741–7756). */
+	/** GetStoreDrink (GUIScript.cpp:7759–7774). */
 	GetStoreDrink: (_gs, index) => {
 		const store = getCurrentStore();
 		if (!store) return scriptError("GetStoreDrink", "no current store");
@@ -4202,7 +4202,7 @@ export const PY_BINDINGS = Object.freeze({
 		if (!drink) return null;
 		return { DrinkName: drink.DrinkName, Price: drink.Price, Strength: drink.Strength };
 	},
-	/** GetStoreItem (GUIScript.cpp:7655–7720) — the STO record plus the item's
+	/** GetStoreItem (GUIScript.cpp:7673–7738) — the STO record plus the item's
 	 * name/description and the sell price with the store's markup. */
 	GetStoreItem: (gs, index, rh = 0, rhstore = null) => {
 		const store = rh ? rhstore : getCurrentStore();
@@ -4222,14 +4222,14 @@ export const PY_BINDINGS = Object.freeze({
 			return null;
 		}
 		const identified = (si.Flags & IE_INV_ITEM.IDENTIFIED) !== 0;
-		// :7707 — `int price = item->Price * store->SellMarkup / 100;`: both factors
+		// :7725 — `int price = item->Price * store->SellMarkup / 100;`: both factors
 		// are `ieDword`, so the product wraps mod 2^32 before the division (UI-INT-8).
 		// `int price = item->Price * store->SellMarkup / 100;` — the ieDword product wraps, the
-		// division is unsigned, and the result narrows into an `int` (GUIScript.cpp:7707).
+		// division is unsigned, and the result narrows into an `int` (GUIScript.cpp:7725).
 		let price = Math.trunc((Math.imul(item.Price, store.SellMarkup) >>> 0) / 100) | 0;
 		// `price *= si->Usages[0];` — int arithmetic, so the product wraps at 32 bits too.
 		price = Math.imul(price, si.Usages[0]) | 0;
-		if (price < 1) price = 1; // :7002 "is this correct?"
+		if (price < 1) price = 1; // :7020 "is this correct?"
 		return {
 			ItemResRef: si.ItemResRef,
 			Usages0: si.Usages[0],
@@ -4243,7 +4243,7 @@ export const PY_BINDINGS = Object.freeze({
 			Price: price,
 		};
 	},
-	/** FindStoreItem (GUIScript.cpp:7301–7327) — 0 when absent, infinite or gone. */
+	/** FindStoreItem (GUIScript.cpp:7319–7345) — 0 when absent, infinite or gone. */
 	FindStoreItem: (gs, resref) => {
 		const store = getCurrentStore();
 		if (!store) return scriptError("FindStoreItem", "no current store");
@@ -4253,13 +4253,13 @@ export const PY_BINDINGS = Object.freeze({
 		if (!si) return 0;
 		return si.InfiniteSupply === -1 ? 0 : si.AmountInStock;
 	},
-	/** EnterStore (GUIScript.cpp:6625–6637) — SetCurrentStore + EF_OPENSTORE. */
+	/** EnterStore (GUIScript.cpp:6643–6655) — SetCurrentStore + EF_OPENSTORE. */
 	EnterStore: (gs, resref) => {
 		setCurrentStore(resref, 0, { gamedata: gs.gameData, game: gs.game });
 		setEventFlag(EventFlags.OPENSTORE);
 		return null;
 	},
-	/** LeaveStore (GUIScript.cpp:6653–6659) — CloseCurrentStore, then the portrait
+	/** LeaveStore (GUIScript.cpp:6671–6677) — CloseCurrentStore, then the portrait
 	 * update the store window leaves behind. */
 	LeaveStore: (gs) => {
 		closeCurrentStore({ saveStore: (store) => gs.gameData?.saveStore?.(store) });
@@ -4267,19 +4267,19 @@ export const PY_BINDINGS = Object.freeze({
 		setEventFlag(EventFlags.PORTRAIT);
 		return null;
 	},
-	/** LoadRighthandStore (GUIScript.cpp:6677–6690) — the two-window container view's
+	/** LoadRighthandStore (GUIScript.cpp:6695–6708) — the two-window container view's
 	 * second store (upstream's `rhstore` static). The work lives in `loadRighthandStore`
 	 * so the GUI scripts can drive the same one store (round 38, STORE17-F10). */
 	LoadRighthandStore: (gs, resref) => {
 		loadRighthandStore(gs, resref);
 		return null;
 	},
-	/** CloseRighthandStore (GUIScript.cpp:6705–6710): save it, then unload. */
+	/** CloseRighthandStore (GUIScript.cpp:6723–6728): save it, then unload. */
 	CloseRighthandStore: (gs) => {
 		closeRighthandStore(gs);
 		return null;
 	},
-	/** SetPurchasedAmount (GUIScript.cpp:7348–7385) — clamped to the stock, and the
+	/** SetPurchasedAmount (GUIScript.cpp:7366–7403) — clamped to the stock, and the
 	 * SELECTED flag follows a non-zero amount. */
 	SetPurchasedAmount: (gs, slot, tmp, type = 0) => {
 		const store = type ? rhStore : getCurrentStore();
@@ -4294,7 +4294,7 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 
-	/** ChangeStoreItem (GUIScript.cpp:7493–7603) — the Select bit toggles a stock/slot
+	/** ChangeStoreItem (GUIScript.cpp:7511–7621) — the Select bit toggles a stock/slot
 	 * entry, everything else is a store transaction (StoreSession.changeStoreItem).
 	 * `rhstore` is the container view's second store, as upstream's static. */
 	ChangeStoreItem: (gs, globalID, slot, actint) => {
@@ -4306,7 +4306,7 @@ export const PY_BINDINGS = Object.freeze({
 		const action = actint >>> 0;
 		const session = storeSessionFor(gs, store);
 		const isSelect = (action & StoreActionFlags.Select) !== 0;
-		// GUIScript.cpp:7518–7531 — the resref is copied *before* the transfer frees the
+		// GUIScript.cpp:7536–7549 — the resref is copied *before* the transfer frees the
 		// item, and the inventory DROP sound plays after a successful buy/steal taken from
 		// the store pane (a sell or a bag transfer is silent). Omitting it left every
 		// purchase silent while the code claimed "needs the audio seam; skipped with
@@ -4336,7 +4336,7 @@ export const PY_BINDINGS = Object.freeze({
 		}
 		return res; // null = upstream's RuntimeError, already logged by the session
 	},
-	/** IsValidStoreItem (GUIScript.cpp:7206–7285) — the action bitfield for slot `Slot`
+	/** IsValidStoreItem (GUIScript.cpp:7224–7303) — the action bitfield for slot `Slot`
 	 * of the PC ("type" 0), the store (1) or the rhstore (2). */
 	IsValidStoreItem: (gs, globalID, slot, type = 0) => {
 		const store = getCurrentStore();
@@ -4359,7 +4359,7 @@ export const PY_BINDINGS = Object.freeze({
 		const session = storeSessionFor(gs, store);
 		return session.isValidStoreItem(actor, si, type, rhStore) | 0;
 	},
-	/** StealFailed (GUIScript.cpp:11996–12031) — the reputation hit, the owner's
+	/** StealFailed (GUIScript.cpp:12016–12051) — the reputation hit, the owner's
 	 * StealFailed trigger and (bg2) the owner turning on the thief. */
 	StealFailed: (gs) => {
 		const store = getCurrentStore();
@@ -4369,12 +4369,12 @@ export const PY_BINDINGS = Object.freeze({
 		const ownerId = store.getOwnerID();
 		const owner = map?.getActorByGlobalID?.(ownerId) ?? game?.getActorByGlobalID?.(ownerId);
 		if (!owner) {
-			Log(LogLevel.WARNING, "GUIScript", "No owner found!"); // :12008–12010
+			Log(LogLevel.WARNING, "GUIScript", "No owner found!"); // :12028–12030
 			return null;
 		}
 		const attacker = game?.findPC?.(game.getSelectedPCSingle?.());
 		if (!attacker) {
-			Log(LogLevel.WARNING, "GUIScript", "No thief found!"); // :12012–12014
+			Log(LogLevel.WARNING, "GUIScript", "No thief found!"); // :12032–12034
 			return null;
 		}
 		const repmod = gs.gameData?.getReputationMod?.(2) ?? 0;
@@ -4384,7 +4384,7 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 
-	/** WorldMap_GetDestinationArea (GUIScript.cpp:2849–2929) — the WorldMap control's
+	/** WorldMap_GetDestinationArea (GUIScript.cpp:2850–2930) — the WorldMap control's
 	 * pointed entry as the travel dictionary; the law lives on the control. */
 	WorldMap_GetDestinationArea: (_gs, wmc, evalEncounter = 0) => {
 		if (!wmc?.getDestinationArea) {
@@ -4393,20 +4393,20 @@ export const PY_BINDINGS = Object.freeze({
 		}
 		return wmc.getDestinationArea(Boolean(evalEncounter));
 	},
-	/** CheckFeatCondition (GUIScript.cpp:10189–10267) — stat pairs against the PC, or
+	/** CheckFeatCondition (GUIScript.cpp:10208–10286) — stat pairs against the PC, or
 	 * the "Feats" module's Check_<callback> when a callback name is given. */
 	CheckFeatCondition: (gs, pc, callback, ...rest) => {
 		const game = gs.getGame?.() ?? gs.game;
 		const actor = pc > 1000 ? game?.getActorByGlobalID(pc) : game?.findPC(pc);
 		if (!actor) return scriptError("CheckFeatCondition", "Actor not found!");
 		if (typeof callback === "string" && callback) {
-			// GUIScript.cpp:13106–13119: params are p0 then p3..p12
+			// GUIScript.cpp:13127–13140: params are p0 then p3..p12
 			const fn = gs.feats?.[`Check_${callback}`];
 			if (!fn) return scriptError("CheckFeatCondition", "Callback failed", callback);
 			return fn(pc, ...rest.slice(1, 11));
 		}
 		const num = (v) => Number(v) | 0;
-		// GUIScript.cpp:10238 (and :10243, :10252, :10257) test the PyObject *pointer*: an
+		// GUIScript.cpp:10257 (and :10262, :10271, :10276) test the PyObject *pointer*: an
 		// absent op means GREATER_OR_EQUALS, but a present 0 is `DiffMode::LESS_OR_EQUALS`. The
 		// port's `num(v) || GREATER_OR_EQUALS` collapsed the two, so an iwd2 "stat <= value"
 		// requirement was read as "stat >= value" (GS-2, r2116). Shipped featreq.2da uses only
@@ -4427,7 +4427,7 @@ export const PY_BINDINGS = Object.freeze({
 		return ret ? 1 : 0;
 	},
 
-	/** CreateView (GUIScript.cpp:1984–2116) — build a control/window at runtime and
+	/** CreateView (GUIScript.cpp:1985–2117) — build a control/window at runtime and
 	 * alias it under `id`; returns its scripting ref (the port's view handle). The
 	 * per-type constructors are GUIClasses.createView's, as the window scripts use. */
 	CreateView: (gs, id, type, rect, constructArgs = null) => {
@@ -4480,7 +4480,7 @@ export const PY_BINDINGS = Object.freeze({
 		else view.assignScriptingRef(id, "VIEW");
 		return view.scriptingRefs?.[view.scriptingRefs.length - 1] ?? null;
 	},
-	/** RemoveView (GUIScript.cpp:1905–1949) — close a window, or delete a control
+	/** RemoveView (GUIScript.cpp:1906–1950) — close a window, or delete a control
 	 * (del) / detach its alias and return the tombstone ref (the group-delete path). */
 	RemoveView: (gs, pyView, del = 1) => {
 		const view = scriptingViewOf(pyView);
@@ -4502,7 +4502,7 @@ export const PY_BINDINGS = Object.freeze({
 		view.removeFromSuperview?.();
 		return delref;
 	},
-	/** RemoveScriptingRef (GUIScript.cpp:1951–1963) — tombstone one alias. */
+	/** RemoveScriptingRef (GUIScript.cpp:1952–1964) — tombstone one alias. */
 	RemoveScriptingRef: (_gs, ref) => {
 		if (!ref?.getObject) return scriptError("RemoveScriptingRef", "Invalid scripting ref");
 		const delref = ref.getObject().removeScriptingRef(ref);
@@ -4510,8 +4510,8 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 
-	/* ---- the area setters the GUIScripts drive (GUIScript.cpp:4700–4900) ---- */
-	/** SetMapDoor (GUIScript.cpp:9880–9900) — the door looks the name up in the area. */
+	/* ---- the area setters the GUIScripts drive (GUIScript.cpp:4718–4918) ---- */
+	/** SetMapDoor (GUIScript.cpp:9899–9919) — the door looks the name up in the area. */
 	SetMapDoor: (gs, name, state) => {
 		const map = gs.game?.getCurrentArea?.();
 		const door =
@@ -4526,7 +4526,7 @@ export const PY_BINDINGS = Object.freeze({
 		door.setDoorOpen(state, 0, 0);
 		return null;
 	},
-	/** SetMapExit (GUIScript.cpp:9917–9948) — an exit is a ST_TRAVEL info point; no
+	/** SetMapExit (GUIScript.cpp:9936–9967) — an exit is a ST_TRAVEL info point; no
 	 * area deactivates it, an area re-points it and optionally its entrance. */
 	SetMapExit: (gs, name, newArea = null, newEntrance = null) => {
 		const ip = findInfoPoint(gs, name);
@@ -4541,11 +4541,11 @@ export const PY_BINDINGS = Object.freeze({
 		}
 		return null;
 	},
-	/** SetMapRegion (GUIScript.cpp:9964–9984) — a region's trap script; no script
+	/** SetMapRegion (GUIScript.cpp:9983–10003) — a region's trap script; no script
 	 * deactivates it. */
 	SetMapRegion: (gs, name, trapScript = null) => {
 		const ip = findInfoPoint(gs, name);
-		if (!ip) return null; // upstream ignores an unknown region (:9974)
+		if (!ip) return null; // upstream ignores an unknown region (:9993)
 		if (trapScript === null) ip.Flags |= TRAP.DEACTIVATED;
 		else {
 			ip.Flags &= ~TRAP.DEACTIVATED;
@@ -4553,7 +4553,7 @@ export const PY_BINDINGS = Object.freeze({
 		}
 		return null;
 	},
-	/** SetMapnote (GUIScript.cpp:9842–9864) — empty text removes the note at the
+	/** SetMapnote (GUIScript.cpp:9861–9883) — empty text removes the note at the
 	 * point, anything else adds it. */
 	SetMapnote: (gs, x, y, color = 0, text = null) => {
 		const map = gs.game?.getCurrentArea?.();
@@ -4563,7 +4563,7 @@ export const PY_BINDINGS = Object.freeze({
 		else map.removeMapNote(point);
 		return null;
 	},
-	/** SetMapAnimation (GUIScript.cpp:9799–9823) — the defaults are the C++'s own
+	/** SetMapAnimation (GUIScript.cpp:9818–9842) — the defaults are the C++'s own
 	 * (flags 0x19, height 0x1e, appearance "every hour"). */
 	SetMapAnimation: (gs, x, y, resref, flags = 0x19, cycle = 0, height = 0x1e) => {
 		const map = gs.game?.getCurrentArea?.();
@@ -4580,23 +4580,23 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 
-	/* ---- IWD2 feats, ability tables and the record windows (GUIScript.cpp:9700–12200) ---- */
-	/** HasFeat (GUIScript.cpp:10286–10294) — Actor::GetFeat. */
+	/* ---- IWD2 feats, ability tables and the record windows (GUIScript.cpp:9719–12220) ---- */
+	/** HasFeat (GUIScript.cpp:10305–10313) — Actor::GetFeat. */
 	HasFeat: (gs, globalID, feat) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("HasFeat", "actor not found", String(globalID));
 		return actor.getFeat(feat);
 	},
-	/** SetFeat (GUIScript.cpp:10312–10322) — SetFeatValue(feat, value, false). */
+	/** SetFeat (GUIScript.cpp:10331–10341) — SetFeatValue(feat, value, false). */
 	SetFeat: (gs, globalID, feat, value) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.setFeatValue) return scriptError("SetFeat", "actor not found", String(globalID));
 		actor.setFeatValue(feat, value, false);
 		return null;
 	},
-	/** GameIsBeastKnown (GUIScript.cpp:5143–5150) — Game::IsBeastKnown. */
+	/** GameIsBeastKnown (GUIScript.cpp:5161–5168) — Game::IsBeastKnown. */
 	GameIsBeastKnown: (gs, index) => gs.game?.isBeastKnown?.(index) ?? 0,
-	/** GetAbilityBonus (GUIScript.cpp:10373–10415) — the ability table's bonus column
+	/** GetAbilityBonus (GUIScript.cpp:10392–10434) — the ability table's bonus column
 	 * for the single selected PC. */
 	GetAbilityBonus: (gs, stat, column, value, ex = 0) => {
 		const actor = gs.game?.findPC?.(gs.game.getSelectedPCSingle?.() ?? 0);
@@ -4623,14 +4623,14 @@ export const PY_BINDINGS = Object.freeze({
 				return scriptError("GetAbilityBonus", "Invalid ability!", String(stat));
 		}
 	},
-	/** GetCombatDetails (GUIScript.cpp:12089–12179) — the report the record and
+	/** GetCombatDetails (GUIScript.cpp:12109–12199) — the report the record and
 	 * inventory windows show (ported in core/CombatDetails.js). */
 	GetCombatDetails: (gs, globalID, leftOrRight) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("GetCombatDetails", "actor not found", String(globalID));
 		return getCombatDetailsReport(actor, leftOrRight);
 	},
-	/** GetRumour (GUIScript.cpp:10104–10115) — `percent` gates the lookup, -1 when the
+	/** GetRumour (GUIScript.cpp:10123–10134) — `percent` gates the lookup, -1 when the
 	 * roll fails. */
 	GetRumour: (gs, percent, rumourRef) => {
 		if (RAND(0, 99) >= percent) return -1;
@@ -4638,7 +4638,7 @@ export const PY_BINDINGS = Object.freeze({
 		if (!gs.rumourOf) return scriptError("GetRumour", "no rumour lookup", String(rumourRef)) ?? -1;
 		return gs.rumourOf(rumourRef) ?? -1;
 	},
-	/** GetPlayerActionRow (GUIScript.cpp:5390–5406) — GUIBT_COUNT action buttons. */
+	/** GetPlayerActionRow (GUIScript.cpp:5408–5424) — GUIBT_COUNT action buttons. */
 	GetPlayerActionRow: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.getActionButtonRow)
@@ -4647,15 +4647,15 @@ export const PY_BINDINGS = Object.freeze({
 		return Array.from({ length: GUIBT_COUNT }, (_, i) => row?.[i] ?? 0);
 	},
 
-	/* ---- items and resting (GUIScript.cpp:5100–5600, 10100–10180) ---- */
-	/** FindItem (GUIScript.cpp:9050–9064) — Inventory::FindItem with the
+	/* ---- items and resting (GUIScript.cpp:5118–5618, 10100–10180) ---- */
+	/** FindItem (GUIScript.cpp:9069–9083) — Inventory::FindItem with the
 	 * UNDROPPABLE mask upstream passes. */
 	FindItem: (gs, globalID, resref) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.inventory) return scriptError("FindItem", "actor not found", String(globalID));
 		return actor.inventory.findItem(resref, IE_INV_ITEM.UNDROPPABLE);
 	},
-	/** RemoveItem (GUIScript.cpp:8657–8677) — unequip, then remove; the boolean is
+	/** RemoveItem (GUIScript.cpp:8676–8696) — unequip, then remove; the boolean is
 	 * "an item was there". */
 	RemoveItem: (gs, globalID, slot, count = 0) => {
 		const actor = actorOf(gs, globalID);
@@ -4666,25 +4666,25 @@ export const PY_BINDINGS = Object.freeze({
 		actor.inventory.unEquipItem(real, false);
 		return actor.inventory.removeItem(real, count) ? 1 : 0;
 	},
-	/** GetSprite (GUIScript.cpp:3519–3563) — see the exported helper. */
+	/** GetSprite (GUIScript.cpp:3520–3564) — see the exported helper. */
 	GetSprite: getSprite,
-	/** RestParty (GUIScript.cpp:11597–11635) — see the exported helper. */
+	/** RestParty (GUIScript.cpp:11617–11655) — see the exported helper. */
 	RestParty: restParty,
 
-	/* ---- the load/save window's slot readers (GUIScript.cpp:2000–2400) ---- */
-	/** SaveGame_GetDate (GUIScript.cpp:4432–4440) — the real-world save date. */
+	/* ---- the load/save window's slot readers (GUIScript.cpp:2001–2401) ---- */
+	/** SaveGame_GetDate (GUIScript.cpp:4450–4458) — the real-world save date. */
 	SaveGame_GetDate: (_gs, slot) => slot?.getDate?.() ?? "",
-	/** SaveGame_GetGameDate (GUIScript.cpp:4453–4461) — the in-game date string. */
+	/** SaveGame_GetGameDate (GUIScript.cpp:4471–4479) — the in-game date string. */
 	SaveGame_GetGameDate: (_gs, slot) => slot?.getGameDate?.() ?? "",
-	/** SaveGame_GetName (GUIScript.cpp:4410–4419) — the save's display name. */
+	/** SaveGame_GetName (GUIScript.cpp:4428–4437) — the save's display name. */
 	SaveGame_GetName: (_gs, slot) => slot?.getName?.() ?? "",
-	/** SaveGame_GetPortrait (GUIScript.cpp:4518–4526) — the party member's portrait. */
+	/** SaveGame_GetPortrait (GUIScript.cpp:4536–4544) — the party member's portrait. */
 	SaveGame_GetPortrait: (_gs, slot, index) => slot?.getPortrait?.(index) ?? null,
-	/** SaveGame_GetPreview (GUIScript.cpp:4494–4501) — the screenshot preview. */
+	/** SaveGame_GetPreview (GUIScript.cpp:4512–4519) — the screenshot preview. */
 	SaveGame_GetPreview: (_gs, slot) => slot?.getPreview?.() ?? null,
-	/** SaveGame_GetSaveID (GUIScript.cpp:4474–4481) — the slot's numeric id. */
+	/** SaveGame_GetSaveID (GUIScript.cpp:4492–4499) — the slot's numeric id. */
 	SaveGame_GetSaveID: (_gs, slot) => slot?.getSaveID?.() ?? 0,
-	/** GetMultiClassPenalty (GUIScript.cpp:12797–12808) — Actor::GetFavoredPenalties
+	/** GetMultiClassPenalty (GUIScript.cpp:12817–12828) — Actor::GetFavoredPenalties
 	 * (the IWD2 third-edition xp penalty). */
 	GetMultiClassPenalty: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
@@ -4693,7 +4693,7 @@ export const PY_BINDINGS = Object.freeze({
 		return actor.getFavoredPenalties();
 	},
 
-	/** GetPCStats (GUIScript.cpp:5721–5802) — the record window's PCStats dict:
+	/** GetPCStats (GUIScript.cpp:5739–5820) — the record window's PCStats dict:
 	 * the kill counters, the favourite spell/weapon names, and the quick-slot
 	 * tables (the C++ spells a few keys "QuickSpellsBookType" — kept verbatim). */
 	GetPCStats: (gs, partyID) => {
@@ -4730,14 +4730,14 @@ export const PY_BINDINGS = Object.freeze({
 		};
 	},
 
-	/** GetStore (GUIScript.cpp:7101–7175) — the whole STO record the store window
+	/** GetStore (GUIScript.cpp:7119–7193) — the whole STO record the store window
 	 * reads. `rh` selects the righthand store (the container view). The button tuple
-	 * follows the C++'s per-type table (`storebuttons`, :7047–7089) and drops the
+	 * follows the C++'s per-type table (`storebuttons`, :7065–7107) and drops the
 	 * optional actions the store's Flags do not allow. */
 	GetStore: (gs, rh = 0) => {
 		const store = rh ? rhStore : getCurrentStore();
 		if (!store) return null;
-		// :7115–7117 — an out-of-range type is clamped to the bag
+		// :7133–7135 — an out-of-range type is clamped to the bag
 		if (store.Type > StoreType.Bag) store.Type = StoreType.Bag;
 		const buttons = [
 			StoreActionType.None,
@@ -4774,7 +4774,7 @@ export const PY_BINDINGS = Object.freeze({
 			TempleRumour: store.RumoursTemple,
 			IDPrice: store.IDPrice,
 			Lore: store.Lore,
-			// GUIScript.cpp:7170–7173 — the four service rates the dict publishes; the FAQ
+			// GUIScript.cpp:7188–7191 — the four service rates the dict publishes; the FAQ
 			// and player mods read them, and the ported GUI scripts price through the same
 			// fields (STORE17-F9, r2107).
 			Depreciation: store.DepreciationRate,
@@ -4783,10 +4783,10 @@ export const PY_BINDINGS = Object.freeze({
 			StealFailure: store.StealFailureChance,
 		};
 	},
-	// CreateMovement (GUIScript.cpp:2773–2789) — the law is module level below, so the
+	// CreateMovement (GUIScript.cpp:2774–2790) — the law is module level below, so the
 	// boot API reuses the one copy (rule 11).
 	CreateMovement: createMovement,
-	/** UpdateWorldMap (GUIScript.cpp:2810–2825) — with a second resref, the update is
+	/** UpdateWorldMap (GUIScript.cpp:2811–2826) — with a second resref, the update is
 	 * skipped when the current world map already knows that area. The action itself is
 	 * `core->UpdateWorldMap`, so the facade owns the plugin seam (wave 18 W18-S5-03: the
 	 * binding used to pass an empty `worldMapSeams` bag and the law refused every time). */
@@ -4803,10 +4803,10 @@ export const PY_BINDINGS = Object.freeze({
 		return null;
 	},
 
-	/** Window_SetupEquipmentIcons (GUIScript.cpp:10633–10726) — the inventory's
+	/** Window_SetupEquipmentIcons (GUIScript.cpp:10652–10745) — the inventory's
 	 * use-item bar: one button per equipment header, the left/right pages, the
 	 * guibtact icon BAM for the button frames, the item's UseIcon as the picture, and
-	 * the charges text (`SetItemText` at :10608–10615). */
+	 * the charges text (`SetItemText` at :10627–10634). */
 	Window_SetupEquipmentIcons: (gs, win, handlers, globalID, start = 0, offset = 0) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.inventory)
@@ -4823,7 +4823,7 @@ export const PY_BINDINGS = Object.freeze({
 				return scriptError("Window_SetupEquipmentIcons", "cannot set the left scroll button");
 			setActionIcon(gs, btn, ACT.LEFT, 0, handlers ?? {});
 		}
-		// "pst doesn't have a file, but uses the float window instead any way" (:10705)
+		// "pst doesn't have a file, but uses the float window instead any way" (:10724)
 		const packs = gs.gameData?.loadTable?.("guibtact", true);
 		const bamRef = packs?.queryField?.(9, 5) ?? "";
 		const bam = bamRef
@@ -4882,25 +4882,25 @@ export const PY_BINDINGS = Object.freeze({
 				return scriptError("Window_SetupEquipmentIcons", "cannot set the right scroll button");
 			setActionIcon(gs, btn, ACT.RIGHT, i + 1, handlers ?? {});
 		}
-		if (!foundAny) gs.resetActionBar?.(); // GUIScript.cpp:10723 — supplied by the boot facade
+		if (!foundAny) gs.resetActionBar?.(); // GUIScript.cpp:10742 — supplied by the boot facade
 		return null;
 	},
 
 	/* ---- the svc seams this table aliases (port camelCase spellings) ---- */
 	LoadWindow: "loadWindow",
 	GetView: "getView",
-	/* ---- the engine-facing half of the table (GUIScript.cpp:12811–13136) ----
+	/* ---- the engine-facing half of the table (GUIScript.cpp:12831–13157) ----
 	 * Every upstream name below resolves to the camelCase seam `guiScriptSvc()` already exposes,
 	 * so a script written against the real module (`GemRB.DisplayString`, `GemRB.GetVar`,
 	 * `GemRB.ExecuteString`, …) works unchanged. The port carried 211 of the 278 names — these
 	 * 67 were reachable only under the port's own spelling (wave-14 S5-02/S6-02). */
 	ActOnPC: "actOnPC",
 	AddNewArea: "addNewArea",
-	// ApplySpell (GUIScript.cpp:11282–11320) — upstream's argument order is
+	// ApplySpell (GUIScript.cpp:11301–11339) — upstream's argument order is
 	// `(globalID, resref[, casterID])`, and both ids go through GET_ACTOR_GLOBAL: the
 	// port's actorOf accepts the live Actor a script here holds, or a global/party id.
 	// The caster chain is upstream's: casterID < 1000 → FindPC, else the current area's
-	// actor, then the game's, and the target itself when none resolves (:11310–11318).
+	// actor, then the game's, and the target itself when none resolves (:11329–11337).
 	ApplySpell: (gs, globalID, ref, casterID = 0) => {
 		const target = actorOf(gs, globalID);
 		if (!target) return scriptError("ApplySpell", "actor not found", String(globalID));
@@ -4915,12 +4915,12 @@ export const PY_BINDINGS = Object.freeze({
 						null);
 		}
 		if (!caster) caster = target;
-		// core->ApplySpell returns nothing (Interface.cpp:3648), so only its absence is an error.
+		// core->ApplySpell returns nothing (Interface.cpp:3646), so only its absence is an error.
 		if (!gs.applySpell) return scriptError("ApplySpell", "no spell service", String(ref));
 		gs.applySpell(String(ref), target, caster, 0);
 		return null;
 	},
-	// ChargeSpells (GUIScript.cpp:11645–11656) — a global id, like every binding here.
+	// ChargeSpells (GUIScript.cpp:11665–11676) — a global id, like every binding here.
 	ChargeSpells: (gs, globalID) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor?.spellbook) return scriptError("ChargeSpells", "no spellbook", String(globalID));
@@ -4930,7 +4930,7 @@ export const PY_BINDINGS = Object.freeze({
 	ConsoleWindowLog: "consoleWindowLog",
 	CountEffects: "countEffects",
 	CreateCreature: "createCreature",
-	// CreateItem (GUIScript.cpp:9713–9752) — takes the actor's global id.
+	// CreateItem (GUIScript.cpp:9732–9771) — takes the actor's global id.
 	CreateItem: (gs, globalID, ref, row = -1, count = 1, charge1 = 0, charge2 = 0) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("CreateItem", "actor not found", String(globalID));
@@ -4938,13 +4938,15 @@ export const PY_BINDINGS = Object.freeze({
 	},
 	CreatePlayer: "createPlayer",
 	CreateString: "createString",
+	/** GUIScript.cpp:4310–4313 — the iterator returns zero for success. */
+	CanSave: (gs) => gs.canSave() === 0,
 	DeleteSaveGame: "deleteSaveGame",
 	DisplayString: "displayString",
 	EndCutSceneMode: "endCutSceneMode",
 	EnterGame: "enterGame",
 	EvaluateString: "evaluateString",
 	ExecuteString: "executeString",
-	// FillPlayerInfo (GUIScript.cpp:6035–6069) — takes the actor's global id.
+	// FillPlayerInfo (GUIScript.cpp:6053–6087) — takes the actor's global id.
 	FillPlayerInfo: (gs, globalID, portrait1 = null, portrait2 = null, clear = 0) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("FillPlayerInfo", "actor not found", String(globalID));
@@ -4968,7 +4970,7 @@ export const PY_BINDINGS = Object.freeze({
 	GetGameString: "getGameString",
 	GetItem: "getItem",
 	GetPartySize: "getPartySize",
-	// GetPlayerStat (GUIScript.cpp:6122–6151) — upstream takes a *global id*, so this
+	// GetPlayerStat (GUIScript.cpp:6140–6169) — upstream takes a *global id*, so this
 	// resolves the id to its actor first. The camelCase seam takes an actor, which is what
 	// the port's own module code holds (`CharGenCommon.setPlayerStat`); aliasing it raw sent
 	// every `GemRB.GetPlayerStat(slot, …)` in the iwd2 chargen windows a slot number where an
@@ -5003,7 +5005,7 @@ export const PY_BINDINGS = Object.freeze({
 	SetFullScreen: "setFullScreen",
 	SetMasterScript: "setMasterScript",
 	SetNextScript: "setNextScript",
-	// SetPlayerStat (GUIScript.cpp:5276–5345) — same global-id contract as the read above.
+	// SetPlayerStat (GUIScript.cpp:5294–5363) — same global-id contract as the read above.
 	SetPlayerStat: (gs, globalID, statID, value, pcf = 1) => {
 		const actor = actorOf(gs, globalID);
 		if (!actor) return scriptError("SetPlayerStat", "actor not found", String(globalID));
@@ -5018,7 +5020,7 @@ export const PY_BINDINGS = Object.freeze({
 
 /**
  * Install the Python module surface onto the port's facade
- * (GUIScript.cpp:12811–13136). Every table entry becomes a member under its
+ * (GUIScript.cpp:12831–13157). Every table entry becomes a member under its
  * upstream name; an entry that is a string aliases an existing camelCase seam,
  * an entry that is a function gets the facade as its first argument (the port's
  * `(gs, ...)` convention), so `svc.Button_SetState(btn, 1)` behaves like
@@ -5040,7 +5042,7 @@ export function installPythonBindings(svc) {
 /**
  * Call the camelCase seam an alias names. Upstream an uncallable entry point is
  * reported, never silently skipped (`Missing function: {} from {}`,
- * GUIScript.cpp:13419–13423); the port resolves the seam at call time so a facade
+ * GUIScript.cpp:13440–13444); the port resolves the seam at call time so a facade
  * that gains it later still works, and an unresolved one is logged instead of
  * becoming a silent no-op (rule 12, wave-15 W15-07).
  *
@@ -5064,7 +5066,7 @@ function callAlias(svc, name, impl, args) {
 	return fn.apply(svc, args);
 }
 
-/** ITMActions (GUIScript.cpp:9163–9168) — the special-use bits of `GemRB.GetItem()`'s
+/** ITMActions (GUIScript.cpp:9182–9187) — the special-use bits of `GemRB.GetItem()`'s
  * `Function`. Moved out of `GUIScripts/InventoryCommon.js` in round 39 so the dict builder
  * and the scripts share one table (INV-36). */
 export const ITM_ACTIONS = Object.freeze({
@@ -5074,11 +5076,11 @@ export const ITM_ACTIONS = Object.freeze({
 	SELECT: 8, // items with more abilities
 });
 
-/** GemRB.GetItem()['Function'] (GUIScript.cpp:9164–9202): CAN_DRINK (potion itemtype),
+/** GemRB.GetItem()['Function'] (GUIScript.cpp:9183–9221): CAN_DRINK (potion itemtype),
  * CAN_READ (copyable scroll: 2nd header's 1st feature is Spell:Learn, with its spell
  * resref), CAN_STUFF (bag itemtype + a store file exists), CAN_SELECT (more headers).
  * `gameData.services.resolveEffect` mirrors EffectQueue::ResolveEffect(fx_learn_spell_ref)
- * (GUIScript.cpp:9181, wired from the opcode registry at boot); an unresolved ref keeps
+ * (GUIScript.cpp:9200, wired from the opcode registry at boot); an unresolved ref keeps
  * opcode -1, so the scroll stays unread — upstream's own behavior before the table binds. */
 export function itemFunction(seams, item, resref = item?.Name ?? "") {
 	// `seams` is whichever object holds the two laws this needs: the engine-side GUIScript
@@ -5091,7 +5093,7 @@ export function itemFunction(seams, item, resref = item?.Name ?? "") {
 	let function_ = 0;
 	let spell = null;
 	if (seams.itemTypes.checkItemType(item, SLOT.SCROLL)) {
-		// determining if this is a copyable scroll (GUIScript.cpp:9170–9187)
+		// determining if this is a copyable scroll (GUIScript.cpp:9189–9206)
 		const headers = item.extHeaders;
 		if (headers.length >= 2 && (headers[1].features?.length ?? 0) >= 1) {
 			const learn = resolveRef("Spell:Learn");
@@ -5108,7 +5110,7 @@ export function itemFunction(seams, item, resref = item?.Name ?? "") {
 	if (
 		seams.itemTypes.checkItemType(item, SLOT.BAG) &&
 		// upstream asks for the resref the caller passed to GemRB.GetItem (`gamedata->Exists
-		// (resref, IE_STO_CLASS_ID)`, GUIScript.cpp:9199–9200); an engine Item carries it as
+		// (resref, IE_STO_CLASS_ID)`, GUIScript.cpp:9218–9219); an engine Item carries it as
 		// `Name` (Item.js:195), while `ItemResRef` is the slot-side field — reading that one
 		// left CAN_STUFF off for every real item (FA-58).
 		seams.gameData.exists(resref, SClassID.IE_STO_CLASS_ID, true)
@@ -5119,7 +5121,7 @@ export function itemFunction(seams, item, resref = item?.Name ?? "") {
 }
 
 /**
- * GemRB.GetItem (GUIScript.cpp:9115–9201) — the **dict** the scripts read, not the engine's
+ * GemRB.GetItem (GUIScript.cpp:9134–9220) — the **dict** the scripts read, not the engine's
  * live `Item`. Upstream builds a `PyDict` of the fields below, takes the `Function` bits,
  * and then frees the reference (`gamedata->FreeItem(item, resref, false)`); a script can
  * never hold the item itself. The port handed the cached `Item` out instead, so every GUI
@@ -5127,7 +5129,7 @@ export function itemFunction(seams, item, resref = item?.Name ?? "") {
  * never publishes.
  *
  * `Tooltips`/`Locations` are the per-header tuples; `MaxCharge` is the last header's charge
- * count (the loop overwrites it per header, `:9157–9159`).
+ * count (the loop overwrites it per header, `:9176–9178`).
  *
  * @param {object} gs the GUIScript facade
  * @param {string} resRef
@@ -5152,7 +5154,7 @@ export function getItemDict(gs, resRef) {
 	}
 	// The facade that reaches `GemRB.GetItem` carries `gameData`/`itemTypes` but no
 	// effect-ref resolver, and the Function bits need one (`EffectQueue::ResolveEffect`,
-	// GUIScript.cpp:9181). `gameData.services.resolveEffect` is that resolver's one home
+	// GUIScript.cpp:9200). `gameData.services.resolveEffect` is that resolver's one home
 	// (boot wires it from the opcode registry), so the dict works from any facade.
 	const { function: functionBits, spell } = itemFunction(
 		{ itemTypes: gs.itemTypes, gameData: gs.gameData },
@@ -5184,7 +5186,7 @@ export function getItemDict(gs, resRef) {
 		Function: functionBits,
 	};
 	if (spell != null) dict.Spell = spell;
-	// gamedata->FreeItem(item, resref, false) (:9200) — the dict owns nothing of the cache.
+	// gamedata->FreeItem(item, resref, false) (:9219) — the dict owns nothing of the cache.
 	gs.gameData?.freeItem?.(item, ref, false);
 	return dict;
 }

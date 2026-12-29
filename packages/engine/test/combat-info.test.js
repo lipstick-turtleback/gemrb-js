@@ -189,7 +189,7 @@ test("ToHitStats.HandleFxBonus — the opcode-40 arm (CombatInfo.cpp:278)", () =
 });
 
 // ---------------------------------------------------------------------------
-// ConvertDamageType (Actor.cpp:4729–4781)
+// ConvertDamageType (Actor.cpp:4767–4819)
 // ---------------------------------------------------------------------------
 
 // A minimal damageInfo map so the resistance-comparing types (6/7/8) resolve.
@@ -250,7 +250,7 @@ test("convertDamageType 6/7/8 pick the WORSE type by resistance", () => {
 });
 
 // ---------------------------------------------------------------------------
-// GetDefense (Actor.cpp:7219–7318)
+// GetDefense (Actor.cpp:7259–7358)
 // ---------------------------------------------------------------------------
 
 test("getDefense adds the per-damage-type AC modifier stat", () => {

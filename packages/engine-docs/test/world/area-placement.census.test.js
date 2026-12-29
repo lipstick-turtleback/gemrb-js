@@ -6,8 +6,8 @@
 //     game-profiles census uses);
 //   * `STARTARE`'s `START_AREA` → `AR0602` and `STARTPOS`'s `START_XPOS`/`START_YPOS` column 1 =
 //     (3741, 2801); `STARTARE`'s own X/Y cells (3666, 2878) are never read by `Game::InitActorPos`
-//     (`Game.cpp:419–429` reads only the AREA cell from STARTARE);
-//   * AR0601 is 2560×1920 px with a single entrance (`AREImporter.cpp:1567`, stride 104), and its
+//     (`Game.cpp:422–432` reads only the AREA cell from STARTARE);
+//   * AR0601 is 2560×1920 px with a single entrance (`AREImporter.cpp:1558`, stride 104), and its
 //     exact centre cell is not `PASSABLE` while the entrance and its ±32 x-offsets are — the
 //     impassable-arrival case the page uses, previously stated as "both entrances".
 // Every check reads `_blobs_/` and skips when the install is absent.

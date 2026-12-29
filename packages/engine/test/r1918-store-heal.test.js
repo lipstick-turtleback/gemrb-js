@@ -5,13 +5,13 @@
 //
 //   * ItemButtonCount (GUISTORE.py:44–48) is `IsIWD2 () or IsAnyEE ()` → 6 rows, else 4. The
 //     port tested `svc.isEE` only, so IWD2 lost two rows in every store pane.
-//   * A cure's list description is `Cure['Description']` (GUISTORE.py:783–785), and that field
-//     is `GetSpellDesc` → `speldesc.2da`'s DESCRIPTION (GUIScript.cpp:7800–7807, 7839–7840) —
+//   * A cure's list description is `Cure['Description']` (GUISTORE.py:784–786), and that field
+//     is `GetSpellDesc` → `speldesc.2da`'s DESCRIPTION (GUIScript.cpp:7818–7825, 7839–7840) —
 //     *not* the SPL's own description, which the port was printing. The cure modal keeps the
-//     SPL desc (GUISTORE.py:1849–1850), so the two windows disagree upstream on purpose.
-//   * The price override reads raisdead.2da by CLASSLEVELSUM (GUISTORE.py:1734–1746) and the
+//     SPL desc (GUISTORE.py:1852–1853), so the two windows disagree upstream on purpose.
+//   * The price override reads raisdead.2da by CLASSLEVELSUM (GUISTORE.py:1735–1747) and the
 //     purchase sound chain is storespl → (PST) speldesc → the spell's completion sound
-//     (GUISTORE.py:1894–1901); storespl is not loaded on IWD2 at all (:206–209).
+//     (GUISTORE.py:1897–1904); storespl is not loaded on IWD2 at all (:206–209).
 //
 // Also pinned: the two deliberate port corrections recorded in decisions.md — Heal is gated on
 // the same dead/non-living test that shades the row, and a missing raisdead.2da logs its
@@ -190,7 +190,7 @@ function mkSvc({
 		playSound: (ref) => played.push(ref),
 		// GemRB.ApplySpell (globalID, resref[, casterID]) — the binding resolves both sides
 		// through GET_ACTOR_GLOBAL, so the script hands over ids and the fake records them
-		// (GUIScript.cpp:11282–11320; r2089/FA-51).
+		// (GUIScript.cpp:11301–11339; r2089/FA-51).
 		ApplySpell: (globalID, ref, casterID = 0) => applied.push({ ref, target: globalID, casterID }),
 		gameData: {
 			loadTable: (name) => tableSet[name] ?? null,
@@ -251,7 +251,7 @@ test("r1918: the cure list shows speldesc's DESCRIPTION, not the SPL's own descr
 	const win = mkHealWindow();
 	const { svc } = mkSvc({ gameType: "bg2ee" });
 	bindStoreHealWindow(win, null, svc);
-	// Row 0 is selected (Index 0) and its description comes from GUIScript.cpp:7840.
+	// Row 0 is selected (Index 0) and its description comes from GUIScript.cpp:7858.
 	assert.equal(win.getControl(23).text, "str4242");
 	assert.notEqual(win.getControl(23).text, "str999", "the SPL's SpellDesc is not the list text");
 	// The row caption and its two tokens are the itemnamecost law (:782–786).
@@ -279,7 +279,7 @@ test("r1918: GetRealCurePrice keeps the STO price except for the raise/resurrect
 	selectRow(win, 1);
 	assert.equal(win.getControl(0x10000003).text, "150", "sppr712 is 150 % of the raise price");
 
-	// Any other cure keeps the STO price (GUISTORE.py:1745–1746).
+	// Any other cure keeps the STO price (GUISTORE.py:1746–1747).
 	const live = mkHealWindow();
 	const living = mkSvc({ gameType: "bg2ee" });
 	bindStoreHealWindow(live, null, living.svc);
@@ -306,7 +306,7 @@ test("r1918: the dead/non-living shading is BG2-only and gates Heal with it", ()
 	assert.equal(win.getControl(8).isDisabled(), true, "raise dead is shaded while alive");
 	assert.equal(win.getControl(10).isDisabled(), false, "cure light wounds is offered");
 	// The port correction: Heal follows the same test, so a shaded row cannot be bought by
-	// scrolling it under the selection (GUISTORE.py:787–793 sets Heal enabled regardless).
+	// scrolling it under the selection (GUISTORE.py:788–794 sets Heal enabled regardless).
 	assert.equal(win.getControl(5).isDisabled(), true);
 
 	// A dead PC gets the mirror image: only the non-living cures are pressable.
@@ -348,7 +348,7 @@ test("r1918: BuyHeal refuses on gold, else casts from the store owner for the no
 	assert.equal(
 		rich.applied[0].casterID,
 		77,
-		"GUISTORE.py:1885–1888 — the temple teleport casts from Store['StoreOwner']",
+		"GUISTORE.py:1888–1891 — the temple teleport casts from Store['StoreOwner']",
 	);
 	assert.equal(rich.applied[0].target, rich.pc, "the spell still lands on the PC");
 	assert.deepEqual(rich.played, ["TEMPLE2"], "the storespl SOUND arm");

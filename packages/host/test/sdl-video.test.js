@@ -29,7 +29,7 @@ test("createSDLVideo builds no display of its own (CHU-6)", async () => {
 	assert.equal(video.getStats().textures, 0, "stats are readable before boot");
 	assert.equal(video.backend, "sdl-software");
 
-	// what boot then does, once (Interface.cpp:1083–1092, 458–466)
+	// what boot then does, once (Interface.cpp:1084–1093, 458–466)
 	assert.equal(video.init(), 0);
 	assert.equal(video.createDisplay({ w: 800, h: 600 }, 32, false, "GemRB", false), 0);
 	assert.ok(video.renderer, "the one display and renderer");

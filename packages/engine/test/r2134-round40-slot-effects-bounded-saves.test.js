@@ -1,8 +1,8 @@
 // r2134 — SL39-F1, the owner-chosen "bounded saves" deviation (2026-12-16).
 //
 // Upstream re-applies every equipped item's equipping block when an actor gets its first
-// area (Actor.cpp:5100–5134 → Inventory::EquipItem/SetEquippedSlot → Inventory::AddSlotEffects,
-// Inventory.cpp:173–200) on top of the block a restored CRE already carries, so every
+// area (Actor.cpp:5138–5172 → Inventory::EquipItem/SetEquippedSlot → Inventory::AddSlotEffects,
+// Inventory.cpp:171–205) on top of the block a restored CRE already carries, so every
 // save/load cycle appends another copy: measured round 39, AR0602's Smoke Mephit held 15
 // effects on a fresh load, 22 after one cycle, 29 after two, and the saved ar0602.are grew
 // +1 848 B each time. The deviation (EffectQueue.addSavedEffect + Effect.savedSignature +
@@ -132,7 +132,7 @@ test("r2134: moving a restored item off and back re-applies its block", () => {
 	for (const fx of BLOCK) owner.fxqueue.addSavedEffect(fx.clone());
 	inv.addSlotEffects(20); // restore: claimed, nothing added
 	assert.equal(owner.fxqueue.effects.length, 7);
-	// unequip removes the block (Inventory.cpp:206–215), so the claim has nothing left to match
+	// unequip removes the block (Inventory.cpp:211–220), so the claim has nothing left to match
 	owner.fxqueue.effects = owner.fxqueue.effects.filter(() => false);
 	inv.addSlotEffects(20);
 	assert.equal(owner.fxqueue.effects.length, 7, "the live re-equip applies its block again");
@@ -166,7 +166,7 @@ test("r2134: Effect.savedSignature keys identity, not what a save or an applicat
 	assert.equal(Effect.savedSignature(base.clone()), key, "a copy keys the same");
 	// what applying the block (or FixSaveFlags) rewrites is not identity
 	for (const [field, value] of [
-		["Parameter2", 0], // fx_protection_from_string clears it (FXOpcodes.cpp:7330–7336)
+		["Parameter2", 0], // fx_protection_from_string clears it (FXOpcodes.cpp:7364–7370)
 		["Parameter3", 1],
 		["Parameter4", 1],
 		["Parameter5", 1],

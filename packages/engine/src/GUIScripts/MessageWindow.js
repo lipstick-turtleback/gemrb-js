@@ -200,7 +200,7 @@ export function styleMessageArea(area, svc) {
 	let filled = false; // the last message was a `[p]`, which takes its line to the end
 	area.style = {
 		markup: (line) => {
-			// A dialogue ends with a bare line break (DialogHandler.cpp:267,298,428). Shown at once
+			// A dialogue ends with a bare line break (DialogHandler.cpp:277,308,450). Shown at once
 			// it pushed the last line half out of the closed log (MSGLOG-GAP-1).
 			if (line === "\n") {
 				gap = "\n";
@@ -323,7 +323,7 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 		if (!(size in winSizes)) return;
 		const bg = mwBG(size, winSizes, svc); // MessageWindow.py:158,172
 		// MessageWindow.py:174 — SetBackground(MWinBG(size)) goes through
-		// GemRB_View_SetBackground's SpriteFromPy(pybg) (GUIScript.cpp:2257–2263), i.e. the
+		// GemRB_View_SetBackground's SpriteFromPy(pybg) (GUIScript.cpp:2258–2264), i.e. the
 		// ImageMgr lookup `getImage` stands for: a MOS name becomes its mosaic sprite.
 		const sprite = bg ? spriteFromPy(svc, bg) : null;
 		if (!sprite) {
@@ -388,7 +388,7 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 			setMWSize(GS.LARGEDIALOG, gsFlags); // a dialogue is running: maximum size
 			// Port deviation (rule 25; DLGVIEW-1): the camera went to the speaker before this window
 			// grew, and both its centre and how far it may pass the map's lower edge depend on the
-			// window's height (GameControl.cpp:1743–1746,1776). The window then covered the speaker.
+			// window's height (GameControl.cpp:1776–1779,1809). The window then covered the speaker.
 			if (svc.aimDialogCamera) svc.aimDialogCamera();
 			else Log(LogLevel.WARNING, "GUI", "the dialog camera cannot aim again: no service for it");
 		} else if (size === GS.SMALLDIALOG) {
@@ -451,7 +451,7 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 		toggleMinimize(svc.GetView?.("OPTWIN") ?? optionsWin, GS.OPTIONPANE);
 	// Port addition: upstream's OnLoad runs before the first MainLoop tick, so the
 	// fresh windows start with the current truth; the host binds mid-loop, so we
-	// apply the current CS_HIDEGUI state here (Interface.cpp:1839–1847).
+	// apply the current CS_HIDEGUI state here (Interface.cpp:1844–1852).
 	toggleViewsVisible(!(game.controlStatus & GS.HIDEGUI), "HIDE_CUT", game);
 	updateControlStatus(true);
 

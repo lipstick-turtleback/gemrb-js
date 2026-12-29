@@ -26,7 +26,7 @@
 //   the keydown (SDL_SendKeyboardText posts it only while text input is on);
 // - the clipboard: a browser reveals clipboard text only in the paste event that FOLLOWS
 //   the Ctrl+V keydown, while GemRB reads SDL_GetClipboardText ON that keydown
-//   (SDL20Video.cpp:1015–1027). So the Ctrl+V keydown is held until its paste event has
+//   (SDL20Video.cpp:1041–1053). So the Ctrl+V keydown is held until its paste event has
 //   filled @gemrb-js/sdl's clipboard mirror (or the task ends without one), then delivered:
 //   the driver's own paste branch runs, as on desktop SDL. Host deviation (macOS):
 //   GemRB only tests KMOD_CTRL, but a Mac browser fires paste for Cmd+V, never for
@@ -39,7 +39,7 @@
 // - touch is SDL touch (Emscripten_HandleTouch): device 1, finger = pointer id, x/y
 //   normalized to the canvas, pressure 1. @gemrb-js/sdl's SDL_SendTouch then emulates the
 //   first finger as a mouse with which = SDL_TOUCH_MOUSEID (GemRB drops those and reads
-//   the fingers, SDL20Video.cpp:986). The browser's own compatibility mouse events for a
+//   the fingers, SDL20Video.cpp:1012). The browser's own compatibility mouse events for a
 //   touch are cancelled, as the Emscripten backend cancels them.
 // SPDX-License-Identifier: Zlib
 
@@ -192,7 +192,7 @@ export function createSDLInput(SDL, canvas, opts = {}) {
 		const held = heldPaste;
 		heldPaste = null;
 		if (!held) return;
-		// the driver reads SDL_GetModState when it handles the key (SDL20Video.cpp:1015);
+		// the driver reads SDL_GetModState when it handles the key (SDL20Video.cpp:1041);
 		// sendKeyboardKey installs the event's mod as the modifier state
 		SDL.sendKeyboardKey(SDL.SDL_PRESSED, held.scancode, held.sym, held.mod);
 	};

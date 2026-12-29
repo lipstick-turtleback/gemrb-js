@@ -1,4 +1,4 @@
-// Interface::GetEffect (Interface.cpp:3721–3736): cached effect resource,
+// Interface::GetEffect (Interface.cpp:3719–3734): cached effect resource,
 // level → Power with the -1/0 rules, position stamped; a missing resource
 // returns null (rule 12 logs it).
 // SPDX-License-Identifier: GPL-2.0-or-later

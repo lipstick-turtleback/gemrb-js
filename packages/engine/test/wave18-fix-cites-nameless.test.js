@@ -1,6 +1,6 @@
 // Wave 18 W18-S1-04 — the movie round's own cites carried no name slot, so nothing checked them.
 //
-// Five of them pointed beside their subject: `SDL20Video.cpp:1061–1086` is
+// Five of them pointed beside their subject: `SDL20Video.cpp:1105–1166` is
 // `CanDrawRawGeometry` + `SetGamma` + the head of `SetFullscreenMode` (the transition is
 // `:1078–1103`); `MoviePlayer.cpp:56` is a **blank line** — `isPlaying = true` is `:68` — and the
 // same number was repeated in `decisions.md` as the fix's authority; `SDLVideo.cpp:136` is the
@@ -24,7 +24,7 @@ import { assertCiteOnDeclaration, hasOracle } from "./helpers/oracle-cite.js";
 const SKIP = hasOracle ? false : "the local GemRB checkout (_refs_/gemrb-master) is absent";
 
 /**
- * The six in-repo sites of the row. `boot.js:8043` carries the seventh (`(SDLVideo.cpp:136)` in
+ * The six in-repo sites of the row. `boot.js:8044` carries the seventh (`(SDLVideo.cpp:136)` in
  * the `getMoviePlayer` seam comment) and is the coordinator's file.
  */
 const CITES = [
@@ -33,7 +33,7 @@ const CITES = [
 		port: "packages/sdl/src/web/canvas.js",
 		name: "SetFullscreenMode",
 		oracle: "plugins/SDLVideo/SDL20Video.cpp",
-		ranges: [[1078, 1103]],
+		ranges: [[1122, 1186]],
 		needles: ["bool SDL20VideoDriver::SetFullscreenMode(bool set)"],
 	},
 	{

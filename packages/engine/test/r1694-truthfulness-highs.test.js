@@ -3,11 +3,11 @@
 // behavioural divergence from the oracle:
 //   1. Actor.displayCombatFeedback compared `hitter?.type` (the property is `Type`)
 //      so `damager` was always null: the "from <DAMAGER>" variants and the
-//      DR_IMMUNE-with-damager branch were dead (Actor.cpp:4583–4680).
-//   2. Game.getPC(onlyAlive) counts the living only (Game.cpp:222–239, upstream b005405cc).
+//      DR_IMMUNE-with-damager branch were dead (Actor.cpp:4621–4718).
+//   2. Game.getPC(onlyAlive) counts the living only (Game.cpp:222–242, upstream b005405cc).
 //   3. GameControl.onControllerButtonDown compared numeric ControllerButton values
 //      against the strings "Y"/"X"/"BACK", and its default arm dropped the View's
-//      own handling (GameControl.cpp:2491–2504).
+//      own handling (GameControl.cpp:2524–2537).
 //   4. The store windows never bound their top-index/index dictionary variables
 //      (SetupScrollBar / SetVarAssoc, GUISTORE.py:104–109,346,355) and the heal
 //      window's ValueChange binding was overwritten by a later `update`.
@@ -48,7 +48,7 @@ import { bindItemSlotActions } from "../src/GUIScripts/InventoryCommon.js";
 import { HCStrings } from "../src/includes/strrefs.js";
 import { AREA_TYPE } from "../src/plugins/AREImporter/AREFormat.js";
 
-// ---------- 1. Actor.displayCombatFeedback's `<DAMAGER>` (Actor.cpp:4583–4680) ----------
+// ---------- 1. Actor.displayCombatFeedback's `<DAMAGER>` (Actor.cpp:4621–4718) ----------
 
 function mkFeedbackActor(overrides = {}) {
 	const calls = { constStr: [], strName: [], tokens: new Map() };
@@ -78,7 +78,7 @@ function mkFeedbackActor(overrides = {}) {
 	return a;
 }
 
-test("r1694 P0-1: a hitter actor fills the DAMAGER token (ScriptableType.Type, Actor.cpp:4633)", () => {
+test("r1694 P0-1: a hitter actor fills the DAMAGER token (ScriptableType.Type, Actor.cpp:4671)", () => {
 	const victim = mkFeedbackActor();
 	const hitter = new Actor({ hasPCStats: true });
 	hitter.Name = "HITTER";
@@ -105,7 +105,7 @@ test("r1694 P0-1: a hitter actor fills the DAMAGER token (ScriptableType.Type, A
 	assert.deepEqual(said, ["Damage Taken (7)"]);
 });
 
-test("r1694 P0-1: DR_IMMUNE with a damager reports the immunity (Actor.cpp:4658)", () => {
+test("r1694 P0-1: DR_IMMUNE with a damager reports the immunity (Actor.cpp:4696)", () => {
 	const victim = mkFeedbackActor({ hasFeedback: () => false });
 	const hitter = new Actor({ hasPCStats: true });
 	hitter.Name = "HITTER";
@@ -114,12 +114,12 @@ test("r1694 P0-1: DR_IMMUNE with a damager reports the immunity (Actor.cpp:4658)
 	assert.equal(victim._calls.constStr[0][0], HCStrings.DamageImmunity);
 });
 
-// ---------- 2. Game.getPC(onlyAlive) (Game.cpp:222–239) ----------
+// ---------- 2. Game.getPC(onlyAlive) (Game.cpp:222–242) ----------
 
 const alive = () => ({ getStat: () => 0 });
 const dead = () => ({ getStat: () => IE.STATE_DEAD });
 
-test("r1694: getPC(onlyAlive) skips the dead (Game.cpp:222–239, as of upstream b005405cc; LIVING-1)", () => {
+test("r1694: getPC(onlyAlive) skips the dead (Game.cpp:222–242, as of upstream b005405cc; LIVING-1)", () => {
 	const game = new Game({});
 	const a = alive();
 	const b = dead();
@@ -134,7 +134,7 @@ test("r1694: getPC(onlyAlive) skips the dead (Game.cpp:222–239, as of upstream
 	assert.equal(game.getPC(9), null, "out of range");
 });
 
-// ---------- 2b. Game.getGlobalTint reads core->Time (Game.cpp:2205–2212) ----------
+// ---------- 2b. Game.getGlobalTint reads core->Time (Game.cpp:2289–2296) ----------
 
 test("r1694 W11-WORLD-P0-1: the day/night tint resolves the hour through core->Time", () => {
 	const make = (hour) => {
@@ -154,9 +154,9 @@ test("r1694 W11-WORLD-P0-1: the day/night tint resolves the hour through core->T
 	assert.deepEqual(rgba(make(3).getGlobalTint()), [0xe0, 0x80, 0x80, 0x40], "03:00 is still dusk");
 });
 
-// ---------- 3. GameControl controller buttons (GameControl.cpp:2491–2504) ----------
+// ---------- 3. GameControl controller buttons (GameControl.cpp:2524–2537) ----------
 
-test("r1694 P0-3: BACK sets the action flag, and Y/X/A/START delegate like GameControl::OnControllerButtonDown (GameControl.cpp:2491–2504)", () => {
+test("r1694 P0-3: BACK sets the action flag, and Y/X/A/START delegate like GameControl::OnControllerButtonDown (GameControl.cpp:2524–2537)", () => {
 	const gc = new GameControl();
 	const flags = [];
 	gc.services = { setEventFlag: (f) => flags.push(f) };
@@ -340,7 +340,7 @@ test("r1694 P0-4a: shopping rows carry LeftIndex (GUISTORE.py:346) / RightIndex 
 		assert.equal(win.getControl(5 + i).value, i, `LBTN${i} carries its row index`);
 		assert.equal(win.getControl(13 + i).varName, "RightIndex", `RBTN${i} binds RightIndex`);
 	}
-	// OpenBag reads the pressed row back through the variable (GUISTORE.py:1146)
+	// OpenBag reads the pressed row back through the variable (GUISTORE.py:1147)
 	win.getControl(13 + 3).performAction(ControlAction.Click);
 	assert.equal(win.getControl(13 + 3).value, 3);
 });
@@ -438,12 +438,12 @@ test("r1694 P0-4b: the heal window's scrollbar keeps its TopIndex sync (GUISTORE
 
 test("r1694 GUI-6b: MakeEscape keeps one hotkey slot and ESC runs the button, not the window close", () => {
 	// LevelUp.py:76–79 presses Done with MakeDefault() *and* MakeEscape(); Button::SetHotKey
-	// (Button.cpp:690–711) starts with UnregisterHotKey(), so the button keeps a single
+	// (Button.cpp:690–716) starts with UnregisterHotKey(), so the button keeps a single
 	// binding — ESC — and RETURN leaves the window's hotkey table. Window::DispatchKey
-	// (Window.cpp:463–483) consults that table before OnKeyPress, so ESC then runs the
-	// button instead of Window.cpp:681–683's Close(): that is LevelUp's "so we don't stack
+	// (Window.cpp:466–486) consults that table before OnKeyPress, so ESC then runs the
+	// button instead of Window.cpp:678–680's Close(): that is LevelUp's "so we don't stack
 	// upgrades" guard. RETURN still activates a *focused* control through
-	// Control::OnKeyPress (Control.cpp:326–333), which is how Done stays keyboard-usable.
+	// Control::OnKeyPress (Control.cpp:328–335), which is how Done stays keyboard-usable.
 	const windows = new WindowManager();
 	const win = windows.createWindow(3, new Region(0, 0, 640, 480));
 	const done = addControl(win, 0, new Button(new Region(0, 0, 20, 20)));
@@ -466,7 +466,7 @@ test("r1694 GUI-6b: MakeEscape keeps one hotkey slot and ESC runs the button, no
 	win.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.ESCAPE, mod: 0 });
 	assert.equal(presses, 1, "ESC runs the button");
 	assert.equal(closes, 0, "ESC did not reach Window::OnKeyPress's Close()");
-	// the un-hotkeyed RETURN still reaches the focused control (Control.cpp:326–333)
+	// the un-hotkeyed RETURN still reaches the focused control (Control.cpp:328–335)
 	win.dispatchEvent({ type: EventType.KeyDown, keycode: GEM_KEY.RETURN, mod: 0 });
 	assert.equal(presses, 2, "RETURN activates the control through Control::OnKeyPress");
 	assert.equal(closes, 0, "and still never closes the window behind it");

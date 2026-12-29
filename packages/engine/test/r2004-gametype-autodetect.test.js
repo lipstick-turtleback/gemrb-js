@@ -194,7 +194,7 @@ test("iwd2/Autodetect.py:9–24 — eight files, and SUBRACES.2DA is the one BG2
 	assert.deepEqual(hints, [["iwd2", 100]], ":24 — priority 100");
 });
 
-test("GUIScript.cpp:12652–12689 — the heaviest hint wins and a tie keeps the first", () => {
+test("GUIScript.cpp:12672–12709 — the heaviest hint wins and a tie keeps the first", () => {
 	resetGameTypeHint();
 	assert.equal(getGameTypeHint(), "", "no hint before any module runs");
 	addGameTypeHint("bg2", 90);
@@ -209,7 +209,7 @@ test("GUIScript.cpp:12652–12689 — the heaviest hint wins and a tie keeps the
 	assert.equal(getGameTypeHint(), "");
 });
 
-test("GUIScript.cpp:13256–13283 — the runner walks every module and reports a failure", () => {
+test("GUIScript.cpp:13277–13304 — the runner walks every module and reports a failure", () => {
 	resetGameTypeHint();
 	resetBg2Autodetect();
 	resetAutodetectCommon();
@@ -272,7 +272,7 @@ test("GUIScript.cpp:13256–13283 — the runner walks every module and reports 
 });
 
 test("game-sources.js — detectGameType prefers the hint for `auto` and keeps an explicit type", () => {
-	// An explicit type never runs detection (GUIScript.cpp:13214).
+	// An explicit type never runs detection (GUIScript.cpp:13235).
 	let ran = 0;
 	const runner = () => {
 		ran++;

@@ -629,7 +629,7 @@ test("IWD2 nearest-enemy re-enables hidden filtering and clears the origin's tru
 	assert.equal(origin.getStat(IE.IE_MC_FLAGS), IE.MC_NO_TALK);
 });
 
-test("GetHPPercent: base HP over max, truncation, zero arms (GSUtils.cpp:121–136)", () => {
+test("GetHPPercent: base HP over max, truncation, zero arms (GSUtils.cpp:119–134)", () => {
 	const a = actor("hp", 0);
 	a.setBase(IE.IE_MAXHITPOINTS, 30);
 	a.setBase(IE.IE_HITPOINTS, 10);
@@ -655,7 +655,7 @@ test("GetHPPercent: base HP over max, truncation, zero arms (GSUtils.cpp:121–1
 
 const link = (name) => objectLinks.find(([n]) => n === name)?.[1];
 
-test("objectLinks: alphabetical table, exact-match priority, typo aliases (GameScript.cpp:1090–1280)", () => {
+test("objectLinks: alphabetical table, exact-match priority, typo aliases (GameScript.cpp:1094–1284)", () => {
 	assert.equal(objectLinks.length, 139, "138 selectors + myself");
 	const names = objectLinks.map(([n]) => n);
 	assert.deepEqual(names, [...names].sort(), "alphabetical (FindLink prefix law)");
@@ -735,7 +735,7 @@ test("nearestenemyoftype + nearestenemysummoned wiring (Objects.cpp:905–958)",
 	]);
 });
 
-test("nearestmygroupoftype wiring + fourth/fifth/eighth EnemyOfType quirk (GameScript.cpp:1111,1121,1131)", () => {
+test("nearestmygroupoftype wiring + fourth/fifth/eighth EnemyOfType quirk (GameScript.cpp:1115,1125,1135)", () => {
 	const pc = actor("pc", 0, IE.EA_PC);
 	pc.setBase(IE.IE_SPECIFIC, 4);
 	const allies = [16, 32, 48, 64].map((x, i) => {

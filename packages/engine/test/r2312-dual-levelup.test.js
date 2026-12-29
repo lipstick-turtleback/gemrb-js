@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// LevelUp.py:244–256, LUCommon.py:352–356, LUProfsSelection.py:176–241.
+// LevelUp.py:235–247, LUCommon.py:352–356, LUProfsSelection.py:176–241.
 
 import assert from "node:assert/strict";
 import test from "node:test";

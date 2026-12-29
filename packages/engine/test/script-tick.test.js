@@ -273,7 +273,7 @@ test("neutral actors use four fog corners and offscreen-inhibition stat override
 	const actor = makeActor({ gameControl: { viewport: () => viewport } });
 	actor.setBase(IE.IE_EA, 100);
 	// Actor::DrawingRegion returns the box UpdateDrawingRegion last computed
-	// (Actor.cpp:8662–8667), not the raw BBox.
+	// (Actor.cpp:8699–8729), not the raw BBox.
 	actor._drawingRegion = new Region(4, 5, 6, 7);
 	actor.setPos(new Point(6, 7));
 	actor.setMap(
@@ -439,7 +439,7 @@ test("party AI limits slots and hardcoded overrides clear triggers before idle p
 	// record Actor::OverrideActions / IdleActions, which ExecuteScript calls on the actor
 	actor.overrideActions = () => overriding;
 	actor.idleActions = (busy) => calls.push(["idle", busy]);
-	actor.Modal = { State: 5 }; // act->Modal.State == Modal::ShamanDance (Scriptable.cpp:331)
+	actor.Modal = { State: 5 }; // act->Modal.State == Modal::ShamanDance (Scriptable.cpp:334)
 	actor.validTarget = (ga) => ga === GA.SELECT;
 	actor.Scripts[0] = slot(() => {
 		calls.push(0);

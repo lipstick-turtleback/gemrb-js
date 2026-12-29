@@ -32,7 +32,7 @@ test("ActorSpottedByPlayer: marks bestiary known", () => {
 	assert.equal(known, 7);
 });
 
-test("ConsolidateContainers drops the stencils of removed piles (Map.cpp:3141–3155)", () => {
+test("ConsolidateContainers drops the stencils of removed piles (Map.cpp:3134–3148)", () => {
 	const empty = { inventory: { getSlotCount: () => 0 } };
 	const full = { inventory: { getSlotCount: () => 4 } };
 	const stencils = new Map([
@@ -51,7 +51,7 @@ test("ConsolidateContainers drops the stencils of removed piles (Map.cpp:3141–
 	assert.deepEqual(freed, ["of the empty pile"]);
 });
 
-test("MoveVisibleGroundPiles merges explored piles, tops up stacks, regroups copies (Map.cpp:3158–3240)", async () => {
+test("MoveVisibleGroundPiles merges explored piles, tops up stacks, regroups copies (Map.cpp:3151–3233)", async () => {
 	const { GameData } = await import("../src/core/GameData.js");
 	const { PATH_MAP_FLAGS: F } = await import("../src/core/Searchmap.js");
 	const { TileMap } = await import("../src/core/TileMap.js");
@@ -78,7 +78,7 @@ test("MoveVisibleGroundPiles merges explored piles, tops up stacks, regroups cop
 		ItemResRef: ref,
 		Usages: [count, 0, 0],
 		MaxStackAmount: items[ref].MaxStackAmount,
-		// SanitizeItem (Interface.cpp:3298–3356) sets STACKED for MaxStackAmount items
+		// SanitizeItem (Interface.cpp:3300–3354) sets STACKED for MaxStackAmount items
 		Flags: items[ref].MaxStackAmount ? IE_INV_ITEM.STACKED : 0,
 		Expired: 0,
 	});

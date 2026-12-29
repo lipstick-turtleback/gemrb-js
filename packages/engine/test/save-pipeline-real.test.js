@@ -71,7 +71,7 @@ test("a demo game saves, lists, loads and saves again with the running save's ar
 	assert.equal(slot.getName(), "First");
 	await loadFromCampaignMenu(next, { name: "First" });
 	assert.ok(next.game.services.saveGameAREExtractor.saveGame, "loading installs the SAV extractor");
-	// Game.cpp:320, Actor.cpp:1277–1287 — personal gold joins the pool at entry.
+	// Game.cpp:323, Actor.cpp:1279–1289 — personal gold joins the pool at entry.
 	assert.equal(next.game.partyGold, 1234 + carried);
 	assert.equal(next.game.pcs.length, 1);
 	// visit another area and save from the loaded game: AR0602 is not swapped out, so it

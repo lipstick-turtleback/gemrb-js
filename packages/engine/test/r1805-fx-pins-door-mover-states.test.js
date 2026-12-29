@@ -62,7 +62,7 @@ function mover(x = 0, y = 0) {
 	};
 }
 
-test("op 124 DimensionDoor mode 0 moves the target to fx.Pos (FXOpcodes.cpp:4033)", () => {
+test("op 124 DimensionDoor mode 0 moves the target to fx.Pos (FXOpcodes.cpp:4048)", () => {
 	const reg = setup();
 	const target = mover(10, 20);
 	const e = fx({ Opcode: 124, Parameter2: 0 });
@@ -72,7 +72,7 @@ test("op 124 DimensionDoor mode 0 moves the target to fx.Pos (FXOpcodes.cpp:4033
 	assert.deepEqual(target.moves, [[e.Pos, true]]);
 });
 
-test("op 124 modes 1/3 move the owner and need an actor owner (FXOpcodes.cpp:4033–4048)", () => {
+test("op 124 modes 1/3 move the owner and need an actor owner (FXOpcodes.cpp:4048–4063)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(124);
 
@@ -105,7 +105,7 @@ test("op 124 modes 1/3 move the owner and need an actor owner (FXOpcodes.cpp:403
 	);
 });
 
-test("op 124 mode 2 returns to the saved location and face (FXOpcodes.cpp:4039–4043)", () => {
+test("op 124 mode 2 returns to the saved location and face (FXOpcodes.cpp:4054–4058)", () => {
 	const reg = setup();
 	const target = new Actor({});
 	const moves = [];
@@ -124,7 +124,7 @@ test("op 124 mode 2 returns to the saved location and face (FXOpcodes.cpp:4039�
 	assert.equal(orientations[0][1], false, "SetOrientation(face, false) — instant");
 });
 
-test("op 124 with an unhandled Parameter2 teleports to the origin (FX-15, FXOpcodes.cpp:4029)", () => {
+test("op 124 with an unhandled Parameter2 teleports to the origin (FX-15, FXOpcodes.cpp:4044)", () => {
 	const reg = setup();
 	const target = mover(9, 9);
 	// `Point p;` is default-constructed (0,0) upstream; the port used to pass
@@ -133,7 +133,7 @@ test("op 124 with an unhandled Parameter2 teleports to the origin (FX-15, FXOpco
 	assert.deepEqual(target.moves, [[{ x: 0, y: 0 }, true]]);
 });
 
-test("op 168 RemoveCreature destroys the target, or the named one (FXOpcodes.cpp:5196)", () => {
+test("op 168 RemoveCreature destroys the target, or the named one (FXOpcodes.cpp:5223)", () => {
 	const reg = setup();
 	const destroyed = [];
 	const named = { destroySelf: () => destroyed.push("named") };
@@ -167,7 +167,7 @@ test("op 168 RemoveCreature destroys the target, or the named one (FXOpcodes.cpp
 	assert.deepEqual(destroyed, ["named"]);
 });
 
-test("op 188 AuraCleansingModifier and op 193 InvisibleDetection are Parameter2 stat sets (FXOpcodes.cpp:5549, 5718)", () => {
+test("op 188 AuraCleansingModifier and op 193 InvisibleDetection are Parameter2 stat sets (FXOpcodes.cpp:5576, 5718)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	// both stats cap at 1 in the stat table (Actor.cpp SetStat clamp)
@@ -190,7 +190,7 @@ test("op 188 AuraCleansingModifier and op 193 InvisibleDetection are Parameter2 
 	assert.equal(a.getStat(IE.IE_SEEINVISIBLE), 0);
 });
 
-test("op 207 Bounce:Spell or-ises BNC_RESOURCE and adds no icon (FXOpcodes.cpp:5934)", () => {
+test("op 207 Bounce:Spell or-ises BNC_RESOURCE and adds no icon (FXOpcodes.cpp:5961)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.setBase(IE.IE_BOUNCE, BNC.LEVEL);
@@ -202,7 +202,7 @@ test("op 207 Bounce:Spell or-ises BNC_RESOURCE and adds no icon (FXOpcodes.cpp:5
 	assert.deepEqual(icons, [], "unlike the other bounce rows this one has no AddPortraitIcon");
 });
 
-test("op 157 Overlay:Web sets web + held + helpless, vetoed by free action/aegis (FXOpcodes.cpp:5051)", () => {
+test("op 157 Overlay:Web sets web + held + helpless, vetoed by free action/aegis (FXOpcodes.cpp:5078)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	assert.equal(reg.getOpcodeDesc(157).fn(null, a, fx({ Opcode: 157 }), {}), FX_RESULT.APPLIED);
@@ -223,7 +223,7 @@ test("op 157 Overlay:Web sets web + held + helpless, vetoed by free action/aegis
 	}
 });
 
-test("op 71 SexModifier: Parameter2 sets, 0 toggles once (FXOpcodes.cpp:2947)", () => {
+test("op 71 SexModifier: Parameter2 sets, 0 toggles once (FXOpcodes.cpp:2959)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(71);
 

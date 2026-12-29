@@ -166,7 +166,7 @@ async function boot() {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
-	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1903–1905)
 	const tick = () => {
 		clock += 67;
 		eng.game.updateScripts();

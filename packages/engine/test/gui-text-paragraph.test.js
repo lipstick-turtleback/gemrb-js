@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Paragraph layout law: GemMarkup `[p]` sets the TextSpan frame.w to -1
 // (GemMarkup.cpp:148–152, 172–177) and TextSpan::LayoutInFrameAtPoint takes the
-// remainder of the current line (TextContainer.cpp:45–73); after a block fills
+// remainder of the current line (TextContainer.cpp:50–78); after a block fills
 // the line remainder the next content drops below it (the exclusion advance,
-// TextContainer.cpp:554–568). This is what makes each dialogue message sit on
+// TextContainer.cpp:562–576). This is what makes each dialogue message sit on
 // its own line inside the message pane.
 
 import assert from "node:assert/strict";
@@ -36,7 +36,7 @@ test("inline span flows at the layout point; paragraph span takes the line remai
 	const block = container.layout[1].regions[0];
 	assert.deepEqual([inline.region.x, inline.region.w], [0, 25]);
 	assert.equal(block.region.x, 25, "the paragraph continues after the inline run");
-	assert.equal(block.region.w, 75, "frame.w=-1 takes the remainder (TextContainer.cpp:56–59)");
+	assert.equal(block.region.w, 75, "frame.w=-1 takes the remainder (TextContainer.cpp:61–64)");
 	assert.equal(inline.region.y, block.region.y, "both runs share row 0");
 	// markup spans bypass `AppendText` upstream (`GemMarkup.cpp:206` AppendContent), so they never
 	// reach `textLen`; only the parser's plain runs (`:246`) and `AppendText` itself do

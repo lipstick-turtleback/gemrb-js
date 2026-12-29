@@ -218,7 +218,7 @@ export function openVideoOptionsWindow(svc) {
 /**
  * GammaFeedback (GUIOPT.py:118–121) — show the slider's help line and re-apply the gamma:
  * brightness is the raw value / 5 (0–40) and contrast / 20 (0–5), the ranges
- * `GemRB.SetGamma` validates (GUIScript.cpp:10930–10950).
+ * `GemRB.SetGamma` validates (GUIScript.cpp:10949–10969).
  */
 export function gammaFeedback(svc, window, feedbackRef) {
 	window.getControl(9)?.setText(svc.getString(feedbackRef)); // :119

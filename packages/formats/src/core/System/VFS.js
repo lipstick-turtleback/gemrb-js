@@ -16,14 +16,14 @@ import { utf8Stricmp } from "../Strings/UTF8Comparison.js";
 // Path helpers and ResolveCase's walk are ported; filesystem calls stay behind the injected host seam.
 // Deviations: path_t is a JS string; POSIX delimiters; environment, bundle and native mapping remain host-owned.
 
-// VFS.h:34–40 (non-WIN32).
+// VFS.h:35–41 (non-WIN32).
 export const PathDelimiter = "/";
-/** PathDelimiterW (VFS.h:54) — verified, unit-tested (batch49-vfs.test.js). */
+/** PathDelimiterW (VFS.h:59) — verified, unit-tested (batch49-vfs.test.js). */
 export const PathDelimiterW = "/";
 export const PathListSeparator = ":";
 export const SPathDelimiter = "/";
 
-/** PathAppend (VFS.cpp:285–296) — returns target + name with a delimiter. */
+/** PathAppend (VFS.cpp:289–305) — returns target + name with a delimiter. */
 export function pathAppend(target, name) {
 	if (name === "") return target;
 	let sep = "";
@@ -33,14 +33,14 @@ export function pathAppend(target, name) {
 	return target + sep + name;
 }
 
-/** PathJoin (VFS.h:83–98) — append all args, then resolve their case. */
+/** PathJoin (VFS.h:88–103) — append all args, then resolve their case. */
 export function pathJoin(...args) {
 	let result = "";
 	for (const a of args) result = pathAppend(result, String(a));
 	return resolveCase(result);
 }
 
-/** PathJoinExt (VFS.h:101–112) — dir/base.ext, then resolve its case. */
+/** PathJoinExt (VFS.h:106–123) — dir/base.ext, then resolve its case. */
 export function pathJoinExt(dir, base, ext) {
 	let path = `${dir}${SPathDelimiter}${base}`;
 	if (ext && ext[0] !== "\0" && ext !== "") path = `${path}.${ext}`;
@@ -49,7 +49,7 @@ export function pathJoinExt(dir, base, ext) {
 
 /**
  * The name under which `item` is stored in `dir`, whatever its case, or null: what upstream learns from the system
- * with one stat (VFS.cpp:196–215). A host that keeps its names in a map answers at once; otherwise its listing is
+ * with one stat (VFS.cpp:200–219). A host that keeps its names in a map answers at once; otherwise its listing is
  * searched (Port addition; NAMELIST-1).
  */
 function storedName(dir, item) {
@@ -81,13 +81,13 @@ function exactDirectoryExists(filePath) {
 	return exactPathExists(filePath) && platformFilesystem.isDirectorySync(filePath);
 }
 
-/** FindMatchInDir (VFS.cpp:298–316) — case-insensitive search of one directory (UTF-8 aware). */
+/** FindMatchInDir (VFS.cpp:307–325) — case-insensitive search of one directory (UTF-8 aware). */
 function findMatchInDir(dir, item) {
 	// Host seam: the game-root filesystem names GemRB's "." listing with an empty path.
 	return storedName(dir === "." ? "" : dir, item);
 }
 
-/** ResolveCase static walk (VFS.cpp:318–347) — one component per call, recursing on a match. */
+/** ResolveCase static walk (VFS.cpp:327–356) — one component per call, recursing on a match. */
 function resolveCaseFrom(path, itemPos) {
 	let filePath = path;
 	const prefix = filePath.slice(0, itemPos);
@@ -109,7 +109,7 @@ function resolveCaseFrom(path, itemPos) {
 	return filePath;
 }
 
-/** ResolveCase (VFS.cpp:318–347,349–375) — verified, unit-tested (batch49-vfs.test.js). */
+/** ResolveCase (VFS.cpp:327–356,358–389) — verified, unit-tested (batch49-vfs.test.js). */
 export function resolveCase(filePath) {
 	if (!vfsConfig.CaseSensitive || filePath === "") return filePath;
 	if (!platformFilesystem) {
@@ -140,7 +140,7 @@ export function resolveCase(filePath) {
 	}
 }
 
-/** FixPath (VFS.cpp:377–411) — collapse consecutive delimiters, drop the trailing one. */
+/** FixPath (VFS.cpp:391–429) — collapse consecutive delimiters, drop the trailing one. */
 export function fixPath(path) {
 	if (path === "") return path;
 	let result = "";
@@ -158,7 +158,7 @@ export function fixPath(path) {
 	return resolveCase(result);
 }
 
-/** ExtractFileFromPath (VFS.cpp:428–437). */
+/** ExtractFileFromPath (VFS.cpp:446–455). */
 export function extractFileFromPath(fullPath) {
 	let pos = fullPath.lastIndexOf(PathDelimiter);
 	if (pos !== -1) return fullPath.slice(pos + 1);
@@ -167,7 +167,7 @@ export function extractFileFromPath(fullPath) {
 	return fullPath;
 }
 
-/** ResolveFilePath (VFS.cpp:413–426) — ~ expansion + FixPath. */
+/** ResolveFilePath (VFS.cpp:431–444) — ~ expansion + FixPath. */
 export function resolveFilePath(filePath, injectedHomePath = "") {
 	let p = filePath;
 	if (p[0] === "~") {
@@ -177,7 +177,7 @@ export function resolveFilePath(filePath, injectedHomePath = "") {
 	return fixPath(p);
 }
 
-// --- Filesystem operations (VFS.cpp:196–215, 655–774) over the platform seam ---
+// --- Filesystem operations (VFS.cpp:200–219, 655–774) over the platform seam ---
 // GemRB calls the OS (stat/opendir/readdir/fopen) directly and synchronously. The port's only
 // platform dependency is one injected GameFilesystem whose sync methods stand in for those OS
 // calls (AGENTS.md rule 4: filesystem read/write is platform code). Deviation: the binding is a
@@ -205,7 +205,7 @@ export function setVFSConfig(config) {
 	};
 }
 
-/** DirExists (VFS.cpp:168–194,196–200) — true if path is an existing directory. */
+/** DirExists (VFS.cpp:172–198,200–204) — true if path is an existing directory. */
 export function dirExists(path) {
 	if (path === "") return false;
 	if (typeof platformFilesystem?.isDirectorySync !== "function") {
@@ -220,7 +220,7 @@ export function dirExists(path) {
 	}
 }
 
-/** FileExists (VFS.cpp:202–215) — true if path is an existing (non-directory) file. */
+/** FileExists (VFS.cpp:206–219) — true if path is an existing (non-directory) file. */
 export function fileExists(path) {
 	if (path === "") return false;
 	if (typeof platformFilesystem?.existsSync !== "function") {
@@ -235,7 +235,7 @@ export function fileExists(path) {
 	}
 }
 
-/** FileModificationTime (VFS.cpp:231–283) — verified, unit-tested (batch49-vfs.test.js). */
+/** FileModificationTime (VFS.cpp:235–287) — verified, unit-tested (batch49-vfs.test.js). */
 export function fileModificationTime(path) {
 	if (typeof platformFilesystem?.modificationTimeSync !== "function") {
 		Log(LogLevel.WARNING, "VFS", "FileModificationTime has no host metadata provider: {}", path);
@@ -274,9 +274,9 @@ export function fileModificationTime(path) {
 	}
 }
 
-/** HomePath (VFS.cpp:498–521) — verified, unit-tested (batch49-vfs.test.js). */
+/** HomePath (VFS.cpp:520–547) — verified, unit-tested (batch49-vfs.test.js). */
 export function homePath() {
-	// Host seam: VFS.cpp:498–521 reads HOME and platform environment variables.
+	// Host seam: VFS.cpp:520–547 reads HOME and platform environment variables.
 	const provider = platformFilesystem?.homePath;
 	if (typeof provider !== "function") {
 		Log(LogLevel.WARNING, "VFS", "HomePath has no host environment provider");
@@ -290,9 +290,9 @@ export function homePath() {
 	}
 }
 
-/** UserProfilePath (VFS.cpp:523–560) — verified, unit-tested (batch49-vfs.test.js). */
+/** UserProfilePath (VFS.cpp:549–586) — verified, unit-tested (batch49-vfs.test.js). */
 export function userProfilePath() {
-	// Host seam: VFS.cpp:523–560 selects Documents, XDG, or App Store paths.
+	// Host seam: VFS.cpp:549–586 selects Documents, XDG, or App Store paths.
 	const provider = platformFilesystem?.userProfilePath;
 	if (typeof provider !== "function") {
 		Log(LogLevel.WARNING, "VFS", "UserProfilePath has no host profile provider");
@@ -306,9 +306,9 @@ export function userProfilePath() {
 	}
 }
 
-/** GemDataPath (VFS.cpp:562–588) — verified, unit-tested (batch49-vfs.test.js). */
+/** GemDataPath (VFS.cpp:588–619) — verified, unit-tested (batch49-vfs.test.js). */
 export function gemDataPath() {
-	// Host seam: VFS.cpp:562–588 selects environment, bundle, build, or home data paths.
+	// Host seam: VFS.cpp:588–619 selects environment, bundle, build, or home data paths.
 	const provider = platformFilesystem?.gemDataPath;
 	if (typeof provider !== "function") {
 		Log(LogLevel.WARNING, "VFS", "GemDataPath has no host data-path provider");
@@ -322,7 +322,7 @@ export function gemDataPath() {
 	}
 }
 
-/** BinaryPath (VFS.cpp:590–593) — verified, unit-tested (batch49-vfs.test.js). */
+/** BinaryPath (VFS.cpp:621–624) — verified, unit-tested (batch49-vfs.test.js). */
 export function binaryPath() {
 	if (vfsConfig.AbsoluteGemRBPath === "") {
 		Log(LogLevel.WARNING, "VFS", "BinaryPath has no AbsoluteGemRBPath configuration");
@@ -331,12 +331,12 @@ export function binaryPath() {
 	return vfsConfig.AbsoluteGemRBPath;
 }
 
-/** BundleDirectory (System/VFS.h:40–44) — verified, unit-tested (batch49-vfs.test.js). */
+/** BundleDirectory (System/VFS.h:41–45) — verified, unit-tested (batch49-vfs.test.js). */
 export const BundleDirectory = Object.freeze({ BUNDLE: 0, RESOURCES: 1, PLUGINS: 2 });
 
-/** BundlePath (VFS.cpp:135–165) — verified, unit-tested (batch49-vfs.test.js). */
+/** BundlePath (VFS.cpp:139–169) — verified, unit-tested (batch49-vfs.test.js). */
 export function bundlePath(dir = BundleDirectory.BUNDLE) {
-	// Host seam: VFS.cpp:133–165 uses Apple CFBundle resource lookup.
+	// Host seam: VFS.cpp:137–169 uses Apple CFBundle resource lookup.
 	const provider = platformFilesystem?.bundlePath;
 	if (typeof provider !== "function") {
 		Log(LogLevel.WARNING, "VFS", "BundlePath has no host bundle provider: {}", dir);
@@ -350,7 +350,7 @@ export function bundlePath(dir = BundleDirectory.BUNDLE) {
 	}
 }
 
-/** readonly_mmap (VFS.cpp:595–635) — DEVIATION (platform boundary, decisions.md r1288):
+/** readonly_mmap (VFS.cpp:626–666) — DEVIATION (platform boundary, decisions.md r1288):
  * native FILE/mmap ownership cannot cross the platform-free engine seam, and nothing in
  * the engine maps files (MappedFileMemoryStream reads whole bytes through the filesystem
  * contract). Kept for name parity; refuses with a logged WARNING (rule 12). */
@@ -359,7 +359,7 @@ export function readonlyMmap(fd) {
 	return null;
 }
 
-/** munmap (VFS.cpp:618–621) — DEVIATION, same boundary as readonlyMmap: mapped-view
+/** munmap (VFS.cpp:649–652) — DEVIATION, same boundary as readonlyMmap: mapped-view
  * ownership stays in the host. Refuses with a logged WARNING. */
 export function munmap(start) {
 	Log(LogLevel.WARNING, "VFS", "munmap is unavailable for mapped address {}", start);
@@ -412,7 +412,7 @@ export function appendFileSync(path, bytes) {
 	}
 }
 
-/** MakeDirectory (VFS.cpp:439–461) — mkdir, true when made or already there. */
+/** MakeDirectory (VFS.cpp:457–479) — mkdir, true when made or already there. */
 export function makeDirectory(path) {
 	if (typeof platformFilesystem?.makeDirectorySync !== "function") {
 		Log(LogLevel.WARNING, "VFS", "MakeDirectory has no writable host filesystem: {}", path);
@@ -429,9 +429,9 @@ export function makeDirectory(path) {
 }
 
 /**
- * MakeDirectories (VFS.cpp:463–478) — create every non-empty component's prefix in order and
+ * MakeDirectories (VFS.cpp:481–500) — create every non-empty component's prefix in order and
  * stop at the first refusal. Upstream explodes on PathDelimiter and re-creates each prefix from
- * `path.data()` (VFS.cpp:465–475); this walks the same delimiters instead of hard-coding "/".
+ * `path.data()` (VFS.cpp:483–497); this walks the same delimiters instead of hard-coding "/".
  */
 export function makeDirectories(path) {
 	let from = 0;
@@ -446,7 +446,7 @@ export function makeDirectories(path) {
 }
 
 /**
- * DelTree (VFS.cpp:480–498) — unlink the directory's files (not subdirectories). With
+ * DelTree (VFS.cpp:502–520) — unlink the directory's files (not subdirectories). With
  * onlySave, only names core->SavedExtension accepts (Interface.js savedExtension, r1148).
  * @param {(name: string) => boolean} [savedExtension]
  */
@@ -462,7 +462,7 @@ export function delTree(path, onlySave, savedExtension = () => false) {
 	}
 }
 
-/** UnlinkFile (VFS.cpp:637–645) — true when removed or already absent. */
+/** UnlinkFile (VFS.cpp:668–676) — true when removed or already absent. */
 export function unlinkFile(path) {
 	if (typeof platformFilesystem?.unlinkSync !== "function") {
 		Log(LogLevel.WARNING, "VFS", "UnlinkFile has no writable host filesystem: {}", path);
@@ -478,7 +478,7 @@ export function unlinkFile(path) {
 	}
 }
 
-/** RemoveDirectory (VFS.cpp:647–655) — rmdir, true when removed or already absent. */
+/** RemoveDirectory (VFS.cpp:678–686) — rmdir, true when removed or already absent. */
 export function removeDirectory(path) {
 	if (typeof platformFilesystem?.removeDirectorySync !== "function") {
 		Log(LogLevel.WARNING, "VFS", "RemoveDirectory has no writable host filesystem: {}", path);
@@ -546,7 +546,7 @@ export function listDirectory(path) {
 }
 
 /**
- * DirectoryIterator (VFS.h / VFS.cpp:655–774). opendir/readdir become one platform listSync;
+ * DirectoryIterator (VFS.h / VFS.cpp:686–812). opendir/readdir become one platform listSync;
  * the Files/Directories/Hidden skip flags and the filter predicate behave as upstream.
  */
 export class DirectoryIterator {
@@ -555,7 +555,7 @@ export class DirectoryIterator {
 	static Hidden = 4;
 	static All = -1;
 
-	/** DirectoryIterator::DirectoryIterator (VFS.cpp:664–669) — the move-construction and
+	/** DirectoryIterator::DirectoryIterator (VFS.cpp:695–700) — the move-construction and
 	 * move-assignment overloads have no JS counterpart (no move semantics, folded in
 	 * port-resolve.mjs); Path is FixPath'ed exactly as upstream. */
 	constructor(path) {
@@ -567,30 +567,30 @@ export class DirectoryIterator {
 		this.rewind();
 	}
 
-	/** SetFlags (VFS.cpp:684–689) — store the inverse as skip flags. */
+	/** SetFlags (VFS.cpp:715–720) — store the inverse as skip flags. */
 	setFlags(flags, reset = false) {
 		this.entrySkipFlags = ~flags;
 		if (reset) this.rewind();
 	}
 
-	/** SetFilterPredicate (VFS.cpp:691–699). */
+	/** SetFilterPredicate (VFS.cpp:722–730). */
 	setFilterPredicate(p, chain = false) {
 		const prev = this.predicate;
 		this.predicate = chain && prev ? { test: (n) => prev.test(n) && p.test(n) } : p;
 		this.rewind();
 	}
 
-	/** DirectoryIterator::IsDirectory (VFS.cpp:701–704). */
+	/** DirectoryIterator::IsDirectory (VFS.cpp:732–735). */
 	isDirectory() {
 		return dirExists(this.getFullPath());
 	}
 
-	/** DirectoryIterator::GetName (VFS.cpp:706–710) — nullopt when past the end. */
+	/** DirectoryIterator::GetName (VFS.cpp:737–741) — nullopt when past the end. */
 	getName() {
 		return this.entries[this.index] ?? "";
 	}
 
-	/** DirectoryIterator::GetFullPath (VFS.cpp:712–719) — PathAppend(Path, name). */
+	/** DirectoryIterator::GetFullPath (VFS.cpp:743–750) — PathAppend(Path, name). */
 	getFullPath() {
 		const name = this.entries[this.index];
 		return name === undefined ? this.Path : pathAppend(this.Path, name);
@@ -601,7 +601,7 @@ export class DirectoryIterator {
 		return this.index < this.entries.length;
 	}
 
-	/** operator++ (VFS.cpp:721–753) — advance past skipped entries. */
+	/** operator++ (VFS.cpp:752–784) — advance past skipped entries. */
 	next() {
 		this.index++;
 		this.#skip();
@@ -621,7 +621,7 @@ export class DirectoryIterator {
 		}
 	}
 
-	/** Rewind (VFS.cpp:764–776) — opendir + first readdir. */
+	/** Rewind (VFS.cpp:795–814) — opendir + first readdir. */
 	rewind() {
 		this.entries = [];
 		this.index = 0;

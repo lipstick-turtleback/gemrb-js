@@ -2,7 +2,7 @@
 // Executable checks for packages/engine-docs/mechanics/presentation/map-rendering.md.
 //
 // The page's claim is that the world draw is a *call list*: `Map::DrawMap`
-// (Map.cpp:920–1181) is a fixed sequence of questions to the video driver, and
+// (Map.cpp:902–1163) is a fixed sequence of questions to the video driver, and
 // the terrain inside it is `TileOverlay::Draw` (TileOverlay.cpp:21–96) walking
 // the 64px grid. Nothing here needs a host canvas: a real `AreaMap` with a real
 // `TileMap`/`TileOverlay`/`Tile` grid is driven through `drawMap`, and a
@@ -49,7 +49,7 @@ test("one DrawMap frame is a viewport-relative call list: terrain, water overlay
 			["blit", "t10a@1", 64, 64, BlitFlags.NONE, 0, 0, 0, 0],
 		],
 	);
-	// The page's layer order, as the driver saw it (Map.cpp:977 → 981 → 984–985 →
+	// The page's layer order, as the driver saw it (Map.cpp:959 → 981 → 984–985 →
 	// 1024–1143 → 1153 → 1159 → 1172).
 	assert.deepEqual(
 		calls.filter((c) => ["reticle", "poly", "weather", "fog", "text"].includes(c[0])),
@@ -71,7 +71,7 @@ test("terrain flags: GREY under timestop, SEPIA in a dream, COLOR_MOD plus the g
 		const blits = video.calls.filter((c) => c[0] === "blit");
 		return blits.map((b) => [b[4], b.slice(5, 9)]);
 	};
-	// Map.cpp:966–969 — timestop wins over the dream sepia.
+	// Map.cpp:948–951 — timestop wins over the dream sepia.
 	assert.deepEqual(flagsOf({ timestop: true })[0], [BlitFlags.GREY, [0, 0, 0, 0]]);
 	assert.deepEqual(flagsOf({ areaFlags: 8 })[0], [BlitFlags.SEPIA, [0, 0, 0, 0]]);
 	assert.deepEqual(flagsOf({ timestop: true, areaFlags: 8 })[0], [BlitFlags.GREY, [0, 0, 0, 0]]);
@@ -82,7 +82,7 @@ test("terrain flags: GREY under timestop, SEPIA in a dream, COLOR_MOD plus the g
 		BlitFlags.GREY | BlitFlags.COLOR_MOD,
 		[0, 255, 0, 255],
 	]);
-	// Map.cpp:929–932 — on an EE game a frozen-script pause greys the map too.
+	// Map.cpp:911–914 — on an EE game a frozen-script pause greys the map too.
 	// Without the feature the dialogue flags are ignored, which is the same law
 	// from the other side: this fixture has no HAS_EE_EFFECTS.
 	assert.deepEqual(flagsOf({ dialogueFlags: DF_FREEZE_SCRIPTS })[0][0], BlitFlags.NONE);
@@ -169,14 +169,14 @@ test("the actor's tint is the lightmap colour at its 16×12 searchmap cell, and 
 
 	area.drawMap(new Region(64, 64, 128, 96), area.services.fogRenderer, 0);
 
-	// Map::GetLighting (Map.cpp:2288–2292) constructs SearchmapPoint(p), i.e. p/16,
+	// Map::GetLighting (Map.cpp:2279–2283) constructs SearchmapPoint(p), i.e. p/16,
 	// p/12 (Region.h:88–99) — never the raw world pixel.
 	assert.deepEqual(area.lightQueries, [[6, 8]]);
 	const [vpx, vpy, baseTint, tint, flags] = actor.calls[0];
 	assert.deepEqual([vpx, vpy], [64, 64], "the actor sees the world viewport, not an offset");
 	assert.deepEqual([baseTint.r, baseTint.g, baseTint.b, baseTint.a], [0, 255, 0, 255]);
 	assert.deepEqual([tint.r, tint.g, tint.b, tint.a], [0, 255, 0, 255]);
-	// Map.cpp:1062–1065: GetLighting → ApplyGlobalTint → Draw(…, flags | BLENDED).
+	// Map.cpp:1044–1047: GetLighting → ApplyGlobalTint → Draw(…, flags | BLENDED).
 	assert.deepEqual(game.tintCalls, [
 		[0, 255, 0, 255, BlitFlags.STENCIL_DITHER | BlitFlags.STENCIL_RED],
 	]);
@@ -188,7 +188,7 @@ test("the actor's tint is the lightmap colour at its 16×12 searchmap cell, and 
 });
 
 test("an unseen actor is still drawn when it is a bird or really dead", () => {
-	// Map.cpp:1053 — visible = IsVisible(Pos) || Modified[IE_DONOTJUMP] & DNJ_BIRD
+	// Map.cpp:1035 — visible = IsVisible(Pos) || Modified[IE_DONOTJUMP] & DNJ_BIRD
 	// || GetInternalFlag() & IF_REALLYDIED. Port deviation (CAGE-DRAW-1): both bits of DNJ_BIRD
 	// are needed, because opcode 184 sets DNJ_FIT alone on animals that are not birds.
 	const drawn = (modified, internalFlags = 0) => {

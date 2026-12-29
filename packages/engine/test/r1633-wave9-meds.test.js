@@ -5,9 +5,9 @@
 //  · w9-UI-8   a short ReadPoint names the record + offset instead of a
 //              contextless type error (DataStream.cpp:78–84)
 //  · w9-UI-9   TextContainer's layout exclusion progress guard
-//              (TextContainer.cpp:592 `assert(exContent != content)`)
+//              (TextContainer.cpp:600 `assert(exContent != content)`)
 //  · w9-EFFECTS-2 removeLevelEffects shows the mschool/msectype row through
-//              LoadTable + DisplayRollStringName (EffectQueue.cpp:1679–1691)
+//              LoadTable + DisplayRollStringName (EffectQueue.cpp:1682–1694)
 //  · w9-EFFECTS-3 ScriptedAnimation::Draw takes the tint by value, so a
 //              multi-entry VEF entry cannot double-tint the next one
 //              (ScriptedAnimation.cpp:588)
@@ -15,11 +15,11 @@
 //              (EffectQueue.cpp:603)
 //  · w9-EFFECTS-5 the unported-opcode report is per queue, not per engine
 //  · w9-GAMESCRIPT-4 a truncated .BCS response block is logged, not dereferenced
-//              (ParseBCS.cpp:191–206)
+//              (ParseBCS.cpp:198–213)
 //  · w9-SCRIPTABLE-6 Actor.svc() latches the real third/iwd2fx/pstflags globals
-//              (Interface.h:695–700, EffectQueue.cpp:68)
+//              (Interface.h:702–707, EffectQueue.cpp:68)
 //  · w9-SCRIPTABLE-7 CureInvisibility/CureSanctuary route through core->ApplyEffect
-//              (Actor.cpp:10924–10926,10955)
+//              (Actor.cpp:10998–11000,11029)
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -148,7 +148,7 @@ test("r1633 w9-UI-9: an exclusion point that stays inside its content breaks ins
 	const stuck = container.contents[1];
 	// A hostile geometry: every probe of the layout point answers the content being
 	// laid out, so the exclusion loop can never make progress — the C++ assert
-	// (TextContainer.cpp:592) is the only exit.
+	// (TextContainer.cpp:600) is the only exit.
 	container.contentAtPoint = () => stuck;
 	const { messages } = captureLogs(() => container.layoutContentsFrom(1));
 	assert.ok(has(messages, "layout exclusion could not make progress at ("), "logged, rule 12");

@@ -137,7 +137,7 @@ test("HandleFlags uses the canonical teardown when no detach seam is supplied", 
 	assert.equal(resets, 1);
 });
 
-test("GlobalTimer.reset restores the default-constructed state (GlobalTimer.h:47)", () => {
+test("GlobalTimer.reset restores the default-constructed state (GlobalTimer.h:49)", () => {
 	const gameControl = { viewport: () => new Region(0, 0, 320, 200) };
 	const timer = new GlobalTimer({ getMilliseconds: () => 100, game: null, gameControl });
 	timer.setFadeToColor(20, 2);

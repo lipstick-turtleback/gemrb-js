@@ -3,7 +3,7 @@
 // The class (lessons-learned r1708 / rule 12): a handler calls `ctx.something?.(…)`, the boot never
 // supplies `something`, and the law is dead — silently, because the optional call is the only trace.
 // r2060 fixed one instance (`useAsLibrary` as a value); this round found two more by scanning the
-// three opcode plugins against what boot supplies: `playMovie` (FXOpcodes.cpp:4983, so opcode 0x98
+// three opcode plugins against what boot supplies: `playMovie` (FXOpcodes.cpp:5010, so opcode 0x98
 // did nothing in every game) and `setMoveViewPort` (PSTOpcodes' fx_move_view). The scan is the pin.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -90,7 +90,7 @@ test("every ctx seam the opcode plugins read is supplied by boot (or by the plug
 	assert.deepEqual(missing, [], "a handler reads a seam nothing supplies");
 });
 
-test("fx_play_movie plays the effect's Resource (FXOpcodes.cpp:4985)", () => {
+test("fx_play_movie plays the effect's Resource (FXOpcodes.cpp:5012)", () => {
 	// Upstream: core->PlayMovie(fx->Resource) then FX_NOT_APPLIED — an instant effect that must not
 	// stick. Before r2062 `ctx.playMovie` had no supplier, so the movie never played.
 	const played = [];

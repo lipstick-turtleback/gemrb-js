@@ -1,7 +1,7 @@
 // Round 653 (Batch 276): EffectQueue weapon immunity / damage reduction / taming.
-// Faithful pins for WeaponImmunity (both overloads, EffectQueue.cpp:1988–2018),
-// SumDamageReduction (EffectQueue.cpp:2043–2067) and IsTamingOpcode
-// (EffectQueue.cpp:2354–2358), on a bound OpcodeRegistry (resolver + flags).
+// Faithful pins for WeaponImmunity (both overloads, EffectQueue.cpp:1991–2021),
+// SumDamageReduction (EffectQueue.cpp:2046–2070) and IsTamingOpcode
+// (EffectQueue.cpp:2357–2361), on a bound OpcodeRegistry (resolver + flags).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -36,7 +36,7 @@ function immuneQueue() {
 	});
 }
 
-test("WeaponImmunity(opcode,…): enchantment threshold + weapon-type mask (EffectQueue.cpp:1988–2009)", () => {
+test("WeaponImmunity(opcode,…): enchantment threshold + weapon-type mask (EffectQueue.cpp:1991–2012)", () => {
 	const q = immuneQueue();
 	// Parameter1=2 → blocks enchantment <= 2; mask 0/value 0 → any weapon type.
 	q.addEffect(fx({ Opcode: 12, Parameter1: 2, Parameter3: 0, Parameter4: 0 }));
@@ -47,7 +47,7 @@ test("WeaponImmunity(opcode,…): enchantment threshold + weapon-type mask (Effe
 	assert.equal(q.weaponImmunity(99, 0, 0), false, "other opcode ignored");
 });
 
-test("WeaponImmunity: Parameter1=0 blocks only non-enchanted; negative ignores enchantment (EffectQueue.cpp:1996–2001)", () => {
+test("WeaponImmunity: Parameter1=0 blocks only non-enchanted; negative ignores enchantment (EffectQueue.cpp:1999–2004)", () => {
 	const q = immuneQueue();
 	q.addEffect(fx({ Opcode: 12, Parameter1: 0, Parameter3: 0, Parameter4: 0 }));
 	assert.equal(q.weaponImmunity(12, 0, 0), true, "non-enchanted blocked");
@@ -58,7 +58,7 @@ test("WeaponImmunity: Parameter1=0 blocks only non-enchanted; negative ignores e
 	assert.equal(q.weaponImmunity(12, 99, 0), true, "negative threshold ignores enchantment");
 });
 
-test("WeaponImmunity: weapon-type mask/value gate (EffectQueue.cpp:2003–2005)", () => {
+test("WeaponImmunity: weapon-type mask/value gate (EffectQueue.cpp:2006–2008)", () => {
 	const q = immuneQueue();
 	const MAG = IE_INV_ITEM.MAGICAL;
 	// high threshold so enchantment passes; immune only to MAGICAL weapons
@@ -68,7 +68,7 @@ test("WeaponImmunity: weapon-type mask/value gate (EffectQueue.cpp:2003–2005)"
 	assert.equal(q.weaponImmunity(12, 0, MAG | IE_INV_ITEM.SILVER), true, "masked bits still match");
 });
 
-test("WeaponImmunity: only live effects of the opcode count (EffectQueue.cpp:1990–1992)", () => {
+test("WeaponImmunity: only live effects of the opcode count (EffectQueue.cpp:1993–1995)", () => {
 	const q = immuneQueue();
 	q.addEffect(
 		fx({
@@ -94,7 +94,7 @@ test("WeaponImmunity: only live effects of the opcode count (EffectQueue.cpp:199
 	assert.equal(q.weaponImmunity(12, 0, 0), true, "live effect matches");
 });
 
-test("WeaponImmunity (EffectQueue.cpp:2011–2019): resolves Protection:Weapons", () => {
+test("WeaponImmunity (EffectQueue.cpp:2014–2022): resolves Protection:Weapons", () => {
 	const q = immuneQueue();
 	q.addEffect(fx({ Opcode: 12, Parameter1: 2, Parameter3: 0, Parameter4: 0 }));
 	assert.equal(q.weaponImmunity(0, 0), true, "2-arg form resolves the ref");
@@ -105,7 +105,7 @@ test("WeaponImmunity (EffectQueue.cpp:2011–2019): resolves Protection:Weapons"
 	assert.equal(unresolved.weaponImmunity(0, 0), false, "unresolved Protection:Weapons → false");
 });
 
-test("SumDamageReduction: enchantment-gated remaining vs total (EffectQueue.cpp:2043–2067)", () => {
+test("SumDamageReduction: enchantment-gated remaining vs total (EffectQueue.cpp:2046–2070)", () => {
 	const q = immuneQueue();
 	q.addEffect(fx({ Opcode: 20, Parameter1: 5, Parameter2: 0 })); // ignores enchantment
 	q.addEffect(fx({ Opcode: 20, Parameter1: 3, Parameter2: 2 })); // needs ench < 2
@@ -132,7 +132,7 @@ test("SumDamageReduction: enchantment-gated remaining vs total (EffectQueue.cpp:
 	assert.deepEqual(q.sumDamageReduction(ref, 99), { remaining: 5, total: 12 });
 });
 
-test("SumDamageReduction: no live match → remaining -1 (EffectQueue.cpp:2062–2066)", () => {
+test("SumDamageReduction: no live match → remaining -1 (EffectQueue.cpp:2065–2069)", () => {
 	const q = immuneQueue();
 	assert.deepEqual(
 		q.sumDamageReduction({ name: "DamageReduction", opcode: -1 }, 0),
@@ -147,7 +147,7 @@ test("SumDamageReduction: no live match → remaining -1 (EffectQueue.cpp:2062�
 	);
 });
 
-test("PDR-2: damage reduction accumulates into signed ints (EffectQueue.cpp:2043–2065)", () => {
+test("PDR-2: damage reduction accumulates into signed ints (EffectQueue.cpp:2046–2068)", () => {
 	const q = immuneQueue();
 	q.addEffect(fx({ Opcode: 20, Parameter1: 0xfffffffd }));
 	q.addEffect(fx({ Opcode: 20, Parameter1: 2, Parameter2: 3 }));
@@ -157,7 +157,7 @@ test("PDR-2: damage reduction accumulates into signed ints (EffectQueue.cpp:2043
 	assert.deepEqual(q.sumDamageReduction(ref, 2), { remaining: -1, total: -1 });
 });
 
-test("IsTamingOpcode: EFFECT_TAMING flag from the bound registry (EffectQueue.cpp:2354–2358)", () => {
+test("IsTamingOpcode: EFFECT_TAMING flag from the bound registry (EffectQueue.cpp:2357–2361)", () => {
 	const q = immuneQueue();
 	assert.equal(q.isTamingOpcode(30), true, "Tame carries EFFECT_TAMING");
 	assert.equal(q.isTamingOpcode(31), false, "Plain has no taming flag");

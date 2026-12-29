@@ -10,8 +10,8 @@
 //
 // `SetLoadScreen` (:16–17) is empty on PST: the picture is fixed for the whole screen,
 // unlike IWD2's per-area `areaload` lookup. `Game::LoadMap` calls both halves
-// (Game.cpp:869–872) and `Interface::LoadProgress` drives the `LOAD_PROG` bar
-// (Interface.cpp:3116–3133).
+// (Game.cpp:872–875) and `Interface::LoadProgress` drives the `LOAD_PROG` bar
+// (Interface.cpp:3118–3135).
 //
 // `svc` seams: loadWindow, getGameString, getPicture, gamePause, gs.
 
@@ -94,7 +94,7 @@ export function StartLoadScreen(svc, screenType = LS_TYPE_LOADING) {
 		else if (screenType === LS_TYPE_SAVING) loadPic = `GUISG${pad2(roll(1, 10, 0))}`;
 		else loadPic = "GUIDS10";
 	}
-	// :33 — SetBackground resolves the resref through SpriteFromPy (GUIScript.cpp:2242–2266).
+	// :33 — SetBackground resolves the resref through SpriteFromPy (GUIScript.cpp:2243–2267).
 	viewSetBackground(loadScreen, loadPic, svc.gs ?? svc);
 
 	const bar = loadScreen.getControl(0); // :44

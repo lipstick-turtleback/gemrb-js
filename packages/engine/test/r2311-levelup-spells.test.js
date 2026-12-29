@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// LevelUp.py:458–498,603–701 — engine advancement through the same spell rules as Done.
+// LevelUp.py:449–489,594–692 — engine advancement through the same spell rules as Done.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -68,7 +68,7 @@ for (const [install, flag] of [
 		await advance(8000, 4);
 		assert.deepEqual(slots(), [0, 0, 0], "equal levels keep the cleric inactive");
 		assert.equal(pc.getStat(IE.IE_TURNUNDEADLEVEL), 0);
-		// LevelUp.py:532–548 stores the prior rank in bits 3–5.
+		// LevelUp.py:523–539 stores the prior rank in bits 3–5.
 		pc.setBase(IE.IE_PROFICIENCYMACE, 1 << 3);
 		const result = await advance(16000, 5);
 		assert.equal(pc.getStat(IE.IE_PROFICIENCYMACE), 9);

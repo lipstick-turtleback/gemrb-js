@@ -422,7 +422,7 @@ function itemNames(inventory) {
 	return inventory.Slots.filter(Boolean).map((slot) => slot.ItemResRef);
 }
 
-test("GetContainer resolves PartyID 0, autoselects the PC's pile, and reports type/count (GUIScript.cpp:6753–6787)", () => {
+test("GetContainer resolves PartyID 0, autoselects the PC's pile, and reports type/count (GUIScript.cpp:6771–6805)", () => {
 	const world = makeWorld({ pileRefs: ["A", "B"] });
 	assert.deepEqual(getContainer(world.gs, null, 1), { Type: IE_CONTAINER_PILE, ItemCount: 2 });
 	assert.equal(world.pileLookups.length, 1);
@@ -432,7 +432,7 @@ test("GetContainer resolves PartyID 0, autoselects the PC's pile, and reports ty
 	assert.equal(getContainer(world.gs), null);
 });
 
-test("GetContainerItem translates the item dict and rejects out-of-range heap slots (GUIScript.cpp:6815–6855)", () => {
+test("GetContainerItem translates the item dict and rejects out-of-range heap slots (GUIScript.cpp:6833–6873)", () => {
 	const world = makeWorld({
 		items: { A: makeItem("A") },
 		pileRefs: ["A"],
@@ -447,7 +447,7 @@ test("GetContainerItem translates the item dict and rejects out-of-range heap sl
 	assert.equal(getContainerItem(world.gs, null, -1), null);
 });
 
-test("GetSlots returns slot-table row indices and applies filled/empty/all flags (GUIScript.cpp:8993–9050)", () => {
+test("GetSlots returns slot-table row indices and applies filled/empty/all flags (GUIScript.cpp:9012–9069)", () => {
 	const world = makeWorld({ packed: { 30: "A", 33: "D" } });
 	world.game.slotTable = {
 		slots: new Array(4),
@@ -459,7 +459,7 @@ test("GetSlots returns slot-table row indices and applies filled/empty/all flags
 	assert.deepEqual(getSlots(world.gs, world.pc, SLOT.INVENTORY, 0), [0, 2, 3]);
 });
 
-test("ChangeContainerItem moves pile→backpack→pile, queries real slots, and plays one directional item sound (GUIScript.cpp:6906–7010)", () => {
+test("ChangeContainerItem moves pile→backpack→pile, queries real slots, and plays one directional item sound (GUIScript.cpp:6924–7028)", () => {
 	const world = makeWorld({ items: { A: makeItem("A") }, pileRefs: ["A"] });
 	changeContainerItem(world.gs, 0, 0, 1);
 	assert.deepEqual(itemNames(world.pile.inventory), []);
@@ -476,7 +476,7 @@ test("ChangeContainerItem moves pile→backpack→pile, queries real slots, and 
 	]);
 });
 
-test("OverrideSound gives HAS_PICK_SOUND replacement/description icons precedence over itemsnd (GUIScript.cpp:6865–6882)", () => {
+test("OverrideSound gives HAS_PICK_SOUND replacement/description icons precedence over itemsnd (GUIScript.cpp:6883–6900)", () => {
 	const world = makeWorld({
 		items: { A: makeItem("A", { ReplacementItem: "REPL", DescriptionIcon: "DESC" }) },
 		pileRefs: ["A"],
@@ -489,7 +489,7 @@ test("OverrideSound gives HAS_PICK_SOUND replacement/description icons precedenc
 	assert.deepEqual(world.soundCalls, []);
 });
 
-test("ChangeContainerItem converts coin stacks to party gold without creating an inventory item (GUIScript.cpp:6932–6994)", () => {
+test("ChangeContainerItem converts coin stacks to party gold without creating an inventory item (GUIScript.cpp:6950–7012)", () => {
 	const world = makeWorld({
 		items: { MISC07: makeItem("MISC07") },
 		pileRefs: ["MISC07"],
@@ -505,12 +505,12 @@ test("ChangeContainerItem converts coin stacks to party gold without creating an
 	assert.equal(world.pile.inventory.getSlotCount(), 0);
 });
 
-test("ChangeContainerItem resolves a nonzero PartyID against that actor's ground pile (GUIScript.cpp:6924–6935)", () => {
+test("ChangeContainerItem resolves a nonzero PartyID against that actor's ground pile (GUIScript.cpp:6942–6953)", () => {
 	const world = makeWorld({ items: { A: makeItem("A") } });
 	const remote = new Container({ gameData: world.gameData });
 	remote.containerType = IE_CONTAINER_PILE;
 	remote.addItem(makeSlot("A"));
-	// The oracle resolves the pile through the tile map (`GUIScript.cpp:6929`), never through
+	// The oracle resolves the pile through the tile map (`GUIScript.cpp:6947`), never through
 	// `Map::GetPile`, which would create one on a miss (found-issues INV-5, r2093).
 	world.map.tileMap = { getContainer: () => remote };
 	world.game.findPC = (id) => (id === 1 ? world.pc : null);
@@ -520,7 +520,7 @@ test("ChangeContainerItem resolves a nonzero PartyID against that actor's ground
 	assert.equal(world.inventory.getSlotItem(30).ItemResRef, "A");
 });
 
-test("ChangeContainerItem refuses a full backpack and restores an item rejected by AddSlotItem (GUIScript.cpp:6977)", () => {
+test("ChangeContainerItem refuses a full backpack and restores an item rejected by AddSlotItem (GUIScript.cpp:6995)", () => {
 	const packed = Object.fromEntries(Array.from({ length: 8 }, (_, i) => [30 + i, `B${i}`]));
 	const world = makeWorld({ items: { A: makeItem("A") }, pileRefs: ["A"], packed });
 	changeContainerItem(world.gs, 0, 0, 1);
@@ -534,7 +534,7 @@ test("ChangeContainerItem refuses a full backpack and restores an item rejected 
 	assert.deepEqual(world.sounds, ["item:3:4:0"]);
 });
 
-test("Control_SetColor follows button/label/textarea laws (GUIScript.cpp:1224–1249)", () => {
+test("Control_SetColor follows button/label/textarea laws (GUIScript.cpp:1222–1247)", () => {
 	const button = new FakeControl(1, ControlType.BUTTON);
 	controlSetColor({}, button, ColorRed, COLOR_TYPE.BACKGROUND);
 	assert.deepEqual(button.textColor, ColorRed);

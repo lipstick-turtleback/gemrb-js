@@ -5,7 +5,7 @@ import test from "node:test";
 import { bootEngine } from "../src/boot.js";
 import { bootItemArena, ENABLED, GAME, quiet } from "./helpers/boot-item-arena.js";
 
-test("DisableSpriteDither reaches the maps through core->DitherSprites (Interface.h:696, Map.cpp:1436)", {
+test("DisableSpriteDither reaches the maps through core->DitherSprites (Interface.h:703, Map.cpp:1418)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
 	const { eng, map } = await bootItemArena();
@@ -20,7 +20,7 @@ test("DisableSpriteDither reaches the maps through core->DitherSprites (Interfac
 	rt.ditherSprites = true;
 });
 
-test("SetWorldmap swaps the world map and keeps area status (Interface.cpp:2624–2650)", {
+test("SetWorldmap swaps the world map and keeps area status (Interface.cpp:2629–2655)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");

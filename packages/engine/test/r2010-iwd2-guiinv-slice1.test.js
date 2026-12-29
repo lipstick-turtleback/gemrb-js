@@ -83,7 +83,7 @@ test("UpdateQuickSlots publishes, binds and paints exactly one radio (:150–162
 		window.addSubview(button);
 	}
 	const vars = new Map();
-	// GemRB.GetEquippedQuickSlot(pc, 1) — the *quick index* (GUIScript.cpp:11004–11028);
+	// GemRB.GetEquippedQuickSlot(pc, 1) — the *quick index* (GUIScript.cpp:11023–11047);
 	// the port used to read a method on the actor that does not exist, so this always 0.
 	const svc = {
 		setVar: (name, value) => vars.set(name, value),

@@ -76,7 +76,7 @@ export const asksToConfirm = (svc) =>
  */
 /**
  * GetAbilityBonus (GUICommon.py:95–97) — the AD&D ability modifier: `Ability // 2 - 5`.
- * Called by IWD2's feat innates (IDLUCommon.py:264) and the level-up paths.
+ * Called by IWD2's feat innates (IDLUCommon.py:254) and the level-up paths.
  * @param {object} svc the GUI-script facade
  * @param {number} actor the actor global id
  * @param {number} stat the IE_* ability stat
@@ -139,7 +139,7 @@ export function getWindowPack({
  * @returns {string} the pack resref
  */
 export function windowPack(svc) {
-	// GUIScript.cpp:9657–9697 — SV_WIDTH/SV_HEIGHT are the ints in InterfaceConfig; a value the port
+	// GUIScript.cpp:9676–9716 — SV_WIDTH/SV_HEIGHT are the ints in InterfaceConfig; a value the port
 	// cannot answer stays on the InterfaceConfig default (640×480), and `| 0` is the C int.
 	const sv = (index, fallback) => {
 		const value = svc?.getSystemVariable?.(index);
@@ -160,7 +160,7 @@ export function windowPack(svc) {
  * LocationPressed (GUICommon.py:73–83) — the `Location` keymap row (`X`, "where am I"):
  * append the mouse position and the current area to the message window, or log the same
  * three values when no MsgSys TextArea exists yet (upstream's `print`).
- * `GemRB.GetAreaInfo` (GUIScript.cpp:12699–12711) supplies CurrentArea + GameControl's
+ * `GemRB.GetAreaInfo` (GUIScript.cpp:12719–12731) supplies CurrentArea + GameControl's
  * GameMousePos; when the facade cannot answer, the call names the miss (rule 12).
  * @param {object} svc the GUIScript facade
  */
@@ -180,7 +180,7 @@ export function locationPressed(svc) {
 
 /**
  * OpenFloatMenuWindow (GUICommon.py:88–92) — PST's radial float menu; every other game
- * only clears the target mode. GameControl.cpp:2176 calls it on a right click when
+ * only clears the target mode. GameControl.cpp:2209 calls it on a right click when
  * `HAS_FLOAT_MENU` is set (a PST feature), so BG2/IWD2 reach the else branch.
  * @param {{x: number, y: number}} _point the click point (PST's `**point` keywords)
  * @param {object} svc the GUIScript facade
@@ -204,7 +204,7 @@ export function openFloatMenuWindow(_point, svc) {
 		return;
 	}
 	// GemRB.GameControlSetTargetMode (TARGET_MODE_NONE) — clears the armed mode with the
-	// binding's default object filter (GUIScript.cpp:3205–3221).
+	// binding's default object filter (GUIScript.cpp:3206–3222).
 	svc.gameControlSetTargetMode?.(TargetMode.None);
 }
 
@@ -270,7 +270,7 @@ export function canDualClass(actor, gameData, tables = null) {
 
 /** GetACStyleBonus (GUICommon.py:778–793): the stylbonu.2da AC bonus for the
  * current combat style. The combat-details seam comes from the host-facing
- * report, mirroring GemRB's GetCombatDetails(pc, 0) (GUIScript.cpp:12089–12179). */
+ * report, mirroring GemRB's GetCombatDetails(pc, 0) (GUIScript.cpp:12109–12199). */
 const W_STYLE_ROWS = {
 	[IE.IE_PROFICIENCY2WEAPON]: "TWOWEAPON",
 	[IE.IE_PROFICIENCY2HANDED]: "TWOHANDED",
@@ -522,12 +522,12 @@ export function namelessOneClass(actor, isPST = false, tables = null) {
 
 /** GetActorClassTitle (GUICommon.py:263–303) for the BG2 class tables. */
 /**
- * The actor arm of `GemRB.GetPlayerName` (`GUIScript.cpp:5461–5471`): `which` 0 is the **short**
+ * The actor arm of `GemRB.GetPlayerName` (`GUIScript.cpp:5479–5489`): `which` 0 is the **short**
  * name, 1 the long one, 2 the scripting name, anything else the default name.
  *
  * The GUI scripts hold an `Actor`, not the party slot the Python binding takes, and
  * `Scriptable::GetName` — the port's `actor.getName()` — is *not* this function: for an actor it
- * answers `GetLongName` (`Scriptable.cpp:1600–1624`). Eight pages asked it for the short name
+ * answers `GetLongName` (`Scriptable.cpp:1603–1627`). Eight pages asked it for the short name
  * (REC-1, r2148), so "the name the oracle asks for" now has one home here.
  * @param {object} actor the party member
  * @param {number} [which] 0 short (default), 1 long, 2 scripting, anything else default
@@ -588,9 +588,9 @@ export function getActorClassTitle(actor, gameData, getString, tables = null) {
  * as GAMEDAYS/HOUR and returned as the composed label; `plural` sets the tokens alone.
  *
  * `svc` is the `GemRB` global the Python original reaches for: `GetGameTime()` is SECONDS
- * (`GUIScript.cpp:4775–4782`), while `JoinDate`/`AwayTime` are in script ticks, which is why
- * upstream divides them by 15 (:689–691) and counts 7200 seconds a day with five minutes an
- * hour (:683–687).
+ * (`GUIScript.cpp:4793–4800`), while `JoinDate`/`AwayTime` are in script ticks, which is why
+ * upstream divides them by 15 (:687–689) and counts 7200 seconds a day with five minutes an
+ * hour (:681–685).
  *
  * @param {object} svc the GUI-script facade
  * @param {object} stats the PC's PCStats (`JoinDate`/`AwayTime`)
@@ -829,7 +829,7 @@ export function overrideDefaultVoiceSet(svc, gender, charSound) {
 }
 
 /** SV_TOUCH (GUIScript.h:22) — is the host in touch-input mode, read through
- * GemRB.GetSystemVariable (GUIScript.cpp:9657–9696). */
+ * GemRB.GetSystemVariable (GUIScript.cpp:9676–9715). */
 const SV_TOUCH = 4;
 
 /** UsingTouchInput (GUICommon.py:741–742) — `GetSystemVariable(SV_TOUCH) != 0`. */

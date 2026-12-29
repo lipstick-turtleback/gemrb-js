@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins packages/engine-docs/mechanics/presentation/avatar-selection.md: the avatars.2da TYPE →
-// suffix-law dispatch (CharAnimations.cpp:1244–1367) and the literal
+// suffix-law dispatch (CharAnimations.cpp:1347–1478) and the literal
 // suffix/cycle tables for the LR, VHR2, LR3, TWENTYTWO and VHR families.
 
 import assert from "node:assert/strict";
@@ -24,7 +24,7 @@ function recorder(type, animID = 0) {
 	return ctx;
 }
 
-test("every TYPE in the GetAnimResRef switch dispatches to the oracle's law (CharAnimations.cpp:1248–1366)", () => {
+test("every TYPE in the GetAnimResRef switch dispatches to the oracle's law (CharAnimations.cpp:1351–1477)", () => {
 	// TYPE (CharAnimations.h:54–76) → the method upstream calls, taken from the switch.
 	// `null` marks a type upstream handles inline, without a helper.
 	const dispatch = new Map([
@@ -90,7 +90,7 @@ test("every TYPE in the GetAnimResRef switch dispatches to the oracle's law (Cha
 	assert.equal(frag.cycle, 3);
 });
 
-test("an unknown avatars.2da TYPE throws, as upstream's default: error() does (CharAnimations.cpp:1364–1365)", () => {
+test("an unknown avatars.2da TYPE throws, as upstream's default: error() does (CharAnimations.cpp:1475–1476)", () => {
 	const ctx = recorder(99);
 	assert.throws(
 		() => P.getAnimResRef.call(ctx, Stance.WALK, 0, "X", 0, 0, {}),
@@ -98,7 +98,7 @@ test("an unknown avatars.2da TYPE throws, as upstream's default: error() does (C
 	);
 });
 
-test("LR (type 2): cycle = orient/2 + base, with `e` files past orient 9 (CharAnimations.cpp:2369–2436)", () => {
+test("LR (type 2): cycle = orient/2 + base, with `e` files past orient 9 (CharAnimations.cpp:2507–2574)", () => {
 	const lr = (stance, orient) => P.addLRSuffix.call({}, "MDKN", stance, 0, orient, {});
 	const table = [
 		[Stance.WALK, "MDKNg1", 0],
@@ -120,7 +120,7 @@ test("LR (type 2): cycle = orient/2 + base, with `e` files past orient 9 (CharAn
 	assert.deepEqual([lr(Stance.READY, 10).dest, lr(Stance.READY, 10).cycle], ["MDKNg1e", 21]);
 });
 
-test("VHR2 (type 4): nine orientations per file, base cycles from the G1x table (CharAnimations.cpp:1490–1566)", () => {
+test("VHR2 (type 4): nine orientations per file, base cycles from the G1x table (CharAnimations.cpp:1631–1707)", () => {
 	const vhr2 = (stance) => P.addVHR2Suffix.call({}, "MGLC", stance, 0, 0, {});
 	const table = [
 		[Stance.WALK, "MGLCg11", 0],
@@ -137,7 +137,7 @@ test("VHR2 (type 4): nine orientations per file, base cycles from the G1x table 
 	}
 });
 
-test("LR3 (type 5) and TWENTYTWO (type 6) take their own base cycles (CharAnimations.cpp:2447–2503, 2015–2128)", () => {
+test("LR3 (type 5) and TWENTYTWO (type 6) take their own base cycles (CharAnimations.cpp:2592–2648, 2015–2128)", () => {
 	const lr3 = (stance) => P.addLR3Suffix.call({}, "MOGR", stance, 0, 0, {});
 	assert.deepEqual([lr3(Stance.WALK).dest, lr3(Stance.WALK).cycle], ["MOGRg1", 16]);
 	assert.deepEqual([lr3(Stance.READY).dest, lr3(Stance.READY).cycle], ["MOGRg1", 8]);
@@ -153,7 +153,7 @@ test("LR3 (type 5) and TWENTYTWO (type 6) take their own base cycles (CharAnimat
 	assert.equal(hide.dest, "MDGU1");
 });
 
-test("CODE_MIRROR (type 0): the humanoid VHR law folds the half circle into one file (CharAnimations.cpp:1779–1885)", () => {
+test("CODE_MIRROR (type 0): the humanoid VHR law folds the half circle into one file (CharAnimations.cpp:1920–2026)", () => {
 	const vhr = (stance) => P.addVHRSuffix.call({}, "CHMB1", stance, 0, 0, {});
 	assert.deepEqual([vhr(Stance.WALK).dest, vhr(Stance.WALK).cycle], ["CHMB1g11", 0]);
 	assert.deepEqual([vhr(Stance.READY).dest, vhr(Stance.READY).cycle], ["CHMB1g1", 9]);

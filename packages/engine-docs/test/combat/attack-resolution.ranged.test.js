@@ -2,7 +2,7 @@
 // packages/engine-docs/mechanics/combat/attack-resolution.md §"Damage, ranged attacks, and
 // recovery": the swing is resolved BEFORE the launch, and a ranged miss or fumble
 // still launches with `UseItem(slot, −2, target, UI_MISS | UI_NOAURA)` while a melee
-// miss launches nothing (Actor.cpp:7610–7643, Actor.js:8436,8447).
+// miss launches nothing (Actor.cpp:7650–7683, Actor.js:8436,8447).
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -151,7 +151,7 @@ test("a critical miss launches the same miss projectile without effect", () => {
 });
 
 test("a call in the same gameTime tick returns before the roll (the FLAKE-1 signature)", () => {
-	// Actor.cpp:7388 — `Timers.nextAttack > gameTime || gameTime == Timers.lastAttack`
+	// Actor.cpp:7428 — `Timers.nextAttack > gameTime || gameTime == Timers.lastAttack`
 	// returns silently: nothing is launched and nothing is reset. This is the one
 	// pre-roll gate whose fixture value yields the bare `undefined !== -2` that
 	// FLAKE-1 recorded for the fumble case above, so its recurrence points at the

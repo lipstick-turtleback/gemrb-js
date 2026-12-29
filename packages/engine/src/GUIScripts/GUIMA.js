@@ -254,7 +254,7 @@ export function openTravelMapWindow(svc) {
 export function openTravelWindow(travel, svc) {
 	const window = openTravelMapWindow(svc);
 	// GUIMA.py:178 WorldMapControl.SetVarAssoc("Travel", Travel): None becomes
-	// INVALID_VALUE (GUIScript.cpp:1865–1875).
+	// INVALID_VALUE (GUIScript.cpp:1866–1876).
 	const value = typeof travel === "number" ? travel >>> 0 : 0xffffffff;
 	getWorldMapControl()?.bindDictVariable("Travel", value);
 

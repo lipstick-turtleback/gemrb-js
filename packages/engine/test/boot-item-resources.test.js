@@ -5,7 +5,7 @@ import test from "node:test";
 import { bootEngine } from "../src/boot.js";
 import { bootItemArena, ENABLED, GAME, quiet } from "./helpers/boot-item-arena.js";
 
-test("a silent GetItem probe logs nothing; a bad random item logs upstream's error (Interface.cpp:3427)", {
+test("a silent GetItem probe logs nothing; a bad random item logs upstream's error (Interface.cpp:3425)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
@@ -51,7 +51,7 @@ test("a silent GetItem probe logs nothing; a bad random item logs upstream's err
 	);
 });
 
-test("ChangeStoreMarkup changes the real cached Store (Interface.cpp:3517–3546, Actions.cpp:6408)", {
+test("ChangeStoreMarkup changes the real cached Store (Interface.cpp:3515–3544, Actions.cpp:6436)", {
 	skip: !ENABLED && "set GRB_TEST_DATA=1 to check against BG2 demo data",
 }, async () => {
 	const { eng } = await bootItemArena();
@@ -59,9 +59,9 @@ test("ChangeStoreMarkup changes the real cached Store (Interface.cpp:3517–3546
 	const store = rt.setCurrentStore("TEMPLE", 7);
 	assert.equal(store, eng.gameData.getStore("TEMPLE"), "was a {Name, owner} stand-in");
 	assert.equal(store.getOwnerID(), 7);
-	// Interface.cpp:3534 — opening the store sets BARTER_PC (set once, not updated
+	// Interface.cpp:3532 — opening the store sets BARTER_PC (set once, not updated
 	// when changing PC); PortraitWindow.SetIcons (:335) keys the shopping icon on it.
-	// Interface.cpp:3534 — `vars.Set("BARTER_PC", game->GetSelectedPCSingle())` is the int
+	// Interface.cpp:3532 — `vars.Set("BARTER_PC", game->GetSelectedPCSingle())` is the int
 	// overload (`Game::SelectedSingle`, a party slot), which is the same number the selected
 	// actor's `InParty` holds (party20-F1, r2110).
 	assert.equal(

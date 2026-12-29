@@ -1,5 +1,5 @@
 // r1569 — addendum to game-banter.test.js: pin the CheckPartyBanter branches the round-936
-// pins didn't isolate (Game.cpp:2496–2543): BanterBlockTime > GameTime gate, the
+// pins didn't isolate (Game.cpp:2580–2627): BanterBlockTime > GameTime gate, the
 // prev-banter-PC SPECIALPROBABILITY reroll, and target skipping (MC_EXPORTABLE NPC,
 // different area, unorderable) with wraparound to a valid target.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -46,14 +46,14 @@ function mkGame(
 	return g;
 }
 
-test("r1569: BanterBlockTime > GameTime blocks even with flag clear (Game.cpp:2502–2504)", () => {
+test("r1569: BanterBlockTime > GameTime blocks even with flag clear (Game.cpp:2586–2588)", () => {
 	const g = mkGame([mkPC(), mkPC()], { gameTime: 5, banterBlockTime: 100 });
 	assert.equal(g.checkPartyBanter(), false);
 	const g2 = mkGame([mkPC(), mkPC()], { gameTime: 200, banterBlockTime: 100 });
 	assert.equal(g2.checkPartyBanter(), true, "block expired → banter proceeds");
 });
 
-test("r1569: same originator twice — SPECIALPROBABILITY 0 always rerolls away (Game.cpp:2522–2524)", () => {
+test("r1569: same originator twice — SPECIALPROBABILITY 0 always rerolls away (Game.cpp:2606–2608)", () => {
 	const area = {};
 	const a = mkPC({ getCurrentArea: () => area });
 	const b = mkPC({ getCurrentArea: () => area });
@@ -66,7 +66,7 @@ test("r1569: same originator twice — SPECIALPROBABILITY 0 always rerolls away 
 	assert.equal(g2.checkPartyBanter(), false, "same PC again + special roll fails → no banter");
 });
 
-test("r1569: target loop skips exportable NPCs, other-area and unorderable PCs, wraps around (Game.cpp:2527–2538)", () => {
+test("r1569: target loop skips exportable NPCs, other-area and unorderable PCs, wraps around (Game.cpp:2611–2622)", () => {
 	const area = {};
 	const other = {};
 	const origin = mkPC({ getCurrentArea: () => area });

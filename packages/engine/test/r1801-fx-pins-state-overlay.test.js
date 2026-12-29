@@ -59,7 +59,7 @@ function actor(services = { resolveEffect }) {
 	return a;
 }
 
-test("op 65 State:Blur sets STATE_BLUR and returns FX_PERMANENT (FXOpcodes.cpp:2794)", () => {
+test("op 65 State:Blur sets STATE_BLUR and returns FX_PERMANENT (FXOpcodes.cpp:2806)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(
@@ -87,7 +87,7 @@ test("op 65 State:Blur sets STATE_BLUR and returns FX_PERMANENT (FXOpcodes.cpp:2
 	assert.equal((permanent.BaseStats[IE.IE_STATE_ID] & IE.STATE_BLUR) !== 0, true, "BASE_STATE_SET");
 });
 
-test("op 65 PST non-cumulative branch removes the old blur by source only for SourceType 2 (FXOpcodes.cpp:2814–2822)", () => {
+test("op 65 PST non-cumulative branch removes the old blur by source only for SourceType 2 (FXOpcodes.cpp:2826–2834)", () => {
 	const pst = setup({ hasFeature: (f) => f === GFFlags.PST_STATE_FLAGS });
 	const a = actor();
 	a.stateSet(IE.STATE_BLUR);
@@ -114,7 +114,7 @@ test("op 65 PST non-cumulative branch removes the old blur by source only for So
 	assert.deepEqual(removed, []);
 });
 
-test("op 65 ENHANCED_EFFECTS adds the blur portrait icon (FXOpcodes.cpp:2828–2831)", () => {
+test("op 65 ENHANCED_EFFECTS adds the blur portrait icon (FXOpcodes.cpp:2840–2843)", () => {
 	const reg = setup({ hasFeature: (f) => f === GFFlags.ENHANCED_EFFECTS });
 	const a = actor();
 	const icons = [];
@@ -133,7 +133,7 @@ test("op 65 ENHANCED_EFFECTS adds the blur portrait icon (FXOpcodes.cpp:2828–2
 	assert.deepEqual(none, []);
 });
 
-test("op 128 State:Confused: bloodrage veto, DELAY_PERMANENT base state, PERMANENT result (FXOpcodes.cpp:4188)", () => {
+test("op 128 State:Confused: bloodrage veto, DELAY_PERMANENT base state, PERMANENT result (FXOpcodes.cpp:4203)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(
@@ -163,7 +163,7 @@ test("op 128 State:Confused: bloodrage veto, DELAY_PERMANENT base state, PERMANE
 	assert.equal(Boolean(raging.stateGet(IE.STATE_CONFUSED)), false);
 });
 
-test("op 128 only iwd2 (ENHANCED_EFFECTS) shows the confused icon (FXOpcodes.cpp:4200–4206)", () => {
+test("op 128 only iwd2 (ENHANCED_EFFECTS) shows the confused icon (FXOpcodes.cpp:4215–4221)", () => {
 	const reg = setup({ hasFeature: (f) => f === GFFlags.ENHANCED_EFFECTS });
 	const a = actor();
 	const icons = [];
@@ -174,7 +174,7 @@ test("op 128 only iwd2 (ENHANCED_EFFECTS) shows the confused icon (FXOpcodes.cpp
 	assert.deepEqual(icons, [PI.CONFUSED]);
 });
 
-test("op 154 Overlay:Entangle: free-action/aegis vetoes and the Parameter2 default of 1 (FXOpcodes.cpp:5013)", () => {
+test("op 154 Overlay:Entangle: free-action/aegis vetoes and the Parameter2 default of 1 (FXOpcodes.cpp:5040)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(reg.getOpcodeDesc(154).fn(null, a, fx({ Opcode: 154 }), {}), FX_RESULT.APPLIED);
@@ -198,7 +198,7 @@ test("op 154 Overlay:Entangle: free-action/aegis vetoes and the Parameter2 defau
 	}
 });
 
-test("op 155 Overlay:MinorGlobe or-ises bit 0 of IE_MINORGLOBE and vanishes on death (FXOpcodes.cpp:5027)", () => {
+test("op 155 Overlay:MinorGlobe or-ises bit 0 of IE_MINORGLOBE and vanishes on death (FXOpcodes.cpp:5054)", () => {
 	const reg = setup();
 	const a = actor();
 	a.setBase(IE.IE_MINORGLOBE, 0b1100); // resisted levels live in bits 2+
@@ -214,7 +214,7 @@ test("op 155 Overlay:MinorGlobe or-ises bit 0 of IE_MINORGLOBE and vanishes on d
 	assert.equal(dead.getStat(IE.IE_MINORGLOBE), 0);
 });
 
-test("op 156 Overlay:ShieldGlobe writes IE_SHIELDGLOBE 1 and vanishes on death (FXOpcodes.cpp:5040)", () => {
+test("op 156 Overlay:ShieldGlobe writes IE_SHIELDGLOBE 1 and vanishes on death (FXOpcodes.cpp:5067)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(reg.getOpcodeDesc(156).fn(null, a, fx({ Opcode: 156 }), {}), FX_RESULT.APPLIED);
@@ -229,7 +229,7 @@ test("op 156 Overlay:ShieldGlobe writes IE_SHIELDGLOBE 1 and vanishes on death (
 	assert.equal(dead.getStat(IE.IE_SHIELDGLOBE), 0);
 });
 
-test("op 158 Overlay:Grease sets SS_GREASE + IE_GREASE 1, vetoed by free action/aegis (FXOpcodes.cpp:5066)", () => {
+test("op 158 Overlay:Grease sets SS_GREASE + IE_GREASE 1, vetoed by free action/aegis (FXOpcodes.cpp:5093)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(reg.getOpcodeDesc(158).fn(null, a, fx({ Opcode: 158 }), {}), FX_RESULT.APPLIED);
@@ -247,7 +247,7 @@ test("op 158 Overlay:Grease sets SS_GREASE + IE_GREASE 1, vetoed by free action/
 	}
 });
 
-test("op 163 FreeAction removes MovementRateModifier2 (0xb0) by opcode, not by source (FXOpcodes.cpp:5140)", () => {
+test("op 163 FreeAction removes MovementRateModifier2 (0xb0) by opcode, not by source (FXOpcodes.cpp:5167)", () => {
 	const reg = setup();
 	const a = actor({ resolveEffect });
 	const slow = a.fxqueue.createEffect(176, 0, 0, FX_DURATION.INSTANT_LIMITED);
@@ -262,7 +262,7 @@ test("op 163 FreeAction removes MovementRateModifier2 (0xb0) by opcode, not by s
 	assert.equal(other.TimingMode, FX_DURATION.INSTANT_LIMITED, "an unrelated opcode is untouched");
 });
 
-test("op 291 DisableOverlay writes IE_DISABLEOVERLAY from Parameter2 (FXOpcodes.cpp:7713)", () => {
+test("op 291 DisableOverlay writes IE_DISABLEOVERLAY from Parameter2 (FXOpcodes.cpp:7748)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(new Actor({}).maximumValues[IE.IE_DISABLEOVERLAY], 1);
@@ -277,7 +277,7 @@ test("op 291 DisableOverlay writes IE_DISABLEOVERLAY from Parameter2 (FXOpcodes.
 	assert.equal(a.getStat(IE.IE_DISABLEOVERLAY), 0, "STAT_SET, not STAT_ADD");
 });
 
-test("op 292 Protection:Backstab flags all three games' backstab protection (FXOpcodes.cpp:7720)", () => {
+test("op 292 Protection:Backstab flags all three games' backstab protection (FXOpcodes.cpp:7755)", () => {
 	const reg = setup();
 	const a = actor();
 	assert.equal(

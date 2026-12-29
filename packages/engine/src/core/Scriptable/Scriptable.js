@@ -21,7 +21,7 @@
 import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
 import { DebugMode } from "@gemrb-js/formats/core/Debug.js";
 import { FX_TARGET } from "@gemrb-js/formats/core/Effect.js";
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import {
 	hasFeature as coreHasFeature,
 	GFFlags,
@@ -80,10 +80,10 @@ export const SCR = Object.freeze({
 });
 export const MAX_SCRIPTS = 8;
 const PROJECTILE_BURNING_DOWN = 6; // ProjectileState.BURNING_DOWN; importing it would close a cycle
-export const AI_SCRIPT_LEVEL = 4; // GameScript.h:340
+export const AI_SCRIPT_LEVEL = 4; // GameScript.h:347
 const CS_PARTY_AI = 1; // Game.h:68
 const SELECT_QUIET = 2; // Game.h:58
-// EF_PORTRAIT / EF_ACTION (Interface.h:156–157) mirror Interface.js EventFlags. They are
+// EF_PORTRAIT / EF_ACTION (Interface.h:158–159) mirror Interface.js EventFlags. They are
 // local because importing Interface.js here closes Interface -> Actor -> Selectable ->
 // Scriptable before `class Selectable extends Scriptable` can evaluate.
 const EF_PORTRAIT = 4;
@@ -230,7 +230,7 @@ const WSTC_SETTYPE = 1;
 const WSTC_ADDTYPE = 2;
 const WSTC_RANDOMIZE = 3;
 const PEF_WALL = 32768; // Projectile.h — PEF_WALL
-const AUTOPAUSE_SPELLCAST = 9; // Interface.h:180
+const AUTOPAUSE_SPELLCAST = 9; // Interface.h:182
 const IE_ANI_CONJURE = 3; // Movable.h — IE_ANI_CONJURE (local: Movable import cycle)
 const IE_ANI_READY = 7; // Movable.h — IE_ANI_READY
 
@@ -245,7 +245,7 @@ export class TriggerEntry {
 }
 
 /**
- * Upstream passes TriggerEntry by value (Scriptable.cpp:914, 634) — every
+ * Upstream passes TriggerEntry by value (Scriptable.cpp:917, 634) — every
  * recipient stores an independent copy, so flag edits never leak across
  * scriptables. JS objects are references; clone per recipient.
  */
@@ -275,7 +275,7 @@ export class StoredObjects {
 		this.LastKilled = 0;
 		this.LastMarkedSpell = 0;
 		this.LastSpellTarget = 0;
-		this.LastTargetPos = new Point(-1, -1); // ResetCastingState, Scriptable.cpp:60,930–935.
+		this.LastTargetPos = new Point(-1, -1); // ResetCastingState, Scriptable.cpp:60,933–938.
 		this.LastTarget = 0;
 		this.LastTargetPersistent = 0;
 		this.LastSpellOnMe = 0xffffffff;
@@ -315,8 +315,8 @@ export class Scriptable {
 	/**
 	 * The field set a *fresh* Scriptable of `this.Type` carries (Scriptable.cpp's ctor).
 	 * `Game#reset` reuses it, because the port keeps one Game instance where upstream
-	 * destroys the object and constructs another (`game.reset()`, Interface.cpp:2491;
-	 * `game = std::move(newGame)`, :2608). One home for the fields, so a reset cannot
+	 * destroys the object and constructs another (`game.reset()`, Interface.cpp:2496;
+	 * `game = std::move(newGame)`, :2613). One home for the fields, so a reset cannot
 	 * drift from the constructor. `globalID` is deliberately kept: it is the process-wide
 	 * handle (Scriptable.cpp:29) that identifies this object for its whole lifetime.
 	 */
@@ -404,7 +404,7 @@ export class Scriptable {
 			getHCString: () => "",
 			displaymsg: null,
 			// SpellcraftCheck/SpellCast seams. Upstream reaches the global gamedata
-			// (Scriptable.cpp:1348 `gamedata->GetSpell(SpellResRef)`) for EVERY scriptable
+			// (Scriptable.cpp:1351 `gamedata->GetSpell(SpellResRef)`) for EVERY scriptable
 			// type, so the default must be that global, not a null stub: with a null stub
 			// every non-actor cast (an InfoPoint's ForceSpellPoint) saw a missing spell —
 			// CanCast then refused the cast and SpellCast threw on the null (r1767). The
@@ -547,7 +547,7 @@ export class Scriptable {
 		);
 	}
 
-	/** TickScripting (Scriptable.cpp:187–274). */
+	/** TickScripting (Scriptable.cpp:187–277). */
 	tickScripting() {
 		if (
 			this.Ticks % 16 !== this.globalID % 16 &&
@@ -595,7 +595,7 @@ export class Scriptable {
 		this.executeScript(MAX_SCRIPTS);
 	}
 
-	/** ExecuteScript (Scriptable.cpp:276–369). */
+	/** ExecuteScript (Scriptable.cpp:279–372). */
 	executeScript(scriptCount = MAX_SCRIPTS) {
 		const { hasFeature, gameControl, game } = this.svc();
 		const areaCutscenes = hasFeature(GFFlags.CUTSCENE_AREASCRIPTS);
@@ -616,7 +616,7 @@ export class Scriptable {
 		const busy = this.CurrentAction || this.getNextAction();
 		if (this.InternalFlags & IF.NOINT && busy) return;
 		if (!this.CurrentActionInterruptible) {
-			// Scriptable.cpp:296 — error("Scriptable", "No current action and no next
+			// Scriptable.cpp:299 — error("Scriptable", "No current action and no next
 			// action."): FATAL log + exit(1) (Logging.h:39–43), mirrored as the port's
 			// FATAL log + throw (r1500).
 			if (!busy) error("Scriptable", "No current action and no next action.");
@@ -647,7 +647,7 @@ export class Scriptable {
 
 		let count = scriptCount;
 		if (actor) {
-			// Scriptable.cpp:337 narrows with `game->ControlStatus` and has no missing-game arm;
+			// Scriptable.cpp:340 narrows with `game->ControlStatus` and has no missing-game arm;
 			// the port's `game` is an injected seam, so a host that never installs it would run
 			// all eight slots for an in-party actor (measured 96 slot evaluations against the
 			// oracle's 12). Boot installs it (boot.js:3316/3369/3829), so this is a fail-open
@@ -673,7 +673,7 @@ export class Scriptable {
 				if (!(game.controlStatus & CS_PARTY_AI)) count = 1;
 			}
 			// hardcoded action overrides like charm, confusion, panic and berserking
-			// (act->OverrideActions(), Scriptable.cpp:340)
+			// (act->OverrideActions(), Scriptable.cpp:343)
 			if (this.overrideActions()) {
 				this.clearTriggers();
 				return;
@@ -690,7 +690,7 @@ export class Scriptable {
 				try {
 					changed = script.update(continuing, done) || changed;
 				} catch (error) {
-					// Port deviation (rule 12/21, UE-SCR-1; decisions.md Round 80): Scriptable.cpp:351
+					// Port deviation (rule 12/21, UE-SCR-1; decisions.md Round 80): Scriptable.cpp:354
 					// has no handler, so a fault in GameScript::Update ends the C++ process. Here a
 					// throw is a port defect, and catching it keeps the tick alive. It is logged once
 					// per script instance and message, because ExecuteScript runs every tick and an
@@ -707,10 +707,10 @@ export class Scriptable {
 					}
 				}
 				// DELIBERATE DEVIATION (r1707, docs/engine/decisions.md; rule 13/21):
-				// Scriptable.cpp:349–354 copies the Holder, so `script.reset()` only drops
+				// Scriptable.cpp:352–357 copies the Holder, so `script.reset()` only drops
 				// that local reference and the SLOT keeps a dead script; GameScript::Update
-				// has no `dead` test (GameScript.cpp:1859–1875), so upstream keeps
-				// re-evaluating the blocks of a script that cleared itself (GameScript.h:361
+				// has no `dead` test (GameScript.cpp:1867–1883), so upstream keeps
+				// re-evaluating the blocks of a script that cleared itself (GameScript.h:367
 				// says it "should be deleted when done running" — the code does not do it).
 				// The port honours the header's intent: dispose and release the slot, so a
 				// self-cleared script stops running and its cached BCS is released.
@@ -722,57 +722,57 @@ export class Scriptable {
 			if (done.value) break;
 		}
 		if (changed) this.clearTriggers();
-		if (actor) this.idleActions(this.CurrentAction !== null); // act->IdleActions (Scriptable.cpp:367)
+		if (actor) this.idleActions(this.CurrentAction !== null); // act->IdleActions (Scriptable.cpp:370)
 	}
 
-	/** SetWait (Scriptable.cpp:567–570). */
+	/** SetWait (Scriptable.cpp:570–573). */
 	setWait(time) {
 		this.WaitCounter = time;
 	}
-	/** GetWait (Scriptable.cpp:572–575). */
+	/** GetWait (Scriptable.cpp:575–578). */
 	getWait() {
 		return this.WaitCounter;
 	}
 
-	/** LeftDialog (Scriptable.cpp:577–580) — verified, unit-tested (r1607-leftdialog-tryequipall.test.js). */
+	/** LeftDialog (Scriptable.cpp:580–583) — verified, unit-tested (r1607-leftdialog-tryequipall.test.js). */
 	leftDialog() {
 		this.addTrigger(new TriggerEntry(TRIGGER.wasindialog));
 	}
-	/** Hide (Scriptable.cpp:582–585). */
+	/** Hide (Scriptable.cpp:585–588). */
 	hide() {
 		this.InternalFlags &= ~IF.VISIBLE;
 	}
-	/** Unhide (Scriptable.cpp:587–590). */
+	/** Unhide (Scriptable.cpp:590–593). */
 	unhide() {
 		this.InternalFlags |= IF.VISIBLE;
 	}
-	/** Interrupt (Scriptable.cpp:592–595). */
+	/** Interrupt (Scriptable.cpp:595–598). */
 	interrupt() {
 		this.InternalFlags &= ~IF.NOINT;
 	}
-	/** NoInterrupt (Scriptable.cpp:597–600). */
+	/** NoInterrupt (Scriptable.cpp:600–603). */
 	noInterrupt() {
 		this.InternalFlags |= IF.NOINT;
 	}
-	/** Deactivate (Scriptable.cpp:603–606). */
+	/** Deactivate (Scriptable.cpp:606–609). */
 	deactivate() {
 		this.InternalFlags &= ~(IF.ACTIVE | IF.IDLE);
 	}
-	/** Activate (Scriptable.cpp:608–612). */
+	/** Activate (Scriptable.cpp:611–615). */
 	activate() {
 		this.InternalFlags |= IF.ACTIVE;
 		this.InternalFlags &= ~IF.IDLE;
 	}
-	/** PartyRested (Scriptable.cpp:614–617). */
+	/** PartyRested (Scriptable.cpp:617–620). */
 	partyRested() {
 		this.addTrigger(new TriggerEntry(TRIGGER.partyrested));
 	}
 
-	/** GetInternalFlag (Scriptable.cpp:619–622). */
+	/** GetInternalFlag (Scriptable.cpp:622–625). */
 	getInternalFlag() {
 		return this.InternalFlags;
 	}
-	/** SetInternalFlag (Scriptable.cpp:624–627). */
+	/** SetInternalFlag (Scriptable.cpp:627–630). */
 	/** SetInternalFlag (Scriptable.h) — SetBits (globals.h:228–250) leaves the flags
 	 * untouched and returns false on an unknown mode; logged (rule 12). */
 	setInternalFlag(value, mode) {
@@ -784,12 +784,12 @@ export class Scriptable {
 		this.InternalFlags = flags;
 	}
 
-	// --- triggers (Scriptable.cpp:629–694) ---
+	// --- triggers (Scriptable.cpp:632–697) ---
 	clearTriggers() {
 		this.triggers = [];
 	}
 	addTrigger(trigger) {
-		// Scriptable.cpp:634–638 stores the TriggerEntry BY VALUE — clone so a
+		// Scriptable.cpp:637–641 stores the TriggerEntry BY VALUE — clone so a
 		// caller-mutated entry can't retroactively change the queued trigger
 		const copy = cloneTrigger(trigger);
 		this.triggers.push(copy);
@@ -797,7 +797,7 @@ export class Scriptable {
 		this.setLastTrigger(copy.triggerID, copy.param1);
 	}
 	/**
-	 * SetLastTrigger (Scriptable.cpp:642–657) — only triggers flagged `TF_SAVED`
+	 * SetLastTrigger (Scriptable.cpp:645–660) — only triggers flagged `TF_SAVED`
 	 * record a last trigger, and the name of the scriptable is resolved for the
 	 * TRIGGERS debug line before the id is stored. Upstream asserts the id is
 	 * below MAX_TRIGGERS; a JS throw would turn a caller bug into a crash, so the
@@ -826,7 +826,7 @@ export class Scriptable {
 		);
 		this.objects.LastTrigger = scriptableID;
 	}
-	/** MatchTrigger (Scriptable.cpp:659–670). */
+	/** MatchTrigger (Scriptable.cpp:662–673). */
 	matchTrigger(id, param = 0) {
 		for (const trigger of this.triggers) {
 			if (trigger.triggerID !== id) continue;
@@ -835,7 +835,7 @@ export class Scriptable {
 		}
 		return false;
 	}
-	/** MatchTriggerWithObject (Scriptable.cpp:672–682) — unsigned param2, object via MatchActor. */
+	/** MatchTriggerWithObject (Scriptable.cpp:675–685) — unsigned param2, object via MatchActor. */
 	matchTriggerWithObject(id, obj, param = 0) {
 		const matching = this.services.scriptRuntime?.matching;
 		const filter = param >>> 0;
@@ -847,7 +847,7 @@ export class Scriptable {
 		}
 		return false;
 	}
-	/** GetMatchingTrigger (Scriptable.cpp:684–693). */
+	/** GetMatchingTrigger (Scriptable.cpp:687–696). */
 	getMatchingTrigger(id, notflags = 0) {
 		for (const trigger of this.triggers) {
 			if (trigger.triggerID !== id) continue;
@@ -858,7 +858,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * SendTriggerToAll (Scriptable.cpp:914–927).
+	 * SendTriggerToAll (Scriptable.cpp:917–930).
 	 * NOTE: currently includes the sender (upstream comment).
 	 */
 	sendTriggerToAll(entry, extraFlags = 0) {
@@ -874,8 +874,8 @@ export class Scriptable {
 		this.area.addTrigger(cloneTrigger(entry));
 	}
 
-	// --- action queue (Scriptable.cpp:371–505) ---
-	/** AddAction(string) (Scriptable.cpp:371–375) — GenerateAction then AddAction(holder); seam failures logged (rule 12). — verified, unit-tested (scriptable.test.js). */
+	// --- action queue (Scriptable.cpp:374–508) ---
+	/** AddAction(string) (Scriptable.cpp:374–378) — GenerateAction then AddAction(holder); seam failures logged (rule 12). — verified, unit-tested (scriptable.test.js). */
 	addActionString(actStr, runtime = this.services.scriptRuntime) {
 		const s = this.svc();
 		const generateAction = s.generateAction ?? runtime?.generateAction;
@@ -890,12 +890,12 @@ export class Scriptable {
 		}
 	}
 
-	/** AddAction (Scriptable.cpp:377–411). Upstream declares the queue entry as two
-	 * overloads — `AddAction(std::string)` (:371–375, compile the text, then queue the
-	 * record) and `AddAction(Holder<Action>)` (:377–411). JS has one name, so the text
+	/** AddAction (Scriptable.cpp:380–414). Upstream declares the queue entry as two
+	 * overloads — `AddAction(std::string)` (:374–378, compile the text, then queue the
+	 * record) and `AddAction(Holder<Action>)` (:380–414). JS has one name, so the text
 	 * limb is resolved here: the GUI passes upstream's literal command strings
-	 * (GameControl.cpp:990 `LeaveParty()`, :1033 `JoinParty()`, :2093 `Dialogue([PC])`,
-	 * :2450 `NIDSpecial2()`), and a string that reached the queue as if it were a record
+	 * (GameControl.cpp:997 `LeaveParty()`, :1040 `JoinParty()`, :2126 `Dialogue([PC])`,
+	 * :2483 `NIDSpecial2()`), and a string that reached the queue as if it were a record
 	 * made the next ProcessActions throw on `action.objects[0]` (GameScript.js:555) — the
 	 * travel-region click crash, repeating every tick once the poisoned entry was popped. */
 	addAction(aC, runtime = this.services.scriptRuntime) {
@@ -924,7 +924,7 @@ export class Scriptable {
 		this.actionQueue.push(aC);
 	}
 
-	/** AddActionInFront (Scriptable.cpp:413–421). */
+	/** AddActionInFront (Scriptable.cpp:416–424). */
 	addActionInFront(aC) {
 		if (!aC) {
 			this.services.scriptRuntime?.log(
@@ -939,15 +939,15 @@ export class Scriptable {
 	getCurrentAction() {
 		return this.CurrentAction;
 	}
-	/** GetNextAction (Scriptable.cpp:423–427). */
+	/** GetNextAction (Scriptable.cpp:426–430). */
 	getNextAction() {
 		return this.actionQueue.length ? this.actionQueue[0] : null;
 	}
-	/** PopNextAction (Scriptable.cpp:429–436). */
+	/** PopNextAction (Scriptable.cpp:432–439). */
 	popNextAction() {
 		return this.actionQueue.length ? this.actionQueue.shift() : null;
 	}
-	/** ReleaseCurrentAction (Scriptable.cpp:494–504). */
+	/** ReleaseCurrentAction (Scriptable.cpp:497–507). */
 	releaseCurrentAction() {
 		this.CurrentAction = null;
 		this.CurrentActionState = 0;
@@ -955,9 +955,9 @@ export class Scriptable {
 		this.CurrentActionInterruptible = true;
 		this.CurrentActionTicks = 0;
 	}
-	/** ClearActions (Scriptable.cpp:439–487) — skipFlags preservation law. */
+	/** ClearActions (Scriptable.cpp:442–490) — skipFlags preservation law. */
 	clearActions(skipFlags = 0, runtime = this.services.scriptRuntime) {
-		// clear dialog target if it was us that wanted to talk (:441–445): the reticle goes back
+		// clear dialog target if it was us that wanted to talk (:444–448): the reticle goes back
 		// to a circle. This called a `clearDialogTarget` service nothing set
 		if (this.CurrentAction?.actionID === 70) {
 			const gc = this.services.gameControl;
@@ -997,19 +997,19 @@ export class Scriptable {
 		this.objects.LastSpellTarget = 0;
 		if (this.Type === ScriptableType.ST_ACTOR) {
 			this.interrupt();
-			// As<Actor>(this)->ResetAttackProjectile() (:482; Actor.h:711): a swing interrupted by
+			// As<Actor>(this)->ResetAttackProjectile() (:485; Actor.h:711): a swing interrupted by
 			// ClearActions must not fire its pending projectile later. This was a service nothing set
 			if (skipFlags !== 4) this.resetAttackProjectile?.();
 		} else {
 			this.noInterrupt();
 		}
 	}
-	/** Stop (Scriptable.cpp:489–492). */
+	/** Stop (Scriptable.cpp:492–495). */
 	stop(flags = 0) {
 		this.clearActions(flags);
 	}
 
-	/** ProcessActions (Scriptable.cpp:506–554). One invocation advances one tick.
+	/** ProcessActions (Scriptable.cpp:509–557). One invocation advances one tick.
 	 *
 	 * Upstream loops until an action waits, blocks, fades or moves; it has no iteration
 	 * bound because its action list only shrinks. The port runs data-driven BCS actions,
@@ -1036,10 +1036,10 @@ export class Scriptable {
 			}
 			this.CurrentActionInterruptible = true;
 			if (this.CurrentAction) {
-				this.CurrentActionTicks = (this.CurrentActionTicks + 1) >>> 0; // Scriptable.cpp:523 — ieDword wrap
+				this.CurrentActionTicks = (this.CurrentActionTicks + 1) >>> 0; // Scriptable.cpp:526 — ieDword wrap
 			} else {
 				if (this.CurrentActionTicks !== 0 || this.CurrentActionState !== 0) {
-					// Scriptable.cpp:517–519: upstream logs the stale state (the assert is
+					// Scriptable.cpp:520–522: upstream logs the stale state (the assert is
 					// debug-only) and continues with PopNextAction — no throw.
 					log(LogLevel.ERROR, "Scriptable", "Last action: {}", lastAction);
 				}
@@ -1055,19 +1055,19 @@ export class Scriptable {
 		}
 	}
 
-	/** InMove (Scriptable.cpp:556–565) — Actor movement state. */
+	/** InMove (Scriptable.cpp:559–568) — Actor movement state. */
 	inMove() {
 		if (this.Type !== ScriptableType.ST_ACTOR) return false;
 		return this.hasMovementInProgress();
 	}
 
-	// --- timers (Scriptable.cpp:1654–1687) ---
+	// --- timers (Scriptable.cpp:1657–1690) ---
 	timerActive(ID) {
 		const t = this.scriptTimers.get(ID >>> 0);
 		if (t === undefined) return false;
 		return t > this.svc().getGameTime();
 	}
-	/** TimerExpired (Scriptable.cpp:1663–1675). */
+	/** TimerExpired (Scriptable.cpp:1666–1678). */
 	timerExpired(ID) {
 		const t = this.scriptTimers.get(ID >>> 0);
 		if (t === undefined) return false;
@@ -1077,7 +1077,7 @@ export class Scriptable {
 		}
 		return false;
 	}
-	/** StartTimer (Scriptable.cpp:1677–1686). */
+	/** StartTimer (Scriptable.cpp:1680–1689). */
 	startTimer(ID, expiration) {
 		const { getGameTime, defaultTicksPerSec } = this.svc();
 		const newTime = (getGameTime() + Math.imul(expiration, defaultTicksPerSec)) >>> 0;
@@ -1088,7 +1088,7 @@ export class Scriptable {
 		return this.globalID;
 	}
 
-	/** GetVisualRange (Scriptable.cpp:1644–1652). */
+	/** GetVisualRange (Scriptable.cpp:1647–1655). */
 	getVisualRange() {
 		if (this.pst_flags || this.Type !== ScriptableType.ST_ACTOR) {
 			return Scriptable.VOODOO_VISUAL_RANGE;
@@ -1096,12 +1096,12 @@ export class Scriptable {
 		return this.getStat(IE.IE_VISUALRANGE);
 	}
 
-	/** AuraPolluted (Scriptable.cpp:1626–1642). */
+	/** AuraPolluted (Scriptable.cpp:1629–1645). */
 	auraPolluted() {
 		if (this.Type !== ScriptableType.ST_ACTOR || this.AuraCooldown === 0) return false;
 		if (this.getStat(IE.IE_AURACLEANSING)) {
 			this.AuraCooldown = 0;
-			// Scriptable.cpp:1634–1637 — feedback message on aura cleansing
+			// Scriptable.cpp:1637–1640 — feedback message on aura cleansing
 			const { hasFeedback, displaymsg } = this.svc();
 			if (hasFeedback?.(FT.STATES))
 				displaymsg?.displayConstantStringName?.(HCStrings.AuraCleansed, GUIColors.WHITE, this);
@@ -1110,7 +1110,7 @@ export class Scriptable {
 		return true;
 	}
 
-	/** GetName (Scriptable.cpp:1600–1620). */
+	/** GetName (Scriptable.cpp:1603–1623). */
 	getName() {
 		switch (this.Type) {
 			case ScriptableType.ST_PROXIMITY:
@@ -1135,7 +1135,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * DisplaySpellCastMessage (Scriptable.cpp:881–912) — "Casts spell : target"
+	 * DisplaySpellCastMessage (Scriptable.cpp:884–915) — "Casts spell : target"
 	 * feedback, actors only, gated on FT_CASTING. Innate spells skip the
 	 * "Casts " prefix (the originals erroneously left the space in). The
 	 * target resolves in the caster's area first, then party-wide.
@@ -1155,7 +1155,7 @@ export class Scriptable {
 				if (spl.SpellType === IE_SPL.INNATE) {
 					str = `${spell} : ${target.getName()}`;
 				} else {
-					const msg = getHCString(HCStrings.ActionCast); // Scriptable.cpp:903
+					const msg = getHCString(HCStrings.ActionCast); // Scriptable.cpp:906
 					str = `${msg} ${spell} : ${target.getName()}`;
 				}
 			} else {
@@ -1165,7 +1165,7 @@ export class Scriptable {
 		}
 	}
 
-	/** Clone before GetEffectBlock edits the cached spell's feature records (Scriptable.cpp:799–800,1348–1349). */
+	/** Clone before GetEffectBlock edits the cached spell's feature records (Scriptable.cpp:802–803,1351–1352). */
 	#copySpell(spellRef) {
 		const { getSpell, freeSpell } = this.svc();
 		const base = getSpell(spellRef);
@@ -1173,23 +1173,23 @@ export class Scriptable {
 		try {
 			return base.clone?.() ?? base;
 		} finally {
-			freeSpell(base, spellRef, false); // Scriptable.cpp:878,1411
+			freeSpell(base, spellRef, false); // Scriptable.cpp:881,1414
 		}
 	}
 
-	/** Resource-only check (Scriptable.cpp:1221,1243,1477). */
+	/** Resource-only check (Scriptable.cpp:1224,1246,1480). */
 	#hasSpellResource(spellRef) {
 		return spellResourceExists(this.services.gameData, spellRef, this.svc());
 	}
 
 	/**
-	 * CanCast (Scriptable.cpp:1099–1180) — casting sanity: spell exists, area
+	 * CanCast (Scriptable.cpp:1102–1183) — casting sanity: spell exists, area
 	 * and personal dead magic, indoors restriction, silence, miscast magic
 	 * (priest/wizard armor failure, innate failure), IWD2 concentration.
 	 * Non-actors skip the personal checks.
 	 *
 	 * Quirks kept: the area dead-magic arm reads InternalFlags, but
-	 * AF_DEADMAGIC is only ever set on AreaFlags (Game.cpp:1809 reads the
+	 * AF_DEADMAGIC is only ever set on AreaFlags (Game.cpp:1832 reads the
 	 * right field) — so that arm never fires upstream; personal dead magic
 	 * is the working check. And the miscast chance defaults to 1000, so
 	 * spell types other than priest/wizard/innate always fail the roll.
@@ -1203,7 +1203,7 @@ export class Scriptable {
 			return 0;
 		}
 		const { Flags: flags, Name: name, SpellType: type } = spl;
-		freeSpell(spl, spellRef, false); // Port addition (Scriptable.cpp:1101–1178).
+		freeSpell(spl, spellRef, false); // Port addition (Scriptable.cpp:1104–1181).
 		// check for area dead magic (InternalFlags quirk, see above)
 		if (this.area.getInternalFlag() & AF_DEADMAGIC && !(flags & SPL_FLAGS.HLA)) {
 			displaymsg.displayConstantStringName(HCStrings.DeadmagicFail, GUIColors.WHITE, this);
@@ -1259,7 +1259,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * SpellcraftCheck (Scriptable.cpp:1182–1215) — IWD2: party members near an
+	 * SpellcraftCheck (Scriptable.cpp:1185–1218) — IWD2: party members near an
 	 * enemy caster may identify the spell (d20 + Spellcraft + int mod vs
 	 * spell level + 15). The first successful detective announces it overhead
 	 * and logs the roll.
@@ -1275,8 +1275,8 @@ export class Scriptable {
 			return;
 		}
 		const { SpellLevel: spellLevel, SpellName: spellNameRef } = spl;
-		freeSpell(spl, spellRef, false); // Scriptable.cpp:1214
-		const adjustedSpellLevel = (spellLevel + 15) | 0; // Scriptable.cpp:1190
+		freeSpell(spl, spellRef, false); // Scriptable.cpp:1217
+		const adjustedSpellLevel = (spellLevel + 15) | 0; // Scriptable.cpp:1193
 		const neighbours = this.area.getAllActorsInRadius(
 			caster.Pos,
 			GA.NO_DEAD | GA.NO_ENEMY | GA.NO_SELF | GA.NO_UNSCHEDULED,
@@ -1287,7 +1287,7 @@ export class Scriptable {
 			// disallow neutrals from helping the party
 			if (detective.getStat(IE.IE_EA) > IE.EA_CONTROLLABLE) continue;
 			if ((detective.getSkill?.(IE.IE_SPELLCRAFT) ?? 0) <= 0) continue;
-			// Scriptable.cpp:1202 — the d20 and stored stat sum is a signed int.
+			// Scriptable.cpp:1205 — the d20 and stored stat sum is a signed int.
 			const spellcraft = (roll(1, 20, 0) + detective.getStat(IE.IE_SPELLCRAFT)) | 0;
 			const intMod = detective.getAbilityBonus(IE.IE_INT);
 			const check = spellcraft + intMod;
@@ -1310,21 +1310,21 @@ export class Scriptable {
 	}
 
 	/**
-	 * SpellCast (Scriptable.cpp:1346–1414) — the common cast-start: resolve
+	 * SpellCast (Scriptable.cpp:1349–1417) — the common cast-start: resolve
 	 * level/header, compute the casting time (mental speed, casting-speed
 	 * modifier cap), apply the casting glow and the casting feature block,
 	 * clear the one-shot force-surge, re-arm comments. Returns the duration
 	 * in ticks (0 when instant). Upstream copies the cached spell (`Spell spl(*splBase)`,
-	 * Scriptable.cpp:1348) because GetEffectBlock/GetProjectile mutate the feature
+	 * Scriptable.cpp:1351) because GetEffectBlock/GetProjectile mutate the feature
 	 * records in place — clone so repeated casts don't compound on the cache.
 	 */
 	spellCast(instant, target = null, level = 0) {
 		const { getTime } = this.svc();
 		const spl = this.#copySpell(this.SpellResRef); // this was checked before we got here
 		// Port addition (rule 12, r1767): upstream copies `Spell spl(*splBase)`
-		// unconditionally (Scriptable.cpp:1348–1349) — a null there is UB/a crash in C++.
+		// unconditionally (Scriptable.cpp:1351–1352) — a null there is UB/a crash in C++.
 		// A script can still name a spell this install lacks and reach SpellCast without
-		// CanCast (ForceSpellPoint sets NOINTERRUPT, Scriptable.cpp:1264–1296), so abort
+		// CanCast (ForceSpellPoint sets NOINTERRUPT, Scriptable.cpp:1267–1299), so abort
 		// the cast loudly instead of throwing the whole action loop.
 		if (!spl) {
 			log(LogLevel.ERROR, "Scriptable", `Spell ${this.SpellResRef} not found, aborting cast!`);
@@ -1344,7 +1344,7 @@ export class Scriptable {
 		}
 		const header = spl.getExtHeader(this.SpellHeader);
 		// Port addition (rule 12, r1767): upstream dereferences the header pointer
-		// immediately (:1355–1356). A SPL with no extended header at that index (a
+		// immediately (:1358–1359). A SPL with no extended header at that index (a
 		// display-only spell, or a level above the file's header count) would be UB there.
 		if (!header) {
 			log(
@@ -1357,18 +1357,18 @@ export class Scriptable {
 			if (actor) actor.setStance(IE_ANI_READY);
 			return -1;
 		}
-		let castingTime = header.CastingTime | 0; // Scriptable.cpp:1360 — signed int
+		let castingTime = header.CastingTime | 0; // Scriptable.cpp:1363 — signed int
 		if (actor) {
 			// mental speed shortens/lengthens; a special maximum may cap it
 			const fx = actor.fxqueue?.hasEffectWithParam("CastingSpeedModifier", 2) ?? null;
-			const max = fx ? fx.Parameter1 | 0 : 1000; // Scriptable.cpp:1366–1369
+			const max = fx ? fx.Parameter1 | 0 : 1000; // Scriptable.cpp:1369–1372
 			if (max < 10 && castingTime > max) castingTime = max;
-			else castingTime -= actor.Modified[IE.IE_MENTALSPEED] | 0; // Scriptable.cpp:1374
+			else castingTime -= actor.Modified[IE.IE_MENTALSPEED] | 0; // Scriptable.cpp:1377
 			castingTime = Math.max(0, Math.min(castingTime, 10));
 		}
 		// approximately right (same as the bg2 manual, except it may be a
 		// combat round instead)
-		const ticks = Math.imul(castingTime, getTime()?.round_size ?? 0) >>> 0; // Scriptable.cpp:1380
+		const ticks = Math.imul(castingTime, getTime()?.round_size ?? 0) >>> 0; // Scriptable.cpp:1383
 		let duration = Math.trunc(ticks / 10);
 		if (instant) duration = 0;
 		if (actor) {
@@ -1416,7 +1416,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * ModifyProjectile (Scriptable.cpp:696–795) — wild surge payload surgery
+	 * ModifyProjectile (Scriptable.cpp:699–798) — wild surge payload surgery
 	 * on the spell COPY: target-type changes (set/add/randomize), saving
 	 * throw bonus, projectile swap and speed factor. Returns the projectile
 	 * (upstream takes it by reference; the re-fetch arms replace it).
@@ -1506,7 +1506,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * CreateProjectile (Scriptable.cpp:797–879) — build the spell's projectile
+	 * CreateProjectile (Scriptable.cpp:800–882) — build the spell's projectile
 	 * (possibly several: wild surge num_castings, PST Enoll Eva duplication),
 	 * apply the surge mods, launch from the caster (traps use TrapLaunch),
 	 * then fire the spellcast triggers/feedback and the combat autopause.
@@ -1615,7 +1615,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * CastSpellPointEnd (Scriptable.cpp:941–1019) — finish a ground-targeted
+	 * CastSpellPointEnd (Scriptable.cpp:944–1022) — finish a ground-targeted
 	 * cast: conjure stance, level fallback, header/target validity gates,
 	 * favourite registration, completion sound, the projectile, the
 	 * spellcast trigger broadcast + spellcastonme on the target scriptable,
@@ -1630,7 +1630,7 @@ export class Scriptable {
 			return;
 		}
 		const { SpellType: nSpellType, CompletionSound: completionSound } = spl;
-		freeSpell(spl, this.SpellResRef, false); // Scriptable.cpp:948
+		freeSpell(spl, this.SpellResRef, false); // Scriptable.cpp:951
 		const caster = this.Type === ScriptableType.ST_ACTOR ? this : null;
 		if (caster && !keepStance) caster.setStance(IE_ANI_CONJURE);
 		let casterLevel = level;
@@ -1662,7 +1662,7 @@ export class Scriptable {
 		}
 		if (!keepStance) {
 			// yep, the original didn't use the casting channel for this!
-			// Play(spl->CompletionSound, Spatial, Missile, Pos) (Scriptable.cpp:989/1065)
+			// Play(spl->CompletionSound, Spatial, Missile, Pos) (Scriptable.cpp:992/1065)
 			this.services.playSound?.(completionSound, this.Pos, AudioPreset.SPATIAL, SFXChannel.MISSILE);
 		}
 		this.createProjectile(this.SpellResRef, 0, casterLevel, false, keepStance);
@@ -1673,7 +1673,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * CastSpellEnd (Scriptable.cpp:1021–1097) — finish an actor-targeted cast.
+	 * CastSpellEnd (Scriptable.cpp:1024–1100) — finish an actor-targeted cast.
 	 * Same shape as CastSpellPointEnd, but the projectile follows the stored
 	 * target unless the spell needs no distance (fake = targeting mode 3).
 	 */
@@ -1685,7 +1685,7 @@ export class Scriptable {
 			return;
 		}
 		const { SpellType: nSpellType, CompletionSound: completionSound } = spl;
-		freeSpell(spl, this.SpellResRef, false); // Scriptable.cpp:1028
+		freeSpell(spl, this.SpellResRef, false); // Scriptable.cpp:1031
 		const caster = this.Type === ScriptableType.ST_ACTOR ? this : null;
 		if (caster && !keepStance) caster.setStance(IE_ANI_CONJURE);
 		let casterLevel = level;
@@ -1710,7 +1710,7 @@ export class Scriptable {
 			caster.PCStats.registerFavourite(this.SpellResRef, Favourite.Spell);
 		}
 		if (!keepStance) {
-			// Play(spl->CompletionSound, Spatial, Missile, Pos) (Scriptable.cpp:989/1065)
+			// Play(spl->CompletionSound, Spatial, Missile, Pos) (Scriptable.cpp:992/1065)
 			this.services.playSound?.(completionSound, this.Pos, AudioPreset.SPATIAL, SFXChannel.MISSILE);
 		}
 		// if the projectile doesn't need to follow the target, use its position
@@ -1730,7 +1730,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * The shared tail of CastSpell*End (Scriptable.cpp:993–1017,1071–1095):
+	 * The shared tail of CastSpell*End (Scriptable.cpp:996–1020,1074–1098):
 	 * spellcast trigger broadcast by spell type, spellcastonme on the target,
 	 * LastTrigger save/restore.
 	 */
@@ -1764,7 +1764,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * CheckWildSurge (Scriptable.cpp:1425–1493) — anyone with wildness has a
+	 * CheckWildSurge (Scriptable.cpp:1428–1496) — anyone with wildness has a
 	 * 5% chance of a surge when casting (most innates excluded as nonmagic).
 	 * d100 + surgemod (+ caster level unless already in a complicated surge);
 	 * chaos shield averts it; 1..99 looks up wildmag.2da and either swaps the
@@ -1774,7 +1774,7 @@ export class Scriptable {
 		// no need to check 3ed rules: surgemod/forcesurge must be nonzero
 		if (this.Type !== ScriptableType.ST_ACTOR) return 0;
 		const gc = this.services.gameControl;
-		if (gc?.inCutSceneMode?.() ?? gc?.inCutscene?.()) return 0; // core->InCutSceneMode() (Scriptable.cpp:1431)
+		if (gc?.inCutSceneMode?.() ?? gc?.inCutscene?.()) return 0; // core->InCutSceneMode() (Scriptable.cpp:1434)
 		const { roll, getSpell, freeSpell, getString, getHCString, displaymsg } = this.svc();
 		const dice = roll(1, 100, 0);
 		if (!((dice <= 5 && this.Modified[IE.IE_SURGEMOD]) || this.Modified[IE.IE_FORCESURGE])) {
@@ -1820,13 +1820,13 @@ export class Scriptable {
 			}
 			return 0;
 		} finally {
-			// Scriptable.cpp:1447,1481,1491. Port addition: also release when a taming opcode prevents the surge.
+			// Scriptable.cpp:1450,1484,1494. Port addition: also release when a taming opcode prevents the surge.
 			freeSpell(spl, oldSpellResRef, false);
 		}
 	}
 
 	/**
-	 * HandleHardcodedSurge (Scriptable.cpp:1495–1598) — the wildmag.2da rows
+	 * HandleHardcodedSurge (Scriptable.cpp:1498–1601) — the wildmag.2da rows
 	 * that aren't real spells: format ID, ID.param1 or +SPELLREF. Cases 0/1/
 	 * 2/4/5/6/8 set wildSurgeMods, 7 picks a random known spell of the same
 	 * level, 3 rerolls the surge recursively, '+' casts an extra spell first.
@@ -1932,7 +1932,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * CastSpellPoint (Scriptable.cpp:1264–1296) — set a ground target and
+	 * CastSpellPoint (Scriptable.cpp:1267–1299) — set a ground target and
 	 * cast: stance/deplete gate, aura cooldown, CanCast, wild surge, then
 	 * SpellCast; non-instant successful casts trigger spellcraft + break
 	 * invisibility.
@@ -1990,7 +1990,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * CastSpell (Scriptable.cpp:1301–1344) — set an actor target and cast.
+	 * CastSpell (Scriptable.cpp:1304–1347) — set an actor target and cast.
 	 * Self-targeted non-hostile spells keep invisibility (target != this).
 	 */
 	castSpell(target, deplete, instant = false, noInterrupt = false, level = 0) {
@@ -2049,7 +2049,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * DirectlyCastSpellPoint (Scriptable.cpp:1219–1239) — internal shortcut
+	 * DirectlyCastSpellPoint (Scriptable.cpp:1222–1242) — internal shortcut
 	 * with no casting time; saves/restores the casting targets so repeated
 	 * fx_cast_spell doesn't interrupt a GUI-triggered cast (true seeing).
 	 */
@@ -2070,7 +2070,7 @@ export class Scriptable {
 		this.SpellHeader = tmpHeader;
 	}
 
-	/** DirectlyCastSpell (Scriptable.cpp:1241–1262) — actor-target shortcut. */
+	/** DirectlyCastSpell (Scriptable.cpp:1244–1265) — actor-target shortcut. */
 	directlyCastSpell(target, spellRef, level, keepStance, deplete) {
 		if (!this.#hasSpellResource(spellRef)) {
 			log(LogLevel.DEBUG, "Scriptable", "DirectlyCastSpell: missing spell '{}'", spellRef);
@@ -2097,7 +2097,7 @@ export class Scriptable {
 	}
 
 	/**
-	 * ResetCastingState (Scriptable.cpp:930–939). SpellHeader becomes -1 (the
+	 * ResetCastingState (Scriptable.cpp:933–942). SpellHeader becomes -1 (the
 	 * "no header" sentinel CastSpell*End check), not 0. InterruptCasting is
 	 * NOT touched here — Update() clears it (Scriptable.cpp:184).
 	 */

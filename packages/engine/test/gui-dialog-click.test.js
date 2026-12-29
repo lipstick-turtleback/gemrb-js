@@ -1,9 +1,9 @@
 // Dialogue option click law: the message pane window ignores events at the
 // window level (MessageWindow.py:23), yet Window::HitTest falls back to the
-// control list (Window.cpp:326–338), Window::DispatchEvent carries no flags
-// guard (Window.cpp:489–611), and an unhandled mouse event bubbles to the
+// control list (Window.cpp:329–341), Window::DispatchEvent carries no flags
+// guard (Window.cpp:492–614), and an unhandled mouse event bubbles to the
 // superview (View.cpp:667–684) so TextArea::SpanSelector::OnMouseUp
-// (TextArea.cpp:187–201) selects the option under the cursor.
+// (TextArea.cpp:195–209) selects the option under the cursor.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -54,7 +54,7 @@ test("clicking a dialog option selects it through an event-ignoring pane window"
 	);
 
 	// HIT_TEST (WindowManager.cpp:360–361) converts once: HitTest takes a window-local point.
-	assert.equal(win.hitTest(win.convertPointFromScreen(pos)), true); // Window.cpp:326–338 control fallback
+	assert.equal(win.hitTest(win.convertPointFromScreen(pos)), true); // Window.cpp:329–341 control fallback
 	assert.equal(win.dispatchEvent({ type: EventType.MouseDown, pos }), true);
 	assert.equal(win.dispatchEvent({ type: EventType.MouseUp, pos }), true);
 	assert.equal(ta.selectOptions.selected, 1);

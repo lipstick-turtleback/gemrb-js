@@ -2,7 +2,7 @@
 // The disruption laws of packages/engine-docs/mechanics/magic/spell-disruption.md, taken from the page's
 // own rules table and driven through the real `Actor.checkSpellDisruption`:
 //  1. the five EE `concentr.2da` modes plus the simple, classic and IWD2 rows, each compared
-//     against an independent copy of the page's formula (Actor.cpp:4156–4198);
+//     against an independent copy of the page's formula (Actor.cpp:4194–4236);
 //  2. the draw contract: a missing spell or a non-caster draws nothing, the lucky d20 is always
 //     drawn first, and the plain d20 is drawn *before* the switch whenever the table exists —
 //     including the modes that never read it;
@@ -150,7 +150,7 @@ test("the Constitution term is trunc(con / 2) - 5, signed", () => {
 test("the draw contract: what the handler takes from the RNG", () => {
 	// not casting at all: no spell lookup, no draw
 	assert.equal(check({ casting: false }).draws, 0, "no target and no stored point → no draw");
-	// missing spell: the check ends before the roll (Actor.cpp:4152–4153)
+	// missing spell: the check ends before the roll (Actor.cpp:4190–4191)
 	assert.equal(check({ spell: false }).draws, 0, "a missing spell draws nothing");
 	// simple and third-edition rows: the lucky d20 only
 	assert.equal(check({ features: [SIMPLE] }).draws, 1);

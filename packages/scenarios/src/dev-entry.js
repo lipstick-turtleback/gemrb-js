@@ -34,7 +34,7 @@ export function standApart(pc, at, index) {
 	pc.setOrientation(facing, false);
 }
 
-/** The place where a new campaign begins: START names the row of STARTARE for this game (Game.cpp:393–431). */
+/** The place where a new campaign begins: START names the row of STARTARE for this game (Game.cpp:396–434). */
 export function startArea(eng) {
 	const row = eng.cache.peekTable("START")?.getField("NORMAL", "AREA") ?? "START_AREA";
 	return eng.cache.peekTable("STARTARE")?.getRow(row)?.[0];
@@ -340,11 +340,11 @@ export function buildHostParty(eng, { debugMode = false, startArea = null } = {}
 	for (const pc of party) {
 		eng.game.joinParty(pc);
 		if (!debugMode) {
-			eng.game.initActorPos(pc); // Game.cpp:393–431
+			eng.game.initActorPos(pc); // Game.cpp:396–434
 			continue;
 		}
 		pc.AreaName = ""; // preview placement happens once the chosen area is loaded
-		// FillPlayerInfo (GUIScript.cpp:6035–6377, UpdateAnimationID at :6343): the
+		// FillPlayerInfo (GUIScript.cpp:6053–6395, UpdateAnimationID at :6343): the
 		// race/gender/class animation once the member is in the party.
 		const code = pc.updateAnimationID(false);
 		if (code !== 0)
@@ -359,7 +359,7 @@ export function buildHostParty(eng, { debugMode = false, startArea = null } = {}
 	}
 	if (debugMode) {
 		// The shipped campaign templates open at reputation 10.0; at 0 UpdateHappiness
-		// (Actor.cpp:870) makes a good-aligned member quit as soon as it is recomputed.
+		// (Actor.cpp:872) makes a good-aligned member quit as soon as it is recomputed.
 		if (!eng.game.reputation) eng.game.reputation = 100;
 		// A debug area jump skips the campaign start script. Match the journal's
 		// chapter-zero display for the uninitialized chapter (GUIJRNL.py:80–82).

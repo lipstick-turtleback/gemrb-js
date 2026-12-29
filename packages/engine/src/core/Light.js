@@ -7,16 +7,8 @@
 // Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Faithful 1:1 port of GemRB core/Light.h + Light.cpp (round 388, wave 6).
-//
-// CreateLight builds a radial light sprite: an 8-bit intensity buffer where
-// each pixel's brightness falls off with Pythagorean distance from the center,
-// drawn over the four ellipse quadrants. The buffer is paletted (index 0
-// black, indices 1..255 white with alpha = index) and handed to the video
-// driver to create the sprite.
-//
-// Deviations: a VideoDriver can be injected (tests); otherwise the engine-wide one
-// is used, as upstream. The light palette is built once (module cache).
+// CreateLight (Light.cpp:13–49) writes white ARGB32 pixels with radial alpha.
+// The video driver can be injected by tests.
 //
 // Input constraint (upstream): CreateLight assumes PlotEllipse's 4-point
 // quadrant groups (q1.y == q2.y == -q3.y). Square sizes delegate to PlotCircle, whose
@@ -31,35 +23,37 @@ import { VideoDriver } from "./Video/Video.js";
 
 let lightPalette = null;
 
-/** GetLightPalette (Light.cpp:13–28) — index 0 black, 1..255 white alpha=i. */
+/** @deprecated Retained for callers of the old public API only. GetLightPalette (cf82209b, Light.cpp lines 13–28) — index 0 black, 1..255 white alpha=i. */
 export function getLightPalette() {
 	if (lightPalette) return lightPalette;
 	const cols = [];
 	cols[0] = ColorBlack;
 	for (let i = 1; i < 256; i++) {
-		cols[i] = new Color(0xff, 0xff, 0xff, i); // :21–22 ColorWhite, a = i
+		cols[i] = new Color(0xff, 0xff, 0xff, i);
 	}
 	lightPalette = new Palette();
 	lightPalette.copyColors(cols);
 	return lightPalette;
 }
 
-/** CreateLight (Light.cpp:31–65). */
+/** CreateLight (Light.cpp:13–49). */
 export function createLight(size, intensity, options = {}) {
-	// an injected driver (tests), else the engine-wide VideoDriver (Light.cpp:64)
+	// an injected driver (tests), else the engine-wide VideoDriver (Light.cpp:48)
 	const videoDriver = options.videoDriver ?? VideoDriver;
-	const px = new Uint8Array(size.w * size.h); // :33 calloc
+	const brightness = intensity & 0xff; // Light.h:12 takes uint8_t even for a VVC dword
+	const px = new Uint32Array(size.w * size.h); // :16 calloc
 
-	const radii = size.center(); // :35
-	const maxr = Math.max(radii.x, radii.y); // :36
-	const r = new Region(-radii.x, -radii.y, size.w, size.h); // :37 Point() - radii
+	const radii = size.center(); // :18
+	const maxr = Math.max(radii.x, radii.y); // :19
+	const r = new Region(-radii.x, -radii.y, size.w, size.h); // :20 Point() - radii
 
-	const points = plotEllipse(r); // :39
-	const lightAt = (x, y) => {
-		// :51–54 — by the power of Pythagoras (uint8 truncation).
+	const points = plotEllipse(r); // :22
+	const colorAt = (x, y) => {
+		// :34–37 — by the power of Pythagoras (uint8 truncation).
 		const hyp = Math.trunc(Math.hypot(x, y)) & 0xff;
-		const dist = Math.trunc((hyp / maxr) * intensity) & 0xff;
-		return Math.max(0, Math.min(intensity, intensity - dist));
+		const dist = Math.trunc(Math.fround(Math.fround(hyp / maxr) * brightness)) & 0xff;
+		const alpha = Math.max(0, brightness - dist);
+		return (alpha << 24) | 0x00ffffff;
 	};
 	// Port deviation (rule 25; LIGHTROUND-1): two points of a circle after another share a row, four do
 	// not mirror each other. Through the loop below the glow of BGLRY.PRO (255×255) was an hourglass
@@ -68,9 +62,9 @@ export function createLight(size, intensity, options = {}) {
 	for (let i = 0; round && i < points.length; i += 2) {
 		const { x: end, y } = points[i];
 		for (let x = Math.abs(end); x >= 0; --x) {
-			const light = lightAt(x, y);
-			px[(radii.y + y) * size.w + radii.x + x] = light;
-			px[(radii.y + y) * size.w + radii.x - x] = light;
+			const color = colorAt(x, y);
+			px[(radii.y + y) * size.w + radii.x + x] = color;
+			px[(radii.y + y) * size.w + radii.x - x] = color;
 		}
 	}
 	for (let i = 0; !round && i < points.length; i += 4) {
@@ -79,18 +73,16 @@ export function createLight(size, intensity, options = {}) {
 		const q3 = points[i + 2];
 		const q4 = points[i + 3];
 		for (let x = q1.x; x >= 0; --x) {
-			const light = lightAt(x, q1.y);
-			px[(radii.y + q1.y) * size.w + radii.x + x] = light; // quad 1
-			px[(radii.y + q2.y) * size.w + radii.x - x] = light; // quad 2
-			px[(radii.y + q3.y) * size.w + radii.x - x] = light; // quad 3
-			px[(radii.y + q4.y) * size.w + radii.x + x] = light; // quad 4
+			const color = colorAt(x, q1.y);
+			px[(radii.y + q1.y) * size.w + radii.x + x] = color; // quad 1
+			px[(radii.y + q2.y) * size.w + radii.x - x] = color; // quad 2
+			px[(radii.y + q3.y) * size.w + radii.x - x] = color; // quad 3
+			px[(radii.y + q4.y) * size.w + radii.x + x] = color; // quad 4
 		}
 	}
 
-	r.x = radii.x; // :62 r.origin = radii
+	r.x = radii.x; // :46 r.origin = radii
 	r.y = radii.y;
-	// :63 — a real PixelFormat: the old `{ paletted: true }` stand-in had no Bpp, so the
-	// host driver read this 1-byte buffer as RGBA and its texture upload rejected the length
-	const fmt = PixelFormat.paletted8Bit(getLightPalette(), true, 0);
-	return videoDriver?.createSprite(r, px, fmt) ?? null; // :64
+	const fmt = PixelFormat.argb32Bit(); // :47
+	return videoDriver?.createSprite(r, px, fmt) ?? null; // :48
 }

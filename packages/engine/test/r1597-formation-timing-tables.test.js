@@ -23,7 +23,7 @@ import {
 } from "../src/core/EffectQueue.js";
 import { GameControl } from "../src/core/GUI/GameControl.js";
 
-test("r1597 timing tables: full 12-entry equality with EffectQueue.cpp:246–296,1299", () => {
+test("r1597 timing tables: full 12-entry equality with EffectQueue.cpp:246–296,1302", () => {
 	assert.equal(MAX_TIMING_MODE, 12);
 	const D = FX_DURATION;
 	assert.deepEqual(

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Wave-17 W17-S5-02 pin: the GUI-script facade must expose the three names the ported module
-// reads without a guard — `core->GetCurrentContainer` (GUIScript.cpp:11530 region),
-// `Log(INFO, "GUIScript", …)` (GUIScript.cpp:11238–11245) and `GemRB.SetEventFlag`.
+// reads without a guard — `core->GetCurrentContainer` (GUIScript.cpp:11545 region),
+// `Log(INFO, "GUIScript", …)` (GUIScript.cpp:11257–11264) and `GemRB.SetEventFlag`.
 // Before the seam existed the module wrote `gs.getCurrentContainer?.()` and friends, so the
 // container bindings always answered "no container" and seven refusal traces never printed.
 import assert from "node:assert/strict";

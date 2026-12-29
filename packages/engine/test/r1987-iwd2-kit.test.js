@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r1987 — iwd2/GUIREC.py:1266–1428, the kit step: HandleSpecFlagExclusion, OpenLUKitWindow,
+// r1987 — iwd2/GUIREC.py:1264–1426, the kit step: HandleSpecFlagExclusion, OpenLUKitWindow,
 // LUKitPress and the head of LUNextPress.
 
 import assert from "node:assert/strict";

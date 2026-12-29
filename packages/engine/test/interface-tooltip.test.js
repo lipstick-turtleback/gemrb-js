@@ -1,5 +1,5 @@
-// Interface::CreateTooltip (Interface.cpp:1973–1980) over the canonical
-// TooltipFontResRef (:1519 default) and TooltipBG (:Interface.h:319) stores —
+// Interface::CreateTooltip (Interface.cpp:1978–1985) over the canonical
+// TooltipFontResRef (:1519 default) and TooltipBG (:Interface.h:321) stores —
 // the std::move semantics means the art is consumed by the first tooltip.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

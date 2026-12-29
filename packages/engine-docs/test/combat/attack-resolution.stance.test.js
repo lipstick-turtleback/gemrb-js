@@ -81,7 +81,7 @@ test("the search-map cell is cleared once, before the death flags are set", () =
 	actor.die(null, false);
 	const cleared = calls.filter(([name]) => name === "searchmap");
 	assert.equal(cleared.length, 1);
-	// Actor.cpp:5653–5656 — ClearSearchMapFor runs before REALLYDIED|JUSTDIED, so
+	// Actor.cpp:5691–5694 — ClearSearchMapFor runs before REALLYDIED|JUSTDIED, so
 	// GA_NO_DEAD passes can already walk over the corpse.
 	assert.equal(cleared[0][2], 0, "REALLYDIED must not be set yet");
 	assert.equal(cleared[0][1], actor, "the dying actor is the one cleared");
@@ -134,7 +134,7 @@ test("an actor already in the DIE stance is not written again", () => {
 	assert.deepEqual(
 		calls.filter(([name]) => name === "stance"),
 		[],
-		"GetStance() != IE_ANI_DIE guards the write (Actor.cpp:5668)",
+		"GetStance() != IE_ANI_DIE guards the write (Actor.cpp:5706)",
 	);
 	assert.equal(actor.getStance(), IE_ANI.DIE);
 	assert.equal(actor.BaseStats[IE.IE_GENERAL], IE.GEN_DEAD);

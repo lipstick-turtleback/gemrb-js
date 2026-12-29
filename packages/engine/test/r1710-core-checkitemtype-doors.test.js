@@ -1,6 +1,6 @@
 // r1710 — core->CheckItemType for non-Actor scriptables.
 // TryUnlock (Highlightable.cpp:118) and the container inventory's bag search
-// (Inventory.cpp:286) read GemRB's *core global* CheckItemType, not a per-object
+// (Inventory.cpp:291) read GemRB's *core global* CheckItemType, not a per-object
 // service. Doors/containers are not Actors, so no services bundle ever carried the
 // seam: in the live game the key check always refused and logged
 // "TryUnlock MISC4B: missing gameData/checkItemType" — AR0602 Cell01's cell door
@@ -15,7 +15,7 @@ import { AreaMap } from "../src/core/Map.js";
 import { Container } from "../src/core/Scriptable/Container.js";
 import { DOOR_KEY, DOOR_LOCKED, Door } from "../src/core/Scriptable/Door.js";
 
-// Interface::InitItemTypes' matrix (Interface.cpp:2676–2701): an item TYPE's slot mask.
+// Interface::InitItemTypes' matrix (Interface.cpp:2681–2706): an item TYPE's slot mask.
 const itemTypes = { checkItemType: (item, slotType) => (item.ItemType & slotType) >>> 0 };
 
 /** The live door/container bundle: gameData + game, and deliberately NO checkItemType. */
@@ -73,7 +73,7 @@ test("Container::TryUnlock keeps its key (Container.cpp:168 removeKey=false)", (
 	}
 });
 
-test("Map::AddContainer hands the container inventory core->CheckItemType (Inventory.cpp:286)", () => {
+test("Map::AddContainer hands the container inventory core->CheckItemType (Inventory.cpp:291)", () => {
 	setItemTypeTable(itemTypes);
 	try {
 		const map = new AreaMap("test");

@@ -45,7 +45,7 @@ test("REST30-1: the invalid strref is one unsigned law, and both JS signs read a
 
 test("REST30-1: a strings.2da cell of -1 suppresses the healing line (no blank line on rest)", () => {
 	// BG2:EE ships rows 193/194 as -1; the importer hands back the signed value here, which is the
-	// shape that used to slip past the guard. `Game.cpp:1937` resolves first and passes the ref on:
+	// shape that used to slip past the guard. `Game.cpp:1976` resolves first and passes the ref on:
 	// `DisplayString(GetStringReference(idx), GUIColors::WHITE, NONE)`.
 	const lines = [];
 	const dm = mkDisplay(

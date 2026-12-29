@@ -7,7 +7,7 @@
 // the oracle (`IDSImporter.js:96–105`) and the first test pins that rule for real.
 // The census tests then prove the fix is inert on every table that ships or is
 // vendored (0 of 241 distinguish the two seeds), and the last test pins the one
-// consumer: splstate.ids sizes the spell-state bitfield (`Actor.cpp:2290–2302`).
+// consumer: splstate.ids sizes the spell-state bitfield (`Actor.cpp:2293–2305`).
 
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -128,7 +128,7 @@ test("splstate sizes the spell-state bitfield: 255 is the maximum, 8 words is th
 	assert.ok(splstate, "BG2:EE ships splstate.ids");
 	assert.equal(splstate.entries.length, 133, "133 pairs");
 	assert.equal(splstate.highestValue, 255, "SS max is cynicism_equipped = 255, not diseased = 250");
-	// Actor.cpp:2290–2302 — std::max(6, (numstates >> 5) + 1), applied only when numstates > 0.
+	// Actor.cpp:2293–2305 — std::max(6, (numstates >> 5) + 1), applied only when numstates > 0.
 	assert.equal(Math.max(6, (255 >> 5) + 1), 8, "the BG2:EE bitfield is 8 words");
 	assert.equal(Math.max(6, (250 >> 5) + 1), 8, "diseased alone would give the same size");
 });

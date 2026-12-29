@@ -6,7 +6,7 @@ A trigger in a BCS condition is an instruction. A TriggerEntry is a record of so
 
 ## Record and delivery
 
-GemRB `core/Scriptable/Scriptable.h:116–207,249–255`, `core/Scriptable/Scriptable.cpp:60–62,150–153,629–657`. Use an ordered list per Scriptable. This is a runtime value layout. No file padding or pointer layout is implied.
+GemRB `core/Scriptable/Scriptable.h:116–207,249–255`, `core/Scriptable/Scriptable.cpp:60–62,150–153,632–660`. Use an ordered list per Scriptable. This is a runtime value layout. No file padding or pointer layout is implied.
 
 | Field     | Width        | Default  | Interpretation                                                       |
 | --------- | ------------ | -------- | -------------------------------------------------------------------- |
@@ -27,15 +27,15 @@ Append a **copy** to the recipient, set IF_FORCEUPDATE, then call SetLastTrigger
 | HitBy event            | 0x20, LastHitter, damage type                  | HitBy(object, value)                          |
 | Spell broadcast        | 0x91, 0xA6 or 0xA7 with caster ID and spell ID | SpellCast, SpellCastPriest or SpellCastInnate |
 
-SendTrigger resolves one target using GA_NO_DEAD. A miss returns without delivery. The sender ID is absent from the message. Trigger(0) accepts any pending message of kind 0x24. The saved table in the installations below does not include that kind. This agrees with IESDP `scripting/triggers/bgeetriggers.htm:248–251` on LastTrigger. See GemRB `core/GameScript/Actions.cpp:5131–5138`, `core/GameScript/Triggers.cpp:854–857,1694–1697,3395–3413,4216–4219` and `core/Scriptable/Scriptable.cpp:1000–1007,1077–1084`. For [numeric timers](script-timers.md) the script handler queries a map directly despite the low trigger number.
+SendTrigger resolves one target using GA_NO_DEAD. A miss returns without delivery. The sender ID is absent from the message. Trigger(0) accepts any pending message of kind 0x24. The saved table in the installations below does not include that kind. This agrees with IESDP `scripting/triggers/bgeetriggers.htm:248–251` on LastTrigger. See GemRB `core/GameScript/Actions.cpp:5159–5166`, `core/GameScript/Triggers.cpp:858–861,1704–1707,3405–3423,4226–4229` and `core/Scriptable/Scriptable.cpp:1003–1010,1080–1087`. For [numeric timers](script-timers.md) the script handler queries a map directly despite the low trigger number.
 
-**Payload boundaries.** In `core/Scriptable/Actor.cpp:6633–6642`, Actor::AttackedBy supplies no style argument; the port does ([below](#who-attacked-last-and-how)). LastAttacker updates separately. At `core/Scriptable/Actor.cpp:4488–4501`, positive damage writes LastDamage and enqueues TookDamage with the amount before HitBy with LastHitter and the damage type. The latter uses exact parameter equality for a nonzero filter. A scalar damage amount is not an actor ID. Do not infer the caster from a missing LastHitter.
+**Payload boundaries.** In `core/Scriptable/Actor.cpp:6673–6682`, Actor::AttackedBy supplies no style argument; the port does ([below](#who-attacked-last-and-how)). LastAttacker updates separately. At `core/Scriptable/Actor.cpp:4526–4539`, positive damage writes LastDamage and enqueues TookDamage with the amount before HitBy with LastHitter and the damage type. The latter uses exact parameter equality for a nonzero filter. A scalar damage amount is not an actor ID. Do not infer the caster from a missing LastHitter.
 
 ### Who attacked last, and how
 
 Port deviation (rule 25; LASTATTACKER-1): every attack records its attacker for `LastAttackerOf`. Upstream records it only
-when neither side is a party member (`Actor.cpp:6636`). So nobody struck back at the party member who hit them, and a
-charm did not break when the party attacked (`Actor.cpp:2780–2801` reads the same record). 162 of the 4358 scripts of
+when neither side is a party member (`Actor.cpp:6676`). So nobody struck back at the party member who hit them, and a
+charm did not break when the party attacked (`Actor.cpp:2783–2804` reads the same record). 162 of the 4358 scripts of
 BG2:EE act on `LastAttackerOf`, 117 of them after `AttackedBy`. They include WTASIGHT, BEAR, SKELETON and VVVAMP for
 creatures, DPLAYER for player characters, and the scripts of party members such as MINSC and KORGANX. None of them could
 work as written.
@@ -45,12 +45,12 @@ Upstream sends 0, which matches only `DEFAULT`. The scripts AMLICH02 and OHHKORK
 `AttackedBy([GOODCUTOFF],MELEE)`. A spell sends no style.
 
 Port deviation (rule 25; LASTHITTER-1): each damage with a source writes `LastHitter`, before `HitBy` is sent with it.
-Upstream writes it only while it is empty (`Actor.cpp:4433`) and nothing empties it, so the first creature that ever did damage
+Upstream writes it only while it is empty (`Actor.cpp:4471`) and nothing empties it, so the first creature that ever did damage
 was named for every later blow. `HitBy` stands in 236 scripts, and contingencies aim at `LastHitter`.
 
 ### Broadcast geometry
 
-SendTriggerToAll uses the sender’s current area and position. Process these groups in order. There is no blanket sender exclusion. GemRB `core/Scriptable/Scriptable.cpp:914–928`, `core/Map.cpp:1899–1920,1948–1967`, `core/Core.cpp:170–181,201–205` and `core/Region.cpp:152–167,239–245`.
+SendTriggerToAll uses the sender’s current area and position. Process these groups in order. There is no blanket sender exclusion. GemRB `core/Scriptable/Scriptable.cpp:917–931`, `core/Map.cpp:1881–1902,1930–1949`, `core/Core.cpp:170–181,201–205` and `core/Region.cpp:152–167,239–245`.
 
 1. In map order, test actors using WithinRange at 15 feet. For the angle θ from actor to origin, the pixel threshold is 15 / √((cos θ / 16)² + (sin θ / 12)²). Compare Distance ≤ threshold. Apply ValidTarget with GA_NO_DEAD, GA_NO_UNSCHEDULED and caller flags. Require line of sight from actor to origin unless GA_NO_LOS is set. Deliver to the resulting list.
 2. Build a zero-sized rectangle at the origin. Expand all sides by Feet2Pixels(15,0) = 240. Add 60 to y and subtract 120 from height. The result has top left (x − 240, y − 180) and size 480 × 360. Test bounding boxes in door, container, info point order. Edge-only contact fails. No actor validity or sight test runs here.
@@ -60,7 +60,7 @@ A 2 × 2 door box starting at relative (239,179) overlaps the rectangle. A box s
 
 ## Three readers
 
-GemRB `core/Scriptable/Scriptable.cpp:659–693`, `core/GameScript/Matching.cpp:393–462`, `core/Scriptable/Actor.cpp:2767–2783` and `plugins/FXOpcodes/FXOpcodes.cpp:6529,6558,6576,6581,6603,6613`.
+GemRB `core/Scriptable/Scriptable.cpp:662–696`, `core/GameScript/Matching.cpp:393–462`, `core/Scriptable/Actor.cpp:2770–2786` and `plugins/FXOpcodes/FXOpcodes.cpp:6563,6592,6610,6615,6637,6647`.
 
 | Reader                               | First qualifying entry                                                  | Result on miss |
 | ------------------------------------ | ----------------------------------------------------------------------- | -------------- |
@@ -76,7 +76,7 @@ AttackedBy additionally resolves the instruction’s target. On a match, if that
 
 ## LastTrigger and saved trigger metadata
 
-GemRB `core/GameScript/GameScript.h:80,254,337`, `core/GameScript/GameScript.cpp:1637–1664`, `core/Scriptable/Scriptable.cpp:641–657`, `core/GameScript/Objects.cpp:156–168`, `core/GameScript/Triggers.cpp:1771,1802–1806,1913–1926`.
+GemRB `core/GameScript/GameScript.h:80,258,344`, `core/GameScript/GameScript.cpp:1637–1664`, `core/Scriptable/Scriptable.cpp:644–660`, `core/GameScript/Objects.cpp:156–168`, `core/GameScript/Triggers.cpp:1781,1812–1816,1923–1936`.
 
 1. After linking triggers, load SVTRIOBJ.IDS. A missing symbol index logs a warning. A successful index whose table cannot be retrieved is fatal in GemRB. The [port loader](../../../engine/src/core/GameScript/ScriptTables.js) has one null case. Walk rows in reverse. Mask each number with 0x3FFF. At 300 or above log an error and skip. If no trigger handler is linked, warn and skip. Otherwise OR TF_SAVED = 2 into that opcode’s metadata. This bit belongs to the handler table. The event flags and compiled negation bit are independent.
 2. SetLastTrigger requires an internal ID below 300. For flagged IDs write param1 even when zero or unresolved. Map lookup for a diagnostic name does not gate the write. Unflagged events leave the previous ID untouched. GemRB asserts the bound. The [port](../../../engine/src/core/Scriptable/Scriptable.js) logs and refuses the invalid assignment after the append.
@@ -85,7 +85,7 @@ GemRB `core/GameScript/GameScript.h:80,254,337`, `core/GameScript/GameScript.cpp
 
 ## Evaluation and clearing
 
-Follow `core/Scriptable/Scriptable.cpp:187–274,276–369`, `core/GameScript/GameScript.cpp:1859–1927,2067–2093` and `core/GameScript/Actions.cpp:6553–6575`.
+Follow `core/Scriptable/Scriptable.cpp:187–277,279–372`, `core/GameScript/GameScript.cpp:1867–1935,2094–2126` and `core/GameScript/Actions.cpp:6581–6603`.
 
 | Boundary                                                              | Effect on pending events                                                                                                                                                                     |
 | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

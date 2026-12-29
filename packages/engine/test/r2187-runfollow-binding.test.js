@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// ACTION-REG-1 (r2187): GameScript.cpp:922 binds the `runfollow` action name to
+// ACTION-REG-1 (r2187): GameScript.cpp:926 binds the `runfollow` action name to
 // GameScript::RunAwayFrom; upstream's RunFollow body is registered nowhere. The port had
-// bound that body. RunAwayFrom's first arm (Actions.cpp:2636–2639) counts the action
+// bound that body. RunAwayFrom's first arm (Actions.cpp:2639–2642) counts the action
 // state down and returns, a law the follow body never had.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -14,7 +14,7 @@ test("ACTION-REG-1: runfollow runs RunAwayFrom's law, with RunAwayFrom's flags",
 	const runfollow = link("runfollow");
 	const runawayfrom = link("runawayfrom");
 	assert.ok(runfollow, "runfollow is bound");
-	assert.equal(runfollow[2], runawayfrom[2], "AF_BLOCKING | AF_ALIVE, as GameScript.cpp:922");
+	assert.equal(runfollow[2], runawayfrom[2], "AF_BLOCKING | AF_ALIVE, as GameScript.cpp:926");
 	const actor = new Actor();
 	actor.CurrentActionState = 2;
 	const runtime = {

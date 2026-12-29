@@ -69,7 +69,7 @@ function mkActor(services = {}, stats = {}) {
 	return a;
 }
 
-test("ReadDamageTypeTable (Interface.cpp:937) — dmginfo.2da → DamageInfoMap", () => {
+test("ReadDamageTypeTable (Interface.cpp:938) — dmginfo.2da → DamageInfoMap", () => {
 	const gd = gameDataWithDmginfo();
 	const map = gd.readDamageTypeTable();
 	assert.equal(map.size, 16, "all 16 rows");
@@ -84,14 +84,14 @@ test("ReadDamageTypeTable (Interface.cpp:937) — dmginfo.2da → DamageInfoMap"
 	assert.equal(map.get(DAMAGE.DAMAGE_SLASHING).resistStat, IE.IE_RESISTSLASHING);
 	// VALUE is base-16 (strtounsigned base 16, :946)
 	assert.equal(map.get(0x200).value, 0x200, "magical-fire row");
-	// chunking + reduction feed the chunky-death law (Actor.cpp:4422)
+	// chunking + reduction feed the chunky-death law (Actor.cpp:4460)
 	assert.equal(map.get(DAMAGE.DAMAGE_FIRE).chunking, 5);
 	assert.equal(map.get(DAMAGE.DAMAGE_CRUSHING).reduction, 1);
 	// cached: second call returns the same Map
 	assert.equal(gd.readDamageTypeTable(), map, "cached");
 });
 
-test("HandleDamageTypeMods (Actor.cpp:7816–7875) — the 2ed percentage law", () => {
+test("HandleDamageTypeMods (Actor.cpp:7856–7915) — the 2ed percentage law", () => {
 	const gd = gameDataWithDmginfo();
 	const services = { damageInfo: () => gd.readDamageTypeTable() };
 	// 50% fire resistance: 20 damage → resisted 10 → 10 gets through
@@ -135,7 +135,7 @@ test("HandleDamageTypeMods (Actor.cpp:7816–7875) — the 2ed percentage law", 
 	assert.equal(unk.handleDamageTypeMods(0x7fff, null, 20).resisted, 0);
 });
 
-test("HandleDamageTypeMods — the buggy-data guard (Actor.cpp:7858)", () => {
+test("HandleDamageTypeMods — the buggy-data guard (Actor.cpp:7898)", () => {
 	// resistance beyond maximum_values[resist_stat] is ignored entirely
 	const gd = gameDataWithDmginfo();
 	const services = { damageInfo: () => gd.readDamageTypeTable() };
@@ -149,7 +149,7 @@ test("HandleDamageTypeMods — the buggy-data guard (Actor.cpp:7858)", () => {
 	assert.equal(bo.damage, 30, "vulnerability: 20 - (-10) = 30");
 });
 
-test("ModifyDamage (Actor.cpp:7723) — stoneskin soaks physical damage only", () => {
+test("ModifyDamage (Actor.cpp:7763) — stoneskin soaks physical damage only", () => {
 	const gd = gameDataWithDmginfo();
 	const services = { damageInfo: () => gd.readDamageTypeTable() };
 	// 1 stone skin absorbs one physical hit completely
@@ -172,7 +172,7 @@ test("ModifyDamage (Actor.cpp:7723) — stoneskin soaks physical damage only", (
 	assert.equal(c.Modified[IE.IE_STONESKINSGOLEM], 1, "golem charge consumed");
 });
 
-test("PDR-1: IWD2 physical vulnerability increases HP damage (Actor.cpp:7694–7713,7841–7846)", () => {
+test("PDR-1: IWD2 physical vulnerability increases HP damage (Actor.cpp:7734–7753,7881–7886)", () => {
 	const gd = gameDataWithDmginfo();
 	const services = {
 		hasFeature: (flag) => flag === GFFlags.RULES_3ED,
@@ -190,7 +190,7 @@ test("PDR-1: IWD2 physical vulnerability increases HP damage (Actor.cpp:7694–7
 	assert.equal(target.getStat(IE.IE_HITPOINTS), 27);
 });
 
-test("PDR-3: IWD2 damage uses the striking hand's enchantment (Actor.cpp:7753–7756,7800–7802)", () => {
+test("PDR-3: IWD2 damage uses the striking hand's enchantment (Actor.cpp:7793–7796,7840–7842)", () => {
 	const gd = gameDataWithDmginfo();
 	const services = {
 		hasFeature: (flag) => flag === GFFlags.RULES_3ED,
@@ -214,7 +214,7 @@ test("PDR-3: IWD2 damage uses the striking hand's enchantment (Actor.cpp:7753–
 	});
 });
 
-test("PDR-3: an IWD2 off-hand +5 weapon bypasses Iron Skins (Actor.cpp:7753–7756,7789–7797)", () => {
+test("PDR-3: an IWD2 off-hand +5 weapon bypasses Iron Skins (Actor.cpp:7793–7796,7829–7837)", () => {
 	const gd = gameDataWithDmginfo();
 	const services = {
 		hasFeature: (flag) => flag === GFFlags.RULES_3ED,
@@ -232,7 +232,7 @@ test("PDR-3: an IWD2 off-hand +5 weapon bypasses Iron Skins (Actor.cpp:7753–77
 	assert.equal(target.fxqueue.effects[0].Parameter3, 30);
 });
 
-test("Damage (Actor.cpp:4296) — guards, resistance pass, HP reduction", () => {
+test("Damage (Actor.cpp:4334) — guards, resistance pass, HP reduction", () => {
 	const gd = gameDataWithDmginfo();
 	const services = { damageInfo: () => gd.readDamageTypeTable() };
 	// 20 fire at 50% resist → 10 through, HP 40 → 30
@@ -284,7 +284,7 @@ test("Damage — killing blow routes through pcf_hitpoint → die (r328 hook)", 
 	assert.ok(died !== undefined, "die hook invoked via pcf_hitpoint");
 });
 
-test("Damage — petrified/frozen chunking (Actor.cpp:4410) sets the chunk bit", () => {
+test("Damage — petrified/frozen chunking (Actor.cpp:4448) sets the chunk bit", () => {
 	const gd = gameDataWithDmginfo();
 	const services = { damageInfo: () => gd.readDamageTypeTable() };
 	const a = mkActor(services, {
@@ -294,7 +294,7 @@ test("Damage — petrified/frozen chunking (Actor.cpp:4410) sets the chunk bit",
 	});
 	a.damage(1, DAMAGE.DAMAGE_FIRE, null);
 	assert.ok(a.lastDamageType & DAMAGE.DAMAGE_CHUNKING, "chunky instant death");
-	// the arbitrarily-high 123456 damage lands (Actor.cpp:4412)	assert.equal(a.getStat(IE.IE_HITPOINTS) | 0, 30 - 123456, "instant chunky death");
+	// the arbitrarily-high 123456 damage lands (Actor.cpp:4450)	assert.equal(a.getStat(IE.IE_HITPOINTS) | 0, 30 - 123456, "instant chunky death");
 	// a MINHITPOINTS actor (summon) never chunks
 	const summon = mkActor(services, {
 		[IE.IE_HITPOINTS]: 30,
@@ -309,7 +309,7 @@ test("Damage — petrified/frozen chunking (Actor.cpp:4410) sets the chunk bit",
 	assert.equal(summon.getStat(IE.IE_HITPOINTS), 29, "30 - 1 (MINHITPOINTS only floors below 1)");
 });
 
-test("Damage — difficulty modifier keys on the HITTER's EA (Actor.cpp:4360–4372)", () => {
+test("Damage — difficulty modifier keys on the HITTER's EA (Actor.cpp:4398–4410)", () => {
 	const gd = gameDataWithDmginfo();
 	const services = {
 		damageInfo: () => gd.readDamageTypeTable(),
@@ -405,7 +405,7 @@ test("END-TO-END: Damage opcode → Actor.damage through the dispatcher", () => 
 	assert.equal(a.getStat(IE.IE_HITPOINTS), 25, "resistance applied end-to-end");
 });
 
-test("END-TO-END: modtype 3 (save-for-half marker) is masked off (FXOpcodes.cpp:1377)", () => {
+test("END-TO-END: modtype 3 (save-for-half marker) is masked off (FXOpcodes.cpp:1384)", () => {
 	const reg = wired();
 	const gd = gameDataWithDmginfo();
 	const services = {
@@ -445,9 +445,9 @@ test("DamageFlags + DR_IMMUNE constants (Actor.h)", () => {
 	assert.equal(DamageFlags.FistOnly, 4);
 });
 
-// --- Actor::Damage full-branch pins (Actor.cpp:4296–4581) ---
+// --- Actor::Damage full-branch pins (Actor.cpp:4334–4619) ---
 
-test("Damage — Mirror Image absorbs a non-poison hit (Actor.cpp:4352–4362)", () => {
+test("Damage — Mirror Image absorbs a non-poison hit (Actor.cpp:4390–4400)", () => {
 	const reg = wired();
 	const gd = gameDataWithDmginfo();
 	const services = {
@@ -475,7 +475,7 @@ test("Damage — Mirror Image absorbs a non-poison hit (Actor.cpp:4352–4362)",
 	// roll == 1 hits the real target
 	a.luckyRoll = () => 1;
 	assert.equal(a.damage(10, DAMAGE.DAMAGE_FIRE, null), 10, "roll 1 hits the actor");
-	// poison still rolls against images upstream (Actor.cpp:4352: poison OR !bypass);
+	// poison still rolls against images upstream (Actor.cpp:4390: poison OR !bypass);
 	// only SF_BYPASS_MIRROR_IMAGE on non-poison damage skips the roll
 	a.Modified[IE.IE_MIRRORIMAGES] = 3;
 	a.luckyRoll = () => 2;
@@ -487,7 +487,7 @@ test("Damage — Mirror Image absorbs a non-poison hit (Actor.cpp:4352–4362)",
 	);
 });
 
-test("Damage — LastHitter, TookDamage/HitBy triggers, GetHit stance, IF_ACTIVE (Actor.cpp:4455–4539)", () => {
+test("Damage — LastHitter, TookDamage/HitBy triggers, GetHit stance, IF_ACTIVE (Actor.cpp:4493–4577)", () => {
 	const gd = gameDataWithDmginfo();
 	const services = { rand: (lo) => lo, damageInfo: () => gd.readDamageTypeTable() };
 	const hitter = mkActor(services, { [IE.IE_EA]: 100 });
@@ -584,7 +584,7 @@ test("MORALEBACK-1: a creature without a player class calms down again", () => {
 	assert.equal(at(360)[0], 14, "courage stays");
 });
 
-test("Damage — stunning damage sleeps a zero-min-hp target instead of killing (Actor.cpp:4461–4476)", () => {
+test("Damage — stunning damage sleeps a zero-min-hp target instead of killing (Actor.cpp:4499–4514)", () => {
 	const reg = wired();
 	const gd = gameDataWithDmginfo();
 	const applied = [];
@@ -628,7 +628,7 @@ test("Damage — stunning damage sleeps a zero-min-hp target instead of killing 
 	);
 });
 
-test("Damage — EE special flags: drain to caster, cap to caster's missing hp (Actor.cpp:4479–4525)", () => {
+test("Damage — EE special flags: drain to caster, cap to caster's missing hp (Actor.cpp:4517–4563)", () => {
 	const gd = gameDataWithDmginfo();
 	const services = {
 		rand: (lo) => lo,
@@ -651,7 +651,7 @@ test("Damage — EE special flags: drain to caster, cap to caster's missing hp (
 	assert.equal(caster.getStat(IE.IE_HITPOINTS), 16, "no drain without the drain flag");
 });
 
-test("Damage — Eye of the Mage pops on elemental damage (Actor.cpp:4341–4349)", () => {
+test("Damage — Eye of the Mage pops on elemental damage (Actor.cpp:4379–4387)", () => {
 	const reg = wired();
 	const gd = gameDataWithDmginfo();
 	const eyeOp = 777; // EyeOfTheMage lives in IWDOpcodes; map the ref here
@@ -685,7 +685,7 @@ test("Damage — Eye of the Mage pops on elemental damage (Actor.cpp:4341–4349
 	assert.ok(b.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_MAGE, "crushing keeps the eye");
 });
 
-test("Damage — damage animation dispatch by type and amount (Actor.cpp:4540–4569)", () => {
+test("Damage — damage animation dispatch by type and amount (Actor.cpp:4578–4607)", () => {
 	const gd = gameDataWithDmginfo();
 	const services = { rand: (lo) => lo, damageInfo: () => gd.readDamageTypeTable() };
 	const mk = (hp) => {

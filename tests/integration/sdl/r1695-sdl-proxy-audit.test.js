@@ -1,6 +1,6 @@
 // audit-sdl-proxy-2026-12-02: the engine's SDL driver runs unchanged on @gemrb-js/sdl —
-// Init's gamepad block (SDL20Video.cpp:88–110) and the ScaleQuality hint
-// (SDL20Video.cpp:111) now read core->config like upstream.
+// Init's gamepad block (SDL20Video.cpp:90–112) and the ScaleQuality hint
+// (SDL20Video.cpp:113) now read core->config like upstream.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -15,7 +15,7 @@ function boot(config, sdlOpts = {}) {
 	return { SDL, video };
 }
 
-test("Init opens the first game controller when GamepadSupport is on (SDL20Video.cpp:97–107)", () => {
+test("Init opens the first game controller when GamepadSupport is on (SDL20Video.cpp:99–109)", () => {
 	const { SDL, video } = boot(new CoreSettings());
 	const pad = { pad: 1 };
 	SDL.SDL_NumJoysticks = () => 2;
@@ -26,7 +26,7 @@ test("Init opens the first game controller when GamepadSupport is on (SDL20Video
 	assert.ok(SDL.SDL_WasInit(SDL.SDL_INIT_GAMECONTROLLER));
 });
 
-test("Init skips the controllers when GamepadSupport=0 (SDL20Video.cpp:92–95)", () => {
+test("Init skips the controllers when GamepadSupport=0 (SDL20Video.cpp:94–97)", () => {
 	const config = new CoreSettings();
 	config.GamepadSupport = 0;
 	const { SDL, video } = boot(config);
@@ -65,7 +65,7 @@ test("Init hides the system cursor through the host hook (SDLVideo.cpp:60)", () 
 // Round 2 (S10–S13): the unmodified driver consumes proxy-sourced touch and controllers
 // through SDL_PollEvent, union aliasing included.
 
-test("S12: a touch reaches the driver as fingers; its TOUCH_MOUSEID mouse is dropped (SDL20Video.cpp:986)", async () => {
+test("S12: a touch reaches the driver as fingers; its TOUCH_MOUSEID mouse is dropped (SDL20Video.cpp:1012)", async () => {
 	const { EventMgr, EventType } = await import("@gemrb-js/engine/core/GUI/EventMgr.js");
 	const SDL = createSDL({ backend: "software", now: () => 0, log: () => {} });
 	const video = new SDL20VideoDriver(SDL);

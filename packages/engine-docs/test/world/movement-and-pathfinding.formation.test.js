@@ -2,7 +2,7 @@
 // packages/engine-docs/mechanics/world/movement-and-pathfinding.md §4 "Formation points" — the law the
 // page states from core/GUI/GameControl.cpp:41–76 (`FORMATIONSIZE = 10`; point j read from
 // columns `j*2` / `j*2+1`; the row index clamped to the table; one all-zero row when the table
-// is absent) and Game.h:255–256,400–406 (five stored slots; `WhichFormation > 4` reads as 0).
+// is absent) and Game.h:255–256,401–407 (five stored slots; `WhichFormation > 4` reads as 0).
 // Independent expectation: a synthetic table whose cell is `row * 100 + column` makes every
 // pair literal — point j of row r is `(100r + 2j, 100r + 2j + 1)`.
 import assert from "node:assert/strict";

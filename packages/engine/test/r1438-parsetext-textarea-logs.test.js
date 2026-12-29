@@ -1,8 +1,8 @@
 // r1438 — rule-12: two more upstream guard logs aligned verbatim.
 // ParseText's arg loop now warns "parser was sidetracked: ..." when the char after
-// the type letter isn't ':' (ParseText.cpp:178 actions / :350 triggers — fires for
+// the type letter isn't ':' (ParseText.cpp:195 actions / :350 triggers — fires for
 // point args like "p(..." upstream too). TextArea::QueryText logs upstream's
-// "QueryText: No selection found!" verbatim (TextArea.cpp:629).
+// "QueryText: No selection found!" verbatim (TextArea.cpp:637).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -44,7 +44,7 @@ function parserFixture() {
 	return { compiler, logs };
 }
 
-test("r1438 ParseText logs 'parser was sidetracked' for a non-colon arg (ParseText.cpp:178)", () => {
+test("r1438 ParseText logs 'parser was sidetracked' for a non-colon arg (ParseText.cpp:195)", () => {
 	const { compiler, logs } = parserFixture();
 	compiler.generateAction("Sidetracked(5,6)");
 	assert.ok(
@@ -62,7 +62,7 @@ test("r1438 ParseText logs 'parser was sidetracked' for a non-colon arg (ParseTe
 	);
 });
 
-test("r1438 TextArea.queryText logs upstream verbatim 'QueryText: No selection found!' (TextArea.cpp:629)", () => {
+test("r1438 TextArea.queryText logs upstream verbatim 'QueryText: No selection found!' (TextArea.cpp:637)", () => {
 	const lines = [];
 	toggleLogging(true);
 	addLogWriter({

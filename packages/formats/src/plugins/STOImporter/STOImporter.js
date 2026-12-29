@@ -110,7 +110,7 @@ export function parseSto({ bytes, name = "sto" }) {
 	const curesOffset = s.readDword(); // 0x70
 	const curesCount = s.readDword(); // 0x74
 	// STOImporter.cpp:92 — s->unknown2, 36 bytes of padding (0x78..0x9b); PutHeader writes
-	// them back from unknown3 ("use these as padding", :316), upstream's own split.
+	// them back from unknown3 ("use these as padding", :317), upstream's own split.
 	store.unknown2 = readFixed(s, 36);
 	// STOImporter.cpp:94–99 — IWD/IWD2 stores carry the real capacity as a dword after the
 	// padding (the header word at 0x22 is "overwritten for V9.0", :70) plus 80 filler bytes
@@ -170,7 +170,7 @@ export function parseSto({ bytes, name = "sto" }) {
 }
 
 /**
- * CalculateStoredFileSize + PutStore (STOImporter.cpp:219–370): the live store as STO
+ * CalculateStoredFileSize + PutStore (STOImporter.cpp:219–371): the live store as STO
  * bytes. The original (10/11) and GemRB (0) layouts are written.
  * @param {import("@gemrb-js/engine/core/Store.js").Store} store
  */
@@ -191,13 +191,13 @@ export function putStore(store) {
 	store.ItemsOffset = store.PurchasedCategoriesOffset + store.PurchasedCategoriesCount * 4;
 
 	const w = new ByteWriter();
-	// PutHeader (:264–314): "STORV" + major.minor of the version
+	// PutHeader (:264–315): "STORV" + major.minor of the version
 	for (const c of `STORV${Math.trunc(version / 10)}.${version % 10}`) w.u8(c.charCodeAt(0));
 	w.u32(store.Type)
 		.u32(store.StoreName >>> 0)
 		.u32(store.Flags >>> 0);
 	w.u32(store.SellMarkup).u32(store.BuyMarkup).u32(store.DepreciationRate);
-	// PutHeader (:281–288) — the capacity word is version-gated: only 10 (bg2) and
+	// PutHeader (:282–289) — the capacity word is version-gated: only 10 (bg2) and
 	// 0 (gemrb) carry it; every other version writes a literal 0. r1684 W10-PLG-14:
 	// the port wrote `store.Capacity` for all versions, so a PST V1.1 save gained a
 	// capacity its format never stored.
@@ -213,14 +213,14 @@ export function putStore(store) {
 	w.u32(store.AvailableRooms);
 	for (let i = 0; i < 4; i++) w.u32(store.RoomPrices[i] ?? 0);
 	w.u32(store.CuresOffset).u32(store.CuresCount);
-	// PutHeader (STOImporter.cpp:264–314, tail :308–313): unknown3 is the 36-byte padding ("use these as
+	// PutHeader (STOImporter.cpp:264–315, tail :309–314): unknown3 is the 36-byte padding ("use these as
 	// padding") and, for version 90 only, the capacity dword plus the 80 original fillers.
 	w.bytes((store.unknown3 ?? new Uint8Array(80)).subarray(0, 36));
 	if (version === 90) {
 		w.u32(store.Capacity >>> 0);
 		w.bytes(store.unknown3 ?? new Uint8Array(80));
 	}
-	// PutDrinks, PutCures, PutPurchasedCategories, PutItems (:344–352, :336–342, :257–262, :316–334)
+	// PutDrinks, PutCures, PutPurchasedCategories, PutItems (:345–353, :337–343, :257–262, :317–335)
 	for (const d of store.drinks) {
 		w.resRef(d.RumourResRef ?? d.rumour ?? "");
 		w.u32((d.DrinkName ?? d.nameStrRef) >>> 0)
@@ -233,7 +233,7 @@ export function putStore(store) {
 		w.resRef(it.ItemResRef).u16(it.PurchasedAmount);
 		for (let i = 0; i < 3; i++) w.u16(it.Usages[i] ?? 0);
 		w.u32(it.Flags >>> 0).u32(it.AmountInStock);
-		// PutItems (STOImporter.cpp:316–334, :326–332): version 11 writes InfiniteSupply twice
+		// PutItems (STOImporter.cpp:317–335, :327–333): version 11 writes InfiniteSupply twice
 		// (upstream's own double-write) plus the 56 B unknown2 tail; others write it once
 		if (version === 11) {
 			w.u32(it.InfiniteSupply >>> 0).u32(it.InfiniteSupply >>> 0);

@@ -234,7 +234,7 @@ test("slot folder names are parsed and sanitized like the engine writes them", (
 });
 
 test("a save folder with a hand-made name takes the next free slot", () => {
-	// The engine's folder is "fmt {:09d}-{}" (SaveGameIterator.cpp:556); an analyst's zip
+	// The engine's folder is "fmt {:09d}-{}" (SaveGameIterator.cpp:561); an analyst's zip
 	// often keeps a readable name instead, so the plan gives it one the engine can parse.
 	const plan = planSaveImport({
 		entries: [{ path: "save/Old Save/BALDUR.gam", bytes: bytesOf("gam") }],

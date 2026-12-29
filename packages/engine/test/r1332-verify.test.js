@@ -36,7 +36,7 @@ function captureLogs(fn) {
 	}
 }
 
-// --- GameControl::SelectActor (GameControl.cpp:821–838) ------------------------------
+// --- GameControl::SelectActor (GameControl.cpp:828–845) ------------------------------
 
 test("SelectActor: bool type converts like C++ (true→1 add, false→0 deselect), not SELECT_REPLACE", () => {
 	const calls = [];
@@ -50,10 +50,10 @@ test("SelectActor: bool type converts like C++ (true→1 add, false→0 deselect
 			},
 		},
 	};
-	// GameControl.cpp:829 — type==1 selects without replacing
+	// GameControl.cpp:836 — type==1 selects without replacing
 	GameControl.prototype.selectActor.call(ctx, 1, true);
 	assert.deepEqual(calls, [[actor, true, 0]], "true → type 1 → SELECT_NORMAL add");
-	// GameControl.cpp:825 — type==0 deselects
+	// GameControl.cpp:832 — type==0 deselects
 	GameControl.prototype.selectActor.call(ctx, 1, false);
 	assert.deepEqual(calls[1], [actor, false, 0], "false → type 0 → SELECT_NORMAL remove");
 	// default branch: SELECT_REPLACE
@@ -61,7 +61,7 @@ test("SelectActor: bool type converts like C++ (true→1 add, false→0 deselect
 	assert.deepEqual(calls[2], [actor, true, 1], "undefined type → SELECT_REPLACE");
 });
 
-// --- GameControl::MoveViewportTo / MoveViewportUnlockedTo (GameControl.cpp:1716–1795) --
+// --- GameControl::MoveViewportTo / MoveViewportUnlockedTo (GameControl.cpp:1749–1828) --
 
 function gcWithViewport(w, h, mapW, mapH) {
 	const area = { getSize: () => ({ w: mapW, h: mapH }) };
@@ -74,7 +74,7 @@ function gcWithViewport(w, h, mapW, mapH) {
 	return gc;
 }
 
-test("MoveViewportTo centres a small map with C trunc-toward-zero division (GameControl.cpp:1762)", () => {
+test("MoveViewportTo centres a small map with C trunc-toward-zero division (GameControl.cpp:1795)", () => {
 	// map 101 wide, viewport 200 wide: (101-200)/2 = -49.5 → C int -49 (Math.floor would give -50)
 	const gc = gcWithViewport(200, 100, 101, 1000);
 	gc.moveViewportTo(new Point(500, 500), false);
@@ -82,7 +82,7 @@ test("MoveViewportTo centres a small map with C trunc-toward-zero division (Game
 	assert.equal(gc.viewport.y, 500);
 });
 
-test("MoveViewportUnlockedTo uses an integer Point half (GameControl.cpp:1718)", () => {
+test("MoveViewportUnlockedTo uses an integer Point half (GameControl.cpp:1751)", () => {
 	const positions = [];
 	const gc = gcWithViewport(201, 101, 5000, 5000);
 	gc.services.setListenerPosition = (p) => positions.push(p);
@@ -94,7 +94,7 @@ test("MoveViewportUnlockedTo uses an integer Point half (GameControl.cpp:1718)",
 
 // --- GameControl::TryToPick / TryToCast rule-12 logs -----------------------------------
 
-test("TryToPick logs an invalid target type (GameControl.cpp:1836–1838)", () => {
+test("TryToPick logs an invalid target type (GameControl.cpp:1869–1871)", () => {
 	const src = { setModal() {}, commandActor() {} };
 	const ctx = {
 		services: { generateActionDirect: () => ({}) },
@@ -133,7 +133,7 @@ test("TryToCast logs a failed action compile (rule 12 port addition)", () => {
 	);
 });
 
-// --- Map debug-overlay gate + host-seam reports (Map.cpp:1155–1157, 1178–1180) --------
+// --- Map debug-overlay gate + host-seam reports (Map.cpp:1137–1139, 1178–1180) --------
 
 function mapWith(video, services = {}) {
 	const map = new AreaMap(
@@ -176,14 +176,14 @@ const nullVideo = {
 	blitSprite() {},
 };
 
-test("DrawMap draws the debug overlay between weather and fog when map flags are set (Map.cpp:1155–1157)", () => {
+test("DrawMap draws the debug overlay between weather and fog when map flags are set (Map.cpp:1137–1139)", () => {
 	const order = [];
 	const video = { ...nullVideo, drawRect: () => order.push("rect") };
 	const map = mapWith(video);
 	map.services.game.drawWeather = () => order.push("weather");
 	const fog = { drawFog: () => order.push("fog") };
 	map.drawMap(new Region(0, 0, 640, 480), fog, MapDebugFlags.SHOW_SEARCHMAP);
-	// r1817: the overlay is engine code now (Map.cpp:1464–1584), so its tiles are real
+	// r1817: the overlay is engine code now (Map.cpp:1446–1566), so its tiles are real
 	// drawRect calls between the weather and the fog pass.
 	assert.equal(order[0], "weather");
 	assert.equal(order.at(-1), "fog");
@@ -194,7 +194,7 @@ test("DrawMap draws the debug overlay between weather and fog when map flags are
 	assert.deepEqual(order, ["weather", "fog"]);
 });
 
-test("DrawMap wall-polygon gate calls the raster only with wall debug flags (Map.cpp:1178–1180)", () => {
+test("DrawMap wall-polygon gate calls the raster only with wall debug flags (Map.cpp:1160–1162)", () => {
 	const calls = [];
 	const map = mapWith(nullVideo);
 	// r1817: the raster is engine code; the gate is what this test owns.
@@ -210,7 +210,7 @@ test("missing host seams are reported once, not silently dropped (rule 12)", () 
 	const map = mapWith(nullVideo);
 	const { lines } = captureLogs(() => {
 		// r1817: the two debug rasters are engine code now — this is the remaining
-		// host seam on the draw path (Map.cpp:2809–2817).
+		// host seam on the draw path (Map.cpp:2802–2810).
 		map.loadIniSpawn();
 		map.loadIniSpawn();
 	});
@@ -221,7 +221,7 @@ test("missing host seams are reported once, not silently dropped (rule 12)", () 
 test("present host seams are called without logging", () => {
 	const seen = [];
 	const map = mapWith(nullVideo, {
-		// r1708: LoadIniSpawn is engine code (Map.cpp:2809–2817); its services bundle,
+		// r1708: LoadIniSpawn is engine code (Map.cpp:2802–2810); its services bundle,
 		// not a host hook, drives it — openIni is the first thing IniSpawn asks for.
 		iniSpawnServices: { openIni: () => (seen.push("ini"), null) },
 	});
@@ -235,7 +235,7 @@ test("present host seams are called without logging", () => {
 	);
 });
 
-// --- Actor::PerformAttack critical out-param (Actor.cpp:7646) ---------------------------
+// --- Actor::PerformAttack critical out-param (Actor.cpp:7686) ---------------------------
 
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { Actor, CFGCache, UI_CRITICAL, UI_NOAURA } from "../src/core/Scriptable/Actor.js";
@@ -311,18 +311,18 @@ function attackCtx({ modifyResult }) {
 			getTokenDictionary: () => new Map(),
 			hasFeedback: () => true,
 			displayConstantStringName: (s) => displayed.push(s),
-			// Actor.cpp:7657 calls displaymsg->DisplayMsgAtLocation (r1477)
+			// Actor.cpp:7697 calls displaymsg->DisplayMsgAtLocation (r1477)
 			displaymsg: {
 				displayMsgAtLocation: (s) => displayed.push(s),
-				displayStringName: () => {}, // the to-hit roll line (Actor.cpp:7601)
+				displayStringName: () => {}, // the to-hit roll line (Actor.cpp:7641)
 			},
 		},
 	};
 	return { ctx, used, displayed, target };
 }
 
-test("PerformAttack: a critical cleared by ModifyWeaponDamage degrades to a normal hit (Actor.cpp:7646)", () => {
-	// weapon immunity inside modifyWeaponDamage clears `critical` (Actor.cpp:9674–9677)
+test("PerformAttack: a critical cleared by ModifyWeaponDamage degrades to a normal hit (Actor.cpp:7686)", () => {
+	// weapon immunity inside modifyWeaponDamage clears `critical` (Actor.cpp:9748–9751)
 	const { ctx, used, displayed } = attackCtx({ modifyResult: { damage: 0, critical: false } });
 	Actor.prototype.performAttack.call(ctx, 1); // gameTime 1: 0 === Timers.lastAttack 0 would early-return
 	assert.equal(used.length, 1);
@@ -338,7 +338,7 @@ test("PerformAttack: an unmodified critical keeps UI_CRITICAL and the feedback",
 	assert.ok(displayed.includes(HCStrings.CriticalHit));
 });
 
-test("APR-2: the initiative product wraps before dividing and the next swing uses round size (Actor.cpp:7455–7486)", () => {
+test("APR-2: the initiative product wraps before dividing and the next swing uses round size (Actor.cpp:7495–7526)", () => {
 	const { ctx, used } = attackCtx({ modifyResult: { damage: 12, critical: true } });
 	ctx.Timers.roundStart = 1;
 	ctx.attackcount = 2;
@@ -357,7 +357,7 @@ test("APR-2: the initiative product wraps before dividing and the next swing use
 	assert.equal(ctx.Timers.nextAttack, firstSwing + 3);
 });
 
-test("CRI-1: a stored negative critical bonus leaves ordinary hits in both rulesets (Actor.cpp:7530–7542)", () => {
+test("CRI-1: a stored negative critical bonus leaves ordinary hits in both rulesets (Actor.cpp:7570–7582)", () => {
 	for (const third of [false, true]) {
 		const { ctx, used } = attackCtx({});
 		ctx.third = third;
@@ -375,7 +375,7 @@ test("CRI-1: a stored negative critical bonus leaves ordinary hits in both rules
 	}
 });
 
-test("CRI-2: a negative fumble modifier lets a natural one hit an immobile target (Actor.cpp:7566–7573,7604–7610)", () => {
+test("CRI-2: a negative fumble modifier lets a natural one hit an immobile target (Actor.cpp:7606–7613,7644–7650)", () => {
 	const { ctx, target, used, displayed } = attackCtx({
 		modifyResult: { damage: 4, critical: false },
 	});
@@ -388,7 +388,7 @@ test("CRI-2: a negative fumble modifier lets a natural one hit an immobile targe
 	assert.ok(!displayed.includes(HCStrings.CriticalMiss));
 });
 
-test("CRI-3: high-bit phasing concealment is evaluated before the attack roll (Actor.cpp:7512–7522)", () => {
+test("CRI-3: high-bit phasing concealment is evaluated before the attack roll (Actor.cpp:7552–7562)", () => {
 	const { ctx, target, used, displayed } = attackCtx({
 		modifyResult: { damage: 12, critical: false },
 	});
@@ -409,9 +409,9 @@ test("CRI-3: high-bit phasing concealment is evaluated before the attack roll (A
 	assert.deepEqual(displayed, [HCStrings.ConcealedMiss]);
 });
 
-// --- Actor::Unusable level/ability tail (Actor.cpp:10290–10327) -------------------------
+// --- Actor::Unusable level/ability tail (Actor.cpp:10364–10401) -------------------------
 
-test("Unusable: MinLevel and ability requirements return CantUseItem (Actor.cpp:10290–10327)", () => {
+test("Unusable: MinLevel and ability requirements return CantUseItem (Actor.cpp:10364–10401)", () => {
 	const mk = (stats, item) => {
 		const ctx = {
 			third: false,

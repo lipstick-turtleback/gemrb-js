@@ -95,7 +95,7 @@ export class ColorCycle {
 /**
  * GlobalColorCycle (GUIAnimation.cpp:11) — "used to synchronize the various
  * 'selected' Actor color animations" (GUIAnimation.h:88–89). Upstream advances it
- * once per frame from the main loop (Interface.cpp:1061 `GlobalColorCycle.AdvanceTime(time)`);
+ * once per frame from the main loop (Interface.cpp:1062 `GlobalColorCycle.AdvanceTime(time)`);
  * consumers: Button::DrawSelf pulsating border (Button.cpp:234),
  * GameControl.cpp:319/401 and Selectable.cpp:45.
  */
@@ -180,7 +180,7 @@ export class ColorAnimation extends GUIAnimation {
 	}
 }
 
-/** SpriteAnimation (GUIAnimation.h:124, GUIAnimation.cpp:61–82) — a BAM Animation wrapper. */
+/** SpriteAnimation (GUIAnimation.h:125, GUIAnimation.cpp:61–82) — a BAM Animation wrapper. */
 export class SpriteAnimation extends GUIAnimation {
 	constructor(anim) {
 		super(0); // GUIAnimation(/*anim->starttime*/ 0) — GUIAnimation.cpp:62
@@ -189,7 +189,7 @@ export class SpriteAnimation extends GUIAnimation {
 		this.current = anim.currentFrame(); // GUIAnimation.cpp:65
 	}
 
-	/** Animation::Flags& flags + gameAnimation reference members (GUIAnimation.h:125–126) — getters. */
+	/** Animation::Flags& flags + gameAnimation reference members (GUIAnimation.h:126–127) — getters. */
 	get flags() {
 		return this.anim.flags;
 	}

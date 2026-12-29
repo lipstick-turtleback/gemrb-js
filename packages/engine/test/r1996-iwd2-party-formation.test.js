@@ -139,7 +139,7 @@ function scene({ portraits = [], partySize = 3, partyIdx = 0, slot = 2 } = {}) {
 		getShortName: () => `PC${i + 1}`,
 	}));
 	const svc = {
-		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		// the real binding (GUIScript.cpp:1379–1395), so the fake area must have the real `appendText`
 		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		gameType: "iwd2",
 		getString: (ref) => STR[ref] ?? `#${ref}`,

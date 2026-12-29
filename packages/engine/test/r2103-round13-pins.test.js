@@ -16,7 +16,7 @@ const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: ()
 
 // --- WMT-1 -------------------------------------------------------------------------------------
 
-test("WMT-1: the ambush entry stores the ieDword sentinel, so the map icon stays drawable (WorldMap.cpp:431,44)", () => {
+test("WMT-1: the ambush entry stores the ieDword sentinel, so the map icon stays drawable (WorldMap.cpp:427,44)", () => {
 	// the guard compares the *pattern* (`IconSeq == (ieDword) -1`, WorldMap.cpp:44), so a JS
 	// -1 walks into the animation factory and throws on cycles[-1]
 	const bam = {
@@ -32,7 +32,7 @@ test("WMT-1: the ambush entry stores the ieDword sentinel, so the map icon stays
 	const fixed = new WMPAreaEntry();
 	fixed.IconSeq = 0xffffffff;
 	assert.equal(fixed.getMapIcon(bam), null, "the ieDword sentinel answers no icon");
-	// and SetEncounterArea stores that pattern (WorldMap.cpp:431 writes -1 into an ieDword)
+	// and SetEncounterArea stores that pattern (WorldMap.cpp:427 writes -1 into an ieDword)
 	const src = readFileSync(new URL("../../formats/src/core/WorldMap.js", import.meta.url), "utf8");
 	assert.match(src, /ae\.IconSeq = 0xffffffff;/);
 });
@@ -50,6 +50,6 @@ test("WMT-2/WMT-3: the world-map bags carry the gamedata and the global reader",
 	// which is this bag (createView's `svc`).
 	assert.equal(typeof svc.getGameData, "function", "the alias probe has a GameData seam");
 	assert.ok(svc.getGameData(), "…and the object itself");
-	// WorldMap.cpp:520–541 needs Game::GetGlobal for the WORLDE rows.
+	// WorldMap.cpp:517–538 needs Game::GetGlobal for the WORLDE rows.
 	assert.equal(typeof eng.game?.getGlobal, "function", "the game answers GetGlobal");
 });

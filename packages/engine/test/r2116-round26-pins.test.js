@@ -32,12 +32,12 @@ test("GS-1: DIALOGUE_SCROLLS is read from the feature set, as core->HasFeature d
 	setGameFeatures([GFFlags.DIALOGUE_SCROLLS]);
 	assert.equal(ta.dialogueScrolls, true);
 	ta.setSpeakerPicture("PIC2");
-	assert.equal(ta.speakerPic, "PIC", "TextArea.cpp:254 returns early under DIALOGUE_SCROLLS");
+	assert.equal(ta.speakerPic, "PIC", "TextArea.cpp:262 returns early under DIALOGUE_SCROLLS");
 	setGameFeatures([]);
 });
 
 test("GS-2: a present op 0 means LESS_OR_EQUALS; only an absent op defaults", () => {
-	// GUIScript.cpp:10238 tests `p[9]`, the PyObject pointer.
+	// GUIScript.cpp:10257 tests `p[9]`, the PyObject pointer.
 	const num = (v) => Number(v) | 0;
 	const mode = (v) => (v === undefined || v === null ? DiffMode.GREATER_OR_EQUALS : num(v));
 	assert.equal(mode(0), DiffMode.LESS_OR_EQUALS, "an explicit 0 must survive");
@@ -92,14 +92,14 @@ test("ST26-1: a container store answers AcceptableItemType's whole mask", async 
 		{ ItemResRef: "SW1H01", Usages: [1, 0, 0], Flags: 0 },
 		0,
 	);
-	assert.ok(mask & StoreActionFlags.ID, "the ID bit survives for a bag (GUIScript.cpp:7248)");
+	assert.ok(mask & StoreActionFlags.ID, "the ID bit survives for a bag (GUIScript.cpp:7266)");
 	assert.ok(mask & StoreActionFlags.Steal, "so does Steal");
 	assert.ok(mask & StoreActionFlags.Buy, "and Buy");
 });
 
 test("R26-T1: Range's bound is an int product that wraps", () => {
 	const reach = 65535 + 1;
-	assert.equal(Math.imul(reach, reach) | 0, 0, "65536² wraps to 0, as Triggers.cpp:1576 does");
+	assert.equal(Math.imul(reach, reach) | 0, 0, "65536² wraps to 0, as Triggers.cpp:1586 does");
 	assert.equal(reach * reach, 4294967296, "exact arithmetic would not");
 	const src = source("packages/engine/src/core/GameScript/StatTriggerLinks.js");
 	assert.match(src, /const bound = Math\.imul\(reach, reach\) \| 0;/u);
@@ -173,11 +173,11 @@ test("DLG26-1/DLG26-2: the corrected oracle names and span starts are in place",
 		/`DialogHandler::InitDialog`/u,
 		"the block is InitDialog (DialogHandler.cpp:111–126)",
 	);
-	assert.match(world, /`BeginDialog` is the free function in `GSUtils\.cpp:1109`/u);
+	assert.match(world, /`BeginDialog` is the free function in `GSUtils\.cpp:1135`/u);
 	const handler = source("packages/engine/src/core/DialogHandler.js");
 	assert.match(
 		handler,
-		/DialogHandler\.cpp:420–431/u,
+		/DialogHandler\.cpp:442–453/u,
 		"the span starts on MarkDialogStart, not the blank",
 	);
 });

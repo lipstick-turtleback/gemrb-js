@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1821 — `PulsateBorder`: the lambda inside GameControl::OnMouseOver
-// (GameControl.cpp:1308–1319), which used to be an unwired host seam
+// (GameControl.cpp:1315–1326), which used to be an unwired host seam
 // (`services.pulsateBorder` with `null` on both sides of boot) so a party
 // member's portrait button never pulsed. Ported as engine code: the window is
 // `GetWindow(0, "PORTWIN")` (GUIScriptInterface.cpp:39–43), the control is
@@ -30,7 +30,7 @@ const button = () => {
 };
 const actor = (InParty, selected) => ({ InParty, isSelected: () => selected });
 
-test("r1821 PulsateBorder: an unselected party member gets border + pulse (GameControl.cpp:1316–1318)", () => {
+test("r1821 PulsateBorder: an unselected party member gets border + pulse (GameControl.cpp:1323–1325)", () => {
 	const btn = button();
 	pulsatePortraitBorder(actor(1, false), true, btn);
 	assert.equal(btn.borders[0].enabled, true, "EnableBorder(0, true)");

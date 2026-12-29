@@ -1,14 +1,14 @@
 // The integer law (r2086) — pinned so the three mechanisms cannot rot:
 //
 //   1. STORAGE. `BaseStats`/`Modified` are `Uint32Array`s (`stat_t` = ieDword,
-//      Actor.h:448–452), so a write C++ would wrap is stored as its bit pattern
+//      Actor.h:447–451), so a write C++ would wrap is stored as its bit pattern
 //      and a consumer's `<= 0` becomes C++'s `== 0` for free.
 //   2. BOUNDARY. A port function mirroring a C++ *signed* parameter casts at
 //      entry (`signedStat`), so an effect author's -4 (0xFFFFFFFC on disk) is -4
 //      again — the ATTR-1 shape (`CombatInfo.h:42,95` `HandleFxBonus(int mod,…)`,
-//      `FXOpcodes.cpp:900` `int bonus`, `:3617` `int gold`).
+//      `FXOpcodes.cpp:907` `int bonus`, `:3617` `int gold`).
 //   3. DISPLAY. A label prints through the narrowing accessor, i.e.
-//      `GemRB.GetPlayerStat`'s rule (GUIScript.cpp:6132–6136), so a downed
+//      `GemRB.GetPlayerStat`'s rule (GUIScript.cpp:6150–6154), so a downed
 //      member shows "-10" and never "4294967286".
 //
 // Every case feeds the two's-complement value of a negative number, which is what
@@ -60,7 +60,7 @@ test("law 1: unsigned consumers of a downed actor agree with C++", () => {
 		(actor.getStat(IE.IE_MAXHITPOINTS) - actor.getBase(IE.IE_HITPOINTS)) >>> 0,
 	);
 	assert.equal(dmg, 70);
-	// HP swap (FXOpcodes.cpp:8625): `hpA <= hpB` with hpA downed is false
+	// HP swap (FXOpcodes.cpp:8660): `hpA <= hpB` with hpA downed is false
 	const hpA = actor.getStat(IE.IE_HITPOINTS);
 	const hpB = 30;
 	assert.equal(hpA <= hpB, false);
@@ -102,12 +102,12 @@ test("law 2: MaximumHPModifier's percent arm wraps the product like ieDword*ieDw
 	actor.setBase(IE.IE_MAXHITPOINTS, 100);
 	actor.setBaseHP(100);
 	actor.Modified[IE.IE_HITPOINTS] = 100;
-	// Parameter2 == 2 is the percent arm (FXOpcodes.cpp:1700)
+	// Parameter2 == 2 is the percent arm (FXOpcodes.cpp:1707)
 	const fx = { Parameter1: 0xfffffffb, Parameter2: 2, TimingMode: 0, IsVariable: 0, FirstApply: 0 };
 	desc.fn(null, actor, fx);
 	// 100 * 0xFFFFFFFB wraps to 4294966796, /100 = 42949667 (unsigned division) —
 	// C++'s number, not the exact 4294967291 — and ClampStat then caps the stat at
-	// its maximum (Actor.cpp:2505–2522), exactly as upstream does.
+	// its maximum (Actor.cpp:2508–2525), exactly as upstream does.
 	assert.equal(actor.getStat(IE.IE_MAXHITPOINTS), 32767);
 });
 
@@ -119,12 +119,12 @@ test("law 3: a display read narrows above INT32_MAX like GemRB.GetPlayerStat", (
 	// Actor::HasVisibleHP answers true for a party member; hidden is a claim
 	actor.hasVisibleHP = () => true;
 	assert.equal(getPlayerStat(actor, IE.IE_HITPOINTS), -10);
-	// the hidden-HP arm sits AFTER the narrowing arm (GUIScript.cpp:6132–6147), so
+	// the hidden-HP arm sits AFTER the narrowing arm (GUIScript.cpp:6150–6165), so
 	// it only answers "?" for a value that did not wrap
 	actor.Modified[IE.IE_HITPOINTS] = 40;
 	actor.hasVisibleHP = () => false;
 	assert.equal(getPlayerStat(actor, IE.IE_HITPOINTS), "?");
-	// the boundary is strict `>`, exactly like GUIScript.cpp:6132
+	// the boundary is strict `>`, exactly like GUIScript.cpp:6150
 	const stub = (value) => ({
 		getStat: () => value,
 		getBase: () => value,

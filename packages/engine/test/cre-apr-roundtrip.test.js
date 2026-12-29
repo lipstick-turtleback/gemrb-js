@@ -1,4 +1,4 @@
-// The CRE store/load APR encoding (CREImporter.cpp:1301–1305).
+// The CRE store/load APR encoding (CREImporter.cpp:1305–1309).
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Upstream reads the attacks byte as a signed byte, doubles it and folds anything above
@@ -35,7 +35,7 @@ const importedApr = (numAttacks) => {
 	return actor.getBase(IE.IE_NUMBEROFATTACKS);
 };
 
-test("CRE APR: the stored byte is doubled, then folded by −11 above 10 (CREImporter.cpp:1301)", () => {
+test("CRE APR: the stored byte is doubled, then folded by −11 above 10 (CREImporter.cpp:1305)", () => {
 	// Plain doubling — every value whose double stays ≤ 10.
 	assert.equal(importedApr(0), 0);
 	assert.equal(importedApr(1), 2);

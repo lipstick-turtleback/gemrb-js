@@ -52,7 +52,7 @@ export function nullifySkills(gameData, pc = null) {
 	}
 }
 
-/** Untyped Table.GetValue returns numbers for numeric entries (GUIScript.cpp:660–671). */
+/** Untyped Table.GetValue returns numbers for numeric entries (GUIScript.cpp:658–669). */
 function skillRule(table, row, column) {
 	const text = table.queryField(row, column);
 	const { ok, val } = validSignedNumber(text);
@@ -96,7 +96,7 @@ function saveSkill(pc, table, index, value) {
 	if (value > 0) pc.setBase(table.queryFieldUnsigned(table.getRowName(index), "ID"), value);
 }
 
-/** LevelUp.py:469, LUSkillsSelection.py:241–265,298–318. For advancement
+/** LevelUp.py:460, LUSkillsSelection.py:241–265,298–318. For advancement
  * without a window, preserve manual skills and apply only table grants. */
 export function saveAutomaticSkills(pc, classes, services) {
 	const classSkills = services.gameData.loadTable("clskills", true);
@@ -377,7 +377,7 @@ export function setupSkillsWindow(
 			// Read the current skills; the display shows value incl. mods (:277–289).
 			for (let i = 0; i < skillsTable.getRowCount(); i++) {
 				const skillID = skillsTable.queryFieldUnsigned(skillsTable.getRowName(i), "ID");
-				// GUIScript.cpp:201–221,6132–6136 — convert penalties before
+				// GUIScript.cpp:201–221,6150–6154 — convert penalties before
 				// calculating capacity or a single negative skill consumes the budget.
 				const value = getPlayerStat(pc, skillID, 0, services.hasFeature);
 				const base = getPlayerStat(pc, skillID, 1);

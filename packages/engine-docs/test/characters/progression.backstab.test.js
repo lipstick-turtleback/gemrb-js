@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins the backstab seeding in Actor::CreateDerivedStatsBG (Actor.cpp:10468–10533),
+// Pins the backstab seeding in Actor::CreateDerivedStatsBG (Actor.cpp:10542–10607),
 // which characters/progression.md states as the derived-stats pass: the thief
 // level indexes row 0 of backstab.2da BY COLUMN (:10510–10511), the swashbuckler
 // override (:10501–10502), the min(..., 5) cap (:10515), the (level+7)/4 fallback
@@ -95,7 +95,7 @@ test("the level is clamped to the column COUNT, so one past the last column read
 test("a swashbuckler is pinned to 1 and the table is never consulted (:10500–10502)", () => {
 	const { actor, loads } = actorOf({ thiefLevel: 8, kit: 0x400c, table: backstabTable() });
 	actor.createDerivedStatsBG();
-	// KIT_SWASHBUCKLER = KIT_BASECLASS + 12 = 0x400c (Actor.cpp:607–608).
+	// KIT_SWASHBUCKLER = KIT_BASECLASS + 12 = 0x400c (Actor.cpp:609–610).
 	assert.equal(actor.BaseStats[IE.IE_BACKSTABDAMAGEMULTIPLIER], 1);
 	assert.equal(loads.count, 0);
 	// The same level with a normal kit reads the table: column 8 is 3.

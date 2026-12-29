@@ -1,4 +1,4 @@
-// Synthetic pin for Actor::CalculateSpeedFromRate (Actor.cpp:5387+) + GetSizeCategory:
+// Synthetic pin for Actor::CalculateSpeedFromRate (Actor.cpp:5425+) + GetSizeCategory:
 // BG2 speed = 1500 / movementRate (encumbrance-divided), size category = circleSize.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

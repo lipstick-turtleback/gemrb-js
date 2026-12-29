@@ -60,8 +60,8 @@ function make(over, space = true, gold = 1000) {
 	};
 	const game = {
 		partyGold: gold,
-		// TRADE-STORES-5: the shop must never reach `Game::AddGold` (Game.cpp:1414–1426) —
-		// GUISTORE writes the absolute total through GameSetPartyGold (GUIScript.cpp:4900–4913),
+		// TRADE-STORES-5: the shop must never reach `Game::AddGold` (Game.cpp:1418–1430) —
+		// GUISTORE writes the absolute total through GameSetPartyGold (GUIScript.cpp:4918–4931),
 		// which floats no GotGold/LostGold message.
 		goldCalls: [],
 		addGold(n) {
@@ -168,13 +168,13 @@ test("a partial purchase keeps earlier copies but charges no gold; batch sales u
 	stack.Flags |= IE_INV_ITEM.IDENTIFIED;
 	t.slots.push({ ...stack, Usages: [...stack.Usages] });
 	const gain = t.sess.salePrice(stack);
-	// SellPressed credits SellSum once for ALL selected rows (GUISTORE.py:1131)
+	// SellPressed credits SellSum once for ALL selected rows (GUISTORE.py:1132)
 	assert.deepEqual(t.sess.sellSelected(t.pc, [1, 0]), { ok: true, gain: 2 * gain });
 	assert.equal(t.game.partyGold, 1000 + 2 * gain);
 	assert.equal(t.slots.length, 0);
 });
 
-test("SellSum counts an unidentified (SHOP_ID) item as 1 gold (GUISTORE.py:1226–1227, 1131)", () => {
+test("SellSum counts an unidentified (SHOP_ID) item as 1 gold (GUISTORE.py:1227–1228, 1131)", () => {
 	const t = make();
 	const unknown = { ItemResRef: "SW1H01", Usages: [0, 0, 0], Flags: IE_INV_ITEM.DESTRUCTIBLE };
 	t.slots.push(unknown);
@@ -201,7 +201,7 @@ test("sell: only accepted categories at the buy markup; rooms/drinks/cures charg
 	assert.deepEqual(other.sess.sell(other.pc, 0), { ok: false, reason: "unsellable" });
 	assert.equal(other.slots.length, 1);
 	// identify: the session marks the item and moves NO gold — the aggregate charge is
-	// the GUI script's (GUISTORE.py:1458–1483, `GameSetPartyGold (EndGold)` in the loop;
+	// the GUI script's (GUISTORE.py:1459–1484, `GameSetPartyGold (EndGold)` in the loop;
 	// r2121/ST-21). The old assertion here pinned the divergent per-item debit.
 	const id = make();
 	id.slots.push({ ItemResRef: "SW1H01", Usages: [0, 0, 0], Flags: 0 });
@@ -254,7 +254,7 @@ test("steal: pickpocket skill must beat the roll; success marks the item stolen,
 	assert.equal(caught.calls.failed, 1);
 	assert.equal(caught.slots.length, 0);
 	// THF34-1 (r2127): the comparison is made on the value the *binding* reports. A skill whose
-	// stored dword wrapped negative is −7 upstream (GUIScript.cpp:6134–6137), so the same store
+	// stored dword wrapped negative is −7 upstream (GUIScript.cpp:6152–6155), so the same store
 	// catches it; reading the raw dword here would steal. The seam narrows (boot.js), this keeps
 	// the store's half of the law honest.
 	const negative = mk(-7, 50);
@@ -281,7 +281,7 @@ test("steal: pickpocket skill must beat the roll; success marks the item stolen,
 	}
 });
 
-test("r1354 sell refusal: a full store refuses with the upstream 'Store is full.' log (GUIScript.cpp:7563–7567)", async () => {
+test("r1354 sell refusal: a full store refuses with the upstream 'Store is full.' log (GUIScript.cpp:7581–7585)", async () => {
 	const { addLogWriter, getMainLogLevel, setMainLogLevel, toggleLogging } = await import(
 		"@gemrb-js/formats/core/Logging/Logging.js"
 	);
@@ -322,7 +322,7 @@ test("r1354 sell refusal: a full store refuses with the upstream 'Store is full.
 	assert.equal(t.slots.length, 0);
 });
 
-test("r1355 SellBetweenStores: copies move store→bag with per-copy capacity check and upstream log (GUIScript.cpp:7388–7411)", async () => {
+test("r1355 SellBetweenStores: copies move store→bag with per-copy capacity check and upstream log (GUIScript.cpp:7406–7429)", async () => {
 	const { addLogWriter, getMainLogLevel, setMainLogLevel, toggleLogging } = await import(
 		"@gemrb-js/formats/core/Logging/Logging.js"
 	);
@@ -342,7 +342,7 @@ test("r1355 SellBetweenStores: copies move store→bag with per-copy capacity ch
 	);
 	assert.equal(dest.items[0].Flags & IE_INV_ITEM.SELECTED, 0, "SELECTED cleared on transfer");
 
-	// steal marks the transferred copy stolen (GUIScript.cpp:7392–7394)
+	// steal marks the transferred copy stolen (GUIScript.cpp:7410–7412)
 	const t2 = make();
 	const src2 = t2.sess.store.items[0];
 	src2.PurchasedAmount = 1;
@@ -350,7 +350,7 @@ test("r1355 SellBetweenStores: copies move store→bag with per-copy capacity ch
 	t2.sess.sellBetweenStores(src2, StoreActionFlags.Steal, dest2);
 	assert.equal(dest2.items[0].Flags & IE_INV_ITEM.STOLEN, IE_INV_ITEM.STOLEN);
 
-	// a full destination stops the transfer mid-way with the upstream log (GUIScript.cpp:7397–7400)
+	// a full destination stops the transfer mid-way with the upstream log (GUIScript.cpp:7415–7418)
 	const t3 = make();
 	const src3 = t3.sess.store.items[0];
 	src3.PurchasedAmount = 2;
@@ -387,7 +387,7 @@ test("r1355 SellBetweenStores: copies move store→bag with per-copy capacity ch
 	assert.equal(full.getRealStockSize(), 2, "destination at capacity (2 entries, Capacity 2)");
 });
 
-test("r1357 FEAT_MERCANTILE_BACKGROUND shifts the markup ±5 in both modes (GUISTORE.py:1760–1766)", () => {
+test("r1357 FEAT_MERCANTILE_BACKGROUND shifts the markup ±5 in both modes (GUISTORE.py:1763–1769)", () => {
 	const t = make(); // SW1H01: price 100, SellMarkup 100, BuyMarkup 50, Depreciation 10, stock 2
 	const sellBase = t.sess.price("sell", "SW1H01", 1, 1);
 	const buyBase = t.sess.price("buy", "SW1H01", 1, 1);
@@ -400,7 +400,7 @@ test("r1357 FEAT_MERCANTILE_BACKGROUND shifts the markup ±5 in both modes (GUIS
 	assert.equal(t.sess.price("sell", "SW1H01", 1, 1), 100, "no feat: unchanged");
 });
 
-test("r1358 FindStoreItem semantics: infinite stock counts 0, duplicate entries count only the first (GUIScript.cpp:7301–7329)", () => {
+test("r1358 FindStoreItem semantics: infinite stock counts 0, duplicate entries count only the first (GUIScript.cpp:7319–7347)", () => {
 	const t = make({
 		saleItems: [
 			{
@@ -446,7 +446,7 @@ test("ChangeStoreItem (GUIScript binding law): buy/steal move the selected copie
 	assert.equal(t.sess.store.items.length, 0, "sold out entry is removed");
 	assert.equal(t.game.partyGold, 1000, "the calling script owns gold accounting");
 
-	// steal forces exactly one copy (GUIScript.cpp:7502–7504)
+	// steal forces exactly one copy (GUIScript.cpp:7520–7522)
 	const steal = make();
 	assert.equal(steal.sess.changeStoreItem(steal.pc, 0, StoreActionFlags.Steal), ASI.SUCCESS);
 	assert.equal(steal.pc.inventory.storeCalls.at(-1)[1], StoreActionType.Steal);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/magic/spell-disruption.md §"Miscast chance and Spellcraft": the IWD2
-// Spellcraft check, driven through the real Scriptable::SpellcraftCheck (Scriptable.cpp:1180–1213;
+// Spellcraft check, driven through the real Scriptable::SpellcraftCheck (Scriptable.cpp:1183–1216;
 // port core/Scriptable/Scriptable.js:1201). The law, and the two ways to get it wrong:
 //   gate   — third edition, a caster, that caster hostile (EA > EA_CONTROLLABLE) and an area;
 //   radius — GetAllActorsInRadius(caster.Pos, GA_NO_DEAD|NO_ENEMY|NO_SELF|NO_UNSCHEDULED,

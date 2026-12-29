@@ -6,12 +6,12 @@
 //    `NewStat(IE_FORCESURGE, MOD_ABSOLUTE, Parameter2)` (EffectQueue.h:102): the value
 //    written is the constant 1, Parameter1 is ignored, and Parameter2 is the modifier
 //    *type* (MOD_ABSOLUTE = 1, Actor.h:63; an unknown type hits NewStat's default arm,
-//    Actor.cpp:3453–3454);
+//    Actor.cpp:3463–3464);
 //  - `SpellCast` consumes it: `Modified[IE_FORCESURGE] == 1` removes every live
-//    ForceSurgeModifier whose *Parameter2* is 1 (Scriptable.cpp:1403–1407,
-//    EffectQueue.cpp:1572–1585), which is what makes the record one-shot;
+//    ForceSurgeModifier whose *Parameter2* is 1 (Scriptable.cpp:1406–1410,
+//    EffectQueue.cpp:1575–1588), which is what makes the record one-shot;
 //  - the Parameter1 twin is a different matcher (`RemoveAllEffectsWithParam1`,
-//    EffectQueue.cpp:1594–1598), so the two must not be swapped.
+//    EffectQueue.cpp:1597–1601), so the two must not be swapped.
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -99,7 +99,7 @@ function queueWith(records) {
 }
 
 test("the queue's removal matchers: Parameter2 by default, Parameter1 on request", () => {
-	// EffectQueue.cpp:1572–1585 removes on Parameter2; :1594–1598 is the Parameter1 twin.
+	// EffectQueue.cpp:1575–1588 removes on Parameter2; :1594–1598 is the Parameter1 twin.
 	const byParam2 = queueWith([
 		[5, 1],
 		[1, 0],

@@ -2,7 +2,7 @@
 // Pre-game GUI phase: the engine's start menu, campaign menus and character generation
 // scripts run on an engine WindowManager drawn to the canvas, fed by the same EventMgr path
 // as the in-game HUD. Upstream, Interface::Main keeps running HandleFlags/DrawWindows
-// before any game window exists (Interface.cpp:1029–1100); this host loop is that slice.
+// before any game window exists (Interface.cpp:1030–1101); this host loop is that slice.
 // The script it runs is the one bootEngine armed at Init (`SetNextScript("Start")`,
 // Interface.cpp:408) — the engine decides the entry, not the host. It ends when HandleFlags'
 // QF_ENTERGAME reaches the host enterGame seam (Interface.cpp:852–884), and resolves with
@@ -21,7 +21,7 @@ export async function runMenus({ eng, video, windows }, { saveConfig, signal: bo
 	eng.guiHooks.windowServices.saveConfig = saveConfig;
 
 	// Input arrives the upstream way: boot gave the SDL driver this same EventMgr
-	// (Interface.cpp:1086–1092), and `video.swapBuffers()` below runs PollEvents/ProcessEvent
+	// (Interface.cpp:1087–1093), and `video.swapBuffers()` below runs PollEvents/ProcessEvent
 	// on what createSDLInput fed @gemrb-js/sdl (audit-host-input-drivers HIN-1). No host listeners.
 	const listeners = new AbortController();
 	const { signal } = listeners;

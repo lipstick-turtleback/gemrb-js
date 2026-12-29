@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins packages/engine-docs/mechanics/interface/interaction.md §1/§2: the cursor selection law
-// (UpdateCursor, GameControl.cpp:1428–1490) and the target-mode → sprite map.
+// (UpdateCursor, GameControl.cpp:1435–1497) and the target-mode → sprite map.
 // packages/engine-docs/test/world/doors.test.js already pins the door share of the hover/click law.
 
 import assert from "node:assert/strict";
@@ -51,7 +51,7 @@ function cursorCtx({
 		services: { getSpecialSpell: () => special },
 		gameMousePos: () => new Point(10, 20),
 		currentArea: () => ({
-			// Area::GetCursor (Map.cpp:939–948 hands the ground cursor); the door/region
+			// Area::GetCursor (Map.cpp:921–930 hands the ground cursor); the door/region
 			// overrides below stand in for TileMap's own GetCursor calls.
 			getCursor: () => base,
 			getActorAt: () => null,
@@ -72,7 +72,7 @@ const run = (ctx) => {
 	return ctx.lastCursor;
 };
 
-test("UpdateCursor: EA decision — hostile, goodbutred, talkable, else normal (GameControl.cpp:1433–1446)", () => {
+test("UpdateCursor: EA decision — hostile, goodbutred, talkable, else normal (GameControl.cpp:1440–1453)", () => {
 	// >= EA_EVILCUTOFF (200) → attack
 	assert.equal(
 		run(cursorCtx({ lastActor: actor({ [IE.IE_EA]: 200 }) })),
@@ -94,7 +94,7 @@ test("UpdateCursor: EA decision — hostile, goodbutred, talkable, else normal (
 	assert.equal(run(cursorCtx({ lastActor: actor({ [IE.IE_EA]: 2 }) })), IE_CURSOR.IE_CURSOR_NORMAL);
 });
 
-test("UpdateCursor: NOCIRCLE and bird early-returns leave lastCursor alone (GameControl.cpp:1430–1437)", () => {
+test("UpdateCursor: NOCIRCLE and bird early-returns leave lastCursor alone (GameControl.cpp:1437–1444)", () => {
 	// A bird (DNJ_BIRD = 3) returns before the EA decision — even a hostile one.
 	const bird = actor({ [IE.IE_EA]: 255, [IE.IE_DONOTJUMP]: 3 });
 	assert.equal(
@@ -112,7 +112,7 @@ test("UpdateCursor: NOCIRCLE and bird early-returns leave lastCursor alone (Game
 	assert.equal(run(cursorCtx({ lastActor: hostileNoCircle })), IE_CURSOR.IE_CURSOR_ATTACK);
 });
 
-test("UpdateCursor: the frozen/stoned gray bit is `& (STATE_CANTMOVE ^ STATE_SLEEP)` (GameControl.cpp:1440–1443)", () => {
+test("UpdateCursor: the frozen/stoned gray bit is `& (STATE_CANTMOVE ^ STATE_SLEEP)` (GameControl.cpp:1447–1450)", () => {
 	const talk = (state) =>
 		run(cursorCtx({ lastActor: actor({ [IE.IE_EA]: 100, [IE.IE_STATE_ID]: state }) }));
 	// STATE_SLEEP is INSIDE STATE_CANTMOVE, so the upstream XOR drops it: a sleeping
@@ -124,7 +124,7 @@ test("UpdateCursor: the frozen/stoned gray bit is `& (STATE_CANTMOVE ^ STATE_SLE
 	assert.equal(talk(IE.STATE_SLEEP | IE.STATE_STUNNED), IE_CURSOR.IE_CURSOR_TALK | GRAY);
 });
 
-test("UpdateCursor: target modes override the hover cursor and add their gray rules (GameControl.cpp:1449–1485)", () => {
+test("UpdateCursor: target modes override the hover cursor and add their gray rules (GameControl.cpp:1456–1492)", () => {
 	// Talk with no actor is gray; with a healthy actor it is not.
 	assert.equal(run(cursorCtx({ targetMode: TargetMode.Talk })), IE_CURSOR.IE_CURSOR_TALK | GRAY);
 	assert.equal(
@@ -188,7 +188,7 @@ test("UpdateCursor: target modes override the hover cursor and add their gray ru
 	assert.equal(run(cursorCtx({ targetMode: TargetMode.Pick })), IE_CURSOR.IE_CURSOR_STEALTH | GRAY);
 });
 
-test("UpdateCursor: an invalid ground cursor latches BLOCKED; a negative nextCursor keeps lastCursor (GameControl.cpp:1360–1363,1487–1489)", () => {
+test("UpdateCursor: an invalid ground cursor latches BLOCKED; a negative nextCursor keeps lastCursor (GameControl.cpp:1367–1370,1494–1496)", () => {
 	assert.equal(run(cursorCtx({ base: IE_CURSOR.IE_CURSOR_INVALID })), IE_CURSOR.IE_CURSOR_BLOCKED);
 	// Pick mode over a travel region: the region's cursor is INVALID for a non-travel mode,
 	// which latches BLOCKED before the actor test — not STEALTH.
@@ -199,7 +199,7 @@ test("UpdateCursor: an invalid ground cursor latches BLOCKED; a negative nextCur
 	);
 });
 
-test("GetTargetActionCursor: each target mode names its cursor (GameControl.cpp:1256–1282)", () => {
+test("GetTargetActionCursor: each target mode names its cursor (GameControl.cpp:1263–1289)", () => {
 	const seen = [];
 	const ctx = {
 		services: {

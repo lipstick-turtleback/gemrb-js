@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1833 (plan §7.1 step 2): StatTriggerLinks' actor/area state triggers carried bare markers.
-// Oracles: IsFacingSavedRotation (Triggers.cpp:3364–3375), OriginalClass (:4585–4595),
+// Oracles: IsFacingSavedRotation (Triggers.cpp:3374–3385), OriginalClass (:4585–4595),
 // StoryModeOn (:3562–3570), IsInGuardianMantle (:4143–4154), AreaRestDisabled (:2965–2975),
 // FallenPaladin/Ranger (:3525–3543), IsPlayerNumber (:3726–3740), PCCanSeePoint (:3742–3749),
 // IsCreatureAreaFlag (:3766–3778).
@@ -33,7 +33,7 @@ const rt = ({ target = null, game = {}, dictionary = null } = {}) => ({
 
 const trig = (o = {}) => ({ int0Parameter: 0, ...o });
 
-test("IsFacingSavedRotation compares the facing against IE_SAVEDFACE (Triggers.cpp:3364–3375)", () => {
+test("IsFacingSavedRotation compares the facing against IE_SAVEDFACE (Triggers.cpp:3374–3385)", () => {
 	const facing = mkActor({ orientation: 8, stats: { [IE.IE_SAVEDFACE]: 8 } });
 	assert.equal(handlers.isfacingsavedrotation(null, trig(), rt({ target: facing })), 1);
 	const turned = mkActor({ orientation: 4, stats: { [IE.IE_SAVEDFACE]: 8 } });
@@ -41,13 +41,13 @@ test("IsFacingSavedRotation compares the facing against IE_SAVEDFACE (Triggers.c
 	assert.equal(handlers.isfacingsavedrotation(null, trig(), rt({ target: null })), 0);
 });
 
-test("OriginalClass asks wasClass(int0) (Triggers.cpp:4585–4595)", () => {
+test("OriginalClass asks wasClass(int0) (Triggers.cpp:4595–4605)", () => {
 	const actor = mkActor({ classes: [2] });
 	assert.equal(handlers.originalclass(null, trig({ int0Parameter: 2 }), rt({ target: actor })), 1);
 	assert.equal(handlers.originalclass(null, trig({ int0Parameter: 3 }), rt({ target: actor })), 0);
 });
 
-test("StoryModeOn reads the 'Story Mode' dictionary entry, defaulting to off (Triggers.cpp:3562–3570)", () => {
+test("StoryModeOn reads the 'Story Mode' dictionary entry, defaulting to off (Triggers.cpp:3572–3580)", () => {
 	assert.equal(
 		handlers.storymodeon(null, trig(), rt({ dictionary: new Map([["Story Mode", 1]]) })),
 		1,
@@ -59,14 +59,14 @@ test("StoryModeOn reads the 'Story Mode' dictionary entry, defaulting to off (Tr
 	assert.equal(handlers.storymodeon(null, trig(), rt()), 0, "no dictionary → GemRB's zero default");
 });
 
-test("IsInGuardianMantle tests the GUARDIAN immunity bit (Triggers.cpp:4143–4154)", () => {
+test("IsInGuardianMantle tests the GUARDIAN immunity bit (Triggers.cpp:4153–4164)", () => {
 	const warded = mkActor({ stats: { [IE.IE_IMMUNITY]: IMM.GUARDIAN } });
 	assert.equal(handlers.isinguardianmantle(null, trig(), rt({ target: warded })), 1);
 	const other = mkActor({ stats: { [IE.IE_IMMUNITY]: 0x40000000 } });
 	assert.equal(handlers.isinguardianmantle(null, trig(), rt({ target: other })), 0);
 });
 
-test("AreaRestDisabled reads AreaFlags bit 2 and answers 1 without a map (Triggers.cpp:2965–2975)", () => {
+test("AreaRestDisabled reads AreaFlags bit 2 and answers 1 without a map (Triggers.cpp:2975–2985)", () => {
 	const area = (flags) => ({ AreaFlags: flags });
 	const sender = (map) => ({ getCurrentArea: () => map });
 	assert.equal(handlers.arearestdisabled(sender(area(2)), trig(), rt()), 1);
@@ -78,7 +78,7 @@ test("AreaRestDisabled reads AreaFlags bit 2 and answers 1 without a map (Trigge
 	);
 });
 
-test("FallenPaladin/Ranger read the sender's MC flags (Triggers.cpp:3525–3543)", () => {
+test("FallenPaladin/Ranger read the sender's MC flags (Triggers.cpp:3535–3553)", () => {
 	// Both laws read the *sender*, not the resolved target — that difference is the pin.
 	const fallenPaladin = mkActor({ stats: { [IE.IE_MC_FLAGS]: IE.MC_FALLEN_PALADIN } });
 	assert.equal(handlers.fallenpaladin(fallenPaladin, trig(), rt()), 1);
@@ -89,7 +89,7 @@ test("FallenPaladin/Ranger read the sender's MC flags (Triggers.cpp:3525–3543)
 	assert.equal(handlers.fallenpaladin(mkActor(), trig(), rt({ target: fallenPaladin })), 0);
 });
 
-test("IsPlayerNumber resolves a 1-based party slot and compares IsPlayerNumber (Triggers.cpp:3726–3740)", () => {
+test("IsPlayerNumber resolves a 1-based party slot and compares IsPlayerNumber (Triggers.cpp:3736–3750)", () => {
 	const actor = mkActor({ InParty: 3 });
 	const game = { getPC: (index) => (index === 2 ? { InParty: 3 } : null) };
 	assert.equal(
@@ -107,7 +107,7 @@ test("IsPlayerNumber resolves a 1-based party slot and compares IsPlayerNumber (
 	);
 });
 
-test("PCCanSeePoint asks the current area's visibility (Triggers.cpp:3742–3749)", () => {
+test("PCCanSeePoint asks the current area's visibility (Triggers.cpp:3752–3759)", () => {
 	const point = { x: 10, y: 20 };
 	const visible = { getCurrentArea: () => ({ isVisible: (p) => p === point }) };
 	assert.equal(handlers.pccanseepoint(null, { pointParameter: point }, rt({ game: visible })), 1);
@@ -117,7 +117,7 @@ test("PCCanSeePoint asks the current area's visibility (Triggers.cpp:3742–3749
 	);
 });
 
-test("IsCreatureAreaFlag masks the target's MC flags with int0 (Triggers.cpp:3766–3778)", () => {
+test("IsCreatureAreaFlag masks the target's MC flags with int0 (Triggers.cpp:3776–3788)", () => {
 	const actor = mkActor({ stats: { [IE.IE_MC_FLAGS]: IE.MC_FALLEN_PALADIN } });
 	assert.equal(
 		handlers.iscreatureareaflag(

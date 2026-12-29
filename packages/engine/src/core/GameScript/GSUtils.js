@@ -69,10 +69,10 @@ const { ST_ACTOR, ST_AREA, ST_GLOBAL, ST_TRIGGER, ST_PROXIMITY, ST_TRAVEL, ST_DO
 	ScriptableType;
 const asActor = (entity) => (entity?.Type === ST_ACTOR ? entity : null);
 
-// DisplayStringCore/DisplayStringCoreVC (GSUtils.cpp:434–559) are ported below; boot.js only
+// DisplayStringCore/DisplayStringCoreVC (GSUtils.cpp:436–561) are ported below; boot.js only
 // injects their services (TLK, fog, audio, overhead text) and calls these exports.
 
-/** SetMarkedSpell (Actions.cpp:5687–5703), also used by Triggers.cpp:2343–2349. */
+/** SetMarkedSpell (Actions.cpp:5715–5731), also used by Triggers.cpp:2353–2359. */
 export function setMarkedSpell(sender, spellID) {
 	const actor = asActor(sender);
 	if (!actor) return;
@@ -82,7 +82,7 @@ export function setMarkedSpell(sender, spellID) {
 	actor.objects.LastMarkedSpell = spellID;
 }
 
-/** CreateMovementEffect (GSUtils.cpp:1365–1381, Interface.cpp:3679–3721). */
+/** CreateMovementEffect (GSUtils.cpp:1391–1407, Interface.cpp:3677–3719). */
 export function createMovementEffect(game, actor, area, position, face) {
 	const apply = prepareMovementEffect(game, actor, area, face);
 	if (!apply) return false;
@@ -94,7 +94,7 @@ export function createMovementEffect(game, actor, area, position, face) {
 // Keep the effect application after authored loading art and departure visuals.
 function prepareMovementEffect(game, actor, area, face) {
 	if (resRefEquals(actor.AreaName, area)) return null;
-	// GSUtils.cpp:1369 — core->config.SaveAsOriginal; `game.services.saveAsOriginal` was never
+	// GSUtils.cpp:1395 — core->config.SaveAsOriginal; `game.services.saveAsOriginal` was never
 	// set, so IWD2 moved non-party NPCs it should leave in place (CHU-97).
 	if (game.svc().hasFeature(GFFlags.RULES_3ED) && getConfig()?.SaveAsOriginal && !actor.InParty) {
 		// IWD2 original saves fake success for nonparty NPCs.
@@ -125,7 +125,7 @@ function prepareMovementEffect(game, actor, area, face) {
 	};
 }
 
-/** Async resource seam for synchronous GetMap in GSUtils.cpp:1382–1395 — verified,
+/** Async resource seam for synchronous GetMap in GSUtils.cpp:1408–1425 — verified,
  * unit-tested (r1854-gsutils-travel-dialog.test.js). */
 export function scriptTravelPending(game, actor, area) {
 	return Boolean(
@@ -138,8 +138,8 @@ export function scriptTravelPending(game, actor, area) {
 }
 
 /**
- * Port seam for Actions.cpp:732–743,2671–2684,3194–3235. GemRB can load the
- * direct destination synchronously (GSUtils.cpp:1382–1395). A host resource cache
+ * Port seam for Actions.cpp:732–743,2674–2687,3197–3238. GemRB can load the
+ * direct destination synchronously (GSUtils.cpp:1408–1425). A host resource cache
  * miss holds the action and its followers until the destination is prepared.
  * Returns true only for a successful direct move. — verified, unit-tested (r1854-gsutils-travel-dialog.test.js).
  */
@@ -162,9 +162,9 @@ export function moveActorWithTravelEffect(
 	return moveBetweenAreasCore(game, actor, area, position, face, true);
 }
 
-/** MoveBetweenAreasCore (GSUtils.cpp:1382–1417). A failed load keeps the source intact. */
+/** MoveBetweenAreasCore (GSUtils.cpp:1408–1447). A failed load keeps the source intact. */
 export function moveBetweenAreasCore(game, actor, area, position, face, adjust) {
-	// GSUtils.cpp:1384–1386 — the unconditional entry log, before the map switch (and before
+	// GSUtils.cpp:1410–1412 — the unconditional entry log, before the map switch (and before
 	// any of the failure paths below, which upstream also traverses after logging).
 	Log(
 		LogLevel.MESSAGE,
@@ -216,21 +216,21 @@ export function moveBetweenAreasCore(game, actor, area, position, face, adjust) 
 	return true;
 }
 
-/** MIC (GSUtils.h:54–60) — verified, unit-tested (batch82-cast-end.test.js). */
+/** MIC (GSUtils.h:53–59) — verified, unit-tested (batch82-cast-end.test.js). */
 export const MIC = Object.freeze({ Invalid: -2, Full: -1, NoItem: 0, GotItem: 1 });
 
-/** MNT (GSUtils.h:62–67) — verified, unit-tested (move-nearer.test.js). */
+/** MNT (GSUtils.h:61–66) — verified, unit-tested (move-nearer.test.js). */
 export const MNT = Object.freeze({ None: 0, NoRelease: 1, FinalDistance: 2 });
 
 export const GroupType = Object.freeze({ Enemy: 0, PC: 1, Neutral: 2 }); // Matching.h:24–28
 
 /** Upstream logs `Log(ERROR, "GameScript", "Store cannot be opened!")` at every
- * store-open failure (GSUtils.cpp:209,221,238,401); default the injected logger to
+ * store-open failure (GSUtils.cpp:207,219,236,403); default the injected logger to
  * the engine Log so unwired call sites still emit it (rule 12). */
 const storeOpenLog = (level, message) =>
 	Log(level === "error" ? LogLevel.ERROR : LogLevel.WARNING, "GameScript", message);
 
-/** StoreHasItemCore (GSUtils.cpp:217–232). Triggers are deliberately not used
+/** StoreHasItemCore (GSUtils.cpp:215–230). Triggers are deliberately not used
  * (pst style) — they could create infinite loops. The store stays cached: no
  * SaveStore since nothing changed. */
 export function storeHasItemCore(storename, itemname, gameData, log = storeOpenLog) {
@@ -242,7 +242,7 @@ export function storeHasItemCore(storename, itemname, gameData, log = storeOpenL
 	return store.findItem(itemname, false) !== -1;
 }
 
-/** HasItemCore (GSUtils.cpp:370–399) — inventory search, recursing into bags
+/** HasItemCore (GSUtils.cpp:372–401) — inventory search, recursing into bags
  * (a bag's store has the same name as the item). checkItemType is injected
  * (Interface::CheckItemType, slotmatrix lookup). */
 export function hasItemCore(
@@ -271,7 +271,7 @@ export function hasItemCore(
 	return false;
 }
 
-/** RemoveStoreItem (GSUtils.cpp:401–408) — the store changed, so save it. */
+/** RemoveStoreItem (GSUtils.cpp:403–410) — the store changed, so save it. */
 export function removeStoreItem(storeName, itemName, gameData, count = 0, log = storeOpenLog) {
 	const store = gameData.getStore(storeName);
 	if (!store) {
@@ -283,7 +283,7 @@ export function removeStoreItem(storeName, itemName, gameData, count = 0, log = 
 	return true;
 }
 
-/** IsInObjectRect (GSUtils.cpp:1690–1714). */
+/** IsInObjectRect (GSUtils.cpp:1724–1748). */
 export function isInObjectRect(pos, rect, hasAdditionalRect, third) {
 	if (!hasAdditionalRect || !rect || rect.x < 0 || rect.y < 0 || rect.w <= 0) return true;
 	if (third && !rect.origin.isZero()) return false;
@@ -291,7 +291,7 @@ export function isInObjectRect(pos, rect, hasAdditionalRect, third) {
 	return rect.pointInside(pos);
 }
 
-/** GetGroup (GSUtils.cpp:1920–1929). */
+/** GetGroup (GSUtils.cpp:1954–1963). */
 export function getGroup(actor) {
 	const allegiance = actor.getStat(IE.IE_EA);
 	if (allegiance <= IE.EA_GOODCUTOFF) return GroupType.PC;
@@ -300,7 +300,7 @@ export function getGroup(actor) {
 }
 
 /**
- * GetReaction (GSUtils.cpp:69–98) — base 10 + reputation mod (rmodrep) +
+ * GetReaction (GSUtils.cpp:67–96) — base 10 + reputation mod (rmodrep) +
  * charisma mod (rmodchr), minus the 3ed ranger racial-enemy penalty.
  * PC targets use the party reputation; everyone else their own IE_REPUTATION.
  */
@@ -334,7 +334,7 @@ export function getReaction(target, sender, gameData, game, hasFeature = () => f
 }
 
 /**
- * GetHappiness (GSUtils.cpp:100–120) — the happy.2da mood of a party member
+ * GetHappiness (GSUtils.cpp:98–118) — the happy.2da mood of a party member
  * at the given reputation (×10). Non-actors are always 0; unset alignment
  * falls back to neutral; reputation clamps to 10..200.
  */
@@ -353,7 +353,7 @@ export function getHappiness(sender, reputation, gameData) {
 }
 
 /**
- * GetHPPercent (GSUtils.cpp:121–136) — current HP as an integer percent of
+ * GetHPPercent (GSUtils.cpp:119–134) — current HP as an integer percent of
  * max. Non-actors, maxHP < 1 and current HP < 1 all yield 0. Reads the BASE
  * hitpoints (not Modified) and truncates like C++ int division.
  */
@@ -365,7 +365,7 @@ export function getHPPercent(sender) {
 	if (hp1 < 1) return 0;
 	const hp2 = ab.getBase(IE.IE_HITPOINTS) | 0;
 	if (hp2 < 1) return 0;
-	// GSUtils.cpp:136 — int*int product wraps as signed int32 before the /hp1
+	// GSUtils.cpp:134 — int*int product wraps as signed int32 before the /hp1
 	return Math.trunc(Math.imul(hp2, 100) / hp1);
 }
 
@@ -377,7 +377,7 @@ export {
 	resolveSpellNumber,
 } from "@gemrb-js/formats/core/Spell.js";
 
-/** GetSpellDistance (GSUtils.cpp:2019–2046) — verified, unit-tested (spell-distance.test.js). */
+/** GetSpellDistance (GSUtils.cpp:2051–2078) — verified, unit-tested (spell-distance.test.js). */
 export function getSpellDistance(
 	spellRes,
 	sender,
@@ -388,7 +388,7 @@ export function getSpellDistance(
 }
 
 /**
- * ResolveItemName (GSUtils.cpp:195–204) — the item in the actor's slot, if
+ * ResolveItemName (GSUtils.cpp:193–202) — the item in the actor's slot, if
  * the resource exists. The check uses the resource sources without opening the item.
  */
 export function resolveItemName(act, slot, gameData) {
@@ -410,7 +410,7 @@ export const ENEMY_SEES_ORIGIN = 1;
 export const ORIGIN_SEES_ENEMY = 2;
 
 /**
- * GetNearestEnemyOf (GSUtils.cpp:1931–1975) — nearest actor of the opposing
+ * GetNearestEnemyOf (GSUtils.cpp:1965–2008) — nearest actor of the opposing
  * allegiance group; neutral origins have no enemies. Quirk kept: BOTH
  * whoseeswho arms call CanSee in the same direction (candidate sees origin) —
  * upstream never swaps sender/target for ORIGIN_SEES_ENEMY.
@@ -444,7 +444,7 @@ export function getNearestEnemyOf(map, origin, whoseeswho, hasFeature = () => fa
 	return tgts.GetTarget(0, ST_ACTOR);
 }
 
-/** GetNearestOf (GSUtils.cpp:1976–2003) — nearest actor, any allegiance. */
+/** GetNearestOf (GSUtils.cpp:2009–2035) — nearest actor, any allegiance. */
 export function getNearestOf(map, origin, whoseeswho, hasFeature = () => false) {
 	const tgts = new Targets();
 	let i = map.getActorCount(true);
@@ -463,7 +463,7 @@ export function getNearestOf(map, origin, whoseeswho, hasFeature = () => false) 
 }
 
 /**
- * DiffCore (GSUtils.cpp:1890–1917) — the comparison/binary-mode switch the
+ * DiffCore (GSUtils.cpp:1924–1951) — the comparison/binary-mode switch the
  * Difficulty/Range/CheckStat-style triggers use. The default arm is LESS_OR_EQUALS
  * (DiffMode 0), matching upstream's `default: //less or equals`.
  */
@@ -497,7 +497,7 @@ export function diffCore(a, b, mode) {
 }
 
 /**
- * CanSee (GSUtils.cpp:561–599) — validity + same-area + visual-range + LOS.
+ * CanSee (GSUtils.cpp:563–601) — validity + same-area + visual-range + LOS.
  * Non-actor senders use the voodoo range and only get LOS under 3ed.
  */
 export function canSee(sender, target, range, seeflag, hasFeature, halveRange = false) {
@@ -523,7 +523,7 @@ export function canSee(sender, target, range, seeflag, hasFeature, halveRange = 
 }
 
 /**
- * SeeCore (GSUtils.cpp:604–640) — the See/Detect/LOS perception core. extraFlags:
+ * SeeCore (GSUtils.cpp:606–649) — the See/Detect/LOS perception core. extraFlags:
  * 1 = just LOS, 2 = Detect (sees all), 4 = no-hidden. Marks LastSeen/LastMarked/
  * LastTrigger on a successful see.
  */
@@ -555,7 +555,7 @@ export function seeCore(sender, trigger, extraFlags, runtime) {
 }
 
 /**
- * ParamCopyNoOverride (GSUtils.cpp:1737–1751) — verified, unit-tested (gsutils-cores.test.js). A new
+ * ParamCopyNoOverride (GSUtils.cpp:1771–1785) — verified, unit-tested (gsutils-cores.test.js). A new
  * action starts with zero flags; objects[0] (the override target) is dropped.
  * The string parameters are C++ unions with the resref/variable views, so the
  * copy must carry the defineStringUnion aliases too — a plain literal would
@@ -586,7 +586,7 @@ export function paramCopyNoOverride(action) {
 }
 
 /**
- * CreateItemCore (GSUtils.cpp:1485–1509) — verified, unit-tested (r1538-action-addstoreitem.test.js): fill a CREItem from a resref with
+ * CreateItemCore (GSUtils.cpp:1515–1539) — verified, unit-tested (r1538-action-addstoreitem.test.js): fill a CREItem from a resref with
  * charge counts (a=-1 uses the item defaults); explicit charges and expiry are
  * unsigned 16-bit casts, while random-item resolution and sanitization ride seams.
  */
@@ -609,17 +609,17 @@ export function createItemCore(item, resref, a, b, c, expiry = 0, svc = {}) {
 		item.Usages[2] = c & 0xffff;
 	}
 	item.Flags = 0;
-	item.Expired = expiry & 0xffff; // CreateItemCore takes an ieWord (GSUtils.cpp:1485).
+	item.Expired = expiry & 0xffff; // CreateItemCore takes an ieWord (GSUtils.cpp:1515).
 	svc.sanitizeItem?.(item);
 	return true;
 }
 
-/** HandleBitMod (GSUtils.cpp:139–142) — verified, unit-tested (gsutils-cores.test.js): pure SetBits pass-through. */
+/** HandleBitMod (GSUtils.cpp:137–140) — verified, unit-tested (gsutils-cores.test.js): pure SetBits pass-through. */
 export function handleBitMod(value1, value2, opcode) {
 	return setBits(value1, value2, opcode);
 }
 
-/** StoreCountItems (GSUtils.cpp:205–215) — verified, unit-tested (gsutils-cores.test.js). */
+/** StoreCountItems (GSUtils.cpp:203–213) — verified, unit-tested (gsutils-cores.test.js). */
 export function storeCountItems(storeName, itemName, gameData, log = storeOpenLog) {
 	const store = gameData.getStore(storeName);
 	if (!store) {
@@ -630,7 +630,7 @@ export function storeCountItems(storeName, itemName, gameData, log = storeOpenLo
 }
 
 /**
- * GetEntryPoint (GSUtils.cpp:2005–2015) — entries.2da "x.y" lookup; verified,
+ * GetEntryPoint (GSUtils.cpp:2037–2047) — entries.2da "x.y" lookup; verified,
  * unit-tested (gsutils-cores.test.js). sscanf("%d.%d") partial conversion: leading whitespace/sign ok,
  * a missing or non-numeric component stays at the Point default 0
  * (Region.h:60–61); a missing table yields the default Point, not an error.
@@ -644,9 +644,9 @@ export function getEntryPoint(areaname, entryname, gameData) {
 }
 
 /**
- * NumItemsCore (GSUtils.cpp:2551–2569) — verified, unit-tested (gsutils-cores.test.js). Counts stacks
+ * NumItemsCore (GSUtils.cpp:2586–2604) — verified, unit-tested (gsutils-cores.test.js). Counts stacks
  * (CountItems' second arg). resref0Parameter is the 8-char ResRef view of the
- * string0 union (GameScript.h:152–156); the actor inventory fallback to
+ * string0 union (GameScript.h:152–158); the actor inventory fallback to
  * services.inventory is the JS harness seam (upstream: value member).
  */
 export function numItemsCore(sender, parameters, matching) {
@@ -664,7 +664,7 @@ export function numItemsCore(sender, parameters, matching) {
 }
 
 /**
- * GetTalkPositionFromScriptable (GSUtils.cpp:1044–1073) — verified, unit-tested (gsutils-cores.test.js).
+ * GetTalkPositionFromScriptable (GSUtils.cpp:1070–1099) — verified, unit-tested (gsutils-cores.test.js).
  * InfoPoints without a use point talk from TalkPos (NOT TrapLaunch — that is the
  * GetPositionFromScriptable fallthrough below). The upstream default limb leaves
  * the caller's Point untouched; its only caller (BeginDialog, :1184) passes a
@@ -691,7 +691,7 @@ export function getTalkPositionFromScriptable(scr) {
 }
 
 /**
- * GetPositionFromScriptable (GSUtils.cpp:1075–1108) — verified, unit-tested (gsutils-cores.test.js).
+ * GetPositionFromScriptable (GSUtils.cpp:1101–1134) — verified, unit-tested (gsutils-cores.test.js).
  * dest=true differs from the talk variant: an InfoPoint without a use point
  * falls through to the door/container TrapLaunch limb (upstream intentional
  * fallthrough). No upstream caller passes dest=true today (:1632 comment).
@@ -718,7 +718,7 @@ export function getPositionFromScriptable(scr, dest = false) {
 }
 
 /**
- * NumBouncingSpellLevelCore (GSUtils.cpp:2573–2592) — verified, unit-tested (gsutils-cores.test.js).
+ * NumBouncingSpellLevelCore (GSUtils.cpp:2608–2627) — verified, unit-tested (gsutils-cores.test.js).
  * The fxqueue null guard is the JS harness seam (upstream: value member).
  */
 export function numBouncingSpellLevelCore(sender, parameters, matching) {
@@ -731,7 +731,7 @@ export function numBouncingSpellLevelCore(sender, parameters, matching) {
 	return fx ? fx.Parameter1 : 0;
 }
 
-/** NumImmuneToSpellLevelCore (GSUtils.cpp:2596–2615) — verified, unit-tested (gsutils-cores.test.js). */
+/** NumImmuneToSpellLevelCore (GSUtils.cpp:2631–2650) — verified, unit-tested (gsutils-cores.test.js). */
 export function numImmuneToSpellLevelCore(sender, parameters, matching) {
 	const actor = asActor(matching.getScriptableFromObject(sender, parameters));
 	if (!actor?.fxqueue) return 0;
@@ -743,7 +743,7 @@ export function numImmuneToSpellLevelCore(sender, parameters, matching) {
 }
 
 /**
- * ObjectCopy (GSUtils.cpp:1710–1719) — verified, unit-tested (gsutils-cores.test.js). Copies the four
+ * ObjectCopy (GSUtils.cpp:1744–1753) — verified, unit-tested (gsutils-cores.test.js). Copies the four
  * Object members; the spread also carries objectNameVar, the JS view of the
  * objectName union storage (GameScript.h:121–131).
  */
@@ -766,7 +766,7 @@ export function objectCopy(object) {
 }
 
 /**
- * ParamCopy (GSUtils.cpp:1721–1735) — verified, unit-tested (gsutils-cores.test.js). Copies all three
+ * ParamCopy (GSUtils.cpp:1755–1769) — verified, unit-tested (gsutils-cores.test.js). Copies all three
  * objects incl. the override; flags reset to the MakeAction default (0). The
  * string parameters are unions with the resref/variable views — the copy keeps
  * the defineStringUnion aliases (see paramCopyNoOverride).
@@ -796,9 +796,9 @@ export function paramCopy(action) {
 
 /**
  * Port deviation (rule 25; SHAREDACTION-1): upstream queues the action of the cached script itself
- * (GameScript.cpp:2156–2165), so all creatures with one script share it. Actions keep their progress in
- * their parameters (a cast its start in int2, GSUtils.cpp:2266; RandomTurn its count in int0,
- * Actions.cpp:6097), so one creature's progress became another's, and stayed for the next run.
+ * (GameScript.cpp:2189–2198), so all creatures with one script share it. Actions keep their progress in
+ * their parameters (a cast its start in int2, GSUtils.cpp:2295; RandomTurn its count in int0,
+ * Actions.cpp:6125), so one creature's progress became another's, and stayed for the next run.
  * Each queued action is a copy of its own, with the flags of the parsed script.
  */
 export function ownAction(action) {
@@ -807,12 +807,12 @@ export function ownAction(action) {
 	return copy;
 }
 
-/** GetVVCEffect (GSUtils.cpp:933–950) — verified, unit-tested (gsutils-cores.test.js). */
+/** GetVVCEffect (GSUtils.cpp:942–959) — verified, unit-tested (gsutils-cores.test.js). */
 export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = () => {}) {
 	if (!effect) return null;
 	const vvc = gameData.getScriptedAnimation(effect, false);
 	if (!vvc) {
-		log("error", "Failed to create effect."); // GSUtils.cpp:941 — verbatim, no arg upstream
+		log("error", "Failed to create effect."); // GSUtils.cpp:950 — verbatim, no arg upstream
 		return null;
 	}
 	if (iterations > 1) {
@@ -823,7 +823,7 @@ export function getVVCEffect(effect, iterations, gameData, ticksPerSec, log = ()
 	return vvc;
 }
 
-/** GetVVCEffect through the runtime's GameData and clock (GSUtils.cpp:933–950). */
+/** GetVVCEffect through the runtime's GameData and clock (GSUtils.cpp:942–959). */
 function vvcEffect(effect, iterations, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching?.game?.services?.gameData;
 	if (!gameData) {
@@ -838,7 +838,7 @@ function vvcEffect(effect, iterations, runtime) {
 }
 
 /**
- * CreateVisualEffectCore actor overload (GSUtils.cpp:952–958): the effect sticks to the actor.
+ * CreateVisualEffectCore actor overload (GSUtils.cpp:961–967): the effect sticks to the actor.
  * Upstream has no position here; every (Scriptable, Point, …) call is the point overload
  * below, which places it on the area.
  */
@@ -847,7 +847,7 @@ export function createVisualEffectCore(target, effect, iterations, runtime) {
 	if (vvc) target.addVVCell?.(vvc);
 }
 
-/** CreateVisualEffectCore point overload (GSUtils.cpp:960–979): a VEF composition, else a
+/** CreateVisualEffectCore point overload (GSUtils.cpp:969–988): a VEF composition, else a
  * VVC, placed on the area at `position`. The VEF branch was deferred until GetVEFObject existed. */
 export function createVisualEffectCorePoint(sender, position, effect, iterations, runtime) {
 	const area = sender.getCurrentArea();
@@ -879,7 +879,7 @@ export function createVisualEffectCorePoint(sender, position, effect, iterations
 	}
 }
 
-/** StoreGetItemCore (GSUtils.cpp:234–261) — pull an item out of a (bag) store; verified, unit-tested (gsutils-cores.test.js). */
+/** StoreGetItemCore (GSUtils.cpp:232–259) — pull an item out of a (bag) store; verified, unit-tested (gsutils-cores.test.js). */
 export function storeGetItemCore(item, storename, itemname, count, gameData, log = storeOpenLog) {
 	const store = gameData.getStore(storename);
 	if (!store) {
@@ -891,8 +891,8 @@ export function storeGetItemCore(item, storename, itemname, count, gameData, log
 	if (idx === -1) return false;
 	const si = store.getItem(idx, false);
 	item.copySTOItem(si);
-	// GSUtils.cpp:251 — `item.Usages[0] = count;` into a `std::array<ieWord, …>`
-	// (Inventory.h:152), i.e. the count keeps its low 16 bits (UI-INT-6).
+	// GSUtils.cpp:249 — `item.Usages[0] = count;` into a `std::array<ieWord, …>`
+	// (Inventory.h:153), i.e. the count keeps its low 16 bits (UI-INT-6).
 	if (item.MaxStackAmount) item.Usages[0] = count & 0xffff;
 	if (si.InfiniteSupply !== -1) {
 		if (si.AmountInStock > count) si.AmountInStock -= count;
@@ -903,7 +903,7 @@ export function storeGetItemCore(item, storename, itemname, count, gameData, log
 	return true;
 }
 
-/** GetItemContainer (GSUtils.cpp:411–433) — search bags for an item; verified, unit-tested (gsutils-cores.test.js). */
+/** GetItemContainer (GSUtils.cpp:413–435) — search bags for an item; verified, unit-tested (gsutils-cores.test.js). */
 export function getItemContainer(itemslot2, inventory, itemname, count, gameData, checkItemType) {
 	let i = inventory.getSlotCount();
 	while (i--) {
@@ -920,42 +920,42 @@ export function getItemContainer(itemslot2, inventory, itemname, count, gameData
 	return false;
 }
 
-// DisplayStringCore (GSUtils.cpp:468–557) / DisplayStringCoreVC (:434–466).
+// DisplayStringCore (GSUtils.cpp:470–559) / DisplayStringCoreVC (:436–468).
 // svc seams (the platform boundary stays outside): dictionary ("Subtitles"),
 // hasFeature, getStringBlock(strref) → StringBlock,
 // displaymsg, audio {settings, playback}, time {defaultTicksPerSec},
 // inCutScene(), inDialog().
 
-/** SFXChannel voice choice (:523–531): party slot, monster, or dialog. */
+/** SFXChannel voice choice (:525–533): party slot, monster, or dialog. */
 function voiceChannel(sender, flags) {
 	if (!(flags & DSF.CONST)) return SFXChannel.DIALOG;
 	const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
 	if (!actor) return SFXChannel.DIALOG;
-	if (actor.InParty > 0) return SFXChannel.CHAR0 + actor.InParty - 1; // CharN derived (:527)
-	if (actor.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) return SFXChannel.MONSTER; // :529
+	if (actor.InParty > 0) return SFXChannel.CHAR0 + actor.InParty - 1; // CharN derived (:529)
+	if (actor.getStat(IE.IE_EA) >= IE.EA_EVILCUTOFF) return SFXChannel.MONSTER; // :531
 	return SFXChannel.DIALOG;
 }
 
-/** DisplayStringCore (GSUtils.cpp:468–557). */
+/** DisplayStringCore (GSUtils.cpp:470–559). */
 export function displayStringCore(sender, strref, flags = 0, soundpath = null, svc = {}) {
-	// :469 — nothing to show and nothing to hear
+	// :471 — nothing to show and nothing to hear
 	if (strref === ieStrRef.INVALID && !soundpath) return;
 	if (!sender) {
 		Log(LogLevel.ERROR, "GameScript", `displayStringCore: no sender for ${strref}`);
 		return;
 	}
 
-	// :472–479 — subtitles on: echo to the console unless the head text is
-	// outside the sender area's visible fog (GSUtils.cpp:474–478).
+	// :474–481 — subtitles on: echo to the console unless the head text is
+	// outside the sender area's visible fog (GSUtils.cpp:476–480).
 	const charactersubtitles = svc.dictionary?.get?.("Subtitles", 0) ?? 0;
 	let f = flags;
 	if (
 		charactersubtitles &&
 		(!(f & DSF.HEAD) || sender.getCurrentArea?.()?.isVisible?.(sender.Pos))
 	) {
-		f |= DSF.CONSOLE; // :478
+		f |= DSF.CONSOLE; // :480
 	}
-	// :481–487 — onscreen-text games (PST) never console-echo; an actor's
+	// :483–489 — onscreen-text games (PST) never console-echo; an actor's
 	// string without subtitles is speech only, but area strings stay
 	if (
 		svc.hasFeature?.(GFFlags.ONSCREEN_TEXT) ||
@@ -964,27 +964,27 @@ export function displayStringCore(sender, strref, flags = 0, soundpath = null, s
 		f &= ~DSF.CONSOLE;
 	}
 
-	// :489–499 — the string block's own sound wins when none was given
+	// :491–501 — the string block's own sound wins when none was given
 	let path = soundpath;
 	if (!path || path[0] === "\0") {
 		const sb = svc.getStringBlock?.(strref) ?? {
 			text: svc.getString?.(strref) ?? "",
 			Sound: "",
 		};
-		if (sb.Sound) path = sb.Sound; // :492–495
+		if (sb.Sound) path = sb.Sound; // :494–497
 		if (sb.text) {
-			// :497–510 console limb (sound delayed: the length is needed first)
+			// :499–512 console limb (sound delayed: the length is needed first)
 			if (f & DSF.CONSOLE && svc.displaymsg) {
 				if (f & DSF.NONAME) {
-					svc.displaymsg.displayStringSimple?.(sb.text); // :503 DisplayString(text)
+					svc.displaymsg.displayStringSimple?.(sb.text); // :505 DisplayString(text)
 				} else {
-					// :506–509 white, party colour for party speakers
+					// :508–511 white, party colour for party speakers
 					const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
 					const color = actor?.InParty ? GUIColors.MSGPARTY : GUIColors.MSG;
 					svc.displaymsg.displayStringNameRef?.(strref, color, sender, 0);
 				}
 			}
-			// :512–517 head / area limbs
+			// :514–519 head / area limbs
 			if (f & (DSF.HEAD | DSF.AREA)) {
 				sender.overHead?.setText?.(sb.text, true, Boolean(f & DSF.APPEND));
 				if (f & DSF.AREA) sender.overHead?.fixPos?.(new Point(sender.Pos.x, sender.Pos.y));
@@ -992,7 +992,7 @@ export function displayStringCore(sender, strref, flags = 0, soundpath = null, s
 		}
 	}
 
-	// :521–556 audio limb
+	// :523–558 audio limb
 	if (path && path[0] && !(f & DSF.SILENT)) {
 		const audio = svc.audio;
 		if (!audio?.playback) {
@@ -1000,57 +1000,57 @@ export function displayStringCore(sender, strref, flags = 0, soundpath = null, s
 			Log(LogLevel.DEBUG, "GameScript", `displayStringCore: no audio playback for '${path}'`);
 			return;
 		}
-		const channel = voiceChannel(sender, f); // :522–531
+		const channel = voiceChannel(sender, f); // :524–533
 		const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
-		let config = audio.settings?.configPresetEnvVoice?.(channel); // :533
-		// :535–538 spatial unless PC, cutscene or dialog
+		let config = audio.settings?.configPresetEnvVoice?.(channel); // :535
+		// :537–540 spatial unless PC, cutscene or dialog
 		if (actor && !actor.InParty && !svc.inCutScene?.() && !svc.inDialog?.()) {
 			config = audio.settings?.configPresetSpatialVoice?.(channel, sender.Pos);
 		}
-		let length = 0; // :540–546
+		let length = 0; // :542–548
 		if (f & DSF.SPEECH) {
 			length = audio.playback.playSpeech?.(path, config, !(f & DSF.QUEUE)) ?? 0;
 		} else {
 			const handle = audio.playback.play?.(path, config);
 			length = handle?.getLengthMs?.() ?? 0;
 		}
-		const counter = Math.trunc(((svc.time?.defaultTicksPerSec ?? 15) * length) / 1000); // :547
-		if (actor && length > 0 && f & DSF.CIRCLE) actor.setAnimatedTalking?.(length); // :549–551
-		if (counter !== 0 && f & DSF.WAIT) sender.setWait?.(counter); // :553–555
+		const counter = Math.trunc(((svc.time?.defaultTicksPerSec ?? 15) * length) / 1000); // :549
+		if (actor && length > 0 && f & DSF.CIRCLE) actor.setAnimatedTalking?.(length); // :551–553
+		if (counter !== 0 && f & DSF.WAIT) sender.setWait?.(counter); // :555–557
 	}
 }
 
-/** DisplayStringCoreVC (GSUtils.cpp:434–466). */
+/** DisplayStringCoreVC (GSUtils.cpp:436–468). */
 export function displayStringCoreVC(sender, vc, flags = 0, svc = {}) {
-	// :436–439 nobody hears you in Limbo
+	// :438–441 nobody hears you in Limbo
 	if (!sender || !sender.getCurrentArea?.()) return;
-	Log(LogLevel.MESSAGE, "GameScript", `Displaying string on: ${sender.getScriptName?.() ?? ""}`); // :441
+	Log(LogLevel.MESSAGE, "GameScript", `Displaying string on: ${sender.getScriptName?.() ?? ""}`); // :443
 
-	const f = flags | DSF.CONST; // :444
+	const f = flags | DSF.CONST; // :446
 	const actor = sender.Type === ScriptableType.ST_ACTOR ? sender : null;
 	if (!actor) {
-		// :446–449 verbal constants only exist on actors
+		// :448–451 verbal constants only exist on actors
 		Log(LogLevel.ERROR, "GameScript", "Verbal constant not supported for non actors!");
 		return;
 	}
 
 	const strref = actor.getVerbalConstant?.(vc) ?? ieStrRef.INVALID;
-	// :453–465 no text (or an exported iwd soundset): play the soundset WAV instead
+	// :455–467 no text (or an exported iwd soundset): play the soundset WAV instead
 	if (strref === ieStrRef.INVALID || actor.getStat(IE.IE_MC_FLAGS) & IE.MC_EXPORTABLE) {
 		const soundRef = { ref: "" };
-		actor.getVerbalConstantSound?.(soundRef, vc, f & DSF.RESOLVED); // :458
+		actor.getVerbalConstantSound?.(soundRef, vc, f & DSF.RESOLVED); // :460
 		let sound = soundRef.ref;
-		// :460–464 a PC's soundset lives in its own folder
+		// :462–466 a PC's soundset lives in its own folder
 		const folder = actor.PCStats?.SoundFolder ?? "";
 		if (folder && folder[0]) sound = `${folder}${DELIMITER}${sound}`;
 		return displayStringCore(sender, strref, f, sound || null, svc);
 	}
-	displayStringCore(sender, strref, f, null, svc); // :465
+	displayStringCore(sender, strref, f, null, svc); // :467
 }
 
 const DELIMITER = "/"; // PathDelimiter (System/Paths.h), kept platform-neutral here
 
-/** ClickCore (GSUtils.cpp:263–292) — verified, unit-tested (r1592-map-projectiles-clickcore.test.js). */
+/** ClickCore (GSUtils.cpp:261–290) — verified, unit-tested (r1592-map-projectiles-clickcore.test.js). */
 export function clickCore(sender, me, speed, runtime) {
 	const mp = me.Pos;
 	const map = sender.getCurrentArea();
@@ -1079,7 +1079,7 @@ export function clickCore(sender, me, speed, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** PlaySequenceCore (GSUtils.cpp:294–349) — verified, unit-tested (r1853-gsutils-tail.test.js):
+/** PlaySequenceCore (GSUtils.cpp:292–351) — verified, unit-tested (r1853-gsutils-tail.test.js):
  * target/animation arm, AWAKE↔EMERGE
  * swap, stance set, then the blocking-duration tail (:338–349). */
 export function playSequenceCore(sender, action, value, runtime) {
@@ -1108,9 +1108,9 @@ export function playSequenceCore(sender, action, value, runtime) {
 	else if (v === IE_ANI.EMERGE) v = IE_ANI.AWAKE;
 	// plays out the sequence once and stops; does not reset the stance back
 	actor.setStance(v);
-	// pst keeps the action non-blocking (ONE_BYTE_ANIMID, GSUtils.cpp:338)
+	// pst keeps the action non-blocking (ONE_BYTE_ANIMID, GSUtils.cpp:336)
 	if (runtime.hasFeature(GFFlags.ONE_BYTE_ANIMID)) return;
-	// give some time for 1 cycle of the new stance animation to play out (:342–349)
+	// give some time for 1 cycle of the new stance animation to play out (:340–351)
 	const ca = actor.getAnims?.();
 	const face = actor.getOrientation();
 	const stanceAnim = ca?.getAnimation(v, face)?.[0] ?? null;
@@ -1128,7 +1128,7 @@ export function playSequenceCore(sender, action, value, runtime) {
 	actor.setWait(duration);
 }
 
-/** TransformItemCore (GSUtils.cpp:351–367) — verified: scan slots, match resref0,
+/** TransformItemCore (GSUtils.cpp:353–369) — verified: scan slots, match resref0,
  * setSlotItemRes(resref1, charges), onlyone break. Pinned by transform-item.test.js. */
 export function transformItemCore(actor, action, onlyone) {
 	let i = actor.inventory.getSlotCount();
@@ -1147,7 +1147,7 @@ export function transformItemCore(actor, action, onlyone) {
 	}
 }
 
-/** MoveItemCore (GSUtils.cpp:646–730) — verified, unit-tested (move-item.test.js): MIC Invalid=-2/Full=-1/NoItem=0/
+/** MoveItemCore (GSUtils.cpp:655–739) — verified, unit-tested (move-item.test.js): MIC Invalid=-2/Full=-1/NoItem=0/
  * GotItem=1; reverse-slot actor/container removal, carried-bag fallback, familiar
  * retarget, setflag, drop-at-feet on full, lost/got feedback. Pinned by move-item.test.js. */
 export function moveItemCore(
@@ -1212,7 +1212,7 @@ export function moveItemCore(
 		myinv = null;
 	}
 	if (lostitem && !gotitem)
-		runtime.displaymsg?.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE); // GSUtils.cpp:708
+		runtime.displaymsg?.displayMsgCentered(HCStrings.LostItem, FT.ANY, GUIColors.XPCHANGE); // GSUtils.cpp:717
 	if (!myinv) return 1; // MIC.GotItem (actually lost, not gained)
 	if (myinv.addSlotItem(item, SLOT_ONLYINVENTORY) !== ASI.SUCCESS) {
 		map?.addItemToLocation(target.Pos, item); // drop at feet
@@ -1222,16 +1222,16 @@ export function moveItemCore(
 				HCStrings.InventoryFullItemDrop,
 				FT.ANY,
 				GUIColors.XPCHANGE,
-			); // GSUtils.cpp:722
+			); // GSUtils.cpp:731
 		}
 		return -1; // MIC.Full
 	}
 	if (gotitem && !lostitem)
-		runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.ANY, GUIColors.XPCHANGE); // GSUtils.cpp:727
+		runtime.displaymsg?.displayMsgCentered(HCStrings.GotItem, FT.ANY, GUIColors.XPCHANGE); // GSUtils.cpp:736
 	return 1; // MIC.GotItem
 }
 
-/** PolymorphCopyCore (GSUtils.cpp:732–744) — verified: copies animation id, armor
+/** PolymorphCopyCore (GSUtils.cpp:741–753) — verified: copies animation id, armor
  * type, 7 colors, short/long name. Pinned by polymorph-copy.test.js. */
 export function polymorphCopyCore(src, tar) {
 	tar.setBase(IE.IE_ANIMATION_ID, src.getStat(IE.IE_ANIMATION_ID));
@@ -1241,7 +1241,7 @@ export function polymorphCopyCore(src, tar) {
 	tar.setName(src.getName(), 1);
 }
 
-/** InspectEdges (GSUtils.cpp:746–788) — verified: the four viewport edges with
+/** InspectEdges (GSUtils.cpp:755–797) — verified: the four viewport edges with
  * offset bounds. Pinned by offscreen-point.test.js. */
 export function inspectEdges(vp, currentStep, offset, runtime) {
 	switch (currentStep) {
@@ -1254,7 +1254,7 @@ export function inspectEdges(vp, currentStep, offset, runtime) {
 		case 3:
 			return offset < vp.h ? { x: vp.x + vp.w, y: vp.y + offset } : null;
 		default:
-			// GSUtils.cpp:781 — unreachable unless the caller broke the step cycle
+			// GSUtils.cpp:790 — unreachable unless the caller broke the step cycle
 			// rule 12: never lose this diagnostic — the shared fallback logger fires when
 			// the caller-supplied runtime object has no `log` (w10 GS-13: was `runtime?.log?.`).
 			(runtime?.log ?? defaultRuntimeLog)(
@@ -1266,7 +1266,7 @@ export function inspectEdges(vp, currentStep, offset, runtime) {
 	}
 }
 
-/** FindOffScreenPoint (GSUtils.cpp:790–847) — verified, unit-tested (r1854-gsutils-travel-dialog.test.js):
+/** FindOffScreenPoint (GSUtils.cpp:799–856) — verified, unit-tested (r1854-gsutils-travel-dialog.test.js):
  * 640x480 centered viewport, random edge walk,
  * passable + walkable-to-goal, phase fallback to center. */
 export function findOffScreenPoint(sender, flags, phase, runtime) {
@@ -1304,7 +1304,7 @@ export function findOffScreenPoint(sender, flags, phase, runtime) {
 	return phase ? vpCenter : { x: 0, y: 0 };
 }
 
-/** CreateCreatureCore (GSUtils.cpp:849–931) — verified: copy guard, STRING1 resref,
+/** CreateCreatureCore (GSUtils.cpp:858–940) — verified: copy guard, STRING1 resref,
  * offscreen/object/offset/at-feet placement, addActor+position+orientation, LastMarked,
  * play-anim/death-variable, polymorph copy. Pinned by creature-core.test.js. */
 export function createCreatureCore(sender, action, flags, runtime) {
@@ -1315,7 +1315,7 @@ export function createCreatureCore(sender, action, flags, runtime) {
 	const creRef = flags & CC.STRING1 ? action.resref1Parameter : action.resref0Parameter;
 	const ab = gameData?.getCreature(creRef);
 	if (!ab) {
-		// upstream logs ERROR naming the script's string0 parameter (GSUtils.cpp:863–865)
+		// upstream logs ERROR naming the script's string0 parameter (GSUtils.cpp:872–874)
 		(runtime.log ?? defaultRuntimeLog)(
 			"error",
 			`Failed to create creature! (missing creature file ${action.string0Parameter}?)`,
@@ -1351,7 +1351,7 @@ export function createCreatureCore(sender, action, flags, runtime) {
 			// absolute point, but -1,-1 means AtFeet
 			pnt = action.pointParameter;
 			if (pnt && !(pnt.isInvalid?.() ?? (pnt.x === -1 && pnt.y === -1))) break;
-			// only trap regions launch from the InfoPoint's TrapLaunch (GSUtils.cpp:901–902); doors use Pos
+			// only trap regions launch from the InfoPoint's TrapLaunch (GSUtils.cpp:910–911); doors use Pos
 			pnt =
 				origin.Type === ScriptableType.ST_PROXIMITY || origin.Type === ScriptableType.ST_TRIGGER
 					? origin.TrapLaunch
@@ -1380,7 +1380,7 @@ export function createCreatureCore(sender, action, flags, runtime) {
 	if (flags & CC.COPY) polymorphCopyCore(tmp, ab);
 }
 
-/** ChangeAnimationCore (GSUtils.cpp:982–1000) — verified: HP copy, orientation,
+/** ChangeAnimationCore (GSUtils.cpp:991–1026) — verified: HP copy, orientation,
  * destroySelf + addActor replacement, position with effect size, spsmpuff VVC.
  * Pinned by change-animation.test.js. */
 export function changeAnimationCore(src, replacement, effect, runtime) {
@@ -1405,12 +1405,12 @@ export function changeAnimationCore(src, replacement, effect, runtime) {
 	if (effect) createVisualEffectCorePoint(tar, tar.Pos, "spsmpuff", 1, runtime); // point overload
 }
 
-/** NearEdge (GSUtils.cpp:1002–1005) — verified: SMPos tile has TRAVEL flag. */
+/** NearEdge (GSUtils.cpp:1028–1031) — verified: SMPos tile has TRAVEL flag. */
 export function nearEdge(escapee) {
 	return !!(escapee.getCurrentArea()?.getBlockedTile(escapee.SMPos) & PATH_MAP_FLAGS.TRAVEL);
 }
 
-/** EscapeAreaCore (GSUtils.cpp:1007–1042) — verified: approach-then-escape gate,
+/** EscapeAreaCore (GSUtils.cpp:1033–1068) — verified: approach-then-escape gate,
  * Destroy/DestroyNoSee -> DestroySelf else MoveBetweenAreas, wait, action-in-front.
  * Pinned by escape-area.test.js. */
 export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
@@ -1419,7 +1419,7 @@ export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
 		if (!invalid && personalDistance(p, sender) > (runtime.maxOperatingDistance ?? 40)) {
 			// MoveNearerTo returns 0 while the actor is in move, the flags value
 			// (unreachable); blocking only when it is still moving and not near an edge
-			// (GSUtils.cpp:1012–1020).
+			// (GSUtils.cpp:1038–1046).
 			const ret = moveNearerToPoint(
 				sender,
 				p,
@@ -1452,7 +1452,7 @@ export function escapeAreaCore(sender, p, area, enter, flags, wait, runtime) {
 	sender.addActionInFront(runtime.generateAction(tmp));
 }
 
-/** MoveToObjectCore (GSUtils.cpp:1425–1483) — verified: area guard, offset/use-point
+/** MoveToObjectCore (GSUtils.cpp:1455–1513) — verified: area guard, offset/use-point
  * dest, untilsee LastSeen, personal-distance release, walkTo, retry decrement.
  * Pinned by move-to-object.test.js. */
 export function moveToObjectCore(sender, action, flags, untilsee, runtime) {
@@ -1476,7 +1476,7 @@ export function moveToObjectCore(sender, action, flags, untilsee, runtime) {
 		y: target.Pos.y + action.pointParameter.y,
 	}; // MoveToObjectOffset adds an offset
 	if (target.Type === ST_TRIGGER && target.getUsePoint()) dest = target.UsePoint;
-	// GSUtils.cpp:1448 — untilsee passes halveRange=true (5th arg upstream); the
+	// GSUtils.cpp:1478 — untilsee passes halveRange=true (5th arg upstream); the
 	// port's canSee takes hasFeature in that slot, so halveRange is the 6th arg here
 	if (untilsee && canSee(actor, target, true, 0, runtime.hasFeature, true)) {
 		sender.objects.LastSeen = target.getGlobalID();
@@ -1507,13 +1507,13 @@ export function moveToObjectCore(sender, action, flags, untilsee, runtime) {
 	}
 }
 
-/** AttackCore (GSUtils.cpp:1512–1603) — verified: immobile/puppet/self/invisible-dead
+/** AttackCore (GSUtils.cpp:1542–1633) — verified: immobile/puppet/self/invisible-dead
  * guards, weapon equip fallback, range+LOS approach, door bash, faceTarget+performAttack.
  * Pinned by attack-core.test.js. */
 export function attackCore(sender, target, flags, runtime) {
 	const attacker = asActor(sender);
 	if (!attacker || !target) {
-		// upstream assert(attacker)/assert(target) (GSUtils.cpp:1519–1520) — debug-only;
+		// upstream assert(attacker)/assert(target) (GSUtils.cpp:1549–1550) — debug-only;
 		// port logs the refusal instead (rule 12)
 		Log(
 			LogLevel.WARNING,
@@ -1537,13 +1537,13 @@ export function attackCore(sender, target, flags, runtime) {
 			"AttackCore",
 			"Tried attacking with an illusionary copy: {}!",
 			attacker.getName(),
-		); // GSUtils.cpp:1528
+		); // GSUtils.cpp:1558
 		return;
 	}
 	const tar = asActor(target);
 	if (attacker === tar) {
 		sender.releaseCurrentAction();
-		Log(LogLevel.WARNING, "AttackCore", "Tried attacking itself: {}!", tar.getName()); // GSUtils.cpp:1535
+		Log(LogLevel.WARNING, "AttackCore", "Tried attacking itself: {}!", tar.getName()); // GSUtils.cpp:1565
 		return;
 	}
 	if (tar) {
@@ -1555,7 +1555,7 @@ export function attackCore(sender, target, flags, runtime) {
 			// Port deviation (rule 25; HIDDENTARGET-1): AttackReevaluate may shoot at a creature whose
 			// picture is removed. In Saradush the guards on the wall are ordered to shoot at such
 			// stand-ins for the besiegers (SARGRD13.BCS), and upstream itself doubts the check for this
-			// action (GSUtils.cpp:1542). IESDP, opcode 271: such a creature "may still be targeted".
+			// action (GSUtils.cpp:1572). IESDP, opcode 271: such a creature "may still be targeted".
 			(!(flags & AC.HIDDEN_TARGET) && tar.getStat(IE.IE_AVATARREMOVAL))
 		) {
 			attacker.stopAttack();
@@ -1566,7 +1566,7 @@ export function attackCore(sender, target, flags, runtime) {
 				"AttackCore",
 				"Tried attacking invisible/dead actor: {}!",
 				tar.getName(),
-			); // GSUtils.cpp:1550
+			); // GSUtils.cpp:1580
 			return;
 		}
 	}
@@ -1577,7 +1577,7 @@ export function attackCore(sender, target, flags, runtime) {
 		attacker.inventory.equipBestWeapon(1 /* EQUIP_MELEE */);
 		sender.releaseCurrentAction();
 		if (tar) attacker.addTrigger(new TriggerEntry(TRIGGER.unusable, tar.getGlobalID()));
-		Log(LogLevel.WARNING, "AttackCore", "Weapon unusable: {}!", attacker.getName()); // GSUtils.cpp:1564
+		Log(LogLevel.WARNING, "AttackCore", "Weapon unusable: {}!", attacker.getName()); // GSUtils.cpp:1594
 		return;
 	}
 	let weaponRange = attacker.getWeaponRange(leftOrRight);
@@ -1590,7 +1590,7 @@ export function attackCore(sender, target, flags, runtime) {
 				GUIColors.WHITE,
 				sender,
 				target,
-			); // GSUtils.cpp:1576
+			); // GSUtils.cpp:1606
 			attacker.playWarCry(5);
 		}
 	}
@@ -1616,12 +1616,12 @@ export function attackCore(sender, target, flags, runtime) {
 	attacker.performAttack(runtime.matching.game?.gameTime ?? 0);
 }
 
-/** MoveNearerTo scriptable overload (GSUtils.cpp:1606–1645) — verified: cross-area
+/** MoveNearerTo scriptable overload (GSUtils.cpp:1636–1679) — verified: cross-area
  * travel exit + personal-distance (circleSize2Radius*3 both) unless FinalDistance. */
 export function moveNearerTo(sender, target, distance, flags, runtime) {
 	const mover = asActor(sender);
 	if (!mover) {
-		(runtime.log ?? defaultRuntimeLog)("error", "MoveNearerTo only works with actors"); // :1612
+		(runtime.log ?? defaultRuntimeLog)("error", "MoveNearerTo only works with actors"); // :1642
 		sender.releaseCurrentAction();
 		return;
 	}
@@ -1631,7 +1631,7 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 	if (hisarea && hisarea !== myarea) {
 		dest = myarea?.getTileMap()?.getTravelTo?.(hisarea.getScriptRef());
 		if (!dest) {
-			(runtime.log ?? defaultRuntimeLog)("warning", "MoveNearerTo failed to find an exit"); // :1623
+			(runtime.log ?? defaultRuntimeLog)("warning", "MoveNearerTo failed to find an exit"); // :1653
 			sender.releaseCurrentAction();
 			return;
 		}
@@ -1639,7 +1639,7 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 	} else {
 		mover.useExit(0);
 	}
-	// deliberately not GetLikelyPosition (:1631–1634)
+	// deliberately not GetLikelyPosition (:1665–1668)
 	const p = getPositionFromScriptable(dest, false);
 	// account for PersonalDistance (caller uses it, pathfinder doesn't)
 	let dist = distance;
@@ -1650,15 +1650,15 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 	moveNearerToPoint(sender, p, dist, flags, runtime);
 }
 
-/** MoveNearerTo point overload (GSUtils.cpp:1648–1682) — verified: walkTo with
+/** MoveNearerTo point overload (GSUtils.cpp:1682–1716) — verified: walkTo with
  * NORETICLE|RUNNING, NoRelease guard, release when unable to move. — verified,
- * unit-tested (r1853-gsutils-tail.test.js). Returns the MNT result (GSUtils.cpp:1666–1681):
+ * unit-tested (r1853-gsutils-tail.test.js). Returns the MNT result (GSUtils.cpp:1700–1715):
  * the passed flags when the actor cannot move and NoRelease was asked,
- * MNT.None (0) otherwise; EscapeAreaCore keys off this value (:1014). */
+ * MNT.None (0) otherwise; EscapeAreaCore keys off this value (:1040). */
 export function moveNearerToPoint(sender, p, wantedDistance, flags, runtime) {
 	const actor = asActor(sender);
 	if (!actor) {
-		(runtime.log ?? defaultRuntimeLog)("error", "MoveNearerTo only works with actors"); // :1654
+		(runtime.log ?? defaultRuntimeLog)("error", "MoveNearerTo only works with actors"); // :1688
 		sender.releaseCurrentAction();
 		return 0; // MNT::None
 	}
@@ -1669,7 +1669,7 @@ export function moveNearerToPoint(sender, p, wantedDistance, flags, runtime) {
 	if (!actor.inMove()) {
 		// didn't release: give the caller the flag value (target unreachable)
 		if (flags & MNT.NoRelease) return flags;
-		// GSUtils.cpp:1675–1679 — report the action before its release clears it.
+		// GSUtils.cpp:1709–1713 — report the action before its release clears it.
 		if (inDebugMode(DebugMode.PATHFINDER)) {
 			logDebugPathfinder(
 				"MoveNearerTo",
@@ -1688,7 +1688,7 @@ export function moveNearerToPoint(sender, p, wantedDistance, flags, runtime) {
 	return 0; // MNT::None
 }
 
-/** SetupWishCore (GSUtils.cpp:2070–2127) — verified (2026-11-20 sweep). */
+/** SetupWishCore (GSUtils.cpp:2102–2159) — verified (2026-11-20 sweep). */
 export function setupWishCore(sender, column, picks, runtime) {
 	// in the original, picks was at first the number of wish choices, then hard coded to 5
 	let n = picks;
@@ -1696,7 +1696,7 @@ export function setupWishCore(sender, column, picks, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const tm = gameData?.loadTable("wish");
 	if (!tm) {
-		Log(LogLevel.ERROR, "GameScript", "Cannot find wish.2da."); // GSUtils.cpp:2078
+		Log(LogLevel.ERROR, "GameScript", "Cannot find wish.2da."); // GSUtils.cpp:2110
 		return;
 	}
 	const selects = new Array(n).fill(-1);
@@ -1740,14 +1740,14 @@ export function setupWishCore(sender, column, picks, runtime) {
 	}
 }
 
-/** AmbientActivateCore (GSUtils.cpp:2130–2152) — verified, unit-tested (r1853-gsutils-tail.test.js). */
+/** AmbientActivateCore (GSUtils.cpp:2162–2184) — verified, unit-tested (r1853-gsutils-tail.test.js). */
 export function ambientActivateCore(sender, action, flag, runtime) {
 	const map = sender.getCurrentArea();
 	let anim = map?.getAnimation(action.variable0Parameter);
 	if (!anim) anim = map?.getAnimation(action.objects[1]?.objectNameVar);
 	if (!anim) {
 		// iwd2 expects this behaviour in ar6001 by (de)activating sound_portal
-		const ambientmgr = getAmbientManager(); // GSUtils.cpp:2138 (CHU-96)
+		const ambientmgr = getAmbientManager(); // GSUtils.cpp:2170 (CHU-96)
 		if (!ambientmgr) {
 			Log(LogLevel.ERROR, "GameScript", "AmbientActivate: no ambient manager");
 			return;
@@ -1763,12 +1763,12 @@ export function ambientActivateCore(sender, action, flag, runtime) {
 	}
 }
 
-/** GetItemDistance (GSUtils.cpp:2050–2067) — verified, unit-tested (move-item.test.js): cache item released before return. */
+/** GetItemDistance (GSUtils.cpp:2082–2099) — verified, unit-tested (move-item.test.js): cache item released before return. */
 export function getItemDistance(itemres, header, angle, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	const itm = gameData?.getItem(itemres);
 	if (!itm) {
-		Log(LogLevel.ERROR, "GameScript", "Item couldn't be found: {}.", itemres); // GSUtils.cpp:2054
+		Log(LogLevel.ERROR, "GameScript", "Item couldn't be found: {}.", itemres); // GSUtils.cpp:2086
 		return 0;
 	}
 	const dist = itm.getCastingDistance(header);
@@ -1778,7 +1778,7 @@ export function getItemDistance(itemres, header, angle, runtime) {
 	return feet2Pixels(dist, angle);
 }
 
-/** InterruptSpellcasting (GSUtils.cpp:2191–2233) — verified, unit-tested (r1853-gsutils-tail.test.js):
+/** InterruptSpellcasting (GSUtils.cpp:2220–2262) — verified, unit-tested (r1853-gsutils-tail.test.js):
  * hit disruption +
  * dead/petrified/frozen target abort unless the spell targets the dead. */
 export function interruptSpellcasting(sender, runtime) {
@@ -1787,10 +1787,10 @@ export function interruptSpellcasting(sender, runtime) {
 	// ouch, we got hit
 	if (sender.InterruptCasting) {
 		if (caster.InParty)
-			runtime.displaymsg?.displayConstantString(HCStrings.SpellDisrupted, GUIColors.WHITE, sender); // GSUtils.cpp:2199
+			runtime.displaymsg?.displayConstantString(HCStrings.SpellDisrupted, GUIColors.WHITE, sender); // GSUtils.cpp:2228
 		else
-			runtime.displaymsg?.displayConstantStringName(HCStrings.SpellFailed, GUIColors.WHITE, sender); // GSUtils.cpp:2201
-		runtime.displayStringCoreVC?.(sender, Verbal.SpellDisrupted, DSF.CONSOLE); // GSUtils.cpp:2203
+			runtime.displaymsg?.displayConstantStringName(HCStrings.SpellFailed, GUIColors.WHITE, sender); // GSUtils.cpp:2230
+		runtime.displayStringCoreVC?.(sender, Verbal.SpellDisrupted, DSF.CONSOLE); // GSUtils.cpp:2232
 		return true;
 	}
 	// abort casting on invisible or dead targets (some spells target the dead)
@@ -1798,7 +1798,7 @@ export function interruptSpellcasting(sender, runtime) {
 		const target = runtime.matching.game?.getActorByGlobalID(sender.objects.LastSpellTarget);
 		if (!target) return false;
 		const state = target.getStat(IE.IE_STATE_ID);
-		// GSUtils.cpp:2213–2215 compares ieDword (unsigned): with bit 31 set (STATE_CONFUSED)
+		// GSUtils.cpp:2242–2244 compares ieDword (unsigned): with bit 31 set (STATE_CONFUSED)
 		// the JS signed & would otherwise misfire — compare both sides >>> 0
 		if (
 			!(state & IE.STATE_DEAD) ||
@@ -1809,13 +1809,13 @@ export function interruptSpellcasting(sender, runtime) {
 		const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 		const spl = gameData?.getSpell(sender.SpellResRef, true);
 		if (!spl) {
-			// GSUtils.cpp:2218 `if (!spl) return false;` is silent; the log is a port addition (rule 12).
+			// GSUtils.cpp:2247 `if (!spl) return false;` is silent; the log is a port addition (rule 12).
 			(runtime.log ?? defaultRuntimeLog)(`warning`, `Cast spell ${sender.SpellResRef} not found`);
 			return false;
 		}
 		const seh = spl.getExtHeader(0);
 		const invalidTarget = seh && seh.Target !== 3 /* TARGET_DEAD */;
-		gameData?.freeSpell(spl, sender.SpellResRef, false); // GSUtils.cpp:2226
+		gameData?.freeSpell(spl, sender.SpellResRef, false); // GSUtils.cpp:2255
 		if (!invalidTarget) return false;
 		if (caster.InParty) runtime.autopause?.(AUTOPAUSE.NOTARGET, caster);
 		caster.setStance(IE_ANI.READY);
@@ -1824,10 +1824,10 @@ export function interruptSpellcasting(sender, runtime) {
 	return false;
 }
 
-/** SpellCore (GSUtils.cpp:2236–2404) — verified, unit-tested (r1570-gsutils-spellcore.test.js; line-by-line match).
+/** SpellCore (GSUtils.cpp:2265–2436) — verified, unit-tested (r1570-gsutils-spellcore.test.js; line-by-line match).
  * Deviations: the red colour argument of the NoSeeNoCast message is a host concern; a missing spell
  * resource is tolerated (C++ would dereference null). FreeSpell calls and the lost-spell/lost-target
- * logs mirror upstream (:2263, :2313–2345, :2398). */
+ * logs mirror upstream (:2292, :2313–2345, :2398). */
 export function spellCore(sender, action, flags, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
 	let spellRes = "";
@@ -1854,7 +1854,7 @@ export function spellCore(sender, action, flags, runtime) {
 	}
 	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) {
 		if (sender.CurrentActionTicks) {
-			// GSUtils.cpp:2263 — the action lost its spell mid-cast
+			// GSUtils.cpp:2292 — the action lost its spell mid-cast
 			(runtime.log ?? defaultRuntimeLog)(
 				"warning",
 				`SpellCore: Action (${action.actionID}) lost spell somewhere!`,
@@ -1905,34 +1905,34 @@ export function spellCore(sender, action, flags, runtime) {
 		) {
 			sender.releaseCurrentAction();
 			sender.addTrigger(new TriggerEntry(TRIGGER.targetunreachable, tar.getGlobalID()));
-			runtime.displaymsg?.displayConstantStringName(HCStrings.NoSeeNoCast, GUIColors.RED, sender); // GSUtils.cpp:2314
-			// Port deviation (rule 25, TARGETPAUSE-1): GSUtils.cpp:2315 pauses for enemies, too
+			runtime.displaymsg?.displayConstantStringName(HCStrings.NoSeeNoCast, GUIColors.RED, sender); // GSUtils.cpp:2346
+			// Port deviation (rule 25, TARGETPAUSE-1): GSUtils.cpp:2347 pauses for enemies, too
 			if (sender.InParty) runtime.autopause?.(AUTOPAUSE.NOTARGET, sender);
-			gameData?.freeSpell(spl, sender.SpellResRef, false); // GSUtils.cpp:2313
+			gameData?.freeSpell(spl, sender.SpellResRef, false); // GSUtils.cpp:2345
 			return;
 		}
 		// move near to target
 		if (flags & SC.RANGE_CHECK && dist !== 0x7fffffff) {
 			if (personalDistanceScriptables(tar, sender) > dist) {
-				gameData?.freeSpell(spl, sender.SpellResRef, false); // :2320
+				gameData?.freeSpell(spl, sender.SpellResRef, false); // :2352
 				moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
 				return;
 			}
 			if (!sender.getCurrentArea()?.isVisibleLOS(sender.SMPos, tar.SMPos)) {
 				if (!(spl?.Flags & SPL_FLAGS.NO_LOS)) {
-					gameData?.freeSpell(spl, sender.SpellResRef, false); // :2326
+					gameData?.freeSpell(spl, sender.SpellResRef, false); // :2358
 					moveNearerTo(sender, tar, dist, 2 /* MNT.FinalDistance */, runtime);
 					return;
 				}
 			}
 			if (act.inMove()) {
-				gameData?.freeSpell(spl, sender.SpellResRef, false); // :2335 (finish approach first)
+				gameData?.freeSpell(spl, sender.SpellResRef, false); // :2367 (finish approach first)
 				return; // finish approach before casting
 			}
 		}
 		if (tar !== sender) act.setOrientationFromPoints(act.Pos, tar.Pos, false);
 		act.setModal(Modal.None); // stop doing anything else
-		gameData?.freeSpell(spl, sender.SpellResRef, false); // :2345
+		gameData?.freeSpell(spl, sender.SpellResRef, false); // :2377
 	}
 	if (flags & SC.AURA_CHECK && action.int2Parameter && sender.auraPolluted()) return;
 	sender.CurrentActionInterruptible = false; // guard the casting part
@@ -1974,7 +1974,7 @@ export function spellCore(sender, action, flags, runtime) {
 	} else if (!sender.objects.LastTargetPos.isInvalid()) {
 		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
 	} else {
-		// GSUtils.cpp:2398 — the cast lost its target mid-flight
+		// GSUtils.cpp:2430 — the cast lost its target mid-flight
 		(runtime.log ?? defaultRuntimeLog)(
 			"error",
 			`SpellCore: Action (${action.actionID}) lost target somewhere!`,
@@ -1984,7 +1984,7 @@ export function spellCore(sender, action, flags, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** SpellPointCore (GSUtils.cpp:2407–2517) — verified, unit-tested (r1571-gsutils-spellpointcore.test.js; line-by-line match).
+/** SpellPointCore (GSUtils.cpp:2439–2552) — verified, unit-tested (r1571-gsutils-spellpointcore.test.js; line-by-line match).
  * Deviation: a missing spell resource is tolerated (C++ would dereference null). */
 export function spellPointCore(sender, action, flags, runtime) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
@@ -1997,7 +1997,7 @@ export function spellPointCore(sender, action, flags, runtime) {
 	const spellRes = r.spellRes;
 	if (!sender.SpellResRef || sender.SpellResRef !== spellRes) {
 		if (sender.CurrentActionTicks) {
-			// GSUtils.cpp:2413
+			// GSUtils.cpp:2445
 			(runtime.log ?? defaultRuntimeLog)(
 				"warning",
 				`SpellPointCore: Action (${action.actionID}) lost spell somewhere!`,
@@ -2031,7 +2031,7 @@ export function spellPointCore(sender, action, flags, runtime) {
 					.getCurrentArea()
 					?.isVisibleLOS(sender.SMPos, new SearchmapPoint(action.pointParameter))
 			) {
-				// GSUtils.cpp:2446–2453: free the spell in BOTH arms of the LOS check
+				// GSUtils.cpp:2481–2488: free the spell in BOTH arms of the LOS check
 				if (!(spl?.Flags & SPL_FLAGS.NO_LOS)) {
 					gameData?.freeSpell(spl, sender.SpellResRef, false);
 					moveNearerToPoint(
@@ -2084,7 +2084,7 @@ export function spellPointCore(sender, action, flags, runtime) {
 	if (!sender.objects.LastTargetPos.isInvalid()) {
 		sender.castSpellPointEnd(level, !!(flags & SC.INSTANT));
 	} else {
-		// GSUtils.cpp:2512 — the point cast lost its target mid-flight
+		// GSUtils.cpp:2547 — the point cast lost its target mid-flight
 		(runtime.log ?? defaultRuntimeLog)(
 			"error",
 			`SpellPointCore: Action (${action.actionID}) lost target somewhere!`,
@@ -2093,7 +2093,7 @@ export function spellPointCore(sender, action, flags, runtime) {
 	sender.releaseCurrentAction();
 }
 
-/** AddXPCore (GSUtils.cpp:2519–2548) — verified: exptable/xplist lookup, P_ prefix
+/** AddXPCore (GSUtils.cpp:2554–2583) — verified: exptable/xplist lookup, P_ prefix
  * party split, divide flag, DS_GOTXP. Pinned by xp-core.test.js. */
 export function addXPCore(action, runtime, divide) {
 	const gameData = runtime.gameData ?? runtime.matching.game?.services?.gameData;
@@ -2101,7 +2101,7 @@ export function addXPCore(action, runtime, divide) {
 	const xptable = gameData?.loadTable(
 		runtime.hasFeature(GFFlags.HAS_EXPTABLE) ? "exptable" : "xplist",
 	);
-	// GSUtils.cpp:2529–2531 — DisplayString(ieStrRef, GUIColors::XPCHANGE, STRING_FLAGS::SOUND):
+	// GSUtils.cpp:2564–2566 — DisplayString(ieStrRef, GUIColors::XPCHANGE, STRING_FLAGS::SOUND):
 	// the strref goes through the TLK and the colour/flag constants, not a literal. The former
 	// single-argument `runtime.displayString?.()` made the host print "Experience: <strref>"
 	// (wave-13 S6-03).
@@ -2121,24 +2121,24 @@ export function addXPCore(action, runtime, divide) {
 		}
 	}
 	if (!xptable) {
-		Log(LogLevel.ERROR, "GameScript", "Can't perform AddXP2DA/AddXPVar!"); // GSUtils.cpp:2533
+		Log(LogLevel.ERROR, "GameScript", "Can't perform AddXP2DA/AddXPVar!"); // GSUtils.cpp:2568
 		return;
 	}
 	const xpvalue = String(xptable.queryField(action.string0Parameter, "0") ?? "0"); // level unused
 	const atoi = (str) => Number.parseInt(str, 10) || 0;
-	// GSUtils.cpp:1067–1076: AddXPVar forces a party divide on the raw value (atoi, so a
+	// GSUtils.cpp:1093–1102: AddXPVar forces a party divide on the raw value (atoi, so a
 	// "P_" value gives 0); otherwise "P_" divides, and anything else goes to everyone
 	if (divide) game?.shareXP(atoi(xpvalue), 1 /* SX_DIVIDE */);
 	else if (xpvalue.startsWith("P_")) game?.shareXP(atoi(xpvalue.slice(2)), 1 /* SX_DIVIDE */);
 	else game?.shareXP(atoi(xpvalue), 0);
-	runtime.playDefaultSound?.(31 /* DS_GOTXP, defsounds.h:43 */, SFXChannel.ACTIONS); // GSUtils.cpp:2548
+	runtime.playDefaultSound?.(31 /* DS_GOTXP, defsounds.h:43 */, SFXChannel.ACTIONS); // GSUtils.cpp:2583
 }
 
-/** RunAwayFromCore (GSUtils.cpp:2617–2679) — verified: dead/STOPATTACK release,
- * pst int1 => NoInterrupt (:2632), flee-state countdown, threat point or stored
- * actor, max distance from gamedata->GetStepTime() (:2662–2666, area-independent),
- * MOD_ABSOLUTE morale reset (:2676). Upstream's own TODO stands: LeaveArea only
- * resets morale (:2673–2675). Pinned by runaway-core.test.js. */
+/** RunAwayFromCore (GSUtils.cpp:2652–2714) — verified: dead/STOPATTACK release,
+ * pst int1 => NoInterrupt (:2667), flee-state countdown, threat point or stored
+ * actor, max distance from gamedata->GetStepTime() (:2697–2701, area-independent),
+ * MOD_ABSOLUTE morale reset (:2711). Upstream's own TODO stands: LeaveArea only
+ * resets morale (:2708–2710). Pinned by runaway-core.test.js. */
 export function runAwayFromCore(sender, action, runtime, flags) {
 	const actor = asActor(sender);
 	if (!actor) {
@@ -2192,7 +2192,7 @@ export function runAwayFromCore(sender, action, runtime, flags) {
 	}
 }
 
-/** MoveGlobalObjectCore (GSUtils.cpp:2681–2707) — verified: target/to resolution,
+/** MoveGlobalObjectCore (GSUtils.cpp:2716–2742) — verified: target/to resolution,
  * offscreen dest, persistent/movement-effect gate, MoveBetweenAreasCore + familiars
  * for the protagonist. Pinned by move-global.test.js. */
 export function moveGlobalObjectCore(sender, action, flags, runtime) {
@@ -2224,7 +2224,7 @@ export function moveGlobalObjectCore(sender, action, flags, runtime) {
 
 /**
  * SetVariable / SetPointVariable / CheckVariable / CheckPointVariable / VariableExists
- * (GSUtils.cpp:1753–1888). Upstream reads the core->GetGame() / NoCreate / HasKaputz
+ * (GSUtils.cpp:1787–1922). Upstream reads the core->GetGame() / NoCreate / HasKaputz
  * globals; this holder carries them as injected state (DI seam for `core->` globals).
  */
 export class ScriptVariables {
@@ -2234,14 +2234,14 @@ export class ScriptVariables {
 		this.hasKaputz = hasKaputz;
 	}
 
-	/** FindMap/GetMap(index) (Game.cpp:665–683) only looks at loaded areas. */
+	/** FindMap/GetMap(index) (Game.cpp:668–686) only looks at loaded areas. */
 	#areaLocals(context) {
 		if (!this.game) return null;
 		const index = this.game.findMap(context);
 		return index < 0 ? null : this.game.getMap(index)?.locals;
 	}
 
-	/** SetVariable / CheckVariable address decoding (GSUtils.cpp:1753–1795,1803–1854). */
+	/** SetVariable / CheckVariable address decoding (GSUtils.cpp:1787–1829,1837–1888). */
 	#address(sender, name, context) {
 		let scope = context.slice(0, RESREF_SIZE);
 		let key = name;
@@ -2270,7 +2270,7 @@ export class ScriptVariables {
 	setVariable(sender, name, value, context = "") {
 		const { vars, key } = this.#address(sender, name, context);
 		if (!vars) {
-			// GSUtils.cpp:1792–1794
+			// GSUtils.cpp:1826–1828
 			if (inDebugMode(DebugMode.VARIABLES))
 				Log(LogLevel.WARNING, "GameScript", "Invalid variable {} {} in SetVariable", context, name);
 			return;
@@ -2301,19 +2301,19 @@ export class ScriptVariables {
 		return vars ? (vars.find(key)?.value ?? 0) >>> 0 : null;
 	}
 
-	/** SetPointVariable (GSUtils.cpp:1798–1801) / CheckPointVariable (:1856–1860). */
+	/** SetPointVariable (GSUtils.cpp:1832–1835) / CheckPointVariable (:1890–1894). */
 	setPointVariable(sender, name, point, context) {
 		this.setVariable(sender, name, ((point.y & 0xffff) << 16) | (point.x & 0xffff), context);
 	}
 
 	checkPointVariable(sender, name, context) {
 		const value = this.checkVariable(sender, name, context);
-		// GSUtils.cpp:1856–1860 — an invalid scope yields val 0, i.e. Point(0,0),
+		// GSUtils.cpp:1890–1894 — an invalid scope yields val 0, i.e. Point(0,0),
 		// never null (CheckVariable's valid out-param is ignored here upstream)
 		return value === null ? new Point(0, 0) : new Point(value & 0xffff, value >>> 16);
 	}
 
-	/** VariableExists (GSUtils.cpp:1863–1889). Uses the literal name in every scope. */
+	/** VariableExists (GSUtils.cpp:1897–1923). Uses the literal name in every scope. */
 	variableExists(sender, name, context = "") {
 		const key = name.slice(0, IE_VARIABLE_SIZE);
 		return Boolean(
@@ -2326,8 +2326,8 @@ export class ScriptVariables {
 	}
 }
 
-// GetPolygon2DA (GSUtils.cpp:2157–2188) — ISLANDxx.2da vertex lists, cached per
-// index. MAX_ISLAND_POLYGONS=10 (GSUtils.cpp:2154). Upstream keeps the cache in a
+// GetPolygon2DA (GSUtils.cpp:2187–2217) — ISLANDxx.2da vertex lists, cached per
+// index. MAX_ISLAND_POLYGONS=10 (GSUtils.cpp:2186). Upstream keeps the cache in a
 // function-local `static` `polygons` array, which dies with the process; the port
 // hangs one bounded 10-slot array off the owning GameData in a WeakMap instead, so a
 // second game booted in the same process cannot read the first game's polygons and
@@ -2361,7 +2361,7 @@ export function getPolygon2DA(index, gameData) {
 }
 
 /**
- * OverrideStatsIDS (GSUtils.cpp:2711–2723) — 3ed remaps a handful of precompiled
+ * OverrideStatsIDS (GSUtils.cpp:2746–2758) — 3ed remaps a handful of precompiled
  * stat slots to their iwd2 numbers. Inert on BG2 (RULES_3ED off).
  */
 const BAD_STATS_3ED = new Map([
@@ -2393,7 +2393,7 @@ export function overrideStatsIDS(stat, hasFeature) {
 
 const APP_NOTURN = 0x4000; // Actor.h:210 — doesn't face gabber in dialogue
 
-/** BeginDialog's inline turn-to-face block (GSUtils.cpp:1321–1333), shared by both limbs. */
+/** BeginDialog's inline turn-to-face block (GSUtils.cpp:1347–1359), shared by both limbs. */
 function face(actor, other) {
 	if (
 		!actor ||
@@ -2465,7 +2465,7 @@ function partyMemberOutOfSight(sender, action, game, runtime) {
 	return nearest;
 }
 
-/** BeginDialog (GSUtils.cpp:1109–1361). Approach branches retain the blocking action.
+/** BeginDialog (GSUtils.cpp:1135–1387). Approach branches retain the blocking action.
  * The refusal arms and the end-to-end flow are pinned by r1854-gsutils-travel-dialog.test.js
  * and dialog-links.test.js. — verified, unit-tested (r1854-gsutils-travel-dialog.test.js). */
 export function beginDialog(sender, action, flags, runtime) {
@@ -2478,7 +2478,7 @@ export function beginDialog(sender, action, flags, runtime) {
 		partyMemberOutOfSight(sender, action, game, runtime);
 	let source = flags & BD.OWN ? target : sender;
 	if (!source) {
-		// GSUtils.cpp:1122–1127 — names the sender, its type and the flags (DMA-2)
+		// GSUtils.cpp:1148–1153 — names the sender, its type and the flags (DMA-2)
 		Log(
 			LogLevel.ERROR,
 			"GameScript",
@@ -2495,7 +2495,7 @@ export function beginDialog(sender, action, flags, runtime) {
 		return;
 	}
 	if (!asActor(target)) {
-		// GSUtils.cpp:1135–1149 — the sender, its debug dump and the target object (DMA-2)
+		// GSUtils.cpp:1161–1175 — the sender, its debug dump and the target object (DMA-2)
 		Log(
 			LogLevel.ERROR,
 			"GameScript",

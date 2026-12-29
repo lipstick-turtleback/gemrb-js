@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Small-leaf verification pins (round 936): Actor.SetColorMod (Actor.cpp:8120–8152),
-// Actor.IncrementDeathVariable (Actor.cpp:5924–5934), Map.AddContainer
-// (Map.cpp:3262–3275), Map.AddAnimation (Map.cpp:1588–1600).
+// Small-leaf verification pins (round 936): Actor.SetColorMod (Actor.cpp:8160–8195),
+// Actor.IncrementDeathVariable (Actor.cpp:5962–5972), Map.AddContainer
+// (Map.cpp:3255–3268), Map.AddAnimation (Map.cpp:1570–1582).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { PaletteType } from "../src/core/CharAnimations.js";
@@ -10,7 +10,7 @@ import { DefaultButtons } from "../src/core/Scriptable/Actor.js";
 import { GUIBT_COUNT } from "../src/core/Scriptable/PCStatStruct.js";
 import { Actor } from "../src/index.js";
 
-test("SetColorMod: location 0xff sets the global modifier (Actor.cpp:8126–8138)", () => {
+test("SetColorMod: location 0xff sets the global modifier (Actor.cpp:8166–8178)", () => {
 	const a = new Actor({});
 	const ca = { GlobalColorMod: { locked: false, phase: 0 }, ColorMods: [] };
 	a.getAnims = () => ca;
@@ -24,7 +24,7 @@ test("SetColorMod: location 0xff sets the global modifier (Actor.cpp:8126–8138
 	assert.equal(ca.GlobalColorMod.type, 2, "locked blocks phased change");
 });
 
-test("SetColorMod: packed location remaps 00xx0yyy -> 000xxyyy (Actor.cpp:8141–8143)", () => {
+test("SetColorMod: packed location remaps 00xx0yyy -> 000xxyyy (Actor.cpp:8181–8186)", () => {
 	const a = new Actor({});
 	const ca = { GlobalColorMod: {}, ColorMods: Array.from({ length: 64 }, () => ({ phase: 0 })) };
 	a.getAnims = () => ca;
@@ -37,7 +37,7 @@ test("SetColorMod: packed location remaps 00xx0yyy -> 000xxyyy (Actor.cpp:8141�
 	assert.equal(ca.ColorMods[0].type, undefined, "invalid location rejected");
 });
 
-test("IncrementDeathVariable: {} format substitution (Actor.cpp:5924–5934)", () => {
+test("IncrementDeathVariable: {} format substitution (Actor.cpp:5962–5972)", () => {
 	const calls = [];
 	const a = new Actor({});
 	const vars = { incrementOrCreate: (name, val) => calls.push([name, val]) }; // ieVarsMap
@@ -47,7 +47,7 @@ test("IncrementDeathVariable: {} format substitution (Actor.cpp:5924–5934)", (
 	assert.equal(calls.length, 1, "empty name is a no-op");
 });
 
-test("Map.AddContainer: builds + registers a container (Map.cpp:3262–3275)", () => {
+test("Map.AddContainer: builds + registers a container (Map.cpp:3255–3268)", () => {
 	const map = new AreaMap("test");
 	const added = [];
 	map.tileMap = { addContainer: (c) => added.push(c) };
@@ -58,7 +58,7 @@ test("Map.AddContainer: builds + registers a container (Map.cpp:3262–3275)", (
 	assert.equal(added[0], c);
 });
 
-test("Map.AddAnimation: inserts in height order (Map.cpp:1588–1600)", () => {
+test("Map.AddAnimation: inserts in height order (Map.cpp:1570–1582)", () => {
 	const map = new AreaMap("test");
 	const mk = (h) => ({ getHeight: () => h });
 	map.addAnimation(mk(5));
@@ -71,7 +71,7 @@ test("Map.AddAnimation: inserts in height order (Map.cpp:1588–1600)", () => {
 	);
 });
 
-test("CreateStats (Actor.cpp:6522) / SetActionButtonRow (Actor.cpp:9081) / InitButtons (Actor.cpp:9978)", () => {
+test("CreateStats (Actor.cpp:6562) / SetActionButtonRow (Actor.cpp:9155) / InitButtons (Actor.cpp:10052)", () => {
 	const a = new Actor({});
 	a.createStats();
 	assert.ok(a.PCStats, "CreateStats allocates PCStats");

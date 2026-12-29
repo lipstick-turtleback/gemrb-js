@@ -71,7 +71,7 @@ test("the BG2:EE install ships no fonts.2da; the engine's table is GemRB's unhar
 	assert.deepEqual(
 		rows.map((r) => table.getFieldInt(r, "PX_SIZE")).filter((v) => v !== 14),
 		[],
-		"every row carries PX_SIZE 14, which BAM fonts ignore (Interface.cpp:1265)",
+		"every row carries PX_SIZE 14, which BAM fonts ignore (Interface.cpp:1267)",
 	);
 });
 
@@ -117,7 +117,7 @@ test("a BG2:EE boot resolves the table into BAM fonts with the authored BACKGRND
 	// The commented-out row is a plain miss (a silent nullptr upstream, logged here).
 	assert.equal(getFont("STONESM2"), null);
 	// The two [] resources ini defaults: TextFont = FLOATTXT, ButtonFont = STONESML
-	// (unhardcoded/shared/defaults.ini through Interface.cpp:1518–1522, :1674–1682).
+	// (unhardcoded/shared/defaults.ini through Interface.cpp:1519–1523, :1674–1682).
 	assert.equal(getTextFont(), getFont("FLOATTXT"));
 	assert.equal(getButtonFont(), getFont("STONESML"));
 	assert.equal(getTextFont().LineHeight, 13);

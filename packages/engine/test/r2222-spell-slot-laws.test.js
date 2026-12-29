@@ -1,7 +1,7 @@
 // r2222 — the two spell-slot laws: the page's display delta and the facade's grant agree.
 //
-// `GUIScripts/LevelUp.js getNewSpells` (LevelUp.py:603–665) computes the "you gain N slots" numbers the
-// level-up page shows; `core/CharGen.js setupSpellSlots` (LevelUp.py:565–591) is what actually writes
+// `GUIScripts/LevelUp.js getNewSpells` (LevelUp.py:594–656) computes the "you gain N slots" numbers the
+// level-up page shows; `core/CharGen.js setupSpellSlots` (LevelUp.py:556–582) is what actually writes
 // the actor's memorizable counts on the facade path. Both read the same MXSPL tables but by different
 // addressing — the page by row/column *labels* (`str(Level)`, `str(j+1)`), the core's wizard branch
 // by *indices* (`level-1`, `i`) — which is exactly the shape that drifts. (r2298 MECH-1: it did
@@ -11,7 +11,7 @@
 // actor's `SlotCount` gains from `setupSpellSlots`. The **specialist mage** is the one place the two
 // upstream functions differ on purpose: `GetNewSpells` adds +1 to every non-zero level (`:632–645`), so
 // it cancels in the delta it displays, and `SaveNewSpells` commits that +1 — while the slot-commit block
-// at `LevelUp.py:565–591`, which `setupSpellSlots` ports, writes the plain table value. Our two copies
+// at `LevelUp.py:556–582`, which `setupSpellSlots` ports, writes the plain table value. Our two copies
 // mirror that asymmetry; this pin records it so a later round changes it deliberately, not by accident.
 //
 // Spell types are `IE_SPELL_TYPE_PRIEST = 0` and `IE_SPELL_TYPE_WIZARD = 1` (Spellbook.js:44–45) — the

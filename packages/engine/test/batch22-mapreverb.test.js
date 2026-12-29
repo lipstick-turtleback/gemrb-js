@@ -26,7 +26,7 @@ test("reverbID 0 disables reverb (MapReverb.cpp:16–17)", () => {
 	assert.equal(r.properties.reverbDisabled, true);
 });
 
-test("loadProperties selects preset by name + decay override (MapReverb.cpp:37–73)", () => {
+test("loadProperties selects preset by name + decay override (MapReverb.cpp:37–74)", () => {
 	const r = new MapReverb(AREA_TYPE.DUNGEON, 1, { loadTable }); // row 1 = ROOM, decay 2.5
 	assert.equal(r.properties.reverbDisabled, false);
 	assert.equal(r.properties.reverbData.flDensity, 0.429, "ROOM preset");
@@ -44,7 +44,7 @@ test("loadProperties out of range returns EFX_PROFILE_REVERB_INVALID (MapReverb.
 	assert.equal(r.loadProperties(reverbTable, 999), EFX_PROFILE_REVERB_INVALID);
 });
 
-test("obtainProfile maps resref to profile index (MapReverb.cpp:75–99)", () => {
+test("obtainProfile maps resref to profile index (MapReverb.cpp:76–100)", () => {
 	const mapping = new Table("2DA V1.0\n*\nPROFILE\nAR0100 3\nAR0200 5\nAR0300 99");
 	const lt = (name) => (name === "reverbs" ? mapping : null);
 	assert.equal(MapReverb.obtainProfile("AR0100", lt), 3);

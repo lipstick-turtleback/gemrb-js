@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1831 (plan §7.1 step 2): the alias rows and three small trigger laws in StatTriggerLinks.js.
 // An alias row's law is *identity* — the row must hand the canonical handler to the link table — so
-// these assertions are the exact claim the markers make. Oracles: ModalState (Triggers.cpp:3910–3928),
+// these assertions are the exact claim the markers make. Oracles: ModalState (Triggers.cpp:3920–3938),
 // CalledByName (:3210–3222), AreaStartsWith (:2862–2879, used by InWatchersKeep).
 
 import assert from "node:assert/strict";
@@ -12,7 +12,7 @@ import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
 
 const handlers = Object.fromEntries(statTriggerLinks.map(([name, fn]) => [name, fn]));
 
-test("the item-count and item-slot spellings are aliases of the canonical handlers (GameScript.cpp:360–383, 97/190–196)", () => {
+test("the item-count and item-slot spellings are aliases of the canonical handlers (GameScript.cpp:364–387, 97/190–196)", () => {
 	const aliases = [
 		["objitemcounteq", "numitems"],
 		["objitemcountgt", "numitemsgt"],
@@ -31,7 +31,7 @@ test("the item-count and item-slot spellings are aliases of the canonical handle
 	}
 });
 
-test("the area, sight, modal and name aliases share their canonical handlers (GameScript.cpp:62,122,240,261,299,292)", () => {
+test("the area, sight, modal and name aliases share their canonical handlers (GameScript.cpp:66,126,244,265,303,296)", () => {
 	const aliases = [
 		["creatureinarea", "areacheck"],
 		["inview", "los"],
@@ -65,7 +65,7 @@ const trig = (o = {}) => ({
 	...o,
 });
 
-test("ModalState masks int0 to ieWord and reads the sender when the object is empty (Triggers.cpp:3910–3928)", () => {
+test("ModalState masks int0 to ieWord and reads the sender when the object is empty (Triggers.cpp:3920–3938)", () => {
 	const sender = mkActor({ modal: 5 });
 	assert.equal(handlers.modalstate(sender, trig({ int0Parameter: 5 }), rt()), 1);
 	assert.equal(handlers.modalstate(sender, trig({ int0Parameter: 4 }), rt()), 0);
@@ -84,7 +84,7 @@ test("ModalState masks int0 to ieWord and reads the sender when the object is em
 	);
 });
 
-test("CalledByName compares the script name case-insensitively and truncates the parameter (Triggers.cpp:3210–3222)", () => {
+test("CalledByName compares the script name case-insensitively and truncates the parameter (Triggers.cpp:3220–3232)", () => {
 	const actor = mkActor({ scriptName: "Minsc" });
 	assert.equal(
 		handlers.calledbyname(null, trig({ string0Parameter: "minsc" }), rt({ target: actor })),
@@ -106,7 +106,7 @@ test("CalledByName compares the script name case-insensitively and truncates the
 	assert.equal(handlers.calledbyname(null, trig(), rt({ target: null })), 0, "no target → 0");
 });
 
-test("AreaStartsWith compares the whole ref, defaulting to ar30 — despite its name (Triggers.cpp:2862–2879)", () => {
+test("AreaStartsWith compares the whole ref, defaulting to ar30 — despite its name (Triggers.cpp:2872–2889)", () => {
 	const area = (ref) => ({ getCurrentArea: () => ({ getScriptRef: () => ref }) });
 	const watchers = rt({ target: area("AR30") });
 	assert.equal(handlers.inwatcherskeep(null, trig(), watchers), 1, "the ar30 default");

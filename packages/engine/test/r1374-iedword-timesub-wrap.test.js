@@ -1,7 +1,7 @@
 // r1374 — ieDword SUBTRACTION wrap on game-time comparisons: in C++ ieDword
 // (uint32) arithmetic `gameTime - x` wraps mod 2^32, so e.g. `gameTime - 1`
 // at gameTime==0 is 0xffffffff, not -1. JS floats must not go negative here.
-// Sites: Actor.cpp:4023 (lastOverrideCheck), :7367 (roundStart), :7982
+// Sites: Actor.cpp:4061 (lastOverrideCheck), :7367 (roundStart), :7982
 // (LastApplyTime %), :7995 (lastAttack < gameTime-1), :3185 (lastRested),
 // :3188 (FatigueDiff narrowing).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -18,15 +18,15 @@ function modalActor(gameTime) {
 	return actor;
 }
 
-test("r1374 updateModalState: lastAttack < (gameTime-1)>>>0 at gameTime==0 wraps (Actor.cpp:7995)", () => {
+test("r1374 updateModalState: lastAttack < (gameTime-1)>>>0 at gameTime==0 wraps (Actor.cpp:8035)", () => {
 	const actor = modalActor();
 	actor.Timers.lastAttack = 5;
 	actor.updateModalState(0);
-	// C++: 5 < (0-1) as ieDword = 0xffffffff -> true -> lastAttack reset to 0 (Actor.cpp:8004)
+	// C++: 5 < (0-1) as ieDword = 0xffffffff -> true -> lastAttack reset to 0 (Actor.cpp:8044)
 	assert.equal(actor.Timers.lastAttack, 0, "gameTime-1 wraps to 0xffffffff, comparison is true");
 });
 
-test("r1374 updateModalState: no wrap in normal range (Actor.cpp:7995)", () => {
+test("r1374 updateModalState: no wrap in normal range (Actor.cpp:8035)", () => {
 	const actor = modalActor();
 	actor.Timers.lastAttack = 5;
 	actor.updateModalState(6);
@@ -34,7 +34,7 @@ test("r1374 updateModalState: no wrap in normal range (Actor.cpp:7995)", () => {
 	assert.equal(actor.Timers.lastAttack, 5);
 });
 
-test("r1374 updateModalState: roundFraction is unsigned mod (Actor.cpp:7982)", () => {
+test("r1374 updateModalState: roundFraction is unsigned mod (Actor.cpp:8022)", () => {
 	// gameTime=0, LastApplyTime=1 -> (0-1)>>>0 = 0xffffffff; 0xffffffff % 90 = 0xffffffff - 90*47721859 = 64
 	// observable via the autosearch branch needing InParty + AUTOSEARCH_HIDDEN; here we just
 	// pin the arithmetic law through a second actor where the wrap decides the outcome.

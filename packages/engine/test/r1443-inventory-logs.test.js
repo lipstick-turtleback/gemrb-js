@@ -1,9 +1,9 @@
 // r1443 — rule-12 + verbatim fidelity in Inventory.js: equipItem's bad-item ERROR is
-// upstream's exact text "Invalid item Equipped: {} Slot: {}" (Inventory.cpp:940, was
+// upstream's exact text "Invalid item Equipped: {} Slot: {}" (Inventory.cpp:945, was
 // rephrased lowercase); cacheWeaponInfo's missing-weapon WARNING now carries upstream's
-// owner "Actor" and text "Missing or invalid weapon item: {}!" (Inventory.cpp:1439,
+// owner "Actor" and text "Missing or invalid weapon item: {}!" (Inventory.cpp:1453,
 // was an ERROR owned "Inventory"); addSlotItemRes's no-area ERROR keeps upstream's
-// "argh, " (Inventory.cpp:1650).
+// "argh, " (Inventory.cpp:1664).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -37,7 +37,7 @@ function capture(fn) {
 	}
 }
 
-test("r1443 equipItem logs upstream 'Invalid item Equipped: {} Slot: {}' (Inventory.cpp:940)", () => {
+test("r1443 equipItem logs upstream 'Invalid item Equipped: {} Slot: {}' (Inventory.cpp:945)", () => {
 	const inv = new Inventory({
 		querySlotEffects: () => 1,
 		getItem: () => null,
@@ -49,7 +49,7 @@ test("r1443 equipItem logs upstream 'Invalid item Equipped: {} Slot: {}' (Invent
 	assert.deepEqual(lines, ["ERROR [Inventory] Invalid item Equipped: MISSING1 Slot: 3"]);
 });
 
-test("r1443 cacheWeaponInfo logs 'Missing or invalid weapon item: {}!' as Actor WARNING (Inventory.cpp:1439)", () => {
+test("r1443 cacheWeaponInfo logs 'Missing or invalid weapon item: {}!' as Actor WARNING (Inventory.cpp:1453)", () => {
 	const owner = {
 		weaponInfo: [{ slot: 0, extHeader: null, item: null, wflags: 0 }, {}],
 		isDualWielding: () => false,
@@ -65,7 +65,7 @@ test("r1443 cacheWeaponInfo logs 'Missing or invalid weapon item: {}!' as Actor 
 	assert.deepEqual(lines, ["WARNING [Actor] Missing or invalid weapon item: BOW99!"]);
 });
 
-test("r1443 addSlotItemRes without area logs upstream 'argh, ...' text (Inventory.cpp:1650)", () => {
+test("r1443 addSlotItemRes without area logs upstream 'argh, ...' text (Inventory.cpp:1664)", () => {
 	const inv = new Inventory({
 		game: { getCurrentArea: () => null },
 	});

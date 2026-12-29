@@ -1,7 +1,7 @@
 // r2330 — the soft pause reaches every game animation (audit-pause-2026-12-12, mechanics/runtime/pause.md).
 // Animation.cpp:55–124 reads core->IsFreezed(); Interface.js installs its IsFreezed
-// (Interface.cpp:1887–1890) as the one engine-wide probe, so an Animation built without
-// an explicit option follows GameLoop's update_scripts (Interface.cpp:1892–1898).
+// (Interface.cpp:1892–1895) as the one engine-wide probe, so an Animation built without
+// an explicit option follows GameLoop's update_scripts (Interface.cpp:1897–1903).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

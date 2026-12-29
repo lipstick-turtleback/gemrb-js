@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Stock BG2:EE STRMOD/STRMODEX: the bend-bars column the bash difficulty is rolled
 // against (mechanics/characters/thieving.md). The engine computes
-// strmod[2 × 26 + str] + strmodex[2 × 101 + ex] (Interface.cpp:3955–3970), so the
+// strmod[2 × 26 + str] + strmodex[2 × 101 + ex] (Interface.cpp:3953–3968), so the
 // tables' own row count is part of the arithmetic and is pinned here too.
 import assert from "node:assert/strict";
 import test from "node:test";

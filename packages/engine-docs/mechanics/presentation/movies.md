@@ -72,37 +72,37 @@ The loop is **synchronous**: `Play` does not return until the movie ends or is s
 pending, neither timers nor scripts, and the time of the film is not made up for. Before, a script went on under the film, and the next one it asked for was
 dropped: after Sarevok's death the credits. What the script does in the same step after `StartMovie` still happens at once.
 
-## 3. `Interface::PlayMovie` — everything around the player (`core/Interface.cpp:2107–2248`)
+## 3. `Interface::PlayMovie` — everything around the player (`core/Interface.cpp:2112–2253`)
 
-- **A `*` ref is refused first**: `if (IsStar(movieRef)) return -1;` (`core/Interface.cpp:2109`), before
+- **A `*` ref is refused first**: `if (IsStar(movieRef)) return -1;` (`core/Interface.cpp:2114`), before
   any table load.
 - **The reference is resolved through `mvesnd.2da`, always** — not only when the movie is missing: the
   table is loaded, and when the movie's row exists the **`override`** column replaces the requested ref
   and **`sound_override`** replaces its sound. Both columns are looked up by name
   (`GetColumnIndex("override")`, `GetColumnIndex("sound_override")`) and a missing column leaves that
   field untouched. All of this runs **before** the holder is fetched, so the override is what gets
-  opened (`core/Interface.cpp:2113–2127`, columns at `:2118` and `:2122`).
+  opened (`core/Interface.cpp:2118–2132`, columns at `:2123` and `:2127`).
 - **Sound is shut down before the picture**: music `HardEnd()`, the ambient manager deactivated, and
   the current speech stopped (through the handler when there is one, else
-  `audioPlayback->StopSpeech()`) (`core/Interface.cpp:2130–2138`).
-- The holder is fetched by ref, **by the override when there is one** (`:2140`); a missing movie
-  returns `-1` and nothing else happens (`:2141–2142`).
+  `audioPlayback->StopSpeech()`) (`core/Interface.cpp:2135–2143`).
+- The holder is fetched by ref, **by the override when there is one** (`:2145`); a missing movie
+  returns `-1` and nothing else happens (`:2146–2147`).
 - **Subtitles are on when any of three variables is**: `Display Movie Subtitles`, `Display Subtitles`
-  and `Subtitles` — each tested with `== 1` (`:2145–2149`). The IWD/BG2 spelling differs, which is why
+  and `Subtitles` — each tested with `== 1` (`:2150–2154`). The IWD/BG2 spelling differs, which is why
   all three are read.
 - A `.mov` table with a `Frame` first column supplies the frames: the palette row
   (`red`/`green`/`blue` by `frame`) gives the colour, and `IESubtitles` renders the text for the frame
-  (`:2151–2206`). The IESubtitles constructor skips non-digit row names so the `red`/`blue`/`green`
-  palette rows never become frames (`:2164`).
+  (`:2156–2211`). The IESubtitles constructor skips non-digit row names so the `red`/`blue`/`green`
+  palette rows never become frames (`:2169`).
 - A `sound_override` resref plays alongside, on the movie preset, and is stopped afterwards
-  (`core/Interface.cpp:2208–2211`, stopped at `:2235–2237`).
+  (`core/Interface.cpp:2213–2216`, stopped at `:2240–2242`).
 - **Cutscene state is saved, not assumed**: the existing `ScreenFlags::Cutscene` is remembered, the
-  mode is set, and it is only cleared afterwards **if it was not already active** (`core/Interface.cpp:2213–2234`).
+  mode is set, and it is only cleared afterwards **if it was not already active** (`core/Interface.cpp:2218–2239`).
 - The movie plays in a **borderless, silent, full-screen modal window** with the cursor feedback saved
-  and restored around it (`:2222–2230`: `MakeWindow`, `Borderless | NoSounds`, `PresentModalWindow`,
+  and restored around it (`:2227–2235`: `MakeWindow`, `Borderless | NoSounds`, `PresentModalWindow`,
   `SetCursorFeedback(MOUSE_NONE)`, `Play(win)`, `Close()`, cursor restored).
 - Finally the movie is marked seen (`vars.Set(movieRef, 1)`) and the config saved so the movies list
-  updates immediately (`core/Interface.cpp:2245–2246`).
+  updates immediately (`core/Interface.cpp:2250–2251`).
 
 ## 4. The two codecs
 
@@ -138,8 +138,8 @@ returns one frame. The scalar and transform helpers live beside it (`dct.cpp`, `
 There is no separate dispatch table upstream: the **plugin registrations are the dispatch**, keyed by
 the movie's file extension. `PLUGIN_RESOURCE(VLCPlayer, "mov")` and `"wbm"`
 (`plugins/VLCPlayer/VLCPlayer.cpp:159–160`), `PLUGIN_IE_RESOURCE(MVEPlayer, "mve", IE_MVE_CLASS_ID)`
-(`plugins/MVEPlayer/MVEPlayer.cpp:447`) and `PLUGIN_RESOURCE(BIKPlayer, "mve")`
-(`plugins/BIKPlayer/BIKPlayer.cpp:1467`). Note the collision: Bink claims **`mve`**, not `bik` — IWD2
+(`plugins/MVEPlayer/MVEPlayer.cpp:450`) and `PLUGIN_RESOURCE(BIKPlayer, "mve")`
+(`plugins/BIKPlayer/BIKPlayer.cpp:1468`). Note the collision: Bink claims **`mve`**, not `bik` — IWD2
 ships Bink streams under the MVE extension (`packages/engine/src/plugins/BIKPlayer/BIKPlayer.js`
 records the reason from NearInfinity's `MveDecoder`), so the container is what tells the two decoders
 apart. The port's table (`MOVIE_PLAYER_PLUGINS`, `packages/engine/src/core/MoviePlayer.js:337–343`) keeps
@@ -197,7 +197,7 @@ the Bink descriptor; it now names the descriptor it returns (MOVIE-2).
 waits for the end of the first (MOVIE-4); then it calls `interfacePlayMovie` with the config, the music and
 ambient managers, the factory, the microsecond clock, the video driver and `saveConfig`. The boot
 wires that function into the script bindings and the game (`boot.js:5816`, `boot.js:6011`,
-`boot.js:7126`, `boot.js:7610`). The host supplies the factory: `apps/game/boot/open-game.js` passes
+`boot.js:7126`, `boot.js:7611`). The host supplies the factory: `apps/game/boot/open-game.js` passes
 `createWebMovieFactory(...)` from `@gemrb-js/platform-web/movies`, and that factory is a
 **codec seam, not a drawing surface**. It builds a `BrowserMoviePlayer`
 (`packages/platform-web/src/movies.js:20–55`) which extends the ported `MoviePlayer` — so `isPlaying`,
@@ -229,15 +229,15 @@ stub `makeMoviePlayer` to assert `-1` and the pending skip.
 ## 6. Round 2091 — the double buffer, the played-once gate and the fade (first sweep)
 
 - **`CopyFrame` presents `gstData.back_buf1`, not "the frame".** `RenderFrame` swaps `back_buf1`/
-  `back_buf2` on every `MVE_VIDEO_DELTA_FRAME` (`MVEPlayer.cpp:419–423`), so the frame just decoded
+  `back_buf2` on every `MVE_VIDEO_DELTA_FRAME` (`MVEPlayer.cpp:422–426`), so the frame just decoded
   lives at _alternating_ halves and `CopyFrame` blits whichever half the pointer names
   (`MVEPlayer.cpp:187`). A view pinned at byte 0 therefore shows half A's older content every other
   frame — half rate with ghosted deltas. `presentedPixels()` derives the plane from the live
   `back_buf1` (a `guint16*`, so the byte base is `back_buf1 * 2` for both RGB555 and RGBPAL8). Reach:
   classic BG2/BG1/IWD/PST and mods — no EE install ships a `.mve` (0 of 62 574 BG2:EE resources).
-- **`GemRB.PlayMovie(resref[, flag])` is a _gate_, not a call** (`GUIScript.cpp:4216–4220`):
+- **`GemRB.PlayMovie(resref[, flag])` is a _gate_, not a call** (`GUIScript.cpp:4217–4221`):
   `ind = GetDictionary().Get(resref, 0); if (flag) ind = 0; if (!ind) ind = PlayMovie(resref); return
-ind`. `Interface.playMovie` writes the marker on success (`Interface.cpp:2244–2246`); nothing read
+ind`. `Interface.playMovie` writes the marker on success (`Interface.cpp:2249–2251`); nothing read
   it, so `GUIOPT`'s CREDITS button replayed on every click. One exported `playMovieBinding` in
   `core/Interface.js` owns the law and boot's `playGameMovie` delegates to it.
 - **`Stop()` clears the fade** so an early skip leaves no black screen (`MoviePlayer.cpp:96–101`).
@@ -246,4 +246,4 @@ ind`. `Interface.playMovie` writes the marker on success (`Interface.cpp:2244–
   window manager it owns for its own modal window (`:2222–2226`), and `stop()` clears `fadeColor.a`.
 - Movies **play once by dictionary**, so a second `PlayMovie` answers 1 without opening a player, and
   `flag` forces a replay. Subtitles, the `mvesnd` override, music/ambient stop-restart and the cutscene
-  flag are unchanged (`Interface.cpp:2107–2248`).
+  flag are unchanged (`Interface.cpp:2112–2253`).

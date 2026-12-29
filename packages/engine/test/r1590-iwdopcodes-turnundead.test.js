@@ -1,4 +1,4 @@
-// r1590 — verify fx_turn_undead2 (IWDOpcodes.cpp:1566–1642) and fx_turn_undead3
+// r1590 — verify fx_turn_undead2 (IWDOpcodes.cpp:1571–1647) and fx_turn_undead3
 // (:1646–1700) in plugins/IWDOpcodes/IWDOpcodes.js against upstream. turn_undead2:
 // FirstApply → play "ACT_06"; SetSpellState(SS_TURNED); Parameter2==4 (undead ward) →
 // caster LuckyRoll(1,20,1)+CHR bonus, levelMod (C++ trunc toward zero), maxTurnableLevel =
@@ -166,7 +166,7 @@ test("r1590: fx_turn_undead2 — Parameter2==4 ward: level check, ResResisted, m
 			FX_RESULT.NOT_APPLIED,
 			"maxTurnable 13 < 20 → NOT_APPLIED (:1584–1588)",
 		);
-		// IWDOpcodes.cpp:1584 writes the *token* dictionary (`core->GetTokenDictionary()`), the store
+		// IWDOpcodes.cpp:1589 writes the *token* dictionary (`core->GetTokenDictionary()`), the store
 		// `<RESOURCE>` expands from — wave 19 W19-S4-06; the GUI dictionary is not touched.
 		assert.equal(getTokenDictionary().get("RESOURCE"), "WARD");
 		assert.deepEqual(calls.consts[0].slice(0, 2), [HCStrings.ResResisted, GUIColors.WHITE]);

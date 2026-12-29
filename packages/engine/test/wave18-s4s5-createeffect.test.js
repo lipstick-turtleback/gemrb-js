@@ -9,10 +9,10 @@
 // Five IWD2 handlers used the copy helper for eight constructions
 // (IWDOpcodes.cpp:331, :1835/:1838, :1779/:1785, :1391/:1395/:1399, :1236), so the new
 // effect inherited the source's `Resistance` — and `checkResistances` rolls magic
-// resistance only at `fx.Resistance === 1` (EffectQueue.cpp:1105 ↔ core/EffectQueue.js:1371)
+// resistance only at `fx.Resistance === 1` (EffectQueue.cpp:1108 ↔ core/EffectQueue.js:1371)
 // while `removeLevelEffects` keeps only `fx.Resistance & FX_CAN_DISPEL`. The clone also
 // carried `SourceRef`/`PrimaryType`, which flip `check_type`'s source-name and school
-// immunity arms (EffectQueue.cpp:789–816).
+// immunity arms (EffectQueue.cpp:792–819).
 //
 // This pin asserts the law the oracle states — the field set of each created effect — not
 // the shape of the patch. `applyDamageNearby` is the one site upstream deliberately
@@ -107,7 +107,7 @@ function assertFresh(fx, label, duration = 0) {
 
 const opcodeOf = (registry, name) => registry.findEffect(name).opcode;
 
-test("MaceOfDisruption builds both effects fresh (IWDOpcodes.cpp:1779/1785)", () => {
+test("MaceOfDisruption builds both effects fresh (IWDOpcodes.cpp:1784/1785)", () => {
 	const { table, applied, registry } = harness();
 	const desc = table.find((d) => d.name === "MaceOfDisruption");
 	assert.ok(desc, "MaceOfDisruption is registered");
@@ -133,7 +133,7 @@ test("MaceOfDisruption builds both effects fresh (IWDOpcodes.cpp:1779/1785)", ()
 	}
 });
 
-test("RodOfSmithing builds a fresh Death (IWDOpcodes.cpp:1835) and Damage (:1838)", () => {
+test("RodOfSmithing builds a fresh Death (IWDOpcodes.cpp:1840) and Damage (:1838)", () => {
 	const golem = (owner, _target, _p1, type) => type === 27;
 	// roll(1,100,0) = 1 → the 5% arm; golem → instant death.
 	const death = harness({ checkIWDTargeting: golem });
@@ -157,11 +157,11 @@ test("RodOfSmithing builds a fresh Death (IWDOpcodes.cpp:1835) and Damage (:1838
 	assert.equal(dmg.Opcode, opcodeOf(damage.registry, "Damage"));
 	assertFresh(dmg, "RodOfSmithing/Damage");
 	assert.equal(dmg.Parameter1, 4, "damage = roll(1, 8, 3) = 3 + 1");
-	assert.equal(dmg.Parameter2, 0, "blunt, p2 = 0 (IWDOpcodes.cpp:1838)");
+	assert.equal(dmg.Parameter2, 0, "blunt, p2 = 0 (IWDOpcodes.cpp:1843)");
 	assert.equal(dmg.SourceRef, "", "SourceRef stays empty");
 });
 
-test("CloakOfFear builds a fresh UmberHulkGaze (IWDOpcodes.cpp:1236)", () => {
+test("CloakOfFear builds a fresh UmberHulkGaze (IWDOpcodes.cpp:1245)", () => {
 	const { table, applied, registry } = harness();
 	const desc = table.find((d) => d.name === "CloakOfFear");
 	assert.ok(desc, "CloakOfFear is registered");
@@ -175,7 +175,7 @@ test("CloakOfFear builds a fresh UmberHulkGaze (IWDOpcodes.cpp:1236)", () => {
 		}),
 	};
 	const fx = onHitEffect();
-	fx.Parameter1 = 3; // a live gaze counter (IWDOpcodes.cpp:1205)
+	fx.Parameter1 = 3; // a live gaze counter (IWDOpcodes.cpp:1214)
 	desc.fn({}, target, fx);
 
 	assert.equal(applied.length, 1, "one victim → one gaze effect");
@@ -217,14 +217,14 @@ test("applyDamageNearby half-fills a fresh Damage: SourceRef by hand, Resistance
 	assert.equal(spread.Parameter1, 7, "p1 = the source's Parameter1");
 	assert.equal(spread.Parameter2, DAMAGE.DAMAGE_ACID << 16, "p2 = damagetype << 16");
 	assert.equal(spread.Power, 5, "Power copied by hand");
-	// The handler decrements DiceThrown by 2 before the spread (IWDOpcodes.cpp:1708) and
+	// The handler decrements DiceThrown by 2 before the spread (IWDOpcodes.cpp:1713) and
 	// the effect copies the decremented field — upstream does the same.
 	assert.equal(spread.DiceThrown, 2, "DiceThrown copied by hand after the -2");
 	assert.equal(spread.DiceSides, 0, "DiceSides copied by hand (the source's 0)");
 	assert.equal(spread.TimingMode, FX_DURATION.INSTANT_PERMANENT);
 });
 
-test("SoulEater's three stat bonuses are created fresh (IWDOpcodes.cpp:1391/1395/1399)", () => {
+test("SoulEater's three stat bonuses are created fresh (IWDOpcodes.cpp:1400/1395/1399)", () => {
 	const { table, applied, registry } = harness();
 	const desc = table.find((d) => d.name === "SoulEater");
 	assert.ok(desc, "SoulEater is registered");
@@ -269,10 +269,10 @@ test("no handler that upstream builds with CreateEffect still calls the copy hel
 			`${fn} must build with CreateEffect (a copy inherits Resistance/SourceRef/PrimaryType)`,
 		);
 	}
-	// The four genuine CreateEffectCopy sites (IWDOpcodes.cpp:955/959/1013/1017) stay.
+	// The four genuine CreateEffectCopy sites (IWDOpcodes.cpp:964/959/1013/1017) stay.
 	assert.equal(
 		text.match(/createEffectCopy\(/g).length,
 		4,
-		"the four deliberate copies (IWDOpcodes.cpp:955/959/1013/1017) must not be swept away",
+		"the four deliberate copies (IWDOpcodes.cpp:964/959/1013/1017) must not be swept away",
 	);
 });

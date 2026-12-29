@@ -113,7 +113,7 @@ export class ScrollView extends View {
 		this.scrollbarTemplate = scrollbarTemplate;
 		this.contentView = new ContentView(new Region(new Point(), this.frame.size));
 		// ScrollView.cpp:96–97: the content view grows with the scrollview (RESIZE_WIDTH
-		// | RESIZE_HEIGHT feed TextContainer's unbounded layout frame, TextContainer.cpp:558–566)
+		// | RESIZE_HEIGHT feed TextContainer's unbounded layout frame, TextContainer.cpp:566–574)
 		// and its subviews autoresize in both directions.
 		this.contentView.setFlags(
 			AutoresizeFlags.RESIZE_WIDTH | AutoresizeFlags.RESIZE_HEIGHT,
@@ -402,7 +402,7 @@ export class ScrollView extends View {
 	 * (`Window.#dispatchMouse`), while the touch/controller paths call it with
 	 * the event alone (View.js:334, :337). `event ?? point` accepts both, so
 	 * `me.Delta()`/`MouseButtonState(GEM_MB_ACTION)` are read from the event on
-	 * either path — the drag-scroll of a window (Window.cpp:663 → here) never ran
+	 * either path — the drag-scroll of a window (Window.cpp:660 → here) never ran
 	 * before that (INPT-3). */
 	onMouseDrag(point, event) {
 		const me = event ?? point;

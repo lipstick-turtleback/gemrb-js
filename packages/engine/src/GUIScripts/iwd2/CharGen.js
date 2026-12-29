@@ -4,7 +4,7 @@
 // The page itself is almost empty: it builds the base creature in the chargen slot and hands
 // the overview the first step. `charbase` is the classless template every later page writes
 // onto, and the `0x8000` flag is CreatePlayer's "this slot is being generated" bit
-// (GUIScript.cpp:4326–4340) — the same bit CancelPress uses to throw the character away.
+// (GUIScript.cpp:4341–4355) — the same bit CancelPress uses to throw the character away.
 
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";

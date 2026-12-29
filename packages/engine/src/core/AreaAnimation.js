@@ -87,7 +87,7 @@ export class AreaAnimation {
 		if (src) this.copyFrom(src); // AreaAnimation::AreaAnimation (AreaAnimation.cpp:46–49)
 	}
 
-	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */
+	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:208). */
 	get videoDriver() {
 		return this._videoDriver ?? VideoDriver;
 	}
@@ -273,7 +273,7 @@ export class AreaAnimation {
 }
 
 /**
- * The RandStart law (AREImporter.cpp:1205–1209): when RandStart is set, the stored
+ * The RandStart law (AREImporter.cpp:1196–1200): when RandStart is set, the stored
  * frame is REPLACED by RAND(0, startFrameRange-1) at area import and startFrameRange
  * cleared. importArea applies it with the engine roll seam; this helper mirrors that
  * law for hosts that need it post-hoc. @param anim @param roll core->Roll seam

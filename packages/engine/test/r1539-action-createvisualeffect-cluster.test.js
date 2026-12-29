@@ -1,6 +1,6 @@
 // r1539 — verify CreateVisualEffect/CreateVisualEffectObject (ActionLinks.js) against
 // upstream Actions.cpp:1962–1989, and the point overload CreateVisualEffectCore
-// (GSUtils.cpp:960–979): missing area → WARNING + return (:965–968); effect exists as
+// (GSUtils.cpp:969–988): missing area → WARNING + return (:965–968); effect exists as
 // IE_VEF_CLASS_ID → GetVEFObject, vef->Pos = position, area->AddVVCell (:971–974);
 // else GetVVCEffect(effect, iterations) → SetPos + AddVVCell (:975–979).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -53,7 +53,7 @@ function rt({ tar = null, vef = null } = {}) {
 	};
 }
 
-test("r1539: CreateVisualEffect — VEF branch places the VEF object at pointParameter on the area (:1986–1989, GSUtils.cpp:971–974)", () => {
+test("r1539: CreateVisualEffect — VEF branch places the VEF object at pointParameter on the area (:1986–1989, GSUtils.cpp:980–983)", () => {
 	const area = mkArea();
 	const sender = { getCurrentArea: () => area };
 	const vef = { Pos: null };
@@ -68,7 +68,7 @@ test("r1539: CreateVisualEffect — VEF branch places the VEF object at pointPar
 	assert.deepEqual(area.cells, [vef], "area->AddVVCell(vef) (:973)");
 });
 
-test("r1539: CreateVisualEffect — missing area warns and returns (GSUtils.cpp:965–968)", () => {
+test("r1539: CreateVisualEffect — missing area warns and returns (GSUtils.cpp:974–977)", () => {
 	const sender = { getCurrentArea: () => null };
 	const r = rt({ vef: { Pos: null } });
 	h.createvisualeffect(

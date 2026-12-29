@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r1617 — CharAnimations armour/weapon laws pinned (CharAnimations.cpp:350–405,
+// r1617 — CharAnimations armour/weapon laws pinned (CharAnimations.cpp:380–435,
 // ported but untested):
 //   - GetArmourLevel/SetArmourLevel (:350–369): Prefixes[ArmourLevel], forced to
 //     Prefixes[0] for PST ghost anims (IE_ANI_PST_GHOST); SetArmourLevel is a
@@ -28,7 +28,7 @@ const mk = (animType = 0) => {
 	return ca;
 };
 
-test("r1617 GetArmourLevel/SetArmourLevel index Prefixes[level]; PST ghost forces 0 (CharAnimations.cpp:350–369)", () => {
+test("r1617 GetArmourLevel/SetArmourLevel index Prefixes[level]; PST ghost forces 0 (CharAnimations.cpp:380–399)", () => {
 	const ca = mk();
 	assert.equal(ca.getArmourLevel(2), "MED");
 	ca.setArmourLevel(3);
@@ -47,7 +47,7 @@ test("r1617 GetArmourLevel/SetArmourLevel index Prefixes[level]; PST ghost force
 	assert.equal(noRow.drops, 0);
 });
 
-test("r1617 SetRangedType clamps to [0,2] (CharAnimations.cpp:371–374)", () => {
+test("r1617 SetRangedType clamps to [0,2] (CharAnimations.cpp:401–404)", () => {
 	const ca = mk();
 	ca.setRangedType(5);
 	assert.equal(ca.RangedType, 2);
@@ -57,7 +57,7 @@ test("r1617 SetRangedType clamps to [0,2] (CharAnimations.cpp:371–374)", () =>
 	assert.equal(ca.RangedType, 1);
 });
 
-test("r1617 SetWeaponType: INVALID ignored, TWENTYTWO missing-suffix fallback, no-change no-drop (CharAnimations.cpp:388–405)", () => {
+test("r1617 SetWeaponType: INVALID ignored, TWENTYTWO missing-suffix fallback, no-change no-drop (CharAnimations.cpp:418–435)", () => {
 	const ca = mk();
 	ca.setWeaponType(WeaponType.WEAPON_INVALID);
 	assert.equal(ca.WeaponType, 0, "INVALID → ignored (initial 0 kept)");

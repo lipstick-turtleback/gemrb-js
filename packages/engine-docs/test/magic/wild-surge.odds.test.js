@@ -2,7 +2,7 @@
 // packages/engine-docs/mechanics/magic/wild-surge.md §"How often a surge actually happens": the page's
 // probability law, checked by sweeping the roll instead of quoting a fraction.
 // Oracle spans:
-//  - the gate and the arithmetic: Scriptable.cpp:1437–1460 — `roll = Roll(1,100,0)`; a surge is
+//  - the gate and the arithmetic: Scriptable.cpp:1440–1463 — `roll = Roll(1,100,0)`; a surge is
 //    *considered* only when `(roll <= 5 && IE_SURGEMOD) || IE_FORCESURGE`; then
 //    `check = roll + IE_SURGEMOD` plus `GetCasterLevel(spellType)` unless `IE_FORCESURGE == 7`;
 //  - the outcome: `:1469` — `0 < check < 100` looks up row `check − 1`, anything else is a normal

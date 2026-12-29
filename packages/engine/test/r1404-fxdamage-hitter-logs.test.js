@@ -1,4 +1,4 @@
-// r1404 — rule-12: fx_damage's two upstream logs restored (FXOpcodes.cpp:1395–1410):
+// r1404 — rule-12: fx_damage's two upstream logs restored (FXOpcodes.cpp:1402–1417):
 //  - the Parameter3 hitter extension now lives in exported applyHitterExtension
 //    (handlers.js, wired as boot's addHitterTrigger): a non-actor caster logs
 //    ERROR "LastHitter (type {}) falling back to target: {}." (:1401) and sets
@@ -41,7 +41,7 @@ function capture(fn) {
 	}
 }
 
-test("r1404 applyHitterExtension: non-actor caster logs ERROR and falls back to target (FXOpcodes.cpp:1401–1404)", () => {
+test("r1404 applyHitterExtension: non-actor caster logs ERROR and falls back to target (FXOpcodes.cpp:1408–1411)", () => {
 	const target = {
 		Type: ScriptableType.ST_ACTOR,
 		getGlobalID: () => 77,
@@ -71,7 +71,7 @@ test("r1404 applyHitterExtension: non-actor caster logs ERROR and falls back to 
 	assert.equal(t2.objects.LastHitter, 9);
 });
 
-test("r1404 applyHitterExtension: actor caster sets HitBy trigger + LastHitter silently (FXOpcodes.cpp:1396–1399)", () => {
+test("r1404 applyHitterExtension: actor caster sets HitBy trigger + LastHitter silently (FXOpcodes.cpp:1403–1406)", () => {
 	const triggers = [];
 	const target = {
 		Type: ScriptableType.ST_ACTOR,
@@ -86,7 +86,7 @@ test("r1404 applyHitterExtension: actor caster sets HitBy trigger + LastHitter s
 	assert.ok(!lines.some((l) => l.includes("LastHitter")), "no fallback log for actor casters");
 });
 
-test("r1404 fx_damage: 3ED invulnerable target logs DEBUG skip (FXOpcodes.cpp:1408)", () => {
+test("r1404 fx_damage: 3ED invulnerable target logs DEBUG skip (FXOpcodes.cpp:1415)", () => {
 	const reg = new OpcodeRegistry();
 	reg.registerOpcodes(buildFxOpcodes({ hasFeature: (f) => f === GFFlags.RULES_3ED }));
 	reg.init({ 12: "Damage" });

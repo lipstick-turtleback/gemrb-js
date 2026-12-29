@@ -1,7 +1,7 @@
 // r2079 pins: FA-23 slice 13 — `getBackpack` was an invented name with a real TypeError behind it.
 //
 // Upstream's store windows ask `GemRB.GetSlots(pc, SLOT_INVENTORY[, flag])` (GUISTORE.py:451,524,616
-// and `:1239` with flag -1 for the empty slots). `GetSlots` (GUIScript.cpp:8993–9050) returns the
+// and `:1239` with flag -1 for the empty slots). `GetSlots` (GUIScript.cpp:9012–9069) returns the
 // slot-TABLE rows whose type matches the mask, ordered by table row, with `flag > 0` filled (default),
 // `0` all and `< 0` empty. The port read `svc.getBackpack()` at all four sites — a name no facade
 // defines, so every store/shopping/identify refresh threw on a real boot. Its callers also disagreed
@@ -51,10 +51,10 @@ test("GETSLOTS-1: the three flag arms partition the backpack", { skip }, async (
 	assert.deepEqual(
 		[...filled, ...empty].sort((a, b) => a - b),
 		[...all].sort((a, b) => a - b),
-		"flag 1 + flag -1 partition flag 0 (GUIScript.cpp:9010–9013)",
+		"flag 1 + flag -1 partition flag 0 (GUIScript.cpp:9029–9032)",
 	);
 	// rows are slot-TABLE rows; Inventory.getSlotItem takes the id, which is the translation
-	// GemRB.GetSlotItem itself performs (GUIScript.cpp:8851 — `core->QuerySlot(idx)`)
+	// GemRB.GetSlotItem itself performs (GUIScript.cpp:8870 — `core->QuerySlot(idx)`)
 	const idOf = (row) => eng.game.slotTable.querySlot(row);
 	for (const row of filled) assert.ok(pc.inventory.getSlotItem(idOf(row)), `row ${row} is filled`);
 	for (const row of empty)
@@ -81,7 +81,7 @@ test("GETSLOTS-3: the four store sites use the binding and its own flags", async
 	const calls = [...source.matchAll(/svc\.GetSlots\(/g)].length;
 	// four upstream sites: :451 refresh (filled list + the :1239 empty count), :524 identify,
 	// :616 steal, :1239 free-slot count
-	assert.equal(calls, 5, `GUISTORE.py:451,524,616,1239 — found ${calls}`);
+	assert.equal(calls, 5, `GUISTORE.py:451,524,616,1240 — found ${calls}`);
 	assert.ok(source.includes("svc.GetSlots(pc, SLOT.INVENTORY, -1).length > 0"), ":1239 bag state");
 	assert.ok(
 		source.includes("svc.GetSlots(storePC(svc).pc, SLOT.INVENTORY, -1).length"),

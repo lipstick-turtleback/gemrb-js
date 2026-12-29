@@ -9,7 +9,7 @@
 //
 // The port's `NextPress` reads its stats through the GemRB facade exactly as the Python
 // does (`GetVar("Slot")` stays a slot id: `GemRB.GetPlayerStat` and friends take a global
-// id, GUIScript.cpp:1180–1200), because the sequence is one long chain of stat writes and
+// id, GUIScript.cpp:1178–1198), because the sequence is one long chain of stat writes and
 // any actor/slot mix-up in it would be a silently wrong character. The actor is resolved
 // once for the two module calls that take an object (`IDLUCommon.LearnFeatInnates` and
 // `LUCommon.SetupHP`).

@@ -23,7 +23,7 @@ test("RB-R25-1: destroying the Interface returns EventFlag to its member initial
 	assert.equal(
 		getEventFlag(),
 		EventFlags.CONTROL,
-		"Interface.h:366 `int EventFlag = EF_CONTROL` is a member initialiser: a fresh Interface starts at EF_CONTROL",
+		"Interface.h:368 `int EventFlag = EF_CONTROL` is a member initialiser: a fresh Interface starts at EF_CONTROL",
 	);
 });
 
@@ -35,14 +35,14 @@ test("RB-R25-2/3: the palette stores and the movie player are members too", asyn
 	assert.equal(
 		iface.getPalette256(0),
 		null,
-		"a fresh Interface has no palettes (Interface.h:400–402)",
+		"a fresh Interface has no palettes (Interface.h:402–404)",
 	);
 });
 
 test("CLK25-01: DayNight's product is 32-bit and narrows to a signed int before the <0 test", () => {
-	// Actions.cpp:5507 — `int delta = int0Parameter * Time.hour_size - GameTime % day_size`
+	// Actions.cpp:5535 — `int delta = int0Parameter * Time.hour_size - GameTime % day_size`
 	// computed in unsigned int and narrowed to int, then `AdvanceTime(delta)` converts that
-	// int back to the ieDword the clock adds (Game.cpp:1429).
+	// int back to the ieDword the clock adds (Game.cpp:1433).
 	const hourSize = 4500;
 	const daySize = 108000;
 	/** the resulting GameTime, which is what a player can observe */
@@ -77,7 +77,7 @@ test("CLK25-01: DayNight's product is 32-bit and narrows to a signed int before 
 });
 
 test("SPAWN-R25-F2: one fog pass triggers spawn points in authored order", () => {
-	// Map.cpp:3116–3118 walks a std::set<Spawn*>: authored order, not actor-scan order.
+	// Map.cpp:3109–3111 walks a std::set<Spawn*>: authored order, not actor-scan order.
 	const portSource = source("packages/engine/src/core/Map.js");
 	const fog = portSource.slice(portSource.indexOf("\tupdateFog()"));
 	const triggerLoop = fog.slice(0, fog.indexOf("\n\t}\n"));
@@ -89,7 +89,7 @@ test("SPAWN-R25-F2: one fog pass triggers spawn points in authored order", () =>
 });
 
 test("SPAWN-R25-F3: a spawn has one name, not two", () => {
-	// Map.cpp:2552 `sp->Name = MakeVariable(Name)` is the ctor's job; a second `Name` alias
+	// Map.cpp:2545 `sp->Name = MakeVariable(Name)` is the ctor's job; a second `Name` alias
 	// that nothing reads is two homes for one name.
 	const portSource = source("packages/engine/src/core/Map.js");
 	const addSpawn = portSource.slice(portSource.indexOf("\taddSpawn("));
@@ -110,7 +110,7 @@ test("TIM25-F1/F2/F3: `Parameter2 >> 16` is the logical ieDword shift", () => {
 		if (!line.includes("fx.Parameter2 >> 16")) continue;
 		assert.match(line, /& 0xff|switch/u, `unmasked sign-extending shift: ${line.trim()}`);
 	}
-	// FXOpcodes.cpp:6003/6251/8134: `ieDword x = fx->Parameter2 >> 16`.
+	// FXOpcodes.cpp:6030/6251/8134: `ieDword x = fx->Parameter2 >> 16`.
 	const mask = 0xffffffff;
 	assert.equal((0x8000_0001 & mask) >>> 16, 0x8000, "logical");
 	assert.notEqual((0x8000_0001 | 0) >> 16, 0x8000, "arithmetic would sign-extend");
@@ -147,9 +147,9 @@ test("CLK25-04: SCHEDULE_MASK has one home and AmbientMgr calls it", async () =>
 });
 
 test("C-R25-1/C-R25-4: a negative slot is a named port deviation, not a silent `None`", async () => {
-	// Inventory.cpp:894–900 casts to ieDword and aborts; the port keeps SLOT_FIST = -1
+	// Inventory.cpp:899–905 casts to ieDword and aborts; the port keeps SLOT_FIST = -1
 	// (Inventory.cpp:30) and `equipItem` needs `undefined` there, so the arm stays and must
-	// say so (rule 12). GUIScript.cpp:6836's guard has no lower bound at all.
+	// say so (rule 12). GUIScript.cpp:6854's guard has no lower bound at all.
 	const { Inventory } = await import("../src/core/Inventory.js");
 	const inv = new Inventory({});
 	inv.Slots = [{ ItemResRef: "SW1H01" }];
@@ -171,7 +171,7 @@ test("C-R25-1/C-R25-4: a negative slot is a named port deviation, not a silent `
 test("TIM25-F4/F5, SPAWN-R25-F4, CLK25-05/06: the corrected cites are in place", () => {
 	assert.match(
 		source("packages/engine/src/core/EffectQueue.js"),
-		/EffectQueue\.cpp:1223 is `error\(/u,
+		/EffectQueue\.cpp:1226 is `error\(/u,
 		"the fatal unknown-delay error is :1223",
 	);
 	assert.match(
@@ -181,7 +181,7 @@ test("TIM25-F4/F5, SPAWN-R25-F4, CLK25-05/06: the corrected cites are in place",
 	);
 	assert.match(
 		source("packages/engine/src/boot.js"),
-		/GlobalID, 0 when nothing spawned \(Map\.cpp:2866/u,
+		/GlobalID, 0 when nothing spawned \(Map\.cpp:2859/u,
 		"CreateCreature returns the GlobalID, as Map::SpawnCreature does",
 	);
 });

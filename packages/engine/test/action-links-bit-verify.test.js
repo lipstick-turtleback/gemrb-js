@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins for the four unchecked ActionLinks entries reviewed r1218: GlobalBAnd
-// (Actions.cpp:3511–3517), BitGlobal (Actions.cpp:3765–3770), GlobalBitGlobal
-// (Actions.cpp:3772–3778), ForceMarkedSpell (Actions.cpp:5678–5685) — all four
+// (Actions.cpp:3514–3520), BitGlobal (Actions.cpp:3768–3773), GlobalBitGlobal
+// (Actions.cpp:3775–3781), ForceMarkedSpell (Actions.cpp:5706–5713) — all four
 // faithful. Plus the trigger-side family ported the same round: BitGlobal_Trigger,
 // GlobalBAndGlobal_Trigger, GlobalBAndGlobalExact, GlobalBitGlobal_Trigger
-// (Triggers.cpp:530–604) and SetMarkedSpell/ForceMarkedSpell/IsMarkedSpell
-// triggers (Triggers.cpp:2343–2370). BitOp (globals.h:219–225) + SetBits
+// (Triggers.cpp:534–608) and SetMarkedSpell/ForceMarkedSpell/IsMarkedSpell
+// triggers (Triggers.cpp:2353–2380). BitOp (globals.h:219–225) + SetBits
 // (globals.h:227–249, unknown op leaves the value unchanged); actions
 // SetVariable unconditionally, triggers never write back.
 
@@ -33,7 +33,7 @@ function rt(store = {}) {
 	};
 }
 
-test("globalband: variable &= int0 (Actions.cpp:3511–3517)", () => {
+test("globalband: variable &= int0 (Actions.cpp:3514–3520)", () => {
 	const store = { v: 0xc };
 	handlers.globalband(null, act({ string0Parameter: "v", int0Parameter: 0xa }), rt(store));
 	assert.equal(store.v, 0x8, "0xc & 0xa = 0x8");
@@ -42,7 +42,7 @@ test("globalband: variable &= int0 (Actions.cpp:3511–3517)", () => {
 	assert.equal(missing.v, 0, "unset variable reads 0");
 });
 
-test("bitglobal: SetBits semantics on int0 with int1 BitOp (Actions.cpp:3765–3770)", () => {
+test("bitglobal: SetBits semantics on int0 with int1 BitOp (Actions.cpp:3768–3773)", () => {
 	const run = (v, int0, mode) => {
 		const store = { v };
 		handlers.bitglobal(
@@ -65,7 +65,7 @@ test("bitglobal: SetBits semantics on int0 with int1 BitOp (Actions.cpp:3765–3
 	);
 });
 
-test("globalbitglobal: operand from str1, op from int1 (Actions.cpp:3772–3778)", () => {
+test("globalbitglobal: operand from str1, op from int1 (Actions.cpp:3775–3781)", () => {
 	const store = { a: 0b0011, b: 0b0110 };
 	handlers.globalbitglobal(
 		null,
@@ -90,7 +90,7 @@ test("globalbitglobal: operand from str1, op from int1 (Actions.cpp:3772–3778)
 	assert.equal(missing.a, 0, "missing str2 reads 0, AND clears");
 });
 
-test("forcemarkedspell: actor-only unconditional LastMarkedSpell stamp (Actions.cpp:5678–5685)", () => {
+test("forcemarkedspell: actor-only unconditional LastMarkedSpell stamp (Actions.cpp:5706–5713)", () => {
 	const actor = { Type: ScriptableType.ST_ACTOR, objects: { LastMarkedSpell: 7 } };
 	handlers.forcemarkedspell(actor, act({ int0Parameter: 42 }, {}), {});
 	assert.equal(actor.objects.LastMarkedSpell, 42, "no HaveSpell guard — stamps even unknown ids");
@@ -99,7 +99,7 @@ test("forcemarkedspell: actor-only unconditional LastMarkedSpell stamp (Actions.
 	assert.equal(nonActor.objects.LastMarkedSpell, 7, "As<Actor> rejection writes nothing");
 });
 
-// --- Trigger-side family (Triggers.cpp:530–604, 2343–2370; r1218 ported) ---
+// --- Trigger-side family (Triggers.cpp:534–608, 2343–2370; r1218 ported) ---
 
 import { triggerLinks } from "../src/core/GameScript/ScriptLinks.js";
 
@@ -114,7 +114,7 @@ function rtScope(store, invalidNames = []) {
 	};
 }
 
-test("bitglobal trigger: local bit-mod, result vs zero, never writes back (Triggers.cpp:530–540)", () => {
+test("bitglobal trigger: local bit-mod, result vs zero, never writes back (Triggers.cpp:534–544)", () => {
 	const store = { v: 0b1100 };
 	assert.equal(
 		trigHandlers.bitglobal(
@@ -160,11 +160,11 @@ test("bitglobal trigger: local bit-mod, result vs zero, never writes back (Trigg
 			rtScope({}, ["gone"]),
 		),
 		0,
-		"invalid scope fails (Triggers.cpp:534)",
+		"invalid scope fails (Triggers.cpp:538)",
 	);
 });
 
-test("globalbandglobal trigger: AND of two variables nonzero (Triggers.cpp:567–577)", () => {
+test("globalbandglobal trigger: AND of two variables nonzero (Triggers.cpp:571–581)", () => {
 	assert.equal(
 		trigHandlers.globalbandglobal(
 			null,
@@ -193,7 +193,7 @@ test("globalbandglobal trigger: AND of two variables nonzero (Triggers.cpp:567�
 	);
 });
 
-test("globalbandglobalexact trigger: value2 bits all present in value1 (Triggers.cpp:579–589)", () => {
+test("globalbandglobalexact trigger: value2 bits all present in value1 (Triggers.cpp:583–593)", () => {
 	assert.equal(
 		trigHandlers.globalbandglobalexact(
 			null,
@@ -223,7 +223,7 @@ test("globalbandglobalexact trigger: value2 bits all present in value1 (Triggers
 	);
 });
 
-test("globalbitglobal trigger: BitOp(value1, value2) vs zero, no write-back (Triggers.cpp:591–604)", () => {
+test("globalbitglobal trigger: BitOp(value1, value2) vs zero, no write-back (Triggers.cpp:595–608)", () => {
 	const store = { a: 0b0011, b: 0b0110 };
 	assert.equal(
 		trigHandlers.globalbitglobal(
@@ -255,7 +255,7 @@ test("globalbitglobal trigger: BitOp(value1, value2) vs zero, no write-back (Tri
 	);
 });
 
-test("markedspell triggers: set/force/is (Triggers.cpp:2343–2370)", () => {
+test("markedspell triggers: set/force/is (Triggers.cpp:2353–2380)", () => {
 	const mkActorTrigger = () => ({
 		Type: ScriptableType.ST_ACTOR,
 		objects: { LastMarkedSpell: 0 },
@@ -278,7 +278,7 @@ test("markedspell triggers: set/force/is (Triggers.cpp:2343–2370)", () => {
 	const zero = mkActorTrigger();
 	zero.objects.LastMarkedSpell = 9;
 	trigHandlers.setmarkedspell(zero, act({ int0Parameter: 0 }), {});
-	assert.equal(zero.objects.LastMarkedSpell, 0, "int0=0 clears the mark (Actions.cpp:5693)");
+	assert.equal(zero.objects.LastMarkedSpell, 0, "int0=0 clears the mark (Actions.cpp:5721)");
 
 	const force = mkActorTrigger();
 	assert.equal(

@@ -128,7 +128,7 @@ test("the search path is mounted in the page's ten positions (Interface.cpp:333â
 	const rm = new ResourceManager();
 	assert.equal(initializeSearchPath(rm, config(root), vendored(root)), true);
 	assert.deepEqual(rm.searchPath.map(describePath(root)), [
-		"Cache@./Cache2", // 1 cache (CachePathImporter appends the "2" suffix)
+		"Cache@Cache2", // 1 cache (CachePathImporter appends the "2" suffix)
 		"GemRB Override@override/bg2", // 3 the game's own override set, above the game files
 		"shared GemRB Override@override/shared",
 		"Movies@<root>/profile/" + PROFILE + "/movies", // 4 user profile

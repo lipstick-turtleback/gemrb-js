@@ -10,7 +10,7 @@
 //
 // The byte-level decode is parseCre below; importCreature maps the parsed record onto a
 // faithful engine Actor, mirroring CREImporter.cpp GetActor: BaseStats, TLK name warm-up,
-// saved effects before inventory (:915–923), ReadInventory and the spellbooks (ledger:
+// saved effects before inventory (:919–927), ReadInventory and the spellbooks (ledger:
 // verified). Position comes from the ARE entity (Game::LoadArea), not the CRE.
 //
 // SCOPE of that "verified": the decoder reads CRE V1.0 (BG/BG2/classic EE), V1.2 (PST, plus
@@ -40,7 +40,7 @@ import {
 	putEffectV2,
 } from "@gemrb-js/formats/plugins/EFFImporter/EFFImporter.js";
 import { EffectQueue } from "../../core/EffectQueue.js";
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import { hasFeature as coreHasFeature, readItem, readItemServices } from "../../core/Interface.js";
 import { CREItem, IE_INV_ITEM } from "../../core/Inventory.js";
 import { Actor } from "../../core/Scriptable/Actor.js";
@@ -62,7 +62,7 @@ import {
 import { CREVersion } from "../../core/versions.js";
 import { VOODOO_DIALOG_RANGE } from "../../includes/voodooconst.js";
 
-/** ReadSpellbook (CREImporter.cpp:1147–1207,1147–1206). Restore saved stock, not LearnSpell. */
+/** ReadSpellbook (CREImporter.cpp:1151–1211,1151–1210). Restore saved stock, not LearnSpell. */
 function readSpellbook(actor, parsed, log = () => {}) {
 	const known = (parsed.knownSpells ?? []).map(
 		(spell) => new CREKnownSpell(spell.resRef, spell.level, spell.type),
@@ -142,7 +142,7 @@ function setupColor(stat, gameData) {
 // ── CREImporter::FindSpellType (:166–208).
 //
 // `Spellbook::LearnSpell` fetches this from the CRE importer itself —
-// `GetImporter<ActorMgr>(IE_CRE_CLASS_ID)` (Spellbook.cpp:469–478, ActorMgr.h:19) — so the
+// `GetImporter<ActorMgr>(IE_CRE_CLASS_ID)` (Spellbook.cpp:468–477, ActorMgr.h:19) — so the
 // plugin is the owner of the law and the book asks for it by class id. The port's PluginMgr
 // is not populated by boot, so this module registers `findSpellType` with
 // `setFindSpellTypeResolver` at load and Spellbook reads it back by that one name (wave 19,
@@ -321,7 +321,7 @@ function isDomain(name, level, kit) {
  *
  * `level` is an out-parameter upstream (`unsigned short&`, ActorMgr.h:19): the resolver may
  * overwrite it — with 0 while probing, with the table's level when it matches — and the
- * caller writes the answer back (`Spellbook.cpp:476` reads `spl->Level` afterwards). JS has
+ * caller writes the answer back (`Spellbook.cpp:475` reads `spl->Level` afterwards). JS has
  * no references, so the pair travels as `{ type, level }`.
  *
  * @param {string} name the spell resref
@@ -381,9 +381,9 @@ export function findSpellType(name, level, clsMask, kit, services) {
 }
 
 // The ActorMgr the engine fetches by class id (`GetImporter<ActorMgr>(IE_CRE_CLASS_ID)`,
-// Spellbook.cpp:470) is this module. Spellbook cannot import it (see the registry's comment
+// Spellbook.cpp:469) is this module. Spellbook cannot import it (see the registry's comment
 // there), so the plugin registers its law when it loads — CREImporter::CREImporter's
-// InitSpellbook call (:424–426) has the same "the importer installs the resolver" shape.
+// InitSpellbook call (:423–425) has the same "the importer installs the resolver" shape.
 setFindSpellTypeResolver(findSpellType);
 
 const BG_CHR_HEADER_SIZE = 0x64;
@@ -480,7 +480,7 @@ export function resolveSpellIndex(index, level, type, kit) {
 }
 
 /**
- * GetIWD2Spellpage (CREImporter.cpp:1401–1461), applied: each record resolves through
+ * GetIWD2Spellpage (CREImporter.cpp:1405–1465), applied: each record resolves through
  * resolveSpellIndex against the actor's kit, becomes a known spell, and `total` memorised
  * slots of which the first `memorized` are ready (Flags 1).
  * @param {Actor} actor
@@ -490,7 +490,7 @@ function getIWD2Spellpage(actor, page) {
 	const { type, level, count } = page;
 	const sm = actor.spellbook.getSpellMemorization(type, level);
 	if (!sm || sm.SlotCount || sm.SlotCountWithBonus) {
-		// :1409 asserts an unused page; the port refuses the page and says so (rule 12)
+		// :1413 asserts an unused page; the port refuses the page and says so (rule 12)
 		Log(LogLevel.ERROR, "CREImporter", "GetIWD2Spellpage: page {}:{} already in use", type, level);
 		return;
 	}
@@ -504,7 +504,7 @@ function getIWD2Spellpage(actor, page) {
 				entry.index,
 				level + 1,
 				type,
-			); // :1416–1419
+			); // :1420–1423
 			continue;
 		}
 		sm.knownSpells.push(new CREKnownSpell(resRef, level, type));
@@ -514,7 +514,7 @@ function getIWD2Spellpage(actor, page) {
 		while (memo-- > 0) {
 			if (total) total--;
 			else {
-				Log(LogLevel.ERROR, "CREImporter", "More spells still known than memorised."); // :1431
+				Log(LogLevel.ERROR, "CREImporter", "More spells still known than memorised."); // :1435
 				break;
 			}
 			sm.memorizedSpells.push(new CREMemorizedSpell(resRef, 1));
@@ -522,7 +522,7 @@ function getIWD2Spellpage(actor, page) {
 		// bound: total only falls
 		while (total-- > 0) sm.memorizedSpells.push(new CREMemorizedSpell(resRef, 0));
 	}
-	// :1446–1460 — the domain book always has one slot when it lists anything
+	// :1450–1464 — the domain book always has one slot when it lists anything
 	const domain = type === IE_IWD2_SPELL_DOMAIN && count > 0;
 	sm.SlotCount = domain ? 1 : page.slotCount & 0xffff;
 	sm.SlotCountWithBonus = domain ? 1 : page.slotCountWithBonus & 0xffff;
@@ -578,7 +578,7 @@ export function importCreature(
 	actor.InParty = inParty & 0xff;
 	const base = actor.BaseStats;
 
-	// Ability scores (CREImporter.cpp:994–1000)
+	// Ability scores (CREImporter.cpp:998–1004)
 	base[IE.IE_STR] = parsed.strength;
 	base[IE.IE_STREXTRA] = parsed.strengthExtra;
 	base[IE.IE_INT] = parsed.intelligence;
@@ -587,7 +587,7 @@ export function importCreature(
 	base[IE.IE_CON] = parsed.constitution;
 	base[IE.IE_CHR] = parsed.charisma;
 
-	// Identity / alignment (CREImporter.cpp:1055–1062)
+	// Identity / alignment (CREImporter.cpp:1059–1066)
 	base[IE.IE_EA] = parsed.ea;
 	base[IE.IE_GENERAL] = parsed.general;
 	base[IE.IE_RACE] = parsed.race;
@@ -598,7 +598,7 @@ export function importCreature(
 	base[IE.IE_KIT] = parsed.kit;
 
 	// Vitals / level / appearance
-	// CREImporter.cpp:829–844: initial state is authoritative even with
+	// CREImporter.cpp:829–848: initial state is authoritative even with
 	// positive HP (eg. AR0602's DSTHIEF corpses). Preserve the signed XP-value
 	// death sentinel as well; InitStatsOnLoad then selects TWITCH and deactivates.
 	base[IE.IE_MC_FLAGS] = parsed.flags ?? 0;
@@ -613,19 +613,19 @@ export function importCreature(
 	base[IE.IE_HITPOINTS] = parsed.hp;
 	base[IE.IE_MAXHITPOINTS] = parsed.maxHp;
 	base[IE.IE_LEVEL] = parsed.level;
-	base[IE.IE_LEVEL2] = parsed.level2 ?? 0; // GetActorBG (CREImporter.cpp:1350–1352)
+	base[IE.IE_LEVEL2] = parsed.level2 ?? 0; // GetActorBG (CREImporter.cpp:1354–1356)
 	base[IE.IE_LEVEL3] = parsed.level3 ?? 0;
 	base[IE.IE_MORALE] = parsed.morale;
-	base[IE.IE_MORALEBREAK] = parsed.moraleBreak ?? 0; // :1361–1363
+	base[IE.IE_MORALEBREAK] = parsed.moraleBreak ?? 0; // :1365–1367
 	base[IE.IE_HATEDRACE] = parsed.racialEnemy ?? 0;
 	base[IE.IE_MORALERECOVERYTIME] = parsed.moraleRecovery ?? 0;
-	// CREImporter.cpp:861–868: a V1.0 body with TotSCEFF set is BG2's "fake" V1.1. The version is
+	// CREImporter.cpp:865–872: a V1.0 body with TotSCEFF set is BG2's "fake" V1.1. The version is
 	// derived from the parsed signature, not from the flag alone, so V2.2 (or a later V9.0) can
 	// never masquerade as V1.0 in the writer's layout switch (see packages/engine-docs/mechanics/resources/cre-v2-2.md).
 	// A record built by hand (unit fixtures, `importCreature({strength, hp, …})`) carries no
 	// signature; the only layout such a body can be is the decoded one, so it takes V1.0's rule.
 	actor.creVersion = creVersionFromSignature(parsed.version ?? CRE_V1_0, parsed.totSceff);
-	// fields GemRB keeps only to write them back (CREImporter.cpp:1354,1384–1389)
+	// fields GemRB keeps only to write them back (CREImporter.cpp:1358,1388–1393)
 	actor.ignoredFields = {
 		IgnoredGender: parsed.sexByte ?? 0,
 		saveGlobalID: parsed.globalId ?? 0,
@@ -633,8 +633,8 @@ export function importCreature(
 		origScriptName: parsed.scriptName ?? "",
 	};
 	if (parsed.version === CRE_V2_2 && parsed.iwd2) {
-		// kept only to write them back (Actor.h:340–360; CREImporter.cpp:830–836, :1520, :1582,
-		// :1591, :1595)
+		// kept only to write them back (Actor.h:339–359; CREImporter.cpp:830–836, :1524, :1586,
+		// :1595, :1599)
 		Object.assign(actor.ignoredFields, {
 			iwd2XPValue: parsed.xpValue ?? 0,
 			iwd2DRLevel: parsed.iwd2.drLevel,
@@ -645,7 +645,7 @@ export function importCreature(
 	}
 	const pst = actor.creVersion === CREVersion.V1_2 ? parsed.pst : null;
 	if (pst) {
-		// GetActorPST keeps these only to write them back (Actor.h:344–350; CREImporter.cpp:1014–1050)
+		// GetActorPST keeps these only to write them back (Actor.h:343–349; CREImporter.cpp:1018–1054)
 		Object.assign(actor.ignoredFields, {
 			pstBG1colors: [...(parsed.colors ?? [0, 0, 0, 0, 0, 0, 0])],
 			pstDwords: pst.dwords,
@@ -661,11 +661,11 @@ export function importCreature(
 	}
 	base[IE.IE_ANIMATION_ID] = parsed.animId;
 
-	// Body colors → the IE_COLORS stat range (CREImporter.cpp:849–858): the 7
+	// Body colors → the IE_COLORS stat range (CREImporter.cpp:853–862): the 7
 	// gradient bytes (metal/minor/major/skin/leather/armor/hair) feed the paperdoll
 	// palette (CharAnimations SetupPaperdollColours). The hair byte lands in
 	// IE_COLORS+6, the stat IE_COLORCOUNT shares; only PST keeps a colour count there.
-	// V1.2 keeps these bytes aside (:850) and reads its colours from 0x2e4 below.
+	// V1.2 keeps these bytes aside (:854) and reads its colours from 0x2e4 below.
 	for (let i = 0; i < 7 && !pst; i++) {
 		let t = setupColor(parsed.colors?.[i] ?? 0, services.gameData);
 		t |= t << 8;
@@ -673,7 +673,7 @@ export function importCreature(
 		base[IE.IE_COLORS + i] = t;
 	}
 
-	// Combat stats (GetActorBG, CREImporter.cpp:1286–1335). The 0x46 word is
+	// Combat stats (GetActorBG, CREImporter.cpp:1290–1339). The 0x46 word is
 	// skipped upstream ("last computed value"); the 0x48 word feeds AC.SetNatural.
 	base[IE.IE_REPUTATION] = parsed.reputation ?? 0;
 	base[IE.IE_HIDEINSHADOWS] = parsed.hideInShadows ?? 0;
@@ -684,7 +684,7 @@ export function importCreature(
 	base[IE.IE_ACSLASHINGMOD] = parsed.acMods?.[3] ?? 0;
 	actor.ToHit.SetBase(parsed.thac0 ?? 0); // ieByteSigned, stored raw (CombatInfo.cpp:228)
 	// APR: the stored byte ×2, >10 → −11 fold, kept as an unsigned byte
-	// (CREImporter.cpp:1302–1305) — the ×2 encoding InitRound halves.
+	// (CREImporter.cpp:1306–1309) — the ×2 encoding InitRound halves.
 	let apr = (parsed.numAttacks ?? 0) * 2;
 	if (apr > 10) apr -= 11;
 	base[IE.IE_NUMBEROFATTACKS] = apr & 0xff;
@@ -715,7 +715,7 @@ export function importCreature(
 		if (resistStats[i] !== undefined) base[resistStats[i]] = v;
 	});
 	const skillStats = [
-		// PST's first skill byte counts unused proficiency points (CREImporter.cpp:970)
+		// PST's first skill byte counts unused proficiency points (CREImporter.cpp:974)
 		pst ? IE.IE_FREESLOTS : IE.IE_DETECTILLUSIONS,
 		IE.IE_SETTRAPS,
 		IE.IE_LORE,
@@ -730,7 +730,7 @@ export function importCreature(
 	(parsed.skills ?? []).forEach((v, i) => {
 		if (skillStats[i] !== undefined) base[skillStats[i]] = v;
 	});
-	// 21 proficiency bytes (CREImporter.cpp:1345–1347). The record keeps the 21st apart
+	// 21 proficiency bytes (CREImporter.cpp:1349–1351). The record keeps the 21st apart
 	// as turnUndead; GemRB stores it in IE_UNDEADLEVEL, the 21st proficiency stat
 	// (ie_stats.h:360), while the turn-undead level is derived from class levels.
 	(parsed.proficiencies ?? []).forEach((v, i) => {
@@ -738,9 +738,9 @@ export function importCreature(
 	});
 	base[IE.IE_UNDEADLEVEL] = parsed.turnUndead ?? 0;
 	base[IE.IE_TRACKING] = parsed.tracking ?? 0;
-	// GetActorBG (CREImporter.cpp:1339–1342) restores all 100 verbal slots.
+	// GetActorBG (CREImporter.cpp:1343–1346) restores all 100 verbal slots.
 	// Actor's verbal methods use signed -1 for ieStrRef::INVALID.
-	// V2.2 stores 64 (CREImporter.cpp:1515–1517); the rest keep the actor's default.
+	// V2.2 stores 64 (CREImporter.cpp:1519–1521); the rest keep the actor's default.
 	const strrefCount = iwd2 ? CRE_V2_2_STRREF_COUNT : CRE_STRREF_COUNT;
 	parsed.strrefs?.forEach((ref, index) => {
 		if (index < strrefCount) actor.StrRefs[index] = ref === 0xffffffff ? -1 : ref;
@@ -751,7 +751,7 @@ export function importCreature(
 	base[IE.IE_DIALOGRANGE] = VOODOO_DIALOG_RANGE;
 
 	if (pst) {
-		// GetActorPST (CREImporter.cpp:1021–1069), after the voodoo ranges (:827–828), so PST's dialog range wins
+		// GetActorPST (CREImporter.cpp:1025–1073), after the voodoo ranges (:827–828), so PST's dialog range wins
 		base[IE.IE_XP_MAGE] = pst.xpMage;
 		base[IE.IE_XP_THIEF] = pst.xpThief;
 		for (let i = 0; i < 10; i++) base[IE.IE_INTERNAL_0 + i] = pst.internals[i];
@@ -759,34 +759,34 @@ export function importCreature(
 		base[IE.IE_DIALOGRANGE] = pst.dialogRange;
 		base[IE.IE_COLORCOUNT] = pst.colorCount;
 		actor.AppearanceFlags = pst.appearanceFlags;
-		// the seven colour words overwrite the BG1 colour range, but not IE_COLORCOUNT (:1037–1046)
+		// the seven colour words overwrite the BG1 colour range, but not IE_COLORCOUNT (:1041–1050)
 		for (let i = 0; i < 7; i++) base[IE.IE_COLORS + i] = pst.colors[i];
 		base[IE.IE_COLORCOUNT] = pst.colorCount;
 		base[IE.IE_SPECIES] = pst.species;
 		base[IE.IE_TEAM] = pst.team;
 		base[IE.IE_FACTION] = pst.faction;
-		actor.KillVar = makeVariable(pst.killVar); // :1069
+		actor.KillVar = makeVariable(pst.killVar); // :1073
 		actor.IncKillVar = "";
 	}
 
 	if (iwd2) {
-		// GetActorIWD2 (CREImporter.cpp:1463–1681), after GetActor's shared part. The BG combat
+		// GetActorIWD2 (CREImporter.cpp:1467–1685), after GetActor's shared part. The BG combat
 		// block above wrote zeros from the unset V1 fields; these writes replace them in the
 		// oracle's order, so a stat the oracle reads twice (IE_HIDEINSHADOWS) keeps the second.
 		actor.AC.SetNatural(iwd2.naturalAc);
 		actor.ToHit.SetBase(iwd2.toHit);
 		for (const [stat, value] of iwd2.stats) base[stat] = value;
-		actor.SetDeathVar = iwd2.setDeathVar; // :1580
-		actor.IncKillCount = iwd2.incKillCount; // :1581
-		actor.KillVar = makeVariable(iwd2.killVar); // :1586–1588
-		actor.IncKillVar = makeVariable(iwd2.incKillVar); // :1589–1590
+		actor.SetDeathVar = iwd2.setDeathVar; // :1584
+		actor.IncKillCount = iwd2.incKillCount; // :1585
+		actor.KillVar = makeVariable(iwd2.killVar); // :1590–1592
+		actor.IncKillVar = makeVariable(iwd2.incKillVar); // :1593–1594
 	}
 
 	// Identity carried for the later TLK / script / dialog wiring (CREImporter.cpp:817–826).
 	actor.LongStrRef = parsed.longStrRef === 0xffffffff ? -1 : parsed.longStrRef;
 	actor.ShortStrRef = actor.LongStrRef;
 	if (parsed.shortStrRef !== 0xffffffff) actor.ShortStrRef = parsed.shortStrRef;
-	// GetActor portrait transforms (CREImporter.cpp:872–885): EE rewrites the small
+	// GetActor portrait transforms (CREImporter.cpp:876–889): EE rewrites the small
 	// portrait's last byte to 'S'; non-EE defaults empty portraits to "NONE".
 	const ee = (services.hasFeature ?? coreHasFeature)(GFFlags.HAS_EE_EFFECTS);
 	actor.SmallPortrait = parsed.smallPortrait ?? "";
@@ -796,7 +796,7 @@ export function importCreature(
 			actor.SmallPortrait = actor.SmallPortrait.slice(0, -1) + "S";
 		}
 	} else {
-		// CREImporter.cpp:879–884 — V2.2 leaves an empty portrait empty
+		// CREImporter.cpp:883–888 — V2.2 leaves an empty portrait empty
 		if (actor.SmallPortrait === "" && !iwd2) actor.SmallPortrait = "NONE";
 		if (actor.LargePortrait === "" && !iwd2) actor.LargePortrait = "NONE";
 	}
@@ -823,14 +823,14 @@ export function importCreature(
 	// Scriptable::SetScriptName (Scriptable.cpp:83–87) copies an ieVariable, which is never
 	// absent: a CRE with an all-NUL scripting-name block stores the empty string, not
 	// undefined. Assigning `undefined` here left every nameless creature (most monsters) with
-	// a null name, and the first `.toLowerCase()` on it — AREImporter.cpp:1159's Troll_11 hack,
+	// a null name, and the first `.toLowerCase()` on it — AREImporter.cpp:1150's Troll_11 hack,
 	// Game.cpp's FindNPC(name) and Matching.cpp's checks — threw (found-issues 2026-12-07).
 	actor.scriptName = parsed.scriptName ?? "";
 	actor.creScripts = parsed.scripts;
 	actor.XP = parsed.xp;
 	actor.Gold = parsed.gold;
 
-	// ReadScript ×5 (CREImporter.cpp:1008–1012): override/class/race/general/default
+	// ReadScript ×5 (CREImporter.cpp:1012–1016): override/class/race/general/default
 	// land in the SCR_* slots (Scriptable.h:33–40). The BCS bytes must already be
 	// cached (boot prefetchCreature); without a script runtime the slots stay empty.
 	if (services.scriptRuntime) {
@@ -838,7 +838,7 @@ export function importCreature(
 			0 /* SCR_OVERRIDE */, 4 /* SCR_CLASS */, 5 /* SCR_RACE */, 6 /* SCR_GENERAL */,
 			7 /* SCR_DEFAULT */,
 		];
-		// V2.2 also reads SCR_SPECIFICS and SCR_AREA first (CREImporter.cpp:1518–1519)
+		// V2.2 also reads SCR_SPECIFICS and SCR_AREA first (CREImporter.cpp:1522–1523)
 		if (iwd2) {
 			actor.setScript(iwd2.specificsScript, SCR.SPECIFICS, actor.InParty !== 0);
 			actor.setScript(iwd2.areaScript, SCR.AREA, actor.InParty !== 0);
@@ -848,18 +848,18 @@ export function importCreature(
 		});
 	}
 
-	// CREImporter.cpp:915–923: saved effects precede inventory and spellbooks.
+	// CREImporter.cpp:919–927: saved effects precede inventory and spellbooks.
 	// Append directly to the owned queue, preserving saved timing and order;
 	// these are not newly cast effects and must not pass through AddAllEffects.
 	// Upstream guards ReadEffects on core->IsAvailable(IE_EFF_CLASS_ID) and logs
-	// an ERROR otherwise (:918–920); the EFF importer is compiled into the engine,
+	// an ERROR otherwise (:922–924); the EFF importer is compiled into the engine,
 	// so the services seam defaults to available.
 	if (services.isAvailable ? services.isAvailable(SClassID.IE_EFF_CLASS_ID) : true) {
 		if (parsed.effects?.length) {
 			actor.fxqueue ??= new EffectQueue();
 			actor.fxqueue.setOwner(actor);
 			// Port deviation (owner directive 2026-12-16, SL39-F1): registered as restored,
-			// so the first-area equipping block that SetMap re-applies (Actor.cpp:5100–5134)
+			// so the first-area equipping block that SetMap re-applies (Actor.cpp:5138–5172)
 			// can recognise the copy the save already carries instead of appending a
 			// duplicate — see EffectQueue.claimSavedEffects and Effect.savedSignature.
 			for (const entry of parsed.effects) {
@@ -870,28 +870,28 @@ export function importCreature(
 			}
 		}
 	} else {
-		services.log?.("ERROR", "CREImporter: Effect importer is unavailable!"); // CREImporter.cpp:919
+		services.log?.("ERROR", "CREImporter: Effect importer is unavailable!"); // CREImporter.cpp:923
 	}
 
-	// ReadInventory (CREImporter.cpp:1088–1145) fills the actor's own creature inventory
+	// ReadInventory (CREImporter.cpp:1092–1149) fills the actor's own creature inventory
 	// (Actor.cpp:267–270 value member) and sizes the slot array: BG2/BG1 CRE V1_0 uses
-	// inventorySize 38 (CREImporter.cpp:898), PST's V1.2 46 (:892–894), +1 for the fist slot.
+	// inventorySize 38 (CREImporter.cpp:902), PST's V1.2 46 (:896–898), +1 for the fist slot.
 	// PST:EE's "CRE V1.1" stores 38 (see CRE_V1_1_PSTEE).
 	const inventorySize = creItemSlotCount(parsed.version ?? CRE_V1_0);
 	actor.inventory.setSlotCount(inventorySize + 1);
 
 	// ReadInventory: the slot→item indices, then the equipped slot/header words
 	// (parseCre carries them after the slots). The fist slot isn't saved —
-	// slot i maps to QuerySlot(i+1) (CREImporter.cpp:1128).
+	// slot i maps to QuerySlot(i+1) (CREImporter.cpp:1132).
 	const slotIndices = parsed.itemSlots ?? [];
 	const rawEq = slotIndices[inventorySize] ?? 0xffff;
 	let eqslot = rawEq > 0x7fff ? rawEq - 0x10000 : rawEq; // ieWordSigned
-	// CREImporter.cpp:1110–1113 — IWD2 stores the weapon-set slot doubled; translate it back
+	// CREImporter.cpp:1114–1117 — IWD2 stores the weapon-set slot doubled; translate it back
 	if (iwd2 && eqslot > 0 && eqslot <= 6) eqslot = Math.trunc(eqslot / 2);
 	const eqheader = slotIndices[inventorySize + 1] ?? 0;
 	actor.inventory.setEquipped(eqslot, eqheader);
 	const readSvc = readItemServices(services);
-	// Interface.cpp:3233–3237, GAMImporter.cpp:198–200. GAM actors are staged before
+	// Interface.cpp:3235–3239, GAMImporter.cpp:198–200. GAM actors are staged before
 	// the saved clock is installed; Game::ResolveItemExpiry runs after roster import.
 	if (deferItemExpiry) readSvc.game = null;
 	const items = parsed.items ?? [];
@@ -902,7 +902,7 @@ export function importCreature(
 			services.log?.(
 				"ERROR",
 				`CREImporter: Invalid item index (${idx}) in ${actor.getScriptName() || "creature"}!`,
-			); // CREImporter.cpp:1119–1122
+			); // CREImporter.cpp:1123–1126
 			continue;
 		}
 		const it = items[idx];
@@ -911,15 +911,15 @@ export function importCreature(
 		raw.Expired = it.expiredDays ?? 0;
 		raw.Usages = [it.charge1 ?? 0, it.charge2 ?? 0, it.charge3 ?? 0];
 		raw.Flags = it.flags ?? 0;
-		// core->ReadItem (CREImporter.cpp:1128): random treasure, gold roll, SanitizeItem
+		// core->ReadItem (CREImporter.cpp:1132): random treasure, gold roll, SanitizeItem
 		const creItem = readItem(raw, readSvc);
-		// CREImporter.cpp:1133 repeats the index error on null. The resolver owns missing-item
+		// CREImporter.cpp:1137 repeats the index error on null. The resolver owns missing-item
 		// errors, and an authored no_drop also returns null, so only the bounds check logs here.
 		if (!creItem) continue;
 		const slot = services.querySlot ? services.querySlot(i + 1) : i + 1;
 		actor.inventory.setSlotItem(creItem, slot);
 	}
-	// CREImporter.cpp:1139–1144 — creatures with no equipped slot get the best melee
+	// CREImporter.cpp:1143–1148 — creatures with no equipped slot get the best melee
 	// weapon equipped (which also caches weaponInfo); the first AttackCore pass does
 	// the same lazily for the rest (GetWeapon null → EquipBestWeapon).
 	if (eqslot === -1) {
@@ -952,7 +952,7 @@ export function importCreature(
 		if (iwd2) readIwd2ChrTail(stats, header, encoding);
 	}
 
-	// InitStatsOnLoad (CREImporter.cpp:929 -> Actor.cpp:6177): SetAnimationID derives the
+	// InitStatsOnLoad (CREImporter.cpp:933 -> Actor.cpp:6217): SetAnimationID derives the
 	// movement rate + walkScale, sets the spawn stance, builds derived stats and mirrors
 	// base -> modified. Needs createCharAnimations + gameData services (boot wiring).
 	actor.initStatsOnLoad();
@@ -973,7 +973,7 @@ function variableBytes(name, upper = false) {
 	return w.build();
 }
 
-/** PutEffects, the V1 (TotSCEFF 0) branch (CREImporter.cpp:2516–2535). */
+/** PutEffects, the V1 (TotSCEFF 0) branch (CREImporter.cpp:2521–2540). */
 function putEffectV1(fx) {
 	const w = new ByteWriter();
 	w.u16(fx.Opcode).u8(fx.Target).u8(fx.Power);
@@ -989,15 +989,15 @@ function putEffectV1(fx) {
 /**
  * A variable record that has already been copied into the creature's locals. Port deviation (owner
  * directive 2026-12-23, LOCALS-1): `Effect::Persistent` keeps it (Effect.cpp:152–158) and PutEffects
- * writes it with its spent timing, which the next load refuses to apply (EffectQueue.cpp:1129). A
- * creature saved twice before its map's clean-up ran (Map.cpp:501, 570) therefore lost every local.
+ * writes it with its spent timing, which the next load refuses to apply (EffectQueue.cpp:1132). A
+ * creature saved twice before its map's clean-up ran (Map.cpp:502, 570) therefore lost every local.
  * The locals table is the truth once the record ran, so the writer drops it and writes the local.
  */
 function isSpentVariable(fx) {
 	return fx.Opcode === FAKE_VARIABLE_OPCODE && fx.TimingMode === FX_DURATION.JUST_EXPIRED;
 }
 
-/** PutVariables (CREImporter.cpp:2541–2588): a local as a FAKE_VARIABLE_OPCODE effect. */
+/** PutVariables (CREImporter.cpp:2546–2593): a local as a FAKE_VARIABLE_OPCODE effect. */
 function putVariable(name, value) {
 	const w = new ByteWriter();
 	w.pad(8).u32(FAKE_VARIABLE_OPCODE).pad(8); // type, power
@@ -1010,7 +1010,7 @@ function putVariable(name, value) {
 }
 
 /**
- * GetStoredFileSize + PutActor for BG1/BG2 creatures (CREImporter.cpp:1817–2312,2433–2588,
+ * GetStoredFileSize + PutActor for BG1/BG2 creatures (CREImporter.cpp:1821–2317,2438–2593,
  * 2625–2786): the live actor as the record serializeCre lays out, so the CRE layout
  * stays in one writer.
  * @param {import("../../core/Scriptable/Actor.js").Actor} actor
@@ -1035,11 +1035,11 @@ export function exportCreature(actor, services = {}) {
 	const base = actor.BaseStats;
 	const cre = new Cre();
 	const ignoredPst = actor.ignoredFields ?? {};
-	// PutHeader's signature (CREImporter.cpp:2015–2020); a PST:EE "CRE V1.1" keeps its own.
+	// PutHeader's signature (CREImporter.cpp:2020–2025); a PST:EE "CRE V1.1" keeps its own.
 	if (isIwd2) cre.version = CRE_V2_2;
 	if (isPst) cre.version = ignoredPst.pstSignature === CRE_V1_1_PSTEE ? CRE_V1_1_PSTEE : CRE_V1_2;
 
-	// effects and locals decide the effect format (GetStoredFileSize, :1896–1937)
+	// effects and locals decide the effect format (GetStoredFileSize, :1900–1941)
 	// the port creates an actor's queue with its first effect; GemRB's always exists
 	const queue = actor.fxqueue;
 	const saved = [];
@@ -1051,15 +1051,15 @@ export function exportCreature(actor, services = {}) {
 	let variablesCount = actor.locals.size;
 	// dead actors will have the effect, but since it was never executed, no var in locals
 	if (variablesCount > 0) variablesCount -= varEffects.length;
-	// GetStoredFileSize (CREImporter.cpp:1830–1844): V1.1 writes V2 effects, V1.0 and V1.2 V1 ones
-	let totSceff = version === CREVersion.V1_1 || isIwd2 ? 1 : 0; // V2.2: :1849
+	// GetStoredFileSize (CREImporter.cpp:1834–1848): V1.1 writes V2 effects, V1.0 and V1.2 V1 ones
+	let totSceff = version === CREVersion.V1_1 || isIwd2 ? 1 : 0; // V2.2: :1853
 	if (variablesCount || varEffects.length) totSceff = 1;
 
-	// PutHeader (:2011–2279)
+	// PutHeader (:2016–2284)
 	cre.longStrRef = (actor.LongStrRef ?? INVALID_STRREF) >>> 0;
 	cre.shortStrRef = (actor.ShortStrRef ?? INVALID_STRREF) >>> 0;
 	cre.flags = base[IE.IE_MC_FLAGS] >>> 0;
-	// V2.2 writes back the dword it kept aside; IE_XPVALUE holds the CR there (:2024–2028)
+	// V2.2 writes back the dword it kept aside; IE_XPVALUE holds the CR there (:2029–2033)
 	cre.xpValue = (isIwd2 ? (ignoredPst.iwd2XPValue ?? 0) : base[IE.IE_XPVALUE]) >>> 0;
 	cre.xp = base[IE.IE_XP] >>> 0;
 	cre.gold = base[IE.IE_GOLD] >>> 0;
@@ -1070,7 +1070,7 @@ export function exportCreature(actor, services = {}) {
 	);
 	cre.maxHp = base[IE.IE_MAXHITPOINTS] & 0xffff;
 	cre.animId = base[IE.IE_ANIMATION_ID] >>> 0;
-	// PST writes back the bytes it kept aside (CREImporter.cpp:2039–2044)
+	// PST writes back the bytes it kept aside (CREImporter.cpp:2044–2049)
 	cre.colors = Array.from({ length: 7 }, (_, i) =>
 		byte(isPst ? (ignoredPst.pstBG1colors?.[i] ?? 0) : base[IE.IE_COLORS + i]),
 	);
@@ -1078,7 +1078,7 @@ export function exportCreature(actor, services = {}) {
 	// see the read: this just ensures save compatibility
 	let smallPortrait = actor.SmallPortrait ?? "";
 	const largePortrait = actor.LargePortrait ?? "";
-	// CREImporter.cpp:2053 — `*LargePortrait.rbegin() != 'M'` is a raw byte
+	// CREImporter.cpp:2058 — `*LargePortrait.rbegin() != 'M'` is a raw byte
 	// compare (case-sensitive); `SmallPortrait != "NONE"` is a ResRef strnicmp.
 	if (
 		hasFeature(GFFlags.HAS_EE_EFFECTS) &&
@@ -1101,12 +1101,12 @@ export function exportCreature(actor, services = {}) {
 	].map((stat) => signedWord(base[stat]));
 	cre.thac0 = signedByte(actor.ToHit.GetBase());
 	let apr = byte(base[IE.IE_NUMBEROFATTACKS]);
-	// CREImporter.cpp:2078
+	// CREImporter.cpp:2083
 	if (!isIwd2 && actor.InParty && actor.hasPlayerClass()) {
 		// not setting to 2 just in case they got a permanent APR change applied
 		const extra = actor.getStyleExtraAPR().apr;
 		apr = byte(apr - (2 * (actor.isDualWielding() ? 1 : 0) + extra));
-		// CREImporter.cpp:2083–2085 — upstream reports the value it had to normalise, on the
+		// CREImporter.cpp:2088–2090 — upstream reports the value it had to normalise, on the
 		// path that writes the CRE (`PutActor` via Interface::WriteCharacter), with the
 		// halved figure it is about to store.
 		if (apr !== 2)
@@ -1140,7 +1140,7 @@ export function exportCreature(actor, services = {}) {
 		IE.IE_RESISTMISSILE,
 	].map((stat) => signedByte(base[stat]));
 	cre.skills = [
-		isPst ? IE.IE_FREESLOTS : IE.IE_DETECTILLUSIONS, // CREImporter.cpp:2122–2126
+		isPst ? IE.IE_FREESLOTS : IE.IE_DETECTILLUSIONS, // CREImporter.cpp:2127–2131
 		IE.IE_SETTRAPS,
 		IE.IE_LORE,
 		IE.IE_LOCKPICKING,
@@ -1176,12 +1176,12 @@ export function exportCreature(actor, services = {}) {
 	cre.moraleBreak = byte(base[IE.IE_MORALEBREAK]);
 	cre.racialEnemy = byte(base[IE.IE_HATEDRACE]);
 	cre.moraleRecovery = byte(base[IE.IE_MORALERECOVERYTIME]);
-	cre.kit = base[IE.IE_KIT] >>> 0; // serializeCre swaps the words back (not for PST, :2263)
+	cre.kit = base[IE.IE_KIT] >>> 0; // serializeCre swaps the words back (not for PST, :2268)
 	// GemRB always holds the CRE's script names; without a script runtime the loaded names stand in.
 	// A slot whose name is `None` is *not* held: `Scriptable::SetScript` skips it
 	// (Scriptable.cpp:133–138, "NONE is an 'invalid' script name, seldom used to reset the slot"),
 	// so `Actor::GetScript(idx, true)` answers "" for it and `PutHeader` writes eight NULs
-	// (CREImporter.cpp:2271–2275). The `creScripts` fallback used to restore the literal name and the
+	// (CREImporter.cpp:2276–2280). The `creScripts` fallback used to restore the literal name and the
 	// port wrote `None` where the oracle writes blanks — 799/810 BG2:EE, 375/400 BG1:EE,
 	// 348/400 IWD:EE creatures (CRE-27-2, r2118).
 	const heldScript = (ref) => (ref && String(ref).toUpperCase() !== "NONE" ? ref : "");
@@ -1190,7 +1190,7 @@ export function exportCreature(actor, services = {}) {
 	);
 
 	if (isPst) {
-		// PutActorPST (:2314–2345). OverlayMemorySize is a fresh writer's member, so 0; the 0x2fc
+		// PutActorPST (:2319–2350). OverlayMemorySize is a fresh writer's member, so 0; the 0x2fc
 		// block and the single bytes are WriteFilling.
 		cre.pst = {
 			dwords: ignoredPst.pstDwords ?? new Uint8Array(36),
@@ -1207,7 +1207,7 @@ export function exportCreature(actor, services = {}) {
 			unknown2de: 0,
 			colorCount: byte(base[IE.IE_COLORCOUNT]),
 			appearanceFlags: (actor.AppearanceFlags ?? 0) >>> 0,
-			// IE_COLORCOUNT shares IE_HAIR_COLOR, so the seventh word is written as 0 (:2334–2337)
+			// IE_COLORCOUNT shares IE_HAIR_COLOR, so the seventh word is written as 0 (:2339–2342)
 			colors: Array.from({ length: 7 }, (_, i) => (i < 6 ? base[IE.IE_COLORS + i] & 0xffff : 0)),
 			colorBytes: ignoredPst.pstColorBytes ?? new Uint8Array(10),
 			unknown2fc: new Uint8Array(16),
@@ -1220,7 +1220,7 @@ export function exportCreature(actor, services = {}) {
 		};
 	}
 
-	// PutActorBG (:2297–2312); PutActorPST ends the same way (:2346–2357)
+	// PutActorBG (:2302–2317); PutActorPST ends the same way (:2351–2362)
 	cre.ea = byte(base[IE.IE_EA]);
 	cre.general = byte(base[IE.IE_GENERAL]);
 	cre.race = byte(base[IE.IE_RACE]);
@@ -1240,7 +1240,7 @@ export function exportCreature(actor, services = {}) {
 		cre.iwd2 = { fixed: putIwd2Fixed(actor, cre.scripts), pages: putIwd2Spellpages(actor) };
 	}
 
-	// PutKnownSpells, PutSpellPages, PutMemorizedSpells (:2433–2501)
+	// PutKnownSpells, PutSpellPages, PutMemorizedSpells (:2438–2506)
 	const book = actor.spellbook;
 	const bonuses =
 		(services.gameData ?? actor.services.gameData)?.getBonusSpells?.(actor.getStat(IE.IE_WIS)) ??
@@ -1254,7 +1254,7 @@ export function exportCreature(actor, services = {}) {
 			}
 			const memorized = book.getMemorizedSpellsCount(i, j, false);
 			const slots = book.getMemorizableSpellsCount(i, j, false);
-			// BG2 (V1_1) and PST (V1_2) skip the wisdom bonus; BG1 counted it for priests (:2468)
+			// BG2 (V1_1) and PST (V1_2) skip the wisdom bonus; BG1 counted it for priests (:2473)
 			let afterEffects = slots;
 			if (
 				version !== CREVersion.V1_1 &&
@@ -1281,8 +1281,8 @@ export function exportCreature(actor, services = {}) {
 		}
 	}
 
-	// PutInventory (:1941–2009): items in slottype SAVEORDER, so the cloak moves.
-	// Inventory_Size is 46 for V1.2 (:2654–2656); a PST:EE "CRE V1.1" keeps its 38.
+	// PutInventory (:1945–2014): items in slottype SAVEORDER, so the cloak moves.
+	// Inventory_Size is 46 for V1.2 (:2659–2661); a PST:EE "CRE V1.1" keeps its 38.
 	const inventorySize = creItemSlotCount(cre.version);
 	// core->QuerySlot and the slottype table: the same seams ReadInventory used for this actor
 	const gameData = services.gameData ?? actor.services.gameData;
@@ -1298,12 +1298,12 @@ export function exportCreature(actor, services = {}) {
 	cre.itemSlots = new Array(inventorySize + 2).fill(CRE_EMPTY_SLOT);
 	for (const [index, { row }] of order.entries()) cre.itemSlots[row - 1] = index;
 	let equipped = actor.inventory.getEquipped() & 0xffff;
-	// translate index back to weapon set stored format (:1964–1968)
+	// translate index back to weapon set stored format (:1969–1973)
 	if (isIwd2 && equipped > 0 && equipped <= 3) equipped *= 2;
 	cre.itemSlots[inventorySize] = equipped;
 	cre.itemSlots[inventorySize + 1] = actor.inventory.getEquippedHeader() & 0xffff;
 	// bg1 saved only the first 3 bits; Cespenar keeps all of his (HACK upstream)
-	// V2.2 always keeps the four bits below ACQUIRED (:2002–2003)
+	// V2.2 always keeps the four bits below ACQUIRED (:2007–2008)
 	const force = !isIwd2 && actor.getLongName() !== "Cespenar";
 	cre.items = order.map(({ item }) => {
 		let flags = item.Flags >>> 0;
@@ -1323,7 +1323,7 @@ export function exportCreature(actor, services = {}) {
 		};
 	});
 
-	// PutEffects + PutVariables (:2503–2588)
+	// PutEffects + PutVariables (:2508–2593)
 	cre.effects = saved.map((fx) => ({
 		version: totSceff ? 2 : 1,
 		bytes: totSceff ? putEffectV2(fx, { hasFeature }) : putEffectV1(fx),
@@ -1340,7 +1340,7 @@ export function exportCreature(actor, services = {}) {
 			continue;
 		cre.effects.push({ version: 2, bytes: putVariable(key, value) });
 	}
-	// empty sections are written with a zero offset (:2706–2716)
+	// empty sections are written with a zero offset (:2711–2721)
 	cre.emptyOffsets = { known: 0, memorization: 0, memorized: 0, items: 0, effects: 0 };
 	return cre;
 }
@@ -1358,7 +1358,7 @@ export function resolveSpellName(name, level, type) {
 	return splList.findIndex((entry) => entry?.equals(name));
 }
 
-/** The 75 pages in file order (PutActor :2679–2706): 8 books of 9 levels, innate, song, shape. */
+/** The 75 pages in file order (PutActor :2684–2711): 8 books of 9 levels, innate, song, shape. */
 const IWD2_PAGE_ORDER = [
 	...Array.from({ length: 72 }, (_, i) => [Math.trunc(i / 9), i % 9]),
 	[IE_IWD2_SPELL_INNATE, 0],
@@ -1366,7 +1366,7 @@ const IWD2_PAGE_ORDER = [
 	[IE_IWD2_SPELL_SHAPE, 0],
 ];
 
-/** PutIWD2Spellpage (CREImporter.cpp:2590–2622) for every page. */
+/** PutIWD2Spellpage (CREImporter.cpp:2595–2627) for every page. */
 function putIwd2Spellpages(actor) {
 	const book = actor.spellbook;
 	return IWD2_PAGE_ORDER.map(([type, level]) => {
@@ -1385,25 +1385,25 @@ function putIwd2Spellpages(actor) {
 			};
 		});
 		let slotCount = book.getMemorizableSpellsCount(type, level, false);
-		// "looks like we're double counting the stat bonus" (:2611)
+		// "looks like we're double counting the stat bonus" (:2616)
 		let bonus = Math.min(book.getMemorizableSpellsCount(type, level, true), slotCount);
 		if (type === IE_IWD2_SPELL_DOMAIN) {
-			slotCount = 0; // these don't get stored (:2612–2614)
+			slotCount = 0; // these don't get stored (:2617–2619)
 			bonus = 0;
 		} else if (
 			type !== IE_IWD2_SPELL_SORCERER &&
 			type !== IE_IWD2_SPELL_BARD &&
 			type !== IE_IWD2_SPELL_SHAPE
 		) {
-			bonus = 0; // sorcerer-style books only (:2615–2618)
+			bonus = 0; // sorcerer-style books only (:2620–2623)
 		}
 		return { type, level, count, entries, slotCount, slotCountWithBonus: bonus };
 	});
 }
 
 /**
- * PutHeader's V2_2 arms from reputation on (CREImporter.cpp:2058–2236) and PutActorIWD2
- * (:2393–2431): body 60..946.
+ * PutHeader's V2_2 arms from reputation on (CREImporter.cpp:2063–2241) and PutActorIWD2
+ * (:2398–2436): body 60..946.
  * @param {Actor} actor
  * @param {string[]} scripts override, class, race, general, default
  */
@@ -1418,19 +1418,19 @@ function putIwd2Fixed(actor, scripts) {
 		for (const stat of stats) w.u16(base[stat] & 0xffff);
 	};
 	u8(IE.IE_REPUTATION);
-	w.pad(1); // :2059–2060
-	w.u16(actor.AC.GetNatural() & 0xffff); // once (:2066–2070)
+	w.pad(1); // :2064–2065
+	w.u16(actor.AC.GetNatural() & 0xffff); // once (:2071–2075)
 	u16(IE.IE_ACCRUSHINGMOD, IE.IE_ACMISSILEMOD, IE.IE_ACPIERCINGMOD, IE.IE_ACSLASHINGMOD);
 	w.u8(actor.ToHit.GetBase() & 0xff);
-	u8(IE.IE_NUMBEROFATTACKS, IE.IE_SAVEFORTITUDE, IE.IE_SAVEREFLEX, IE.IE_SAVEWILL); // :2088–2092
+	u8(IE.IE_NUMBEROFATTACKS, IE.IE_SAVEFORTITUDE, IE.IE_SAVEREFLEX, IE.IE_SAVEWILL); // :2093–2097
 	u8(...IWD2_RESIST_STATS);
-	w.pad(4); // :2120
+	w.pad(4); // :2125
 	u8(IE.IE_FATIGUE, IE.IE_INTOXICATION, IE.IE_LUCK);
-	w.pad(34); // turn undead + 33 bytes (:2141)
+	w.pad(34); // turn undead + 33 bytes (:2146)
 	u8(IE.IE_CLASSLEVELSUM, ...IWD2_LEVEL_STATS);
 	w.pad(22);
 	for (let i = 0; i < CRE_V2_2_STRREF_COUNT; i++) w.u32((actor.StrRefs[i] ?? -1) >>> 0);
-	// GetScript without `empty`: an unset slot is written as "None" (:2161–2162)
+	// GetScript without `empty`: an unset slot is written as "None" (:2166–2167)
 	w.resRef(actor.getScript(SCR.SPECIFICS));
 	w.resRef(actor.getScript(SCR.AREA));
 	w.u8((ignored.iwd2DRLevel ?? 0) & 0xff);
@@ -1448,11 +1448,11 @@ function putIwd2Fixed(actor, scripts) {
 	w.u8((ignored.IgnoredGender ?? 0) & 0xff);
 	u8(IE.IE_STR, IE.IE_INT, IE.IE_WIS, IE.IE_DEX, IE.IE_CON, IE.IE_CHR);
 	u8(IE.IE_MORALE, IE.IE_MORALEBREAK);
-	w.u8(Math.trunc((base[IE.IE_MORALERECOVERYTIME] & 0xff) / 60)); // cut to a byte first (:2225–2227)
+	w.u8(Math.trunc((base[IE.IE_MORALERECOVERYTIME] & 0xff) / 60)); // cut to a byte first (:2230–2232)
 	w.pad(1);
-	w.u32(base[IE.IE_KIT] >>> 0); // no kit word order magic (:2230–2231)
+	w.u32(base[IE.IE_KIT] >>> 0); // no kit word order magic (:2235–2236)
 	for (const script of scripts) w.resRef(script);
-	// PutActorIWD2 (:2393–2431)
+	// PutActorIWD2 (:2398–2436)
 	u8(IE.IE_AVATARREMOVAL);
 	w.u8((actor.SetDeathVar ?? 0) & 0xff);
 	w.u8((actor.IncKillCount ?? 0) & 0xff);
@@ -1481,7 +1481,7 @@ function putIwd2Fixed(actor, scripts) {
 	return w.build();
 }
 
-/** PutActor (CREImporter.cpp:2625–2786) — the live actor as CRE bytes. */
+/** PutActor (CREImporter.cpp:2630–2791) — the live actor as CRE bytes. */
 export function putActor(actor, services = {}) {
 	return serializeCre(exportCreature(actor, services));
 }
@@ -1502,7 +1502,7 @@ function writeIwd2ChrTail(stats, header, encoding) {
 	header.pad(64); // reserved
 }
 
-/** WriteChrHeader and PutActor(chr=true) (CREImporter.cpp:503–579,2625–2643), BG1/BG2. */
+/** WriteChrHeader and PutActor(chr=true) (CREImporter.cpp:503–579,2630–2648), BG1/BG2. */
 export function putCharacter(actor, services = {}, encoding = "windows-1252") {
 	const cre = putActor(actor, services);
 	const iwd2 = actor.creVersion === CREVersion.V2_2;
@@ -1543,7 +1543,7 @@ export function putCharacter(actor, services = {}, encoding = "windows-1252") {
 // location). Transport conversion to core/Streams DataStream is the next step; the
 // decode logic + record shape are unchanged so the boot cache + engine mount are unaffected.
 // CRE V1.0 (BG2 "classic") reader/writer — the mirror of GemRB's
-// CREImporter::GetActorBG (plugins/CREImporter/CREImporter.cpp:1286).
+// CREImporter::GetActorBG (plugins/CREImporter/CREImporter.cpp:1290).
 //
 // Layout-preserving: parse decodes the fixed header, the eleven section
 // table entries and the six section arrays, keeping every uninterpreted
@@ -1558,10 +1558,10 @@ export function putCharacter(actor, services = {}, encoding = "windows-1252") {
 // Engine-side transforms are deliberately NOT applied here (they belong to
 // the actor/fx layer and would break byte-identical round-trips):
 //   - SetupColor / RANDCOLR.2DA colour remap (GetActorBG colours loop)
-//   - numAttacks ×2/>10→−11 fold (CREImporter.cpp:1302–1305; ported at
+//   - numAttacks ×2/>10→−11 fold (CREImporter.cpp:1306–1309; ported at
 //     ARE boot — see sim/area-boot.js — not in the decoder, to keep the
 //     raw byte for byte-identical round-trips)
-//   - STATE_DEAD derivation from HP<=0 && xpValue<0 (CREImporter.cpp:851)
+//   - STATE_DEAD derivation from HP<=0 && xpValue<0 (CREImporter.cpp:855)
 //   - shortStrRef == -1 → longStrRef fallback (CREImporter.cpp:821)
 //   - gold loot roll / ResolveRandomItem / SanitizeCharges (Interface.cpp)
 //   - opcode ≥ 396 legacy fix (EFFImporter.cpp:192)
@@ -1571,24 +1571,24 @@ export function putCharacter(actor, services = {}, encoding = "windows-1252") {
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 export const CRE_V1_0 = "CRE V1.0";
-/** PST's layout (CREImporter.cpp:457, GetActorPST :934–1086). */
+/** PST's layout (CREImporter.cpp:457, GetActorPST :938–1090). */
 export const CRE_V1_2 = "CRE V1.2";
 /**
  * Four PST:EE creatures are signed `CRE V1.1` (3PLANEA, ARMOIRE, SPLINT, THORNCO). GemRB refuses
  * the signature (CREImporter.cpp:452–474). NearInfinity reads it as V1.2's header with the 38-slot
- * item table PST:EE's own V1.0 creatures use (CreResource.java:568, :759, :1643, :1972 vs :2005).
+ * item table PST:EE's own V1.0 creatures use (CreResource.java:568, :759, :1647, :1977 vs :2010).
  */
 export const CRE_V1_1_PSTEE = "CRE V1.1";
-/** IWD2's layout (CREImporter.cpp:460–462, GetActorIWD2 :1463–1681; spec: mechanics/resources/cre-v2-2.md). */
+/** IWD2's layout (CREImporter.cpp:460–462, GetActorIWD2 :1467–1685; spec: mechanics/resources/cre-v2-2.md). */
 export const CRE_V2_2 = "CRE V2.2";
-/** V2.2 stores 50 inventory slots (CREImporter.cpp:902). */
+/** V2.2 stores 50 inventory slots (CREImporter.cpp:906). */
 export const CRE_V2_2_ITEM_SLOTS = 50;
 /** V2.2's fixed part, signature through the dialog resref at body 1566 (cre-v2-2.md §2). */
 export const CRE_V2_2_FIXED_SIZE = 8 + 1566 + 8;
 /** Where V2.2's own fields start (after the portraits), and its spell-page table. */
 const CRE_V2_2_SHARED = 8 + 60;
 const CRE_V2_2_TABLE = 8 + 946;
-/** V2.2's 12 resistance bytes, in file order (CREImporter.cpp:1484–1495). */
+/** V2.2's 12 resistance bytes, in file order (CREImporter.cpp:1488–1499). */
 const IWD2_RESIST_STATS = [
 	IE.IE_RESISTFIRE,
 	IE.IE_RESISTCOLD,
@@ -1603,7 +1603,7 @@ const IWD2_RESIST_STATS = [
 	IE.IE_RESISTMISSILE,
 	IE.IE_MAGICDAMAGERESISTANCE,
 ];
-/** The 11 class-level bytes (:1503–1513); the stats are not contiguous (ie_stats.h). */
+/** The 11 class-level bytes (:1507–1517); the stats are not contiguous (ie_stats.h). */
 const IWD2_LEVEL_STATS = [
 	IE.IE_LEVELBARBARIAN,
 	IE.IE_LEVELBARD,
@@ -1636,11 +1636,11 @@ const IWD2_SKILL_STATS = [
 	IE.IE_MAGICDEVICE,
 	IE.IE_TRACKING,
 ];
-/** V2.2 keeps 64 sound strrefs, not 100 (CREImporter.cpp:1515–1517). */
+/** V2.2 keeps 64 sound strrefs, not 100 (CREImporter.cpp:1519–1521). */
 export const CRE_V2_2_STRREF_COUNT = 64;
-/** V1.2's fixed header, signature through dialog resref (GetStoredFileSize, CREImporter.cpp:1841–1844). */
+/** V1.2's fixed header, signature through dialog resref (GetStoredFileSize, CREImporter.cpp:1845–1848). */
 export const CRE_V1_2_FIXED_SIZE = 0x378;
-/** V1.2's item slots (CREImporter.cpp:892–894). */
+/** V1.2's item slots (CREImporter.cpp:896–898). */
 export const CRE_V1_2_ITEM_SLOTS = 46;
 
 /** Fixed header (signature … section table … dialog resref) size. */
@@ -1651,7 +1651,7 @@ export const CRE_STRREF_COUNT = 100;
 export const CRE_STRREF_OFFSET = 0xa4;
 export const CRE_STRREF_UNSET = 0xffffffff;
 
-/** Classic BG2 has 38 item slots (CREImporter.cpp:909 inventorySize). */
+/** Classic BG2 has 38 item slots (CREImporter.cpp:913 inventorySize). */
 export const CRE_ITEM_SLOTS = 38;
 /** Slot region: 38 slot-index words + equipped slot + equipped header. */
 export const CRE_SLOT_REGION_SIZE = 80;
@@ -1663,7 +1663,7 @@ export function isPstLayout(version) {
 
 /** Item slots stored in a record: 46 for V1.2, 38 for everything else decoded here. */
 export function creItemSlotCount(version) {
-	if (version === CRE_V2_2) return CRE_V2_2_ITEM_SLOTS; // CREImporter.cpp:902
+	if (version === CRE_V2_2) return CRE_V2_2_ITEM_SLOTS; // CREImporter.cpp:906
 	return version === CRE_V1_2 ? CRE_V1_2_ITEM_SLOTS : CRE_ITEM_SLOTS;
 }
 
@@ -1682,7 +1682,7 @@ export {
 
 /** @typedef {"known"|"memorization"|"memorized"|"itemSlots"|"items"|"effects"} CreSectionKind */
 
-/** KIT dwords are stored with the two words swapped (IESDP + CREImporter.cpp:1375). */
+/** KIT dwords are stored with the two words swapped (IESDP + CREImporter.cpp:1379). */
 export function swapKitWords(kit) {
 	return (((kit & 0xffff) << 16) | ((kit & 0xffff0000) >>> 16)) >>> 0;
 }
@@ -1694,7 +1694,7 @@ export function swapKitWords(kit) {
  * @param {Uint8Array} raw
  */
 function decodeFixed(raw) {
-	// ReadResRef = ReadRTrimString (DataStream.h:142): NUL-cut then rtrim " \t\r\n"
+	// ReadResRef = ReadRTrimString (DataStream.h:149): NUL-cut then rtrim " \t\r\n"
 	// (String.h:89–98 RTRIM set), so "NONE    " compares equal to "NONE".
 	const text = new TextDecoder("windows-1252", { fatal: false }).decode(raw);
 	const nul = text.indexOf("\0");
@@ -1735,7 +1735,7 @@ function decodeFixed(raw) {
  */
 
 /**
- * @typedef {object} CreItem 20 B — Interface::ReadItem (Interface.cpp:3229)
+ * @typedef {object} CreItem 20 B — Interface::ReadItem (Interface.cpp:3231)
  * @property {string} resRef
  * @property {number} expiredDays
  * @property {number} charge1
@@ -1780,7 +1780,7 @@ export class Cre {
 		/** @type {number[]} crushing, missile, piercing, slashing AC modifiers */
 		this.acMods = [0, 0, 0, 0];
 		this.thac0 = 0;
-		/** stored attacks/round value; the engine applies ×2 (CREImporter.cpp:1308) */
+		/** stored attacks/round value; the engine applies ×2 (CREImporter.cpp:1312) */
 		this.numAttacks = 0;
 		/** @type {number[]} vs death, wands, polymorph, breath, spells */
 		this.saves = [0, 0, 0, 0, 0];
@@ -1791,7 +1791,7 @@ export class Cre {
 		/** @type {number[]} 20 weapon-proficiency bytes (0x6e–0x81).
 		 * Note: GemRB reads 21 bytes here; its 21st "proficiency" is actually
 		 * the turn-undead byte at 0x82, then tracking lands correctly at 0x83
-		 * again (CREImporter.cpp:1349). We model the real layout instead. */
+		 * again (CREImporter.cpp:1353). We model the real layout instead. */
 		this.proficiencies = new Array(20).fill(0);
 		this.turnUndead = 0;
 		this.tracking = 0;
@@ -1851,12 +1851,12 @@ export class Cre {
 		this.effects = [];
 		/**
 		 * PST's fields between the scripts and the EA byte (GetActorPST,
-		 * CREImporter.cpp:1014–1054), present only for the V1.2 layout.
+		 * CREImporter.cpp:1018–1058), present only for the V1.2 layout.
 		 * @type {CrePst | null}
 		 */
 		this.pst = null;
 		/** @type {CreSectionKind[]} on-disk order. New records use the
-		 * classic write order (CREImporter.cpp:2749–2775). */
+		 * classic write order (CREImporter.cpp:2754–2780). */
 		this.layout = ["known", "memorization", "memorized", "itemSlots", "items", "effects"];
 	}
 }
@@ -1883,7 +1883,7 @@ function sectionCount(kind, cre) {
 
 /**
  * @typedef {object} CrePst
- * @property {Uint8Array} dwords 36 bytes kept for the writer (pstDwords, Actor.h:350)
+ * @property {Uint8Array} dwords 36 bytes kept for the writer (pstDwords, Actor.h:349)
  * @property {number} overlayOffset
  * @property {number} overlaySize
  * @property {number} xpMage IE_XP_MAGE
@@ -1929,7 +1929,7 @@ function sectionSize(kind, cre) {
  * CREVersion from the stored signature (CREImporter.cpp:452–471, 861–868).
  *
  * Upstream keeps one `version` field: the signature decode sets it, and a V1.0 file whose TotSCEFF
- * byte is set is promoted to the fake V1.1 (`:861–863`). The writer switches on this value
+ * byte is set is promoted to the fake V1.1 (`:865–867`). The writer switches on this value
  * (`exportCreature`). Any signature this decoder does not produce is a programming
  * error, so it is logged and thrown rather than guessed (rule 12).
  *
@@ -1956,7 +1956,7 @@ export function creVersionFromSignature(signature, totSceff = 0) {
 }
 
 /**
- * GetActorIWD2 (CREImporter.cpp:1463–1681) — the V2.2 body from byte 60, read in the oracle's
+ * GetActorIWD2 (CREImporter.cpp:1467–1685) — the V2.2 body from byte 60, read in the oracle's
  * order. The oracle writes straight into BaseStats; the record keeps each `[stat, value]` pair
  * in that order (`cre.iwd2.stats`) so importCreature applies them exactly, and leaves the BG
  * fields (APR fold, STREXTRA, kit word swap, "NONE" portrait fill) unset (spec §5).
@@ -1976,26 +1976,26 @@ function parseIwd2Body(ms, cre) {
 	// bytes the oracle skips.
 	iwd2.fixed = new Uint8Array(ms.read(CRE_V2_2_TABLE - CRE_V2_2_SHARED));
 	ms.seek(CRE_V2_2_SHARED, GEM_STREAM_START);
-	put(IE.IE_REPUTATION, u8()); // :1465
+	put(IE.IE_REPUTATION, u8()); // :1469
 	put(IE.IE_HIDEINSHADOWS, u8());
-	iwd2.naturalAc = ms.readWordSigned(); // :1468–1470 AC.SetNatural
+	iwd2.naturalAc = ms.readWordSigned(); // :1472–1474 AC.SetNatural
 	put(IE.IE_ACCRUSHINGMOD, ms.readWordSigned());
 	put(IE.IE_ACMISSILEMOD, ms.readWordSigned());
 	put(IE.IE_ACPIERCINGMOD, ms.readWordSigned());
 	put(IE.IE_ACSLASHINGMOD, ms.readWordSigned());
-	iwd2.toHit = s8(); // :1477–1479 ToHit.SetBase
-	put(IE.IE_NUMBEROFATTACKS, u8()); // :1480 — no BG ×2 fold
+	iwd2.toHit = s8(); // :1481–1483 ToHit.SetBase
+	put(IE.IE_NUMBEROFATTACKS, u8()); // :1484 — no BG ×2 fold
 	put(IE.IE_SAVEVSDEATH, s8()); // Fortitude
 	put(IE.IE_SAVEVSWANDS, s8()); // Reflex
 	put(IE.IE_SAVEVSPOLY, s8()); // Will
-	for (const stat of IWD2_RESIST_STATS) put(stat, s8()); // :1484–1495
-	skip(4); // :1496
+	for (const stat of IWD2_RESIST_STATS) put(stat, s8()); // :1488–1499
+	skip(4); // :1500
 	put(IE.IE_FATIGUE, u8());
 	put(IE.IE_INTOXICATION, u8());
 	put(IE.IE_LUCK, s8());
-	skip(34); // :1501 turn undead (recalculated) + unknowns
-	put(IE.IE_CLASSLEVELSUM, u8()); // :1502
-	// :1503–1513 — the stats are not contiguous (fighter 34, mage 68, thief 69: ie_stats.h)
+	skip(34); // :1505 turn undead (recalculated) + unknowns
+	put(IE.IE_CLASSLEVELSUM, u8()); // :1506
+	// :1507–1517 — the stats are not contiguous (fighter 34, mage 68, thief 69: ie_stats.h)
 	for (const stat of IWD2_LEVEL_STATS) put(stat, u8());
 	skip(22); // :1514
 	for (let i = 0; i < CRE_V2_2_STRREF_COUNT; i++) cre.strrefs[i] = ms.readDword(); // :1515–1517
@@ -2051,7 +2051,7 @@ function parseIwd2Body(ms, cre) {
 	cre.sex = u8();
 	cre.specialCases = new Uint8Array(ms.read(5)); // :1609 object.ids references
 	cre.alignment = u8();
-	cre.globalId = ms.readWord(); // :1611–1612 (ieWord, Actor.h:351)
+	cre.globalId = ms.readWord(); // :1611–1612 (ieWord, Actor.h:350)
 	cre.localId = ms.readWord();
 	cre.scriptNameRaw = new Uint8Array(ms.read(32)); // :1613–1616
 	cre.scriptName = decodeFixed(cre.scriptNameRaw);
@@ -2099,7 +2099,7 @@ function parseIwd2Body(ms, cre) {
 	iwd2.pages.push(readPage(IE_IWD2_SPELL_SONG, 0, song[0], song[1])); // :1678–1679
 	iwd2.pages.push(readPage(IE_IWD2_SPELL_SHAPE, 0, shape[0], shape[1])); // :1681–1682
 
-	// ReadInventory(act, 50) (:902, :1088–1145): 50 slot indices, the equipped slot and header.
+	// ReadInventory(act, 50) (:903, :1088–1145): 50 slot indices, the equipped slot and header.
 	const slotCount = CRE_V2_2_ITEM_SLOTS;
 	ms.seek(itemSlotsOffset, GEM_STREAM_START);
 	cre.itemSlots = new Array(slotCount + 2);
@@ -2168,7 +2168,7 @@ export function parseCre({ name, bytes }) {
 	}
 	if (version === CRE_V1_1_PSTEE) {
 		// Port deviation (owner directive 2026-12-14, AGENTS.md rule 25; NearInfinity
-		// CreResource.java:568, :759, :1643, :2005): GemRB refuses "CRE V1.1" (CREImporter.cpp:
+		// CreResource.java:568, :759, :1647, :2010): GemRB refuses "CRE V1.1" (CREImporter.cpp:
 		// 452–474), so four PST:EE creatures placed in AR0601/AR0603/AR0605 never appear. Their
 		// header is V1.2's (section table at 0x344, 888-byte header) and their item table is the
 		// 38-slot one, as NearInfinity reads them. EE-RES-1.
@@ -2197,17 +2197,17 @@ export function parseCre({ name, bytes }) {
 	cre.totSceff = ms.readByte() ? 1 : 0;
 	cre.smallPortrait = decodeFixed(ms.read(8));
 	cre.largePortrait = decodeFixed(ms.read(8));
-	// CREImporter.cpp:887–904 — everything after the shared 60 bytes is GetActorIWD2's.
+	// CREImporter.cpp:891–908 — everything after the shared 60 bytes is GetActorIWD2's.
 	if (version === CRE_V2_2) return parseIwd2Body(ms, cre);
-	cre.reputation = ms.readByte(); // ieByte, unsigned (CREImporter.cpp:1288)
+	cre.reputation = ms.readByte(); // ieByte, unsigned (CREImporter.cpp:1292)
 	cre.hideInShadows = ms.readByte();
-	// CREImporter.cpp:1291–1294 — the FIRST word (0x46) is discarded ("last computed
+	// CREImporter.cpp:1295–1298 — the FIRST word (0x46) is discarded ("last computed
 	// value"); SetNatural gets the SECOND word (0x48).
 	cre.effectiveAc = ms.readWordSigned(); // 0x46, discarded upstream
 	cre.naturalAc = ms.readWordSigned(); // 0x48 → AC.SetNatural
 	for (let i = 0; i < 4; i++) cre.acMods[i] = ms.readWordSigned();
 	// ToHit and APR are SIGNED upstream (`ieByteSigned tmpByte` reads,
-	// CREImporter.cpp:1299–1305 GetActorBG): the ToHit byte feeds
+	// CREImporter.cpp:1303–1309 GetActorBG): the ToHit byte feeds
 	// `ToHit.SetBase(tmpByte)` verbatim (ToHitStats::SetBase stores raw,
 	// CombatInfo.cpp:228–235), so a ≥128 byte is a *negative* threshold —
 	// a hit `d20 + AC > thac0` then always lands (except nat 1). APR keeps
@@ -2216,10 +2216,10 @@ export function parseCre({ name, bytes }) {
 	cre.thac0 = ms.readByteSigned();
 	cre.numAttacks = ms.readByteSigned();
 	// The save + resist block is SIGNED upstream (ieByteSigned —
-	// CREImporter.cpp:1306–1310 saves, :1311–1321 resistances; negative
+	// CREImporter.cpp:1310–1314 saves, :1315–1325 resistances; negative
 	// saves/resists are real in shipped data, so a 0xCE byte reads as −50,
 	// not 206 — damageActor's resistance guard must see the sign). Skills
-	// are ieByte except luck, ieByteSigned (:1322–1331).
+	// are ieByte except luck, ieByteSigned (:1326–1335).
 	for (let i = 0; i < 5; i++) cre.saves[i] = ms.readByteSigned();
 	for (let i = 0; i < 11; i++) cre.resistances[i] = ms.readByteSigned();
 	for (let i = 0; i < 9; i++) cre.skills[i] = ms.readByte();
@@ -2246,15 +2246,15 @@ export function parseCre({ name, bytes }) {
 	cre.moraleBreak = ms.readByte();
 	cre.racialEnemy = ms.readByte();
 	// GemRB reads morale recovery as a byte then skips the 0x243 byte
-	// ("MageSpecUpperWorld") before the kit dword (CREImporter.cpp:1372).
+	// ("MageSpecUpperWorld") before the kit dword (CREImporter.cpp:1376).
 	cre.moraleRecovery = ms.readByte();
 	cre.mageSpecByte = ms.readByte(); // 0x243, reserved
-	// PST reads the kit dword as stored (CREImporter.cpp:1007); BG swaps its words (:1374–1376).
+	// PST reads the kit dword as stored (CREImporter.cpp:1011); BG swaps its words (:1378–1380).
 	const kitRaw = ms.readDword();
 	cre.kit = pstLayout ? kitRaw : swapKitWords(kitRaw);
 	for (let i = 0; i < 5; i++) cre.scripts[i] = decodeFixed(ms.read(8));
 	if (pstLayout) {
-		// GetActorPST (CREImporter.cpp:1014–1054), 0x270–0x313
+		// GetActorPST (CREImporter.cpp:1018–1058), 0x270–0x313
 		const dwords = new Uint8Array(ms.read(36));
 		const overlayOffset = ms.readDword();
 		const overlaySize = ms.readDword();
@@ -2412,7 +2412,7 @@ export function parseCre({ name, bytes }) {
 	return cre;
 }
 
-/** The 20-byte item entries (PutInventory, CREImporter.cpp:1972–2006). */
+/** The 20-byte item entries (PutInventory, CREImporter.cpp:1977–2011). */
 function writeItems(w, cre) {
 	for (const it of cre.items) {
 		w.resRef(it.resRef);
@@ -2424,14 +2424,14 @@ function writeItems(w, cre) {
 	}
 }
 
-/** PutActor's V2_2 tail (CREImporter.cpp:2678–2786): the fixed part, the page table, the sections. */
+/** PutActor's V2_2 tail (CREImporter.cpp:2683–2791): the fixed part, the page table, the sections. */
 function serializeIwd2Body(w, cre) {
 	const { fixed, pages } = cre.iwd2;
 	w.bytes(fixed);
 	if (w.size !== CRE_V2_2_TABLE) {
 		throw new BinaryFormatError(`CRE V2.2 fixed block drift: wrote 0x${w.size.toString(16)}`);
 	}
-	// GetStoredFileSize (:1858–1890): the pages follow the header back to back
+	// GetStoredFileSize (:1862–1894): the pages follow the header back to back
 	let cursor = CRE_V2_2_FIXED_SIZE;
 	const offsets = pages.map((page) => {
 		const start = cursor;
@@ -2450,7 +2450,7 @@ function serializeIwd2Body(w, cre) {
 	const itemsOffset = cursor + CRE_V2_2_ITEM_SLOTS * 2 + 4;
 	const effectsOffset = itemsOffset + cre.items.length * 20;
 	w.u32(cursor);
-	// :2719–2722 writes 0 for an empty section; an unedited record keeps its stored offset
+	// :2724–2727 writes 0 for an empty section; an unedited record keeps its stored offset
 	w.u32(cre.items.length ? itemsOffset : (cre.emptyOffsets?.items ?? 0));
 	w.u32(cre.items.length);
 	w.u32(cre.effects.length ? effectsOffset : (cre.emptyOffsets?.effects ?? 0));
@@ -2521,7 +2521,7 @@ export function serializeCre(cre) {
 	for (const m of cre.acMods) w.i16(m);
 	w.i8(cre.thac0); // signed symmetric read, see decoder @0x52 comment
 	w.i8(cre.numAttacks); // raw pre-fold byte (fold lives in sim/area-boot)
-	for (const s of cre.saves) w.i8(s); // signed, see decoder :1306–1331
+	for (const s of cre.saves) w.i8(s); // signed, see decoder :1310–1335
 	for (const r of cre.resistances) w.i8(r);
 	for (let i = 0; i < 9; i++) w.u8(cre.skills[i]);
 	w.i8(cre.skills[9]); // luck
@@ -2546,11 +2546,11 @@ export function serializeCre(cre) {
 	w.u8(cre.racialEnemy);
 	w.u8(cre.moraleRecovery);
 	w.u8(cre.mageSpecByte); // reserved byte at 0x243 ("MageSpecUpperWorld")
-	// PST stores the kit as is (CREImporter.cpp:2263–2265); BG swaps its words (:2266–2269).
+	// PST stores the kit as is (CREImporter.cpp:2268–2270); BG swaps its words (:2271–2274).
 	w.u32(pstLayout ? cre.kit >>> 0 : swapKitWords(cre.kit));
 	for (const s of cre.scripts) w.resRef(s);
 	if (pstLayout) {
-		// PutActorPST (CREImporter.cpp:2314–2345)
+		// PutActorPST (CREImporter.cpp:2319–2350)
 		const t = cre.pst;
 		w.bytes(t.dwords);
 		w.u32(t.overlayOffset);

@@ -25,7 +25,7 @@ const note = (kind, area, msg) => {
 let cur = "";
 // INVARIANTS=1: after every tick, every actor on the map must hold integer stats, a finite
 // in-bounds position, current HP within its modified maximum (pcf_hitpoint's clamp,
-// Actor.cpp:1147–1183, once the delayed checkHP pass of Actor.cpp:2824–2833 has run) and an
+// Actor.cpp:1149–1185, once the delayed checkHP pass of Actor.cpp:2827–2838 has run) and an
 // APR in the stat's reachable range. A breach is a gameplay-logic bug (or a data shape to classify).
 const firstSeen = new WeakMap(); // actor → first soak tick it was seen (weak: no retention)
 const checkInvariants = (map, area, tick) => {
@@ -46,7 +46,7 @@ const checkInvariants = (map, area, tick) => {
 			note("INVARIANT", area, `position ${a.Pos.x},${a.Pos.y} outside ${w}x${h} (${who})`);
 		const dead = a.BaseStats[IE.IE_STATE_ID] & IE.STATE_DEAD;
 		// The HP clamp after a max-HP change is delayed until game time moves on (checkHP,
-		// Actor.cpp:2822–2836), so the grace period counts from when *this actor* first
+		// Actor.cpp:2825–2841), so the grace period counts from when *this actor* first
 		// appeared: script-created actors join mid-soak (r2300).
 		if (!firstSeen.has(a)) firstSeen.set(a, tick);
 		const age = tick - firstSeen.get(a);
@@ -57,9 +57,9 @@ const checkInvariants = (map, area, tick) => {
 				`hp ${a.BaseStats[IE.IE_HITPOINTS]} > max ${a.Modified[IE.IE_MAXHITPOINTS]} (${who})`,
 			);
 		const apr = a.Modified[IE.IE_NUMBEROFATTACKS];
-		// APR is stored doubled (Actor.cpp:6830) and upstream never caps it: opcode 1 tops out at
-		// 10 (FXOpcodes.cpp:1044–1052), the warrior style bonus adds up to 4 on top
-		// (Actor.cpp:3093–3096) and improved haste doubles the sum (:2842–2845), so 28 is
+		// APR is stored doubled (Actor.cpp:6870) and upstream never caps it: opcode 1 tops out at
+		// 10 (FXOpcodes.cpp:1051–1059), the warrior style bonus adds up to 4 on top
+		// (Actor.cpp:3103–3106) and improved haste doubles the sum (:2842–2845), so 28 is
 		// reachable (Senani01, AR6100). A value past 40 or below 0 is a runaway.
 		if (apr < 0 || apr > 40) note("INVARIANT", area, `APR stat ${apr} (${who})`);
 	}
@@ -90,7 +90,7 @@ const eng = await bootEngine({
 // flow, so it drops the Start script Init armed (Interface.cpp:408) like the headless test
 // harnesses; otherwise the first updateGameLoop runs Start.OnLoad over the soaked area.
 eng.clearNextScript();
-// LoadGame(None) (Interface.cpp:2539–2545) — a real new game has its GAM template and the
+// LoadGame(None) (Interface.cpp:2544–2550) — a real new game has its GAM template and the
 // WMP loaded before any area runs; without it every GetWorldMap call in an area script
 // logs "no world map loaded" (SOAK-26, a probe artifact).
 await eng.loadCampaignTemplate();
@@ -247,7 +247,7 @@ for (const name of names) {
 				note("SKIP", name, "the entrance pocket has no other reachable cell (closed doors)");
 			} else if (!progressed && eng.isPaused?.()) {
 				// e.g. a TextScreen action: SetPause(On) until the GUICHAP window closes
-				// (Actions.cpp:3698–3708) — a headless probe has no window to close
+				// (Actions.cpp:3701–3711) — a headless probe has no window to close
 				note("SKIP", name, "a script paused the game (no window here to resume it)");
 			} else if (cells.length && !progressed) {
 				note("STUCK", name, "no party member moved in 3 legs");
@@ -271,8 +271,8 @@ for (const name of names) {
 			clock += 66;
 			try {
 				eng.updateGameLoop();
-				// Map::DrawMap runs UpdateDrawingState for every drawn actor (Map.cpp:1051): it advances
-				// the animation frames that fire the melee attack projectile (Actor.cpp:7915–7931) and
+				// Map::DrawMap runs UpdateDrawingState for every drawn actor (Map.cpp:1033): it advances
+				// the animation frames that fire the melee attack projectile (Actor.cpp:7955–7971) and
 				// removes corpses. Headless, stand in for the draw pass on every actor (as the combat
 				// tests do); before r2300 only REALLYDIED actors were stepped, so FIGHT=1 never landed
 				// a melee hit.

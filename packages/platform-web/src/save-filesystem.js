@@ -477,7 +477,7 @@ export class SaveFilesystem {
 		return this.listSync(dir);
 	}
 
-	// VFS write operations (VFS.cpp:439–498,637–655) are limited to a save in progress.
+	// VFS write operations (VFS.cpp:457–520,668–686) are limited to a save in progress.
 	#rejectWrite(op, path) {
 		this.rejectedWrites = (this.rejectedWrites ?? 0) + 1;
 		// Inside the save tree a write outside a draft is a broken save pipeline — an error.
@@ -552,7 +552,7 @@ export class SaveFilesystem {
 
 	/**
 	 * A save-slot delete outside a draft: SaveGameIterator::DeleteSaveGame
-	 * (SaveGameIterator.cpp:706–714) and the overwrite backup cleanup run
+	 * (SaveGameIterator.cpp:711–719) and the overwrite backup cleanup run
 	 * DelTree/RemoveDirectory when no save is being written; upstream's VFS
 	 * allows those deletes. This adapter restricts them to the save tree and
 	 * mutates the overlay immediately; the directory removal (always last in the

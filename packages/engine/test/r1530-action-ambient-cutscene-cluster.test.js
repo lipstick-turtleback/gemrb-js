@@ -107,7 +107,7 @@ test("r1530: SoundActivate drives the ambient manager by objectName (:2056–206
 		activate: (n) => calls.push(["on", n]),
 		deactivate: (n) => calls.push(["off", n]),
 	};
-	// core->GetAmbientManager() (Actions.cpp:2058): the Interface store, not a runtime
+	// core->GetAmbientManager() (Actions.cpp:2061): the Interface store, not a runtime
 	// member — the one this test used to pass was never set by the engine (CHU-96).
 	setAmbientManager(ambientManager);
 	try {

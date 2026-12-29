@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Verification batch: the small Interface.cpp members that were transcribed but never
-// exercised — the MsgSys alias casts (Interface.cpp:3024–3032), LoadProgress (:3116–3133),
+// exercised — the MsgSys alias casts (Interface.cpp:3029–3037), LoadProgress (:3116–3133),
 // DisableGameControl (:3625–3629), GetMaximumAbility (:3950–3953) with its LoadGemRBINI
 // source (:1581), SetNextScript (:4238–4242), ApplyTooltipDelay (:4259–4276),
 // PlayingMovie (:4278–4282), LoadInitialValues (:1855–1885), StupidityDetector
@@ -65,7 +65,7 @@ function captureLogs(fn) {
 }
 
 /** A PST var.var record: 40-byte name block (6-byte scope, two spaces, 32-byte name)
- * plus a dword value (Interface.cpp:1866–1884). */
+ * plus a dword value (Interface.cpp:1871–1889). */
 function varRecord(scope, name, value) {
 	const head = `${scope.padEnd(6).slice(0, 6)}  ${name.padEnd(32).slice(0, 32)}`;
 	assert.equal(head.length, 40);
@@ -83,13 +83,13 @@ function iniFor(values) {
 	};
 }
 
-test("GetMessageLabel/GetMessageTextArea cast the MsgSys aliases like GetControl<T> (Interface.cpp:3024–3032)", () => {
+test("GetMessageLabel/GetMessageTextArea cast the MsgSys aliases like GetControl<T> (Interface.cpp:3029–3037)", () => {
 	const label = new Label(new Region(0, 0, 100, 10));
 	const area = new TextArea(new Region(0, 0, 100, 40));
 	viewAddAlias(area, "MsgSys", 0);
 	viewAddAlias(label, "MsgSys", 1);
 	assert.equal(getMessageLabel(), label);
-	assert.equal(getMessageTextArea(), area, "which defaults to 0 (Interface.h:426)");
+	assert.equal(getMessageTextArea(), area, "which defaults to 0 (Interface.h:428)");
 	assert.equal(getMessageTextArea(1), null, "alias 1 is a Label, not a TextArea");
 	assert.equal(getMessageTextArea(7), null, "an unregistered alias is a miss");
 
@@ -105,7 +105,7 @@ test("GetMessageLabel/GetMessageTextArea cast the MsgSys aliases like GetControl
 	assert.equal(bar.ControlType, ControlType.PROGRESSBAR);
 });
 
-test("LoadProgress restores the cursor feedback, fills LOAD_PROG and disables at 100 (Interface.cpp:3116–3133)", () => {
+test("LoadProgress restores the cursor feedback, fills LOAD_PROG and disables at 100 (Interface.cpp:3118–3135)", () => {
 	const bar = new Progressbar(new Region(0, 0, 80, 8));
 	viewAddAlias(bar, "LOAD_PROG", 0);
 	const calls = [];
@@ -139,7 +139,7 @@ test("LoadProgress restores the cursor feedback, fills LOAD_PROG and disables at
 	assert.equal(
 		bar.isDisabled(),
 		true,
-		"a finished load screen disables its callback (Interface.cpp:3131)",
+		"a finished load screen disables its callback (Interface.cpp:3133)",
 	);
 
 	// UseAsLibrary is the upstream early return; the library host draws nothing.
@@ -154,7 +154,7 @@ test("LoadProgress restores the cursor feedback, fills LOAD_PROG and disables at
 	);
 });
 
-test("DisableGameControl toggles IgnoreEvents and stays out of cutscenes (Interface.cpp:3625–3629)", () => {
+test("DisableGameControl toggles IgnoreEvents and stays out of cutscenes (Interface.cpp:3623–3627)", () => {
 	const view = new View(new Region(0, 0, 10, 10));
 	disableGameControl(true, { gameControl: view });
 	assert.ok(view.flags & ViewFlags.IgnoreEvents);
@@ -162,19 +162,19 @@ test("DisableGameControl toggles IgnoreEvents and stays out of cutscenes (Interf
 	assert.ok(!(view.flags & ViewFlags.IgnoreEvents));
 
 	disableGameControl(true, { gameControl: view, inCutSceneMode: true });
-	assert.ok(!(view.flags & ViewFlags.IgnoreEvents), "InCutSceneMode refuses (Interface.cpp:3627)");
+	assert.ok(!(view.flags & ViewFlags.IgnoreEvents), "InCutSceneMode refuses (Interface.cpp:3625)");
 	disableGameControl(true, { gameControl: null });
 	assert.ok(!(view.flags & ViewFlags.IgnoreEvents), "no game control is a no-op");
 });
 
-test("GetMaximumAbility is the [resources] MaximumAbility key, default 25 (Interface.cpp:1581, 3950–3953)", () => {
+test("GetMaximumAbility is the [resources] MaximumAbility key, default 25 (Interface.cpp:1586, 3950–3953)", () => {
 	loadGemRBFeatures(iniFor({}));
 	assert.equal(getMaximumAbility(), 25, "upstream default");
 	loadGemRBFeatures(iniFor({ MaximumAbility: 50 }));
 	assert.equal(getMaximumAbility(), 50);
 });
 
-test("SetNextScript records the script and raises QF_CHANGESCRIPT once (Interface.cpp:4238–4242)", () => {
+test("SetNextScript records the script and raises QF_CHANGESCRIPT once (Interface.cpp:4236–4240)", () => {
 	setQuitFlag(QuitFlags.NORMAL);
 	setNextScript("Start");
 	assert.equal(getNextScript(), "Start");
@@ -184,7 +184,7 @@ test("SetNextScript records the script and raises QF_CHANGESCRIPT once (Interfac
 	assert.equal(consumeNextScript(), null, "consumed once");
 });
 
-test("ApplyTooltipDelay: BG2 ladder ×25 with 100 = never; PST ladder ×21 with 119 = never (Interface.cpp:4259–4276)", () => {
+test("ApplyTooltipDelay: BG2 ladder ×25 with 100 = never; PST ladder ×21 with 119 = never (Interface.cpp:4257–4274)", () => {
 	const dict = new Map([["Tooltips", 4]]);
 	applyTooltipDelay(() => false, dict);
 	assert.equal(WindowManager.ToolTipDelay, 100);
@@ -208,7 +208,7 @@ test("ApplyTooltipDelay: BG2 ladder ×25 with 100 = never; PST ladder ×21 with 
 	);
 });
 
-test("PlayingMovie is false without a player and otherwise the player's state (Interface.cpp:4278–4282)", () => {
+test("PlayingMovie is false without a player and otherwise the player's state (Interface.cpp:4276–4280)", () => {
 	assert.equal(playingMovie(null), false);
 	let playing = true;
 	assert.equal(playingMovie({ isPlayingNow: () => playing }), true);
@@ -222,7 +222,7 @@ test("PlayingMovie is false without a player and otherwise the player's state (I
 	);
 });
 
-test("LoadInitialValues reads PST var.var: header dropped, scope filtered, names uppercased (Interface.cpp:1855–1885)", () => {
+test("LoadInitialValues reads PST var.var: header dropped, scope filtered, names uppercased (Interface.cpp:1860–1890)", () => {
 	const fs = new MemoryFilesystem();
 	fs.addFile(
 		"game/var.var",
@@ -260,7 +260,7 @@ test("LoadInitialValues reads PST var.var: header dropped, scope filtered, names
 	}
 });
 
-test("StupidityDetector rejects subdirectories and executables, accepts a clean or empty cache (Interface.cpp:3084–3114)", () => {
+test("StupidityDetector rejects subdirectories and executables, accepts a clean or empty cache (Interface.cpp:3089–3116)", () => {
 	const fs = new MemoryFilesystem();
 	fs.addFile("cache/baldur.sav", "x");
 	fs.addFile("cache/areas.blb", "x");
@@ -299,7 +299,7 @@ test("StupidityDetector rejects subdirectories and executables, accepts a clean 
 	}
 });
 
-test("SaveConfig writes gem-<INIConfig> to GamePath, falls back to SavePath and dumps the defaults (Interface.cpp:2384–2425)", () => {
+test("SaveConfig writes gem-<INIConfig> to GamePath, falls back to SavePath and dumps the defaults (Interface.cpp:2389–2430)", () => {
 	const opened = [];
 	class FakeStream {
 		constructor() {
@@ -335,7 +335,7 @@ test("SaveConfig writes gem-<INIConfig> to GamePath, falls back to SavePath and 
 	assert.equal(
 		opened[0].path,
 		"/game/gem-baldur.ini",
-		"the gem- prefix is added (Interface.cpp:2390)",
+		"the gem- prefix is added (Interface.cpp:2395)",
 	);
 	assert.equal(
 		new TextDecoder().decode(opened[0].bytes),
@@ -353,7 +353,7 @@ test("SaveConfig writes gem-<INIConfig> to GamePath, falls back to SavePath and 
 		}),
 		true,
 	);
-	assert.equal(opened.length, 1, "one stream retried on SavePath (Interface.cpp:2394–2401)");
+	assert.equal(opened.length, 1, "one stream retried on SavePath (Interface.cpp:2399–2406)");
 	assert.equal(opened[0].path, "/save/gem-baldur.ini");
 
 	opened.length = 0;
@@ -368,7 +368,7 @@ test("SaveConfig writes gem-<INIConfig> to GamePath, falls back to SavePath and 
 	assert.equal(
 		bothFailed.result,
 		false,
-		"both creates failing refuses the save (Interface.cpp:2398–2401)",
+		"both creates failing refuses the save (Interface.cpp:2403–2406)",
 	);
 	assert.ok(
 		bothFailed.lines.some((line) => line.includes("cannot create")),
@@ -390,7 +390,7 @@ test("SaveConfig writes gem-<INIConfig> to GamePath, falls back to SavePath and 
 	assert.equal(opened.length, 0, "the target is never opened, so it is not truncated");
 	assert.ok(
 		noDefaults.lines.some((line) => line.includes("Unable to open GemRB defaults")),
-		"Interface.cpp:2419 ERROR ported (rule 12)",
+		"Interface.cpp:2424 ERROR ported (rule 12)",
 	);
 
 	opened.length = 0;
@@ -414,7 +414,7 @@ test("SaveConfig writes gem-<INIConfig> to GamePath, falls back to SavePath and 
 	);
 });
 
-/** The `defaults` INI resource (Interface.cpp:2399–2401) as an IniFile-shaped seam. */
+/** The `defaults` INI resource (Interface.cpp:2404–2406) as an IniFile-shaped seam. */
 function parseDefaults(text) {
 	return {
 		tags: text

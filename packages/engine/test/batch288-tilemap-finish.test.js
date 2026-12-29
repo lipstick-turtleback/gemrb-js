@@ -1,6 +1,6 @@
 // Round 665 (Batch 288): finish TileMap portable methods + Door.SetNewOverlay.
 // Faithful pins for AddTile (TileMap.cpp:32–43), AdjustNearestTravel
-// (TileMap.cpp:337–356), UpdateDoors (TileMap.cpp:105–110) and Door.SetNewOverlay
+// (TileMap.cpp:341–360), UpdateDoors (TileMap.cpp:105–110) and Door.SetNewOverlay
 // (Door.cpp:304–308). DrawOverlays is the host rendering seam (rule 5).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -39,7 +39,7 @@ test("AddTile: builds + registers a TileObject (TileMap.cpp:32–43)", () => {
 	assert.equal(tm.getTile(0), tile);
 });
 
-test("AdjustNearestTravel: nearest ST_TRAVEL, snaps p, ignores others (TileMap.cpp:337–356)", () => {
+test("AdjustNearestTravel: nearest ST_TRAVEL, snaps p, ignores others (TileMap.cpp:341–360)", () => {
 	const tm = new TileMap();
 	tm.infoPoints = [
 		{ Type: ScriptableType.ST_TRAVEL, Pos: new Point(10, 10) },
@@ -54,7 +54,7 @@ test("AdjustNearestTravel: nearest ST_TRAVEL, snaps p, ignores others (TileMap.c
 	assert.equal(p.y, 2);
 });
 
-test("AdjustNearestTravel: no travel → null, p unchanged (TileMap.cpp:341–355)", () => {
+test("AdjustNearestTravel: no travel → null, p unchanged (TileMap.cpp:345–359)", () => {
 	const tm = new TileMap();
 	tm.infoPoints = [{ Type: ScriptableType.ST_DOOR, Pos: new Point(0, 0) }];
 	const p = new Point(5, 5);
@@ -107,7 +107,7 @@ test("AddDoor raw overload copies the base overlay and every constructor field (
 	assert.equal(tm.getDoor("doorone"), door);
 });
 
-test("AddInfoPoint raw overload maps types and adopts the polygon bounding box (TileMap.cpp:242–269)", () => {
+test("AddInfoPoint raw overload maps types and adopts the polygon bounding box (TileMap.cpp:246–273)", () => {
 	const tm = new TileMap();
 	const polygon = new GemPolygon([
 		new Point(10, 20),

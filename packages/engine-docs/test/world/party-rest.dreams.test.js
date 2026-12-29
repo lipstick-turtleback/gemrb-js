@@ -1,14 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/world/party-rest.md §"Repetition, dreams and completion" — the dream
-// block of Game::RestParty (Game.cpp:1969–1989) and the movie it plays, driven through the
+// block of Game::RestParty (Game.cpp:1998–2018) and the movie it plays, driven through the
 // real Game. Two laws the engine's rest-completion test leaves out:
 //  - the movie argument: 1–7 index restmovies directly, 0 and >7 go through GetDream, which
 //    prefers the area's day/night row and falls back to (AreaType & 0x38) >> 3
-//    (Game.cpp:1982–1989, 1694–1706);
-//  - the text-dream gate is a *stream* size upstream (`GetResourceStream(...)->Size() > 0`,
-//    Game.cpp:1977) where the port asks whether the table parses (ledger PRST-4). The
-//    canary test asserts the port's side of that difference, so landing a stream-size seam
-//    has to flip one assertion here.
+//    (Game.cpp:2011–2018, 1694–1706);
+//  - HasTextDreams (Game.cpp:1760–1764) requires a nonempty stream.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game } from "@gemrb-js/engine/core/Game.js";
@@ -21,7 +18,10 @@ function harness({ player1d = false, drmtxt2 = null, movies = [] } = {}) {
 			exists: (name, classId) =>
 				(player1d && name === "player1d" && classId === SClassID.IE_BCS_CLASS_ID) ||
 				(drmtxt2 !== null && name === "drmtxt2"),
-			loadTable: (name) => (name === "drmtxt2" ? drmtxt2 : null),
+			getResourceStream: (name, type, silent) =>
+				name === "drmtxt2" && type === SClassID.IE_2DA_CLASS_ID && silent && drmtxt2 !== null
+					? { size: drmtxt2.length }
+					: null,
 		},
 		playMovie: (name) => movies.push(name),
 		rand: () => 33,
@@ -32,7 +32,7 @@ function harness({ player1d = false, drmtxt2 = null, movies = [] } = {}) {
 	return { game, movies };
 }
 
-test("a negative dream plays nothing; 1–7 index restmovies directly (Game.cpp:1982–1989)", () => {
+test("a negative dream plays nothing; 1–7 index restmovies directly (Game.cpp:2011–2018)", () => {
 	const { game, movies } = harness();
 	game.restmovies[3] = "RESTMOV3";
 	assert.equal(game.playRestDream(-1, { dreams: ["N", "D"], AreaType: 0 }), false);
@@ -53,7 +53,7 @@ test("0 and above 7 go through GetDream: the area row first, then (AreaType & 0x
 	assert.equal(game.playRestDream(9, area), false);
 	assert.deepEqual(movies, ["NIGHT0", "NIGHT0"], "both out-of-range values read the same row");
 
-	// No authored row: the area-type bits, shifted right three (Game.cpp:1704–1706).
+	// No authored row: the area-type bits, shifted right three (Game.cpp:1720–1722).
 	const bare = { dreams: [], AreaType: 0x18 };
 	assert.equal(game.getDream(bare), "RESTMOV3");
 	assert.equal(game.getDream({ dreams: [], AreaType: 0 }), "********");
@@ -71,13 +71,11 @@ test("player1d.bcs wins over drmtxt2, and either branch marks the rest a cutscen
 	assert.deepEqual(text.movies, ["<textdream>", "********"]);
 });
 
-test("canary: a drmtxt2 that exists but does not parse is no text dream in the port (PRST-4)", () => {
-	// Game.cpp:1977 asks `gamedata->GetResourceStream("drmtxt2", IE_2DA_CLASS_ID, true)->Size() > 0`,
-	// so any file with bytes enters TextDream. The port asks for a parsed table, and a parse
-	// failure answers null — this assertion is the port's side of that difference. When a
-	// stream-size seam lands, this must flip to `true` and the page drops its deviation note.
-	const { game, movies } = harness({ drmtxt2: null });
-	game.services.gameData.exists = (name) => name === "drmtxt2"; // the file is there …
-	assert.equal(game.playRestDream(2, { dreams: [], AreaType: 0 }), false, "… but it did not parse");
-	assert.deepEqual(movies, ["********"], "the movie still plays");
+test("PRST-4: only stream length matters before entering TextDream", () => {
+	for (const bytes of ["", "malformed"]) {
+		const { game, movies } = harness({ drmtxt2: bytes });
+		game.services.gameData.loadTable = () => assert.fail("parsing precedes the dream gate");
+		assert.equal(game.playRestDream(2, { dreams: [], AreaType: 0 }), bytes.length > 0);
+		assert.deepEqual(movies, bytes.length ? ["<textdream>", "********"] : ["********"]);
+	}
 });

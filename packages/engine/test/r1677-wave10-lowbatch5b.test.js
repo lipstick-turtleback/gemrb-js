@@ -78,7 +78,7 @@ function makeSession(over = {}, services = {}) {
 	};
 }
 
-test("r1677 W10-GS-4: the pc-side gates apply to type 0/2 only (GUIScript.cpp:7248, :7269)", () => {
+test("r1677 W10-GS-4: the pc-side gates apply to type 0/2 only (GUIScript.cpp:7266, :7269)", () => {
 	const bought = { session: null, store: null };
 	// a shop that buys nothing: acceptableItemType keeps Sell only for `pc` queries
 	const shop = makeSession(
@@ -105,7 +105,7 @@ test("r1677 W10-GS-4: the pc-side gates apply to type 0/2 only (GUIScript.cpp:72
 	);
 });
 
-test("r1677 W10-GS-4: SELECTED, bag-into-itself, capacity, pickpocket and rhstore (GUIScript.cpp:7250–7284)", () => {
+test("r1677 W10-GS-4: SELECTED, bag-into-itself, capacity, pickpocket and rhstore (GUIScript.cpp:7268–7302)", () => {
 	const { session, store } = makeSession({}, { item: { ItemType: 5 } });
 	const entry = { ItemResRef: "SW1H01", Flags: 0, Usages: [0, 0, 0] };
 	// the SELECTED flag report hack (:7260–7262)
@@ -141,7 +141,7 @@ test("r1677 W10-GS-4: `actionsFor` is gone — the engine exposes one IsValidSto
 	assert.equal(typeof session.isValidStoreItem, "function");
 	const src = readFileSync(new URL("../src/core/StoreSession.js", import.meta.url), "utf8");
 	assert.ok(!src.includes("actionsFor("), "no second home for the flag chain");
-	assert.ok(src.includes("GUIScript.cpp:7245–7285"), "and the oracle cite is on the law");
+	assert.ok(src.includes("GUIScript.cpp:7263–7303"), "and the oracle cite is on the law");
 });
 
 // ── W10-GS-11: one registration row per trigger name ──────────────────────
@@ -162,7 +162,7 @@ test("r1677 W10-GS-11: no trigger name is registered twice (GameScript.cpp first
 	assert.deepEqual(dupes, [], "shadowed duplicates deleted, not merely out-voted");
 });
 
-test("r1677 W10-GS-11: GlobalBAndGlobalExact compares ieDword values unsigned (Triggers.cpp:579–589)", () => {
+test("r1677 W10-GS-11: GlobalBAndGlobalExact compares ieDword values unsigned (Triggers.cpp:583–593)", () => {
 	const handler = Object.fromEntries([
 		...triggerLinks,
 		...variableTriggerLinks,

@@ -411,7 +411,7 @@ test("a .js file is a candidate and the span is checked against its real length"
 test("the nearest name being a .js file is an advisory, never the verdict", () => {
 	const { index, cleanup } = fixture({
 		"core/Actors.cpp": Array.from({ length: 9000 }, (_, i) => `oracle ${i}`),
-		"packages/engine/src/core/Scriptable/Actor.js": Array.from(
+		"packages/engine/src/core/Scriptable/FixtureActor.js": Array.from(
 			{ length: 700 },
 			(_, i) => `port ${i}`,
 		),
@@ -423,14 +423,14 @@ test("the nearest name being a .js file is an advisory, never the verdict", () =
 		const text = [
 			"**IWD2 only.** The only reader is `CREImporter::GetActorIWD2` (`Actors.cpp:1522–1524`).",
 			"",
-			"The port keeps the same loop in `packages/engine/src/core/Scriptable/Actor.js`.",
+			"The port keeps the same loop in `packages/engine/src/core/Scriptable/FixtureActor.js`.",
 			"",
 			"Its second branch is `:8800`.",
 		].join("\n");
 		assert.deepEqual(fileSuspects(text, index), []);
 		const advisory = portAttributed(text, index);
-		assert.equal(advisory.length, 1, "the `:8800` after the Actor.js mention");
-		assert.equal(advisory[0].cite, "Actor.js:8800");
+		assert.equal(advisory.length, 1, "the `:8800` after the FixtureActor.js mention");
+		assert.equal(advisory[0].cite, "FixtureActor.js:8800");
 		assert.deepEqual(advisory[0].fits, [], "advisory: it does not fit the port file");
 		assert.equal(advisory[0].max, 700);
 	} finally {

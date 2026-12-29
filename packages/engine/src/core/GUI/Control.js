@@ -48,12 +48,12 @@ export const ControlAction = Object.freeze({
 	DragDropDest: 8,
 	CustomAction: 9,
 	// EndReached (Button.h:83) = ACTION_CUSTOM(0) = CustomAction + 0 (Control.h:48) — the
-	// same numeric key upstream: Progressbar.h:36 and TextArea.h:220 Select share it too.
+	// same numeric key upstream: Progressbar.h:36 and TextArea.h:236 Select share it too.
 	EndReached: 9,
-	// TextArea::Action::Select (TextArea.h:220) — "selection event such as dialog
-	// or a listbox", also ACTION_CUSTOM(0); DialogHandler.cpp:436 binds it.
+	// TextArea::Action::Select (TextArea.h:236) — "selection event such as dialog
+	// or a listbox", also ACTION_CUSTOM(0); DialogHandler.cpp:458 binds it.
 	Select: 9,
-	// ControlActionKey (Control.cpp:271–282) variants of Click.
+	// ControlActionKey (Control.cpp:273–284) variants of Click.
 	RightClick: "rightClick",
 	ShiftClick: "shiftClick",
 	ControlClick: "controlClick",
@@ -175,7 +175,7 @@ export class Control extends View {
 		this.actionTimer = null; // Control.h:211 — Timer* actionTimer
 	}
 
-	/** CreateScriptingRef (Control.cpp:347–350) — controls alias as ControlScriptingRef. */
+	/** CreateScriptingRef (Control.cpp:351–354) — controls alias as ControlScriptingRef. */
 	createScriptingRef(id, group) {
 		return new ControlScriptingRef(this, id, group);
 	}
@@ -330,7 +330,7 @@ export class Control extends View {
 		return true;
 	}
 
-	/** ClearActionTimer (Control.cpp:207–213) / StartActionTimer (Control.cpp:215–230). */
+	/** ClearActionTimer (Control.cpp:207–213) / StartActionTimer (Control.cpp:215–232). */
 	clearActionTimer() {
 		if (this.actionTimer) this.actionTimer.invalidate();
 		this.actionTimer = null;
@@ -351,13 +351,13 @@ export class Control extends View {
 		if (this.actionTimer && this.flags & ViewFlags.Disabled) this.clearActionTimer();
 	}
 
-	/** DragOperation (Control.cpp:232–250) — start a drag of this control.
+	/** DragOperation (Control.cpp:234–252) — start a drag of this control.
 	 * A control that is already repeating (its action timer runs, e.g. a held
 	 * scrollbar) never drags. A control with a `DragDropCreate` handler runs it
 	 * through a one-shot zero-delay timer: "we have to use a timer so that the
 	 * dragop is set before the callback is called" — the window installs the
 	 * operation it returns first, and the timer only fires on the next sweep
-	 * (Interface.cpp:1030–1039), long after this call has returned. Every control
+	 * (Interface.cpp:1031–1040), long after this call has returned. Every control
 	 * hands out a ControlDragOp, even one with no handler at all. */
 	dragOperation() {
 		if (this.actionTimer) return null;
@@ -371,19 +371,19 @@ export class Control extends View {
 				"DragOperation: scheduling DragDropCreate on {}",
 				this.varName ?? this.controlId,
 			);
-			this.actionTimer = setTimer(() => handler(this), 0, 0); // Control.cpp:246 — keep the handle so ClearActionTimer's guard (Control.cpp:207–212) can see it
+			this.actionTimer = setTimer(() => handler(this), 0, 0); // Control.cpp:248 — keep the handle so ClearActionTimer's guard (Control.cpp:207–212) can see it
 		}
 		return new ControlDragOp(this);
 	}
 
-	/** AcceptsDragOperation (Control.cpp:251–261) — "if 2 controls share the same
+	/** AcceptsDragOperation (Control.cpp:253–263) — "if 2 controls share the same
 	 * VarName we assume they are swappable…": two controls bound to the same GUI
 	 * variable accept each other's drags, everything else is refused. */
 	acceptsDragOperation(dop) {
 		if (dop instanceof ControlDragOp) {
 			const source = dop.source();
 			if (source === this) {
-				// Upstream asserts here (Control.cpp:255); rule 12 wants the refusal
+				// Upstream asserts here (Control.cpp:257); rule 12 wants the refusal
 				// on the console instead (marked port addition).
 				Log(LogLevel.WARNING, "Control", "DragOp targeted the source control {}", this.controlId);
 				return false;
@@ -395,7 +395,7 @@ export class Control extends View {
 		return false;
 	}
 
-	/** DragCursor (Control.cpp:263–268) — only the debug VIEWS overlay shows the
+	/** DragCursor (Control.cpp:265–270) — only the debug VIEWS overlay shows the
 	 * swap cursor; an ordinary control drags with no cursor of its own, and the
 	 * window then draws the standard one (Window::Cursor, Window.cpp:231–237). */
 	dragCursor() {
@@ -408,13 +408,13 @@ export class Control extends View {
 	/** TracksMouseDown (Control.h:141) — a control keeps the press only while its
 	 * action (mouse-repeat) timer is running; that is exactly the state in which a
 	 * release somewhere else still belongs to it (Window::DispatchMouseUp,
-	 * Window.cpp:411). The drag law uses the same field: a repeating control never
-	 * starts a drag (Control.cpp:233). */
+	 * Window.cpp:414). The drag law uses the same field: a repeating control never
+	 * starts a drag (Control.cpp:235). */
 	tracksMouseDown() {
 		return Boolean(this.actionTimer);
 	}
 
-	/** OnMouseUp (Control.cpp:271–285) — keyed (Click, mod, button, repeats); a
+	/** OnMouseUp (Control.cpp:273–287) — keyed (Click, mod, button, repeats); a
 	 * multiple-click without its own handler falls back to a single click. */
 	onMouseUp(_point, event) {
 		const key = controlActionKey(
@@ -434,7 +434,7 @@ export class Control extends View {
 		return true; // always handled
 	}
 
-	/** OnMouseDown (Control.cpp:287–295) — a held key starts the repeat timer. */
+	/** OnMouseDown (Control.cpp:289–297) — a held key starts the repeat timer. */
 	onMouseDown(_point, event) {
 		const key = controlActionKey(
 			ControlAction.Click,
@@ -448,10 +448,10 @@ export class Control extends View {
 		return true; // always handled
 	}
 
-	/** OnTouchDown / OnTouchUp / HandleTouchActionTimer (Control.cpp:306–345):
+	/** OnTouchDown / OnTouchUp / HandleTouchActionTimer (Control.cpp:308–349):
 	 * a touch waits 500 ms, then switches the timer to the long-press timer which
 	 * sends the GEM_MB_MENU click; a release before that converts through the
-	 * base View one-finger mouse path (`Control.cpp:313–324`). */
+	 * base View one-finger mouse path (`Control.cpp:315–326`). */
 	onTouchDown() {
 		this.startActionTimer((control) => control.handleTouchActionTimer(), 500);
 		return true; // always handled
@@ -466,7 +466,7 @@ export class Control extends View {
 		}
 		return false; // touch was already handled as a long press
 	}
-	/** HandleTouchActionTimer (Control.cpp:335–345) — the long press as a MENU click. */
+	/** HandleTouchActionTimer (Control.cpp:337–349) — the long press as a MENU click. */
 	handleTouchActionTimer() {
 		this.clearActionTimer();
 		const key = controlActionKey(ControlAction.Click, 0, GEM_MB.MENU, 1);
@@ -482,7 +482,7 @@ export class Control extends View {
 		return this.window?.focusedView() === this;
 	}
 
-	/** OnMouseEnter / OnMouseLeave (Control.cpp:301–309) fire the screen-event actions. */
+	/** OnMouseEnter / OnMouseLeave (Control.cpp:303–311) fire the screen-event actions. */
 	onMouseEnter() {
 		this.performAction(ControlAction.HoverBegin);
 	}
@@ -490,7 +490,7 @@ export class Control extends View {
 		this.performAction(ControlAction.HoverEnd);
 	}
 
-	/** OnKeyPress (Control.cpp:326–333) activates the default click action. */
+	/** OnKeyPress (Control.cpp:328–335) activates the default click action. */
 	onKeyPress(key) {
 		return key.keycode === GEM_KEY.RETURN && this.performAction();
 	}

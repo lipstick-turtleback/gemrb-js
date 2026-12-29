@@ -154,7 +154,7 @@ test("the action hotkeys press the bound bar (BG2:EE GUIW)", async () => {
 	assert.equal(weapons.at(-1), 1, "ActionQWeapon2Pressed presses weapon set 2");
 
 	// Melee/Range hand ExecuteString the upstream action text (:726–740) — the equip
-	// law itself stays in Actions.cpp:6718–6725 via ActionLinks.
+	// law itself stays in Actions.cpp:6746–6753 via ActionLinks.
 	ActionsWindowModule.actionMeleePressed();
 	assert.equal(pc.getCurrentAction()?.actionID, ACT.EQUIPMOSTDAMAGINGMELEE);
 	ActionsWindowModule.actionRangePressed();

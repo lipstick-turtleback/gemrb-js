@@ -23,7 +23,7 @@ import { GEM_STREAM_START } from "../../core/Streams/DataStream.js";
 import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 import { EFFECT_V1_SIZE, importFeatures, readEffectV1 } from "../EFFImporter/EFFImporter.js";
 
-/** GetExtHeader (ITMImporter.cpp:267–333) — map a raw ext header to ITMExtHeader,
+/** GetExtHeader (ITMImporter.cpp:275–341) — map a raw ext header to ITMExtHeader,
  * applying the load-time hacks: finesse XOR, projectileAnimation decrement +
  * melee-projectile hack, and the derived ProjectileQualifier. */
 function importExtHeader(h, itemType = 0, hasFeature = () => false) {
@@ -48,11 +48,11 @@ function importExtHeader(h, itemType = 0, hasFeature = () => false) {
 	eh.Charges = h.charges;
 	eh.ChargeDepletion = h.chargeDepletion;
 	eh.RechargeFlags = h.rechargeFlags;
-	// ITMImporter.cpp:291–292 — hack for default weapon finesse
+	// ITMImporter.cpp:299–300 — hack for default weapon finesse
 	if (itemType === 0x10 /* IT_DAGGER */ || itemType === 0x13 /* IT_SHORTSWORD */) {
 		eh.RechargeFlags ^= IE_ITEM_RECHARGE.USEDEXTERITY;
 	}
-	// :298–301 — 0 and 1 are the same; bg2 ignores the projectile for melee
+	// :306–309 — 0 and 1 are the same; bg2 ignores the projectile for melee
 	// weapons (rarely set, but gives staf13 AoE effects)
 	let pa = h.projectileAnimation;
 	if (pa) pa--;
@@ -60,18 +60,18 @@ function importExtHeader(h, itemType = 0, hasFeature = () => false) {
 		pa = 78; // HACK: use invtrav so the effects still apply on the attack target
 	}
 	eh.ProjectileAnimation = pa;
-	// :314–316 — the three MeleeAnimation words (slash/backslash/jab percentages). They were
+	// :322–324 — the three MeleeAnimation words (slash/backslash/jab percentages). They were
 	// decoded but never copied, so every header kept ITMExtHeader's [0,0,0] and
 	// Movable::SetAttackMoveChances (Movable.cpp:112–115) always picked the JAB (wave-16 W16-S4-01).
 	eh.MeleeAnimation = [...(h.meleeAnimation ?? [0, 0, 0])];
-	// :316–333 — ProjectileQualifier from the arrow/xbow/bullet words + hacks
+	// :321–338 — ProjectileQualifier from the arrow/xbow/bullet words + hacks
 	let pq = 0;
 	if (h.arrow) pq |= PROJ.ARROW;
 	if (h.xbow) pq |= PROJ.BOLT;
 	if (h.bullet) pq |= PROJ.BULLET;
 	if (!pq && eh.AttackType === ITEM_AT.BOW) pq |= PROJ.BOLT; // Nordom's crossbow (PST)
-	// BG1 practicing arrows (ITMImporter.cpp:330–338). Upstream reads the byte into an
-	// uninitialised `ieWord ProjectileType` (:270, :284 `str->Read(&ProjectileType, 1)`), so
+	// BG1 practicing arrows (ITMImporter.cpp:338–346). Upstream reads the byte into an
+	// uninitialised `ieWord ProjectileType` (:278, :292 `str->Read(&ProjectileType, 1)`), so
 	// its high byte is indeterminate — the port reads the one byte the file actually holds,
 	// which is upstream's behaviour whenever that byte is all the format defines. Deviation
 	// (deterministic, dead-code-free): recorded in docs/engine/decisions.md (r1742 S4-11).
@@ -214,7 +214,7 @@ function addZzFeatures(item, { loadTable, loadSymbol, resolveEffect }) {
 	}
 }
 
-/** GetFeature (ITMImporter.cpp:349–357) — every effect parsed out of the item's own EFF
+/** GetFeature (ITMImporter.cpp:357–365) — every effect parsed out of the item's own EFF
  * records is stamped with the item's resref as SourceRef and SourceType 1 (ITM), so
  * EffectQueue's source-keyed removal/dispel can attribute it. The port stamped only the
  * synthesized ZZ* features (r1702 I3). */
@@ -304,8 +304,8 @@ export function importItem(
 		);
 	}
 	item.extHeaders = (parsed.extHeaders ?? []).map((h, i) => {
-		const eh = importExtHeader(h, item.ItemType, hasFeature); // :227–229 + :291–333 hacks
-		stampSources(eh.features, item.Name); // GetFeature (ITMImporter.cpp:349–357)
+		const eh = importExtHeader(h, item.ItemType, hasFeature); // :227–229 + :299–341 hacks
+		stampSources(eh.features, item.Name); // GetFeature (ITMImporter.cpp:357–365)
 		// :230–234 — tooltip.2da: row by resref, column = the header index → eh.Tooltip
 		if (itemMgr?.tooltipTable) {
 			const row = itemMgr.tooltipTable.getRowIndex(item.Name);
@@ -318,7 +318,7 @@ export function importItem(
 	// equipped item effect was anonymous, so removal-by-source could not find it.
 	item.equipping_features = importFeatures(parsed.equippingEffects);
 	stampSources(item.equipping_features, item.Name);
-	// ITMImporter.cpp:236–259 — a `ZZ*` weapon on every non-PST version gets the hardcoded
+	// ITMImporter.cpp:236–267 — a `ZZ*` weapon on every non-PST version gets the hardcoded
 	// IWD1 bonuses appended after its own equipping features (r1690 W10-PLG-13b)
 	if (item.Name.startsWith("ZZ") && !isPST)
 		addZzFeatures(item, { loadTable, loadSymbol, resolveEffect });
@@ -336,7 +336,7 @@ export function importItem(
 //   Item::GetWeaponHeader → the first extended header with Location =
 //   ITEM_LOC_WEAPON and AttackType = ITEM_AT_MELEE (Item.cpp:119–138), then
 //   Actor::GetCombatDetails takes THAC0Bonus/DamageBonus/dice straight from
-//   that header (Actor.cpp:6994–7004, 7557).
+//   that header (Actor.cpp:7034–7044, 7557).
 //
 // Offsets verified against iesdp itm_v1.txt, GemRB's ITMImporter::GetItem
 // sequential read order (ITMImporter.cpp:137–188 — the field order below is
@@ -361,12 +361,12 @@ export function importItem(
 //           mid-stream like GemRB's importer does; ITMImporter.cpp:185–186)
 //   0x006e  equipping feature offset (word, in 48-byte records; :187)
 //   0x0070  equipping feature count (word; :188) — effects applied while the
-//           item is equipped (Inventory.cpp:173–200, Item.cpp:45–108)
+//           item is equipped (Inventory.cpp:171–205, Item.cpp:45–108)
 // Extended header, 56 bytes each (`ExtHeaderOffset + i * 56` —
 // ITMImporter.cpp:227; the loop is unconditional, no version branch), fields
-// in GemRB's read order (GetExtHeader, ITMImporter.cpp:267–330):
+// in GemRB's read order (GetExtHeader, ITMImporter.cpp:275–338):
 //   0x00 attackType, 0x01 idReq, 0x02 location, 0x03 altDiceSides,
-//   0x04 useIcon resref(8), 0x0c target, 0x0d targetNumber (0 ⇒ 1, :276–279),
+//   0x04 useIcon resref(8), 0x0c target, 0x0d targetNumber (0 ⇒ 1, :284–287),
 //   0x0e range, 0x10 projectileType, 0x11 altDiceThrown, 0x12 speed,
 //   0x13 altDamageBonus, 0x14 thac0Bonus, 0x16 diceSides, 0x18 diceThrown,
 //   0x1a damageBonus (signed — "this must be signed!!!", Item.h:138),
@@ -374,13 +374,13 @@ export function importItem(
 //   0x24 chargeDepletion, 0x26 rechargeFlags, 0x2a projectileAnimation.
 // Fields past 0x2c (melee/missile animation slots) are not sim-consumed.
 // thac0Bonus stays UNSIGNED like upstream's `ieWord THAC0Bonus` (Item.h:135,
-// ITMImporter.cpp:288 ReadWord): the sign comes from the ReverseToHit stat in
-// GetCombatDetails (Actor.cpp:6995, Actor.js getCombatDetails), which BG2 sets.
+// ITMImporter.cpp:296 ReadWord): the sign comes from the ReverseToHit stat in
+// GetCombatDetails (Actor.cpp:7035, Actor.js getCombatDetails), which BG2 sets.
 // The former signed read negated cursed weapons a second time (wave-13 S4-10).
 //
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-/** ReadRTrimString (DataStream.h:142–146) over a fixed-width byte field; verified, unit-tested (itm-decode.test.js). */
+/** ReadRTrimString (DataStream.h:149–153) over a fixed-width byte field; verified, unit-tested (itm-decode.test.js). */
 function readRTrimString(ms, length) {
 	const bytes = ms.read(length);
 	let end = bytes.indexOf(0);
@@ -390,7 +390,7 @@ function readRTrimString(ms, length) {
 	return out.replace(/[\n\t\r ]+$/, "");
 }
 
-/** ITM header ResRef: right-trimmed, case-preserved (DataStream.h:36,142–146). */
+/** ITM header ResRef: right-trimmed, case-preserved (DataStream.h:36,149–153). */
 function readResRef(ms) {
 	return readRTrimString(ms, 8);
 }
@@ -485,8 +485,8 @@ export function parseItm({ bytes, name = "itm" }) {
 
 	// Extended headers, 56 bytes each (ITMImporter.cpp:227 — the loop runs
 	// for every version, there is no "abilities" branch). Fields in GemRB's
-	// read order (GetExtHeader, ITMImporter.cpp:267–330); everything past
-	// projectileAnimation (melee animation slots, :316+) is not sim-consumed.
+	// read order (GetExtHeader, ITMImporter.cpp:275–338); everything past
+	// projectileAnimation (melee animation slots, :324+) is not sim-consumed.
 	itm.extHeaders = [];
 	for (let i = 0; i < extHeaderCount; i++) {
 		ms.seek(itm.extHeadersOffset + i * EXT_HEADER_SIZE, GEM_STREAM_START);
@@ -497,10 +497,10 @@ export function parseItm({ bytes, name = "itm" }) {
 			altDiceSides: ms.readByte(), // 0x03
 			useIcon: readResRef(ms), // 0x04
 			target: ms.readByte(), // 0x0c
-			targetNumber: ms.readByte() || 1, // 0x0d — "0 is one target" (:276)
+			targetNumber: ms.readByte() || 1, // 0x0d — "0 is one target" (:284)
 			range: ms.readWord(), // 0x0e
 			// 0x10 — upstream's ieWord local keeps an indeterminate high byte
-			// (ITMImporter.cpp:270,284); the format stores one byte, so read one.
+			// (ITMImporter.cpp:278,292); the format stores one byte, so read one.
 			projectileType: ms.readByte(), // 0x10
 			altDiceThrown: ms.readByte(), // 0x11
 			speed: ms.readByte(), // 0x12
@@ -517,9 +517,9 @@ export function parseItm({ bytes, name = "itm" }) {
 			chargeDepletion: ms.readWord(), // 0x24
 			rechargeFlags: ms.readDword(), // 0x26
 			projectileAnimation: ms.readWord(), // 0x2a
-			// ITMImporter.cpp:314–315 — MeleeAnimation[3] words at 0x2c–0x30
+			// ITMImporter.cpp:322–323 — MeleeAnimation[3] words at 0x2c–0x30
 			meleeAnimation: [ms.readWord(), ms.readWord(), ms.readWord()], // 0x2c, 0x2e, 0x30
-			// :317–325 — arrow/xbow/bullet at 0x32/0x34/0x36 feed ProjectileQualifier
+			// :325–333 — arrow/xbow/bullet at 0x32/0x34/0x36 feed ProjectileQualifier
 			arrow: ms.readWord(), // 0x32
 			xbow: ms.readWord(), // 0x34
 			bullet: ms.readWord(), // 0x36
@@ -532,7 +532,7 @@ export function parseItm({ bytes, name = "itm" }) {
 		if (base + EFFECT_V1_SIZE * h.featureCount > bytes.length) {
 			// r1684 W10-PLG-13(c) (rule 12): a truncated table must be reported, not
 			// dropped silently. Upstream reads and fails on the stream instead
-			// (ITMImporter.cpp:243–252 GetFeature), so the effect list stays empty
+			// (ITMImporter.cpp:243–260 GetFeature), so the effect list stays empty
 			// either way — only the diagnosis differs.
 			Log(
 				LogLevel.ERROR,
@@ -553,10 +553,10 @@ export function parseItm({ bytes, name = "itm" }) {
 
 	// Equipping feature block — the item-level effects that run while the
 	// item is equipped (Inventory::AddSlotEffects → Item::GetEffectBlock with
-	// usage=-1, Inventory.cpp:173–200 + Item.cpp:45–108). GemRB seeks to
+	// usage=-1, Inventory.cpp:171–205 + Item.cpp:45–108). GemRB seeks to
 	// `FeatureBlockOffset + 48 * EquippingFeatureOffset` and reads
 	// `EquippingFeatureCount` consecutive 48-byte feature records
-	// (ITMImporter.cpp:245–252, "48 is the size of the feature block" :245). The size is
+	// (ITMImporter.cpp:245–260, "48 is the size of the feature block" :245). The size is
 	// the same in every version; V2.0 (IWD2) only has 16 more bytes of header, which hold
 	// nothing (:190–193), before the blocks that the offsets point to (IWD2ITEM-1).
 	itm.equippingEffects = [];
@@ -578,7 +578,7 @@ export function parseItm({ bytes, name = "itm" }) {
  * The weapon extended header — GemRB `Item::GetWeaponHeaderNumber`
  * (Item.cpp:119–138): the first header with Location = ITEM_LOC_WEAPON and
  * AttackType = ITEM_AT_MELEE; `GetWeaponHeader` then hands combat that record
- * (Actor.cpp:6994–7004 swings with its THAC0Bonus/DamageBonus/dice). Returns
+ * (Actor.cpp:7034–7044 swings with its THAC0Bonus/DamageBonus/dice). Returns
  * null when the item is no weapon — exactly when GemRB reports 0xffff and
  * Actor::GetCombatDetails falls through to the fist item.
  * @param {Itm} itm

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2046 — `core/GUI/Window.cpp`'s two flagged census rows, read against the oracle and pinned:
-//   Window::TrySetFocus              Window.cpp:293–314 (SHALLOW; the port folds it into
+//   Window::TrySetFocus              Window.cpp:293–317 (SHALLOW; the port folds it into
 //                                   `setFocused` + `#changeFocus`)
-//   Window::RegisterHotKeyCallback   Window.cpp:629–644 (SHALLOW; upstream's erase-then-insert is
+//   Window::RegisterHotKeyCallback   Window.cpp:632–643 (SHALLOW; upstream's erase-then-insert is
 //                                   redundant against a std::map)
 // Plus the file's 15 drifted cite ranges, re-derived from the oracle in the same read (GUI-5).
 

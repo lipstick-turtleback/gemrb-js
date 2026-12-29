@@ -1,4 +1,4 @@
-// SCRIPTMEM-1: the names of one string (GameScript.h:121–139,155–163) share their accessors, so a
+// SCRIPTMEM-1: the names of one string (GameScript.h:121–139,157–165) share their accessors, so a
 // place's tens of thousands of script records do not carry closures of their own.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";

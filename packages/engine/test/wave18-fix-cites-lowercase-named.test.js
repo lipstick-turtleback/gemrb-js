@@ -120,7 +120,7 @@ const CITES = [
 		port: "plugins/ACMReader/ACMReader.js",
 		name: "make_new_samples",
 		oracle: "plugins/ACMReader/ACMReader.cpp",
-		ranges: [[64, 76]],
+		ranges: [[66, 78]],
 		needles: ["int ACMReader::make_new_samples()"],
 	},
 	{

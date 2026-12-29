@@ -83,7 +83,7 @@ test("LoadFromCFG separates a missing readFile seam from a missing file (W19-S1-
 	assert.equal(missing.error.message, "File not found: gemrb.cfg", "upstream's own text (:410)");
 });
 
-test("LoadFromCFG flushes the logs before throwing (InterfaceConfig.cpp:409)", () => {
+test("LoadFromCFG flushes the logs before throwing (InterfaceConfig.cpp:408)", () => {
 	let injected = 0;
 	const throughSeam = capture(() =>
 		loadFromCFG("gone.cfg", { readFile: () => null, flushLogs: () => injected++ }),

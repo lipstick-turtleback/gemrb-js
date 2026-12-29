@@ -62,7 +62,7 @@ export class DataStream {
 		return null; // DataStream.cpp:148–151 — base returns NULL
 	}
 
-	// --- scalars (DataStream.h:82–118) ---
+	// --- scalars (DataStream.h:91–124) ---
 
 	/** ReadScalar<uint16> — ReadWord. */
 	readWord() {
@@ -104,7 +104,7 @@ export class DataStream {
 	/**
 	 * ReadScalar<int8> — signed byte (sign extension at source width), the
 	 * ieByteSigned reads CREImporter uses for HP/ToHit/APR/saves/resists
-	 * (CREImporter.cpp:1299–1321). Null on error (see readWordSigned).
+	 * (CREImporter.cpp:1303–1325). Null on error (see readWordSigned).
 	 */
 	readByteSigned() {
 		const v = this.readByte();
@@ -130,7 +130,7 @@ export class DataStream {
 		);
 	}
 
-	/** WriteString (DataStream.h:157–161) — the string bytes, no terminator
+	/** WriteString (DataStream.h:164–168) — the string bytes, no terminator
 	 * (the upstream writes end-begin; a ResRef's end is its strlen). */
 	writeString(str) {
 		const bytes = new Uint8Array(str.length);
@@ -152,10 +152,10 @@ export class DataStream {
 		return ret;
 	}
 
-	// --- strings (DataStream.h:140–147) ---
+	// --- strings (DataStream.h:147–154) ---
 
 	/**
-	 * ReadRTrimString (DataStream.h:142–147) — read len bytes, C-string
+	 * ReadRTrimString (DataStream.h:149–154) — read len bytes, C-string
 	 * terminate at the first NUL (FixedSizeString semantics), then RTrim the
 	 * "\n\t\r " set (String.h:89–98). Returns the string or null on Error.
 	 */

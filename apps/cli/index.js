@@ -352,7 +352,7 @@ async function runArea(gamePath, areaResref, outPath) {
 	const { scheduler } = await openSources(gamePath);
 	const name = areaResref.replace(/\.are$/i, "").toUpperCase();
 	// The engine's own terrain chain: the WED half of AREImporter::GetMap
-	// (WEDImporter::GetTileMap, WEDImporter.cpp:151–190) into a TileMap, then
+	// (WEDImporter::GetTileMap, WEDImporter.cpp:155–194) into a TileMap, then
 	// TileMap::DrawOverlays → TileOverlay::Draw (TileMap.cpp:143–146,
 	// TileOverlay.cpp:18–95) through the ported SDL 2 video driver on the SDL
 	// software renderer. `grb area` therefore shows what the game paints instead of
@@ -404,7 +404,7 @@ async function runArea(gamePath, areaResref, outPath) {
 	if (!built) throw new Error(`WED ${wedName}: base tileset missing, no tile map (GetTileMap)`);
 	tm.drawOverlays(new Region(0, 0, width, height), 0, BlitFlags.NONE);
 
-	// Read the frame back (drawn through SDL_RenderReadPixels, SDL20Video.cpp:1035–1060).
+	// Read the frame back (drawn through SDL_RenderReadPixels, SDL20Video.cpp:1061–1104).
 	const shot = video.getScreenshot(new Region(0, 0, width, height), buf);
 	const bgr = shot.pixels;
 	const pitch = shot.pitch;

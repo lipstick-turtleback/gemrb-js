@@ -130,7 +130,7 @@ function varRecord(scope, name, value) {
 	return bytes;
 }
 
-test("r1632 L-5: parseVar decodes 44-byte scope/name/value records (Interface.cpp:1869–1883)", () => {
+test("r1632 L-5: parseVar decodes 44-byte scope/name/value records (Interface.cpp:1874–1888)", () => {
 	const body = new Uint8Array(VAR_RECORD_SIZE * 2);
 	body.set(varRecord("GLOBAL", "RndTreasure", 7), 0);
 	body.set(varRecord("LOCALS", "Spawned", 0xdeadbeef), VAR_RECORD_SIZE);

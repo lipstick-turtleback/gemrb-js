@@ -9,7 +9,7 @@ import { DAMAGE, IE, resolveSpellNameFromNumber, SClassID } from "@gemrb-js/engi
 const SOUND = 174;
 const SPELL_HIT = 141;
 const PICTURE = 215;
-/** What a creature shouts in a fight: the names in the file of its animation, and the rows of its table (Actor.cpp:8917–8952). */
+/** What a creature shouts in a fight: the names in the file of its animation, and the rows of its table (Actor.cpp:8975–9010). */
 const CRIES = /attack|damage|die|death|battle/i;
 const CRY_ROWS = [0, 8, 10, 16, 22, 24, 26, 34];
 const BLOWS = [
@@ -19,9 +19,9 @@ const BLOWS = [
 	DAMAGE.DAMAGE_MISSILE,
 ];
 
-/** Script actions that cast without a spellbook (Actions.cpp:2719–2764). */
+/** Script actions that cast without a spellbook (Actions.cpp:2722–2767). */
 const FORCED = /^(really)?forcespell/i;
-/** The endings of an armor's sounds; the game has six or eight of them (Actor.cpp:6860–6890). */
+/** The endings of an armor's sounds; the game has six or eight of them (Actor.cpp:6900–6930). */
 const CLANKS = ["", ..."abcdefgh"];
 
 const text = (bytes, at) =>
@@ -138,7 +138,7 @@ export function createFightFiles({ gameData, projectile, read }) {
 	};
 	/** The number in the names of an armor's sounds, "" without any. GetArmorSound itself would roll a die for one of them. */
 	const armorOf = (actor) => {
-		if ((actor.getBase(IE.IE_ANIMATION_ID) & 0xf00) === 0x200) return ""; // robes (Actor.cpp:11768)
+		if ((actor.getBase(IE.IE_ANIMATION_ID) & 0xf00) === 0x200) return ""; // robes (Actor.cpp:11842)
 		const code = actor.getArmorCode()?.replaceAll("\0", "").trim();
 		return code === "1" ? "" : code;
 	};

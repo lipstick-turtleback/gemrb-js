@@ -1,8 +1,8 @@
-// GemRB.GetCombatDetails (GUIScript.cpp:12089–12179): the weapon/AC/to-hit breakdown the record and
+// GemRB.GetCombatDetails (GUIScript.cpp:12109–12199): the weapon/AC/to-hit breakdown the record and
 // inventory windows display. The engine already computes everything (Actor.getCombatDetails,
 // ArmorClass, ToHitStats); this assembles the same report dict for the host UI.
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GemRB port: plugins/GUIScript/GUIScript.cpp:12089–12179 (GemRB.GetCombatDetails) — the
+// GemRB port: plugins/GUIScript/GUIScript.cpp:12109–12199 (GemRB.GetCombatDetails) — the
 // record/inventory weapon, AC and to-hit report.
 
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
@@ -20,7 +20,7 @@ export function getCombatDetailsReport(actor, leftOrRight = 0) {
 	if (actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) return {}; // equipment was dropped
 	const cd = actor.getCombatDetails(20, hand, 0, 0, 0, 0, null);
 	if (!cd.ok) {
-		// GUIScript.cpp:12112–12115 — the failing branch is logged at ERROR upstream;
+		// GUIScript.cpp:12132–12135 — the failing branch is logged at ERROR upstream;
 		// the dead-actor return above it is deliberately silent (r1687 W10-ITEM-12).
 		Log(
 			LogLevel.ERROR,
@@ -70,7 +70,7 @@ export function getCombatDetailsReport(actor, leftOrRight = 0) {
 			Weapon: actor.ToHit.GetWeaponBonus(),
 		},
 	};
-	// GUIScript.cpp:12173–12178 — a missing/invalid weapon item is reported and the
+	// GUIScript.cpp:12193–12198 — a missing/invalid weapon item is reported and the
 	// report simply has no `DamageOpcodes` key (the port used to answer `[]`, a
 	// different shape for the consumer plus an invisible load failure).
 	if (!wi.item) {
@@ -82,7 +82,7 @@ export function getCombatDetailsReport(actor, leftOrRight = 0) {
 		);
 		return report;
 	}
-	// GUIScript.cpp:12170–12178 — the tuple of per-damage-opcode dicts. The C++ struct field is
+	// GUIScript.cpp:12190–12198 — the tuple of per-damage-opcode dicts. The C++ struct field is
 	// `DiceThrown` (Item.cpp:284), but the dict key the scripts read is `NumDice` (`:12176`):
 	// `iwd2/GUIREC.py:607–633` prints `dos["NumDice"]`, so a port that published `DiceThrown`
 	// here would make every damage row read `undefined` and print `undefined+1d6` (FA-3).

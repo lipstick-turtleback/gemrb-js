@@ -1,6 +1,6 @@
 // Simplest-leaf Actor methods (round 649): HasPlayerClass / IsMultiClassed /
 // IsDualClassed / GetAnyActiveCasterLevel / IsInCombat / HasVisibleHP.
-// Port of core/Scriptable/Actor.cpp:11742,10649,10655,5303,679,11553.
+// Port of core/Scriptable/Actor.cpp:11816,10723,10729,5341,681,11627.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -23,7 +23,7 @@ const mk = (_cls, services = {}) =>
 		...services,
 	});
 
-test("HasPlayerClass (Actor.cpp:11742) / IsMultiClassed (Actor.cpp:10649)", () => {
+test("HasPlayerClass (Actor.cpp:11816) / IsMultiClassed (Actor.cpp:10723)", () => {
 	const fighter = mk(2);
 	fighter.BaseStats[IE.IE_CLASS] = 2;
 	assert.equal(fighter.hasPlayerClass(), true);
@@ -38,7 +38,7 @@ test("HasPlayerClass (Actor.cpp:11742) / IsMultiClassed (Actor.cpp:10649)", () =
 	assert.equal(monster.isMultiClassed(), false);
 });
 
-test("IsDualClassed exactly-one MC_WAS bit (Actor.cpp:10655)", () => {
+test("IsDualClassed exactly-one MC_WAS bit (Actor.cpp:10729)", () => {
 	const a = mk(2);
 	a.BaseStats[IE.IE_CLASS] = 2;
 	a.Modified = [...a.BaseStats];
@@ -59,7 +59,7 @@ test("IsDualClassed exactly-one MC_WAS bit (Actor.cpp:10655)", () => {
 	assert.equal(m.isDualClassed(), false);
 });
 
-test("GetAnyActiveCasterLevel priest+wizard strict (Actor.cpp:5303)", () => {
+test("GetAnyActiveCasterLevel priest+wizard strict (Actor.cpp:5341)", () => {
 	const a = mk(2, { getClericLevel: () => 5, getMageLevel: () => 3 });
 	a.BaseStats[IE.IE_CLASS] = 2;
 	assert.equal(a.getAnyActiveCasterLevel(), 8);
@@ -71,7 +71,7 @@ test("GetAnyActiveCasterLevel priest+wizard strict (Actor.cpp:5303)", () => {
 	assert.equal(m.getAnyActiveCasterLevel(), 8, "0 strict → 2× average level 4");
 });
 
-test("IsInCombat (Actor.cpp:679)", () => {
+test("IsInCombat (Actor.cpp:681)", () => {
 	const a = mk(2);
 	assert.equal(a.isInCombat(), false);
 	a.objects.LastTarget = 5;
@@ -84,7 +84,7 @@ test("IsInCombat (Actor.cpp:679)", () => {
 	assert.equal(a.isInCombat(), true, "fleeing");
 });
 
-test("HasVisibleHP (Actor.cpp:11553)", () => {
+test("HasVisibleHP (Actor.cpp:11627)", () => {
 	const a = mk(2);
 	assert.equal(a.hasVisibleHP(), true);
 	// MC_HIDE_HP hides (non-pst)
@@ -96,7 +96,7 @@ test("HasVisibleHP (Actor.cpp:11553)", () => {
 	assert.equal(a.hasVisibleHP(), false);
 });
 
-test("SetColor packs gradient bytes into IE_COLORS (Actor.cpp:8083–8118)", () => {
+test("SetColor packs gradient bytes into IE_COLORS (Actor.cpp:8123–8158)", () => {
 	const a = mk(2);
 	a.Modified = new Array(256).fill(0);
 	// shift 0..3 writes one byte of the indexed color, preserving the others
@@ -125,7 +125,7 @@ test("SetColor packs gradient bytes into IE_COLORS (Actor.cpp:8083–8118)", () 
 	assert.equal(a.Modified[IE.IE_COLORS], 0);
 });
 
-test("ClearCurrentStanceAnims empties anim + shadow (Actor.cpp:10033–10037)", () => {
+test("ClearCurrentStanceAnims empties anim + shadow (Actor.cpp:10107–10111)", () => {
 	const a = mk(2);
 	a.currentStance = { anim: [{}], shadow: [{}] };
 	a.clearCurrentStanceAnims();

@@ -2,10 +2,10 @@
 // r2208 — scroll scribing asks the intmod table, not `Actor::GetAbilityBonus`
 // (R20-MAGIC-01, audit: docs/engine/archive/audits/audit-review-2026-12-08/02-magic.md).
 //
-// Spellbook.py:722/:729 call `GemRB.GetAbilityBonus (IE_INT, column, dumbness)`, the GUIScript
-// binding (GUIScript.cpp:10373–10415 → Interface::GetIntelligenceBonus → `intmod[column*(MaximumAbility+1)
+// Spellbook.py:735/:729 call `GemRB.GetAbilityBonus (IE_INT, column, dumbness)`, the GUIScript
+// binding (GUIScript.cpp:10392–10434 → Interface::GetIntelligenceBonus → `intmod[column*(MaximumAbility+1)
 // + value]`). The port called `pc.getAbilityBonus(IE_INT, column, intelligence)` instead — that is
-// `Actor::GetAbilityBonus` (Actor.cpp:10382–10390), the AD&D `stat/2 - 5` modifier, which ignores the
+// `Actor::GetAbilityBonus` (Actor.cpp:10456–10464), the AD&D `stat/2 - 5` modifier, which ignores the
 // third argument. It answered -5 (column 1) and -4 (column 2) for every intelligence, so
 // `known >= -4` was always true and every scroll reported "spellbook full" at every difficulty:
 // a BG2 mage could not scribe at all.
@@ -37,7 +37,7 @@ function makeMage({ int = 18, known = 0 } = {}) {
 		// Actor::GetAbilityBonus — must never be consulted by the spellbook law.
 		getAbilityBonus: () => {
 			throw new Error(
-				"cannotLearnSlotSpell must not read Actor::GetAbilityBonus (Actor.cpp:10382)",
+				"cannotLearnSlotSpell must not read Actor::GetAbilityBonus (Actor.cpp:10456)",
 			);
 		},
 	};

@@ -15,7 +15,7 @@ const trigger = (name) => statTriggerLinks.find(([n]) => n === name)[1];
 
 // ── W10-GS-3: the average is really computed ───────────────────────────────
 
-test("r1677 W10-GS-3: CheckPartyAverageLevel divides the total party level by the party size (Triggers.cpp:3844–3873)", () => {
+test("r1677 W10-GS-3: CheckPartyAverageLevel divides the total party level by the party size (Triggers.cpp:3854–3883)", () => {
 	const calls = [];
 	const game = {
 		getPartySize: (nonPC) => (calls.push(["size", nonPC]), 2),
@@ -70,14 +70,14 @@ const runtime = {
 	log: () => {},
 };
 
-test("r1677 W10-GS-9: DLGImporter.getCondition compiles trigger text into a Condition (DLGImporter.cpp:131–145)", () => {
+test("r1677 W10-GS-9: DLGImporter.getCondition compiles trigger text into a Condition (DLGImporter.cpp:131–151)", () => {
 	const condition = getCondition('GlobalGT("var",1)', runtime);
 	assert.equal(condition.triggers.length, 1);
 	assert.equal(condition.triggers[0].text, 'GlobalGT("var",1)');
 	assert.deepEqual(getCondition("", runtime).triggers, [], "empty text → no triggers");
 });
 
-test("r1677 W10-GS-9: an uncompilable trigger is logged and skipped, not thrown (DLGImporter.cpp:138–141)", () => {
+test("r1677 W10-GS-9: an uncompilable trigger is logged and skipped, not thrown (DLGImporter.cpp:139–144)", () => {
 	const logged = [];
 	const bad = {
 		generateTrigger: (text) => (text === 'Global("a","b")' ? null : { triggerID: 2, text }),

@@ -1,5 +1,5 @@
 // r1351 pins: Map::GetLightLevel returns unsigned int with C++ truncating division
-// (Map.cpp:477–486) — Math.trunc + >>> 0, not Math.floor. On a negative numerator
+// (Map.cpp:478–487) — Math.trunc + >>> 0, not Math.floor. On a negative numerator
 // (bright tint over dark lighting) C++ truncates toward zero then wraps to unsigned;
 // Math.floor would be off by one after the wrap.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -19,7 +19,7 @@ function mapWithLighting(rgb) {
 	return m;
 }
 
-test("r1351: GetLightLevel is trunc-toward-zero then unsigned wrap (Map.cpp:477–486)", () => {
+test("r1351: GetLightLevel is trunc-toward-zero then unsigned wrap (Map.cpp:478–487)", () => {
 	const m = mapWithLighting([255, 255, 255]);
 	m.services = { game: { getGlobalTint: () => null } };
 	assert.equal(m.getLightLevel(new Point(0, 0)), 100, "white = 100");

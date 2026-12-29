@@ -79,7 +79,7 @@ test("MWD-1: Gain passes ColorWhite as a Color, never as a packed number (GUICom
 
 // --- MWD-2 -------------------------------------------------------------------------------------
 
-test("MWD-2: PrintColors copies its colours (Font.h:82–88 value members)", () => {
+test("MWD-2: PrintColors copies its colours (Font.h:83–89 value members)", () => {
 	const shared = new Color(0x00, 0xff, 0x00, 0xff);
 	const colors = new PrintColors(shared, null);
 	colors.fg.a = 7;

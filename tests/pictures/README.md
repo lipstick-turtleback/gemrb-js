@@ -2,7 +2,7 @@
 
 Port addition, host tooling (owner request, 2026-12-24): GemRB has no counterpart.
 
-`npm run release:check` sets up 185 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
+`npm run release:check` sets up 187 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
 [`tests/pictures/approved/`](approved/README.md). The committed pictures are the expected ones: the
 check fails when a new picture differs, when one could not be taken, or when a scene has no committed picture yet.
 Git then shows what changed, before and after, and committing a new picture approves it (owner request).
@@ -52,6 +52,21 @@ npm run release:check -- --game iwdee iwdee-stealth iwdee-find-traps iwdee-pickp
   a page of `--url`, which has one game (`npm run release:check -- bg1 --url …` for a page with BG1:EE). An area with a film is
   not among them: a film plays by the real clock, so no two pictures of it are alike.
 
+## BG2:EE movement and light
+
+Run `npm run release:check -- --game bg2ee party-passage projectile-glow`.
+Read each strip from left to right, then down.
+
+- [Party passage](approved/party-passage.webp) isolates two companions on the Promenade.
+  The stationary one waits until contact, moves aside, then returns after the other passes.
+- [Projectile glow](approved/projectile-glow.webp) follows the BG2:EE BGLRY projectile over the Docks.
+  The white glow stays round and separate from the sparks. In frames 3–5 the bright core
+  passes in front of the barrels without a diagonal cut (FLIGHTWALL-1).
+
+The [cutscene test](../../packages/engine/test/map-update.test.js) counts steps and path requests.
+The [travel test](../../packages/engine-docs/test/world/worldmap.chance.test.js) checks which
+destinations are reachable after an ambush. Neither result can be read from a still picture.
+
 ## Use
 
 | What                            | Command                                                                                |
@@ -73,6 +88,17 @@ It needs the selected local games (including the expansion for BG1:EE), `cwebp` 
 
 **Before a commit** `npm run check:changed` draws the short set when something changed that the pictures show: the engine, SDL,
 the host package, the files or the prepared moments. It takes two minutes.
+
+When an intentional change affects a picture, first compare against the last commit and inspect
+the difference. Stage only reviewed pictures and their setup files. The explicit
+`--staged-pictures` option takes a snapshot of the Git index before drawing and uses
+that tree for comparison, with the same pixel thresholds and failure rules.
+It never stages or commits files. Ordinary runs still compare with HEAD.
+
+```sh
+npm run release:check -- --staged-pictures party-passage projectile-glow
+npm run check:all -- --staged-pictures
+```
 
 **The real web page** must give the same pictures when all it adds is switched off. This proves that the finer pictures leave the game alone. One moment differs on purpose, `tab-names`: there the page lays a light around everybody while Tab is held.
 

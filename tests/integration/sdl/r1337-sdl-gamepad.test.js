@@ -1,6 +1,6 @@
 // r1337 pins: the SDL20 gamepad path is ported — GamepadControl (GamepadControl.cpp),
 // DPadSoftKeyboard (DPadSoftKeyboard.cpp), and SDL20VideoDriver::ProcessControllerEvent
-// (SDL20Video.cpp:777–860) wired into ProcessEvent when config.GamepadSupport is on.
+// (SDL20Video.cpp:785–868) wired into ProcessEvent when config.GamepadSupport is on.
 // See decisions.md r1337.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -92,7 +92,7 @@ test("DPadSoftKeyboard d-pad cycle: add/next/previous/upper/remove (DPadSoftKeyb
 	assert.equal(kb.isInputActive(), false);
 });
 
-// --- ProcessControllerEvent (SDL20Video.cpp:780–863) -----------------------------------
+// --- ProcessControllerEvent (SDL20Video.cpp:788–871) -----------------------------------
 
 function gamepadDriver() {
 	const SDL = createSDL({ now: () => 0, log: () => {} });
@@ -230,7 +230,7 @@ test("ProcessEvent routes through ProcessControllerEvent only when GamepadSuppor
 
 // --- INPT-4 / INPT-1: the driver's own gamepad seams -----------------------------------
 
-test("INPT-4: ConfigurePointer forwards to gamepadControl (SDLVideo.cpp:346–349)", () => {
+test("INPT-4: ConfigurePointer forwards to gamepadControl (SDLVideo.cpp:348–351)", () => {
 	const { video } = gamepadDriver();
 	video.configurePointer(2500, 103, 1000, 2000);
 	const gp = video.gamepadControl;
@@ -249,7 +249,7 @@ test("INPT-4: ConfigurePointer forwards to gamepadControl (SDLVideo.cpp:346–34
 	);
 });
 
-test("INPT-1: SDL_MOUSEMOTION re-syncs the gamepad cursor when a pad is attached (SDLVideo.cpp:225–229)", () => {
+test("INPT-1: SDL_MOUSEMOTION re-syncs the gamepad cursor when a pad is attached (SDLVideo.cpp:227–231)", () => {
 	const { SDL, video } = gamepadDriver();
 	video.core = { config: { GamepadSupport: 1 } };
 	// no joystick: the pad's virtual cursor is left alone

@@ -14,7 +14,7 @@
 //   gameGetReputation()              GemRB.GameGetReputation
 //   gamePause(mode, flags), displayString(ref, color), hardEndPL, loadMusicPL,
 //   playSound, updateVolume, setNextScript
-//   getImage(ref)                    SpriteFromPy's ImageMgr lookup (GUIScript.cpp:2257-2263)
+//   getImage(ref)                    SpriteFromPy's ImageMgr lookup (GUIScript.cpp:2258-2264)
 //   gs                               GUIScript facade (the chapter-text binding)
 // plus the GameCheck booleans isGemRBDemo / isIWD1 / isIWD2 / isBG1OrEE /
 // isBG2OrEE. Strings are resolved through getString; the sound/speech flags 14
@@ -60,7 +60,7 @@ function getView(group, id = 0, svc = null) {
 }
 
 /** Table.GetValue with the default (-1) type: a decimal cell reads as a number,
- * anything else stays a string (GUIScript.cpp:624–676). */
+ * anything else stays a string (GUIScript.cpp:622–674). */
 function tableValue(table, r, c) {
 	const raw = table?.queryField?.(r, c);
 	if (raw === undefined || raw === null) return "";
@@ -79,7 +79,7 @@ function loadTable(svc, name, silent = false) {
 	return gameData.loadTable?.(name, silent) ?? null;
 }
 
-/** Control SetText with a StrRef (GUIScript.cpp:1332–1357 resolves the string). */
+/** Control SetText with a StrRef (GUIScript.cpp:1330–1355 resolves the string). */
 function setTextRef(control, ref, svc) {
 	if (!control) return;
 	const text = typeof ref === "number" ? (svc.getString?.(ref) ?? "") : String(ref ?? "");
@@ -95,7 +95,7 @@ export function findTextRow(svc, table) {
 	}
 	row = table.getRowIndex("DEFAULT");
 	if (tableValue(table, row, 1) === -1) {
-		// GUIScript.cpp:4797–4802 — GameGetReputation is the binding (party value ×10).
+		// GUIScript.cpp:4815–4820 — GameGetReputation is the binding (party value ×10).
 		const reputation = svc.gameGetReputation?.() ?? 0;
 		row = table.getRowIndex(reputation >= 100 ? "GOOD_REPUTATION" : "BAD_REPUTATION");
 	}
@@ -229,8 +229,8 @@ export function startTextScreen(svc) {
 			if (id === 63) {
 				// only for BG2 epilogue windows
 				// TextScreen.py:116 — PicButton.SetPicture(LoadPic): the binding runs the
-				// argument through SpriteFromPy (GUIScript.cpp:3385), so a MOS resref is the
-				// picture; `None` clears it (`:3380–3382`).
+				// argument through SpriteFromPy (GUIScript.cpp:3386), so a MOS resref is the
+				// picture; `None` clears it (`:3381–3383`).
 				const picButton = textScreen.getControl(4);
 				const sprite = loadPicNone ? null : spriteFromPy(svc, loadPic);
 				if (picButton) {

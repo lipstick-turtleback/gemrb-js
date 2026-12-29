@@ -2,7 +2,7 @@
 // Upstream: gemrb/override/iwd2/ — GemRB engine-distribution data, vendored verbatim
 // (GPL-2.0-or-later)
 // `override/iwd2/` of the pinned upstream checkout (commit
-// cf82209b9b668ffb3ff888dc64080214044cc304; see README "Upstream GemRB").
+// 874bf8de63c31a2ef9459548857f9b638f417774; see README "Upstream GemRB").
 // These are GemRB's own engine-distribution files, not game data — the real
 // engine mounts them ABOVE the game files (Interface.cpp:347–360), so a file
 // here shadows the same resource in the game's BIFs.

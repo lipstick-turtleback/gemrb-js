@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2017 — IWD2's spellbook book model (iwd2/GUISPL.py slice 1) and the level-scoped known-spell
-// listing it needs (Spellbook.py:105–119).
+// listing it needs (Spellbook.py:108–122).
 //
 //   * BookNames (`GUISPL.py:18`) is the eight-entry strref tuple, in book-type order.
 //   * GetActiveSpellBooks (`:73–74`) probes `GetMemorizableSpellsCount(pc, type, 0)` — spell type
@@ -8,7 +8,7 @@
 //     it as (type, level = type) or dropping the bonus flag would silently change the book list.
 //   * GetMemorizedSpellsCount (`:243–253`) counts stacks, and a depleted entry still counts as one.
 //   * UpdateSpellBooksRow (`:111–126`) fills the four radios backwards and selects `SelectedBook`.
-//   * GetKnownSpellsLevel (`Spellbook.py:105–119`) deduplicates one level by resref and tags the
+//   * GetKnownSpellsLevel (`Spellbook.py:108–122`) deduplicates one level by resref and tags the
 //     spell with its book type.
 
 import assert from "node:assert/strict";
@@ -195,7 +195,7 @@ test("UpdateSpellBooksRow names a missing radio and keeps painting (rule 12)", (
 
 /* ------------------------------------------------------------- the spell listings --- */
 
-test("GetKnownSpellsLevel deduplicates one level and tags the book type (Spellbook.py:105–119)", () => {
+test("GetKnownSpellsLevel deduplicates one level and tags the book type (Spellbook.py:108–122)", () => {
 	const known = {
 		"4|3": [
 			{ SpellResRef: "SPWI304" },

@@ -1,7 +1,7 @@
-// r1560 — verify UseItem (Actor.cpp:9819–9922) and UseItemPoint (:9488–9537) in Actor.js
+// r1560 — verify UseItem (Actor.cpp:9893–9996) and UseItemPoint (:9488–9537) in Actor.js
 // against upstream. UseItem: non-actor target → UseItemPoint(slot, header, target->Pos);
 // Immobile → false; AuraPolluted unless UI_NOAURA; missing slot item → false; invalid
-// item resref → false + the WARNING log (Actor.cpp:9842 — restored per rule 12, the port
+// item resref → false + the WARNING log (Actor.cpp:9916 — restored per rule 12, the port
 // had dropped it); !TryUsingMagicDevice → ChargeItem + unconditional AuraCooldown, false;
 // UseCharge == CHG_DAY → false; weapon use (header < 0, !UI_MISS) builds the damage
 // effect (ConvertDamageType << 16, FX_TARGET_PRESET, SourceRef/CasterID/VariableName,
@@ -186,7 +186,7 @@ test("r1560: UseItem — missing slot item → false; invalid resref → false +
 	assert.equal(result, false);
 	assert.ok(
 		lines.some((l) => l.startsWith("WARNING") && l.includes("Invalid quick slot item: BOGUS01!")),
-		`upstream WARNING restored (Actor.cpp:9842): ${lines.join(" | ")}`,
+		`upstream WARNING restored (Actor.cpp:9916): ${lines.join(" | ")}`,
 	);
 });
 
@@ -335,11 +335,11 @@ test("r1560: UseItemPoint — guards, immediate launch at the point, invalid-ite
 	assert.equal(result, false);
 	assert.ok(
 		lines.some((l) => l.includes("Invalid quick slot item: BOGUS02!")),
-		"WARNING restored (Actor.cpp:9507)",
+		"WARNING restored (Actor.cpp:9581)",
 	);
 });
 
-test("AUI-1: both activation paths release the item before Use Magic Device (Actor.cpp:9504–9514,9842–9853)", () => {
+test("AUI-1: both activation paths release the item before Use Magic Device (Actor.cpp:9578–9588,9916–9927)", () => {
 	const fixture = mkUser();
 	const item = fixture.mkItm();
 	const gameData = new GameData();

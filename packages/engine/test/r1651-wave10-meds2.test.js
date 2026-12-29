@@ -84,7 +84,7 @@ test("r1651 W10-OPC-5: PST handlers land in the same effectnames list as FX and 
 
 // ---------- W10-OPC-11: the party-wipe hook ----------
 
-test("r1651 W10-OPC-11: fxDeath runs GUIWORLD:DeathWindowPlot when the party is dead (FXOpcodes.cpp:1507–1509)", () => {
+test("r1651 W10-OPC-11: fxDeath runs GUIWORLD:DeathWindowPlot when the party is dead (FXOpcodes.cpp:1514–1516)", () => {
 	const calls = [];
 	const registry = new OpcodeRegistry();
 	const ctx = {
@@ -111,13 +111,13 @@ test("r1651 W10-OPC-11: fxDeath runs GUIWORLD:DeathWindowPlot when the party is 
 test("r1651 W10-SCR-2: svc().circleSize is anims->GetCircleSize(), so bats and birds refuse TALK", () => {
 	const actor = new Actor();
 	actor.getAnims = () => ({ getCircleSize: () => 0 });
-	assert.equal(actor.svc().circleSize, 0, "a bat/bird reads 0 (CharAnimations.cpp:235–239)");
+	assert.equal(actor.svc().circleSize, 0, "a bat/bird reads 0 (CharAnimations.cpp:247–251)");
 	actor.getAnims = () => ({ getCircleSize: () => 3 });
 	assert.equal(actor.svc().circleSize, 3);
 	actor.getAnims = () => null;
 	assert.equal(actor.svc().circleSize, 1, "no animations → the neutral value");
 
-	// the guard it feeds (Actor.cpp:6245): a circleSize-0 target cannot be talked to
+	// the guard it feeds (Actor.cpp:6285): a circleSize-0 target cannot be talked to
 	actor.getAnims = () => ({ getCircleSize: () => 0 });
 	actor.Modified[IE.IE_STATE_ID] = 0;
 	actor.Modified[IE.IE_EA] = IE.EA_NEUTRAL;

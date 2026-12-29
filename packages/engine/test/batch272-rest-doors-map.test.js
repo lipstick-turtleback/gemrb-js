@@ -1,5 +1,5 @@
 // Rest door-closing + day/night tileset transition — port of GemRB
-// core/Game.cpp:1429–1513, core/TileMap.cpp:113–122, core/Map.cpp:3449–3468,
+// core/Game.cpp:1433–1517, core/TileMap.cpp:113–122, core/Map.cpp:3442–3461,
 // core/Scriptable/Door.h:110 (round 648, P2 party-rest-orchestration leaf).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -44,7 +44,7 @@ test("TileMap.autoLockDoors bg1 random closing (TileMap.cpp:113)", () => {
 	assert.equal(open2.opened, null, "roll 1 skips");
 });
 
-test("Map.changeMap extended-night tileset swap (Map.cpp:3449)", () => {
+test("Map.changeMap extended-night tileset swap (Map.cpp:3442)", () => {
 	const swaps = [];
 	const mk = (areaType, dayNight) =>
 		new AreaMap("test", null, {
@@ -72,7 +72,7 @@ test("Map.changeMap extended-night tileset swap (Map.cpp:3449)", () => {
 	assert.deepEqual(swaps, [true]);
 });
 
-test("Game.advanceTime closes doors + plays tileset movie (Game.cpp:1480,1496)", () => {
+test("Game.advanceTime closes doors + plays tileset movie (Game.cpp:1484,1500)", () => {
 	const movies = [];
 	let locked = 0;
 	const map = new AreaMap("test", null, { AreaType: AREA_TYPE.EXTENDED_NIGHT, DayNight: false });

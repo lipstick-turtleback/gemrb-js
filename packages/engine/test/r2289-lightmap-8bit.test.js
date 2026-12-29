@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2289 (SOAK-22): AREImporter loads the <wed>LM/LN lightmap through LoadImageAs8bit
-// (AREImporter.cpp:202, :148–163), exactly like the heightmap (r2286). A truecolour lightmap
+// (AREImporter.cpp:193, :148–163), exactly like the heightmap (r2286). A truecolour lightmap
 // (BG:EE AR0607LM) therefore becomes SDL's all-white INDEX8 image — every cell index 0 —
 // and actors are lit white. The port used to drop it and light them black.
 import assert from "node:assert/strict";

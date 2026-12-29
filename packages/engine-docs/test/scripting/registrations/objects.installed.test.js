@@ -2,9 +2,9 @@
 // The "Base" column of packages/engine-docs/mechanics/scripting/registrations/objects.md, derived from the
 // three installed EE sets rather than quoted from an earlier census:
 //  - the column means "this registration wins at least one linked slot in that installation"
-//    (page intro), and SetupObjects (GameScript.cpp:1503–1533) walks the OBJECT.IDS pair list
+//    (page intro), and SetupObjects (GameScript.cpp:1507–1537) walks the OBJECT.IDS pair list
 //    **backwards**: the last spelling of a number claims the slot, later spellings collide;
-//  - FindLink (GameScript.cpp:1285–1298) compares the spelled name against the first
+//  - FindLink (GameScript.cpp:1289–1302) compares the spelled name against the first
 //    registration whose name it starts, case-insensitively, in declaration order — and the
 //    declaration arrays are alphabetical, so a name sorts before its own extensions.
 // B = BG:EE, S = BG2:EE, I = IWD:EE (`All` = all four, `EE` = the three EEs). The D (demo) limb
@@ -188,7 +188,7 @@ EXTRA_PARAMETERS_COUNT 1`;
 	);
 });
 
-test("a later spelling owns the slot: the port walks the pair list backwards (GameScript.cpp:1503–1533)", () => {
+test("a later spelling owns the slot: the port walks the pair list backwards (GameScript.cpp:1507–1537)", () => {
 	// Two spellings of number 9, bound to different handlers: only the reverse walk keeps the
 	// second, so the assertion fails if the walk is forward.
 	const first = () => "first";

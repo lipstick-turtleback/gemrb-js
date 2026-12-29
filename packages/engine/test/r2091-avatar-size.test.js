@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// AS-3 (r2091): the avatars.2da SIZE column is a **char**, and CharAnimations.cpp:74–77 maps
+// AS-3 (r2091): the avatars.2da SIZE column is a **char**, and CharAnimations.cpp:86–89 maps
 // '*' (and a missing cell) to 0 — because GetSize() == 0 is exactly what makes SetupEquipment
 // skip the equipment parts of that row (:936). The port stored "" and compared against 0, so
 // the skip never fired for the 250 of 341 vendored rows whose SIZE is '*'.
@@ -13,7 +13,7 @@ import {
 	parseAvatarTables,
 } from "../src/core/Avatars.js";
 
-test("AS-3: a '*' SIZE row reads as 0, a numeric one keeps its char (CharAnimations.cpp:74–77)", () => {
+test("AS-3: a '*' SIZE row reads as 0, a numeric one keeps its char (CharAnimations.cpp:86–89)", () => {
 	const avatars = `2DA V1.0\n*\n\tAT_1\tAT_2\tAT_3\tAT_4\tTYPE\tSPACE\tPALETTE\tSIZE\n0x10\tA\tA\tA\tA\t0\t0\t0\t*\n0x20\tB\tB\tB\tB\t0\t0\t0\t2\n0x30\tC\tC\tC\tC\t0\t0\t0\t*\n`;
 	const rows = parseAvatarTables({ avatarsText: avatars });
 	assert.equal(findAvatarRow(rows, 0x10).size, 0, "'*' normalizes to 0");

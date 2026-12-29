@@ -1,7 +1,3 @@
-// Batch 12 wave-6 light sprite (round 388): CreateLight's radial intensity
-// buffer. Pins the light palette (index 0 black, 1..255 white alpha=i), the
-// bright center / falloff, quadrant symmetry, the origin offset, and the
-// injected CreateSprite seam.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -22,7 +18,7 @@ const capture = () => {
 	};
 };
 
-test("getLightPalette: index 0 black, 1..255 white with alpha=index (Light.cpp:13–28)", () => {
+test("getLightPalette: index 0 black, 1..255 white with alpha=index (legacy palette, cf82209b, Light.cpp lines 13–28)", () => {
 	const pal = getLightPalette();
 	assert.equal(pal.colors.length, 256);
 	const c0 = pal.getColorAt(0);
@@ -34,7 +30,7 @@ test("getLightPalette: index 0 black, 1..255 white with alpha=index (Light.cpp:1
 	assert.equal(getLightPalette(), pal, "cached");
 });
 
-test("createLight builds a w*h intensity buffer with a bright center (Light.cpp:31–55)", () => {
+test("createLight builds a white ARGB32 sprite with a bright center (Light.cpp:13–38)", () => {
 	const { calls, videoDriver } = capture();
 	const result = createLight(new Size(20, 10), 255, { videoDriver });
 	assert.deepEqual(result, { sprite: true });
@@ -42,20 +38,19 @@ test("createLight builds a w*h intensity buffer with a bright center (Light.cpp:
 	const [r, px, fmt] = calls[0];
 	assert.equal(px.length, 200, "20x10 buffer");
 	// radii = (10, 5); center pixel index = 5*20 + 10 = 110.
-	assert.equal(px[110], 255, "center is full intensity");
-	assert.ok(
-		px.some((v) => v < 255),
-		"intensity falls off away from center",
-	);
-	assert.equal(fmt.Bpp, 1, "Paletted8Bit (Light.cpp:63): one byte per pixel");
-	assert.equal(fmt.HasColorKey, true);
-	assert.equal(fmt.ColorKey, 0);
-	assert.equal(fmt.palette, getLightPalette());
+	assert.equal(px[110], 0xffffffff, "center is full intensity");
+	assert.equal(px[115], 0x80ffffff, "half radius floors the attenuation to 127");
+	assert.equal(px[0], 0, "outside the ellipse stays transparent");
+	assert.equal(px.byteLength, 800);
+	assert.equal(fmt.Bpp, 4);
+	assert.equal(fmt.Amask, 0xff000000);
+	assert.equal(fmt.HasColorKey, false);
+	assert.equal(fmt.palette, null);
 	assert.equal(r.w, 20);
 	assert.equal(r.h, 10);
 });
 
-test("createLight sets the region origin to the radii (Light.cpp:62)", () => {
+test("createLight sets the region origin to the radii (Light.cpp:46)", () => {
 	const { calls, videoDriver } = capture();
 	createLight(new Size(20, 10), 255, { videoDriver });
 	const [r] = calls[0];
@@ -63,7 +58,7 @@ test("createLight sets the region origin to the radii (Light.cpp:62)", () => {
 	assert.equal(r.y, 5);
 });
 
-test("createLight middle row is left/right symmetric (Light.cpp:55–58)", () => {
+test("createLight middle row is left/right symmetric (Light.cpp:38–42)", () => {
 	const { calls, videoDriver } = capture();
 	createLight(new Size(20, 10), 255, { videoDriver });
 	const [, px] = calls[0];
@@ -73,18 +68,18 @@ test("createLight middle row is left/right symmetric (Light.cpp:55–58)", () =>
 	}
 });
 
-test("createLight scales with intensity (Light.cpp:52–54)", () => {
+test("createLight scales with intensity (Light.cpp:35–37)", () => {
 	const { calls, videoDriver } = capture();
 	createLight(new Size(20, 10), 128, { videoDriver });
 	const [, px] = calls[0];
-	assert.equal(px[110], 128, "center equals intensity");
+	assert.equal(px[110], 0x80ffffff, "center equals intensity");
 	assert.ok(
-		px.every((v) => v <= 128),
+		px.every((v) => v >>> 24 <= 128),
 		"no pixel exceeds intensity",
 	);
 });
 
-test("createLight without a video driver returns null (Light.cpp:64)", () => {
+test("createLight without a video driver returns null (Light.cpp:48)", () => {
 	assert.equal(createLight(new Size(20, 10), 255), null);
 });
 
@@ -94,7 +89,7 @@ test("a light as high as wide is round: the same upside down and on its side (LI
 		createLight(new Size(size, size), 100, { videoDriver });
 		const [, px] = calls[0];
 		const middle = size >> 1;
-		const at = (x, y) => px[(middle + y) * size + middle + x];
+		const at = (x, y) => px[(middle + y) * size + middle + x] >>> 24;
 		assert.equal(at(0, 0), 100);
 		for (let far = 0; far < middle - 1; far++) {
 			for (const [x, y] of [

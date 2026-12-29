@@ -5,7 +5,7 @@
 // **floors**, `hours % 24` and `days % 365` are **non-negative**, while `int(hours / 24)` and
 // `int(days / 365)` truncate. The port wrote `Math.trunc` and JS `%` for all of them, so a
 // `GameTime` whose signed projection is negative — the binding hands the window an `int`
-// (`GUIScript.cpp:5055–5057`) — printed a negative HOUR and day-and-month where the oracle's are
+// (`GUIScript.cpp:5073–5075`) — printed a negative HOUR and day-and-month where the oracle's are
 // wrapped. It is the same law round 33 fixed in the bg2 copy (JRN30-1); this is the IWD2 home.
 import assert from "node:assert/strict";
 import { test } from "node:test";

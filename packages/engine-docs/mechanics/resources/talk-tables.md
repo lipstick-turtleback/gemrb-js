@@ -6,7 +6,7 @@ A resource can carry a 32-bit string reference (strref) instead of localized tex
 
 ## Opening the right file
 
-GemRB `core/Interface.cpp:499–534,1607–1662`, `plugins/TLKImporter/TLKImporter.cpp:72–98,426–430`.
+GemRB `core/Interface.cpp:499–534,1612–1667`, `plugins/TLKImporter/TLKImporter.cpp:72–98,426–430`.
 
 1. Select the encoding before reading strings. A game type ending in `ee` selects multibyte UTF-8. Otherwise consult the configured encoding INI, section `encoding`. The TLKEncoding key falls back to the existing encoding and NoSpaces defaults to false. The language number alone cannot select the decoder. Autodetection proposes seven game types plus the engine's own `test` type, one hint per script: `bg1` (`GUIScripts/bg1/Autodetect.py:17`), `bg2` (`bg2/Autodetect.py:27`), `demo` (`demo/Autodetect.py:17`), `how` and `iwd` (`iwd/Autodetect.py:25`, `:27`), `iwd2` (`iwd2/Autodetect.py:24`), `pst` (`pst/Autodetect.py:21`) and `test` (`test/Autodetect.py:16`). No `ee` type is among them, so an EE install takes the UTF-8 branch only when the configuration names an `ee` type; otherwise the encoding INI decides.
 2. Try dialog.tlk in the game root, then in the configured language directory if the first open failed. Failure to open the main table is fatal in GemRB. The second location is a file-open fallback. A bad signature in a file already opened fails the importer.
@@ -78,7 +78,7 @@ Row 1 begins at 44, the pool begins at 70 and text occupies bytes 73 through 75 
 
 ## From a request to a result
 
-GemRB `includes/ie_types.h:28–42,61–62,103` (a slice: the typedefs and the `ieStrRef` prologue), `core/StringMgr.h:40–47`, `core/Interface.cpp:1354–1373`, `plugins/TLKImporter/TLKImporter.cpp:346–446`.
+GemRB `includes/ie_types.h:28–42,61–62,103` (a slice: the typedefs and the `ieStrRef` prologue), `core/StringMgr.h:40–47`, `core/Interface.cpp:1355–1374`, `plugins/TLKImporter/TLKImporter.cpp:346–446`.
 
 **Caller options** occupy a separate word from row flags. In particular 4 in this word means SPEECH. In a row it means expand tags.
 

@@ -105,7 +105,7 @@ test("r1632 w9-UI-2: an unported row is still reported (rule 12) and reports unh
 
 // ── w9-SCRIPTABLE-1: the real IsInvisibleTo law is consulted ────────────────
 
-test("r1632 w9-SCRIPTABLE-1: GA_NO_HIDDEN consults the real IsInvisibleTo (Actor.cpp:11482–11512)", () => {
+test("r1632 w9-SCRIPTABLE-1: GA_NO_HIDDEN consults the real IsInvisibleTo (Actor.cpp:11556–11586)", () => {
 	const hidden = mkActor({}, { [IE.IE_STATE_ID]: IE.STATE_INVISIBLE });
 	assert.equal(hidden.validTarget(GA.NO_HIDDEN, null), false, "invisible target refused");
 	// a SEEINVISIBLE actor checker sees through it (:11494–11497)
@@ -119,7 +119,7 @@ test("r1632 w9-SCRIPTABLE-1: GA_NO_HIDDEN consults the real IsInvisibleTo (Actor
 	assert.equal(sanctuary.validTarget(GA.NO_HIDDEN, null), false);
 });
 
-test("r1632 w9-SCRIPTABLE-1: getDefense strips the dex bonus to an invisible attacker (Actor.cpp:7283–7295)", () => {
+test("r1632 w9-SCRIPTABLE-1: getDefense strips the dex bonus to an invisible attacker (Actor.cpp:7323–7335)", () => {
 	const target = mkActor({ damageInfo: () => null });
 	target.AC.SetNatural(5);
 	target.AC.SetDexterityBonus(3, 1);
@@ -137,7 +137,7 @@ test("r1632 w9-SCRIPTABLE-1: getDefense strips the dex bonus to an invisible att
 	assert.equal(target.getDefense(0, WEAPON.MELEE, hiddenAttacker), 5);
 });
 
-test("r1632 w9-SCRIPTABLE-1: getDefense adds +4 AC while the target itself is invisible (Actor.cpp:7297–7299)", () => {
+test("r1632 w9-SCRIPTABLE-1: getDefense adds +4 AC while the target itself is invisible (Actor.cpp:7337–7339)", () => {
 	const target = mkActor({ third: false, damageInfo: () => null });
 	target.AC.SetNatural(5);
 	target.Modified[IE.IE_STATE_ID] |= IE.STATE_INVISIBLE;
@@ -248,7 +248,7 @@ test("r1632 w9-GUISC-2: StartOpt binds the GUIOPT 13 page to the ported option s
 		[7, 17162],
 		[11, 12896],
 	]) {
-		// SetStatus(IE_GUI_BUTTON_ENABLED) → Button::SetState (GUIScript.cpp:1772–1795)
+		// SetStatus(IE_GUI_BUTTON_ENABLED) → Button::SetState (GUIScript.cpp:1773–1796)
 		assert.equal(controls[id].state, ButtonState.UNPRESSED, `control ${id} enabled`);
 		assert.equal(controls[id].text, `str${ref}`);
 	}
@@ -304,7 +304,7 @@ test("r1632 w9-GUISC-2: DemoEnd walks splashsc one picture at a time (DemoEnd.py
 
 // ── w9-GAMESCRIPT-2 / w9-SCRIPTABLE-5: rule-21 bound + live clock seams ─────
 
-test("r1632 w9-GAMESCRIPT-2: AddStoreItem refuses a negative repeat count instead of looping forever (Actions.cpp:7832)", async () => {
+test("r1632 w9-GAMESCRIPT-2: AddStoreItem refuses a negative repeat count instead of looping forever (Actions.cpp:7860)", async () => {
 	const { actionLinksBatch } = await import("../src/core/GameScript/ActionLinks.js");
 	const handler = Object.fromEntries(actionLinksBatch.map(([name, fn]) => [name, fn])).addstoreitem;
 	const added = [];
@@ -338,7 +338,7 @@ test("r1632 w9-GAMESCRIPT-2: AddStoreItem refuses a negative repeat count instea
 	assert.equal(added.length, 3, "a positive count still repeats");
 });
 
-test("r1632 w9-SCRIPTABLE-5: the actor services read the live RealTime/Ticks clock (Actor.cpp:2837–2840, 2886)", () => {
+test("r1632 w9-SCRIPTABLE-5: the actor services read the live RealTime/Ticks clock (Actor.cpp:2842–2845, 2886)", () => {
 	const game = { gameTime: 100, realTime: 500, Ticks: 42, combatCounter: 0 };
 	const actor = mkActor({ game });
 	const svc = actor.svc();

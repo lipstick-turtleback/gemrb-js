@@ -1,6 +1,6 @@
 // Batch 78 — Scriptable CanCast + Actor CheckSilenced/ConcentrationCheck
-// (round 545). Pins Scriptable.cpp:1099–1180, Actor.cpp:4215–4221 and
-// Actor.cpp:11582–11619, including the InternalFlags dead-magic quirk and
+// (round 545). Pins Scriptable.cpp:1102–1183, Actor.cpp:4253–4259 and
+// Actor.cpp:11656–11693, including the InternalFlags dead-magic quirk and
 // the chance=1000 miscast default.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -61,20 +61,20 @@ function mkCaster({
 	return { actor, calls, spl };
 }
 
-test("CanCast: missing spell aborts and resets the header (Scriptable.cpp:1101–1106)", () => {
+test("CanCast: missing spell aborts and resets the header (Scriptable.cpp:1104–1109)", () => {
 	const { actor } = mkCaster({ services: { getSpell: () => null } });
 	actor.SpellHeader = 2;
 	assert.equal(actor.canCast("SPWI999"), 0);
 	assert.equal(actor.SpellHeader, -1);
 });
 
-test("CanCast: non-actors pass after the area checks (Scriptable.cpp:1121–1123)", () => {
+test("CanCast: non-actors pass after the area checks (Scriptable.cpp:1124–1126)", () => {
 	const door = new Scriptable(ScriptableType.ST_DOOR, { getSpell: () => ({ Flags: 0 }) });
 	door.area = mkArea();
 	assert.equal(door.canCast("SPWI304"), 1);
 });
 
-test("CanCast: NOT_INDOORS needs an outdoor area (Scriptable.cpp:1115–1118)", () => {
+test("CanCast: NOT_INDOORS needs an outdoor area (Scriptable.cpp:1118–1121)", () => {
 	const { actor, calls } = mkCaster({
 		spl: { Flags: SPL_FLAGS.NOT_INDOORS, SpellType: IE_SPL.WIZARD, Name: "x" },
 	});
@@ -85,7 +85,7 @@ test("CanCast: NOT_INDOORS needs an outdoor area (Scriptable.cpp:1115–1118)", 
 	assert.equal(actor.canCast("x"), 1);
 });
 
-test("CanCast: area dead-magic reads InternalFlags, not AreaFlags (quirk, Scriptable.cpp:1110)", () => {
+test("CanCast: area dead-magic reads InternalFlags, not AreaFlags (quirk, Scriptable.cpp:1113)", () => {
 	const { actor, calls } = mkCaster();
 	actor.area = mkArea({ internal: 4 }); // AF_DEADMAGIC on InternalFlags
 	assert.equal(actor.canCast("SPWI304"), 0);
@@ -100,7 +100,7 @@ test("CanCast: area dead-magic reads InternalFlags, not AreaFlags (quirk, Script
 	assert.equal(hla.actor.canCast("x"), 1);
 });
 
-test("CanCast: silence gate + escape hatches (Scriptable.cpp:1127–1135)", () => {
+test("CanCast: silence gate + escape hatches (Scriptable.cpp:1130–1138)", () => {
 	const { actor } = mkCaster();
 	actor.Modified[IE.IE_STATE_ID] |= IE.STATE_SILENCED;
 	assert.equal(actor.canCast("SPWI304"), 0, "silenced wizard fails");
@@ -120,7 +120,7 @@ test("CanCast: silence gate + escape hatches (Scriptable.cpp:1127–1135)", () =
 	assert.equal(subvocal.actor.canCast("SPWI304"), 1, "Subvocal Casting feat");
 });
 
-test("CanCast: personal dead magic, HLA bypass (Scriptable.cpp:1138–1141)", () => {
+test("CanCast: personal dead magic, HLA bypass (Scriptable.cpp:1141–1144)", () => {
 	const { actor, calls } = mkCaster();
 	actor.Modified[IE.IE_DEADMAGIC] = 1;
 	assert.equal(actor.canCast("SPWI304"), 0);
@@ -130,7 +130,7 @@ test("CanCast: personal dead magic, HLA bypass (Scriptable.cpp:1138–1141)", ()
 	assert.equal(hla.actor.canCast("x"), 1);
 });
 
-test("CanCast: miscast roll, chance=1000 default quirk, 3ed roll string (Scriptable.cpp:1143–1172)", () => {
+test("CanCast: miscast roll, chance=1000 default quirk, 3ed roll string (Scriptable.cpp:1146–1175)", () => {
 	const fail = mkCaster();
 	fail.actor.Modified[IE.IE_SPELLFAILUREMAGE] = 60; // 60 >= roll 50
 	assert.equal(fail.actor.canCast("SPWI304"), 0);
@@ -152,7 +152,7 @@ test("CanCast: miscast roll, chance=1000 default quirk, 3ed roll string (Scripta
 	assert.equal(verbose.calls.filter((c) => c.roll).length, 0, "verbose=false silent");
 });
 
-test("CheckSilenced: state + feat + vocalize spell state (Actor.cpp:4215–4221)", () => {
+test("CheckSilenced: state + feat + vocalize spell state (Actor.cpp:4253–4259)", () => {
 	const a = new Actor();
 	assert.equal(a.checkSilenced(), false);
 	a.Modified[IE.IE_STATE_ID] |= IE.STATE_SILENCED;
@@ -164,7 +164,7 @@ test("CheckSilenced: state + feat + vocalize spell state (Actor.cpp:4215–4221)
 	assert.equal(a.checkSilenced(), false, "SS_VOCALIZE");
 });
 
-test("ConcentrationCheck: gates and the d20 roll (Actor.cpp:11582–11619)", () => {
+test("ConcentrationCheck: gates and the d20 roll (Actor.cpp:11656–11693)", () => {
 	const enemy = { Pos: new Point(1, 0) };
 	const mk = (o = {}) => {
 		const calls = [];
@@ -200,7 +200,7 @@ test("ConcentrationCheck: gates and the d20 roll (Actor.cpp:11582–11619)", () 
 	// Combat Casting +4 turns 15 into 19 >= 18 → success, party logs ROLL3
 	const win = mk();
 	win.a.InParty = true;
-	win.a.hasFeat = (f) => f === Feat.CombatCasting; // HasFeat (Actor.cpp:10442–10451)
+	win.a.hasFeat = (f) => f === Feat.CombatCasting; // HasFeat (Actor.cpp:10516–10525)
 	assert.equal(win.a.concentrationCheck(), true);
 	assert.deepEqual(win.calls[0], [ieStrRef.ROLL3, GUIColors.LIGHTGREY, win.a, 15, 18, 4]);
 	// no spell loaded → pass
@@ -208,7 +208,7 @@ test("ConcentrationCheck: gates and the d20 roll (Actor.cpp:11582–11619)", () 
 	assert.equal(nospl.a.concentrationCheck(), true);
 });
 
-test("CanCast: concentration failure blocks the cast (Scriptable.cpp:1175–1177)", () => {
+test("CanCast: concentration failure blocks the cast (Scriptable.cpp:1178–1180)", () => {
 	const { actor } = mkCaster({ third: true });
 	actor.Modified[IE.IE_SPELLFAILUREMAGE] = 0;
 	actor.area = mkArea({ neighbours: [{ Pos: new Point(1, 0) }] });
@@ -217,7 +217,7 @@ test("CanCast: concentration failure blocks the cast (Scriptable.cpp:1175–1177
 	assert.equal(actor.canCast("SPWI304"), 0);
 });
 
-test("CSC-1: CanCast releases the concentration borrow on success and failure (Actor.cpp:11600–11608)", () => {
+test("CSC-1: CanCast releases the concentration borrow on success and failure (Actor.cpp:11674–11682)", () => {
 	const gameData = new GameData();
 	const ref = "SPWI304";
 	gameData.SpellCache.setAt(ref, { Flags: 0, Name: ref, SpellType: IE_SPL.WIZARD, SpellLevel: 3 });
@@ -238,7 +238,7 @@ test("CSC-1: CanCast releases the concentration borrow on success and failure (A
 	}
 });
 
-test("CSC-2: a signed spell level determines the concentration DC (Actor.cpp:11600–11608)", () => {
+test("CSC-2: a signed spell level determines the concentration DC (Actor.cpp:11674–11682)", () => {
 	const { actor, calls } = mkCaster({
 		third: true,
 		spl: { SpellLevel: 0xffffffff },
@@ -251,7 +251,7 @@ test("CSC-2: a signed spell level determines the concentration DC (Actor.cpp:116
 	assert.deepEqual(calls[0].roll.slice(3), [14, 14, 0]);
 });
 
-test("CSC-3: learning reads the live difficulty tier (Actor.cpp:6425–6440)", () => {
+test("CSC-3: learning reads the live difficulty tier (Actor.cpp:6465–6480)", () => {
 	const gameData = new GameData();
 	const ref = "SPWI304";
 	gameData.SpellCache.setAt(ref, { Name: ref, SpellType: IE_SPL.WIZARD, SpellLevel: 3 });
@@ -279,7 +279,7 @@ test("CSC-3: learning reads the live difficulty tier (Actor.cpp:6425–6440)", (
 	}
 });
 
-test("CSC-3: repeated failed learning rolls release the spell borrow (Actor.cpp:6413–6416,6438–6440)", () => {
+test("CSC-3: repeated failed learning rolls release the spell borrow (Actor.cpp:6453–6456,6478–6480)", () => {
 	const gameData = new GameData();
 	const ref = "SPWI304";
 	gameData.SpellCache.setAt(ref, { Name: ref, SpellType: IE_SPL.WIZARD, SpellLevel: 3 });
@@ -296,7 +296,7 @@ test("CSC-3: repeated failed learning rolls release the spell borrow (Actor.cpp:
 	}
 });
 
-test("SCA-2: spell failure stats wrap when penalties cross zero (Actor.cpp:2339–2361)", () => {
+test("SCA-2: spell failure stats wrap when penalties cross zero (Actor.cpp:2342–2364)", () => {
 	const priest = mkCaster({ third: true, spl: { Flags: 0, SpellType: IE_SPL.PRIEST } });
 	priest.actor.Modified[IE.IE_SPELLFAILUREPRIEST] = 0xfffffff1;
 	priest.actor.setSpellState(OpcodeParams.SS_DEAF);

@@ -3,7 +3,7 @@
 // `R20-TEST-04` says four `Setup*` laws exist twice. r2215 made HP one arithmetic; this round
 // measures the rest (saves, THAC0, lore) against the GUI copies on retail BG2:EE data, in both
 // shapes the engine uses: chargen (both sides read the actor's own levels) and level-up (the pages
-// get explicit levels/level diffs, the facade gets resolved class rows — LevelUp.py:148–182).
+// get explicit levels/level diffs, the facade gets resolved class rows — LevelUp.py:148–173).
 //
 // The comparison is only meaningful if the actor is one a real character could be, which is the
 // second half of this pin: `createPartyMember` builds from the CHARBASE template, whose

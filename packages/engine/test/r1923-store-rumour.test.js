@@ -1,7 +1,7 @@
 // r1923 — the tavern rumour pane (GUISTORE:8) read against the oracle.
 //
 // `InitStoreRumourWindow` / `UpdateStoreRumourWindow` / `GulpDrink`
-// (`GUISTORE.py:806–886`, `:1906–1930`) carry five family branches the port had
+// (`GUISTORE.py:807–887`, `:1906–1930`) carry five family branches the port had
 // flattened into the BG2 shape:
 //   RS-1 the tavern-quality BAM (`TVRNQUL%d`) is BG1 and BG2/EE only (:826–831);
 //   RS-2 the five classic price labels are *deleted*, not hidden, unless IWD2 or
@@ -9,7 +9,7 @@
 //   RS-3 the drink list's scrollbar (upstream asks for control 5, which on BG2:EE's
 //        shipped GUISTORE window 8 is the sixth drink row — measured, see the report);
 //   RS-4 `SetFlags(IE_GUI_TEXTAREA_AUTOSCROLL)` replaces the TextArea flag word
-//        (View_SetFlags defaults to SET, `GUIScript.cpp:2290–2310`);
+//        (View_SetFlags defaults to SET, `GUIScript.cpp:2291–2311`);
 //   RS-5 PST's title/gold remap + `DeleteControl(16)`, the IWD2 row offset (40) and
 //        extra row, and BG1's own name/price pair (:806–817, :851–885).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -143,7 +143,7 @@ function mkSvc({
 			rumours.push({ chance, table });
 			return rumour;
 		},
-		PlaySound: (ref) => sounds.push(ref), // GemRB.PlaySound(DEF_DRUNK), GUISTORE.py:1929
+		PlaySound: (ref) => sounds.push(ref), // GemRB.PlaySound(DEF_DRUNK), GUISTORE.py:1932
 		loadWindow: () => null,
 	};
 	return { svc, store, pc, tokens, sounds, sprites, rumours, bases, vars };
@@ -170,7 +170,7 @@ test("r1923: the classic price labels are deleted for BG2/EE, not hidden (RS-2)"
 	const win = mkRumourWindow();
 	bindStoreRumourWindow(win, null, svc);
 	for (let i = 0; i < 5; i++) {
-		assert.equal(win.getControl(0x10000005 + i), null, `label ${i} is gone (GUISTORE.py:820–823)`);
+		assert.equal(win.getControl(0x10000005 + i), null, `label ${i} is gone (GUISTORE.py:821–824)`);
 	}
 });
 
@@ -229,14 +229,14 @@ test("r1923: PST remaps title/gold, drops control 16 and captions control 13 (RS
 	const { svc } = mkSvc({ gameType: "pst" });
 	const win = mkRumourWindow({ titleId: 0x1000000a, goldId: 0x1000000b });
 	bindStoreRumourWindow(win, null, svc);
-	assert.equal(win.getControl(16), null, "GUISTORE.py:815 deletes control 16");
+	assert.equal(win.getControl(16), null, "GUISTORE.py:816 deletes control 16");
 	assert.equal(win.getControl(0x1000000a).text, "S100", "STOTITLE 0x1000000a (:814)");
 	assert.equal(win.getControl(0x1000000b).text, "100", "STOGOLD 0x1000000b (:814)");
 	// PST's strrefs["rumors"] is 0 upstream (GUISTORE.py:88), kept verbatim (CHU-71).
 	assert.equal(win.getControl(13).text, "s0", "the caption goes on control 13 (:825–829)");
 });
 
-test("r1923: GulpDrink refuses a drunk PC before touching the gold (GUISTORE.py:1913–1916)", () => {
+test("r1923: GulpDrink refuses a drunk PC before touching the gold (GUISTORE.py:1916–1919)", () => {
 	const { svc, bases, rumours } = mkSvc({ intox: 81 });
 	const win = mkRumourWindow();
 	bindStoreRumourWindow(win, null, svc);
@@ -263,7 +263,7 @@ test("r1923: GulpDrink buys the drink, raises intoxication and appends the rumou
 	assert.deepEqual(sounds, [27], "DEF_DRUNK = 27 (:1929)");
 });
 
-test("r1923: GulpDrink refuses a drink the party cannot afford (GUISTORE.py:1919–1920)", () => {
+test("r1923: GulpDrink refuses a drink the party cannot afford (GUISTORE.py:1922–1923)", () => {
 	const { svc } = mkSvc({ gold: 5, intox: 10 });
 	const win = mkRumourWindow();
 	bindStoreRumourWindow(win, null, svc);
@@ -283,7 +283,7 @@ test("r1923: GulpDrink replaces the TextArea flag word, it does not or it in (RS
 	assert.equal(area.flags, TextAreaFlags.AutoScroll, "View_SetFlags defaults to SET (:1910)");
 });
 
-test("r1923: an empty drink row disables its button (GUISTORE.py:876–878)", () => {
+test("r1923: an empty drink row disables its button (GUISTORE.py:877–879)", () => {
 	const { svc } = mkSvc({ drinkList: drinks(3) });
 	const win = mkRumourWindow();
 	bindStoreRumourWindow(win, null, svc);

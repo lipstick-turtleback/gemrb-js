@@ -13,12 +13,12 @@
 // Stage: the complete video decoder — ReadHeader (BIKPlayer.cpp:88–185), Import
 // (:188–202), DecodeFrame (:205–236), Stop (:238–245), video_init (:384–419),
 // EndVideo (:432–438), av_set_pts_info (:76–86), the nine bundle readers
-// (:811–1075), read_dct_coeffs/read_residue (:630–809), get_vlc2 (:858–888),
-// the Bink IDCT and pixel copies (:1078–1224) and DecodeVideoFrame
-// (:1226–1440) — plus the audio half of the file (:261–628) verbatim, which only
+// (:812–1076), read_dct_coeffs/read_residue (:631–810), get_vlc2 (:859–889),
+// the Bink IDCT and pixel copies (:1079–1225) and DecodeVideoFrame
+// (:1227–1441) — plus the audio half of the file (:261–629) verbatim, which only
 // runs when the host supplies an audio stream (see "Audio" below).
 //
-// Audio (upstream BIKPlayer.cpp:261–628): sound_init/decode are ported, but
+// Audio (upstream BIKPlayer.cpp:261–629): sound_init/decode are ported, but
 // `sound_init` needs an audio backend (`core->GetAudioDrv()`); the port takes the
 // engine's own driver, or `services.audioDriver`, and follows upstream's own "no stream"
 // path when the host has none: `if (!audioStream) return 0` (BIKPlayer.cpp:293),
@@ -37,7 +37,7 @@
 //     become an array plus an integer OFFSET; every pixel helper takes the offset.
 //     Where upstream walks a pointer, the port advances the offset.
 //  2. `b->cur_dec == NULL` is the "bundle exhausted" sentinel
-//     (BIKPlayer.cpp:864–880). A byte offset of 0 is a valid position, so the JS
+//     (BIKPlayer.cpp:865–881). A byte offset of 0 is a valid position, so the JS
 //     bundle keeps `cur_dec = null` for that state and numbers otherwise.
 //  3. DCTELEM (`short`) blocks are Int16Array(64) and the IDCT's `int tblock[64]`
 //     is Int32Array(64). The C `(t3 * 0xB50) >> 11` stays in JS numbers: the
@@ -239,7 +239,7 @@ export class AVFrame {
 /** rle_length_tab (BIKPlayer.cpp:439–441) — run lengths for the RLE block fills. */
 const rle_length_tab = new Uint8Array([2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 32, 64]);
 
-/** bink_rlelens (BIKPlayer.cpp:940) — block-type run lengths. */
+/** bink_rlelens (BIKPlayer.cpp:941) — block-type run lengths. */
 const bink_rlelens = new Uint8Array([4, 8, 12, 32]);
 
 /** ff_log2_tab (BIKPlayer.cpp:443–452). */
@@ -289,13 +289,13 @@ export function ff_float_to_int16_interleave_c(dst, dstOff, src, len, channels) 
 	for (let i = 0; i < len; i++) dst[dstOff + i] = float_to_int16_one(src[0], i);
 }
 
-// --- pixel copies (BIKPlayer.cpp:1078–1136) -----------------------------------
+// --- pixel copies (BIKPlayer.cpp:1079–1137) -----------------------------------
 //
 // Every helper takes the plane as a Uint8Array plus a byte offset instead of a
 // `uint8_t*` (deviation 1). Writes go through the typed array, so the C
 // `pixels[i] += block[j]` uint8 wrap is JS's own ToUint8 store.
 
-/** get_pixels (BIKPlayer.cpp:1078–1093). */
+/** get_pixels (BIKPlayer.cpp:1079–1094). */
 function get_pixels(block, pixels, off, line_size) {
 	for (let i = 0; i < 8; i++) {
 		const row = off + i * line_size;
@@ -303,7 +303,7 @@ function get_pixels(block, pixels, off, line_size) {
 	}
 }
 
-/** put_pixels_nonclamped (BIKPlayer.cpp:1095–1110). */
+/** put_pixels_nonclamped (BIKPlayer.cpp:1096–1111). */
 function put_pixels_nonclamped(block, pixels, off, line_size) {
 	for (let i = 0; i < 8; i++) {
 		const row = off + i * line_size;
@@ -311,7 +311,7 @@ function put_pixels_nonclamped(block, pixels, off, line_size) {
 	}
 }
 
-/** add_pixels_nonclamped (BIKPlayer.cpp:1112–1127). */
+/** add_pixels_nonclamped (BIKPlayer.cpp:1113–1128). */
 function add_pixels_nonclamped(block, pixels, off, line_size) {
 	for (let i = 0; i < 8; i++) {
 		const row = off + i * line_size;
@@ -319,18 +319,18 @@ function add_pixels_nonclamped(block, pixels, off, line_size) {
 	}
 }
 
-/** copy_block (BIKPlayer.cpp:1129–1133). */
+/** copy_block (BIKPlayer.cpp:1130–1134). */
 function copy_block(block, src, srcOff, dst, dstOff, stride) {
 	get_pixels(block, src, srcOff, stride);
 	put_pixels_nonclamped(block, dst, dstOff, stride);
 }
 
-/** clear_block (BIKPlayer.cpp:1135). */
+/** clear_block (BIKPlayer.cpp:1136). */
 function clear_block(block) {
 	block.fill(0);
 }
 
-/** PUT2x2 (BIKPlayer.cpp:1072–1076) — the 16x16 (scaled) block pixel quad. */
+/** PUT2x2 (BIKPlayer.cpp:1073–1077) — the 16x16 (scaled) block pixel quad. */
 function put2x2(pixels, off, stride, x, y, pix) {
 	const base = off + x * 2 + y * 2 * stride;
 	pixels[base] = pix;
@@ -340,7 +340,7 @@ function put2x2(pixels, off, stride, x, y, pix) {
 }
 
 /**
- * bink_idct (BIKPlayer.cpp:1138–1212) — the Bink integer inverse DCT, replacing
+ * bink_idct (BIKPlayer.cpp:1139–1213) — the Bink integer inverse DCT, replacing
  * the j_rev_dct module. `block` is the Int16Array of 64 coefficients (deviation 3).
  * @param {Int16Array} block
  */
@@ -421,13 +421,13 @@ export function binkIdct(block) {
 	}
 }
 
-/** idct_put (BIKPlayer.cpp:1214–1218). */
+/** idct_put (BIKPlayer.cpp:1215–1219). */
 function idct_put(dest, destOff, line_size, block) {
 	binkIdct(block);
 	put_pixels_nonclamped(block, dest, destOff, line_size);
 }
 
-/** idct_add (BIKPlayer.cpp:1220–1224). */
+/** idct_add (BIKPlayer.cpp:1221–1225). */
 function idct_add(dest, destOff, line_size, block) {
 	binkIdct(block);
 	add_pixels_nonclamped(block, dest, destOff, line_size);
@@ -438,7 +438,7 @@ function idct_add(dest, destOff, line_size, block) {
  * Extends the engine's MoviePlayer contract (core/MoviePlayer.js).
  *
  * Like upstream, the class declares no static ID of its own: `PLUGIN_RESOURCE
- * (BIKPlayer, "mve")` (BIKPlayer.cpp:1467) resolves `BIKPlayer::ID` through
+ * (BIKPlayer, "mve")` (BIKPlayer.cpp:1468) resolves `BIKPlayer::ID` through
  * inheritance to `MoviePlayer::ID`, and static inheritance does the same here, so
  * `BIKPlayer.ID` is the MoviePlayer resource type. `import(stream)` is the opener
  * the plugin factory calls (`new Res; Open(str) ? holder : nullptr`,
@@ -1208,7 +1208,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * DecodeAudioFrame (BIKPlayer.cpp:587–628) — one frame's audio blocks.
+	 * DecodeAudioFrame (BIKPlayer.cpp:587–629) — one frame's audio blocks.
 	 * @param {Uint8Array} data
 	 * @param {number} data_size
 	 * @returns {number} 0 when the reported size matched, 1 on mismatch, -1 on OOM
@@ -1259,7 +1259,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * read_dct_coeffs (BIKPlayer.cpp:630–726) — read one 8x8 block of DCT
+	 * read_dct_coeffs (BIKPlayer.cpp:631–727) — read one 8x8 block of DCT
 	 * coefficients (the nested mask/mode walk).
 	 * @param {Int16Array} block
 	 * @param {Uint8Array} scan
@@ -1281,7 +1281,7 @@ export class BIKPlayer extends MoviePlayer {
 		mode_list[list_end++] = (3 << 2) | 3;
 
 		let bits = this.v_gb.get_bits(4) - 1;
-		// `bits` decrements every pass (BIKPlayer.cpp:652) and the inner walk
+		// `bits` decrements every pass (BIKPlayer.cpp:653) and the inner walk
 		// advances list_pos or rewrites an entry, so the walk terminates.
 		while (bits >= 0) {
 			const mask = 1 << bits;
@@ -1362,7 +1362,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * read_residue (BIKPlayer.cpp:728–809) — the residue of a motion-compensated
+	 * read_residue (BIKPlayer.cpp:729–810) — the residue of a motion-compensated
 	 * block.
 	 * @param {Int16Array} block
 	 * @param {number} masks_count
@@ -1447,7 +1447,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * read_bundle (BIKPlayer.cpp:811–824) — read the Huffman tree(s) of one bundle
+	 * read_bundle (BIKPlayer.cpp:812–825) — read the Huffman tree(s) of one bundle
 	 * and rewind its decode cursor.
 	 * @param {number} bundle_num
 	 */
@@ -1465,7 +1465,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * init_lengths (BIKPlayer.cpp:831–856) — the entry-count bit width of every
+	 * init_lengths (BIKPlayer.cpp:832–857) — the entry-count bit width of every
 	 * bundle for this plane.
 	 * @param {number} width plane width
 	 * @param {number} bw plane width in 8x8 blocks
@@ -1491,7 +1491,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * get_vlc2 (BIKPlayer.cpp:858–888) — walk the VLC table(s) for one symbol.
+	 * get_vlc2 (BIKPlayer.cpp:859–889) — walk the VLC table(s) for one symbol.
 	 * The C parameter is `int16_t (*table)[2]`; here it is the tree's Int16Array
 	 * slice with row `index` at `table[2 * index]` / `table[2 * index + 1]`
 	 * (GetBitContext.js deviation 6).
@@ -1543,14 +1543,14 @@ export class BIKPlayer extends MoviePlayer {
 		return code;
 	}
 
-	/** GET_HUFF (BIKPlayer.cpp:890–892) — decode one symbol through a bundle tree. */
+	/** GET_HUFF (BIKPlayer.cpp:891–893) — decode one symbol through a bundle tree. */
 	huff(tree) {
 		const v = this.bink_trees[tree.vlc_num];
 		return tree.syms[this.get_vlc2(v.table, v.bits, 1)];
 	}
 
 	/**
-	 * CHECK_READ_VAL (BIKPlayer.cpp:856–863) — start a bundle refill: read the
+	 * CHECK_READ_VAL (BIKPlayer.cpp:857–864) — start a bundle refill: read the
 	 * entry count, or report the bundle exhausted.
 	 * `cur_dec === null` is C's `!b->cur_dec` (deviation 2).
 	 * @param {Bundle} b
@@ -1603,7 +1603,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * read_runs (BIKPlayer.cpp:893–912) — run lengths for RUN_BLOCK.
+	 * read_runs (BIKPlayer.cpp:894–913) — run lengths for RUN_BLOCK.
 	 * @param {Bundle} b
 	 * @returns {number}
 	 */
@@ -1629,7 +1629,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * read_motion_values (BIKPlayer.cpp:914–939) — the X/Y motion components.
+	 * read_motion_values (BIKPlayer.cpp:915–940) — the X/Y motion components.
 	 * @param {Bundle} b
 	 * @returns {number}
 	 */
@@ -1661,7 +1661,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * read_block_types (BIKPlayer.cpp:943–969) — the 8x8/16x16 block type stream.
+	 * read_block_types (BIKPlayer.cpp:944–970) — the 8x8/16x16 block type stream.
 	 * @param {Bundle} b
 	 * @returns {number}
 	 */
@@ -1698,7 +1698,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * read_patterns (BIKPlayer.cpp:971–983) — the 2-colour fill patterns.
+	 * read_patterns (BIKPlayer.cpp:972–984) — the 2-colour fill patterns.
 	 * @param {Bundle} b
 	 * @returns {number}
 	 */
@@ -1715,7 +1715,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * read_colors (BIKPlayer.cpp:985–1010) — pixel values, high nibble first.
+	 * read_colors (BIKPlayer.cpp:986–1011) — pixel values, high nibble first.
 	 * @param {Bundle} b
 	 * @returns {number}
 	 */
@@ -1741,7 +1741,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * read_dcs (BIKPlayer.cpp:1012–1054) — the DC values of the intra/inter DCT
+	 * read_dcs (BIKPlayer.cpp:1013–1055) — the DC values of the intra/inter DCT
 	 * bundles, written as signed 16-bit deltas.
 	 * @param {Bundle} b
 	 * @param {number} start_bits
@@ -1814,7 +1814,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * get_value (BIKPlayer.cpp:1056–1076) — next decoded value of a bundle.
+	 * get_value (BIKPlayer.cpp:1057–1077) — next decoded value of a bundle.
 	 * @param {number} bundle
 	 * @returns {number}
 	 */
@@ -1900,7 +1900,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 
 	/**
-	 * DecodeVideoFrame (BIKPlayer.cpp:1226–1440) — decode one BIKi video frame
+	 * DecodeVideoFrame (BIKPlayer.cpp:1227–1441) — decode one BIKi video frame
 	 * (YUV planes, 8x8 block grid).
 	 * @param {Uint8Array} data frame bytes after the audio block
 	 * @param {number} data_size
@@ -2172,7 +2172,7 @@ export class BIKPlayer extends MoviePlayer {
 								return -1;
 							}
 							if (!this.planeWindowOk(pic, dstOff, stride, 8, 8)) return -1;
-							// memcpy(dst + i * stride, cur_ptr + i * 8, 8) (BIKPlayer.cpp:1425)
+							// memcpy(dst + i * stride, cur_ptr + i * 8, 8) (BIKPlayer.cpp:1426)
 							for (let i = 0; i < 8; i++) {
 								const from = colors.cur_ptr + i * 8;
 								pic.set(colors.data.subarray(from, from + 8), dstOff + i * stride);
@@ -2227,7 +2227,7 @@ export class BIKPlayer extends MoviePlayer {
 	}
 }
 
-/** DC_START_BITS (BIKPlayer.cpp:1010) — bits used to store the first DC value. */
+/** DC_START_BITS (BIKPlayer.cpp:1011) — bits used to store the first DC value. */
 const DC_START_BITS = 11;
 
 /**
@@ -2241,7 +2241,7 @@ const ff_wma_critical_freqs = [
 
 /**
  * GEMRB_PLUGIN(0x316E2EDE, "BIK Video Player") / PLUGIN_RESOURCE(BIKPlayer, "mve")
- * (BIKPlayer.cpp:1464–1468) — the plugin identity, for the plugin host to wire.
+ * (BIKPlayer.cpp:1465–1469) — the plugin identity, for the plugin host to wire.
  * The "mve" resource extension is not a typo: IWD2 ships Bink streams with the
  * MVE extension ("IWD2 contains Bink video files with MVE file extension",
  * NearInfinity: src/org/infinity/resource/video/MveDecoder.java:28), which is why
@@ -2251,12 +2251,12 @@ export const BIK_PLUGIN_ID = 0x316e2ede;
 export const BIK_PLUGIN_NAME = "BIK Video Player";
 export const BIK_RESOURCE_EXTENSION = "mve";
 
-// ── plugin registration (BIKPlayer.cpp:1464–1468) ───────────────────────────────────────────
+// ── plugin registration (BIKPlayer.cpp:1465–1469) ───────────────────────────────────────────
 // PLUGIN_RESOURCE(BIKPlayer, "mve") — the Bink decoder claims the MVE extension (IWD2 ships
 // Bink streams under it, see BIK_PLUGIN_ID above). Importing the module declares it.
 registerMoviePlayerResource(BIKPlayer, BIK_RESOURCE_EXTENSION);
 // PORT ADDITION: also claim "bik", the extension Bink files actually carry outside IWD2 and
-// the one GUIScript.cpp:4195 names. ResourceManager::GetResource falls through the candidates
+// the one GUIScript.cpp:4196 names. ResourceManager::GetResource falls through the candidates
 // of a type in registration order (ResourceManager.cpp:192–212), so an MVE stream still lands
 // on the native MVE decoder first and a Bink one falls through to here.
 registerMoviePlayerResource(BIKPlayer, "bik");

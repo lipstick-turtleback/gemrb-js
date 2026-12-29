@@ -1,6 +1,6 @@
 // r2072 pins: FA-23 slice 6 — the font resolver the GUI scripts were calling into the void.
 //
-// `core->GetFont` is C++-internal (GUIScript.cpp:2005,2015,2069,2563): upstream's GUI scripts
+// `core->GetFont` is C++-internal (GUIScript.cpp:2006,2016,2070,2564): upstream's GUI scripts
 // never ask for a Font, they hand a *name* to `Control_SetFont` or to the Python
 // `CreateLabel` helper — and this oracle's `CreateLabel` is not implemented anywhere
 // (`grep -ri createlabel` finds one docstring). The port builds labels through
@@ -77,7 +77,7 @@ test("FONT-2: an unknown ResRef is a logged miss, not a throw", { skip }, async 
 	assert.equal(svc.getFont("NOSUCHFONT"), null);
 	assert.ok(
 		events.some((line) => String(line).includes("NOSUCHFONT")),
-		"the miss is logged (Interface::GetFont, Interface.cpp:1665–1672 — a marked port addition)",
+		"the miss is logged (Interface::GetFont, Interface.cpp:1670–1677 — a marked port addition)",
 	);
 });
 

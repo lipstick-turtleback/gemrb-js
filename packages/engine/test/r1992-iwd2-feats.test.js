@@ -291,7 +291,7 @@ function fakeSvc({ windows = {}, vars = {}, base = {}, tables = featBag() } = {}
 		getStat: (stat) => base[stat] ?? 0,
 		getBase: (stat) => base[stat] ?? 0,
 		// `setupHP`/`setCreatureStat` write the base value through the actor itself
-		// FinishLevelUp's stat plumbing (iwd2/GUIREC.py:1432+) recomputes the derived stats
+		// FinishLevelUp's stat plumbing (iwd2/GUIREC.py:1430+) recomputes the derived stats
 		createDerivedStats: () => {},
 		setBase: (stat, value) => {
 			base[stat] = value;
@@ -375,7 +375,7 @@ function fakeSvc({ windows = {}, vars = {}, base = {}, tables = featBag() } = {}
 			]);
 			// the callback path is the engine's (Check_<name>); this stub answers with the flag
 			if (typeof aStat === "string") return checkAnswer;
-			// GUIScript.cpp:10236–10258 — (a|b) & (c|d), each pair optional, and a 0 operator is
+			// GUIScript.cpp:10255–10277 — (a|b) & (c|d), each pair optional, and a 0 operator is
 			// "not given" (the C++ truthy test), so LESS_OR_EQUALS can never be selected here
 			const mode = (op) => op || DiffMode.GREATER_OR_EQUALS;
 			const pass = (stat, value, op) => {
@@ -743,8 +743,8 @@ test("Feats.py:277–281 — an empty pool skips the window without saving", () 
 	});
 	const lines = captureLogs(() => openFeatsWindow(svc, 0));
 	assert.equal(getFeatState().window, null, "no window");
-	// :277–280 → NextPress(0) → iwd2/Spells.py:19–70. A fighter has no spellbook, so the spell
-	// step takes the "nothing to pick" branch (Spells.py:59–66) and completes the level-up
+	// :277–280 → NextPress(0) → iwd2/Spells.py:19–61. A fighter has no spellbook, so the spell
+	// step takes the "nothing to pick" branch (Spells.py:53–57) and completes the level-up
 	// itself: FinishLevelUp is the observable end of the hand-off.
 	assert.ok(
 		lines.some((l) => l.message.includes("FinishLevelUp")),

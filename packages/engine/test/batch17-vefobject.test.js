@@ -42,7 +42,7 @@ test("VEFObject wraps a single ScriptedAnimation (VEFObject.cpp:11–28)", () =>
 	assert.equal(vef.getSingleObject(), sca);
 });
 
-test("GetSingleObjectUptr moves the sptr out (VEFObject.cpp:258–270)", () => {
+test("GetSingleObjectUptr moves the sptr out (legacy cf82209b, VEFObject.cpp lines 263–275)", () => {
 	const sca = new ScriptedAnimation({ game: game() });
 	const vef = new VEFObject(sca, { game: game() });
 	assert.equal(vef.getSingleObjectUptr(), sca);
@@ -50,7 +50,7 @@ test("GetSingleObjectUptr moves the sptr out (VEFObject.cpp:258–270)", () => {
 	assert.equal(vef.getSingleObjectUptr(), null);
 });
 
-test("GetSingleObject null for non-single (VEFObject.cpp:272–282)", () => {
+test("GetSingleObject null for non-single (VEFObject.cpp:263–268)", () => {
 	assert.equal(new VEFObject(null, { game: game() }).getSingleObject(), null);
 });
 

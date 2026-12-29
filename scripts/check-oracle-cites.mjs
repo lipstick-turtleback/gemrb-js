@@ -8,7 +8,7 @@
 //
 //   1. the cited ORACLE FILE exists (`core/**`, `plugins/**`, `GUIScripts/**` of the checkout);
 //   2. the cited LINE RANGE fits inside that file (a range past EOF is always drift);
-//   3. a NAMED cite (`GetEffectOrder (EffectQueue.cpp:2229–2241)`) lands on its definition — and
+//   3. a NAMED cite (`GetEffectOrder (EffectQueue.cpp:2232–2244)`) lands on its definition — and
 //      its START is that definition line, not 1–9 lines above it (wave-17 W17-S1-04: 83 such
 //      early cites were invisible here while the gate still printed "no stale cites").
 //
@@ -76,7 +76,7 @@ const SUGGEST = suggestArg >= 0;
 // half, and every one of them now names a declaration the gate checks.
 //
 // CO-3 step 1 (r2205): a cite that lists several names for one range block —
-// `Init/Update/RedrawStoreStealWindow (GUISTORE.py:537–630,1603–1641)` — is not a single-name span.
+// `Init/Update/RedrawStoreStealWindow (GUISTORE.py:537–630,1604–1642)` — is not a single-name span.
 // The gate used to take the LAST name and measure it against the FIRST range, which is why 47 of the
 // 324 looked displaced; a multi-name cite now counts as `multiNameCites` instead, printed in the
 // summary so the exemption cannot hide a family. The ceilings moved 324 → 277 and 238 → 210.
@@ -279,11 +279,11 @@ function definitionSpans(ident, candidates) {
 			spans.push({ start, end, rel: candidate.path });
 		}
 		// CO-3 step 2a: a definition is a WHOLE-WORD match. `line.indexOf("PC(")` also fires on
-		// `GetFirstSelectedPC(`, so a prose cite of `PC (Interface.cpp:3561)` resolved to every
+		// `GetFirstSelectedPC(`, so a prose cite of `PC (Interface.cpp:3559)` resolved to every
 		// function whose name merely ENDS in "PC" and was reported as 2 000+ lines late.
 		const callHead = new RegExp(`(?<![A-Za-z0-9_])${ident}\\(`);
 		// CO-3 step 2b: a variable or member declaration is a definition too —
-		// `int EventFlag = EF_CONTROL;` (Interface.h:366) and
+		// `int EventFlag = EF_CONTROL;` (Interface.h:368) and
 		// `static const char* DeathVarFormat = "SPRITE_IS_DEAD{}";` (Interface.cpp:169) are the
 		// declarations their cites name, and the call-shaped matcher cannot see either. The head
 		// must carry a TYPE token (so `EventFlag = 3;` inside a body is not a declaration) and no
@@ -338,7 +338,7 @@ let namedCount = 0;
 let subLineCount = 0;
 let multiNameCites = 0;
 let multiRangeCites = 0;
-// 3. A NAMED cite — `GetEffectOrder (EffectQueue.cpp:2229–2241)` — must START on the line its
+// 3. A NAMED cite — `GetEffectOrder (EffectQueue.cpp:2232–2244)` — must START on the line its
 //    name is defined on. W19-S1-03 tightened this: the old rule accepted any range that merely
 //    CONTAINED the name (`mentions`) or lay inside the definition (`inside`, "a sub-line pointer
 //    to one branch is more precise, not drift"), so nine `core/` cites that began in the previous
@@ -375,14 +375,14 @@ for (const scan of SCAN) {
 				const known = oracle.get(name);
 				if (!known) continue; // reported by the file check below
 				// CO-3 span model, step 1: a cite that lists several names for one range —
-				// `Init/Update/RedrawStoreStealWindow (GUISTORE.py:537–630,1603–1641)` — is prose,
+				// `Init/Update/RedrawStoreStealWindow (GUISTORE.py:537–630,1604–1642)` — is prose,
 				// not a single-name span: the last name may legitimately sit in the *second* range
 				// while the gate would measure it against the first. Only a cite whose name stands
 				// alone is judged by the start line.
 				// `A/B (…)` and `A / B (…)` are both name lists (`OptHelpText / OptBuddyLabel`);
 				// only a single name of its own is judged by the start line.
 				// `A/B`, `A / B`, `A, B`, `A and B` and `A + B` are all name lists for one range
-				// block (`SpawnPtActivate, SpawnPtDeactivate and SpawnPtSpawn (Actions.cpp:6451–6483)`).
+				// block (`SpawnPtActivate, SpawnPtDeactivate and SpawnPtSpawn (Actions.cpp:6479–6511)`).
 				if (/[A-Za-z0-9_]\s*(?:,|\+|\/|and)\s*$/.test(lines[i].slice(0, match.index))) {
 					multiNameCites++;
 					continue;
@@ -429,7 +429,7 @@ for (const scan of SCAN) {
 				);
 				// W19-S1-03, coordinator policy (wave 19): two shapes are told apart.
 				//   · a cite that STARTS strictly inside a declaration span is a sub-line pointer to
-				//     one branch of the ported function (`GetEffectOrder (EffectQueue.cpp:2235–2240)`)
+				//     one branch of the ported function (`GetEffectOrder (EffectQueue.cpp:2238–2243)`)
 				//     — deliberate, and more precise than the whole function: exempt, but counted so
 				//     the exemption cannot hide a different family;
 				//   · a cite that starts BEFORE its declaration and merely contains the name is the

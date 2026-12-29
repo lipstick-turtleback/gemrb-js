@@ -1,4 +1,4 @@
-// Map.h inline accessors (Map.h:363–446): live-list accessors, the animation
+// Map.h inline accessors (Map.h:364–447): live-list accessors, the animation
 // iterator pair, wall-group replacement and the stencil viewport reset.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -7,7 +7,7 @@ import test from "node:test";
 
 import { AreaMap, Point, Region } from "../src/index.js";
 
-test("GetAllActors returns the live actor vector unfiltered (Map.h:363)", () => {
+test("GetAllActors returns the live actor vector unfiltered (Map.h:364)", () => {
 	const map = new AreaMap("area");
 	const a = { Pos: new Point(0, 0), validTarget: () => false };
 	map.actors.push(a);
@@ -15,12 +15,12 @@ test("GetAllActors returns the live actor vector unfiltered (Map.h:363)", () => 
 	assert.equal(map.getAllActors().length, 1, "no visibility filtering");
 });
 
-test("GetAmbients returns the live ambient list (Map.h:392)", () => {
+test("GetAmbients returns the live ambient list (Map.h:393)", () => {
 	const map = new AreaMap("area", null, { ambients: [{ id: 1 }] });
 	assert.equal(map.getAmbients(), map.ambients);
 });
 
-test("animation iterator walks the sorted list and stops at the end (Map.h:417–436)", () => {
+test("animation iterator walks the sorted list and stops at the end (Map.h:418–437)", () => {
 	const map = new AreaMap("area");
 	map.addAnimation({ name: "A", getHeight: () => 10 });
 	map.addAnimation({ name: "B", getHeight: () => 20 });
@@ -35,7 +35,7 @@ test("animation iterator walks the sorted list and stops at the end (Map.h:417�
 	assert.equal(map.getNextAnimation(null), null);
 });
 
-test("SetWallGroups replaces the groups and ResetStencilViewport clears it (Map.h:438–446)", () => {
+test("SetWallGroups replaces the groups and ResetStencilViewport clears it (Map.h:439–447)", () => {
 	const map = new AreaMap("area", null, {
 		wallGroups: [{ old: true }],
 		stencilViewport: new Region(1, 2, 3, 4),

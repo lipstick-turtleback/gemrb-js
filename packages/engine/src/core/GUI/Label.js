@@ -54,7 +54,7 @@ export class Label extends Control {
 		this.font = font;
 		this.text = "";
 		// Label.h:56 `Font::PrintColors colors` is value-initialised: both are Color()
-		// = {0,0,0,0} (RGBAColor.h:15–17, Font.h:82–85), never absent. Null defaults
+		// = {0,0,0,0} (RGBAColor.h:15–17, Font.h:83–86), never absent. Null defaults
 		// crashed the UseColor print of a label whose background was never set.
 		this.textColor = new Color();
 		this.bgColor = new Color();
@@ -68,7 +68,7 @@ export class Label extends Control {
 	/** Label::SetText (Label.cpp:36–43). SetColors (Label.cpp:45–49) — UseColor is
 	 * an authored (CHU) flag, not set here. */
 	setText(t) {
-		// GUIScript.cpp:1345–1348 — SetText(None) clears the control.
+		// GUIScript.cpp:1343–1346 — SetText(None) clears the control.
 		this.text = String(t ?? "");
 		this.#lowerForFeature();
 		this.markDirty();

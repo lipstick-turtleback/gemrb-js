@@ -110,9 +110,9 @@ export const ControllerButtonUpMask = 1 << EventType.ControllerButtonUp;
 export const ControllerButtonDownMask = 1 << EventType.ControllerButtonDown;
 export const eventMaskFromType = (t) => 1 << t;
 
-/** EventMgr.h:249 — radius within which consecutive presses count as a repeat. */
+/** EventMgr.h:250 — radius within which consecutive presses count as a repeat. */
 const MOUSE_CLICK_RADIUS = 5;
-/** EventMgr.h:250 — radius for drag events (consumed by the View drag slice). */
+/** EventMgr.h:251 — radius for drag events (consumed by the View drag slice). */
 export const MOUSE_DRAG_RADIUS = 10;
 
 // EventMgr.cpp:52,143–152,207 — the static modifier bitmask. DispatchEvent
@@ -140,13 +140,13 @@ const staticMousePos = { x: 0, y: 0 }; // EventMgr.cpp:53 — static Point mouse
 export const mouseButtonState = (btn) => (mouseButtonFlags & btn) !== 0;
 /** EventMgr::MouseDown (EventMgr.cpp:160–163). */
 export const mouseDown = () => mouseButtonFlags !== 0;
-/** EventMgr::MousePos (EventMgr.h:305) — the static cursor position. */
+/** EventMgr::MousePos (EventMgr.h:306) — the static cursor position. */
 export const mousePos = () => ({ ...staticMousePos });
-/** EventMgr::FingerState (EventMgr.h:307). */
+/** EventMgr::FingerState (EventMgr.h:308). */
 export const fingerState = (id) => fingerStates.get(id) ?? null;
 /** EventMgr::FingerDown (EventMgr.cpp:165–168). */
 export const fingerDown = () => fingerStates.size !== 0;
-/** EventMgr::NumFingersDown (EventMgr.h:309). */
+/** EventMgr::NumFingersDown (EventMgr.h:310). */
 export const numFingersDown = () => fingerStates.size;
 /** EventMgr::ControllerButtonState (EventMgr.cpp:170–173). */
 export const controllerButtonState = (btn) => (controllerButtonFlags & btn) !== 0;
@@ -244,12 +244,12 @@ export class EventMgr {
 		this.mousePos = { x: 0, y: 0 };
 	}
 
-	/** Event creation (EventMgr.cpp:380–530) — every helper is static, exactly
+	/** Event creation (EventMgr.cpp:381–531) — every helper is static, exactly
 	 * like upstream, and stamps the mode flags (isScreen, mod) the dispatch and
 	 * the Window conversion read. */
 	static createMouseBtnEvent(pos, button, down, mod = 0) {
 		if (!button) {
-			// upstream asserts (EventMgr.cpp:388); the port logs and keeps going
+			// upstream asserts (EventMgr.cpp:389); the port logs and keeps going
 			Log(LogLevel.ERROR, "EventMgr", "CreateMouseBtnEvent called without a button");
 		}
 		const e = EventMgr.createMouseMotionEvent(pos, mod);
@@ -263,7 +263,7 @@ export class EventMgr {
 		e.button = button;
 		return e;
 	}
-	/** CreateMouseMotionEvent (EventMgr.cpp:387–404) — live button flags plus the
+	/** CreateMouseMotionEvent (EventMgr.cpp:388–405) — live button flags plus the
 	 * point-relative delta. */
 	static createMouseMotionEvent(pos, mod = 0) {
 		const p = mousePos();
@@ -272,13 +272,13 @@ export class EventMgr {
 			pos,
 			mod,
 			buttonStates: mouseButtonFlags,
-			// delta = MousePos() - pos, the upstream direction (EventMgr.cpp:398–399)
+			// delta = MousePos() - pos, the upstream direction (EventMgr.cpp:399–400)
 			deltaX: p.x - pos.x,
 			deltaY: p.y - pos.y,
 			isScreen: true,
 		};
 	}
-	/** CreateMouseWheelEvent (EventMgr.cpp:406–413) — a motion event retagged, with
+	/** CreateMouseWheelEvent (EventMgr.cpp:407–414) — a motion event retagged, with
 	 * the wheel vector replacing the motion delta. */
 	static createMouseWheelEvent(vec, mod = 0) {
 		const e = EventMgr.createMouseMotionEvent(mousePos(), mod);
@@ -287,7 +287,7 @@ export class EventMgr {
 		e.deltaY = vec.y;
 		return e;
 	}
-	/** CreateKeyEvent (EventMgr.cpp:415–434) — printable window plus SHIFT case.
+	/** CreateKeyEvent (EventMgr.cpp:416–435) — printable window plus SHIFT case.
 	 * `key` is `KeyboardKey` = `unsigned short` upstream (EventMgr.h:90), so the
 	 * argument and the stored `keycode`/`character` are 16-bit: a scancode-masked
 	 * `SDL_Keycode` (`SDLK_KP_5` = 0x4000005d) arrives as 0x005d, exactly the
@@ -297,7 +297,7 @@ export class EventMgr {
 		const key = keycode & 0xffff; // KeyboardKey conversion (EventMgr.h:90)
 		let character = 0;
 		if (key >= 0x20 && key < GEM_KEY.LEFT) {
-			// printable — SHIFT uppercases it (EventMgr.cpp:429–431; the raw
+			// printable — SHIFT uppercases it (EventMgr.cpp:430–432; the raw
 			// keycode stays as-is, only the character translates)
 			character = key;
 			if (mod & GEM_MOD.SHIFT)
@@ -313,7 +313,7 @@ export class EventMgr {
 	}
 	static createTouchEvent(fingers, numFingers, down, pressure = 0.0) {
 		if (numFingers > FINGER_MAX) {
-			// upstream owner is "EventManager" (EventMgr.cpp:439) — kept verbatim
+			// upstream owner is "EventManager" (EventMgr.cpp:440) — kept verbatim
 			Log(
 				LogLevel.ERROR,
 				"EventManager",
@@ -344,14 +344,14 @@ export class EventMgr {
 				if (Math.abs(f.deltaY ?? 0) > Math.abs(e.deltaY)) e.deltaY = f.deltaY;
 				e.fingers[i] = f;
 			}
-			// the event position is the average of the fingers (EventMgr.cpp:461–462);
+			// the event position is the average of the fingers (EventMgr.cpp:462–463);
 			// ScreenEvent::x/y are int, so the division truncates toward zero
 			e.pos.x = Math.trunc(e.pos.x / numFingers);
 			e.pos.y = Math.trunc(e.pos.y / numFingers);
 		}
 		return e;
 	}
-	/** CreateTouchGesture (EventMgr.cpp:471–482) — the gesture rides a copy of the
+	/** CreateTouchGesture (EventMgr.cpp:472–483) — the gesture rides a copy of the
 	 * touch event with mod cleared and the rotation/pinch deltas added. */
 	static createTouchGesture(touch, rotation, pinch) {
 		return {
@@ -363,16 +363,16 @@ export class EventMgr {
 			isScreen: true,
 		};
 	}
-	/** CreateTextEvent (EventMgr.cpp:489–501) — the `const char*` overload only
+	/** CreateTextEvent (EventMgr.cpp:490–502) — the `const char*` overload only
 	 * converts to String, so both forms land one text payload. */
 	static createTextEvent(text) {
 		return { type: EventType.TextInput, text, isScreen: false };
 	}
-	/** CreateControllerAxisEvent (EventMgr.cpp:498–507). */
+	/** CreateControllerAxisEvent (EventMgr.cpp:499–508). */
 	static createControllerAxisEvent(axis, delta, pct) {
 		return { type: EventType.ControllerAxis, axis, axisPct: pct, axisDelta: delta, isScreen: true };
 	}
-	/** CreateControllerButtonEvent (EventMgr.cpp:509–525) — the static button mask
+	/** CreateControllerButtonEvent (EventMgr.cpp:510–526) — the static button mask
 	 * is stamped before the pressed bit is applied, and both are local. */
 	static createControllerButtonEvent(button, down) {
 		let states = controllerButtonFlags;
@@ -385,12 +385,12 @@ export class EventMgr {
 			isScreen: true,
 		};
 	}
-	/** CreateRedrawRequestEvent (EventMgr.cpp:527–533). */
+	/** CreateRedrawRequestEvent (EventMgr.cpp:528–534). */
 	static createRedrawRequestEvent() {
 		return { type: EventType.RedrawRequest, isScreen: false };
 	}
 
-	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (EventMgr.cpp:328–354):
+	/** RegisterHotKeyCallback / UnRegisterHotKeyCallback (EventMgr.cpp:328–355):
 	 * keys below 0x20 are refused (only some non-printables are allowed upstream).
 	 * `key` is `KeyboardKey` (unsigned short, EventMgr.h:90) upstream, so it
 	 * truncates before the refusal test and the `mod << 16 | key` packing — the
@@ -417,7 +417,7 @@ export class EventMgr {
 			);
 	}
 
-	/** RegisterEventMonitor / UnRegisterEventMonitor (EventMgr.cpp:364–375) — the
+	/** RegisterEventMonitor / UnRegisterEventMonitor (EventMgr.cpp:365–376) — the
 	 * upstream `static size_t id` is this instance's counter. */
 	registerEventMonitor(cb, mask = -1) {
 		const id = this.nextMonitorId++;

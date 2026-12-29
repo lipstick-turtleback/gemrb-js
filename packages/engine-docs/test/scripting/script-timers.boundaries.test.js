@@ -18,7 +18,7 @@ import { roll } from "@gemrb-js/formats/core/RNG.js";
 const actions = new Map(actionLinksBatch);
 const timerActions = new Map(variableActionLinks);
 
-/** GemRB's `Time.defaultTicksPerSec` (Interface.h:101) and a movable clock. */
+/** GemRB's `Time.defaultTicksPerSec` (Interface.h:102) and a movable clock. */
 function senderAt(now) {
 	let time = now;
 	const s = new Scriptable(ScriptableType.ST_AREA, {

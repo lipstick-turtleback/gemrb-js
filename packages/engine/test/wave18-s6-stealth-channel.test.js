@@ -5,7 +5,7 @@
 // `GemRB.PlaySound ("act_07", CHAN_HITS)`, with CHAN_HITS = "HITS" (ie_sounds.py:47). The bard
 // song (:792, act_01) and turn undead (:840, act_06) pass none, and search/dance play nothing.
 // The port's modal helper forwarded only the resref, so the facade's `playSound(ref, channel, …)`
-// (GUIScript.cpp:3715–3790) received `null` and the host fell back to its default preset — which
+// (GUIScript.cpp:3716–3791) received `null` and the host fell back to its default preset — which
 // for a stealth toggle is the wrong voice pool (AudioSettings' channel table maps "HITS").
 
 import assert from "node:assert/strict";

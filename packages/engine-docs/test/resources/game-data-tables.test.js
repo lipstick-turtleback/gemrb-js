@@ -157,7 +157,7 @@ test("item sounds: rows stop at `*`, swing count drops TAKE/DROP, and the PST '1
 	);
 });
 
-test("GetItemUse reads stat/table/mcol/vcol and clamps `which` to 0 or 1 (GameData.cpp:962–993)", () => {
+test("GetItemUse reads stat/table/mcol/vcol and clamps `which` to 0 or 1 (GameData.cpp:966–997)", () => {
 	const gd = gdWith({
 		itemuse: () =>
 			table(

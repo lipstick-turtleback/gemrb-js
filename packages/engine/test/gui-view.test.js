@@ -238,7 +238,7 @@ test("Window::Cursor prefers the window override, then the hovered view (Window.
 	assert.equal(win.cursor(), own);
 
 	// The dragged item is not a Window::Cursor source: Interface::DragItem installs it
-	// with GetGameWindow()->SetCursor (Interface.cpp:3155), i.e. through the window's
+	// with GetGameWindow()->SetCursor (Interface.cpp:3157), i.e. through the window's
 	// own View::cursor above (round 1461 — the host stand-in is gone).
 	win.manager.services.getDraggedItem = () => ({ cursor: { id: "drag" } });
 	assert.equal(win.cursor(), own);

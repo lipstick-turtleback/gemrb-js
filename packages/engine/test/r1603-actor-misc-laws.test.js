@@ -1,15 +1,14 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1603 — Actor misc laws, audited 1:1 this round and pinned (all were ported
 // but untested):
-//   - ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10461):
+//   - ImmuneToProjectile / AddProjectileImmunity (Actor.cpp:10535):
 //     out-of-range projectile → 0, set bit → value.
-//   - IsCriticalEffectEligible (Actor.cpp:7320–7334, static): Parameter2=1
+//   - IsCriticalEffectEligible (Actor.cpp:7360–7374, static): Parameter2=1
 //     restricts to the hitting weapon's resref, Parameter3 to its item type,
 //     IsVariable 1/2/3 require melee / bow-or-projectile / magic attack type.
-//   - UpdatePosCounter (Actor.cpp:11844): increments/resets lastPosTicks.
-//   - GetArmorCode (Actor.cpp:11751–11768): mage-animation XOR robes → '1',
+//   - GetArmorCode (Actor.cpp:11825–11842): mage-animation XOR robes → '1',
 //     else the item's AnimationType[0]; no armor item → '1'.
-//   - WasClass (Actor.cpp:11640–11652): levelslotsbg[class] → mcwasflags vs
+//   - WasClass (Actor.cpp:11714–11726): levelslotsbg[class] → mcwasflags vs
 //     MC_WAS_ANY; out-of-range class or no dual → false.
 
 import assert from "node:assert/strict";
@@ -20,7 +19,7 @@ import { GameData, IE, Inventory } from "../src/index.js";
 
 const mkActor = () => new Actor({ hasPCStats: true });
 
-test("r1603 ImmuneToProjectile: out-of-range → false, AddProjectileImmunity sets the bit (Actor.cpp:10263–10278)", () => {
+test("r1603 ImmuneToProjectile: out-of-range → false, AddProjectileImmunity sets the bit (Actor.cpp:10337–10352)", () => {
 	const a = mkActor();
 	assert.equal(a.immuneToProjectile(0), false);
 	assert.equal(a.immuneToProjectile(999), false, "projectile >= size → 0");
@@ -29,7 +28,7 @@ test("r1603 ImmuneToProjectile: out-of-range → false, AddProjectileImmunity se
 	assert.equal(a.immuneToProjectile(8), false, "other bits untouched");
 });
 
-test("r1603 IsCriticalEffectEligible: weapon resref / item type / attack-type filters (Actor.cpp:7320–7334)", () => {
+test("r1603 IsCriticalEffectEligible: weapon resref / item type / attack-type filters (Actor.cpp:7360–7374)", () => {
 	const wi = {
 		item: { Name: "SW1H01", ItemType: 5 },
 		extHeader: { AttackType: ITEM_AT.MELEE },
@@ -78,17 +77,7 @@ test("r1603 IsCriticalEffectEligible: weapon resref / item type / attack-type fi
 	assert.equal(Actor.isCriticalEffectEligible(bow, { IsVariable: 3 }), false);
 });
 
-test("r1603 UpdatePosCounter: increase ticks up, false resets (Actor.cpp:10537–10544)", () => {
-	const a = mkActor();
-	assert.equal(a.Timers.lastPosTicks, 0);
-	a.updatePosCounter(true);
-	a.updatePosCounter(true);
-	assert.equal(a.Timers.lastPosTicks, 2);
-	a.updatePosCounter(false);
-	assert.equal(a.Timers.lastPosTicks, 0);
-});
-
-test("r1603 GetArmorCode: mage XOR robes → '1', else AnimationType[0]; no item → '1' (Actor.cpp:11745–11762)", () => {
+test("r1603 GetArmorCode: mage XOR robes → '1', else AnimationType[0]; no item → '1' (Actor.cpp:11819–11836)", () => {
 	Inventory.setArmorSlot(10);
 	const a = mkActor();
 	a.inventory.setSlotCount(11);
@@ -116,7 +105,7 @@ test("r1603 GetArmorCode: mage XOR robes → '1', else AnimationType[0]; no item
 	assert.equal(a.getArmorCode(), "2", "mage + robes → no XOR → AnimationType[0]");
 });
 
-test("WTH-4: armor sound reads the equipped armor and releases it (Actor.cpp:11751–11775)", () => {
+test("WTH-4: armor sound reads the equipped armor and releases it (Actor.cpp:11825–11849)", () => {
 	Inventory.setArmorSlot(10);
 	const gameData = new GameData();
 	gameData.ItemCache.setAt("PLAT", { AnimationType: "4X" });
@@ -130,7 +119,7 @@ test("WTH-4: armor sound reads the equipped armor and releases it (Actor.cpp:117
 	assert.equal(gameData.ItemCache.refCount("PLAT"), 1);
 });
 
-test("r1603 WasClass: levelslotsbg → mcwasflags vs MC_WAS_ANY (Actor.cpp:11640–11652)", () => {
+test("r1603 WasClass: levelslotsbg → mcwasflags vs MC_WAS_ANY (Actor.cpp:11714–11726)", () => {
 	const a = mkActor();
 	// not dual-classed → always false
 	a.setBase(IE.IE_MC_FLAGS, 0);

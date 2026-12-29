@@ -22,7 +22,7 @@ function zoomRuntime(scales) {
 	};
 }
 
-test("CHU-96: SetZoomViewport scales against the real game window (Actions.cpp:7910–7911)", () => {
+test("CHU-96: SetZoomViewport scales against the real game window (Actions.cpp:7938–7939)", () => {
 	const scales = [];
 	const action = { pointParameter: { x: 500, y: 0 } };
 	setWindowManager(null);
@@ -46,7 +46,7 @@ test("CHU-96: SetZoomViewport scales against the real game window (Actions.cpp:7
 	assert.equal(scales.length, 1, "the scale was applied");
 });
 
-test("CHU-96: IsActive falls back to the Interface ambient manager (Triggers.cpp:380–384)", () => {
+test("CHU-96: IsActive falls back to the Interface ambient manager (Triggers.cpp:384–388)", () => {
 	const runtime = { matching: { getScriptableFromObject: () => null } };
 	const trigger = { objectParameter: { objectName: "sound_portal" } };
 	setAmbientManager({ isActive: (name) => name === "sound_portal" });

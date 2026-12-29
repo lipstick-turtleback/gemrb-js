@@ -57,7 +57,7 @@ function setup(ctx = {}) {
 
 const fx = (o) => Object.assign(new Effect(), o);
 
-test("the eight plain STAT_SET / STAT_MOD rows (FXOpcodes.cpp:7840–7880)", () => {
+test("the eight plain STAT_SET / STAT_MOD rows (FXOpcodes.cpp:7875–7915)", () => {
 	const reg = setup();
 	const a = new Actor({});
 
@@ -98,7 +98,7 @@ test("the eight plain STAT_SET / STAT_MOD rows (FXOpcodes.cpp:7840–7880)", () 
 	assert.equal(a.getBase(IE.IE_LEVEL), 10, "STAT_MOD only");
 });
 
-test("op 133 LuckNonCumulative: one state bit, one spell state, one stat add (FXOpcodes.cpp:4301)", () => {
+test("op 133 LuckNonCumulative: one state bit, one spell state, one stat add (FXOpcodes.cpp:4316)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.setBase(IE.IE_LUCK, 5);
@@ -118,7 +118,7 @@ test("op 133 LuckNonCumulative: one state bit, one spell state, one stat add (FX
 	assert.equal(a.getStat(IE.IE_LUCK), 8);
 });
 
-test("op 137 ChantBadNonCumulative subtracts luck once (FXOpcodes.cpp:4495)", () => {
+test("op 137 ChantBadNonCumulative subtracts luck once (FXOpcodes.cpp:4516)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.setBase(IE.IE_LUCK, 10);
@@ -137,7 +137,7 @@ test("op 137 ChantBadNonCumulative subtracts luck once (FXOpcodes.cpp:4495)", ()
 	assert.equal(a.getStat(IE.IE_LUCK), 8);
 });
 
-test("ChangeName (FXOpcodes.cpp:3585) and op 149 Identify (FXOpcodes.cpp:4821)", () => {
+test("ChangeName (FXOpcodes.cpp:3600) and op 149 Identify (FXOpcodes.cpp:4848)", () => {
 	const flags = [];
 	const reg = setup({ setEventFlag: (f) => flags.push(f) });
 	const pc = new Actor({});
@@ -164,7 +164,7 @@ test("ChangeName (FXOpcodes.cpp:3585) and op 149 Identify (FXOpcodes.cpp:4821)",
 	assert.equal(monster.getBase(IE.IE_IDENTIFYMODE), 0);
 });
 
-test("op 264 DropWeapon: by resource, then by mode (FXOpcodes.cpp:7269)", () => {
+test("op 264 DropWeapon: by resource, then by mode (FXOpcodes.cpp:7303)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	const dropped = [];
@@ -189,7 +189,7 @@ test("op 264 DropWeapon: by resource, then by mode (FXOpcodes.cpp:7269)", () => 
 	]);
 });
 
-test("op 125 Unlock opens doors and containers under the effect point (FXOpcodes.cpp:4060)", () => {
+test("op 125 Unlock opens doors and containers under the effect point (FXOpcodes.cpp:4075)", () => {
 	const opened = [];
 	const door = { LockDifficulty: 50, setDoorLocked: (...a) => opened.push(["door", a]) };
 	const stuck = { LockDifficulty: 100, setDoorLocked: () => opened.push(["stuck"]) };
@@ -235,7 +235,7 @@ test("op 125 Unlock opens doors and containers under the effect point (FXOpcodes
 	);
 });
 
-test("op 41 Sparkle rides the presentation seam (FXOpcodes.cpp:2274)", () => {
+test("op 41 Sparkle rides the presentation seam (FXOpcodes.cpp:2286)", () => {
 	const sparkles = [];
 	const reg = setup({ sparkle: (...args) => sparkles.push(args) });
 	const desc = reg.getOpcodeDesc(41);
@@ -258,7 +258,7 @@ test("op 41 Sparkle rides the presentation seam (FXOpcodes.cpp:2274)", () => {
 	assert.deepEqual(sparkles, [[map, 90, 3, 4, e.Pos, 5]]);
 });
 
-test("op 307 Reveal:Tracks writes the track string first, then the tracker (FXOpcodes.cpp:7899)", () => {
+test("op 307 Reveal:Tracks writes the track string first, then the tracker (FXOpcodes.cpp:7934)", () => {
 	const calls = [];
 	const reg = setup({
 		getGameControl: () => ({ setTracker: (t, d) => calls.push(["tracker", t, d]) }),
@@ -297,7 +297,7 @@ test("op 307 Reveal:Tracks writes the track string first, then the tracker (FXOp
 	assert.deepEqual(calls, [["tracker", a, 30]]);
 });
 
-test("op 314 StoneSkin2Modifier: expiry sound, dead veto, golem stoneskin stat (FXOpcodes.cpp:8013)", () => {
+test("op 314 StoneSkin2Modifier: expiry sound, dead veto, golem stoneskin stat (FXOpcodes.cpp:8048)", () => {
 	const sounds = [];
 	const reg = setup({ playSound: (...args) => sounds.push(args) });
 	const desc = reg.getOpcodeDesc(314);

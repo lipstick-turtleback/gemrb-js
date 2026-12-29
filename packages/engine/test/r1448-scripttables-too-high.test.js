@@ -1,5 +1,5 @@
 // r1448 — verbatim fidelity: ScriptTables' oversized-symbol guard now logs upstream's
-// exact "action/​Trigger {} ({}) is too high, ignoring" (GameScript.cpp:1359/:1395/
+// exact "action/​Trigger {} ({}) is too high, ignoring" (GameScript.cpp:1363/:1395/
 // :1456/:1511/:1562/:1601, ERROR) — was rephrased "is out of range, ignoring".
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";

@@ -54,7 +54,7 @@ test("hover arrow only while scripts run (:581–585)", () => {
 	const gc = mkGc({ game: { getCurrentArea: () => ({ drawMap: () => {} }) } });
 	gc.lastActorID = 7;
 	gc.getLastActor = () => ({ Pos: new Point(30, 40) });
-	gc.DialogueFlags = 0; // the ctor starts paused (GameControl.cpp:2766 FlagsChanged)
+	gc.DialogueFlags = 0; // the ctor starts paused (GameControl.cpp:2799 FlagsChanged)
 	gc.drawSelf(null, new Region());
 	assert.equal(gc.arrows.length, 1);
 	assert.equal(gc.arrows[0].color, ColorGreen);

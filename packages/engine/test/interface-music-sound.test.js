@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Small Interface members: mouse scroll speed, music playlist table, sound
-// channel volumes and the console focus check (Interface.cpp:924–992,3541–3549,4284–4289).
+// channel volumes and the console focus check (Interface.cpp:925–993,3539–3547,4282–4287).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -15,12 +15,12 @@ import {
 } from "../src/core/Interface.js";
 import { Table } from "../src/core/Table.js";
 
-test("SetMouseScrollSpeed stores twice the option value (Interface.cpp:3541–3549)", () => {
+test("SetMouseScrollSpeed stores twice the option value (Interface.cpp:3539–3547)", () => {
 	setMouseScrollSpeed(7);
 	assert.equal(getMouseScrollSpeed(), 14);
 });
 
-test("the music playlist reads one column; out of range or disabled is '*' (Interface.cpp:924–992)", () => {
+test("the music playlist reads one column; out of range or disabled is '*' (Interface.cpp:925–993)", () => {
 	const table = new Table("2DA V1.0\n*\nRESREF NAME\nDAY BG2DAY day\nNIGHT BG2NIGHT night\n");
 	assert.equal(readMusicTable("songlist", 0, { loadTable: () => table }), true);
 	// the list is the Interface member: appended rows follow any loaded earlier
@@ -34,7 +34,7 @@ test("the music playlist reads one column; out of range or disabled is '*' (Inte
 	assert.equal(readMusicTable("missing", 0, { loadTable: () => null }), false);
 });
 
-test("ReadSoundChannelsTable maps the IWD aliases and the VOLUME column (Interface.cpp:957–978)", () => {
+test("ReadSoundChannelsTable maps the IWD aliases and the VOLUME column (Interface.cpp:958–979)", () => {
 	const table = new Table("2DA V1.0\n100\nVOLUME REVERB\nACTION 80 0\nSWING 70 0\nAMBIENT 60 1\n");
 	const updated = [];
 	const audioSettings = { updateChannel: (name, volume) => updated.push([name, volume]) };
@@ -47,7 +47,7 @@ test("ReadSoundChannelsTable maps the IWD aliases and the VOLUME column (Interfa
 	assert.equal(readSoundChannelsTable({ loadTable: () => null, audioSettings }), false);
 });
 
-test("IsConsoleWindowOpen needs the WIN_CON window to hold focus (Interface.cpp:4284–4289)", async () => {
+test("IsConsoleWindowOpen needs the WIN_CON window to hold focus (Interface.cpp:4282–4287)", async () => {
 	const { WindowManager } = await import("../src/core/GUI/WindowManager.js");
 	const { registerScriptableWindow } = await import("../src/core/GUI/GUIScriptInterface.js");
 	const { Region } = await import("@gemrb-js/formats/core/Region.js");

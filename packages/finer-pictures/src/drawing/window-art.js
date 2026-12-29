@@ -99,7 +99,7 @@ function watchIcons(video, Button, shadows) {
 		const before = this.pictureList?.at(-1);
 		stackPicture.call(this, picture);
 		note(picture);
-		// The body and each thing it wears come as two halves (CharAnimations.cpp:3001-3028). Enlarged one by one, they
+		// The body and each thing it wears come as two halves (CharAnimations.cpp:3110-3137). Enlarged one by one, they
 		// would leave a line where they meet.
 		if (!picture || !before || small(this) || seconds.has(before)) return;
 		const whole = joinHalves(before, picture);

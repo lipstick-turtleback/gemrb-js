@@ -1,7 +1,7 @@
 // Round 1061: the spellbook window's data path — the GemRB spell bindings
-// (plugins/GUIScript/GUIScript.cpp:8094–8313, 8613–8760), the two identity-based
-// Spellbook overloads they use (Spellbook.cpp:374–387, 765–780) and the
-// sorcerer-book predicates (GUIScripts/Spellbook.py:688–705) that arm GUIMG/GUIPR.
+// (plugins/GUIScript/GUIScript.cpp:8112–8331, 8613–8760), the two identity-based
+// Spellbook overloads they use (Spellbook.cpp:373–386, 765–780) and the
+// sorcerer-book predicates (GUIScripts/Spellbook.py:701–718) that arm GUIMG/GUIPR.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -149,7 +149,7 @@ function memorizeAtSlots(sb, type, level, slots) {
 	return sm;
 }
 
-test("GetKnownSpellsCount sums the nine levels when Level is omitted (GUIScript.cpp:8190–8205)", () => {
+test("GetKnownSpellsCount sums the nine levels when Level is omitted (GUIScript.cpp:8208–8223)", () => {
 	const sb = new Spellbook();
 	const actor = makeActor(sb);
 	known(sb, "SPWI112", IE_SPELL_TYPE_WIZARD, 0);
@@ -182,7 +182,7 @@ test("GetKnownSpell / GetMemorizedSpell return the upstream dict, null when abse
 	assert.equal(getMemorizedSpell(makeGs(), actor, IE_SPELL_TYPE_WIZARD, 0, 3), null);
 });
 
-test("GetMemorizedSpellsCount routes the three Level/castable branches (GUIScript.cpp:8262–8279)", () => {
+test("GetMemorizedSpellsCount routes the three Level/castable branches (GUIScript.cpp:8280–8297)", () => {
 	const sb = new Spellbook();
 	const actor = makeActor(sb);
 	const sm = memorizeAtSlots(sb, IE_SPELL_TYPE_WIZARD, 0, 2);
@@ -194,14 +194,14 @@ test("GetMemorizedSpellsCount routes the three Level/castable branches (GUIScrip
 	assert.equal(getMemorizedSpellsCount(makeGs(), actor, IE_SPELL_TYPE_WIZARD, 0, false), 2);
 	assert.equal(getMemorizedSpellsCount(makeGs(), actor, IE_SPELL_TYPE_WIZARD, 0, true), 1);
 	// Level < 0: whole book (false) or the castable-spell cache size (true).
-	// GetSpellInfoSize takes a book-type *mask* (Spellbook.cpp:984–1004), so the
+	// GetSpellInfoSize takes a book-type *mask* (Spellbook.cpp:959–979), so the
 	// value IE_SPELL_TYPE_WIZARD (1) selects level-0 priest entries, not wizard ones.
 	assert.equal(getMemorizedSpellsCount(makeGs(), actor, IE_SPELL_TYPE_WIZARD, -1, false), 2);
 	assert.equal(getMemorizedSpellsCount(makeGs(), actor, IE_SPELL_TYPE_WIZARD, -1, true), 0);
 	assert.equal(getMemorizedSpellsCount(makeGs(), actor, IE_SPELL_TYPE_WIZARD << 1, -1, true), 1);
 });
 
-test("GetMemorizableSpellsCount includes the bonus by default (GUIScript.cpp:8094–8105)", () => {
+test("GetMemorizableSpellsCount includes the bonus by default (GUIScript.cpp:8112–8123)", () => {
 	const sb = new Spellbook();
 	const actor = makeActor(sb);
 	sb.setMemorizableSpellsCount(2, IE_SPELL_TYPE_WIZARD, 0, false);
@@ -282,7 +282,7 @@ test("RemoveSpell: index form takes one known entry, resref form clears every bo
 	assert.equal(removeSpell(makeGs(), actor, IE_SPELL_TYPE_WIZARD, 0, 0), null);
 });
 
-test("HasSorcererBook reads BOOKTYPE and its bit (Spellbook.py:688–705)", () => {
+test("HasSorcererBook reads BOOKTYPE and its bit (Spellbook.py:701–718)", () => {
 	const tables = {
 		ClassSkills: {
 			queryField: (row, column) => {
@@ -303,7 +303,7 @@ test("HasSorcererBook reads BOOKTYPE and its bit (Spellbook.py:688–705)", () =
 	assert.equal(hasSorcererBook(pc, "", tables), 0, "unresolved class row");
 });
 
-test("HasSorcererBook falls back to loaded CommonTables (Spellbook.py:691–705)", () => {
+test("HasSorcererBook falls back to loaded CommonTables (Spellbook.py:704–718)", () => {
 	resetCommonTables();
 	try {
 		loadCommonTables({
@@ -321,7 +321,7 @@ test("HasSorcererBook falls back to loaded CommonTables (Spellbook.py:691–705)
 	}
 });
 
-test("Spellbook.py:522–523 — on IWD2 GetMageSpells *is* GetIWD2Spells, in the picker's shape", (t) => {
+test("Spellbook.py:525–526 — on IWD2 GetMageSpells *is* GetIWD2Spells, in the picker's shape", (t) => {
 	resetCommonTables();
 	t.after(resetCommonTables);
 	const tables = new Map([
@@ -354,7 +354,7 @@ test("Spellbook.py:522–523 — on IWD2 GetMageSpells *is* GetIWD2Spells, in th
 		getSpell: (ref) => spells.get(ref),
 		gameData: { loadTable: (name) => tables.get(name) },
 	};
-	// the fourth argument is the CLASSID the class row above it names (Spellbook.py:471–472)
+	// the fourth argument is the CLASSID the class row above it names (Spellbook.py:474–475)
 	const wizard = getMageSpells(0, 0, 1, svc, 3);
 	assert.deepEqual(
 		wizard.map(({ ref, type }) => [ref, type]),

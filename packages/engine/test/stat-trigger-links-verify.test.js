@@ -62,7 +62,7 @@ function rt(target, game = {}, extra = {}) {
 
 const actorFake = (extra = {}) => ({ Type: ScriptableType.ST_ACTOR, getStat: () => 0, ...extra });
 
-// --- AnimState (Triggers.cpp:3250–3259) ---
+// --- AnimState (Triggers.cpp:3260–3269) ---
 
 test("animstate: target actor stance equals int0", () => {
 	const target = actorFake({ getStance: () => 5 });
@@ -76,7 +76,7 @@ test("animstate: target actor stance equals int0", () => {
 	);
 });
 
-// --- AreaFlag (Triggers.cpp:2956–2963, gemrb extension) ---
+// --- AreaFlag (Triggers.cpp:2966–2973, gemrb extension) ---
 
 test("areaflag: map AreaFlags bit test; no map returns 1", () => {
 	const sender = { getCurrentArea: () => ({ AreaFlags: 0x4 }) };
@@ -88,7 +88,7 @@ test("areaflag: map AreaFlags bit test; no map returns 1", () => {
 	);
 });
 
-// --- Frame (Triggers.cpp:3891–3907) ---
+// --- Frame (Triggers.cpp:3901–3917) ---
 
 test("frame: area animation frame within [int0,int1]; null object is a safe 0", () => {
 	const sender = {
@@ -131,7 +131,7 @@ test("frame: area animation frame within [int0,int1]; null object is a safe 0", 
 	);
 });
 
-// --- OnScreen (Triggers.cpp:3717–3725) ---
+// --- OnScreen (Triggers.cpp:3727–3735) ---
 
 test("onscreen: launch point inside the GameControl viewport", () => {
 	const sender = { Pos: new Point(10, 20) };
@@ -151,7 +151,7 @@ test("onscreen: launch point inside the GameControl viewport", () => {
 	assert.equal(handlers.onscreen(sender, trig(), rt(null)), 0, "no GameControl -> false");
 });
 
-// --- CalendarDay/GT/LT (Triggers.cpp:4237–4265) + CalanderDay typo trio ---
+// --- CalendarDay/GT/LT (Triggers.cpp:4247–4275) + CalanderDay typo trio ---
 
 const calendarRt = (gameTime) =>
 	rt(null, { gameTime, time: { day_size: 86400 } }, { calendar: { getCalendarDay: (d) => d } });
@@ -173,7 +173,7 @@ test("calanderday trio — the shipped-scripts spelling dispatches the same law"
 	assert.equal(handlers.calanderdaylt(null, trig({ int0Parameter: 3 }), day2), 1);
 });
 
-// --- Summoned (Triggers.cpp:4888–4894) / Reset (Triggers.cpp:4898–4905) ---
+// --- Summoned (Triggers.cpp:4898–4904) / Reset (Triggers.cpp:4908–4915) ---
 
 test("summoned: MatchTrigger(trigger_summoned, summon global ID)", () => {
 	const summon = { getGlobalID: () => 7 };
@@ -197,7 +197,7 @@ test("reset: trap must be Highlightable (Scriptable::As<Highlightable>)", () => 
 	assert.equal(handlers.reset(sender, trig(), rt(null)), 0);
 });
 
-// --- InMyGroup (Triggers.cpp:4088–4104) ---
+// --- InMyGroup (Triggers.cpp:4098–4114) ---
 
 test("inmygroup: IE_SPECIFIC equality between sender actor and target", () => {
 	const sender = actorFake({ getStat: (k) => (k === IE.IE_SPECIFIC ? 3 : 0) });
@@ -208,7 +208,7 @@ test("inmygroup: IE_SPECIFIC equality between sender actor and target", () => {
 	assert.equal(handlers.inmygroup({ Type: ScriptableType.ST_AREA }, trig(), rt(same)), 0);
 });
 
-// --- Vacant (Triggers.cpp:3606–3622) ---
+// --- Vacant (Triggers.cpp:3616–3632) ---
 
 test("vacant: area is vacated once no extended-party member stays", () => {
 	const stay = { getInternalFlag: () => 0, isInExtendedParty: () => true };
@@ -229,7 +229,7 @@ test("vacant: area is vacated once no extended-party member stays", () => {
 	assert.equal(handlers.vacant({ Type: ScriptableType.ST_ACTOR }, trig(), rt(null)), 0);
 });
 
-// --- IsRotation (Triggers.cpp:3348–3359) / IsFacingObject (Triggers.cpp:3378–3393) ---
+// --- IsRotation (Triggers.cpp:3358–3369) / IsFacingObject (Triggers.cpp:3388–3403) ---
 
 test("isrotation: orientation equals int0", () => {
 	const target = actorFake({ getOrientation: () => 8 });
@@ -253,7 +253,7 @@ test("isfacingobject: sender orientation equals GetOrient(sender, target)", () =
 	assert.equal(handlers.isfacingobject(sender, trig(), rt(null)), 0);
 });
 
-// --- IsExtendedNight (Triggers.cpp:2943–2953) ---
+// --- IsExtendedNight (Triggers.cpp:2953–2963) ---
 
 test("isextendednight: AreaType EXTENDED_NIGHT bit; no map returns 1", () => {
 	assert.equal(
@@ -271,7 +271,7 @@ test("isextendednight: AreaType EXTENDED_NIGHT bit; no map returns 1", () => {
 	assert.equal(handlers.isextendednight({ getCurrentArea: () => null }, trig(), rt(null)), 1);
 });
 
-// --- IsWeather (Triggers.cpp:3945–3953, gemrb extension) ---
+// --- IsWeather (Triggers.cpp:3955–3963, gemrb extension) ---
 
 test("isweather: (WeatherBits & int0) == int1", () => {
 	const game = { weatherBits: 0x0a };
@@ -293,7 +293,7 @@ test("isweather: (WeatherBits & int0) == int1", () => {
 	);
 });
 
-// --- IsCreatureHiddenInShadows (Triggers.cpp:3931–3942) ---
+// --- IsCreatureHiddenInShadows (Triggers.cpp:3941–3952) ---
 
 test("iscreaturehiddeninshadows: Modal.State Stealth", () => {
 	assert.equal(
@@ -318,7 +318,7 @@ test("iscreaturehiddeninshadows: Modal.State Stealth", () => {
 	);
 });
 
-// --- IsPathCriticalObject (Triggers.cpp:3780–3791, MC_PLOT_CRITICAL=0x2000) ---
+// --- IsPathCriticalObject (Triggers.cpp:3790–3801, MC_PLOT_CRITICAL=0x2000) ---
 
 test("ispathcriticalobject: IE_MC_FLAGS MC_PLOT_CRITICAL bit", () => {
 	const plot = actorFake({ getStat: (k) => (k === IE.IE_MC_FLAGS ? 0x2000 : 0) });
@@ -334,7 +334,7 @@ test("ispathcriticalobject: IE_MC_FLAGS MC_PLOT_CRITICAL bit", () => {
 	assert.equal(handlers.ispathcriticalobject(null, trig(), rt(null)), 0);
 });
 
-// --- InCutSceneMode (Triggers.cpp:3066–3069) ---
+// --- InCutSceneMode (Triggers.cpp:3076–3079) ---
 
 test("incutscenemode mirrors core->InCutSceneMode()", () => {
 	assert.equal(
@@ -348,7 +348,7 @@ test("incutscenemode mirrors core->InCutSceneMode()", () => {
 	assert.equal(handlers.incutscenemode(null, trig(), rt(null)), 0);
 });
 
-// --- CheckAreaDiffLevel (Triggers.cpp:3572–3577) ---
+// --- CheckAreaDiffLevel (Triggers.cpp:3582–3587) ---
 
 test("checkareadifflevel: AreaDifficulty == 1 << (int0-1)", () => {
 	const game = { getCurrentArea: () => ({ AreaDifficulty: 4 }) };
@@ -357,7 +357,7 @@ test("checkareadifflevel: AreaDifficulty == 1 << (int0-1)", () => {
 	assert.equal(handlers.checkareadifflevel(null, trig({ int0Parameter: 3 }), rt(null, {})), 0);
 });
 
-// --- NightmareModeOn (Triggers.cpp:3545–3560) + IsHeartOfFuryModeOn alias ---
+// --- NightmareModeOn (Triggers.cpp:3555–3570) + IsHeartOfFuryModeOn alias ---
 
 test("nightmaremodeon: IWD dictionary, IWD2 HOFMode, other games false", () => {
 	const dict = { get: (key, def) => (key === "Nightmare Mode" ? 1 : def) };
@@ -395,7 +395,7 @@ test("nightmaremodeon: IWD dictionary, IWD2 HOFMode, other games false", () => {
 	);
 });
 
-// --- Delay (Triggers.cpp:3955–3963) ---
+// --- Delay (Triggers.cpp:3965–3973) ---
 
 test("delay: ScriptTicks modulo; delay <= 1 always true", () => {
 	const sender = { ScriptTicks: 12, IdleTicks: 3 };
@@ -406,7 +406,7 @@ test("delay: ScriptTicks modulo; delay <= 1 always true", () => {
 	assert.equal(handlers.delay(sender, trig({ int0Parameter: 7 }), rt(null)), 0, "12%7=5 > 3");
 });
 
-// --- RandomStatCheck (Triggers.cpp:3987–4015, delta.ids modes) ---
+// --- RandomStatCheck (Triggers.cpp:3997–4025, delta.ids modes) ---
 
 test("randomstatcheck: packed roll vs stat with DM_LOWER/DM_RAISE/DM_SET; unknown mode logs", () => {
 	const logs = [];
@@ -459,7 +459,7 @@ test("randomstatcheck: packed roll vs stat with DM_LOWER/DM_RAISE/DM_SET; unknow
 	);
 });
 
-// --- Unusable (Triggers.cpp:4120–4139) ---
+// --- Unusable (Triggers.cpp:4130–4149) ---
 
 test("unusable: HCStrings::count means usable; item core freed either way", () => {
 	const freed = [];
@@ -486,7 +486,7 @@ test("unusable: HCStrings::count means usable; item core freed either way", () =
 	);
 });
 
-// --- SystemVariable_Trigger (Triggers.cpp:4191–4214, SYSV_*) ---
+// --- SystemVariable_Trigger (Triggers.cpp:4201–4224, SYSV_*) ---
 
 test("systemvariable snapshots screen/control/reputation/gold into a variable", () => {
 	const store = {};
@@ -525,7 +525,7 @@ test("systemvariable snapshots screen/control/reputation/gold into a variable", 
 	assert.equal(store.x, undefined);
 });
 
-// --- UsedExit (Triggers.cpp:4276–4310) ---
+// --- UsedExit (Triggers.cpp:4286–4320) ---
 
 test("usedexit: portal table matches the recorded area and exit as typed names", () => {
 	const tiles = new TileMap();
@@ -597,7 +597,7 @@ test("usedexit: the exit name comparison stops at the ieVariable width", () => {
 	assert.equal(handlers.usedexit(null, trigger, runtime), 0);
 });
 
-// --- INI (Triggers.cpp:4765–4778; function-local static stream cache) ---
+// --- INI (Triggers.cpp:4775–4788; function-local static stream cache) ---
 
 test("ini scans the cached lua stream for the SetPrivateProfileString probe", () => {
 	const lines = [
@@ -623,7 +623,7 @@ test("ini scans the cached lua stream for the SetPrivateProfileString probe", ()
 		),
 		0,
 	);
-	// The resolved stream is a process-wide static (Triggers.cpp:4769): a later call
+	// The resolved stream is a process-wide static (Triggers.cpp:4779): a later call
 	// without gameData still consults the cached stream.
 	assert.equal(
 		handlers.ini(null, trig({ string0Parameter: "cutscene", int0Parameter: 1 }), rt(null)),
@@ -631,7 +631,7 @@ test("ini scans the cached lua stream for the SetPrivateProfileString probe", ()
 	);
 });
 
-// --- IsForcedRandomEncounterActive (Triggers.cpp:4834–4838) ---
+// --- IsForcedRandomEncounterActive (Triggers.cpp:4844–4848) ---
 
 test("isforcedrandomencounteractive: world map area presence", () => {
 	const game = {
@@ -663,7 +663,7 @@ test("isforcedrandomencounteractive: world map area presence", () => {
 	);
 });
 
-// --- StuffGlobalRandom (Triggers.cpp:3753–3764) ---
+// --- StuffGlobalRandom (Triggers.cpp:3763–3774) ---
 
 test("stuffglobalrandom stamps RandomNumValue % (int0+1) and always returns true", () => {
 	const store = [];
@@ -690,18 +690,18 @@ test("stuffglobalrandom stamps RandomNumValue % (int0+1) and always returns true
 	assert.equal(store[1][1], 7, "wraparound max keeps the raw value");
 });
 
-// --- reserved/reserved1–3 (GameScript.cpp:413–416) ---
+// --- reserved/reserved1–3 (GameScript.cpp:417–420) ---
 
 test("reserved link entries are bound to null, as upstream's nullptr (wave-16 W16-S6-05)", () => {
 	// ScriptRuntime.evaluateTrigger warns "Unhandled trigger code" once and swaps in False
-	// (GameScript.cpp:2078–2083); the old always-false stand-ins hid that line.
+	// (GameScript.cpp:2105–2116); the old always-false stand-ins hid that line.
 	for (const name of ["reserved", "reserved1", "reserved2", "reserved3"]) {
 		assert.ok(name in handlers, `${name} is still a link entry`);
 		assert.equal(handlers[name], null);
 	}
 });
 
-// --- OnIsland (Triggers.cpp:423–434; GetPolygon2DA GSUtils.cpp:2157–2188) ---
+// --- OnIsland (Triggers.cpp:427–438; GetPolygon2DA GSUtils.cpp:2187–2217) ---
 
 test("onisland: polygon containment from ISLANDxx.2da, cached per index", () => {
 	const rows = [
@@ -739,7 +739,7 @@ test("onisland: polygon containment from ISLANDxx.2da, cached per index", () => 
 	);
 });
 
-// --- IsSpellTargetValid (Triggers.cpp:2307–2338; MSO flags GameScript.h:44–49) ---
+// --- IsSpellTargetValid (Triggers.cpp:2317–2348; MSO flags GameScript.h:44–49) ---
 
 test("isspelltargetvalid: MSO flags gate null/invalid/have/range limbs", () => {
 	const target = actorFake({ Pos: new Point(10, 0), invalidSpellTarget: () => false });
@@ -792,7 +792,7 @@ test("isspelltargetvalid: MSO flags gate null/invalid/have/range limbs", () => {
 	assert.equal(handlers.isspelltargetvalid({ Type: ScriptableType.ST_AREA }, trig(), runtime), 0);
 });
 
-// --- PCInStore (Triggers.cpp:3706–3712) ---
+// --- PCInStore (Triggers.cpp:3716–3722) ---
 
 test("pcinstore mirrors core->GetCurrentStore()", () => {
 	assert.equal(handlers.pcinstore(null, trig(), rt(null, {}, { getCurrentStore: () => ({}) })), 1);
@@ -800,7 +800,7 @@ test("pcinstore mirrors core->GetCurrentStore()", () => {
 	assert.equal(handlers.pcinstore(null, trig(), rt(null)), 0);
 });
 
-// --- HasDLC (Triggers.cpp:4319–4322) ---
+// --- HasDLC (Triggers.cpp:4329–4332) ---
 
 test("hasdlc is unconditionally true, with or without a runtime", () => {
 	assert.equal(handlers.hasdlc(null, trig(), rt(null)), 1);

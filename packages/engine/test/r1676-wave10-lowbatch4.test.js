@@ -99,7 +99,7 @@ function mkHandler(logs) {
 	return handler;
 }
 
-test("r1676 W10-GS-6: DialogChoose uses getMessageTextArea, and the boolean seam is gone (DialogHandler.cpp:371–376)", () => {
+test("r1676 W10-GS-6: DialogChoose uses getMessageTextArea, and the boolean seam is gone (DialogHandler.cpp:393–398)", () => {
 	const logs = [];
 	const h = mkHandler(logs);
 	assert.equal(h.hasMessageArea, undefined, "the constant-true stand-in seam is deleted");

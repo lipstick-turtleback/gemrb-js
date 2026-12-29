@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins packages/engine-docs/mechanics/interface/window-drawing.md § "ContentContainer / TextContainer":
-// the margin law in `ContentContainer::WillDraw` (TextContainer.cpp:293–313). The page's point is
+// the margin law in `ContentContainer::WillDraw` (TextContainer.cpp:301–321). The page's point is
 // that the four edges do not move the same way — left pushes and shrinks, **right grows** when the
 // gap is smaller than `margin.right` (`:305`, `sc.w += margin.right - diff`), and the vertical
 // edges only shift. That asymmetry is what a re-implementation gets wrong, and it is why the

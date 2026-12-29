@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Game::CheckForReplacementActor (Game.cpp:906–951): npclevel.2da swaps a
+// Game::CheckForReplacementActor (Game.cpp:910–955): npclevel.2da swaps a
 // never-recruited NPC for its higher-level variant before the area loads.
 
 import assert from "node:assert/strict";
@@ -88,14 +88,14 @@ test("recruited, dead, high-level and cutscene NPCs stay", () => {
 	}
 });
 
-test("a failed load keeps the original and logs (Game.cpp:936–945)", () => {
+test("a failed load keeps the original and logs (Game.cpp:940–949)", () => {
 	const { ctx, removed } = setup();
 	ctx.services.gameData.loadCreature = () => -1;
 	assert.equal(Game.prototype.checkForReplacementActor.call(ctx, 0), false);
 	assert.deepEqual(removed, []);
 });
 
-test("PartyMemberDied prefers a death.2da reaction among living same-area PCs (Game.cpp:1339–1374)", async () => {
+test("PartyMemberDied prefers a death.2da reaction among living same-area PCs (Game.cpp:1343–1378)", async () => {
 	const { Table } = await import("../src/core/Table.js");
 	const area = {};
 	const pc = (name, extra = {}) => ({
@@ -144,7 +144,7 @@ test("PartyMemberDied prefers a death.2da reaction among living same-area PCs (G
 	assert.equal(pc.reacted, "Minsc<Imoen");
 });
 
-test("RandomEncounter rolls the reputation band and rewrites the area (Game.cpp:2442–2453)", async () => {
+test("RandomEncounter rolls the reputation band and rewrites the area (Game.cpp:2526–2537)", async () => {
 	const { Table } = await import("../src/core/Table.js");
 	const exists = [];
 	const ctx = {
@@ -171,7 +171,7 @@ test("RandomEncounter rolls the reputation band and rewrites the area (Game.cpp:
 	assert.deepEqual(exists, ["AR2010", "AR3010"]);
 });
 
-test("ChangeSong starts one battle song per battle and day/night in peace (Game.cpp:2251–2274)", () => {
+test("ChangeSong starts one battle song per battle and day/night in peace (Game.cpp:2335–2358)", () => {
 	const played = [];
 	const area = { playAreaSong: (...args) => played.push(args) };
 	const ctx = { combatCounter: 5, getCurrentArea: () => area };

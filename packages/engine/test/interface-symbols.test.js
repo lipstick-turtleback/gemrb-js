@@ -1,4 +1,4 @@
-// Interface symbol-table registry (Interface.cpp:2037–2103): LoadSymbol slot reuse,
+// Interface symbol-table registry (Interface.cpp:2042–2108): LoadSymbol slot reuse,
 // GetSymbolIndex dedupe, GetSymbol/DelSymbol error paths, and the rule-12 refusals.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

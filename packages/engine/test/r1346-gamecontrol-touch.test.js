@@ -1,5 +1,5 @@
 // r1346 pins: GameControl's OnTouchDown/OnTouchUp/OnTouchGesture are now faithful ports
-// of GameControl.cpp:1567–1652 (they were host-seam stubs reviewed r1332) — two-finger
+// of GameControl.cpp:1574–1680 (they were host-seam stubs reviewed r1332) — two-finger
 // debug highlights, one-finger HP ratio, selection rect, pinch-turn formation rotation,
 // two-finger viewport pan, and the three-finger keyboard/console swipe. The SDL side
 // of the pipeline (FINGER*/MULTIGESTURE → Touch events) was ported in r1338.
@@ -30,7 +30,7 @@ const DEBUG_SHOW_CONTAINERS = 0x02;
 const DEBUG_SHOW_DOORS = 0x04;
 
 function touchMgr() {
-	EventMgr.TouchInputEnabled = true; // EventMgr.cpp:49 static (Triggers.cpp:4314)
+	EventMgr.TouchInputEnabled = true; // EventMgr.cpp:49 static (Triggers.cpp:4324)
 	return new EventMgr({
 		windowManager: { dispatchEvent: () => {} },
 		getMilliseconds: () => 0,
@@ -74,7 +74,7 @@ function setup() {
 	return { gc, game, area, videoCalls };
 }
 
-test("r1346: two-finger touch down flags container/door debug highlights; touch up clears them (GameControl.cpp:1569–1572,1590–1594)", () => {
+test("r1346: two-finger touch down flags container/door debug highlights; touch up clears them (GameControl.cpp:1576–1579,1600–1604)", () => {
 	setFingers([
 		{ id: 1, x: 50, y: 50 },
 		{ id: 2, x: 60, y: 50 },
@@ -112,10 +112,22 @@ test("r1346: one-finger touch down records the screen pos and shows the touched 
 		let hpShown = 0;
 		const actor = { id: 77, displayHeadHPRatio: () => hpShown++ };
 		area.actors.push(actor);
-		gc.lastActorID = 77;
+		const events = [];
+		gc.onMouseOver = (me) => {
+			events.push(["hover", me.pos.x, me.pos.y]);
+			gc.lastActorID = 77;
+		};
+		gc.updateCursor = () => events.push("cursor");
+		gc.onMouseDown = () => {
+			events.push("down");
+			return true;
+		};
 		const te = { numFingers: 1, pos: { x: 30, y: 40 }, fingers: [{ id: 9, x: 30, y: 40 }] };
 		assert.equal(gc.onTouchDown(te, 0), true, "View::OnTouchDown → onMouseDown");
 		assert.deepEqual({ x: gc.screenMousePos.x, y: gc.screenMousePos.y }, { x: 30, y: 40 });
+		assert.deepEqual(events, [["hover", 30, 40], "cursor", "down"]);
+		gc.onTouchGesture({ numFingers: 1, pos: { x: 31, y: 41 } });
+		assert.equal(gc.isSelectionRect, false);
 		assert.equal(hpShown, 1, "DisplayHeadHPRatio on the last actor");
 		assert.equal(numFingersDown(), 1);
 	} finally {

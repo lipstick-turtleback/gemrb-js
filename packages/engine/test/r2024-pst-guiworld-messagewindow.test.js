@@ -3,7 +3,7 @@
 // each other upstream (the overlay's presses read `MessageWindow.MWindow`, the HUD wires the
 // overlay's formation picker), so they land together and the port keeps the ES-module cycle instead
 // of inventing a one-way seam. Both are separate modules from the shared bg2 files of the same
-// names, resolved per GameType (GUIScript.cpp:13232–13245).
+// names, resolved per GameType (GUIScript.cpp:13253–13266).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -97,9 +97,9 @@ function fakeFacade() {
 		loadWindow: (id) => wins.get(id) ?? null,
 		getView: () => null,
 		gs: {
-			// the bindings read Game:: off `gs.game` (GameGetFormation, GUIScript.cpp:4931–4953)
+			// the bindings read Game:: off `gs.game` (GameGetFormation, GUIScript.cpp:4949–4971)
 			game: { formations: game.formations, whichFormation: game.whichFormation },
-			// GetPlayerPortrait reads the slot's actor (GUIScript.cpp:6029–6069); no party here.
+			// GetPlayerPortrait reads the slot's actor (GUIScript.cpp:6047–6087); no party here.
 			getGame: () => ({
 				formations: game.formations,
 				whichFormation: game.whichFormation,

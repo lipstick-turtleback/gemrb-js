@@ -40,14 +40,14 @@ function mkTarget(o = {}) {
 	};
 }
 
-test("DEF-1: decreasing charges takes an unsigned amount (EffectQueue.cpp:1823–1839)", () => {
+test("DEF-1: decreasing charges takes an unsigned amount (EffectQueue.cpp:1826–1842)", () => {
 	const target = mkTarget();
 	target.fxqueue.addEffect(fx({ Opcode: 200, Parameter1: 5 }));
 	assert.equal(target.fxqueue.decreaseParam1OfEffect(200, -1), true);
 	assert.equal(target.fxqueue.effects[0].Parameter1, 0);
 });
 
-test("DEF-3: the spell immunity trace omits any casing of the detect resref (EffectQueue.cpp:801–808)", () => {
+test("DEF-3: the spell immunity trace omits any casing of the detect resref (EffectQueue.cpp:804–811)", () => {
 	const target = mkTarget();
 	target.fxqueue.services = {
 		resolveEffect: (ref) => (ref.name === "Protection:Spell2" ? 206 : -1),
@@ -148,7 +148,7 @@ test("SV-3: dice count and result use their unsigned fields (EffectQueue.cpp:695
 	assert.equal(record.Parameter1, 0xfffffffe);
 });
 
-test("CheckOpcodeImmunity: op 101 → NOT_APPLIED, iwd2 → ABORT (EffectQueue.cpp:746–762)", () => {
+test("CheckOpcodeImmunity: op 101 → NOT_APPLIED, iwd2 → ABORT (EffectQueue.cpp:746–765)", () => {
 	// target has a Protection:Opcode (101) effect with param2 = 12
 	const t = mkTarget();
 	t.fxqueue.addEffect(fx({ Opcode: 101, Parameter2: 12, TimingMode: FX_DURATION.INSTANT_LIMITED }));
@@ -167,7 +167,7 @@ test("CheckOpcodeImmunity: op 101 → NOT_APPLIED, iwd2 → ABORT (EffectQueue.c
 	assert.equal(q.checkOpcodeImmunity(fx({ Opcode: 99 }), t), -1);
 });
 
-test("CheckResistances: probability → level → antimagic → MR → saves (EffectQueue.cpp:1078–1115)", () => {
+test("CheckResistances: probability → level → antimagic → MR → saves (EffectQueue.cpp:1081–1118)", () => {
 	// fails probability
 	const q1 = new EffectQueue({ opcodeFlags: () => 0 });
 	assert.equal(

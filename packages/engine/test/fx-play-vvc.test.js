@@ -1,4 +1,4 @@
-// Real-disc verification for the opening cutscene's opcode 215 (FXOpcodes.cpp:6123).
+// Real-disc verification for the opening cutscene's opcode 215 (FXOpcodes.cpp:6150).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -33,7 +33,7 @@ async function bootScene() {
 		logger: quiet,
 		getMilliseconds: () => now,
 	});
-	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1903–1905)
 	await eng.loadCampaignTemplate();
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602" });
 	eng.cache.setSearchmap("AR0602", area.searchmap);

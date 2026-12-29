@@ -63,7 +63,7 @@ test("R15-1: Game#reset re-arms the master script (Game.cpp:69–72)", () => {
 	assert.equal(game.Scripts[0]?.name ?? game.Scripts[0], "BALDUR");
 });
 
-test("R15-2: the difficulty comes from the dictionary on every (re)construction (Actor.cpp:1600–1601)", () => {
+test("R15-2: the difficulty comes from the dictionary on every (re)construction (Actor.cpp:1603–1604)", () => {
 	let difficulty = 3;
 	const game = new Game(
 		makeServices({
@@ -83,7 +83,7 @@ test("R15-2: the difficulty comes from the dictionary on every (re)construction 
 	assert.equal(fallback.difficulty, 2);
 });
 
-test("R15-01: the IWD2 ar6051 switch doors get DOOR_DETECTABLE and a detected trap (AREImporter.cpp:918–925)", () => {
+test("R15-01: the IWD2 ar6051 switch doors get DOOR_DETECTABLE and a detected trap (AREImporter.cpp:909–916)", () => {
 	const door = (longName, flags, trapDetectionDifficulty, trapDetected) => ({
 		longName,
 		shortName: `${longName.slice(0, 8)}`,

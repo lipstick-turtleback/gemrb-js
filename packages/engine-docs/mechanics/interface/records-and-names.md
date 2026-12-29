@@ -6,7 +6,7 @@ wrong-name bug in this port has been a surface asking for the wrong one.
 
 ## The four names, and the one binding that chooses
 
-`GemRB.GetPlayerName (pc, Which)` (`GUIScript.cpp:5452–5472`) is the law:
+`GemRB.GetPlayerName (pc, Which)` (`GUIScript.cpp:5470–5490`) is the law:
 
 | `Which`             | accessor                              | what it is                                        |
 | ------------------- | ------------------------------------- | ------------------------------------------------- |
@@ -15,12 +15,12 @@ wrong-name bug in this port has been a surface asking for the wrong one.
 | `2`                 | `Actor::GetScriptName`                | the scripting name (`none` for a protagonist)     |
 | `-1`, anything else | `Actor::GetDefaultName`               | long name once the actor has talked, short before |
 
-`Which` is initialised to `0` (`GUIScript.cpp:5456`), so a bare `GetPlayerName (pc)` is the
+`Which` is initialised to `0` (`GUIScript.cpp:5474`), so a bare `GetPlayerName (pc)` is the
 **short** name —
 `ImportFile.py:49` and `LevelUp.py:84` rely on that.
 
 **The trap:** `Scriptable::GetName` — the port's `actor.getName()` — is _not_ one of these four. For
-`ST_ACTOR` it returns `GetLongName()` (`Scriptable.cpp:1600–1622`, `Scriptable.js:1113–1135`), so a
+`ST_ACTOR` it returns `GetLongName()` (`Scriptable.cpp:1603–1625`, `Scriptable.js:1113–1135`), so a
 label written as `setText(actor.getName())` prints the long name even when the line above it says
 `GetPlayerName (pc, 0)`.
 
@@ -34,12 +34,12 @@ label written as `setText(actor.getName())` prints the long name even when the l
 | mage book title `0x10000035`                                  | `GUIMG.py:158–160`                                                           | short                                                |
 | priest book title `0x10000035`                                | `GUIPR.py:94–96`                                                             | short                                                |
 | IWD2 spellbook title `0xfffffff`                              | `iwd2/GUISPL.py:157–158`                                                     | short                                                |
-| store / rent / steal name labels (`STONAME`)                  | `GUISTORE.py:984`, called from `:1185`, `:1386`, `:1603`                     | short                                                |
-| portrait tooltip                                              | `PortraitWindow.py:75`                                                       | long, plus `\nHP/MaxHP`                              |
+| store / rent / steal name labels (`STONAME`)                  | `GUISTORE.py:985`, called from `:1186`, `:1387`, `:1604`                     | short                                                |
+| portrait tooltip                                              | `PortraitWindow.py:79`                                                       | long, plus `\nHP/MaxHP`                              |
 | dual-class label                                              | `DualClass.py:107–109`                                                       | short                                                |
 | level-up button label                                         | `LevelUp.py:84`                                                              | short (`GetPlayerName (pc)` — `Which` defaults to 0) |
 | BG1/BG2/IWD chargen-import token `CHARNAME`                   | `bg2/ImportFile.py:49`, `bg1/ImportFile.py:51`, `iwd2/ImportFile.py:82`      | short                                                |
-| party formation buttons                                       | `bg1/GUIMP.py:53`, `iwd/PartyFormation.py:61`, `iwd2/SPPartyFormation.py:59` | short                                                |
+| party formation buttons                                       | `bg1/GUIMP.py:53`, `iwd/PartyFormation.py:63`, `iwd2/SPPartyFormation.py:59` | short                                                |
 | chapter book's script lookup                                  | `bg2/Game.py:163`                                                            | scripting (`, 2`, lowercased)                        |
 
 Round 55 repaired the eight lines that asked `getName()` where the table above says short
@@ -91,7 +91,7 @@ IWD:EE already paints the four emblems on GUIINV 2. Its profile supplies
 those centres directly (IWDINV-1), so the page needs no INVSTATS lookup.
 The store profile puts party gold beside the coins on GUISTORE 2 and
 centres Done on GUISTORE 12 after the unused control is removed
-(GUISTORE.py:1577–1579).
+(GUISTORE.py:1578–1580).
 
 Port deviation (owner directive, RECBOX-1): `GUIScripts/StatDetails.js` adds the picture and fills
 the boxes. The record sheet has the same boxes and labels; its order is inferred from the inventory.
@@ -103,13 +103,13 @@ The armour class shown includes the weapon style. `GUICommon.py` reads that from
 the game's `stylbonu.2da` calls it `AC_BASE`. Port deviation (owner directive, STYLEAC-1): the port
 reads the column the table has.
 
-GemRB keeps worn armour as a "deflection" from the natural 10 (`FXOpcodes.cpp:1012–1015`). The box adds
+GemRB keeps worn armour as a "deflection" from the natural 10 (`FXOpcodes.cpp:1019–1022`). The box adds
 it to the "Armor" line, so chain mail reads "Armor: 5" and not "Armor: 10, Miscellaneous: -5"
 (ARMORLINE-1).
 
 Armour class counts down, so the lines add up with their signs as shown: a buckler that gives 1
 says "Miscellaneous: -1, Missile: +1, Piercing: +1", because it does not help against those two
-(`Actor.cpp:7219–7278`, `FXOpcodes.cpp:1022–1033`).
+(`Actor.cpp:7259–7318`, `FXOpcodes.cpp:1029–1040`).
 
 **Hints with the arithmetic** (port addition, owner request, STATWHY-1). Pointing at one of the four numbers
 shows its parts, line by line up to the total, and what the number means: which roll hits Armor Class 5, for
@@ -165,9 +165,9 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
 ## Two colours of BG2:EE pages
 
 - **Colour swatches (SWATCH-1).** A creature file stores a colour as its byte four times. `SetBAM`
-  takes the low byte (`GUIScript.cpp:3557`); the port had looked the whole number up, so the four
+  takes the low byte (`GUIScript.cpp:3558`); the port had looked the whole number up, so the four
   swatches of Record → Customize → Colour stayed grey. From gradient 128 up the number is negative
-  upstream and the swatch is not coloured (`:3550`); a stat is unsigned here, so it is.
+  upstream and the swatch is not coloured (`:3551`); a stat is unsigned here, so it is.
 - **The date over a journal note (NOTEDATE-1).** `GUIJRNL` window 9 prints it in the parchment's
   near-black ink on the dark top bar. **Port deviation:** light grey.
 

@@ -3,7 +3,7 @@
 // not constants: `turnHostile` starts as HasFeature(STEAL_IS_ATTACK), `reportFailure` as
 // HasFeedback(FT_MISC) (both `static` locals, so computed once) and `breakInvisibility`
 // as true, and **ppbehave.2da overrides all three on every call**
-// (`Actions.cpp:4676–4681`; REPORT_FAILURE is ANDed in). The failure branch then splits
+// (`Actions.cpp:4704–4709`; REPORT_FAILURE is ANDed in). The failure branch then splits
 // on `turnHostile && !HAS_EE_EFFECTS` between `AttackedBy` and `trigger_pickpocketfailed`
 // (`:4734–4738`). The gold quirk is here too: after a successful *item* steal `ret` is
 // still `MIC::NoItem`, so the money branch runs as well (`:4754–4775`).
@@ -133,7 +133,7 @@ test("ppbehave BREAK_INVISIBILITY=0 keeps the thief invisible on a failed attemp
 test("stealing gold: the money branch runs even though no item was taken", () => {
 	const s = scene({ gold: 100 });
 	run(s);
-	// money = (RandomNumValue % gold) + 1 = (3 % 100) + 1 = 4 (Actions.cpp:4758)
+	// money = (RandomNumValue % gold) + 1 = (3 % 100) + 1 = 4 (Actions.cpp:4786)
 	assert.equal(s.victim.getStat(IE.IE_GOLD), 96, "victim debited 4 gold");
 	assert.ok(s.log.msgs.includes(HCStrings.PickpocketDone), "PickpocketDone (79)");
 	assert.equal(s.log.shared.length, 1, "XP shared (XP_PICKPOCKET)");

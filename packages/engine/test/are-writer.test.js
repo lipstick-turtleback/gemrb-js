@@ -115,7 +115,7 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 		],
 		doors: [
 			{
-				// 0xC8 GetDoor record (AREImporter.cpp:802–993). The area is
+				// 0xC8 GetDoor record (AREImporter.cpp:793–984). The area is
 				// outdoor (areaType 7), so decode forces DOOR_TRANSPARENT (512);
 				// the fixture stores the decoded fixed point 64|512.
 				longName: "Door0702",
@@ -154,8 +154,8 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 					{ x: 160, y: 260 },
 				],
 				openFailureText: 9915,
-				// linkedInfo is a DOOR field: GetDoor (AREImporter.cpp:874–884) reads it as a
-				// 24 B NUL-padded string under AUTOMAP_INI, and PutDoors (AREImporter.cpp:1962–1967)
+				// linkedInfo is a DOOR field: GetDoor (AREImporter.cpp:865–875) reads it as a
+				// 24 B NUL-padded string under AUTOMAP_INI, and PutDoors (AREImporter.cpp:1953–1958)
 				// round-trips it verbatim (round 70).
 				linkedInfo: "Tran0702",
 				nameStrRef: 0,
@@ -223,7 +223,7 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 			},
 		],
 		notes: [{ point: { x: 700, y: 800 }, strref: 1234, location: 1, color: 2 }],
-		// PutTraps record with one EFFv2 payload (AREImporter.cpp:2575–2586).
+		// PutTraps record with one EFFv2 payload (AREImporter.cpp:2566–2577).
 		traps: [
 			{
 				resref: "TRAPBOOM",
@@ -241,12 +241,12 @@ test("ARE writer: synthetic file with every section round-trips exactly", () => 
 			{ name: "MYVAR", value: 42 },
 			{ name: "ANOTHER", value: 987 },
 		],
-		tiles: [], // GetTile section round-trips (AREImporter.cpp:1616–1619, PutTiles :2492–2506)
+		tiles: [], // GetTile section round-trips (AREImporter.cpp:1607–1610, PutTiles :2492–2506)
 		songs: {
 			songList: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
 			dayAmbients: { ambient1: "DAYAMB01", ambient2: "", volume: 0 },
 			nightAmbients: { ambient1: "NGTAMB01", ambient2: "", volume: 0 },
-			reverbID: 0, // read at SongHeader+80 (AREImporter.cpp:1518–1521)
+			reverbID: 0, // read at SongHeader+80 (AREImporter.cpp:1509–1512)
 		},
 		restHeader: {
 			strrefs: [10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
@@ -337,7 +337,7 @@ test("ARE writer: real fixture ar0100 survives serialize → re-decode unchanged
 	});
 	const back = parseAreEntities(bytes, parseAre({ name: "ar0100rt", bytes }));
 	// r1750 (wave-14 S3-04): PutRestHeader's 0xe4 block is written unconditionally
-	// (AREImporter.cpp:1696–1697), so an area that had none comes back with an empty one.
+	// (AREImporter.cpp:1687–1688), so an area that had none comes back with an empty one.
 	assert.ok(back.restHeader, "the always-written rest block");
 	assert.equal(back.restHeader.enabled, 0);
 	back.restHeader = entities.restHeader;
@@ -345,9 +345,9 @@ test("ARE writer: real fixture ar0100 survives serialize → re-decode unchanged
 });
 
 test("ARE: PST's AUTOMAP_INI dword and V9.1's OrigAreaDifficulty are real header fields", () => {
-	// AREImporter.cpp:355–357 — `if (core->HasFeature(GFFlags::AUTOMAP_INI)) str->ReadDword(tmp)`
+	// AREImporter.cpp:346–348 — `if (core->HasFeature(GFFlags::AUTOMAP_INI)) str->ReadDword(tmp)`
 	// ("skipping unknown in PST"): without the skip every offset after the rest header is read
-	// four bytes early. AREImporter.cpp:301–320 — V9.1's OrigAreaDifficulty gates the
+	// four bytes early. AREImporter.cpp:292–311 — V9.1's OrigAreaDifficulty gates the
 	// per-difficulty actors/spawns; the port dropped it as "phase C".
 	const base = new Uint8Array(0x400);
 	const put = (at, text) => {
@@ -385,7 +385,7 @@ test("ARE: PST's AUTOMAP_INI dword and V9.1's OrigAreaDifficulty are real header
 	assert.equal(classic.origAreaDifficulty, undefined, "V1.0 header has no difficulty dword");
 });
 
-test("AreaDifficulty: 0 for ARE V1.0, 1/2/4 for V9.1 (AREImporter.cpp:301–320,1482)", () => {
+test("AreaDifficulty: 0 for ARE V1.0, 1/2/4 for V9.1 (AREImporter.cpp:292–311,1473)", () => {
 	// avg party level = 12/2 = 6
 	const game = { getPartySize: () => 2, getTotalPartyLevel: () => 12, masterArea: () => null };
 	const deps = { game, hasFeature: () => false };

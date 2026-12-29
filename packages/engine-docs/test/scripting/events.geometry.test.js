@@ -2,7 +2,7 @@
 // The two broadcast shapes of packages/engine-docs/mechanics/scripting/events.md §"Broadcast
 // geometry": Map's 15-foot *radius* over actors (Core.cpp:170–181 WithinRange with the
 // 16:12 directional threshold) and its 480×360 *rectangle* over doors/containers/info
-// points (Map.cpp:1899–1920). Same objects the engine uses, no host shim.
+// points (Map.cpp:1881–1902). Same objects the engine uses, no host shim.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -27,7 +27,7 @@ test("the broadcast rectangle and radius are two different shapes, and the recta
 		},
 		{},
 	);
-	// Map.cpp:1899–1920: rect(p, 0) expanded by Feet2Pixels(15,0)=240, then y+60, h-120.
+	// Map.cpp:1881–1902: rect(p, 0) expanded by Feet2Pixels(15,0)=240, then y+60, h-120.
 	const found = map.getScriptablesInRect(new Point(0, 0), 15);
 	assert.deepEqual(
 		[
@@ -35,7 +35,7 @@ test("the broadcast rectangle and radius are two different shapes, and the recta
 			found.filter((s) => rects.containers.includes(s)).length,
 			found.filter((s) => rects.infoPoints.includes(s)).length,
 		],
-		// Doors first, then containers, then info points (Map.cpp:1907–1919); a box that starts
+		// Doors first, then containers, then info points (Map.cpp:1889–1901); a box that starts
 		// exactly on the rectangle's own edge still overlaps it, one past it does not.
 		[[0, 2], 1, 1],
 	);

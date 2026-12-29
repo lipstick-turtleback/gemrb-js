@@ -1,7 +1,7 @@
 // Wave 18 W18-S4-03 — AddSpellInfo releases the spell reference GetSpell took.
 //
 // Upstream's one `FreeSpell` in `Spellbook` sits at the end of `AddSpellInfo`:
-// `gamedata->GetSpell(spellname, true)` (Spellbook.cpp:1040) … build the `SpellExtHeader` …
+// `gamedata->GetSpell(spellname, true)` (Spellbook.cpp:1015) … build the `SpellExtHeader` …
 // `gamedata->FreeSpell(spl, spellname, false)` (:1079). The port had the `getSpell` and no
 // release, so every `generateSpellInfo()` (once per memorised spell, on every cast/refresh
 // that clears the spellinfo cache) left the cache entry's refcount higher than it started.
@@ -58,7 +58,7 @@ function memorize(book, resref) {
 	sm.memorizedSpells.push({ SpellResRef: resref, Flags: 1 });
 }
 
-test("generateSpellInfo leaves the spell cache refcount where it found it (Spellbook.cpp:1079)", () => {
+test("generateSpellInfo leaves the spell cache refcount where it found it (Spellbook.cpp:1054)", () => {
 	const { cache, services } = harness();
 	const before = cache.refCount("SPWI112");
 	assert.equal(before, 1, "the loaded spell is resident with the loader's first reference");
@@ -116,7 +116,7 @@ test("the release is the bag's own freeSpell when supplied, else its gameData tw
 });
 
 test("the count++ hit and the two early returns still leak, exactly as upstream does", () => {
-	// Upstream's `seh->count++; return;` (Spellbook.cpp:1046–1049) returns *after*
+	// Upstream's `seh->count++; return;` (Spellbook.cpp:1021–1024) returns *after*
 	// GetSpell and before the one FreeSpell at :1079, so a second memorised slot of the
 	// same spell costs one reference that nobody drops. Matching upstream is the law;
 	// this pin exists so a later "cleanup" cannot silently diverge from it.

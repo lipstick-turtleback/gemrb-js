@@ -9,7 +9,7 @@
 //    earlier mount's second one (ResourceManager.cpp:185–229) — the "mod's b before the KEY's a"
 //    error the page names in its runnable example.
 //  * Case. A plain-directory probe builds its path with PathJoinExt, which runs ResolveCase
-//    (VFS.h:92–101, VFS.cpp:349–371), so a differently-cased FILE resolves while
+//    (VFS.h:97–106, VFS.cpp:358–384), so a differently-cased FILE resolves while
 //    config.CaseSensitive is on; a cached directory answers from a case-insensitive name set
 //    (DirectoryImporter.h:37, CString.h:56) and needs no walk at all.
 import assert from "node:assert/strict";
@@ -121,17 +121,17 @@ test("ResolveCase rewrites to the on-disk spelling only while CaseSensitive is o
 	write("disk/override/Foo.BAM", [1]);
 
 	// The walk fixes one component per call, and only after an exact prefix exists
-	// (VFS.cpp:318–347), so an interior component is rewritten from the real listing.
+	// (VFS.cpp:327–356), so an interior component is rewritten from the real listing.
 	assert.equal(resolveCase("disk/override/foo.bam"), "disk/override/Foo.BAM", "the file");
 	assert.equal(resolveCase("disk/Override/Foo.BAM"), "disk/override/Foo.BAM", "a middle dir");
 
-	// config.CaseSensitive is the gate: off, the path is returned untouched (VFS.cpp:349–357).
+	// config.CaseSensitive is the gate: off, the path is returned untouched (VFS.cpp:358–366).
 	setVFSConfig({ CaseSensitive: false });
 	assert.equal(resolveCase("disk/override/foo.bam"), "disk/override/foo.bam");
 	assert.equal(resolveCase("disk/Override/Foo.BAM"), "disk/Override/Foo.BAM");
 
 	// The plain directory builds every probe through PathJoinExt, which runs the same walk
-	// (VFS.h:92–101), so the importer inherits whatever the walk just returned.
+	// (VFS.h:97–106), so the importer inherits whatever the walk just returned.
 	setVFSConfig({ CaseSensitive: true });
 	const plain = new DirectoryImporter();
 	assert.equal(plain.open("disk/override", "Override"), true);

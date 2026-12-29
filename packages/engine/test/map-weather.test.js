@@ -45,7 +45,7 @@ test("HasWeather: requires outdoor+weather area type", () => {
 	);
 });
 
-test("GetWeather: lightning needs a second roll under Lightning (Map.cpp:3300–3313)", () => {
+test("GetWeather: lightning needs a second roll under Lightning (Map.cpp:3293–3306)", () => {
 	const rolls = (...seq) => ({ roll: () => seq.shift() });
 	const area = { Rain: 40, Lightning: 10, Snow: 30 };
 	const weather = (services) => AreaMap.prototype.getWeather.call({ ...area, services });

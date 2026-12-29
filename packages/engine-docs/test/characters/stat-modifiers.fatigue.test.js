@@ -5,9 +5,9 @@
 // hours, then the Constitution subtraction, then the fatigmod luck lookup and its
 // icon/complaint consequences. There is no fatigue-level table in GemRB: the level is
 // only ever an additive stat, a rest-estimate input and a port into fatigmod.2da.
-// Oracle: `Actor.cpp:3174–3230` (`UpdateFatigue`), `Interface.cpp:3996–4011`
-// (`GetConstitutionBonus`), `GameScript/Actions.cpp:5543–5563` (script Rest zeroes the
-// base stat), `Game.cpp:1487–1494` (a fatigue-free clock jump shifts both timers).
+// Oracle: `Actor.cpp:3184–3240` (`UpdateFatigue`), `Interface.cpp:3994–4009`
+// (`GetConstitutionBonus`), `GameScript/Actions.cpp:5571–5591` (script Rest zeroes the
+// base stat), `Game.cpp:1491–1498` (a fatigue-free clock jump shifts both timers).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Actor, IE } from "@gemrb-js/engine";
@@ -37,7 +37,7 @@ function scene({
 		inCutSceneMode: () => cutscene,
 		hasFeature: () => false, // AREA_OVERRIDE is a pst-only feature
 		getConstitutionBonus: (which) => {
-			assert.equal(which, 4, "STAT_CON_FATIGUE (Interface.h:208)");
+			assert.equal(which, 4, "STAT_CON_FATIGUE (Interface.h:210)");
 			return conBonus;
 		},
 		roll: (dice, size) => {
@@ -125,7 +125,7 @@ test("the Constitution term subtracts and floors at zero, it is not a clamp to t
 test("a negative fatigmod result adds luck, the FATIGUE icon and a staggered Roll(3, round)·5 complaint (:3209–3223)", () => {
 	const tired = scene({ fatigue: 2, conBonus: 1, luckMod: -3, rollResult: 3 });
 	tired.a.updateFatigue();
-	// the stat is an ieDword (Actor.h:448–452), so the penalty is C++'s wrap and
+	// the stat is an ieDword (Actor.h:447–451), so the penalty is C++'s wrap and
 	// reads back as −3 only where the oracle casts
 	assert.equal(tired.a.Modified[IE.IE_LUCK], 0xfffffffd, "the luck penalty wraps like ieDword");
 	assert.equal(signedStat(tired.a.Modified[IE.IE_LUCK]), -3, "(int) reads −3");

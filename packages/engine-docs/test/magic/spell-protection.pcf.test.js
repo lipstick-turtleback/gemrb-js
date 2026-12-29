@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/magic/spell-protection.md §"Overlays": the globe overlays are raised by
 // the **post-change-function table**, and that table is the law the page's stat numbers hang on.
-//   static const PostChangeFunctionType post_change_functions[MAX_STATS] (Actor.cpp:1525–1558) —
+//   static const PostChangeFunctionType post_change_functions[MAX_STATS] (Actor.cpp:1528–1561) —
 //   a 256-slot stat-indexed table with 51 named slots; slots 64/65/66/67 are
 //   pcf_minorglobe / pcf_shieldglobe / pcf_grease / pcf_web and slot 253 is pcf_bounce
 //   (ie_stats.h:286–287 puts IE_MINORGLOBE at 64 and IE_SHIELDGLOBE at 65).
 // Two dispatch sites run it, and both are pinned here on the real Actor:
 //   - Actor::SetStat runs the slot only when the clamped value differs *and* the caller asked
-//     (Actor.cpp:2524–2543), so a repeated write never re-raises an overlay;
+//     (Actor.cpp:2527–2546), so a repeated write never re-raises an overlay;
 //   - the RefreshEffects tail runs every slot whose stat changed, or *all* of them on the first
-//     pass (Actor.cpp:2858–2865) — that is how op 102's `1 << value` bit write reaches the globe
+//     pass (Actor.cpp:2863–2875) — that is how op 102's `1 << value` bit write reaches the globe
 //     PCF at all.
 // The port keeps the table as `PCF_NAMES` (stat index → function name) and binds it through
-// `PCF_FUNCTIONS` + `registerDefaultPCFs` (Actor.js:987–1039, 5000–5019); a slot without a
+// `PCF_FUNCTIONS` + `registerDefaultPCFs` (Actor.js:988–1040, 5000–5019); a slot without a
 // binding would be skipped silently by `if (fn)`, so test 2 asserts every one of the 51 slots.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -21,7 +21,7 @@ import { OV } from "@gemrb-js/engine/includes/overlays.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 /**
- * post_change_functions, slot by slot, as literals read off Actor.cpp:1525–1558 — the 51 named
+ * post_change_functions, slot by slot, as literals read off Actor.cpp:1528–1561 — the 51 named
  * slots and nothing else. The three level triplets and the seven colour slots are separate
  * entries here on purpose: the oracle repeats `pcf_color` seven times.
  */
@@ -102,7 +102,7 @@ function scene() {
 	return { actor, added, removed };
 }
 
-test("the PCF table is the oracle's: 51 named slots at their exact stat indices (Actor.cpp:1525–1558)", () => {
+test("the PCF table is the oracle's: 51 named slots at their exact stat indices (Actor.cpp:1528–1561)", () => {
 	assert.equal(Object.keys(PCF_NAMES).length, 51);
 	assert.equal(Object.keys(TABLE).length, 51);
 	// the whole map, not a sample: a slot that moves or swaps function goes red here
@@ -118,7 +118,7 @@ test("the PCF table is the oracle's: 51 named slots at their exact stat indices 
 
 test("every named slot is bound on a real Actor: no slot is skipped silently (registerDefaultPCFs)", () => {
 	const { actor } = scene();
-	// `if (fn) this.registerPCF(...)` in Actor.js:5018–5020 drops an unbound name without a word,
+	// `if (fn) this.registerPCF(...)` in Actor.js:5013–5015 drops an unbound name without a word,
 	// so the law is the *registry*, not the table text.
 	for (const [stat, name] of Object.entries(TABLE)) {
 		assert.equal(
@@ -136,7 +136,7 @@ test("every named slot is bound on a real Actor: no slot is skipped silently (re
 	);
 });
 
-test("SetStat runs the slot only on a change, and only when the caller asks (Actor.cpp:2536–2540)", () => {
+test("SetStat runs the slot only on a change, and only when the caller asks (Actor.cpp:2539–2543)", () => {
 	const { actor } = scene();
 	const calls = [];
 	actor.registerPCF(17, (_a, oldValue, newValue) => calls.push([oldValue, newValue]));
@@ -158,7 +158,7 @@ test("SetStat runs the slot only on a change, and only when the caller asks (Act
 	);
 });
 
-test("the RefreshEffects tail runs every changed slot, and all of them on the first pass (Actor.cpp:2858–2865)", () => {
+test("the RefreshEffects tail runs every changed slot, and all of them on the first pass (Actor.cpp:2863–2875)", () => {
 	const { actor } = scene();
 	const calls = [];
 	actor.pcfRegistry.clear();
@@ -194,7 +194,7 @@ test("a stat 64 / 65 write reaches the overlay through the table: 0b1000 raises 
 	const shield = scene();
 	shield.actor.setStat(IE_SHIELDGLOBE, 1, 1);
 	assert.deepEqual(shield.added, ["OVL3"], "the shield globe is OV_SHIELDGLOBE (3, not 65)");
-	// pcf_bounce (Actor.cpp:1434–1443) is the odd one: any non-zero value raises OV_BOUNCE
+	// pcf_bounce (Actor.cpp:1436–1446) is the odd one: any non-zero value raises OV_BOUNCE
 	const bounce = scene();
 	bounce.actor.setStat(253, 7, 1);
 	assert.deepEqual(bounce.added, [`OVL${OV.OV_BOUNCE}`], "the bounce slot reads the whole word");

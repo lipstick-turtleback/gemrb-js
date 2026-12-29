@@ -1,15 +1,15 @@
 // r1382 — ieWord (uint16) charge/stock fields wrap mod 2^16 in C++: CREItem.Usages
-// (Inventory.h:148), STOItem.PurchasedAmount (Store.h:75). ieDword stock fields
-// (AmountInStock, Store.h:81) wrap mod 2^32. Sites: Interface.cpp:3247 (gold
-// charge reroll), Inventory.cpp:549–550 (split), :2168–2169 (merge),
-// :706–707 (buy), GUIScript.cpp:7406–7408 (sell), Store.cpp:293 (restock).
+// (Inventory.h:149), STOItem.PurchasedAmount (Store.h:76). ieDword stock fields
+// (AmountInStock, Store.h:82) wrap mod 2^32. Sites: Interface.cpp:3249 (gold
+// charge reroll), Inventory.cpp:554–555 (split), :2168–2169 (merge),
+// :706–707 (buy), GUIScript.cpp:7424–7426 (sell), Store.cpp:293 (restock).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readItem } from "../src/core/Interface.js";
 import { ASI, CREItem, IE_INV_ITEM, Inventory } from "../src/core/Inventory.js";
 
-test("r1382 gold charge reroll wraps Usages[0] mod 2^16 (Interface.cpp:3247)", () => {
+test("r1382 gold charge reroll wraps Usages[0] mod 2^16 (Interface.cpp:3249)", () => {
 	const itm = new CREItem();
 	itm.ItemResRef = "GOLD";
 	itm.Usages = [0xffff, 10, 0];
@@ -35,7 +35,7 @@ function arrow(usages, max = 65535) {
 	return c;
 }
 
-test("r1382 MergeItems caps at MaxStackAmount and keeps remainder (Inventory.cpp:2152–2177)", () => {
+test("r1382 MergeItems caps at MaxStackAmount and keeps remainder (Inventory.cpp:2176–2201)", () => {
 	const inv = new Inventory({});
 	const slot = arrow(60000);
 	inv.Slots.push(slot);
@@ -57,7 +57,7 @@ test("r1382 MergeItems to exactly full returns SUCCESS and empties the item", ()
 	assert.equal(incoming.Usages[0], 0);
 });
 
-test("r1382 addStoreItem decrements AmountInStock (ieDword) and PurchasedAmount (ieWord) (Inventory.cpp:706–707)", () => {
+test("r1382 addStoreItem decrements AmountInStock (ieDword) and PurchasedAmount (ieWord) (Inventory.cpp:711–712)", () => {
 	Inventory.init(() => false);
 	const inv = new Inventory({});
 	const storeItem = {

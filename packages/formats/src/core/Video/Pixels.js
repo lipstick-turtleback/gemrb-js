@@ -130,7 +130,7 @@ export class Pixel24Bit {
 	}
 }
 
-/** PixelIterator (Pixels.h:336–418) — raster pixel navigation over a byte
+/** PixelIterator (Pixels.h:371–453) — raster pixel navigation over a byte
  * buffer. The template <PIXEL> collapses to a bytes-per-pixel argument; the
  * void* pixel becomes a byte index (dataPos). */
 export class PixelIterator {
@@ -148,14 +148,14 @@ export class PixelIterator {
 		};
 	}
 
-	/** Channel (Pixels.h:354–357) — (current pixel & mask) >> shift. */
+	/** Channel (Pixels.h:389–392) — (current pixel & mask) >> shift. */
 	channel(mask, shift) {
 		let pixel = 0;
 		for (let i = 0; i < this.bpp; i++) pixel |= this.data[this.dataPos + i] << (8 * i);
 		return ((pixel & mask) >>> shift) & 0xff;
 	}
 
-	/** Clone (Pixels.h:359–362). */
+	/** Clone (Pixels.h:394–397). */
 	clone() {
 		const it = new PixelIterator(this.data, this.xdir, this.ydir, this.size, this.pitch, this.bpp);
 		it.dataPos = this.dataPos;
@@ -163,7 +163,7 @@ export class PixelIterator {
 		return it;
 	}
 
-	/** Advance (Pixels.h:364–400). */
+	/** Advance (Pixels.h:399–435). */
 	advance(dx) {
 		if (dx === 0 || this.size.w <= 0 || this.size.h <= 0) return;
 		const pixelsToAdvance = this.xdir * dx;
@@ -190,13 +190,13 @@ export class PixelIterator {
 		this.pos.x = tmpx;
 	}
 
-	/** Position (Pixels.h:400–403). */
+	/** Position (Pixels.h:435–438). */
 	position() {
 		return this.pos;
 	}
 }
 
-/** PixelFormatIterator (Pixels.h:406) — reads and writes RGBA via the format. */
+/** PixelFormatIterator (Pixels.h:441) — reads and writes RGBA via the format. */
 export class PixelFormatIterator {
 	constructor(data, pitch, format, clip, xdir = 1, ydir = 1) {
 		this.data = data;
@@ -261,7 +261,7 @@ export class PixelFormatIterator {
 	readRGBA() {
 		const format = this.format;
 		const { data } = this.imp;
-		// `*imp` (Pixels.h:344) reads through the iterator's pixel pointer; for an
+		// `*imp` (Pixels.h:379) reads through the iterator's pixel pointer; for an
 		// RLEIterator that is the current RLE byte (RLE.h:123 sets it per pixel), so a
 		// transparent run reads its colorKey byte and the alpha test below handles it.
 		const pos = this.imp.pixel ?? this.imp.dataPos;
@@ -313,7 +313,7 @@ export class PixelFormatIterator {
 	}
 }
 
-// ── Shaders + blenders (Pixels.h:120–285) ──────────────────────────────────
+// ── Shaders + blenders (Pixels.h:120–320) ──────────────────────────────────
 
 /** ShaderTint (Pixels.h:120–125). */
 export function shaderTint(tint, c) {
@@ -362,28 +362,28 @@ export function shaderAdditive(src, dst) {
 	dst.b = (src.b + dst.b) & 0xff;
 }
 
-/** SHADER (Pixels.h:204–210). */
+/** SHADER (Pixels.h:236–242). */
 export const SHADER = Object.freeze({ NONE: 0, BLEND: 1, TINT: 2, GREYSCALE: 3, SEPIA: 4 });
 
-// The masked-alpha adjustment shared by the blenders (Pixels.h:176,187,198).
+// The masked-alpha adjustment shared by the blenders (Pixels.h:208,219,230).
 // Assigned to a uint8_t upstream, so the result wraps mod 256.
 const maskedAlpha = (c, dst, mask) => {
 	dst.a = (mask ? 255 - mask + c.a * mask : c.a) & 0xff;
 };
 
-/** OneMinusSrcA (Pixels.h:172–181). */
+/** OneMinusSrcA (Pixels.h:204–213). */
 export function oneMinusSrcA(c, dst, mask, masked = false, srcalpha = true) {
 	shaderBlend(c, dst, srcalpha);
 	if (masked) maskedAlpha(c, dst, mask);
 }
 
-/** TintDst (Pixels.h:183–192). */
+/** TintDst (Pixels.h:215–224). */
 export function tintDst(c, dst, mask, masked = false) {
 	shaderTint(c, dst);
 	if (masked) maskedAlpha(c, dst, mask);
 }
 
-/** SrcRGBA (Pixels.h:194–202). */
+/** SrcRGBA (Pixels.h:226–234). */
 export function srcRGBA(c, dst, mask, masked = false) {
 	dst.r = c.r;
 	dst.g = c.g;
@@ -392,7 +392,7 @@ export function srcRGBA(c, dst, mask, masked = false) {
 	if (masked) maskedAlpha(c, dst, mask);
 }
 
-/** RGBBlendingPipeline (Pixels.h:230–300) — shader + blender composition. */
+/** RGBBlendingPipeline (Pixels.h:262–335) — shader + blender composition. */
 export class RGBBlendingPipeline {
 	constructor(tint = null, blender = null, shade = SHADER.NONE, srcalpha = true) {
 		this.tint = tint ?? new Color(1, 1, 1, 0xff);
@@ -403,7 +403,7 @@ export class RGBBlendingPipeline {
 		if (shade === SHADER.GREYSCALE || shade === SHADER.SEPIA) this.shift += 2;
 	}
 
-	/** operator() (Pixels.h:239–283). */
+	/** operator() (Pixels.h:271–318). */
 	blend(src, dst, mask) {
 		if (this.srcalpha && src.a === 0) return;
 		const c = new Color(src.r, src.g, src.b, src.a);

@@ -18,7 +18,7 @@
 // dead button, not a fallback.
 //
 // W19-S6-04 (-05) ride along: the modal-feat picker now anchors its buttons like every other
-// icon row (Spellbook.py:433), and the spell row skips `SetSprites` on IWD2 (:331–332).
+// icon row (Spellbook.py:436), and the spell row skips `SetSprites` on IWD2 (:331–332).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -100,7 +100,7 @@ function makeBar({
 	const effects = [];
 	const tables = { MDFEATS: new Table(MDFEATS, "mdfeats") };
 	// Opt-in synthetic guibtact.2da: row i's tooltip is strref 1000 + i, so a button's
-	// tooltip names the ACT_* row SetActionIcon drew (GUIScript.cpp:10569–10582).
+	// tooltip names the ACT_* row SetActionIcon drew (GUIScript.cpp:10588–10601).
 	if (guibtact) {
 		const rows = Array.from({ length: 110 }, (_, i) => `ROW${i} 0 0 0 0 ${1000 + i} guibtact`);
 		tables.GUIBTACT = new Table(
@@ -121,7 +121,7 @@ function makeBar({
 		checkSpecialSpell: () => 0,
 	};
 	// A real enough spellbook: memorized copies under the book the row asks for, and the
-	// one spellinfo row GetUsableMemorizedSpells needs (Spellbook.py:32–73).
+	// one spellinfo row GetUsableMemorizedSpells needs (Spellbook.py:32–76).
 	const spells = Array.from({ length: 16 }, () =>
 		Array.from({ length: 20 }, () => ({ memorizedSpells: [] })),
 	);
@@ -176,7 +176,7 @@ function makeBar({
 		getActionButtonRow: (row) => row.fill(ACT.NONE),
 		fxqueue: {
 			// ApplyEffect creates the effect, fills its resrefs, then hands it to
-			// core->ApplyEffect (GUIScript.cpp:11811–11825) — recorded there.
+			// core->ApplyEffect (GUIScript.cpp:11831–11845) — recorded there.
 			createEffect: (ref, p1, p2, timing) => ({
 				name: ref.name,
 				Parameter1: p1,
@@ -216,7 +216,7 @@ function makeBar({
 		UseItem: () => {},
 		playSound: () => {},
 		getString: (ref) => `[${ref}]`,
-		// GemRB.GetCombatDetails (GUIScript.cpp:12089–12179): the picker's level cap. A facade
+		// GemRB.GetCombatDetails (GUIScript.cpp:12109–12199): the picker's level cap. A facade
 		// member, as on the live svc; the live `gs` has none (CHU-90).
 		GetCombatDetails: () => ({ ToHitStats: { Base: 5 } }),
 	};
@@ -287,7 +287,7 @@ test("BardSongRightPressed shows the song row only in configuration mode with tw
 	assert.equal(twoSongs.vars.get("TopIndex"), 0);
 });
 
-test("the spell row skips SetSprites on IWD2 and sets it elsewhere (Spellbook.py:330–334)", () => {
+test("the spell row skips SetSprites on IWD2 and sets it elsewhere (Spellbook.py:333–337)", () => {
 	// IWD2's innate book is index 8 (IE_IWD2_SPELL_INNATE), BG2's is 2 (IE_SPELL_TYPE_INNATE)
 	const iwd2 = makeBar({ isIWD2: true, known: { 8: "spin101" } });
 	iwd2.bams.length = 0; // the standard row's own sprites are not this pin's subject
@@ -307,7 +307,7 @@ test("the spell row skips SetSprites on IWD2 and sets it elsewhere (Spellbook.py
 	assert.equal(bg2.bams.includes("GUIBTBUT"), true, "every other game sets the sprites");
 });
 
-test("the modal-feat picker anchors its buttons like every other icon row (Spellbook.py:433)", () => {
+test("the modal-feat picker anchors its buttons like every other icon row (Spellbook.py:436)", () => {
 	const bar = makeBar({ isIWD2: true });
 	// the only writer of ModalFeatStat is HandleModalFeatButton; with it the picker
 	// resolves row 3 of mdfeats (EXPERTISE) instead of a negative one
@@ -346,7 +346,7 @@ test("a song press never reaches SpellCast; it selects the song and toggles the 
 	assert.equal(applied[0].Resource, "spin101", "the known song's resref");
 });
 
-test("the innates row writes ModalFeatStat — the picker's only writer (Spellbook.py:365,396–398)", () => {
+test("the innates row writes ModalFeatStat — the picker's only writer (Spellbook.py:368,399–401)", () => {
 	const bar = makeBar({ isIWD2: true, known: { 8: "spin276" } }); // SPIN276 = mdfeats EXPERTISE
 	assert.equal(
 		bar.vars.get("ModalFeatStat"),
@@ -368,7 +368,7 @@ test("the innates row writes ModalFeatStat — the picker's only writer (Spellbo
 	assert.equal(pickerButton.tooltip.startsWith("[39800]"), true, "SPIN276's SpellName StrRef");
 });
 
-test("an unlevelled feat still toggles itself and casts, and writes no ModalFeatStat (Spellbook.py:366–374)", () => {
+test("an unlevelled feat still toggles itself and casts, and writes no ModalFeatStat (Spellbook.py:369–377)", () => {
 	const bar = makeBar({ isIWD2: true, known: { 8: "spin277" } }); // ARTERIAL, row 5
 	bar.vars.set("ActionLevel", UAW.INNATES);
 	bar.binding.refresh();
@@ -384,7 +384,7 @@ test("an unlevelled feat still toggles itself and casts, and writes no ModalFeat
 	assert.equal(level(bar.vars), UAW.STANDARD, "SpellPressed leaves the row at standard");
 });
 
-test("switching an unlevelled feat off still runs SpellPressed (Spellbook.py:366–373)", () => {
+test("switching an unlevelled feat off still runs SpellPressed (Spellbook.py:369–376)", () => {
 	const bar = makeBar({ isIWD2: true, known: { 8: "spin277" } }); // ARTERIAL, row 5
 	bar.pc.PCStats.ExtraSettings[5] = 1; // the feat is already on
 	bar.vars.set("ActionLevel", UAW.INNATES);
@@ -403,7 +403,7 @@ test("switching an unlevelled feat off still runs SpellPressed (Spellbook.py:366
 test("CHU-79: IWD2's nine-wide rows, book buttons and configure-bar right-presses have handlers (ActionsWindow.py:569–1072)", async () => {
 	const AW = await import("../src/GUIScripts/ActionsWindow.js");
 	// A druid spell memorized, so the book row has something to show (an empty book bails
-	// back to the standard row, Spellbook.py:229–234).
+	// back to the standard row, Spellbook.py:232–237).
 	const bar = makeBar({ isIWD2: true, known: { 2: "spin101" } });
 	// QSpec presses cast like QSpell (:636–637); slot 6 did not exist before.
 	AW.actionQSpecPressed(6);
@@ -430,7 +430,7 @@ test("CHU-79: IWD2's nine-wide rows, book buttons and configure-bar right-presse
 	assert.equal(level(bar.vars), UAW.BOOK);
 	assert.equal(bar.vars.get("Type"), 1 << 2, "IE_IWD2_SPELL_DRUID");
 	// Innate's right-press opens the innates outside the standard row (:1002–1011); the
-	// fake has no innates, so the row then bails to standard (Spellbook.py:229–234).
+	// fake has no innates, so the row then bails to standard (Spellbook.py:232–237).
 	bar.vars.set("QSpell", 7);
 	AW.actionInnateRightPressed();
 	assert.equal(bar.vars.get("QSpell"), null, "QSpell = None");
@@ -471,7 +471,7 @@ test("CHU-91: Wilderness reveals tracks, or saves the button while configuring (
 	);
 	assert.equal(level(bar.vars), UAW.STANDARD, ":868 back to the standard row");
 	// :861–863 — in configuration mode the press stores the button instead of acting.
-	// SaveActionButton maps the slot through the real Actor table (Actor.cpp:9100–9130).
+	// SaveActionButton maps the slot through the real Actor table (Actor.cpp:9174–9204).
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	bar.pc.gemrb2IWD2Qslot = Actor.prototype.gemrb2IWD2Qslot;
 	bar.vars.set("SettingButtons", 1);

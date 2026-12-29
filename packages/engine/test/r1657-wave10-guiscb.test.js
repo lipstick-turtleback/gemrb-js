@@ -2,7 +2,7 @@
 // W10-SVC-3 / -GUISB-5 / -GUISB-6 — three wave-10 MED findings around the shared
 // script seams:
 //   SVC-3   the script-text queue must survive a throwing display limb. Upstream is
-//           synchronous (Interface.cpp:1353–1372), so a JS rejection must not end
+//           synchronous (Interface.cpp:1354–1373), so a JS rejection must not end
 //           the queue: a rejected promise stays rejected, so every later script and
 //           overhead string was dropped for the rest of the session.
 //   GUISB-5 the farsight map (GUIMA.showMap) binds ShowMapNotes to
@@ -11,7 +11,7 @@
 //   GUISB-6 the mouse-scroll-speed slider. The audit read the missing
 //           `DisplayHelpMouseScrollingSpeed` action as "SetMouseScrollSpeed never
 //           runs"; the effect is in fact applied by the option write itself
-//           (Interface::SetMouseScrollSpeed, Interface.cpp:3541–3544 — ported in
+//           (Interface::SetMouseScrollSpeed, Interface.cpp:3539–3542 — ported in
 //           boot's setGameplayOption), so the row is disproven and pinned here.
 
 import assert from "node:assert/strict";
@@ -64,7 +64,7 @@ test("W10-SVC-3: a throwing display limb logs and leaves the script-text queue u
 	eng.dictionary.set("Subtitles", 1); // makes displayStringCore read the sender area
 
 	// A sender whose Type probe throws: the display limb dies inside the queue
-	// (the read at GSUtils.cpp:481–487).
+	// (the read at GSUtils.cpp:483–489).
 	const boom = {
 		get Type() {
 			throw new Error("boom-type");
@@ -73,7 +73,7 @@ test("W10-SVC-3: a throwing display limb logs and leaves the script-text queue u
 	eng.scriptRuntime.displayStringCore(boom, 5, 1 /* DSF.HEAD */);
 
 	// Anything queued afterwards must still run: this sender's Type is read by the
-	// console-suppression test at GSUtils.cpp:481–487.
+	// console-suppression test at GSUtils.cpp:483–489.
 	let touched = 0;
 	const good = {
 		get Type() {
@@ -131,10 +131,10 @@ test("W10-GUISB-5: the farsight map binds ShowMapNotes to REVEAL_MAP, the journa
 test("W10-GUISB-6 (disproven): moving the mouse-scroll slider applies SetMouseScrollSpeed", async () => {
 	const { logger } = makeLog();
 	const eng = await bootEngine({ filesystem: idsFixture(), logger });
-	// Interface::SetMouseScrollSpeed (Interface.cpp:3541–3547) stores the step * 2 and
+	// Interface::SetMouseScrollSpeed (Interface.cpp:3539–3545) stores the step * 2 and
 	// GetMouseScrollSpeed returns it; the GUIOPT slider's OnChange writes the option
 	// through svc.setOption (GUIOPTControls.js:47–50), which is this method.
-	// `Interface::Main` derives the startup step once (Interface.cpp:996–1013) and the canonical
+	// `Interface::Main` derives the startup step once (Interface.cpp:997–1014) and the canonical
 	// `Interface::mousescrollspd` is the law afterwards; the dinner bell is
 	// `SetMouseScrollSpeed`, not a dictionary write (round-53 OPT53-6 retired the boot-private
 	// shadow that used to make this method the writer).
@@ -145,7 +145,7 @@ test("W10-GUISB-6 (disproven): moving the mouse-scroll slider applies SetMouseSc
 	assert.equal(eng.getMouseScrollSpeed(), derived, "a dictionary write does not move the store");
 	eng.guiScriptSvc().SetMouseScrollSpeed(40);
 	// EDGESPEED-1: the step is derived as at the start; without a known frame rate that is speed + 1
-	assert.equal(eng.getMouseScrollSpeed(), 82, "SetMouseScrollSpeed does (Interface.cpp:996–1013)");
+	assert.equal(eng.getMouseScrollSpeed(), 82, "SetMouseScrollSpeed does (Interface.cpp:997–1014)");
 
 	// GUIOPT-level: the slider really carries a ValueChange action, and moving it
 	// writes the option through svc.setOption (GUIOPTControls.js:47–50).
@@ -168,7 +168,7 @@ test("W10-GUISB-6 (disproven): moving the mouse-scroll slider applies SetMouseSc
 	}
 	const options = { "Mouse Scroll Speed": 20, Tooltips: 50 };
 	// The fake store must be the engine dictionary: `Control_SetVarAssoc`/`Slider::UpdateState`
-	// (GUIScript.cpp:1863–1880, Slider.cpp:84–90) set the knob from `core->GetDictionary()`, and
+	// (GUIScript.cpp:1864–1881, Slider.cpp:84–90) set the knob from `core->GetDictionary()`, and
 	// the two `setGameplayOption` calls above wrote THIS boot's dictionary — so the knob starts
 	// at the live 40, not at the test's 20, unless the test installs its own (OPT-27-1, r2117).
 	setGuiDictionary(new Map(Object.entries(options)));

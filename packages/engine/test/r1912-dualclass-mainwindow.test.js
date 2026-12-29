@@ -177,7 +177,7 @@ test("portrait, warning text and the two labels are set (:97–118)", () => {
 	assert.deepEqual(picture.flags, [[ButtonFlags.NO_IMAGE | ButtonFlags.PICTURE, 0]], "OP_SET");
 	// DualClass.py:101 — GetPlayerPortrait(pc, 0)["Sprite"] is None without a portrait, and
 	// SetPicture(None, "NOPORTMD") clears the button without trying the default
-	// (GUIScript.cpp:3380–3382, CHU-51).
+	// (GUIScript.cpp:3381–3383, CHU-51).
 	assert.equal(
 		picture.picture,
 		null,

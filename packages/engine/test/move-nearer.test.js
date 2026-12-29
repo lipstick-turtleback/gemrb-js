@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins MoveNearerTo's scriptable overload (GSUtils.cpp:1606–1645), now the single
+// Pins MoveNearerTo's scriptable overload (GSUtils.cpp:1636–1679), now the single
 // implementation BeginDialog, AttackCore and SpellCore share.
 
 import assert from "node:assert/strict";

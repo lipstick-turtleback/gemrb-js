@@ -1,5 +1,5 @@
-// Interface::GetWorldMap pair (Interface.cpp:1292–1306), IsAvailable (:1287–1290),
-// and the SlotTypes store behind GetInventorySize (Interface.h:513, filled by
+// Interface::GetWorldMap pair (Interface.cpp:1294–1307), IsAvailable (:1287–1290),
+// and the SlotTypes store behind GetInventorySize (Interface.h:515, filled by
 // InitSlotTypes :2737–2740).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -63,7 +63,7 @@ test("IsAvailable delegates to PluginMgr (:1287–1290)", () => {
 	assert.equal(isAvailable(0xdead), false);
 });
 
-test("GetInventorySize is SlotTypes - 1 (Interface.h:513)", () => {
+test("GetInventorySize is SlotTypes - 1 (Interface.h:515)", () => {
 	const rows = [
 		[1, 0, "", 0, 0, 0],
 		[2, 0, "", 0, 0, 0],

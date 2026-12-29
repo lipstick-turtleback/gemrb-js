@@ -51,10 +51,10 @@ The engine reads game files the way GemRB does: **synchronously, on first use**
 `GameFilesystem`: `openSync(path) → RandomAccessFile`, `existsSync(path)`,
 `isDirectorySync(path)`, `listSync(dir)`, optional `realNameSync(path)` (the stored name, whatever the case); optional async `open/exists/list` for host tooling.
 Optional `modificationTimeSync(path) → Date | epoch milliseconds | null` supplies local file
-metadata for save-slot dates (`VFS.cpp:231–283`).
+metadata for save-slot dates (`VFS.cpp:235–287`).
 Optional **write seam** (save games, round 977): `makeDirectorySync`, `writeFileSync(path, bytes)`,
 `unlinkSync`, `removeDirectorySync`, each returning success like mkdir/fopen/unlink/rmdir
-(`VFS.cpp:439–496`, `:637–655`), plus `renameDirectorySync` for quicksave aging. The engine reaches it
+(`VFS.cpp:457–518`, `:668–686`), plus `renameDirectorySync` for quicksave aging. The engine reaches it
 only through VFS `makeDirectory`/`delTree`/`unlinkFile`/`removeDirectory`/`renameDirectory` and
 `PosixFile`, which buffers an `OpenNew`/`OpenRW` file and flushes it on close.
 `MemoryFilesystem` and `platform-node/filesystem.js` implement it directly;
@@ -63,7 +63,7 @@ only through VFS `makeDirectory`/`delTree`/`unlinkFile`/`removeDirectory`/`renam
 Case-insensitive resolution like GemRB `ResolveFilePath`. Every host splits a path with
 the engine's `splitGamePath()` (`core/Resources/game-path.js`): empty and `.` components
 are dropped and `..` removes the one before it (never above the root), as the OS does for
-upstream's `access()`-first `ResolveCase` (`VFS.cpp:349–374`). `openSync` on a directory
+upstream's `access()`-first `ResolveCase` (`VFS.cpp:358–388`). `openSync` on a directory
 throws ENOENT on every host, as `FileStream::Open` refuses it (`core/Streams/FileStream.cpp:50–67`). Implementations:
 `platform-node/filesystem.js` (`fs.*Sync`), `platform-web/http-filesystem.js` (synchronous
 XHR; a file over 4 MiB is read as ranged requests served from the block cache, a smaller
@@ -115,7 +115,7 @@ trailer). Both report the same `consumed` for the same input.
 **Engine `Video` driver (the target contract since 2026-11-19).** World drawing lives in the
 engine now — the move that decision planned is finished, and the host no longer draws a
 wall or a floor (the decision itself is archived: `archive/decisions/2026-11-19.md:461`;
-the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2345`). Engine code draws
+the draw is `Map::drawMap`, `packages/engine/src/core/Map.js:2308`). Engine code draws
 through `core/Video/Video.js`, GemRB's `Video`. It owns the buffer stack, the stencil buffer,
 clipping and the flag bookkeeping of `BlitGameSprite`/`BlitSpriteClipped`. A driver supplies
 only the native half as `services`:
@@ -188,7 +188,7 @@ Input is SDL's: `createSDLInput` of `@gemrb-js/sdl/web` turns DOM events into
 driver's `PollEvents` dequeues the SDL queue (`SDLVideo.cpp:41–55`, port
 `plugins/SDLVideo/SDLVideo.js:235–247`); `Video::SwapBuffers` ends by returning
 `PollEvents()`, so the frame path is also the input pump (`Video.cpp:145`). `EventMgr` is not handed to a driver — it is the static factory both
-sides build events with (`EventMgr::CreateKeyEvent`, `SDL20Video.cpp:806`; port
+sides build events with (`EventMgr::CreateKeyEvent`, `SDL20Video.cpp:814`; port
 `EventMgr.createKeyEvent`, `SDL20Video.js:815`). Gamepads come from `createGamepadPump`, pumped by
 `SDL_PumpEvents`.
 There is no other input path: the round-206 `InputService` (r2323) and the DOM key

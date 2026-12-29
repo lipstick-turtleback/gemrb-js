@@ -9,7 +9,7 @@
 //  4. the reversal is a copy (the cached spell is not mutated) with
 //     `Parameter1 = 0xffffffff - Parameter1`, applied with first_apply = 1 and resistance = 0;
 //  5. the spell lookup is released once — the port also on the headerless-marker path, where
-//     upstream returns early (a documented port addition, EffectQueue.cpp:1469).
+//     upstream returns early (a documented port addition, EffectQueue.cpp:1472).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { EFFECT_FLAGS, Effect, EffectQueue, FX_DURATION } from "@gemrb-js/engine";

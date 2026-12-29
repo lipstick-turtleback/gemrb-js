@@ -31,7 +31,7 @@ export class SpriteSheet {
 		this._videoDriver = options.videoDriver ?? null;
 	}
 
-	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */
+	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:208). */
 	get videoDriver() {
 		return this._videoDriver ?? VideoDriver;
 	}

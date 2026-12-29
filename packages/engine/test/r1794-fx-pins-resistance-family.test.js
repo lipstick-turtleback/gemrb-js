@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Phase-2 FX pin batch 6 (plan §5.2): the whole `makeBaseOrStatModifier` family at once.
 //
-// Sixteen upstream functions share that one body (`FXOpcodes.cpp:2066–3454` — the ten
+// Sixteen upstream functions share that one body (`FXOpcodes.cpp:2078–3466` — the ten
 // elemental/physical resistances plus the six skill modifiers), so this file pins all
 // sixteen `EffectDesc` rows against the one law:
 //   `TimingMode == INSTANT_PERMANENT ? BASE_MOD(stat) : STAT_MOD(stat)`, returning
@@ -86,7 +86,7 @@ test("all sixteen BASE_MOD/STAT_MOD rows write their own IE stat from the opcode
 	}
 });
 
-test("INSTANT_PERMANENT routes to the base stat, everything else to the live one (FXOpcodes.cpp:2079–2089 shape)", () => {
+test("INSTANT_PERMANENT routes to the base stat, everything else to the live one (FXOpcodes.cpp:2091–2101 shape)", () => {
 	const reg = registry();
 	for (const [op, [name, stat]] of ROWS) {
 		const base = new Actor({});
@@ -101,7 +101,7 @@ test("INSTANT_PERMANENT routes to the base stat, everything else to the live one
 			}),
 		);
 		assert.equal(base.getBase(stat), 40, `${name}: INSTANT_PERMANENT writes BaseStats`);
-		// SetBase preserves the modified diff (Actor.cpp:2555–2571), so with a zero diff
+		// SetBase preserves the modified diff (Actor.cpp:2558–2574), so with a zero diff
 		// both sides read 40 — the *base* write is what survives a reinit.
 		assert.equal(base.getStat(stat), 40, `${name}: the live value follows the base at a zero diff`);
 
@@ -122,7 +122,7 @@ test("INSTANT_PERMANENT routes to the base stat, everything else to the live one
 			assert.equal(live.getBase(stat), 10, `${name}: the base is untouched by the timed path`);
 		}
 		// IntoxicationModifier is the exception: IE_INTOXICATION owns a PCF
-		// (`pcf_intoxication`, Actor.cpp:1525–1556), so SetStat recomputes the base from
+		// (`pcf_intoxication`, Actor.cpp:1528–1559), so SetStat recomputes the base from
 		// the live value — upstream's own refresh, not a lost write.
 	}
 });
@@ -144,7 +144,7 @@ test("Parameter2 is the modifier type on both paths, like every STAT_MOD family 
 	assert.equal(absolute.getStat(IE.IE_RESISTFIRE), 5, "ABSOLUTE replaces instead of adding");
 
 	const percent = new Actor({});
-	percent.setBase(IE.IE_RESISTCOLD, 200); // NewStat's PERCENT reads the base (Actor.cpp:3403–3456)
+	percent.setBase(IE.IE_RESISTCOLD, 200); // NewStat's PERCENT reads the base (Actor.cpp:3413–3466)
 	reg.getOpcodeDesc(28).fn(
 		null,
 		percent,

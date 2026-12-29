@@ -1,6 +1,6 @@
 // A dark outline for creatures, paperdolls and items, and a coloured glow for creatures while Tab is held (owner
 // request 2026-12-23; packages/finer-pictures/docs/how-it-works.md § Outlines and glow). The ported engine stays as
-// it is: this wraps the one method that draws a creature's frames (Actor::DrawActorSprite, Actor.cpp:8325-8352) and
+// it is: this wraps the one method that draws a creature's frames (Actor::DrawActorSprite, Actor.cpp:8368-8392) and
 // tells the drawing layer how to show them (COPY_STYLE in packages/sdl/src/render/webgl.js). With nothing to add
 // every call goes straight through.
 // SPDX-License-Identifier: GPL-2.0-or-later

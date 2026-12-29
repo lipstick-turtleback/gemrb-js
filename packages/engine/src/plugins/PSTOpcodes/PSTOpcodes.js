@@ -129,7 +129,7 @@ function fx_move_view(_owner, _target, fx, ctx) {
 /** fx_stop_all_action (PSTOpcodes.cpp:1144–1152) — time stop, game injected. */
 function fx_stop_all_action(_owner, _target, fx, ctx) {
 	// PSTOpcodes.cpp:1146–1150 — core->GetGame()->TimeStop(nullptr, Parameter2 ? 0 : 0xffffffff).
-	// Game::timeStop is the ported law (Game.cpp:2137), so it is called on the game rather
+	// Game::timeStop is the ported law (Game.cpp:2221), so it is called on the game rather
 	// than through a seam nothing supplies (r1648 W10-OPC-12).
 	ctx.getGame()?.timeStop?.(null, fx.Parameter2 ? 0 : 0xffffffff);
 	return FX_RESULT.NOT_APPLIED;

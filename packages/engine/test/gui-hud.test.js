@@ -327,7 +327,7 @@ for (const [edition, install, env, packs] of [
 			"dialog icon padded with the BG2/EE blanks",
 		);
 
-		// BARTER_PC (Interface.cpp:3534) with no WIN_INV open: shopping icon 155.
+		// BARTER_PC (Interface.cpp:3532) with no WIN_INV open: shopping icon 155.
 		svc.getVar = (name) => (name === "BARTER_PC" ? p1.value : 0);
 		portraitBinding.refresh();
 		assert.equal(
@@ -474,7 +474,7 @@ for (const [edition, install, env, packs] of [
 		]);
 		// GUICommonWindows.py:288–291 is `import GUIINV; GUIINV.OpenInventoryWindow ()` — the
 		// game's own module, resolved the way Python's sys.path resolves it, i.e. through
-		// RunFunction (Interface.cpp:1959–1967); there is no facade member behind it.
+		// RunFunction (Interface.cpp:1964–1972); there is no facade member behind it.
 		assert.deepEqual(
 			runCalls.filter(([mod, fn]) => mod === "GUIINV" && fn === "OpenInventoryWindow"),
 			[["GUIINV", "OpenInventoryWindow"]],
@@ -505,7 +505,7 @@ for (const [edition, install, env, packs] of [
 			"a second selected PC is marked too",
 		);
 		// The target frame is authored but never enabled: EnablePortrait sets border 0 only, and the
-		// C++ enables border 0 for the hover pulse (GameControl.cpp:1317) — nothing in GemRB ever
+		// C++ enables border 0 for the hover pulse (GameControl.cpp:1324) — nothing in GemRB ever
 		// lights border 1 (PW-4, r1877). The port used to, for the current target.
 		assert.equal(b0.borders[0].enabled, true);
 		assert.equal(b0.borders[1].enabled, false);
@@ -538,7 +538,7 @@ for (const [edition, install, env, packs] of [
 		assert.equal(b0.portrait.dead, false);
 		pc1.damage(hp, 0, null, 0, 0, 0);
 		// STATE_DEAD itself lands in CheckOnDeath when the death animation ends
-		// (Actor.cpp:5839); set it directly like a finished death.
+		// (Actor.cpp:5877); set it directly like a finished death.
 		pc1.setBase(IE.IE_STATE_ID, IE.STATE_DEAD);
 		portraitBinding.refresh();
 		assert.equal(b0.portrait.dead, true);
@@ -556,7 +556,7 @@ for (const [edition, install, env, packs] of [
 		assert.equal(rows.length, Math.ceil(5 / cols));
 		assert.equal(rows[0].length, 5 % cols);
 
-		// GemRB.RestParty (GUIScript.cpp:11597–11635): the {Error, ErrorMsg,
+		// GemRB.RestParty (GUIScript.cpp:11617–11655): the {Error, ErrorMsg,
 		// Cutscene} dict RealRestPress consumes. Without an area the check is
 		// refused with the MayNotRest StrRef.
 		const refused2 = eng.guiScript.restParty(15, 0, 1);
@@ -564,7 +564,7 @@ for (const [edition, install, env, packs] of [
 		assert.equal(refused2.Cutscene, false);
 		assert.equal(typeof refused2.ErrorMsg, "number");
 		assert.ok(refused2.ErrorMsg > 0, "strings.2da resolves the refusal StrRef");
-		// GemRB.DisplayString (GUIScript.cpp:12052–12067) → the feedback sink
+		// GemRB.DisplayString (GUIScript.cpp:12072–12087) → the feedback sink
 		const shown = [];
 		eng.onDisplayString = (text) => shown.push(text);
 		eng.guiScript.displayString(refused2.ErrorMsg, ColorRed);
@@ -673,7 +673,7 @@ for (const [edition, install, env, packs] of [
 		win.getControl(0).performAction(ControlAction.Click);
 		assert.equal(eng.control.getTargetMode(), TargetMode.Talk);
 		// SetTargetMode installs the talk cursor on PORTWIN as a sprite
-		// (GameControl.cpp:1256–1282 → :2650–2658); drawing it is
+		// (GameControl.cpp:1263–1289 → :2650–2658); drawing it is
 		// WindowManager::DrawCursor's job (:499–529), pinned in the interaction chapter.
 		assert.equal(eng.control.getTargetActionCursor(TargetMode.Talk), cursors.getFrame(0, 18));
 		// attack button (row slot 1 is a weapon for the default row; find ACT_ATTACK)
@@ -826,7 +826,7 @@ for (const [edition, install, env, packs] of [
 		assert.ok(chu);
 		const manager = new WindowManager();
 		// MessageWindow.py:185,193 — the expand/contract buttons own global
-		// PGUP/PGDOWN hotkeys (Button.cpp:690–724), registered on the EventMgr.
+		// PGUP/PGDOWN hotkeys (Button.cpp:690–729), registered on the EventMgr.
 		const events = new EventMgr({ getMilliseconds: () => 0 });
 		manager.setEventMgr(events);
 		const loadWindow = (id) =>

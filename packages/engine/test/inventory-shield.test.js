@@ -81,7 +81,7 @@ test("CanEquipRanged: cursed weapon forces fist and fails", { skip }, async () =
 	assert.equal(r.bestSlot, Inv.getFistSlot());
 });
 
-test("UpdateShieldAnimation: weapon offhand is 2W unless blank; set only on change (Inventory.cpp:1911–1934)", async () => {
+test("UpdateShieldAnimation: weapon offhand is 2W unless blank; set only on change (Inventory.cpp:1925–1948)", async () => {
 	const { Inventory } = await import("../src/core/Inventory.js");
 	const { SLOT } = await import("../src/core/Inventory.js");
 	const weapons = new Set(["sword"]);
@@ -118,7 +118,7 @@ test("UpdateShieldAnimation: weapon offhand is 2W unless blank; set only on chan
 	assert.deepEqual(set.pop(), ["", 0]);
 });
 
-test("Inventory dump formats Usages as an fmt range and Flags as #x (Inventory.cpp:1734–1752)", async () => {
+test("Inventory dump formats Usages as an fmt range and Flags as #x (Inventory.cpp:1748–1766)", async () => {
 	const { CREItem, Inventory } = await import("../src/core/Inventory.js");
 	const inv = new Inventory({});
 	const item = new CREItem();

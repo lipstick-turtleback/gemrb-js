@@ -1,6 +1,6 @@
 // Wave 19 W19-S5-08 — one law in two halves: the decoder writes, the blitter keys.
 //
-// `PLTImporter::GetSprite2D` writes **every** pixel (PLTImporter.cpp:50–56):
+// `PLTImporter::GetSprite2D` writes **every** pixel (PLTImporter.cpp:54–60):
 //
 //	*dest++ = Palettes[palindex][intensity].b; … .g; … .r;
 //	if (intensity == 0xff) *dest++ = 0x00; else *dest++ = 0xff;
@@ -74,13 +74,13 @@ function pltSprite() {
 
 const pixelAt = (sprite, i) => [...sprite.pixels.subarray(i * 4, i * 4 + 4)];
 
-test("the decoder writes a pure-green palette entry instead of skipping it (PLTImporter.cpp:50–56)", () => {
+test("the decoder writes a pure-green palette entry instead of skipping it (PLTImporter.cpp:54–60)", () => {
 	const sprite = pltSprite();
 	assert.deepEqual(pixelAt(sprite, 0), [0, 255, 0, 255], "green, opaque: no decoder-side key");
 	assert.deepEqual(pixelAt(sprite, 1), [10, 20, 30, 255], "an ordinary entry is untouched");
 });
 
-test("transparency is the intensity byte alone and keeps the colour (PLTImporter.cpp:54–56)", () => {
+test("transparency is the intensity byte alone and keeps the colour (PLTImporter.cpp:58–60)", () => {
 	const sprite = pltSprite();
 	assert.deepEqual(
 		pixelAt(sprite, 2),
@@ -90,7 +90,7 @@ test("transparency is the intensity byte alone and keeps the colour (PLTImporter
 	assert.deepEqual(pixelAt(sprite, 3), [10, 20, 30, 0], "same rule for any palette colour");
 });
 
-test("the format carries upstream's zero alpha mask (PLTImporter.cpp:63–67)", () => {
+test("the format carries upstream's zero alpha mask (PLTImporter.cpp:69–73)", () => {
 	const { format } = pltSprite();
 	assert.equal(format.HasColorKey, true);
 	assert.equal(format.ColorKey, format.Gmask, "ColorKey = green_mask");

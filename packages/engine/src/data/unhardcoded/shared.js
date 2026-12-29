@@ -2,7 +2,7 @@
 // Upstream: unhardcoded/shared/ (vendored GemRB engine tables, not game data)
 // Vendored verbatim from GemRB (GPL-2.0-or-later)
 // `unhardcoded/shared/` of the pinned upstream checkout (commit
-// cf82209b9b668ffb3ff888dc64080214044cc304; see README "Upstream GemRB").
+// 874bf8de63c31a2ef9459548857f9b638f417774; see README "Upstream GemRB").
 // These are GemRB's own engine-distribution files, not game data — the real
 // engine mounts them as lowest-priority resource sources (Interface.cpp:328-401).
 //
@@ -170,7 +170,7 @@ SKIN       8          9          10         11         12         13         14 
 MAJOR      36         37         38         39         40         41         42         43         44         45         46         47         48         49         50         51         52         53         54         55         56         57         58         59         60         61         62         63         64         65         66         21         22         23         
 MINOR      36         37         38         39         40         41         42         43         44         45         46         47         48         49         50         51         52         53         54         55         56         57         58         59         60         61         62         63         64         65         66         21         22         23         
 
-// choosable gradient indices for each main color stat (the palette being Palette16 set in gemrb.ini)
+// choosable gradient indices for each main color stat (the palette being Palette12 set in gemrb.ini)
 `,
 	"clssplab.2da": `2DA V1.0
 6
@@ -262,6 +262,7 @@ TA_LB_OPTIONS		0xd7d7d7ff
 TA_LB_HOVER		0xffb400ff
 TA_LB_SELECTED		0x376400ff
 EMPTYCONTAINER		0xd7d7beff
+TA_LB_SPOKEN		0xa4a4a4ff
 
 # To add a new color apart of adding it here you must add also the following changes:
 # On the file DisplayMessage.h put the name of the color at the end of the enum.
@@ -780,7 +781,7 @@ Left_Interface        MessageWindow    ToggleMenuWindow                  0
 Toggle_AI             MenuWindow       AIPress                           0
 Hard_Pause            GUICommonWindows HardPausePressed                  0
 Location              GUICommon        LocationPressed                   0
-Chat_Window           GUIMP            *
+Chat_Window           GUIMP            *                                 0
 Center_Character      MenuWindow       OnLockViewPress                   0
 Spell_Slot_1          ActionsWindow    ActionQSpell1Pressed              0
 Spell_Slot_2          ActionsWindow    ActionQSpell2Pressed              0
@@ -1212,6 +1213,8 @@ Outdoors_Slap   FOREST          1.00    0.0     0.00        0.0
 0x6402  CSHD
 0x6403  CSHD
 0x6404  SSHD
+0x6405  CSHD
+0x6406  CSHD
 0x6500  CSHD
 0x6510  CSHD
 
@@ -1570,6 +1573,8 @@ VERTLEVELS      9       1        SpellLevel    SpellSchool    0
 174        0x104      140        141        ENTRIES!=(140||141)
 175        HITPOINTS  -1         4          CURRENTHP>=n
 176        HITPOINTS  -1         2          CURRENTHP<n
+
+// See gemrb/docs/en/Tables/splprot.txt for the details
 `,
 	"splwizkn.2da": `2DA V1.0
 0

@@ -136,8 +136,8 @@ export function updateAnimation(svc) {
 		return;
 	}
 	// GUICommonWindows.py:40 — GemRB.GetGameVar ("APPEARANCE"), i.e. the GAME
-	// GLOBAL dictionary (GemRB_GetGameVar → game->GetGlobal, GUIScript.cpp:4175–4182),
-	// not the GUI dictionary GetVar reads (GUIScript.cpp:4053–4065). The writers are
+	// GLOBAL dictionary (GemRB_GetGameVar → game->GetGlobal, GUIScript.cpp:4176–4183),
+	// not the GUI dictionary GetVar reads (GUIScript.cpp:4054–4066). The writers are
 	// GemRB.SetGlobal calls (InventoryCommon.py:111, 148), so a GetVar read here
 	// would never see a disguise at all.
 	const disguise = svc.GetGameVar?.("APPEARANCE") ?? 0;
@@ -263,7 +263,7 @@ export function setSelectionChangeHandler(handler, svc) {
 /** CloseTopWindow (GUICommonWindows.py:130–135) — only the focused top window
  * may be closed; the pause dial is refreshed afterwards.
  * — verified, unit-tested (r1879-topwindow-lifecycle.test.js) for the focus gate
- * both ways (HasFocus is a per-GetView snapshot, GUIScript.cpp:13529). */
+ * both ways (HasFocus is a per-GetView snapshot, GUIScript.cpp:13550). */
 export function closeTopWindow(svc) {
 	const window = getView("WIN_TOP", 0, svc);
 	if (window?.hasFocus?.()) {
@@ -324,7 +324,7 @@ export function topWindowClosed(window, svc) {
 	const invFeedback = getView("MsgSys", 1, svc);
 	if (svc.isIWD2 && invFeedback) {
 		// :160 — `smallMW.RemoveSubview(InvFeedback, True)` is RemoveView with delete
-		// (GUIClasses.py:160–161, GUIScript.cpp:1944–1949): the overlay leaves its window
+		// (GUIClasses.py:160–161, GUIScript.cpp:1945–1950): the overlay leaves its window
 		// *and* loses its "MsgSys" 1 alias (~View, View.cpp:35–47), so the next inventory
 		// opening rebuilds it (iwd2/MessageWindow.py:86–99). Only detaching it left the alias
 		// behind and the rebuild never ran (CHU-47).
@@ -514,9 +514,9 @@ export function snapPortraitWindow(snap, svc) {
 export function openInventoryWindowClick(btn, svc) {
 	svc.gameSelectPC?.(controlValue(btn), true, SELECT_REPLACE);
 	// `import GUIINV; GUIINV.OpenInventoryWindow ()` — Python's `sys.path` order makes the
-	// game's OWN GUIINV win over the shared one (GUIScript.cpp:13245), so the module cannot
+	// game's OWN GUIINV win over the shared one (GUIScript.cpp:13266), so the module cannot
 	// be imported statically here: a plain `./GUIINV.js` would pin every game to BG2's
-	// window. RunFunction is that same resolution (Interface.cpp:1959–1967), so the call
+	// window. RunFunction is that same resolution (Interface.cpp:1964–1972), so the call
 	// goes through it — an argument-less call passes the facade (GUIScript.cpp binding
 	// law). No host seam: an earlier revision consulted an invented
 	// `svc.openInventoryWindow`, which only the interim host ever filled.
@@ -556,7 +556,7 @@ export function buttonDragDestHandler(btn, svc) {
  * — verified, unit-tested (gui-common-windows.test.js). */
 export function portraitButtonOnPress(btn, svc) {
 	const pcID = controlValue(btn);
-	// GemRB.GameControlGetTargetMode () (GUICommonWindows.py:319, GUIScript.cpp:3231–3241).
+	// GemRB.GameControlGetTargetMode () (GUICommonWindows.py:319, GUIScript.cpp:3232–3242).
 	// The old read was `svc.gameControl.getTargetMode()` — no facade defines `gameControl`,
 	// so the armed-target test was always false and a targeting press selected instead of
 	// acting (r2094).

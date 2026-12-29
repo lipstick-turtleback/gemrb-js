@@ -118,7 +118,7 @@ table sets `_ignoreAreaAlias` and returns −1.
 
 `splprot.2da` into `{ stat, value, relation }` entries (the IWD IDS-targeting
 conditions consumed by `EffectQueue.checkIWDTargeting`). Column 0 is a stat NAME
-resolved by `TranslateStat` (`Interface.cpp:4154`); column 1 the unsigned value;
+resolved by `TranslateStat` (`Interface.cpp:4152`); column 1 the unsigned value;
 column 2 the `DiffMode` relation. `GetSpellProt` lazily loads the table and
 returns `badEntry` for an out-of-range index (`GameData.cpp:660-670`); the index
 is a `uint16_t` upstream (`GameData.h:130`), so a negative argument wraps and
@@ -132,7 +132,7 @@ misses too. `badEntry` is **not zeroed**: the
 transcribed `IE` registry — a numeric cell is the index, a name tries the bare
 then `IE_`-prefixed key. A name that resolves nowhere logs a WARNING and yields
 `0xffffffff`, which is upstream's `~0` from `Symbol::GetValue`
-(`Interface.cpp:4163-4170`), **not** 0: callers compare against the sentinel.
+(`Interface.cpp:4161-4168`), **not** 0: callers compare against the sentinel.
 The same module-level `translateStat` serves `readDamageTypeTable`,
 `readSpellProtTable`, `getItemUse` and `resolveStatBonus`
 (`packages/engine/src/core/GameData.js:809,1184,1589,1913`).
@@ -157,7 +157,7 @@ Pinned by `batch284-gamedata-itemsnd.test.js`:
   (`size − 4 + digit`). The col bound is checked against the **original**
   `itemType` before the remap (upstream quirk kept).
 
-## GetItemUse — `GameData.cpp:962–993`
+## GetItemUse — `GameData.cpp:966–997`
 
 `itemuse.2da` into `{ stat, table, mcol, vcol, which }` usability rows (column 0 a
 stat name via `TranslateStat`), cached; `which` is clamped to 0/1 (1 = kit) "to

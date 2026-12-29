@@ -52,7 +52,7 @@ test("every BG2 demo CRE round-trips byte-identically", { skip }, async () => {
 	let ok = 0;
 	for (const { resRef, bytes } of cres) {
 		const out = serializeCre(parseCre({ name: resRef, bytes }));
-		// ReadResRef = ReadRTrimString (DataStream.h:36,142) rtrims and FixedSizeString::
+		// ReadResRef = ReadRTrimString (DataStream.h:36,149) rtrims and FixedSizeString::
 		// erase NUL-fills (CString.h:147–152), and WriteResRef writes all 8 bytes — so a
 		// space-padded resref field in the original file writes back NUL-padded, exactly
 		// like upstream. Allow only that space→NUL transformation; anything else fails.
@@ -171,7 +171,7 @@ test("every BG2 demo CRE survives load + PutActor with its meaning and is a fixp
 	const services = { gameData: { loadTable: (name) => (name === "slottype" ? slottype : null) } };
 	const write = (name, bytes) =>
 		putActor(importCreature(parseCre({ name, bytes }), services), services);
-	// BG1/BG2 keep only the low three item flag bits (CREImporter.cpp:1997–2006).
+	// BG1/BG2 keep only the low three item flag bits (CREImporter.cpp:2002–2011).
 	const slots = (c) =>
 		c.itemSlots
 			.slice(0, 38)

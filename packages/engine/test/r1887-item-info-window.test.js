@@ -150,7 +150,7 @@ function harness({
 				ItemIcon: "ISW1H01",
 				DescriptionIcon: "ISW1H01D",
 				getExtHeader: () => null,
-				// GemRB.GetItem publishes strrefs (GUIScript.cpp:9127–9131), and every real Item
+				// GemRB.GetItem publishes strrefs (GUIScript.cpp:9146–9150), and every real Item
 				// carries its LoreToID; 100 keeps the lore check from identifying it here.
 				LoreToID: 100,
 				getItemName: (identified) => (identified ? 501 : 500),
@@ -161,7 +161,7 @@ function harness({
 			getAnySprite: (ref) => (ref ? { ref, Frame: { x: 0, y: 0, w: 8, h: 8 } } : null),
 			// itemFunction's CAN_STUFF arm asks for the bag's store file (:9200).
 			exists: () => true,
-			// Interface::SetCurrentStore's lookup (Interface.cpp:3527).
+			// Interface::SetCurrentStore's lookup (Interface.cpp:3525).
 			getStore: (ref) => ({ Name: ref }),
 			// the resolver's home, which GemRB.GetItem's Function bits read (r2132)
 			services: { resolveEffect: () => 146 },

@@ -1,8 +1,8 @@
 // r2101 — INV-30…35: every GetItem hands out a reference-counted Item, and every path owes it a
 // FreeItem (core/Cache.h:38, GameData.cpp:174–177; the law is stated in
 // packages/engine-docs/mechanics/items/inventory.md). The port kept it inside Inventory.js and broke it at
-// the item/container seams: DropDraggedItem's seven exits (GUIScript.cpp:9514→9615), the drag
-// cursor's icon lookups (Interface.cpp:183–190), SetItemIcon (GUIScript.cpp:6522→6587, item2 at
+// the item/container seams: DropDraggedItem's seven exits (GUIScript.cpp:9533→9615), the drag
+// cursor's icon lookups (Interface.cpp:183–190), SetItemIcon (GUIScript.cpp:6540→6587, item2 at
 // :6558–6563), GetContainerItem (:6850→6860), OverrideSound (:6866→6879) and the store's
 // RechargeItem/IdentifyItem (Store.cpp:239→260, :269→277) plus the STO record's junk test
 // (STOImporter.cpp:111–121). Each case below counts the releases a scene performs.
@@ -139,7 +139,7 @@ test("r2101/INV-32: SetItemIcon releases the item, and item2 on its own path", (
 		setHotKey() {},
 	};
 	setItemIcon(gs, btn, "SW1H01", 0);
-	assert.equal(gameData.frees.length, 1, "GUIScript.cpp:6587");
+	assert.equal(gameData.frees.length, 1, "GUIScript.cpp:6605");
 	setItemIcon(gs, btn, "SW1H01", 4, 0, 0, "SW1H02");
 	assert.equal(gameData.frees.length, 3, "the second item is released too (:6563)");
 });
@@ -156,7 +156,7 @@ test("r2101/INV-33: GetContainerItem releases before returning its projection", 
 	const gs = { ...mkGs(gameData), getCurrentContainer: () => container };
 	const dict = getContainerItem(gs, null, 0);
 	assert.equal(dict.ItemName, 100, "the projection still resolves the names");
-	assert.equal(gameData.frees.length, 1, "GUIScript.cpp:6860");
+	assert.equal(gameData.frees.length, 1, "GUIScript.cpp:6878");
 });
 
 test("r2101/INV-35: Store recharge/identify release, and the STO junk test releases", () => {

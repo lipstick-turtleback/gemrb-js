@@ -2,9 +2,9 @@
 // r2111 — round 21 pins (audit: docs/engine/archive/audits/audit-round21-audio-fog-modals-2026-12-16.md).
 //
 //   AUD-F1   the named-channel PlaySound arm plays through `Play` with that channel's preset
-//            (GUIScript.cpp:3752–3777).
+//            (GUIScript.cpp:3753–3778).
 //   AUD-F2   the playlist comparisons are `strnicmp`, i.e. case-insensitive (MUSImporter.cpp:264–270).
-//   FOG21-F1 EnableFogDither writes the **static** GameControl.DebugFlags (Actions.cpp:7345–7353).
+//   FOG21-F1 EnableFogDither writes the **static** GameControl.DebugFlags (Actions.cpp:7373–7381).
 //   LC-F1/F2 a modal press returns the bar to UAW_STANDARD and clears SettingButtons.
 
 import assert from "node:assert/strict";

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins characters/progression.md §"XP awards and level-up" against the shipped BG2:EE tables
 // and the C++ rounding rules:
-//   Actor.cpp:8172–8208 AddExperience — truncate the (100+bonus) product, add the base, then
+//   Actor.cpp:8215–8251 AddExperience — truncate the (100+bonus) product, add the base, then
 //   cap at xpcap.2da's VALUE for the ACTIVE class (`:1895`, `:1936`/`:2004`);
-//   Actor.cpp:5162–5190 GetXPLevel — mean of the class levels, +0.5 then truncate;
+//   Actor.cpp:5200–5228 GetXPLevel — mean of the class levels, +0.5 then truncate;
 //   GUICG2.py:156–172 / LUCommon.py:250–260 — the starting-XP split and the level lookup;
-//   LevelUp.py:201–234 — the HLA count from lunumab.2da FIRST_LEVEL/RATE.
+//   LevelUp.py:192–225 — the HLA count from lunumab.2da FIRST_LEVEL/RATE.
 // Literal vectors over the real xplevel/xpcap/lunumab cells; nothing is read back from the
 // implementation's own formula.
 
@@ -162,9 +162,9 @@ test("xpcap: 8,000,000 per class over a 2,950,000 default, applied after the bas
 	assert.equal(cap.queryFieldSigned("FIGHTER", "VALUE"), 8000000);
 	assert.equal(cap.queryFieldSigned("MAGE", "VALUE"), 8000000);
 	// The 2DA's default cell is SoA's cap: a class row the table does not list falls back to it
-	// (Actor.cpp:1936/2004 read the class row, and a 0 there disables the cap entirely).
+	// (Actor.cpp:1939/2004 read the class row, and a 0 there disables the cap entirely).
 	assert.equal(cap.queryFieldSigned("NO_SUCH_CLASS", "VALUE"), 2950000);
-	// The cap is on the total after the award is added to the base (Actor.cpp:8200–8206).
+	// The cap is on the total after the award is added to the base (Actor.cpp:8243–8249).
 	const actor = xpActor({ base: 7999500, xpCap: [8000000], classcount: 1 });
 	Actor.prototype.addExperience.call(actor, 1001, 0);
 	assert.equal(actor.BaseStats[IE.IE_XP], 8000000);
@@ -198,20 +198,20 @@ test("AddExperience truncates the percentage product toward zero", () => {
 
 test("the reported level is the class-level mean rounded half up", () => {
 	const level = (summary) => Actor.prototype.getXPLevel.call(levelActor(summary), false, null);
-	// Actor.cpp:5187 — stat_t(average / (float)clscount + 0.5), i.e. half up, not floor.
+	// Actor.cpp:5225 — stat_t(average / (float)clscount + 0.5), i.e. half up, not floor.
 	assert.equal(level({ levels: [7] }), 7);
 	assert.equal(level({ levels: [7, 8], multiclass: 0b011 }), 8); // 7.5 -> 8, floor would say 7
 	assert.equal(level({ levels: [8, 8], multiclass: 0b011 }), 8);
 	assert.equal(level({ levels: [8, 9], multiclass: 0b011 }), 9); // 8.5 -> 9
 	assert.equal(level({ levels: [7, 7, 8], multiclass: 0b111 }), 7); // 22/3 = 7.33
 	assert.equal(level({ levels: [9, 9, 9], multiclass: 0b111 }), 9);
-	// A dual class counts the second class only once it is nonzero (Actor.cpp:5174–5179).
+	// A dual class counts the second class only once it is nonzero (Actor.cpp:5212–5217).
 	assert.equal(level({ levels: [7, 8], playerClass: true, mcFlags: IE.MC_WAS_FIGHTER }), 8);
 	assert.equal(level({ levels: [7, 0], playerClass: true, mcFlags: IE.MC_WAS_FIGHTER }), 7);
 	// The modified view reads Modified; the base view reads BaseStats.
 	const modified = levelActor({ levels: [1] });
 	assert.equal(Actor.prototype.getXPLevel.call(modified, true, null), 101);
-	// IWD2 answers its own stat instead of averaging (Actor.cpp:5167–5169).
+	// IWD2 answers its own stat instead of averaging (Actor.cpp:5205–5207).
 	const iwd2 = levelActor({ levels: [3, 4], sum: 7 });
 	iwd2.creVersion = CREVersion.V2_2;
 	assert.equal(Actor.prototype.getXPLevel.call(iwd2, false, null), 7);
@@ -250,7 +250,7 @@ test("the starting-XP split divides by the class count and reads each class row"
 });
 
 test("the HLA count is levels at or past FIRST_LEVEL, floor-divided by RATE", async (t) => {
-	// LevelUp.py:202–234 over a literal lunumab: a single class sums the levels that reached
+	// LevelUp.py:193–225 over a literal lunumab: a single class sums the levels that reached
 	// FIRST_LEVEL (or just the gained ones when it was already there), then divides by RATE.
 	const lunumab = table2da(
 		["FIGHTER", "MAGE", "MULTI2FIGHTER", "MULTI2MAGE"],
@@ -271,9 +271,9 @@ test("the HLA count is levels at or past FIRST_LEVEL, floor-divided by RATE", as
 	assert.equal(getHLACount(null, fighter(19, 20), svc), 0);
 	assert.equal(getHLACount(null, fighter(19, 21), svc), 1); // 2 / 2
 	assert.equal(getHLACount(null, fighter(21, 22), svc), 0); // already there: 1 gained / 2
-	// Short of FIRST_LEVEL at all: zero, and the whole count is abandoned (LevelUp.py:223–226).
+	// Short of FIRST_LEVEL at all: zero, and the whole count is abandoned (LevelUp.py:214–217).
 	assert.equal(getHLACount(null, fighter(17, 18), svc), 0);
-	// No ToB resources: 0 before the table is even read (GameCheck.HasTOB, LevelUp.py:203).
+	// No ToB resources: 0 before the table is even read (GameCheck.HasTOB, LevelUp.py:194).
 	assert.equal(getHLACount(null, fighter(19, 25), { ...svc, hasResource: () => false }), 0);
 	const map = await tables();
 	if (!map) return t.skip("no BG2:EE install for the shipped cells");

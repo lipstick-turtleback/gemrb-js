@@ -2,7 +2,7 @@
 // packages/engine-docs/mechanics/world/rest-encounters.md §"ARE V1 record" — the 228-byte rest/spawn
 // block as bytes. The pointer lives at ARE-file offset 0xC0 (192), the block starts there and
 // runs 32 label + 40 strrefs + 80 names + 18 scalar bytes + 2+56 tail; offsets below are
-// relative to the block (AREImporter.cpp:522–542,1525–1526,2536–2555). The EE extension at
+// relative to the block (AREImporter.cpp:513–533,1516–1517,2527–2546). The EE extension at
 // +172 (flag word) and +174–183 (ten weights) is modelled by NearInfinity but never read by
 // GemRB, so this file pins that the port exposes no field for it and writes zeros there.
 import assert from "node:assert/strict";
@@ -14,7 +14,7 @@ import {
 	serializeAre,
 } from "@gemrb-js/engine/plugins/AREImporter/AREFormat.js";
 
-const STRIDE = 228; // AREImporter.cpp:1696–1697, 2536–2555
+const STRIDE = 228; // AREImporter.cpp:1687–1688, 2536–2555
 const POINTER_OFFSET = 0xc0; // the ARE header dword that holds the block address
 const R = 320; // where this fixture puts the block: after the 0x11c header
 
@@ -29,7 +29,7 @@ function buildRecord({ creatureNum = 3, eeBytes = null } = {}) {
 	bytes.set(ascii("AREAV1.0"), 0);
 	const view = new DataView(bytes.buffer);
 	view.setUint32(POINTER_OFFSET, R, true);
-	bytes.fill(0x41, R, R + 32); // label: skipped on load (AREImporter.cpp:1525)
+	bytes.fill(0x41, R, R + 32); // label: skipped on load (AREImporter.cpp:1516)
 	for (let i = 0; i < MAX_RESCOUNT; i++) view.setUint32(R + 32 + 4 * i, 410 + i, true);
 	for (let i = 0; i < MAX_RESCOUNT; i++) bytes.set(ascii(`SPAWN${i}`), R + 72 + 8 * i);
 	view.setUint16(R + 0x98, creatureNum, true); // CreatureNum
@@ -112,7 +112,7 @@ test("the EE flag word at +172 and the weights at +174..183 are not read", () =>
 	]);
 });
 
-test("CreatureNum is clamped to ten on load (AREImporter.cpp:535–537)", () => {
+test("CreatureNum is clamped to ten on load (AREImporter.cpp:526–528)", () => {
 	const num = (raw) => {
 		const { bytes } = buildRecord({ creatureNum: raw });
 		const are = parseAre({ name: "AR0001", bytes });
@@ -154,7 +154,7 @@ test("the writer emits one 228-byte block, zero-fills the EE region, and round-t
 });
 
 test("a zero rest pointer leaves the object null instead of reading offset 32 (PRST-2)", () => {
-	// AREImporter.cpp:1525 seeks to RestHeader + 32 unconditionally, so R = 0 makes GemRB
+	// AREImporter.cpp:1516 seeks to RestHeader + 32 unconditionally, so R = 0 makes GemRB
 	// read the area-name field at 0x10..0x2f as a rest header. The port gates on the
 	// pointer, which is the deliberate divergence the page's Installed-data census counts
 	// (17 BG:EE areas with R = 0). Bytes at 32 must never become a block.

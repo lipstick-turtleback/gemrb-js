@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1837 (plan §7.1 step 2): the last five StatTriggerLinks markers, which all need inventory or
-// item-data seams. Oracles: HasItemCategory (Triggers.cpp:4699–4727), CanTurn (:4805–4817),
+// item-data seams. Oracles: HasItemCategory (Triggers.cpp:4709–4737), CanTurn (:4805–4817),
 // CanEquipRanged (:4819–4829), CurrentAmmo (:4676–4696), INI (:4765–4778).
 
 import assert from "node:assert/strict";
@@ -31,7 +31,7 @@ const rt = ({ target = null, game = null } = {}) => ({
 
 const trig = (o = {}) => ({ int0Parameter: 0, int1Parameter: 0, ...o });
 
-test("HasItemCategory scans slots for the type, honouring the EQUIPPED filter (Triggers.cpp:4699–4727)", () => {
+test("HasItemCategory scans slots for the type, honouring the EQUIPPED filter (Triggers.cpp:4709–4737)", () => {
 	const freed = [];
 	const entries = [
 		{ ItemResRef: "SW1H01", Flags: 0 },
@@ -76,7 +76,7 @@ test("HasItemCategory scans slots for the type, honouring the EQUIPPED filter (T
 	);
 });
 
-test("CanTurn gates on undead-or-fallen-paladin before the level difference (Triggers.cpp:4805–4817)", () => {
+test("CanTurn gates on undead-or-fallen-paladin before the level difference (Triggers.cpp:4815–4827)", () => {
 	const turner = (level, alignment) =>
 		mkActor({ stats: { [IE.IE_TURNUNDEADLEVEL]: level, [IE.IE_ALIGNMENT]: alignment } });
 	// An undead target skips the paladin gate entirely.
@@ -109,7 +109,7 @@ test("CanTurn gates on undead-or-fallen-paladin before the level difference (Tri
 	);
 });
 
-test("CanEquipRanged asks the inventory and answers with its ok flag (Triggers.cpp:4819–4829)", () => {
+test("CanEquipRanged asks the inventory and answers with its ok flag (Triggers.cpp:4829–4839)", () => {
 	const withInventory = (ok) => mkActor({ inventory: { canEquipRanged: () => ({ ok }) } });
 	assert.equal(handlers.canequipranged(withInventory(true), trig()), 1);
 	assert.equal(handlers.canequipranged(withInventory(false), trig()), 0);
@@ -120,7 +120,7 @@ test("CanEquipRanged asks the inventory and answers with its ok flag (Triggers.c
 	);
 });
 
-test("CurrentAmmo only fires for a missile weapon and asks its ammo slot (Triggers.cpp:4676–4696)", () => {
+test("CurrentAmmo only fires for a missile weapon and asks its ammo slot (Triggers.cpp:4686–4706)", () => {
 	const inventory = {
 		getEquippedSlot: () => 4,
 		hasItemInSlot: (ref, slot) => ref === "AROW01" && slot === 5,
@@ -178,7 +178,7 @@ test("CurrentAmmo only fires for a missile weapon and asks its ammo slot (Trigge
 	);
 });
 
-test("INI answers 0 when the game exposes no baldur/engine lua stream (Triggers.cpp:4765–4778)", () => {
+test("INI answers 0 when the game exposes no baldur/engine lua stream (Triggers.cpp:4775–4788)", () => {
 	// The stream is cached module-wide on first use, so this anchor test must run against a
 	// runtime with no game data at all — the branch hosts without the lua config take.
 	const gameData = { getResourceStream: () => null };

@@ -32,7 +32,7 @@ import { learnSpellCopies } from "./Spellbook.js";
 const HLA = { name: "HLA", opcode: -1 };
 const LOCKED_COLOR = new Color(200, 0, 0, 100);
 
-/** LevelUp.py:201–234: count each class's levels at or beyond FIRST_LEVEL. */
+/** LevelUp.py:192–225: count each class's levels at or beyond FIRST_LEVEL. */
 export function getHLACount(pc, classes, svc) {
 	if (!hasTOB(svc) || !classes.length) return 0;
 	const table = svc.gameData.loadTable("lunumab", true);

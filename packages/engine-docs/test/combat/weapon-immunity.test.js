@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins combat/weapon-immunity.md: the item-flag space is the ITM flag space shifted by
-// eight bits (Item.h:30–40, Inventory.h:87–99, Interface.cpp:3336), op 120's
-// first-apply decode table (FXOpcodes.cpp:3922–3979) and the EffectQueue block law
-// (EffectQueue.cpp:1988–2010).
+// eight bits (Item.h:30–40, Inventory.h:87–99, Interface.cpp:3335), op 120's
+// first-apply decode table (FXOpcodes.cpp:3937–3994) and the EffectQueue block law
+// (EffectQueue.cpp:1991–2013).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect, EffectQueue, FX_RESULT } from "@gemrb-js/engine";
@@ -32,7 +32,7 @@ test("the inventory flag space is exactly the ITM flag space shifted eight bits"
 		],
 		[0x200, 0x1000, 0x4000, 0x10000, 0x20000],
 	);
-	// Interface.cpp:3336 — the slot flags are the item flags shifted into place.
+	// Interface.cpp:3335 — the slot flags are the item flags shifted into place.
 	for (const [itm, inv] of [
 		[IE_ITEM.TWO_HANDED, IE_INV_ITEM.TWOHANDED],
 		[IE_ITEM.CURSED, IE_INV_ITEM.CURSED],
@@ -100,7 +100,7 @@ function guarded(records) {
 				Parameter1: parameter1,
 				Parameter3: parameter3,
 				Parameter4: parameter4,
-				TimingMode: timing ?? 1, // 1 is live (fx_live, EffectQueue.cpp:1300–1304)
+				TimingMode: timing ?? 1, // 1 is live (fx_live, EffectQueue.cpp:1303–1307)
 			}),
 		);
 	}

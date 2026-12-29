@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1595 — Movable movement-cluster verification pins:
-// WalkTo (Movable.cpp:783–845), OnPathCalculated (:699–779), DoStep (:319–546),
+// WalkTo (Movable.cpp:768–830), OnPathCalculated (:699–779), DoStep (:319–546),
 // RandomWalk (:855–928). Audited branch-for-branch against upstream; these tests
 // pin the laws: rate-limit/failed-search one-shot/pathAbandoned/same-cell guards,
 // the four OnPathCalculated request types, DoStep's scheduler pickup, zero-delta,

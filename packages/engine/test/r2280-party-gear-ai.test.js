@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2280: createPartyMember's starting gear goes through the chargen gear law (GiveEquipment's
 // rows, CharGenEnd.py:170–227 → giveStartingItem), its AI script is set as
-// GemRB.SetPlayerScript does (SCR_CLASS, ai — GUIScript.cpp:6235–6245), and every EE
+// GemRB.SetPlayerScript does (SCR_CLASS, ai — GUIScript.cpp:6253–6263), and every EE
 // profile reads upstream's override/bg2ee/itemtype.2da instead of the game's EE-format
 // ITEMTYPE.2DA, whose SLOT column admitted only shields to equipment slots.
 // Real-data checks: GRB_TEST_EE=1 with the local BG2:EE / IWD:EE installs.

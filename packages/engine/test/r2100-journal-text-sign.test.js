@@ -1,5 +1,5 @@
 // r2100 — JRNL-DICT-SIGN-1: GemRB.GetJournalEntry hands the window signed fields.
-// GUIScript.cpp:5055–5057 builds the dict with `"Text", (signed) je->Text` and `"GameTime",
+// GUIScript.cpp:5073–5075 builds the dict with `"Text", (signed) je->Text` and `"GameTime",
 // je->GameTime` through a `"i"` vararg slot, i.e. both are ints; the port passed the raw
 // ieDword, so an INVALID text (-1) read 4294967295 and a large game time read unsigned.
 // SPDX-License-Identifier: GPL-2.0-or-later

@@ -10,7 +10,7 @@
 //   * the note says the row was right at the time and landed in r1766, and does not call it stale;
 //   * recording it against the archive row, which still says "fixed r1766";
 //   * the body it describes is really there — a RULES_3ED area entry gains its MC flags and the
-//     EA_EVILCUTOFF, and a BG2 entry gains none of them. That is the block `AREImporter.cpp:1137–1161`
+//     EA_EVILCUTOFF, and a BG2 entry gains none of them. That is the block `AREImporter.cpp:1128–1152`
 //     names, already behaviourally pinned by r1766-wave16-b2b3.test.js, re-asserted here because
 //     the comment's whole claim is "the body landed".
 // SPDX-License-Identifier: GPL-2.0-or-later

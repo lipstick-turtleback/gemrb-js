@@ -16,12 +16,12 @@ const REFRESH_TIMEOUT_MS = 1500;
 /**
  * The display refresh rate in Hz from the median requestAnimationFrame interval —
  * what SDL_GetCurrentDisplayMode reports natively. Resolves 0 (unknown, which GemRB
- * handles: SDL20Video.cpp:245–248) when rAF is missing or stalls past the bound,
+ * handles: SDL20Video.cpp:247–250) when rAF is missing or stalls past the bound,
  * logging why (rule 12).
  *
  * A hidden page gets no rAF callbacks, yet its display still has a rate. Sampling then
  * would report 0, and GemRB's CreateSDLDisplay returns before its SDL_StopTextInput at
- * 0 Hz (SDL20Video.cpp:246–255), leaving text input on and swallowing printable hotkeys.
+ * 0 Hz (SDL20Video.cpp:248–257), leaving text input on and swallowing printable hotkeys.
  * So a hidden page waits until it is visible before sampling (audit SWA-20).
  * @param {((cb: (t: number) => void) => unknown)|undefined} [raf]
  * @param {number} [timeoutMs] bound on the sampling once it starts
@@ -114,13 +114,23 @@ export async function createCanvasSDL(
 		createWebGLBackend,
 		density: renderer === "webgl" ? density : 1,
 		// A program may take 0 for a failure and stop its setup there: GemRB then leaves text input on, and no letter works as
-		// a hot key for the whole session (SDL20Video.cpp:246–255). 60 Hz is the likeliest rate of a browser that gave none.
+		// a hot key for the whole session (SDL20Video.cpp:248–257). 60 Hz is the likeliest rate of a browser that gave none.
 		refreshRate: () => refreshRate || 60,
 		setFullscreen: (on) => setCanvasFullscreen(canvas, on),
 		captureMouse: canvasMouseCapture(canvas), // SDL_CaptureMouse → pointer capture
 		pumpEvents: createGamepadPump(), // SDL_PumpEvents → SDL_JoystickUpdate
 		showCursor: (on) => {
 			canvas.style.cursor = on ? "" : "none"; // SDL_ShowCursor
+		},
+		setTextInputRect: ({ x, y, w, h }) => {
+			// The IME expects viewport coordinates when an EditContext is attached.
+			if (!canvas.editContext) return;
+			const box = canvas.getBoundingClientRect();
+			const sx = (box.width * videoHost.density) / canvas.width,
+				sy = (box.height * videoHost.density) / canvas.height;
+			canvas.editContext.updateControlBounds(
+				new DOMRect(box.x + x * sx, box.y + y * sy, w * sx, h * sy),
+			);
 		},
 		setWindowTitle: (title) => {
 			if (canvas.ownerDocument) canvas.ownerDocument.title = title; // Emscripten_SetWindowTitle

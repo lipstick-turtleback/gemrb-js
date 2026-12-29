@@ -34,7 +34,7 @@ test("both registries are two-field { name, function } entries, and neither has 
 	skip: !existsSync(native) && "GemRB checkout absent",
 }, () => {
 	// The page's shape claim: ObjectLink and IDSLink carry name + function only, unlike the
-	// three-field ActionLink/TriggerLink (GameScript.cpp:1123–1264 and :1266–1282 vs :487, :56).
+	// three-field ActionLink/TriggerLink (GameScript.cpp:1127–1268 and :1266–1282 vs :487, :56).
 	const lines = readFileSync(new URL("GameScript.cpp", native), "utf8").split("\n");
 	const block = (declaration) => {
 		const start = lines.findIndex((line) => line.includes(declaration));

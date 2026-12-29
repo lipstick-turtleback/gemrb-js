@@ -367,7 +367,7 @@ test("Test_PathFinder.cpp:860 — minDistance ends the route short of the goal, 
 });
 
 // ── r1621: ClearSearchMapFor's neighbour-restore radius is MAX_CIRCLE_SIZE
-// (Interface.h:194 = 3), NOT TileProps.h's MAX_CIRCLESIZE (8) — PathFinder.cpp:660/686 ──
+// (Interface.h:196 = 3), NOT TileProps.h's MAX_CIRCLESIZE (8) — PathFinder.cpp:660/686 ──
 
 test("PathFinder.cpp:686 — pixel overload repaints only actors within 3*3*16 = 144 px", () => {
 	const paints = [];

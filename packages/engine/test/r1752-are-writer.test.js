@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Wave-14 batch B5 (part 1) — the ARE writer's header/section laws:
 //   S3-04: InfoPointsOffset/EntrancesOffset/VerticesOffset are written unconditionally and the
-//          0xe4 RestHeader block always exists (AREImporter.cpp:1696–1697,1830–1838,1867–1868),
+//          0xe4 RestHeader block always exists (AREImporter.cpp:1687–1688,1821–1829,1858–1859),
 //          instead of the port's `Count ? Offset : 0` / conditional block.
-//   S3-03: the PST automap fill (`0xffffffff` before the note table, AREImporter.cpp:1869–1874)
+//   S3-03: the PST automap fill (`0xffffffff` before the note table, AREImporter.cpp:1860–1865)
 //          lets a PST area round-trip; the reserved tail shrinks from 56 to 52 bytes.
 //   S3-06: door-sound sanitising compares only DEF_OPEN/DEF_HOPEN and DEF_CLOSE/DEF_HCLOSE
-//          (AREImporter.cpp:1930–1941), not every row of defsound.2da.
+//          (AREImporter.cpp:1921–1932), not every row of defsound.2da.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -158,18 +158,18 @@ test("a V9.1 area round-trips: big header, OrigAreaDifficulty, area-script stub 
 		entities,
 	});
 	const header = parseAre({ name: "AR4000", bytes: out });
-	// AREImporter.cpp:1690 — headersize = version (V9_1 = 16) + 0x11c; the actor stub is the
+	// AREImporter.cpp:1681 — headersize = version (V9_1 = 16) + 0x11c; the actor stub is the
 	// first section, so its offset is exactly the header end.
 	assert.equal(header.actorStubOffset, 0x11c + 16, "the V9.1 header is 16 bytes bigger");
 	assert.equal(header.origAreaDifficulty, 0x0003_0002, "OrigAreaDifficulty (:302)");
 	const back = parseAreEntities(out, header);
 	assert.equal(back.actors.length, 1);
-	// AREImporter.cpp:1090–1099 — iwd2's stub tail is the area script + 120 reserved bytes
+	// AREImporter.cpp:1081–1090 — iwd2's stub tail is the area script + 120 reserved bytes
 	assert.equal(back.actors[0].areaScript, "AR4000", "the SCR_AREA slot survives");
 	assert.equal(back.actors[0].altName, "", "no alternate name in a V9.1 stub");
 });
 
-test("iwd2 door flags are remapped in and out of a V9.1 file (S3-02, AREImporter.cpp:434–455)", () => {
+test("iwd2 door flags are remapped in and out of a V9.1 file (S3-02, AREImporter.cpp:425–446)", () => {
 	const bytes = new Uint8Array(
 		readFileSync(
 			new URL("../../formats/test/fixtures/gemrb-demo/override/AR0100.ARE", import.meta.url),
@@ -219,7 +219,7 @@ test("PST map-animation flags are remapped on load and the raw bits kept (S3-11)
 		hasFeature: (flag) => flag === GFFlags.AUTOMAP_INI,
 	});
 	const [anim] = pst.animations;
-	// AREImporter.cpp:1637–1676 — Sync is always on, Active kept, BLEND→BlendBlack, NO_WALL→NoWall
+	// AREImporter.cpp:1628–1667 — Sync is always on, Active kept, BLEND→BlendBlack, NO_WALL→NoWall
 	assert.equal(anim.originalFlags, 0x100 | 8 | 1, "the raw bits are kept for resave");
 	assert.equal(anim.flags & 16, 16, "A_ANI_SYNC is forced on");
 	assert.equal(anim.flags & 1, 1, "Active is copied");

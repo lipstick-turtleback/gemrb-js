@@ -6,10 +6,10 @@
 // `GetFrameHeight`, `SliderPxRange`, `IsPerPixelScrollable` and the mouse/key handlers. There
 // is no back-reference to a TextArea anywhere in the class: upstream's bar↔area link is the
 // CHU control record, resolved once at import (`CHUImporter.cpp:274–288` →
-// `GetLinkedControl`), and the runtime parent is the `ScrollView` (`TextArea.cpp:678`).
+// `GetLinkedControl`), and the runtime parent is the `ScrollView` (`TextArea.cpp:686`).
 //
 // The port carried all three invented members with four write sites and — in `src/` — zero
-// reads: `ScrollBar.js:42,43,68–70`, `TextArea.js:305,800`, `CHUImporter.js:523`. (The
+// reads: `ScrollBar.js:42,43,68–70`, `TextArea.js:309,800`, `CHUImporter.js:523`. (The
 // audit's "zero reads in test" was slightly off: three test files read `bar.textarea` as a
 // convenient handle. Those now read the area by its own control id, which is what the CHU
 // record gives them.) This pin holds the deletion and the surviving link law.
@@ -37,12 +37,12 @@ test("a ScrollBar carries none of the three invented members", () => {
 	}
 });
 
-test("setScrollbar links the area and the ScrollView, not the bar (TextArea.cpp:652–678)", () => {
+test("setScrollbar links the area and the ScrollView, not the bar (TextArea.cpp:660–686)", () => {
 	const area = new TextArea(new Region(), { LineHeight: 11 });
 	const bar = new ScrollBar(new Region());
 	area.setScrollbar(bar);
 	assert.equal(area.scrollbar, bar, "the area holds the bar");
-	assert.equal(area.scrollview.vscroll, bar, "the ScrollView holds it too (TextArea.cpp:678)");
+	assert.equal(area.scrollview.vscroll, bar, "the ScrollView holds it too (TextArea.cpp:686)");
 	assert.equal("textarea" in bar, false, "the bar holds no back-pointer");
 });
 

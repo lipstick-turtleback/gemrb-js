@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1601 — CharAnimations AvatarTableLoader shadows.2da + wingbuff.2da merges
-// (CharAnimations.cpp:181–216), previously recorded as "NOT ported" in
+// (CharAnimations.cpp:193–228), previously recorded as "NOT ported" in
 // Avatars.js. shadows.2da maps an animId row name to a shadow BAM resref
 // (:181–197); wingbuff.2da ORs its FLAGS column into the row's Flags
 // (:199–216). Both walk the sorted avatar table with the `id < AnimID →
@@ -40,7 +40,7 @@ const SYN_WINGBUFF = `2DA V1.0
 0x0200	0x2
 `;
 
-test("r1601 shadows.2da merge: exact animId rows get the shadow resref (CharAnimations.cpp:181–197)", () => {
+test("r1601 shadows.2da merge: exact animId rows get the shadow resref (CharAnimations.cpp:193–209)", () => {
 	const rows = parseAvatarTables({
 		avatarsText: SYN_AVATARS,
 		shadowsText: SYN_SHADOWS,

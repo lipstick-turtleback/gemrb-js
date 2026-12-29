@@ -4,7 +4,7 @@
 // order, the three level-stat writes and the news page's base flag.
 //
 // LVL34-1 (P3): `ReactivateBaseClass` reads `ThacoTable.GetValue(Classes[1]-1, Level[1]-1,
-// GTV_INT)` (LevelUp.py:552), and `Classes` holds clastext **CLASSID** values (:131–132): the
+// GTV_INT)` (LevelUp.py:543), and `Classes` holds clastext **CLASSID** values (:131–132): the
 // row is the old class id minus one, whose row name is usually a different class. The port read
 // it by name, so a druid→fighter reactivation got the druid row instead of the FIGHTER_THIEF one.
 //
@@ -61,7 +61,7 @@ test("LVL34-1: the THAC0 read is thac0.2da row (CLASSID-1), column (level-1)", (
 						: null,
 	};
 	reactivateBaseClass(actor, gameData, TABLES, { name: "FIGHTER", level: 5 }, { isBG2OrEE: true });
-	assert.deepEqual(seen[0], [0, 4], "row = CLASSID-1, column = level-1 (LevelUp.py:552)");
+	assert.deepEqual(seen[0], [0, 4], "row = CLASSID-1, column = level-1 (LevelUp.py:543)");
 	assert.equal(actor.getBase(IE.IE_TOHIT), 9, "the better THAC0 wins");
 	// MAGE is CLASSID 2 → row 1, which the stub answers 99: nothing changes
 	const mage = new Actor({});
@@ -165,7 +165,7 @@ test("LVL34-5: prepareLevelUpActor calls setupHP last, as the oracle orders it",
 	const src = readFileSync(new URL("../src/core/LevelUp.js", import.meta.url), "utf8");
 	const body = src.slice(src.indexOf("export function prepareLevelUpActor"));
 	const at = (needle) => body.indexOf(needle);
-	assert.ok(at("setupSavingThrows(") < at("setupHP("), "saves before HP (LevelUp.py:180–183)");
+	assert.ok(at("setupSavingThrows(") < at("setupHP("), "saves before HP (LevelUp.py:171–174)");
 	assert.ok(at("setupThaco(") < at("setupHP("), "THAC0 before HP");
 	assert.ok(at("setupLore(") < at("setupHP("), "lore before HP");
 });

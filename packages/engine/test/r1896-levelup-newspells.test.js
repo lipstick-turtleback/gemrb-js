@@ -1,4 +1,4 @@
-// r1896 — `GetNewSpells` (LevelUp.py:603–665), the level-up slot scan. It decides the two
+// r1896 — `GetNewSpells` (LevelUp.py:594–656), the level-up slot scan. It decides the two
 // numbers the level-up screen advertises (5373/5374 blocks) and the two the Done press
 // commits, so its branch order is the law:
 //

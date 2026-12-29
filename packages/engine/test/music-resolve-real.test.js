@@ -1,6 +1,6 @@
 // Every BG2:EE playlist entry resolves to a music file through the SoundMgr resource
 // extensions (MUSImporter::PlayMusic → GetResourceHolder<SoundMgr>, MUSImporter.cpp:249–265;
-// ACMReader.cpp:130–131 registers acm+wav, OGGReader.cpp:163 ogg). BG2:EE ships its music
+// ACMReader.cpp:132–133 registers acm+wav, OGGReader.cpp:163 ogg). BG2:EE ships its music
 // as .acm only — the earlier ogg/mp3/wav list resolved none of it.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

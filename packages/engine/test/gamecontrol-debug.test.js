@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins GameControl's debug helpers: DebugPaint (GameControl.cpp:1501–1521) converts the
+// Pins GameControl's debug helpers: DebugPaint (GameControl.cpp:1508–1528) converts the
 // game point to a searchmap tile before touching tile props; DumpActorInfo (:842–873)
 // prints the padded animation labels with 0x-prefixed hex.
 

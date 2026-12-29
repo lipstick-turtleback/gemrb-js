@@ -1,4 +1,4 @@
-// Synthetic pin for PolymorphCopyCore (GSUtils.cpp:732–744): copies animation id, armor
+// Synthetic pin for PolymorphCopyCore (GSUtils.cpp:741–753): copies animation id, armor
 // type, 7 colors, and short/long name from src to tar.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

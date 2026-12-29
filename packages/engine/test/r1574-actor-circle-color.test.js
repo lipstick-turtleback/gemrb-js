@@ -1,4 +1,4 @@
-// r1574 — verify SetCircleSize (Actor.cpp:470–528) and SetColor (:8083–8118) in Actor.js
+// r1574 — verify SetCircleSize (Actor.cpp:472–530) and SetColor (:8083–8118) in Actor.js
 // against upstream. SetCircleSize: no anims → return; UnselectableTimer → magenta idx 4;
 // STATE_PANIC (or BERSERK with CHECKFORBERSERK) → yellow idx 5; dialog target or
 // remainingTalkSoundTime → white idx 3 (+ 2Hz oscillation when talking); else EA switch:

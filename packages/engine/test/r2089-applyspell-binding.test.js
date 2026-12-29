@@ -1,7 +1,7 @@
 // r2089 pins: GemRB.ApplySpell is upstream's `(globalID, resref[, casterID])`, and both
 // actor arguments go through GET_ACTOR_GLOBAL.
 //
-// The binding (GUIScript.cpp:11282–11320) parses `"iO|i"`: the target is a global/party id,
+// The binding (GUIScript.cpp:11301–11339) parses `"iO|i"`: the target is a global/party id,
 // the spell a resref, the optional caster an id. It resolves the target with GET_ACTOR_GLOBAL
 // (:11308) and the caster with upstream's chain — `casterID < 1000 → game->FindPC`,
 // otherwise the *current area's* `GetActorByGlobalID`, then the game's, and finally the
@@ -57,7 +57,7 @@ test("APPLY-1: the argument order is upstream's (globalID, resref), caster defau
 	const pc = actor("the pc");
 	assert.equal(svc.ApplySpell(pc, "SPIN661"), null);
 	assert.deepEqual(calls, [
-		// GUIScript.cpp:11318 — `if (!caster) caster = actor`.
+		// GUIScript.cpp:11337 — `if (!caster) caster = actor`.
 		{ ref: "SPIN661", target: pc, caster: pc, level: 0 },
 	]);
 });
@@ -65,7 +65,7 @@ test("APPLY-1: the argument order is upstream's (globalID, resref), caster defau
 test("APPLY-2: casterID < 1000 is a party index (game->FindPC)", () => {
 	const { svc, calls } = harness();
 	svc.ApplySpell(actor("target"), "SPIN661", 3);
-	assert.equal(calls[0].caster.who, "pc3", "GUIScript.cpp:11312–11313");
+	assert.equal(calls[0].caster.who, "pc3", "GUIScript.cpp:11331–11332");
 });
 
 test("APPLY-3: a global caster id resolves through the current area first, then the game", () => {

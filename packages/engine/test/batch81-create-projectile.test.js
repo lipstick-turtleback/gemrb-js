@@ -1,6 +1,6 @@
 // Batch 81 — CreateProjectile/ModifyProjectile + Map projectile intake +
-// Spell.clone + CureSanctuary (round 548). Pins Scriptable.cpp:696–879,
-// Map.cpp:2475–2501,3468–3482, Actor.cpp:10951–10958.
+// Spell.clone + CureSanctuary (round 548). Pins Scriptable.cpp:699–882,
+// Map.cpp:2468–2494,3461–3475, Actor.cpp:11025–11032.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -93,7 +93,7 @@ function scene({ spl = mkSpell(), pro = mkPro(), services = {}, area } = {}) {
 	return { actor, spl, pro, messages, autopauses };
 }
 
-test("CreateProjectile: launch, caster stamp, triggers + feedback (Scriptable.cpp:797–879)", () => {
+test("CreateProjectile: launch, caster stamp, triggers + feedback (Scriptable.cpp:800–882)", () => {
 	const s = scene();
 	s.actor.createProjectile("SPWI112", 0, 4, false);
 	assert.equal(s.actor.area.projectiles.length, 1);
@@ -105,13 +105,13 @@ test("CreateProjectile: launch, caster stamp, triggers + feedback (Scriptable.cp
 	assert.equal(s.messages[0].color, GUIColors.WHITE);
 });
 
-test("CreateProjectile: actor target + fake flag (Scriptable.cpp:866–870)", () => {
+test("CreateProjectile: actor target + fake flag (Scriptable.cpp:869–873)", () => {
 	const s = scene();
 	s.actor.createProjectile("SPWI112", 4242, 4, true);
 	assert.deepEqual(s.pro.target, { tar: 4242, fake: true });
 });
 
-test("CreateProjectile: traps launch from TrapLaunch (Scriptable.cpp:845–852)", () => {
+test("CreateProjectile: traps launch from TrapLaunch (Scriptable.cpp:848–855)", () => {
 	const door = new Door({
 		getSpell: () => mkSpell(),
 		getProjectileByIndex: () => mkPro(),
@@ -155,7 +155,7 @@ test("AREACAST-1: an area's spell starts at its target, and an instant one goes 
 	assert.deepEqual([classic.from.x, classic.from.y, classic.updates], [0, 0, 0]);
 });
 
-test("CreateProjectile: num_castings replication + PST duplication (Scriptable.cpp:810–823)", () => {
+test("CreateProjectile: num_castings replication + PST duplication (Scriptable.cpp:813–826)", () => {
 	const s = scene();
 	s.actor.wildSurgeMods.num_castings = 3;
 	s.actor.createProjectile("SPWI112", 0, 4, false);
@@ -168,7 +168,7 @@ test("CreateProjectile: num_castings replication + PST duplication (Scriptable.c
 	assert.equal(pst.actor.area.projectiles.length, 2);
 });
 
-test("CreateProjectile: hostile spells cure sanctuary (Scriptable.cpp:812–814)", () => {
+test("CreateProjectile: hostile spells cure sanctuary (Scriptable.cpp:815–817)", () => {
 	const applied = [];
 	const s = scene({
 		spl: mkSpell({ Flags: SPL_FLAGS.HOSTILE }),
@@ -187,7 +187,7 @@ test("CreateProjectile: hostile spells cure sanctuary (Scriptable.cpp:812–814)
 	assert.equal(applied[0].Opcode, 100);
 });
 
-test("CreateProjectile: wall uniqueness skips duplicates (Scriptable.cpp:858–862)", () => {
+test("CreateProjectile: wall uniqueness skips duplicates (Scriptable.cpp:861–865)", () => {
 	const s = scene({ pro: mkPro({ ExtFlags: PEF_WALL }) });
 	s.actor.area.projectiles.push(mkPro()); // same type already up
 	s.actor.createProjectile("SPWI112", 0, 4, false);
@@ -196,14 +196,14 @@ test("CreateProjectile: wall uniqueness skips duplicates (Scriptable.cpp:858–8
 	assert.ok(s.actor.matchTrigger(TRIGGER.spellcast, s.actor.getGlobalID()));
 });
 
-test("CreateProjectile: missing projectile aborts before triggers (Scriptable.cpp:838–841)", () => {
+test("CreateProjectile: missing projectile aborts before triggers (Scriptable.cpp:841–844)", () => {
 	const s = scene({ services: { getProjectileByIndex: () => null } });
 	s.actor.createProjectile("SPWI112", 0, 4, false);
 	assert.equal(s.actor.area.projectiles.length, 0);
 	assert.equal(s.actor.matchTrigger(TRIGGER.spellcast), false);
 });
 
-test("CreateProjectile: combat autopause for extended party (Scriptable.cpp:874–876)", () => {
+test("CreateProjectile: combat autopause for extended party (Scriptable.cpp:877–879)", () => {
 	const s = scene();
 	s.actor.services.game.combatCounter = 10;
 	s.actor.InParty = true;
@@ -211,7 +211,7 @@ test("CreateProjectile: combat autopause for extended party (Scriptable.cpp:874�
 	assert.deepEqual(s.autopauses, [{ flag: 9, who: s.actor }]);
 });
 
-test("ModifyProjectile: SETTYPE retargets features + refetch (Scriptable.cpp:705–713)", () => {
+test("ModifyProjectile: SETTYPE retargets features + refetch (Scriptable.cpp:708–716)", () => {
 	const f1 = new Effect();
 	f1.Target = FX_TARGET.PRESET;
 	const spl = mkSpell();
@@ -226,7 +226,7 @@ test("ModifyProjectile: SETTYPE retargets features + refetch (Scriptable.cpp:705
 	assert.deepEqual(out.caster, { id: s.actor.getGlobalID(), level: 4 });
 });
 
-test("ModifyProjectile: ADDTYPE applies non-self features to caster (Scriptable.cpp:714–729)", () => {
+test("ModifyProjectile: ADDTYPE applies non-self features to caster (Scriptable.cpp:717–732)", () => {
 	const selfFx = new Effect();
 	selfFx.Target = FX_TARGET.SELF;
 	const otherFx = new Effect();
@@ -243,7 +243,7 @@ test("ModifyProjectile: ADDTYPE applies non-self features to caster (Scriptable.
 	assert.equal(applied[0].target, s.actor);
 });
 
-test("ModifyProjectile: RANDOMIZE picks another actor (Scriptable.cpp:730–757)", () => {
+test("ModifyProjectile: RANDOMIZE picks another actor (Scriptable.cpp:733–760)", () => {
 	const other = new Actor();
 	other.setPos(new Point(50, 60));
 	const area = new AreaMap("test");
@@ -260,7 +260,7 @@ test("ModifyProjectile: RANDOMIZE picks another actor (Scriptable.cpp:730–757)
 	assert.equal(selfFx.Target, FX_TARGET.PRESET, "self → preset for random target");
 });
 
-test("ModifyProjectile: save bonus, projectile swap, speed factor (Scriptable.cpp:766–794)", () => {
+test("ModifyProjectile: save bonus, projectile swap, speed factor (Scriptable.cpp:769–797)", () => {
 	const f = new Effect();
 	f.SavingThrowBonus = 1;
 	const spl = mkSpell();
@@ -282,7 +282,7 @@ test("ModifyProjectile: save bonus, projectile swap, speed factor (Scriptable.cp
 	assert.notEqual(out, pro);
 });
 
-test("Map.addProjectile: height-sorted insertion (Map.cpp:2475–2483)", () => {
+test("Map.addProjectile: height-sorted insertion (Map.cpp:2468–2476)", () => {
 	const m = new AreaMap("test");
 	m.addProjectile(mkPro({ getHeight: () => 5 }));
 	m.addProjectile(mkPro({ getHeight: () => 1 }));
@@ -293,7 +293,7 @@ test("Map.addProjectile: height-sorted insertion (Map.cpp:2475–2483)", () => {
 	);
 });
 
-test("Map.seeSpellCast: trigger type by spell number (Map.cpp:3468–3482)", () => {
+test("Map.seeSpellCast: trigger type by spell number (Map.cpp:3461–3475)", () => {
 	const m = new AreaMap("test");
 	const a = new Actor();
 	m.seeSpellCast(a, 1005); // priest
@@ -307,7 +307,7 @@ test("Map.seeSpellCast: trigger type by spell number (Map.cpp:3468–3482)", () 
 	assert.equal(door.matchTrigger(TRIGGER.spellcast), false, "non-actors skipped");
 });
 
-test("Spell.clone: deep copy isolates surge mutations (Scriptable.cpp:1348–1349 `Spell spl(*splBase)`)", () => {
+test("Spell.clone: deep copy isolates surge mutations (Scriptable.cpp:1351–1352 `Spell spl(*splBase)`)", () => {
 	const base = mkSpell();
 	const f = new Effect();
 	f.Target = FX_TARGET.SELF;
@@ -319,7 +319,7 @@ test("Spell.clone: deep copy isolates surge mutations (Scriptable.cpp:1348–134
 	assert.equal(base.ext_headers[0].ProjectileAnimation, 5, "base header untouched");
 });
 
-test("CureSanctuary: overlay cleared + effect applied (Actor.cpp:10951–10958)", () => {
+test("CureSanctuary: overlay cleared + effect applied (Actor.cpp:11025–11032)", () => {
 	const applied = [];
 	const a = new Actor({
 		fxqueue: {

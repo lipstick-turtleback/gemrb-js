@@ -1,4 +1,4 @@
-// r1583 — verify CommandActor (Actor.cpp:3808–3840) and IdleActions (:3842–3879) in
+// r1583 — verify CommandActor (Actor.cpp:3821–3853) and IdleActions (:3842–3879) in
 // Actor.js against upstream. CommandActor: ClearActions, ClearPath(true) only when
 // clearPath, AddAction; freq = commandSndFreq + pstflags — case 1 return, case 2
 // playedCommandSound gate + set + intentional fallthrough into case 3's PST RAND gate,

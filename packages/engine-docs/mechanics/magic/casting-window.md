@@ -14,12 +14,12 @@ design notes for the retired `@grb/sim` casting window are
 
 `GemRB.CountEffects` resolves a party id or global actor id, then counts the
 actor's queued effects by effect name, parameters, resource and source
-(`GUIScript.cpp:11857–11872`). The id resolution is the shared
+(`GUIScript.cpp:11877–11892`). The id resolution is the shared
 `GET_ACTOR_GLOBAL` macro: **above 1000 is a global id**, anything else is a party
 index (`GUIScript.cpp:123–132`). An empty name matches any opcode; `-1`
 parameters and empty resrefs are wildcards, and the count includes the queue's
 non-live effects — the loop filters only on expression conversion, `TimingMode`
-is never tested (`EffectQueue.cpp:326–335,2211–2227`).
+is never tested (`EffectQueue.cpp:326–335,2214–2230`).
 
 [`casting-window.test.js`](../../test/magic/casting-window.test.js) pins the
 four wildcard arms (empty name, `-1` on either parameter, empty resource, empty
@@ -30,13 +30,13 @@ actor.
 ## Sequencer and contingency windows
 
 The original spell raises the sequencer GUI event when its effect reaches the
-caster (`FXOpcodes.cpp:6722,7176`, `Interface.cpp:762–765`, which runs
+caster (`FXOpcodes.cpp:6756,7210`, `Interface.cpp:762–765`, which runs
 `GUIMG.OpenSequencerWindow` for `EF_SEQUENCER`). GUIMG window 6
 loads the caster's memorized spells by level and book, filters the exclusions
 table and subtracts picked copies from the available count
-(`GUIMG.py:442–640`, `Spellbook.py:127–147`). The per-choice record is
+(`GUIMG.py:442–640`, `Spellbook.py:130–150`). The per-choice record is
 `GemRB.GetSpell`'s dictionary, which carries `SpellResRef` = the spell's name
-(`GUIScript.cpp:8365–8382`, the field itself on `:8380`) alongside the icon,
+(`GUIScript.cpp:8383–8400`, the field itself on `:8398`) alongside the icon,
 description and level the editor reads.
 
 One case-sensitivity detail matters, and the port deviates from it: the exclusions
@@ -49,7 +49,7 @@ own case happens to be lowercase. The port's `getMemorizedSpells`
 filter matches for either case. That is a deliberate deviation, said so in the
 code; it is recorded here so a later reader does not "restore" the case-sensitive
 test. The port also has an explicit missing-resource branch that logs before
-skipping (rule 12); upstream has none (`Spellbook.py:140–145` indexes the dict
+skipping (rule 12); upstream has none (`Spellbook.py:143–148` indexes the dict
 directly).
 
 Confirmation stores the selected spells and contingency condition in the

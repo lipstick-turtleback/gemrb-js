@@ -160,7 +160,7 @@ test("r2190 ALC-4: ExploreMapChunk explores the cells the per-sample objects did
 			if (fp.x >= 0 && fp.y >= 0 && fp.x < 8 && fp.y < 8) want.add(`${fp.x},${fp.y}`);
 		}
 	assert.deepEqual(blockedSeen, tiles, "the search-map tiles queried, in order");
-	assert.equal(tileObjects.size, 1, "one tile value reassigned per sample (Map.cpp:3034)");
+	assert.equal(tileObjects.size, 1, "one tile value reassigned per sample (Map.cpp:3027)");
 	const got = new Set();
 	for (let y = 0; y < 8; y++)
 		for (let x = 0; x < 8; x++) if (m.exploredBitmap.getAt({ x, y }, false)) got.add(`${x},${y}`);

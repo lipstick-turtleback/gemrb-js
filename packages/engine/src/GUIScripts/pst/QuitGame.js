@@ -6,7 +6,7 @@
 // for `QuitGame3` or the credits-and-quit tail), and its `DeathWindowEnd` is a local function here
 // rather than GUIWORLD's. bg2's same-named script quits and picks DemoEnd/Start by `QuitGame3`, and
 // iwd2's is a twelve-line hand-off to GUIWORLD's death window — three scripts, one name, which is
-// why they live in per-game tables and resolve by GameType (GUIScript.cpp:13232–13245; see boot.js
+// why they live in per-game tables and resolve by GameType (GUIScript.cpp:13253–13266; see boot.js
 // `GUI_SCRIPT_GAME_DIR`).
 
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";

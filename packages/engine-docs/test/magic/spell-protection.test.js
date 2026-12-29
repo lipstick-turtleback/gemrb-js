@@ -2,11 +2,11 @@
 // The globe laws of packages/engine-docs/mechanics/magic/spell-protection.md, through the real opcode
 // handlers and the real effect-queue gate:
 //  - op 102 writes `1 << value` into IE_MINORGLOBE plus IMM_LEVEL into IE_IMMUNITY for level <= 9,
-//    and nothing above (FXOpcodes.cpp:3571–3583); op 155 / op 156 refuse on a dead target and set
+//    and nothing above (FXOpcodes.cpp:3583–3598); op 155 / op 156 refuse on a dead target and set
 //    their bit-0 / whole-word marker otherwise (:5027–5048), the PCF observing the stat;
 //  - absorption reads the live record: a matching `Protection:SpellLevel` record resists,
 //    self-cast does not, *MagicAttack* pierces, and `Protection:SpellLevelDec` (op 201) spends one
-//    use per resist (EffectQueue.cpp:786, :829–834).
+//    use per resist (EffectQueue.cpp:789, :829–834).
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
@@ -57,7 +57,7 @@ function target({ dead = false } = {}) {
 		pcf.push([stat, old, value]);
 	};
 	a.newStat = (stat, mod, mode) => {
-		// MOD_TYPE.BITOR is 9 (Actor.js:427); any other mode here is a different law
+		// MOD_TYPE.BITOR is 9 (Actor.js:428); any other mode here is a different law
 		if (mode !== 9) throw new Error(`unexpected MOD_TYPE ${mode}`);
 		a.setStat(stat, a.Modified[stat] | mod);
 	};
@@ -118,7 +118,7 @@ test("op 155 / op 156: dead targets are refused, live ones set their marker", ()
 	assert.equal(live156.actor.Modified[IE.IE_SHIELDGLOBE], 1, "STAT_SET_PCF, the whole word");
 });
 
-// ── the absorption gate (EffectQueue.cpp:786, :829–834) ─────────────────────
+// ── the absorption gate (EffectQueue.cpp:789, :829–834) ─────────────────────
 
 /** A defender with a real effect queue, plus a helper that pushes protection records. */
 function scene() {
@@ -179,7 +179,7 @@ test("a live Protection:SpellLevel record resists its level, except from the cas
 });
 
 test("MagicAttack only pierces the op-201 twin; that twin spends one use per resist", () => {
-	// The plain record has no pierce guard (`!self` only, EffectQueue.cpp:786): a MagicAttack
+	// The plain record has no pierce guard (`!self` only, EffectQueue.cpp:789): a MagicAttack
 	// spell of the same level is still absorbed. Only the decrementing twin is pierced (:829).
 	const pierce = scene();
 	pierce.record("Protection:SpellLevel", 3, 99);
@@ -217,7 +217,7 @@ test("MagicAttack only pierces the op-201 twin; that twin spends one use per res
 });
 
 test("the twin's guard selects by Parameter2 but the decrement hits every op-201 record", () => {
-	// EffectQueue.cpp:829 matches on Parameter2; DecreaseParam1OfEffect (:1823–1839) then spends
+	// EffectQueue.cpp:832 matches on Parameter2; DecreaseParam1OfEffect (:1823–1839) then spends
 	// Parameter1 of EVERY live record of the opcode — an upstream quirk the port keeps.
 	const s = scene();
 	const decOp = s.reg.resolveEffect({ name: "Protection:SpellLevelDec", opcode: -1 });

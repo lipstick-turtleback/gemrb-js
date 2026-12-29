@@ -1,6 +1,6 @@
 // SDL_Event as the C union it is (SDL_events.h, SDL 2.30, 56 bytes, little-endian).
 // GemRB's driver reads union members that are not the event's own: event.jdevice.which
-// on SDL_CONTROLLERDEVICE* (SDL20Video.cpp:787,797), event.tfinger.pressure on
+// on SDL_CONTROLLERDEVICE* (SDL20Video.cpp:795,805), event.tfinger.pressure on
 // SDL_MULTIGESTURE (:894), event.key.keysym.sym on every event (SDLVideo.cpp:152) and
 // (event.button ?? event.motion).which on motion. In C those read the shared bytes. A
 // plain JS object reused across SDL_PollEvent calls would instead keep stale members.

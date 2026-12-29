@@ -1,8 +1,8 @@
 // r1535 — verify EscapeAreaObject (ActionLinks.js) against upstream
-// Actions.cpp:6302–6326: non-actor / no-area / null-target all ReleaseCurrentAction;
+// Actions.cpp:6330–6354: non-actor / no-area / null-target all ReleaseCurrentAction;
 // with resref0 → EscapeAreaCore(Sender, tar.Pos, resref, Point(int0,int1),
 // EscapeArea::None=0, int2); without → EscapeAreaCore(Sender, tar.Pos, "", tar.Pos,
-// EscapeArea::Destroy=1, int0). EscapeAreaCore (GSUtils.cpp:1007–1042, already pinned
+// EscapeArea::Destroy=1, int0). EscapeAreaCore (GSUtils.cpp:1033–1068, already pinned
 // by escape-area.test.js) then logs the generated action, applies setWait(wait),
 // releases and re-queues it in front — observed here through those seams.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -34,7 +34,7 @@ function mkSender(over = {}) {
 	return {
 		Type: ST_ACTOR,
 		Pos: new Point(0, 0),
-		CurrentActionTicks: 1000, // past the approach gate (GSUtils.cpp:1008)
+		CurrentActionTicks: 1000, // past the approach gate (GSUtils.cpp:1034)
 		getCurrentArea: () => AREA,
 		releaseCurrentAction() {
 			calls.released++;
@@ -94,7 +94,7 @@ test("r1535: resref branch → EscapeAreaCore(p=tar.Pos, area=resref, enter=(int
 	assert.deepEqual(
 		r.logs.filter(([lvl]) => lvl === "message"),
 		[["message", 'Executing MoveBetweenAreas("AR1200",[10.20],0) in EscapeAreaCore']],
-		"None flag → MoveBetweenAreas action with enter point (int0.int1) (GSUtils.cpp:1033)",
+		"None flag → MoveBetweenAreas action with enter point (int0.int1) (GSUtils.cpp:1059)",
 	);
 	assert.deepEqual(s._calls.waits, [7], "wait=int2 → setWait (:1036–1038)");
 	assert.deepEqual(
@@ -116,7 +116,7 @@ test('r1535: no-resref branch → EscapeAreaCore(p, "", p, Destroy=1, wait=int0)
 	assert.deepEqual(
 		r.logs.filter(([lvl]) => lvl === "message"),
 		[["message", "Executing DestroySelf() in EscapeAreaCore"]],
-		"Destroy flag → DestroySelf() action (GSUtils.cpp:1030–1031)",
+		"Destroy flag → DestroySelf() action (GSUtils.cpp:1056–1057)",
 	);
 	assert.deepEqual(s._calls.waits, [9], "wait=int0 in the no-resref branch (:6324)");
 	assert.equal(s._calls.released, 1);

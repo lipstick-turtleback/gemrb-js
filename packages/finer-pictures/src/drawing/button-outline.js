@@ -4,7 +4,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { ButtonFlags } from "@gemrb-js/engine";
 
-const FIGURE = ButtonFlags.PICTURE | ButtonFlags.BG1_PAPERDOLL; // Button_SetPLT, GUIScript.cpp:3432-3499
+const FIGURE = ButtonFlags.PICTURE | ButtonFlags.BG1_PAPERDOLL; // Button_SetPLT, GUIScript.cpp:3433-3500
 
 /**
  * @param {{draw: Function}} lines draws one line around all the parts it gets

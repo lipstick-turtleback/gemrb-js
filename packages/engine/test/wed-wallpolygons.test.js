@@ -95,7 +95,7 @@ test("buildWallPolygons: AR0602 yields wall polygons with baselines", { skip }, 
 	assert.ok(walls.every((w) => typeof w.pointBehind === "function"));
 });
 
-test("a 4-vertex HOVER polygon keeps its two real vertices (WEDImporter.cpp:306–320)", () => {
+test("a 4-vertex HOVER polygon keeps its two real vertices (WEDImporter.cpp:313–327)", () => {
 	// countVertex = 4 passes upstream's `< 3` test, then the two baseline vertices are read
 	// first and the remaining two become the wall. The port used to drop the whole polygon.
 	const record = {

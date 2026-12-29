@@ -105,7 +105,7 @@ test("Label: type, colors, alignment, UseColor", () => {
 	assert.ok(l.flags & LabelFlags.UseColor);
 });
 
-test("Label: UseColor prints the value-initialised colours (Label.h:56, Font.h:82–85)", () => {
+test("Label: UseColor prints the value-initialised colours (Label.h:56, Font.h:83–86)", () => {
 	// A script label recoloured with only a foreground keeps Color() as its background.
 	const printed = [];
 	const font = { LineHeight: 9, print: (_r, _t, _a, colors) => printed.push(colors) };

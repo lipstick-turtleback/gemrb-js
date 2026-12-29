@@ -8,7 +8,7 @@ A script can ask whether a numeric timer belonging to its sender expired or whet
 
 ## Numeric timers
 
-GemRB `core/Scriptable/Scriptable.h:248`, `core/Scriptable/Scriptable.cpp:1654–1687`, `core/GameScript/Actions.cpp:127–136`, `core/GameScript/Triggers.cpp:4064–4078`.
+GemRB `core/Scriptable/Scriptable.h:248`, `core/Scriptable/Scriptable.cpp:1657–1690`, `core/GameScript/Actions.cpp:127–136`, `core/GameScript/Triggers.cpp:4074–4088`.
 
 Maintain one map per Scriptable with unsigned 32-bit keys and values. StartTimer(id, seconds) sets the entry to unsigned32(GameTime + 15 × seconds). Replacing a timer discards even an expired but unread result. Equal IDs on distinct senders remain independent. Destruction loses the map. No GemRB importer or exporter references scriptTimers. IESDP `_data/actions/61.yml` also describes a local timer lost on save and reload. Do not copy this rule to a LOCALS variable.
 
@@ -26,11 +26,11 @@ and `TimerExpired` never fire, so the port answers 0 **and** logs one diagnostic
 
 TimerActive never removes anything. When TimerExpired is evaluated, erase a due entry immediately, even if a later condition makes the whole block fail. A second test sees an absent timer. An unevaluated trigger leaves the entry alone. IESDP `scripting/triggers/bgeetriggers.htm:236–239` warns against using TimerExpired in dialogue. Keep dialogue compatibility separate from direct calls on a live sender.
 
-**Random duration.** StartRandomTimer(id, a, b) — `core/GameScript/Actions.cpp:132–136` — calls Roll(1, b − a, b − 1) before StartTimer. For b > a, this gives [b, 2b − a − 1]. For b ≤ a it gives b − 1 with no draw. Use inputs with representable signed intermediates. At (2,5) the three results are 5, 6, 7. At (5,5) the result is 4. GemRB `core/Interface.cpp:2250–2264` and the [port handler](../../../engine/src/core/GameScript/ActionLinks.js) agree on the call. IESDP `_data/actions/369-bgee.yml` instead suggests a minimum to maximum interval. Preserve this conflict until an original execution trace settles the retail behavior.
+**Random duration.** StartRandomTimer(id, a, b) — `core/GameScript/Actions.cpp:132–136` — calls Roll(1, b − a, b − 1) before StartTimer. For b > a, this gives [b, 2b − a − 1]. For b ≤ a it gives b − 1 with no draw. Use inputs with representable signed intermediates. At (2,5) the three results are 5, 6, 7. At (5,5) the result is 4. GemRB `core/Interface.cpp:2255–2269` and the [port handler](../../../engine/src/core/GameScript/ActionLinks.js) agree on the call. IESDP `_data/actions/369-bgee.yml` instead suggests a minimum to maximum interval. Preserve this conflict until an original execution trace settles the retail behavior.
 
 ## Variables that store deadlines
 
-GemRB `core/GameScript/Actions.cpp:138–182`, `core/GameScript/Triggers.cpp:779–846`, `core/GameScript/GSUtils.cpp:1862–1888`. Use the usual variable scope resolution. SetGlobalTimer uses GameTime, RealSetGlobalTimer uses RealTime. Both write unsigned32(clock + seconds × 15). IESDP `appendices/timers.htm` describes the same two clocks. The variable contains no clock tag. Reading it with the other family compares the same bits against a different clock. After a rest this can change the answer by hours. No deadline reader clears a variable.
+GemRB `core/GameScript/Actions.cpp:138–182`, `core/GameScript/Triggers.cpp:783–850`, `core/GameScript/GSUtils.cpp:1896–1922`. Use the usual variable scope resolution. SetGlobalTimer uses GameTime, RealSetGlobalTimer uses RealTime. Both write unsigned32(clock + seconds × 15). IESDP `appendices/timers.htm` describes the same two clocks. The variable contains no clock tag. Reading it with the other family compares the same bits against a different clock. After a rest this can change the answer by hours. No deadline reader clears a variable.
 
 For valid scope, let D be the value read, including zero on a missing name. G and R are the two clocks. Invalid scope fails the six comparisons.
 
@@ -51,7 +51,7 @@ At a nonzero exact deadline neither Expired nor NotExpired succeeds. A jump acro
 ## The party-AI narrowing's game seam (r2113)
 
 `Scriptable::ExecuteScript` narrows an in-party actor to the override script when
-`!(game->ControlStatus & CS_PARTY_AI)` (`core/Scriptable/Scriptable.cpp:337`). The
+`!(game->ControlStatus & CS_PARTY_AI)` (`core/Scriptable/Scriptable.cpp:340`). The
 port reaches that through an injected `game`, and with the seam missing it ran **all
 eight** slots — measured 96 slot evaluations against the oracle's 12 — a fail-open
 path no live boot takes (`boot.js` installs the game services). It now logs the skip

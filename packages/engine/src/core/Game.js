@@ -53,9 +53,9 @@ import {
 } from "./Scriptable/Scriptable.js";
 import { GAMVersion } from "./versions.js";
 
-const EF_TEXTSCREEN = 8192; // Interface.h:167
-const EF_CONTROL = 1; // Interface.h:154
-export const EF_SELECTION = 128; // Interface.h:161
+const EF_TEXTSCREEN = 8192; // Interface.h:169
+const EF_CONTROL = 1; // Interface.h:156
+export const EF_SELECTION = 128; // Interface.h:163
 const MAX_MAPS_LOADED = 1; // Game.cpp:67
 const FAMILIAR_SLOTS = 9; // Game.h:228 — `ResRef Familiars[9]`
 const WB_HASWEATHER = 0x200; // Game.h:97
@@ -83,7 +83,7 @@ export const RestChecks = Object.freeze({
 	NoRepeats: 16,
 });
 const restMovieAreaMask = AREA_TYPE.CITY | AREA_TYPE.FOREST | AREA_TYPE.DUNGEON;
-// Global tint colors (Game.cpp:2193–2195).
+// Global tint colors (Game.cpp:2277–2279).
 const DREAM_TINT = new Color(0xf0, 0xe0, 0xd0, 0x10); // light brown scale
 const NIGHT_TINT = new Color(0x80, 0x80, 0xe0, 0x40); // dark, bluish
 const DUSK_TINT = new Color(0xe0, 0x80, 0x80, 0x40); // dark, reddish
@@ -105,9 +105,9 @@ const isAlive = (actor) => !(actor.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD);
 /**
  * FindPC / FindNPC (Game.cpp:171–205). Party positions are one-based. A selector that is
  * already a roster member is returned as-is: upstream has two `GetSelectedPCSingle`
- * overloads — the party index (`Game.cpp:547–550`) and the Actor (`:552–561`) — and this
+ * overloads — the party index (`Game.cpp:550–553`) and the Actor (`:555–564`) — and this
  * port's getter mirrors the second, so the upstream-shaped call
- * `game->FindPC(game->GetSelectedPCSingle())` (GUIScript.cpp:10373) hands this function an
+ * `game->FindPC(game->GetSelectedPCSingle())` (GUIScript.cpp:10392) hands this function an
  * Actor. Without the branch it threw `selector.toLowerCase is not a function`
  * (r2208, R20-MAGIC-06).
  */
@@ -132,10 +132,10 @@ export const MAZE_DATA_SIZE_HARDCODED = 1720;
 export class Game extends Scriptable {
 	/**
 	 * The rest-until-healed marker. Upstream writes 99 into the shared dictionary and
-	 * restores it after the loop (`Game.cpp:1942`, `:1947`), so AdvanceTime's
-	 * `healOnly` (:1436) reads it from there. The port's `getDictionary` service is a
+	 * restores it after the loop (`Game.cpp:1981`, `:1986`), so AdvanceTime's
+	 * `healOnly` (:1440) reads it from there. The port's `getDictionary` service is a
 	 * getter seam (key, default) with no writer, so the marker lives in this flag and
-	 * `advanceTime` consults both. Nothing else reads the key (only `:1436` does).
+	 * `advanceTime` consults both. Nothing else reads the key (only `:1440` does).
 	 */
 	#restHealOnly = false;
 	#dreamWithoutAreaWarned = false;
@@ -146,15 +146,15 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * A fresh Game's field set (Game.cpp:69–130; the port cited Interface.cpp:2730–2800 — the
+	 * A fresh Game's field set (Game.cpp:69–130; the port cited Interface.cpp:2735–2805 — the
 	 * slottype block — until R15-6, r2105). Kept as one method because
 	 * {@link Game#reset} builds the same state in the same object: the port keeps a single
 	 * Game instance — every service, actor and the script runtime hold it by reference —
 	 * where upstream *replaces* the object (`game = std::move(newGame)`,
-	 * Interface.cpp:2608; `game.reset()`, :2491). Port addition, decisions.md 2026-12-16.
+	 * Interface.cpp:2613; `game.reset()`, :2496). Port addition, decisions.md 2026-12-16.
 	 */
 	#initGame(services) {
-		// Interface.cpp:2730–2800. Resource-free games may configure inventory manually.
+		// Interface.cpp:2735–2805. Resource-free games may configure inventory manually.
 		const slots = services.gameData?.loadTable?.("slottype", true);
 		this.slotTable =
 			typeof slots?.getRowCount === "function" ? new SlotTable(slots, this.svc().hasFeature) : null;
@@ -171,7 +171,7 @@ export class Game extends Scriptable {
 		this.realTime = 0;
 		this.controlStatus = 0;
 		this.expansion = 0;
-		// Game.h:276,283 — familiar ownership/block (IWDEE).
+		// Game.h:276,284 — familiar ownership/block (IWDEE).
 		this.FamiliarOwner = 0;
 		this.familiarBlock = false;
 		// Game.h:238–261 — recent combat, party limits and reputation (×10).
@@ -188,18 +188,19 @@ export class Game extends Scriptable {
 		this.silentTicks = 0;
 		this.eventHandler = null;
 		this.eventTimer = 0;
+		this.keepTimedEvent = false;
 		this.timestopper = null;
 		this.timestopEnd = 0;
 		this.beasts = new Array(BESTIARY_SIZE).fill(0); // Game.h:236 — bestiary flags
 		this.formations = new Array(5).fill(0); // Game.h:256 — Formations[5]
 		this.whichFormation = 0; // Game.h:255 — 0-4 index into formations
-		this.hasInfra = false; // Game.h:282 — party infravision
+		this.hasInfra = false; // Game.h:283 — party infravision
 		this.reputation = 0;
 		// Game.h — the party's shared gold pool.
 		this.partyGold = 0;
 		// "Difficulty Level" config. Upstream has no Game field: every reader goes through
-		// `GetDictionary()["Difficulty Level"]` (Actor.cpp:1600–1601) and a load never touches
-		// that dictionary (Interface.cpp:2507–2624). The port keeps a field for the trigger and
+		// `GetDictionary()["Difficulty Level"]` (Actor.cpp:1603–1604) and a load never touches
+		// that dictionary (Interface.cpp:2512–2629). The port keeps a field for the trigger and
 		// config readers, so it is seeded from the same store on every (re)construction —
 		// otherwise a load zeroed the player's setting (R15-2, r2105).
 		this.difficulty = Number(services.getDifficulty?.() ?? services.difficulty ?? 0);
@@ -255,7 +256,7 @@ export class Game extends Scriptable {
 		this.npcAreaViewed = 0; // Game.h:258 — NPCAreaViewed
 		this.npclevels = []; // Game.h:222 — vector<vector<ResRef>> npclevels
 		this.zoomLevel = 100; // Game.h:264 — ee-style zoom (100 = default)
-		this.hofMode = false; // Game.h:285 — HOFMode (read by Actor/Map spawn logic)
+		this.hofMode = false; // Game.h:286 — HOFMode (read by Actor/Map spawn logic)
 		this.time = services.time ?? bg2TimeStruct();
 		this.journal = new Journal(this, {
 			...services.journalOptions,
@@ -290,8 +291,8 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * Interface::QuitGame's `game.reset()` (Interface.cpp:2491) and Interface::LoadGame's
-	 * `game = std::move(newGame)` (:2608), as an in-place re-initialization: every holder of
+	 * Interface::QuitGame's `game.reset()` (Interface.cpp:2496) and Interface::LoadGame's
+	 * `game = std::move(newGame)` (:2613), as an in-place re-initialization: every holder of
 	 * `game` (the boot services, each actor's `services.game`, the script runtime, the save
 	 * manager) keeps its reference, so a quit or a second load can never leave half the
 	 * engine pointing at a discarded object. `resetScriptableState()` restores the Scriptable
@@ -314,23 +315,23 @@ export class Game extends Scriptable {
 		if (master) this.setScript(master, SCR.OVERRIDE);
 	}
 
-	/** FindPlayer / InStore / InParty (Game.cpp:161–169,239–258). */
+	/** FindPlayer / InStore / InParty (Game.cpp:161–169,242–261). */
 	findPlayer(partyID) {
 		return this.pcs.findIndex((actor) => Number(actor.InParty) === partyID);
 	}
 
-	/** InStore (Game.cpp:239–247) — the NPC roster index, or -1. */
+	/** InStore (Game.cpp:242–250) — the NPC roster index, or -1. */
 	inStore(actor) {
 		return this.npcs.indexOf(actor);
 	}
 
-	/** AddNPC (Game.cpp:955–978) / DelNPC (:276–290). */
+	/** AddNPC (Game.cpp:959–982) / DelNPC (:279–293). */
 	addNPC(actor) {
 		const existing = this.inStore(actor);
 		if (existing >= 0) return existing;
 		if (
 			this.inParty(actor) >= 0 ||
-			// :966–969 — core->config.SaveAsOriginal ("iwd2 gimped all this code"). The port read
+			// :970–973 — core->config.SaveAsOriginal ("iwd2 gimped all this code"). The port read
 			// `services.saveAsOriginal`, which nothing sets, so IWD2 kept its NPCs (CHU-97).
 			(this.svc().hasFeature(GFFlags.RULES_3ED) && getConfig()?.SaveAsOriginal)
 		)
@@ -344,7 +345,7 @@ export class Game extends Scriptable {
 		return index;
 	}
 
-	/** DelNPC (Game.cpp:276–290) — no selection pass, unlike DelPC. The bounds test folds into
+	/** DelNPC (Game.cpp:279–293) — no selection pass, unlike DelPC. The bounds test folds into
 	 * the slot test (`!npcs[index]` covers `index >= size`), which is why this body is three
 	 * lines against upstream's twelve. Upstream's second parameter `autoFree` only chooses
 	 * whether to `delete` the Actor; JS has no delete, so `delPC` keeps it as `_autoFree` and
@@ -355,7 +356,7 @@ export class Game extends Scriptable {
 		return 0;
 	}
 
-	/** AddGold (Game.cpp:1414–1429) — `ieDword PartyGold = std::max(0, signed(PartyGold) + add)`
+	/** AddGold (Game.cpp:1418–1433) — `ieDword PartyGold = std::max(0, signed(PartyGold) + add)`
 	 * with an `int add`: the parameter narrows at entry, the sum wraps in int32, the clamp is at 0
 	 * and the field keeps the bit pattern (rule 26 — the purse is an `ieDword`, Game.h:257). */
 	addGold(add) {
@@ -380,7 +381,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** InParty (Game.cpp:249–257) — the party index, or -1. */
+	/** InParty (Game.cpp:252–260) — the party index, or -1. */
 	inParty(actor) {
 		return this.pcs.indexOf(actor);
 	}
@@ -394,7 +395,7 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * GetPC (Game.cpp:222–237). With `onlyAlive` the slot counts the living only, so that loops up to
+	 * GetPC (Game.cpp:222–240). With `onlyAlive` the slot counts the living only, so that loops up to
 	 * `getPartySize(true)` meet every one of them. Upstream counted the dead too until b005405cc
 	 * (2026-12), and the last living member was missed by every such loop (LIVING-1).
 	 */
@@ -404,22 +405,22 @@ export class Game extends Scriptable {
 		return this.pcs.filter(isAlive)[slot] ?? null;
 	}
 
-	/** GetPartySize (Game.cpp:510–523). */
+	/** GetPartySize (Game.cpp:513–526). */
 	getPartySize(onlyAlive = false) {
 		return onlyAlive ? this.pcs.filter(isAlive).length : this.pcs.length;
 	}
 
-	/** GetNPC (Game.cpp:981–987). */
+	/** GetNPC (Game.cpp:985–991). */
 	getNPC(index) {
 		return this.npcs[index] ?? null;
 	}
 
-	/** GetNPCCount (Game.h:312). */
+	/** GetNPCCount (Game.h:313). */
 	getNPCCount() {
 		return this.npcs.length;
 	}
 
-	/** GetTotalPartyLevel (Game.cpp:650–662), using base experience levels. */
+	/** GetTotalPartyLevel (Game.cpp:653–665), using base experience levels. */
 	getTotalPartyLevel(onlyAlive = false) {
 		let total = 0;
 		for (const pc of this.pcs) {
@@ -428,7 +429,7 @@ export class Game extends Scriptable {
 		return total;
 	}
 
-	/** MoveFamiliars (Game.cpp:2597–2604). */
+	/** MoveFamiliars (Game.cpp:2681–2688). */
 	moveFamiliars(area, position, face) {
 		for (const npc of this.npcs) {
 			if (npc.getBase(IE.IE_EA) === IE.EA_FAMILIAR && npc.getCurrentArea())
@@ -436,7 +437,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** EveryoneStopped / EveryoneNearPoint (Game.cpp:1282–1336). */
+	/** EveryoneStopped / EveryoneNearPoint (Game.cpp:1286–1340). */
 	everyoneStopped() {
 		return this.pcs.every((actor) => !actor.inMove());
 	}
@@ -445,7 +446,7 @@ export class Game extends Scriptable {
 		const nearPoint = (actor) => {
 			if (flags & ENP.OnlySelect && !actor.Selected) return true;
 			// Port deviation (rule 25; ELSEWHERE-1): upstream waits for a selected member who is in another
-			// area (Game.cpp:1302–1304), so with everybody selected no click on a way out did anything.
+			// area (Game.cpp:1306–1308), so with everybody selected no click on a way out did anything.
 			const there = actor.getCurrentArea();
 			if (flags & ENP.OnlySelect && there && there !== area) return true;
 			const state = actor.getStat(IE.IE_STATE_ID);
@@ -459,7 +460,7 @@ export class Game extends Scriptable {
 			if (!map) return true; // ok for familiars
 			if (map !== area) return false;
 			if (distance(point, actor) > MAX_TRAVELING_DISTANCE) {
-				Log(LogLevel.MESSAGE, "Game", "Actor {} is not near!", actor.getName?.() ?? "?"); // Game.cpp:1314
+				Log(LogLevel.MESSAGE, "Game", "Actor {} is not near!", actor.getName?.() ?? "?"); // Game.cpp:1318
 				return false;
 			}
 			return true;
@@ -471,7 +472,7 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** GetGlobalActorByGlobalID (Game.cpp:207–220) / GetActorByGlobalID (:2413–2420). The `>>> 0`
+	/** GetGlobalActorByGlobalID (Game.cpp:207–220) / GetActorByGlobalID (:2497–2504). The `>>> 0`
 	 * is the ieDword parameter: a JS caller can hand in a negative id and upstream's unsigned
 	 * compare would have wrapped it. */
 	getGlobalActorByGlobalID(id) {
@@ -480,7 +481,7 @@ export class Game extends Scriptable {
 		return this.pcs.find(matches) ?? this.npcs.find(matches) ?? null;
 	}
 
-	/** GetActorByGlobalID (Game.cpp:2413–2420) — area actors first, then the rosters. */
+	/** GetActorByGlobalID (Game.cpp:2497–2504) — area actors first, then the rosters. */
 	getActorByGlobalID(id) {
 		const globalID = id >>> 0;
 		for (const map of this.maps) {
@@ -490,13 +491,13 @@ export class Game extends Scriptable {
 		return this.getGlobalActorByGlobalID(globalID);
 	}
 
-	/** FindMap and GetMap(index) (Game.cpp:665–683). */
+	/** FindMap and GetMap(index) (Game.cpp:668–686). */
 	findMap(name) {
 		const key = resref(name);
 		return this.maps.findLastIndex((map) => resref(map.getScriptRef()) === key);
 	}
 
-	/** GetMap(resref, change) (Game.cpp:685–715), LoadMap cache check (847–854). */
+	/** GetMap(resref, change) (Game.cpp:688–718), LoadMap cache check (847–854). */
 	getMap(indexOrName, change = false) {
 		if (typeof indexOrName === "number") return this.maps[indexOrName] ?? null;
 		const name = indexOrName;
@@ -511,22 +512,22 @@ export class Game extends Scriptable {
 		this.setMap(map);
 		this.currentArea = name;
 		// Port deviation (rule 25, UE-WR-2): upstream's GetMap places no actors on a LoadMap cache
-		// hit (Game.cpp:685–699, :851–853). An NPC that fx_move_to_area sent to an area that is
-		// resident but not current is then on no map (FXOpcodes.cpp:5504–5514), so nothing runs
-		// the effect that would finish the move (:5518–5531) until the area is evicted and loaded
-		// again (Game.cpp:832–842): the creature is lost. Placing the off-map roster here
+		// hit (Game.cpp:688–702, :854–856). An NPC that fx_move_to_area sent to an area that is
+		// resident but not current is then on no map (FXOpcodes.cpp:5531–5541), so nothing runs
+		// the effect that would finish the move (:5545–5558) until the area is evicted and loaded
+		// again (Game.cpp:835–845): the creature is lost. Placing the off-map roster here
 		// attaches it; actors already on a map are skipped. Pinned by movement-effect.test.js.
 		this.placePersistents(map, name);
 		if (map.masterArea) this.lastMasterArea = name;
-		// Game.cpp:700–704: the tileset for the time of day, ambients, area song, infravision
+		// Game.cpp:703–707: the tileset for the time of day, ambients, area song, infravision
 		map.changeMap(this.isDay());
 		map.setupAmbients();
-		// Port deviation (rule 25; ECHO-1): upstream sets the echo where an area loads (Game.cpp:899),
+		// Port deviation (rule 25; ECHO-1): upstream sets the echo where an area loads (Game.cpp:903),
 		// so an area that is still in memory kept the echo of the last one that was not.
 		this.services.getAudioDrv?.()?.setReverbProperties?.(map.getReverbProperties?.());
 		this.changeSong(false, true);
 		this.infravision();
-		// Game.cpp:705–714 — call the area customization script (PST); moved here
+		// Game.cpp:708–717 — call the area customization script (PST); moved here
 		// upstream because the current area is set above, and the area ResRef is
 		// reachable through GetGameString(STR_AREANAME). r1707: the call was missing,
 		// so an AREA_OVERRIDE game entered every area without its customization pass.
@@ -536,17 +537,17 @@ export class Game extends Scriptable {
 		return map;
 	}
 
-	/** MasterArea / SetMasterArea / AddMap (Game.cpp:717–743). */
+	/** MasterArea / SetMasterArea / AddMap (Game.cpp:720–746). */
 	masterArea(name) {
 		return this.masterAreas.has(resref(name));
 	}
 
-	/** SetMasterArea (Game.cpp:727–731). */
+	/** SetMasterArea (Game.cpp:730–734). */
 	setMasterArea(name) {
 		this.masterAreas.add(resref(name));
 	}
 
-	/** AddMap (Game.cpp:733–743) — a master area goes first and shifts the index. */
+	/** AddMap (Game.cpp:736–746) — a master area goes first and shifts the index. */
 	addMap(map) {
 		map.game = this;
 		if (this.masterArea(map.getScriptRef())) {
@@ -557,13 +558,13 @@ export class Game extends Scriptable {
 		return this.maps.push(map) - 1;
 	}
 
-	/** Roster placement (Game.cpp:828–844,882–889). NPC level replacement remains separate. */
+	/** Roster placement (Game.cpp:831–847,886–893). NPC level replacement remains separate. */
 	placePersistents(map, name, loading = false) {
 		const key = resref(name);
 		for (const actor of this.pcs) {
 			if (!actor.getCurrentArea() && resref(actor.AreaName) === key) map.addActor(actor, true);
 		}
-		// Game.cpp:828–844: count the replaced actors so they are not rechecked; a
+		// Game.cpp:831–847: count the replaced actors so they are not rechecked; a
 		// replacement is appended, so only the original tail is walked. Replacement
 		// only happens when the area is freshly loaded (LoadMap), not on re-entry.
 		let last = this.npcs.length - 1;
@@ -579,7 +580,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** DelMap (Game.cpp:747–824). Area-specific eviction work is supplied by the area services. */
+	/** DelMap (Game.cpp:750–827). Area-specific eviction work is supplied by the area services. */
 	delMap(index, forced = false) {
 		const map = this.maps[index];
 		if (!map) return -1;
@@ -588,7 +589,7 @@ export class Game extends Scriptable {
 			this.anotherArea = name;
 			return -1;
 		}
-		// this was not used in the originals and may be in the wrong place (Game.cpp:761–763)
+		// this was not used in the originals and may be in the wrong place (Game.cpp:764–766)
 		map.INISpawn?.exitSpawn();
 		if (!forced && this.maps.length <= MAX_MAPS_LOADED) return 0;
 		if (this.masterArea(name) && !this.anotherArea) {
@@ -604,25 +605,25 @@ export class Game extends Scriptable {
 				npc.getBase(IE.IE_EA) === IE.EA_FAMILIAR &&
 				npc.getCurrentAction()?.actionID !== 108
 			)
-				// Game.cpp:788–792
+				// Game.cpp:791–795
 				npc.setPosition(protagonist.Pos, true);
 		}
 		if (this.svc().hasFeature(GFFlags.PST_STATE_FLAGS)) map.processActions();
-		map.purgeArea(false); // Map.cpp:2025–2082
-		// Game.cpp:803–811: unselect non-party actors (e.g. summons) before they get axed
+		map.purgeArea(false); // Map.cpp:2028–2073
+		// Game.cpp:806–814: unselect non-party actors (e.g. summons) before they get axed
 		for (let i = 0; i < this.selected.length; ) {
 			const sel = this.selected[i];
 			if (!sel.InParty && resref(sel.AreaName) === resref(name)) this.selected.splice(i, 1);
 			else i++;
 		}
 		this.services.swapOutArea?.(map);
-		// Game.cpp:817 — `delete map` destroys the Map and, with it, its TileMap (WED + TIS).
+		// Game.cpp:820 — `delete map` destroys the Map and, with it, its TileMap (WED + TIS).
 		// The port's resource cache outlives one map, so the teardown is named explicitly
 		// (r1703: without it, every area visited kept its decoded tilesets resident).
 		this.services.forgetMapResources?.(map);
 		map.releaseBuffers?.();
 		this.pathFinderScheduler.onMapDeletion?.(map);
-		// PurgeArea clears backlinks before destruction (Map.cpp:2025–2036).
+		// PurgeArea clears backlinks before destruction (Map.cpp:2028–2039).
 		// Keep each GAM actor's area name so it can attach to a fresh map later.
 		for (const actor of [...map.actors]) {
 			if (!actor.persistent()) continue; // PurgeArea already cleared the map backlinks
@@ -635,7 +636,7 @@ export class Game extends Scriptable {
 		return 1;
 	}
 
-	/** PartyOverflow (Game.cpp:1517–1531). */
+	/** PartyOverflow (Game.cpp:1521–1535). */
 	partyOverflow() {
 		const control = this.services.gameControl;
 		return Boolean(
@@ -646,14 +647,14 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** EveryoneDead (Game.cpp:1543–1573) — verified, unit-tested (r1602-game-death-cluster.test.js). */
+	/** EveryoneDead (Game.cpp:1547–1577) — verified, unit-tested (r1602-game-death-cluster.test.js). */
 	everyoneDead() {
 		const pc = this.pcs[0];
 		if (!pc) return true;
 		const noSave = (actor) => Boolean(actor.getStat(IE.IE_STATE_ID) & IE.STATE_NOSAVE);
 		if (this.protagonistMode === ProtagonistMode.No) {
 			if (noSave(pc) && this.svc().hasFeature(GFFlags.PST_STATE_FLAGS))
-				this.getCurrentArea()?.INISpawn?.respawnNameless(); // Game.cpp:1553–1555
+				this.getCurrentArea()?.INISpawn?.respawnNameless(); // Game.cpp:1557–1559
 			return false;
 		}
 		if (this.protagonistMode === ProtagonistMode.Yes)
@@ -661,17 +662,17 @@ export class Game extends Scriptable {
 		return this.pcs.every(noSave);
 	}
 
-	/** ShouldChangeSong (Game.cpp:1576–1596) — verified, unit-tested (r1602-game-death-cluster.test.js). The silence counter belongs to this Game. */
+	/** ShouldChangeSong (Game.cpp:1580–1600) — verified, unit-tested (r1602-game-death-cluster.test.js). The silence counter belongs to this Game. */
 	shouldChangeSong(combatChange) {
 		if (combatChange) return true;
-		// core->GetMusicMgr()->IsPlaying() (Game.cpp:1581)
+		// core->GetMusicMgr()->IsPlaying() (Game.cpp:1585)
 		if (this.services.getMusicMgr?.()?.isPlaying()) return false;
 		if (++this.silentTicks < this.time.round_size) return false;
 		this.silentTicks = 0;
 		return true;
 	}
 
-	/** dump (Game.cpp:2385–2408) — debug buffer: loaded areas, area refs, the
+	/** dump (Game.cpp:2469–2492) — debug buffer: loaded areas, area refs, the
 	 * global script, game time in days/hours, combat counter, party roster and NPCs. */
 	dump() {
 		const lines = ["Currently loaded areas:\n"];
@@ -682,7 +683,7 @@ export class Game extends Scriptable {
 		if (this.Scripts[0]) {
 			lines.push(`Global script: ${this.Scripts[0].getName?.() ?? this.scriptName}\n`);
 		}
-		const hours = Math.trunc(this.gameTime / this.time.hour_size); // Game.cpp:2394 int division
+		const hours = Math.trunc(this.gameTime / this.time.hour_size); // Game.cpp:2478 int division
 		lines.push(
 			`Game time: ${this.gameTime} (${Math.trunc(hours / 24)} days, ${hours % 24} hours)\n`,
 		);
@@ -700,7 +701,7 @@ export class Game extends Scriptable {
 		return lines.join("");
 	}
 
-	/** UpdateScripts (Game.cpp:1599–1671). */
+	/** UpdateScripts (Game.cpp:1603–1676). */
 	updateScripts() {
 		this.update();
 		const { pathFinderScheduler } = this;
@@ -725,10 +726,10 @@ export class Game extends Scriptable {
 				this.lastPartyAttack?.target ?? "?",
 			);
 		if (this.shouldChangeSong(this.partyAttack || combatEnded))
-			this.changeSong(false, this.partyAttack); // Game.cpp:1627–1629
+			this.changeSong(false, this.partyAttack); // Game.cpp:1631–1633
 
 		if (this.stateOverrideTime) this.stateOverrideTime--;
-		if (this.banterBlockTime) this.banterBlockTime = (this.banterBlockTime - 1) >>> 0; // Game.cpp:1633–1634
+		if (this.banterBlockTime) this.banterBlockTime = (this.banterBlockTime - 1) >>> 0; // Game.cpp:1637–1638
 		const mapCount = this.maps.length;
 		if (mapCount > MAX_MAPS_LOADED) {
 			for (let index = 0; index < mapCount; index++) this.delMap(index);
@@ -737,6 +738,7 @@ export class Game extends Scriptable {
 
 		if (this.eventHandler) {
 			if (!this.eventTimer) {
+				this.keepTimedEvent = false;
 				this.eventHandler();
 				this.eventHandler = null;
 			}
@@ -744,10 +746,10 @@ export class Game extends Scriptable {
 		}
 
 		if (this.everyoneDead() && !this.defeatIsScripted()) {
-			this.gameOver(); // Game.cpp:1658–1664
+			this.gameOver(); // Game.cpp:1663–1669
 		} else if (this.partyOverflow()) {
 			this.setPartySize(0);
-			this.#runGUIFunction("PartyReform", "OpenReformPartyWindow"); // Game.cpp:1666–1670
+			this.#runGUIFunction("PartyReform", "OpenReformPartyWindow"); // Game.cpp:1671–1675
 		}
 	}
 
@@ -760,7 +762,7 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * End the game (Game.cpp:1658–1664). Split out of UpdateScripts so the EE GameOver action shares
+	 * End the game (Game.cpp:1663–1669). Split out of UpdateScripts so the EE GameOver action shares
 	 * it; `reason` is the strref that action names, and without one the script picks the usual text.
 	 */
 	gameOver(reason) {
@@ -779,46 +781,55 @@ export class Game extends Scriptable {
 		return engine.runFunction(module, fn, args);
 	}
 
-	/** SetTimedEvent / SetProtagonistMode / SetPartySize (Game.cpp:1673–1690). */
-	setTimedEvent(handler, count) {
+	/** SetTimedEvent / SetProtagonistMode / SetPartySize (Game.cpp:1678–1706). */
+	timedEventKept() {
+		return this.keepTimedEvent && Boolean(this.eventHandler);
+	}
+	// Game.cpp:1678–1693
+	setTimedEvent(handler, count, keep = false) {
+		if (this.timedEventKept()) {
+			Log(LogLevel.WARNING, "Game", "A kept timed event is pending, ignoring the new one.");
+			return;
+		}
+		this.keepTimedEvent = Boolean(keep);
 		this.eventTimer = count;
 		this.eventHandler = handler;
 	}
 
-	/** SetProtagonistMode (Game.cpp:1679–1682). */
+	/** SetProtagonistMode (Game.cpp:1695–1698). */
 	setProtagonistMode(mode) {
 		this.protagonistMode = mode;
 	}
 
-	/** SetPartySize (Game.cpp:1684–1691) — a negative size is ignored. */
+	/** SetPartySize (Game.cpp:1700–1707) — a negative size is ignored. */
 	setPartySize(size) {
 		if (size >= 0) this.partySizeLimit = size;
 	}
 
-	/** TimeStop (Game.cpp:2137–2143). The map clears the expired owner. */
+	/** TimeStop (Game.cpp:2221–2227). The map clears the expired owner. */
 	timeStop(owner, end) {
 		this.timestopper = owner;
 		this.timestopEnd = end >>> 0;
 	}
 
-	/** TimeStoppedFor (Game.cpp:2144–2153) — a null owner is no timestop at all. */
+	/** TimeStoppedFor (Game.cpp:2228–2237) — a null owner is no timestop at all. */
 	timeStoppedFor(target) {
 		return Boolean(
 			this.timestopper && target !== this.timestopper && !target.getStat(IE.IE_DISABLETIMESTOP),
 		);
 	}
 
-	/** RemainingTimestop / IsTimestopActive (Game.cpp:2437–2446). */
+	/** RemainingTimestop / IsTimestopActive (Game.cpp:2521–2530). */
 	remainingTimestop() {
 		return Math.max(0, (this.timestopEnd - this.gameTime) | 0);
 	}
 
-	/** IsTimestopActive (Game.cpp:2437–2440) — the end tick is live until time passes it. */
+	/** IsTimestopActive (Game.cpp:2521–2524) — the end tick is live until time passes it. */
 	isTimestopActive() {
 		return this.timestopEnd > this.gameTime;
 	}
 
-	/** SetControlStatus (Game.cpp:1405–1412). A recognized mode signals even on a no-op. */
+	/** SetControlStatus (Game.cpp:1409–1416). A recognized mode signals even on a no-op. */
 	setControlStatus(value, mode) {
 		const status = setBits(this.controlStatus, value, mode);
 		if (status === null) return false;
@@ -827,13 +838,13 @@ export class Game extends Scriptable {
 		return true;
 	}
 
-	/** IsDay (Game.cpp:2241–2249). */
+	/** IsDay (Game.cpp:2325–2333). */
 	isDay(hour = -1) {
 		const daynight = hour === -1 ? this.time.getHour(this.gameTime) : hour % 24;
 		return daynight >= 6 && daynight <= 20;
 	}
 
-	/** CanPartyRest (Game.cpp:1744–1847) — verified, unit-tested (r1594-game-rest-cluster.test.js). The optional error records the string key or strref. */
+	/** CanPartyRest (Game.cpp:1767–1870) — verified, unit-tested (r1594-game-rest-cluster.test.js). The optional error records the string key or strref. */
 	canPartyRest(checks, error = {}) {
 		if (!checks) return true;
 		const deny = (reason) => {
@@ -884,14 +895,14 @@ export class Game extends Scriptable {
 		return true;
 	}
 
-	/** RestPartyInternal (Game.cpp:1849–1911) — verified, unit-tested (r1594-game-rest-cluster.test.js). */
+	/** RestPartyInternal (Game.cpp:1887–1950) — verified, unit-tested (r1594-game-rest-cluster.test.js). */
 	#restPartyInternal(checks, hp, untilHealed = false) {
 		const hours = 8;
 		const leader = this.getPC(0, true);
 		const map = this.getCurrentArea() ?? leader?.getCurrentArea();
 		let left = 0;
 		if (checks & RestChecks.Area) {
-			// Game.cpp:1857–1859 — TIMEOFDAY_DAY (int0Parameter = 0) through the shared band law.
+			// Game.cpp:1895–1897 — TIMEOFDAY_DAY (int0Parameter = 0) through the shared band law.
 			const hour = this.time.getHour(this.gameTime);
 			left = map.checkRestInterruptsAndPassTime(
 				leader.Pos,
@@ -904,13 +915,13 @@ export class Game extends Scriptable {
 		}
 		const slept = hours - left;
 		if (!slept) return { slept, repeat: false };
-		// Game.cpp:1865 — int*int product wraps as signed int32 before the /hours
+		// Game.cpp:1903 — int*int product wraps as signed int32 before the /hours
 		const amount = left && hp ? Math.max(1, Math.trunc(Math.imul(hp, slept) / hours)) : hp;
 		const count = this.getPartySize(true);
 		let repeat = false;
 		const prepare = (actor) => {
 			actor.clearPath(true);
-			actor.setModal(0 /* Modal::None */, false); // Game.cpp:1882 — force == false
+			actor.setModal(0 /* Modal::None */, false); // Game.cpp:1920 — force == false
 			actor.heal(amount);
 		};
 		const recover = (actor) => {
@@ -921,7 +932,7 @@ export class Game extends Scriptable {
 			const actor = this.getPC(index, true);
 			prepare(actor);
 			if (index === count - 1) {
-				if (untilHealed) this.#suppressHealedMessages();
+				if (untilHealed) this.silenceHealing();
 				repeat = this.castOnRest(untilHealed);
 			}
 			recover(actor);
@@ -935,7 +946,7 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * The "You have rested for <DURATION>" message (Game.cpp:1996–2009): HOUR and DURATION go
+	 * The "You have rested for <DURATION>" message (Game.cpp:2025–2038): HOUR and DURATION go
 	 * into the token dictionary first. It was an unset `displayRested` service.
 	 */
 	#displayRested(hours) {
@@ -955,7 +966,7 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** CastOnRest (Game.cpp:2027–2134). `immediate`: heal at once, for a rest until healed (f58734dea). */
+	/** CastOnRest (Game.cpp:2075–2218). `immediate`: heal at once, for a rest until healed (f58734dea). */
 	castOnRest(immediate = false) {
 		const { castRestSpell, applyRestSpell, castOnRest: legacy, gameData } = this.services;
 		if (castRestSpell) {
@@ -964,7 +975,7 @@ export class Game extends Scriptable {
 		return Boolean(legacy?.(this));
 	}
 
-	/** The rest movie for one dream value (Game.cpp:1980–1986). Upstream holds the
+	/** The rest movie for one dream value (Game.cpp:2009–2015). Upstream holds the
 	 * three restmov columns as arrays on the Game and picks between them; an area
 	 * split (`dream == 0 || dream > 7`) goes through GetDream, everything else is a
 	 * direct `restmovies[dream]` read. */
@@ -974,16 +985,25 @@ export class Game extends Scriptable {
 		return this.restmovies[dream] ?? "********";
 	}
 
-	/** Day/night transition movie (Game.cpp:86–97,1504–1511) — restmov cols 1/2.
+	/** Day/night transition movie (Game.cpp:86–97,1508–1515) — restmov cols 1/2.
 	 * Upstream picks nightmovies (col 2) when it IS day and daymovies (col 1) at
-	 * night (Game.cpp:1508–1510) — kept verbatim, inversion included. */
+	 * night (Game.cpp:1512–1514) — kept verbatim, inversion included. */
 	getDayNightMovie(map, day) {
 		const areatype = ((map?.AreaType ?? 0) & restMovieAreaMask) >> 3;
-		// Game.cpp:1507–1511 reads the constructor's arrays, not the table.
+		// Game.cpp:1511–1515 reads the constructor's arrays, not the table.
 		return (day ? this.nightmovies[areatype] : this.daymovies[areatype]) ?? "********";
 	}
 
-	/** The dream block of RestParty (Game.cpp:1969–1988): a player1d.bcs cutscene
+	/** HasTextDreams (Game.cpp:1760–1764) — some games ship an empty placeholder. */
+	hasTextDreams() {
+		const stream = this.services.gameData?.getResourceStream?.(
+			"drmtxt2",
+			SClassID.IE_2DA_CLASS_ID,
+			true,
+		);
+		return (stream?.size ?? 0) > 0;
+	}
+	/** The dream block of RestParty (Game.cpp:1998–2017): a player1d.bcs cutscene
 	 * (PlayerDream), else the BG2 drmtxt text dream (TextDream), then the movie. */
 	playRestDream(dream, map) {
 		if (dream < 0) return false;
@@ -994,7 +1014,7 @@ export class Game extends Scriptable {
 			cutscene = true;
 			this.playerDream();
 			// all games have these bg1 leftovers, but only bg2 replaced the content
-		} else if (gameData?.loadTable?.("drmtxt2", true)) {
+		} else if (this.hasTextDreams()) {
 			cutscene = true;
 			this.textDream();
 		}
@@ -1007,8 +1027,8 @@ export class Game extends Scriptable {
 		return this.pcs.filter(isAlive).reduce((sum, pc) => sum + Math.max(0, missingHP(pc)), 0);
 	}
 
-	/** SilenceHealing (Game.cpp:1956–1967): keep the "healed" messages of recovery spells quiet. */
-	#suppressHealedMessages() {
+	/** SilenceHealing (Game.cpp:1872–1884): keep the "healed" messages of recovery spells quiet. */
+	silenceHealing() {
 		for (let index = 0; index < this.getPartySize(true); index++) {
 			const queue = this.getPC(index, true)?.fxqueue;
 			const opcode = queue?.svc().resolveEffect(healedMessage) ?? -1;
@@ -1019,10 +1039,10 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** RestParty (Game.cpp:1920–2010) — verified, unit-tested (r1594-game-rest-cluster.test.js). Returns whether presentation started a dream cutscene. */
+	/** RestParty (Game.cpp:1959–2039) — verified, unit-tested (r1594-game-rest-cluster.test.js). Returns whether presentation started a dream cutscene. */
 	restParty(checks = RestChecks.NoCheck, dream = 0, hp = 0) {
 		if (!this.canPartyRest(checks)) return false;
-		// core->GetDictionary().Get("Heal Party on Rest", 0) (Game.cpp:1927); was an unset service
+		// core->GetDictionary().Get("Heal Party on Rest", 0) (Game.cpp:1966); was an unset service
 		const repeat = Boolean(
 			hp &&
 				this.services.getDictionary?.("Heal Party on Rest", 0) &&
@@ -1049,16 +1069,16 @@ export class Game extends Scriptable {
 			} finally {
 				this.#restHealOnly = false;
 			}
-			// Replay the last time transition with presentation enabled (Game.cpp:1948–1950).
+			// Replay the last time transition with presentation enabled (Game.cpp:1987–1989).
 			const ticks = 8 * this.time.hour_size;
 			this.gameTime = (this.gameTime - ticks) >>> 0;
 			this.advanceTime(ticks);
 		}
 		const map = this.getCurrentArea();
-		// "Healing spells cast on rest[ until fully healed]" (Game.cpp:1936–1953); an unset service before
+		// "Healing spells cast on rest[ until fully healed]" (Game.cpp:1975–1992); an unset service before
 		if (!repeat || first.repeat) {
 			const idx = repeat ? HCStrings.HealingRestFull : HCStrings.HealingRest;
-			// Game.cpp:1937–1938/1952–1953 — `displaymsg->DisplayString(GetStringReference(idx),
+			// Game.cpp:1976–1977/1952–1953 — `displaymsg->DisplayString(GetStringReference(idx),
 			// WHITE, STRING_FLAGS::NONE)`: the *ieStrRef* overload, whose INVALID guard
 			// (DisplayMessage.cpp:203) drops the message. BG2:EE's strings.2da stores both rows
 			// as -1 (BG2:EE strings.2da 193/194), so upstream prints nothing there; the
@@ -1070,7 +1090,7 @@ export class Game extends Scriptable {
 				displaymsg.displayStringRef?.(displaymsg.getStringReference(idx), GUIColors.WHITE, 0);
 			}
 		}
-		this.#suppressHealedMessages();
+		this.silenceHealing();
 		const cutscene = this.playRestDream(dream, map);
 		this.partyRested();
 		map?.partyRested();
@@ -1079,9 +1099,9 @@ export class Game extends Scriptable {
 		return cutscene;
 	}
 
-	/** AdvanceTime (Game.cpp:1429–1513) — incl. door closing + day/night tileset transition. */
+	/** AdvanceTime (Game.cpp:1433–1517) — incl. door closing + day/night tileset transition. */
 	advanceTime(ticks, fatigue = true) {
-		const elapsed = ticks >>> 0; // Game.cpp:1429 — ieDword add
+		const elapsed = ticks >>> 0; // Game.cpp:1433 — ieDword add
 		const hourSize = this.time.hour_size;
 		const before = Math.trunc(this.gameTime / hourSize);
 		this.gameTime = (this.gameTime + elapsed) >>> 0;
@@ -1092,18 +1112,18 @@ export class Game extends Scriptable {
 		// Rest-until-healed suppresses clock transitions during the extra passes.
 		if (before !== after && !healOnly) {
 			this.weatherBits &= ~WB_HASWEATHER;
-			this.#runGUIFunction("Clock", "UpdateClock"); // update clock display (Game.cpp:1444)
+			this.#runGUIFunction("Clock", "UpdateClock"); // update clock display (Game.cpp:1448)
 			for (const actor of map?.actors ?? []) {
 				actor.inventory?.checkExpiry(after);
 			}
-			if (this.isDay(before) !== this.isDay(after)) this.changeSong(false, true); // Game.cpp:1452–1454
+			if (this.isDay(before) !== this.isDay(after)) this.changeSong(false, true); // Game.cpp:1456–1458
 		}
 		if (elapsed >= hourSize) {
 			for (const pc of this.pcs) {
 				pc.resetCommentTime();
 				const conRate = pc.getConHealAmount(this);
 				if (pc.fxqueue?.hasEffect(regeneration)) pc.heal(0);
-				else if (conRate) pc.heal(Math.trunc(elapsed / (conRate >>> 0)) | 0); // Game.cpp:1473 — unsigned quotient passed to Heal(int)
+				else if (conRate) pc.heal(Math.trunc(elapsed / (conRate >>> 0)) | 0); // Game.cpp:1477 — unsigned quotient passed to Heal(int)
 			}
 			if (healOnly) return;
 			// bg1 also closed doors
@@ -1113,7 +1133,7 @@ export class Game extends Scriptable {
 				this.moveFamiliars(map.getScriptRef(), this.pcs[0].Pos, -1);
 			}
 		}
-		// Game.cpp:1488–1494. A scripted time change shifts the tick_t timers (Actor.h:319–320).
+		// Game.cpp:1492–1498. A scripted time change shifts the tick_t timers (Actor.h:319–320).
 		if (!fatigue) {
 			for (const pc of this.pcs) {
 				pc.Timers.lastRested = (pc.Timers.lastRested ?? 0) + elapsed;
@@ -1128,14 +1148,14 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** Game.h:490. */
+	/** Game.h:492. */
 	getGlobal(key, fallback) {
 		return this.getLocal(key, fallback);
 	}
 
-	/** GetSelectedPCSingle (Game.cpp:552–566) — the selected actor. Upstream has two overloads:
-	 * `int GetSelectedPCSingle()` returning `SelectedSingle` (:547–550) and the Actor* one taking
-	 * `onlyAlive` (:552–561). The census sees the OVERLOAD merge and it is one: the index form is
+	/** GetSelectedPCSingle (Game.cpp:555–569) — the selected actor. Upstream has two overloads:
+	 * `int GetSelectedPCSingle()` returning `SelectedSingle` (:550–553) and the Actor* one taking
+	 * `onlyAlive` (:555–564). The census sees the OVERLOAD merge and it is one: the index form is
 	 * the `selectedSingle` field itself, so the port keeps only the lookup. */
 	getSelectedPCSingle(onlyAlive = false) {
 		const pc = this.findPC(this.selectedSingle);
@@ -1145,7 +1165,7 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * GetFirstSelectedPC (Interface.cpp:3573–3594). The canonical law lives on
+	 * GetFirstSelectedPC (Interface.cpp:3571–3592). The canonical law lives on
 	 * Interface (core-> home); Game delegates with itself as the roster.
 	 * Returns the selected PC with the lowest InParty slot; `forced` falls back
 	 * to FindPC(1) when nothing is selected.
@@ -1154,7 +1174,7 @@ export class Game extends Scriptable {
 		return interfaceGetFirstSelectedPC(this, forced);
 	}
 
-	/** OnlyNPCsSelected (Game.cpp:2578–2588). */
+	/** OnlyNPCsSelected (Game.cpp:2662–2672). */
 	onlyNPCsSelected() {
 		let hasPC = false;
 		for (const selectee of this.selected) {
@@ -1166,17 +1186,17 @@ export class Game extends Scriptable {
 		return !hasPC;
 	}
 
-	/** AnyPCInCombat (Game.cpp:1533–1540). */
+	/** AnyPCInCombat (Game.cpp:1537–1544). */
 	anyPCInCombat() {
 		return this.combatCounter !== 0;
 	}
 
-	/** SetReputation (Game.cpp:1391–1403) — r is ieDword (negative wraps unsigned)
-	 * and the default min is 10 (Game.h:426), so a negative r wraps to ~4G and
+	/** SetReputation (Game.cpp:1395–1407) — r is ieDword (negative wraps unsigned)
+	 * and the default min is 10 (Game.h:427), so a negative r wraps to ~4G and
 	 * clamps to 200 upstream. */
 	setReputation(r, min = 10) {
 		const clamped = Math.min(Math.max(r >>> 0, min >>> 0), 200) >>> 0;
-		// LostRep/GotRep feedback under HasFeedback(FT_MISC) — Game.cpp:1394–1398,
+		// LostRep/GotRep feedback under HasFeedback(FT_MISC) — Game.cpp:1398–1402,
 		// value is (delta)/10 with C++ trunc division
 		if (this.svc().hasFeedback?.(FT.MISC)) {
 			const displaymsg = this.services.displaymsg;
@@ -1198,21 +1218,21 @@ export class Game extends Scriptable {
 		for (const pc of this.pcs) pc.setBase(IE.IE_REPUTATION, this.reputation);
 	}
 
-	/** GetXPFromCR (Game.cpp:1209–1226) — moncrate.2da lookup. */
+	/** GetXPFromCR (Game.cpp:1213–1230) — moncrate.2da lookup. */
 	getXPFromCR(cr) {
 		if (!this.crtable) {
-			Log(LogLevel.ERROR, "Game", "Cannot find moncrate.2da!"); // Game.cpp:1211–1214
+			Log(LogLevel.ERROR, "Game", "Cannot find moncrate.2da!"); // Game.cpp:1215–1218
 			return 0;
 		}
 		const size = this.getPartySize(true);
 		if (!size) return 0;
 		const level = Math.floor(this.getTotalPartyLevel(true) / size);
 		const c = Math.min(Math.max(cr, 1), MAX_CRLEVEL);
-		Log(LogLevel.MESSAGE, "Game", "Challenge Rating: {}, party level: {}", c, level); // Game.cpp:1222
+		Log(LogLevel.MESSAGE, "Game", "Challenge Rating: {}, party level: {}", c, level); // Game.cpp:1226
 		// average of averages; the original halved as a rebalancing tweak.
-		// `crtable[level - 1][c - 1]` (Game.cpp:1225) is a raw array read upstream: a party level past the
+		// `crtable[level - 1][c - 1]` (Game.cpp:1229) is a raw array read upstream: a party level past the
 		// table's own rows, or level 0, is UB there. JS throws instead, so the port clamps into
-		// the table it built (MatchCRTable already clamps every row/col, Game.cpp:1199–1205) and
+		// the table it built (MatchCRTable already clamps every row/col, Game.cpp:1203–1209) and
 		// says so (rule 12, r1705).
 		const row = Math.min(Math.max(level - 1, 0), this.crtable.length - 1);
 		const columns = this.crtable[row]?.length ?? 0;
@@ -1236,7 +1256,7 @@ export class Game extends Scriptable {
 		return half === 0 ? 0 : half;
 	}
 
-	/** ShareXP (Game.cpp:1228–1270) — divide/CR xp among the living party, with the
+	/** ShareXP (Game.cpp:1232–1274) — divide/CR xp among the living party, with the
 	 * FT_MISC GotXP/LostXP feedback on the TOTAL (post-CR) amount. */
 	shareXP(xp, flags = 0) {
 		let amount = xp;
@@ -1245,15 +1265,15 @@ export class Game extends Scriptable {
 		if (flags & SX.DIVIDE) {
 			const partySize = this.getPartySize(true);
 			if (partySize < 1) return;
-			// C++ int division truncates toward zero (Game.cpp:1240) — negative xp scripts
+			// C++ int division truncates toward zero (Game.cpp:1244) — negative xp scripts
 			individual = Math.trunc(amount / partySize);
 		} else {
 			individual = amount;
 		}
 		if (!individual) return;
-		// FT_MISC feedback (Game.cpp:1250–1261), skipped entirely when the share is 0
-		// HasFeedback(FT_MISC) — the FEEDBACK namespace, not the GFFlags feature enum (Game.cpp:1250;
-		// Interface.h:243–253: FT_MISC=32 is a bit of FeedbackLevel, while GFFlags bit 32
+		// FT_MISC feedback (Game.cpp:1254–1265), skipped entirely when the share is 0
+		// HasFeedback(FT_MISC) — the FEEDBACK namespace, not the GFFlags feature enum (Game.cpp:1254;
+		// Interface.h:245–255: FT_MISC=32 is a bit of FeedbackLevel, while GFFlags bit 32
 		// is DEATH_ON_ZERO_STAT — a different concept)
 		if (this.svc().hasFeedback?.(FT.MISC)) {
 			let shown = amount;
@@ -1280,7 +1300,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** DelPC (Game.cpp:259–274) — remove a party member by slot. */
+	/** DelPC (Game.cpp:262–277) — remove a party member by slot. */
 	delPC(slot, _autoFree = false) {
 		if (slot >= this.pcs.length || !this.pcs[slot]) return -1;
 		this.selectActor(this.pcs[slot], false, SELECT_NORMAL);
@@ -1298,7 +1318,7 @@ export class Game extends Scriptable {
 		this.services.setEventFlag?.(EventFlags.PORTRAIT | EF_SELECTION);
 	}
 
-	/** SwapPCs (Game.cpp:989–1007) — swap two members' party slots. */
+	/** SwapPCs (Game.cpp:993–1011) — swap two members' party slots. */
 	swapPCs(pc1, pc2) {
 		const idx1 = this.findPlayer(pc1);
 		const idx2 = this.findPlayer(pc2);
@@ -1306,10 +1326,10 @@ export class Game extends Scriptable {
 		const tmp = this.pcs[idx1].InParty;
 		this.pcs[idx1].InParty = this.pcs[idx2].InParty;
 		this.pcs[idx2].InParty = tmp;
-		// Game.cpp:1000 — signal a change of the portrait window
+		// Game.cpp:1004 — signal a change of the portrait window
 		this.services.setEventFlag?.(EventFlags.PORTRAIT | EF_SELECTION);
 		if (idx1 === 0 || idx2 === 0) {
-			// Game.cpp:1002–1005 — leader changed
+			// Game.cpp:1006–1009 — leader changed
 			this.findPC(1)?.verbalConstant?.(
 				Verbal.Leader,
 				this.services.gameData?.getVBData?.("SPECIAL_COUNT") ?? 0,
@@ -1317,7 +1337,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** SelectPCSingle (Game.cpp:535–545). */
+	/** SelectPCSingle (Game.cpp:538–548). */
 	selectPCSingle(index) {
 		const actor = this.findPC(index);
 		if (!actor) return false;
@@ -1326,14 +1346,14 @@ export class Game extends Scriptable {
 		return true;
 	}
 
-	/** MovePCs (Game.cpp:2590–2595) — move the whole party to a new area. */
+	/** MovePCs (Game.cpp:2674–2679) — move the whole party to a new area. */
 	movePCs(targetArea, targetPoint, orientation) {
 		for (const pc of this.pcs) {
 			moveBetweenAreasCore(this, pc, targetArea, targetPoint, orientation, true);
 		}
 	}
 
-	/** JoinParty (Game.cpp:433–508) — add an actor to the party. */
+	/** JoinParty (Game.cpp:436–511) — add an actor to the party. */
 	joinParty(actor, join = JP_JOIN) {
 		this.services.setEventFlag?.(EventFlags.PORTRAIT);
 		actor.createStats(); // create stats if they didn't exist yet
@@ -1393,7 +1413,7 @@ export class Game extends Scriptable {
 		return size;
 	}
 
-	/** LeaveParty (Game.cpp:335–388) — verified, unit-tested (r1600-game-leaveparty-deep.test.js). Move a party member to the NPC roster. */
+	/** LeaveParty (Game.cpp:338–391) — verified, unit-tested (r1600-game-leaveparty-deep.test.js). Move a party member to the NPC roster. */
 	leaveParty(actor, returnCriticalItems = true) {
 		this.services.setEventFlag?.(EventFlags.PORTRAIT);
 		actor.createStats(); // create or update stats for leaving
@@ -1438,7 +1458,7 @@ export class Game extends Scriptable {
 		return this.npcs.length - 1;
 	}
 
-	/** GetDream (Game.cpp:1694–1703) — the rest dream movie for an area. */
+	/** GetDream (Game.cpp:1710–1719) — the rest dream movie for an area. */
 	getDream(area) {
 		if (!area) {
 			// Port addition (rule 12): upstream dereferences the Map unconditionally, so a
@@ -1449,7 +1469,7 @@ export class Game extends Scriptable {
 				Log(
 					LogLevel.WARNING,
 					"Game",
-					"GetDream: no current area to pick a rest dream (Game.cpp:1694)",
+					"GetDream: no current area to pick a rest dream (Game.cpp:1710)",
 				);
 			}
 			return "";
@@ -1460,7 +1480,7 @@ export class Game extends Scriptable {
 		return this.restmovies[dream] ?? "********";
 	}
 
-	/** GetGlobalTint (Game.cpp:2197–2224) — the day/night/weather tint color. */
+	/** GetGlobalTint (Game.cpp:2281–2308) — the day/night/weather tint color. */
 	getGlobalTint() {
 		const map = this.getCurrentArea();
 		if (!map) return null;
@@ -1472,7 +1492,7 @@ export class Game extends Scriptable {
 			(map.AreaType & (outdoorDayNight | AREA_TYPE.EXTENDED_NIGHT)) === outdoorDayNight ||
 			pstDayNight
 		) {
-			// Game.cpp:2209 — `core->Time.GetHour(GameTime)`; the services bag never carried
+			// Game.cpp:2293 — `core->Time.GetHour(GameTime)`; the services bag never carried
 			// a getHour, so `?? 0` pinned the hour to 0 and every outdoor/daynight area
 			// rendered the NIGHT tint at all hours (dusk unreachable, daytime never null).
 			const daynight = this.time?.getHour?.(this.gameTime) ?? 0;
@@ -1489,12 +1509,12 @@ export class Game extends Scriptable {
 		return null;
 	}
 
-	/** GetPlaneLocationCount (Game.cpp:1154–1157). */
+	/** GetPlaneLocationCount (Game.cpp:1158–1161). */
 	getPlaneLocationCount() {
 		return this.planepositions.length;
 	}
 
-	/** GetPlaneLocationEntry (Game.cpp:1164–1177) — grows up to the party size. */
+	/** GetPlaneLocationEntry (Game.cpp:1168–1181) — grows up to the party size. */
 	getPlaneLocationEntry(i) {
 		let current = this.planepositions.length;
 		if (i >= current) {
@@ -1506,17 +1526,17 @@ export class Game extends Scriptable {
 		return this.planepositions[i];
 	}
 
-	/** GetSavedLocationCount (Game.cpp:1129). */
+	/** GetSavedLocationCount (Game.cpp:1133). */
 	getSavedLocationCount() {
 		return this.savedpositions.length;
 	}
 
-	/** ClearSavedLocations (Game.cpp:1134). */
+	/** ClearSavedLocations (Game.cpp:1138). */
 	clearSavedLocations() {
 		this.savedpositions = [];
 	}
 
-	/** GetSavedLocationEntry (Game.cpp:1139–1157) — grows up to the party size. */
+	/** GetSavedLocationEntry (Game.cpp:1143–1161) — grows up to the party size. */
 	getSavedLocationEntry(i) {
 		let current = this.savedpositions.length;
 		if (i >= current) {
@@ -1528,12 +1548,12 @@ export class Game extends Scriptable {
 		return this.savedpositions[i];
 	}
 
-	/** ClearPlaneLocations (Game.cpp:1159). */
+	/** ClearPlaneLocations (Game.cpp:1163). */
 	clearPlaneLocations() {
 		this.planepositions = [];
 	}
 
-	/** SetExpansion (Game.cpp:2360–2383) — only upgrades, fires EF_EXPANSION, and the
+	/** SetExpansion (Game.cpp:2444–2467) — only upgrades, fires EF_EXPANSION, and the
 	 * `value == 0` hack moves the party to the EXPANSION start rows. */
 	setExpansion(value) {
 		if (value) {
@@ -1541,7 +1561,7 @@ export class Game extends Scriptable {
 			this.expansion = value;
 		}
 		this.services.setEventFlag?.(512 /* EF_EXPANSION */);
-		// Game.cpp:2372–2382 (TODO upstream: move this hardcoded hack to the scripts)
+		// Game.cpp:2456–2466 (TODO upstream: move this hardcoded hack to the scripts)
 		switch (value) {
 			default:
 				break;
@@ -1564,7 +1584,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** IsTargeted (Game.cpp:2606–2619) — any PC or controllable NPC targets gid. */
+	/** IsTargeted (Game.cpp:2690–2703) — any PC or controllable NPC targets gid. */
 	isTargeted(gid) {
 		for (const pc of this.pcs) {
 			if (pc.objects.LastTarget === gid) return true;
@@ -1579,12 +1599,12 @@ export class Game extends Scriptable {
 		return false;
 	}
 
-	/** ResetPartyCommentTimes (Game.cpp:2456–2461). */
+	/** ResetPartyCommentTimes (Game.cpp:2540–2545). */
 	resetPartyCommentTimes() {
-		for (const pc of this.pcs) pc.resetCommentTime(); // Game.cpp:2456–2461
+		for (const pc of this.pcs) pc.resetCommentTime(); // Game.cpp:2540–2545
 	}
 
-	/** StartRainOrSnow (Game.cpp:2311–2358) — sets the weather type: the lightning,
+	/** StartRainOrSnow (Game.cpp:2395–2442) — sets the weather type: the lightning,
 	 * snow and rain sounds and the weather particles' type, phase and colour. */
 	startRainOrSnow(conditional, w) {
 		if (conditional && w & (WB_RAIN | WB_SNOW)) {
@@ -1631,81 +1651,81 @@ export class Game extends Scriptable {
 		this.weather.setPhase(P_FADE);
 	}
 
-	/** AddJournalEntry (Game.cpp:1029–1098) — delegates to the Journal. */
+	/** AddJournalEntry (Game.cpp:1033–1102) — delegates to the Journal. */
 	addJournalEntry(strRef, section, group, feedback) {
 		return this.journal.addJournalEntry(strRef, section, group, feedback);
 	}
 
-	/** GetJournalCount (Game.cpp:1105–1108). */
+	/** GetJournalCount (Game.cpp:1109–1112). */
 	getJournalCount() {
 		return this.journal.getJournalCount();
 	}
 
-	/** FindJournalEntry (Game.cpp:1110–1119). */
+	/** FindJournalEntry (Game.cpp:1114–1123). */
 	findJournalEntry(strRef) {
 		return this.journal.findJournalEntry(strRef);
 	}
 
-	/** GetJournalEntry (Game.cpp:1121–1127). */
+	/** GetJournalEntry (Game.cpp:1125–1131). */
 	getJournalEntry(index) {
 		return this.journal.getJournalEntry(index);
 	}
 
-	/** DeleteJournalEntry (Game.cpp:1009–1017). */
+	/** DeleteJournalEntry (Game.cpp:1013–1021). */
 	deleteJournalEntry(strRef) {
 		this.journal.deleteJournalEntry(strRef);
 	}
 
-	/** DeleteJournalGroup (Game.cpp:1019–1027). */
+	/** DeleteJournalGroup (Game.cpp:1023–1031). */
 	deleteJournalGroup(group) {
 		this.journal.deleteJournalGroup(group);
 	}
 
 	// --- Game.h inline accessors (round 665, Batch 288) ---
 
-	/** IsBeastKnown (Game.h:386–392) — bestiary flag, bounds-checked. */
+	/** IsBeastKnown (Game.h:387–393) — bestiary flag, bounds-checked. */
 	isBeastKnown(index) {
-		// Game.h:386–392 — the parameter is unsigned int; a negative index
+		// Game.h:387–393 — the parameter is unsigned int; a negative index
 		// wraps huge and fails the bound check.
 		if (index >>> 0 >= BESTIARY_SIZE) return false;
 		return this.beasts[index] !== 0;
 	}
 
-	/** SetBeastKnown (Game.h:393–399) — mark a bestiary entry known. */
+	/** SetBeastKnown (Game.h:394–400) — mark a bestiary entry known. */
 	setBeastKnown(index) {
 		if (index >>> 0 >= BESTIARY_SIZE) return;
 		this.beasts[index] = 1;
 	}
 
-	/** GetFormation (Game.h:400–406) — the selected formation's value. */
+	/** GetFormation (Game.h:401–407) — the selected formation's value. */
 	getFormation() {
-		// Game.h:400–406 — WhichFormation is ieWord (unsigned); a negative
+		// Game.h:401–407 — WhichFormation is ieWord (unsigned); a negative
 		// index becomes 65535 and fails the > 4 check.
 		if (this.whichFormation >>> 0 > 4) return 0;
 		return this.formations[this.whichFormation];
 	}
 
-	/** GetLoadedMapCount (Game.h:436). */
+	/** GetLoadedMapCount (Game.h:438). */
 	getLoadedMapCount() {
 		return this.maps.length;
 	}
 
-	/** PartyHasInfravision (Game.h:462). */
+	/** PartyHasInfravision (Game.h:464). */
 	partyHasInfravision() {
 		return this.hasInfra;
 	}
 
-	/** GetTimestopOwner (Game.h:478). */
+	/** GetTimestopOwner (Game.h:480). */
 	getTimestopOwner() {
 		return this.timestopper;
 	}
 
-	/** SetTimestopOwner (Game.h:479). */
+	/** SetTimestopOwner (Game.h:481). */
 	setTimestopOwner(owner) {
 		this.timestopper = owner;
 	}
 
-	/** AllocateMazeData (Game.cpp:2422–2429) — a fresh MAZE_DATA_SIZE buffer; JS GC replaces
+	/** AllocateMazeData (Game.cpp:2506–2513) — a fresh MAZE_DATA_SIZE buffer; JS GC replaces
 	 * free/malloc. Upstream sizes it by the in-memory structs (Game.h:160–164), which the GAM
 	 * importer and the maze bindings index by MAZE_ENTRY_SIZE; 1720 is only the packed GAM
 	 * record (MAZE_DATA_SIZE_HARDCODED, GAMImporter.cpp:623,1155). — verified, unit-tested (r1518-gam-pst-maze.test.js). */
@@ -1715,7 +1735,7 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * ApplyGlobalTint (Game.cpp:2227–2239) — fold the area's global tint into a
+	 * ApplyGlobalTint (Game.cpp:2311–2323) — fold the area's global tint into a
 	 * blit tint/flags. With COLOR_MOD already set, modulate via ShaderTint;
 	 * otherwise set COLOR_MOD and take the global tint at full alpha. The
 	 * upstream `Color&`/`BlitFlags&` out-params become the returned
@@ -1736,7 +1756,7 @@ export class Game extends Scriptable {
 		return { tint: outTint, flags: outFlags };
 	}
 
-	/** ChangeSong (Game.cpp:2251–2274) — combat plays AreaSong::Battle once per
+	/** ChangeSong (Game.cpp:2335–2358) — combat plays AreaSong::Battle once per
 	 * battle (the function-static BattleSong counter; called once per party
 	 * member), peace resets it and lets the area pick day/night. Verified. */
 	changeSong(always, force) {
@@ -1756,7 +1776,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** CheckAreaComment (Game.cpp:2546–2576) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
+	/** CheckAreaComment (Game.cpp:2630–2660) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
 	checkAreaComment() {
 		const rand = this.services.rand ?? RAND;
 		if (this.combatCounter) return;
@@ -1784,16 +1804,16 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** CheckBored (Game.cpp:2465–2493) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
+	/** CheckBored (Game.cpp:2549–2577) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
 	checkBored() {
 		const rand = this.services.rand ?? RAND;
-		// Game.cpp:2467 — `static int boredTimeout = Get("Bored Timeout", 3000)`: read once.
+		// Game.cpp:2551 — `static int boredTimeout = Get("Bored Timeout", 3000)`: read once.
 		this._boredTimeout ??= this.services.getDictionary?.("Bored Timeout", 3000) ?? 3000;
 		const boredTimeout = this._boredTimeout;
 		if (!boredTimeout) return;
 		if (this.services.inCutSceneMode?.()) return;
 		this.nextBored++;
-		if (this.nextBored < ((boredTimeout / 2) | 0)) return; // Game.cpp:2473, C++ int division
+		if (this.nextBored < ((boredTimeout / 2) | 0)) return; // Game.cpp:2557, C++ int division
 		// randomly pick a pc, make sure he's "orderable"
 		let complained = false;
 		const size = this.pcs.length;
@@ -1816,7 +1836,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** CheckForReplacementActor (Game.cpp:906–951) — a never-recruited NPC below the
+	/** CheckForReplacementActor (Game.cpp:910–955) — a never-recruited NPC below the
 	 * party's average level is swapped for its npclevel.2da variant, loaded
 	 * through GameData::LoadCreature with the original's CRE version. Verified. */
 	checkForReplacementActor(i) {
@@ -1845,7 +1865,7 @@ export class Game extends Scriptable {
 			const gameData = this.services.gameData;
 			const pos = gameData?.loadCreature?.(newcre, 0, false, act.creVersion) ?? -1;
 			if (pos < 0) {
-				// Game.cpp:937 error() is fatal upstream; the port logs and keeps the old NPC.
+				// Game.cpp:941 error() is fatal upstream; the port logs and keeps the old NPC.
 				Log(
 					LogLevel.ERROR,
 					"Game::CheckForReplacementActor",
@@ -1868,27 +1888,27 @@ export class Game extends Scriptable {
 		return false;
 	}
 
-	/** CheckPartyBanter (Game.cpp:2496–2543) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
+	/** CheckPartyBanter (Game.cpp:2580–2627) — verified, unit-tested (game-banter.test.js, r1569-game-banter-branches.test.js). */
 	checkPartyBanter() {
 		const rand = this.services.rand ?? RAND;
 		const size = this.pcs.length;
 		if (size < 2) return false;
 		// did scripts disable us
-		if (this.banterBlockFlag || this.banterBlockTime >>> 0 > this.gameTime >>> 0) return false; // Game.cpp:2503, unsigned
+		if (this.banterBlockFlag || this.banterBlockTime >>> 0 > this.gameTime >>> 0) return false; // Game.cpp:2587, unsigned
 		if (this.services.inCutSceneMode?.()) return false;
 		if (this.combatCounter) return false;
 		const bantTiming =
 			this.services.gameData?.loadTable?.("banttimg", true) ??
 			this.services.loadTable?.("banttimg", true);
 		if (!bantTiming) {
-			// Game.cpp:2510 asserts the table; the port refuses instead and says why (rule 12,
+			// Game.cpp:2594 asserts the table; the port refuses instead and says why (rule 12,
 			// UE-WR-4). This runs every tick, so it logs once per Game (one boolean, bounded).
 			if (!this._bantTimingMissingLogged) {
 				this._bantTimingMissingLogged = true;
 				Log(
 					LogLevel.ERROR,
 					"Game",
-					"CheckPartyBanter: banttimg.2da cannot be loaded; party banter is disabled (Game.cpp:2510 asserts)",
+					"CheckPartyBanter: banttimg.2da cannot be loaded; party banter is disabled (Game.cpp:2594 asserts)",
 				);
 			}
 			return false;
@@ -1921,10 +1941,10 @@ export class Game extends Scriptable {
 		return bantered;
 	}
 
-	/** ConsolidateParty (Game.cpp:304–333) — close the InParty numbering gaps,
+	/** ConsolidateParty (Game.cpp:307–336) — close the InParty numbering gaps,
 	 * refresh effects and restore each PC's modal (bard song) spell. Verified. */
 	consolidateParty() {
-		// Game.cpp:306–317 closes gaps without changing the PCs vector. Rank a
+		// Game.cpp:309–320 closes gaps without changing the PCs vector. Rank a
 		// copy so even a large gap costs only a roster sort. Port deviation
 		// (rule 21, PR57-3): duplicate or zero orders stall the upstream loop.
 		// Break ties in roster order and place unnumbered members last.
@@ -1953,7 +1973,7 @@ export class Game extends Scriptable {
 			const spell = this.services.gameData?.getSpell?.(spellRef);
 			if (spell && spell.SpellType === 5 /* IE_SPL_SONG */) {
 				pc.setModalSpell?.(pc.Modal.State, spell.Name);
-				// Game.cpp:328 — the paired DecRef: GetSpell above bumped the SpellCache
+				// Game.cpp:331 — the paired DecRef: GetSpell above bumped the SpellCache
 				// refCount and nothing released it (r1707).
 				this.services.gameData?.freeSpell?.(spell, spellRef, false);
 			} else {
@@ -1962,7 +1982,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** DrawWeather (Game.cpp:2278–2308) — redraws the weather; when `update` is
+	/** DrawWeather (Game.cpp:2362–2392) — redraws the weather; when `update` is
 	 * false (game paused) the particles don't change. Verified. */
 	drawWeather(viewport, update) {
 		if (!this.weather) return;
@@ -1981,7 +2001,7 @@ export class Game extends Scriptable {
 		this.startRainOrSnow(true, area.getWeather());
 	}
 
-	/** GetFamiliar (Game.cpp:1179–1182) — the familiar resref at a slot.
+	/** GetFamiliar (Game.cpp:1183–1186) — the familiar resref at a slot.
 	 * `ResRef Familiars[9]` upstream: an out-of-range index is an out-of-bounds read there, so
 	 * the port answers undefined (the JS equivalent of "no slot") and logs, rather than letting
 	 * a caller mistake a slot for one that exists (r1705). */
@@ -2000,7 +2020,7 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * IncrementChapter (Game.cpp:1378–1388) — bump the CHAPTER global (created at
+	 * IncrementChapter (Game.cpp:1382–1392) — bump the CHAPTER global (created at
 	 * -1 by the GAM importer when absent) and clear each PC's per-chapter kill statistics.
 	 */
 	incrementChapter() {
@@ -2011,7 +2031,7 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * Infravision (Game.cpp:2156–2188) — set hasInfra from the party's infravision.
+	 * Infravision (Game.cpp:2240–2272) — set hasInfra from the party's infravision.
 	 * With the "infravision" dictionary option on, one selected member with (state-bit or
 	 * racial) infravision suffices; with it off, every selected member must have it (and at
 	 * least one be selected).
@@ -2047,7 +2067,7 @@ export class Game extends Scriptable {
 		);
 	}
 
-	/** InitActorPos (Game.cpp:393–431) — the START row for the play mode picks
+	/** InitActorPos (Game.cpp:396–434) — the START row for the play mode picks
 	 * the STARTPOS position/facing columns of this party slot and the STARTARE
 	 * area. Verified. */
 	initActorPos(actor) {
@@ -2056,12 +2076,12 @@ export class Game extends Scriptable {
 		const start = gd?.loadTable?.("start");
 		const strta = gd?.loadTable?.("startpos");
 		if (!start || !strta) {
-			// Game.cpp:399–401 error() is fatal upstream; the port logs and leaves the actor.
+			// Game.cpp:402–404 error() is fatal upstream; the port logs and leaves the actor.
 			Log(LogLevel.ERROR, "Game", "Game is missing character start data.");
 			return;
 		}
 		// 0 - single player, 1 - tutorial, 2 - expansion; an unsigned ieDword, so the
-		// -1 pregenerate sometimes leaves behind falls back to 0 (Game.cpp:403–410)
+		// -1 pregenerate sometimes leaves behind falls back to 0 (Game.cpp:406–413)
 		let playmode = (this.services.getDictionary?.("PlayMode", 0) ?? 0) >>> 0;
 		if (playmode >= 3 /* PMODE_COUNT */) playmode = 0;
 		const mode = ["NORMAL", "TUTORIAL", "EXPANSION"];
@@ -2110,7 +2130,7 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * LoadCRTable (Game.cpp:1190–1207) — moncrate.2da into the MAX_LEVEL ×
+	 * LoadCRTable (Game.cpp:1194–1211) — moncrate.2da into the MAX_LEVEL ×
 	 * MAX_CRLEVEL challenge-rating XP table, clamping row/column lookups to the
 	 * table's actual size (the last row/column extends to fill the grid).
 	 */
@@ -2135,7 +2155,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** LoadMap (Game.cpp:847–902). Resource reads and load-screen presentation are injected. */
+	/** LoadMap (Game.cpp:850–906). Resource reads and load-screen presentation are injected. */
 	loadMap(resRef, loadscreen) {
 		const index = this.findMap(resRef);
 		if (index >= 0) return index;
@@ -2157,6 +2177,7 @@ export class Game extends Scriptable {
 			return -1;
 		}
 		const ret = this.addMap(newMap);
+		newMap.removeExpiredCorpses?.(); // Game.cpp:883
 		// spawn creatures on a map already in the game
 		for (const pc of this.pcs) {
 			if (resref(pc.AreaName) === resref(resRef)) newMap.addActor(pc, false);
@@ -2172,7 +2193,7 @@ export class Game extends Scriptable {
 		return ret;
 	}
 
-	/** HasSpecialDeathReaction (Game.cpp:1330–1336): death.2da, row = the reacting PC's
+	/** HasSpecialDeathReaction (Game.cpp:1334–1340): death.2da, row = the reacting PC's
 	 * script name, column = the dead one's; any value not starting with '0' reacts. */
 	hasSpecialDeathReaction(scriptName, deadName) {
 		const tm = this.services.gameData?.loadTable?.("death", true);
@@ -2182,7 +2203,7 @@ export class Game extends Scriptable {
 		return String(value ?? "0")[0] !== "0";
 	}
 
-	/** PartyMemberDied (Game.cpp:1339–1374) — from a random start, the first living,
+	/** PartyMemberDied (Game.cpp:1343–1378) — from a random start, the first living,
 	 * non-exportable PC in the same area reacts, a death.2da special reaction
 	 * winning; the reaction length becomes its wait. — verified, unit-tested (r1602-game-death-cluster.test.js). */
 	partyMemberDied(actor) {
@@ -2212,7 +2233,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** PlayerDream (Game.cpp:1706–1713) — run player1d.bcs once on the protagonist;
+	/** PlayerDream (Game.cpp:1722–1729) — run player1d.bcs once on the protagonist;
 	 * the script holder is released afterwards. Verified. */
 	playerDream() {
 		const sender = this.getPC(0, true);
@@ -2230,7 +2251,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** RandomEncounter (Game.cpp:2442–2453) — the bounty chance by reputation band
+	/** RandomEncounter (Game.cpp:2526–2537) — the bounty chance by reputation band
 	 * (bntychnc.2da). `BaseArea` is a ResRef& upstream: pass a `{ value }` holder,
 	 * which is rewritten to the "XXXX10" encounter area before the existence check.
 	 * Verified. */
@@ -2247,7 +2268,7 @@ export class Game extends Scriptable {
 	}
 
 	/**
-	 * ResolveItemExpiry (Game.cpp:292–300) — convert relative item-expiry delays
+	 * ResolveItemExpiry (Game.cpp:295–303) — convert relative item-expiry delays
 	 * to absolute hours across every PC and NPC inventory, at the current hour.
 	 */
 	resolveItemExpiry() {
@@ -2260,7 +2281,7 @@ export class Game extends Scriptable {
 	// (private upstream); the round-650 public duplicate stub was removed (r659).
 
 	/**
-	 * SelectActor (Game.cpp:575–640) — (de)select an actor, or all selectables
+	 * SelectActor (Game.cpp:578–643) — (de)select an actor, or all selectables
 	 * when `actor` is null. SELECT_REPLACE deselects the rest first; SELECT_QUIET
 	 * suppresses the selection event / sound. Updates the NPC-area viewer and
 	 * re-runs Infravision. Returns false only when the target is invalid.
@@ -2321,7 +2342,7 @@ export class Game extends Scriptable {
 		return true;
 	}
 
-	/** SendHotKey (Game.cpp:526–533) — queue a hotkey trigger on every selected actor. */
+	/** SendHotKey (Game.cpp:529–536) — queue a hotkey trigger on every selected actor. */
 	sendHotKey(key) {
 		for (const actor of this.selected) {
 			if (actor.isSelected()) {
@@ -2330,7 +2351,7 @@ export class Game extends Scriptable {
 		}
 	}
 
-	/** SetFamiliar (Game.cpp:1184–1187) — store the familiar resref at a slot.
+	/** SetFamiliar (Game.cpp:1188–1191) — store the familiar resref at a slot.
 	 * `Familiars` is a fixed 9-entry array upstream; writing past it is UB, while a JS array
 	 * would silently grow, so the write is refused with a log (rule 21, r1705). */
 	setFamiliar(familiar, index) {
@@ -2347,18 +2368,18 @@ export class Game extends Scriptable {
 		this.familiars[index] = familiar;
 	}
 
-	/** TextDream (Game.cpp:1716–1741) — after the chapter passes the dream counter,
+	/** TextDream (Game.cpp:1732–1757) — after the chapter passes the dream counter,
 	 * a 33% roll shows drmtxt<DREAM+1> (the TextScreen member) and grants its
 	 * reputation-dependent innate power. The `TextScreen` name is formatted before
-	 * the test (`:1720`), and the test's three limbs short-circuit left to right
-	 * (`:1722`): `chapter > dream`, then `Roll(1,100,0) <= 33`, then `Exists`. A
+	 * the test (`:1736`), and the test's three limbs short-circuit left to right
+	 * (`:1738`): `chapter > dream`, then `Roll(1,100,0) <= 33`, then `Exists`. A
 	 * chapter that has not passed therefore consumes **no** random draw — the
 	 * stream stays where the caller left it. Verified. */
 	textDream() {
 		const chapter = this.getGlobal("CHAPTER", 0);
 		const dream = this.getGlobal("DREAM", 1);
 		this.textScreen = `drmtxt${dream + 1}`;
-		if (chapter <= dream) return; // :1722's first limb — no roll, no exists()
+		if (chapter <= dream) return; // :1738's first limb — no roll, no exists()
 		// core->Roll(1, 100, 0) is RAND(1, 100) for a single die
 		const roll = (this.services.rand ?? RAND)(1, 100);
 		if (roll <= 33 && this.services.gameData?.exists?.(this.textScreen, SClassID.IE_2DA_CLASS_ID)) {

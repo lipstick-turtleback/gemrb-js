@@ -141,7 +141,7 @@ export function SDL_GetColorKey(surface) {
 	if (!surface.colorkeyEnabled) {
 		// SDL2: "Surface doesn't have a colorkey" (SDL_video.c). Error string is set
 		// (SDL semantics) but NOT log-hooked: this is a routine query that the
-		// engine calls per sprite blit (SDLPixelIterator.h:30) and ignores.
+		// engine calls per sprite blit (SDLPixelIterator.h:32) and ignores.
 		setLastError("SDL_GetColorKey: surface has no color key");
 		return { ret: -1, key: 0 };
 	}

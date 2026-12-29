@@ -236,7 +236,7 @@ test("WindowManager orders relative to the named window and hits controls on tra
 	assert.equal(center.hitTest(new Point(30, 30)), false, "a transparent pixel does not");
 });
 
-test("IgnoreEvents HUD panes take clicks, are never focus, and are never raised (Window.cpp:257,392; WindowManager.cpp:341)", () => {
+test("IgnoreEvents HUD panes take clicks, are never focus, and are never raised (Window.cpp:257,395; WindowManager.cpp:341)", () => {
 	const manager = new WindowManager();
 	const normal = manager.createWindow(1, new Region(0, 0, 200, 40));
 	const hud = manager.createWindow(12, new Region(0, 40, 200, 40));
@@ -265,6 +265,6 @@ test("IgnoreEvents HUD panes take clicks, are never focus, and are never raised 
 	);
 	assert.equal(clicks, 1, "the pane's control still receives the click");
 	manager.cancelPointerTracking();
-	// DispatchMouseDown (Window.cpp:392–394): an event-ignoring window does not Focus().
+	// DispatchMouseDown (Window.cpp:395–397): an event-ignoring window does not Focus().
 	assert.deepEqual(manager.windows, [normal, hud, game], "the click does not raise the pane");
 });

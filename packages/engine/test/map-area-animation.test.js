@@ -1,4 +1,4 @@
-// Synthetic pin for Map::GetNextAreaAnimation (Map.cpp:811–843): an area animation is
+// Synthetic pin for Map::GetNextAreaAnimation (Map.cpp:793–825): an area animation is
 // returned only if it schedules at the game time AND a drawing-region vertex is
 // explored (or visible, when NotInFog). NotInFog is 0x80, not the Active bit.
 // SPDX-License-Identifier: GPL-2.0-or-later

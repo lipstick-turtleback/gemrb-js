@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Conformance cases for packages/engine-docs/mechanics/runtime/game-profiles.md: the detection
-// branch order (GUIScript.cpp:13215–13218, :13256–13279), the engine_mode scanner, the
+// branch order (GUIScript.cpp:13236–13239, :13256–13279), the engine_mode scanner, the
 // named override/unhardcoded sets (Interface.cpp:342–347, :395–402) and the GameCheck
 // predicate table (GameCheck.py:15–89) with the page's counterexamples.
 import assert from "node:assert/strict";
@@ -114,7 +114,7 @@ test("detectGameType keeps the configuration table's answers (page, step 1–4)"
 	assert.equal(detectGameType(undefined), "bg2");
 });
 
-test("the hint keeps the maximum and a tie keeps the first (GUIScript.cpp:12654–12684)", async () => {
+test("the hint keeps the maximum and a tie keeps the first (GUIScript.cpp:12674–12704)", async () => {
 	const { addGameTypeHint, autodetectGameType, getGameTypeHint, resetGameTypeHint } = await import(
 		"@gemrb-js/engine/plugins/GUIScript/GUIScript.js"
 	);

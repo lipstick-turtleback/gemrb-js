@@ -1,5 +1,5 @@
-// Interface::LoadEncoding (Interface.cpp:1607–1662) and the canonical
-// Interface::TLKEncoding struct (Interface.h:361): EE short-circuit, INI charset
+// Interface::LoadEncoding (Interface.cpp:1612–1667) and the canonical
+// Interface::TLKEncoding struct (Interface.h:363): EE short-circuit, INI charset
 // + wide/multibyte lists, NoSpaces, and the logged refusal on a missing stream.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -57,7 +57,7 @@ test("a missing encoding INI refuses silently in LoadEncoding; the caller logs (
 			loadEncoding({ config: { GameType: "bg2", Encoding: "missing" }, gamedata: {} }),
 			false,
 		);
-		// r1450: upstream LoadEncoding is silent on a missing stream (Interface.cpp:1620);
+		// r1450: upstream LoadEncoding is silent on a missing stream (Interface.cpp:1625);
 		// Interface::Init logs "Cannot load encoding from {}." at :493 (wired in boot.js)
 		assert.ok(!logs.some((l) => l.includes("encoding")), `silent: ${JSON.stringify(logs)}`);
 	} finally {

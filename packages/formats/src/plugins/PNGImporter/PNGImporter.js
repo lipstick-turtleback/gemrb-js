@@ -158,7 +158,7 @@ function chunk(type, data) {
 	return out;
 }
 
-// ── ImageMgr side: the decoder (PNGImporter.cpp:66–202) ──────────────────────────────────────
+// ── ImageMgr side: the decoder (PNGImporter.cpp:67–205) ──────────────────────────────────────
 //
 // libpng does the format work upstream; the port keeps the same steps in the same order and
 // takes zlib as an injected service (`compression.inflateSync`, contracts.js CompressionService)
@@ -171,7 +171,7 @@ function chunk(type, data) {
 //   GetPalette (:177–202) PLTE + tRNS into a Palette; returns 0 when a single tRNS entry is
 //                         present (the palette colorkey), else -1
 
-/** PNGImporter.cpp:70 `png_sig_cmp` — the eight-byte signature. */
+/** PNGImporter.cpp:71 `png_sig_cmp` — the eight-byte signature. */
 export const PNG_SIGNATURE = Object.freeze([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** PNG color types (png.h PNG_COLOR_TYPE_*). */
@@ -372,7 +372,7 @@ export function pngGetPalette(paletteChunk, transparencyChunk, colors = 256) {
 			a: i < alpha.length ? alpha[i] : 0xff,
 		});
 	}
-	// :200 — a single tRNS entry means palette index 0 is the colorkey
+	// :203 — a single tRNS entry means palette index 0 is the colorkey
 	return { colors: entries, colorKey: alpha.length === 1 ? 0 : -1 };
 }
 
@@ -540,7 +540,7 @@ export function decodePng(resource, opts = {}) {
 }
 
 /**
- * PNGImporter (PNGImporter.cpp:38–203) — the ImageMgr the PluginMgr hands out for
+ * PNGImporter (PNGImporter.cpp:39–203) — the ImageMgr the PluginMgr hands out for
  * `IE_PNG_CLASS_ID`. `import` mirrors the bool-returning Import, the getters mirror
  * GetSprite2D/GetPalette.
  */
@@ -552,7 +552,7 @@ export class PngImporter extends ImageMgr {
 		this.name = "";
 	}
 
-	/** Import (PNGImporter.cpp:66–123) — false when the stream is not a PNG this port reads. */
+	/** Import (PNGImporter.cpp:67–124) — false when the stream is not a PNG this port reads. */
 	import(resource) {
 		this.name = resource?.name ?? "";
 		this.size = new Size();
@@ -568,7 +568,7 @@ export class PngImporter extends ImageMgr {
 		}
 	}
 
-	/** GetSprite2D (PNGImporter.cpp:125–164). */
+	/** GetSprite2D (PNGImporter.cpp:126–167). */
 	getSprite2D() {
 		if (!this.image) return null;
 		const { width, height, hasPalette, indices, pixels } = this.image;
@@ -582,7 +582,7 @@ export class PngImporter extends ImageMgr {
 		return new Sprite2D(frame, pixels.slice(), PixelFormat.rgba32Bit(), width * 4);
 	}
 
-	/** GetPalette (PNGImporter.cpp:167–196). */
+	/** GetPalette (PNGImporter.cpp:170–199). */
 	getPalette(colors = 256, destination = null) {
 		if (!this.image?.hasPalette) return super.getPalette(colors, destination);
 		const { palette } = this.image;
@@ -594,9 +594,9 @@ export class PngImporter extends ImageMgr {
 }
 
 /**
- * GEMRB_PLUGIN/PLUGIN_IE_RESOURCE (PNGImporter.cpp:198–202) — the registry entry for
+ * GEMRB_PLUGIN/PLUGIN_IE_RESOURCE (PNGImporter.cpp:201–205) — the registry entry for
  * `IE_PNG_CLASS_ID` 0x040b. Registering it is what makes `IsAvailable(IE_PNG_CLASS_ID)` true,
- * which is what adds `.png` to the character-portrait directory filter (Interface.cpp:2276–2281).
+ * which is what adds `.png` to the character-portrait directory filter (Interface.cpp:2281–2286).
  * @param {{ compression?: object }} [options]
  */
 export function registerPngPlugin(options = {}) {

@@ -38,7 +38,7 @@ The same switch draws item and spell icons at twice their size, with the same ne
   Portraits and the drawn symbols of the action bar are not.
 - So is the figure of the inventory and the color pages, with its armor, weapon, shield and helmet, and the large picture of an item, on a
   button of any size (owner request 2026-12-25). In BG2:EE these are BAMs; its 196 PLT files are empty.
-- The body and each thing worn come as an upper and a lower half (`CharAnimations.cpp:3001–3028`). They are enlarged as one picture:
+- The body and each thing worn come as an upper and a lower half (`CharAnimations.cpp:3110–3137`). They are enlarged as one picture:
   one by one, they left a step in the shading where they meet, across a shield for example.
 - It is fast enough to do while playing (Apple M4): one icon is there with the next drawn picture, forty new ones within five or six
   (85 to 100 ms). All of it happens in [a thread of its own](#a-thread-of-its-own).
@@ -166,7 +166,7 @@ The outline is a picture too, made at twice the size by the graphics card at the
 - The last 64 MB of lines are kept, about 400 of a fighter, apart from the other pictures: a walk repeats its frames.
 - It is drawn over the creature, so it covers the uneven rim. Walls, fog and fading work as for the glow.
 - With one real pixel for each of the game's the same line is averaged down to the game's pixels and looks softer.
-- This is a host addition around `Actor::DrawActorSprite` (`Actor.cpp:8325–8352`) and `Button::DrawSelf`
+- This is a host addition around `Actor::DrawActorSprite` (`Actor.cpp:8368–8392`) and `Button::DrawSelf`
   (`Button.cpp:149–182`, `:199–225`). GemRB still determines the frame, position, flags and order.
 
 All of these are drawn before the picture is enlarged and before FSR. Near walls the driver draws a creature into an
@@ -174,7 +174,7 @@ empty scratch picture first. Blending there would darken a half transparent rim 
 into a cleared area replaces instead of blending.
 
 That scratch picture is one texture for everything drawn behind a mask, and its transparency is set for every sprite. Port
-deviation (rule 25; MASKALPHA-1): `SDL20Video.cpp:418–428` sets it for half-transparent sprites only and never takes it
+deviation (rule 25; MASKALPHA-1): `SDL20Video.cpp:420–429` sets it for half-transparent sprites only and never takes it
 back, so after one of them all creatures behind walls were as transparent.
 
 Only the WebGL renderer has the styles. The others log that once and draw as usual.
@@ -191,8 +191,8 @@ lines at the real density:
   `Highlightable.cpp:26-44`).
 
 The engine still decides what is drawn, where, when, in which color and in what order. Only the filling of
-pixels is replaced, at the two driver calls `DrawEllipseImp` (`SDLVideo.cpp:394-398`) and `DrawPolygonImp`
-(`SDL20Video.cpp:701-730`). The ported driver is unchanged, and without the switch it draws everything itself.
+pixels is replaced, at the two driver calls `DrawEllipseImp` (`SDLVideo.cpp:392-396`) and `DrawPolygonImp`
+(`SDL20Video.cpp:702-731`). The ported driver is unchanged, and without the switch it draws everything itself.
 
 - A line is solid for half a game pixel and fades out over half a pixel on each side. That is as much color as the
   driver's line of one pixel, so nothing looks bolder or fainter.
@@ -245,7 +245,7 @@ owner request 2026-12-25). It opens the game's files, but not the game. A wizard
 - **Windows and buttons:** the backgrounds and buttons that the CHU files name, and what only the scripts name: the side buttons (`GUI…`), the boxes of numbers in the inventory, the page of keys, the sizes of the message window, the parts of the clock and the cursors. Left out are the pictures between
   chapters, which show once each, and windows that do not open here.
 - **Item and spell icons:** in both sizes of slots, 47 and 37 pixels, the large ones of descriptions, empty slots and formations.
-- **Weapons, shields and helmets** on the figure of the inventory (`prepare-figures.js`), in all sizes and for both hands. An item colors the parts it names (opcode 7, `Actor.cpp:8083–8118`) and leaves the others to
+- **Weapons, shields and helmets** on the figure of the inventory (`prepare-figures.js`), in all sizes and for both hands. An item colors the parts it names (opcode 7, `Actor.cpp:8123–8158`) and leaves the others to
   its wearer. So each is made up for two wearers in different colors, and prepared if it looks the same on both: 380 items are, and 439 show a color of the wearer.
 - **Left out:** those 439, bodies, armor, people and monsters. Their colors belong to each character, so there is no full set. The figure's are made when first seen.
 

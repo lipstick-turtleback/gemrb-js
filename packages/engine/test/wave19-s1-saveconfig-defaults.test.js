@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Wave 19, W19-S1-02 — Interface::SaveConfig (Interface.cpp:2384–2425). The whitelist is the
+// Wave 19, W19-S1-02 — Interface::SaveConfig (Interface.cpp:2389–2430). The whitelist is the
 // function's **own** input: upstream opens `defaults` through gamedata itself (:2399–2401). The
 // port took it as a parameter no caller supplied, truncated `gem-<INIConfig>.ini` in
 // FileStream::Create and then wrote 0 bytes, still answering `true`. These pins cover the
@@ -150,7 +150,7 @@ test("without a defaults source SaveConfig refuses before Create, so the INI is 
 	);
 	assert.ok(
 		logs.lines.some((line) => line.includes("Unable to open GemRB defaults")),
-		"Interface.cpp:2419 ERROR ported",
+		"Interface.cpp:2424 ERROR ported",
 	);
 	assert.ok(
 		logs.lines.some((line) => line.includes("left untouched")),
@@ -245,7 +245,7 @@ test("the movie tail resolves the defaults through its own gamedata (:2244–224
 test("boot's saveConfig supplier forwards the gamedata seam (W19-S1-02 wiring)", () => {
 	// Source-level on purpose: boot is the composition root, so the closure's argument list is the
 	// wiring. Without `gamedata`, every GUIOPT/movie save now refuses (and says so) instead of
-	// truncating the INI; with it, the whitelist resolves exactly like Interface.cpp:2399–2401.
+	// truncating the INI; with it, the whitelist resolves exactly like Interface.cpp:2404–2406.
 	const boot = readFileSync(new URL("../src/boot.js", import.meta.url), "utf8");
 	const calls = [...boot.matchAll(/saveConfig\(\{([^}]*)\}/g)].map((m) => m[1]);
 	// r2152 (RV58-2): the facade and the engine seam share one supplier, `guiSaveConfig`.
@@ -267,7 +267,7 @@ test("boot's saveConfig supplier forwards the gamedata seam (W19-S1-02 wiring)",
 
 test("SaveConfig writes upstream's int32_t, not the dictionary's untyped value (W19-S1-10)", () => {
 	// `vars` is `variables_t = StringMap<int32_t>` (InterfaceConfig.h:35) and
-	// `AppendFormat(contents, "{} = {}\n", key, *lookup)` prints a decimal (Interface.cpp:2412–2414).
+	// `AppendFormat(contents, "{} = {}\n", key, *lookup)` prints a decimal (Interface.cpp:2417–2419).
 	// The port's dictionary is a plain Map that `setDictionaryValue`/`setDictionary` can fill with
 	// strings, so the value is coerced on write exactly as the GUI bindings coerce on `SetVar`.
 	const opened = [];

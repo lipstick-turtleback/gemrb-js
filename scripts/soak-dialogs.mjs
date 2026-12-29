@@ -118,7 +118,7 @@ const tick = (n = 1) => {
 let mode = "first";
 let steps = 0;
 let ended = false;
-// An answer given while the engine is still showing the line is dropped (Interface.cpp:1944–1948), so it waits for the end
+// An answer given while the engine is still showing the line is dropped (Interface.cpp:1949–1953), so it waits for the end
 // of the tick, as a player's does. Until 2026-12-27 this tool did not wait, and saw the first page of each dialogue only.
 let answer = null;
 let answers = 0;

@@ -16,40 +16,40 @@ which of these laws a headless recording driver can prove and which need a devic
 
 - **One area resident at a time.** `#define MAX_MAPS_LOADED 1` (`core/Game.cpp:67`).
   `Game::UpdateScripts` calls `DelMap(i, false)` for every map when more than one is
-  loaded (`Game.cpp:1636–1641`). `DelMap` refuses the current map (`Game.cpp:755`),
+  loaded (`Game.cpp:1640–1645`). `DelMap` refuses the current map (`Game.cpp:758`),
   keeps a master area, and refuses if `!map->CanFree()` (live actors/combat)
-  (`Game.cpp:764–767` for the `MAX_MAPS_LOADED` early-out, `:779–783` for `CanFree`);
+  (`Game.cpp:767–770` for the `MAX_MAPS_LOADED` early-out, `:782–786` for `CanFree`);
   otherwise `PurgeArea`, `core->SwapoutArea` (serializes the
-  area back to the save cache via `PutArea`, `Interface.cpp:3739–3778`; `AF_NOSAVE`
+  area back to the save cache via `PutArea`, `Interface.cpp:3737–3776`; `AF_NOSAVE`
   areas are dropped) and `delete`.
-- **Load** = `Game::LoadMap` (`Game.cpp:847–903`): extract ARE from the save
+- **Load** = `Game::LoadMap` (`Game.cpp:850–907`): extract ARE from the save
   (`saveGameAREExtractor`), `GetImporter<MapMgr>(IE_ARE_CLASS_ID)`,
-  `mM->GetMap(resRef, IsDay())` (`AREImporter.cpp:1466`: `new Map(tm,
+  `mM->GetMap(resRef, IsDay())` (`AREImporter.cpp:1457`: `new Map(tm,
 MakeTileProps(tm, WEDResRef, day_or_night), searchmapSprite)`), `AddMap`,
   re-add party members, `PlacePersistents`, `InitActors`. Fully **synchronous** with a
   load-screen; there is no streaming and no partial area.
-- **Tileset**: `WEDImporter::GetTileMap` (`WEDImporter.cpp:151–190`) → `AddOverlay` per
-  overlay (`:76–148`): overlay 0 is the base; overlays 1.. are loaded only if the base
+- **Tileset**: `WEDImporter::GetTileMap` (`WEDImporter.cpp:155–194`) → `AddOverlay` per
+  overlay (`:76–152`): overlay 0 is the base; overlays 1.. are loaded only if the base
   layer's tile `om` bits reference them (`usedoverlays`), each as a `TileOverlay` of
   `Tile`s; a rain twin list exists for weather. The TIS file is opened per overlay.
 - **BAM factory identity**: `GameData::GetFactoryResource` first looks up the
   case-insensitive resource name and class in its single `Factory`; it creates
   and registers an `AnimationFactory` only on a miss (`GameData.cpp:310–328`,
   `Factory.cpp:14–28`). Its frame rate comes from `Interface::GetAnimationFPS`
-  (`AnimationFactory.cpp:15–23`, `Interface.cpp:4244–4257`). Boot's cache
+  (`AnimationFactory.cpp:15–23`, `Interface.cpp:4242–4255`). Boot's cache
   facade delegates to that same factory after GameData is installed, so GUI,
   animation and direct resource callers share the actual sprites and clock.
 - **Day/night**: `GetMap(resRef, IsDay())` is forced to **day** unless the area has
-  `AT_EXTENDED_NIGHT` (`AREImporter.cpp:1435–1436`). The night variant is not a
-  different ARE: `MakeTileProps` (`AREImporter.cpp:192–268`) opens the night lightmap
-  `LN` instead of `LM` (`:197–204`, and throws "No lightmap available." when neither
-  exists) and the minimap gets a `WEDResRef + "N"` name (`:1453–1459`); the night
+  `AT_EXTENDED_NIGHT` (`AREImporter.cpp:1426–1427`). The night variant is not a
+  different ARE: `MakeTileProps` (`AREImporter.cpp:183–259`) opens the night lightmap
+  `LN` instead of `LM` (`:188–195`, and throws "No lightmap available." when neither
+  exists) and the minimap gets a `WEDResRef + "N"` name (`:1444–1450`); the night
   **tileset** comes from `AREImporter::ChangeMap`, which re-opens `WEDResRef + "N"` and
-  swaps the overlays in place (`:370–394`). `MakeTileProps` also loads the searchmap
+  swaps the overlays in place (`:361–385`). `MakeTileProps` also loads the searchmap
   `SR` / height-map images into one `TileProps` pixel grid (one cell = 16×12 world px).
   When the area becomes current, `Game::GetMap(name, change=true)` calls
-  `area->ChangeMap(IsDay())` (`Game.cpp:700–701`, "change the tileset if needed") —
-  `Map::ChangeMap` (`Map.cpp:3449–3465`) is the day↔night swap point and returns
+  `area->ChangeMap(IsDay())` (`Game.cpp:703–704`, "change the tileset if needed") —
+  `Map::ChangeMap` (`Map.cpp:3442–3458`) is the day↔night swap point and returns
   `false` early for a non-extended-night area; an unreadable night lightmap falls back
   to day with a warning.
 
@@ -96,11 +96,11 @@ Per frame, only tiles intersecting the viewport (`sx = vp.x/64 … dy`,
 3. If the tile has overlay bits (`tile.om`) and `tileIndex == 0`: for each used overlay
    `z ≥ 1` (mask `2,4,8…`) `DrawOverlay` (`:49–58`, body `:63–96`): overlay tile drawn
    **`HALFTRANS` when `GFFlags::LAYERED_WATER_TILES`** (`:75–79`; "all but BG1",
-   `globals.h:118`; the feature name string is `Interface.cpp:1482`), then a
+   `globals.h:118`; the feature name string is `Interface.cpp:1483`), then a
    second blit with `BLENDED` of either `tile.anim[1]` (layered feature: the blend mask)
    or the base tile again (BG1).
-4. `flags`: `GREY` during timestop, `SEPIA` if `AF_DREAM` (`Map.cpp:966–970`); an EE
-   pause sets the same `timestop` locally first (`:928–932`), so paused EE areas take `GREY`
+4. `flags`: `GREY` during timestop, `SEPIA` if `AF_DREAM` (`Map.cpp:948–952`); an EE
+   pause sets the same `timestop` locally first (`:910–914`), so paused EE areas take `GREY`
    too — see [rendering.md](rendering.md#grey-and-sepia-pause-time-stop-dreams) for the
    32-bit-sprite deviation that follows from it;
    `COLOR_MOD` + `Game::GetGlobalTint()` when a day/night/dream tint is active (`:29–35`).
@@ -129,12 +129,12 @@ upstream order, the BG1/both-BG2 split and the frame advance; the compose is pin
 
 ## 4. Wall occlusion: stencil buffer + dither, NOT painter redraw
 
-GemRB never redraws terrain over actors. Strategy comment `Map.cpp:939–948` (its steps
+GemRB never redraws terrain over actors. Strategy comment `Map.cpp:921–930` (its steps
 3–5 still name an `animWallStencil`; the modern code has **one** screen stencil and
 carries the cover-animations value in its **G** channel instead, §4.2):
 
-1. `WallsIntersectingRegion(viewport)` (`Map.cpp:1238–1287`): wall polygons are
-   pre-bucketed into **640×480 world-px groups** (`wallGroups`, `WEDImporter.cpp:361+`,
+1. `WallsIntersectingRegion(viewport)` (`Map.cpp:1220–1269`): wall polygons are
+   pre-bucketed into **640×480 world-px groups** (`wallGroups`, `WEDImporter.cpp:368+`,
    `ceil(w/10) × ceil(2h/15)` buckets); it returns two lists relative to a point —
    `first` = walls the point is _behind_ (`WallPolygon::PointBehind`), `second` = in
    front. Upstream's locals are named the other way round (`infront` is `set.first`), so
@@ -142,7 +142,7 @@ carries the cover-animations value in its **G** channel instead, §4.2):
    skipped unless `includeDisabled`.
 2. `RedrawScreenStencil` (`:2336–2355`): a **screen-sized stencil buffer** `wallStencil`
    is cleared and every viewport wall polygon is rasterized into it (`DrawStencil`
-   `:2357–2387`): channel **R** = wall (0xFF opaque, 0x80 if `WF_DITHER`), **G** = same
+   `:2350–2380`): channel **R** = wall (0xFF opaque, 0x80 if `WF_DITHER`), **G** = same
    but only for `WF_COVERANIMS` walls, **B** = always 0xFF, **A** = always 0x80.
    Redrawn **only when the viewport changes** (`stencilViewport == vp` early-out,
    `:2338`) — not every frame.
@@ -171,20 +171,22 @@ carries the cover-animations value in its **G** channel instead, §4.2):
    `Highlight`. A scriptable that is neither (`ST_DOOR`, `ST_TRIGGER`, …) leaves
    `STENCIL_DITHER` alone: no colour bit, so only the dithered wall pixels can hide it.
 5. Area animations: `STENCIL_GREEN` (only `WF_COVERANIMS` walls cover them) unless the
-   animation has the `NoWall` flag (`:1394–1414`); the anchor is `Pos + height`
-   (`:1401–1402`). VVC/spell animations and projectiles: `STENCIL_BLUE` when dithering
-   is on else `STENCIL_RED`, anchored at `Pos + offsets − ZOffset`, lifted by `height`
-   under `IE_VVC_HEIGHT` (`:1417–1462`); particles are never stenciled
-   ("in the original these were always drawn", `Map.cpp:1135`).
+   animation has the `NoWall` flag (`:1376–1396`); the anchor is `Pos + height`
+   (`:1401–1402`). VVC/spell animations and projectiles use
+   `STENCIL_BLUE` with dithering or `STENCIL_RED` without it. VVCs use
+   `Pos + offsets − ZOffset`, lifted by `height` under `IE_VVC_HEIGHT`
+   (`Map.cpp:1399–1420`). Projectiles use their ground position (FLIGHTWALL-1).
+   Particles are never stenciled
+   ("in the original these were always drawn", `Map.cpp:1117`).
 6. WED wall polygon flags: `WF_BASELINE 1`, `WF_DITHER 2`, `WF_HOVER 4`,
    `WF_COVERANIMS 8`, `WF_DISABLED 0x80` (`Polygon.h:53–60`); `WF_DITHER` per-wall dither
-   (`WEDImporter.cpp:311–331` strips/derives baseline vs hover). On PST
+   (`WEDImporter.cpp:318–338` strips/derives baseline vs hover). On PST
    (`GFFlags::PST_STATE_FLAGS`) the loader ORs `WF_COVERANIMS` into **every** wall
-   (`:341–343`), so there all area animations are covered by walls — the per-game
+   (`:348–350`), so there all area animations are covered by walls — the per-game
    dispatch behind §4.5.
 
 **Port deviation (the mask and the blend, WALLMASK-1).** Upstream's path without shaders
-(`SDL20Video.cpp:400–432`) blends the sprite into a cleared scratchpad and the scratchpad onto the
+(`SDL20Video.cpp:402–433`) blends the sprite into a cleared scratchpad and the scratchpad onto the
 screen. Near a wall that made see-through art weaker by its own alpha twice, `SRC` light squared
 twice and `DST` light invisible, since it takes the color of what it lands on; and light that
 blends by color was not hidden, because the mask took only alpha. The port copies the sprite as
@@ -199,8 +201,18 @@ upstream's checkerboard (`BlitRGBA.glsl:54–56`) without the pattern. Upstream'
 fully (`STENCIL_BLUE`); the port keeps them at half, like the creature they are on. None of the 337
 areas of BG2:EE has a see-through wall (polygon flag 2).
 
+**Projectile height and depth (FLIGHTWALL-1, rule 25).** The PRO height flag
+sets a vertical offset (IESDP, PRO V1, behavior bit 1). The flying sprite is
+drawn at `Pos.y − ZPos` (`Projectile.cpp:1976`), above its ground glow.
+Upstream also subtracts that height before testing the WED baseline
+(`Map.cpp:1431–1433`). That puts a projectile passing in front of the Docks
+barrels behind their outline. The port passes `Pos` to the wall test
+(`Polygon.cpp:347–358`), preserving occlusion on the far side.
+See the [Docks strip](../../../../tests/pictures/approved/projectile-glow.webp)
+and [both sides of the baseline](../../test/presentation/map-rendering.stencil.test.js).
+
 **Port deviation (the pieces of an explosion, PIECEWALL-1).** Upstream asks once which walls stand in front of a projectile,
-at its center (`Map.cpp:1449–1462`), and draws all pieces of the explosion with that mask. A cloud wide enough to pass a table
+at its center (`Map.cpp:1431–1444`), and draws all pieces of the explosion with that mask. A cloud wide enough to pass a table
 was cut along the table's outline, although its pieces there stood before the table. The port asks for each piece at
 its own place, as it orders them (PIECEORDER-1). A mask of its own, for a piece between two walls, is kept while the piece is shown.
 For the 64 pieces of Cloudkill in the troll keep these masks take 8 ms once, when it bursts; drawing the map takes as long as before, 1.7 ms.
@@ -212,11 +224,11 @@ For the 64 pieces of Cloudkill in the troll keep these masks take 8 ms once, whe
 `map-rendering.stencil.test.js` pins both sides, and the scriptable branch order above.
 
 **Port deviation (what a bird is, CAGE-DRAW-1).** Upstream tests `& DNJ_BIRD` in the stencil
-early-out and in the painter pass's visibility test (`Map.cpp:1348`, `:1053`), so either bit
-makes a bird. Opcode 184 writes its parameter into the same stat (`FXOpcodes.cpp:5486`), and the
+early-out and in the painter pass's visibility test (`Map.cpp:1330`, `:1035`), so either bit
+makes a bird. Opcode 184 writes its parameter into the same stat (`FXOpcodes.cpp:5513`), and the
 game gives it to animals in cages with value 1, `DNJ_FIT`. They were drawn over their bars and
 through the fog. IESDP and NearInfinity describe the opcode as placement in impassable areas
-only, and `GameControl.cpp:1431` and `Actor.cpp:4304` compare with the whole value. The port
+only, and `GameControl.cpp:1438` and `Actor.cpp:4342` compare with the whole value. The port
 needs both bits at both sites. The jump rules still read the single bits. Pinned by
 `packages/engine/test/map-stencil.test.js` and `map-rendering.test.js`.
 
@@ -227,7 +239,7 @@ constants, dream tint, and the weather words and roll — has its own page:
 [lighting.md](lighting.md). This section keeps the draw question: which light a draw call reads
 and how the tint is applied.
 
-`Map::GetLighting(p)` (`Map.cpp:2288–2292`) = `tileProps.QueryLighting(SearchmapPoint)`
+`Map::GetLighting(p)` (`Map.cpp:2279–2283`) = `tileProps.QueryLighting(SearchmapPoint)`
 = the lightmap `LM` palette color at the object's searchmap cell (`TileProps.cpp:113–122`).
 `NavmapPoint` is a world-pixel `Point` (`Scriptable/Scriptable.h:104`), so the conversion
 must use `SearchmapPoint(p)` and divide by 16×12 (`Region.h:88–99`, a slice: the tile constants and the `SearchmapPoint` conversion). The numeric
@@ -242,9 +254,9 @@ Applied as a `COLOR_MOD` tint, then the global tint (folded in by
 [draw-order.md](draw-order.md) owns):
 
 - Actors: `baseTint = area->GetLighting(actor->Pos)` → `actor->Draw(vp, baseTint, tint,
-flags|BLENDED)` (`Map.cpp:1062–1065`). Inside, `Actor::DrawActorSprite` (`Actor.cpp:8325–8338`)
+flags|BLENDED)` (`Map.cpp:1044–1047`). Inside, `Actor::DrawActorSprite` (`Actor.cpp:8368–8378`)
   makes two decisions the tint alone does not carry: a `tint.a == 0` actor is **not drawn at all**
-  (`:8328`), and unless `anims->lockPalette` is set the flags gain `COLOR_MOD`, plus `ALPHA_MOD` when
+  (`:8371`), and unless `anims->lockPalette` is set the flags gain `COLOR_MOD`, plus `ALPHA_MOD` when
   `tint.a < 255` — so an unlocked palette is always tinted, and a translucent light is alpha-modulated
   rather than halved. Both are pinned by `packages/engine/test/actor-drawsprite.test.js`.
 - Piles `:1086`, scripted VVC `:1108` (`tint.a = 255`), projectiles (`Projectile.cpp`,
@@ -270,26 +282,26 @@ derived brightness — is [lighting.md §1](lighting.md#1-the-lightmap-colour-ma
   (cached in `PaletteCache`, `SetPalette` `:107–112`).
 - **Schedule + visibility**: `Schedule(gametime)` = `Active` flag &&
   `GemRB::Schedule(appearance, gametime)` (hour bitmask) (`:114–122`).
-  `GetNextAreaAnimation` (`Map.cpp:811–`) skips unscheduled animations and also
+  `GetNextAreaAnimation` (`Map.cpp:793–`) skips unscheduled animations and also
   requires the drawing region's vertices (and, for big ones, midpoints) to be
   explored/visible, "to avoid sudden appearances".
 - **Height / order**: `GetHeight()` = `ANI_PRI_BACKGROUND (-9999)` when `Background`
   flag, else `height` (`:124–127`; the constant is `AreaAnimation.h:18`). Background
-  animations draw first, before outlines and actors (`Map.cpp:1014–1019`); the rest
+  animations draw first, before outlines and actors (`Map.cpp:996–1001`); the rest
   sort into the entity pass with key `Pos.y + height` (`draw-order.md`).
 - **Draw** (`:144–162`): `transparency ≠ 0` → `tint.a = 255 − transparency` +
   `ALPHA_MOD` (`:146–148`), else `tint.a = 255` (`:149–151`); `BlendBlack` flag →
   **`ONE_MINUS_DST`** (`dst + src·(1−dst)`, the canvas `screen` op,
-  `plugins/SDLVideo/SDL20Video.cpp:48–50`) — _not_ additive/`lighter`; each cycle
-  blitted with `BlitGameSpriteWithPalette` at `Pos − viewport.origin` (`:157–161`).
-  `COLOR_MOD | BLENDED` are added by the caller (`Map.cpp:993`), and `GREY` in
-  timestop (`:995–997`) — `AreaAnimation::Draw` itself adds only the transparency and
+  `plugins/SDLVideo/SDL20Video.cpp:50–52`) — _not_ additive/`lighter`; each cycle
+  blitted with `BlitGameSpriteWithPalette` at `Pos − viewport.origin` (`:159–163`).
+  `COLOR_MOD | BLENDED` are added by the caller (`Map.cpp:975`), and `GREY` in
+  timestop (`:977–979`) — `AreaAnimation::Draw` itself adds only the transparency and
   `BlendBlack` bits.
 - **Update** (`:164–183`): `NextFrame()` on the first cycle (or `GetSyncedNextFrame`
   against `masterAreaAnimation` for `Sync` animations — the first `Sync` anim drawn
   becomes the master), other cycles follow the first if `Sync`.
 - Update happens **in the draw** (`DrawAreaAnimation` calls `Draw` then `Update`,
-  `Map.cpp:991–1010`) — only animations in the viewport tick, wall-time clocked.
+  `Map.cpp:973–992`) — only animations in the viewport tick, wall-time clocked.
 - `DrawingRegion()` = union of cycle `animArea` offset by `Pos` — used for stencil
   and culling.
 
@@ -359,10 +371,10 @@ applies them; progress is not restated here — see [port status](../../../../do
 | 6   | `transparency` alpha, palette (`PaletteRef`), `Sync` master, `AllCycles`, `NoShadow` lighting, hour `appearance` schedule, explored/visible gating, only-in-viewport ticking                                                                                                                                                                                                                       | the same (`AreaAnimation.js`, `Map.getNextAreaAnimation`, the `batch10` / `map-area-animation` engine tests)                                                                                                                                                                                                                                                                                                                         |
 | 7   | terrain + sprites tinted `GREY`/`SEPIA` (§3.4)                                                                                                                                                                                                                                                                                                                                                     | the same: `Map.drawMap` passes `GREY`/`SEPIA` for the pause/dream pair and `TileOverlay.draw` adds `COLOR_MOD` + the global tint when one is set (`core/TileOverlay.js`, `TileOverlay.cpp:31–35`), so a greyed _and_ tinted frame carries both flags (pinned by `map-rendering.test.js`); `plugins/SDLVideo` shades 8-bit palettes and 32-bit sprites alike — see [rendering.md](rendering.md#grey-and-sepia-pause-time-stop-dreams) |
 | 8   | overlays ≥1 half-alpha on BG2                                                                                                                                                                                                                                                                                                                                                                      | baked at `OVERLAY_ALPHA 0.5`, so the alpha is right and the animation is not                                                                                                                                                                                                                                                                                                                                                         |
-| 9   | per-frame cell walk (GemRB does it in C++ with a GPU quad batch)                                                                                                                                                                                                                                                                                                                                   | the engine `FogRenderer` draws through the video seam, `Map.drawMap` calling it after the entities (`core/Map.js:2588–2620`); the host contributes no fog layer                                                                                                                                                                                                                                                                      |
+| 9   | per-frame cell walk (GemRB does it in C++ with a GPU quad batch)                                                                                                                                                                                                                                                                                                                                   | the engine `FogRenderer` draws through the video seam, `Map.drawMap` calling it after the entities (`core/Map.js:2551–2583`); the host contributes no fog layer                                                                                                                                                                                                                                                                      |
 | 10  | paletted frames from the cached `AnimationFactory`; recolour via palette                                                                                                                                                                                                                                                                                                                           | decoded RGBA `ImageBitmap`s per (animId, colors, cycle), shared across orientations and actors; a palette-swap shader is the GemRB-faithful path (WebGL)                                                                                                                                                                                                                                                                             |
-| 11  | stencil rebuilt only on viewport change                                                                                                                                                                                                                                                                                                                                                            | the same: the screen stencil is rebuilt only when the viewport moves (`stencilViewport == vp`, `Map.cpp:2338`), so a wall costs one polygon rasterisation per rebuild, not per frame                                                                                                                                                                                                                                                 |
-| 12  | a dead candidate actor wins outright (`Map.cpp:126–128`), then any pile (`:129–131`), then the lowest height — so piles paint after the dead/display actors and before every living one; up to `MAX_GROUND_ICON_DRAWN` (3) item `GroundIcon` BAMs at the container's own `Pos`, cycle 0 frame 0, palette index 1 transparent unless highlighted (`Container.cpp:45–60,118–131`, `Scriptable.h:27`) | the same: `selectObject` (`Map.js:273–314`) is a literal port, `drawMap` draws both kinds from the one merged queue (`case PILE`, `Map.js:2494–2509`), and [draw-order.test.js](../../test/presentation/draw-order.test.js) pins the dead-actor and pile limbs, every depth key and the tie order                                                                                                                                    |
+| 11  | stencil rebuilt only on viewport change                                                                                                                                                                                                                                                                                                                                                            | the same: the screen stencil is rebuilt only when the viewport moves (`stencilViewport == vp`, `Map.cpp:2329`), so a wall costs one polygon rasterisation per rebuild, not per frame                                                                                                                                                                                                                                                 |
+| 12  | a dead candidate actor wins outright (`Map.cpp:126–128`), then any pile (`:129–131`), then the lowest height — so piles paint after the dead/display actors and before every living one; up to `MAX_GROUND_ICON_DRAWN` (3) item `GroundIcon` BAMs at the container's own `Pos`, cycle 0 frame 0, palette index 1 transparent unless highlighted (`Container.cpp:45–60,118–131`, `Scriptable.h:27`) | the same: `selectObject` (`Map.js:272–313`) is a literal port, `drawMap` draws both kinds from the one merged queue (`case PILE`, `Map.js:2457–2472`), and [draw-order.test.js](../../test/presentation/draw-order.test.js) pins the dead-actor and pile limbs, every depth key and the tie order                                                                                                                                    |
 
 ### What the engine does _right_ already
 
@@ -376,33 +388,33 @@ applies them; progress is not restated here — see [port status](../../../../do
 - `ONE_MINUS_DST` for VVC (`screen`), global tint multiply, per-actor draw-state update
   before draw, wall-time animation clocks.
 
-### The frame order (`Map::DrawMap`, `Map.cpp:920–1181`)
+### The frame order (`Map::DrawMap`, `Map.cpp:902–1163`)
 
-Upstream writes the order down twice — a nine-line comment (`:934–942`) and the code — and the two
+Upstream writes the order down twice — a nine-line comment (`:916–924`) and the code — and the two
 agree. One frame, in this order, with what each step costs:
 
-1. A cached background bitmap if `BgDuration` has not passed (`:951–960`), **otherwise** the terrain
+1. A cached background bitmap if `BgDuration` has not passed (`:933–942`), **otherwise** the terrain
    overlays: `TMap->DrawOverlays(viewport, rain, flags)` with `GREY` under timestop-or-EE-pause and
-   `SEPIA` for `AF_DREAM` (`:962–977`, §3).
-2. Target reticles, before any actor (`:981`).
+   `SEPIA` for `AF_DREAM` (`:944–959`, §3).
+2. Target reticles, before any actor (`:963`).
 3. `WallsIntersectingRegion(viewport, false)`, `RedrawScreenStencil`, `SetStencilBuffer(wallStencil)`
-   (`:983–985`) — the wall polygons are gathered every frame but rasterised only when the viewport
-   moved (`:2338`, §4).
-4. One merged queue (`SelectObject`, `:1046`) over actors, area animations, piles, scripted VVCs,
+   (`:965–967`) — the wall polygons are gathered every frame but rasterised only when the viewport
+   moved (`:2329`, §4).
+4. One merged queue (`SelectObject`, `:1028`) over actors, area animations, piles, scripted VVCs,
    projectiles and sparks. Each case owns its stencil: actors and piles by object, area animations by
-   `SetDrawingStencilForAreaAnimation`, VVCs re-select `wallStencil` before drawing (`:1107`), and
-   **sparks take no stencil at all** (`:1136`). A spark only advances when the clock did:
-   `gametime > oldGameTime ? spark->Update() : 1` (`:1130–1134`) — a frozen game still draws its
+   `SetDrawingStencilForAreaAnimation`, VVCs re-select `wallStencil` before drawing (`:1089`), and
+   **sparks take no stencil at all** (`:1118`). A spark only advances when the clock did:
+   `gametime > oldGameTime ? spark->Update() : 1` (`:1112–1116`) — a frozen game still draws its
    sparks, it just does not step them.
-5. `SetStencilBuffer(nullptr)` (`:1150`), then `game->DrawWeather(viewport, updateScripts)` where
-   `updateScripts = !(DF_FREEZE_SCRIPTS)` (`:1152–1153`): the weather is drawn after every entity and
+5. `SetStencilBuffer(nullptr)` (`:1132`), then `game->DrawWeather(viewport, updateScripts)` where
+   `updateScripts = !(DF_FREEZE_SCRIPTS)` (`:1134–1135`): the weather is drawn after every entity and
    its simulation stops with the scripts.
-6. Optional debug map overlay (`:1155–1157`), then `fogRenderer.DrawFog(mapData)` with the explored
-   and visible bitmaps, each droppable by its own debug flag (`:1159–1170`).
-7. `DrawOverheadText()` **after** the fog, with the source comment saying so (`:1172–1173`),
-   `oldGameTime = gametime` (`:1175`), and the debug wall polygons last (`:1178–1180`).
+6. Optional debug map overlay (`:1137–1139`), then `fogRenderer.DrawFog(mapData)` with the explored
+   and visible bitmaps, each droppable by its own debug flag (`:1141–1152`).
+7. `DrawOverheadText()` **after** the fog, with the source comment saying so (`:1154–1155`),
+   `oldGameTime = gametime` (`:1157`), and the debug wall polygons last (`:1160–1162`).
 
-The port mirrors the list step for step in one method (`packages/engine/src/core/Map.js:2361`,
+The port mirrors the list step for step in one method (`packages/engine/src/core/Map.js:2324`,
 its own numbered comments 1–7), and the frame is pinned end to end by
 [`map-rendering.test.js`](../../test/presentation/map-rendering.test.js), which asserts the
 driver-visible order — reticle, wall polygon, weather, fog, overhead text — as one vector. What is
@@ -410,20 +422,20 @@ _not_ pinned there is the device's raster of the stencil or of the fog edges (§
 
 ## Map accessor + dump law (round 1224, verified)
 
-**GetProjectileCount (Map.cpp:891–895)** — sets the iterator to `begin()` and
+**GetProjectileCount (Map.cpp:873–877)** — sets the iterator to `begin()` and
 returns `projectiles.size()`; JS resets `iter.value`/`iter.index` to 0.
 
-**GetEntrance (Map.cpp:2566–2574)** — linear name scan with **case-insensitive**
+**GetEntrance (Map.cpp:2559–2567)** — linear name scan with **case-insensitive**
 `ieVariable ==` (JS `variableEquals`; r1224 bug fix — was strict `===`, which
 forked ARE entrance lookups like `"Exit0602"` vs stored `exit0602`). Index
-overload `GetEntrance(int i)` (Map.h:505) reads the slot directly.
-`GetEntranceCount` = entrances.size (Map.h:506).
+overload `GetEntrance(int i)` (Map.h:507) reads the slot directly.
+`GetEntranceCount` = entrances.size (Map.h:508).
 
-**GetSpawn (Map.cpp:3121–3129)** — same case-insensitive name scan over spawns;
-`GetSpawnCount` (Map.h:587). `GetSpawnRadius (:3131–3139)` = first spawn strictly
+**GetSpawn (Map.cpp:3114–3122)** — same case-insensitive name scan over spawns;
+`GetSpawnCount` (Map.h:589). `GetSpawnRadius (:3131–3139)` = first spawn strictly
 inside the radius.
 
-**RandomWalk (Map.cpp:2696–2699)** — delegates
+**RandomWalk (Map.cpp:2689–2692)** — delegates
 `PathFinder::CalculateRandomWalkPoint(tileProps, s, circleSize, radius,
 caller ? caller->GetSpeed() : 0, outStep)`; step time comes from
 `gamedata->GetStepTime()` (JS DI seam `Map.getStepTime`). Law
@@ -438,12 +450,12 @@ PASSABLE|ACTOR (:190–194); clamp result to navmap (1,1)..(w−1,h−1) origins
 false (upstream would loop with zero deltas) and a retreat cap on a fully
 blocked ray.
 
-**Dump (Map.cpp:2640–2669)** — DEBUG one-shot: `Debugdump of Area <script>`,
+**Dump (Map.cpp:2633–2662)** — DEBUG one-shot: `Debugdump of Area <script>`,
 `Scripts:` line (slot name or `<none>`), Global ID, OutDoor/Day/Night/Extended
 night/Weather Yes/No from AreaType, `Area Type: AreaType & (AT_CITY|AT_FOREST|
-AT_DUNGEON)` numeric (:2655), `Can rest:` via `GetGame()->CanPartyRest(
-RestChecks::Area)` (:2656), projectile count; actors listed only when requested
-and only `ValidTarget(GA_NO_DEAD|GA_NO_UNSCHEDULED)` (:2662–2665) as
+AT_DUNGEON)` numeric (:2648), `Can rest:` via `GetGame()->CanPartyRest(
+RestChecks::Area)` (:2649), projectile count; actors listed only when requested
+and only `ValidTarget(GA_NO_DEAD|GA_NO_UNSCHEDULED)` (:2655–2658) as
 `Actor: Name (GlobalID ScriptName) at Pos`.
 
 Pinned in `packages/engine/test/map-verify.test.js`.
@@ -459,7 +471,7 @@ terrain → `HALFTRANS` water → `BLENDED` mask triple, an open door cell comin
 per-frame `NextFrame()` advance (a culled cell never ticks), the C++ truncating division
 for a negative viewport origin, and the actor's lightmap query at cell (6, 8) followed by
 `ApplyGlobalTint` and `BLENDED` — plus the tail of the frame in order: the stencil reset,
-the weather pass, the fog and the overhead text (`Map.cpp:1150–1173`). [`map-rendering.stencil.test.js`](../../test/presentation/map-rendering.stencil.test.js)
+the weather pass, the fog and the overhead text (`Map.cpp:1132–1155`). [`map-rendering.stencil.test.js`](../../test/presentation/map-rendering.stencil.test.js)
 pins the §4 branch law the engine's own stencil test does not: the
 `Always Dither` → `DitherSprites` → type-specific precedence, containers by `Highlight`,
 the colourless `STENCIL_DITHER` a door/trigger gets, the `Pos + height` and
@@ -486,7 +498,7 @@ fog's opaque cell fill and the overhead-text order are now pixels in
   (`DrawFogCellByDirection`) and the geometry smoothing (`DrawFogSmoothing`) need the fog
   art and a driver that can draw raw geometry; weather particles are `Game::DrawWeather`'s
   sprite pass and have no synthetic fixture yet. (The overhead _text_ is engine-side —
-  `Map.drawOverheadText`, `core/Map.js:2823`, pinned by
+  `Map.drawOverheadText`, `core/Map.js:2786`, pinned by
   [`draw-order.composite.test.js`](../../test/presentation/draw-order.composite.test.js) —
   so only the fog's own art and the weather sprites stay unpinned here.)
 - **The 640×480 wall bucketing on real data** — needs a synthetic WED with a known PLT;

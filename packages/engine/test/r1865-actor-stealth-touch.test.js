@@ -1,5 +1,5 @@
 // Actor's last un-pinned prose claims, part 3 (r1865): the two stealth/attack checks.
-// TouchAttack (Actor.cpp:11853–11897) and TryToHideIWD2 (:11171–11243).
+// TouchAttack (Actor.cpp:11918–11962) and TryToHideIWD2 (:11171–11243).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -246,7 +246,7 @@ test("TryToHideIWD2: a stationary hider never runs the move-silently check (:112
 	assert.equal(ctx.displayCalls.length, 1, "only the visibility line");
 });
 
-test("STH-3: IWD2 narrows the observer's DC before applying the roll (Actor.cpp:11194–11204)", () => {
+test("STH-3: IWD2 narrows the observer's DC before applying the roll (Actor.cpp:11268–11278)", () => {
 	const ctx = hideCtx({
 		neighbours: [neighbour({ levels: 1, search: 0xffffffff })],
 		hide: 5,
@@ -256,13 +256,13 @@ test("STH-3: IWD2 narrows the observer's DC before applying the roll (Actor.cpp:
 	assert.deepEqual(ctx.displayCalls[0].slice(3), [5, 0, 5]);
 });
 
-test("STH-3: IWD2 compares the hiding skill as unsigned (Actor.cpp:11185–11204)", () => {
+test("STH-3: IWD2 compares the hiding skill as unsigned (Actor.cpp:11259–11278)", () => {
 	const ctx = hideCtx({ neighbours: [neighbour()], hide: -2 });
 	assert.equal(Actor.prototype.tryToHideIWD2.call(ctx), true);
 	assert.equal(ctx.displayCalls[0][3], 0xfffffffe);
 });
 
-test("STH-3: IWD2 compares the hearing total as unsigned (Actor.cpp:11213–11231)", () => {
+test("STH-3: IWD2 compares the hearing total as unsigned (Actor.cpp:11287–11305)", () => {
 	const ctx = hideCtx({
 		neighbours: [neighbour({ visualRange: 0, pos: new Point(105, 100), wis: -8 })],
 		stealth: 5,

@@ -485,3 +485,24 @@ determines availability, prices and results. The [inventory](../../packages/engi
 and [search](../../packages/engine-docs/mechanics/characters/thieving.md) pages describe
 the IWD:EE profile corrections. The IWD shops checked have no stealing tab.
 Keep picking pockets and shop theft separate.
+
+## 2026-12-29 · Refresh the GemRB source reference after 0.9.6
+
+Pin the [source index](port-files.md) to the bundled archive’s master commit
+`874bf8d` (2026-12-28), one day after the 0.9.6 release. Keep the original
+revision on vendored tables and historical audits. Updating the reference
+does not establish parity with new upstream behavior.
+
+## 2026-12-29 · Rebase the port and verification on 0.9.6
+
+Regenerated the table packs from `874bf8d` and moved the EE doom-guard correction into the profile layer. Historical audits retain their original revision. The [rest](../../packages/engine-docs/mechanics/world/party-rest.md), [drawing](../../packages/engine-docs/mechanics/presentation/draw-order.md) and [input](../../packages/engine-docs/mechanics/runtime/sdl-compatibility.md) pages describe the behavior and retained platform differences. The old movement loop still calls UpdatePosCounter, removed upstream. Its citation remains explicitly historical.
+
+## 2026-12-29 · Selective 0.9.6 behavior updates
+
+The [source review](archive/audits/audit-oracle-lines-2026-12-29.md) compared the release notes with our previous development snapshot and local corrections. Adopt the [next-pixel probe](../../packages/engine-docs/mechanics/world/movement-and-pathfinding.md), [backoff handling](../../packages/engine-docs/mechanics/world/area-activation.md), [ambush links](../../packages/engine-docs/mechanics/world/worldmap.md) and [ARGB lights](../../packages/engine-docs/mechanics/magic/projectiles.md). Preserve independent link arrays, the round-light fix and isolation from projectile palettes. Keep the public palette helper for compatibility with callers of older releases. Neither light caller needs it.
+
+The [picture check](../../tests/pictures/README.md) includes two BG2:EE strips for contact and projectile lighting. The new movement timing also changes positions in `cast-fireball` and the attack sequence in `fight-7`. After inspecting the differences, use `--staged-pictures` for a fresh comparison before committing reviewed artwork. The default continues to compare against HEAD.
+
+## 2026-12-29 · Use ground depth for projectile masks (FLIGHTWALL-1)
+
+The [Docks probe](archive/audits/audit-oracle-lines-2026-12-29.md) confirmed that GemRB's projected depth clips a flying sprite against scenery behind it. Keep the port's [ground-depth correction](../../packages/engine-docs/mechanics/presentation/map-rendering.md) under rule 25. The same BG2:EE picture now tests the correction at the original flight height.

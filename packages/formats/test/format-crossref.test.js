@@ -66,7 +66,7 @@ test("effect V1: parameter1/savingThrowBonus stay ieDword; consumers take the si
 	const fx = readEffectV1(new MemoryStream("t", buf), 0);
 	// r1650 W10-OPC-6: Effect::Parameter1/SavingThrowBonus are ieDword (Effect.h:91,113),
 	// so the reader must not pre-sign them — upstream converts at the use site
-	// (`signed(fx.Parameter1)`, EffectQueue.cpp:1971).
+	// (`signed(fx.Parameter1)`, EffectQueue.cpp:1974).
 	assert.ok(fx.parameter1 > 0x7fffffff, "parameter1 is the raw dword");
 	assert.equal(fx.parameter1 | 0, -0x01020304, "the signed view is one |0 away at the use site");
 	assert.ok(fx.savingThrowBonus > 0x7fffffff, "savingThrowBonus is the raw dword");
@@ -84,7 +84,7 @@ const ITM_EXT_FIELDS = [
 	[0x02, 1, false, 1, "location"], // ITEM_LOC_WEAPON
 	[0x03, 1, false, 6, "altDiceSides"],
 	[0x0c, 1, false, 1, "target"],
-	[0x0d, 1, false, 0, "targetNumber"], // 0 ⇒ 1 (ITMImporter.cpp:276)
+	[0x0d, 1, false, 0, "targetNumber"], // 0 ⇒ 1 (ITMImporter.cpp:284)
 	[0x0e, 2, false, 30, "range"],
 	[0x10, 1, false, 2, "projectileType"],
 	[0x11, 1, false, 2, "altDiceThrown"],
@@ -137,8 +137,8 @@ test("ITM extended header: only damageBonus is signed (thac0Bonus is an ieWord)"
 });
 
 test("ITM extended header: a THAC0Bonus with bit 15 set stays positive", () => {
-	// ITMImporter.cpp:288 ReadWord into `ieWord THAC0Bonus` (Item.h:135); the sign comes from
-	// GetCombatDetails' ReverseToHit negation (Actor.cpp:6995), not from the file read.
+	// ITMImporter.cpp:296 ReadWord into `ieWord THAC0Bonus` (Item.h:135); the sign comes from
+	// GetCombatDetails' ReverseToHit negation (Actor.cpp:7035), not from the file read.
 	const bytes = buildItm();
 	new DataView(bytes.buffer).setUint16(0x72 + 0x14, 0xffff, true);
 	assert.equal(parseItm({ bytes, name: "SW1H01" }).extHeaders[0].thac0Bonus, 65535);

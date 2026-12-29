@@ -76,7 +76,7 @@ function gameStub(extra = {}) {
 	};
 }
 
-test("op 265 ModifyGlobalVariable sets or increments a game local (FXOpcodes.cpp:7295)", () => {
+test("op 265 ModifyGlobalVariable sets or increments a game local (FXOpcodes.cpp:7329)", () => {
 	const game = gameStub();
 	const reg = setup({ ctx: { game } });
 	const desc = reg.getOpcodeDesc(265);
@@ -103,7 +103,7 @@ test("op 265 ModifyGlobalVariable sets or increments a game local (FXOpcodes.cpp
 	assert.equal(game.locals.values.get("NEWVAR"), 5);
 });
 
-test("op 265 builds VariableName from the four resource fields once (FXOpcodes.cpp:7300–7306)", () => {
+test("op 265 builds VariableName from the four resource fields once (FXOpcodes.cpp:7334–7340)", () => {
 	const game = gameStub();
 	const reg = setup({ ctx: { game } });
 	const e = fx({
@@ -126,7 +126,7 @@ test("op 265 builds VariableName from the four resource fields once (FXOpcodes.c
 	assert.equal(e.IsVariable, 1);
 });
 
-test("op 265's IWD hack rewrites VariableName but NOT the key it writes (FXOpcodes.cpp:7309–7311)", () => {
+test("op 265's IWD hack rewrites VariableName but NOT the key it writes (FXOpcodes.cpp:7343–7345)", () => {
 	const game = gameStub();
 	const reg = setup({ ctx: { game } });
 	const e = fx({ Opcode: 265, Resource: "", Parameter1: 3, Parameter2: 1 });
@@ -139,7 +139,7 @@ test("op 265's IWD hack rewrites VariableName but NOT the key it writes (FXOpcod
 	);
 });
 
-test("op 309 ModifyLocalVariable writes the target's own locals (FXOpcodes.cpp:7935)", () => {
+test("op 309 ModifyLocalVariable writes the target's own locals (FXOpcodes.cpp:7970)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	const calls = { set: [], incrementOrCreate: [] };
@@ -155,7 +155,7 @@ test("op 309 ModifyLocalVariable writes the target's own locals (FXOpcodes.cpp:7
 	assert.deepEqual(calls.incrementOrCreate, [["LOCAL", 2, false]]);
 });
 
-test("op 49 WisdomModifier is the main-stat shape: STAT_MOD or BASE_MOD + FX_PERMANENT (FXOpcodes.cpp:2487), in fx_wisdom_modifier (FXOpcodes.cpp:2476–2488)", () => {
+test("op 49 WisdomModifier is the main-stat shape: STAT_MOD or BASE_MOD + FX_PERMANENT (FXOpcodes.cpp:2499), in fx_wisdom_modifier (FXOpcodes.cpp:2488–2500)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(49);
 
@@ -184,7 +184,7 @@ test("op 49 WisdomModifier is the main-stat shape: STAT_MOD or BASE_MOD + FX_PER
 	assert.equal(permanent.getStat(IE.IE_WIS), 12);
 });
 
-test("op 49 HandleMainStatBonus (FXOpcodes.cpp:895–932) is inert without RULES_3ED", () => {
+test("op 49 HandleMainStatBonus (FXOpcodes.cpp:902–939) is inert without RULES_3ED", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.setBase(IE.IE_WIS, 10);
@@ -195,7 +195,7 @@ test("op 49 HandleMainStatBonus (FXOpcodes.cpp:895–932) is inert without RULES
 	assert.equal(a.getBase(IE.IE_WIS), 10);
 });
 
-test("op 190 AttackSpeedModifier is STAT_MOD on IE_PHYSICALSPEED (FXOpcodes.cpp:5572), in fx_attackspeed_modifier (FXOpcodes.cpp:5570–5574)", () => {
+test("op 190 AttackSpeedModifier is STAT_MOD on IE_PHYSICALSPEED (FXOpcodes.cpp:5599), in fx_attackspeed_modifier (FXOpcodes.cpp:5597–5601)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(190);
 
@@ -213,7 +213,7 @@ test("op 190 AttackSpeedModifier is STAT_MOD on IE_PHYSICALSPEED (FXOpcodes.cpp:
 	assert.equal(absolute.getStat(IE.IE_PHYSICALSPEED), 3, "ABSOLUTE replaces the value");
 });
 
-test("op 136 ForceVisible cures the invisibility state and expires the State:Invisible rows (FXOpcodes.cpp:4461)", () => {
+test("op 136 ForceVisible cures the invisibility state and expires the State:Invisible rows (FXOpcodes.cpp:4482)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.baseStateSet(IE.STATE_INVISIBLE);
@@ -247,7 +247,7 @@ test("op 136 ForceVisible cures the invisibility state and expires the State:Inv
 	);
 });
 
-test("op 136 ForceVisible fixes the mislead puppet marker (FXOpcodes.cpp:4475–4488)", () => {
+test("op 136 ForceVisible fixes the mislead puppet marker (FXOpcodes.cpp:4496–4509)", () => {
 	const puppetMarker = fx({ Opcode: 237, Parameter2: 1 });
 	const puppet = new Actor({});
 	puppet.fxqueue = { hasEffect: (name) => (name === "PuppetMarker" ? puppetMarker : null) };
@@ -274,7 +274,7 @@ test("op 136 ForceVisible fixes the mislead puppet marker (FXOpcodes.cpp:4475–
 	assert.equal(b.getStat(IE.IE_PUPPETTYPE), 2);
 });
 
-test("op 269 ScreenShake builds the shake vector by Parameter2 (FXOpcodes.cpp:7363), in fx_screenshake (FXOpcodes.cpp:7351–7381)", () => {
+test("op 269 ScreenShake builds the shake vector by Parameter2 (FXOpcodes.cpp:7397), in fx_screenshake (FXOpcodes.cpp:7385–7415)", () => {
 	const shakes = [];
 	const game = gameStub(); // gameTime 1000
 	const reg = setup({
@@ -298,7 +298,7 @@ test("op 269 ScreenShake builds the shake vector by Parameter2 (FXOpcodes.cpp:73
 	assert.deepEqual(shakes.at(-1), [3, 5, 4]);
 
 	// TimingMode 2 is FX_PERMANENT — the *return-code* constant, not a duration —
-	// so the count is Time.round_size (FXOpcodes.cpp:7356)
+	// so the count is Time.round_size (FXOpcodes.cpp:7390)
 	shake(fx({ Opcode: 269, Parameter1: 2, Parameter2: 0, Duration: 1030, TimingMode: 2 }));
 	assert.deepEqual(shakes.at(-1), [2, 2, 6], "count = Time.round_size");
 });

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // mechanics/characters/feats.md §Feat-consuming mechanics: "SnakeBlood / ResistPoison:
-// +2 / +4 to the IWD2 Fortitude save (`Actor.cpp:3327–3330`, the dwarf's +2 sits at
+// +2 / +4 to the IWD2 Fortitude save (`Actor.cpp:3337–3340`, the dwarf's +2 sits at
 // `:3328`)". The three arms are the only feat reads on the 3e save path, and they hang
 // off `savingThrows[type] == IE_SAVEFORTITUDE && fx->Opcode == 25` — so a feat that is
 // worth +2 on a poison save is worth nothing on Reflex and nothing at all under the 2e
@@ -31,7 +31,7 @@ test("the baseline is a failure: roll 0 + save 12 against DC 14", () => {
 	assert.equal(scene().getSavingThrow(2, 0, POISON), false);
 });
 
-test("a dwarf's +2 turns the same save into a success (Actor.cpp:3328)", () => {
+test("a dwarf's +2 turns the same save into a success (Actor.cpp:3338)", () => {
 	const dwarf = scene();
 	dwarf.BaseStats[IE.IE_RACE] = 4;
 	assert.equal(dwarf.getSavingThrow(2, 0, POISON), true);
@@ -41,7 +41,7 @@ test("a dwarf's +2 turns the same save into a success (Actor.cpp:3328)", () => {
 	assert.equal(halfling.getSavingThrow(2, 0, POISON), false);
 });
 
-test("SnakeBlood +2 and ResistPoison +4 each flip the poison save (Actor.cpp:3329–3330)", () => {
+test("SnakeBlood +2 and ResistPoison +4 each flip the poison save (Actor.cpp:3339–3340)", () => {
 	const snake = scene();
 	snake.setFeat(Feat.SnakeBlood, BitOp.OR);
 	assert.equal(snake.hasFeat(Feat.SnakeBlood), true);

@@ -1,4 +1,4 @@
-// r1581 — verify VerbalConstant (Actor.cpp:3577–3611) and GetVerbalConstantSound
+// r1581 — verify VerbalConstant (Actor.cpp:3587–3621) and GetVerbalConstantSound
 // (:9037–9078) in Actor.js against upstream. VerbalConstant: VCMap[start] remap; Die
 // bypasses the STATE_CANTLISTEN gate, all others return false when set; flags ^=
 // DS_CONSOLE|DS_SPEECH|DS_CIRCLE (:3586); PC-with-SoundSet walks count-1..0 calling

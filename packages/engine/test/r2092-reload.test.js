@@ -1,5 +1,5 @@
 // r2092 — the reload law (found-issues RELOAD-1…3): Interface::LoadGame builds a new Game
-// and swaps it in (`game = std::move(newGame)`, Interface.cpp:2519); Interface::QuitGame
+// and swaps it in (`game = std::move(newGame)`, Interface.cpp:2524); Interface::QuitGame
 // drops it the same way (`game.reset()`, :2491). The port keeps one Game instance — every
 // service, actor and the script runtime hold it by reference — so `Game#reset()` re-creates
 // the state in the same object. This pins that a reset Game is field-for-field what a freshly

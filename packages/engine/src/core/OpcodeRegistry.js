@@ -72,7 +72,7 @@ export class OpcodeRegistry {
 
 	/**
 	 * EffectQueue_RegisterOpcodes (EffectQueue.cpp:34–48, the Interface::RegisterOpcodes
-	 * forwarder at Interface.cpp:4103–4106) — append + sort by name
+	 * forwarder at Interface.cpp:4101–4104) — append + sort by name
 	 * (case-insensitive), so findEffect can binary-search.
 	 */
 	registerOpcodes(descs) {
@@ -157,7 +157,7 @@ export class OpcodeRegistry {
 	}
 
 	/**
-	 * ResolveEffect (EffectQueue.cpp:2265–2269) — resolve the reference in place and
+	 * ResolveEffect (EffectQueue.cpp:2268–2272) — resolve the reference in place and
 	 * return its opcode (-1/-2 when unresolvable). The port also accepts a bare name
 	 * or number so the opcode-dispatch callers can pass either.
 	 */
@@ -175,7 +175,7 @@ export class OpcodeRegistry {
 		return this.opcodes[opcode];
 	}
 
-	/** Opcodes[opcode].Flags (EffectQueue.cpp:1236) — 0 when unbound. */
+	/** Opcodes[opcode].Flags (EffectQueue.cpp:1239) — 0 when unbound. */
 	getOpcodeFlags(opcode) {
 		const d = this.getOpcodeDesc(opcode);
 		return d ? d.flags : 0;

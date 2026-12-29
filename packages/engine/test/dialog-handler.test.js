@@ -154,7 +154,7 @@ function scene({ features = [], flags = DF_TALKCOUNT, loadTable } = {}) {
 		toggleViewsEnabled: (enabled) => events.push({ type: "views", enabled }),
 		setCutSceneMode: (enabled) => events.push({ type: "cutscene", enabled }),
 		setEventFlag: (flag) => events.push({ type: "event", flag }),
-		// Interface::GetMessageTextArea (Interface.cpp:3029–3031): DialogChoose's first
+		// Interface::GetMessageTextArea (Interface.cpp:3034–3036): DialogChoose's first
 		// bail-out tests the real control (w10 GS-6), so the harness supplies MsgSys.
 		getMessageTextArea: () => messageArea,
 	});
@@ -259,7 +259,7 @@ test("option scanning is descending, rechecks a textless Continue, and publishes
 	]);
 	assert.equal(handler.dialogChoose(99), false);
 	assert.ok(handler.dlg);
-	// Py_NoneAsInt (GUIScript.cpp:3924) is an out-of-range option too: no transition,
+	// Py_NoneAsInt (GUIScript.cpp:3925) is an out-of-range option too: no transition,
 	// dialog untouched — this is what a missing DialogOption must reach (:379–382).
 	assert.equal(handler.dialogChoose(-12345), false);
 	assert.ok(handler.dlg);
@@ -427,7 +427,7 @@ test("DLG50-2: a DLG that fails to decode takes the 'Cannot start dialog' arm (D
 	assert.ok(logs.some((entry) => String(entry[1]).includes("Cannot start dialog (broken)")));
 });
 
-test("DLG50-3: a choice past transitionsCount returns false and is logged (DialogHandler.cpp:406)", () => {
+test("DLG50-3: a choice past transitionsCount returns false and is logged (DialogHandler.cpp:428)", () => {
 	const { speaker, target, dialogs, handler, logs } = scene();
 	dialogs.set("intro", dialog(state()));
 	assert.equal(handler.initDialog(speaker, target, "intro"), true);

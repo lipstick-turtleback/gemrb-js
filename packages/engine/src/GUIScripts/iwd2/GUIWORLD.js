@@ -9,8 +9,8 @@
 // hand-off, `DialogStarted` refreshes the pane's control status after setting GS_DIALOG, no
 // death movie plays, and the death *reason* travels in the `QuitGame1` variable because IWD2
 // has two death entries: the ordinary one (`DeathWindow`, strref 16498) and the plot-critical
-// one (`DeathWindowPlot`, strref 32848) that only IWD2 defines — `Actor.cpp:5746–5749` and
-// `FXOpcodes.cpp:1507–1509, 4346–4349` call it by name on every game, so it is a no-op
+// one (`DeathWindowPlot`, strref 32848) that only IWD2 defines — `Actor.cpp:5784–5787` and
+// `FXOpcodes.cpp:1514–1516, 4346–4349` call it by name on every game, so it is a no-op
 // elsewhere.
 //
 // The two functions whose bodies are the shared ones (`CloseContinueWindow`, `QuitPress`,
@@ -188,7 +188,7 @@ function call(svc, name, ...args) {
 /**
  * DeathWindowPlot (iwd2/GUIWORLD.py:79–85) — the plot-critical death: the reason label is
  * strref 32848 ("a critical character has died"), IWD2's own text. Called by
- * `Actor.cpp:5746–5749` (MC_PLOT_CRITICAL) and the two party-wipe spots in FXOpcodes.
+ * `Actor.cpp:5784–5787` (MC_PLOT_CRITICAL) and the two party-wipe spots in FXOpcodes.
  *
  * @param {object} svc the GUI-script facade
  */
@@ -220,7 +220,7 @@ function deathStart(svc, reason, caller) {
 	else Log(LogLevel.ERROR, "iwd2/GUIWORLD", "{}: no game to hide the GUI of", caller);
 	// GemRB.SetVar("QuitGame1", <strref>) — read back by DeathWindowEnd (`:103`).
 	svc.dictionary?.set?.("QuitGame1", reason);
-	call(svc, "setTimedEvent", () => DeathWindowEnd(svc), 10);
+	call(svc, "setTimedEvent", () => DeathWindowEnd(svc), 10, 1);
 }
 
 /**

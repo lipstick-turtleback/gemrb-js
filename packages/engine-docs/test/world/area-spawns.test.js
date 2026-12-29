@@ -2,9 +2,9 @@
 // packages/engine-docs/mechanics/world/area-spawns.md — the record shape the page opens with. The
 // runtime half (trigger gates, chance roll, budget, re-arm) is already pinned by
 // packages/engine/test/spawn.test.js; what no test pins is the normalization applied when an
-// ARE `SPAC` record becomes a `Spawn` (AREImporter.cpp:996–1036 → Map.cpp:2548–2557 →
+// ARE `SPAC` record becomes a `Spawn` (AREImporter.cpp:987–1027 → Map.cpp:2541–2550 →
 // Map.h:164–179) and the empty-list guard, which is a port guard where upstream indexes
-// `size()-1` on an empty vector (Map.cpp:2897).
+// `size()-1` on an empty vector (Map.cpp:2890).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game } from "@gemrb-js/engine/core/Game.js";

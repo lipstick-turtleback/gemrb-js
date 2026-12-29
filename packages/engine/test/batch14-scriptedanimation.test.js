@@ -91,7 +91,7 @@ test("SetPhase / SetSound (ScriptedAnimation.cpp:314–334)", () => {
 	assert.equal(sa.sounds[P_HOLD], "SND01");
 });
 
-test("GetCurrentFrame / GetSequenceDuration use the hold anim (ScriptedAnimation.cpp:385–402)", () => {
+test("GetCurrentFrame / GetSequenceDuration use the hold anim (ScriptedAnimation.cpp:384–401)", () => {
 	const sa = new ScriptedAnimation();
 	sa.loadAnimationFactory(makeFactory(1)); // hold has 2 frames, fps 15
 	sa.anims[P_HOLD * MAX_ORIENT].setFrame(1);
@@ -100,7 +100,7 @@ test("GetCurrentFrame / GetSequenceDuration use the hold anim (ScriptedAnimation
 	assert.equal(new ScriptedAnimation().getSequenceDuration(15), 0, "no anim → 0");
 });
 
-test("SetDelay / SetDefaultDuration / SetOrientation (ScriptedAnimation.cpp:404–432)", () => {
+test("SetDelay / SetDefaultDuration / SetOrientation (ScriptedAnimation.cpp:403–431)", () => {
 	const sa = new ScriptedAnimation();
 	sa.loadAnimationFactory(makeFactory(1));
 	sa.setDelay(50);

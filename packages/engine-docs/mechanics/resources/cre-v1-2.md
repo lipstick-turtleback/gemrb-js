@@ -3,8 +3,8 @@
 [Executable tests](../../test/resources/cre-v1-2.test.js) · [CRE V1.0](cre-v1.md) · [CRE V2.2](cre-v2-2.md) · [Specification](../index.md)
 
 Ground truth: GemRB `plugins/CREImporter/CREImporter.cpp`. The reader is `GetActorPST`
-(`:934–1086`). The writer is `PutActorPST` (`:2314–2359`) plus `PutHeader`'s `V1_2` branches
-(`:2039–2044`, `:2122–2126`, `:2263–2265`). Offsets were cross-checked against IESDP
+(`:938–1090`). The writer is `PutActorPST` (`:2319–2364`) plus `PutHeader`'s `V1_2` branches
+(`:2044–2049`, `:2127–2131`, `:2268–2270`). Offsets were cross-checked against IESDP
 (`_refs_/iesdp-master/file_formats/ie_formats/cre_v1.2.htm`) and NearInfinity
 (`src/org/infinity/resource/cre/CreResource.java`). The port reads and writes it in
 `packages/engine/src/plugins/CREImporter/CREImporter.js` (`parseCre`, `serializeCre`,
@@ -61,7 +61,7 @@ and `THORNCO`. Three of them are placed in AR0601, AR0603 and AR0605. GemRB refu
 (`CREImporter.cpp:452–474`), so those creatures would never appear. Each file has V1.2's 888-byte
 header, with its section table at 0x344, and an 80-byte item table: 38 slots plus the equipped
 words. NearInfinity reads it the same way, with V1.2's header (`CreResource.java:568`, `:759`,
-`:1643`) and the 38-slot table PST:EE's own V1.0 creatures use (`:1972` vs `:2005`).
+`:1647`) and the 38-slot table PST:EE's own V1.0 creatures use (`:1977` vs `:2010`).
 
 The port follows NearInfinity, as `Port deviation (owner directive 2026-12-14, AGENTS.md rule 25)`.
 A `CRE V1.1` is read with the V1.2 header and 38 slots, with a warning naming the file. The actor

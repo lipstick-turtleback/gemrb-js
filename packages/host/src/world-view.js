@@ -16,7 +16,7 @@ const BLACK = { r: 0, g: 0, b: 0, a: 255 };
  * Draws a game: the world, scaled as the player looks at it, and the windows over it. The engine draws all of
  * it. Upstream the world is drawn inside gameWin; here it goes into a buffer of its own, as large as the part of
  * the world that is seen, which lies at the bottom of the stack when SwapBuffers puts the picture together
- * (Interface.cpp:1061–1066, SDL20Video.cpp:293–313).
+ * (Interface.cpp:1062–1067, SDL20Video.cpp:295–315).
  * @param {object} eng boot result
  * @param {object} video the engine's video driver
  * @param {{ frame: {w: number, h: number}, markAll?: () => boolean, noFog?: boolean }} options
@@ -26,7 +26,7 @@ export function createWorldView(eng, video, { frame, markAll = () => false, noFo
 	const gc = eng.control;
 	const whole = new Region(0, 0, frame.w, frame.h);
 	const buffers = { world: null, scene: null };
-	setVideoDriver(video); // Interface.cpp:1086
+	setVideoDriver(video); // Interface.cpp:1087
 	if (!getFogRenderer()?.fogSprites?.length)
 		mainLogger.warning("Video", "The game has no FOGOWAR: its fog gets hard edges");
 
@@ -99,7 +99,7 @@ export function createWorldView(eng, video, { frame, markAll = () => false, noFo
 			video.popDrawingBuffer();
 			const painted = performance.now();
 			video.drawRect(whole, BLACK, true);
-			// SDL20Video.cpp:443–452
+			// SDL20Video.cpp:444–453
 			video.blitVideoBufferScaled(
 				world,
 				part,

@@ -9,10 +9,10 @@ window's background flag is set
 - MOS V1 stores 64×64 palette blocks with narrower or shorter blocks at the
   right and bottom edges. Each block has a 256-color palette and an offset to
   its indexed pixels. A palette entry is B, G, R, unused: the importer copies the bytes as they
-  are and then names the third one red (`red_mask` 0x00ff0000, `MOSImporter.cpp:148–167`). Pure green is the color key. The palette's fourth byte
+  are and then names the third one red (`red_mask` 0x00ff0000, `MOSImporter.cpp:158–172`). Pure green is the color key. The palette's fourth byte
   supplies no alpha to the sprite. MOSCV1 wraps the MOS stream in zlib after
   the signature and a length word
-  (`plugins/MOSImporter/MOSImporter.cpp:15–36,113–171`).
+  (`plugins/MOSImporter/MOSImporter.cpp:15–36,113–176`).
 - MOS V2 stores the bitmap dimensions, block count and block-table offset.
   Each 28-byte record gives the PVRZ page number, source X and Y, width and
   height, then destination X and Y. The importer opens `mos%04d` on demand
@@ -88,7 +88,7 @@ Its PVRZ importer logs an out-of-bounds source and returns an empty sprite
 
 A BAM V1 carries a frame-lookup table (FLT) whose slots each name a physical frame; a cycle's
 `FirstFrame + FramesCount` index the FLT, not the frame array (`CacheFLT`,
-`BAMImporter.cpp:233–247`). Shipped water/animation BAMs (`WPLA*`, `WPLB*`) fill unused slots with
+`BAMImporter.cpp:233–250`). Shipped water/animation BAMs (`WPLA*`, `WPLB*`) fill unused slots with
 `0xffff`, which `AnimationFactory.h:19` names `index_t(-1)` — an intentional "no frame here".
 GemRB indexes `frames[FLTable[i]]` with no bounds check (`AnimationFactory.cpp:36,54`), i.e. past
 the end of the vector. The port reports such a slot as an empty frame instead: `Bam.decodeFrame`/
@@ -143,7 +143,7 @@ BAM V2 uses the same 28-byte block records and `mos%04d.pvrz` names as MOS V2.
 It starts each sprite with transparent pixels, copies the frame's blocks in
 table order, and retains the most recent page from frame to frame
 (`BAMImporter.cpp:177–231`). The animation factory uses an identity lookup
-table for V2 (`BAMImporter.cpp:263–274`). See
+table for V2 (`BAMImporter.cpp:267–278`). See
 [actor animations](../presentation/animation-stances.md#flt-bam-v1-cycle-indices-are-logical-slots-not-frame-indices)
 for the V1 lookup rules.
 
@@ -173,22 +173,22 @@ byte offset alone is insufficient
 ## CHU button images
 
 Character portrait controls load an ImageMgr through the actor's portrait
-reference (`Actor.cpp:6478–6485`). ResourceManager tries the supported
+reference (`Actor.cpp:6518–6525`). ResourceManager tries the supported
 image types (`ResourceManager.cpp:185–226`). BMP and PNG use the same
 sprite contract. PNG provides an indexed sprite with its palette and
 color key, or a full RGBA sprite for truecolor images
-(`PNGImporter.cpp:125–196`). The stock Records test checks the original
+(`PNGImporter.cpp:126–199`). The stock Records test checks the original
 fallback image and switches to a PNG on the normal party selection event.
 
 Records uses GUIREC windows 18 and 19 for the built-in and custom portrait
 pickers (`GUIPortraitCommon.py:47–136,235–405`). The custom lists expose
 PNG files when the engine's PNG plugin is available
-(`Interface.cpp:2276–2281`). The profile portraits directory is mounted
+(`Interface.cpp:2281–2286`). The profile portraits directory is mounted
 ahead of the installation directory, so the previews and actor portraits
 resolve the same files the picker lists (`Interface.cpp:262–263,352–354`).
 Applying a portrait sets both actor references. `Actor::SetPortrait`
 raises the event that refreshes the party sidebar through the `PORTWIN`
-alias (`Actor.cpp:9168–9188`, `Interface.cpp:728–735`).
+alias (`Actor.cpp:9242–9262`, `Interface.cpp:728–735`).
 
 The importer resolves the authored unpressed, pressed, selected and disabled
 indices inside the specified BAM cycle. `GUICTRL` with unpressed index zero
@@ -281,7 +281,7 @@ of the bar. When the scrollbar appears first, the text area looks up the
 bar on creation (`plugins/CHUImporter/CHUImporter.cpp:258–289,337–373`).
 Attaching them combines the frames, adjusts the text margins and sets the
 scroll increment to the regular font's line height
-(`core/GUI/TextArea.cpp:520–523,652–678`).
+(`core/GUI/TextArea.cpp:528–531,660–686`).
 
 GemRB fits the control to the widest of its six sprites. The default value
 range spans the pixel height left after subtracting the two arrow heights
@@ -344,7 +344,7 @@ glyph. The state font corrects the Y anchor for the first frames of cycles
 correction to the glyph, so the cached sprites stay usable by other controls.
 
 GemRB resolves the font aliases, sizes and preferred resource type from
-`fonts.2da` (`core/Interface.cpp:1246–1284`,
+`fonts.2da` (`core/Interface.cpp:1248–1286`,
 `core/ResourceManager.cpp:185–213`). BG2:EE's Records ability names use
 `NORMAL`; the browser now loads the preferred TTF from the game data for
 CHU labels. Classic BG2 uses the same font resref for the ability values.
@@ -358,9 +358,9 @@ keeps dark ink and light outlines in the correct passes
 broken lines, commits words at whitespace, and can force a mid-word break
 if the word starts an empty line and exceeds its width. Carriage returns
 consume no space. Its metrics report the consumed character count and
-whether the break split a word (`core/GUI/TextSystem/Font.cpp:539–665`).
+whether the break split a word (`core/GUI/TextSystem/Font.cpp:541–667`).
 Glyph placement in GemRB skips carriage returns and line feeds and applies
-kerning within the printed word (`Font.cpp:403–482`).
+kerning within the printed word (`Font.cpp:405–484`).
 
 Plain `TextArea` content now flows into a `TextContainer` with one font.
 The width comes from `ContentRegion` and the authored text margins. The
@@ -368,12 +368,12 @@ measured height includes each line and the vertical margins, so overflow
 controls the scrollbar. `SetText` clears the old content and scroll offset
 before laying out the replacement. If no glyph fits, the port retains
 GemRB's two-row guard even after preceding rows have fit
-(`core/GUI/TextSystem/TextContainer.cpp:81–210,282–286,556–615`,
-`core/GUI/TextArea.cpp:272–309,348–352,381–389,730–750`). For unmarked
+(`core/GUI/TextSystem/TextContainer.cpp:86–215,290–294,564–623`,
+`core/GUI/TextArea.cpp:280–317,356–360,389–397,743–764`). For unmarked
 text with a separate initials font, the first non-whitespace character
 occupies its glyph's full dimensions. A glyph taller than the body line
 reserves three extra horizontal pixels, and wrapped lines avoid that
-rectangle (`TextArea.cpp:469–495`). Port deviation (rule 25; CAPLINE-1): a glyph counts as
+rectangle (`TextArea.cpp:477–503`). Port deviation (rule 25; CAPLINE-1): a glyph counts as
 taller only from one and a half lines on. An outline font's G is one pixel over the line in BG2:EE's
 character creation, and reserving that pixel moved the first letters of the next lines. In markup, `[cap]` swaps both the
 font and its colors, while `[color]` changes the foreground and keeps
@@ -381,7 +381,7 @@ the configured background (`GemMarkup.h:63–72`, `GemMarkup.cpp:145–226`).
 The `[int=…]` tag reads a base-zero unsigned integer prefix and narrows it
 to a single UTF-16 code unit for glyph lookup. `[+int=…]` keeps the
 preceding text in the same run when the next tag flushes it
-(`GemMarkup.cpp:186–209,222–233`). The Record screen uses glyph 189 for
+(`GemMarkup.cpp:186–209,222–230`). The Record screen uses glyph 189 for
 the fractional attack and switches to the initials font for effect icons
 (`GUIREC.py:435–443`, `GUIRECCommon.py:643–647`).
 
@@ -392,7 +392,7 @@ target. Motion past the ten-pixel integer drag radius goes to that target while 
 button is held, even when the pointer leaves the scrollbar. Scrollbars opt
 into receiving release outside their bounds. Wheel events start at the
 current hit and can reach a parent scroll view through the View event chain
-(`core/GUI/Window.cpp:361–419,540–611`, `core/Geometry.h:22–36`, `core/GUI/EventMgr.h:250`,
+(`core/GUI/Window.cpp:364–422,543–614`, `core/Geometry.h:22–36`, `core/GUI/EventMgr.h:251`,
 `core/GUI/ScrollBar.h:61`, `core/GUI/View.cpp:662–684,749–770`). The web
 preview supplies window-local points and captures the primary pointer.
 Losing pointer capture or closing the preview clears the tracked press.
@@ -410,10 +410,10 @@ Saving throws show the modified value and the difference from the base
 when it changes. Lore clamps at zero, proficiency ranks repeat `+`, and
 zero resistance rows are omitted
 (`GUIScripts/GUIREC.py:447–453,516–557,578–635`,
-`GUIScripts/GUIRECCommon.py:611–655`, `plugins/GUIScript/GUIScript.cpp:6122–6132`).
+`GUIScripts/GUIRECCommon.py:611–655`, `plugins/GUIScript/GUIScript.cpp:6140–6150`).
 Effect descriptions are resolved from `statdesc` strrefs by the formatter,
 and the active AI script comes from the actor's class script slot
-(`GUIREC.py:398–411,506–512`, `GUIScript.cpp:6203–6215`).
+(`GUIREC.py:398–411,506–512`, `GUIScript.cpp:6221–6233`).
 
 Thief skills read the actor's stat and consult the corresponding row in
 `thiefscl.2da`. The row is eligible when the class and kit columns sum to
@@ -431,7 +431,7 @@ zero. During redraw, `skills.2da` controls whether a displayed row's
 buttons can be used. The initial button value is the authored skill index
 from the filtered list, and the handler adds the scroll offset
 (`LUSkillsSelection.py:177–193,223–274,324–358,369–424`,
-`GUIScript.cpp:660–671`).
+`GUIScript.cpp:658–669`).
 
 Skill picker controls vary by game and mode. BG2 and EE Level Up
 use hint control 110 and a dedicated row-press column. EE dual class
@@ -464,16 +464,16 @@ can refuse to leave. Key events go directly to the view's event proxy when
 one is installed. An unhandled key reaches Window, where unmodified Escape
 closes it. Enter invokes a focused control's default click action when one
 is bound. Window next offers unhandled keys to its own ScrollView before
-its event proxy (`core/GUI/Window.cpp:79–91,293–314,463–483,629–695`,
+its event proxy (`core/GUI/Window.cpp:79–91,293–317,466–486,632–692`,
 `core/GUI/View.cpp:67–74,686–699`, `core/GUI/View.h:218–219`,
-`core/GUI/Control.cpp:70–92,326–333`).
+`core/GUI/Control.cpp:70–92,328–335`).
 
 The scrollbar advances one configured line step on Up and Down while the
 thumb is idle. Left and Right are consumed by a focused vertical bar and
 leave its value unchanged. The plain TextArea forwards keys to its
 ScrollView, which uses ten-pixel deltas and requires both content axes
 to pass its bounds check (`core/GUI/ScrollBar.cpp:241–262`,
-`core/GUI/TextArea.cpp:739–746`, `core/GUI/ScrollView.cpp:294–299,354–379`).
+`core/GUI/TextArea.cpp:753–760`, `core/GUI/ScrollView.cpp:294–299,354–379`).
 The DOM preview lets Tab move between text areas and visible scrollbars.
 While a preview element has focus, its keys stay within the preview.
 
@@ -484,7 +484,7 @@ the window's backdrop and root scrollbar stay fixed. Wheel input reaches
 the nearest ScrollView that handles it. A blank hit or a disabled target
 sends the wheel event to Window. The browser intersects text and focus
 targets with each ancestor's content clip as the window scrolls
-(`core/GUI/Window.cpp:18–29,540–566,673–695`,
+(`core/GUI/Window.cpp:18–29,543–569,670–692`,
 `core/GUI/ScrollView.cpp:65–84,273–287`,
 `plugins/CHUImporter/CHUImporter.cpp:412–475`).
 
@@ -498,7 +498,7 @@ and offers focus to an eligible remaining control
 A scriptable view's `Window` attribute is the owning `Window` returned by
 `View::GetWindow()`, not its immediate `superView`; nested controls can have a
 plain container between themselves and the window
-(`plugins/GUIScript/GUIScript.cpp:13502–13515`, `core/GUI/View.cpp:467–473`).
+(`plugins/GUIScript/GUIScript.cpp:13523–13536`, `core/GUI/View.cpp:467–473`).
 Callbacks that need `Window.GetControl` must resolve through this owning-window
 contract.
 
@@ -510,9 +510,9 @@ keeping their own values and state. The default bar aligns to the right
 edge and resizes with its viewport. Authored bars replace it, and TextArea
 uses the normal font's line height as its step
 (`GUIScripts/Main.py:44–50`, `GUIScripts/GUIClasses.py:14–39`,
-`plugins/GUIScript/GUIScript.cpp:2021–2041`,
+`plugins/GUIScript/GUIScript.cpp:2022–2042`,
 `core/GUI/ScrollBar.cpp:18–25`, `core/GUI/ScrollView.cpp:111–146`,
-`core/GUI/TextArea.cpp:214–238,652–678`).
+`core/GUI/TextArea.cpp:222–246,660–686`).
 
 ## Window manager input
 
@@ -522,7 +522,7 @@ including visible controls over transparent window art. A disabled window
 blocks input from reaching windows below it. A modal window is the only
 target, including for pointer events outside its frame
 (`core/GUI/WindowManager.cpp:334–397,456–473`,
-`core/GUI/Window.cpp:326–339`). The host must deliver presses on the engine
+`core/GUI/Window.cpp:329–342`). The host must deliver presses on the engine
 surface unchanged: a host-level modal guard that cancels `pointerdown` also
 suppresses the compatibility mouse press and makes every modal control
 unclickable. Modal isolation belongs to `NextEventWindow`, not to a second
@@ -543,8 +543,8 @@ Ordinary buttons show the pressed BAM frame on primary down and dispatch
 the default click action on primary release over the same control.
 A disabled control or a release outside that control cancels the press.
 The browser also cancels it on lost capture
-(`core/GUI/Button.cpp:315–335,460–505`, `core/GUI/Control.cpp:271–294`,
-`core/GUI/Window.cpp:403–419`). The port covers the default click and
+(`core/GUI/Button.cpp:315–335,460–505`, `core/GUI/Control.cpp:273–296`,
+`core/GUI/Window.cpp:406–422`). The port covers the default click and
 ordinary press state, and the three laws this section used to list as pending are
 ported and pinned: the held-button repeat timer (`packages/engine/src/core/GUI/Control.js:156–176,300–306,336–347,437–449`,
 by `packages/engine/test/gui-control-actions.test.js:116`), drag-and-drop
@@ -566,13 +566,13 @@ totals and truncated shares of the whole party for chapter and lifetime
 kill counts and kill XP. Zero party totals display 0%. Favorites use the
 first maximum count, and their TLK refs come from the spell name and
 identified weapon name (`GUIScripts/GUIREC.py:682–766`,
-`plugins/GUIScript/GUIScript.cpp:5452–5471,5721–5772`). Class titles use
+`plugins/GUIScript/GUIScript.cpp:5470–5489,5739–5790`). Class titles use
 `CLASTEXT`, `CLASSES` and `KITLIST`, with explicit title, multiclass,
 dual-class and fallen-class branches (`GUIScripts/GUICommon.py:263–430`).
 Time in party subtracts the join date adjusted by away time from the game
 clock. It sets the `GAMEDAYS` and `HOUR` tokens with 7,200 seconds per day
 and 300 per hour (`GUIScripts/GUICommon.py:682–721`,
-`plugins/GUIScript/GUIScript.cpp:4775–4781`).
+`plugins/GUIScript/GUIScript.cpp:4793–4799`).
 
 ### Biography
 
@@ -584,7 +584,7 @@ Biography. Escape goes through the Window default. The browser gives focus
 to the biography text when it has content so the reader can scroll with the
 arrow keys. Closing a modal restores the previous preview window's focus
 (`GUIScripts/GUIRECCommon.py:25–28,402–417`,
-`plugins/GUIScript/GUIScript.cpp:6090–6105`, `core/GUI/Window.cpp:18–29,73–77,673–695`).
+`plugins/GUIScript/GUIScript.cpp:6108–6123`, `core/GUI/Window.cpp:18–29,73–77,670–692`).
 
 New BG2 characters use the default biography at TLK reference 33347
 (`GUIScripts/bg2/CharGenEnd.py:105–110`). Built-in biographies resolve through
@@ -597,8 +597,8 @@ window 23 for exportable PCs. The shipped classic and EE CHUs both use a
 single-line edit control at ID 4. Like `GUIRECCommon.py:334–370`, the script
 replaces it with an editable TextArea at the same frame and removes scrollbar 6. The browser projects the field as a native textarea for multiline input,
 selection, scrolling and IME. GemRB assigns those editing operations to the
-TextContainer (`core/GUI/TextArea.cpp:360–389,739–746`,
-`core/GUI/TextSystem/TextContainer.cpp:843–925`). Clear returns focus to the
+TextContainer (`core/GUI/TextArea.cpp:368–397,753–760`,
+`core/GUI/TextSystem/TextContainer.cpp:860–947`). Clear returns focus to the
 field. The save spec describes how the buttons commit the
 [biography reference and text](../persistence/save-files.md#save-local-talk-table).
 
@@ -611,7 +611,7 @@ active weapon, off hand, and helmet using the model size from the same row.
 An off-hand weapon uses the `OIN` suffix. Smaller helmet models substitute
 `S` for `H`. Most non-humanoid animations skip both recolouring and
 equipment. Flinds and ogres retain their colours without equipment.
-(`GUIScripts/bg2/GUIINV.py:140–158`, `GUIScripts/PaperDoll.py:117–141,338–368`.)
+(`GUIScripts/bg2/GUIINV.py:140–158`, `GUIScripts/PaperDoll.py:117–141,338–373`.)
 
 Port deviation (rule 25; DOLLART-1): `correctDolls` in `data/unhardcoded/ee-creatures.js` gives every race, sex, class and armor of BG1:EE and BG2:EE its own figure,
 such as `CGFW2INV`, as the animation INI files name them (`resref_paperdoll`; IESDP, `ini_anim`). Upstream's table shows women among the dwarves as men,
@@ -624,6 +624,6 @@ is transparent. If PLT fails, the BAM fallback uses the first two distinct
 frames of cycle zero, subtracts 80 from the second frame’s y origin, and applies
 the actor's model-specific `MPALETTE` colors. The button draws these as a
 composite, with the BAM hotspots positioned relative to the control origin.
-(`plugins/GUIScript/GUIScript.cpp:3432–3499`,
-`plugins/PLTImporter/PLTImporter.cpp:22–72`,
-`core/CharAnimations.cpp:2989–3028`, `core/GUI/Button.cpp:203–221`.)
+(`plugins/GUIScript/GUIScript.cpp:3433–3500`,
+`plugins/PLTImporter/PLTImporter.cpp:22–77`,
+`core/CharAnimations.cpp:3098–3137`, `core/GUI/Button.cpp:203–221`.)

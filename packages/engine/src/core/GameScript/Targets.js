@@ -155,7 +155,7 @@ export class Targets {
 	 * FilterObjectRect (Targets.cpp:126–138) — drop everything outside an
 	 * InfoPoint/Trigger's rect. A rect with no extent (or unset coords) matches
 	 * nothing, so the list is left alone; `isInObjectRect` is the GSUtils law
-	 * (IsInObjectRect, GSUtils.cpp:1690) injected because GSUtils is a later slice.
+	 * (IsInObjectRect, GSUtils.cpp:1724) injected because GSUtils is a later slice.
 	 */
 	FilterObjectRect(object, isInObjectRect) {
 		const rect = object?.objectRect;

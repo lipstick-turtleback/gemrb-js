@@ -17,7 +17,7 @@ const makeFont = () => {
 	return font;
 };
 
-test("TXT-01: a resized TextArea re-wraps at the new width (TextArea.h:206 → UpdateTextFrame)", () => {
+test("TXT-01: a resized TextArea re-wraps at the new width (TextArea.h:222 → UpdateTextFrame)", () => {
 	const area = new TextArea(new Region(0, 0, 200, 60), makeFont());
 	area.setText("AA AA AA AA AA AA AA AA");
 	assert.equal(area.textContainer.frame.w, 200, "the container takes the area's width");

@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // GemRB port metadata (generated)
 // Upstream: core/Game.cpp
-// Purpose: Quest journal entries, sections and the feedback lines (Game.cpp:1009–1127).
+// Purpose: Quest journal entries, sections and the feedback lines (Game.cpp:1013–1131).
 // Readiness: 99% (partial)
 // Priority: wave 5
 // Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// Journal state from GemRB core/Game.cpp:1009–1127.
+// Journal state from GemRB core/Game.cpp:1013–1131.
 
 import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
@@ -48,7 +48,7 @@ export class Journal {
 		this.entries = [];
 	}
 
-	/** DeleteJournalEntry (Game.cpp:1009–1017). The invalid strref clears all entries. */
+	/** DeleteJournalEntry (Game.cpp:1013–1021). The invalid strref clears all entries. */
 	deleteJournalEntry(strRef) {
 		const ref = strRef >>> 0;
 		if (ref === ieStrRef.INVALID) {
@@ -60,7 +60,7 @@ export class Journal {
 		}
 	}
 
-	/** DeleteJournalGroup (Game.cpp:1019–1027). */
+	/** DeleteJournalGroup (Game.cpp:1023–1031). */
 	deleteJournalGroup(group) {
 		const id = group & 0xff;
 		for (let i = this.entries.length - 1; i >= 0; i--) {
@@ -68,8 +68,8 @@ export class Journal {
 		}
 	}
 
-	/** AddJournalEntry (Game.cpp:1029–1098). The entry's chapter is always the CHAPTER
-	 * global (:1042–1045,1057–1060) — upstream has no per-call override, so neither do we. */
+	/** AddJournalEntry (Game.cpp:1033–1102). The entry's chapter is always the CHAPTER
+	 * global (:1046–1049,1057–1060) — upstream has no per-call override, so neither do we. */
 	addJournalEntry(strRef, section, group, feedback = ieStrRef.INVALID) {
 		const ref = strRef >>> 0;
 		const dest = section & 0xff;
@@ -95,7 +95,7 @@ export class Journal {
 		return true;
 	}
 
-	/** Feedback branch of AddJournalEntry (Game.cpp:1068–1098) — upstream builds the
+	/** Feedback branch of AddJournalEntry (Game.cpp:1072–1102) — upstream builds the
 	 * message-window markup first ("\n[color=bcefbc]" + JournalChange + " - [/color]
 	 * [p][color=ffd4a9]" + first line + "[/color][/p]"), routes it through
 	 * displaymsg->DisplayMarkupString (or GameControl::SetDisplayText under
@@ -125,12 +125,12 @@ export class Journal {
 		if (sound) this.emit({ type: "sound", sound });
 	}
 
-	/** Loaded entry overload (Game.cpp:1100–1103). Keep order, duplicates and raw bytes. */
+	/** Loaded entry overload (Game.cpp:1104–1107). Keep order, duplicates and raw bytes. */
 	appendLoadedEntry(entry) {
 		this.entries.push({ ...entry });
 	}
 
-	/** GetJournalCount / FindJournalEntry / GetJournalEntry (Game.cpp:1105–1127). */
+	/** GetJournalCount / FindJournalEntry / GetJournalEntry (Game.cpp:1109–1131). */
 	getJournalCount() {
 		return this.entries.length;
 	}

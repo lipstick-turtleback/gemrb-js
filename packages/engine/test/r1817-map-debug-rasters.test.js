@@ -2,9 +2,9 @@
 // r1817 — Phase-1 item 1.4 (Map.cpp audit): the two debug rasters were host seams
 // (`services.drawDebugOverlay` / `services.drawWallPolygons`, reported once when
 // absent). Both are engine code now, drawn through the video driver as upstream does:
-//   - DrawDebugOverlay (Map.cpp:1464–1584): the tile-colour raster over the searchmap /
+//   - DrawDebugOverlay (Map.cpp:1446–1566): the tile-colour raster over the searchmap /
 //     material / height / light props, plus the pathfinder waypoints of the selection.
-//   - DrawWallPolygons (Map.cpp:1203–1236): disabled walls in half-transparent grey,
+//   - DrawWallPolygons (Map.cpp:1185–1218): disabled walls in half-transparent grey,
 //     live walls in yellow (darker when they cover animations), the magenta baseline.
 // The palettes keep upstream's three quirks: the SIDEWALL write lands on its own index,
 // the material palette has 16 real entries, and the height ramp stops at 254.
@@ -60,7 +60,7 @@ function mapWith(video, services = {}) {
 	return map;
 }
 
-test("r1817 DrawDebugOverlay tiles the viewport with the upstream block geometry (Map.cpp:1520–1540)", () => {
+test("r1817 DrawDebugOverlay tiles the viewport with the upstream block geometry (Map.cpp:1502–1522)", () => {
 	const video = recorder();
 	const map = mapWith(video, { tileProps: tileProps() });
 	const vp = new Region(0, 0, 640, 480);
@@ -77,7 +77,7 @@ test("r1817 DrawDebugOverlay tiles the viewport with the upstream block geometry
 	assert.equal(video.rects[0].rect.y, 0 - (5 % 12));
 });
 
-test("r1817 the searchmap palette keeps upstream's colours and its SIDEWALL-index quirk (Map.cpp:1471–1489)", () => {
+test("r1817 the searchmap palette keeps upstream's colours and its SIDEWALL-index quirk (Map.cpp:1453–1471)", () => {
 	const colorFor = (value) => {
 		const video = recorder();
 		const map = mapWith(video, { tileProps: tileProps({ props: { 0: value } }) }); // SEARCH_MAP
@@ -96,7 +96,7 @@ test("r1817 the searchmap palette keeps upstream's colours and its SIDEWALL-inde
 	assert.equal(passable.a, 0, "passable tiles stay transparent");
 });
 
-test("r1817 the material and height palettes match the C++ literals (Map.cpp:1492–1516)", () => {
+test("r1817 the material and height palettes match the C++ literals (Map.cpp:1474–1498)", () => {
 	const materialFor = (value) => {
 		const video = recorder();
 		const map = mapWith(video, { tileProps: tileProps({ props: { 1: value } }) }); // MATERIAL
@@ -124,7 +124,7 @@ test("r1817 the material and height palettes match the C++ literals (Map.cpp:149
 	assert.equal(heightFor(255).a, 0);
 });
 
-test("r1817 the lightmap layer draws the query colour and halves transparency (Map.cpp:1515–1520,1560)", () => {
+test("r1817 the lightmap layer draws the query colour and halves transparency (Map.cpp:1497–1502,1542)", () => {
 	const video = recorder();
 	const lighting = { r: 10, g: 20, b: 30, a: 40 };
 	const map = mapWith(video, { tileProps: tileProps({ lighting }) });
@@ -135,7 +135,7 @@ test("r1817 the lightmap layer draws the query colour and halves transparency (M
 	assert.equal(video.rects[0].flags, BlitFlags.BLENDED | BlitFlags.HALFTRANS);
 });
 
-test("r1817 searchmap + full selection draws every actor's waypoints, else the first selected (Map.cpp:1533–1552)", () => {
+test("r1817 searchmap + full selection draws every actor's waypoints, else the first selected (Map.cpp:1515–1534)", () => {
 	const actor = (gid, steps) => ({
 		getGlobalID: () => gid,
 		getPath: () => steps.map(([x, y]) => ({ point: new Point(x, y) })),
@@ -168,7 +168,7 @@ test("r1817 searchmap + full selection draws every actor's waypoints, else the f
 	assert.equal(partial.length, 2, "actor b's two steps");
 });
 
-test("r1817 DrawWallPolygons colours live, cover-anim and disabled walls (Map.cpp:1203–1236)", () => {
+test("r1817 DrawWallPolygons colours live, cover-anim and disabled walls (Map.cpp:1185–1218)", () => {
 	const wall = (flag) => {
 		const poly = new WallPolygon([new Point(0, 0), new Point(10, 0), new Point(10, 10)], null);
 		poly.wallFlag = flag;

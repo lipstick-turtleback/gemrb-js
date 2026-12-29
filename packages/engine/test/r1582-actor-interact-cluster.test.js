@@ -1,4 +1,4 @@
-// r1582 — verify Interact (Actor.cpp:3514–3551), HandleInteractV1 (:3703–3708) and
+// r1582 — verify Interact (Actor.cpp:3524–3561), HandleInteractV1 (:3703–3708) and
 // GetPartyComment (:3710–3732) in Actor.js against upstream. Interact: type&0xff selects
 // the Verbal start (Insult/Compliment/Special/Resp2Insult/Resp2Compliment), *_RESP set
 // queue → DS_QUEUE flag; type&0xff00 → PST fixed slot (start += slot-1, choices=1), else

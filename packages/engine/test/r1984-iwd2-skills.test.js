@@ -74,7 +74,7 @@ function fakeSvc({ tables = {}, stats = {}, statsBase = {}, feats = [], strings 
 		pc,
 		GetString: getString,
 		getString,
-		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		// the real binding (GUIScript.cpp:1379–1395), so the fake area must have the real `appendText`
 		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		LoadTable: (name) => tables[name] ?? null,
 		getPlayerStat: (_actor, stat, base = 0) => (base ? statsBase[stat] : stats[stat]) ?? 0,

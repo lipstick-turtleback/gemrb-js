@@ -1,6 +1,6 @@
-// Interface::slotTypes queries (Interface.cpp:2803–2868) over the canonical
+// Interface::slotTypes queries (Interface.cpp:2808–2873) over the canonical
 // SlotTable store: FindSlot's first-match/0 fallback, per-field reads, and the
-// SlotTypes bound (Interface.h:513 = rows-1) returning 0 / blank resref.
+// SlotTypes bound (Interface.h:515 = rows-1) returning 0 / blank resref.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

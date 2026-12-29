@@ -2,7 +2,7 @@
 // own substitute for it.
 //
 // `MOSImporter::GetSprite2Dv1` copies the palette verbatim (`*startpixel = Col[*bp].r/g/b/a`,
-// MOSImporter.cpp:148–155) and then builds the format the way the PLT importer does
+// MOSImporter.cpp:158–160) and then builds the format the way the PLT importer does
 // (:164–169): `PixelFormat fmt(4, 0x00ff0000, 0x0000ff00, 0x000000ff, /*amask*/ 0)`,
 // `fmt.HasColorKey = true`, `fmt.ColorKey = green_mask`. The **amask is 0**, so
 // `ReadRGBA` never reads `Col.a`: it answers `pixel == ColorKey ? 0 : 255`
@@ -48,7 +48,7 @@ function mosV1(paletteEntries, indices) {
 	return { name: "v1", bytes };
 }
 
-test("V1 publishes upstream's colour-key pair on the format (MOSImporter.cpp:164–169)", async () => {
+test("V1 publishes upstream's colour-key pair on the format (MOSImporter.cpp:169–174)", async () => {
 	const mos = await parseMos(mosV1([[0, [10, 20, 30, 0]]], [0]), { compression });
 	const sprite = mos.getSprite2D();
 	assert.equal(sprite.format.HasColorKey, true);
@@ -56,7 +56,7 @@ test("V1 publishes upstream's colour-key pair on the format (MOSImporter.cpp:164
 	assert.equal(sprite.format.ColorKey, sprite.format.Gmask, "the key IS the green mask");
 });
 
-test("V1's alpha is ReadRGBA's key arithmetic on the whole pixel word (MOSImporter.cpp:167)", async () => {
+test("V1's alpha is ReadRGBA's key arithmetic on the whole pixel word (MOSImporter.cpp:172)", async () => {
 	// entry 0: the key colour with the palette's (retail) zero alpha byte → keyed
 	// entry 1: the same RGB with a non-zero alpha byte → NOT the key
 	// entry 2: an ordinary colour

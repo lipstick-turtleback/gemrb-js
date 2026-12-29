@@ -168,7 +168,7 @@ test("OnLoad (iwd2/MessageWindow.py:17–65) loads three windows and aliases the
 	assert.equal(
 		small.flags,
 		TextAreaFlags.AutoScroll | TextAreaFlags.ClearHistory,
-		":32 SetFlags(AUTOSCROLL|HISTORY) — OP_SET by default (GUIScript.cpp:2293), so nothing else survives",
+		":32 SetFlags(AUTOSCROLL|HISTORY) — OP_SET by default (GUIScript.cpp:2294), so nothing else survives",
 	);
 	assert.equal(
 		small.colors.options?.[0] ?? small.colors.options,
@@ -243,7 +243,7 @@ test("UpdateControlStatus (:67–84, :113–122): a dialogue swaps the two text 
 	assert.deepEqual([scrolled.x, scrolled.y], [0, -9999], ":138 ScrollTo(0, -9999)");
 });
 
-test("every dialogue finds the text area, not only the first (GUIScript.cpp:1952–1953; MSGSWAP-1)", () => {
+test("every dialogue finds the text area, not only the first (GUIScript.cpp:1953–1954; MSGSWAP-1)", () => {
 	const svc = makeSvc();
 	// a real window gives its controls their names as it loads (GUIScriptInterface.cpp RegisterScriptableControl)
 	const load = svc.loadWindow;

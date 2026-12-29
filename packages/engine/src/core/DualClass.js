@@ -69,7 +69,7 @@ export function canDualClass(actor, gameData, tables) {
 	if (!allowed.length) return { can: false, reason: "alignment" };
 	// current class' minimums, then at least one candidate's minimums
 	// GUICommon.py:604–608/616–622 — `GemRB.GetPlayerStat(actor, stat, 1)`, and the Base
-	// argument is inverted at the binding (GUIScript.cpp:6132
+	// argument is inverted at the binding (GUIScript.cpp:6150
 	// `GetCreatureStat(actor, StatID, !BaseStat)`), so the minimums are compared against
 	// the BASE stat: an equipped/effect-boosted or drained ability must not change
 	// dual-class eligibility (r1648 W10-ITEM-3). The abdcscrq/abdcdsrq rows are the kit
@@ -92,7 +92,7 @@ export function canDualClass(actor, gameData, tables) {
 	if (!choices.length) return { can: false, reason: "new-stats" };
 	// GUICommon.py:635 — "must be at least level 2": the gate is == 1 (base stat)
 	// GUICommon.py:638–641 — "must be at least level 2": `GemRB.GetPlayerStat(actor,
-	// IE_LEVEL)` with NO base flag is the MODIFIED stat (GUIScript.cpp:6127–6132), not
+	// IE_LEVEL)` with NO base flag is the MODIFIED stat (GUIScript.cpp:6145–6150), not
 	// the base one. r1687 W10-ITEM-11: the port read the base level.
 	if (actor.getStat(IE.IE_LEVEL) === 1) return { can: false, reason: "level-1" };
 	return { can: true, choices };
@@ -198,7 +198,7 @@ export function dualClass(actor, gameData, tables, newClassName, opts = {}) {
 	actor.setBase(IE.IE_CLASS, comboId);
 	if (oldIdx === 1) actor.setBaseNoPCF(IE.IE_LEVEL2, oldLevel);
 	actor.setBase(LEVEL_STATS[newIdx], 1);
-	// GUIScript.cpp:250–256,6171–6184 — SetPlayerStat rebuilds class
+	// GUIScript.cpp:250–256,6189–6202 — SetPlayerStat rebuilds class
 	// stats. Recompute once after the complete level layout is in place.
 	actor.createDerivedStats?.();
 	actor.setBase(IE.IE_XP, 0);

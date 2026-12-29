@@ -109,12 +109,12 @@ function pickpocketFeedback(thiefSkill, victimSkill, roll, third = false) {
 	return feedback[0];
 }
 
-test("THS-3: classic PickPockets uses signed skills on both sides (Actions.cpp:4701–4726)", () => {
+test("THS-3: classic PickPockets uses signed skills on both sides (Actions.cpp:4729–4754)", () => {
 	assert.equal(pickpocketFeedback(0xfffffffd, 0, 50), HCStrings.PickpocketFail);
 	assert.equal(pickpocketFeedback(0, 0xfffffffd, 48), HCStrings.PickpocketNone);
 });
 
-test("THS-3: 3ed PickPockets uses the signed target level (Actions.cpp:4704–4713)", () => {
+test("THS-3: 3ed PickPockets uses the signed target level (Actions.cpp:4732–4741)", () => {
 	assert.equal(pickpocketFeedback(5, 0, 15, true), HCStrings.PickpocketFail);
 });
 

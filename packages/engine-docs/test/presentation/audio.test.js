@@ -143,7 +143,7 @@ test("StopLooping is a 1000 ms fade that releases the channel only when it is no
 	assert.equal(normal.channel, -1, "the non-reserved channel is released");
 });
 
-test("the speech channel is reserved and refused loudly when taken (SDLAudio.cpp:340–352)", () => {
+test("the speech channel is reserved and refused loudly when taken (SDLAudio.cpp:343–355)", () => {
 	const { sdl, backend } = backendWith();
 	assert.deepEqual(
 		sdl.calls.find(([n]) => n === "Mix_ReserveChannels"),

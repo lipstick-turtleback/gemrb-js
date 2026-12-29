@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // TRG-1 (r2091): InParty passes the game's IN_PARTY_ALLOWS_DEAD feature, not a constant.
-// Triggers.cpp:326-329 — the trigger handler is InParty(Sender, parameters,
+// Triggers.cpp:327-330 — the trigger handler is InParty(Sender, parameters,
 // core->HasFeature(GFFlags::IN_PARTY_ALLOWS_DEAD)); globals.h:109 documents the flag as
 // "all except bg2", which globals.js:96 carries as 70.
 
@@ -40,8 +40,8 @@ function rt(actor, { feature }) {
 
 const trigger = { int0Parameter: 0 };
 
-test("TRG-1: inparty honours IN_PARTY_ALLOWS_DEAD (Triggers.cpp:326-329)", () => {
-	// Triggers.cpp:301-329 tests *Sender* unless the trigger names an object, so the PC is the
+test("TRG-1: inparty honours IN_PARTY_ALLOWS_DEAD (Triggers.cpp:327-330)", () => {
+	// Triggers.cpp:302-330 tests *Sender* unless the trigger names an object, so the PC is the
 	// sender here; the object arm is exercised separately below.
 	const dead = mkPC({ dead: true });
 	// BG2 and ToB are the only games without the feature: a dead PC fails the trigger.

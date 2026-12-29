@@ -8,7 +8,7 @@
 // End GemRB port metadata
 
 // GemRB core/GameScript/ParseBCS.cpp, with the stream portion of CacheScript
-// (GameScript.cpp:1830–1847). Callers supply the stream and handle caching.
+// (GameScript.cpp:1841–1855). Callers supply the stream and handle caching.
 
 import { strtounsigned } from "@gemrb-js/formats/core/globals.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
@@ -57,7 +57,7 @@ function parseString(cursor) {
 }
 
 /**
- * The scanf formats at ParseBCS.cpp:115–123,242–245 use decimal conversions
+ * The scanf formats at ParseBCS.cpp:115–123,249–252 use decimal conversions
  * and literal punctuation. A failed conversion leaves the remaining fields
  * at their defaults. In particular, an empty first %[^"] stops the scan.
  */
@@ -198,7 +198,7 @@ export class ParseBCS {
 			this.log("warning", `Got confused parsing object line: ${line}`);
 		}
 
-		// Object::isNull (GameScript.cpp:2342–2355) examines only the primary
+		// Object::isNull (GameScript.cpp:2375–2388) examines only the primary
 		// IDS fields, first filter and name. The rectangle and trailing IDS
 		// parameters cannot make an otherwise empty selector non-null.
 		object.objectRect = objectRect;
@@ -207,7 +207,7 @@ export class ParseBCS {
 		return object;
 	}
 
-	/** ReadTrigger (ParseBCS.cpp:103–140). */
+	/** ReadTrigger (ParseBCS.cpp:103–141). */
 	readTrigger(stream) {
 		if (!stream.readLine()?.startsWith("TR")) return null;
 		const scan = new ParameterScanner(stream.readLine() ?? "");
@@ -246,7 +246,7 @@ export class ParseBCS {
 		});
 	}
 
-	/** ReadCondition (ParseBCS.cpp:142–175). */
+	/** ReadCondition (ParseBCS.cpp:143–165). */
 	readCondition(stream) {
 		if (!stream.readLine(10)?.startsWith("CO")) return null;
 		const triggers = [];
@@ -267,14 +267,14 @@ export class ParseBCS {
 		return { triggers };
 	}
 
-	/** ReadResponseBlock (ParseBCS.cpp:177–189). */
+	/** ReadResponseBlock (ParseBCS.cpp:167–196). */
 	readResponseBlock(stream) {
 		if (!stream.readLine(10)?.startsWith("CR")) return null;
 		const condition = this.readCondition(stream);
 		const responseSet = this.readResponseSet(stream);
 		if (!responseSet) {
 			// A truncated .BCS loses its "RS" header, so upstream's ReadResponseSet returns
-			// nullptr (ParseBCS.cpp:191–206) and the port then dereferenced it inside
+			// nullptr (ParseBCS.cpp:198–213) and the port then dereferenced it inside
 			// GameScript.update — an unlogged TypeError instead of a diagnosable import
 			// (w9-GAMESCRIPT-4). Name the truncation and leave the block inert (rule 12).
 			this.log(
@@ -286,7 +286,7 @@ export class ParseBCS {
 		return { condition, responseSet };
 	}
 
-	/** ReadResponseSet (ParseBCS.cpp:191–206). */
+	/** ReadResponseSet (ParseBCS.cpp:198–213). */
 	readResponseSet(stream) {
 		if (!stream.readLine(10)?.startsWith("RS")) return null;
 		const responses = [];
@@ -296,7 +296,7 @@ export class ParseBCS {
 		return { responses };
 	}
 
-	/** ReadResponse (ParseBCS.cpp:210–272). */
+	/** ReadResponse (ParseBCS.cpp:217–278). */
 	readResponse(stream) {
 		if (!stream.readLine()?.startsWith("RE")) return null;
 		const line = cString(stream.readLine(1024) ?? "");
@@ -350,7 +350,7 @@ export class ParseBCS {
 		return { weight, actions };
 	}
 
-	/** Stream portion of GameScript::CacheScript (GameScript.cpp:1830–1847). */
+	/** Stream portion of GameScript::CacheScript (GameScript.cpp:1841–1855). */
 	readScript(stream) {
 		if (!stream.readLine(10)?.startsWith("SC")) {
 			this.log("warning", "Not a Compiled Script file");

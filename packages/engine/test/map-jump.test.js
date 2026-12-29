@@ -28,7 +28,7 @@ test("JumpActors: clears DONOTJUMP after jump", () => {
 });
 
 test("RandomWalk: delegates to calculateRandomWalkPoint", () => {
-	// Map.cpp:2696–2698: PathFinder::CalculateRandomWalkPoint(tileProps, s, size,
+	// Map.cpp:2689–2691: PathFinder::CalculateRandomWalkPoint(tileProps, s, size,
 	// radius, caller->GetSpeed(), outStep). Walkable tile props + a moving caller.
 	const ctx = {
 		tileProps: { querySearchMap: () => PASSABLE, size: { w: 2, h: 2 } },

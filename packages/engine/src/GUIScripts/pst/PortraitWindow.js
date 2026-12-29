@@ -251,7 +251,7 @@ export function updateButtonAnimation(svc, button) {
 			Log(LogLevel.WARNING, "pst/PortraitWindow", "UpdateButtonAnimation: {} cycle {}", pic, cycle);
 			return;
 		}
-		// The *list* form: one sprite whose frame time is `duration` (GUIScript.cpp:3610–3619).
+		// The *list* form: one sprite whose frame time is `duration` (GUIScript.cpp:3611–3620).
 		setAnimation(svc.gs, button, [sprite], duration, PLAY_ONCE); // :125
 		button.setAction(ControlAction.EndReached, phase2); // :126
 	} else {

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/magic/spell-protection.md §"Overlays": the globe overlays are driven by
 // the **whole-word PCF** of the marker stats, and that PCF only reads bit 0.
-//   pcf_minorglobe / pcf_shieldglobe (Actor.cpp:1385–1409): `if (newValue & 1) handle_overlay`
+//   pcf_minorglobe / pcf_shieldglobe (Actor.cpp:1387–1411): `if (newValue & 1) handle_overlay`
 //   else `if (oldValue & 1) RemoveVVCells` — so op 102's `1 << value` write for a level >= 1
 //   changes the stat word without ever raising the globe, and only a level-0 protection (or
 //   op 155's `STAT_BIT_OR_PCF(IE_MINORGLOBE, 1)`) turns the animation on. Clearing bit 0 takes it

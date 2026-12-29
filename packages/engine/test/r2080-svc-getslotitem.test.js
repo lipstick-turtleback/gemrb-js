@@ -1,6 +1,6 @@
 // r2080 pins: FA-35 — GetSlotItem's two index spaces (slot-table ROW vs slot ID).
 //
-// `GemRB.GetSlots` answers slot-TABLE ROWS (GUIScript.cpp:9029 pushes the loop index), the inventory
+// `GemRB.GetSlots` answers slot-TABLE ROWS (GUIScript.cpp:9048 pushes the loop index), the inventory
 // is keyed by slot ID, and `GemRB.GetSlotItem(globalID, idx[, translated])` translates through
 // `core->QuerySlot` unless the caller says the index is already translated (`:8851`). With real
 // BG2:EE data the two spaces differ for essentially every row (39 rows; row 0 → id 10, row 22 → id
@@ -85,7 +85,7 @@ test("SLOTITEM-3: the answer is upstream's dict, not the raw CREItem", { skip },
 		"Header",
 		"LauncherSlot",
 	]) {
-		assert.ok(key in item, `GetSlotItem dict carries ${key} (GUIScript.cpp:8862–8872)`);
+		assert.ok(key in item, `GetSlotItem dict carries ${key} (GUIScript.cpp:8881–8891)`);
 	}
 	assert.ok(item.Usages0 >= 1, "the usages come from the CREItem (POTN08 carries charges)");
 });

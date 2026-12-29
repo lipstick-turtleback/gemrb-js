@@ -47,7 +47,7 @@ function captureLogs(fn) {
 	return lines;
 }
 
-test("AddKnownSpell + KnowSpell + counts (Spellbook.cpp:503–560)", () => {
+test("AddKnownSpell + KnowSpell + counts (Spellbook.cpp:502–559)", () => {
 	const sb = mkBook();
 	assert.equal(sb.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD)), true);
 	assert.equal(sb.knowSpell("SPWI112"), true);
@@ -58,7 +58,7 @@ test("AddKnownSpell + KnowSpell + counts (Spellbook.cpp:503–560)", () => {
 	assert.equal(sb.getTotalKnownSpellsCount(), 1);
 });
 
-test("AddSpellMemorization fills level gaps (Spellbook.cpp:631–658)", () => {
+test("AddSpellMemorization fills level gaps (Spellbook.cpp:630–657)", () => {
 	const sb = mkBook();
 	const sm = new CRESpellMemorization(IE_SPELL_TYPE_WIZARD, 2);
 	assert.equal(sb.addSpellMemorization(sm), true);
@@ -67,7 +67,7 @@ test("AddSpellMemorization fills level gaps (Spellbook.cpp:631–658)", () => {
 	assert.equal(sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 1).Level, 1, "gap filled");
 });
 
-test("GetSpellMemorization creates missing page (Spellbook.cpp:689–712)", () => {
+test("GetSpellMemorization creates missing page (Spellbook.cpp:688–711)", () => {
 	const sb = mkBook();
 	const sm = sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0);
 	assert.ok(sm);
@@ -75,7 +75,7 @@ test("GetSpellMemorization creates missing page (Spellbook.cpp:689–712)", () =
 	assert.equal(sb.getSpellMemorization(99, 0), null, "bad type");
 });
 
-test("MemorizeSpell (Spellbook.cpp:746–763) / HaveSpell (Spellbook.cpp:281–301) / CountSpells (Spellbook.cpp:187)", () => {
+test("MemorizeSpell (Spellbook.cpp:745–762) / HaveSpell (Spellbook.cpp:280–300) / CountSpells (Spellbook.cpp:187)", () => {
 	const sb = mkBook();
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	sb.addKnownSpell(ks);
@@ -88,7 +88,7 @@ test("MemorizeSpell (Spellbook.cpp:746–763) / HaveSpell (Spellbook.cpp:281–3
 	assert.equal(sb.getTotalMemorizedSpellsCount(), 1);
 });
 
-test("MemorizeSpell respects slot limit (Spellbook.cpp:749–753)", () => {
+test("MemorizeSpell respects slot limit (Spellbook.cpp:748–752)", () => {
 	const sb = mkBook();
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	sb.addKnownSpell(ks);
@@ -98,7 +98,7 @@ test("MemorizeSpell respects slot limit (Spellbook.cpp:749–753)", () => {
 	assert.equal(sb.memorizeSpell(ks, true), false, "slots full");
 });
 
-test("HaveSpell HS_DEPLETE depletes (Spellbook.cpp:281–301, 872–880)", () => {
+test("HaveSpell HS_DEPLETE depletes (Spellbook.cpp:280–300, 872–880)", () => {
 	const sb = mkBook();
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	sb.addKnownSpell(ks);
@@ -109,7 +109,7 @@ test("HaveSpell HS_DEPLETE depletes (Spellbook.cpp:281–301, 872–880)", () =>
 	assert.equal(sb.countSpells("SPWI112", 0xffffffff, 1), 1, "flag counts depleted");
 });
 
-test("UnmemorizeSpell deplete vs remove (Spellbook.cpp:782–813)", () => {
+test("UnmemorizeSpell deplete vs remove (Spellbook.cpp:781–812)", () => {
 	const sb = mkBook();
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	sb.addKnownSpell(ks);
@@ -122,7 +122,7 @@ test("UnmemorizeSpell deplete vs remove (Spellbook.cpp:782–813)", () => {
 	assert.equal(sb.getMemorizedSpellsCount(IE_SPELL_TYPE_WIZARD, 0, false), 0);
 });
 
-test("innate spells get a slot (Spellbook.cpp:538–541)", () => {
+test("innate spells get a slot (Spellbook.cpp:537–540)", () => {
 	const sb = mkBook();
 	sb.addKnownSpell(new CREKnownSpell("SPIN101", 0, IE_SPELL_TYPE_INNATE), 1);
 	const sm = sb.getSpellMemorization(IE_SPELL_TYPE_INNATE, 0);
@@ -131,7 +131,7 @@ test("innate spells get a slot (Spellbook.cpp:538–541)", () => {
 	assert.equal(sb.haveSpell("SPIN101"), true);
 });
 
-test("RemoveSpell clears known, memorized, and cached spell info (Spellbook.cpp:429–444)", () => {
+test("RemoveSpell clears known, memorized, and cached spell info (Spellbook.cpp:428–443)", () => {
 	const sb = new Spellbook({ getSpell: mkSpell });
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	sb.addKnownSpell(ks);
@@ -146,7 +146,7 @@ test("RemoveSpell clears known, memorized, and cached spell info (Spellbook.cpp:
 	assert.equal(sb.getSpellInfoSize(), 0);
 });
 
-test("sorcerer DepleteLevel depletes one of each (Spellbook.cpp:838–848)", () => {
+test("sorcerer DepleteLevel depletes one of each (Spellbook.cpp:837–847)", () => {
 	const sb = mkBook();
 	sb.sorcerer = 1 << IE_SPELL_TYPE_WIZARD;
 	const sm = sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0);
@@ -163,7 +163,7 @@ test("sorcerer DepleteLevel depletes one of each (Spellbook.cpp:838–848)", () 
 
 // ── LearnSpell / BonusSpells / slot counts ──────────────────────────────────
 
-test("LearnSpell non-IWD2 wizard/priest/innate mapping (Spellbook.cpp:486–494)", () => {
+test("LearnSpell non-IWD2 wizard/priest/innate mapping (Spellbook.cpp:485–493)", () => {
 	const sb = mkBook();
 	const wizard = { Name: "SPWI112", SpellType: 1, SpellLevel: 1 };
 	assert.equal(sb.learnSpell(wizard), 1);
@@ -176,7 +176,7 @@ test("LearnSpell non-IWD2 wizard/priest/innate mapping (Spellbook.cpp:486–494)
 	assert.equal(sb.knowSpell("SPIN101", IE_SPELL_TYPE_INNATE), true);
 });
 
-test("BonusSpells + ClearBonus (Spellbook.cpp:660–687)", () => {
+test("BonusSpells + ClearBonus (Spellbook.cpp:659–686)", () => {
 	const sb = new Spellbook({ gameData: { getBonusSpells: () => [1, 2, 1] } });
 	const sm0 = sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 0);
 	const sm1 = sb.getSpellMemorization(IE_SPELL_TYPE_WIZARD, 1);
@@ -190,7 +190,7 @@ test("BonusSpells + ClearBonus (Spellbook.cpp:660–687)", () => {
 	assert.equal(sm1.SlotCountWithBonus, 1);
 });
 
-test("Set/GetMemorizableSpellsCount base + bonus (Spellbook.cpp:714–744)", () => {
+test("Set/GetMemorizableSpellsCount base + bonus (Spellbook.cpp:713–743)", () => {
 	const sb = mkBook();
 	sb.setMemorizableSpellsCount(3, IE_SPELL_TYPE_WIZARD, 0, false);
 	assert.equal(sb.getMemorizableSpellsCount(IE_SPELL_TYPE_WIZARD, 0), 3);
@@ -225,7 +225,7 @@ test("KnowSpell/HaveSpell by spellid (Spellbook.cpp:144–251)", () => {
 	assert.equal(sb.haveSpellById(2112), false, "depleted");
 });
 
-test("RemoveSpell by spellid (Spellbook.cpp:394–427)", () => {
+test("RemoveSpell by spellid (Spellbook.cpp:393–426)", () => {
 	const sb = mkBook();
 	sb.addKnownSpell(new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD));
 	sb.removeSpellById(2112);
@@ -250,7 +250,7 @@ const mkSpell = (_name) => ({
 	],
 });
 
-test("GenerateSpellInfo from memorized spells (Spellbook.cpp:1109–1124)", () => {
+test("GenerateSpellInfo from memorized spells (Spellbook.cpp:1084–1099)", () => {
 	const sb = new Spellbook({ getSpell: (name) => mkSpell(name) });
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	sb.addKnownSpell(ks);
@@ -267,7 +267,7 @@ test("GenerateSpellInfo from memorized spells (Spellbook.cpp:1109–1124)", () =
 	assert.equal(seh.CastingTime, 3);
 });
 
-test("GetSpellInfo type mask + startindex (Spellbook.cpp:964–1004)", () => {
+test("GetSpellInfo type mask + startindex (Spellbook.cpp:939–979)", () => {
 	const sb = new Spellbook({ getSpell: (name) => mkSpell(name) });
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	sb.addKnownSpell(ks);
@@ -278,7 +278,7 @@ test("GetSpellInfo type mask + startindex (Spellbook.cpp:964–1004)", () => {
 	assert.equal(sb.getSpellInfo(1 << IE_SPELL_TYPE_WIZARD, 1), null, "startindex past end");
 });
 
-test("depleted spells excluded from spellinfo (Spellbook.cpp:1116–1118)", () => {
+test("depleted spells excluded from spellinfo (Spellbook.cpp:1091–1093)", () => {
 	const sb = new Spellbook({ getSpell: (name) => mkSpell(name) });
 	const ks = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
 	sb.addKnownSpell(ks);
@@ -306,7 +306,7 @@ test("CopyFrom clones book, skips NoClone spells (Spellbook.cpp:67–104)", () =
 	assert.equal(dst.knowSpell("SPWI112"), true);
 });
 
-test("SetCustomSpellInfo custom data + known-spell fallback (Spellbook.cpp:1077–1098)", () => {
+test("SetCustomSpellInfo custom data + known-spell fallback (Spellbook.cpp:1052–1073)", () => {
 	const sb = new Spellbook({ getSpell: (name) => mkSpell(name) });
 	sb.setCustomSpellInfo(["SPWI112", "SPWI103"], "", 0);
 	assert.equal(sb.getSpellInfoSize(), 2);
@@ -319,9 +319,9 @@ test("SetCustomSpellInfo custom data + known-spell fallback (Spellbook.cpp:1077�
 	assert.equal(sb2.spellinfo[0].spellName, "SPWI103");
 });
 
-// ── Actor.applyBonusSpells wiring (round 590, Actor.cpp:2721–2738) ──────────
+// ── Actor.applyBonusSpells wiring (round 590, Actor.cpp:2724–2741) ──────────
 
-test("Actor.applyBonusSpells grants priest WIS bonus slots (Actor.cpp:2721)", () => {
+test("Actor.applyBonusSpells grants priest WIS bonus slots (Actor.cpp:2724)", () => {
 	const bonuses = [1, 2, 1];
 	const sb = new Spellbook({ gameData: { getBonusSpells: () => bonuses } });
 	const sm0 = sb.getSpellMemorization(IE_SPELL_TYPE_PRIEST, 0);
@@ -346,7 +346,7 @@ test("Actor.applyBonusSpells grants priest WIS bonus slots (Actor.cpp:2721)", ()
 	assert.equal(sm2.SlotCountWithBonus, 2, "no priest level → no bonus");
 });
 
-test("refreshEffects clears then re-applies bonus slots (Actor.cpp:2675,2873)", () => {
+test("refreshEffects clears then re-applies bonus slots (Actor.cpp:2678,2883)", () => {
 	const bonuses = [1, 1, 1];
 	const sb = new Spellbook({ gameData: { getBonusSpells: () => bonuses } });
 	const sm0 = sb.getSpellMemorization(IE_SPELL_TYPE_PRIEST, 0);
@@ -362,7 +362,7 @@ test("refreshEffects clears then re-applies bonus slots (Actor.cpp:2675,2873)", 
 	assert.equal(sm0.SlotCountWithBonus, 3, "idempotent across refreshes");
 });
 
-test("BonusSpells short wisdom row: logged refusal, no NaN slot (Spellbook.cpp:666)", () => {
+test("BonusSpells short wisdom row: logged refusal, no NaN slot (Spellbook.cpp:665)", () => {
 	// :666 is `assert(level <= bonuses.size())` — a debug-only guard. In a release build a
 	// narrower mxsplwis row reads past its end and poisons SlotCountWithBonus; the port stops
 	// with a WARNING instead of silently writing NaN (wave-14 S4-02 closes the pin gap).

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins combat/resurrection.md: Cure:Death is op 32 (FXOpcodes.cpp:2128–2136), the
-// opcode table slot, and every state change of Actor::Resurrect (Actor.cpp:5455–5508).
+// Pins combat/resurrection.md: Cure:Death is op 32 (FXOpcodes.cpp:2140–2148), the
+// opcode table slot, and every state change of Actor::Resurrect (Actor.cpp:5493–5546).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { FX_RESULT, IF } from "@gemrb-js/engine";
@@ -93,7 +93,7 @@ test("morale is only raised when ShouldModifyMorale allows it, and a zero point 
 });
 
 test("a raise charges no ability score, no XP and no level drain", () => {
-	// Actor.cpp:5455–5508 writes IE_STATE_ID / IE_GENERAL / IE_AVATARREMOVAL /
+	// Actor.cpp:5493–5546 writes IE_STATE_ID / IE_GENERAL / IE_AVATARREMOVAL /
 	// IE_HITPOINTS / IE_MORALE and the death variable — nothing else. The PnP
 	// constitution cost has no implementation, and no raise path touches XP.
 	// A direct BaseStats write would not show up in the recorded seam calls, so
@@ -126,7 +126,7 @@ test("the Cure:Death descriptor carries the TAMING flag and an unbound opcode", 
 });
 
 test("see-invisible (op 193) only sets IE_SEEINVISIBLE and stays applied", () => {
-	// FXOpcodes.cpp:5717–5722 — the whole body is STAT_SET(IE_SEEINVISIBLE, P2),
+	// FXOpcodes.cpp:5744–5749 — the whole body is STAT_SET(IE_SEEINVISIBLE, P2),
 	// returning FX_APPLIED; there is no illusion-immunity limb to port. The opcode
 	// number is -1 until effects.ids binds it (EffectQueue.cpp:65–123), like Cure:Death.
 	const desc = buildFxOpcodes().find((d) => d.name === "InvisibleDetection");

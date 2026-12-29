@@ -116,7 +116,7 @@ test("a background font draws bg then the inverted sheet's ADD fg; no palette le
 	}
 });
 
-test("kerning is subtracted before the glyph, so the pair closes up (Font.cpp:453–455)", () => {
+test("kerning is subtracted before the glyph, so the pair closes up (Font.cpp:455–457)", () => {
 	const { video, at } = composer();
 	font({ kerning: 1 }).print(REGION, "ab", 0, null, video);
 	// 'a' spans 2–6; the 1 px pair kern pulls 'b' from 7 to 6, and its last column to 10.

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2298 (MECH-1): the facade's chargen and level-up slot law reads the MXSPL tables by row
-// *label*, as SetupSpellLevels (Spellbook.py:648, bg2/CharGen6.py:49,89) and GetNewSpells
-// (LevelUp.py:638–639) do. MXSPLBRD has no row "1" (bards cast from level 2). The old wizard
+// *label*, as SetupSpellLevels (Spellbook.py:661, bg2/CharGen6.py:49,89) and GetNewSpells
+// (LevelUp.py:629–630) do. MXSPLBRD has no row "1" (bards cast from level 2). The old wizard
 // branch read `GetValue(Level-1, i)` by index, the ReactivateBaseClass addressing
-// (LevelUp.py:572), so it handed a bard the next level's slots.
+// (LevelUp.py:563), so it handed a bard the next level's slots.
 
 import assert from "node:assert/strict";
 import test from "node:test";

@@ -12,7 +12,7 @@ import { Point } from "@gemrb-js/formats/core/Region.js";
 /** Map.h:50–53. */
 export const SPF = Object.freeze({ NOSPAWN: 1, ONCE: 2, WAIT: 4, BGT: 8 });
 
-/** Map.h:164–179, Map.cpp:2548–2557, AREImporter.cpp:996–1036. */
+/** Map.h:164–179, Map.cpp:2541–2550, AREImporter.cpp:987–1027. */
 export class Spawn {
 	constructor(record) {
 		Object.assign(this, record);

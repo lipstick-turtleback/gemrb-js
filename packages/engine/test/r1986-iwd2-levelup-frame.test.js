@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r1986 — iwd2/GUIREC.py:1166–1264, the level-up frame: CloseLUWindow, OpenLevelUpWindow and
+// r1986 — iwd2/GUIREC.py:1166–1262, the level-up frame: CloseLUWindow, OpenLevelUpWindow and
 // LUClassPress (the level difference, the class buttons and their labels).
 
 import assert from "node:assert/strict";

@@ -1,4 +1,4 @@
-// r1898 — `HideSkills`/`RedrawSkills` (LevelUp.py:279–316), the level-up window's two
+// r1898 — `HideSkills`/`RedrawSkills` (LevelUp.py:270–307), the level-up window's two
 // enable/disable laws. Both were closures inside `openLevelUpWindow`, so nothing could reach
 // them; they are now module functions like upstream's, with the three budgets handed in
 // instead of read back out of the GUI dictionary.

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins packages/engine-docs/mechanics/resources/cre-v1-2.md: PST's CRE V1.2 header (GetActorPST,
-// CREImporter.cpp:934–1086), its writer (PutActorPST :2314–2359, PutHeader's V1_2 branches), and
+// CREImporter.cpp:938–1090), its writer (PutActorPST :2314–2359, PutHeader's V1_2 branches), and
 // PST:EE's four "CRE V1.1" creatures read through it (EE-RES-1, NearInfinity CreResource.java).
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -59,7 +59,7 @@ test("CRE V1.2: the PST header decodes at IESDP's offsets and round-trips byte-e
 	const bytes = buildV12();
 	const cre = parseCre({ name: "DAKKON", bytes });
 	assert.equal(cre.version, CRE_V1_2);
-	assert.equal(cre.kit, 0x00010002, "PST reads the kit as stored (CREImporter.cpp:1007)");
+	assert.equal(cre.kit, 0x00010002, "PST reads the kit as stored (CREImporter.cpp:1011)");
 	assert.equal(cre.scripts[0], "PSTSCR");
 	assert.equal(cre.pst.xpMage, 1234);
 	assert.deepEqual(cre.pst.deathCounters, [-3, 0, 0, 4]);

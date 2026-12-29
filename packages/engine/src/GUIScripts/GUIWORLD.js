@@ -36,7 +36,7 @@ export function GetContinueWindow() {
  * push the focus back to the side panes so the button never steals it. */
 export function OpenDialogButton(id, svc) {
 	const pack = svc.windowPack?.() ?? "";
-	// GUIScript.cpp:523–525 — `LoadWindow(id, ref, pos = Window::PosCentered)`: the third
+	// GUIScript.cpp:521–523 — `LoadWindow(id, ref, pos = Window::PosCentered)`: the third
 	// argument defaults to 15, not 0. `SetPos` follows (GUIWORLD.py:32), so the value is
 	// overridden in practice; it is the argument that was wrong (found-issues DLG-1).
 	const win = svc.windowManager?.loadWindow?.(id, pack, WindowPosition.Centered);
@@ -76,7 +76,7 @@ export function OpenDialogButton(id, svc) {
  * Side columns are DISABLED by `DialogHandler::InitDialog` (`DialogHandler.cpp:112–127` — the
  * `ToggleViewsEnabled(false, "NOT_DLG")` at `:112` and the `DF_IN_DIALOG|DF_FREEZE_SCRIPTS`
  * write at `:117–126`), the upstream law; no visibility deviation here. There is no
- * `DialogHandler::BeginDialog` — `BeginDialog` is the free function in `GSUtils.cpp:1109`
+ * `DialogHandler::BeginDialog` — `BeginDialog` is the free function in `GSUtils.cpp:1135`
  * (DLG26-1, r2116). */
 export function DialogStarted(svc) {
 	closeTopWindow(svc);
@@ -112,11 +112,11 @@ export function DialogEnded(svc) {
 
 /** CloseContinueWindow (GUIWORLD.py:69–72): `SetVar("DialogChoose", GetVar("DialogOption"))`
  * — select the option without closing the window (avoids flicker; the next state
- * may reuse it). The pump reads DialogChoose on its next tick (Interface.cpp:1929). */
+ * may reuse it). The pump reads DialogChoose on its next tick (Interface.cpp:1934). */
 export function CloseContinueWindow(svc) {
 	// GUIWORLD.py:71 — a missing DialogOption is Python None, and
 	// `GemRB.SetVar("DialogChoose", None)` stores Py_NoneAsInt (−12345), which
-	// DialogHandler.cpp:406 refuses. -2 is the "close" code: writing it closed the
+	// DialogHandler.cpp:428 refuses. -2 is the "close" code: writing it closed the
 	// dialogue on End where GemRB does nothing (found-issues DLG-1).
 	svc.dictionary?.set?.("DialogChoose", svc.dictionary?.get?.("DialogOption") ?? PY_NONE_AS_INT);
 }
@@ -166,7 +166,7 @@ function call(svc, name, ...args) {
 }
 
 /** DeathWindow (GUIWORLD.py:107–117) — Game::UpdateScripts' EveryoneDead
- * RunFunction (Game.cpp:1661): leave any cutscene, hide the GUI, and open the
+ * RunFunction (Game.cpp:1666): leave any cutscene, hide the GUI, and open the
  * death window 10 ticks later. `reason` is a port addition for the EE GameOver action,
  * which names its own text; upstream always shows 16498. */
 export function DeathWindow(svc, reason = 16498) {
@@ -178,7 +178,7 @@ export function DeathWindow(svc, reason = 16498) {
 	if (isIWD1(svc)) call(svc, "loadMusicPL", "Theme.mus", 1);
 	if (svc?.game) setGameGUIHidden(svc.game, true);
 	else Log(LogLevel.ERROR, "GUIWORLD", "DeathWindow: no game to hide the GUI of");
-	call(svc, "setTimedEvent", () => DeathWindowEnd(svc, reason), 10);
+	call(svc, "setTimedEvent", () => DeathWindowEnd(svc, reason), 10, 1);
 }
 
 /** DeathWindowEnd (GUIWORLD.py:119–142). */
@@ -212,7 +212,7 @@ export function DeathWindowEnd(svc, reason = 16498) {
 	button.setAction(ControlAction.Click, () => QuitPress(svc));
 
 	// Port deviation (owner directive 2026-12-23, DEATH-ESC-1): Window::OnKeyPress closes any window
-	// on Escape (Window.cpp:679–682). Here that left a fallen party with nothing to click, and the
+	// on Escape (Window.cpp:676–679). Here that left a fallen party with nothing to click, and the
 	// key that skips the death movie is the same one. The player has to choose Load or Quit.
 	window.registerHotKeyCallback?.(() => true, GEM_KEY.ESCAPE);
 	window.displayModal(ModalShadow.Gray);

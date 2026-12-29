@@ -201,17 +201,17 @@ test("a JavaScript cite resolves against the port root (CITEJS-1)", () => {
 });
 
 test("a JavaScript span that overruns its file does not resolve", () => {
-	const { roots, cleanup } = twoRoots({}, { "packages/engine/src/core/Map.js": 1200 });
+	const { roots, cleanup } = twoRoots({}, { "packages/engine/src/core/FixtureMap.js": 1200 });
 	try {
-		assert.equal(resolves("core/Map.js", 1100, 1200, roots[1].index), true);
+		assert.equal(resolves("core/FixtureMap.js", 1100, 1200, roots[1].index), true);
 		assert.equal(
-			resolves("core/Map.js", 1100, 1201, roots[1].index),
+			resolves("core/FixtureMap.js", 1100, 1201, roots[1].index),
 			false,
 			"one line past the end",
 		);
-		const problems = specProblems("(`core/Map.js:1109–1210`)", roots, "page.md");
+		const problems = specProblems("(`core/FixtureMap.js:1109–1210`)", roots, "page.md");
 		assert.equal(problems.length, 1);
-		assert.equal(problems[0].cite, "core/Map.js:1109–1210");
+		assert.equal(problems[0].cite, "core/FixtureMap.js:1109–1210");
 	} finally {
 		cleanup();
 	}

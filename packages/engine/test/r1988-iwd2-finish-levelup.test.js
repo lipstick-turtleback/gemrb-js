@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// r1988 — iwd2/GUIREC.py:1430–1491, FinishLevelUp: the end of the level-up chain.
+// r1988 — iwd2/GUIREC.py:1428–1489, FinishLevelUp: the end of the level-up chain.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -308,7 +308,7 @@ test("GUIREC.py:1467–1484 — a missing BAB table is reported and the class le
 		`got ${JSON.stringify(lines.map((l) => l.message))}`,
 	);
 	// W18-S6-09: upstream hoists `newLevel` and writes the class level outside the BAB
-	// `else` arm (iwd2/GUIREC.py:1475–1484), so a missing TOHIT table loses only the
+	// `else` arm (iwd2/GUIREC.py:1473–1482), so a missing TOHIT table loses only the
 	// THAC0 write — the level itself still lands. The old pin asserted the opposite
 	// (the pre-fix nesting), which is exactly what the row reported.
 	assert.equal(

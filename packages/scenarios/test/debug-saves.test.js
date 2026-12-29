@@ -81,7 +81,7 @@ test("BG2:EE: every prepared moment survives save and load unchanged", { skip },
 		assert.deepEqual(before.globals, Object.entries(recipe.globals ?? {}), recipe.id);
 		assert.deepEqual(before.areaVars, Object.entries(recipe.areaVars ?? {}), recipe.id);
 		for (const [i, pc] of after.party.entries()) {
-			// Poison hurts at each refresh on a whole second (FXOpcodes.cpp:2016), and loading
+			// Poison hurts at each refresh on a whole second (FXOpcodes.cpp:2028), and loading
 			// refreshes, so a poisoned member comes back a little weaker.
 			if (!(pc.state & IE.STATE_POISONED)) continue;
 			assert.ok(pc.hp <= before.party[i].hp, `${recipe.id}: ${pc.name}`);

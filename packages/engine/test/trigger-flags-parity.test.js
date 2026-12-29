@@ -1,5 +1,5 @@
 // Every script trigger's flags (TF_CONDITION, TF_SAVED, TF_MERGESTRINGS, TF_MISSING_OBJECT)
-// match GemRB's triggernames table (GameScript.cpp:56–484). Those flags decide whether a
+// match GemRB's triggernames table (GameScript.cpp:60–488). Those flags decide whether a
 // trigger is a condition, gets saved/reloaded, merges its string scope (IncrementGlobal
 // style) and which object-resolution mode it uses, so a drifted row silently changes
 // behaviour with no other failing test. The action side has had this pin since r1500;

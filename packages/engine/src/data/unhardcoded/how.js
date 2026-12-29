@@ -2,7 +2,7 @@
 // Upstream: unhardcoded/how/ (vendored GemRB engine tables, not game data)
 // Vendored verbatim from GemRB (GPL-2.0-or-later)
 // `unhardcoded/how/` of the pinned upstream checkout (commit
-// cf82209b9b668ffb3ff888dc64080214044cc304; see README "Upstream GemRB").
+// 874bf8de63c31a2ef9459548857f9b638f417774; see README "Upstream GemRB").
 // These are GemRB's own engine-distribution files, not game data — the real
 // engine mounts them as lowest-priority resource sources (Interface.cpp:328-401).
 //
@@ -90,7 +90,7 @@ STINKCLOUD SCLOUDA    SCLOUDX    SCLOUDR    RNG_M01 	ARE_M02	2
 CLOUDKILL  CLOUDKA    CLOUDKX    CLOUDKR    RNG_M01 	ARE_M02	2
 ICESTORM   ISTORMA    ISTORMX    *          *		ARE_M04	14
 GREASE     GREASEA    GREASEX    GREASEH    EFF_M31B	ARE_M01	2
-WEB        WEBENTD    *          WEBENTH    EFF_M19	ARE_M03	8226
+WEB        WEBA       WEBX       *          EFF_M19	ARE_M03	2
 METEOR     SPMETSWM   *          *          EFF_M34	ARE_P14	2
 WILTING    SPHORPUF   SPHORWIL   *          EFF_M34	*	1
 WEIRD      SPWRDFLD   *          *          EFF_M34	ARE_M11	2
@@ -111,6 +111,8 @@ FIREBALL3  SPRING   SPFIREPI   *          EFF_M21	* 32
 # SOUND1: explosion sound
 # SOUND2: area/secondary sound
 # FLAGS: area projectile flags (APFlags, see Projectile.h)
+
+// See gemrb/docs/en/Tables/areapro.txt for a detailed explanation
 `,
 	"armorh.pro": {
 		b64: "UFJPIFYxLjACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAABBUk1PUkgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -140,7 +142,7 @@ FIREBALL3  SPRING   SPFIREPI   *          EFF_M21	* 32
 		b64: "UFJPIFYxLjACABkAAgAAAFRSQV8xNwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAABBU0NPUkNUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADIAAAAAAAAAAAAAAAAAAAkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 	},
 	"astorm.pro": {
-		b64: "UFJPIFYxLjADACgAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAA8ACwAAAAAAAAAAAEMAAAAAAAABQUFBQUFBQQUAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAyADIAEFSRV9NMDQAZAAAAAAAAf9JAAAAQVNUT1JNWAAAAAAAQVNUT1JNQQAAAAAAAAAAAAAAAAAAAAAAFgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+		b64: "UFJPIFYxLjADACgAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAA8ACwAAAAAAAAAAAEMAAAAAAAABQUFBQUFBQQUAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAyADIAEFSRV9NMDQAHQAAAAAAAf9JAAAAQVNUT1JNWAAAAAAAQVNUT1JNQQAAAAAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
 	},
 	"asumm1.pro": {
 		b64: "UFJPIFYxLjACAAAAAgAAAEVGRl9NMTMAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAABBU1VNTTFYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -208,12 +210,12 @@ FIREBALL3  SPRING   SPFIREPI   *          EFF_M21	* 32
 0x5001    CEMB1     CEMB2      CEMB3      CEMC4      0          2          0          M
 0x5002    CDMB1     CDMB2      CDMB3      CDMC4      0          2          0          S
 0x5003    CIMB1     CIMB2      CIMB3      CIMC4      0          2          0          S
-0x5010    CHFB1     CHFB2      CHFB3      CHFC4      0          2          0          M
+0x5010    CHFB1     CHFB2      CHFB3      CHFC4      0          2          0          N
 0x5011    CEFB1     CEFB2      CEFB3      CEFC4      0          2          0          M
 0x5012    CDMB1     CDMB2      CDMB3      CDMC4      0          2          0          S
 0x5013    CIFB1     CIFB2      CIFB3      CIFC4      0          2          0          S
 0x5100    CHMB1     CHMB2      CHMB3      CHMF4      0          2          0          L
-0x5101    CEMB1     CEMB2      CEMB3      CHMF4      0          2          0          M
+0x5101    CEMB1     CEMB2      CEMB3      CEMF4      0          2          0          M
 0x5102    CDMB1     CDMB2      CDMB3      CDMF4      0          2          0          S
 0x5103    CIMB1     CIMB2      CIMB3      CIMF4      0          2          0          S
 0x5110    CHFB1     CHFB2      CHFB3      CHFF4      0          2          0          L
@@ -229,7 +231,7 @@ FIREBALL3  SPRING   SPFIREPI   *          EFF_M21	* 32
 0x5212    CDMW1     CDMW2      CDMW3      CDMW4      0          2          0          S
 0x5213    CDMW1     CDMW2      CDMW3      CDMW4      0          2          0          S
 0x5300    CHMB1     CHMT2      CHMB3      CHMF4      0          2          0          L
-0x5301    CEMB1     CEMT2      CEMB3      CEMF4      0          2          0          M
+0x5301    CEMT1     CEMT2      CEMB3      CEMF4      0          2          0          M
 0x5302    CDMB1     CDMT2      CDMB3      CDMF4      0          2          0          S
 0x5303    CIMB1     CIMT2      CIMB3      CIMF4      0          2          0          S
 0x5310    CHFB1     CHFT2      CHFB3      CHFF4      0          2          0          M
@@ -241,7 +243,7 @@ FIREBALL3  SPRING   SPFIREPI   *          EFF_M21	* 32
 0x6002    CDMB1     CDMB2      CDMB3      CDMC4      0          2          0          S
 0x6003    CIMB1     CIMB2      CIMB3      CIMC4      0          2          0          S
 0x6004    CDMB1     CDMB2      CDMB3      CDMC4      0          2          0          S
-0x6010    CHFB1     CHFB2      CHFB3      CHFC4      0          2          0          M
+0x6010    CHFB1     CHFB2      CHFB3      CHFC4      0          2          0          N
 0x6011    CEFB1     CEFB2      CEFB3      CEFC4      0          2          0          M
 0x6012    CIFB1     CIFB2      CIFB3      CIFC4      0          2          0          S
 0x6013    CIFB1     CIFB2      CIFB3      CIFC4      0          2          0          S
@@ -251,7 +253,7 @@ FIREBALL3  SPRING   SPFIREPI   *          EFF_M21	* 32
 0x6102    CDMB1     CDMB2      CDMB3      CDMF4      0          2          0          S
 0x6103    CIMB1     CIMB2      CIMB3      CIMF4      0          2          0          S
 0x6104    CDMB1     CDMB2      CDMB3      CDMF4      0          2          0          S
-0x6110    CHFB1     CHFB2      CHFB3      CHFF4      0          2          0          L
+0x6110    CHFB1     CHFB2      CHFB3      CHFF4      0          2          0          N
 0x6111    CEFB1     CEFB2      CEFB3      CEFF4      0          2          0          M
 0x6112    CIFB1     CIFB2      CIFB3      CIFF4      0          2          0          S
 0x6113    CIFB1     CIFB2      CIFB3      CIFF4      0          2          0          S
@@ -261,7 +263,7 @@ FIREBALL3  SPRING   SPFIREPI   *          EFF_M21	* 32
 0x6202    CDMW1     CDMW2      CDMW3      CDMW4      0          2          0          S
 0x6203    CDMW1     CDMW2      CDMW3      CDMW4      0          2          0          S
 0x6204    CDMW1     CDMW2      CDMW3      CDMW4      0          2          0          S
-0x6210    CHFW1     CHFW2      CHFW3      CHFW4      0          2          0          M
+0x6210    CHFW1     CHFW2      CHFW3      CHFW4      0          2          0          N
 0x6211    CEFW1     CEFW2      CEFW3      CEFW4      0          2          0          M
 0x6212    CDMW1     CDMW2      CDMW3      CDMW4      0          2          0          S
 0x6213    CDMW1     CDMW2      CDMW3      CDMW4      0          2          0          S
@@ -271,28 +273,28 @@ FIREBALL3  SPRING   SPFIREPI   *          EFF_M21	* 32
 0x6302    CDMT1     CDMT2      CDMB3      CDMF4      0          2          0          S
 0x6303    CIMT1     CIMT2      CIMB3      CIMF4      0          2          0          S
 0x6304    CDMB1     CDMT2      CDMB3      CDMF4      0          2          0          S
-0x6310    CHFT1     CHFT2      CHFB3      CHFF4      0          2          0          M
+0x6310    CHFT1     CHFT2      CHFB3      CHFF4      0          2          0          N
 0x6311    CEFT1     CEFT2      CEFB3      CEFF4      0          2          0          M
 0x6312    CIFT1     CIFT2      CIFB3      CIFF4      0          2          0          S
 0x6313    CIFT1     CIFT2      CIFB3      CIFF4      0          2          0          S
 0x6314    CIFB1     CIFT2      CIFB3      CIFF4      0          2          0          S
 0x6400    UDRZ1     UDRZ1      UDRZ1      UDRZ1      6          2          0          *
 0x6401    UELM1     UELM1      UELM1      UELM1      6          2          1          *
-0x6402    CMNK1     CMNK1      CMNK1      CMNK1      6          2          0          *
+0x6402    CMNK1     CMNK1      CMNK1      CMNK1      6          2          0          M
 0x6403    MSKL1     MSKL1      MSKL1      MSKL1      6          2          0          M
 0x6404    USAR1     USAR1      USAR1      USAR1      6          2          1          *
-0x6405    MDGU1     MDGU1      MDGU1      MDGU1      6          2          0          M
+0x6405    MDGU1     MDGU1      MDGU1      MDGU1      6          2          0          L
 0x6406    MDGU1     MDGU1      MDGU1      MDGU1      6          2          0          L
 0x6500    CHMM1     CHMB2      CHMB3      CHMC4      0          2          0          M
 0x6510    CHFM1     CHFB2      CHFB3      CHFC4      0          2          0          M
-0x7000    MOGH      MOGH       MOGH       MOGH       2          2          0          *
-0x7001    MOGN      MOGN       MOGN       MOGN       2          2          0          *
-0x7100    MBAS      MBAS       MBAS       MBAS       2          2          1          *
-0x7101    MBAS      MBAS       MBAS       MBAS       2          2          GR         *
-0x7200    MBER      MBER       MBER       MBER       3          2          BL         *
-0x7201    MBER      MBER       MBER       MBER       3          2          1          *
-0x7202    MBER      MBER       MBER       MBER       3          2          CA         *
-0x7203    MBER      MBER       MBER       MBER       3          2          PO         *
+0x7000    MOGH      MOGH       MOGH       MOGH       14         2          0          *
+0x7001    MOGN      MOGN       MOGN       MOGN       14         2          0          *
+0x7100    MBAS      MBAS       MBAS       MBAS       14         2          1          *
+0x7101    MBAS      MBAS       MBAS       MBAS       14         2          GR         *
+0x7200    MBER      MBER       MBER       MBER       14         2          BL         *
+0x7201    MBER      MBER       MBER       MBER       14         2          1          *
+0x7202    MBER      MBER       MBER       MBER       14         2          CA         *
+0x7203    MBER      MBER       MBER       MBER       14         2          PO         *
 0x7300    MEAE      MEAE       MEAE       MEAE       4          2          1          *
 0x7301    MEAS      MEAS       MEAS       MEAS       4          2          1          *
 0x7302    MEAE      MEAE       MEAE       MEAE       4          2          SH         *
@@ -300,39 +302,39 @@ FIREBALL3  SPRING   SPFIREPI   *          EFF_M21	* 32
 0x7311    MFIS      MFIS       MFIS       MFIS       4          2          1          *
 0x7320    MAIR      MAIR       MAIR       MAIR       4          2          1          *
 0x7321    MAIS      MAIS       MAIS       MAIS       4          2          1          *
-0x7400    MDOG      MDOG       MDOG       MDOG       2          2          WI         *
-0x7401    MDOG      MDOG       MDOG       MDOG       2          2          WA         *
-0x7402    MDOG      MDOG       MDOG       MDOG       2          2          MO         *
-0x7500    MDOP      MDOP       MDOP       MDOP       3          2          1          *
-0x7501    MDOP      MDOP       MDOP       MDOP       3          2          GR         *
+0x7400    MDOG      MDOG       MDOG       MDOG       14         2          WI         *
+0x7401    MDOG      MDOG       MDOG       MDOG       14         2          WA         *
+0x7402    MDOG      MDOG       MDOG       MDOG       14         2          MO         *
+0x7500    MDOP      MDOP       MDOP       MDOP       14         2          1          *
+0x7501    MDOP      MDOP       MDOP       MDOP       14         2          GR         *
 0x7600    METT      METT       METT       METT       14         2          1          *
-0x7701    MGHL      MGHL       MGHL       MGHL       2          2          1          *
-0x7702    MGHL      MGHL       MGHL       MGHL       2          2          RE         *
-0x7703    MGHL      MGHL       MGHL       MGHL       2          2          GA         *
+0x7701    MGHL      MGHL       MGHL       MGHL       14         2          1          *
+0x7702    MGHL      MGHL       MGHL       MGHL       14         2          RE         *
+0x7703    MGHL      MGHL       MGHL       MGHL       14         2          GA         *
 0x7704    MSHD      MSHD       MSHD       MSHD       4          2          1          *
 0x7800    MGIB      MGIB       MGIB       MGIB       14         2          1          *
-0x7900    MSLI      MSLI       MSLI       MSLI       3          3          GR         *
-0x7901    MSLI      MSLI       MSLI       MSLI       3          3          OL         *
-0x7902    MSLI      MSLI       MSLI       MSLI       3          3          MU         *
-0x7903    MSLI      MSLI       MSLI       MSLI       3          3          OC         *
-0x7904    MSLI      MSLI       MSLI       MSLI       3          3          1          *
-0x7A00    MSPI      MSPI       MSPI       MSPI       3          2          GI         *
-0x7A01    MSPI      MSPI       MSPI       MSPI       3          2          HU         *
-0x7A02    MSPI      MSPI       MSPI       MSPI       3          2          PH         *
-0x7A03    MSPI      MSPI       MSPI       MSPI       3          2          SW         *
-0x7A04    MSPI      MSPI       MSPI       MSPI       3          2          WR         *
-0x7B00    MWLF      MWLF       MWLF       MWLF       2          2          1          *
-0x7B01    MWLF      MWLF       MWLF       MWLF       2          2          WO         *
-0x7B02    MWLF      MWLF       MWLF       MWLF       2          2          DI         *
-0x7B03    MWLF      MWLF       MWLF       MWLF       2          2          WI         *
-0x7B04    MWLF      MWLF       MWLF       MWLF       2          2          VA         *
-0x7B05    MWLF      MWLF       MWLF       MWLF       2          2          DR         *
-0x7B06    MWLS      MWLS       MWLS       MWLS       2          2          1          *
-0x7C00    MXVT      MXVT       MXVT       MXVT       2          2          0          *
-0x7C01    MTAS      MTAS       MTAS       MTAS       2          2          0          *
-0x7D00    MZOM      MZOM       MZOM       MZOM       2          2          0          *
-0x7E00    MWER      MWER       MWER       MWER       2          2          1          *
-0x7E01    MGWE      MGWE       MGWE       MGWE       2          2          1          *
+0x7900    MSLI      MSLI       MSLI       MSLI       14         3          GR         *
+0x7901    MSLI      MSLI       MSLI       MSLI       14         3          OL         *
+0x7902    MSLI      MSLI       MSLI       MSLI       14         3          MU         *
+0x7903    MSLI      MSLI       MSLI       MSLI       14         3          OC         *
+0x7904    MSLI      MSLI       MSLI       MSLI       14         3          1          *
+0x7A00    MSPI      MSPI       MSPI       MSPI       14         2          GI         *
+0x7A01    MSPI      MSPI       MSPI       MSPI       14         2          HU         *
+0x7A02    MSPI      MSPI       MSPI       MSPI       14         2          PH         *
+0x7A03    MSPI      MSPI       MSPI       MSPI       14         2          SW         *
+0x7A04    MSPI      MSPI       MSPI       MSPI       14         2          WR         *
+0x7B00    MWLF      MWLF       MWLF       MWLF       14         2          1          *
+0x7B01    MWLF      MWLF       MWLF       MWLF       14         2          WO         *
+0x7B02    MWLF      MWLF       MWLF       MWLF       14         2          DI         *
+0x7B03    MWLF      MWLF       MWLF       MWLF       14         2          WI         *
+0x7B04    MWLF      MWLF       MWLF       MWLF       14         2          VA         *
+0x7B05    MWLF      MWLF       MWLF       MWLF       14         2          DR         *
+0x7B06    MWLS      MWLS       MWLS       MWLS       14         2          1          *
+0x7C00    MXVT      MXVT       MXVT       MXVT       14         2          0          *
+0x7C01    MTAS      MTAS       MTAS       MTAS       14         2          0          *
+0x7D00    MZOM      MZOM       MZOM       MZOM       14         2          0          *
+0x7E00    MWER      MWER       MWER       MWER       14         2          1          *
+0x7E01    MGWE      MGWE       MGWE       MGWE       14         2          1          *
 0x7F00    MTRO      MTRO       MTRO       MTRO       4          2          1          *
 0x7F01    MMIN      MMIN       MMIN       MMIN       4          2          1          *
 0x7F02    MBEH      MBEH       MBEH       MBEH       4          3          1          *
@@ -479,9 +481,11 @@ FIREBALL3  SPRING   SPFIREPI   *          EFF_M21	* 32
 0xE610    MMY2      MMY2       MMY2       MMY2       9          2          1          *
 0xE620    MSKB      MSKB       MSKB       MSKB       9          2          1          *
 0xE700    MNO1      MNO1       MNO1       MNO1       9          2          1          *
+0xE708    MMIN      MMIN       MMIN       MMIN       9          2          1          *
 0xE710    MNO2      MNO2       MNO2       MNO2       9          2          1          *
 0xE718    MTRO      MTRO       MTRO       MTRO       9          2          1          *
 0xE720    MNO3      MNO3       MNO3       MNO3       9          2          1          *
+0xE728    MTIC      MTIC       MTIC       MTIC       9          2          1          *
 0xE730    MTSN      MTSN       MTSN       MTSN       9          2          1          *
 0xE750    MUMB      MUMB       MUMB       MUMB       9          2          1          *
 0xE760    MYET      MYET       MYET       MYET       9          2          1          *
@@ -519,10 +523,10 @@ FIREBALL3  SPRING   SPFIREPI   *          EFF_M21	* 32
 0xEA10    MSH1      MSH1       MSH1       MSH1       16         2          1          *
 0xEA20    MCRD      MCRD       MCRD       MCRD       16         2          1          *
 0xEB00    MSKT      MSKT       MSKT       MSKT       9          2          1          *
-0xEB00    MANI      MANI       MANI       MANI       9          3          1          *
+0xEB08    MANI      MANI       MANI       MANI       9          3          1          *
 0xEB10    MSKA      MSKA       MSKA       MSKA       9          2          1          *
-0xEB10    MANI      MANI       MANI       MANI       9          2          1          *
-0xEB20    MAN2      MAN2       MAN2       MAN2       9          2          1          *
+0xEB18    MAN2      MAN2       MAN2       MAN2       9          2          1          *
+0xEB28    MAN3      MAN3       MAN3       MAN3       9          2          1          *
 0xEB30    MBE1      MBE1       MBE1       MBE1       9          3          1          *
 0xEB40    MBE2      MBE2       MBE2       MBE2       9          2          1          *
 0xEB51    MSEE      MSEE       MSEE       MSEE       9          2          1          *
@@ -564,21 +568,21 @@ FIREBALL3  SPRING   SPFIREPI   *          EFF_M21	* 32
 0xEFD0    MGEN      MGEN       MGEN       MGEN       9          5          1          *
 0xEFE0    MGEN      MGEN       MGEN       MGEN       9          1          1          *
 0xEFF0    MGEN      MGEN       MGEN       MGEN       9          6          1          *
-0xF000    MSKA      MSKA       MSKA       MSKA       9          2          1          *
-0xF010    MSKT      MSKT       MSKT       MSKT       9          2          1          *
-0xF020    MWI4      MWI4       MWI4       MWI4       9          2          1          *
-0xF100    MYU1      MYU1       MYU1       MYU1       9          2          1          *
-0xF110    MYU2      MYU2       MYU2       MYU2       16         2          1          *
-0xF200    MLIZ      MLIZ       MLIZ       MLIZ       9          2          1          *
-0xF210    MLI2      MLI2       MLI2       MLI2       9          2          1          *
-0xF300    MGFI      MGFI       MGFI       MGFI       9          4          1          *
-0xF400    MSAH      MSAH       MSAH       MSAH       9          2          1          *
-0xF410    MSAT      MSAT       MSAT       MSAT       9          2          1          *
+0xF000    MSKA      MSKA       MSKA       MSKA       9          2          1          +
+0xF010    MSKT      MSKT       MSKT       MSKT       9          2          1          +
+0xF020    MWI4      MWI4       MWI4       MWI4       9          2          1          +
+0xF100    MYU1      MYU1       MYU1       MYU1       9          2          1          +
+0xF110    MYU2      MYU2       MYU2       MYU2       16         2          1          +
+0xF200    MLIZ      MLIZ       MLIZ       MLIZ       9          2          1          +
+0xF210    MLI2      MLI2       MLI2       MLI2       9          2          1          +
+0xF300    MGFI      MGFI       MGFI       MGFI       9          4          1          +
+0xF400    MSAH      MSAH       MSAH       MSAH       9          2          1          +
+0xF410    MSAT      MSAT       MSAT       MSAT       9          2          1          +
 0xF500    MDRM      MDRM       MDRM       MDRM       9          4          1          *
 0xF510    MDRF      MDRF       MDRF       MDRF       9          4          1          *
-0xF770    MBA1      MBA1       MBA1       MBA1       9          2          1          *
-0xF780    MBA2      MBA2       MBA2       MBA2       9          2          1          *
-0xF790    MBA3      MBA3       MBA3       MBA3       9          2          1          *
+0xF770    MBA1      MBA1       MBA1       MBA1       9          2          1          +
+0xF780    MBA2      MBA2       MBA2       MBA2       9          2          1          +
+0xF790    MBA3      MBA3       MBA3       MBA3       9          2          1          +
 `,
 	"avprefr.2da": `2DA V1.0
 *
@@ -619,17 +623,19 @@ NORMAL     0x2f       0x1000     0xffff     0
 PURPLE     0x2d       0x4300     0x43ff     0
 MSKEL      0x25       0x5403     0x5403     1
 DOOMG      0x22       0x5405     0x5406     1
+NOHELMET   0x2f       0x6402     0x6402     0x2000
 MSKEL      0x25       0x6403     0x6403     1
 DOOMG      0x22       0x6405     0x6406     1
 YELLOW     0x32       0x7300     0x73ff     0
+AIR        0x32       0x7320     0x7321     2
 PURPLE     0x3c       0x7500     0x75ff     0
 YELLOW     0x32       0x7600     0x76ff     1
 BLACK      0x66       0x7700     0x77ff     1
-SLI_GR     7          0x7900     0x7900     1
-SLI_OL     0x24       0x7901     0x7901     1
-SLI_MU     0x33       0x7902     0x7902     1
-SLI_OC     0x25       0x7903     0x7903     1
-SLIME      0x1b       0x7904     0x7904     1
+SLI_GR     7          0x7900     0x7900     3
+SLI_OL     0x24       0x7901     0x7901     3
+SLI_MU     0x33       0x7902     0x7902     3
+SLI_OC     0x25       0x7903     0x7903     3
+SLIME      0x1b       0x7904     0x7904     3
 SPIDER     0x33       0x7a00     0x7aff     1
 ZOMBIE     0x25       0x7c00     0x7cff     1
 MTRO       0x33       0x7f00     0x7f00     0
@@ -1568,6 +1574,7 @@ TURN_SECONDS    70
 ATTACK_ROUND    100
 FADE_RESET      75
 FADE_DEFAULT    20
+STARTING_TIME   2100
 `,
 	"garmorh.pro": {
 		b64: "UFJPIFYxLjACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAABHQVJNT1JIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -2098,7 +2105,7 @@ TooltipSpeed = 0
 INIConfig = icewind.ini
 
 ; Palette bitmaps in various widths
-Palette16 = MPALETTE
+Palette12 = MPALETTE
 Palette32 = MPALETTE
 Palette256 = MPAL256
 
@@ -2463,6 +2470,13 @@ DEFAULT    GAM_21A    GAM_21B   *         *         *         *         *       
 LEATHER    G_LETHR1   G_LETHR2  *         *         *         *         *         *         *
 CHAIN      G_Chain1   G_Chain2  *         *         *         *         *         *         *
 PLATE      G_Plate1   G_Plate2  *         *         *         *         *         *         *
+
+// This table assigns sounds to item types defined by itemtype.2da.
+// The last four itemtypes are mandatory and reserved for armourlevel based sounds of body armors.
+// Columns:
+//    Sound resource references for the inventory TAKE and the DROP sound.
+//    The remaining ones are set in weapons for swing sounds.
+// Rows: Item types. They must follow the item types in itemtype.2da.
 `,
 	"itemtype.2da": `2DA V1.0
 0
@@ -2541,6 +2555,8 @@ SCARF      0          0          0          0          0          1          0  
 FOOD2      0          0          0          0          0          0          0          0          0          0          0          1          0          0          0          
 HAT        1          0          0          0          0          0          0          0          0          0          0          0          0          0          0          
 GAUNTLET   0          0          0          1          0          0          0          0          0          0          0          0          0          0          0          
+
+// See gemrb/docs/en/Tables/itemtype.txt for a detailed explanation
 `,
 	"itemuse.2da": `2DA V1.0
 0
@@ -2548,6 +2564,14 @@ GAUNTLET   0          0          0          1          0          0          0  
 0   ALIGNMENT   aligns      3       5       0
 1   RACE        racetext    0       0       0
 2   CLASS       classes     0       2       0
+
+// This table lists the item usability flags.
+// Columns:
+//   STAT   - the stat which affects the bits
+//   FILE   - the file which contains the usability values assigned to the stat values
+//   MCOL   - the stat values
+//   VCOL   - the usability values
+//   WHICH  - which bitfield group is affected (could be only 0 or 1, since the ITM format only has two)
 `,
 	"kitlist.2da": `2DA V1.0
 *
@@ -2586,6 +2610,14 @@ ILLUSIONIST 2862       9568       12785      0x400
 INVOKER     3015       9569       12786      0x800      
 NECROMANCER 12744      9570       12787      0x1000     
 TRANSMUTER  12745      9571       12788      0x2000     
+
+// This table lists the mage schools pickable in the game.
+// Columns:
+//   NAME_REF  - the name of the mage school
+//   CAP_REF   - the capitalized name of the mage school
+//   DESC_REF  - the description of the mage school
+//   KIT       - the mage school kit value (also used as usability flag)
+//   EXCLUSION - the exclusion bitmask (iwd2 only)
 `,
 	"magicmis.pro": {
 		b64: "UFJPIFYxLjACACgAAgAAAFRSQV8wMgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMAAAABTUE1BR01JUwAAAAAAAAAAAACAAA8ACwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -3109,6 +3141,13 @@ ICESHIELD1      FSHIBC1		0		0
 ICESHIELD2      FSHIBC2		1		0
 TORTOISE        TSHELLC		0		0
 DEATHARMOR      DARMORC		0		0
+
+// This table lists the hardcoded overlay animations.
+// Columns:
+//   - VVC: the associated VVC file
+//   - UNDER: affects Z-ordering; 1 if it should be drawn as a shield (below the actor), 0 if it should be drawn as an overlay
+//   - FLAGS: bit 0 enables drawing of the overlay for invisible creatures
+// Rows: resrefs for each overlay type (the slots are mandatory)
 `,
 	"paralh.pro": {
 		b64: "UFJPIFYxLjACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAIAAAAAAAC0AWgAeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAABQQVJBTEgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -3174,7 +3213,7 @@ DEATHARMOR      DARMORC		0		0
 0x6203     CDMW1INV   CDMW2INV   CDMW3INV   CDMW4INV   S
 0x6204     CDMW1INV   CDMW2INV   CDMW3INV   CDMW4INV   S
 0x6210     CHFW1INV   CHFW2INV   CHFW3INV   CHFW4INV   M
-0x6211     CEFW1INV   CEFW2INV   CEFW3INV   CHFW4INV   M
+0x6211     CEFW1INV   CEFW2INV   CEFW3INV   CEFW4INV   M
 0x6212     CDMW1INV   CDMW2INV   CDMW3INV   CDMW4INV   S
 0x6213     CDFW1INV   CDFW2INV   CDFW3INV   CDFW4INV   S
 0x6214     CDMW1INV   CDMW2INV   CDMW3INV   CDMW4INV   S
@@ -3188,6 +3227,11 @@ DEATHARMOR      DARMORC		0		0
 0x6312     CDFT1INV   CDFT2INV   CDFF3INV   CDFF4INV   S
 0x6313     CIFT1INV   CIFT2INV   CIFF3INV   CIFF4INV   S
 0x6314     CIFT1INV   CIFT2INV   CIFF3INV   CIFF4INV   S
+
+// This table lists the paperdolls linked to each avatar animation ID.
+// Columns:
+//   LEVEL1-4 - the paperdoll for each armour level
+//   SIZE     - the size suffix (for equipment layers)
 `,
 	"pfire.pro": {
 		b64: "UFJPIFYxLjADACgAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAA8ACwAAAAAAAAAAAEMAAAAAAAABQUFBQUFBQQEAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAPAA8AEVGRl9QNDUAZAAAAAAAAf9DAE8AUEZJUkVYAAAAAAAAUEZJUkVBAAAAAAAAAAAAAEFSRV9QMDMABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
@@ -3198,43 +3242,26 @@ DEATHARMOR      DARMORC		0		0
 	"pictures.2da": `2DA V1.0
 -1
 		GENDER
-DFF_		2
 DMC_		1
 DMF_		1
 DMT_		1
-EFC_		2
-EFW_		2
 EMF_		1
 EMF2_		1
 EMT_		1
 EMW_		1
-GFW_		2
 GMT_		1
 GMW_		1
-HFF_		2
-HFT_		2
-HFW_		2
 HMB_		1
 HMC_		1
 HMF2_		1
 HMF_		1
 HMW_		1
-HaFF_		2
-HaFT_		2
 HaMF_		1
 HaMT_		1
-HeFB_		2
-HeFC_		2
-HeFF_		2
-HeFW_		2
 HeMF_		1
 HeMT_		1
 HeMW_		1
-HFW2_		2
 HMF3_   1
-EFW2_   2
-HFW3_   2
-EFF_    2
 HMF4_   1
 EMC_    1
 HMW2_   1
@@ -3244,13 +3271,38 @@ HMC3_   1
 HMF5_   1
 HMB2_   1
 DMF2_   1
-HFT2_   2
-HFD_    2
-HFF2_   2
 HMC4_   1
 HMF6_   1
 HMF7_   1
 HMW4_   1
+DFF_		2
+EFC_		2
+EFW_		2
+GFW_		2
+HFF_		2
+HFT_		2
+HFW_		2
+HaFF_		2
+HaFT_		2
+HeFB_		2
+HeFC_		2
+HeFF_		2
+HeFW_		2
+HFW2_		2
+EFW2_   2
+HFW3_   2
+EFF_    2
+HFT2_   2
+HFD_    2
+HFF2_   2
+
+// This table lists the default avatar colours associated with portrait files.
+// Columns:
+//   GENDER - male of female portrait (the gender stat)
+//   HAIR   - the default hair colour
+//   SKIN   - the default skin colour
+//   MAJOR  - the default major armor colour
+//   MINOR  - the default minor armor colour
 `,
 	"poisimm.spl": {
 		b64: "U1BMIFYxICAAAAAAf5aYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf5aYAAAAAAAAAAAAAAAAAHIAAAABAJoAAAAAAAAAAQAEAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAAwAAAAAAAAAAAGUAAQAAAAAAGQAAAAEAAAAAAGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAK0AAgBkAAAAAAAAAAEAAAAAAGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKkAAgAAAAAABgAAAAEAAAAAAGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
@@ -3339,6 +3391,10 @@ RESREF	eepomab pomimg
 55            -1
 56            -1
 57_GREATSWORD 6
+
+// This table contains itemtype->weapon proficiency mapping.
+// The weapon proficiency index is not a stat number.
+// The row names are item types and need to be continuous from zero.
 `,
 	"protevil.pro": {
 		b64: "UFJPIFYxLjADABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADABAAAyADIAEFSRV9NMjAAZAAAAAAAAf8AAE8AQUJKVVJBWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
@@ -3393,6 +3449,12 @@ FIGHTER_MAGE_CLERIC	6		3		4		2		8		9		11		12		13
 CLERIC_RANGER		6		0		3		2		8		9		11		12		13
 SORCERER			3		4		5		2		8		9		11		12		13
 MONK				18		14		22		0		8		9		11		12		13
+
+// This table contains the default action buttons based on class.
+// This file is inherited from IWD2, although IWD2 uses a slightly different version.
+// The columns of the table contain the nine modifiable actions for each class.
+// A value of 100 means an unavailable slot.
+// The values may be 0-31, and represent the first 32 rows of guibtact.2da
 `,
 	"racetext.2da": `2DA V1.0
 -1
@@ -3434,6 +3496,8 @@ DWARF       4   7182        9551        1100
            RESREF   FURY_MODE
 GOLD       MISC07   *
 RND        RNDTRES  RNDTRES
+
+// See gemrb/docs/en/Tables/randitem.txt for a detailed explanation
 `,
 	"rdeadh.pro": {
 		b64: "UFJPIFYxLjACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAABSREVBREgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -3468,6 +3532,8 @@ Auto-Save
 0 Auto-Save       0
 1 Quick-Save      1
 2 Final-Save      0
+
+// lists save game names and prefixes used by the SaveGame() action
 `,
 	"scharge.pro": {
 		b64: "UFJPIFYxLjADABQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAEwETAQAAAAAAAAAAZAAAAAAAAf8AAE8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
@@ -3486,6 +3552,16 @@ MAX_OBJECT_NESTING        5
 ADDITIONAL_RECT           1
 EXTRA_PARAMETERS_COUNT    0
 TRIGGER_POINT             0
+
+// Details of how script and dialog file objects and triggers should be parsed.
+// Rows:
+//   OBJECT_IDS_COUNT   - the count and names of the IDS identifiers (ea, general, race...)
+//   MAX_OBJECT_NESTING - the maximum number of object filters
+//   ADDITIONAL_RECT    - 1 if the object has an additional rectangle parameter
+//   EXTRA_PARAMETERS_COUNT  - the number of IDS after the string parameter
+//   TRIGGER_POINT      - 1 if the triggers contain an extra point parameter
+//   DIALOG_IDS_ORDER   - iwd2 uses a different evaluation order in dialogs
+//   DIALOG_IDS_COUNT   - as above, OBJECT_IDS_COUNT for dialogs
 `,
 	"seater.pro": {
 		b64: "UFJPIFYxLjADACgAAgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABEAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAACAAA8ACwAAAAAAAAAAAEMAAAAAAAABQUFBQUFBQQEAAwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAeAB4AEFSRV9NMTgAyAAAAAAAAf8AAE8AAAAAAAAAAAAAAAAAU0VBVEVSQQAAAAAAAAAAAAAAAAAAAAAABgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
@@ -3561,6 +3637,9 @@ STEALTH         11984       9600        9461        27
 FIND_TRAPS      11985       9599        9462        28
 PICK_POCKETS    11986       9597        9463        29
 OPEN_LOCKS      11987       9598        9460        26
+
+// a table with extra data about thieving skills: ID and several string
+// references. It is referenced by clskills.2da (THIEFSKILL).
 `,
 	"sleep.pro": {
 		b64: "UFJPIFYxLjADABQAAwAAAFRSQV8wNEMARUZGX00wNQAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAABUUkFWRUwAAAAAAAAAAAAAAAAAAAAAAABTVFRSQVZMMgAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAEAAQAAAAAAAAAAZAAAAMUAAf9DADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
@@ -3610,6 +3689,8 @@ OPEN_LOCKS      11987       9598        9460        26
 32         -1         44         *          12013      0        1      35
 33         -1         45         *          12013      0        1      36
 34         0          0          *          0          3        0      37
+
+// See gemrb/docs/en/Tables/slottype.txt for a detailed explanation
 `,
 	"soflamc.vvc": {
 		b64: "VlZDIFYxLjBTT0ZMQU1DAAAAAAAAAAAAAgAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAA8AAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////AAAAAAAAAAABAAAAAAAAAAAAAAAAAAAATUlTQ18wMUMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
@@ -3780,6 +3861,24 @@ SPPR401 8      17      0
 SPPR502 8      27      0
 SPPR607 8      999     0
 SPWI207 32     0       0
+
+// This table lists spells with special properties or extra data.
+// Columns
+//  - FLAGS is the bit mask of the spell's properties:
+//    1 - spells with identification properties
+//    2 - spells that can be used while silenced
+//    4 - spells that can't be cast during a wild surge
+//    8 - spells that are autocast on rest (targeting individual pcs)
+//   16 - spells that are autocast on rest (whole party AOE like mass cure wounds)
+//   32 - spells that require their ability header targets changed to area (knock)
+//   64 - spells that can target dead actors despite its target type being 1 (pst)
+//  128 - spells that should not be copied to simulacra
+//
+// - AMOUNT and BONUS_LIMIT are currently only used for healing on rest. The
+//  first holds the expected value of the healing die (eg. 2d8), the other
+//  the caster level bonus limit (iwd2 cure light wounds adds up to +5).
+//
+// See also: HasSpecialSpell, CheckSpecialSpell
 `,
 	"spoisoh.pro": {
 		b64: "UFJPIFYxLjACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAABTUE9JU09IAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
@@ -3816,6 +3915,18 @@ SPWI207 32     0       0
 0xE7A0     9          16
 0xE760     2          0
 0xEC00     5          16
+
+// This table enables overriding stance animations for specified avatars.
+//
+// Columns:
+//   STANCE - the stance ID to override
+//   OVERRIDE - the stance ID to use instead
+//
+// Each row can be used to override one stance for one animation. If you need to override
+// multiple stances for the same animations, add one row for each override.
+//
+// Example (Kobold from BG1 - don't use ATTACK_JAB because that animation is for SHOOT):
+// 0x8200     13         12
 `,
 	"start.2da": `2DA V1.0
 *
@@ -4000,7 +4111,7 @@ HELD 14102
 SLOWED 19503
 CANTMOVE 19504
 CASTS -1
-WEAPONINEFFECTIVE -1
+WEAPONINEFFECTIVE 11025
 CONCEALED_MISS -1
 SAVE_SPELL     14003
 SAVE_BREATH    14004
@@ -4058,8 +4169,19 @@ SONG_SILENCED 21298
 *
          0 1 2 3 4 5 6 7 8 9 a b c d e f
 PASSABLE 8 1 1 1 1 1 1 1 0 1 8 1 0 8 3 1
-COST  10 4
-SOUND * FS_Dirt FS_WdSn FS_WOOD FS_Tomb * * FS_Ston * FS_WOOD * FS_Snow * * * FS_Gras`,
+SOUND * FS_Dirt FS_WdSn FS_WOOD FS_Tomb * * FS_Ston * FS_WOOD * FS_Snow * * * FS_Gras
+
+// This table describes how the pathfinder must handle searchmap values.
+//
+// The first row contains 16 bitfields, one for each search map value.
+// 1 - passable (can walk through)
+// 2 - travel region
+// 4 - opaque (can't see through)
+// 8 - sidewall (blocks sight specially)
+//
+// The second row defines the walk sound per value (terrain type).
+// If present, it's used instead of the one defined by an actor's animation.
+`,
 	"thiefscl.2da": `2DA V1.0
 0
                  THIEF   MAGE_THIEF  FIGHTER_THIEF   CLERIC_THIEF    FIGHTER_MAGE_THIEF  RANGER   BARD

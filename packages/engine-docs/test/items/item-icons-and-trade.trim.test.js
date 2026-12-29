@@ -3,7 +3,7 @@
 // string law, re-derived (wave 24) because the page used to cite `CString.h:211–214` (`length()`)
 // for it. The real chain is:
 //   DataStream.h:36       `#define ReadResRef(str) ReadRTrimString(str, str.Size)`
-//   DataStream.h:142–146  ReadRTrimString → RTrim(dest)
+//   DataStream.h:149–153  ReadRTrimString → RTrim(dest)
 //   String.h:89–98        RTrim: last non-whitespace kept, an all-delimiter string clears
 //   String.h:21–22        WHITESPACE_STRING "\n\t\r " — exactly four characters, no \f, no \v
 // The port mirrors it in `ITMImporter.js` (`readRTrimString`: NUL stop, then `[\n\t\r ]+$`), so the
@@ -34,7 +34,7 @@ function itm({ replacementItem = "REPL001\u0000", inventoryIcon = "ICONS01\u0000
 	return buf;
 }
 
-test("a resref stops at the first NUL and right-trims space/tab/CR/LF (DataStream.h:36,142–146)", () => {
+test("a resref stops at the first NUL and right-trims space/tab/CR/LF (DataStream.h:36,149–153)", () => {
 	const tab = parseItm({ bytes: itm({ inventoryIcon: "SW1H20 \t" }) });
 	assert.equal(tab.inventoryIcon, "SW1H20");
 

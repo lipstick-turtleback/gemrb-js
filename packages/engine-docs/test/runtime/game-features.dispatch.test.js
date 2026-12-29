@@ -3,7 +3,7 @@
 // game-features.md §"Selection and lifetime": the per-type gemrb.ini dispatch.
 //
 // Oracle: Interface::LoadGemRBINI asks the resource manager for the `gemrb` resref
-// (core/Interface.cpp:1499); the mounted `unhardcoded/<GameType>` source answers it
+// (core/Interface.cpp:1500); the mounted `unhardcoded/<GameType>` source answers it
 // (:388–402), and every GFFlags slot is set from that one file (:1584–1591). So a game
 // type reads its own engine setup, never bg2's.
 // Port: boot.js GEMRB_INI_BY_TYPE (:2418–2438) and loadGemRBINI (:2444–2468); a type with

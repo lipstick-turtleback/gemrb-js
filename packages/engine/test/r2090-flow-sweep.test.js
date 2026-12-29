@@ -4,7 +4,7 @@
 //   TRADE-STORES-1/3  PST conditional stock is evaluated, and the pane/index resolve through
 //                     Store::GetRealStockSize/GetItem(idx, true) (Store.cpp:65–77, :162–180).
 //   INFOPOINTS-DOORS-1  Map::GetPile reuses a shipped pile by its *bounding box*
-//                     (Map.cpp:3245 → TileMap.cpp:175–197), not by exact position.
+//                     (Map.cpp:3238 → TileMap.cpp:175–197), not by exact position.
 //   PST-SAVE-3        GameNameResRef is INIConfig minus its extension (Interface.cpp:485–489).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -119,7 +119,7 @@ test("INFOPOINTS-DOORS-1: getPile reuses a shipped pile whose BBox holds the cel
 		return null;
 	};
 	const found = map.getPile(new Point(smPos.x * 16 + 3, smPos.y * 12 + 2));
-	assert.equal(found, pile, "the authored pile answers the lookup (Map.cpp:3245)");
+	assert.equal(found, pile, "the authored pile answers the lookup (Map.cpp:3238)");
 	assert.deepEqual(added, [], "no second heap_x.y pile is created for the same cell");
 });
 

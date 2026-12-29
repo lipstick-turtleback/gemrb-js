@@ -1,5 +1,5 @@
 // Round 670 (Batch 293): Game Infravision.
-// Faithful pin for Infravision (Game.cpp:2156–2188): party infravision from the
+// Faithful pin for Infravision (Game.cpp:2240–2272): party infravision from the
 // state bit + racial infravision, gated by the "infravision" dictionary option
 // and the selection logic.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -27,7 +27,7 @@ function setup({ infra = 0, actors = [], racial = () => false } = {}) {
 	return g;
 }
 
-test("Infravision: no current area → hasInfra stays false (Game.cpp:2159–2160)", () => {
+test("Infravision: no current area → hasInfra stays false (Game.cpp:2243–2244)", () => {
 	const g = setup({ infra: 1, actors: [mkActor({ state: IE.STATE_INFRA })] });
 	g.area = null;
 	g.infravision();
@@ -44,7 +44,7 @@ test("Infravision: option on, one selected member with the state bit suffices (I
 	assert.equal(g.hasInfra, false, "the one with infravision is not selected");
 });
 
-test("Infravision: option on, racial infravision counts (Game.cpp:2172–2173)", () => {
+test("Infravision: option on, racial infravision counts (Game.cpp:2256–2257)", () => {
 	const g = setup({
 		infra: 1,
 		actors: [mkActor({ race: "ELF", selected: 1 })],
@@ -54,13 +54,13 @@ test("Infravision: option on, racial infravision counts (Game.cpp:2172–2173)",
 	assert.equal(g.hasInfra, true);
 });
 
-test("Infravision: option on, nobody with infravision → false (Game.cpp:2187)", () => {
+test("Infravision: option on, nobody with infravision → false (Game.cpp:2271)", () => {
 	const g = setup({ infra: 1, actors: [mkActor({ selected: 1 })] });
 	g.infravision();
 	assert.equal(g.hasInfra, false);
 });
 
-test("Infravision: option off, all selected have it → true (Game.cpp:2176–2187)", () => {
+test("Infravision: option off, all selected have it → true (Game.cpp:2260–2271)", () => {
 	const g = setup({
 		infra: 0,
 		actors: [
@@ -72,7 +72,7 @@ test("Infravision: option off, all selected have it → true (Game.cpp:2176–21
 	assert.equal(g.hasInfra, true);
 });
 
-test("Infravision: option off, a selected member lacks it → false (Game.cpp:2176–2180)", () => {
+test("Infravision: option off, a selected member lacks it → false (Game.cpp:2260–2264)", () => {
 	const g = setup({
 		infra: 0,
 		actors: [mkActor({ state: IE.STATE_INFRA, selected: 1 }), mkActor({ selected: 1 })],
@@ -81,13 +81,13 @@ test("Infravision: option off, a selected member lacks it → false (Game.cpp:21
 	assert.equal(g.hasInfra, false);
 });
 
-test("Infravision: option off, nobody selected → false (Game.cpp:2187)", () => {
+test("Infravision: option off, nobody selected → false (Game.cpp:2271)", () => {
 	const g = setup({ infra: 0, actors: [mkActor({ state: IE.STATE_INFRA })] });
 	g.infravision();
 	assert.equal(g.hasInfra, false);
 });
 
-test("Infravision: dead and out-of-area members are skipped (Game.cpp:2166–2167)", () => {
+test("Infravision: dead and out-of-area members are skipped (Game.cpp:2250–2251)", () => {
 	const other = {};
 	const g = setup({
 		infra: 1,

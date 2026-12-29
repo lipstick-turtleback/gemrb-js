@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// packages/engine-docs/mechanics/world/party-rest.md §"Roster indexing": the recovery walk (Game.cpp:1877–1885)
-// and the pre-rest script walk (GUIScript.cpp:11554–11558) go backward over GetPC(i, true), which counts
+// packages/engine-docs/mechanics/world/party-rest.md §"Roster indexing": the recovery walk (Game.cpp:1915–1923)
+// and the pre-rest script walk (GUIScript.cpp:11574–11578) go backward over GetPC(i, true), which counts
 // the living only (REST-1, LIVING-1).
 import assert from "node:assert/strict";
 import test from "node:test";

@@ -215,7 +215,7 @@ test("updateReformWindow: label, done state, remove gating and portrait states",
 });
 
 // Corrected in r2233 (CHU-51): the r2231 pin said a None sprite falls back to NOPORTSM, but
-// Button_SetPicture clears on None before any default is tried (GUIScript.cpp:3380–3382).
+// Button_SetPicture clears on None before any default is tried (GUIScript.cpp:3381–3383).
 test("updateReformWindow: a portrait-less PC's None sprite clears the button (CHU-32, CHU-51)", () => {
 	setGuiDictionary(new Map());
 	const bare = makeActor(1);

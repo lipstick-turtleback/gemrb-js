@@ -164,8 +164,8 @@ test("music cut off by a film goes on after it, and only then (FILMMUSIC-1)", ()
 		openPlaylist: () => playlistText("THEME\n2\nA\nB"),
 	});
 	importer.switchPlayList("THEME.mus", true);
-	importer.hardEnd(); // Interface.cpp:2129–2131
-	importer.start(); // Interface.cpp:2239–2241
+	importer.hardEnd(); // Interface.cpp:2134–2136
+	importer.start(); // Interface.cpp:2244–2246
 	assert.deepEqual(played, ["THEME/THEMEA", "THEME/THEMEA"], "not '/A'");
 	assert.equal(importer.isCurrentPlayList("THEME.mus"), true);
 	// a second film, in a place whose music had been stopped before

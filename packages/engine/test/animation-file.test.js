@@ -142,7 +142,7 @@ test("DEATHSOUND-1: a creature without last words makes its death sound, and one
 		a.die(null);
 		return played.filter(Boolean);
 	};
-	assert.deepEqual(dies(false), ["wyv09"], "upstream: silence (Actor.cpp:5625)");
+	assert.deepEqual(dies(false), ["wyv09"], "upstream: silence (Actor.cpp:5663)");
 	assert.deepEqual(dies(true), []);
 });
 

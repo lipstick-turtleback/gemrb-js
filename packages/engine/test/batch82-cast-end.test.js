@@ -1,6 +1,6 @@
 // Batch 82 — CastSpellPointEnd/CastSpellEnd + GetSpellDistance +
-// Map.getScriptable (round 549). Pins Scriptable.cpp:941–1097,
-// GSUtils.cpp:2019–2046, Map.cpp:1878–1896.
+// Map.getScriptable (round 549). Pins Scriptable.cpp:944–1100,
+// GSUtils.cpp:2051–2078, Map.cpp:1860–1878.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -85,7 +85,7 @@ function scene({ spl = mkSpell(), pro = mkPro(), services = {} } = {}) {
 	return { actor, spl, pro, sounds };
 }
 
-test("CastSpellPointEnd: full finish — projectile, triggers, reset (Scriptable.cpp:941–1019)", () => {
+test("CastSpellPointEnd: full finish — projectile, triggers, reset (Scriptable.cpp:944–1022)", () => {
 	const s = scene();
 	const target = new Actor();
 	target.setPos(new Point(10, 20));
@@ -109,7 +109,7 @@ test("CastSpellPointEnd: full finish — projectile, triggers, reset (Scriptable
 	assert.ok(s.actor.objects.LastTargetPos.isInvalid());
 });
 
-test("CastSpellPointEnd: keepStance skips stance/sound/favourite (Scriptable.cpp:952–985)", () => {
+test("CastSpellPointEnd: keepStance skips stance/sound/favourite (Scriptable.cpp:955–988)", () => {
 	const favourites = [];
 	const s = scene({
 		services: {},
@@ -128,7 +128,7 @@ test("CastSpellPointEnd: keepStance skips stance/sound/favourite (Scriptable.cpp
 	assert.deepEqual(favourites, [{ ref: "SPWI112", what: 0 }]);
 });
 
-test("CastSpellPointEnd: validity gates (Scriptable.cpp:963–981)", () => {
+test("CastSpellPointEnd: validity gates (Scriptable.cpp:966–984)", () => {
 	const header = scene();
 	header.actor.SpellHeader = -1;
 	header.actor.castSpellPointEnd(4, false);
@@ -147,7 +147,7 @@ test("CastSpellPointEnd: validity gates (Scriptable.cpp:963–981)", () => {
 	assert.equal(noSpell.actor.area.projectiles.length, 0);
 });
 
-test("CastSpellPointEnd: level 0 resolves caster level; trigger by type (Scriptable.cpp:955–1003)", () => {
+test("CastSpellPointEnd: level 0 resolves caster level; trigger by type (Scriptable.cpp:958–1006)", () => {
 	const s = scene();
 	s.actor.getCasterLevel = () => 7;
 	s.actor.castSpellPointEnd(0, true);
@@ -170,7 +170,7 @@ test("CastSpellPointEnd: level 0 resolves caster level; trigger by type (Scripta
 	assert.equal(door.area.projectiles[0].caster.level, 1);
 });
 
-test("CastSpellEnd: actor target, fake flag, spellcastonme (Scriptable.cpp:1021–1097)", () => {
+test("CastSpellEnd: actor target, fake flag, spellcastonme (Scriptable.cpp:1024–1100)", () => {
 	const s = scene();
 	const target = new Actor();
 	target.setPos(new Point(50, 60));
@@ -185,7 +185,7 @@ test("CastSpellEnd: actor target, fake flag, spellcastonme (Scriptable.cpp:1021�
 	assert.equal(s.actor.objects.LastSpellTarget, 0, "reset clears the target");
 });
 
-test("CastSpellEnd: fake flag quirk — the distance check never fires (Scriptable.cpp:1083–1084)", () => {
+test("CastSpellEnd: fake flag quirk — the distance check never fires (Scriptable.cpp:1086–1087)", () => {
 	// Upstream quirk kept: GetSpellDistance's special-value test is
 	// `dist > 0xff000000`, but GetCastingDistance returns 0x7fffffff for
 	// TARGET_DEAD — which is NOT > 0xff000000 — and with the default (zero)
@@ -200,7 +200,7 @@ test("CastSpellEnd: fake flag quirk — the distance check never fires (Scriptab
 	assert.equal(s.pro.target.fake, false, "broken upstream check → never fake");
 });
 
-test("CastSpellEnd: validity gates (Scriptable.cpp:1045–1058)", () => {
+test("CastSpellEnd: validity gates (Scriptable.cpp:1048–1061)", () => {
 	const header = scene();
 	header.actor.SpellHeader = -1;
 	header.actor.objects.LastSpellTarget = 42;
@@ -212,7 +212,7 @@ test("CastSpellEnd: validity gates (Scriptable.cpp:1045–1058)", () => {
 	assert.equal(noTarget.actor.SpellHeader, -1, "no target resets header");
 });
 
-test("GetSpellDistance: special values, angle adjust, door origin (GSUtils.cpp:2019–2046)", () => {
+test("GetSpellDistance: special values, angle adjust, door origin (GSUtils.cpp:2051–2078)", () => {
 	const spl = mkSpell();
 	const gd = { getSpell: () => spl };
 	const sender = new Actor();
@@ -267,7 +267,7 @@ test("GetSpellDistance releases every acquired spell reference and GSUtils prese
 	assert.deepEqual(MNT, { None: 0, NoRelease: 1, FinalDistance: 2 });
 });
 
-test("Map.getScriptable: actors first, then doors/containers/infopoints (Map.cpp:1878–1896)", () => {
+test("Map.getScriptable: actors first, then doors/containers/infopoints (Map.cpp:1860–1878)", () => {
 	const m = new AreaMap("test");
 	const a = new Actor();
 	a.setPos(new Point(10, 10));
@@ -280,7 +280,7 @@ test("Map.getScriptable: actors first, then doors/containers/infopoints (Map.cpp
 	assert.equal(m.getScriptable(new Point(500, 500), 0), null);
 });
 
-test("CST-1: start and early finish both release the spell reference (Scriptable.cpp:943–948,1023–1028,1348–1411)", () => {
+test("CST-1: start and early finish both release the spell reference (Scriptable.cpp:946–951,1026–1031,1351–1414)", () => {
 	const spell = new Spell();
 	let references = 0;
 	const npc = new Scriptable(ScriptableType.ST_TRIGGER, {

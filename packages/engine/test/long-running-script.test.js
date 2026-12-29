@@ -29,7 +29,7 @@ const makeActor = (services = {}) => {
 	return a;
 };
 
-// real Wait handler (Actions.cpp:6777 area) pulled from the ported link table
+// real Wait handler (Actions.cpp:6805 area) pulled from the ported link table
 const waitEntry = actionLinks.find(([n]) => n === "wait");
 const realWait = waitEntry[1];
 const waitFlags = waitEntry[2];

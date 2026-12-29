@@ -83,7 +83,7 @@ test("locals + script name + dialog (Scriptable.cpp:73–100)", () => {
 	assert.equal(s.getDialog(), "DLG1", "empty does not clear");
 });
 
-test("internal flags: hide/interrupt/activate (Scriptable.cpp:582–627)", () => {
+test("internal flags: hide/interrupt/activate (Scriptable.cpp:585–630)", () => {
 	const s = new Scriptable(ScriptableType.ST_DOOR);
 	s.hide();
 	assert.ok(!(s.getInternalFlag() & IF.VISIBLE));
@@ -102,7 +102,7 @@ test("internal flags: hide/interrupt/activate (Scriptable.cpp:582–627)", () =>
 	assert.ok(s.getInternalFlag() & IF.FORCEUPDATE);
 });
 
-test("triggers: add/match/getMatching/clear + LastTrigger (Scriptable.cpp:629–694)", () => {
+test("triggers: add/match/getMatching/clear + LastTrigger (Scriptable.cpp:632–697)", () => {
 	const s = new Scriptable(ScriptableType.ST_GLOBAL, {
 		triggerSaved: (id) => id === TRIGGER.attackedby,
 	});
@@ -122,7 +122,7 @@ test("triggers: add/match/getMatching/clear + LastTrigger (Scriptable.cpp:629–
 	assert.ok(!s.matchTrigger(TRIGGER.attackedby));
 });
 
-test("action queue + ClearActions skipFlags (Scriptable.cpp:371–505)", () => {
+test("action queue + ClearActions skipFlags (Scriptable.cpp:374–508)", () => {
 	const s = new Scriptable(ScriptableType.ST_GLOBAL);
 	const a1 = { actionID: 1 };
 	const a2 = { actionID: 2 };
@@ -149,7 +149,7 @@ test("action queue + ClearActions skipFlags (Scriptable.cpp:371–505)", () => {
 	assert.ok(s2.CurrentAction, "uninterruptible current preserved");
 });
 
-test("timers: start/active/expired one-shot (Scriptable.cpp:1654–1687)", () => {
+test("timers: start/active/expired one-shot (Scriptable.cpp:1657–1690)", () => {
 	let now = 100;
 	const s = new Scriptable(ScriptableType.ST_GLOBAL, {
 		getGameTime: () => now,
@@ -165,7 +165,7 @@ test("timers: start/active/expired one-shot (Scriptable.cpp:1654–1687)", () =>
 	assert.ok(!s.timerActive(99), "unknown timer");
 });
 
-test("stat-dependent methods via Actor subclass (Scriptable.cpp:155,1600–1652)", () => {
+test("stat-dependent methods via Actor subclass (Scriptable.cpp:155,1603–1655)", () => {
 	const a = new TestActor({}, { [IE.IE_EA]: IE.EA_PC, [IE.IE_VISUALRANGE]: 30 });
 	assert.ok(a.isPC());
 	assert.equal(a.getVisualRange(), 30);
@@ -208,11 +208,11 @@ test("SetPos + vocabularies (Scriptable.h)", () => {
 });
 
 // Regression pin (2026-12-07, reported crash): Scriptable.h:356–357 declares AddAction twice — AddAction(std::string)
-// (Scriptable.cpp:371–375) compiles the text, AddAction(Holder<Action>) (:377–411) queues the
+// (Scriptable.cpp:374–378) compiles the text, AddAction(Holder<Action>) (:377–411) queues the
 // record. JS has one name, so a text argument used to land in the queue verbatim and the next
 // ProcessActions threw on `action.objects[0]` (GameScript.js:555) — the travel-region click
-// crash (GameControl.cpp:2450), which repeated every tick once the bad entry was popped.
-test("AddAction(string) resolves the text overload (Scriptable.cpp:371–375)", () => {
+// crash (GameControl.cpp:2483), which repeated every tick once the bad entry was popped.
+test("AddAction(string) resolves the text overload (Scriptable.cpp:374–378)", () => {
 	const compiled = [];
 	const s = new Scriptable(ScriptableType.ST_GLOBAL, {
 		generateAction: (text) => {
@@ -235,14 +235,14 @@ test("a string action does not poison the queue: processActions survives it", ()
 		inDialog: () => false,
 		isFading: () => false,
 		isSavedTrigger: () => false, // the constructor's oncreation trigger
-		// the exact read GameScript.cpp:2234 makes before dispatch (GameScript.js:555)
+		// the exact read GameScript.cpp:2267 makes before dispatch (GameScript.js:555)
 		executeAction: (_sender, action) => seen.push(action.objects[0]),
 	};
 	const s = new Scriptable(ScriptableType.ST_GLOBAL, {
 		scriptRuntime: runtime,
 		generateAction: () => ({ actionID: 1, objects: [null, null, null], flags: 0 }),
 	});
-	s.addAction("LeaveParty()"); // GameControl.cpp:990's limb
+	s.addAction("LeaveParty()"); // GameControl.cpp:997's limb
 	assert.doesNotThrow(() => s.processActions(runtime));
 	assert.deepEqual(seen, [null], "the compiled record reached ExecuteAction");
 });

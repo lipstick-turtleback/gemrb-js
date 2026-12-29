@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Window::Window (core/GUI/Window.cpp:18–29): every window defaults to
 // DestroyOnClose, and — "default ingame windows to frameless" — also to
-// Borderless while core->HasCurrentArea() (Interface.cpp:3604–3608) is true.
+// Borderless while core->HasCurrentArea() (Interface.cpp:3602–3606) is true.
 // The port only set DestroyOnClose, so authored in-game windows kept their frame
 // (WindowManager.cpp drawFrame tests speak `!(flags & Borderless)`).
 

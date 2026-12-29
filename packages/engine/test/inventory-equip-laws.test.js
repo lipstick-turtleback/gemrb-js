@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Inventory::WhyCantEquip (Inventory.cpp:2017–2062): the hand-slot gate, the
+// Inventory::WhyCantEquip (Inventory.cpp:2041–2086): the hand-slot gate, the
 // magic weapon lock, the shield-slot law, and the two-handed offhand rules for
 // BG2 and IWD2 weapon sets.
 
@@ -64,7 +64,7 @@ test("IWD2: weapon sets pair each melee slot with the next as its shield", () =>
 	assert.equal(why(ctx({ blocked: true }), 12, 1), HCStrings.OffhandUsed);
 });
 
-test("DropItemAtLocation: slot and ResRef overloads, the death drop with gold (Inventory.cpp:794–891)", async () => {
+test("DropItemAtLocation: slot and ResRef overloads, the death drop with gold (Inventory.cpp:799–896)", async () => {
 	const { IE_INV_ITEM } = await import("../src/core/Inventory.js");
 	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	configure(false);
@@ -127,7 +127,7 @@ test("DropItemAtLocation: slot and ResRef overloads, the death drop with gold (I
 	assert.equal(c.Owner.BaseStats[IE.IE_GOLD], 0);
 });
 
-test("EquipBestWeapon/CanEquipRanged pick the highest damage potential (Inventory.cpp:1754–1826)", async () => {
+test("EquipBestWeapon/CanEquipRanged pick the highest damage potential (Inventory.cpp:1768–1840)", async () => {
 	const { IE_INV_ITEM, EQUIP } = await import("../src/core/Inventory.js");
 	configure(false);
 	Inventory.setFistSlot(0);

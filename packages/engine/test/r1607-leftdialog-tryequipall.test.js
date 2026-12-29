@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1607 — two small ported-but-untested laws, audited 1:1 this round and pinned:
-//   - Scriptable::LeftDialog (Scriptable.cpp:577–580): adds the
+//   - Scriptable::LeftDialog (Scriptable.cpp:580–583): adds the
 //     trigger_wasindialog (0xa5) trigger entry.
-//   - Inventory::TryEquipAll (Inventory.cpp:658–675): walks SLOT_INV..LAST_INV,
+//   - Inventory::TryEquipAll (Inventory.cpp:663–680): walks SLOT_INV..LAST_INV,
 //     nulls each occupied slot, moves the first item that fits the target slot
 //     (ASI_SUCCESS → return), otherwise re-stuffs it into its own slot.
 
@@ -17,7 +17,7 @@ import { Scriptable, TRIGGER, TriggerEntry } from "../src/core/Scriptable/Script
 Inventory.setInventorySlot(16);
 Inventory.setInventorySlot(34);
 
-test("r1607 LeftDialog adds trigger_wasindialog (Scriptable.cpp:1338–1341)", () => {
+test("r1607 LeftDialog adds trigger_wasindialog (Scriptable.cpp:1341–1344)", () => {
 	const s = new Scriptable(ScriptableType.ST_ACTOR, {});
 	const added = [];
 	s.addTrigger = (t) => added.push(t);
@@ -28,7 +28,7 @@ test("r1607 LeftDialog adds trigger_wasindialog (Scriptable.cpp:1338–1341)", (
 	assert.equal(added[0].triggerID, 0xa5);
 });
 
-test("r1607 TryEquipAll moves the first fitting item and re-stuffs the rest (Inventory.cpp:658–675)", () => {
+test("r1607 TryEquipAll moves the first fitting item and re-stuffs the rest (Inventory.cpp:663–680)", () => {
 	const inv = new Inventory();
 	inv.setInventoryType(ieInventoryType.CREATURE);
 	inv.setSlotCount(39);

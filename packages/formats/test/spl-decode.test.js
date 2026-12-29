@@ -219,7 +219,7 @@ test("parseSpl bounds-checks extended headers and effect blocks", () => {
 	assert.throws(() => parseSpl({ name: "TRUNC", bytes }), /truncated record/);
 });
 
-test("spellNumberToResRef mirrors ResolveSpellName (GSUtils.cpp:151-165)", () => {
+test("spellNumberToResRef mirrors ResolveSpellName (GSUtils.cpp:149-163)", () => {
 	assert.equal(spellNumberToResRef(3938), "SPIN938");
 	assert.equal(spellNumberToResRef(3926), "SPIN926");
 	assert.equal(spellNumberToResRef(2006), "SPWI006");

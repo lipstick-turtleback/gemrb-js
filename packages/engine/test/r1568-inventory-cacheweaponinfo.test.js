@@ -1,7 +1,7 @@
-// r1568 — verify CacheWeaponInfo (Inventory.cpp:1419–1548) in Inventory.js against upstream:
+// r1568 — verify CacheWeaponInfo (Inventory.cpp:1433–1562) in Inventory.js against upstream:
 // ranged detection via QuerySlotEffects(SLOT_EFFECT_MISSILE) on the equipped slot; melee →
 // GetUsedWeapon(leftOrRight) (slot out-param); missing item → WARNING "Missing or invalid
-// weapon item" (Inventory.cpp:1439); itemflags = CREItem.Flags; critmulti/critrange from
+// weapon item" (Inventory.cpp:1453); itemflags = CREItem.Flags; critmulti/critrange from
 // ItemType tables; multi-header items pick PCStats->GetHeaderForSlot (quickslots, -1 → 0) or
 // EquippedHeader (NPC, invalid → 0); AttackType == ITEM_AT_PROJECTILE flips ranged (throwing);
 // ranged: wflags = WEAPON_RANGED, backstabbing from IE_ITEM_BACKSTAB, range/prof/itemtype
@@ -245,7 +245,7 @@ test("r1568: error paths — no weapon → early return; invalid resref → WARN
 	assert.equal(r.item, null);
 	assert.ok(
 		lines.some((l) => l.includes("Missing or invalid weapon item: BOGUS!")),
-		`WARNING at Inventory.cpp:1439: ${lines.join(" | ")}`,
+		`WARNING at Inventory.cpp:1453: ${lines.join(" | ")}`,
 	);
 
 	const notWeapon = mkItem(hdr({ Location: ITEM_LOC.EQUIPMENT }));

@@ -11,7 +11,7 @@
 /**
  * fmt::format-lite for the JS port — the one canonical placeholder engine.
  *
- * GemRB formats through {fmt}: `"{} {} damage taken."` (Actor.cpp:4604),
+ * GemRB formats through {fmt}: `"{} {} damage taken."` (Actor.cpp:4642),
  * `FixedSizeString::Format` (`fmt::format_to_n`, CString.h:156–165) and
  * `Log(level, owner, fmt, args...)` (`Logging.h:31–36`). This module is the
  * single home for that substitution so the string type and the loggers do not

@@ -66,16 +66,16 @@ export class DialogHandler {
 		toggleViewsEnabled = () => {},
 		setCutSceneMode = () => {},
 		setEventFlag = () => {},
-		// Interface::GetMessageTextArea (Interface.cpp:3029–3031) — GetControl<TextArea>("MsgSys", 0).
-		// DialogHandler.cpp:264–269,420–431 append the dialogue lines through it;
+		// Interface::GetMessageTextArea (Interface.cpp:3034–3036) — GetControl<TextArea>("MsgSys", 0).
+		// DialogHandler.cpp:273–279,442–453 append the dialogue lines through it;
 		// displaymsg->DisplayStringName carries the speaker markup (DisplayMessage.cpp:23–28).
 		getMessageTextArea = () => null,
 		// displaymsg->GetSpeakerColor (DisplayMessage.cpp) for the option-install
-		// SetColor(speakerColor, COLOR_SELECTED) at DialogHandler.cpp:435
+		// SetColor(speakerColor, COLOR_SELECTED) at DialogHandler.cpp:457
 		getSpeakerColor = () => null,
 		displayStringNameRef = () => {},
 		getString = () => "",
-		// GUIWORLD callbacks the pump and EndDialog run (Interface.cpp:1924–1955,
+		// GUIWORLD callbacks the pump and EndDialog run (Interface.cpp:1929–1960,
 		// DialogHandler.cpp:168): DialogStarted / NextDialogState / OpenContinue… /
 		// DialogEnded.
 		runGUIScript = () => {},
@@ -239,7 +239,7 @@ export class DialogHandler {
 		this.setEventFlag(EventFlags.PORTRAIT);
 	}
 
-	/** DialogChooseInitial (DialogHandler.cpp:230–257). */
+	/** DialogChooseInitial (DialogHandler.cpp:239–266). */
 	#chooseInitial(target) {
 		if (asActor(target)) {
 			const flags = this.gameControl.getDialogueFlags();
@@ -268,7 +268,7 @@ export class DialogHandler {
 		);
 	}
 
-	/** FindBanter and external target lookup (DialogHandler.cpp:180–193,313–350). */
+	/** FindBanter and external target lookup (DialogHandler.cpp:180–193,323–360). */
 	#redirectTarget(target, ref) {
 		const original = this.#getLocalActor(this.originalTargetID);
 		if (original && sameRef(original.getDialog(), ref)) return original;
@@ -286,10 +286,10 @@ export class DialogHandler {
 		return this.runtime.hasFeature(GFFlags.AREA_OVERRIDE) ? area.getItemByDialog(ref) : null;
 	}
 
-	/** DialogChooseTransition (DialogHandler.cpp:259–367). */
+	/** DialogChooseTransition (DialogHandler.cpp:268–377). */
 	#chooseTransition(transition, target, speaker) {
 		this.#updateJournal(transition);
-		// DialogHandler.cpp:264–269: the reply line goes into the message text
+		// DialogHandler.cpp:273–279: the reply line goes into the message text
 		// area itself (newline + DisplayStringName with the party dialog colour).
 		if (transition.textStrRef !== ieStrRef.INVALID) {
 			const ta = this.getMessageTextArea();
@@ -335,7 +335,7 @@ export class DialogHandler {
 		if (transition.Flags & DLG_TR_FINAL) {
 			if (actions.length) this.gameControl.setDialogueFlags(DF_POSTPONE_SCRIPTS, BitOp.OR);
 			this.endDialog();
-			// DialogHandler.cpp:365–367 — ta->AppendText("\n") after EndDialog
+			// DialogHandler.cpp:375–377 — ta->AppendText("\n") after EndDialog
 			this.getMessageTextArea?.()?.appendText?.("\n");
 			this.emit({ type: "separator" });
 			return -1;
@@ -363,7 +363,7 @@ export class DialogHandler {
 		return index;
 	}
 
-	/** GetDialogOptions (DialogHandler.cpp:195–228). */
+	/** GetDialogOptions (DialogHandler.cpp:203–237). */
 	#presentOptions(target) {
 		const options = [];
 		let count = 0;
@@ -371,7 +371,7 @@ export class DialogHandler {
 			const transition = this.ds.transitions[i];
 			if (!transition) {
 				// The DLG importer fills every slot upstream (GetDialogOptions dereferences each,
-				// DialogHandler.cpp:199–200); the port skips a missing record and says so
+				// DialogHandler.cpp:207–208); the port skips a missing record and says so
 				// (rule 12, DLG50-3, r2185).
 				this.runtime.log(
 					"error",
@@ -399,16 +399,16 @@ export class DialogHandler {
 			this.gameControl.setDialogueFlags(DF_OPENCONTINUEWINDOW, BitOp.OR);
 			break;
 		}
-		// DialogHandler.cpp:432–438: the options are installed on the message text
+		// DialogHandler.cpp:454–460: the options are installed on the message text
 		// area itself, numbered, with the Select action routing back into
 		// DialogChoose. (Deviation: the port resolves the strrefs through the
 		// getString seam instead of TextArea's own StringMgr reach.)
-		// DialogHandler.cpp:226 reverses the ascending list once; both the TextArea
-		// install (:436 SetSelectOptions) and the emit see the reversed order
+		// DialogHandler.cpp:235 reverses the ascending list once; both the TextArea
+		// install (:458 SetSelectOptions) and the emit see the reversed order
 		options.reverse();
 		const ta = this.getMessageTextArea();
 		if (ta) {
-			// DialogHandler.cpp:435 — ta->SetColor(displaymsg->GetSpeakerColor(tmp,
+			// DialogHandler.cpp:457 — ta->SetColor(displaymsg->GetSpeakerColor(tmp,
 			// speaker), COLOR_SELECTED) before the options are installed.
 			const speakerColor = this.getSpeakerColor(this.getSpeaker?.());
 			if (speakerColor) ta.setColor?.(speakerColor, COLOR_TYPE.SELECTED);
@@ -430,11 +430,11 @@ export class DialogHandler {
 		}
 	}
 
-	/** DialogChoose (DialogHandler.cpp:369–449). */
+	/** DialogChoose (DialogHandler.cpp:391–471). */
 	dialogChoose(choice = -1) {
-		// DialogHandler.cpp:372–390: three distinct bail-outs, each logged and each
+		// DialogHandler.cpp:394–412: three distinct bail-outs, each logged and each
 		// ending the dialog (r1396 — was one combined message)
-		// DialogHandler.cpp:371–376: `TextArea* ta = core->GetMessageTextArea(); if (!ta)`
+		// DialogHandler.cpp:393–398: `TextArea* ta = core->GetMessageTextArea(); if (!ta)`
 		// abort. The check now resolves the real control instead of the constant-`true`
 		// `hasMessageArea` seam that made this branch dead code (w10 GS-6).
 		const ta0 = this.getMessageTextArea();
@@ -442,7 +442,7 @@ export class DialogHandler {
 			if (this.sawMessageArea) {
 				// A message window was there and is gone (dialog reload / GUI swap): abort
 				// exactly like upstream.
-				this.runtime.log("error", "Dialog aborted???", "DialogHandler"); // :373
+				this.runtime.log("error", "Dialog aborted???", "DialogHandler"); // :395
 				this.endDialog();
 				return false;
 			}
@@ -479,7 +479,7 @@ export class DialogHandler {
 			}
 			this.#chooseInitial(target);
 		} else {
-			// DialogHandler.cpp:406 — `transitionsCount <= choose` returns false. Upstream is
+			// DialogHandler.cpp:428 — `transitionsCount <= choose` returns false. Upstream is
 			// silent; the log is a rule-12 port addition (DLG50-3, r2185).
 			const transition =
 				this.ds && choice >>> 0 < this.ds.transitionsCount
@@ -504,7 +504,7 @@ export class DialogHandler {
 			return false;
 		}
 		this.emit({ type: "state", index, target });
-		// DialogHandler.cpp:420–431: the NPC line, speaker portrait, and the
+		// DialogHandler.cpp:442–453: the NPC line, speaker portrait, and the
 		// dialog-start scroll anchor are applied on the message text area (the span starts on
 		// MarkDialogStart; the line above it is blank and belongs to the previous block).
 		const ta = this.getMessageTextArea();
@@ -535,7 +535,7 @@ export class DialogHandler {
 		return true;
 	}
 
-	/** Current-area participant lookups (DialogHandler.cpp:451–480). */
+	/** Current-area participant lookups (DialogHandler.cpp:473–502). */
 	#getLocalActor(id) {
 		return id ? (this.game?.getCurrentArea()?.getActorByGlobalID(id) ?? null) : null;
 	}
@@ -550,7 +550,7 @@ export class DialogHandler {
 			: null;
 	}
 
-	/** Participant checks and dictionary state (DialogHandler.h:30, DialogHandler.cpp:482–517). */
+	/** Participant checks and dictionary state (DialogHandler.h:33, DialogHandler.cpp:504–539). */
 	isSpeaker(entity) {
 		return this.speakerID === entity.getGlobalID();
 	}

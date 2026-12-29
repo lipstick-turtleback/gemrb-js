@@ -14,25 +14,25 @@ read this file and must not re-derive it from the C++.
 
 `CRE V2.2` is IWD2's signature. `CREImporter.cpp:460–462` maps the eight signature bytes to
 `CREVersion::V2_2` (22 — the port's `core/versions.js` mirrors `includes/versions.h`);
-`CREImporter.cpp:887–904` then dispatches on it:
+`CREImporter.cpp:891–908` then dispatches on it:
 
 | Step           | V2.2 behaviour                                                                                                                    | Cite                                |
 | -------------- | --------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
 | signature      | `"CRE V2.2"`                                                                                                                      | `CREImporter.cpp:460`               |
 | slot counts    | quick weapons 8, quick spells 9, quick items 3                                                                                    | `:490–493`                          |
 | XP value       | **read into `ignoredFields.iwd2XPValue`, not `IE_XPVALUE`** — IWD2 has no XP value stat                                           | `:830–836`                          |
-| portrait fill  | an empty portrait is **left empty** (no `"NONE"` fill)                                                                            | `:879–884`                          |
-| inventory size | **50 slots** (not bytes): `ReadInventory(act, slotCount)` takes a count and calls `SetSlotCount(slotCount + 1)` for the fist slot | `CREImporter.cpp:902`, `:1088–1090` |
-| body           | `GetActorIWD2`                                                                                                                    | `:1463–1681`                        |
+| portrait fill  | an empty portrait is **left empty** (no `"NONE"` fill)                                                                            | `:883–888`                          |
+| inventory size | **50 slots** (not bytes): `ReadInventory(act, slotCount)` takes a count and calls `SetSlotCount(slotCount + 1)` for the fist slot | `CREImporter.cpp:906`, `:1092–1094` |
+| body           | `GetActorIWD2`                                                                                                                    | `:1467–1685`                        |
 
 The first 60 bytes after the signature are read by `GetActor` before the dispatch and are therefore
 **identical to every other version**: long/short strref, MC flags, XP, gold, state, hp, max hp, anim id,
-7 colours, TotSCEFF, small/large portrait (`:817–871`). Everything after byte 60 is V2.2-specific.
+7 colours, TotSCEFF, small/large portrait (`:817–875`). Everything after byte 60 is V2.2-specific.
 
 ## 2. The fixed part (byte 60 → 946)
 
 Two independent sources agree on every offset in this range: GemRB's sequential reads
-(`CREImporter.cpp:1463–1640`) and NearInfinity's field table (`CreResource.java:1200–1395`,
+(`CREImporter.cpp:1467–1644`) and NearInfinity's field table (`CreResource.java:1200–1395`,
 `readIWD2`). The single offset column is what both produce (see §4 — this page used to carry
 two). Each of the 56 rows below is also checked against the byte boundary where `GetActorIWD2`
 performs its own read, not just against its neighbour
@@ -102,33 +102,33 @@ are the field widths; `skip` marks bytes GemRB seeks past.
 | 908 | 32                 | scripting name                                         | `SetScriptName` + `origScriptName`                                                                                                                             |
 | 940 | u16, u16 (+2 skip) | class, class mask                                      | the two trailing bytes are unknown; `Seek(6)` from 940 covers all three fields (`:1625`)                                                                       |
 
-## 3. The offset table and the sections (GemRB `CREImporter.cpp:1626–1681`)
+## 3. The offset table and the sections (GemRB `CREImporter.cpp:1630–1685`)
 
 From **946** — immediately after the 6-byte class/class-mask skip, and the same offset in both
 sources — the eight spell-book arrays are stored as **four runs, not two**: the seven classic books'
 offsets (63 dwords, 946–1197), their counts (63 dwords, 1198–1449), the domain book's 9 offsets
-(1450–1485), then its 9 counts (1486–1521) (`CREImporter.cpp:1629–1643`, the read run inside this
+(1450–1485), then its 9 counts (1486–1521) (`CREImporter.cpp:1633–1647`, the read run inside this
 section's 1626–1681 span). NearInfinity prints the
 same split (`CreResource.java:1399–1401` bard offsets at `946 + i*4` and counts at `1198 + i*4`,
-`:1490–1492` domain at `1450`/`1486`). The arrays are indexed `[type × 9 + level]`, so the domain
+`:1494–1496` domain at `1450`/`1486`). The arrays are indexed `[type × 9 + level]`, so the domain
 entries occupy slots 63–71 of the same array; a file with 72 offsets and then 72 counts would put
 the first domain offset where the oracle reads the first classic count, which is why the §2b reader
 must copy the oracle's order. Then six dwords from **1522** for the innate / song / shape pages
 (offset + count each), then `ItemSlotsOffset` (1546), `ItemsOffset` (1550), `ItemsCount` (1554),
 `EffectsOffset` (1558), `EffectsCount` (1562), then the dialog resref at **1566**.
 A spell page is `count × 16` bytes (`Iwd2Spell`: index, total count, memorised count, 4 bytes skipped —
-`GetIWD2Spellpage`, `CREImporter.cpp:1401–1461`) plus two trailing dwords (slot counts). An item entry is
+`GetIWD2Spellpage`, `CREImporter.cpp:1405–1465`) plus two trailing dwords (slot counts). An item entry is
 **20 bytes** on disc — `ItemsOffset + index × 20`, upstream's own `//20 is the size of CREItem on disc
-(8+2+3x2+4)` (`CREImporter.cpp:1125–1128`) — and the `50` the page's §1 table quotes is the V2.2 _slot
-count_, not an item size: `ReadInventory(Actor*, size_t slotCount)` (`:1088`) allocates
-`SetSlotCount(slotCount + 1)` (`:1090`), so BG/PST/IWD2 read 38/46/50 slots of 2-byte indices
-(`:893`, `:898`, `:902`) followed by that many 20-byte entries. The slot region is therefore
-`slotCount × 2 + 4` bytes — the indices, then the signed equipped slot and its header word (`:1107–1109`):
+(8+2+3x2+4)` (`CREImporter.cpp:1129–1132`) — and the `50` the page's §1 table quotes is the V2.2 _slot
+count_, not an item size: `ReadInventory(Actor*, size_t slotCount)` (`:1092`) allocates
+`SetSlotCount(slotCount + 1)` (`:1094`), so BG/PST/IWD2 read 38/46/50 slots of 2-byte indices
+(`:897`, `:902`, `:906`) followed by that many 20-byte entries. The slot region is therefore
+`slotCount × 2 + 4` bytes — the indices, then the signed equipped slot and its header word (`:1111–1113`):
 **80 B** for classic BG2's 38 (the number [CRE V1.0](cre-v1.md) prints) and **104 B** for IWD2's 50.
 Effects are the generic V1/V2 effect blocks.
 
 `GetIWD2Spellpage` resolves each index through `ResolveSpellIndex(spellindex, level, type, kit)`; an
-unresolved index is a **logged error** (`CREImporter.cpp:1416–1419`), not a silent skip. The port
+unresolved index is a **logged error** (`CREImporter.cpp:1420–1423`), not a silent skip. The port
 already carries the six spell tables (`getSpellTable`/`getKitSpell`,
 `plugins/CREImporter/CREImporter.js:214,239`) and the name-based half of this (`findSpell`/`findSpellLevel`,
 `:165–174`, and `findSpellType`, `:332–379`), but not the index resolver, so 2b inherits only that
@@ -138,9 +138,9 @@ one function.
 
 An earlier revision of this page recorded a **two-byte disagreement**: GemRB reading two `u16`s at
 765 and 767, landing EA at 894, against NearInfinity's 892. That reading is stale.
-`CREImporter.cpp:1599–1601` reads one byte (invisibility), **one** `u16` (`tmpWord`, `:1600`), then
+`CREImporter.cpp:1603–1605` reads one byte (invisibility), **one** `u16` (`tmpWord`, `:1604`), then
 `IE_UNUSED_SKILLPTS`; and `ignoredFields.saveGlobalID`/`savelocalID` are `ieWord`
-(`core/Scriptable/Actor.h:351`), so the ids after alignment are 2+2 bytes, not 4+4. Summed from byte
+(`core/Scriptable/Actor.h:350`), so the ids after alignment are 2+2 bytes, not 4+4. Summed from byte
 60 the fixed part therefore lands EA at **892**, the global/local ids at **904/906**, the scripting
 name at **908**, class and class mask at **940/942**, and — after `Seek(6)` (`:1625`, class + class
 mask + two unknown bytes) — the section table at **946**, exactly where NearInfinity's
@@ -156,9 +156,9 @@ these numbers are not the page grading itself.
 
 ## 5. What V2.2 must NOT inherit (rule 15)
 
-- the BG ×2 / `>10 → −11` fold into `IE_NUMBEROFATTACKS` (`CREImporter.cpp:1302–1305`, inside
+- the BG ×2 / `>10 → −11` fold into `IE_NUMBEROFATTACKS` (`CREImporter.cpp:1306–1309`, inside
   `GetActorBG` from 1286 — the oracle never has an `ATTACKSPERROUND` symbol; the IWD2 and IWD1
-  bodies read the byte straight into the same stat at `:1480` and `:1703`);
+  bodies read the byte straight into the same stat at `:1484` and `:1707`);
 - `STREXTRA` (V2.2 stores six ability scores, not seven);
 - the kit word swap (`swapKitWords`, the BG2 `0x243` quirk);
 - the `"NONE"` portrait fill;
@@ -172,13 +172,13 @@ happy path.
 
 `parseCre` (`plugins/CREImporter/CREImporter.js`) accepts the `CRE V2.2` signature and hands
 everything after the shared 60 bytes to `parseIwd2Body`, which reads in `GetActorIWD2`'s order
-(`CREImporter.cpp:1463–1681`). The oracle writes straight into `BaseStats`; the port's record keeps
+(`CREImporter.cpp:1467–1685`). The oracle writes straight into `BaseStats`; the port's record keeps
 each `[stat, value]` pair in read order (`cre.iwd2.stats`) and `importCreature` replays them after the
 shared part, so a stat read twice keeps the second value (`IE_HIDEINSHADOWS`: byte 61, then the
 skill byte at 534). Three rules the pins hold:
 
 - **None of §5's BG branches.** No APR fold (`IE_NUMBEROFATTACKS` is the stored byte), no
-  `STREXTRA`, no kit word swap, no `"NONE"` portrait fill (`:879–884`). The header's XP-value dword
+  `STREXTRA`, no kit word swap, no `"NONE"` portrait fill (`:883–888`). The header's XP-value dword
   goes to `ignoredFields.iwd2XPValue` (`:830–836`); `IE_XPVALUE` is the same stat as `IE_CR`
   (`ie_stats.h`), so it ends up holding the CR.
 - **The class-level stats are not contiguous.** The 11 bytes at 131 land in barbarian 240, bard 241,
@@ -220,19 +220,19 @@ truncation refusal in `r1963-cre-version-signature.test.js`.
 ## 7. The port's writer (PST-SAVE-2, r2189)
 
 `exportCreature` handles `CREVersion.V2_2`. `putIwd2Fixed` writes body 60..946 from the actor
-(`PutHeader`'s V2_2 arms, `CREImporter.cpp:2058–2236`, then `PutActorIWD2`, `CREImporter.cpp:2393–2431`) and `putIwd2Spellpages`
-builds the 75 pages (`PutIWD2Spellpage`, `CREImporter.cpp:2590–2622`). `serializeCre` then writes the page table, the
-pages, the inventory and the effects (`CREImporter.cpp:2678–2786`).
+(`PutHeader`'s V2_2 arms, `CREImporter.cpp:2063–2241`, then `PutActorIWD2`, `CREImporter.cpp:2398–2436`) and `putIwd2Spellpages`
+builds the 75 pages (`PutIWD2Spellpage`, `CREImporter.cpp:2595–2627`). `serializeCre` then writes the page table, the
+pages, the inventory and the effects (`CREImporter.cpp:2683–2791`).
 
-- **What is not a mirror of the reader.** The first hide byte is filled with 0 (`CREImporter.cpp:2059–2060`); the
-  specifics and area scripts are written as `None` when unset (`CREImporter.cpp:2161–2162`, `GetScript` without
-  `empty`); the header's XP dword is `iwd2XPValue`, not the CR (`CREImporter.cpp:2024–2025`).
+- **What is not a mirror of the reader.** The first hide byte is filled with 0 (`CREImporter.cpp:2064–2065`); the
+  specifics and area scripts are written as `None` when unset (`CREImporter.cpp:2166–2167`, `GetScript` without
+  `empty`); the header's XP dword is `iwd2XPValue`, not the CR (`CREImporter.cpp:2029–2030`).
 - **Slot dwords.** A domain page stores 0 and 0. Only sorcerer, bard and shape pages store the second
-  dword, as `min(bonus, slots)`; every other page stores 0 there (`CREImporter.cpp:2609–2618`).
+  dword, as `min(bonus, slots)`; every other page stores 0 there (`CREImporter.cpp:2614–2623`).
 - **Spell indices** come from `ResolveSpellName` (`CREImporter.cpp:210–238`), which takes the **first** match in
   `listspll`. `GetKitSpell`'s lookup takes the last. A spell in no list is written as `0xffffffff`, as
   upstream does; the port also logs it (rule 12).
-- **Effects** are always V2 (`CREImporter.cpp:1849`), and items keep the flag bits below `ACQUIRED` (`CREImporter.cpp:2002–2003`).
+- **Effects** are always V2 (`CREImporter.cpp:1853`), and items keep the flag bits below `ACQUIRED` (`CREImporter.cpp:2007–2008`).
 - **Unedited records round-trip byte for byte.** The reader keeps the fixed part verbatim, including
   the bytes the oracle skips. A record exported from an actor has zeros there, like upstream's.
 - **`CHR V2.2` (port deviation, CHR22-HDR-1).** Upstream declares a `0x21c`-byte header (`CREImporter.cpp:531–535`) and

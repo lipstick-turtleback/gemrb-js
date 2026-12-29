@@ -3,7 +3,7 @@
 // "arrow only while the hint has no text" rule and WindowManager::DrawCursor's sprite
 // priority + greying (gemrb/core/GUI/WindowManager.cpp:476–527), and
 // Interface::LoadSprites filling the cursor table and the standard pair
-// (gemrb/core/Interface.cpp:1192–1224).
+// (gemrb/core/Interface.cpp:1193–1225).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -252,9 +252,9 @@ test("DrawCursor: without any cursor art it refuses and logs, and never blits (W
 	}
 });
 
-// ─── Interface::LoadSprites (Interface.cpp:1193–1225) ─────────────────────────
+// ─── Interface::LoadSprites (Interface.cpp:1194–1226) ─────────────────────────
 
-test("LoadSprites: a BAM cursor pack gives one sprite per cycle and sets the standard pair (Interface.cpp:1196–1204, 1222–1223)", () => {
+test("LoadSprites: a BAM cursor pack gives one sprite per cycle and sets the standard pair (Interface.cpp:1197–1205, 1222–1223)", () => {
 	const frames = [];
 	const anim = {
 		getCycleCount: () => IE_CURSOR.IE_CURSOR_WAY + 1,
@@ -278,7 +278,7 @@ test("LoadSprites: a BAM cursor pack gives one sprite per cycle and sets the sta
 	assert.equal(WindowManager.CursorMouseDown, frames[IE_CURSOR.IE_CURSOR_PRESSED]);
 });
 
-test("LoadSprites: the non-BAM pack is read as <resref>NN and stops at the first miss (Interface.cpp:1205–1217)", () => {
+test("LoadSprites: the non-BAM pack is read as <resref>NN and stops at the first miss (Interface.cpp:1206–1218)", () => {
 	const seen = [];
 	const count = loadSprites({
 		cursorResref: "CURSORS",
@@ -296,7 +296,7 @@ test("LoadSprites: the non-BAM pack is read as <resref>NN and stops at the first
 	assert.equal(WindowManager.CursorMouseDown.tag, "CURSORS01");
 });
 
-test("LoadSprites: fewer than IE_CURSOR_WAY cursors is fatal upstream (Interface.cpp:1219–1222)", () => {
+test("LoadSprites: fewer than IE_CURSOR_WAY cursors is fatal upstream (Interface.cpp:1220–1223)", () => {
 	assert.throws(
 		() =>
 			loadSprites({
@@ -308,7 +308,7 @@ test("LoadSprites: fewer than IE_CURSOR_WAY cursors is fatal upstream (Interface
 	);
 });
 
-test("LoadSprites: a second call rebuilds the table instead of appending (Interface.cpp:1197 CursorCount = 0)", () => {
+test("LoadSprites: a second call rebuilds the table instead of appending (Interface.cpp:1198 CursorCount = 0)", () => {
 	loadSprites({
 		cursorResref: "CURSORS",
 		bamFactory: () => ({ getCycleCount: () => 100, getFrame: (c, i) => sprite(`a${i}`) }),
@@ -327,7 +327,7 @@ test("LoadSprites: a second call rebuilds the table instead of appending (Interf
 	assert.equal(cursorAt(IE_CURSOR.IE_CURSOR_WAY), null);
 });
 
-test("GetCursorSprite is frame 0 / palette 0 of TextCursorBam (Interface.cpp:1516, 3611–3614)", () => {
+test("GetCursorSprite is frame 0 / palette 0 of TextCursorBam (Interface.cpp:1517, 3611–3614)", () => {
 	const caret = sprite("carot");
 	const seen = [];
 	loadGemRBFeatures({
@@ -380,7 +380,7 @@ test("View::Cursor is the per-view override slot the gamewin path reads (View.h:
 	assert.equal(View.prototype.cursor.call({ cursorSprite: HOVER }), HOVER);
 });
 
-test("SetTargetMode installs the action cursor on the portrait window (GameControl.cpp:2650–2658)", () => {
+test("SetTargetMode installs the action cursor on the portrait window (GameControl.cpp:2683–2691)", () => {
 	const { manager } = makeEnv();
 	const portwin = manager.makeWindow(new Region(0, 0, 120, 400));
 	bindPortraitWindow(
@@ -407,7 +407,7 @@ test("SetTargetMode installs the action cursor on the portrait window (GameContr
 	assert.equal(portwin.cursor(), art[IE_CURSOR.IE_CURSOR_TALK]);
 	gc.setTargetMode(TargetMode.Attack);
 	assert.equal(portwin.cursor(), art[IE_CURSOR.IE_CURSOR_ATTACK]);
-	// ResetTargetMode (GameControl.cpp:2661–2665) routes through SetTargetMode(None),
+	// ResetTargetMode (GameControl.cpp:2694–2698) routes through SetTargetMode(None),
 	// and GetTargetActionCursor(None) is null → Window::SetCursor(nullptr) clears it.
 	gc.resetTargetMode();
 	assert.equal(gc.getTargetMode(), TargetMode.None);

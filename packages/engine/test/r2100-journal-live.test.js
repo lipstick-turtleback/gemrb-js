@@ -1,7 +1,7 @@
 // r2100 — JRNL-STALE-1: the journal is resolved through the Game at call time.
-// Upstream reads `core->GetGame()->journal` on every use (Actions.cpp:3853–3869,
+// Upstream reads `core->GetGame()->journal` on every use (Actions.cpp:3856–3872,
 // DialogHandler.cpp:35–48) because Interface::LoadGame *replaces* the Game
-// (`game = std::move(newGame)`, Interface.cpp:2519). The port keeps one Game and its
+// (`game = std::move(newGame)`, Interface.cpp:2524). The port keeps one Game and its
 // `reset()` re-runs the constructor body, which builds a fresh `Journal` — so a Journal
 // captured by the script runtime or the dialog handler at boot pointed at the previous
 // game's book after any load: every AddJournalEntry / JournalEntryDone / SetQuestDone

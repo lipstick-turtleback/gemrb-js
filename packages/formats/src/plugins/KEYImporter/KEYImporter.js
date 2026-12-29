@@ -236,7 +236,7 @@ export async function parseChitinKey(file) {
 			const locator = resTable.readDword();
 			// A trailing empty sentinel exists in real KEY files; skip it.
 			if (resRef === "") continue;
-			// KEYImporter.cpp:157–160 — `resources.emplace(key, ResLocator)` keeps the FIRST
+			// KEYImporter.cpp:161–164 — `resources.emplace(key, ResLocator)` keeps the FIRST
 			// entry for a duplicate (resref, type); the port's `set` overwrote it, so the two
 			// halves of one cache disagreed (open() already kept the first, r1705).
 			const key = `${resRef}:${type}`;
@@ -253,7 +253,7 @@ export async function parseChitinKey(file) {
 export const MAX_CD = 6;
 
 /**
- * The folders of CD `i + 1` when the settings name none (InterfaceConfig.cpp:346–350): `CD2` beside the key file, or in
+ * The folders of CD `i + 1` when the settings name none (InterfaceConfig.cpp:345–349): `CD2` beside the key file, or in
  * the data folder. Icewind Dale II keeps 85 of its 133 archives in the first.
  * @param {string} gamePath
  * @param {string} dataPath
@@ -318,7 +318,7 @@ export class KEYImporter extends ResourceSource {
 		this.resources = new Map();
 	}
 
-	/** Open (KEYImporter.cpp:77–163). */
+	/** Open (KEYImporter.cpp:77–167). */
 	open(resfile, desc = "") {
 		this.description = desc;
 		const f = FileStream.openFile(resfile);
@@ -383,13 +383,13 @@ export class KEYImporter extends ResourceSource {
 				if (!b) break;
 				ref += String.fromCharCode(b);
 			}
-			// KEYImporter.cpp:157–160 reads via ReadResRef = ReadRTrimString(8):
+			// KEYImporter.cpp:161–164 reads via ReadResRef = ReadRTrimString(8):
 			// NUL-terminate, then rtrim "\n\t\r " (no case change here; the
 			// lookup key normalizes case in keyMapKey).
 			ref = ref.replace(/[\n\t\r ]+$/, "");
 			const type = dv.getUint16(o + 8, true);
 			const resLocator = dv.getUint32(o + 10, true);
-			// KEYImporter.cpp:157–160 — resources is unordered_map and emplace keeps
+			// KEYImporter.cpp:161–164 — resources is unordered_map and emplace keeps
 			// the FIRST entry for a duplicate (resref,type) key
 			const key = keyMapKey(ref, type);
 			if (ref !== "" && !this.resources.has(key)) this.resources.set(key, resLocator);
@@ -397,7 +397,7 @@ export class KEYImporter extends ResourceSource {
 		return true;
 	}
 
-	/** MergeBifsFromPath (KEYImporter.cpp:170–193) — language-aware BIF overrides. */
+	/** MergeBifsFromPath (KEYImporter.cpp:174–197) — language-aware BIF overrides. */
 	mergeBifsFromPath(path) {
 		const dirIt = new DirectoryIterator(path);
 		dirIt.setFilterPredicate(new ExtFilter("bif"));
@@ -419,13 +419,13 @@ export class KEYImporter extends ResourceSource {
 		}
 	}
 
-	/** HasResource (KEYImporter.cpp:202–210) — type is SClass_ID or ResourceDesc. */
+	/** HasResource (KEYImporter.cpp:206–214) — type is SClass_ID or ResourceDesc. */
 	hasResource(resname, type) {
 		const t = typeof type === "number" ? type : type.getKeyType();
 		return this.resources.has(keyMapKey(resname, t));
 	}
 
-	/** GetStream (KEYImporter.cpp:207–245). */
+	/** GetStream (KEYImporter.cpp:211–249). */
 	getStream(resname, type) {
 		if (type === 0) return null;
 		const resLocator = this.resources.get(keyMapKey(resname, type));
@@ -455,7 +455,7 @@ export class KEYImporter extends ResourceSource {
 			return null;
 		}
 		// Port addition (ARCHIVE-1): the opened archive stays, one per file of the key. Upstream opens it
-		// and reads its directory again for every resource (KEYImporter.cpp:230–236).
+		// and reads its directory again for every resource (KEYImporter.cpp:234–240).
 		if (!bif.archive) {
 			const ai = new BIFImporter();
 			if (ai.openArchive(bif.path) === -1) {
@@ -467,7 +467,7 @@ export class KEYImporter extends ResourceSource {
 		return bif.archive;
 	}
 
-	/** GetResource (KEYImporter.cpp:252–262) — word masking is the bcs==bs synonym hack. */
+	/** GetResource (KEYImporter.cpp:256–262) — word masking is the bcs==bs synonym hack. */
 	getResource(resname, type) {
 		const t = typeof type === "number" ? type & 0xffff : type.getKeyType();
 		return this.getStream(resname, t);

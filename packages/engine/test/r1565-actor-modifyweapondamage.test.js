@@ -1,4 +1,4 @@
-// r1565 — verify ModifyWeaponDamage (Actor.cpp:9617–9704) in Actor.js against upstream:
+// r1565 — verify ModifyWeaponDamage (Actor.cpp:9691–9778) in Actor.js against upstream:
 // AdjustEnchantment → target WeaponImmunity(enchantment, itemflags); BACKSTABDAMAGEMULTIPLIER
 // > 0 in 3ed → GetSneakAttackDamage into extraDamage (added AFTER the crit multiplier);
 // non-3ed multiplier > 1 → preferSneakAttack: sneakatt.2da dice (class row, level-1 column)
@@ -165,7 +165,7 @@ test("r1565: non-3ed preferSneak — sneakatt table dice, crippling strike malus
 	assert.equal(applied.length, 2, "both applied to the target");
 });
 
-// BACKSTAB-STAR-1: "*" is "no spell" (Actor.h:521), so nothing is cast and the penalty is given.
+// BACKSTAB-STAR-1: "*" is "no spell" (Actor.h:520), so nothing is cast and the penalty is given.
 test("r1565: a backstab without its own spell casts nothing", () => {
 	const { a, spells, created } = mkAttacker({
 		multiplier: 2,
@@ -200,14 +200,14 @@ test("r1565: sneakatt table absent → (level/4)+1 d6 fallback (:9632–9633)", 
 	assert.deepEqual(rolls[0].slice(0, 3), [3, 6, 0], "int(9/4)+1 = 3 dice");
 });
 
-test("BSD-1: a signed negative multiplier grants no backstab or sneak damage (Actor.cpp:9621–9627)", () => {
+test("BSD-1: a signed negative multiplier grants no backstab or sneak damage (Actor.cpp:9695–9701)", () => {
 	for (const third of [false, true]) {
 		const { a } = mkAttacker({ multiplier: 0xfffffffe, third });
 		assert.equal(a.modifyWeaponDamage(WI, mkTarget(), 10, false).damage, 12);
 	}
 });
 
-test("BSD-1: fallback sneak dice use signed level and truncate toward zero (Actor.cpp:9623–9655)", () => {
+test("BSD-1: fallback sneak dice use signed level and truncate toward zero (Actor.cpp:9697–9729)", () => {
 	const { a, rolls, created } = mkAttacker({
 		multiplier: 2,
 		preferSneak: true,

@@ -4,7 +4,7 @@
 //          (MoviePlayer.cpp:41–45,73,94 + MoviePlayer.h:104–122), so a running movie
 //          could not be skipped: no key and no click reached OnKeyPress/OnMouseDown.
 //   S6-01: ActionsWindow's shift-cast handed PrepareSpontaneousCast the spell's book-type
-//          *mask* instead of its *index* (GUIScript.cpp:11148–11172 shifts it itself;
+//          *mask* instead of its *index* (GUIScript.cpp:11167–11191 shifts it itself;
 //          ActionsWindow.py:1117 passes Spell['BookType'], the unshifted index).
 
 import assert from "node:assert/strict";

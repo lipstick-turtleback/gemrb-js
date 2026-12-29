@@ -3,7 +3,7 @@
 //
 // The row claimed `synthesize` (ACMReader.js:141–172) generalised beyond the domain upstream
 // survives, because a probe read `CSubbandDecoder::block_size` as the ACM block size
-// ((1 << levels) * subblocks, ACMReader.cpp:49). The decoder's own `block_size` is
+// ((1 << levels) * subblocks, ACMReader.cpp:51). The decoder's own `block_size` is
 // `1 << lev_cnt` (decoder.h:19–20), so `decode_data`'s first pass is
 // `block_size >> 1 == bands >> 1` columns × `blocks << 1 == 2 * subblocks` rows (decoder.cpp:21–31)
 // and every later pass halves the columns and doubles the rows — the ladder the port runs, for
@@ -210,7 +210,7 @@ function acmStream({ levels, subblocks, blocks, quantizerPower = 15, step = 5 })
 	return { bytes, unpacked };
 }
 
-/** read_samples: `(short)((*values) >> levels)` (ACMReader.cpp:92–94). */
+/** read_samples: `(short)((*values) >> levels)` (ACMReader.cpp:94–96). */
 function oracleSamples(unpacked, levels, subblocks) {
 	const decoder = new OracleSubbandDecoder(levels);
 	const out = [];

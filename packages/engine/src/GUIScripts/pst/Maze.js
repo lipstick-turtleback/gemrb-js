@@ -134,7 +134,7 @@ export function loadMazeFrom2da(svc, tablename) {
 	}
 	// :67 — `GetValue (-1, -1)` reaches TableMgr::QueryField(npos, npos), which answers the 2DA's
 	// DEFAULT cell (2DAImporter.cpp:102–108); GUIScript's binding then reads it as a number when it
-	// parses (GUIScript.cpp:671–677). `easymaze` carries the dimension there, so this is the size.
+	// parses (GUIScript.cpp:669–675). `easymaze` carries the dimension there, so this is the size.
 	const size = mazeTable.queryFieldSigned(-1, -1);
 	svc.SetupMaze?.(size, size); // :68
 	let traps = 0;

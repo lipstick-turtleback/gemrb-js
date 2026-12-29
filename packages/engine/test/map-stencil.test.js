@@ -1,4 +1,4 @@
-// Map::DrawMap's wall-stencil law (Map.cpp:1292–1462, 2336–2386) and the SelectObject
+// Map::DrawMap's wall-stencil law (Map.cpp:1274–1444, 2336–2386) and the SelectObject
 // painter merge (Map.cpp:86–140), against a recording video driver.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -82,7 +82,7 @@ function mapWith(walls, video) {
 	return map;
 }
 
-test("DrawStencil: r = 0xff or 0x80 (WF_DITHER), g = r only for WF_COVERANIMS, b 0xff, a 0x80 (Map.cpp:2357–2386)", () => {
+test("DrawStencil: r = 0xff or 0x80 (WF_DITHER), g = r only for WF_COVERANIMS, b 0xff, a 0x80 (Map.cpp:2350–2379)", () => {
 	const video = recordingVideo();
 	const map = mapWith([], video);
 	const walls = [
@@ -105,7 +105,7 @@ test("DrawStencil: r = 0xff or 0x80 (WF_DITHER), g = r only for WF_COVERANIMS, b
 	assert.equal(video.calls.at(-1)[0], "pop");
 });
 
-test("RedrawScreenStencil rebuilds only when the viewport moves (Map.cpp:2336–2355)", () => {
+test("RedrawScreenStencil rebuilds only when the viewport moves (Map.cpp:2327–2348)", () => {
 	const video = recordingVideo();
 	const map = mapWith([], video);
 	map.redrawScreenStencil(new Region(0, 0, 640, 480), []);
@@ -128,7 +128,7 @@ const actorAt = (x, y, extra = {}) => ({
 	Over: extra.over ?? false,
 });
 
-test("SetDrawingStencilForScriptable: not behind a wall → no stencil (Map.cpp:1343–1392)", () => {
+test("SetDrawingStencilForScriptable: not behind a wall → no stencil (Map.cpp:1325–1374)", () => {
 	const video = recordingVideo();
 	const map = mapWith([wall("w", 0, 0, 100, 20)], video); // wall top-left, actor far south
 	assert.equal(
@@ -168,7 +168,7 @@ test("SetDrawingStencilForScriptable: behind a wall → DITHER + RED, ALPHA when
 	}
 });
 
-test("SetDrawingStencilForObject builds a per-object stencil when both behind and in front (Map.cpp:1292–1341)", () => {
+test("SetDrawingStencilForObject builds a per-object stencil when both behind and in front (Map.cpp:1274–1323)", () => {
 	const video = recordingVideo();
 	const front = wall("front", 80, 40, 60, 60); // actor at y 60 is north of it → behind
 	const back = { ...wall("back", 80, 0, 60, 30), pointBehind: () => false }; // in front of this one
@@ -231,7 +231,7 @@ test("SelectObject: dead actors first, then piles, then the lowest height (Map.c
 	);
 });
 
-test("DrawMap layer order: terrain, background animations, outlines, the painter queue, fog (Map.cpp:920–1180)", () => {
+test("DrawMap layer order: terrain, background animations, outlines, the painter queue, fog (Map.cpp:902–1162)", () => {
 	const video = recordingVideo();
 	const order = [];
 	video.blitSprite = () => order.push("background");
@@ -303,7 +303,7 @@ test("DrawMap uses the tile-map extent for the fog viewport border", () => {
 });
 
 // wave-15 W15-09/W15-10 — upstream calls the game's weather draw unconditionally
-// (Map.cpp:1153) and always has both fog bitmaps and a renderer (Map.cpp:193–194,1159–1170).
+// (Map.cpp:1135) and always has both fog bitmaps and a renderer (Map.cpp:193–194,1141–1152).
 test("DrawMap reports a missing fog input instead of drawing no fog (W15-09)", () => {
 	const video = recordingVideo();
 	video.drawRect = () => {};

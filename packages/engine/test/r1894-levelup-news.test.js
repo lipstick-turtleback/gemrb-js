@@ -1,4 +1,4 @@
-// r1894 — `GetLevelUpNews` (LevelUp.py:319–440), the level-up "what you gained" text.
+// r1894 — `GetLevelUpNews` (LevelUp.py:310–431), the level-up "what you gained" text.
 // The file carried no `verified` marker at all, so this law sat outside every tier of the
 // report; every arm is now read and pinned.
 //

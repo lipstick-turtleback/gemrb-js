@@ -114,7 +114,7 @@ export function initMapWindow(window, svc) {
 	// :48–52 — the area's row name from MAPNAME's STRING column.
 	const mapTable = svc.loadTable?.("MAPNAME") ?? null;
 	if (!mapTable) Log(LogLevel.WARNING, "pst/GUIMA", "InitMapWindow: MAPNAME.2DA did not load");
-	// The cell is a strref, and SetText resolves a number as one (GUIScript.cpp:1342–1344).
+	// The cell is a strref, and SetText resolves a number as one (GUIScript.cpp:1340–1342).
 	const mapName = mapTable ? tableGetValue(mapTable, getGameString(svc, 1), "STRING") : "";
 	const label = window.getControl(0x10000005);
 	if (typeof mapName === "number") setTextRef(label, mapName, svc);
@@ -171,7 +171,7 @@ export function openTravelWindow(travel, svc) {
 	}
 
 	// :78 — Travel is None on the free-browse call, which binds INVALID_VALUE
-	// (GUIScript.cpp:1865–1875).
+	// (GUIScript.cpp:1866–1876).
 	wmap.bindDictVariable("Travel", typeof travel === "number" ? travel >>> 0 : 0xffffffff);
 	wmap.scrollTo?.(new Point(0, 0)); // :80 — center on the current area
 	wmap.setFocus?.(); // :81
@@ -219,7 +219,7 @@ export function noteChanged(svc, edit) {
 	edit?.setFlags(ViewFlags.IgnoreEvents, BitOp.OR); // :94
 	const text = edit?.queryText?.() ?? ""; // :95
 	edit?.setText(""); // :96
-	// :97 — SetBackground is the generic View binding (GUIScript.cpp:2242–2266), so the resref
+	// :97 — SetBackground is the generic View binding (GUIScript.cpp:2243–2267), so the resref
 	// is resolved through SpriteFromPy before it reaches the view.
 	if (edit) viewSetBackground(edit, "MAMOSED1", svc.gs ?? svc);
 	const posX = svc.getVar?.("MapControlX") ?? 0; // :98

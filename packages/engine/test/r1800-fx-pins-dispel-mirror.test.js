@@ -86,7 +86,7 @@ function dispelTarget() {
 	return a;
 }
 
-test("op 220 DispelSchool removes by level with RL_MATCHSCHOOL (FXOpcodes.cpp:6308), in fx_dispel_school (:6306–6310)", () => {
+test("op 220 DispelSchool removes by level with RL_MATCHSCHOOL (FXOpcodes.cpp:6342), in fx_dispel_school (:6306–6310)", () => {
 	const reg = setup();
 	const a = dispelTarget();
 	const e = fx({ Opcode: 220, Parameter1: 3, Parameter2: 42 });
@@ -95,7 +95,7 @@ test("op 220 DispelSchool removes by level with RL_MATCHSCHOOL (FXOpcodes.cpp:63
 	assert.equal(RL.MATCHSCHOOL, 2, "EffectQueue.h:45–48");
 });
 
-test("op 221 DispelSecondaryType uses RL_MATCHSECTYPE (FXOpcodes.cpp:6314), in fx_dispel_secondary_type (:6312–6316)", () => {
+test("op 221 DispelSecondaryType uses RL_MATCHSECTYPE (FXOpcodes.cpp:6348), in fx_dispel_secondary_type (:6312–6316)", () => {
 	const reg = setup();
 	const a = dispelTarget();
 	const e = fx({ Opcode: 221, Parameter1: 4, Parameter2: 7 });
@@ -103,7 +103,7 @@ test("op 221 DispelSecondaryType uses RL_MATCHSECTYPE (FXOpcodes.cpp:6314), in f
 	assert.deepEqual(a.fxqueue.calls.removeLevelEffects, [[4, RL.MATCHSECTYPE, 7, a]]);
 });
 
-test("ops 229/230 DispelSchool|SecondaryType One add RL_REMOVEFIRST (FXOpcodes.cpp:6426), in fx_dispel_school_one (:6424–6428) and fx_dispel_secondary_type_one (:6432–6436)", () => {
+test("ops 229/230 DispelSchool|SecondaryType One add RL_REMOVEFIRST (FXOpcodes.cpp:6460), in fx_dispel_school_one (:6424–6428) and fx_dispel_secondary_type_one (:6432–6436)", () => {
 	const reg = setup();
 	const a = dispelTarget();
 	assert.equal(
@@ -125,7 +125,7 @@ test("ops 229/230 DispelSchool|SecondaryType One add RL_REMOVEFIRST (FXOpcodes.c
 	);
 });
 
-test("op 58 low word picks the level dispel: 0 = remove everything (FXOpcodes.cpp:2645)", () => {
+test("op 58 low word picks the level dispel: 0 = remove everything (FXOpcodes.cpp:2657)", () => {
 	const reg = setup();
 	const a = dispelTarget();
 	a.inventory.empty = true;
@@ -138,7 +138,7 @@ test("op 58 low word picks the level dispel: 0 = remove everything (FXOpcodes.cp
 	assert.deepEqual(a.inventory.removed, [], "the item branch needs Parameter2 > 2");
 });
 
-test("op 58 low word 1/2 hand the level to DispelEffects (FXOpcodes.cpp:2666–2674)", () => {
+test("op 58 low word 1/2 hand the level to DispelEffects (FXOpcodes.cpp:2678–2686)", () => {
 	const reg = setup();
 	const a = dispelTarget();
 	a.inventory.empty = true;
@@ -155,7 +155,7 @@ test("op 58 low word 1/2 hand the level to DispelEffects (FXOpcodes.cpp:2666–2
 	assert.deepEqual(a.fxqueue.calls.removeLevelEffects, []);
 });
 
-test("op 58 magic-weapon branch is gated on Parameter2 > 2 and the upper word (FXOpcodes.cpp:2647–2664)", () => {
+test("op 58 magic-weapon branch is gated on Parameter2 > 2 and the upper word (FXOpcodes.cpp:2659–2676)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(58);
 	const slot = Inventory.getMagicSlot();
@@ -182,7 +182,7 @@ test("op 58 magic-weapon branch is gated on Parameter2 > 2 and the upper word (F
 	assert.deepEqual(a.fxqueue.calls.removeLevelEffects, [[0xffffffff, RL.DISPELLABLE, 0, a]]);
 });
 
-test("op 58 upper word 1 never dispels the weapon (FXOpcodes.cpp:2655)", () => {
+test("op 58 upper word 1 never dispels the weapon (FXOpcodes.cpp:2667)", () => {
 	const reg = setup();
 	const a = dispelTarget();
 	reg
@@ -193,7 +193,7 @@ test("op 58 upper word 1 never dispels the weapon (FXOpcodes.cpp:2655)", () => {
 	assert.equal(a.fxqueue.calls.dispelEffects.length, 1);
 });
 
-test("op 58 upper word 2 rolls dispel chance with max(1, any active caster level) (FXOpcodes.cpp:2657–2662)", () => {
+test("op 58 upper word 2 rolls dispel chance with max(1, any active caster level) (FXOpcodes.cpp:2669–2674)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(58);
 
@@ -222,7 +222,7 @@ test("op 58 upper word 2 rolls dispel chance with max(1, any active caster level
 	assert.deepEqual(d.fxqueue.calls.rollDispelChance, [], "NO_DISPEL vetoes the roll");
 });
 
-test("op 119 MirrorImage: 2–8 images by wizard level, Parameter2 ⇒ reflection (FXOpcodes.cpp:3885)", () => {
+test("op 119 MirrorImage: 2–8 images by wizard level, Parameter2 ⇒ reflection (FXOpcodes.cpp:3900)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(119);
 
@@ -252,7 +252,7 @@ test("op 119 MirrorImage: 2–8 images by wizard level, Parameter2 ⇒ reflectio
 	}
 });
 
-test("op 119 falls back to getAnyActiveCasterLevel when the wizard level is 0 (FXOpcodes.cpp:3892–3894)", () => {
+test("op 119 falls back to getAnyActiveCasterLevel when the wizard level is 0 (FXOpcodes.cpp:3907–3909)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.fxqueue = new EffectQueue({ resolveEffect });
@@ -265,7 +265,7 @@ test("op 119 falls back to getAnyActiveCasterLevel when the wizard level is 0 (F
 	assert.equal(a.getStat(IE.IE_MIRRORIMAGES), 5, "9 / 3 + 2");
 });
 
-test("op 119 bumps an existing MirrorImageModifier instead of stacking (FXOpcodes.cpp:3896–3904)", () => {
+test("op 119 bumps an existing MirrorImageModifier instead of stacking (FXOpcodes.cpp:3911–3919)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.fxqueue = new EffectQueue({ resolveEffect });
@@ -301,7 +301,7 @@ test("op 119 bumps an existing MirrorImageModifier instead of stacking (FXOpcode
 	assert.equal(existing.TimingMode, FX_DURATION.INSTANT_PERMANENT);
 });
 
-test("op 159 MirrorImageModifier: dead veto, zero images veto, PST state, spell states (FXOpcodes.cpp:5079)", () => {
+test("op 159 MirrorImageModifier: dead veto, zero images veto, PST state, spell states (FXOpcodes.cpp:5106)", () => {
 	// dead veto
 	let reg = setup();
 	let a = new Actor({});

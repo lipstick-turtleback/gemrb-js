@@ -2,7 +2,7 @@
 // The Debug drawer's save transfer against real game data: capture the running BG2:EE game
 // with the engine's own save writer, wrap it in the debug bundle, import that bundle into a
 // fresh save store, and load it with a fresh boot. Everything in between is the engine's own
-// save/load path (SaveGameIterator.cpp:387–450, Interface.cpp:3895–3948), so a passing run
+// save/load path (SaveGameIterator.cpp:387–450, Interface.cpp:3893–3946), so a passing run
 // means the file the Export button writes is a real, loadable save — not a summary of one.
 
 import assert from "node:assert/strict";

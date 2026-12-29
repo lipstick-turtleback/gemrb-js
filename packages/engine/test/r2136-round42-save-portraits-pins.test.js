@@ -1,10 +1,10 @@
 // r2136 — SL39-F4, re-measured: the saved portraits are gated on the video driver, not broken.
 //
 // `SaveGameIterator::DoSaveGame` writes one `PORTRT<i>` per PC from `Actor::CopyPortrait(true)`
-// (`SaveGameIterator.cpp:421–435` → `Actor.cpp:6478–6485` → `ImageMgr::GetSprite2D`). In the port
+// (`SaveGameIterator.cpp:421–435` → `Actor.cpp:6518–6525` → `ImageMgr::GetSprite2D`). In the port
 // that last step is `BMPImporter.getSprite2D`, which asks for `services.videoDriver ?? VideoDriver`
 // (`BMPImporter.js:260–282`); `VideoDriver` is the engine-wide binding that `Interface::InitVideo`
-// (`Interface.cpp:1086` → `initVideo`) installs, so a headless boot leaves it null and *every*
+// (`Interface.cpp:1087` → `initVideo`) installs, so a headless boot leaves it null and *every*
 // image answers null. The round-39 lane read that null as a defect; it is the harness.
 //
 // Pinned here, both halves:
@@ -13,7 +13,7 @@
 //   `SaveGameIterator.cpp:131–141` (`SaveGame.getPortrait`);
 // - without a driver, `copyPortrait` answers null and no `PORTRTn.bmp` is written, which is the
 //   measurement the old row mistook for a bug;
-// - `Actor.copyPortrait`'s "none" guard compares caselessly (`ResRef`, `Actor.cpp:6481`), so the
+// - `Actor.copyPortrait`'s "none" guard compares caselessly (`ResRef`, `Actor.cpp:6521`), so the
 //   shipped `"None"` spelling hits it.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -42,7 +42,7 @@ function makeLogger(errors) {
 		return String(f).replace(/\{\}/g, () => String(a[i++]));
 	};
 	return {
-		// warnings too: the headless boot's "No Video Driver Available" is a WARNING (Interface.cpp:1091)
+		// warnings too: the headless boot's "No Video Driver Available" is a WARNING (Interface.cpp:1092)
 		warning: (origin, f, ...a) => errors.push(`[W ${origin}] ${fmt(f, a)}`),
 		debug() {},
 		message() {},
@@ -111,7 +111,7 @@ test("r2136 EE: a save carries PORTRTn.bmp when a video driver exists (the brows
 	const { hero, dir } = await saveWithPortrait(eng, root, "P0");
 	const slotPath = join(root, "save", dir);
 
-	assert.ok(hero.copyPortrait(true), "CopyPortrait(true) answers a sprite (Actor.cpp:6478–6485)");
+	assert.ok(hero.copyPortrait(true), "CopyPortrait(true) answers a sprite (Actor.cpp:6518–6525)");
 	const written = readdirSync(slotPath).find((f) => f.toUpperCase() === "PORTRT0.BMP");
 	assert.ok(
 		written,
@@ -175,7 +175,7 @@ test("r2136 EE: headless, the same save writes no portrait — the driver is the
 	);
 });
 
-test("r2136: copyPortrait's 'none' guard is caseless (Actor.cpp:6480–6481)", async () => {
+test("r2136: copyPortrait's 'none' guard is caseless (Actor.cpp:6520–6521)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const actor = new Actor({});
 	const sprite = { kind: "sprite" };

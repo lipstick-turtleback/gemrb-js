@@ -167,7 +167,7 @@ export function createButton(win, id, x, y, w, h) {
 
 /** InitOptionButton (MenuWindow.py:65–79) — tooltip, keymap hotkey and the
  * OPT_BTN var association. SetHotKey(name, True) repoints OnPress at the keymap
- * function (GUIScript.cpp:2986–2996), so the click and the hotkey share one
+ * function (GUIScript.cpp:2987–2997), so the click and the hotkey share one
  * handler exactly like upstream. */
 export function initOptionButton(win, index, svc, hotKey = true) {
 	const table = optionTables(svc);
@@ -458,7 +458,7 @@ function bindEnhancedButtons(win, svc) {
 export function bindMenuWindow(win, svc) {
 	setupMenuWindowControls(win, svc, true); // MessageWindow.py:60 — Gears = 1
 	const refreshDial = makeDialRefresher(svc);
-	// Clock.UpdateClock runs when the game hour changes (Game.cpp:1444) and on
+	// Clock.UpdateClock runs when the game hour changes (Game.cpp:1448) and on
 	// top-window open/close; the host repaint hook re-runs the dial check.
 	function refresh() {
 		return refreshDial();

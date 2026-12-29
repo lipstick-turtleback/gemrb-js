@@ -2,11 +2,11 @@
 // r1689 wave-10 effects-tail LOW pins:
 //   W10-ITEM-7  the core dualClass strips the old class's casting (DualClass.py:167–172)
 //   W10-ITEM-8  ReactivateBaseClass lives in the core and levelUpActor runs it
-//               (LevelUp.py:485–491, :506–601)
+//               (LevelUp.py:476–482, :506–601)
 //   W10-ITEM-15 the item caster level is the miscrule read (Item.cpp:66) and the Damage
 //               opcode an effects.ids lookup that reports a missing seam (Item.cpp:255)
 //   W10-OPC-17  the DisplayString over-colour law and the V1 Parameter1 width are pinned
-//               (FXOpcodes.cpp:4540, EFFImporter.cpp:87–88)
+//               (FXOpcodes.cpp:4561, EFFImporter.cpp:87–88)
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Effect, FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
@@ -119,7 +119,7 @@ function stubBook() {
 	return book;
 }
 
-/** An Actor whose class is a PC class (hasPlayerClass → getClassLevelInfo, Actor.cpp:10649). */
+/** An Actor whose class is a PC class (hasPlayerClass → getClassLevelInfo, Actor.cpp:10723). */
 function pcActor() {
 	const actor = new Actor({
 		gameData: { getClassLevelInfo: () => ({ playerClass: true, multiclass: 0 }) },
@@ -208,7 +208,7 @@ test("W10-ITEM-8: ReactivateBaseClass restores profs, THAC0, saves and slots", (
 					queryFieldSigned: (row) =>
 						row === 8 ? IE.IE_PROFICIENCYLONGSWORD : IE.IE_PROFICIENCYLONGBOW,
 				},
-				// LevelUp.py:552 — `ThacoTable.GetValue(Classes[1]-1, Level[1]-1)`: a ROW index of the
+				// LevelUp.py:543 — `ThacoTable.GetValue(Classes[1]-1, Level[1]-1)`: a ROW index of the
 				// old class's CLASSID minus one (FIGHTER is CLASSID 1 in TABLES) and a COLUMN index of
 				// level-1 (LVL34-1, r2128).
 				thac0: {
@@ -235,7 +235,7 @@ test("W10-ITEM-8: ReactivateBaseClass restores profs, THAC0, saves and slots", (
 	);
 	assert.deepEqual(restored, { name: "FIGHTER", level: 5 });
 	assert.deepEqual(applied, [[true, "Proficiency", (3 << 3) | 3, IE.IE_PROFICIENCYLONGSWORD]]);
-	assert.equal(actor.getBase(IE.IE_TOHIT), 9, "the better THAC0 wins (LevelUp.py:552–557)");
+	assert.equal(actor.getBase(IE.IE_TOHIT), 9, "the better THAC0 wins (LevelUp.py:543–548)");
 	assert.deepEqual(
 		[0, 1, 2, 3, 4].map((i) => actor.getBase(IE.IE_SAVEVSDEATH + i)),
 		[10, 11, 12, 12, 12],
@@ -328,7 +328,7 @@ test("W10-ITEM-15: an unwired resolveEffect seam is reported, not silently BG2",
 });
 
 test("W10-OPC-17: the DisplayString over-colour is Parameter2 and V1 Parameter1 is unsigned", () => {
-	// FXOpcodes.cpp:4540 — `target->overColor = Color(fx->Parameter2)` is the only writer
+	// FXOpcodes.cpp:4561 — `target->overColor = Color(fx->Parameter2)` is the only writer
 	const reg = new OpcodeRegistry();
 	reg.registerOpcodes(
 		buildFxOpcodes({
@@ -370,7 +370,7 @@ test("W10-OPC-17: the DisplayString over-colour is Parameter2 and V1 Parameter1 
 	assert.deepEqual(
 		{ r: overColor.r, g: overColor.g, b: overColor.b },
 		{ r: expected.r, g: expected.g, b: expected.b },
-		"overColor is Color(Parameter2) (FXOpcodes.cpp:4540)",
+		"overColor is Color(Parameter2) (FXOpcodes.cpp:4561)",
 	);
 	// and not Parameter1 (the strref): a different tint must give a different colour
 	const other = new Color(0x00ff00);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // PST-SAVE-2 (writer half): PutHeader's V2_2 arms, PutActorIWD2, PutIWD2Spellpage and the V2_2
-// section table (CREImporter.cpp:2011–2236, 2393–2431, 2590–2786), plus WriteChrHeader (:503–617).
+// section table (CREImporter.cpp:2016–2241, 2393–2431, 2590–2786), plus WriteChrHeader (:503–617).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";

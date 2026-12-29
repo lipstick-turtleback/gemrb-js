@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/magic/spellcasting.md §"Saving throws, probability, and resistance":
 // the 2E save arithmetic and the branch the page used to flatten.
-//   if (!third) {                       // classic BG2 — Actor.cpp:3287–3310
+//   if (!third) {                       // classic BG2 — Actor.cpp:3297–3320
 //     ret = cached d20 + modifier + GetStat(IE_LUCK);
 //     if (fx && sfx) ret = AdjustSaveVsSchool(ret, fx.PrimaryType, sfx);   // Parameter2 1/2/else
 //     success = ret >= GetStat(savingThrows[type]);                        // "reaches" it
@@ -18,7 +18,7 @@ import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 
 const third = (f) => f === GFFlags.RULES_3ED;
 
-/** The five save stats, in the order `getSavingThrow`'s type index uses (Actor.cpp:3276). */
+/** The five save stats, in the order `getSavingThrow`'s type index uses (Actor.cpp:3286). */
 const SAVE_STATS = [
 	IE.IE_SAVEVSSPELL,
 	IE.IE_SAVEVSBREATH,
@@ -106,7 +106,7 @@ test("3E rules drop Luck and the table; the stat becomes a bonus against 10 + le
 	assert.equal(lowDC.getSavingThrow(0, 0, { ...effect(3), SpellLevel: 0 }), true, "12 >= 10");
 });
 
-test("the school rewrite is the one term that survives into 3E (Actor.cpp:3367)", () => {
+test("the school rewrite is the one term that survives into 3E (Actor.cpp:3377)", () => {
 	const stats = { [SAVE_STATS[0]]: 2 };
 	const plain = defender({ stats, thirdEdition: true });
 	assert.equal(plain.getSavingThrow(0, 0, effect(3)), false, "12 < 13 without a record");

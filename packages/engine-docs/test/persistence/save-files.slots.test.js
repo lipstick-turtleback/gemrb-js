@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins packages/engine-docs/mechanics/persistence/save-files.md §1 ("What a save slot is"):
 // the slot root is PathJoin(config.SavePath, SaveDir()) with SaveDir() the game's
-// `SaveDir` token, default "save" (core/SaveGameIterator.cpp:175–178,267,553), and a
+// `SaveDir` token, default "save" (core/SaveGameIterator.cpp:175–178,267,558), and a
 // written slot folder is `{index:09d}-{slotname}` with the slotname read from column 0
-// of the SAVEGAME row `index` (SaveGameIterator.cpp:345,573–590).
+// of the SAVEGAME row `index` (SaveGameIterator.cpp:345,578–595).
 //
 // The label comes from the vendored GemRB bg2 pack, so the example directory the page
 // quotes (000000000-Auto-Save) is checked against the table that really ships it
@@ -127,7 +127,7 @@ test("the reader still accepts a folder the game wrote without nine-digit paddin
 
 test("a named save whose slot name cannot be a folder is refused with a logged reason", (t) => {
 	// SAVE-1 (2026-12-14, rule 12): `CreateSaveGame`'s upstream refusal is only the empty
-	// StringView (SaveGameIterator.cpp:629–631); the port's `validSlotName` guard is an
+	// StringView (SaveGameIterator.cpp:634–636); the port's `validSlotName` guard is an
 	// addition, so it must say what it refused and why — a bare `return GEM_ERROR` left the
 	// GUI's Save button doing nothing after it had already closed the dialog.
 	mount(t);

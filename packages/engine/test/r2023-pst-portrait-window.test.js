@@ -4,7 +4,7 @@
 // HP bar per slot switched between the clipped picture and the "hp / max" text by that slot's
 // `Health Bar Settings` bit, and a two-cycle portrait animation (still `PPPANN` held for a random
 // 500–10000 ms, then one time in thirty the animated partner). GemRB resolves the name per game
-// type (GUIScript.cpp:13232–13245), so `GAME_SCRIPT_MODULES.pst.PortraitWindow` is PST's.
+// type (GUIScript.cpp:13253–13266), so `GAME_SCRIPT_MODULES.pst.PortraitWindow` is PST's.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -172,7 +172,7 @@ test("the cycle follows the state, most severe first (PortraitWindow.py:98–111
 	}
 });
 
-test("the still is a one-sprite list animation whose fps is the duration (GUIScript.cpp:3610–3619)", () => {
+test("the still is a one-sprite list animation whose fps is the duration (GUIScript.cpp:3611–3620)", () => {
 	const window = fakeWindow();
 	// roll(1, 20, 0) == 1 → duration = 500 + 500 * 0 = 500 ms; one frame → 2 fps.
 	const svc = fakeSvc({ pcs: { 1: { hp: 10, maxHP: 10 } }, window, rolls: [1] });

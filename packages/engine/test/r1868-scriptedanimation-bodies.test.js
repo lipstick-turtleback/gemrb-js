@@ -1,5 +1,5 @@
 // ScriptedAnimation's three load-bearing bodies, second slice of §7.2 item 5 (r1868):
-// UpdatePhase (ScriptedAnimation.cpp:435–520, the `goto retry` state machine),
+// UpdatePhase (ScriptedAnimation.cpp:434–520, the `goto retry` state machine),
 // UpdateDrawingState (:550–585) and Draw (:586–649, the flag/tint chain).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -74,6 +74,34 @@ const phaseCtx = (over = {}) => {
 	}
 	return { ctx, anim };
 };
+
+test("REF096-4: a VVC skips zero brightness and passes byte intensity to its light", () => {
+	for (const lightZ of [0, 0x180]) {
+		const { ctx } = phaseCtx({
+			justCreated: true,
+			flags: IE_VVC.LIGHTSPOT,
+			time: 350,
+			starttime: 50,
+		});
+		let calls = 0;
+		Object.assign(ctx, {
+			LightX: 20,
+			LightY: 10,
+			LightZ: lightZ,
+			videoDriver: {
+				createSprite(_region, pixels) {
+					calls++;
+					return { pixels };
+				},
+			},
+		});
+		ScriptedAnimation.prototype.updatePhase.call(ctx);
+		assert.equal(ctx.justCreated, false);
+		assert.equal(calls, lightZ ? 1 : 0);
+		if (lightZ) assert.equal(ctx.light.pixels[115], 0x40ffffff);
+		else assert.equal(ctx.light, null);
+	}
+});
 
 test("UpdatePhase: an uninitialised VVC logs and reports itself expired (:439–441)", () => {
 	const { ctx } = phaseCtx({ justCreated: true, phase: P_NOTINITED });

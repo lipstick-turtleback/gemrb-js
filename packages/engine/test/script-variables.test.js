@@ -159,7 +159,7 @@ test("point variables round-trip unsigned coordinate halves", () => {
 		runtime.variables.checkPointVariable(sender, "GLOBALpoint"),
 		new Point(65534, 1),
 	);
-	// GSUtils.cpp:1856–1860 — an invalid scope yields val 0, i.e. Point(0,0), never null
+	// GSUtils.cpp:1890–1894 — an invalid scope yields val 0, i.e. Point(0,0), never null
 	const missing = runtime.variables.checkPointVariable(sender, "MISSINGpoint");
 	assert.ok(missing instanceof Point);
 	assert.equal(missing.x, 0);
@@ -357,7 +357,7 @@ const vruntime = (map) => ({
 	},
 });
 
-test("BitCheck (Triggers.cpp:507–530) / Xor (Triggers.cpp:615)", () => {
+test("BitCheck (Triggers.cpp:511–534) / Xor (Triggers.cpp:619)", () => {
 	const r = vruntime({ flags: 0b1010 });
 	assert.equal(
 		vh.bitcheck(null, vtrig({ string0Parameter: "flags", int0Parameter: 0b1000 }), r),
@@ -409,7 +409,7 @@ test("BitCheck (Triggers.cpp:507–530) / Xor (Triggers.cpp:615)", () => {
 	assert.equal(vh.xor(null, vtrig({ string0Parameter: "flags", int0Parameter: 0b1111 }), r), 1);
 });
 
-test("GlobalOrGlobal/GlobalAndGlobal/GlobalBAndGlobal/Exact/GlobalBitGlobal (Triggers.cpp:542–606)", () => {
+test("GlobalOrGlobal/GlobalAndGlobal/GlobalBAndGlobal/Exact/GlobalBitGlobal (Triggers.cpp:546–610)", () => {
 	const r = vruntime({ a: 0b1100, b: 0b1010, zero: 0 });
 	assert.equal(
 		vh.globalorglobal(null, vtrig({ string0Parameter: "a", string1Parameter: "zero" }), r),
@@ -470,7 +470,7 @@ test("GlobalOrGlobal/GlobalAndGlobal/GlobalBAndGlobal/Exact/GlobalBitGlobal (Tri
 	);
 });
 
-test("TriggerSetGlobal sets and returns 1 (Triggers.cpp:608–613)", () => {
+test("TriggerSetGlobal sets and returns 1 (Triggers.cpp:612–617)", () => {
 	const map = {};
 	const r = vruntime(map);
 	assert.equal(

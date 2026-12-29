@@ -152,7 +152,7 @@ test("day/night schedule gating via appearance × timeslice (:204)", () => {
 	};
 	const { mgr, sources } = mgrStub({ game });
 	const day = mainAmbient("AMB01");
-	day.appearance = ((1 << 18) - 1) ^ ((1 << 6) - 1); // bits 6-18 (AREImporter.cpp:501)
+	day.appearance = ((1 << 18) - 1) ^ ((1 << 6) - 1); // bits 6-18 (AREImporter.cpp:492)
 	mgr.setAmbients([day]);
 
 	// hour 0 is outside the day bits → disabled (:204); delay clamps to the minute (:173)

@@ -95,7 +95,7 @@ test("StartLoadScreen aliases the window and bar and shows a random hint (LoadSc
 test("the authored LoadMos wins over the random GTRSK fallback (LoadScreen.py:53)", () => {
 	const { win } = guils();
 	// GemRB.GetGameString(STR_LOADMOS) is the Game::LoadMos LeaveAreaLUA's second
-	// resref wrote (Actions.cpp:3204) — the loading picture is authored, not rolled.
+	// resref wrote (Actions.cpp:3207) — the loading picture is authored, not rolled.
 	const svc = svcFor(win, { getGameString: (index) => (index === 0 ? "gtrsk004" : "") });
 	StartLoadScreen(svc);
 	assert.deepEqual(svc.pictures, ["gtrsk004"]);

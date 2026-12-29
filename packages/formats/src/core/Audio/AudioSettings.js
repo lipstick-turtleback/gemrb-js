@@ -20,7 +20,7 @@ import { AudioPlaybackConfig, AudioPoint } from "./PlaybackConfig.js";
 
 /** SFXChannel (AudioSettings.h:14–42): the audio mixer channels; `count` is the
  * channel-index sentinel. CharN are derived from Char0 by party index. Used by
- * DisplayStringCore's voice channel choice (GSUtils.cpp:523–531), Projectile
+ * DisplayStringCore's voice channel choice (GSUtils.cpp:525–533), Projectile
  * (Missile) and ScriptedAnimation (Hits) sounds. */
 export const SFXChannel = Object.freeze({
 	NARRATOR: 0, // :15
@@ -101,7 +101,7 @@ export class AudioSettings {
 	constructor(seams = {}) {
 		this.dictionary = seams.dictionary ?? null;
 		// EnumArray<SFXChannel,int> channels (h:74) — default-constructed: all 0
-		// until ReadSoundChannelsTable (Interface.cpp:957–980) fills them.
+		// until ReadSoundChannelsTable (Interface.cpp:958–981) fills them.
 		this.channels = new Array(SFXChannel.COUNT).fill(0);
 		// h:75 — Size screenSize { 640, 480 }
 		this.screenSize = { width: 640, height: 480 };

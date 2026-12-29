@@ -3,7 +3,7 @@
 // describes: SetBase writes BaseStats[IE_TOHIT] (CombatInfo.cpp:228–235),
 // RefreshTotal mirrors the sum into Modified[IE_TOHIT] (:207–214), HandleFxBonus
 // negates under ReverseToHit (:278–294), and fx_to_hit_modifier's three branches
-// (FXOpcodes.cpp:2551–2579) including the unsigned wrap in MOD_PERCENT (:2570).
+// (FXOpcodes.cpp:2563–2591) including the unsigned wrap in MOD_PERCENT (:2570).
 // Literal vectors only: the expectation is computed from the arithmetic in the
 // comment beside it, never by re-running the same method twice.
 import assert from "node:assert/strict";

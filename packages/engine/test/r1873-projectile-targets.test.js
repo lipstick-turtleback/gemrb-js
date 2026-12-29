@@ -3,7 +3,7 @@
 // SpawnChild's SPCCOLDL four-follower fan and its APF_FILL spot replay, the missing-default-
 // projectile refusal, and GetTarget's empty-payload check against a REAL EffectQueue (the
 // cluster pin used a stub with an `effects` array, which is the port's internal shape).
-// Read against Projectile.cpp:1189–1300, :1560–1672 and :340–380.
+// Read against Projectile.cpp:1192–1303, :1560–1672 and :340–380.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -50,7 +50,7 @@ const captureLogs = (fn) => {
 	return { lines, result };
 };
 
-// ── SecondaryTarget's wall pass (Projectile.cpp:1226–1246) ─────────────────
+// ── SecondaryTarget's wall pass (Projectile.cpp:1229–1249) ─────────────────
 
 test("SecondaryTarget: the wall pass counts every candidate and remembers real hits (:1226–1246)", () => {
 	const touched = [];
@@ -135,7 +135,7 @@ test("SecondaryTarget: a wall's radius is max(ExplosionRadius, TriggerRadius)/8 
 	assert.equal(seen, 25, "max(40, 200) / 8 = 25");
 });
 
-// ── SpawnChild (Projectile.cpp:1560–1672) ──────────────────────────────────
+// ── SpawnChild (Projectile.cpp:1550–1662) ──────────────────────────────────
 
 /** A recording child stub. */
 const childStub = (children) => {

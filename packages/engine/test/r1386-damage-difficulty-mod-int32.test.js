@@ -1,4 +1,4 @@
-// r1386 — Actor::Damage's difficulty adjustment (Actor.cpp:4363) is
+// r1386 — Actor::Damage's difficulty adjustment (Actor.cpp:4401) is
 // `damage += (damage * adjustmentPercent) / 100` on SIGNED ints: the product
 // wraps as int32 (Math.imul) and the division truncates toward zero.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -20,7 +20,7 @@ function mkTarget(pct) {
 	return t;
 }
 
-test("r1386 difficulty mod wraps the product as signed int32 (Actor.cpp:4363)", () => {
+test("r1386 difficulty mod wraps the product as signed int32 (Actor.cpp:4401)", () => {
 	const t = mkTarget(100);
 	// C++ int: 0x08000000 * 100 = 13421772800, mod 2^32 = 536870912, /100 trunc = 5368709
 	// -> dmg = 0x08000000 + 5368709 = 139586437

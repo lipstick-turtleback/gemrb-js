@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins the tick numbers in packages/engine-docs/mechanics/verification/worked-examples.md
 // §"Casting, saves, and recurring effects" (the poison/regeneration paragraph)
-// against fx_set_regenerating_state (plugins/FXOpcodes/FXOpcodes.cpp:3478–3537):
+// against fx_set_regenerating_state (plugins/FXOpcodes/FXOpcodes.cpp:3490–3549):
 //   * FirstApply records the deadline Parameter5 = gameTime + Parameter1 × timeStep
 //     (:3488–3508), so a one-second effect applied at tick 30 records 45;
 //   * the guard is `nextHeal >= gameTime → skip` (:3493–3494), i.e. strict: the
@@ -62,7 +62,7 @@ function oneSecondFx() {
 	};
 }
 
-test("a one-second regeneration applied at tick 30 records deadline 45 (FXOpcodes.cpp:3507)", () => {
+test("a one-second regeneration applied at tick 30 records deadline 45 (FXOpcodes.cpp:3519)", () => {
 	const ctx = clock(30);
 	const tgt = target();
 	const fx = oneSecondFx();
@@ -71,7 +71,7 @@ test("a one-second regeneration applied at tick 30 records deadline 45 (FXOpcode
 	assert.deepEqual(tgt.heals, [], "FirstApply never heals (:3528–3531)");
 });
 
-test("the deadline guard is strict: no heal on 45, one on 46 (FXOpcodes.cpp:3493–3494)", () => {
+test("the deadline guard is strict: no heal on 45, one on 46 (FXOpcodes.cpp:3505–3506)", () => {
 	const ctx = clock(45);
 	const tgt = target();
 	const fx = oneSecondFx();
@@ -91,7 +91,7 @@ test("the deadline guard is strict: no heal on 45, one on 46 (FXOpcodes.cpp:3493
 	assert.equal(fx.Parameter5, 61, "the next deadline is 46 + 15");
 });
 
-test("the following heal is 62, not 61 (FXOpcodes.cpp:3493, :3507)", () => {
+test("the following heal is 62, not 61 (FXOpcodes.cpp:3505, :3507)", () => {
 	const ctx = clock(61);
 	const tgt = target();
 	const fx = oneSecondFx();
@@ -106,7 +106,7 @@ test("the following heal is 62, not 61 (FXOpcodes.cpp:3493, :3507)", () => {
 	assert.equal(fx.Parameter5, 77, "62 + 15");
 });
 
-test("the cadence multiplier scales the step, not the deadline (FXOpcodes.cpp:3485)", () => {
+test("the cadence multiplier scales the step, not the deadline (FXOpcodes.cpp:3497)", () => {
 	// Parameter4 = 2 is a two-second cadence: 2 × 15 = 30 ticks per heal.
 	const ctx = clock(30);
 	const tgt = target();

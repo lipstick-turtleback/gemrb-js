@@ -29,7 +29,7 @@ const cre = (o) => Object.assign(new CREItem(), o);
 const sto = (o) => Object.assign(new STOItem(), o);
 const F = StoreActionFlags;
 
-test("CREItem defaults + CopySTOItem + ResolveExpiry (Inventory.h:145–181)", () => {
+test("CREItem defaults + CopySTOItem + ResolveExpiry (Inventory.h:146–182)", () => {
 	const c = new CREItem();
 	assert.equal(c.Weight, -1, "invalid weight default");
 	assert.deepEqual(c.Usages, [0, 0, 0]);

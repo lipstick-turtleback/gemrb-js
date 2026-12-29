@@ -33,9 +33,9 @@ function mkActor(hp, maxhp = hp, area = {}) {
 }
 
 test("SP33-1: MaximumHPModifier's percent arm multiplies in ieDword", () => {
-	// FXOpcodes.cpp:1702 — `GetSafeStat(IE_HITPOINTS) * fx->Parameter1 / 100`: both operands are
+	// FXOpcodes.cpp:1709 — `GetSafeStat(IE_HITPOINTS) * fx->Parameter1 / 100`: both operands are
 	// ieDword, so the product wraps and the division is unsigned. `Actor::SetBase` then clamps a
-	// positive overflow through ClampStat (Actor.cpp:2505–2522, :2563).
+	// positive overflow through ClampStat (Actor.cpp:2508–2525, :2563).
 	const pct = (hp, p1) => {
 		const a = mkActor(hp);
 		desc("MaximumHPModifier").fn(null, a, {
@@ -59,15 +59,17 @@ test("SP33-1: MaximumHPModifier's percent arm multiplies in ieDword", () => {
 });
 
 test("SP33-2: the blur offset casts the movement rate to int and wraps the product", () => {
-	// Actor.cpp:8644–8645 / :8783–8784 — `OrientdX[face] * (int) Modified[IE_MOVEMENTRATE] / 20`.
+	// Actor.cpp:8704–8725 — moving offsets scale the negated products by 1/20 horizontally and 3/80 vertically.
 	const OrientdX = [0, -4, -7, -9, -10, -9, -7, -4, 0, 4, 7, 9, 10, 9, 7, 4];
 	const OrientdY = [10, 9, 7, 4, 0, -4, -7, -9, -10, -9, -7, -4, 0, 4, 7, 9];
-	const cpp = (c, rate) => Math.trunc(Math.imul(c, rate | 0) / 20);
+	const cpp = (c, rate, y = false) =>
+		Math.trunc(Math.imul(-c * (y ? 3 : 1), rate | 0) / (y ? 80 : 20));
 	const box = (face, rate) => {
 		const a = mkActor(100, 100, null); // no area: getElevation answers 0
 		a.Pos = { x: 100, y: 100 };
 		a.Modified[IE.IE_MIRRORIMAGES] = 0;
 		a.setOrientation(face, false);
+		a.isInMovingStance = () => true;
 		a.Modified[IE.IE_STATE_ID] = IE.STATE_BLUR;
 		a.Modified[IE.IE_MOVEMENTRATE] = rate >>> 0;
 		a.updateDrawingRegion();
@@ -82,8 +84,8 @@ test("SP33-2: the blur offset casts the movement rate to int and wraps the produ
 				box(face, rate),
 				{
 					// `| 0` also folds the -0 that `-3 * 0` produces (an int field has no -0)
-					x: Math.min(0, -3 * cpp(OrientdX[face], rate)) | 0,
-					y: Math.min(0, -3 * cpp(OrientdY[face], rate)) | 0,
+					x: Math.min(0, 3 * cpp(OrientdX[face], rate)) | 0,
+					y: Math.min(0, 3 * cpp(OrientdY[face], rate, true)) | 0,
 				},
 				`face ${face}, rate 0x${rate.toString(16)}`,
 			);
@@ -96,7 +98,7 @@ test("SP33-2: the blur offset casts the movement rate to int and wraps the produ
 });
 
 test("SP33-3: HPPercentLT's threshold is an unsigned product", () => {
-	// FXOpcodes.cpp:6620–6622 — `hp < (IsVariable * GetStat(IE_MAXHITPOINTS)) / 100`.
+	// FXOpcodes.cpp:6654–6656 — `hp < (IsVariable * GetStat(IE_MAXHITPOINTS)) / 100`.
 	const fires = (hp, maxhp, pct) => {
 		const target = mkActor(hp, maxhp);
 		const casts = [];
@@ -129,7 +131,7 @@ test("SP33-3: HPPercentLT's threshold is an unsigned product", () => {
 });
 
 test("SP33-4: WingBuffet moves by the wrapped int product, per axis", () => {
-	// FXOpcodes.cpp:6810–6811 — `coords[dir][i] * (signed) fx->Parameter1 * ticks / 16 | 12`.
+	// FXOpcodes.cpp:6844–6845 — `coords[dir][i] * (signed) fx->Parameter1 * ticks / 16 | 12`.
 	const coords = [
 		[0, 12],
 		[-4, 9],

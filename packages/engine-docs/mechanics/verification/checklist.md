@@ -76,7 +76,7 @@ Suggested result columns:
 
 | Case              | Data and configuration               | GemRB rule and citation               | Expected → observed                 | Reproduction                          | Outcome        |
 | ----------------- | ------------------------------------ | ------------------------------------- | ----------------------------------- | ------------------------------------- | -------------- |
-| COM-02 / equality | Synthetic, BG2 ReverseToHit, no Luck | `core/Scriptable/Actor.cpp:7562–7574` | THAC0 17, defense 5, roll 12 → miss | Fixed d20; record HP before and after | Fill after run |
+| COM-02 / equality | Synthetic, BG2 ReverseToHit, no Luck | `core/Scriptable/Actor.cpp:7602–7614` | THAC0 17, defense 5, roll 12 → miss | Fixed d20; record HP before and after | Fill after run |
 
 Run the relevant focused tests first. Before committing any changes,
 use the full verification sequence in [AGENTS.md](../../../../AGENTS.md).
@@ -112,8 +112,8 @@ Use [character creation](../characters/character-creation.md),
 - [ ] **NEW-04 Placement.** Trace `START` → `STARTARE` and
       `STARTPOS`: `START`'s row selects the XPOS/YPOS/AREA _labels_,
       `STARTPOS` is read by those row labels and column `slot − 1`
-      (`core/Game.cpp:395–396` is `ip = InParty - 1`; the column is read at
-      `:419–420`), and `STARTARE` by the
+      (`core/Game.cpp:398–399` is `ip = InParty - 1`; the column is read at
+      `:422–423`), and `STARTARE` by the
       AREA label whose first cell is the area. Verify normal demo slot 1
       is AR0602, (3741, 2801), south. Test a different slot, missing rotation,
       preview, named entrance, and save restore separately.

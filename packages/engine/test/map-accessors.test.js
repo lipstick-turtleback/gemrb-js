@@ -13,7 +13,7 @@ import { IE_CONTAINER_PILE } from "../src/core/Scriptable/Container.js";
 const bareMap = (fields = {}, services = {}) =>
 	Object.assign(Object.create(AreaMap.prototype), { services, ...fields });
 
-test("FadeSparkle fades or empties only the first matching particle (Map.cpp:3315–3328)", () => {
+test("FadeSparkle fades or empties only the first matching particle (Map.cpp:3308–3321)", () => {
 	const particle = (x) => ({
 		phase: -1,
 		matchPos: (p) => p.x === x,
@@ -32,7 +32,7 @@ test("FadeSparkle fades or empties only the first matching particle (Map.cpp:331
 	assert.equal(particles[0].phase, P_EMPTY);
 });
 
-test("GetNextPile skips non-pile containers and advances the index (Map.cpp:777–788)", () => {
+test("GetNextPile skips non-pile containers and advances the index (Map.cpp:759–770)", () => {
 	const containers = [
 		{ containerType: 1 },
 		{ containerType: IE_CONTAINER_PILE },
@@ -45,7 +45,7 @@ test("GetNextPile skips non-pile containers and advances the index (Map.cpp:777�
 	assert.equal(map.getNextPile(first.index).pile, null);
 });
 
-test("GetNextTrap / GetTrapCount count dormant traps; flags 1 finds AOE clouds (Map.cpp:874–907)", () => {
+test("GetNextTrap / GetTrapCount count dormant traps; flags 1 finds AOE clouds (Map.cpp:856–889)", () => {
 	const pro = (waiting, Extension = null) => ({ isWaitingForTrigger: () => waiting, Extension });
 	const projectiles = [pro(true), pro(false, {}), pro(false), pro(true)];
 	const map = bareMap({ projectiles });
@@ -55,7 +55,7 @@ test("GetNextTrap / GetTrapCount count dormant traps; flags 1 finds AOE clouds (
 	assert.equal(aoe.iter, 2);
 });
 
-test("AddAnimation and AddVVCell keep height / y order (Map.cpp:1588–1600,2532–2536)", () => {
+test("AddAnimation and AddVVCell keep height / y order (Map.cpp:1570–1582,2525–2529)", () => {
 	const map = bareMap({ animations: [], vvcCells: [] });
 	for (const h of [5, 1, 3]) map.addAnimation({ Name: `A${h}`, getHeight: () => h });
 	assert.deepEqual(
@@ -71,7 +71,7 @@ test("AddAnimation and AddVVCell keep height / y order (Map.cpp:1588–1600,2532
 	);
 });
 
-test("HasVVCCell returns the longest remaining duration at a point (Map.cpp:2503–2523)", () => {
+test("HasVVCCell returns the longest remaining duration at a point (Map.cpp:2496–2516)", () => {
 	const sca = (duration, frame) => ({
 		getSequenceDuration: () => duration,
 		getCurrentFrame: () => frame,
@@ -90,7 +90,7 @@ test("HasVVCCell returns the longest remaining duration at a point (Map.cpp:2503
 	assert.equal(map.hasVVCCell("NONE", here), 0);
 });
 
-test("SpawnsAlive only counts living, scheduled spawned actors (Map.cpp:2210–2220)", () => {
+test("SpawnsAlive only counts living, scheduled spawned actors (Map.cpp:2201–2211)", () => {
 	const actor = (valid, Spawned) => ({ validTarget: () => valid, Spawned });
 	assert.equal(bareMap({ actors: [actor(false, true), actor(true, false)] }).spawnsAlive(), false);
 	assert.equal(bareMap({ actors: [actor(true, true)] }).spawnsAlive(), true);
@@ -102,7 +102,7 @@ test("GetReverbProperties falls back to the generic preset (Map.cpp:244–251)",
 	assert.equal(bareMap({ reverb: { properties } }).getReverbProperties(), properties);
 });
 
-test("AdjustPositionNavmap snaps through the searchmap tile centre (Map.cpp:2673–2678)", () => {
+test("AdjustPositionNavmap snaps through the searchmap tile centre (Map.cpp:2666–2671)", () => {
 	const seen = [];
 	const map = bareMap();
 	map.adjustPosition = (smpt) => {
@@ -117,7 +117,7 @@ test("AdjustPositionNavmap snaps through the searchmap tile centre (Map.cpp:2673
 	assert.deepEqual(seen[1], [0, 0], "C++ division truncates toward zero");
 });
 
-test("HandleAutopauseForVisible ORs IF_TRIGGER_AP into the flags (Map.cpp:1704–1716)", async () => {
+test("HandleAutopauseForVisible ORs IF_TRIGGER_AP into the flags (Map.cpp:1686–1698)", async () => {
 	const { IF, Scriptable } = await import("../src/core/Scriptable/Scriptable.js");
 	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const pauses = [];
@@ -142,10 +142,10 @@ test("SetInternalFlag keeps the flags on an unknown BitOp (globals.h:228–250)"
 	assert.equal(s.InternalFlags, 5);
 });
 
-test("ResolveTerrainSound picks the material column of a case-insensitive group (Map.cpp:648–676)", () => {
-	const rows = ["HEADER0", "HEADER1", "WAL_04"];
+test("ResolveTerrainSound picks the material column of a case-insensitive group (Map.cpp:630–658)", () => {
+	const rows = ["PASSABLE", "SOUND", "OTHER"];
 	const terrain = {
-		getRowCount: () => rows.length,
+		getRowIndex: (name) => rows.indexOf(name),
 		getRowName: (r) => rows[r],
 		queryField: (r, c) => `${rows[r]}_${c}`,
 	};
@@ -154,12 +154,12 @@ test("ResolveTerrainSound picks the material column of a case-insensitive group 
 		{ tileProps: { queryMaterial: (sp) => (seen.push([sp.x, sp.y]), 3) } },
 		{ gameData: { loadTable: () => terrain } },
 	);
-	assert.equal(map.resolveTerrainSound("wal_04", new Point(40, 30)), "WAL_04_3");
+	assert.equal(map.resolveTerrainSound("sound", new Point(40, 30)), "SOUND_3");
 	assert.deepEqual(seen, [[2, 2]], "queried at the searchmap point");
 	assert.equal(map.resolveTerrainSound("OTHER", new Point(0, 0)), "");
 });
 
-test("PurgeArea keeps critical pile items and drops emptied piles' stencils (Map.cpp:2025–2082)", async () => {
+test("PurgeArea keeps critical pile items and drops emptied piles' stencils (Map.cpp:2028–2073)", async () => {
 	const { IE_INV_ITEM } = await import("../src/core/Inventory.js");
 	const slots = [{ Flags: IE_INV_ITEM.CRITICAL }, { Flags: 0 }];
 	const pile = {
@@ -188,7 +188,7 @@ test("PurgeArea keeps critical pile items and drops emptied piles' stencils (Map
 	assert.equal(stencils.size, 0, "upstream erases the stencil of every container visited");
 });
 
-test("Sparkle builds a Particles system ordered by height (Map.cpp:3330–3380)", async () => {
+test("Sparkle builds a Particles system ordered by height (Map.cpp:3323–3373)", async () => {
 	const { SPARKLE_PUFF, SPARKLE_SHOWER } = await import("../src/core/Map.js");
 	const { SP_PATH, SP_SPAWN, SP_TYPE, P_GROW } = await import("../src/core/Particles.js");
 	const made = [];
@@ -217,9 +217,9 @@ test("Sparkle builds a Particles system ordered by height (Map.cpp:3330–3380)"
 	assert.equal(puff.owner, map);
 });
 
-test("GetNextActor walks Display then RunScripts, newest first, then null (Map.cpp:790–809)", () => {
+test("GetNextActor walks Display then RunScripts, newest first, then null (Map.cpp:772–791)", () => {
 	const map = bareMap({ runQueue: ["r0", "r1"], displayQueue: ["d0"] });
-	// DrawMap starts at q = Display with index = its size (Map.cpp:1027–1029)
+	// DrawMap starts at q = Display with index = its size (Map.cpp:1009–1011)
 	let cur = { q: 1, index: 1 };
 	const seen = [];
 	for (;;) {
@@ -235,7 +235,7 @@ test("GetNextActor walks Display then RunScripts, newest first, then null (Map.c
 	assert.equal(empty.getNextActor(1, 0).actor, "r0");
 });
 
-test("WallsIntersectingRegion buckets by 640x480 groups and splits by PointBehind (Map.cpp:1238–1288)", async () => {
+test("WallsIntersectingRegion buckets by 640x480 groups and splits by PointBehind (Map.cpp:1220–1270)", async () => {
 	const { Region } = await import("@gemrb-js/formats/core/Region.js");
 	const wall = (name, x, y, { disabled = false, behind = false } = {}) => ({
 		name,
@@ -278,7 +278,7 @@ test("WallsIntersectingRegion buckets by 640x480 groups and splits by PointBehin
 	assert.equal(neg.x, -10);
 });
 
-test("PlayAreaSong: day/night -2, -1 continuation, process-wide silence, battle counter (Map.cpp:2222–2281)", async () => {
+test("PlayAreaSong: day/night -2, -1 continuation, process-wide silence, battle counter (Map.cpp:2213–2272)", async () => {
 	const { GFFlags } = await import("@gemrb-js/formats/core/globals.js");
 	const calls = [];
 	const playlists = { 0: "*", 5: "DAYSONG", 6: "NIGHTSNG", 7: "BATTLE", 8: "*", 9: "BAD" };
@@ -343,7 +343,7 @@ test("PlayAreaSong: day/night -2, -1 continuation, process-wide silence, battle 
 	]);
 });
 
-test("SetAmbients/SetupAmbients/SetBackground/SetTileMapProps (Map.cpp:239–242,2747–2768,3484–3490)", () => {
+test("SetAmbients/SetupAmbients/SetBackground/SetTileMapProps (Map.cpp:239–242,2740–2761,3477–3483)", () => {
 	const calls = [];
 	const ambientMgr = {
 		removeAmbients: (a) => calls.push(["remove", a]),
@@ -432,7 +432,7 @@ test("DrawPortal keeps one EF03TPR3 VVC alive at an enabled portal (Map.cpp:401�
 	assert.equal(made[1][1].ZOffset, 15);
 });
 
-test("VVC wall stencil lifts only IE_VVC_HEIGHT (0x4) animations, not LIGHTSPOT (0x2) (Map.cpp:1420–1430)", async () => {
+test("VVC wall stencil lifts only IE_VVC_HEIGHT (0x4) animations, not LIGHTSPOT (0x2) (Map.cpp:1402–1412)", async () => {
 	const { Region } = await import("@gemrb-js/formats/core/Region.js");
 	const points = [];
 	const map = bareMap({});

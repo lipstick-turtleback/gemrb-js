@@ -6,7 +6,7 @@
 // called with the facade first (the port's `(gs, …)` convention), a string entry is resolved
 // by `callAlias` at *call* time (GUIScript.js:4800–4813), which is what lets a seam appear on
 // the facade after the install. A missing seam is logged, never a silent no-op: upstream
-// `Log(ERROR, "GUIScript", "Missing function: {} from {}", …)` (GUIScript.cpp:13420–13424) and
+// `Log(ERROR, "GUIScript", "Missing function: {} from {}", …)` (GUIScript.cpp:13441–13445) and
 // the port's `"<name>: the facade has no '<seam>' seam; the call does nothing"`.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -115,11 +115,11 @@ const absent = !existsSync(ORACLE) && "GemRB checkout absent";
 test("every METH_NOARGS row takes no script argument — the flag and the port agree", {
 	skip: absent,
 }, () => {
-	// The oracle's flag column, read from the rows themselves (GUIScript.cpp:12810–13097).
+	// The oracle's flag column, read from the rows themselves (GUIScript.cpp:12830–13118).
 	const noArgs = [
 		...readFileSync(ORACLE, "utf8").matchAll(/^\tMETHOD\(([A-Za-z0-9_]+), METH_NOARGS\),/gmu),
 	].map((match) => match[1]);
-	assert.equal(noArgs.length, 26, "26 of the 279 rows are METH_NOARGS");
+	assert.equal(noArgs.length, 27, "27 of the 280 rows are METH_NOARGS");
 
 	const portSource = readFileSync(
 		new URL("../../../engine/src/plugins/GUIScript/GUIScript.js", import.meta.url),
@@ -141,20 +141,20 @@ test("every METH_NOARGS row takes no script argument — the flag and the port a
 	const tally = (kind) => [...shape.values()].filter((value) => value === kind).length;
 	assert.deepEqual(
 		[tally("inline"), tally("bare"), tally("alias")],
-		[10, 3, 13],
-		"10 inline arrows, 3 bare references and 13 facade aliases",
+		[11, 3, 13],
+		"11 inline arrows, 3 bare references and 13 facade aliases",
 	);
-	// Of the ten arrows, one declares no parameter at all and nine name the facade; both
+	// Of the eleven arrows, one declares no parameter at all and ten name the facade; both
 	// shapes are arity 0 for the script, and the page quotes the split. Round 38 moved
 	// CloseRighthandStore from `() =>` to `(gs) =>`: upstream's row is METH_NOARGS
-	// (GUIScript.cpp:12825), but its body saves the open bag through `gamedata->SaveStore`
+	// (GUIScript.cpp:12845), but its body saves the open bag through `gamedata->SaveStore`
 	// (:6707), and the port's `gs` is how that store is reached (STORE17-F10).
 	const declared = [...shape]
 		.filter(([, kind]) => kind === "inline")
 		.map(([name]) => PY_BINDINGS[name].length);
 	assert.deepEqual(
 		[declared.filter((n) => n === 0).length, declared.filter((n) => n === 1).length],
-		[1, 9],
-		"one `() => …` and nine `(gs) => …`",
+		[1, 10],
+		"one `() => …` and ten `(gs) => …`",
 	);
 });

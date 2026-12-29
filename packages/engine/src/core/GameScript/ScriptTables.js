@@ -7,7 +7,7 @@
 // Ledger: docs/engine/ledger/port-manifest.json · docs/engine/port-files.md
 // End GemRB port metadata
 
-// GameScript.cpp:1284–1801. Resource loading is supplied by the caller.
+// GameScript.cpp:1288–1801. Resource loading is supplied by the caller.
 
 import { DebugMode, inDebugMode } from "@gemrb-js/formats/core/Debug.js";
 import { GFFlags } from "@gemrb-js/formats/core/globals.js";
@@ -42,7 +42,7 @@ import { statTriggerLinks } from "./StatTriggerLinks.js";
 import { travelActionLinks } from "./TravelLinks.js";
 import { variableActionLinks, variableTriggerLinks } from "./VariableLinks.js";
 
-/** FindLink (GameScript.cpp:1285–1299) compares a prefix up to the opening paren.
+/** FindLink (GameScript.cpp:1289–1303) compares a prefix up to the opening paren.
  * The upstream table lists shorter/exact names before longer ones (e.g. setname before
  * setnamelessclass, floatmessage before floatmessagefixed), so an exact match is preferred
  * first to reproduce that ordering regardless of link-array registration order. */
@@ -52,7 +52,7 @@ function findLink(symbol, links) {
 	return links.find(([link]) => link === name) ?? links.find(([link]) => link.startsWith(name));
 }
 
-/** printFunction (GameScript.cpp:1323–1331) — the diagnostic symbol format:
+/** printFunction (GameScript.cpp:1327–1335) — the diagnostic symbol format:
  * `AppendFormat("{} {:*^{}}", value, str, len)` with `len = str.find_first_of('(')`, or
  * `"{} {}"` when there is no paren. A fmt field narrower than its text does **not**
  * truncate (it only pads a shorter one), and `str` always carries that `(` at `len`, so
@@ -62,7 +62,7 @@ export function printFunction(symbol, value) {
 	return `${value} ${symbol}`;
 }
 
-// GameScript.cpp:588,663,849,949–952,974,1105–1108: these names
+// GameScript.cpp:592,667,853,953–956,978,1109–1112: these names
 // share a C++ function pointer. Preserve that identity when binding IDS rows;
 // wrapper functions otherwise report false collisions for ordinary synonyms.
 // Exported for the link-census test (r1336-…-census.test.js).
@@ -75,7 +75,7 @@ export const actionAliases = new Map([
 	["createcreatureobjectcopyeffect", "createcreatureobjectcopy"],
 	["playdeadinterruptable", "playdeadinterruptible"],
 	// EE synonym symbols share the classic C++ function (GemRB actionnames table,
-	// GameScript.cpp:503,514,613,700,702–709,876–881,944,962,1035,1108). Binding
+	// GameScript.cpp:507,518,617,704,706–713,880–885,948,966,1039,1112). Binding
 	// them to the same handler instance avoids false IDS collisions.
 	["addmapnotecolor", "addmapnote"],
 	["addxpworthonce", "addxpworth"],
@@ -90,23 +90,23 @@ export const actionAliases = new Map([
 	["reallyforcespellpointres", "reallyforcespellpoint"],
 	["setcutscenelite", "setcursorstate"],
 	["setglobalrandomplus", "setglobalrandom"],
-	// GameScript.cpp:599,1065 — "createvisualeffectobjectSticky" and
+	// GameScript.cpp:603,1069 — "createvisualeffectobjectSticky" and
 	// "stickysinisterpoof" both bind GameScript::CreateVisualEffectObjectSticky.
 	["createvisualeffectobjectsticky", "stickysinisterpoof"],
 	["startcutsceneex", "startcutscene"],
 	["useitemslotability", "useitem"],
-	// GameScript.cpp:819–821: both names bind GameScript::MoveToSavedLocation.
+	// GameScript.cpp:823–825: both names bind GameScript::MoveToSavedLocation.
 	["movetosavedlocationn", "movetosavedlocation"],
 	// PSTEE-5: PST:EE lists each pair at one ACTION.IDS value, and upstream binds both names to one
-	// function, so its collision check (GameScript.cpp:1460–1465) stays silent: SetFaction
-	// (:558,957), SetTeam (:564,1003), RunAwayFrom (:916–917), ReallyForceSpell (:875,879).
+	// function, so its collision check (GameScript.cpp:1464–1469) stays silent: SetFaction
+	// (:562,957), SetTeam (:568,1003), RunAwayFrom (:920–921), ReallyForceSpell (:879,879).
 	["changefaction", "setfaction"],
 	["changeteam", "setteam"],
 	["runawayfromex", "runawayfrom"],
 	["reallyforcespelllevel", "reallyforcespell"],
 	// Port extension (PSTEE-5, audit-pstee-actions-triggers-2026-12-14.md): PST:EE's
 	// StartCutScenePST(S:CutScene*,I:Value*) "seems to work like StartCutSceneEx" (IESDP
-	// _data/actions/459-pstee.yml), which GemRB binds to StartCutScene (GameScript.cpp:1035).
+	// _data/actions/459-pstee.yml), which GemRB binds to StartCutScene (GameScript.cpp:1039).
 	["startcutscenepst", "startcutscene"],
 	// Port deviation (PSTEE-16, rule 25): RunToSavedPlace() (IESDP 460-pstee: "return to their home
 	// location, running … overridden by SavePlace()") is RunToSavedLocation with no object
@@ -142,8 +142,8 @@ function createOpcodeTable(kind, limit, symbols, links, log) {
 		(symbol.toLowerCase().includes("o:") ? (isTrigger ? TF_HAS_OBJECT : AF_HAS_OBJECT) : 0);
 	const entries = kind === "object" ? symbols.entries.toReversed() : symbols.entries;
 
-	// SetupTriggers / SetupActions / SetupObjects (GameScript.cpp:1383–1553).
-	// upstream logs "Trigger/action/object {} ({}) is too high, ignoring" (:1395/:1456/:1511)
+	// SetupTriggers / SetupActions / SetupObjects (GameScript.cpp:1387–1557).
+	// upstream logs "Trigger/action/object {} ({}) is too high, ignoring" (:1399/:1456/:1511)
 	const kindWord = kind === "trigger" ? "Trigger" : kind;
 	for (const { value, symbol } of entries) {
 		const id = opcode(value);
@@ -163,15 +163,15 @@ function createOpcodeTable(kind, limit, symbols, links, log) {
 					log("message", `${symbol} supersedes RestParty at ${kind} ${id} (EE)`);
 				} else {
 					// "{} is in collision with " + printFunction(…, i): the trigger block names the
-					// **existing** symbol (poi->Name, :1404), the action and object blocks name the
-					// new one (:1464, :1521) — the two spellings differ when their prototypes do.
+					// **existing** symbol (poi->Name, :1408), the action and object blocks name the
+					// new one (:1468, :1525) — the two spellings differ when their prototypes do.
 					log(
 						"warning",
 						`${symbol} is in collision with ${printFunction(isTrigger ? link[0] : symbol, id)}`,
 					);
 				}
 			} else if (inDebugMode(isTrigger ? DebugMode.TRIGGERS : DebugMode.ACTIONS)) {
-				// :1407–1411,:1467–1471,:1524–1528 — the synonym DEBUG line the port dropped
+				// :1411–1415,:1471–1475,:1528–1532 — the synonym DEBUG line the port dropped
 				log("debug", `${symbol} is a synonym of ${printFunction(symbol, id)}`);
 			}
 		} else if (link) {
@@ -186,28 +186,28 @@ function createOpcodeTable(kind, limit, symbols, links, log) {
 	for (const { id, symbol, value } of missing) {
 		const existing = handlers[id];
 		if (existing) {
-			// CheckSynonym (GameScript.cpp:1373–1381, called at :1438/:1494/:1546) is a plain
+			// CheckSynonym (GameScript.cpp:1377–1385, called at :1442/:1494/:1546) is a plain
 			// two-string Log — `"{} is a synonym of {}"` with the symbol and the *link table's*
 			// name for the shared handler (`names[i].Name`), never printFunction(name, i).
 			const linkName = links.find(([, fn]) => fn === existing)?.[0];
 			log("message", `${symbol} is a synonym of ${linkName ?? symbol}`);
 		} else {
-			// GameScript.cpp:1443,1498,1550 — printFunction(table, j) prints
-			// `table->GetValueIndex(j)` **unmasked** (:1333–1341), so a condition trigger
-			// shows 16774 where the port printed the masked 14470… (:1334 vs opcode()).
+			// GameScript.cpp:1447,1502,1554 — printFunction(table, j) prints
+			// `table->GetValueIndex(j)` **unmasked** (:1337–1345), so a condition trigger
+			// shows 16774 where the port printed the masked 14470… (:1338 vs opcode()).
 			log("warning", `Couldn't assign function to ${kind}: ${printFunction(symbol, value)}`);
 		}
 	}
 	return { handlers, flags, metadata, opcode, symbols, links, kind, limit };
 }
 
-/** SetupOverrideActions / SetupOverrideTriggers (GameScript.cpp:1555–1635). */
+/** SetupOverrideActions / SetupOverrideTriggers (GameScript.cpp:1559–1635). */
 function applyOverrides(table, overrides, log) {
 	let nextTriggerObjectID = 0;
 	for (const { value, symbol } of overrides?.entries ?? []) {
 		const id = table.opcode(value);
 		if (id < 0 || id >= table.limit) {
-			// GameScript.cpp:1562/:1601 -- "action/Trigger {} ({}) is too high, ignoring"
+			// GameScript.cpp:1566/:1601 -- "action/Trigger {} ({}) is too high, ignoring"
 			const kindWord = table.kind === "trigger" ? "Trigger" : table.kind;
 			log("error", `${kindWord} ${id} (${symbol}) is too high, ignoring`);
 			continue;
@@ -240,7 +240,7 @@ function applyOverrides(table, overrides, log) {
 				? table.flags[id] !== (defaults | (value & 0x4000 ? TF_CONDITION : 0))
 				: (table.flags[id] & AF_FILE_MASK) !== (defaults & AF_FILE_MASK);
 			if (table.handlers[id] !== handler || differs) {
-				// GameScript.cpp:1575–1577,1620–1624 — "{} overrides existing action "
+				// GameScript.cpp:1579–1581,1620–1624 — "{} overrides existing action "
 				// + printFunction(existing table row); the port has no symbol index
 				// lookup here, so it prints the incoming symbol as upstream's else-limb does.
 				log("message", `${symbol} overrides existing ${table.kind} ${printFunction(symbol, id)}`);
@@ -252,12 +252,12 @@ function applyOverrides(table, overrides, log) {
 	return nextTriggerObjectID;
 }
 
-/** LoadActionFlags (GameScript.cpp:1341–1370) / SetupSavedTriggers (:1637–1664). */
+/** LoadActionFlags (GameScript.cpp:1345–1374) / SetupSavedTriggers (:1637–1664). */
 function applyFlags(table, symbols, name, flag, log) {
 	for (const { value, symbol } of symbols.entries.toReversed()) {
 		const id = table.opcode(value);
 		if (id < 0 || id >= table.limit) {
-			// GameScript.cpp:1359 -- "{} action {} ({}) is too high, ignoring"
+			// GameScript.cpp:1363 -- "{} action {} ({}) is too high, ignoring"
 			const kindWord = table.kind === "trigger" ? "Trigger" : table.kind;
 			log("error", `${name} ${kindWord} ${id} (${symbol}) is too high, ignoring`);
 		} else if (!table.handlers[id]) {
@@ -396,7 +396,7 @@ export function initializeIEScript({
 	const loadActionFlags = (name, flag, required = false) => {
 		const symbols = loadSymbol(name);
 		if (symbols) applyFlags(actions, symbols, name, flag, log);
-		else if (required) error("GameScript", "Couldn't find {} symbols!", name); // GameScript.cpp:1346
+		else if (required) error("GameScript", "Couldn't find {} symbols!", name); // GameScript.cpp:1350
 	};
 	const dlginst = loadSymbol("dlginst");
 	if (dlginst) {

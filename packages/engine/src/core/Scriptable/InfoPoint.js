@@ -80,7 +80,7 @@ export class InfoPoint extends Highlightable {
 				: 0;
 	}
 
-	/** TileMap.cpp:242–266, AREImporter.cpp:615–699. */
+	/** TileMap.cpp:246–270, AREImporter.cpp:606–690. */
 	static fromARE(record, map, services = map.services) {
 		if (record.bogus) return null;
 		const info = new InfoPoint(services);
@@ -90,7 +90,7 @@ export class InfoPoint extends Highlightable {
 		info.OriginalName = record.name;
 		const { x, y, w, h } = record.bbox;
 		const bbox = new Region(x, y, w, h);
-		// AREImporter.cpp:619–627 — degenerate polygon (vertexCount <= 1) with an invalid
+		// AREImporter.cpp:610–618 — degenerate polygon (vertexCount <= 1) with an invalid
 		// ARE bbox: approximate a small bounding box around the use point
 		if (!record.polygon && bbox.size.isInvalid?.()) {
 			const up = toPoint(record.usePoint);
@@ -119,7 +119,7 @@ export class InfoPoint extends Highlightable {
 		info.KeyResRef = record.keyResRef;
 		info.TalkPos = toPoint(record.talkPos);
 		info.DialogName = record.dialogName ?? ieStrRef.INVALID;
-		// AREImporter.cpp:688–694 — "PST has garbage here and there": the gate is
+		// AREImporter.cpp:679–685 — "PST has garbage here and there": the gate is
 		// `ResRef::IsASCII()`, i.e. **no byte with the high bit set** (CString.h:301–304), not
 		// printable ASCII and not a non-empty test. Control bytes pass upstream, so 24 PST:EE
 		// regions keep their authored dialog and a save writes 79 `EnterWav` + 77 `Dialog`
@@ -131,9 +131,9 @@ export class InfoPoint extends Highlightable {
 		};
 		if (asciiRef(record.dialog)) info.setDialog(record.dialog);
 		if (asciiRef(record.enterWav)) info.setEnter(record.enterWav);
-		// AREImporter.cpp:615–699: missing/empty script means no script slot.
+		// AREImporter.cpp:606–690: missing/empty script means no script slot.
 		// A standalone importer may not have the runtime installed yet.
-		// AREImporter.cpp:695–698 tests only IsEmpty() — no "NONE" special case
+		// AREImporter.cpp:686–689 tests only IsEmpty() — no "NONE" special case
 		if (record.script && services.scriptRuntime) info.setScript(record.script, 0);
 		return info;
 	}
@@ -249,7 +249,7 @@ export class InfoPoint extends Highlightable {
 		const travel = this.Type === ScriptableType.ST_TRAVEL;
 		const range =
 			this.services.scriptRuntime?.maxOperatingDistance ??
-			(this.svc().hasFeature(GFFlags.AREA_OVERRIDE) ? 120 : 40); // GameScript.cpp:53,1744
+			(this.svc().hasFeature(GFFlags.AREA_OVERRIDE) ? 120 : 40); // GameScript.cpp:57,1744
 		const bbox = this.outline?.BBox ?? this.BBox;
 		const inside = this.outline
 			? (travel && bbox.pointInside(actor.Pos)) || this.outline.pointIn(actor.Pos)

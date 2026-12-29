@@ -193,7 +193,7 @@ function mkSvc(session, { gameType = "bg2ee", winInv = null } = {}) {
 	return svc;
 }
 
-test("r1919: SetupItems' label text is per family (GUISTORE.py:1711–1727)", () => {
+test("r1919: SetupItems' label text is per family (GUISTORE.py:1712–1728)", () => {
 	// A normal shop row without an inventory window: the itemnamecost caption (10162).
 	let svc = mkSvc(mkSession(mkStore()), {});
 	let win = mkShoppingWindow(new WindowManager());
@@ -245,7 +245,7 @@ test("r1919: a steal row's caption follows the same law; only the unclaimed game
 	assert.equal(svc.tokens.get("ITEMNAME"), "100");
 });
 
-test("r1919: the close-container button's redraw is BG2/EE-only (GUISTORE.py:1266–1276)", () => {
+test("r1919: the close-container button's redraw is BG2/EE-only (GUISTORE.py:1267–1277)", () => {
 	// The Init half is unconditional (24892 + DISABLED, :400–403)…
 	let svc = mkSvc(mkSession(mkStore()), { gameType: "bg1", winInv: winInv() });
 	let win = mkShoppingWindow(new WindowManager());

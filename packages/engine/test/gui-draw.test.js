@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Engine-drawn GUI chain: View::Draw (View.cpp:237–273, 306–308), ScrollView
 // content clip (ScrollView.cpp:72–91), ContentContainer clips + Label + TextArea
-// rasters (TextContainer.cpp:293–341, Label.cpp:25–33, TextArea.cpp:245–250),
+// rasters (TextContainer.cpp:301–349, Label.cpp:25–33, TextArea.cpp:253–258),
 // Window disabled overlay (Window.cpp:158–168) and WindowManager::DrawWindows
 // order (WindowManager.cpp:624–712).
 
@@ -86,8 +86,8 @@ function stubFont(lineHeight = 8) {
 		LineHeight: lineHeight,
 		prints: [],
 		print(rgn, string, alignment, colors, video, point) {
-			// Font::Print prints only what fits the rect (Font.cpp:539–567) and
-			// advances the pen by the printed chars; TextContainer.cpp:234 relies on
+			// Font::Print prints only what fits the rect (Font.cpp:541–569) and
+			// advances the pen by the printed chars; TextContainer.cpp:239 relies on
 			// the returned count to advance charsPrinted.
 			const fit = Math.min(Math.floor(rgn.w / 5), string.length);
 			this.prints.push({
@@ -101,13 +101,13 @@ function stubFont(lineHeight = 8) {
 			return fit;
 		},
 		stringSize(text, metrics) {
-			// mirrors Font::StringSize (Font.cpp:654): metrics mutated in place
+			// mirrors Font::StringSize (Font.cpp:656): metrics mutated in place
 			const fit = Math.min(Math.floor(metrics.size.w / 5), text.length);
 			metrics.numChars = fit;
 			metrics.numLines = 1;
 			return { w: fit * 5, h: lineHeight, numChars: fit, numLines: 1 };
 		},
-		/** StringSizeWidth (Font.cpp:539) — the advance of a whole string. */
+		/** StringSizeWidth (Font.cpp:541) — the advance of a whole string. */
 		stringSizeWidth(text) {
 			return text.length * 5;
 		},
@@ -275,7 +275,7 @@ test("TextContainer clips to its margins and prints one run per colored span", (
 	tc.setMargin({ top: 2, right: 0, bottom: 0, left: 2 });
 	tc.appendText("abcde"); // 30 px content width → 6 chars/line
 	tc.appendSpan("fgh", new Color(255, 0, 0, 255));
-	// Layout regions (TextContainer.cpp:75–147): "abcde" takes 25px of line 1;
+	// Layout regions (TextContainer.cpp:80–152): "abcde" takes 25px of line 1;
 	// the red span starts at the exclusion jump x=25, where only 5px remain —
 	// one char fits there, and `end--` (:177) reserves the rest of the line, so
 	// the narrow region reports [0,0] and the wrapped run starts at char 1.
@@ -293,7 +293,7 @@ test("TextContainer clips to its margins and prints one run per colored span", (
 	);
 
 	tc.draw(video);
-	// View::Draw sets the frame clip first; WillDraw (TextContainer.cpp:293–313)
+	// View::Draw sets the frame clip first; WillDraw (TextContainer.cpp:301–321)
 	// narrows it by the margins. The container keeps its ctor frame (no RESIZE
 	// flags — the TextArea path sets h=0 separately).
 	assert.deepEqual(video.clipHistory[1], new Region(2, 2, 30, 38));
@@ -301,7 +301,7 @@ test("TextContainer clips to its margins and prints one run per colored span", (
 	assert.deepEqual(video.clipHistory[2], new Region(0, 0, 32, 40));
 	assert.deepEqual(video.clipHistory.at(-1), new Region(0, 0, 100, 100));
 
-	// Print advances by the chars that fit the rect (Font.cpp:539–567): line 1
+	// Print advances by the chars that fit the rect (Font.cpp:541–569): line 1
 	// "abcde" plain, then the red span prints "f" into the 5px tail; the rest
 	// wraps to line 2 as "gh".
 	assert.equal(font.prints.length, 3);
@@ -325,10 +325,10 @@ test("TextArea::DrawSelf blits the speaker picture and shrinks the container", (
 	const area = new TextArea(new Region(10, 20, 80, 40), font);
 	root.addSubview(area);
 	area.setSpeakerPicture(new Sprite2D(new Region(0, 0, 30, 20)));
-	assert.equal(area.textContainer.frame.x, 35); // TextArea.cpp:296–298 (pic.w + 5)
+	assert.equal(area.textContainer.frame.x, 35); // TextArea.cpp:304–306 (pic.w + 5)
 	assert.equal(area.textContainer.frame.w, 80 - 35);
 	area.draw(video);
-	// TextArea.cpp:245–250 — one blit at the window-space drawFrame origin
+	// TextArea.cpp:253–258 — one blit at the window-space drawFrame origin
 	assert.deepEqual(
 		video.blits.map((b) => [b.spr === area.speakerPic, b.x, b.y]),
 		[[true, 10, 20]],
@@ -523,7 +523,7 @@ test("Window.draw draws buffer-local; the screen origin rides on the back buffer
 
 test("a view background blits opaque (BlitFlags::NONE), so scrolling erases the old glyphs", () => {
 	// View::DrawBackground (View.cpp:204–235) → BlitSprite(background, dp) with no
-	// flags = BlitFlags::NONE (Video.h:151). A blended/undefined flag leaves ghost
+	// flags = BlitFlags::NONE (Video.h:153). A blended/undefined flag leaves ghost
 	// trails of previously scrolled text under the window background.
 	const video = fakeVideo();
 	const win = new Window(new Region(0, 0, 40, 30));

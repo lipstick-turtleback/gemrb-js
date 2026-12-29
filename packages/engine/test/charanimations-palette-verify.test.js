@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins for the CharAnimations palette batch verified r1221:
-// SetupRGBModification (CharAnimations.cpp:2855–2908), SetupPaperdollColours
+// SetupRGBModification (CharAnimations.cpp:2990–3043), SetupPaperdollColours
 // (:2930–2984), LockPalette (:439–452).
 
 import assert from "node:assert/strict";

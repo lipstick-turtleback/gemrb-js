@@ -1,4 +1,4 @@
-// r1553 — verify Actor.checkOnDeath (Actor.js) against upstream Actor.cpp:5788–5922:
+// r1553 — verify Actor.checkOnDeath (Actor.js) against upstream Actor.cpp:5826–5960:
 // CLEANUP → true; JUSTDIED&&!DUMPED loot drop (disintegrate destroy on difficulty > Core,
 // TNO protagonist keeps gear, DUMPED set, stance anims cleared); dying guard
 // (JUSTDIED/CurrentAction/next action/stance DIE → false); !REALLYDIED → false;
@@ -100,7 +100,7 @@ test("r1553: CLEANUP / loot drop / dying guards (:5788–5816)", () => {
 	assert.equal(a._rec.stanceClears, 1, "ClearCurrentStanceAnims (:5805)");
 
 	// JUSTDIED + disintegrated: destruction only when gameDifficulty > Difficulty::Core
-	// (Core = 3, Actor.cpp:5803 + Actor.h:101–109; default Core, Actor.cpp:103)
+	// (Core = 3, Actor.cpp:5841 + Actor.h:101–109; default Core, Actor.cpp:103)
 	a = mkActor({ flags: IF.JUSTDIED, dmg: DAMAGE.DAMAGE_DISINTEGRATE });
 	a.svc = () => ({
 		gameDifficulty: 3, // Core — NOT past the threshold

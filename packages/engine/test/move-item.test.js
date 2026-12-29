@@ -1,4 +1,4 @@
-// Synthetic pin for MoveItemCore (GSUtils.cpp:646–730): MIC return codes + transfer.
+// Synthetic pin for MoveItemCore (GSUtils.cpp:655–739): MIC return codes + transfer.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -213,7 +213,7 @@ test("GetItemDistance logs missing items without releasing a cache reference", (
 	const runtime = {
 		gameData: { getItem: () => null, freeItem: () => freed++ },
 	};
-	// r1437: upstream message verbatim via the Log seam (GSUtils.cpp:2054)
+	// r1437: upstream message verbatim via the Log seam (GSUtils.cpp:2086)
 	const { lines, result } = captureLogs(() => getItemDistance("MISSING", 0, 0, runtime));
 	assert.equal(result, 0);
 	assert.equal(freed, 0);

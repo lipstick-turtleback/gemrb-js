@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins characters/stat-modifiers.md: the MOD_* arithmetic of Actor::NewStat
-// (Actor.cpp:3404–3457), SetBase's bonus carry (Actor.cpp:2555–2570), ClampStat's
-// one-sided clamp (Actor.cpp:2505–2522) and the out-of-range reads (:441–460, :2545).
+// (Actor.cpp:3414–3467), SetBase's bonus carry (Actor.cpp:2558–2573), ClampStat's
+// one-sided clamp (Actor.cpp:2508–2525) and the out-of-range reads (:441–460, :2545).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Actor } from "@gemrb-js/engine/core/Scriptable/Actor.js";

@@ -10,7 +10,7 @@
 // and the sheet itself comes from the driver (`Sheet = VideoDriver->CreateSprite(SheetRegion,
 // pageData, fmt)`, Font.cpp:126–149). Both matter only when the sheet outlives the glyph
 // set: BAM fonts add every glyph before the first draw, but TTFFont rasterizes lazily
-// (TTFFont.cpp:139–151), so its pages keep growing after the driver has already copied
+// (TTFFont.cpp:141–153), so its pages keep growing after the driver has already copied
 // them into a texture. Without the lock/unlock the driver never re-uploads and every
 // later glyph draws as a blank advance — the "missing letters" seen in the web host.
 //

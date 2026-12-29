@@ -59,7 +59,7 @@ function toMarkup(text, color) {
 /**
  * Every DisplayMessage goes into the text area "MsgSys" (DisplayMessage.cpp:133–138). That window comes after
  * the first words of a game, so they wait for it. Lines of a conversation get there through the engine's own
- * DialogHandler (DialogHandler.cpp:264–269, 420–431) and are only logged here.
+ * DialogHandler (DialogHandler.cpp:273–279, 420–431) and are only logged here.
  * @param {object} eng boot result
  * @param {{ travel: (ref: string) => void }} options `travel` hears of a place that is not read yet
  */

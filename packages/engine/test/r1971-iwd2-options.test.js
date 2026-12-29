@@ -116,7 +116,7 @@ function spySvc({ page = optionsPage(), withAlias = true } = {}) {
 		},
 		isIWD2: () => true,
 		getButtonFont: () => ({}),
-		// setSprites (GUIOPTExtra.py:63–66) only needs the BAM lookup to answer
+		// setSprites (GUIOPTExtra.py:77–80) only needs the BAM lookup to answer
 		gameData: { getFactoryResource: () => null },
 		gameType: "iwd2",
 		// GUIOPT's own openers need enough facade to run

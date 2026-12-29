@@ -1,6 +1,6 @@
 // Round 667 (Batch 290): Inventory used-weapon resolution.
-// Faithful pins for GetUsedWeapon (Inventory.cpp:1561–1597) and
-// GetEquippedExtHeader (Inventory.cpp:1387–1397), on the BG2 slot layout
+// Faithful pins for GetUsedWeapon (Inventory.cpp:1575–1611) and
+// GetEquippedExtHeader (Inventory.cpp:1401–1411), on the BG2 slot layout
 // (quivers 11–14 below melee 35–38, so ammo codes are negative).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -86,7 +86,7 @@ function usedInv() {
 	return i;
 }
 
-test("GetUsedWeapon: equipped main-hand weapon (Inventory.cpp:1585–1596)", () => {
+test("GetUsedWeapon: equipped main-hand weapon (Inventory.cpp:1599–1610)", () => {
 	const i = usedInv();
 	i.setEquipped(3, 0); // weapon slot 38 (sword)
 	const { item, slot } = i.getUsedWeapon(false);
@@ -94,7 +94,7 @@ test("GetUsedWeapon: equipped main-hand weapon (Inventory.cpp:1585–1596)", () 
 	assert.equal(item.ItemResRef, "SW1H01");
 });
 
-test("GetUsedWeapon: magic slot overrides everything (Inventory.cpp:1565–1571)", () => {
+test("GetUsedWeapon: magic slot overrides everything (Inventory.cpp:1579–1585)", () => {
 	const i = usedInv();
 	i.Slots[MAGIC] = cre({ ItemResRef: "MAGE01" });
 	i.setEquipped(3, 0); // sword equipped, but magic slot wins
@@ -106,7 +106,7 @@ test("GetUsedWeapon: magic slot overrides everything (Inventory.cpp:1565–1571)
 	assert.equal(i.getUsedWeapon(false).item.ItemResRef, "SW1H01");
 });
 
-test("GetUsedWeapon: leftorright reads the shield, never the fist (Inventory.cpp:1572–1584)", () => {
+test("GetUsedWeapon: leftorright reads the shield, never the fist (Inventory.cpp:1586–1598)", () => {
 	const i = usedInv();
 	const { item, slot } = i.getUsedWeapon(true);
 	assert.equal(slot, SHIELD);
@@ -118,7 +118,7 @@ test("GetUsedWeapon: leftorright reads the shield, never the fist (Inventory.cpp
 	assert.equal(empty.slot, SHIELD);
 });
 
-test("GetUsedWeapon: equipped quiver resolves to its launcher (Inventory.cpp:1586–1588)", () => {
+test("GetUsedWeapon: equipped quiver resolves to its launcher (Inventory.cpp:1600–1602)", () => {
 	const i = usedInv();
 	i.setEquipped(11 - MELEE, 0); // ammo code -24 → quiver 11 (arrows)
 	const { item, slot } = i.getUsedWeapon(false);
@@ -126,7 +126,7 @@ test("GetUsedWeapon: equipped quiver resolves to its launcher (Inventory.cpp:158
 	assert.equal(item.ItemResRef, "BOW01");
 });
 
-test("GetUsedWeapon: unequipped falls back to the fist (Inventory.cpp:1590–1594)", () => {
+test("GetUsedWeapon: unequipped falls back to the fist (Inventory.cpp:1604–1608)", () => {
 	const i = usedInv();
 	i.setEquipped(IW_NO_EQUIPPED, 0);
 	const { item, slot } = i.getUsedWeapon(false);
@@ -134,7 +134,7 @@ test("GetUsedWeapon: unequipped falls back to the fist (Inventory.cpp:1590–159
 	assert.equal(item.ItemResRef, "FIST01");
 });
 
-test("GetEquippedExtHeader: main-hand weapon header (Inventory.cpp:1387–1397)", () => {
+test("GetEquippedExtHeader: main-hand weapon header (Inventory.cpp:1401–1411)", () => {
 	const i = usedInv();
 	i.setEquipped(3, 0); // sword
 	const ext = i.getEquippedExtHeader(0);

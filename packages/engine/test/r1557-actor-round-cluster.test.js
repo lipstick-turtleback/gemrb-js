@@ -1,11 +1,11 @@
-// r1557 — verify SetBaseAPRandAB (Actor.cpp:6731–6784) and InitRound (:6814–6850) in
+// r1557 — verify SetBaseAPRandAB (Actor.cpp:6771–6824) and InitRound (:6814–6850) in
 // Actor.js against upstream. SetBaseAPRandAB: !third → ToHit base = IE_TOHIT, return 0;
 // per-class SetLevelBAB accumulation with the monk special case (skip in the loop, then
 // barefisted monk BAB with decrement 3 vs rogue-table BAB when armed/armored);
 // BAB2APR already pinned by r1348. InitRound: secondround toggle, attackcount =
 // (GetNumberOfAttacks [+1 on second round]) >> 1, the min-1 rule gated on
 // BaseStats[IE_NUMBEROFATTACKS] != 0 (rats in Candlekeep), roundStart, Autopause(ENDROUND)
-// for InParty — and the upstream combat log line (Actor.cpp:6843) that the port had
+// for InParty — and the upstream combat log line (Actor.cpp:6883) that the port had
 // dropped (restored per rule 12).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -63,7 +63,7 @@ test("r1557: SetBaseAPRandAB — single-class fighter accumulates SetLevelBAB an
 	const apr = a.setBaseAPRandAB(false);
 	assert.equal(a.ToHit.base, 10, "fighter level 10 BAB table entry is 10");
 	assert.equal(a.ToHit.babDecrement, 5);
-	// BAB2APR(10, 5): trunc(9/5)+1 = 2 APR, stored doubled (Actor.cpp:6800–6810)
+	// BAB2APR(10, 5): trunc(9/5)+1 = 2 APR, stored doubled (Actor.cpp:6840–6850)
 	assert.equal(apr, 4);
 });
 
@@ -153,7 +153,7 @@ test("r1557: InitRound — the min-1 APR rule is gated on IE_NUMBEROFATTACKS != 
 	assert.equal(rat.pauses.length, 0, "no ENDROUND autopause for 0 APR");
 });
 
-test("r1557: InitRound — resets the PerformAttack timers and logs the round (Actor.cpp:6843)", () => {
+test("r1557: InitRound — resets the PerformAttack timers and logs the round (Actor.cpp:6883)", () => {
 	const { a } = mkCombatant(4);
 	a.Timers.nextAttack = 55;
 	a.Timers.lastAttack = 66;
@@ -164,7 +164,7 @@ test("r1557: InitRound — resets the PerformAttack timers and logs the round (A
 	assert.equal(a.Timers.nextAttack, 0);
 	assert.equal(a.Timers.lastAttack, 0);
 	const line = lines.find((l) => l.includes("[InitRound]"));
-	assert.ok(line, "upstream logs the round (Actor.cpp:6843)");
+	assert.ok(line, "upstream logs the round (Actor.cpp:6883)");
 	assert.ok(line.startsWith("COMBAT"), "COMBAT level");
 	assert.ok(line.includes("Name: RAT | Attacks: 2 | Start: 12345"), `got: ${line}`);
 });

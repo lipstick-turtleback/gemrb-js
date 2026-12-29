@@ -5,7 +5,7 @@ in another language: file formats, boot, clocks, scripts, movement, combat, magi
 
 - **Every page is proven.** Its test runs the rule in [GemRB.js](../engine), and where the page names a number from the games, reads the
   games. `npm run test:docs:coverage` lists each page with its test.
-- **Every rule says where it is from**, mostly as a line of [GemRB](https://gemrb.org) (`Actor.cpp:7573`).
+- **Every rule says where it is from**, mostly as a line of [GemRB](https://gemrb.org) (`Actor.cpp:7613`).
 
 | Start here                                   | For                                                              |
 | -------------------------------------------- | ---------------------------------------------------------------- |

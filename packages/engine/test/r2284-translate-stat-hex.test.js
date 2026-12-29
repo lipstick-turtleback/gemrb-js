@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2284: TranslateStat parses numbers like upstream's valid_unsignednumber
-// (Interface.cpp:4157, globals.h:203–215 → strtoul base 0). SPLPROT.2da names its
+// (Interface.cpp:4155, globals.h:203–215 → strtoul base 0). SPLPROT.2da names its
 // stats in hex (`0x10a`); the decimal-only test sent them to the symbol table.
 import assert from "node:assert/strict";
 import { test } from "node:test";

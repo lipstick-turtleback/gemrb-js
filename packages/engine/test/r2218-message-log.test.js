@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { getPalette16, setPaletteRows } from "../src/core/Interface.js";
 import { DisplayMessage, ScriptableType } from "../src/index.js";
 
-test("a name takes the low byte of the packed major colour (Interface.h:400, NAMECOLOR-1)", () => {
+test("a name takes the low byte of the packed major colour (Interface.h:402, NAMECOLOR-1)", () => {
 	const row = (r) => ({ colors: Array.from({ length: 16 }, () => ({ r, g: 90, b: 90, a: 255 })) });
 	setPaletteRows(16, [row(100), row(101), row(102)]);
 	const dm = new DisplayMessage({ getPalette16: (i) => getPalette16(i)?.colors });

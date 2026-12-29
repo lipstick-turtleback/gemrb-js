@@ -53,9 +53,9 @@ function engineLinkNames() {
 function upstreamLinkNames() {
 	const cpp = readFileSync(ORACLE, "utf8");
 	// Case-insensitive: the actionnames table carries mixed-case oddities like
-	// "createvisualeffectobjectSticky" (GameScript.cpp:599) that a lowercase-only
+	// "createvisualeffectobjectSticky" (GameScript.cpp:603) that a lowercase-only
 	// pattern silently skipped (round 1461). FindLink compares case-insensitively
-	// (GameScript.cpp:1284–1298), so the engine registers the lowercased symbol.
+	// (GameScript.cpp:1288–1302), so the engine registers the lowercased symbol.
 	return new Set([...cpp.matchAll(/\{\s*"([A-Za-z0-9_]+)"/g)].map((m) => m[1].toLowerCase()));
 }
 
@@ -69,14 +69,14 @@ test("every upstream GameScript.cpp link symbol resolves to an engine link (r133
 
 // Port-only link names. `continuegame`, `disableai` and `waitforvoicechannel` were entries here
 // until r2126: binding a name the oracle's table lacks suppresses both its `NoAction` install and
-// its once-per-action `Unknown Action` warning (`GameScript.cpp:2285–2290`), so they are unbound
+// its once-per-action `Unknown Action` warning (`GameScript.cpp:2318–2323`), so they are unbound
 // again and the dispatcher answers them (PARTY-AI-ACTIONS-2). What remains is one action with a
 // real handler behind it, then the PST:EE extensions.
 const PORT_ONLY_LINKS = new Set([
 	"playsoundthroughvoice", // through the speaker's voice channel = speech playback
 	"playdeadinterruptible", // upstream registers only the "playdeadinterruptable" spelling
 	// PSTEE-5 (decisions.md 2026-12-14): PST:EE's names for handlers GemRB already has.
-	"nearsavedlocationpst", // classic PST's NearSavedLocation(I:Range*) (Triggers.cpp:1660)
+	"nearsavedlocationpst", // classic PST's NearSavedLocation(I:Range*) (Triggers.cpp:1670)
 	"startcutscenepst", // IESDP 459-pstee: works like StartCutSceneEx → StartCutScene
 	// PST:EE-only actions and trigger with no GemRB handler (PSTEE-16, rule-25 port deviations;
 	// audit-pstee-only-actions-2026-12-14.md): built from IESDP + the nearest GemRB mechanism.
@@ -86,7 +86,7 @@ const PORT_ONLY_LINKS = new Set([
 	"randomruncontinuous", // IESDP 402-pstee: RandomWalkContinuous with RunToPoint
 	"runtoobjectfollow", // IESDP 397-pstee: FollowCreature with IF_RUNNING
 	"runtosavedplace", // IESDP 460-pstee: RunToSavedLocation with no object
-	"setportalcursor", // IESDP 393-pstee: PORTAL_CURSOR/PORTAL_TRAVEL bits (Actions.cpp:6642–6685)
+	"setportalcursor", // IESDP 393-pstee: PORTAL_CURSOR/PORTAL_TRAVEL bits (Actions.cpp:6670–6713)
 	"setrenderable", // IESDP 467-pstee: draw-only hide (Actor.renderable)
 	"showfirsttimehelp", // IESDP 468-pstee: undocumented tutorial popup, logged no-op
 ]);
@@ -161,7 +161,7 @@ test("a fresh ScriptRuntime rolls for StartRandomTimer / SetGlobalRandom (S6-04)
 	const { ScriptRuntime } = await import("../src/core/GameScript/GameScript.js");
 	const { roll: coreRoll } = await import("@gemrb-js/formats/core/RNG.js");
 	const runtime = new ScriptRuntime({});
-	// core->Roll is a constructor default now (Interface.cpp:2250–2265), so a runtime
+	// core->Roll is a constructor default now (Interface.cpp:2255–2270), so a runtime
 	// built outside boot still has the dice limb instead of silently producing 0.
 	assert.equal(runtime.roll, coreRoll);
 	const timers = [];

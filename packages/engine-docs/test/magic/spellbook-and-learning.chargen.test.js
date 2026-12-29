@@ -2,9 +2,9 @@
 // The character-creation/level-up half of packages/engine-docs/mechanics/magic/spellbook-and-learning.md.
 // The tree executes no `.py`, so each test drives the port's GUIScript counterpart of the Python
 // function the page cites, with the same inputs, and names the Python span it reproduces:
-//   Spellbook.py:627–633 GetPriestSpellTable  ↔ GUIScripts/Spellbook.js getPriestSpellTable
-//   Spellbook.py:637–662 SetupSpellLevels     ↔ GUIScripts/Spellbook.js setupSpellLevels
-//   Spellbook.py:923–928 IsSorcererKit        ↔ GUIScripts/Spellbook.js isSorcererKit
+//   Spellbook.py:640–646 GetPriestSpellTable  ↔ GUIScripts/Spellbook.js getPriestSpellTable
+//   Spellbook.py:650–675 SetupSpellLevels     ↔ GUIScripts/Spellbook.js setupSpellLevels
+//   Spellbook.py:938–943 IsSorcererKit        ↔ GUIScripts/Spellbook.js isSorcererKit
 //   GemRB.SetMemorizableSpellsCount           ↔ pc.spellbook.setMemorizableSpellsCount
 // The slot table is synthetic: rows are character levels, columns 1..N are spell levels, and the
 // 2DA default (a `*` cell or a missing row) stands in for "no table entry for this level" — the
@@ -105,7 +105,7 @@ function scene({
 	};
 }
 
-test("GetPriestSpellTable falls back from a missing MXSPLDRU to MXSPLPRS outside IWD2 (Spellbook.py:627–633)", (t) => {
+test("GetPriestSpellTable falls back from a missing MXSPLDRU to MXSPLPRS outside IWD2 (Spellbook.py:640–646)", (t) => {
 	t.after(() => resetCommonTables());
 	const { svc } = scene();
 	assert.equal(getPriestSpellTable("MXSPLWIZ", svc), "MXSPLWIZ", "any other table passes through");
@@ -120,7 +120,7 @@ test("GetPriestSpellTable falls back from a missing MXSPLDRU to MXSPLPRS outside
 	resetCommonTables();
 });
 
-test("SetupSpellLevels writes the row's slots and returns their sum, plus one for a specialist (Spellbook.py:637–662)", (t) => {
+test("SetupSpellLevels writes the row's slots and returns their sum, plus one for a specialist (Spellbook.py:650–675)", (t) => {
 	t.after(() => {
 		setGuiDictionary(new Map());
 		resetCommonTables();
@@ -144,7 +144,7 @@ test("SetupSpellLevels writes the row's slots and returns their sum, plus one fo
 	]);
 });
 
-test("a sorcerer kit counts as a specialist school on the EEs (Spellbook.py:652,923–928)", (t) => {
+test("a sorcerer kit counts as a specialist school on the EEs (Spellbook.py:665,938–943)", (t) => {
 	t.after(() => {
 		setGuiDictionary(new Map());
 		resetCommonTables();
@@ -163,7 +163,7 @@ test("a sorcerer kit counts as a specialist school on the EEs (Spellbook.py:652,
 	assert.equal(setupSpellLevels(kitless.pc, "MXSPLWIZ", IE_SPELL_TYPE_WIZARD, 1, kitless.svc), 2);
 });
 
-test("IWD2: a wizard book adds one unless the kit bit is set, a domain book collapses positive slots to 1 (Spellbook.py:653–659)", (t) => {
+test("IWD2: a wizard book adds one unless the kit bit is set, a domain book collapses positive slots to 1 (Spellbook.py:666–672)", (t) => {
 	t.after(() => resetCommonTables());
 	// a kit is installed (KIT bit 0x4000 set): `not (kit & 0x4000)` fails, so no bonus slot
 	const kitted = scene({ gameType: "iwd2", rows: { 1: [3, 1, 0] }, kit: 0x4001 });
@@ -190,7 +190,7 @@ test("IWD2: a wizard book adds one unless the kit bit is set, a domain book coll
 	]);
 });
 
-test("an absent character-level row writes the table default, not a guess (Spellbook.py:646–648)", (t) => {
+test("an absent character-level row writes the table default, not a guess (Spellbook.py:659–661)", (t) => {
 	t.after(() => resetCommonTables());
 	const { pc, svc, memory, memoryOf } = scene({ rows: { 1: [3, 1, 1] }, className: "WIZARD" });
 	assert.equal(setupSpellLevels(pc, "MXSPLWIZ", IE_SPELL_TYPE_WIZARD, 9, svc), 0);

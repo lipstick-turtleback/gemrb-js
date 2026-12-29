@@ -3,9 +3,9 @@
 // §55/§63) and the index→stat table it prints. The law: the loop index and the
 // mask bit order are spell/breath/death/wands/poly, while the CRE stores its
 // five bytes death/wands/poly/breath/spell — so a reader that indexes the CRE
-// sequentially gets death and spell swapped. Oracle: Actor.cpp:3258–3276 (the
+// sequentially gets death and spell swapped. Oracle: Actor.cpp:3268–3286 (the
 // comment block and `savingThrows[]`), includes/ie_stats.h:226–233 (the stat
-// ids), CREImporter.cpp:953–957 (the CRE byte order), Actor.cpp:3282–3301
+// ids), CREImporter.cpp:957–961 (the CRE byte order), Actor.cpp:3292–3311
 // (USEDSAVE, the dead early-out, luck, the `ret >= GetStat` compare).
 // The fixtures are independent: a synthetic 0x2d4-byte CRE and a literal
 // index→stat vector, never the module's own SAVING_THROWS.
@@ -20,7 +20,7 @@ import {
 } from "@gemrb-js/engine/plugins/CREImporter/CREImporter.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
-// Actor.cpp:3276 as ids: spell 13, breath 12, death 9, wands 10, poly 11.
+// Actor.cpp:3286 as ids: spell 13, breath 12, death 9, wands 10, poly 11.
 const INDEX_STAT = [13, 12, 9, 10, 11];
 
 const drop = FX_RESULT.NOT_APPLIED;
@@ -38,7 +38,7 @@ function saved({ thresholds, dice = [10, 10, 10, 10, 10] }) {
 	return actor;
 }
 
-test("SAVING_THROWS is spell, breath, death, wands, poly (Actor.cpp:3276, ie_stats.h:226–233)", () => {
+test("SAVING_THROWS is spell, breath, death, wands, poly (Actor.cpp:3286, ie_stats.h:226–233)", () => {
 	assert.deepEqual(SAVING_THROWS, [
 		IE.IE_SAVEVSSPELL,
 		IE.IE_SAVEVSBREATH,
@@ -51,7 +51,7 @@ test("SAVING_THROWS is spell, breath, death, wands, poly (Actor.cpp:3276, ie_sta
 	assert.deepEqual([IE.IE_SAVEVSDEATH, IE.IE_SAVEVSWANDS, IE.IE_SAVEVSPOLY], [9, 10, 11]);
 });
 
-test("a CRE's five save bytes land in death, wands, poly, breath, spell order (CREImporter.cpp:953–957)", () => {
+test("a CRE's five save bytes land in death, wands, poly, breath, spell order (CREImporter.cpp:957–961)", () => {
 	const bytes = new Uint8Array(CRE_FIXED_SIZE + 64);
 	bytes.set([...Buffer.from("CRE V1.0")], 0);
 	// 0x54..0x58, written in the file's own order, ascending values
@@ -60,7 +60,7 @@ test("a CRE's five save bytes land in death, wands, poly, breath, spell order (C
 	assert.deepEqual(parsed.saves, [11, 12, 13, 14, 15]);
 	const actor = importCreature(parsed, {});
 	// stat index order: 9 death, 10 wands, 11 poly, 12 breath, 13 spell
-	// the stat arrays are ieDword storage (Actor.h:448–452), so read them as values
+	// the stat arrays are ieDword storage (Actor.h:447–451), so read them as values
 	assert.deepEqual(Array.from(actor.BaseStats.slice(9, 14)), [11, 12, 13, 14, 15]);
 	// read back through the index order the save loop uses
 	assert.deepEqual(
@@ -102,7 +102,7 @@ test("mask bit i selects index i through the real actor, not the CRE's byte orde
 	}
 });
 
-test("a dead target fails with no feedback pair and no threshold read (Actor.cpp:3284)", () => {
+test("a dead target fails with no feedback pair and no threshold read (Actor.cpp:3294)", () => {
 	const actor = saved({ thresholds: [[INDEX_STAT[2], 1]] });
 	actor.lastSave.prevType = 7;
 	actor.lastSave.prevRoll = 7;
@@ -113,7 +113,7 @@ test("a dead target fails with no feedback pair and no threshold read (Actor.cpp
 	assert.ok(actor.InternalFlags & IF.USEDSAVE, "USEDSAVE is armed before the dead check (3276)");
 });
 
-test("luck is added to the cached die before the comparison (Actor.cpp:3288,3301)", () => {
+test("luck is added to the cached die before the comparison (Actor.cpp:3298,3311)", () => {
 	const plain = saved({ thresholds: [[INDEX_STAT[0], 12]] });
 	assert.equal(plain.getSavingThrow(0, 0), false);
 	assert.equal(plain.getSavingThrow(0, 2), true, "10 + 2 >= 12");

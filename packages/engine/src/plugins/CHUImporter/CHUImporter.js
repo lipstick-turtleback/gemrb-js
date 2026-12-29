@@ -374,7 +374,7 @@ export function parseChu(input, name = "<memory>") {
 /** GetButton (CHUImporter.cpp:41–116). Missing art leaves a scriptable button. */
 function getButton(c, frame, noImage, services, location) {
 	const button = new Button(frame);
-	// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:24): CHU carries a font
+	// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:23): CHU carries a font
 	// only for the TEXTEDIT branch (CHUImporter.cpp:248–252) and TEXTAREA (:278), so the engine's
 	// button font is injected by the creator (DI seam; no global core).
 	button.font = services.getButtonFont?.() ?? null;

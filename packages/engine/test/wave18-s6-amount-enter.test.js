@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Wave-18 S6-07 — Enter on the item-amount field must not confirm the purchase (W18-S6-07).
 //
-// GUISTORE.py:1329–1334 gives control 6 only `SetText`/`SetFlags`/`Focus`. Upstream's TextEdit
+// GUISTORE.py:1330–1335 gives control 6 only `SetText`/`SetFlags`/`Focus`. Upstream's TextEdit
 // performs `Action::Done` on Return (TextEdit.cpp:52–56) and OpenItemAmountWindow leaves that
 // action unset, so Enter is a no-op there; the only confirm path is the Done button
 // (:1361–1364, `Button.OnPress (Confirm)`). The port bound the purchase to
@@ -10,7 +10,7 @@
 //
 // The window is built from the engine's own controls so the TextEdit's Return law is the real
 // one; the store pane is bound from a synthetic session (the row's DoubleClick is the one path
-// that opens the amount window, GUISTORE.py:1330–1334).
+// that opens the amount window, GUISTORE.py:1331–1335).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -134,11 +134,11 @@ function openAmountWindow() {
 	const win = mkWindow();
 	bindStoreShoppingWindow(win, null, svc);
 	win.getControl(5).performAction(ControlAction.DoubleClick);
-	assert.ok(amountWindow.controls.has(6), "the amount window opened (GUISTORE.py:1300–1385)");
+	assert.ok(amountWindow.controls.has(6), "the amount window opened (GUISTORE.py:1301–1386)");
 	return { amountWindow, shop: win };
 }
 
-test("W18-S6-07: Enter in the amount field does not confirm (GUISTORE.py:1329–1334)", () => {
+test("W18-S6-07: Enter in the amount field does not confirm (GUISTORE.py:1330–1335)", () => {
 	const { amountWindow, shop } = openAmountWindow();
 	const edit = amountWindow.getControl(6);
 	const buy = shop.getControl(2);

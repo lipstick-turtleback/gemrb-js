@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins the scalar half of Interface::LoadGemRBINI (Interface.cpp:1529–1603).
+// Pins the scalar half of Interface::LoadGemRBINI (Interface.cpp:1534–1608).
 
 import assert from "node:assert/strict";
 import test from "node:test";

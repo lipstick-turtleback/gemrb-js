@@ -1,7 +1,7 @@
 // W18-S3-01 (Wave-18 S3-01) — the doc block above `Actor.checkOnDeath`.
 //
 // Wave 17 (W17-S3-01) fixed the body: `${scriptName}_DEAD` now goes through `deathVariable`,
-// i.e. `ieVariable`'s 32-character buffer plus upstream's ERROR line (Actor.cpp:5867–5876,
+// i.e. `ieVariable`'s 32-character buffer plus upstream's ERROR line (Actor.cpp:5905–5914,
 // CString.h:156–165). The comment above it was never rewritten, so it still called the method
 // "known divergent", quoted the pre-r2190 body, pointed at a ledger row that has been closed
 // (`fixed r2190`) and declared that the method deliberately carried no tier marker.
@@ -81,7 +81,7 @@ function deadActor(scriptName) {
 
 const DEAD_KEY = (name) => `${name}_DEAD`;
 
-test("checkOnDeath truncates an over-long death key and logs it (Actor.cpp:5867–5876)", () => {
+test("checkOnDeath truncates an over-long death key and logs it (Actor.cpp:5905–5914)", () => {
 	lines.length = 0;
 	const scriptName = "A".repeat(40);
 	const game2 = deadActor(scriptName);
@@ -90,7 +90,7 @@ test("checkOnDeath truncates an over-long death key and logs it (Actor.cpp:5867�
 	assert.ok(written, "the death global is written");
 	assert.equal(written[0].length, 32, "ieVariable is FixedSizeString<32> (CString.h:156–165)");
 	assert.equal(written[0], DEAD_KEY(scriptName).slice(0, 32), "and it is the truncated key");
-	assert.equal(written[1], 1, "always set to 1 (Actor.cpp:5874)");
+	assert.equal(written[1], 1, "always set to 1 (Actor.cpp:5912)");
 	const logged = lines.find(([level]) => level === LogLevel.ERROR);
 	assert.ok(logged, "the over-long name is an ERROR, not a silent different key");
 	assert.match(logged[1], /is too long for generating death globals/);
@@ -109,8 +109,8 @@ test("the doc block states the current law, not the pre-r2190 divergence", () =>
 	const block = source.slice(0, source.indexOf("\tcheckOnDeath()"));
 	const blockStart = block.lastIndexOf("\n\t/**", block.length - 2000);
 	const doc = block.slice(blockStart);
-	assert.match(doc, /Actor\.cpp:5788–5922/, "the method keeps its oracle span");
-	assert.match(doc, /Actor\.cpp:5867–5876/, "the guarded limb cites its lines");
+	assert.match(doc, /Actor\.cpp:5826–5960/, "the method keeps its oracle span");
+	assert.match(doc, /Actor\.cpp:5905–5914/, "the guarded limb cites its lines");
 	assert.match(doc, /deathVariable/, "and names the helper that carries the law");
 	assert.match(doc, /— verified, unit-tested \(/, "the house tier marker is back");
 	assert.doesNotMatch(doc, /known divergent/, "the method is not divergent any more");

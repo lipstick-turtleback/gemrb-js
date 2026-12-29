@@ -7,7 +7,7 @@
 // and his blade `karach` is upgraded by crossing a fighter-level threshold (prefix "") and a morale
 // threshold (prefix g/n/b), then a 1-in-2 roll picks which of the two sounds plays.
 //
-// `Actions.cpp:3034–3081` runs `CheckKarachUpgrade` through `RunFunction` with three arguments, which is
+// `Actions.cpp:3037–3084` runs `CheckKarachUpgrade` through `RunFunction` with three arguments, which is
 // why the port's `runGUIScript` had to stop dropping them for the `Game` module.
 
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
@@ -49,7 +49,7 @@ export function enterGame(svc) {
  * @returns {boolean} true when a blade was created
  */
 export function checkKarachUpgrade(svc, pc, moraleDiff, levelDiff) {
-	// CHU-53: Actions.cpp:3036–3043 passes the actor's *global ID*, so every read and the blade
+	// CHU-53: Actions.cpp:3039–3046 passes the actor's *global ID*, so every read and the blade
 	// grant go through the GemRB.* bindings (GetPlayerStat, CreateItem), which resolve an id or
 	// an actor (actorOf); the camelCase seams take an actor only and threw on the number.
 	// :20–21 — only Dak'kon (IE_SPECIFIC 7) has the blade.

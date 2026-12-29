@@ -1,18 +1,18 @@
 // r2137 — SL39-F3 disproven: the area-animation order permutes on a load→save→load
 // cycle because that is GemRB's own law, not a port defect.
 //
-// Oracle: `Map::AddAnimation` (`core/Map.cpp:1588–1598`) scans from the front and stops at
+// Oracle: `Map::AddAnimation` (`core/Map.cpp:1570–1580`) scans from the front and stops at
 // the first element whose `GetHeight()` is *not* `< Height` — so a record with an already
 // present height is inserted before its equals and a run of equal heights comes out
-// reversed. `UseAsLibrary` (`Map.cpp:1588`, only for the test/library arm) is a plain
+// reversed. `UseAsLibrary` (`Map.cpp:1570`, only for the test/library arm) is a plain
 // push_back. `AreaAnimation::GetHeight` (`core/AreaAnimation.cpp:124–127`) answers the
 // constant `ANI_PRI_BACKGROUND` (`core/AreaAnimation.h:18`, -9999) for a `Background`
 // record (`AreaAnimation.h:41`, 0x100), so every background layer is one equal bucket below
 // even the negative real heights. The reader calls it per record
-// (`plugins/AREImporter/AREImporter.cpp:1226`) and the writer re-emits the live order
+// (`plugins/AREImporter/AREImporter.cpp:1217`) and the writer re-emits the live order
 // (`:2282–2314`), so the shipped AR0602 — whose file order is *not* height-sorted — is
 // re-sorted on every load and its equal-height runs flip on every reload (period 2).
-// The draw walk consumes the same list (`Map.cpp:987–1019`), so there is nothing to fix.
+// The draw walk consumes the same list (`Map.cpp:969–1001`), so there is nothing to fix.
 // Measured: `docs/engine/archive/audits/audit-round43-area-animation-order-2026-12-16.md`.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -42,7 +42,7 @@ const names = (map) => (map.animations ?? []).map((a) => a.name);
 const height = (r) => (r.flags & AreaAnimationFlags.Background ? ANI_PRI_BACKGROUND : r.height);
 
 /**
- * The oracle loop, transcribed (Map.cpp:1588–1598): insert before the first element whose
+ * The oracle loop, transcribed (Map.cpp:1570–1580): insert before the first element whose
  * GetHeight() is not `< Height`, else append. Used to predict the loaded order.
  */
 function oracleAddAnimation(list, rec) {
@@ -53,7 +53,7 @@ function oracleAddAnimation(list, rec) {
 	return list;
 }
 
-test("r2137 Map.addAnimation keeps the list ascending by height (Map.cpp:1588–1598)", () => {
+test("r2137 Map.addAnimation keeps the list ascending by height (Map.cpp:1570–1580)", () => {
 	const map = new AreaMap("AR0000", null, {});
 	for (const [name, h] of [
 		["a", 30],
@@ -97,7 +97,7 @@ test("r2137 a Background record (GetHeight -9999) sorts ahead of negative height
 	assert.equal(AreaAnimationFlags.Background, 0x100, "AreaAnimation.h:41");
 });
 
-test("r2137 UseAsLibrary keeps the read order — no sort (Map.cpp:1588)", () => {
+test("r2137 UseAsLibrary keeps the read order — no sort (Map.cpp:1570)", () => {
 	const map = new AreaMap("AR0000", null, { useAsLibrary: true });
 	for (const [name, h] of [
 		["a", 30],
@@ -143,7 +143,7 @@ async function bootEE(root, errors) {
 	return eng;
 }
 
-/** The ARE's own record order, before any AddAnimation pass (AREImporter.cpp:1184–1228). */
+/** The ARE's own record order, before any AddAnimation pass (AREImporter.cpp:1175–1219). */
 async function areFileOrder(bytes) {
 	const { parseAre, parseAreEntities } = await import("../src/plugins/AREImporter/AREFormat.js");
 	const header = parseAre({ name: "AR0602.are", bytes }, { hasFeature: () => false });

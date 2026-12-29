@@ -1,7 +1,7 @@
 // Round 656 (Batch 279): Spellbook charging / sorcerer memory.
-// Faithful pins for ChargeSpell (both overloads, Spellbook.cpp:931–948),
-// CreateSorcererMemory (Spellbook.cpp:840–851), ChargeAllSpells
-// (Spellbook.cpp:853–869) and FindUnchargedSpell (Spellbook.cpp:815–837).
+// Faithful pins for ChargeSpell (both overloads, Spellbook.cpp:906–923),
+// CreateSorcererMemory (Spellbook.cpp:839–850), ChargeAllSpells
+// (Spellbook.cpp:852–868) and FindUnchargedSpell (Spellbook.cpp:814–836).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -27,7 +27,7 @@ function wizardPage(sb, n, usable) {
 	return sm;
 }
 
-test("ChargeSpell(record): marks usable and clears spellinfo (Spellbook.cpp:931–936)", () => {
+test("ChargeSpell(record): marks usable and clears spellinfo (Spellbook.cpp:906–911)", () => {
 	const sb = mkBook();
 	const ms = new CREMemorizedSpell("SPWI112", 0);
 	sb.spellinfo.push({ level: 0, type: 1, spellName: "x" });
@@ -36,7 +36,7 @@ test("ChargeSpell(record): marks usable and clears spellinfo (Spellbook.cpp:931�
 	assert.equal(sb.spellinfo.length, 0, "spellinfo cache cleared");
 });
 
-test("ChargeSpell(resref,type): first match per page only (Spellbook.cpp:938–948)", () => {
+test("ChargeSpell(resref,type): first match per page only (Spellbook.cpp:913–923)", () => {
 	const sb = mkBook();
 	const sm = wizardPage(sb, 2, false);
 	assert.equal(sm.memorizedSpells[0].Flags, 0);
@@ -49,7 +49,7 @@ test("ChargeSpell(resref,type): first match per page only (Spellbook.cpp:938–9
 	assert.equal(sm.memorizedSpells[1].Flags, 0);
 });
 
-test("ChargeAllSpells: non-sorcerer charges every memorized spell (Spellbook.cpp:853–869)", () => {
+test("ChargeAllSpells: non-sorcerer charges every memorized spell (Spellbook.cpp:852–868)", () => {
 	const sb = mkBook();
 	const sm = wizardPage(sb, 2, false);
 	sb.chargeAllSpells();
@@ -58,7 +58,7 @@ test("ChargeAllSpells: non-sorcerer charges every memorized spell (Spellbook.cpp
 	assert.equal(sm.memorizedSpells.length, 2, "no rebuild for non-sorcerer");
 });
 
-test("CreateSorcererMemory: rebuilds page as knownSpells × SlotCountWithBonus (Spellbook.cpp:840–851)", () => {
+test("CreateSorcererMemory: rebuilds page as knownSpells × SlotCountWithBonus (Spellbook.cpp:839–850)", () => {
 	const sb = mkBook();
 	sb.sorcerer = 1 << IE_SPELL_TYPE_WIZARD;
 	const ks1 = new CREKnownSpell("SPWI112", 0, IE_SPELL_TYPE_WIZARD);
@@ -78,7 +78,7 @@ test("CreateSorcererMemory: rebuilds page as knownSpells × SlotCountWithBonus (
 	assert.equal(sm.memorizedSpells.filter((m) => m.SpellResRef === "SPWI110").length, 2);
 });
 
-test("ChargeAllSpells: sorcerer page rebuilt via CreateSorcererMemory (Spellbook.cpp:840–851)", () => {
+test("ChargeAllSpells: sorcerer page rebuilt via CreateSorcererMemory (Spellbook.cpp:839–850)", () => {
 	const sb = mkBook();
 	sb.sorcerer = 1 << IE_SPELL_TYPE_WIZARD;
 	const sm = wizardPage(sb, 1, false);
@@ -88,7 +88,7 @@ test("ChargeAllSpells: sorcerer page rebuilt via CreateSorcererMemory (Spellbook
 	assert.ok(sm.memorizedSpells.every((m) => m.Flags === 1));
 });
 
-test("FindUnchargedSpell: exclusion bitmask + 1-based level filter (Spellbook.cpp:815–837)", () => {
+test("FindUnchargedSpell: exclusion bitmask + 1-based level filter (Spellbook.cpp:814–836)", () => {
 	const sb = mkBook();
 	// priest(0): one depleted; wizard(1): one charged + one depleted
 	const ksP = new CREKnownSpell("SPPR101", 0, IE_SPELL_TYPE_PRIEST);

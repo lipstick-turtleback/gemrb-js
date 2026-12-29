@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1720 (parity wave 13, S5-01/S5-02): the GemRB Python module surface
-// (GUIScript.cpp:12811–13136) is kept name for name in PY_BINDINGS and installed
+// (GUIScript.cpp:12831–13157) is kept name for name in PY_BINDINGS and installed
 // on the port's facade. These tests pin the GUI/Table half of it.
 
 import assert from "node:assert/strict";
@@ -333,7 +333,7 @@ test("View/Window bindings: frames, focus guards, modal refusal, scrolling", () 
 	assert.equal(win.focused, "window");
 	svc.Window_Focus(win, view);
 	assert.equal(win.focused, view);
-	// a view of another window is refused (GUIScript.cpp:1471–1474)
+	// a view of another window is refused (GUIScript.cpp:1469–1472)
 	const otherWindow = { ...win, focused: null };
 	const foreignView = { getWindow: () => otherWindow };
 	assert.equal(svc.Window_Focus(win, foreignView), null, "a foreign subview is a logged refusal");
@@ -675,8 +675,8 @@ test("game-state, slot and exploration bindings forward to the engine law", () =
 		getReputationMod: (which) => (which === 8 ? 100 : which === 4 ? 2 : 0),
 		checkSpecialSpell: (ref, actor) => (ref === "SPWISH01" && actor ? 1 : 0),
 		getItem: (ref) => (ref === "SW1H01" ? { resref: ref } : null),
-		// ChangeStoreItem's purchase sound (GUIScript.cpp:7529–7531, STORE17-F3/r2107) reads the
-		// item's DROP sound through OverrideSound → getItemSound (GUIScript.cpp:6865–6882).
+		// ChangeStoreItem's purchase sound (GUIScript.cpp:7547–7549, STORE17-F3/r2107) reads the
+		// item's DROP sound through OverrideSound → getItemSound (GUIScript.cpp:6883–6900).
 		getItemSound: () => null,
 		freeItem() {},
 	};
@@ -706,7 +706,7 @@ test("game-state, slot and exploration bindings forward to the engine law", () =
 
 	svc.GameSetReputation(18);
 	assert.equal(game.reputation, 18);
-	// a donation below the threshold buys nothing (GUIScript.cpp:10713–10716)
+	// a donation below the threshold buys nothing (GUIScript.cpp:10732–10735)
 	assert.equal(svc.IncreaseReputation(50), 0);
 	assert.equal(svc.IncreaseReputation(200), 2);
 	assert.equal(game.reputation, 20);
@@ -845,7 +845,7 @@ test("the maze bindings read and write the GAM importer's stride layout", () => 
 	assert.deepEqual([svc.GetMazeEntry(0).Trapped, svc.GetMazeEntry(0).Trapped !== -1], [7, true]);
 	svc.SetMazeEntry(0, 3, -1);
 	assert.equal(svc.GetMazeEntry(0).Trapped, -1);
-	// a SOUTH wall mirrors a NORTH wall into the neighbour (GUIScript.cpp:4660–4670)
+	// a SOUTH wall mirrors a NORTH wall into the neighbour (GUIScript.cpp:4678–4688)
 	svc.SetMazeEntry(0, 4, 1);
 	assert.equal(svc.GetMazeEntry(0).Walls, 1);
 	assert.equal(svc.GetMazeEntry(1).Walls, 2);
@@ -864,7 +864,7 @@ test("the maze bindings read and write the GAM importer's stride layout", () => 
 
 test("UI-INT-8: the markup product is ieDword × ieDword and wraps before /100 (:7707)", () => {
 	// `int price = item->Price * store->SellMarkup / 100;` — both factors are
-	// `ieDword` (Item.h:190, Store.h:140), so the product wraps mod 2^32 first.
+	// `ieDword` (Item.h:190, Store.h:141), so the product wraps mod 2^32 first.
 	// GODBOW (price 1e9) is the only shipped item whose real product exceeds 2^32,
 	// and no shipped store sells it; this is the law, not a symptom.
 	const store = {
@@ -1230,7 +1230,7 @@ test("GetStore reports the STO record and its per-type button tuple", () => {
 		assert.equal(info.StoreOwner, 99);
 		assert.deepEqual(info.StoreRoomPrices, [10, null, 30, null]);
 		// buy/sell always shows; identify survives because its flag is set; the rest
-		// of the optional buttons are dropped (GUIScript.cpp:7144–7158)
+		// of the optional buttons are dropped (GUIScript.cpp:7162–7176)
 		assert.deepEqual(info.StoreButtons, [
 			StoreActionType.BuySell,
 			StoreActionType.Identify,
@@ -1376,7 +1376,7 @@ test("ChangeStoreItem / IsValidStoreItem / StealFailed reach the store through I
 			addStoreItem(item, action) {
 				this.storeCalls.push([item, action]);
 				// Inventory::AddStoreItem moves PurchasedAmount copies and keeps the
-				// remainder in PurchasedAmount (Inventory.cpp:676–709)
+				// remainder in PurchasedAmount (Inventory.cpp:681–714)
 				const moved = item.PurchasedAmount;
 				if (item.InfiniteSupply !== -1) item.AmountInStock -= moved;
 				item.PurchasedAmount = 0;
@@ -1409,7 +1409,7 @@ test("ChangeStoreItem / IsValidStoreItem / StealFailed reach the store through I
 		hasFeature: (f) => f === 49, // GFFlags.STEAL_IS_ATTACK
 		gameData: {
 			getItem: () => ({ Price: 10, ItemType: 5, MaxStackAmount: 0, extHeaders: [] }),
-			// the buy's DROP sound (GUIScript.cpp:7529–7531, STORE17-F3/r2107)
+			// the buy's DROP sound (GUIScript.cpp:7547–7549, STORE17-F3/r2107)
 			getItemSound: () => null,
 			freeItem() {},
 			getReputationMod: () => -2,

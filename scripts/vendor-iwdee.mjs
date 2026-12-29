@@ -3,7 +3,7 @@
  * Regenerate `packages/engine/src/data/unhardcoded/iwdee-patch.js`: the four files of the
  * IWD:EE profile that are not plain upstream copies (decisions.md r2275).
  *
- * GemRB ships no `unhardcoded/iwdee/` (GUIScript.cpp:13220–13221: "iwdee might need a
+ * GemRB ships no `unhardcoded/iwdee/` (GUIScript.cpp:13241–13242: "iwdee might need a
  * different approach"). The port builds the profile the way upstream built `bgee` from
  * `bg1` + `bg2ee`: bg2ee wins every overlapping file, the classic game's own files fill in
  * the rest, and only these four are adapted:

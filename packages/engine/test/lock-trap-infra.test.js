@@ -46,7 +46,7 @@ function mkStoreGameData(stores) {
 	return { gd, saved };
 }
 
-test("StoreHasItemCore (GSUtils.cpp:217–232)", () => {
+test("StoreHasItemCore (GSUtils.cpp:215–230)", () => {
 	const store = new Store();
 	store.items.push(sto({ ItemResRef: "MISC01", AmountInStock: 1 }));
 	const { gd, saved } = mkStoreGameData({ bag01: store });
@@ -63,7 +63,7 @@ test("StoreHasItemCore (GSUtils.cpp:217–232)", () => {
 	assert.deepEqual(errors, [["error", "Store cannot be opened!"]]);
 });
 
-test("StoreHasItemCore ignores stock triggers (GSUtils.cpp:226–228)", () => {
+test("StoreHasItemCore ignores stock triggers (GSUtils.cpp:224–226)", () => {
 	const store = new Store();
 	// a trigger that would hide the item from a shopper — FindItem(false) must
 	// still see it (pst-style triggers could create infinite loops).
@@ -75,7 +75,7 @@ test("StoreHasItemCore ignores stock triggers (GSUtils.cpp:226–228)", () => {
 	assert.equal(storeHasItemCore("BAG01", "MISC01", gd), true);
 });
 
-test("HasItemCore direct hit + bag recursion (GSUtils.cpp:370–399)", () => {
+test("HasItemCore direct hit + bag recursion (GSUtils.cpp:372–401)", () => {
 	const bagStore = new Store();
 	bagStore.items.push(sto({ ItemResRef: "GEM01", AmountInStock: 1 }));
 	const { gd, saved } = mkStoreGameData({ bag01: bagStore });
@@ -108,7 +108,7 @@ test("HasItemCore direct hit + bag recursion (GSUtils.cpp:370–399)", () => {
 	assert.equal(hasItemCore(inv, "GEM02", 0, gameData, checkItemType), false);
 });
 
-test("HasItemCore skips non-bags and missing bag stores (GSUtils.cpp:383–394)", () => {
+test("HasItemCore skips non-bags and missing bag stores (GSUtils.cpp:385–396)", () => {
 	const items = { SW1H01: { slotType: SLOT.WEAPON }, BAG02: { slotType: SLOT.BAG } };
 	const gameData = {
 		getStore: () => null,
@@ -122,7 +122,7 @@ test("HasItemCore skips non-bags and missing bag stores (GSUtils.cpp:383–394)"
 	assert.equal(hasItemCore(inv, "GEM01", 0, gameData, checkItemType), false);
 });
 
-test("HasItemCore passes creFlags/itemFlags/negate through (GSUtils.cpp:372)", () => {
+test("HasItemCore passes creFlags/itemFlags/negate through (GSUtils.cpp:374)", () => {
 	const inv = new Inventory({ getItem: () => null, hasFeature: () => false });
 	inv.Slots.push(cre({ ItemResRef: "SW1H01", Flags: 0b0011 }));
 	const gameData = { getStore: () => null, getItem: () => null, freeItem: () => {} };
@@ -132,7 +132,7 @@ test("HasItemCore passes creFlags/itemFlags/negate through (GSUtils.cpp:372)", (
 	assert.equal(hasItemCore(inv, "SW1H01", 0b0100, gameData, never, 0, 1), true, "negate bit 1");
 });
 
-test("RemoveStoreItem (GSUtils.cpp:401–408)", () => {
+test("RemoveStoreItem (GSUtils.cpp:403–410)", () => {
 	const store = new Store();
 	store.items.push(sto({ ItemResRef: "MISC01", AmountInStock: 5 }));
 	const { gd, saved } = mkStoreGameData({ bag01: store });
@@ -152,7 +152,7 @@ test("RemoveStoreItem (GSUtils.cpp:401–408)", () => {
 	assert.deepEqual(errors, [["error", "Store cannot be opened!"]]);
 });
 
-test("GetXPBonus (GameData.cpp:1019–1038)", () => {
+test("GetXPBonus (GameData.cpp:1023–1042)", () => {
 	const layout = "2DA V1.0\n0\n\t1\t2\t3\nLOCKPICK\t10\t20\t30\nDISARM\t5\t10\t15\n";
 	const gd = new GameData({ loadTable: (name) => (name === "xpbonus" ? new Table(layout) : null) });
 	assert.equal(gd.getXPBonus(XP.LOCKPICK, 1), 10);
@@ -172,7 +172,7 @@ test("XPROW-1: a picked lock pays as a lock, wherever its row stands in xpbonus.
 	assert.deepEqual(reward([lock, trap, spell]), [25, 10, 7], "the order of BG2:EE");
 });
 
-test("GetXPBonus missing table is ignored forever (GameData.cpp:1021–1029)", () => {
+test("GetXPBonus missing table is ignored forever (GameData.cpp:1025–1033)", () => {
 	// the static ignore flag is process-wide (upstream `static bool ignore`);
 	// this test runs after the table-present test in this file.
 	let loads = 0;
@@ -205,14 +205,14 @@ function seedForFirstRoll(size, want) {
 	throw new Error(`no seed with first roll ${want} on d${size}`);
 }
 
-test("LuckyRoll degenerate dice (Actor.cpp:10886–10888)", () => {
+test("LuckyRoll degenerate dice (Actor.cpp:10960–10962)", () => {
 	const a = mkActor({ [IE.IE_LUCK]: 5 });
 	assert.equal(a.luckyRoll(0, 20, 0), 5, "max(add+luck, 1)");
 	assert.equal(a.luckyRoll(1, 0, -10), 1, "floor at 1");
 	assert.equal(a.luckyRoll(0, 20, 3, LR.CRITICAL), 8, "add passes through");
 });
 
-test("LuckyRoll luck sources (Actor.cpp:10872–10884)", () => {
+test("LuckyRoll luck sources (Actor.cpp:10946–10958)", () => {
 	const a = mkActor({ [IE.IE_LUCK]: 5, [IE.IE_DAMAGELUCK]: 3 });
 	// degenerate dice expose the effective luck without RNG noise
 	assert.equal(a.luckyRoll(0, 20, 0, LR.DAMAGELUCK), 8, "damageluck is additive");
@@ -222,7 +222,7 @@ test("LuckyRoll luck sources (Actor.cpp:10872–10884)", () => {
 	assert.equal(a.luckyRoll(0, 20, 10, 0, opp), 11);
 });
 
-test("LuckyRoll per-die luck clamp (Actor.cpp:10890–10905)", () => {
+test("LuckyRoll per-die luck clamp (Actor.cpp:10964–10979)", () => {
 	const hi = mkActor({ [IE.IE_LUCK]: 5 });
 	const lo = mkActor({ [IE.IE_LUCK]: 0xfffffffb }); // -5 signed
 	for (let s = 1; s <= 50; s++) {
@@ -235,7 +235,7 @@ test("LuckyRoll per-die luck clamp (Actor.cpp:10890–10905)", () => {
 	}
 });
 
-test("LuckyRoll critical failure/success (Actor.cpp:10908–10910)", () => {
+test("LuckyRoll critical failure/success (Actor.cpp:10982–10984)", () => {
 	const a = mkActor();
 	seedInstance(seedForFirstRoll(20, 1));
 	assert.equal(a.luckyRoll(1, 20, 0), 1, "natural 1 stays a critical miss");
@@ -245,7 +245,7 @@ test("LuckyRoll critical failure/success (Actor.cpp:10908–10910)", () => {
 	assert.equal(a.luckyRoll(3, 1, 0), 1);
 });
 
-test("LuckyRoll overbearing luck cannot fake a critical (Actor.cpp:10912–10918)", () => {
+test("LuckyRoll overbearing luck cannot fake a critical (Actor.cpp:10986–10992)", () => {
 	const a = mkActor();
 	for (let s = 1; s <= 50; s++) {
 		seedInstance(s);
@@ -257,7 +257,7 @@ test("LuckyRoll overbearing luck cannot fake a critical (Actor.cpp:10912–10918
 	}
 });
 
-test("FaceTarget (Actor.cpp:6644–6648)", () => {
+test("FaceTarget (Actor.cpp:6684–6688)", () => {
 	const a = mkActor();
 	a.setPos(new Point(0, 0));
 	a.setOrientation(Orient.N, false);

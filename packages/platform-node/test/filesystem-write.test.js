@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// NodeFilesystem's write seam (VFS.cpp:439–498,637–655 over node:fs).
+// NodeFilesystem's write seam (VFS.cpp:457–520,668–686 over node:fs).
 
 import assert from "node:assert/strict";
 import fsSync, { mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";

@@ -148,7 +148,7 @@ test("EARelation matrix; non-actors are enemies (Core.cpp:221–252)", () => {
 	assert.equal(eaRelation(actor(0, 0, 0, 31), actor(0, 0, 0, 199)), N);
 });
 
-test("TimeStruct BG2 values + GetHour/Ticks2Ms (Interface.h:100–117, Interface.cpp:895–914)", () => {
+test("TimeStruct BG2 values + GetHour/Ticks2Ms (Interface.h:101–119, Interface.cpp:895–915)", () => {
 	const t = bg2TimeStruct();
 	assert.equal(t.round_sec, 6);
 	assert.equal(t.turn_sec, 60);

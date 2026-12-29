@@ -1,4 +1,4 @@
-// r1449 — pin Movable::WalkTo's guard arms (Movable.cpp:783–849), slice-verified this
+// r1449 — pin Movable::WalkTo's guard arms (Movable.cpp:768–834), slice-verified this
 // round against upstream: FindPathScheduled skip, the Moving+prevTicks+2 rate limit,
 // the PathSearchFailed one-shot for the same destination (files nothing, drops to
 // NoMovement), the same-cell SAME-CELL STOP (clears path, HEAD_TURN), and the
@@ -35,7 +35,7 @@ const mkMovable = () => {
 	return mv;
 };
 
-test("r1449 WalkTo: FindPathScheduled in-flight request is skipped (Movable.cpp:795-799)", () => {
+test("r1449 WalkTo: FindPathScheduled in-flight request is skipped (Movable.cpp:780-784)", () => {
 	const mv = mkMovable();
 	mv.setMovementState(MovementState.FindPathScheduled);
 	mv.walkTo(new Point(50, 60));
@@ -61,7 +61,7 @@ test("r1449 WalkTo: Moving within 2 ticks of prevTicks is rate-limited (:804-807
 	assert.equal(mv.filed[0].min, 7);
 });
 
-test("r1449 WalkTo: PathSearchFailed same-destination is a one-shot no-file (Movable.cpp:818-826)", () => {
+test("r1449 WalkTo: PathSearchFailed same-destination is a one-shot no-file (Movable.cpp:803-811)", () => {
 	const mv = mkMovable();
 	mv.setMovementState(MovementState.PathSearchFailed);
 	mv.lastFailedDestination = new Point(50, 60);
@@ -75,7 +75,7 @@ test("r1449 WalkTo: PathSearchFailed same-destination is a one-shot no-file (Mov
 	assert.equal(mv.filed.length, 1, "different destination gets a fresh search");
 });
 
-test("r1449 WalkTo: same-cell stop clears the path and turns the head (Movable.cpp:838-844)", () => {
+test("r1449 WalkTo: same-cell stop clears the path and turns the head (Movable.cpp:823-829)", () => {
 	const mv = mkMovable();
 	// SMPos is in searchmap tile units: Point(50,60) → tile (3,5) (16x12 tiles)
 	mv.SMPos = { x: 3, y: 5, equals: (p) => p.x === 3 && p.y === 5 };
@@ -85,7 +85,7 @@ test("r1449 WalkTo: same-cell stop clears the path and turns the head (Movable.c
 	assert.deepEqual(mv.stanceSet, [IE_ANI.HEAD_TURN]);
 });
 
-test("r1449 WalkTo: pathAbandoned refuses and clears without a stance change (Movable.cpp:829-836)", () => {
+test("r1449 WalkTo: pathAbandoned refuses and clears without a stance change (Movable.cpp:814-821)", () => {
 	const mv = mkMovable();
 	mv.pathAbandoned = true;
 	mv.walkTo(new Point(50, 60));

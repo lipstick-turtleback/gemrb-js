@@ -1,7 +1,7 @@
 // r2069 pins: the journal trio, map notes, area reveal and the two GUIOPT setters under their
 // upstream names, on a real boot.
 //
-// GUIScript.cpp:4985–5121 (GetJournalSize / GetJournalEntry / SetJournalEntry), :2773–2789 /
+// GUIScript.cpp:5003–5139 (GetJournalSize / GetJournalEntry / SetJournalEntry), :2773–2789 /
 // :9120–9140 (SetMapnote), :7900–7920 (RevealArea), :11559–11569 (SetMouseScrollSpeed) and
 // :1309 (UpdateTooltipDelay). Four of these had no camelCase seam on the port's facade at all, so the
 // GUI scripts' `svc.setMapnote?.()` / `svc.revealArea?.()` calls were silent no-ops (FA-23 slice 3).
@@ -83,7 +83,7 @@ test("a bare boot has no game area: the map bindings refuse by name, not by Type
 
 test("the journal bindings read an empty journal as zero, not as an error", { skip }, async () => {
 	const { svc } = await boot();
-	// GUIScript.cpp:4985–5017 pages by chapter; an absent chapter answers 0 entries.
+	// GUIScript.cpp:5003–5035 pages by chapter; an absent chapter answers 0 entries.
 	assert.equal(svc.GetJournalSize(0), 0);
 	assert.equal(svc.GetJournalSize(1), 0);
 	assert.equal(svc.GetJournalEntry(1, 0), null);

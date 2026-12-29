@@ -7,7 +7,7 @@
 //   GUIMG.py:598–640 BuildSpellList         ↔ GUIScripts/GUIMG.js buildSpellList (reached through
 //                                             openSequencerWindow): `Exclusions[level]`, `level` 0-based
 //   GUIMG.py:637     the exclusion test     ↔ `.includes` — a plain, case-sensitive membership test
-//   Spellbook.py:127–148 GetMemorizedSpells ↔ GUIScripts/Spellbook.js getMemorizedSpells: one entry per
+//   Spellbook.py:130–151 GetMemorizedSpells ↔ GUIScripts/Spellbook.js getMemorizedSpells: one entry per
 //                                             resref, MemoCount = the summed Flags (the copy count)
 //   GUIMG.py:610–630 the picked-copy subtraction (a sorcerer book decrements *every* entry)
 //   GUIMG.py:823–824 window 7's hand buttons (correct the shared dispel target)
@@ -52,7 +52,7 @@ function table(rows, defaultValue = "0") {
 	};
 }
 
-/** What GemRB.GetSpell answers, keyed by lowercased resref (GUIScript.cpp:8365–8382). */
+/** What GemRB.GetSpell answers, keyed by lowercased resref (GUIScript.cpp:8383–8400). */
 const SPELLS = {
 	spwi101: { SpellName: 1001, SpellDesc: 2001, SpellbookIcon: "CSPWI101", SpellLevel: 1 },
 	spwi103: { SpellName: 1003, SpellDesc: 2003, SpellbookIcon: "CSPWI103", SpellLevel: 2 },
@@ -100,7 +100,7 @@ function mkControl(id) {
 /**
  * Window 6's scene. `memorized` maps a **0-based spell level** to the resrefs in the book — the
  * shape `Spellbook::GetMemorizedSpell` answers with. `bookType` is the class' CLSSKILL BOOKTYPE
- * column: "2" marks a sorcerer book (IsSorcererBook, Spellbook.py:688–690).
+ * column: "2" marks a sorcerer book (IsSorcererBook, Spellbook.py:701–703).
  */
 function scene({ target = 0, count = 2, maxLevel = 2, memorized = {}, bookType = "*" } = {}) {
 	const vars = new Map([
@@ -245,7 +245,7 @@ test("BuildSpellList indexes Exclusions by the 0-based spell level (GUIMG.py:635
 test("the record's resref is lowercased, the table too — upstream's filter would have matched neither (GUIMG.py:637,748)", (t) => {
 	t.after(() => resetCommonTables());
 	const { svc, controls, pc } = scene({ memorized: { 0: ["SPWI999"] } });
-	// Spellbook.py:127–148 hands back SpellResRef exactly as the resource was opened.
+	// Spellbook.py:130–151 hands back SpellResRef exactly as the resource was opened.
 	const list = getMemorizedSpells(pc, 1, 0, svc);
 	assert.equal(list.length, 1, "the record resolves");
 	assert.equal(list[0].SpellResRef, "spwi999", "the port lowercases the resref it stores");

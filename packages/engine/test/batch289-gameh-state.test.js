@@ -1,6 +1,6 @@
 // Round 666 (Batch 289): Game.h state fields.
 // Faithful structural pins for the Game state fields added to complete Game.h:
-// HOFMode (Game.h:285), zoomLevel (Game.h:264), CurrentWorldMap/CurrentCampaign/
+// HOFMode (Game.h:286), zoomLevel (Game.h:264), CurrentWorldMap/CurrentCampaign/
 // RandomEncounterArea (Game.h:273–275), CurrentLink (Game.h:260), NPCAreaViewed
 // (Game.h:258), npclevels (Game.h:222).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -22,7 +22,7 @@ test("Game state fields default per Game.h (round 666)", () => {
 	assert.deepEqual(g.npclevels, []);
 });
 
-test("HOFMode is settable and read by the spawn/charm logic (Game.h:285)", () => {
+test("HOFMode is settable and read by the spawn/charm logic (Game.h:286)", () => {
 	const g = new Game();
 	g.hofMode = true;
 	assert.equal(g.hofMode, true);

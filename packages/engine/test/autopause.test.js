@@ -1,4 +1,4 @@
-// Interface::Autopause (Interface.cpp:4076–4101) on the BG2 demo: only the flags set in
+// Interface::Autopause (Interface.cpp:4074–4099) on the BG2 demo: only the flags set in
 // "Auto Pause State" pause, quietly, with the ApUnusable+flag reason line.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -72,11 +72,11 @@ test("eng.togglePause is the unforced TogglePause: refused in a cutscene (real d
 	});
 	await eng.loadCampaignTemplate();
 	eng.setPause(false, { quiet: true, forced: true });
-	assert.equal(eng.togglePause(), 1, "Interface.cpp:4042–4049 — toggles on");
+	assert.equal(eng.togglePause(), 1, "Interface.cpp:4040–4047 — toggles on");
 	assert.equal(eng.isPaused(), true);
 	assert.equal(eng.togglePause(), 0, "and off");
 	eng.gameControl.setScreenFlags(ScreenFlags.Cutscene, BitOp.OR);
-	assert.equal(eng.togglePause(), 0, "Interface.cpp:4055 — no soft pause in a cutscene");
+	assert.equal(eng.togglePause(), 0, "Interface.cpp:4053 — no soft pause in a cutscene");
 	assert.equal(eng.isPaused(), false);
 	eng.gameControl.setScreenFlags(ScreenFlags.Cutscene, BitOp.NAND);
 });

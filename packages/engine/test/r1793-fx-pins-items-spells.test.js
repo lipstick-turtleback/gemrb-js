@@ -70,7 +70,7 @@ function recordingBag(
 	};
 }
 
-test("op 111 Item:CreateMagic defaults Parameter3/4 to Parameter1 and equips the magic slot (FXOpcodes.cpp:3713–3741)", () => {
+test("op 111 Item:CreateMagic defaults Parameter3/4 to Parameter1 and equips the magic slot (FXOpcodes.cpp:3728–3756)", () => {
 	const calls = [];
 	const reg = setup({ gameData: { getItem: () => ({ EquippingFeatureCount: 0 }) } });
 	const a = new Actor({});
@@ -99,7 +99,7 @@ test("op 111 Item:CreateMagic defaults Parameter3/4 to Parameter1 and equips the
 	);
 });
 
-test("op 111 refuses a two-handed item when the shield slot is filled (FXOpcodes.cpp:3720–3728)", () => {
+test("op 111 refuses a two-handed item when the shield slot is filled (FXOpcodes.cpp:3735–3743)", () => {
 	const calls = [];
 	const messages = [];
 	const reg = setup({
@@ -137,7 +137,7 @@ test("op 111 refuses a two-handed item when the shield slot is filled (FXOpcodes
 	);
 });
 
-test("op 111 stops before equipping when the item cannot be loaded (FXOpcodes.cpp:3736–3737)", () => {
+test("op 111 stops before equipping when the item cannot be loaded (FXOpcodes.cpp:3751–3752)", () => {
 	const calls = [];
 	const reg = setup({ gameData: { getItem: () => null } });
 	const a = new Actor({});
@@ -152,7 +152,7 @@ test("op 111 stops before equipping when the item cannot be loaded (FXOpcodes.cp
 	);
 });
 
-test("op 171 Spell:Add learns with LS_MEMO and the innate book (1 << IE_SPELL_TYPE_INNATE) (FXOpcodes.cpp:5245–5256)", () => {
+test("op 171 Spell:Add learns with LS_MEMO and the innate book (1 << IE_SPELL_TYPE_INNATE) (FXOpcodes.cpp:5272–5283)", () => {
 	const reg = setup();
 	const learned = [];
 	const a = new Actor({});
@@ -179,7 +179,7 @@ test("op 171 Spell:Add learns with LS_MEMO and the innate book (1 << IE_SPELL_TY
 	);
 });
 
-test("op 122 Item:CreateInventory picks one of up to three resources by the dice roll (FXOpcodes.cpp:3755–3785)", () => {
+test("op 122 Item:CreateInventory picks one of up to three resources by the dice roll (FXOpcodes.cpp:3770–3800)", () => {
 	for (const [rollValue, expected] of [
 		[1, "AMUL01"],
 		[2, "AMUL02"],
@@ -207,7 +207,7 @@ test("op 122 Item:CreateInventory picks one of up to three resources by the dice
 	}
 });
 
-test("op 122 hands a familiar's item to the first party member (FXOpcodes.cpp:3767–3770)", () => {
+test("op 122 hands a familiar's item to the first party member (FXOpcodes.cpp:3782–3785)", () => {
 	const calls = [];
 	const pcCalls = [];
 	const reg = setup({
@@ -226,7 +226,7 @@ test("op 122 hands a familiar's item to the first party member (FXOpcodes.cpp:37
 	assert.equal(pcCalls.length, 1, "game->FindPC(1) receives the item instead");
 });
 
-test("op 28 ColdResistanceModifier writes base on a permanent timing, live otherwise, and sticks (FXOpcodes.cpp:2079–2089)", () => {
+test("op 28 ColdResistanceModifier writes base on a permanent timing, live otherwise, and sticks (FXOpcodes.cpp:2091–2101)", () => {
 	const reg = setup();
 	const desc = reg.getOpcodeDesc(28);
 	const a = new Actor({});

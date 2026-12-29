@@ -33,7 +33,7 @@ export const IE_FONT_SINGLE_LINE = 0x40;
 export const IE_FONT_NO_CALC = 0x80;
 
 /**
- * Copy one colour the way a C++ value member does (Font.h:82–88: `Color fg; Color bg;`,
+ * Copy one colour the way a C++ value member does (Font.h:83–89: `Color fg; Color bg;`,
  * `PrintColors(const Color& fg, const Color& bg) : fg(fg), bg(bg)`). A caller that fades a
  * `PrintColors` (OverHeadText.cpp:163–166) must not reach the shared `colors.2da` cache
  * entry `GetColor` hands out (`GameData.cpp:564–571` returns a reference into the map):
@@ -45,7 +45,7 @@ function copyColor(c) {
 	return c && typeof c.packed === "function" ? new Color(c.packed()) : c;
 }
 
-/** PrintColors (Font.h:86–92) — fg + bg colors for colored glyph draws. */
+/** PrintColors (Font.h:87–93) — fg + bg colors for colored glyph draws. */
 export class PrintColors {
 	constructor(fg, bg = null) {
 		this.fg = copyColor(fg);
@@ -159,7 +159,7 @@ export class GlyphAtlasPage {
 	 * Font.cpp:88–91 / :110–112 — "we need to lock/unlock the sprite because we are
 	 * updating its pixels": the sheet is a driver sprite, so UnlockSprite is what makes
 	 * the driver re-upload it. Without it a glyph added *after* the sheet was first drawn
-	 * (every lazily rasterized TTF glyph, TTFFont.cpp:139–151) lands in `pageData` but
+	 * (every lazily rasterized TTF glyph, TTFFont.cpp:141–153) lands in `pageData` but
 	 * never in the texture and renders as a blank advance.
 	 */
 	addGlyph(chr, g) {
@@ -360,7 +360,7 @@ export class Glyph {
  * Port notes: a page holds RGBA because the engine's glyph sources are already
  * palette-applied (BAMFontManager/TTFFont); the inverted sheet flips the copied channels
  * (the same `255 - c` law as Font.cpp:139–149). `video` is injected per call instead of a
- * global VideoDriver. `GetGlyph`'s fallback walk is bounded (Font.cpp:235–244 has no bound).
+ * global VideoDriver. `GetGlyph`'s fallback walk is bounded (Font.cpp:237–246 has no bound).
  */
 export class Font {
 	/** Font (Font.cpp:178–180) — the ctor only stores palette/line height/baseline and
@@ -372,7 +372,7 @@ export class Font {
 		this.Baseline = baseline;
 		this.Atlas = []; // GlyphAtlasPage[]
 		this.CurrentAtlasPage = null;
-		/** AtlasIndex (Font.h:142) — dense by char code; a hole is `undefined`. */
+		/** AtlasIndex (Font.h:143) — dense by char code; a hole is `undefined`. */
 		this.AtlasIndex = [];
 		this.kerning = new Map(); // "prev,cur" -> offset
 	}
@@ -388,7 +388,7 @@ export class Font {
 		this.AtlasIndex[chr] = { chr, pageIdx, glyph: g };
 	}
 
-	/** CreateGlyphForCharSprite (Font.cpp:193–216) — pack the glyph into the current page
+	/** CreateGlyphForCharSprite (Font.cpp:193–218) — pack the glyph into the current page
 	 * (a new page when it is full), then index it. */
 	createGlyphForCharSprite(chr, spr) {
 		const size = new Size(spr.Frame.w, spr.Frame.h);
@@ -398,7 +398,7 @@ export class Font {
 		tmp.dense = spr.dense ?? null;
 		if (spr.advance !== undefined) tmp.advance = spr.advance;
 		if (!this.CurrentAtlasPage || !this.CurrentAtlasPage.addGlyph(chr, tmp)) {
-			// page is full (or none yet), make a new one (Font.cpp:205–213)
+			// page is full (or none yet), make a new one (Font.cpp:207–215)
 			this.CurrentAtlasPage = new GlyphAtlasPage(
 				new Size(1024, Math.max(1, this.LineHeight)),
 				this,
@@ -411,7 +411,7 @@ export class Font {
 		return g;
 	}
 
-	/** CreateAliasForChar (Font.cpp:218–229) — index the alias onto the existing page and
+	/** CreateAliasForChar (Font.cpp:220–231) — index the alias onto the existing page and
 	 * map the same sheet segment for it. */
 	createAliasForChar(chr, alias) {
 		const entry = this.AtlasIndex[chr];
@@ -420,13 +420,13 @@ export class Font {
 		this.Atlas[entry.pageIdx].mapSheetSegment(alias, entry.glyph.segment);
 	}
 
-	/** FindGlyph (Font.cpp:230–233). */
+	/** FindGlyph (Font.cpp:232–235). */
 	findGlyph(chr) {
 		return this.AtlasIndex[chr]?.glyph ?? null;
 	}
 
 	/**
-	 * GetGlyph (Font.cpp:235–244) — a missing character falls back to the glyph for the
+	 * GetGlyph (Font.cpp:237–246) — a missing character falls back to the glyph for the
 	 * **lowest registered char code** (upstream walks its dense `AtlasIndex` from 0).
 	 * Port addition (rule 21): upstream's `for (size_t i = 0; !g; i++)` walks past the end
 	 * of `AtlasIndex` when no entry has a glyph — UB that never terminates; we stop at
@@ -447,18 +447,18 @@ export class Font {
 		return this.kerning.get(`${prev},${cur}`) ?? 0;
 	}
 
-	/** StringSizeWidth (Font.cpp:539–567) — single-line pixel width with kerning.
+	/** StringSizeWidth (Font.cpp:541–569) — single-line pixel width with kerning.
 	 * `width > 0` caps the walk: the char that would reach `width` stops the loop
-	 * (:556–558); `numChars` receives how many chars were counted (:564). */
+	 * (:558–560); `numChars` receives how many chars were counted (:566). */
 	stringSizeWidth(string, width = 0, numChars = null) {
 		let w = 0;
 		let i = 0;
 		for (; i < string.length; i++) {
 			if (string[i] === "\n") break;
 			const g = this.getGlyph(string.charCodeAt(i));
-			// `ieWord chrW = curGlyph.size.w;` (:551) — a 16-bit unsigned advance on **every**
+			// `ieWord chrW = curGlyph.size.w;` (:553) — a 16-bit unsigned advance on **every**
 			// iteration, so both the first glyph's width and the kerning subtraction wrap like the
-			// C++ (the same `& 0xffff` stringSize keeps at :377). The port truncated only inside the
+			// C++ (the same `& 0xffff` stringSize keeps at :379). The port truncated only inside the
 			// `i > 0` branch, leaving the first glyph at full width where upstream wraps at 65536
 			// (TA28-5, r2118).
 			let chrW = g.advance & 0xffff;
@@ -473,7 +473,7 @@ export class Font {
 		return w;
 	}
 
-	/** StringSize (Font.cpp:569–665). The optional metrics contain bounds on input and the fit on output. */
+	/** StringSize (Font.cpp:571–667). The optional metrics contain bounds on input and the fit on output. */
 	stringSize(string, metrics = null) {
 		if (!string.length) return new Size();
 		const stop = metrics?.size;
@@ -492,7 +492,7 @@ export class Font {
 			const end = i === string.length - 1;
 			const space = /[ \t\n\r\v\f]/u.test(ch);
 			if (!space) {
-				// Port deviation (rule 25; LASTWORD-1): Font.cpp:590–593 kerns only once the line
+				// Port deviation (rule 25; LASTWORD-1): Font.cpp:592–595 kerns only once the line
 				// holds a committed word, while RenderLine kerns every pair inside a word. In BG2:EE's
 				// parchment font "na" is a pixel wider than its letters, so "eliminate the damage."
 				// was drawn wider than measured and lost its last word. Measure what is drawn.
@@ -516,7 +516,7 @@ export class Font {
 					charCount = i + 1;
 					wordWidth = 0;
 				}
-				// spaceW is the *cumulative* whitespace between the 2 words (:599–601)
+				// spaceW is the *cumulative* whitespace between the 2 words (:601–603)
 				wordWidth = (wordWidth + advance + spaceWidth) & 0xffff;
 				spaceWidth = 0;
 			}
@@ -566,12 +566,12 @@ export class Font {
 	 * no colors → plain BLENDED with ColorWhite.
 	 */
 	drawGlyph(glyph, dest, colors, video) {
-		if (!glyph?.page) return; // pageIdx < Atlas.size() guard (Font.cpp:480)
+		if (!glyph?.page) return; // pageIdx < Atlas.size() guard (Font.cpp:482)
 		glyph.page.draw(glyph.chr, dest, colors, video);
 	}
 
 	/**
-	 * RenderLine (Font.cpp:402–489) — blit one line's words; advances `dp`
+	 * RenderLine (Font.cpp:404–491) — blit one line's words; advances `dp`
 	 * (relative to lineRgn); returns the characters consumed. Word-split on
 	 * spaces; a word too wide for the remaining width either truncates at the
 	 * edge (dp.x === 0 + forced break) or aborts the line (overflow, no wrap).
@@ -597,7 +597,7 @@ export class Font {
 				done = true;
 				word = word.slice(0, metrics.numChars);
 			} else if (dp.x + wordW > lineRgn.w) {
-				break; // overflow with no wrap allowed; abort (Font.cpp:433)
+				break; // overflow with no wrap allowed; abort (Font.cpp:435)
 			}
 
 			let i = 0;
@@ -606,7 +606,7 @@ export class Font {
 				// silently skip chars we cannot serve; keeps the upstream off-by-one `>`
 				if (currChar > this.atlasIndexSize) continue;
 				if (currChar === 13 || currChar === 10) continue;
-				if (i > 0) dp.x -= this.getKerningOffset(word.charCodeAt(i - 1), currChar); // kerning (Font.cpp:454)
+				if (i > 0) dp.x -= this.getKerningOffset(word.charCodeAt(i - 1), currChar); // kerning (Font.cpp:456)
 
 				const curGlyph = this.getGlyph(currChar);
 				if (!curGlyph.pixels) continue;
@@ -615,7 +615,7 @@ export class Font {
 					dp.x + lineRgn.x + curGlyph.pos.x,
 					dp.y + lineRgn.y + curGlyph.pos.y,
 				);
-				// intersect because rare glyphs can overlap lines (Font.cpp:463)
+				// intersect because rare glyphs can overlap lines (Font.cpp:465)
 				const glyphRgn = new Region(blitPoint.x, blitPoint.y, curGlyph.size.w, curGlyph.size.h);
 				if (!lineRgn.intersectsRegion(glyphRgn)) {
 					done = true;
@@ -631,7 +631,7 @@ export class Font {
 	}
 
 	/**
-	 * RenderText (Font.cpp:246–400) — wrap the string into LineHeight-tall bands
+	 * RenderText (Font.cpp:248–402) — wrap the string into LineHeight-tall bands
 	 * inside rgn, honoring horizontal alignment (vertical alignment must arrive
 	 * pre-adjusted in `point`), blitting through renderLine. Returns the characters
 	 * consumed. The offscreen fast-path uses VideoDriver->GetScreenClip().
@@ -639,7 +639,7 @@ export class Font {
 	renderText(string, rgn, alignment, colors, video, point = null) {
 		const singleLine = (alignment & IE_FONT_SINGLE_LINE) !== 0;
 		const dp = point ? new Point(point.x, point.y) : new Point();
-		// Font.cpp:254 — VideoDriver->GetScreenClip()
+		// Font.cpp:256 — VideoDriver->GetScreenClip()
 		const sclip = video?.getScreenClip?.() ?? video?.screenClip ?? rgn;
 		let charCount = 0;
 		let lineBreak = false;
@@ -736,10 +736,10 @@ export class Font {
 	}
 
 	/**
-	 * Print (Font.cpp:501–547) — handle MIDDLE/BOTTOM vertical alignment, then
+	 * Print (Font.cpp:503–549) — handle MIDDLE/BOTTOM vertical alignment, then
 	 * RenderText. The C++ Point/PrintColors overloads collapse into optional
 	 * arguments. The negative-p.y adjustment for MIDDLE/BOTTOM must happen even
-	 * when it goes off-screen: some labels depend on it (BG2 GUIINV, Font.cpp:524).
+	 * when it goes off-screen: some labels depend on it (BG2 GUIINV, Font.cpp:526).
 	 */
 	print(rgn, string, alignment, colors = null, video, point = null) {
 		if (new Size(rgn.w, rgn.h).isInvalid()) return 0;

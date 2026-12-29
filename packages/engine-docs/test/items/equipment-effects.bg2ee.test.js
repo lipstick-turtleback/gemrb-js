@@ -25,7 +25,7 @@ async function retailItems() {
 const indicesOf = (itm, opcode) =>
 	itm.equippingEffects.flatMap((fx, index) => (fx.opcode === opcode ? [index] : []));
 
-test("BG2:EE's VAMPREG rings carry 39 equipping records, op 98 at 21/26/26 (ITMImporter.cpp:246–253)", async () => {
+test("BG2:EE's VAMPREG rings carry 39 equipping records, op 98 at 21/26/26 (ITMImporter.cpp:246–261)", async () => {
 	const items = await retailItems();
 	const reg = items.get("vampreg");
 	assert.ok(reg, "BG2:EE ships VAMPREG.ITM"); // rule 12: a missing install must not pass silently

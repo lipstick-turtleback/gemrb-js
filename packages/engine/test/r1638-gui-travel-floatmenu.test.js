@@ -1,10 +1,10 @@
 // r1638 pins (report: docs/engine/archive/audits/audit-wave9-report.md):
 //  - w9-UI-6: GUICommon.OpenFloatMenuWindow (GUICommon.py:88–92) was missing, so
-//    GameControl's right-click RunFunction (GameControl.cpp:2176) fell into the
+//    GameControl's right-click RunFunction (GameControl.cpp:2209) fell into the
 //    dispatcher's "not available" log and never cleared the target mode (r2037 ported
 //    the PST module, so the PST arm now calls the facade's hook);
 //  - w9-UI-5: boot's NIDSpecial2 travel hook handed GUIMA the DIALOG facade, which
-//    has no loadWindow, so GUIMAP's map window could never open (Actions.cpp:2305);
+//    has no loadWindow, so GUIMAP's map window could never open (Actions.cpp:2308);
 //  - w9-UI-10 re-pin: WindowManager exposes dispose() for the ~WindowManager teardown.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -124,12 +124,12 @@ test("r1638 w9-UI-6: a right click runs OpenFloatMenuWindow(point, facade) — n
 		assert.equal(calls.length, 1);
 		const [module, fn, params] = calls[0];
 		assert.deepEqual([module, fn], ["GUICommon", "OpenFloatMenuWindow"]);
-		// GameControl.cpp:2176 passes the point only; `false` upstream is report_error
+		// GameControl.cpp:2209 passes the point only; `false` upstream is report_error
 		// (ScriptEngine.h:207–213), and the facade replaces the `GemRB` global instead.
 		assert.equal(params.length, 2);
 		assert.deepEqual({ x: params[0].x, y: params[0].y }, { x: 7, y: 9 });
 		assert.equal(params[1], facade);
-		// the click point keeps the viewport origin added (GameControl.cpp:2171)
+		// the click point keeps the viewport origin added (GameControl.cpp:2204)
 		assert.deepEqual({ x: gc.gameClickPoint.x, y: gc.gameClickPoint.y }, { x: 107, y: 59 });
 	});
 });

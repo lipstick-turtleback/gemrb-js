@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1602 — Game death/game-over cluster, audited 1:1 this round and pinned:
-//   - EveryoneDead (Game.cpp:1544–1573): empty PCs → true; ProtagonistMode::No
+//   - EveryoneDead (Game.cpp:1548–1577): empty PCs → true; ProtagonistMode::No
 //     → PST-only RespawnNameless side effect, always false; ::Yes → PCs[0]
 //     STATE_NOSAVE or IF_JUSTDIED; ::Team → every PC STATE_NOSAVE.
-//   - PartyMemberDied (Game.cpp:1339–1376): random-offset scan skipping
+//   - PartyMemberDied (Game.cpp:1343–1380): random-offset scan skipping
 //     self/dead/exportable/other-area PCs, special death reaction (death.2da)
 //     wins over the first fallback candidate, ReactToDeath wait is only set
 //     when the new counter exceeds the current wait.
-//   - ShouldChangeSong (Game.cpp:1576–1596): combat → true, music playing →
+//   - ShouldChangeSong (Game.cpp:1580–1600): combat → true, music playing →
 //     false, else silent for round_size ticks then true and reset.
 
 import assert from "node:assert/strict";
@@ -47,7 +47,7 @@ const mkPC = ({
 	return pc;
 };
 
-test("r1602 EveryoneDead: empty party means dead; No mode respawns nameless (PST only) and returns false (Game.cpp:1546–1556)", () => {
+test("r1602 EveryoneDead: empty party means dead; No mode respawns nameless (PST only) and returns false (Game.cpp:1550–1560)", () => {
 	const g = mkGame();
 	assert.equal(g.everyoneDead(), true, "no PCs → true");
 
@@ -67,7 +67,7 @@ test("r1602 EveryoneDead: empty party means dead; No mode respawns nameless (PST
 	assert.equal(respawned, 1, "NOSAVE nameless + PST → RespawnNameless called");
 });
 
-test("r1602 EveryoneDead: Yes mode checks PCs[0] NOSAVE/JUSTDIED; Team mode requires all dead (Game.cpp:1558–1573)", () => {
+test("r1602 EveryoneDead: Yes mode checks PCs[0] NOSAVE/JUSTDIED; Team mode requires all dead (Game.cpp:1562–1577)", () => {
 	const g = mkGame();
 	g.protagonistMode = ProtagonistMode.Yes;
 	g.pcs = [mkPC({ state: 0 })];
@@ -84,7 +84,7 @@ test("r1602 EveryoneDead: Yes mode checks PCs[0] NOSAVE/JUSTDIED; Team mode requ
 	assert.equal(g.everyoneDead(), false, "one alive → false");
 });
 
-test("r1602 PartyMemberDied: scan skips self/dead/exportable/other-area; special reaction wins; wait only raised (Game.cpp:1600–1637)", () => {
+test("r1602 PartyMemberDied: scan skips self/dead/exportable/other-area; special reaction wins; wait only raised (Game.cpp:1604–1641)", () => {
 	seedInstance(1602); // deterministic scan offset
 	const g = mkGame();
 	const area = {};
@@ -114,7 +114,7 @@ test("r1602 PartyMemberDied: scan skips self/dead/exportable/other-area; special
 	assert.equal(alive.getWait(), 0, "fallback candidate never set a wait");
 
 	// the dying actor itself is skipped even while "alive" (self-check precedes
-	// the STATE_DEAD check, Game.cpp:1611–1615): with no other candidate, no react
+	// the STATE_DEAD check, Game.cpp:1615–1619): with no other candidate, no react
 	const g1b = mkGame();
 	const lone = mkPC({ state: 0, area, name: "LONE", reactLen: 999 });
 	g1b.pcs = [lone, exportable, otherArea];
@@ -122,7 +122,7 @@ test("r1602 PartyMemberDied: scan skips self/dead/exportable/other-area; special
 	g1b.partyMemberDied(lone);
 	assert.equal(lone.getWait(), 0, "self is never the reaction candidate");
 
-	// wait is only raised, never lowered (Game.cpp:1633–1635)
+	// wait is only raised, never lowered (Game.cpp:1637–1639)
 	const g2 = mkGame();
 	const dead2 = mkPC({ state: IE.STATE_NOSAVE, area, name: "D" });
 	const stubborn = mkPC({ area, name: "S", reactLen: 200, wait: 10 });
@@ -132,7 +132,7 @@ test("r1602 PartyMemberDied: scan skips self/dead/exportable/other-area; special
 	assert.equal(stubborn.getWait(), 10, "counter 3 < wait 10 → wait untouched");
 });
 
-test("r1602 ShouldChangeSong: combat/music/silent-ticks laws (Game.cpp:1576–1596)", () => {
+test("r1602 ShouldChangeSong: combat/music/silent-ticks laws (Game.cpp:1580–1600)", () => {
 	const g = mkGame();
 	g.time = { round_size: 6, defaultTicksPerSec: 15 };
 	assert.equal(g.shouldChangeSong(true), true, "combat change always true");

@@ -3,7 +3,7 @@
 // fixtures because there is no IWD2 data in `_blobs_` (rule 2 forbids shipping any). Four laws:
 //
 //  - `IWD2_SCRIPTNAME` changes the InfoPoint record: AlternatePoint is two scalars and the tail
-//    shrink to 26 bytes (AREImporter.cpp:592–600), and PutInfoPoint writes the point back plus
+//    shrink to 26 bytes (AREImporter.cpp:583–591), and PutInfoPoint writes the point back plus
 //    28 bytes of fill (:2150–2153);
 //  - `FORCE_AREA_SCRIPT` gives an area with an empty Script field its own resref as the script
 //    name, except in library mode (:1499–1505), and that script runs in the last slot (:1507–1512);
@@ -258,7 +258,7 @@ test("r1962 RULES_3ED difficulty margin destroys the variants the area does not 
 				// the V9.1 header path resolves AreaDifficulty from the party level
 				game: { getPartySize: () => 1, getTotalPartyLevel: () => areaDifficulty },
 				// origAreaDifficulty was already resolved by the importer's caller; the map
-				// service carries it (AREImporter.cpp:301–320)
+				// service carries it (AREImporter.cpp:292–311)
 				...mapServices(spyRuntime(), { AreaDifficulty: areaDifficulty }),
 			},
 		);

@@ -220,7 +220,7 @@ test("parses the FLT (frame lookup table); V1 cycles index it, not frames (Cache
 });
 
 // BFT-1 (r2278): IWD:EE MGO2SDE has empty cycles at FirstFrame 0xFFFF, so CacheFLT
-// sizes the FLT at 65535 (BAMImporter.cpp:233–247). ReadArray past EOF fails whole
+// sizes the FLT at 65535 (BAMImporter.cpp:233–250). ReadArray past EOF fails whole
 // (MemoryStream.cpp:35–37) and the value-initialised vector stays zero: every cycle
 // shows frames[0]. A null FLT made 2-frame cycles of null sprites that crashed the
 // draw loop in Palette.equals.
@@ -354,14 +354,14 @@ test("BAM importer introspection: getCycleCount, getPalette and allowCompression
 	// BAMImporter.h:47 — GetCycleCount is `cycles.size()`
 	assert.equal(bam.getCycleCount(), bam.cycles.length);
 	assert.ok(bam.getCycleCount() > 0);
-	// BAMImporter.cpp:278–289 — 256 palette indices as a 16×16 paletted sprite
+	// BAMImporter.cpp:282–293 — 256 palette indices as a 16×16 paletted sprite
 	const pal = bam.getPalette();
 	assert.ok(pal, "a V1 BAM carries its palette");
 	assert.equal(pal.Frame.w, 16);
 	assert.equal(pal.Frame.h, 16);
 	assert.equal(pal.pixels.length, 256);
 	assert.deepEqual([pal.pixels[0], pal.pixels[1], pal.pixels[255]], [0, 1, 255]);
-	// PixelFormat::Paletted8Bit(palette) — the C++ default arguments (BAMImporter.cpp:286), not
+	// PixelFormat::Paletted8Bit(palette) — the C++ default arguments (BAMImporter.cpp:290), not
 	// the frame path's keyed (true, CompressedColorIndex) at :170 (wave-14 S5-06).
 	assert.equal(pal.format.HasColorKey, false, "the debug palette sprite carries no colour key");
 	assert.equal(pal.format.ColorKey, 0);

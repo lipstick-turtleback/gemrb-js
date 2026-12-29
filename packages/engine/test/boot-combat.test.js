@@ -1,6 +1,6 @@
 // Boot combat pins (packages/engine-docs/mechanics/runtime/boot-order.md "combat / interaction loop"): the
 // faithful attack chain end-to-end on the real demo disc — PerformAttack's hit
-// resolution (Actor.cpp:7548–7666) → UseItem attack projectile → Projectile
+// resolution (Actor.cpp:7588–7706) → UseItem attack projectile → Projectile
 // travel/payload (Projectile.cpp:411–493,681–792) → fx_damage → Actor.damage →
 // death. Plus the PROImporter (plugins/PROImporter/PROImporter.cpp) field pins.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -24,7 +24,7 @@ const GAME = gameFolder("bg2-demo/game/");
 
 /**
  * One frame of the render loop for a headless run: Map::DrawMap calls
- * Actor::UpdateDrawingState for every queued actor (Map.cpp:1050), which advances the
+ * Actor::UpdateDrawingState for every queued actor (Map.cpp:1032), which advances the
  * stance animations the attack and death hand-offs wait on.
  */
 function drawFrame(eng) {
@@ -43,7 +43,7 @@ async function bootCombat() {
 		logger: quiet,
 		getMilliseconds: () => clock,
 	});
-	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1903–1905)
 	return { eng, tick: (ms = 66) => (clock += ms) };
 }
 
@@ -144,10 +144,10 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 	seedInstance(42);
 	const { eng, tick } = await bootCombat();
 	// the GUIOPT "To-Hit Rolls" checkbox (GUIOPT.py:360) sets Effect Text Level |= FT_TOHIT
-	// (Interface.h:244). The unhardcoded default 126 leaves it off, as upstream.
+	// (Interface.h:246). The unhardcoded default 126 leaves it off, as upstream.
 	const effectText = (getDictionary().get("Effect Text Level") ?? 0) | FT.TOHIT;
 	getDictionary().set("Effect Text Level", effectText);
-	setFeedbackLevel(effectText); // Actor::UpdateActorConfig (Actor.cpp:1574–1575)
+	setFeedbackLevel(effectText); // Actor::UpdateActorConfig (Actor.cpp:1577–1578)
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602", logger: quiet });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
 	await eng.cache.prefetchArea("AR0602");
@@ -164,14 +164,14 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 	});
 	pc.setPos({ x: 3600, y: 2878 }, true);
 	map.addActor(pc, true);
-	eng.game.joinParty(pc); // game.pcs roster + InParty slot (Game.cpp:1699)
+	eng.game.joinParty(pc); // game.pcs roster + InParty slot (Game.cpp:1715)
 	await eng.cache.prefetchItem("SW1H01");
 	pc.inventory.setSlotItemRes("SW1H01", 35); // SLOT_MELEE
 	pc.inventory.Equipped = 0; // wield the first melee slot (SetEquippedSlot interim)
 	pc.inventory.cacheAllWeaponInfo();
 	pc.refreshEffectsNow();
 	assert.ok(pc.weaponInfo[0].extHeader, "equipped sword resolves a melee header");
-	// InitRound (Actor.cpp:6814–6850): a level-7 fighter gets at least 1 APR.
+	// InitRound (Actor.cpp:6854–6890): a level-7 fighter gets at least 1 APR.
 	pc.initRound(1);
 	assert.ok(pc.attacksperround >= 1, "APR computed from the class/proficiency path");
 
@@ -185,7 +185,7 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 	const hp0 = foe.getStat(IE.IE_HITPOINTS);
 	assert.ok(hp0 > 0, "mephit spawned with HP");
 
-	// The faithful command path: GameControl::TryToAttack (GameControl.cpp:1803–1807)
+	// The faithful command path: GameControl::TryToAttack (GameControl.cpp:1836–1840)
 	// commands NIDSpecial3 (the gemact Attack override) with a dynamic target ID.
 	// IF.ACTIVE|VISIBLE stands in for fog exploration (the arena is fully visible).
 	foe.InternalFlags |= IF.ACTIVE | IF.VISIBLE;
@@ -201,7 +201,7 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 	let sawProjectile = false;
 	let sawDamage = false;
 	// Boot and animation setup also consume the seeded RNG. Allow enough
-	// rounds for a hit even when setup leaves a run of misses (Actor.cpp:7635–7643).
+	// rounds for a hit even when setup leaves a run of misses (Actor.cpp:7675–7683).
 	for (let t = 0; t < 2400 && foe.getStat(IE.IE_HITPOINTS) >= hp0; t++) {
 		tick();
 		eng.game.updateScripts(); // action queue → AttackCore → PerformAttack + movement
@@ -223,7 +223,7 @@ test("END-TO-END: fighter attacks a creature — hit chain, projectile damage, f
 			(event) => event.type === "damage" && event.target === foe && event.hp < event.previousHP,
 		),
 	);
-	// Actor.cpp:7601 — displaymsg->DisplayStringName(rollLog, WHITE, this): the roll is a
+	// Actor.cpp:7641 — displaymsg->DisplayStringName(rollLog, WHITE, this): the roll is a
 	// message like any other (the old `{ kind: "attack-roll" }` seam hint let the host drop
 	// the line entirely, which is not what upstream does).
 	assert.ok(
@@ -252,7 +252,7 @@ test("END-TO-END: damage kills — STATE_DEAD + REALLYDIED (real disc)", {
 	});
 	pc.setPos({ x: 3600, y: 2878 }, true);
 	map.addActor(pc, true);
-	eng.game.joinParty(pc); // game.pcs roster + InParty slot (Game.cpp:1699)
+	eng.game.joinParty(pc); // game.pcs roster + InParty slot (Game.cpp:1715)
 	await eng.cache.prefetchItem("SW1H01");
 	pc.inventory.setSlotItemRes("SW1H01", 35);
 	pc.inventory.Equipped = 0; // wield the first melee slot (SetEquippedSlot interim)
@@ -276,7 +276,7 @@ test("END-TO-END: damage kills — STATE_DEAD + REALLYDIED (real disc)", {
 		eng.game.updateScripts();
 		eng.timer.update();
 		drawFrame(eng);
-		// the render pass drives the animation state machine (Map.cpp:1051
+		// the render pass drives the animation state machine (Map.cpp:1033
 		// UpdateDrawingState) — the dying stance sequences DIE → TWITCH, which
 		// lets CheckOnDeath finalize STATE_DEAD. Interim: driven for the dead only.
 		for (const a of map.actors) {

@@ -30,7 +30,7 @@ import {
 
 const intKeys = ["int0Parameter", "int1Parameter", "int2Parameter"];
 
-/** IsParamDelimiter (ParseText.cpp:150–158). A # within a name is ordinary text. */
+/** IsParamDelimiter (ParseText.cpp:150–175). A # within a name is ordinary text. */
 function isParamDelimiter(text, pos) {
 	return (
 		text[pos] === '"' ||
@@ -142,7 +142,7 @@ export class ParseText {
 				// Port deviation (rule 25; CONFUSE-1): a compiled script drops an object with nothing
 				// in it (ParseBCS.cpp:97–99), so `[ANYONE]` gets the MISSING_OBJECT flag and matches
 				// everyone. ParseText.cpp:97–146 keeps the empty object, which matches nobody: the
-				// `Attack([ANYONE])` of a confused creature (Actor.cpp:3978–3981) never had a target.
+				// `Attack([ANYONE])` of a confused creature (Actor.cpp:4016–4019) never had a target.
 				return object.objectFields.some(Boolean) ? object : null;
 			default:
 				break;
@@ -177,7 +177,7 @@ export class ParseText {
 			cursor.pos++;
 		}
 		if (cursor.peek() === undefined) return null;
-		// ParseText.cpp:288–296 — the merged ("s:context,s:name") form fills a 40-byte
+		// ParseText.cpp:285–293 — the merged ("s:context,s:name") form fills a 40-byte
 		// StringParam: 6 '*' bytes from the context, then up to 40 name bytes, so upstream
 		// writes 46 bytes into 40 and corrupts the first 6 bytes of string1Parameter.
 		// 34 is the largest name that fits the buffer; reproducing the overflow is UB, so
@@ -211,7 +211,7 @@ export class ParseText {
 		return `${context.padEnd(6, "*")}${value}`;
 	}
 
-	/** ActionOverride's inner action (ParseText.cpp:208–241). */
+	/** ActionOverride's inner action (ParseText.cpp:225–238). */
 	#innerAction(cursor) {
 		const start = cursor.pos;
 		let nesting = 0;
@@ -228,7 +228,7 @@ export class ParseText {
 		return null;
 	}
 
-	/** GenerateActionCore / GenerateTriggerCore (ParseText.cpp:159–462). */
+	/** GenerateActionCore / GenerateTriggerCore (ParseText.cpp:176–459). */
 	#parameters(cursor, prototype, id, action, negate) {
 		const metadata = action ? this.actionFlags[id] : this.triggerFlags[id];
 		const mergeFlag = action ? AF_MERGESTRINGS : TF_MERGESTRINGS;
@@ -252,7 +252,7 @@ export class ParseText {
 		if (args[0] !== "")
 			for (let i = 0; i < args.length; i++) {
 				const arg = args[i];
-				// ParseText.cpp:178 (actions) / :350 (triggers) — upstream warns when the
+				// ParseText.cpp:195 (actions) / :347 (triggers) — upstream warns when the
 				// char after the type letter isn't ':' (fires for point args like "p(..." too).
 				if (arg !== "" && arg[1] !== ":") {
 					this.log("warning", `parser was sidetracked: ${arg}`);
@@ -277,7 +277,7 @@ export class ParseText {
 						const object = this.#object(cursor); // null for [ANYONE]
 						if (action) {
 							if (objectIndex === 3) {
-								// ParseText.cpp:244–246
+								// ParseText.cpp:241–243
 								this.log("error", "Invalid object count!");
 								return null;
 							}
@@ -290,7 +290,7 @@ export class ParseText {
 					case "s": {
 						if (action && i === args.length - 1) merge = false;
 						if (merge && args[++i]?.[0] !== "s") {
-							// ParseText.cpp:297–299
+							// ParseText.cpp:294–296
 							this.log("error", `Invalid mergestrings: ${args[i] ?? ""}`);
 							return null;
 						}
@@ -308,7 +308,7 @@ export class ParseText {
 						break;
 					}
 					default:
-						// ParseText.cpp:181–184 (action, WARNING) / :353–355 (trigger, ERROR)
+						// ParseText.cpp:198–201 (action, WARNING) / :350–352 (trigger, ERROR)
 						this.log(action ? "warning" : "error", `Invalid type: ${arg[0] ?? ""}`);
 						return null;
 				}
@@ -328,7 +328,7 @@ export class ParseText {
 		return record;
 	}
 
-	/** GenerateTrigger / GenerateAction (ParseText.cpp:464–532). */
+	/** GenerateTrigger / GenerateAction (ParseText.cpp:461–539). */
 	#generate(text, action) {
 		const kind = action ? "action" : "trigger";
 		const source = text.toLowerCase().split("\0", 1)[0];
@@ -361,7 +361,7 @@ export class ParseText {
 	}
 
 	/** Port addition: GameControl.cpp:287–293 probes an optional action once. Check the
-	 * same override-first IDS lookup as GenerateAction (ParseText.cpp:507–518), without
+	 * same override-first IDS lookup as GenerateAction (ParseText.cpp:514–525), without
 	 * reporting an expected table miss as a scripting error. */
 	hasAction(text) {
 		const source = text.toLowerCase().split("\0", 1)[0];
@@ -378,7 +378,7 @@ export class ParseText {
 		return this.#generate(text, false);
 	}
 
-	/** GenerateActionDirect (ParseText.cpp:534–544). */
+	/** GenerateActionDirect (ParseText.cpp:541–551). */
 	generateActionDirect(text, target) {
 		const action = this.generateAction(text);
 		if (!action) return null;

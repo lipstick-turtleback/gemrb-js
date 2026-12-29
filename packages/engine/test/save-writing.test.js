@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Save writing foundations: the platform write seam under VFS/PosixFile, BMPWriter,
-// and SaveGameIterator's slot creation (SaveGameIterator.cpp:385–446,547–714).
+// and SaveGameIterator's slot creation (SaveGameIterator.cpp:385–446,552–719).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -377,7 +377,7 @@ test("multiple quicksaves age by the first zero bit; a numbered slot replaces th
 
 	refusal = 3;
 	assert.equal(save(), 3);
-	// SaveGameIterator.cpp:584–590 — PruneQuickSave runs BEFORE CanSave, so a refused
+	// SaveGameIterator.cpp:589–595 — PruneQuickSave runs BEFORE CanSave, so a refused
 	// quicksave still ages the history: the newest entry is pruned away and the remaining
 	// one moves to age 3 (w10 WORLD-9; the port used to prune only after a successful save).
 	assert.deepEqual(history(), [[3, "Quick-Save", 1]]);
@@ -404,7 +404,7 @@ test("multiple quicksaves age by the first zero bit; a numbered slot replaces th
 		[4, "Quick-Save", 3],
 	];
 	assert.deepEqual(history(), aged);
-	// SaveGameIterator.cpp:592–604 — the FIRST slot with GetSaveID() == index is
+	// SaveGameIterator.cpp:597–609 — the FIRST slot with GetSaveID() == index is
 	// replaced (`break` right after DeleteSaveGame): the Quick-Save at index 2
 	// goes, not a name-matched one.
 	payload = 9;
@@ -518,7 +518,7 @@ test("r1679 W10-WORLD-9: a refused quicksave still ages the history, because the
 	assert.deepEqual(ages(), [1, 2]);
 	refusal = 3;
 	assert.equal(save(), 3);
-	// SaveGameIterator.cpp:584–590 — PruneQuickSave runs BEFORE CanSave, so a refused
+	// SaveGameIterator.cpp:589–595 — PruneQuickSave runs BEFORE CanSave, so a refused
 	// quicksave leaves the history aged by one (the port used to prune only on success).
 	assert.deepEqual(ages(), [3]);
 });

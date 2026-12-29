@@ -23,7 +23,7 @@ export function SDL_SetError(message) {
  * Set the error string without firing the log hook. For SDL's *query* paths
  * that return -1 as a normal answer (e.g. SDL_GetColorKey on a keyless surface,
  * SDL_video.c): SDL sets the string but never reports it, and the engine's
- * upstream call sites (SDLPixelIterator.h:30) ignore the return — logging it
+ * upstream call sites (SDLPixelIterator.h:32) ignore the return — logging it
  * per blit would be noise, not a failure (rule-12 exception, see decisions.md).
  */
 export function setLastError(message) {

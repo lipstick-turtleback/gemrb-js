@@ -1,9 +1,9 @@
 // r1677 — the lightmap palette travels with the packed props image.
 //
-// Oracle: AREImporter.cpp:192–269 builds the terrain as ONE packed 32-bit image and sets
+// Oracle: AREImporter.cpp:183–260 builds the terrain as ONE packed 32-bit image and sets
 // `fmt.palette = lightmap->GetPalette()` (:224). TileProps::QueryLighting (TileProps.cpp:
 // 113–122) is the ONLY reader of that palette: it turns the LIGHTING byte into a colour.
-// Map::GetLighting (Map.cpp:2288–2292) feeds that colour into the COLOR_MOD tint every
+// Map::GetLighting (Map.cpp:2279–2283) feeds that colour into the COLOR_MOD tint every
 // actor/pile/projectile/area-animation blit uses, so a props image without the palette
 // makes the whole area draw with a black tint — actors as featureless black silhouettes
 // over a correctly lit floor.
@@ -24,7 +24,7 @@ const lightPalette = (colors) => ({
 });
 
 test("makeTileProps carries the lightmap palette the LIGHTING channel resolves through", () => {
-	// AREImporter.cpp:224 — `fmt.palette = lightmap->GetPalette()` on the props image.
+	// AREImporter.cpp:215 — `fmt.palette = lightmap->GetPalette()` on the props image.
 	const palette = lightPalette([new Color(0, 0, 0, 255), new Color(123, 107, 74, 255)]);
 	const props = makeTileProps({
 		width: 2,
@@ -45,7 +45,7 @@ test("a props build with no lightmap palette still resolves to Color() (owning-c
 	assert.deepEqual(props.queryLighting(new Point(0, 0)), new Color());
 });
 
-test("Map::GetLighting returns the lightmap colour, not black (Map.cpp:2288–2292)", () => {
+test("Map::GetLighting returns the lightmap colour, not black (Map.cpp:2279–2283)", () => {
 	const map = new AreaMap("test");
 	map.tileProps = makeTileProps({
 		width: 4,

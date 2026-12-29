@@ -471,7 +471,7 @@ test("entrances preserve the facing offset and fall back in compass-flag order",
 	]) {
 		assert.deepEqual(map.resolveEntrance("", flags), { pos: new Point(x, y), face: -1 });
 	}
-	// the name scan is case-insensitive (Map.cpp:2568, ieVariable ==): "Gate8"
+	// the name scan is case-insensitive (Map.cpp:2561, ieVariable ==): "Gate8"
 	// finds the stored gate entrance
 	assert.deepEqual(map.resolveEntrance("Gate8", ADIRF.CENTER), {
 		pos: new Point(68, 120),
@@ -499,7 +499,7 @@ test("core transfer preserves actions and identity, adjusts the landing cell and
 		centerOnActor: (actor) => events.push(["center", actor]),
 	});
 	// r1707: the map's own search-map calls are observed instead of the removed
-	// `services.clearSearchMapFor`/`blockSearchMapFor` stand-ins (Map.cpp:701–709 has
+	// `services.clearSearchMapFor`/`blockSearchMapFor` stand-ins (Map.cpp:683–691 has
 	// one unconditional limb each; the host seam never had a provider).
 	const watchSearchMap = (map, label) => {
 		const clear = map.clearSearchMapFor.bind(map);
@@ -546,8 +546,8 @@ test("core transfer preserves actions and identity, adjusts the landing cell and
 	assert.deepEqual(pc.SMPos, new SearchmapPoint(3, 2));
 	assert.deepEqual(pc.Destination, pc.Pos);
 	assert.equal(entry.getAreaStatus(), WMP_ENTRY.VISIBLE | WMP_ENTRY.VISITED);
-	// Faithful sequence (Actor::SetMap, Actor.cpp:5080–5135): RemoveActor clears
-	// (Map.cpp:2595), SetMap(nullptr) clears the old area again (:5084), and SetMap(dest)
+	// Faithful sequence (Actor::SetMap, Actor.cpp:5118–5173): RemoveActor clears
+	// (Map.cpp:2588), SetMap(nullptr) clears the old area again (:5084), and SetMap(dest)
 	// returns early because IF_GOTAREA is already set (:5102) — no stamp there; then
 	// setPosition's jump-adjust clear/clear/block and the party centering.
 	// r1707: the source's BlockSearchMapFor is now visible too — before the seam removal
@@ -648,7 +648,7 @@ test("travel links apply loading art, entries table coordinates and IWD2 guards"
 	assert.deepEqual(action.pointParameter, new Point(45, 54));
 	assert.equal(action.string1Parameter, "");
 	game.services.hasFeature = (flag) => flag === GFFlags.RULES_3ED;
-	// core->config.SaveAsOriginal (Game.cpp:966): the Interface config, not a service (CHU-97)
+	// core->config.SaveAsOriginal (Game.cpp:970): the Interface config, not a service (CHU-97)
 	setConfig({ SaveAsOriginal: 1 });
 	try {
 		handlers.movebetweenareaseffect(npc, { ...action, string0Parameter: "AR1000" }, rt);

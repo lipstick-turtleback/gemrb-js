@@ -2,7 +2,7 @@
 // packages/engine-docs/mechanics/magic/effects.md §6 "Opcode prose: the eight most-used undocumented ops":
 // the observable behaviour of each handler is driven here through the real descriptor table
 // (`buildFxOpcodes()`), not restated from the page.
-//  - Icon:Display 0x8e (FXOpcodes.cpp:4649–4655) is suppressed by a live Icon:Disable with the
+//  - Icon:Display 0x8e (FXOpcodes.cpp:4670–4682) is suppressed by a live Icon:Disable with the
 //    same Parameter2; Icon:Disable 0xa9 (:5226–5230) only calls DisablePortraitIcon. Both APPLIED.
 //  - State:Set 0x148 (:8324–8341): IsVariable || RULES_3ED → SetSpellState(P2); else P2 < 11 →
 //    EXTSTATE_SET(0x40000 << P2); P2 == SS_KAI → Modified[IE_DAMAGELUCK] = 255. Always APPLIED.
@@ -122,7 +122,7 @@ test("Icon:Remove deletes every Icon:Display with the same Parameter2", () => {
 	const removed = [];
 	const target = actor();
 	target.fxqueue.removeAllEffectsWithParam = (opcode, param) => removed.push([opcode, param]);
-	// FXOpcodes.cpp:6951–6955 — the third member of the icon family: 142 adds, 169 disables,
+	// FXOpcodes.cpp:6985–6989 — the third member of the icon family: 142 adds, 169 disables,
 	// 240 removes the display record outright.
 	assert.equal(h.get("Icon:Remove")(null, target, fx(0, 41)), NOT_APPLIED);
 	assert.deepEqual(removed, [[IDS["Icon:Display"], 41]]);

@@ -3,7 +3,7 @@
 // Three divergences, all of the "which control id / which family" kind that the store panes keep
 // producing:
 //
-//   * UpdateStoreCommon's title (`GUISTORE.py:969–988`) is the store name in upper case — except
+//   * UpdateStoreCommon's title (`GUISTORE.py:970–989`) is the store name in upper case — except
 //     on IWD2, which passes the raw StrRef to `SetText` because Targos' name "wouldn't fit as
 //     uppercase either" (`:973–977`). The port upper-cased everywhere, and two panes (shopping,
 //     steal) did not upper-case at all. One `storeTitleText()` now feeds all seven sites.
@@ -103,7 +103,7 @@ function mkSession({ storeName = 100, type = StoreType.Store, idPrice = 100 } = 
 		},
 		sv: { getItem: () => ITEM },
 		// Buy | Sell; an unidentified item also reports ID, and reports SELECT only when its own
-		// SELECTED bit is set — exactly what IsValidStoreItem reads (GUIScript.cpp:7260–7262).
+		// SELECTED bit is set — exactly what IsValidStoreItem reads (GUIScript.cpp:7278–7280).
 		isValidStoreItem: (pc, item) => {
 			if (!item) return 0;
 			if (item.Flags & IE_INV_ITEM.IDENTIFIED) return 3;
@@ -167,7 +167,7 @@ function mkSvc(session, { gameType = "bg2ee", flags = 0 } = {}) {
 	return svc;
 }
 
-test("r1921: the store title is upper-cased everywhere but IWD2 (GUISTORE.py:972–991)", () => {
+test("r1921: the store title is upper-cased everywhere but IWD2 (GUISTORE.py:973–992)", () => {
 	for (const [gameType, expected] of [
 		["bg2ee", "NAME100"],
 		["bg2", "NAME100"],
@@ -185,7 +185,7 @@ test("r1921: the store title is upper-cased everywhere but IWD2 (GUISTORE.py:972
 	assert.equal(win.getControl(0x10000000).text, "", "an unnamed store writes nothing");
 });
 
-test("r1921: the identify rows' captions live at the family's ids (GUISTORE.py:1405–1412)", () => {
+test("r1921: the identify rows' captions live at the family's ids (GUISTORE.py:1406–1413)", () => {
 	for (const [gameType, base] of [
 		["bg2ee", 0x1000000c],
 		["iwd2", 0x1000000d],
@@ -210,7 +210,7 @@ test("r1921: a container's identify pane shows the bag's name (:978–985)", () 
 	assert.equal(shop.getControl(0x10000005).text, "CHARNAME");
 });
 
-test("r1921: an unidentified row is selectable, priced and identified on press (GUISTORE.py:1414–1487)", () => {
+test("r1921: an unidentified row is selectable, priced and identified on press (GUISTORE.py:1415–1488)", () => {
 	const svc = mkSvc(mkSession());
 	const win = mkIdentifyWindow(new WindowManager());
 	bindStoreIdentifyWindow(win, null, svc);
@@ -229,7 +229,7 @@ test("r1921: an unidentified row is selectable, priced and identified on press (
 	// The press charges the store's price, identifies the item and appends its text.
 	win.getControl(5).performAction(ControlAction.Click);
 	// IE_INV_ITEM.IDENTIFIED is bit 0. The SELECTED bit is deliberately left alone: upstream's
-	// ID action only sets IDENTIFIED (GUIScript.cpp:7544–7550) and the mark is cleared by the
+	// ID action only sets IDENTIFIED (GUIScript.cpp:7562–7568) and the mark is cleared by the
 	// next UnselectNoRedraw, not by this press.
 	assert.equal(svc.pc.sword.Flags & IE_INV_ITEM.IDENTIFIED, IE_INV_ITEM.IDENTIFIED);
 	const textarea = win.getControl(23).text;
@@ -240,7 +240,7 @@ test("r1921: an unidentified row is selectable, priced and identified on press (
 	assert.equal(win.getControl(0x10000003).text, "0");
 });
 
-test("r1921: no gold → the refusal, no identification (GUISTORE.py:1466–1470)", () => {
+test("r1921: no gold → the refusal, no identification (GUISTORE.py:1467–1471)", () => {
 	const session = mkSession({ idPrice: 5000 });
 	const svc = mkSvc(session);
 	svc.game.partyGold = 10;
@@ -287,7 +287,7 @@ test("r2154: IWD1/IWD2 repaint the identify rows from GUISTMSC (GUISTORE.py:507�
 		const win = mkIdentifyWindow(new WindowManager(), gameType);
 		bindStoreIdentifyWindow(win, null, svc);
 		// Four images per row button (unpressed/pressed/selected/disabled) at cycle 0.
-		// ItemButtonCount is 6 on IWD2 and EE, 4 otherwise (GUISTORE.py:1041 arm).
+		// ItemButtonCount is 6 on IWD2 and EE, 4 otherwise (GUISTORE.py:1042 arm).
 		const rows = spy.calls.length / 4;
 		assert.equal(spy.calls.length, rows * 4, `${gameType}: four frames per row`);
 		assert.equal(rows, gameType === "iwd2" ? 6 : 4, `${gameType}: every identify row is repainted`);

@@ -2,7 +2,7 @@
 // UNHARDCODED-HOW-1 — classic Heart of Winter boots on its own `unhardcoded/` profile.
 //
 // Upstream mounts `unhardcoded/<GameType>` below the game files (Interface.cpp:395) and
-// `LoadGemRBINI` reads the `gemrb` resref through that path (Interface.cpp:1499), so a HoW game
+// `LoadGemRBINI` reads the `gemrb` resref through that path (Interface.cpp:1500), so a HoW game
 // reads `unhardcoded/how/gemrb.ini`. The directory was unvendored and unkeyed, so a `how` install
 // mounted `unhardcoded/shared` alone — 110 files, no gemrb.ini, no gametime.2da — and ran on
 // bg2's engine setup and bg2's clock (CLK-4).
@@ -75,8 +75,8 @@ const quiet = { message() {}, warning() {}, error() {} };
 test("the how pack is vendored whole, and it is neither iwd's set nor the shared one", () => {
 	assert.deepEqual(packDigest(UNHARDCODED_HOW), {
 		files: 390,
-		bytes: 340475,
-		digest: "f07255d54c794703319bc2c5cef441e846d14dc105078cc254ea55fca460a03a",
+		bytes: 346199,
+		digest: "e5858fff7696d616773c370d5b2baa13ed17cc7d5ee9f550b359eb7dd7410438",
 	});
 	assert.equal(typeof UNHARDCODED_HOW["gemrb.ini"], "string", "the pack carries its own ini");
 	assert.equal(typeof UNHARDCODED_HOW["gametime.2da"], "string", "and its own clock table");
@@ -99,6 +99,7 @@ test("the how pack is vendored whole, and it is neither iwd's set nor the shared
 	assert.equal(common.length, 386);
 	assert.deepEqual(differing.sort(), [
 		"avatars.2da",
+		"bloodclr.2da",
 		"clabdrui.2da",
 		"clabpala.2da",
 		"clabrngr.2da",
@@ -110,7 +111,6 @@ test("the how pack is vendored whole, and it is neither iwd's set nor the shared
 		"pictures.2da",
 		"savegame.2da",
 		"strings.2da",
-		"terrain.2da",
 		"walksnd.2da",
 	]);
 	assert.deepEqual(howNames.filter((name) => !iwdNames.includes(name)).sort(), [
@@ -222,7 +222,7 @@ test("the clock census for how is 7/70/100/75 — 105-tick rounds, not bg2's 90"
 	assert.notEqual(UNHARDCODED_HOW["damage.2da"], UNHARDCODED_IWD["damage.2da"]);
 });
 
-test("the IWD:EE composition is byte-identical to what it was before the key", () => {
+test("the IWD:EE composition matches the 0.9.6 pack and profile corrections", () => {
 	// Recorded before `how` was keyed (the wave-19 baseline, unchanged by this wave): the
 	// composition reads UNHARDCODED_IWD directly (data/unhardcoded/iwdee.js), so adding a how
 	// key must not move a single byte of it.
@@ -230,8 +230,8 @@ test("the IWD:EE composition is byte-identical to what it was before the key", (
 	// IWDMODAL-1 rewrites three modal.2da rows with IWD:EE messages and single spaces (-114 bytes).
 	assert.deepEqual(packDigest(UNHARDCODED_IWDEE), {
 		files: 430,
-		bytes: 435142,
-		digest: "0de6ae8e393b71eac1b99f696bbd710d8e22d7ae6b6c8f948e989d25e1ea23ab",
+		bytes: 441487,
+		digest: "176fd4d555747d2a44c2d7a92401f4ae27a31fed4ca51b542a2f8387ed7bb97a",
 	});
 	assert.equal(UNHARDCODED_BY_TYPE.iwdee, UNHARDCODED_IWDEE, "iwdee still mounts its own pack");
 });

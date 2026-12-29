@@ -13,15 +13,15 @@ different page set).
 
 IWDOPT-1 uses the [game profile](../runtime/per-game-corrections.md) for the extra switches (GUIOPT.py:144–168,315–323,365).
 Zoom, hit points, maximum hit points, sneak attacks and extra difficulty damage use the same dictionary as Hidden options.
-Bonus experience follows the damage setting (Actor.cpp:1595–1605 for difficulty, Actor.js handles the linked reward).
+Bonus experience follows the damage setting (Actor.cpp:1598–1608 for difficulty, Actor.js handles the linked reward).
 The separate XP and cosmetic attack switches are disabled. The irreversible nightmare switch stays under Hidden options.
 
 The gem, its caption and the help target share a row on both versions of GUIOPT 10. In all three Enhanced Editions a caption also
 toggles its editable gem. Cancel restores the opening GUIEnhancements mask and Done saves it (ENHCANCEL-1,
-a deviation from GUIOPTExtra.py:74–76,324–325). The snap switch is unavailable at widths up to 800 pixels
+a deviation from GUIOPTExtra.py:88–90,348–349). The snap switch is unavailable at widths up to 800 pixels
 (GUICommonWindows.py:275–286). Hidden options omit keys already bound by the profile.
 The hidden settings header uses at least one full font line around its original midline
-(EXTRATITLE-1, GUIOPTExtra.py:85–87).
+(EXTRATITLE-1, GUIOPTExtra.py:99–101).
 Unrecognized keys stay visible but read-only in these editions, with no writes on Cancel.
 
 ## One value, one store
@@ -32,11 +32,11 @@ writers must agree on that:
 - **a control writes the dictionary** and then runs the core's refresh — `Control::SetValue` writes
   the bound variable, `GUIOPTControls`' helpers call `GemRB.SetVar`/`SetOption`, and
   `GemRB_SetVar` ends with `UpdateActorConfig()` ("this is a hack to update the settings deeper in
-  the core", `GUIScript.cpp:3971–3974`);
+  the core", `GUIScript.cpp:3972–3975`);
 - **the core writes back the values it derived** — `Actor::UpdateActorConfig` sets `Difficulty Level`
-  under Nightmare Mode (`Actor.cpp:1595`, `Difficulty::Hard`) and when Story Mode turns on (`:1605`,
+  under Nightmare Mode (`Actor.cpp:1598`, `Difficulty::Hard`) and when Story Mode turns on (`:1608`,
   `Difficulty::Default`), both with the comment "also set it for GUIOPT";
-- **`GemRB.SaveConfig` refreshes first, then dumps** (`GUIScript.cpp:4294–4298`), because a button's
+- **`GemRB.SaveConfig` refreshes first, then dumps** (`GUIScript.cpp:4295–4299`), because a button's
   `OnMouseUp` may have written a bound variable that the core has not seen yet.
 
 The port used to keep a second home for the difficulty — `Game.difficulty`, read back by the core's
@@ -73,7 +73,7 @@ two statements are why it has no frame either.
 ## Option labels and context help
 
 Each slider, checkbox and radio row uses the locked buddy button from
-`GUIOPTControls.py:143–164`. PST loads GPERBU10 and writes the row title. The other
+`GUIOPTControls.py:143–168`. PST loads GPERBU10 and writes the row title. The other
 families keep their authored labels. The row name does not generate a tooltip.
 
 The page registers its help area under `OPTHELP`. On PST and IWD2, entering a buddy
@@ -81,7 +81,7 @@ or slider shows its description and leaving restores the default. A checkbox wit
 a custom handler shows help on entry. Other families show help on a press.
 The depth buddy uses 17205 for its explanation and 18038 for the default.
 Extra options pass literal titles and descriptions directly to the control
-(`GUIOPTExtra.py:195–209,327–333`). Only numeric references go through the string table.
+(`GUIOPTExtra.py:209–223,351–357`). Only numeric references go through the string table.
 The [hidden options](#hidden-options-hiddenopt-1) have rows of their own.
 
 ## The sliders' actions
@@ -89,13 +89,13 @@ The [hidden options](#hidden-options-hiddenopt-1) have rows of their own.
 A slider's `OnChange` is an action, and it is the only writer of anything live:
 
 - `Tooltips` → `DisplayHelpTooltipDelay` (`GUIOPT.py:330–334`) → `GemRB.UpdateTooltipDelay` →
-  `Interface::ApplyTooltipDelay` (`Interface.cpp:4259–4276`), so the delay changes without closing
+  `Interface::ApplyTooltipDelay` (`Interface.cpp:4257–4274`), so the delay changes without closing
   the window;
 - `Mouse Scroll Speed` → `DisplayHelpMouseScrollingSpeed` (`:335–338`) →
   `GemRB.SetMouseScrollSpeed (GemRB.GetVar ("Mouse Scroll Speed"))` →
-  `Interface::SetMouseScrollSpeed` (`Interface.cpp:3541–3544`, storing twice the value).
-  `Interface::Main` derives the startup step once (`Interface.cpp:996–1013`); after that the store is
-  the law, read by `GetMouseScrollSpeed` (`:3546–3549`). The port's row had no action at all and the
+  `Interface::SetMouseScrollSpeed` (`Interface.cpp:3539–3542`, storing twice the value).
+  `Interface::Main` derives the startup step once (`Interface.cpp:997–1014`); after that the store is
+  the law, read by `GetMouseScrollSpeed` (`:3544–3547`). The port's row had no action at all and the
   effect came from a name-keyed branch in `setGameplayOption` writing a boot-private shadow (r2147).
 
 **Port deviations (rule 25, EDGESPEED-1, EDGESPEED-2).** The startup step takes the frame rate into
@@ -136,7 +136,7 @@ idle ones do.
 ## Hidden options (HIDDENOPT-1)
 
 Upstream lists the rows of `inimeta.2da` and then every other key of the settings file under its bare
-name, 40 and more in one column (`GUIOPTExtra.py:107–284`). **Port deviation (owner request):** the same
+name, 40 and more in one column (`GUIOPTExtra.py:121–298`). **Port deviation (owner request):** the same
 list stands in groups (`groupINIKeys`, `GUIOPTExtra.js`): Game rules, View, Text, Sound. A row has a
 readable name, and pointing at it shows what it does. Keys with a page of their own are left out. A key
 nobody described goes to "Other settings in the file", so none is lost. **Better left alone** comes last,
@@ -151,7 +151,7 @@ pressing its name tells what it is and why it is not used (owner request; `optUn
 - _Hidden options:_ the last group, **Not used here**: `3D Acceleration`, `Debug Mode`, `Always Run`, and in the Enhanced
   Editions the drawing and sound keys of the older games and `Translucent Shadows`, which every start turns on again.
 - _Enhancements:_ "Stop scrolling on focus loss" is shown as on, since the port always stops. "New color for empty containers"
-  works now: `Map.cpp:744` reads the command line's value, which no switch changes (EMPTYCOLOR-1).
+  works now: `Map.cpp:726` reads the command line's value, which no switch changes (EMPTYCOLOR-1).
 - _Feedback:_ three controls that upstream leaves dead do what their help says, see [below](#feedback-level-autopause-and-the-option-rows).
 
 A control is drawn gray by `View.greyWhenDisabled`; upstream has only a switch for all controls of a game
@@ -170,7 +170,7 @@ Two more deviations (rule 25):
 - **HIDDENOPT-2.** While a number field was empty, upstream stored 0, and a frame rate of 0 stops the game
   at the next start. An empty text, a word or a number below the smallest useful one now changes nothing.
 - **HIDDENOPT-3.** Every click counts at once, as on the other pages, and upstream's Cancel only closes the
-  window (`GUIOPTExtra.py:90`). Cancel now puts back the values the window opened with.
+  window (`GUIOPTExtra.py:104`). Cancel now puts back the values the window opened with.
 - **HIDDENBTN-1.** Done stands left of Cancel, as on every other page and as their pictures are drawn. Both
   took no click for a while: they stood at a fraction of a pixel (FRACFRAME-1, [window drawing](window-drawing.md)).
 
@@ -193,8 +193,8 @@ screen, so on a wide one the text stood off to the right. Both are pinned by `gu
 
 `Difficulty Level` is an index into `difficulty.2da` (0 = easiest). The gameplay page binds it to a
 slider whose factor is 1, locks it under Nightmare Mode (`GUIOPT.py:310–313`), and the core maps it to
-`CFGCache.gameDifficulty = value + 1` (`Actor.cpp:1609–1613`). Two places deliberately **write** it
-back: Nightmare Mode (`:1595`) and Story Mode turning on (`:1605`). `LUCommon.py:434–436` gates
+`CFGCache.gameDifficulty = value + 1` (`Actor.cpp:1612–1616`). Two places deliberately **write** it
+back: Nightmare Mode (`:1598`) and Story Mode turning on (`:1608`). `LUCommon.py:434–436` gates
 the level-up HP roll on it, so a wrong value there is a gameplay bug, not a cosmetic one.
 
 | Value | Level      | Enemy damage | HP rolls and learning from scrolls |
@@ -207,7 +207,7 @@ the level-up HP roll on it, so a wrong value there is a gameplay bug, not a cosm
 
 **Port deviation (rule 25, DIFFSTART-2).** Upstream's own files count this value in two ways. The C++
 code and the slider count from 0. `defaults.ini:42` (`Difficulty Level = 3`), `LUCommon.py:434` and
-`Spellbook.py:728` count from 1 and mean Core Rules by 3. So a new game started on Hard, with enemies
+`Spellbook.py:741` count from 1 and mean Core Rules by 3. So a new game started on Hard, with enemies
 doing half as much damage again, and Core Rules gave the easy hit points and the easy scroll limit. The
 game settles the scale: its `UI.MENU` names 2 "Core Rules" (`getDifficulty`), and string 18020 lists
 the effects in the table. The default is 2 and both gates use `CORE_RULES` (`core/CharGen.js`). The
@@ -216,7 +216,7 @@ the old default keeps it: the stored 3 cannot be told from a choice.
 
 ## Keyboard scroll speed (KEYSCROLL-1)
 
-Upstream's `GameControl::ApplyKeyScrolling` (`GameControl.cpp:2506–2523`) sets a vector of this many
+Upstream's `GameControl::ApplyKeyScrolling` (`GameControl.cpp:2539–2556`) sets a vector of this many
 pixels, and the view moves by it on every drawn frame. The options slider covers 0 to 50 in steps of 5.
 
 **Port deviation (owner directive 2026-12-24, KEYSCROLL-3).** The view moves by real time instead. The
@@ -230,7 +230,7 @@ hung counts as 0.1 seconds at most (`GameControl.scrollStep`). Pinned by
 that is 3840 pixels a second, while the edge of the screen scrolls at 840. It is also past the end of
 the slider, so opening Gameplay Options stored 0 and the arrow keys stopped working. The default is
 now 20, 1200 pixels a second. That is the slider step closest to the original's 36 pixels at 30 frames
-(the comment at `Interface.cpp:1001`); GemRB's own demo ships 16 (`demo/gem-demo.ini:13`). The vendored
+(the comment at `Interface.cpp:1002`); GemRB's own demo ships 16 (`demo/gem-demo.ini:13`). The vendored
 `defaults.ini` is corrected in `scripts/vendor-unhardcoded.mjs`. The world map moves by the same
 setting once per key press, so its steps are shorter too.
 
@@ -242,7 +242,7 @@ that line once, and marks the texts it writes from now on so that a chosen 0 sta
 ## Infravision (INFRAOPT-1)
 
 At night, outdoors, the bodies of the living are red for who sees warmth. The switch says for whom
-(`Game.infravision` ≡ `Game.cpp:2156–2188`): off, everybody selected must have infravision; on, one of
+(`Game.infravision` ≡ `Game.cpp:2240–2272`): off, everybody selected must have infravision; on, one of
 them is enough. The races that have it are in `racedata.2da`, and agree with the game's own
 `racefeat.2da`. The choice takes effect at once.
 
@@ -256,7 +256,7 @@ nobody chose gets a 0 once.
 
 ## Feedback level, autopause and the option rows
 
-The Gameplay page also owns the `Effect Text Level` bits (`FT_*`, `Interface.h:243–252`) and the
+The Gameplay page also owns the `Effect Text Level` bits (`FT_*`, `Interface.h:245–254`) and the
 autopause rows, each one `1 << AUTOPAUSE` (`GameControl.h`); the feedback sub-page toggles the bits
 inside the current level. Both are measured against the shipped CHU in `gui-options.test.js`.
 
@@ -274,24 +274,24 @@ Three controls of BG2:EE's Feedback page have no reader upstream. **Port additio
 
 The foot circles have a switch of their own on the page, off at first. Moving "Marker Feedback" or turning on
 "Colored Markers" turns it on, or the slider would seem dead (MARKERWISH-1). At the default level all party
-members have a circle while the game runs, the selected ones a bright one (`Actor.cpp:8517–8541`).
+members have a circle while the game runs, the selected ones a bright one (`Actor.cpp:8557–8581`).
 
 Two pauses came at the wrong time. **Port deviations (rule 25):** "wounded" pauses once, at the hit that takes a
 member below 30% (string 18033); upstream compared the points before the hit with a tenth, so it came one
-hit late and again at every further hit (`Actor.cpp:4571–4578`, WOUNDPAUSE-1). "Target gone" is about a party
-member's opponent (string 18037); two of the three places also paused for strangers (`Actions.cpp:6878`,
-`GSUtils.cpp:2315`, TARGETPAUSE-1).
+hit late and again at every further hit (`Actor.cpp:4609–4616`, WOUNDPAUSE-1). "Target gone" is about a party
+member's opponent (string 18037); two of the three places also paused for strangers (`Actions.cpp:6906`,
+`GSUtils.cpp:2347`, TARGETPAUSE-1).
 
 ## Persistence
 
-`GemRB.SaveConfig` dumps the dictionary through `Interface::SaveConfig` (`Interface.cpp:2401–2418`),
+`GemRB.SaveConfig` dumps the dictionary through `Interface::SaveConfig` (`Interface.cpp:2406–2423`),
 which writes `vars.Get(key)` for every key it knows. The engine-resolved `defaults.ini` is the
 oracle's `unhardcoded/shared/defaults.ini` (155 keys) with three corrected values (DIFFSTART-2, KEYSCROLL-1, INFRAOPT-1) and two
 keys of BG2:EE's Feedback page (DEADOPT-1); a key the control wrote and
 the dump does not see is the classic symptom of a stale `CFGCache` (see "One value, one store").
 
 Upstream reads that file back at the next start (`Interface.cpp:432–447`) and again when "Hidden
-options" opens (`GUIOPTExtra.py:119–122`). A page may not write into the game folder, so the port
+options" opens (`GUIOPTExtra.py:133–136`). A page may not write into the game folder, so the port
 splits the two:
 
 - `getConfigText()` gives the text `SaveConfig` would write. "Hidden options" lists it, so every
@@ -342,13 +342,13 @@ nothing. The BG2:EE data still holds the page, and the port builds it from there
 rule 25, ASSIGNKEYS-1; `GUIOPTKeys.js`):
 
 - The picture is `GKEYMAP.MOS`: names on the left, keys on the right, six tab sockets, a help box. No
-  CHU window uses it, so the page borrows GUIOPT window 10, as `GUIOPTExtra.py:78–105` does.
+  CHU window uses it, so the page borrows GUIOPT window 10, as `GUIOPTExtra.py:92–119` does.
 - The texts are strings 77522 and 80749–80751. The rows are those of `keymap.2da`, in four tabs.
 - A click on a gem lights it and waits for a key. `EventMgr.keyCapture` hands that key to the page
   before the button it is bound to can take it. Escape gives up.
 - A key belongs to one row. Taking it from another row leaves that row without one, and the help says so.
 - Digits, `-` and `=` are refused, because the game view reads them before the keymap
-  (`GameControl.cpp:763–801`); so are the keys `KeyMap.cpp:30` reserves.
+  (`GameControl.cpp:766–804`); so are the keys `KeyMap.cpp:30` reserves.
 - Done binds the keys at once and saves them in the `[Keys]` section of the settings, as character
   codes. Boot puts them over `keymap.ini`. Cancel changes nothing.
 

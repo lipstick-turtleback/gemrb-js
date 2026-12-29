@@ -125,7 +125,7 @@ test("a selection recolors the old and the new span (:131–152)", () => {
 	const [first, second] = selector.spans;
 	selector.makeSelection(0);
 	const selectedFg = selector.ta.colors.selected;
-	// PrintColors holds value copies (Font.h:82–88), so compare the colours, not identity.
+	// PrintColors holds value copies (Font.h:83–89), so compare the colours, not identity.
 	assert.ok(first.colors.fg.equals(selectedFg), "the new span takes the selected colour");
 	selector.makeSelection(1);
 	assert.ok(first.colors.fg.equals(selector.ta.colors.options), "the old one falls back (:133)");
@@ -149,7 +149,7 @@ test("hover recolors the span and leaving restores it (:171–208)", () => {
 	assert.ok(span.colors.fg.equals(selector.ta.colors.hover));
 	selector.onMouseLeave();
 	assert.equal(selector.hoverSpan, null);
-	// value copies again (Font.h:82–88): identity would pin the port's old aliasing
+	// value copies again (Font.h:83–89): identity would pin the port's old aliasing
 	assert.ok(span.colors.fg.equals(selector.ta.colors.options), "an unselected span goes back");
 });
 

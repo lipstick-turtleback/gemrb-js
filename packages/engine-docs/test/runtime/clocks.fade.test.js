@@ -3,21 +3,21 @@
 // half of the paragraph that used to end "the alpha values are not pinned". The step count
 // is passed in here instead of sampled, so the whole law below the millisecond channel is
 // arithmetic on the counters:
-//   GlobalTimer.cpp:193–234  DoFadeStep (count) — the fallback limb, the fade-to ramp and
+//   GlobalTimer.cpp:203–236  DoFadeStep (count) — the fallback limb, the fade-to ramp and
 //                            the reverse ramp.
-//   GlobalTimer.cpp:215      `wm->FadeColor.a = 255 * (double(fadeToMax - fadeToCounter) /
+//   GlobalTimer.cpp:224      `wm->FadeColor.a = 255 * (double(fadeToMax - fadeToCounter) /
 //                            fadeToMax / fadeToFactor)` — a double expression assigned to an
 //                            `unsigned char` (RGBAColor.h:15), so the low end truncates.
 //   GlobalTimer.h:24–25      fadeToFactor is a "divisor to limit maximum target opacity by",
 //                            fadeFromFactor the same for the starting opacity: a bigger
 //                            factor dims the ramp, it does not shorten it.
-//   GlobalTimer.cpp:208–213  `if (count > fadeToCounter) … fadeToFactor = 1;` — an overshoot
+//   GlobalTimer.cpp:217–222  `if (count > fadeToCounter) … fadeToFactor = 1;` — an overshoot
 //                            resets the divisor, equality (`count == fadeToCounter`) does not.
-//   GlobalTimer.cpp:196–206  fadeOutFallback: decremented once per call, clears alpha and
+//   GlobalTimer.cpp:205–215  fadeOutFallback: decremented once per call, clears alpha and
 //                            returns at zero, and is incremented back while a fade-to runs.
-//   GlobalTimer.cpp:218–232  the reverse ramp; its up-arm clamp tests fadeToCounter, which is
+//   GlobalTimer.cpp:227–234  the reverse ramp; its up-arm clamp tests fadeToCounter, which is
 //                            zero in this arm, so the clamp is dead and the divisor survives.
-//   GlobalTimer.cpp:236–250  SetFadeToColor: a zero duration reuses the last one, which
+//   GlobalTimer.cpp:238–252  SetFadeToColor: a zero duration reuses the last one, which
 //                            Update seeds from Time.fade_default (GlobalTimer.cpp:139–140).
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -38,7 +38,7 @@ function fadeTimer({ fadeReset = 150, fadeDefault = 20, services = {} } = {}) {
 
 test("a fade-to ramps alpha as trunc(255 × elapsed / max), one row per step", () => {
 	const { timer, fadeColor } = fadeTimer();
-	timer.setFadeToColor(20, 1); // GlobalTimer.cpp:245–250 — max = remaining = 20, divisor 1
+	timer.setFadeToColor(20, 1); // GlobalTimer.cpp:247–252 — max = remaining = 20, divisor 1
 	const alphas = [];
 	for (let i = 0; i < 20; i++) {
 		timer.doFadeStep(1);
@@ -121,7 +121,7 @@ test("a reverse overshoot clamps back to the maximum and leaves a signed alpha i
 	timer.doFadeStep(8); // 0 + 8 overshoots the maximum of 5
 	// :232 — 255·(5−8)/5 is −153: upstream assigns that double to an `unsigned char`
 	// (RGBAColor.h:15), a conversion C++ leaves undefined; the port's fadeColor.a keeps the
-	// signed value and the SDL seam is what masks it (`a & 0xff`, SDL_render.js:423).
+	// signed value and the SDL seam is what masks it (`a & 0xff`, SDL_render.js:432).
 	assert.equal(fadeColor.a, -153);
 	assert.equal(timer.fadeFromCounter, 8);
 	timer.doFadeStep(1); // :219–221 — the down-arm subtracts
@@ -129,7 +129,7 @@ test("a reverse overshoot clamps back to the maximum and leaves a signed alpha i
 	timer.doFadeStep(3); // 7 − 3 = 4 crosses the maximum → clamped, divisor reset
 	assert.deepEqual([timer.fadeFromCounter, timer.fadeFromFactor, fadeColor.a], [5, 1, 0]);
 	// The seam masks the signed channel into the byte the usual C++ conversion yields:
-	// SDL_render.js:423 `a & 0xff` — −153 becomes 103, the same byte C++ would store.
+	// SDL_render.js:432 `a & 0xff` — −153 becomes 103, the same byte C++ would store.
 	const renderer = {};
 	SDL_SetRenderDrawColor(renderer, 0, 0, 0, -153);
 	assert.equal(renderer.drawColor.a, 103);

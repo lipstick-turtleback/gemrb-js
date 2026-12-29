@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins RunAwayFromCore (GSUtils.cpp:2617–2679), now in its canonical GSUtils.js home.
+// Pins RunAwayFromCore (GSUtils.cpp:2652–2714), now in its canonical GSUtils.js home.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -36,7 +36,7 @@ const action = (over = {}) => ({
 	...over,
 });
 
-test("RunAwayFromCore: area-less actor takes the step time from gamedata (GSUtils.cpp:2662–2666)", () => {
+test("RunAwayFromCore: area-less actor takes the step time from gamedata (GSUtils.cpp:2697–2701)", () => {
 	const actor = fakeActor({ speed: 3, gameData: { getStepTime: () => 100 } });
 	runAwayFromCore(actor, action(), {}, RunAway.UsePoint);
 	const run = actor.calls.find((c) => c[0] === "runAwayFrom");
@@ -50,7 +50,7 @@ test("RunAwayFromCore: zero speed keeps int0 as the distance", () => {
 	assert.equal(actor.calls.find((c) => c[0] === "runAwayFrom")[2], 10);
 });
 
-test("RunAwayFromCore: pst int1 turns on NoInterrupt (GSUtils.cpp:2632–2634)", () => {
+test("RunAwayFromCore: pst int1 turns on NoInterrupt (GSUtils.cpp:2667–2669)", () => {
 	const actor = fakeActor({ area: { getStepTime: () => 1 } });
 	runAwayFromCore(actor, action({ int1Parameter: 1 }), {}, RunAway.UsePoint);
 	assert.ok(actor.calls.some((c) => c[0] === "noInterrupt"));

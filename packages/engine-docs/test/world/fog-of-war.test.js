@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/world/fog-of-war.md — the parts of the fog law the engine
 // suite does not already pin in packages/engine/test/fog.test.js: the closed-form
-// ray table (GameData.cpp:1093–1112), the MaxVisibility range cap
-// (Map.cpp:3032–3044) and SetVisualRange's strict EA_EVILCUTOFF gate
-// (Actions.cpp:3780–3799).
+// ray table (GameData.cpp:1097–1116), the MaxVisibility range cap
+// (Map.cpp:3025–3037) and SetVisualRange's strict EA_EVILCUTOFF gate
+// (Actions.cpp:3783–3802).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
@@ -29,7 +29,7 @@ function makeMap(hasFeature = () => false) {
 	return map;
 }
 
-test("the ray table is 176 endpoints of the (endpoint × i + 15) / 30 law (GameData.cpp:1093–1112)", () => {
+test("the ray table is 176 endpoints of the (endpoint × i + 15) / 30 law (GameData.cpp:1097–1116)", () => {
 	const small = new Explore(() => true); // SMALL_FOG set → no LargeFog shift (:1050)
 	small.get();
 	assert.equal(small.VisibilityPerimeter, 176, "8 rays × the 22 midpoint-circle rows at r = 30");
@@ -75,7 +75,7 @@ test("the ray table is 176 endpoints of the (endpoint × i + 15) / 30 law (GameD
 	}
 });
 
-test("ExploreMapChunk samples at most MaxVisibility cells per ray (Map.cpp:3035–3038)", () => {
+test("ExploreMapChunk samples at most MaxVisibility cells per ray (Map.cpp:3028–3031)", () => {
 	const capped = makeMap();
 	const oversized = makeMap();
 	const from = new SearchmapPoint(20, 15);
@@ -93,7 +93,7 @@ test("ExploreMapChunk samples at most MaxVisibility cells per ray (Map.cpp:3035�
 	);
 });
 
-test("SetVisualRange enables exploration strictly below EA_EVILCUTOFF (Actions.cpp:3780–3799)", () => {
+test("SetVisualRange enables exploration strictly below EA_EVILCUTOFF (Actions.cpp:3783–3802)", () => {
 	const handler = actionLinksBatch.find(([name]) => name === "setvisualrange")?.[1];
 	assert.equal(typeof handler, "function", "the action is bound");
 	const fogCalls = [];

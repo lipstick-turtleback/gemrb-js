@@ -1,4 +1,4 @@
-// Interface::GameLoop (Interface.cpp:1892–1911): update_scripts comes from the
+// Interface::GameLoop (Interface.cpp:1897–1916): update_scripts comes from the
 // dialogue freeze flag; GSUpdate runs/freezes the timer; the map retarget to the
 // first selected PC happens even when ChangeMap fails (upstream ignores it).
 // SPDX-License-Identifier: GPL-2.0-or-later

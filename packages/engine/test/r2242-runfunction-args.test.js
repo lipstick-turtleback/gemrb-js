@@ -78,7 +78,7 @@ test("CHU-93: the engine's RunFunction follows the dispatch law", async () => {
 	// LUCommon.ApplyFeats(svc, id): with the id as its argument it must still get a facade
 	// carrying the game type; before CHU-93 `svc` was the number and isIWD2 read off it.
 	assert.doesNotThrow(() => engine.runFunction("LUCommon", "ApplyFeats", [10001], true));
-	// a non-list (Actor.cpp:5749's report flag alone) means no arguments
+	// a non-list (Actor.cpp:5787's report flag alone) means no arguments
 	assert.doesNotThrow(() => engine.runFunction("Game", "GameExpansion", false));
 	assert.ok(eng.game, "the booted game is intact");
 });

@@ -79,7 +79,7 @@ export const ieStrRef = Object.freeze({
 
 /**
  * `ieDword` conversion — the value as an unsigned 32-bit bit pattern
- * (ie_types.h:30; `Actor::stat_t`/`stats_t` are it, Actor.h:448–452). Every write
+ * (ie_types.h:30; `Actor::stat_t`/`stats_t` are it, Actor.h:447–451). Every write
  * into a stat array and every C++ `ieDword` comparison goes through this, so a
  * value that C++ would wrap (`-5` → `0xFFFFFFFB`) is never carried as a negative
  * JS number: JS numbers do not wrap, C++'s do.
@@ -95,7 +95,7 @@ export const signedStat = (value) => Number(value) | 0;
 
 /**
  * A stat array (`Actor::BaseStats` / `Modified`: `stats_t` = `ieDword[]`,
- * Actor.h:451–452). `Uint32Array` is the storage law the C++ struct has: a write
+ * Actor.h:450–451). `Uint32Array` is the storage law the C++ struct has: a write
  * of `-5` lands as `0xFFFFFFFB` and every reader sees the bit pattern, so a
  * consumer's `<= 0` turns into C++'s `== 0` for free. A plain JS array here is
  * what let a downed actor's HP reach four comparisons as a negative number

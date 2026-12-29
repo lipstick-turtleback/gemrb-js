@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Conformance cases for packages/engine-docs/mechanics/resources/resource-search.md: the dispatch
 // table (ResourceManager.cpp:112–228), the AddSource flags (:72–100) and the plain-directory
-// emptiness quirk (VFS.cpp:721–749). Each probe is an observable string, not a disk read.
+// emptiness quirk (VFS.cpp:752–780). Each probe is an observable string, not a disk read.
 import assert from "node:assert/strict";
 import test, { after } from "node:test";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
@@ -232,7 +232,7 @@ function fakeFilesystem(directories, files) {
 	};
 }
 
-test("a plain directory holding one entry is refused, as zero would be (VFS.cpp:721–749, 764–775)", (t) => {
+test("a plain directory holding one entry is refused, as zero would be (VFS.cpp:752–780, 764–775)", (t) => {
 	t.after(() => setPlatformFilesystem(null));
 	setPlatformFilesystem(
 		fakeFilesystem(

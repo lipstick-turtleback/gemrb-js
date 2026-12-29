@@ -3,13 +3,13 @@
  * packages/engine-docs/mechanics/presentation/lighting.md — the light model and the weather layer.
  *
  * Oracle spans (verified this turn):
- * - `Game::GetGlobalTint` Game.cpp:2197–2224, the tint constants :2193–2195, the exact-mask
+ * - `Game::GetGlobalTint` Game.cpp:2281–2308, the tint constants :2193–2195, the exact-mask
  *   test that excludes EXTENDED_NIGHT at :2205, the hour thresholds :2207–2213,
  *   `Game::IsDay` :2241–2249, `Game::ApplyGlobalTint` :2227–2239.
- * - `Map::GetLightLevel` Map.cpp:3434–3445 (weights 114/587/299, /2550, tint subtraction,
+ * - `Map::GetLightLevel` Map.cpp:3427–3438 (weights 114/587/299, /2550, tint subtraction,
  *   unsigned return), `Map::GetLighting` :2288–2292, `Actor.cpp:53` ref_lightness = 43.
- * - `Map::HasWeather` Map.cpp:3292–3298, `Map::GetWeather` :3300–3313 (rain → lightning →
- *   snow, one roll each), the ARE words at AREImporter.cpp:288–299 / :1479–1483.
+ * - `Map::HasWeather` Map.cpp:3285–3291, `Map::GetWeather` :3300–3313 (rain → lightning →
+ *   snow, one roll each), the ARE words at AREImporter.cpp:279–290 / :1479–1483.
  * - `TileOverlay::Draw`'s global-tint read (TileOverlay.cpp:29–35 → TileOverlay.js:57–60) through
  *   the real software seam (`createSDL()` + `SDL20VideoDriver`).
  *
@@ -51,7 +51,7 @@ function gameAt(hour, areaType = AREA_TYPE.OUTDOOR | AREA_TYPE.DAYNIGHT, extra =
 
 const rgb = (c) => (c ? [c.r, c.g, c.b, c.a] : null);
 
-describe("lighting.md §3 — the day/night phase table (Game.cpp:2197–2224)", () => {
+describe("lighting.md §3 — the day/night phase table (Game.cpp:2281–2308)", () => {
 	const expected = (h) => {
 		if (h < 2 || h > 22) return NIGHT;
 		if (h > 20 || h < 4) return DUSK;
@@ -98,7 +98,7 @@ describe("lighting.md §3 — the day/night phase table (Game.cpp:2197–2224)",
 	});
 });
 
-describe("lighting.md §2 — GetLightLevel arithmetic (Map.cpp:3434–3445)", () => {
+describe("lighting.md §2 — GetLightLevel arithmetic (Map.cpp:3427–3438)", () => {
 	const level = (c, tint) => {
 		const game = new Game({});
 		game.getGlobalTint = () => tint;
@@ -134,7 +134,7 @@ describe("lighting.md §2 — GetLightLevel arithmetic (Map.cpp:3434–3445)", (
 	});
 });
 
-describe("lighting.md §4 — weather words and the roll (Map.cpp:3292–3313)", () => {
+describe("lighting.md §4 — weather words and the roll (Map.cpp:3285–3306)", () => {
 	const area = (over) => {
 		const rolls = over.rolls ?? [];
 		const map = new AreaMap("AR0000", null, { roll: () => rolls.shift() });

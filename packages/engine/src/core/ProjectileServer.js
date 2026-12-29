@@ -48,7 +48,7 @@ export function readCustomExplosion(extension) {
 	extension.SpreadInOrder = Boolean(area);
 	extension.EvenRing = !area;
 	// Port deviation (rule 25; CLOUDBLEND-1): "blend area/ring anim" (IESDP, 0x240 bit 13). Clouds do not have it:
-	// their art has an alpha channel, and as light (Projectile.cpp:1655) sixty of them were a white blot.
+	// their art has an alpha channel, and as light (Projectile.cpp:1645) sixty of them were a white blot.
 	extension.PlainArt = !(flags & 0x2000);
 	// the original sets a full ring of clouds at every step of the way out: the denser of upstream's fillings
 	if (area) extension.APFlags |= APF.FILL | APF.MORE | (flags & APF.SCATTER);

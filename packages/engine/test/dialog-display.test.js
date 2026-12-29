@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The dialogue display law: DialogHandler writes NPC lines and player replies
-// through Interface::GetMessageTextArea (Interface.cpp:3029–3031) — a newline
+// through Interface::GetMessageTextArea (Interface.cpp:3034–3036) — a newline
 // then displaymsg->DisplayStringName with the party/dialog colours and the
-// SOUND|SPEECH flags (DialogHandler.cpp:264–269, 419–431) — installs the
-// numbered options on the same area (DialogHandler.cpp:432–438), and resets the
+// SOUND|SPEECH flags (DialogHandler.cpp:273–279, 419–431) — installs the
+// numbered options on the same area (DialogHandler.cpp:454–460), and resets the
 // area on EndDialog (DialogHandler.cpp:142–147) while running GUIWORLD.DialogEnded
 // (DialogHandler.cpp:167).
 
@@ -130,9 +130,9 @@ test("dialog state appends a newline, the portrait, and DisplayStringName(DIALOG
 		},
 	]);
 	assert.equal(ta.dialogStart, true, "MarkDialogStart anchors the scroll position");
-	assert.ok(ta.speakerPic, "speaker portrait installed (DialogHandler.cpp:424–427)");
+	assert.ok(ta.speakerPic, "speaker portrait installed (DialogHandler.cpp:446–449)");
 
-	assert.ok(ta.selectOptions, "options installed on the message area (DialogHandler.cpp:436)");
+	assert.ok(ta.selectOptions, "options installed on the message area (DialogHandler.cpp:458)");
 	assert.equal(ta.selectOptions.numbered, true);
 	assert.deepEqual(
 		ta.selectOptions.opts.map((o) => o.text),
@@ -162,7 +162,7 @@ test("a missing portrait clears the previous speaker picture during an ongoing d
 	target.copyPortrait = () => null;
 
 	assert.ok(handler.dialogChoose(0));
-	assert.equal(ta.speakerPic, null, "DialogHandler.cpp:424–427 installs null too");
+	assert.equal(ta.speakerPic, null, "DialogHandler.cpp:446–449 installs null too");
 });
 
 test("a player reply appends a newline and DisplayStringName(DIALOGPARTY, ALLOW_ZERO)", () => {
@@ -170,7 +170,7 @@ test("a player reply appends a newline and DisplayStringName(DIALOGPARTY, ALLOW_
 	assert.ok(s.handler.initDialog(s.speaker, s.target, "talk"));
 	s.handler.dialogChoose(); // the NPC state first (DialogChoose with no choice)
 	s.handler.dialogChoose(0); // then the player's reply transition
-	// DialogHandler.cpp:365–367 — the final transition appends "\n" after EndDialog
+	// DialogHandler.cpp:375–377 — the final transition appends "\n" after EndDialog
 	assert.deepEqual(s.appended, ["\n", "\n", "\n"], "reply is preceded by a newline too");
 	assert.deepEqual(s.displayed, [
 		{

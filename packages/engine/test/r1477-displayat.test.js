@@ -21,7 +21,7 @@
 // so the FT gate, the colour and the owner/trigger distinction were dropped, and the
 // container seam even re-formatted the string by hand (a hardcoded "Container locked"
 // fallback that upstream never had). Callers now go `displaymsg->DisplayMsgAtLocation`
-// exactly like Actions.cpp:2634, 4684, 4729, 4762, 4778, 4786, 5846 and Actor.cpp:7615, 7657.
+// exactly like Actions.cpp:2637, 4684, 4729, 4762, 4778, 4786, 5846 and Actor.cpp:7655, 7657.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -94,7 +94,7 @@ test("ONSCREEN_TEXT routes to the owner's overhead and nothing else (:379–381)
 
 // --- the call sites pass upstream's argument tuple --------------------------------------
 
-test("ToggleDoor reports DoorLocked as (FT_MISC, door, actor) (Actions.cpp:2634)", () => {
+test("ToggleDoor reports DoorLocked as (FT_MISC, door, actor) (Actions.cpp:2637)", () => {
 	const reported = [];
 	const door = {
 		Flags: 0, // no DOOR_LOCKEDINFOTEXT → the overhead-text branch
@@ -131,9 +131,9 @@ test("ToggleDoor reports DoorLocked as (FT_MISC, door, actor) (Actions.cpp:2634)
 	assert.equal(color, undefined, "upstream leaves the default LIGHTGREY colour");
 });
 
-// --- Actor::PerformAttack crit feedback (Actor.cpp:7615, 7657) --------------------------
+// --- Actor::PerformAttack crit feedback (Actor.cpp:7655, 7657) --------------------------
 
-test("PerformAttack's crit messages pass (FT_COMBAT, this, this, WHITE) (Actor.cpp:7657)", async () => {
+test("PerformAttack's crit messages pass (FT_COMBAT, this, this, WHITE) (Actor.cpp:7697)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { IE } = await import("@gemrb-js/formats/includes/ie_stats.js");
 	const reported = [];
@@ -203,7 +203,7 @@ test("PerformAttack's crit messages pass (FT_COMBAT, this, this, WHITE) (Actor.c
 			displayConstantStringName: () => {},
 			displaymsg: {
 				displayMsgAtLocation: (...args) => reported.push(args),
-				displayStringName: () => {}, // the to-hit roll line (Actor.cpp:7601)
+				displayStringName: () => {}, // the to-hit roll line (Actor.cpp:7641)
 			},
 		},
 	};

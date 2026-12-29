@@ -1,4 +1,4 @@
-// Interface::ApplyEffect / ApplyEffectQueue (Interface.cpp:3679–3717): single
+// Interface::ApplyEffect / ApplyEffectQueue (Interface.cpp:3677–3715): single
 // effect through a fresh queue; immunity first; -1 reflect only bounces onto a
 // caster that IS an actor; owner set; AddAllEffects failure drops the result.
 // SPDX-License-Identifier: GPL-2.0-or-later

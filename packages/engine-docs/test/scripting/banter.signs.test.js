@@ -30,8 +30,8 @@ const gate = (blockTime, gameTime = 600) =>
 	});
 
 test("BANT-1: a negative BanterBlockTime is the unsigned word that blocks forever", () => {
-	// Game.h:242 `ieDword BanterBlockTime`; Actions.cpp:7706–7709 assigns int0Parameter,
-	// so -1 lands as 0xFFFFFFFF and Game.cpp:2503's unsigned compare blocks at any GameTime.
+	// Game.h:242 `ieDword BanterBlockTime`; Actions.cpp:7734–7737 assigns int0Parameter,
+	// so -1 lands as 0xFFFFFFFF and Game.cpp:2587's unsigned compare blocks at any GameTime.
 	const game = { banterBlockTime: 0 };
 	handler("banterblocktime")({}, { int0Parameter: -1 }, { matching: { game } });
 	assert.equal(game.banterBlockTime, 0xffffffff, "stored as the native ieDword");
@@ -45,7 +45,7 @@ test("BANT-1: a negative BanterBlockTime is the unsigned word that blocks foreve
 });
 
 test("BANT-2: odd Bored Timeout divides as an int and is read once", () => {
-	// Game.cpp:2467 `static int boredTimeout = Get(...)` read once; :2473 `nextBored < boredTimeout / 2`
+	// Game.cpp:2551 `static int boredTimeout = Get(...)` read once; :2473 `nextBored < boredTimeout / 2`
 	// with C++ int division, so 5 → 2 and the complaint fires on the second increment.
 	let reads = 0;
 	const spoken = [];
@@ -68,7 +68,7 @@ test("BANT-2: odd Bored Timeout divides as an int and is read once", () => {
 	assert.deepEqual(spoken, [], "increment 1 is below 5/2 = 2");
 	game.checkBored();
 	assert.deepEqual(spoken, [[1, 8]], "increment 2 fires, like the native int division");
-	assert.equal(reads, 1, "the setting is cached on first use (Game.cpp:2467 statics)");
+	assert.equal(reads, 1, "the setting is cached on first use (Game.cpp:2551 statics)");
 	game.nextBored = 500;
 	game.checkBored();
 	assert.equal(reads, 1, "later calls do not re-read the dictionary");

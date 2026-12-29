@@ -92,7 +92,7 @@ test("LC-F3: Dance and the quick-spell slots are not configurable actions", () =
 });
 
 test("PARTY-AI-ACTIONS-2: the unbound EE names fall through to the dispatcher's unknown arm", () => {
-	// GameScript.cpp:2285–2290 — an id with no action installs `NoAction`, logs
+	// GameScript.cpp:2318–2323 — an id with no action installs `NoAction`, logs
 	// `Unknown Action: <id> <name>` once and releases the current action. The port bound these
 	// three as silent no-ops, so no log line ever appeared (rule 12).
 	const names = new Set(
@@ -115,7 +115,7 @@ test("PARTY-AI-ACTIONS-2: the unbound EE names fall through to the dispatcher's 
 	sender.releaseCurrentAction = () => released++;
 	rt.executeAction(sender, { actionID: 0, objects: [] });
 	rt.executeAction(sender, { actionID: 0, objects: [] });
-	// The first use releases inside the unknown arm (GameScript.cpp:2289); the second runs the
+	// The first use releases inside the unknown arm (GameScript.cpp:2322); the second runs the
 	// installed NoAction and then the dispatcher's own release (:2296–2304) — twice, as upstream.
 	assert.equal(released, 2, "each dispatch releases, once from each arm");
 	assert.equal(

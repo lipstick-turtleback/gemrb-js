@@ -23,14 +23,14 @@ const begin =
 	(flags, item = false) =>
 	(sender, action, runtime) =>
 		beginDialog(sender, action, flags | (item && action.int2Parameter ? BD.ITEM : 0), runtime);
-const dialogue = begin(BD.SOURCE | BD.TALKCOUNT | BD.CHECKDIST); // Actions.cpp:2045
-const noSet = begin(BD.SOURCE | BD.TALKCOUNT); // Actions.cpp:2317
-const forceInterrupt = begin(BD.SOURCE | BD.TALKCOUNT | BD.INTERRUPT); // Actions.cpp:2050,2322
-const start = begin(BD.STRING0 | BD.TALKCOUNT | BD.SETDIALOG); // Actions.cpp:2199
-const interrupt = begin(BD.STRING0 | BD.TALKCOUNT | BD.SETDIALOG | BD.INTERRUPT); // Actions.cpp:2310
-const override = begin(BD.STRING0 | BD.TALKCOUNT, true); // Actions.cpp:2206
-const overrideInterrupt = begin(BD.STRING0 | BD.TALKCOUNT | BD.INTERRUPT, true); // Actions.cpp:2218
-const player = begin(BD.RESERVED | BD.OWN); // Actions.cpp:2230
+const dialogue = begin(BD.SOURCE | BD.TALKCOUNT | BD.CHECKDIST); // Actions.cpp:2048
+const noSet = begin(BD.SOURCE | BD.TALKCOUNT); // Actions.cpp:2320
+const forceInterrupt = begin(BD.SOURCE | BD.TALKCOUNT | BD.INTERRUPT); // Actions.cpp:2053,2325
+const start = begin(BD.STRING0 | BD.TALKCOUNT | BD.SETDIALOG); // Actions.cpp:2202
+const interrupt = begin(BD.STRING0 | BD.TALKCOUNT | BD.SETDIALOG | BD.INTERRUPT); // Actions.cpp:2313
+const override = begin(BD.STRING0 | BD.TALKCOUNT, true); // Actions.cpp:2209
+const overrideInterrupt = begin(BD.STRING0 | BD.TALKCOUNT | BD.INTERRUPT, true); // Actions.cpp:2221
+const player = begin(BD.RESERVED | BD.OWN); // Actions.cpp:2233
 const blocking = AF_BLOCKING | AF_DIALOG;
 function toggleTalk(sender, action) {
 	const actor = asActor(sender);
@@ -43,7 +43,7 @@ function toggleTalk(sender, action) {
 			action.int0Parameter ? BitOp.NAND : BitOp.OR,
 		),
 	);
-} // Actions.cpp:6705–6716
+} // Actions.cpp:6733–6744
 
 export const dialogActionLinks = [
 	["dialog", dialogue, blocking],
@@ -52,13 +52,13 @@ export const dialogActionLinks = [
 	["dialogue", dialogue, blocking],
 	["dialogueforceinterrupt", forceInterrupt, blocking],
 	["dialogueinterrupt", toggleTalk, AF_DIALOG],
-	["interact", begin(BD.INTERACT | BD.NOEMPTY), 0], // Actions.cpp:2331
+	["interact", begin(BD.INTERACT | BD.NOEMPTY), 0], // Actions.cpp:2334
 	[
 		"nidspecial1",
 		begin(BD.INTERRUPT | BD.TARGET | BD.TALKCOUNT | BD.CHECKDIST),
 		AF_BLOCKING | AF_DIRECT | AF_ALIVE,
-	], // Actions.cpp:2236
-	// NIDSpecial10/11/12 share NoAction (GameScript.cpp:835–837; Actions.cpp:98–101).
+	], // Actions.cpp:2239
+	// NIDSpecial10/11/12 share NoAction (GameScript.cpp:839–841; Actions.cpp:98–101).
 	// Keep them after nidspecial1 so findLink's prefix fallback cannot shadow it.
 	["nidspecial10", noAction, 0],
 	["nidspecial11", noAction, 0],
@@ -71,7 +71,7 @@ export const dialogActionLinks = [
 			if (asActor(sender)) sender.TalkCount = action.int0Parameter >>> 0;
 		},
 		0,
-	], // Actions.cpp:3661–3668
+	], // Actions.cpp:3664–3671
 	["startdialog", start, blocking],
 	["startdialoginterrupt", interrupt, blocking],
 	["startdialogue", start, blocking],
@@ -88,7 +88,7 @@ export const dialogActionLinks = [
 	["startdialogueoverrideinterrupt", overrideInterrupt, blocking],
 ];
 
-/** NumTimesTalkedTo and its inequalities (Triggers.cpp:1347–1388). */
+/** NumTimesTalkedTo and its inequalities (Triggers.cpp:1357–1398). */
 function talkCount(compare) {
 	return (sender, trigger, { matching }) => {
 		const actor = asActor(matching.getScriptableFromObject(sender, trigger) ?? sender);
@@ -98,7 +98,7 @@ function talkCount(compare) {
 
 const talkedTo = talkCount((count, value) => count === value);
 
-/** NearbyDialog (Triggers.cpp:259–266) finds the first matching dialog in the area. */
+/** NearbyDialog (Triggers.cpp:260–267) finds the first matching dialog in the area. */
 function nearbyDialog(sender, trigger, runtime) {
 	const ref = (trigger.resref0Parameter ?? trigger.string0Parameter ?? "").slice(0, RESREF_SIZE);
 	const target = sender.getCurrentArea()?.getScriptableByDialog(ref);
@@ -113,7 +113,7 @@ function nearbyDialog(sender, trigger, runtime) {
 		: 0;
 }
 
-/** IsValidForPartyDialog (Triggers.cpp:269–298) shares its four IDS spellings. */
+/** IsValidForPartyDialog (Triggers.cpp:270–299) shares its four IDS spellings. */
 function validForPartyDialog(sender, trigger, runtime) {
 	const { matching, dialogHandler, hasFeature } = runtime;
 	const target = asActor(matching.getScriptableFromObject(sender, trigger) ?? sender);
@@ -122,7 +122,7 @@ function validForPartyDialog(sender, trigger, runtime) {
 	return canSee(sender, target, false, GA.NO_DEAD | GA.NO_UNSCHEDULED, hasFeature);
 }
 
-/** NullDialog (Triggers.cpp:3191–3205) tests participation in the active dialog. */
+/** NullDialog (Triggers.cpp:3201–3215) tests participation in the active dialog. */
 function nullDialog(sender, trigger, { matching, dialogHandler }) {
 	const target = asActor(matching.getScriptableFromObject(sender, trigger));
 	return target && !dialogHandler?.inDialog(target) ? 1 : 0;
@@ -130,27 +130,27 @@ function nullDialog(sender, trigger, { matching, dialogHandler }) {
 
 export const dialogTriggerLinks = [
 	["numtimestalkedto", talkedTo, 0],
-	// numberoftimestalkedto → NumTimesTalkedTo (GameScript.cpp:310) — verified, unit-tested (dialog-links.test.js).
+	// numberoftimestalkedto → NumTimesTalkedTo (GameScript.cpp:314) — verified, unit-tested (dialog-links.test.js).
 	["numberoftimestalkedto", talkedTo, 0],
 	["numtimestalkedtogt", talkCount((count, value) => count > value), 0],
 	["numtimestalkedtolt", talkCount((count, value) => count < value), 0],
-	// NearbyDialog (GameScript.cpp:301) — verified, unit-tested (dialog-links.test.js).
+	// NearbyDialog (GameScript.cpp:305) — verified, unit-tested (dialog-links.test.js).
 	["nearbydialog", nearbyDialog, 0],
-	// nearbydialogue → NearbyDialog (GameScript.cpp:302) — verified, unit-tested (dialog-links.test.js).
+	// nearbydialogue → NearbyDialog (GameScript.cpp:306) — verified, unit-tested (dialog-links.test.js).
 	["nearbydialogue", nearbyDialog, 0],
-	// ifvalidforpartydialog → IsValidForPartyDialog (GameScript.cpp:222) — verified, unit-tested (dialog-links.test.js).
+	// ifvalidforpartydialog → IsValidForPartyDialog (GameScript.cpp:226) — verified, unit-tested (dialog-links.test.js).
 	["ifvalidforpartydialog", validForPartyDialog, 0],
-	// ifvalidforpartydialogue → IsValidForPartyDialog (GameScript.cpp:223) — verified, unit-tested (dialog-links.test.js).
+	// ifvalidforpartydialogue → IsValidForPartyDialog (GameScript.cpp:227) — verified, unit-tested (dialog-links.test.js).
 	["ifvalidforpartydialogue", validForPartyDialog, 0],
-	// IsValidForPartyDialog (GameScript.cpp:265) — verified, unit-tested (dialog-links.test.js).
+	// IsValidForPartyDialog (GameScript.cpp:269) — verified, unit-tested (dialog-links.test.js).
 	["isvalidforpartydialog", validForPartyDialog, 0],
-	// isvalidforpartydialogue → IsValidForPartyDialog (GameScript.cpp:266) — verified, unit-tested (dialog-links.test.js).
+	// isvalidforpartydialogue → IsValidForPartyDialog (GameScript.cpp:270) — verified, unit-tested (dialog-links.test.js).
 	["isvalidforpartydialogue", validForPartyDialog, 0],
-	// NullDialog (GameScript.cpp:308) — verified, unit-tested (dialog-links.test.js).
+	// NullDialog (GameScript.cpp:312) — verified, unit-tested (dialog-links.test.js).
 	["nulldialog", nullDialog, 0],
-	// nulldialogue → NullDialog (GameScript.cpp:309) — verified, unit-tested (dialog-links.test.js).
+	// nulldialogue → NullDialog (GameScript.cpp:313) — verified, unit-tested (dialog-links.test.js).
 	["nulldialogue", nullDialog, 0],
-	// InteractingWith (Triggers.cpp:3312–3329) — verified, unit-tested (dialog-links.test.js).
+	// InteractingWith (Triggers.cpp:3322–3339) — verified, unit-tested (dialog-links.test.js).
 	[
 		"interactingwith",
 		(sender, trigger, { matching, dialogHandler }) => {
@@ -160,7 +160,7 @@ export const dialogTriggerLinks = [
 		},
 		0,
 	],
-	// LastPersonTalkedTo (Triggers.cpp:3331–3346) — verified, unit-tested (dialog-links.test.js).
+	// LastPersonTalkedTo (Triggers.cpp:3341–3356) — verified, unit-tested (dialog-links.test.js).
 	[
 		"lastpersontalkedto",
 		(sender, trigger, { matching }) => {
@@ -171,7 +171,7 @@ export const dialogTriggerLinks = [
 		},
 		0,
 	],
-	// CharName (Triggers.cpp:3225–3234) — verified, unit-tested (dialog-links.test.js).
+	// CharName (Triggers.cpp:3235–3244) — verified, unit-tested (dialog-links.test.js).
 	[
 		"charname",
 		(sender, trigger, { matching, tlkEncoding }) => {

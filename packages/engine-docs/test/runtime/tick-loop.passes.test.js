@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GlobalTimer::Update (GlobalTimer.cpp:122–190) — the three passes inside one world tick.
+// GlobalTimer::Update (GlobalTimer.cpp:122–191) — the three passes inside one world tick.
 // Pages: mechanics/runtime/tick-loop.md §3 ("refresh fog, effects and projectiles, advance
 // GameTime by one, attempt banter and comments, check boredom, then increment RealTime") and
 // overview.md §5 (the same law, told as "one tick, in detail").
@@ -9,9 +9,9 @@
 //   1. the eligible tick: fog → effects → projectiles → AdvanceTime(1) → CheckPartyBanter →
 //      (CheckAreaComment only when banter returned false) → CheckBored → RealTime++;
 //   2. a dialogue holding DF_FREEZE_SCRIPTS skips every one of those and still counts RealTime
-//      (GlobalTimer.cpp:167–187);
+//      (GlobalTimer.cpp:168–188);
 //   3. a fade or a screen shake stops after the fog/projectile refresh and still counts
-//      RealTime, and never advances GameTime (GlobalTimer.cpp:153–163).
+//      RealTime, and never advances GameTime (GlobalTimer.cpp:153–164).
 // Additions only: the neighbour tests (clocks, pause, pause.freeze, tick-loop.order) pin the
 // clock arithmetic and the frame order, and none of them looks at these calls.
 import assert from "node:assert/strict";
@@ -64,7 +64,7 @@ const harness = ({ banter = false, dialog = false, frozen = false } = {}) => {
 	return { timer, calls, state };
 };
 
-test("an eligible tick orders fog, effects, projectiles, AdvanceTime, banter, comment, boredom, RealTime (GlobalTimer.cpp:169–186)", () => {
+test("an eligible tick orders fog, effects, projectiles, AdvanceTime, banter, comment, boredom, RealTime (GlobalTimer.cpp:170–187)", () => {
 	const { timer, calls, state } = harness({ banter: false });
 
 	assert.equal(timer.update(), true);
@@ -82,7 +82,7 @@ test("an eligible tick orders fog, effects, projectiles, AdvanceTime, banter, co
 	assert.equal(state.realTime, 1, "exactly one RealTime per tick");
 });
 
-test("a successful banter suppresses the area comment, and nothing else (GlobalTimer.cpp:178–181)", () => {
+test("a successful banter suppresses the area comment, and nothing else (GlobalTimer.cpp:179–182)", () => {
 	const { timer, calls, state } = harness({ banter: true });
 
 	assert.equal(timer.update(), true);
@@ -99,7 +99,7 @@ test("a successful banter suppresses the area comment, and nothing else (GlobalT
 	assert.equal(state.realTime, 1);
 });
 
-test("DF_FREEZE_SCRIPTS dialogue skips the whole refresh and still counts RealTime (GlobalTimer.cpp:167–187)", () => {
+test("DF_FREEZE_SCRIPTS dialogue skips the whole refresh and still counts RealTime (GlobalTimer.cpp:168–188)", () => {
 	const { timer, calls, state } = harness({ dialog: true, frozen: true });
 
 	assert.equal(timer.update(), true);
@@ -116,7 +116,7 @@ test("an ordinary dialogue with the bit clear still runs the tick (the bit is th
 	assert.deepEqual(calls.slice(0, 4), ["fog", "effects", "projectiles", "advance:1"]);
 });
 
-test("a fade or a shake stops after fog/projectiles, never advances GameTime and still counts RealTime (GlobalTimer.cpp:153–163)", () => {
+test("a fade or a shake stops after fog/projectiles, never advances GameTime and still counts RealTime (GlobalTimer.cpp:153–164)", () => {
 	const { timer, calls, state } = harness();
 	timer.shakeCounter = 10; // survives DoStep(3), so Update's own shake branch is reached
 

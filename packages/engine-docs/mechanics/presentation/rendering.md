@@ -85,17 +85,17 @@ cell of the table above, the branch predicate — `format.Bpp > 1`, a slot-1 ani
 
 `Map::DrawMap` asks for `BlitFlags::GREY` during a Time Stop, and in EE games also
 while paused (`GFFlags::HAS_EE_EFFECTS` plus `DF_FREEZE_SCRIPTS` folds the pause into
-`timestop`, `Map.cpp:929–932`). It asks for `SEPIA` only when no Time Stop is active and the
-area carries `AF_DREAM` (`Map.cpp:966–970`, the `GREY`/`SEPIA` selection itself). That single
-`flags` word goes to the tile overlays (`Map.cpp:977`), the area animations (`:995–997`), the
-piles (`:1082–1084`) and the scripted animations (`:1112–1114`) — the four places the fold
+`timestop`, `Map.cpp:911–914`). It asks for `SEPIA` only when no Time Stop is active and the
+area carries `AF_DREAM` (`Map.cpp:948–952`, the `GREY`/`SEPIA` selection itself). That single
+`flags` word goes to the tile overlays (`Map.cpp:959`), the area animations (`:977–979`), the
+piles (`:1064–1066`) and the scripted animations (`:1094–1096`) — the four places the fold
 reaches.
 
 Port deviation (rule 25; TALKGREY-1): a conversation keeps its colours. A dialogue that stops the game sets
 the same `DF_FREEZE_SCRIPTS`, so upstream greys the place where it is held. The game's option speaks of a
 "grayscale effect on pause" (string 103190). No picture of a dialogue in the original has been checked yet.
 
-Actors grey only through `Game::TimeStoppedFor` (`:1056–1060`). So in a real Time Stop
+Actors grey only through `Game::TimeStoppedFor` (`:1038–1042`). So in a real Time Stop
 everyone but the caster and the immune turns grey, while a pause leaves the party in
 colour: the pause greys those four layers but never an actor, because a pause names no
 actor to `TimeStoppedFor`. That asymmetry is what
@@ -106,8 +106,8 @@ overlays and on the area animation, `BLENDED` alone on the unpaused actors of th
 The _other_ flag on the same blit is the day/night/dream tint: `TileOverlay::Draw` ORs
 `COLOR_MOD` in and passes `Game::GetGlobalTint()` (`TileOverlay.cpp:29–35`). That law has two
 homes, by question: which tint applies and its hour windows are [lighting.md](lighting.md)'s
-(`Game.cpp:2197–2224`); the fold into a blit — the stacking via `Game::ApplyGlobalTint`
-(`:2227–2239`) — is
+(`Game.cpp:2281–2308`); the fold into a blit — the stacking via `Game::ApplyGlobalTint`
+(`:2311–2323`) — is
 [draw-order.md §Global tint application](draw-order.md#global-tint-application-round-674-batch-297).
 The per-object lightmap query stays in
 [map-rendering.md §5](map-rendering.md#5-lighting-tint-per-object-from-the-lightmap).
@@ -122,7 +122,7 @@ The shade is per pixel (`core/Video/Pixels.h` `ShaderGreyscale` `:127–134`, `S
 
 **8-bit sprites** take those two shaders through their _palette_
 (`SDLSurfaceSprite2D::ShadePalette`, `.cpp:163–188`), once per entry, and the three
-modifiers have a fixed order (`:169–185`): `COLOR_MOD` first, then `ALPHA_MOD`
+modifiers have a fixed order (`:169–217`): `COLOR_MOD` first, then `ALPHA_MOD`
 (`buffer[i].a = tint.a` upstream; the port multiplies, see TINTALPHA-1 below), then `GREY` else `SEPIA`. So a greyed, tinted sprite is
 `grey((tint·c)>>8)`, not `tint·grey(c)` — the two differ where the shifts truncate (entry 7
 with a 200 tint: 1 versus 0). Entry 0 has its own law (`:166–168`): `buffer[0]` is copied
@@ -152,7 +152,7 @@ blitter drops the pixels first, so shaded or not, nothing shows.
 `gemrb/` only tests it, e.g. `CMakeLists.txt:29` for the shader bundle), i.e. the SDL
 surface path with no shader, and that build does
 not shade 32-bit sprites: `PrepareForRendering` returns `NONE` for them (`:202–210`),
-and only the GL build's shader (`u_greyMode`, `SDL20Video.cpp:478–485`) greys them. On
+and only the GL build's shader (`u_greyMode`, `SDL20Video.cpp:479–486`) greys them. On
 EE every floor tile is 32-bit, so a paused EE game turned only its 8-bit animations
 grey. The port shades a 32-bit sprite while it is drawn, as the GL build does: the driver sets
 the shade of its texture (`SDL_SetTextureShade`, a host seam of `@gemrb-js/sdl`), and each backend's
@@ -173,7 +173,7 @@ over the Promenade sends 8.6 MB now, and sent 16.3 MB.
 ## Creature shadows
 
 A creature's shadow is color 1 of its palette. `Actor::DrawActorSprite` makes it half transparent when the
-option "Translucent Shadows" is on (`Actor.cpp:8345`, `Palette.cpp:78–83`).
+option "Translucent Shadows" is on (`Actor.cpp:8385`, `Palette.cpp:78–83`).
 
 Port addition (SHADOW-1): the option is always on in the Enhanced Editions. They have no switch for it, and
 their shadows let the ground through, as

@@ -6,11 +6,11 @@
 //   S2-03: `wrapped` (Table wrapper per 2DA) and `guiFamilyProbeCache` grew unbounded;
 //          `wrapped` also kept evicted tables reachable (rule 21).
 //   S3-01: the `Rest|HealAll` loop trusted the cast seam to spend the memorized copy, so a
-//          `splspec.2da` row with a 0 heal estimate could spin forever (Game.cpp:2055–2066).
+//          `splspec.2da` row with a 0 heal estimate could spin forever (Game.cpp:2103–2124).
 //   S4-04: `fx_ac_vs_damage_type_modifier` optional-chained the two inventory reads upstream
-//          always makes (FXOpcodes.cpp:983–991).
+//          always makes (FXOpcodes.cpp:990–998).
 //   S4-05: disease/blind defaulted `GameTime`/`defaultTicksPerSec`, so a context without the
-//          mandatory core globals tick-damaged silently (FXOpcodes.cpp:3078–3083,3159–3174).
+//          mandatory core globals tick-damaged silently (FXOpcodes.cpp:3090–3095,3171–3186).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -262,7 +262,7 @@ test("ACVsDamageTypeModifier calls the inventory like upstream, no optional chai
 	assert.ok(desc);
 	const fx = { IsVariable: 1, Parameter1: -2, Parameter2: 1, TimingMode: 0 };
 
-	// A shield in the shield slot refuses the variable arm (FXOpcodes.cpp:983–987).
+	// A shield in the shield slot refuses the variable arm (FXOpcodes.cpp:990–994).
 	actor.inventory.getShieldSlot = () => 2;
 	actor.inventory.isSlotEmpty = () => false;
 	assert.equal(desc.fn(actor, actor, fx), FX_RESULT.APPLIED);

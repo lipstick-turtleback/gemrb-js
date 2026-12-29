@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// State-cluster verification pins (round 937): Actor.ResetMC (Actor.cpp:10570),
-// Actor.SetupFist (Actor.cpp:10098), Actor.ResetState (Actor.cpp:10960–10966).
+// State-cluster verification pins (round 937): Actor.ResetMC (Actor.cpp:10644),
+// Actor.SetupFist (Actor.cpp:10172), Actor.ResetState (Actor.cpp:11034–11040).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CREVersion } from "../src/core/versions.js";
 import { Actor, IE, IF } from "../src/index.js";
 
-test("ResetMC: V2_2 zeroes multiclass; else class-index lookup (Actor.cpp:3340)", () => {
+test("ResetMC: V2_2 zeroes multiclass; else class-index lookup (Actor.cpp:3350)", () => {
 	const a = new Actor({ creVersion: CREVersion.V2_2, classcount: 10, multiclassIDs: { 1: 7 } });
 	a.BaseStats[IE.IE_CLASS] = 2;
 	a.resetMC();
@@ -21,7 +21,7 @@ test("ResetMC: V2_2 zeroes multiclass; else class-index lookup (Actor.cpp:3340)"
 	assert.equal(c.multiclass, 0, "out-of-range class -> 0");
 });
 
-test("SetupFist: monk level overrides XP level; sets fist item (Actor.cpp:6502)", () => {
+test("SetupFist: monk level overrides XP level; sets fist item (Actor.cpp:6542)", () => {
 	const setCalls = [];
 	const a = new Actor({
 		querySlot: () => 3,
@@ -43,7 +43,7 @@ test("SetupFist: monk level overrides XP level; sets fist item (Actor.cpp:6502)"
 	assert.equal(setCalls.length, 1, "unchanged fist not re-set");
 });
 
-test("ResetState: cures invis/sanctuary, clears modal + comment time (Actor.cpp:10960)", () => {
+test("ResetState: cures invis/sanctuary, clears modal + comment time (Actor.cpp:11034)", () => {
 	const calls = [];
 	const a = new Actor({});
 	a.cureInvisibility = () => calls.push("invis");
@@ -62,7 +62,7 @@ test("ShouldStopAttack: IF_STOPATTACK flag (Actor.cpp)", () => {
 	assert.equal(a.shouldStopAttack(), true);
 });
 
-test("ProcessKillXP: PC kill notifies + shares XP; gates (Actor.cpp:3580)", () => {
+test("ProcessKillXP: PC kill notifies + shares XP; gates (Actor.cpp:3590)", () => {
 	const shared = [];
 	const killed = [];
 	const victim = new Actor({ game: { shareXP: (xp, flags) => shared.push([xp, flags]) } });

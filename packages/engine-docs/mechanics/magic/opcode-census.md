@@ -126,7 +126,7 @@ Three things this page is **not**:
 | 99  | 0x63  | `SpellDurationModifier`         | 1       | 1       | —                                                                                                    |
 | 100 | 0x64  | `Protection:Creature`           | 92      | 15      | —                                                                                                    |
 | 101 | 0x65  | `Protection:Opcode`             | 2329    | 247     | [effects.md](effects.md#the-protection-setters--opcode-101-206-267-and-324)                          |
-| 102 | 0x66  | `Protection:SpellLevel`         | 287     | 24      | [spell-protection.md](spell-protection.md#op-102-protectionspelllevel-minor-globe--fxopcodescpp3571) |
+| 102 | 0x66  | `Protection:SpellLevel`         | 287     | 24      | [spell-protection.md](spell-protection.md#op-102-protectionspelllevel-minor-globe--fxopcodescpp3583) |
 | 103 | 0x67  | `ChangeName`                    | 1       | 1       | —                                                                                                    |
 | 104 | 0x68  | `ExperienceModifier`            | 4       | 4       | —                                                                                                    |
 | 105 | 0x69  | `GoldModifier`                  | 5       | 5       | —                                                                                                    |
@@ -194,7 +194,7 @@ Three things this page is **not**:
 | 174 | 0xae  | `PlaySound`                     | 3040    | 727     | [effects.md](effects.md#the-next-six-by-use)                                                         |
 | 175 | 0xaf  | `State:Hold`                    | 42      | 16      | —                                                                                                    |
 | 176 | 0xb0  | `MovementRateModifier2`         | 24      | 15      | —                                                                                                    |
-| 177 | 0xb1  | `ApplyEffect`                   | 1556    | 210     | [effects.md](effects.md#applyeffect--the-state-machine-effectqueuecpp1127)                           |
+| 177 | 0xb1  | `ApplyEffect`                   | 1556    | 210     | [effects.md](effects.md#applyeffect--the-state-machine-effectqueuecpp1130)                           |
 | 180 | 0xb4  | `CantUseItem`                   | 52      | 6       | —                                                                                                    |
 | 181 | 0xb5  | `CantUseItemType`               | 22      | 2       | —                                                                                                    |
 | 184 | 0xb8  | `DontJumpModifier`              | 3       | 3       | —                                                                                                    |

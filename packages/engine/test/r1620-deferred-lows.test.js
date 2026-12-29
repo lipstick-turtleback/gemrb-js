@@ -1,16 +1,16 @@
 // r1620 — pins for the deferred low-severity findings from the r1619 sweep
 // (docs/engine/found-issues-archive.md, chu-ui-audit + persistence-audit lows):
-// Window.cpp:88 unconditional TrySetFocus, dragOrigin Point(0,0) (Window.h:158),
-// Button no-OnKeyPress (Control.cpp:326–332), Slider.cpp:45–47 trunc,
-// View.cpp:626–627 frame clamp + :67–74 self-proxy, TextArea.cpp:253/648
-// DIALOGUE_SCROLLS gates, TextContainer.cpp:114–115 begin/end in loop,
+// Window.cpp:88 unconditional TrySetFocus, dragOrigin Point(0,0) (Window.h:159),
+// Button no-OnKeyPress (Control.cpp:328–334), Slider.cpp:45–47 trunc,
+// View.cpp:626–627 frame clamp + :67–74 self-proxy, TextArea.cpp:261/648
+// DIALOGUE_SCROLLS gates, TextContainer.cpp:119–120 begin/end in loop,
 // ScrollBar.cpp:37–40/61–69 raw pxRange, ScrollView.cpp:129 savedSBSize,
 // CHUImporter.cpp:29–33/:84–93/:143–147/:190–193/:481 laws, WindowManager.cpp:204–214/
-// :407–417/:629–643, Window.cpp:668–671, SaveGameIterator.cpp:56–73/:592–604,
-// GAMImporter.cpp:748–756, CREImporter.cpp:2053, Interface.cpp:3754–3757/:3910–3912,
+// :407–417/:629–643, Window.cpp:665–668, SaveGameIterator.cpp:56–73/:592–604,
+// GAMImporter.cpp:748–756, CREImporter.cpp:2058, Interface.cpp:3752–3755/:3910–3912,
 // GUIScripts lows (MenuWindow.py:237/:270, GUISTORE.py:97–102/:1132/:1345/:1693,
 // GUIPortraitCommon.py:144–147, GUIRECCommon.py:604, GUIOPT*.py, ActionsWindow.py,
-// Spellbook.py:255/:351, StoreSession GetRealPrice tail).
+// Spellbook.py:258/:351, StoreSession GetRealPrice tail).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -47,16 +47,16 @@ test("r1620: the template scrollbar takes initial focus even while invisible (Wi
 	assert.equal(win.focusedView(), win.vscroll); // first subview keeps the focus
 });
 
-// ---------- Window.h:158 — dragOrigin is Point(0,0), never null ----------
+// ---------- Window.h:159 — dragOrigin is Point(0,0), never null ----------
 
-test("r1620: Window dragOrigin defaults to Point(0,0) (Window.h:158)", () => {
+test("r1620: Window dragOrigin defaults to Point(0,0) (Window.h:159)", () => {
 	const win = new Window(new Region(0, 0, 50, 50));
 	assert.deepEqual(win.dragOrigin, new Point(0, 0));
 });
 
-// ---------- Control.cpp:326–332 — Button has no OnKeyPress; RETURN = PerformAction ----------
+// ---------- Control.cpp:328–334 — Button has no OnKeyPress; RETURN = PerformAction ----------
 
-test("r1620: Button RETURN falls through to Control::OnKeyPress (Control.cpp:326–332), no DragDropDest", () => {
+test("r1620: Button RETURN falls through to Control::OnKeyPress (Control.cpp:328–334), no DragDropDest", () => {
 	const b = new Button(new Region(0, 0, 10, 10));
 	let clicks = 0;
 	let drops = 0;
@@ -97,9 +97,9 @@ test("r1620: setEventProxy allows a self-proxy (View.cpp:67–74)", () => {
 	assert.equal(v.eventProxy, v);
 });
 
-// ---------- TextArea.cpp:253 / :648 — DIALOGUE_SCROLLS gates ----------
+// ---------- TextArea.cpp:261 / :648 — DIALOGUE_SCROLLS gates ----------
 
-test("r1620: TextArea DIALOGUE_SCROLLS gates setSpeakerPicture and clearSelectOptions (TextArea.cpp:253,:648)", () => {
+test("r1620: TextArea DIALOGUE_SCROLLS gates setSpeakerPicture and clearSelectOptions (TextArea.cpp:261,:648)", () => {
 	const ta = new TextArea(new Region(0, 0, 50, 50), new Font(null, 13, 8));
 	ta.updateTextFrame = () => {}; // layout needs a full window; the gate is what we pin
 	// The gate is `core->HasFeature(GFFlags::DIALOGUE_SCROLLS)` read live (GS-1, r2116), so the

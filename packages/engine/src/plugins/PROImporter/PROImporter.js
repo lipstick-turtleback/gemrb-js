@@ -36,7 +36,7 @@ export const PRO_BASE_SIZE = 0x200;
 export const PRO_EXTENSION_SIZE = 0x300;
 /** Last byte the importer reads (tileCoord 0x248–0x24B); the reserved tail is skipped. */
 export const PRO_EXTENSION_READ_SIZE = 0x24c;
-/** AreaExtension value that enables the extension block (:90). */
+/** AreaExtension value that enables the extension block (:99). */
 export const PRO_AREA_EXTENSION = 3;
 /** Bytes the base record actually reads: trailSpeed[2] ends at 0x153 (PROImporter.cpp:80–82).
  * `PRO_BASE_SIZE` is the format's record size, not a read limit — upstream seeks past EOF for

@@ -41,7 +41,7 @@ map record, 184 bytes, at WorldMapsOffset1 + index × 184:
 
 The two "headers" are **two files**, not two words: `Open(stream1, stream2)` reads the same
 `count`/`offset` pair from each (`WMPImporter.cpp:32–58`) and concatenates the map arrays
-(`:64–78`). `Interface.h:371` holds the names — `WorldMapName[2] = { "WORLDMAP", "" }`, the
+(`:64–78`). `Interface.h:373` holds the names — `WorldMapName[2] = { "WORLDMAP", "" }`, the
 second filled in by the game (PST's second map); `WMPImporter.cpp:86–90` is where the importer
 decides which of the two offsets a given stream's map index is measured from, and it is an
 `index && str == str2` guard, so the second stream's map 0 is read at the _first_ stream's
@@ -77,7 +77,7 @@ The four direction slots are `WMPDirection` (`WorldMap.h:27–34`: NORTH 0, WEST
 EAST 3, NONE `0xff`). Which compass slot a link sits in is the _origin-side_ direction and is
 not stored in the link; the link's own `DirectionFlags` is a different value — the arrival
 direction on the destination map (`WorldMap.h:97`, "where will the player appear on dest.
-area"), which the map window passes on as the travel dict's `Direction` (`GUIScript.cpp:2877`).
+area"), which the map window passes on as the travel dict's `Direction` (`GUIScript.cpp:2878`).
 
 **Measured, BG2:EE:** `OH5100` carries **19 destinations in each of the four directions**
 (76 links). The per-direction `(index, count)` pairs are **not** in compass order — NORTH 975,
@@ -96,7 +96,7 @@ and the first link that beats the roll is the ambush (`WorldMap.cpp:361–396`, 
 any stored value of 100 or more therefore wins every roll (100 > 99), so 100 and 101 both mean
 "always ambush" while they last. The subtraction is not part of the roll: the map window applies
 `if (wal->EncounterChance >= 100) wal->EncounterChance -= 100` _after_ a successful roll
-(`GUIScript.cpp:2893–2895`, reached only for the link the roll returned, `:2871`), which spends
+(`GUIScript.cpp:2894–2896`, reached only for the link the roll returned, `:2872`), which spends
 the forced encounter — 100 becomes 0 ("never again"), 101 becomes 1, 115 becomes 15 — and the
 remainder is then an ordinary percentage, below the subtraction: a 101 link ambushes once and
 then 1 % of the time, and nothing spends the remainder a second time (the branch needs
@@ -104,6 +104,14 @@ then 1 % of the time, and nothing spends the remainder a second time (the branch
 (`WMPImporter.cpp:260`), so the spend survives a save. The port keeps that order:
 `core/WorldMap.js`'s `getEncounterLink` rolls, `core/GUI/WorldMapControl.js:191` subtracts.
 Pinned by [`worldmap.chance.test.js`](../../test/world/worldmap.chance.test.js).
+
+**Leaving an ambush (REF096-3).** The temporary midpoint always has the original
+onward link, including on one-way routes such as BG1 AR4800 to AR5400. A return link,
+when available, goes first. Each copy keeps its own entrance, direction and encounter
+array (WALK-1), halves its own distance scale with integer division and clears its
+encounter chance. Each compass direction refers to the same one or two links.
+Cleanup removes just that range (`WorldMap.cpp:431–460,462–478`).
+[Travel test](../../test/world/worldmap.chance.test.js) · [Link copies](../../../engine/test/worldmap.test.js)
 
 ## 3. The link record — 216 bytes (`WMPImporter.cpp:169–182`)
 
@@ -132,10 +140,10 @@ out (`WMPImporter.cpp:359`, and `GetStoredFileSize`'s `GetLinkCount() * 216` at 
 `WALKABLE = VISIBLE | ACCESSIBLE` (0x5), `PASSABLE = VISIBLE | ACCESSIBLE | VISITED` (0xd).
 
 - **First visit.** Entering an area whose entry is not `VISITED` sets
-  `VISIBLE | VISITED` (`GSUtils.cpp:1404–1405`) — the party sees where it has been.
+  `VISIBLE | VISITED` (`GSUtils.cpp:1434–1435`) — the party sees where it has been.
 - **Scripts set it by bit.** The two actions OR and clear `VISIBLE | ADJACENT`
-  (`Actions.cpp:5099,5110`), and the generic pair ORs/NANDs any authored dword
-  (`:5119,5128`).
+  (`Actions.cpp:5127,5138`), and the generic pair ORs/NANDs any authored dword
+  (`:5147,5128`).
 - **`KNOW_WORLD`.** `GetAreaStatus(saving)` ORs `VISITED` into the _reading_ when the game's
   `GFFlags` has `KNOW_WORLD` and the caller is not saving (`WorldMap.cpp:78–85`). BG2 sets that
   flag, so on BG2 every area reads as visited and the icon never shows the unvisited form;
@@ -165,7 +173,7 @@ dword back over the shipped one (`WMPImporter.cpp:276–277`, `GetAreaStatus(tru
 
 - **Cost.** The route search accumulates `DistanceScale × 4` per traversed link
   (`WorldMap.cpp:301–310`, inside `CalculateDistances`, `:248–316`); `GetDistance` then just
-  reads the precomputed `Distances[]` (`:483–490`). The port mirrors both
+  reads the precomputed `Distances[]` (`:480–487`). The port mirrors both
   (`core/WorldMap.js:368` for the accumulation, `:522–527` for `getDistance`).
 - **Route search.** `WorldMap::CalculateDistances` (`WorldMap.h:148`) first refreshes
   reachability and visibility (`:250–252`), then returns early for direction `NONE` (`:253–255`),
@@ -174,17 +182,17 @@ dword back over the shipped one (`WMPImporter.cpp:276–277`, `GetAreaStatus(tru
 - **Who moves the party.** No script action travels: the move is the GUI's.
   `GUIMACommon.MoveToNewArea` (`GUIScripts/GUIMACommon.py:12–57`) takes the dict from
   `WorldMap_GetDestinationArea`, falls back to `FROMMAP` when the entrance is empty (`:31–34`),
-  calls `CreateMovement` — `Map::MoveToNewArea` (`GUIScript.cpp:2789`) — and then advances the
+  calls `CreateMovement` — `Map::MoveToNewArea` (`GUIScript.cpp:2790`) — and then advances the
   clock with `AdvanceTime(hours*300)` (`:40`), so the distance is in hours and the action takes
   seconds. `DestEntryPoint` reaches it as `dict["Entrance"]` and `DirectionFlags` as
-  `dict["Direction"]` (`:2876–2877`). The two Actions.cpp users of the link table are encounter
-  writers, not travel: `SetEncounterProbability` (`Actions.cpp:6437–6449`) and
-  `ForceRandomEncounter` (`:7795–7809`, which may also rewrite `DestEntryPoint`). See
+  `dict["Direction"]` (`:2877–2878`). The two Actions.cpp users of the link table are encounter
+  writers, not travel: `SetEncounterProbability` (`Actions.cpp:6465–6477`) and
+  `ForceRandomEncounter` (`:7823–7837`, which may also rewrite `DestEntryPoint`). See
   [area placement](area-placement.md#live-area-transfer-and-return-trips).
 - **The GUI's travel dict.** The map window resolves the clicked entry through
   `GetEncounterLink`, reports `DestEntryPoint` and `DirectionFlags` from the link, and the
-  distance from `GetDistance` (`GUIScript.cpp:2871–2878`); the click on the party's own area
-  reports distance `-1` (`:2864–2867`). The `TravelTime` tooltip prints the same number
+  distance from `GetDistance` (`GUIScript.cpp:2872–2879`); the click on the party's own area
+  reports distance `-1` (`:2865–2868`). The `TravelTime` tooltip prints the same number
   (`GUI/WorldMapControl.cpp:247–251`).
 - **Arrival** writes the visited bit through the same `SetAreaStatus` path as §4.
 - **The `CT_GO_CLOSER` block runs first.** `MoveToNewArea` writes `game->WorldMapArea` and performs the
@@ -233,7 +241,7 @@ travel dict (`:162–182`), the encounter branch (`:186–215`) and the `TravelT
 - **The roll and the spend are pinned** (`worldmap.chance.test.js`): `getEncounterLink` rolls a
   scripted `rand(0, 99)` link by link — 0 loses at 0, 5 wins at 4 and loses at 5, 100 wins at
   99 — and leaves the stored chance alone; the map window's `≥ 100 → −100` step
-  (`GUIScript.cpp:2893–2895`, `WorldMapControl.js:191`) runs only after a winning roll, so 100
+  (`GUIScript.cpp:2894–2896`, `WorldMapControl.js:191`) runs only after a winning roll, so 100
   spends to 0 and 101 to 1. What is _not_ pinned is the shipped link graph itself: the test
   builds two entries by hand, while the records test measures the shipped counts only.
 - **PST's two-header form** is parsed (variant 2) but no shipped PST map is measured here: the
@@ -242,7 +250,7 @@ travel dict (`:162–182`), the encounter branch (`:186–215`) and the `TravelT
 ## The journey clock (`MoveToNewArea`, r2114)
 
 `GUIMACommon.py:34` calls `GemRB.CreateMovement` and **ignores its answer** — the binding is
-`Py_RETURN_NONE` (`GUIScript.cpp:2650–2682`) — then returns for `hours == 0` (`:36–37`) and
+`Py_RETURN_NONE` (`GUIScript.cpp:2651–2683`) — then returns for `hours == 0` (`:36–37`) and
 otherwise runs `GemRB.ExecuteString("AdvanceTime(%d)" % (hours*300), 1)` (`:40`) and prints the
 `~The journey took <DURATION>.~` line (`:42–57`, PST its own log form). The port read the
 movement seam's `false` as "do not travel" and skipped both, so a stale click on a link the engine
@@ -252,8 +260,8 @@ could not prepare arrived without advancing time (`TRAVEL24-F1`, fixed r2114). T
 Round 24 re-derived the rest of the page against the oracle and found it exact: 2048/2048
 distances, 2560/2560 link-status cells and 512/512 destination dictionaries from the real BG2:EE
 `WORLDMAP` (32 entries, 1315 links), 46/46 placement cases and 10/10 end-to-end arrivals, and the
-actor-field delta of an area change (`GSUtils.cpp:1386–1418` + `Map.cpp:1742/2588` +
-`Actor.cpp:5080–5093`). The old area is _not_ dropped at the moment of the change: it takes one
+actor-field delta of an area change (`GSUtils.cpp:1412–1448` + `Map.cpp:1724/2581` +
+`Actor.cpp:5118–5131`). The old area is _not_ dropped at the moment of the change: it takes one
 final no-PC script pass and is `DelMap`'d once `GameControl::ChangeMap` retargets.
 [Audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round24-saveload-spellbook-travel-morale-2026-12-16.md) ·
 [Pins](../../../engine/test/r2114-round24-pins.test.js)

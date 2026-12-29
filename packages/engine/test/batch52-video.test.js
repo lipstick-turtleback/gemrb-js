@@ -275,7 +275,7 @@ test("Video buffer creation and destruction preserve host lifetime contracts (Vi
 	assert.equal(new Video({ newVideoBuffer: () => null }).createBuffer(region), null);
 });
 
-test("GetScreenClip returns the live clip and SetEventMgr accepts null (Video.cpp:165–170, Video.h:196)", () => {
+test("GetScreenClip returns the live clip and SetEventMgr accepts null (Video.cpp:165–170, Video.h:198)", () => {
 	const video = new Video();
 	video.screenSize = { w: 100, h: 80 };
 	video.setScreenClip(new Region(1, 2, 30, 40));
@@ -287,7 +287,7 @@ test("GetScreenClip returns the live clip and SetEventMgr accepts null (Video.cp
 	assert.equal(video.EvntManager, null);
 });
 
-test("Video input display and refresh methods preserve host receivers arguments and results (Video.h:118–198)", () => {
+test("Video input display and refresh methods preserve host receivers arguments and results (Video.h:118–200)", () => {
 	const calls = [];
 	const services = {
 		setWindowTitle(title) {
@@ -373,7 +373,7 @@ test("Video input display and refresh methods preserve host receivers arguments 
 	assert.equal(missing.getVirtualRefreshCap(), 0);
 });
 
-test("CreateSprite and buffer blits forward exact host arguments (Video.h:148,162–165)", () => {
+test("CreateSprite and buffer blits forward exact host arguments (Video.h:150,164–167)", () => {
 	const calls = [];
 	const sprite = {};
 	const buffer = {};
@@ -477,7 +477,7 @@ test("Drawing wrappers apply colour flags and preserve geometry arguments (Video
 	assert.equal(calls[7][1][4], BlitFlags.NONE);
 });
 
-test("DrawRawGeometry uses the optional driver override (Video.h:185–189)", () => {
+test("DrawRawGeometry uses the optional driver override (Video.h:187–191)", () => {
 	const calls = [];
 	const services = {
 		drawRawGeometry(vertices, colors, flags) {

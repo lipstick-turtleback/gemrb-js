@@ -70,7 +70,7 @@ absent unless upstream would. Flag math runs on defaults, not on `undefined`.
 _Symptom:_ timers never fire (drag never lifted, r1109).
 _Root cause:_ host clock (`performance.now`) and engine timer dates
 (`Date.now`) disagree, so the MainLoop sweep always lagged the fire dates.
-GemRB has **one** clock (`Timer.h:26–29`, sweep `Interface.cpp:1030–1038`).
+GemRB has **one** clock (`Timer.h:26–29`, sweep `Interface.cpp:1031–1039`).
 _Prevention:_ one injected clock through the DI seam (`Interface.setTimerClock`);
 anything that compares fire dates, tick counters or timeouts reads the same
 clock. Pin it (`gui-dragop.test.js`).
@@ -305,7 +305,7 @@ initialization`, mass failures across the suite). For engine-side globals
 
 - **Error class:** a seam wired to the "obvious" engine helper (`Game::isDay`,
   hours 6–20) where the call site actually uses `GameScript::TimeOfDay(0)`
-  (Triggers.cpp:3965–3978: DAY = 7–21) — a one-hour-off law, invisible in most
+  (Triggers.cpp:3975–3988: DAY = 7–21) — a one-hour-off law, invisible in most
   tests, wrong at dusk/dawn.
 - **Prevention:** when a port cites `core->X(...)` at a call site, port _that_
   function's law into the seam, not a nearby helper that "means the same".
@@ -314,7 +314,7 @@ initialization`, mass failures across the suite). For engine-side globals
 ## Lesson 20 — host stand-ins crash only in the browser; migrate whole seams, not methods (r1192)
 
 - **Error class:** the interim host video adapter lacked `Video::BlitSpriteRegion`
-  (`Video.h:153`), so engine `Font::DrawGlyph` threw at the first glyph blit —
+  (`Video.h:155`), so engine `Font::DrawGlyph` threw at the first glyph blit —
   the unit suite stayed green because no test runs the browser path.
 - **Prevention:** when an engine class gains a Video/audio/filesystem method
   contract, the live host must use the faithful platform driver (here:
@@ -358,13 +358,13 @@ initialization`, mass failures across the suite). For engine-side globals
 - **Prevention:** at every port of a loop that consumes an upstream sentinel
   (`npos`, `-1`, `SHRT_MAX`, `INVALID_VALUE`), write the sentinel branch
   explicitly with its `File.cpp:NN` cite; guarantee the loop advances or has
-  the upstream stop counter (here `emptyPrints`, TextContainer.cpp:199–202);
+  the upstream stop counter (here `emptyPrints`, TextContainer.cpp:204–207);
   run the scenario headlessly with an oversized glyph that fits zero chars.
 
 ## Lesson 23 — iterator arguments carry exact positions; a one-off strands state (r1208)
 
 - **Error class:** `InsertContentAfter` was ported relaying from the _previous_
-  content instead of the new one (TextContainer.cpp:343–358 passes `it`
+  content instead of the new one (TextContainer.cpp:351–366 passes `it`
   pointing at the inserted content), so appended spans never got a layout
   region: colored markup, TextArea dialog options and the GUISAVE wipe all
   silently kept stale text. Nothing threw; the state was just never updated.
@@ -376,7 +376,7 @@ initialization`, mass failures across the suite). For engine-side globals
 ## Lesson 24 — fixture fonts must implement the metrics seam or the engine logs (r1208)
 
 - **Error class:** `TextSpan` layout calls `Font::StringSize`
-  (TextContainer.cpp:78 assert). Fixture fonts (GUIMA/GUISAVE stubs) lacked
+  (TextContainer.cpp:83 assert). Fixture fonts (GUIMA/GUISAVE stubs) lacked
   `stringSize`/`stringSizeWidth`, so the engine threw (`stringSize is not a
 function`) instead of refusing, and `DeleteContentsInRect` found no regions
   to delete — the slot text appended instead of wiping.
@@ -501,7 +501,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   must compare unsigned (`>>> 0`) — a signed `-1` made `ClearEncounterArea`'s guard
   miss and crash (r1339, WorldMap.h:129). C++ int division truncates toward zero, so
   `Math.floor((bab - 1) / dec)` gave APR 0 where upstream gives 1 for BAB 0 (r1348,
-  Actor.cpp:6800). Same family: signed 32-bit bitwise results vs `ieDword` unsigned,
+  Actor.cpp:6840). Same family: signed 32-bit bitwise results vs `ieDword` unsigned,
   `float_t` vs double.
 - **Prevention:** when one such bug is found, grep the whole engine for the same
   pattern class (sentinel comparisons, `Math.floor(.../...)`, `| 0` on dwords) in the
@@ -541,8 +541,8 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   decremented, then `entry.AmountInStock - 1` computed from the already-decremented
   object) produces 5 !== 4 phantom failures; quoting a price from memory instead of
   `sess.price(...)` mispredicts the markup direction (buying from the store's
-  perspective is the SELL markup, GUISTORE.py:1034–1039; a stack slot sells as its
-  whole Usages[0] count, GUISTORE.py:1226).
+  perspective is the SELL markup, GUISTORE.py:1035–1040; a stack slot sells as its
+  whole Usages[0] count, GUISTORE.py:1227).
 - **Error class (audit-side):** name-based coverage greps false-positive on this
   port's shapes — GUIScript handlers are inline `setAction` lambdas with
   `// Name (file.py:NN)` cites (not named exports), and the SDL namespace functions
@@ -550,10 +550,10 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   may appear only in comments where upstream handles resize automatically.
 - **Error class (semantics):** upstream helpers used inside numeric laws do not do
   the obvious thing — `GemRB.FindStoreItem` counts the FIRST matching entry and
-  returns 0 for infinite supply (GUIScript.cpp:7301–7329); `GetRealStockSize` counts
+  returns 0 for infinite supply (GUIScript.cpp:7319–7347); `GetRealStockSize` counts
   stock ENTRIES, not copies (Store.cpp:65–69); ChangeStoreItem checks Capacity before
-  selling (GUIScript.cpp:7563–7566); GetRealPrice shifts the markup ±5 for
-  FEAT_MERCANTILE_BACKGROUND (GUISTORE.py:1760–1764).
+  selling (GUIScript.cpp:7581–7584); GetRealPrice shifts the markup ±5 for
+  FEAT_MERCANTILE_BACKGROUND (GUISTORE.py:1763–1767).
 - **Prevention:** snapshot gold/stock/slots BEFORE the action and derive quotes from
   the price law; probe in `_tmp_/` first when an assert fails unexpectedly (the engine
   is usually right); when auditing coverage, grep cite comments and property shapes,
@@ -593,8 +593,8 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
 
 - **Error class:** once `>>> 0` was added to ieDword additions (r1371–r1373), the
   same law was still violated by ieDword SUBTRACTIONS: C++ `gameTime - x` on
-  uint32 wraps to a huge positive where JS goes negative (r1374: Actor.cpp:4023,
-  :7367, :7982, :7995 — `gameTime - 1` at gameTime==0 is 0xffffffff, which flips
+  uint32 wraps to a huge positive where JS goes negative (r1374: Actor.cpp:4061,
+  :7407, :7982, :7995 — `gameTime - 1` at gameTime==0 is 0xffffffff, which flips
   real comparisons at game start). Prevention: at every ieDword +/- site ask
   "wrap or not?" — if the field is ieDword/ieWord (check the .h), apply `>>> 0` to
   the result of BOTH additions and subtractions, and to `%` operands. ieVarsMap
@@ -614,7 +614,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
 ## Lesson 38 — signed int vs ieDword narrowing (`| 0` vs `>>> 0`), percent-multiply wraps before division, rule-12 caller-coverage (r1376–r1380)
 
 - **Error class:** not every integer field is ieDword. `CREItem.Weight` /
-  `Inventory.Weight` are signed `int` ("LEAVE IT SIGNED", Inventory.h:156/:194)
+  `Inventory.Weight` are signed `int` ("LEAVE IT SIGNED", Inventory.h:157/:194)
   while `Item.Weight` is ieDword (Item.h:195): the CopySTOItem assignment narrows
   ieDword→int (`| 0`), and `Weight += slot->Weight * count` wraps as SIGNED int32
   (r1378). Rule: before choosing `>>> 0`, check the field's declaration in the
@@ -645,7 +645,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
 - **Error class:** C++ `int * int` wraps as SIGNED int32, not unsigned — for
   signed fields the product needs `Math.imul(a, b)` (ToInt32 wrap), and the
   following `/ n` truncates toward zero (`Math.trunc`), NOT floor (r1386:
-  Actor.cpp:4363 difficulty damage mod). So the wrap operator is chosen by the
+  Actor.cpp:4401 difficulty damage mod). So the wrap operator is chosen by the
   OPERAND types, not the field you store into: ieDword operands → `>>> 0`, plain
   `int` operands → `Math.imul`/`| 0`. Narrow fields wrap at their width on
   assignment: ieByte `& 0xff`, ieWord `& 0xffff`, ieDword `>>> 0`, int `| 0`
@@ -676,7 +676,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   Scriptable::ProcessActions :517–521 logs "Last action: {}" and pops the next
   action). Rule: read the lines AROUND the guard before choosing throw vs log.
 - **Error class (shared helpers):** sibling upstream functions often differ in small
-  ways — Dead (Triggers.cpp:1813) applies the KAPUTZ "{}_DEAD" suffix AND checks
+  ways — Dead (Triggers.cpp:1823) applies the KAPUTZ "{}_DEAD" suffix AND checks
   ieVariable::Format's return, while NumDead* (:624–665) reads the raw name and
   ignores it. When the port shares one helper, verify EACH upstream caller's variant
   (r1393 — caught by the existing NumDead pin before commit). Same for
@@ -713,7 +713,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   fx_uncanny_dodge negative branch). Rule: grep for `// upstream` next to a log
   message and promote it to a real `Log` call. Also keep upstream quirks verbatim
   when they are identity, not typos to fix: the owner string "FXOPCodes"
-  (FXOpcodes.cpp:8098) stays as-is for log parity (r1410).
+  (FXOpcodes.cpp:8133) stays as-is for log parity (r1410).
 - **Error class (scanner methodology):** a naive fragment grep misses template
   literals (`${x}` breaks the C++ `{}` fragment) and rephrased seam logs — match
   on the text BEFORE the first placeholder (r1408 audit script). And a scanner hit
@@ -721,7 +721,7 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
   AREImporter's unreadable actor); throw→boot-memo coverage does NOT excuse those.
 - **Error class (switch defaults):** a JS `default:` must not absorb a case the
   upstream switch names explicitly — r1410 fx_bleeding_wounds lumped Parameter2
-  0 (valid, silent) with unknown (ERROR-logged, IWDOpcodes.cpp:2405). Split the
+  0 (valid, silent) with unknown (ERROR-logged, IWDOpcodes.cpp:2412). Split the
   named case out of `default` whenever upstream lists it.
 - **Error class (log context args):** upstream logs often name the stream/file
   (`str->filename`) — thread a name into the port (`IniFile.name`,
@@ -760,11 +760,11 @@ scripts/report-unsupplied-services.mjs` after adding a service read; a
 - **Rule:** in engine-tree assertions compare **scalars or ids**, never object graphs:
   `assert.ok(x === null, "…")`, `assert.equal(win.windowId, 3)`, `assert.equal(typeof h, "function")`.
   When a suite hangs or OOMs with no message, suspect the assertion's inspect before the code.
-- **Companion (hotkey slots):** `Button::SetHotKey` (Button.cpp:690–711) begins with
+- **Companion (hotkey slots):** `Button::SetHotKey` (Button.cpp:690–716) begins with
   `UnregisterHotKey()`, so a button holds **one** hotkey: a script that calls `MakeDefault()`
   then `MakeEscape()` (LevelUp.py:76–78) ends with ESC only, and ESC then runs the button
   _instead of_ `Window::OnKeyPress`'s `Close()` — grep every `MakeDefault`/`MakeEscape` pair and
-  check which key survives, plus `Control::OnKeyPress`'s RETURN path (Control.cpp:326–333) for
+  check which key survives, plus `Control::OnKeyPress`'s RETURN path (Control.cpp:328–335) for
   the focused control. Also: a fixture that returns a raw flag mask
   (`isValidStoreItem: () => 1`) can accidentally disable every row it feeds
   (`1 & F.Sell == 0`), so the pin then depends on a disabled control being pressable.
@@ -872,7 +872,7 @@ VideoDriver->CreateSprite(...)` (:126), `Sheet->LockSprite()` before the copy (:
 ## An annotation pass merges into the doc block — it never prepends a second `/** */`
 
 The r1609 verification sweep added its "verified, unit-tested" note by _prepending_ a fresh
-`/** TryToDefend (GameControl.cpp:2030–2033) — verified … */` line above the existing one. In JS the
+`/** TryToDefend (GameControl.cpp:2063–2066) — verified … */` line above the existing one. In JS the
 last comment block before a definition is its doc, so the old (correct) block was orphaned and the new
 one — with a span guessed from a nearby body — became the function's documentation. The same pass did
 it to `TryToPick`, `HandleDoor` and (differently) left the class doc stranded above `runGUIFunction`.
@@ -905,7 +905,7 @@ returns a reference**, so a snapshot became an alias and a later write-through h
 object.
 
 `GlobalTimer` stored `gc->Viewport()` and `gc->Viewport().origin` as its pan/shake snapshots
-(`GlobalTimer.cpp:46,88,99,105,266`). In JS those are the camera's own `Region`/`Point`, so
+(`GlobalTimer.cpp:46,88,99,105,268`). In JS those are the camera's own `Region`/`Point`, so
 `goal` _was_ the camera: `DoStep`'s `goal.Invalidate()` wrote `(-1,-1)` into the viewport and
 the world drew black until a portrait click re-centred it (a critical hit's shake reaches that
 limb every time — `Projectile.cpp:413–416`).
@@ -988,8 +988,8 @@ Two verification rounds produced one wrong-law class and one fixture class worth
 
 - **Lesson — the store behind a `GemRB.*` accessor is part of the port (r1880).** GemRB has two
   int-returning dictionaries with near-identical names: `GetVar`/`SetVar` are the GUI dictionary
-  (`core->GetDictionary()`, GUIScript.cpp:4053–4065) and `GetGameVar`/`SetGlobal` are the game globals
-  (`game->GetGlobal`, GUIScript.cpp:4175–4182). Both answer a number for a missing key, so a port that
+  (`core->GetDictionary()`, GUIScript.cpp:4054–4066) and `GetGameVar`/`SetGlobal` are the game globals
+  (`game->GetGlobal`, GUIScript.cpp:4176–4183). Both answer a number for a missing key, so a port that
   wires the wrong one has no failure signal at all — `UpdateAnimation` read `APPEARANCE` from the GUI
   dictionary while `InventoryCommon` wrote it with `SetGlobal`, and the PST disguise branch was dead for
   the whole life of the port. **Prevention:** before wiring a `GemRB.*` value seam, read the C++ the
@@ -1003,7 +1003,7 @@ Two verification rounds produced one wrong-law class and one fixture class worth
   `window.subViews.includes(child)` therefore fails against a _correct_ engine; use
   `containsView`/`getControl`, and remember `removeSubview` on a window is a content-view removal.
 - **Lesson — an accessor may be a snapshot, not a live read (r1879).** `View.HasFocus` in GUIScript is a
-  bool written into the Python wrapper on every `GetView` (`GUIScript.cpp:13529`), not a method call, so
+  bool written into the Python wrapper on every `GetView` (`GUIScript.cpp:13550`), not a method call, so
   upstream's guard reads the focus state _at that GetView_. The port's live `hasFocus()` agrees only
   because it asks the manager at the same moment. When a Python script reads an attribute that C++ fills
   during object construction, check whether the port's equivalent is live or captured before "fixing" a
@@ -1196,14 +1196,14 @@ titles naturally put prose there — "extra slot IDs" → `IDs`, upstream's own 
 SLOTS" → `SLOTS`, "does not create CHAPTER" → `CHAPTER`, "InfoPoint NAME" → `NAME`. The
 span can be perfectly right and the citation still wrong: it names something the file does
 not define. **Prevention:** a name slot holds only an identifier the cited file actually
-contains — put the prose before it (`IsTargeted (Game.cpp:2606–2619): PCs + controllable
+contains — put the prose before it (`IsTargeted (Game.cpp:2690–2703): PCs + controllable
 NPCs`) or name the real constant (`EFX_PROFILE_REVERB_INVALID`).
 
 **2. The identifier may not be in the cited file at all.** `ClearDialogStart` has no
-`TextArea.cpp` body (header inline, `TextArea.h:167`); `BundleDirectory` is an enum in
-`System/VFS.h`, while `VFS.cpp:139–151` is the `switch` that uses it; `RUN_BLOCK` is
+`TextArea.cpp` body (header inline, `TextArea.h:183`); `BundleDirectory` is an enum in
+`System/VFS.h`, while `VFS.cpp:143–155` is the `switch` that uses it; `RUN_BLOCK` is
 `BIKPlayer.h:88` though the table it reads is `binkdata.h:108`; `ResolveCase` is
-`System/VFS.cpp:349` and never appears in `FileCache.cpp`; `GetLighting` is `Map.cpp`,
+`System/VFS.cpp:358` and never appears in `FileCache.cpp`; `GetLighting` is `Map.cpp`,
 not `AREImporter.cpp`. **Prevention:** before writing a cite, grep the _identifier_ in the
 oracle tree — `File.cpp` may only be where the symbol is used.
 
@@ -1216,7 +1216,7 @@ the dispatch table, the renamed method) before writing a number.
 
 **4. A grouped name/range pair checks only the neighbour.** `A / B (File:1–2)` checks `B` at
 1–2; `A + B (File:1–2,3–4)` checks `B` at 1–2; `BumpAway + FindBumpSpot + IsOutOfTheWayOf
-(Movable.cpp:246–268)` was exactly `BumpAway`'s body with two other names riding along, and
+(Movable.cpp:251–273)` was exactly `BumpAway`'s body with two other names riding along, and
 `GetActor and GetPCStats (GAMImporter.cpp:352–356,423–452,509–532)` had two ranges inside
 `GetActor` and one in `GetPCStats`. A test title is worse because it maps names onto numbers
 _positionally_: `SetTeamBit/ChangeStat/ChangeStatGlobal (Actions.cpp:517,371,394)` pairs the
@@ -1525,11 +1525,11 @@ there rather than here: a count copied into this lesson is the same rot the less
 one-line patch spelled out, and a test. Both were still in the code:
 
 - `CLK-3`: the page said `Ticks2Ms` must compute `ticks * 1000` as an `unsigned int`
-  (`Interface.h:116`) and that the port "performs the product in Number and yields 286331200
+  (`Interface.h:118`) and that the port "performs the product in Number and yields 286331200
   (**CLK-3**; the clock test pins both numbers, so the one-line `Math.imul` patch has to flip that
   assertion)". The test asserted **286331200** — the wrong value — so landing the patch would have
   turned the suite red, and the patch was never landed. `4294968` ticks answer **46** upstream.
-- `CLK-2`: `game.realTime` is an `ieDword` (`Game.h:254`), incremented at `GlobalTimer.cpp:30,161,186`,
+- `CLK-2`: `game.realTime` is an `ieDword` (`Game.h:254`), incremented at `GlobalTimer.cpp:30,161,187`,
   so `0xFFFFFFFF + 1` is 0. The test asserted `0x100000000` and its own name said "not narrowed to
   32 bits", i.e. the test documented the deviation as if it were the law.
 
@@ -1615,7 +1615,7 @@ produces a coherent, wrong story rather than noise.
 **Rule.** Every negative-result sweep carries a **positive control**: one known-good specimen that
 must be found by the same walk, in the same root list, in the same invocation. Pick the specimen from
 the side you expect to be populated and assert its hit before trusting any miss (here: one log line
-known to exist only in `gemrb/core`, e.g. `Invalid scripting action`, which is `ParseText.cpp:507`).
+known to exist only in `gemrb/core`, e.g. `Invalid scripting action`, which is `ParseText.cpp:514`).
 Where a tool distinguishes "not found" from "cannot look", propagate that difference instead of
 collapsing both to `null`. And when a miss list comes back suspiciously one-sided, suspect the
 instrument before the subjects.
@@ -1662,7 +1662,7 @@ spans, 331 counting `,N–M` continuations, on three pages). Semantic errors wer
 **range boundary**: **49 spans (14.8 %) started or ended on a line that is not part of
 the body they name** — a span that stops one line before the `return`, starts on the
 function's doc comment, ends a paragraph early, runs into the next function, or points
-at a blank line (`Map.cpp:295` is `face = -1` and the next line, `:296`, is empty; `AREImporter.cpp:1067`
+at a blank line (`Map.cpp:295` is `face = -1` and the next line, `:296`, is empty; `AREImporter.cpp:1058`
 for the discarded animation `Seek`, which is `:1071`). None of those is a wrong file.
 Every one passes `check-spec-cites` (bounds) and `check-spec-bare-cites` (attribution),
 because both ask _can this cite resolve_, not _does this span end where the code does_.
@@ -1697,7 +1697,7 @@ the data — three of them are now pinned by censuses over the installs.
 ## Lesson 65 — a ratio is a claim with an owner, and an ownerless one drifts
 
 **What happened.** The wave-32 sweep of prose numbers found the ratio `51 of 112` ini keys in three
-places (`decisions.md:230`, `:245` — the log — and `found-issues-archive.md:71`). Both operands were
+places (`decisions.md:230`, `:236` — the log — and `found-issues-archive.md:71`). Both operands were
 true and the ratio was still wrong at the unit it claimed: **51 is the count of differing lines**, and
 the count of differing **keys** is **49 of 112**. The unit was written down only in a test comment —
 `packages/engine/test/iwd-profile.test.js:11`: "of the 112
@@ -1747,7 +1747,7 @@ history, and a gate that made it pass would be destroying the evidence it exists
 - **Root cause:** the C++ **declaration** converted the value and the JS signature did
   not. `DetectTrap(int skill, …)` (`Highlightable.h:50`), `TryPickLock(…, ieWord
 lockDifficulty, …)` (`:56–57`), `GetPlayerStat`'s local `int64_t → int32_t` narrowing
-  (`GUIScript.cpp:6133–6136`) — each is a cast the oracle writes and the port skipped.
+  (`GUIScript.cpp:6151–6154`) — each is a cast the oracle writes and the port skipped.
   Round 34c's three findings (THF34-1 P2, THF34-2, THF34-3) are one mistake in three
   spellings.
 - **Prevention:** when porting or auditing a function, transcribe the **signature** as
@@ -1831,7 +1831,7 @@ green over all of them.
 
 - **Meaning read from a name.** r1711 swapped red and blue in every MOS V1 page because the bytes
   pass through members called `r` and `b`. The format built next says otherwise
-  (`red_mask`, `MOSImporter.cpp:164–167`). The pins were written from the same reading, so they
+  (`red_mask`, `MOSImporter.cpp:169–172`). The pins were written from the same reading, so they
   agreed with it (MOS-1).
 - **A mock that answers what the port expects.** New Life's test handed the actor to a binding that
   receives a slot, so Accept passed headlessly and crashed in the game (PSTEE-22). `ApplySpell`'s

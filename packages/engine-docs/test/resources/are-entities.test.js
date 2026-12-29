@@ -47,7 +47,7 @@ class Bytes {
 	}
 }
 
-test("AREAV1.0 header: every field sits at its documented offset (AREImporter.cpp:272–362)", () => {
+test("AREAV1.0 header: every field sits at its documented offset (AREImporter.cpp:263–353)", () => {
 	const w = new Bytes(0x200);
 	w.str(0, "AREAV1.0", 8).str(0x08, "AR0001", 8);
 	w.u32(0x10, 0x1111);
@@ -340,7 +340,7 @@ test("ARE dropped sections keep their stride: two records each decode to the sec
 			["ACTOR0", 11, 22, 3, "OVR0", "CLS0", "CRE0"],
 			["ACTOR1", 12, 23, 4, "OVR1", "CLS1", "CRE1"],
 		],
-		"actor stub stride 272 (AREImporter.cpp:1041)",
+		"actor stub stride 272 (AREImporter.cpp:1032)",
 	);
 	assert.equal(e.actors[0].embedded, false, "AF_CRE_NOT_LOADED");
 	assert.deepEqual(
@@ -402,7 +402,7 @@ test("ARE dropped sections keep their stride: two records each decode to the sec
 	assert.equal(
 		e.doors[0].openFailureText,
 		0xffffffff,
-		"openStrRef 0 → 0xffffffff (AREImporter.cpp:986)",
+		"openStrRef 0 → 0xffffffff (AREImporter.cpp:977)",
 	);
 	assert.equal(e.doors[0].flags & 512, 0, "no OUTDOOR bit → no forced DOOR_TRANSPARENT");
 	assert.deepEqual(
@@ -443,7 +443,7 @@ test("ARE dropped sections keep their stride: two records each decode to the sec
 	assert.equal(e.ambients[0].sounds.length, 2, "soundCount bounds the sound list");
 });
 
-test("info point vertex counts select the bbox branch (AREImporter.cpp:615–644)", () => {
+test("info point vertex counts select the bbox branch (AREImporter.cpp:606–635)", () => {
 	const w = new Bytes(0x600);
 	w.str(0, "AREAV1.0", 8);
 	w.u16(0x48, 0x20);

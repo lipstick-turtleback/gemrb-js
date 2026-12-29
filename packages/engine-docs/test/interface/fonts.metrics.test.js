@@ -6,12 +6,12 @@
 // one-cycle ("numeric") font has baseline 0 and line height of its frame 0. Glyphs are keyed
 // `((frame << 8) | (cycle & 0xff)) + 1` in an `ieWord`, so the code wraps at 16 bits
 // (`:84–89`); the numeric font maps frame N to ASCII `'0' + N` (`:85–86`). Cell size is the
-// BAM frame, placement is `(0, Baseline − Frame.y)` (`Font.cpp:193–216`), and `AddGlyph` grows
+// BAM frame, placement is `(0, Baseline − Frame.y)` (`Font.cpp:193–218`), and `AddGlyph` grows
 // the 1024-wide page to `glyph.h + |pos.y|` (`Font.cpp:68–98`) or starts a new page when the
 // glyph would pass 1024 px (`:71–74`, `:203–213`). A `STATES*` resref lifts its first three
 // state icons by their X (`:26–28`, `:47–57`); a sprite shared by two cycles becomes an alias
 // (`:90–100`); a char with no glyph falls back to the lowest registered code
-// (`Font.cpp:235–244`).
+// (`Font.cpp:237–246`).
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -43,7 +43,7 @@ test("a multi-cycle font takes baseline 13 from frame 0 and line height 16 from 
 	const font = loadBamFontFromFactory(factory(magicCycles()), "NORMAL");
 	assert.equal(font.Baseline, 13, "BAMFontManager.cpp:71 — GetFrame(0, 0): frame 0 of cycle 0");
 	assert.equal(font.LineHeight, 16, "BAMFontManager.cpp:72 — GetFrame(0, 1): frame 0 of cycle 1");
-	assert.equal(font.Atlas[0].SheetRegion.w, 1024, "the page is 1024 px wide (Font.cpp:203–213)");
+	assert.equal(font.Atlas[0].SheetRegion.w, 1024, "the page is 1024 px wide (Font.cpp:205–215)");
 	// The page starts LineHeight tall and grows to the tallest drawn row: every glyph sits
 	// |Baseline − Frame.y| = 13 px below the pen, so the third cell (13 + 13) and the
 	// cycle-1 cell (16 + 13) beat the 16 px start, and the page ends 29 rows tall.
@@ -134,6 +134,6 @@ test("a shared sprite aliases the earlier char, and a missing char falls back to
 		"CreateAliasForChar maps the same segment (:90–100)",
 	);
 	assert.equal(font.Atlas.length, 1, "one page, no duplicate packing");
-	// Font.cpp:235–244 — an unregistered char renders the lowest registered glyph.
+	// Font.cpp:237–246 — an unregistered char renders the lowest registered glyph.
 	assert.equal(font.getGlyph(999), first);
 });

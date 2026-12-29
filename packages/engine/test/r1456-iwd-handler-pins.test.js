@@ -46,7 +46,7 @@ const mkTarget = (over = {}) => ({
 	},
 });
 
-test("r1456 fx_entropy_shield reads the projectile list via ctx.getListFrom2DA (IWDOpcodes.cpp:2517–2537)", () => {
+test("r1456 fx_entropy_shield reads the projectile list via ctx.getListFrom2DA (IWDOpcodes.cpp:2524–2544)", () => {
 	const target = mkTarget();
 	let askedFor = null;
 	const ctx = {
@@ -64,11 +64,11 @@ test("r1456 fx_entropy_shield reads the projectile list via ctx.getListFrom2DA (
 	assert.deepEqual(target.immunities, [301, 305]);
 });
 
-test("r1456 fx_summon_ally/enemy build the unsummon effect and summon with EAM_ALLY/EAM_ENEMY (IWDOpcodes.cpp:2171–2186)", () => {
+test("r1456 fx_summon_ally/enemy build the unsummon effect and summon with EAM_ALLY/EAM_ENEMY (IWDOpcodes.cpp:2176–2191)", () => {
 	const t = mkTarget();
 	for (const [name, eam] of [
-		["SummonAlly", 3], // EAM_ALLY (Interface.h:200)
-		["SummonEnemy", 2], // EAM_ENEMY (Interface.h:199)
+		["SummonAlly", 3], // EAM_ALLY (Interface.h:202)
+		["SummonEnemy", 2], // EAM_ENEMY (Interface.h:201)
 	]) {
 		const calls = [];
 		const ctx = {
@@ -89,7 +89,7 @@ test("r1456 fx_summon_ally/enemy build the unsummon effect and summon with EAM_A
 	}
 });
 
-test("r1456 fx_damage_reduction defaults Parameter1 = 5 * Parameter2 (IWDOpcodes.cpp:2844–2852)", () => {
+test("r1456 fx_damage_reduction defaults Parameter1 = 5 * Parameter2 (IWDOpcodes.cpp:2851–2859)", () => {
 	const desc = getDesc("DamageReductionIWD2") ?? getDesc("DamageReduction");
 	assert.ok(desc);
 	const fx = { Parameter1: 0, Parameter2: 3 };
@@ -100,7 +100,7 @@ test("r1456 fx_damage_reduction defaults Parameter1 = 5 * Parameter2 (IWDOpcodes
 	assert.equal(fx2.Parameter1, 7, "explicit Parameter1 untouched");
 });
 
-test("r1456 fx_cleave stays dormant off FirstApply and re-swings on a seen enemy (IWDOpcodes.cpp:2924–2965)", () => {
+test("r1456 fx_cleave stays dormant off FirstApply and re-swings on a seen enemy (IWDOpcodes.cpp:2926–2967)", () => {
 	const ctx = {
 		seeCore: () => true,
 		withinPersonalRange: () => true,

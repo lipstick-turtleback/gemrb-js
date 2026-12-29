@@ -44,7 +44,7 @@ function setup(extra = {}) {
 
 const fx = (o) => Object.assign(new Effect(), o);
 
-test("op 319 type 10 compares the long name, and the INVALID strref means 'exportable PC' (FXOpcodes.cpp:8163–8173)", () => {
+test("op 319 type 10 compares the long name, and the INVALID strref means 'exportable PC' (FXOpcodes.cpp:8198–8208)", () => {
 	const reg = setup({ getString: (ref) => (ref === 900 ? "Jaheira" : "?") });
 	const a = new Actor({});
 	a.getLongName = () => "Jaheira";
@@ -79,7 +79,7 @@ test("op 319 type 10 compares the long name, and the INVALID strref means 'expor
 	);
 });
 
-test("op 319 type 11 compares the scripting name, an empty Resource meaning 'exportable PC' (FXOpcodes.cpp:8174–8182)", () => {
+test("op 319 type 11 compares the scripting name, an empty Resource meaning 'exportable PC' (FXOpcodes.cpp:8209–8217)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	a.getScriptName = () => "IMOEN";
@@ -104,7 +104,7 @@ test("op 319 type 11 compares the scripting name, an empty Resource meaning 'exp
 	);
 });
 
-test("op 319 defers every other type to match_ids and marks the effect either way (FXOpcodes.cpp:8185–8198)", () => {
+test("op 319 defers every other type to match_ids and marks the effect either way (FXOpcodes.cpp:8220–8233)", () => {
 	const seen = [];
 	const reg = setup({
 		// EffectQueue.match_ids rides the queue's services; the handler's contract is the
@@ -121,7 +121,7 @@ test("op 319 defers every other type to match_ids and marks the effect either wa
 	assert.equal(effect.Parameter3, 0, "no match + Power 0 keeps the item usable");
 });
 
-test("op 165 PauseTarget forces a Parameter1 of 1 and returns FX_PERMANENT (FXOpcodes.cpp:5156–5168)", () => {
+test("op 165 PauseTarget forces a Parameter1 of 1 and returns FX_PERMANENT (FXOpcodes.cpp:5183–5195)", () => {
 	const reg = setup();
 	const a = new Actor({});
 	const desc = reg.getOpcodeDesc(165);
@@ -144,7 +144,7 @@ test("op 165 PauseTarget forces a Parameter1 of 1 and returns FX_PERMANENT (FXOp
 	assert.ok(two.getStat(IE.IE_CASTERHOLD) >= 1);
 });
 
-test("op 62 State:Blur is vetoed by death and writes base vs live by timing (FXOpcodes.cpp:2808–2838)", () => {
+test("op 62 State:Blur is vetoed by death and writes base vs live by timing (FXOpcodes.cpp:2820–2850)", () => {
 	const reg = setup();
 	const dead = new Actor({});
 	dead.stateSet(IE.STATE_DEAD);
@@ -178,7 +178,7 @@ test("op 62 State:Blur is vetoed by death and writes base vs live by timing (FXO
 	);
 });
 
-test("op 62 drops the old blur spell in PST when SourceType is 2 (FXOpcodes.cpp:2815–2824)", () => {
+test("op 62 drops the old blur spell in PST when SourceType is 2 (FXOpcodes.cpp:2827–2836)", () => {
 	const reg = setup({ hasFeature: (f) => f === GFFlags.PST_STATE_FLAGS });
 	const queue = new EffectQueue({ getOpcodeDesc: () => null });
 	const a = new Actor({});
@@ -207,7 +207,7 @@ test("op 62 drops the old blur spell in PST when SourceType is 2 (FXOpcodes.cpp:
 	);
 });
 
-test("op 62 shows the portrait icon only under ENHANCED_EFFECTS (FXOpcodes.cpp:2832–2835)", () => {
+test("op 62 shows the portrait icon only under ENHANCED_EFFECTS (FXOpcodes.cpp:2844–2847)", () => {
 	const icons = [];
 	const make = (hasFeature) => {
 		const reg = setup({ hasFeature });
@@ -222,7 +222,7 @@ test("op 62 shows the portrait icon only under ENHANCED_EFFECTS (FXOpcodes.cpp:2
 	assert.equal(PI.BLUR, 109);
 });
 
-test("op 112 Item:Remove destroys one item, reinitialises quick slots and picks the GUI-channel sound (FXOpcodes.cpp:3743–3758)", () => {
+test("op 112 Item:Remove destroys one item, reinitialises quick slots and picks the GUI-channel sound (FXOpcodes.cpp:3758–3773)", () => {
 	const played = [];
 	const destroyed = [];
 	const reg = setup({
@@ -278,7 +278,7 @@ test("op 112 Item:Remove destroys one item, reinitialises quick slots and picks 
 	assert.equal(reinit, 0);
 });
 
-test("op 6 CharismaModifier uses the same PST source removal — the second dead call site (FXOpcodes.cpp:1272–1276)", () => {
+test("op 6 CharismaModifier uses the same PST source removal — the second dead call site (FXOpcodes.cpp:1279–1283)", () => {
 	const reg = setup({ hasFeature: (f) => f === GFFlags.PST_STATE_FLAGS });
 	const queue = new EffectQueue({ getOpcodeDesc: () => null });
 	const a = new Actor({});

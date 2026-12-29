@@ -4,7 +4,7 @@
 //    `core->GetString(strref, STRING_FLAGS(flags))`. The flag word is not decoration: `NONE`
 //    is what lets `Interface::GetString` apply the dictionary's "Strref On" and the
 //    ALL_STRINGS_TAGGED feature, and `STRREFOFF` is what suppresses the first
-//    (Interface.cpp:1353–1372). The facade dropped the argument, so the core received
+//    (Interface.cpp:1354–1373). The facade dropped the argument, so the core received
 //    `undefined`; on a game without ALL_STRINGS_TAGGED that became `flags | undefined` — a
 //    NaN flag word that lost "Strref On".
 //

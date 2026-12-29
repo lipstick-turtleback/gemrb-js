@@ -1,4 +1,4 @@
-// r1580 — verify PlaySelectionSound (Actor.cpp:3745–3792) and PlayExistenceSounds
+// r1580 — verify PlaySelectionSound (Actor.cpp:3755–3804) and PlayExistenceSounds
 // (:3881–3928) in Actor.js against upstream. PlaySelectionSound: playedCommandSound=false;
 // frequency = selectionSndFreq + pstflags, force or (!pstflags && freq>2) → 5; case 1
 // returns, cases 2/3/4 gate on RAND(1,100); PC rare-select (RAND<=RARE_SELECT_CHANCE) →

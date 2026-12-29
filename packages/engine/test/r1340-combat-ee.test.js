@@ -1,6 +1,6 @@
 // r1340 — combat revalidation against the retail BG2:EE disc (P0 queue item): the
 // faithful hit chain end-to-end on EE data — PerformAttack hit resolution
-// (Actor.cpp:7548–7666) → UseItem attack projectile (Actor.cpp:9498+) → projectile
+// (Actor.cpp:7588–7706) → UseItem attack projectile (Actor.cpp:9572+) → projectile
 // travel/payload → fx_damage → Actor.damage → death — plus a rule-12 sweep asserting
 // the combat path logs no silent ERRORs. Mirrors boot-combat.test.js (demo) with the
 // EE game folder.
@@ -24,7 +24,7 @@ const GAME = gameFolder("Baldur's Gate II Enhanced Edition");
 // rule-12 sweep: capture every ERROR line; boot noise (load screens, video driver,
 // worldmap pairs, random-item lookups) is filtered, combat-path errors are not.
 // r1522: the headless harness has no WindowManager, so the GemRB.LoadWindow
-// binding logs its own refusal (GUIScript.cpp:520–529) alongside LoadScreen's.
+// binding logs its own refusal (GUIScript.cpp:518–527) alongside LoadScreen's.
 const BENIGN =
 	/LoadScreen|LoadProgress|Video Driver|worldmap pair|random item|no window manager attached/i;
 
@@ -76,8 +76,8 @@ async function arenaEE(errors) {
 	const map = eng.game.getMap("AR0602", true);
 	map.Scripts.fill(null); // detach the AR0602 intro script (it PlayDeads the PC)
 	// This harness calls GlobalTimer::Update directly; upstream reaches it only through
-	// GSUpdate(update_scripts = true) (Interface.cpp:1898–1900), so the frozen-state gates
-	// (Projectile.cpp:1315, Animation.cpp:85) must see the unpaused answer (r2330).
+	// GSUpdate(update_scripts = true) (Interface.cpp:1903–1905), so the frozen-state gates
+	// (Projectile.cpp:1318, Animation.cpp:85) must see the unpaused answer (r2330).
 	setUpdateScripts(true);
 	return { eng, map, tick };
 }
@@ -113,10 +113,10 @@ test("r1340 EE: full hit chain — attack roll → projectile → fx_damage → 
 	seedInstance(42);
 	const errors = [];
 	const { eng, map, tick } = await arenaEE(errors);
-	// the GUIOPT "To-Hit Rolls" checkbox: Effect Text Level |= FT_TOHIT (Interface.h:244)
+	// the GUIOPT "To-Hit Rolls" checkbox: Effect Text Level |= FT_TOHIT (Interface.h:246)
 	const effectText = (getDictionary().get("Effect Text Level") ?? 0) | FT.TOHIT;
 	getDictionary().set("Effect Text Level", effectText);
-	setFeedbackLevel(effectText); // Actor::UpdateActorConfig (Actor.cpp:1574–1575)
+	setFeedbackLevel(effectText); // Actor::UpdateActorConfig (Actor.cpp:1577–1578)
 
 	const { pc, foe } = await fighterVsAreaActor(eng, map);
 	assert.ok(pc.weaponInfo[0].extHeader, "equipped EE sword resolves a melee header");

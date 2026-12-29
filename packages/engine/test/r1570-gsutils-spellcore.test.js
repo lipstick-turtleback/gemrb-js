@@ -1,4 +1,4 @@
-// r1570 — verify SpellCore (GSUtils.cpp:2236–2404) in GSUtils.js against upstream:
+// r1570 — verify SpellCore (GSUtils.cpp:2265–2436) in GSUtils.js against upstream:
 // 3ed marked-spell (int0==0 && !resref0 → LastMarkedSpell, none → release); spell resolve
 // failure → release; SpellResRef mismatch mid-cast → "lost spell" warning + SetSpellResRef;
 // !CurrentActionTicks → int2Parameter = 1; SETLEVEL → level = int0 (resref set) else int1;

@@ -67,9 +67,9 @@ test("Setup: PEF_NO_TRAVEL without PEF_POP sets Once on the travel animation onl
 	assert.equal(p.extensionDelay, 3, "the linger is the frame count (:313)");
 });
 
-// ── SpawnChild (Projectile.cpp:1662–1670) ───────────────────────────────────
+// ── SpawnChild (Projectile.cpp:1652–1660) ───────────────────────────────────
 
-test("SpawnChild: APF_PLAYONCE sets Once on every child orientation (Projectile.cpp:1665–1670)", () => {
+test("SpawnChild: APF_PLAYONCE sets Once on every child orientation (Projectile.cpp:1655–1660)", () => {
 	const child = new Projectile({
 		services: { getMilliseconds: () => 0, getFactoryResource: () => factory() },
 	});

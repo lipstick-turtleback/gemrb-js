@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/resources/cre-v2-2.md §2–§3, derived from the oracle instead of from
 // the page: this walks CREImporter::GetActorIWD2's own read statements, sums their widths and
-// asserts where each landmark lands (CREImporter.cpp:1463–1682), then checks that NearInfinity's
+// asserts where each landmark lands (CREImporter.cpp:1467–1686), then checks that NearInfinity's
 // independent offset table (CreResource.java readIWD2) prints the same bytes. The page's §2 table
 // chains to itself; this is what makes that chain answerable to upstream, so a master that adds,
 // removes or widens a read fails here even if the page is not touched.
@@ -37,7 +37,7 @@ function width(line) {
 	}
 	if (/ReadScalar\(\s*tmpByte\s*\)/.test(line)) return 1;
 	if (/ReadScalar\(\s*tmpWord\s*\)/.test(line)) return 2;
-	// Actor.h:351–352 — both save ids are ieWord, not ieDword.
+	// Actor.h:350–351 — both save ids are ieWord, not ieDword.
 	if (/ReadScalar\(act->ignoredFields\.(saveGlobalID|savelocalID)\)/.test(line)) return 2;
 	if (/ReadDword\(/.test(line)) return 4;
 	if (/ReadWord\(/.test(line)) return 2;
@@ -93,7 +93,7 @@ function derive() {
 		if (line.includes("Seek(6, GEM_CURRENT_POS)")) marks.classSkip = at;
 	};
 
-	let at = 60; // GetActor (CREImporter.cpp:817–871) reads the first 60 bytes for every version
+	let at = 60; // GetActor (CREImporter.cpp:817–875) reads the first 60 bytes for every version
 	for (let i = start; i < end; i++) {
 		const line = lines[i].trim();
 		const loopCount = capture(line, /for \(int i = 0; i < (.+?); i\+\+\)/);
@@ -141,7 +141,7 @@ function derive() {
 	return { marks, runs, end: at };
 }
 
-test("GetActorIWD2's reads land on the page's offsets (CREImporter.cpp:1463–1682)", {
+test("GetActorIWD2's reads land on the page's offsets (CREImporter.cpp:1467–1686)", {
 	skip,
 }, () => {
 	const { marks, runs } = derive();

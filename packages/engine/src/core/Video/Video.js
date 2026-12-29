@@ -18,15 +18,15 @@
 //
 // Sprite blits (milestone 1 of moving world drawing into the engine, 2026-11-19):
 // BlitGameSprite / BlitSprite(src, dst) / BlitSpriteClipped are pure virtuals in
-// Video.h:150–157 that every upstream driver gets from SDLVideoDriver
-// (SDLVideo.cpp:368–482). Their clipping and flag bookkeeping is platform-free, so it
+// Video.h:152–159 that every upstream driver gets from SDLVideoDriver
+// (SDLVideo.cpp:366–480). Their clipping and flag bookkeeping is platform-free, so it
 // lives here and every JS driver shares it; only the native copy
-// (BlitSpriteNativeClipped, SDL20Video.cpp:380–441) is the driver's
+// (BlitSpriteNativeClipped, SDL20Video.cpp:382–442) is the driver's
 // `services.blitSpriteNativeClipped`.
 //
 // Deviations: NewVideoBuffer is injected (services.newVideoBuffer); the
 // VideoBufferPtr shared_ptr/deque collapses to JS array references. The RLE sprite
-// branch and the colour-key palette hack (SDLVideo.cpp:456–476) are skipped: engine
+// branch and the colour-key palette hack (SDLVideo.cpp:454–474) are skipped: engine
 // sprites are decoded RGBA, never RLE or paletted.
 
 import { GEM_ERROR } from "@gemrb-js/formats/core/errors.js";
@@ -162,7 +162,7 @@ export const BufferFormat = Object.freeze({
 
 /** Video (Video.h:57–125) — the buffer-management slice. */
 /**
- * `Color tint = Color()` (Video.h:153–163): the default argument is a by-value black. One
+ * `Color tint = Color()` (Video.h:155–165): the default argument is a by-value black. One
  * shared instance stands in for it; it is frozen, so a callee that wrote to it would throw
  * instead of changing every later default (ALC-5 A5-3). Drivers copy a tint they keep.
  */
@@ -235,13 +235,13 @@ export class Video extends Plugin {
 		this.drawingBuffers = []; // Video.h:86
 		this.drawingBuffer = null; // Video.h:88
 		this.stencilBuffer = null; // Video.h:89
-		// BlitGameSprite's `srect`/`drect` stack Regions (SDLVideo.cpp:378–379) and the blit's
+		// BlitGameSprite's `srect`/`drect` stack Regions (SDLVideo.cpp:376–377) and the blit's
 		// clipped rect: owned by the driver and refilled per blit (ALC-5 A5-3). A blit runs to
 		// completion before the next starts and nothing below keeps them.
 		this.blitRects = { src: new Region(), dst: new Region(), clipped: new Region() };
 	}
 
-	// Video.h:94–165,198 — pure virtual driver methods stay behind the service bag.
+	// Video.h:94–167,200 — pure virtual driver methods stay behind the service bag.
 	// Report a missing implementation once instead of silently dropping output;
 	// VideoBuffer disposal likewise needs an explicit host lifetime seam.
 	#host(name, ...args) {
@@ -369,7 +369,7 @@ export class Video extends Plugin {
 		return ret;
 	}
 
-	/** SetScreenClip (Video.cpp:148–158, Video.h:193–196) — verified, unit-tested (batch52-video.test.js). */
+	/** SetScreenClip (Video.cpp:148–158, Video.h:195–198) — verified, unit-tested (batch52-video.test.js). */
 	setScreenClip(clip, toScreen = true) {
 		this.screenClip = new Region(0, 0, this.screenSize.w, this.screenSize.h);
 		if (clip) {
@@ -377,7 +377,7 @@ export class Video extends Plugin {
 		}
 	}
 
-	/** GetScreenClip (Video.h:196) — verified, unit-tested (batch52-video.test.js). */
+	/** GetScreenClip (Video.h:198) — verified, unit-tested (batch52-video.test.js). */
 	getScreenClip() {
 		return this.screenClip;
 	}
@@ -387,7 +387,7 @@ export class Video extends Plugin {
 		return this.setFullscreenMode(!this.fullscreen);
 	}
 
-	/** SetFullscreenMode (Video.h:123–125, SDL20Video.cpp:1078–1100) — verified, unit-tested (r1825-sdl20-fullscreen.test.js). */
+	/** SetFullscreenMode (Video.h:123–125, SDL20Video.cpp:1122–1180) — verified, unit-tested (r1825-sdl20-fullscreen.test.js). */
 	setFullscreenMode(set) {
 		const enabled = Boolean(set);
 		if (this.#host("setFullscreenMode", enabled) !== true) {
@@ -434,32 +434,32 @@ export class Video extends Plugin {
 		this.#host("captureMouse", enabled);
 	}
 
-	/** StartTextInput (Video.h:140) — verified, unit-tested (batch52-video.test.js). */
+	/** StartTextInput (Video.h:142) — verified, unit-tested (batch52-video.test.js). */
 	startTextInput() {
 		this.#host("startTextInput");
 	}
 
-	/** StopTextInput (Video.h:141) — verified, unit-tested (batch52-video.test.js). */
+	/** StopTextInput (Video.h:143) — verified, unit-tested (batch52-video.test.js). */
 	stopTextInput() {
 		this.#host("stopTextInput");
 	}
 
-	/** InTextInput (Video.h:142) — verified, unit-tested (batch52-video.test.js). */
+	/** InTextInput (Video.h:144) — verified, unit-tested (batch52-video.test.js). */
 	inTextInput() {
 		return this.#host("inTextInput") ?? false;
 	}
 
-	/** TouchInputEnabled (Video.h:144) — verified, unit-tested (batch52-video.test.js). */
+	/** TouchInputEnabled (Video.h:146) — verified, unit-tested (batch52-video.test.js). */
 	touchInputEnabled() {
 		return this.#host("touchInputEnabled") ?? false;
 	}
 
-	/** ConfigurePointer (Video.h:146) — verified, unit-tested (batch52-video.test.js). */
+	/** ConfigurePointer (Video.h:148) — verified, unit-tested (batch52-video.test.js). */
 	configurePointer(pointerSpeed, pointerAccel, deadZoneL, deadZoneR) {
 		this.#host("configurePointer", pointerSpeed, pointerAccel, deadZoneL, deadZoneR);
 	}
 
-	/** SetGamma (Video.h:198) — verified, unit-tested (batch52-video.test.js). */
+	/** SetGamma (Video.h:200) — verified, unit-tested (batch52-video.test.js). */
 	setGamma(brightness, contrast) {
 		this.#host("setGamma", brightness, contrast);
 	}
@@ -498,12 +498,12 @@ export class Video extends Plugin {
 		);
 	}
 
-	/** CreateSprite (Video.h:148) — verified, unit-tested (batch52-video.test.js). */
+	/** CreateSprite (Video.h:150) — verified, unit-tested (batch52-video.test.js). */
 	createSprite(rgn, pixels, fmt) {
 		return this.#host("createSprite", rgn, pixels, fmt) ?? null;
 	}
 
-	/** CanDrawRawGeometry (Video.h:146) — false unless the driver says otherwise. */
+	/** CanDrawRawGeometry (Video.h:148) — false unless the driver says otherwise. */
 	canDrawRawGeometry() {
 		return this.services.canDrawRawGeometry?.() ?? false;
 	}
@@ -514,7 +514,7 @@ export class Video extends Plugin {
 	}
 
 	/**
-	 * BlitGameSprite (Video.h:156; SDLVideo.cpp:376–381): source = the whole frame,
+	 * BlitGameSprite (Video.h:158; SDLVideo.cpp:374–379): source = the whole frame,
 	 * destination = `p - Frame.origin` at frame size.
 	 */
 	blitGameSprite(spr, p, flags, tint = NO_TINT) {
@@ -525,14 +525,14 @@ export class Video extends Plugin {
 		this.blitSpriteClipped(spr, srect, drect, flags, tint);
 	}
 
-	/** BlitSprite(spr, src, dst, flags, tint) (Video.h:153; SDLVideo.cpp:368–374). */
+	/** BlitSprite(spr, src, dst, flags, tint) (Video.h:155; SDLVideo.cpp:366–372). */
 	blitSpriteRegion(spr, src, dst, flags, tint = NO_TINT) {
 		const d = new Region(dst.x - spr.Frame.x, dst.y - spr.Frame.y, dst.w, dst.h);
 		this.blitSpriteClipped(spr, src, d, flags, tint);
 	}
 
 	/**
-	 * BlitSpriteClipped (SDLVideo.cpp:406–482), SDL2 branch: the clip is computed only to
+	 * BlitSpriteClipped (SDLVideo.cpp:404–480), SDL2 branch: the clip is computed only to
 	 * skip fully clipped blits; the original src/dst go to the native copy. Then the
 	 * sprite's own MIRRORX/MIRRORY renderFlags are XORed in, its BLEND_MASK bits ORed in,
 	 * and BLENDED dropped when the sprite has no transparency.
@@ -560,7 +560,7 @@ export class Video extends Plugin {
 		this.#host("blitSpriteNativeClipped", spr, src, dst, f, tint);
 	}
 
-	/** BlitVideoBuffer (Video.h:162–163) — verified, unit-tested (batch52-video.test.js). */
+	/** BlitVideoBuffer (Video.h:164–165) — verified, unit-tested (batch52-video.test.js). */
 	blitVideoBuffer(buf, p, flags, tint = NO_TINT) {
 		this.#host("blitVideoBuffer", buf, p, flags, tint);
 	}
@@ -568,7 +568,7 @@ export class Video extends Plugin {
 	/**
 	 * BlitVideoBufferScaled — the scaled form of BlitVideoBuffer: upstream's
 	 * SDL_RenderCopy scales the source rect onto the destination rect
-	 * (SDL20Video.cpp:443–452 pass a dstrect). The web host's camera zoom uses it
+	 * (SDL20Video.cpp:444–453 pass a dstrect). The web host's camera zoom uses it
 	 * to compose the world raster into the scene buffer (decisions.md r1102 seam).
 	 */
 	blitVideoBufferScaled(buf, src, dst, flags = BlitFlags.NONE, tint = NO_TINT) {
@@ -580,7 +580,7 @@ export class Video extends Plugin {
 		this.#host("blitSpriteScaled", spr, scale, dst, flags, tint);
 	}
 
-	/** BlitVideoBufferFully (Video.h:164–165) — verified, unit-tested (batch52-video.test.js). */
+	/** BlitVideoBufferFully (Video.h:166–167) — verified, unit-tested (batch52-video.test.js). */
 	blitVideoBufferFully(buf, flags, tint = NO_TINT) {
 		this.#host("blitVideoBufferFully", buf, flags, tint);
 	}
@@ -628,57 +628,57 @@ export class Video extends Plugin {
 		this.blitSpriteRegion(spr, src, fClip, flags | BlitFlags.BLENDED);
 	}
 
-	/** DrawCircle (Video.cpp:316–320, Video.h:177) — verified, unit-tested (batch52-video.test.js). */
+	/** DrawCircle (Video.cpp:316–320, Video.h:179) — verified, unit-tested (batch52-video.test.js). */
 	drawCircle(origin, r, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawCircleImp", origin, r, c.color, c.flags);
 	}
 
-	/** DrawEllipse (Video.cpp:322–326, Video.h:179) — verified, unit-tested (batch52-video.test.js). */
+	/** DrawEllipse (Video.cpp:322–326, Video.h:181) — verified, unit-tested (batch52-video.test.js). */
 	drawEllipse(rect, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawEllipseImp", rect, c.color, c.flags);
 	}
 
-	/** DrawLine (Video.cpp:334–338, Video.h:183) — verified, unit-tested (batch52-video.test.js). */
+	/** DrawLine (Video.cpp:334–338, Video.h:185) — verified, unit-tested (batch52-video.test.js). */
 	drawLine(p1, p2, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawLineImp", p1, p2, c.color, c.flags);
 	}
 
-	/** DrawLines (Video.cpp:340–344, Video.h:184) — verified, unit-tested (batch52-video.test.js). */
+	/** DrawLines (Video.cpp:340–344, Video.h:186) — verified, unit-tested (batch52-video.test.js). */
 	drawLines(points, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawLinesImp", points, c.color, c.flags);
 	}
 
-	/** DrawPoint (Video.cpp:304–308, Video.h:173) — verified, unit-tested (batch52-video.test.js). */
+	/** DrawPoint (Video.cpp:304–308, Video.h:175) — verified, unit-tested (batch52-video.test.js). */
 	drawPoint(p, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawPointImp", p, c.color, c.flags);
 	}
 
-	/** DrawPoints (Video.cpp:310–314, Video.h:174) — verified, unit-tested (batch52-video.test.js). */
+	/** DrawPoints (Video.cpp:310–314, Video.h:176) — verified, unit-tested (batch52-video.test.js). */
 	drawPoints(points, color, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawPointsImp", points, c.color, c.flags);
 	}
 
-	/** DrawPolygon (Video.cpp:328–332, Video.h:181) — verified, unit-tested (batch52-video.test.js). */
+	/** DrawPolygon (Video.cpp:328–332, Video.h:183) — verified, unit-tested (batch52-video.test.js). */
 	drawPolygon(poly, origin, color, fill = false, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawPolygonImp", poly, origin, c.color, fill, c.flags);
 	}
 
-	/** DrawRect (Video.cpp:298–302, Video.h:171) — verified, unit-tested (video-raster.test.js). */
+	/** DrawRect (Video.cpp:298–302, Video.h:173) — verified, unit-tested (video-raster.test.js). */
 	drawRect(rgn, color, fill = true, flags = BlitFlags.NONE) {
 		const c = applyFlagsForColor(color, flags);
 		this.#host("drawRectImp", rgn, c.color, fill, c.flags);
 	}
 
-	/** DrawRawGeometry (Video.h:185–189) — verified, unit-tested (batch52-video.test.js). */
+	/** DrawRawGeometry (Video.h:187–191) — verified, unit-tested (batch52-video.test.js). */
 	drawRawGeometry(vertices, colors, blitFlags) {
-		// Video.h:185–189 defaults to a no-op; report a missing host seam (port addition).
+		// Video.h:187–191 defaults to a no-op; report a missing host seam (port addition).
 		this.#host("drawRawGeometry", vertices, colors, blitFlags);
 	}
 
@@ -831,7 +831,7 @@ export class Video extends Plugin {
 		return made;
 	}
 
-	/** GetScreenshot (Video.h:169) — driver-implemented upstream (SDL20Video.cpp:732–754);
+	/** GetScreenshot (Video.h:171) — driver-implemented upstream (SDL20Video.cpp:733–755);
 	 * this port injects it as `services.getScreenshot(region, buffer)`. */
 	getScreenshot(rgn, buffer = null) {
 		const shot = this.services.getScreenshot?.(rgn, buffer) ?? null;

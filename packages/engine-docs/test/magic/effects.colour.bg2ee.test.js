@@ -3,12 +3,12 @@
 // §"`Protection:Animation` — opcode 296" and §"`VisualSpellHit` — opcode 141 (display-only)": the
 // numbers the prose quotes about the *shipped* BG2:EE data, measured rather than asserted.
 //  - Colour writes: `Parameter2 & 0xff` locations and `(Parameter2 >> 16) & 0xff` speeds, plus the
-//    `0xff` global slot (`FXOpcodes.cpp:1304–1332`, `:2491–2500`; `Actor.cpp:8120–8152`).
-//  - 296: the resrefs the `PlayVisualEffect` scan compares (case-insensitively, `FXOpcodes.cpp:6136–6139`),
+//    `0xff` global slot (`FXOpcodes.cpp:1311–1339`, `:2491–2500`; `Actor.cpp:8160–8195`).
+//  - 296: the resrefs the `PlayVisualEffect` scan compares (case-insensitively, `FXOpcodes.cpp:6166–6169`),
 //    their item/spell split, and the fact that `Parameter2` is not read by that record.
 //  - 141: its type range and `Parameter1` anchor distribution, and the negative with a positive control:
 //    BG2:EE ships **no** `shtable.2da`, so on this install every record takes GemRB's
-//    `Unhandled Type` arm (`FXOpcodes.cpp:4612–4640`).
+//    `Unhandled Type` arm (`FXOpcodes.cpp:4633–4661`).
 // Method: the same `indexedBG2EE` walk as the other `.bg2ee` chapter tests — every SPL and ITM row of
 // the retail KEY, decoded through the real importers, nothing sampled.
 // Re-run: GRB_TEST_DATA=1 npm run mem:guard -- --limit 4G --label magic38-colour-data -- node --test \

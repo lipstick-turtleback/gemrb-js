@@ -306,7 +306,7 @@ test("point lookup respects visibility, silent regions, linked doors and PST por
 
 test("map ticks execute the mounted trap, then clear its latch after the actor leaves its polygon", () => {
 	const trace = [];
-	// the PST enter sound goes through the audio playSound seam (Map.cpp:637–640)
+	// the PST enter sound goes through the audio playSound seam (Map.cpp:619–622)
 	const map = area({ playSound: (_wav, pos) => trace.push(`${pos.x},${pos.y}`) });
 	const game = new Game();
 	game.addMap(map);

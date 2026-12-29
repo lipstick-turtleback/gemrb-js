@@ -1,7 +1,7 @@
-// r1533 — verify UseItem (ActionLinks.js) against upstream Actions.cpp:6820–6921:
+// r1533 — verify UseItem (ActionLinks.js) against upstream Actions.cpp:6848–6949:
 // the 4 signatures (resref[+slot] vs slot), the invisible-target branch with
 // release + targetunreachable trigger + NoSeeNoCast + Autopause(NOTARGET) (:6875–6881 —
-// the autopause line has NO InParty gate here, unlike GSUtils.cpp:2227), the
+// the autopause line has NO InParty gate here, unlike GSUtils.cpp:2256), the
 // TARGET_DEAD header law (:6891–6903), the GetItemDistance/MoveNearerTo range gate
 // (:6907–6911), and the aura-pollution early return WITHOUT release (:6916–6918).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -323,7 +323,7 @@ test("r1533: range gate — PersonalDistance > GetItemDistance → MoveNearerTo,
 	assert.equal(sender._calls.released, 1);
 });
 
-test("ITU-1: item action resolution checks the slot's ITM source without loading it (GSUtils.cpp:195–203)", () => {
+test("ITU-1: item action resolution checks the slot's ITM source without loading it (GSUtils.cpp:193–201)", () => {
 	let loads = 0;
 	const gameData = new GameData({
 		exists: (ref, type) => ref === "ITEM1" && type === SClassID.IE_ITM_CLASS_ID,
@@ -340,7 +340,7 @@ test("ITU-1: item action resolution checks the slot's ITM source without loading
 	assert.equal(gameData.ItemCache.refCount("ITEM1"), -1);
 });
 
-test("ITU-2: targeted item use releases metadata on refusals and before moving or waiting (Actions.cpp:6872–6916)", () => {
+test("ITU-2: targeted item use releases metadata on refusals and before moving or waiting (Actions.cpp:6900–6944)", () => {
 	const gameData = new GameData({
 		exists: (ref, type) => ref === "ITEM1" && type === SClassID.IE_ITM_CLASS_ID,
 	});

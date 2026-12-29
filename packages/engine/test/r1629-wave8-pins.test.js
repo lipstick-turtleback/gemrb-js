@@ -16,14 +16,14 @@ const DISPATCH_SITES = [
 	["PortraitWindow", "UpdatePortraitWindow", "Interface.cpp:729 EF_PORTRAIT"],
 	["ActionsWindow", "UpdateActionsWindow", "Interface.cpp:739 EF_ACTION"],
 	["GUIMA", "ShowMap", "Interface.cpp:758 EF_SHOWMAP"],
-	["GUIMA", "ToggleMapWindow", "GameControl.cpp:2497"],
-	["GUIMA", "OpenTravelWindow", "Actions.cpp:2305 NIDSpecial2"],
+	["GUIMA", "ToggleMapWindow", "GameControl.cpp:2530"],
+	["GUIMA", "OpenTravelWindow", "Actions.cpp:2308 NIDSpecial2"],
 	["GUISTORE", "OpenStoreWindow", "Interface.cpp:774 EF_OPENSTORE"],
 	["TextScreen", "StartTextScreen", "Interface.cpp:804 EF_TEXTSCREEN"],
-	["PartyReform", "OpenReformPartyWindow", "Game.cpp:1668 party overflow"],
-	["Clock", "UpdateClock", "Game.cpp:1444"],
-	["GUIINV", "ToggleInventoryWindow", "GameControl.cpp:2495"],
-	["LUCommon", "ApplyFeats", "Actor.cpp:6219"],
+	["PartyReform", "OpenReformPartyWindow", "Game.cpp:1673 party overflow"],
+	["Clock", "UpdateClock", "Game.cpp:1448"],
+	["GUIINV", "ToggleInventoryWindow", "GameControl.cpp:2528"],
+	["LUCommon", "ApplyFeats", "Actor.cpp:6259"],
 	["CommonWindow", "ToggleGUIHidden", "keymap Hide_Interface row"],
 	["GUIREC", "OpenRecordsWindow", "keymap records row"],
 	["GUIPR", "OpenPriestWindow", "keymap priest row"],
@@ -158,7 +158,7 @@ test("r1629 w8-V7: WindowManager.dispose runs ~WindowManager — closeAll + dest
 
 import { setActionIcon, setSpellIcon } from "../src/plugins/GUIScript/GUIScript.js";
 
-test("r1629 w8-V3: setActionIcon installs QuickSlotButton binding + GEM_FUNCTIONX hotkey (GUIScript.cpp:10515–10521,10563)", () => {
+test("r1629 w8-V3: setActionIcon installs QuickSlotButton binding + GEM_FUNCTIONX hotkey (GUIScript.cpp:10534–10540,10582)", () => {
 	const guibtact = {
 		getRowCount: () => 1,
 		getRowName: () => "ATTACK",
@@ -211,7 +211,7 @@ test("r1629 w8-V3: setActionIcon installs QuickSlotButton binding + GEM_FUNCTION
 	assert.deepEqual(calls.hotkey, [], "no hotkey on the cleared path");
 });
 
-test("r1629 w8-V3: setSpellIcon sets the hotkey only with a tooltip (GUIScript.cpp:6437–6440)", () => {
+test("r1629 w8-V3: setSpellIcon sets the hotkey only with a tooltip (GUIScript.cpp:6455–6458)", () => {
 	const calls = { hotkey: [] };
 	const btn = {
 		setImage() {},

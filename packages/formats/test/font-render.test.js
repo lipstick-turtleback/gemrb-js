@@ -1,6 +1,6 @@
 // Law pins for the Font text-draw layer (r1016): GlyphAtlasPage::Draw color blits
-// (Font.cpp:124–167), RenderLine (Font.cpp:402–489), RenderText (Font.cpp:246–400)
-// and Print (Font.cpp:501–547). Synthetic glyphs + a recording Video fake; no real
+// (Font.cpp:124–167), RenderLine (Font.cpp:404–491), RenderText (Font.cpp:248–402)
+// and Print (Font.cpp:503–549). Synthetic glyphs + a recording Video fake; no real
 // game data needed.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -105,7 +105,7 @@ test("Font.drawGlyph: the three color blit laws (Font.cpp:124–167)", () => {
 	plain.print(RGN, "a", IE_FONT_ALIGN_LEFT, new PrintColors(fg, bg), video);
 	assert.equal(video.blits.length, 1);
 	assert.equal(video.blits[0].flags, BlitFlags.BLENDED | BlitFlags.COLOR_MOD);
-	assert.ok(video.blits[0].tint.equals(fg), "the fg copy (Font.h:82–88)");
+	assert.ok(video.blits[0].tint.equals(fg), "the fg copy (Font.h:83–89)");
 
 	// background font + palette: bg blit then inverted sheet ADD|COLOR_MOD fg
 	const bgt = makeFont({ a: 8 }, true);
@@ -132,7 +132,7 @@ test("Font.drawGlyph: the three color blit laws (Font.cpp:124–167)", () => {
 	assert.ok(video.blits[0].tint.equals(ColorWhite));
 });
 
-test("Font.renderLine: kerning subtracts the table value before the glyph (Font.cpp:454)", () => {
+test("Font.renderLine: kerning subtracts the table value before the glyph (Font.cpp:456)", () => {
 	const font = makeFont();
 	// upstream law: dp.x -= GetKerningOffset(left, right) — table value is subtracted
 	font.kerning.set("97,98", -3);
@@ -141,7 +141,7 @@ test("Font.renderLine: kerning subtracts the table value before the glyph (Font.
 	assert.equal(video.blits[1].dst.x, 8 + 3);
 });
 
-test("Font.renderLine: unsupported chars fall back, out-of-range chars skip (Font.cpp:448)", () => {
+test("Font.renderLine: unsupported chars fall back, out-of-range chars skip (Font.cpp:450)", () => {
 	const font = makeFont(); // a=97 b=98 space=32 → atlasIndexSize 99
 	assert.equal(font.atlasIndexSize, 99);
 	const video = makeVideo();
@@ -168,7 +168,7 @@ test("Font.renderText: wraps onto the next LineHeight band", () => {
 	);
 });
 
-test("Font.renderLine: a word wider than the line truncates at the edge (Font.cpp:425–430)", () => {
+test("Font.renderLine: a word wider than the line truncates at the edge (Font.cpp:427–432)", () => {
 	const font = makeFont({ a: 8 });
 	const video = makeVideo();
 	// "aaa" into a 10-wide box: StringSize forces a break after 1 char
@@ -184,14 +184,14 @@ test("Font.renderLine: a word wider than the line truncates at the edge (Font.cp
 	assert.equal(video.blits[0].dst.x, 0);
 });
 
-test("Font.renderText: offscreen region fast-paths renderLine (Font.cpp:303–312)", () => {
+test("Font.renderText: offscreen region fast-paths renderLine (Font.cpp:305–314)", () => {
 	const font = makeFont();
 	const video = makeVideo(new Region(900, 900, 100, 100)); // no intersection with rgn
 	assert.equal(font.print(RGN, "ab", IE_FONT_ALIGN_LEFT, null, video), 2);
 	assert.equal(video.blits.length, 0);
 });
 
-test("Font.renderText: trailing newline bumps the returned point (Font.cpp:388–394)", () => {
+test("Font.renderText: trailing newline bumps the returned point (Font.cpp:390–396)", () => {
 	const font = makeFont();
 	const video = makeVideo();
 	const point = { x: 0, y: 0 };
@@ -201,7 +201,7 @@ test("Font.renderText: trailing newline bumps the returned point (Font.cpp:388�
 	assert.deepEqual([point.x, point.y], [16, 14]);
 });
 
-test("Font.print: invalid region draws nothing (Font.cpp:493)", () => {
+test("Font.print: invalid region draws nothing (Font.cpp:495)", () => {
 	const font = makeFont();
 	assert.equal(font.print(new Region(0, 0, 0, 40), "ab", IE_FONT_ALIGN_LEFT, null, makeVideo()), 0);
 });
@@ -210,7 +210,7 @@ test("StringSize kerns every pair inside a word, as RenderLine draws it (port de
 	// TTF-style kerning between a and b (positive offset = glyphs pulled together)
 	const font = makeFont();
 	font.kerning.set("97,98", 1);
-	assert.equal(font.stringSize("ab").w, 8 + 10 - 1, "the first word too (Font.cpp:591 skips it)");
+	assert.equal(font.stringSize("ab").w, 8 + 10 - 1, "the first word too (Font.cpp:593 skips it)");
 	assert.equal(font.stringSize("a ab").w, 8 + 4 + 17);
 	// RenderLine draws the space as a word of its own, so it never kerns with the next letter
 	font.kerning.set("32,97", 5);

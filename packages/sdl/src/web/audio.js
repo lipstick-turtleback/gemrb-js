@@ -6,7 +6,7 @@
 // mix_channels) runs on the page thread inside onaudioprocess.
 //
 // - Rate: the context is created at 44100 Hz, the rate SDLAudio asks for (MIXRATE-1; upstream has 22050,
-//   SDLAudio.cpp:336). The browser resamples to the hardware. A browser that refuses it gets its default rate,
+//   SDLAudio.cpp:339). The browser resamples to the hardware. A browser that refuses it gets its default rate,
 //   and SDL then converts to that (logged).
 // - Volume: one output gain after the mixer, the owner's default of 25% (a host volume
 //   like the OS mixer, outside GemRB's own volume law).

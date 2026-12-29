@@ -2,7 +2,7 @@
 // joystick backend (SDL_sysjoystick.c for emscripten) plus SDL_gamecontroller.c with the
 // browser's "standard" mapping. It runs inside SDL_PumpEvents (createSDL `pumpEvents`),
 // like SDL_JoystickUpdate, so GemRB's Init block and ProcessControllerEvent
-// (SDL20Video.cpp:88–110, 777–860) see real devices (audit S13, AGENTS.md rule 23).
+// (SDL20Video.cpp:90–112, 777–860) see real devices (audit S13, AGENTS.md rule 23).
 //
 // Every pad is a game controller: SDL2 built for Emscripten ships one mapping, the
 // "default,Standard Gamepad,…" line under #ifdef SDL_JOYSTICK_EMSCRIPTEN

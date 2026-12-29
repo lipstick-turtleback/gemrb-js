@@ -405,7 +405,7 @@ export function onJournalBeastSelect(svc) {
 	setTextRef(beastDesc, Number(desc), svc);
 	const image = svc.GetINIBeastsKey?.(String(beast), "imageKnown", ""); // :271
 	// :280 — BeastImage.SetPicture (image): an empty imageKnown is the string "", not None,
-	// so it fails to load and Button_SetPicture logs (GUIScript.cpp:3391–3395) (CHU-60).
+	// so it fails to load and Button_SetPicture logs (GUIScript.cpp:3392–3396) (CHU-60).
 	setBeastPicture(svc, image ?? "");
 }
 
@@ -421,7 +421,7 @@ export function onJournalNPCPress(svc) {
 }
 
 /**
- * `SetPicture` on a control goes through SpriteFromPy upstream (GUIScript.cpp:3371–3399), so
+ * `SetPicture` on a control goes through SpriteFromPy upstream (GUIScript.cpp:3372–3400), so
  * the resref is resolved here and a miss is logged (rule 12).
  */
 function setBeastPicture(svc, ref) {

@@ -4,7 +4,7 @@
 // extends to fill it" — is a 128 x 32 grid built with two `min` idioms, and the column
 // bound is read **per row** (`GetColumnCount(row)`), so a short row clamps earlier than a
 // long one. Nobody pinned the fill; `progression.test.js` pins the lookup on a hand-built
-// grid. Oracle: `Game.cpp:1190–1207` (`LoadCRTable`), `Game.h:195` (`MAX_CRLEVEL 32`)
+// grid. Oracle: `Game.cpp:1194–1211` (`LoadCRTable`), `Game.h:195` (`MAX_CRLEVEL 32`)
 // and `Actor.h:42` (`MAX_LEVEL 128`).
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -81,7 +81,7 @@ test("the reader asks for clamped (row, col) pairs, never out of bounds", () => 
 	]);
 });
 
-test("a missing moncrate table leaves no grid, so the lookup answers 0 (Game.cpp:1213)", () => {
+test("a missing moncrate table leaves no grid, so the lookup answers 0 (Game.cpp:1217)", () => {
 	const game = load(null);
 	assert.equal(game.crtable, undefined);
 	assert.equal(
@@ -105,7 +105,7 @@ test("the grid is read level-first: a transposed table would answer the same num
 });
 
 test("the halving is C++ int division: a negative cell truncates toward zero (CRTABLE-1)", () => {
-	// `crtable[level-1][cr-1] / 2` on an int (Game.cpp:1225, CRRow is int[MAX_CRLEVEL],
+	// `crtable[level-1][cr-1] / 2` on an int (Game.cpp:1229, CRRow is int[MAX_CRLEVEL],
 	// Game.h:200) truncates toward zero, so -7 halves to -3 and -1 to 0 — not to -4
 	// and -1 as Math.floor would. The shipped tables are non-negative, so this is a
 	// synthetic cell, and the pin is the literal vector.

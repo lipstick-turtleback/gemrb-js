@@ -1,4 +1,4 @@
-// Interface pause law (Interface.cpp:4042–4074, 2466–2473, 1887, 3604): soft pauses
+// Interface pause law (Interface.cpp:4040–4072, 2466–2473, 1887, 3604): soft pauses
 // refused in cutscenes unless PF_FORCED, TogglePause flips DF_FREEZE_SCRIPTS,
 // GSUpdate freezes the timer while paused, IsFreezed mirrors update_scripts.
 // SPDX-License-Identifier: GPL-2.0-or-later

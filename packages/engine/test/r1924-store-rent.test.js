@@ -1,13 +1,13 @@
 // r1924 — the inn rent pane (GUISTORE:7) read against the oracle.
 //
 // `InitStoreRentWindow` / `UpdateStoreRentWindow` / `RentRoom` / `RentConfirm`
-// (`GUISTORE.py:890–963`, `:1965–1994`, `:1935–1963`). Three laws the port had
+// (`GUISTORE.py:891–964`, `:1965–1994`, `:1935–1963`). Three laws the port had
 // guessed at:
 //   RT-1 the `RentIndex` seed (:906–913): the store dictionary spells an unavailable
-//        room as None (`GUIScript.cpp:7129–7141`), `None or 0` is 0, so the seed test
+//        room as None (`GUIScript.cpp:7147–7159`), `None or 0` is 0, so the seed test
 //        `0 >= 0` always picks tier 0 — and the `SetVarAssoc` loop then overwrites the
 //        variable with the *last* tier that has a truthy price (SET mirroring,
-//        `GUIScript.cpp:1871–1882`). The port seeded the *first* available tier after
+//        `GUIScript.cpp:1872–1883`). The port seeded the *first* available tier after
 //        the loop instead, so its default room was the cheapest.
 //   RT-2 `if not ok` (:919–921, :932–934) disables a None **or zero** price; the port
 //        enabled every non-negative one.
@@ -124,7 +124,7 @@ function mkSvc({ gameType = "bg2ee", gold = 100, prices = [5, 0, 20, 0], rest = 
 			SetToken: (name, value) => tokens.push([name, value]),
 		},
 		getString: (ref) => `s${ref}`,
-		// GemRB.GetVar answers None for a missing/None entry (GUIScript.cpp:4054–4068), and
+		// GemRB.GetVar answers None for a missing/None entry (GUIScript.cpp:4055–4069), and
 		// boot's own seam mirrors that; the fake must too or `SetVar(RentIndex, None)` looks
 		// like a 0.
 		getVar: (name) => {
@@ -234,7 +234,7 @@ test("r1924: BG1 gives the room labels their GUISTROC sprites (:928–931)", () 
 	assert.deepEqual(bg2.sprites, [], "BG2/EE draws no room sprites");
 });
 
-test("r1924: RentRoom refuses a room the party cannot afford (GUISTORE.py:1971–1974)", async () => {
+test("r1924: RentRoom refuses a room the party cannot afford (GUISTORE.py:1974–1977)", async () => {
 	const { svc, confirmCount } = mkSvc({ gold: 3, prices: [5, 0, 0, 0] });
 	const win = mkRentWindow();
 	bindStoreRentWindow(win, null, svc);
@@ -244,7 +244,7 @@ test("r1924: RentRoom refuses a room the party cannot afford (GUISTORE.py:1971�
 	assert.equal(svc.game.partyGold, 3, "nothing is charged");
 });
 
-test("r1924: RentRoom opens the GUISTORE:11 confirm modal (GUISTORE.py:1976–1994)", async () => {
+test("r1924: RentRoom opens the GUISTORE:11 confirm modal (GUISTORE.py:1979–1997)", async () => {
 	const { svc, confirmCount } = mkSvc({ gold: 100, prices: [5, 0, 0, 0] });
 	const win = mkRentWindow();
 	bindStoreRentWindow(win, null, svc);
@@ -252,7 +252,7 @@ test("r1924: RentRoom opens the GUISTORE:11 confirm modal (GUISTORE.py:1976–19
 	assert.equal(confirmCount(), 1);
 });
 
-test("r1924: RentConfirm pays, rests and reports the healed HP (GUISTORE.py:1935–1963)", async () => {
+test("r1924: RentConfirm pays, rests and reports the healed HP (GUISTORE.py:1938–1966)", async () => {
 	const { svc, tokens, thrown } = mkSvc({ gold: 100, prices: [5, 0, 0, 0] });
 	const win = mkRentWindow();
 	bindStoreRentWindow(win, null, svc);
@@ -295,7 +295,7 @@ test("r1924: a refused rest gives the gold back (RENT-REFUND-1)", async () => {
 	assert.match(win.getControl(0x10000009).text, /100/, "the purse on the page says so");
 });
 
-test("r1924: a cutscene closes the store (GUISTORE.py:1953–1955)", async () => {
+test("r1924: a cutscene closes the store (GUISTORE.py:1956–1958)", async () => {
 	const { svc, left } = mkSvc({ gold: 100, prices: [5, 0, 0, 0], rest: { Cutscene: true } });
 	const win = mkRentWindow();
 	bindStoreRentWindow(win, null, svc);

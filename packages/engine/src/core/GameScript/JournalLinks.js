@@ -9,7 +9,7 @@
 
 import { JournalSection } from "../Journal.js";
 
-/** Actions.cpp:3853–3869. */
+/** Actions.cpp:3856–3872. */
 function add(_sender, action, { journal }) {
 	journal.addJournalEntry(action.int0Parameter, action.int1Parameter, action.int2Parameter);
 }

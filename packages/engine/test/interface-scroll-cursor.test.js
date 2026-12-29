@@ -1,4 +1,4 @@
-// Interface::GetScrollCursorSprite (Interface.cpp:3616–3623): 16 orientations fold
+// Interface::GetScrollCursorSprite (Interface.cpp:3614–3621): 16 orientations fold
 // to 8 BAM cycles via ReduceToHalf, cycle = clamp(6 - orient/2, 0, 7), spriteNum is
 // the animation frame, and the BAM resref comes from ScrollCursorBam (:1517).
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -30,7 +30,7 @@ test("orientation folds to the clamped BAM cycle (:3618–3621)", () => {
 	assert.equal(getScrollCursorSprite(2, 0, gd).cycle, 5, "SW");
 	assert.equal(getScrollCursorSprite(8, 0, gd).cycle, 2, "north (N=8)");
 	assert.equal(getScrollCursorSprite(12, 0, gd).cycle, 0, "east (E=12)");
-	// Interface.cpp:3620 — `uint8_t frame = 6 - (orient/2)` is 6-7 = -1 → 255 through
+	// Interface.cpp:3618 — `uint8_t frame = 6 - (orient/2)` is 6-7 = -1 → 255 through
 	// 8 bits, then Clamp<uint8_t>(…, 0, 7) gives 7. A signed subtraction gave 0 instead.
 	assert.equal(getScrollCursorSprite(14, 0, gd).cycle, 7, "SE folds to 14 → uint8 wrap → 7");
 	assert.equal(getScrollCursorSprite(15, 0, gd).cycle, 7, "odd orientation reduced (:3618)");

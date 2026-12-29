@@ -20,7 +20,7 @@ import {
 } from "../src/GUIScripts/CommonWindow.js";
 import { GS } from "../src/GUIScripts/MessageWindow.js";
 
-/** Game::SetControlStatus (Game.cpp:1405–1412) without booting a campaign. */
+/** Game::SetControlStatus (Game.cpp:1409–1416) without booting a campaign. */
 function fakeGame() {
 	const game = { controlStatus: 0 };
 	game.setControlStatus = (value, mode) => {

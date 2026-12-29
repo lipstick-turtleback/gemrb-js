@@ -112,7 +112,7 @@ export function changeWeaponPressed(svc) {
  */
 export function updateQuickSlots(window, svc, pc) {
 	// GemRB.GetEquippedQuickSlot(pc, 1) — the *quick-weapon index*, not the inventory slot
-	// (GUIScript.cpp:11004–11028; `noTrans = 1` returns 0–3).
+	// (GUIScript.cpp:11023–11047; `noTrans = 1` returns 0–3).
 	const equipped = Number(svc.getEquippedQuickSlot?.(pc, 1) ?? 0);
 	svc.setVar?.("Equipped", equipped); // :152
 	for (let i = 0; i < 4; i++) {

@@ -2,7 +2,7 @@
 // r1630 — sound container dispatch (the live-boot "ACM decode failed … Invalid ACM
 // signature" lines for AM0604/AM0604B were real, legitimately-Ogg BG2:EE sounds).
 //
-//  - isAcmSound: ACMReader::Import's signature test (ACMReader.cpp:18–27)
+//  - isAcmSound: ACMReader::Import's signature test (ACMReader.cpp:18–28)
 //  - oggSoundInfo: OGGReader::Import header/ov_pcm_total port (OGGReader.cpp:61–110)
 //  - soundDurationMs: ResourceManager's try-each-reader dispatch
 //    (ResourceManager.cpp:207–220) now covers Ogg, so EE voice waits are not 0

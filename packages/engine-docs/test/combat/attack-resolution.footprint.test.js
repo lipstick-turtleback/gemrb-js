@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins the footprint term of the out-of-reach walk that attack-resolution.md
-// §"From attack order to swing" states: GSUtils.cpp:1637–1642 adds
+// §"From attack order to swing" states: GSUtils.cpp:1671–1676 adds
 // CircleSize2Radius()*3 for the attacker always and for the target only when it
 // is an actor, and Selectable.cpp:18–25 makes that radius (size-1)*4 with a
 // floor of 3 — so a big creature walks much further than the flat 3 px the

@@ -1,15 +1,15 @@
 // r2065 pins: the real-data action/trigger binding census on stock BG2:EE IDS tables.
 //
-// SetupActions / SetupTriggers (GameScript.cpp:1383–1553) walk the AG_IDS row list and
+// SetupActions / SetupTriggers (GameScript.cpp:1387–1557) walk the AG_IDS row list and
 // fill a fixed dispatch array (MAX_ACTIONS / MAX_TRIGGERS); a row whose symbol has no
-// registered link stays a hole and upstream logs it (GameScript.cpp:1443,1498,1550
+// registered link stays a hole and upstream logs it (GameScript.cpp:1447,1502,1554
 // "Couldn't assign function to {}"). SetupOverrideActions / SetupOverrideTriggers
-// (GameScript.cpp:1555–1635) repeat the walk for the override table. r1336 pinned the
+// (GameScript.cpp:1559–1635) repeat the walk for the override table. r1336 pinned the
 // *symbol* census (every upstream GameScript.cpp link name resolves to an engine link);
 // this test pins the other side — how those links bind against the *shipped* EE data.
 //
 // The four unbound rows are upstream parity, not port gaps: FindLink
-// (GameScript.cpp:1285–1297) matches when the *link* name starts with the IDS symbol
+// (GameScript.cpp:1289–1301) matches when the *link* name starts with the IDS symbol
 // name up to its "(", so a row can only bind to a link at least as long as its symbol.
 //   • 37 FollowPath(P:*)            — no upstream link contains "followpath".
 //   • 93 LeaveAreaName(O:Target*,P:Point*) — upstream registers "leavearea" (:779),
@@ -28,7 +28,7 @@ const skip = ENABLED ? false : "set GRB_TEST_EE=1 to check against BG2:EE data";
 const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");
 
 /** Boot BG2:EE headlessly and keep every diagnostics line the script setup emits.
- * `message` matters: CheckSynonym (GameScript.cpp:1373–1381) and the EE RestPartyEx
+ * `message` matters: CheckSynonym (GameScript.cpp:1377–1385) and the EE RestPartyEx
  * supersede both log at that level, so a warning/error-only capture would silently
  * "pass" the synonym clause below. */
 async function bootCapture() {
@@ -90,7 +90,7 @@ test("stock BG2:EE leaves exactly the upstream-unbindable rows unbound", {
 	assert.ok(triggers >= 244, `bound triggers ${triggers} (>= 244)`);
 
 	// W17-S6-09: printFunction prints the symbol whole — fmt's width equals the paren index,
-	// so it never truncates and the parameter list stays (GameScript.cpp:1323–1331).
+	// so it never truncates and the parameter list stays (GameScript.cpp:1327–1335).
 	assert.deepEqual(unboundRows(lines), [
 		"action:37:followpath()",
 		// r2126: the three names BG2:EE declares and the oracle's table lacks are unbound again,
@@ -106,7 +106,7 @@ test("stock BG2:EE leaves exactly the upstream-unbindable rows unbound", {
 
 test("stock BG2:EE binds without collisions, synonyms or out-of-range rows", { skip }, async () => {
 	const { rt, lines } = await bootCapture();
-	// GameScript.cpp:1402,1463,1518 "is in collision", :1441,1495,1547 CheckSynonym,
+	// GameScript.cpp:1406,1467,1522 "is in collision", :1441,1495,1547 CheckSynonym,
 	// :1395,1456,1511 "is too high, ignoring". Stock data must produce none of them:
 	// a collision means the alias table (actionAliases) lost an EE synonym, a synonym
 	// line means a row bound to the wrong id, "too high" means the opcode decode broke.
@@ -121,7 +121,7 @@ test("action 230 binds the EE RestPartyEx handler, the port's one recorded overr
 }, async () => {
 	const { rt, lines } = await bootCapture();
 	// Action.IDS lists RestParty() *then* RestPartyEx(I:Gold*,I:HPBonus*,I:DisableMovie*)
-	// at id 230. GemRB's first-wins order (GameScript.cpp:1383–1553) would leave the
+	// at id 230. GemRB's first-wins order (GameScript.cpp:1387–1557) would leave the
 	// classic RestParty handler reading RestPartyEx's parameter layout; the port prefers
 	// the Ex handler and says so (ScriptTables.js "supersedes", decisions.md r1766 GE-1).
 	// Pin both halves: the one supersede line, and the handler object actually bound.

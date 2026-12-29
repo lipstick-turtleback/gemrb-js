@@ -172,7 +172,7 @@ export class ScriptedAnimation {
 		this.paletteSkipWarned = false; // rule 12: same, for a phase frame with no palette
 	}
 
-	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */
+	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:208). */
 	get videoDriver() {
 		return this._videoDriver ?? VideoDriver;
 	}
@@ -339,32 +339,32 @@ export class ScriptedAnimation {
 		if (this.twin) this.twin.playOnce();
 	}
 
-	/** GetCurrentFrame (ScriptedAnimation.cpp:385–392). */
+	/** GetCurrentFrame (ScriptedAnimation.cpp:384–391). */
 	getCurrentFrame() {
 		const anim = this.anims[P_HOLD * MAX_ORIENT];
 		return anim ? anim.getCurrentFrameIndex() : 0;
 	}
 
-	/** GetSequenceDuration (ScriptedAnimation.cpp:394–402). */
+	/** GetSequenceDuration (ScriptedAnimation.cpp:393–401). */
 	getSequenceDuration(multiplier) {
 		const anim = this.anims[P_HOLD * MAX_ORIENT];
 		return anim ? Math.trunc((anim.getFrameCount() * multiplier) / this.FrameRate) : 0;
 	}
 
-	/** SetDelay (ScriptedAnimation.cpp:404–410). */
+	/** SetDelay (ScriptedAnimation.cpp:403–409). */
 	setDelay(delay) {
 		this.Delay = delay;
 		if (this.twin) this.twin.Delay = delay;
 	}
 
-	/** SetDefaultDuration (ScriptedAnimation.cpp:412–421). */
+	/** SetDefaultDuration (ScriptedAnimation.cpp:411–420). */
 	setDefaultDuration(duration) {
 		if (!(this.SequenceFlags & (IE_VVC.LOOP | IE_VVC.FREEZE))) return;
 		if (this.Duration === 0xffffffff) this.Duration = duration;
 		if (this.twin) this.twin.Duration = this.Duration;
 	}
 
-	/** SetOrientation (ScriptedAnimation.cpp:423–432). */
+	/** SetOrientation (ScriptedAnimation.cpp:422–431). */
 	setOrientation(orientation) {
 		this.Orientation = this.NumOrientations > 1 ? orientation : Orient.S;
 		if (this.twin) this.twin.Orientation = this.Orientation;
@@ -518,14 +518,14 @@ export class ScriptedAnimation {
 		return true;
 	}
 
-	/** UpdatePhase (ScriptedAnimation.cpp:435–516) — the phase timing machine. `Delay` is measured in
-	 * FRAMES, not milliseconds (it is subtracted with the frame count `inc`, :456).
+	/** UpdatePhase (ScriptedAnimation.cpp:434–516) — the phase timing machine. `Delay` is measured in
+	 * FRAMES, not milliseconds (it is subtracted with the frame count `inc`, :455).
 	 * — verified, unit-tested (r1868-scriptedanimation-bodies.test.js). */
 	updatePhase() {
 		const game = this.game;
 		if (this.justCreated) {
 			if (this.Phase === P_NOTINITED) {
-				Log(LogLevel.ERROR, "ScriptedAnimation", "Not fully initialised VVC!"); // ScriptedAnimation.cpp:438
+				Log(LogLevel.ERROR, "ScriptedAnimation", "Not fully initialised VVC!"); // ScriptedAnimation.cpp:437
 				return true;
 			}
 			const time = this.getMilliseconds();
@@ -540,7 +540,8 @@ export class ScriptedAnimation {
 				return false;
 			}
 			this.Delay = 0;
-			if (this.SequenceFlags & IE_VVC.LIGHTSPOT) {
+			// ScriptedAnimation.cpp:460–462 checks the full dword before CreateLight narrows it.
+			if (this.SequenceFlags & IE_VVC.LIGHTSPOT && this.LightZ) {
 				this.light = createLight(new Size(this.LightX, this.LightY), this.LightZ, {
 					videoDriver: this.videoDriver,
 				});
@@ -754,7 +755,7 @@ export class ScriptedAnimation {
 		this.setFullPalette(`${this.ResName.slice(0, 7)}${idx}`);
 	}
 
-	/** SetPalette (ScriptedAnimation.cpp:365–383) — gradient slot.
+	/** SetPalette (ScriptedAnimation.cpp:365–382) — gradient slot.
 	 * — verified, unit-tested (r1870-scriptedanimation-vvc.test.js). */
 	setPalette(gradient, start = -1) {
 		this.getPaletteCopy();

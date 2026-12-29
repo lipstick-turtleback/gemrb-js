@@ -436,7 +436,7 @@ export function setupProfsWindow(
 				const star = window.getControl(controls.star + j);
 				// Star.SetSprites("GUIPFC", 0,0,0,0,0) (:365) — one GUIPFC frame for every
 				// button state, re-set on each redraw (GemRB.Button_SetSprites,
-				// GUIScript.cpp:2386–2419; it logs its own missing-BAM error).
+				// GUIScript.cpp:2387–2420; it logs its own missing-BAM error).
 				setSprites(svc, star, "GUIPFC", 0, 0, 0, 0, 0);
 				star?.setFlags(ButtonFlags.NO_IMAGE, r && r.current > j ? BitOp.NAND : BitOp.OR);
 			}

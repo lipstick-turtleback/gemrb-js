@@ -1,5 +1,5 @@
 // r1534 — verify SelectWeaponAbility (ActionLinks.js) against upstream
-// Actions.cpp:6786–6818: weapon slots map through Inventory::GetWeaponQuickSlot
+// Actions.cpp:6814–6846: weapon slots map through Inventory::GetWeaponQuickSlot
 // into [0, MAX_QUICKWEAPONSLOT=8), the no-op re-select guard (equipped slot AND
 // header both equal → no SetEquippedQuickSlot, no EF_ACTION), otherwise
 // SetEquippedQuickSlot + SetEventFlag(EF_ACTION=8) (:6797–6805); quick-item slots

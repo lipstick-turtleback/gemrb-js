@@ -334,7 +334,7 @@ test("FailedIDS: without PEF_BOTH the second table is a fallback only on failure
 
 // ── the small state accessors ──────────────────────────────────────────────
 
-test("IsWaitingForTrigger / Cleanup (Projectile.cpp:2090–2101)", () => {
+test("IsWaitingForTrigger / Cleanup (Projectile.cpp:2080–2091)", () => {
 	const p = new Projectile();
 	p.setState(ProjectileState.AWAITING_TRIGGER);
 	assert.equal(p.isWaitingForTrigger(), true);
@@ -346,7 +346,7 @@ test("IsWaitingForTrigger / Cleanup (Projectile.cpp:2090–2101)", () => {
 	assert.ok(p.effects instanceof EffectQueue, "and drops its queue");
 });
 
-test("SetGradient memsets all 7 slots and picks TINT vs COLOUR (Projectile.cpp:2068–2076)", () => {
+test("SetGradient memsets all 7 slots and picks TINT vs COLOUR (Projectile.cpp:2058–2066)", () => {
 	const p = new Projectile();
 	p.setGradient(3, true);
 	assert.deepEqual(p.Gradients, [3, 3, 3, 3, 3, 3, 3], "memset(Gradients, gradient, 7)");

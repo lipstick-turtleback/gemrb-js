@@ -4,8 +4,8 @@
 // leave the wearer two points **worse** against arrows (LEAT01), a cloak's `+1` one point
 // better (CLCK01), and a `p2 = 16` armor record can only clamp natural AC down. All of that
 // depends on `ReverseToHit`, which BG2 sets (`unhardcoded/bg2/gemrb.ini:146` →
-// `Actor.cpp:1673`), so the same record must land the other way round when the flag is off.
-// Oracle: `FXOpcodes.cpp:980–1035`, `HandleBonus` at `:876–892`, per-type stats at
+// `Actor.cpp:1676`), so the same record must land the other way round when the flag is off.
+// Oracle: `FXOpcodes.cpp:987–1042`, `HandleBonus` at `:876–892`, per-type stats at
 // `ie_stats.h:220–223` (3/4/5/6), `CombatInfo.cpp:88–94,154–170`.
 import assert from "node:assert/strict";
 import test from "node:test";

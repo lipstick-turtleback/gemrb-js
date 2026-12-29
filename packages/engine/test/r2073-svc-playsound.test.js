@@ -1,6 +1,6 @@
 // r2073 pins: FA-23 slice 7 — GemRB.PlaySound's two arms, and the name the port invented.
 //
-// `GemRB.PlaySound` is ONE binding with two arms (GUIScript.cpp:3715–3790):
+// `GemRB.PlaySound` is ONE binding with two arms (GUIScript.cpp:3716–3791):
 //   * an int first argument is a defsound.2da row  → `PlayDefaultSound(index, channel)`
 //     (:3746–3750), the channel defaulting to GUI (:3743) and a channel *name*
 //     resolved through AudioSettings::GetChannelByName (:3747–3749);

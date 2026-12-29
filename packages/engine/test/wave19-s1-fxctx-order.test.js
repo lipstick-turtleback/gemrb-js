@@ -5,7 +5,7 @@
 // (`plugins/FXOpcodes/handlers.js:5837` — `const c = { …stubs, ...ctx }`). Wave 18 fixed the
 // missing names by extending boot's fill-in list, but the loop runs *after*
 // `buildFxOpcodes(fxctx)`, so the copy the 375 FX handlers hold never learned them and opcode
-// 0x133 Reveal:Tracks kept skipping `GameControl::SetTracker` (FXOpcodes.cpp:7917–7923).
+// 0x133 Reveal:Tracks kept skipping `GameControl::SetTracker` (FXOpcodes.cpp:7952–7958).
 //
 // These three pins split the law in two: (1) the snapshot semantics themselves, (2) the boot
 // order that the fix corrected, so neither can regress silently.
@@ -50,7 +50,7 @@ test("W19-S1-01: a name added to the context after buildFxOpcodes never reaches 
 	);
 });
 
-test("W19-S1-01: with the context already complete, Reveal:Tracks calls SetTracker (FXOpcodes.cpp:7917–7923)", () => {
+test("W19-S1-01: with the context already complete, Reveal:Tracks calls SetTracker (FXOpcodes.cpp:7952–7958)", () => {
 	const calls = [];
 	const desc = revealTracks({
 		getGameControl: () => ({ setTracker: (who, track) => calls.push([who, track]) }),
@@ -66,7 +66,7 @@ test("W19-S1-01: boot registers the FX plugin after the fill-in loop, beside IWD
 	const build = boot.indexOf("buildFxOpcodes(fxctx)");
 	assert.ok(build > 0, "boot.js still builds the FX plugin");
 	// Every key the loop copies must already be on fxctx when the plugin is built. The last
-	// name in the list is the sharpest witness: `getEffect` (Interface.cpp:3721–3736).
+	// name in the list is the sharpest witness: `getEffect` (Interface.cpp:3719–3734).
 	const lastFilled = boot.indexOf('"getEffect",');
 	assert.ok(lastFilled > 0, "the fill-in list still carries getEffect");
 	assert.ok(

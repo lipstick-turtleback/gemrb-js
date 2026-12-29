@@ -2,7 +2,7 @@
 // packages/engine-docs/mechanics/scripting/bcs-interpreter.md §10 "Range (0x1b)" — the unit
 // the page corrected: both ends become SearchmapPoint, i.e. Pos/16 and Pos/12
 // truncated (Region.h:96–100), and the *squared tile* distance is compared with
-// (int0+1)² in DiffMode int1 (Triggers.cpp:1535–1580; SquaredDistance is plain
+// (int0+1)² in DiffMode int1 (Triggers.cpp:1545–1590; SquaredDistance is plain
 // dx²+dy², Geometry.cpp:67–72). So Range(4) reaches five tiles — 80 px in x or
 // 60 px in y — not five pixels, and Range(0) accepts a target inside the same
 // 16×12 cell. Port anchor: StatTriggerLinks.js:683–714 (`rangeTrigger`).

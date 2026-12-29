@@ -10,7 +10,7 @@
 //   W10-UIC-9  MapNoteAtPoint's flag radius (MapControl.cpp:244–247)
 //   W10-UIC-10 ScrollBar::ScrollTo with a zero pixel range (ScrollBar.cpp:61–69)
 //   W10-UIC-11 the tooltip Clamp order (globals.h:263, WindowManager.cpp:578–580)
-//   W10-UIC-5  Window::OnControllerButtonDown closes on BACK (Window.cpp:697–705)
+//   W10-UIC-5  Window::OnControllerButtonDown closes on BACK (Window.cpp:694–702)
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DebugMode, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
@@ -315,7 +315,7 @@ test("W10-UIC-5: Window::OnControllerButtonDown closes on controller BACK", () =
 		closed++;
 	};
 	assert.equal(window.onControllerButtonDown({ button: ControllerButton.BACK }), true);
-	assert.equal(closed, 1, "BACK closes the window (Window.cpp:699–702)");
+	assert.equal(closed, 1, "BACK closes the window (Window.cpp:696–699)");
 
 	// everything else falls through to `View::OnControllerButtonDown` (View.cpp:846–892): A is the left button
 	const downs = [];

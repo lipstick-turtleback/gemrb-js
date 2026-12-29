@@ -1,6 +1,6 @@
-// Interface::UpdateMasterScript (Interface.cpp:2653–2674) + GlobalScript /
-// WorldMapName stores (Interface.h:370–371) + GemRB.SetMasterScript
-// (GUIScript.cpp:1506–1516): the master script lands on scratch OVERRIDE (0),
+// Interface::UpdateMasterScript (Interface.cpp:2658–2679) + GlobalScript /
+// WorldMapName stores (Interface.h:372–373) + GemRB.SetMasterScript
+// (GUIScript.cpp:1504–1514): the master script lands on scratch OVERRIDE (0),
 // the worldmap pair reloads through the injected loader.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -20,7 +20,7 @@ test("UpdateMasterScript arms the game script on SCR_OVERRIDE (:2655, Game.cpp:7
 	const calls = [];
 	const game = { setScript: (name, scratch) => calls.push({ name, scratch }) };
 	updateMasterScript({ game, loadWorldMap: () => null });
-	assert.equal(calls[0].name, "BALDUR"); // Interface.h:370 default
+	assert.equal(calls[0].name, "BALDUR"); // Interface.h:372 default
 	assert.equal(calls[0].scratch, SCR.OVERRIDE); // 0 — not SCR_DEFAULT!
 });
 
@@ -43,7 +43,7 @@ test("a failed worldmap reload is logged and the live map is dropped (:2662–26
 	});
 	setMasterScript("BALDUR", "GOODWMP", "", { loadWorldMap: () => ({ tag: "wmp" }) });
 	assert.ok(getWorldMap(), "a live map is established first");
-	// Interface.cpp:2668 — upstream still assigns worldmap = wmp_mgr->GetWorldMapArray();
+	// Interface.cpp:2673 — upstream still assigns worldmap = wmp_mgr->GetWorldMapArray();
 	// a freshly made WorldMapMgr whose Open failed returns an EMPTY array (WMPImporter.h:21),
 	// so the old map is replaced, not kept.
 	setMasterScript("BALDUR", "WMX", "", { loadWorldMap: () => null });

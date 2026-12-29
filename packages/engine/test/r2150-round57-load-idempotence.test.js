@@ -88,7 +88,7 @@ test("LI57-1: no load-path statement decodes the area and discards the result", 
 	assert.match(
 		source,
 		/const entities = parseAreEntities\(bytes, header, \{ hasFeature \}\);/,
-		"the map loader still decodes the entity sections it uses (AREImporter.cpp:1184–1222)",
+		"the map loader still decodes the entity sections it uses (AREImporter.cpp:1175–1213)",
 	);
 	// And the load path says why it does not decode there.
 	assert.match(source, /No area decode here: `Interface::LoadGame`/);

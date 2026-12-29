@@ -88,7 +88,7 @@ export function findRLEPos(rledata, pitch, p, ck) {
 	return i;
 }
 
-/** Direction (Pixels.h:287–290). */
+/** Direction (Pixels.h:322–325). */
 export const Direction = Object.freeze({ Reverse: -1, Forward: 1 });
 
 /**
@@ -168,7 +168,7 @@ export class RLEIterator {
 			this.runHeader = at.runHeader;
 		}
 		this.pixel = this.transQueue > 0 ? this.runHeader : this.dataPos;
-		// PixelIterator ctor (Pixels.h:329–341).
+		// PixelIterator ctor (Pixels.h:364–376).
 		this.pos = {
 			x: xdir === Direction.Reverse ? size.w - 1 : 0,
 			y: ydir === Direction.Reverse ? size.h - 1 : 0,
@@ -207,7 +207,7 @@ export class RLEIterator {
 	}
 
 	/** The byte the current pixel reads from — `*static_cast<uint8_t*>(pixel)`
-	 * (Pixels.h:344): the literal byte, or the run's colorkey byte. */
+	 * (Pixels.h:379): the literal byte, or the run's colorkey byte. */
 	readByte() {
 		return this.data[this.transQueue > 0 ? this.runHeader : this.dataPos];
 	}

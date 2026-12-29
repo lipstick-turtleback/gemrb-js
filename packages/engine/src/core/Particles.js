@@ -139,7 +139,7 @@ export class Particles {
 		if (!inited) initSparks(this.loadTable); // Particles.cpp:64
 	}
 
-	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:206). */
+	/** The video driver: an injected one (tests), else the engine-wide VideoDriver (Video.h:208). */
 	get videoDriver() {
 		return this._videoDriver ?? VideoDriver;
 	}

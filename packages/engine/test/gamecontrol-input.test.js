@@ -1,5 +1,5 @@
 // GameControl's input path (draw-move milestone 5): OnMouseOver/UpdateCursor
-// (GameControl.cpp:1298–1490), OnMouseDown/Drag/Up (:1523–1565, 2164–2350), WillDraw's
+// (GameControl.cpp:1305–1497), OnMouseDown/Drag/Up (:1523–1565, 2164–2350), WillDraw's
 // selection highlight and scrolling (:406–463), OnKeyPress/Release (:704–809, 1153–1189),
 // DispatchEvent (:687–701), OnMouseWheelScroll/ScaleViewport (:2454–2489) and
 // ConvertPointFromScreen (:2916–2927), on a synthetic area.
@@ -119,7 +119,7 @@ function setup({ actors = [], door = null } = {}) {
 	gc.DialogueFlags = 0;
 	gc.viewport = new Region(0, 0, 200, 100);
 	gc.hotKeys = hotKeys;
-	// GameControl.cpp:689,1672 — both event gates read `!window || window->IsDisabled() ||
+	// GameControl.cpp:689,1700 — both event gates read `!window || window->IsDisabled() ||
 	// (Flags() & IgnoreEvents)`; r1694e dropped the port's `services.ignoreEvents` stand-in for
 	// a real `attachGameControl` (Interface.cpp:879), so a headless control needs a window.
 	gc.window = { isDisabled: () => false };
@@ -242,7 +242,7 @@ test("UpdateCursor: a door under the mouse becomes overMe and gives its cursor",
 	assert.equal(gc.lastCursor, IE_CURSOR.IE_CURSOR_DOOR);
 	gc.services.cursorAt = (index) => index;
 	assert.equal(gc.cursor(), IE_CURSOR.IE_CURSOR_DOOR);
-	// the pressed frame (+1) comes from the LIVE EventMgr::MouseDown (GameControl.cpp:1289)
+	// the pressed frame (+1) comes from the LIVE EventMgr::MouseDown (GameControl.cpp:1296)
 	const mgr = new EventMgr();
 	mgr.services.windowManager = { dispatchEvent: () => false };
 	assert.equal(mouseDown(), false);
@@ -481,7 +481,7 @@ test("OnGlobalMouseMove takes the position from the engine Event (pos) or the ho
 	assert.ok(gc.vpVector.x < 0 && gc.vpVector.y < 0);
 });
 
-test("MoveViewportTo clamps to the map: 64 px of overscroll sideways, none above (GameControl.cpp:1727–1795)", () => {
+test("MoveViewportTo clamps to the map: 64 px of overscroll sideways, none above (GameControl.cpp:1760–1828)", () => {
 	const { gc } = setup();
 	assert.equal(gc.moveViewportTo(new Point(-500, -500), false), false);
 	assert.deepEqual([gc.viewport.x, gc.viewport.y], [-64, 0]);
@@ -510,7 +510,7 @@ test("the arrow keys scroll by the keyboard speed while held; the newest of two 
 	assert.deepEqual([gc.vpVector.x, gc.vpVector.y], [0, 0]);
 });
 
-test("OnKeyPress: space toggles the pause, 0 selects the first half of the party, = selects everyone (GameControl.cpp:704–809)", () => {
+test("OnKeyPress: space toggles the pause, 0 selects the first half of the party, = selects everyone (GameControl.cpp:704–816)", () => {
 	const pcs = [1, 2, 3, 4].map((slot) => creature({ x: 40 * slot, y: 50 }, 2, { InParty: slot }));
 	const { gc, game, events } = setup({ actors: pcs });
 	game.pcs.push(...pcs);
@@ -538,7 +538,7 @@ test("DispatchEvent: ESCAPE raises EF_RESETTARGET; TAB shows the head names", ()
 	assert.equal(names, false);
 });
 
-test("the wheel zooms in 27 steps and scales the viewport about its centre (GameControl.cpp:2454–2489)", () => {
+test("the wheel zooms in 27 steps and scales the viewport about its centre (GameControl.cpp:2487–2522)", () => {
 	const { gc } = setup();
 	gc.viewport = new Region(100, 100, 200, 100);
 	gc.onMouseWheelScroll({ x: 0, y: -1 }); // zoom out: 105%
@@ -561,7 +561,7 @@ test("setFrameSize sizes the viewport to the frame at the zoom, keeping its cent
 	assert.deepEqual([gc.viewport.x, gc.viewport.y, gc.viewport.w, gc.viewport.h], [0, 0, 400, 300]);
 });
 
-test("right click: TryDefaultTalk on press, and the release cancels a target mode (GameControl.cpp:2178–2265)", () => {
+test("right click: TryDefaultTalk on press, and the release cancels a target mode (GameControl.cpp:2211–2298)", () => {
 	const npc = creature({ x: 100, y: 50 }, 128);
 	let sound = 0;
 	npc.playSelectionSound = () => sound++;
@@ -577,7 +577,7 @@ test("right click: TryDefaultTalk on press, and the release cancels a target mod
 });
 
 test("KEYS-FOCUS-1: an unbound key sends its uppercased character code to SendHotKey", () => {
-	// GameControl.cpp:716 — `game->SendHotKey(towupper(Key.character))`, and Game.cpp:526–533
+	// GameControl.cpp:719 — `game->SendHotKey(towupper(Key.character))`, and Game.cpp:529–536
 	// queues `TriggerEntry(trigger_hotkey, (ieDword) key)`, i.e. a number. The port sent
 	// `String(character).toUpperCase()` ("97"), so every `HotKey(O:x)` trigger compared a string
 	// against an unsigned int and never fired (found-issues KEYS-FOCUS-1).

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2290 (SOAK-25): Interface::TranslateStat always reaches core->LoadSymbol("stats")
-// (Interface.cpp:4154–4170). GameData's table readers called the port's translateStat
+// (Interface.cpp:4152–4168). GameData's table readers called the port's translateStat
 // without their services, so a STATS.IDS-only name — POLYSTAT.2da's ANIMATIONID — fell to
 // the "Cannot load statistic name mappings" FATAL and ~0: shapechange lost a stat.
 import assert from "node:assert/strict";

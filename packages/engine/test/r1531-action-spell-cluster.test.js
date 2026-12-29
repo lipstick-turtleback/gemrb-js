@@ -1,5 +1,5 @@
 // r1531 — verify the spell-cast action cluster in ActionLinks.js against upstream:
-// Spell/SpellPoint (Actions.cpp:2693–2702), the ForceSpell/ReallyForceSpell family
+// Spell/SpellPoint (Actions.cpp:2696–2705), the ForceSpell/ReallyForceSpell family
 // (:2719–2764) — pinned through the observable spellCore/spellPointCore arguments
 // (deplete/instant/nointerrupt/level map straight from the SC_* flags, GSUtils.cpp:
 // 2236–2405) — plus the AF_ALIVE flag law on the link entries
@@ -187,7 +187,7 @@ test("r1531: SpellPoint routes to spellPointCore with RANGE_CHECK|DEPLETE|AURA_C
 	);
 });
 
-test("r1531: AURA_CHECK aborts on a polluted aura when int2Parameter is set (GSUtils.cpp:2367)", () => {
+test("r1531: AURA_CHECK aborts on a polluted aura when int2Parameter is set (GSUtils.cpp:2399)", () => {
 	const sender = mkCaster();
 	sender.auraPolluted = () => true;
 	sender.CurrentActionTicks = 1; // int2Parameter already set from the first tick

@@ -40,10 +40,10 @@ import { GradualSound } from "./GradualSound.js";
 import { RingBuffer } from "./RingBuffer.js";
 
 const RESERVED_CHANNELS = 1; // SDLAudio.cpp:17
-// Port deviation (rule 25; CHANNELS-1): SDLAudio.cpp:340 has 24, and a fight lost up to 8 sounds in half a minute. The
+// Port deviation (rule 25; CHANNELS-1): SDLAudio.cpp:343 has 24, and a fight lost up to 8 sounds in half a minute. The
 // OpenAL driver has no such limit. A channel without a sound costs nothing.
 const MIX_CHANNELS = 48;
-// Port deviation (rule 25; MIXRATE-1): SDLAudio.cpp:336 opens 22050 Hz, which cuts the voices (24000 Hz) and the music
+// Port deviation (rule 25; MIXRATE-1): SDLAudio.cpp:339 opens 22050 Hz, which cuts the voices (24000 Hz) and the music
 // (44100 Hz) that the Enhanced Edition added. The buffer grows with the rate, so it holds as long as before.
 const UPSTREAM_RATE = 22050;
 const MIX_RATE = 44100;
@@ -128,10 +128,10 @@ const deviceFormat = () => ({
 /** The handle of a sound that is decoded while it plays (GRADUAL-1), or null. */
 function gradualHandle(gradual) {
 	gradual.fill(1);
-	if (!gradual.ready) return null; // :382–384
+	if (!gradual.ready) return null; // :385–387
 	const chunk = SDL.Mix_QuickLoad_RAW(gradual.buffer, gradual.buffer.length);
 	if (!chunk) {
-		Log(LogLevel.ERROR, "SDLAudio", "Error loading chunk!"); // :398
+		Log(LogLevel.ERROR, "SDLAudio", "Error loading chunk!"); // :401
 		return null;
 	}
 	chunk.fill = (end) => gradual.fill(end);
@@ -306,7 +306,7 @@ export class SDLSoundSourceHandle extends SoundSourceHandle {
 /** MixCallbackState (SDLAudio.h:94–101) — the handle the music hook drains. */
 export const MixCallbackState = { handle: null };
 
-/** SDLSoundStreamSourceHandle (SDLAudio.h:71–92, SDLAudio.cpp:202–314). */
+/** SDLSoundStreamSourceHandle (SDLAudio.h:71–92, SDLAudio.cpp:202–317). */
 export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 	/** @param {number} ringBufferSize bytes */
 	constructor(ringBufferSize) {
@@ -398,7 +398,7 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 		const b = this.blocked;
 		if (!b) return;
 		do {
-			const written = this.ringBuffer.fill(b.buf, b.buf.length - b.offset, b.offset); // :243
+			const written = this.ringBuffer.fill(b.buf, b.buf.length - b.offset, b.offset); // :246
 			b.offset += written; // :244
 			if (b.offset < b.buf.length) {
 				SDL.SDL_Delay(5); // :246–248 — cannot block here; resumed on the next tick
@@ -451,7 +451,7 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 
 	/** Stop (:287–295). */
 	stop() {
-		this.fillWait = false; // :287 — a waiting Feed's loop ends (:249)
+		this.fillWait = false; // :290 — a waiting Feed's loop ends (:249)
 		this.blocked = null;
 		this.converter = null;
 		MixCallbackState.handle = null; // :290–292
@@ -475,11 +475,11 @@ export class SDLSoundStreamSourceHandle extends SoundStreamSourceHandle {
 	}
 }
 
-/** SDLAudioBackend (SDLAudio.h:103–129, SDLAudio.cpp:316–429). */
+/** SDLAudioBackend (SDLAudio.h:103–129, SDLAudio.cpp:319–432). */
 export class SDLAudioBackend extends AudioBackend {
-	static audioRate = 0; // :326
-	static audioFormat = 0; // :327
-	static audioChannels = 0; // :328
+	static audioRate = 0; // :329
+	static audioFormat = 0; // :330
+	static audioChannels = 0; // :331
 	/** @type {EchoBus | null} Port addition (ECHO-1) */
 	static echo = null;
 
@@ -532,7 +532,7 @@ export class SDLAudioBackend extends AudioBackend {
 
 	/**
 	 * Port addition (ECHO-1): upstream's SDL driver leaves the areas dry; the values are those its
-	 * OpenAL driver hands on (OpenALAudio.cpp:653–684).
+	 * OpenAL driver hands on (OpenALAudio.cpp:656–688).
 	 */
 	setReverbProperties(properties) {
 		const { reverbDisabled = true, reverbData, level = 0 } = properties ?? {};
@@ -562,7 +562,7 @@ export class SDLAudioBackend extends AudioBackend {
 
 	/** CreatePlaybackSource (:348–365). */
 	createPlaybackSource(config, priority = false) {
-		this.housekeeping(); // :348
+		this.housekeeping(); // :351
 
 		if (priority && this.reservedCounter === RESERVED_CHANNELS) {
 			Log(LogLevel.ERROR, "SDLAudio", "Cannot issue any more reserved channels."); // :351
@@ -591,13 +591,13 @@ export class SDLAudioBackend extends AudioBackend {
 		if (gradual) return gradualHandle(gradual);
 		const numSamples = resource.getNumSamples(); // :375
 		const riffChans = resource.getChannels(); // :376
-		const sampleRate = resource.getSampleRate(); // :377
+		const sampleRate = resource.getSampleRate(); // :380
 
 		let buffer = new Uint8Array(numSamples * 2); // :379–380
 		const actualSamples = resource.readSamples(
 			new Int16Array(buffer.buffer, 0, numSamples),
 			numSamples,
-		); // :381
+		); // :384
 		if (actualSamples === 0) return null; // :382–384
 
 		const cvt = new SDL.SDL_AudioCVT(); // :386
@@ -627,7 +627,7 @@ export class SDLAudioBackend extends AudioBackend {
 		grown.set(buffer.subarray(0, actualSamples * 2));
 		buffer = grown;
 		cvt.buf = buffer; // :390
-		cvt.len = actualSamples * 2; // :391
+		cvt.len = actualSamples * 2; // :394
 		SDL.SDL_ConvertAudio(cvt); // :392
 
 		const len = Math.trunc(cvt.len * cvt.len_ratio);

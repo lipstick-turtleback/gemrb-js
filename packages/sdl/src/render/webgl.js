@@ -6,7 +6,7 @@
 // decomposed SDL blend factors (so SDL_ComposeCustomBlendMode modes are exact), and the
 // clip rect as the scissor box.
 // Why not Pixi's renderer: Pixi's blend modes are a fixed named set, and GemRB's
-// srcBlender/dstBlender/oneMinusDstBlender/stencilAlphaBlender (SDL20Video.cpp:40–58)
+// srcBlender/dstBlender/oneMinusDstBlender/stencilAlphaBlender (SDL20Video.cpp:42–60)
 // are arbitrary factor pairs that only raw blendFuncSeparate expresses. An existing GL
 // context (for example a Pixi renderer's `renderer.gl`) can be passed in as `gl`, but
 // this backend then owns the GL state while it draws.

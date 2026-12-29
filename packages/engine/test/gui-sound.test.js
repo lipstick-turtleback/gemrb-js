@@ -112,7 +112,7 @@ test("the sound page lists sets, preselects the current one, and applies on Done
 	}
 });
 
-test("TextArea_ListResources honours the CHR_SOUNDS wav filter and empty directories (GUIScript.cpp:4619–4694)", () => {
+test("TextArea_ListResources honours the CHR_SOUNDS wav filter and empty directories (GUIScript.cpp:4637–4712)", () => {
 	const previous = getPlatformFilesystem();
 	setPlatformFilesystem({
 		listSync: (path) => (path === "sounds" ? ["male01.wav", "notes.txt", ".hiddenA.wav"] : []),

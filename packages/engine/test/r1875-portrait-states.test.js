@@ -39,7 +39,7 @@ test("portraitStateText: the columns come from the game family — 4 for IWD2/BG
 	assert.equal(portraitStateText("ABCDEFG", 4), "ABC\nDEFG");
 });
 
-// ── SnapPortraitWindow (PortraitWindow.py:400–443) ─────────────────────────
+// ── SnapPortraitWindow (PortraitWindow.py:405–448) ─────────────────────────
 
 /** A view stub carrying a frame plus the control 0 the snap maths reads. */
 const view = (frame, control0 = null) => {

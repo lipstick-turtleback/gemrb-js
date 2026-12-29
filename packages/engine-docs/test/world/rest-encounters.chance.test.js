@@ -2,8 +2,8 @@
 // packages/engine-docs/mechanics/world/rest-encounters.md §"Encounter decision and state transitions" —
 // the interrupt roll's chance arithmetic with literals, and the three script actions that rewrite
 // the chance at runtime. Oracle: `RAND(0, 99) < chance` and the zero-field gate
-// (Map.cpp:2946–2957), SetRestEncounterProbabilityDay/Night (Actions.cpp:4855–4866),
-// SetRestEncounterChance (Actions.cpp:4868–4874). Port: core/Map.js:1766–1778,
+// (Map.cpp:2939–2950), SetRestEncounterProbabilityDay/Night (Actions.cpp:4883–4894),
+// SetRestEncounterChance (Actions.cpp:4896–4902). Port: core/Map.js:1729–1741,
 // core/GameScript/ActionLinks.js:3439–3446,4347–4361.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -67,7 +67,7 @@ function fixture({ header = HEADER(), draws = [] } = {}) {
 	return { run, map, game, messages, placements, advances, remaining };
 }
 
-test("a zero chance still consumes one draw and advances eight hours in one call (Map.cpp:2952–2957)", () => {
+test("a zero chance still consumes one draw and advances eight hours in one call (Map.cpp:2945–2950)", () => {
 	const f = fixture({ header: HEADER({ dayChance: 0 }), draws: [0] });
 	assert.equal(f.run(true), 0, "no interrupt");
 	assert.deepEqual(f.remaining, [], "the chance roll happened exactly once");
@@ -76,7 +76,7 @@ test("a zero chance still consumes one draw and advances eight hours in one call
 	assert.deepEqual(f.placements, []);
 });
 
-test("the gate is `draw < chance`: 29 passes 30, and 30 does not (Map.cpp:2953)", () => {
+test("the gate is `draw < chance`: 29 passes 30, and 30 does not (Map.cpp:2946)", () => {
 	const pass = fixture({ header: HEADER({ dayChance: 30 }), draws: [29, 0] });
 	assert.equal(pass.run(true), 8, "29 < 30, slot 0 (POWER2) placed, nothing left to sleep");
 	assert.deepEqual(pass.messages, [410], "the paired strref of slot 0");
@@ -88,13 +88,13 @@ test("the gate is `draw < chance`: 29 passes 30, and 30 does not (Map.cpp:2953)"
 	assert.deepEqual(fail.messages, []);
 });
 
-test("chance 100 always interrupts, even on the top of the 0–99 range (Map.cpp:2953)", () => {
+test("chance 100 always interrupts, even on the top of the 0–99 range (Map.cpp:2946)", () => {
 	const f = fixture({ header: HEADER({ nightChance: 100 }), draws: [99, 0] });
 	assert.equal(f.run(false), 8, "99 < 100, so the night chance interrupts");
 	assert.deepEqual(f.messages, [410]);
 });
 
-test("the two probability actions rewrite one chance each and SetRestEncounterChance rewrites both (Actions.cpp:4855–4874)", () => {
+test("the two probability actions rewrite one chance each and SetRestEncounterChance rewrites both (Actions.cpp:4883–4902)", () => {
 	const f = fixture({ header: HEADER({ dayChance: 30, nightChance: 80 }) });
 	const handlers = new Map(actionLinksBatch);
 	const sender = { getCurrentArea: () => f.map };

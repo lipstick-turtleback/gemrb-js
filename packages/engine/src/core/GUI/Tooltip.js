@@ -187,7 +187,7 @@ export class Tooltip {
 		if (this.font) {
 			this.textSize = this.font.stringSize(this.text, metrics);
 		} else {
-			// Interface::CreateTooltip always supplies a font upstream (Interface.cpp:1973–1980);
+			// Interface::CreateTooltip always supplies a font upstream (Interface.cpp:1978–1985);
 			// a headless tooltip
 			// without one still behaves (empty size) instead of crashing.
 			Log(LogLevel.WARNING, "GUI", "Tooltip has no font; text size stays 0");

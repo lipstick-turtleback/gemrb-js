@@ -5,7 +5,7 @@
 // transition's bits through `DialogHandler::sectionMap`, every other game reports `Main`.
 // That split is not a convention — it is `JournalHasSections` in each profile's
 // `unhardcoded/<game>/gemrb.ini` (`core/DialogHandler.cpp:27–33` reads the feature), and
-// IWD:EE has no profile at all: `unhardcoded/` ships no `iwdee` directory and the only IWD
+// IWD:EE has no profile at all: `unhardcoded/` ships no `iwdee/gemrb.ini` and the only IWD
 // autodetect hints are `how` and `iwd` (`GUIScripts/iwd/Autodetect.py:23–27`), so GemRB runs
 // IWD:EE on the `iwd` profile with sections off. The port deviates there on purpose —
 // `iwdee-patch.js:161` sets the feature to 1 — so the page has to name both sides.
@@ -43,7 +43,11 @@ test("only the three sectioned profiles set JournalHasSections", { skip: absent 
 	// Positive control for the two negatives below: the walked directories exist at all.
 	assert.ok(existsSync(new URL("unhardcoded/iwd/", ORACLE)));
 	assert.ok(existsSync(new URL("GUIScripts/iwd/Autodetect.py", ORACLE)));
-	assert.equal(existsSync(new URL("unhardcoded/iwdee/", ORACLE)), false, "no iwdee profile");
+	assert.equal(
+		existsSync(new URL("unhardcoded/iwdee/gemrb.ini", ORACLE)),
+		false,
+		"no iwdee profile",
+	);
 	assert.equal(
 		existsSync(new URL("GUIScripts/iwdee/Autodetect.py", ORACLE)),
 		false,

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // W10-GUISC3-1 / -2 / -4 — three shared-script laws that read as "works" but do not:
 //   -1: the pause dial's hour face — GemRB.GetGameTime is SECONDS
-//       (GUIScript.cpp:4775–4782: GameTime / core->Time.defaultTicksPerSec), so the
+//       (GUIScript.cpp:4793–4800: GameTime / core->Time.defaultTicksPerSec), so the
 //       clock face must not be fed the raw tick counter;
 //   -2: every date token (GAMEDAY/S/HOUR/DAY/MINUTE/DURATION…) from the same seconds
 //       (GUICommon.py:115–131);

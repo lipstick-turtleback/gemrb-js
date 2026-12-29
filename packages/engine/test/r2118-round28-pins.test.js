@@ -5,13 +5,13 @@
 //            computed from the facade's own SV_WIDTH/SV_HEIGHT + HasResource, and the EE fallback
 //            no longer names a pack the install does not ship (PST:EE keeps GUIWORLD).
 // WP28-6     `SV_GAMEPATH` answers InterfaceConfig's "." so `GameCheck.HasMod` can read
-//            `./weidu.log` at all (GUIScript.cpp:9690–9696, InterfaceConfig.h:38).
+//            `./weidu.log` at all (GUIScript.cpp:9709–9715, InterfaceConfig.h:38).
 // CRE-27-2   a script slot holding `None` is written as eight NULs (Scriptable.cpp:133–138).
 // TA28-1/2/3/4/5  ScrollBar's value range, its rounding, the `Clamp<int>` narrowing of
 //            `ScrollBySteps`, the press branches' missing repaint, and the first glyph's `ieWord`
-//            advance (ScrollBar.h:70–83, ScrollBar.cpp:44, :88–91, :169–178, Font.cpp:551).
+//            advance (ScrollBar.h:70–83, ScrollBar.cpp:44, :88–91, :169–178, Font.cpp:553).
 // CACHE28-1/2/4/5/6/7  the teardown owns every module-level root a boot fills: the ITM
-//            proficiency cache (ITMImporter.cpp:363 via PluginMgr.cpp:51–67), the resource-cache
+//            proficiency cache (ITMImporter.cpp:371 via PluginMgr.cpp:51–67), the resource-cache
 //            slot, the label-feature provider, the PVRZ page source, and the script registry;
 //            `eng.dispose()` is the host-callable `~Interface` + `RunCleanup` (Interface.cpp:676–699,
 //            GemRB.cpp:51–59).
@@ -177,7 +177,7 @@ test("WP28-6: SV_GAMEPATH answers '.' so HasMod reads ./weidu.log", () => {
 		["./weidu.log"],
 		"InterfaceConfig's GamePath default (InterfaceConfig.h:38)",
 	);
-	// An unset path answers the int 0 upstream (GUIScript.cpp:9690–9696); the probe still resolves.
+	// An unset path answers the int 0 upstream (GUIScript.cpp:9709–9715); the probe still resolves.
 	const seenAgain = [];
 	assert.equal(
 		hasMod({ getSystemVariable: () => 0, readTextFile: (p) => (seenAgain.push(p), "") }, "~X/"),
@@ -287,7 +287,7 @@ test("TA28-4: an arrow press that cannot move the bar repaints nothing", () => {
 });
 
 test("TA28-5: StringSizeWidth truncates every glyph advance to ieWord", () => {
-	// Font.cpp:551 `ieWord chrW = curGlyph.size.w;` — the first glyph is truncated too.
+	// Font.cpp:553 `ieWord chrW = curGlyph.size.w;` — the first glyph is truncated too.
 	const font = Object.create(Font.prototype);
 	font.getGlyph = () => ({ size: { w: 70000 }, advance: 70000 });
 	font.getKerningOffset = () => 0;

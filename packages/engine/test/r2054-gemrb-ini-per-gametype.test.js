@@ -1,7 +1,7 @@
 // r2054 — LoadGemRBINI reads the running game's own `gemrb.ini`.
 //
 // Upstream never picks a table by name: `LoadGemRBINI` asks the resource manager for the
-// `gemrb` resref (Interface.cpp:1499) and the mounted `unhardcoded/<GameType>` set answers
+// `gemrb` resref (Interface.cpp:1500) and the mounted `unhardcoded/<GameType>` set answers
 // (:388–402). The port mounted the same sets as data (r1961 for iwd2, r2032-era for pst) but
 // boot's `loadGemRBINI` still chose between bg2ee and bg2 only, so an IWD2 or PST boot read
 // BG2's engine setup — the wrong feature flags for the game it was booting (rule 15).
@@ -58,7 +58,7 @@ test("an IWD2 boot reads unhardcoded/iwd2/gemrb.ini, not bg2's", async () => {
 
 test("a PST boot reads unhardcoded/pst/gemrb.ini", async () => {
 	await boot("pst");
-	// `PSTStateFlags = 1` in pst.js:1502 selects the PST state table (Interface.cpp:1556–1560).
+	// `PSTStateFlags = 1` in pst.js:1502 selects the PST state table (Interface.cpp:1561–1565).
 	assert.equal(hasFeature(GFFlags.PST_STATE_FLAGS), true);
 	assert.equal(hasFeature(GFFlags.RULES_3ED), false);
 });

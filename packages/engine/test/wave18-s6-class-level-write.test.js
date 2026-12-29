@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Wave-18 S6-09 — FinishLevelUp's class-level write (W18-S6-09).
 //
-// iwd2/GUIREC.py:1475–1484 computes the base attack bonus inside `BABTable.GetValue(...)`, then
+// iwd2/GUIREC.py:1473–1482 computes the base attack bonus inside `BABTable.GetValue(...)`, then
 // writes the class level at :1484 — **outside** the BAB block. Upstream's failure mode for a
 // TOHIT cell naming no shipped table is an uncaught AttributeError at :1477, which aborts the
 // chain before :1487–1489 resets LevelDiff/LUClass; the port logs that (rule 12) and must still

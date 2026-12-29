@@ -1,4 +1,4 @@
-// r1592 — verify Map::UpdateProjectiles (Map.cpp:1610–1621) and GSUtils::ClickCore
+// r1592 — verify Map::UpdateProjectiles (Map.cpp:1592–1603) and GSUtils::ClickCore
 // (:263–292) against upstream. UpdateProjectiles: for each projectile: Update(); if
 // IsStillIntact() keep (advance), else erase without advancing. ClickCore: mp = me.Pos;
 // no current area → ReleaseCurrentAction + return; map size region (0,0,w,h); mp outside →

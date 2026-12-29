@@ -1,4 +1,4 @@
-// r1589 — verify AddSlotEffects (Inventory.cpp:173–200), CacheAllWeaponInfo
+// r1589 — verify AddSlotEffects (Inventory.cpp:171–205), CacheAllWeaponInfo
 // (:1406–1417) and UpdateWeaponAnimation (:1936–1988) in Inventory.js against upstream.
 // AddSlotEffects: missing item → ERROR "Invalid item equipped..."; ItemExcl |= itm;
 // ItemTypes bit set when ItemType/32 < 8; wielded gradient != 0xffff → SetBase(IE_COLORS);

@@ -20,7 +20,7 @@ const APP_STORE_CONTAINERS = [
 	"com.beamdog.planescapetormentenhancededition",
 ];
 
-/** HomePath (VFS.cpp:498–521) over an injected environment. */
+/** HomePath (VFS.cpp:520–547) over an injected environment. */
 export function homePathFromEnv(env = {}) {
 	if (env.HOME) return env.HOME;
 	if (env.HOMEDRIVE && env.HOMEPATH) return `${env.HOMEDRIVE}${env.HOMEPATH}`;
@@ -28,7 +28,7 @@ export function homePathFromEnv(env = {}) {
 }
 
 /**
- * UserProfilePath (VFS.cpp:523–560) over an injected environment and directory test.
+ * UserProfilePath (VFS.cpp:549–586) over an injected environment and directory test.
  * @param {Record<string, string|undefined>} env
  * @param {(p: string) => boolean} isDir
  * @param {string} [platform] process.platform override (tests)
@@ -117,7 +117,7 @@ class NodeRandomAccessFile {
 /**
  * Listing-cache key: the absolute directory, normalized and case-folded. Absolute, not
  * root-relative, because a host path outside the install root (the EE user profile folder,
- * VFS.cpp:523–560) is listed through the same seam.
+ * VFS.cpp:549–586) is listed through the same seam.
  */
 function cacheKey(absDir) {
 	return path.normalize(absDir).toLowerCase();
@@ -140,7 +140,7 @@ export class NodeFilesystem {
 
 	/**
 	 * Absolute path for a host path: a path inside the install is resolved against the root, an
-	 * absolute one is used as given. GemRB's VFS takes any OS path (VFS.cpp:441–460 creates the
+	 * absolute one is used as given. GemRB's VFS takes any OS path (VFS.cpp:459–478 creates the
 	 * profile folder, :523–560 locates it) and its resource sources list and open files there, so
 	 * every seam below accepts both forms.
 	 * @returns {{ base: string, parts: string[] }}
@@ -287,7 +287,7 @@ export class NodeFilesystem {
 		this.listingCache.delete(cacheKey(abs));
 	}
 
-	/** mkdir; true when created or already present (VFS.cpp:439–456). */
+	/** mkdir; true when created or already present (VFS.cpp:457–474). */
 	makeDirectorySync(relPosix) {
 		// Absolute paths (the EE profile folder outside the install, Interface.cpp:245–247) go
 		// through the same case-resolving write target as everything else.
@@ -303,7 +303,7 @@ export class NodeFilesystem {
 				);
 				return false;
 			}
-			// VFS.cpp:439–456 — `mkdir(...) == 0 || errno == EEXIST`: upstream counts EEXIST as
+			// VFS.cpp:457–474 — `mkdir(...) == 0 || errno == EEXIST`: upstream counts EEXIST as
 			// success WITHOUT asking what is there. The port returned `isDirectory()`, so a
 			// caller overwriting a stale file-as-directory path was told "no" where GemRB says
 			// "yes". Reproduced; the odd shape is reported (rule-12 port addition).
@@ -320,7 +320,7 @@ export class NodeFilesystem {
 			if (!isDir) {
 				this.log?.(
 					"WARNING",
-					`makeDirectorySync ${relPosix}: EEXIST on something that is not a directory (VFS.cpp:452 counts it as created)`,
+					`makeDirectorySync ${relPosix}: EEXIST on something that is not a directory (VFS.cpp:470 counts it as created)`,
 				);
 			}
 			return true;
@@ -358,7 +358,7 @@ export class NodeFilesystem {
 		return true;
 	}
 
-	/** unlink; a missing file counts as removed (VFS.cpp:637–645). */
+	/** unlink; a missing file counts as removed (VFS.cpp:668–676). */
 	unlinkSync(relPosix) {
 		const target = this.#writeTarget(relPosix);
 		if (!target) return true;
@@ -374,7 +374,7 @@ export class NodeFilesystem {
 		return true;
 	}
 
-	/** rmdir; a missing directory counts as removed (VFS.cpp:647–655). */
+	/** rmdir; a missing directory counts as removed (VFS.cpp:678–686). */
 	removeDirectorySync(relPosix) {
 		const target = this.#writeTarget(relPosix);
 		if (!target) return true;
@@ -464,7 +464,7 @@ export class NodeFilesystem {
 	}
 
 	/**
-	 * HomePath (VFS.cpp:498–521) — `HOME`, else `HOMEDRIVE` + `HOMEPATH` on Windows.
+	 * HomePath (VFS.cpp:520–547) — `HOME`, else `HOMEDRIVE` + `HOMEPATH` on Windows.
 	 * Supplied to the engine's `homePath()` (System/VFS.js), which the save/profile paths use.
 	 */
 	homePath() {
@@ -472,7 +472,7 @@ export class NodeFilesystem {
 	}
 
 	/**
-	 * UserProfilePath (VFS.cpp:523–560) — the per-OS documents folder the EE games keep their
+	 * UserProfilePath (VFS.cpp:549–586) — the per-OS documents folder the EE games keep their
 	 * `characters/`, `portraits/`, `sounds/` and `override/` folders in. macOS probes the four
 	 * App Store containers first and falls back to `~/Documents`; other platforms use
 	 * `XDG_DATA_HOME` or `~/.local/share`.
@@ -482,7 +482,7 @@ export class NodeFilesystem {
 			try {
 				return fsSync.statSync(p).isDirectory();
 			} catch (err) {
-				// A missing folder is the probe's expected "no" (`VFS.cpp:523–560` walks four
+				// A missing folder is the probe's expected "no" (`VFS.cpp:549–586` walks four
 				// candidates), but an EACCES/EIO would be read as "absent" too — name the one that
 				// missed (rule 12, debug: the loader already logs which profile it settled on).
 				this.log?.("debug", `userProfilePath: ${p} is not a directory (${err?.message ?? err})`);

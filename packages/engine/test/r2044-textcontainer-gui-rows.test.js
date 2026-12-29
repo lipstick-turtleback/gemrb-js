@@ -3,11 +3,11 @@
 // oracle and pinned. All five are real behaviour worth holding; three of them also carried drifted
 // cites from an older upstream revision (the plan's GUI-5 class), which this round settled:
 //
-//   ImageSpan::DrawContentsInRegions      TextContainer.cpp:260–267
-//   ContentContainer::RemoveContent       TextContainer.cpp:396–399 / 401–419
-//   ContentContainer::DeleteContentsInRect TextContainer.cpp:618–641
-//   TextContainer::AppendText             TextContainer.cpp:654–668
-//   TextContainer::DrawContents           TextContainer.cpp:734–760
+//   ImageSpan::DrawContentsInRegions      TextContainer.cpp:268–275
+//   ContentContainer::RemoveContent       TextContainer.cpp:404–407 / 401–419
+//   ContentContainer::DeleteContentsInRect TextContainer.cpp:626–649
+//   TextContainer::AppendText             TextContainer.cpp:662–676
+//   TextContainer::DrawContents           TextContainer.cpp:748–774
 //
 // One wrong doc claim fell out of the read (see the port-addition comment in
 // `layoutInFrameAtPoint`): upstream never asserts a font — it dereferences the one `LayoutFont()`

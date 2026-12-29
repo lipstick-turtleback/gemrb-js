@@ -45,7 +45,7 @@ export function openCharGenSpellsWindow(pc, svc) {
 			kit = kitId === -1 ? 0x4000 : kitId;
 		}
 	}
-	if (isSorcererKit(pc, svc)) ref = "MXSPLDD"; // Spellbook.py:923–928
+	if (isSorcererKit(pc, svc)) ref = "MXSPLDD"; // Spellbook.py:938–943
 	const multi = isMultiClassed(pc, 1, tables);
 	let level = pc.getStat(IE.IE_LEVEL);
 	if (

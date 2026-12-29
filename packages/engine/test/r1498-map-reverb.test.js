@@ -56,7 +56,7 @@ test("a zero reverb id leaves the GENERIC preset disabled (MapReverb.cpp:13–18
 test("a named profile row sets the preset and applies the row's decay time", () => {
 	const cave = new MapReverb(AT_CITY, 1, { loadTable: () => reverbs });
 	assert.equal(cave.properties.reverbDisabled, false, "ROOM enables the profile");
-	assert.equal(cave.properties.reverbData.flDecayTime, 5.5, "MapReverb.cpp:66–72");
+	assert.equal(cave.properties.reverbData.flDecayTime, 5.5, "MapReverb.cpp:66–73");
 	assert.equal(
 		cave.properties.reverbData.flDensity,
 		EFX_REVERB.ROOM[0],
@@ -101,7 +101,7 @@ test("an unresolvable profile falls back by area type (MapReverb.cpp:22–28)", 
 	);
 	// A *resolvable* row short-circuits the fallback even when its name matches no
 	// preset: loadProperties returned the index, so only the row's decay applies
-	// (MapReverb.cpp:44–72 — upstream quirk, kept).
+	// (MapReverb.cpp:44–73 — upstream quirk, kept).
 	assert.equal(
 		new MapReverb(AT_DUNGEON, 2, { loadTable: () => byFallback }).properties.reverbData.flDecayTime,
 		0,
@@ -112,7 +112,7 @@ test("an unresolvable profile falls back by area type (MapReverb.cpp:22–28)", 
 	assert.equal(noTable.properties.reverbDisabled, true);
 });
 
-test("obtainProfile maps a ref through reverbs.2da (MapReverb.cpp:75–99)", () => {
+test("obtainProfile maps a ref through reverbs.2da (MapReverb.cpp:76–100)", () => {
 	const mapping = table([
 		["AR0601", "4"],
 		["AR0602", "5"],
@@ -148,9 +148,9 @@ test("boot wires createMapReverb, so a real area carries its profile", {
 	assert.notEqual(index, -1, "AR0601 loads");
 	const map = eng.game.getMap(index);
 	map.setAmbients(map.ambients ?? [], EFX_PROFILE_REVERB_INVALID);
-	assert.ok(map.reverb, "Map.cpp:2759 — the WED-ref form built a MapReverb");
+	assert.ok(map.reverb, "Map.cpp:2752 — the WED-ref form built a MapReverb");
 	assert.equal(typeof map.reverb.properties.reverbData.flDecayTime, "number");
-	// A numeric id uses the ARE's profile; 0 disables it (Map.cpp:2756–2757).
+	// A numeric id uses the ARE's profile; 0 disables it (Map.cpp:2749–2750).
 	map.setAmbients(map.ambients ?? [], 0);
 	assert.equal(map.reverb.properties.reverbDisabled, true);
 	// getReverbProperties now reports that profile instead of the GENERIC default.

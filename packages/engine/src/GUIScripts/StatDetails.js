@@ -120,12 +120,12 @@ export function statDetails(pc, svc) {
 		[caption(1178), con], // Constitution
 		[caption(77517), maxHP - baseHP - con], // Miscellaneous
 	]);
-	// A dead character has no report (GUIScript.cpp:12103): its equipment is on the ground.
+	// A dead character has no report (GUIScript.cpp:12123): its equipment is on the ground.
 	if (!main.AC) return { thac0: "", damage: "", boxes: ["", hp, "", ""] };
 
 	const { AC } = main;
 	const ac = lines([
-		// Worn armour is kept as a "deflection" from the natural 10 (FXOpcodes.cpp:1012–1015).
+		// Worn armour is kept as a "deflection" from the natural 10 (FXOpcodes.cpp:1019–1022).
 		[caption(12031), String(AC.Natural + AC.Armor + AC.Deflection)], // Armor (ARMORLINE-1)
 		[caption(6347), AC.Shield],
 		[caption(1151), AC.Dexterity],

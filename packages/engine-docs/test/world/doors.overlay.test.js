@@ -77,7 +77,7 @@ test("the open tile index is !closedIndex, i.e. 0 or 1 (Door.cpp:108, TileMap.cp
 	// ToggleTiles writes `state = !closedIndex` into a byte-sized tile slot. `!` is the
 	// logical not, so any nonzero closedIndex opens on 0 and only 0 opens on 1; a fabricated
 	// index of 2 opens on 0, not on 253 (which `~closedIndex` would produce). The domain is
-	// guaranteed upstream: GetDoorIndices fills a `bool` (WEDImporter.cpp:251), AREImporter
+	// guaranteed upstream: GetDoorIndices fills a `bool` (WEDImporter.cpp:258), AREImporter
 	// flips it for REVERSE_DOOR (:912–916) and TileMap::AddDoor stores it in an int
 	// (TileMap.cpp:59, Door.h:65).
 	const table = [

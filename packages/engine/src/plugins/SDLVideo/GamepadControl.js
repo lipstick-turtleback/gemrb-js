@@ -8,7 +8,7 @@
 // End GemRB port metadata
 
 // Faithful 1:1 port of plugins/SDLVideo/GamepadControl.{h,cpp} (r1337 — the former
-// "replaced" stub; SDLVideo.h:73 holds the gamepadControl member).
+// "replaced" stub; SDLVideo.h:74 holds the gamepadControl member).
 
 import { SDL } from "./SDL.js";
 

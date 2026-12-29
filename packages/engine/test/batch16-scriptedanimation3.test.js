@@ -30,9 +30,9 @@ const palFrame = (pal) => {
 const makeFactory = (pal) =>
 	new AnimationFactory("A", [palFrame(pal), palFrame(pal)], [new CycleEntry(2, 0)], [0, 1]);
 
-// ── SetupGlobalRGBModification (CharAnimations.cpp:2910) ────────────────────
+// ── SetupGlobalRGBModification (CharAnimations.cpp:3045) ────────────────────
 
-test("SetupGlobalRGBModification ADD preserves indices 0/1 (CharAnimations.cpp:2915–2923)", () => {
+test("SetupGlobalRGBModification ADD preserves indices 0/1 (CharAnimations.cpp:3050–3058)", () => {
 	const src = new Palette();
 	src.setColor(0, new Color(1, 2, 3, 4));
 	src.setColor(1, new Color(5, 6, 7, 8));
@@ -58,7 +58,7 @@ test("SetupGlobalRGBModification ADD preserves indices 0/1 (CharAnimations.cpp:2
 	);
 });
 
-test("SetupGlobalRGBModification TINT multiplies (CharAnimations.cpp:2779–2782)", () => {
+test("SetupGlobalRGBModification TINT multiplies (CharAnimations.cpp:2930–2933)", () => {
 	const src = new Palette();
 	src.setColor(2, new Color(100, 100, 100, 255));
 	const mod = new RGBModifier();
@@ -78,7 +78,7 @@ test("SetFullPalette loads via the injected gamedata (ScriptedAnimation.cpp:349�
 	assert.equal(sa.palette, pal);
 });
 
-test("SetPalette copies a gradient slot (ScriptedAnimation.cpp:365–383)", () => {
+test("SetPalette copies a gradient slot (ScriptedAnimation.cpp:365–382)", () => {
 	const pal16 = Array.from({ length: 16 }, (_, i) => new Color(i, i, i, 255));
 	const sa = new ScriptedAnimation({ getPalette16: () => pal16 });
 	sa.palette = new Palette();

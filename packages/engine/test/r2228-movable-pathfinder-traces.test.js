@@ -3,7 +3,7 @@
 // `LogDebugPathfinder` (PathFinder.h:33–39) is a *gated* DEBUG channel: the whole point of the
 // template is that a plain debug build does not spam per-request output, so the call sites
 // in `Movable.cpp` only speak when `DebugMode::PATHFINDER` is on. The port had the helper and two
-// traces (Movable.cpp:342–350, r1783); the rest of the file's diagnostics were simply absent, so a
+// traces (Movable.cpp:347–355, r1783); the rest of the file's diagnostics were simply absent, so a
 // pathfinder hunt had to guess which state the actor was in.
 //
 // The traces landed here are the ones whose every argument already exists in the JS branch:
@@ -52,7 +52,7 @@ const mk = () => {
 	mv.blocksSearchMap = () => false;
 	// SetStance's tail (Movable.cpp:49–93) plays the armor sound; a bare Movable has no avatar
 	mv.playArmorSound = () => {};
-	// ScheduleFindPath's privilege probe is an Actor method (Movable.cpp:688); a bare
+	// ScheduleFindPath's privilege probe is an Actor method (Movable.cpp:673); a bare
 	// Movable is not one, so the fixture answers "may not bump"
 	mv.validTarget = () => false;
 	return mv;
@@ -86,23 +86,23 @@ beforeEach(() => {
 
 test("the WalkTo refusals all speak through the gated pathfinder channel", () => {
 	const lines = capture(() => {
-		// Movable.cpp:796 — a request already in flight
+		// Movable.cpp:781 — a request already in flight
 		const inflight = mk();
 		inflight.movementState = MovementState.FindPathScheduled;
 		inflight.pathRequestId = 7;
 		inflight.walkTo(cell(9, 9));
 
-		// Movable.cpp:839 — already standing on the destination cell
+		// Movable.cpp:824 — already standing on the destination cell
 		const sameCell = mk();
 		sameCell.walkTo(cell(5, 5));
 
-		// Movable.cpp:829 — the path was abandoned by the previous step
+		// Movable.cpp:814 — the path was abandoned by the previous step
 		const abandoned = mk();
 		abandoned.pathAbandoned = true;
 		abandoned.requestedGoalDistance = 4;
 		abandoned.walkTo(cell(6, 5), 2);
 
-		// Movable.cpp:816 — the same destination already came back empty
+		// Movable.cpp:801 — the same destination already came back empty
 		const failed = mk();
 		failed.movementState = MovementState.PathSearchFailed;
 		failed.lastFailedDestination = cell(7, 7);
@@ -118,7 +118,7 @@ test("the WalkTo refusals all speak through the gated pathfinder channel", () =>
 
 test("ClearPath, ScheduleFindPath, OnPathCalculated and the stale-node drop all speak", () => {
 	const lines = capture(() => {
-		// Movable.cpp:952 — only a path in progress is worth a line
+		// Movable.cpp:937 — only a path in progress is worth a line
 		const moving = mk();
 		moving.movementState = MovementState.Moving;
 		moving.path = [{ point: cell(6, 6), orient: 0 }];
@@ -126,11 +126,11 @@ test("ClearPath, ScheduleFindPath, OnPathCalculated and the stale-node drop all 
 		moving.pathRequestId = 11;
 		moving.clearPath(true);
 
-		// Movable.cpp:694 — the request was filed
+		// Movable.cpp:679 — the request was filed
 		const filer = mk();
 		filer.scheduleFindPath(0, cell(5, 5), cell(6, 5), 3);
 
-		// Movable.cpp:701 — and came back
+		// Movable.cpp:686 — and came back
 		const back = mk();
 		back.pathRequestId = 12;
 		back.onPathCalculated([{ point: cell(6, 5), orient: 0 }], {
@@ -140,7 +140,7 @@ test("ClearPath, ScheduleFindPath, OnPathCalculated and the stale-node drop all 
 			destination: cell(6, 5),
 		});
 
-		// Movable.cpp:609 — the returned path led behind the actor
+		// Movable.cpp:594 — the returned path led behind the actor
 		const stale = mk();
 		stale.Pos = cell(4, 5);
 		stale.onPathCalculated(
@@ -226,6 +226,21 @@ function collisionBlocker() {
 	return blocker;
 }
 
+test("REF096-1: the only collision probe includes carry from the previous frame", () => {
+	const probes = [];
+	const mover = collisionStep(0, {
+		getActorAt(point) {
+			probes.push([point.x, point.y]);
+			return null;
+		},
+	});
+	mover.stepFractionX = 0.75;
+	mover.doStep(16, 100); // 2 * 4 / 16 = half a pixel
+	assert.deepEqual(probes, [[101, 100]]);
+	assert.equal(mover.stepFractionX, 0.25);
+	assert.equal(mover.Pos.x, 101);
+});
+
 test("a near step outside requested range backs off, while reaching the range abandons the path", () => {
 	const blocker = collisionBlocker();
 	const probes = [];
@@ -246,7 +261,7 @@ test("a near step outside requested range backs off, while reaching the range ab
 			[108, 100],
 			[108, 100],
 		],
-		"the final leg clamps lookahead to one step",
+		"one probe at the next pixel per step",
 	);
 	assert.equal(outside.randomBackoff, 8);
 	assert.equal(outside.movementState, MovementState.Moving);
@@ -264,7 +279,7 @@ test("a near step outside requested range backs off, while reaching the range ab
 	);
 	assert.match(
 		text,
-		/mover: NEAR-GOAL ABANDON .*requestedDist=20 \(withinRequested=true\).*myRadius=12 lookahead=1 blocker=blocker at \(108,100\) blockerRadius=16 rawDistToBlocker=8/,
+		/mover: NEAR-GOAL ABANDON .*requestedDist=20 \(withinRequested=true\).*myRadius=12 blocker=blocker at \(108,100\) blockerRadius=16 rawDistToBlocker=8/,
 	);
 });
 

@@ -44,42 +44,42 @@ const REPAIRED = [
 	[
 		"S1-06",
 		"core/Scriptable/Actor.cpp",
-		2365,
+		2368,
 		"Actor::GetDexterityAC",
 		"core/Scriptable/Actor.js",
-		"GetDexterityAC (Actor.cpp:2365–2391)",
+		"GetDexterityAC (Actor.cpp:2368–2394)",
 	],
 	[
 		"S1-06",
 		"core/Scriptable/Actor.cpp",
-		2394,
+		2397,
 		"Actor::GetWisdomAC",
 		"core/Scriptable/Actor.js",
-		"GetWisdomAC (Actor.cpp:2394–2406)",
+		"GetWisdomAC (Actor.cpp:2397–2409)",
 	],
 	[
 		"S1-06",
 		"core/Scriptable/Actor.cpp",
-		3031,
+		3041,
 		"Actor::RefreshPCStats",
 		"core/Scriptable/Actor.js",
-		"RefreshPCStats (Actor.cpp:3031–3156)",
+		"RefreshPCStats (Actor.cpp:3041–3166)",
 	],
 	[
 		"S1-06",
 		"core/Scriptable/Actor.cpp",
-		10397,
+		10471,
 		"Actor::GetSkill",
 		"core/Scriptable/Actor.js",
-		"GetSkill (Actor.cpp:10397–10419)",
+		"GetSkill (Actor.cpp:10471–10493)",
 	],
 	[
 		"S1-06",
 		"core/Scriptable/Actor.cpp",
-		11751,
+		11825,
 		"Actor::GetArmorCode",
 		"core/Scriptable/Actor.js",
-		"GetArmorCode (Actor.cpp:11751–11763)",
+		"GetArmorCode (Actor.cpp:11825–11837)",
 	],
 	// S1-07 — the PCStatStruct.cpp block shifted 4–8 lines early (r1755).
 	[
@@ -304,7 +304,7 @@ const depsFor = (tileMap) => ({
 
 test("a malformed container outline is dropped and the container kept (S3-05 deviation)", () => {
 	const { header, entities } = loadArea();
-	// AREImporter.cpp:766–777 builds a Gem_Polygon for any non-zero vertex count, but
+	// AREImporter.cpp:757–768 builds a Gem_Polygon for any non-zero vertex count, but
 	// Polygon.cpp:14–25 asserts >= 3 vertices and a non-empty bbox — malformed authored
 	// data aborts upstream. The port keeps the container and drops only the outline.
 	const base = entities.containers[0];

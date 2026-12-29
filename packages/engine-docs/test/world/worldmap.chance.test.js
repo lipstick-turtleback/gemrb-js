@@ -6,7 +6,7 @@
  *
  * Oracle: WorldMap.cpp:361–396 (`GetEncounterLink`: walk back along `GotHereFrom`, roll
  * `EncounterChance > RAND(0, 99)` at :389, the first link that beats it wins, and `lastpath`
- * is returned even when nothing beat the roll); plugins/GUIScript/GUIScript.cpp:2871 (the
+ * is returned even when nothing beat the roll); plugins/GUIScript/GUIScript.cpp:2872 (the
  * roll) and :2893–2895 (the subtract, reached only after `if (!encounter) return` at
  * :2889–2891); WMPImporter.cpp:260 (the mutated chance is written back).
  *
@@ -165,6 +165,20 @@ describe("worldmap.md §5 — the map window spends a forced encounter after the
 		assert.deepEqual(ambushes, [], "no encounter evaluation without the flag");
 	});
 
+	it("REF096-3: an ambush on a one-way route still reaches the original destination", () => {
+		const { ctl, wm, forward } = control(100, [99], () => false);
+		wm.getArea("AR0101").AreaLinksCount[WMPDirection.SOUTH] = 0;
+		forward.EncounterAreaResRef[0] = "ARNEW01";
+		const dict = ctl.getDestinationArea(true);
+		assert.equal(dict.Destination, "ARNEW01");
+		wm.calculateDistances(dict.Destination, WMPDirection.NORTH);
+		assert.equal(wm.getDistance("AR0100"), -1);
+		assert.equal(wm.getDistance("AR0101"), 8);
+		const next = wm.getEncounterLink("AR0101");
+		assert.equal(next.encounter, false);
+		assert.equal(next.link.DestEntryPoint, "EXIT1");
+	});
+
 	it("chance 100 with a draw of 99 ambushes, and only then becomes 0", () => {
 		ambushes.length = 0;
 		const refs = [];
@@ -178,7 +192,7 @@ describe("worldmap.md §5 — the map window spends a forced encounter after the
 		assert.equal(
 			dict.Destination,
 			"ARNEW01",
-			"the rewritten bounty area (GUIScript.cpp:2900–2902)",
+			"the rewritten bounty area (GUIScript.cpp:2901–2903)",
 		);
 		assert.equal(dict.Entrance, "", "a bounty has no entry point");
 		assert.equal(dict.Distance, 10, "20 − (5 × 4)/2");

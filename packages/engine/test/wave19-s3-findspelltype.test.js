@@ -2,7 +2,7 @@
 // tables it reads, wired where `Spellbook::LearnSpell` asks for it.
 //
 // Oracle: `Spellbook::LearnSpell` fetches the CRE importer by class id and calls
-// `gm->FindSpellType(spell->Name, spl->Level, clsmsk, kit)` (Spellbook.cpp:469–478,
+// `gm->FindSpellType(spell->Name, spl->Level, clsmsk, kit)` (Spellbook.cpp:468–477,
 // ActorMgr.h:19); the law is CREImporter.cpp:166–208 over the `innlist/snglist/shplist/
 // splList/domList/magList` statics those tables fill (:27–31, 103–152, 342–436). `0` is a
 // *valid* answer (`IE_IWD2_SPELL_BARD`, Spellbook.h:59), so the old `?? 0` filed every
@@ -151,7 +151,7 @@ test("the innate/song/shape lists win before any book lookup (CREImporter.cpp:16
 
 test("a multiclass mask files the spell on its first book, never the bard page (:190–206)", () => {
 	const svc = reset();
-	// a cleric/wizard multiclass: GetBookMask sets the cleric and wizard bits (Actor.cpp:6421)
+	// a cleric/wizard multiclass: GetBookMask sets the cleric and wizard bits (Actor.cpp:6461)
 	const clericWizard = (1 << IE_IWD2_SPELL_CLERIC) | (1 << IE_IWD2_SPELL_WIZARD);
 	// the walk takes the first masked book that holds the spell — cleric, not bard
 	assert.deepEqual(findSpellType("SPWI101", 0, clericWizard, 0, svc), {
@@ -235,7 +235,7 @@ test("a later load does not rebuild the tables (InitSpellbook's `splList` early 
 	assert.equal(loads, afterFirst, "and the second reads nothing (:406–408)");
 });
 
-// ── the wiring: Spellbook::LearnSpell (Spellbook.cpp:469–478) ───────────────
+// ── the wiring: Spellbook::LearnSpell (Spellbook.cpp:468–477) ───────────────
 
 /** An IWD2 spellbook over the port's real resolver (no injected `findSpellType`). */
 function iwd2Book({ services = {} } = {}) {
@@ -244,7 +244,7 @@ function iwd2Book({ services = {} } = {}) {
 	return new Spellbook({ hasFeature: hasSpellList, ...services });
 }
 
-test("LearnSpell files a multi-bit spell on the page the resolver names (Spellbook.cpp:469–478)", () => {
+test("LearnSpell files a multi-bit spell on the page the resolver names (Spellbook.cpp:468–477)", () => {
 	const svc = reset();
 	const book = iwd2Book({ services: svc });
 	const mask = (1 << IE_IWD2_SPELL_PALADIN) | (1 << IE_IWD2_SPELL_WIZARD);

@@ -320,7 +320,7 @@ export function refreshInventoryWindow(window, svc) {
 	set(0x1000003e, gameGetPartyGold({ game: svc.gs.getGame() }));
 
 	// :191–195 — the class title is clastext's LOWER cell, which is a strref
-	// (Control_SetText resolves ints through core->GetString, GUIScript.cpp:1344).
+	// (Control_SetText resolves ints through core->GetString, GUIScript.cpp:1342).
 	const tables = getCommonTables();
 	const classRow = getClassRowName(pc, -1, tables);
 	const lowerRef = tables?.ClassText?.queryFieldAsStrRef?.(classRow, "LOWER") ?? 0;

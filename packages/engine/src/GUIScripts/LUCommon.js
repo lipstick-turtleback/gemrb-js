@@ -434,7 +434,7 @@ export function setupHP(pc, svc, level = null, levelDiff = null) {
 
 /**
  * ApplyFeats (LUCommon.py:459–466) — scripted-feat innates, dispatched by name from
- * Actor::ApplyFeats (Actor.cpp:6219, `RunFunction("LUCommon", "ApplyFeats", …)`).
+ * Actor::ApplyFeats (Actor.cpp:6259, `RunFunction("LUCommon", "ApplyFeats", …)`).
  * IWD2-only upstream (`if not GameCheck.IsIWD2(): return`); elsewhere a silent no-op.
  * On IWD2 it runs IDLUCommon.LearnFeatInnates, which the port had left out (CHU-94). The
  * facade comes first, as for `Game` (dispatchGuiScriptFunction).

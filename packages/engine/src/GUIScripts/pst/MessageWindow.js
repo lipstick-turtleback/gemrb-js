@@ -117,7 +117,7 @@ export function onLoad(svc) {
 		viewAddAlias(portraitWindow, "NOT_DLG", 2, false); // :51
 		portraitWindow.setFlags(WindowFlags.Borderless | ViewFlags.IgnoreEvents, BitOp.OR); // :52
 		// :54–56 GetFrame() → pframe['x'] -= 16 → SetFrame(pframe). View_GetFrame hands Python a
-		// *copy* ({x, y, w, h}, GUIScript.cpp:2174–2182), so the port copies the frame too.
+		// *copy* ({x, y, w, h}, GUIScript.cpp:2175–2183), so the port copies the frame too.
 		const pframe = portraitWindow.Frame(); // :54
 		const frame = { x: pframe.x, y: pframe.y, w: pframe.w, h: pframe.h };
 		frame.x -= 16; // :55
@@ -235,7 +235,7 @@ export function updateControlStatus() {
 	return messageWindow;
 }
 
-/** ToggleMenuWindow (MessageWindow.py:115–116) — PST's is an empty body upstream; kept as one. */
+/** ToggleMenuWindow (MessageWindow.py:120–121) — PST's is an empty body upstream; kept as one. */
 export function toggleMenuWindow() {}
 
 /** Resolve a strref through the SetTooltip binding's own rule (`View_SetTooltip`). */

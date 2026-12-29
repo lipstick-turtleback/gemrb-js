@@ -11,7 +11,7 @@
 // cache…). DirectoryImporter stats the file on every lookup; CachedDirectoryImporter lists the
 // directory once (case-insensitive std::set<path_t, CstrLessCI>) and refreshes on demand.
 // Case resolution is the port's own, not the platform's: `resolveCase` (VFS.js:100–130)
-// mirrors VFS.cpp:318–371 — the prefix must exist exactly and the walk is gated on
+// mirrors VFS.cpp:327–384 — the prefix must exist exactly and the walk is gated on
 // CaseSensitive. Upstream's DirectoryImporter.cpp:15–24 resolves its own path on entry;
 // the port leaves that to the callers' pathJoin (measured, see resources/resource-search.md).
 

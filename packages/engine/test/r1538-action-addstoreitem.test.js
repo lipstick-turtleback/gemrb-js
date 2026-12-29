@@ -1,4 +1,4 @@
-// r1538 — verify AddStoreItem (ActionLinks.js) against upstream Actions.cpp:7816–7838:
+// r1538 — verify AddStoreItem (ActionLinks.js) against upstream Actions.cpp:7844–7866:
 // store missing → ERROR "AddStoreItem: store {} cannot be opened!" + return (:7819–7823);
 // else CreateItemCore(itm, resref1, 1, 0, 0) — failure returns (:7826–7829) —
 // itm->Flags |= int1 (:7830), while(int0--) store->AddItem(itm) (:7834), then

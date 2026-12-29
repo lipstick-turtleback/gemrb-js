@@ -1,9 +1,9 @@
 // r2140 — INV-8: the "can't use this item" strref is the *unsigned* `ieStrRef::INVALID`.
 //
-// Oracle: `ieStrRef Actor::Disabled(...)` (`core/Scriptable/Actor.cpp:10245–10263`) answers
+// Oracle: `ieStrRef Actor::Disabled(...)` (`core/Scriptable/Actor.cpp:10319–10337`) answers
 // `fx->Parameter1` / `fx->IsVariable` — an `ieDword` word — and `ieStrRef::INVALID` is
 // `ieDword(-1)` = `0xFFFFFFFF` (`includes/ie_types.h:35–100`). `Interface::CanUseItemType`
-// then tests `str != ieStrRef::INVALID` (`core/Interface.cpp:2957–2959`). The port returned a
+// then tests `str != ieStrRef::INVALID` (`core/Interface.cpp:2962–2964`). The port returned a
 // JS `-1` from the no-effect fallback and compared `str !== -1`, so an effect whose word is
 // `0xFFFFFFFF` (the unsigned spelling) slipped through the guard and refused nothing — or,
 // with the fallback spelled signed, the two spellings of "no string" disagreed.
@@ -36,7 +36,7 @@ test("r2140 the sentinel is the unsigned all-ones word (ie_types.js:23)", () => 
 	assert.equal(ieStrRef.INVALID >>> 0, 0xffffffff);
 });
 
-test("r2140 an INVALID answer from Disabled refuses nothing (Interface.cpp:2957–2961)", () => {
+test("r2140 an INVALID answer from Disabled refuses nothing (Interface.cpp:2962–2966)", () => {
 	const t = table();
 	const said = [];
 	// the unsigned spelling must not be read as a real string

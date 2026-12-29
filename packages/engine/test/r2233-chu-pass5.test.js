@@ -23,7 +23,7 @@ function lookups(images) {
 	};
 }
 
-test("Button_SetPicture: None clears and never tries the default (GUIScript.cpp:3380–3382)", () => {
+test("Button_SetPicture: None clears and never tries the default (GUIScript.cpp:3381–3383)", () => {
 	const svc = lookups({ NOPORTMD: sprite("NOPORTMD") });
 	const btn = new Button(new Region(0, 0, 10, 10));
 	btn.setPicture(sprite("OLD"));

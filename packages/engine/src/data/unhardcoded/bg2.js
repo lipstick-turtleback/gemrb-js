@@ -2,7 +2,7 @@
 // Upstream: unhardcoded/bg2/ (vendored GemRB engine tables, not game data)
 // Vendored verbatim from GemRB (GPL-2.0-or-later)
 // `unhardcoded/bg2/` of the pinned upstream checkout (commit
-// cf82209b9b668ffb3ff888dc64080214044cc304; see README "Upstream GemRB").
+// 874bf8de63c31a2ef9459548857f9b638f417774; see README "Upstream GemRB").
 // These are GemRB's own engine-distribution files, not game data — the real
 // engine mounts them as lowest-priority resource sources (Interface.cpp:328-401).
 //
@@ -42,6 +42,8 @@ FIREBALL3  SPFLAMES   SPFIREPI   *          EFF_M21	*	0
 # SOUND1: explosion sound
 # SOUND2: area/secondary sound
 # FLAGS: area projectile flags (APFlags, see Projectile.h)
+
+// See gemrb/docs/en/Tables/areapro.txt for a detailed explanation
 `,
 	"at2xlvl.spl": {
 		b64: "U1BMIFYxICAAAAAAf5aYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf5aYAAAAAAAAAAAAAAAAAHIAAAABAJoAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAL8AAQDIAAAAAAAAAAAAHgAAAGQAV0hPQU1JAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL8AAQDIAAAAAQAAAAAAHgAAAGQAV0hPQU1JAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
@@ -69,7 +71,7 @@ FIREBALL3  SPFLAMES   SPFIREPI   *          EFF_M21	*	0
 0x1206     MDR1       MDR1       MDR1       MDR1       12         7          BR         *
 0x1207     MDR1       MDR1       MDR1       MDR1       12         7          MC         *
 0x1208     MDR1       MDR1       MDR1       MDR1       12         7          PU         *
-0x1300     MDEM       MDEM       MDEM       MDEM       20         4          0          *
+0x1300     MDEM       MDEM       MDEM       MDEM       20         4          1          *
 0x2000     MSIR       MSIR       MSIR       MSIR       2          2          0          +
 0x2100     UVOL       UVOL       UVOL       UVOL       2          2          1          *
 0x2200     MOGM       MOGM       MOGM       MOGM       2          2          0          S
@@ -103,7 +105,7 @@ FIREBALL3  SPFLAMES   SPFIREPI   *          EFF_M21	*	0
 0x5013     CIFB1      CIFB2      CIFB3      CIFC4      0          2          0          S
 0x502F     MBE1       MBE1       MBE1       MBE1       9          2          1          *
 0x5100     CHMB1      CHMB2      CHMB3      CHMF4      0          2          0          L
-0x5101     CEMB1      CEMB2      CEMB3      CHMF4      0          2          0          M
+0x5101     CEMB1      CEMB2      CEMB3      CEMF4      0          2          0          M
 0x5102     CDMB1      CDMB2      CDMB3      CDMF4      0          2          0          S
 0x5103     CIMB1      CIMB2      CIMB3      CIMF4      0          2          0          S
 0x5110     CHFB1      CHFB2      CHFB3      CHFF4      0          2          0          N
@@ -177,11 +179,11 @@ FIREBALL3  SPFLAMES   SPFIREPI   *          EFF_M21	*	0
 0x6314     CIFB1      CIFT2      CIFB3      CIFF4      0          2          0          S
 0x6315     CHFB1      CHFT2      CHFT3      CHFF4      0          2          0          N
 0x6400     UDRZ1      UDRZ1      UDRZ1      UDRZ1      6          2          0          *
-0x6401     UELM1      UELM1      UELM1      UELM1      6          2          1          *
+0x6401     UELM1      UELM1      UELM1      UELM1      6          2          1          L
 0x6402     CMNK1      CMNK1      CMNK1      CMNK1      6          2          0          M
-0x6403     MSKL1      MSKL1      MSKL1      MSKL1      6          2          1          M
+0x6403     MSKL1      MSKL1      MSKL1      MSKL1      6          2          0          M
 0x6404     USAR1      USAR1      USAR1      USAR1      6          2          1          *
-0x6405     MDGU1      MDGU1      MDGU1      MDGU1      6          2          0          M
+0x6405     MDGU1      MDGU1      MDGU1      MDGU1      6          2          0          L
 0x6406     MDGU1      MDGU1      MDGU1      MDGU1      6          4          0          L
 0x6500     CHMM1      CHMB2      CHMB3      CHMC4      0          2          0          L
 0x6510     CHFM1      CHFB2      CHFB3      CHFC4      0          2          0          N
@@ -209,8 +211,8 @@ FIREBALL3  SPFLAMES   SPFIREPI   *          EFF_M21	*	0
 0x7501     MDOP       MDOP       MDOP       MDOP       14         2          GR         *
 0x7600     METT       METT       METT       METT       14         2          1          *
 0x7700     MGHL       MGHL       MGHL       MGHL       14         2          1          *
-0x7701     MGHL       MGHL       MGHL       MGHL       14         2          1          *
-0x7702     MGHL       MGHL       MGHL       MGHL       14         2          RE         *
+0x7701     MGHL       MGHL       MGHL       MGHL       14         2          RE         *
+0x7702     MGHL       MGHL       MGHL       MGHL       14         2          GA         *
 0x7703     MSHD       MSHD       MSHD       MSHD       4          2          1          *
 0x7704     MSHD       MSHD       MSHD       MSHD       4          2          1          *
 0x7800     MGIB       MGIB       MGIB       MGIB       14         2          1          *
@@ -245,14 +247,14 @@ FIREBALL3  SPFLAMES   SPFIREPI   *          EFF_M21	*	0
 0x7F06     MDJL       MDJL       MDJL       MDJL       4          2          1          *
 0x7F07     MGLC       MGLC       MGLC       MGLC       4          2          1          *
 0x7F08     MOTY       MOTY       MOTY       MOTY       4          4          1          *
-0x7F09     MSAH       MSAH       MSAH       MSAH       4          2          1          *
+0x7F09     MSAH       MSAH       MSAH       MSAH       4          2          1          +
 0x7F0A     MGCP       MGCP       MGCP       MGCP       4          2          1          *
 0x7F0B     MGCL       MGCL       MGCL       MGCL       4          2          1          *
-0x7F0C     MKUO       MKUO       MKUO       MKUO       4          2          1          *
+0x7F0C     MKUO       MKUO       MKUO       MKUO       4          2          1          +
 0x7F0D     MLIC       MLIC       MLIC       MLIC       4          2          1          *
 0x7F0E     MDLI       MDLI       MDLI       MDLI       4          2          1          *
 0x7F0F     MTRS       MTRS       MTRS       MTRS       4          2          1          *
-0x7F10     MRAK       MRAK       MRAK       MRAK       4          2          1          *
+0x7F10     MRAK       MRAK       MRAK       MRAK       4          2          1          +
 0x7F11     MUMB       MUMB       MUMB       MUMB       4          2          1          *
 0x7F12     MVAM       MVAM       MVAM       MVAM       4          2          1          *
 0x7F13     MSNK       MSNK       MSNK       MSNK       4          2          1          *
@@ -265,10 +267,10 @@ FIREBALL3  SPFLAMES   SPFIREPI   *          EFF_M21	*	0
 0x7F20     AGRO       AGRO       AGRO       AGRO       4          2          1          *
 0x7F21     APHE       APHE       APHE       APHE       4          2          1          *
 0x7F22     MVAF       MVAF       MVAF       MVAF       4          2          1          *
-0x7F23     MSAT       MSAT       MSAT       MSAT       4          2          1          *
+0x7F23     MSAT       MSAT       MSAT       MSAT       4          2          1          +
 0x7F24     NPIR       NPIR       NPIR       NPIR       4          2          1          *
 0x7F27     MDRO       MDRO       MDRO       MDRO       4          2          1          *
-0x7F28     MKUL       MKUL       MKUL       MKUL       15         2          1          *
+0x7F28     MKUL       MKUL       MKUL       MKUL       15         2          1          +
 0x7F29     MFDR       MFDR       MFDR       MFDR       4          2          1          *
 0x7F2A     NSAI       NSAI       NSAI       NSAI       4          2          1          *
 0x7F2B     MMAX       MMAX       MMAX       MMAX       14         2          1          *
@@ -290,7 +292,7 @@ FIREBALL3  SPFLAMES   SPFIREPI   *          EFF_M21	*	0
 0x7F3B     MSOL       MSOL       MSOL       MSOL       4          2          1          *
 0x7F3C     MASL       MASL       MASL       MASL       4          2          1          *
 0x7F3D     MMEL       MMEL       MMEL       MMEL       21         2          1          *
-0x7F3E     MFIG       MFIG       MFIG       MFIG       4          3          1          *
+0x7F3E     MFIG       MFIG       MFIG       MFIG       4          3          1          +
 0x8000     MGNL       MGNL       MGNL       MGNL       2          2          0          +
 0x8100     MHOB       MHOB       MHOB       MHOB       2          2          0          +
 0x8200     MKOB       MKOB       MKOB       MKOB       2          2          0          +
@@ -376,16 +378,16 @@ FIREBALL3  SPFLAMES   SPFIREPI   *          EFF_M21	*	0
 0xE900     MSAL       MSAL       MSAL       MSAL       9          2          1          *
 0xE910     MSA2       MSA2       MSA2       MSA2       9          2          1          *
 0xEA00     MSHR       MSHR       MSHR       MSHR       9          2          1          *
-0xEA10     MSH1       MSH1       MSH1       MSH1       9          2          1          *
-0xEA20     MSH2       MSH2       MSH2       MSH2       9          2          1          *
-0xEB00     MSKT       MSKT       MSKT       MSKT       9          2          1          *
-0xEB10     MSKA       MSKA       MSKA       MSKA       9          2          1          *
+0xEA10     MSHD       MSHD       MSHD       MSHD       4          2          1          *
+0xEA20     MSHD       MSHD       MSHD       MSHD       4          2          1          *
+0xEB00     MSKT       MSKT       MSKT       MSKT       9          2          1          +
+0xEB10     MSKA       MSKA       MSKA       MSKA       9          2          1          +
 0xEB20     MSKB       MSKB       MSKB       MSKB       9          2          1          *
 0xEC00     MWIG       MWIG       MWIG       MWIG       9          2          1          *
 0xEC10     MWI2       MWI2       MWI2       MWI2       9          2          1          *
 0xEC20     MWI3       MWI3       MWI3       MWI3       9          2          1          *
-0xED00     MYU1       MYU1       MYU1       MYU1       9          2          1          *
-0xED10     MYU2       MYU2       MYU2       MYU2       16         2          1          *
+0xED00     MYU1       MYU1       MYU1       MYU1       9          2          1          +
+0xED10     MYU2       MYU2       MYU2       MYU2       16         2          1          +
 0xED20     MYU3       MYU3       MYU3       MYU3       16         2          1          *
 0xEE00     MZO2       MZO2       MZO2       MZO2       9          2          1          *
 0xEE10     MZO3       MZO3       MZO3       MZO3       9          2          1          *
@@ -410,17 +412,20 @@ NORMAL     0x2f       0x1000     0xffff     0
 PURPLE     0x2d       0x4300     0x43ff     0
 MSKEL      0x25       0x5403     0x5403     1
 DOOMG      0x22       0x5405     0x5406     1
+NOHELMET   0x2f       0x6401     0x6402     0x2000
 MSKEL      0x25       0x6403     0x6403     1
 DOOMG      0x22       0x6405     0x6406     1
 YELLOW     0x32       0x7300     0x73ff     0
+AIR        0x32       0x7320     0x7321     2
 PURPLE     0x3c       0x7500     0x75ff     0
 YELLOW     0x32       0x7600     0x76ff     1
 BLACK      0x66       0x7700     0x77ff     1
-SLI_GR     7          0x7900     0x7900     1
-SLI_OL     0x24       0x7901     0x7901     1
-SLI_MU     0x33       0x7902     0x7902     1
-SLI_OC     0x25       0x7903     0x7903     1
-SLIME      0x1b       0x7904     0x7904     1
+SHADOW     0x66       0x7703     0x7703     3
+SLI_GR     7          0x7900     0x7900     3
+SLI_OL     0x24       0x7901     0x7901     3
+SLI_MU     0x33       0x7902     0x7902     3
+SLI_OC     0x25       0x7903     0x7903     3
+SLIME      0x1b       0x7904     0x7904     3
 SPIDER     0x33       0x7a00     0x7aff     1
 ZOMBIE     0x25       0x7c00     0x7cff     1
 MTRO       0x33       0x7f00     0x7f00     0
@@ -429,6 +434,7 @@ MIGO       0x1a       0x7f04     0x7f04     1
 MGLC       0x5d       0x7f07     0x7f07     0
 MTRS       0x32       0x7f0f     0x7f0f     0
 MBES       0x3d       0x7f15     0x7f15     0
+MMIS       0x2f       0x7f35     0x7f35     2
 MCAR       0x38       0xa100     0xa1ff     0
 UNDEAD     0x66       0xe300     0xe3ff     1
 MWWE       0x38       0xef00     0xefff     1
@@ -622,6 +628,7 @@ TA_LB_OPTIONS		0xd7d7d7ff
 TA_LB_HOVER		0xffb400ff
 TA_LB_SELECTED		0x376400ff
 EMPTYCONTAINER		0xd7d7beff
+TA_LB_SPOKEN		0xa4a4a4ff
 
 # To add a new color apart of adding it here you must add also the following changes:
 # On the file DisplayMessage.h put the name of the color at the end of the enum.
@@ -1097,6 +1104,7 @@ TURN_SECONDS    60
 ATTACK_ROUND    100
 FADE_RESET      150  # known by RE, 300 in the original double ticks
 FADE_DEFAULT    20
+STARTING_TIME   0
 `,
 	"gemprjtl.ids": `IDS V1.0
 8 AXEFLM
@@ -1232,7 +1240,7 @@ TooltipSpeed = 10
 INIConfig = baldur.ini
 
 ; Palette bitmaps in various widths
-Palette16 = MPALETTE
+Palette12 = MPALETTE
 Palette32 = MPALETTE
 Palette256 = MPAL256
 
@@ -1624,6 +1632,16 @@ MISC89	*   	10222	3
 SW1H13	XAN	10220	2
 AROW14	ELDOTH	10221	2
 
+// This table lists special items and their extra properties.
+// Columns:
+//   USER   - the scripting name of the playable character
+//   STRREF - the displayed string
+//   FLAGS - usability bitfield
+//     1 - named actor cannot remove it
+//     2 - anyone else cannot equip it
+//     4 - can only swap it for something else
+//     8 - can only be equipped in eye slots (pst-only)
+//     16 - can only be equipped in ear slots (pst-only)
 `,
 	"itemsnd.2da": `2DA V1.0
 *
@@ -1671,6 +1689,13 @@ DEFAULT   GAM_21B    GAM_21A  *       *        *        *        *
 LEATHER   GAM_15B    GAM_15A  *       *        *        *        *
 CHAIN     GAM_16B    GAM_16A  *       *        *        *        *
 PLATE     GAM_17B    GAM_17A  *       *        *        *        *
+
+// This table assigns sounds to item types defined by itemtype.2da.
+// The last four itemtypes are mandatory and reserved for armourlevel based sounds of body armors.
+// Columns:
+//    Sound resource references for the inventory TAKE and the DROP sound.
+//    The remaining ones are set in weapons for swing sounds.
+// Rows: Item types. They must follow the item types in itemtype.2da.
 `,
 	"itemspec.2da": `2DA V1.0
 *
@@ -1723,6 +1748,8 @@ WAND       0          0          0          0          0          0          0  
 BAG        0          0          0          0          0          0          0          0          0          0          0          0          0          1          0          
 BOOK       0          0          0          0          0          0          0          0          0          0          0          0          0          0          0          
 FAMILIAR   0          0          0          0          0          0          0          0          0          0          0          0          0          0          0          
+
+// See gemrb/docs/en/Tables/itemtype.txt for a detailed explanation
 `,
 	"itemuse.2da": `2DA V1.0
 0
@@ -1731,6 +1758,14 @@ FAMILIAR   0          0          0          0          0          0          0  
 1   ALIGNMENT   aligns      3       5       0
 2   RACE        racetext    0       0       0
 3   CLASS       classes     0       2       0
+
+// This table lists the item usability flags.
+// Columns:
+//   STAT   - the stat which affects the bits
+//   FILE   - the file which contains the usability values assigned to the stat values
+//   MCOL   - the stat values
+//   VCOL   - the usability values
+//   WHICH  - which bitfield group is affected (could be only 0 or 1, since the ITM format only has two)
 `,
 	"k_bn_d.2da": `2DA V1.0
 *
@@ -1823,6 +1858,14 @@ INVOKER     3015       9569       12786      0x800
 NECROMANCER 12744      9570       12787      0x1000     
 TRANSMUTER  12745      9571       12788      0x2000     
 WILDMAGE    54893      54892      54894      0x8000
+
+// This table lists the mage schools pickable in the game.
+// Columns:
+//   NAME_REF  - the name of the mage school
+//   CAP_REF   - the capitalized name of the mage school
+//   DESC_REF  - the description of the mage school
+//   KIT       - the mage school kit value (also used as usability flag)
+//   EXCLUSION - the exclusion bitmask (iwd2 only)
 `,
 	"modal.2da": `2DA V1.0
 *
@@ -1945,6 +1988,13 @@ ICESHIELD1      FSHIBC1		0		0
 ICESHIELD2      FSHIBC2		1		0
 TORTOISE        TSHELLC		0		0
 DEATHARMOR      DARMORC		0		0
+
+// This table lists the hardcoded overlay animations.
+// Columns:
+//   - VVC: the associated VVC file
+//   - UNDER: affects Z-ordering; 1 if it should be drawn as a shield (below the actor), 0 if it should be drawn as an overlay
+//   - FLAGS: bit 0 enables drawing of the overlay for invisible creatures
+// Rows: resrefs for each overlay type (the slots are mandatory)
 `,
 	"pdolls.2da": `2DA V1.0
 *
@@ -1960,11 +2010,11 @@ DEATHARMOR      DARMORC		0		0
 0x5100     CHMF1INV   CHMF2INV   CHMF3INV   CHMC4INV   L 
 0x5101     CEMF1INV   CEMF2INV   CEMF3INV   CEMC4INV   M 
 0x5102     CDMF1INV   CDMF2INV   CDMF3INV   CDMC4INV   S 
-0x5103     CIMF1INV   CIMF2INV   CIMF3INV   CIMC4INV   H 
+0x5103     CIMF1INV   CIMF2INV   CIMF3INV   CIMF4INV   H
 0x5110     CHFF1INV   CHFF2INV   CHMF3INV   CHMC4INV   N 
 0x5111     CEFF1INV   CEFF2INV   CEMF3INV   CEMC4INV   M 
 0x5112     CDMF1INV   CDMF2INV   CDMF3INV   CDMC4INV   S 
-0x5113     CIFF1INV   CIFF2INV   CIMF3INV   CIMC4INV   S 
+0x5113     CIFF1INV   CIFF2INV   CIFF3INV   CIFF4INV   S
 0x5200     CHMW1INV   CHMW2INV   CHMW3INV   CHMW4INV   L 
 0x5201     CEMW1INV   CEMW2INV   CEMW3INV   CEMW4INV   M 
 0x5202     CDMW1INV   CDMW2INV   CDMW3INV   CDMW4INV   S 
@@ -1980,30 +2030,30 @@ DEATHARMOR      DARMORC		0		0
 0x5310     CHFT1INV   CHMT2INV   CHMF3INV   CHMF4INV   N 
 0x5311     CEFT1INV   CEMT2INV   CEMF3INV   CEMF4INV   M 
 0x5312     CDMT1INV   CDMT2INV   CDMF3INV   CDMF4INV   S 
-0x5313     CIFT1INV   CIMT2INV   CIMF3INV   CIMF4INV   S 
+0x5313     CIFT1INV   CIFT2INV   CIFF3INV   CIFF4INV   S
 0x6000     CHMC1INV   CHMC2INV   CHMC3INV   CHMC4INV   L 
 0x6001     CEMC1INV   CEMC2INV   CEMC3INV   CEMC4INV   M 
 0x6002     CDMC1INV   CDMC2INV   CDMC3INV   CDMC4INV   S 
 0x6003     CIMC1INV   CIMC2INV   CIMC3INV   CIMC4INV   H 
-0x6004     CIMC1INV   CIMC2INV   CIMC3INV   CIMC4INV   H
+0x6004     CGMC1INV   CGMC2INV   CGMC3INV   CGMC4INV   H
 0x6005     COMC1INV   COMC2INV   COMC3INV   COMC4INV   L
 0x6010     CHFC1INV   CHFC2INV   CHFC3INV   CHFC4INV   N
 0x6011     CEFC1INV   CEFC2INV   CEFC3INV   CEFC4INV   M
-0x6012     CDMC1INV   CDMC2INV   CDMC3INV   CDMC4INV   S
+0x6012     CDFC1INV   CDFC2INV   CDFC3INV   CDFC4INV   S
 0x6013     CIFC1INV   CIFC2INV   CIFC3INV   CIFC4INV   S
-0x6014     CIFC1INV   CIFC2INV   CIFC3INV   CIFC4INV   S
+0x6014     CGFC1INV   CGFC2INV   CGFC3INV   CGFC4INV   S
 0x6015     COFC1INV   COFC2INV   COFC3INV   COFC4INV   N
 0x6100     CHMF1INV   CHMF2INV   CHMF3INV   CHMF4INV   L
 0x6101     CEMF1INV   CEMF2INV   CEMF3INV   CEMF4INV   M
 0x6102     CDMF1INV   CDMF2INV   CDMF3INV   CDMF4INV   S
 0x6103     CIMF1INV   CIMF2INV   CIMF3INV   CIMF4INV   H
-0x6104     CIMF1INV   CIMF2INV   CIMF3INV   CIMF4INV   H
+0x6104     CGMF1INV   CGMF2INV   CGMF3INV   CGMF4INV   H
 0x6105     COMF1INV   COMF2INV   COMF3INV   COMF4INV   L
 0x6110     CHFF1INV   CHFF2INV   CHFF3INV   CHFF4INV   N
 0x6111     CEFF1INV   CEFF2INV   CEFF3INV   CEFF4INV   M
-0x6112     CDMF1INV   CDMF2INV   CDMF3INV   CDMF4INV   S
+0x6112     CDFF1INV   CDFF2INV   CDFF3INV   CDFF4INV   S
 0x6113     CIFF1INV   CIFF2INV   CIFF3INV   CIFF4INV   S
-0x6114     CIFF1INV   CIFF2INV   CIFF3INV   CIFF4INV   S
+0x6114     CGFF1INV   CGFF2INV   CGFF3INV   CGFF4INV   S
 0x6115     COFF1INV   COFF2INV   COFF3INV   COFF4INV   N
 0x6200     CHMW1INV   CHMW2INV   CHMW3INV   CHMW4INV   L
 0x6201     CEMW1INV   CEMW2INV   CEMW3INV   CEMW4INV   M
@@ -2013,21 +2063,21 @@ DEATHARMOR      DARMORC		0		0
 0x6205     COMW1INV   COMW2INV   COMW3INV   COMW4INV   L
 0x6210     CHFW1INV   CHFW2INV   CHFW3INV   CHFW4INV   N
 0x6211     CEFW1INV   CEFW2INV   CEFW3INV   CEFW4INV   M
-0x6212     CIFT1INV   CIFT2INV   CIFT3INV   CIFT4INV   S
-0x6213     CIFT1INV   CIFT2INV   CIFT3INV   CIFT4INV   S
-0x6214     CIFT1INV   CIFT2INV   CIFT3INV   CIFT4INV   S
+0x6212     CDMW1INV   CDMW2INV   CDMW3INV   CDMW4INV   S
+0x6213     CDMW1INV   CDMW2INV   CDMW3INV   CDMW4INV   S
+0x6214     CGFW1INV   CGFW2INV   CGFW3INV   CGFW4INV   S
 0x6215     COFW1INV   COFW2INV   COFW3INV   COFW4INV   N
 0x6300     CHMT1INV   CHMT2INV   CHMF3INV   CHMF4INV   L
 0x6301     CEMT1INV   CEMT2INV   CEMF3INV   CEMF4INV   M
 0x6302     CDMT1INV   CDMT2INV   CDMF3INV   CDMF4INV   S
 0x6303     CIMT1INV   CIMT2INV   CIMF3INV   CIMF4INV   H
-0x6304     CIMT1INV   CIMT2INV   CIMF3INV   CIMF4INV   H
+0x6304     CGMT1INV   CGMT2INV   CGMF3INV   CGMF4INV   H
 0x6305     COMT1INV   COMT2INV   COMF3INV   COMF4INV   L
 0x6310     CHFT1INV   CHFT2INV   CHFF3INV   CHFF4INV   N
 0x6311     CEFT1INV   CEFT2INV   CEFF3INV   CEFF4INV   M
-0x6312     CDMT1INV   CDMT2INV   CDMF3INV   CDMF4INV   S
+0x6312     CDFT1INV   CDFT2INV   CDFF3INV   CDFF4INV   S
 0x6313     CIFT1INV   CIFT2INV   CIFF3INV   CIFF4INV   S
-0x6314     CIFT1INV   CIFT2INV   CIFF3INV   CIFF4INV   S
+0x6314     CGFT1INV   CGFT2INV   CGFF3INV   CGFF4INV   S
 0x6315     COFT1INV   COFT2INV   COFT3INV   COFT4INV   N
 0x6402     CMNKINV    CHMT2INV   CHMF3INV   CHMF4INV   M
 0x6500     CHMM1INV   CHMT2INV   CHMF3INV   CHMF4INV   L
@@ -2054,6 +2104,11 @@ DEATHARMOR      DARMORC		0		0
 0xC300     ARATINV    ARATINV    ARATINV    ARATINV    S
 0xC400     ASQUINV    ASQUINV    ASQUINV    ASQUINV    S
 0xE900     MSALINV    MSALINV    MSALINV    MSALINV    L
+
+// This table lists the paperdolls linked to each avatar animation ID.
+// Columns:
+//   LEVEL1-4 - the paperdoll for each armour level
+//   SIZE     - the size suffix (for equipment layers)
 `,
 	"pictures.2da": `2DA V1.0
 -1
@@ -2106,6 +2161,14 @@ SAFANA        2          4	12	60	60
 SHARTEL       2          4	84	66	21
 SKIE          2          0	12	66	45
 VICONIA       2          79	83	54	60
+
+// This table lists the default avatar colours associated with portrait files.
+// Columns:
+//   GENDER - male of female portrait (the gender stat)
+//   HAIR   - the default hair colour
+//   SKIN   - the default skin colour
+//   MAJOR  - the default major armor colour
+//   MINOR  - the default minor armor colour
 `,
 	"proftype.2da": `2DA V1.0
 -1
@@ -2142,6 +2205,9 @@ VICONIA       2          79	83	54	60
 29_SPEAR   3
 30_HALBERD 3
 
+// This table contains itemtype->weapon proficiency mapping.
+// The weapon proficiency index is not a stat number.
+// The row names are item types and need to be continuous from zero.
 `,
 	"qslot2.2da": `2DA V1.0
 100
@@ -2171,6 +2237,12 @@ FIGHTER_MAGE_CLERIC 6          3          4          2          8          9    
 CLERIC_RANGER       6          0          3          2          8          9          11         12         13
 SORCERER            3          4          5          2          8          9          11         12         13
 MONK                18         14         22         0          8          9          11         12         13
+
+// This table contains the default action buttons based on class.
+// This file is inherited from IWD2, although IWD2 uses a slightly different version.
+// The columns of the table contain the nine modifiable actions for each class.
+// A value of 100 means an unavailable slot.
+// The values may be 0-31, and represent the first 32 rows of guibtact.2da
 `,
 	"racetext.2da": `2DA V1.0
 -1
@@ -2229,6 +2301,8 @@ RNDMAG     RNDMAGIC   RNDMAGIC
 RNDSCR     RNDSCROL   RNDSCROL
 RNDTRE     RNDTREAS   RNDTREAS
 RNDWEP     RNDWEP     RNDWEP
+
+// See gemrb/docs/en/Tables/randitem.txt for a detailed explanation
 `,
 	"rest.spl": {
 		b64: "U1BMIFYxICDUIAEAf5aYAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAD/////f5aYAAAAAAAAAAAAAAAAAHIAAAABAJoAAAAAAAAAAQACAAAAAAAAAAAAAQAoAAEAAAAAAAYAAAAAAAEAAQAAAAEAAQABADwBAgAAAAAAAAAAAAkCAAAAAGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
@@ -2244,6 +2318,12 @@ RNDWEP     RNDWEP     RNDWEP
 5          RESTDUNG  	DAYNITE NITEDAY 
 6          RESTDUNG  	DAYNITE NITEDAY 
 7          RESTDUNG  	DAYNITE NITEDAY 
+
+// This table lists the resting and day/night switching movie resources.
+// The resting movie index is determined by 3 bits of the areatype. (CITY/FOREST/DUNGEON).
+// Day/night switching occurs only for areas marked by the EXTENDED_NIGHT flag (also in areatype).
+// The original engine showed only a single switching movie (for a city environment), but
+// GemRB allows for 8 different movies (based on the areatype bit combinations).
 `,
 	"reverbs.2da": `2DA V1.0
 *
@@ -2651,6 +2731,8 @@ Auto-Save
 3          Auto-Save-TOB  0          
 4          Quick-Save-TOB 1          
 5          Final-Save-TOB 0          
+
+// lists save game names and prefixes used by the SaveGame() action
 `,
 	"script.2da": `2DA V1.0
 0
@@ -2660,6 +2742,16 @@ MAX_OBJECT_NESTING        5
 ADDITIONAL_RECT           0
 EXTRA_PARAMETERS_COUNT    0
 TRIGGER_POINT             0
+
+// Details of how script and dialog file objects and triggers should be parsed.
+// Rows:
+//   OBJECT_IDS_COUNT   - the count and names of the IDS identifiers (ea, general, race...)
+//   MAX_OBJECT_NESTING - the maximum number of object filters
+//   ADDITIONAL_RECT    - 1 if the object has an additional rectangle parameter
+//   EXTRA_PARAMETERS_COUNT  - the number of IDS after the string parameter
+//   TRIGGER_POINT      - 1 if the triggers contain an extra point parameter
+//   DIALOG_IDS_ORDER   - iwd2 uses a different evaluation order in dialogs
+//   DIALOG_IDS_COUNT   - as above, OBJECT_IDS_COUNT for dialogs
 `,
 	"shtable.2da": `2DA V1.0
 *
@@ -2717,6 +2809,9 @@ MOVE_SILENTLY    9600        9461        27
 HIDE_IN_SHADOWS  9601        34120       135
 DETECT_ILLUSION  34123       34121       136
 SET_TRAPS        34124       34122       137
+
+// a table with extra data about thieving skills: ID and several string
+// references. It is referenced by clskills.2da (THIEFSKILL).
 `,
 	"slottype.2da": `2DA V1.0
 *
@@ -2760,6 +2855,8 @@ SET_TRAPS        34124       34122       137
 32         -1         44         *          12013      0        1      35
 33         -1         45         *          12013      0        1      36
 34         0          0          *          0          3        0      37
+
+// See gemrb/docs/en/Tables/slottype.txt for a detailed explanation
 `,
 	"snow.spl": {
 		b64: "U1BMIFYxICAAAAAAf5aYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAf5aYAAAAAAAAAAAAAAAAAHIAAAABAJoAAAAAAAAAAAAAAAAAAAAAAAAABQAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAEABAgACAAAAAAAAAAEAAAAAAGQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA==",
@@ -2851,11 +2948,29 @@ SPPR502 8      27      0
 SPPR514 24     4       12
 SPPR607 8      999     0
 SPWI207 32     0       0
+
+// This table lists spells with special properties or extra data.
+// Columns
+//  - FLAGS is the bit mask of the spell's properties:
+//    1 - spells with identification properties
+//    2 - spells that can be used while silenced
+//    4 - spells that can't be cast during a wild surge
+//    8 - spells that are autocast on rest (targeting individual pcs)
+//   16 - spells that are autocast on rest (whole party AOE like mass cure wounds)
+//   32 - spells that require their ability header targets changed to area (knock)
+//   64 - spells that can target dead actors despite its target type being 1 (pst)
+//  128 - spells that should not be copied to simulacra
+//
+// - AMOUNT and BONUS_LIMIT are currently only used for healing on rest. The
+//  first holds the expected value of the healing die (eg. 2d8), the other
+//  the caster level bonus limit (iwd2 cure light wounds adds up to +5).
+//
+// See also: HasSpecialSpell, CheckSpecialSpell
 `,
 	"splwizkn.2da": `2DA V1.0
 0
         1   2   3   4   5   6   7   8   9
-1       7   6   5   5   4   4   3   2   2
+1       2   0   0   0   0   0   0   0   0
 2       7   6   5   5   4   4   3   2   2
 3       7   6   5   5   4   4   3   2   2
 4       7   6   5   5   4   4   3   2   2
@@ -2915,6 +3030,18 @@ SPWI207 32     0       0
 0x8000     11         13
 0x8200     13         12
 0xeb00      8          7
+
+// This table enables overriding stance animations for specified avatars.
+//
+// Columns:
+//   STANCE - the stance ID to override
+//   OVERRIDE - the stance ID to use instead
+//
+// Each row can be used to override one stance for one animation. If you need to override
+// multiple stances for the same animations, add one row for each override.
+//
+// Example (Kobold from BG1 - don't use ATTACK_JAB because that animation is for SHOOT):
+// 0x8200     13         12
 `,
 	"start.2da": `2DA V1.0
 *
@@ -3163,8 +3290,18 @@ DEMONDEVA   1
 *
          0 1 2 3 4 5 6 7 8 9 a b c d e f
 PASSABLE 8 1 1 1 1 1 1 1 0 1 8 1 0 8 3 1
-COST  10 4
 SOUND * WAL_04 WAL_MT WAL_02 WAL_05 WAL_06 WAL_01 WAL_03 * WAL_02 * WAL_01 * * * WAL_04
+
+// This table describes how the pathfinder must handle searchmap values.
+//
+// The first row contains 16 bitfields, one for each search map value.
+// 1 - passable (can walk through)
+// 2 - travel region
+// 4 - opaque (can't see through)
+// 8 - sidewall (blocks sight specially)
+//
+// The second row defines the walk sound per value (terrain type).
+// If present, it's used instead of the one defined by an actor's animation.
 `,
 	"thiefscl.2da": `2DA V1.0
 0

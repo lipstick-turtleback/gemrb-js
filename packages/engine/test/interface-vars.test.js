@@ -1,4 +1,4 @@
-// InitializeVarsWithINI (Interface.cpp:2308–2377) — defaults.ini seeding with cfg
+// InitializeVarsWithINI (Interface.cpp:2313–2382) — defaults.ini seeding with cfg
 // priority, the special cases, and the resolution fallback.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -78,7 +78,7 @@ test("Darkvision=0 copies Infravision=0 (:2365–2367)", () => {
 	assert.equal(dictionary.get("Infravision"), 0);
 });
 
-test("Cheats=1 enables the cheat keys (:2355–2357, Interface.h:705)", () => {
+test("Cheats=1 enables the cheat keys (:2355–2357, Interface.h:712)", () => {
 	const dictionary = new Map();
 	const config = mkConfig();
 	captureLogs(() => initializeVarsWithINI({ dictionary, config, defaultsText: DEFAULTS }));

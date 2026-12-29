@@ -6,7 +6,7 @@ import test from "node:test";
 import { skillStatsTable } from "../src/core/Scriptable/Actor.js";
 import { Actor, GameData, GFFlags, IE, IE_INV_ITEM, Inventory, raceID2Name } from "../src/index.js";
 
-test("GetHighestLevel max of warrior levels (Actor.cpp:2469–2477)", () => {
+test("GetHighestLevel max of warrior levels (Actor.cpp:2472–2480)", () => {
 	const a = new Actor();
 	a.BaseStats[IE.IE_LEVEL] = 3;
 	a.BaseStats[IE.IE_LEVEL2] = 7;
@@ -14,7 +14,7 @@ test("GetHighestLevel max of warrior levels (Actor.cpp:2469–2477)", () => {
 	assert.equal(a.getHighestLevel(), 7);
 });
 
-test("GetSubRace race/subrace mangling (Actor.cpp:2479–2489)", () => {
+test("GetSubRace race/subrace mangling (Actor.cpp:2482–2492)", () => {
 	const a = new Actor();
 	a.Modified[IE.IE_RACE] = 2;
 	assert.equal(a.getSubRace(), 2, "non-IWD2 plain race");
@@ -25,7 +25,7 @@ test("GetSubRace race/subrace mangling (Actor.cpp:2479–2489)", () => {
 	assert.equal(a.getSubRace(), 2, "no subrace → plain");
 });
 
-test("GetCGGender illusionary master lookup (Actor.cpp:2491–2501)", () => {
+test("GetCGGender illusionary master lookup (Actor.cpp:2494–2504)", () => {
 	const a = new Actor();
 	a.Modified[IE.IE_SEX] = 1;
 	assert.equal(a.getCGGender(), 1);
@@ -37,7 +37,7 @@ test("GetCGGender illusionary master lookup (Actor.cpp:2491–2501)", () => {
 	assert.equal(a.getCGGender(), 2, "master gender");
 });
 
-test("GetSkillStat skill table lookup (Actor.cpp:2503–2507)", () => {
+test("GetSkillStat skill table lookup (Actor.cpp:2506–2510)", () => {
 	// `skillstats` is the InitActorTables file-static (Actor.cpp:72–73, 2168–2190), i.e. the
 	// module table — the instance field this test used to set was never assigned by any code
 	// (wave-14 S1-02).
@@ -57,7 +57,7 @@ test("GetSkillStat skill table lookup (Actor.cpp:2503–2507)", () => {
 
 // ── caster level (round 496) ────────────────────────────────────────────────
 
-test("GetBaseCasterLevel priest/wizard class resolution (Actor.cpp:2509–2537)", () => {
+test("GetBaseCasterLevel priest/wizard class resolution (Actor.cpp:2512–2540)", () => {
 	const a = new Actor();
 	a.services = { getClericLevel: () => 5, getMageLevel: () => 0 };
 	assert.equal(a.getBaseCasterLevel(2), 5, "priest → cleric"); // IE_SPL.PRIEST
@@ -68,7 +68,7 @@ test("GetBaseCasterLevel priest/wizard class resolution (Actor.cpp:2509–2537)"
 	assert.equal(a.getBaseCasterLevel(1), 7, "wizard → mage"); // IE_SPL.WIZARD
 });
 
-test("CastingLevelBonus (Actor.cpp:5276–5294) + GetCasterLevel (Actor.cpp:5296–5300)", () => {
+test("CastingLevelBonus (Actor.cpp:5314–5332) + GetCasterLevel (Actor.cpp:5334–5338)", () => {
 	const a = new Actor();
 	a.Modified[IE.IE_CASTINGLEVELBONUSCLERIC] = 2;
 	assert.equal(a.castingLevelBonus(5, 2), 2, "priest bonus stat");
@@ -81,7 +81,7 @@ test("CastingLevelBonus (Actor.cpp:5276–5294) + GetCasterLevel (Actor.cpp:5296
 
 // ── proficiency / armor / spell failure (round 497) ─────────────────────────
 
-test("GetStars proficiency mask + cap (Actor.cpp:2564–2569)", () => {
+test("GetStars proficiency mask + cap (Actor.cpp:2567–2572)", () => {
 	const a = new Actor();
 	a.Modified[IE.IE_PROFICIENCYBASTARDSWORD] = 5;
 	assert.equal(a.getStars(IE.IE_PROFICIENCYBASTARDSWORD), 3, "capped at 3");
@@ -91,7 +91,7 @@ test("GetStars proficiency mask + cap (Actor.cpp:2564–2569)", () => {
 	assert.equal(a.getStars(IE.IE_PROFICIENCYBASTARDSWORD), 2);
 });
 
-test("GetArmorWeightClass IWD2 penalty bands (Actor.cpp:2571–2585)", () => {
+test("GetArmorWeightClass IWD2 penalty bands (Actor.cpp:2574–2588)", () => {
 	const a = new Actor();
 	assert.equal(a.getArmorWeightClass(5), 0, "non-IWD2");
 	a.third = true;
@@ -103,7 +103,7 @@ test("GetArmorWeightClass IWD2 penalty bands (Actor.cpp:2571–2585)", () => {
 	assert.equal(a.getArmorWeightClass(5), 3);
 });
 
-test("GetSpellFailure domination/deaf/armor (Actor.cpp:2587–2611)", () => {
+test("GetSpellFailure domination/deaf/armor (Actor.cpp:2590–2614)", () => {
 	const a = new Actor();
 	a.spellStatesSize = 8;
 	a.Modified[IE.IE_SPELLFAILUREMAGE] = 10;
@@ -120,14 +120,14 @@ test("GetSpellFailure domination/deaf/armor (Actor.cpp:2587–2611)", () => {
 
 // ── elevation / script / dialog (round 501) ─────────────────────────────────
 
-test("GetElevation from area height (Actor.cpp:2613–2616)", () => {
+test("GetElevation from area height (Actor.cpp:2616–2619)", () => {
 	const a = new Actor();
 	assert.equal(a.getElevation(), 0, "no area");
 	a.getCurrentArea = () => ({ getHeight: () => 42 });
 	assert.equal(a.getElevation(), 42);
 });
 
-test("GetScript none/empty handling (Actor.cpp:2618–2629)", () => {
+test("GetScript none/empty handling (Actor.cpp:2621–2632)", () => {
 	const a = new Actor();
 	assert.equal(a.getScript(0), "None", "no script, not empty");
 	assert.equal(a.getScript(0, true), "", "empty flag");
@@ -137,7 +137,7 @@ test("GetScript none/empty handling (Actor.cpp:2618–2629)", () => {
 	assert.equal(a.getScript(0), "myscript");
 });
 
-test("GetDialog evil/NOINT gates (Actor.cpp:2631–2648)", () => {
+test("GetDialog evil/NOINT gates (Actor.cpp:2634–2651)", () => {
 	const a = new Actor();
 	a.Dialog = "mydialog";
 	assert.equal(a.getDialog(0), "mydialog", "no flags");
@@ -153,7 +153,7 @@ test("GetDialog evil/NOINT gates (Actor.cpp:2631–2648)", () => {
 
 // ── number of attacks (round 502) ───────────────────────────────────────────
 
-test("GetNumberOfAttacks non-IWD2 base + monk bonus (Actor.cpp:2650–2677)", () => {
+test("GetNumberOfAttacks non-IWD2 base + monk bonus (Actor.cpp:2653–2680)", () => {
 	const a = new Actor();
 	a.Modified[IE.IE_NUMBEROFATTACKS] = 2;
 	assert.equal(a.getNumberOfAttacks(), 2);
@@ -165,7 +165,7 @@ test("GetNumberOfAttacks non-IWD2 base + monk bonus (Actor.cpp:2650–2677)", ()
 	assert.equal(a.getNumberOfAttacks(), 5, "2 + monk 3");
 });
 
-test("GetNumberOfAttacks IWD2 dual-wield + haste (Actor.cpp:2650–2677)", () => {
+test("GetNumberOfAttacks IWD2 dual-wield + haste (Actor.cpp:2653–2680)", () => {
 	const a = new Actor();
 	a.third = true;
 	a.services = { setBaseAPRandAB: () => 3, isDualWielding: () => true };
@@ -177,7 +177,7 @@ test("GetNumberOfAttacks IWD2 dual-wield + haste (Actor.cpp:2650–2677)", () =>
 
 // ── dexterity / wisdom AC (round 504) ───────────────────────────────────────
 
-test("GetDexterityAC non-IWD2 + armor cap + blind (Actor.cpp:2364–2388)", () => {
+test("GetDexterityAC non-IWD2 + armor cap + blind (Actor.cpp:2367–2391)", () => {
 	const a = new Actor();
 	a.services = { getDexterityBonus: (type, dex) => (type === 2 ? dex - 10 : 0) };
 	a.Modified[IE.IE_DEX] = 16;
@@ -192,7 +192,7 @@ test("GetDexterityAC non-IWD2 + armor cap + blind (Actor.cpp:2364–2388)", () =
 	assert.equal(a.getDexterityAC(), 0, "blind negates");
 });
 
-test("GetWisdomAC monk bonus (Actor.cpp:2390–2401)", () => {
+test("GetWisdomAC monk bonus (Actor.cpp:2393–2404)", () => {
 	const a = new Actor();
 	assert.equal(a.getWisdomAC(), 0, "non-IWD2");
 	a.third = true;
@@ -206,7 +206,7 @@ test("GetWisdomAC monk bonus (Actor.cpp:2390–2401)", () => {
 
 // ── to-hit ability bonus (round 506) ────────────────────────────────────────
 
-test("GetTHAbilityBonus strength/ranged/finesse (Actor.cpp:2403–2452)", () => {
+test("GetTHAbilityBonus strength/ranged/finesse (Actor.cpp:2406–2455)", () => {
 	const a = new Actor();
 	a.services = { getStrengthBonus: () => 2, getDexterityBonus: () => 3 };
 	// melee with strength → negative (non-IWD2)
@@ -222,7 +222,7 @@ test("GetTHAbilityBonus strength/ranged/finesse (Actor.cpp:2403–2452)", () => 
 	assert.equal(a.ToHit.boni.abilityBonus, 4);
 });
 
-test("GetTHAbilityBonus finesse picks higher (Actor.cpp:2414–2425)", () => {
+test("GetTHAbilityBonus finesse picks higher (Actor.cpp:2417–2428)", () => {
 	const a = new Actor();
 	a.services = { getStrengthBonus: () => 2, getDexterityBonus: () => 5 };
 	a.hasFeat = () => true; // has WeaponFinesse (HasFeat, :7177)
@@ -232,7 +232,7 @@ test("GetTHAbilityBonus finesse picks higher (Actor.cpp:2414–2425)", () => {
 
 // ── to-hit roll (round 507) ─────────────────────────────────────────────────
 
-test("GetToHit melee generic + reverse (Actor.cpp:2454–2527)", () => {
+test("GetToHit melee generic + reverse (Actor.cpp:2457–2530)", () => {
 	const a = new Actor();
 	a.services = { getStrengthBonus: () => 0, getDexterityBonus: () => 0 };
 	a.ToHit.SetBase(10);
@@ -248,7 +248,7 @@ test("GetToHit melee generic + reverse (Actor.cpp:2454–2527)", () => {
 	assert.equal(a.getToHit(1), 7, "reverse negates generic: base 10 - 3");
 });
 
-test("WTH-3: stored attack penalties stay signed for BAB and THAC0 (Actor.cpp:7095–7105,7134–7142)", () => {
+test("WTH-3: stored attack penalties stay signed for BAB and THAC0 (Actor.cpp:7135–7145,7174–7182)", () => {
 	for (const reverse of [false, true]) {
 		const a = new Actor({ isReverseToHit: () => reverse });
 		a.ToHit.SetBase(10);
@@ -258,7 +258,7 @@ test("WTH-3: stored attack penalties stay signed for BAB and THAC0 (Actor.cpp:70
 	}
 });
 
-test("GetToHit +4 vs ranged target while meleeing (Actor.cpp:2478–2481)", () => {
+test("GetToHit +4 vs ranged target while meleeing (Actor.cpp:2481–2484)", () => {
 	const a = new Actor();
 	a.services = { getStrengthBonus: () => 0, getDexterityBonus: () => 0 };
 	a.ToHit.SetBase(0);
@@ -272,7 +272,7 @@ test("GetToHit +4 vs ranged target while meleeing (Actor.cpp:2478–2481)", () =
 
 // ── melee penalty / racial enemy (round 508) ────────────────────────────────
 
-test("MeleePenalty monk/fists (Actor.cpp:2529–2534)", () => {
+test("MeleePenalty monk/fists (Actor.cpp:2532–2537)", () => {
 	const a = new Actor();
 	let fists = true;
 	a.inventory = { fistsEquipped: () => fists };
@@ -284,7 +284,7 @@ test("MeleePenalty monk/fists (Actor.cpp:2529–2534)", () => {
 	assert.equal(a.meleePenalty(), 0);
 });
 
-test("GetRacialEnemyBonus (Actor.cpp:10984–11007) — BG and IWD2 branches", () => {
+test("GetRacialEnemyBonus (Actor.cpp:11058–11081) — BG and IWD2 branches", () => {
 	const a = new Actor();
 	a.Modified[IE.IE_HATEDRACE] = 5;
 	const target = { Modified: { [IE.IE_RACE]: 5 } };
@@ -300,7 +300,7 @@ test("GetRacialEnemyBonus (Actor.cpp:10984–11007) — BG and IWD2 branches", (
 
 // ── armor skill penalty (round 509) ─────────────────────────────────────────
 
-test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:11371–)", () => {
+test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:11445–)", () => {
 	Inventory.setArmorSlot(6);
 	const a = new Actor();
 	// two upstream signatures: the 1-arg form sums, the ref form hands out the parts
@@ -332,7 +332,7 @@ test("GetArmorSkillPenalty armor/shield + proficiency + magical (Actor.cpp:11371
 	assert.equal(r.armor, 3, "magical -1");
 });
 
-test("WTH-2: magical armor reduces the penalty in the static armor slot (Actor.cpp:11384–11404)", () => {
+test("WTH-2: magical armor reduces the penalty in the static armor slot (Actor.cpp:11458–11478)", () => {
 	Inventory.setArmorSlot(6);
 	const gameData = new GameData();
 	gameData.ItemCache.setAt("ARMOR", { ItemType: 1 });
@@ -351,7 +351,7 @@ test("WTH-2: magical armor reduces the penalty in the static armor slot (Actor.c
 
 // ── encumbrance / armor failure (round 512) ─────────────────────────────────
 
-test("GetMaxEncumbrance (Actor.cpp:10368–10379) — strength bonus plus the StrongBack feat", () => {
+test("GetMaxEncumbrance (Actor.cpp:10442–10453) — strength bonus plus the StrongBack feat", () => {
 	const a = new Actor();
 	a.services = { getStrengthBonus: () => 100 };
 	a.hasFeat = () => false;
@@ -360,7 +360,7 @@ test("GetMaxEncumbrance (Actor.cpp:10368–10379) — strength bonus plus the St
 	assert.equal(a.getMaxEncumbrance(), 150, "+50%");
 });
 
-test("GetEncumbranceFactor load bands (Actor.cpp:2623–2641)", () => {
+test("GetEncumbranceFactor load bands (Actor.cpp:2626–2644)", () => {
 	const a = new Actor();
 	let weight = 50;
 	a.inventory = { getWeight: () => weight };
@@ -373,7 +373,7 @@ test("GetEncumbranceFactor load bands (Actor.cpp:2623–2641)", () => {
 	assert.equal(a.getEncumbranceFactor(), 123456789, "can't move");
 });
 
-test("GetTotalArmorFailure (Actor.cpp:11452–11457) / GetArmorFailure (Actor.cpp:11459–11475)", () => {
+test("GetTotalArmorFailure (Actor.cpp:11526–11531) / GetArmorFailure (Actor.cpp:11533–11549)", () => {
 	const a = new Actor();
 	assert.equal(a.getTotalArmorFailure(), 0, "non-IWD2");
 	a.third = true;
@@ -388,7 +388,7 @@ test("GetTotalArmorFailure (Actor.cpp:11452–11457) / GetArmorFailure (Actor.cp
 
 // ── kit/class/race names (round 516) ────────────────────────────────────────
 
-test("GetKitName (Actor.cpp:11722–11734) / GetClassName (Actor.cpp:11716–11719) / GetRaceName (Actor.cpp:11835–11842)", () => {
+test("GetKitName (Actor.cpp:11796–11808) / GetClassName (Actor.cpp:11790–11793) / GetRaceName (Actor.cpp:11909–11916)", () => {
 	const a = new Actor();
 	a.services = {
 		class2kits: [
@@ -419,7 +419,7 @@ test("GetKitName (Actor.cpp:11722–11734) / GetClassName (Actor.cpp:11716–117
 
 // ── verbal constants (round 519) ────────────────────────────────────────────
 
-test("GetVerbalConstant single/range/invalid (Actor.cpp:2695–2716)", () => {
+test("GetVerbalConstant single/range/invalid (Actor.cpp:2698–2719)", () => {
 	const a = new Actor();
 	a.StrRefs[9] = 500; // BattleCry
 	a.StrRefs[10] = 501;
@@ -441,7 +441,7 @@ test("GetVerbalConstant single/range/invalid (Actor.cpp:2695–2716)", () => {
 
 // ── sound folder (round 521) ────────────────────────────────────────────────
 
-test("GetSoundFolder soundset/folders/override (Actor.cpp:2718–2738)", () => {
+test("GetSoundFolder soundset/folders/override (Actor.cpp:2721–2741)", () => {
 	const a = new Actor();
 	a.PCStats = { SoundSet: "FEMALE1", SoundFolder: "sounds" };
 	a.services = { stringFromTLK: (s) => `tlk_${s}` };
@@ -458,7 +458,7 @@ test("GetSoundFolder soundset/folders/override (Actor.cpp:2718–2738)", () => {
 
 // ── anims accessor (round 523) ──────────────────────────────────────────────
 
-test("GetAnims returns the CharAnimations instance (Actor.cpp:2740–2743)", () => {
+test("GetAnims returns the CharAnimations instance (Actor.cpp:2743–2746)", () => {
 	const a = new Actor();
 	assert.equal(a.getAnims(), null, "unset");
 	const anims = { getCircleSize: () => 2 };
@@ -466,7 +466,7 @@ test("GetAnims returns the CharAnimations instance (Actor.cpp:2740–2743)", () 
 	assert.equal(a.getAnims(), anims);
 });
 
-test("r1367 GetMaxEncumbrance kit percent is C++ trunc (Actor.cpp:10375)", () => {
+test("r1367 GetMaxEncumbrance kit percent is C++ trunc (Actor.cpp:10449)", () => {
 	const gameData = new GameData({
 		loadTable(name, silent) {
 			assert.equal(name, "encmod");

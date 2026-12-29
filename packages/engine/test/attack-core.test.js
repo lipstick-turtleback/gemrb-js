@@ -1,4 +1,4 @@
-// Real-disc pin for AttackCore (GSUtils.cpp:1512–1603) guards: attacking a dead target
+// Real-disc pin for AttackCore (GSUtils.cpp:1542–1633) guards: attacking a dead target
 // releases the action and fires targetunreachable; a live in-range target keeps the
 // attack action (does not release). The full damage roll is pinned by the combat tests.
 // SPDX-License-Identifier: GPL-2.0-or-later

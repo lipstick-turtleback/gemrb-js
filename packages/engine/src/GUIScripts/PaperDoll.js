@@ -136,7 +136,7 @@ export function colorStatsFromPortrait(svc, pc, portraitName) {
 
 /** SaveStats (:219–221) / ResetStats (:223–229). */
 export function saveStats(stats, pc, hasFeature = null) {
-	// GemRB.SetPlayerStat (GUIScript.cpp:6171–6186): base stat with PCFs.
+	// GemRB.SetPlayerStat (GUIScript.cpp:6189–6204): base stat with PCFs.
 	for (const [stat, color] of Object.entries(stats))
 		setCreatureStat(pc, Number(stat), color, true, hasFeature);
 }
@@ -470,7 +470,7 @@ export function selectPickerColor(svc, stat, pc) {
 	}
 	const picker = selectColorForPC(svc, stat, pc, "GUIINV");
 	picker?.setEventHandler?.(WindowAction.Closed, () => {
-		// GemRB.SetPlayerStat (GUIScript.cpp:6171–6186) → SetCreatureStat: the BASE stat
+		// GemRB.SetPlayerStat (GUIScript.cpp:6189–6204) → SetCreatureStat: the BASE stat
 		// plus CreateDerivedStats. A bare setStat wrote only the modified copy, which the
 		// next stat rebuild threw away (CHU-3).
 		setCreatureStat(pc, stat, svc.gs.getVar("PickedColor") ?? 0, true, svc.gs.hasFeature ?? null);
@@ -478,12 +478,12 @@ export function selectPickerColor(svc, stat, pc) {
 	return picker;
 }
 
-/** PaperDoll.py:338–368 — overlays for the active weapon, off hand and helmet. */
+/** PaperDoll.py:338–373 — overlays for the active weapon, off hand and helmet. */
 function setupEquipment(svc, pc, button, size, palette) {
 	const { gs } = svc;
 	const equippedItem = (slot) => {
 		const entry = getSlotItem(gs, pc, slot);
-		// PaperDoll.py:342,350,366 — GemRB.GetItem's dict (the reference is freed, GUIScript.cpp:9200)
+		// PaperDoll.py:344,366,373 — GemRB.GetItem's dict (the reference is freed, GUIScript.cpp:9219)
 		return entry ? { ...getItemDict(gs, entry.ItemResRef), ref: entry.ItemResRef } : null;
 	};
 	// Port addition (rule 25; DOLLART-1): the small set lacks short bows, bastard swords and more; then the next size
@@ -496,7 +496,7 @@ function setupEquipment(svc, pc, button, size, palette) {
 	if (weapon?.AnimationType) setPlt(gs, button, overlay(`${weapon.AnimationType}INV`), palette, 1);
 	const offHand = equippedItem(3);
 	if (offHand?.AnimationType) {
-		// PaperDoll.py:352 — GemRB.CanUseItemType(SLOT_WEAPON, itemname)
+		// PaperDoll.py:368 — GemRB.CanUseItemType(SLOT_WEAPON, itemname)
 		const suffix = PY_BINDINGS.CanUseItemType(gs, SLOT.WEAPON, offHand.ref) ? "OIN" : "INV";
 		setPlt(gs, button, overlay(`${offHand.AnimationType}${suffix}`), palette, 2);
 	}

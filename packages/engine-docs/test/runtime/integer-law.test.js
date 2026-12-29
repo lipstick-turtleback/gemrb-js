@@ -3,11 +3,11 @@
 // page's own table and driven through the real modules — the engine half lives in
 // `packages/engine/test/r2086-integer-law.test.js`, this chapter pins the three
 // mechanisms as a reader meets them, plus the gate that keeps them:
-//  - bits at rest: a stat array holds the ieDword pattern (Actor.h:448–452), so
+//  - bits at rest: a stat array holds the ieDword pattern (Actor.h:447–451), so
 //    `-4` is stored `0xFFFFFFFC` and an unsigned consumer is C++'s;
 //  - type at the edge: `signedStat` is the `(int)` cast, applied where C++'s
 //    parameter is signed (DataStream.cpp:76–108 for the reader side);
-//  - the labels: a display read narrows above INT32_MAX (GUIScript.cpp:6132);
+//  - the labels: a display read narrows above INT32_MAX (GUIScript.cpp:6150);
 //  - check-ie-numbers: a new raw stat write or hand-rolled point pair fails.
 import assert from "node:assert/strict";
 import test from "node:test";

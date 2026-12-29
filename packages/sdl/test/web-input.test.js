@@ -1,5 +1,5 @@
 // sdl-input wheel scaling (SDL_emscriptenevents.c Emscripten_HandleWheel, SDL2) and the
-// clipboard mirror behind GemRB's own Ctrl+V branch (SDL20Video.cpp:1015–1027).
+// clipboard mirror behind GemRB's own Ctrl+V branch (SDL20Video.cpp:1041–1053).
 // SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";

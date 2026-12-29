@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
 // Upstream actions never go through an intermediate "runtime message" helper: they hold the
-// message object and call it (Actions.cpp:2955, 4088, 4254, 5100, 6545, 6877; GSUtils.cpp:708,
+// message object and call it (Actions.cpp:2958, 4088, 4254, 5100, 6545, 6877; GSUtils.cpp:717,
 // 1576, 2199, 2314):
 //
 //	displaymsg->DisplayConstantStringName(HCStrings::GotQuestXP, GUIColors::XPCHANGE, actor);
@@ -40,7 +40,7 @@ const spyDisplaymsg = (calls, { hasRef = true } = {}) => ({
 	displayMsgCentered: (...args) => calls.push(["displayMsgCentered", ...args]),
 });
 
-test("AddXPObject prints GotQuestXP / GotXP with XPCHANGE (Actions.cpp:2953–2957)", () => {
+test("AddXPObject prints GotQuestXP / GotXP with XPCHANGE (Actions.cpp:2956–2960)", () => {
 	const actor = { addExperience: () => {}, InParty: true, Type: ScriptableType.ST_ACTOR };
 	const base = {
 		matching: { getScriptableFromObject: () => actor },

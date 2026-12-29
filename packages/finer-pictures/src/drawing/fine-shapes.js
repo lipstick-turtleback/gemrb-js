@@ -2,7 +2,7 @@
 // picture has more than one real pixel for each of the game's ("Sharp text and lines"; owner request
 // 2026-12-23; packages/finer-pictures/docs/how-it-works.md § Fine circles and outlines).
 // The engine still decides what is drawn, where, when and in which colour. This only replaces how the
-// driver fills the pixels of an ellipse (SDLVideo.cpp:394-398) and of a polygon (SDL20Video.cpp:701-730).
+// driver fills the pixels of an ellipse (SDLVideo.cpp:392-396) and of a polygon (SDL20Video.cpp:702-731).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import { BlitFlags, GameControl } from "@gemrb-js/engine";
 

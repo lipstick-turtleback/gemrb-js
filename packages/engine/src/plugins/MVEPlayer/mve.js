@@ -48,5 +48,5 @@ export const MVE_AUDIO_STEREO = 0x0001;
 export const MVE_AUDIO_16BIT = 0x0002;
 export const MVE_AUDIO_COMPRESSED = 0x0004;
 
-/* Video flags (mve.h:44), read in RenderFrame (MVEPlayer.cpp:419). */
+/* Video flags (mve.h:44), read in RenderFrame (MVEPlayer.cpp:422). */
 export const MVE_VIDEO_DELTA_FRAME = 0x0001;

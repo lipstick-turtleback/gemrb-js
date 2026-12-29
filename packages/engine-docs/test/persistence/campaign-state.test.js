@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The save-eligibility laws of packages/engine-docs/mechanics/persistence/campaign-state.md, driven
-// through the real `canSave` (SaveGameIterator.cpp:453–549). The page says the *order* of the
+// through the real `canSave` (SaveGameIterator.cpp:453–554). The page says the *order* of the
 // checks decides which refusal a player sees, so it is pinned here as a precedence chain: cutscene → store → dialog → combat → AoE projectile(10) → AF_NOSAVE(4) →
 // party loop(5,6,7,9) → dialog action near the leader(8). `GEM_ERROR`(-1) marks the three
 // oracle seams — no GameControl (:471), no Game (:481), no area (:491) — and, as the port's own
@@ -81,7 +81,7 @@ const code = (options) => {
 	return canSave(s.args);
 };
 
-test("the precedence chain: the first refusal wins (SaveGameIterator.cpp:453–545)", () => {
+test("the precedence chain: the first refusal wins (SaveGameIterator.cpp:453–550)", () => {
 	// every switch on: cutscene is the first check
 	assert.equal(code({ cutscene: true, store: true, dialog: true, combat: 1, trap: true }), 1);
 	// cutscene off → the store, still before the dialog

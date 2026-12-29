@@ -216,7 +216,7 @@ function psteeSlottype(text) {
 	/** @type {Map<string, string[]>} first row per name; alias rows (EFFECTS 100) repeat a name */
 	const rows = new Map();
 	for (const line of lines.slice(3)) {
-		if (!line.trim()) continue;
+		if (!line.trim() || line.trimStart().startsWith("//")) continue;
 		const cells = line.split(/\s+/);
 		const name = cells[0];
 		const known = rows.get(name);
@@ -286,7 +286,7 @@ function psteeItemtype(pstText, bg2eeText) {
 		const header = lines[2].trim().split(/\s+/);
 		const rows = [];
 		for (const line of lines.slice(3)) {
-			if (!line.trim()) continue;
+			if (!line.trim() || line.trimStart().startsWith("//")) continue;
 			rows.push(line.trim().split(/\s+/).slice(1)); // drop the row name: upstream reads columns only
 		}
 		if (!rows.length) throw new Error(`pstee itemtype: ${name} has no rows`);

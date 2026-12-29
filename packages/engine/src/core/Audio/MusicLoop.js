@@ -56,7 +56,7 @@ export class MusicLoop {
 	/** Load (MusicLoop.cpp:35–57). */
 	load(music) {
 		// :36–38 — "Enqueue remaining music to avoid hard cuts". Upstream's SDL Feed
-		// blocks until the ring has room (SDLAudio.cpp:247–252). A JS host cannot block:
+		// blocks until the ring has room (SDLAudio.cpp:250–255). A JS host cannot block:
 		// the drain stops at the first Feed that parks its rest (the stream finishes it on
 		// later ticks) or is refused, and at a hard iteration cap (r1626 MP-D5, rule 21).
 		if (this.currentMusic) {
@@ -125,7 +125,7 @@ export class MusicLoop {
 
 		if (!this.currentMusic) return; // :92–94
 
-		// The SDL driver's Feed waits for ring space (SDLAudio.cpp:242–252). A JS host
+		// The SDL driver's Feed waits for ring space (SDLAudio.cpp:245–255). A JS host
 		// cannot block, so the stream parks the rest of the chunk; upstream's loop thread
 		// is still inside that Feed, so this pass only lets the wait run once more.
 		if (this.streamHandle?.isBlocked?.()) {

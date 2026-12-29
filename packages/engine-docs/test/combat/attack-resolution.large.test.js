@@ -2,8 +2,8 @@
 // Pins the MC_LARGE_CREATURE alternate damage dice that
 // mechanics/characters/stat-modifiers.md describes (§"MC_LARGE_CREATURE
 // alternative damage dice"): non-3ed only, the alt triplet replaces the header
-// dice and its bonus replaces DamageBonus (Actor.cpp:7552–7557,
-// Actor.js:8349–8360). Literal draws; the weapon chain is stubbed, the dice
+// dice and its bonus replaces DamageBonus (Actor.cpp:7592–7597,
+// Actor.js:8329–8340). Literal draws; the weapon chain is stubbed, the dice
 // block runs for real.
 import assert from "node:assert/strict";
 import test from "node:test";

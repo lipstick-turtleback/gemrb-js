@@ -12,11 +12,11 @@ import { Font } from "../../core/GUI/TextSystem/Font.js";
 import { applyPalette } from "../../core/Palette.js";
 
 /**
- * TTFFont (TTFFont.cpp:177–191). Glyph rasterization is injected by the video driver
+ * TTFFont (TTFFont.cpp:181–202). Glyph rasterization is injected by the video driver
  * (`face.getGlyph`), and the manager passes the metrics FreeType reports
  * (`TTFFontManager.cpp:112–151`), exactly as upstream's constructor takes them.
  * Port addition: `zeroSpace` (gemrb.ini `[encoding] NoSpaces` → `TLKEncoding.zerospace`,
- * Interface.cpp:1628; read at TTFFont.cpp:187) is a fifth argument after
+ * Interface.cpp:1633; read at TTFFont.cpp:198) is a fifth argument after
  * upstream's `(palette, face, lineHeight, baseline)`.
  */
 export class TTFFont extends Font {
@@ -33,7 +33,7 @@ export class TTFFont extends Font {
 		// BG2:EE's faces ask for: "REFORM PARTY" read as one word. The face's own space comes first.
 		const quarter = Math.trunc(lineHeight / 4);
 		const space = zeroSpace ? 1 : Math.max(quarter, face.spaceWidth ?? 0);
-		// TTFFont.cpp:181–192 — whitespace uses a blank sprite. Give it a
+		// TTFFont.cpp:185–203 — whitespace uses a blank sprite. Give it a
 		// transparent row so the per-glyph renderer still advances the pen.
 		for (const [chr, w] of [
 			[0, 0],
@@ -47,19 +47,19 @@ export class TTFFont extends Font {
 	}
 
 	/**
-	 * GetGlyph (TTFFont.cpp:29–160) — cached, else rasterize through the face seam and fall back to
+	 * GetGlyph (TTFFont.cpp:30–164) — cached, else rasterize through the face seam and fall back to
 	 * `AliasBlank` (a space) when the glyph is missing or empty.
 	 *
 	 * Two port notes, both law-preserving:
 	 * - **Encoding.** Upstream converts the character from `TLKEncoding.encoding` to UTF-16LE with
-	 *   iconv on every call (`:31–47`, skipped when the encoding is multibyte). This port's strings are
+	 *   iconv on every call (`:32–49`, skipped when the encoding is multibyte). This port's strings are
 	 *   already decoded to JS text at the TLK boundary (`tlkStringFromString`), so the code point that
 	 *   reaches here *is* the post-iconv value and the conversion must not run twice.
-	 * - **The face seam contract** (what `face.getGlyph` must supply, from `:76–170`): the glyph index
-	 *   for the code point (0 = missing), loaded with `FT_LOAD_DEFAULT | FT_LOAD_TARGET_MONO` (`:82`) and
-	 *   rendered `FT_RENDER_MODE_NORMAL` (`:118`) — i.e. the hinting upstream asks FreeType for — returning the
+	 * - **The face seam contract** (what `face.getGlyph` must supply, from `:78–174`): the glyph index
+	 *   for the code point (0 = missing), loaded with `FT_LOAD_DEFAULT | FT_LOAD_TARGET_MONO` (`:84`) and
+	 *   rendered `FT_RENDER_MODE_NORMAL` (`:120`) — i.e. the hinting upstream asks FreeType for — returning the
 	 *   grayscale coverage, `bitmap_left`-free rows and the bitmap's `top`; `null` when there is no
-	 *   bitmap. `PixelFormat::Paletted8Bit(palette, true, 0)` (`:155`) becomes `applyPalette(..., 0)`: index 0 is
+	 *   bitmap. `PixelFormat::Paletted8Bit(palette, true, 0)` (`:157`) becomes `applyPalette(..., 0)`: index 0 is
 	 *   the transparent colour key, the rest take the palette's alpha ramp.
 	 * @param {number} chr Unicode code point
 	 */
@@ -68,7 +68,7 @@ export class TTFFont extends Font {
 		if (existing) return existing;
 		const raster = this.face.getGlyph(chr);
 		if (!raster?.width || !raster.height) {
-			// AliasBlank (:19–26) — point the missing character at the space glyph.
+			// AliasBlank (:20–27) — point the missing character at the space glyph.
 			this.createAliasForChar(32, chr);
 			return this.findGlyph(chr);
 		}
@@ -76,7 +76,7 @@ export class TTFFont extends Font {
 			Frame: { w: raster.width, h: raster.height, y: raster.top },
 			pixels: applyPalette(raster.coverage, this.palette, 0),
 			// Port deviation (rule 25; LETTERSPACE-1): "glyph spacing is non-existent right now"
-			// (TTFFont.cpp:110). Upstream sets the ink of the letters edge to edge, so "TIFI" ran
+			// (TTFFont.cpp:112). Upstream sets the ink of the letters edge to edge, so "TIFI" ran
 			// together. The font says where a letter sits and how far the pen moves.
 			left: raster.left,
 			advance: raster.advance,
@@ -89,7 +89,7 @@ export class TTFFont extends Font {
 	}
 
 	/**
-	 * GetKerningOffset (TTFFont.cpp:162–175) — `(int) (-kerning.x / 64)` pixels, subtracted from the
+	 * GetKerningOffset (TTFFont.cpp:166–179) — `(int) (-kerning.x / 64)` pixels, subtracted from the
 	 * advance by the line renderer, so the seam returns **pixels** (positive = tighter pair), never
 	 * FreeType's 26.6 units. The cast truncates toward zero in C`++`, hence `Math.trunc` here. Cached
 	 * per ordered pair in `Font`'s map (bounded by the distinct pairs the text uses; a font object is

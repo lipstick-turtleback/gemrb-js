@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // TranslateStat (packages/engine-docs/mechanics/resources/game-data-tables.md,
 // "TranslateStat deviation (shared helper)"): Interface::TranslateStat
-// (Interface.cpp:4154-4171) returns a numeric cell through valid_unsignednumber
+// (Interface.cpp:4152-4169) returns a numeric cell through valid_unsignednumber
 // (globals.h:186-192/203-209, strtoul base 0 — so hex and octal count), otherwise
 // the stats.ids value for the name (case-insensitive), otherwise the `~0` sentinel
 // Symbol::GetValue answers for a miss — 0xffffffff, never 0 (0 is IE_HITPOINTS,

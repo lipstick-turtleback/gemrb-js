@@ -60,7 +60,7 @@ export function setAnimationClock(fn) {
 
 /**
  * The engine's freeze query (Animation.cpp:61,85 `core->IsFreezed()`). Interface.js installs
- * its IsFreezed (Interface.cpp:1887–1890) here at module load, so every gameAnimation holds
+ * its IsFreezed (Interface.cpp:1892–1895) here at module load, so every gameAnimation holds
  * its frame while the soft pause is on and shifts its start time by the gap on resume
  * (Animation.cpp:90–95, the shift at :93). Before that install (a harness without Interface)
  * nothing is frozen.

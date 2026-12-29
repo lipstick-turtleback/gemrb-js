@@ -2,16 +2,16 @@
 // packages/engine-docs/mechanics/world/fog-of-war.md §"Map::DrawMap passes the tile map's pixel extent
 // to the fog renderer" — the argument tuple, which the page used to call a rendering concern.
 // It is a contract, and every field is arithmetic:
-//   Map.cpp:1155–1170    the FogMapData the map builds: explored mask, visible mask, viewport,
+//   Map.cpp:1137–1152    the FogMapData the map builds: explored mask, visible mask, viewport,
 //                        GetSize(), FogMapSize(), the visibility table's LargeFog.
 //   Map.h:243–244        DEBUG_SHOW_FOG_UNEXPLORED / _INVISIBLE null the two masks.
-//   Map.cpp:3007–3010    Map::GetSize = TileMap::GetMapSize (TileMap.cpp:357–359):
+//   Map.cpp:3000–3003    Map::GetSize = TileMap::GetMapSize (TileMap.cpp:361–363):
 //                        XCellCount * 64 by YCellCount * 64.
-//   Map.cpp:711–717      FogMapSize = (2·XCellCount + LargeFog, 2·YCellCount + LargeFog) — the
+//   Map.cpp:693–699      FogMapSize = (2·XCellCount + LargeFog, 2·YCellCount + LargeFog) — the
 //                        "+1" the page used to claim is the LargeFog column only, so a game
-//                        with SmallFog (LargeFog = 0, GameData.cpp:1050) has an even fog map.
+//                        with SmallFog (LargeFog = 0, GameData.cpp:1054) has an even fog map.
 //   FogRenderer.h:20–33  the field order the port's FogMapData constructor mirrors.
-//   Map.cpp:1172–1173    "This must go AFTER the fog!" — overhead text follows the fog call.
+//   Map.cpp:1154–1155    "This must go AFTER the fog!" — overhead text follows the fog call.
 // The drawing itself stays a host-raster concern; this pins what the map hands over.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -135,7 +135,7 @@ test("a SmallFog game has an even fog map: the +1 was the LargeFog column", () =
 	assert.deepEqual(sizeOf(draw({ xCells: 7, yCells: 3, largeFog: 0 }).fog[0].fogSize), [14, 6]);
 });
 
-test("the overhead text follows the fog (Map.cpp:1172–1173)", () => {
+test("the overhead text follows the fog (Map.cpp:1154–1155)", () => {
 	assert.deepEqual(draw().log, ["fog", "text"]);
 });
 

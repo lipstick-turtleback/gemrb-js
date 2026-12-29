@@ -12,7 +12,7 @@
 // Abstract loader for Dialog objects. Both methods are pure virtual upstream; the JS
 // contract throws, matching the ResourceMgr loader pattern. The concrete implementation
 // is the DLG importer: `importDialog` (GetDialog) and `getCondition`
-// (DLGImporter.cpp:131–145) — the latter feeds STOImporter's conditional stock
+// (DLGImporter.cpp:131–151) — the latter feeds STOImporter's conditional stock
 // (w10 GS-9: the contract used to have no implementor in the tree at all).
 
 import { ImporterBase } from "@gemrb-js/formats/core/ResourceMgr.js";

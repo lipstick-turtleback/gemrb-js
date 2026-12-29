@@ -2,10 +2,10 @@
 // Executable checks for packages/engine-docs/mechanics/runtime/clocks.md.
 //
 // The page states four laws that need no host canvas, only the engine's own seams:
-//   1. the TimeStruct conversions (Interface.cpp:896–915, Interface.h:100–117),
+//   1. the TimeStruct conversions (Interface.cpp:896–916, Interface.h:101–119),
 //   2. the gametime.2da derivation, read from GemRB's own vendored tables,
-//   3. the GlobalTimer trace table (GlobalTimer.cpp:108–191) — driven, not replayed,
-//   4. the outer per-frame gate in Interface::Main (Interface.cpp:1024–1062).
+//   3. the GlobalTimer trace table (GlobalTimer.cpp:108–192) — driven, not replayed,
+//   4. the outer per-frame gate in Interface::Main (Interface.cpp:1025–1063).
 // Each vector is the page's own table, so a wrong row fails here.
 
 import assert from "node:assert/strict";
@@ -30,7 +30,7 @@ function timeFor(tables, key) {
 
 test("GetHour: 15 ticks per second, an hour is 4500 ticks, a day wraps at 108000", () => {
 	const time = timeFor(UNHARDCODED_BG2, "gametime.2da");
-	// Interface.h:115 — (time / 15) % day_sec / hour_sec, all integer division.
+	// Interface.h:117 — (time / 15) % day_sec / hour_sec, all integer division.
 	assert.deepEqual(
 		[0, 1, 4499, 4500, 8999, 107999, 108000, 108001, 0xffffffff].map((t) => time.getHour(t)),
 		[0, 0, 0, 1, 1, 23, 0, 0, 5],
@@ -44,7 +44,7 @@ test("Ticks2Ms multiplies before it divides, in unsigned 32-bit like the oracle"
 	const time = timeFor(UNHARDCODED_BG2, "gametime.2da");
 	assert.deepEqual(
 		[0, 1, 2, 15, 16, 4294968].map((t) => time.ticks2Ms(t)),
-		// Interface.h:116 evaluates t*1000 as unsigned 32-bit: 4294968*1000 wraps to 704,
+		// Interface.h:118 evaluates t*1000 as unsigned 32-bit: 4294968*1000 wraps to 704,
 		// so GemRB answers 46. The port multiplies with Math.imul and masks to 32 bits
 		// (CLK-3); a Number product answers 286331200 and fails this row.
 		[0, 66, 133, 1000, 1066, 46],
@@ -169,7 +169,7 @@ test("the subinterval remainder is kept (port deviation) and RealTime wraps like
 	timer.update(); // baseline
 	state.now = 187;
 	assert.equal(timer.update(), true);
-	// GlobalTimer.cpp:183 stores 187; the port keeps the remainder: 187 − 87 % 66 = 166.
+	// GlobalTimer.cpp:184 stores 187; the port keeps the remainder: 187 − 87 % 66 = 166.
 	assert.equal(timer.startTime, 166);
 	assert.equal(state.gameTime, 1);
 	// RealTime is `game->RealTime++` on an ieDword (Game.h:254, GlobalTimer.cpp:30): the
@@ -192,7 +192,7 @@ test("the outer gate is one comparison per frame: no catch-up loop, and the samp
 		gameLoopSeams: { game, gameControl: { getDialogueFlags: () => 0 }, timer },
 		drawWindows: () => state.drawn++,
 	};
-	// Interface.cpp:1055 — oneTick = 1000 / 15 = 66 ms.
+	// Interface.cpp:1056 — oneTick = 1000 / 15 = 66 ms.
 	assert.deepEqual(
 		[100, 165, 166].map((now) => {
 			state.now = now;

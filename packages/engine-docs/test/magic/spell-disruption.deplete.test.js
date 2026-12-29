@@ -2,16 +2,16 @@
 // packages/engine-docs/mechanics/magic/spell-disruption.md §"Does a disrupted cast consume the slot?":
 // the page's most load-bearing claim — a disrupted cast has already spent its memorized slot.
 // Oracle spans:
-//  - `Actor::HandleCastingStance` Actor.cpp:4201–4213 runs **at cast start** (called from
-//    `Scriptable::CastSpell`, Scriptable.cpp:1306) and calls
+//  - `Actor::HandleCastingStance` Actor.cpp:4239–4251 runs **at cast start** (called from
+//    `Scriptable::CastSpell`, Scriptable.cpp:1309) and calls
 //    `spellbook.HaveSpell(resref, HS_DEPLETE)`; the ResRef overload
-//    `Spellbook::HaveSpell(const ResRef&, ieDword)` Spellbook.cpp:281–301 depletes the first
+//    `Spellbook::HaveSpell(const ResRef&, ieDword)` Spellbook.cpp:280–300 depletes the first
 //    matching memorized record as a *side effect* of that flag (`DepleteSpell(ms.get())`,
 //    `:950–958`; plus `DepleteLevel` for a sorcerer book, `:294`).
-//  - the interrupt is decided later, in the action loop: `SpellCore` casts at GSUtils.cpp:2368 and
+//  - the interrupt is decided later, in the action loop: `SpellCore` casts at GSUtils.cpp:2400 and
 //    only then asks `InterruptSpellcasting` (:2380 / :2386); that function (`:2191–2233`) prints
 //    HCStrings::SpellDisrupted / SpellFailed, plays the verbal, and returns — it never touches the
-//    book. The caller then only calls `ReleaseCurrentAction` (Scriptable.cpp:494–504), which drops
+//    book. The caller then only calls `ReleaseCurrentAction` (Scriptable.cpp:497–507), which drops
 //    the action pointer and nothing else, so `CastSpellEnd` is never reached (:2394).
 // This file pins the two halves a headless fixture can own: the depletion at stance time (with a
 // no-deplete control and the third-edition exception) and the interrupt path's silence on the book.
@@ -46,7 +46,7 @@ test("HS_DEPLETE is 1 and depletes the memorized record at stance time", () => {
 	const actor = new Actor({ hasFeature: () => false });
 	actor.spellbook = book;
 	assert.deepEqual(memorizedFlags(book), [["SPWI304", 1]], "one slot, unspent");
-	// Actor.cpp:4201–4211 — deplete=true, instant=false: the stance is set and the slot is gone.
+	// Actor.cpp:4239–4249 — deplete=true, instant=false: the stance is set and the slot is gone.
 	assert.equal(actor.handleCastingStance("SPWI304", true, false), false, "the cast is allowed");
 	assert.deepEqual(memorizedFlags(book), [["SPWI304", 0]], "the slot was spent before the window");
 	assert.equal(book.haveSpell("SPWI304"), false, "and cannot be found again");
@@ -100,7 +100,7 @@ test("the interrupt path prints and releases; it never refunds the slot", () => 
 	assert.equal(book.haveSpell("SPWI304"), false, "no refund, no re-memorization");
 });
 
-test("a point cast spends the slot after clearing the old target (Scriptable.cpp:1266–1284)", () => {
+test("a point cast spends the slot after clearing the old target (Scriptable.cpp:1269–1287)", () => {
 	const book = bookWith(["SPWI304"]);
 	const actor = new Actor({
 		game: { time: { round_size: 90, attack_round_size: 100 } },

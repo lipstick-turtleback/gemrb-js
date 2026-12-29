@@ -75,7 +75,7 @@ export function initJournalWindow(window, svc) {
  * The date stamp one journal entry carries (iwd2/GUIJRNL.py:66–71) — Python, so the operator
  * matters: `GameTime // 4500` **floors** (`int(a / b)`, used for days and the year, truncates),
  * and `%` is **non-negative** for the positive divisors here. The engine hands the window a
- * signed `int` (`GUIScript.cpp:5055–5057`), so a tick count past 2³¹ arrives negative and the two
+ * signed `int` (`GUIScript.cpp:5073–5075`), so a tick count past 2³¹ arrives negative and the two
  * operators disagree with JS's — the defect round 33 fixed in the bg2 copy (`JRN30-1`) and round
  * 36 fixed here (`IWJ36-1`).
  *
@@ -87,7 +87,7 @@ export function initJournalWindow(window, svc) {
 export function getGameTime(gameTime, seedTime = 0, seedYear = 0) {
 	const pyFloorDiv = (a, b) => Math.floor(a / b); // Python `//`
 	const pyMod = (a, b) => ((a % b) + b) % b; // Python `%` for a positive divisor
-	const time = Number(gameTime) | 0; // the binding's `int` (GUIScript.cpp:5055–5057)
+	const time = Number(gameTime) | 0; // the binding's `int` (GUIScript.cpp:5073–5075)
 	const hours = pyFloorDiv(time, 4500);
 	const days = Math.trunc(hours / 24); // :67 — `int(hours/24)`, truncation
 	return {

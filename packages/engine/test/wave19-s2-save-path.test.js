@@ -5,7 +5,7 @@
 // relative "save". A configured `Save Path=` was therefore ignored (saves landed in the game
 // install), and on a read-only GamePath every save failed at `makeDirectory`. Upstream joins
 // `core->config.SavePath` at each site (`SaveGameIterator.cpp:267, 323, 345, 553, 674`), a value
-// `InterfaceConfig.cpp:297` / `InterfaceConfig.js:265` computes.
+// `InterfaceConfig.cpp:296` / `InterfaceConfig.js:265` computes.
 //
 // The seam is the `savePath` service key. `boot.js` must carry `savePath: config.SavePath`
 // (the coordinator owns that file); this pin supplies the key directly.
@@ -95,11 +95,11 @@ test("W19-S2-01: a supplied SavePath roots every slot path (rescan, prune, creat
 		[[4, "custom/save/000000004-Old"]],
 	);
 
-	// CreateSavePath (SaveGameIterator.cpp:553) — the new slot folder is created inside the root.
+	// CreateSavePath (SaveGameIterator.cpp:558) — the new slot folder is created inside the root.
 	assert.equal(iterator.createSavePath(9, "Direct"), "custom/save/000000009-Direct");
 	assert.equal(dirExists("custom/save/000000009-Direct"), true);
 
-	// CreateSaveGame (SaveGameIterator.cpp:674) — the free-index scan and the write agree.
+	// CreateSaveGame (SaveGameIterator.cpp:679) — the free-index scan and the write agree.
 	assert.equal(iterator.createSaveGame(null, "Chapter One", null), GEM_OK);
 	assert.deepEqual(saved, ["custom/save/000000007-Chapter One"]);
 	assert.equal(dirExists("save/000000007-Chapter One"), false);
@@ -167,7 +167,7 @@ test("W19-S2-01: SaveGameIterator has exactly one SaveDir join — the seam all 
 		false,
 		"no site may fall back to a rootless join on its own",
 	);
-	for (const cite of ["267", "345", "553", "674"]) {
+	for (const cite of ["267", "345", "558", "679"]) {
 		assert.ok(
 			source.includes(`#saveRoot(); // SaveGameIterator.cpp:${cite}`),
 			`the seam carries the upstream cite at :${cite}`,

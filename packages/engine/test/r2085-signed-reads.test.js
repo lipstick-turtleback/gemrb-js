@@ -85,7 +85,7 @@ test("SIGN-3: door bboxes read the corner unsigned and fold w -= x signed", () =
 	assert.equal(door.openedBBox.h, 0xffff - origin.openedBBox.y);
 	assert.equal(door.closedBBox.w, 0xffff - origin.closedBBox.x);
 	assert.equal(door.closedBBox.h, 0xffff - origin.closedBBox.y);
-	// AREImporter.cpp:851–852 → DataStream.cpp:99–108 + the `r.w -= r.x` fold:
+	// AREImporter.cpp:842–843 → DataStream.cpp:99–108 + the `r.w -= r.x` fold:
 	// a max corner below the origin stays a negative extent in both laws, so the
 	// signed subtraction is pinned too (Region::w is an int).
 	const under = patchedArea([[base.doorsOffset + DOOR_OPEN_W_MAX, 1]]);
@@ -118,7 +118,7 @@ function actorWithHp(hp, maxHp = 100) {
 
 test("SIGN-5a: healing a downed member restores it to full (unsigned newHp)", () => {
 	const actor = actorWithHp(-10);
-	actor.heal(5); // Actor.cpp:8165–8166 — 0xFFFFFFF6 + 5 wraps, std::min picks max
+	actor.heal(5); // Actor.cpp:8208–8209 — 0xFFFFFFF6 + 5 wraps, std::min picks max
 	assert.equal(actor.getBase(IE.IE_HITPOINTS), 100);
 
 	const alive = actorWithHp(40, 100);
@@ -138,7 +138,7 @@ test("SIGN-5b: the GetHpAdjustment guard is an unsigned comparison", () => {
 		a.services.statConHpNormal = 0;
 		return a;
 	};
-	// Actor.cpp:6168: BaseStats (ieDword) + int wraps, so `<= 0` only matches 0.
+	// Actor.cpp:6208: BaseStats (ieDword) + int wraps, so `<= 0` only matches 0.
 	// A downed member must therefore get the plain constitution adjustment.
 	assert.equal(mk().getHpAdjustment(1), -5);
 
@@ -155,7 +155,7 @@ test("SIGN-5c: MaximumHpModifier still lands on a downed member", () => {
 	const desc = buildFxOpcodes({}).find((d) => d.name === "MaximumHPModifier");
 	assert.ok(desc, "MaximumHPModifier is registered");
 	const fx = { Parameter1: 10, Parameter2: 3, TimingMode: 2, IsVariable: 0, FirstApply: 1 };
-	// FXOpcodes.cpp:1654 — BASE_GET is an ieDword, so `<= 0` is only 0.
+	// FXOpcodes.cpp:1661 — BASE_GET is an ieDword, so `<= 0` is only 0.
 	const downed = actorWithHp(-10, 100);
 	assert.notEqual(desc.fn(null, downed, fx), FX_RESULT.NOT_APPLIED);
 	// A member at exactly 0 is the refused case upstream.
@@ -177,7 +177,7 @@ test("SIGN-5d: LeaveParty runs the farewell for a downed member", () => {
 		generateAction: (s) => ({ src: s }),
 	};
 	leaveParty(gs, 1, 1);
-	// GUIScript.cpp:10447 — GetBase is an ieDword; -10 as stored still means "> 0".
+	// GUIScript.cpp:10466 — GetBase is an ieDword; -10 as stored still means "> 0".
 	assert.deepEqual(calls[0], "stop");
 	assert.equal(calls[1].src, "Dialogue([PC])");
 	assert.deepEqual(calls[2], ["leave", false]);

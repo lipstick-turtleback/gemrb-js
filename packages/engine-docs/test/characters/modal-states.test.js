@@ -268,8 +268,8 @@ test("TryToHide: the 1-in-100 fumble, the seen check, then the light-scaled chan
 });
 
 test("leaving a modal expires every effect of the source spell, and only those", () => {
-	// Actor.cpp:6584 passes `fx->SourceRef` (a ResRef), so `RemoveAllEffects(const ResRef&)`
-	// runs (EffectQueue.cpp:1421–1470) — the port's `removeAllEffectsBySource`. Pinned here
+	// Actor.cpp:6624 passes `fx->SourceRef` (a ResRef), so `RemoveAllEffects(const ResRef&)`
+	// runs (EffectQueue.cpp:1424–1473) — the port's `removeAllEffectsBySource`. Pinned here
 	// because the two overloads look identical at the call site: the opcode one resolves a
 	// resref to −1 and silently removes nothing (found-issues MODAL-1).
 	const a = actor();

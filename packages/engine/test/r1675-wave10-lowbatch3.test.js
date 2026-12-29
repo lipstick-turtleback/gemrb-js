@@ -38,7 +38,7 @@ function captureLog(lines) {
 
 // ── W10-SCR-5: every FATAL path logs before it throws ───────────────────────
 
-test("r1675 W10-SCR-5: an unhandled stance logs a FATAL line before throwing (CharAnimations.cpp:882, :1145, :1365 …)", () => {
+test("r1675 W10-SCR-5: an unhandled stance logs a FATAL line before throwing (CharAnimations.cpp:980, :1145, :1365 …)", () => {
 	const lines = [];
 	const stop = captureLog(lines);
 	let thrown;
@@ -56,7 +56,7 @@ test("r1675 W10-SCR-5: an unhandled stance logs a FATAL line before throwing (Ch
 	}
 	assert.ok(thrown instanceof Error, "still aborts like upstream's error()");
 	// The owner is a log-filter key and upstream's spelling is "CharAnimation" for the FATAL
-	// stance sites (CharAnimations.cpp:2711) — W18-S5-09 corrected the port's rename.
+	// stance sites (CharAnimations.cpp:2856) — W18-S5-09 corrected the port's rename.
 	assert.match(thrown.message, /^CharAnimation: HL Animation: unhandled stance: d 99$/);
 	assert.deepEqual(lines, ["FATAL [CharAnimation] HL Animation: unhandled stance: d 99"]);
 });
@@ -70,7 +70,7 @@ test("r1675 W10-SCR-5: no raw `throw new Error` is left in CharAnimations", asyn
 
 // ── W10-SCR-8: the action loop is bounded ──────────────────────────────────
 
-test("r1675 W10-SCR-8: a self-requeueing action stops at the per-tick bound and logs (Scriptable.cpp:514–549)", () => {
+test("r1675 W10-SCR-8: a self-requeueing action stops at the per-tick bound and logs (Scriptable.cpp:517–552)", () => {
 	const s = new Scriptable(1 /* ST_AREA-ish; inMove() is actor-only */, {});
 	s.hasMovementInProgress = () => false;
 	let executedActions = 0;

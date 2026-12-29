@@ -1,6 +1,6 @@
 // r1740 (parity wave 13, S2-05): an ARE door takes its overlay cells and base state from
 // the WED entry of the same short name — WEDImporter::GetDoorIndices
-// (WEDImporter.cpp:219–252) called from AREImporter.cpp:912–916 — instead of only being
+// (WEDImporter.cpp:223–259) called from AREImporter.cpp:903–907 — instead of only being
 // patched later by the boot's ChangeMap path.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -78,7 +78,7 @@ function loadDoors({ wed, hasFeature = () => false } = {}) {
 	return tileMap.getDoors();
 }
 
-test("GetDoorIndices matches the WED entry by resref and reports its cells (WEDImporter.cpp:219–252)", () => {
+test("GetDoorIndices matches the WED entry by resref and reports its cells (WEDImporter.cpp:223–259)", () => {
 	const wed = syntheticWed();
 	const entry = getDoorIndices(wed, "swirdoor");
 	assert.deepEqual([...entry.tiles], [5, 6, 7], "the door's overlay-0 cells");
@@ -88,7 +88,7 @@ test("GetDoorIndices matches the WED entry by resref and reports its cells (WEDI
 	assert.equal(openEntry.baseClosed, false);
 });
 
-test("a door without a WED entry logs the ERROR and yields no cells (WEDImporter.cpp:236–238)", () => {
+test("a door without a WED entry logs the ERROR and yields no cells (WEDImporter.cpp:240–242)", () => {
 	toggleLogging(true);
 	const seen = [];
 	setConsoleWindowLogLevel(LogLevel.ERROR);
@@ -100,7 +100,7 @@ test("a door without a WED entry logs the ERROR and yields no cells (WEDImporter
 	toggleLogging(false, true);
 });
 
-test("importArea takes door tiles + closedIndex from the WED (AREImporter.cpp:912–916)", () => {
+test("importArea takes door tiles + closedIndex from the WED (AREImporter.cpp:903–907)", () => {
 	const doors = loadDoors({ wed: syntheticWed() });
 	assert.equal(doors.length, 1);
 	assert.equal(doors[0].ID ?? doors[0].name, "SWIRDOOR");
@@ -108,7 +108,7 @@ test("importArea takes door tiles + closedIndex from the WED (AREImporter.cpp:91
 	assert.equal(doors[0].closedIndex, 1, "baseClosed 1");
 });
 
-test("REVERSE_DOOR flips the base state the door stores (AREImporter.cpp:914–916)", () => {
+test("REVERSE_DOOR flips the base state the door stores (AREImporter.cpp:905–907)", () => {
 	const doors = loadDoors({
 		wed: syntheticWed({ closed: 1 }),
 		hasFeature: (flag) => flag === GFFlags.REVERSE_DOOR,

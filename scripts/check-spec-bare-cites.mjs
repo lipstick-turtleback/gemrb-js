@@ -8,7 +8,7 @@
 // the pages that are read *as the law* (rule 10: later work cites the
 // docs and must not re-read the upstream C++ for questions they answer) — write the same spans and
 // had no gate at all: `check-spec-cites.mjs` only resolves cites that name their file
-// (`Map.cpp:472`), so a page that says "`LoadArea` (`Map.cpp:1602`) … the tail (`:1613`)" left the
+// (`Map.cpp:472`), so a page that says "`LoadArea` (`Map.cpp:1584`) … the tail (`:1613`)" left the
 // second half of its citation record unchecked.
 //
 // The r2219 measurement: **1 187 bare spans in 92 pages**. This gate resolves them with exactly the
@@ -58,7 +58,7 @@
 //
 //   * **the file named before a run is still a candidate** when that run names a different one.
 //     `items/item-icons-and-trade.md` heads a bullet list with `**SanitizeItem
-//     (Interface.cpp:3298–3354)**` and the list's own parenthetical says `Inventory.h:74,98`; the
+//     (Interface.cpp:3300–3352)**` and the list's own parenthetical says `Inventory.h:74,98`; the
 //     carry was overwritten before the pool was built, so all 11 `Interface.cpp` spans "overran"
 //     Inventory.h. The reader keeps both files, and so does the gate now;
 //   * **"the last file named before it" is positional.** `presentation/movies.md` opens its codec

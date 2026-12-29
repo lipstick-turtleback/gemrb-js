@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 // r2274 (DTM-1–3): signed narrowing in GetDefense, BonusAgainstCreature and TouchAttack.
-// Stats and effect parameters are ieDword upstream (Actor.h:448); a negative modifier is
+// Stats and effect parameters are ieDword upstream (Actor.h:447); a negative modifier is
 // stored as its two's-complement dword and must read back as a negative int where the
 // oracle converts it.
 import assert from "node:assert/strict";
@@ -22,7 +22,7 @@ function mkActor(services = {}) {
 }
 const fx = (o) => Object.assign(new Effect(), o);
 
-test("DTM-1 GetDefense: a dword-stored negative damage-type modifier lowers defense (Actor.cpp:7221–7240)", () => {
+test("DTM-1 GetDefense: a dword-stored negative damage-type modifier lowers defense (Actor.cpp:7261–7280)", () => {
 	const a = mkActor();
 	a.AC.SetNatural(10);
 	a.Modified[IE.IE_ACPIERCINGMOD] = dword(-3);
@@ -32,7 +32,7 @@ test("DTM-1 GetDefense: a dword-stored negative damage-type modifier lowers defe
 	assert.equal(a.getDefense(0), 10, "crushing unmodified");
 });
 
-test("DTM-2 BonusAgainstCreature: ieDword sum returned as a signed int (EffectQueue.cpp:1922–1929)", () => {
+test("DTM-2 BonusAgainstCreature: ieDword sum returned as a signed int (EffectQueue.cpp:1925–1932)", () => {
 	const q = new EffectQueue();
 	q.addEffect(
 		fx({
@@ -58,7 +58,7 @@ test("DTM-2 BonusAgainstCreature: ieDword sum returned as a signed int (EffectQu
 	);
 });
 
-test("DTM-3 TouchAttack: a negative critical-hit bonus is read as signed (Actor.cpp:11868)", () => {
+test("DTM-3 TouchAttack: a negative critical-hit bonus is read as signed (Actor.cpp:11933)", () => {
 	const caster = {
 		luckyRoll: () => 17,
 		getStat: (stat) => (stat === IE.IE_CRITICALHITBONUS ? dword(-2) : 0),

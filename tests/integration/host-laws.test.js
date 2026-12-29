@@ -70,7 +70,7 @@ test("hot keys are the engine's: keymap.ini and GEM_FUNCTIONX (W15-11, W15-13)",
 
 test("scrolling, the color cycle and the dim under a modal window are the engine's", () => {
 	nobody(/edgeScrollOffset\s*=/i, "EDGE-SCROLL-1");
-	nobody(/globalColorCycle\.advanceTime\(/, "W15-14: Interface.cpp:1052, 1058");
+	nobody(/globalColorCycle\.advanceTime\(/, "W15-14: Interface.cpp:1053, 1058");
 	nobody(/a:\s*136\b/, "UE-PI-2: WindowManager.cpp:694–705 darkens the world");
 });
 

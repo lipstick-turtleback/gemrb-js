@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1835 (plan §7.1 step 2): the area/counter/door laws of StatTriggerLinks. Oracles:
-// AreaCheckObject (Triggers.cpp:2827–2842), CurrentAreaIs (:2845–2858, ieDword format),
+// AreaCheckObject (Triggers.cpp:2837–2852), CurrentAreaIs (:2845–2858, ieDword format),
 // AreaCheckAllegiance (:4868–4879), NumKilledByParty* (:4781–4803, GetPC(0,false)),
 // NumTimesInteractedObject* (:1446–1491, LOCALS variable named by the target), OwnsFloaterMessage
 // (:3057–3064), CheckDoorFlags (:3875–3887).
@@ -20,7 +20,7 @@ const rt = ({ target = null, game = {}, variables = null } = {}) => ({
 });
 const trig = (o = {}) => ({ int0Parameter: 0, string0Parameter: "", ...o });
 
-test("AreaCheckObject compares the resolved target's area ref case-insensitively (Triggers.cpp:2827–2842)", () => {
+test("AreaCheckObject compares the resolved target's area ref case-insensitively (Triggers.cpp:2837–2852)", () => {
 	assert.equal(
 		handlers.areacheckobject(
 			null,
@@ -51,7 +51,7 @@ test("AreaCheckObject compares the resolved target's area ref case-insensitively
 	);
 });
 
-test("CurrentAreaIs formats a signed int, so -1 is ar-001 (Triggers.cpp:2845–2858, GameScript.h:148)", () => {
+test("CurrentAreaIs formats a signed int, so -1 is ar-001 (Triggers.cpp:2855–2868, GameScript.h:148)", () => {
 	assert.equal(
 		handlers.currentareais(null, trig({ int0Parameter: 602 }), rt({ target: areaOf("ar0602") })),
 		1,
@@ -71,7 +71,7 @@ test("CurrentAreaIs formats a signed int, so -1 is ar-001 (Triggers.cpp:2845–2
 	assert.equal(handlers.currentareais(null, trig({ int0Parameter: 602 }), rt({ target: null })), 0);
 });
 
-test("AreaCheckAllegiance scans the sender's area actors for an EA match (Triggers.cpp:4868–4879)", () => {
+test("AreaCheckAllegiance scans the sender's area actors for an EA match (Triggers.cpp:4878–4889)", () => {
 	const sender = (eas) => ({
 		getCurrentArea: () => ({ actors: eas.map((ea) => ({ getStat: () => ea })) }),
 	});
@@ -88,7 +88,7 @@ test("AreaCheckAllegiance scans the sender's area actors for an EA match (Trigge
 	);
 });
 
-test("NumKilledByParty reads PC(0)'s PCStats, not the sender (Triggers.cpp:4781–4803)", () => {
+test("NumKilledByParty reads PC(0)'s PCStats, not the sender (Triggers.cpp:4791–4813)", () => {
 	const game = (kills) => ({
 		getPC: (index) => (index === 0 ? { PCStats: { KillsTotalCount: kills } } : null),
 	});
@@ -118,7 +118,7 @@ test("NumKilledByParty reads PC(0)'s PCStats, not the sender (Triggers.cpp:4781�
 	);
 });
 
-test("NumTimesInteractedObject counts the LOCALS variable named by the target (Triggers.cpp:1446–1491)", () => {
+test("NumTimesInteractedObject counts the LOCALS variable named by the target (Triggers.cpp:1456–1501)", () => {
 	const seen = [];
 	const variables = {
 		checkVariable: (sender, name, context) => {
@@ -163,7 +163,7 @@ test("NumTimesInteractedObject counts the LOCALS variable named by the target (T
 	assert.equal(seen.length, before, "no LOCALS read for a non-actor sender");
 });
 
-test("OwnsFloaterMessage asks the target's overhead text, and CheckDoorFlags the door's flags (Triggers.cpp:3057–3064, 3875–3887)", () => {
+test("OwnsFloaterMessage asks the target's overhead text, and CheckDoorFlags the door's flags (Triggers.cpp:3067–3074, 3875–3887)", () => {
 	const floater = (showing) => ({ overHead: { isDisplaying: () => showing } });
 	assert.equal(handlers.ownsfloatermessage(null, trig(), rt({ target: floater(true) })), 1);
 	assert.equal(handlers.ownsfloatermessage(null, trig(), rt({ target: floater(false) })), 0);

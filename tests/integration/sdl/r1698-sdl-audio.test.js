@@ -53,7 +53,7 @@ function config(over = {}) {
 	return Object.assign(new AudioPlaybackConfig(), over);
 }
 
-test("Init opens SDL_mixer at 44100 Hz S16 stereo with 1 channel reserved, and 48 for a full fight (SDLAudio.cpp:332–346, CHANNELS-1, MIXRATE-1)", () => {
+test("Init opens SDL_mixer at 44100 Hz S16 stereo with 1 channel reserved, and 48 for a full fight (SDLAudio.cpp:335–349, CHANNELS-1, MIXRATE-1)", () => {
 	const { SDL } = boot();
 	assert.equal(SDLAudioBackend.audioRate, 44100);
 	assert.equal(SDLAudioBackend.audioChannels, 2);
@@ -70,7 +70,7 @@ test("FOOTSTEP-1: the driver counts the free channels, without the reserved one"
 	assert.equal(backend.getFreeChannels(), 46);
 });
 
-test("LoadSound reads the SoundMgr and converts to the mixer format (SDLAudio.cpp:372–400)", () => {
+test("LoadSound reads the SoundMgr and converts to the mixer format (SDLAudio.cpp:375–403)", () => {
 	const { backend } = boot();
 	const mono = backend.loadSound(sound({ frames: 50, channels: 1, rate: 11025 }), config());
 	assert.ok(mono instanceof SDLSoundBufferHandle);

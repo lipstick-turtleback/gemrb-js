@@ -135,7 +135,7 @@ function buildSkipFrameBytes(width = FIX_W, height = FIX_H) {
 		const lenRun = log2((planeWidth >> 3) * 48 + 511) + 1;
 
 		for (let y = 0; y < blockH; y++) {
-			// init_lengths (BIKPlayer.cpp:831–856) widths; all counts are 0.
+			// init_lengths (BIKPlayer.cpp:832–857) widths; all counts are 0.
 			bw.put(0, lenBlock); // BLOCK_TYPES
 			bw.put(0, lenSub); // SUB_BLOCK_TYPES
 			bw.put(0, lenColors); // COLORS
@@ -338,7 +338,7 @@ test("VLC builds a lookup table and init_vlc refuses a table it cannot fit", () 
 // --- 2. the Bink IDCT -------------------------------------------------------
 
 test("bink_idct turns a DC-only block into a flat (DC + 127) >> 8 plane", () => {
-	// Hand-computed from BIKPlayer.cpp:1138–1212: with only block[0] = X set, the
+	// Hand-computed from BIKPlayer.cpp:1139–1213: with only block[0] = X set, the
 	// column pass leaves column 0 of tblock = X (t5 = t4 = t6 = t7 on that column)
 	// and the row pass writes (X + 0x7f) >> 8 into all 64 samples.
 	for (const [dc, want] of [
@@ -602,7 +602,7 @@ test("BIKPlayer refuses a non-BIK stream loudly", () => {
 // --- 6. the bundle (Huffman) decoders --------------------------------------
 
 test("read_block_types decodes the run fill and the Huffman/RLE forms", () => {
-	// run form (BIKPlayer.cpp:948–952): t=3, flag 1, value 5 -> three 5s
+	// run form (BIKPlayer.cpp:949–953): t=3, flag 1, value 5 -> three 5s
 	{
 		const player = playerWithVideoInit();
 		const b = player.c_bundle[Sources.BINK_SRC_BLOCK_TYPES];
@@ -643,7 +643,7 @@ test("read_block_types decodes the run fill and the Huffman/RLE forms", () => {
 });
 
 test("read_runs decodes both the constant fill and the Huffman run list", () => {
-	// fill form (BIKPlayer.cpp:896–902): t=4, flag 1, value 0xB -> four 0x0B runs
+	// fill form (BIKPlayer.cpp:897–903): t=4, flag 1, value 0xB -> four 0x0B runs
 	{
 		const player = playerWithVideoInit();
 		const b = player.c_bundle[Sources.BINK_SRC_RUN];
@@ -698,7 +698,7 @@ test("read_dct_coeffs applies the intra quantizer to the DC value", () => {
 	block[0] = 10;
 
 	// A 4-bit mask count of 0 ends the mode walk before any coefficient is read
-	// (BIKPlayer.cpp:650–652 `bits = get_bits(4) - 1`), then a 4-bit quantizer
+	// (BIKPlayer.cpp:651–653 `bits = get_bits(4) - 1`), then a 4-bit quantizer
 	// index selects bink_intra_quant[0], whose [0] entry is 0x10000 (binkdata.h):
 	//   block[0] = (10 * 0x10000) >> 11 = 320
 	const bw = new BitWriter();
@@ -733,7 +733,7 @@ test("read_motion_values sign-extends, read_colors chases the high nibble, read_
 		player.v_gb.init_get_bits(bw.toBytes(), bw.bitCount);
 		assert.equal(player.read_motion_values(b), 0);
 		assert.deepEqual([...b.data.subarray(0, 2)], [253, 2]);
-		// get_value sign-extends the int8 for the motion bundles (BIKPlayer.cpp:1068)
+		// get_value sign-extends the int8 for the motion bundles (BIKPlayer.cpp:1069)
 		b.cur_ptr = 0;
 		assert.equal(player.get_value(Sources.BINK_SRC_X_OFF), -3);
 		assert.equal(player.get_value(Sources.BINK_SRC_X_OFF), 2);
@@ -765,7 +765,7 @@ test("read_motion_values sign-extends, read_colors chases the high nibble, read_
 	}
 
 	{
-		// patterns: low nibble first, then the high nibble (BIKPlayer.cpp:975–980);
+		// patterns: low nibble first, then the high nibble (BIKPlayer.cpp:976–981);
 		// no run flag in this reader.
 		const player = playerWithVideoInit();
 		const b = player.c_bundle[Sources.BINK_SRC_PATTERN];
@@ -856,9 +856,9 @@ test("BIKPlayer decodes real synthetic frames, presents YV12 and frees everythin
 	assert.equal(presented.length, 1);
 	const [region, y, yPitch, u, uPitch, v, vPitch] = presented[0];
 	// CopyPixels(Region, Y, &linesize[0], U, &linesize[1], V, &linesize[2])
-	// (BIKPlayer.cpp:1432–1436) centred by unsigned(bufsize - movie) >> 1
+	// (BIKPlayer.cpp:1433–1437) centred by unsigned(bufsize - movie) >> 1
 	assert.deepEqual([region.x, region.y, region.w, region.h], [16, 12, FIX_W, FIX_H]);
-	// DecodeVideoFrame swaps c_pic/c_last *after* presenting (BIKPlayer.cpp:1438),
+	// DecodeVideoFrame swaps c_pic/c_last *after* presenting (BIKPlayer.cpp:1439),
 	// so the presented planes now live in c_last.
 	assert.equal(y, player.c_last.data[0]);
 	assert.equal(yPitch, FIX_W);

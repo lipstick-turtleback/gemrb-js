@@ -138,7 +138,7 @@ export class Explore {
 		this.inited = false;
 	}
 
-	/** Init (GameData.cpp:1048–1097) — the midpoint circle twice: once to size the
+	/** Init (GameData.cpp:1052–1101) — the midpoint circle twice: once to size the
 	 * perimeter, once to add the eight octant rays per step. */
 	init() {
 		this.LargeFog = this.hasFeature(GFFlags.SMALL_FOG) ? 0 : 1;
@@ -192,7 +192,7 @@ export class Explore {
 		}
 	}
 
-	/** AddLOS (GameData.cpp:1100–1112) — one ray, C++ integer division. */
+	/** AddLOS (GameData.cpp:1104–1116) — one ray, C++ integer division. */
 	addLOS(destx, desty, slot) {
 		for (let i = 0; i < MAX_VISIBILITY; i++) {
 			// C++ int division truncates toward zero (| 0 also avoids a -0)
@@ -217,27 +217,27 @@ export class Explore {
 	}
 }
 
-// GetXPBonus's static ignore flag (GameData.cpp:1021): once xpbonus is missing,
+// GetXPBonus's static ignore flag (GameData.cpp:1025): once xpbonus is missing,
 // never try to load it again.
 let xpBonusIgnore = false;
 /** The rows of xpbonus.2da by XP_LOCKPICK, XP_DISARM, XP_LEARNSPELL (Scriptable.h:98–100). */
 const XP_BONUS_ROWS = Object.freeze(["PICK_LOCK", "DISARM_TRAP", "LEARN_SPELL"]);
-// GameData.cpp:1003–1017 — the ignore-latch is a function-local static (process
+// GameData.cpp:1007–1021 — the ignore-latch is a function-local static (process
 // lifetime); mirror it module-level like xpBonusIgnore.
 let difficultyIgnore = false;
 
 /**
- * TranslateStat (Interface.cpp:4154–4170) — resolve a 2DA stat cell. A numeric
+ * TranslateStat (Interface.cpp:4152–4168) — resolve a 2DA stat cell. A numeric
  * cell is the index; a name resolves against the transcribed IE registry (bare
  * then IE_-prefixed key). The compiled `stats` symbol is not shipped as a table,
  * so this is the documented deviation shared by readDamageTypeTable /
  * readSpellProtTable / getItemUse. An unknown name now logs the verbatim
  * upstream warning and returns ~0 (0xFFFFFFFF) exactly like upstream
- * (Interface.cpp:4167–4169); callers' `>= MAX_STATS` guards (Actor.cpp:1883,
+ * (Interface.cpp:4165–4167); callers' `>= MAX_STATS` guards (Actor.cpp:1886,
  * getSafeStat) then report it as an invalid stat, as upstream does.
- * Exported for boot.js's InitActorTables passes (featreq/skillsta, Actor.cpp:1874/2168).
+ * Exported for boot.js's InitActorTables passes (featreq/skillsta, Actor.cpp:1877/2168).
  */
-// Interface.cpp:4160–4164 loads the "stats" IDS once and error()s (FATAL) when the
+// Interface.cpp:4158–4162 loads the "stats" IDS once and error()s (FATAL) when the
 // symbol file itself is missing. Port deviation: log FATAL once (no throw — synthetic
 // harnesses boot without stats.ids) and fall back to the IE enum, which covers the
 // same names for every supported game.
@@ -259,7 +259,7 @@ function statsSymbol(svc) {
 
 export function translateStat(raw, svc = null) {
 	const name = String(raw).trim();
-	// Interface.cpp:4157 valid_unsignednumber → strtoul(base 0): hex (`0x10a` in
+	// Interface.cpp:4155 valid_unsignednumber → strtoul(base 0): hex (`0x10a` in
 	// SPLPROT.2da), octal and any numeric prefix count. A decimal-only test sent the
 	// hex rows to the symbol table and logged the FATAL below (r2284).
 	const num = validUnsignedNumber(name);
@@ -270,18 +270,18 @@ export function translateStat(raw, svc = null) {
 	const sym = statsSymbol(svc);
 	if (!sym && !statsSymbolWarned) {
 		statsSymbolWarned = true;
-		// Interface.cpp:4163 error("Core","Cannot load statistic name mappings.") —
+		// Interface.cpp:4161 error("Core","Cannot load statistic name mappings.") —
 		// marked deviation: FATAL log without the abort (see above)
 		Log(LogLevel.FATAL, "Core", "Cannot load statistic name mappings.");
 	}
 	const fromSymbol = sym?.getValue?.(upper) ?? sym?.getValue?.(name);
 	if (typeof fromSymbol === "number" && fromSymbol !== 0xffffffff) return fromSymbol;
-	Log(LogLevel.WARNING, "Core", "Cannot translate symbol: {}", name); // Interface.cpp:4168
-	return 0xffffffff; // ieDword ~0 on miss (Interface.cpp:4169)
+	Log(LogLevel.WARNING, "Core", "Cannot translate symbol: {}", name); // Interface.cpp:4166
+	return 0xffffffff; // ieDword ~0 on miss (Interface.cpp:4167)
 }
 
 /**
- * UpgradeRandomItem (Interface.cpp:3359–3400) — special IWD logic for random loot
+ * UpgradeRandomItem (Interface.cpp:3357–3398) — special IWD logic for random loot
  * "UP" entries: advance the work resref's last character along the tier
  * progression "lmrvvvvv" by an amount read from the picked entry's last char.
  * verified, unit-tested (r1848-gamedata-creature-upgrade.test.js).
@@ -342,7 +342,7 @@ export function explodeStar(s) {
 /** GameData (GameData.h:130–271). */
 export class GameData {
 	/**
-	 * GameData's importer/rules errors (`Interface.cpp:3427,3473`, `SPLImporter`).
+	 * GameData's importer/rules errors (`Interface.cpp:3425,3471`, `SPLImporter`).
 	 * Upstream logs through the global logger, so the injected `services.log` must not be
 	 * the only path: a harness that omits it lost every line silently (r1683 W10-SVC-21 —
 	 * the three call sites were `this.services.log?.(...)`). The fallback is the engine log
@@ -375,7 +375,7 @@ export class GameData {
 		this.factory = new Factory(); // GameData.h:239
 		this.Visibility = new Explore((flag) => this.svc().hasFeature(flag)); // GameData.h:264
 		this.tables = new Map();
-		// random-treasure state (Interface.h:692–693): case-insensitive ResRefMap
+		// random-treasure state (Interface.h:699–700): case-insensitive ResRefMap
 		// keys are lowercased here; GoldResRef is MISC07-style gold.
 		this.RtRows = new Map();
 		// GameData.h:263 SrcMgr SrcManager — SRC string lists (FloatMessageRnd & co.); it reads
@@ -385,7 +385,7 @@ export class GameData {
 		});
 		this.GoldResRef = "";
 		this.animationFiles = new Map(); // ANIMSOUND-1: animation number → sounds, at most one entry for each
-		this.DamageInfoMap = null; // ReadDamageTypeTable (Interface.cpp:937)
+		this.DamageInfoMap = null; // ReadDamageTypeTable (Interface.cpp:938)
 		this.colors = new Map(); // PreloadColors (GameData.cpp) — name → Color
 		this.stores = new Map();
 		this.SpecialSpells = [];
@@ -403,7 +403,7 @@ export class GameData {
 		this._ignoreBonus = false;
 		this._ignoreItemAnim = false;
 		this._ignoreRacialTHAC0 = false;
-		// difficultyIgnore is a module-level latch (GameData.cpp:1003–1017 static)
+		// difficultyIgnore is a module-level latch (GameData.cpp:1007–1021 static)
 		this._ignoreFist = false;
 		this._ignoreMonkBonus = false;
 		this._ignoreAreaAlias = false;
@@ -411,7 +411,7 @@ export class GameData {
 		this.spellProt = []; // ReadSpellProtTable (GameData.cpp:643)
 		this.AreaAliasTable = new Map(); // GetAreaAlias (GameData.cpp:689)
 		this.ItemSounds = new Map(); // ReadItemSounds (GameData.cpp:412)
-		this.itemUse = []; // GetItemUse (GameData.cpp:962)
+		this.itemUse = []; // GetItemUse (GameData.cpp:966)
 		// public presentation tables (host-filled)
 		this.defaultSounds = [];
 		this.castingGlows = [];
@@ -455,7 +455,7 @@ export class GameData {
 		return this.spawnGroups.get(ref.toLowerCase());
 	}
 
-	/** Class IDs and MULTI masks (Actor.cpp:1678–1683,1975–2014,10570–10581). */
+	/** Class IDs and MULTI masks (Actor.cpp:1681–1686,1978–2017,10644–10655). */
 	getClassLevelInfo(classId) {
 		if (!this.classLevels) {
 			const classes = this.loadTable("classes", true);
@@ -488,8 +488,8 @@ export class GameData {
 	}
 
 	/**
-	 * GetListFrom2DA / GetListFrom2DAInternal (Interface.cpp:4128–4150) — the
-	 * canonical law and the `lists` cache (Interface.h:295) live on Interface;
+	 * GetListFrom2DA / GetListFrom2DAInternal (Interface.cpp:4126–4148) — the
+	 * canonical law and the `lists` cache (Interface.h:297) live on Interface;
 	 * GameData delegates through the boot-injected impl (GameData must not
 	 * import Interface.js — lesson r1148 TDZ). Without it an empty list answers
 	 * with an ERROR log (rule 12).
@@ -504,7 +504,7 @@ export class GameData {
 	}
 
 	/**
-	 * GetAnimationFPS (Interface.cpp:4244–4257) — the canonical law lives in
+	 * GetAnimationFPS (Interface.cpp:4242–4255) — the canonical law lives in
 	 * Interface::GetAnimationFPS; GameData must not import Interface.js (lesson
 	 * r1148 TDZ), so boot injects `getAnimationFPSImpl` as the delegate. Without
 	 * it the default framerate answers (rule 12 logs the missing wiring).
@@ -518,11 +518,11 @@ export class GameData {
 		return impl(anim);
 	}
 
-	/** SavedExtension/ProtectedExtension (Interface.cpp:3052–3081) live in the
+	/** SavedExtension/ProtectedExtension (Interface.cpp:3057–3086) live in the
 	 * canonical Interface.js home (r1148); GameData no longer mirrors them. */
 
 	/**
-	 * IsBlobSaveItem (Interface.cpp:3888–3893) — true when the path's first ".blb"
+	 * IsBlobSaveItem (Interface.cpp:3886–3891) — true when the path's first ".blb"
 	 * occurrence is its final 4 characters (an area-blob save). verified, unit-tested (gamedata-cores.test.js).
 	 */
 	isBlobSaveItem(path) {
@@ -531,10 +531,10 @@ export class GameData {
 	}
 
 	/**
-	 * ReadItemTable (Interface.cpp:3158–3183) — load one random-treasure 2DA into
+	 * ReadItemTable (Interface.cpp:3160–3185) — load one random-treasure 2DA into
 	 * RtRows. Row names (or Prefix+NN) key a list of the row's cell resrefs; the
 	 * WeightOdds flag is set when the list length is odd and the first column
-	 * title parses to 2 (ItemList, Interface.h:126–140). Keys are lowercased for
+	 * title parses to 2 (ItemList, Interface.h:128–142). Keys are lowercased for
 	 * the case-insensitive ResRefMap. verified, unit-tested (gamedata-cores.test.js).
 	 */
 	readItemTable(tableName, prefix) {
@@ -562,7 +562,7 @@ export class GameData {
 	}
 
 	/**
-	 * ReadRandomItems (Interface.cpp:3186–3220) — load randitem.2da (rt norm / rt
+	 * ReadRandomItems (Interface.cpp:3188–3222) — load randitem.2da (rt norm / rt
 	 * fury column selected by the Nightmare Mode dictionary value), set the gold
 	 * resref, then load the referenced treasure table(s). verified, unit-tested (gamedata-cores.test.js).
 	 */
@@ -591,7 +591,7 @@ export class GameData {
 	}
 
 	/**
-	 * ResolveRandomItem (Interface.cpp:3407–3474) — generate a random item from the
+	 * ResolveRandomItem (Interface.cpp:3405–3472) — generate a random item from the
 	 * randitem tables: pick from a row (weighted 2dN when WeightOdds), follow "UP"
 	 * upgrades, explode "*N" stacks, treat pure numbers as gold, and resolve table
 	 * references up to 10 hops. Returns false for no_drop / bad entries / loops.
@@ -618,7 +618,7 @@ export class GameData {
 						"error",
 						"Interface",
 						`Nonexistent random item (bad table entry) detected: ${itm.ItemResRef}`,
-					); // Interface.cpp:3427
+					); // Interface.cpp:3425
 					return false;
 				}
 				// try detecting malformed / placeholder items, present in iwd2
@@ -632,9 +632,9 @@ export class GameData {
 			}
 			let pickedItem = pickFromRow(itm.ItemResRef);
 			const nameLength = itm.ItemResRef.length;
-			// Interface.cpp:3437 — `pickedItem == "UP"` on a ResRef (FixedSizeString<8,
+			// Interface.cpp:3435 — `pickedItem == "UP"` on a ResRef (FixedSizeString<8,
 			// strnicmp>, includes/ie_types.h:104), i.e. a case-insensitive compare; lowercase
-			// `up` cells exist (Interface.cpp:3378–3384 handles them), so `===` spawned a
+			// `up` cells exist (Interface.cpp:3376–3382 handles them), so `===` spawned a
 			// literal "up" item instead of advancing the tier (r1707).
 			if (
 				resRefEquals(pickedItem, "UP") &&
@@ -676,7 +676,7 @@ export class GameData {
 			"error",
 			"Interface",
 			`Loop detected while generating random item: ${itm.ItemResRef}`,
-		); // Interface.cpp:3473
+		); // Interface.cpp:3471
 		return false;
 	}
 
@@ -753,7 +753,7 @@ export class GameData {
 		return t;
 	}
 
-	/** GetStrengthBonus (Interface.cpp:3955–3971) — to hit/damage/open doors/weight. */
+	/** GetStrengthBonus (Interface.cpp:3953–3969) — to hit/damage/open doors/weight. */
 	getStrengthBonus(column, value, ex = 0) {
 		if (column < 0 || column > 3) return -9999;
 		const { hasFeature, getMaximumAbility } = this.svc();
@@ -769,14 +769,14 @@ export class GameData {
 		return t.strmod[column * (max + 1) + val] + bonus;
 	}
 
-	/** GetIntelligenceBonus (Interface.cpp:3974–3980) — learn spell/max level/etc. */
+	/** GetIntelligenceBonus (Interface.cpp:3972–3978) — learn spell/max level/etc. */
 	getIntelligenceBonus(column, value) {
 		if (column < 0 || column > 4) return -9999;
 		const max = this.svc().getMaximumAbility();
 		return this.getAbilityTables().intmod[column * (max + 1) + value];
 	}
 
-	/** GetDexterityBonus (Interface.cpp:3982–3994) — reaction/missile/ac. */
+	/** GetDexterityBonus (Interface.cpp:3980–3992) — reaction/missile/ac. */
 	getDexterityBonus(column, value) {
 		// no dexmod in iwd2, only one modifier type
 		if (this.svc().hasFeature(GFFlags.RULES_3ED)) return Math.trunc(value / 2) - 5;
@@ -786,7 +786,7 @@ export class GameData {
 	}
 
 	/**
-	 * ResolveStatBonus (Interface.cpp:4177–4212) — an arbitrary stat bonus from a
+	 * ResolveStatBonus (Interface.cpp:4175–4210) — an arbitrary stat bonus from a
 	 * master table whose row names are subtable names and whose columns give the
 	 * stat (0), check column (1) and read column (2). Each subtable maps a stat
 	 * value to a bonus; checkcol -1 selects by row name, else FindTableValue.
@@ -821,7 +821,7 @@ export class GameData {
 		return ret;
 	}
 
-	/** GetConstitutionBonus (Interface.cpp:3996–4011) — normal/warrior/min/regen. */
+	/** GetConstitutionBonus (Interface.cpp:3994–4009) — normal/warrior/min/regen. */
 	getConstitutionBonus(column, value) {
 		const { hasFeature, getMaximumAbility } = this.svc();
 		if (hasFeature(GFFlags.RULES_3ED)) {
@@ -833,21 +833,21 @@ export class GameData {
 		return this.getAbilityTables().conmod[column * (max + 1) + value];
 	}
 
-	/** GetCharismaBonus (Interface.cpp:4013–4020) — store price reduction. */
+	/** GetCharismaBonus (Interface.cpp:4011–4018) — store price reduction. */
 	getCharismaBonus(column, _value) {
 		const max = this.svc().getMaximumAbility();
 		if (column < 0 || column > max - 1) return -9999;
 		return this.getAbilityTables().chrmod[column];
 	}
 
-	/** GetLoreBonus (Interface.cpp:4022–4030) — lore is a skill in iwd2. */
+	/** GetLoreBonus (Interface.cpp:4020–4028) — lore is a skill in iwd2. */
 	getLoreBonus(column, value) {
 		if (this.svc().hasFeature(GFFlags.RULES_3ED)) return 0;
 		if (column !== 0) return -9999;
 		return this.getAbilityTables().lorebon[value];
 	}
 
-	/** GetWisdomBonus (Interface.cpp:4032–4041) — xp bonus, optional table. */
+	/** GetWisdomBonus (Interface.cpp:4030–4039) — xp bonus, optional table. */
 	getWisdomBonus(column, value) {
 		const t = this.getAbilityTables();
 		if (!t.wisbon.length) return 0;
@@ -967,7 +967,7 @@ export class GameData {
 		while (this.stores.size) this.saveStore(this.stores.values().next().value);
 	}
 
-	/** GetXPBonus (GameData.cpp:1019–1038) — xpbonus table lookup; levels past
+	/** GetXPBonus (GameData.cpp:1023–1042) — xpbonus table lookup; levels past
 	 * the table use the highest column. A missing table is ignored forever. */
 	getXPBonus(bonusType, level) {
 		if (xpBonusIgnore) return 0;
@@ -977,13 +977,13 @@ export class GameData {
 			return 0;
 		}
 		const col = Math.min(level, xpBonus.getColumnCount());
-		// Port deviation (rule 25; XPROW-1): upstream takes the row by its number (GameData.cpp:1037), but BG1:EE lists
+		// Port deviation (rule 25; XPROW-1): upstream takes the row by its number (GameData.cpp:1041), but BG1:EE lists
 		// the traps before the locks, so a picked lock paid as a trap. The rows have names.
 		const named = xpBonus.getRowIndex(XP_BONUS_ROWS[bonusType] ?? "");
 		return xpBonus.queryFieldSigned(named >= 0 ? named : bonusType, col - 1);
 	}
 
-	/** GetMiscRule (GameData.cpp:995–1001). */
+	/** GetMiscRule (GameData.cpp:999–1005). */
 	getMiscRule(rowName) {
 		const miscRule = this.loadTable("miscrule", true);
 		if (!miscRule) {
@@ -1028,7 +1028,7 @@ export class GameData {
 	/**
 	 * GetSpellAbilityDie (GameData.cpp:491–501) — clssplab.2da, default d6.
 	 * GetActiveClass arrives via services until the actor class system lands;
-	 * the fallback is its non-dual branch (Actor.cpp:11657–11660).
+	 * the fallback is its non-dual branch (Actor.cpp:11731–11734).
 	 */
 	getSpellAbilityDie(target, which) {
 		const spellAbilityDie = this.loadTable("clssplab", true);
@@ -1087,7 +1087,7 @@ export class GameData {
 		return summoningLimit.queryFieldSigned(row, 0);
 	}
 
-	/** GetDifficultyMod (GameData.cpp:1003–1017) — difflvls.2da, optional. */
+	/** GetDifficultyMod (GameData.cpp:1007–1021) — difflvls.2da, optional. */
 	getDifficultyMod(mod, difficulty) {
 		if (difficultyIgnore) return 0;
 		const difficultyLevels = this.loadTable("difflvls");
@@ -1122,7 +1122,7 @@ export class GameData {
 	}
 
 	/**
-	 * PolymorphStats::Get (FXOpcodes.cpp:4372–4398) — the polystat.2da column-0 stat list,
+	 * PolymorphStats::Get (FXOpcodes.cpp:4387–4415) — the polystat.2da column-0 stat list,
 	 * translated once and kept for the session.
 	 */
 	getPolymorphStats() {
@@ -1139,7 +1139,7 @@ export class GameData {
 	}
 
 	/**
-	 * GetVBData (GameData.cpp:1040–1046) — vcdetail.2da VALUE. Upstream loads it silently
+	 * GetVBData (GameData.cpp:1044–1050) — vcdetail.2da VALUE. Upstream loads it silently
 	 * (it ships in unhardcoded/) and asserts it exists; the port degrades to 0 like GetMiscRule.
 	 */
 	getVBData(rowName) {
@@ -1152,19 +1152,19 @@ export class GameData {
 	}
 
 	/**
-	 * ReadDamageTypeTable (Interface.cpp:937–955) — build the DamageInfoMap from
+	 * ReadDamageTypeTable (Interface.cpp:938–956) — build the DamageInfoMap from
 	 * dmginfo.2da, keyed by the damage-bit VALUE (a multimap upstream, but the
 	 * keys are unique so a Map is equivalent). VALUE is base-16 (`strtounsigned`
-	 * with base 16, :946).
+	 * with base 16, :947).
 	 *
-	 * Column 1 is a stat NAME resolved by TranslateStat (Interface.cpp:4154),
+	 * Column 1 is a stat NAME resolved by TranslateStat (Interface.cpp:4152),
 	 * which looks it up in GemRB's generated `stats` symbol. Deviation (same one
 	 * the sim documents in dmginfo.js): that symbol is compiled from ie_stats.h
 	 * and is not shipped as a table, so we resolve against the transcribed `IE`
 	 * registry — trying the bare name the 2da writes (`RESISTACID`) and the
 	 * registry's `IE_`-prefixed key. Anything unresolved → 0, which is exactly
 	 * what TranslateStat's unknown-name path yields, and handleDamageTypeMods's
-	 * `if (!resist_stat) return 0` (Actor.cpp:7825) then skips the row. Same
+	 * `if (!resist_stat) return 0` (Actor.cpp:7865) then skips the row. Same
 	 * outcome, and it covers the 4 shipped rows that name no stat.
 	 */
 	readDamageTypeTable() {
@@ -1275,7 +1275,7 @@ export class GameData {
 		return wSpecial.queryFieldSigned(s, bonusType);
 	}
 
-	/** GetBonusSpells (GameData.cpp:896–933) — mxsplwis/mxsplbon.2da. */
+	/** GetBonusSpells (GameData.cpp:896–937) — mxsplwis/mxsplbon.2da. */
 	getBonusSpells(ability) {
 		if (this._ignoreBonus || !ability) return NO_BONUS;
 		if (this.bonusSpells.length === 0) {
@@ -1331,7 +1331,7 @@ export class GameData {
 		return this.weaponStyleAPRBonus[r * this.weaponStyleAPRBonusMax.w + c];
 	}
 
-	/** GetItemAnimation (GameData.cpp:935–958) — itemanim.2da. */
+	/** GetItemAnimation (GameData.cpp:939–962) — itemanim.2da. */
 	getItemAnimation(itemRef) {
 		if (this._ignoreItemAnim) return 0;
 		if (this.itemAnims.size === 0) {
@@ -1529,7 +1529,7 @@ export class GameData {
 		return { sound, ok: true };
 	}
 
-	/** ResolveTableValue (Actor.cpp:10117–10166) — translate a stat through a 2da to
+	/** ResolveTableValue (Actor.cpp:10191–10240) — translate a stat through a 2da to
 	 * its usability bit. classes/racetext split the lookup across clastext/racedata. */
 	resolveTableValue(resref, stat, mcol, vcol) {
 		const tm = this.loadTable(resref, true);
@@ -1561,7 +1561,7 @@ export class GameData {
 	}
 
 	/**
-	 * GetItemUse (GameData.cpp:962–993) — itemuse.2da into {stat, table, mcol,
+	 * GetItemUse (GameData.cpp:966–997) — itemuse.2da into {stat, table, mcol,
 	 * vcol, which} usability rows, cached; `which` is clamped to 0/1 (1 = kit).
 	 * Column 0 is a stat name via TranslateStat. Missing table → [] + latch.
 	 */
@@ -1576,12 +1576,12 @@ export class GameData {
 			const count = table.getRowCount();
 			this.itemUse = [];
 			for (let i = 0; i < count; i++) {
-				// `QueryFieldUnsigned<ieByte>` (`GameData.cpp:982–984`) → `strtounsigned<ieByte>`
+				// `QueryFieldUnsigned<ieByte>` (`GameData.cpp:986–988`) → `strtounsigned<ieByte>`
 				// (`globals.h:195–207`), which **clamps** — so a `-1` cell is 255, not 4 294 967 295.
 				// 255 is load-bearing: `ResolveTableValue`'s `if (mcol == 0xff) row = stat`
-				// (`Actor.cpp:10127–10131`) is how PST's faction/specific rows index the table by the
+				// (`Actor.cpp:10201–10205`) is how PST's faction/specific rows index the table by the
 				// stat value itself (round-52 USE52-1). The STAT column is a `static_cast<ieByte>` of
-				// TranslateStat (`:981`), so a name that does not resolve is stat 255, not 0xffffffff
+				// TranslateStat (`:983`), so a name that does not resolve is stat 255, not 0xffffffff
 				// — which `getStat` answers 0 for, letting every actor through (USE52-2).
 				let which = table.queryFieldUnsigned(i, 4, 8);
 				if (which !== 1) which = 0; // limiting to 0 or 1 to avoid crashes
@@ -1899,7 +1899,7 @@ export class GameData {
 	/**
 	 * ReadSpellProtTable (GameData.cpp:643–658) — splprot.2da into {stat, value,
 	 * relation} entries. Column 0 is a stat NAME resolved by TranslateStat
-	 * (Interface.cpp:4154); as in readDamageTypeTable we resolve against the
+	 * (Interface.cpp:4152); as in readDamageTypeTable we resolve against the
 	 * transcribed IE registry (numeric cell = index, unknown name → 0).
 	 */
 	readSpellProtTable() {

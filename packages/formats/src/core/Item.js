@@ -199,7 +199,7 @@ export class Item {
 		this.Flags = 0;
 		this.ItemType = 0;
 		this.UsabilityBitmask = 0;
-		this.AnimationType = ""; // AnimRef (CharAnimations.h:148)
+		this.AnimationType = ""; // AnimRef (CharAnimations.h:150)
 		this.MinLevel = 0;
 		this.unknown1 = 0; // ee: part of MinLevel word — useless
 		this.MinStrength = 0;
@@ -365,7 +365,7 @@ export class Item {
 	 */
 	getEffectBlock(self, pos, usage, invslot, pro, services = {}) {
 		const {
-			// Item.cpp:76–78 → EffectQueue::OverrideTarget (EffectQueue.cpp:2332–2338): the
+			// Item.cpp:76–78 → EffectQueue::OverrideTarget (EffectQueue.cpp:2335–2341): the
 			// opcode table's EFFECT_PRESET_TARGET bit. Upstream reads the global `Opcodes[]`;
 			// the port injects that table, so the default reads the caller's `opcodeFlags`
 			// and warns once when the caller supplies none (r1707 — the bare `() => false`

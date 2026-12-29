@@ -1,7 +1,7 @@
 // r2197 — W17-S4-10: the opcode handlers' `playSound` calls pass a position, a preset and a
 // channel. The seam is `ctx.playSound(ref, pos, preset, channel)` (boot's opcode services map it
 // onto `playSoundRes(ref, { pos, preset, channel })`), and upstream spells all four at every call
-// (`AudioPreset::Spatial` + a `SFXChannel`, FXOpcodes.cpp:1453,1467,1472,934–939,4602). Seven port
+// (`AudioPreset::Spatial` + a `SFXChannel`, FXOpcodes.cpp:1460,1474,1479,941–946,4623). Seven port
 // sites passed the Actor where the Point belongs and dropped the preset/channel; this pin reads
 // them back so a future edit cannot quietly drop one again.
 // r2104 (CBT14-2): the IWD and PST arms now pass the `AudioPreset`/`SFXChannel` *enums* — the

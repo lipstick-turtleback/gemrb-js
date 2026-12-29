@@ -4,8 +4,9 @@ GemRB.js follows [GemRB](https://gemrb.org) for runtime behavior. Near Infinity,
 WeiDU and IESDP help establish file layouts and field meanings. Record disagreements
 and the evidence behind the resolution in [the decision log](../../docs/engine/decisions.md).
 
-GemRB goes on after the pinned copy. Fixes taken from its master are cited by commit hash; the
-[audit of 2026-12-25](../../docs/engine/archive/audits/audit-upstream-commits-2026-12-25.md) lists what was taken and what was not.
+The archive’s `NEWS` dates GemRB 0.9.6 to 2026-12-27. The next day’s master snapshot
+reports `0.9.6-git` in `gemrb/core/InterfaceConfig.h`. Cite later upstream fixes by commit hash.
+The [pre-release audit of 2026-12-25](../../docs/engine/archive/audits/audit-upstream-commits-2026-12-25.md) lists what was taken and what was not.
 
 Keep extracted reference trees under `_refs_/`. Only the [pinned GemRB source
 archive](../../_refs_/gemrb-master.zip) is tracked there. The other three references
@@ -24,7 +25,7 @@ See the [contract template](specification-plan.md#required-shape-of-a-contract).
 
 | Source           | Location                    | Language / license       | Authority                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | ---------------- | --------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **GemRB**        | `_refs_/gemrb-master`       | C++ / GPL-2.0            | Runtime **behavior**: combat, AI, scripting, movement, timing. Cite `core/…cpp:NNNN` relative to `gemrb/`. Pinned: `_refs_/gemrb-master.zip`, commit `cf82209b9b668ffb3ff888dc64080214044cc304` (master, 2026-11-05) — [README, "Upstream GemRB"](../../README.md#upstream-gemrb--our-oracle-and-our-thanks).                                                                                                                                                                                                                                                                                                                                                       |
+| **GemRB**        | `_refs_/gemrb-master`       | C++ / GPL-2.0            | Runtime **behavior**: combat, AI, scripting, movement, timing. Cite `core/…cpp:NNNN` relative to `gemrb/`. Pinned: `_refs_/gemrb-master.zip`, commit `874bf8de63c31a2ef9459548857f9b638f417774` (master, 2026-12-28, `0.9.6-git`) — [README, "Upstream GemRB"](../../README.md#upstream-gemrb--our-oracle-and-our-thanks).                                                                                                                                                                                                                                                                                                                                          |
 | **NearInfinity** | `_refs_/NearInfinity-devel` | Java / LGPL-2.1          | **File formats / data layouts**: per-resource structs `src/org/infinity/resource/{are,cre,itm,spl,sto,wmp,pro,gam,sav,bcs,dlg,chu}/`, KEY/BIF `…/resource/key/{Keyfile,BIFFReader}.java`, BAM/MOS/PLT and palettes `…/resource/graphics/{BamResource,BamV2Decoder,MosResource,PltResource,Palette}.java` (there is no `resource/bam/`, `bif/`, `pal/` or `tlk/`), per-opcode classes `…/resource/effects/OpcodeNNN.java` (440; the directory holds 442 files, the other two being `BaseOpcode`/`DefaultOpcode`), correctness checkers `src/org/infinity/check/` (16 — the package sits beside `resource/`, not inside it). Cite `NearInfinity: src/org/infinity/…`. |
 | **WeiDU**        | `_refs_/weidu-devel`        | OCaml / GPL-2.0          | **Formats + script grammars**: `src/cre.ml` (CRE), `src/dlg.ml` (DLG); the SPL/ITM _effect tail_ only in `src/load.ml:736` `eff_of_spl_itm` — effect-offset dword at `0x6a`, 48-byte V2 stride, opcode/target/arg1/arg2/resist_dispel, no header layout; BCS/BAF grammars `src/bcsparser.mly`, `src/bafparser.mly`. Cite `WeiDU: src/cre.ml`. The pinned checkout has no `src/itm.ml` and no `src/spl.ml`.                                                                                                                                                                                                                                                          |
 | **IESDP**        | `_refs_/iesdp-master`       | HTML / no stated licence | **Field/opcode tables**: the community format encyclopedia, as the Jekyll source of the site — per-format pages `file_formats/ie_formats/` (66 files: 47 versioned `<format>_v<version>.htm` such as `cre_v2.2.htm`, 18 unversioned such as `2da.htm`, one `_`-prefixed Jekyll partial), per-opcode pages `_opcodes/opNNN[-<game>].html` (911, per-game variants included) and `scripting/` for triggers and actions. Good for offsets + opcode lists; verify signedness/quirks against GemRB.                                                                                                                                                                      |
@@ -38,7 +39,7 @@ See the [contract template](specification-plan.md#required-shape-of-a-contract).
 > five format parsers (2DA, BMP, IDS, INI, PVRZ), data streams, saves (`Test_SaveGame` loads a
 > real save and re-saves it), palette, murmur hash, orientation, a bucket priority queue and an
 > audio ring buffer. Nothing is dedicated to actor stats, combat, effects, scripting or the
-> GUI: an actor appears only as a body that walks (`Test_Movement.cpp:67,130,463`) or as a
+> GUI: an actor appears only as a body that walks (`Test_Movement.cpp:71,134,467`) or as a
 > record a save round-trips (`Test_SaveGame.cpp:82`). A green upstream test says nothing about
 > the ported JavaScript; only a pin of our own does. Counts, coverage table and the
 > maintenance model upstream used instead:
@@ -74,7 +75,7 @@ layout is ambiguous.
 - **Opcode semantics**: IESDP lists the opcode; GemRB `plugins/FXOpcodes/FXOpcodes.cpp`
   defines the behavior; NearInfinity `OpcodeNNN.java` documents the parameters.
 - **Disagreements**: record the contest in `decisions.md`. Precedent: the CRE
-  saves/resists/luck block is **signed** (GemRB `ieByteSigned`, `CREImporter.cpp:1306`)
+  saves/resists/luck block is **signed** (GemRB `ieByteSigned`, `CREImporter.cpp:1310`)
   — IESDP's unsigned `0–100` labels lost. The block runs `:1306–1331` (saves, then resists, then luck).
 
 ## The oracle is a depleting asset

@@ -1,4 +1,4 @@
-// Interface::GetString / GetMBString / UpdateString (Interface.cpp:1344–1385):
+// Interface::GetString / GetMBString / UpdateString (Interface.cpp:1345–1386):
 // the "Strref On" dictionary flag, ALL_STRINGS_TAGGED, the ALTREF route, and
 // the no-rewrite path of UpdateString.
 // SPDX-License-Identifier: GPL-2.0-or-later

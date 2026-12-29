@@ -1,6 +1,6 @@
 // The engine drawables Map::DrawMap walks get their frames like upstream: area animations
 // through Map::AddAnimation's copy (copy ctor AreaAnimation.cpp:46–49 → InitAnimation :51–105) and projectiles
-// through Projectile::Draw's phase dispatch (Projectile.cpp:1409–1441).
+// through Projectile::Draw's phase dispatch (Projectile.cpp:1412–1444).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -9,7 +9,7 @@ import { AreaAnimation } from "../src/core/AreaAnimation.js";
 import { AreaMap } from "../src/core/Map.js";
 import { Projectile, ProjectileState } from "../src/core/Projectile.js";
 
-test("Map.AddAnimation stores a copy whose InitAnimation loads the BAM cycle (Map.cpp:1588–1598)", () => {
+test("Map.AddAnimation stores a copy whose InitAnimation loads the BAM cycle (Map.cpp:1570–1580)", () => {
 	const requested = [];
 	const cycle = { setFrame() {}, mirrorAnimation() {}, flags: 0 };
 	const factory = { getCycleCount: () => 3, getCycle: (c) => ({ ...cycle, c }) };
@@ -34,7 +34,7 @@ test("Map.AddAnimation stores a copy whose InitAnimation loads the BAM cycle (Ma
 	assert.equal(src.animation.length, 0, "the source record is untouched");
 });
 
-test("Projectile.drawView dispatches on the state (Projectile.cpp:1409–1441)", () => {
+test("Projectile.drawView dispatches on the state (Projectile.cpp:1412–1444)", () => {
 	const calls = [];
 	const p = Object.create(Projectile.prototype);
 	Object.assign(p, {

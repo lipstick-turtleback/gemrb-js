@@ -19,7 +19,7 @@
 //
 // A one-line `File.cpp:NNN` cite onto a comment is deliberately **not** judged: a comment line
 // carries text, and a page that cites one is making a claim about that text (`the comment at
-// Map.cpp:3435 says interpolation but samples one cell`, `the column comment Interface.cpp:4006`)
+// Map.cpp:3428 says interpolation but samples one cell`, `the column comment Interface.cpp:4004`)
 // — 29 of them live in the tree and 9 say the word "comment" outright. A *range* is arithmetic: its
 // edges bound a body, so an edge inside a comment block is the same kind of slip as an edge on a
 // blank line. The three exemptions, each measured against the tree rather than invented:
@@ -32,7 +32,7 @@
 //      landed, i.e. this is the common, legitimate style: the comment that explains a block is
 //      part of the block.
 //   b. **a comment block** — every line of the span is comment or blank, so the page is citing the
-//      comment itself: `core/Map.cpp:939–948` is the drawing-order banner a page then quotes
+//      comment itself: `core/Map.cpp:921–930` is the drawing-order banner a page then quotes
 //      (`"1. Draw background … 9. draw text"`). The span and the text agree; no body is claimed.
 //   c. **cue-worded** — the citing sentence calls it a comment within `CUE_WINDOW` characters of the
 //      cite (`comment`, `note`, `caveat`, `banner`, `doc comment`, `says`, `reads`, `promises`).
@@ -43,14 +43,14 @@
 //
 // **The backlog is paid** (r2251, wave 26): 365 suspects → **0**. Every one was read against the
 // oracle rather than trimmed blind. The 50 detached-comment edges were the semantically dangerous
-// half — a span stopping on a comment that belongs to the *next* body: `Actor.cpp:4729–4788` ended
+// half — a span stopping on a comment that belongs to the *next* body: `Actor.cpp:4767–4826` ended
 // on `//Play hit sounds`, the banner of `PlayHitSound` at 4791, where the body's `}` is 4782, and
 // `Scriptable.cpp:252–254` stopped three lines *above* the `STATE_CHARMED` test it described (now
 // `254–257`). Of those 50, 49 were wrong spans and 1 was the gate's own cue set missing `commented`
-// (`TTFFont.cpp:57–112` cites commented-out code on purpose). The 315 blank edges split three ways:
+// (`TTFFont.cpp:59–114` cites commented-out code on purpose). The 315 blank edges split three ways:
 // 197 ended one line past a column-0 closing brace, 115 ended on a nested brace or a statement (the
 // same one-line slip), 3 were single-line cites onto a blank line — one of which named a function
-// that exists nowhere (`ResizeSDLViewport`: `Interface.cpp:1094` is a brace in `InitVideo`), so its
+// that exists nowhere (`ResizeSDLViewport`: `Interface.cpp:1095` is a brace in `InitVideo`), so its
 // sentence was rewritten, not its span.
 //
 // **CEILING is 0 — zero is the law.** The last suspect was deliberate: `verification/lessons-learned.md`
@@ -73,7 +73,7 @@
 // and 2 complete spans extended to whole definitions; the tree is 0 since.
 //
 // The fourth rule (SPANEDGE-4) widens the third from the span's last two lines to **any interior
-// line**: a span may run into a definition's head in its middle (`Game.cpp:393–441` stopped inside
+// line**: a span may run into a definition's head in its middle (`Game.cpp:396–444` stopped inside
 // `JoinParty`), and the same body test decides it. Two exemptions keep that honest rather than
 // noisy, both measured on the tree: the **closing-brace tail** (the house style stops on the last
 // statement and leaves the `}` lines out — 105 spans today) and the **`slice` marker** (a word in
@@ -157,8 +157,8 @@ export function ratchetErrors(problems, ratchet = RATCHET) {
 const SKIP_DIRS = new Set(["archive", "node_modules"]);
 
 /**
- * A file-qualified cite with its whole span list: `Map.cpp:1602–1609`,
- * `Actor.cpp:7125–7133,7670–7673`, `Triggers.cpp:1347/1361/1375`. The separators are the two the
+ * A file-qualified cite with its whole span list: `Map.cpp:1584–1591`,
+ * `Actor.cpp:7165–7173,7710–7713`, `Triggers.cpp:1357/1361/1375`. The separators are the two the
  * tree actually uses — a comma and a slash — and every span in the list belongs to the same file.
  */
 export const CITE =
@@ -175,7 +175,7 @@ export const PLACEHOLDER = /^File\.(?:cpp|h)$/u;
 
 /**
  * The cue words that make a comment endpoint deliberate, read off the sentences that cite comments
- * in the tree: `This is also why `Map::UpdateScripts`'s comment (`Map.cpp:506`) says …`, `the
+ * in the tree: `This is also why `Map::UpdateScripts`'s comment (`Map.cpp:507`) says …`, `the
  * header comment at …`, `a caveat`, `the drawing-order banner`. Case-insensitive; matched inside
  * `CUE_WINDOW` characters of the cite so a paragraph's other mentions do not count.
  */
@@ -466,7 +466,7 @@ export function headCut(file, path, start, end) {
 	const lines = file.text.split("\n");
 	// Any interior line can hold the head the span ran into, not just the last two: `CharGenEnd.py`
 	// `100–118` stopped inside `RunGame`, whose `def` sits at 100 (the span's own first line) — that
-	// one is the subject — while `Game.cpp:393–441` stopped inside `JoinParty`'s body.
+	// one is the subject — while `Game.cpp:396–444` stopped inside `JoinParty`'s body.
 	for (let at = end; at > start; at--) {
 		const head = definitionHead(lines, file.kinds, at - 1, path);
 		if (head && head.bodyEnd > end) return head;

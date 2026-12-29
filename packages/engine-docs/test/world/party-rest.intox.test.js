@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/world/party-rest.md §"Actor recovery arithmetic" — the partial-rest
-// detox, driven through the real Actor.rest (Actor.cpp:9315–9327):
+// detox, driven through the real Actor.rest (Actor.cpp:9389–9401):
 //   detox = hours * hour_sec / min(100, intoxcon.RECOVERY_RATE)   when the table exists,
 //   detox = hours * 25                                            when it does not,
 // subtracted from base IE_INTOXICATION additively. The shipped table's rate is 12 for every
@@ -38,7 +38,7 @@ test("rate 12 gives the shipped 25 per hour: hour_sec 300 divided by min(100, ra
 		assert.equal(a.getBase(IE.IE_INTOXICATION), 100 - 25 * hours, `${hours} h at rate 12`);
 	}
 	// Seven hours ask for 175 from a pool of 100: IE_INTOXICATION is an unsigned stat_t, so
-	// the additive subtract wraps instead of clamping at zero (Actor.cpp:9328).
+	// the additive subtract wraps instead of clamping at zero (Actor.cpp:9402).
 	const long = actor();
 	long.rest(7, game());
 	assert.equal(long.getBase(IE.IE_INTOXICATION), (100 - 175) >>> 0);
@@ -75,7 +75,7 @@ test("another rate separates the two paths: 40 is trunc(300/40)=7 per hour, 200 
 });
 
 test("canary: a nonpositive rate falls back to 25/hour in the port (PRST-6)", () => {
-	// Actor.cpp:9325–9326 divides by min(100, cell) with no guard: rate 0 is integer
+	// Actor.cpp:9399–9400 divides by min(100, cell) with no guard: rate 0 is integer
 	// division by zero, a negative rate makes detox negative and *raises* intoxication.
 	// The port guards `rate > 0` and uses the 25/hour fallback; this assertion is its side
 	// of the difference. A patch that reproduces upstream must flip this test.
@@ -95,7 +95,7 @@ test("eight hours clears fatigue and intoxication and stamps the rest timers", (
 	assert.equal(a.getBase(IE.IE_FATIGUE), 0);
 	assert.equal(a.Timers.lastRested, g.gameTime);
 	assert.equal(a.Timers.lastFatigueCheck, g.gameTime, "both stamps move together");
-	// Below eight hours neither stamp moves (Actor.cpp:9317–9318: partial rest is not fatigue).
+	// Below eight hours neither stamp moves (Actor.cpp:9391–9392: partial rest is not fatigue).
 	const b = actor();
 	b.rest(7, game());
 	assert.equal(b.Timers.lastRested, 0);

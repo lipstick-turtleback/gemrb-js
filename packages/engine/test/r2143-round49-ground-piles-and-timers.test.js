@@ -58,14 +58,14 @@ const entities = (over = {}) => ({
 	...over,
 });
 
-/** PutContainers/PutItems round trip (AREImporter.cpp:2035–2109). */
+/** PutContainers/PutItems round trip (AREImporter.cpp:2026–2100). */
 const roundTrip = (e) => {
 	const bytes = serializeAre({ entities: e, are: {}, version: 0 });
 	return parseAreEntities(bytes, parseAre({ name: "t.are", bytes }));
 };
 
 test("GP48-1: a container's 32-byte name field is the editor name alone", () => {
-	// PutContainers (AREImporter.cpp:2069) writes `GetOriginalName()`. The port appended
+	// PutContainers (AREImporter.cpp:2060) writes `GetOriginalName()`. The port appended
 	// `|| getScriptName()`, which saved a heap-composed `heap_77.79` for a pile `Map::GetPile`
 	// created at runtime where GemRB writes 32 zero bytes. The serialization itself is one line,
 	// so the case pins the shape: no `getScriptName` on the name path.
@@ -82,7 +82,7 @@ test("GP48-1: a container's 32-byte name field is the editor name alone", () => 
 	assert.equal(back.containers[0].name, "CHEST_01");
 });
 
-test("GP48-2: an undroppable duplicate logs and takes a new slot instead of throwing (Map.cpp:3171)", () => {
+test("GP48-2: an undroppable duplicate logs and takes a new slot instead of throwing (Map.cpp:3164)", () => {
 	const writer = {
 		messages: [],
 		writeLogMessage(message) {
@@ -112,7 +112,7 @@ test("GP48-2: an undroppable duplicate logs and takes a new slot instead of thro
 			pile.items.push(item);
 			return 0;
 		};
-		// the post-merge reshuffle removes and re-adds copies (Map.cpp:3199–3210)
+		// the post-merge reshuffle removes and re-adds copies (Map.cpp:3192–3203)
 		pile.removeItem = (i) => pile.items.splice(i, 1)[0];
 		pile.inventory = {
 			items: pile.items,

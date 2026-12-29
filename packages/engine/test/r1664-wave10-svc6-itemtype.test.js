@@ -3,7 +3,7 @@
 // `override/shared` ABOVE the game files (Interface.cpp:347–360: after Cache/ModPath, before
 // Data, the CD paths and chitin.key), so `override/bg2ee/itemtype.2da` shadows BG2:EE's own
 // `itemtype.2da` — which is a SOUND table (TAKESOUND/DROPSOUND/SLOT, 74 rows), not the
-// slot-bitmask matrix `Interface::InitItemTypes` (Interface.cpp:2676–2701) builds `ItemTypes`
+// slot-bitmask matrix `Interface::InitItemTypes` (Interface.cpp:2681–2706) builds `ItemTypes`
 // from. The old port invented a row-index merge of the classic matrix (ItemTypes 74, EE-only
 // rows forced to mask 0); the faithful outcome is 39 rows, exactly the override's row count.
 // SPDX-License-Identifier: GPL-2.0-or-later
@@ -22,7 +22,7 @@ import { UNHARDCODED_BG2 } from "../src/data/unhardcoded/index.js";
 
 const overrideTable = (set, name) => new Table(parse2da(set[name], name), name);
 
-test("r1664: the vendored override/bg2ee set carries GemRB's 39-row slot matrix (Interface.cpp:2676–2701)", () => {
+test("r1664: the vendored override/bg2ee set carries GemRB's 39-row slot matrix (Interface.cpp:2681–2706)", () => {
 	// upstream files, vendored by scripts/vendor-override.mjs
 	assert.deepEqual(
 		Object.keys(OVERRIDE_BG2EE).sort(),
@@ -48,13 +48,15 @@ test("r1664: the vendored override/bg2ee set carries GemRB's 39-row slot matrix 
 	assert.equal(t.getColumnCount(), 15, "HELMET…POTION slot columns");
 	assert.equal(t.getColumnName(0), "HELMET");
 	assert.equal(t.getColumnName(14), "POTION");
-	// GemRB ships the same matrix twice (override/bg2ee and unhardcoded/bg2); a byte difference
-	// would mean one of the two vendored copies drifted from the pinned checkout.
-	assert.equal(
-		OVERRIDE_BG2EE["itemtype.2da"],
-		UNHARDCODED_BG2["itemtype.2da"],
-		"override/bg2ee/itemtype.2da ≡ unhardcoded/bg2/itemtype.2da",
-	);
+	// The 0.9.6 unhardcoded table adds explanatory comments below the matrix.
+	const classic = overrideTable(UNHARDCODED_BG2, "itemtype.2da");
+	assert.equal(classic.getRowCount(), t.getRowCount());
+	assert.equal(classic.getColumnCount(), t.getColumnCount());
+	for (let r = 0; r < t.getRowCount(); r++) {
+		assert.equal(t.getRowName(r), classic.getRowName(r));
+		for (let c = 0; c < t.getColumnCount(); c++)
+			assert.equal(t.queryField(r, c), classic.queryField(r, c));
+	}
 });
 
 test("r1664: the GemRB override sources are mounted above the game files (Interface.cpp:347–360)", () => {
@@ -95,7 +97,7 @@ test("r1664: the GemRB override sources are mounted above the game files (Interf
 	assert.ok(at("GemRB Unhardcoded data") > at("chitin.key"));
 });
 
-test("r1664: ItemTypes is the override's 39 rows; out-of-matrix types degrade like upstream guards (Interface.cpp:2870–2922, :3011–3014)", () => {
+test("r1664: ItemTypes is the override's 39 rows; out-of-matrix types degrade like upstream guards (Interface.cpp:2875–2927, :3011–3014)", () => {
 	const it = new ItemTypeTable(overrideTable(OVERRIDE_BG2EE, "itemtype.2da"), null);
 	assert.equal(it.slotmatrix.length, 39, "ItemTypes = 39 (BG2:EE's own table has 74)");
 	// every row gets SLOT_INVENTORY or'd in (:2700)
@@ -111,8 +113,8 @@ test("r1664: ItemTypes is the override's 39 rows; out-of-matrix types degrade li
 	// documented defaults (:2870–2922) and CheckItemType answers 0 instead of reading garbage.
 	assert.equal(it.checkItemType({ ItemType: 45 }, SLOT.INVENTORY), 0);
 	assert.equal(it.getArmorFailure(45), 0);
-	assert.equal(it.getCriticalRange(45), 20, "weapon default (Interface.cpp:2710)");
-	assert.equal(it.getCriticalMultiplier(45), 2, "weapon default (Interface.cpp:2711)");
+	assert.equal(it.getCriticalRange(45), 20, "weapon default (Interface.cpp:2715)");
+	assert.equal(it.getCriticalMultiplier(45), 2, "weapon default (Interface.cpp:2716)");
 });
 
 test("r1664: the real BG2:EE install resolves ITEMTYPE to the override matrix", {

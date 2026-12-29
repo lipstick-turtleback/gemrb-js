@@ -10,7 +10,7 @@ reload**; the on-disk GAM/SAV/WMP layouts and the save flow are
 
 GemRB's save iterator answers one integer, and the _order_ of its checks is
 what decides which refusal a player sees
-(`SaveGameIterator.cpp:453–549`): cutscene `1`, an open store `1` (with its
+(`SaveGameIterator.cpp:453–554`): cutscene `1`, an open store `1` (with its
 own message), in dialog `2`, combat `3`, an active area-of-effect projectile
 `10`, an `AF_NOSAVE` area `4`, then the party loop — a member in
 `STATE_NOSAVE`/`STATE_MINDLESS` or with `IE_CHECKFORBERSERK` `5`, a member in
@@ -18,7 +18,7 @@ another area `6`, an enemy within sight `7`, the EE no-rest/save opcode `9` —
 and finally a dialog action about to start near the leader `8`. `-1` means a
 seam was missing: no GameControl (`:471`), no Game (`:481`) or no current
 area (`:491`). A party with no leader is _not_ such a seam upstream —
-`game->GetPC(0, true)->Pos` at `:537` is an unchecked dereference, so the
+`game->GetPC(0, true)->Pos` at `:542` is an unchecked dereference, so the
 port's fourth `-1` (`SaveGameIterator.js:200–202`, GEM_ERROR on a null
 leader) is its own rule-12 addition, not an oracle branch.
 The party loop walks the roster **backwards** (`while (i--)`), so the last

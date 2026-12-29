@@ -1,4 +1,4 @@
-// Video sprite-blit law (Video.h:150–157; SDLVideo.cpp:368–482) and the VideoBuffer
+// Video sprite-blit law (Video.h:152–159; SDLVideo.cpp:366–480) and the VideoBuffer
 // base (Video.h:27–47), pinned against a recording driver.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -32,7 +32,7 @@ function sprite({ x = 0, y = 0, w = 10, h = 20, format = RGBA, renderFlags = 0 }
 
 const rect = (r) => [r.x, r.y, r.w, r.h];
 
-test("BlitGameSprite: the whole frame lands at p - Frame.origin (SDLVideo.cpp:376–381)", () => {
+test("BlitGameSprite: the whole frame lands at p - Frame.origin (SDLVideo.cpp:374–379)", () => {
 	const { video, calls } = recorder();
 	const spr = sprite({ x: 4, y: 18, w: 10, h: 20 }); // Frame.origin = the hotspot
 	video.blitGameSprite(spr, new Point(100, 200), BlitFlags.BLENDED);
@@ -42,7 +42,7 @@ test("BlitGameSprite: the whole frame lands at p - Frame.origin (SDLVideo.cpp:37
 	assert.equal(calls[0].flags, BlitFlags.BLENDED);
 });
 
-test("BlitSpriteClipped XORs the sprite's own mirror flags (SDLVideo.cpp:448–454)", () => {
+test("BlitSpriteClipped XORs the sprite's own mirror flags (SDLVideo.cpp:446–452)", () => {
 	const { video, calls } = recorder();
 	video.blitGameSprite(
 		sprite({ renderFlags: BlitFlags.MIRRORX }),
@@ -54,13 +54,13 @@ test("BlitSpriteClipped XORs the sprite's own mirror flags (SDLVideo.cpp:448–4
 	assert.equal(calls[1].flags & BlitFlags.MIRRORY, BlitFlags.MIRRORY);
 });
 
-test("BlitSpriteClipped ORs in the sprite's blend bits (SDLVideo.cpp:456)", () => {
+test("BlitSpriteClipped ORs in the sprite's blend bits (SDLVideo.cpp:454)", () => {
 	const { video, calls } = recorder();
 	video.blitGameSprite(sprite({ renderFlags: BlitFlags.ONE_MINUS_DST }), new Point(50, 50), 0);
 	assert.equal(calls[0].flags & BlitFlags.ONE_MINUS_DST, BlitFlags.ONE_MINUS_DST);
 });
 
-test("BLENDED is dropped for a sprite without transparency (SDLVideo.cpp:458–460)", () => {
+test("BLENDED is dropped for a sprite without transparency (SDLVideo.cpp:456–458)", () => {
 	const { video, calls } = recorder();
 	video.blitGameSprite(sprite({ format: null }), new Point(50, 50), BlitFlags.BLENDED);
 	video.blitGameSprite(sprite({ format: RGBA }), new Point(50, 50), BlitFlags.BLENDED);
@@ -192,7 +192,7 @@ test("VideoBuffer keeps its rect; clear() covers the whole buffer (Video.h:27–
 	assert.throws(() => new VideoBuffer(new Region(0, 0, 1, 1)).clear(), /driver-implemented/);
 });
 
-test("CreateSprite is a Video method the driver implements (Video.h:150; Light::CreateLight uses it)", () => {
+test("CreateSprite is a Video method the driver implements (Video.h:152; Light::CreateLight uses it)", () => {
 	const made = [];
 	const video = new Video({ createSprite: (r, px, fmt) => made.push([r.w, px, fmt]) && { r } });
 	video.createSprite(new Region(0, 0, 3, 4), "PX", "FMT");

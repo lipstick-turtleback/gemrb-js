@@ -3,9 +3,9 @@
 // Three of the laws (bitglobal / globalbitglobal / forcemarkedspell) are exercised by
 // action-links-bit-verify.test.js; the rest had nothing behind them, so this file pins them.
 //
-// Cited laws: Said = False (GameScript.cpp:418), GlobalBAndGlobal (Triggers.cpp:567–577),
-// GlobalBAndGlobalExact (Triggers.cpp:579–589, unsigned), GlobalBitGlobal (Triggers.cpp:591–604),
-// SetMarkedSpell (Triggers.cpp:2343–2350), MarkedSpell equality (Triggers.cpp:2362–2370).
+// Cited laws: Said = False (GameScript.cpp:422), GlobalBAndGlobal (Triggers.cpp:571–581),
+// GlobalBAndGlobalExact (Triggers.cpp:583–593, unsigned), GlobalBitGlobal (Triggers.cpp:595–608),
+// SetMarkedSpell (Triggers.cpp:2353–2360), MarkedSpell equality (Triggers.cpp:2372–2380).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -30,12 +30,12 @@ const trig = (
 /** A runtime whose `checkVariable` reads `vars[name]` and answers null when absent. */
 const rt = (vars) => ({ variables: { checkVariable: (_sender, name) => vars[name] ?? null } });
 
-test("said is registered as the False trigger, like `false` (GameScript.cpp:418)", () => {
+test("said is registered as the False trigger, like `false` (GameScript.cpp:422)", () => {
 	assert.equal(handlers.said, handlers.false, "Said uses False — one shared handler");
 	assert.equal(handlers.said({}, trig()), 0);
 });
 
-test("bitglobal selects the variable by string0 and applies BitOp(int0, int1) (Triggers.cpp:530–565)", () => {
+test("bitglobal selects the variable by string0 and applies BitOp(int0, int1) (Triggers.cpp:534–569)", () => {
 	// Unlike the action, the trigger never writes the variable back — it only tests the result.
 	assert.equal(
 		handlers.bitglobal({}, trig("a", "", 2, 0b001), rt({ a: 0b100 })),
@@ -55,7 +55,7 @@ test("bitglobal selects the variable by string0 and applies BitOp(int0, int1) (T
 	);
 });
 
-test("globalbandglobal is the AND of two variables, nonzero wins (Triggers.cpp:567–577)", () => {
+test("globalbandglobal is the AND of two variables, nonzero wins (Triggers.cpp:571–581)", () => {
 	assert.equal(handlers.globalbandglobal({}, trig("a", "b"), rt({ a: 0b101, b: 0b001 })), 1);
 	assert.equal(handlers.globalbandglobal({}, trig("a", "b"), rt({ a: 0b100, b: 0b001 })), 0);
 	assert.equal(
@@ -70,7 +70,7 @@ test("globalbandglobal is the AND of two variables, nonzero wins (Triggers.cpp:5
 	);
 });
 
-test("globalbandglobalexact compares unsigned, so bit 31 has to match (Triggers.cpp:579–589)", () => {
+test("globalbandglobalexact compares unsigned, so bit 31 has to match (Triggers.cpp:583–593)", () => {
 	// A signed compare reads 0x80000000 as negative and misses the match the oracle expects.
 	assert.equal(
 		handlers.globalbandglobalexact({}, trig("a", "b"), rt({ a: 0x80000001, b: 0x80000000 })),
@@ -84,7 +84,7 @@ test("globalbandglobalexact compares unsigned, so bit 31 has to match (Triggers.
 	assert.equal(handlers.globalbandglobalexact({}, trig("a", "b"), rt({})), 0);
 });
 
-test("globalbitglobal applies BitOp to two variables and never writes value1 back (Triggers.cpp:591–604)", () => {
+test("globalbitglobal applies BitOp to two variables and never writes value1 back (Triggers.cpp:595–608)", () => {
 	// BitOp.AND = 1: (0b110 & 0b010) = 0b010 → nonzero.
 	assert.equal(handlers.globalbitglobal({}, trig("a", "b", 1), rt({ a: 0b110, b: 0b010 })), 1);
 	// BitOp.SET = 0 returns value2 itself: a zero value2 is zero.
@@ -107,7 +107,7 @@ function actorSender({ markedSpell = 0, knows = true } = {}) {
 	};
 }
 
-test("setmarkedspell delegates to SetMarkedSpell and always answers true (Triggers.cpp:2343–2350)", () => {
+test("setmarkedspell delegates to SetMarkedSpell and always answers true (Triggers.cpp:2353–2360)", () => {
 	const known = actorSender();
 	assert.equal(handlers.setmarkedspell(known, trig("", "", 0, 42)), 1);
 	assert.equal(known.objects.LastMarkedSpell, 42);
@@ -125,7 +125,7 @@ test("setmarkedspell delegates to SetMarkedSpell and always answers true (Trigge
 	assert.equal(unknown.objects.LastMarkedSpell, 0, "id 0 always clears");
 });
 
-test("forcemarkedspell stamps unconditionally and refuses non-actors (Triggers.cpp:2351–2360)", () => {
+test("forcemarkedspell stamps unconditionally and refuses non-actors (Triggers.cpp:2361–2370)", () => {
 	const actor = actorSender({ markedSpell: 7 });
 	assert.equal(handlers.forcemarkedspell(actor, trig("", "", 0, 42)), 1);
 	assert.equal(actor.objects.LastMarkedSpell, 42, "no early return, unlike the Set variant");
@@ -133,7 +133,7 @@ test("forcemarkedspell stamps unconditionally and refuses non-actors (Triggers.c
 	assert.equal(handlers.forcemarkedspell(null, trig()), 0);
 });
 
-test("ismarkedspell is an actor-only equality test (Triggers.cpp:2362–2370)", () => {
+test("ismarkedspell is an actor-only equality test (Triggers.cpp:2372–2380)", () => {
 	const actor = actorSender({ markedSpell: 42 });
 	assert.equal(handlers.ismarkedspell(actor, trig("", "", 0, 42)), 1);
 	assert.equal(handlers.ismarkedspell(actor, trig("", "", 0, 41)), 0);

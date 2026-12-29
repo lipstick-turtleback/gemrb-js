@@ -7,7 +7,7 @@
 // the scanlines and returns either an 8-bit index buffer (palette) or a 32-bit RGBA buffer;
 // GetPalette (:177–202) builds the Palette from PLTE + tRNS and reports a colorkey (0) when a
 // single tRNS entry is present. The plugin registers itself for IE_PNG_CLASS_ID 0x040b
-// (:198–202), which is what puts `.png` in the portrait directory (Interface.cpp:2276–2281).
+// (:198–202), which is what puts `.png` in the portrait directory (Interface.cpp:2281–2286).
 //
 // zlib is an injected service in this port (contracts.js CompressionService), so the tests run
 // the decoder against Node's real zlib and against the module's own stored-block encoder.
@@ -336,7 +336,7 @@ test("r1671: Import refuses a non-PNG stream, and the plugin registers IE_PNG_CL
 	);
 
 	// PLUGIN_IE_RESOURCE (:198–202): IsAvailable(IE_PNG_CLASS_ID) is what adds `.png` to the
-	// portrait directory filter (Interface.cpp:2276–2281).
+	// portrait directory filter (Interface.cpp:2281–2286).
 	registerPngPlugin({ compression: zlib });
 	const mgr = PluginMgr.Get();
 	assert.equal(mgr.isAvailable(SClassID.IE_PNG_CLASS_ID), true);

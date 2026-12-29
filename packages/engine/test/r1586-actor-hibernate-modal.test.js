@@ -1,4 +1,4 @@
-// r1586 — verify HibernateIfAble (Actor.cpp:8360–8386) and UpdateModalState
+// r1586 — verify HibernateIfAble (Actor.cpp:8400–8426) and UpdateModalState
 // (:7975–8060) in Actor.js against upstream. HibernateIfAble: every excuse returns false
 // (ENABLEOFFSCREENAI, LastTarget, valid LastTargetPos, LastSpellTarget, IF_JUSTDIED,
 // CurrentAction, third+MC_IGNORE_INHIBIT_AI, InMove, GetNextAction, GetWait); else
@@ -196,7 +196,7 @@ test("r1586: UpdateModalState — leaving-attack hack + COMBAT log (:7994–8004
 	assert.equal(alive.calls.stops, 0);
 	assert.ok(
 		r2.lines.some((l) => l.includes("COMBAT") && l.includes("(Leaving attack)")),
-		`else → COMBAT log (Actor.cpp:8001–8003): ${r2.lines}`,
+		`else → COMBAT log (Actor.cpp:8041–8043): ${r2.lines}`,
 	);
 	assert.equal(alive.a.Timers.lastAttack, 0);
 });

@@ -83,7 +83,7 @@ test("no complete registration name is shadowed by an earlier longer one", {
 }, () => {
 	// The page's claim that makes the port's exact-name preference safe: in every
 	// array, no earlier name starts with a later complete name, so FindLink's
-	// prefix scan (GameScript.cpp:1292–1297) and the exact pass agree.
+	// prefix scan (GameScript.cpp:1296–1301) and the exact pass agree.
 	const lines = oracleLines();
 	for (const marker of [
 		"static const ActionLink actionnames[] = {",

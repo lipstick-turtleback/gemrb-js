@@ -22,7 +22,7 @@ const makeFont = () => {
 const makeTextArea = (frame = new Region(0, 0, 60, 60), caps = null) =>
 	new TextArea(frame, makeFont(), caps);
 
-test("TextArea ctor clears text and binds Selected (TextArea.cpp:237)", () => {
+test("TextArea ctor clears text and binds Selected (TextArea.cpp:245)", () => {
 	const area = makeTextArea();
 	assert.equal(area.capsFont, area.font, "missing initials fall back to the text font");
 	assert.equal(area.queryText(), "");
@@ -34,7 +34,7 @@ test("TextArea ctor clears text and binds Selected (TextArea.cpp:237)", () => {
 	assert.equal(area.dialogScrollTarget, -1);
 });
 
-test("SetText is ClearText + AppendText and restores the container wiring (TextArea.cpp:381–389)", () => {
+test("SetText is ClearText + AppendText and restores the container wiring (TextArea.cpp:389–397)", () => {
 	const area = makeTextArea();
 	area.setMargins({ top: 2, right: 3, bottom: 4, left: 5 });
 	area.setText("AA");
@@ -48,7 +48,7 @@ test("SetText is ClearText + AppendText and restores the container wiring (TextA
 	assert.deepEqual(area.scrollview.scrollOffset(), new Point(), "ClearText scrolls home");
 });
 
-test("Editable areas put the caret at the end and swap the event proxy (TextArea.cpp:354–379,389)", () => {
+test("Editable areas put the caret at the end and swap the event proxy (TextArea.cpp:362–387,397)", () => {
 	const area = makeTextArea();
 	area.setFlags(TextAreaFlags.Editable, BitOp.OR);
 	assert.equal(area.isEditable(), true);
@@ -63,7 +63,7 @@ test("Editable areas put the caret at the end and swap the event proxy (TextArea
 	assert.equal(area.eventProxy, area.scrollview);
 });
 
-test("DidFocus/DidUnFocus reach the text container only when editable (TextArea.cpp:582–594)", () => {
+test("DidFocus/DidUnFocus reach the text container only when editable (TextArea.cpp:590–602)", () => {
 	const area = makeTextArea();
 	area.didFocus();
 	assert.equal(area.textContainer.focused, false);
@@ -74,7 +74,7 @@ test("DidFocus/DidUnFocus reach the text container only when editable (TextArea.
 	assert.equal(area.textContainer.focused, false);
 });
 
-test("A cap font turns the first glyph into an initials span (TextArea.cpp:470–502)", () => {
+test("A cap font turns the first glyph into an initials span (TextArea.cpp:478–510)", () => {
 	const caps = new Font(null, 16, 12);
 	const area = makeTextArea(new Region(0, 0, 200, 60), caps);
 	area.appendText("  AA");
@@ -97,7 +97,7 @@ test("A cap font turns the first glyph into an initials span (TextArea.cpp:470�
 	);
 });
 
-test("ContentHeight is text plus options; TrimHistory skips dialogs (TextArea.cpp:425–444,614–621)", () => {
+test("ContentHeight is text plus options; TrimHistory skips dialogs (TextArea.cpp:433–452,622–629)", () => {
 	const area = makeTextArea();
 	area.setText("AA\nAA\nAA");
 	assert.equal(
@@ -106,7 +106,7 @@ test("ContentHeight is text plus options; TrimHistory skips dialogs (TextArea.cp
 	);
 	assert.equal(area.contentHeight(), area.textHeight());
 	assert.equal(area.optionsHeight(), 0);
-	// UpdateTextFrame sets the container to h=0 (auto grow, TextArea.cpp:294),
+	// UpdateTextFrame sets the container to h=0 (auto grow, TextArea.cpp:302),
 	// so TextHeight is the wrapped content and LineCount rounds it to rows.
 	assert.equal(area.lineCount(), 3);
 
@@ -119,12 +119,12 @@ test("ContentHeight is text plus options; TrimHistory skips dialogs (TextArea.cp
 	area.clearSelectOptions();
 	area.trimHistory(1);
 	// DeleteContentsInRect removes whole content whose region intersects the
-	// band (TextContainer.cpp:588–610) — the three-line span is one piece of
+	// band (TextContainer.cpp:596–618) — the three-line span is one piece of
 	// content, so the whole run goes; real panes append per-message spans.
 	assert.equal(area.text, "", "intersecting content is dropped whole");
 });
 
-test("Margins, dialog start and SetFont follow the container (TextArea.cpp:266–277,405–416,604–607)", () => {
+test("Margins, dialog start and SetFont follow the container (TextArea.cpp:274–285,413–424,612–615)", () => {
 	const area = makeTextArea();
 	const originalFont = area.font;
 	area.setMargins({ top: 1, right: 2, bottom: 3, left: 4 });
@@ -147,7 +147,7 @@ test("Margins, dialog start and SetFont follow the container (TextArea.cpp:266�
 	assert.equal(area.capsFont, capFont);
 });
 
-test("AddSubviewInFrontOfView with no anchor stacks after the scroll view (TextArea.cpp:596–602)", () => {
+test("AddSubviewInFrontOfView with no anchor stacks after the scroll view (TextArea.cpp:604–610)", () => {
 	const area = makeTextArea();
 	const view = new View(new Region(0, 0, 4, 4));
 	area.addSubviewInFrontOfView(view);
@@ -158,7 +158,7 @@ test("AddSubviewInFrontOfView with no anchor stacks after the scroll view (TextA
 	);
 });
 
-test("A selection mirrors into the Selected dictionary variable (TextArea.cpp:235)", () => {
+test("A selection mirrors into the Selected dictionary variable (TextArea.cpp:243)", () => {
 	const area = makeTextArea();
 	area.setText("AA");
 	area.setSelectOptions([{ value: 7, text: "seven" }]);
@@ -185,7 +185,7 @@ test("DisplayMessage speaker markup resolves to colored runs (DisplayMessage.cpp
 	);
 });
 
-test("GUIScript.cpp:1345–1348 clears both multi-line and single-line controls", () => {
+test("GUIScript.cpp:1343–1346 clears both multi-line and single-line controls", () => {
 	const edit = new TextEdit(new Region(0, 0, 100, 30));
 	edit.setFont(makeFont());
 	for (const control of [makeTextArea(), edit]) {

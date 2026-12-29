@@ -13,10 +13,10 @@ to the full screen for null, intersects a supplied clip with the screen by
 default, or copies it directly when `toScreen` is false (`Video.cpp:39–52,
 148–158`). The copied size and clip do not follow later changes to the caller's
 objects. Video initialization fails if the driver cannot initialize
-(`Interface.cpp:1083–1092`).
+(`Interface.cpp:1084–1093`).
 The video driver's fullscreen flag changes only after a successful platform
-transition (`SDL20Video.cpp:1078–1100`) — with one exception: the custom-size branch
-(`:1089–1099`) never checks `SDL_SetWindowFullscreen`/`SDL_SetWindowSize` and sets
+transition (`SDL20Video.cpp:1122–1180`) — with one exception: the custom-size branch
+(`:1169–1179`) never checks `SDL_SetWindowFullscreen`/`SDL_SetWindowSize` and sets
 `fullscreen = set` regardless, so a failed size change there still flips the flag.
 In a browser Escape leaves the full screen, and in this game it closes windows. So the page locks the key
 while its **Full screen** button is in force (`setCanvasFullscreen`, `packages/sdl/src/web/canvas.js`): a press
@@ -142,7 +142,7 @@ every conversion — which is why the call sites must agree on the direction.
 Upstream converts once, at the hit test: `HIT_TEST` is
 `w->HitTest(w->ConvertPointFromScreen(...))` (`WindowManager.cpp:360–361`) and
 `Window::HitTest` takes a window-local point, converting only for its controls
-(`ctrl->ConvertPointFromWindow(p)`, `Window.cpp:326–338`). The port does the same:
+(`ctrl->ConvertPointFromWindow(p)`, `Window.cpp:329–341`). The port does the same:
 `WindowManager` converts before `win.hitTest` (`WindowManager.js:288`, and the
 hover refresh at `:762`); `Window`'s own target selection (`:615`, `:639`) and
 `#dispatchMouse` (`:873`, `:877`) use `convertPointFromScreen`; and the three
@@ -169,7 +169,7 @@ space). Event positions remain screen-absolute until `Window` converts them.
 ## Event-space law — convert exactly once, inside Window
 
 `EventMgr` → `WindowManager::DispatchEvent` keep `event.pos` screen-absolute
-all the way to `Window::DispatchEvent`, mirroring Window.cpp:515. The port
+all the way to `Window::DispatchEvent`, mirroring Window.cpp:518. The port
 converts once with `convertPointFromScreen` at the Window (`WindowManager` before
 `hitTest`, `Window` before `subviewAt`/`#dispatchMouse`), exactly as `HIT_TEST`
 does. `subviewAt` receives window-local coordinates, then handlers receive
@@ -182,10 +182,10 @@ point.
 ### A null hit is retargeted to the window — for both halves of a click
 
 `Window::DispatchEvent`'s `default` arm retargets a **null** hit to the window
-itself before the per-event dispatch (`Window.cpp:582–584`), and only
-`MouseMove`/`MouseScroll` have their own retargets (`:558–577`). Everything else —
+itself before the per-event dispatch (`Window.cpp:585–587`), and only
+`MouseMove`/`MouseScroll` have their own retargets (`:561–580`). Everything else —
 press, release, touch — therefore reaches `DispatchMouseDown`/`DispatchMouseUp`
-(`:395–398`, `:403–419`) with a non-null target. Three consequences are
+(`:398–401`, `:406–422`) with a non-null target. Three consequences are
 load-bearing:
 
 - **A proxied window sees both halves.** `View::MouseUp` runs the `HandleEvent`
@@ -277,28 +277,28 @@ if `clip.x - drawFrame.x < margin.left` push `clip.x` to `drawFrame.x +
 margin.left` and shrink `w` by the push; on the right the gap is
 `(drawFrame.x + drawFrame.w) - (clip.x + clip.w)`, and when it is smaller than
 `margin.right` the code adds the shortfall to `w` (`sc.w += margin.right - diff`,
-`:305`) — the clip grows there rather than shrinking; then `clip.y +=
+`:313`) — the clip grows there rather than shrinking; then `clip.y +=
 margin.top`, `clip.h -= margin.top + margin.bottom`; `SetScreenClip(clip)`. `DidDraw` restores the incoming clip.
 `DrawSelf` walks layout lines from `drawFrame.origin + margin` and prints
 **one run per colored segment** (colored spans are separate print calls —
 each with its own `PrintColors`, plain runs pass `null` colors). Layout
 (`UpdateLayout`/lines[]) splits text at line boundaries using
 `font.stringSize(text, metrics)` and reads `metrics.numChars` back after the
-call (the Font.cpp:654 carry-over law).
+call (the Font.cpp:656 carry-over law).
 
 ## TextArea / ScrollView
 
 - `TextArea::DrawSelf` blits `speakerPic` at the draw-frame origin
-  (TextArea.cpp:245–250); `UpdateTextFrame` puts the text container at
+  (TextArea.cpp:253–258); `UpdateTextFrame` puts the text container at
   `pic.w + 5` and shrinks its width (292–302).
-- `SetSpeakerPicture` (after the `DIALOGUE_SCROLLS` early return at `:254–258`)
-  stores the nullable holder and calls `UpdateTextFrame` (`:261–266`); the width
+- `SetSpeakerPicture` (after the `DIALOGUE_SCROLLS` early return at `:262–266`)
+  stores the nullable holder and calls `UpdateTextFrame` (`:269–274`); the width
   comes from canonical `Sprite2D.Frame.w + 5`, not a lowercase `frame` alias
-  (TextArea.cpp:298; Sprite2D.h:85).
+  (TextArea.cpp:306; Sprite2D.h:85).
   `DialogHandler::DialogChoose` invokes it for every actor target, including
   `CopyPortrait(1) == null`, so a missing portrait clears the prior one
-  (DialogHandler.cpp:422–429; Actor.cpp:6478–6485).
-- `TextArea::SetScrollbar` (TextArea.cpp:652–678) assumes the scrollbar's
+  (DialogHandler.cpp:444–451; Actor.cpp:6518–6525).
+- `TextArea::SetScrollbar` (TextArea.cpp:660–686) assumes the scrollbar's
   frame origin is **authored in window space** (sibling of the area on the
   window): it enlarges the area to enclose both (`RegionEnclosingRegions`),
   folds the gaps into margins (`MINIMUM_H_MARGIN = 3` on both h-margins),
@@ -335,7 +335,7 @@ test):
 
 Per portrait, the port draws, in order: the small portrait (`CopyPortrait(1)`),
 `SetupDamageInfo`'s blood overlay clipped at the HP ratio with the 0x70→0xf7 red band
-(`PortraitWindow.py:25–81`, `Button.cpp:159–172,669–677`; grey 64,64,64 when dead; the pulse shows
+(`PortraitWindow.py:25–84`, `Button.cpp:159–172,669–677`; grey 64,64,64 when dead; the pulse shows
 its first colour from the first frame, where it used to flash black at each wound, PORTRAIT-FLASH-1;
 new colours are taken at once, where upstream takes them only when the clip falls, so a hero raised from the dead
 stayed grey, RAISEDGREY-1),
@@ -347,12 +347,12 @@ because `fonts.2da` ships no `NUMFONT` row, in a Label that carries `UseColor` s
 band colour prints (`Label.cpp:25–33`). On IWD1/IWD2 the text is upstream's
 `Button.CreateTextArea(99 + i, x, y, w, 10, "NUMFONT")`, a TextArea subview of the
 portrait with a `ColorBlackish` background, recoloured through `SetColor(color,
-TA_COLOR_NORMAL)` (`PortraitWindow.py:79,231–237`). Before r2158 both paths used a Label
+TA_COLOR_NORMAL)` (`PortraitWindow.py:83,230–236`). Before r2158 both paths used a Label
 without `UseColor`, so the band colour never drew (char19-F3). See the 2026-12-02 decision
 ([`2026-11-30-to-12-03.md` "BG2:EE portrait pane"](../../../../docs/engine/archive/decisions/2026-11-30-to-12-03.md#2026-12-02--bg2ee-portrait-pane-authored-ai-art-and-the-ee-hp-label)).
 
 The green selection frame is `FRAME_PC_SELECTED` (slot 0), the yellow target frame
-`FRAME_PC_TARGET` (slot 1), both enabled per refresh (`PortraitWindow.py:16–17,380–383`):
+`FRAME_PC_TARGET` (slot 1), both enabled per refresh (`PortraitWindow.py:16–17,379–382`):
 `GameIsPCSelected(pcID)` marks every selected PC, and only while a top window's
 `SelectionChangeHandler` owns the selection is it narrowed to
 `GameGetSelectedPCSingle()`. Framing on the single selection alone lights one portrait
@@ -435,3 +435,11 @@ are pinned: the derivation from synthetic header gaps in
 There a button was drawn, but `Button::HitTest` asked its picture about a pixel in the wrong row, found it
 transparent and let the click through. `View` now cuts every frame to whole pixels, as the C++ types do. Pinned by
 `r1460-guioptextra.test.js`.
+
+## Option tint
+
+The selector attaches an optional tint to each option container before selecting
+a row (`TextArea.cpp:154–160,718–724`). At print time the container multiplies
+each foreground channel, including alpha, by its tint channel and divides by 255
+with integer truncation. The background and original span colors stay intact
+(`TextContainer.cpp:34–37,253–259,690–694`).

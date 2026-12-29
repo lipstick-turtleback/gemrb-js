@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Boot fog-of-war pins: Map.updateFog explores around exploring actors
-// (Map.cpp:3086–3118) and FogRenderer.drawFog fills unexplored cells opaque and
+// (Map.cpp:3079–3111) and FogRenderer.drawFog fills unexplored cells opaque and
 // explored-but-not-visible cells translucent (FogRenderer.cpp:46–108).
 
 import assert from "node:assert/strict";

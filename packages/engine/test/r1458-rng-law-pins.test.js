@@ -1,9 +1,9 @@
 // r1458 — RNG-law drift fixes: engine randomness goes through the engine RNG
 // (core->Roll / RAND), never Math.random.
-//  - Actor::GetVerbalConstant(start,count) picks with RAND(0,count-1) (Actor.cpp:3575);
+//  - Actor::GetVerbalConstant(start,count) picks with RAND(0,count-1) (Actor.cpp:3585);
 //    the port now rolls via services.roll ?? coreRoll.
 //  - ARE RandStart area animations: frame = RAND(0, startFrameRange-1) at import and
-//    startFrameRange cleared (AREImporter.cpp:1205–1209); the port now applies that in
+//    startFrameRange cleared (AREImporter.cpp:1196–1200); the port now applies that in
 //    importArea through the roll dep (was a lazy Math.random helper).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -12,7 +12,7 @@ import { AreaAnimationFlags } from "../src/core/AreaAnimation.js";
 import { Actor } from "../src/index.js";
 import { importArea } from "../src/plugins/AREImporter/AREImporter.js";
 
-test("r1458 GetVerbalConstant range pick uses the roll seam, not Math.random (Actor.cpp:3575)", () => {
+test("r1458 GetVerbalConstant range pick uses the roll seam, not Math.random (Actor.cpp:3585)", () => {
 	const a = new Actor({
 		roll: (dice, sides, add) => {
 			assert.equal(dice, 1);
@@ -53,7 +53,7 @@ const mkAreaRecord = (anim) => ({
 	},
 });
 
-test("r1458 ARE import RandStart replaces frame with RAND(0,range-1) and clears range (AREImporter.cpp:1205–1209)", () => {
+test("r1458 ARE import RandStart replaces frame with RAND(0,range-1) and clears range (AREImporter.cpp:1196–1200)", () => {
 	const rolls = [];
 	const roll = (dice, sides, add) => {
 		rolls.push([dice, sides, add]);

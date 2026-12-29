@@ -19,9 +19,9 @@ import { makeTileProps } from "@gemrb-js/engine/plugins/AREImporter/AREImporter.
 import { SearchmapPoint } from "@gemrb-js/formats/core/Region.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
-// BG2's gemrb.ini StepTime (the page's §3 vector) and Actor.cpp:5343's inverted rate.
+// BG2's gemrb.ini StepTime (the page's §3 vector) and Actor.cpp:5381's inverted rate.
 const STEP_TIME = 566;
-const speedOf = (rate) => 1500 / rate; // Actor.cpp:5343 — speed = 1500 / MovementRate
+const speedOf = (rate) => 1500 / rate; // Actor.cpp:5381 — speed = 1500 / MovementRate
 const factorOf = (rate) => STEP_TIME / speedOf(rate);
 
 /** Independent arithmetic of PathFinder.cpp:611–630, written out once for the page's numbers. */
@@ -75,7 +75,7 @@ test("a leg shorter than the step clamps to scale 1 and lands exactly on the nod
 	assert.ok(Object.is(zx, -0) && Object.is(zy, 0), "signed zero is returned unchanged");
 });
 
-/** Map.cpp:701–704 → PathFinder.cpp:640–645 → TileProps::PaintSearchMap (TileProps.cpp:143–175). */
+/** Map.cpp:683–686 → PathFinder.cpp:640–645 → TileProps::PaintSearchMap (TileProps.cpp:143–175). */
 function stamp(ea, circleSize = 2) {
 	const props = makeTileProps({
 		width: 5,

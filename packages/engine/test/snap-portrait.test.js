@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins SnapPortraitWindow (PortraitWindow.py:400–443) and its GUICommonWindows gate
+// Pins SnapPortraitWindow (PortraitWindow.py:405–448) and its GUICommonWindows gate
 // (GUICommonWindows.py:275–286) on real Window/View objects (lessons-learned 21).
 
 import assert from "node:assert/strict";

@@ -8,7 +8,7 @@
 // law a reader depends on — the cited START is the line the symbol is declared on, the cited END
 // is its own closing line — and re-derives both from the oracle, not from the audit report.
 //
-// The last case is W19-S1-09: a nameless constant's bare `ACMReader.cpp:104` pointed seven lines
+// The last case is W19-S1-09: a nameless constant's bare `ACMReader.cpp:106` pointed seven lines
 // into `ReadSamplesIntoChannels`; the constant is declared at :97.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -130,7 +130,7 @@ const CITES = [
 		port: "plugins/ACMReader/ACMReader.js",
 		name: "Import",
 		oracle: "plugins/ACMReader/ACMReader.cpp",
-		ranges: [[11, 63]],
+		ranges: [[11, 65]],
 		needles: ["bool ACMReader::Import(DataStream* str)"],
 	},
 	{
@@ -180,17 +180,17 @@ test("W19-S1-03: the MoviePlayer.cpp half of the paired cite is the handler it n
 	assert.equal(oracleLine("core/MoviePlayer.cpp", 141).trim(), "}", "the handler ends at :141");
 });
 
-test("W19-S1-09: CHANNEL_SPLIT_SAMPLE_SIZE is cited at ACMReader.cpp:97", { skip: SKIP }, () => {
+test("W19-S1-09: CHANNEL_SPLIT_SAMPLE_SIZE is cited at ACMReader.cpp:99", { skip: SKIP }, () => {
 	assert.equal(
-		oracleLine("plugins/ACMReader/ACMReader.cpp", 97),
+		oracleLine("plugins/ACMReader/ACMReader.cpp", 99),
 		"static constexpr size_t CHANNEL_SPLIT_SAMPLE_SIZE = 2048;",
 	);
 	assert.ok(
-		portText("plugins/ACMReader/ACMReader.js").includes("ACMReader.cpp:97"),
+		portText("plugins/ACMReader/ACMReader.js").includes("ACMReader.cpp:99"),
 		"the constant's comment carries the cite",
 	);
 	assert.ok(
-		!portText("plugins/ACMReader/ACMReader.js").includes("ACMReader.cpp:104"),
+		!portText("plugins/ACMReader/ACMReader.js").includes("ACMReader.cpp:106"),
 		"the seven-lines-late cite is gone",
 	);
 	assert.equal(CHANNEL_SPLIT_SAMPLE_SIZE, 2048, "the value is unchanged");

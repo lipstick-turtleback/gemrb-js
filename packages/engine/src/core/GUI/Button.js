@@ -89,13 +89,13 @@ export const ButtonState = Object.freeze({
 export class Button extends Control {
 	/** drawLabel logs a missing font once per instance (host wiring guard, rule 12). */
 	#warnedNoFont = false;
-	/** HotKeyCallback (Button.cpp:22) — one stable callback keeps (un)registration exact. */
+	/** HotKeyCallback (Button.cpp:21) — one stable callback keeps (un)registration exact. */
 	#hotKeyCallback = null;
 
 	constructor(frame) {
 		super(frame);
 		this.ControlType = ControlType.BUTTON;
-		this.flags |= ButtonFlags.SOUND; // SetFlags(IE_GUI_BUTTON_NORMAL=0x4, OR) (Button.cpp:25)
+		this.flags |= ButtonFlags.SOUND; // SetFlags(IE_GUI_BUTTON_NORMAL=0x4, OR) (Button.cpp:24)
 		this.text = "";
 		this.state = ButtonState.UNPRESSED;
 		this.anchor = null;
@@ -119,7 +119,7 @@ export class Button extends Control {
 		this.overlayAnim = new ColorAnimation();
 		this.animation = null; // Holder<SpriteAnimation> (Button.h:169); null = unset.
 		this.pulseBorder = false; // pulseBorder (Button.cpp:156).
-		// hotKey (Button.h:189) — the binding SetHotKey installed; null = none.
+		// hotKey (Button.h:188) — the binding SetHotKey installed; null = none.
 		this.hotKey = null;
 		this.#hotKeyCallback = (e) => this.handleHotKey(e);
 	}
@@ -135,7 +135,7 @@ export class Button extends Control {
 	/** SetBorder (Button.cpp:369–378; GUIScript.cpp Button_SetBorder): the Python
 	 * order is (index, color, enabled, filled, rect); rect defaults to the full button. */
 	/** SetFont (Button.cpp:391) — takes a resolved Font object (Control_SetFont
-	 * resolves the resref via core->GetFont first, GUIScript.cpp:2556–2560). */
+	 * resolves the resref via core->GetFont first, GUIScript.cpp:2557–2561). */
 	setFont(newFont) {
 		this.font = newFont;
 	}
@@ -270,7 +270,7 @@ export class Button extends Control {
 		return super.tooltipText(); // :437 Control::TooltipText (View.h:251)
 	}
 
-	/** UnregisterHotKey (Button.cpp:39–47). The C++ destructor calls it for global
+	/** UnregisterHotKey (Button.cpp:38–47). The C++ destructor calls it for global
 	 * bindings; here it is also the re-bind preamble of SetHotKey. */
 	unregisterHotKey() {
 		const hotKey = this.hotKey;
@@ -288,7 +288,7 @@ export class Button extends Control {
 	}
 
 	/**
-	 * ~Button (Button.cpp:28–37) — the picture list is dropped and a **global** hotkey leaves
+	 * ~Button (Button.cpp:27–36) — the picture list is dropped and a **global** hotkey leaves
 	 * the process-wide EventMgr table (a local binding lives on its window's key map, which dies
 	 * with the window; `unregisterHotKey` covers both). Without this pass every window ever
 	 * opened kept one `EventMgr.hotKeys` closure that retained Button → Window → the whole
@@ -301,7 +301,7 @@ export class Button extends Control {
 		super.dispose();
 	}
 
-	/** SetHotKey (Button.cpp:690–711). A global binding rides the EventMgr hotkey
+	/** SetHotKey (Button.cpp:690–716). A global binding rides the EventMgr hotkey
 	 * table (WindowManager.h:76 owns the EventMgr); a local one lives on the
 	 * window's key map (Window::RegisterHotKeyCallback). Key 0 clears. */
 	setHotKey(key, mod = 0, global = false) {
@@ -333,7 +333,7 @@ export class Button extends Control {
 		return true;
 	}
 
-	/** HandleHotKey (Button.cpp:713–724): a key-down toggles and fires the action. */
+	/** HandleHotKey (Button.cpp:718–729): a key-down toggles and fires the action. */
 	handleHotKey(event) {
 		if (this.isReceivingEvents() && event.type === EventType.KeyDown) {
 			this.doToggle();
@@ -382,7 +382,7 @@ export class Button extends Control {
 	/** DrawSelf (Button.cpp:107–240). DEVIATION: upstream's global core->HasFeature
 	 * (GREY_DISABLED_CONTROLS, :113) and GlobalColorCycle are DI seams: hasFeature arrives
 	 * via manager.services; globalColorCycle ports GUIAnimation.cpp:17's global, advanced by
-	 * the engine's Interface.update step (Interface.js:4914 ≡ Interface.cpp:1061).
+	 * the engine's Interface.update step (Interface.js:4914 ≡ Interface.cpp:1062).
 	 * BTN-CYCLE-1, closed r2098: the cycle is the engine’s, and the grey is :113's feature. */
 	drawSelf(video, drawFrame, clip) {
 		// Upstream mutates the pass-by-value rgn (PushOffset below); drawFrame is this
@@ -811,7 +811,7 @@ export class Button extends Control {
 	}
 
 	// No OnKeyPress override: Button.cpp has none, so RETURN falls through to
-	// Control::OnKeyPress (Control.cpp:326–332 → PerformAction()).
+	// Control::OnKeyPress (Control.cpp:328–334 → PerformAction()).
 
 	onMouseCancel() {
 		// A lost host pointer capture unwinds the press without dispatching a click.

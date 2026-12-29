@@ -1,4 +1,4 @@
-// Game::GetPC(slot, onlyAlive) (Game.cpp:222–237, as of upstream b005405cc): with `onlyAlive` the slot
+// Game::GetPC(slot, onlyAlive) (Game.cpp:222–240, as of upstream b005405cc): with `onlyAlive` the slot
 // counts the living only. Upstream counted the dead too when r1775 was written, which this file pinned.
 //
 // SPDX-License-Identifier: GPL-2.0-or-later

@@ -2,14 +2,14 @@
 // packages/engine-docs/mechanics/magic/effects.md §5 "Eight opcodes derived from the shipped data" (the
 // `Spell:Add` row, second batch): op 0xab copies a spell into the caster's book as an innate.
 // Oracle spans:
-//  - `fx_add_innate` FXOpcodes.cpp:5245–5256 — `bookType = 1 << IE_SPELL_TYPE_INNATE`, or
+//  - `fx_add_innate` FXOpcodes.cpp:5272–5283 — `bookType = 1 << IE_SPELL_TYPE_INNATE`, or
 //    `1 << IE_IWD2_SPELL_INNATE | 1 << IE_IWD2_SPELL_SHAPE` on an IWD spellbook (it "forces a
 //    lookup"), then `LearnSpell(fx->Resource, fx->Parameter2 | LS_MEMO, bookType)`; the comment
 //    above the function says the Parameter2 handling is a GemRB extension. Returns FX_NOT_APPLIED
 //    ("this is an instant, so it shouldn't stick").
-//  - the actor side: `Actor::LearnSpell` Actor.cpp:6405–6421 — the resref is looked up, an innate
+//  - the actor side: `Actor::LearnSpell` Actor.cpp:6445–6461 — the resref is looked up, an innate
 //    is memoized regardless of flags, and `LS_MEMO` is what skips the have-spell early out.
-//  - the book side: `Spellbook::AddKnownSpell` Spellbook.cpp:525–544 — an innate bumps SlotCount
+//  - the book side: `Spellbook::AddKnownSpell` Spellbook.cpp:524–543 — an innate bumps SlotCount
 //    and SlotCountWithBonus by one (ieWord), which is the observable change a test can see.
 // Numbers are literals: LS_MEMO 8, IE_SPELL_TYPE_INNATE 2, IE_IWD2_SPELL_INNATE 8,
 // IE_IWD2_SPELL_SHAPE 10 (Spellbook.h:33–43, Spellbook.h spell-type block).
@@ -51,7 +51,7 @@ test("Spell:Add asks the book for an innate, memorized, and never sticks", () =>
 	assert.equal(
 		h(null, plain, { Resource: "SPIN101", Parameter2: 0 }),
 		FX_RESULT.NOT_APPLIED,
-		"an instant: FX_NOT_APPLIED (FXOpcodes.cpp:5254)",
+		"an instant: FX_NOT_APPLIED (FXOpcodes.cpp:5281)",
 	);
 	assert.deepEqual(plain.calls, [["SPIN101", LS_MEMO_LITERAL, INNATE_BOOK_BIT]]);
 	// Parameter2 is OR'd into the learn flags, not replaced.
@@ -90,7 +90,7 @@ test("the spell really lands in the book as an innate, with a slot", () => {
 		handler()(null, actor, { Resource: "SPIN101", Parameter2: 0 }),
 		FX_RESULT.NOT_APPLIED,
 	);
-	// The observable: one known innate, and the innate slot counter moved (Spellbook.cpp:543–544).
+	// The observable: one known innate, and the innate slot counter moved (Spellbook.cpp:542–543).
 	const innateBook = book.spells[INNATE_TYPE];
 	assert.equal(innateBook[0].knownSpells.length, 1, "the innate book gained one spell");
 	assert.equal(innateBook[0].knownSpells[0].SpellResRef, "SPIN101");

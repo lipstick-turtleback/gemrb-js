@@ -4,7 +4,7 @@
 // only eviction path) never reaches zero. This pin counts the loads and the
 // releases of each public entry point and asserts they balance, and that every
 // release keeps the resource resident (`free = false`).
-// Oracle: core/Inventory.cpp:289 (CountItems), :319 (HasItem), :1107
+// Oracle: core/Inventory.cpp:294 (CountItems), :319 (HasItem), :1107
 // (FindRangedProjectile), :1128 (FindSlotRangedWeapon), :1159
 // (FindTypedRangedWeapon), :1686/:1702 (GetShield/ArmorItemType), :1791
 // (CanEquipRanged), :1819 (EquipBestWeapon), :1864/:1882 (GetEquipmentInfo),
@@ -325,10 +325,10 @@ test("W17-S4-12: the remaining direct reads release too (:754, :1395, :2090, :21
 	// pin the cite at the source (the site is asserted, the behaviour is exercised above).
 	const src = readFileSync(new URL("../src/core/Inventory.js", import.meta.url), "utf8");
 	for (const cite of [
-		"Inventory.cpp:1062", // EquipItem's tail
-		"Inventory.cpp:1500", // CacheWeaponInfo's launcher
-		"Inventory.cpp:1522–1524", // CacheWeaponInfo's weapon
-		"Inventory.cpp:2200", // EnforceUsability
+		"Inventory.cpp:1071", // EquipItem's tail
+		"Inventory.cpp:1514", // CacheWeaponInfo's launcher
+		"Inventory.cpp:1536–1538", // CacheWeaponInfo's weapon
+		"Inventory.cpp:2224", // EnforceUsability
 	]) {
 		assert.ok(src.includes(cite), `${cite} is the release site`);
 	}

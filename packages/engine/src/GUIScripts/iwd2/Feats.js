@@ -6,7 +6,7 @@
 //
 // The seven `Check_*` functions at the bottom are upstream's custom requirement callbacks: the
 // requirement tables name them in `A_STAT` and GemRB calls them back through
-// `GemRB.CheckFeatCondition` (GUIScript.cpp:10216–10224 runs `Check_<cb>` in the Feats module), so the
+// `GemRB.CheckFeatCondition` (GUIScript.cpp:10235–10243 runs `Check_<cb>` in the Feats module), so the
 // facade resolves them here by that exact name.
 //
 // Faithful quirk kept: `GetBaseValue` assigns `KitColumn` without declaring it global (:91), so it is a
@@ -28,7 +28,7 @@ import { positionCharGenWin } from "./CharOverview.js";
 import { LEVELS, learnFeatInnates } from "./IDLUCommon.js";
 import { setupSpellsWindow } from "./Spells.js";
 
-/** MODAL_SHADOW_GRAY (GUIDefines.py) — the level-up mode's shadow (`:334`). */
+/** MODAL_SHADOW_GRAY (GUIDefines.py) — the level-up mode's shadow (`:335`). */
 const MODAL_SHADOW_GRAY = 1;
 
 /** Feats.py:15–27 — the module globals. `KitColumn` is only ever read (`:260`), see the header. */
@@ -587,7 +587,7 @@ export function nextPress(svc, save = 1) {
 }
 
 /* ------------------------------------------------ upstream's custom callbacks */
-// GemRB.CheckFeatCondition resolves `Check_<name>` in this module (GUIScript.cpp:10216–10224): the
+// GemRB.CheckFeatCondition resolves `Check_<name>` in this module (GUIScript.cpp:10235–10243): the
 // parameters are `pl` followed by p[3..12], so the three stat pairs are B/C/D — upstream's own
 // parameter names say a/b/c but `A_STAT` holds the callback *name*, not a stat. The facade comes
 // first because every ported GUI-script function takes it (the boot proxy supplies it, standing in

@@ -5,7 +5,7 @@
 //   Door.h:18–34  DOOR_OPEN 1, LOCKED 2, RESET 4, DETECTABLE 8, BROKEN 16, CANTCLOSE 32,
 //                 LINKED 64, SECRET 128, FOUND 256, TRANSPARENT 512, KEY 1024, SLIDE 2048,
 //                 LOCKEDINFOTEXT 0x8000.
-//   are-entities.md §3.10 / AREImporter.cpp:888–960  the ARE door record, stride 200.
+//   are-entities.md §3.10 / AREImporter.cpp:879–951  the ARE door record, stride 200.
 //   Door.cpp:231–272  SetDoorOpen's auto-unlock limb is `Ticks > 0`, which is why an ARE load
 //                 pass leaves an authored lock in place and why AR0700's Door0708 stays locked.
 // The install is `_blobs_/bg2-demo/game`, so the file skips without GRB_TEST_DATA=1.

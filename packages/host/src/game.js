@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// A game in a page, from the first menu to the end: what Interface::Main does upstream (Interface.cpp:1029–1100),
+// A game in a page, from the first menu to the end: what Interface::Main does upstream (Interface.cpp:1030–1101),
 // with a canvas, a clock and files that a browser gives.
 import {
 	clearNextScript,
@@ -46,7 +46,7 @@ export function mountEngine(eng, video, { canvas, frame, compression, signal, mi
 	const pack = eng.getWindowPack();
 	eng.guiHooks.windowPack = () => pack;
 
-	// Interface::Init gives the driver the one EventMgr before the first frame (Interface.cpp:1086–1092,
+	// Interface::Init gives the driver the one EventMgr before the first frame (Interface.cpp:1087–1093,
 	// Video.cpp:166–171), so menus and game read keys and mouse through SDLVideoDriver::PollEvents.
 	createSDLInput(video.SDL, canvas, { signal });
 	video.core = {
@@ -56,7 +56,7 @@ export function mountEngine(eng, video, { canvas, frame, compression, signal, mi
 		getMoviePlayer: () => eng.getMoviePlayer?.() ?? null,
 		askAndExit: () => eng.askAndExit(),
 		setPause: (on) => eng.setPause(on),
-		pauseMusic: () => getMusicLoop()?.pause(), // SDL20Video.cpp:973–978
+		pauseMusic: () => getMusicLoop()?.pause(), // SDL20Video.cpp:981–986
 		resumeMusic: () => getMusicLoop()?.resume(),
 	};
 	video.setEventMgr(windows.events);
@@ -132,12 +132,12 @@ export async function enterGame(mounted, { clock, start, show, page = {} }) {
 			refs.filter((ref) => Number.isInteger(ref) && ref >= 0).map((ref) => readText(eng, ref)),
 		);
 	}
-	/** MoveViewportTo(p, center) keeps the view inside the place (GameControl.cpp:1727–1795). */
+	/** MoveViewportTo(p, center) keeps the view inside the place (GameControl.cpp:1760–1828). */
 	function lookAt({ x, y }) {
 		gc.moveViewportTo(new Point(Math.trunc(x), Math.trunc(y)), true);
 	}
 
-	/** A window over the game takes its keys and stops scrolling (GameControl.cpp:1116–1124). */
+	/** A window over the game takes its keys and stops scrolling (GameControl.cpp:1123–1131). */
 	function syncWindows() {
 		if (!hud) return;
 		const top = Boolean(hud.hasTopWindow());
@@ -158,7 +158,7 @@ export async function enterGame(mounted, { clock, start, show, page = {} }) {
 		if (times) page.drawn?.(times);
 	}
 
-	// The engine has changed the place in its own step (GameControl.cpp:2726); the page follows.
+	// The engine has changed the place in its own step (GameControl.cpp:2759); the page follows.
 	async function follow(ref) {
 		changing = true;
 		try {
@@ -166,7 +166,7 @@ export async function enterGame(mounted, { clock, start, show, page = {} }) {
 			places.forget(area);
 			area = ref;
 			map = eng.game.getCurrentArea();
-			gc.overMe = null; // GameControl.cpp:2738
+			gc.overMe = null; // GameControl.cpp:2771
 			await places.prepare(ref);
 			await readNames();
 			const pc = eng.game.getFirstSelectedPC(true) ?? party[0];

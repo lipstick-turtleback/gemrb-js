@@ -2,8 +2,8 @@
 // personalized-strref wrap.
 //
 // S3-02: `EnableRollFeedback()` (DisplayMessage.cpp:32–35) reads `core->GetDictionary()` — the
-// process-wide GUI dictionary (Interface.cpp:2012–2015) that IWDOpcodes flips to 1 around its
-// forced `DisplayRollStringName` (IWDOpcodes.cpp:2954–2957, the IWD2 Cleave line). The `
+// process-wide GUI dictionary (Interface.cpp:2017–2020) that IWDOpcodes flips to 1 around its
+// forced `DisplayRollStringName` (IWDOpcodes.cpp:2956–2959, the IWD2 Cleave line). The `
 // DisplayMessage` bag is its only route in, and it did not carry the key, so the read was a
 // silent 0 forever.
 // S3-04: `return ieStrRef(int(table[idx]) + pcOffset)` (DisplayMessage.cpp:107–109) truncates
@@ -67,7 +67,7 @@ function captureLogs(fn) {
 test("EnableRollFeedback reads the dictionary the opcode writes (DisplayMessage.cpp:32–35)", () => {
 	const d = new Map();
 	const { dm, lines, setDictionaryValue } = harness({ dictionary: d });
-	// IWDOpcodes.cpp:2954–2957: save, force 1, display, restore.
+	// IWDOpcodes.cpp:2956–2959: save, force 1, display, restore.
 	const oldFeedBack = d.get("EnableRollFeedback") ?? 0;
 	setDictionaryValue("EnableRollFeedback", 1);
 	assert.equal(dm.enableRollFeedback(), 1, "the seam answers the forced value");

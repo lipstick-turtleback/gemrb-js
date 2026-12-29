@@ -1,4 +1,4 @@
-// Interface::QuitGame (Interface.cpp:2476–2496): music/ambients end BEFORE the
+// Interface::QuitGame (Interface.cpp:2481–2501): music/ambients end BEFORE the
 // game is deleted, BackToMain re-arms the Start script, GSUpdate(true) restarts
 // the clock. GetSaveGameIterator store (:1983–1987).
 // SPDX-License-Identifier: GPL-2.0-or-later

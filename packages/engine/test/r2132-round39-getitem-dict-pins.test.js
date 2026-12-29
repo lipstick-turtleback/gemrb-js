@@ -3,7 +3,7 @@
 //
 // Audit: docs/engine/archive/audits/audit-round39-getitem-dict-2026-12-16.md
 //
-// Oracle: plugins/GUIScript/GUIScript.cpp:9115–9201 — `PY_DICT` of the fields below, then
+// Oracle: plugins/GUIScript/GUIScript.cpp:9134–9220 — `PY_DICT` of the fields below, then
 // `gamedata->FreeItem(item, resref, false)` (:9200). A script can never hold the Item.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -91,7 +91,7 @@ test("R39-1 the dict's key set is the oracle's own field list", () => {
 test("R39-1 the oracle's field names and types, not the Item's", () => {
 	const { gs } = makeGs();
 	const dict = getItemDict(gs, "SW1H01");
-	assert.equal(dict.Type, 5, "Type <- item->ItemType (GUIScript.cpp:9139)");
+	assert.equal(dict.Type, 5, "Type <- item->ItemType (GUIScript.cpp:9158)");
 	assert.equal(dict.Exclusion, 4, "Exclusion <- item->ItemExcl (:9142)");
 	assert.equal(dict.ItemNameIdentified, 11, "getItemName(true) (:9129)");
 	assert.equal(dict.ItemName, 10);

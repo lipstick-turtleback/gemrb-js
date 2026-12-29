@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1605 — Map fog-of-war + radius query laws, audited 1:1 this round and pinned
 // (ported but untested):
-//   - ExploreTile (Map.cpp:3019–3030): FogMapSize bounds check → false outside,
+//   - ExploreTile (Map.cpp:3012–3023): FogMapSize bounds check → false outside,
 //     ExploredBitmap always set, VisibleBitmap only when !fogOnly.
-//   - GetActorInRadius (Map.cpp:1935–1948): first actor with
+//   - GetActorInRadius (Map.cpp:1917–1930): first actor with
 //     PersonalDistance(p, actor) <= radius passing ValidTarget(flags, checker).
-//   - GetAllActorsInRadius (Map.cpp:1950–1972): WithinRange (feet→pixels),
+//   - GetAllActorsInRadius (Map.cpp:1932–1954): WithinRange (feet→pixels),
 //     ValidTarget, and the GA_NO_LOS line-of-sight gate.
 
 import assert from "node:assert/strict";
@@ -30,7 +30,7 @@ const mkActor = (x, y, { valid = true } = {}) => ({
 	validTarget: () => valid,
 });
 
-test("r1605 ExploreTile: bounds check, explored always, visible only when !fogOnly (Map.cpp:3019–3030)", () => {
+test("r1605 ExploreTile: bounds check, explored always, visible only when !fogOnly (Map.cpp:3012–3023)", () => {
 	const m = mkMap();
 	assert.equal(m.exploreTile(new Point(1, 1), false), true);
 	assert.equal(m.exploredBitmap.getPoint(new Point(1, 1)), true);
@@ -43,7 +43,7 @@ test("r1605 ExploreTile: bounds check, explored always, visible only when !fogOn
 	assert.equal(m.exploreTile(new Point(-1, 0), false), false, "negative → false");
 });
 
-test("r1605 GetActorInRadius: personal distance ≤ radius + ValidTarget, first match (Map.cpp:1935–1948)", () => {
+test("r1605 GetActorInRadius: personal distance ≤ radius + ValidTarget, first match (Map.cpp:1917–1930)", () => {
 	const m = mkMap();
 	const near = mkActor(3, 4); // distance 5 from origin
 	const far = mkActor(100, 100);
@@ -63,7 +63,7 @@ test("r1605 GetActorInRadius: personal distance ≤ radius + ValidTarget, first 
 	assert.equal(seen, chk);
 });
 
-test("r1605 GetAllActorsInRadius: WithinRange feet + ValidTarget + GA_NO_LOS gate (Map.cpp:1950–1972)", () => {
+test("r1605 GetAllActorsInRadius: WithinRange feet + ValidTarget + GA_NO_LOS gate (Map.cpp:1932–1954)", () => {
 	const m = mkMap();
 	const a = mkActor(16, 0); // 16 px away
 	const dead = mkActor(8, 0, { valid: false });

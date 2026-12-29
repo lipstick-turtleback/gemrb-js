@@ -2,8 +2,8 @@
 // packages/engine-docs/mechanics/items/commerce.md — the merchant laws the prose states:
 // stock, depreciation and the jewelry exemption, the mercantile shift, the
 // identification gate, and the item/store flag gates in front of a sale
-// (`GUIScripts/GUISTORE.py:1747–1800` GetRealPrice, `core/Store.cpp:84–142`
-// AcceptableItemType, `GUISTORE.py:1455–1486` IdentifyPressed).
+// (`GUIScripts/GUISTORE.py:1748–1803` GetRealPrice, `core/Store.cpp:84–142`
+// AcceptableItemType, `GUISTORE.py:1456–1487` IdentifyPressed).
 //
 // The worked examples on the page (100 gp, 150 % SellMarkup, 90 % reputation →
 // 135 gp; 60 % BuyMarkup, 10 points of depreciation, two counted items in stock →
@@ -195,10 +195,10 @@ test("identify: the flag is set, nothing is refused, no gold moves in the sessio
 
 	assert.deepEqual(sess.identify(pc, 0), { ok: true });
 	assert.equal(item.Flags & IE_INV_ITEM.IDENTIFIED, IE_INV_ITEM.IDENTIFIED);
-	// GUISTORE.py:1471,1481 debits IDPrice * len(toID) one layer up, in the GUI script
+	// GUISTORE.py:1472,1482 debits IDPrice * len(toID) one layer up, in the GUI script
 	assert.equal(game.partyGold, 500, "IdentifyItem itself never charges");
 	// ChangeStoreItem(..., ID) answers ASI_SUCCESS with a bare bit-set: no already-identified
-	// test and no store-flag test (GUIScript.cpp:7541–7552; STORE17-F4, r2107). The ID flag
+	// test and no store-flag test (GUIScript.cpp:7559–7570; STORE17-F4, r2107). The ID flag
 	// only enables the footer button (:7098–7099).
 	assert.deepEqual(sess.identify(pc, 0), { ok: true });
 

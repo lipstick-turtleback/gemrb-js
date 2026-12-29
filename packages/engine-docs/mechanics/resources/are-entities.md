@@ -21,11 +21,11 @@ See the [current reader and writer](../../../engine/src/plugins/AREImporter/AREF
 Preamble (V1.0): signature(8), `WEDResRef`(8), `LastSave`(4) at 0x10,
 `AreaFlags`(4) at 0x14, then a seek to the absolute offset **0x48** — the BG1
 area-connection fields in between (0x18–0x47, 48 bytes) are skipped, not 0x48
-bytes (`AREImporter.cpp:289`). At 0x48: `AreaType` word (`MapEnv`: Out/Day/
+bytes (`AREImporter.cpp:280`). At 0x48: `AreaType` word (`MapEnv`: Out/Day/
 Night… — **day/night area swap** appends `N` to the WED resref,
 `AREImporter::ChangeMap`), weather words (`WRain/WSnow/WFog/WLightning/
 WUnknown`, 2 each, 0x4a–0x53), then the offset table
-(`AREImporter.cpp:323–345`), whose **widths alternate**, so the pairs are not
+(`AREImporter.cpp:314–336`), whose **widths alternate**, so the pairs are not
 interchangeable:
 
 | Off  | Field                                            | Width |
@@ -73,14 +73,14 @@ section begins exactly there.
 
 When any actor embeds a CRE, the blob region starts right after the
 explored bitmap (`EmbeddedCreOffset = ExploredBitmapOffset +
-ExploredBitmapSize`, `AREImporter.cpp:346`); `creOffset` values inside
+ExploredBitmapSize`, `AREImporter.cpp:337`); `creOffset` values inside
 stubs address that region **absolutely in the file** — see §3.1.
 The `SongHeader` block is **144 B on disk**: `SongList` = **10 dwords**
 (`MAX_RESCOUNT`, `core/Map.h:122`), then day `{Ambient1, Ambient2, Volume}`
 and night `{Ambient1, Ambient2, Volume}` (80 B), the **reverb** dword the
-importer reads next (`AREImporter.cpp:1518–1522`; 0 means
+importer reads next (`AREImporter.cpp:1509–1513`; 0 means
 `EFX_PROFILE_REVERB_INVALID`), and 60 filler bytes the writer always emits
-(`PutMapAmbients`, `AREImporter.cpp:2520–2534` reserves
+(`PutMapAmbients`, `AREImporter.cpp:2511–2525` reserves
 `SongList.size() * 4 + 0x68`). Stock AR0600 shows the span exactly:
 `songHeader` 3892 → `restHeader` 4036.
 
@@ -96,18 +96,18 @@ for mask dimensions and loading rules.
 | InfoPoint      | 196 = `0xC4` |             384 | explicit stride in `GetInfoPoint`                                                                                    |
 | Entrance       | 104 B        |             351 | name(32) + pos(4) + face word(2) + 66 B garbage                                                                      |
 | Container      | 192 = `0xC0` |             287 | explicit stride in `GetContainer`                                                                                    |
-| Door           | 200 = `0xC8` |             156 | `GetDoor` sequential read (`AREImporter.cpp:802–993`), see §3.10                                                     |
+| Door           | 200 = `0xC8` |             156 | `GetDoor` sequential read (`AREImporter.cpp:793–984`), see §3.10                                                     |
 | Spawn point    | 200 = `0xC8` |              54 | explicit stride in `GetSpawnPoint`                                                                                   |
-| Ground item    | 20 = `0x14`  |             276 | `ReadItem` (Interface.cpp:3229)                                                                                      |
+| Ground item    | 20 = `0x14`  |             276 | `ReadItem` (Interface.cpp:3231)                                                                                      |
 | Vertex         | 4 B          |             396 | 2× i16, shared vertex pool                                                                                           |
 | Ambient        | 212 B        |             414 | `GetAmbient` read length                                                                                             |
-| Area animation | 76 B         |             236 | `GetAreaAnimation` read length (`AREImporter.cpp:1184–1223`)                                                         |
+| Area animation | 76 B         |             236 | `GetAreaAnimation` read length (`AREImporter.cpp:1175–1214`)                                                         |
 | Automap note   | 52 B         |       105 (EOF) | `GetAutomapNotes` (BG2 path): pt+strref+2×w+skip40 — always the last section, so it is confirmed by ending at EOF    |
 | Rest header    | 228 = `0xE4` | 105 + 318 (EOF) | 32-byte label, 140 modeled bytes and 56-byte tail. See [rest encounters](../world/rest-encounters.md#are-v1-record). |
-| Variables      | 84 B         |               1 | name(32) + 8 (type, resreftype) + dword value + 40 reserved (`AREImporter.cpp:1586–1593/2328–2337`)                  |
+| Variables      | 84 B         |               1 | name(32) + 8 (type, resreftype) + dword value + 40 reserved (`AREImporter.cpp:1577–1584/2319–2328`)                  |
 | Song header    | 144 = `0x90` |             423 | §1: 10 dwords + day + night + reverb + 60 filler                                                                     |
 | Tile object    | 104 = `0x68` |               0 | reader stride; **no stock BG2:EE area has one**, so only the fixture pins it                                         |
-| Trap           | 28 = `0x1C`  |               0 | `GetTrap` (`AREImporter.cpp:1350–1385`); also absent from stock BG2:EE                                               |
+| Trap           | 28 = `0x1C`  |               0 | `GetTrap` (`AREImporter.cpp:1341–1376`); also absent from stock BG2:EE                                               |
 
 The **adjacency hits** column is the number of stock BG2:EE areas (of 423) in
 which that section's `offset + count × stride` lands exactly on the next
@@ -118,9 +118,9 @@ fixture. Two records (tile object, trap) appear in no stock BG2:EE area: their
 strides come from the reader alone and are pinned by the synthetic fixture.
 
 The tile object is the one record whose reader and writer disagree upstream:
-`PutTiles` (`AREImporter.cpp:2493–2508`) writes `openCount` and `closedCount` as
+`PutTiles` (`AREImporter.cpp:2484–2499`) writes `openCount` and `closedCount` as
 dwords with a zero dword in each tile-index slot, i.e. 108 = `0x6C` bytes, four
-more than `GetTile` consumes (`:1406–1432`). The port mirrors the asymmetry on
+more than `GetTile` consumes (`:1397–1423`). The port mirrors the asymmetry on
 purpose — reader `0x68` (`AREFormat.js:947`), writer `0x6C`
 (`AREFormat.js:1412–1420`) — and the writer half is pinned by
 `packages/engine/test/are-write.test.js:347`. Consequence: a tile record written
@@ -133,7 +133,7 @@ the shared vertex pool: `VerticesOffset + firstVertex * 4`.
 
 ## 3. Entity records
 
-### 3.1 Actor stub (272 B, `GetActor` AREImporter.cpp:1041)
+### 3.1 Actor stub (272 B, `GetActor` AREImporter.cpp:1032)
 
 Sequential read (BG2): name `ieVariable`(32), pos(4), destination(4),
 flags dword, `spawned` word, `maybeStar` byte, `difficultyMargin` byte
@@ -168,7 +168,7 @@ then adds via `map->AddActor(act, false)`).
 
 The active importer now applies destination/home, walk radius, spawned state,
 schedule, name override, facing, talk count and removal time before refreshing
-effects (`AREImporter.cpp:1123–1180`). A nonempty `NONE` script ref must reach
+effects (`AREImporter.cpp:1114–1171`). A nonempty `NONE` script ref must reach
 `SetScript` to clear a CRE script slot; skipping it incorrectly kept the old
 script active. IWD2-specific flag/difficulty handling remains outside this BG2
 slice.
@@ -179,9 +179,9 @@ IWD2 adds `AF_SEEN_PARTY/AF_INVULNERABLE/AF_ENABLED`.
 When an actor stub supplies `embeddedCre` bytes to the ARE writer,
 the writer clears `AF_CRE_NOT_LOADED` and computes the new absolute
 offset and size. It lays out the CREs before the stubs, as in
-`AREImporter.cpp:2208–2224`.
+`AREImporter.cpp:2199–2215`.
 
-### 3.2 InfoPoint (`GetInfoPoint` :545, stride 0xC4)
+### 3.2 InfoPoint (`GetInfoPoint` :536, stride 0xC4)
 
 name(32), type word, bbox region(8, asPoints), vertexCount word,
 firstVertex dword, triggerValue dword, cursor dword, destination ResRef(8),
@@ -190,7 +190,7 @@ trapRemDiff, trapped, trapDetected (4× word), trap launchPoint(4),
 key ResRef(8), script ResRef(8); then **BG2**: walk-to point(4) + skip 36.
 then the `GFFlags::INFOPOINT_DIALOGS` tail — wav resref, talkPos, dialogName
 strref, dialog resref — in the **last 24 bytes** of the record
-(`AREImporter.cpp:603–612`, `:685–694`). Which games take it is GemRB's own
+(`AREImporter.cpp:594–603`, `:676–685`). Which games take it is GemRB's own
 dispatch: `HasInfopointDialogs = 1` in the `bg2ee` profile, so a BG2:EE record is
 the full 196 B, while classic BG2 (`= 0`) reads only the first 172 and the stride
 skips the remaining 24. Polygon: `vertexCount ≤ 1` → approx bbox
@@ -214,7 +214,7 @@ Yes/No, then the type-specific payload, script/key/dialog and deactivated/
 active flags. `packages/engine/test/info-point.test.js` pins each branch and
 the exact Point output.
 
-### 3.3 Container (`GetContainer` — `AREImporter.cpp:703`, stride 0xC0)
+### 3.3 Container (`GetContainer` — `AREImporter.cpp:694`, stride 0xC0)
 
 name(32), pos(4), type word, lockDiff word, flags dword, trapDetect/
 trapRem/trapped/trapDetected (4× word), launchPoint(4), bbox(8 asPoints),
@@ -230,7 +230,7 @@ witness is BG2:EE `AR0706`: five containers whose `itemCount` runs 2+2+1+1+1
 and whose `itemIndex` values tile its seven-entry table exactly once
 ([shop stock test](../../test/resources/are-entities.shop.test.js)).
 
-### 3.4 Spawn point (`GetSpawnPoint` — `AREImporter.cpp:996`, stride 0xC8)
+### 3.4 Spawn point (`GetSpawnPoint` — `AREImporter.cpp:987`, stride 0xC8)
 
 name(32), pos(4), CRE resrefs ×10 (80), creatureCount word, difficulty
 word, spawningFrequency word (`0 → 1`!), method word (`SPF_NOSPAWN`/
@@ -240,13 +240,13 @@ word, `appearance` dword, DayChance word, NightChance word, 14 reserved
 dwords. Runtime normalization, activation, and re-arming are specified in
 [area spawn points](../world/area-spawns.md).
 
-### 3.5 Entrance (`AREImporter.cpp:1567`, 104 B)
+### 3.5 Entrance (`AREImporter.cpp:1558`, 104 B)
 
 name(32), pos(4), face word, 66 B of garbage (preserved for save round-trip
 as `IgnoredGarbage` — we must **store raw bytes** to re-save saves that
 match the original).
 
-### 3.6 Ambient (`AREImporter.cpp:1225`, 212 B)
+### 3.6 Ambient (`AREImporter.cpp:1216`, 212 B)
 
 name 32 raw, origin(4), radius word, pad 2, pitchVariance dword,
 gainVariance word, gain word, sound resrefs ×10 (80), soundCount word,
@@ -254,7 +254,7 @@ pad 2, interval dword (×1000 ms), intervalVariance dword (×1000 ms),
 appearance dword (schedule/day-night bits), flags dword, skip 64.
 Audio mock keeps these as data + logs playback.
 
-### 3.7 Area animation (`AREImporter.cpp:1184`, 76 B)
+### 3.7 Area animation (`AREImporter.cpp:1175`, 76 B)
 
 name(32), pos(4), appearance dword, BAM resref(8), sequence word, frame
 word, **flags dword** (0x34; `ReadEnum` of a `uint32_t` enum), **height i16**
@@ -267,7 +267,7 @@ flags 52, height 56, transparency 58, startFrameRange 60.
 
 **The live order is not the file order, and it is not stable across loads.**
 `GetAreaAnimation` hands each record to `Map::AddAnimation` as it reads it
-(`AREImporter.cpp:1226`), and that insert is an ordering pass (`Map.cpp:1588–1598`):
+(`AREImporter.cpp:1217`), and that insert is an ordering pass (`Map.cpp:1570–1580`):
 scan from the front, stop at the first element whose `GetHeight()` is _not_ smaller,
 insert there. A height already in the list therefore lands **before** its equals, so a
 run of equal heights comes out reversed with respect to the file, and a shipped ARE that
@@ -281,9 +281,9 @@ upstream's own behaviour, not a save bug (round 43 measured 14/14 against a tran
 of the loop over three real cycles —
 [audit](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-round43-area-animation-order-2026-12-16.md), pin
 `r2137-round43-area-animation-order.test.js`). `UseAsLibrary` skips the pass entirely
-(`Map.cpp:1588`, `push_back`).
+(`Map.cpp:1570`, `push_back`).
 
-### 3.8 Automap notes (`AREImporter.cpp:1262`, 52 B)
+### 3.8 Automap notes (`AREImporter.cpp:1253`, 52 B)
 
 point(4), strref, location word, color word, 40 B reserved (BG2 editable
 builtin notes). PST:EE uses this record too. Classic PST has a 532-byte one
@@ -294,41 +294,41 @@ header dword before `NoteOffset`: [map notes](../world/exploration.md#map-notes-
 
 Use the [228-byte rest record](../world/rest-encounters.md#are-v1-record) at the offset stored at 0xC0 in V1.0. The pointer includes the label. The [encounter algorithm](../world/rest-encounters.md#encounter-decision-and-state-transitions) chooses the timing and placement rules by game feature.
 
-### 3.10 Door (`GetDoor` — `AREImporter.cpp:802`, stride `0xC8` = 200)
+### 3.10 Door (`GetDoor` — `AREImporter.cpp:793`, stride `0xC8` = 200)
 
-BG2 V1.0 field table (offsets are record-relative; `AREImporter.cpp:802–993`):
+BG2 V1.0 field table (offsets are record-relative; `AREImporter.cpp:793–984`):
 
 | Off     | Field                                                                                      | Notes                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | ------- | ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 0       | longName `ieVariable` 32 B                                                                 | → `Door->scriptName` via `SetName`/`MakeVariable` (`ie_types.h:198–211`): whitespace stripped, ≤ 32 B, **case preserved**                                                                                                                                                                                                                                                                                                        |
 | 32      | shortName ResRef 8 B                                                                       | → `Door->name`                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| 40      | flags u32                                                                                  | `DOOR_OPEN 1, LOCKED 2, RESET 4, DETECTABLE 8, BROKEN 16, CANTCLOSE 32, LINKED 64, SECRET 128, FOUND 256, TRANSPARENT 512, KEY 1024, SLIDE 2048` (`Door.h:24–34`); **outdoor area forces TRANSPARENT** (`AREImporter.cpp:845`)                                                                                                                                                                                                   |
+| 40      | flags u32                                                                                  | `DOOR_OPEN 1, LOCKED 2, RESET 4, DETECTABLE 8, BROKEN 16, CANTCLOSE 32, LINKED 64, SECRET 128, FOUND 256, TRANSPARENT 512, KEY 1024, SLIDE 2048` (`Door.h:24–34`); **outdoor area forces TRANSPARENT** (`AREImporter.cpp:836`)                                                                                                                                                                                                   |
 | 44/48   | openFirstVertex u32 / openVerticesCount u16                                                | open polygon → shared vertex pool (world coords)                                                                                                                                                                                                                                                                                                                                                                                 |
 | 50/52   | closedVerticesCount u16 / closedFirstVertex u32                                            | closed polygon, same pool                                                                                                                                                                                                                                                                                                                                                                                                        |
 | 56–70   | openedBBox 4×i16                                                                           | second corner **absolute** (not relative)                                                                                                                                                                                                                                                                                                                                                                                        |
 | 64–78   | closedBBox 4×i16                                                                           | same                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| 72–84   | openFirstImpeded u32, openImpededCount u16, closedImpededCount u16, closedFirstImpeded u32 | **SearchmapPoint cell indices** into the vertex pool (`:935–948`)                                                                                                                                                                                                                                                                                                                                                                |
+| 72–84   | openFirstImpeded u32, openImpededCount u16, closedImpededCount u16, closedFirstImpeded u32 | **SearchmapPoint cell indices** into the vertex pool (`:926–939`)                                                                                                                                                                                                                                                                                                                                                                |
 | 84/86   | hp / ac u16                                                                                | `Door->Health/AC`                                                                                                                                                                                                                                                                                                                                                                                                                |
 | 88/96   | open/close sound ResRef 8 B                                                                |                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | 104     | cursor u32                                                                                 |                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | 108–114 | trapDetect, trapRemoval, trapped, trapDetected u16                                         | detect/remove difficulties and the two trap flags — not coordinates                                                                                                                                                                                                                                                                                                                                                              |
-| 116     | launch point i16 ×2                                                                        | `:847` (trap fires from here with the door's script)                                                                                                                                                                                                                                                                                                                                                                             |
+| 116     | launch point i16 ×2                                                                        | `:838` (trap fires from here with the door's script)                                                                                                                                                                                                                                                                                                                                                                             |
 | 120     | keyResRef 8 B                                                                              |                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | 128     | script ResRef 8 B                                                                          | stored; door scripts unticked in our port (deviation)                                                                                                                                                                                                                                                                                                                                                                            |
 | 136     | discovery difficulty u32                                                                   | → `Door->discoveryDifficulty`                                                                                                                                                                                                                                                                                                                                                                                                    |
-| 140     | **lock removal difficulty u32**                                                            | → `Door->LockDifficulty` (`:990`) — the `TryBashLock`/`TryPickLock` gate                                                                                                                                                                                                                                                                                                                                                         |
+| 140     | **lock removal difficulty u32**                                                            | → `Door->LockDifficulty` (`:981`) — the `TryBashLock`/`TryPickLock` gate                                                                                                                                                                                                                                                                                                                                                         |
 | 144/148 | toOpen[0], toOpen[1] POINT                                                                 | where the door opens **to** (actors get moved there); `Door::GetClosestApproach` picks the nearer by plain hypot (`Door.cpp:352–361`)                                                                                                                                                                                                                                                                                            |
-| 152     | openStrRef u32                                                                             | `0 → 0xffffffff` rewrite for non-library areas (`:986`) → `Door::openFailureText`                                                                                                                                                                                                                                                                                                                                                |
-| 156     | LinkedInfo: **32 B `ieVariable` on BG2**, 24 B on PST/IWD2                                 | linked InfoPoint **by name**; the IP gets `INFO_DOOR` so its cursor opens only when the door opens — decoded to `Door::linkedInfo` and **linked** (`Door::UpdateDoor`, `Door.cpp:91–98`; `mechanics/world/doors.md` §2). The 24-byte form applies when `AutomapINI` is set or the file is V9.1 (`AREImporter.cpp:874–890`); BG2 and BG2:EE both leave `AutomapINI = 0` (`unhardcoded/bg2/` and `unhardcoded/bg2ee/gemrb.ini:80`) |
+| 152     | openStrRef u32                                                                             | `0 → 0xffffffff` rewrite for non-library areas (`:977`) → `Door::openFailureText`                                                                                                                                                                                                                                                                                                                                                |
+| 156     | LinkedInfo: **32 B `ieVariable` on BG2**, 24 B on PST/IWD2                                 | linked InfoPoint **by name**; the IP gets `INFO_DOOR` so its cursor opens only when the door opens — decoded to `Door::linkedInfo` and **linked** (`Door::UpdateDoor`, `Door.cpp:91–98`; `mechanics/world/doors.md` §2). The 24-byte form applies when `AutomapINI` is set or the file is V9.1 (`AREImporter.cpp:865–881`); BG2 and BG2:EE both leave `AutomapINI = 0` (`unhardcoded/bg2/` and `unhardcoded/bg2ee/gemrb.ini:80`) |
 | 188     | name strref u32                                                                            | `Door->nameStrRef` — at **180** in the 24-byte linkedInfo variant                                                                                                                                                                                                                                                                                                                                                                |
-| 192     | dialog ResRef 8 B                                                                          | `:992`; at **184** in the 24-byte variant. The AUTOMAP_INI path then seeks 8 more bytes, which is what keeps the stride at 200 for both layouts                                                                                                                                                                                                                                                                                  |
+| 192     | dialog ResRef 8 B                                                                          | `:983`; at **184** in the 24-byte variant. The AUTOMAP_INI path then seeks 8 more bytes, which is what keeps the stride at 200 for both layouts                                                                                                                                                                                                                                                                                  |
 
 Door **state** (open/closed tile sets) lives in WED door entries, not the ARE
 record — the record adds traps/key/sounds/lock and the `toOpen` waypoints.
 The searchmap repaint runs the real
 `Door::UpdateDoor` law (`Door.cpp:65–101`): ARE boot re-applies the WED state with
 `door.setDoorOpen(Boolean(door.isOpen()), false, 0)` (`AREImporter.js:712`,
-`AREImporter.cpp:426–428`; `addTrigger` is the fourth parameter and defaults to
+`AREImporter.cpp:417–419`; `addTrigger` is the fourth parameter and defaults to
 true), which runs `Door.updateDoor` → `Door.impedeBlocks` (`Door.js:449–459`) →
 `TileProps.paintSearchMap(point, (querySearchMap(point) & 207) | pmdflags)`.
 `207` is NOTDOOR (ACTOR|AREAMASK), so the actor stamps survive the repaint;
@@ -340,9 +340,9 @@ Values pinned in `packages/engine/test/door-verify.test.js:76–139`. Full law:
 
 Demo census: the classic BG2 demo's AR0700 is an outdoor area and ships 8 doors
 — every one carries TRANSPARENT (512) because the _area_ is outdoor (`AT_OUTDOOR`
-sets `doorFlags |= DOOR_TRANSPARENT`, `AREImporter.cpp:845`), not because of any
+sets `doorFlags |= DOOR_TRANSPARENT`, `AREImporter.cpp:836`), not because of any
 door bit. All have `toOpen[0] === toOpen[1]` (`openBBox` read twice,
-`AREImporter.cpp:874–890`), hp 0, and `Door0708` is the only one at 578
+`AREImporter.cpp:865–881`), hp 0, and `Door0708` is the only one at 578
 (512|64|2 = TRANSPARENT|LINKED|LOCKED, lock difficulty 60) — the bash/lock test
 target; the other six are 576 (512|64) and `Door0709` is 512. Each carries a
 `Tran070N` `linkedInfo` that names an InfoPoint record; the case need not match
@@ -388,6 +388,6 @@ Pinned by `batch299-map-cursor-notes.test.js`. The loaded automap notes live in
 `Map.mapnotes`; `AddMapNote(point, note)` (`Map.cpp:277–282`) replaces any
 **editable** note at the point then appends the note anchored there (`Pos`),
 while `RemoveMapNote(point)` (`Map.cpp:284–292`) drops only the first editable
-note — readonly notes survive. `GetCursor(p)` (`Map.cpp:1090–1102`) returns
+note — readonly notes survive. `GetCursor(p)` (`Map.cpp:1072–1084`) returns
 `IE_CURSOR_INVALID` for unexplored points, else blocked/walk/travel from the
 searchmap `PASSABLE|TRAVEL` bits.

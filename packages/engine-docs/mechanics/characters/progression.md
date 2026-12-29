@@ -11,8 +11,8 @@ journal entry, run actions, and jump to another state or DLG, or
 end the conversation. The dialogue flags determine how the world
 pauses. Authored BCS actions and scoped globals, actor locals,
 and area locals carry quest progress between conversations and
-areas. `core/DialogHandler.cpp:51–114,259–367`,
-`core/GameScript/GameScript.cpp:1859–1926,2142–2173`.
+areas. `core/DialogHandler.cpp:51–114,268–377`,
+`core/GameScript/GameScript.cpp:1867–1934,2175–2206`.
 [Dialogue runtime](../scripting/dialog.md) ·
 [Compiled variable scopes](../scripting/variables.md)
 
@@ -31,8 +31,8 @@ exit. Automatic banter, verbal interactions and area comments
 have separate timer and table rules. The demo lacks the banter
 tables, so their port is exercised with synthetic data. The
 broader dismissal, rejoining, and companion relationship paths
-are incomplete. `core/GameScript/Actions.cpp:3097–3139`,
-`core/Game.cpp:433–507,2496–2576`.
+are incomplete. `core/GameScript/Actions.cpp:3100–3142`,
+`core/Game.cpp:436–510,2580–2660`.
 [Opening recruitment](../scripting/bcs-interpreter.md#recruitment-after-the-rescue) ·
 [Banter and verbal rules](../scripting/banter.md)
 
@@ -45,17 +45,17 @@ Actor XP can include Wisdom and applicable combat difficulty
 or class adjustments. The active class cap is applied after
 adding the result to base XP. For example, a divided 1,001 XP
 award to three living members gives 333 XP each before personal
-modifiers. `core/Game.cpp:1228–1271`,
-`core/Scriptable/Actor.cpp:8172–8208`.
+modifiers. `core/Game.cpp:1232–1275`,
+`core/Scriptable/Actor.cpp:8215–8251`.
 
 **The award sites are nine, and they are all `AddXPCore`.** `AddXPCore`
-(`core/GameScript/GSUtils.cpp:2519–2548`) is the single writer; its callers are
-`AddXPWorth` / `AddExperienceParty{,CR,Global}` (`Actions.cpp:2976–3005`), the
-pickpocket award (`:4781`), the kill award (`Actor.cpp:5609`), spell learning
-(`Actor.cpp:6473`) and the lock/trap awards (`Highlightable.cpp:208,304`). The
+(`core/GameScript/GSUtils.cpp:2554–2583`) is the single writer; its callers are
+`AddXPWorth` / `AddExperienceParty{,CR,Global}` (`Actions.cpp:2979–3008`), the
+pickpocket award (`:4809`), the kill award (`Actor.cpp:5647`), spell learning
+(`Actor.cpp:6513`) and the lock/trap awards (`Highlightable.cpp:208,304`). The
 `(exp * (100 + bonus))` product is a 32-bit `int` before the division — `exp` is
-an `int` parameter (`Actor.h:824`) — so a single award past 21.4 M XP wraps where
-an exact product would not (`Actor.cpp:8201`, pinned by
+an `int` parameter (`Actor.h:825`) — so a single award past 21.4 M XP wraps where
+an exact product would not (`Actor.cpp:8244`, pinned by
 `r1365-addexperience.test.js`'s EXP30-2 and rule 26). **Exploration awards
 nothing**: see [exploration](../world/exploration.md).
 
@@ -70,7 +70,7 @@ Once an actor meets a threshold in `XPLEVEL`, level-up can apply
 new levels and recalculate HP, saves, THAC0 and lore, plus
 eligible skill, proficiency, spell slot and spell selections.
 `GUIScripts/LUCommon.py:15–142,192–457`,
-`GUIScripts/LevelUp.py:52–277,458–513,603–665`.
+`GUIScripts/LevelUp.py:52–268,449–504,594–656`.
 
 **The multiclass split.** There is one XP pool (`IE_XP`), not one per class: each
 class's level comes from its own `XPLEVEL` row read at `IE_XP // NumClasses`
@@ -79,13 +79,13 @@ divides with plain `/` (`GUIScripts/bg2/GUICG2.py:166`). The two agree for every
 integer threshold — `x // n < T` and `x / n < T` decide alike for integer `T` —
 so both paths reach the same level. The level the engine _reports_ is the mean of
 the class levels rounded half up: `stat_t(average / (float) clscount + 0.5)`
-(`core/Scriptable/Actor.cpp:5187`), so a 7/8 fighter/mage reads 8 and a 7/7/8
+(`core/Scriptable/Actor.cpp:5225`), so a 7/8 fighter/mage reads 8 and a 7/7/8
 reads 7 — a floor would say 7 and 7.
 
 **The XP cap.** `xpcap.2da`'s `VALUE` cell for the class row becomes
-`xpCap[classID]` (`core/Scriptable/Actor.cpp:1895`, `:1936`/`:2004`) and is applied
+`xpCap[classID]` (`core/Scriptable/Actor.cpp:1898`, `:1939`/`:2007`) and is applied
 after the award is added to the base, to the **active** class only
-(`:8200–8206`); a `0` disables the cap, and a class index past `classcount` is
+(`:8243–8249`); a `0` disables the cap, and a class index past `classcount` is
 never capped. BG2:EE ships 8,000,000 for every class — the ToB cap — over a
 2,950,000 default cell, which is SoA's cap and what an unlisted class row (a
 mod's) inherits.
@@ -131,24 +131,24 @@ core, and `?? 4` in the page against `|| 1` in the core for the same missing cel
 **The level-up commit writes all three level stats, HP last (round 34d).**
 `LevelUpDonePress` writes `Level[0..2]` — `IE_LEVEL`, `IE_LEVEL2`, `IE_LEVEL3`,
 `0` for a class the actor does not have, with `IE_LEVEL`/`IE_LEVEL2` swapped on
-`DualSwap` (`GUIScripts/LevelUp.py:471–478`) — so a stale `IE_LEVEL3` cannot
+`DualSwap` (`GUIScripts/LevelUp.py:462–469`) — so a stale `IE_LEVEL3` cannot
 survive a level-up (`LVL34-6`), and the prepared gains run
 `SetupSavingThrows` → `SetupThaco` → `SetupLore` → `SetupHP` **last**, as upstream
-orders them so the labels show the new HP (`:180–183`, `LVL34-5`). The record
+orders them so the labels show the new HP (`:171–174`, `LVL34-5`). The record
 page's news reads **base** stats (`Base = 1` at every one of its reads,
-`GUIScripts/LevelUp.py:373–433`, `LVL34-7`).
+`GUIScripts/LevelUp.py:364–424`, `LVL34-7`).
 
 **Dual class and high-level abilities.** A dual-class level-up advances only the
 new class (`NumClasses = 1`, `GUIScripts/LUCommon.py:37–42`; the same branch in
 `_SetupLevels` at `:172–186` swaps the level stat when the pair is `IsDualSwap`).
 The old class is inactive exactly while its level is at or above the reported
-mean (`Actor::IsDualInactive`, `core/Scriptable/Actor.cpp:10782–10792`), so
+mean (`Actor::IsDualInactive`, `core/Scriptable/Actor.cpp:10856–10866`), so
 reactivation happens when the new class overtakes it. High-level abilities are
-ToB-only (`GameCheck.HasTOB`, `GUIScripts/LevelUp.py:203`): `lunumab.2da` gives
+ToB-only (`GameCheck.HasTOB`, `GUIScripts/LevelUp.py:194`): `lunumab.2da` gives
 each class row and each `MULTI<n><class>` row a `FIRST_LEVEL`, and the count sums,
 per class, the levels at or past it — or only the newly gained ones when the
 class was already there — then floor-divides by the class row's `RATE`
-(`:212–234`). BG2:EE's `RATE` is 1 on every row, so one ability per level from
+(`:203–225`). BG2:EE's `RATE` is 1 on every row, so one ability per level from
 FIGHTER 20, MAGE 18, CLERIC 22, THIEF 24, DRUID 15, `MULTI2FIGHTER` 14 and
 `MULTI3FIGHTER` 12; the familiar 3,000,000 XP figure is merely where the fighter
 ladder reaches 20. The table's own `CHANGE_LEVEL`/`NEW_RATE` columns are not read
@@ -166,7 +166,7 @@ multiclass rule against `IE_XP` instead of the active class's pool (`LVL34-4`).
 
 **`ReactivateBaseClass`'s THAC0 row is `Classes[1] − 1` (round 34d).** The read
 is `ThacoTable.GetValue(Classes[1]-1, Level[1]-1, GTV_INT)`
-(`GUIScripts/LevelUp.py:552`), and `Classes` holds `clastext.2da` **CLASSID**
+(`GUIScripts/LevelUp.py:543`), and `Classes` holds `clastext.2da` **CLASSID**
 values (`:131–132`), so the row is the old class's id minus one — whose row name
 is usually a _different_ class (a DRUID reads `FIGHTER_THIEF`, a MONK reads
 `SORCERER`). The port reads it that way, on purpose: the namespaces are upstream's
@@ -194,9 +194,9 @@ pinned against the shipped `xplevel`/`xpcap`/`lunumab` cells by
 [Starting stats](character-creation.md#starting-xp-level-and-derived-stats)
 
 **IWD2 challenge-rating XP (round 669).** `Game::LoadCRTable`
-(`Game.cpp:1190–1207`) reads `moncrate.2da` into a `MAX_LEVEL`(128) ×
+(`Game.cpp:1194–1211`) reads `moncrate.2da` into a `MAX_LEVEL`(128) ×
 `MAX_CRLEVEL`(32) grid, clamping row/column lookups so the last row/column
-extends to fill it. `Game::GetXPFromCR` (`Game.cpp:1209–1226`) takes the average
+extends to fill it. `Game::GetXPFromCR` (`Game.cpp:1213–1230`) takes the average
 of the living party's levels, clamps the CR to `1..MAX_CRLEVEL`, and returns
 `crtable[level-1][cr-1] / 2` (the halving is an upstream rebalancing tweak);
 0 when the table is missing or the party is empty. The grid is `MAX_LEVEL` 128
@@ -215,43 +215,43 @@ negative one. [The grid test](../../test/characters/progression.crtable.test.js)
 pins the vector `-7 → -3`, `-1 → +0`, `7 → 3`, `-9 → -4`.
 
 **Chapter advancement (round 673).** `Game::IncrementChapter`
-(`Game.cpp:1378–1388`) bumps the `CHAPTER` global via
+(`Game.cpp:1382–1392`) bumps the `CHAPTER` global via
 `locals.incrementOrCreate("CHAPTER", 1, NO_NEW_VARIABLES)` (the prologue sets it
 to 0 at load) and clears each PC's per-chapter kill statistics
 (`PCStats.IncrementChapter` resets `KillsChapterXP`/`KillsChapterCount`, keeping
-the totals). `Game::SendHotKey` (`Game.cpp:526–533`) queues a `trigger_hotkey`
+the totals). `Game::SendHotKey` (`Game.cpp:529–536`) queues a `trigger_hotkey`
 entry on every selected actor. Pinned by `batch296-game-hotkey-chapter.test.js`.
 
 **Derived stats after a class or level change.** `Actor::CreateDerivedStats`
-(`core/Scriptable/Actor.cpp:10586–10647`) resets the multiclass cache
-(`ResetMC`, `:10588`, `:10570`) and dispatches on the rules set —
-`CreateDerivedStatsBG` (`:10468–10533`) for 2nd edition,
-`CreateDerivedStatsIWD2` (`:10536–10568`) under `RULES_3ED` — then applies the
-Heart-of-Fury upgrade outside the party (`:10596–10646`). The 2nd-edition pass
-returns immediately for a non-PC class (`classid >= classcount`, `:10475`),
-recomputes the level filters (`pcf_level`, `:10478`), hardcodes barbarian
-backstab immunity (`IE_DISABLEBACKSTAB`, `:10481–10483`), sums turn-undead
-levels from `turnLevelOffset` (`:10485–10496`), seeds the thief's backstab
-multiplier (`:10498–10517`), sizes the quick slots (`:10519–10520`), derives the
-monk's AC and missile AC from `monkbon` (`:10524–10528`) and then writes
+(`core/Scriptable/Actor.cpp:10660–10721`) resets the multiclass cache
+(`ResetMC`, `:10662`, `:10644`) and dispatches on the rules set —
+`CreateDerivedStatsBG` (`:10542–10607`) for 2nd edition,
+`CreateDerivedStatsIWD2` (`:10610–10642`) under `RULES_3ED` — then applies the
+Heart-of-Fury upgrade outside the party (`:10670–10720`). The 2nd-edition pass
+returns immediately for a non-PC class (`classid >= classcount`, `:10549`),
+recomputes the level filters (`pcf_level`, `:10552`), hardcodes barbarian
+backstab immunity (`IE_DISABLEBACKSTAB`, `:10555–10557`), sums turn-undead
+levels from `turnLevelOffset` (`:10559–10570`), seeds the thief's backstab
+multiplier (`:10572–10591`), sizes the quick slots (`:10593–10594`), derives the
+monk's AC and missile AC from `monkbon` (`:10598–10602`) and then writes
 `IE_TURNUNDEADLEVEL`, `IE_BACKSTABDAMAGEMULTIPLIER` and `IE_LAYONHANDSAMOUNT`
-(paladin level × 2) into `BaseStats` (`:10530–10532`).
+(paladin level × 2) into `BaseStats` (`:10604–10606`).
 
 Upstream's backstab seed reads `GetThiefLevel()` (for kits the port differs, see [Kits](#kits)). A non-thief keeps 0; a swashbuckler
-(`KIT_SWASHBUCKLER = KIT_BASECLASS + 12 = 0x400c`, `:607–608`) is pinned to 1
-because "backstab.2da only has THIEF in it" (`:10500–10502`); every other thief
+(`KIT_SWASHBUCKLER = KIT_BASECLASS + 12 = 0x400c`, `:609–610`) is pinned to 1
+because "backstab.2da only has THIEF in it" (`:10574–10576`); every other thief
 indexes the table **by column** — the level is clamped to `GetColumnCount()` and
-used as the column of row 0 (`:10510–10511`), and the answer is capped at 5
-(`:10515`). Without the table the fallback is `(level + 7) / 4` (`:10513`).
+used as the column of row 0 (`:10584–10585`), and the answer is capped at 5
+(`:10589`). Without the table the fallback is `(level + 7) / 4` (`:10587`).
 BG2:EE ships `backstab.2da` (5 rows × 41 columns): reading `THIEF` at column
 _level_ gives ×2 at 1st, ×3 at 5th, ×4 at 9th and ×5 at 13th, which is exactly
 what the fallback computes up to the cap. The clamp uses the column _count_, so
 a 41st-level thief asks for column 41, falls off the row and reads the 2DA
 default 0 — the cap becomes zero one level past the last column (outside the
-shipped level range). The seed is written to `BaseStats` (`:10531`) while
+shipped level range). The seed is written to `BaseStats` (`:10605`) while
 `GetStat` reads `Modified`, so it reaches the defense and damage laws only after
 the load pass copies `Modified = BaseStats` (`InitStatsOnLoad`,
-`:6177–6210`, `:6198`/`:6205`). `progression.backstab.test.js` pins the table
+`:6217–6250`, `:6238`/`:6245`). `progression.backstab.test.js` pins the table
 path with a literal `THIEF` row, the swashbuckler override, the min-5 cap, the
 `(level + 7) / 4` fallback, the column clamp and the non-PC early-out.
 
@@ -262,7 +262,7 @@ path with a literal `THIEF` row, the swashbuckler override, the min-5 cap, the
 and the Barbarian (0x40000000) are single usability flags instead. Both 0 and 0x4000 mean a plain class.
 
 **GemRB.** `GetKitIndex`, `GetKitName` and `IsKitInactive` test the value bit by bit against the flags
-(`Actor.cpp:625–677`, `:11684–11734`). A Kensai then matches the Berserker, and without a class the index is 0,
+(`Actor.cpp:627–679`, `:11758–11808`). A Kensai then matches the Berserker, and without a class the index is 0,
 which means the plain class's abilities.
 
 **GemRB.js (port deviation KIT-1, AGENTS.md rule 25).** `findBG2Kit` reads the row, as upstream's own
@@ -294,9 +294,9 @@ script triggers. `SetReputation` clamps to the requested minimum
 and 200, then synchronizes party actor stats. Reputation affects
 merchant prices and some dialogue. The core also uses event
 modifiers for actions such as attacking or killing innocents.
-`core/Game.cpp:1391–1403`, `core/GameScript/Actions.cpp:4049–4058`,
+`core/Game.cpp:1395–1407`, `core/GameScript/Actions.cpp:4063–4072`,
 `core/GameScript/Triggers.cpp:111–139`,
-`core/Scriptable/Actor.cpp:4485,5705–5710`.
+`core/Scriptable/Actor.cpp:4523,5743–5748`.
 
 The party reputation is real game state: scripted Set/Inc and comparison
 triggers write it, merchant buys and donations read it, `GetReaction`

@@ -3,13 +3,13 @@
 //
 // Four laws, all of them a value read at the wrong width or at the wrong moment:
 //
-//   USE52-1/2  `itemuse.2da`'s WHICH/MCOL/VCOL are `ieByte` reads that *clamp* (`GameData.cpp:982–984`
+//   USE52-1/2  `itemuse.2da`'s WHICH/MCOL/VCOL are `ieByte` reads that *clamp* (`GameData.cpp:986–988`
 //              → `globals.h:195–207`), and the STAT column is a `static_cast<ieByte>` of
 //              TranslateStat (`:981`). A `-1` cell is therefore **255**, which is the sentinel
-//              `ResolveTableValue` tests for (`Actor.cpp:10127–10131`) — not 4 294 967 295.
+//              `ResolveTableValue` tests for (`Actor.cpp:10201–10205`) — not 4 294 967 295.
 //   USE52-4    `core->Time.attack_round_size` has no upstream default (`Interface.cpp:907` fills it
 //              from a 2DA cell); the port's `6` is a fallback that used to be taken silently.
-//   WMT52-2    `WorldMap::GetDistance` (`WorldMap.cpp:483–490`) reads an array that is only sized for
+//   WMT52-2    `WorldMap::GetDistance` (`WorldMap.cpp:480–487`) reads an array that is only sized for
 //              a non-`NONE` direction, so the port answers the `-1` sentinel instead of `undefined`
 //              reaching `AdvanceTime(NaN)`.
 //   WMT52-3    `Map::MoveToNewArea`'s `CT_GO_CLOSER` block (`Map.cpp:266–278`) runs before the roster
@@ -71,7 +71,7 @@ const itemUseGameData = () =>
 		loadTable: (name) => (name === "itemuse" ? new Table(ITEMUSE_2DA) : null),
 	});
 
-test("USE52-1: itemuse.2da's byte columns clamp a -1 cell to 255, not 4 294 967 295 (GameData.cpp:982–984)", () => {
+test("USE52-1: itemuse.2da's byte columns clamp a -1 cell to 255, not 4 294 967 295 (GameData.cpp:986–988)", () => {
 	const gd = itemUseGameData();
 	const rows = gd.getItemUse();
 	assert.equal(rows.length, 3);
@@ -80,24 +80,24 @@ test("USE52-1: itemuse.2da's byte columns clamp a -1 cell to 255, not 4 294 967 
 	assert.equal(rows[0].which, 0);
 	assert.equal(rows[1].vcol, 255, "vcol -1 clamps too");
 	assert.equal(rows[1].which, 1, "which 1 is the kit arm");
-	assert.equal(rows[2].which, 0, "which 7 is limited to 0 (GameData.cpp:989–991)");
+	assert.equal(rows[2].which, 0, "which 7 is limited to 0 (GameData.cpp:993–995)");
 	assert.equal(rows[2].mcol, 4);
 	assert.equal(rows[2].vcol, 5);
 });
 
-test("USE52-2: the STAT column is the ieByte cast of TranslateStat (GameData.cpp:981)", () => {
+test("USE52-2: the STAT column is the ieByte cast of TranslateStat (GameData.cpp:985)", () => {
 	const rows = itemUseGameData().getItemUse();
 	// The names the engine's own symbol table resolves keep their value.
 	assert.equal(rows[0].stat, translateStat("FACTION") & 0xff);
 	assert.equal(rows[2].stat, translateStat("SPECIFIC") & 0xff);
-	// A name it cannot resolve is `ieDword ~0` (`Interface.cpp:4169`) cast to a byte: stat 255,
+	// A name it cannot resolve is `ieDword ~0` (`Interface.cpp:4167`) cast to a byte: stat 255,
 	// which `getStat` reads, instead of 0xffffffff, which it logs and answers 0 for.
 	const { lines } = captureLogs(() => rows[1]);
 	assert.equal(rows[1].stat, 255, "an unresolvable name is stat 255, not 0xffffffff");
 	assert.deepEqual(lines, []);
 });
 
-test("USE52-4: the combat round comes from the seam, and a missing one is reported (Actor.cpp:9513)", () => {
+test("USE52-4: the combat round comes from the seam, and a missing one is reported (Actor.cpp:9587)", () => {
 	const a = new Actor({ attackRoundSize: 100 });
 	assert.equal(a.attackRoundSize(), 100);
 
@@ -117,7 +117,7 @@ test("USE52-4: the combat round comes from the seam, and a missing one is report
 	assert.equal(viaTime.attackRoundSize(), 100);
 });
 
-test("WMT52-2: an unsized Distances table answers -1, never undefined (WorldMap.cpp:483–490)", () => {
+test("WMT52-2: an unsized Distances table answers -1, never undefined (WorldMap.cpp:480–487)", () => {
 	const wm = new WorldMap({});
 	wm.area_entries = [{ AreaName: "AR0600" }];
 	wm.Distances = [];

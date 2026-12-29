@@ -269,7 +269,7 @@ test("cell tokens retain uint8_t wrap on addition and subtraction (h:53–56, cp
 	assert.equal(cache.getCell(0, 0), 0, "all wrapped tokens cancel");
 });
 
-test("Map traversability accessors delegate to the canonical cache (Map.cpp:691–699)", () => {
+test("Map traversability accessors delegate to the canonical cache (Map.cpp:673–681)", () => {
 	const cache = new TraversabilityCache(mkMap(4, 3), {});
 	const map = { traversabilityCache: cache, tileProps: cache.map.tileProps };
 	assert.equal(AreaMap.prototype.getTraversabilityCacheData.call(map), cache.getData());

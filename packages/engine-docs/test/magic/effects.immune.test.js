@@ -2,16 +2,16 @@
 // packages/engine-docs/mechanics/magic/effects.md §"The protection setters — opcode 101, 206, 267 and 324"
 // and §"`Spell:Remove` — opcode 172": the five handlers driven through the real FX table
 // (`buildFxOpcodes`) and the real queue gates, not restated.
-//  - 101 Protection:Opcode (`FXOpcodes.cpp:3565–3569`) only sets `IE_IMMUNITY |= IMM_OPCODE`; the
-//    refusal is `CheckOpcodeImmunity` (`EffectQueue.cpp:746–762`, called at `:1099`) matching the
+//  - 101 Protection:Opcode (`FXOpcodes.cpp:3577–3581`) only sets `IE_IMMUNITY |= IMM_OPCODE`; the
+//    refusal is `CheckOpcodeImmunity` (`EffectQueue.cpp:746–765`, called at `:1099`) matching the
 //    record's **Parameter2** against `fx->Opcode` (`HasOpcodeWithParam`, `:1771–1781`, `MATCH_PARAM2`
 //    at `:1314`) on a live timing mode (`IsLive`, `:1300–1304`). `Protection:Opcode2` shares the
-//    handler (`FXOpcodes.cpp:647`) but its scan returns `FX_ABORT` (`EffectQueue.cpp:755–760`).
-//  - 206 Protection:Spell (`:5890–5898`) is read by the *source-resref* scan at `EffectQueue.cpp:794`
+//    handler (`FXOpcodes.cpp:647`) but its scan returns `FX_ABORT` (`EffectQueue.cpp:758–763`).
+//  - 206 Protection:Spell (`:5890–5898`) is read by the *source-resref* scan at `EffectQueue.cpp:797`
 //    (skipped for an empty SourceRef, `:792`); the handler's own `Resource != SourceRef` arm decides
 //    whether the record is the spell being protected against.
 //  - 267 Protection:String (`:7332–7336`) forces `Parameter2 = 0`; the display gate
-//    (`EffectQueue.cpp:1241–1246`) suppresses the effect's own descriptor string on first apply when
+//    (`EffectQueue.cpp:1244–1249`) suppresses the effect's own descriptor string on first apply when
 //    the target holds that pair.
 //  - 324 Protection:Spell3 (`:8216–8262`) runs the IWD ids gate, rewrites its own opcode to
 //    `Protection:Spell2` (`:8224`), then the 206 test; the equal arm resolves the resource name,
@@ -114,7 +114,7 @@ test("101 sets the IMM_OPCODE mirror bit and returns APPLIED; Opcode2's scan abo
 	);
 	assert.equal(target.stats[IE.IE_IMMUNITY], IMM.OPCODE, "IE_IMMUNITY |= 2 (EffectQueue.h:64)");
 	assert.equal(IMM.OPCODE, 2);
-	// The fatal half of the family: same handler, different scan (EffectQueue.cpp:755–760).
+	// The fatal half of the family: same handler, different scan (EffectQueue.cpp:758–763).
 	const q = queue();
 	const opcode2 = actor([record(IDS["Protection:Opcode2"], { Parameter2: 0x18 })]);
 	assert.equal(q.checkOpcodeImmunity(record(IDS["State:Panic"]), opcode2), FX_RESULT.ABORT);

@@ -1,4 +1,4 @@
-// r1398 — Actor::Damage's modtype switch was unported (Actor.cpp:4316–4336): the
+// r1398 — Actor::Damage's modtype switch was unported (Actor.cpp:4354–4374): the
 // port's damage() took `_modType` and ignored it, so fx_damage's ABSOLUTE/PERCENT
 // modtypes applied raw damage. Now mirrored: ADDITIVE adds the hitter's
 // DamageVsCreature bonus, ABSOLUTE sets HP to the given value (base HP - damage),
@@ -48,7 +48,7 @@ function mkTarget(hp, maxHp) {
 	return t;
 }
 
-test("r1398 Damage MOD_TYPE.PERCENT: maxHP*dmg/100 with ieDword product wrap (Actor.cpp:4329)", () => {
+test("r1398 Damage MOD_TYPE.PERCENT: maxHP*dmg/100 with ieDword product wrap (Actor.cpp:4367)", () => {
 	const t = mkTarget(200, 200);
 	const ret = t.damage(50, 0, null, MOD_TYPE.PERCENT);
 	assert.equal(ret, 100, "trunc(200*50/100)");
@@ -61,14 +61,14 @@ test("r1398 Damage MOD_TYPE.PERCENT: maxHP*dmg/100 with ieDword product wrap (Ac
 	assert.equal(w.Modified[IE.IE_HITPOINTS], 500);
 });
 
-test("r1398 Damage MOD_TYPE.ABSOLUTE sets HP to the given value (Actor.cpp:4328)", () => {
+test("r1398 Damage MOD_TYPE.ABSOLUTE sets HP to the given value (Actor.cpp:4366)", () => {
 	const t = mkTarget(80, 80);
 	const ret = t.damage(10, 0, null, MOD_TYPE.ABSOLUTE);
 	assert.equal(ret, 70, "damage = baseHP - 10");
 	assert.equal(t.Modified[IE.IE_HITPOINTS], 10, "HP ends at the absolute value");
 });
 
-test("r1398 Damage invalid modtype logs ERROR and returns 0 (Actor.cpp:4331–4334)", () => {
+test("r1398 Damage invalid modtype logs ERROR and returns 0 (Actor.cpp:4369–4372)", () => {
 	const t = mkTarget(50, 50);
 	const { lines, result } = capture(() => t.damage(10, 0, null, 7));
 	assert.equal(result, 0);
@@ -79,14 +79,14 @@ test("r1398 Damage invalid modtype logs ERROR and returns 0 (Actor.cpp:4331–43
 	);
 });
 
-test("r1398 Damage MOD_TYPE.ADDITIVE without hitter is unchanged (Actor.cpp:4323)", () => {
+test("r1398 Damage MOD_TYPE.ADDITIVE without hitter is unchanged (Actor.cpp:4361)", () => {
 	const t = mkTarget(100, 100);
 	const ret = t.damage(30, 0, null, MOD_TYPE.ADDITIVE);
 	assert.equal(ret, 30);
 	assert.equal(t.Modified[IE.IE_HITPOINTS], 70);
 });
 
-test("r1398 CheckPuppet: unknown type logs 'Unknown puppet type' (Actor.cpp:2662)", () => {
+test("r1398 CheckPuppet: unknown type logs 'Unknown puppet type' (Actor.cpp:2665)", () => {
 	const a = new Actor({});
 	const puppet = new Actor({});
 	const { lines } = capture(() => a.checkPuppet(puppet, 99));
@@ -102,7 +102,7 @@ test("r1398 CheckPuppet: unknown type logs 'Unknown puppet type' (Actor.cpp:2662
 	assert.ok(!ok.lines.some((l) => l.includes("Unknown puppet type")));
 });
 
-test("r1398 SetAnimationID: missing animation logs ERROR (Actor.cpp:377)", () => {
+test("r1398 SetAnimationID: missing animation logs ERROR (Actor.cpp:379)", () => {
 	const a = new Actor({ createCharAnimations: () => null });
 	const { lines } = capture(() => a.setAnimationID(0x1234));
 	assert.equal(a.anims, null);

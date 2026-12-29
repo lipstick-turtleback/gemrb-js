@@ -41,7 +41,7 @@ test("W10-SVC-2: a localised install opens dialogf.tlk and ieStrRef.ALTREF reads
 	assert.equal(cache.getString2(0), "She says", "the alternate table's own text");
 
 	// GetString routes an ieStrRef.ALTREF strref to strings2 and everything else to the
-	// main table (Interface.cpp:1366–1371). GemRB passes the strref through unmasked
+	// main table (Interface.cpp:1367–1372). GemRB passes the strref through unmasked
 	// (TLKImporter::GetString seeks `18 + strref*26`), so the male/female entry indices
 	// differ by the ALTREF bit — the routing, not an offset trick, is the law here.
 	const seen = [];

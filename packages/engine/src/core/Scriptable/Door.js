@@ -50,7 +50,7 @@ export const DOOR_USEUPKEY = 0x4000;
 export const DOOR_LOCKEDINFOTEXT = 0x8000; // Door.h:33 — iwd2, custom locked text
 export const DOOR_WARNINGINFOTEXT = 0x10000;
 
-const EF_TARGETMODE = 4096; // Interface.h:166
+const EF_TARGETMODE = 4096; // Interface.h:168
 const missingStencilReset = new WeakSet();
 const missingActorQuery = new WeakSet();
 const legacyDoorTriggers = new WeakSet();
@@ -373,7 +373,7 @@ export class Door extends Highlightable {
 		// `ieVariable` equals any InfoPoint whose script name is blank (`ie_types.h:198–211`
 		// trims), so a door with no `linkedInfo` still marks such a region as a door.
 		// The port's `this.LinkedInfo &&` short-circuit left that region hoverable while the
-		// door was closed, where the oracle hides it (TileMap.cpp:277 skips INFO_DOOR) —
+		// door was closed, where the oracle hides it (TileMap.cpp:281 skips INFO_DOOR) —
 		// D19-F1, r2109.
 		const info = area?.tileMap?.getInfoPoint(this.LinkedInfo ?? "");
 		if (info) info.Flags = open ? info.Flags & ~INFO_DOOR : info.Flags | INFO_DOOR;

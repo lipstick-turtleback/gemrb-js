@@ -39,7 +39,7 @@ test("ground item use compiles the action and fires a charged projectile at the 
 	assert.equal(caster.getOrientation(), getOrient(caster.Pos, target));
 });
 
-test("HasItem checks bags by item type, so a sword is not opened as a store (Interface.cpp:3011–3014)", {
+test("HasItem checks bags by item type, so a sword is not opened as a store (Interface.cpp:3016–3019)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
 	const { eng, map } = await bootItemArena();

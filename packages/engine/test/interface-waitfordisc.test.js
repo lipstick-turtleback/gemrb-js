@@ -1,4 +1,4 @@
-// Interface::WaitForDisc (Interface.cpp:4216–4230): open the PST disc window,
+// Interface::WaitForDisc (Interface.cpp:4214–4228): open the PST disc window,
 // poll the configured CD dirs, close on the first hit, stop when the driver
 // stops swapping. Canonical in core/Interface.js.
 // SPDX-License-Identifier: GPL-2.0-or-later

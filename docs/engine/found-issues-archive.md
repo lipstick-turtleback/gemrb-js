@@ -8,6 +8,56 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-29T17:33Z · BG2:EE projectile depth
+
+[Docks probe](archive/audits/audit-oracle-lines-2026-12-29.md) · [Wall masks](../../packages/engine-docs/mechanics/presentation/map-rendering.md)
+
+| id           | sev | port location                                   | oracle cite         | finding                                                                                                                                      | status                                                                     |
+| ------------ | --- | ----------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| FLIGHTWALL-1 | P3  | projectiles · `packages/engine/src/core/Map.js` | `Map.cpp:1431–1433` | The barrel outline cut through a flying projectile passing in front of it at the Docks. Upstream subtracts the flight height from its depth. | fixed 0.9.6 review · `map-rendering.stencil.test.js` and `projectile-glow` |
+
+## 2026-12-29T16:53Z · GemRB 0.9.6 source differences
+
+[Citation review](archive/audits/audit-oracle-lines-2026-12-29.md)
+
+| id       | sev | port location                                               | oracle cite                                   | finding                                                                                                                                          | status                                                        |
+| -------- | --- | ----------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| REF096-1 | P3  | movement · `packages/engine/src/core/Scriptable/Movable.js` | `Movable.cpp:427–431`                         | The port scans ahead for blockers. Upstream probes only the next position.                                                                       | fixed 0.9.6 review · `walk-step.test.js`                      |
+| REF096-2 | P3  | cutscenes · `packages/engine/src/core/Map.js`               | `Map.cpp:531–541`                             | The port still counts stuck steps and grants NPCBump in cutscenes.                                                                               | fixed 0.9.6 review · `map-update.test.js`                     |
+| REF096-3 | P3  | travel · `packages/formats/src/core/WorldMap.js`            | `WorldMap.cpp:439–456`                        | The port requires a reverse link for encounters and copies it twice. Upstream always keeps the forward link and adds a return link when present. | fixed 0.9.6 review · `worldmap.test.js`                       |
+| REF096-4 | P4  | lighting · `packages/engine/src/core/Light.js`              | `Light.cpp:38–48`                             | The port builds indexed sprites. Upstream writes white pixels with per-pixel alpha in ARGB32.                                                    | fixed 0.9.6 review · `batch12-light.test.js`                  |
+| REF096-5 | P4  | lighting · `packages/engine/src/core/ScriptedAnimation.js`  | `ScriptedAnimation.cpp:460–462`, `Light.h:12` | Zero-brightness VVCs allocated lights and the falloff used the full intensity field.                                                             | fixed 0.9.6 review · `r1868-scriptedanimation-bodies.test.js` |
+
+## 2026-12-29T10:14Z · Method census after the archive update
+
+| id        | sev | port location                              | oracle cite                                               | finding                                                                                | status                                           |
+| --------- | --- | ------------------------------------------ | --------------------------------------------------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| REFPIN-7  | P3  | rest · `Game.js`                           | `Game.cpp:1760–1764,2061–2071`                            | The method report cannot follow HasTextDreams or ApplyRestSpell to the implementation. | fixed 0.9.6 refresh, `rest-completion.test.js`   |
+| REFPIN-8  | P3  | dialog · `TextArea.js`, `TextContainer.js` | `TextArea.cpp:154–160`, `TextContainer.cpp:34–37,690–694` | Option tint and its foreground multiplication are missing.                             | fixed 0.9.6 refresh, `gui-textarea-draw.test.js` |
+| REFPIN-9  | P3  | input · `SDL20Video.js`                    | `SDL20Video.cpp:1069–1085`                                | The driver lacks SetTextInputRegion.                                                   | fixed 0.9.6 refresh, `sdl20-video.test.js`       |
+| REFPIN-10 | P3  | terrain · `Map.js`, `Searchmap.js`         | `Map.cpp:636–648`, `AREImporter.cpp:89–102`               | The sound row replaces the previous cost row in the new tables.                        | fixed 0.9.6 refresh, `map-accessors.test.js`     |
+
+## 2026-12-29T09:57Z · GemRB 0.9.6 source refresh
+
+All 492 links in the [file index](port-files.md) resolve inside the [pinned archive](../../_refs_/gemrb-master.zip).
+The citation check found 938 named references outside their definitions among 7,832 named references.
+Check each affected symbol against the previous snapshot before changing a line number or a behavioral assertion.
+
+| id       | sev | port location                                          | oracle cite                   | finding                                                                                                                                                                       | status                                                  |
+| -------- | --- | ------------------------------------------------------ | ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| REFPIN-1 | P3  | source citations · engine, host and tests              | `Interface.cpp:3118`          | References still use earlier line numbers. For example, `packages/host/test/hud-entergame.test.js` cites line 3116 for LoadProgress.                                          | fixed 0.9.6 refresh, `check-oracle-cites.mjs`           |
+| REFPIN-2 | P3  | mechanics · `packages/engine-docs/test`                | `874bf8d`                     | Checks against the refreshed sources fail for GUI bindings, audio, CRE inventory, game profiles and script registrations. Review the tables and their source ranges together. | fixed 0.9.6 refresh, `registrations.tables.test.js`     |
+| REFPIN-3 | P3  | GUI scripts · `PY_BINDINGS`                            | `GUIScript.cpp:13004`         | The upstream table registers CanSave. The port’s binding table lacks it.                                                                                                      | fixed 0.9.6 refresh, `r1749-wave14-b2-bindings.test.js` |
+| REFPIN-4 | P3  | runtime · `core/Game.js`                               | `Game.cpp:1690,1872`          | The method check cannot resolve TimedEventKept or SilenceHealing.                                                                                                             | fixed 0.9.6 refresh, `game-update.test.js`              |
+| REFPIN-5 | P3  | configuration · `InterfaceConfig.js`                   | `InterfaceConfig.h:48–51`     | The default expressions for CachePath and CustomFontPath differ from the port’s.                                                                                              | fixed 0.9.6 refresh, `check-config-defaults.test.js`    |
+| REFPIN-6 | P3  | tables · `packages/engine/src/data/unhardcoded/bg1.js` | `874bf8d` · `unhardcoded/bg1` | Regenerating from the refreshed archive no longer reproduces the vendored BG1 file byte for byte.                                                                             | fixed 0.9.6 refresh, `vendor-data.test.js`              |
+
+## 2026-12-29T09:56Z · Rest dream stream gate
+
+| id     | severity | subsystem | port location      | oracle cite     | finding                                                                                                                                                                                                                                                                                                                                                                                                                                                 | status                                           |
+| ------ | -------- | --------- | ------------------ | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| PRST-4 | P3       | dreams    | `core/Game.js:960` | `Game.cpp:1977` | Stands, canary-pinned. Upstream gates the text branch on `GetResourceStream("drmtxt2", …)->Size() > 0`; the port asks whether the table parses, so an existing-but-unparseable file selects no branch. `packages/engine-docs/test/world/party-rest.dreams.test.js` pins the port's `false` (and the movie argument: 1–7 direct, 0 and >7 through `GetDream`, `player1d` before `drmtxt2`); the fix needs a stream-size seam on the injected `gameData`. | fixed 0.9.6 refresh, `party-rest.dreams.test.js` |
+
 ## 2026-12-29T09:34Z · IWD:EE trade and exploration
 
 [Audit](archive/audits/audit-ee-trade-2026-12-29.md)

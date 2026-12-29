@@ -10,11 +10,11 @@
 //
 // Four shapes that are PST's own and none of the shared file's:
 //  - **the page is a toggle**: calling `OpenSaveWindow` with a page up closes it (:33–41, and
-//    CancelPress is exactly that call, :180–182);
-//  - **the detail window is a toggle too** (`OpenSaveDetailWindow`, :184–192) and its Cancel
-//    button is bound to it (:211), which is how "back" works;
+//    CancelPress is exactly that call, :183–185);
+//  - **the detail window is a toggle too** (`OpenSaveDetailWindow`, :187–195) and its Cancel
+//    button is bound to it (:214), which is how "back" works;
 //  - **the delete question hides the page instead of shadowing it**:
-//    `SaveWindow.SetVisible(False)` then `ConfirmWindow.Focus()` — no `ShowModal` (:158–178);
+//    `SaveWindow.SetVisible(False)` then `ConfirmWindow.Focus()` — no `ShowModal` (:158–181);
 //  - **CloseSaveWindow re-enters the page to close it** and then either quits to `Start`
 //    (`QuitAfterSave`) or hands over to `GUIOPT.OpenOptionsWindow` (:288–296).
 //
@@ -401,7 +401,7 @@ export function openSaveDetailWindow(svc) {
 
 	checkSaveName(svc); // :242
 	win.displayModal(ModalShadow.Gray); // :243
-	// :244 — `Edit.Focus ()` is `View_Focus` (`GUIScript.cpp:2352–2365`), which calls
+	// :244 — `Edit.Focus ()` is `View_Focus` (`GUIScript.cpp:2353–2366`), which calls
 	// `Window::SetFocused`. A *control* has no `focus()` (only `Window` does), so the old
 	// `edit?.focus()` threw a TypeError and the detail window never opened (SVLW56-1).
 	if (edit) win.setFocused(edit);
@@ -452,7 +452,7 @@ export function confirmedSaveGame(svc) {
 
 /**
  * QuickSavePressed (GUISAVE.py:285–286) — the slot form of `GemRB.SaveGame`:
- * `SaveGame(1, -1, GetGamePreview())` (`GUIScript.cpp:4304`, the `position[, version,
+ * `SaveGame(1, -1, GetGamePreview())` (`GUIScript.cpp:4319`, the `position[, version,
  * preview]` prototype → `SaveGameIterator::CreateSaveGame(slot, MultipleQuickSaves, pic)`).
  * @param {object} svc the GUI-script facade
  */
@@ -461,19 +461,19 @@ export function quickSavePressed(svc) {
 }
 
 /**
- * CloseSaveWindow (GUISAVE.py:289–297) — close the page through its own toggle, then quit to
+ * CloseSaveWindow (GUISAVE.py:290–298) — close the page through its own toggle, then quit to
  * the start screen (Save and Quit) or hand over to the options window.
  * @param {object} svc the GUI-script facade
  */
 export function closeSaveWindow(svc) {
-	openSaveWindow(svc); // :290 — the toggle closes the page
+	openSaveWindow(svc); // :291 — the toggle closes the page
 	if (svc.getVar?.("QuitAfterSave")) {
-		// :291–294
+		// :292–295
 		svc.quitGame?.();
 		svc.setNextScript?.("Start");
 		return;
 	}
-	openOptionsWindow(svc); // :296 — GUIOPT.OpenOptionsWindow()
+	openOptionsWindow(svc); // :297 — GUIOPT.OpenOptionsWindow()
 }
 
 /** The module state (GUISAVE.py:16–21, :144), for tests. */

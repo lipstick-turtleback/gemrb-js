@@ -1,6 +1,6 @@
 // r2064 — the flag-name table's case bridge, and the verification ratchet.
 //
-// `Interface::LoadGemRBINI` sets every GFFlag from its `[resources]` key (`Interface.cpp:1584–1591`)
+// `Interface::LoadGemRBINI` sets every GFFlag from its `[resources]` key (`Interface.cpp:1589–1596`)
 // and clears it otherwise, so a *name* mismatch silently turns a law off. The port keeps upstream's
 // key spellings in one table (`core/Interface.js` `game_flags`, e.g. `"HasBeastsIni"`) while the
 // vendored `unhardcoded/*/gemrb.ini` files spell two of them `HasBeastsINI` / `HasPartyINI` — the
@@ -17,7 +17,7 @@ import { parseIni } from "@gemrb-js/formats/plugins/INIImporter/INIImporter.js";
 /** `[resources]` text with the given keys at value 1. */
 const iniText = (keys) => `[resources]\n${keys.map((key) => `${key} = 1`).join("\n")}\n`;
 
-test("a flag key whose INI spelling differs in case still sets its GFFlag (Interface.cpp:1584–1591)", () => {
+test("a flag key whose INI spelling differs in case still sets its GFFlag (Interface.cpp:1589–1596)", () => {
 	// `HasBeastsINI` / `HasPartyINI` are the vendored files' spelling; the table says `…Ini`.
 	const features = loadGemRBFeatures(parseIni(iniText(["HasBeastsINI", "HasPartyINI"])));
 	assert.ok(features.has(GFFlags.HAS_BEASTS_INI), "HAS_BEASTS_INI from HasBeastsINI");
@@ -34,7 +34,7 @@ test("the vendored BG2:EE setup resolves to the flags a BG2:EE boot needs", () =
 	const features = loadGemRBFeatures(parseIni(UNHARDCODED_BG2EE["gemrb.ini"]));
 	assert.ok(features.has(GFFlags.HAS_EE_EFFECTS), "HasEEEffects stays the EE law (r2057)");
 	// Vendored bg2ee/gemrb.ini says `EnhancedEffects = 0` and `3EdRules = 0`; the loop must read
-	// the file, not a default (upstream defaults every flag to off, Interface.cpp:1584–1591).
+	// the file, not a default (upstream defaults every flag to off, Interface.cpp:1589–1596).
 	assert.ok(!features.has(GFFlags.ENHANCED_EFFECTS), "EnhancedEffects is 0 in this file");
 	assert.ok(!features.has(GFFlags.RULES_3ED), "3EdRules is IWD2's, not BG2:EE's");
 	// The two keys whose case differs from the table are set to 0 in this file; the pin above is

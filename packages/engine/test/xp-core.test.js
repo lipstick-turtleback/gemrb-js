@@ -1,4 +1,4 @@
-// Synthetic pin for AddXPCore (GSUtils.cpp:2519–2548): xplist value lookup, P_ prefix
+// Synthetic pin for AddXPCore (GSUtils.cpp:2554–2583): xplist value lookup, P_ prefix
 // party split, divide flag, no-table noop.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -50,7 +50,7 @@ test("AddXPCore: missing table noop", () => {
 });
 
 test("AddXPCore: the XP message is a strref with GUIColors::XPCHANGE and STRING_FLAGS::SOUND", () => {
-	// GSUtils.cpp:2529–2531 — `displaymsg->DisplayString(ieStrRef(int0), XPCHANGE, SOUND)`.
+	// GSUtils.cpp:2564–2566 — `displaymsg->DisplayString(ieStrRef(int0), XPCHANGE, SOUND)`.
 	// The port used to call a one-argument displayString seam, which printed the strref number.
 	const t = mk("500");
 	addXPCore({ int0Parameter: 4242, string0Parameter: "ROW" }, t.runtime, false);

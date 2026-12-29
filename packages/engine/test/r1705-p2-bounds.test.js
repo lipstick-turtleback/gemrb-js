@@ -65,9 +65,9 @@ test("personalLineDistance projects in float_t, not double (Core.cpp:114–146)"
 	assert.equal(personalLineDistance(v, w, { Pos: new Point(20000, 0) }).proj > 1, true);
 });
 
-// --- Game.cpp:1179–1187 / 1213–1225 — the fixed arrays -------------------------------------
+// --- Game.cpp:1183–1191 / 1213–1225 — the fixed arrays -------------------------------------
 
-test("familiar slots outside ResRef Familiars[9] are refused with a log (Game.cpp:1179–1187)", () => {
+test("familiar slots outside ResRef Familiars[9] are refused with a log (Game.cpp:1183–1191)", () => {
 	const game = new Game();
 	game.setFamiliar("CAT", 0);
 	assert.equal(game.getFamiliar(0), "CAT");
@@ -87,10 +87,10 @@ test("familiar slots outside ResRef Familiars[9] are refused with a log (Game.cp
 	);
 });
 
-test("moncrate lookups clamp to the table's own rows instead of reading past it (Game.cpp:1213–1225)", () => {
+test("moncrate lookups clamp to the table's own rows instead of reading past it (Game.cpp:1217–1229)", () => {
 	const game = new Game();
 	// MatchCRTable builds MAX_LEVEL rows, each MAX_CRLEVEL wide, clamping to the 2DA's size
-	// (Game.cpp:1199–1205). Row i is (i + 1) * 10, so column values are easy to read back.
+	// (Game.cpp:1203–1209). Row i is (i + 1) * 10, so column values are easy to read back.
 	const rows = 40;
 	game.crtable = Array.from({ length: rows }, (_, i) =>
 		Array.from({ length: 32 }, () => (i + 1) * 10),
@@ -100,7 +100,7 @@ test("moncrate lookups clamp to the table's own rows instead of reading past it 
 	actor.setBase(1, 900);
 	game.pcs.push(actor);
 	// GetPartySize(true)/GetTotalPartyLevel(true) are the two reads behind `level`
-	// (Game.cpp:1219–1221); stub them so the test is about the table edge, not XP tables.
+	// (Game.cpp:1223–1225); stub them so the test is about the table edge, not XP tables.
 	game.getPartySize = () => 1;
 	game.getTotalPartyLevel = () => 1;
 	// Party level 1 → row 0 → 10 / 2.
@@ -129,7 +129,7 @@ test("orderFront/orderBack refuse an empty window list instead of passing undefi
 	);
 });
 
-// --- KEYImporter.cpp:157–160 — `emplace` keeps the first duplicate -------------------------
+// --- KEYImporter.cpp:161–164 — `emplace` keeps the first duplicate -------------------------
 
 test("a duplicate (resref, type) in the KEY keeps the first entry, like emplace", async () => {
 	const bytes = buildKey({

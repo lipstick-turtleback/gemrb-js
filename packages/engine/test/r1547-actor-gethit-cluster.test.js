@@ -187,7 +187,7 @@ test("r1547: CheckSpellDisruption — not casting / SIMPLE / EE modes / 3ed conc
 	assert.equal(a.checkSpellDisruption(5), false, "driven: 10+15 = 25 > 18 → not disrupted");
 });
 
-test("DSR-1: disruption releases the borrowed spell before reading the roll (Actor.cpp:4151–4158)", () => {
+test("DSR-1: disruption releases the borrowed spell before reading the roll (Actor.cpp:4189–4196)", () => {
 	const spell = { SpellLevel: 0xffffffff };
 	const gameData = new GameData();
 	gameData.SpellCache.setAt("SPWI101", spell);
@@ -208,7 +208,7 @@ test("DSR-1: disruption releases the borrowed spell before reading the roll (Act
 	assert.equal(disrupted, false, "the native int spell level is -1");
 });
 
-test("DSR-1: both EE Constitution checks read a negative stored stat (Actor.cpp:4170–4175)", () => {
+test("DSR-1: both EE Constitution checks read a negative stored stat (Actor.cpp:4208–4213)", () => {
 	let checkMode = 2;
 	const actor = mkActor({
 		getSpell: () => ({ SpellLevel: 3 }),

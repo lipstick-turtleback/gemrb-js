@@ -1,6 +1,6 @@
 // Round 655 (Batch 278): EffectQueue detrimental removal + effect iteration.
 // Faithful pins for RemoveAllDetrimentalEffects (both overloads,
-// EffectQueue.cpp:1535–1566) and GetNextEffect (EffectQueue.cpp:2205–2214).
+// EffectQueue.cpp:1538–1569) and GetNextEffect (EffectQueue.cpp:2208–2217).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -38,7 +38,7 @@ function expires(p2, p1, current = 50) {
 	return e.TimingMode === FX_DURATION.JUST_EXPIRED;
 }
 
-test("RemoveAllDetrimentalEffects: mode 0/3 expire only negative modifiers (EffectQueue.cpp:1541–1544)", () => {
+test("RemoveAllDetrimentalEffects: mode 0/3 expire only negative modifiers (EffectQueue.cpp:1544–1547)", () => {
 	for (const mode of [0, 3]) {
 		assert.equal(expires(mode, -5), true, `mode ${mode}: negative is detrimental`);
 		assert.equal(expires(mode, 0), false, `mode ${mode}: zero is a bonus, kept`);
@@ -48,7 +48,7 @@ test("RemoveAllDetrimentalEffects: mode 0/3 expire only negative modifiers (Effe
 	assert.equal(expires(0, 0xffffffff), true, "0xFFFFFFFF reads as -1 (signed)");
 });
 
-test("RemoveAllDetrimentalEffects: mode 1/4 expire below current (EffectQueue.cpp:1545–1548)", () => {
+test("RemoveAllDetrimentalEffects: mode 1/4 expire below current (EffectQueue.cpp:1548–1551)", () => {
 	for (const mode of [1, 4]) {
 		assert.equal(expires(mode, 30, 50), true, `mode ${mode}: 30 < 50 detrimental`);
 		assert.equal(expires(mode, 50, 50), false, `mode ${mode}: 50 == current kept`);
@@ -56,7 +56,7 @@ test("RemoveAllDetrimentalEffects: mode 1/4 expire below current (EffectQueue.cp
 	}
 });
 
-test("RemoveAllDetrimentalEffects: mode 2/5 expire below 100 percent (EffectQueue.cpp:1549–1552)", () => {
+test("RemoveAllDetrimentalEffects: mode 2/5 expire below 100 percent (EffectQueue.cpp:1552–1555)", () => {
 	for (const mode of [2, 5]) {
 		assert.equal(expires(mode, 80), true, `mode ${mode}: 80% detrimental`);
 		assert.equal(expires(mode, 100), false, `mode ${mode}: 100% kept`);
@@ -64,12 +64,12 @@ test("RemoveAllDetrimentalEffects: mode 2/5 expire below 100 percent (EffectQueu
 	}
 });
 
-test("RemoveAllDetrimentalEffects: default mode always expires (EffectQueue.cpp:1553–1554)", () => {
+test("RemoveAllDetrimentalEffects: default mode always expires (EffectQueue.cpp:1556–1557)", () => {
 	assert.equal(expires(99, 1000), true, "unknown mode is always detrimental");
 	assert.equal(expires(6, 0), true);
 });
 
-test("RemoveAllDetrimentalEffects: only live effects of the opcode (EffectQueue.cpp:1537–1539)", () => {
+test("RemoveAllDetrimentalEffects: only live effects of the opcode (EffectQueue.cpp:1540–1542)", () => {
 	const q = detQueue();
 	const delayed = add(
 		q,
@@ -91,7 +91,7 @@ test("RemoveAllDetrimentalEffects: only live effects of the opcode (EffectQueue.
 	assert.equal(q.getEffectsCount(), 4, "tombstones stay until Cleanup");
 });
 
-test("RemoveAllDetrimentalEffects(ref): resolves the reference (EffectQueue.cpp:1562–1566)", () => {
+test("RemoveAllDetrimentalEffects(ref): resolves the reference (EffectQueue.cpp:1565–1569)", () => {
 	const q = detQueue();
 	const e = add(q, fx({ Opcode: 12, Parameter2: 1, Parameter1: 20 }));
 	const ref = { name: "Curse", opcode: -1 };
@@ -105,7 +105,7 @@ test("RemoveAllDetrimentalEffects(ref): resolves the reference (EffectQueue.cpp:
 	assert.equal(e2.TimingMode, FX_DURATION.INSTANT_LIMITED, "unresolved ref leaves queue alone");
 });
 
-test("GetNextEffect: index-based stepped scan (EffectQueue.cpp:2199–2208)", () => {
+test("GetNextEffect: index-based stepped scan (EffectQueue.cpp:2202–2211)", () => {
 	const q = detQueue();
 	assert.equal(q.getNextEffect(), null, "empty queue → null");
 	const a = fx({ Opcode: 12 });

@@ -49,7 +49,7 @@ test("GetSlotAndIndex: an unknown quickslot is FATAL-logged then thrown (PCStatS
 	);
 });
 
-test("InvalidSlot (Inventory.cpp:46–49) is FATAL, not a plain ERROR", () => {
+test("InvalidSlot (Inventory.cpp:45–48) is FATAL, not a plain ERROR", () => {
 	const inv = new Inventory();
 	const captured = captureLogs(() =>
 		assert.throws(() => inv.getSlotItem(9999), /Invalid slot: 9999!/),
@@ -57,7 +57,7 @@ test("InvalidSlot (Inventory.cpp:46–49) is FATAL, not a plain ERROR", () => {
 	assert.ok(fatal(captured.lines, "Inventory", "Invalid slot: 9999!"), "upstream error() level");
 });
 
-test("ExecuteScript's no-action guard is FATAL-logged then thrown (Scriptable.cpp:296)", () => {
+test("ExecuteScript's no-action guard is FATAL-logged then thrown (Scriptable.cpp:299)", () => {
 	const s = new Scriptable(ScriptableType.ST_ACTOR);
 	// CurrentActionInterruptible=false with neither a current nor a queued action is the
 	// upstream abort path; i.e. a script passed a non-interruptible action with none set.

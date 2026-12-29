@@ -17,8 +17,8 @@
 // The Interface functions themselves (InCutSceneMode, PlayingMovie, DisableGameControl,
 // GetDictionary, IsFreezed, IsConsoleWindowOpen, GetMouseScrollSpeed) are Interface.js.
 //
-// GamepadControl (SDLVideo.h:73) is ported and driven by ProcessControllerEvent
-// (SDL20Video.cpp:777–860) plus ProcessAxisMotion (SDLVideo.cpp:274–342), called
+// GamepadControl (SDLVideo.h:74) is ported and driven by ProcessControllerEvent
+// (SDL20Video.cpp:785–868) plus ProcessAxisMotion (SDLVideo.cpp:276–344), called
 // from pollEvents when SDL_NumJoysticks() > 0 (:45–47).
 
 import { GEM_ERROR, GEM_OK } from "@gemrb-js/formats/core/errors.js";
@@ -51,7 +51,7 @@ const GEM_MOD_SHIFT = 1;
 const GEM_MOD_CTRL = 2;
 const GEM_MOD_ALT = 4;
 
-/** GetModState (SDLVideo.h:37–44). */
+/** GetModState (SDLVideo.h:38–45). */
 export function GetModState(modstate) {
 	let value = 0;
 	if (modstate & KMOD_SHIFT) value |= GEM_MOD_SHIFT;
@@ -142,15 +142,15 @@ function driverSeams(self) {
 	);
 }
 
-/** SDLVideoDriver (SDLVideo.h:46–104). */
+/** SDLVideoDriver (SDLVideo.h:47–105). */
 export class SDLVideoDriver extends Video {
 	constructor(sdl) {
 		super({});
 		setSDL(sdl);
 		this.services = driverSeams(this);
-		this.scratchBuffer = null; // SDLVideo.h:72
-		this.refreshRate = 30; // SDLVideo.h:73
-		this.gamepadControl = new GamepadControl(); // SDLVideo.h:73
+		this.scratchBuffer = null; // SDLVideo.h:73
+		this.refreshRate = 30; // SDLVideo.h:74
+		this.gamepadControl = new GamepadControl(); // SDLVideo.h:74
 		this.core = null; // the core-> seam (header); installed by the host
 		this.missingCore = new Set();
 	}
@@ -171,12 +171,12 @@ export class SDLVideoDriver extends Video {
 		return this.core?.config ?? {};
 	}
 
-	/** core->InCutSceneMode (Interface.cpp:2452–2463). */
+	/** core->InCutSceneMode (Interface.cpp:2457–2468). */
 	InCutSceneMode(checkDialog = true) {
 		return inCutSceneMode(() => this.coreCall("getGameControl"), checkDialog);
 	}
 
-	/** core->DisableGameControl (Interface.cpp:3625–3629). */
+	/** core->DisableGameControl (Interface.cpp:3623–3627). */
 	DisableGameControl(disable) {
 		disableGameControl(disable, {
 			gameControl: this.coreCall("getGameControl"),
@@ -238,7 +238,7 @@ export class SDLVideoDriver extends Video {
 			this.processAxisMotion(); // SDLVideo.cpp:45–47
 		}
 		const currentEvent = {};
-		// :50–52 — upstream re-stamps lastAxisMovementTime only in ProcessAxisMotion (:278); a
+		// :50–52 — upstream re-stamps lastAxisMovementTime only in ProcessAxisMotion (:280); a
 		// per-event stamp here (UE-PI-3) collapsed the pad's deltaTime while mouse/key traffic flowed.
 		while (ret !== GEM_ERROR && SDL.SDL_PollEvent(currentEvent)) {
 			ret = this.processEvent(currentEvent);
@@ -246,15 +246,15 @@ export class SDLVideoDriver extends Video {
 		return ret;
 	}
 
-	/** ProcessAxisMotion (SDLVideo.cpp:274–342) — held stick axes become cursor
+	/** ProcessAxisMotion (SDLVideo.cpp:276–344) — held stick axes become cursor
 	 * motion (left stick) and scroll key press/release transitions (right stick). */
 	processAxisMotion() {
 		const gp = this.gamepadControl;
-		const currentTime = this.getMilliseconds(); // :276
-		const deltaTime = currentTime - gp.lastAxisMovementTime; // :277 (uint32 wrap)
-		gp.lastAxisMovementTime = currentTime; // :278
+		const currentTime = this.getMilliseconds(); // :278
+		const deltaTime = currentTime - gp.lastAxisMovementTime; // :279 (uint32 wrap)
+		gp.lastAxisMovementTime = currentTime; // :280
 
-		// 1) cursor movement (:280–302)
+		// 1) cursor movement (:282–304)
 		const xAxisLSign = (gp.xAxisLValue > gp.deadZoneL) - (gp.xAxisLValue < gp.deadZoneL);
 		const yAxisLSign = (gp.yAxisLValue > gp.deadZoneL) - (gp.yAxisLValue < gp.deadZoneL);
 		if (xAxisLSign !== 0 || yAxisLSign !== 0) {
@@ -272,15 +272,15 @@ export class SDLVideoDriver extends Video {
 			gp.xAxisFloatPos += xDelta;
 			gp.yAxisFloatPos += yDelta;
 			const size = this.getScreenSize();
-			gp.xAxisFloatPos = Math.min(Math.max(gp.xAxisFloatPos, 0), size.w); // Clamp :293–294
+			gp.xAxisFloatPos = Math.min(Math.max(gp.xAxisFloatPos, 0), size.w); // Clamp :295–296
 			gp.yAxisFloatPos = Math.min(Math.max(gp.yAxisFloatPos, 0), size.h);
 			const e = EventMgr.createMouseMotionEvent(
 				new Point(Math.trunc(gp.xAxisFloatPos), Math.trunc(gp.yAxisFloatPos)),
 			);
-			this.EvntManager?.dispatchEvent(e); // :301–302
+			this.EvntManager?.dispatchEvent(e); // :303–304
 		}
 
-		// 2) map scroll — key down/up on axis-value transitions (:304–340)
+		// 2) map scroll — key down/up on axis-value transitions (:306–342)
 		const wantRight = gp.xAxisRValue > 0;
 		const wantLeft = gp.xAxisRValue < 0;
 		const wantDown = gp.yAxisRValue > 0;
@@ -319,7 +319,7 @@ export class SDLVideoDriver extends Video {
 		}
 	}
 
-	/** ProcessEvent (SDLVideo.cpp:149–258), SDL 2 branch. */
+	/** ProcessEvent (SDLVideo.cpp:149–260), SDL 2 branch. */
 	processEvent(event) {
 		if (!this.EvntManager) {
 			// Port addition (rule 12): upstream returns GEM_ERROR silently here.
@@ -400,7 +400,7 @@ export class SDLVideoDriver extends Video {
 					if (this.inTextInput() && modstate === 0) {
 						return GEM_OK;
 					}
-					// SDLVideo.cpp:217 — C++ narrows the `SDL_Keycode` (uint32) into
+					// SDLVideo.cpp:219 — C++ narrows the `SDL_Keycode` (uint32) into
 					// `KeyboardEvent::character`, a `KeyboardKey` = unsigned short
 					// (EventMgr.h:118), so the assigned value is 16-bit there too (INPT-2).
 					e.character = SDL.SDL_GetKeyFromScancode(event.key.keysym.scancode) & 0xffff;
@@ -409,7 +409,7 @@ export class SDLVideoDriver extends Video {
 				this.EvntManager.dispatchEvent(e);
 				break;
 			case SDL.SDL_MOUSEMOTION:
-				// SDLVideo.cpp:225–229 — with a pad attached the mouse re-syncs the
+				// SDLVideo.cpp:227–231 — with a pad attached the mouse re-syncs the
 				// gamepad's virtual cursor, so a following stick nudge continues from
 				// where the mouse is instead of from the pad's last position (INPT-1).
 				if (SDL.SDL_NumJoysticks() > 0) {
@@ -438,22 +438,22 @@ export class SDLVideoDriver extends Video {
 		return GEM_OK;
 	}
 
-	/** Wait (SDLVideo.h:89). */
+	/** Wait (SDLVideo.h:90). */
 	wait(w) {
 		SDL.SDL_Delay(w);
 	}
 
-	/** GetDisplayRefreshRate (SDLVideo.h:59–59). */
+	/** GetDisplayRefreshRate (SDLVideo.h:60). */
 	getDisplayRefreshRate() {
 		return this.refreshRate;
 	}
 
-	/** GetVirtualRefreshCap (SDLVideo.h:60–60). */
+	/** GetVirtualRefreshCap (SDLVideo.h:61). */
 	getVirtualRefreshCap() {
 		return 0;
 	}
 
-	/** ConfigurePointer (SDLVideo.cpp:346–349) — upstream forwards straight to
+	/** ConfigurePointer (SDLVideo.cpp:348–351) — upstream forwards straight to
 	 * the gamepad's pointer settings (`gamepadControl.ConfigurePointer`, which
 	 * scales speed/accel and stores both dead zones, GamepadControl.cpp:7–13).
 	 * Keeping the values here instead left the gamepad at its field defaults, so
@@ -463,7 +463,7 @@ export class SDLVideoDriver extends Video {
 		this.gamepadControl.configurePointer(pointerSpeed, pointerAccel, deadZoneL, deadZoneR);
 	}
 
-	/** CreateSprite (SDLVideo.cpp:351–366), SDL 2: RLE is decoded first. */
+	/** CreateSprite (SDLVideo.cpp:353–364), SDL 2: RLE is decoded first. */
 	createSprite(rgn, pixels, fmt) {
 		if (fmt.RLE) {
 			// SDL2 should not allow RLE sprites so convert it
@@ -475,35 +475,35 @@ export class SDLVideoDriver extends Video {
 		return new SDLTextureSprite2D(rgn, pixels, fmt);
 	}
 
-	/** CurrentRenderClip (SDLVideo.cpp:384–388). */
+	/** CurrentRenderClip (SDLVideo.cpp:382–386). */
 	currentRenderClip() {
 		const bufferRegion = new Region(new Point(), this.drawingBuffer.size());
 		return this.screenClip.intersect(bufferRegion);
 	}
 
-	/** DrawEllipseImp (SDLVideo.cpp:394–398). */
+	/** DrawEllipseImp (SDLVideo.cpp:392–396). */
 	drawEllipseImp(rect, color, flags) {
 		const points = plotEllipse(rect);
 		this.drawPoints(points, color, flags);
 	}
 
-	/** DrawCircleImp (SDLVideo.cpp:400–404). */
+	/** DrawCircleImp (SDLVideo.cpp:398–402). */
 	drawCircleImp(origin, r, color, flags) {
 		const points = plotCircle(origin, r, 0xff);
 		this.drawPoints(points, color, flags);
 	}
 
-	/** BlitSpriteClipped (SDLVideo.cpp:406–483), SDL 2 branch. */
+	/** BlitSpriteClipped (SDLVideo.cpp:404–481), SDL 2 branch. */
 	blitSpriteClipped(engineSprite, srcIn, dst, flagsIn, tint) {
 		// the native sprite upstream's CreateSprite would have made (SDLSurfaceSprite2D.js header)
 		const spr = SDLTextureSprite2D.forSprite(engineSprite);
 		if (!spr) return;
 		let flags = flagsIn;
 		// in SDL2 SDL_RenderCopyEx will flip the src rect internally … upstream's SDL2
-		// BlitSpriteClipped does not clip either (SDLVideo.cpp:406–483). `Region src` is a
-		// by-value copy that only this test trims, and `originalSrc` (:417) is what goes on, so
+		// BlitSpriteClipped does not clip either (SDLVideo.cpp:404–481). `Region src` is a
+		// by-value copy that only this test trims, and `originalSrc` (:415) is what goes on, so
 		// the caller's src goes on unchanged and the trim runs on two numbers (ALC-5 A5-4). The
-		// x/y shifts for a top or left clip (:425, :432) do not enter the test.
+		// x/y shifts for a top or left clip (:423, :430) do not enter the test.
 		// FIXME?: srect isn't verified
 		const clipped = this.clippedDrawingRect(dst, null, this.blitRects.clipped);
 		let srcW = srcIn.w;
@@ -540,7 +540,7 @@ export class SDLVideoDriver extends Video {
 		if (flags & (BlitFlags.ONE_MINUS_DST | BlitFlags.DST | BlitFlags.SRC)) {
 			// FIXME: this is a hack. the video driver just needs to be able to ignore the color key during any blending
 			if (pal) {
-				// SDLVideo.cpp:466 copies (`Color ck = pal->GetColorAt(0)`): the palette
+				// SDLVideo.cpp:464 copies (`Color ck = pal->GetColorAt(0)`): the palette
 				// stores values, so the snapshot must be a copy or the transparent write
 				// below would overwrite it and the restore would be skipped (r1504).
 				const saved = pal.getColorAt(0);

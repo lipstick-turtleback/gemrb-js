@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // OverrideActions / CheckCharmOverride / CheckConfusionOverride
-// (Actor.cpp:3929–4035) — the forced-action AI (charm/berserk/confusion/
+// (Actor.cpp:3964–4073) — the forced-action AI (charm/berserk/confusion/
 // feeblemind) with the state-override suppression gate.
 
 import assert from "node:assert/strict";
@@ -34,7 +34,7 @@ function mkActor(stats = {}, services = {}) {
 	return { a, generated, runtime };
 }
 
-test("OverrideActions state-override gate suppresses all (Actor.cpp:4004)", () => {
+test("OverrideActions state-override gate suppresses all (Actor.cpp:4042)", () => {
 	const { a, generated } = mkActor(
 		{ [IE.IE_STATE_ID]: IE.STATE_FEEBLE },
 		{ game: { stateOverrideFlag: 1, stateOverrideTime: 100, gameTime: 0 } },
@@ -43,7 +43,7 @@ test("OverrideActions state-override gate suppresses all (Actor.cpp:4004)", () =
 	assert.equal(generated.length, 0, "no forced action under state override");
 });
 
-test("OverrideActions (Actor.cpp:4030): feeblemind forces NoAction", () => {
+test("OverrideActions (Actor.cpp:4068): feeblemind forces NoAction", () => {
 	const { a, generated } = mkActor(
 		{ [IE.IE_STATE_ID]: IE.STATE_FEEBLE },
 		{ game: { gameTime: 0 } },
@@ -52,7 +52,7 @@ test("OverrideActions (Actor.cpp:4030): feeblemind forces NoAction", () => {
 	assert.ok(generated.includes("NoAction()"), "feeblemind → NoAction");
 });
 
-test("OverrideActions berserk forces Berserk() (Actor.cpp:4010)", () => {
+test("OverrideActions berserk forces Berserk() (Actor.cpp:4048)", () => {
 	const { a, generated } = mkActor(
 		{ [IE.IE_STATE_ID]: IE.STATE_BERSERK, [IE.IE_CHECKFORBERSERK]: 5 },
 		{ game: { gameTime: 0 } },
@@ -63,7 +63,7 @@ test("OverrideActions berserk forces Berserk() (Actor.cpp:4010)", () => {
 	assert.equal(a.BaseStats[IE.IE_CHECKFORBERSERK], 4, "check-for-berserk decremented");
 });
 
-test("CheckCharmOverride (Actor.cpp:3938–3967): dire charm forces AttackReevaluate", () => {
+test("CheckCharmOverride (Actor.cpp:3976–4005): dire charm forces AttackReevaluate", () => {
 	const { a, generated, runtime } = mkActor({
 		[IE.IE_STATE_ID]: IE.STATE_CHARMED,
 		[IE.IE_EA]: IE.EA_CHARMEDPC,
@@ -93,7 +93,7 @@ test("CheckCharmOverride (Actor.cpp:3938–3967): dire charm forces AttackReeval
 	assert.equal(c.checkCharmOverride(rt3), false);
 });
 
-test("CheckConfusionOverride: attack, wander or stand (Actor.cpp:3969–3995)", () => {
+test("CheckConfusionOverride: attack, wander or stand (Actor.cpp:4007–4033)", () => {
 	const { a, generated, runtime } = mkActor(
 		{ [IE.IE_STATE_ID]: IE.STATE_CONFUSED },
 		{ hasFeature: () => true }, // an EE game wanders too: its RunAwayFrom(Nearest) moved nobody

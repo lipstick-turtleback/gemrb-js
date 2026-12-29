@@ -87,7 +87,7 @@ test("fx_draw_upon_holy_might adds STR/CON/DEX (IWDOpcodes.cpp:416–424)", () =
 	assert.equal(getDesc("DrawUponHolyMight").fn(null, t, { Parameter1: 2 }), FX_RESULT.NOT_APPLIED);
 });
 
-test("fx_ironskins ironskins branch (IWDOpcodes.cpp:432–440)", () => {
+test("fx_ironskins ironskins branch (IWDOpcodes.cpp:440–448)", () => {
 	const t = mkTarget();
 	const res = getDesc("IronSkins").fn(null, t, { Parameter1: 5, Parameter2: 1 });
 	assert.equal(res, FX_RESULT.APPLIED);
@@ -96,7 +96,7 @@ test("fx_ironskins ironskins branch (IWDOpcodes.cpp:432–440)", () => {
 	assert.ok(t.icons.includes(PI.IRONSKIN));
 });
 
-test("fx_ironskins stoneskins branch (IWDOpcodes.cpp:442–455)", () => {
+test("fx_ironskins stoneskins branch (IWDOpcodes.cpp:451–464)", () => {
 	const t = mkTarget();
 	const fx = { Parameter1: 0, Parameter2: 0, FirstApply: true, CasterLevel: 20, Parameter3: 0 };
 	const res = getDesc("IronSkins").fn(null, t, fx);
@@ -106,7 +106,7 @@ test("fx_ironskins stoneskins branch (IWDOpcodes.cpp:442–455)", () => {
 	assert.ok(t.icons.includes(PI.STONESKIN_IWD));
 });
 
-test("fx_cold_damage / fx_crushing_damage (IWDOpcodes.cpp:474–522)", () => {
+test("fx_cold_damage / fx_crushing_damage (IWDOpcodes.cpp:483–531)", () => {
 	const t = mkTarget();
 	const owner = {};
 	const fx = { Parameter1: 7, IsVariable: 0, SavingThrowType: 0 };
@@ -136,7 +136,7 @@ const mkCombatant = (hp = 20) => {
 	};
 };
 
-test("fx_vampiric_touch transfers damage to healing (IWDOpcodes.cpp:552–580)", () => {
+test("fx_vampiric_touch transfers damage to healing (IWDOpcodes.cpp:561–589)", () => {
 	const owner = mkCombatant(20);
 	const target = mkCombatant(30);
 	const res = getDesc("VampiricTouch").fn(owner, target, { Parameter1: 5, Parameter2: 0 });
@@ -153,7 +153,7 @@ test("fx_vampiric_touch transfers damage to healing (IWDOpcodes.cpp:552–580)",
 	);
 });
 
-test("fx_chill_touch panics undead (IWDOpcodes.cpp:480–487)", () => {
+test("fx_chill_touch panics undead (IWDOpcodes.cpp:489–496)", () => {
 	const t = mkTarget();
 	t.stats[IE.IE_GENERAL] = IE.GEN_UNDEAD;
 	let panicked = false;
@@ -163,7 +163,7 @@ test("fx_chill_touch panics undead (IWDOpcodes.cpp:480–487)", () => {
 	assert.equal(t.damageArgs[1], DAMAGE.DAMAGE_COLD);
 });
 
-test("fx_chill_touch_panic state branches (IWDOpcodes.cpp:489–507)", () => {
+test("fx_chill_touch_panic state branches (IWDOpcodes.cpp:498–516)", () => {
 	const t = mkTarget();
 	t.baseState = 0;
 	t.baseStateSet = (m) => (t.baseState |= m);
@@ -208,7 +208,7 @@ const mkRecTarget = () => {
 	};
 };
 
-test("fx_recitation good/bad + save boni (IWDOpcodes.cpp:750–769)", () => {
+test("fx_recitation good/bad + save boni (IWDOpcodes.cpp:759–778)", () => {
 	const t = mkRecTarget();
 	const res = getDesc("Recitation").fn(null, t, { Parameter2: 0, TimingMode: 0 });
 	assert.equal(res, FX_RESULT.APPLIED);
@@ -222,7 +222,7 @@ test("fx_recitation good/bad + save boni (IWDOpcodes.cpp:750–769)", () => {
 	);
 });
 
-test("fx_recitation_bad applies -2 (IWDOpcodes.cpp:771–780)", () => {
+test("fx_recitation_bad applies -2 (IWDOpcodes.cpp:780–789)", () => {
 	const t = mkRecTarget();
 	const res = getDesc("RecitationBad").fn(null, t, { TimingMode: FX_DURATION.INSTANT_PERMANENT });
 	assert.equal(res, FX_RESULT.APPLIED);
@@ -233,7 +233,7 @@ test("fx_recitation_bad applies -2 (IWDOpcodes.cpp:771–780)", () => {
 
 // ── stage 4: remove_effects / fade_rgb ──────────────────────────────────────
 
-test("fx_remove_effects timing branches (IWDOpcodes.cpp:834–851)", () => {
+test("fx_remove_effects timing branches (IWDOpcodes.cpp:843–860)", () => {
 	const calls = [];
 	const t = { fxqueue: { removeAllEffects: (res, timing) => calls.push([res, timing]) } };
 	getDesc("RemoveEffects").fn(null, t, { Resource: "SPIN", Parameter2: 1 });
@@ -244,7 +244,7 @@ test("fx_remove_effects timing branches (IWDOpcodes.cpp:834–851)", () => {
 	assert.deepEqual(calls[2], ["SPIN", undefined]);
 });
 
-test("fx_fade_rgb color mod (IWDOpcodes.cpp:458–465)", () => {
+test("fx_fade_rgb color mod (IWDOpcodes.cpp:467–474)", () => {
 	let mod = null;
 	const t = { setColorMod: (...args) => (mod = args) };
 	const res = getDesc("Color:FadeRGB").fn(null, t, { Parameter1: 0xff0000ff, Parameter2: 5 << 16 });
@@ -256,7 +256,7 @@ test("fx_fade_rgb color mod (IWDOpcodes.cpp:458–465)", () => {
 
 // ── stage 5: lich_touch ─────────────────────────────────────────────────────
 
-test("fx_lich_touch undead immunity + hold conversion (IWDOpcodes.cpp:782–798)", () => {
+test("fx_lich_touch undead immunity + hold conversion (IWDOpcodes.cpp:791–807)", () => {
 	const t = mkTarget();
 	t.stats[IE.IE_GENERAL] = IE.GEN_UNDEAD;
 	assert.equal(getDesc("LichTouch").fn({}, t, {}), FX_RESULT.NOT_APPLIED, "undead immune");
@@ -289,7 +289,7 @@ test("fx_lich_touch undead immunity + hold conversion (IWDOpcodes.cpp:782–798)
 
 // ── stage 6: blinding_orb ───────────────────────────────────────────────────
 
-test("fx_blinding_orb save halves damage, fail blinds (IWDOpcodes.cpp:803–832)", () => {
+test("fx_blinding_orb save halves damage, fail blinds (IWDOpcodes.cpp:812–841)", () => {
 	const mk = (save) => {
 		const t = mkTarget();
 		t.stats[IE.IE_GENERAL] = 0;
@@ -350,7 +350,7 @@ test("fx_ac_vs_damage_type_modifier_iwd2 branches (IWDOpcodes.cpp:371–404)", (
 
 // ── stage 8: animate_dead / summon_monster2 ─────────────────────────────────
 
-test("fx_animate_dead summon gates (IWDOpcodes.cpp:587–613)", () => {
+test("fx_animate_dead summon gates (IWDOpcodes.cpp:596–622)", () => {
 	const summoned = [];
 	const descs = buildIwdOpcodes({
 		getResRefFrom2DA: (name) => [name, "hit", "areahit"],
@@ -368,7 +368,7 @@ test("fx_animate_dead summon gates (IWDOpcodes.cpp:587–613)", () => {
 	assert.deepEqual(summoned[0], ["ADEAD", "areahit"]);
 });
 
-test("fx_summon_monster2 uses the 2da table (IWDOpcodes.cpp:653–670)", () => {
+test("fx_summon_monster2 uses the 2da table (IWDOpcodes.cpp:662–679)", () => {
 	const summoned = [];
 	const descs = buildIwdOpcodes({
 		getResRefFrom2DA: (name) => [name, "hit", "areahit"],
@@ -384,7 +384,7 @@ test("fx_summon_monster2 uses the 2da table (IWDOpcodes.cpp:653–670)", () => {
 
 // ── stage 9: iwd_monster_summoning / summon_shadow_monster ──────────────────
 
-test("fx_iwd_monster_summoning + fx_summon_shadow_monster (IWDOpcodes.cpp:526–747)", () => {
+test("fx_iwd_monster_summoning + fx_summon_shadow_monster (IWDOpcodes.cpp:535–756)", () => {
 	const summoned = [];
 	const descs = buildIwdOpcodes({
 		getResRefFrom2DA: (name) => [name, "hit", "areahit"],
@@ -407,7 +407,7 @@ test("fx_iwd_monster_summoning + fx_summon_shadow_monster (IWDOpcodes.cpp:526–
 
 // ── stage 10: burning_blood / burning_blood2 ────────────────────────────────
 
-test("fx_burning_blood fire/ice + berserk (IWDOpcodes.cpp:672–690)", () => {
+test("fx_burning_blood fire/ice + berserk (IWDOpcodes.cpp:681–699)", () => {
 	const t = mkTarget();
 	t.stats[IE.IE_STATE_ID] = 0;
 	t.dmg = null;
@@ -425,7 +425,7 @@ test("fx_burning_blood fire/ice + berserk (IWDOpcodes.cpp:672–690)", () => {
 	assert.equal(bb.fn({}, t, { Parameter1: 5, Parameter2: 0 }), FX_RESULT.NOT_APPLIED);
 });
 
-test("fx_burning_blood2 counter + timing (IWDOpcodes.cpp:692–720)", () => {
+test("fx_burning_blood2 counter + timing (IWDOpcodes.cpp:701–729)", () => {
 	const t = mkTarget();
 	t.stats[IE.IE_STATE_ID] = 0;
 	t.dmg = null;
@@ -449,7 +449,7 @@ test("fx_burning_blood2 counter + timing (IWDOpcodes.cpp:692–720)", () => {
 
 // ── stage 11: salamander_aura ───────────────────────────────────────────────
 
-test("fx_salamander_aura area damage + resistance (IWDOpcodes.cpp:853–905)", () => {
+test("fx_salamander_aura area damage + resistance (IWDOpcodes.cpp:862–914)", () => {
 	const applied = [];
 	const near = { Pos: { x: 5, y: 0 }, getSafeStat: () => 0 };
 	const immune = { Pos: { x: 5, y: 0 }, getSafeStat: () => 100 };
@@ -482,7 +482,7 @@ test("fx_salamander_aura area damage + resistance (IWDOpcodes.cpp:853–905)", (
 
 // ── stage 12: umberhulk_gaze / zombielord_aura ──────────────────────────────
 
-test("fx_umberhulk_gaze confusion + protection (IWDOpcodes.cpp:907–950)", () => {
+test("fx_umberhulk_gaze confusion + protection (IWDOpcodes.cpp:916–959)", () => {
 	const applied = [];
 	const victim = { Pos: { x: 5, y: 0 } };
 	const t = mkTarget();
@@ -501,7 +501,7 @@ test("fx_umberhulk_gaze confusion + protection (IWDOpcodes.cpp:907–950)", () =
 	assert.equal(fx.TimingMode, FX_DURATION.AFTER_EXPIRES);
 });
 
-test("fx_zombielord_aura eye-of-mind dispel (IWDOpcodes.cpp:952–1000)", () => {
+test("fx_zombielord_aura eye-of-mind dispel (IWDOpcodes.cpp:961–1009)", () => {
 	const removed = [];
 	const t = mkTarget();
 	t.stats[IE.IE_STATE_ID] = 0;
@@ -517,7 +517,7 @@ test("fx_zombielord_aura eye-of-mind dispel (IWDOpcodes.cpp:952–1000)", () => 
 
 // ── stage 13: avatar_removal / seven eyes ───────────────────────────────────
 
-test("fx_avatar_removal sets the base stat (IWDOpcodes.cpp:1071–1076)", () => {
+test("fx_avatar_removal sets the base stat (IWDOpcodes.cpp:1080–1085)", () => {
 	const t = mkTarget();
 	assert.equal(getDesc("AvatarRemoval").fn(null, t, {}), FX_RESULT.NOT_APPLIED);
 	assert.equal(t.getBase(IE.IE_AVATARREMOVAL), 1);
@@ -529,7 +529,7 @@ test("fx_avatar_removal sets the base stat (IWDOpcodes.cpp:1071–1076)", () => 
 	);
 });
 
-test("fx_remove_seven_eyes removes all 7 spells (IWDOpcodes.cpp:1340–1352)", () => {
+test("fx_remove_seven_eyes removes all 7 spells (IWDOpcodes.cpp:1349–1361)", () => {
 	const removed = [];
 	let bit = null;
 	const t = {
@@ -541,7 +541,7 @@ test("fx_remove_seven_eyes removes all 7 spells (IWDOpcodes.cpp:1340–1352)", (
 	assert.deepEqual(bit, [IE.EXTSTATE_SEVEN_EYES, false]);
 });
 
-test("eye handlers set state + learn spell (IWDOpcodes.cpp:1249–1338)", () => {
+test("eye handlers set state + learn spell (IWDOpcodes.cpp:1258–1347)", () => {
 	const learned = [];
 	let bit = null;
 	const t = {
@@ -566,7 +566,7 @@ test("eye handlers set state + learn spell (IWDOpcodes.cpp:1249–1338)", () => 
 
 // ── stage 14: IWD2 skill modifiers ──────────────────────────────────────────
 
-test("IWD2 skill modifiers — STAT_MOD(IE_DIPLOMACY) (IWDOpcodes.cpp:1980) and its siblings (1943–2006) — call the port's newStat seam", () => {
+test("IWD2 skill modifiers — STAT_MOD(IE_DIPLOMACY) (IWDOpcodes.cpp:1985) and its siblings (1943–2006) — call the port's newStat seam", () => {
 	const calls = [];
 	const t = { newStat: (stat, mod, type) => calls.push([stat, mod, type]) };
 	const cases = [
@@ -587,7 +587,7 @@ test("IWD2 skill modifiers — STAT_MOD(IE_DIPLOMACY) (IWDOpcodes.cpp:1980) and 
 
 // ── stage 15: suppress_hp / hopelessness / nausea / enfeeblement ────────────
 
-test("fx_suppress_hp + fx_hopelessness (IWDOpcodes.cpp:1721–2024)", () => {
+test("fx_suppress_hp + fx_hopelessness (IWDOpcodes.cpp:1726–2029)", () => {
 	let ext = null;
 	const t = { setSpellState: () => false, extstateSet: (m) => (ext = m) };
 	assert.equal(getDesc("SuppressHP").fn(null, t, {}), FX_RESULT.APPLIED);
@@ -607,7 +607,7 @@ test("fx_suppress_hp + fx_hopelessness (IWDOpcodes.cpp:1721–2024)", () => {
 	assert.ok(icons.includes(PI.HOPELESS));
 });
 
-test("fx_nausea helpless-once + sleep, fx_enfeeblement STR drain (IWDOpcodes.cpp:2071–2100)", () => {
+test("fx_nausea helpless-once + sleep, fx_enfeeblement STR drain (IWDOpcodes.cpp:2076–2105)", () => {
 	const applied = [];
 	let state = 0;
 	const t = {
@@ -631,7 +631,7 @@ test("fx_nausea helpless-once + sleep, fx_enfeeblement STR drain (IWDOpcodes.cpp
 
 // ── stage 16: fireshield / death_ward / barkskin / free_action ──────────────
 
-test("fx_fireshield fire/ice + payload, fx_death_ward (IWDOpcodes.cpp:2102–2135)", () => {
+test("fx_fireshield fire/ice + payload, fx_death_ward (IWDOpcodes.cpp:2107–2140)", () => {
 	const overlays = [];
 	const applied = [];
 	const t = {
@@ -656,7 +656,7 @@ test("fx_fireshield fire/ice + payload, fx_death_ward (IWDOpcodes.cpp:2102–213
 	assert.equal(getDesc("DeathWard").fn(null, t2, {}), FX_RESULT.APPLIED);
 });
 
-test("fx_barkskin level-scaled AC, fx_free_action (IWDOpcodes.cpp:2216–2272)", () => {
+test("fx_barkskin level-scaled AC, fx_free_action (IWDOpcodes.cpp:2221–2279)", () => {
 	const ac = [];
 	const t = {
 		setSpellState: () => false,
@@ -687,7 +687,7 @@ test("fx_barkskin level-scaled AC, fx_free_action (IWDOpcodes.cpp:2216–2272)",
 
 // ── stage 17: holy_power / righteous_wrath / slippery_mind ──────────────────
 
-test("fx_holy_power damage bonus, fx_righteous_wrath (IWDOpcodes.cpp:2152–2183)", () => {
+test("fx_holy_power damage bonus, fx_righteous_wrath (IWDOpcodes.cpp:2157–2188)", () => {
 	const t = mkTarget();
 	assert.equal(getDesc("HolyPower").fn(null, t, {}), FX_RESULT.APPLIED);
 	assert.equal(t.getStat(IE.IE_DAMAGEBONUS), 4);
@@ -705,7 +705,7 @@ test("fx_holy_power damage bonus, fx_righteous_wrath (IWDOpcodes.cpp:2152–2183
 	);
 });
 
-test("fx_slippery_mind dispels charm (IWDOpcodes.cpp:2540–2545)", () => {
+test("fx_slippery_mind dispels charm (IWDOpcodes.cpp:2547–2552)", () => {
 	const removed = [];
 	const t = { fxqueue: { removeAllEffects: (name) => removed.push(name) } };
 	assert.equal(getDesc("SlipperyMind").fn(null, t, {}), FX_RESULT.NOT_APPLIED);
@@ -714,7 +714,7 @@ test("fx_slippery_mind dispels charm (IWDOpcodes.cpp:2540–2545)", () => {
 
 // ── stage 18: bane / lower_resistance / smite_evil ──────────────────────────
 
-test("fx_bane tohit/morale penalty (IWDOpcodes.cpp:2680–2697)", () => {
+test("fx_bane tohit/morale penalty (IWDOpcodes.cpp:2687–2704)", () => {
 	const removed = [];
 	const tohit = [];
 	const t = mkTarget();
@@ -729,7 +729,7 @@ test("fx_bane tohit/morale penalty (IWDOpcodes.cpp:2680–2697)", () => {
 	assert.equal(t.getStat(IE.IE_MORALEBREAK), -2);
 });
 
-test("fx_lower_resistance modes (IWDOpcodes.cpp:2640–2678)", () => {
+test("fx_lower_resistance modes (IWDOpcodes.cpp:2647–2685)", () => {
 	const t = mkTarget();
 	t.stats[IE.IE_RESISTMAGIC] = 60;
 	// mode 0: caster level * 2 capped at 50
@@ -747,7 +747,7 @@ test("fx_lower_resistance modes (IWDOpcodes.cpp:2640–2678)", () => {
 	assert.equal(t2.getStat(IE.IE_RESISTMAGIC), 45, "spell state blocks re-apply");
 });
 
-test("fx_smite_evil CHR tohit + paladin damage (IWDOpcodes.cpp:2547–2558)", () => {
+test("fx_smite_evil CHR tohit + paladin damage (IWDOpcodes.cpp:2554–2565)", () => {
 	const tohit = [];
 	const t = mkTarget();
 	t.getAbilityBonus = () => 3;
@@ -760,7 +760,7 @@ test("fx_smite_evil CHR tohit + paladin damage (IWDOpcodes.cpp:2547–2558)", ()
 
 // ── stage 19: unconsciousness / bleeding_wounds ─────────────────────────────
 
-test("fx_unconsciousness helpless/sleep (IWDOpcodes.cpp:2274–2287)", () => {
+test("fx_unconsciousness helpless/sleep (IWDOpcodes.cpp:2281–2294)", () => {
 	let state = 0;
 	const states = [];
 	const t = {
@@ -773,7 +773,7 @@ test("fx_unconsciousness helpless/sleep (IWDOpcodes.cpp:2274–2287)", () => {
 	assert.ok(states.includes(OpcodeParams.SS_NOAWAKE));
 });
 
-test("fx_bleeding_wounds periodic poison (IWDOpcodes.cpp:2383–2414)", () => {
+test("fx_bleeding_wounds periodic poison (IWDOpcodes.cpp:2390–2421)", () => {
 	const dmg = [];
 	const t = { damage: (d, type) => dmg.push([d, type]), addPortraitIcon: () => {} };
 	const descs = buildIwdOpcodes({
@@ -806,14 +806,14 @@ test("fx_bleeding_wounds periodic poison (IWDOpcodes.cpp:2383–2414)", () => {
 
 // ── stage 20: cutscene / protection_from_evil / armor_of_faith ──────────────
 
-test("fx_cutscene sets GEM_ACTIVE (IWDOpcodes.cpp:1805), in fx_cutscene (:1801–1807)", () => {
+test("fx_cutscene sets GEM_ACTIVE (IWDOpcodes.cpp:1810), in fx_cutscene (:1801–1807)", () => {
 	const game = { locals: new ieVarsMap() };
 	const descs = buildIwdOpcodes({ getGame: () => game });
 	assert.equal(descs.find((d) => d.name === "CutScene").fn(null, null, {}), FX_RESULT.NOT_APPLIED);
 	assert.equal(game.locals.find("GEM_ACTIVE")?.value, 1, "where scripts look for it");
 });
 
-test("fx_protection_from_evil +2 saves/AC — SetDeflectionBonus (IWDOpcodes.cpp:2036)", () => {
+test("fx_protection_from_evil +2 saves/AC — SetDeflectionBonus (IWDOpcodes.cpp:2041)", () => {
 	const defl = [];
 	const t = mkTarget();
 	t.AC = { SetDeflectionBonus: (b, m) => defl.push([b, m]) };
@@ -821,7 +821,7 @@ test("fx_protection_from_evil +2 saves/AC — SetDeflectionBonus (IWDOpcodes.cpp
 	assert.deepEqual(defl[0], [2, 0]);
 });
 
-test("fx_armor_of_faith all-type resistance (IWDOpcodes.cpp:2026–2058)", () => {
+test("fx_armor_of_faith all-type resistance (IWDOpcodes.cpp:2031–2063)", () => {
 	const t = mkTarget();
 	assert.equal(getDesc("ArmorOfFaith").fn(null, t, { Parameter1: 0 }), FX_RESULT.APPLIED);
 	assert.equal(t.getStat(IE.IE_RESISTFIRE), 1, "Parameter1 defaults to 1");

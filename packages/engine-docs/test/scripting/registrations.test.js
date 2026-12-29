@@ -52,7 +52,7 @@ test("a shorter IDS token binds a longer registration, and the exact name wins f
 	const wander = () => "wander";
 	const alphabet = () => "alphabet";
 	const alphabeta = () => "alphabeta";
-	// FindLink (GameScript.cpp:1285–1299): the symbol's part before "(" is a prefix.
+	// FindLink (GameScript.cpp:1289–1303): the symbol's part before "(" is a prefix.
 	const prefix = build({ action: "IDS\n9 Wan()", links: { actions: [["wander", wander]] } });
 	assert.equal(prefix.runtime.actions[9], wander);
 	// The page's documented deviation: an exact name is preferred before the
@@ -92,7 +92,7 @@ test("the first spelling keeps the slot and a second one cannot add its object f
 			],
 		},
 	});
-	// GameScript.cpp:1460–1470 — an occupied slot keeps its handler and flags.
+	// GameScript.cpp:1464–1474 — an occupied slot keeps its handler and flags.
 	assert.equal(runtime.actions[9], alpha);
 	assert.equal(runtime.actionFlags[9] & AF_HAS_OBJECT, 0);
 	assert.ok(
@@ -109,7 +109,7 @@ test("an unbound name leaves the slot free for a later spelling; only an unbound
 		action: "IDS\n10 Miss()\n10 Hit()",
 		links: { actions: [["hit", hit]] },
 	});
-	// GameScript.cpp:1497 — the first row stays unresolved, the retry pass sees 10 bound.
+	// GameScript.cpp:1501 — the first row stays unresolved, the retry pass sees 10 bound.
 	assert.equal(resolved.runtime.actions[10], hit);
 	assert.ok(
 		!resolved.logs.some(([, message]) =>
@@ -139,7 +139,7 @@ test("trigger ids mask to fourteen bits and 0x4000 becomes TF_CONDITION", () => 
 			],
 		},
 	});
-	// GameScript.cpp:1394–1418 — 16401 & 0x3fff = 17, plus the condition and the o: bits.
+	// GameScript.cpp:1398–1422 — 16401 & 0x3fff = 17, plus the condition and the o: bits.
 	assert.equal(runtime.triggers[17], alpha);
 	assert.equal(runtime.triggerFlags[17], TF_CONDITION | TF_HAS_OBJECT);
 	assert.equal(runtime.triggers[19], beta);
@@ -162,7 +162,7 @@ test("AF_FILE_MASK gates the override message but does not truncate the flags", 
 				],
 			},
 		});
-	// Same handler, high bits only: GameScript.cpp:1571 compares
+	// Same handler, high bits only: GameScript.cpp:1575 compares
 	// (flags & AF_FILE_MASK) on both sides, so nothing is reported …
 	const quiet = override(0x2004);
 	assert.ok(
@@ -182,14 +182,14 @@ test("identifier fields need full equality, unlike opcode names", () => {
 		`2DA V1.0\n0\n DATA 1 2\nOBJECT_IDS_COUNT 1 ${name}\nMAX_OBJECT_NESTING 1`;
 	const exact = build({ layout: layout("gender") });
 	assert.equal(typeof exact.layout.idTargets[0], "function");
-	// FindIdentifier (GameScript.cpp:1300–1311) compares the whole name plus its NUL.
+	// FindIdentifier (GameScript.cpp:1304–1315) compares the whole name plus its NUL.
 	const prefix = build({ layout: layout("gen") });
 	assert.equal(prefix.layout.idTargets[0], undefined);
 	assert.ok(prefix.logs.some(([, message]) => message.includes("Couldn't assign ids target: gen")));
 });
 
 test("a null registration blocks nothing, warns nothing, and frees the slot", () => {
-	// GameScript.cpp:1409–1418 — FindLink returns the *entry* for a table row whose
+	// GameScript.cpp:1413–1422 — FindLink returns the *entry* for a table row whose
 	// function is NULL (`{ "nexttriggerobject", NULL, 0 }`, :305). Upstream stores the
 	// null and does not push the row into the missing list, so `triggers[i]` stays
 	// falsy and the next row with the same id binds; no "couldn't assign" line is due.
@@ -233,7 +233,7 @@ test("a null registration blocks nothing, warns nothing, and frees the slot", ()
 });
 
 test("NextTriggerObject records the masked GEMTRIG id before the function check", () => {
-	// GameScript.cpp:1592,1601–1606 — SetupOverrideTriggers resets the marker, masks the
+	// GameScript.cpp:1595,1604–1606 — SetupOverrideTriggers resets the marker, masks the
 	// row, and compares the whole prototype string with stricmp *before* FindLink, so a
 	// null registration (:305) still records its id.
 	const marker = build({ gemtrig: "IDS\n16512 NextTriggerObject(O:Object*)" });

@@ -107,7 +107,7 @@ function area() {
 function spySvc({ pc = null, tables = {} } = {}) {
 	const calls = [];
 	const svc = {
-		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		// the real binding (GUIScript.cpp:1379–1395), so the fake area must have the real `appendText`
 		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		calls,
 		tables,

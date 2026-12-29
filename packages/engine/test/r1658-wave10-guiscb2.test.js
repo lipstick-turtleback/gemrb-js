@@ -74,7 +74,7 @@ test("W10-GUISB-7: closing Save and Quit returns to Start and keeps the flag arm
 	const vars = new Map([["QuitAfterSave", 1]]); // GUIOPT.py:461
 	const { save, window, calls } = openWith(vars);
 	assert.ok(save, "the save window opened");
-	window.close(); // CloseSaveWindow (GUISAVE.py:309–318)
+	window.close(); // CloseSaveWindow (GUISAVE.py:311–320)
 	// :315–317 runs on **every** close — the Cancel button is bound to the same
 	// function (:55) — and never clears the variable: only OpenSaveMsgWindow
 	// (GUIOPT.py:446–447) does that, for a plain save.

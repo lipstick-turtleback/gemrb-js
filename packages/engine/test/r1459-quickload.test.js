@@ -112,7 +112,7 @@ test("r1459 QuickLoadPressed with no quicksave touches no seam and logs why (rul
 	);
 });
 
-// ── boot keymap dispatch (GUIScript.cpp:2986–2996, keymap.2da Quick_Load row) ─
+// ── boot keymap dispatch (GUIScript.cpp:2987–2997, keymap.2da Quick_Load row) ─
 
 test("r1459 boot consumes the Quick_Load keymap row instead of warning (keymap.2da:30)", async () => {
 	const filesystem = new MemoryFilesystem()

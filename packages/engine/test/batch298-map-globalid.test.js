@@ -1,6 +1,6 @@
 // Round 675 (Batch 298): Map global-ID entity lookups.
-// Faithful pins for GetContainerByGlobalID (Map.cpp:1836–1845) and
-// GetDoorByGlobalID (Map.cpp:1825–1834), matching the ported
+// Faithful pins for GetContainerByGlobalID (Map.cpp:1818–1827) and
+// GetDoorByGlobalID (Map.cpp:1807–1816), matching the ported
 // GetInfoPointByGlobalID pattern.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -21,7 +21,7 @@ function setup() {
 	return { map, cont1, cont2, door1, door2 };
 }
 
-test("GetContainerByGlobalID: finds the matching container (Map.cpp:1836–1845)", () => {
+test("GetContainerByGlobalID: finds the matching container (Map.cpp:1818–1827)", () => {
 	const { map, cont1, cont2 } = setup();
 	assert.equal(map.getContainerByGlobalID(10), cont1);
 	assert.equal(map.getContainerByGlobalID(20), cont2);
@@ -29,7 +29,7 @@ test("GetContainerByGlobalID: finds the matching container (Map.cpp:1836–1845)
 	assert.equal(map.getContainerByGlobalID(0), null, "zero ID short-circuits");
 });
 
-test("GetDoorByGlobalID: finds the matching door (Map.cpp:1825–1834)", () => {
+test("GetDoorByGlobalID: finds the matching door (Map.cpp:1807–1816)", () => {
 	const { map, door1, door2 } = setup();
 	assert.equal(map.getDoorByGlobalID(30), door1);
 	assert.equal(map.getDoorByGlobalID(40), door2);

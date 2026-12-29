@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1685 W10-WORLD-5 pins: `grb area` renders through the ported terrain chain
 // (WEDImporter::GetTileMap → TileMap::DrawOverlays → TileOverlay::Draw, i.e.
-// WEDImporter.cpp:151–190, TileMap.cpp:143–146, TileOverlay.cpp:18–95) over the engine
+// WEDImporter.cpp:155–194, TileMap.cpp:143–146, TileOverlay.cpp:18–95) over the engine
 // SDL 2 driver, instead of the AreaView compositor's own raster loop.
 //
 // What is pinned here: the shared tileset loader both paths read through
@@ -31,7 +31,7 @@ function tisBytes(n) {
 	return bytes;
 }
 
-/** A minimal WED: one overlay of `cells`, 10 bytes per cell (WEDImporter.cpp:194–215). */
+/** A minimal WED: one overlay of `cells`, 10 bytes per cell (WEDImporter.cpp:198–219). */
 function wedBytes({ w, h, tileset, indices }) {
 	const HEADER = 0x20;
 	const OVERLAY = 0x18;

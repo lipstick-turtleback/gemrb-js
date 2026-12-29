@@ -1,4 +1,4 @@
-// Interface::SanitizeItem (Interface.cpp:3298–3340): stacked/equipped bits are
+// Interface::SanitizeItem (Interface.cpp:3300–3338): stacked/equipped bits are
 // cleared, MAGICBIT converts IWD undroppable→magical, item flags mirror onto
 // the slot, stackable items arm STACKED + a 1-count, and non-stackables run
 // SanitizeCharges (:3260–3286).

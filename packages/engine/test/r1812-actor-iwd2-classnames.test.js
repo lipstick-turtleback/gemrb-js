@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Phase-1 item 1.1 (Actor.cpp audit, row A8): the `isclassnames` swap that
 // InitActorTables performs for iwd2 — ISTHIEF becomes "ROGUE" and ISMAGE
-// "WIZARD" (Actor.cpp:1664–1668), and IsClassFromName (`:1561–1568`) reads the
+// "WIZARD" (Actor.cpp:1667–1671), and IsClassFromName (`:1561–1568`) reads the
 // mutated table. Before r1812 the port always resolved the BG2 names, so an
 // iwd2 `classes.2da` row named ROGUE/WIZARD fell through `classis < 0` and its
 // level slot was never filled.
@@ -42,7 +42,7 @@ function gameData({ iwd2 }) {
 			: table("2DA V1.0\n*\nMULTI CONBONLVL\nROGUE 0 0\nWIZARD 0 0\nFILL1 0 0\nFILL2 0 0"),
 		clastext: iwd2 ? null : table("2DA V1.0\n*\nCLASSID\nROGUE 3\nWIZARD 2\nFILL1 0\nFILL2 0"),
 		xpcap: table("2DA V1.0\n*\nVALUE\nROGUE 8000000\nWIZARD 7000000"),
-		// classcount is clskills.2da's row count (Actor.cpp:1683, r2184 PRG-1)
+		// classcount is clskills.2da's row count (Actor.cpp:1686, r2184 PRG-1)
 		clskills: table(`2DA V1.0\n*\nDRUIDSPELL\n${rows(iwd2 ? 11 : 4, (i) => `R${i} *`)}`),
 	};
 	const hasFeature = (flag) => iwd2 && flag === GFFlags.LEVELSLOT_PER_CLASS;
@@ -50,7 +50,7 @@ function gameData({ iwd2 }) {
 	return { loadTable: (name) => tables[name] ?? null, svc: () => ({ hasFeature }) };
 }
 
-test("InitActorTables resolves the iwd2 class names ROGUE/WIZARD (Actor.cpp:1664–1668)", () => {
+test("InitActorTables resolves the iwd2 class names ROGUE/WIZARD (Actor.cpp:1667–1671)", () => {
 	const tables = initActorTables(gameData({ iwd2: true }));
 	assert.equal(tables.classesiwd2[ISCLASS.THIEF], 9);
 	assert.equal(tables.classesiwd2[ISCLASS.MAGE], 11);
@@ -65,7 +65,7 @@ test("InitActorTables resolves the iwd2 class names ROGUE/WIZARD (Actor.cpp:1664
 	);
 });
 
-test("iwd2's kits come from classes.2da, their numbers in hex (Actor.cpp:1911–1929; IWD2CLASS-1)", () => {
+test("iwd2's kits come from classes.2da, their numbers in hex (Actor.cpp:1914–1932; IWD2CLASS-1)", () => {
 	const { class2kits } = initActorTables(gameData({ iwd2: true }));
 	assert.equal(getIWD2KitIndex(class2kits, 0x1000, 11), 12, "the row of the necromancer");
 	assert.equal(getIWD2KitIndex(class2kits, 1, 7), 11, "the row of Ilmater's paladin");

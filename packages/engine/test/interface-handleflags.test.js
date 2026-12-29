@@ -1,4 +1,4 @@
-// Interface::SetupLoadGame (Interface.cpp:2500–2504) and the HandleFlags law
+// Interface::SetupLoadGame (Interface.cpp:2505–2509) and the HandleFlags law
 // (:817–894): flag order, the EXITGAME→KILL short-circuit, the queued-save
 // reset (:849), "No game to enter..." (:886–887), and CHANGESCRIPT dispatch.
 // SPDX-License-Identifier: GPL-2.0-or-later

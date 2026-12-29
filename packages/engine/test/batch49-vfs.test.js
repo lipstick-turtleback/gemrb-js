@@ -29,7 +29,7 @@ import {
 	resolveFilePath,
 } from "../src/index.js";
 
-test("PathAppend delimiter handling (VFS.cpp:285–296)", () => {
+test("PathAppend delimiter handling (VFS.cpp:289–305)", () => {
 	assert.equal(pathAppend("a", "b"), "a/b");
 	assert.equal(pathAppend("a/", "b"), "a/b");
 	assert.equal(pathAppend("a", "/b"), "a/b");
@@ -37,13 +37,13 @@ test("PathAppend delimiter handling (VFS.cpp:285–296)", () => {
 	assert.equal(pathAppend("a", ""), "a");
 });
 
-test("PathJoin (VFS.h:83–98) / PathJoinExt (VFS.h:101–112)", () => {
+test("PathJoin (VFS.h:88–103) / PathJoinExt (VFS.h:106–123)", () => {
 	assert.equal(pathJoin("a", "b", "c"), "a/b/c");
 	assert.equal(pathJoinExt("/game", "BALDUR", "gam"), "/game/BALDUR.gam");
 	assert.equal(pathJoinExt("/game", "BALDUR", ""), "/game/BALDUR");
 });
 
-test("ResolveCase follows GemRB's exact-first recursive walk (VFS.cpp:298–375)", (t) => {
+test("ResolveCase follows GemRB's exact-first recursive walk (VFS.cpp:307–389)", (t) => {
 	t.after(() => {
 		setPlatformFilesystem(null);
 		setVFSConfig({ CaseSensitive: true, AbsoluteGemRBPath: "" });
@@ -112,7 +112,7 @@ test("ResolveCase preserves the absolute-host provider contract", (t) => {
 	assert.deepEqual(calls, ["/game/data/areas.bif"]);
 });
 
-test("FixPath collapses + trims delimiters (VFS.cpp:377–411)", () => {
+test("FixPath collapses + trims delimiters (VFS.cpp:391–429)", () => {
 	assert.equal(fixPath("a//b"), "a/b");
 	assert.equal(fixPath("a///b"), "a/b");
 	assert.equal(fixPath("a/b/"), "a/b");
@@ -120,24 +120,24 @@ test("FixPath collapses + trims delimiters (VFS.cpp:377–411)", () => {
 	assert.equal(fixPath(""), "");
 });
 
-test("ExtractFileFromPath (VFS.cpp:428–437)", () => {
+test("ExtractFileFromPath (VFS.cpp:446–455)", () => {
 	assert.equal(extractFileFromPath("/game/data/BALDUR.gam"), "BALDUR.gam");
 	assert.equal(extractFileFromPath("BALDUR.gam"), "BALDUR.gam");
 	assert.equal(extractFileFromPath("a:b"), "b", "path-list separator fallback");
 });
 
-test("ResolveFilePath ~ expansion + FixPath (VFS.cpp:413–426)", () => {
+test("ResolveFilePath ~ expansion + FixPath (VFS.cpp:431–444)", () => {
 	assert.equal(resolveFilePath("~/saves", "/home/user"), "/home/user/saves");
 	assert.equal(resolveFilePath("/game//data/"), "/game/data");
 	assert.equal(resolveFilePath("~/x", ""), "~/x", "no home → unchanged");
 });
 
-test("VFS platform constants match the non-Windows branch (VFS.h:38–55)", () => {
+test("VFS platform constants match the non-Windows branch (VFS.h:39–60)", () => {
 	assert.equal(PathDelimiterW, PathDelimiter);
 	assert.deepEqual(BundleDirectory, { BUNDLE: 0, RESOURCES: 1, PLUGINS: 2 });
 });
 
-test("BinaryPath returns AbsoluteGemRBPath or the empty fallback (VFS.cpp:590–593)", (t) => {
+test("BinaryPath returns AbsoluteGemRBPath or the empty fallback (VFS.cpp:621–624)", (t) => {
 	t.after(() => setVFSConfig({ CaseSensitive: true, AbsoluteGemRBPath: "" }));
 	setVFSConfig({ CaseSensitive: true, AbsoluteGemRBPath: "/opt/gemrb" });
 	assert.equal(binaryPath(), "/opt/gemrb");
@@ -145,7 +145,7 @@ test("BinaryPath returns AbsoluteGemRBPath or the empty fallback (VFS.cpp:590–
 	assert.equal(binaryPath(), "");
 });
 
-test("VFS host path providers preserve receiver, arguments, and results (VFS.cpp:133–165,498–588)", (t) => {
+test("VFS host path providers preserve receiver, arguments, and results (VFS.cpp:137–169,520–619)", (t) => {
 	t.after(() => setPlatformFilesystem(null));
 	const calls = [];
 	const host = {

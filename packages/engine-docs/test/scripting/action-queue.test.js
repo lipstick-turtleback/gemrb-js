@@ -44,7 +44,7 @@ test("clear modes retain the protected suffix independently of current state", (
 });
 
 test("the action queue is unbounded: append and front-insert never drop a record", () => {
-	// Scriptable.cpp:377–421 — AddAction ends in push_back (:410) and AddActionInFront in
+	// Scriptable.cpp:380–424 — AddAction ends in push_back (:410) and AddActionInFront in
 	// push_front (:420); neither tests a length and nothing trims the deque. The port mirrors
 	// it, so the only rule-21 bound is the per-visit dispatch cap (ProcessActions), not growth.
 	const runtime = new ScriptRuntime({ actionFlags: {} });

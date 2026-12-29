@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The game-window cursor channel (round 1461): Interface::DragItem /
 // ReleaseDraggedItem install and clear the cursor with
-// `GetGameWindow()->SetCursor` (Interface.cpp:3135–3156), and
+// `GetGameWindow()->SetCursor` (Interface.cpp:3137–3158), and
 // WindowManager::DrawCursor reads exactly that first (WindowManager.cpp:503–510).
 // The former host stand-in in Window::Cursor (`services.getDraggedItem`) is gone.
 

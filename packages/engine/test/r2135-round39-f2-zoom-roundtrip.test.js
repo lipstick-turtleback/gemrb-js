@@ -100,13 +100,13 @@ test("r2135 EE: the saved EE zoom is applied on entry and survives the next save
 
 	const gc = eng.gameControl;
 	assert.equal(gc.getScalePercent(), 100, "a new game starts at the default zoom (Game.h:264)");
-	// the clamp: Clamp(level, 25, 160) then (value - 20) / 5 (GameControl.cpp:2904–2907)
+	// the clamp: Clamp(level, 25, 160) then (value - 20) / 5 (GameControl.cpp:2937–2940)
 	gc.setScalePercent(400);
 	assert.equal(gc.getScalePercent(), 160, "the percent is clamped to 160");
 	gc.setScalePercent(1);
 	assert.equal(gc.getScalePercent(), 25, "…and to 25");
 	gc.setScalePercent(150);
-	assert.equal(gc.getScalePercent(), 150, "zoomed in a step (GameControl.cpp:2902–2908)");
+	assert.equal(gc.getScalePercent(), 150, "zoomed in a step (GameControl.cpp:2935–2941)");
 
 	assert.equal(eng.saveGame("Z0"), 0, "the save at 150 % succeeds");
 	assert.equal(

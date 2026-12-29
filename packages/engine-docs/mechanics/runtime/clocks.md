@@ -1,12 +1,12 @@
 # Clock units, frame scheduling and replay
 
-[Executable tests](../../test/runtime/clocks.test.js) · [Fade alpha](../../test/runtime/clocks.fade.test.js) · [Clock census](../../test/runtime/clocks.consumers.test.js) · [Specification](../index.md) · [Pause controls](pause.md) · [Script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) · [Time Stop](../magic/time-stop.md) · [Script timers](../scripting/script-timers.md) · [Random draws](random-draws.md)
+[Executable tests](../../test/runtime/clocks.test.js) · [Fade alpha](../../test/runtime/clocks.fade.test.js) · [Clock census](../../test/runtime/clocks.consumers.test.js) · [Specification](../index.md) · [Pause controls](pause.md) · [Script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp16031676) · [Time Stop](../magic/time-stop.md) · [Script timers](../scripting/script-timers.md) · [Random draws](random-draws.md)
 
 A displayed frame, an accepted host update, an advance of GameTime and a script pass are separate events. In particular a late frame can move the camera several steps while advancing the world once. The first call can run scripts with zero elapsed game ticks.
 
 ## State and conversion boundaries
 
-GemRB `includes/globals.h:160`, `core/Interface.h:100–117`, `core/Game.h:253–254`, `core/GlobalTimer.h:16–34`, `core/Scriptable/Scriptable.h:278–285` and `core/Scriptable/Scriptable.cpp:161–185`.
+GemRB `includes/globals.h:160`, `core/Interface.h:101–119`, `core/Game.h:253–254`, `core/GlobalTimer.h:16–34`, `core/Scriptable/Scriptable.h:278–285` and `core/Scriptable/Scriptable.cpp:161–185`.
 
 | State                  | Owner and initial value                       | Unit and use                                                                                                       |
 | ---------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
@@ -50,7 +50,7 @@ test](../../test/runtime/clocks.consumers.test.js) asserts the three configurati
 hardcoded hour row, and that all nine maps carry the table — how's own, not iwd's.
 
 GemRB derives round ticks by multiplying ROUND_SECONDS by 15 and rounds per turn by
-unsigned integer division of TURN_SECONDS by ROUND_SECONDS (`core/Interface.cpp:896–916`,
+unsigned integer division of TURN_SECONDS by ROUND_SECONDS (`core/Interface.cpp:896–917`,
 `ReadGameTimeTable`); a table that cannot be loaded is a startup exception
 (`Interface.cpp:619–623`). Independently, an hour is 300 logical seconds = 4500 ticks. A day is 24 hours = 7200 seconds = 108000 ticks. GetHour(t) = floor((floor(t / 15) mod 7200) / 300). The transition from 4499 to 4500 enters hour 1. The transition from 107999 to 108000 returns to hour 0.
 
@@ -62,30 +62,30 @@ The five fields are not interchangeable, and two of them govern adjacent parts o
 
 | Reader                               | Field                         | GemRB                                       | Port                 |
 | ------------------------------------ | ----------------------------- | ------------------------------------------- | -------------------- |
-| Effect durations counted in rounds   | round_size                    | `Game.cpp:1965`                             | `Game.js:993`        |
-| Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7465`                            | `Actor.js:8605`      |
-| The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7485`                            | `Actor.js:8623–8625` |
-| Turn undead duration                 | turn_sec                      | `Actor.cpp:9661,9664`, `FXOpcodes.cpp:1974` | `Actor.js:8458,8439` |
-| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2207,2243`                        | `Game.js:832,1478`   |
-| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2396`                             | `Game.js:685`        |
-| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1949`                             | `Game.js:1053`       |
-| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2513`                             | `Game.js:1840`       |
-| Area comment gate                    | GameTime % 600                | `Game.cpp:2550`                             | `Game.js:1712`       |
-| Boredom timeout                      | round_size                    | `Game.cpp:2471–2472,2492`                   | `Game.js:1759–1784`  |
+| Effect durations counted in rounds   | round_size                    | `Game.cpp:1996`                             | `Game.js:993`        |
+| Attack initiative, the first delta   | attack_round_size             | `Actor.cpp:7505`                            | `Actor.js:8605`      |
+| The basic delta after each swing     | round_size / attacksperround  | `Actor.cpp:7525`                            | `Actor.js:8623–8625` |
+| Turn undead duration                 | turn_sec                      | `Actor.cpp:9735,9738`, `FXOpcodes.cpp:1986` | `Actor.js:8458,8439` |
+| Day/night hour for light and tint    | GetHour over hour_size        | `Game.cpp:2291,2327`                        | `Game.js:832,1478`   |
+| Clock readout, day and hour counters | hour_size                     | `Game.cpp:2480`                             | `Game.js:685`        |
+| Rest rewinds eight hours             | hour_size                     | `Game.cpp:1988`                             | `Game.js:1053`       |
+| Party banter gate                    | GameTime % banttimg FREQUENCY | `Game.cpp:2597`                             | `Game.js:1916`       |
+| Area comment gate                    | GameTime % 600                | `Game.cpp:2634`                             | `Game.js:1784`       |
+| Boredom timeout                      | round_size                    | `Game.cpp:2555–2556,2576`                   | `Game.js:1808–1837`  |
 
 Crossing an hour boundary is not silent. `Game::AdvanceTime` compares `GameTime / hour_size`
 before and after the add and, on a change, re-rolls weather, refreshes the clock display,
 runs `inventory.CheckExpiry(hours2)` for every actor on the current map and, when exactly one
-side of the pair is daylight, changes the song (`Game.cpp:1433–1455`). A jump of at least an
+side of the pair is daylight, changes the song (`Game.cpp:1437–1459`). A jump of at least an
 hour then resets party comment timers, regenerates by Constitution, and — on a day/night area
-— switches the tileset and may play the day/night transition movie (`:1458–1514`; port
-`Game.js:1088–1094` for the hour-crossing effects and `:1087–1090` for the tileset
+— switches the tileset and may play the day/night transition movie (`:1462–1518`; port
+`Game.js:1113–1120` for the hour-crossing effects and `:1145–1148` for the tileset
 change). Anything that advances GameTime by an hour also advances those effects.
 
-`IsDay` (`Game.js:823–826` ↔ `Game.cpp:2241–2249`) is hour 6..20 inclusive, and
-`GetGlobalTint` (`Game.js:1464–1490`, the hour at `:1478` ↔ `Game.cpp:2197–2224`) bins `<2 || >22` as night and
+`IsDay` (`Game.js:842–845` ↔ `Game.cpp:2325–2333`) is hour 6..20 inclusive, and
+`GetGlobalTint` (`Game.js:1484–1510`, the hour at `:1498` ↔ `Game.cpp:2281–2308`) bins `<2 || >22` as night and
 `>20 || <4` as dusk. `GameControl.cpp` has **no** hour logic at all — its only clock
-statement is the `t` debug key's `AdvanceTime(hour_size)` (`GameControl.cpp:1053`).
+statement is the `t` debug key's `AdvanceTime(hour_size)` (`GameControl.cpp:1060`).
 
 ### Save and load
 
@@ -97,7 +97,7 @@ Read the raw BALDUR.GAM entries through [KEY and BIFF](../resources/resource-arc
 
 ## Two time checks per frame
 
-GemRB `core/Interface.cpp:476–479,1024–1080,1892–1913,2466–2474`, `core/GlobalTimer.cpp:17–36,108–191`.
+GemRB `core/Interface.cpp:476–479,1025–1081,1897–1918,2471–2479`, `core/GlobalTimer.cpp:17–36,108–192`.
 
 1. Read Maximum Frame Rate from the dictionary, default 30. Calculate R = floor(value / 2) then I = floor(1000 / R) milliseconds. At 30 and 31, R = 15 and I = 66. At 60, I = 33. The logical conversion constant stays 15. CapFPS controls presentation separately. These formulas require R positive and I positive. Zero divisors have no portable result. The port logs a nonpositive rate.
 2. On each host iteration sweep timers, drain pending quit and script change flags until clear or kill, then handle event flags and GUI behavior when a GameControl exists. Sample current milliseconds. Only when time − lastGameUpdate ≥ I, call GameLoop once, advance the global color cycle and assign lastGameUpdate = time. Draw windows every iteration. There is no loop to catch up missed world ticks. The JS [mainLoopFrame](../../../engine/src/core/Interface.js) returns this outer eligibility result. It also has a draw-only path while an asynchronous load is pending.
@@ -126,16 +126,16 @@ wall clock instead of 3 (an 8-hour rest 40 min instead of 20). The boot now hand
 itself, which is why every clock test that hard-codes `ticksPerSec: 15` never saw it. Pinned by
 `r2102-round12-pins.test.js`.
 
-**RealTime's width (CLK-2).** GemRB increments an `ieDword` (`Game.h:254`), so `0xFFFFFFFF + 1` wraps to zero. All three increment sites — `GlobalTimer.cpp:30,161,186`, the freeze path and the two frame paths — narrow with `(realTime + 1) >>> 0`, so a script sees upstream's value at the wrap (**CLK-2**, fixed 2026-12-14; the [clock test](../../test/runtime/clocks.test.js) drives `0xffffffff` through the freeze path and expects 0). Two readers matter for what the wrap does to the game: `VariableLinks` already masks the counter when it answers a real-time timer trigger (`core/GameScript/VariableLinks.js:41`), and the fresh-out-of-chargen Constitution window (`Actor.js:4141`, `RealTime < 1000`) re-opens after the wrap — as it does upstream, where the same comparison reads the same field.
+**RealTime's width (CLK-2).** GemRB increments an `ieDword` (`Game.h:254`), so `0xFFFFFFFF + 1` wraps to zero. All three increment sites — `GlobalTimer.cpp:30,161,187`, the freeze path and the two frame paths — narrow with `(realTime + 1) >>> 0`, so a script sees upstream's value at the wrap (**CLK-2**, fixed 2026-12-14; the [clock test](../../test/runtime/clocks.test.js) drives `0xffffffff` through the freeze path and expects 0). Two readers matter for what the wrap does to the game: `VariableLinks` already masks the counter when it answers a real-time timer trigger (`core/GameScript/VariableLinks.js:41`), and the fresh-out-of-chargen Constitution window (`Actor.js:4135`, `RealTime < 1000`) re-opens after the wrap — as it does upstream, where the same comparison reads the same field.
 
-**Order within an ordinary update.** Visit actors backwards for RefreshEffects. Visit projectiles forward, call Update and remove expired entries. Then advance GameTime by one. Try party banter, check area comments only if banter returned false, then check boredom. Increment RealTime. The later [script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671) runs the Game object's Update, drains paths and iterates loaded maps. This distinction between the current map and resident maps follows `core/Map.cpp:1602–1621` and `core/Game.cpp:1599–1616`.
+**Order within an ordinary update.** Visit actors backwards for RefreshEffects. Visit projectiles forward, call Update and remove expired entries. Then advance GameTime by one. Try party banter, check area comments only if banter returned false, then check boredom. Increment RealTime. The later [script pass](tick-loop.md#4-script-pass-gameupdatescripts-gamecpp16031676) runs the Game object's Update, drains paths and iterates loaded maps. This distinction between the current map and resident maps follows `core/Map.cpp:1584–1603` and `core/Game.cpp:1603–1620`.
 
-**Timed callbacks.** SetTimedEvent replaces the pending handler and counter. During the post-map event check, a zero counter invokes the handler and then clears it. Decrement the counter even on the firing pass. Thus count 2 needs three eligible visits, seeing 2, 1, 0. Paused frames do not count. A handler that installs another timed callback in its own invocation can have that replacement cleared on return. See `core/Game.cpp:1649–1654` (the countdown) and `:1673–1677` (`SetTimedEvent`) and
+**Timed callbacks.** SetTimedEvent replaces the pending handler and counter unless the existing handler was marked to keep. Death windows use this protection. The engine clears the protection immediately before calling the handler. During the post-map event check, a zero counter invokes the handler and then clears it. Decrement the counter even on the firing pass. Thus count 2 needs three eligible visits, seeing 2, 1, 0. Paused frames do not count. A handler that installs another timed callback in its own invocation can have that replacement cleared on return. See `core/Game.cpp:1653–1659` (the countdown) and `:1678–1693` (`SetTimedEvent`) and
 [rest entry points](../world/party-rest.md#entry-points).
 
 ## Viewport, fades and shake
 
-GemRB `core/GlobalTimer.cpp:33–119,193–278`. Use the post-step counters to decide whether the world is blocked. A final step completing a fade allows a world tick on that same call.
+GemRB `core/GlobalTimer.cpp:33–119,203–280`. Use the post-step counters to decide whether the world is blocked. A final step completing a fade allows a world tick on that same call.
 
 - For a centered pan subtract half the viewport width and height from the destination. A repeated goal returns without changing speed. Zero speed moves immediately. Otherwise the step budget is count × speed. Snap when distance ≤ budget. Else interpolate each coordinate from current to goal by budget / distance using float arithmetic and truncate toward zero. A failed bounded move replaces the goal with the actual origin.
 - Shake takes absolute x and y amplitudes and starts the counter at max(0, requested count + 1). If there is no goal, initialize it at the viewport origin with speed 1000. After the ordinary pan subtract count, flooring at zero. Only while still positive request [RandomPoint](random-draws.md#interval-and-dice-api) in the two inclusive symmetric intervals, x first. Apply the offset using the unlocked viewport move. Capture the resulting viewport.
@@ -172,12 +172,12 @@ derivation read from GemRB's own vendored `bg2`/`pst` tables, and the outer
 
 [`clocks.fade.test.js`](../../test/runtime/clocks.fade.test.js) pins the alpha those
 steps hand to the drawing seam, with the step count passed in instead of sampled: the
-`255 × (max − remaining) / max / factor` ramp truncated at every step (GlobalTimer.cpp:215
+`255 × (max − remaining) / max / factor` ramp truncated at every step (GlobalTimer.cpp:224
 assigns the `double` to an `unsigned char`, RGBAColor.h:15), the divisor read as a
 _target-opacity_ limit rather than a speed — a factor of 2 ends a 20-tick fade-to at 127
 (`fadeToFactor` is a "divisor to limit maximum target opacity by", GlobalTimer.h:24) — the
 `count == remaining` case that keeps the divisor while an overshoot resets it to 1
-(:208–213), the `FADE_RESET` fallback that is incremented back for as long as the ramp runs
+(:217–222), the `FADE_RESET` fallback that is incremented back for as long as the ramp runs
 and clears alpha only after it ends (:196–206), and the reverse ramp, whose up-arm clamp
 tests `fadeToCounter` and is therefore dead in the arm that always runs with it at zero
 (:218–232).
@@ -188,7 +188,7 @@ hence the alpha at a given wall-clock instant, comes from the driver's sample
 receives). Out of range — a reverse ramp overshot by a multi-tick `count` — the port stores
 the signed value in `fadeColor.a`, while upstream converts the `double` to an `unsigned
 char`, a conversion C++ leaves undefined; the SDL seam's `a & 0xff`
-(`packages/sdl/src/SDL_render.js:487`) is what turns −153 into 103, so there is no portable
+(`packages/sdl/src/SDL_render.js:496`) is what turns −153 into 103, so there is no portable
 law to pin there, only the port's own.
 
 ### Executable clock model
@@ -227,7 +227,7 @@ See [time and schedule tests](../../../engine/test/r1615-timestruct-schedule.tes
 
 ## The `DayNight` action computes in `int`, and tileset flips belong to the importer (r2115)
 
-`GameScript::DayNight` (`Actions.cpp:5505–5512`) reads
+`GameScript::DayNight` (`Actions.cpp:5533–5540`) reads
 
 ```text
 int delta = int0Parameter * Time.hour_size - GameTime % day_size;
@@ -237,13 +237,13 @@ AdvanceTime(delta, false);
 
 so the product is an `unsigned int`, the difference narrows to a signed `int` **before** the `< 0` test,
 and `AdvanceTime(unsigned int)` converts that `int` straight back to the ieDword it adds
-(`Game.cpp:1429`). Exact JS arithmetic agrees for every hour parameter `0..23` (216 measured cases) and
+(`Game.cpp:1433`). Exact JS arithmetic agrees for every hour parameter `0..23` (216 measured cases) and
 for `|param| ≤ 477 218`, then diverges: the first product above `2^31` is `477 219 * 4500`, and the port
 booked 2 147 485 500 ticks where the oracle ends at 2 147 593 500 — one `day_size` apart (`CLK25-01`). The
 port now writes `(Math.imul(int0Parameter, hourSize) - (GameTime % daySize)) | 0`.
 
-`Map::ChangeMap` assigns `DayNight` **only** inside its night-failure fallback (`Map.cpp:3456–3464`); on
-the success path the importer sets it (`AREImporter.cpp:413`). The port assigned it unconditionally, so a
+`Map::ChangeMap` assigns `DayNight` **only** inside its night-failure fallback (`Map.cpp:3449–3457`); on
+the success path the importer sets it (`AREImporter.cpp:404`). The port assigned it unconditionally, so a
 failed **day** tileset load still flipped the flag — and the flag is exactly what the
 `(DayNight == day_or_night) && GetTileMap()` early-out tests, so the next call would skip a load that never
 happened (`CLK25-02`).
@@ -256,4 +256,4 @@ Two proprietary-looking quirks stay as they are, recorded so a later round does 
 journal's date divides game time by 4500 and calls the quotient hours (`GUIJRNL.py:108–111`) while the
 clock dial divides by 300 seconds (`Clock.py:48`), and the rest-message suppressor stores a tick count in
 a _seconds_ field, so `PrepareDuration` multiplies it again and the effect lives 90 s rather than 6 s
-(`Game.cpp:1963–1965`). Both are reproduced verbatim.
+(`Game.cpp:1872–1884,1996`). Both are reproduced verbatim.

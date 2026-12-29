@@ -1,4 +1,4 @@
-// r1523 — GemRB.ExecuteString's sender law (GUIScript.cpp:7878–7899).
+// r1523 — GemRB.ExecuteString's sender law (GUIScript.cpp:7896–7917).
 //
 // The binding used to pass its second argument straight to
 // GameScript::ExecuteString as the sender, so a script call without a slot
@@ -60,11 +60,11 @@ async function bootEE() {
 	return { eng, map, pc, tick, logs };
 }
 
-test("r1523: ExecuteString resolves its sender per GUIScript.cpp:7885–7896", { skip }, async () => {
+test("r1523: ExecuteString resolves its sender per GUIScript.cpp:7903–7914", { skip }, async () => {
 	const { eng, map, pc, logs } = await bootEE();
 	const svc = eng.guiScriptSvc();
 	// No slot (the scripts' common case): no hover object headlessly, so the
-	// current map is the sender (GUIScript.cpp:7892–7896) and the parsed action
+	// current map is the sender (GUIScript.cpp:7910–7914) and the parsed action
 	// lands in its queue — no TypeError.
 	assert.doesNotThrow(() => svc.executeString("Wait(1)"));
 	assert.ok(map.getNextAction(), "the Wait action was queued on the map");
@@ -94,10 +94,10 @@ test("r1523: a party wipe runs GUIWORLD.DeathWindow's slotless ExecuteString wit
 	skip,
 }, async () => {
 	const { eng, map, pc, tick, logs } = await bootEE();
-	// EveryoneDead → Game::UpdateScripts runs GUIWORLD.DeathWindow (Game.cpp:1661),
+	// EveryoneDead → Game::UpdateScripts runs GUIWORLD.DeathWindow (Game.cpp:1666),
 	// which calls GemRB.ExecuteString("SetCursorState(0)") with NO slot — the exact
 	// call that used to crash with `sender.addActionInFront of undefined`.
-	eng.game.leaveParty(pc); // an empty party is EveryoneDead (Game.cpp:1330-ish census)
+	eng.game.leaveParty(pc); // an empty party is EveryoneDead (Game.cpp:1334-ish census)
 	let threw = null;
 	try {
 		for (let i = 0; i < 50; i++) {

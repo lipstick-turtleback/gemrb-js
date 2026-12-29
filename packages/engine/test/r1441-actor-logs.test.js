@@ -1,10 +1,10 @@
 // r1441 — rule-12: seven Actor.cpp guard logs that were silent `return`s/defaults in
-// Actor.js are restored verbatim (owner "Actor"): Unhandled SPL type (Actor.cpp:5239),
+// Actor.js are restored verbatim (owner "Actor"): Unhandled SPL type (Actor.cpp:5277),
 // Unknown attack stance (playSwingSound, :4958), Cannot determine 2DA rowcount
 // (getSoundFrom2DA, :8954), Cannot determine INI entry (getSoundFromINI, :9021),
 // Modal Spell Effect was not set (updateModalState, :8035), Missing or invalid wielded
 // weapon item (isDualWielding, :6377), Failed to create effect copy (applyEffectCopy,
-// :11634). boot.js's featreq log now passes the translated stat (Actor.cpp:1883).
+// :11634). boot.js's featreq log now passes the translated stat (Actor.cpp:1886).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -38,7 +38,7 @@ function capture(fn) {
 	}
 }
 
-test("r1441 getBaseCasterLevel logs Unhandled SPL type for non-innate unknowns (Actor.cpp:5239)", () => {
+test("r1441 getBaseCasterLevel logs Unhandled SPL type for non-innate unknowns (Actor.cpp:5277)", () => {
 	const a = new Actor({});
 	const { lines } = capture(() => a.getBaseCasterLevel(99));
 	assert.ok(
@@ -53,7 +53,7 @@ test("r1441 getBaseCasterLevel logs Unhandled SPL type for non-innate unknowns (
 	);
 });
 
-test("r1441 getSoundFrom2DA default logs Cannot determine 2DA rowcount (Actor.cpp:8954)", () => {
+test("r1441 getSoundFrom2DA default logs Cannot determine 2DA rowcount (Actor.cpp:9012)", () => {
 	const a = new Actor({
 		gameData: {
 			loadTable: () => ({ getColumnCount: () => 1, queryField: () => "*" }),
@@ -72,7 +72,7 @@ test("r1441 getSoundFrom2DA default logs Cannot determine 2DA rowcount (Actor.cp
 	);
 });
 
-test("r1441 getSoundFromINI default logs Cannot determine INI entry (Actor.cpp:9021)", () => {
+test("r1441 getSoundFromINI default logs Cannot determine INI entry (Actor.cpp:9093)", () => {
 	const a = new Actor({});
 	const sound = { ref: "" };
 	const { lines, result } = capture(() => a.getSoundFromINI(sound, 9999));
@@ -85,7 +85,7 @@ test("r1441 getSoundFromINI default logs Cannot determine INI entry (Actor.cpp:9
 	);
 });
 
-test("r1441 updateModalState logs Modal Spell Effect was not set! (Actor.cpp:8035)", () => {
+test("r1441 updateModalState logs Modal Spell Effect was not set! (Actor.cpp:8075)", () => {
 	const a = new Actor({ game: {}, attackRoundSize: 6 });
 	a.Modal.State = Modal.BattleSong;
 	a.Modal.LastApplyTime = 0;
@@ -98,7 +98,7 @@ test("r1441 updateModalState logs Modal Spell Effect was not set! (Actor.cpp:803
 	assert.equal(a.Modal.Spell, "*");
 });
 
-test("r1441 isDualWielding logs Missing or invalid wielded weapon item (Actor.cpp:6377)", () => {
+test("r1441 isDualWielding logs Missing or invalid wielded weapon item (Actor.cpp:6417)", () => {
 	const a = new Actor({ gameData: { getItem: () => null } });
 	a.inventory.getUsedWeapon = () => ({ item: { ItemResRef: "SWORD99" }, slot: 3 });
 	const { lines, result } = capture(() => a.isDualWielding());
@@ -106,7 +106,7 @@ test("r1441 isDualWielding logs Missing or invalid wielded weapon item (Actor.cp
 	assert.deepEqual(lines, ["WARNING [Actor] Missing or invalid wielded weapon item: SWORD99!"]);
 });
 
-test("r1441 playSwingSound default logs Unknown attack stance (Actor.cpp:4958)", () => {
+test("r1441 playSwingSound default logs Unknown attack stance (Actor.cpp:4996)", () => {
 	const a = new Actor({
 		gameData: {
 			loadTable: () => ({ getColumnCount: () => 1, queryField: () => "*" }),
@@ -122,7 +122,7 @@ test("r1441 playSwingSound default logs Unknown attack stance (Actor.cpp:4958)",
 	);
 });
 
-test("r1441 applyEffectCopy else logs Failed to create effect copy (Actor.cpp:11634)", () => {
+test("r1441 applyEffectCopy else logs Failed to create effect copy (Actor.cpp:11708)", () => {
 	const a = new Actor({});
 	a.fxqueue = {
 		svc: () => ({ resolveEffect: () => 0 }),

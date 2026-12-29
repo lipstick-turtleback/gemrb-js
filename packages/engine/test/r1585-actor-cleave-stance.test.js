@@ -1,4 +1,4 @@
-// r1585 — verify CheckCleave (Actor.cpp:4223–4238) and HandleActorStance (:8853–8880) in
+// r1585 — verify CheckCleave (Actor.cpp:4261–4276) and HandleActorStance (:8853–8880) in
 // Actor.js against upstream. CheckCleave: cleave = GetFeat(Feat::Cleave); level 1 only
 // enables one cleave per round (existing Cleave effect → 0); if cleave: CreateEffect(
 // fx_cleave_ref{"Cleave",-1}, attackcount+1, 0, FX_DURATION_INSTANT_LIMITED), fx.Duration =

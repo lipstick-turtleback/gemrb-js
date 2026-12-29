@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // The area-extension projectile lifecycle on real data: a `.pro` whose
 // AreaExtension is 3 (PROImporter.cpp:88–91) travels, explodes, burns down and
-// expires — core/Projectile.cpp:1303–1355 (Update) + :1715–1805
+// expires — core/Projectile.cpp:1306–1358 (Update) + :1715–1805
 // (GetNextExplosionState) + :1490–1557 (InitExplodingPhase1). The frozen and
 // timestop gates at :1315–1323 are pinned here too, because mechanics/magic/projectiles.md
 // §7 used to claim the whole area extension was unported.
@@ -38,7 +38,7 @@ async function bootArena() {
 		logger: quiet,
 		getMilliseconds: () => now,
 	});
-	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1898–1900)
+	setUpdateScripts(true); // r2330: this harness drives GlobalTimer::Update outside GameLoop (Interface.cpp:1903–1905)
 	await eng.loadCampaignTemplate();
 	const area = await composeAreaView({ scheduler: eng.scheduler, name: "AR0602" });
 	eng.cache.setSearchmap("AR0602", area.searchmap);
@@ -86,7 +86,7 @@ test("a real FIREBALL .pro runs NEW → TRAVELLING → EXPLODING → BURNING_DOW
 	assert.equal(map.projectiles.length, 0, "the area drops the expired projectile");
 });
 
-test("IsFreezed stops Update before any state change (Projectile.cpp:1315–1318)", {
+test("IsFreezed stops Update before any state change (Projectile.cpp:1318–1321)", {
 	skip,
 }, async () => {
 	const { eng, map } = await bootArena();
@@ -102,7 +102,7 @@ test("IsFreezed stops Update before any state change (Projectile.cpp:1315–1318
 	assert.equal(pro.state, ProjectileState.TRAVELLING);
 });
 
-test("an active timestop holds the projectile unless PTF_TIMELESS (Projectile.cpp:1320–1323)", {
+test("an active timestop holds the projectile unless PTF_TIMELESS (Projectile.cpp:1323–1326)", {
 	skip,
 }, async () => {
 	const { eng, map } = await bootArena();

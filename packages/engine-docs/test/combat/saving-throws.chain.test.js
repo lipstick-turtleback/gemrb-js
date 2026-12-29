@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins saving-throws.md §"Build the modifier once", §"School adjustment" and the
-// specialist limb against Actor.cpp:3244–3256 (AdjustSaveVsSchool),
-// EffectQueue.cpp:1885–1962 (BonusAgainstCreature / BonusForParam2),
-// EffectQueue.cpp:1299 (the fx_live table) and Actor.cpp:612–622. Every expected
+// specialist limb against Actor.cpp:3254–3266 (AdjustSaveVsSchool),
+// EffectQueue.cpp:1888–1965 (BonusAgainstCreature / BonusForParam2),
+// EffectQueue.cpp:1302 (the fx_live table) and Actor.cpp:614–624. Every expected
 // total below is computed by hand from the page's arithmetic; nothing replays the
 // implementation, and the die/modifier inputs are literals.
 import assert from "node:assert/strict";
@@ -79,7 +79,7 @@ test("school adjustment: replace, multiply and add are three different laws", ()
 });
 
 test("the percent product wraps unsigned: −1 × 100 is 42 949 671, not −1", () => {
-	// Actor.cpp:3244–3256 multiplies an int by an ieDword, so the product is an
+	// Actor.cpp:3254–3266 multiplies an int by an ieDword, so the product is an
 	// unsigned 32-bit wrap before the /100. 1 − 2 = −1 → 0xffffffff × 100 =
 	// 0xffffff9c = 4294967196 → /100 = 42949671 (the page's own example).
 	const { actor } = scene(1);
@@ -119,7 +119,7 @@ test("the specialist bonus needs a mage level, a kit outside the baseclass and t
 	// Bit (school + 5): school 4 → bit 9 → 0x200.
 	assert.equal(specialist(3, 0x200).getSpecialistSaveBonus(4), 2);
 	assert.equal(specialist(3, 0x200).getSpecialistSaveBonus(3), 0, "wrong school");
-	// Only the *exact* KIT_BASECLASS value is excluded (Actor.cpp:618): a kit
+	// Only the *exact* KIT_BASECLASS value is excluded (Actor.cpp:620): a kit
 	// word that merely carries the 0x4000 bit still earns the bonus.
 	assert.equal(
 		specialist(3, KIT_BASECLASS | 0x200).getSpecialistSaveBonus(4),

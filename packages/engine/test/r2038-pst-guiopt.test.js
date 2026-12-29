@@ -191,7 +191,7 @@ function makeGs() {
 
 function makeSvc({ views = {} } = {}) {
 	const options = new Map();
-	// ... and it must BE the engine dictionary: `Control_SetVarAssoc` (GUIScript.cpp:1863–1880)
+	// ... and it must BE the engine dictionary: `Control_SetVarAssoc` (GUIScript.cpp:1864–1881)
 	// and `Slider::UpdateState` (Slider.cpp:84–90) read `core->GetDictionary()`, so the slider's
 	// starting knob position comes from here, not from the script's `GetVar` seam.
 	setGuiDictionary(options);
@@ -244,7 +244,7 @@ function makeSvc({ views = {} } = {}) {
 			return window;
 		},
 		// GUIOPT.py:75 reads GemRB.Version, which the module does not define (FA-45); the port
-		// reads the constant GUIScript.cpp:13204 publishes.
+		// reads the constant GUIScript.cpp:13225 publishes.
 		GEMRB_VERSION: "v1.1.0000",
 		options,
 	};

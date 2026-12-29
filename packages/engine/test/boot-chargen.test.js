@@ -492,7 +492,7 @@ test("SetClass derives real-disc SoA/ToB XP and multiclass levels", {
 	assert.equal(fighter.getBase(IE.IE_LEVEL), getLevelFromExp(eng.gameData, "FIGHTER", tobXP));
 });
 
-test("GetConstitutionBonus reads hpconbon columns (Interface.cpp:3996)", {
+test("GetConstitutionBonus reads hpconbon columns (Interface.cpp:3994)", {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
 	const eng = await boot();

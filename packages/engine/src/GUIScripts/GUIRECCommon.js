@@ -232,7 +232,7 @@ function openBiographyEditWindow(actor, services) {
 		revert?.setState(ButtonState.UNPRESSED);
 	});
 	bindButton(window, 1, getString(11973), () => {
-		// GUIScript.cpp:5525–5534,5553–5570. Use CreateString's returned reference
+		// GUIScript.cpp:5543–5552,5571–5588. Use CreateString's returned reference
 		// when an imported PC has a non-reserved reference that requires allocation.
 		if (ref !== stock) {
 			const savedRef = createString(ref, area.queryText());
@@ -329,7 +329,7 @@ export function openBiographyWindow(actor, services) {
 		area?.setText(getProtagonistBiography(actor, services));
 		// GUIRECCommon.py:409–410 — every other game reads the CRE's verbal slot.
 	} else {
-		// GUIScript.cpp:6090–6105 reads the CRE verbal string slot by index.
+		// GUIScript.cpp:6108–6123 reads the CRE verbal string slot by index.
 		const ref = actor.getVerbalConstant(bioStrRefSlot(services));
 		if (area) area.setText(ref > 0 && ref !== 0xffffffff ? getString(ref) : "");
 		// Put the host's keyboard focus on the scrollable biography at open.
@@ -411,11 +411,11 @@ function nextSound(sequence) {
 export const CHAN_GUI = "GUI";
 export const SND_SPEECH = 4;
 
-/** GemRB.PlaySound (GUIScript.cpp:3738–3778) — the five arguments, always all
+/** GemRB.PlaySound (GUIScript.cpp:3739–3779) — the five arguments, always all
  * five. The port's facade is `playSound(ref, channel = null, x = 0, y = 0,
  * flags = 0)` (boot.js:6384), so a call site that stops after the channel
  * silently passes `flags = 0`; upstream's binding tests
- * `pyref == Py_None && (flags & GEM_SND_SPEECH)` (:3773) before
+ * `pyref == Py_None && (flags & GEM_SND_SPEECH)` (:3774) before
  * `StopSpeech()`, which is the entire point of the 4 the two callers pass.
  * @returns {boolean} whether the seam existed
  */
@@ -632,7 +632,7 @@ export function skillStatName(stat, svc) {
 /** GetValidSkill (GUIRECCommon.py:486–500): a skill stat only counts when the class
  * or kit actually grants it (kits like dark moon monks exceed the base class). */
 export function getValidSkill(pc, stat, svc, skillsTable, tables) {
-	const val = getPlayerStat(pc, stat, 0, svc.hasFeature); // GUIScript.cpp:6132–6136
+	const val = getPlayerStat(pc, stat, 0, svc.hasFeature); // GUIScript.cpp:6150–6154
 	if (val < 0 || !skillsTable) return 0;
 	const row = skillStatName(stat, svc);
 	const classSkill = skillsTable.queryFieldSigned(row, getClassRowName(pc, -1, tables));
@@ -659,7 +659,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 			: isPST(svc)
 				? getString(41275)
 				: getString(17093);
-	const GB = (stat) => getPlayerStat(pc, stat, 1); // GUIRECCommon.py:611, GUIScript.cpp:6132–6136
+	const GB = (stat) => getPlayerStat(pc, stat, 1); // GUIRECCommon.py:611, GUIScript.cpp:6150–6154
 	const GS = (stat) => getPlayerStat(pc, stat, 0, svc.hasFeature);
 
 	for (const s of stats) {
@@ -676,7 +676,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 				const resolvedString = typeof strref === "number" ? getString(strref) : strref;
 				res.push(value > 0 ? `${resolvedString}: +${value}` : `${resolvedString}: ${value}`);
 			} else if (stattype === "s") {
-				// base and modified, the delta shown only when they differ (:643–649)
+				// base and modified, the delta shown only when they differ (:641–647)
 				const base = GB(value);
 				const stat = GS(value);
 				const baseStr = `${getString(strref)}: ${stat}`;
@@ -684,7 +684,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 			} else if (stattype === "x") {
 				res.push(`${getString(strref)}: x${value}`);
 			} else if (stattype === "a") {
-				// '%' is the separator glyph in the states font (:655–657)
+				// '%' is the separator glyph in the states font (:653–655)
 				res.push(`[cap][int=${value}]%[/cap][p]${getString(strref)}[/p]`);
 				noP = true;
 			} else if (stattype === "b") {
@@ -698,7 +698,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 			}
 			lines = 1;
 		} catch (err) {
-			// the upstream except (:662–679): headings, blank lines, recolouring.
+			// the upstream except (:660–677): headings, blank lines, recolouring.
 			// rule-12 marked port addition: upstream is silent, so log at DEBUG
 			Log(
 				LogLevel.DEBUG,
@@ -711,7 +711,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 				res.push("");
 			} else if (typeof s === "string") {
 				if (s === "\n".repeat(s.length)) {
-					// avoid "double" newlines (we join later) (:666–670)
+					// avoid "double" newlines (we join later) (:664–668)
 					if (res.length) res[res.length - 1] += s;
 				} else {
 					res.push(s);
@@ -725,7 +725,7 @@ export function typeSetStats(stats, pc, svc, recolor = false) {
 		}
 	}
 
-	// effects only need a bump at the end, but pst doesn't show the icons (:682–689)
+	// effects only need a bump at the end, but pst doesn't show the icons (:680–687)
 	if (isPST(svc)) noP = true;
 	const body = res.join("\n");
 	return noP ? `${body}[p] [/p]` : `[p]${body}[/p]`; // GUIRECCommon.py:676–682
@@ -783,7 +783,7 @@ export function getBonusSpells(pc, svc, expand = true) {
 	for (let level = 0; level < 7; level++) {
 		svc.SetToken?.("SPELLLEVEL", String(level + 1));
 		const base = pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, level, 0);
-		// GUIScript.cpp:8094–8102 defaults Bonus to 1. The core method defaults to false.
+		// GUIScript.cpp:8112–8120 defaults Bonus to 1. The core method defaults to false.
 		const bonus = pc.spellbook.getMemorizableSpellsCount(IE_SPELL_TYPE_PRIEST, level, true) - base;
 		if (!bonus) continue;
 		// GUIRECCommon.py:577–585. Port addition: request tag resolution for the

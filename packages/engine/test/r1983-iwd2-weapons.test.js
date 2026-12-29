@@ -126,7 +126,7 @@ function fakeSvc({
 	const pc = { Tag: "PC" };
 	const tokens = {};
 	const svc = {
-		// the real binding (GUIScript.cpp:1381–1397), so the fake area must have the real `appendText`
+		// the real binding (GUIScript.cpp:1379–1395), so the fake area must have the real `appendText`
 		TextArea_Append: (ta, text, flags) => PY_BINDINGS.TextArea_Append(svc, ta, text, flags),
 		pc,
 		tokens,
@@ -147,7 +147,7 @@ function fakeSvc({
 	return svc;
 }
 
-/** A GetCombatDetails report (GUIScript.cpp:12118–12178) with every modifier at zero. */
+/** A GetCombatDetails report (GUIScript.cpp:12138–12198) with every modifier at zero. */
 function report(over = {}) {
 	return {
 		Slot: 2,
@@ -528,7 +528,7 @@ test("GUIREC.py:629 — `str.title()` title-cases the damage type name", () => {
 /* ------------------------------------------------------- FA-3 regression pin */
 
 test("FA-3: the combat report's damage dict carries NumDice, not the C++ field name", () => {
-	// GUIScript.cpp:12170–12178 builds the dict; Item.cpp:279–289 owns the `DiceThrown` field.
+	// GUIScript.cpp:12190–12198 builds the dict; Item.cpp:279–289 owns the `DiceThrown` field.
 	const item = new Item();
 	const header = { DiceThrown: 1, DiceSides: 6, DamageBonus: 0, features: [] };
 	item.extHeaders = [header];
@@ -584,7 +584,7 @@ test("FA-3: the combat report's damage dict carries NumDice, not the C++ field n
 	const report1 = getCombatDetailsReport(actor, 0);
 	assert.equal(report1.DamageOpcodes.length, 1);
 	const dos = report1.DamageOpcodes[0];
-	assert.equal(dos.NumDice, 1, "the dict key the scripts read (GUIScript.cpp:12176)");
+	assert.equal(dos.NumDice, 1, "the dict key the scripts read (GUIScript.cpp:12196)");
 	assert.equal(dos.DiceSides, 6);
 	assert.equal(dos.DiceBonus, 2);
 	assert.equal(dos.Chance, 100);

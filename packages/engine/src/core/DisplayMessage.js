@@ -45,7 +45,7 @@ export function isInvalidStrRef(value) {
 	return value >>> 0 === STRREF_INVALID;
 }
 
-/** FeedbackType (Interface.h:243–253) — the HasFeedback bitmask. */
+/** FeedbackType (Interface.h:245–255) — the HasFeedback bitmask. */
 export const FT = Object.freeze({
 	TOHIT: 1,
 	COMBAT: 2,
@@ -102,7 +102,7 @@ export const formatNameString = (nameColor, name, textColor, text, value) =>
 	`[color=${hex(nameColor)}]${name} - [/color][p][color=${hex(textColor)}]${text}: ${value}[/color][/p]`;
 export const formatSimple = (text) => `[p]${text}[/p]`;
 
-/** StrRefs (DisplayMessage.h:66–76, DisplayMessage.cpp:30–137) — the HCStrings
+/** StrRefs (DisplayMessage.h:67–77, DisplayMessage.cpp:30–137) — the HCStrings
  * verbal-constant table, with PST personalized-string flags. */
 export class StrRefs {
 	constructor() {
@@ -169,7 +169,7 @@ export class StrRefs {
 	}
 }
 
-/** DisplayMessage (DisplayMessage.h:64). */
+/** DisplayMessage (DisplayMessage.h:65). */
 export class DisplayMessage {
 	/** The missing-`getDictionary` report fires once per instance, not once per roll. */
 	#noDictionarySeam = false;
@@ -241,7 +241,7 @@ export class DisplayMessage {
 	}
 
 	/** GetSpeakerColor (DisplayMessage.cpp:151–192) — the speaker's major color.
-	 * Returns { name, color }; the too-dark fix-up works on a copy (Interface.h:400).
+	 * Returns { name, color }; the too-dark fix-up works on a copy (Interface.h:402).
 	 * — verified, unit-tested (r1855-displaymessage-speaker-color.test.js). */
 	getSpeakerColor(speaker) {
 		if (!speaker) return { name: "", color: new Color(0, 0, 0, 0) };
@@ -254,7 +254,7 @@ export class DisplayMessage {
 				if (pal16) {
 					// A copy, not the cached entry: upstream's `auto pal16 = GetPalette16(...)`
 					// copies the ColorPal (GetPalette16 returns a const reference,
-					// Interface.h:400), so the too-dark fix-up below never touched the palette
+					// Interface.h:402), so the too-dark fix-up below never touched the palette
 					// cache. Writing through the shared entry brightened it for every later
 					// user of that major color (r1855).
 					const c = new Color(pal16[4].r, pal16[4].g, pal16[4].b, pal16[4].a);
@@ -296,7 +296,7 @@ export class DisplayMessage {
 	 * inventory TextArea `("MsgSys", 1)` while it is visible, else it is appended to
 	 * the message TextArea `("MsgSys", 0)`, and only when there is none does it
 	 * become overhead text on the target. The two views come through the
-	 * Interface::GetMessageLabel / GetMessageTextArea seams (`Interface.cpp:3024–3031`,
+	 * Interface::GetMessageLabel / GetMessageTextArea seams (`Interface.cpp:3029–3036`,
 	 * both `GetControl<T>` casts, so a control of the other class resolves to null).
 	 *
 	 * Deviation (rule 12/13, interim host): while no MsgSys window is loaded — i.e.
@@ -446,9 +446,9 @@ export class DisplayMessage {
 
 	/**
 	 * EnableRollFeedback (DisplayMessage.cpp:32–35) — `core->GetDictionary().Get(
-	 * "EnableRollFeedback", 0)`: the process-wide GUI dictionary (Interface.cpp:2012–2015),
+	 * "EnableRollFeedback", 0)`: the process-wide GUI dictionary (Interface.cpp:2017–2020),
 	 * the same object IWDOpcodes sets to 1 around its forced DisplayRollStringName
-	 * (IWDOpcodes.cpp:2954–2957) and the one the `EnableRollFeedback` ini setting fills
+	 * (IWDOpcodes.cpp:2956–2959) and the one the `EnableRollFeedback` ini setting fills
 	 * (unhardcoded/shared/defaults.ini:10). It arrives on this bag as the value-form getter
 	 * `getDictionary(name, def)` — W19-S3-02. A bag *without* it used to answer a silent 0
 	 * through `?.` + `??`, which reads as "the setting is off" and silences every roll
@@ -494,7 +494,7 @@ export class DisplayMessage {
 		}
 	}
 
-	/** DisplayRollStringName (DisplayMessage.h:128–137) — fmt::format collapse
+	/** DisplayRollStringName (DisplayMessage.h:129–138) — fmt::format collapse
 	 * to sequential {} substitution. */
 	displayRollStringName(stridx, color, speaker, ...args) {
 		if (this.enableRollFeedback()) {

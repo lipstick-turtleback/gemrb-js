@@ -191,7 +191,7 @@ test("isValidStoreItem: the bag-deposit refusal counts the conditional entry (W1
 	});
 	// Capacity 1 and one conditional entry in stock ⇒ the bag is full. Upstream does not
 	// collapse that to None: :7263–7265 answers `(ret | Capacity) & ~Sell`, so the caller still
-	// sees Capacity and the cleared Sell (GUIScript.cpp:7248–7265; the port's bag-only `None`
+	// sees Capacity and the cleared Sell (GUIScript.cpp:7266–7283; the port's bag-only `None`
 	// arm was STORE17-F8 / ST26-1, r2116). Without the Game on that bag the entry is invisible,
 	// the count is 0 and the deposit is accepted.
 	const full = session.isValidStoreItem(shopper, DEPOSIT, 0);

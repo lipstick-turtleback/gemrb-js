@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/world/party-rest.md — the parts of the rest law the engine
 // suite does not already pin in r1594-game-rest-cluster.test.js / rest-interrupt.test.js:
-// the item-recharge vector (Inventory.cpp:2070–2091), the roster order and CastOnRest
-// placement (Game.cpp:1849–1911), the Enemies boundary (Game.cpp:1784–1792) and the
-// pre-rest script walk (GUIScript.cpp:11536–11574).
+// the item-recharge vector (Inventory.cpp:2094–2115), the roster order and CastOnRest
+// placement (Game.cpp:1887–1950), the Enemies boundary (Game.cpp:1807–1815) and the
+// pre-rest script walk (GUIScript.cpp:11552–11594).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GAME_TOB, Game, RestChecks } from "@gemrb-js/engine/core/Game.js";
@@ -15,7 +15,7 @@ import { IE_ITEM_RECHARGE, ITMExtHeader, Item } from "@gemrb-js/formats/core/Ite
 import { Point } from "@gemrb-js/formats/core/Region.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
-/** Inventory.cpp:2070–2091 — one slot whose header declares `charges` and a recharge mask. */
+/** Inventory.cpp:2094–2115 — one slot whose header declares `charges` and a recharge mask. */
 function makeInventory(slots, items) {
 	const inv = new Inventory({ getItem: (ref) => items[ref] ?? null, querySlotType: () => 0 });
 	inv.setInventoryType(ieInventoryType.HEAP);
@@ -23,7 +23,7 @@ function makeInventory(slots, items) {
 	return inv;
 }
 
-test("ChargeAllItems recharges by the partial-rest budget, capped per slot (Inventory.cpp:2070–2091)", () => {
+test("ChargeAllItems recharges by the partial-rest budget, capped per slot (Inventory.cpp:2094–2115)", () => {
 	const itm = new Item();
 	itm.extHeaders = [
 		Object.assign(new ITMExtHeader(), {
@@ -41,7 +41,7 @@ test("ChargeAllItems recharges by the partial-rest budget, capped per slot (Inve
 		],
 		{ WAND: itm, PLAIN: plain },
 	);
-	// partial rest passes 10 × hours (Actor.cpp:9321 remaining = hours * 10): 20 for 2 h
+	// partial rest passes 10 × hours (Actor.cpp:9395 remaining = hours * 10): 20 for 2 h
 	inv.chargeAllItems(20);
 	assert.equal(inv.Slots[0].Usages[0], 23, "min(uint16(3 + min(20, 30)), 30)");
 	assert.equal(inv.Slots[1].Usages[0], 2, "header without the recharge bit is skipped");
@@ -54,7 +54,7 @@ test("ChargeAllItems recharges by the partial-rest budget, capped per slot (Inve
 	assert.equal(inv.Slots[0].Usages[0], 30, "the Charges cap is idempotent");
 });
 
-/** Game.cpp:1849–1911 — a party of three, some of them dead. */
+/** Game.cpp:1887–1950 — a party of three, some of them dead. */
 function makeRestGame(dead = []) {
 	const trace = [];
 	let next = 0;
@@ -99,9 +99,9 @@ function makeRestGame(dead = []) {
 	return { game, trace };
 }
 
-test("recovery walks the roster backwards and casts on rest once, before the first Rest (Game.cpp:1882–1900)", () => {
+test("recovery walks the roster backwards and casts on rest once, before the first Rest (Game.cpp:1920–1939)", () => {
 	// Heal passes the hp argument (1 here), Rest the credited 8 hours, and a complete
-	// pass (no interrupt) emits PartyRested per actor (Game.cpp:1865–1905).
+	// pass (no interrupt) emits PartyRested per actor (Game.cpp:1903–1944).
 	const done = (index) => [
 		["heal", index, 1],
 		["rest", index, 8],
@@ -122,11 +122,11 @@ test("recovery walks the roster backwards and casts on rest once, before the fir
 			// every living member rests, wherever the dead one stands (LIVING-1)
 			`dead slot ${dead.join(",") || "none"}`,
 		);
-		assert.equal(trace.at(-1), "map:partyrested", "the area also gets PartyRested (Game.cpp:2003)");
+		assert.equal(trace.at(-1), "map:partyrested", "the area also gets PartyRested (Game.cpp:2032)");
 	}
 });
 
-test("GetPartySize(true) and GetPC(i, true) both count the living only (Game.cpp:222–237, 510–523)", () => {
+test("GetPartySize(true) and GetPC(i, true) both count the living only (Game.cpp:222–240, 510–523)", () => {
 	const { game } = makeRestGame([1]);
 	assert.equal(game.getPartySize(true), 2, "two living PCs");
 	assert.equal(game.getPartySize(), 3, "three roster slots");
@@ -134,7 +134,7 @@ test("GetPartySize(true) and GetPC(i, true) both count the living only (Game.cpp
 	assert.equal(game.getPC(2, true), null);
 });
 
-test("the Enemies limb: distance 400 inclusive, EA strictly above EVILCUTOFF (Game.cpp:1784–1792)", () => {
+test("the Enemies limb: distance 400 inclusive, EA strictly above EVILCUTOFF (Game.cpp:1807–1815)", () => {
 	const mk = (distance, ea) => {
 		const game = new Game({});
 		const map = new AreaMap("AR0000", null, { game });
@@ -149,7 +149,7 @@ test("the Enemies limb: distance 400 inclusive, EA strictly above EVILCUTOFF (Ga
 			fxqueue: { hasEffect: () => null },
 		};
 		game.pcs.push(leader);
-		// Map.cpp:1755–1766 — a scheduled, unremoved actor at `distance` with `ea`
+		// Map.cpp:1737–1748 — a scheduled, unremoved actor at `distance` with `ea`
 		map.actors.push({
 			Pos: new Point(distance, 0),
 			schedule: () => true,
@@ -173,7 +173,7 @@ test("the Enemies limb: distance 400 inclusive, EA strictly above EVILCUTOFF (Ga
 	);
 });
 
-test("pre-rest scripts walk backwards, skip absent rows and honour the ToB column (GUIScript.cpp:11536–11574)", () => {
+test("pre-rest scripts walk backwards, skip absent rows and honour the ToB column (GUIScript.cpp:11552–11594)", () => {
 	const pdialog = new Table(
 		"2DA V1.0\n*\nDREAM_SCRIPT_FILE 25DREAM_SCRIPT_FILE\n" +
 			"A DREAM_A TAB_A\nB * TAB_B\nC NONE TAB_C\nD DREAM_D TAB_D\n",

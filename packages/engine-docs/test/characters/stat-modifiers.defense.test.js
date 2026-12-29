@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins the GetDefense limbs the resist sibling leaves open (Actor.cpp:7219–7319):
+// Pins the GetDefense limbs the resist sibling leaves open (Actor.cpp:7259–7359):
 // the weapon-style row (:7246–7263) driven through the shipped stylbonu.2da,
 // the AC-total/bypass arms (:7265–7278) on a real ArmorClass, the full
 // damage-type fold (:7223–7243) and the unsigned backstab gate (:7290–7291).
@@ -63,7 +63,7 @@ function actorOf({ third = false, ac = null, svc = {} } = {}) {
 		isReverseToHit: () => true,
 		stateInvisible: IE.STATE_INVISIBLE,
 		resolveEffect: () => -1,
-		// the real seam shape (Actor.js:3159): the SUBJECT answers for itself
+		// the real seam shape (Actor.js:3154): the SUBJECT answers for itself
 		isInvisibleTo: (subject, checker, flags) => !!subject?.isInvisibleTo?.(checker, flags),
 		...svc,
 	});
@@ -118,7 +118,7 @@ test("the style row: single weapon on all AC, sword-and-shield on missiles only 
 	third.Modified[IE.IE_PROFICIENCYSWORDANDSHIELD] = 2;
 	assert.equal(third.getDefense(4, 0, null), 0);
 	assert.deepEqual(thirdCalls, []);
-	// GetStars masks 0x07 and caps at 3 (Actor.cpp:6852–6857, Actor.h:177,222), so
+	// GetStars masks 0x07 and caps at 3 (Actor.cpp:6892–6897, Actor.h:177,222), so
 	// a "3-star" single-weapon fighter reads the absent -3 row and gains nothing.
 	const stars = actorOf({ svc: styleSeams({ calls: [], used: false }) });
 	for (const [raw, expected] of [

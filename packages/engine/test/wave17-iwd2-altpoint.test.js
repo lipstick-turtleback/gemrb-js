@@ -2,7 +2,7 @@
 // wave 17 S2-01 — the IWD2 info-point AlternatePoint, written as well as read.
 //
 // `GetInfoPoint` reads the two dwords only for games that set `IWD2_SCRIPTNAME`, after `UsePoint`
-// (AREImporter.cpp:592–600), and `PutInfoPoint` writes them back under the same feature check
+// (AREImporter.cpp:583–591), and `PutInfoPoint` writes them back under the same feature check
 // (:2150–2153: two dwords then 28 reserved bytes, where every other game writes a 36-byte fill).
 // The port's reader had both halves; the *export* record dropped the value and the writer's feature
 // flag was never set by a production caller, so an IWD2 area change or save wrote 0,0 into every

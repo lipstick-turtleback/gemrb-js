@@ -1,6 +1,6 @@
 // Synthetic pins for Actor::GetActorNameByID (null -> "<NULL>") + Disabled (no
 // cant-use effect -> ieStrRef::INVALID, the unsigned all-ones word — see r2140/INV-8:
-// Actor.cpp:10245–10262 returns `ieStrRef::INVALID` and Interface.cpp:2957 tests it).
+// Actor.cpp:10319–10336 returns `ieStrRef::INVALID` and Interface.cpp:2962 tests it).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";

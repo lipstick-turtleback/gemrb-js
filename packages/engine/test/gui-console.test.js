@@ -12,7 +12,7 @@ import { TextArea } from "../src/core/GUI/TextArea.js";
 
 /** A real console receives its font from the CHU (TextEdit::SetFont → the
  * container); tests supply the same seam so layout — and therefore
- * DeleteContentsInRect — works (TextContainer.cpp:588–610). */
+ * DeleteContentsInRect — works (TextContainer.cpp:596–618). */
 const stubFont = () => {
 	const font = new Font(null, 10, 8);
 	for (let c = 32; c < 127; c++) font.createGlyphForCharSprite(c, { Frame: { w: 5, h: 8, y: 8 } });

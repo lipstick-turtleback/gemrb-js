@@ -3,10 +3,10 @@
 // the one number this page got backwards: `ReadInventory(act, 50)` is a SLOT COUNT, not a byte
 // size, and an item entry is 20 bytes on disc. The three siblings cannot see it: cre-v2-2.test.js
 // chains the page's own offsets, cre-v2-2.oracle.test.js checks eight landmarks and
-// cre-v2-2.strides.test.js walks GetActorIWD2's read stream (CREImporter.cpp:1463–1681) — the
+// cre-v2-2.strides.test.js walks GetActorIWD2's read stream (CREImporter.cpp:1467–1685) — the
 // dispatch switch at :887–905 and ReadInventory at :1088–1145 sit outside all three spans.
 //
-// Oracle: `CREImporter::GetActor` dispatch (`CREImporter.cpp:887–905`), `ReadInventory`
+// Oracle: `CREImporter::GetActor` dispatch (`CREImporter.cpp:891–909`), `ReadInventory`
 // (`:1088–1145`, the item seek at `:1125–1126`, the core read at `:1128`).
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -24,7 +24,7 @@ function lines() {
 	return { text, at: (n) => text[n - 1] ?? "" };
 }
 
-test("the version dispatch assigns 38/46/50/38 slots (CREImporter.cpp:887–905)", { skip }, () => {
+test("the version dispatch assigns 38/46/50/38 slots (CREImporter.cpp:891–909)", { skip }, () => {
 	const { text } = lines();
 	const body = text.slice(886, 911).join("\n"); // :887–911, the whole switch
 	// Sandwiched between the case label and its `GetActor*` call, so the number cannot be mistaken
@@ -54,29 +54,29 @@ test("the version dispatch assigns 38/46/50/38 slots (CREImporter.cpp:887–905)
 test("ReadInventory takes a slot count and allocates one more for the fist", { skip }, () => {
 	const { at } = lines();
 	assert.match(
-		at(1088),
+		at(1092),
 		/void CREImporter::ReadInventory\(Actor\* act, size_t slotCount\)/,
 		"the parameter is a count, not a byte size",
 	);
-	assert.match(at(1090), /SetSlotCount\(slotCount \+ 1\);/, "the fist slot is added, not saved");
+	assert.match(at(1094), /SetSlotCount\(slotCount \+ 1\);/, "the fist slot is added, not saved");
 	assert.match(
-		at(922),
+		at(926),
 		/ReadInventory\(act, inventorySize\)/,
 		"the dispatch size is passed straight in",
 	);
 	// 2-byte indices, one per slot: that is why the count is also the index-array length.
-	assert.match(at(1094), /std::vector<ieWord> indices\(slotCount\)/, "one u16 index per slot");
+	assert.match(at(1098), /std::vector<ieWord> indices\(slotCount\)/, "one u16 index per slot");
 });
 
 test("an item entry is 20 bytes on disc, whatever the slot count is", { skip }, () => {
 	const { at } = lines();
 	assert.match(
-		at(1125),
+		at(1129),
 		/20 is the size of CREItem on disc \(8\+2\+3x2\+4\)/,
 		"upstream states the stride and its decomposition",
 	);
-	assert.match(at(1126), /ItemsOffset \+ index \* 20/, "the seek uses 20, not the slot count");
-	assert.match(at(1128), /core->ReadItem\(str\)/, "and the core reads exactly that one record");
+	assert.match(at(1130), /ItemsOffset \+ index \* 20/, "the seek uses 20, not the slot count");
+	assert.match(at(1132), /core->ReadItem\(str\)/, "and the core reads exactly that one record");
 });
 
 test("the page states slots where the oracle means slots and 20 bytes where it means bytes", () => {
@@ -86,8 +86,8 @@ test("the page states slots where the oracle means slots and 20 bytes where it m
 	assert.ok(inventoryRow, "§1 still has the inventory-size row");
 	assert.match(inventoryRow, /50 slots/, "the 50 is a slot count");
 	assert.doesNotMatch(inventoryRow, /50\*\* bytes per item/, "and is not a per-item byte size");
-	assert.match(inventoryRow, /CREImporter\.cpp:902/, "the row names its oracle line");
-	assert.match(inventoryRow, /:1088–1090/, "and the allocation it turns into");
+	assert.match(inventoryRow, /CREImporter\.cpp:906/, "the row names its oracle line");
+	assert.match(inventoryRow, /:1092–1094/, "and the allocation it turns into");
 	assert.match(page, /\*\*20 bytes\*\* on disc/, "§3 still states the 20-byte item entry");
 	assert.match(page, /ItemsOffset \+ index × 20/, "with the oracle's own seek expression");
 	// A reader must not find the retracted sentence anywhere on the page.
@@ -98,9 +98,9 @@ test("the slot region is slotCount×2 + 4 bytes: 80 for BG2's 38, 104 for IWD2's
 	skip,
 }, () => {
 	const { at } = lines();
-	// The two scalars after the index array (CREImporter.cpp:1107–1109) are what makes it +4.
-	assert.match(at(1107), /ReadScalar\(eqslot\)/, "signed equipped slot");
-	assert.match(at(1109), /ReadWord\(eqheader\)/, "equipped header");
+	// The two scalars after the index array (CREImporter.cpp:1111–1113) are what makes it +4.
+	assert.match(at(1111), /ReadScalar\(eqslot\)/, "signed equipped slot");
+	assert.match(at(1113), /ReadWord\(eqheader\)/, "equipped header");
 	const region = (slotCount) => slotCount * 2 + 2 + 2;
 	assert.equal(region(38), 80, "classic BG2");
 	assert.equal(region(50), 104, "IWD2");

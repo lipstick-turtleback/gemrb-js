@@ -66,7 +66,7 @@ test("loaded maps prefer the latest matching resref and master insertion preserv
 			return name === "missing" ? null : spy(new AreaMap(name, tiles(), { masterArea: true }));
 		},
 	});
-	// GetMap(change) calls the area's ChangeMap(IsDay()) (Game.cpp:700)
+	// GetMap(change) calls the area's ChangeMap(IsDay()) (Game.cpp:703)
 	function spy(area) {
 		area.changeMap = (day) => entries.push(["enter", area.getScriptRef(), day]);
 		return area;

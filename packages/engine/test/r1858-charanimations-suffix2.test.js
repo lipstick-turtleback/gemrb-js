@@ -1,4 +1,4 @@
-// CharAnimations::AddLRSuffix2 (CharAnimations.cpp:2246–2309) and AddMMR2Suffix
+// CharAnimations::AddLRSuffix2 (CharAnimations.cpp:2384–2447) and AddMMR2Suffix
 // (:2512–2583) — the two suffix builders the symbol scan found without a suite naming
 // them (r1858, §7.2 item 4). Both are reachable only through GetAnims' AnimCode switch:
 // FOUR_FILES_2 (BG2 four-file LR) and TWO_FILES_3B (IWD-style MM) respectively, so no

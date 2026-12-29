@@ -7,7 +7,7 @@ can set `InterruptCasting` while the actor has a stored spell target
 or a valid target point. The disruption check borrows the spell,
 copies its level as a signed int, and releases it before rolling.
 A missing spell ends the check before the roll
-(`Actor.cpp:4116–4138,4144–4156,4489–4496`).
+(`Actor.cpp:4154–4176,4182–4194,4527–4534`).
 
 ## Damage-time check
 
@@ -29,14 +29,14 @@ consume a draw they never read, while a missing `concentr.2da` returns
 before that second draw. The Constitution
 bonus is half the signed stat truncated toward zero, minus five.
 IWD2 grants four for Combat Casting and ten for the Driven flag
-(`Actor.cpp:4156–4198`).
+(`Actor.cpp:4194–4236`).
 
 ## Consuming the result
 
-`InterruptSpellcasting` (`GSUtils.cpp:2191–2233`) is what reads the flag:
+`InterruptSpellcasting` (`GSUtils.cpp:2220–2262`) is what reads the flag:
 `SpellCore` calls it twice, once on the duration path and once before the
-target dispatch (`:2380,2386`), and `SpellPointCore` does the same
-(`:2500,2505`). Party members receive Spell Disrupted and other casters
+target dispatch (`:2412,2386`), and `SpellPointCore` does the same
+(`:2535,2505`). Party members receive Spell Disrupted and other casters
 receive Spell Failed with their name. Both paths play the Spell Disrupted
 verbal response. The separate target check can abort on a dead actor
 when header zero does not target corpses. It excludes petrified and
@@ -50,11 +50,11 @@ five feet of an enemy. It rolls before borrowing the spell, reads
 the level as a signed int, and releases the borrow before giving
 feedback. A missing spell passes the check. The roll plus
 Concentration and the Combat Casting bonus must meet or exceed
-`15 + spell level` (`Actor.cpp:11582–11619`). Two early exits matter and
+`15 + spell level` (`Actor.cpp:11656–11693`). Two early exits matter and
 differ from the disruption rule: a `SPECF_DRIVEN` caster passes outright
 (no roll at all), and so does a caster with no enemy inside five feet —
 while in `CheckSpellDisruption` the Driven flag merely adds ten
-(`Actor.cpp:11586,11590` against `:4189–4191`).
+(`Actor.cpp:11660,11664` against `:4227–4229`).
 
 ## Does a disrupted cast consume the slot?
 
@@ -63,28 +63,28 @@ refund it. The order is what makes this a law rather than an accident.
 
 Depletion happens at **cast start**. `Scriptable::CastSpell` calls
 `Actor::HandleCastingStance` before it asserts the target
-(`Scriptable.cpp:1301–1311`); `HandleCastingStance` (`Actor.cpp:4201–4213`)
+(`Scriptable.cpp:1304–1314`); `HandleCastingStance` (`Actor.cpp:4239–4251`)
 passes `HS_DEPLETE` into `spellbook.HaveSpell(spellResRef, HS_DEPLETE)`, and the
 ResRef overload `Spellbook::HaveSpell(const ResRef&, ieDword)`
-(`Spellbook.cpp:281–301`) **depletes the first matching memorized record as a
+(`Spellbook.cpp:280–300`) **depletes the first matching memorized record as a
 side effect of the lookup** — `DepleteSpell(ms.get())` clears `Flags`
-(`:950–958`), and a sorcerer book also spends a slot through `DepleteLevel`
-(`:294`). The lookup is not a question; it is the charge.
+(`:925–933`), and a sorcerer book also spends a slot through `DepleteLevel`
+(`:293`). The lookup is not a question; it is the charge.
 
-`CastSpellPoint` makes the same call too (`Scriptable.cpp:1264–1272`), although
-it has already cleared `objects.LastTargetPos` itself (`:1266–1267`) and only
-records the new point after the stance has run (`:1284`), so a cast at a
+`CastSpellPoint` makes the same call too (`Scriptable.cpp:1267–1275`), although
+it has already cleared `objects.LastTargetPos` itself (`:1269–1270`) and only
+records the new point after the stance has run (`:1287`), so a cast at a
 position spends the slot exactly like a cast at an actor.
 
 The interrupt is decided much later. `SpellCore` calls `CastSpell` (`:2367`) and
 only then asks `InterruptSpellcasting` (`:2380`/`:2386`); the disruption branch
-(`GSUtils.cpp:2197–2205`) prints Spell Disrupted (party) or Spell Failed (others),
+(`GSUtils.cpp:2226–2234`) prints Spell Disrupted (party) or Spell Failed (others),
 plays the verbal, and returns `true`. The caller zeroes the parameter, calls
-`ReleaseCurrentAction()` (`Scriptable.cpp:494–504`) and returns, so `CastSpellEnd`
-(`GSUtils.cpp:2394`) never runs: the spell is not delivered and nothing touches
+`ReleaseCurrentAction()` (`Scriptable.cpp:497–507`) and returns, so `CastSpellEnd`
+(`GSUtils.cpp:2426`) never runs: the spell is not delivered and nothing touches
 the book. `SpellPointCore` is the same shape one call later — `CastSpellPoint`
-`(:2488)`, the two interrupt checks `(:2500,2505)`, `CastSpellPointEnd`
-`(:2512)` — so a point cast loses its slot identically.
+`(:2523)`, the two interrupt checks `(:2535,2505)`, `CastSpellPointEnd`
+`(:2547)` — so a point cast loses its slot identically.
 
 Four consequences follow, and each is pinned:
 
@@ -93,12 +93,12 @@ Four consequences follow, and each is pinned:
 - an uninterrupted cast spends the same slot, so disruption costs the player the
   spell, not an extra slot on top;
 - a cast with `SC_DEPLETE` clear spends nothing, because `HaveSpell` returns
-  before `DepleteSpell` when `HS_DEPLETE` is not in `flags` (`:291`) — those are
+  before `DepleteSpell` when `HS_DEPLETE` is not in `flags` (`:289`) — those are
   the engine's own scripted casts;
 - `HandleCastingStance`'s guard _refuses_ a depleting cast of a spell the book
-  does not have (`CastSpell` returns -1, `Scriptable.cpp:1306–1309`) — unless the
+  does not have (`CastSpell` returns -1, `Scriptable.cpp:1309–1312`) — unless the
   rules are third-edition, which is the IWD2 exception the oracle's comment
-  spells out (`Actor.cpp:4203–4204`).
+  spells out (`Actor.cpp:4241–4242`).
 
 [`spell-disruption.deplete.test.js`](../../test/magic/spell-disruption.deplete.test.js)
 pins all of it through the real `Spellbook` and `Actor.handleCastingStance` plus
@@ -114,23 +114,23 @@ The action resolver prefers its explicit resource reference, or
 decodes the numeric spell type and ID. It checks the resulting SPL
 source before the action proceeds. The caller that needs the parsed
 record performs its own lookup and release
-(`GSUtils.cpp:151–165` is the name resolver; the borrow a caller needs is
-`SpellCore`'s own `gamedata->GetSpell`/`FreeSpell` pair at `:2307,2316,2324,2329,2337,2349`,
-not inside the `:2236–2263` head).
+(`GSUtils.cpp:149–163` is the name resolver; the borrow a caller needs is
+`SpellCore`'s own `gamedata->GetSpell`/`FreeSpell` pair at `:2339,2316,2324,2329,2337,2349`,
+not inside the `:2265–2292` head).
 
 ## Miscast chance and Spellcraft
 
 The priest and wizard miscast chances are `Actor::GetSpellFailure`
-(`Actor.cpp:2339–2362`) and use unsigned 32-bit addition throughout.
-Domination adds a flat **100** to either base (`:2342`). Deafness adds
+(`Actor.cpp:2342–2365`) and use unsigned 32-bit addition throughout.
+Domination adds a flat **100** to either base (`:2345`). Deafness adds
 **20**, and a further **30 on every engine that is not IWD2** — 50 there,
 20 on IWD2, which is what the oracle's own comment says and a per-game
-branch worth remembering (`:2346–2349`). Blink is _not_ in this function;
-its 20 % is a separate effect, says the comment on `:2344`. For wizard
-spells only (`:2349` returns the base untouched otherwise) the total armor
+branch worth remembering (`:2349–2352`). Blink is _not_ in this function;
+its 20 % is a separate effect, says the comment on `:2347`. For wizard
+spells only (`:2352` returns the base untouched otherwise) the total armor
 failure is reduced by the Armored Arcana feat — `armor < feat` pins it to
 zero, else `armor -= feat` — and added at five percentage points per
-remaining point, `return base + armor * 5` (`:2351–2361`). Because both
+remaining point, `return base + armor * 5` (`:2354–2364`). Because both
 terms are `ieDword`, a stored negative modifier and an equal positive
 penalty wrap to a chance of zero: a base of `0xfffffffb` (−5) plus one
 armor point is exactly 0, not −0.
@@ -148,7 +148,7 @@ lucky plus an always-drawn plain d20), and the `freeSpell` release on every path
 that found the spell.
 
 IWD2 Spellcraft is a different check with a different gate
-(`Scriptable.cpp:1180–1215`). It runs only when this scriptable is
+(`Scriptable.cpp:1183–1218`). It runs only when this scriptable is
 third-edition, a caster is passed, that **caster** is not party-controllable
 (`GetStat(IE_EA) > EA_CONTROLLABLE`, i.e. neutral or hostile — not the same
 thing as "hostile") and there is an area. The search is

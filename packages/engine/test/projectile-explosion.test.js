@@ -1,4 +1,4 @@
-// Synthetic pin for Projectile::SpawnChildren (Projectile.cpp:1675–1712): the spread
+// Synthetic pin for Projectile::SpawnChildren (Projectile.cpp:1665–1702): the spread
 // child count derives from the explosion radius (+15)/16 with APF multipliers, and
 // APF_FILL expires previous children so they don't accumulate.
 // SPDX-License-Identifier: GPL-2.0-or-later

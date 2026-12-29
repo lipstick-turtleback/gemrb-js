@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins for the fonts.2da layer: Interface::LoadFonts (Interface.cpp:1246–1286),
-// Interface::GetFont (Interface.cpp:1665–1672) and the TextFont/ButtonFont ini
-// defaults (Interface.cpp:1518, :1522 → GetTextFont/GetButtonFont :1674–1682).
+// Pins for the fonts.2da layer: Interface::LoadFonts (Interface.cpp:1248–1288),
+// Interface::GetFont (Interface.cpp:1670–1677) and the TextFont/ButtonFont ini
+// defaults (Interface.cpp:1519, :1522 → GetTextFont/GetButtonFont :1674–1682).
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -82,7 +82,7 @@ test("LoadFonts maps RESREF -> Font; GetFont resolves case-insensitively", async
 	]);
 });
 
-test("missing fonts.2da is fatal (Interface.cpp:1249 ThrowException)", async () => {
+test("missing fonts.2da is fatal (Interface.cpp:1251 ThrowException)", async () => {
 	await assert.rejects(() => loadFonts({ loadTable: () => null }), /Cannot find fonts\.2da\./);
 });
 
@@ -206,7 +206,7 @@ test("unresolvable FONT_NAME is fatal and names both resrefs (Logging.h:37–43)
 	);
 });
 
-test("GetFont miss returns null (Interface.cpp:1671)", () => {
+test("GetFont miss returns null (Interface.cpp:1676)", () => {
 	assert.equal(getFont("GRBTSTMISSING"), null);
 	assert.equal(getFont(""), null);
 });
@@ -222,7 +222,7 @@ test("reloading the same RESREF replaces the map entry (std::map assign)", async
 	assert.equal(getFont("GRBTST4").marker, "second");
 });
 
-test("GetTextFont/GetButtonFont follow the ini resrefs (Interface.cpp:1518, :1522, :1674–1682)", async () => {
+test("GetTextFont/GetButtonFont follow the ini resrefs (Interface.cpp:1519, :1522, :1674–1682)", async () => {
 	await loadFonts({
 		loadTable: () =>
 			fakeTable([

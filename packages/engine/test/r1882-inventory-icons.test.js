@@ -2,7 +2,7 @@
 // (InventoryCommon.py:1092–1097, the GemRB-demo pair) and its icon block
 // (:1145–1152, IWD2's magical shimmer + the horizontal flag), plus the
 // `bam3ResRef` third-icon parameter of `Button.SetItemIcon`
-// (GUIScript.cpp:6513, :6585–6588) that the shimmer needs.
+// (GUIScript.cpp:6531, :6585–6588) that the shimmer needs.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -65,7 +65,7 @@ function makeHarness({ gameType = "bg2ee", enchantment = 0, itemType = 0 } = {})
 
 const occupied = (over = {}) => ({ ItemResRef: "SW1H01", Usages0: 1, Flags: 0, ...over });
 
-test("setItemIcon: a bam3ResRef is stacked over the item icon (GUIScript.cpp:6585–6588)", () => {
+test("setItemIcon: a bam3ResRef is stacked over the item icon (GUIScript.cpp:6603–6606)", () => {
 	const stacked = [];
 	const btn = {
 		setFlags: () => {},
@@ -174,10 +174,10 @@ test("UpdateInventorySlot: an unknown item is refused and logged, leaving the pi
 	assert.equal(btn.tooltip, "", "and no tooltip was set");
 });
 
-// r2092 — GUIScript.cpp:6535–6539: `case 2` stacks the four description frames and *falls
+// r2092 — GUIScript.cpp:6553–6557: `case 2` stacks the four description frames and *falls
 // through* to `case 3`, whose whole body is `setpicture = false; Picture = nullptr;`. Type 3
 // therefore keeps what type 2 stacked; the port used to treat 3 as unported and wipe it.
-test("SetItemIcon: type 3 keeps the description icons type 2 stacked (GUIScript.cpp:6535–6539)", () => {
+test("SetItemIcon: type 3 keeps the description icons type 2 stacked (GUIScript.cpp:6553–6557)", () => {
 	const drawn = [];
 	const item = {
 		ItemResRef: "SW1H01",

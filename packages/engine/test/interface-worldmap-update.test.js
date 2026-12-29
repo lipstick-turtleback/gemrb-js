@@ -1,4 +1,4 @@
-// Interface::UpdateWorldMap (Interface.cpp:2624–2652): the new array replaces
+// Interface::UpdateWorldMap (Interface.cpp:2629–2657): the new array replaces
 // the store, WorldMapName[0] is re-armed, and previously existing areas keep
 // their status (SET). A failed stream/plugin open logs and leaves the old map.
 // SPDX-License-Identifier: GPL-2.0-or-later

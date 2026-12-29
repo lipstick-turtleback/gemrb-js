@@ -31,7 +31,7 @@ import { PixelFormatForSurface } from "./SDLPixelIterator.js";
 const versionOf = (pal) => pal?.getVersion?.()?.value ?? 0;
 const packed = (c) => c.packed();
 
-/** SDLVideoDriver::SetSurfacePalette (SDLVideo.cpp:487–499), SDL 2 branch. */
+/** SDLVideoDriver::SetSurfacePalette (SDLVideo.cpp:485–496), SDL 2 branch. */
 export function SetSurfacePalette(surf, pal, numcolors = 256) {
 	if (pal) {
 		return SDL.SDL_SetPaletteColors(surf.format.palette, pal, 0, numcolors) === 0;
@@ -235,7 +235,7 @@ export class SDLSurfaceSprite2D extends Sprite2D {
 			if (renderflags & BlitFlags.ALPHA_MOD && tint) {
 				// Port deviation (rule 25; TINTALPHA-1): .cpp:176–178 writes the tint's alpha over the palette's own,
 				// so art with soft edges (WRITHING.BAM) got a solid black ground. It is multiplied here, as
-				// SDL_SetTextureAlphaMod does for sprites without a palette (SDL20Video.cpp:466–470).
+				// SDL_SetTextureAlphaMod does for sprites without a palette (SDL20Video.cpp:467–471).
 				c.a = Math.trunc((c.a * tint.a) / 255);
 			}
 
@@ -386,9 +386,9 @@ export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 	 * Port deviation (owner directive 2026-12-12; not in the default GemRB build).
 	 * Upstream's non-GL build greys and sepias only paletted sprites, through
 	 * ShadePalette (.cpp:180–184). For `Bpp > 1` PrepareForRendering returns NONE
-	 * (:202–210), and only the GL shader's u_greyMode (SDL20Video.cpp:478–485) reaches
+	 * (:202–210), and only the GL shader's u_greyMode (SDL20Video.cpp:479–486) reaches
 	 * 32-bit textures. On EE the PVRZ tiles are 32-bit, so the pause grey
-	 * (Map.cpp:929–932) and AF_DREAM sepia missed the whole floor. Here the
+	 * (Map.cpp:911–914) and AF_DREAM sepia missed the whole floor. Here the
 	 * texture of a 32-bit sprite is shaded while it is drawn, as that shader does, with the
 	 * numbers of Pixels.h (ShaderGreyscale / ShaderSepia), and GREY/SEPIA are reported as
 	 * consumed. SHADEDRAW-1: a shaded copy of every tile in view held up the picture at each pause.
@@ -431,7 +431,7 @@ export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 			this.texFormat = SDL.SDL_QueryTexture(this.texture).format;
 			if (this.texture) textureReaper?.register(this, this.texture, this);
 			// Port deviation (rule 25; TWICESENT-1): the texture holds the surface as it is now. Upstream leaves a mark
-			// set by shading before the first draw (.cpp:205, :271), and the second draw sends the same pixels again.
+			// set by shading before the first draw (.cpp:205, :306), and the second draw sends the same pixels again.
 			// Here the constructor sets it too: C++ would not reach this class's OnSurfaceUpdate from there.
 			this.staleTexture = false;
 		} else if (this.staleTexture) {
@@ -483,7 +483,7 @@ export class SDLTextureSprite2D extends SDLSurfaceSprite2D {
 				return null;
 			}
 			if (fmt.RLE) {
-				// SDLVideoDriver::CreateSprite (SDLVideo.cpp:351–366): SDL2 decodes RLE first
+				// SDLVideoDriver::CreateSprite (SDLVideo.cpp:353–364): SDL2 decodes RLE first
 				const newfmt = Object.assign(Object.create(Object.getPrototypeOf(fmt)), fmt);
 				newfmt.RLE = false;
 				t = new SDLTextureSprite2D(

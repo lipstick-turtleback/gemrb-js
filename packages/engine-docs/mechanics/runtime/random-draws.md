@@ -97,7 +97,7 @@ Start from seed 5489 with no previous calls. Count words from one. The following
 
 ## Interval and dice API
 
-GemRB `core/RNG.h:33–93`, `core/Interface.cpp:2250–2265`. Inputs below are mathematical integers in representable ranges. Separate an API request from consumption of a raw word.
+GemRB `core/RNG.h:33–93`, `core/Interface.cpp:2255–2270`. Inputs below are mathematical integers in representable ranges. Separate an API request from consumption of a raw word.
 
 | Request                                                                | Action                                                                                                                           | Raw consumption                                    |
 | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
@@ -126,7 +126,7 @@ For an exact replay record the seed or generator state and cursor, library and m
 
 ## Script-visible randomness
 
-GemRB `core/GameScript/GameScript.cpp:1859–1878`, `core/GameScript/GameScript.h:349`, `core/GameScript/Triggers.cpp:2611–2633,3751–3764`, `core/Interface.cpp:3551–3570`. After checking sender, script and IF_ACTIVE, GameScript::Update assigns RAND<int>() to the shared RandomNumValue before iterating blocks. GetRumour refreshes the same value after obtaining a valid dialogue and before FindRandomState. A new script update can overwrite the value even in the same world tick. The port stores it on the ScriptRuntime. See [BCS dispatch](../scripting/bcs-interpreter.md#3-per-tick-evaluation).
+GemRB `core/GameScript/GameScript.cpp:1867–1886`, `core/GameScript/GameScript.h:356`, `core/GameScript/Triggers.cpp:2621–2643,3761–3774`, `core/Interface.cpp:3549–3568`. After checking sender, script and IF_ACTIVE, GameScript::Update assigns RAND<int>() to the shared RandomNumValue before iterating blocks. GetRumour refreshes the same value after obtaining a valid dialogue and before FindRandomState. A new script update can overwrite the value even in the same world tick. The port stores it on the ScriptRuntime. See [BCS dispatch](../scripting/bcs-interpreter.md#3-per-tick-evaluation).
 
 - For RandomNum, RandomNumGT and RandomNumLT, either argument ≤ 0 returns false. Otherwise compute v = 1 + (RandomNumValue modulo Range), taking the remainder **before** adding one. Compare v to Value by equality, strict greater-than or strict less-than. Value above Range is permitted. None of these comparisons draws again.
 - With shared value 17 and Range 6, v = 6. RandomNum(6,6), RandomNumGT(6,5) and RandomNumLT(6,7) all succeed. RandomNumGT(6,0) fails the argument check. A second range of 3 yields 3 from the same word. Treating these tests as independent probabilities gives the wrong branch frequencies.

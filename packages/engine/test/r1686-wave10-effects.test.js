@@ -7,11 +7,11 @@
 //   W10-FXA-9  the effects.ids opcodes ride a seam instead of a hard-coded BG2 row
 //              (Spell.cpp:129,239,307–312)
 //   W10-FXA-10 GetEffectBlock returns a real EffectQueue (Spell.cpp:189)
-//   W10-FXA-11 SetMemorizableSpellsCount narrows to ieWord (Spellbook.cpp:726,731–732)
+//   W10-FXA-11 SetMemorizableSpellsCount narrows to ieWord (Spellbook.cpp:725,730–731)
 //   W10-FXA-12 the Spellbook constructor initializes the statics (Spellbook.cpp:29–31)
 //   W10-FXA-13 Ticks2Ms comes from the time seam, and its absence is reported
 //              (Projectile.cpp:741)
-//   W10-FXA-14 the iwd2 magic-resistance roll line is displayed (EffectQueue.cpp:974–977)
+//   W10-FXA-14 the iwd2 magic-resistance roll line is displayed (EffectQueue.cpp:977–980)
 //   W10-FXA-15 a VEFObject with no game logs instead of throwing (VEFObject.cpp:29–32)
 //   W10-FXA-17 the boot's GameData services really supply the VVC seams (FXA-1's pin)
 //   W10-FXA-19 Effect.equals falls through to the resource compare (Effect.cpp:128–131)
@@ -213,7 +213,7 @@ test("W10-FXA-10: GetEffectBlock hands back a real EffectQueue (Spell.cpp:189)",
 	assert.equal(built.effects.length, 1);
 });
 
-test("W10-FXA-11: SetMemorizableSpellsCount narrows to ieWord (Spellbook.cpp:726,731–732)", () => {
+test("W10-FXA-11: SetMemorizableSpellsCount narrows to ieWord (Spellbook.cpp:725,730–731)", () => {
 	const book = new Spellbook();
 	book.getSpellMemorization(0, 2); // materialize pages 0..2 for book type 0
 	book.setMemorizableSpellsCount(70000, 0, 1, false);
@@ -243,7 +243,7 @@ test("W10-FXA-13: Ticks2Ms comes from the time seam, and its absence is reported
 	assert.equal(ticksToMs({ defaultTicksPerSec: 30 }), 33, "1000/tps, not a hard-coded 66");
 });
 
-test("W10-FXA-14: the iwd2 magic-resistance roll line is displayed (EffectQueue.cpp:974–977)", () => {
+test("W10-FXA-14: the iwd2 magic-resistance roll line is displayed (EffectQueue.cpp:977–980)", () => {
 	const shown = [];
 	const q = new EffectQueue({
 		iwd2fx: true,

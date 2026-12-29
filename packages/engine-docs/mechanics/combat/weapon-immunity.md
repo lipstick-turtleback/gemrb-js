@@ -8,18 +8,18 @@ Oracle: `core/Inventory.cpp`, `core/Interface.cpp` (SanitizeItem),
 (fx_immune_to_weapon). Engine pins: `batch276-effectqueue-immunity.test.js` (the `WeaponImmunity` gate) and `r1565-actor-modifyweapondamage.test.js` (the damage path). The first port (round 252) lived in the retired sim.
 `AdjustEnchantment` was verified and pinned where it belongs: the engine test
 `actor-verify.test.js` ("adjustEnchantment: creature-type override respects IDS,
-item type and hand filters"), against `Actor.cpp:9552–9615` and the port's
-`adjustEnchantment` (`Actor.js:1278`), called from `Actor.js:8429`.
+item type and hand filters"), against `Actor.cpp:9626–9689` and the port's
+`adjustEnchantment` (`Actor.js:1279`), called from `Actor.js:8409`.
 
 ## The weapon enchantment + item-flags model (op 120 prerequisite)
 
 - **Enchantment** — ITM general header `0x60` dword (`ITMImporter.cpp:182`), parsed
   by `plugins/ITMImporter/ITMImporter.js` into `Item.Enchantment` (was skipped
   before round 252).
-  `wi.enchantment = item->Enchantment` (`Inventory.cpp:1506`; a launcher and its ammo take the max, `:1494`, ported in `Inventory.js`).
-- **Item flags** — `wi.itemflags = weapon->Flags` (`Inventory.cpp:1444`), the
+  `wi.enchantment = item->Enchantment` (`Inventory.cpp:1520`; a launcher and its ammo take the max, `:1508`, ported in `Inventory.js`).
+- **Item flags** — `wi.itemflags = weapon->Flags` (`Inventory.cpp:1458`), the
   CREItem inventory flags. They are the ITM general flags (`0x18`) **shifted <<8**
-  into the `IE_INV_ITEM_*` space (`Interface.cpp:3336`, BG2 no-MAGICBIT branch:
+  into the `IE_INV_ITEM_*` space (`Interface.cpp:3335`, BG2 no-MAGICBIT branch:
   `item->Flags |= itm->Flags << 8`). So the bit values differ from the ITM
   `IE_ITEM_*` space by a factor of 256:
 
@@ -35,10 +35,10 @@ item type and hand filters"), against `Actor.cpp:9552–9615` and the port's
   (`packages/engine/src/core/Inventory.js:167–170`) and reads it back as
   `wi.itemflags = weapon.Flags` (`Inventory.js:1499`).
 
-## Effective enchantment — `Actor.cpp:9552–9615`
+## Effective enchantment — `Actor.cpp:9626–9689`
 
-`ModifyWeaponDamage` first calls `AdjustEnchantment` (`:9620`) and passes its
-result to `WeaponImmunity` (`:9621`). The adjustment is ordered:
+`ModifyWeaponDamage` first calls `AdjustEnchantment` (`:9694`) and passes its
+result to `WeaponImmunity` (`:9695`). The adjustment is ordered:
 
 1. Start with `wi.enchantment`.
 2. The first live `EnchantmentVsCreatureType` effect overrides it with
@@ -58,7 +58,7 @@ result to `WeaponImmunity` (`:9621`). The adjustment is ordered:
 the IDS/item/hand gates, override-then-bonus ordering, the original-enchantment
 threshold, unsigned wraparound, and the exact value received by `WeaponImmunity`.
 
-## op 120 Protection:Weapons — `FXOpcodes.cpp:3922`
+## op 120 Protection:Weapons — `FXOpcodes.cpp:3937`
 
 **Which table binds `0x78`?** None of the code: GemRB resolves the effect _by
 name_ (`static EffectRef fx_weapon_immunity_ref = { "Protection:Weapons", -1 }`,
@@ -76,7 +76,7 @@ pins all eight files and that unbound descriptor.
 decode `Parameter2` into `(level, mask, value)` and store them back as
 `Parameter1 / Parameter3 / Parameter4`; `FX_APPLIED` (record stays live). The port
 carries `fx.FirstApply` on the record, exactly like the C++. Modes (fallthrough
-pairs collapsed; 12 and 13 are a GemRB extension, `FXOpcodes.cpp:3921`):
+pairs collapsed; 12 and 13 are a GemRB extension, `FXOpcodes.cpp:3936`):
 
 | Parameter2 | level      | mask           | value         | blocks                    |
 | ---------- | ---------- | -------------- | ------------- | ------------------------- |
@@ -89,19 +89,19 @@ pairs collapsed; 12 and 13 are a GemRB extension, `FXOpcodes.cpp:3921`):
 | 10 / 11    | -1         | COLDIRON       | COLDIRON / 0  | cold-iron / non           |
 | 12 / 13    | -1         | Parameter1 / 0 | Parameter1    | custom mask+value / value |
 
-The decode stores `level` back as `(ieDword) level` (`FXOpcodes.cpp:3977`), so
-every mode that leaves the `int level = -1` initialiser alone (`:3926`) writes
+The decode stores `level` back as `(ieDword) level` (`FXOpcodes.cpp:3992`), so
+every mode that leaves the `int level = -1` initialiser alone (`:3941`) writes
 **4294967295** into `Parameter1`, not a signed −1. The port keeps the JS `-1`
 there; the only reader is the block's `(int) fx.Parameter1`
-(`EffectQueue.cpp:1994`), which the port mirrors with `| 0`, so both see −1.
+(`EffectQueue.cpp:1997`), which the port mirrors with `| 0`, so both see −1.
 The difference would only surface in code that serialises or compares a live
 op-120 record's raw field — recorded here, not changed.
 
-## The block — `EffectQueue::WeaponImmunity` (`EffectQueue.cpp:1988`)
+## The block — `EffectQueue::WeaponImmunity` (`EffectQueue.cpp:1991`)
 
 The scan is the **three-argument** overload — it takes the resolved opcode first
 (`EffectQueue.h:381`); `ModifyWeaponDamage` calls the two-argument wrapper
-(`EffectQueue.cpp:2011–2017`), which passes `fx_weapon_immunity_ref.opcode` and
+(`EffectQueue.cpp:2014–2020`), which passes `fx_weapon_immunity_ref.opcode` and
 so fixes the scan to the profile's `Protection:Weapons` number.
 
 For each live op-120 record: `magic=Parameter1`, `mask=Parameter3`,
@@ -109,10 +109,10 @@ For each live op-120 record: `magic=Parameter1`, `mask=Parameter3`,
 (`magic==0` blocks only enchantment 0; `magic>0` blocks `enchantment<=magic`;
 `magic==-1` blocks any) **AND** `(itemflags & mask)==value`. Ported as `EffectQueue.weaponImmunity` (`core/EffectQueue.js`).
 
-Wired into the melee damage path: `ModifyWeaponDamage` (`Actor.cpp:9621`) calls
+Wired into the melee damage path: `ModifyWeaponDamage` (`Actor.cpp:9695`) calls
 `WeaponImmunity(adjustedEnchantment, wi.itemflags)`; when true it sets `damage=0`,
 clears `critical`, and returns early — a party member also shows
-"WeaponIneffective" and autopauses UNUSABLE (`Actor.cpp:9671–9679`).
+"WeaponIneffective" and autopauses UNUSABLE (`Actor.cpp:9745–9753`).
 The engine's `Actor.modifyWeaponDamage` (`core/Scriptable/Actor.js`) does the same: it adjusts the enchantment, asks `fxqueue.weaponImmunity`, and on a block zeroes the damage and, for party members, shows `WeaponIneffective` (string or verbal constant).
 
 ## Deviations

@@ -68,9 +68,9 @@ test("Print: MIDDLE/BOTTOM offset y by the measured text height, and NO_CALC sub
 	const font = syntheticFont("ab");
 	const video = recordingVideo();
 	// Two lines of LineHeight 10 → measured height 20 in a 40-tall region: MIDDLE
-	// adds trunc((40 − 20)/2) = 10, BOTTOM adds 40 − 20 = 20 (Font.cpp:501–547).
+	// adds trunc((40 − 20)/2) = 10, BOTTOM adds 40 − 20 = 20 (Font.cpp:503–549).
 	// A glyph blits at lineY + glyph.pos.y, and pos.y = Baseline − sprite.Frame.y
-	// (Font.cpp:193–216), so the line origins are the blit y minus the baseline.
+	// (Font.cpp:193–218), so the line origins are the blit y minus the baseline.
 	const lineOrigins = (glyphs) =>
 		glyphs.filter((g, i) => i % 2 === 0).map((g) => g.y - font.Baseline);
 	font.print(new Region(0, 0, 100, 40), "ab\nab", IE_FONT_ALIGN_MIDDLE, null, video);
@@ -92,12 +92,12 @@ test("Print: MIDDLE/BOTTOM offset y by the measured text height, and NO_CALC sub
 	assert.equal(video.glyphs[0].y - font.Baseline, 0);
 	// Without NO_CALC the same call measures the text (here clipped to one line by
 	// the tiny width) and the offset differs — the flag is what changes the law:
-	// (12 − 10)/2 = 1, against the 0 above (Font.cpp:493–524).
+	// (12 − 10)/2 = 1, against the 0 above (Font.cpp:495–526).
 	video.glyphs.length = 0;
 	font.print(new Region(0, 0, 6, 12), "ab ab ab", IE_FONT_ALIGN_MIDDLE, null, video);
 	assert.equal(video.glyphs.length, 2, "the 6 px box clips the run to its first two glyphs");
 	assert.equal(video.glyphs[0].y - font.Baseline, 1, "mid-aligned on the measured 10 px line");
-	// An invalid region prints nothing at all (Font.cpp:493).
+	// An invalid region prints nothing at all (Font.cpp:495).
 	video.glyphs.length = 0;
 	assert.equal(font.print(new Region(0, 0, 0, 0), "ab", 0, null, video), 0);
 	assert.deepEqual(video.glyphs, []);
@@ -120,7 +120,7 @@ test("RenderText: a wrapped line resumes at the next word and charCount counts t
 			[5, 10],
 		],
 	);
-	assert.equal(consumed, 5, "linePos advanced past the skipped space (Font.cpp:373–386)");
+	assert.equal(consumed, 5, "linePos advanced past the skipped space (Font.cpp:375–388)");
 	assert.equal(point.y, 10, "the returned point is the top of the last rendered line");
 });
 
@@ -137,10 +137,10 @@ test("RenderText: the offscreen fast path skips renderLine but keeps the same la
 	assert.equal(consumedOff, consumedOn);
 	assert.deepEqual([b.y, a.y], [10, 10], "the second (last rendered) line starts at y=10");
 	// A trailing newline bumps the returned point by one more LineHeight
-	// (Font.cpp:388–394): the point names the top of the last *rendered* line.
+	// (Font.cpp:390–396): the point names the top of the last *rendered* line.
 	const trailing = new Point();
 	// Without the trailing newline the point would name line 0; the extra LineHeight
-	// pushes it to line 1 (Font.cpp:388–394).
+	// pushes it to line 1 (Font.cpp:390–396).
 	font.print(new Region(0, 0, 100, 40), "ab\n", 0, null, onscreen, trailing);
 	assert.equal(trailing.y, 10);
 });
@@ -150,13 +150,13 @@ test("RenderLine: kerning is subtracted before the glyph, and the atlas-index sk
 	font.kerning.set("65,66", 2);
 	const video = recordingVideo();
 	font.print(new Region(0, 0, 100, 10), "AB", 0, null, video);
-	// dp.x -= getKerningOffset(prev, cur) happens *before* the blit (Font.cpp:454),
+	// dp.x -= getKerningOffset(prev, cur) happens *before* the blit (Font.cpp:456),
 	// so B lands at 5 − 2 = 3.
 	assert.deepEqual(
 		video.glyphs.map((g) => g.x),
 		[0, 3],
 	);
-	// `currChar > AtlasIndex.size()` (Font.cpp:448) is an off-by-one: after A(65) and
+	// `currChar > AtlasIndex.size()` (Font.cpp:450) is an off-by-one: after A(65) and
 	// B(66) the dense index is 67 long, so C(67) is NOT skipped — it renders through
 	// GetGlyph's fallback — while D(68) is dropped and consumes no advance.
 	video.glyphs.length = 0;
@@ -251,7 +251,7 @@ test("the glyph atlas packs to the right of the previous glyph and starts a new 
 	assert.deepEqual(
 		[font.Atlas[0].SheetRegion.w, font.Atlas[0].segments.get(65).x],
 		[1024, 0],
-		"a page is 1024 wide and the glyph lands at its start (Font.cpp:193–216)",
+		"a page is 1024 wide and the glyph lands at its start (Font.cpp:193–218)",
 	);
 	// The next 1000-wide glyph cannot fit beside it → a second page, index 0 again.
 	const second = { Frame: { x: 0, y: 0, w: 1000, h: 8 }, pixels: new Uint8Array(1000 * 8 * 4) };

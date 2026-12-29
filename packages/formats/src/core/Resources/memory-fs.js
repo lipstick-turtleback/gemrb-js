@@ -45,7 +45,7 @@ export class MemoryFilesystem {
 		this.dirs = new Map();
 	}
 
-	/** mkdir: the parent must exist (VFS.cpp:439–456). */
+	/** mkdir: the parent must exist (VFS.cpp:457–474). */
 	makeDirectorySync(path) {
 		const dir = normalizePath(path);
 		if (this.isDirectorySync(dir)) return true;

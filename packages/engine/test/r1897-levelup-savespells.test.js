@@ -1,4 +1,4 @@
-// r1897 — `SaveNewSpells` (LevelUp.py:667–701), the Done press's spell commit: the wizard
+// r1897 — `SaveNewSpells` (LevelUp.py:658–692), the Done press's spell commit: the wizard
 // slots first (and only when that delta is positive), then the priest slots plus the
 // re-learn pass — which runs only for levels the book can actually memorize, because bonus
 // spells do not unlock a spell level (:684–687).

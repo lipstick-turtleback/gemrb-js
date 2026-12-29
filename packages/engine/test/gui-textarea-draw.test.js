@@ -2,7 +2,7 @@
 // Unit tests for TextArea/TextContainer/SpanSelector raster law (round 1102).
 // Pins: (1) ContentContainer::WillDraw narrows the clip by the margins and
 // TextContainer::DrawSelf prints inside that narrowed band — the pen carries
-// margin.top (TextContainer.cpp:293–341), so a glyph never lands above the clip;
+// margin.top (TextContainer.cpp:301–349), so a glyph never lands above the clip;
 // (2) the dialog option selector draws its own numbered rows below the state
 // text, inside the scrollview clip, never inside the container's band
 // (TextArea.cpp:18–71, 687–714).
@@ -95,4 +95,23 @@ test("numbered dialog options draw below the state text, not inside it", () => {
 	);
 	const first = optionRows[0];
 	assert.ok(first.y >= ta.selectOptions.frame.y + ta.selectOptions.margin.top);
+});
+
+test("option tint multiplies the printed foreground without changing the background (TextContainer.cpp:253–259)", () => {
+	const { video } = recordingVideo();
+	const font = synthFont();
+	const ta = new TextArea(new Region(0, 0, 200, 80), font);
+	ta.appendText("line");
+	ta.setSelectOptions([{ value: 1, text: "choice", tint: new Color(128, 255, 0, 128) }]);
+	const span = ta.selectOptions.textAtIndex(0);
+	span.setColors(new Color(201, 100, 77, 255), new Color(10, 11, 12, 13));
+	const printed = [];
+	font.print = (_region, text, _alignment, colors) => {
+		if (text === "choice") printed.push(colors);
+		return text.length;
+	};
+	ta.draw(video);
+	assert.equal(printed.length, 1);
+	assert.deepEqual(printed[0].fg, new Color(100, 100, 0, 128));
+	assert.deepEqual(printed[0].bg, new Color(10, 11, 12, 13));
 });

@@ -62,7 +62,7 @@ test("r1522: the GemRB.LoadWindow seam — host seam wins, a managerless boot lo
 		logger,
 	});
 	const svc = eng.guiScriptSvc();
-	// GUIScript.cpp:520–529 — the binding exists on the RunFunction facade.
+	// GUIScript.cpp:518–527 — the binding exists on the RunFunction facade.
 	assert.equal(typeof svc.loadWindow, "function");
 	// This boot attached no WindowManager (headless), so the canonical binding
 	// refuses with a log (rule 12) and returns null instead of throwing —

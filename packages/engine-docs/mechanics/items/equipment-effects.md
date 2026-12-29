@@ -37,7 +37,7 @@ JUST_EXPIRED tombstone.
 Records are plain V1 effect structs — the same 48-byte record every importer
 decodes (`EFFImporter.cpp:82–100`; "48 is the size of the feature block",
 `ITMImporter.cpp:246`). The equipping record `i` lives at
-`featuresOffset + 48 * (equippingOffset + i)` (`ITMImporter.cpp:246–253`: seek, then
+`featuresOffset + 48 * (equippingOffset + i)` (`ITMImporter.cpp:246–261`: seek, then
 read `count` records).
 V2 items store 64-byte EFF V2 records there; no supported disc uses that, so
 `parseItm` throws `UnsupportedFormatError` for `equippingCount > 0` on V2.
@@ -59,9 +59,9 @@ op-98 regen sits at index 21 (VAMPREG1/2 at 26) and op 173 at index 29
 ## 2. Equip: AddSlotEffects → GetEffectBlock(−1) → AddEffects
 
 `Inventory::EquipItem` ends with `if (effect) AddSlotEffects(slot)`
-(`Inventory.cpp:1063–1065`). `AddSlotEffects` (`:173–202`) finishes with
+(`Inventory.cpp:1072–1074`). `AddSlotEffects` (`:171–207`) finishes with
 `Owner->AddEffects(itm->GetEffectBlock(Owner, Owner->Pos, -1, index, 0))`
-(`:196`) — **usage −1 selects the equipping block** (positive usages
+(`:201`) — **usage −1 selects the equipping block** (positive usages
 select the item's spell/ability blocks).
 
 `Item::GetEffectBlock` (`Item.cpp:45–106`) iterates `equipping_features` for
@@ -75,7 +75,7 @@ usage −1 and stamps each record (`:62–64`):
 - `SourceFlags = 0` for negative usage.
 
 The records themselves were stamped at import: `SourceType = 1` (item) and
-`SourceRef` = the item resref (`ITMImporter.cpp:349–357`). Port:
+`SourceRef` = the item resref (`ITMImporter.cpp:357–365`). Port:
 `Item.getEffectBlock` (`core/Item.js:365`) stamps `InventorySlot`,
 `CasterLevel`, `CasterID` and `SourceFlags` on each record and fixes
 `Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1408–1433`)
@@ -86,7 +86,7 @@ hardcoded 10 (r1689 W10-ITEM-15).
 **The block is split before the owner ever sees it.** Each record is stamped
 and then `EffectQueue::OverrideTarget` may rewrite any non-PRESET target to
 PRESET when the opcode table carries `EFFECT_PRESET_TARGET` (`Item.cpp:76–78`,
-`EffectQueue.cpp:2332–2338`) — that rewrite happens **before** the SELF test,
+`EffectQueue.cpp:2335–2341`) — that rewrite happens **before** the SELF test,
 so an overridden record never takes the self path. Records still targeting
 `FX_TARGET_SELF` get `Projectile = 0` and the given position and go into a
 separate self queue, and only when the owner really is an Actor; without one
@@ -94,7 +94,7 @@ they are dropped rather than handed on. That self queue is applied to the
 owner by `core->ApplyEffectQueue(&selfqueue, target, self)` at the end of
 `GetEffectBlock` itself (`:80–92`). Everything else, carrying the caller's
 projectile index, is the returned queue; `Actor::AddEffects`
-(`Actor.cpp:2702–2708`) resets the owner's stats, applies each record once
+(`Actor.cpp:2705–2711`) resets the owner's stats, applies each record once
 through `AddAllEffects`, and stores it like any other effect (no dedup, no
 special class). A PST pulsating item (`IE_ITEM_PULSATING`,
 `WieldColor != 0xffff`) gets one extra glow record appended **after** the
@@ -134,9 +134,9 @@ The key is `Effect.savedSignature` — opcode, target, power, `Parameter1`, the 
 16 bits of the timing mode, the three resources, `SourceRef` and the inventory
 slot — and claims are **counted**, because applying rewrites what cannot key an
 identity: `Parameter2`…`Parameter6` (e.g. `fx_protection_from_string` clears
-`Parameter2`, `FXOpcodes.cpp:7330–7336`), `Duration` (`Effect.cpp:181–184`),
+`Parameter2`, `FXOpcodes.cpp:7364–7370`), `Duration` (`Effect.cpp:181–184`),
 `SavingThrowType` (`EFFImporter.cpp:54–64`) and `Pos`/`Source`/`CasterID`
-(`EffectQueue.cpp:1659–1666`). Copies of one signature are interchangeable, so
+(`EffectQueue.cpp:1662–1669`). Copies of one signature are interchangeable, so
 `min(block count, saved count)` claims.
 
 Nothing else changes: live equipping never matches a marker (its copies are
@@ -150,12 +150,12 @@ the live-equip path.
 
 ### Gear put on before the first area (WORN-TWICE-1)
 
-The first-area pass exists "to delay the equipping effects until the actor has an area" (`Actor.cpp:5095–5099`), but
-`Inventory::AddSlotItem` (`Inventory.cpp:625`) and `GemRB.CreateItem` (`GUIScript.cpp:9747`) have applied them
+The first-area pass exists "to delay the equipping effects until the actor has an area" (`Actor.cpp:5133–5137`), but
+`Inventory::AddSlotItem` (`Inventory.cpp:630`) and `GemRB.CreateItem` (`GUIScript.cpp:9766`) have applied them
 already. A hero who starts Throne of Bhaal with equipment therefore had every worn item twice from the first area on:
 one point too good in armor class and in every saving throw with the usual starting set, and saved that way.
 `Actor::CopySelf` repeated it for Project Image and Simulacrum, whose copied inventory and copied effect queue
-(`Actor.cpp:10697`, `:10717`) each bring the item effects.
+(`Actor.cpp:10771`, `:10791`) each bring the item effects.
 
 **Port deviation (rule 25), with the claim above:** `EffectQueue.withoutRepeats` marks what a slot's item already gives
 for the length of that one `EquipItem`, and `EffectQueue.copyFor` leaves out of the copied queue what the new actor
@@ -172,25 +172,25 @@ keyed on. BG2 equipping blocks use timing 2 exclusively (disc-verified
 above). Timing 2 is _not_ INSTANT_PERMANENT (1): its `delayType` is
 "permanent" — no expiry math ever runs on it.
 
-The map-tick pass (`Map::UpdateEffects`, `Map.cpp:1602–1608` →
+The map-tick pass (`Map::UpdateEffects`, `Map.cpp:1584–1590` →
 `Actor::RefreshEffects`) re-applies every live record onto a clean base each
 tick; timing-2 records that ABORT (missing handler, resist, etc.) simply
 stay queued and inert — nothing upstream logs per tick for them.
 
 ## 4. Unequip: RemoveEquippingEffects → JUST_EXPIRED
 
-`Inventory::RemoveSlotEffects(index)` (`Inventory.cpp:205–214`) calls
+`Inventory::RemoveSlotEffects(index)` (`Inventory.cpp:210–219`) calls
 `EffectQueue::RemoveEquippingEffects(slotCode)`
-(`EffectQueue.cpp:1396–1408`), which walks the queue and, for every
+(`EffectQueue.cpp:1399–1411`), which walks the queue and, for every
 `IsEquipped()` record with `InventorySlot == slotCode`, sets
 `timingMode = FX_DURATION_JUST_EXPIRED` (or removes outright). The sentinel
 `slotCode == 0xffffffff` clears all slots at once (e.g. `IniSpawn.cpp:607`).
 Upstream `RemoveSlotEffects` then calls `RefreshEffects` when anything was
 removed. The tombstone does not survive the frame: `Map::UpdateScripts`
 (`Map.cpp:424`) runs `actor->fxqueue.Cleanup()` at the head of the actor pass
-(`:501`, and again for the display queue at `:570`), and `EffectQueue::Cleanup`
+(`:502`, and again for the display queue at `:548`), and `EffectQueue::Cleanup`
 (`EffectQueue.cpp:446–455`) erases every `FX_DURATION_JUST_EXPIRED` record. The
-port keeps the same two sweeps (`core/Map.js:912,931`).
+port keeps the same two sweeps (`core/Map.js:911,930`).
 
 JUST_EXPIRED's own delayType is "permanent", so a tombstone **re-runs its
 handler** until `EffectQueue::Cleanup` sweeps it — which is why the sweep sits
@@ -207,7 +207,7 @@ own BG2:ToB list agrees (`_refs_/iesdp-master/opcodes/bg2tob.htm`: `#0` = AC,
 op 2" is a persistent lore error; binding our handler to 2 would have made
 Cure:Sleep records modify AC.
 
-`FXOpcodes.cpp:979–1035`. `parameter2` is a damage-type mask (1 crushing,
+`FXOpcodes.cpp:986–1042`. `parameter2` is a damage-type mask (1 crushing,
 2 missile, 4 piercing, 8 slashing, 16 "natural"). Total AC recompute
 (`ArmorClass::RefreshTotal`, `CombatInfo.cpp:88–94`) is natural + deflection
 
@@ -240,10 +240,10 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
   `HandleBonus` `:1022–1033`) — **ported**: each set bit calls
   `HandleBonus(target, stat, p1, timing)` (`:876–890`:
   INSTANT_PERMANENT → BASE_SUB, else STAT_SUB — **BG2 sets ReverseToHit=1**,
-  `unhardcoded/bg2/gemrb.ini:146` → `Actor.cpp:1673`, so the subtraction arms
+  `unhardcoded/bg2/gemrb.ini:146` → `Actor.cpp:1676`, so the subtraction arms
   fire and the bonus-form payload is negated; round-308 contest resolved in
   decisions.md), i.e. `newBase`/`newStat` with **−p1** + ADDITIVE on our
-  `StatTable`, then the handler returns `FX_PERMANENT` (`:1035`).
+  `StatTable`, then the handler returns `FX_PERMANENT` (`:1037`).
   LEAT01's `p1=-2 p2=2/4` therefore lands **+2 AC vs missile/piercing (worse)**
   and LEAT04's +1/+2/+1 land −1/−2/−1 (better) — the AD&D armor behavior
   (CHAN01: +2 slashing better, −2 crushing worse). The generic mask-0 branch
@@ -261,7 +261,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
     `IE_ACCRUSHINGMOD…ACSLASHINGMOD` (3/4/5/6) are the destination of four
     consecutive `ieWordSigned` words right after the AC words —
     `BaseStats[IE_ACCRUSHINGMOD]…[IE_ACSLASHINGMOD]`,
-    `CREImporter.cpp:1294–1299`, file order crushing/missile/piercing/
+    `CREImporter.cpp:1298–1303`, file order crushing/missile/piercing/
     slashing — so creatures carry baked-in damage-type AC with no item at
     all. The engine's `CREImporter.js` writes them straight into `BaseStats`
     (the raw signed import write); on
@@ -277,17 +277,17 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
     the same choice (`actor.AC.SetNatural`).
 
 * **The consumer — `Actor::GetDefense(headerDamageType, …)`
-  (`Actor.cpp:7219–7299`):** a hit check does not use one AC number; it sums
+  (`Actor.cpp:7259–7339`):** a hit check does not use one AC number; it sums
   the modifier stat matching `ConvertDamageType(header damageType)`
-  (`:4729–4779`) plus the AC total, and the attacker compares
-  `roll + rollMod > defense` (`:7574`). BG2 (non-`third`) collapse of the
+  (`:4767–4817`) plus the AC total, and the attacker compares
+  `roll + rollMod > defense` (`:7614`). BG2 (non-`third`) collapse of the
   two switches, ported in `Actor.getDefense` (`core/Scriptable/Actor.js`):
   header 1→piercing (5), 3→slashing (6), 4→missile (4), 0/2/default→
   crushing (3); stun 5 and crushing-missile 9 contribute nothing (no
   `GetDefense` case / IWD2-only). Headers 6/7/8 flip between two classes by
   the victim's `getResistance` (`:4757–4772`), and resistances are ported —
   the same `getResistance` is `convertDamageType`'s local
-  (`Actor.js:4912–4915`, the 6/7/8 cases at `:4728–4740`), so the flip
+  (`Actor.js:4907–4910`, the 6/7/8 cases at `:4728–4740`), so the flip
   is live rather than an initial conversion. Weapon-style bonuses (`WSB::ACBase/ACMissile`, `:7255–7268`),
   `WEAPON_BYPASS` (`:7272–7282`) and the invisibility/DEX terms
   (`:7284–7311`) are **ported** in `Scriptable/Actor.js`'s `getDefense`
@@ -313,91 +313,91 @@ through the ported handler chain: plate **3**, chain **5**, leather **8**, ring 
 
 ## 6. Opcode 98 — regeneration (fx_set_regenerating_state)
 
-`FXOpcodes.cpp:3478–3535`; `RPD_*` enum in `opcode_params.h:17–26` —
+`FXOpcodes.cpp:3490–3547`; `RPD_*` enum in `opcode_params.h:17–26` —
 PERCENT 1, POINTS 2, **SECONDS 3** (IESDP tables number "per second" 0;
 GemRB's enum is the law for our records), ROUNDS 4, TURNS 5 (6/7/8 belong
-to the poison twin — `FXOpcodes.cpp:1954–1990`). `parameter2` selects the
+to the poison twin — `FXOpcodes.cpp:1966–2002`). `parameter2` selects the
 mode and `parameter1`'s meaning follows it. **All five modes are ported.**
 The cadence base is `parameter4 || 1` seconds scaled by
-`Actor::GetAdjustedTime` (`Actor.cpp:11699–11709`): **halved** under haste
-(integer division `:11704`), **doubled** under slow (`:11706`) — with the
+`Actor::GetAdjustedTime` (`Actor.cpp:11773–11783`): **halved** under haste
+(integer division `:11778`), **doubled** under slow (`:11780`) — with the
 upstream quirk kept: the haste scan matches `State:Hasted` records by
-_Parameter1_ ∈ {0, 1} (`:11703`, `HasEffectWithParam` compares P1), while
-the haste _mode_ lives in Parameter2 (`FXOpcodes.cpp:1567`), so a mode-2
+_Parameter1_ ∈ {0, 1} (`:11777`, `HasEffectWithParam` compares P1), while
+the haste _mode_ lives in Parameter2 (`FXOpcodes.cpp:1574`), so a mode-2
 haste with P1 ∈ {0, 1} still speeds the metabolism.
 
-- **SECONDS** (`:3505–3508`): heals `parameter3 || 1` HP every
+- **SECONDS** (`:3517–3520`): heals `parameter3 || 1` HP every
   `parameter1` seconds.
-- **ROUNDS/TURNS** (`:3501–3504` fallthrough, ported closed-form): the
+- **ROUNDS/TURNS** (`:3513–3516` fallthrough, ported closed-form): the
   interval is `p1 × round_sec 6 s` / `p1 × round_sec × rounds_per_turn 10
 = 60 s` (Interface.cpp:903–906), damage `p3 || 1`. The EE branch that
   rewrites the ROUNDS line (damage → p1, interval pinned to one round,
-  `:3520–3526`) is **dead data on BG2**: its gate is
+  `:3518–3524`) is **dead data on BG2**: its gate is
   `HasFeature(ENHANCED_EFFECTS)` and bg2ee ships `EnhancedEffects = 0`
   (only iwd2 ships 1) — upstream's own "different in iwd2 only?" comment
   checks out.
-- **POINTS** (`:3511–3513`): heals `parameter1` HP **every second**.
-- **PERCENT** (`:958–966`): on first apply converts itself into POINTS —
+- **POINTS** (`:3509–3511`): heals `parameter1` HP **every second**.
+- **PERCENT** (`:959–967`): on first apply converts itself into POINTS —
   `maxHP × p1 / 100` points spread over the record's (remaining) duration,
   two integer divisions so a short duration can floor it to 0 HP/s — then
   heals that fixed amount every second.
-- **default** unknown mode (`:3514–3516`): `p3 || 1` every second.
+- **default** unknown mode (`:3512–3514`): `p3 || 1` every second.
 
 The heal clock ticks on `refresh()` passes; upstream's guard is
-`Parameter5 >= gameTime` (`:3492–3496`), so the **first heal lands one
+`Parameter5 >= gameTime` (`:3490–3494`), so the **first heal lands one
 tick after the set clock and every resync drifts +1** — upstream behavior,
 ported as drift, not rounding. The first apply only sets the clock
-(`:3529–3533` "cannot be used for cheat heals"). The heal is `NewBase(IE_HITPOINTS, damage, MOD_ADDITIVE)` (`:3534`), so the ordinary stat clamp caps it; the handler itself has no max-HP or below-zero check. The engine's `fxSetRegenerating` (`plugins/FXOpcodes/handlers.js`) is a line-for-line port, re-checked 2026-12-13; the retired sim's clamp deviation no longer applies.
+(`:3527–3531` "cannot be used for cheat heals"). The heal is `NewBase(IE_HITPOINTS, damage, MOD_ADDITIVE)` (`:3532`), so the ordinary stat clamp caps it; the handler itself has no max-HP or below-zero check. The engine's `fxSetRegenerating` (`plugins/FXOpcodes/handlers.js`) is a line-for-line port, re-checked 2026-12-13; the retired sim's clamp deviation no longer applies.
 
 `VAMPREG.ITM` carries op 98 p1=2 p2=3 = **1 HP every 2 s** — the demo item
 the host shows the effect with; every other mode is proven by synthetic
-records (the disc carries no other regen user). As upstream, the heal clock lives in `fx.Parameter5` and `handlePercentageDamage` writes the converted PERCENT points back into `fx.Parameter1` (`FXOpcodes.cpp:958–968`); the retired sim's `fx._nextHeal` / `fx._regenPoints` side fields are gone.
-`target->Timers.checkHP == 2` (no heal on the spawn tick, `:3529`) and
-the portrait icon (`:3535`) are ported: `Actor.Timers.checkHP` is real
-engine state and is consumed by the effect pass (`Actor.js:4135–4143`), and
+records (the disc carries no other regen user). As upstream, the heal clock lives in `fx.Parameter5` and `handlePercentageDamage` writes the converted PERCENT points back into `fx.Parameter1` (`FXOpcodes.cpp:965–975`); the retired sim's `fx._nextHeal` / `fx._regenPoints` side fields are gone.
+`target->Timers.checkHP == 2` (no heal on the spawn tick, `:3541`) and
+the portrait icon (`:3547`) are ported: `Actor.Timers.checkHP` is real
+engine state and is consumed by the effect pass (`Actor.js:4130–4138`), and
 `addPortraitIcon` is what the FXOpcodes handlers call on
 `ENHANCED_EFFECTS` (`plugins/FXOpcodes/handlers.js:615,:636`).
 
-### Constitution regen (`Actor::RefreshPCStats`, `Actor.cpp:3118–3126`)
+### Constitution regen (`Actor::RefreshPCStats`, `Actor.cpp:3128–3136`)
 
 Separate from the opcode: while the rate table has a value, +1 HP every
 `hpconbon.2da` column-3 seconds ("normal, warrior, minimum, **regen hp**,
-regen fatigue" — the column comment Interface.cpp:4006 serves for
-`Interface::GetConstitutionBonus` :3996–4011), the rate being
-`seconds × defaultTicksPerSec` (`GetConHealAmount :3158–3169`). It fires
+regen fatigue" — the column comment Interface.cpp:4004 serves for
+`Interface::GetConstitutionBonus` :3994–4009), the rate being
+`seconds × defaultTicksPerSec` (`GetConHealAmount :3160–3171`). It fires
 on `GameTime % rate == 0` **inside `RefreshPCStats`, which only runs for
-`HasPlayerClass()` actors (`Actor.cpp:2808`) — so it is PC-only**, after the
-luck tail and before the haste APR tail (:2839), not rest-only. The engine ports it inside `Actor.refreshPCStats` (`core/Scriptable/Actor.js`) with `getConHealAmount`, the unsigned `GameTime % rate` test and the ONSCREEN_TEXT "Heal 1" overhead; `refreshEffects` calls it only for player-class actors, as upstream does. `hpconbon.2da` is **absent from
+`HasPlayerClass()` actors (`Actor.cpp:2811`) — so it is PC-only**, after the
+luck tail and before the haste APR tail (:2844), not rest-only. The engine ports it inside `Actor.refreshPCStats` (`core/Scriptable/Actor.js`) with `getConHealAmount`, the unsigned `GameTime % rate` test and the ONSCREEN_TEXT "Heal 1" overhead; `refreshEffects` calls it only for player-class actors, as upstream does. `hpconbon.2da` is **absent from
 the BG2 demo extraction**, so this is disc-silent and synthetic-table proven
 (the banter precedent); on a miss `GameData.getAbilityTables` logs upstream's "unable to read" error and uses a zero table (upstream fails the game-type load, Interface.cpp:112–114). The rest fast-forward consumer
-(`Game.cpp:1457–1471` — regen effects heal-to-full, CON regen heals
-add-per-hour) is ported with `Game.restParty` (`core/Game.js:979`,
+(`Game.cpp:1461–1475` — regen effects heal-to-full, CON regen heals
+add-per-hour) is ported with `Game.restParty` (`core/Game.js:990`,
 pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
-(`Actor.cpp:3164–3165`) is dead data on BG2.
+(`Actor.cpp:3174–3175`) is dead data on BG2.
 
 ## 7. Not ported, and how the port says so
 
 - Op 7 (`Color:SetPalette` per `unhardcoded/bg2/effects.ids:8`; BLUN17's
   block, LEAT01's three, SW1H01's three) — a palette tint on the wearer,
   no handler. Upstream: no registered opcode ⇒ `FX_ABORT` ⇒ record persists
-  silently on the queue (`EffectQueue.cpp:1228`). Port: same, plus a
+  silently on the queue (`EffectQueue.cpp:1231`). Port: same, plus a
   `mainLogger.once` warning per opcode so the debug console says why nothing
   happens (game log stays world-events-only). An earlier note called these
   "immunity to spell level" — wrong; the opcode names ride the game's own
   `effects.ids`, not the C++ handler names.
 - Op 27 is **not** a THAC0 bonus — `unhardcoded/bg2/effects.ids:28` names
   it `0x1b AcidResistanceModifier`; `fx_acid_resistance_modifier`
-  (`FXOpcodes.cpp:2066–2075`) is BASE_MOD/STAT_MOD on `IE_RESISTACID`
+  (`FXOpcodes.cpp:2078–2087`) is BASE_MOD/STAT_MOD on `IE_RESISTACID`
   returning FX_PERMANENT, one of a resistance family (0x1c cold…). Unported
   because nothing consumes resistances yet: our combat is melee-only and
   damage application for elemental types does not exist. The real ToHit
-  bonus is **op 54** `fx_to_hit_modifier` (0x36, `:2550–2577`: MOD_ADDITIVE
+  bonus is **op 54** `fx_to_hit_modifier` (0x36, `:2562–2589`: MOD_ADDITIVE
   → `ToHit.HandleFxBonus(p1, permanent)`; MOD_ABSOLUTE/PERCENT variants
   rewrite base/fxBonus; returns FX_PERMANENT), also used as an ingredient
-  by bless/bane (`:1746`, `:4234`, `:4258`). Porting it means giving
+  by bless/bane (`:1753`, `:4249`, `:4273`). Porting it means giving
   `attackRoll` a signed THAC0 term beyond the weapon header — backlog.
 - `AddSlotEffects`' ItemExcl/ItemTypes bitmaps and armor gradient/armor-type
-  paperdoll state (`Inventory.cpp:174–186`): render-layer, the host reads the
+  paperdoll state (`Inventory.cpp:172–184`): render-layer, the host reads the
   ITM directly.
 - `FX_TARGET_SELF` records go through the normal queue instead of Item.cpp's
   private self-queue (`:85–96`) — identical landing from the next tick
@@ -409,7 +409,7 @@ pinned by `r1594-game-rest-cluster.test.js`). The PST TNO branch
 ## 8. Signed stats — storage law vs. signed AC
 
 Upstream stores stats as `ieDword` = **uint32** (`ie_types.h:30`;
-`Actor.h:448–452`: `stat_t`/`stats_t` are unsigned) — stat underflow
+`Actor.h:447–451`: `stat_t`/`stats_t` are unsigned) — stat underflow
 intentionally wraps (`30 − 35 → 4294967291`), and
 `packages/engine/test/r1626-wave6-pins.test.js` pins that law. AC's signedness is **not** in the stat
 array upstream: it lives in the signed `ArmorClass` struct
@@ -420,7 +420,7 @@ Port answers:
 - `StatTable.getSignedStat(stat)` (= `getStat(stat) | 0`) is the read path
   for every signed consumer (combat math, AC display) — negative AC reads
   correctly without changing the unsigned storage law.
-- `Actor::ClampStat` (`Actor.cpp:2505–2522`) guards with
+- `Actor::ClampStat` (`Actor.cpp:2508–2525`) guards with
   `(signed)Value > 0 && Value > max` — a wrapped-negative value skips the
   max clamp **because upstream arithmetic is already uint32**. In JS numbers
   grow unbounded, so `setStat`/`setBase` pass `value >>> 0` into the clamp
@@ -432,9 +432,9 @@ Port answers:
   `SetBaseHP(Actor*, ieDword)` stores `0xFFFFFFF6`. Because the array is a plain JS array the value
   stays negative, so **every consumer whose C++ line compares or adds an `ieDword` must fold it**:
   `Actor::Heal`'s `stat_t newHp = BaseStats + hp` and `GetHpAdjustment`'s `<= 0` guard
-  (`Actor.js:1696, 7039`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5762`)
+  (`Actor.js:1696, 7019`), `MaximumHpModifier`'s `BASE_GET(...) <= 0` (`FXOpcodes/handlers.js:5762`)
   and `GemRB.LeaveParty`'s `GetBase(IE_HITPOINTS) > 0` (`GUIScript.js:2067`) each take `>>> 0` first.
-  The HP paths that already folded (`Actor.js:4449–4793`, `Rest.js:18`, `ScriptLinks.js:396–398`)
+  The HP paths that already folded (`Actor.js:4444–4788`, `Rest.js:18`, `ScriptLinks.js:396–398`)
   were verified in the same pass. Making the storage itself unsigned is the cleaner law and would
   retire the folds, but it needs an oracle pass over every HP reader (~45 sites) — see
   [`audit-signed-unsigned-2026-12-15.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/audits/audit-signed-unsigned-2026-12-15.md).
@@ -446,7 +446,7 @@ Port answers:
   longer exists.
 - Unequip's recompute is unconditional (the map tick _is_ the `RefreshEffects`
   upstream only calls on `true`); the tombstone is swept by the per-tick
-  `fxqueue.cleanup()` in `Map.js:912`, the port of `Map.cpp:501`.
+  `fxqueue.cleanup()` in `Map.js:911`, the port of `Map.cpp:502`.
 
 ## 10. Weapon dice and bonuses — the ITM extended header
 
@@ -456,13 +456,13 @@ record array at `ExtHeaderOffset u32@0x64` × `count u16@0x68`
 (`ITMImporter.cpp:171–188`; the loop at :226–234 reads them
 unconditionally for V1 and V2 — there is no version branch and no "abilities"
 block anywhere in the importer; an early port of ours that decoded 28-byte
-"abilities" was a misport). `GetExtHeader` (`ITMImporter.cpp:267–329`) read
+"abilities" was a misport). `GetExtHeader` (`ITMImporter.cpp:275–337`) read
 order (offsets inside the record): `AttackType u8@0`, `IDReq u8@1`,
 `Location u8@2`, `AltDiceSides u8@3`, `UseIcon resref@4`, `Target u8@12`,
-`TargetNumber u8@13` (`0→1`, :276–279), `Range u16@14`, `ProjectileType u8@16`,
+`TargetNumber u8@13` (`0→1`, :284–287), `Range u16@14`, `ProjectileType u8@16`,
 `AltDiceThrown u8@17`, `Speed u8@18`, `AltDamageBonus u8@19`,
-`THAC0Bonus i16@20`, `DiceSides u16@22` (:289) then `DiceThrown u16@24`
-(:290) — **sides before thrown**, the reverse of how we spell dice;
+`THAC0Bonus i16@20`, `DiceSides u16@22` (:297) then `DiceThrown u16@24`
+(:298) — **sides before thrown**, the reverse of how we spell dice;
 `DamageBonus i16@26` ("this must be signed!!!", `Item.h:138`),
 `DamageType u16@28`, `FeatureCount u16@30`, `FeatureOffset u16@32`,
 `Charges u16@34`, `ChargeDepletion u16@36`, `RechargeFlags u32@38`,
@@ -473,14 +473,14 @@ Which header is swung: `Item::GetWeaponHeaderNumber` (`Item.cpp:119–138`)
 returns the first header with `Location == ITEM_LOC_WEAPON (1)` and
 `AttackType == ITEM_AT_MELEE (1)` — ported as
 `Item.getWeaponHeaderNumber` in `core/Item.js`. No such header ⇒ 0xffff ⇒
-GemRB swings the fist item (`Actor.cpp:7125–7132`).
+GemRB swings the fist item (`Actor.cpp:7165–7172`).
 
 A +2 weapon stores positive `THAC0Bonus=2` on disc (BLUN17). With ReverseToHit,
-GetCombatDetails negates that bonus before SetWeaponBonus (`Actor.cpp:6985–6996`).
+GetCombatDetails negates that bonus before SetWeaponBonus (`Actor.cpp:7025–7036`).
 See [stat modifiers](../characters/stat-modifiers.md#reversetohit-and-the-thac0apr-import-round-45)
 for the remaining terms. Use the [attack decision](../combat/attack-resolution.md#hit-roll-and-defense)
 for the strict comparison, alternate damage dice and minimum damage. An ordinary
-tie misses (`Actor.cpp:7530–7575`).
+tie misses (`Actor.cpp:7570–7615`).
 
 Disc-verified headers (`itm-real-disc.test.js`; order
 thac0/dmg/dice/type/speed): `BLUN01` (mace) `0/0 1d6 blunt spd4`,
@@ -493,7 +493,7 @@ Wiring: the engine resolves the weapon per attack, as upstream does
 (`Actor.getCombatDetails`, with the off-hand through `isDualWielding` and the
 launcher bonus in `launcherTHAC0Bonus`). `ReverseToHit` IS set on BG2
 (`gemrb.ini:146`): upstream reads `THAC0Bonus` unsigned and negates it at
-`GetCombatDetails` (`Actor.cpp:6995`). (The retired sim mounted one main-hand
+`GetCombatDetails` (`Actor.cpp:7035`). (The retired sim mounted one main-hand
 weapon at area boot and subtracted a signed bonus for the same net threshold.)
 
 ### Hand modifiers and equipped armor
@@ -503,17 +503,17 @@ hand-specific accuracy modifier. The off hand uses full base attack
 bonus. A main-hand attack while dual-wielding removes the off-hand strike
 from its attack index before calculating the cascade. The generic
 modifier is signed before the THAC0 sign reversal
-(`Actor.cpp:6363–6386,7070–7084,7134–7158`).
+(`Actor.cpp:6403–6426,7110–7124,7174–7198`).
 
 IWD2's armor skill penalty uses the configured armor slot to check the
 equipped item's magical flag. Magical armor reduces its penalty by one
 to a minimum of zero. Armor sounds use the same slot and derive the
 sound family from the item's animation code, then release the item
-reference (`Actor.cpp:11384–11404,11751–11798`, `Inventory.cpp:1273–1276`).
+reference (`Actor.cpp:11458–11478,11825–11872`, `Inventory.cpp:1281–1284`).
 
 ## 11. Opcode 25 — State:Poisoned (fx_set_poisoned_state)
 
-`FXOpcodes.cpp:1921–2024`, the damage twin of op 98's heal clock; the RPD
+`FXOpcodes.cpp:1933–2036`, the damage twin of op 98's heal clock; the RPD
 enum is shared (`opcode_params.h:17–26`: PERCENT 1, POINTS 2, SECONDS 3,
 ROUNDS 4, TURNS 5, SNAKE 6, "RPD_7" 7, ENVENOM 8 — the poison-only 6/7/8
 the §6 regen port noted). `parameter2` picks the mode, `parameter1` follows
@@ -536,30 +536,30 @@ trunc((Duration − GameTime) / tps))` clamped up from 0 to 1. On each
   adjusted frequency boundary the unsigned pool
   `Parameter5` is decremented by `pts` **before** the damage, and a pool
   already ≤ 0 when read as signed aborts the effect (`:1961 FX_ABORT`,
-  marked JUST_EXPIRED in `EffectQueue.cpp:1256–1261`). The first-apply tick damages **without** a
+  marked JUST_EXPIRED in `EffectQueue.cpp:1259–1264`). The first-apply tick damages **without** a
   pool decrement, so a spent pool deals `pts` one time over the total —
   upstream-faithful overshoot.
-- **POINTS** (`:1982–1985`): `p1` damage every `p4 || 1` seconds.
-- **SECONDS** (`:1978–1981`): 1 damage every `p1` rounds (6 s); `p1 = 0`
-  makes `tmp` 0 and `if (tmp && GameTime % tmp)` (`:2019`) falls through —
+- **POINTS** (`:1985–1988`): `p1` damage every `p4 || 1` seconds.
+- **SECONDS** (`:1981–1984`): 1 damage every `p1` rounds (6 s); `p1 = 0`
+  makes `tmp` 0 and `if (tmp && GameTime % tmp)` (`:2022`) falls through —
   damage **every pass** (ported verbatim, no clamp).
-- **ROUNDS/TURNS** (`:1969–1977`): damage every round or turn, scaled by the
+- **ROUNDS/TURNS** (`:1972–1980`): damage every round or turn, scaled by the
   adjusted frequency. Rounds use `Parameter3` with `HAS_EE_EFFECTS` and
   `Parameter1` otherwise. Turns use `Parameter1`.
-- **SNAKE** (`:1986–1994`): sets the held stat, icon and spell state and the
+- **SNAKE** (`:1989–1997`): sets the held stat, icon and spell state and the
   helpless state on each application. The first application displays the
   held message. It deals no periodic damage.
-- **RPD_7** (`:1995–1998`): `Parameter1` damage every `Parameter3` adjusted
+- **RPD_7** (`:1998–2001`): `Parameter1` damage every `Parameter3` adjusted
   frequency intervals.
-- **ENVENOM** (`:1999–2013`): copies the poison to a transient
+- **ENVENOM** (`:2002–2016`): copies the poison to a transient
   `ConstitutionModifier` with `Parameter1` and modifier mode 0. The effect
   queue applies the copy immediately with the poison's first-apply flag.
   The poison stays active and keeps its icon, with zero periodic damage.
 
-**Dedupe quirk** (`:1930–1939`): before applying, upstream counts all
+**Dedupe quirk** (`:1933–1942`): before applying, upstream counts all
 op-25 records matching P1/P2 (a requested parameter of `0xffffffff`
 matches any value, and the resource filter only runs for a nonempty
-resource, `EffectQueue.cpp:2211–2227`), including itself when queued.
+resource, `EffectQueue.cpp:2214–2230`), including itself when queued.
 If `count > 1` it asks
 `GetEffectOrder` — which matches the **opcode only**, ignoring the params —
 and returns `FX_APPLIED` silently when `order < count`. Net effect: two
@@ -569,10 +569,10 @@ mixed-param poisons (A p1=3, B p1=5, C p1=3) can mutually silence the
 earlier wildcard-compatible one (A counts A+C=2, order 1 → silenced) —
 ported exactly. `fxopcodes.test.js` pins the identical-poison case, including
 the EE rounds override and actor poison resistance. The order count runs
-over `MATCH_LIVE_FX` (JUST_EXPIRED skipped, `core/EffectQueue.cpp:1306`),
-the param count runs over **all** records including tombstones (`:1932`).
+over `MATCH_LIVE_FX` (JUST_EXPIRED skipped, `core/EffectQueue.cpp:1309`),
+the param count runs over **all** records including tombstones (`:1935`).
 
-`fx_cure_poisoned_state` (op 11 `Cure:Poison`, `:1360–1368`):
+`fx_cure_poisoned_state` (op 11 `Cure:Poison`, `:1363–1371`):
 `BASE_STATE_CURE(STATE_POISONED)` + `RemoveAllEffects(25)` →
 `FX_NOT_APPLIED`; all poison records become JUST_EXPIRED tombstones and the
 state bit drops on the next `ResetStats` (it lives in `IE_STATE_ID 206`, a
@@ -597,7 +597,7 @@ synthetic effect records.
 
 Ported, as in §6: the poisoned portrait icon (`:1940` third arg,
 `addPortraitIcon` in the poison handlers) and `Timers.checkHP`-style spawn
-suppression (`Actor.js:4135–4143`); PERCENT exhaustion returns `FX_ABORT` (`FXOpcodes.cpp:1961`), which the
+suppression (`Actor.js:4129–4137`); PERCENT exhaustion returns `FX_ABORT` (`FXOpcodes.cpp:1973`), which the
 engine's `EffectQueue` tombstones as upstream does; ENVENOM applies a
 Constitution-modifier copy of itself directly. The
 `STAT_SET(IE_HELD)` / `STATE_SET` pairs write the actor's stats directly.

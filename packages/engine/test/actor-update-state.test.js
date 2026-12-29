@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Per-actor state update pins (round 936 verification): Actor.UpdateActorState
-// (Actor.cpp:7877–7973), Actor.UpdateModalState (Actor.cpp:7975–8060),
-// Map.UpdateProjectiles (Map.cpp:1610–1621). The walk-sound dialogue mask is
+// (Actor.cpp:7917–8013), Actor.UpdateModalState (Actor.cpp:8015–8100),
+// Map.UpdateProjectiles (Map.cpp:1592–1603). The walk-sound dialogue mask is
 // DF_IN_DIALOG|DF_FREEZE_SCRIPTS = 9 (GameControlDefs.h:9,12), not 8.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -18,7 +18,7 @@ const mkActor = (services = {}) =>
 		...services,
 	});
 
-test("UpdateActorState: walk sounds suppressed in dialog AND frozen scripts (Actor.cpp:7959)", () => {
+test("UpdateActorState: walk sounds suppressed in dialog AND frozen scripts (Actor.cpp:7999)", () => {
 	const mk = (flags) => {
 		const a = mkActor({ gameControl: { getDialogueFlags: () => flags }, footstepSnds: true });
 		a.currentStance = { anim: [{ first: { endReached: false } }], shadow: [] };
@@ -34,7 +34,7 @@ test("UpdateActorState: walk sounds suppressed in dialog AND frozen scripts (Act
 	assert.equal(mk(DF_IN_DIALOG | DF_FREEZE_SCRIPTS), 0, "both suppress");
 });
 
-test("UpdateActorState: dead/unselectable actor is deselected (Actor.cpp:7886)", () => {
+test("UpdateActorState: dead/unselectable actor is deselected (Actor.cpp:7926)", () => {
 	let deselected = null;
 	const a = mkActor({
 		game: {
@@ -51,7 +51,7 @@ test("UpdateActorState: dead/unselectable actor is deselected (Actor.cpp:7886)",
 	assert.equal(deselected?.act, a);
 });
 
-test("UpdateModalState: round boundary stamps LastApplyTime + resets banter (Actor.cpp:8013–8058)", () => {
+test("UpdateModalState: round boundary stamps LastApplyTime + resets banter (Actor.cpp:8053–8098)", () => {
 	let reset = 0;
 	const a = mkActor({
 		attackRoundSize: 6,
@@ -66,7 +66,7 @@ test("UpdateModalState: round boundary stamps LastApplyTime + resets banter (Act
 	assert.equal(reset, 1);
 });
 
-test("UpdateModalState: no modal state returns early; immobile blocks apply (Actor.cpp:8008–8024)", () => {
+test("UpdateModalState: no modal state returns early; immobile blocks apply (Actor.cpp:8048–8064)", () => {
 	const a = mkActor({ attackRoundSize: 6, game: { gameTime: 6, resetPartyCommentTimes() {} } });
 	a.Modal = { State: Modal.None };
 	a.updateModalState(6);
@@ -79,7 +79,7 @@ test("UpdateModalState: no modal state returns early; immobile blocks apply (Act
 	assert.notEqual(b.Modal.LastApplyTime, 6, "immobile blocks the modal apply");
 });
 
-test("UpdateProjectiles: advances all, removes expired (Map.cpp:1610–1621)", () => {
+test("UpdateProjectiles: advances all, removes expired (Map.cpp:1592–1603)", () => {
 	const map = new AreaMap("test");
 	const updated = [];
 	const intact = { update: () => updated.push("intact"), isStillIntact: () => true };

@@ -1,11 +1,11 @@
 // r2138 — FOG21-F2: the fog masks are sized from the WED's cell counts, not from a
 // searchmap guess.
 //
-// Oracle: `Map::FogMapSize` (`core/Map.cpp:711–717`) is
+// Oracle: `Map::FogMapSize` (`core/Map.cpp:693–699`) is
 // `TMap->XCellCount * 2 + largefog` (and the same for the height), where the counts are the
 // max of the WED overlay sizes (`core/TileMap.cpp:125–132`, kept across `ClearOverlays`,
 // `:25–29`) and `AREImporter::GetMap` builds the TileMap *before* the Map
-// (`plugins/AREImporter/AREImporter.cpp:1443`). The port handed `AreaMap` an empty
+// (`plugins/AREImporter/AREImporter.cpp:1434`). The port handed `AreaMap` an empty
 // TileMap and filled it only after construction, so the ctor's fallback (searchmap ÷ 32)
 // decided the size: 8 of 18 shipped areas got one fog row too many, `exploreTile` accepted
 // a row the oracle reports out of bounds, and AR0602's explored mask held 155 extra cells.
@@ -41,7 +41,7 @@ test("r2138 overlayCellCounts is the max of the WED overlay sizes (TileMap.cpp:1
 	assert.deepEqual(overlayCellCounts(null), { w: 0, h: 0 }, "no WED stays at zero");
 });
 
-test("r2138 FogMapSize is 2x the cell counts plus the large-fog cell (Map.cpp:711–717)", () => {
+test("r2138 FogMapSize is 2x the cell counts plus the large-fog cell (Map.cpp:693–699)", () => {
 	const large = new AreaMap("AR0000", new TileMap({ XCellCount: 77, YCellCount: 56 }), {
 		hasFeature: (flag) => flag !== GFFlags.SMALL_FOG,
 	});

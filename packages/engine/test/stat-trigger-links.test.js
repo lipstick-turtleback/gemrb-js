@@ -67,7 +67,7 @@ const handlers = Object.fromEntries(
 // An actor with both stat arrays populated (triggers read getStat AND getBase).
 function mkActor(stats = {}, services = {}) {
 	const a = new Actor(services);
-	a.inventory.setSlotCount(38 + 1); // ReadInventory's BG2 CRE V1.0 size (CREImporter.cpp:898)
+	a.inventory.setSlotCount(38 + 1); // ReadInventory's BG2 CRE V1.0 size (CREImporter.cpp:902)
 	a.activate();
 	for (const [k, v] of Object.entries(stats)) {
 		a.BaseStats[k] = v;
@@ -135,7 +135,7 @@ test("idAllegiance: the EA cutoff bands (Objects.cpp:1218)", () => {
 	assert.equal(idAllegiance(ea(123), 124), false);
 });
 
-test("overrideStatsIDS: inert on BG2, remaps on 3ed (GSUtils.cpp:2711)", () => {
+test("overrideStatsIDS: inert on BG2, remaps on 3ed (GSUtils.cpp:2746)", () => {
 	const no = () => false;
 	const yes = (f) => f === GFFlags.RULES_3ED;
 	assert.equal(overrideStatsIDS(12, no), 12, "BG2 passthrough");
@@ -370,7 +370,7 @@ test("timeofday: day/dusk/night/morning bands", () => {
 
 // --- NumCreatures ---
 
-test("numcreature/lt/gt compare the object count (GameScript.cpp:314–316)", () => {
+test("numcreature/lt/gt compare the object count (GameScript.cpp:318–320)", () => {
 	const sender = mkSender();
 	assert.equal(handlers.numcreature(sender, trig({ int0Parameter: 3 }), rt({ count: 3 })), 1);
 	assert.equal(handlers.numcreature(sender, trig({ int0Parameter: 2 }), rt({ count: 3 })), 0);
@@ -942,7 +942,7 @@ test("idClass: IWD2 *_ALL groups differ (Objects.cpp:1244–1310)", () => {
 	assert.equal(idClass(iwd2({ getSorcererLevel: () => 1 }), 209), true);
 });
 
-test("idsLinks wiring: align aliases, class, ea (GameScript.cpp:1266–1281)", () => {
+test("idsLinks wiring: align aliases, class, ea (GameScript.cpp:1270–1285)", () => {
 	const ids = Object.fromEntries(idsLinks);
 	assert.ok(ids.align && ids.alignmen && ids.alignmnt, "three alignment aliases");
 	assert.equal(ids.align, ids.alignmen, "same handler");
@@ -988,7 +988,7 @@ test("Happiness family: GetHappiness at party reputation (Triggers.cpp:91–109)
 	assert.equal(handlers.happiness(sender, trig({ int0Parameter: 0 }), runtime2), 1);
 });
 
-test("Alignment/Class/ClassEx triggers (Triggers.cpp:141–196)", () => {
+test("Alignment/Class/ClassEx triggers (Triggers.cpp:141–197)", () => {
 	const target = mkActor({ [IE.IE_ALIGNMENT]: 0x11, [IE.IE_CLASS]: 2 });
 	const sender = mkSender();
 	const runtime = rt({ target });
@@ -1003,7 +1003,7 @@ test("Alignment/Class/ClassEx triggers (Triggers.cpp:141–196)", () => {
 	assert.equal(handlers.class(sender, trig({ int0Parameter: 3 }), runtime), 0);
 });
 
-test("Faction/Team/SubRace triggers (Triggers.cpp:198–238)", () => {
+test("Faction/Team/SubRace triggers (Triggers.cpp:199–239)", () => {
 	const target = mkActor({
 		[IE.IE_FACTION]: 7,
 		[IE.IE_TEAM]: 3,
@@ -1041,7 +1041,7 @@ const item = (resref, flags = 0) => ({
 	MaxStackAmount: 0,
 });
 
-test("NumItems/NumItemsParty + TotalItemCnt families (Triggers.cpp:890–1018)", () => {
+test("NumItems/NumItemsParty + TotalItemCnt families (Triggers.cpp:894–1022)", () => {
 	const target = invActor([
 		[0, item("SW1H01")],
 		[1, item("SW1H01")],
@@ -1101,7 +1101,7 @@ test("NumItems/NumItemsParty + TotalItemCnt families (Triggers.cpp:890–1018)",
 	);
 });
 
-test("Contains/StoreHasItem/HasItem/ItemIsIdentified (Triggers.cpp:1020–1104)", () => {
+test("Contains/StoreHasItem/HasItem/ItemIsIdentified (Triggers.cpp:1024–1108)", () => {
 	const cont = new Container();
 	cont.inventory.setSlotCount(10);
 	cont.inventory.Slots[0] = Object.assign(new CREItem(), item("MISC01"));
@@ -1135,7 +1135,7 @@ test("Contains/StoreHasItem/HasItem/ItemIsIdentified (Triggers.cpp:1020–1104)"
 	);
 });
 
-test("HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real (Triggers.cpp:1106–1215)", () => {
+test("HasItemSlot/HasItemTypeSlot/HasItemEquipped/Real (Triggers.cpp:1110–1219)", () => {
 	Inventory.init();
 	Inventory.setWeaponSlot(3);
 	Inventory.setMagicSlot(9);
@@ -1332,7 +1332,7 @@ test("CurrentAmmo checks the game slot table for the requested actor and reverse
 	assert.equal(runtime.evaluateString(sender, 'CurrentAmmo("missing","arow01")'), 0);
 });
 
-test("Acquired/PartyHasItem/PartyHasItemIdentified/InventoryFull (Triggers.cpp:1217–1276)", () => {
+test("Acquired/PartyHasItem/PartyHasItemIdentified/InventoryFull (Triggers.cpp:1221–1280)", () => {
 	const actor = invActor([[0, item("SW1H01", IE_INV_ITEM.ACQUIRED)]]);
 	assert.equal(handlers.acquired(actor, trig({ resref0Parameter: "SW1H01" })), 1);
 	assert.equal(handlers.acquired(actor, trig({ resref0Parameter: "NOPE" })), 0);
@@ -1360,7 +1360,7 @@ test("Acquired/PartyHasItem/PartyHasItemIdentified/InventoryFull (Triggers.cpp:1
 
 // ── spell/death/surge/damage trigger batch (round 562) ──────────────────────
 
-test("BreakingPoint (Triggers.cpp:34) / NumDead (Triggers.cpp:624) / SummoningLimit (Triggers.cpp:859)", () => {
+test("BreakingPoint (Triggers.cpp:34) / NumDead (Triggers.cpp:628) / SummoningLimit (Triggers.cpp:863)", () => {
 	// BreakingPoint: happiness < -300
 	const sad = new Table("2DA V1.0\n0\nGOOD NEUTRAL EVIL\nR0 -301 -301 -301");
 	const sender = mkSender({ [IE.IE_ALIGNMENT]: 1 });
@@ -1414,7 +1414,7 @@ test("BreakingPoint (Triggers.cpp:34) / NumDead (Triggers.cpp:624) / SummoningLi
 	assert.equal(handlers.summoninglimit(sender, trig({ int0Parameter: 4 })), 0, "no map → 0");
 });
 
-test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell (Triggers.cpp:1260–1340)", () => {
+test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/KnowSpell (Triggers.cpp:1264–1350)", () => {
 	const book = {
 		haveSpell: (ref) => ref === "SPWI112" || ref === "SPIN101",
 		haveSpellById: (id) => id === 2112 || id === 3101,
@@ -1430,9 +1430,9 @@ test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/Kn
 	// LastMarkedSpell fallback (3101 → SPIN101)
 	actor.objects.LastMarkedSpell = 3101;
 	assert.equal(handlers.havespell(actor, trig({ int0Parameter: 0 })), 1);
-	// HasInnateAbility is GameScript::HaveSpell (GameScript.cpp:187: "these must be the same"),
+	// HasInnateAbility is GameScript::HaveSpell (GameScript.cpp:191: "these must be the same"),
 	// so it reads the SENDER's spellbook — NOT the trigger's object parameter —
-	// and honours LastMarkedSpell. Triggers.cpp:1260's HasInnateAbility is never registered.
+	// and honours LastMarkedSpell. Triggers.cpp:1264's HasInnateAbility is never registered.
 	const target = mkActor({}, { spellbook: { haveSpell: () => true, haveSpellById: () => true } });
 	const r = rt({ target });
 	assert.equal(handlers.hasinnateability(actor, trig({ resref0Parameter: "SPIN101" }), r), 1);
@@ -1442,8 +1442,8 @@ test("Spell triggers: HasInnateAbility/HaveSpell/HaveAnySpells/HaveSpellParty/Kn
 	const bare = mkActor({}, { spellbook: { haveSpell: () => false, haveSpellById: () => false } });
 	assert.equal(handlers.hasinnateability(bare, trig({ resref0Parameter: "SPIN101" }), r), 0);
 	// …even when the trigger NAMES a different actor that does know the spell: HaveSpell reads the
-	// Sender (Triggers.cpp:1274–1291), not GetScriptableFromObject (:1262 is HasInnateAbility, which
-	// GameScript.cpp:187 never binds). Both directions, so a future "resolve the object" refactor
+	// Sender (Triggers.cpp:1278–1296), not GetScriptableFromObject (:1262 is HasInnateAbility, which
+	// GameScript.cpp:191 never binds). Both directions, so a future "resolve the object" refactor
 	// fails instead of silently switching the trigger's meaning.
 	const knows = mkActor({}, { spellbook: { haveSpell: () => true, haveSpellById: () => true } });
 	assert.equal(
@@ -1527,7 +1527,7 @@ test("spell aliases use the spellbook's numeric lookup and keep known and memori
 	assert.equal(evaluate('HaveKnownSpellRES("othr112")'), 1);
 });
 
-test("DamageTaken/HPLost families (Triggers.cpp:1975–2061)", () => {
+test("DamageTaken/HPLost families (Triggers.cpp:1985–2071)", () => {
 	const actor = mkActor({ [IE.IE_MAXHITPOINTS]: 30 });
 	actor.setBase(IE.IE_HITPOINTS, 10); // lost 20
 	actor.LastDamage = 15;
@@ -1544,7 +1544,7 @@ test("DamageTaken/HPLost families (Triggers.cpp:1975–2061)", () => {
 
 // ── HPPercent/CheckSkill/RandomNum/Level/interaction batch (round 564) ──────
 
-test("HPPercent/CheckSkill/Level families (Triggers.cpp:2062,2143,2680)", () => {
+test("HPPercent/CheckSkill/Level families (Triggers.cpp:2072,2153,2690)", () => {
 	const target = mkActor({ [IE.IE_MAXHITPOINTS]: 40 });
 	target.setBase(IE.IE_HITPOINTS, 20); // 50%
 	target.getXPLevel = () => 7;
@@ -1577,7 +1577,7 @@ test("HPPercent/CheckSkill/Level families (Triggers.cpp:2062,2143,2680)", () => 
 	assert.equal(handlers.levellt(sender, trig({ int0Parameter: 8 }), r), 1);
 });
 
-test("RandomNum (Triggers.cpp:2611) / OpenState (Triggers.cpp:2635) / IsLocked (Triggers.cpp:2663)", () => {
+test("RandomNum (Triggers.cpp:2621) / OpenState (Triggers.cpp:2645) / IsLocked (Triggers.cpp:2673)", () => {
 	// RandomNum: randomNumValue % int0 vs int1-1
 	const r = { randomNumValue: 7 };
 	assert.equal(
@@ -1623,7 +1623,7 @@ test("RandomNum (Triggers.cpp:2611) / OpenState (Triggers.cpp:2635) / IsLocked (
 	assert.equal(handlers.openstate(null, trig({ int0Parameter: 1 }), rc), 0);
 });
 
-test("NumTimesInteracted family (Triggers.cpp:1391–1442)", () => {
+test("NumTimesInteracted family (Triggers.cpp:1401–1452)", () => {
 	const actor = mkActor({});
 	actor.PCStats = { Interact: new Array(24).fill(0) };
 	actor.PCStats.Interact[3] = 5;
@@ -1671,7 +1671,7 @@ test("NumTimesInteracted family (Triggers.cpp:1391–1442)", () => {
 
 // ── state/actor-status trigger batch (round 565) ────────────────────────────
 
-test("IsTeamBitOn (Triggers.cpp:242) / InPartySlot (Triggers.cpp:336) / IsAClown (Triggers.cpp:353) / IsGabber (Triggers.cpp:362) / School (Triggers.cpp:436)", () => {
+test("IsTeamBitOn (Triggers.cpp:243) / InPartySlot (Triggers.cpp:337) / IsAClown (Triggers.cpp:357) / IsGabber (Triggers.cpp:366) / School (Triggers.cpp:440)", () => {
 	const actor = mkActor({ [IE.IE_TEAM]: 4, [IE.IE_KIT]: 0x20 << 3 });
 	const sender = mkSender();
 	const r = rt({ target: actor });
@@ -1701,7 +1701,7 @@ test("IsTeamBitOn (Triggers.cpp:242) / InPartySlot (Triggers.cpp:336) / IsAClown
 	assert.equal(handlers.isgabber(sender, trig({}), rt({ target: new Door() })), 0);
 });
 
-test("IsActive (Triggers.cpp:377) / InTrap (Triggers.cpp:408) / ActionListEmpty (Triggers.cpp:1507)", () => {
+test("IsActive (Triggers.cpp:381) / InTrap (Triggers.cpp:412) / ActionListEmpty (Triggers.cpp:1517)", () => {
 	// IsActive: actor schedule
 	const actor = mkActor({});
 	actor.schedule = () => true;
@@ -1726,7 +1726,7 @@ test("IsActive (Triggers.cpp:377) / InTrap (Triggers.cpp:408) / ActionListEmpty 
 	assert.equal(handlers.objectactionlistempty(sender, trig({}), rt({ target: sender })), 0);
 });
 
-test("CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (Triggers.cpp:2547–2610)", () => {
+test("CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (Triggers.cpp:2557–2620)", () => {
 	const actor = mkActor({ [IE.IE_STATE_ID]: 0b1010, [IE.IE_EXTSTATE_ID]: 0b0100 });
 	actor.spellStates[0] = 0b100; // bit 2
 	const sender = mkSender();
@@ -1756,7 +1756,7 @@ test("CheckSpellState/StateCheck/NotStateCheck/ExtendedStateCheck (Triggers.cpp:
 
 // ── location/visibility trigger batch (round 566) ───────────────────────────
 
-test("PersonalSpaceDistance (Triggers.cpp:1522) / AtLocation (Triggers.cpp:1619) / NearLocation (Triggers.cpp:1635)", () => {
+test("PersonalSpaceDistance (Triggers.cpp:1532) / AtLocation (Triggers.cpp:1629) / NearLocation (Triggers.cpp:1645)", () => {
 	const sender = mkSender();
 	sender.setPos(new Point(0, 0));
 	const near = mkActor({});
@@ -1802,7 +1802,7 @@ test("PersonalSpaceDistance (Triggers.cpp:1522) / AtLocation (Triggers.cpp:1619)
 	);
 });
 
-test("Trigger (Triggers.cpp:1699) / CreatureHidden (Triggers.cpp:1848) / BecameVisible (Triggers.cpp:1868)", () => {
+test("Trigger (Triggers.cpp:1709) / CreatureHidden (Triggers.cpp:1858) / BecameVisible (Triggers.cpp:1878)", () => {
 	const sender = mkSender();
 	// Trigger: matchTrigger(trigger, int0)
 	sender.addTrigger({ triggerID: TRIGGER.trigger, param1: 7, param2: 0, flags: 0 });
@@ -1825,7 +1825,7 @@ test("Trigger (Triggers.cpp:1699) / CreatureHidden (Triggers.cpp:1848) / BecameV
 	assert.equal(handlers.creaturehidden(sender, trig({}), rt({ target: hid })), 1);
 });
 
-test("NearSavedLocation (Triggers.cpp:1661) / InLine (Triggers.cpp:1583)", () => {
+test("NearSavedLocation (Triggers.cpp:1671) / InLine (Triggers.cpp:1593)", () => {
 	const sender = mkSender();
 	sender.setPos(new Point(0, 0));
 	// NearSavedLocation: saved pos
@@ -1866,7 +1866,7 @@ test("NearSavedLocation (Triggers.cpp:1661) / InLine (Triggers.cpp:1583)", () =>
 
 // ── party count/gold/level trigger batch (round 567) ────────────────────────
 
-test("PartyCount/PartyCountAlive/PartyGold (Triggers.cpp:2982–3055)", () => {
+test("PartyCount/PartyCountAlive/PartyGold (Triggers.cpp:2992–3065)", () => {
 	const game = { getPartySize: (alive) => (alive ? 3 : 5), partyGold: 100 };
 	const r = { matching: { game } };
 	assert.equal(handlers.partycounteq(null, trig({ int0Parameter: 5 }), r), 1);
@@ -1881,7 +1881,7 @@ test("PartyCount/PartyCountAlive/PartyGold (Triggers.cpp:2982–3055)", () => {
 	assert.equal(handlers.partygoldlt(null, trig({ int0Parameter: 101 }), r), 1);
 });
 
-test("LevelParty (Triggers.cpp:3012) / CheckPartyLevel (Triggers.cpp:3835) / CheckPartyAverageLevel (Triggers.cpp:3844)", () => {
+test("LevelParty (Triggers.cpp:3022) / CheckPartyLevel (Triggers.cpp:3845) / CheckPartyAverageLevel (Triggers.cpp:3854)", () => {
 	const game = {
 		getPartySize: (alive) => (alive ? 2 : 4),
 		getTotalPartyLevel: (alive) => (alive ? 14 : 20),
@@ -1917,7 +1917,7 @@ test("LevelParty (Triggers.cpp:3012) / CheckPartyLevel (Triggers.cpp:3835) / Che
 	);
 });
 
-test("EntirePartyOnMap (Triggers.cpp:2881) / AnyPCOnMap (Triggers.cpp:2895) / InActiveArea (Triggers.cpp:2909) / PartyRested (Triggers.cpp:4017) / BeenInParty (Triggers.cpp:4324)", () => {
+test("EntirePartyOnMap (Triggers.cpp:2891) / AnyPCOnMap (Triggers.cpp:2905) / InActiveArea (Triggers.cpp:2919) / PartyRested (Triggers.cpp:4027) / BeenInParty (Triggers.cpp:4334)", () => {
 	// SetMap's guard requires self-referencing maps (Scriptable.cpp:110, Map.cpp:197).
 	const map = {
 		getCurrentArea() {
@@ -1967,7 +1967,7 @@ const fxActor = (stats, effects = {}) => {
 	return a;
 };
 
-test("HasBounceEffects (Triggers.cpp:4157) / HasImmunityEffects (Triggers.cpp:4169) / NumMirrorImages (Triggers.cpp:4387–4409)", () => {
+test("HasBounceEffects (Triggers.cpp:4167) / HasImmunityEffects (Triggers.cpp:4179) / NumMirrorImages (Triggers.cpp:4397–4419)", () => {
 	const sender = mkSender();
 	const bounce = mkActor({ [IE.IE_BOUNCE]: 1 });
 	assert.equal(handlers.hasbounceeffects(sender, trig({}), rt({ target: bounce })), 1);
@@ -1981,7 +1981,7 @@ test("HasBounceEffects (Triggers.cpp:4157) / HasImmunityEffects (Triggers.cpp:41
 	assert.equal(handlers.nummirrorimageslt(sender, trig({ int0Parameter: 4 }), r), 1);
 });
 
-test("BouncingSpellLevel/NumBouncingSpellLevel + immunity (Triggers.cpp:4426–4500)", () => {
+test("BouncingSpellLevel/NumBouncingSpellLevel + immunity (Triggers.cpp:4436–4510)", () => {
 	const sender = mkSender();
 	// plain bounce → infinite count (0xFFFFFFFF)
 	const plain = fxActor({}, { "Bounce:SpellLevel:3": { Parameter1: 0 } });
@@ -2031,7 +2031,7 @@ test("BouncingSpellLevel/NumBouncingSpellLevel + immunity (Triggers.cpp:4426–4
 	);
 });
 
-test("TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (Triggers.cpp:4502–4580)", () => {
+test("TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (Triggers.cpp:4512–4590)", () => {
 	const sender = mkSender();
 	const game = { remainingTimestop: () => 10, timestopper: null };
 	const r = { matching: { game, getScriptableFromObject: () => sender } };
@@ -2067,7 +2067,7 @@ test("TimeStopCounter/TimeStopObject/NumTrappingSpellLevel (Triggers.cpp:4502–
 
 // ── marked-spell/object + proficiency + combat batch (round 569) ────────────
 
-test("SetLastMarkedObject/SetSpellTarget/ForceMarkedSpell/IsMarkedSpell/LastMarkedObject (Triggers.cpp:2269–2370,3425)", () => {
+test("SetLastMarkedObject/SetSpellTarget/ForceMarkedSpell/IsMarkedSpell/LastMarkedObject (Triggers.cpp:2279–2380,3435)", () => {
 	const sender = mkSender();
 	const target = mkActor({});
 	const r = rt({ target });
@@ -2093,7 +2093,7 @@ test("SetLastMarkedObject/SetSpellTarget/ForceMarkedSpell/IsMarkedSpell/LastMark
 	assert.equal(handlers.lastmarkedobject(sender, trig({}), rm), 1);
 });
 
-test("Proficiency / ExtraProficiency (Triggers.cpp:3074–3145) / ActuallyInCombat (Triggers.cpp:4081)", () => {
+test("Proficiency / ExtraProficiency (Triggers.cpp:3084–3155) / ActuallyInCombat (Triggers.cpp:4091)", () => {
 	const sender = mkSender();
 	// Proficiency: BG2-style stat at the proficiency index
 	const prof = mkActor({ [IE.IE_PROFICIENCYBASTARDSWORD + 5]: 3 });
@@ -2127,7 +2127,7 @@ test("Proficiency / ExtraProficiency (Triggers.cpp:3074–3145) / ActuallyInComb
 
 // ── weapon/combat trigger batch (round 570) ─────────────────────────────────
 
-test("OutOfAmmo / HasWeaponEquipped (Triggers.cpp:3654–3706) / IsWeaponRanged (Triggers.cpp:4022)", () => {
+test("OutOfAmmo / HasWeaponEquipped (Triggers.cpp:3664–3716) / IsWeaponRanged (Triggers.cpp:4032)", () => {
 	Inventory.init();
 	Inventory.setFistSlot(8);
 	Inventory.setWeaponSlot(3);
@@ -2157,7 +2157,7 @@ test("OutOfAmmo / HasWeaponEquipped (Triggers.cpp:3654–3706) / IsWeaponRanged 
 	assert.equal(handlers.isweaponranged(sender, trig({}), rt({ target: armed })), 0);
 });
 
-test("ChargeCount (Triggers.cpp:3795) / InWeaponRange (Triggers.cpp:3625) / Sequence (Triggers.cpp:4037)", () => {
+test("ChargeCount (Triggers.cpp:3805) / InWeaponRange (Triggers.cpp:3635) / Sequence (Triggers.cpp:4047)", () => {
 	const sender = mkSender();
 	// ChargeCount: item Usages[0] = 5
 	const actor = invActor([

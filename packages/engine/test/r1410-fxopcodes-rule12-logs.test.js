@@ -1,9 +1,9 @@
 // r1410 — rule-12: two opcode-handler upstream logs restored:
-//  - fx_uncanny_dodge ERROR-logs on a negative Parameter1 (FXOpcodes.cpp:8095,
+//  - fx_uncanny_dodge ERROR-logs on a negative Parameter1 (FXOpcodes.cpp:8130,
 //    owner "FXOPCodes" — upstream's own typo, kept verbatim); the port had the
 //    guard but no log.
 //  - fx_bleeding_wounds ERROR-logs "Unknown type in fx_bleeding_wounds: {}!"
-//    (IWDOpcodes.cpp:2405) for Parameter2 outside 0/1/2; case 0 (per round) stays
+//    (IWDOpcodes.cpp:2412) for Parameter2 outside 0/1/2; case 0 (per round) stays
 //    silent like upstream.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -38,7 +38,7 @@ function capture(fn) {
 	}
 }
 
-test("r1410 fx_uncanny_dodge logs on negative modifiers (FXOpcodes.cpp:8098)", () => {
+test("r1410 fx_uncanny_dodge logs on negative modifiers (FXOpcodes.cpp:8133)", () => {
 	const descs = buildFxOpcodes();
 	const desc = descs.find((d) => d.name === "UncannyDodge");
 	assert.ok(desc, "UncannyDodge desc registered");
@@ -57,7 +57,7 @@ test("r1410 fx_uncanny_dodge logs on negative modifiers (FXOpcodes.cpp:8098)", (
 	assert.ok(!ok.lines.some((l) => l.includes("uncanny_dodge")), `got: ${JSON.stringify(ok.lines)}`);
 });
 
-test("r1410 fx_bleeding_wounds logs unknown Parameter2, keeps 0 silent (IWDOpcodes.cpp:2405)", () => {
+test("r1410 fx_bleeding_wounds logs unknown Parameter2, keeps 0 silent (IWDOpcodes.cpp:2412)", () => {
 	const descs = buildIwdOpcodes({ getGameTime: () => 0, roundSec: () => 6 });
 	const desc = descs.find((d) => d.name === "BleedingWounds");
 	assert.ok(desc, "BleedingWounds desc registered");

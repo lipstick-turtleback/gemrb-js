@@ -2,7 +2,7 @@
 //  - w9-SERVICES-1 / wave-7 #10: `ResourceManager.exists` merged upstream's two overloads
 //    and logged the TypeID arm as "'x.'" with no candidate list (ResourceManager.cpp:112–163);
 //  - w9-SERVICES-2: the empty-directory guard tested "a first entry" while upstream's
-//    `if (!++it)` wants a SECOND one (ResourceManager.cpp:86–92, VFS.cpp:764–775);
+//    `if (!++it)` wants a SECOND one (ResourceManager.cpp:86–92, VFS.cpp:795–813);
 //  - w9-SERVICES-6 / wave-6 W6-5: every game-override source passed RM_SILENT, so upstream's
 //    "Invalid path"/"Empty directory" warnings never appeared (Interface.cpp:221–278);
 //  - wave-7 F-11: `PROImporter.open`'s `catch {` discarded the decoder's message.

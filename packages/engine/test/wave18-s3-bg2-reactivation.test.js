@@ -1,5 +1,5 @@
 // W18-S3-02 (Wave-18 S3-02) — `ReactivateBaseClass` asks `GameCheck.IsBG2OrEE()` unconditionally upstream
-// (LevelUp.py:532–533 for the weapprof offset, :545–548 for ApplyEffect vs SetPlayerStat), and
+// (LevelUp.py:523–524 for the weapprof offset, :545–548 for ApplyEffect vs SetPlayerStat), and
 // `IsBG2OrEE` is bg2|bg2ee (GameCheck.py:39–40) while `IsBG1` is exactly bg1 (:30–31), so the
 // two families are disjoint. The port used to read `opts.isBG2OrEE === true`, which turned an
 // absent flag into "this is BG1": a BG2 dual-class reactivation walked the eight bg1-only
@@ -70,7 +70,7 @@ function harness() {
 	const gameData = {
 		loadTable: (name) => {
 			if (name === "weapprof") return twoDa(weapprofRows);
-			// The THAC0 row is `Classes[1]-1` (the old class's CLASSID minus one, LevelUp.py:552),
+			// The THAC0 row is `Classes[1]-1` (the old class's CLASSID minus one, LevelUp.py:543),
 			// the saves are looked up by column.
 			if (name === "thac0") return { getRowCount: () => 20, queryFieldSigned: () => 15 };
 			if (name === "classes") return { queryField: (_row, col) => (col === "SAVE" ? "save" : "*") };
@@ -87,7 +87,7 @@ function harness() {
 		actor,
 		gameData,
 		// FIGHTER is CLASSID 2 in clastext.2da, so ReactivateBaseClass's THAC0 read is row 1
-		// (LevelUp.py:552 — `Classes[1]-1`, LVL34-1).
+		// (LevelUp.py:543 — `Classes[1]-1`, LVL34-1).
 		tables: { className2ID: { FIGHTER: 2 } },
 		applied,
 		toHit,
@@ -108,14 +108,14 @@ test("BG2 restores through ApplyEffect from row 8 and never writes the base stat
 		isBG2OrEE: true, // GameCheck.IsBG2OrEE() (GameCheck.py:39–40)
 		applyNamedEffect: (...args) => h.applied.push(args),
 	});
-	assert.deepEqual(h.profSeen(), [108, 109], "LevelUp.py:532–533 skips the 8 bg1 rows");
+	assert.deepEqual(h.profSeen(), [108, 109], "LevelUp.py:523–524 skips the 8 bg1 rows");
 	assert.deepEqual(
 		h.applied,
 		[
 			[h.actor, "Proficiency", (3 << 3) | 3, 108],
 			[h.actor, "Proficiency", (3 << 3) | 3, 109],
 		],
-		"LevelUp.py:545–548 applies a Proficiency effect",
+		"LevelUp.py:536–539 applies a Proficiency effect",
 	);
 	assert.deepEqual(h.profWrites(), [], "no SetPlayerStat on the effect arm");
 	assert.equal(refusal(), undefined, "a supplied answer is no refusal");
@@ -130,7 +130,7 @@ test("a caller that reports BG1 has answered it: rows from 0, setBase, the BG1 s
 	assert.deepEqual(
 		h.profSeen(),
 		Array.from({ length: 10 }, (_, i) => 100 + i + IE.IE_PROFICIENCYBASTARDSWORD),
-		"LevelUp.py:535–538 walks every row and shifts the BG1 stat id",
+		"LevelUp.py:526–529 walks every row and shifts the BG1 stat id",
 	);
 	assert.equal(h.profWrites().length, 10, "the BG1 arm writes the base stat (:547–548)");
 	assert.deepEqual(h.applied, [], "no ApplyEffect on the BG1 arm");
@@ -150,7 +150,7 @@ test("an absent flag is not BG1: the proficiency limb refuses and logs, the rest
 	const logged = refusal();
 	assert.ok(logged, "the refusal is logged (rule 12), not silent");
 	assert.match(logged[1], /IsBG2OrEE/, "the line names the answer it is missing");
-	// LevelUp.py:552–567 are game-independent and still run.
+	// LevelUp.py:543–558 are game-independent and still run.
 	assert.deepEqual(h.toHit, [15], "the better THAC0 is still applied (:552–557)");
 	assert.deepEqual(
 		h.saveWrites(),

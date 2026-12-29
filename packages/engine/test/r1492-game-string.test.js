@@ -42,8 +42,8 @@ test("boot's GUI-script service exposes GetGameString over the live Game", async
 	const svc = eng.guiScriptSvc();
 	assert.equal(typeof svc.getGameString, "function");
 	// The same Game object boot returned: LeaveAreaLUA writes loadMos on it
-	// (Actions.cpp:3204), Game::StartDream writes textScreen (Game.cpp:1720) and
-	// Game::SetArea writes currentArea (Game.cpp:1170).
+	// (Actions.cpp:3207), Game::StartDream writes textScreen (Game.cpp:1736) and
+	// Game::SetArea writes currentArea (Game.cpp:1174).
 	eng.game.loadMos = "GTRSK003";
 	eng.game.currentArea = "AR0601";
 	eng.game.textScreen = "DRMTXT1";

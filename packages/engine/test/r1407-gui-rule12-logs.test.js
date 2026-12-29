@@ -3,7 +3,7 @@
 //    (ScrollView.cpp:114–118) — upstream always calls SetVScroll(nullptr), which fails
 //    the SBGLOB fetch without a template; the port skipped the call silently.
 //  - Window::DispatchEvent default: "Unhandled event type generated: {}"
-//    (Window.cpp:608–611) — gated on !GamepadSupport upstream (controller events are
+//    (Window.cpp:611–614) — gated on !GamepadSupport upstream (controller events are
 //    expected to fall through when gamepad support is on).
 // (GameControl "Invalid pick target" and TextArea "No selection found" were already
 // covered, rephrased.)
@@ -50,10 +50,10 @@ test("r1407 ScrollView without a template logs the missing-scrollbar ERROR (Scro
 	);
 });
 
-test("r1407 Window dispatch of an unknown event type logs ERROR when gamepad support is off (Window.cpp:611)", () => {
+test("r1407 Window dispatch of an unknown event type logs ERROR when gamepad support is off (Window.cpp:614)", () => {
 	const win = new Window(new Region(0, 0, 100, 100), null); // no manager -> no config -> off
 	const { lines, result } = capture(() => win.dispatchEvent({ pos: new Point(5, 5), type: 9999 }));
-	// Window.cpp:608–615 — logged, then break → return true ("absorb other screen events")
+	// Window.cpp:611–618 — logged, then break → return true ("absorb other screen events")
 	assert.equal(result, true);
 	assert.ok(
 		lines.some(

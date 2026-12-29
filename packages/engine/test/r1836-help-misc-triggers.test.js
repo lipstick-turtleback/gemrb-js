@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r1836 (plan §7.1 step 2): the last cheap StatTriggerLinks laws. Oracles:
-// Help (Triggers.cpp:3499–3508), HelpEX (:3440–3497, helptype.ids 1–7), AttackedBy (:3395–3403)
-// and its PST AssaltedBy alias (GameScript.cpp:72), AnyPCSeesEnemy (:4107–4118),
+// Help (Triggers.cpp:3509–3518), HelpEX (:3440–3497, helptype.ids 1–7), AttackedBy (:3395–3403)
+// and its PST AssaltedBy alias (GameScript.cpp:76), AnyPCSeesEnemy (:4107–4118),
 // IsAnimationID (:3236–3248), ButtonDisabled (:4855–4866, ACT_BARDSONG remap).
 
 import assert from "node:assert/strict";
@@ -38,7 +38,7 @@ const rt = ({ target = null, game = {} } = {}) => ({
 
 const trig = (o = {}) => ({ int0Parameter: 0, objectParameter: null, ...o });
 
-test("Help requires the object event and marks the resolved target (Triggers.cpp:3499–3508)", () => {
+test("Help requires the object event and marks the resolved target (Triggers.cpp:3509–3518)", () => {
 	const sender = mkActor();
 	const target = mkActor({ id: 21 });
 	sender.fired = true;
@@ -51,9 +51,9 @@ test("Help requires the object event and marks the resolved target (Triggers.cpp
 	assert.equal(quiet.objects.LastMarked, 0, "no mark without a match");
 });
 
-test("HelpEX compares one helptype stat of the marker against the helper (Triggers.cpp:3440–3497)", () => {
+test("HelpEX compares one helptype stat of the marker against the helper (Triggers.cpp:3450–3507)", () => {
 	// `actor` is the object the trigger resolved; the *helper* is that actor's LastHelp, looked up
-	// in the sender's area (Triggers.cpp:3454–3458). Both stats come from those two actors.
+	// in the sender's area (Triggers.cpp:3464–3468). Both stats come from those two actors.
 	const helper = mkActor({ id: 31, stats: { [IE.IE_EA]: 4, [IE.IE_RACE]: 2 }, activeClass: 3 });
 	const sender = mkActor();
 	sender.area = { getActorByGlobalID: (id) => (id === 31 ? helper : null) };
@@ -85,7 +85,7 @@ test("HelpEX compares one helptype stat of the marker against the helper (Trigge
 	);
 });
 
-test("AttackedBy forwards int0 as the attacker filter and never marks the sender itself (Triggers.cpp:3395–3403)", () => {
+test("AttackedBy forwards int0 as the attacker filter and never marks the sender itself (Triggers.cpp:3405–3413)", () => {
 	const sender = mkActor({ id: 5 });
 	const target = mkActor({ id: 6 });
 	sender.fired = true;
@@ -108,7 +108,7 @@ test("AttackedBy forwards int0 as the attacker filter and never marks the sender
 	assert.equal(self.objects.LastMarked, 0, "target === sender is not marked");
 });
 
-test("AnyPCSeesEnemy walks the loaded maps from the last index down (Triggers.cpp:4107–4118)", () => {
+test("AnyPCSeesEnemy walks the loaded maps from the last index down (Triggers.cpp:4117–4128)", () => {
 	const seen = [];
 	const game = (enemies) => ({
 		getLoadedMapCount: () => enemies.length,
@@ -129,7 +129,7 @@ test("AnyPCSeesEnemy walks the loaded maps from the last index down (Triggers.cp
 	);
 });
 
-test("IsAnimationID compares the low 16 bits of IE_ANIMATION_ID (Triggers.cpp:3236–3248)", () => {
+test("IsAnimationID compares the low 16 bits of IE_ANIMATION_ID (Triggers.cpp:3246–3258)", () => {
 	const actor = mkActor({ stats: { [IE.IE_ANIMATION_ID]: 0x1_2345 } });
 	assert.equal(
 		handlers.isanimationid(null, trig({ int0Parameter: 0x2345 }), rt({ target: actor })),
@@ -146,7 +146,7 @@ test("IsAnimationID compares the low 16 bits of IE_ANIMATION_ID (Triggers.cpp:32
 	);
 });
 
-test("ButtonDisabled maps button 10 to ACT_BARDSONG, refuses 14 and out-of-range ids (Triggers.cpp:4855–4866)", () => {
+test("ButtonDisabled maps button 10 to ACT_BARDSONG, refuses 14 and out-of-range ids (Triggers.cpp:4865–4876)", () => {
 	const disabled = (bits) => mkActor({ stats: { [IE.IE_DISABLEDBUTTON]: bits } });
 	assert.equal(handlers.buttondisabled(disabled(1 << 3), trig({ int0Parameter: 3 })), 1 << 3);
 	assert.equal(handlers.buttondisabled(disabled(1 << 20), trig({ int0Parameter: 10 })), 1 << 20);

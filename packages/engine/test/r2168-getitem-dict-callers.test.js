@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // r2168 — INV-36 part 2: the GUIScripts read GemRB.GetItem's dict, and every binding that
 // takes an item resref frees what it loads. Upstream GemRB_GetItem builds its dict and calls
-// `gamedata->FreeItem(item, resref, false)` (GUIScript.cpp:9200); GemRB_CanUseItemType does
+// `gamedata->FreeItem(item, resref, false)` (GUIScript.cpp:9219); GemRB_CanUseItemType does
 // the same after the check (:8967). The port's CanUseItemType kept the reference, and the
 // slot redraw read the live cached Item, so on real BG2:EE data every repaint raised the
 // RCCache count of each item it showed. That count is what `FreeItem(…, true)` waits on.
@@ -37,7 +37,7 @@ async function boot() {
 	return { eng, pc };
 }
 
-test("INV-36: CanUseItemType frees the item it loads (GUIScript.cpp:8967)", ee, async () => {
+test("INV-36: CanUseItemType frees the item it loads (GUIScript.cpp:8986)", ee, async () => {
 	const { eng, pc } = await boot();
 	const gs = eng.guiScript;
 	// one resident reference to measure against, as an open inventory would hold none

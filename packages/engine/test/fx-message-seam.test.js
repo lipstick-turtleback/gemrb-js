@@ -2,7 +2,7 @@
 // upstream's own signature (stridx, color, speaker) — not a name-keyed stand-in.
 // SPDX-License-Identifier: GPL-2.0-or-later
 //
-// Upstream opcode handlers call, e.g. FXOpcodes.cpp:1992 (fx_set_poisoned_state, RPD_SNAKE):
+// Upstream opcode handlers call, e.g. FXOpcodes.cpp:2004 (fx_set_poisoned_state, RPD_SNAKE):
 //
 //	displaymsg->DisplayConstantStringName(HCStrings::StateHeld, GUIColors::WHITE, target);
 //
@@ -52,7 +52,7 @@ test("State:Poisoned's snakebite message reaches displaymsg with upstream's argu
 	skip,
 }, async () => {
 	const { eng, pc, said } = await bootWithPc();
-	// fx_set_poisoned_state (FXOpcodes.cpp:1921–2010): RPD_SNAKE paralyses and, on the first
+	// fx_set_poisoned_state (FXOpcodes.cpp:1933–2022): RPD_SNAKE paralyses and, on the first
 	// apply, prints HCStrings::StateHeld through displaymsg.
 	const opcode = eng.registry.resolveEffect("State:Poisoned");
 	const desc = eng.registry.getOpcodeDesc(opcode);

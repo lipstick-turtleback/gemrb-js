@@ -46,7 +46,7 @@ test("HardEndPL ends the playlist of the installed music manager", async () => {
 		assert.equal(svc.hardEndPL(), undefined);
 		setMusicMgr({ hardEnd: () => calls.push("hardEnd") });
 		svc.hardEndPL();
-		assert.deepEqual(calls, ["hardEnd"], "GUIScript.cpp:3862–3867 MusicMgr::HardEnd");
+		assert.deepEqual(calls, ["hardEnd"], "GUIScript.cpp:3863–3868 MusicMgr::HardEnd");
 	} finally {
 		setMusicMgr(previous);
 	}

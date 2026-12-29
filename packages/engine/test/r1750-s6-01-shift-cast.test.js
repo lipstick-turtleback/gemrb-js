@@ -2,8 +2,8 @@
 // Wave-14 S6-01 — ActionsWindow.SpellShiftPressed (ActionsWindow.py:1074–1127) hands
 // GemRB.PrepareSpontaneousCast the spell's book type. Python passes Spell['BookType'],
 // which ActionsWindow.py:1102 derives with UnshiftBookType(Type); the C++ binding then
-// shifts it again (`1 << type`, GUIScript.cpp:11161–11167). The port passed the already
-// shifted *mask* (Spellbook.py:32–73's `Type`), so a priest shift-cast rebuilt the
+// shifts it again (`1 << type`, GUIScript.cpp:11180–11186). The port passed the already
+// shifted *mask* (Spellbook.py:32–76's `Type`), so a priest shift-cast rebuilt the
 // spellinfo list from the wrong book (mask 1 = wizard book instead of index 0 = priest).
 //
 // BG2:EE's own clskills.2da sets SPONCAST to `*` (and ships no sponcast.2da), so the arm
@@ -120,7 +120,7 @@ async function openClericBar() {
 		},
 		UseItem: (a, s, h, f) => eng.useItem(a, s, h, f),
 		playSound: () => {},
-		// GemRB.PrepareSpontaneousCast (GUIScript.cpp:11148–11168) — the port answers the
+		// GemRB.PrepareSpontaneousCast (GUIScript.cpp:11167–11187) — the port answers the
 		// replacement's spellinfo index; capture the arguments the bar hands it.
 		PrepareSpontaneousCast: (_pc, ref, type, level, replacement) => {
 			spontaneous.push({ ref, type, level, replacement });
@@ -153,14 +153,14 @@ test("the shift-cast hands PrepareSpontaneousCast the book-type index, not the m
 			.map((i) => win.getControl(i))
 			.find((b) => b.picture && b.supportsAction(ControlAction.ShiftClick));
 		assert.ok(spellButton, "a memorized priest spell icon is shown");
-		// Spellbook.py:32–73 keeps the memorization order, so Bless is the first icon.
+		// Spellbook.py:32–76 keeps the memorization order, so Bless is the first icon.
 		assert.equal(win.getControl(0), spellButton, "Bless (SPPR101) occupies the first slot");
 		spellButton.performAction(ControlAction.ShiftClick);
 
 		assert.equal(spontaneous.length, 1, "the arm reached svc.PrepareSpontaneousCast");
 		const call = spontaneous[0];
 		assert.equal(call.ref.toUpperCase(), "SPPR101", "the memorized spell's resref");
-		// GUIScript.cpp:11161–11167 shifts the type itself, so an *index* must arrive.
+		// GUIScript.cpp:11180–11186 shifts the type itself, so an *index* must arrive.
 		assert.equal(
 			call.type,
 			IE_SPELL_TYPE_PRIEST,

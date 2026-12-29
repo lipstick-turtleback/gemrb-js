@@ -12,6 +12,7 @@ import {
 	look,
 	MOMENTS,
 	play,
+	STAND_STILL,
 	scene,
 	select,
 	settle,
@@ -288,6 +289,55 @@ const fight = (number, title, ms = 5000) =>
 	]);
 
 const GAMEPLAY = [
+	g(
+		"party-passage",
+		"A companion steps aside and returns",
+		"promenade-day",
+		[
+			explore,
+			STAND_STILL,
+			{
+				run: (g) => {
+					const [walker, companion] = g.pcs;
+					const { x, y } = walker.Pos;
+					const Point = walker.Pos.constructor;
+					const middle = new Point(x, y + 100);
+					// Leave the path clear except for the one companion under test.
+					for (const [i, other] of g.pcs.slice(2).entries())
+						other.moveTo(new Point(x - 100 + i * 70, y - 100));
+					g.center(middle);
+					g.select(walker, companion);
+					walker.moveTo(new Point(x - 116, middle.y));
+					companion.moveTo(middle);
+					walker.walkTo(new Point(x + 116, middle.y));
+				},
+			},
+		],
+		{ moments: [70, 260, 440, 600, 720, 840, 960, 1080, 1300, 1500, 1750, 2200] },
+	),
+	g(
+		"projectile-glow",
+		"A round projectile glow over the Docks at night",
+		"docks-night",
+		[
+			explore,
+			STAND_STILL,
+			{
+				run: (g) => {
+					const caster = g.pcs[0];
+					const { x, y } = caster.Pos;
+					const Point = caster.Pos.constructor;
+					const light = g.eng.projectileServer.getProjectileByName("BGLRY");
+					if (!light?.LightZ) throw new Error("BGLRY needs its BG2:EE light");
+					g.center(new Point(x, y + 90));
+					light.setCaster(caster.getGlobalID(), 10);
+					g.area.addProjectile(light, new Point(x - 180, y + 90), new Point(x + 180, y + 90));
+				},
+			},
+		],
+		{ moments: [20, 55, 90, 125, 160, 195, 230, 265, 300, 335, 400, 500] },
+	),
+
 	place("promenade-day", "Waukeen's Promenade by day", "promenade-day"),
 	place("promenade-night", "The same at night", "promenade-night"),
 	place("dungeon", "Irenicus' dungeon", "dungeon-start"),

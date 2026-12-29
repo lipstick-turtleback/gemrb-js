@@ -49,7 +49,7 @@ function actorWithFx(effects) {
 	return { a, reg, queue };
 }
 
-test("op 267 Protection:String zeroes Parameter2 and reports FX_APPLIED (FXOpcodes.cpp:7332–7336)", () => {
+test("op 267 Protection:String zeroes Parameter2 and reports FX_APPLIED (FXOpcodes.cpp:7366–7370)", () => {
 	const desc = registry().getOpcodeDesc(267);
 	assert.equal(desc.name, "Protection:String");
 	const effect = fx({ Opcode: 267, Parameter2: 7 });
@@ -65,7 +65,7 @@ test("op 267 Protection:String zeroes Parameter2 and reports FX_APPLIED (FXOpcod
 	);
 });
 
-test("op 321 RemoveEffectsByResource expires the matching SourceRef only, mode 0 = all (FXOpcodes.cpp:8197–8201)", () => {
+test("op 321 RemoveEffectsByResource expires the matching SourceRef only, mode 0 = all (FXOpcodes.cpp:8232–8236)", () => {
 	const { a, reg, queue } = actorWithFx([
 		fx({ Opcode: 267, SourceRef: "spwi102", TimingMode: FX_DURATION.INSTANT_LIMITED }),
 		fx({ Opcode: 267, SourceRef: "spwi102", TimingMode: FX_DURATION.INSTANT_WHILE_EQUIPPED }),
@@ -91,11 +91,11 @@ test("op 321 RemoveEffectsByResource expires the matching SourceRef only, mode 0
 			FX_DURATION.JUST_EXPIRED,
 			FX_DURATION.INSTANT_LIMITED,
 		],
-		"mode 0 removes every matching effect whatever its timing (EffectQueue.cpp:1487–1489)",
+		"mode 0 removes every matching effect whatever its timing (EffectQueue.cpp:1490–1492)",
 	);
 });
 
-test("op 321 mode 1 keeps only equipping effects and mode 2 only timed ones (EffectQueue.cpp:1478–1490)", () => {
+test("op 321 mode 1 keeps only equipping effects and mode 2 only timed ones (EffectQueue.cpp:1481–1493)", () => {
 	const run = (parameter2) => {
 		const { a, reg, queue } = actorWithFx([
 			fx({ Opcode: 267, SourceRef: "spell", TimingMode: FX_DURATION.INSTANT_LIMITED }),
@@ -120,9 +120,9 @@ test("op 321 mode 1 keeps only equipping effects and mode 2 only timed ones (Eff
 	assert.equal(MAX_TIMING_MODE, 12, "MAX_TIMING_MODE is JUST_EXPIRED + 1 (Effect.h:45)");
 });
 
-test("op 321 truncates the mode sum to ieByte, so a large Parameter2 wraps into a sane timing (FXOpcodes.cpp:8199)", () => {
+test("op 321 truncates the mode sum to ieByte, so a large Parameter2 wraps into a sane timing (FXOpcodes.cpp:8234)", () => {
 	// MAX_TIMING_MODE + 245 = 257; ieByte (`unsigned char`, ie_types.h:26) keeps 1, i.e.
-	// FX_DURATION_INSTANT_PERMANENT — the sane-timing branch (EffectQueue.cpp:1477–1480).
+	// FX_DURATION_INSTANT_PERMANENT — the sane-timing branch (EffectQueue.cpp:1480–1483).
 	const parameter2 = 245;
 	assert.equal((MAX_TIMING_MODE + parameter2) & 0xff, FX_DURATION.INSTANT_PERMANENT);
 	const { a, reg, queue } = actorWithFx([

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Activate/Deactivate fall back to AmbientActivateCore when the object resolves to no scriptable
-// (Actions.cpp:2764–2815): area animations (and ambients) are toggled by name.
+// (Actions.cpp:2767–2818): area animations (and ambients) are toggled by name.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";

@@ -69,7 +69,7 @@ test("r1353 EE: real store opens, buy charges gold by the markup law and lands t
 	assert.ok(entry, "an available stock entry exists");
 	const idx = store.items.indexOf(entry);
 	// buying prices from the store's perspective: "sell" markup (GUISTORE SelectBuy,
-	// GUISTORE.py:1033–1039 → Store::GetRealPrice with the sell markup)
+	// GUISTORE.py:1034–1040 → Store::GetRealPrice with the sell markup)
 	const quote = sess.price("sell", entry.ItemResRef, entry.Usages[0] || 1, entry.Flags);
 	assert.ok(quote >= 1, "price law yields a positive quote");
 
@@ -84,7 +84,7 @@ test("r1353 EE: real store opens, buy charges gold by the markup law and lands t
 		slots0 + 1,
 		"the item landed in the PC inventory",
 	);
-	assert.equal(entry.AmountInStock, stock0 - 1, "stock decremented by one (Inventory.cpp:694–696)");
+	assert.equal(entry.AmountInStock, stock0 - 1, "stock decremented by one (Inventory.cpp:699–701)");
 	void IE;
 
 	const storeErrors = errors.filter((e) => !BENIGN.test(e));

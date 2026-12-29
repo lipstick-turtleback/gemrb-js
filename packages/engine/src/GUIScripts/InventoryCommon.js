@@ -120,8 +120,8 @@ function abilityBonus(pc, stat) {
 /**
  * `GemRB.GetPlayerStat (pc, stat)` for the identify checks (InventoryCommon.py:604,614,630,642).
  * In a RULES_3ED game a skill id answers `Actor::GetSkill`, ability bonus included
- * (GUIScript.cpp:212–216; `:615` "already included in lore"), and a bit-31 value reads signed
- * (:6132–6136). The raw `getStat` the port used saw only the trained ranks on IWD2 (RV59-1, r2153).
+ * (GUIScript.cpp:212–216; `:613` "already included in lore"), and a bit-31 value reads signed
+ * (:6150–6154). The raw `getStat` the port used saw only the trained ranks on IWD2 (RV59-1, r2153).
  */
 function playerStat(svc, pc, stat) {
 	return getPlayerStat(pc, stat, 0, svc.gs?.hasFeature ?? svc.hasFeature ?? null);
@@ -301,7 +301,7 @@ function refreshPage() {
 /** InventoryClosed (InventoryCommon.py:32–43): never leave an item on the cursor. */
 export function inventoryClosed(svc, win = null) {
 	// InventoryCommon.py:32–43 — LeaveContainer() first (GemRB.LeaveContainer →
-	// Interface::CloseCurrentContainer, Interface.cpp:3482–3492), then the cursor
+	// Interface::CloseCurrentContainer, Interface.cpp:3480–3490), then the cursor
 	// item is pushed back into the inventory (or dropped on the ground when it does
 	// not fit), and finally TopWindowClosed runs — so the window's own close law
 	// stays in one place.
@@ -508,7 +508,7 @@ export function onDragItem(svc, btn) {
 		if (slotType.ResRef !== "") {
 			if (slotItem) {
 				// :120–122 — `GemRB.GetItem(...)["Function"] & ITM_F_CONTAINER`: a bag item type
-				// AND an existing .sto (GUIScript.cpp:9199–9204). The bare slot-type test this
+				// AND an existing .sto (GUIScript.cpp:9218–9223). The bare slot-type test this
 				// replaced also took bag types with no store file (INV-36).
 				const item = getItemDict(svc.gs, slotItem.ItemResRef);
 				// :124–139 — a container slot deposits through the bag's store session.
@@ -519,7 +519,7 @@ export function onDragItem(svc, btn) {
 			const dragged = getSlotItem(svc.gs, null, 0);
 			if (!dragged) {
 				// :141–143 — upstream dereferences `GetSlotItem (0,0)` unconditionally, which
-				// answers None once the deposit consumed the cursor (GUIScript.cpp:8861–8863),
+				// answers None once the deposit consumed the cursor (GUIScript.cpp:8880–8882),
 				// so the handler raises and the rest (the trailing drop and the disguise block)
 				// never runs. The port reproduces that abort with the log rule 12 requires.
 				Log(
@@ -551,8 +551,8 @@ export function onDragItem(svc, btn) {
  * `ChangeStoreItem(pc, slot, SHOP_SELL)` (or the 9375/24893/54692 refusal), `LeaveStore`.
  * Nothing here re-derives the transaction (rule 11): `PY_BINDINGS.IsValidStoreItem` /
  * `ChangeStoreItem` are the ported GUIScript bindings over `StoreSession`
- * (GUIScript.cpp:7218–7300, 7444–7609), and `EnterStore`/`LeaveStore` own the
- * `Interface::SetCurrentStore`/`CloseCurrentStore` pair (GUIScript.cpp:7047–7075).
+ * (GUIScript.cpp:7236–7318, 7444–7609), and `EnterStore`/`LeaveStore` own the
+ * `Interface::SetCurrentStore`/`CloseCurrentStore` pair (GUIScript.cpp:7065–7093).
  * — verified, unit-tested (r1885-bag-deposit.test.js).
  */
 export function putItemInBag(svc, pc, slot, bagItem) {
@@ -800,7 +800,7 @@ function itemInfoStrRefs(svc, item) {
 	return [11973, 14133, 11960, 19392, 17104, item.DialogName, 17108];
 }
 
-/** GemRB Table_GetValue flags (GUIScript.cpp:608–611). */
+/** GemRB Table_GetValue flags (GUIScript.cpp:606–609). */
 const GTV = Object.freeze({ STR: 0, INT: 1, STAT: 2, REF: 3 });
 
 /** TableMgr's `valid_signednumber` (globals.cpp): a fully numeric cell, else no number. */
@@ -810,7 +810,7 @@ function numericCell(raw) {
 }
 
 /**
- * Table.GetValue(row, col[, type]) — the GUIScript binding (GUIScript.cpp:628–675):
+ * Table.GetValue(row, col[, type]) — the GUIScript binding (GUIScript.cpp:626–673):
  * GTV_STR answers the raw cell, GTV_REF expands the strref through core->GetString, and
  * the default (no type) answers a NUMBER for a numeric cell and the string otherwise.
  */
@@ -1272,7 +1272,7 @@ function openErrorWindow(svc, strref) {
 /**
  * OpenItemWindow (InventoryCommon.py:953–958): a container opens as the current store.
  * Upstream is exactly `GemRB.EnterStore(ResRef)` — no host hook, no window of its own —
- * so the port calls the ported binding (GUIScript.cpp:7047–7060: SetCurrentStore +
+ * so the port calls the ported binding (GUIScript.cpp:7065–7078: SetCurrentStore +
  * EF_OPENSTORE, whose flag the Interface's HandleEvents turns into GUISTORE's
  * OpenStoreWindow, Interface.cpp:773–776). An `svc.openBag` hook would be a host copy of
  * that chain (rule 13).
@@ -1285,7 +1285,7 @@ function openItemWindow(svc, entry) {
  * scripted dialog. ExecuteString runs on the acting PC, so `Myself` is that actor. */
 function dialogItemWindow(svc, pc, dialogRef) {
 	// InventoryCommon.py:960–968 — `GemRB.ExecuteString ("StartDialogOverride(\"…\",Myself,0,0,1)",
-	// pc)` (GUIScript.cpp:7878–7899): the PC is the sender, so `Myself` is that actor. The invented
+	// pc)` (GUIScript.cpp:7896–7917): the PC is the sender, so `Myself` is that actor. The invented
 	// `svc.executeStringForActor` was never bound; ExecuteString takes the sender as its second
 	// argument, object included (r2097).
 	if (typeof svc.executeString !== "function")
@@ -1295,7 +1295,7 @@ function dialogItemWindow(svc, pc, dialogRef) {
 
 /**
  * AbilitiesItemWindow (InventoryCommon.py:1036–1075), SetupQuickItemSlot
- * (GUIScript.cpp:10899–10919).
+ * (GUIScript.cpp:10918–10938).
  * — verified, unit-tested (r1890-inventory-tail.test.js).
  */
 export function openAbilitiesWindow(svc, pc, entry, slot) {
@@ -1347,7 +1347,7 @@ export function openAbilitiesWindow(svc, pc, entry, slot) {
 	bindDialogButton(window, 7, svc.getString(11973), () => {
 		// DoneAbilitiesItemWindow (InventoryCommon.py:1032–1035) writes ONE thing:
 		// GemRB.SetupQuickItemSlot also updates the equipped header and cache
-		// (GUIScript.cpp:10914–10917). The dialog already holds the translated slot.
+		// (GUIScript.cpp:10933–10936). The dialog already holds the translated slot.
 		setupQuickItemSlot(svc.gs, pc, 0, slot, selected, 0);
 		window.close();
 		refreshPage();
@@ -1447,7 +1447,7 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 		return;
 	}
 	// InventoryCommon.py:1099 — GemRB.GetItem's dict; the cache reference is freed at
-	// GUIScript.cpp:9200, so a redraw pins nothing (INV-36).
+	// GUIScript.cpp:9219, so a redraw pins nothing (INV-36).
 	const item = getItemDict(svc.gs, slot.ItemResRef);
 	if (!item) {
 		button.setPicture(null);
@@ -1455,7 +1455,7 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 		return;
 	}
 	let identified = Boolean(slot.Flags & IE_INV_ITEM.IDENTIFIED);
-	const magical = item.Enchantment > 0; // :1101
+	const magical = item.Enchantment > 0; // :1099
 
 	// gemrb extension based on ImprovedGUI - mark scrolls that the pc hasn't learned yet
 	let scroll = false;
@@ -1476,14 +1476,14 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 	const unknownName = !identified || (item.ItemNameIdentified | 0) === -1; // signed in GetItem
 	// InventoryCommon.py:1120–1124 — `Button.SetTooltip(item["ItemName"])` /
 	// `(item["ItemNameIdentified"])`. The Python binding resolves an integer
-	// through core->GetString — SetViewTooltipFromRef (GUIScript.cpp:1399–1405),
-	// reached from GemRB_View_SetTooltip (:1431–1446) — so the strref must go
+	// through core->GetString — SetViewTooltipFromRef (GUIScript.cpp:1397–1403),
+	// reached from GemRB_View_SetTooltip (:1429–1444) — so the strref must go
 	// through setViewTooltip, not View.setTooltip's String() (r1648 W10-GUISA-1:
 	// every occupied slot showed a StrRef number instead of the item name).
 	setViewTooltip(svc.gs, button, unknownName ? item.ItemName : item.ItemNameIdentified);
 	button.enableBorder(0, unknownName);
 
-	// :1126 — GemRB.CanUseItemType(SLOT_ALL, Slot['ItemResRef'], pc, Equipped)
+	// :1124 — GemRB.CanUseItemType(SLOT_ALL, Slot['ItemResRef'], pc, Equipped)
 	const usable = PY_BINDINGS.CanUseItemType(
 		svc.gs,
 		SLOT.ALL,
@@ -1506,7 +1506,7 @@ export function updateInventorySlot(svc, button, slot, type, pc = null, equipped
 		button.setBorder(2, colorUnusable, true, true);
 		button.enableBorder(1, false);
 	}
-	// :1145–1152 — IWD2 stacks a shimmer over every magical item's icon; every other
+	// :1143–1150 — IWD2 stacks a shimmer over every magical item's icon; every other
 	// game clears the horizontal flag and uses the EE scroll's second icon cycle.
 	if (magical && isIWD2(svc)) {
 		button.setFlags(ButtonFlags.HORIZONTAL, BitOp.OR);
@@ -1661,7 +1661,7 @@ export function updateSlot(svc, pc, slot) {
 	return slotType;
 }
 
-/** GemRB.GetEquippedQuickSlot (GUIScript.cpp:11004–11027). */
+/** GemRB.GetEquippedQuickSlot (GUIScript.cpp:11023–11046). */
 export function getEquippedQuickSlot(svc, pc) {
 	const slots = svc.gs.getGame().slotTable;
 	let ret = pc.inventory.getEquippedSlot();
@@ -1672,7 +1672,7 @@ export function getEquippedQuickSlot(svc, pc) {
 	return slots.findSlot(ret);
 }
 
-/** GemRB.GetEquippedAmmunition (GUIScript.cpp:11045–11059). */
+/** GemRB.GetEquippedAmmunition (GUIScript.cpp:11064–11078). */
 export function getEquippedAmmunition(svc, pc) {
 	const slots = svc.gs.getGame().slotTable;
 	const ret = pc.inventory.getEquippedSlot();

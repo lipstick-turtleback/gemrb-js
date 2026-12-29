@@ -64,7 +64,7 @@ test("r1544: GetWeapon — weaponInfo[leftOrRight && dual].extHeader (:6389–63
 	assert.equal(a.getWeapon(false), "H_MAIN");
 });
 
-test("WTH-1: the equipped off-hand weapon drives to-hit and attack order (Actor.cpp:7070–7084,7158)", () => {
+test("WTH-1: the equipped off-hand weapon drives to-hit and attack order (Actor.cpp:7110–7124,7198)", () => {
 	Inventory.setShieldSlot(7);
 	const gameData = new GameData();
 	gameData.ItemCache.setAt("DAG01", { ItemType: 1 });
@@ -187,7 +187,7 @@ test("r1544: CheckWeaponQuickSlot — dry quiver / empty / 0xffff header → fis
 	b.checkWeaponQuickSlot(0);
 });
 
-test("WRC-1: quick-slot validation releases the ammunition before keeping or resetting the slot (Actor.cpp:6102–6135)", () => {
+test("WRC-1: quick-slot validation releases the ammunition before keeping or resetting the slot (Actor.cpp:6142–6175)", () => {
 	const gameData = new GameData();
 	const item = { getExtHeader: () => ({ ProjectileQualifier: 4 }) };
 	gameData.ItemCache.setAt("AMMO", item);
@@ -222,7 +222,7 @@ test("WRC-1: quick-slot validation releases the ammunition before keeping or res
 	assert.equal(gameData.ItemCache.refCount("AMMO"), 1);
 });
 
-test("WRC-2: selecting a weapon header leaves weapon and shield cache counts stable (Actor.cpp:6363–6394)", () => {
+test("WRC-2: selecting a weapon header leaves weapon and shield cache counts stable (Actor.cpp:6403–6434)", () => {
 	const gameData = new GameData();
 	gameData.ItemCache.setAt("DAGGER", { Name: "DAGGER" });
 	gameData.ItemCache.setAt("SHIELD", { Name: "SHIELD" });

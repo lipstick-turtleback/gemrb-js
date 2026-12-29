@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GemRB.GetGUIFlags (GUIScript.cpp:3989–3994) / GemRB.GameSetScreenFlags
-// (GUIScript.cpp:3136–3143) over Game::ControlStatus (Game.cpp:1405–1412) — the GS_ screen bits
+// GemRB.GetGUIFlags (GUIScript.cpp:3990–3995) / GemRB.GameSetScreenFlags
+// (GUIScript.cpp:3137–3144) over Game::ControlStatus (Game.cpp:1409–1416) — the GS_ screen bits
 // the party-AI toggle (MenuWindow.py:290) and the portrait-pane probes
 // (CommonWindow.py:14,36) read. Nothing supplied either before r1494, so the AI
 // button always read "off" and the portrait-pane flag was never set.
@@ -29,9 +29,9 @@ test("GetGUIFlags reports Game::ControlStatus and GameSetScreenFlags sets its bi
 	const svc = eng.guiScriptSvc();
 	assert.equal(typeof svc.getGUIFlags, "function");
 	assert.equal(typeof svc.setGUIFlags, "function");
-	assert.equal(svc.getGUIFlags(), 0, "a fresh Game has no screen flags (Game.cpp:1405)");
+	assert.equal(svc.getGUIFlags(), 0, "a fresh Game has no screen flags (Game.cpp:1409)");
 
-	// GUIScript.cpp:3142 — Game::SetControlStatus(Bits, Operation), boolean result.
+	// GUIScript.cpp:3143 — Game::SetControlStatus(Bits, Operation), boolean result.
 	assert.equal(svc.setGUIFlags(GS_PORTRAITPANE, BitOp.OR), true);
 	assert.equal(svc.getGUIFlags(), GS_PORTRAITPANE);
 	assert.equal(eng.game.controlStatus, GS_PORTRAITPANE, "the Game field is the store");

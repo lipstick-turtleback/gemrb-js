@@ -18,8 +18,8 @@ COMBAT(4) DEBUG(5)`. Higher numbers are chattier, and `INTERNAL` cannot be
 - Verbose traces are gated by **DebugMode** bits (`core/Debug.h:15–24`:
   `CUTSCENE VARIABLES ACTIONS TRIGGERS VIEWS WINDOWS FONTS TEXT PATHFINDER
 PROJECTILES`), for example `InDebugMode(DebugMode::ACTIONS)` around the action
-  trace (`GameScript/GameScript.cpp:2276–2281`) and `ScriptDebugLog(bit, …)`
-  (`GameScript.h:342–348`). GemRB filters only by level and by these bits. It has
+  trace (`GameScript/GameScript.cpp:2309–2314`) and `ScriptDebugLog(bit, …)`
+  (`GameScript.h:349–355`). GemRB filters only by level and by these bits. It has
   no category axis.
 
 The port keeps all of this. Engine call sites use the upstream form unchanged:
@@ -58,7 +58,7 @@ so engine sites keep GemRB's owners. The exceptions:
 
 - An explicit `data.category` wins. Only the boot and host projections of the area
   loader use it today, and always as `travel` (`Map` "loading area" in `boot.js`).
-- The `Actor` owner logging at `COMBAT` maps to `combat` (`Actor.cpp:4604`). At
+- The `Actor` owner logging at `COMBAT` maps to `combat` (`Actor.cpp:4642`). At
   any other level it maps to `state`.
 - An unknown owner at `COMBAT` maps to `combat`. Any other unknown owner maps to
   `other`, which signals that the owner is missing from the table.
@@ -91,7 +91,7 @@ DebugMode bits switch on (`CATEGORY_DEBUG_MODES`): script → ACTIONS, TRIGGERS,
 CUTSCENE; state → VARIABLES; travel → PATHFINDER; spell → PROJECTILES. Only
 explicit filter changes sync those trace bits. Creating a logger never touches
 them. GUI layout and window overlays stay under explicit DebugMode control
-(`Interface.cpp:288`, `TextContainer.cpp:241–256,321–332`,
+(`Interface.cpp:288`, `TextContainer.cpp:246–264,329–340`,
 `Window.cpp:193–204`). Changing log levels leaves those overlay bits alone.
 
 **Routing.** `routeGemRBLog(logger)` installs one `LogWriter`, so GemRB's global
@@ -139,19 +139,19 @@ folder handle or browser-storage copy.
   logged once. ResourceBytes probe misses are DEBUG.
 - **Script.** The ACTIONS trace sits at its upstream position, once per action
   start, at MESSAGE (see the deviations below). `ScriptDebugLog` covers the
-  ActionOverride and sleep exceptions (`GameScript.cpp:2254–2273`). A failed
+  ActionOverride and sleep exceptions (`GameScript.cpp:2287–2306`). A failed
   ActionOverride is an ERROR. An action whose target object selects nothing is a
   WARNING (port addition; Player2–6 are exempt, as upstream). Cutscene mode
   on/off is gated by CUTSCENE.
 - **State.** Party join/leave, area changes, doors, regions and pause are MESSAGE.
   SetVariable is a DEBUG trace gated by VARIABLES. An invalid variable scope is a
-  WARNING, gated by the `VARIABLES` debug bit (`GSUtils.cpp:1792–1793`).
+  WARNING, gated by the `VARIABLES` debug bit (`GSUtils.cpp:1826–1827`).
 - **Combat.** The upstream `Log(COMBAT, "Actor"/"Attack", …)` lines in
-  PerformAttack (`Actor.cpp:7382–7664`) and DisplayCombatFeedback (`:4604`,
-  `:4658`, `:4671`) carry roll/damage data. Death is a COMBAT line (port addition).
+  PerformAttack (`Actor.cpp:7422–7704`) and DisplayCombatFeedback (`:4642`,
+  `:4696`, `:4709`) carry roll/damage data. Death is a COMBAT line (port addition).
 - **Spells and effects.** The cast start is MESSAGE (port addition). The upstream
   `Scriptable` cast errors are kept. A targetless opcode is MESSAGE
-  (`EffectQueue.cpp:1237`). An opcode with no handler in this port is a WARNING,
+  (`EffectQueue.cpp:1240`). An opcode with no handler in this port is a WARNING,
   once per opcode.
 - **Stores and stealing.** Every StoreSession transaction is logged: MESSAGE on
   success, WARNING with the reason on refusal. PickPockets outcomes are logged

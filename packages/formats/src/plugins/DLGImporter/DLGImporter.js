@@ -14,7 +14,7 @@ import { Dialog } from "../../core/Dialog.js";
 import { BinaryFormatError } from "../../core/errors.js";
 import { GFFlags } from "../../core/globals.js";
 
-/** GetActionLength (DLGImporter.cpp:222–257). */
+/** GetActionLength (DLGImporter.cpp:228–263). */
 function getActionLength(text, start) {
 	let depth = 0;
 	let quoted = false;
@@ -32,7 +32,7 @@ function getActionLength(text, start) {
 	return text.length - start;
 }
 
-/** GetStrings (DLGImporter.cpp:267–336). Count first, then extract. */
+/** GetStrings (DLGImporter.cpp:273–342). Count first, then extract. */
 export function splitDialogStatements(source) {
 	const text = source.split("\0", 1)[0];
 	let count = 0;
@@ -89,7 +89,7 @@ function compileStatements(text, compile, kind, log) {
 }
 
 /**
- * GetCondition (DLGImporter.cpp:131–136) — `DialogMgr::GetCondition` for a raw trigger
+ * GetCondition (DLGImporter.cpp:131–137) — `DialogMgr::GetCondition` for a raw trigger
  * string: split it into trigger statements, compile each one, warn about the ones that
  * do not compile, and return the Condition the script runtime can evaluate
  * (`GameScript::Condition::Evaluate`). Used by STOImporter for PST conditional stock
@@ -108,7 +108,7 @@ export function getCondition(text, runtime) {
 }
 
 /**
- * GetDialog (DLGImporter.cpp:51–219). Compile each state's own transition
+ * GetDialog (DLGImporter.cpp:51–225). Compile each state's own transition
  * records, including when multiple states point at the same disk index.
  */
 export function importDialog(resource, runtime) {
@@ -280,7 +280,7 @@ export function parseDlg({ name = "<memory>", bytes } = {}) {
 			firstTransition: dv.getUint32(off + 4, true),
 			transitionsCount: dv.getUint32(off + 8, true),
 			triggerIndex,
-			// GetStateTrigger (DLGImporter.cpp:147–171): (signed)-1 → slot 0,
+			// GetStateTrigger (DLGImporter.cpp:153–177): (signed)-1 → slot 0,
 			// out-of-range or zero length → no condition at all.
 			triggerText: readTriggerText(stateTriggers, triggerIndex === INVALID ? 0 : triggerIndex),
 		};
@@ -350,7 +350,7 @@ function readTriggerText(table, index) {
  * Raw script text table: (Offset,Length) entry pairs → latin1 strings.
  * GemRB compiles each non-empty blob with GenerateTrigger/GenerateAction;
  * a zero-length blob means "no trigger". A blob that only holds `//`
- * comments compiles to a trigger that always fires (DLGImporter.cpp:147–170).
+ * comments compiles to a trigger that always fires (DLGImporter.cpp:153–176).
  * @returns {Array<string|null>} null for zero-length entries
  */
 function readTextTable(bytes, offset, count, name, kind) {
@@ -359,7 +359,7 @@ function readTextTable(bytes, offset, count, name, kind) {
 	const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 	for (let i = 0; i < count; i++) {
 		const entry = offset + i * ENTRY_SIZE;
-		// DLGImporter.cpp:145–219 reads text-table entries lazily per referenced
+		// DLGImporter.cpp:151–225 reads text-table entries lazily per referenced
 		// index and tolerates out-of-range seeks (nullptr); an OOB entry here
 		// degrades to null instead of failing the whole dialog.
 		if (entry < 0 || entry + ENTRY_SIZE > bytes.byteLength) continue;

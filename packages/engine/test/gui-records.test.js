@@ -208,7 +208,7 @@ test("Records opens Information as a modal with live party shares and closes by 
 		getItem: (resource) => ({
 			getItemName: (identified) => (resource === "WPN" && identified ? 207 : 208),
 		}),
-		// GemRB_GetPCStats frees both favourite reads (GUIScript.cpp:5754, :5763)
+		// GemRB_GetPCStats frees both favourite reads (GUIScript.cpp:5772, :5763)
 		freeSpell: () => {},
 		freeItem: () => {},
 	};
@@ -280,7 +280,7 @@ test("Records opens Information as a modal with live party shares and closes by 
 		time: { defaultTicksPerSec: 15 },
 		getString,
 		// GemRB.GetGameTime is SECONDS and GemRB.SetToken writes the token dictionary the
-		// information page's date label is composed from (GUIScript.cpp:4775–4782, 3909–3922)
+		// information page's date label is composed from (GUIScript.cpp:4793–4800, 3909–3922)
 		GetGameTime: () => Math.trunc(game.gameTime / 15),
 		SetToken: (name, value) => tokens.set(name, String(value)),
 	});
@@ -907,7 +907,7 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	// GUIREC.py:114–115 — `GetPlayerName (pc, 0)` is the **short** name (NAME55-1).
 	assert.equal(page.getControl(0x1000000e)?.text, fighter.getShortName(), "name label");
 	assert.equal(page.getControl(2)?.state, ButtonState.LOCKED, "portrait slot locked");
-	// GUIREC.py:112–127 + GemRB_Button_SetPicture (GUIScript.cpp:3371–3401): the
+	// GUIREC.py:112–127 + GemRB_Button_SetPicture (GUIScript.cpp:3372–3402): the
 	// createPartyMember harness PC has no portrait ("None").
 	assert.equal(fighter.LargePortrait, "None", "harness PC has no portrait");
 	// GUIREC.py:121–127 — Button_SetPicture's default goes through SpriteFromPy's ImageMgr
@@ -923,7 +923,7 @@ test("BG2:EE stock GUIREC opens behind the top-window law and fills the record l
 	} finally {
 		svc.getImage = getImage;
 	}
-	// GUIREC.py:121–127 with GUIScript.cpp:3380–3382 — the harness PC exists but has no
+	// GUIREC.py:121–127 with GUIScript.cpp:3381–3383 — the harness PC exists but has no
 	// portrait, so GetPlayerPortrait's Sprite is None and SetPicture(None, "NOPORTMD") clears
 	// the button without consulting the default (CHU-51).
 	assert.equal(fallbackAsked, null, "a None sprite never tries NOPORTMD");
@@ -1179,7 +1179,7 @@ test("the kit info window assembles the dual-class previous+current texts (GUIRE
 	};
 	openKitInfoWindow(pc, {
 		loadWindow: () => win,
-		// plain strings: TextArea treats "[" as markup (TextArea.cpp:464–467)
+		// plain strings: TextArea treats "[" as markup (TextArea.cpp:472–475)
 		getString: (ref) => `d${ref}`,
 		gameData: {
 			loadTable: (name) =>

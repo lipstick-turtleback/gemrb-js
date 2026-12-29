@@ -7,7 +7,7 @@
 // Six of these spans were wrong when this file was written (wave 27): `SoundMgr.h:14` pointed at
 // the class-comment close (`:15` has the class), `MusicMgr.h:18–33` started at `HardEnd` and so
 // omitted `End()` (`:17`), `BufferCache.h:29` was a brace (`:32` has the typedef),
-// `SDLAudio.cpp:363–364` was the tail of `CreatePlaybackSource` (`:366–368` has the
+// `SDLAudio.cpp:366–367` was the tail of `CreatePlaybackSource` (`:366–368` has the
 // `audioChannels * minQueueSize` ring), `WAVReader.cpp:139–143` was the `fmt` *header* read
 // (`:147–148` is the `memset` + short read), and `SDLAudio.cpp:152–158` opened on a blank line
 // (`:153`).
@@ -39,15 +39,15 @@ test("the cache sizes, the queue size and the device format are the page's numbe
 		/STREAM_QUEUE_MIN_SIZE = 16384;/u,
 		"the size the page quotes, with the 'volume slider delay' comment above it",
 	);
-	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 368), /audioChannels \* minQueueSize/u);
-	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 366), /CreateStreamable\(/u);
+	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 371), /audioChannels \* minQueueSize/u);
+	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 369), /CreateStreamable\(/u);
 	// Device: 22050 Hz, stereo, 1024-sample buffer; 24 channels with one reserved.
 	assert.match(
-		at("plugins/SDLAudio/SDLAudio.cpp", 336),
+		at("plugins/SDLAudio/SDLAudio.cpp", 339),
 		/Mix_OpenAudio\(22050, MIX_DEFAULT_FORMAT, 2, 1024\)/u,
 	);
 	assert.match(
-		at("plugins/SDLAudio/SDLAudio.cpp", 340),
+		at("plugins/SDLAudio/SDLAudio.cpp", 343),
 		/ChannelManager::Init\(24, RESERVED_CHANNELS\)/u,
 	);
 	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 17), /RESERVED_CHANNELS = 1;/u);
@@ -75,17 +75,17 @@ test("the listener re-apply cite is SetListenerPosition, not the chunk-load tail
 	// Wave 31: the page cited `:396–405` for "re-applied on config/position/listener changes".
 	// That range is the chunk-load error path plus GetListenerPosition; the re-apply loop is
 	// SDLAudioBackend::SetListenerPosition, which re-runs every issued channel's ConfigChannel.
-	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 409), /SDLAudioBackend::SetListenerPosition/u);
-	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 415), /channel->ConfigChannel\(\);/u);
+	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 412), /SDLAudioBackend::SetListenerPosition/u);
+	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 418), /channel->ConfigChannel\(\);/u);
 	// ConfigChannel is the half that sets both products (:153–158 in the page's first span).
 	assert.match(
 		at("plugins/SDLAudio/SDLAudio.cpp", 156),
 		/MIX_MAX_VOLUME \* config\.masterVolume \/ 100/u,
 	);
 	// Positive control: the old end line really is the chunk-load failure branch.
-	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 396), /if \(!chunk\) \{/u);
+	assert.match(at("plugins/SDLAudio/SDLAudio.cpp", 399), /if \(!chunk\) \{/u);
 	assert.doesNotMatch(
-		at("plugins/SDLAudio/SDLAudio.cpp", 405),
+		at("plugins/SDLAudio/SDLAudio.cpp", 408),
 		/ConfigChannel|SetChannelPosition/u,
 	);
 });

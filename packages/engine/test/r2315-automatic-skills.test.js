@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// LevelUp.py:458–483 and LUSkillsSelection.py:298–318,417–424.
+// LevelUp.py:449–474 and LUSkillsSelection.py:298–318,417–424.
 
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
@@ -91,7 +91,7 @@ for (const install of [
 			assert.equal((await eng.levelUp(pc)).ok, false);
 			assert.equal(pc.getBase(stat), 7, "no writes on refused advancement");
 		}
-		// LevelUp.py:262–267,392–412,442–456 — Information regenerates
+		// LevelUp.py:253–258,383–403,433–447 — Information regenerates
 		// the result text after the overview has changed the LEVEL token.
 		for (const [classId, book] of [
 			[1, "Mage"],

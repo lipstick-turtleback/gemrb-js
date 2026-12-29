@@ -1,4 +1,4 @@
-// r1365 — Actor::AddExperience (Actor.cpp:8172–8211): the bonus multiplication is
+// r1365 — Actor::AddExperience (Actor.cpp:8215–8254): the bonus multiplication is
 // C++ int division — `(exp * (100 + bonus)) / 100` truncates toward zero, so negative
 // xp (e.g. from a negative ShareXP script) differs from Math.floor. Also pins the
 // wisdom/difficulty/favored-class bonus accumulation and the xpCap clamp.
@@ -14,7 +14,7 @@ function mkActor(services = {}, stats = {}) {
 	return a;
 }
 
-test("r1365 AddExperience: (exp*(100+bonus))/100 truncates toward zero (Actor.cpp:8201)", () => {
+test("r1365 AddExperience: (exp*(100+bonus))/100 truncates toward zero (Actor.cpp:8244)", () => {
 	// bonus 3: -350*103/100 = -360.5 -> trunc -360 (floor would give -361)
 	const a = mkActor({ getWisdomBonus: () => 3 }, { [IE.IE_XP]: 1000 });
 	a.addExperience(-350, 0);
@@ -36,7 +36,7 @@ test("r1365 AddExperience: (exp*(100+bonus))/100 truncates toward zero (Actor.cp
 	assert.equal(d.getStat(IE.IE_XP), 1180);
 });
 
-test("r1365 AddExperience: combat difficulty bonus only when combat flag set and not suppressed (Actor.cpp:8177–8180)", () => {
+test("r1365 AddExperience: combat difficulty bonus only when combat flag set and not suppressed (Actor.cpp:8220–8223)", () => {
 	const base = {
 		getWisdomBonus: () => 0,
 		gameData: { getDifficultyMod: () => 25 },
@@ -64,7 +64,7 @@ test("r1365 AddExperience: combat difficulty bonus only when combat flag set and
 	assert.equal(d.getStat(IE.IE_XP), 75);
 });
 
-test("r1365 AddExperience: xpCap clamps (Actor.cpp:8203–8208)", () => {
+test("r1365 AddExperience: xpCap clamps (Actor.cpp:8246–8251)", () => {
 	const a = mkActor(
 		{ getWisdomBonus: () => 0, xpCap: [100, 0, 0], classcount: 3, game: null },
 		{ [IE.IE_XP]: 0, [IE.IE_CLASS]: 1 },
@@ -74,7 +74,7 @@ test("r1365 AddExperience: xpCap clamps (Actor.cpp:8203–8208)", () => {
 	assert.equal(a.getStat(IE.IE_XP), 100, "capped at xpCap[0]");
 });
 
-test("EXP30-2: the (exp * (100 + bonus)) product is int32 before it divides (Actor.cpp:8201, Actor.h:824)", () => {
+test("EXP30-2: the (exp * (100 + bonus)) product is int32 before it divides (Actor.cpp:8244, Actor.h:825)", () => {
 	// `exp` is an `int` parameter, so the product wraps at 2^32 before the division and the sum
 	// narrows back to `int` (rule 26). JS's exact product silently disagreed with the oracle once
 	// one award passed 2^31/100 thousand: exp 1e9 at +0 % is 12 157 521 upstream (100000000000
@@ -90,7 +90,7 @@ test("EXP30-2: the (exp * (100 + bonus)) product is int32 before it divides (Act
 	assert.equal(b.getStat(IE.IE_XP), 4_282_017_624, "int32 wrap through the division and the store");
 
 	// The cap test reads that signed int: a wrapped-negative award is below a positive cap and is
-	// therefore NOT pulled down to it (Actor.cpp:8205 `exp > xpCap[classID]`).
+	// therefore NOT pulled down to it (Actor.cpp:8248 `exp > xpCap[classID]`).
 	const c = mkActor(
 		{ getWisdomBonus: () => 50, xpCap: [2_950_000], classcount: 1 },
 		{ [IE.IE_XP]: 0, [IE.IE_CLASS]: 2 },

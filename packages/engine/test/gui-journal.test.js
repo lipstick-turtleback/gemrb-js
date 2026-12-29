@@ -1,5 +1,5 @@
 // Pins for GUIJRNL.py (journal window) + the GemRB.GetJournalSize/GetJournalEntry/
-// SetJournalEntry bindings (GUIScript.cpp:4985–5121).
+// SetJournalEntry bindings (GUIScript.cpp:5003–5139).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -77,7 +77,7 @@ function makeSvc({ game, strings, font, loadWindow }) {
 			return strings.get(ref) ?? `(${ref})`;
 		},
 		GetGameVar: (name) => game.getGlobal(String(name).toUpperCase(), 0),
-		GetGameTime: () => Math.trunc(game.gameTime / 15), // seconds (GUIScript.cpp:4779)
+		GetGameTime: () => Math.trunc(game.gameTime / 15), // seconds (GUIScript.cpp:4797)
 		SetToken: (name, value) => tokens.set(name, value),
 		getVar: (name) => dict.get(name) ?? null,
 		setVar: (name, value) => dict.set(name, value),
@@ -96,7 +96,7 @@ function makeSvc({ game, strings, font, loadWindow }) {
 		updateJournalNote: (ref, chapter, text) =>
 			updateJournalNote(game, ref, chapter, text, (strRef, content) => {
 				// A real override table updates the ref it owns and allocates for INVALID
-				// (GUIScript.cpp:5104–5108); the fake keeps the same contract.
+				// (GUIScript.cpp:5122–5126); the fake keeps the same contract.
 				const next =
 					strRef >>> 0 !== ieStrRef.INVALID && strRef >>> 0 >= ieStrRef.OVERRIDE_START
 						? strRef

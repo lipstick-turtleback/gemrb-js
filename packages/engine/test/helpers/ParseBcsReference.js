@@ -40,7 +40,7 @@ const TAG_OB = "OB";
 const lower = (s) => s.toLowerCase();
 
 /** BG2's first NextTriggerObject definition (shared/gemtrig.ids:3,
- * GameScript.cpp:1592–1606). Decode the lower 14 bits of 0x40e0. */
+ * GameScript.cpp:1595–1606). Decode the lower 14 bits of 0x40e0. */
 export const NEXT_TRIGGER_OBJECT_ID = 224;
 /** Trigger ids carry an OR-block flag in the top 2 bits (ParseBCS.cpp:127). */
 const TRIGGER_ID_MASK = 0x3fff;
@@ -82,7 +82,7 @@ export class Trigger {
 		this.rawId = rawId;
 		this.id = rawId & TRIGGER_ID_MASK;
 		// 0x4000 on a compiled trigger id marks TF_CONDITION — "this is a
-		// condition, not a plain trigger" (GameScript.h:253, ParseBCS.cpp:127
+		// condition, not a plain trigger" (GameScript.h:257, ParseBCS.cpp:127
 		// masks it away). OR(N) is not encoded here: it is a real opcode
 		// (demo ids: OR(I:ORCOUNT*) = 16521) whose int0 counts the operands
 		// (Triggers.cpp GameScript::Or returns int0).
@@ -259,7 +259,7 @@ function readTrigger(cursor, _name) {
 	if (tokens[i]?.str !== undefined) i++;
 	const str1 = parseQuotedAfter(tokens, i);
 	const object = decodeObject(cursor);
-	// The nextTriggerObject dance (ParseBCS.cpp:158) is applied by the
+	// The nextTriggerObject dance (ParseBCS.cpp:159) is applied by the
 	// caller, which sees the whole condition.
 	const trigger = new Trigger({
 		rawId: ints[0] ?? 0,
@@ -338,7 +338,7 @@ function readResponse(cursor, name) {
 	const weight = parseLeadingInt(weightLine);
 	const actions = [];
 	// A weight line without the AC suffix carries no actions at all
-	// (ParseBCS.cpp:223).
+	// (ParseBCS.cpp:230).
 	if (weightLine.includes(TAG_AC)) {
 		while (true) {
 			actions.push(readAction(cursor, name));

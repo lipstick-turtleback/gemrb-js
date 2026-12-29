@@ -10,7 +10,7 @@
 // so a second entry never replays them. Quit is a modal START window 3 with strrefs 20582/23787/23789.
 //
 // `GemRB.Version` (:33) is a dead attribute upstream — the module registers `GEMRB_VERSION`
-// (GUIScript.cpp:13204) and nothing else — so upstream's AttributeError leaves the label empty and
+// (GUIScript.cpp:13225) and nothing else — so upstream's AttributeError leaves the label empty and
 // aborts the rest of OnLoad. The port reads the constant that exists (FA-45, r2084): the label
 // fills, and the deviation is recorded in decisions.md.
 
@@ -103,10 +103,10 @@ function openMainMenu(svc) {
 		IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER,
 	);
 	// :33 — upstream reads `GemRB.Version`, an attribute the module never registers (only
-	// `GEMRB_VERSION`, GUIScript.cpp:13204), so upstream raises AttributeError here and the rest
+	// `GEMRB_VERSION`, GUIScript.cpp:13225), so upstream raises AttributeError here and the rest
 	// of OnLoad never runs. The port reads the constant that exists (FA-45).
 	label.setText(String(svc.GEMRB_VERSION ?? "")); // :33
-	// :34 Label.SetColor({r: 255, g: 255, b: 255}) is Control_SetColor (GUIScript.cpp:1241–1243):
+	// :34 Label.SetColor({r: 255, g: 255, b: 255}) is Control_SetColor (GUIScript.cpp:1239–1241):
 	// SetColors(color, ColorBlack) plus UseColor; ColorFromPy fills alpha 0xff
 	// (PythonConversions.cpp:28–34). A bare setColors never set UseColor, so the white never printed.
 	controlSetColor(svc.gs, label, new Color(255, 255, 255, 255));

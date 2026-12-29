@@ -1,6 +1,6 @@
 // Wave 18 W18-S5-04 — the PLT colour key is the GREEN MASK, not magenta-with-alpha.
 //
-// `PLTImporter::GetSprite2D` ends with (PLTImporter.cpp:63–66):
+// `PLTImporter::GetSprite2D` ends with (PLTImporter.cpp:69–72):
 //
 //	constexpr uint32_t red_mask = 0x00ff0000;
 //	constexpr uint32_t green_mask = 0x0000ff00;
@@ -64,7 +64,7 @@ function pltSprite() {
 	return plt.getSprite2D(0, new Array(8).fill(5), (idx) => paletteAt(idx));
 }
 
-test("the PLT colour key is the format's own green mask (PLTImporter.cpp:63–66)", () => {
+test("the PLT colour key is the format's own green mask (PLTImporter.cpp:69–72)", () => {
 	const { format } = pltSprite();
 	assert.equal(format.HasColorKey, true, "HasColorKey = true");
 	assert.equal(format.ColorKey, format.Gmask, "ColorKey = green_mask, verbatim");
@@ -81,12 +81,12 @@ test("the key word is green, not the magenta the r2195 constant named", () => {
 
 test("rgba32Bit swaps R and B only — the green mask is upstream's word", () => {
 	const format = PixelFormat.rgba32Bit();
-	assert.equal(format.Gmask, 0x0000ff00, "green_mask (PLTImporter.cpp:64)");
+	assert.equal(format.Gmask, 0x0000ff00, "green_mask (PLTImporter.cpp:70)");
 	assert.equal(format.Rmask, 0x000000ff, "the port's r,g,b,a byte order");
 	assert.equal(format.Bmask, 0x00ff0000);
 });
 
-test("the format carries upstream's zero alpha mask, so the key arm is live (PLTImporter.cpp:67)", () => {
+test("the format carries upstream's zero alpha mask, so the key arm is live (PLTImporter.cpp:73)", () => {
 	// `PixelFormat fmt(4, red_mask, green_mask, blue_mask, 0)` — the fifth argument is the
 	// **amask**, and it is 0. `ReadRGBA` therefore skips the alpha arm and answers the key
 	// (Video/Pixels.cpp:193–201). W19-S5-08: the port used `rgba32Bit()`, whose Amask

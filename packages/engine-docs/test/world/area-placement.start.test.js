@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/world/area-placement.md §"New-game placement" — `Game::InitActorPos`
-// (`Game.cpp:393–429`) as the port implements it in `Game.initActorPos` (`core/Game.js:1951`).
+// (`Game.cpp:396–432`) as the port implements it in `Game.initActorPos` (`core/Game.js:1961`).
 // The oracle:
 //   :403–410  `ieDword playmode` from the dictionary, `>= PMODE_COUNT` → 0 (the -1 pregenerate
 //             value is unsigned, so it clamps to NORMAL)
@@ -70,7 +70,7 @@ function pc(slot = 1) {
 
 const TABLES = { start: START, startpos: STARTPOS, startare: STARTARE };
 
-test("the party slot is the STARTPOS column and the AREA cell is a STARTARE row (Game.cpp:419–429)", () => {
+test("the party slot is the STARTPOS column and the AREA cell is a STARTARE row (Game.cpp:422–432)", () => {
 	const g = game(TABLES);
 	const a = pc(1);
 	g.initActorPos(a);
@@ -83,7 +83,7 @@ test("the party slot is the STARTPOS column and the AREA cell is a STARTARE row 
 	assert.deepEqual([second.Pos.x, second.Pos.y], [3585, 2917], "slot 2 → column 2");
 });
 
-test("play mode picks the row, and an out-of-range mode falls back to NORMAL (Game.cpp:402–413)", () => {
+test("play mode picks the row, and an out-of-range mode falls back to NORMAL (Game.cpp:405–416)", () => {
 	const tutorial = pc();
 	game(TABLES, 1).initActorPos(tutorial);
 	assert.deepEqual([tutorial.Pos.x, tutorial.Pos.y], [607, 660]);
@@ -101,7 +101,7 @@ test("play mode picks the row, and an out-of-range mode falls back to NORMAL (Ga
 	}
 });
 
-test("orientation comes from the ROT row and is clamped; a `*` cell reads as 0 (Game.cpp:423)", () => {
+test("orientation comes from the ROT row and is clamped; a `*` cell reads as 0 (Game.cpp:426)", () => {
 	const a = pc(1);
 	game(TABLES).initActorPos(a);
 	assert.equal(a.Orientation, 3, "RN column 1 = 3");
@@ -116,7 +116,7 @@ test("orientation comes from the ROT row and is clamped; a `*` cell reads as 0 (
 	assert.equal(star.Orientation, 0);
 });
 
-test("no STARTARE leaves the current area in place (Game.cpp:427–429)", () => {
+test("no STARTARE leaves the current area in place (Game.cpp:430–432)", () => {
 	const { startare, ...without } = TABLES;
 	const g = game(without);
 	const a = pc();
@@ -125,7 +125,7 @@ test("no STARTARE leaves the current area in place (Game.cpp:427–429)", () => 
 	assert.equal(a.AreaName, "AR9999", "the current area, not a STARTARE row");
 });
 
-test("a missing START leaves the actor untouched and logs the missing-data error (Game.cpp:399–401)", () => {
+test("a missing START leaves the actor untouched and logs the missing-data error (Game.cpp:402–404)", () => {
 	const lines = [];
 	setConsoleWindowLogLevel(LogLevel.ERROR);
 	setConsoleSink((msg) => lines.push(msg));

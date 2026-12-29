@@ -148,7 +148,7 @@ function makeWindow(name) {
 			this.focusCount++;
 		},
 		// Window::SetFocused (Window.cpp:221) — what `Edit.Focus ()` really calls
-		// (GUIScript.cpp:2352–2364) and what ShowModal leaves dangling (SVLW56-1).
+		// (GUIScript.cpp:2353–2365) and what ShowModal leaves dangling (SVLW56-1).
 		setFocused(view) {
 			this.focusedView = view;
 		},
@@ -356,7 +356,7 @@ test("OpenSaveDetailWindow binds GUISAVE 1 and toggles itself (:184–244)", () 
 	assert.equal(
 		dialog.focusedView,
 		dialog.getControl(1),
-		":244 Edit.Focus() → Window::SetFocused after ShowModal (GUIScript.cpp:2361)",
+		":244 Edit.Focus() → Window::SetFocused after ShowModal (GUIScript.cpp:2362)",
 	);
 
 	// The toggle closes it again (:187–192).

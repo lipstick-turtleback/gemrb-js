@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // PSTEE-15 (docs/engine/archive/audits/audit-pstee-pro-fields-2026-12-14.md): PST:EE's own .PRO
 // words at 0x54–0x63 (IESDP pro_v1 "[PSTEE]"; NearInfinity ProResource.java:276–284) are read, and
-// the THAC0 bonus feeds the PEF_TOUCH roll (Actor.cpp:11853–11896). Port deviation, owner directive
+// the THAC0 bonus feeds the PEF_TOUCH roll (Actor.cpp:11918–11961). Port deviation, owner directive
 // 2026-12-14, AGENTS.md rule 25.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -68,7 +68,7 @@ const touchPro = (psteeFields) => ({
 });
 
 test("TouchAttack adds the projectile's THAC0 bonus to the caster's to-hit", () => {
-	// toHit + roll < defense fails (Actor.cpp:11890–11894): 0 + 10 < 13 misses, 3 + 10 < 13 hits.
+	// toHit + roll < defense fails (Actor.cpp:11955–11959): 0 + 10 < 13 misses, 3 + 10 < 13 hits.
 	assert.equal(
 		Actor.prototype.touchAttack.call(touchCtx(), touchPro(null)),
 		false,

@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // mechanics/characters/conditions.md, §State:Stun / §State:Hold. The predicate the
-// auto-hit arm calls is `Actor::Immobile` (`Actor.cpp:6662–6679`), which is four gates —
+// auto-hit arm calls is `Actor::Immobile` (`Actor.cpp:6702–6719`), which is four gates —
 // `IE_CASTERHOLD`, `IE_HELD`, `STATE_STILL` (0xc8 = STUNNED|FROZEN|PETRIFIED) and the
 // time-stop owner — and it does **not** include `STATE_HELPLESS`. That is why the attack
 // roll tests sleep separately: `target->Immobile() || (target->GetStat(IE_STATE_ID) &
-// STATE_SLEEP)` (`Actor.cpp:7568`). A page (or an implementation) that reads "helpless"
+// STATE_SLEEP)` (`Actor.cpp:7608`). A page (or an implementation) that reads "helpless"
 // as "immobile" gets the sleeping target wrong in both directions.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -36,7 +36,7 @@ test("HELPLESS and SLEEP are outside the mask, which is why the attack roll test
 		assert.equal(a.getStat(IE.IE_STATE_ID), bits, "the bit really landed");
 		assert.equal(a.immobile(game), false, `0x${bits.toString(16)} is not immobile`);
 	}
-	// the consumer's own disjunction (Actor.cpp:7568) is the only thing that makes a
+	// the consumer's own disjunction (Actor.cpp:7608) is the only thing that makes a
 	// sleeping target auto-hit
 	const slept = new Actor();
 	slept.setBase(IE.IE_STATE_ID, IE.STATE_SLEEP | IE.STATE_HELPLESS);

@@ -1,7 +1,7 @@
 // r2078 pins: FA-23 slice 12 — every token read in the GUI scripts names the upstream binding.
 //
 // Upstream writes and reads TLK tokens through two bindings only: `GemRB.SetToken(name, value)`
-// (GUIScript.cpp:3909–3922, `Py_None` erases) and `GemRB.GetToken(name)` (`:4023–4034`, None when the
+// (GUIScript.cpp:3910–3923, `Py_None` erases) and `GemRB.GetToken(name)` (`:4023–4034`, None when the
 // key is missing). The port's scripts had drifted to the camelCase spellings on five different
 // receivers — `svc.setToken` (48), `services.setToken` (11), `svc.gs.setToken` (3),
 // `svcInner.setToken` (1), `svc.getToken` (16) — and the three `svc.gs.*` ones wrote into the
@@ -87,7 +87,7 @@ test("TOKENSPELL-3: the store rows write through the facade, not the engine-side
 	const { readFileSync } = await import("node:fs");
 	const source = readFileSync(new URL("../src/GUIScripts/GUISTORE.js", import.meta.url), "utf8");
 	assert.ok(source.includes('svc.SetToken("ITEMNAME"'), "the shopping rows publish ITEMNAME");
-	assert.ok(source.includes('svc.SetToken("ITEMCOST"'), "…and ITEMCOST (GUISTORE.py:784)");
+	assert.ok(source.includes('svc.SetToken("ITEMCOST"'), "…and ITEMCOST (GUISTORE.py:785)");
 	assert.equal(source.includes("svc.gs.setToken"), false, "the gs object is not the GemRB global");
 });
 

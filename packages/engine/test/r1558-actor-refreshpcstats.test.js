@@ -1,4 +1,4 @@
-// r1558 — verify RefreshPCStats (Actor.cpp:3031–3174) in Actor.js against upstream:
+// r1558 — verify RefreshPCStats (Actor.cpp:3041–3184) in Actor.js against upstream:
 // intoxication recovery via intoxcon/intoxmod + DRUNK portrait icon at >= 50, morale
 // recovery toward 10 (+intoxMorale) gated on MORALERECOVERYTIME (0 → forced to 10),
 // the wspattack proficiency APR block (eligible vs unproficient vs launcher-effect),
@@ -19,7 +19,7 @@ const intoxMod = {
 	queryFieldSigned: (level, col) => (col === "LUCK" ? 2 : col === "MORALE" ? -1 : 0),
 };
 
-/** The portrait-icon law (Actor.cpp:2604–2613 → PCStatsStruct::EnableState). */
+/** The portrait-icon law (Actor.cpp:2607–2616 → PCStatsStruct::EnableState). */
 const hasIcon = (a, icon) =>
 	Boolean(a.PCStats?.States.some((state) => state.enabled && state.state === icon));
 
@@ -39,7 +39,7 @@ function mkPC({ gameTime = 0, tables = true, features = [] } = {}) {
 		getString: (ref) => (ref === 28895 ? "Heal" : "?"),
 	};
 	const a = new Actor(services);
-	a.createStats(); // PCStatsStruct — the DRUNK icon's store (Actor.cpp:6521–6528)
+	a.createStats(); // PCStatsStruct — the DRUNK icon's store (Actor.cpp:6561–6568)
 	a.refreshHP = () => {}; // RefreshHP pinned separately (r1332 cluster)
 	a.updateFatigue = () => {};
 	a.getConHealAmount = () => 0; // CON regen tested with an explicit rate below
@@ -182,7 +182,7 @@ test("r1558: CON regen heals 1 HP on schedule and shows the Heal overhead text (
 	assert.equal(b.BaseStats[IE.IE_HITPOINTS], 0, "no heal off schedule");
 });
 
-test("REG-2: a negative Constitution rate is an unsigned live tick divisor (Actor.cpp:3117–3126)", () => {
+test("REG-2: a negative Constitution rate is an unsigned live tick divisor (Actor.cpp:3127–3136)", () => {
 	const { a } = mkPC({ gameTime: 30 });
 	a.getConHealAmount = () => -15;
 	a.BaseStats[IE.IE_HITPOINTS] = 10;

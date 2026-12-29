@@ -1,10 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/world/area-spawns.md §"Record layout" — the 0xc8 spawn-point stride and
 // the demo's AR0602 records, field by field.
-//   AREImporter.cpp:1041–1178  the spawn record: name(32), pos, MAX_RESCOUNT resrefs, count,
+//   AREImporter.cpp:1032–1169  the spawn record: name(32), pos, MAX_RESCOUNT resrefs, count,
 //                              difficulty, frequency, method, duration, the two walk ranges,
 //                              maximum, enabled, appearance, day/night chance.
-//   Map.cpp:2967,2989          `frequency` is used as a divisor, so the reader clamps 0 → 1.
+//   Map.cpp:2960,2982          `frequency` is used as a divisor, so the reader clamps 0 → 1.
 // The install is `_blobs_/bg2-demo/game`, so the file skips without GRB_TEST_DATA=1.
 
 import assert from "node:assert/strict";
@@ -73,7 +73,7 @@ test("AR0602's 13 spawn points decode at the 0xc8 stride with their shipped fiel
 			[1, 2, 6, 1, 1, 100, 100, 1000],
 		],
 	);
-	// `frequency` is a divisor, so zero is clamped to one at read time (Map.cpp:2967,2989).
+	// `frequency` is a divisor, so zero is clamped to one at read time (Map.cpp:2960,2982).
 	assert.ok(
 		spawns.every((s) => s.frequency >= 1),
 		"no decoded spawn point carries a zero frequency",

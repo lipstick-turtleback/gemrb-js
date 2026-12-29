@@ -244,7 +244,7 @@ test("rejects bad signature and undersized input", () => {
 });
 
 test("out-of-range text-table entries degrade to null, they do not fail the dialog", () => {
-	// DLGImporter.cpp:145–219 reads text-table entries lazily per referenced
+	// DLGImporter.cpp:151–225 reads text-table entries lazily per referenced
 	// index and tolerates OOB seeks (nullptr).
 	const bytes = buildDlg({
 		states: [{ strRef: 0, triggerIndex: 0 }],

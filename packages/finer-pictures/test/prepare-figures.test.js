@@ -26,7 +26,7 @@ test("an item colors the byte of its own part and leaves the rest to the wearer"
 		"1010101",
 		"0",
 	]);
-	// a second weapon is colored as one, in the byte of the other hand (EffectQueue.cpp:2173–2183)
+	// a second weapon is colored as one, in the byte of the other hand (EffectQueue.cpp:2176–2186)
 	const [other] = colorsWith(wearer, effects, { colors: 1, type: 2 });
 	assert.equal(other.toString(16), "11e0101");
 	assert.equal(

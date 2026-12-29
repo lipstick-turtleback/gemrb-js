@@ -116,5 +116,5 @@ test("storehasitem carries its flags slot like every other link triple", () => {
 	const link = statTriggerLinks.find(([name]) => name === "storehasitem");
 	assert.ok(link, "the link exists");
 	assert.equal(link.length, 3, "name, handler, flags");
-	assert.equal(link[2], 0, "Triggers.cpp:1038 — no flags");
+	assert.equal(link[2], 0, "Triggers.cpp:1042 — no flags");
 });

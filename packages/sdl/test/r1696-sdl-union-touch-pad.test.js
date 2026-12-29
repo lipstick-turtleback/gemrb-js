@@ -45,7 +45,7 @@ test("S10: a reused event holds the union, not stale members — members alias l
 	assert.equal(ev.button.x, 9, "button.x aliases motion.x (offset 20)");
 	assert.equal(ev.key.keysym.sym, 9, "key.keysym.sym reads the same bytes as in C");
 	SDL.SDL_PollEvent(ev);
-	assert.equal(ev.jdevice.which, 3, "jdevice.which aliases cdevice.which (SDL20Video.cpp:797)");
+	assert.equal(ev.jdevice.which, 3, "jdevice.which aliases cdevice.which (SDL20Video.cpp:805)");
 });
 
 test("S10: SDL_TEXTINPUT text is char[32] — at most 31 bytes, never a split UTF-8 sequence", () => {

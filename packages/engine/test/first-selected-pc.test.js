@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// GetFirstSelectedPC (Interface.cpp:3573–3594) — the selected PC with the lowest
+// GetFirstSelectedPC (Interface.cpp:3571–3592) — the selected PC with the lowest
 // InParty slot; `forced` falls back to FindPC(1). Upstream lives on Interface; the
 // port has no Interface class so it sits on Game (the roster owner).
 import assert from "node:assert/strict";

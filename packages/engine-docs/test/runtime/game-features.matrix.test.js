@@ -2,11 +2,11 @@
 // Pins the 637-cell feature matrix of packages/engine-docs/mechanics/runtime/game-features.md by reading
 // the page's own table and re-deriving every cell from its source:
 //   * bg1, bg2, iwd, how, bgee and bg2ee come from GemRB's shipped
-//     `unhardcoded/<type>/gemrb.ini` (`Interface.cpp:1402–1494` reads `[resources]` keys in
+//     `unhardcoded/<type>/gemrb.ini` (`Interface.cpp:1403–1495` reads `[resources]` keys in
 //     GFFlags order, missing key → false);
 //   * the iwdee column comes from the port's composition (`data/unhardcoded/iwdee.js`).
 // A flipped cell in the page fails here, and so does a drifted vendored INI. The key order is
-// checked against `game_flags` (the port's enum-ordered list, `Interface.cpp:1402–1494`).
+// checked against `game_flags` (the port's enum-ordered list, `Interface.cpp:1403–1495`).
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
@@ -52,7 +52,7 @@ test("every cell of the page's matrix matches its source", { skip }, () => {
 	assert.deepEqual(
 		rows.map(([key]) => key),
 		game_flags,
-		"the page's key order is the game_flags order (Interface.cpp:1402–1494)",
+		"the page's key order is the game_flags order (Interface.cpp:1403–1495)",
 	);
 
 	const oracle = Object.fromEntries(

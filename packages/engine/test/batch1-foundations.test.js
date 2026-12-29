@@ -22,14 +22,14 @@ import {
 
 // ── System/swab (swab.cpp) ──────────────────────────────────────────────────
 
-test("swabConst swaps each byte pair (swab.cpp:11–23)", () => {
+test("swabConst swaps each byte pair (legacy cf82209b, swab.cpp lines 11–23)", () => {
 	const from = Uint8Array.from([1, 2, 3, 4]);
 	const to = new Uint8Array(4);
 	swabConst(from, to, 4);
 	assert.deepEqual([...to], [2, 1, 4, 3]);
 });
 
-test("swabConst rounds n down to even and drops the odd tail (swab.cpp:16)", () => {
+test("swabConst rounds n down to even and drops the odd tail (legacy cf82209b, swab.cpp lines 11–23)", () => {
 	const from = Uint8Array.from([1, 2, 3, 4, 5]);
 	const to = new Uint8Array(5); // zero-filled
 	swabConst(from, to, 5);
@@ -43,13 +43,13 @@ test("swabConst with n < 2 is a no-op", () => {
 	assert.deepEqual([...to], [7, 7]);
 });
 
-test("swabs swaps in place, overlapping-safe (swab.cpp:25–28)", () => {
+test("swabs swaps in place, overlapping-safe (legacy cf82209b, swab.cpp lines 25–28)", () => {
 	const buf = Uint8Array.from([10, 20, 30, 40, 50, 60]);
 	swabs(buf, 6);
 	assert.deepEqual([...buf], [20, 10, 40, 30, 60, 50]);
 });
 
-test("isBigEndian probes the host byte order (swab.cpp:30–36)", () => {
+test("isBigEndian probes the host byte order (swab.cpp:10–16)", () => {
 	// Every JS host today is little-endian; the probe mirrors the C++ uint16 test.
 	assert.equal(isBigEndian(), false);
 });
@@ -64,7 +64,7 @@ test("TypeID carries a description (TypeID.h:12)", () => {
 
 // ── PolymorphCache (PolymorphCache.h) ───────────────────────────────────────
 
-test("PolymorphCache holds a resource and stat overrides (PolymorphCache.h:13–14)", () => {
+test("PolymorphCache holds a resource and stat overrides (PolymorphCache.h:15–16)", () => {
 	const p = new PolymorphCache("SPIN938", [44, 100]);
 	assert.equal(p.Resource, "SPIN938");
 	assert.deepEqual(p.stats, [44, 100]);

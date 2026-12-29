@@ -2,11 +2,11 @@
 // The coverage table of packages/engine-docs/mechanics/scripting/registrations.md ("Coverage and
 // limitations"), re-measured from the four installed data sets rather than quoted:
 //  - rows = non-comment symbol pairs in the shipped ACTION/TRIGGER/OBJECT.IDS;
-//  - slots = distinct indexes after the trigger mask of GameScript.cpp:1401–1403
+//  - slots = distinct indexes after the trigger mask of GameScript.cpp:1405–1407
 //    (`i &= 0x3fff`), first spelling of a number winning (:1409–1413);
 //  - linked = slots below MAX_ACTIONS/MAX_TRIGGERS/MAX_OBJECTS whose port handler is a
 //    function (ScriptTables.js:312–470 mirrors SetupActions/Triggers/Objects,
-//    GameScript.cpp:1483–1553 / :1394–1482 / :1527–1555).
+//    GameScript.cpp:1487–1557 / :1394–1482 / :1527–1555).
 // The table's "GemRB linked" cell counts upstream's own links; the port adds four no-op
 // actions (ActionLinks.js:831–857), which the page states in the bullet below the table as
 // "385 action slots per EE set". Both numbers are asserted here, so the two readings of
@@ -103,7 +103,7 @@ function surface(kind, text) {
 		rows++;
 		const raw = Number.parseInt(match[1], match[1].startsWith("0x") ? 16 : 10);
 		const id = kind === "trigger" ? raw & 0x3fff : raw;
-		// GameScript.cpp:1409–1413 — the first spelling of a number keeps the slot.
+		// GameScript.cpp:1413–1417 — the first spelling of a number keeps the slot.
 		if (!slots.has(id)) slots.set(id, match[2]);
 	}
 	return { rows, slots };

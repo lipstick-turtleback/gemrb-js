@@ -1,6 +1,6 @@
 // Round 664 (Batch 287): Game familiar slots + item-expiry resolution.
-// Faithful pins for GetFamiliar (Game.cpp:1179–1182), SetFamiliar
-// (Game.cpp:1184–1187) and ResolveItemExpiry (Game.cpp:292–300).
+// Faithful pins for GetFamiliar (Game.cpp:1183–1186), SetFamiliar
+// (Game.cpp:1188–1191) and ResolveItemExpiry (Game.cpp:295–303).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import assert from "node:assert/strict";
@@ -8,7 +8,7 @@ import test from "node:test";
 
 import { Game } from "../src/index.js";
 
-test("GetFamiliar / SetFamiliar: 9 slots, default empty (Game.cpp:1179–1187, Game.h:228)", () => {
+test("GetFamiliar / SetFamiliar: 9 slots, default empty (Game.cpp:1183–1191, Game.h:228)", () => {
 	const g = new Game();
 	assert.equal(g.familiars.length, 9);
 	assert.equal(g.getFamiliar(0), "");
@@ -19,7 +19,7 @@ test("GetFamiliar / SetFamiliar: 9 slots, default empty (Game.cpp:1179–1187, G
 	assert.equal(g.getFamiliar(2), "FAM02", "overwrite");
 });
 
-test("ResolveItemExpiry: current hour across all PC + NPC inventories (Game.cpp:292–300)", () => {
+test("ResolveItemExpiry: current hour across all PC + NPC inventories (Game.cpp:295–303)", () => {
 	const g = new Game();
 	const calls = [];
 	const inv = (label) => ({ resolveItemExpiry: (hour) => calls.push([label, hour]) });
@@ -38,7 +38,7 @@ test("ResolveItemExpiry: current hour across all PC + NPC inventories (Game.cpp:
 	);
 });
 
-test("ResolveItemExpiry: truncates a partial hour (Game.cpp:293)", () => {
+test("ResolveItemExpiry: truncates a partial hour (Game.cpp:296)", () => {
 	const g = new Game();
 	const seen = [];
 	g.pcs = [{ inventory: { resolveItemExpiry: (h) => seen.push(h) } }];
@@ -48,7 +48,7 @@ test("ResolveItemExpiry: truncates a partial hour (Game.cpp:293)", () => {
 	assert.deepEqual(seen, [7], "integer division drops the partial hour");
 });
 
-test("ResolveItemExpiry: empty party is a no-op (Game.cpp:292–300)", () => {
+test("ResolveItemExpiry: empty party is a no-op (Game.cpp:295–303)", () => {
 	const g = new Game();
 	g.pcs = [];
 	g.npcs = [];

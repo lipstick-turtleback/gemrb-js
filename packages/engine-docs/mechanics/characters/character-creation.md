@@ -67,14 +67,14 @@ the name and quick-slot fields alongside the embedded BG2 CRE. The
 saved-game option opens GemRB's unpopulated list with Done disabled.
 `GUIScripts/bg2/GUICG24.py:10–51`, `GUIScripts/bg2/ImportFile.py:13–65`,
 `GUIScripts/bg2/ImportGame.py:12–55`, `core/GameData.cpp:60–105`,
-`plugins/CREImporter/CREImporter.cpp:438–455,619–654,702–709,925–931`.
+`plugins/CREImporter/CREImporter.cpp:438–455,619–654,702–709,929–935`.
 
 Accepting a character for a campaign writes the `gembak` export before
 entering the game. BG2 exports wrap the existing CRE bytes in a
 `CHR V2.0` header with the character name and quick slots. Export also
 writes the biography text as a separate file.
-`GUIScripts/bg2/CharGenEnd.py:112–147`, `plugins/GUIScript/GUIScript.cpp:4272–4281`,
-`core/Interface.cpp:3780–3818`, `plugins/CREImporter/CREImporter.cpp:503–579,2625–2643`.
+`GUIScripts/bg2/CharGenEnd.py:112–147`, `plugins/GUIScript/GUIScript.cpp:4273–4282`,
+`core/Interface.cpp:3778–3816`, `plugins/CREImporter/CREImporter.cpp:503–579,2630–2648`.
 
 When `PlayMode` is unset, finalization opens the export-only `GUICG:21`
 modal. The filename field starts focused. Picking a previous export
@@ -93,12 +93,12 @@ master script and world map and updates party scripts and innate spells.
 The SoA compatibility upgrade adds the areas and links from
 `xnewarea` without switching campaigns.
 `GUIScripts/bg2/CharGenEnd.py:149–229`, `GUIScripts/bg2/Game.py:49–183`,
-`plugins/GUIScript/GUIScript.cpp:2642–2751,9713–9751`,
+`plugins/GUIScript/GUIScript.cpp:2643–2752,9732–9770`,
 `core/Interface.cpp:778–781,857`.
 
 **Port deviation (rule 25; STARTWEAP-1):** the third weapon of a class with two weapon slots (`numwslot`) goes to the
 backpack. Upstream puts it in the third weapon slot, which the inventory does not show for that class
-(`GUIScript.cpp:5687–5690`), so a new thief, cleric, bard or mage could not reach the staff.
+(`GUIScript.cpp:5705–5708`), so a new thief, cleric, bard or mage could not reach the staff.
 The off hand is left out by its slot. Upstream drops the first free weapon slot instead, which is a real one when a
 shield is worn.
 
@@ -192,7 +192,7 @@ normal SoA uses `STARTXP`; barbarians read the fighter row. `getLevelFromExp`
 ports `GetNextLevelFromExp`, including threshold equality and the table cap. The cap is
 row 0's width for every class, because upstream calls `GetColumnCount()` with no row
 (`LUCommon.py:255`; PRG-2, r2184). Starting gold and HP rolls go through the shared
-`Interface::Roll` port, guards included (`Interface.cpp:2250–2265`; PRG-4).
+`Interface::Roll` port, guards included (`Interface.cpp:2255–2270`; PRG-4).
 `setupStartingXP` divides XP across the class-row components and assigns
 `IE_LEVEL`, `IE_LEVEL2` and `IE_LEVEL3`. `finishChargen` runs this before HP,
 THAC0, saves, lore, class abilities and gold so those rules see the derived
@@ -206,13 +206,13 @@ level; the creation screens and provisional protagonist remain unfinished.
 | HP             | `hpclass` selects the class table. Each eligible row supplies sides, rolls, and flat bonus. The maximum-HP branch uses `rolls × sides + bonus` before class division and rounding. Core difficulty or higher can roll when Maximum HP is off, subject to the Constitution minimum-roll rule. Current and max HP are initialized through the same setup. `GUIScripts/LUCommon.py:331–455`.                 | Follows `hpclass` to each class's HP table, sums gained-level sides × rolls + bonus, divides and rounds for multiclass, and defaults to maximum HP. The difficulty ≥3 branch can roll with the Constitution minimum-roll floor; there is no hard-coded dice fallback. |
 | THAC0          | `THAC0.2DA` gives the class and level value. Setup retains the lower eligible THAC0. `GUIScripts/LUCommon.py:262–295`.                                                                                                                                                                                                                                                                                    | Reads `thac0.2da` at each class's level column, caps to the table, and retains the lowest eligible value. There is no hard-coded progression fallback.                                                                                                                |
 | Saves and lore | Each class supplies a save table, with level-indexed entries for the five categories. Setup selects the best class values and applies applicable racial Constitution and class adjustments. Lore progression reads the class row in `lore`. `GUIScripts/LUCommon.py:192–248,297–327`.                                                                                                                     | Initializes saves from each class table at level −1, selects the best values, and applies racial Constitution and summed class bonuses. Lore sums each class's gained levels × `lore.RATE`, with sorcerer→mage and monk→cleric row substitutions.                     |
-| AC and APR     | Finalization only sets `IE_NUMBEROFATTACKS` to 2, which is one attack per round because the stat counts rounds in pairs. AC is not a chargen value: the template, equipped armor and the Dexterity/wisdom AC pass supply it, and a monk's natural AC is `DEFAULT_AC` minus the monk AC bonus. `GUIScripts/bg2/CharGenEnd.py:34–37`, `core/Scriptable/Actor.cpp:2803–2806,7219–7299,10472,10526`.          | `finishChargen` sets the doubled APR 2 and leaves AC to the same pipeline; monk natural AC reads the `DEFAULT_AC` misc rule and falls back to 10. [Effective defense and attack cadence](../combat/attack-resolution.md).                                             |
+| AC and APR     | Finalization only sets `IE_NUMBEROFATTACKS` to 2, which is one attack per round because the stat counts rounds in pairs. AC is not a chargen value: the template, equipped armor and the Dexterity/wisdom AC pass supply it, and a monk's natural AC is `DEFAULT_AC` minus the monk AC bonus. `GUIScripts/bg2/CharGenEnd.py:34–37`, `core/Scriptable/Actor.cpp:2806–2809,7259–7339,10546,10600`.          | `finishChargen` sets the doubled APR 2 and leaves AC to the same pipeline; monk natural AC reads the `DEFAULT_AC` misc rule and falls back to 10. [Effective defense and attack cadence](../combat/attack-resolution.md).                                             |
 | Gold           | `strtgold` gives `Roll(ROLLS, SIDES, MODIFIER) × MULTIPLIER`; the table's columns are `SIDES`, `ROLLS`, `MODIFIER`, `MULTIPLIER` in that order, so a positional read inverts the die. A zero multiplier sends monk to the fighter row and sorcerer to the mage row — a classic-BG2 gap, since BG2:EE ships both rows (1d4+1 × 10) and the branch never fires there. `GUIScripts/bg2/CharGenEnd.py:56–71`. | Reads `strtgold` rolls, sides, modifier and multiplier. A zero multiplier sends monk to the fighter row and sorcerer to the mage row; a missing table yields zero rather than hard-coded demo gold.                                                                   |
 
 **A new hero is whole.** Two port deviations (rule 25). At the first level of Baldur's Gate the die is not thrown but
 counts in full. Upstream asks for the old edition only (`LUCommon.py:436`), so a hero of BG1:EE could begin with one hit point
 (FIRSTHP-1, [pin](../../../../tests/integration/bg1ee-play.test.js)). And the bonus of the constitution went to the maximum only, since
-`RefreshHP` takes the first refresh for that of a loaded game (`Actor.cpp:2992–2996`): the end of the creation fills the hit points
+`RefreshHP` takes the first refresh for that of a loaded game (`Actor.cpp:3002–3006`): the end of the creation fills the hit points
 up (NEWHP-1, [pin](../../../engine/test/gui-chargen-dispatch.test.js)).
 
 The active `createPartyMember` harness still accepts an explicit level and
@@ -279,8 +279,8 @@ classic/EE tests cover allocation, refunds, positioning, save, reopen, discard,
 effect replacement and navigation; a live BG2:EE Chromium probe saved twice
 through `GUICG:9` and confirmed one live effect after replacement.
 `GUIScripts/LUProfsSelection.py:429–451`,
-`plugins/GUIScript/GUIScript.cpp:8547–8557,11790–11825`,
-`plugins/FXOpcodes/FXOpcodes.cpp:6706–6717`.
+`plugins/GUIScript/GUIScript.cpp:8566–8576,11810–11845`,
+`plugins/FXOpcodes/FXOpcodes.cpp:6740–6751`.
 
 The preceding `GUICG15` racial-enemy step opens only for classes with a
 `HATERACE` table. The authored window displays eleven rows and forwards
@@ -294,13 +294,13 @@ Classes without the table go directly to `GUICG7`
 `core/GUI/Control.cpp:148–199`, `core/GUI/Button.cpp:564–595`).
 
 The `GUICG7` arcane step opens the shared picker with its own 24-slot grid
-and applies each page to the wizard book on Done. Recommended choices
+and applies each page to the wizard book on Done. In the 0.9.6 BG2:EE profile, row 1 of `splwizkn.2da` gives a level-one mage two first-level picks and no further pages. Recommended choices
 use `splautop` (or `splautos` for a divine spontaneous book). On
 completion it advances to `GUICG6`. Cancel removes the wizard picks and
 slots and returns to `CharGen6`. BG2:EE authors that button as 42, and its icons have
 [a scroll bar of their own](../magic/spellbook-and-learning.md#the-icons-of-a-picker-scroll-gridbar-1)
 (`GUIScripts/bg2/GUICG7.py:16–60`,
-`GUIScripts/LUSpellSelection.py:47–223,246–329,567–635`).
+`GUIScripts/LUSpellSelection.py:51–301,324–420,656–724`).
 [Skills engine law](../../../engine/src/GUIScripts/GUICG6.js) ·
 [Skills tests](../../../engine/test/gui-chargen-skills.test.js) ·
 [Proficiency engine law](../../../engine/src/GUIScripts/GUICG9.js) ·
@@ -340,7 +340,7 @@ GemRB uses the current area. The `XPOS`, `YPOS`, and `ROT` entries
 select rows in `STARTPOS.2DA`, each read at column `party slot − 1`.
 These are absolute map pixels and an orientation. BG2's `ROT` cell is `*`,
 which is no `STARTPOS` row at all, so the facing comes from the table default 0
-and is then clamped to the orientation enum. `core/Game.cpp:393–508`.
+and is then clamped to the orientation enum. `core/Game.cpp:396–511`.
 
 **GemRB.js.** A fresh campaign uses the `NORMAL` row. On the demo,
 slot 1 starts in **AR0602 at (3741, 2801), facing 0** (south). The

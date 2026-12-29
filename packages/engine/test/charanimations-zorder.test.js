@@ -1,4 +1,4 @@
-// Synthetic pin for CharAnimations::GetZOrder (CharAnimations.cpp:1389–1404): the
+// Synthetic pin for CharAnimations::GetZOrder (CharAnimations.cpp:1512–1545): the
 // equipment part draw order per orientation (mirror16 / 8 / two-piece tables).
 // SPDX-License-Identifier: GPL-2.0-or-later
 

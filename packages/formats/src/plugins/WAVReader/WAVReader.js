@@ -16,7 +16,7 @@ import { MemoryStream } from "../../core/Streams/MemoryStream.js";
 
 /**
  * WAV header parsing — port of GemRB `WavPCMReader::Import`
- * (`plugins/WAVReader/WAVReader.cpp:113–176`) plus the `RawPCMReader` sample
+ * (`plugins/WAVReader/WAVReader.cpp:113–177`) plus the `RawPCMReader` sample
  * streaming both abstract `SoundMgr` methods (:44–110).
  *
  * r1690 W10-PLG-4: the sample path used to be declared a host seam, which left
@@ -228,7 +228,7 @@ export class WavPcmReader extends RawPcmReader {
 		// WAVReader.cpp:158–159 — the container's own depth decides `is16bit`, overriding
 		// the RawPCMReader(16) the WavPCMReader ctor passes
 		this.is16bit = header.bitsPerSample === 16;
-		// `samples = data_hdr.length` (:170–173), not the file size
+		// `samples = data_hdr.length` (:171–174), not the file size
 		this.import(all, { dataOffset: header.dataOffset, dataLength: header.dataLength });
 	}
 }

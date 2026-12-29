@@ -36,7 +36,7 @@ function fixture() {
 	return { compiler, logs };
 }
 
-test("r1401 action with unknown parameter type logs WARNING 'Invalid type' (ParseText.cpp:181–184)", () => {
+test("r1401 action with unknown parameter type logs WARNING 'Invalid type' (ParseText.cpp:198–201)", () => {
 	const { compiler, logs } = fixture();
 	assert.equal(compiler.generateAction("Weird(1)"), null);
 	assert.ok(
@@ -45,7 +45,7 @@ test("r1401 action with unknown parameter type logs WARNING 'Invalid type' (Pars
 	);
 });
 
-test("r1401 trigger with unknown parameter type logs ERROR 'Invalid type' (ParseText.cpp:353–355)", () => {
+test("r1401 trigger with unknown parameter type logs ERROR 'Invalid type' (ParseText.cpp:350–352)", () => {
 	const { compiler, logs } = fixture();
 	assert.equal(compiler.generateTrigger("Bad(1)"), null);
 	assert.ok(
@@ -54,7 +54,7 @@ test("r1401 trigger with unknown parameter type logs ERROR 'Invalid type' (Parse
 	);
 });
 
-test("r1401 action with a 4th object logs ERROR 'Invalid object count!' (ParseText.cpp:244–246)", () => {
+test("r1401 action with a 4th object logs ERROR 'Invalid object count!' (ParseText.cpp:241–243)", () => {
 	const { compiler, logs } = fixture();
 	assert.equal(compiler.generateAction("Tri(O:Myself,O:Nearest,O:EnemyOf,O:Myself)"), null);
 	assert.ok(
@@ -63,7 +63,7 @@ test("r1401 action with a 4th object logs ERROR 'Invalid object count!' (ParseTe
 	);
 });
 
-test("r1401 mergestring expected but missing logs ERROR 'Invalid mergestrings' (ParseText.cpp:297–299)", () => {
+test("r1401 mergestring expected but missing logs ERROR 'Invalid mergestrings' (ParseText.cpp:294–296)", () => {
 	const { compiler, logs } = fixture();
 	assert.equal(compiler.generateAction('BadMerge("x",5)'), null);
 	assert.ok(

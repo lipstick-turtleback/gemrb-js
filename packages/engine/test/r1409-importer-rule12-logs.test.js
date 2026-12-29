@@ -1,6 +1,6 @@
 // r1409 — rule-12: importer-side upstream logs restored after the plugins scanner
 // pass (grb-tmp/log-diff4.mjs + fragment grep):
-//  - AREImporter actor load: ERROR "Couldn't read actor: {}!" (AREImporter.cpp:1109) —
+//  - AREImporter actor load: ERROR "Couldn't read actor: {}!" (AREImporter.cpp:1100) —
 //    the port silently skipped the actor.
 //  - CREImporter::SetupColor: ERROR "Missing random color index in randcolr.2da: {}"
 //    (CREImporter.cpp:792) before the brown fallback — was silent.
@@ -49,7 +49,7 @@ function capture(fn) {
 	}
 }
 
-test("r1409 AREImporter logs Couldn't read actor when the CRE fails to load (AREImporter.cpp:1109)", () => {
+test("r1409 AREImporter logs Couldn't read actor when the CRE fails to load (AREImporter.cpp:1100)", () => {
 	const record = {
 		name: "RTEST",
 		header: {},

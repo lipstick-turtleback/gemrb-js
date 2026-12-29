@@ -4,13 +4,13 @@
 //               CharGen.getLevelFromExp (LUCommon.py:250–260)
 //   W10-ITEM-10 the table's level is taken verbatim — no `max(current+1, …)` floor
 //   W10-ITEM-11 the dual-class "at least level 2" gate reads the MODIFIED level
-//               (GUICommon.py:638–641, GUIScript.cpp:6127–6132)
-//   W10-ITEM-12/13 GetCombatDetails' failure paths log (GUIScript.cpp:12112–12115,
+//               (GUICommon.py:638–641, GUIScript.cpp:6145–6150)
+//   W10-ITEM-12/13 GetCombatDetails' failure paths log (GUIScript.cpp:12132–12135,
 //               :12173–12178) and a missing weapon item omits DamageOpcodes
 //   W10-ITEM-14 damageRange's law is the port's own and stated as such
 //   W10-ITEM-16 a projectile index the server does not know is reported (rule 12)
 //   W10-ITEM-17 SetSlotCount refuses a second call instead of dropping every item
-//               (Inventory.cpp:222–231, Logging.h:39–43)
+//               (Inventory.cpp:227–236, Logging.h:39–43)
 //
 // (W10-ITEM-18 is a header-text fix and W10-ITEM-19 a test-strengthening fix; neither
 // changes engine behaviour, and the exact damageRange law is pinned here as well.)
@@ -253,7 +253,7 @@ test("W10-ITEM-16: an unknown projectile index is reported, not silent", async (
 	assert.match(lines.join("\n"), /No projectile for ProjectileAnimation 999/);
 });
 
-test("W10-ITEM-17: SetSlotCount refuses a second call (Inventory.cpp:222–231)", () => {
+test("W10-ITEM-17: SetSlotCount refuses a second call (Inventory.cpp:227–236)", () => {
 	const inv = new Inventory({});
 	inv.setSlotCount(3);
 	assert.equal(inv.Slots.length, 3);

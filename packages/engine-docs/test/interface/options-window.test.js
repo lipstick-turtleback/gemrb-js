@@ -6,8 +6,8 @@
 // `GUIOPT.py:134–136` and five siblings), and the **slider actions** that are the only live
 // writers on those pages (`:330–338`). The fakes stand in for the GUI-script facade and hand back
 // controls that record what the helpers did to them, so a missing statement fails here rather
-// than in a screenshot. The interface's own doubling law (`Interface.cpp:3541–3549`) and the
-// difficulty store (`Actor.cpp:1595`, `:1605`) are executed directly.
+// than in a screenshot. The interface's own doubling law (`Interface.cpp:3539–3547`) and the
+// difficulty store (`Actor.cpp:1598`, `:1605`) are executed directly.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -208,7 +208,7 @@ test("the quit dialog sets only the borderless flag — no alias (GUIOPT.py:486�
 test("the Tooltips slider re-applies the delay without closing the page (GUIOPT.py:330–334)", () => {
 	const dictionary = new Map([["Tooltips", 50]]);
 	// The page's sliders bind through `Control_SetVarAssoc`, which reads and writes the *GUI*
-	// dictionary (`GUIScript.cpp:1876–1880`), so the fake facade and the engine share one store.
+	// dictionary (`GUIScript.cpp:1877–1881`), so the fake facade and the engine share one store.
 	setGuiDictionary(dictionary);
 	const svc = fakeSvc(dictionary);
 	openGameplayOptions(svc);
@@ -216,7 +216,7 @@ test("the Tooltips slider re-applies the delay without closing the page (GUIOPT.
 	const change = slider.actions.find(([, fn]) => typeof fn === "function");
 	assert.ok(change, "the Tooltips slider got an OnChange action");
 
-	// `Interface::ApplyTooltipDelay` (`Interface.cpp:4259–4276`) reads the GUI dictionary, and
+	// `Interface::ApplyTooltipDelay` (`Interface.cpp:4257–4274`) reads the GUI dictionary, and
 	// the ×21 arm belongs to PST alone (`GFFlags::PST_STATE_FLAGS`).
 	dictionary.set("Tooltips", 50);
 	clearFeature(GFFlags.PST_STATE_FLAGS);
@@ -251,14 +251,14 @@ test("the Mouse Scroll Speed slider writes through GemRB.SetMouseScrollSpeed (GU
 
 test("Interface::SetMouseScrollSpeed stores twice the value; GetMouseScrollSpeed reads it back", () => {
 	const before = getMouseScrollSpeed();
-	setMouseScrollSpeed(15); // Interface.cpp:3541–3544 — the store is `speed * 2`
+	setMouseScrollSpeed(15); // Interface.cpp:3539–3542 — the store is `speed * 2`
 	assert.equal(getMouseScrollSpeed(), 30);
 	setMouseScrollSpeed(0);
 	assert.equal(getMouseScrollSpeed(), 0);
 	setMouseScrollSpeed(before);
 });
 
-test("UpdateActorConfig writes Difficulty Level into the dictionary (Actor.cpp:1595,1605)", () => {
+test("UpdateActorConfig writes Difficulty Level into the dictionary (Actor.cpp:1598,1608)", () => {
 	const written = [];
 	const run = (dict) =>
 		updateActorConfig({

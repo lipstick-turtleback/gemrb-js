@@ -7,9 +7,9 @@
 //  - IDSImporter: base-0 strtosigned values (octal/hex/garbage→0, IDSImporter.cpp:41)
 //    and valueOf as exact case-insensitive scan only — no wildcard fallbacks (:36–43).
 //  - Actor.getSafeStat: negative/out-of-range StatIndex → 0 with ERROR log
-//    (Actor.cpp:451–460, unsigned wrap guard).
+//    (Actor.cpp:453–462, unsigned wrap guard).
 //  - Game.isBeastKnown/setBeastKnown/getFormation: `>>> 0` unsigned guards
-//    (Game.h:386–406).
+//    (Game.h:387–407).
 //  - PCStatStruct.getHeaderForSlot: ieWordSigned header sign-extends 0xffff → -1
 //    (PCStatStruct.cpp:167–178).
 //  - IniSpawn.parsePointDef: sscanf partial match — orient absent stays -1 with
@@ -17,7 +17,7 @@
 //  - KeyMap.initializeKeyMap: empty check on the RAW value before LTrim; LTrim/RTrim
 //    trim only " \n\t\r" (KeyMap.cpp:52–54).
 //  - MapReverb.obtainProfile: case-insensitive ResRef compare, NaN→0 strtof law
-//    (MapReverb.cpp:85–90).
+//    (MapReverb.cpp:86–91).
 //  - WAVReader: RIFF signature is case-insensitive strnicmp (WAVReader.cpp:113–117).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -194,7 +194,7 @@ import { IniSpawn } from "../src/core/IniSpawn.js";
 import { prepareLevelUpActor } from "../src/core/LevelUp.js";
 import { applyMaximumValues, MAXIMUM_VALUES } from "../src/core/Scriptable/Actor.js";
 
-test("r1622 ST-3: applyMaximumValues applies the InitActorTables clamp (Actor.cpp:1772–1781)", () => {
+test("r1622 ST-3: applyMaximumValues applies the InitActorTables clamp (Actor.cpp:1775–1784)", () => {
 	applyMaximumValues({ maximumAbility: 25, reverseToHit: true });
 	assert.equal(MAXIMUM_VALUES[IE.IE_STR], 25);
 	assert.equal(MAXIMUM_VALUES[IE.IE_ARMORCLASS], 20); // ReverseToHit
@@ -271,7 +271,7 @@ test("r1622 ST-10: avatar rows use table defaults, ieByte clamps, junk row name 
 		avatarsText:
 			"2DA V1.0\n*\nP1 P2 P3 P4 TYPE CIRCLE PAL SIZE\n0x6000 A B C D 300 300 1 S\njunk X\n",
 	});
-	// junk row name → strtounsigned junk → 0, row kept (CharAnimations.cpp:63)
+	// junk row name → strtounsigned junk → 0, row kept (CharAnimations.cpp:75)
 	const zero = rows.find((r) => r.animId === 0);
 	assert.ok(zero, "junk row kept as animId 0");
 	// missing cells → table default "*"; animType/circleSize clamped to ieByte
@@ -283,5 +283,5 @@ test("r1622 ST-10: avatar rows use table defaults, ieByte clamps, junk row name 
 	assert.equal(zero.prefixes[1], "*"); // missing → default
 });
 
-// r1622 FA-6 (power-word stun iwd2, FXOpcodes.cpp:2377–2400) is pinned in
+// r1622 FA-6 (power-word stun iwd2, FXOpcodes.cpp:2389–2412) is pinned in
 // fxopcodes.test.js ("power-word stun iwd2 Parameter2==2").

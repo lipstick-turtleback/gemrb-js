@@ -48,7 +48,7 @@ test("findAvatarRow is a floor lookup with null below the smallest row", () => {
 	assert.equal(findAvatarRow(small, 0x10), small[0]);
 	assert.equal(findAvatarRow(small, 0x11), small[0]); // floor, not exact
 	assert.equal(findAvatarRow(small, 0x0f), null);
-	// One row down-scan picks the *highest* row ≤ animId (CharAnimations.cpp:634).
+	// One row down-scan picks the *highest* row ≤ animId (CharAnimations.cpp:732).
 	// The EE table is dense, so find any real gap and probe inside it.
 	let probed = 0;
 	for (let i = 0; i < rows.length - 1; i++) {
@@ -61,7 +61,7 @@ test("findAvatarRow is a floor lookup with null below the smallest row", () => {
 	assert.ok(probed === 1, "table had no gap to probe");
 });
 
-test("ONE_BYTE_ANIMID quirk is gated and matches CharAnimations.cpp:628-633", () => {
+test("ONE_BYTE_ANIMID quirk is gated and matches CharAnimations.cpp:726-731", () => {
 	const mk = (animId) => ({
 		animId,
 		prefixes: ["X"],

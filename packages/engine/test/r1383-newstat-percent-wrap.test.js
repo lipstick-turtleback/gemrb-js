@@ -1,6 +1,6 @@
 // r1383 — NewStat/NewBase MOD_PERCENT wraps the ieDword product mod 2^32 BEFORE
-// the unsigned /100 (Actor.cpp:3418/:3474), and zero DIVISIVE/MODULUS modifiers
-// log the upstream ERROR instead of silently breaking (Actor.cpp:3425/:3433/
+// the unsigned /100 (Actor.cpp:3428/:3474), and zero DIVISIVE/MODULUS modifiers
+// log the upstream ERROR instead of silently breaking (Actor.cpp:3435/:3433/
 // :3481/:3489 — rule 12: upstream logs here, the port must too).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -33,7 +33,7 @@ function capture(fn) {
 	}
 }
 
-test("r1383 NewStat MOD_PERCENT wraps product mod 2^32 before /100 (Actor.cpp:3418)", () => {
+test("r1383 NewStat MOD_PERCENT wraps product mod 2^32 before /100 (Actor.cpp:3428)", () => {
 	const actor = new Actor({});
 	actor.BaseStats[IE.IE_XP] = 0xffffffff;
 	actor.Modified[IE.IE_XP] = 0xffffffff;
@@ -42,7 +42,7 @@ test("r1383 NewStat MOD_PERCENT wraps product mod 2^32 before /100 (Actor.cpp:34
 	assert.equal(actor.Modified[IE.IE_XP], 42949671, "wrapped product, not 4294967295");
 });
 
-test("r1383 NewBase MOD_PERCENT wraps product mod 2^32 before /100 (Actor.cpp:3474)", () => {
+test("r1383 NewBase MOD_PERCENT wraps product mod 2^32 before /100 (Actor.cpp:3484)", () => {
 	const actor = new Actor({});
 	actor.BaseStats[IE.IE_XP] = 0xffffffff;
 	actor.newBase(IE.IE_XP, 100, MOD_TYPE.PERCENT);
@@ -60,7 +60,7 @@ test("r1383 NewStat/NewBase percent normal range unchanged", () => {
 	assert.equal(a2.BaseStats[IE.IE_XP], 100);
 });
 
-test("r1383 zero DIVISIVE/MODULUS modifiers log the upstream ERROR (Actor.cpp:3425/3433/3481/3489)", () => {
+test("r1383 zero DIVISIVE/MODULUS modifiers log the upstream ERROR (Actor.cpp:3435/3433/3481/3489)", () => {
 	const actor = new Actor({});
 	actor.BaseStats[IE.IE_XP] = 100;
 	actor.Modified[IE.IE_XP] = 100;

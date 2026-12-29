@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // CHU-97/98: engine reads of `core->` config, dictionary, DisplayMessage and gamedata that went
-// through service seams nothing set (Game.cpp:966–969, Actor.cpp:8521, AreaAnimation.cpp:111).
+// through service seams nothing set (Game.cpp:970–973, Actor.cpp:8561, AreaAnimation.cpp:111).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GFFlags } from "@gemrb-js/formats/core/globals.js";
@@ -11,7 +11,7 @@ function npc() {
 	return { Selected: 0, setPersistent() {} };
 }
 
-test("CHU-97: a RULES_3ED game saving as original refuses NPCs (Game.cpp:966–969)", () => {
+test("CHU-97: a RULES_3ED game saving as original refuses NPCs (Game.cpp:970–973)", () => {
 	const game = new Game({ hasFeature: (flag) => flag === GFFlags.RULES_3ED });
 	setConfig({ SaveAsOriginal: 1 });
 	try {
@@ -69,7 +69,7 @@ test("CHU-98: an actor leaving its unselectable timer resizes its circle (Script
 	assert.equal(resized, 1);
 });
 
-test("CHU-98: DisplayStringOrVerbalConstant reads core's DisplayMessage (Actor.cpp:3615)", async () => {
+test("CHU-98: DisplayStringOrVerbalConstant reads core's DisplayMessage (Actor.cpp:3625)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { setDisplayMessage } = await import("../src/core/Interface.js");
 	const shown = [];
@@ -86,7 +86,7 @@ test("CHU-98: DisplayStringOrVerbalConstant reads core's DisplayMessage (Actor.c
 	assert.deepEqual(shown, [77]);
 });
 
-test("CHU-98: the Options circle-feedback level reaches the ground circles (Actor.cpp:8521)", async () => {
+test("CHU-98: the Options circle-feedback level reaches the ground circles (Actor.cpp:8561)", async () => {
 	const { Actor } = await import("../src/core/Scriptable/Actor.js");
 	const { getDictionary } = await import("../src/core/Interface.js");
 	const actor = new Actor({});

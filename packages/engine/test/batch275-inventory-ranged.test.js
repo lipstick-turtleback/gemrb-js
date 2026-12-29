@@ -1,7 +1,7 @@
 // Round 652 (Batch 275): Inventory launcher/ammunition lookups.
 // Faithful pins for FindRangedProjectile / FindTypedRangedWeapon /
-// FindSlotRangedWeapon / FindRangedWeapon (Inventory.cpp:1095–1164), built on
-// the private #getItemPointer helper (Inventory.cpp:66–72). Uses the real BG2
+// FindSlotRangedWeapon / FindRangedWeapon (Inventory.cpp:1104–1173), built on
+// the private #getItemPointer helper (Inventory.cpp:65–71). Uses the real BG2
 // slot numbering from unhardcoded/bg2/slottype.2da: quiver slots 11–14 sit
 // BELOW melee slots 35–38, so ammo equipped codes (slot − SLOT_MELEE) are
 // negative and FindRangedWeapon's `Equipped >= 0 → fist` guard works.
@@ -92,7 +92,7 @@ function rangedInv() {
 	return i;
 }
 
-test("FindRangedProjectile: first quiver by header-0 qualifier, relative code (Inventory.cpp:1095–1115)", () => {
+test("FindRangedProjectile: first quiver by header-0 qualifier, relative code (Inventory.cpp:1104–1124)", () => {
 	const i = rangedInv();
 	assert.equal(i.findRangedProjectile(1), 11 - MELEE, "arrows in quiver 11 → -24");
 	assert.equal(i.findRangedProjectile(2), 12 - MELEE, "bolts in quiver 12 → -23");
@@ -104,7 +104,7 @@ test("FindRangedProjectile: first quiver by header-0 qualifier, relative code (I
 	assert.equal(i.findRangedProjectile(1), 11 - MELEE, "lowest quiver slot wins");
 });
 
-test("FindRangedProjectile: reads header zero, skips empty/unloadable (Inventory.cpp:1100–1108)", () => {
+test("FindRangedProjectile: reads header zero, skips empty/unloadable (Inventory.cpp:1109–1117)", () => {
 	configBG2Slots();
 	// header 0 qualifier 1, header 1 qualifier 2 — must match on header 0 only
 	const tricky = mkItem(ammo(1), ammo(2));
@@ -120,7 +120,7 @@ test("FindRangedProjectile: reads header zero, skips empty/unloadable (Inventory
 	assert.equal(i.findRangedProjectile(1), IW_NO_EQUIPPED, "empty ranged interval");
 });
 
-test("FindTypedRangedWeapon: bow/zero-charge projectile by qualifier, absolute slot (Inventory.cpp:1142–1164)", () => {
+test("FindTypedRangedWeapon: bow/zero-charge projectile by qualifier, absolute slot (Inventory.cpp:1151–1173)", () => {
 	const i = rangedInv();
 	assert.equal(i.findTypedRangedWeapon(0), FIST, "type zero → fist");
 	assert.equal(i.findTypedRangedWeapon(1), 35, "arrows → longbow slot 35");
@@ -130,7 +130,7 @@ test("FindTypedRangedWeapon: bow/zero-charge projectile by qualifier, absolute s
 	assert.equal(i.findTypedRangedWeapon(3), 35, "bitmask 1|2 hits first bow");
 });
 
-test("FindTypedRangedWeapon: charged projectile excluded, zero-charge included (Inventory.cpp:1153–1156)", () => {
+test("FindTypedRangedWeapon: charged projectile excluded, zero-charge included (Inventory.cpp:1162–1165)", () => {
 	configBG2Slots();
 	const items = {
 		// a throwing dagger / dart style: projectile header WITH charges → not a launcher
@@ -166,7 +166,7 @@ test("FindTypedRangedWeapon: charged projectile excluded, zero-charge included (
 	assert.equal(i.findTypedRangedWeapon(1), 36, "melee header skipped");
 });
 
-test("FindSlotRangedWeapon: ammo slot → launcher; weapon/empty slot → fist (Inventory.cpp:1123–1138)", () => {
+test("FindSlotRangedWeapon: ammo slot → launcher; weapon/empty slot → fist (Inventory.cpp:1132–1147)", () => {
 	const i = rangedInv();
 	assert.equal(i.findSlotRangedWeapon(35), FIST, "slot >= SLOT_MELEE → fist");
 	assert.equal(i.findSlotRangedWeapon(38), FIST, "last melee slot → fist");
@@ -183,7 +183,7 @@ test("FindSlotRangedWeapon: ammo slot → launcher; weapon/empty slot → fist (
 	assert.equal(i.findSlotRangedWeapon(13), FIST, "no ranged header → fist");
 });
 
-test("FindRangedWeapon: equipped melee → fist; equipped ammo → its launcher (Inventory.cpp:1117–1121)", () => {
+test("FindRangedWeapon: equipped melee → fist; equipped ammo → its launcher (Inventory.cpp:1126–1130)", () => {
 	const i = rangedInv();
 	i.setEquipped(0, 0); // melee weapon code 0 (>= 0)
 	assert.equal(i.findRangedWeapon(), FIST, "nonnegative equipped → fist");

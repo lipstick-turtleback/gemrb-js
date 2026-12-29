@@ -1,4 +1,4 @@
-// Interface::Autopause (Interface.cpp:4076–4101): dictionary bit gate, quiet pause,
+// Interface::Autopause (Interface.cpp:4074–4099): dictionary bit gate, quiet pause,
 // red reason constant, and the center/selection tail. Canonical in core/Interface.js.
 // SPDX-License-Identifier: GPL-2.0-or-later
 

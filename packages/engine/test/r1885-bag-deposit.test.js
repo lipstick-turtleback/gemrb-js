@@ -213,7 +213,7 @@ function dropOnBag({ storeExists }) {
 			getAnySprite: (ref) => ({ ref, Frame: { x: 0, y: 0, w: 10, h: 10 } }),
 			getBAMSprite: () => null,
 			loadTable: () => null,
-			// GemRB.GetItem's CAN_STUFF needs the bag's .sto (GUIScript.cpp:9199–9200)
+			// GemRB.GetItem's CAN_STUFF needs the bag's .sto (GUIScript.cpp:9218–9219)
 			exists: (ref, type) => storeExists && ref === "BAG01" && type === SClassID.IE_STO_CLASS_ID,
 		},
 		itemTypes: { canUseItemType: () => SLOT.INVENTORY, checkItemType: () => true },
@@ -250,7 +250,7 @@ test("OnDragItem: a deposit that consumed the cursor aborts the tail (upstream r
 
 test("OnDragItem: a bag-type item without a .sto is no container, so no store session opens (INV-36)", () => {
 	// InventoryCommon.py:120–122 tests the GetItem dict's Function bit, which needs a bag
-	// item type AND `gamedata->Exists(resref, IE_STO_CLASS_ID)` (GUIScript.cpp:9199–9200).
+	// item type AND `gamedata->Exists(resref, IE_STO_CLASS_ID)` (GUIScript.cpp:9218–9219).
 	// The port's bare `checkItemType(item, SLOT_BAG)` took the bag branch here anyway.
 	const { lines, gs } = dropOnBag({ storeExists: false });
 	assert.ok(

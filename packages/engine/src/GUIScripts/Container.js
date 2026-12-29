@@ -2,7 +2,7 @@
 // GemRB port: GUIScripts/Container.py — the loot window (GUICommon window 8):
 // the ground pile on the left, the selected PC's backpack on the right, the
 // encumbrance pair and the Done button. Opened by Interface::HandleGUIBehaviour
-// when a CurrentContainer is set and UseContainer is on (Interface.cpp:1957–1971).
+// when a CurrentContainer is set and UseContainer is on (Interface.cpp:1962–1976).
 //
 // Port seam: the functions take an `svc` mirroring the GemRB module:
 //   gs                 GUIScript services (getContainer/getSlots/…, getVar/setVar,
@@ -346,7 +346,7 @@ export function openContainerWindow(svc = boundSvc) {
 		const table = svc.gs?.gameData?.loadTable?.("containr", true) ?? null;
 		if (!table) {
 			// Container.py:198 — LoadTable("containr", False, True): noerror is off, so a missing
-			// table raises "Can't find resource" (GUIScript.cpp:581–586) and the rest of
+			// table raises "Can't find resource" (GUIScript.cpp:579–584) and the rest of
 			// OpenContainerWindow — the Done button, the scroll reset, the first update — never
 			// runs (B-F1). Unreachable on a retail install; ported so the two agree, and logged.
 			Log(
@@ -472,7 +472,7 @@ export function setItemButton(svc, button, slot, pressHandler, rightPressHandler
 			Log(LogLevel.WARNING, "Container", "SetItemButton: no ITM {}", slot.ItemResRef);
 		} else if (
 			!identified ||
-			// Container.py:286 + GUIScript.cpp:9127–9130 — `(signed) GetItemName(false)`:
+			// Container.py:286 + GUIScript.cpp:9146–9149 — `(signed) GetItemName(false)`:
 			// the field is a raw ieDword, so an INVALID name reads 0xFFFFFFFF and the
 			// `=== -1` test only fires with the cast (found-issues TXT-1).
 			(item.ItemNameIdentified | 0) === -1

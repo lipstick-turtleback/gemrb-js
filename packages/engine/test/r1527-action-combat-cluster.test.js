@@ -1,5 +1,5 @@
 // r1527 — verify the reviewed combat/equip action cluster in ActionLinks.js
-// against upstream: AttackOneRound (Actions.cpp:5197–5227), AttackReevaluate
+// against upstream: AttackOneRound (Actions.cpp:5225–5255), AttackReevaluate
 // (:5340–5388), ApplyDamage (:4943–4958, int1Parameter>>16 — signed int shift),
 // Kill (:4023–4033), SwingOnce (:3359–3367), Hide (:6033–6043),
 // EquipMostDamagingMelee/EquipRanged (:6718–6734).
@@ -181,7 +181,7 @@ test("r1527: ApplyDamage passes int0, int1>>16 (signed shift) and the damager (:
 	assert.deepEqual(
 		dmg,
 		[[1, -1, damager]],
-		"int is signed (GameScript.h:191): >> 16 is arithmetic",
+		"int is signed (GameScript.h:195): >> 16 is arithmetic",
 	);
 });
 
@@ -287,5 +287,5 @@ test("HIDDENTARGET-1: only AttackReevaluate may shoot at a creature whose pictur
 		return attacker.asked;
 	};
 	assert.equal(shoot("attackreevaluate"), 1, "the guards of Saradush shoot at the besiegers");
-	assert.equal(shoot("attack"), 0, "Attack still lets go (GSUtils.cpp:1543-1552)");
+	assert.equal(shoot("attack"), 0, "Attack still lets go (GSUtils.cpp:1573-1582)");
 });

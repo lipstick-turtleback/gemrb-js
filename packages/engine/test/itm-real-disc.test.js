@@ -60,7 +60,7 @@ test("mephit CREs equip claws whose ITM dice match the CRE weapon slot", { skip 
 // the mace's 1d6 and the dagger's 1d4 sit at DiceSides u16@0x16 /
 // DiceThrown u16@0x18 exactly as GemRB reads them, and "+N" items carry
 // POSITIVE thac0Bonus/damageBonus in the file (BLUN17: +2/+2) — GemRB sums
-// them as to-hit bonuses (Actor.cpp:6994–6996), so sim/combat.js subtracts
+// them as to-hit bonuses (Actor.cpp:7034–7036), so sim/combat.js subtracts
 // thac0Bonus from its THAC0 threshold to keep "higher bonus = easier hit".
 test("stock weapon headers carry the combat dice and bonuses", { skip }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");
@@ -233,7 +233,7 @@ test("production item loading preserves table-backed fields from real ITM bytes"
 	}
 });
 
-test("vampreg and blun17 carry equipping feature blocks (ITMImporter.cpp:245–252)", {
+test("vampreg and blun17 carry equipping feature blocks (ITMImporter.cpp:245–260)", {
 	skip,
 }, async () => {
 	const { NodeFilesystem } = await import("@gemrb-js/platform-node/filesystem");

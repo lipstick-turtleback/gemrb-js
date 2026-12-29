@@ -1,4 +1,4 @@
-// r1895 — `ReactivateBaseClass` (LevelUp.py:515–602), the priest-spell half that the
+// r1895 — `ReactivateBaseClass` (LevelUp.py:506–593), the priest-spell half that the
 // r1689 pins left uncovered: the 7-level slot loop indexes the priest table by **names**
 // (`GetValue(str(Level[1]), str(i + 1), GTV_INT)`), and each level also re-learns what the
 // base class could cast there — gated on two injected Spellbook seams whose absence must

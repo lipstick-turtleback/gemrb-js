@@ -3,17 +3,17 @@
 //
 // SCREENTEXT-27-1/2  OverHeadText reads the live `core->Time` (ticksPerSec / defaultTicksPerSec /
 //                    ticks2Ms) instead of a hard-coded 15, and its Ticks2Ms fallback wraps like
-//                    `Interface.h:116`'s `unsigned int`.
+//                    `Interface.h:118`'s `unsigned int`.
 // CACHE-27-F2/F5     `dispose()` releases the previous boot's `GameData::factory` (Factory.h:29);
 //                    `memoSizes()` makes the memo bounds observable.
 // OPT-27-1/2/4       a slider's `Control_SetVarAssoc` quantises and writes back
-//                    (GUIScript.cpp:1876–1880, Slider.cpp:84–90); `gameplayOptionDefaults` agrees
+//                    (GUIScript.cpp:1877–1881, Slider.cpp:84–90); `gameplayOptionDefaults` agrees
 //                    with the vendored `unhardcoded/shared/defaults.ini`; one hotkey stub.
 // CRE-27-1           the GAM writer answers `core->HasFeature` from the game, so an embedded CRE
-//                    comes out with the install's feature set (CREImporter.cpp:843).
+//                    comes out with the install's feature set (CREImporter.cpp:847).
 // WT-27-1            the info-point `Dialog`/`EnterWav` gate is `ResRef::IsASCII()`: no byte ≥ 0x80
-//                    (AREImporter.cpp:688–694, CString.h:301–304).
-// GO-27-1            `Interface::QuitGame`'s `game.reset()` (Interface.cpp:2491) runs: the quitting
+//                    (AREImporter.cpp:679–685, CString.h:301–304).
+// GO-27-1            `Interface::QuitGame`'s `game.reset()` (Interface.cpp:2496) runs: the quitting
 //                    session's roster and `protagonistMode` do not survive into the menu.
 
 import assert from "node:assert/strict";
@@ -61,7 +61,7 @@ const quietLogger = {
 
 test("SCREENTEXT-27-1: OverHeadText takes its ticks from the live core->Time, not 15", () => {
 	// OverHeadText.cpp:51, :137 — `1800·TicksPerSec/DefaultTicksPerSec` and the PST anti-overlap
-	// gap are the real clock's numbers; `Interface.h:116` sizes Ticks2Ms the same way.
+	// gap are the real clock's numbers; `Interface.h:118` sizes Ticks2Ms the same way.
 	const clock = {
 		ticksPerSec: 60,
 		defaultTicksPerSec: 15,
@@ -92,7 +92,7 @@ test("SCREENTEXT-27-1: OverHeadText takes its ticks from the live core->Time, no
 });
 
 test("SCREENTEXT-27-2: the Ticks2Ms fallback wraps like an unsigned int", () => {
-	// Interface.h:116 — `unsigned int Ticks2Ms(ieDword ticks) { return ticks·1000/DefaultTicksPerSec; }`
+	// Interface.h:118 — `unsigned int Ticks2Ms(ieDword ticks) { return ticks·1000/DefaultTicksPerSec; }`
 	// The product wraps at 2^32 before the division, so 0x40000000·1000 is NOT 4e11/15.
 	const text = new OverHeadText({ Type: ScriptableType.ST_ACTOR });
 	const fallback = text.svc().time.ticks2Ms;
@@ -147,7 +147,7 @@ test("CACHE-27-F5: memoSizes() reports every bounded memo and its cap", () => {
 // ---- OPT-27-1: the slider quantises and writes back ----------------------------------------
 
 test("OPT-27-1: optSlider adopts Control_SetVarAssoc's quantise-and-write-back", () => {
-	// GUIOPTControls.py:40–45 → Control_SetVarAssoc (GUIScript.cpp:1863–1880). The page used to
+	// GUIOPTControls.py:40–45 → Control_SetVarAssoc (GUIScript.cpp:1864–1881). The page used to
 	// clamp the value into the authored range before the bind and restore the raw one afterwards,
 	// so `Mouse Scroll Speed` 64 stayed 64 with the knob pinned at the top. The oracle quantises:
 	// knob = value/factor, option = factor·knob.
@@ -247,7 +247,7 @@ test("CRE-27-1: exportGame resolves the CRE writer's feature bag from the game",
 		getJournalCount: () => 0,
 	};
 	// The stub has no ability table, so the writer stops part-way — but it reads
-	// `core->HasFeature(HAS_EE_EFFECTS)` (CREImporter.cpp:843) long before that, which is exactly
+	// `core->HasFeature(HAS_EE_EFFECTS)` (CREImporter.cpp:847) long before that, which is exactly
 	// the seam that used to fall back to `() => false` and write an EE-off creature (31/810 BG2:EE).
 	assert.throws(() => exportGame(game, {}), "the stub actor cannot be written in full");
 	assert.ok(
@@ -303,7 +303,7 @@ test("WT-27-1: an info point keeps a control-byte dialog and drops a high-byte o
 // ---- GO-27-1: QuitGame resets the Game -----------------------------------------------------
 
 test("GO-27-1: quitting clears the roster and restores protagonistMode", async () => {
-	// Interface.cpp:2476–2496 — `game.reset()` is followed by `worldmap.reset()`, so upstream has no
+	// Interface.cpp:2481–2501 — `game.reset()` is followed by `worldmap.reset()`, so upstream has no
 	// Game object at all after a quit. The port's seam (Interface.js:1499) had no caller, so the
 	// quitting session's roster and a `No` protagonistMode survived into the main menu.
 	const eng = await bootEngine({ filesystem: idsFixture(), logger: quietLogger });

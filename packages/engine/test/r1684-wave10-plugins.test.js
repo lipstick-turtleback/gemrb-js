@@ -12,7 +12,7 @@
 //   W10-PLG-11  BifArchive's entry-count guard reads the stream size (the port compared
 //               a non-existent `length`, so the bound never fired)
 //   W10-PLG-14  PutHeader writes the Capacity word only for version 10/0, a literal 0
-//               otherwise (STOImporter.cpp:281–288)
+//               otherwise (STOImporter.cpp:282–289)
 //   W10-PLG-16  a failed TLK warm-up is logged, not swallowed (rule 12)
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -128,7 +128,7 @@ test("W10-PLG-11: the BIF entry-count guard bounds against the stream size", () 
 });
 
 test("W10-PLG-14: PutHeader gates the Capacity word on the store version", () => {
-	// STOImporter.cpp:281–288 — `switch (version) { case 10: case 0: WriteWord(Capacity);
+	// STOImporter.cpp:282–289 — `switch (version) { case 10: case 0: WriteWord(Capacity);
 	// default: WriteWord(0); }`. The word sits at offset 34 (after the u16
 	// StealFailureChance), so read it back out of the serialized bytes.
 	const capacityWord = (bytes) => new DataView(bytes.buffer, bytes.byteOffset).getUint16(34, true);

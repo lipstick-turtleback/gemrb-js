@@ -1,5 +1,5 @@
 // r1400 — rule-12: Map::ChangeMap's night-lightmap fallback now logs the upstream
-// WARNING (Map.cpp:3460–3462): when ChangeMap fails for the night tileset, GemRB
+// WARNING (Map.cpp:3453–3455): when ChangeMap fails for the night tileset, GemRB
 // falls back to the day lightmap and says so. The port did the fallback silently.
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
@@ -43,7 +43,7 @@ function mkMap(changeMapTileset) {
 	return m;
 }
 
-test("r1400 changeMap: failed night swap logs 'Invalid night lightmap' and falls back to day (Map.cpp:3460)", () => {
+test("r1400 changeMap: failed night swap logs 'Invalid night lightmap' and falls back to day (Map.cpp:3453)", () => {
 	const calls = [];
 	const m = mkMap((map, day) => {
 		calls.push(day);
@@ -69,6 +69,6 @@ test("r1400 changeMap: successful night swap stays silent; non-extended-night re
 
 	const plain = new AreaMap("AR9998", null, { AreaType: 0, changeMapTileset: () => true });
 	const no = capture(() => plain.changeMap(false));
-	assert.equal(no.result, false, "not EXTENDED_NIGHT -> no change (Map.cpp:3452)");
+	assert.equal(no.result, false, "not EXTENDED_NIGHT -> no change (Map.cpp:3445)");
 	assert.ok(!no.lines.some((l) => l.includes("Invalid night lightmap")));
 });

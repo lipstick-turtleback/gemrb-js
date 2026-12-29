@@ -1,4 +1,4 @@
-// r1399 — avatars table fidelity (CharAnimations.cpp:109–180, :641):
+// r1399 — avatars table fidelity (CharAnimations.cpp:121–192, :641):
 //  - walksnd.2da merge was entirely unported (WalkSound/WalkSoundCount always empty);
 //    now wired through parseAvatarTables + avatarTablesFromUnhardcoded + boot's
 //    AVATARS/STANCES/BLOODCLR/WALKSND ladder, with the "Invalid walksnd entry" ERROR
@@ -41,7 +41,7 @@ function capture(fn) {
 
 const AVATARS = `2DA V1.0\n*\n\tAT_1\tAT_2\tAT_3\tAT_4\tTYPE\tSPACE\tPALETTE\tSIZE\n0x10\tA\tA\tA\tA\t0\t0\t0\t*\n0x20\tB\tB\tB\tB\t0\t0\t0\t*\n`;
 
-test("r1399 walksnd.2da merge applies sound+range, '*' clears, invalid logs (CharAnimations.cpp:128–154)", () => {
+test("r1399 walksnd.2da merge applies sound+range, '*' clears, invalid logs (CharAnimations.cpp:140–166)", () => {
 	const walksnd = `2DA V1.0\n*\n\tSOUND\tRMIN\tRMAX\tRANGE\n1\tWLK1\t0x10\t0x1f\t3\n2\t*\t0x10\t0x2f\t9\n3\tWLK2\t0x30\t0x10\t5\n`;
 	const { lines, result } = capture(() =>
 		parseAvatarTables({ avatarsText: AVATARS, walksndText: walksnd }),
@@ -76,7 +76,7 @@ test("r1399 walksnd.2da merge applies sound+range, '*' clears, invalid logs (Cha
 	assert.ok(!ok.lines.some((l) => l.includes("Invalid walksnd")));
 });
 
-test("r1399 bloodclr/stances invalid entries log the upstream ERRORs (CharAnimations.cpp:114/:168)", () => {
+test("r1399 bloodclr/stances invalid entries log the upstream ERRORs (CharAnimations.cpp:126/:168)", () => {
 	const bloodclr = `2DA V1.0\n*\n\tVALUE\tRMIN\tRMAX\tFLAGS\n1\t5\t0x30\t0x10\t0x9\n`;
 	const bc = capture(() => parseAvatarTables({ avatarsText: AVATARS, bloodclrText: bloodclr }));
 	assert.ok(
@@ -99,7 +99,7 @@ test("r1399 bloodclr/stances invalid entries log the upstream ERRORs (CharAnimat
 	);
 });
 
-test("r1399 avatar factory floor-miss logs 'Invalid or nonexistent avatar entry' (CharAnimations.cpp:641)", async () => {
+test("r1399 avatar factory floor-miss logs 'Invalid or nonexistent avatar entry' (CharAnimations.cpp:739)", async () => {
 	const { createCharAnimationsFactory } = await import("../src/boot.js");
 	const rows = parseAvatarTables({ avatarsText: AVATARS });
 	const factory = createCharAnimationsFactory(rows, {});

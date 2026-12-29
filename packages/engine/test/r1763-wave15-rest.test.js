@@ -90,7 +90,7 @@ test("W15-12: GameControl reads EdgeScrollOffset from the config seam on every m
 	gc.window = { isDisabled: () => false };
 	assert.equal(gc.edgeScrollOffset, 5);
 	assert.equal(gc.onGlobalMouseMove({ x: 2, y: 200 }), true, "inside the 5-px band → scroll");
-	// GameControl.cpp:1683 reads core->config.EdgeScrollOffset each time: a config change after
+	// GameControl.cpp:1711 reads core->config.EdgeScrollOffset each time: a config change after
 	// construction applies at once (the host's interim "no edge scroll" writes the config).
 	services.edgeScrollOffset = -1e7;
 	assert.equal(gc.edgeScrollOffset, -1e7);
@@ -113,7 +113,7 @@ test("W15-18: the PST spwi102 pool runs the complete RemoveAllEffects(ResRef), u
 		resolveEffect: (ref) => registry.resolveEffect(ref),
 		getSpell: (ref) => {
 			asked.push(ref);
-			return null; // EffectQueue.cpp:1436 — no spell, nothing to undo
+			return null; // EffectQueue.cpp:1439 — no spell, nothing to undo
 		},
 	});
 	queue.addEffect(
@@ -147,7 +147,7 @@ test("W15-31: AREFormat's restated Door.h flags equal the Door model's (door-fla
 	}
 });
 
-test("W15-34: AddInfoPoint's third argument is the outline whose BBox the point takes (TileMap.cpp:263–266)", () => {
+test("W15-34: AddInfoPoint's third argument is the outline whose BBox the point takes (TileMap.cpp:267–270)", () => {
 	const tm = new TileMap({});
 	const outline = { BBox: { x: 1, y: 2, w: 3, h: 4 } };
 	const ip = tm.addInfoPoint("TRAP1", 1, outline);
@@ -202,7 +202,7 @@ test("W15-21: sounds are looked up through every SoundMgr type, in registration 
 		[1],
 		"an .ogg-only sound is found",
 	);
-	assert.deepEqual(seen, [4095, 4, 7], "acm, wav, ogg (ACMReader.cpp:130–131, OGGReader.cpp:163)");
+	assert.deepEqual(seen, [4095, 4, 7], "acm, wav, ogg (ACMReader.cpp:132–133, OGGReader.cpp:163)");
 	assert.equal(warnings.length, 0);
 
 	const none = { getBytesSync: () => null };
@@ -232,7 +232,7 @@ test("W15-22: BlitGlyphToCanvas' top clip is upstream's, both limbs (Font.cpp:32
 	assert.equal(wide[4 * 4], 0, "srcSize.h -= offset leaves a single row");
 });
 
-test("W15-23: TakeItemListPartyNum grants the default item through a BLANK action (Actions.cpp:4850–4853)", () => {
+test("W15-23: TakeItemListPartyNum grants the default item through a BLANK action (Actions.cpp:4878–4881)", () => {
 	const entry = actionLinksBatch.find(([n]) => n === "createitem");
 	const take = actionLinksBatch.find(([n]) => n === "takeitemlistpartynum")[1];
 	const original = entry[1];
@@ -260,7 +260,7 @@ test("W15-23: TakeItemListPartyNum grants the default item through a BLANK actio
 	assert.equal(granted[0].objects[1], null, "no target object: CreateItem gives to the Sender");
 });
 
-test("W15-24: Trigger::Evaluate traces each trigger under DebugMode::TRIGGERS (GameScript.cpp:2084)", () => {
+test("W15-24: Trigger::Evaluate traces each trigger under DebugMode::TRIGGERS (GameScript.cpp:2117)", () => {
 	const runtime = new ScriptRuntime({
 		triggers: [() => 1],
 		getTriggerName: (id) => (id === 0 ? "True" : ""),

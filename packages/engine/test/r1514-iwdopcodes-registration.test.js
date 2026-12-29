@@ -52,7 +52,7 @@ test("r1514: flags match upstream's EffectDesc rows", () => {
 test("r1514: AreaEffect's first branch runs (missing map / AE_REPEAT)", () => {
 	// The builder's `wrap` injects its own ctx, so the 3-arg call is the dispatch shape.
 	const fn = bound().getOpcodeDesc(0x1a1).fn;
-	// IWDOpcodes.cpp:2437 — no map: the AE_REPEAT bit (bit 0 of Parameter2) picks the result.
+	// IWDOpcodes.cpp:2444 — no map: the AE_REPEAT bit (bit 0 of Parameter2) picks the result.
 	assert.equal(fn(null, null, { Parameter2: 0 }), FX_RESULT.NOT_APPLIED);
 	assert.equal(fn(null, null, { Parameter2: 1 }), FX_RESULT.APPLIED);
 	assert.equal(fn(null, null, { Parameter2: 3 }), FX_RESULT.APPLIED); // AE_REPEAT | AE_TARGETEXCL
@@ -60,7 +60,7 @@ test("r1514: AreaEffect's first branch runs (missing map / AE_REPEAT)", () => {
 
 test("r1514: ProjectileUseEffectList bails without an owner", () => {
 	const fn = bound().getOpcodeDesc(0x1ae).fn;
-	// IWDOpcodes.cpp:2670 — `if (!Owner) return FX_NOT_APPLIED;`
+	// IWDOpcodes.cpp:2677 — `if (!Owner) return FX_NOT_APPLIED;`
 	assert.equal(fn(null, null, { Parameter2: 0 }), FX_RESULT.NOT_APPLIED);
 });
 

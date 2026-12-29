@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Pins the two GetDefense seams characters/stat-modifiers.md listed as unpinned:
-// the shield hand read through a real Inventory (Actor.cpp:7246–7263,
-// Inventory.cpp:1561–1599) and Actor::TouchAttack's spell-form check
-// (Actor.cpp:11853–11897). Unlike the synthetic sibling, these run the real
+// the shield hand read through a real Inventory (Actor.cpp:7286–7303,
+// Inventory.cpp:1575–1613) and Actor::TouchAttack's spell-form check
+// (Actor.cpp:11918–11962). Unlike the synthetic sibling, these run the real
 // `Actor` service defaults, so `getWeapon`/`usedWeaponPresent`/`getStars` are
 // the engine's own law; only the two tables and the dice are handed in.
 import assert from "node:assert/strict";
@@ -77,14 +77,14 @@ test("the shield hand is Inventory::GetUsedWeapon(true) and the magic slot wins 
 		),
 		-4,
 	);
-	// The shield hand holding a WEAPON is dual wielding (Actor.cpp:6363–6386),
+	// The shield hand holding a WEAPON is dual wielding (Actor.cpp:6403–6426),
 	// so the whole style block is skipped: even single-weapon 2 stars adds 0.
 	assert.equal(
 		actorWith({ stars: 2, shield: { ItemResRef: "SW1H01" }, weaponType: 1 }).getDefense(0, 0, null),
 		0,
 	);
 	// A magic-slot weapon is returned by GetUsedWeapon(true) before the shield
-	// hand (Inventory.cpp:1565–1570): the shield hand reads as occupied, so the
+	// hand (Inventory.cpp:1579–1584): the shield hand reads as occupied, so the
 	// single-weapon AC is off while the missile half still applies.
 	assert.equal(actorWith({ stars: 2, magic: { ItemResRef: "MAGICW" } }).getDefense(0, 0, null), 0);
 	assert.equal(
@@ -116,7 +116,7 @@ test("TouchAttack: PEF_TOUCH, the form fold, the crit arms and the bypass defens
 			getStat: (stat) => (stat === IE.IE_CRITICALHITBONUS ? o.crit : 0),
 		};
 		// Upstream has one value in two spellings: the static `ReverseToHit` the
-		// static IsReverseToHit() returns (Actor.h:955, Actor.cpp:9973–9976, set
+		// static IsReverseToHit() returns (Actor.h:955, Actor.cpp:10047–10050, set
 		// from the feature at :1673) and the member GetDefense tests (:7266).
 		const reverse = o.reverse !== false;
 		const target = new Actor({
@@ -175,7 +175,7 @@ test("TouchAttack: PEF_TOUCH, the form fold, the crit arms and the bypass defens
 test("a harness that omits getWeaponStyleBonus still gets the table's AC (ACSEAM-1)", () => {
 	// The seam had no default: `s.getWeaponStyleBonus?.(…)` read 0 from the
 	// single-weapon block with nothing in the console, so a harness that forgot the
-	// key silently lost the style AC (Actor.cpp:7246–7263). The default is now
+	// key silently lost the style AC (Actor.cpp:7286–7303). The default is now
 	// GameData::GetWeaponStyleBonus (GameData.cpp:858–875) through the actor's own
 	// gameData, which is the law the boot wiring installs.
 	const gameData = new GameData({

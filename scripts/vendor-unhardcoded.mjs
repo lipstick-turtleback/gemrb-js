@@ -10,7 +10,7 @@
  *
  * Reads from the local upstream checkout (default: _refs_/gemrb-master,
  * pinned zip: _refs_/gemrb-master.zip, upstream commit
- * cf82209b9b668ffb3ff888dc64080214044cc304). Run from the repo root:
+ * 874bf8de63c31a2ef9459548857f9b638f417774). Run from the repo root:
  *
  *   node scripts/vendor-unhardcoded.mjs [srcDir] [outDir]
  *
@@ -121,7 +121,7 @@ export const UNHARDCODED_BGEE = Object.freeze({
 	"strings.2da": correctMessages(bgee["strings.2da"]),
 });`;
 // Port correction to unhardcoded/shared/defaults.ini:42 (DIFFSTART-2). The options slider counts from
-// 0 (Actor.cpp:1600–1601 adds the 1), so upstream's 3 starts every new game on Hard: enemies do half
+// 0 (Actor.cpp:1603–1604 adds the 1), so upstream's 3 starts every new game on Hard: enemies do half
 // as much damage again. Core Rules, which the 3 meant, is 2.
 // And to defaults.ini:54 (KEYSCROLL-1): 64 pixels a frame is 3840 a second at 60 frames, and past the
 // end of the options slider, which then stores 0. GemRB's own demo ships 16 (demo/gem-demo.ini:13).
@@ -155,6 +155,8 @@ import { correctCreatures, correctDolls, correctHits, correctSteps } from "./ee-
 
 // CREATUREART-1, DOLLART-1, HITPUFF-1, STEPCOUNT-1: GemRB's tables are the same for both games, and so are the corrections.
 const correctArt = (tables) => ({
+	// DOOMSHADOW-1: the EE animation INIs leave these two shadows empty.
+	"shadows.2da": shared["shadows.2da"].replace(/^0x640[56]\\s+CSHD.*\\n/gm, ""),
 	"avatars.2da": correctCreatures(tables["avatars.2da"]),
 	"pdolls.2da": correctDolls(tables["pdolls.2da"]),
 	"shtable.2da": correctHits(tables["shtable.2da"]),
@@ -173,7 +175,7 @@ const HEADER = (name, srcDir) => `// SPDX-License-Identifier: GPL-2.0-or-later
 // Upstream: unhardcoded/${srcDir}/ (vendored GemRB engine tables, not game data)
 // Vendored verbatim from GemRB (GPL-2.0-or-later)
 // ${BT}unhardcoded/${srcDir}/${BT} of the pinned upstream checkout (commit
-// cf82209b9b668ffb3ff888dc64080214044cc304; see README "Upstream GemRB").
+// 874bf8de63c31a2ef9459548857f9b638f417774; see README "Upstream GemRB").
 // These are GemRB's own engine-distribution files, not game data — the real
 // engine mounts them as lowest-priority resource sources (Interface.cpp:328-401).
 //

@@ -4,7 +4,7 @@
 
 Oracle: `plugins/FXOpcodes/FXOpcodes.cpp` (`fx_learn_spell`), `core/Scriptable/
 Actor.cpp` (`Actor::LearnSpell`), `core/Spellbook.h` (LS_* flags), `core/Spellbook.cpp`
-(`Spellbook::LearnSpell`). Status: ported in the engine as `Actor.learnSpell` (`core/Scriptable/Actor.js`) over `core/Spellbook.js`: the already-memorized no-op and the invalid spell, innates always memorized, the LS_STATS learn-chance roll (only above Normal difficulty, `Actor.cpp:6425`, with the specialist ±15 and the `intmod` bonus), the actor's own `getBookMask`, and the LS_LEARN feedback strings.
+(`Spellbook::LearnSpell`). Status: ported in the engine as `Actor.learnSpell` (`core/Scriptable/Actor.js`) over `core/Spellbook.js`: the already-memorized no-op and the invalid spell, innates always memorized, the LS_STATS learn-chance roll (only above Normal difficulty, `Actor.cpp:6465`, with the specialist ±15 and the `intmod` bonus), the actor's own `getBookMask`, and the LS_LEARN feedback strings.
 
 ## Character creation spell slots
 
@@ -15,7 +15,7 @@ books and EE sorcerer kits add one slot to each positive entry. IWD2
 wizard books add one too unless the actor's kit bit is set
 (`!(kit & 0x4000)`), and IWD2 domain books reduce each positive entry to one
 slot. The helper writes base counts and returns their sum
-(`GUIScripts/Spellbook.py:627–662,923–928`).
+(`GUIScripts/Spellbook.py:640–675,938–943`).
 
 [`spellbook-and-learning.chargen.test.js`](../../test/magic/spellbook-and-learning.chargen.test.js)
 pins that arithmetic through the port's `getPriestSpellTable` and
@@ -37,7 +37,7 @@ modal even when the spell name and icon load correctly.
 
 ## Opcode
 
-**Spell:Learn = 0x93 = 147** (`fx_learn_spell`, FXOpcodes.cpp:4787):
+**Spell:Learn = 0x93 = 147** (`fx_learn_spell`, FXOpcodes.cpp:4814):
 `target->LearnSpell(fx.Resource, fx.Parameter1 ^ LS_STATS)`; `FX_NOT_APPLIED`.
 (Parameter1 unused for the spell itself; GemRB lets it gate XP. Parameter2 selects the
 spell type on BG1/PST; BG2/IWD2 infer it from the resource.)
@@ -52,14 +52,14 @@ spell type on BG1/PST; BG2/IWD2 infer it from the resource.)
 | LS_MEMO  | 8     | memorize it instantly (add innate)  |
 | LS_NOXP  | 16    | disable the XP (overrides LS_ADDXP) |
 
-## Actor::LearnSpell — `Actor.cpp:6405–6476`
+## Actor::LearnSpell — `Actor.cpp:6445–6516`
 
 The whole decision, in order. Nothing loops: each step either returns or
 falls through to the next.
 
 | Step | Condition                                                             | Outcome                                                                                               | Cite       |
 | ---- | --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------- |
-| 1    | `!(flags & LS_MEMO)` and `HaveSpell(name, 0)`                         | `LSR_KNOWN` (1) — the test is _memorized_; a merely known copy does not count (Spellbook.cpp:281–301) | :6407–6411 |
+| 1    | `!(flags & LS_MEMO)` and `HaveSpell(name, 0)`                         | `LSR_KNOWN` (1) — the test is _memorized_; a merely known copy does not count (Spellbook.cpp:280–300) | :6407–6411 |
 | 2    | `GetSpell(name)` is null                                              | `LSR_INVALID` (2)                                                                                     | :6412–6416 |
 | 3    | `spell->SpellType == IE_SPL_INNATE`                                   | `flags` ORed with `LS_MEMO`: innates are always memorized                                             | :6418–6421 |
 | 4    | `LS_STATS` set **and** `CFGCache.gameDifficulty > Difficulty::Normal` | draw `LuckyRoll(1, 100, 0)`                                                                           | :6425–6427 |
@@ -79,26 +79,26 @@ scribable scroll; step 5 is skipped in 3E rules (`!third`) and whenever
 `PrimaryType` is zero — which is how the oracle excludes BG1, whose spells
 leave the field at 0, rather than by a game branch; and step 6 compares the
 signed `int` roll against `Interface::GetIntelligenceBonus(0, value)`
-(`Interface.cpp:3974`), the `intmod` learn-chance column, read at the
+(`Interface.cpp:3972`), the `intmod` learn-chance column, read at the
 actor's current `GetStat(IE_INT)`. On the `LSR_FAILED` path upstream
 returns without releasing the borrowed spell; the port releases it, which
 is the one place the two differ (`:6438–6440,6463–6465`).
 
 The item page offers the copy only when the item dict has the "read" bit, which needs
-"Spell:Learn" resolved to its opcode (GUIScript.cpp:9181). `createGameDataServices`
+"Spell:Learn" resolved to its opcode (GUIScript.cpp:9200). `createGameDataServices`
 supplies that lookup as `services.resolveEffect`; without it no scroll could be copied
 (SCROLL-LEARN-1). One scroll is spent whether the roll succeeds or not.
 
 Result codes (`Spellbook.h:39–46`): `LSR_OK` 0, `LSR_KNOWN` 1, `LSR_INVALID` 2,
 `LSR_FAILED` 3; `LSR_STAT` 4, `LSR_LEVEL` 5 and `LSR_FULL` 6 are declared but
 `Actor::LearnSpell` never returns them (`Spellbook::LearnSpell` returns a spell
-level or 0, `Spellbook.cpp:459–500`, and the three exist for the GUI layer).
+level or 0, `Spellbook.cpp:458–499`, and the three exist for the GUI layer).
 The learn-chance table is `intmod` via
 `Interface::GetIntelligenceBonus(0, INT)` (the "learn chance" column).
 The actor's cached difficulty — step 4's gate — is refreshed as a block:
 the Nightmare/HOF arm, the slider offset (`++diff`), then the story-mode
 override, the clamp to Easy..Insane and the three `difficulty*Mod` columns
-(`Actor.cpp:1588–1627`).
+(`Actor.cpp:1591–1630`).
 
 ## Class and kit ability grants
 
@@ -107,28 +107,27 @@ the removal pass stops at `level - diff`, then the application pass reads throug
 `level`. `GA_` entries grant a memorized copy through `LearnSpell(LS_MEMO)`. In games
 with `HAS_SPELLLIST`, class grants use the innate book unless the SPL is a song.
 `AP_` applies a spell or removes its effects by source. The three-character
-prefix comparison is case-insensitive (`Actor.cpp:531–604,814–825`,
+prefix comparison is case-insensitive (`Actor.cpp:533–606,816–827`,
 `ie_types.h:103`, `CString.h:203–209`).
 
 Each spellbook sets its innate mask when constructed. Classic games use book
 type 2 and IWD2 uses type 8. A learned innate increases the page's slot counts
 and can be memorized even when all nominal slots are full. Removing a known
 spell by resource name invalidates the cast list after updating the page
-(`Spellbook.cpp:28–40,429–444,542–548,746–762`).
+(`Spellbook.cpp:28–40,428–443,541–547,745–761`).
 
 GemRB's BG2 character generation reads the base class or kit CLAB through
 `ResolveClassAbilities`, then grants `GA_` and bare `SPIN` abilities through the
 GUI's learn-or-memorize wrapper (`GUIScripts/bg2/CharGenEnd.py:48`, `GUICommon.py:137–205`,
-`Spellbook.py:858–878`). Level-up writes the level stats (`LevelUp.py:471–478`) and relies on
-the core post-change functions to apply the kit: the old GUI grant is commented out with
-`# this is handled by core` (`LevelUp.py:163–172`), so the kit arrives through the callbacks
-(`Actor.cpp:949–1044,1530–1556`). The shared `IE_LEVEL`, `IE_LEVEL2` and `IE_LEVEL3`
+`Spellbook.py:871–891`). Level-up writes the level stats (`LevelUp.py:462–469`) and relies on
+the core post-change functions to apply the kit: `LevelUp.py:163` explicitly assigns class abilities to the core, so the kit arrives through the callbacks
+(`Actor.cpp:951–1046,1533–1559`). The shared `IE_LEVEL`, `IE_LEVEL2` and `IE_LEVEL3`
 callbacks use the same path as fighter, mage and thief in IWD2
 (`ie_stats.h:254–255,290–293`). They update the active class level sum and fist.
 An actual level change calls `ApplyKit` with the level difference. Derived-stat
 initialization supplies equal values and skips the grant. The class callback
 resets the multiclass mask and refreshes the button row and spontaneous book
-(`Actor.cpp:1046–1092`).
+(`Actor.cpp:1048–1094`).
 
 The provisional character generator applies its starting CLAB explicitly.
 Subsequent level-up uses the actor callbacks, including for direct stat writes.
@@ -144,8 +143,8 @@ the level-one wizard page. The shared removal helper works backward through
 each selected page, removing known entries by identity and resetting each
 page's slot count when requested. The optional priest mask protects spells
 outside the former caster's list or excluded by the supplied mask
-(`DualClass.py:168–185,274–287`, `Spellbook.py:778–856`,
-`Spellbook.cpp:374–390`).
+(`DualClass.py:168–185,274–287`, `Spellbook.py:791–869`,
+`Spellbook.cpp:373–389`).
 
 The Dual Class confirmation carries the new-mage flag from the picker
 to the final switch. The level-one wizard slots survive when the new
@@ -161,8 +160,8 @@ spells. Alignment and kit usability govern exclusion, specialist spell
 marks and the last required specialist pick. The scrollbar advances in
 five-spell rows. Done learns the selected spells in resource order,
 advances to the next budgeted page, and closes after the final page
-(`DualClass.py:511–519`, `LUSpellSelection.py:47–305,421–565,637–689`,
-`Spellbook.py:515–552,906–921`).
+(`DualClass.py:511–519`, `LUSpellSelection.py:51–394,510–654,726–778`,
+`Spellbook.py:518–555,919–936`).
 
 At a BG2:EE level-up the page shows the game's own sentences: 55488 for a
 sorcerer and 55489 for a new mage. GemRB shows character creation's 17250,
@@ -179,14 +178,14 @@ without opening the picker. Opening Level Up prepares HP, saves, THAC0,
 and lore. Done saves the picks, writes the class levels and their CLAB
 callbacks, then saves spell slots. After the modal closes, the portraits
 refresh before the Record description in `WIN_TOP`
-(`LevelUp.py:269–277,458–498,603–645`, `Spellbook.py:691–704,906–921`).
+(`LevelUp.py:260–268,449–489,594–636`, `Spellbook.py:704–717,919–936`).
 
 The Records button prepares and presents Level Up in the same input
 dispatch. The header uses the selected character's short display name
-(`LevelUp.py:52–90,148–182`, `GUIScript.cpp:5452–5467`). Escape is
+(`LevelUp.py:52–90,148–173`, `GUIScript.cpp:5470–5485`). Escape is
 bound to Done and leaves the window open while picks are outstanding.
 Once the picks are spent, it applies the prepared gains
-(`LevelUp.py:72–78,294–316,458–498`).
+(`LevelUp.py:72–78,285–307,449–489`).
 
 The Level Up news uses base stats, with the reactivation heading when
 the active level crosses the former class. It reports the actual
@@ -194,24 +193,24 @@ proficiency and skill budgets from their pickers. Spell-slot gains
 precede backstab and Lay on Hands, then HP, lore and skill points.
 Backstab reads the thief table and requires a base multiplier greater
 than one. Lay on Hands reads the old and new table entries only when
-the actor knows `SPCL211` (`LevelUp.py:86–91,244–264,319–454`).
+the actor knows `SPCL211` (`LevelUp.py:86–91,235–255,310–445`).
 
 Quick spell buttons store a resource reference and a book-type mask.
 `SpellCast` mode `-2` resolves that pair against the ready spell list
 and uses its memorized slot for targeting. The quick button cannot
 fall through to another spell when its assigned spell is depleted
-(`GUIScript.cpp:11217–11228,11252–11271`,
-`Spellbook.cpp:1006–1023,1109–1124`).
+(`GUIScript.cpp:11236–11247,11271–11290`,
+`Spellbook.cpp:981–998,1084–1099`).
 
 The former dual class reactivates when the new level moves from at or below
 the former level to above it. The authored Level Up pass runs after saving spell
 slots. It forces the class callback, compares the original and current
 proficiencies, THAC0 and saves, and restores the former class's casting
 slots. A former priest class also relearns eligible spells for the levels
-its spell table grants (`LevelUp.py:488–493,515–601`).
+its spell table grants (`LevelUp.py:479–484,506–592`).
 BG2 and BG2:EE restore the higher proficiency through the permanent
 after-bonuses Proficiency effect. THAC0 changes go through the actor's
-ToHit object (`GUIScript.cpp:223–232,11790–11825`, `FXOpcodes.cpp:6707–6717`).
+ToHit object (`GUIScript.cpp:223–232,11810–11845`, `FXOpcodes.cpp:6741–6751`).
 
 ## High-level ability picks
 
@@ -222,7 +221,7 @@ the pending high-level ability picks as well as skills and proficiencies.
 The picker uses the authored `GUIREC:8` grid. With fewer than 25 abilities
 the 25th slot is hidden instead of standing empty (HLA-SPARE-1). A longer list
 has [a scroll bar beside its icons](#the-icons-of-a-picker-scroll-gridbar-1)
-(`LevelUp.py:201–241,294–317,501–513`, `LUHLASelection.py:29–88`).
+(`LevelUp.py:192–232,285–308,492–504`, `LUHLASelection.py:29–88`).
 
 `luabbr` resolves the class or kit's ability table. Level ranges, alignment,
 prior HLA effects, prerequisites and exclusions control eligibility.
@@ -231,7 +230,7 @@ exclusions, and a selected prerequisite cannot be refunded while another
 pick uses it. Done applies `AP_` spells or learns and memorizes `GA_`
 spells, then records each pick with a permanent HLA effect
 (`LUHLASelection.py:92–129,190–239,278–424`,
-`Spellbook.py:858–878`, `GUIScript.cpp:11790–11825`).
+`Spellbook.py:871–891`, `GUIScript.cpp:11810–11845`).
 
 The cleric table controls divine slot growth when both cleric and druid
 casting are present. The learning pass still visits every divine class
@@ -239,21 +238,21 @@ for each castable spell level. This preserves both lists for a
 cleric/ranger even when the ranger table grants no new slots. Both divine
 and arcane learning use the alignment exclusion bits read from the
 `aligns` table. Numeric table search accepts the authored hexadecimal
-alignment codes (`LevelUp.py:646–701`, `Spellbook.py:515–518,590–621`,
+alignment codes (`LevelUp.py:637–692`, `Spellbook.py:518–521,603–634`,
 `2DAImporter.cpp:158–168`).
 
 The kit lookup first tests any overlapping `UNUSABLE` bits in the class
-passed by the level callback (`Actor.cpp:625–649,972–988,2119–2129`). On the
+passed by the level callback (`Actor.cpp:627–651,974–990,2122–2132`). On the
 tested BG2:EE data, the fighter list contains an all-bits Grizzly Bear row.
 That row can capture a Cavalier mask passed through the shared fighter
 callback, causing `ApplyKit` to use the base paladin CLAB
-(`Actor.cpp:803–809`). The port retains GemRB's lookup order.
+(`Actor.cpp:805–811`). The port retains GemRB's lookup order.
 
 ## Erase, and the index it removes (SPBK-1, recorded r2103)
 
 `OpenMageSpellRemoveWindow` takes the **book** index and hands it to `GemRB.RemoveSpell(globalID, type,
 level, Index)`, whose `Index` indexes `spellbook.GetKnownSpell(type, level, index)`
-(`GUIScript.cpp:8613–8637`). The oracle's window stores the **display** position instead
+(`GUIScript.cpp:8632–8656`). The oracle's window stores the **display** position instead
 (`GUIMG.py:203–218`: sort by name, then `spell['CurrentIndex'] = i`) and passes that on, so on
 BG2/BGEE — the only games that sort — GemRB erases the spell at the clicked _position_, not the clicked
 spell. The port stores the book index (`GUIMG.js`'s `CurrentIndex: knownSpells[i][1]`), i.e. it erases
@@ -261,17 +260,17 @@ the spell the player picked. This is a **kept deviation** with a player-visible 
 oracle's version is a defect on sorted lists), recorded here, in the ledger and in `decisions.md` per
 rule 25; `gui-spellbook-window.test.js` pins the behaviour ("Erase removes the displayed spell").
 
-**`GetMemorizedSpells` keeps the CRE's bytes** (`Spellbook.py:140–145`): the resref is _not_ folded to
+**`GetMemorizedSpells` keeps the CRE's bytes** (`Spellbook.py:143–148`): the resref is _not_ folded to
 lower case, because the aggregated list is compared against `contingx`'s exclusions by resref and the
 CRE carries the engine's own case (SPBK-2, fixed r2103).
 
 ## Port
 
 The engine ports the subsystem this page describes:
-`packages/engine/src/core/Spellbook.js` (`learnSpell`, `Spellbook.cpp:459–500`,
+`packages/engine/src/core/Spellbook.js` (`learnSpell`, `Spellbook.cpp:458–499`,
 with book types, levels and memorization) and `core/Scriptable/Actor.js`
 (`LearnSpell` with the Intelligence learn chance from
-`GameData.getIntelligenceBonus`, and `getBookMask`, `Actor.cpp:11293–11303`).
+`GameData.getIntelligenceBonus`, and `getBookMask`, `Actor.cpp:11367–11377`).
 The op 147 handler in `plugins/FXOpcodes/handlers.js` is the thin wrapper over
 `LearnSpell` that upstream has: it passes `fx.Parameter1 ^ LS_STATS`, so the
 chance-to-learn roll is **on** unless the caller sets the `LS_STATS` bit itself,
@@ -290,26 +289,26 @@ rounds recorded this section as a port gap.
 The memorized-spell restock family, ported round 656 (Batch 279) and pinned by
 `batch279-spellbook-charging.test.js`:
 
-- `ChargeSpell` has two overloads (`Spellbook.cpp:931–948`). The record form sets
+- `ChargeSpell` has two overloads (`Spellbook.cpp:906–923`). The record form sets
   `Flags = 1` (usable) and calls `ClearSpellInfo()`, returning true. The
   resref+type form charges the **first** matching memorized spell on each page of
   that type — the inner `break` stops at the first per page, other pages are still
   scanned. The JS port merges them by first-arg type.
-- `CreateSorcererMemory(type)` (`Spellbook.cpp:840–851`) rebuilds a sorcerer-style
+- `CreateSorcererMemory(type)` (`Spellbook.cpp:839–850`) rebuilds a sorcerer-style
   page: clear `memorizedSpells`, then for each known spell memorize
   `SlotCountWithBonus` usable copies. The sorcerer bit lets `MemorizeSpell` exceed
   the normal slot cap, so the page ends with `knownSpells × SlotCountWithBonus`
   entries.
-- `ChargeAllSpells()` (`Spellbook.cpp:853–869`) walks every book type with a doubling
+- `ChargeAllSpells()` (`Spellbook.cpp:852–868`) walks every book type with a doubling
   bitmask `j` (1,2,4,…): a sorcerer-like page (`sorcerer & j`) is rebuilt via
   `CreateSorcererMemory`, otherwise every memorized spell is charged.
-- `FindUnchargedSpell(type, level)` (`Spellbook.cpp:815–837`) returns the first
+- `FindUnchargedSpell(type, level)` (`Spellbook.cpp:814–836`) returns the first
   memorized spell with `Flags == 0` (depleted). **`type` is an exclusion bitmask** —
   set bits skip that book type; `level` is 1-based (`level - 1` vs the 0-based page
   `Level`), 0 meaning any level. Returns null when none.
 
 **Discrepancy reconciled (round 657):** the JS `depleteSpell(record)` now calls
-`clearSpellInfo()` like upstream (`Spellbook.cpp:950–958`); the earlier cite
+`clearSpellInfo()` like upstream (`Spellbook.cpp:925–933`); the earlier cite
 (872–880) pointed at the wrong overload and was corrected.
 
 ## Book type and memorization cleanup (Spellbook.cpp)
@@ -317,15 +316,15 @@ The memorized-spell restock family, ported round 656 (Batch 279) and pinned by
 The BG2 Mage book sorts the display by spell name and retains each
 spell's index in the underlying book (GUIMG.py:200–219). Erase confirms
 the selected actor, level, and spell against that index before passing it
-to RemoveSpell (GUIMG.py:335–364,410–418, GUIScript.cpp:8613–8634).
+to RemoveSpell (GUIMG.py:335–364,410–418, GUIScript.cpp:8632–8653).
 Mage and Priest spell descriptions draw the spell's memorized icon
-through the resource name exposed by GetSpell (GUIScript.cpp:8380).
+through the resource name exposed by GetSpell (GUIScript.cpp:8398).
 
 Ported round 657 (Batch 280), pinned by `batch280-spellbook-booktype.test.js`:
 
-- `SetBookType(bt)` (`Spellbook.cpp:446–449`) OR-accumulates the `sorcerer`
+- `SetBookType(bt)` (`Spellbook.cpp:445–448`) OR-accumulates the `sorcerer`
   bitmask, marking book types as sorcerer-style (spontaneous casting).
-- `RemoveMemorization(sm, resRef)` (`Spellbook.cpp:362–371`) erases every
+- `RemoveMemorization(sm, resRef)` (`Spellbook.cpp:361–370`) erases every
   memorized copy of a resref from one page; known spells are untouched.
 - `ReleaseMemory()` (`Spellbook.cpp:57–60`, static) resets the `SBInitialized`
   latch so `InitializeSpellbook` re-runs (e.g. on game switch). The JS port keeps
@@ -335,23 +334,16 @@ Ported round 657 (Batch 280), pinned by `batch280-spellbook-booktype.test.js`:
 
 Ported round 658 (Batch 281), pinned by `batch281-spellbook-deplete.test.js`:
 
-- `DepleteSpell(int type)` (`Spellbook.cpp:873–892`) depletes the **highest-level
+- `DepleteSpell(int type)` (`Spellbook.cpp:872–891`) depletes the **highest-level
   charged** spell of a book type: it scans levels downward (`GetSpellLevelCount`
   → 0) and, within a page, the first charged memorized spell (via the record
   overload). For sorcerer types it then runs `DepleteLevel(sm, resRef)`, which
   also depletes one charged copy of each _other_ resref on the page. Returns true
   when a spell was depleted, false when none. The JS port merges it with the
   record overload by first-arg type.
-- The only upstream caller is `fx_drain_spells` (op `0xf4`, `FXOpcodes.cpp:6989–6999`):
+- The only upstream caller is `fx_drain_spells` (op `0xf4`, `FXOpcodes.cpp:7023–7033`):
   it loops `Parameter1` times calling `DepleteSpell(type)` (priest if `Parameter2`
   else wizard), breaking when nothing is left.
-
-**Deferred upstream quirk — `DepleteSpell(type, page, slot)` (`Spellbook.cpp:907–928`):**
-this overload has **no callers** anywhere in GemRB and contains a swapped index —
-the bounds check is `spells[type].size() <= page` but the access is
-`spells[page][type]` (type/page reversed). It is left unported pending a
-keep-vs-fix decision; porting the bug verbatim would introduce an out-of-bounds
-access that the dead C++ path never exercises.
 
 ## What this page has re-derived, and what it has not
 
@@ -360,12 +352,12 @@ row, the SPL description offsets, and the `Spellbook.cpp` charging, sorcerer
 memory, cleanup and depletion calls — is derived from the oracle in this pass
 and pinned by the chapter test plus the `batch279`/`batch280`/`batch281` files.
 The `SetupSpellLevels` slot arithmetic is now derived as well: read against
-`Spellbook.py:627–662,923–928` and pinned by
+`Spellbook.py:640–675,938–943` and pinned by
 [`spellbook-and-learning.chargen.test.js`](../../test/magic/spellbook-and-learning.chargen.test.js)
 through the port's `getPriestSpellTable`/`setupSpellLevels`. The rest of the
 GUI-script half — the `CharGen`/`LevelUp`/`DualClass` call chains above
-(`GUIScripts/bg2/CharGenEnd.py:48`, `GUICommon.py:137–205`, `Spellbook.py:858–878`,
-`LevelUp.py:163–172` (the disabled GUI path), `:471–478`), `GUIMG.py`/`GUIPR.py` beyond what
+(`GUIScripts/bg2/CharGenEnd.py:48`, `GUICommon.py:137–205`, `Spellbook.py:871–891`,
+`LevelUp.py:163` (core handles class abilities), `:462–469`), `GUIMG.py`/`GUIPR.py` beyond what
 [casting-window](casting-window.md) pins, and the `GUIScript.cpp` quick-button
 and Records paths — is **not** re-derived: those paragraphs are line claims
 about `GUIScripts/*.py` and their ported mirrors in
@@ -422,15 +414,15 @@ Four deviations (rule 25) in the pages where spells and high-level abilities are
 for the Enhanced Editions only; their windows are laid out differently and upstream has no branch for it.
 
 - **GRIDBAR-1.** `GUICG:7` and `GUIREC:8` author one scroll bar, 40, and it belongs to the description. Upstream
-  scrolls the spells of a level-up with it (`LUSpellSelection.py:136`), puts the bar of the high-level abilities
+  scrolls the spells of a level-up with it (`LUSpellSelection.py:146`), puts the bar of the high-level abilities
   where the classic window has room, which is across the third column of icons (`LUHLASelection.py:79`), and has
   none in character creation (`LUSpellSelection.py:45`), so spells after the 24th were out of reach.
   `addGridScrollBar` (`GUIClasses.js`) adds one bar to all three, six pixels right of the last column and as high
   as the icons. The classic game keeps upstream's places.
 - **CGSPELL-1.** The Back button of the spell page is control 42. Upstream asks for the classic 29
-  (`LUSpellSelection.py:116–121`), so the button stood there blank and dead, and Escape did nothing. It now says
+  (`LUSpellSelection.py:126–131`), so the button stood there blank and dead, and Escape did nothing. It now says
   Back and does what upstream's Cancel does: it forgets the picks and returns to `CharGen6`.
-- **LISTTOP-1.** Upstream gives the upper end of the range as the first value (`LUSpellSelection.py:225–244`,
+- **LISTTOP-1.** Upstream gives the upper end of the range as the first value (`LUSpellSelection.py:303–322`,
   `LUHLASelection.py:83`), so the page opened at its last row, and the range had one empty row too many. The lists
   open at the top and end with the last entry, in every edition. The same holds for the racial enemies
   (`GUICG15.py`) and the kits (`GUICG22.py`).
@@ -441,7 +433,7 @@ Pinned by `r2096-spellbook-chargen.test.js`, `gui-chargen-spells.test.js`, `gui-
 ## The memorisation refusal (r2114)
 
 `Spellbook::MemorizeSpell` refuses when `SlotCountWithBonus <= memorizedSpells.size()` and the book
-is not innate, unless it is a sorcerer page (`Spellbook.cpp:750–753`). The refusal returns `false`
+is not innate, unless it is a sorcerer page (`Spellbook.cpp:749–752`). The refusal returns `false`
 and says nothing, while the only callers (`GUIMG.js:613`, `GUIPR.js:352`) act on `true` and show
 nothing either — so a full level was invisible on screen _and_ in the dev console. The port now
 logs it once per refusal as a marked rule-12 addition (`MEMO24-F1`). Everything else measured exact

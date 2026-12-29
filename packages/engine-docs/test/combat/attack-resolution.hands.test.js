@@ -3,10 +3,10 @@
 // law: which `WeaponInfo` a swing reads is decided by `usedLeftHand`, whose 2e form is
 // main, off, main, and from there on the main hand (OFFHAND-1) — and whose 3ed form
 // is "the off hand only on the last attack, and only if dual-wielding"
-// (`Actor.cpp:7425–7443`); an empty off-hand forces the main hand (`:7442–7443`). The
+// (`Actor.cpp:7465–7483`); an empty off-hand forces the main hand (`:7442–7443`). The
 // decrement that drives the alternation is `attackcount--` at `:7484`, *before* the roll, so
 // a real sequence is a series of `performAttack` calls on successive ticks.
-// Oracle: `Actor.cpp:7423–7443` (hand choice), `:7484–7486` (decrement, swing interval,
+// Oracle: `Actor.cpp:7463–7483` (hand choice), `:7484–7486` (decrement, swing interval,
 // stamp), `:6826–6840` (`InitRound` sizes `attacksperround`).
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -19,7 +19,7 @@ const pos = { x: 100, y: 100 };
 const slot = (name, off = false) => ({
 	name,
 	extHeader: { Speed: 0, DamageType: 0, DiceThrown: 1, DiceSides: 6, DamageBonus: 0 },
-	// the 3ed arm reads the weapon's threat range (`wi.critrange`, Actor.cpp:7532-7542)
+	// the 3ed arm reads the weapon's threat range (`wi.critrange`, Actor.cpp:7572-7582)
 	critrange: 20,
 	item: { Name: name },
 	off,

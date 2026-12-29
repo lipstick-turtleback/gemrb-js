@@ -45,7 +45,7 @@ export const FLOOR = 6000;
 export const SCAN_DIRS = PORT_ROOTS;
 export const EXTENSIONS = [".js", ".mjs"];
 const SKIP_DIRS = new Set(["dist", "node_modules", "_tmp_", "grb-tmp"]);
-/** Any oracle file name, with or without a line (`GUIOPT.py's`, `LoadEncoding (Interface.cpp:1620)`). */
+/** Any oracle file name, with or without a line (`GUIOPT.py's`, `LoadEncoding (Interface.cpp:1625)`). */
 export const MENTION = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids))\b/g;
 /** A bare span: `:179`, `:1620–1622`. The lookbehind leaves `File.cpp:12`, `1:2`, `http://` out. */
 export const BARE = /(?<![A-Za-z0-9_./]):(\d{1,5})(?:[–-](\d{1,5}))?(?![A-Za-z0-9])/g;

@@ -129,7 +129,7 @@ export function createSaveWindowServices(eng, saves, runSave) {
 	};
 }
 
-/** Interface.cpp:3780–3818 writes the character and biography in one operation. */
+/** Interface.cpp:3778–3816 writes the character and biography in one operation. */
 export function createCharacterExportServices(saves) {
 	return {
 		runCharacterExport(write, name) {
@@ -191,8 +191,8 @@ export function prepareHudWindowManager(eng, services = {}) {
 	const manager = new WindowManager({
 		getMouseScrollSpeed: () => eng.getMouseScrollSpeed(),
 		getDraggedItem: () => getDraggedItem(eng.gameData),
-		// Window.cpp:580–592 hands the right-press that hit no live control to
-		// Interface::ResetActionBar (Interface.h:723–727); boot owns the dictionary
+		// Window.cpp:583–595 hands the right-press that hit no live control to
+		// Interface::ResetActionBar (Interface.h:730–734); boot owns the dictionary
 		// and the event flag, so the reset arrives through the boot result.
 		resetActionBar: () => eng.resetActionBar(),
 		// DI seams for the ported Button/ScrollBar draw chain (GetMilliseconds /
@@ -200,7 +200,7 @@ export function prepareHudWindowManager(eng, services = {}) {
 		// one clock: reuse the engine's injected GetMilliseconds (I6)
 		getMilliseconds: () => eng.getMilliseconds?.() ?? Date.now(),
 		hasFeature,
-		getCursorSprite: eng.getCursorSprite, // Interface.cpp:3611–3614
+		getCursorSprite: eng.getCursorSprite, // Interface.cpp:3609–3612
 		// WindowManager.cpp:483–490 reads core->GetGameControl() for the PST overhead
 		// hint lift — the DI seam for that core global (rule 14).
 		getGameControl: () => services.gameControl ?? null,
@@ -222,8 +222,9 @@ export function prepareHudWindowManager(eng, services = {}) {
 		// audit-pause-2026-12-12 PAU-3 — the manager had no seam, so START did nothing.
 		togglePause: () => eng.togglePause(),
 		// EventMgr.cpp:247–249/263–265 (CaptureMouse on press/release) and
-		// TextContainer.cpp:818/824/848/924 (Start/StopTextInput) — the video driver owns them
+		// TextContainer.cpp:835/824/848/924 (Start/StopTextInput) — the video driver owns them
 		captureMouse: (on) => eng.video?.captureMouse?.(on),
+		setTextInputRegion: (region) => eng.video?.setTextInputRegion?.(region),
 		startTextInput: () => eng.video?.startTextInput?.(),
 		stopTextInput: () => eng.video?.stopTextInput?.(),
 	});
@@ -279,7 +280,7 @@ export function prepareHudWindowManager(eng, services = {}) {
 		windowManager: manager,
 		getString: (r) => eng.getString(r),
 		getFont,
-		// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:24).
+		// Button ctor's SetFont(core->GetButtonFont()) (Button.cpp:23).
 		getButtonFont: () => eng.getButtonFont?.() ?? null,
 		getBackgroundSprite: eng.cache.peekMosSprite,
 		getAnimationFactory: eng.cache.peekBamFactory,
@@ -297,11 +298,11 @@ export function prepareHudWindowManager(eng, services = {}) {
 		getBytes: (ref, type) => eng.scheduler.getBytesSync?.(ref, type) ?? null,
 	};
 	// WindowManager::SetGUIFactory (WindowManager.h) hands the window stack its CHU
-	// reader, so GUIScript LoadWindow (GUIScript.cpp:503–533 → WindowManager.cpp:87–100)
+	// reader, so GUIScript LoadWindow (GUIScript.cpp:503–531 → WindowManager.cpp:87–100)
 	// opens authored pack windows on this same manager and the game's draw loop paints
 	// them (rule 11: one window stack).
 	const factory = manager.setGUIFactory(new CHUImporter(windowCreateServices));
-	// Game::LoadMap runs LoadScreen through RunFunction (Game.cpp:856–859).
+	// Game::LoadMap runs LoadScreen through RunFunction (Game.cpp:859–862).
 	// Publish its LoadWindow boundary before the first map load; openHudCanvas replaces
 	// this minimal bag with the full HUD facade without replacing the manager.
 	eng.guiHooks.windowManager = manager;
@@ -574,28 +575,28 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// for the record-sheet overview (GUIREC.GetStatOverview).
 		getTokenDictionary: () => eng.getTokenDictionary?.() ?? new Map(),
 		gameData: eng.gameData,
-		// GemRB.Button.SetSprites (GUIScript.cpp:2386–2414) loads the BAM through
+		// GemRB.Button.SetSprites (GUIScript.cpp:2387–2415) loads the BAM through
 		// gamedata->GetFactoryResourceAs<AnimationFactory>; the host copy of the seam is
 		// gone (r2202, rule 13): `eng.guiScriptSvc()` publishes the same
 		// `cache.peekBamFactory` under that name, so the spread at `windowServices`
 		// below already carries it and a host twin would only shadow the engine's.
-		// GemRB.GetSpell (GUIScript.cpp:8349–8385) / GemRB.PlaySound (GUIScript.cpp:3738–3780) —
+		// GemRB.GetSpell (GUIScript.cpp:8367–8403) / GemRB.PlaySound (GUIScript.cpp:3739–3781) —
 		// the temple cure pane reads the spell (for its target type) and plays the purchase
 		// sound. ApplySpell
 		// itself is the engine binding under its upstream name: the pane calls
 		// `ApplySpell(pc, resref, ownerID)` and the binding resolves both actors
-		// (GUIScript.cpp:11282–11320). The host's own applySpell/getActorById members are
+		// (GUIScript.cpp:11301–11339). The host's own applySpell/getActorById members are
 		// gone — they re-implemented that binding's GET_ACTOR_GLOBAL half (r2089/FA-51).
-		// GemRB.GetRumour (GUIScript.cpp:10104–10115) behind Interface::GetRumour
-		// (Interface.cpp:3551–3569) — tavern/donate rumour generation.
+		// GemRB.GetRumour (GUIScript.cpp:10123–10134) behind Interface::GetRumour
+		// (Interface.cpp:3549–3567) — tavern/donate rumour generation.
 		getRumour: (percent, ref) => eng.getRumour?.(percent, ref) ?? -1,
-		// GemRB.RestParty (GUIScript.cpp:11597–11635) — the inn RentConfirm path.
+		// GemRB.RestParty (GUIScript.cpp:11617–11655) — the inn RentConfirm path.
 		restParty: (flags, dream, hp) => eng.syncRestParty?.(flags, dream, hp) ?? null,
 		// GUIOPT.py:32–75's Load/Save/Quit buttons now run the ported engine mechanics
 		// (GUILOAD via SetNextScript, GUISAVE's own open, QuitGame + Start) — the host
 		// no longer substitutes its own dialogs (rule 13; r1659 W10-GUISB-4).
-		// GUIOPTExtra.py:71,88 — GemRB.SaveConfig. The engine owns the binding (its
-		// UpdateActorConfig runs first, GUIScript.cpp:4294–4298); the host only supplies the
+		// GUIOPTExtra.py:85,102 — GemRB.SaveConfig. The engine owns the binding (its
+		// UpdateActorConfig runs first, GUIScript.cpp:4295–4299); the host only supplies the
 		// writer — browser storage of the gameplay options — and the engine's ini dump runs
 		// when it has none (RV58-2).
 		saveConfig: () => eng.saveConfig?.(services.saveConfig ?? null) ?? false,
@@ -627,23 +628,23 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			}
 			return services.onLoadGame(slot);
 		},
-		// GemRB.GetWorldMap (GUIScript.cpp:2797–2840) — the GUIWMAP travel pane's kernel
-		// seam; CreateMovement is the engine facade's own binding (GUIScript.cpp:2773–
+		// GemRB.GetWorldMap (GUIScript.cpp:2798–2841) — the GUIWMAP travel pane's kernel
+		// seam; CreateMovement is the engine facade's own binding (GUIScript.cpp:2774–
 		// 2789), and the forward itself is gone too (r2202, rule 13): the facade now
 		// publishes `getWorldMap(area)` from `Interface::GetWorldMap`
-		// (Interface.cpp:1298–1312), so the spread carries the engine's binding and the
+		// (Interface.cpp:1299–1313), so the spread carries the engine's binding and the
 		// host twin no longer shadows it.
-		// GUIScript.cpp:7878–7899 — the facade's own ExecuteString runs the action on the
+		// GUIScript.cpp:7896–7917 — the facade's own ExecuteString runs the action on the
 		// sender the second argument names (an actor object included), so the host's two
 		// stand-ins are gone: the old pair fed an ACTION to the trigger evaluator
 		// (`evaluateString`), which parsed it as a condition and executed nothing (r2097).
 		// GameCheck.IsTOB (GameCheck.py:65–66) and GUIJRNL.py's chapter law.
 		isTOB: isTOB(gameProbe),
-		// GemRB_GetGameTime (GUIScript.cpp:4775–4781) divides the tick clock by
+		// GemRB_GetGameTime (GUIScript.cpp:4793–4799) divides the tick clock by
 		// defaultTicksPerSec; the engine clock here is ticks.
 		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
-		// GemRB.PlaySound (GUIScript.cpp:3738–3751) routes Records voice previews to speech.
-		// GemRB.PlaySound (GUIScript.cpp:3738–3751) — defsound.2da index, GUI channel.
+		// GemRB.PlaySound (GUIScript.cpp:3739–3752) routes Records voice previews to speech.
+		// GemRB.PlaySound (GUIScript.cpp:3739–3752) — defsound.2da index, GUI channel.
 		playDefaultSound: (index) => eng.scriptRuntime?.playDefaultSound?.(index) ?? false,
 	};
 	/** The bag the ported GUI scripts are bound with (see the note on
@@ -690,11 +691,11 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		getView: hudView,
 		getPartySize: () => eng.game.getPartySize?.(false) ?? 0,
 		closeTopWindow: () => (hud.closeTop ? hud.closeTop() : closeTopWindow(hostWindowServices)),
-		// Game::SetTimedEvent (Game.cpp:1673–1690) — RestPress's RealRestPress delay.
-		// GemRB_GetGameTime (GUIScript.cpp:4775–4781) divides the tick clock by
+		// Game::SetTimedEvent (Game.cpp:1678–1706) — RestPress's RealRestPress delay.
+		// GemRB_GetGameTime (GUIScript.cpp:4793–4799) divides the tick clock by
 		// defaultTicksPerSec; the engine clock here is ticks.
 		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
-		// GemRB.RestParty (GUIScript.cpp:11597–11635): the { Error, ErrorMsg, Cutscene } dict.
+		// GemRB.RestParty (GUIScript.cpp:11617–11655): the { Error, ErrorMsg, Cutscene } dict.
 		restParty: ({ checks, dream, hp }) => eng.guiScript.restParty(checks, dream, hp),
 		runRestScripts: () => eng.guiScript.runRestScripts(),
 	};
@@ -714,7 +715,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 					gc: eng.control ?? services.gameControl,
 					spellCast: (actor, type, spell) => eng.spellCast(actor, type, spell),
 					useItem: (actor, slot, header, force) => eng.useItem(actor, slot, header, force),
-					// GemRB.PlaySound(ref) (GUIScript.cpp:3758–3775): ScreenAction preset, GUI channel
+					// GemRB.PlaySound(ref) (GUIScript.cpp:3759–3776): ScreenAction preset, GUI channel
 					playSound: (ref) =>
 						getAudioPlayback()?.playPreset(ref, AudioPreset.SCREEN_ACTION, SFXChannel.GUI) ?? null,
 				})
@@ -725,7 +726,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	// (boot dialogGuiSvc): LoadWindow(9, pack) lands in the same stack (r1102).
 	eng.guiHooks.windowManager = manager;
 	eng.guiHooks.windowPack = () => chuName;
-	// Game::LoadMap runs LoadScreen through RunFunction (Game.cpp:856–859);
+	// Game::LoadMap runs LoadScreen through RunFunction (Game.cpp:859–862);
 	// give it the same LoadWindow facade the HUD scripts already use.
 	// The hooks stay the HOST's bag: the engine facade carries members (playMovie,
 	// runGUIScript) that route back into these very hooks, so handing the facade to
@@ -737,7 +738,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	const keymapHandlers = hudServices && {
 		"MenuWindow.RestPress": () => restPress(hudServices),
 		// keymap.2da row Toggle_AI (Function column) — Button.SetHotKey repoints
-		// OnPress to it (GUIScript.cpp:2986–2996), so the click routes here too.
+		// OnPress to it (GUIScript.cpp:2987–2997), so the click routes here too.
 		"MenuWindow.Toggle_AI": () => aiPress(1, hudServices),
 		"MenuWindow.AIPress": () => aiPress(1, hudServices),
 		"GUICommonWindows.CloseTopWindow": () => hudServices.closeTopWindow(),
@@ -830,7 +831,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		},
 		/** GUISAVE.py:31–151 — the authored save screen on the HUD manager. The
 		 * screenshot seam reads the live video right before the screen opens
-		 * (GetGamePreview, GUIScript.cpp:4537–4548). */
+		 * (GetGamePreview, GUIScript.cpp:4555–4566). */
 		openSaveWindow() {
 			return openSaveWindow(windowServices);
 		},
@@ -916,7 +917,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 			return true;
 		},
 		/** Selection refresh for the rail while an authored top page is open:
-		 * GUIINV.py's UpdateInventoryWindow (TopIndex reset, GUIScript.cpp:8778) or
+		 * GUIINV.py's UpdateInventoryWindow (TopIndex reset, GUIScript.cpp:8797) or
 		 * GUIREC.py's UpdateRecordsWindow. */
 		selectPC(pc) {
 			if (!topPage) return false;

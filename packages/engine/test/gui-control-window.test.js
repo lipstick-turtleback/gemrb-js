@@ -58,7 +58,7 @@ test("Ordinary buttons activate on primary release over the control under the cu
 
 	pointer(true);
 	window.cancelPointerTracking();
-	// DispatchMouseUp (Window.cpp:415–417): with no tracking view the release is
+	// DispatchMouseUp (Window.cpp:418–420): with no tracking view the release is
 	// handed to the target under the cursor, and Control::OnMouseUp (Control.cpp
 	// :270–284) fires the key it computes — it never asks whether a press was seen.
 	pointer(false);
@@ -111,7 +111,7 @@ test("Window: DestroyOnClose -> manager.closeWindow; else hide + orderBack", () 
 });
 
 test("Window: focus gained/lost handlers; modal not draggable", () => {
-	// TrySetFocus (Window.cpp:293–314) only tells the views (DidFocus/DidUnFocus);
+	// TrySetFocus (Window.cpp:293–317) only tells the views (DidFocus/DidUnFocus);
 	// window-level handlers belong to the manager's focus transitions (FocusLost
 	// and FocusGained, Window.cpp:55–66), so setFocused must not fire them.
 	const w = new Window(new Region());
@@ -187,7 +187,7 @@ test("Window sends wheel, tracked thumb drag and outside release to nested scrol
 	area.setScrollbar(bar);
 	area.setText("A\n".repeat(20));
 	assert.equal(bar.max, 134);
-	// Direct dispatch carries screen-space positions (Window.cpp:515 converts once).
+	// Direct dispatch carries screen-space positions (Window.cpp:518 converts once).
 	const wheel = (x, y) =>
 		win.dispatchEvent({
 			type: EventType.MouseScroll,
@@ -201,7 +201,7 @@ test("Window sends wheel, tracked thumb drag and outside release to nested scrol
 	assert.equal(bar.value, 10);
 	assert.equal(wheel(67, 25), true);
 	assert.equal(bar.value, 20);
-	// Window.cpp:541–545 — outside-frame screen events are ABSORBED (return true)
+	// Window.cpp:544–548 — outside-frame screen events are ABSORBED (return true)
 	assert.equal(wheel(110, 25), true);
 	// AxisPosFromValue is a Point (ScrollBar.cpp:71–84); the thumb draw/click paths
 	// read .y unconditionally — upstream's own FIXME at :162.
@@ -504,8 +504,8 @@ test("Window tracks controls and releases focus and pointer capture when a subtr
 	assert.equal(group.getWindow(), null);
 });
 
-test("A release reaches the tracked control whose ancestors do not receive events (Window.cpp:410–412)", () => {
-	// DispatchMouseUp (Window.cpp:404–419) carries no visibility/ReceivingEvents
+test("A release reaches the tracked control whose ancestors do not receive events (Window.cpp:413–415)", () => {
+	// DispatchMouseUp (Window.cpp:407–422) carries no visibility/ReceivingEvents
 	// test: it asks only `trackingView == target || trackingView->TracksMouseDown()`
 	// and dispatches. An earlier port tested `tracking.isReceivingEvents()` (and
 	// `isDisabled()`) *before* dispatching, which is a deviation: View::IsReceivingEvents

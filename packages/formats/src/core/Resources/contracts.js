@@ -38,14 +38,14 @@
  * @property {(path: string) => string|null} [resolveAbsolutePathSync] actual-case absolute OS path,
  *   or null when the host cannot inspect it (VFS ResolveCase boundary)
  * @property {(path: string) => Date|number|null} [modificationTimeSync] local modification time as a
- *   Date or epoch milliseconds; null when missing or unavailable (VFS.cpp:231–283)
+ *   Date or epoch milliseconds; null when missing or unavailable (VFS.cpp:235–287)
  * @property {(path: string) => boolean} [makeDirectorySync] mkdir; true when created or already
- *   present (VFS.cpp:439–456). Hosts without it are read-only, as is the original data folder.
+ *   present (VFS.cpp:457–474). Hosts without it are read-only, as is the original data folder.
  * @property {(path: string, bytes: Uint8Array) => boolean} [writeFileSync] create or truncate a
  *   file and store the bytes (fopen "wb" + fwrite + fclose under PosixFile).
- * @property {(path: string) => boolean} [unlinkSync] remove a file; true when gone (VFS.cpp:637–645)
+ * @property {(path: string) => boolean} [unlinkSync] remove a file; true when gone (VFS.cpp:668–676)
  * @property {(path: string) => boolean} [removeDirectorySync] rmdir of an empty directory; true when
- *   gone (VFS.cpp:647–655)
+ *   gone (VFS.cpp:678–686)
  * @property {(from: string, to: string) => boolean} [renameDirectorySync] move a directory to a
  *   free path, including its contents (SaveGameIterator.cpp:370–381)
  * @property {(path: string) => Promise<RandomAccessFile>} [open] async forms for host tooling

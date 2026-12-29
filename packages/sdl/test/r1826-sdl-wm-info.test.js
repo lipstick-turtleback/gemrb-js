@@ -1,6 +1,6 @@
 // r1826 — SDL_GetWindowWMInfo's data shape (SDL_syswm.h:136–161): the proxy reports a subsystem
 // only when the host has one, which is what makes GemRB's KMSDRM soft-fullscreen probe
-// (SDL20Video.cpp:150–166) reachable on a real SDL host and skippable on the canvas.
+// (SDL20Video.cpp:152–168) reachable on a real SDL host and skippable on the canvas.
 // SPDX-License-Identifier: Zlib
 import assert from "node:assert/strict";
 import test from "node:test";

@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/world/party-rest.md §"Eligibility in evaluation order" — what the Area
-// limb reads and what it does not. Oracle: Game::CanPartyRest's Area branch (Game.cpp:1798–1843),
+// limb reads and what it does not. Oracle: Game::CanPartyRest's Area branch (Game.cpp:1821–1866),
 // the area-flag constants and the EE "Resting not allowed" TODO (Map.h:55–65), the AT_* values
 // (Map.h:67–78), and the two script actions that rewrite them (Actions.cpp:55–70).
-// Port: core/Game.js:794–813, core/GameScript/ActionLinks.js (setarearestflag, addareaflag).
+// Port: core/Game.js:805–824, core/GameScript/ActionLinks.js (setarearestflag, addareaflag).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Game, RestChecks } from "@gemrb-js/engine/core/Game.js";
@@ -43,7 +43,7 @@ function fixture({ areaType = 0, areaFlags = 0, override = false, familiar = nul
 	return { game, map };
 }
 
-test("AF_NOSAVE denies, and the EE 'Resting not allowed' bit is named but never read (Map.h:56–65, Game.cpp:1801–1804)", () => {
+test("AF_NOSAVE denies, and the EE 'Resting not allowed' bit is named but never read (Map.h:56–65, Game.cpp:1824–1827)", () => {
 	const open = fixture({ areaType: AREA_TYPE.FOREST });
 	assert.equal(open.game.canPartyRest(RestChecks.Area), true, "a forest area rests");
 
@@ -58,7 +58,7 @@ test("AF_NOSAVE denies, and the EE 'Resting not allowed' bit is named but never 
 	assert.equal(eeNoRest.game.canPartyRest(RestChecks.Area), true, "bit 32 is not a gate");
 });
 
-test("an area type with no rest bit falls through to the outdoor limb only when AREA_VISITED_VAR is off (Game.cpp:1824–1831)", () => {
+test("an area type with no rest bit falls through to the outdoor limb only when AREA_VISITED_VAR is off (Game.cpp:1847–1854)", () => {
 	const none = fixture({ areaType: AREA_TYPE.CITY });
 	assert.equal(none.game.canPartyRest(RestChecks.Area), false, "city alone is not a rest type");
 
@@ -88,7 +88,7 @@ test("SetAreaRestFlag owns the indoor-rest bit and AddAreaFlag can add AF_NOSAVE
 	assert.equal(f.map.AreaType & AREA_TYPE.CAN_REST_INDOORS, 0, "the action clears the bit too");
 });
 
-test("the PST override repurposes area flags 2 and 4 and never looks at the area type (Game.cpp:1806–1821)", () => {
+test("the PST override repurposes area flags 2 and 4 and never looks at the area type (Game.cpp:1829–1844)", () => {
 	const permission = fixture({
 		areaType: 0,
 		areaFlags: AF_TUTORIAL | AF_DEADMAGIC,
@@ -110,7 +110,7 @@ test("the PST override repurposes area flags 2 and 4 and never looks at the area
 	assert.equal(plain.game.canPartyRest(RestChecks.Area), true, "no type check on this branch");
 });
 
-test("a familiar must be outdoors, in a dungeon or indoors — forest is not enough (Game.cpp:1834–1842)", () => {
+test("a familiar must be outdoors, in a dungeon or indoors — forest is not enough (Game.cpp:1857–1865)", () => {
 	const forest = new AreaMap("AR0002", new TileMap({ XCellCount: 4, YCellCount: 4 }), {
 		AreaType: AREA_TYPE.FOREST,
 	});
@@ -125,7 +125,7 @@ test("a familiar must be outdoors, in a dungeon or indoors — forest is not eno
 	const withDungeonFamiliar = fixture({ areaType: AREA_TYPE.DUNGEON, familiar: dungeon });
 	assert.equal(withDungeonFamiliar.game.canPartyRest(RestChecks.Area), true);
 
-	// The outdoor early return (Game.cpp:1826–1828) happens before the familiar scan, so that limb
+	// The outdoor early return (Game.cpp:1849–1851) happens before the familiar scan, so that limb
 	// never sees an incompatible familiar.
 	const early = fixture({ areaType: AREA_TYPE.OUTDOOR, familiar: forest });
 	assert.equal(early.game.canPartyRest(RestChecks.Area), true);

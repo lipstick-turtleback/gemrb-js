@@ -178,7 +178,7 @@ for (const pack of packs) {
 					entry.textStrRef = spec.textStrRef;
 					entry.text = control.queryText();
 					entry.hasFont = Boolean(control.font);
-					// Font.cpp:539–567. Spare space before alignment or wrapping, in game pixels.
+					// Font.cpp:541–569. Spare space before alignment or wrapping, in game pixels.
 					if (control.font && entry.text) {
 						const size = control.font.stringSize(entry.text);
 						entry.spareWidth = control.frame.w - size.w;

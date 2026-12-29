@@ -1,5 +1,5 @@
 // Batch 76 — Scriptable DisplaySpellCastMessage + FT vocabulary (round 543).
-// Pins Scriptable.cpp:881–912 and Interface.h:243–253: the FT_CASTING gate,
+// Pins Scriptable.cpp:884–915 and Interface.h:245–255: the FT_CASTING gate,
 // actors-only display, innate no-prefix quirk, area-then-party target lookup.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -53,7 +53,7 @@ function scene({ feedback = true, target = null, inArea = true, spellType = IE_S
 	return { caster, calls, spl: { SpellName: 100, SpellType: spellType }, target };
 }
 
-test("FT vocabulary (Interface.h:243–253)", () => {
+test("FT vocabulary (Interface.h:245–255)", () => {
 	assert.equal(FT.TOHIT, 1);
 	assert.equal(FT.COMBAT, 2);
 	assert.equal(FT.ACTIONS, 4);
@@ -64,7 +64,7 @@ test("FT vocabulary (Interface.h:243–253)", () => {
 	assert.equal(FT.ANY, 0xffff);
 });
 
-test("DisplaySpellCastMessage: FT_CASTING gate + actors-only (Scriptable.cpp:883,895)", () => {
+test("DisplaySpellCastMessage: FT_CASTING gate + actors-only (Scriptable.cpp:886,898)", () => {
 	const off = scene({ feedback: false });
 	off.caster.displaySpellCastMessage(0, off.spl);
 	assert.equal(off.calls.length, 0, "feedback off");
@@ -79,7 +79,7 @@ test("DisplaySpellCastMessage: FT_CASTING gate + actors-only (Scriptable.cpp:883
 	assert.equal(empty.calls.length, 0, "empty spell name");
 });
 
-test("DisplaySpellCastMessage: wizard prefix, innate quirk, no-target arm (Scriptable.cpp:897–909)", () => {
+test("DisplaySpellCastMessage: wizard prefix, innate quirk, no-target arm (Scriptable.cpp:900–912)", () => {
 	const target = new CastActor({}, "Target");
 	const wiz = scene({ target });
 	wiz.caster.displaySpellCastMessage(target.getGlobalID(), wiz.spl);
@@ -94,7 +94,7 @@ test("DisplaySpellCastMessage: wizard prefix, innate quirk, no-target arm (Scrip
 	assert.equal(solo.calls[0].text, "Fireball : Caster", "no target → own name");
 });
 
-test("DisplaySpellCastMessage: area first, then party-wide lookup (Scriptable.cpp:886–892)", () => {
+test("DisplaySpellCastMessage: area first, then party-wide lookup (Scriptable.cpp:889–895)", () => {
 	const target = new CastActor({}, "PartyMember");
 	const s = scene({ target, inArea: false });
 	s.caster.displaySpellCastMessage(target.getGlobalID(), s.spl);

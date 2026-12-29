@@ -33,7 +33,7 @@ test("cast-spell scroll: ForceSpellRES casts the spell at the target (real disc)
 	pump(250);
 	// MEPFIR01 (fire mephit) has 125% RESISTFIRE (IE 14); with dmginfo.2da wired
 	// (r1333) HandleDamageTypeMods resists the full 3d6 fire damage → DR_IMMUNE
-	// (Actor.cpp:7858–7867) — the same outcome upstream has on the demo disc.
+	// (Actor.cpp:7898–7907) — the same outcome upstream has on the demo disc.
 	assert.equal(foe.getStat(0), hp0, "fire-immune mephit takes no scorcher damage");
 	assert.equal(fighter.inventory.Slots[20], null, "scroll consumed");
 });

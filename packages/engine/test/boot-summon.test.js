@@ -1,4 +1,4 @@
-// The summon opcode on the BG2 demo: fx_summon_creature (op 0x43, FXOpcodes.cpp:2876)
+// The summon opcode on the BG2 demo: fx_summon_creature (op 0x43, FXOpcodes.cpp:2888)
 // reaches Interface::SummonCreature through the opcode context, so applying it puts a
 // controlled creature on the map. Until 2026-11-20 the context hook was unset and every
 // summon spell silently did nothing.
@@ -163,7 +163,7 @@ test("fx_teleport_to_target jumps a PC onto a random [ENEMY] of the area (op 0x1
 	);
 });
 
-test('a death sets SPRITE_IS_DEAD<name>, so Dead("name") turns true (Actor.cpp:5861–5862)', {
+test('a death sets SPRITE_IS_DEAD<name>, so Dead("name") turns true (Actor.cpp:5899–5900)', {
 	skip: ENABLED ? false : "set GRB_TEST_DATA=1 to boot against the BG2 demo disc",
 }, async () => {
 	const { eng, map, pc } = await boot();

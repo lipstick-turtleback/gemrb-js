@@ -15,7 +15,7 @@ import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { unlinkFile, writeFileSync } from "@gemrb-js/formats/core/System/VFS.js";
 import { UNHARDCODED_BG2 } from "../data/unhardcoded/index.js";
 
-/** GUIDefines.py:44 — SV_GAMEPATH (GUIScript.cpp:9657–9697's InterfaceConfig.GamePath). */
+/** GUIDefines.py:44 — SV_GAMEPATH (GUIScript.cpp:9676–9716's InterfaceConfig.GamePath). */
 const SV_GAMEPATH = 3;
 
 /** Latin-1 bytes of a text the host read as latin-1 (`svc.readTextFile`, the seam

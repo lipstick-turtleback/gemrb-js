@@ -125,7 +125,7 @@ test("the break is the paladin/ranger law: a non-castable cleric table hides the
 	assert.deepEqual(loaded, ["MXSPLPAL"], "the second table is not even looked at");
 });
 
-test("a lone druid table is resolved through GetPriestSpellTable (Spellbook.py:627–633)", () => {
+test("a lone druid table is resolved through GetPriestSpellTable (Spellbook.py:640–646)", () => {
 	const tables = { MXSPLPRS: spellTable({ row0: "1" }), MXSPLDRU: spellTable({ row0: "1" }) };
 	const clskills = classSkills({
 		DRUID: { MAGESPELL: "*", CLERICSPELL: "*", DRUIDSPELL: "MXSPLDRU" },

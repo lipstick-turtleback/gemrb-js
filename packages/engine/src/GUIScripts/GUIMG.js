@@ -87,7 +87,7 @@ function flashResRef(svc) {
 
 const SPELL_TYPE = IE_SPELL_TYPE_WIZARD;
 
-/** GemRB_Control_SetText (GUIScript.cpp:1332–1357) — a number is a StrRef, a string is
+/** GemRB_Control_SetText (GUIScript.cpp:1330–1355) — a number is a StrRef, a string is
  * literal text (GetPlayerName(pc, 0) already resolved its name). */
 function setTextRef(control, ref, svc) {
 	if (!control) return;
@@ -446,7 +446,7 @@ export function updateMageWindow(win = mageWindow, svc) {
 		bookButton.setValue(knownSpells[i][1]); // the book index, for RemoveSpell
 		if (ks) setSpellIcon(gs, bookButton, ks.SpellResRef, 0);
 		// CH63-2, deliberate deviation from GUIMG.py:216. Shared books
-		// already hold a copy per spell per charge. Spellbook.cpp:746–761
+		// already hold a copy per spell per charge. Spellbook.cpp:745–760
 		// permits extra copies for charging, so never offer manual preparation.
 		bookButton.setAction(
 			ControlAction.Click,
@@ -455,7 +455,7 @@ export function updateMageWindow(win = mageWindow, svc) {
 		const cached = gs.gameData.getSpell(ks?.SpellResRef ?? "", true);
 		// GUIMG.py:214,298,410–417 — RemoveSpell wants the original book index.
 		// Correct :218's use of the sorted display position. GetSpell returns
-		// a fresh dict upstream (GUIScript.cpp:8365–8380); keep the cache intact.
+		// a fresh dict upstream (GUIScript.cpp:8383–8398); keep the cache intact.
 		const spell = cached ? { ...cached, CurrentIndex: knownSpells[i][1] } : null;
 		bookButton.setAction(ControlAction.RightClick, () => openMageSpellInfoWindow(spell, null, svc));
 		setViewTooltip(gs, bookButton, spell?.SpellName);
@@ -586,7 +586,7 @@ export function openMageSpellInfoWindow(spell, kind, svc) {
 	setTextRef(button, 15416, svc);
 	button?.setAction(ControlAction.Click, () => win.close());
 
-	const spellRef = spell?.SpellResRef ?? spell?.Name; // GUIScript.cpp:8380
+	const spellRef = spell?.SpellResRef ?? spell?.Name; // GUIScript.cpp:8398
 	// Erase is available for a known spell in a mage's book.
 	button = win.getControl(6);
 	if (button) {
@@ -818,7 +818,7 @@ function loadExclusions(svc) {
 /** OpenSequencerWindow (GUIMG.py:442–545) — the contingency/sequencer editor
  * (window 6), opened by EF_SEQUENCER with dict vars P0/P1/P2. */
 export function openSequencerWindow(svc) {
-	// FXOpcodes.cpp:6737–6740,7187–7190 post a slot. The actor can
+	// FXOpcodes.cpp:6771–6774,7221–7224 post a slot. The actor can
 	// leave before Interface.cpp:762–765 consumes the queued event.
 	const p0 = Number(svc.getVar?.("P0") ?? 0);
 	const target = svc.game?.findPC?.(p0);
@@ -1038,7 +1038,7 @@ export function contingencyOk(svc) {
 			spell3,
 			seqSource,
 		);
-	// LearnSpell(pc, Source+"d", LS_MEMO) — returns 0 on success (GUIScript.cpp:8509–8520)
+	// LearnSpell(pc, Source+"d", LS_MEMO) — returns 0 on success (GUIScript.cpp:8528–8539)
 	const res = seqPc?.learnSpell?.(`${seqSource}d`, LS_MEMO, -1, -1);
 	if (res)
 		Log(

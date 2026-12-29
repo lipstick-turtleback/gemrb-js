@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // KIT-1/KIT-2/IDS-HIGH-1: a BG2 kit is found by its kitlist row (GUICommon.py:309), not by
-// testing bits as Actor.cpp:625–677 does, and everything that asks for a kit follows.
+// testing bits as Actor.cpp:627–679 does, and everything that asks for a kit follows.
 
 import assert from "node:assert/strict";
 import test from "node:test";

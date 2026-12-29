@@ -1,6 +1,6 @@
 // r1436 — rule-12: seven Actions.cpp guard logs that the port dropped or rephrased
 // are restored verbatim (owner + message, File.cpp:NNNN cites in ActionLinks.js):
-// ClearActions target WARNING + objects[1] dump (Actions.cpp:3647–3648),
+// ClearActions target WARNING + objects[1] dump (Actions.cpp:3650–3651),
 // SetGabber else WARNING (:4045), SetItemFlags item-not-found ERROR (:4325),
 // UseContainer "No container selected!" / "Could not get close enough!" (:5817/:5822),
 // SetNoOneOnTrigger no-trigger WARNING + dump (:6564–6566),
@@ -67,7 +67,7 @@ const act = (o = {}) => ({
 	...o,
 });
 
-test("r1436 clearactions logs Couldn't find target + dumps objects[1] (Actions.cpp:3647-3648)", () => {
+test("r1436 clearactions logs Couldn't find target + dumps objects[1] (Actions.cpp:3650-3651)", () => {
 	const sender = mkActor();
 	const rt = { matching: { getScriptableFromObject: () => null, game: {} } };
 	const { lines } = capture(() =>
@@ -83,7 +83,7 @@ test("r1436 clearactions logs Couldn't find target + dumps objects[1] (Actions.c
 	);
 });
 
-test("r1436 setgabber logs Can't set gabber! when not in dialog (Actions.cpp:4045)", () => {
+test("r1436 setgabber logs Can't set gabber! when not in dialog (Actions.cpp:4059)", () => {
 	const sender = mkActor();
 	const tar = mkActor();
 	const spoken = [];
@@ -105,7 +105,7 @@ test("r1436 setgabber logs Can't set gabber! when not in dialog (Actions.cpp:404
 	assert.deepEqual(spoken, [tar]);
 });
 
-test("r1436 setitemflags logs Item not found in inventory (Actions.cpp:4325)", () => {
+test("r1436 setitemflags logs Item not found in inventory (Actions.cpp:4339)", () => {
 	const sender = mkActor();
 	const tar = mkActor();
 	tar.inventory = { findItem: () => -1, changeItemFlag: () => {} };
@@ -130,7 +130,7 @@ test("r1436 setitemflags logs Item not found in inventory (Actions.cpp:4325)", (
 	);
 });
 
-test("r1436 usecontainer logs No container selected! / Could not get close enough! (Actions.cpp:5817,5822)", () => {
+test("r1436 usecontainer logs No container selected! / Could not get close enough! (Actions.cpp:5845,5850)", () => {
 	const sender = mkActor();
 	const rt = {
 		matching: { game: {} },
@@ -157,7 +157,7 @@ test("r1436 usecontainer logs No container selected! / Could not get close enoug
 	assert.equal(sender.released, 2);
 });
 
-test("r1436 setnooneontrigger logs Script error: No trigger named (Actions.cpp:6564-6566)", () => {
+test("r1436 setnooneontrigger logs Script error: No trigger named (Actions.cpp:6592-6594)", () => {
 	const sender = mkActor();
 	sender.getCurrentArea = () => ({ getTileMap: () => ({ getInfoPoint: () => null }) });
 	const rt = { matching: { game: {} } };
@@ -178,7 +178,7 @@ test("r1436 setnooneontrigger logs Script error: No trigger named (Actions.cpp:6
 	);
 });
 
-test("r1436 settoken2da logs Cannot find {}.2da. (Actions.cpp:7669)", () => {
+test("r1436 settoken2da logs Cannot find {}.2da. (Actions.cpp:7697)", () => {
 	const sender = mkActor();
 	const rt = {
 		matching: { game: {} },
@@ -194,7 +194,7 @@ test("r1436 settoken2da logs Cannot find {}.2da. (Actions.cpp:7669)", () => {
 	assert.deepEqual(lines, ["ERROR [Actions] Cannot find TOKENS.2da."]);
 });
 
-test("r1436 addstoreitem logs AddStoreItem: store cannot be opened! (Actions.cpp:7820)", () => {
+test("r1436 addstoreitem logs AddStoreItem: store cannot be opened! (Actions.cpp:7848)", () => {
 	const sender = mkActor();
 	const rt = {
 		matching: { game: {} },

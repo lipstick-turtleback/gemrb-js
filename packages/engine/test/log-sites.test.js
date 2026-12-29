@@ -1,7 +1,7 @@
 // Engine log sites (packages/engine-docs/mechanics/runtime/logging.md): the GemRB-owner Log() lines
 // and port additions route into the LogEvent stream with the documented
-// category, level and payload — GameScript ACTIONS trace (GameScript.cpp:2276),
-// missing action targets, unported opcodes (EffectQueue.cpp:1231), the
+// category, level and payload — GameScript ACTIONS trace (GameScript.cpp:2309),
+// missing action targets, unported opcodes (EffectQueue.cpp:1234), the
 // boot-side event/store/dialog projections.
 // SPDX-License-Identifier: GPL-2.0-or-later
 
@@ -74,7 +74,7 @@ test("ACTIONS trace: one MESSAGE GameScript line per action start, only with the
 	assert.equal(e.levelName, "message");
 	assert.equal(e.owner, "GameScript");
 	assert.equal(e.category, "script");
-	// PrintAction's buffer (GameScript.cpp:2175–2178, :2278–2281) verbatim: the
+	// PrintAction's buffer (GameScript.cpp:2208–2211, :2278–2281) verbatim: the
 	// action id and its ids value, then the sender's script name.
 	assert.equal(e.message, "Action: 1 MoveToPoint(P:Point*)\nSender: THIEF");
 	assert.equal(e.data.action, "MoveToPoint(P:Point*)");
@@ -101,7 +101,7 @@ test("an action whose target object selects nothing is a warning (Player2–6 ex
 	]);
 });
 
-test("an opcode with no handler warns once per opcode (EffectQueue.cpp:1231 port gap)", () => {
+test("an opcode with no handler warns once per opcode (EffectQueue.cpp:1234 port gap)", () => {
 	const q = new EffectQueue({ getOpcodeDesc: () => null });
 	const fx = () =>
 		Object.assign(new Effect(), {

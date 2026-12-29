@@ -1,7 +1,7 @@
 // r1377 — STAT_MUL / BASE_MUL wrap the ieDword product mod 2^32 BEFORE the
-// unsigned /100 (EffectQueue.h:94, :107; stat_t is ieDword, Actor.h:448).
+// unsigned /100 (EffectQueue.h:94, :107; stat_t is ieDword, Actor.h:447).
 // Same law pinned for the ActionLinks percent sites (Actions.cpp:481, :4971)
-// and the SetZoomViewport int divisions (Actions.cpp:7914–7917, Math.trunc).
+// and the SetZoomViewport int divisions (Actions.cpp:7942–7945, Math.trunc).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";

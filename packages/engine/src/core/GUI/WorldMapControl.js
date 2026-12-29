@@ -29,7 +29,7 @@
 
 import { squaredDistance } from "@gemrb-js/formats/core/Geometry.js";
 import { PrintColors } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
-// Interface::HasFeature (Interface.cpp:1397–1400) — the canonical store, the default for an unset seam (UE-UA-5)
+// Interface::HasFeature (Interface.cpp:1398–1401) — the canonical store, the default for an unset seam (UE-UA-5)
 import { hasFeature as coreHasFeature, GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { resRefEquals } from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
@@ -131,7 +131,7 @@ export class WorldMapControl extends Control {
 		return this.services.getGame?.() ?? this.services.game ?? null;
 	}
 
-	/** Interface.cpp:1292–1296 — choose the WMP using the game's active area. */
+	/** Interface.cpp:1294–1297 — choose the WMP using the game's active area. */
 	worldMap() {
 		return this.services.getWorldMap?.(this.game?.currentArea) ?? this.services.worldMap ?? null;
 	}
@@ -142,7 +142,7 @@ export class WorldMapControl extends Control {
 	}
 
 	/**
-	 * GetDestinationArea (GUIScript.cpp:2849–2929) — the selected entry as the
+	 * GetDestinationArea (GUIScript.cpp:2850–2930) — the selected entry as the
 	 * travel dictionary GUIMACommon.MoveToNewArea reads. A blocked route or the
 	 * current area reports Distance -1 without an Entrance; with
 	 * `evaluateEncounter` the WMP's random-encounter link may redirect the target.
@@ -190,9 +190,9 @@ export class WorldMapControl extends Control {
 			this.services.displaymsg?.displayConstantString?.(HCStrings.Ambush, GUIColors.XPCHANGE);
 		if (link.EncounterChance >= 100) link.EncounterChance -= 100;
 
-		// bounty encounter (GUIScript.cpp:2897–2905)
+		// bounty encounter (GUIScript.cpp:2898–2906)
 		const linkdest = worldmap.getEntry(link.AreaIndex);
-		// GUIScript.cpp:2904,2920 — compute half the unsigned link cost and
+		// GUIScript.cpp:2905,2921 — compute half the unsigned link cost and
 		// convert the subtraction back to the signed distance field.
 		const halfLinkDistance = Math.trunc(((link.DistanceScale * 4) >>> 0) / 2);
 		const encounterDistance = () =>
@@ -205,7 +205,7 @@ export class WorldMapControl extends Control {
 			dict.Distance = encounterDistance();
 			worldmap.setEncounterArea(tmpresref.value, link);
 		} else {
-			// regular random encounter: find a valid encounter area (GUIScript.cpp:2906–2925)
+			// regular random encounter: find a valid encounter area (GUIScript.cpp:2907–2926)
 			const i = RAND(0, 4);
 			for (let j = 0; j < 5; j++) {
 				const areaRef = link.EncounterAreaResRef[(i + j) % 5];

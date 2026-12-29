@@ -3,7 +3,7 @@
 // carries the *level* of a forced cast. The law is easy to invert, and inverting it is silent —
 // a forced cast would still happen, at the wrong caster level:
 //   if (SC_SETLEVEL) level = resref0Parameter.IsEmpty() ? int1Parameter : int0Parameter;
-// (GSUtils.cpp:2430–2436 in SpellPointCore, and word for word the same at :2271–2277 in
+// (GSUtils.cpp:2462–2468 in SpellPointCore, and word for word the same at :2271–2277 in
 // SpellCore, whose comment spells it out: "int1Parameter; // int0 was the spell id".) So with a
 // resref the level is int0; with an empty resref the spell is named by number in int0 and the
 // level is int1. Without SC_SETLEVEL the local stays 0, which downstream means "the caster's

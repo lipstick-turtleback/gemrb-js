@@ -12,17 +12,17 @@ area.
   ([LIVING-1](party-rest.md#roster-indexing)). PC and NPC name lookups
   compare script names case-insensitively and return the first match.
   Numeric lookups use the actor's `InParty` value
-  (`Game.cpp:145–151,161–257,510–523,981–987`).
+  (`Game.cpp:145–151,161–260,513–526,985–991`).
 - Loaded maps are searched newest-to-oldest by case-insensitive resource
   reference (`ResRef` is `FixedSizeString<8, strnicmp>`, so `==` is
   case-blind — `includes/ie_types.h:104`; the scan is `Game::FindMap`'s
-  `while (index--)`, `Game.cpp:665–675`). Master areas insert at the front and advance the current
+  `while (index--)`, `Game.cpp:668–678`). Master areas insert at the front and advance the current
   map index. Named `GetMap` may request a load, and only the change form
   updates the current area and last master area. The loader and area-entry
   side effects use injected services. The daylight check treats hours
   6 through 20 as day. Control status emits the control event for any
   accepted bit operation, including an operation that leaves the value
-  unchanged (`Game.cpp:665–743,847–854,1405–1412,2241–2249`,
+  unchanged (`Game.cpp:668–746,850–857,1409–1416,2325–2333`,
   `globals.h:228–249`).
 - Area actor name matching scans backwards and applies target flags.
   The explicit script-name lookup scans forwards. Dialogue lookup scans
@@ -30,8 +30,8 @@ area.
   Save-filtered actor enumeration skips party members and actors with
   `IF_FROMGAME`. Adding an actor assigns its area name, avoids duplicate
   list membership and attaches its map and visited state only when
-  requested (`Map.cpp:178–186,1742–1753,1969–1999,2084–2126,2184–2192`,
-  `Actor.cpp:6332–6337`).
+  requested (`Map.cpp:178–186,1724–1735,1951–1981,2075–2117,2175–2183`,
+  `Actor.cpp:6372–6377`).
 
 Area fog uses the direct [exploration masks](fog-of-war.md).
 PST item dialogue remains injected on the area map.
@@ -45,7 +45,7 @@ An object’s global ID answers “which live instance?” A script name can des
 
 ### Construction and scheduling
 
-GemRB `core/Scriptable/Scriptable.h:63–82,103–114,249–255,388`, `core/Scriptable/Scriptable.cpp:29–71,150–153,161–274`, `core/Game.cpp:70`, `core/Map.cpp:189` and `core/Scriptable/Actor.cpp:262`.
+GemRB `core/Scriptable/Scriptable.h:63–82,103–114,249–255,388`, `core/Scriptable/Scriptable.cpp:29–71,150–153,161–277`, `core/Game.cpp:70`, `core/Map.cpp:189` and `core/Scriptable/Actor.cpp:262`.
 
 1. Initialize the shared unsigned 32-bit counter to 10000 once. On every Scriptable construction increment modulo 2³² and assign the new value. A zero result is fatal. The first value is 10001. This counter spans actors, maps and the Game itself. Freeing an object does not unwind the counter. The [port](../../../engine/src/core/Scriptable/Scriptable.js) exposes resetGlobalActorCounter for isolated tests. Never call it mid-session to recycle IDs.
 2. Type numbers are actor 0, proximity 1, trigger 2, travel 3, door 4, container 5, area 6 and global 7
@@ -68,11 +68,11 @@ All ID searches below return the first match in the stated order. A miss returns
 | Game.GetGlobalActorByGlobalID | PC vector then NPC vector                                             | Local creature only in an area      |
 | Game.GetActorByGlobalID       | Loaded maps in registry order, then the global actor search           | Door or region ID                   |
 
-GemRB `core/Map.cpp:1797–1870`, `core/Game.cpp:207–220,2413–2420`. Exercise the same searches in [AreaMap](../../../engine/src/core/Map.js) and [Game](../../../engine/src/core/Game.js). A sender in area X can retain the ID of an actor now in Y. Game lookup can find it in Y while [LastTrigger](../scripting/events.md#lasttrigger-and-saved-trigger-metadata) from X cannot. Replacing the local lookup with a global dictionary changes that result. The [lookup test](../../test/world/area-lookup.test.js) pins this table with synthetic maps: the five-rung scriptable order (using a forced duplicate ID, since live IDs are unique), the two roster orders and the map-before-roster rule, the door miss, `FindPC`/`FindNPC` by id and by case-insensitive name. It also pins the map-registry bullet above: `FindMap` scanning newest-first, the index form's bound, and only the change form writing the current area and, for a master area, the last master area.
+GemRB `core/Map.cpp:1779–1852`, `core/Game.cpp:207–220,2497–2504`. Exercise the same searches in [AreaMap](../../../engine/src/core/Map.js) and [Game](../../../engine/src/core/Game.js). A sender in area X can retain the ID of an actor now in Y. Game lookup can find it in Y while [LastTrigger](../scripting/events.md#lasttrigger-and-saved-trigger-metadata) from X cannot. Replacing the local lookup with a global dictionary changes that result. The [lookup test](../../test/world/area-lookup.test.js) pins this table with synthetic maps: the five-rung scriptable order (using a forced duplicate ID, since live IDs are unique), the two roster orders and the map-before-roster rule, the door miss, `FindPC`/`FindNPC` by id and by case-insensitive name. It also pins the map-registry bullet above: `FindMap` scanning newest-first, the index form's bound, and only the change form writing the current area and, for a master area, the last master area.
 
 ### Ownership transitions
 
-GemRB `core/Scriptable/Actor.cpp:5755–5768,6332–6337`, `core/Map.cpp:201–217,1742–1753,1773–1795,2588–2603`, `core/Game.cpp:239–247,335–370,803–844,879–896,905–978`.
+GemRB `core/Scriptable/Actor.cpp:5793–5806,6372–6377`, `core/Map.cpp:201–217,1724–1735,1755–1777,2581–2596`, `core/Game.cpp:242–250,338–373,806–847,882–900,909–982`.
 
 | Transition               | Required changes                                                                                                                                                                                                                   | Observable result                                                                                                                                    |
 | ------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |

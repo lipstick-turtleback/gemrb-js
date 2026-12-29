@@ -1,7 +1,7 @@
 // r2217 — the level-up facade grants exactly what the authored page functions grant.
 //
 // `R20-TEST-04` also notes that no test spans the level-up chain end to end. The chain's numeric
-// half is `prepareLevelUpActor` (`core/LevelUp.js`, ported from LevelUp.py:148–182): it resolves the
+// half is `prepareLevelUpActor` (`core/LevelUp.js`, ported from LevelUp.py:148–173): it resolves the
 // gained levels, then calls the `Setup*` laws. The authored path resolves the same levels in
 // LUProgression and calls the `GUIScripts/LUCommon.js` copies with explicit levels and level diffs.
 // This pin runs both on retail BG2:EE data and compares every stat they write — HP, the five saves,

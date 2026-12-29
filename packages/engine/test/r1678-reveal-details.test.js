@@ -4,7 +4,7 @@
 // Oracle + deviation: GemRB has no persistent highlight toggle. The same flag pair it
 // uses for the ALT modifier (GameControl.cpp:587–590) and for a two-finger touch
 // (:1569–1572, cleared on touch-up unless ALT, :1591–1595) is what the EE scene draws
-// from, through Map::DrawHighlightables (Map.cpp:728–771) reading
+// from, through Map::DrawHighlightables (Map.cpp:710–753) reading
 // DEBUG_SHOW_CONTAINERS / DEBUG_SHOW_DOORS. The port adds the two EE entry points on
 // top of that law — the authored sidebar button (tooltip strref 74260) and Tab held —
 // so this file pins both, plus the flags the host asks a frame to draw with.
@@ -105,7 +105,7 @@ test("EE reveal inputs preserve the underlying GemRB door flags", () => {
 	try {
 		gc.dispatchEvent({ keycode: GEM_KEY.TAB });
 		gc.toggleRevealDetails();
-		// GameControl.cpp:1155–1157 tests the modifier *before* the key switch, so a CTRL+TAB
+		// GameControl.cpp:1162–1164 tests the modifier *before* the key switch, so a CTRL+TAB
 		// release is the cheat machine's and never reaches `DisplayHeadHPNames(false)`: the held
 		// Tab reveal therefore stays up until a plain Tab release (upstream's own quirk, W19-S5-07).
 		assert.equal(gc.onKeyRelease({ keycode: GEM_KEY.TAB }, GEM_MOD.CTRL), false);

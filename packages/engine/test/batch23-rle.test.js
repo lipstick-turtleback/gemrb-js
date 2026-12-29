@@ -53,7 +53,7 @@ test("FindRLEPos skips a colorKey run (RLE.h:43–45)", () => {
 const mkIter = (xdir = Direction.Forward, ydir = Direction.Forward) =>
 	new RLEIterator(Uint8Array.from([1, 2, 3, 4, 5, 6, 7, 8]), xdir, ydir, { w: 4, h: 2 }, 0);
 
-test("RLEIterator position init (RLE.h:55–60, Pixels.h:329–341)", () => {
+test("RLEIterator position init (RLE.h:55–60, Pixels.h:364–376)", () => {
 	assert.deepEqual(mkIter().position(), { x: 0, y: 0 });
 	assert.deepEqual(mkIter(Direction.Reverse, Direction.Reverse).position(), { x: 3, y: 1 });
 });

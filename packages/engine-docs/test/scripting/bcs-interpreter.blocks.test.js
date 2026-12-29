@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // packages/engine-docs/mechanics/scripting/bcs-interpreter.md §3 — the two evaluation laws the
-// page states: the OR group (GameScript.cpp:2020–2064: N operands, BG2 evaluates them
+// page states: the OR group (GameScript.cpp:2047–2091: N operands, BG2 evaluates them
 // all, EFFICIENT_OR stops after a hit, a second opener warns and fails, an unfinished
 // group returns what it collected) and the response set (:2095–2135: a lone response is
 // never rolled for, many draw from the weight sum, `weightsAsCases` is a first-exact-match

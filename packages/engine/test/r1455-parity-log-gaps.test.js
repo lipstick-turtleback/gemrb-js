@@ -1,7 +1,7 @@
 // r1455 — parity gap sweep (rule-12 verbatim logs + missed error paths found by the
 // cpp↔js Log-diff scanner and method census):
 //  - CharAnimations::GetAnimation stance >= MAX_ANIMS now calls error() (FATAL+throw)
-//    like upstream (CharAnimations.cpp:815–817) instead of a silent null;
+//    like upstream (CharAnimations.cpp:913–915) instead of a silent null;
 //    the stance-switch default logs "Invalid Stance: {}" (:882) and AddPSTSuffix's
 //    default logs "Unhandled pst stance: {}" (:1484).
 //  - PathFinder::FindPath's timeout logs the verbatim "Abandoning path of {}, it was
@@ -11,7 +11,7 @@
 //    (PSTOpcodes.cpp:1172); TlkOverride's bad-TOH path logs "Not a valid TOH file."
 //    (TlkOverride.cpp:37) before the BinaryFormatError throw.
 //  - TranslateStat logs "Cannot translate symbol: {}" and returns ~0 (0xffffffff)
-//    on an unknown name, exactly like upstream (Interface.cpp:4167–4169).
+//    on an unknown name, exactly like upstream (Interface.cpp:4165–4167).
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -51,7 +51,7 @@ function capture(fn) {
 	}
 }
 
-test("r1455 GetAnimation with stance >= MAX_ANIMS is fatal, not a silent null (CharAnimations.cpp:815–817)", () => {
+test("r1455 GetAnimation with stance >= MAX_ANIMS is fatal, not a silent null (CharAnimations.cpp:913–915)", () => {
 	const ca = new CharAnimations();
 	const { lines, result } = capture(() => {
 		try {
@@ -68,7 +68,7 @@ test("r1455 GetAnimation with stance >= MAX_ANIMS is fatal, not a silent null (C
 	);
 });
 
-test("r1455 AddPSTSuffix default logs the verbatim DEBUG line (CharAnimations.cpp:1484)", () => {
+test("r1455 AddPSTSuffix default logs the verbatim DEBUG line (CharAnimations.cpp:1625)", () => {
 	const ca = new CharAnimations();
 	ca.ResRefBase = "ab";
 	// Stance.SHOOT (8) has no case in AddPSTSuffix → default → "Unhandled pst stance"
@@ -142,7 +142,7 @@ test("r1455 TlkOverride bad-TOH signature logs verbatim and fails Init (TlkOverr
 	);
 });
 
-test("r1455 missing avatars table is fatal (CharAnimations.cpp:58–60)", () => {
+test("r1455 missing avatars table is fatal (CharAnimations.cpp:70–72)", () => {
 	const { lines, result } = capture(() => {
 		try {
 			parseAvatarTables({ avatarsText: null });
@@ -162,7 +162,7 @@ test("r1455 missing avatars table is fatal (CharAnimations.cpp:58–60)", () => 
 	);
 });
 
-test("r1455 TranslateStat unknown name logs and returns ~0 (Interface.cpp:4167–4169)", () => {
+test("r1455 TranslateStat unknown name logs and returns ~0 (Interface.cpp:4165–4167)", () => {
 	const { lines, result } = capture(() => translateStat("NOT_A_STAT"));
 	assert.equal(result, 0xffffffff, "ieDword ~0 on miss");
 	assert.ok(

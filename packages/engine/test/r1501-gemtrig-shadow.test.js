@@ -4,7 +4,7 @@
 // *resource*, not line by line (ResourceManager.cpp:166) — so a game table wins whole
 // and only a missing one falls back to the vendored shared copy. Merging gemtrig would
 // silently move NextTriggerObjectID, which SetupOverrideTriggers takes from the first
-// matching entry in table order (GameScript.cpp:1604).
+// matching entry in table order (GameScript.cpp:1606).
 import assert from "node:assert/strict";
 import test from "node:test";
 import { GFFlags } from "@gemrb-js/formats/core/globals.js";

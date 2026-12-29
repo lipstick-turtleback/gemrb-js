@@ -124,7 +124,7 @@ test("r1672: ReadSamplesIntoChannels planarises in CHANNEL_SPLIT_SAMPLE_SIZE fra
 	assert.equal(frames, 4, "8 interleaved samples are 4 frames");
 	assert.deepEqual([...left.subarray(0, 4)], [2, -4, -2, 0], "even samples are channel 1");
 	assert.deepEqual([...right.subarray(0, 4)], [6, -2, 0, 0], "odd samples are channel 2");
-	assert.equal(CHANNEL_SPLIT_SAMPLE_SIZE, 2048, "ACMReader.cpp:104 scratch size");
+	assert.equal(CHANNEL_SPLIT_SAMPLE_SIZE, 2048, "ACMReader.cpp:106 scratch size");
 
 	// An interrupted stream still splits what it has.
 	const short = new AcmReader({ name: "short.acm", bytes: acmStream({ channels: 2 }) });

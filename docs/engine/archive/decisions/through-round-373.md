@@ -7696,7 +7696,7 @@ queues, journal routing, external redirects, and teardown
 (`DialogHandler.cpp:24–517`). The handler uses the structural Dialog model
 and script runtime. It emits string references and options to the host
 and uses injected game-control and area services. The
-[dialog spec](../../../../packages/engine-docs/mechanics/scripting/dialog.md#5-executing-a-transition-dialogchoosetransition-dialoghandlercpp259)
+[dialog spec](../../../../packages/engine-docs/mechanics/scripting/dialog.md#5-executing-a-transition-dialogchoosetransition-dialoghandlercpp268)
 records the lifecycle details.
 
 - Preserved the recheck of conditional textless Continue, the explicit
@@ -8040,7 +8040,7 @@ Mechanical sweep: +5 triggers (558 engine pins, 75 in StatTriggerLinks.js).
 - Ported the time-stop owner, immunity, and expiry queries
   (`Game.cpp:2137–2152,2431–2440`). The area pass clears the expired owner
   (`Map.cpp:480–483`) and remains a follow-up with actor queues and `CanFree`.
-  The browser still runs the legacy sim. See [the tick spec](../../../../packages/engine-docs/mechanics/runtime/tick-loop.md#4-script-pass-gameupdatescripts-gamecpp15991671).
+  The browser still runs the legacy sim. See [the tick spec](../../../../packages/engine-docs/mechanics/runtime/tick-loop.md#4-script-pass-gameupdatescripts-gamecpp16031676).
 - Nine headless tests cover ordering, live map iteration, music, eviction,
   timed events, party end conditions and time stop.
 

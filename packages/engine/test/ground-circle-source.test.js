@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// Pins Actor::SetCircleSize reading core->GroundCircles (Actor.cpp:528) — the table
+// Pins Actor::SetCircleSize reading core->GroundCircles (Actor.cpp:530) — the table
 // Interface::LoadSprites fills from LoadGemRBINI's GroundCircleBAM keys.
 
 import assert from "node:assert/strict";
@@ -26,7 +26,7 @@ test("SetCircleSize hands SetCircle the canonical ground-circle frames", () => {
 		assert.equal(calls.length, 1);
 		const [size, , , normal, selected] = calls[0];
 		assert.equal(size, 2);
-		// a non-party default-EA actor: cyan, normal/selected index 2 (Actor.cpp:511–514)
+		// a non-party default-EA actor: cyan, normal/selected index 2 (Actor.cpp:513–516)
 		assert.equal(normal, "circ2:2");
 		assert.equal(selected, "circ2:2");
 	} finally {

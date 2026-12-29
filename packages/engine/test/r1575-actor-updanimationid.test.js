@@ -1,4 +1,4 @@
-// r1575 — verify UpdateAnimationID (Actor.cpp:11514–11543) in Actor.js against upstream:
+// r1575 — verify UpdateAnimationID (Actor.cpp:11588–11617) in Actor.js against upstream:
 // newAnimID = avBase; no-change when avBase == 0 or curAnimID outside [avBase, avBase+0x1000]
 // → 1; !InParty → 1; each avPrefix row adds avtable[GetBase/GetSafeStat(av.stat)][0]
 // (missing table → −3); BaseStats[IE_ANIMATION_ID] updated when changed; !derived →
@@ -87,7 +87,7 @@ test("r1575: avPrefix additive modifiers, missing table → −3, set + stance w
 	assert.deepEqual(calls.setAnim, [0x6012], "SetAnimationID(newAnimID)");
 	assert.deepEqual(calls.stance, [18], "SetStance(avStance) when avStance != −1");
 
-	// a row whose avtable is missing → −3 (Actor.cpp:11526)
+	// a row whose avtable is missing → −3 (Actor.cpp:11600)
 	applyAvatarTables(
 		mkAvprefixTable({ base: 0x6000, refs: ["MISSING"] }),
 		() => null,

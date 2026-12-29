@@ -9,9 +9,9 @@ division, better make it nonzero now"), and divides BGT difficulty by 100 with
 an `ieVariable` **first**, then stripped of whitespace — `MakeVariable` consumes
 one source character per slot and keeps only the non-space ones
 (`ie_types.h:198–211`) — and compare case-insensitively (`Map::GetSpawn`'s
-`spawn->Name == Name` on `ieVariable`, `Map.cpp:3121–3129`). The next-spawn tick
+`spawn->Name == Name` on `ieVariable`, `Map.cpp:3114–3122`). The next-spawn tick
 starts at zero
-(`AREImporter.cpp:996–1036`, `Map.cpp:2548–2557`,
+(`AREImporter.cpp:987–1027`, `Map.cpp:2541–2550`,
 `Map.h:50–53,164–179`, `ie_types.h:103,198–211`).
 
 Fog refresh selects each exploring actor's first point less than 400
@@ -23,7 +23,7 @@ chance succeeds (equality passes). A failed roll
 sets WAIT and the next tick to game time plus frequency × 60 × default
 ticks per second. After a successful roll, a point disables itself
 when ONCE is set or NOSPAWN is clear. Otherwise it enters the same wait
-state (`Map.cpp:2868–2913,3086–3118,3131–3139`).
+state (`Map.cpp:2861–2906,3079–3111,3124–3132`).
 
 The initial budget multiplies point difficulty by the total base
 experience level of living party members. Ordinary actors use the
@@ -32,7 +32,7 @@ actors average the applicable slots, rounding to nearest with halves
 up. IWD2 CREs use the class-level sum. The count of player classes
 comes from `clskills.2da`, and classic multiclass masks come from
 `classes.2da` using `clastext.2da` class IDs
-(`Game.cpp:648–662`, `Actor.cpp:1678–1683,1975–2014,5162–5190,10570–10581,10649–10662,11742–11748`).
+(`Game.cpp:651–665`, `Actor.cpp:1681–1686,1978–2017,5200–5228,10644–10655,10723–10736,11816–11822`).
 
 A successful attempt chooses a random starting entry and cycles the
 creature list until the budget becomes negative, the point maximum is
@@ -50,7 +50,7 @@ Actor (`GameData.cpp:49–58`).
 
 **Port guard, not upstream law:** an empty creature list skips the indexed
 creation pass. Upstream computes `size_t i = RAND(0, spawn->Creatures.size() - 1)`
-on the list (`Map.cpp:2897`), which for an empty vector hands the RNG
+on the list (`Map.cpp:2890`), which for an empty vector hands the RNG
 `SIZE_MAX` — undefined. `core/Map.js` guards on an empty list and logs the
 spawn point it refused (rule 12); the disable/wait branch below still runs.
 
@@ -61,8 +61,8 @@ non-enemy, non-neutral actor is within `SPAWN_RANGE * 2` = 800 px
 scheduled spawn anywhere in the area blocks re-arming (`SpawnsAlive`). The script actions
 `SpawnPtActivate` and `SpawnPtDeactivate` set enablement.
 `SpawnPtSpawn` enables and immediately calls the same gated trigger
-(`Map.cpp:643–646,1935–1946,2210–2219,2915–2932`,
-`Actions.cpp:6451–6483`, `GameScript.cpp:1022–1024`).
+(`Map.cpp:625–628,1917–1928,2201–2210,2908–2925`,
+`Actions.cpp:6479–6511`, `GameScript.cpp:1026–1028`).
 
 ## The `spawn.ini` pipeline (`IniSpawn`)
 
@@ -104,7 +104,7 @@ nothing while still retiring the point.
 ## The fog pass triggers points in authored order, and a spawn has one name (r2115)
 
 `Map::UpdateFog` collects the points a sighted actor is standing near into a
-`std::set<Spawn*>` and then walks it (`Map.cpp:3095`, `:3116–3118`). A `std::set` of pointers iterates in
+`std::set<Spawn*>` and then walks it (`Map.cpp:3088`, `:3109–3111`). A `std::set` of pointers iterates in
 **pointer order**, which for sequentially allocated spawns is authored order and — the part that matters —
 does **not** depend on which actor was scanned first. The port collected the same points in a JS `Set`,
 whose order is insertion (actor-scan) order, so two points triggered in one fog pass consumed each other's
@@ -113,10 +113,10 @@ _which point spawns what_. The port now walks `map.spawns` and triggers the ones
 (`SPAWN-R25-F2`).
 
 The name law is worth stating once because a lane filed it as a defect and the oracle disproves it:
-`AREImporter::GetSpawnPoint` reads the 32-byte field with `ReadVariable` (right-trim only, `:1008`), but
-`Map::AddSpawn` immediately normalises it with `MakeVariable` (`Map.cpp:2551`), and `MakeVariable`
+`AREImporter::GetSpawnPoint` reads the 32-byte field with `ReadVariable` (right-trim only, `:990`), but
+`Map::AddSpawn` immediately normalises it with `MakeVariable` (`Map.cpp:2544`), and `MakeVariable`
 (`ie_types.h:198–211`) drops **every** whitespace character — `"Spawn Point 1"` becomes `"SpawnPoint1"` on
-both sides, and `PutSpawns` writes that already-normalised name back (`AREImporter.cpp:2171`). A script's
+both sides, and `PutSpawns` writes that already-normalised name back (`AREImporter.cpp:2162`). A script's
 `SpawnPtActivate("Spawn Point 1")` therefore resolves on neither side; the authored name is not
 addressable in either engine. What _was_ wrong is that `Map.addSpawn` also wrote an upstream-styled
 `Name`/`Pos`/`Creatures` trio that nothing reads — two homes for one name, and the wrong one for any future
@@ -130,4 +130,4 @@ synthetic combinations plus 1,821 real-point cases, the rest-interrupt path over
 `UpdateSpawns`/`SpawnsAlive` over 96 state combinations, and the dice (`RNG.js` ↔ `RNG.h`) over 2,502
 assertions — 2,000 golden stream draws and 100/100 coverage of the draw range over 200,000 draws.
 `restenemy.2da` and `spawn.2da` do not exist: rest encounters come from the ARE's embedded `RestHeader`
-(`AREImporter.cpp:1525`) and groups only from `spawngrp.2da` (`Map.cpp:61`).
+(`AREImporter.cpp:1516`) and groups only from `spawngrp.2da` (`Map.cpp:61`).
