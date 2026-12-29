@@ -11,6 +11,7 @@ import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point } from "@gemrb-js/formats/core/Region.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
+import { gameProfile } from "../games/index.js";
 import { buttonSetPicture } from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBGEE, isIWDEE, usesBG2GUI } from "./GameCheck.js";
 import { createButton, createWindowLabel } from "./GUIClasses.js";
@@ -243,15 +244,16 @@ export function runStartBG1EE(svc) {
 		Log(LogLevel.ERROR, "Start", "RunStartBG1EE: START window 7 is unavailable");
 		return null;
 	}
-	// Port deviation (rule 25; STARTVER-1): upstream's 100 px (640–740) cut the name to its first letters.
-	// 200 px, the width of the panel under it, hold the name; the version is on the page of the options too.
+	// Port deviation (rule 25; STARTVER-1, STARTVER-2): upstream's 100 px (640–740) cut the name to its first letters.
+	// Keep the full name and version centred over the campaign description.
+	const [x, y, w, h] = gameProfile(svc).startVersion ?? [640, 35, 100, 25];
 	createWindowLabel(
 		window,
 		0x0fff0000,
-		596,
-		35,
-		200,
-		25,
+		x,
+		y,
+		w,
+		h,
 		"REALMS",
 		svc.GEMRB_VERSION ?? "",
 		IE_FONT_SINGLE_LINE | IE_FONT_ALIGN_CENTER,

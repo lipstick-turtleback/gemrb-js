@@ -22,7 +22,8 @@ const ROOT = fileURLToPath(new URL("..", import.meta.url));
  * @type {Record<string, string[]>}
  */
 export const MAY_USE = {
-	engine: ["formats"],
+	engine: ["formats", "game-profiles"],
+	"game-profiles": [],
 	"finer-pictures": ["engine", "sdl", "shadow-finder", "upscalers"],
 	formats: [],
 	host: ["engine", "sdl"],

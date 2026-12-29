@@ -8,6 +8,36 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-29T09:34Z · IWD:EE trade and exploration
+
+[Audit](archive/audits/audit-ee-trade-2026-12-29.md)
+
+| id         | sev | port location        | oracle cite           | finding                                                                          | status                                                                     |
+| ---------- | --- | -------------------- | --------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| IWDINV-1   | P3  | StatDetails.js       | bg2/GUIINV.py:27–36   | The BG overlay was absent and numbers missed the painted recesses.               | fixed 2026-12-29, stat-details.test.js                                     |
+| IWDTRADE-1 | P3  | GUISTORE.js          | GUISTORE.py:1577–1579 | Gold missed its inset and Done remained off-centre after removing its neighbour. | fixed 2026-12-29, per-game-corrections.install.test.js and iwdee-shop-item |
+| IWDMODAL-1 | P2  | unhardcoded/iwdee.js | Actor.cpp:1634–1652   | The search, song and turning messages pointed past the last IWD string.          | fixed 2026-12-29, r2275-iwdee-profile.test.js                              |
+
+## 2026-12-28T22:10Z · First-run settings and IWD:EE saves
+
+| id           | sev | port location             | oracle cite                 | finding                                                                         | status                                                       |
+| ------------ | --- | ------------------------- | --------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| EXTRATITLE-1 | P3  | GUIOPTExtra.js            | GUIOPTExtra.py:85–87        | A 30 px title was drawn in a 20 px box.                                         | fixed 2026-12-28, r1460-guioptextra.test.js                  |
+| STARTVER-2   | P3  | Start.js                  | Start.py:81–82              | The BG1:EE campaign chooser cut off the version number.                         | fixed 2026-12-28, r2104-round14-pins.test.js                 |
+| IWDPORT-1    | P3  | PortraitWindow.js         | CREImporter.cpp:879–884     | The small portrait could be absent after reload.                                | fixed 2026-12-28, portrait-frames.test.js                    |
+| EESETTINGS-1 | P3  | GUIOPTExtra.js            | GUICommonWindows.py:275–286 | Narrow screens offered snapping and Hidden options repeated dedicated switches. | fixed 2026-12-28, r1460-guioptextra.test.js                  |
+| PAUSEPIC-1   | P3  | pictures/page/settings.js | Interface.cpp:4076–4101     | The combat fixture hid all four first-run triggers on the settings page.        | fixed 2026-12-28, pictures.test.js and stored-config.test.js |
+
+## 2026-12-28T21:44Z · IWD:EE windows
+
+[Audit](archive/audits/audit-iwdee-windows-2026-12-28.md)
+
+| id          | sev | port location                                  | oracle cite            | finding                                                                            | status                                                 |
+| ----------- | --- | ---------------------------------------------- | ---------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| IWDPLACE-1  | P3  | game-profiles/src/iwdee.js, GUIMG.js, GUIPR.js | GUIMG.py:106–138       | Copied places overflowed the portrait and spell pages and left blank journal tabs. | fixed 2026-12-28, per-game-corrections.install.test.js |
+| IWDOPT-1    | P3  | GUIOPT.js, GUIOPTExtra.js                      | GUIOPT.py:315–323      | Two switches shared one position and captions missed their gems.                   | fixed 2026-12-28, per-game-corrections.install.test.js |
+| ENHCANCEL-1 | P3  | GUIOPTExtra.js                                 | GUIOPTExtra.py:324–325 | Cancel left live changes behind in IWD:EE.                                         | fixed 2026-12-28, r1460-guioptextra.test.js            |
+
 ## 2026-12-27T22:43Z · IWD2 window resources
 
 [Window audit](archive/audits/audit-iwd2-window-content-2026-12-27.md)

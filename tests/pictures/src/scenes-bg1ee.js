@@ -4,6 +4,7 @@
 import {
 	cast,
 	click,
+	clicks,
 	explore,
 	key,
 	play,
@@ -30,6 +31,13 @@ export const BG1EE = [
 		key("m"),
 		...settle(),
 	]),
+	one(
+		"bg1-autopause",
+		"BG1:EE auto-pause settings",
+		"bg1-candlekeep",
+		[key("o"), play(200), ...clicks("GAMEPLAY", "AUTO-PAUSE"), ...settle()],
+		{ firstRun: true },
+	),
 	one("bg1-options", "BG1:EE: options", "bg1-candlekeep", [key("o"), ...settle()]),
 	one(
 		"bg1-candlekeep",

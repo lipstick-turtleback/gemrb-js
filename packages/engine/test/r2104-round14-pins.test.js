@@ -93,6 +93,7 @@ test("CGR14-1: the BG:EE start window loads its own theme (bg2/Start.py:113)", (
 	assert.ok(built, "window 7 was built");
 	assert.deepEqual(music, ["oldthm.mus"], "Start.py:113 — the start screen's theme");
 	// STARTVER-1: upstream's 100 px cut the name of the engine; the middle, 690–696, stays.
-	const { x, w } = labels[0].frame;
-	assert.deepEqual([x, w], [596, 200]);
+	const { x, y, w, h } = labels[0].frame;
+	assert.deepEqual([x + w / 2, y + h / 2], [696, 47]);
+	assert.ok(w >= 241 && h >= 30);
 });

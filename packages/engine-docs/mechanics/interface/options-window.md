@@ -9,6 +9,21 @@ quit-confirmation (`:5`) and the GemRB-extras hidden-options page. The oracle is
 `GUIScripts/GUIOPT.js`, `GUIOPTControls.js` and `GUIOPTExtra.js` (PST has its own `pst/GUIOPT.js` for a
 different page set).
 
+## Icewind Dale Enhanced Edition
+
+IWDOPT-1 uses the [game profile](../runtime/per-game-corrections.md) for the extra switches (GUIOPT.py:144–168,315–323,365).
+Zoom, hit points, maximum hit points, sneak attacks and extra difficulty damage use the same dictionary as Hidden options.
+Bonus experience follows the damage setting (Actor.cpp:1595–1605 for difficulty, Actor.js handles the linked reward).
+The separate XP and cosmetic attack switches are disabled. The irreversible nightmare switch stays under Hidden options.
+
+The gem, its caption and the help target share a row on both versions of GUIOPT 10. In all three Enhanced Editions a caption also
+toggles its editable gem. Cancel restores the opening GUIEnhancements mask and Done saves it (ENHCANCEL-1,
+a deviation from GUIOPTExtra.py:74–76,324–325). The snap switch is unavailable at widths up to 800 pixels
+(GUICommonWindows.py:275–286). Hidden options omit keys already bound by the profile.
+The hidden settings header uses at least one full font line around its original midline
+(EXTRATITLE-1, GUIOPTExtra.py:85–87).
+Unrecognized keys stay visible but read-only in these editions, with no writes on Cancel.
+
 ## One value, one store
 
 Every gameplay setting the pages touch lives in the GUI dictionary (`core->GetDictionary()`). Three
@@ -94,8 +109,10 @@ wheel keeps its speed. The step also counts for a span of time rather than a dra
 ## The first settings of the page
 
 The engine's defaults are upstream's `defaults.ini`. The browser page lays its own choice over them for a
-visitor who has stored nothing yet (`FIRST_CONFIG`, `apps/game/boot/stored-config.js`, owner request, FIRSTSET-1):
+visitor who has stored nothing yet (`FIRST_CONFIG`, `packages/host/src/config.js`, owner request, FIRSTSET-1):
 
+- GemRB's standard six enhancement bits (63) keep the portrait pane in place. Tooltips show shortcuts.
+  Critical hits leave the view steady. Story and Nightmare modes start off. Saved settings take priority.
 - **A pause** when an enemy appears, a trap is found, a member is seriously wounded or dies. In 20 seconds of
   two fights "attacked" would have stopped the game 14 and 28 times, "hit" 13 and 14, "end of round" 4 and 10,
   "weapon unusable" 0 and 5 times; those stay off.

@@ -4,18 +4,21 @@ import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
 import { bootEngine, CHU_CONTROL, extToType, parseChu } from "@gemrb-js/engine";
-import { bg2ee } from "@gemrb-js/engine/games/bg2ee.js";
-import { bgee } from "@gemrb-js/engine/games/bgee.js";
+import { bg2ee } from "@gemrb-js/game-profiles/bg2ee.js";
+import { bgee } from "@gemrb-js/game-profiles/bgee.js";
+import { iwdee } from "@gemrb-js/game-profiles/iwdee.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 
 const GAMES = {
+	iwdee: { folder: gameFolder("Icewind Dale Enhanced Edition/"), profile: iwdee },
 	bg2ee: { folder: gameFolder("Baldur's Gate II Enhanced Edition/"), profile: bg2ee },
 	bgee: { folder: gameFolder("Baldur's Gate Enhanced Edition/"), profile: bgee },
 };
 const skip =
 	process.env.GRB_TEST_EE !== "1" ||
-	Object.values(GAMES).some(({ folder }) => !existsSync(`${folder}chitin.key`));
+	[GAMES.bg2ee, GAMES.bgee].some(({ folder }) => !existsSync(`${folder}chitin.key`));
 
+// A missing optional installation must not suppress the other games.
 const none = () => {};
 const quiet = {
 	warning: none,
@@ -59,6 +62,7 @@ const PAGES = {
 	records: ["GUIREC", 2],
 	journal: ["GUIJRNL", 2],
 	storeBuy: ["GUISTORE", 2],
+	storeItem: ["GUISTORE", 12],
 	menu: ["GUIOPT", 2],
 	video: ["GUIOPT", 6],
 	sound: ["GUIOPT", 7],
@@ -121,7 +125,9 @@ test("the hints of BG1:EE are those of BG2:EE's table, which its own table no lo
 });
 
 for (const [type, { profile }] of Object.entries(GAMES)) {
-	test(`every moved control of ${type} exists and stays inside its window`, { skip }, async () => {
+	test(`every moved control of ${type} exists and stays inside its window`, {
+		skip: process.env.GRB_TEST_EE !== "1" || !existsSync(GAMES[type].folder + "chitin.key"),
+	}, async () => {
 		const eng = await boot(type);
 		assert.equal(eng.gameType, type);
 		let checked = 0;
@@ -165,6 +171,24 @@ for (const [type, { profile }] of Object.entries(GAMES)) {
 				);
 				assert.ok(x <= own.x && x > own.x - 10, `${pack} ${at} stays near its place`);
 			}
+		}
+		if (type === "iwdee") {
+			for (const [page, list] of Object.entries(profile.optionRows)) {
+				const [pack, id] = PAGES[page];
+				const chu = parseChu(eng.scheduler.getBytesSync(pack, extToType("chu")), pack);
+				const w = chu.windows.find((w) => w.windowId === id);
+				const controls = chu.controls.slice(
+					w.firstControlIndex,
+					w.firstControlIndex + w.controlCount,
+				);
+				for (const [box, buddy, name] of list)
+					for (const cid of [box, buddy, 0x10000000 + name])
+						assert.ok(
+							controls.some((c) => c.controlId === cid),
+							page + " control " + cid,
+						);
+			}
+			for (const ref of Object.values(profile.texts)) assert.ok(eng.getString(ref), "text " + ref);
 		}
 		assert.ok(checked > 100, `${checked} places`);
 	});

@@ -1,0 +1,286 @@
+// SPDX-License-Identifier: GPL-2.0-or-later
+// Port deviation (owner request, IWDPLACE-1, IWDOPT-1). IWD:EE shares control
+// numbers with the other editions, but its art and string table are independent.
+import { EE_BAR_FRAMES, EE_CORRECTIONS, label, textBars } from "./ee.js";
+
+// GUIOPT 10: the help hit area must always follow its caption. The auto-pause
+// columns start on different rows. Enhancements keeps only the first seven.
+const rows = [
+	[1, 17, 5],
+	[2, 18, 6],
+	[3, 19, 7],
+	[4, 20, 8],
+	[5, 21, 9],
+	[13, 22, 11],
+	[25, 24, 22],
+	[26, 27, 27],
+	[31, 33, 28],
+	[34, 30, 31],
+	[37, 36, 34],
+];
+function switches(enhancements) {
+	return rows.slice(0, enhancements ? 7 : 11).flatMap(([box, buddy, name], i) => {
+		const right = i % 2;
+		const x = right ? 743 : 351;
+		const y = enhancements
+			? 175 + Math.floor(i / 2) * 62
+			: i === 10
+				? 136
+				: 136 + (Math.floor(i / 2) + 1 - right) * 55;
+		return [
+			[box, x, y - 16, 32, 32],
+			...[buddy, label(name)].map((id) => [id, x - 304, y - 26, 292, 52]),
+		];
+	});
+}
+const gameplay = [
+	...[
+		[1, 21, 7],
+		[3, 23, 9],
+		[2, 22, 8],
+		[12, 24, 12],
+	].flatMap(([id, buddy, name], i) => {
+		const y = 136 + i * 39;
+		return [
+			[id, null, y, null, 39],
+			[buddy, 58, y],
+			[label(name), 58, y],
+		];
+	}),
+	// Keep the gap between each caption and gem uniform across all three columns.
+	...[
+		[27, 17],
+		[25, 14],
+		[46, 44],
+		[60, 53],
+		[44, 42],
+		[48, 48],
+		[52, 49],
+		[62, 54],
+		[54, 50],
+		[56, 51],
+		[58, 52],
+	].flatMap(([buddy, name], i) =>
+		[buddy, label(name)].map((id) => [id, 49 + 248 * Math.floor(i / 4), null, 194]),
+	),
+];
+const voices = [
+	...[5, 6, 7].map((id) => [id, null, 145, 32, 32]),
+	...[21, label(54), 57, label(55)].map((id) => [id, null, 244, 300]),
+	...[0, 1, 2].flatMap((i) => [
+		[8 + i, null, 299 + i * 42],
+		[58 + i, null, 299 + i * 42],
+		[label(48 + i), null, 298 + i * 42],
+		[label(60 + i), null, 298 + i * 42],
+	]),
+];
+// The list of portraits is below the picture in each half, even with no files.
+const custom = (small) => [
+	{ label: label(11), alone: [49, 106, 190, 268], beside: [49, 106, 190, 268] },
+	{ label: label(small), alone: [450, 106, 296, 96], beside: [450, 106, 296, 96] },
+];
+const choice = [170, 152, 210, 330];
+const large = [253, 106, 171, 268];
+const small = [762, 106, 61, 96];
+const help = [5, 6];
+/** @type {import("./index.js").GameProfile} */
+export const iwdee = Object.freeze({
+	corrections: new Set([
+		...EE_CORRECTIONS.filter((id) => id !== "BOOKLABEL-1"),
+		"BG2PAGES-1",
+		"IWDPORT-1",
+	]),
+	// GUIOPT.py:144–168,315–323,365: additional controls shipped in these pages.
+	optionRows: {
+		video: [[36, 35, 26, "Zoom Lock", 40771]],
+		gameplay: [
+			[53, 52, 49, "HP Over Head", 40197],
+			[55, 54, 50, "Maximum HP", 40292],
+			[57, 56, 51, "3E Thief Sneak Attack", 40199],
+			[
+				59,
+				58,
+				52,
+				null,
+				"Nightmare mode is available in Hidden options. It cannot be reversed during play.",
+			],
+			[61, 60, 53, null, "The damage setting also disables bonus experience."],
+			[
+				63,
+				62,
+				54,
+				"Suppress Extra Difficulty Damage",
+				"Disable both extra damage and bonus experience above Core Rules.",
+			],
+		],
+		feedback: [[43, 42, 42, null, "Only attacks made by the engine are shown."]],
+	},
+	optionHelp: {
+		77525: "Color the markers beneath party members.",
+		102477: "Ask before removing a spell from the spellbook.",
+	},
+	optionsSprite: "GUIBUTWT",
+	barFrames: EE_BAR_FRAMES,
+	sliderEnds: { GUISLDR: 234 },
+	bars: {
+		GUICG: { "7:40": [806, 100, 440], "18:5": [804, 445, 150] },
+		GUIREC: { "19:5": [804, 445, 150] },
+	},
+	textMargins: {
+		GUIOPT: {
+			"6:33": help,
+			"7:14": help,
+			"8:40": help,
+			"9:28": help,
+			"10:15": help,
+			"12:16": help,
+		},
+		GUICG: {
+			"0:9": [6, 4],
+			"1:5": [6, 4],
+			"4:29": [3, 6],
+			"6:19": [4, 8],
+			"7:41": [5, 5],
+			"16:27": [5, 5],
+			"17:27": [5, 5],
+			"19:50": [5, 6],
+			"21:4": [4, 6],
+		},
+		GUIREC: {
+			"2:45": [4, 6],
+			"3:110": [4, 2],
+			"7:22": [4, 8],
+			"8:41": [5, 4],
+			"11:2": [6, 2],
+			"13:2": [4, 6],
+			"20:8": [5, 6],
+		},
+		GUIINV: { "6:8": [4, 3] },
+		GUISTORE: { "7:12": [5, 5] },
+	},
+	modalMessages: {
+		DETECTTRAPS: [34619, 34620],
+		TURNUNDEAD: [34621, 34622],
+		BARDSONG: [34624, 34625],
+	},
+	// IWDINV-1: the four recesses are part of the background, no separate overlay.
+	inventoryEmblems: { ac: [560, 106], hp: [559, 218], thac0: [559, 333], damage: [560, 445] },
+	places: {
+		storeItem: [[4, 317, null]],
+		storeBuy: [
+			[label(42), 719, 66, 108, 42],
+			[label(46), 469, 119, 358, 20],
+		],
+
+		menu: [[label(11), null, 130]],
+		extras: [[3, 125, 70, 407, 68]],
+		gameplay,
+		voices,
+		feedback: [38, 41, 43, 10, 12, 13, 11, 14, 15].map((id, i) => [
+			id,
+			null,
+			[243, 342, 400][Math.floor(i / 3)],
+			32,
+			32,
+		]),
+		pause: switches(false),
+		enhancements: switches(true),
+		sound: [[13, 282, 406]],
+		journal: [
+			[5, 388, 114, 144, 28],
+			[label(10), 321, 103, 222, 40],
+		],
+		inventory: textBars(
+			[77, 78, 79, 80].map((id, i) => [id, 81 + i, i === 3 ? 606 : 605, 810, 86]),
+		),
+		records: textBars([
+			[53, 57, 92, 321, 74],
+			[54, 58, 92, 321, 74],
+			[55, 59, 602, 825, 74],
+			[56, 60, 602, 825, 74],
+		]),
+	},
+	portraits: {
+		creation: [775, 171, 210, 330],
+		creationChoice: choice,
+		choice,
+		creationCustom: large,
+		creationCustomSmall: small,
+		custom: large,
+		customSmall: small,
+		record: [351, 104, 171, 268],
+		dualClass: [136, 191, 177, 243],
+	},
+	customPortraitTexts: { GUICG: custom(9), GUIREC: custom(8) },
+	preparedSlots: 18,
+	mageSlots: 32,
+	versionRise: 54,
+	barMiddles: { creation: 39, levelUp: 195 },
+	levelUpShift: -21, // POINTBAR-1: keep the proficiency bar clear of the vertical frame.
+	unusedVideo: [
+		[3, label(1), 37, 17203, "Set the brightness on your screen."],
+		[22, label(22), 38, 17204, "Text uses the size of the original windows."],
+		[13, 12, 16, 93703, "The game draws its own cursor."],
+		[14, label(23), 17, null, "The entire picture scales together."],
+	],
+	captions: {
+		GUIBASE: { "8:48": 2241, "10:28": 31875, "10:31": 37855, "10:34": 37851, "12:15": 37857 },
+	},
+	texts: {
+		10574: 24887,
+		34586: 11941,
+		34881: 18622,
+		44002: 24891,
+		45202: 34588,
+		45228: 34589,
+		45485: 34592,
+		45486: 34593,
+		45487: 34594,
+		45488: 34595,
+		48806: 34613,
+		51881: 26291,
+		51882: 26287,
+		51883: 26288,
+		53602: 34633,
+		53604: 34634,
+		53605: 34635,
+		54352: 34644,
+		54692: 34653,
+		55372: 34659,
+		55374: 34661,
+		55375: 26243,
+		55376: 26328,
+		55488: 34664,
+		56910: 34668,
+		56911: 34669,
+		57354: 37855,
+		57669: 34671,
+		58171: 34672,
+		60420: 34675,
+		61256: 34686,
+		61265: 34687,
+		61355: 34690,
+		61434: 34696,
+		61560: 17092,
+		61932: 34699,
+		62016: 34700,
+		63668: 34711,
+		63745: 34712,
+		63817: 34713,
+		63818: 11960,
+		71175: 34729,
+		72873: 34735,
+		72874: 34736,
+		74260: 34762,
+		74261: 34763,
+		74270: 34772,
+		77517: 17153,
+		77522: 816,
+		77524: 37863,
+		80749: 37842,
+		80751: 37844,
+		93703: 34783,
+		55373: 34660,
+		102476: 37868,
+	},
+});

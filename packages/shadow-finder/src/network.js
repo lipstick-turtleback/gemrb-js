@@ -11,6 +11,7 @@ export const CHANNELS = 6;
  * eighth. Most of the work is at the picture's own size, so the large one is wider only where the picture is small.
  */
 export const SIZES = {
+	mini: [6, 8, 12, 16],
 	small: [12, 16, 24, 32],
 	normal: [24, 32, 48, 64],
 	large: [24, 32, 64, 128],

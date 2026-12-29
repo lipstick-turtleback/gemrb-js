@@ -15,7 +15,8 @@
 		"./src/plugins/*Player/*Player.js"
 	],
 	"dependencies": {
-		"@gemrb-js/formats": "*"
+		"@gemrb-js/formats": "*",
+		"@gemrb-js/game-profiles": "*"
 	},
 	"devDependencies": {
 		"@gemrb-js/platform-node": "*",

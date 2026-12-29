@@ -451,3 +451,37 @@ and records missing controls separately from exceptions.
 Keep the two exceptions to CHUImporter.cpp:305–309 and :347–350 in the [game profile](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md).
 The [resource audit](archive/audits/audit-iwd2-window-content-2026-12-27.md) found a title drawn with button pictures and two missing animations.
 Use the game's other heading font and default scroll bar frames while retaining supplied replacements and the original control rectangles.
+
+## 2026-12-28 · Independent profiles and IWD:EE windows
+
+At the owner's request the corrections moved to a dependency-free workspace,
+[game-profiles](../../packages/game-profiles/src/index.js). Only the engine adapter looks up a game.
+IWD:EE no longer inherits future BG2:EE edits. The [window audit](archive/audits/audit-iwdee-windows-2026-12-28.md)
+led to [separate measurements](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md)
+and [settings bindings](../../packages/engine-docs/mechanics/interface/options-window.md).
+
+## 2026-12-28 · Check the first session in all three Enhanced Editions
+
+The [picture runner](../../tests/pictures/README.md) selects one installation with
+`--game`. The Easthaven recipe exercises the same save and reload path as the
+Baldur's Gate scenes. That exposed missing small portraits (IWDPORT-1).
+Use the [profile fallback](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md)
+only when needed. The three auto-pause pictures use the shared
+[first-run settings](../../packages/engine-docs/mechanics/interface/options-window.md)
+so combat timing overrides cannot hide enabled switches. The four triggers are a
+host preference. BG2:EE's UI.menu supplies no corresponding fallback mask.
+
+The measurements also caught an undersized heading and a clipped BG1:EE
+version label. Keep the title on its midline and put the campaign chooser
+frame in the BG1:EE profile. The IWD2 combat test confirmed that the first-run
+preferences must be explicit. Generic host callers retain their engine settings.
+
+## 2026-12-29 · Test populated shops and thief actions
+
+The [trade audit](archive/audits/audit-ee-trade-2026-12-29.md) uses the same
+saved-party and StartStore actions as the BG scenes. Require the intended
+window and exercise the action bar for thief abilities. The stock game
+determines availability, prices and results. The [inventory](../../packages/engine-docs/mechanics/interface/records-and-names.md)
+and [search](../../packages/engine-docs/mechanics/characters/thieving.md) pages describe
+the IWD:EE profile corrections. The IWD shops checked have no stealing tab.
+Keep picking pockets and shop theft separate.

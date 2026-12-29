@@ -148,9 +148,12 @@ const FIRST_EXTRA_SPELL = 300;
 const MOST_SLOTS = 24;
 const MOST_SPELLS = 40; // two more rows fit under the three of the CHU
 
+// Port deviation (IWDPLACE-1): some books have a complete three-row grid.
+export const preparedCount = (svc) => gameProfile(svc).preparedSlots ?? PAGE_SLOTS;
+
 /** The control of a prepared slot, also one added by layoutPreparedRow. */
-export function preparedSlot(win, i) {
-	return win?.getControl(i < PAGE_SLOTS ? 3 + i : FIRST_EXTRA_SLOT + i) ?? null;
+export function preparedSlot(win, i, svc) {
+	return win?.getControl(i < preparedCount(svc) ? 3 + i : FIRST_EXTRA_SLOT + i) ?? null;
 }
 
 /**
@@ -164,14 +167,14 @@ export function preparedSlot(win, i) {
  */
 export function layoutPreparedRow(win, wanted, svc) {
 	const strip = gameProfile(svc).bookStrip;
-	if (!win || !strip) return PAGE_SLOTS;
+	if (!win || !strip) return preparedCount(svc);
 	const count = Math.min(Math.max(wanted, PAGE_SLOTS), MOST_SLOTS);
 	if (wanted > MOST_SLOTS)
 		Log(LogLevel.WARNING, "GUIMG", "{} prepared spells, the page shows {}", wanted, MOST_SLOTS);
 	const step = Math.trunc((strip.width - 54) / (count - 1));
 	let shown = 0;
 	for (let i = 0; i < MOST_SLOTS; i++) {
-		let slot = preparedSlot(win, i);
+		let slot = preparedSlot(win, i, svc);
 		if (!slot && i >= count) break;
 		if (!slot) {
 			slot = createButton(win, FIRST_EXTRA_SLOT + i, 0, strip.row, 54, 54, svc);
@@ -187,9 +190,16 @@ export function layoutPreparedRow(win, wanted, svc) {
 	return shown;
 }
 
+// IWDPLACE-1: the fourth row of each page is already in this layout.
+// The sorcerer window still has the smaller grid (GUIMG.py:133–138).
+function mageSlots(win, svc) {
+	const count = gameProfile(svc).mageSlots;
+	return count && win?.getControl(26 + count) ? count : getGuiSpellButtonCount(svc);
+}
+
 /** The control of a known spell, also one added by addKnownRows. */
 function knownSpellButton(win, i, svc) {
-	const authored = getGuiSpellButtonCount(svc);
+	const authored = mageSlots(win, svc);
 	return win?.getControl(i < authored ? 27 + i : FIRST_EXTRA_SPELL + i) ?? null;
 }
 
@@ -200,7 +210,7 @@ function knownSpellButton(win, i, svc) {
  * @returns {number} how many buttons the page has now
  */
 function addKnownRows(win, wanted, svc) {
-	const authored = getGuiSpellButtonCount(svc);
+	const authored = mageSlots(win, svc);
 	if (!win || !corrects(svc, "BOOKROOM-1")) return authored;
 	if (wanted > MOST_SPELLS)
 		Log(LogLevel.WARNING, "GUIMG", "{} known spells, the page shows {}", wanted, MOST_SPELLS);
@@ -210,7 +220,8 @@ function addKnownRows(win, wanted, svc) {
 			if (i >= wanted) break;
 			// eight more on the left page, then eight on the right, under the third row's columns
 			const extra = i - authored;
-			const above = win.getControl(27 + (extra < 8 ? 8 : 20) + (extra % 4)).frame;
+			const perPage = authored / 2;
+			const above = win.getControl(27 + (extra < 8 ? perPage : authored) - 4 + (extra % 4)).frame;
 			const y = above.y + 62 * (1 + Math.trunc((extra % 8) / 4));
 			const button = createButton(win, FIRST_EXTRA_SPELL + i, above.x, y, 54, 54, svc);
 			button.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
@@ -294,7 +305,7 @@ export function initMageWindow(window, svc) {
 
 	// the twelve memorized-spell slots (:95–104)
 	if (!sorcerer) {
-		for (let i = 0; i < 12; i++) {
+		for (let i = 0; i < preparedCount(svc); i++) {
 			const slot = window.getControl(3 + i);
 			if (!slot) continue;
 			// SetBorder(0, {0,0,0,64}, 0, 1) — the locked slot's grey frame.
@@ -309,7 +320,7 @@ export function initMageWindow(window, svc) {
 	// BG2:EE repositions the 4x3 grid to a row at the bottom of the book (:106–124)
 	if (corrects(svc, "BOOKROOM-1")) {
 		if (sorcerer && corrects(svc, "SORCBOOK-1")) layoutSorcererBook(window);
-		for (let i = 0; !sorcerer && i < 12; i++) {
+		for (let i = 0; !sorcerer && i < preparedCount(svc); i++) {
 			const slot = window.getControl(3 + i);
 			if (!slot) continue;
 			// "the bam isn't centered, so let's cheat" (:123)
@@ -317,16 +328,17 @@ export function initMageWindow(window, svc) {
 		}
 
 		// some extra slot button, sorcerer button and a label on a button (:126–131)
-		deleteControl(window, 51);
+		if (mageSlots(window, svc) === getGuiSpellButtonCount(svc)) deleteControl(window, 51);
 		if (sorcerer) {
 			deleteControl(window, levels === LATER_LEVELS ? 59 : 55);
-		} else {
+		} else if (corrects(svc, "BOOKLABEL-1")) {
 			placePreparedLabel(window); // GUIMG.py:131 deletes the word instead
 		}
 	}
 
 	// the known-spell (book) buttons (:133–138)
-	for (let i = 0; i < getGuiSpellButtonCount(svc); i++) {
+	const count = mageSlots(window, svc);
+	for (let i = 0; i < count; i++) {
 		const bookButton = window.getControl(27 + i);
 		if (!bookButton) continue;
 		bookButton.setFlags(ButtonFlags.NO_IMAGE, BitOp.SET);
@@ -368,7 +380,7 @@ export function updateMageWindow(win = mageWindow, svc) {
 		// confirmation, an unspent one unmemorizes straight away
 		const slots = layoutPreparedRow(win, Math.max(maxMemCnt, memCnt), svc);
 		for (let i = 0; i < slots; i++) {
-			const slot = preparedSlot(win, i);
+			const slot = preparedSlot(win, i, svc);
 			if (!slot) continue;
 			if (i < memCnt) {
 				const ms = getMemorizedSpell(gs, pc, SPELL_TYPE, level, i);

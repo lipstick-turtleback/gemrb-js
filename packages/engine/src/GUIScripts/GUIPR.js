@@ -59,7 +59,13 @@ import {
 	getPlayerName,
 } from "./GUICommon.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
-import { centreSpellTitle, layoutPreparedRow, placePreparedLabel, preparedSlot } from "./GUIMG.js";
+import {
+	centreSpellTitle,
+	layoutPreparedRow,
+	placePreparedLabel,
+	preparedCount,
+	preparedSlot,
+} from "./GUIMG.js";
 import { hasSorcererBook } from "./Spellbook.js";
 import { levelLabels } from "./StatDetails.js";
 
@@ -114,7 +120,7 @@ export function initPriestWindow(window, svc) {
 	}
 
 	// the twelve memorized-spell slots (:52–68)
-	for (let i = 0; i < 12; i++) {
+	for (let i = 0; i < preparedCount(svc); i++) {
 		const slot = window.getControl(3 + i);
 		// SetBorder(0, {0,0,0,64}, 0, 1) — the locked slot's grey frame.
 		slot.setBorder(0, new Color(0, 0, 0, 64), false, true);
@@ -166,7 +172,7 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 	const memCnt = pc ? getMemorizedSpellsCount(gs, pc, SPELL_TYPE, level, false) : 0;
 	const slots = layoutPreparedRow(win, Math.max(maxMemCnt, memCnt), svc);
 	for (let i = 0; i < slots; i++) {
-		const slot = preparedSlot(win, i);
+		const slot = preparedSlot(win, i, svc);
 		// the sorcerer's page hides the slots entirely (:101–105)
 		slot.setFlags(ViewFlags.Invisible | ViewFlags.Disabled, sorcerer ? BitOp.OR : BitOp.NAND);
 		if (sorcerer) continue;

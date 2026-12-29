@@ -1,0 +1,200 @@
+{
+	"id": "iwdee-pickpocket",
+	"set": "iwdee",
+	"title": "Picking Erevain's pockets at the inn",
+	"game": "iwdee",
+	"save": "iwdee-inn",
+	"recipe": {
+		"party": ["Pip", "Brogan", "Aelis", "Selune"],
+		"level": 6,
+		"gold": 415,
+		"member": {
+			"Pip": {
+				"portrait": "HAMT_",
+				"stats": {
+					"IE_TRAPS": 80,
+					"IE_PICKPOCKET": 75,
+					"IE_HIDEINSHADOWS": 95,
+					"IE_STEALTH": 95
+				}
+			},
+			"Brogan": {
+				"portrait": "HMF_"
+			},
+			"Aelis": {
+				"portrait": "DFF_"
+			},
+			"Selune": {
+				"portrait": "HFW_"
+			}
+		},
+		"id": "iwdee-inn",
+		"about": "After dark at the Easthaven inn",
+		"area": "AR1008",
+		"at": [530, 282],
+		"hour": 22
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g, i) => g.select(g.pcs[i])",
+			"with": 0
+		},
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"play": 500
+		},
+		{
+			"run": "(g) => { g.beforeTheft = g.pcs[0].inventory.Slots.filter(Boolean).length; }"
+		},
+		{
+			"click": {
+				"action": 1
+			}
+		},
+		{
+			"mouse": {
+				"actor": "Erevain"
+			}
+		},
+		{
+			"play": 200
+		},
+		{
+			"click": {
+				"actor": "Erevain"
+			}
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 3600
+		},
+		{
+			"run": "(g) => { if (g.pcs[0].inventory.Slots.filter(Boolean).length <= g.beforeTheft) throw new Error(\"no item entered the thief's pack\"); }"
+		}
+	],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 0,
+			"type": "Button",
+			"frame": {
+				"x": 809,
+				"y": 38,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 3,
+			"type": "Button",
+			"frame": {
+				"x": 809,
+				"y": 90,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		}
+	],
+	"log": [
+		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
+		"warning: [state:Game] EnterGame: no Game module ported for iwdee",
+		"warning: [state:Game] GameExpansion: no Game module ported for iwdee"
+	]
+}

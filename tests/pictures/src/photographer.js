@@ -29,8 +29,9 @@ async function openPage(chromium, profile, [width, height]) {
 		args: LAUNCH_ARGS,
 	});
 	await context.addInitScript((settings) => {
-		if (localStorage.getItem("grb.config.ini") === null)
-			localStorage.setItem("grb.config.ini", settings);
+		if (new URLSearchParams(location.search).has("firstRun"))
+			localStorage.removeItem("grb.config.ini");
+		else localStorage.setItem("grb.config.ini", settings);
 	}, SETTINGS);
 	await context.addInitScript(holdTheDice);
 	const page = context.pages()[0];
@@ -169,6 +170,7 @@ async function take(chromium, profile, url, game, save, scene) {
 		await page.addInitScript(holdTheClock, { start: TODAY, seed: 1 });
 		await page.addInitScript({ content: `window.__grbCreateMeasure = ${createMeasure}` });
 		const query = { frame: scene.frame.join("x") };
+		if (scene.firstRun) query.firstRun = "1";
 		const target = new URL(save ?? address(url, game, {}));
 		for (const [key, value] of Object.entries(query)) target.searchParams.set(key, value);
 		await page.goto(target.href, { waitUntil: "domcontentloaded" });
@@ -182,7 +184,7 @@ async function take(chromium, profile, url, game, save, scene) {
 		const png = scene.moments
 			? await strip(context, page, scene, note)
 			: await page.screenshot({ clip: await page.locator("#view").boundingBox() });
-		const seen = await page.evaluate(() => window.__stage.report());
+		const seen = await page.evaluate((expected) => window.__stage.report(expected), scene.expected);
 		writeFileSync(join(PICTURES, `${scene.id}.png`), png);
 		encodeWebp(join(PICTURES, `${scene.id}.png`));
 		const lines = [...log].map(([line, times]) => (times > 1 ? `${line} (×${times})` : line));

@@ -220,9 +220,7 @@ trigger-stamping on the object.
 
 **`FindTraps` BCS action** (`Actions.cpp:6025–6031`): non-Actor bail, else
 `actor->SetModal(Modal::DetectTraps)` — a **pure modal-state setter**, no
-detection anywhere in the action, and there is no opcode or other automatic
-detector in the tree (`SetTrapDetected` is called only from
-`Highlightable.cpp:234`). The modal itself (`Actor::SetModal`
+detection anywhere in the action, and no spell assignment. The modal itself (`Actor::SetModal`
 `Actor.cpp:6557–6614`, `Modal::DetectTraps` passes validation as a no-op
 case; `ModalSpellSkillCheck` `Actor.cpp:11009–11034` returns false when
 `Modified[IE_TRAPS] <= 0` (`:11019–11021`); the `Modal.Spell` re-cast machinery
@@ -230,7 +228,13 @@ case; `ModalSpellSkillCheck` `Actor.cpp:11009–11034` returns false when
 drives a GUI search cursor; the engine ports it
 in `core/Scriptable/Actor.js` ([modal states](modal-states.md)). The gameplay
 loop upstream is therefore: FindTraps = "enter search mode" cursor state, with
-no per-tick detector behind it.
+no per-tick detector in that action. The HUD uses the full SetModalState
+binding (GUIScript.cpp:11113–11129). The FINDTRAP spell calls the detector
+(FXOpcodes.cpp:4840–4931), including for containers. The IWD:EE picture
+checks that the offering box at (337, 1519) in AR3501 is trapped and
+detected after a click on Search. Its modal.2da keeps the spells and
+uses its own entry and exit messages for search, bard song and turning
+(Actor.cpp:1634–1652, IWDMODAL-1).
 
 ## Disarming — `Highlightable::TryDisarm` (`Highlightable.cpp:270–317`)
 

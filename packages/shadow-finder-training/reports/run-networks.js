@@ -8,9 +8,11 @@ import { openDoubtingFinder } from "./open-finder.js";
 
 const THREADS = 4;
 
-const runThread = (networks, pictures) =>
+const runThread = (networks, pictures, includeLogits) =>
 	new Promise((done, fail) => {
-		const worker = new Worker(new URL(import.meta.url), { workerData: { networks, pictures } });
+		const worker = new Worker(new URL(import.meta.url), {
+			workerData: { networks, pictures, includeLogits },
+		});
 		worker.once("message", done);
 		worker.once("error", fail);
 	});
@@ -18,17 +20,21 @@ const runThread = (networks, pictures) =>
 /**
  * @param {string[]} networks their files
  * @param {{rgba: Uint8Array, w: number, h: number}[]} pictures
- * @returns {Promise<{mask: Uint8Array|null, unsure: number, marks: Uint8Array}[][]>} for each picture the answer of each network; null: it has no shadow
+ * @param {number} [threads]
+ * @param {boolean} [includeLogits]
+ * @returns {Promise<{logits?:Float32Array,mask: Uint8Array|null, unsure: number, marks: Uint8Array}[][]>} for each picture the answer of each network; null: it has no shadow
  */
-export async function runNetworks(networks, pictures, threads = THREADS) {
+export async function runNetworks(networks, pictures, threads = THREADS, includeLogits = false) {
 	const parts = Array.from({ length: threads }, (_, part) =>
 		pictures.filter((_, n) => n % threads === part).map(({ rgba, w, h }) => ({ rgba, w, h })),
 	);
-	const answers = await Promise.all(parts.map((part) => runThread(networks, part)));
+	const answers = await Promise.all(parts.map((part) => runThread(networks, part, includeLogits)));
 	return pictures.map((_, n) => answers[n % threads][Math.floor(n / threads)]);
 }
 
 if (!isMainThread && workerData?.networks) {
-	const finders = await Promise.all(workerData.networks.map(openDoubtingFinder));
+	const finders = await Promise.all(
+		workerData.networks.map((path) => openDoubtingFinder(path, workerData.includeLogits)),
+	);
 	parentPort.postMessage(workerData.pictures.map((one) => finders.map((find) => find(one))));
 }

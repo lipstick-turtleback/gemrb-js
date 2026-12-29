@@ -2,6 +2,7 @@
 	"id": "options-autopause",
 	"set": "windows",
 	"title": "Auto-pause options",
+	"firstRun": true,
 	"save": "promenade-day",
 	"recipe": {
 		"id": "promenade-day",

@@ -8,6 +8,7 @@ export {
 	commitSave,
 	findDebugSave,
 	findRecipe,
+	IWDEE_RECIPES,
 	recipeWorldMap,
 	snapshotGame,
 } from "./debug-saves.js";

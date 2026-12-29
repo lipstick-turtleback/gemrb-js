@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-// The engine's picture check: 167 named moments of two real games, opened and photographed the same way every
+// The engine's picture check: named moments of real games, opened and photographed the same way every
 // time, measured, and set beside the pictures approved last time.
 //
-//   npm run release:check                    all four sets
+//   npm run release:check                    all five sets
 //   npm run release:check -- --short         a dozen that touch every part of the drawing
-//   npm run release:check -- windows         one set: windows, gameplay, spells or bg1
+//   npm run release:check -- windows         one set: windows, gameplay, spells, bg1 or iwdee
+//   npm run release:check -- --game iwdee    just one game: bgee, bg2ee or iwdee
 //   npm run release:check -- <id>…           only these (a trailing * takes every id that starts so)
 //   npm run release:check -- --list          what there is
 //   npm run release:check -- --report        compare again, without new pictures
@@ -21,11 +22,11 @@ import { existsSync, mkdirSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
-import { BG1EE, serveBarePage } from "../page/server.js";
+import { BG1EE, IWDEE, serveBarePage } from "../page/server.js";
 import { takeGroup } from "./photographer.js";
 import { failureOf, PICTURES, ROOT, SHEET } from "./places.js";
 import { report } from "./report.js";
-import { SETS, SHORT } from "./scenes.js";
+import { SCENES, SHORT } from "./scenes.js";
 import { chooseScenes, shares } from "./setup.js";
 
 const OPTIONS = /** @type {const} */ ({
@@ -35,7 +36,8 @@ const OPTIONS = /** @type {const} */ ({
 	url: { type: "string" },
 	since: { type: "string" },
 	jobs: { type: "string", default: "2" },
-	game: { type: "string", default: "/game" }, // where the page has the files of the group's game
+	game: { type: "string" },
+	mount: { type: "string", default: "/game" }, // where the page has the files of the group's game
 	group: { type: "boolean" }, // what this program starts itself with, for the scenes of one save
 });
 
@@ -53,7 +55,7 @@ function startGroup(group, url, game) {
 	const began = Date.now();
 	return new Promise((done) => {
 		const args = ["--max-old-space-size=1024", fileURLToPath(import.meta.url), "--group"];
-		args.push(...group.map(({ id }) => id), "--url", url, "--game", game);
+		args.push(...group.map(({ id }) => id), "--url", url, "--mount", game);
 		const end = (why) => {
 			if (why) {
 				console.error(`release check: the group of ${group[0].id} ${why}`);
@@ -80,16 +82,27 @@ async function draw(scenes, url, jobs, gameOf) {
 	await Promise.all(Array.from({ length: jobs }, worker));
 }
 
-/** The scenes whose game is here. A page served by somebody else has one game, BG2:EE unless only BG1:EE is asked for. */
+/** External pages expose one installation at /game. */
 function atHand(scenes, url) {
-	const absent = url
-		? scenes.some(({ game }) => game !== "bg1") && "the page has another game"
-		: !existsSync(BG1EE) && `BG1:EE is not in ${BG1EE}`;
-	if (!absent) return scenes;
-	const here = scenes.filter(({ game }) => game !== "bg1");
-	if (here.length < scenes.length)
-		console.warn(`release check: ${scenes.length - here.length} scenes left out: ${absent}`);
+	if (url && new Set(scenes.map((s) => s.game)).size === 1) return scenes;
+	const here = scenes.filter(
+		({ game }) => !game || (!url && existsSync(game === "bg1" ? BG1EE : IWDEE)),
+	);
+	if (!here.length) throw new Error("release check: selected game unavailable");
+	if (here.length !== scenes.length)
+		console.warn(
+			`release check: skipped ${scenes.length - here.length} scenes of unavailable games`,
+		);
 	return here;
+}
+
+export function selectScenes(names, game, short) {
+	const games = { bgee: "bg1", bg2ee: undefined, iwdee: "iwdee" };
+	if (game !== undefined && !Object.hasOwn(games, game))
+		throw new Error(`Unknown game '${game}'. Choose bgee, bg2ee or iwdee.`);
+	const scenes = game === undefined ? SCENES : SCENES.filter((s) => s.game === games[game]);
+	const sample = games[game] ? scenes.slice(0, 3).map((s) => s.id) : SHORT;
+	return chooseScenes([...names, ...(short ? sample : [])], scenes);
 }
 
 /** Whether a scene still has no picture younger than `time`, in milliseconds. */
@@ -113,23 +126,25 @@ async function main(args) {
 		options: OPTIONS,
 		allowPositionals: true,
 	});
-	const chosen = chooseScenes([...positionals, ...(options.short ? SHORT : [])]);
+	const chosen = selectScenes(positionals, options.game, options.short);
 	const scenes = options.group || options.list ? chosen : atHand(chosen, options.url);
 	if (options.list) {
 		for (const { set, id, title } of scenes)
 			console.log(`${set.padEnd(9)} ${id.padEnd(30)} ${title}`);
-		console.log(`${scenes.length} scenes in ${SETS.join(" and ")}`);
+		console.log(
+			`${scenes.length} scenes in ${[...new Set(scenes.map((s) => s.set))].join(" and ")}`,
+		);
 		return;
 	}
 	mkdirSync(SHEET, { recursive: true });
-	if (options.group) return takeGroup(options.url, options.game, scenes);
+	if (options.group) return takeGroup(options.url, options.mount, scenes);
 	if (!options.report) {
 		const waiting = scenes.filter(olderThan(since(options.since)));
 		for (const { id } of waiting) rmSync(failureOf(id), { force: true });
 		const jobs = Math.max(1, Math.min(4, Number(options.jobs) || 1));
 		const server = options.url ? null : await serveBarePage();
 		try {
-			const gameOf = ({ game }) => (server && game === "bg1" ? "/bg1" : "/game");
+			const gameOf = ({ game }) => (server && game ? `/${game}` : "/game");
 			await draw(waiting, options.url ?? server.url, jobs, gameOf);
 		} finally {
 			await server?.stop();

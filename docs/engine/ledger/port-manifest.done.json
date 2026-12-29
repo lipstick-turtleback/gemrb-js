@@ -5501,7 +5501,7 @@
 			"target": "packages/engine/src/GUIScripts/StatDetails.js",
 			"status": "verified",
 			"round": 2202,
-			"notes": "Marked port additions and deviations: the four statistics boxes and INVSTATS (RECBOX-1), the two-weapon THAC0 penalty (TWOWEAPON-1), readable labels without a colour (LABEL-BG-1), AC_BASE (STYLEAC-1), creature records of size 0 (ARE-CRESIZE-1).",
+			"notes": "Marked port additions and deviations: the four statistics boxes and INVSTATS (RECBOX-1), native inventory emblems (IWDINV-1), IWD:EE modal captions (IWDMODAL-1), the two-weapon THAC0 penalty (TWOWEAPON-1), readable labels without a colour (LABEL-BG-1), AC_BASE (STYLEAC-1), creature records of size 0 (ARE-CRESIZE-1).",
 			"tests": [
 				"packages/engine/test/stat-details.test.js",
 				"packages/engine/test/r1541-actor-getproficiencybonus.test.js",
@@ -8681,7 +8681,7 @@
 			"source": "GUIScripts/GUIOPTExtra.py:1–350 + GUIScripts/GUIOPT.py:88–101 + GUIScripts/GUIClasses.py:118–122,183–185,221–231 + GUIScripts/GUIDefines.py:315,319,323–331",
 			"target": "packages/engine/src/GUIScripts/GUIOPTExtra.js + packages/engine/src/GUIScripts/GUIOPT.js + packages/engine/src/GUIScripts/GUIClasses.js",
 			"status": "verified",
-			"notes": "GUIOPTExtra ported whole (it was 9/9 absent): AddGemRBOptionsButton with the per-game sprite/cycle/offset table and the BG2:EE GUIOSTCL reparent into GUIOPT control 12, OpenGemRBOptionsWindow, PrepareBlankWindow (autopause window reused as a full-screen host: black 180-alpha background, SUB_WIN:1 alias, title/help/done/cancel and the unused-control sweep), the gem-<ini> key editor (configparser-mirroring parseIniSections, inimeta.2da rows first then the file's other keys, GuessControlType/AddKeyControls with the checkbox and fake-TextEdit rows, two-column layout) and the GUIEnhancements window toggling the GUIDefines.py:323–331 bits the engine already honours. GUIOPT.bindOptionsWindow now adds the entry button. New GUIClasses primitives: createTextArea, setPos, reparentSubview. Seams: LoadWindow/GetSystemVariable(SV_GAMEPATH,SV_INICONF)/getIniText/SaveConfig/setVar + Interface::SaveConfig and Interface::INIConfig accessors; the host supplies SV_GAMEPATH/SV_INICONF and the ini text.",
+			"notes": "EXTRATITLE-1 fits the title font. IWDOPT-1 supplies IWD:EE placements. ENHCANCEL-1 restores edits in all three EE profiles. DEADOPT-1 covers narrow views, unknown settings and duplicate controls. GUIOPTExtra ported whole (it was 9/9 absent): AddGemRBOptionsButton with the per-game sprite/cycle/offset table and the BG2:EE GUIOSTCL reparent into GUIOPT control 12, OpenGemRBOptionsWindow, PrepareBlankWindow (autopause window reused as a full-screen host: black 180-alpha background, SUB_WIN:1 alias, title/help/done/cancel and the unused-control sweep), the gem-<ini> key editor (configparser-mirroring parseIniSections, inimeta.2da rows first then the file's other keys, GuessControlType/AddKeyControls with the checkbox and fake-TextEdit rows, two-column layout) and the GUIEnhancements window toggling the GUIDefines.py:323–331 bits the engine already honours. GUIOPT.bindOptionsWindow now adds the entry button. New GUIClasses primitives: createTextArea, setPos, reparentSubview. Seams: LoadWindow/GetSystemVariable(SV_GAMEPATH,SV_INICONF)/getIniText/SaveConfig/setVar + Interface::SaveConfig and Interface::INIConfig accessors; the host supplies SV_GAMEPATH/SV_INICONF and the ini text.",
 			"tests": [
 				"packages/engine/test/r1460-guioptextra.test.js"
 			]

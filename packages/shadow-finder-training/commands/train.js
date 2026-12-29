@@ -1,7 +1,6 @@
 /** `npm run train`: teaches the network further. README.md says how it works and what the options are. */
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { spawn } from "node:child_process";
-import { existsSync } from "node:fs";
+
 import { SIZES } from "@gemrb-js/shadow-finder/network";
 import { collectIcons } from "../examples/collect-icons.js";
 import { readIcons } from "../examples/icon-file.js";
@@ -16,15 +15,9 @@ import {
 import { minutesOf } from "../learning/pace.js";
 import { duration, endLines, fact, scoreLine, startLines, title } from "../learning/progress.js";
 import { runLesson } from "../learning/run-lesson.js";
+import { stayAwake } from "../learning/stay-awake.js";
+import { splitPlain } from "../learning/trials.js";
 import { filesOf, readArguments, run, shown } from "../settings.js";
-
-/** A Mac that falls asleep would stop the training. It may again as soon as this process ends. */
-function stayAwake() {
-	if (process.platform !== "darwin") return;
-	spawn("caffeinate", ["-i", "-w", String(process.pid)], { stdio: "ignore" }).on("error", (error) =>
-		console.log(fact("awake", `the computer may fall asleep: ${error.message}`)),
-	);
-}
 
 await run(async (argv) => {
 	const args = readArguments(argv, {
@@ -39,8 +32,8 @@ await run(async (argv) => {
 	const { network } = filesOf(args);
 	const widths = SIZES[args.size ?? "normal"];
 	const { only } = args;
-	// the network in the game has learned from both kinds, so going on from it would tell nothing
-	const from = chooseStart(network, args.new || (only !== undefined && !existsSync(network)));
+	// The shipped network cannot shrink. Single-source training also needs an independent start.
+	const from = chooseStart(network, args.new, { size: args.size, only });
 	console.log(title("Training the shadow finder"));
 	console.log(fact("starts from", from ? shown(from) : "nothing"));
 	console.log(fact("saves in", shown(network)));
@@ -50,11 +43,13 @@ await run(async (argv) => {
 		only === "generated"
 			? { icons: [], plain: [] }
 			: collectIcons(await readIcons(), (line) => console.log(fact("games", line)));
+	const { train, held } = plain.length ? splitPlain(plain) : { train: [], held: [] };
+	console.log(fact("loss", "80% binary cross-entropy + 20% soft Dice"));
 	stayAwake();
 
 	let [best, isSaved] = [0, false];
 	await runLesson(
-		{ icons, plain, widths, start, minutes, only },
+		{ icons, plain: train, held, widths, start, minutes, only },
 		{
 			async save(learned) {
 				await writeWhole(network, packNetwork(learned));

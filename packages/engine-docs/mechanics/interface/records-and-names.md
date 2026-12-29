@@ -87,6 +87,12 @@ armour class, hit points, THAC0, damage, with a value and its details. It also l
 `INVSTATS` over that part of the inventory. Without it the window shows the table of the item
 comparison, whose lines do not fit the boxes.
 
+IWD:EE already paints the four emblems on GUIINV 2. Its profile supplies
+those centres directly (IWDINV-1), so the page needs no INVSTATS lookup.
+The store profile puts party gold beside the coins on GUISTORE 2 and
+centres Done on GUISTORE 12 after the unused control is removed
+(GUISTORE.py:1577–1579).
+
 Port deviation (owner directive, RECBOX-1): `GUIScripts/StatDetails.js` adds the picture and fills
 the boxes. The record sheet has the same boxes and labels; its order is inferred from the inventory.
 The executable's own wording is not in any file. The lines are the parts that

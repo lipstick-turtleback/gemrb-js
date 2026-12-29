@@ -144,6 +144,23 @@ export function holdTheClock({ start, seed }) {
 	};
 	/** Where a control is: its text, or `[window, control]` by number. The front window comes first. */
 	function find(wanted) {
+		if (wanted.actor) {
+			const actor = g.area.actors.find((a) => !a.InParty && a.getName().startsWith(wanted.actor));
+			if (!actor)
+				throw new Error(
+					`no actor ${wanted.actor} in ${g.game.currentArea}, saw ${g.area.actors.slice(0, 12).map((a) => a.getName())}`,
+				);
+			return [actor.Pos.x - g.gc.viewport.x, actor.Pos.y - g.gc.viewport.y];
+		}
+		if (wanted.action !== undefined) {
+			const pc = g.game.selected[0];
+			const row = pc.getActionButtonRow(new Array(12));
+			const id = row.indexOf(wanted.action);
+			const button = g.svc.getView("ACTWIN")?.getControl(id);
+			if (id < 0 || !button?.isVisible())
+				throw new Error(`missing action ${wanted.action} in ${row}`);
+			return middle(button);
+		}
 		const modal = manager().modalWindow();
 		const open = modal ? [modal] : windows();
 		const byNumber = typeof wanted === "object";
@@ -234,7 +251,18 @@ export function holdTheClock({ start, seed }) {
 		measure: null,
 		ready: () => held && Boolean(manager()),
 		/** What does not fit, in every window on the screen. */
-		report() {
+		report(expected) {
+			if (
+				expected &&
+				!windows().some(
+					(win) => `${win.firstScriptingRef?.()?.scriptingGroup?.()} ${win.windowId}` === expected,
+				)
+			) {
+				const open = windows().map(
+					(win) => `${win.firstScriptingRef?.()?.scriptingGroup?.()} ${win.windowId}`,
+				);
+				throw new Error(`expected ${expected}, saw ${open.join(", ")}`);
+			}
 			const issues = [];
 			for (const win of windows()) {
 				const pack = win.firstScriptingRef?.()?.scriptingGroup?.() ?? "";

@@ -15,7 +15,7 @@ upstream's own check `isBG2EE`, in some 25 modules, so BG1:EE got none of it.
 | ----------------------------------- | --------------------------------------------------- | -------------------------------------------------- |
 | Upstream tells the games apart      | `GameCheck.IsBGEE ()` picks another control         | in the script, as upstream has it, with its cite   |
 | A game's own table                  | `gender.2da`, the messages in `strings.2da`         | `engine/src/data/unhardcoded/` (vendored, by game) |
-| This port corrects what looks wrong | a scroll bar on the frame, a caption without a text | the profile of the game, `engine/src/games/`       |
+| This port corrects what looks wrong | a scroll bar on the frame, a caption without a text | the profile of the game, `game-profiles/src/`      |
 
 A correction that holds for every game belongs to none of them: it is written into the shared code.
 
@@ -28,7 +28,7 @@ A correction that holds for every game belongs to none of them: it is written in
 | `ee.js`    | what follows from the controls of a page and so holds for every Enhanced Edition, and helpers for the others |
 | `bg2ee.js` | the measured places of BG2:EE                                                                                |
 | `bgee.js`  | the measured places of BG1:EE, and its numbers of texts                                                      |
-| `iwdee.js` | starts as BG2:EE, whose window files are nearly the same. Its own measurements and texts are still to come   |
+| `iwdee.js` | independent portraits, book grids, dialog insets, options and string numbers for IWD:EE                      |
 | `iwd2.js`  | the script heading and missing legacy scroll bar images                                                      |
 
 The [IWD2 review](../../../../docs/engine/archive/audits/audit-iwd2-window-content-2026-12-27.md) identified two exceptions.
@@ -42,7 +42,7 @@ The shared code never asks for the game. It asks for the correction by its id, o
 - `placePage(window, svc, "inventory")` moves the controls that the profile lists for that page. All places count from the corner of the window, also that of a scroll bar inside a text.
 - `bars` of the profile: the place of a scroll bar that the window file puts on the frame. The loader of the windows asks for it (`barPlace`), so the text beside the bar adapts and no page needs a call. This is the way for a bar; `placePage` is for pages whose texts move too.
 - `textRef(svc, 34586)`: the scripts name texts by BG2's numbers; this gives the game's own (BGEE-TEXT-1). Only for numbers in the code. One from a file of the game is right already.
-- `gameProfile(svc).levelUpShift` and its like: a measured number. The [typedef](../../../engine/src/games/index.js) explains each.
+- `gameProfile(svc).levelUpShift` and its like: a measured number. The [typedef](../../../game-profiles/src/index.js) explains each.
 
 ## To add a game
 
@@ -52,9 +52,25 @@ The shared code never asks for the game. It asks for the correction by its id, o
 4. Add the game to the test against the files: each number must be the same text, each moved control must exist and stay inside its window.
 
 `npm run check:games` refuses a further `isBG2EE`, `isBGEE` or `isIWDEE` in the shared scripts, an import of one game's
-profile from outside `games/`, and an id that is asked for but in no profile, or the other way round.
+profile from shared code, and an id that is asked for but in no profile, or the other way round.
+
+## Icewind Dale Enhanced Edition
+
+The dependency-free [profile package](../../../game-profiles/src/index.js) owns the registry and data. The engine adapter
+passes only the game type. Missing types get an empty profile. Shared scripts consume the fields and keep upstream game
+checks separate. A new game opts into each correction independently.
+
+IWDPLACE-1 follows the installed GUIMG and GUIPR grids. GUIMG.py:106–138 and GUIPR.py:52–75 move twelve slots to
+one strip. Here both pages have eighteen prepared slots in three rows. The mage has 32 known spells on two pages
+while the priest and sorcerer have 24. After a reload, CREImporter.cpp:879–884 asks for S.
+If this small portrait is missing, IWDPORT-1 fits the actor's larger portrait in the party bar
+(PortraitWindow.py:375–376). The original actor references stay intact. GUIREC 18 and GUICG 11 share a 210 × 330 opening. Both custom portrait pages
+put the lists below the pictures. Journal tab captions use the local string numbers (GUIJRNL.py:48–74).
+See [options](../interface/options-window.md) for IWDOPT-1.
 
 ## What BG1:EE needed
+
+- **Campaign chooser (STARTVER-2).** The profile sets the version frame to 280 × 30 around the same horizontal centre. The 241 px REALMS line outgrew even the widened 200 px label (Start.py:81–82).
 
 - **Texts (BGEE-TEXT-1).** Its interface texts are at 24130–24682 and 32192–32297. The numbers of BG2 are empty there or a line from a dialogue.
 - **Tables (BGEE-GENDER-1, BGEE-SPLKN-1, BGEE-STRINGS-1).** Pronouns, the spells of a new mage and the messages of the engine.

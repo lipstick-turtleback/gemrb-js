@@ -12,6 +12,7 @@ import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import esbuild from "esbuild";
 
 const here = import.meta.dirname;
+export const IWDEE = gameFolder("Icewind Dale Enhanced Edition");
 export const BG1EE = gameFolder("Baldur's Gate Enhanced Edition");
 
 /** The page's script with all it uses, in memory: nothing lies about that could be old. */
@@ -28,16 +29,21 @@ async function bundle() {
 }
 
 /**
- * @param {{ port?: number, game?: string, bg1?: string }} [options] any free port, and where the two games are
+ * @param {{ port?: number, game?: string, bg1?: string, iwdee?: string }} [options] any free port, and where the games are
  * @returns {Promise<{ url: string, stop: () => Promise<void> }>}
  */
 export async function serveBarePage({
 	port = 0,
 	game = process.env.GRB_DEV_GAME ?? gameFolder("Baldur's Gate II Enhanced Edition"),
 	bg1 = BG1EE,
+	iwdee = IWDEE,
 } = {}) {
 	const script = await bundle();
-	const games = [serveGameFiles(game), serveGameFiles(bg1, "/bg1")];
+	const games = [
+		serveGameFiles(game),
+		serveGameFiles(bg1, "/bg1"),
+		serveGameFiles(iwdee, "/iwdee"),
+	];
 	const answer = async (request, response) => {
 		for (const answerForGame of games) if (await answerForGame(request, response)) return;
 		const { pathname } = new URL(request.url, "http://localhost");

@@ -327,6 +327,7 @@ export function openGameplayOptions(svc) {
 		});
 	}
 	placePage(window, svc, "gameplay");
+	bindExtraRows(window, controls, "gameplay");
 	if (svc.isEE) {
 		// Port addition (HEADLINE-1): GUIOPT.CHU hangs these four captions under their sliders.
 		for (const id of [0x10000007, 0x10000008, 0x10000009, 0x1000000c])
@@ -414,6 +415,15 @@ function showUnusedVideoOptions(window, svc) {
 		}
 		const help = about === null ? why : `${svc.getString(textRef(svc, about))}\n\n${why}`;
 		optUnused(window, svc, { id, label, buddy, help });
+	}
+}
+
+/** Port deviation (IWDOPT-1): bind the extra rows present in the profile, using
+ * GUIOPTControls.py:69–99 just like the rows common to all these pages. */
+function bindExtraRows(window, svc, page) {
+	for (const [id, label, caption, variable, help] of gameProfile(svc).optionRows?.[page] ?? []) {
+		if (variable) optCheckbox(window, svc, { id, label, variable, help });
+		else optUnused(window, svc, { id, label: 0x10000000 + caption, buddy: label, help });
 	}
 }
 
@@ -526,6 +536,7 @@ export function openVideoOptions(svc) {
 	// GUIOPT.py:127–141 — either button persists the live changes.
 	placePage(window, svc, "video");
 	showUnusedVideoOptions(window, svc);
+	bindExtraRows(window, controls, "video");
 	showOptionsDialog(window, controls, {
 		done: 21,
 		cancel: 32,
@@ -636,6 +647,7 @@ export function openFeedbackOptions(svc) {
 	window.setFlags(WindowFlags.Borderless, BitOp.OR); // GUIOPT.py:347
 	placePage(window, svc, "feedback");
 	const controls = optHelp(svc, window, 28, 18043); // GUIOPT.py:349
+	bindExtraRows(window, controls, "feedback");
 	// Circle Feedback displays GUI Feedback Level - 1 (GUIOPT.py:351,375).
 	const circleFeedback = "Circle Feedback";
 	getGuiDictionary().set(circleFeedback, (svc.getOption("GUI Feedback Level") ?? 1) - 1);
@@ -680,14 +692,14 @@ export function openFeedbackOptions(svc) {
 			id: 38,
 			label: 39,
 			name: 77524,
-			help: 77525,
+			help: gameProfile(svc).optionHelp?.[77525] ?? 77525,
 			variable: "Colored Markers",
 		});
 		optCheckbox(window, controls, {
 			id: 41,
 			label: 40,
 			name: 102476,
-			help: 102477,
+			help: gameProfile(svc).optionHelp?.[102477] ?? 102477,
 			variable: "Enable Confirmation",
 		});
 	}

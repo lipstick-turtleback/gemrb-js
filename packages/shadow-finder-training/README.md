@@ -95,15 +95,32 @@ node --run extract
 
 The training runs in a browser without a window, which is how JavaScript reaches the graphics card; the second line fetches that browser. `extract` takes the icons out of the games, in two seconds, and writes them to `_input_/icons.bin`. All other commands read only that file and need no game. Run it again only after a change to the games or to how icons are read. A game that you deleted keeps its icons in the file; to begin from nothing, delete the file.
 
-Then:
+### Overnight experiments
+
+Run `npm run overnight` in this folder for eight hours of training plus setup and scoring. Keep the computer powered and the lid open. Each run gets a new directory under `_output_/overnight-*`. It copies the current normal network, normal backups, protected copies and the shipped network into read-only files, verifies their SHA-256 hashes and selects the highest original benchmark IoU. The current normal network is required. Neither it nor the game's network is replaced.
+
+Two one-hour trials compare losses on the normal network. A two-hour trial widens the same starting weights using the better loss. The best candidate including the baseline continues for four hours. See [how it learns](docs/how-it-learns.md#overnight-experiments) for the selection rules.
+
+Read `history.jsonl` for progress and `summary.json` for the final comparison. Use `npm run measure -- --folder overnight-XXXXXX/winner` with the printed directory name to inspect the winner before adopting it. Ctrl+C leaves saved candidates in their own directories. Running again starts a separate experiment.
+
+- `npm run overnight -- --prepare` verifies and scores the starting networks without training.
+- `npm run overnight -- --smoke` rehearses all four stages with short training and abbreviated stage scoring. Its results are only a functional check.
+
+### Ordinary training
 
 ```sh
 node --run train
 ```
 
-It goes on from the network it made before, or else from the one in the game. It runs for eight hours, but stop it whenever you like with Ctrl+C: each better network is saved at once, and the same command goes on. The network it started from is kept in `_output_/normal/backup/`, with the date and its score in the name; copy it back if you like it better. Scores can be compared only while the test stays the same. The one in the game changes only when you put another there. A Mac stays awake while it runs.
+It goes on from the network it made before, or else from the one in the game for normal and large. Mini and small start fresh when their own file is absent. It runs for eight hours, but stop it whenever you like with Ctrl+C: each better network is saved at once, and the same command goes on. The network it started from is kept in `_output_/normal/backup/`, with the date and its score in the name; copy it back if you like it better. Scores can be compared only while the test stays the same. The one in the game changes only when you put another there. A Mac stays awake while it runs.
 
-The training goes in rounds of 20 minutes. The score falls when a round begins and is best when it ends. 1 is perfect.
+To train the large network from random weights for eight hours, run this once in a folder with no saved network.
+
+```sh
+npm run train -- --size large --new --hours 8
+```
+
+Resume with `npm run train -- --size large`. Both commands use [the production settings](docs/how-it-learns.md#production-training). The score now covers 304 examples with realistic shadow colors and plain icons. Compare scores only within the same validation set.
 
 ![The first minutes of a training in a terminal: where it starts and saves, the icons of each game, and a line with the score every half a minute](docs/training-run.png)
 
@@ -117,15 +134,20 @@ The training goes in rounds of 20 minutes. The score falls when a round begins a
 
 Options come after `--`: `node --run train -- --minutes 2`. To begin again from the network in the game, delete the folder of the network in `_output_/`.
 
+## Train the offline reviewer
+
+Run `npm run reviewer` to train on artificial removals and compare against simple geometry and fixed thresholds on the shipped finder. Use `npm run reviewer -- --train-only` for synthetic training without any game data. Each run writes a fresh local folder and leaves every finder unchanged. See [training, saved weights and comparisons](docs/reviewer.md).
+
 ## Look at the result
 
-| Command                | What it does                                                                                                                                            |
-| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `node --run measure`   | measures the network on icons it never learned from, beside the game's and the rules, and draws the real icons on which a mistake is likely             |
-| `node --run compare`   | draws the real icons on which the new network and the game's differ; `--icons IBOW26,OHDISMS1` draws those you name                                     |
-| `node --run examples`  | draws some of what the network learns from, and all kinds of drawn things on one page; `--count 300` more of it, `--readme` the pictures of this README |
-| `node --run generated` | draws 1,000 [generated icons](docs/generated-icons.md), other ones each time, without a shadow and with one; needs no game                              |
-| `node --run icons`     | draws every icon of all games on numbered pages: with a shadow, without, and in doubt; and a table of all, `icons.csv`                                  |
+| Command                 | What it does                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `node --run confidence` | [scores confidence and partial removal](docs/confidence.md) on the shipped network, or a checkpoint with `--size` or `--folder`                         |
+| `node --run measure`    | measures the network on icons it never learned from, beside the game's and the rules, and draws the real icons on which a mistake is likely             |
+| `node --run compare`    | draws the real icons on which the new network and the game's differ; `--icons IBOW26,OHDISMS1` draws those you name                                     |
+| `node --run examples`   | draws some of what the network learns from, and all kinds of drawn things on one page; `--count 300` more of it, `--readme` the pictures of this README |
+| `node --run generated`  | draws 1,000 [generated icons](docs/generated-icons.md), other ones each time, without a shadow and with one; needs no game                              |
+| `node --run icons`      | draws every icon of all games on numbered pages: with a shadow, without, and in doubt; and a table of all, `icons.csv`                                  |
 
 `measure` and `compare` take the same `--size`, `--only` and `--folder` as the training. In the table of `measure`, "shadow left" is the share of the shadow still there, "thing lost" the share of the thing taken away with it, and "nearly perfect" the share of pictures with
 at most one wrong pixel in a hundred. Drawn things and shadows to the left are not counted in "all".
@@ -198,9 +220,12 @@ Five packages beside this one are used, and nothing of the engine: [`formats`](.
 
 | Size   | Values          | Numbers | An icon takes |
 | ------ | --------------- | ------- | ------------- |
+| mini   | 6, 8, 12, 16    | 13,233  | unmeasured    |
 | small  | 12, 16, 24, 32  | 51,953  | 5 ms          |
 | normal | 24, 32, 48, 64  | 205,857 | 17 ms         |
 | large  | 24, 32, 64, 128 | 450,257 | 22 ms         |
+
+Run `npm run train -- --size mini` to train the smallest model. It starts from random weights on the first run and resumes from `_output_/mini/shadow-finder.bin` thereafter. Use `npm run measure -- --size mini` to check the saved model. Mini halves the channels of small at every resolution and stores 26,466 bytes of weights.
 
 More than half of the work is at the picture's own size, so the large one is wider only where the picture is small. A smaller network grows into it and keeps all it has learned. After seven minutes both were equally good. The normal one does as well on
 icons it learned from as on others (1.9% and 1.8% of the shadow left), so its size, not the examples, may hold it back; only a long training can show that.

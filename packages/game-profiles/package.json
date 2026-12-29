@@ -1,0 +1,11 @@
+{
+	"name": "@gemrb-js/game-profiles",
+	"version": "1.0.0",
+	"description": "Game-specific corrections for GemRB.js",
+	"type": "module",
+	"license": "GPL-2.0-or-later",
+	"exports": {
+		".": "./src/index.js",
+		"./*": "./src/*"
+	}
+}

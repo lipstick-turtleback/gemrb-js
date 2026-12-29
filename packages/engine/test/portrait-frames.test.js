@@ -5,10 +5,12 @@ import test from "node:test";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
+import { bg2ee } from "@gemrb-js/game-profiles/bg2ee.js";
 import { labelCase } from "../src/core/GUI/Label.js";
 import { setVideoDriver, Video, VideoDriver } from "../src/core/Video/Video.js";
 import { PORTRAIT_BORDER, setPortrait } from "../src/GUIScripts/PortraitFrames.js";
-import { bg2ee } from "../src/games/bg2ee.js";
+
+import { partyPortrait } from "../src/GUIScripts/PortraitWindow.js";
 
 const picture = (w, h, name) => ({ name, Frame: new Region(0, 0, w, h) });
 const button = () => ({
@@ -130,4 +132,19 @@ test("SpriteCover keeps what is clear and mixes no colour from it", () => {
 test("a page title begins with a capital (TITLECASE-1)", () => {
 	assert.equal(labelCase("dual-class"), "Dual-Class");
 	assert.equal(labelCase(""), "");
+});
+
+test("IWDPORT-1: only a missing small party picture needs a larger one", (t) => {
+	const asked = withVideo(t);
+	const frame = { w: 54, h: 84 };
+	const actor = {
+		SmallPortrait: "HEROS",
+		copyPortrait: (which) => (which ? null : picture(169, 266, "HEROM")),
+	};
+	for (const gameType of ["bgee", "bg2ee"])
+		assert.equal(partyPortrait(actor, frame, { gameType }), null);
+	assert.equal(partyPortrait(actor, frame, { gameType: "iwdee" }).name, "HEROM*");
+	actor.copyPortrait = () => picture(54, 84, "HEROS");
+	assert.equal(partyPortrait(actor, frame, { gameType: "iwdee" }).name, "HEROS");
+	assert.deepEqual(asked, [["HEROM", 54, 84]]);
 });

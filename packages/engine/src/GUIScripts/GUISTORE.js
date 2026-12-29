@@ -272,6 +272,7 @@ export function infoWindow(svc, entry, item) {
 	// (Window.DeleteControl), they do not just hide it. A hidden control stays in the window's
 	// control list, so it keeps focus/hotkey/mouse dispatch upstream's removal takes away.
 	if (hasBG2Pages(svc) || isIWD2(svc)) deleteControl(win, 9, "GUISTORE");
+	placePage(win, svc, "storeItem");
 	const done = press(win, alias.INFBTN, svc.getString(storeStrrefs(svc).done), () => win.close());
 	win.displayModal(ModalShadow.Gray);
 	win.setFocused(done);

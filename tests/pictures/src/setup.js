@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Which scenes are drawn, in which order, and how each is made, in a form that a file can hold.
 
-import { BG1_RECIPES, SAVE_RECIPES } from "@gemrb-js/scenarios";
+import { BG1_RECIPES, IWDEE_RECIPES, SAVE_RECIPES } from "@gemrb-js/scenarios";
 import { SCENES, SHORT } from "./scenes.js";
 
 /** The scenes named on the command line: ids, `prefix*` and names of sets. All when none is given. */
@@ -33,8 +33,21 @@ export const shares = (scenes, most = 5) =>
 	);
 
 /** How a scene is made, in words and values that a file can hold: what `approved/<id>.json` says. */
-export function describeSetup({ set, id, title, game, save, steps, moments, frame }) {
-	const recipe = [...SAVE_RECIPES, ...BG1_RECIPES].find((known) => known.id === save);
+export function describeSetup({
+	set,
+	id,
+	title,
+	game,
+	firstRun,
+	expected,
+	save,
+	steps,
+	moments,
+	frame,
+}) {
+	const recipe = [...SAVE_RECIPES, ...BG1_RECIPES, ...IWDEE_RECIPES].find(
+		(known) => known.id === save,
+	);
 	const plain = (step) => {
 		if (!("run" in step)) return step;
 		const [run, arg] = Array.isArray(step.run) ? step.run : [step.run];
@@ -47,6 +60,8 @@ export function describeSetup({ set, id, title, game, save, steps, moments, fram
 			set,
 			title,
 			game,
+			firstRun,
+			expected,
 			save,
 			recipe,
 			frame,

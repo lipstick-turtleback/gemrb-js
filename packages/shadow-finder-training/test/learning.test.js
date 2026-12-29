@@ -24,10 +24,17 @@ const near = (value, wanted) => assert.ok(Math.abs(value - wanted) < 1e-9, `${va
 
 test("training goes on from its own network, or else from the game's, and a new one never replaces another", () => {
 	const [there, missing] = [() => true, () => false];
-	assert.equal(chooseStart("own.bin", false, there), "own.bin");
-	assert.equal(chooseStart("own.bin", false, missing), IN_GAME);
-	assert.equal(chooseStart("own.bin", true, missing), null);
-	assert.throws(() => chooseStart("own.bin", true, there), /would replace .*own\.bin/);
+	for (const size of ["mini", "small"]) {
+		assert.equal(chooseStart("own.bin", false, { size, exists: missing }), null);
+		assert.equal(chooseStart("own.bin", false, { size, exists: there }), "own.bin");
+		assert.throws(() => chooseStart("own.bin", true, { size, exists: there }), /would replace/);
+	}
+	assert.equal(chooseStart("own.bin", false, { size: "large", exists: missing }), IN_GAME);
+	assert.equal(chooseStart("own.bin", false, { only: "generated", exists: missing }), null);
+	assert.equal(chooseStart("own.bin", false, { exists: there }), "own.bin");
+	assert.equal(chooseStart("own.bin", false, { exists: missing }), IN_GAME);
+	assert.equal(chooseStart("own.bin", true, { exists: missing }), null);
+	assert.throws(() => chooseStart("own.bin", true, { exists: there }), /would replace .*own\.bin/);
 });
 
 test("the network from before a training is kept, named by when it was saved and by its score", async () => {
@@ -111,17 +118,15 @@ test("the average forgets what a new network was at first, and later goes over 2
 	assert.ok(averageAt(200, true) < 20, "going on, it stays near the good start");
 });
 
-test("the steps get small at the end of every round of 20 minutes, however long the training is", () => {
-	assert.deepEqual([2, 20, 60, 480].map(countRounds), [1, 1, 3, 24]);
-	near(stepSize(0, 480, false), 0.0009);
-	near(stepSize(10, 480, false), 0.0005);
-	assert.ok(stepSize(19.99, 480, false) < 0.00011);
-	near(stepSize(20, 480, false), 0.0009);
-	near(stepSize(480, 480, false), 0.0001);
-	near(stepSize(500, 480, false), 0.0001);
-	near(stepSize(2, 2, false), 0.0001);
-	near(stepSize(0, 480, true), 0.0026);
-	near(stepSize(20, 480, true), 0.0009);
+test("only the first cosine cycle from random weights uses the higher rate", () => {
+	assert.deepEqual([2, 20, 60, 480].map(countRounds), [1, 1, 1, 4]);
+	near(stepSize(0, 480, true), 0.0009);
+	near(stepSize(60, 480, true), 0.0004525);
+	near(stepSize(120, 480, true), 0.00015);
+	near(stepSize(0, 480, false), 0.00015);
+	near(stepSize(480, 480, true), 0.000005);
+	near(stepSize(500, 480, false), 0.000005);
+	near(stepSize(1, 1, true), 0.000005);
 });
 
 test("the time is eight hours, or what --minutes or --hours say", () => {
@@ -149,7 +154,7 @@ test("the log lines up, and says when a better network is saved", () => {
 	const start = { device: "webgl", numbers: 205_857, learnsFrom: 1455, testedOn: 214, best: 0.91 };
 	const lines = stripVTControlCharacters(startLines(start, 480));
 	assert.match(lines, /0\.9100 to beat/);
-	assert.match(lines, /8 h 0 min in 24 rounds/);
+	assert.match(lines, /8 h 0 min in 4 cosine cycles/);
 	assert.doesNotMatch(startLines(start, 2), /rounds/);
 	const head = lines.split("\n").at(-1);
 	for (const [name, end] of [

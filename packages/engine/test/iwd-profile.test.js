@@ -126,10 +126,11 @@ test("the IWD:EE composition is byte-identical to what it was before the key", (
 	// Recorded before `iwd` was keyed (wave 19 baseline); the composition reads UNHARDCODED_IWD
 	// directly (data/unhardcoded/iwdee.js), so the map change must not move a single byte.
 	// Since BGEE-EQUIP-1 it has one more row in gemact.ids: `499 EquipWeapon()`, 18 bytes.
+	// IWDMODAL-1 rewrites three modal.2da rows with IWD:EE messages and single spaces (-114 bytes).
 	assert.deepEqual(packDigest(UNHARDCODED_IWDEE), {
 		files: 430,
-		bytes: 435256,
-		digest: "36204ebcd6d1e5b0c72be5d0316029c6225a00dd0c80d554b42c8a1802ca45ba",
+		bytes: 435142,
+		digest: "0de6ae8e393b71eac1b99f696bbd710d8e22d7ae6b6c8f948e989d25e1ea23ab",
 	});
 	assert.equal(UNHARDCODED_BY_TYPE.iwdee, UNHARDCODED_IWDEE, "iwdee still mounts its own pack");
 });

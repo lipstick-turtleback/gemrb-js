@@ -15,6 +15,7 @@ import {
 	scene,
 	select,
 	settle,
+	store,
 } from "./scene-steps.js";
 
 const w = scene("windows");
@@ -65,7 +66,7 @@ const DUAL_CLASS = [
 	click("DUAL-CLASS"),
 	play(300),
 ];
-const store = (name) => [act(0, `StartStore("${name}",Myself)`), play(2500)];
+
 /** The question mark on the left panel. */
 const HELP = [39, 592];
 const options = (...pages) => [key("o"), play(200), ...clicks(...pages), ...settle()];
@@ -253,7 +254,9 @@ const WINDOWS = [
 	w("options-sound", "Sound options", "promenade-day", options("SOUND")),
 	w("options-gameplay", "Gameplay options", "promenade-day", options("GAMEPLAY")),
 	w("options-feedback", "Feedback options", "promenade-day", options("GAMEPLAY", "FEEDBACK")),
-	w("options-autopause", "Auto-pause options", "promenade-day", options("GAMEPLAY", "AUTO-PAUSE")),
+	w("options-autopause", "Auto-pause options", "promenade-day", options("GAMEPLAY", "AUTO-PAUSE"), {
+		firstRun: true,
+	}),
 	w("options-keys", "Key bindings", "promenade-day", options("GAMEPLAY", "ASSIGN KEYS")),
 	w("save-game", "Save game", "promenade-day", options("SAVE GAME")),
 	w("load-game", "Load game", "promenade-day", options("LOAD GAME")),

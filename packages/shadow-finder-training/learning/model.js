@@ -30,7 +30,10 @@ export function buildModel(widths, side) {
 		at = tf.layers.upSampling2d({ size: [2, 2] }).apply(at);
 		at = layer(width).apply(tf.layers.concatenate().apply([at, seen[i]]));
 	}
-	const answer = layer(1, { activation: "sigmoid", kernelInitializer: "glorotNormal" }).apply(at);
+	const answer = layer(1, {
+		activation: "linear",
+		kernelInitializer: "glorotNormal",
+	}).apply(at);
 	return tf.model({ inputs: input, outputs: answer });
 }
 

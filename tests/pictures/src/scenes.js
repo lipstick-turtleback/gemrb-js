@@ -4,7 +4,9 @@
 import { BG1EE } from "./scenes-bg1ee.js";
 import { BG2EE } from "./scenes-bg2ee.js";
 
-export const SETS = ["windows", "gameplay", "spells", "bg1"];
+import { IWDEE } from "./scenes-iwdee.js";
+
+export const SETS = ["windows", "gameplay", "spells", "bg1", "iwdee"];
 
 /** A few that touch every part of the drawing, for a look before a commit (`npm run release:check -- --short`). */
 export const SHORT = [
@@ -23,4 +25,4 @@ export const SHORT = [
 	"fight-7",
 ];
 
-export const SCENES = [...BG2EE, ...BG1EE];
+export const SCENES = [...BG2EE, ...BG1EE, ...IWDEE];

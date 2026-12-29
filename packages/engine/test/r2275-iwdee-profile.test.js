@@ -70,6 +70,27 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 		// content tables that stay iwd's: r2279 IRT-1 randitem.2da
 		// (r2279-iwdee-random-treasure.test.js), r2301 IWE-6 pictures.2da
 		// (r2301-iwdee-portraits.test.js)
+		if (name === "modal.2da") {
+			const rows = (table) =>
+				table
+					.trim()
+					.split("\n")
+					.map((line) => line.trim().split(/\s+/));
+			const expected = rows(UNHARDCODED_BG2EE[name]);
+			const messages = {
+				DETECTTRAPS: ["34619", "34620"],
+				BARDSONG: ["34624", "34625"],
+				TURNUNDEAD: ["34621", "34622"],
+			};
+			for (const row of expected)
+				if (Object.hasOwn(messages, row[0])) row.splice(3, 2, ...messages[row[0]]);
+			assert.deepEqual(
+				rows(UNHARDCODED_IWDEE[name]),
+				expected,
+				"IWDMODAL-1: only message columns change",
+			);
+			continue;
+		}
 		if (name in UNHARDCODED_IWDEE_PATCH || name === "randitem.2da" || name === "pictures.2da")
 			continue;
 		const own = UNHARDCODED_BG2EE[name];

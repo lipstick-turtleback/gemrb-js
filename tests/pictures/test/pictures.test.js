@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import test from "node:test";
-import { BG1_RECIPES, SAVE_RECIPES } from "@gemrb-js/scenarios";
-import { markFailed } from "../src/check.js";
+import { BG1_RECIPES, IWDEE_RECIPES, SAVE_RECIPES } from "@gemrb-js/scenarios";
+import { markFailed, selectScenes } from "../src/check.js";
 import { failureOf, PICTURES } from "../src/places.js";
 import { describeIssue, writeList, writeSheet } from "../src/report.js";
 import { SCENES, SETS, SHORT } from "../src/scenes.js";
@@ -25,10 +25,10 @@ const VERBS = [
 	"wheel",
 ];
 
-test("the release check has up to 175 scenes in its four sets, each from a save that can be made", () => {
-	assert.ok(SCENES.length >= 50 && SCENES.length <= 175, String(SCENES.length));
+test("the release check covers all three games, each from a save that can be made", () => {
+	assert.ok(SCENES.length >= 185, String(SCENES.length));
 	assert.equal(new Set(SCENES.map(({ id }) => id)).size, SCENES.length, "one name each");
-	const recipes = new Set([...SAVE_RECIPES, ...BG1_RECIPES].map(({ id }) => id));
+	const recipes = new Set([...SAVE_RECIPES, ...BG1_RECIPES, ...IWDEE_RECIPES].map(({ id }) => id));
 	for (const { id, set, title, save, steps } of SCENES) {
 		assert.ok(SETS.includes(set) && title, id);
 		assert.match(id, /^[a-z0-9-]+$/);
@@ -43,9 +43,9 @@ test("the release check has up to 175 scenes in its four sets, each from a save 
 	assert.ok(strips.every(({ moments }) => moments.every((at, i) => at > (moments[i - 1] ?? 0))));
 	for (const set of SETS) {
 		const scenes = SCENES.filter((scene) => scene.set === set);
-		assert.ok(scenes.length > (set === "bg1" ? 9 : 30), set);
+		assert.ok(scenes.length > (["bg1", "iwdee"].includes(set) ? 9 : 30), set);
 		assert.ok(
-			scenes.every(({ game }) => game === (set === "bg1" ? "bg1" : undefined)),
+			scenes.every(({ game }) => game === (["bg1", "iwdee"].includes(set) ? set : undefined)),
 			set,
 		);
 	}
@@ -132,6 +132,10 @@ test("every scene has its approved picture, made as the scene says now", () => {
 		assert.ok(existsSync(join(PICTURES, `${scene.id}.webp`)));
 		const kept = JSON.parse(readFileSync(join(PICTURES, `${scene.id}.json`), "utf8"));
 		const setup = describeSetup(scene);
+		if (scene.expected) {
+			const id = Number(scene.expected.split(" ")[1]);
+			assert.ok(kept.windows.includes(id), scene.id + " needs " + scene.expected);
+		}
 		for (const key of Object.keys(setup))
 			assert.deepEqual(kept[key], setup[key], `${scene.id}: ${key}`);
 	}
@@ -146,4 +150,21 @@ test("the work is shared out in small groups, each from one save, with nothing l
 	);
 	assert.deepEqual(new Set(groups.flat()), new Set(SCENES));
 	assert.equal(groups.flat().length, SCENES.length);
+});
+
+test("the game filter applies before matching names, sets and short lists", () => {
+	for (const [game, tag, count] of [
+		["bgee", "bg1", 12],
+		["bg2ee", undefined, 156],
+		["iwdee", "iwdee", 17],
+	]) {
+		const selected = selectScenes([], game);
+		assert.equal(selected.length, count);
+		assert.equal(selected.find((scene) => scene.id.endsWith("-autopause"))?.firstRun, true);
+		assert.ok(selected.every((s) => s.game === tag));
+		assert.ok(selectScenes([], game, true).every((s) => selected.includes(s)));
+	}
+	assert.equal(selectScenes(["iwdee-g*"], "iwdee")[0].id, "iwdee-gameplay");
+	assert.throws(() => selectScenes(["bg1-options"], "iwdee"), /no scene/);
+	assert.throws(() => selectScenes([], "bad"), /Unknown game/);
 });

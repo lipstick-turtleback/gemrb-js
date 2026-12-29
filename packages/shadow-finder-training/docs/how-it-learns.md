@@ -30,9 +30,21 @@ no shadow. Icons that fall apart when the rules cut them are left out, or their 
 - **The average is kept, not the latest.** Learning swings: it gets better at one kind and a little worse at another. So what is scored and saved is the average of the numbers over the last 2,000 steps or so (`learning/average.js`).
   It was found by mixing two networks: the average did as well as the better of the two at nearly everything.
 
-**Rounds.** Large steps find better ways, small ones finish what was found. So the training goes in rounds of about 20 minutes, each from large steps to small ones (`learning/pace.js`), and one can stop at any time and lose little.
+## Production training
+
+The regular `train` command uses 80% stable binary cross-entropy and 20% soft Dice. It shares the example mix, replay and 304-example checkpoint validation described below. An eight-hour run has four two-hour cosine cycles. Random weights start at 0.0009 to allow larger initial updates. Later cycles and resumed runs start at 0.00015. Every cycle ends at 0.000005. Resuming loads weights and starts a fresh optimizer. The large network uses 24, 32, 64 and 128 channels and keeps the existing game file format.
 
 **Which real icons to look at.** They have no known answer, but where a mistake is likely can be told: the thing falls into more pieces without its shadow, the network is unsure of many pixels, or it differs from the rules. `measure` draws the
 first 50 of each kind and 46 that were hard before (`reports/hard-icons.js`), each kind on a picture of its own with a text that says what to look for. It found a purple tile that keeps its purple shadow (IMISC85) and a pendant that loses its cord (OHNISL1).
 
 The examples are made from the game's art, so they stay out of git. The numbers of the network have no picture in them.
+
+## Overnight experiments
+
+All three trials start from the best normal weights on the historical 272 examples, scored after loading the saved half floats. They use the same sequence of new examples, with 16 in a batch. Every tenth batch supplies its worst misclassified example once more in the next batch if it had any mistakes. Openwork gets 12% of the examples. The chance of requesting a left shadow rises to one in eight for recolored icons and ordinary drawings and one in five for models. Threads and openwork keep their lower-right shadows.
+
+Both losses work on logits, with transparent pixels excluded. One uses stable binary cross-entropy alone. The other mixes 80% of that loss and 20% soft Dice loss over the batch. Adam cools from 0.00015 to 0.000005 on a cosine curve once per trial and twice in the four-hour continuation. Each stage starts with fresh optimizer state and the average initialized from the starting weights.
+
+Every 30 seconds the averaged network competes against its own best IoU on 304 examples with game-like shadow colors, including 32 placements of plain icons. Every tenth distinct plain picture is reserved for validation, including all its copies. The original weights may already have seen those plain pictures. Each stage starts with a saved copy of its input, so it remains usable even without an improvement.
+
+Stage selection uses the packed network on 912 different renders from the same validation pool, including 96 plain placements. The score is total intersection divided by total union before the game's plausibility check. The report gives false positives (object pixels taken) and false negatives (shadow pixels left), also by kind. The original benchmark is reported separately. Ties favor the earlier candidate, starting with the baseline. If the baseline wins the first three trials, it continues with the better normal loss. The final comparison includes every stage and the baseline. Inspect real icons separately since the scores measure generated labels.

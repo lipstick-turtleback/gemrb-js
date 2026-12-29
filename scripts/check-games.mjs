@@ -6,7 +6,7 @@
 //   game checks:  `isBG2EE(…)`, `isBGEE(…)` and `isIWDEE(…)` in the GUI scripts are upstream's own. A file may
 //                 have as many as today (`GAME_CHECKS`), never more: a correction of ours goes in the profile of its
 //                 game and is asked for with `corrects(svc, "ID")`.
-//   profiles:     code outside `games/` imports `games/index.js` only, never the profile of one game.
+//   profiles:     code outside the profile package imports `games/index.js` only, never the profile of one game.
 //   corrections:  an id that the code asks for is in a profile, and an id in a profile is asked for.
 
 import { readdirSync, readFileSync } from "node:fs";
@@ -14,8 +14,13 @@ import { join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
-const SOURCES = ["packages/engine/src", "packages/host/src", "apps/game"];
-const GAMES = "packages/engine/src/games/";
+const SOURCES = [
+	"packages/game-profiles/src",
+	"packages/engine/src",
+	"packages/host/src",
+	"apps/game",
+];
+const GAMES = "packages/game-profiles/src/";
 const SCRIPTS = "packages/engine/src/GUIScripts/";
 
 /** Checks for one Enhanced Edition in the shared scripts today. Lower a number when one goes; never raise it. */
@@ -62,6 +67,11 @@ export function problems(files, allowed = GAME_CHECKS) {
 		}
 		for (const [, id] of code.matchAll(/\bcorrects\(\s*[\w.]+,\s*"([^"]+)"/g)) asked.set(id, path);
 		if (path.startsWith(GAMES)) continue;
+		if (
+			/["']@gemrb-js\/game-profiles(?:\/|["'])/.test(code) &&
+			path !== "packages/engine/src/games/index.js"
+		)
+			found.push(`${path} imports game-profiles directly; use games/index.js`);
 		for (const [, file] of code.matchAll(/from\s+"[^"]*\/games\/([\w-]+)\.js"/g)) {
 			if (file !== "index")
 				found.push(`${path} imports games/${file}.js; ask games/index.js instead`);
@@ -71,7 +81,7 @@ export function problems(files, allowed = GAME_CHECKS) {
 		const most = allowed.get(path) ?? 0;
 		if (count > most) {
 			found.push(
-				`${path} asks ${count} times for one Enhanced Edition, ${most} allowed: put the correction in games/ and ask corrects(svc, "ID")`,
+				`${path} asks ${count} times for one Enhanced Edition, ${most} allowed: put the correction in game-profiles/ and ask corrects(svc, "ID")`,
 			);
 		} else if (count < most) {
 			found.push(

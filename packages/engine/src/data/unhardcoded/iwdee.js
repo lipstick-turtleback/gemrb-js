@@ -9,7 +9,9 @@
  *
  * @module data/unhardcoded/iwdee
  */
+import { gameProfile } from "../../games/index.js";
 import { UNHARDCODED_BG2EE } from "./bg2ee.js";
+import { correctModal } from "./bgee-texts.js";
 import { UNHARDCODED_IWD } from "./iwd.js";
 import { UNHARDCODED_IWDEE_PATCH } from "./iwdee-patch.js";
 import { withEquipWeapon } from "./rows.js";
@@ -18,6 +20,12 @@ export const UNHARDCODED_IWDEE = Object.freeze({
 	...UNHARDCODED_IWD,
 	...UNHARDCODED_BG2EE,
 	...UNHARDCODED_IWDEE_PATCH,
+	// IWDMODAL-1: the shared actions have different messages here (Actor.cpp:1636).
+	"modal.2da": correctModal(
+		UNHARDCODED_BG2EE["modal.2da"],
+		gameProfile({ gameType: "iwdee" }).modalMessages,
+		"iwdee/modal.2da",
+	),
 	"gemact.ids": withEquipWeapon(UNHARDCODED_BG2EE["gemact.ids"]),
 	// r2279 IRT-1: random treasure stays IWD's. GemRB's iwd and how profiles read
 	// `RND RNDTRES` (unhardcoded/iwd/randitem.2da), the table IWD:EE's areas and

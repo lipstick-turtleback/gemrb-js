@@ -42,7 +42,7 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { TextAreaFlags } from "../core/GUI/TextArea.js";
 import { ModalShadow, WindowFlags } from "../core/GUI/Window.js";
-import { hasBG2Pages } from "../games/index.js";
+import { corrects, gameProfile, hasBG2Pages } from "../games/index.js";
 import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
 import { placePage } from "./ChuMeasures.js";
 import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
@@ -196,6 +196,8 @@ function subWindow(svc) {
  * @param {object} svc
  */
 export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle = 0, svc = {}) {
+	// IWDOPT-1: use the matching wide button where the logo has no button slot (GUIOPTExtra.py:48–50).
+	const art = sprite === "GUIOSTCL" ? (gameProfile(svc).optionsSprite ?? sprite) : sprite;
 	const at = new Region(frame.x + xOff, frame.y + yOff, frame.w, frame.h);
 	let extraOpts = createButton(window, EXTRA_BUTTON_ID, at.x, at.y, at.w, at.h, svc);
 	if (!extraOpts) {
@@ -208,7 +210,7 @@ export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle =
 	}
 
 	if (isBG2EE(svc)) {
-		if (sprite === "GUIOSTCL") {
+		if (art === "GUIOSTCL") {
 			const anchor = window.getControl(12);
 			// GUIOPTExtra.py:48–50 — the EE options window owns the slot; without
 			// control 12 the button stays where it was created.
@@ -223,9 +225,9 @@ export function addGemRBOptionsButton(window, frame, xOff, yOff, sprite, cycle =
 
 	// GUIOPTExtra.py:63–66 — IWD1/IWD2 swap the pressed and disabled frames.
 	if (isIWD1(svc) || isIWD2(svc)) {
-		setSprites(svc.gs ?? svc, extraOpts, sprite, cycle, 1, 2, 0, 3);
+		setSprites(svc.gs ?? svc, extraOpts, art, cycle, 1, 2, 0, 3);
 	} else {
-		setSprites(svc.gs ?? svc, extraOpts, sprite, cycle, 0, 1, 2, 3);
+		setSprites(svc.gs ?? svc, extraOpts, art, cycle, 0, 1, 2, 3);
 	}
 
 	extraOpts.setAction(ControlAction.Click, () => openGemRBOptionsWindow(svc));
@@ -263,8 +265,8 @@ export function openGemRBOptionsWindow(svc = {}) {
 		back.setAction(ControlAction.Click, () => window.close());
 		back.setText("Back");
 	}
-	window.getControl(3)?.setText(EXTRA_TEXT);
 	placePage(window, svc, "extras");
+	window.getControl(3)?.setText(EXTRA_TEXT);
 	window.displayModal(ModalShadow.Gray);
 	return window;
 }
@@ -310,7 +312,10 @@ export function prepareBlankWindow(
 
 	const titleControl = window.getControl(-1 + LABEL);
 	if (titleControl) {
-		titleControl.setFrame(new Region(0, 10, screenW, 20));
+		// Port deviation (EXTRATITLE-1): keep the midline of GUIOPTExtra.py:85–87
+		// and make room for a complete line of the title font.
+		const height = isAnyEE(svc) ? Math.max(20, titleControl.font?.LineHeight ?? 0) : 20;
+		titleControl.setFrame(new Region(0, Math.max(0, 20 - Math.floor(height / 2)), screenW, height));
 		titleControl.setText(title);
 	}
 
@@ -320,7 +325,7 @@ export function prepareBlankWindow(
 		help.setText(introText);
 		viewAddAlias(help, "OPTHELP", 0, true);
 	}
-	// GUIOPTExtra.py:76–79 — Done is CloseConfigWindow (close + SaveConfig), Cancel is
+	// GUIOPTExtra.py:89–90 — Done is CloseConfigWindow (close + SaveConfig), Cancel is
 	// plain Window.Close, so tearing the window down must not write the config (r1702 H4).
 	// The help text is already set above (OptHelpText, :88); upstream's OptDone/OptCancel
 	// never touch it, so no help is passed. `helpControl` names the OPTHELP textarea the
@@ -653,6 +658,10 @@ export function groupINIKeys(iniKeys, svc = {}) {
 	const found = new Map(
 		iniKeys.filter(([, control]) => control !== "none").map((keyData) => [keyData[0], keyData]),
 	);
+	// Port deviation (DEADOPT-1): a switch on a game-specific page already owns this key.
+	for (const rows of Object.values(gameProfile(svc).optionRows ?? {})) {
+		for (const [, , , key] of rows) if (key) found.delete(key);
+	}
 	const rest = new Map(found);
 	const take = ({ title, wide = false, rows }) => ({
 		title,
@@ -677,7 +686,12 @@ export function groupINIKeys(iniKeys, svc = {}) {
 		if (also) rest.delete(also);
 	}
 	for (const key of elsewhere) rest.delete(key);
-	const other = [...rest.keys()].map((key) => ({ key, label: key, help: "" }));
+	const other = [...rest.keys()].map((key) => ({
+		key,
+		label: key,
+		idle: isAnyEE(svc),
+		help: "This setting is not recognized here. Its stored value is preserved.",
+	}));
 	groups.push(take({ title: "Other settings in the file", rows: other }));
 	return [...groups, ...last].filter(({ rows }) => rows.length > 0);
 }
@@ -837,18 +851,19 @@ export function addKeyControls(window, row, position, offset, introText, svc = {
 			Log(LogLevel.ERROR, "GUIOPTExtra", "AddKeyControls: text area {} is missing", secondID);
 			return label;
 		}
-		valueCtrl.setFlags(TextAreaFlags.Editable, BitOp.OR); // IE_GUI_TEXTAREA_EDITABLE
+		if (!row.idle) valueCtrl.setFlags(TextAreaFlags.Editable, BitOp.OR); // IE_GUI_TEXTAREA_EDITABLE
 		valueCtrl.setColor(row.idle ? UNUSED_COLOR : ColorWhitish, TA_COLOR_NORMAL);
 		valueCtrl.setText(value ?? "");
 		// OnChange (GUIOPTExtra.py:216–216): the text becomes the ini value. Port deviation
 		// (rule 25, HIDDENOPT-2): upstream stores 0 while the field is empty, and a game speed of 0
 		// stops the clock at the next start. A text that is no usable number leaves the value alone.
-		valueCtrl.setAction(ControlAction.ValueChange, () => {
-			const text = valueCtrl.queryText().trim();
-			const number = Number(text);
-			if (text !== "" && Number.isInteger(number) && number >= min) svc.setVar?.(key, number);
-			else Log(LogLevel.DEBUG, "GUIOPTExtra", "{}: '{}' is not taken as a value", key, text);
-		});
+		if (!row.idle)
+			valueCtrl.setAction(ControlAction.ValueChange, () => {
+				const text = valueCtrl.queryText().trim();
+				const number = Number(text);
+				if (text !== "" && Number.isInteger(number) && number >= min) svc.setVar?.(key, number);
+				else Log(LogLevel.DEBUG, "GUIOPTExtra", "{}: '{}' is not taken as a value", key, text);
+			});
 	} else {
 		// GUIOPTExtra.py:202–204 — upstream prints; the port logs (rule 12).
 		Log(
@@ -890,7 +905,7 @@ export function openINIConfigWindow(svc = {}) {
 	// A click counts at once, as on every options page. Port deviation (rule 25, HIDDENOPT-3): upstream's
 	// Cancel (GUIOPTExtra.py:90) only closes the window, so what was clicked stayed until the next
 	// start. Here it puts the values back.
-	const shown = groups.flatMap(({ rows }) => rows);
+	const shown = groups.flatMap(({ rows }) => rows).filter((row) => !row.idle);
 	const before = new Map(
 		shown
 			.flatMap(({ key, also }) => (also ? [key, also] : [key]))
@@ -1003,31 +1018,52 @@ export function openGUIEnhancementsWindow(svc = {}) {
 	}
 	// The intro is already set above (OptHelpText); OptDone/OptCancel never touch it.
 	// The option helpers write their help to the OPTHELP textarea (GemRB.GetView("OPTHELP")).
+	// Port deviation (ENHCANCEL-1): restore the live bit mask on Cancel, as the hidden options do.
+	const editable = corrects(svc, "ENHCANCEL-1");
+	const before = editable ? (svc.getOption("GUIEnhancements") ?? 0) : null;
 	const page = { ...svc, helpControl: ids.help };
 	showOptionsDialog(window, page, {
 		done: ids.done,
 		cancel: ids.cancel,
 		help: null,
 		onClose: () => closeConfigWindow(svc),
-		onCancel: () => {}, // GUIOPTExtra.py:76–79 — Cancel never saves the config
+		onCancel: () => {
+			if (editable) svc.setOption("GUIEnhancements", before);
+		}, // GUIOPTExtra.py:324–325
 	});
 
+	const labelIds = [5, 6, 7, 8, 9, 11, 22, 27, 28, 31];
 	const rows = ["1", "2", "3", "4", "5", "6", "7"];
 	for (const [index, row] of rows.entries()) {
-		optCheckbox(window, page, {
+		// GUICommonWindows.py:275–286: the portrait bar stays put at these widths.
+		const disabled =
+			ENHANCEMENTS[index].bit === GUI_ENHANCEMENTS.SNAP_PORTWIN &&
+			editable &&
+			(svc.getSystemVariable?.(1) ?? 0) <= 800;
+		const box = optCheckbox(window, page, {
 			id: ids[row],
 			label: ids[`${row}t`],
 			name: ENHANCEMENTS[index].title,
 			defaultHelp: intro,
-			help: ENHANCEMENTS[index].desc,
+			help: disabled
+				? "Portrait snapping needs a view wider than 800 pixels."
+				: ENHANCEMENTS[index].desc,
 			variable: "GUIEnhancements",
 			bit: ENHANCEMENTS[index].bit,
 		});
+		// Port deviation (ENHCANCEL-1): the name toggles the same bit as the gem,
+		// like the Hidden options rows. The fixed row still explains itself.
+		if (disabled) greyOut(box, window.getControl(labelIds[index] + LABEL));
+		else if (editable && !ENHANCEMENTS[index].always)
+			window.getControl(ids[`${row}t`])?.setAction(ControlAction.Click, () => {
+				box.doToggle();
+				box.performAction(ControlAction.Click);
+			});
 	}
 	placePage(window, svc, "enhancements");
 
 	// GUIOPTExtra.py:335–340 — the authored labels, then PST sets the button text.
-	const labelIds = [5, 6, 7, 8, 9, 11, 22, 27, 28, 31];
+
 	if (!isPST(svc)) {
 		for (const [index, cid] of labelIds.entries()) {
 			const label = window.getControl(cid + LABEL);
@@ -1039,6 +1075,7 @@ export function openGUIEnhancementsWindow(svc = {}) {
 	for (const [index, { always }] of ENHANCEMENTS.entries()) {
 		const box = always ? window.getControl(ids[rows[index]]) : null;
 		if (!box) continue;
+		if (editable) box.bindDictVariable(null, box.getValue()); // Keep the fixed row lit on dictionary redraw.
 		box.setState(ButtonState.SELECTED, false); // shown as on, and the stored bit stays as it is
 		greyOut(box, isPST(svc) ? null : window.getControl(labelIds[index] + LABEL));
 	}

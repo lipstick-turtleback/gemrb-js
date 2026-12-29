@@ -36,6 +36,78 @@ const THIEF_SKILLS = [
 	IE.IE_DETECTILLUSIONS,
 	IE.IE_SETTRAPS,
 ];
+const scouts = {
+	party: ["Pip", "Brogan", "Aelis", "Selune"],
+	level: 6,
+	gold: 415,
+	member: {
+		Pip: {
+			portrait: "HAMT_",
+			stats: { IE_TRAPS: 80, IE_PICKPOCKET: 75, IE_HIDEINSHADOWS: 95, IE_STEALTH: 95 },
+		},
+		Brogan: { portrait: "HMF_" },
+		Aelis: { portrait: "DFF_" },
+		Selune: { portrait: "HFW_" },
+	},
+};
+export const IWDEE_RECIPES = Object.freeze([
+	{
+		...scouts,
+		id: "iwdee-offering",
+		about: "Scouting the trapped offering box in the Vale of Shadows",
+		area: "AR3501",
+		at: [391, 1550],
+	},
+	{
+		...scouts,
+		id: "iwdee-inn",
+		about: "After dark at the Easthaven inn",
+		area: "AR1008",
+		at: [530, 282],
+		hour: 22,
+	},
+
+	{
+		id: "iwdee-conlan",
+		about: "Kuldahar, trading equipment with Conlan at the smithy",
+		area: "AR2103",
+		party: ["Brogan", "Aelis", "Selune", "Pip"],
+		level: 4,
+		gold: 738,
+		member: {
+			Brogan: {
+				portrait: "HMF_",
+				items: [
+					["AX1H01", 0],
+					["SW1H07", 0],
+					["BOW05", 0],
+					["AROW01", 18],
+					["POTN08", 2],
+					["SW1H02", 0],
+				],
+			},
+			Aelis: { portrait: "DFF_" },
+			Selune: { portrait: "HFW_" },
+			Pip: { portrait: "HAMT_" },
+		},
+	},
+
+	{
+		id: "iwdee-easthaven",
+		about: "A party in Easthaven",
+		area: "AR1000",
+		quiet: true,
+		level: 5,
+		party: ["Brogan", "Aelis", "Selune"],
+		member: {
+			Brogan: { portrait: "HMF_" },
+			Aelis: { portrait: "DFF_" },
+			Selune: { portrait: "HFW_" },
+		},
+	},
+]);
+
+const RECIPES = [...SAVE_RECIPES, ...BG1_RECIPES, ...IWDEE_RECIPES];
 const AF_NOSAVE = 1; // Map.h:56
 const TICKS_PER_DAY = 24 * HOUR;
 
@@ -49,10 +121,10 @@ export function findRecipe(id) {
 	const wanted = String(id).toLowerCase();
 	const fight = FIGHT_ID.exec(wanted);
 	if (fight) return randomFight(Number(fight[1]));
-	const recipe = [...SAVE_RECIPES, ...BG1_RECIPES].find((candidate) => candidate.id === wanted);
+	const recipe = RECIPES.find((candidate) => candidate.id === wanted);
 	return (
 		recipe ??
-		refuse(id, `unknown; choose one of ${SAVE_RECIPES.map((r) => r.id).join(", ")}, fight-<number>`)
+		refuse(id, `unknown; choose one of ${RECIPES.map((r) => r.id).join(", ")}, fight-<number>`)
 	);
 }
 

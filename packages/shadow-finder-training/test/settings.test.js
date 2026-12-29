@@ -13,7 +13,7 @@ test("an unknown option, a wrong size and a missing value are refused before hou
 		new: true,
 	});
 	assert.throws(() => readArguments(["--minutes", "60"], known), /no --minutes, only --hours/);
-	assert.throws(() => readArguments(["--size", "huge"], known), /small or normal or large/);
+	assert.throws(() => readArguments(["--size", "huge"], known), /mini or small or normal or large/);
 	assert.throws(() => readArguments(["--hours"], known), /--hours needs a value/);
 	assert.throws(() => readArguments(["--size"], known), /--size needs a value/);
 	assert.throws(() => readArguments(["--new", "yes"], known), /--new needs no value/);
@@ -24,6 +24,8 @@ test("an unknown option, a wrong size and a missing value are refused before hou
 });
 
 test("each size has its folder, and what is asked for has to be there", () => {
+	const mini = readArguments(["--size", "mini"], { size: undefined });
+	assert.equal(filesOf(mini).network, `${OUTPUT}/mini/shadow-finder.bin`);
 	assert.equal(filesOf({}).network, `${OUTPUT}/normal/shadow-finder.bin`);
 	assert.equal(filesOf({ size: "large" }).network, `${OUTPUT}/large/shadow-finder.bin`);
 	assert.equal(filesOf({ only: "real" }).network, `${OUTPUT}/only-real/shadow-finder.bin`);

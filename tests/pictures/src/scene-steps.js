@@ -30,6 +30,7 @@ export const look = (x, y) => ({
 	run: [(g, [x, y]) => g.center({ x: g.pcs[0].Pos.x + x, y: g.pcs[0].Pos.y + y }), [x, y]],
 });
 export const act = (member, text) => ({ run: [(g, [i, t]) => g.act(g.pcs[i], t), [member, text]] });
+export const store = (name) => [act(0, `StartStore("${name}",Myself)`), play(2500)];
 export const select = (member) => ({ run: [(g, i) => g.select(g.pcs[i]), member] });
 /** Close together for casting, flight and impact, then what stays; the last one shows what has gone away again. */
 // Close together around the impact: the flames of a fireball need only 300 of them to run out.

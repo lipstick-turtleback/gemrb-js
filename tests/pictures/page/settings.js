@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /**
- * The game's settings in every scene: those of a player who has changed nothing, but the game never pauses by itself.
- * They are the check's own, so that a new default of the web page changes no picture. The engine takes every other value
+ * Fixed settings for timed scenes. The game never pauses by itself.
+ * They are the check's own, so that only firstRun scenes follow the host defaults. The engine takes every other value
  * from GemRB's `defaults.ini`.
  */
 export const SETTINGS = `[Program Options]

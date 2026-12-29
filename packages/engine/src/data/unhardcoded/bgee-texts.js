@@ -113,11 +113,11 @@ export const correctPronouns = (table) =>
 		return words ? [key, line.trim().split(/\s+/)[1], ...words].join(" ") : null;
 	});
 
-export const correctModal = (table) =>
-	correctRows(table, "bgee/modal.2da", Object.keys(MODAL), (key, line) => {
-		if (!Object.hasOwn(MODAL, key)) return null;
+export const correctModal = (table, messages = MODAL, path = "bgee/modal.2da") =>
+	correctRows(table, path, Object.keys(messages), (key, line) => {
+		if (!Object.hasOwn(messages, key)) return null;
 		const [name, spell, action, , , ...rest] = line.trim().split(/\s+/);
-		return [name, spell, action, ...MODAL[key], ...rest].join(" ");
+		return [name, spell, action, ...messages[key], ...rest].join(" ");
 	});
 
 /** guibtact.2da: the tip of the button for the shaman's dance. */
