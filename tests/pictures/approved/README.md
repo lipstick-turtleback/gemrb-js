@@ -1,6 +1,6 @@
 # Release pictures
 
-What this engine draws in 178 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
+What this engine draws in 185 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
 states a player meets, and places, talk, spells and fights. They are the expected drawings of
 `npm run release:check`, which sets up each moment the same way, draws it again and fails when a picture differs.
 
@@ -196,6 +196,13 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 
 ## IWD:EE
 
+- [Searching near a trapped offering box](iwdee-find-traps.webp) · [setup](iwdee-find-traps.json)
+- [Hiding in the shadows in Easthaven](iwdee-stealth.webp) · [setup](iwdee-stealth.json)
+- [Picking Erevain's pockets at the inn](iwdee-pickpocket.webp) · [setup](iwdee-pickpocket.json)
+- [A fighter's equipment in Kuldahar](iwdee-inventory.webp) · [setup](iwdee-inventory.json)
+- [Conlan's smithy, choosing a purchase](iwdee-shop.webp) · [setup](iwdee-shop.json)
+- [Identification at the smithy](iwdee-identify.webp) · [setup](iwdee-identify.json)
+- [Inspecting plate armor at Conlan's](iwdee-shop-item.webp) · [setup](iwdee-shop-item.json)
 - [Gameplay settings](iwdee-gameplay.webp) · [setup](iwdee-gameplay.json)
 - [Options in Easthaven](iwdee-options.webp) · [setup](iwdee-options.json)
 - [Feedback settings](iwdee-feedback.webp) · [setup](iwdee-feedback.json)

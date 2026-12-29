@@ -158,7 +158,20 @@ export const iwdee = Object.freeze({
 		GUIINV: { "6:8": [4, 3] },
 		GUISTORE: { "7:12": [5, 5] },
 	},
+	modalMessages: {
+		DETECTTRAPS: [34619, 34620],
+		TURNUNDEAD: [34621, 34622],
+		BARDSONG: [34624, 34625],
+	},
+	// IWDINV-1: the four recesses are part of the background, no separate overlay.
+	inventoryEmblems: { ac: [560, 106], hp: [559, 218], thac0: [559, 333], damage: [560, 445] },
 	places: {
+		storeItem: [[4, 317, null]],
+		storeBuy: [
+			[label(42), 719, 66, 108, 42],
+			[label(46), 469, 119, 358, 20],
+		],
+
 		menu: [[label(11), null, 130]],
 		extras: [[3, 125, 70, 407, 68]],
 		gameplay,

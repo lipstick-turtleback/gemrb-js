@@ -26,7 +26,7 @@ const VERBS = [
 ];
 
 test("the release check covers all three games, each from a save that can be made", () => {
-	assert.ok(SCENES.length >= 178, String(SCENES.length));
+	assert.ok(SCENES.length >= 185, String(SCENES.length));
 	assert.equal(new Set(SCENES.map(({ id }) => id)).size, SCENES.length, "one name each");
 	const recipes = new Set([...SAVE_RECIPES, ...BG1_RECIPES, ...IWDEE_RECIPES].map(({ id }) => id));
 	for (const { id, set, title, save, steps } of SCENES) {
@@ -132,6 +132,10 @@ test("every scene has its approved picture, made as the scene says now", () => {
 		assert.ok(existsSync(join(PICTURES, `${scene.id}.webp`)));
 		const kept = JSON.parse(readFileSync(join(PICTURES, `${scene.id}.json`), "utf8"));
 		const setup = describeSetup(scene);
+		if (scene.expected) {
+			const id = Number(scene.expected.split(" ")[1]);
+			assert.ok(kept.windows.includes(id), scene.id + " needs " + scene.expected);
+		}
 		for (const key of Object.keys(setup))
 			assert.deepEqual(kept[key], setup[key], `${scene.id}: ${key}`);
 	}
@@ -152,7 +156,7 @@ test("the game filter applies before matching names, sets and short lists", () =
 	for (const [game, tag, count] of [
 		["bgee", "bg1", 12],
 		["bg2ee", undefined, 156],
-		["iwdee", "iwdee", 10],
+		["iwdee", "iwdee", 17],
 	]) {
 		const selected = selectScenes([], game);
 		assert.equal(selected.length, count);

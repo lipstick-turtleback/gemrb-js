@@ -62,6 +62,7 @@ const PAGES = {
 	records: ["GUIREC", 2],
 	journal: ["GUIJRNL", 2],
 	storeBuy: ["GUISTORE", 2],
+	storeItem: ["GUISTORE", 12],
 	menu: ["GUIOPT", 2],
 	video: ["GUIOPT", 6],
 	sound: ["GUIOPT", 7],

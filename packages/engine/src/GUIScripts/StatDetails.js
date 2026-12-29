@@ -21,7 +21,7 @@ import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { damageRange } from "../core/CombatDetails.js";
 import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { View, ViewFlags } from "../core/GUI/View.js";
-import { textRef } from "../games/index.js";
+import { gameProfile, textRef } from "../games/index.js";
 import { getPlayerStat, spriteFromPy } from "../plugins/GUIScript/GUIScript.js";
 import { getACStyleBonus } from "./GUICommon.js";
 
@@ -60,6 +60,8 @@ const EXAMPLE_AC = 5;
 /** Put INVSTATS over the window's background, under all controls, and line the texts up with it. */
 export function addInventoryStatsPicture(window, svc) {
 	if (!svc.isEE || !window.getControl(INVENTORY_DETAILS.areas[0])) return;
+	// IWDINV-1: some backgrounds already contain all four emblems.
+	if (gameProfile(svc).inventoryEmblems) return;
 	const sprite = spriteFromPy(svc, INVSTATS.name);
 	if (!sprite) {
 		Log(LogLevel.WARNING, "GUIINV", "Missing picture {} of the statistics boxes", INVSTATS.name);
@@ -277,7 +279,8 @@ export function updateStatDetails(window, pc, svc, ids) {
 	const font = svc.getFont?.("NORMAL"); // UI.MENU: `text style "normal"`
 	window.getControl(ids.thac0)?.setText(details.thac0);
 	window.getControl(ids.damage)?.setText(details.damage);
-	centreEmblems(window, ids);
+	const holes = ids === INVENTORY_DETAILS && gameProfile(svc).inventoryEmblems;
+	centreEmblems(window, holes ? { ...ids, holes } : ids);
 	const hints = statHints(pc, svc);
 	for (const key of ["ac", "hp", "thac0", "damage"])
 		for (const id of [ids[key]].flat()) {

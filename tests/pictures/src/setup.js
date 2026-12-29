@@ -33,7 +33,18 @@ export const shares = (scenes, most = 5) =>
 	);
 
 /** How a scene is made, in words and values that a file can hold: what `approved/<id>.json` says. */
-export function describeSetup({ set, id, title, game, firstRun, save, steps, moments, frame }) {
+export function describeSetup({
+	set,
+	id,
+	title,
+	game,
+	firstRun,
+	expected,
+	save,
+	steps,
+	moments,
+	frame,
+}) {
 	const recipe = [...SAVE_RECIPES, ...BG1_RECIPES, ...IWDEE_RECIPES].find(
 		(known) => known.id === save,
 	);
@@ -50,6 +61,7 @@ export function describeSetup({ set, id, title, game, firstRun, save, steps, mom
 			title,
 			game,
 			firstRun,
+			expected,
 			save,
 			recipe,
 			frame,

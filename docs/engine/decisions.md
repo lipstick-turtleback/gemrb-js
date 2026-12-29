@@ -475,3 +475,13 @@ The measurements also caught an undersized heading and a clipped BG1:EE
 version label. Keep the title on its midline and put the campaign chooser
 frame in the BG1:EE profile. The IWD2 combat test confirmed that the first-run
 preferences must be explicit. Generic host callers retain their engine settings.
+
+## 2026-12-29 · Test populated shops and thief actions
+
+The [trade audit](archive/audits/audit-ee-trade-2026-12-29.md) uses the same
+saved-party and StartStore actions as the BG scenes. Require the intended
+window and exercise the action bar for thief abilities. The stock game
+determines availability, prices and results. The [inventory](../../packages/engine-docs/mechanics/interface/records-and-names.md)
+and [search](../../packages/engine-docs/mechanics/characters/thieving.md) pages describe
+the IWD:EE profile corrections. The IWD shops checked have no stealing tab.
+Keep picking pockets and shop theft separate.

@@ -25,6 +25,8 @@ import { iwdee } from "./iwdee.js";
  * @property {Readonly<Record<string,Array<[number,number,number,string|null,number|string]>>>} [optionRows] box, buddy, caption, setting (null disables), help
  * @property {Readonly<Record<number,string>>} [optionHelp] descriptions missing from the string table
  * @property {string} [optionsSprite] picture of the additional options button
+ * @property {Record<string,number[]>} [modalMessages] beginning and end of each modal action
+ * @property {Record<string,number[]>} [inventoryEmblems] centres painted into the inventory background instead of a separate picture
  * @property {number} [mageSlots] known spells in the larger mage grid
  * @property {number} [preparedSlots] number of consecutive slots in the original book grid
  * @property {readonly number[]} [startVersion] version label in the campaign chooser, x, y, width and height

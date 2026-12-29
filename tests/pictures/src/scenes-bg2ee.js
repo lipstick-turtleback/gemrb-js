@@ -15,6 +15,7 @@ import {
 	scene,
 	select,
 	settle,
+	store,
 } from "./scene-steps.js";
 
 const w = scene("windows");
@@ -65,7 +66,7 @@ const DUAL_CLASS = [
 	click("DUAL-CLASS"),
 	play(300),
 ];
-const store = (name) => [act(0, `StartStore("${name}",Myself)`), play(2500)];
+
 /** The question mark on the left panel. */
 const HELP = [39, 592];
 const options = (...pages) => [key("o"), play(200), ...clicks(...pages), ...settle()];

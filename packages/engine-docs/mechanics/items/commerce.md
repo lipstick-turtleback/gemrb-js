@@ -183,7 +183,7 @@ which also logs the miss (rule 12).
   total, so a slot whose transfer refuses is still paid for. It sets each
   identified flag and fills the description box from the identified
   name and description. The port charges the same way
-  (`GUIScripts/GUISTORE.js:1572`) and exposes the service gated in the
+  (`GUIScripts/GUISTORE.js:1573`) and exposes the service gated in the
   UI. Passive Lore and spell-based identification are separate systems.
   `GUIScripts/GUISTORE.py:1455–1486`.
 - **Donate.** The field starts at "0". A digit typed before that lone zero replaces it (port deviation
@@ -268,7 +268,7 @@ GemRB's donation flow charges the amount and rolls for a rumour with
 row in `reputati.2da` supplies the threshold (column 8) and the
 increase (column 4) — and that is what the port does:
 `increaseReputation` reads `reputati` column 8 as the donation threshold and
-adds column 4 (`GUIScripts/GUISTORE.js:1893`); the rumour roll is the
+adds column 4 (`GUIScripts/GUISTORE.js:1894`); the rumour roll is the
 donation handler's own `min(donarumr.RUMORRATE × donation, 100)`
 (`:1955–1956`). `GUIScripts/GUISTORE.py:1734–1745,1802–1836,1872–1904`,
 `plugins/GUIScript/GUIScript.cpp:4845–4861`,

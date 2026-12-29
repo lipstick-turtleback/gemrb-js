@@ -128,6 +128,27 @@ test("RECBOX-1: the window's controls are filled only in an Enhanced Edition", (
 	assert.equal(added.length, 0, "a missing picture is logged and adds nothing");
 });
 
+test("IWDINV-1: the background contains every emblem and needs no overlay", () => {
+	const { pc, svc } = fixture();
+	const own = { ...svc, gameType: "iwdee", getImage: () => assert.fail("no INVSTATS lookup") };
+	const labels = new Map();
+	for (const id of [56, 57, 58, 85, 86])
+		labels.set(0x10000000 + id, new Label(new Region(0, 0, 54, 16), null, ""));
+	const win = { getControl: (id) => labels.get(id) ?? { setText() {} } };
+	addInventoryStatsPicture(win, own);
+	updateStatDetails(win, pc, own, INVENTORY_DETAILS);
+	for (const [id, x, y] of [
+		[56, 560, 106],
+		[57, 559, 210],
+		[58, 559, 227],
+		[85, 559, 333],
+		[86, 560, 445],
+	]) {
+		const f = labels.get(0x10000000 + id).frame;
+		assert.ok(Math.abs(f.x + f.w / 2 - x) <= 1 && Math.abs(f.y + f.h / 2 - y) <= 2, String(id));
+	}
+});
+
 test("EMBLEM-1: each number stands in the middle of its painted emblem", () => {
 	for (const ids of [INVENTORY_DETAILS, RECORD_DETAILS]) {
 		const labels = new Map();

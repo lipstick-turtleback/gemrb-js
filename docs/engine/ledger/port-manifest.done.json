@@ -5501,7 +5501,7 @@
 			"target": "packages/engine/src/GUIScripts/StatDetails.js",
 			"status": "verified",
 			"round": 2202,
-			"notes": "Marked port additions and deviations: the four statistics boxes and INVSTATS (RECBOX-1), the two-weapon THAC0 penalty (TWOWEAPON-1), readable labels without a colour (LABEL-BG-1), AC_BASE (STYLEAC-1), creature records of size 0 (ARE-CRESIZE-1).",
+			"notes": "Marked port additions and deviations: the four statistics boxes and INVSTATS (RECBOX-1), native inventory emblems (IWDINV-1), IWD:EE modal captions (IWDMODAL-1), the two-weapon THAC0 penalty (TWOWEAPON-1), readable labels without a colour (LABEL-BG-1), AC_BASE (STYLEAC-1), creature records of size 0 (ARE-CRESIZE-1).",
 			"tests": [
 				"packages/engine/test/stat-details.test.js",
 				"packages/engine/test/r1541-actor-getproficiencybonus.test.js",

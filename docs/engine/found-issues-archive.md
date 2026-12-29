@@ -8,6 +8,16 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-29T09:34Z · IWD:EE trade and exploration
+
+[Audit](archive/audits/audit-ee-trade-2026-12-29.md)
+
+| id         | sev | port location        | oracle cite           | finding                                                                          | status                                                                     |
+| ---------- | --- | -------------------- | --------------------- | -------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| IWDINV-1   | P3  | StatDetails.js       | bg2/GUIINV.py:27–36   | The BG overlay was absent and numbers missed the painted recesses.               | fixed 2026-12-29, stat-details.test.js                                     |
+| IWDTRADE-1 | P3  | GUISTORE.js          | GUISTORE.py:1577–1579 | Gold missed its inset and Done remained off-centre after removing its neighbour. | fixed 2026-12-29, per-game-corrections.install.test.js and iwdee-shop-item |
+| IWDMODAL-1 | P2  | unhardcoded/iwdee.js | Actor.cpp:1634–1652   | The search, song and turning messages pointed past the last IWD string.          | fixed 2026-12-29, r2275-iwdee-profile.test.js                              |
+
 ## 2026-12-28T22:10Z · First-run settings and IWD:EE saves
 
 | id           | sev | port location             | oracle cite                 | finding                                                                         | status                                                       |

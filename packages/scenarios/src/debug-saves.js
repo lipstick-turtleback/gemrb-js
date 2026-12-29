@@ -36,7 +36,62 @@ const THIEF_SKILLS = [
 	IE.IE_DETECTILLUSIONS,
 	IE.IE_SETTRAPS,
 ];
+const scouts = {
+	party: ["Pip", "Brogan", "Aelis", "Selune"],
+	level: 6,
+	gold: 415,
+	member: {
+		Pip: {
+			portrait: "HAMT_",
+			stats: { IE_TRAPS: 80, IE_PICKPOCKET: 75, IE_HIDEINSHADOWS: 95, IE_STEALTH: 95 },
+		},
+		Brogan: { portrait: "HMF_" },
+		Aelis: { portrait: "DFF_" },
+		Selune: { portrait: "HFW_" },
+	},
+};
 export const IWDEE_RECIPES = Object.freeze([
+	{
+		...scouts,
+		id: "iwdee-offering",
+		about: "Scouting the trapped offering box in the Vale of Shadows",
+		area: "AR3501",
+		at: [391, 1550],
+	},
+	{
+		...scouts,
+		id: "iwdee-inn",
+		about: "After dark at the Easthaven inn",
+		area: "AR1008",
+		at: [530, 282],
+		hour: 22,
+	},
+
+	{
+		id: "iwdee-conlan",
+		about: "Kuldahar, trading equipment with Conlan at the smithy",
+		area: "AR2103",
+		party: ["Brogan", "Aelis", "Selune", "Pip"],
+		level: 4,
+		gold: 738,
+		member: {
+			Brogan: {
+				portrait: "HMF_",
+				items: [
+					["AX1H01", 0],
+					["SW1H07", 0],
+					["BOW05", 0],
+					["AROW01", 18],
+					["POTN08", 2],
+					["SW1H02", 0],
+				],
+			},
+			Aelis: { portrait: "DFF_" },
+			Selune: { portrait: "HFW_" },
+			Pip: { portrait: "HAMT_" },
+		},
+	},
+
 	{
 		id: "iwdee-easthaven",
 		about: "A party in Easthaven",
