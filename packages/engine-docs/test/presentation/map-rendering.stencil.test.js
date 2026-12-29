@@ -18,6 +18,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { ScriptableType } from "@gemrb-js/engine/core/Core.js";
 import { AreaMap } from "@gemrb-js/engine/core/Map.js";
+import { WallPolygon, WF } from "@gemrb-js/formats/core/Polygon.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 
@@ -178,7 +179,7 @@ test("area animations: STENCIL_GREEN unless NoWall, but the port's default is to
 	assert.equal(optIn.setDrawingStencilForAreaAnimation(anim(0x40), VP), BlitFlags.NONE);
 });
 
-test("scripted animations and projectiles are BLUE while dithering is on, RED when it is off, anchored at Pos + offsets − ZOffset", () => {
+test("scripted animations and projectiles are BLUE while dithering is on, RED when it is off, with separate depth anchors", () => {
 	const queries = [];
 	const map = mapBehindWall([wallQueried(queries)]);
 	const sca = {
@@ -201,11 +202,32 @@ test("scripted animations and projectiles are BLUE while dithering is on, RED wh
 		drawingRegion: () => new Region(86, 20, 28, 40),
 	};
 	assert.equal(map.setDrawingStencilForProjectile(pro, VP), BlitFlags.STENCIL_BLUE);
-	assert.deepEqual(queries.at(-1), [100, 40]);
+	assert.deepEqual(queries.at(-1), [100, 60]);
 
 	const off = mapBehindWall([wallQueried([])], { ditherSprites: false });
 	assert.equal(off.setDrawingStencilForScriptedAnimation(sca, VP, 0), BlitFlags.STENCIL_RED);
 	assert.equal(off.setDrawingStencilForProjectile(pro, VP), BlitFlags.STENCIL_RED);
+});
+
+test("FLIGHTWALL-1: the same flying sprite is masked only on the far side of the Docks barrels", () => {
+	// AR0300 barrel baseline translated by (-4200, -3000), with a synthetic outline.
+	const left = new Point(81, 107);
+	const right = new Point(166, 124);
+	const barrel = new WallPolygon([new Point(81, 62), new Point(166, 62), right, left]);
+	barrel.wallFlag = WF.BASELINE;
+	barrel.setBaseline(left, right);
+	const map = mapBehindWall([barrel]);
+	const pro = {
+		Pos: new Point(97, 126),
+		ZPos: 50,
+		drawingRegion: () => new Region(75, 56, 55, 60),
+	};
+	assert.equal(barrel.pointBehind(new Point(97, 76)), true, "the image overlaps the barrels");
+	assert.equal(map.setDrawingStencilForProjectile(pro, VP), BlitFlags.NONE);
+	pro.Pos.y = 106;
+	assert.equal(map.setDrawingStencilForProjectile(pro, VP), BlitFlags.STENCIL_BLUE);
+	pro.ZPos = 0;
+	assert.equal(map.setDrawingStencilForProjectile(pro, VP), BlitFlags.STENCIL_BLUE);
 });
 
 test("a per-object stencil is reused while its box still covers the object and rebuilt when the object outgrows it", () => {

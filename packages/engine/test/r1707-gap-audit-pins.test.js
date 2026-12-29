@@ -379,21 +379,6 @@ test("GD-7: ConsolidateParty releases the bardsong spell it fetched", () => {
 // P1/P2 — Map / Scriptable
 // ---------------------------------------------------------------------------
 
-test("MAP-1: the NPCBump fallback effect uses the seconds timing mode, not ticks", () => {
-	const src = readFileSync(new URL("../src/core/Map.js", import.meta.url).pathname, "utf8");
-	const start = src.indexOf("applyNPCBump(actor, game)");
-	assert.ok(start > 0, "the NPCBump fallback exists");
-	const body = src.slice(start, src.indexOf("DeleteActor (Map.cpp", start));
-	assert.ok(
-		body.includes("FX_DURATION.INSTANT_LIMITED)"),
-		"cf82209b, Map.cpp line 554's FX_DURATION_INSTANT_LIMITED (0)",
-	);
-	assert.ok(
-		!body.includes("INSTANT_LIMITED_TICKS"),
-		"the ticks mode (10) would expire the nudge after round_sec ticks, not seconds",
-	);
-});
-
 test("MAP-2: painting a search map with no tile props warns once instead of vanishing", () => {
 	const map = new AreaMap("area", null, {});
 	const actor = { Pos: new Point(16, 16), SMPos: { x: 0, y: 0 } };

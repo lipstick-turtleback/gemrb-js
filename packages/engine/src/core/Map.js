@@ -10,7 +10,6 @@
 // Map.cpp area script pass and actor/scriptable registries.
 
 import { AudioPreset, SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
-import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
 import { BitOp, GFFlags, WB } from "@gemrb-js/formats/core/globals.js";
 import {
 	ieStrRef,
@@ -371,7 +370,7 @@ function warnNoTileGrid(map) {
  * core->GetGameControl() (Interface.h:532), as every Map.cpp call site reads it: the map's
  * seam, then the game's, then the one control `StartGameControl` stored
  * (Interface.cpp:701–710). UE-WR-3: an unset seam used to read `undefined` and silently
- * drop the DF_FREEZE_SCRIPTS gate, the NPCBump limb and the fog/draw gates.
+ * drop the DF_FREEZE_SCRIPTS gate and the fog/draw gates.
  */
 function mapGameControl(map, game = map.game) {
 	return (
@@ -940,7 +939,7 @@ export class AreaMap extends Scriptable {
 			if (actor.InTrap) actor.getCurrentArea()?.clearTrap(actor, actor.InTrap - 1);
 			this.services.updateActorState?.(actor);
 			actor.setSpeed(false);
-			this.#updateMovement(actor, time, game, control);
+			this.#updateMovement(actor, time, game);
 		}
 
 		for (let index = this.displayQueue.length - 1; index >= 0; index--)
@@ -1016,27 +1015,8 @@ export class AreaMap extends Scriptable {
 		this.displayQueue.sort(descendingY);
 	}
 
-	/** The NPCBump effect applied when a cutscene actor is stuck (legacy cf82209b, Map.cpp lines 553–559, REF096-2). */
-	#applyNPCBump(actor, game) {
-		if (this.services.applyNPCBump) return this.services.applyNPCBump(actor, game.time.round_sec);
-		const queue = actor.fxqueue;
-		const opcode = queue?.svc().resolveEffect("NPCBump");
-		if (opcode == null || opcode < 0) return;
-		// cf82209b, Map.cpp line 554 uses FX_DURATION_INSTANT_LIMITED (0), NOT ..._TICKS (10): mode 10 would
-		// install the raw round_sec as ticks (6) where mode 0 converts seconds → ticks (90),
-		// so the stuck-actor nudge expired 15× too early (r1707).
-		const fx = queue.createEffect(opcode, 1, 0, FX_DURATION.INSTANT_LIMITED);
-		if (!fx) return;
-		fx.Duration = game.time.round_sec;
-		(actor.services.applyEffect ?? game.services.applyEffect ?? this.services.applyEffect)?.(
-			fx,
-			actor,
-			actor,
-		);
-	}
-
-	/** Movement phase (Map.cpp:531–541). WalkTo, DoStep, and effect application are separate ports. */
-	#updateMovement(actor, time, game, control) {
+	/** Movement phase (Map.cpp:531–541). Only an expired backoff requests a new path. — verified, unit-tested (map-update.test.js). */
+	#updateMovement(actor, time, game) {
 		if (actor.getRandomBackoff()) {
 			actor.decreaseBackoff();
 			if (!actor.getRandomBackoff() && actor.getSpeed() > 0) {
@@ -1053,24 +1033,7 @@ export class AreaMap extends Scriptable {
 			}
 			return;
 		}
-		if (actor.inMove() && actor.getSpeed()) {
-			const radius = actor.validTarget(GA.CAN_BUMP, null, game)
-				? actor.svc().circleSize
-				: actor.circleSize2Radius() * 4;
-			const flags = GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
-			if (this.getActorInRadius(actor.Pos, flags, radius, actor, game)) this.#newPath(actor);
-			const lastPos = new Point(actor.Pos.x, actor.Pos.y);
-			this.doStepForActor(actor, time, game);
-			actor.updatePosCounter(lastPos.equals(actor.Pos));
-			if (
-				actor.Timers.lastPosTicks > 10 &&
-				mapInCutSceneMode(control) &&
-				!actor.validTarget(GA.CAN_BUMP, null, game)
-			)
-				this.#applyNPCBump(actor, game);
-		} else {
-			this.doStepForActor(actor, time, game);
-		}
+		this.doStepForActor(actor, time, game);
 	}
 
 	/** NewPath's guards (Actor.cpp:8336–8354). */
@@ -2793,8 +2756,8 @@ export class AreaMap extends Scriptable {
 	setDrawingStencilForProjectile(pro, viewPort) {
 		const bbox = toRegion(pro.drawingRegion(viewPort));
 		if (!bbox.intersectsRegion(viewPort)) return BlitFlags.NONE;
-		const p = new Point(pro.Pos.x, pro.Pos.y - (pro.ZPos ?? 0));
-		const walls = this.wallsIntersectingRegion(bbox, false, p);
+		// Port deviation (rule 25, FLIGHTWALL-1): Map.cpp:1431–1433 subtracts flight height, putting shots behind props they have passed. Use ground depth.
+		const walls = this.wallsIntersectingRegion(bbox, false, pro.Pos);
 		this.setDrawingStencilForObject(pro, bbox, walls, viewPort.origin);
 		if (walls.first.length === 0) return BlitFlags.NONE;
 		return this.services.ditherSprites === false ? BlitFlags.STENCIL_RED : BlitFlags.STENCIL_BLUE;

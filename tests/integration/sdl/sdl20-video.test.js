@@ -4,11 +4,12 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { createLight } from "@gemrb-js/engine/core/Light.js";
 import { BufferFormat, Video } from "@gemrb-js/engine/core/Video/Video.js";
 import { SDL20VideoDriver } from "@gemrb-js/engine/plugins/SDLVideo/SDL20Video.js";
 import { SDLTextureSprite2D } from "@gemrb-js/engine/plugins/SDLVideo/SDLSurfaceSprite2D.js";
 import { Palette } from "@gemrb-js/formats/core/Palette.js";
-import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Point, Region, Size } from "@gemrb-js/formats/core/Region.js";
 import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { BlitFlags as F, Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { PixelFormat } from "@gemrb-js/formats/core/Video/Pixels.js";
@@ -53,6 +54,15 @@ const rgbaSprite = (w, h, rgba) => {
 	for (let i = 0; i < w * h; i++) px.set(rgba, i * 4);
 	return new Sprite2D(new Region(0, 0, w, h), px, PixelFormat.rgba32Bit(), w * 4);
 };
+
+test("REF096-4: a radial ARGB light blends white over the scene through SDL", () => {
+	const { video, pixel } = driver(20, 10);
+	const light = createLight(new Size(20, 10), 255, { videoDriver: video });
+	video.blitGameSprite(light, new Point(10, 5), F.BLENDED);
+	assert.deepEqual(pixel(0, 0), [0, 0, 255]);
+	assert.deepEqual(pixel(10, 5), [255, 255, 255]);
+	assert.deepEqual(pixel(15, 5), [128, 128, 255]);
+});
 
 test("Video seams resolve to the driver's own methods, never back into Video", () => {
 	const { video } = driver();

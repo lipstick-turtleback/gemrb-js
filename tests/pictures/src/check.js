@@ -25,12 +25,13 @@ import { parseArgs } from "node:util";
 import { BG1EE, IWDEE, serveBarePage } from "../page/server.js";
 import { takeGroup } from "./photographer.js";
 import { failureOf, PICTURES, ROOT, SHEET } from "./places.js";
-import { report } from "./report.js";
+import { pictureBaseline, report } from "./report.js";
 import { SCENES, SHORT } from "./scenes.js";
 import { chooseScenes, shares } from "./setup.js";
 
 const OPTIONS = /** @type {const} */ ({
 	short: { type: "boolean" },
+	"staged-pictures": { type: "boolean" },
 	list: { type: "boolean" },
 	report: { type: "boolean" },
 	url: { type: "string" },
@@ -138,6 +139,9 @@ async function main(args) {
 	}
 	mkdirSync(SHEET, { recursive: true });
 	if (options.group) return takeGroup(options.url, options.mount, scenes);
+	const tree = pictureBaseline(options["staged-pictures"]);
+	if (tree !== "HEAD")
+		console.log(`release check: comparing with staged pictures from tree ${tree}`);
 	if (!options.report) {
 		const waiting = scenes.filter(olderThan(since(options.since)));
 		for (const { id } of waiting) rmSync(failureOf(id), { force: true });
@@ -150,7 +154,7 @@ async function main(args) {
 			await server?.stop();
 		}
 	}
-	const results = await report(scenes);
+	const results = await report(scenes, tree);
 	if (results.some(({ state }) => state !== "same")) process.exitCode = 1;
 }
 

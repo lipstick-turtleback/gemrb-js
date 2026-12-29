@@ -200,10 +200,14 @@ A record with sparking flag 1 leaves ten sparks at every step of its way (`Proje
 Tests: [`batch19-particles.test.js`](../../../engine/test/batch19-particles.test.js),
 [`r1861-projectile-prose.test.js`](../../../engine/test/r1861-projectile-prose.test.js).
 
-A record with travel flag 0x40 also throws a small glow on the ground below it. Port deviation (rule 25; LIGHTSPOT-1): upstream
-draws it with the palette of the projectile (`Projectile.cpp:1958`), which made a colored ring of it. The glow keeps its own white one, as
-in effects (`ScriptedAnimation.cpp`). Test: [`projectile-draw.test.js`](../../../engine/test/projectile-draw.test.js).
-GemRB uses ARGB32 white pixels with per-pixel alpha (`Light.cpp:38–48`). The port retains its indexed light palette (REF096-4).
+Projectiles with travel flag 0x40 request a ground glow (`Projectile.cpp:323–325`).
+Scripted animations require both LIGHTSPOT and nonzero brightness
+(`ScriptedAnimation.cpp:460–462`). Both pass the low byte of brightness to
+`CreateLight` (`Light.h:12`). The glow uses white ARGB32 pixels with radial alpha,
+transparent outside the ellipse (`Light.cpp:13–49`, REF096-4). The port keeps
+the glow independent of the projectile palette to avoid a colored ring
+(LIGHTSPOT-1, `Projectile.cpp:1957–1959`).
+[Light tests](../../../engine/test/batch12-light.test.js) · [Draw test](../../../engine/test/projectile-draw.test.js)
 
 Lights as high as wide are filled row by row (rule 25; LIGHTROUND-1): `Light.cpp:22–44` mirrors the points of an ellipse, and
 those of a circle come in another order, which made an hourglass of them.

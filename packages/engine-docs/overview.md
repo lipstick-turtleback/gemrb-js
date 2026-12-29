@@ -180,8 +180,8 @@ See [test data locations](../../README.md#test-data-locations).
   inventory, a per-creature `Scriptable` script-slot array, stance/speed/path,
   and a `GlobalID` used for script staggering. A stat id at or above 256 is out
   of the array; the port guards it explicitly in the accessors
-  (`packages/engine/src/core/Scriptable/Actor.js:1939`, `getStat`, logging the
-  id as `Actor.cpp:446` does; `getSafeStat` at `Actor.js:1967` does the same).
+  (`packages/engine/src/core/Scriptable/Actor.js:1933`, `getStat`, logging the
+  id as `Actor.cpp:446` does; `getSafeStat` at `Actor.js:1961` does the same).
 - ARE areas reference CRE files **or embed them**: an ARE actor record with
   `creOffset != 0 && !(flags & AF_CRE_NOT_LOADED)` carries a full CRE blob
   in the ARE file (`plugins/AREImporter/AREImporter.cpp:1093`, flag at
@@ -318,10 +318,8 @@ walkScale` (`Map::DoStepForActor` passes `actor->GetSpeed()` as `walkScale`,
 step **in tile space** because the navmap is anisotropic — a cell is 16 px wide
 × 12 px tall (`SEARCHMAP_TILE_WIDTH/HEIGHT`, `core/Region.h:88–89`) — and caps
 it so it never overshoots. The fractional remainder is carried in
-`stepFractionX/Y` (`Movable.cpp:395–403`). The port’s collision lookahead is
-`((circleSize<3?3:circleSize)-1)*3` px, clamped on the final leg to
-`legLeft/stepLength` so a walk to touch range does not stop on the target
-(REF096-1). GemRB probes only the next position (`Movable.cpp:427–431`). Doors toggle their footprint into the searchmap
+`stepFractionX/Y` (`Movable.cpp:395–403`). Both engines check for blockers at the next whole pixel
+(`Movable.cpp:427–431`). Doors toggle their footprint into the searchmap
 (opaque/impassable) via `Door::UpdateDoor` (`core/Scriptable/Door.cpp:65`).
 
 Full spec incl. flags, repathing, and the actor-vs-actor blocking:

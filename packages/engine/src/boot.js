@@ -4031,7 +4031,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:177) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3264),
-		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11322),
+		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11316),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())

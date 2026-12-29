@@ -330,7 +330,7 @@ export function importArea(record, deps = {}) {
 	const readSvc = readItemServices({ ...(deps.actorServices ?? {}), gameData, game, hasFeature });
 	// GetSongs (AREImporter.cpp:474–479) reads the song block into the Map's own
 	// SongList/dayAmbients/nightAmbients. AREFormat decoded it onto the entities
-	// record; expose it on the area header the Map reads (Map.js:304/:315–322) —
+	// record; expose it on the area header the Map reads (Map.js:303/:315–322) —
 	// without this every area fell back to a zero SongList, i.e. songlist row 0
 	// (G3Blank, a silent track) instead of the area's real playlist.
 	if (!header.songs && entities?.songs) header.songs = entities.songs;
@@ -383,9 +383,9 @@ export function importArea(record, deps = {}) {
 	// tiles (:1607), the explored bitmap (:1612), wallgroups (:1618) and the authored door state
 	// (:1620) last, "so actors can be bumped if needed". Three families are folded into the Map
 	// constructor instead of a mount call here, because they arrive on the loaded record:
-	// spawnpoints (Map.js:390), the explored bitmap (Map.js:403–408) and the ambients
+	// spawnpoints (Map.js:389), the explored bitmap (Map.js:402–407) and the ambients
 	// (`services.ambients`, set at :262 above); wallgroups come from the WED through
-	// Map.setWallGeometry (Map.js:2035). Tiles stay where upstream mounts them (:1607, after the
+	// Map.setWallGeometry (Map.js:1998). Tiles stay where upstream mounts them (:1607, after the
 	// traps), not first: the order is the law even where the lists are disjoint.
 	// AREImporter.cpp:1490–1496 — an IWD2 area with an empty Script field gets its own resource
 	// name as the script name ("this works only in the iwd branch of the games"), unless the area

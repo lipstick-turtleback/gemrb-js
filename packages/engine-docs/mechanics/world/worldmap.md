@@ -105,6 +105,14 @@ then 1 % of the time, and nothing spends the remainder a second time (the branch
 `core/WorldMap.js`'s `getEncounterLink` rolls, `core/GUI/WorldMapControl.js:191` subtracts.
 Pinned by [`worldmap.chance.test.js`](../../test/world/worldmap.chance.test.js).
 
+**Leaving an ambush (REF096-3).** The temporary midpoint always has the original
+onward link, including on one-way routes such as BG1 AR4800 to AR5400. A return link,
+when available, goes first. Each copy keeps its own entrance, direction and encounter
+array (WALK-1), halves its own distance scale with integer division and clears its
+encounter chance. Each compass direction refers to the same one or two links.
+Cleanup removes just that range (`WorldMap.cpp:431–460,462–478`).
+[Travel test](../../test/world/worldmap.chance.test.js) · [Link copies](../../../engine/test/worldmap.test.js)
+
 ## 3. The link record — 216 bytes (`WMPImporter.cpp:169–182`)
 
 ```

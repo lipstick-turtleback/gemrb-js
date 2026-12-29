@@ -165,6 +165,20 @@ describe("worldmap.md §5 — the map window spends a forced encounter after the
 		assert.deepEqual(ambushes, [], "no encounter evaluation without the flag");
 	});
 
+	it("REF096-3: an ambush on a one-way route still reaches the original destination", () => {
+		const { ctl, wm, forward } = control(100, [99], () => false);
+		wm.getArea("AR0101").AreaLinksCount[WMPDirection.SOUTH] = 0;
+		forward.EncounterAreaResRef[0] = "ARNEW01";
+		const dict = ctl.getDestinationArea(true);
+		assert.equal(dict.Destination, "ARNEW01");
+		wm.calculateDistances(dict.Destination, WMPDirection.NORTH);
+		assert.equal(wm.getDistance("AR0100"), -1);
+		assert.equal(wm.getDistance("AR0101"), 8);
+		const next = wm.getEncounterLink("AR0101");
+		assert.equal(next.encounter, false);
+		assert.equal(next.link.DestEntryPoint, "EXIT1");
+	});
+
 	it("chance 100 with a draw of 99 ambushes, and only then becomes 0", () => {
 		ambushes.length = 0;
 		const refs = [];

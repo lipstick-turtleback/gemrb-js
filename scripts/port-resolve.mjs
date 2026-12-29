@@ -52,7 +52,7 @@ export const ALIASES = {
 // "<upstream file>:<method>". Each entry must name where it lives.
 export const FOLDED = {
 	"core/Scriptable/Actor.cpp:GetClabIWD2":
-		"applyKit resolves the iwd2 kit clab through getIWD2KitIndex + the indexOf row (Actor.js:5236–5241; audit-actor-2026-12-06.md §2)",
+		"applyKit resolves the iwd2 kit clab through getIWD2KitIndex + the indexOf row (Actor.js:5230–5235; audit-actor-2026-12-06.md §2)",
 	"core/PathFinder.cpp:MakeCircleOffsetTable":
 		"TileProps.circleSpans reads the precomputed `circles` table built by plotCircle (PathFinder.cpp:71–78, Geometry.cpp:132–194)",
 	"core/PathFinder.cpp:StepCost":
@@ -145,7 +145,7 @@ export const FOLDED = {
 		"eraseContentAt / eraseContentRange — parent cleared, layout row dropped, layoutPoint reset, ContentRemoved, then the contents splice; the range form walks with the shrinking end index (TextContainer.js:502–519; TextContainer.cpp:429–449)",
 	"core/Map.cpp:Spawns":
 		"readSpawnGroups, core/Spawn.js:31 — the spawngrp 2DA reader (Map.cpp:59–83)",
-	"core/Map.cpp:MapNote": "the MapNote class constructor, core/Map.js:252 (Map.cpp:144–157)",
+	"core/Map.cpp:MapNote": "the MapNote class constructor, core/Map.js:251 (Map.cpp:144–157)",
 	// Renamed: the port returns the out-parameters instead of taking references.
 	// GetClabIWD2 stays deliberately unported until Phase 7 (IWD2), so it is NOT
 	// folded — the census must keep reporting it.
@@ -166,7 +166,7 @@ export const FOLDED = {
 	"core/Game.cpp:AddJournalEntry":
 		"Journal.addJournalEntry + its #notify feedback path, core/Journal.js:73 (Game.cpp:1033–1102)",
 	"core/Scriptable/Actor.cpp:OfType":
-		"the local ofType helper inside Map::updateScripts' bump check, Actor.js:3564 (Actor.cpp:5559–5575)",
+		"the local ofType helper inside Actor.sendDiedTrigger, Actor.js:3821 (Actor.cpp:5559–5575)",
 };
 
 // Every JS module's source, for relocations outside the ledger target.

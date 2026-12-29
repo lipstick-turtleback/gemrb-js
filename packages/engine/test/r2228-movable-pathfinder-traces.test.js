@@ -226,6 +226,21 @@ function collisionBlocker() {
 	return blocker;
 }
 
+test("REF096-1: the only collision probe includes carry from the previous frame", () => {
+	const probes = [];
+	const mover = collisionStep(0, {
+		getActorAt(point) {
+			probes.push([point.x, point.y]);
+			return null;
+		},
+	});
+	mover.stepFractionX = 0.75;
+	mover.doStep(16, 100); // 2 * 4 / 16 = half a pixel
+	assert.deepEqual(probes, [[101, 100]]);
+	assert.equal(mover.stepFractionX, 0.25);
+	assert.equal(mover.Pos.x, 101);
+});
+
 test("a near step outside requested range backs off, while reaching the range abandons the path", () => {
 	const blocker = collisionBlocker();
 	const probes = [];
@@ -246,7 +261,7 @@ test("a near step outside requested range backs off, while reaching the range ab
 			[108, 100],
 			[108, 100],
 		],
-		"the final leg clamps lookahead to one step",
+		"one probe at the next pixel per step",
 	);
 	assert.equal(outside.randomBackoff, 8);
 	assert.equal(outside.movementState, MovementState.Moving);
@@ -264,7 +279,7 @@ test("a near step outside requested range backs off, while reaching the range ab
 	);
 	assert.match(
 		text,
-		/mover: NEAR-GOAL ABANDON .*requestedDist=20 \(withinRequested=true\).*myRadius=12 lookahead=1 blocker=blocker at \(108,100\) blockerRadius=16 rawDistToBlocker=8/,
+		/mover: NEAR-GOAL ABANDON .*requestedDist=20 \(withinRequested=true\).*myRadius=12 blocker=blocker at \(108,100\) blockerRadius=16 rawDistToBlocker=8/,
 	);
 });
 

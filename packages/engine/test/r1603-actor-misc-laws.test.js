@@ -6,7 +6,6 @@
 //   - IsCriticalEffectEligible (Actor.cpp:7360–7374, static): Parameter2=1
 //     restricts to the hitting weapon's resref, Parameter3 to its item type,
 //     IsVariable 1/2/3 require melee / bow-or-projectile / magic attack type.
-//   - Legacy UpdatePosCounter (cf82209b, Actor.cpp:11844–11851): increments/resets lastPosTicks.
 //   - GetArmorCode (Actor.cpp:11825–11842): mage-animation XOR robes → '1',
 //     else the item's AnimationType[0]; no armor item → '1'.
 //   - WasClass (Actor.cpp:11714–11726): levelslotsbg[class] → mcwasflags vs
@@ -76,16 +75,6 @@ test("r1603 IsCriticalEffectEligible: weapon resref / item type / attack-type fi
 		"magic passes IsVariable 3",
 	);
 	assert.equal(Actor.isCriticalEffectEligible(bow, { IsVariable: 3 }), false);
-});
-
-test("r1603 UpdatePosCounter: increase ticks up, false resets (cf82209b, Actor.cpp:11844–11851)", () => {
-	const a = mkActor();
-	assert.equal(a.Timers.lastPosTicks, 0);
-	a.updatePosCounter(true);
-	a.updatePosCounter(true);
-	assert.equal(a.Timers.lastPosTicks, 2);
-	a.updatePosCounter(false);
-	assert.equal(a.Timers.lastPosTicks, 0);
 });
 
 test("r1603 GetArmorCode: mage XOR robes → '1', else AnimationType[0]; no item → '1' (Actor.cpp:11819–11836)", () => {

@@ -32,12 +32,18 @@ export function writeList(readme, scenes) {
 	return `${before}<!-- pictures -->\n\n${lists.join("\n")}\n<!-- /pictures -->${after}`;
 }
 
-/** A file of the pictures folder as it was last committed; null when it is new. */
-function committed(name) {
+/** Freeze the reviewed index before drawing. Never read expectations from the output folder. */
+export function pictureBaseline(staged, git = execFileSync) {
+	if (!staged) return "HEAD";
+	return git("git", ["write-tree"], { cwd: ROOT, encoding: "utf8" }).trim();
+}
+
+/** A file from the baseline tree, or null when the picture is new. */
+function baselineFile(tree, name) {
 	const path = `${relative(ROOT, PICTURES)}/${name}`;
-	const known = execFileSync("git", ["ls-tree", "--name-only", "HEAD", path], { cwd: ROOT });
+	const known = execFileSync("git", ["ls-tree", "--name-only", tree, path], { cwd: ROOT });
 	if (!known.length) return null;
-	return execFileSync("git", ["show", `HEAD:${path}`], { cwd: ROOT, maxBuffer: 2 ** 26 });
+	return execFileSync("git", ["show", `${tree}:${path}`], { cwd: ROOT, maxBuffer: 2 ** 26 });
 }
 
 /** Pixels that differ between two WebP pictures, and the box around them. */
@@ -141,8 +147,8 @@ for(const box of document.querySelectorAll("input"))box.onchange=show;
 `;
 }
 
-/** Compare the pictures with the committed ones and write the page. */
-export async function report(scenes) {
+/** Compare the pictures with the baseline and write the page. */
+export async function report(scenes, tree = "HEAD") {
 	const { chromium } = await import("playwright");
 	const browser = await chromium.launch();
 	const page = await browser.newPage();
@@ -159,14 +165,14 @@ export async function report(scenes) {
 			}
 			const { issues, log } = JSON.parse(readFileSync(facts, "utf8"));
 			const notes = [...describeIssues(issues), ...log];
-			const approved = committed(`${scene.id}.webp`);
+			const approved = baselineFile(tree, `${scene.id}.webp`);
 			if (!approved) {
 				results.push({ scene, state: "new", notes });
 				continue;
 			}
 			const known = new Set(
 				(({ issues: i, log: l }) => [...describeIssues(i), ...l])(
-					JSON.parse(committed(`${scene.id}.json`).toString("utf8")),
+					JSON.parse(baselineFile(tree, `${scene.id}.json`).toString("utf8")),
 				),
 			);
 			const { pixels, box } = await compare(page, approved, readFileSync(picture));

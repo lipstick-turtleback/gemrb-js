@@ -719,28 +719,9 @@ export class Movable extends Selectable {
 		if (this.fxqueue?.hasEffect?.({ name: "ModalStateCheck", opcode: -1 }))
 			if (typeof this.setModal === "function") this.setModal(0 /* Modal::None */);
 
-		// REF096-1: the port still scans ahead. Movable.cpp:427–431 now checks nextPos alone.
-		let collisionLookaheadRadius = (Math.max(3, this.circleSize) - 1) * 3;
-		if (this.currentStep + 1 >= this.path.length) {
-			const stepLength = f(Math.hypot(dx, dy));
-			if (stepLength > 0) {
-				collisionLookaheadRadius = Math.min(
-					collisionLookaheadRadius,
-					Math.trunc(f(f(Math.hypot(remainingX, remainingY)) / stepLength)),
-				);
-			}
-		}
+		// Movable.cpp:427–431 — probe the same whole pixel this step would commit.
 		const flags = GA.NO_DEAD | GA.NO_UNSCHEDULED | GA.NO_SELF;
-		let blocker = null;
-		for (let n = collisionLookaheadRadius; n > 0; n--) {
-			const point = new Point(
-				Math.trunc(f(this.Pos.x + f(dx * n))),
-				Math.trunc(f(this.Pos.y + f(dy * n))),
-			);
-			blocker = area.getActorAt(point, flags, this, game);
-			if (blocker) break;
-		}
-
+		const blocker = area.getActorAt(new Point(x, y), flags, this, game);
 		const blocks = this.blocksSearchMap();
 		if (blocks && blocker?.blocksSearchMap()) {
 			// Movable.cpp:432–464 — distance to the destination and personal distance
@@ -773,7 +754,7 @@ export class Movable extends Selectable {
 				if (trace) {
 					logDebugPathfinder(
 						"Movable::DoStep",
-						"{}: NEAR-GOAL ABANDON at Pos={} step={} dest={} pathSize={} distToDest={} requestedDist={} (withinRequested={}) stepPersonalDist={} <= cutoff={} myRadius={} lookahead={} blocker={} at {} blockerRadius={} rawDistToBlocker={}",
+						"{}: NEAR-GOAL ABANDON at Pos={} step={} dest={} pathSize={} distToDest={} requestedDist={} (withinRequested={}) stepPersonalDist={} <= cutoff={} myRadius={} blocker={} at {} blockerRadius={} rawDistToBlocker={}",
 						moveTag(this),
 						pstr(this.Pos),
 						pstr(step.point),
@@ -785,7 +766,6 @@ export class Movable extends Selectable {
 						stepPersonalDist,
 						nearGoalCutoff.toFixed(1),
 						this.Type === ScriptableType.ST_ACTOR ? this.circleSize2Radius() * 4 : 0,
-						collisionLookaheadRadius,
 						blocker.getScriptName(),
 						pstr(blocker.Pos),
 						blocker.circleSize2Radius() * 4,

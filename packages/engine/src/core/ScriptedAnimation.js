@@ -540,7 +540,8 @@ export class ScriptedAnimation {
 				return false;
 			}
 			this.Delay = 0;
-			if (this.SequenceFlags & IE_VVC.LIGHTSPOT) {
+			// ScriptedAnimation.cpp:460–462 checks the full dword before CreateLight narrows it.
+			if (this.SequenceFlags & IE_VVC.LIGHTSPOT && this.LightZ) {
 				this.light = createLight(new Size(this.LightX, this.LightY), this.LightZ, {
 					videoDriver: this.videoDriver,
 				});

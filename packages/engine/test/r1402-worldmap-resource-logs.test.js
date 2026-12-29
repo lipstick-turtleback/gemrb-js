@@ -100,7 +100,7 @@ test("r1402 calculateDistances: link-table overflow logs 'worldmap file is corru
 	);
 });
 
-test("r1402 setEncounterArea: unresolvable link / missing back-link log (WorldMap.cpp:416/437)", () => {
+test("r1402 setEncounterArea: reject unknown links, accept one-way routes (WorldMap.cpp:416/443–456)", () => {
 	const wm = buildMap();
 	const bad = capture(() => wm.setEncounterArea("AR9999", {})); // {} is no area_links entry
 	assert.ok(
@@ -113,13 +113,18 @@ test("r1402 setEncounterArea: unresolvable link / missing back-link log (WorldMa
 	const wm2 = buildMap();
 	wm2.area_entries[1].AreaLinksCount[WMPDirection.WEST] = 0; // remove the back-link
 	const back = capture(() => wm2.setEncounterArea("AR9999", wm2.area_links[0]));
-	assert.ok(
-		back.lines.some(
-			(l) =>
-				l.startsWith("ERROR [WorldMap]") && l.includes("Could not find link from AR0200 to AR0100"),
-		),
-		`got: ${JSON.stringify(back.lines)}`,
+	assert.equal(
+		back.lines.some((l) => l.startsWith("ERROR [WorldMap]")),
+		false,
 	);
+	const encounter = wm2.getArea("AR9999");
+	assert.equal(encounter.AreaLinksCount[WMPDirection.NORTH], 1);
+	assert.equal(wm2.getLink("AR9999", "AR0100"), null);
+	assert.equal(wm2.getLink("AR9999", "AR0200").AreaIndex, 1);
+	const count = wm2.area_links.length;
+	wm2.clearEncounterArea();
+	assert.equal(wm2.area_links.length, count - 1);
+	assert.equal(wm2.getArea("AR9999"), null);
 });
 
 test("r1402 typeExt: unknown class ID logs ERROR and returns '' (ResourceManager.cpp:64–68)", () => {

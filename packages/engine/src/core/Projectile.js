@@ -2123,7 +2123,7 @@ export class Projectile {
 			if (applied) f = applied.flags;
 		}
 		// Port deviation (rule 25; LIGHTSPOT-1): Projectile.cpp:1958 draws the glow on the ground through the
-		// projectile's palette, which made a small ring in the colors of the sparks of it. It has its own.
+		// projectile draw path. Keep the white ARGB glow independent of the sparks' palette.
 		if (this.light) {
 			(this.services?.videoDriver ?? VideoDriver)?.blitGameSpriteWithPalette(
 				this.light,

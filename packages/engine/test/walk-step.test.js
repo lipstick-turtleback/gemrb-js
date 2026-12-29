@@ -151,7 +151,7 @@ test("a newly opaque door releases the action, while a solid actor triggers back
 	assert.ok(pc.inMove());
 });
 
-test("bumpable actors step aside and return when the origin is clear", () => {
+test("REF096-1: bump only on contact and return once the mover passes", () => {
 	const { map, game } = area();
 	const pc = place(map, pixel(2, 3));
 	const dest = pixel(9, 3);
@@ -159,15 +159,21 @@ test("bumpable actors step aside and return when the origin is clear", () => {
 	const npc = place(map, pixel(5, 3), 0);
 	const old = npc.Pos;
 	map.doStepForActor(pc, 1, game);
+	assert.equal(npc.isBumped(), false, "still several steps away");
+	assert.deepEqual(npc.Pos, old);
+	for (let tick = 2; tick <= 5 && !npc.isBumped(); tick++) map.doStepForActor(pc, tick, game);
 	assert.ok(npc.isBumped());
+	assert.ok(npc.isOver(pc.Pos, old), "the mover reached the original footprint");
 	assert.notDeepEqual(npc.Pos, old);
 	assert.equal(map.getBlocked(npc.Pos), F.NPC);
-	map.doStepForActor(npc, 1, game);
+	for (let tick = 6; tick <= 12 && pc.inMove(); tick++) map.doStepForActor(pc, tick, game);
+	assert.deepEqual(pc.Pos, dest);
+	map.doStepForActor(npc, 13, game);
 	assert.equal(npc.isBumped(), false);
 	assert.deepEqual(npc.Pos, old);
 });
 
-test("collision lookahead stops at the last leg and a too-short approach is held", () => {
+test("a short final leg avoids a distant actor and an obstructed approach is held", () => {
 	const { map, game } = area();
 	const pc = place(map, pixel(2, 3), 1, { rand: (lo) => lo });
 	const target = place(map, pixel(5, 3), 0);

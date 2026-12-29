@@ -1489,7 +1489,6 @@ export class Actor extends Movable {
 			lastFatigueCheck: 0,
 			remainingTalkSoundTime: 0,
 			lastTalkTimeCheckAt: 0,
-			lastPosTicks: 0,
 			checkHP: 2,
 			checkHPTime: 0,
 		};
@@ -1899,11 +1898,6 @@ export class Actor extends Movable {
 				this.getCurrentArea()?.getInfoPointByGlobalID?.(this.lastExit)?.getScriptName() ?? "";
 		}
 		this.lastExit = exitID;
-	}
-
-	/** Legacy UpdatePosCounter (cf82209b, Actor.cpp:11844–11851). The current map movement loop still calls this removed helper — verified, unit-tested (r1603-actor-misc-laws.test.js). */
-	updatePosCounter(increase) {
-		this.Timers.lastPosTicks = increase ? this.Timers.lastPosTicks + 1 : 0;
 	}
 
 	/** GetSpeed / SetSpeed (Actor.h:719–720, Actor.cpp:5348–5422). */

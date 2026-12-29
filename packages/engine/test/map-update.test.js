@@ -245,7 +245,7 @@ test("region updates follow doors and containers, with portal, trap and travel g
 	assert.equal(pc.cannotPassEntrance(travel.getGlobalID()), true);
 });
 
-test("movement backs off without stepping, repaths for nearby actors and enables cutscene bumping when stuck", () => {
+test("REF096-2: only backoff expiry replans, even after 12 stationary cutscene steps", () => {
 	const trace = [];
 	const game = new Game({ gameControl: { inCutSceneMode: () => true } });
 	const map = new AreaMap("area", null, {
@@ -267,21 +267,22 @@ test("movement backs off without stepping, repaths for nearby actors and enables
 	game.Ticks = 12;
 	map.updateScripts(game);
 	assert.deepEqual(trace, [["path", 100]]);
-	pc.Timers.lastPosTicks = 10;
-	map.updateScripts(game);
-	assert.deepEqual(trace.slice(1), [
-		["path", 100],
-		["step", 4, 12],
-		["bump", 6],
-	]);
+	for (let tick = 0; tick < 12; tick++) {
+		game.Ticks++;
+		map.updateScripts(game);
+	}
+	assert.deepEqual(
+		trace.slice(1),
+		Array.from({ length: 12 }, (_, tick) => ["step", 4, 13 + tick]),
+	);
 	pc.setBase(IE.IE_STATE_ID, IE.STATE_SLEEP);
 	assert.ok(pc.getBase(IE.IE_STATE_ID) & IE.STATE_CANTMOVE);
 	map.doStepForActor(pc, 12);
-	assert.equal(trace.length, 4);
+	assert.equal(trace.length, 13);
 	pc.setBase(IE.IE_STATE_ID, 0);
 	pc.setBase(IE.IE_HELD, 1);
 	map.doStepForActor(pc, 12);
-	assert.equal(trace.length, 4);
+	assert.equal(trace.length, 13);
 });
 
 test("CanFree protects extended party, exits, local chase targets, cutscene runners and limbo actors", () => {

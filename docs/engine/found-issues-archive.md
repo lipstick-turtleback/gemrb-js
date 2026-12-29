@@ -8,6 +8,26 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-29T17:33Z · BG2:EE projectile depth
+
+[Docks probe](archive/audits/audit-oracle-lines-2026-12-29.md) · [Wall masks](../../packages/engine-docs/mechanics/presentation/map-rendering.md)
+
+| id           | sev | port location                                   | oracle cite         | finding                                                                                                                                      | status                                                                     |
+| ------------ | --- | ----------------------------------------------- | ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| FLIGHTWALL-1 | P3  | projectiles · `packages/engine/src/core/Map.js` | `Map.cpp:1431–1433` | The barrel outline cut through a flying projectile passing in front of it at the Docks. Upstream subtracts the flight height from its depth. | fixed 0.9.6 review · `map-rendering.stencil.test.js` and `projectile-glow` |
+
+## 2026-12-29T16:53Z · GemRB 0.9.6 source differences
+
+[Citation review](archive/audits/audit-oracle-lines-2026-12-29.md)
+
+| id       | sev | port location                                               | oracle cite                                   | finding                                                                                                                                          | status                                                        |
+| -------- | --- | ----------------------------------------------------------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
+| REF096-1 | P3  | movement · `packages/engine/src/core/Scriptable/Movable.js` | `Movable.cpp:427–431`                         | The port scans ahead for blockers. Upstream probes only the next position.                                                                       | fixed 0.9.6 review · `walk-step.test.js`                      |
+| REF096-2 | P3  | cutscenes · `packages/engine/src/core/Map.js`               | `Map.cpp:531–541`                             | The port still counts stuck steps and grants NPCBump in cutscenes.                                                                               | fixed 0.9.6 review · `map-update.test.js`                     |
+| REF096-3 | P3  | travel · `packages/formats/src/core/WorldMap.js`            | `WorldMap.cpp:439–456`                        | The port requires a reverse link for encounters and copies it twice. Upstream always keeps the forward link and adds a return link when present. | fixed 0.9.6 review · `worldmap.test.js`                       |
+| REF096-4 | P4  | lighting · `packages/engine/src/core/Light.js`              | `Light.cpp:38–48`                             | The port builds indexed sprites. Upstream writes white pixels with per-pixel alpha in ARGB32.                                                    | fixed 0.9.6 review · `batch12-light.test.js`                  |
+| REF096-5 | P4  | lighting · `packages/engine/src/core/ScriptedAnimation.js`  | `ScriptedAnimation.cpp:460–462`, `Light.h:12` | Zero-brightness VVCs allocated lights and the falloff used the full intensity field.                                                             | fixed 0.9.6 review · `r1868-scriptedanimation-bodies.test.js` |
+
 ## 2026-12-29T10:14Z · Method census after the archive update
 
 | id        | sev | port location                              | oracle cite                                               | finding                                                                                | status                                           |

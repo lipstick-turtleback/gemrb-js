@@ -67,8 +67,10 @@ from the previous path end and mark that node until it is reached
 `AreaMap.doStepForActor` applies the map, speed, immobility and death
 gates before calling the actor. The direct step uses float32 deltas and
 floor-based fraction carry, skips nodes underfoot, and clears the fractions
-on each new leg. GemRB probes only the next position (`Movable.cpp:427–431`). The port still scans ahead (REF096-1). Its last leg bounds collision lookahead to its remaining
-length. If a blocker is near the only node, the mover can abandon the path
+on each new leg. The collision probe uses the next whole pixel, including
+the fractional carry. Even a frame without a whole pixel of movement
+makes exactly one query (`Movable.cpp:395–403,427–431`, REF096-1).
+If a blocker is near the only node, the mover can abandon the path
 once it is within the requested range. Otherwise it bumps an eligible actor
 or backs off. A wall abort requires all four pixels around the prospective
 position to be SIDEWALL. Cutscenes bypass this wall check. A completed
@@ -107,7 +109,7 @@ was first written for the retired `@grb/sim` and twice described guards upstream
 does not have — a per-tick `lastTickStep` stamp and a `stepTime == 0 → Stop()`
 branch — which the port correctly never grew (corrected 2026-12-15, DOC-1: neither
 name exists anywhere in GemRB master, and `DoStep`'s scale divides by the **speed**,
-never by the step time). The port's `core/Map.js:1104` gates and
+never by the step time). The port's `core/Map.js:1067` gates and
 `core/Scriptable/Movable.js` step states are the truth below.
 
 ```
@@ -128,17 +130,14 @@ DoStep(walkScale, time):
   ScaleDeltas(dx, dy, GetStepTime() / walkScale)     # Movable.cpp:393, §3
   exact = Pos + frac + (dx,dy);  move = floor(exact) - Pos
   stepFraction = exact - (Pos + move)                # sub-pixel carry
-  # collision lookahead along the step:
-  r = ((circleSize < 3 ? 3 : circleSize) - 1) * 3    # px ahead (legacy port, REF096-1)
-  (last leg: clamp r to leg length)
-  for r..1: if GetActor(Pos + (dx,dy)*r, NO_DEAD|NO_UNSCHEDULED|NO_SELF):
-      blocker = that actor
+  blocker = GetActor(Pos + move, NO_DEAD|NO_UNSCHEDULED|NO_SELF)
   if blocker && both block searchmap:
-      near-goal rules: last node && within 1 foot (Feet2Pixels) &&
-      distToDest <= requestedGoalDistance → ClearPath, pathAbandoned, Stop
-      else → retry later (DoStep returns; WalkTo retried every 15 ticks)
-  move wall probes: circleEdge probes around new Pos (see DoStep verbatim):
-      blocked → ClearPath(true); pathAbandoned = true; return
+      if last node && near step && (no requested range || within requested range):
+          ClearPath(true); pathAbandoned = true; return
+      if mover can bump && blocker is bumpable: blocker.BumpAway(mover, dx, dy)
+      else: Backoff(); return
+  if blocking and outside cutscene and all four surrounding pixels are SIDEWALL:
+      ClearPath(true); ReleaseCurrentAction(); return
   ActorMove(move.x, move.y)                  # sets Pos, anim face
   if Pos == step: AdvancePastReachedStep()
   if path empty:
@@ -496,7 +495,7 @@ The older GemRB had a `PathFinder::CircleBlockedForActor` helper and an
 overlapped somebody's stamp; both are **gone from master** and the port has
 neither (`core/PathFinder.js` has no `circleBlocked*`, `core/Scriptable/Actor.js`
 no `canMoveAround`). What remains is the stamp-aware step: the collision
-lookahead and the bump/back-off in `DoStep` (§2, §9), which read
+probe and the bump/back-off in `DoStep` (§2, §9), which read
 `BlocksSearchMap()` — the actor's `IE_DONOTJUMP < DNJ_UNHINDERED`,
 `!(IF_REALLYDIED|IF_JUSTDIED)` and no `IE_AVATARREMOVAL`
 (`Actor.cpp:10889–10894`) — so a corpse, a removed avatar or an unhinderable
@@ -570,7 +569,7 @@ All paths are under `packages/engine/src/`.
 
 ## 9. Tests
 
-The playable opening exposes the current party-collision difference.
+The playable opening exercises party collisions.
 GemRB can bump an idle, nonhostile party member outside combat. The
 mover must be controllable or have `IE_NPCBUMP`, and a sitting or
 moving blocker is excluded (`Actor.cpp:6348–6357`). The bump records
@@ -612,9 +611,10 @@ halves: the `GA_ONLY_BUMPABLE` and `GA_CAN_BUMP` target gates in
   integer px — 11 then the 5-px clamped finish per 16-px tile), rate-1
   sub-pixel walk (0.7546 px/tick, fraction carry across ticks), diagonal
   walk at exactly (8,6) px/tick.
-- collision lookahead: actor walking into a parked actor → held short of
-  it, path re-issued every 15 ticks (assert tick counts); parked actor
-  leaves → walk resumes on the next retry boundary.
+- [Contact and recovery](../../../engine/test/walk-step.test.js) check that an idle actor
+  stays put until contact, steps aside, then returns once the old spot is free.
+  [Movement traces](../../../engine/test/r2228-movable-pathfinder-traces.test.js)
+  check fractional carry and the requested range.
 - property: A* never passes an IMPASSABLE/UNREACHABLE cell (random maps).
 
 The chapter test `packages/engine-docs/test/world/movement-and-pathfinding.test.js` pins the two

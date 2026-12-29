@@ -172,9 +172,11 @@ carries the cover-animations value in its **G** channel instead, §4.2):
    `STENCIL_DITHER` alone: no colour bit, so only the dithered wall pixels can hide it.
 5. Area animations: `STENCIL_GREEN` (only `WF_COVERANIMS` walls cover them) unless the
    animation has the `NoWall` flag (`:1376–1396`); the anchor is `Pos + height`
-   (`:1401–1402`). VVC/spell animations and projectiles: `STENCIL_BLUE` when dithering
-   is on else `STENCIL_RED`, anchored at `Pos + offsets − ZOffset`, lifted by `height`
-   under `IE_VVC_HEIGHT` (`:1399–1444`); particles are never stenciled
+   (`:1401–1402`). VVC/spell animations and projectiles use
+   `STENCIL_BLUE` with dithering or `STENCIL_RED` without it. VVCs use
+   `Pos + offsets − ZOffset`, lifted by `height` under `IE_VVC_HEIGHT`
+   (`Map.cpp:1399–1420`). Projectiles use their ground position (FLIGHTWALL-1).
+   Particles are never stenciled
    ("in the original these were always drawn", `Map.cpp:1117`).
 6. WED wall polygon flags: `WF_BASELINE 1`, `WF_DITHER 2`, `WF_HOVER 4`,
    `WF_COVERANIMS 8`, `WF_DISABLED 0x80` (`Polygon.h:53–60`); `WF_DITHER` per-wall dither
@@ -198,6 +200,16 @@ Behind a wall everything shows at half strength, creatures and effects alike. Fo
 upstream's checkerboard (`BlitRGBA.glsl:54–56`) without the pattern. Upstream's shader hides effects
 fully (`STENCIL_BLUE`); the port keeps them at half, like the creature they are on. None of the 337
 areas of BG2:EE has a see-through wall (polygon flag 2).
+
+**Projectile height and depth (FLIGHTWALL-1, rule 25).** The PRO height flag
+sets a vertical offset (IESDP, PRO V1, behavior bit 1). The flying sprite is
+drawn at `Pos.y − ZPos` (`Projectile.cpp:1976`), above its ground glow.
+Upstream also subtracts that height before testing the WED baseline
+(`Map.cpp:1431–1433`). That puts a projectile passing in front of the Docks
+barrels behind their outline. The port passes `Pos` to the wall test
+(`Polygon.cpp:347–358`), preserving occlusion on the far side.
+See the [Docks strip](../../../../tests/pictures/approved/projectile-glow.webp)
+and [both sides of the baseline](../../test/presentation/map-rendering.stencil.test.js).
 
 **Port deviation (the pieces of an explosion, PIECEWALL-1).** Upstream asks once which walls stand in front of a projectile,
 at its center (`Map.cpp:1431–1444`), and draws all pieces of the explosion with that mask. A cloud wide enough to pass a table
@@ -359,10 +371,10 @@ applies them; progress is not restated here — see [port status](../../../../do
 | 6   | `transparency` alpha, palette (`PaletteRef`), `Sync` master, `AllCycles`, `NoShadow` lighting, hour `appearance` schedule, explored/visible gating, only-in-viewport ticking                                                                                                                                                                                                                       | the same (`AreaAnimation.js`, `Map.getNextAreaAnimation`, the `batch10` / `map-area-animation` engine tests)                                                                                                                                                                                                                                                                                                                         |
 | 7   | terrain + sprites tinted `GREY`/`SEPIA` (§3.4)                                                                                                                                                                                                                                                                                                                                                     | the same: `Map.drawMap` passes `GREY`/`SEPIA` for the pause/dream pair and `TileOverlay.draw` adds `COLOR_MOD` + the global tint when one is set (`core/TileOverlay.js`, `TileOverlay.cpp:31–35`), so a greyed _and_ tinted frame carries both flags (pinned by `map-rendering.test.js`); `plugins/SDLVideo` shades 8-bit palettes and 32-bit sprites alike — see [rendering.md](rendering.md#grey-and-sepia-pause-time-stop-dreams) |
 | 8   | overlays ≥1 half-alpha on BG2                                                                                                                                                                                                                                                                                                                                                                      | baked at `OVERLAY_ALPHA 0.5`, so the alpha is right and the animation is not                                                                                                                                                                                                                                                                                                                                                         |
-| 9   | per-frame cell walk (GemRB does it in C++ with a GPU quad batch)                                                                                                                                                                                                                                                                                                                                   | the engine `FogRenderer` draws through the video seam, `Map.drawMap` calling it after the entities (`core/Map.js:2588–2620`); the host contributes no fog layer                                                                                                                                                                                                                                                                      |
+| 9   | per-frame cell walk (GemRB does it in C++ with a GPU quad batch)                                                                                                                                                                                                                                                                                                                                   | the engine `FogRenderer` draws through the video seam, `Map.drawMap` calling it after the entities (`core/Map.js:2551–2583`); the host contributes no fog layer                                                                                                                                                                                                                                                                      |
 | 10  | paletted frames from the cached `AnimationFactory`; recolour via palette                                                                                                                                                                                                                                                                                                                           | decoded RGBA `ImageBitmap`s per (animId, colors, cycle), shared across orientations and actors; a palette-swap shader is the GemRB-faithful path (WebGL)                                                                                                                                                                                                                                                                             |
 | 11  | stencil rebuilt only on viewport change                                                                                                                                                                                                                                                                                                                                                            | the same: the screen stencil is rebuilt only when the viewport moves (`stencilViewport == vp`, `Map.cpp:2329`), so a wall costs one polygon rasterisation per rebuild, not per frame                                                                                                                                                                                                                                                 |
-| 12  | a dead candidate actor wins outright (`Map.cpp:126–128`), then any pile (`:129–131`), then the lowest height — so piles paint after the dead/display actors and before every living one; up to `MAX_GROUND_ICON_DRAWN` (3) item `GroundIcon` BAMs at the container's own `Pos`, cycle 0 frame 0, palette index 1 transparent unless highlighted (`Container.cpp:45–60,118–131`, `Scriptable.h:27`) | the same: `selectObject` (`Map.js:273–314`) is a literal port, `drawMap` draws both kinds from the one merged queue (`case PILE`, `Map.js:2494–2509`), and [draw-order.test.js](../../test/presentation/draw-order.test.js) pins the dead-actor and pile limbs, every depth key and the tie order                                                                                                                                    |
+| 12  | a dead candidate actor wins outright (`Map.cpp:126–128`), then any pile (`:129–131`), then the lowest height — so piles paint after the dead/display actors and before every living one; up to `MAX_GROUND_ICON_DRAWN` (3) item `GroundIcon` BAMs at the container's own `Pos`, cycle 0 frame 0, palette index 1 transparent unless highlighted (`Container.cpp:45–60,118–131`, `Scriptable.h:27`) | the same: `selectObject` (`Map.js:272–313`) is a literal port, `drawMap` draws both kinds from the one merged queue (`case PILE`, `Map.js:2457–2472`), and [draw-order.test.js](../../test/presentation/draw-order.test.js) pins the dead-actor and pile limbs, every depth key and the tie order                                                                                                                                    |
 
 ### What the engine does _right_ already
 
@@ -402,7 +414,7 @@ agree. One frame, in this order, with what each step costs:
 7. `DrawOverheadText()` **after** the fog, with the source comment saying so (`:1154–1155`),
    `oldGameTime = gametime` (`:1157`), and the debug wall polygons last (`:1160–1162`).
 
-The port mirrors the list step for step in one method (`packages/engine/src/core/Map.js:2361`,
+The port mirrors the list step for step in one method (`packages/engine/src/core/Map.js:2324`,
 its own numbered comments 1–7), and the frame is pinned end to end by
 [`map-rendering.test.js`](../../test/presentation/map-rendering.test.js), which asserts the
 driver-visible order — reticle, wall polygon, weather, fog, overhead text — as one vector. What is
@@ -486,7 +498,7 @@ fog's opaque cell fill and the overhead-text order are now pixels in
   (`DrawFogCellByDirection`) and the geometry smoothing (`DrawFogSmoothing`) need the fog
   art and a driver that can draw raw geometry; weather particles are `Game::DrawWeather`'s
   sprite pass and have no synthetic fixture yet. (The overhead _text_ is engine-side —
-  `Map.drawOverheadText`, `core/Map.js:2823`, pinned by
+  `Map.drawOverheadText`, `core/Map.js:2786`, pinned by
   [`draw-order.composite.test.js`](../../test/presentation/draw-order.composite.test.js) —
   so only the fog's own art and the weather sprites stay unpinned here.)
 - **The 640×480 wall bucketing on real data** — needs a synthetic WED with a known PLT;

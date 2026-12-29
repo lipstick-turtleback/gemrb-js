@@ -470,7 +470,7 @@ export class WorldMap {
 		ae.AreaResRef = area;
 		ae.LocCaptionName = ieStrRef.INVALID;
 		ae.LocTooltipName = ieStrRef.INVALID;
-		// WorldMap.cpp:431 stores -1 into an `ieDword` field (WorldMap.h:79), so the pattern is
+		// WorldMap.cpp:427 stores -1 into an `ieDword` field (WorldMap.h:79), so the pattern is
 		// 0xFFFFFFFF — which is exactly what GetMapIcon compares against (`:44`,
 		// `IconSeq == (ieDword) -1`). A JS -1 slipped past that guard, indexed `cycles[-1]` and
 		// threw on every draw after the first random encounter (WMT-1, r2103).
@@ -481,37 +481,21 @@ export class WorldMap {
 		ae.pos.x = src.pos.x + Math.trunc((dest.pos.x - src.pos.x) / 2);
 		ae.pos.y = src.pos.y + Math.trunc((dest.pos.y - src.pos.y) / 2);
 
-		const backLink = this.getLink(dest.AreaName, src.AreaName);
-		if (!backLink) {
-			// REF096-3: WorldMap.cpp:443–451 now allows a missing return link.
-			Log(
-				LogLevel.ERROR,
-				"WorldMap",
-				"Could not find link from {} to {}",
-				dest.AreaName,
-				src.AreaName,
-			);
-			return;
-		}
-		// `WMPAreaLink ldest = *link; ldest.DistanceScale /= 2;` (WorldMap.cpp:439–451) is a
-		// **value** copy: every field, including the `std::array<Ref,5> EncounterAreaResRef`,
-		// is copied. `Object.assign` copies the array by reference, so the synthetic ambush
-		// links, the real table link and each other would share one array — a spread of the
-		// array restores the C++ copy (WALK-1). Nothing mutates it today, which is why the
-		// row is P4, but the shared value would surface the moment anything rewrites it.
-		const copyLink = () =>
-			Object.assign(new WMPAreaLink(), backLink, {
-				DistanceScale: Math.trunc(backLink.DistanceScale / 2),
+		// WorldMap.cpp:437–456 — each direction is a value copy (WALK-1).
+		// A one-way route still has an onward link, e.g. AR4800 to AR5400.
+		const copyLink = (original) =>
+			Object.assign(new WMPAreaLink(), original, {
+				DistanceScale: Math.trunc(original.DistanceScale / 2),
 				EncounterChance: 0,
-				EncounterAreaResRef: [...(backLink.EncounterAreaResRef ?? [])],
+				EncounterAreaResRef: [...original.EncounterAreaResRef],
 			});
-		const ldest = copyLink();
-		const lsrc = copyLink();
-		const idx = this.area_links.length >>> 0;
-		this.addAreaLink(ldest);
-		this.addAreaLink(lsrc);
+		const idx = this.area_links.length;
+		const onward = copyLink(link);
+		const backLink = this.getLink(dest.AreaName, src.AreaName);
+		if (backLink) this.addAreaLink(copyLink(backLink));
+		this.addAreaLink(onward);
 		for (const dir of DIRECTIONS) {
-			ae.AreaLinksCount[dir] = 2;
+			ae.AreaLinksCount[dir] = this.area_links.length - idx;
 			ae.AreaLinksIndex[dir] = idx;
 		}
 		this.encounterArea = this.area_entries.length;

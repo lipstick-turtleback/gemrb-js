@@ -97,8 +97,9 @@ test("a PTF_LIGHT projectile builds its light (Projectile.cpp:324 CreateLight(Si
 	p.LightZ = 200;
 	p.setup();
 	assert.equal(made.length, 1, "the boot hook was `() => null`: no projectile ever lit");
-	assert.equal(made[0].fmt.Bpp, 1, "Paletted8Bit");
+	assert.equal(made[0].fmt.Bpp, 4, "ARGB32Bit");
 	assert.equal(made[0].px.length, 32 * 24);
+	assert.equal(made[0].px[12 * 32 + 16], 0xc8ffffff);
 	assert.equal(p.light?.Frame, made[0].r, "the projectile keeps the sprite");
 });
 

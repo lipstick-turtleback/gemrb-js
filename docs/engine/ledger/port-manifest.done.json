@@ -1902,7 +1902,7 @@
 				"tests/integration/sdl/sdl20-video.test.js"
 			],
 			"round": 388,
-			"notes": "radial intensity buffer via PlotEllipse quadrants + light palette; CreateSprite/PixelFormat injected; rectangular-light constraint kept · r935: createLight passes PixelFormat.paletted8Bit (Light.cpp:47), not a {paletted} stand-in; the web driver read it as RGBA and ImageData threw.",
+			"notes": "REF096-4: white ARGB32 pixels with radial alpha, row fill for circles (LIGHTROUND-1) and independent projectile colors (LIGHTSPOT-1).",
 			"portPercent": 100
 		},
 		"core/Light.h": {
@@ -2810,12 +2810,13 @@
 			"status": "verified",
 			"target": "packages/engine/src/core/ScriptedAnimation.js",
 			"tests": [
+				"packages/engine/test/r1868-scriptedanimation-bodies.test.js",
 				"packages/engine/test/batch14-scriptedanimation.test.js",
 				"packages/engine/test/batch15-scriptedanimation2.test.js",
 				"packages/engine/test/batch16-scriptedanimation3.test.js"
 			],
 			"round": 392,
-			"notes": "complete: data shape, LoadAnimationFactory/PrepareAnimation, VVC parser, setters, phase machine, Draw, UpdateSound, palette methods; services injected (game/video/audio/gamedata/GetPalette16) Phase 2: the sim-era core parseVvc decoder retired as redundant — the faithful ScriptedAnimation.loadVVC (batch14 tests) is canonical. Finite VVCs use the engine game clock for hold expiry and the injected clock for BAM frame advancement.",
+			"notes": "complete: data shape, LoadAnimationFactory/PrepareAnimation, VVC parser, setters, phase machine, Draw, UpdateSound, palette methods; services injected (game/video/audio/gamedata/GetPalette16) Phase 2: the sim-era core parseVvc decoder retired as redundant — the faithful ScriptedAnimation.loadVVC (batch14 tests) is canonical. Finite VVCs use the engine game clock for hold expiry and the injected clock for BAM frame advancement. REF096-5: skip zero-brightness LIGHTSPOT before the byte conversion.",
 			"portPercent": 100
 		},
 		"core/ScriptedAnimation.h": {
@@ -3678,7 +3679,7 @@
 				"packages/engine/test/area-transfer.test.js"
 			],
 			"round": 2249,
-			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in the archived @grb/core (absorbed into packages/engine) ResRef area lookup is case-insensitive. r2248 preserves the exact and flexible overloads at their respective travel call sites (WMP-1–3).",
+			"notes": "WMP runtime model: area entries/links, travel-distance BFS (x4 scale), encounter resolution, visibility, worlde.2da, WorldMapArray; WMP decode in the archived @grb/core (absorbed into packages/engine) ResRef area lookup is case-insensitive. r2248 preserves the exact and flexible overloads at their respective travel call sites (WMP-1–3). REF096-3: preserve the onward and optional return links as independent copies.",
 			"portPercent": 100
 		},
 		"core/WorldMap.h": {
@@ -5764,7 +5765,7 @@
 		},
 		{
 			"id": "r2181-map-gamecontrol-fallback",
-			"source": "core/Map.cpp:472,537,3082",
+			"source": "core/Map.cpp:472,3082",
 			"target": "packages/engine/src/core/Map.js",
 			"status": "verified",
 			"round": 2181,

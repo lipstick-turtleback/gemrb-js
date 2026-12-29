@@ -258,7 +258,7 @@ test("drawTravel: a .pro with TravelFlags 0 stays unblended (nothing is defaulte
 });
 
 test("LIGHTSPOT-1: the glow on the ground keeps its own colors, the sprite takes the projectile's", () => {
-	const light = { format: { Bpp: 1 } };
+	const light = { format: { Bpp: 4 } };
 	const { ctx, frame } = travelCtx(0, PTF.LIGHT, { light, palette: { sparks: true } });
 	frame.format = { Bpp: 1 };
 	const drawn = [];
@@ -266,7 +266,7 @@ test("LIGHTSPOT-1: the glow on the ground keeps its own colors, the sprite takes
 		drawn.push([sprite === light ? "glow" : "sprite", palette, y]);
 	Projectile.prototype.drawTravel.call(ctx, new Region(0, 0, 640, 480), BlitFlags.NONE);
 	assert.equal(drawn[0][0], "glow");
-	assert.equal(drawn[0][1], null, "upstream (:1968) hands over the palette of the sparks");
+	assert.equal(drawn[0][1], null, "no palette override for the ARGB glow");
 	assert.equal(drawn[1][1], ctx.palette);
 	assert.equal(
 		drawn[0][2] - drawn[1][2],

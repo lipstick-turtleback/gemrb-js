@@ -22,6 +22,10 @@ const PARTS = { check: ["run", "check"], test: ["test"], build: ["run", "build:w
 if (process.argv.includes("--changed")) PARTS.test = ["run", "test:changed"];
 
 PARTS.pictures = ["run", "release:check", "--", "--short"];
+if (process.argv.includes("--staged-pictures")) {
+	console.log("check: comparing fresh drawings with reviewed pictures in the Git index");
+	PARTS.pictures.push("--staged-pictures");
+}
 
 /** Why the pictures are not drawn; null when they are. */
 function noPictures() {

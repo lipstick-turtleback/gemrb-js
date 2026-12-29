@@ -203,6 +203,12 @@ test("SetEncounterArea midpoint + ClearEncounterArea (WorldMap.cpp:401–478)", 
 	wm.calculateDistances("AR0100", WMPDirection.EAST);
 	const link = wm.getLink("AR0100", "AR0200");
 	const before = wm.getEntryCount();
+	const reverse = wm.getLink("AR0200", "AR0100");
+	reverse.DistanceScale = 7;
+	reverse.EncounterChance = 44;
+	link.EncounterChance = 100;
+	link.DestEntryPoint = "EAST";
+	reverse.DestEntryPoint = "WEST";
 	wm.setEncounterArea("ENC01", link);
 	assert.equal(wm.getEntryCount(), before + 1);
 	const enc = wm.getArea("ENC01");
@@ -218,11 +224,19 @@ test("SetEncounterArea midpoint + ClearEncounterArea (WorldMap.cpp:401–478)", 
 		added[1].EncounterAreaResRef,
 		"each carries its own encounter-area array",
 	);
-	assert.notEqual(
-		added[0].EncounterAreaResRef,
-		wm.getLink(link.AreaName, link.AreaName)?.EncounterAreaResRef,
-		"and neither aliases the table link's",
+	assert.deepEqual(
+		added.map((a) => [a.AreaIndex, a.DistanceScale, a.EncounterChance, a.DestEntryPoint]),
+		[
+			[0, 3, 0, "WEST"],
+			[1, 1, 0, "EAST"],
+		],
 	);
+	assert.equal(wm.getLink("ENC01", "AR0200"), added[1]);
+	assert.equal(wm.getLink("ENC01", "AR0100"), added[0]);
+	assert.notEqual(added[0].EncounterAreaResRef, reverse.EncounterAreaResRef);
+	assert.notEqual(added[1].EncounterAreaResRef, link.EncounterAreaResRef);
+	assert.equal(reverse.EncounterChance, 44);
+	assert.equal(link.EncounterChance, 100);
 	added[0].EncounterAreaResRef[0] = "MUT";
 	assert.notEqual(added[1].EncounterAreaResRef[0], "MUT", "writing one leaves the other alone");
 	wm.clearEncounterArea();

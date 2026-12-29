@@ -75,6 +75,34 @@ const phaseCtx = (over = {}) => {
 	return { ctx, anim };
 };
 
+test("REF096-4: a VVC skips zero brightness and passes byte intensity to its light", () => {
+	for (const lightZ of [0, 0x180]) {
+		const { ctx } = phaseCtx({
+			justCreated: true,
+			flags: IE_VVC.LIGHTSPOT,
+			time: 350,
+			starttime: 50,
+		});
+		let calls = 0;
+		Object.assign(ctx, {
+			LightX: 20,
+			LightY: 10,
+			LightZ: lightZ,
+			videoDriver: {
+				createSprite(_region, pixels) {
+					calls++;
+					return { pixels };
+				},
+			},
+		});
+		ScriptedAnimation.prototype.updatePhase.call(ctx);
+		assert.equal(ctx.justCreated, false);
+		assert.equal(calls, lightZ ? 1 : 0);
+		if (lightZ) assert.equal(ctx.light.pixels[115], 0x40ffffff);
+		else assert.equal(ctx.light, null);
+	}
+});
+
 test("UpdatePhase: an uninitialised VVC logs and reports itself expired (:439–441)", () => {
 	const { ctx } = phaseCtx({ justCreated: true, phase: P_NOTINITED });
 	assert.equal(ScriptedAnimation.prototype.updatePhase.call(ctx), true);
