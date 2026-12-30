@@ -5239,7 +5239,7 @@
 			"source": "Browser host filter preference",
 			"target": "packages/screen-filters/src/chain.js + packages/sdl/src/web/canvas.js + packages/screen-filters/src/list.js + apps/game/chrome/filters/index.js + apps/game/main.js",
 			"status": "verified",
-			"notes": "IWD2DISPLAY-1. Gathered art sets the minimum filter size while letters keep their dense source. Snapdragon GSR is the default for the game and shader preview. The game preserves saved choices and accepts a launch override.",
+			"notes": "IWD2DISPLAY-1. Gathered art sets the minimum filter size while letters keep their dense source. Snapdragon GSR is the default for the game and shader preview. The game preserves saved choices and accepts a launch override. CRT · Cathode is an optional slot-mask filter over game pixels.",
 			"tests": [
 				"apps/game/chrome/page-chrome.test.js",
 				"packages/screen-filters/test/filters.test.js",

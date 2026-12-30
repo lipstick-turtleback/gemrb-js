@@ -3,6 +3,7 @@
 
 import xbrz from "./filters/5xbrz.js";
 import network from "./filters/cnn-3d.js";
+import cathode from "./filters/crt-cathode.js";
 import lottes from "./filters/crt-lottes.js";
 import fsr from "./filters/fsr.js";
 import gsr from "./filters/gsr.js";
@@ -34,7 +35,7 @@ import sharpBilinear from "./filters/sharp-bilinear-simple.js";
  */
 
 /** Cheapest first. A new filter is a file in `filters/` and a name here. @type {Filter[]} */
-export const filters = [sharpBilinear, gsr, lottes, fsr, network, xbrz];
+export const filters = [sharpBilinear, gsr, lottes, cathode, fsr, network, xbrz];
 
 /** A good one to begin with. */
 export const DEFAULT_FILTER = gsr.name;

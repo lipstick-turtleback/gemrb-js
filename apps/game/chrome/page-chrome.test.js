@@ -323,14 +323,14 @@ test("a first visit starts with the owner's settings", async () => {
 	);
 });
 
-test("the menu of filters goes from the cheapest to the dearest, both tube screens among them", () => {
+test("the menu of filters goes from the cheapest to the dearest, all three tube screens among them", () => {
 	const costs = pageFilters.map(({ cost }) => cost);
 	assert.deepEqual(
 		costs,
 		[...costs].sort((a, b) => a - b),
 	);
 	// their lines are the rows of the game's own picture
-	for (const name of ["crt-aperture", "crt-lottes"])
+	for (const name of ["crt-aperture", "crt-lottes", "crt-cathode"])
 		assert.equal(pageFilters.find((filter) => filter.name === name).gamePixels, "only");
 });
 

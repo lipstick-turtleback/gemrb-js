@@ -32,6 +32,14 @@ filtered one there (`LAY_DETAIL`), one block wider than the detail, because a fi
 letters and lines are never filtered: the last step lays them down itself (`filterMain` in `libretro.js`), and a pixel that is all detail
 is not filtered at all. `"only"` leaves that out: a tube screen covers everything.
 
+## CRT · Cathode
+
+This independent MIT filter follows the [published description of Cathode](https://github.com/jeff-strutb/nativeshvc/tree/e83289edccebc9823e2afd727c2d7a30552e1dec#cathode). It uses no source from the AGPL engine.
+
+The first pass spreads light over neighbouring game pixels. The second mixes that glow with the original picture, broadens the beam on bright rows and staggers the dark joins between RGB slots every three display pixels. The mask and beam fade out below 2.5× to avoid aliasing. At 2× the beam crest moves onto a pixel so the two samples have different brightness. Near black and white the modulation shrinks to preserve the average colour.
+
+The input is one finished SDR picture. Layer-aware dithering, phosphor decay, picture swell, HDR and refresh-synchronised scanning are outside this approximation.
+
 ## Networks
 
 The numbers of a network go below zero, so its steps draw into half floats (`float`, which needs `EXT_color_buffer_float`). A browser without
@@ -51,6 +59,8 @@ These are the numbers of `cost`:
 | AMD FSR 1.0        | 4.9 ms | EASU and RCAS                                                                                |
 | Neural 2× (3D art) | 5.6 ms | three small convolutions (`cnn-3d`), doubled, then to the display                            |
 | 5xBRZ              | 6.0 ms | smooth pixel edges                                                                           |
+
+For `crt-cathode`, a separate Chrome run on the M4 (2026-12-30) took 4.3 ms for 683×384 to 2732×1536, the median of 30 draws with a one-pixel readback after five warmups.
 
 ## How close they come to the truth
 

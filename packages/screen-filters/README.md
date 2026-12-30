@@ -27,6 +27,7 @@ parent has to be a positioned element (`position: relative`). A source with a We
 | `sharp-bilinear-simple` | Even pixels at any size                                      | [libretro](https://github.com/libretro/glsl-shaders)                           | public domain |
 | `gsr`                   | Enlarges and sharpens in one step. A good one to begin with  | [Snapdragon GSR](https://github.com/SnapdragonStudios/snapdragon-gsr)          | BSD-3-Clause  |
 | `crt-lottes`            | A flat tube screen with a glow                               | Timothy Lottes, by way of [libretro](https://github.com/libretro/glsl-shaders) | public domain |
+| `crt-cathode`           | Slot-mask TV with brightness-dependent scanlines             | Inspired by [Cathode](https://github.com/jeff-strutb/nativeshvc#cathode)       | MIT           |
 | `fsr`                   | AMD FSR 1.0: enlarges along edges, then sharpens             | [libretro](https://github.com/libretro/glsl-shaders)                           | MIT           |
 | `cnn-3d`                | A small network for 3D game art. The closest to the original | [Anime4K](https://github.com/bloc97/Anime4K)                                   | MIT           |
 | `5xbrz`                 | Smooth edges for pixel art                                   | Hyllian, by way of [libretro](https://github.com/libretro/glsl-shaders)        | MIT           |

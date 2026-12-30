@@ -506,3 +506,7 @@ The [picture check](../../tests/pictures/README.md) includes two BG2:EE strips f
 ## 2026-12-29 · Use ground depth for projectile masks (FLIGHTWALL-1)
 
 The [Docks probe](archive/audits/audit-oracle-lines-2026-12-29.md) confirmed that GemRB's projected depth clips a flying sprite against scenery behind it. Keep the port's [ground-depth correction](../../packages/engine-docs/mechanics/presentation/map-rendering.md) under rule 25. The same BG2:EE picture now tests the correction at the original flight height.
+
+## 2026-12-30 · Offer a slot-mask TV filter
+
+Keep the MIT package independent of nativeshvc’s AGPL code. [CRT · Cathode](../../packages/screen-filters/docs/how-it-works.md#crt--cathode) approximates its spatial effects using the existing two-pass interface. GSR remains the default.
