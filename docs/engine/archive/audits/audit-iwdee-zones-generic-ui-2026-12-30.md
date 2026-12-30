@@ -124,6 +124,15 @@ Widening the gate is part of the fix, not a follow-up.
 | HOST-B7 | `host/src/config.js:68`                                                                                 | `OverheadFont: "NORMAL"` — BG2's BAM font; not an upstream config key and not read by `core/Interface.js`                                                                                                                                                                                                          | the game's own CHU/ini or the profile                                                                                                                                       |
 | HOST-B8 | `host/src/windows.js:645, 697`                                                                          | the game-time projection divides by a literal `15` (BG2's `defaultTicksPerSec`) instead of the engine's own `eng.game.time`                                                                                                                                                                                        | engine state only (rule 5)                                                                                                                                                  |
 
+> **Resolved the same day.** `CORE-B1` and `CORE-B3` are fixed and pinned: the booted
+> `gametime.2da` now reaches every area animation (`area-clock-is-the-games.test.js`, and a booted
+> IWD:EE animation shares `game.time` by identity on AR1000/AR2100/AR9700/AR9200), and a game type
+> that had to be _guessed_ mounts `unhardcoded/shared` only instead of another game's override and
+> tables (`game-identity-is-read-not-guessed.test.js`). `CORE-B2` did not survive checking: the
+> boot has always passed `UNHARDCODED_BY_TYPE[gameType]`, so the BG2:EE constant is the default for
+> a standalone caller with no mounted game, not a live path. What is left is `CORE-B4`/`B5` and the
+> three host literals.
+
 ### 2.2 Severity C — cosmetic or upstream-faithful (recorded so nothing is re-dug)
 
 `C1` PST rest texts hard-coded in `core/Game.js:99–100` while the seam `textRef(svc, 38587)`

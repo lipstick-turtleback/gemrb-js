@@ -5674,6 +5674,11 @@ export async function bootEngine({
 				}),
 				mapServices: {
 					gameControl,
+					// Interface.cpp:896–917 — the day/night lengths the game itself defines. An
+					// area animation keeps the struct it was built with (AreaAnimation.cpp:46–49),
+					// so the booted table has to reach the ARE importer or every animation on a
+					// game whose `gametime.2da` differs from BG2's runs on BG2's lengths.
+					timeStruct,
 					// PathFinder.cpp:345,437 — GetMilliseconds(): the 15 s guard of the searches the
 					// map runs itself. Unsupplied, every one of them had no time limit (r2197).
 					getMilliseconds,

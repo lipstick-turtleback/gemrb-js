@@ -555,3 +555,25 @@ useless to look at. The scene now skips the chapter with the same three steps BG
 (`arrive`), and `npm run pictures:probe` replays a scene step by step and reports the windows, their texts and the
 engine's lines at each one, so the step that put something in the way is named instead of guessed. The chapter
 screen's own blank caption and body is [CHAPTERBODY-1](found-issues.md).
+
+## 2026-12-30 · Read the game's clock and identity, never assume BG2's
+
+Two of the three P2 findings from the [audit](archive/audits/audit-iwdee-zones-generic-ui-2026-12-30.md)
+were the same mistake: a default that quietly stood in for the running game.
+
+The boot already read the game's own `gametime.2da` (Interface.cpp:896–917), but an area animation
+kept the struct it was built with (AreaAnimation.cpp:46–49) and the ARE importer built it with
+nothing, so every animation fell back to the vendored BG2 table. `mapServices.timeStruct` now
+carries the booted clock; a booted IWD:EE animation shares `game.time` by identity, which is the
+only evidence that the seam is live rather than copied.
+
+Game-type detection has to keep booting when an install names no game, so the fallback to `bg2` or
+`bg2ee` stays — but it now says whether it read the type or guessed it, and a guess mounts
+`unhardcoded/shared` alone. Mounting `override/<type>` and `unhardcoded/<type>` on a guess put
+another game's tables above the install's own files, which is exactly the kind of quiet
+substitution rule 15 exists to stop. All three Enhanced Editions read their type, so nothing
+changed for a real install.
+
+The third, `avatars.2da`, was not a defect: the boot has always passed
+`UNHARDCODED_BY_TYPE[gameType]`. Worth recording, because an audit that finds a BG2:EE constant is
+not yet an audit that found a live path — the same lesson as the store pages.

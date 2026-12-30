@@ -108,13 +108,28 @@ export const DEFAULT_AVATAR_TABLES = UNHARDCODED_BG2EE;
  * @param {{ existsSync?: (path: string) => boolean }} [filesystem]
  * @param {{ gameType?: string }} [config]
  * @param {(() => string) | null} [autodetect] the injected Autodetect runner
+ * @param {{guessed?: boolean}} [report] told whether the answer was read or guessed; a guess
+ *   must not mount another game's override and unhardcoded packs above this one's data
  * @returns {string}
  */
-export function detectGameType(filesystem, config = {}, autodetect = null) {
-	if (config.gameType && config.gameType !== "auto") return config.gameType;
+/** The type this detector answers with when an EE game names no other, spelled once. */
+const BG2EE = "bg2ee";
+
+export function detectGameType(filesystem, config = {}, autodetect = null, report = null) {
+	/** Neither read from the config, nor from engine.lua: a guess. @param {string} type */
+	const guess = (type) => {
+		if (report) report.guessed = true;
+		return type;
+	};
+	/** Read, not guessed. @param {string} type */
+	const read = (type) => {
+		if (report) report.guessed = false;
+		return type;
+	};
+	if (config.gameType && config.gameType !== "auto") return read(config.gameType);
 	if (!filesystem?.existsSync?.("engine.lua")) {
 		const hint = autodetect?.() ?? "";
-		if (hint) return hint;
+		if (hint) return read(hint);
 		if (autodetect)
 			logTo(
 				mainLogger,
@@ -122,29 +137,30 @@ export function detectGameType(filesystem, config = {}, autodetect = null) {
 				"Resources",
 				"GameType auto: no hint and no engine.lua, falling back to bg2 — set GameType to override",
 			);
-		return "bg2";
+		return guess("bg2");
 	}
 	// r2275/r2276 (port extension, decisions.md): engine.lua names the EE game in
 	// `engine_mode` (0 = BGEE, 1 = BG2EE, 2 = IWDEE). GemRB never reads it — EE types come
 	// from GemRB.cfg — so it stands in for the config line the hosts do not have. Any other
 	// value (or none) keeps the established "bg2ee".
 	const mode = readEngineMode(readInstallText(filesystem, "engine.lua", mainLogger));
-	if (mode === 0) return "bgee";
-	if (mode === 2) return "iwdee";
+	if (mode === 0) return read("bgee");
+	if (mode === 2) return read("iwdee");
 	// 2026-12-14 (port extension): engine_mode 3 is PST:EE's (its engine.lua:2).
-	if (mode === 3) return "pstee";
+	if (mode === 3) return read("pstee");
 	if (mode !== 1) {
 		// UE-RES-3 (rule 12): an install whose engine.lua names no mode, or a mode this heuristic
 		// does not know, used to become bg2ee silently. It still does — there is no profile to
-		// choose instead — but says so.
+		// choose instead — but says so, and the caller is told the answer was a guess.
 		logTo(
 			mainLogger,
 			LOG_LEVEL.WARNING,
 			"Resources",
 			`engine.lua engine_mode ${mode ?? "(none)"} is not a known EE game (0 BGEE, 1 BG2EE, 2 IWDEE, 3 PSTEE); booting as bg2ee — set GameType to override`,
 		);
+		return guess(BG2EE);
 	}
-	return "bg2ee";
+	return read(BG2EE);
 }
 
 /**
@@ -330,14 +346,27 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 
 	if (settings.GameType === "auto") {
 		const { autodetect } = services;
+		const report = {};
 		settings.GameType = detectGameType(
 			filesystem,
 			config,
 			autodetect ? () => autodetect(rm) : null,
+			report,
 		);
+		// A guessed type is a placeholder, not a fact: mounting its override and unhardcoded
+		// packs would put another game's tables above this install's own data (COREGAME-3). The
+		// boot keeps trying, as it must to get anywhere, but on `shared` alone — which is what
+		// upstream leaves a type it cannot resolve with (Interface.cpp:388–399).
+		const guessed = report.guessed === true;
+		if (guessed) {
+			logger.warning(
+				"Core",
+				`GameType ${settings.GameType} was guessed, not read: mounting only unhardcoded/shared, not another game's override and tables`,
+			);
+		}
 		remountGameType(rm, settings.GameType, {
-			gemrbOverride: OVERRIDE_BY_TYPE[settings.GameType] ?? null,
-			unhardcoded: UNHARDCODED_BY_TYPE[settings.GameType] ?? null,
+			gemrbOverride: guessed ? null : (OVERRIDE_BY_TYPE[settings.GameType] ?? null),
+			unhardcoded: guessed ? null : (UNHARDCODED_BY_TYPE[settings.GameType] ?? null),
 		});
 	}
 

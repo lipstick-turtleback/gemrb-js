@@ -59,7 +59,7 @@ const GAME_NAMES = new Map(
 	Object.entries({
 		"packages/engine/src/core/Resources/game-sources.js": {
 			most: 5,
-			why: "the game-type registry itself: the names are the keys of the table it chooses from",
+			why: "the game-type registry itself: the names are the keys of the table it chooses from, plus the one `bg2ee` the detector answers with, spelled once",
 		},
 		"packages/engine/src/boot.js": {
 			most: 5,
