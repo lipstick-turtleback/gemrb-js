@@ -325,7 +325,7 @@
 			"tests": [
 				"packages/engine/test/audio-spatial-monitor.test.js"
 			],
-			"notes": "Ported r1187: HasOcclusionFeature ctor (:16), AddHandleToMonitor overloads (:18-41), UpdateSoundEffects (:43-54), UpdateSoundForHandle (:56-65), EvaluateOcclusion (:67-92), Housekeeping (:94-103). weak_ptr → finished-as-expired deviation; callers wired via services seams (Map.cpp:3073/3113, GameControl.cpp:1824). · r1200: handle identity law now via PlaybackHandle::GetSourceHandle (:21,:60).",
+			"notes": "Ported r1187: HasOcclusionFeature ctor (:16), AddHandleToMonitor overloads (:18-41), UpdateSoundEffects (:43-54), UpdateSoundForHandle (:56-65), EvaluateOcclusion (:67-92), Housekeeping (:94-103). weak_ptr → finished-as-expired deviation; callers wired via services seams (Map.cpp:3073/3113, GameControl.cpp:1824). · r1200: handle identity law now via PlaybackHandle::GetSourceHandle (:21,:60). QUIETLOAD-1 preserves occlusion without a game control.",
 			"target": "packages/engine/src/core/Audio/SpatialMonitor.js",
 			"portPercent": 100
 		},
@@ -5366,7 +5366,7 @@
 			"target": "packages/engine/src/GUIScripts/PartyReform.js",
 			"status": "verified",
 			"round": 2212,
-			"notes": "REFORMASK-1",
+			"notes": "REFORMASK-1 REFORMCAP-1 restores the configured cap on completion.",
 			"tests": [
 				"packages/engine/test/gui-partyreform.test.js"
 			]

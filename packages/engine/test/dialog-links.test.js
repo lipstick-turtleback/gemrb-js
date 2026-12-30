@@ -305,7 +305,7 @@ test("off-map dialogue approach resolves the connecting exit", () => {
 	const exit = { Pos: new Point(60, 70), getGlobalID: () => 77 };
 	area.getTileMap = () => ({ getTravelTo: (ref) => (ref === "ar0200" ? exit : null) });
 	run(npc, 'Dialogue("pc")');
-	assert.deepEqual(moves, [77, [npc, exit.Pos, IF.NORETICLE | IF.RUNNING, 40]]);
+	assert.deepEqual(moves, [77, [npc, exit.Pos, IF.NORETICLE | IF.RUNNING, 0]]);
 	assert.equal(npc.getCurrentAction(), null);
 });
 

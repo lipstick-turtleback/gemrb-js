@@ -582,10 +582,13 @@ Feet2Pixels(weaponRange, angle))` and return; doors/containers that are in
 reach bash the lock and release (:1620–1627); otherwise `FaceTarget`
 (:1630), record `objects.LastTarget{,Persistent}` and `PerformAttack`.
 `MoveNearerTo` (`GSUtils.cpp:1636–1676`) walks to the target's position
-but stops short by `Feet2Pixels(distance, angle)` **plus
+and, within one area, stops short by `Feet2Pixels(distance, angle)` **plus
 3 × CircleSize2Radius for the mover, plus 3 × the target's when it is an
 ST_ACTOR** — the lower DistanceFactor 3, so the walk ends still inside the
 DF-4 PersonalDistance the swing predicate uses (no oscillation).
+When the target is in another area the exit becomes the destination and the
+stopping distance becomes zero before either radius can be added, even for
+`FinalDistance` (`GSUtils.cpp:1657–1678`, `move-nearer.test.js`).
 There is **no** post-walk recheck — the predicate simply re-runs on the
 next action pass. Both `AttackOneRound` (`Actions.cpp:5242`) and
 `AttackReevaluate` (`Actions.cpp:5404`) call AttackCore on **every** pass
@@ -718,7 +721,7 @@ under `IsLocked()`** (`:2591–2594`, dispatch + XP law in §13 round-69 /
 `RemoveTraps` (`:2472–2551`) **landed round 74** — the trapped-detected-door
 verb runs the real BCS opcode; disarm is `Highlightable.tryDisarm`
 (`core/Scriptable/Highlightable.js:367`, reached from the door verb at
-`ActionLinks.js:8153`; a fail springs
+`ActionLinks.js:8158`; a fail springs
 the trap), ST_PROXIMITY unported (`mechanics/world/doors.md` §12). Correction (also
 `decisions.md` 2026-11-10): the round-70
 docs called an auto-close `Door::Trigger` timer backlog — **`Door` has no
@@ -1098,7 +1101,7 @@ A browser session (AR0602 new game + early combat) logged ten
 exposed three more the browser cutscene had not reached (`MultiPlayerSync`
 183, `ForceSpellPoint` 114, `ScreenShake` 254 — all fired by the CSJON#1096
 opening cutscene). Every id from that census has a handler in the port's action table
-(`multiplayersync` at `ActionLinks.js:7978`, `forcespellpoint` at `ActionLinks.js:5404`,
+(`multiplayersync` at `ActionLinks.js:7983`, `forcespellpoint` at `ActionLinks.js:5409`,
 and `screenshake` at `ActionLinks.js:2037` for the three the browser had not reached). The AR0602
 boot test reaches Imoen's `IMOEN10` dialog (`boot-scripts.test.js:440`) but filters only
 `ResourceManager` warnings (`:865`), so nothing polices missing action handlers on that route
@@ -1145,7 +1148,7 @@ today. The laws, in citation order:
 - **RandomWalk (`Movable.cpp:840–926`)**: one random point inside
   `int0` (radius, no radius ⇒ a `MAX_OPERATING_DISTANCE` circle),
   `walkTo`, release — the engine's `Movable.randomWalk` ports upstream's viewport check (an off-screen actor waits 1–40 s instead) and searchmap use, and `RandomWalkContinuous` re-adds `MoveToPoint` + itself in front of the queue, as upstream does.
-- **Presentation actions**: `HideGUI`/`UnhideGUI` set or clear `CS_HIDEGUI 0x10` through `Game.setControlStatus` (`Game.h:73`). `FadeToColor`/`FadeFromColor`, `MoveViewPoint` and `ScreenShake` drive the engine's global timer (`setFadeToColor`, `setMoveViewPort`, `setScreenShake`). `PlaySound` logs the resref and plays it through the engine's audio playback, as speech or spatially (`Actions.cpp:1935–1939`). `CreateVisualEffect` goes through `createVisualEffectCorePoint` (VEF, else VVC on the area) and `CreateVisualEffectObject` through `createVisualEffectCore` (a VVC on the target).
+- **Presentation actions**: `HideGUI`/`UnhideGUI` set or clear `CS_HIDEGUI 0x10` through `Game.setControlStatus` (`Game.h:73`). `FadeToColor`/`FadeFromColor`, `MoveViewPoint` and `ScreenShake` drive the engine's global timer (`setFadeToColor`, `setMoveViewPort`, `setScreenShake`). ScreenShake keeps the low byte of each point coordinate. A nonzero second integer selects the separate integer pair unchanged (`Actions.cpp:2004–2015`). `PlaySound` logs the resref and plays it through the engine's audio playback, as speech or spatially (`Actions.cpp:1935–1939`). `CreateVisualEffect` goes through `createVisualEffectCorePoint` (VEF, else VVC on the area) and `CreateVisualEffectObject` through `createVisualEffectCore` (a VVC on the target).
   `MultiPlayerSync` is `SetWait(2)` (`Actions.cpp:5231–5235` — the
   multiplayer sync stub, two ticks on disk singleplayer).
 - **TriggerActivation (`Actions.cpp:535–559`)**: state 0 sets

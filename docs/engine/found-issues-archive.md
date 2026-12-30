@@ -8,6 +8,15 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-30T09:30Z · [Release comparison](archive/audits/audit-release-delta-2026-12-30.md)
+
+| id          | sev | port location                                                 | oracle cite              | finding                                    | status                                                           |
+| ----------- | --- | ------------------------------------------------------------- | ------------------------ | ------------------------------------------ | ---------------------------------------------------------------- |
+| EXITRANGE-1 | P2  | movement · `packages/engine/src/core/GameScript/GSUtils.js`   | `GSUtils.cpp:1661`       | A chase stopped short of an exit.          | fixed release review · `move-nearer.test.js`                     |
+| SHAKEBYTE-1 | P3  | camera · `packages/engine/src/core/GameScript/ActionLinks.js` | `Actions.cpp:2011–2012`  | Point amplitudes could reach thousands.    | fixed release review · `r1525-action-fade-shout-cluster.test.js` |
+| REFORMCAP-1 | P2  | roster · `packages/engine/src/GUIScripts/PartyReform.js`      | `PartyReform.py:103–106` | Finishing reform left overflow checks off. | fixed release review · `gui-partyreform.test.js`                 |
+| QUIETLOAD-1 | P3  | audio · `packages/engine/src/core/Audio/SpatialMonitor.js`    | `SpatialMonitor.cpp:69`  | Missing control muted a visible sound.     | fixed release review · `audio-spatial-monitor.test.js`           |
+
 ## 2026-12-30T08:51Z · Wheel zoom
 
 | id          | sev | port location                                         | oracle cite                 | finding                                                              | status                                                |

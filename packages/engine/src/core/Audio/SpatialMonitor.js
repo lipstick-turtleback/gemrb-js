@@ -84,10 +84,11 @@ export class SpatialMonitor {
 
 	/** EvaluateOcclusion (cpp:67–92). */
 	evaluateOcclusion(handle) {
-		if (this.#expired(handle)) return; // :69–71
+		const control = getGameControl();
+		if (this.#expired(handle) || !control) return; // SpatialMonitor.cpp:69–71 — quickload
 
 		const game = this.services.game?.() ?? null; // DI (cpp:73)
-		const viewport = getGameControl()?.viewport; // cpp:74 Viewport()
+		const viewport = control.viewport; // cpp:74 Viewport()
 		const source = handle.source;
 		const mapName = game?.currentArea ?? ""; // cpp:76 game->CurrentArea
 

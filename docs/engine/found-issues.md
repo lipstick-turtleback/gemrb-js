@@ -2,6 +2,12 @@
 
 Each section retains the original evidence and disposition. See the [verification history](found-issues-archive.md) for closed findings, documented exceptions and clean checks. Use [mechanics](../../packages/engine-docs/mechanics/index.md) for current behavior. Record new discrepancies per AGENTS.md rule 18.
 
+## 2026-12-30T09:30Z · [Release comparison](archive/audits/audit-release-delta-2026-12-30.md)
+
+| id             | sev | port location                                          | oracle cite                 | finding                                                         | status |
+| -------------- | --- | ------------------------------------------------------ | --------------------------- | --------------------------------------------------------------- | ------ |
+| SPOKENCHOICE-1 | P4  | dialogue · `packages/engine/src/core/DialogHandler.js` | `DialogHandler.cpp:379–390` | The optional dimming of previously selected replies is missing. | open   |
+
 ## 2026-12-27T18:40Z · BG1:EE, played through the Nashkel mines — two small things left
 
 [Audit](archive/audits/audit-bgee-campaign-2026-12-27.md)

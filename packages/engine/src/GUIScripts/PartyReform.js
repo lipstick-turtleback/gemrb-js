@@ -155,7 +155,7 @@ export function removePlayer(svc, select) {
 		const dialog = svc.isBG2OrEE || hasBG2Pages(svc) ? 2 : svc.isBG1 ? 1 : 0;
 		leaveParty(svc.gs ?? svc, select, dialog);
 		window.close();
-		getView("WIN_REFORM", 0, svc)?.close();
+		closeReformWindow(svc);
 	});
 	// MakeDefault (GUIClasses.py:346–347)
 	confirm?.setHotKey?.(GEM_KEY.RETURN, 0, false);
@@ -171,6 +171,12 @@ export function removePlayer(svc, select) {
 	// on the page that asked it, so two bright "Remove" buttons stood side by side and both worked.
 	window.displayModal(ModalShadow.Gray);
 	return window;
+}
+
+/** CloseReformWindow (PartyReform.py:103–106) — Game.cpp:1671–1675 lifted the cap. */
+function closeReformWindow(svc) {
+	getView("WIN_REFORM", 0, svc)?.close();
+	svc.game.setPartySize(maxPartySize(svc));
 }
 
 /** OpenReformPartyWindow (PartyReform.py:108–133). */
@@ -205,7 +211,7 @@ export function openReformPartyWindow(svc) {
 	// Done
 	const done = window.getControl(8);
 	setTextRef(done, svc.isPST ? 1403 : 11973, svc);
-	done?.setAction(ControlAction.Click, () => window.close());
+	done?.setAction(ControlAction.Click, () => closeReformWindow(svc));
 	// deliberately (re)bind escape, so it doesn't close the window if there is
 	// party overflow to resolve
 	done?.setHotKey?.(GEM_KEY.ESCAPE, 0, false);

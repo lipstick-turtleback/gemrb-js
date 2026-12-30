@@ -102,6 +102,10 @@ function makeSvc({ actors = [], maxPartySize = 6 } = {}) {
 	const loads = [];
 	const game = {
 		expansion: 5,
+		partySizeLimit: 0,
+		setPartySize(size) {
+			this.partySizeLimit = size;
+		},
 		controlStatus: 0,
 		setControlStatus(flag, op) {
 			this.controlStatus = op ? this.controlStatus | flag : this.controlStatus & ~flag;
@@ -156,7 +160,7 @@ test.beforeEach(() => {
 test("openReformPartyWindow wires window 24, portraits, done and the modal", () => {
 	setGuiDictionary(new Map());
 	const actors = [makeActor(1), makeActor(2, { flags: IE.MC_EXPORTABLE }), makeActor(3)];
-	const { svc, reform, loads, manager } = makeSvc({ actors });
+	const { svc, reform, loads, manager } = makeSvc({ actors, maxPartySize: 4 });
 	openReformPartyWindow(svc);
 
 	assert.deepEqual(loads, [24]);
@@ -180,6 +184,9 @@ test("openReformPartyWindow wires window 24, portraits, done and the modal", () 
 	assert.equal(first.getValue(), 1);
 	assert.equal(first.performAction(ControlAction.Click), true);
 	assert.equal(first.state, ButtonState.UNPRESSED);
+	done.performAction(ControlAction.Click);
+	assert.ok(manager.closed.includes(reform));
+	assert.equal(svc.game.partySizeLimit, 4);
 });
 
 test("updateReformWindow: label, done state, remove gating and portrait states", () => {
@@ -287,6 +294,7 @@ test("removePlayer opens the confirm window and leaves the party", () => {
 	// cancel just closes the confirmation window.
 	confirm.getControl(2).performAction(ControlAction.Click);
 	assert.ok(manager.closed.includes(confirm));
+	assert.equal(game.partySizeLimit, 0);
 	assert.equal(game.left, undefined);
 
 	// A slot that changed while the prompt was up must never dismiss its new occupant.
@@ -295,6 +303,7 @@ test("removePlayer opens the confirm window and leaves the party", () => {
 	confirm.getControl(1).performAction(ControlAction.Click);
 	assert.equal(game.left, undefined);
 	assert.ok(!manager.closed.includes(reform));
+	assert.equal(game.partySizeLimit, 0);
 	actors.reverse();
 
 	// confirm: BG2OrEE → LeaveParty(2) lands the pdialog POST row on the actor,
@@ -308,6 +317,7 @@ test("removePlayer opens the confirm window and leaves the party", () => {
 	assert.equal(actor.actions, 1);
 	assert.equal(game.left.actor, actor);
 	assert.equal(game.left.remove, false);
+	assert.equal(game.partySizeLimit, 6);
 	assert.ok(manager.closed.includes(reform));
 	assert.equal(getScriptingView("WIN_REFORM", 0), null);
 });

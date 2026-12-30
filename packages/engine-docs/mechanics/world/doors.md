@@ -353,7 +353,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - Pick XP events (`kind:"xp"`) wait for `Game::ShareXP`
   (`Game.cpp:1232–1252`, port `Game.shareXP`, `Game.js:1233`; the page used to call it
   `PartyGiveXP`, which exists nowhere); the engine dispatch drops them too
-  (the `picklock` and `removetraps` actions, `ActionLinks.js:6507,8125`) — as
+  (the `picklock` and `removetraps` actions, `ActionLinks.js:6512,8130`) — as
   does the host UI path.
 - `SetNewOverlay` and `DoorTrigger::StatePolygon` are ported and pinned:
   `Door.setNewOverlay` re-applies `ToggleTiles` on the new overlay

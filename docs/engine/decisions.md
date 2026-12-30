@@ -514,3 +514,11 @@ Keep the MIT package independent of nativeshvc’s AGPL code. [CRT · Cathode](.
 ## 2026-12-30 · Limit mouse-wheel zoom (WHEELZOOM-1)
 
 Match the wheel to the zoom menu’s endpoints at the owner’s request. Keep the general scale setter unchanged for scripts and saved games. See [interaction](../../packages/engine-docs/mechanics/interface/interaction.md).
+
+## 2026-12-30 · Compare the release tags
+
+The [release review](archive/audits/audit-release-delta-2026-12-30.md) found four small changes to adopt in
+[scripting](../../packages/engine-docs/mechanics/scripting/bcs-interpreter.md),
+[party reform](../../packages/engine-docs/mechanics/runtime/tick-loop.md) and
+[spatial audio](../../packages/engine-docs/mechanics/presentation/audio.md).
+Keep the stricter portrait bound and refresh the Docks picture for FLIGHTWALL-1.

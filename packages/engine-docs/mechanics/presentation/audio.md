@@ -7,6 +7,10 @@ open from the r1625 audio polish round. Oracle: `_refs_/gemrb-master/gemrb/`.
 
 ## 1. GemRB's two-layer audio law
 
+During quickload the spatial monitor leaves sound sources unchanged while
+game control is absent. The next update with a viewport checks area, screen
+bounds and visibility again (`SpatialMonitor.cpp:67–92`, `audio-spatial-monitor.test.js`).
+
 **Decode layer (platform-free).** `SoundMgr` is a `Resource` plugin base
 (`core/SoundMgr.h:15`): `WAVReader`, `ACMReader`, `OGGReader` decode into caller
 buffers in bounded chunks via `read_samples(short* memory, size_t cnt)` — core
