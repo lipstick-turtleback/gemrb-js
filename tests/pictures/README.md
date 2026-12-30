@@ -47,8 +47,9 @@ npm run release:check -- --game iwdee iwdee-stealth iwdee-find-traps iwdee-pickp
 - **spells**: fights with two spells each (owner request), one from a mage and one from a priest, so that every
   kind of effect is seen: flight, impact, ground, aura, summons. Such a picture is a strip of twelve moments of the same
   fight, 0.4 to 7.5 seconds after the order.
-- **bg1**: BG1:EE has windows, colors and tables of its own, so twelve moments of it are drawn too: menu, windows, places, a
-  lightning bolt, and one place of Siege of Dragonspear. They are left out, with a line that says so, where BG1:EE is not installed, and on
+- **bg1**: BG1:EE has windows, colors and tables of its own, so eighteen moments of it are drawn too: menu, windows, places, a
+  lightning bolt, and one place of Siege of Dragonspear. Its options pages, save and load lists and the quit question are
+  drawn as BG2:EE's and IWD:EE's are, so all three games' window layouts are judged side by side. They are left out, with a line that says so, where BG1:EE is not installed, and on
   a page of `--url`, which has one game (`npm run release:check -- bg1 --url …` for a page with BG1:EE). An area with a film is
   not among them: a film plays by the real clock, so no two pictures of it are alike.
 

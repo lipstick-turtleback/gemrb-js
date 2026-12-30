@@ -1,0 +1,195 @@
+{
+	"id": "bg1-load-game",
+	"set": "bg1",
+	"title": "BG1:EE: loading",
+	"game": "bg1",
+	"save": "bg1-candlekeep",
+	"recipe": {
+		"id": "bg1-candlekeep",
+		"about": "Candlekeep, where the game begins: monks, a moat, the inn",
+		"area": "AR2600",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"level": 3,
+		"member": {
+			"Brogan": {
+				"items": [["SCRL1B", 1]]
+			}
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"click": "DONE"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		},
+		{
+			"key": "o"
+		},
+		{
+			"play": 200
+		},
+		{
+			"click": "LOAD GAME"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [0, 2, 1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 5,
+			"type": "Button",
+			"frame": {
+				"x": 291,
+				"y": 279,
+				"w": 253,
+				"h": 69
+			},
+			"art": {
+				"w": 253,
+				"h": 65
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 293,
+				"y": 445,
+				"w": 255,
+				"h": 67
+			},
+			"art": {
+				"w": 250,
+				"h": 64
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 853,
+				"y": 359,
+				"w": 223,
+				"h": 72
+			},
+			"art": {
+				"w": 220,
+				"h": 72
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 819,
+				"y": 280,
+				"w": 257,
+				"h": 66
+			},
+			"art": {
+				"w": 254,
+				"h": 62
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 831,
+				"y": 444,
+				"w": 253,
+				"h": 67
+			},
+			"art": {
+				"w": 248,
+				"h": 61
+			}
+		},
+		{
+			"window": "GUIOPT 2",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 288,
+				"y": 358,
+				"w": 227,
+				"h": 76
+			},
+			"art": {
+				"w": 225,
+				"h": 73
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1295,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 5,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [resource:ResourceManager] Couldn't find PRO 'STRMVENG'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPSPIK'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'TRAPBOOM'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO 'SPENBLD'.",
+		"warning: [resource:ResourceManager] Couldn't find PRO '_UNUSED_'.",
+		"warning: [gui:GUI] OrderRelativeTo refused: 0 or 0 not an open window",
+		"warning: [script:GameScript] dialogue(o:object*): target IDS Targeting: 2 0 0 0 0 0 0 0 0 0",
+		"error: [script:GameScript] Target for dialog couldn't be found (Sender: Imoen, Type: 0).",
+		"error: [script:GameScript] Target object: IDS Targeting: 2 0 0 0 0 0 0 0 0 0",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 5: BAM 'STARTMBT' cycle 0 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 6: BAM 'STARTMBT' cycle 2 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 7: BAM 'STARTMBT' cycle 4 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 8: BAM 'STARTMBT' cycle 3 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 9: BAM 'STARTMBT' cycle 5 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 10: BAM 'STARTMBT' cycle 1 has 2 frames; frame index out of range (disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIOPT window 2 control 11: BAM 'STARTMBT' cycle 6 has 2 frames; frame index out of range (disabled 3), so those button states paint nothing"
+	]
+}
