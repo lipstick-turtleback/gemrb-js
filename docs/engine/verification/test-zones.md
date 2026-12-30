@@ -51,6 +51,22 @@ night: 173/173 zones keep the right floor at night (0 with art of their own, 173
 `--night` composes each zone's floor twice, at hour 12 and hour 0, and compares the two
 (`sameSurface`): a zone whose night differs must have its own `{wed}N`, and IWD:EE ships none.
 
+### Every zone's scripts compile (2026-12-31)
+
+The other half of "does the game work" is the scripts a zone names — its ARE script, every actor's
+override, class, race, general, specifics and default scripts, its doors and its info points.
+`npm run zones:scripts -- --game "Icewind Dale Enhanced Edition"` compiles all of them through the
+engine's own BCS reader and reports:
+
+```
+173 zones in …Icewind Dale Enhanced Edition: 173 name only scripts that compile, 0 did not
+21 scripts compile to no block (placeholders)
+```
+
+The 21 placeholders are shipped files with no block (Beamdog stubs such as `EFTROLG` and
+`EEPEQUL`), listed by zone and slot so a reader can tell them from a parser refusal. The exit
+status is 1 when any named script fails to compile, so this is a gate as much as a report.
+
 ### One picture of every floor (`zones:sheet`, 2026-12-31)
 
 A table says a floor drew; a picture says it drew right. `npm run zones:sheet` composites every

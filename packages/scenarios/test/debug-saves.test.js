@@ -18,6 +18,7 @@ import {
 	captureSave,
 	findDebugSave,
 	findRecipe,
+	IWDEE_RECIPES,
 	recipeWorldMap,
 	snapshotGame,
 } from "../src/debug-saves.js";
@@ -36,6 +37,27 @@ test("there are 30 to 40 prepared moments, each with its own id and a purpose", 
 	}
 	assert.equal(recipeWorldMap(findRecipe("tob-saradush")), "WORLDM25");
 	assert.equal(recipeWorldMap(findRecipe("slums")), "WORLDMAP");
+});
+
+test("IWD:EE's prepared moments walk the campaign's own zones", () => {
+	assert.ok(IWDEE_RECIPES.length >= 15, String(IWDEE_RECIPES.length));
+	assert.equal(new Set(IWDEE_RECIPES.map((r) => r.id)).size, IWDEE_RECIPES.length);
+	for (const { id, about, area, party } of IWDEE_RECIPES) {
+		assert.match(id, /^iwdee-[a-z-]+$/, id);
+		assert.match(area, /^[A-Z]{2}\d{4}$/, `${id} names a zone`);
+		assert.ok(about && party.length > 0 && party.length <= 6, id);
+	}
+	// the chapter hubs, in the order the campaign walks them; the names come from the install's
+	// own `worldmap.wmp` captions, so a hub that moves in the data shows up here
+	const hubs = IWDEE_RECIPES.filter((r) => r.area).reduce((byArea, r) => {
+		byArea[r.area] = r.id;
+		return byArea;
+	}, {});
+	assert.equal(hubs.AR2000, "iwdee-pass");
+	assert.equal(hubs.AR3000, "iwdee-vale");
+	assert.equal(hubs.AR3600, "iwdee-temple");
+	assert.equal(hubs.AR6000, "iwdee-dorns-deep");
+	assert.equal(hubs.AR7000, "iwdee-wyrm");
 });
 
 test("an unknown moment is refused by name", () => {
