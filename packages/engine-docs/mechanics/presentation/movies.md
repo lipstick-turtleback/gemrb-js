@@ -218,7 +218,16 @@ reader will otherwise get wrong:
   there, BG2:EE its 13 tutorials. A loose file is streamed, an archived one is read whole;
 - nothing in the browser decodes MVE or Bink, and nothing in the engine decodes WebM — the
   formats split exactly at that seam, and
-  [`movies.seams.test.js`](../../test/presentation/movies.seams.test.js) pins both halves.
+  [`movies.seams.test.js`](../../test/presentation/movies.seams.test.js) pins both halves;
+- **a film the game does not have is one logged line, not a decode error.** IWD:EE ships no
+  party-death film (`movies/` holds avalanch, bislogo, credits, ecredit, howdrag, howseer, intro,
+  logo), while `GUIWORLD.py:119–122` plays one for every game but classic IWD — so
+  `playMovie("death")` there has nothing to attempt. `createWebMovieFactory` answers it before any
+  `mediaUrl` or `<video>` and logs `Movie <ref>: the game has no movies/<ref>.wbm`, where upstream is
+  silent (`Interface.cpp:2145–2148` returns `-1` and the script ignores it); a missing path handed on
+  would be a page 404 the element reports as a format error instead
+  (`packages/platform-web/test/movies.test.js`). The `iwdee-game-over` picture logs exactly that line
+  and then draws the death window.
 
 The three `playGameMovie` branches above are **not pinned**: `playGameMovie` is a closure inside
 `boot.js` with no export, so a test can only reach it by booting the engine. Making them checkable

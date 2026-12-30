@@ -101,8 +101,19 @@ test("a movie is looked up in the language folder, then movies/, then the archiv
 	assert.equal(await sourceOf("LOGO"), "/game/movies/logo.wbm");
 	assert.deepEqual(await sourceOf("OPENING"), [0x1a, 0x45, 0xdf, 0xa3], "read from a BIF");
 	assert.deepEqual(asked, ["OPENING"], "a loose file never reads the archives");
-	// A movie nobody has still names its path, so the element reports it (rule 12).
-	assert.equal(await sourceOf("NOWHERE"), "/game/movies/nowhere.wbm");
+	// A movie the game does not ship (IWD:EE has no death.wbm) names what is missing in
+	// one line, and no element is made for a file the page would 404 on (rule 12).
+	const said = [];
+	const made = elements.length;
+	const warn = console.warn;
+	console.warn = (line) => said.push(line);
+	try {
+		assert.equal(await factory("NOWHERE").play(), false);
+	} finally {
+		console.warn = warn;
+	}
+	assert.deepEqual(said, ["Movie NOWHERE: the game has no movies/nowhere.wbm"]);
+	assert.equal(elements.length, made, "no video element for it");
 });
 
 /** A canvas whose document makes <video> elements a recording EventTarget (as above). */

@@ -339,6 +339,27 @@ const GAMEPLAY = [
 		},
 		...settle(3000),
 	),
+
+	// The end of the game: everyone dead opens GUIWORLD's DeathWindow, which asks LOAD or QUIT
+	// (GUIWORLD.py:107-142). IWD:EE ships no party-death film, so the port logs the miss instead of
+	// playing one (known-issues.md) and the window follows at once; the Escape is the player's
+	// gesture that must not close it (DEATH-ESC-1), and the window that stays is the picture.
+	g(
+		"game-over",
+		"Everyone falls in Easthaven",
+		{
+			run: (g) => {
+				for (const pc of g.pcs) {
+					pc.setBase(0, 0); // IE_HITPOINTS = 0
+					pc.die(null);
+				}
+			},
+		},
+		play(1500),
+		key("Escape"),
+		play(1500),
+		...settle(4000),
+	),
 ];
 
 // ---------------------------------------------------------------------------------------------

@@ -621,3 +621,34 @@ The page now places all eight rows. The test (`packages/engine/test/iwdee-enhanc
 checks the pair's numbers and that no two placements overlap, so a seventh row cannot come back
 unnoticed; the picture is retaken. This is the loop the picture check exists for — a scene whose
 stored notes were read after a change instead of only before the commit.
+
+## 2026-12-31 · The end of an IWD:EE game: no death film, one line, the window (DEATHFILM-1, DEATHHUD-1)
+
+The first picture of a party falling in IWD:EE (`iwdee-game-over`, Easthaven, every PC killed with
+`pc.die(null)`) opened with two log lines nobody could act on: `Failed to load resource: … 404 (Not
+Found)` and `Movie death: MEDIA_ELEMENT_ERROR: Format error`. The cause is the game's own data: the
+IWD:EE profile names `death` for `GUIWORLD.py:119–122` (DEATHMOVIE-1), and `movies/` of that install
+holds avalanch, bislogo, credits, ecredit, howdrag, howseer, intro and logo — no party-death film.
+The browser factory then did what the other adapters do for a lookup miss: it asked
+`filesystem.mediaUrl(path)` for a file that is not there, so the page fetched nothing printable and the
+`<video>` reported a decode error instead of the miss.
+
+Upstream is silent (`Interface.cpp:2145–2148`: `GetResourceHolder` is null → `return -1`, the GUI
+script ignores the result), so the port owes one clear line of its own and no element. The factory now
+refuses after the `mve` check — `Movie <ref>: the game has no movies/<ref>.wbm` — and makes no
+`mediaUrl` call and no `<video>`; `packages/platform-web/test/movies.test.js` pins both halves (the
+line, and that no element is created). The same test used to assert the pre-fix behaviour ("a movie
+nobody has still names its path, so the element reports it"), which was the bug written down.
+
+Two ledger rows close with it. **DEATHFILM-1** is fixed by the factory change (archived this round).
+**DEATHHUD-1** is disproven: the bars standing beside the death window are the oracle's own design —
+`Game.cpp:1663–1669` follows `DeathWindow` with `ToggleViewsEnabled(false, "NOT_DLG")`, whose comment
+says "That's for BG as the action bars to the left and right remain visible", and the `CS_HIDEGUI` bit
+that `SetCursorState(0)` clears (`Actions.cpp:827–837`) is the same 16 that `CommonWindow`'s
+`SetGameGUIHidden` sets — two names, one flag, upstream's order. The port follows both
+(`Game.js:768–772`, `Interface.js:4695–4705`) and the picture shows the window, its text, LOAD/QUIT and
+the three `Brogan: Death` lines with the bars where upstream leaves them.
+
+The mechanics page gained the lookup rule (`mechanics/presentation/movies.md` §5) and the line joined
+`known-issues.md`'s release-check table and the `EXPECTED` pattern of `tests/pictures/src/known.js`, so
+`npm run pictures:notes` stays empty over the 228 approved pictures.

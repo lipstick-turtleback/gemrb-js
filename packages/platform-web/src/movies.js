@@ -122,6 +122,13 @@ export function createWebMovieFactory(canvas, filesystem, signal, getVolume, sou
 			const archived = has(path) ? null : (sources.readArchived?.(ref) ?? null);
 			const mve = archived || has(path) ? null : (sources.readMVE?.(ref) ?? null);
 			if (mve) return showMVE(canvas, ref, mve, { own, signal, player });
+			// A game that ships no film of that name (IWD:EE has no death.wbm, only its
+			// GUIWORLD death window) says so once. Handing the missing path on would make the
+			// page 404 and the element report a misleading decode error (rule 12).
+			if (!archived && !has(path)) {
+				console.warn(`Movie ${ref}: the game has no ${path}`);
+				return false;
+			}
 			let url = archived ? null : filesystem.mediaUrl?.(path);
 			let objectURL = false;
 			if (archived) {

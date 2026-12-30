@@ -13,6 +13,8 @@ export const EXPECTED = new RegExp(
 		// The boot load screen's bar has no end cap in either EE game (IWD:EE ships none, BG2:EE's
 		// GTRBPBAR has none): Progressbar.js warns once per control, and known-issues.md says why.
 		"Progressbar drawn without a cap sprite",
+		// IWD:EE ships no party-death film: one line names it and the death window follows.
+		"Movie \\w+: the game has no movies/",
 	].join("|"),
 );
 /** Art that is another size than its control in the game's own data: `window control`. */
@@ -26,6 +28,10 @@ export const KNOWN_ART = new Set([
 	"GUIW10 1 7",
 	"GUIW10 1 8",
 	"GUIW10 1 9",
+	// The message window's scroll arrows: 45×50 art in a 45×46 rect (IWD:EE GUIW10.CHU window 12,
+	// controls 0 and 3), drawn as the game draws them in every scene, the dialog window included.
+	"GUIW10 12 0",
+	"GUIW10 12 3",
 	"GUIINV 2 50",
 ]);
 /**

@@ -249,6 +249,7 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [A blessing in Easthaven](iwdee-cast-bless.webp) · [setup](iwdee-cast-bless.json)
 - [Making camp in Easthaven](iwdee-rest.webp) · [setup](iwdee-rest.json)
 - [A comrade falls in Easthaven](iwdee-death-window.webp) · [setup](iwdee-death-window.json)
+- [Everyone falls in Easthaven](iwdee-game-over.webp) · [setup](iwdee-game-over.json)
 - [Conlan speaks at the smithy](iwdee-dialog-conlan.webp) · [setup](iwdee-dialog-conlan.json)
 - [Erevain speaks at the inn](iwdee-dialog-erevain.webp) · [setup](iwdee-dialog-erevain.json)
 - [The bar at the Easthaven inn](iwdee-inn-bar.webp) · [setup](iwdee-inn-bar.json)
