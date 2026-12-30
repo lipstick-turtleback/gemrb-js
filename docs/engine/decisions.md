@@ -665,3 +665,32 @@ The empty preview file is a separate, faithful result and is documented in the e
 would make the slot smaller (169 × 266 ≈ 135 KB against 830 KB) and stays open with IWE-7's owner
 decision. Pinned by `packages/engine/test/iwdee-save-portraits.test.js`; drawn as
 `iwdee-save-game` / `iwdee-load-game`.
+
+## 2026-12-30 · IWD:EE's load screen is authored from its own art (IWDEE-LOAD-1, GTRBPCAP-1)
+
+The loading screen of IWD:EE was drawn on that game's **save/load list** art. Measured, not
+guessed: IWD:EE's `chitin.key` carries no `GUILS.CHU` at all (it has `GUILOAD.CHU`, the save/load
+list, and the EE engine paints its loading screen from `LOADBAR`/`LOADCNTR`/`LOADHINT` in `.menu`
+code), and `GUISRSVB` — the MOS the BG1:EE window uses as the loading backdrop, because in BG1:EE
+it _is_ one — is, in IWD:EE, the four-row save/load list. So `IWDEE-LOAD-1`'s borrow of BG1:EE's
+window put the wrong screen behind the bar and asked for `GTRBPCAP`, an end cap only BG1:EE ships
+(`GTRBPCAP-1`). Upstream has nothing to borrow either: `unhardcoded/iwdee/` holds only
+`gametime.2da`, so GemRB's `LoadScreen.py` finds no pack for the game and paints no loading screen.
+
+The port now authors the window (`unhardcoded/iwdee.js` → `guils.chu`, rules 11 and 25: the port
+addition is marked and its reason is here) from art IWD:EE does ship — a black 1024×768 field, the
+game's own `GTRBPBAR` (341 × 22) as the filling bar at 341,600, the hint label in `STONEBIG` at
+192,700, and an empty `GUICTRL` slot as the picture control (`CHUImporter.cpp:84–86`), which the
+profile's `staticLoadArt` leaves alone because IWD:EE ships no `GTRSK` load picture. The control
+ids stay 0/1/4, so `loadScreenControls` is unchanged. IWD:EE's own `LOADBAR`/`LOADCNTR` are not
+used: upstream's animated progressbar blits every knob at the screen origin
+(`Progressbar.cpp:62`), so a CHU cannot place those pieces, and the game's `.menu` code that can is
+outside a CHU engine.
+
+A cap-less linear bar is legal data here but upstream would dereference the null cap
+(`Progressbar.cpp:49`), so `Progressbar::DrawSelf` keeps its rule-12 warning and fires it **once per
+control** instead of once per frame — the diagnostic stays, a loading screen no longer floods the
+log (rule 21's bound on repeated logging). Pinned by
+`packages/engine/test/iwdee-load-screen.test.js` (the window's shape, its three resource names, the
+profile's control ids) and `packages/engine/test/gui-progressbar.test.js` (one line for three
+draws).

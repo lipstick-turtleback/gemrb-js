@@ -15,6 +15,12 @@ Fresh starts use `Game::InitActorPos` and start tables (Game.cpp:396–511). Res
 
 The view changes when forced or when a supplied PC belongs to another area. Disable input and drawing across the nested load loop, clear mouse state, end dialogue and clear the hovered actor. Request the PC's area as current. Without a PC request the current area and restore the previous `LastMasterArea` afterward. Request centering only outside cutscene mode, re-enable the control and focus its window if present (GUI/GameControl.cpp:2759–2797). Party insertion belongs to loading. The view switch can reuse a populated map.
 
+### The loading screen window
+
+`Game::LoadMap` runs `StartLoadScreen` then `SetLoadScreen` (Game.cpp:859–862), and `Interface::LoadProgress` drives the `LOAD_PROG` bar to 100, where the bar's `EndReached` closes the window (Interface.cpp:3118–3135). The window itself comes from a CHU pack named `guils` (LoadScreen.py), which only the classic games ship; the control ids differ per game and are profile data (`loadScreenControls`).
+
+IWD:EE ships no such pack — its key carries `GUILOAD.CHU` (the save/load list) but no `GUILS.CHU`, and the EE engine paints its loading screen from the `LOADBAR`/`LOADCNTR`/`LOADHINT` art in `.menu` code, which a CHU engine cannot call. Upstream has nothing for it either (`unhardcoded/iwdee/` holds only `gametime.2da`), so `LoadScreen.py` finds no pack at all. **Port addition (rules 11, 25):** the port authors the window (`unhardcoded/iwdee.js` → `guils.chu`) from art IWD:EE does ship — a black 1024×768 field, the game's own `GTRBPBAR` filling bar as control 0, the hint label as control 1, and an empty `GUICTRL` slot as control 4 that `staticLoadArt` leaves alone. IWD:EE has no `GTRBPCAP` end cap (BG1:EE does), so `Progressbar::DrawSelf` draws the fill and warns once per control (Progressbar.cpp:49 dereferences the cap; upstream would crash). Pinned by `packages/engine/test/iwdee-load-screen.test.js`.
+
 ## 2. Run one map update
 
 At entry mark a new traversability cache frame, scan for **any nonzero InParty**, generate actor queues and sort them. Determine the area pass from this snapshot (Map.cpp:424–476).

@@ -118,12 +118,11 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 	for (const [name, text] of Object.entries(UNHARDCODED_IWDEE_PATCH))
 		assert.equal(UNHARDCODED_IWDEE[name], text, `${name} is the adapted copy`);
 	assert.ok("vcremap.2da" in UNHARDCODED_IWDEE, "an iwd-only table is present");
-	// IWDEE-LOAD-1: the load screen is BG1:EE's EE-style window, not bg2ee's BG2 window.
-	assert.equal(
-		UNHARDCODED_IWDEE["guils.chu"],
-		UNHARDCODED_BGEE["guils.chu"],
-		"guils.chu comes from bgee (IWDEE-LOAD-1)",
-	);
+	// IWDEE-LOAD-1 + GTRBPCAP-1: the load screen is no longer a borrowed window. IWD:EE ships no
+	// GUILS.CHU and upstream ships none for it, so the port authors one out of IWD:EE's own art
+	// (`iwdee-load-screen.test.js` pins its shape) — neither bg2ee's nor BG1:EE's.
+	assert.notDeepEqual(UNHARDCODED_IWDEE["guils.chu"], UNHARDCODED_BG2EE["guils.chu"]);
+	assert.notDeepEqual(UNHARDCODED_IWDEE["guils.chu"], UNHARDCODED_BGEE["guils.chu"]);
 });
 
 test("the iwdee gemrb.ini is bg2ee's with WindowTitle and SpawnIni changed only", () => {

@@ -96,9 +96,10 @@ export const iwdee = Object.freeze({
 	staticLoadArt: true,
 	dayParts: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
 	deathMovie: "death",
-	// IWDEE-LOAD-1: the GUILS window is BG1:EE's EE-style window (controls 0/1/3/4), not
-	// bg2ee's (0/1/2/3). The progress bar stays control 0; the hint label is control 1
-	// (bg2ee uses control 2); the picture moves from bg2ee's control 3 to control 4.
+	// IWDEE-LOAD-1 + GTRBPCAP-1: IWD:EE ships no area-load-screen window, so the port authors
+	// one (`unhardcoded/iwdee.js` → `guils.chu`): a black 1024×768 field, the game's own
+	// `GTRBPBAR` progress bar as control 0 (no end cap — IWD:EE has none), the hint label as
+	// control 1, and an empty `GUICTRL` slot as control 4 that `staticLoadArt` leaves alone.
 	loadScreenControls: { progress: 0, hint: 1, picture: 4 },
 	// iwd/Game.py:13–19 — IWD:EE enters the game the IWD way, not bg2's: protagonist mode
 	// Team (the game ends when the whole party falls), SetSaveDir before the message window,
