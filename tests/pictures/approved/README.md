@@ -254,5 +254,6 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [The bar at the Easthaven inn](iwdee-inn-bar.webp) · [setup](iwdee-inn-bar.json)
 - [Arundel speaks in Easthaven](iwdee-dialog-arundel.webp) · [setup](iwdee-dialog-arundel.json)
 - [IWD:EE: three magic missiles cross Easthaven](iwdee-cast-missiles.webp) · [setup](iwdee-cast-missiles.json)
+- [IWD:EE: stone skin on the mage](iwdee-cast-stoneskin.webp) · [setup](iwdee-cast-stoneskin.json)
 
 <!-- /pictures -->

@@ -449,6 +449,19 @@ const SPELLS = [
 		set: "iwdee",
 		game: "iwdee",
 	},
+	{
+		// The caster's own side, as `cast-stoneskin` in BG2:EE: the arcane buff of IWD:EE's own art,
+		// which needs no foe to be seen (a foe-targeted cast logged an unmatched EA on this save).
+		...cast(
+			"iwdee-cast-stoneskin",
+			"IWD:EE: stone skin on the mage",
+			"iwdee-foes",
+			2,
+			"ForceSpell(Myself,WIZARD_STONE_SKIN)",
+		),
+		set: "iwdee",
+		game: "iwdee",
+	},
 ];
 
 export const IWDEE = [...WINDOWS, ...PLACES, ...GAMEPLAY, ...DIALOG, ...SPELLS];

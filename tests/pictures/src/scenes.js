@@ -26,3 +26,18 @@ export const SHORT = [
 ];
 
 export const SCENES = [...BG2EE, ...BG1EE, ...IWDEE];
+
+// An id names one picture file (and one row of `approved/`), so two scenes with the same id would
+// quietly overwrite each other: a strip compared with a screenshot of another size reported
+// 9007199254740991 pixels of change and said nothing about the mistake (2026-12-31).
+{
+	const seen = new Map();
+	for (const scene of SCENES) {
+		const first = seen.get(scene.id);
+		if (first)
+			throw new Error(
+				`release check: two scenes are named ${scene.id}: ${first} and ${scene.title}`,
+			);
+		seen.set(scene.id, scene.title);
+	}
+}
