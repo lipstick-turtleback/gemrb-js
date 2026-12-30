@@ -228,10 +228,11 @@ test("the IWD:EE composition matches the 0.9.6 pack and profile corrections", ()
 	// key must not move a single byte of it.
 	// Since BGEE-EQUIP-1 it has one more row in gemact.ids: `499 EquipWeapon()`, 18 bytes.
 	// IWDMODAL-1 rewrites three modal.2da rows with IWD:EE messages and single spaces (-114 bytes).
+	// IWDEE-LOAD-1 takes BG1:EE's guils.chu (230 bytes) instead of bg2ee's (234 bytes): -4 bytes.
 	assert.deepEqual(packDigest(UNHARDCODED_IWDEE), {
 		files: 430,
-		bytes: 441487,
-		digest: "176fd4d555747d2a44c2d7a92401f4ae27a31fed4ca51b542a2f8387ed7bb97a",
+		bytes: 441483,
+		digest: "025f02096a8165f6924774922c645cddff4cd45399725b2ee6717dd866ecff4a",
 	});
 	assert.equal(UNHARDCODED_BY_TYPE.iwdee, UNHARDCODED_IWDEE, "iwdee still mounts its own pack");
 });

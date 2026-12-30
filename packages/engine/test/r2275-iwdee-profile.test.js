@@ -12,6 +12,7 @@ import { createResourceCache, GUI_SCRIPT_GAME_DIR, textEncodingLabelFor } from "
 import { detectGameType, readEngineMode } from "../src/core/Resources/game-sources.js";
 // upstream's own files: the port's corrections for BG2:EE are not IWD:EE's (CREATUREART-1)
 import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/bg2ee.js";
+import { UNHARDCODED_BGEE } from "../src/data/unhardcoded/bgee.js";
 import { UNHARDCODED_IWD, UNHARDCODED_IWDEE } from "../src/data/unhardcoded/index.js";
 import { UNHARDCODED_IWDEE_PATCH } from "../src/data/unhardcoded/iwdee-patch.js";
 import {
@@ -92,7 +93,7 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 			);
 			continue;
 		}
-		if (name in UNHARDCODED_IWDEE_PATCH || name === "randitem.2da" || name === "pictures.2da")
+		if (name in UNHARDCODED_IWDEE_PATCH || name === "randitem.2da" || name === "pictures.2da" || name === "guils.chu")
 			continue;
 		const own = UNHARDCODED_BG2EE[name];
 		// BGEE-EQUIP-1: with the one action that the end of the character creation runs
@@ -112,6 +113,12 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 	for (const [name, text] of Object.entries(UNHARDCODED_IWDEE_PATCH))
 		assert.equal(UNHARDCODED_IWDEE[name], text, `${name} is the adapted copy`);
 	assert.ok("vcremap.2da" in UNHARDCODED_IWDEE, "an iwd-only table is present");
+	// IWDEE-LOAD-1: the load screen is BG1:EE's EE-style window, not bg2ee's BG2 window.
+	assert.equal(
+		UNHARDCODED_IWDEE["guils.chu"],
+		UNHARDCODED_BGEE["guils.chu"],
+		"guils.chu comes from bgee (IWDEE-LOAD-1)",
+	);
 });
 
 test("the iwdee gemrb.ini is bg2ee's with WindowTitle and SpawnIni changed only", () => {

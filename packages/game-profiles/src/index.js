@@ -22,6 +22,9 @@ import { iwdee } from "./iwdee.js";
  * @property {boolean} [fullResistances] show the extended resistance list
  * @property {boolean} [bioInSpeechTable] use the standard biography slot and editing controls
  * @property {boolean} [armourLock] armour changes are refused in combat
+ * @property {string} [deathMovie] party-death movie resref (EE games renamed upstream's "deathand" to "death")
+ * @property {Record<string, number|null>} [loadScreenControls] role → control id in the game's GUILS window
+ *   (progress, hint, picture); null skips that role with a rule-12 log
  * @property {ReadonlySet<string>} corrections ledger ids of the corrections this game takes
  * @property {ReadonlySet<string>} [missingBars] missing scroll bar art that can use the default template
  * @property {Readonly<Record<string, Record<string, {from: string, to: string}>>>} [labelFonts] pack → "window:control" → font substitution

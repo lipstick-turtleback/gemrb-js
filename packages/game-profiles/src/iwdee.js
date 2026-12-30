@@ -95,6 +95,11 @@ export const iwdee = Object.freeze({
 	fixedItemPicture: true,
 	staticLoadArt: true,
 	dayParts: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
+	deathMovie: "death",
+	// IWDEE-LOAD-1: the GUILS window is BG1:EE's EE-style window (controls 0/1/3/4), not
+	// bg2ee's (0/1/2/3). The progress bar stays control 0; the hint label is control 1
+	// (bg2ee uses control 2); the picture moves from bg2ee's control 3 to control 4.
+	loadScreenControls: { progress: 0, hint: 1, picture: 4 },
 	// IWDDIAL-1: the rectangular hour image protrudes behind the round face.
 	selfContainedClock: true,
 	corrections: new Set([

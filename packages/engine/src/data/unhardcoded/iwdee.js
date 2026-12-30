@@ -11,6 +11,7 @@
  */
 import { gameProfile } from "../../games/index.js";
 import { UNHARDCODED_BG2EE } from "./bg2ee.js";
+import { UNHARDCODED_BGEE } from "./bgee.js";
 import { correctModal } from "./bgee-texts.js";
 import { UNHARDCODED_IWD } from "./iwd.js";
 import { UNHARDCODED_IWDEE_PATCH } from "./iwdee-patch.js";
@@ -40,6 +41,12 @@ export const UNHARDCODED_IWDEE = Object.freeze({
 	// IWD:EE's own DFF_L.bmp etc. (20 of 20 resolve). Only GENDER is read for EE games:
 	// paper-doll colours come from racecolr/clascolr (PaperDoll.py:23–24).
 	"pictures.2da": UNHARDCODED_IWD["pictures.2da"],
+	// IWDEE-LOAD-1: IWD:EE ships no GUILS.CHU of its own. bg2ee's window (controls 0/1/2/3,
+	// BG2 art) won the composition spread. BG1:EE's EE-style window (1024x768, controls
+	// 0/1/3/4, references GTRBPBAR/GTRBPCAP/STONEBIG/GUICTRL — all but GTRBPCAP present in
+	// IWD:EE) is the closer match: same EE engine, same control roles. The LoadScreen script
+	// reads its control ids from the profile's loadScreenControls.
+	"guils.chu": UNHARDCODED_BGEE["guils.chu"],
 });
 
 /**

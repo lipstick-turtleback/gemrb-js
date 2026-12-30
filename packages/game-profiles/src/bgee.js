@@ -387,6 +387,7 @@ export const bgee = Object.freeze({
 	animationRates: true,
 	largeRealms: true,
 	postDialogue: true,
+	deathMovie: "death",
 	dayParts: { day: 24572, night: 24573, morning: 24574, afternoon: 24575, evening: 24576 },
 	corrections: new Set([
 		...EE_CORRECTIONS,
