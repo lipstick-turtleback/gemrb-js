@@ -133,7 +133,17 @@ async function strip(context, page, { frame: [width, height], moments }, note) {
 		await hearOut(page); // the game stands still while somebody speaks
 		shots.push((await page.screenshot({ clip })).toString("base64"));
 	}
-	if (new Set(shots).size < shots.length / 2) note("the strip hardly moves; is the game paused?");
+	// A strip of one repeated frame is no picture of a spell: it means the order did nothing (a
+	// foe the object filter never matched, a spell the game refused), and committing it would put a
+	// useless picture in `approved/`. Refuse it and say so; a strip that moves but slowly is only a
+	// note, since a few effects animate late.
+	const distinct = new Set(shots).size;
+	if (distinct === 1)
+		throw new Error(`the strip is one frame repeated ${shots.length} times: nothing happened`);
+	if (distinct < shots.length / 2)
+		note(
+			`the strip hardly moves (${distinct} of ${shots.length} frames differ); is the game paused?`,
+		);
 	const rows = Math.ceil(shots.length / columns);
 	const sheet = await context.newPage();
 	await sheet.setViewportSize({
