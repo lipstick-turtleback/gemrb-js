@@ -76,6 +76,10 @@ for (const [gameType, folder] of Object.entries(GAMES)) {
 	const scenarios = [];
 	if (onlyPack || captureAll) {
 		let packs = await listChuPacks(harness);
+		// Packs that ship only in unhardcoded data (no KEY entry) — GUILS is the load screen.
+		for (const extra of ["GUILS"]) {
+			if (!packs.includes(extra) && readChu(harness.engine, extra)) packs.push(extra);
+		}
 		if (onlyPack) packs = packs.filter((p) => p === onlyPack);
 		else if (captureAll) packs = packs.filter((p) => KEY_PACKS.includes(p));
 		for (const pack of packs) {
