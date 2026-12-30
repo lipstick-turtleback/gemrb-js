@@ -111,6 +111,11 @@ const WINDOWS = [
 		...settle(),
 	]),
 
+	// The two halves of the save system a player meets from the options window, as
+	// scenes-bg2ee.js draws them for BG2:EE.
+	panel("save-game", "Save game", ...options("SAVE GAME")),
+	panel("load-game", "Load game", ...options("LOAD GAME")),
+
 	panel("gameplay", "Gameplay settings", ...options("GAMEPLAY")),
 	panel("options", "Options in Easthaven", ...options()),
 	panel("feedback", "Feedback settings", ...options("GAMEPLAY", "FEEDBACK")),
@@ -263,6 +268,27 @@ const GAMEPLAY = [
 			},
 		},
 		...settle(3000),
+	),
+
+	// Resting: the clock runs eight hours, the party heals and the day changes.
+	g(
+		"rest",
+		"Making camp in Easthaven",
+		{
+			run: (g) => {
+				g.beforeRest = { hp: g.pcs[0].getBase(0) }; // IE_HITPOINTS = 0
+				g.pcs[0].setBase(0, Math.max(1, g.beforeRest.hp - 6));
+				g.act(g.pcs[0], "RestParty()");
+			},
+		},
+		// Eight game hours, and the clock only moves as the harness plays it.
+		...settle(12000),
+		{
+			run: (g) => {
+				if (g.pcs[0].getBase(0) <= g.beforeRest.hp - 6)
+					throw new Error(`rest healed nothing (${g.pcs[0].getBase(0)} hp)`);
+			},
+		},
 	),
 
 	// The death window: a comrade falls.

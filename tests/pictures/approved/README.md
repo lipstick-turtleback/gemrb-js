@@ -1,6 +1,6 @@
 # Release pictures
 
-What this engine draws in 206 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
+What this engine draws in 209 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
 states a player meets, and places, talk, spells and fights. They are the expected drawings of
 `npm run release:check`, which sets up each moment the same way, draws it again and fails when a picture differs.
 
@@ -206,6 +206,8 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Rooms at the Kuldahar inn](iwdee-inn.webp) · [setup](iwdee-inn.json)
 - [A level gained: points to spend](iwdee-level-up.webp) · [setup](iwdee-level-up.json)
 - [A thief's level: skills and weapons](iwdee-level-up-skills.webp) · [setup](iwdee-level-up-skills.json)
+- [Save game](iwdee-save-game.webp) · [setup](iwdee-save-game.json)
+- [Load game](iwdee-load-game.webp) · [setup](iwdee-load-game.json)
 - [Gameplay settings](iwdee-gameplay.webp) · [setup](iwdee-gameplay.json)
 - [Options in Easthaven](iwdee-options.webp) · [setup](iwdee-options.json)
 - [Feedback settings](iwdee-feedback.webp) · [setup](iwdee-feedback.json)
@@ -228,6 +230,7 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Skeletons attack in Easthaven](iwdee-combat-skeletons.webp) · [setup](iwdee-combat-skeletons.json)
 - [Magic missile in Easthaven](iwdee-cast-magic-missile.webp) · [setup](iwdee-cast-magic-missile.json)
 - [A blessing in Easthaven](iwdee-cast-bless.webp) · [setup](iwdee-cast-bless.json)
+- [Making camp in Easthaven](iwdee-rest.webp) · [setup](iwdee-rest.json)
 - [A comrade falls in Easthaven](iwdee-death-window.webp) · [setup](iwdee-death-window.json)
 - [Conlan speaks at the smithy](iwdee-dialog-conlan.webp) · [setup](iwdee-dialog-conlan.json)
 - [Erevain speaks at the inn](iwdee-dialog-erevain.webp) · [setup](iwdee-dialog-erevain.json)
