@@ -438,74 +438,9 @@ and what follows up to round 71 of 2026-12-18 in [another](archive/decisions/202
   - **A browser without a refresh rate is told as 60 Hz** (LETTERKEYS-1): in the layer that plays SDL, not in the driver (rule 23).
   - Wounds at the start (NEWHP-1) and the pointer at rest (HOVER-STILL-1) were in BG2:EE as well.
 
-## 2026-12-27 · IWD2 at 1366×768 and Full HD
-
-Keep the existing game frame and the 2× letter atlas. Use the gathered frame as the minimum output of a pixel-art filter
-and composite the detail at display resolution. Restore window, icon and shape hooks when the session closes.
-See [filter sizing](../../packages/screen-filters/docs/how-it-works.md), [fonts](../../packages/engine-docs/mechanics/interface/fonts.md)
-and the [CHU review](archive/audits/audit-iwd2-display-2026-12-27.md). The interaction probe measures spare label space
-and records missing controls separately from exceptions.
-
-## 2026-12-27 · IWD2 window resources
-
-Keep the two exceptions to CHUImporter.cpp:305–309 and :347–350 in the [game profile](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md).
-The [resource audit](archive/audits/audit-iwd2-window-content-2026-12-27.md) found a title drawn with button pictures and two missing animations.
-Use the game's other heading font and default scroll bar frames while retaining supplied replacements and the original control rectangles.
-
-## 2026-12-28 · Independent profiles and IWD:EE windows
-
-At the owner's request the corrections moved to a dependency-free workspace,
-[game-profiles](../../packages/game-profiles/src/index.js). Only the engine adapter looks up a game.
-IWD:EE no longer inherits future BG2:EE edits. The [window audit](archive/audits/audit-iwdee-windows-2026-12-28.md)
-led to [separate measurements](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md)
-and [settings bindings](../../packages/engine-docs/mechanics/interface/options-window.md).
-
-## 2026-12-28 · Check the first session in all three Enhanced Editions
-
-The [picture runner](../../tests/pictures/README.md) selects one installation with
-`--game`. The Easthaven recipe exercises the same save and reload path as the
-Baldur's Gate scenes. That exposed missing small portraits (IWDPORT-1).
-Use the [profile fallback](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md)
-only when needed. The three auto-pause pictures use the shared
-[first-run settings](../../packages/engine-docs/mechanics/interface/options-window.md)
-so combat timing overrides cannot hide enabled switches. The four triggers are a
-host preference. BG2:EE's UI.menu supplies no corresponding fallback mask.
-
-The measurements also caught an undersized heading and a clipped BG1:EE
-version label. Keep the title on its midline and put the campaign chooser
-frame in the BG1:EE profile. The IWD2 combat test confirmed that the first-run
-preferences must be explicit. Generic host callers retain their engine settings.
-
-## 2026-12-29 · Test populated shops and thief actions
-
-The [trade audit](archive/audits/audit-ee-trade-2026-12-29.md) uses the same
-saved-party and StartStore actions as the BG scenes. Require the intended
-window and exercise the action bar for thief abilities. The stock game
-determines availability, prices and results. The [inventory](../../packages/engine-docs/mechanics/interface/records-and-names.md)
-and [search](../../packages/engine-docs/mechanics/characters/thieving.md) pages describe
-the IWD:EE profile corrections. The IWD shops checked have no stealing tab.
-Keep picking pockets and shop theft separate.
-
-## 2026-12-29 · Refresh the GemRB source reference after 0.9.6
-
-Pin the [source index](port-files.md) to the bundled archive’s master commit
-`874bf8d` (2026-12-28), one day after the 0.9.6 release. Keep the original
-revision on vendored tables and historical audits. Updating the reference
-does not establish parity with new upstream behavior.
-
-## 2026-12-29 · Rebase the port and verification on 0.9.6
-
-Regenerated the table packs from `874bf8d` and moved the EE doom-guard correction into the profile layer. Historical audits retain their original revision. The [rest](../../packages/engine-docs/mechanics/world/party-rest.md), [drawing](../../packages/engine-docs/mechanics/presentation/draw-order.md) and [input](../../packages/engine-docs/mechanics/runtime/sdl-compatibility.md) pages describe the behavior and retained platform differences. The old movement loop still calls UpdatePosCounter, removed upstream. Its citation remains explicitly historical.
-
-## 2026-12-29 · Selective 0.9.6 behavior updates
-
-The [source review](archive/audits/audit-oracle-lines-2026-12-29.md) compared the release notes with our previous development snapshot and local corrections. Adopt the [next-pixel probe](../../packages/engine-docs/mechanics/world/movement-and-pathfinding.md), [backoff handling](../../packages/engine-docs/mechanics/world/area-activation.md), [ambush links](../../packages/engine-docs/mechanics/world/worldmap.md) and [ARGB lights](../../packages/engine-docs/mechanics/magic/projectiles.md). Preserve independent link arrays, the round-light fix and isolation from projectile palettes. Keep the public palette helper for compatibility with callers of older releases. Neither light caller needs it.
-
-The [picture check](../../tests/pictures/README.md) includes two BG2:EE strips for contact and projectile lighting. The new movement timing also changes positions in `cast-fireball` and the attack sequence in `fight-7`. After inspecting the differences, use `--staged-pictures` for a fresh comparison before committing reviewed artwork. The default continues to compare against HEAD.
-
-## 2026-12-29 · Use ground depth for projectile masks (FLIGHTWALL-1)
-
-The [Docks probe](archive/audits/audit-oracle-lines-2026-12-29.md) confirmed that GemRB's projected depth clips a flying sprite against scenery behind it. Keep the port's [ground-depth correction](../../packages/engine-docs/mechanics/presentation/map-rendering.md) under rule 25. The same BG2:EE picture now tests the correction at the original flight height.
+The entries of 2026-12-27 to 2026-12-29 (IWD2's display and windows, the independent profiles, the first
+sessions in all three Enhanced Editions, the 0.9.6 rebase and the shops) are archived verbatim: see
+[2026-12-27 to 2026-12-29](archive/decisions/2026-12-27-to-2026-12-29.md).
 
 ## 2026-12-30 · Offer a slot-mask TV filter
 
@@ -694,3 +629,26 @@ log (rule 21's bound on repeated logging). Pinned by
 `packages/engine/test/iwdee-load-screen.test.js` (the window's shape, its three resource names, the
 profile's control ids) and `packages/engine/test/gui-progressbar.test.js` (one line for three
 draws).
+
+## 2026-12-30 · BG2:EE's load screen gets its bar back (BG2EE-LOADBAR-1)
+
+Same family as the IWD:EE entry above, found while measuring the three EE games' loading
+screens side by side. GemRB's vendored `unhardcoded/bg2ee/guils.chu` is the classic 640×480 BG2
+window and draws its bar from BAM `COADBAR` with 200 knob steps. BG2:EE does not ship that name:
+its `chitin.key` holds `COADBAR_`, a **single 70 × 61 frame** (BG1:EE, not BG2:EE, has the
+200-frame 327 × 35 `COADBAR`). `Progressbar::DrawSelf`'s knob loop therefore had no animation and
+painted nothing, so the flagship game's loading screen showed its backdrop and its two labels and
+**no bar at all**, with `Couldn't create animationfactory for knob: COADBAR` logged on every
+window load.
+
+BG2:EE does ship the same EE kit IWD:EE has — its own `GPROGBAR` backdrop (640 × 480, the skull
+screen with a black band at rows 369–459, measured from the MOS), `GTRBPBAR` (341 × 22),
+`STONEBIG` and an empty `GUICTRL` slot. The authored window
+(`packages/engine/src/data/unhardcoded/bg2ee-load.js`, merged in `unhardcoded/index.js` the way the
+port's other corrections are) keeps the classic 640 × 480 size, backdrop and control ids
+(0 progress, 1 the caption, 2 the hint, 3 the empty picture slot) and puts a **linear** bar of
+`GTRBPBAR` in the band at 150,430. BG2:EE has no `GTRBPCAP` end cap, so the bar is cap-less and
+`Progressbar::DrawSelf` warns once per control, as in the IWD:EE entry. The vendored
+`bg2ee.js` stays byte-for-byte upstream's (`GENERATED … do not edit`); the correction lives in the
+composition, next to CREATUREART-1/DOLLART-1/HITPUFF-1/STEPCOUNT-1. Pinned by
+`packages/engine/test/bg2ee-load-screen.test.js`.
