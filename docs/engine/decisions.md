@@ -677,3 +677,17 @@ Pinned by `packages/engine/test/dialog-handler.test.js` (a picked reply is tinte
 presentation with `GetColor(TA_LB_SPOKEN)` = index 27, and nothing is dimmed with the bit clear)
 and `packages/engine/test/r1460-guioptextra.test.js` (the eighth row owns bit 128, its caption is
 titled, and the sweep starts at 28).
+
+## 2026-12-30 · The missing-button-image line says what upstream says (IWE-4)
+
+`CHUImporter::GetButton` logs `Cannot Load Button Images, skipping control` when a CHU's button
+names a BAM the installation does not have (`CHUImporter.cpp:88–93`), and the port logged its own
+`missing BAM '<ref>'; retaining button` instead. Read again, upstream's wording overstates what it
+does: `ctrl = btn` is set before the lookup (`:44`), so the button survives and only its images are
+skipped — the port's behaviour was already identical. Only the text changes, so a diagnostic read off
+a GemRB log and one read off the port's now say the same thing, with the control's location and the
+missing ref appended as context (rule 12). The 64 IWD:EE gallery diagnostics this line accounts for
+stay: measured 2026-12-30, its `chitin.key` holds no `GUILSOP*` resource of any type while BG2:EE
+ships `GUILSOP`, so the game's own windows name art it does not have. Pinned by
+`packages/engine/test/chu-createwindow.test.js` and `packages/engine/test/gui-loadwindow.test.js`;
+the accepted-live-line list in `docs/engine/verification/known-issues.md` carries the new text.

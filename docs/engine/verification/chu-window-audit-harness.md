@@ -73,7 +73,7 @@ the next pack.
 | `_tmp_/chu-interact.json`                    | per record and control: created?, `Control::actions` keys, whether MouseMove/MouseDown/MouseUp/MouseScroll were consumed, exceptions, per-window draw errors           |
 
 `manifest.json`'s `diagnostics` are the point of routing the engine's logger into
-the harness: `Log(ERROR, "CHUImporter", "…: missing BAM '…'")` names a control
+the harness: `Log(ERROR, "CHUImporter", "Cannot Load Button Images, skipping control: … names BAM '…'")` names a control
 whose art the installation does not have, which is exactly a look finding — and
 rule 12 forbids dropping such lines.
 
