@@ -139,3 +139,25 @@ Both are faithful reproductions of upstream behavior, already logged per rule 12
 `tools/repro-shots.mjs` renders loading + death windows for bg2ee/bgee/iwdee to
 PNG + manifest.json with control geometry and diagnostics. Re-run after changes;
 git diff on PNGs shows what moved.
+
+---
+
+## Update — strref audit conclusion
+
+The `games:texts` tool flags 342 strref numbers where BG1:EE and BG2:EE have
+different texts. Investigation shows most are **intentional game differences**,
+not missing `textRef()` mappings:
+
+- **Same number, different text** (e.g., 12128 "Backstab Multiplier" in BG1:EE
+  vs "Backstab Damage" in BG2:EE): each game's dialog.tlk has its own label at
+  the same number. The port resolves through each game's TLK, so players see
+  their own game's text. Correct behavior, no mapping needed.
+- **Same concept, different numbers** (e.g., "Hide in Shadows" at 34120 in
+  BG2:EE vs 24184 in BG1:EE): these DO need `textRef()` mappings, and the
+  existing profile mappings (bgee.js, iwdee.js) already cover them.
+- **Token variants** (e.g., 16041 uses `<GAMEDAY>` in BG1:EE vs `<GAMEDAYS>`
+  in BG2:EE): the engine expands both tokens (GUICommon.js:652 sets GAMEDAY,
+  SaveGameIterator.js:96 sets GAMEDAYS), so both render correctly.
+
+The `textRef()` mappings in the profiles are sufficient for the real cases.
+No additional extraction needed from the 342 flagged numbers.
