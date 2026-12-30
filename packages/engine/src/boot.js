@@ -6340,6 +6340,9 @@ export async function bootEngine({
 			},
 			// displaymsg->GetSpeakerColor for DialogHandler.cpp:457
 			getSpeakerColor: (speaker) => displaymsg.getSpeakerColor(speaker)?.color ?? null,
+			// displaymsg->GetColor for the TA_LB_SPOKEN tint of an already-picked reply
+			// (DialogHandler.cpp:195–202, .cpp:382–389).
+			getColor: (index) => displaymsg.getColor(index),
 			// Interface::GetMessageTextArea (Interface.cpp:3034–3036): the MsgSys alias
 			// registered by MessageWindow.OnLoad (MessageWindow.py:34).
 			getMessageTextArea: () => getScriptingView("MsgSys", 0),

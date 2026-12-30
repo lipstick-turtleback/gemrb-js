@@ -39,12 +39,6 @@ Each section retains the original evidence and disposition. See the [verificatio
   changes neither.
 - **The portrait HP labels are a pair on purpose.** `GUIW10 1` lists controls `100…102` and `-1` with the same text because `PortraitWindow.js:454–455` sets a label and its `shadow` twin (the EE outline); the probe's "listed twice" check confirms they are two separate controls, not one listed twice.
 
-## 2026-12-30T09:30Z · [Release comparison](archive/audits/audit-release-delta-2026-12-30.md)
-
-| id             | sev | port location                                          | oracle cite                 | finding                                                         | status |
-| -------------- | --- | ------------------------------------------------------ | --------------------------- | --------------------------------------------------------------- | ------ |
-| SPOKENCHOICE-1 | P4  | dialogue · `packages/engine/src/core/DialogHandler.js` | `DialogHandler.cpp:379–390` | The optional dimming of previously selected replies is missing. | open   |
-
 ## 2026-12-27T18:40Z · BG1:EE, played through the Nashkel mines — two small things left
 
 [Audit](archive/audits/audit-bgee-campaign-2026-12-27.md)

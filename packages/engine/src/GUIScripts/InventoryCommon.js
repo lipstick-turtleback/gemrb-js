@@ -79,6 +79,8 @@ export const GUI_ENHANCEMENTS = Object.freeze({
 	MARK_SCROLLS: 16,
 	PERSISTENT_IDENTIFICATION: 32,
 	SNAP_PORTWIN: 64,
+	// GE_DIM_SPOKEN_CHOICES (GUIDefines.py:332) — DialogHandler.cpp:380 reads the same bit.
+	DIM_SPOKEN_CHOICES: 128,
 });
 
 /** ie_spells.py:24 — SP_IDENTIFY: any spell that cannot be cast from the menu. */

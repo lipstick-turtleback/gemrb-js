@@ -17,12 +17,14 @@ import {
 	ScriptableType,
 } from "../src/index.js";
 
-test("GUIColors enum (DisplayMessage.h:18–47)", () => {
+test("GUIColors enum (DisplayMessage.h:18–58)", () => {
 	assert.equal(GUIColors.TOOLTIP, 0);
 	assert.equal(GUIColors.WHITE, 9);
 	assert.equal(GUIColors.LIGHTGREY, 11);
 	assert.equal(GUIColors.EMPTYCONTAINER, 26);
-	assert.equal(GUIColors.count, 27);
+	// TA_LB_SPOKEN follows EMPTYCONTAINER (DisplayMessage.h:57–58); the index is the colors.2da row.
+	assert.equal(GUIColors.TA_LB_SPOKEN, 27);
+	assert.equal(GUIColors.count, 28);
 });
 
 test("markup format strings (DisplayMessage.cpp:13–18)", () => {

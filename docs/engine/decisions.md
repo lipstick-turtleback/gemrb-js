@@ -652,3 +652,28 @@ port's other corrections are) keeps the classic 640 × 480 size, backdrop and co
 `bg2ee.js` stays byte-for-byte upstream's (`GENERATED … do not edit`); the correction lives in the
 composition, next to CREATUREART-1/DOLLART-1/HITPUFF-1/STEPCOUNT-1. Pinned by
 `packages/engine/test/bg2ee-load-screen.test.js`.
+
+## 2026-12-30 · Dialog replies picked before are dimmed (SPOKENCHOICE-1)
+
+GemRB's `GUIEnhancements` bit 128 (`GE_DIM_SPOKEN_CHOICES`, `GUIDefines.py:332`) makes a dialog
+show the replies a player already picked in a dimmed colour when the same dialog offers them again.
+The port had none of it: `GUIColors` stopped at `EMPTYCONTAINER` (26 entries), `DialogHandler` kept
+no history, and the options page had upstream's seven enhancement rows but not the eighth that
+turns the bit on — so even the option could not be reached.
+
+Ported as upstream has it: `DisplayMessage.js` gains `TA_LB_SPOKEN` at index 27 (after
+`EMPTYCONTAINER`, `count` 28 — the index is the `colors.2da` row, so the order matters and
+`DisplayMessage.h:57–58` fixes it); `DialogHandler` records each displayed reply against its
+dialog's resref when it is picked (`DialogHandler.cpp:275`), answers `SpokenChoices()` only while
+`GUIEnhancements & 128` is set (`:382–389`), and passes the tint with the option
+(`DialogOptionTint`, `:195–202`) into `TextArea::SetSelectOptions`, whose tint path already
+existed. The options page gains the eighth row and, with it, upstream's two removal branches
+(`GUIOPTExtra.py:369–377`, `:382–386`): the EE windows keep 26/27 for that row and the sweep starts at 28,
+while IWD's non-consecutive ids remove exactly 26, 33 and 36. PST's window ships only seven rows,
+so its eighth checkbox and caption (18/19) are created as upstream creates them (`GUIOPTExtra.py:323–331`); a
+row that still has no control is refused with a rule-12 log instead of throwing on the null.
+
+Pinned by `packages/engine/test/dialog-handler.test.js` (a picked reply is tinted on the next
+presentation with `GetColor(TA_LB_SPOKEN)` = index 27, and nothing is dimmed with the bit clear)
+and `packages/engine/test/r1460-guioptextra.test.js` (the eighth row owns bit 128, its caption is
+titled, and the sweep starts at 28).

@@ -86,7 +86,10 @@ export const GUIColors = Object.freeze({
 	TA_LB_HOVER: 24,
 	TA_LB_SELECTED: 25,
 	EMPTYCONTAINER: 26,
-	count: 27,
+	// TA_LB_SPOKEN — the tint (a multiplier) of a dialog reply picked before, see the
+	// GUIEnhancements bit (DisplayMessage.h:57–58).
+	TA_LB_SPOKEN: 27,
+	count: 28,
 });
 
 // Markup format strings (DisplayMessage.cpp:23–28). {:08X} is the packed color.
