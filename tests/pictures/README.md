@@ -2,7 +2,7 @@
 
 Port addition, host tooling (owner request, 2026-12-24): GemRB has no counterpart.
 
-`npm run release:check` sets up 228 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
+`npm run release:check` sets up 238 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
 [`tests/pictures/approved/`](approved/README.md). The committed pictures are the expected ones: the
 check fails when a new picture differs, when one could not be taken, or when a scene has no committed picture yet.
 Git then shows what changed, before and after, and committing a new picture approves it (owner request).
@@ -35,7 +35,10 @@ There are five sets.
   equipped inventory, trading and identification at Conlan’s smithy, pickpocketing
   at the inn, stealth and a trapped offering box in the Vale of Shadows, and the end of
   the game: the party falls in Easthaven and the death window asks LOAD or QUIT (IWD:EE
-  ships no party-death film, so the window follows at once).
+  ships no party-death film, so the window follows at once). The menu and a new
+  character are drawn page by page as BG2:EE’s are (`iwdee-menu*`, `iwdee-create-*`):
+  the seven-step Character Generation window, gender, appearance, race, class,
+  alignment and the roll of the dice.
 
 ```sh
 npm run release:check -- --game iwdee 'iwdee-shop*' iwdee-inventory iwdee-identify

@@ -7669,6 +7669,9 @@ export async function bootEngine({
 		// written back from the live control (`GAMImporter.cpp:837–840`). Without this line the
 		// loaded zoom was never applied, so the next save recorded the control's 100 (round-39
 		// SL39-F2: 175 → 100), and a reloaded game zoomed back to the default.
+		// Port deviation (owner directive 2026-12-31, LOADNOTE-1): a game opens on an empty message log.
+		// One line names the moment, said only when the log has nothing else (`noteGameStart`).
+		MessageWindowGui.noteGameStart(runningSave !== null);
 		coreGameControl.setScalePercent(game.zoomLevel); // :876
 		// Interface.cpp:879–882 — `gamewin->AddSubviewInFrontOfView(gc)`, `SetDisabled(false)`,
 		// `SetVisible(true)`, `Focus()`. Without it `gc.window` stayed null and the

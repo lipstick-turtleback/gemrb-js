@@ -322,6 +322,11 @@ Deviations (rule 25) found by the [window audit of 2026-12-24](../../../../docs/
   Upstream moves five of them for the classic game only, or by a few pixels (`-6`, `-2`), so in BG2:EE abilities,
   skin, colors, portrait and export stood too high. `positionStepWin` keeps the classic offsets and puts the EE
   pages where they are authored.
+- **A narrower page is centred in the overview (CGPOS-2, owner directive 2026-12-31).** BG2:EE and BG1:EE author
+  every page as wide as `GUICG` window 0 (1024), so `PositionCharGenWin`'s left edge is the centre there. IWD:EE's
+  pages are its own — 865 wide for the step pages, 539 for the gender panel — and the same rule left them glued to
+  the left edge with a 159-pixel hole beside them. The profile of that game asks for the centred placement
+  (`packages/game-profiles/src/iwdee.js`), which is the same x for a full-width page.
 - **Shaman is in capitals like the other classes (SHAMAN-1).** The twelfth button is made by the script and lacked
   the flag the window file gives the others.
 - **The skill page names the number of points (SKILLNUM-1).** Its text has a `<number>` token nobody set.

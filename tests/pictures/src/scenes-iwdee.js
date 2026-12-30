@@ -22,6 +22,26 @@ import {
 	store,
 } from "./scene-steps.js";
 
+/** From the main menu to the single-player submenu: both opening films are escaped (see `menu` below). */
+const MENU = [key("Escape"), play(2000), key("Escape"), play(500)];
+/** The submenu's own door: `Start2.py:78–110` promotes the same five controls to it. */
+const SINGLE = [...MENU, click("single player"), play(500)];
+/** A new character: `NewSingle` prepares the campaign's party and hands over to CharGen (Start2.py:124-131). */
+const NEWCOMER = [...SINGLE, click("new game"), play(2500)];
+/** A girl, chosen on the gender page and accepted (GUICG1: female is control 3, done control 0). */
+const GIRL = [...NEWCOMER, click("GENDER"), click(1, 3), click(1, 0), play(400)];
+/**
+ * The appearance page is where the gender page's DONE leads (GUICG1 NextPress → GUIPortraitCommon,
+ * GUICG1.py:68–76), and its own DONE returns to the overview with step 2 open.
+ */
+const SHOWN = [...GIRL, click(11, 0), play(400)];
+/** A half-elf, taken on the race page and done with (GUICG8: the races are controls 2…, done 0). */
+const HUMAN2 = [...SHOWN, click("RACE"), click("HALF-ELF"), click(8, 0), play(400)];
+/** A fighter, taken on the class page and done with. */
+const FIGHTER = [...HUMAN2, click("CLASS"), click("FIGHTER"), click(22, 7), play(400)];
+/** Of the lawful good sort, taken on the alignment page and done with. */
+const LAWFUL = [...FIGHTER, click("ALIGNMENT"), click("LAWFUL GOOD"), click(3, 0), play(400)];
+
 /** A scene of this game, and nothing else of it: the id keeps the `iwdee-` prefix the pictures are named with. */
 const one = (id, title, save, steps, more) =>
 	scene("iwdee")(`iwdee-${id}`, title, save, steps, { ...more, game: "iwdee" });
@@ -66,6 +86,39 @@ const place = (id, title, save, ...steps) =>
 // ---------------------------------------------------------------------------------------------
 
 const WINDOWS = [
+	// The menu before any game, drawn as `menu-*` draws BG2:EE's.
+	one("menu", "The main menu of Icewind Dale", null, [...MENU, ...settle()]),
+	one("menu-single", "New game, load game, tutorial", null, [...SINGLE, ...settle()]),
+	one("menu-quit", "The question before leaving", null, [...MENU, key("Escape"), ...settle()]),
+	// A new character of IWD:EE, page by page as scenes-bg2ee.js draws BG2:EE's `create-*`.
+	one("create-start", "A new character: nothing chosen yet", null, [...NEWCOMER, ...settle()]),
+	one("create-gender", "The choice of gender", null, [
+		...NEWCOMER,
+		click("GENDER"),
+		play(400),
+		...settle(),
+	]),
+	one("create-appearance", "The portrait and its colours", null, [...GIRL, ...settle()]),
+	one("create-race", "The choice of race", null, [...SHOWN, click("RACE"), play(400), ...settle()]),
+	one("create-class", "The choice of class", null, [
+		...HUMAN2,
+		click("CLASS"),
+		play(400),
+		...settle(),
+	]),
+	one("create-alignment", "The choice of alignment", null, [
+		...FIGHTER,
+		click("ALIGNMENT"),
+		play(400),
+		...settle(),
+	]),
+	one("create-abilities", "The roll of the dice", null, [
+		...LAWFUL,
+		click("ABILITIES"),
+		play(400),
+		...settle(),
+	]),
+
 	smithy("inventory", "A fighter's equipment in Kuldahar", "GUIINV 2", key("i")),
 	smithy(
 		"shop",

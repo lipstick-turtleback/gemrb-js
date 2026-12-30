@@ -9,7 +9,7 @@ export const EXPECTED = new RegExp(
 		"no Web Audio in this host|GemRB\\.log|Could not create a log file|No free channels available",
 		"default scrollbar template|COADBAR|STON10?L|missing stats table|PLT plt:\\w+INV could not",
 		"PRO '(SPCONEFI)?'|(area|WED) ''|empty resref|'ERROR14'|BAM 'INVBUT' cycle 0",
-		"FocusWindow refused: window 0 is not open|missing text strref 61771|MOS .(GENDWRFL|ALORA[LM]).|BAM .GUIPFC. cycle 0|(BCS 'AR|Script file \"AR)",
+		"FocusWindow refused: window 0 is not open|missing text strref 61771|MOS .(GENDWRFL|ALORA[LM]|HAFF_[LM]).|BAM .GUIPFC. cycle 0|(BCS 'AR|Script file \"AR)",
 		// The boot load screen's bar has no end cap in either EE game (IWD:EE ships none, BG2:EE's
 		// GTRBPBAR has none): Progressbar.js warns once per control, and known-issues.md says why.
 		"Progressbar drawn without a cap sprite",

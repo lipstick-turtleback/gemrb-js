@@ -1,0 +1,76 @@
+{
+	"id": "iwdee-create-start",
+	"set": "iwdee",
+	"title": "A new character: nothing chosen yet",
+	"game": "iwdee",
+	"save": null,
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 2000
+		},
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 500
+		},
+		{
+			"click": "single player"
+		},
+		{
+			"play": 500
+		},
+		{
+			"click": "new game"
+		},
+		{
+			"play": 2500
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [0, 0],
+	"issues": [
+		{
+			"window": "GUICG 0",
+			"kind": "picture and frame differ",
+			"id": 12,
+			"type": "Button",
+			"frame": {
+				"x": 946,
+				"y": 171,
+				"w": 210,
+				"h": 330
+			},
+			"art": {
+				"w": 194,
+				"h": 42
+			}
+		},
+		{
+			"window": "START 0",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 404,
+				"y": 7,
+				"w": 575,
+				"h": 160
+			},
+			"art": {
+				"w": 558,
+				"h": 160
+			}
+		}
+	],
+	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
+}

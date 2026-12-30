@@ -18,6 +18,7 @@ import test from "node:test";
 import { LEDGER_FILES } from "./manifest-io.mjs";
 import {
 	firstDifference,
+	lastDecisionDay,
 	STATUS_STAGES,
 	statusVocabulary,
 	verificationCollapsed,
@@ -70,6 +71,7 @@ test("a page that ends early is drift at the first missing line", () => {
 // renders from the ledger and refuses a value it cannot describe.
 
 const PAGE = new URL("../docs/engine/port-status.md", import.meta.url);
+const LIVE_LOG = new URL("../docs/engine/decisions.md", import.meta.url);
 
 /** status → file count, straight from the three ledgers. */
 function ledgerStatuses() {
@@ -121,4 +123,18 @@ test("the rendered page carries the vocabulary the ledger implies", () => {
 	assert.ok(line, "the unassessed sentence exists");
 	const claimed = Number(/\((\d+) of them unassessed\)/.exec(line)?.[1] ?? -1);
 	assert.ok(claimed >= 0, "the sentence names how many host-side partials are unassessed");
+});
+
+test("the last decision is a date in either shape of the log", () => {
+	// The log began with bullet entries and grew into sections; the archiving of the bullets on
+	// 2026-12-31 must not leave the report saying "Last decision: ?".
+	const bullets = "- **2026-12-24 · an entry**\n- **2026-12-26 · another**\n";
+	assert.equal(lastDecisionDay(bullets), "2026-12-26");
+	const sections = "## 2026-12-30 · A save's empty preview\n\n## 2026-12-31 · The menu\n";
+	assert.equal(lastDecisionDay(sections), "2026-12-31");
+	// A log holding both keeps the newest, and a log with no dated entry has none to report.
+	assert.equal(lastDecisionDay(bullets + sections), "2026-12-31");
+	assert.equal(lastDecisionDay("# Design decision log\n\nno entries yet\n"), undefined);
+	// The live log always has one (the report prints it on its first line).
+	assert.match(lastDecisionDay(readFileSync(LIVE_LOG, "utf8")), /^\d{4}-\d\d-\d\d$/);
 });

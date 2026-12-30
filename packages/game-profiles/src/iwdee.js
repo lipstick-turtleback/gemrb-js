@@ -116,6 +116,7 @@ export const iwdee = Object.freeze({
 	corrections: new Set([
 		...EE_CORRECTIONS.filter((id) => id !== "BOOKLABEL-1"),
 		"BG2PAGES-1",
+		"CGPOS-2",
 		"IWDPORT-1",
 		"BO-5",
 	]),

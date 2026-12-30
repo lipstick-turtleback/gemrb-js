@@ -19,6 +19,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { loadManifest, MANIFEST, ROOT } from "./manifest-io.mjs";
 import { PORT_ROOTS, portFile, portFiles } from "./port-roots.mjs";
+import { lastDecisionDay } from "./port-status.mjs";
 
 const manifest = loadManifest();
 
@@ -155,10 +156,11 @@ test("the open-findings line's severity buckets sum to its row count", () => {
 });
 
 test("the status page names the newest day of the decision log", () => {
+	// The day is read by the one function that owns the law (`lastDecisionDay`), which knows the
+	// log's two shapes — the bullet entries and the sections they were archived into (2026-12-31).
 	const decisions = readFileSync(join(ROOT, "docs/engine/decisions.md"), "utf8");
-	const days = [...decisions.matchAll(/^- \*\*(\d{4}-\d\d-\d\d)/gmu)].map(([, day]) => day).sort();
 	const text = readFileSync(join(ROOT, "docs/engine/port-status.md"), "utf8");
-	assert.equal(text.match(/^Last decision: \*\*([\d-]+)\*\*/mu)?.[1], days.at(-1));
+	assert.equal(text.match(/^Last decision: \*\*([\d-]+)\*\*/mu)?.[1], lastDecisionDay(decisions));
 });
 
 // r2209 — the manifest's hand-kept `meta.round` is the *fallback* the status page uses when the

@@ -80,14 +80,25 @@ function latestRound() {
 }
 const round = latestRound();
 
+/**
+ * The newest date of a decision log, in either of the two shapes the log has carried: the bullet
+ * entries (`- **2026-12-24 · …`) and the sections it grew into (`## 2026-12-31 · …`). Reading only
+ * the first reported "?" the moment the bullets were archived (2026-12-31).
+ * @param {string} text the whole log
+ * @returns {string|undefined}
+ */
+export function lastDecisionDay(text) {
+	return [...text.matchAll(/^(?:- \*\*|## )(\d{4}-\d\d-\d\d)/gmu)]
+		.map(([, day]) => day)
+		.sort()
+		.at(-1);
+}
+
 /** The date of the newest entry of the decision log; rounds stopped being numbered on 2026-12-23. */
 function latestDay() {
 	try {
 		const text = readFileSync(join(ROOT, "docs/engine/decisions.md"), "utf8");
-		return [...text.matchAll(/^- \*\*(\d{4}-\d\d-\d\d)/gmu)]
-			.map(([, day]) => day)
-			.sort()
-			.at(-1);
+		return lastDecisionDay(text);
 	} catch (error) {
 		console.error(`port-status: cannot read the decision log: ${error.message}`);
 		return null;

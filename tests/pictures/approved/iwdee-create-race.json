@@ -1,0 +1,109 @@
+{
+	"id": "iwdee-create-race",
+	"set": "iwdee",
+	"title": "The choice of race",
+	"game": "iwdee",
+	"save": null,
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 2000
+		},
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 500
+		},
+		{
+			"click": "single player"
+		},
+		{
+			"play": 500
+		},
+		{
+			"click": "new game"
+		},
+		{
+			"play": 2500
+		},
+		{
+			"click": "GENDER"
+		},
+		{
+			"click": {
+				"win": 1,
+				"id": 3
+			}
+		},
+		{
+			"click": {
+				"win": 1,
+				"id": 0
+			}
+		},
+		{
+			"play": 400
+		},
+		{
+			"click": {
+				"win": 11,
+				"id": 0
+			}
+		},
+		{
+			"play": 400
+		},
+		{
+			"click": "RACE"
+		},
+		{
+			"play": 400
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [8, 0, 0],
+	"issues": [
+		{
+			"window": "GUICG 0",
+			"kind": "picture and frame differ",
+			"id": 12,
+			"type": "Button",
+			"frame": {
+				"x": 947,
+				"y": 172,
+				"w": 208,
+				"h": 328
+			},
+			"art": {
+				"w": 194,
+				"h": 42
+			}
+		},
+		{
+			"window": "START 0",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 404,
+				"y": 7,
+				"w": 575,
+				"h": 160
+			},
+			"art": {
+				"w": 558,
+				"h": 160
+			}
+		}
+	],
+	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
+}

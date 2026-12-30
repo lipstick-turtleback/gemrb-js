@@ -204,6 +204,16 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 
 ## IWD:EE
 
+- [The main menu of Icewind Dale](iwdee-menu.webp) · [setup](iwdee-menu.json)
+- [New game, load game, tutorial](iwdee-menu-single.webp) · [setup](iwdee-menu-single.json)
+- [The question before leaving](iwdee-menu-quit.webp) · [setup](iwdee-menu-quit.json)
+- [A new character: nothing chosen yet](iwdee-create-start.webp) · [setup](iwdee-create-start.json)
+- [The choice of gender](iwdee-create-gender.webp) · [setup](iwdee-create-gender.json)
+- [The portrait and its colours](iwdee-create-appearance.webp) · [setup](iwdee-create-appearance.json)
+- [The choice of race](iwdee-create-race.webp) · [setup](iwdee-create-race.json)
+- [The choice of class](iwdee-create-class.webp) · [setup](iwdee-create-class.json)
+- [The choice of alignment](iwdee-create-alignment.webp) · [setup](iwdee-create-alignment.json)
+- [The roll of the dice](iwdee-create-abilities.webp) · [setup](iwdee-create-abilities.json)
 - [A fighter's equipment in Kuldahar](iwdee-inventory.webp) · [setup](iwdee-inventory.json)
 - [Conlan's smithy, choosing a purchase](iwdee-shop.webp) · [setup](iwdee-shop.json)
 - [Identification at the smithy](iwdee-identify.webp) · [setup](iwdee-identify.json)

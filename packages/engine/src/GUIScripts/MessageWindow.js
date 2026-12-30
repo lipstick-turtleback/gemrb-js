@@ -37,6 +37,8 @@ export const GS = Object.freeze({
 // Our port routes through the bound pane (bindMessageWindow installs it); a
 // module-level dispatcher keeps the GUIScript call signature identical.
 let boundUpdateControlStatus = null;
+/** The live log's text area (onLoad's `area`), for the note a fresh game leaves (LOADNOTE-1). */
+let logArea = null;
 let boundToggleMenuWindow = null;
 
 /** UpdateControlStatus (MessageWindow.py:177–245) — the bound pane's handler. */
@@ -266,6 +268,7 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 	viewAddAlias(win, "MSGWIN", 0, true);
 	viewAddAlias(win, "HIDE_CUT", 0, true);
 	const area = win.getControl(1);
+	logArea = area;
 	// OnLoad: autoscroll + history (MessageWindow.py:28–29).
 	// MessageWindow.py:28–29 passes no second argument — SET, not OR (RS-6): a CHU
 	// area record that authored another text-area bit loses it here, as upstream does.
@@ -474,4 +477,23 @@ export function bindMessageWindow(win, svc, bindings = {}) {
 			return false;
 		},
 	};
+}
+
+/**
+ * Port addition (owner directive 2026-12-31, LOADNOTE-1): a game opens — started or loaded — on an
+ * empty message log, and the pane then reads as a window that failed to fill. One line names the
+ * moment, and only when nothing else is there. It is the one place the port speaks in its own words
+ * instead of a strref of the game, because the games have none for this: `dialog.tlk` carries
+ * "Loading Game" for the screen that has just closed, never a line for the log it opens.
+ * @param {boolean} loaded true when a save was loaded, false for a new game
+ * @returns {boolean} whether the line was written
+ */
+export function noteGameStart(loaded) {
+	if (!logArea) {
+		Log(LogLevel.WARNING, "MessageWindow", "noteGameStart: the message window is not bound");
+		return false;
+	}
+	if (String(logArea.text ?? "").trim() !== "") return false; // a campaign that opens with words
+	logArea.appendText(`${loaded ? "Game loaded." : "Game started."}\n`);
+	return true;
 }
