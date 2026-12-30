@@ -216,6 +216,8 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Easthaven by day, under the first snow](iwdee-easthaven.webp) · [setup](iwdee-easthaven.json)
 - [Kuldahar under the great tree](iwdee-kuldahar.webp) · [setup](iwdee-kuldahar.json)
 - [The depths of Dragon's Eye](iwdee-dragonseye.webp) · [setup](iwdee-dragonseye.json)
+- [The Severed Hand, crowded and dark](iwdee-severed-hand.webp) · [setup](iwdee-severed-hand.json)
+- [Easthaven after dark](iwdee-easthaven-night.webp) · [setup](iwdee-easthaven-night.json)
 - [Searching near a trapped offering box](iwdee-find-traps.webp) · [setup](iwdee-find-traps.json)
 - [Hiding in the shadows in Easthaven](iwdee-stealth.webp) · [setup](iwdee-stealth.json)
 - [Picking Erevain's pockets at the inn](iwdee-pickpocket.webp) · [setup](iwdee-pickpocket.json)

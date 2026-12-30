@@ -193,15 +193,42 @@ zero controls outside the window, zero missed active centres, **40 residual pict
 differences**, compass corners overlapping the circular centre, a 30 px title font in a 20 px
 box on Hidden options, and BG1:EE's campaign chooser clipping a 241 px version line to 200 px.
 
-### 3.4 Profile fields with no consumer (dead data)
+### 3.4 Profile fields that looked unused
 
-| field                                                             | declared                                            | consumer                                                                                                                                                                                     |
-| ----------------------------------------------------------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `places.storeIdentify`, `places.storeCures`, `places.storeDrinks` | `bgee.js:371–373`                                   | **none** — `GUISTORE.js` calls `placePage` only for `storeItem` (`:275`), `storeSteal` (`:547`), `storeBuy` (`:787`), though `openStoreService` does open identify/cures/drinks (`:391–397`) |
-| `labelFonts`                                                      | reader at `CHUImporter.js:619`, JSDoc in `index.js` | **no EE profile sets it** — only `iwd2.js:7`                                                                                                                                                 |
+| field                                                             | declared                                            | consumer                                                                                                                                                                                                                                          |
+| ----------------------------------------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `places.storeIdentify`, `places.storeCures`, `places.storeDrinks` | `bgee.js:371–373`                                   | **live** — `GUISTORE.js:1438`, `:1681`, `:2102`. The first reading of this audit said they had no consumer; that came from a search that stopped at the first three `placePage` calls. Reading the file end to end found all six. Nothing to fix. |
+| `labelFonts`                                                      | reader at `CHUImporter.js:619`, JSDoc in `index.js` | **no EE profile sets it** — only `iwd2.js:7`. A field with no user yet is not dead data, it is a seam waiting for the game that needs it; left as it is.                                                                                          |
 
-Both are either wired or deleted this round; dead data in the profile contract is a
-trap for the next port.
+Neither is wired or deleted this round: the first was already wired, and the second is a seam,
+not a trap. The lesson is the audit's own: a claim that something has no consumer is worth
+only its search, so read the file rather than the grep.
+
+### 3.5 Measured, all three games, one size
+
+`npm run chu:measure` (new this round — the tool existed with no npm script) at **1366×768**, the
+shipped host frame, so the three games are comparable:
+
+| game   | windows | packs | text cut | leaves the window | picture ≠ frame |
+| ------ | ------- | ----- | -------- | ----------------- | --------------- |
+| IWD:EE | 476     | 34    | **4**    | 46                | 541             |
+| BG2:EE | 476     | 35    | **2**    | 56                | 509             |
+
+Two answers came out of it, and one of them is a "nothing to fix":
+
+- **The `text cut` class is live in both games** and had no row in the ledger. The four IWD:EE lines
+  are `GUIBASE 10` control `0x10000002` (needs 1270 px, has 312), `GUIBASE 10` control `0x10000004`
+  (972 / 212), `GUIBASE 12` control `0x1000000F` (1062 / 190) and `GUIMP 2` control `0x1000000B`
+  (1411 / 342); BG2:EE has the same shape at `GUIBASE 9` control `0x10000008` and `GUIBASE 12`
+  control `0x1000000F`. Every one is a `Label` holding a whole sentence of narration, which a Label
+  cannot wrap. → `UITEXTCUT-1`.
+- **The `leaves the window` lines are anchored controls, not overshoot.** All of them are in
+  `GUIW19` (windows 6–9, 17, 24–26) and `GUIW16` (13, 16), whose controls sit at x up to 1846 inside
+  a **1024-wide** frame while the same pack's other windows are 1920 wide; BG2:EE has byte-identical
+  geometry for every `GUIW19` window id, so this is the authored layout, moved by the EE anchor when
+  the window is placed. Measuring an unanchored instantiation cannot see that. The count is the
+  same class at both screen sizes (46 either way), which is what proved it was not a size problem.
+  → recorded as verified-clean so a later round does not chase it.
 
 ### 3.5 Open findings carried in from the ledger (UI only)
 

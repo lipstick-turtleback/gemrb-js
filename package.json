@@ -78,6 +78,7 @@
 		"release:check": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label release:check --limit 4G -- node --max-old-space-size=1024 tests/pictures/src/check.js",
 		"networks:compare": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label networks:compare --limit 4G -- node --max-old-space-size=1024 tools/compare-networks.mjs",
 		"icons:shadows": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label icons:shadows --limit 2G -- node --max-old-space-size=1024 tools/icon-shadow-sheet.mjs",
+		"chu:measure": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label chu:measure --limit 4G -- node --max-old-space-size=1024 tools/chu-measure.mjs",
 		"chu:gallery": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label chu:gallery --limit 4G -- node --max-old-space-size=1024 tools/chu-gallery.mjs",
 		"chu:interact": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label chu:interact --limit 4G -- node --max-old-space-size=1024 tools/chu-interact.mjs",
 		"chu:live": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label chu:live --limit 4G -- node --max-old-space-size=1024 tools/chu-live.mjs",
