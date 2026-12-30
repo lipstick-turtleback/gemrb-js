@@ -383,3 +383,15 @@ test("getPortraitButtons extraSlots widens the authored slots", () => {
 	const many = makeSvc({ actors: Array.from({ length: 8 }, (_, i) => makeActor(i + 1)) });
 	assert.equal(getPortraitButtons(win, many.svc, 1).length, 7);
 });
+
+test("IWD:EE uses the same reform controls without a BG parting dialogue", () => {
+	const actor = makeActor(1);
+	const { svc, game, confirm } = makeSvc({ actors: [actor] });
+	Object.assign(svc, { gameType: "iwdee", isBG2OrEE: false });
+	removePlayer(svc, 1);
+	confirm.getControl(1).performAction(ControlAction.Click);
+	assert.equal(game.left.actor, actor);
+	assert.equal(actor.actions, 0);
+	assert.equal(actor.stops, 0);
+	assert.equal(game.partySizeLimit, 6);
+});

@@ -110,11 +110,7 @@ export function isBG2OrEE(svc) {
 
 /** IsBG2EE (GameCheck.py:42–43). */
 export function isBG2EE(svc) {
-	// r2275 port extension: IWD:EE runs the bg2 scripts, and its CHU packs carry BG2:EE's
-	// window and control ids (all 33 shared packs, ~95% of windows; decisions.md r2275), so
-	// it takes every bg2ee GUI branch. BG2 *content* checks use IsBG2OrEE, which stays false.
-	const t = gameType(svc);
-	return t === "bg2ee" || t === "iwdee";
+	return gameType(svc) === "bg2ee";
 }
 
 /** IsBGEE (GameCheck.py:45–46). */
@@ -129,8 +125,7 @@ export function isPSTEE(svc) {
 
 /** IsAnyEE (GameCheck.py:51–52). */
 export function isAnyEE(svc) {
-	// iwdee (r2275) is covered through isBG2EE above.
-	return isBG2EE(svc) || isBGEE(svc) || isPSTEE(svc);
+	return isBG2EE(svc) || isBGEE(svc) || isIWDEE(svc) || isPSTEE(svc);
 }
 
 /** IWD:EE (port extension, r2275; decisions.md) — no GameCheck.py counterpart. */
@@ -161,9 +156,19 @@ export function isBGT(svc, mode) {
 	return bgt && svc?.getVar?.("PlayMode") === index;
 }
 
+// Port deviation (owner directive, IWDCAMPAIGN-1): the shared EE installation
+// includes worldm25 and startbp even without these campaigns (GameCheck.py:65–72).
+function usesIcewindCampaigns(svc) {
+	return isIWDEE(svc) || isIWD1(svc) || isIWD2(svc);
+}
+
 /** IsTOB (GameCheck.py:65–66) — the ToB world map plus an unset oldgame. */
 export function isTOB(svc) {
-	return Boolean(svc?.hasResource?.("worldm25", RES.RES_WMP)) && svc?.getVar?.("oldgame") === 0;
+	return (
+		!usesIcewindCampaigns(svc) &&
+		Boolean(svc?.hasResource?.("worldm25", RES.RES_WMP)) &&
+		svc?.getVar?.("oldgame") === 0
+	);
 }
 
 /**
@@ -172,11 +177,12 @@ export function isTOB(svc) {
  * own data instead — STARTBP.2DA (area, position, XP) and TBPPARTY.2DA (the default party).
  */
 export function isBlackPits(svc) {
-	return svc?.getVar?.("BlackPits") === 1;
+	return !usesIcewindCampaigns(svc) && svc?.getVar?.("BlackPits") === 1;
 }
 
 /** STARTBP.2DA's opening area, or "" when the game has no such table. */
 export function blackPitsStartArea(svc) {
+	if (usesIcewindCampaigns(svc)) return "";
 	const table = svc?.loadTable?.("startbp") ?? svc?.gameData?.loadTable?.("startbp", true);
 	return String(table?.queryField(table.getRowIndex("START_AREA"), "VALUE") ?? "").toUpperCase();
 }
@@ -203,7 +209,11 @@ export function usesBG2GUI(svc) {
 
 /** HasTOB (GameCheck.py:71–72). */
 export function hasTOB(svc) {
-	return !isBGEE(svc) && Boolean(svc?.hasResource?.("worldm25", RES.RES_WMP));
+	return (
+		!isBGEE(svc) &&
+		!usesIcewindCampaigns(svc) &&
+		Boolean(svc?.hasResource?.("worldm25", RES.RES_WMP))
+	);
 }
 
 /** HasHOW (GameCheck.py:74–75). */

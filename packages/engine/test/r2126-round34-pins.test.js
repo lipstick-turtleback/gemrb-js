@@ -37,7 +37,7 @@ const BG2 = { gameType: "bg2ee" };
 
 test("LC-F4: IWD2 gates the stealing buttons on skills, the other games on levels", () => {
 	// A level-5 IWD2 thief who never trained the skills: upstream answers false for stealth.
-	// IS.THIEF is 2 in the bar's own table (ActionsWindow.js:75–87)
+	// IS.THIEF is 2 in the bar's own table (ActionsWindow.js:76–88)
 	const untrained = mkPc({ levels: { 2: 5 }, skills: {} });
 	assert.equal(canUseActionButton(untrained, ACT.STEALTH, IWD2), false, "no skill points");
 	assert.equal(canUseActionButton(untrained, ACT.THIEVING, IWD2), false, "no skill points");

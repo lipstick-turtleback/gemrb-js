@@ -8,13 +8,14 @@
 // adapted files, override/bgee's single wildmag.2da, and the bg2 GUI scripts.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GUI_SCRIPT_GAME_DIR, textEncodingLabelFor } from "../src/boot.js";
+import { createResourceCache, GUI_SCRIPT_GAME_DIR, textEncodingLabelFor } from "../src/boot.js";
 import { detectGameType, readEngineMode } from "../src/core/Resources/game-sources.js";
 // upstream's own files: the port's corrections for BG2:EE are not IWD:EE's (CREATUREART-1)
 import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/bg2ee.js";
 import { UNHARDCODED_IWD, UNHARDCODED_IWDEE } from "../src/data/unhardcoded/index.js";
 import { UNHARDCODED_IWDEE_PATCH } from "../src/data/unhardcoded/iwdee-patch.js";
 import {
+	hasTOB,
 	isAnyEE,
 	isBG2EE,
 	isBG2OrEE,
@@ -152,8 +153,14 @@ test("the remapped strref tables keep bg2ee's rows and stay inside IWD:EE's TLK 
 test("GameCheck and the GUI script alias treat iwdee like bgee", () => {
 	const svc = { gameType: "iwdee" };
 	assert.equal(isIWDEE(svc), true);
+	assert.equal(
+		hasTOB({ ...svc, hasResource: () => true }),
+		false,
+		"a matching map alone cannot enable ToB campaigns",
+	);
 	assert.equal(isAnyEE(svc), true);
-	assert.equal(isBG2EE(svc), true, "IWD:EE takes the bg2ee GUI branches");
+	assert.equal(isBG2EE(svc), false, "shared window layouts do not imply BG2 identity");
+	assert.equal(isBG2EE({ gameType: "bg2ee" }), true);
 	assert.equal(usesBG2GUI(svc), true);
 	assert.equal(isIWD1(svc), false, "the classic IWD GUI paths stay off");
 	assert.equal(isBG2OrEE(svc), false, "BG2 content checks stay off, as for bgee");
@@ -243,4 +250,59 @@ test("UE-RES-3: an unknown or missing engine_mode still boots bg2ee, but logs it
 	assert.equal(warned.length, 2, "mode 4 and a missing mode warn; BG2:EE's own mode 1 does not");
 	assert.ok(warned[0].includes("engine_mode 4"));
 	assert.ok(warned[1].includes("(none)"));
+});
+
+test("IWDDIAL-1: the round face keeps its hour tooltip without a rectangular underlay", async () => {
+	const { updateClock } = await import("../src/GUIScripts/Clock.js");
+	for (const gameType of ["iwdee", "iwd2", "bg2ee", "bgee"]) {
+		const tokens = new Map();
+		const loads = [];
+		const button = {
+			isVisible: () => true,
+			setPicture(pic) {
+				this.picture = pic;
+			},
+			setTooltip(text) {
+				this.tooltip = text;
+			},
+		};
+		const svc = {
+			gameType,
+			isIWD2: gameType === "iwd2",
+			getView: (name) =>
+				name === "OPTWIN"
+					? { getControl: (id) => (id === (gameType === "iwd2" ? 10 : 9) ? button : null) }
+					: null,
+			gs: {
+				gameData: {
+					getAnySprite(...args) {
+						loads.push(args);
+						return args[0];
+					},
+				},
+				getString: () => tokens.get("HOUR"),
+			},
+			GetGameTime: () => 900,
+			SetToken: (k, v) => tokens.set(k, v),
+			getString: String,
+		};
+		assert.equal(updateClock(svc), true);
+		assert.equal(button.tooltip, "3");
+		assert.deepEqual(loads, gameType === "iwdee" ? [] : [["CDIAL", 0, 15, true]], gameType);
+	}
+});
+
+test("missing shadow tables fall back to the mounted game (Interface.cpp:388–402)", async () => {
+	const { findAvatarRow } = await import("../src/core/Avatars.js");
+	for (const gameType of ["bg2ee", "iwdee"]) {
+		const cache = createResourceCache(
+			{ getTextSync: () => null },
+			{ gameType, hasFeature: () => false },
+		);
+		assert.equal(
+			findAvatarRow(cache.peekAvatarRows(), 0x6405).shadowAnimation,
+			gameType === "iwdee" ? "CSHD" : "",
+			gameType,
+		);
+	}
 });

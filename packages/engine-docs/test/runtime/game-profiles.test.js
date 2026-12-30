@@ -20,6 +20,7 @@ import { UNHARDCODED_IWDEE } from "@gemrb-js/engine/data/unhardcoded/index.js";
 import { UNHARDCODED_IWD } from "@gemrb-js/engine/data/unhardcoded/iwd.js";
 import { UNHARDCODED_IWDEE_PATCH } from "@gemrb-js/engine/data/unhardcoded/iwdee-patch.js";
 import {
+	blackPitsStartArea,
 	hasHOW,
 	hasTOB,
 	hasTOTL,
@@ -28,6 +29,7 @@ import {
 	isBG1OrEE,
 	isBG2EE,
 	isBG2OrEE,
+	isBlackPits,
 	isIWD1,
 	isPST,
 	isPSTEE,
@@ -207,8 +209,16 @@ test("the counterexamples: HasTOB ≠ IsTOB, and HOW/TOTL are independent probes
 	// BG2:EE with that map and oldgame 1: HasTOB true, IsTOB false.
 	assert.equal(hasTOB(svc("bg2ee", ["worldm25"])), true);
 	assert.equal(isTOB(svc("bg2ee", ["worldm25"], { oldgame: 1 })), false);
-	// IWD:EE takes the BG2:EE GUI branches but is neither a BG2 nor an IWD1 campaign.
-	assert.equal(isBG2EE(svc("iwdee")), true);
+	// A shared GUI and matching resource names do not enable campaigns.
+	assert.equal(isBG2EE(svc("iwdee")), false);
+	for (const gameType of ["iwd", "how", "iwdee", "iwd2"]) {
+		const game = svc(gameType, ["worldm25"], { oldgame: 0, BlackPits: 1 });
+		game.loadTable = () => assert.fail("unexpected campaign lookup");
+		assert.equal(isBlackPits(game), false);
+		assert.equal(blackPitsStartArea(game), "");
+		assert.equal(hasTOB(game), false);
+		assert.equal(isTOB(game), false);
+	}
 	assert.equal(usesBG2GUI(svc("iwdee")), true);
 	assert.equal(isBG2OrEE(svc("iwdee")), false);
 	assert.equal(isIWD1(svc("iwdee")), false);

@@ -201,8 +201,8 @@ test("Throne of Bhaal takes the INTRO/ThemeT arm; a skipped intro plays no movie
 	assert.deepEqual(seen.state.movies, [], "the INTRO15F bit was already seen");
 });
 
-test("a game without ToB goes straight to Start2 (Start.py:137–139)", () => {
-	const svc = fakeSvc({ gameType: "iwdee", hasTOB: false });
+test("IWD:EE goes straight to Start2 even with WORLDM25 (Start.py:137–139)", () => {
+	const svc = fakeSvc({ gameType: "iwdee", hasTOB: true });
 	assert.equal(onLoad(svc), null);
 	// BO-5 (r2291): IWD:EE ships INTRO.WBM, not INTRO15F (iwd/Start.py:30 plays INTRO)
 	assert.deepEqual(svc.state.movies, ["logo", "INTRO"]);

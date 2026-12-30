@@ -87,6 +87,8 @@ function readInstallText(filesystem, name, logger) {
 }
 
 export { ResourceBytes };
+// Standalone callers without a mounted game retain the original table selection.
+export const DEFAULT_AVATAR_TABLES = UNHARDCODED_BG2EE;
 
 /**
  * The port's choice of GemRB's game type (GemRB.cfg `GameType`, InterfaceConfig.cpp:248).

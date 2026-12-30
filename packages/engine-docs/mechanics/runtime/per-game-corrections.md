@@ -60,6 +60,24 @@ The dependency-free [profile package](../../../game-profiles/src/index.js) owns 
 passes only the game type. Missing types get an empty profile. Shared scripts consume the fields and keep upstream game
 checks separate. A new game opts into each correction independently.
 
+[The installed-file review](../../../../docs/engine/archive/audits/audit-game-profiles-2026-12-30.md)
+separates edition identity from window layout. The profile selects the spell and ability
+control numbers, portrait columns, item placement, load artwork, action count font,
+day parts and record captions. The party window layout does not select a departure
+dialogue (`PartyReform.py:78–87`). BG:EE and BG2:EE request the post-dialogue file.
+Icewind Dale dismisses the member directly.
+
+**IWDDIAL-1.** The GUIW panel gives control 9 a 74 × 74 CGEAR with a complete face.
+The 73 × 55 CDIAL drawn beneath it (`Clock.py:17–26,48–51`, `Button.cpp:152–196`)
+leaves its gold corners visible. Port deviation requested by the owner: only the IWD:EE
+profile omits that picture. The animation, pause click and hourly tooltip remain active.
+IWD2 uses its own control 10 and keeps its hour picture.
+
+The level-up and resistance rows resolve the script's string numbers via the profile
+(`LevelUp.py:310–431`, `GUIREC.py:578–621`). IWD:EE uses 34688 for spell levels,
+15581 for magic and 34670 for level drain. BG:EE uses 24588–24603 for the results,
+24445–24453 for resistances and 24415 for the stock biography.
+
 IWDPLACE-1 follows the installed GUIMG and GUIPR grids. GUIMG.py:106–138 and GUIPR.py:52–75 move twelve slots to
 one strip. Here both pages have eighteen prepared slots in three rows. The mage has 32 known spells on two pages
 while the priest and sorcerer have 24. After a reload, CREImporter.cpp:883–888 asks for S.

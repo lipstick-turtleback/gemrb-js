@@ -177,6 +177,15 @@ const bars = {
 
 /** @type {import("./index.js").GameProfile} */
 export const bg2ee = Object.freeze({
+	animationRates: true,
+	largeRealms: true,
+	extendedSpellControls: true,
+	effectColumns: 4,
+	fixedItemPicture: true,
+	staticLoadArt: true,
+	dayParts: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
+	postDialogue: true,
+	countFont: "NUMBER2",
 	corrections: new Set(EE_CORRECTIONS),
 	textMargins,
 	sliderEnds: EE_SLIDER_ENDS,

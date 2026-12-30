@@ -276,8 +276,8 @@ text area, **2** its scrollbar, **3** contract (`RESIZE_BOTTOM`, `GEM_PGDOWN`)
 
 **The port binds the same ids** (ledger row ABAR-IWD2-1, closed): `bindActionsWindow` computes
 `barOffset = isIWD2(svc) ? ACTION_BAR_CONTROL_OFFSET : 0` and binds
-`win.getControl(i + barOffset)` (`packages/engine/src/GUIScripts/ActionsWindow.js:269–270`,
-constant at `:98–100`), so an IWD2 pack reads its twelve slots at 6–17 and every other game at
+`win.getControl(i + barOffset)` (`packages/engine/src/GUIScripts/ActionsWindow.js:270–271`,
+constant at `:99–101`), so an IWD2 pack reads its twelve slots at 6–17 and every other game at
 0–11. The clock (62) and the loot button (63) are the two readings upstream leaves unshifted
 (`ActionsWindow.py:124`, `:1323`) and the port keeps those ids raw. The id sets both arms ask
 for, in order, are pinned by

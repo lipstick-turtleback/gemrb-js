@@ -185,7 +185,7 @@
 		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
 		"warning: [state:Game] EnterGame: no Game module ported for iwdee",
 		"warning: [state:Game] GameExpansion: no Game module ported for iwdee",
-		"warning: [state:Actor] Unhandled SPL type 0, using average casting level!",
-		"warning: [script:GameScript] Aborted action due to death!"
+		"warning: [script:GameScript] Aborted action due to death!",
+		"warning: [state:Actor] Unhandled SPL type 0, using average casting level!"
 	]
 }

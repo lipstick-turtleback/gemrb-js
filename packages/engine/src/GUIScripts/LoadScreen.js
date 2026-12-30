@@ -25,7 +25,7 @@ import {
 	setBAM,
 	tableGetValue,
 } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isBG2Demo, isBG2EE, isBGEE } from "./GameCheck.js";
+import { hasTOB, isBG2Demo, isBGEE } from "./GameCheck.js";
 import { isTextScreenOpen } from "./TextScreen.js";
 
 const STR_LOADMOS = 0; // GUIDefines.py:310
@@ -75,13 +75,13 @@ export function StartLoadScreen(svc) {
 
 	const middle = loadScreen.getControl(3);
 	const progress = svc.getVar("Progress");
-	if (!isBG2Demo(svc) && !isBG2EE(svc)) {
+	if (!isBG2Demo(svc) && !gameProfile(svc).staticLoadArt) {
 		let loadPic = svc.getGameString?.(STR_LOADMOS) ?? "";
 		// the addition of 1 is not an error, bg2 loadpic resrefs are GTRSK002-GTRSK006
 		if (loadPic === "") loadPic = `GTRSK00${roll(1, 5, 1)}`;
 		// Button_SetPicture (GUIScript.cpp:3372–3402) through the SpriteFromPy seam
 		buttonSetPicture(svc, middle, loadPic); // :45 Middle.SetPicture (LoadPic)
-	} else if (!isBG2EE(svc)) {
+	} else if (!gameProfile(svc).staticLoadArt) {
 		// During loading, this fn is called at 0% and 70%: the "quiet" frame first and
 		// the "flaming" frame the second time.
 		setBAM(svc.gs ?? svc, middle, "COADCNTR", progress ? 1 : 0, 0);

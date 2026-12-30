@@ -37,6 +37,7 @@ import {
 	IE_SPELL_TYPE_SONG,
 	IE_SPELL_TYPE_WIZARD,
 } from "../core/Spellbook.js";
+import { gameProfile } from "../games/index.js";
 import { UAW } from "../includes/ie_action.js";
 import {
 	applyNamedEffect,
@@ -67,7 +68,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { createClockButton } from "./Clock.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isAnyEE, isBG1, isBG2EE, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2OrEE, isIWD1, isIWD2 } from "./GameCheck.js";
 import { getClassRowName, setButtonAnchor } from "./GUICommon.js";
 import { openMageSpellInfoWindow } from "./GUIMG.js";
 import { getEquippedAmmunition } from "./InventoryCommon.js";
@@ -354,7 +355,7 @@ export function bindActionsWindow(win, svc) {
 	// UpdateActionsWindow sets the disabled overlay border and count font (ActionsWindow.py:419–436).
 	// :426–430 — only BG2:EE uses NUMBER2 ("for some reason NUMBER doesn't display"); the port
 	// used it on every EE (CHU-80).
-	const numberFont = getFont(isBG2EE(svc) ? "NUMBER2" : "NUMBER");
+	const numberFont = getFont(gameProfile(svc).countFont ?? "NUMBER");
 	for (const btn of buttons) {
 		btn.font = numberFont;
 		btn.setText("");

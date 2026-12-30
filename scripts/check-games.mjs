@@ -26,21 +26,12 @@ const SCRIPTS = "packages/engine/src/GUIScripts/";
 /** Checks for one Enhanced Edition in the shared scripts today. Lower a number when one goes; never raise it. */
 const GAME_CHECKS = new Map(
 	Object.entries({
-		"ActionsWindow.js": 1,
-		"CharGenEnd.js": 4,
-		"GUIClasses.js": 1,
+		"CharGenEnd.js": 2,
 		"GUIMG.js": 1,
 		"GUIOPTExtra.js": 1,
 		"GUIPR.js": 1,
-		"GUIREC.js": 7,
-		"GUIRECCommon.js": 5,
 		"Game.js": 2,
-		"InventoryCommon.js": 2,
-		"LUHLASelection.js": 1,
-		"LUSpellSelection.js": 1,
-		"LevelUp.js": 2,
-		"LoadScreen.js": 3,
-		"PortraitWindow.js": 1,
+		"LoadScreen.js": 1,
 		"Start.js": 4,
 		"Start2.js": 1,
 		"StartOpt.js": 3,

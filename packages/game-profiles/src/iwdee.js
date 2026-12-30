@@ -85,6 +85,18 @@ const small = [762, 106, 61, 96];
 const help = [5, 6];
 /** @type {import("./index.js").GameProfile} */
 export const iwdee = Object.freeze({
+	skillCaptions: true,
+	splitStealth: true,
+	fullResistances: true,
+	animationRates: true,
+	largeRealms: true,
+	extendedSpellControls: true,
+	effectColumns: 4,
+	fixedItemPicture: true,
+	staticLoadArt: true,
+	dayParts: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
+	// IWDDIAL-1: the rectangular hour image protrudes behind the round face.
+	selfContainedClock: true,
 	corrections: new Set([
 		...EE_CORRECTIONS.filter((id) => id !== "BOOKLABEL-1"),
 		"BG2PAGES-1",
@@ -254,16 +266,19 @@ export const iwdee = Object.freeze({
 		56910: 34668,
 		56911: 34669,
 		57354: 37855,
+		57435: 34670,
 		57669: 34671,
 		58171: 34672,
 		60420: 34675,
 		61256: 34686,
 		61265: 34687,
+		61269: 34688,
 		61355: 34690,
 		61434: 34696,
 		61560: 17092,
 		61932: 34699,
 		62016: 34700,
+		62146: 15581,
 		63668: 34711,
 		63745: 34712,
 		63817: 34713,

@@ -8,6 +8,15 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-30T09:45Z · [Edition profiles](archive/audits/audit-game-profiles-2026-12-30.md)
+
+| id            | sev | port location                                             | oracle cite                | finding                                                                   | status                                                                   |
+| ------------- | --- | --------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| IWDDIAL-1     | P3  | HUD · `packages/engine/src/GUIScripts/Clock.js`           | `Clock.py:48–51`           | The old hour rectangle protruded behind the round face.                   | fixed profiles · `r2275-iwdee-profile.test.js` and `iwdee-stealth`       |
+| IWDCAMPAIGN-1 | P2  | campaigns · `packages/engine/src/GUIScripts/GameCheck.js` | `GameCheck.py:39–52,65–72` | Shared files enabled BG2 branches and campaign detection in Icewind Dale. | fixed profiles · `game-profiles.test.js` and `r2281-start-entry.test.js` |
+| IWDPARTING-1  | P3  | roster · `packages/engine/src/GUIScripts/PartyReform.js`  | `PartyReform.py:78–87`     | Page layout enabled a parting dialogue.                                   | fixed profiles · `gui-partyreform.test.js`                               |
+| AVATARSET-1   | P3  | avatars · `packages/engine/src/core/Avatars.js`           | `CharAnimations.cpp:70–96` | Missing tables fell back to BG2:EE corrections for every game.            | fixed profiles · `r2275-iwdee-profile.test.js`                           |
+
 ## 2026-12-30T09:30Z · [Release comparison](archive/audits/audit-release-delta-2026-12-30.md)
 
 | id          | sev | port location                                                 | oracle cite              | finding                                    | status                                                           |

@@ -31,10 +31,10 @@ import {
 	IE_SPELL_TYPE_PRIEST,
 	IE_SPELL_TYPE_WIZARD,
 } from "../core/Spellbook.js";
-import { corrects, gameProfile } from "../games/index.js";
+import { corrects, gameProfile, textRef } from "../games/index.js";
 import { applyNamedEffect, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isAnyEE, isBG1, isBG2, isBGEE, isIWD1, isIWDEE, usesBG2GUI } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isIWD1, usesBG2GUI } from "./GameCheck.js";
 import { createView, deleteControl, ViewType } from "./GUIClasses.js";
 import { getActorClassTitle, getKitIndex, shareFont } from "./GUICommon.js";
 import { getStatOverview, updateActorDescription } from "./GUIREC.js";
@@ -52,7 +52,7 @@ import {
 
 // LevelUp.py:310–431 uses BG2 strrefs. BG:EE dialog.tlk stores the
 // same result labels together at 24588–24603 (see AU-2316).
-const bg2News = {
+const refs = {
 	header: 5259,
 	reactivated: 5261,
 	prof: 5271,
@@ -67,22 +67,6 @@ const bg2News = {
 	skills: 5378,
 	tier: 61269,
 };
-const bgeeNews = {
-	header: 24588,
-	reactivated: 24589,
-	prof: 24590,
-	saves: [24591, 24592, 24593, 24594, 24595],
-	hp: 24596,
-	thaco: 24597,
-	divine: 24598,
-	wizard: 24599,
-	backstab: 24600,
-	layHands: 24601,
-	lore: 24602,
-	skills: 24603,
-	tier: 24327,
-};
-
 /**
  * GetLevelUpNews (LevelUp.py:310–431) — the "what you gained" text: the 5259 header (or
  * 5261 for a reactivated base class), proficiency/skill points, the five saving throws
@@ -110,32 +94,32 @@ export function getLevelUpNews(
 	// shape test (`pc.getBase ? 1 : 0`) silently answered "modified" for a duck-typed actor
 	// (LVL34-7, r2128).
 	const base = (stat) => getPlayerStat(pc, stat, 1);
-	const refs = isBGEE(services) ? bgeeNews : bg2News;
+	const label = (ref) => getString(textRef(services, ref));
 	// LevelUp.py:383–403. Force tag expansion even when the TLK
 	// entry lacks the tag flag. IWD:EE has its own spell template.
 	function spellTier(level) {
 		services?.SetToken?.("LEVEL", String(level));
-		const ref = isIWDEE(services) ? 34688 : refs.tier;
+		const ref = textRef(services, refs.tier);
 		return services?.gs?.getString?.(ref, STRING_FLAGS.RESOLVE_TAGS) ?? getString(ref);
 	}
-	let news = `${getString(reactivatedClass ? refs.reactivated : refs.header)}\n\n`;
-	if (profPoints > 0) news += `${getString(refs.prof)}: ${profPoints}\n\n`;
+	let news = `${label(reactivatedClass ? refs.reactivated : refs.header)}\n\n`;
+	if (profPoints > 0) news += `${label(refs.prof)}: ${profPoints}\n\n`;
 
 	let changed = false;
 	for (let i = 0; i < 5; i++) {
 		const cur = base(IE.IE_SAVEVSDEATH + i);
 		if (cur < old.saves[i]) {
-			news += `${getString(refs.saves[i])}: ${old.saves[i] - cur}\n`;
+			news += `${label(refs.saves[i])}: ${old.saves[i] - cur}\n`;
 			changed = true;
 		}
 	}
 	if (changed) news += "\n";
 	const thaco = base(IE.IE_TOHIT);
-	if (thaco < old.thaco) news += `${getString(refs.thaco)}: ${old.thaco - thaco}\n\n`;
+	if (thaco < old.thaco) news += `${label(refs.thaco)}: ${old.thaco - thaco}\n\n`;
 	// New spell slots (GetLevelUpNews :383–403): 5373 divine / 5374 wizard, then
 	// "Level <LEVEL> Spells" (61269) per level with a new count.
 	if (spells?.deltaD > 0) {
-		news += `${getString(refs.divine)}\n`;
+		news += `${label(refs.divine)}\n`;
 		for (let i = 0; i < spells.newD.length; i++) {
 			if (spells.newD[i] - spells.oldD[i] === 0) continue;
 
@@ -144,7 +128,7 @@ export function getLevelUpNews(
 		news += "\n";
 	}
 	if (spells?.deltaW > 0) {
-		news += `${getString(refs.wizard)}\n`;
+		news += `${label(refs.wizard)}\n`;
 		for (let i = 0; i < spells.newW.length; i++) {
 			if (spells.newW[i] - spells.oldW[i] === 0) continue;
 
@@ -171,13 +155,13 @@ export function getLevelUpNews(
 			else Log(LogLevel.WARNING, "LevelUp", "GetLevelUpNews: {} table missing", ref);
 		}
 	}
-	if (backstabGain > 0) news += `${getString(refs.backstab)}: ${backstabGain}\n\n`;
-	if (layHandsGain > 0) news += `${getString(refs.layHands)}: ${layHandsGain}\n\n`;
+	if (backstabGain > 0) news += `${label(refs.backstab)}: ${backstabGain}\n\n`;
+	if (layHandsGain > 0) news += `${label(refs.layHands)}: ${layHandsGain}\n\n`;
 	const hp = base(IE.IE_MAXHITPOINTS);
-	if (hp !== old.hp) news += `${getString(refs.hp)}: ${hp - old.hp}\n`;
+	if (hp !== old.hp) news += `${label(refs.hp)}: ${hp - old.hp}\n`;
 	const lore = base(IE.IE_LORE);
-	if (lore > old.lore) news += `${getString(refs.lore)}: ${lore - old.lore}\n\n`;
-	if (skillPoints > 0) news += `${getString(refs.skills)}: ${skillPoints}\n`;
+	if (lore > old.lore) news += `${label(refs.lore)}: ${lore - old.lore}\n\n`;
+	if (skillPoints > 0) news += `${label(refs.skills)}: ${skillPoints}\n`;
 	return news;
 }
 

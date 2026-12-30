@@ -522,3 +522,10 @@ The [release review](archive/audits/audit-release-delta-2026-12-30.md) found fou
 [party reform](../../packages/engine-docs/mechanics/runtime/tick-loop.md) and
 [spatial audio](../../packages/engine-docs/mechanics/presentation/audio.md).
 Keep the stricter portrait bound and refresh the Docks picture for FLIGHTWALL-1.
+
+## 2026-12-30 · Separate game identity from shared window files
+
+The [profile review](archive/audits/audit-game-profiles-2026-12-30.md) found shared art, table and campaign
+names across different games. Keep [edition data](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md)
+in the profiles, and let [game detection](../../packages/engine-docs/mechanics/runtime/game-profiles.md)
+select the campaign and mounted animation tables. Keep the existing BG spell sorting and IWD2 dial.

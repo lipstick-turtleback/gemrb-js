@@ -7,6 +7,21 @@ import { iwdee } from "./iwdee.js";
 
 /**
  * @typedef {object} GameProfile
+ * @property {boolean} [selfContainedClock] the animation already paints the whole clock
+ * @property {boolean} [extendedSpellControls] spell and ability selection uses controls 41–43
+ * @property {number} [effectColumns] status icons per row
+ * @property {boolean} [fixedItemPicture] keep the authored item picture origin
+ * @property {boolean} [staticLoadArt] loading artwork is part of the window
+ * @property {boolean} [postDialogue] party dismissal uses POST_DIALOG_FILE
+ * @property {string} [countFont] action button count font
+ * @property {boolean} [animationRates] use the game's movement INIs with its stock rate table
+ * @property {boolean} [largeRealms] use the larger REALMS face
+ * @property {Record<string,number>} [dayParts] day and night token references
+ * @property {boolean} [skillCaptions] take skill captions from skills.2da
+ * @property {boolean} [splitStealth] separate hiding from moving silently
+ * @property {boolean} [fullResistances] show the extended resistance list
+ * @property {boolean} [bioInSpeechTable] use the standard biography slot and editing controls
+ * @property {boolean} [armourLock] armour changes are refused in combat
  * @property {ReadonlySet<string>} corrections ledger ids of the corrections this game takes
  * @property {ReadonlySet<string>} [missingBars] missing scroll bar art that can use the default template
  * @property {Readonly<Record<string, Record<string, {from: string, to: string}>>>} [labelFonts] pack → "window:control" → font substitution

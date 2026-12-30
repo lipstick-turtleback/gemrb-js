@@ -14,7 +14,7 @@ import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { corrects, gameProfile, textRef } from "../games/index.js";
 import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isBG2Demo, isBG2EE, isBlackPits } from "./GameCheck.js";
+import { hasTOB, isBG2Demo, isBG2EE, isBG2OrEE, isBlackPits } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
 
 const next = (svc, script) => () => svc.setNextScript(script);
@@ -90,7 +90,7 @@ export function onLoad(svc) {
 		// through SpriteFromPy (SFB-1, r1968).
 		viewSetBackground(window, "STARTOLD", svc.gs ?? svc);
 	}
-	showCampaignTitle(window, svc, 6, 7);
+	if (isBG2OrEE(svc)) showCampaignTitle(window, svc, 6, 7);
 	if (corrects(svc, "VERSPOT-1")) addWindowVersionLabel(window, svc);
 	else addVersionLabel(window, svc, 450, 640);
 

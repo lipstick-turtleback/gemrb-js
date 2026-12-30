@@ -359,7 +359,7 @@ import { palettesFromImageRows } from "./core/Paperdoll.js";
 import { PathFinderScheduler } from "./core/PathFinderScheduler.js";
 import { Projectile, ProjectileExtension } from "./core/Projectile.js";
 import { ProjectileServer } from "./core/ProjectileServer.js";
-import { createGameSources } from "./core/Resources/game-sources.js";
+import { createGameSources, UNHARDCODED_BY_TYPE } from "./core/Resources/game-sources.js";
 import { decodeTileset } from "./core/Resources/tilesets.js";
 import { canSave, doSaveGame, SaveGameIterator } from "./core/SaveGameIterator.js";
 import {
@@ -401,16 +401,7 @@ import { GAMVersion } from "./core/versions.js";
 import {
 	IWDEE_GUI_ART_SCALE,
 	PSTEE_GUI_ART_SCALE,
-	UNHARDCODED_BG1,
 	UNHARDCODED_BG2,
-	UNHARDCODED_BG2EE,
-	UNHARDCODED_BGEE,
-	UNHARDCODED_HOW,
-	UNHARDCODED_IWD,
-	UNHARDCODED_IWD2,
-	UNHARDCODED_IWDEE,
-	UNHARDCODED_PST,
-	UNHARDCODED_PSTEE,
 	UNHARDCODED_SHARED,
 } from "./data/unhardcoded/index.js";
 import * as ActionsWindowGui from "./GUIScripts/ActionsWindow.js";
@@ -574,6 +565,7 @@ import * as Start2Gui from "./GUIScripts/Start2.js";
 import * as StartOptGui from "./GUIScripts/StartOpt.js";
 import * as TextScreenGui from "./GUIScripts/TextScreen.js";
 import * as AutodetectTestGui from "./GUIScripts/test/Autodetect.js";
+import { gameProfile } from "./games/index.js";
 import { Feat } from "./includes/ie_feats.js";
 import { getCreatureStat, getItemDict } from "./plugins/GUIScript/GUIScript.js";
 import { NullSound } from "./plugins/NullSound/NullSound.js";
@@ -735,12 +727,6 @@ export function panicFleeCore(target, caster, deps) {
 	if (current && current.int2Parameter === 1) target.releaseCurrentAction();
 	target.addActionInFront(action);
 }
-
-/** The strings behind <DAYNIGHT> and <DAYNIGHTALL>, per game (TOKEN-DAY-1; read in its dialog.tlk). */
-const DAY_PART_STRREFS = Object.freeze({
-	bg2ee: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
-	bgee: { day: 24572, night: 24573, morning: 24574, afternoon: 24575, evening: 24576 },
-});
 
 export const GUI_SCRIPT_GAME_DIR = Object.freeze({
 	how: "iwd",
@@ -2123,7 +2109,10 @@ export function createResourceCache(
 			const resText = scheduler.getTextSync(`${resName}.ini`, extToType("ini"));
 			if (resText) resdata = parseIni(resText);
 		}
-		avatarRows = avatarTablesFromUnhardcoded({ ...texts, resdata });
+		avatarRows = avatarTablesFromUnhardcoded(
+			{ ...texts, resdata },
+			UNHARDCODED_BY_TYPE[gameType] ?? UNHARDCODED_SHARED,
+		);
 		return avatarRows;
 	}
 
@@ -2577,11 +2566,8 @@ export function createCharAnimationsFactory(avatarRows, services = {}) {
  * rate, not the inverse PST walkscale. Only replace the inherited stock table, never a mod's table.
  */
 export function createAnimationRateLookup(gameType, scheduler) {
-	const stock = {
-		iwdee: UNHARDCODED_IWDEE,
-		bg2ee: UNHARDCODED_BG2EE,
-		bgee: UNHARDCODED_BGEE,
-	}[gameType];
+	if (!gameProfile({ gameType }).animationRates) return null;
+	const stock = UNHARDCODED_BY_TYPE[gameType];
 	if (!stock) return null;
 	const table = scheduler.getTextSync("MOVERATE", extToType("2da"));
 	if (table !== stock["moverate.2da"]) return null;
@@ -2607,29 +2593,6 @@ export function createAnimationRateLookup(gameType, scheduler) {
 const GUI_ART_SCALE_BY_TYPE = Object.freeze({
 	iwdee: IWDEE_GUI_ART_SCALE,
 	pstee: PSTEE_GUI_ART_SCALE,
-});
-
-const GEMRB_INI_BY_TYPE = Object.freeze({
-	// BG1PROF-1: upstream reads the `gemrb` resref through the mounted `unhardcoded/<GameType>`
-	// source (Interface.cpp:1500 + :395), so bg1's own gemrb.ini is what a bg1 game gets —
-	// RandomBanterDialogs = 1 (bg1/gemrb.ini:143) against bg2's 0 (:144).
-	bg1: UNHARDCODED_BG1,
-	bg2: UNHARDCODED_BG2,
-	// IWD-PROF-1: classic IWD's gemrb.ini is not bg2's — 49 of 112 keys differ, among them
-	// INIConfig (icewind.ini vs baldur.ini, iwd/gemrb.ini:53), StepTime 637 vs 566 (:61),
-	// MaxFXOpcode 265 vs 317 (:64) and HasEXPTABLE 1 vs 0 (:105).
-	iwd: UNHARDCODED_IWD,
-	// UNHARDCODED-HOW-1 (wave 22): HoW's ini is neither bg2's nor iwd's — 49 of its 111 keys
-	// differ from bg2's and 5 from iwd's (how/gemrb.ini:43 MovieFont NORMAL vs REALMS2, :64
-	// MaxFXOpcode 296 vs 265, :70 WindowTitle "Icewind Dale: Heart of Winter", :116
-	// HasSpecificDamageBonus 1 vs 0, :148 SelectiveMagicRes 1 vs 0).
-	how: UNHARDCODED_HOW,
-	bg2ee: UNHARDCODED_BG2EE,
-	iwd2: UNHARDCODED_IWD2,
-	bgee: UNHARDCODED_BGEE,
-	iwdee: UNHARDCODED_IWDEE,
-	pst: UNHARDCODED_PST,
-	pstee: UNHARDCODED_PSTEE,
 });
 
 /**
@@ -2676,7 +2639,7 @@ export function loadGemRBINI(gameType, logger = mainLogger, scheduler = null) {
 			gameType,
 		);
 	}
-	const set = GEMRB_INI_BY_TYPE[gameType];
+	const set = UNHARDCODED_BY_TYPE[gameType];
 	if (!set) {
 		// A type with no vendored set (every upstream directory is keyed since wave 22; a mod or a
 		// future game id is not) keeps BG2's engine setup — what the bg2 fallback gave it before —
@@ -3981,7 +3944,7 @@ export async function bootEngine({
 		hasFeature: hf, // ONE_BYTE_ANIMID mask in the factory floor lookup (CharAnimations.cpp:726–731, w9 A3)
 		// CharAnimations.cpp:421–424 — Exists(BAM, IE_BAM_CLASS_ID, true) before a TWENTYTWO
 		// avatar keeps its two-handed weapon type. GameData owns GameData::Exists (:1844) and
-		// is built after this factory (boot.js:3752), so the seam resolves through the same
+		// is built after this factory (boot.js:3715), so the seam resolves through the same
 		// lazy `actorServices.gameData` the getPalette seam above uses. Without it the port's
 		// `!services.exists?.(…)` read `!undefined` and forced `w = 0` for every such avatar
 		// (wave-18 W18-S5-01).
@@ -4538,7 +4501,7 @@ export async function bootEngine({
 		zeroSpace: getTLKEncoding().zerospace,
 		logger,
 		extraFonts: isAnyEE({ gameType }) ? MESSAGE_LOG_FONTS : [],
-		faceSizes: isBG2EE({ gameType }) || isBGEE({ gameType }) ? EE_FACE_SIZES : {},
+		faceSizes: gameProfile({ gameType }).largeRealms ? EE_FACE_SIZES : {},
 		outlines: isIWD2({ gameType }),
 		western: /1252|8859-1$/.test(getTLKEncoding().encoding),
 	});
@@ -6403,7 +6366,7 @@ export async function bootEngine({
 		getDictionary: (name, def) => dictionary.get(name) ?? def,
 		getTokenDictionary: () => tokenDictionary,
 		getCalendar: () => script?.runtime?.calendar ?? null,
-		dayParts: DAY_PART_STRREFS[gameType] ?? null,
+		dayParts: gameProfile({ gameType }).dayParts ?? null,
 	});
 	tlkImporter.probeEndingNewline();
 
@@ -9197,7 +9160,7 @@ export async function bootEngine({
 	const tooltipBackRef = gameIni.getKeyAsString("resources", "TooltipBack");
 	// Interface.cpp:1537 — `if (!tooltipBG.IsEmpty() && !config.UseAsLibrary)`: a library host builds
 	// no tooltip art at all (TT30-5, r2122). Latent (no shipped caller sets the flag), but it is the
-	// same rule the Start script and the fog renderer already follow (`boot.js:2901`, `boot.js:3110`).
+	// same rule the Start script and the fog renderer already follow (`boot.js:2864`, `boot.js:3073`).
 	if (tooltipBackRef && !config.UseAsLibrary) {
 		const anim = cache.peekBamFactory(tooltipBackRef);
 		if (anim) {
