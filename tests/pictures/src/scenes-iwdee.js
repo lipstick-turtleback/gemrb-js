@@ -111,6 +111,37 @@ const WINDOWS = [
 		...settle(),
 	]),
 
+	// The record sheet and everything behind it, page for page as scenes-bg2ee.js draws
+	// BG2:EE's: the labels are the game's own, so a missing one fails the scene loudly.
+	panel("record", "Character record", key("r")),
+	panel(
+		"record-information",
+		"What a character has done",
+		key("r"),
+		play(200),
+		click("INFORMATION"),
+	),
+	panel("customize", "Customize", key("r"), play(200), click("CUSTOMIZE")),
+	panel("customize-colors", "Other colors", key("r"), play(200), ...clicks("CUSTOMIZE", "COLORS")),
+	panel("customize-sounds", "Another voice", key("r"), play(200), ...clicks("CUSTOMIZE", "SOUNDS")),
+	panel(
+		"customize-script",
+		"Another script",
+		key("r"),
+		play(200),
+		...clicks("CUSTOMIZE", "SCRIPT"),
+	),
+	panel(
+		"customize-biography",
+		"Biography",
+		key("r"),
+		play(200),
+		...clicks("CUSTOMIZE", "BIOGRAPHY"),
+	),
+	panel("export", "Export a character", key("r"), play(200), click("EXPORT")),
+	// A fighter's book has nothing to show; the empty page is the point (GUIMGC:no-spells).
+	panel("no-spells", "The book of a fighter", select(0), key("w")),
+
 	// The two halves of the save system a player meets from the options window, as
 	// scenes-bg2ee.js draws them for BG2:EE.
 	panel("save-game", "Save game", ...options("SAVE GAME")),
@@ -122,6 +153,7 @@ const WINDOWS = [
 	panel("autopause", "Auto-pause settings", ...options("GAMEPLAY", "AUTO-PAUSE")),
 	panel("enhancements", "GemRB enhancements", ...options("GEMRB OPTIONS", "ENHANCEMENTS")),
 	panel("hidden", "Hidden settings", ...options("GEMRB OPTIONS", "HIDDEN OPTIONS")),
+	panel("quit", "Leave the game?", ...options("QUIT GAME")),
 
 	// IWD:EE keeps the book, the portrait and the journal of its own art (IWDPORT-1, IWDINV-1).
 	panel("mage-book", "Mage spells", select(2), key("w")),
