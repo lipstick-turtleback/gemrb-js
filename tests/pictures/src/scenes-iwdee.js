@@ -1,5 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { click, clicks, explore, key, play, scene, select, settle, store } from "./scene-steps.js";
+import {
+	click,
+	clicks,
+	explore,
+	key,
+	play,
+	STAND_STILL,
+	scene,
+	select,
+	settle,
+	store,
+} from "./scene-steps.js";
 
 const panel = (id, title, ...steps) =>
 	scene("iwdee")(`iwdee-${id}`, title, "iwdee-easthaven", [...steps, ...settle()], {
@@ -18,6 +29,13 @@ const scout = (id, title, save, ...steps) =>
 	scene("iwdee")(`iwdee-${id}`, title, save, [select(0), explore, play(500), ...steps], {
 		game: "iwdee",
 	});
+
+/** A gameplay moment in Easthaven with the debug party. */
+const g = (id, title, ...steps) =>
+	scene("iwdee")(`iwdee-${id}`, title, "iwdee-easthaven", [explore, ...steps, ...settle(3000)], {
+		game: "iwdee",
+	});
+
 export const IWDEE = [
 	scout(
 		"find-traps",
@@ -112,4 +130,78 @@ export const IWDEE = [
 		...clicks("CUSTOMIZE", "APPEARANCE"),
 	),
 	panel("journal", "Journal in Easthaven", key("j")),
+
+	// --- Gameplay: combat, spells, dialog ---
+
+	// Skeletons risen in Easthaven: melee combat, attack rolls, damage, death.
+	g(
+		"combat-skeletons",
+		"Skeletons attack in Easthaven",
+		STAND_STILL,
+		{
+			run: (g) => {
+				const { x, y } = g.pcs[0].Pos;
+				const Point = g.pcs[0].Pos.constructor;
+				g.center(new Point(x, y + 80));
+				for (const [i, name] of ["SKELWAR", "SKELARH1", "ZOMBIE"].entries()) {
+					g.act(g.pcs[0], `CreateCreature("${name}",[${x + 120 + i * 60}.${y + 120}],S)`);
+				}
+			},
+		},
+		...settle(5000),
+	),
+
+	// A mage casts at spawned foes: projectile, impact, effect.
+	g(
+		"cast-magic-missile",
+		"Magic missile in Easthaven",
+		STAND_STILL,
+		{
+			run: (g) => {
+				const { x, y } = g.pcs[0].Pos;
+				const Point = g.pcs[0].Pos.constructor;
+				g.center(new Point(x, y + 80));
+				g.act(g.pcs[0], `CreateCreature("SKELWAR",[${x + 200}.${y + 100}],S)`);
+			},
+		},
+		play(500),
+		{
+			run: (g) => {
+				const foe = g.nearestFoe(g.pcs[0]);
+				if (!foe) throw new Error("no foe spawned");
+				foe.setScriptName("CastTarget");
+				g.act(g.pcs[0], 'ForceSpell("CastTarget",WIZARD_MAGIC_MISSILE)');
+			},
+		},
+		...settle(3000),
+	),
+
+	// A priest blesses the party.
+	g(
+		"cast-bless",
+		"A blessing in Easthaven",
+		{
+			run: (g) => {
+				g.act(g.pcs[1], "ForceSpell(Myself,CLERIC_BLESS)");
+			},
+		},
+		...settle(3000),
+	),
+
+	// The death window: a comrade falls.
+	g(
+		"death-window",
+		"A comrade falls in Easthaven",
+		{
+			run: (g) => {
+				const pc = g.pcs[1];
+				pc.setBase(0, 0); // IE_HITPOINTS = 0
+				pc.die(null);
+			},
+		},
+		...settle(3000),
+	),
+
+	// Area map of Easthaven.
+	g("area-map", "The area map of Easthaven", key("m")),
 ];

@@ -40,9 +40,26 @@ const GAMES = {
 
 /** Key UI packs whose windows a player sees in normal play. */
 const KEY_PACKS = [
-	"GUILS", "GUIINV", "GUIREC", "GUIMG", "GUIPR", "GUIOPT", "GUIJRNL", "GUIMA",
-	"GUISTORE", "GUILOAD", "GUISAVE", "START", "START2", "WORLD", "GUIW",
-	"GUIBASE", "GUICG", "GUICHAP", "GUIMOVIE", "GUIPARTY",
+	"GUILS",
+	"GUIINV",
+	"GUIREC",
+	"GUIMG",
+	"GUIPR",
+	"GUIOPT",
+	"GUIJRNL",
+	"GUIMA",
+	"GUISTORE",
+	"GUILOAD",
+	"GUISAVE",
+	"START",
+	"START2",
+	"WORLD",
+	"GUIW",
+	"GUIBASE",
+	"GUICG",
+	"GUICHAP",
+	"GUIMOVIE",
+	"GUIPARTY",
 ];
 
 const args = parseArgs(process.argv.slice(2), {
@@ -111,7 +128,9 @@ for (const [gameType, folder] of Object.entries(GAMES)) {
 				if (typeof c.setText === "function" && !c.queryText?.()) {
 					try {
 						c.setText(`[${c.controlId}]`);
-					} catch { /* read-only control */ }
+					} catch {
+						/* read-only control */
+					}
 				}
 			}
 			const w = Math.max(1, Math.min(win.frame.w, screenW));

@@ -148,7 +148,7 @@
 	],
 	"log": [
 		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [state:Game] EnterGame: no Game module ported for iwdee",
-		"warning: [state:Game] GameExpansion: no Game module ported for iwdee"
+		"warning: [resource:ResourceManager] Couldn't find MOS 'GTRBPCAP'.",
+		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×6)"
 	]
 }

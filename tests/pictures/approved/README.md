@@ -215,5 +215,10 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Priest spells](iwdee-priest-book.webp) · [setup](iwdee-priest-book.json)
 - [Portrait selection](iwdee-portrait.webp) · [setup](iwdee-portrait.json)
 - [Journal in Easthaven](iwdee-journal.webp) · [setup](iwdee-journal.json)
+- [Skeletons attack in Easthaven](iwdee-combat-skeletons.webp) · [setup](iwdee-combat-skeletons.json)
+- [Magic missile in Easthaven](iwdee-cast-magic-missile.webp) · [setup](iwdee-cast-magic-missile.json)
+- [A blessing in Easthaven](iwdee-cast-bless.webp) · [setup](iwdee-cast-bless.json)
+- [A comrade falls in Easthaven](iwdee-death-window.webp) · [setup](iwdee-death-window.json)
+- [The area map of Easthaven](iwdee-area-map.webp) · [setup](iwdee-area-map.json)
 
 <!-- /pictures -->

@@ -354,3 +354,25 @@ test("IWDEE-LOAD-1/DEATHMOVIE-1: the iwdee profile carries its load-screen contr
 	// Classic games keep upstream's "deathand" (no profile override).
 	assert.equal(gameProfile({ gameType: "bg2" }).deathMovie, undefined);
 });
+
+test("IWD-GAME-1: the iwdee profile carries its game-entry behavior (iwd/Game.py)", () => {
+	const ice = gameProfile({ gameType: "iwdee" });
+	// iwd/Game.py:16 — protagonist mode Team (2), not bg2's Yes (1).
+	assert.equal(ice.protagonistMode, "team");
+	// iwd/Game.py:17 — SetSaveDir before the message window.
+	assert.equal(ice.enterGameSaveDir, true);
+	// iwd/Game.py:19 — GamePause(0, 0) after loading the message window.
+	assert.equal(ice.enterGameUnpause, true);
+	// iwd/Game.py:24 — saves upgrade straight to expansion 3 (no ToB chain).
+	assert.equal(ice.expansionLevel, 3);
+	// BG2:EE keeps bg2's Game.py behavior: no profile overrides.
+	const bg2 = gameProfile({ gameType: "bg2ee" });
+	assert.equal(bg2.protagonistMode, undefined);
+	assert.equal(bg2.enterGameSaveDir, undefined);
+	assert.equal(bg2.enterGameUnpause, undefined);
+	assert.equal(bg2.expansionLevel, undefined);
+	// BG1:EE also uses bg2's Game.py (GUI_SCRIPT_GAME_DIR bgee → bg2).
+	const bg1 = gameProfile({ gameType: "bgee" });
+	assert.equal(bg1.protagonistMode, undefined);
+	assert.equal(bg1.expansionLevel, undefined);
+});

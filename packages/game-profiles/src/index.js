@@ -25,6 +25,11 @@ import { iwdee } from "./iwdee.js";
  * @property {string} [deathMovie] party-death movie resref (EE games renamed upstream's "deathand" to "death")
  * @property {Record<string, number|null>} [loadScreenControls] role → control id in the game's GUILS window
  *   (progress, hint, picture); null skips that role with a rule-12 log
+ * @property {string} [protagonistMode] "team" (iwd/Game.py:16 — the whole party must fall) or unset for
+ *   bg2's "yes" (Game.py:22 — the hero's death ends the game)
+ * @property {boolean} [enterGameSaveDir] iwd/Game.py:17 calls GUICommon.SetSaveDir before the message window
+ * @property {boolean} [enterGameUnpause] iwd/Game.py:19 calls GamePause(0, 0) after loading the message window
+ * @property {number} [expansionLevel] iwd/Game.py:24 upgrades saves straight to this level (no ToB chain)
  * @property {ReadonlySet<string>} corrections ledger ids of the corrections this game takes
  * @property {ReadonlySet<string>} [missingBars] missing scroll bar art that can use the default template
  * @property {Readonly<Record<string, Record<string, {from: string, to: string}>>>} [labelFonts] pack → "window:control" → font substitution

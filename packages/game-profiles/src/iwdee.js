@@ -100,6 +100,13 @@ export const iwdee = Object.freeze({
 	// bg2ee's (0/1/2/3). The progress bar stays control 0; the hint label is control 1
 	// (bg2ee uses control 2); the picture moves from bg2ee's control 3 to control 4.
 	loadScreenControls: { progress: 0, hint: 1, picture: 4 },
+	// iwd/Game.py:13–19 — IWD:EE enters the game the IWD way, not bg2's: protagonist mode
+	// Team (the game ends when the whole party falls), SetSaveDir before the message window,
+	// GamePause(0, 0) after, and saves upgrade straight to expansion 3 (iwd/Game.py:22–25).
+	protagonistMode: "team",
+	enterGameSaveDir: true,
+	enterGameUnpause: true,
+	expansionLevel: 3,
 	// IWDDIAL-1: the rectangular hour image protrudes behind the round face.
 	selfContainedClock: true,
 	corrections: new Set([

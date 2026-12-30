@@ -93,7 +93,12 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 			);
 			continue;
 		}
-		if (name in UNHARDCODED_IWDEE_PATCH || name === "randitem.2da" || name === "pictures.2da" || name === "guils.chu")
+		if (
+			name in UNHARDCODED_IWDEE_PATCH ||
+			name === "randitem.2da" ||
+			name === "pictures.2da" ||
+			name === "guils.chu"
+		)
 			continue;
 		const own = UNHARDCODED_BG2EE[name];
 		// BGEE-EQUIP-1: with the one action that the end of the character creation runs
