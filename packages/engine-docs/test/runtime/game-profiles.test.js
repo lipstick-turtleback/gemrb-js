@@ -36,6 +36,7 @@ import {
 	isTOB,
 	usesBG2GUI,
 } from "@gemrb-js/engine/GUIScripts/GameCheck.js";
+import { gameProfile } from "@gemrb-js/engine/games/index.js";
 import { mainLogger } from "@gemrb-js/formats/core/Logging/MainLogger.js";
 import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
 import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
@@ -337,4 +338,19 @@ test("a type without a named set still mounts the shared one (Interface.cpp:349â
 		sharedOverride: shared,
 	});
 	assert.ok(bg2.indexOf("GemRB Override") < bg2.indexOf("shared GemRB Override"));
+});
+
+test("IWDEE-LOAD-1/DEATHMOVIE-1: the iwdee profile carries its load-screen controls and death movie", () => {
+	const ice = gameProfile({ gameType: "iwdee" });
+	// IWDEE-LOAD-1: the GUILS window is BG1:EE's EE-style window (controls 0/1/3/4),
+	// not bg2ee's (0/1/2/3). The LoadScreen script reads these ids from the profile.
+	assert.deepEqual(ice.loadScreenControls, { progress: 0, hint: 1, picture: 4 });
+	// BG2:EE keeps upstream's control ids; no profile override means the script defaults.
+	assert.equal(gameProfile({ gameType: "bg2ee" }).loadScreenControls, undefined);
+	// DEATHMOVIE-1: EE games renamed upstream's "deathand" movie to "death".
+	assert.equal(ice.deathMovie, "death");
+	assert.equal(gameProfile({ gameType: "bg2ee" }).deathMovie, "death");
+	assert.equal(gameProfile({ gameType: "bgee" }).deathMovie, "death");
+	// Classic games keep upstream's "deathand" (no profile override).
+	assert.equal(gameProfile({ gameType: "bg2" }).deathMovie, undefined);
 });
