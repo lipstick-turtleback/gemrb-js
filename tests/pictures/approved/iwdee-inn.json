@@ -58,8 +58,8 @@
 			"id": 5,
 			"type": "Button",
 			"frame": {
-				"x": 22,
-				"y": 18,
+				"x": 273,
+				"y": 645,
 				"w": 80,
 				"h": 70
 			},
@@ -74,8 +74,8 @@
 			"id": 1,
 			"type": "Button",
 			"frame": {
-				"x": 385,
-				"y": 128,
+				"x": 636,
+				"y": 157,
 				"w": 245,
 				"h": 161
 			},
@@ -90,7 +90,7 @@
 			"id": 6,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 669,
 				"w": 71,
 				"h": 48
@@ -106,7 +106,7 @@
 			"id": 7,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 719,
 				"w": 71,
 				"h": 48
@@ -122,7 +122,7 @@
 			"id": 8,
 			"type": "Button",
 			"frame": {
-				"x": 10,
+				"x": 1296,
 				"y": 0,
 				"w": 67,
 				"h": 16
@@ -138,7 +138,7 @@
 			"id": 9,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 619,
 				"w": 71,
 				"h": 48
@@ -165,9 +165,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'GTRBPCAP'.",
-		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×6)"
-	]
+	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
 }

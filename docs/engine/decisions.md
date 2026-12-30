@@ -3,8 +3,7 @@
 The living log holds the most recent entries, oldest first; every older entry
 is preserved verbatim in the [decision-log archive](archive/README.md#decision-logs).
 The latest archive, [2026-12-30](archive/decisions/2026-12-30.md) (the slot-mask
-filter through the zone gate and the clock and chapter tables), ends just before the
-first entry below.
+filter through the zone-script check), ends just before the first entry below.
 
 Append new decisions at the end of this file. Record the reason and authority
 for each decision. Put behavioral detail in the [mechanics pages](../../packages/engine-docs/mechanics/index.md)
@@ -442,77 +441,6 @@ The entries of 2026-12-27 to 2026-12-29 (IWD2's display and windows, the indepen
 sessions in all three Enhanced Editions, the 0.9.6 rebase and the shops) are archived verbatim: see
 [2026-12-27 to 2026-12-29](archive/decisions/2026-12-27-to-2026-12-29.md).
 
-## 2026-12-30 · Read the game's clock and identity, never assume BG2's
-
-Two of the three P2 findings from the [audit](archive/audits/audit-iwdee-zones-generic-ui-2026-12-30.md)
-were the same mistake: a default that quietly stood in for the running game.
-
-The boot already read the game's own `gametime.2da` (Interface.cpp:896–917), but an area animation
-kept the struct it was built with (AreaAnimation.cpp:46–49) and the ARE importer built it with
-nothing, so every animation fell back to the vendored BG2 table. `mapServices.timeStruct` now
-carries the booted clock; a booted IWD:EE animation shares `game.time` by identity, which is the
-only evidence that the seam is live rather than copied.
-
-Game-type detection has to keep booting when an install names no game, so the fallback to `bg2` or
-`bg2ee` stays — but it now says whether it read the type or guessed it, and a guess mounts
-`unhardcoded/shared` alone. Mounting `override/<type>` and `unhardcoded/<type>` on a guess put
-another game's tables above the install's own files, which is exactly the kind of quiet
-substitution rule 15 exists to stop. All three Enhanced Editions read their type, so nothing
-changed for a real install.
-
-The third, `avatars.2da`, was not a defect: the boot has always passed
-`UNHARDCODED_BY_TYPE[gameType]`. Worth recording, because an audit that finds a BG2:EE constant is
-not yet an audit that found a live path — the same lesson as the store pages.
-
-## 2026-12-30 · Prove a zone's scripts compile, not only that its floor drew
-
-A zone that draws says the art resolves. It says nothing about the code behind it, and GemRB reads a
-script lazily on first use (`GameScript::CacheScript`, `GameScript.cpp:1816–1857`), so a missing or
-unreadable `.BCS` is silent until the moment the player triggers it — possibly never, in a test.
-
-`@gemrb-js/zone-check` now asks that question too (`src/scripts.js`, `npm run zones:scripts`): for
-each zone, every script name the ARE and its actors mention — the area's own script, every door,
-region, container and info point, each actor's six ARE stub slots and five CRE slots — goes through
-the game's own `ScriptRuntime`, the same call that fills the cache at run time. Nothing is
-re-implemented and no game is named, so the answer is available for every install.
-
-IWD:EE: 173 zones, 963 different scripts, 10,319 response blocks, **0 without a file**, and 21
-mentions of six-byte placeholders the game ships on purpose. The pinning test accepts an empty
-script only when the file is eight bytes or less, so a real script that mis-parses to no block fails.
-BG1:EE and BG2:EE name their own resref in the ARE header and ship no such `.BCS` for most areas;
-that is game data, recorded as a non-finding rather than chased as a defect.
-
-Two shapes a sweep must never call a defect, both recorded in the [ledger](found-issues.md):
-`ACF_MISSING_OBJECT`/`TF_MISSING_OBJECT` mean `[ANYONE]` (`GameScript.h:71`, `:83`), which every
-IWD:EE trap script carries; and an empty placeholder script is a designer's decision, not a lost
-file.
-
-## 2026-12-30 · Read a game's chapter tables the way the game wrote them
-
-Kuldahar's chapter screen drew an empty wooden plaque over the message window, and the row's first
-explanation — that the area script named the table — was half right: `AR2100.BCS` _does_ issue
-`TextScreen("chptxt1",1)`, but it is the action, not an area-script variable, and the value only
-reaches `startTextScreen` through `Game::TextScreen` / `GetGameString(STR_TEXTSCREEN)`. Logging the
-action's sender named it in one run, after the script sweep had already proven action 199 appears in
-none of the zone-reachable slots.
-
-With the table named, IWD:EE's own data answers the rest: `chptxt1.2da` is a single `DEFAULT` row
-whose two columns are the caption strref (`16203`, "Chapter One") and the narration (`14453`), and
-`chptxt1` is the table for chapter one — the chapter picks the table, not a row. Upstream's
-`Row = Chapter` (`TextScreen.py:126`) reads row 2 of a one-row table and draws nothing, and its
-caption control (`0x10000000`) is BG2's label, where IWD:EE's pages carry the plaque as a button
-(control 4, 690×70 at 174,29, its own text empty).
-
-Both are port deviations under rule 25, cited in `TextScreen.js` and on
-[window-drawing.md](../../packages/engine-docs/mechanics/interface/window-drawing.md#the-chapter-screens-own-layout-iwdee-2026-12-30):
-the `DEFAULT` row when the table has one, and control 4 when the caption label is absent. A table
-without a `DEFAULT` row, and BG2's windows, keep upstream's path exactly. Pinned by
-`gui-textscreen.test.js` and drawn as `iwdee-chapter-one`.
-
-What remains is placement, not content: the narration lands at the right edge of the window instead
-of the CHU's left column, which the [ledger](found-issues.md) records until the original's own
-1366×768 page settles whether that is the anchor or the table.
-
 ## 2026-12-30 · A save's empty preview is upstream's, and now it says so
 
 `DoSaveGame` writes one `PORTRT<i>.bmp` per PC and one preview BMP. The portraits are guarded by
@@ -676,3 +604,20 @@ and the party's marker, which is what the world map is for (`GUIWMAP` centres on
 stale picture was approved because the release check only retakes the short list before a commit, so
 the new one is the first time that scene was drawn since. Pictures retaken 2026-12-30/31: 24 scenes,
 1 changed, 23 the same.
+
+## 2026-12-31 · The IWD:EE Enhancements page keeps eight rows (IWDEEROW-1)
+
+Retaking the IWD:EE set after the measure was fixed is what showed it: `iwdee-enhancements`
+changed by 1,555 pixels, and the new notes named GUIOPT window 10 — the auto-pause window the
+Enhancements page is drawn on. `GUIOPTExtra`'s id map only renumbers rows for `IsIWD1`, which is
+classic `iwd`/`how` (`GameCheck.py:79–82`), so IWD:EE takes the `else` branch: row 8 is the game's
+own 26/27 pair and `DeleteControlsFrom(28)` keeps both (`GUIOPTExtra.py:19–31`, `:370–387`). The
+profile's two-column layout placed seven rows, so the sixth caption (439,273 292×52) was laid
+exactly on the eighth caption (478,273 200×53): the picture printed "Dim dialog replies already
+picked" over "Remember already identified items", the eighth gem kept its 44×44 CHU frame around
+32×32 art, and a click on either the gem or the caption reached the sixth row's button.
+
+The page now places all eight rows. The test (`packages/engine/test/iwdee-enhancements-rows.test.js`)
+checks the pair's numbers and that no two placements overlap, so a seventh row cannot come back
+unnoticed; the picture is retaken. This is the loop the picture check exists for — a scene whose
+stored notes were read after a change instead of only before the commit.

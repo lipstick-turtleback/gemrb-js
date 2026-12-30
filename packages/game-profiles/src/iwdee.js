@@ -4,7 +4,10 @@
 import { EE_BAR_FRAMES, EE_CORRECTIONS, label, textBars } from "./ee.js";
 
 // GUIOPT 10: the help hit area must always follow its caption. The auto-pause
-// columns start on different rows. Enhancements keeps only the first seven.
+// columns start on different rows. Enhancements keeps eight rows: IWD:EE is not
+// IsIWD1 (GameCheck.py:79–82 covers classic `iwd`/`how`), so GUIOPTExtra.py's own
+// id map (:24–31, the `else` branch) gives row 8 the shipped 26/27 pair and the
+// page keeps it.
 const rows = [
 	[1, 17, 5],
 	[2, 18, 6],
@@ -19,7 +22,7 @@ const rows = [
 	[37, 36, 34],
 ];
 function switches(enhancements) {
-	return rows.slice(0, enhancements ? 7 : 11).flatMap(([box, buddy, name], i) => {
+	return rows.slice(0, enhancements ? 8 : 11).flatMap(([box, buddy, name], i) => {
 		const right = i % 2;
 		const x = right ? 743 : 351;
 		const y = enhancements

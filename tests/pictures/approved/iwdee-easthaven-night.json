@@ -44,7 +44,7 @@
 			"id": 6,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 669,
 				"w": 71,
 				"h": 48
@@ -60,7 +60,7 @@
 			"id": 7,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 719,
 				"w": 71,
 				"h": 48
@@ -76,7 +76,7 @@
 			"id": 8,
 			"type": "Button",
 			"frame": {
-				"x": 10,
+				"x": 1296,
 				"y": 0,
 				"w": 67,
 				"h": 16
@@ -92,7 +92,7 @@
 			"id": 9,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 619,
 				"w": 71,
 				"h": 48
@@ -124,8 +124,8 @@
 			"id": 0,
 			"type": "Button",
 			"frame": {
-				"x": 809,
-				"y": 38,
+				"x": 1065,
+				"y": 609,
 				"w": 45,
 				"h": 46
 			},
@@ -140,8 +140,8 @@
 			"id": 3,
 			"type": "Button",
 			"frame": {
-				"x": 809,
-				"y": 90,
+				"x": 1065,
+				"y": 661,
 				"w": 45,
 				"h": 46
 			},
@@ -153,8 +153,6 @@
 	],
 	"log": [
 		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'GTRBPCAP'.",
-		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×6)",
 		"warning: [resource:BAMImporter] MGO2SDE: frame lookup table of 65535 entries at 2076 runs past the end (69143 bytes); using a zero table"
 	]
 }

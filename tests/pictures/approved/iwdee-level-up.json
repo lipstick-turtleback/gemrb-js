@@ -155,7 +155,6 @@
 	],
 	"log": [
 		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×2)",
 		"warning: [resource:BAMImporter] MGO2SDE: frame lookup table of 65535 entries at 2076 runs past the end (69143 bytes); using a zero table",
 		"warning: [resource:ResourceManager] Couldn't find MOS 'HAMT_L'.",
 		"warning: [resource:CHUImporter] GUIREC window 3 control 112: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",

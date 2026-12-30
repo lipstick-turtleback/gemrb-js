@@ -46,8 +46,8 @@
 			"id": 0,
 			"type": "Button",
 			"frame": {
-				"x": 809,
-				"y": 198,
+				"x": 1065,
+				"y": 609,
 				"w": 45,
 				"h": 46
 			},
@@ -62,8 +62,8 @@
 			"id": 3,
 			"type": "Button",
 			"frame": {
-				"x": 809,
-				"y": 250,
+				"x": 1065,
+				"y": 661,
 				"w": 45,
 				"h": 46
 			},
@@ -78,7 +78,7 @@
 			"id": 6,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 669,
 				"w": 71,
 				"h": 48
@@ -94,7 +94,7 @@
 			"id": 7,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 719,
 				"w": 71,
 				"h": 48
@@ -110,7 +110,7 @@
 			"id": 8,
 			"type": "Button",
 			"frame": {
-				"x": 10,
+				"x": 1296,
 				"y": 0,
 				"w": 67,
 				"h": 16
@@ -126,7 +126,7 @@
 			"id": 9,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 619,
 				"w": 71,
 				"h": 48
@@ -155,8 +155,6 @@
 	],
 	"log": [
 		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'GTRBPCAP'.",
-		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×6)",
 		"warning: [resource:INIImporter] Skipping empty section in 'AR4005', entry: 'locals'"
 	]
 }
