@@ -6,7 +6,7 @@
 
 GemRB is where this port started and still the first place to look for a rule. Where the game's own data, art or
 texts show that GemRB is wrong or stops short, the port follows the game (AGENTS.md rule 25). This page lists
-**242 differences**: 201 corrections and 41 additions.
+**243 differences**: 202 corrections and 41 additions.
 
 Each one is marked in the source, has a closed row in the ledger and is held by a test. Differences without all three
 are left out, and so are those whose row was cleared with the older ledger. Some additions are the owner's wishes and
@@ -198,6 +198,7 @@ are no fault of GemRB. The texts are the ledger's: most describe what was wrong 
 | STICKY-MODE-1 | correction | A click on a creature that had just walked on left talk or attack mode on, so the next click did not move the party. Upstream does the same.                                                                                                                                                                                                                                                              | `gamecontrol-input.test.js`            |
 | TARGETPAUSE-1 | correction | "Target gone" also paused when a stranger lost sight of a target.                                                                                                                                                                                                                                                                                                                                         | `r1533-action-useitem-cluster.test.js` |
 | VERNAME-1     | addition   | The Options page showed 0.9.4-js and the title 0.9.5-git, from two constants.                                                                                                                                                                                                                                                                                                                             | `r2084-gemrb-version.test.js`          |
+| WHEELZOOM-1   | correction | The upstream wheel range extended beyond both ends of the zoom menu.                                                                                                                                                                                                                                                                                                                                      | `gamecontrol-input.test.js`            |
 | WOUNDPAUSE-1  | correction | "Wounded" paused one hit late, below 10%, and at every hit after that. once, when health falls below 30%, as string 18033 says.                                                                                                                                                                                                                                                                           | `gui-options.test.js`                  |
 
 ## Windows and text

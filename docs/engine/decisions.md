@@ -510,3 +510,7 @@ The [Docks probe](archive/audits/audit-oracle-lines-2026-12-29.md) confirmed tha
 ## 2026-12-30 · Offer a slot-mask TV filter
 
 Keep the MIT package independent of nativeshvc’s AGPL code. [CRT · Cathode](../../packages/screen-filters/docs/how-it-works.md#crt--cathode) approximates its spatial effects using the existing two-pass interface. GSR remains the default.
+
+## 2026-12-30 · Limit mouse-wheel zoom (WHEELZOOM-1)
+
+Match the wheel to the zoom menu’s endpoints at the owner’s request. Keep the general scale setter unchanged for scripts and saved games. See [interaction](../../packages/engine-docs/mechanics/interface/interaction.md).

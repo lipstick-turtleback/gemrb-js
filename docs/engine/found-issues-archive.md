@@ -8,6 +8,12 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-30T08:51Z · Wheel zoom
+
+| id          | sev | port location                                         | oracle cite                 | finding                                                              | status                                                |
+| ----------- | --- | ----------------------------------------------------- | --------------------------- | -------------------------------------------------------------------- | ----------------------------------------------------- |
+| WHEELZOOM-1 | P4  | input · `packages/engine/src/core/GUI/GameControl.js` | `GameControl.cpp:2487–2507` | The upstream wheel range extended beyond both ends of the zoom menu. | fixed per owner request · `gamecontrol-input.test.js` |
+
 ## 2026-12-29T17:33Z · BG2:EE projectile depth
 
 [Docks probe](archive/audits/audit-oracle-lines-2026-12-29.md) · [Wall masks](../../packages/engine-docs/mechanics/presentation/map-rendering.md)
