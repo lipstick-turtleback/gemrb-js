@@ -2,6 +2,9 @@
 // Measure every element of a window as it is drawn: text that does not fit, elements that leave
 // the window, buttons whose picture and frame differ, and buttons that cover each other. It reads
 // the engine's own drawing (Font::Print returns how many letters it placed), so nothing is guessed.
+// Every box it reports is on the screen: a view's `frame` is measured from its parent's origin
+// (View::SetFrameOrigin), so comparing raw frames would invent overlaps between a subview and the
+// control that holds it, and miss real ones when the parent is not at the window's corner.
 /**
  * Watch the engine's classes and return the measuring function. It stands on its own, so that the
  * picture check can run it inside the page of a game.
@@ -33,12 +36,18 @@ export function createMeasure({ Button, Font, Label, Point }) {
 		return drawn;
 	};
 
-	const box = (c) => ({ x: c.frame.x, y: c.frame.y, w: c.frame.w, h: c.frame.h });
+	/** Where a control sits on the screen, which is the only space two controls can be compared in. */
+	const box = (c) => {
+		const p = c.convertPointToScreen(new Point(0, 0));
+		return { x: p.x, y: p.y, w: c.frame.w, h: c.frame.h };
+	};
 	const overlap = (a, b) => ({
 		w: Math.min(a.x + a.w, b.x + b.w) - Math.max(a.x, b.x),
 		h: Math.min(a.y + a.h, b.y + b.h) - Math.max(a.y, b.y),
 	});
 	const clickable = (c) => c.actions instanceof Map && c.actions.size > 0 && !c.isDisabled?.();
+	/** A scrollbar is a control of its own, drawn over the text area that holds it (ScrollView.cpp). */
+	const isBar = (c) => /ScrollBar$/.test(c.constructor.name);
 
 	/**
 	 * Draw once through `draw` and list what does not fit in `win`.
@@ -65,13 +74,14 @@ export function createMeasure({ Button, Font, Label, Point }) {
 			else if (line > h + 2) add("text taller than its box", control, { text, line, h });
 		}
 		for (const c of all) {
-			const f = c.frame;
+			const f = box(c);
 			if (f.w <= 0 || f.h <= 0) {
 				if (clickable(c)) add("no size", c, {});
 				continue;
 			}
-			if (f.x < 0 || f.y < 0 || f.x + f.w > win.frame.w || f.y + f.h > win.frame.h)
-				add("leaves the window", c, { window: { w: win.frame.w, h: win.frame.h } });
+			const w = { x: win.frame.x, y: win.frame.y, w: win.frame.w, h: win.frame.h };
+			if (f.x < w.x || f.y < w.y || f.x + f.w > w.x + w.w || f.y + f.h > w.y + w.h)
+				add("leaves the window", c, { window: { x: w.x, y: w.y, w: w.w, h: w.h } });
 			const art = c.buttonImages?.find(Boolean);
 			if (art && (Math.abs(art.Frame.w - f.w) > 2 || Math.abs(art.Frame.h - f.h) > 2))
 				add("picture and frame differ", c, { art: { w: art.Frame.w, h: art.Frame.h } });
@@ -85,8 +95,11 @@ export function createMeasure({ Button, Font, Label, Point }) {
 		const buttons = all.filter((c) => clickable(c) && c.frame.w > 0 && c.frame.h > 0);
 		for (const [i, a] of buttons.entries())
 			for (const b of buttons.slice(i + 1)) {
-				if (a.scrollview && /ScrollBar$/.test(b.constructor.name)) continue; // a text area holds its own bar
-				const o = overlap(a.frame, b.frame);
+				// A text area holds its own bar; either one may come first in the window's list.
+				if ((a.scrollview && isBar(b)) || (b.scrollview && isBar(a))) continue;
+				// A control that holds the other one is meant to: the picture sits inside its button.
+				if (a.containsView?.(b) || b.containsView?.(a)) continue;
+				const o = overlap(box(a), box(b));
 				if (o.w > TOUCH && o.h > TOUCH) add("covers another", a, { other: b.controlId, by: o });
 			}
 		return issues;

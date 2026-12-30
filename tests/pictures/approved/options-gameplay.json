@@ -38,8 +38,8 @@
 			"id": 1,
 			"type": "Slider",
 			"frame": {
-				"x": 382,
-				"y": 142,
+				"x": 633,
+				"y": 171,
 				"w": 262,
 				"h": 50
 			},
@@ -55,8 +55,8 @@
 			"id": 2,
 			"type": "Slider",
 			"frame": {
-				"x": 382,
-				"y": 222,
+				"x": 633,
+				"y": 251,
 				"w": 262,
 				"h": 50
 			},
@@ -72,8 +72,8 @@
 			"id": 2,
 			"type": "Slider",
 			"frame": {
-				"x": 382,
-				"y": 222,
+				"x": 633,
+				"y": 251,
 				"w": 262,
 				"h": 50
 			},
@@ -89,8 +89,8 @@
 			"id": 12,
 			"type": "Slider",
 			"frame": {
-				"x": 382,
-				"y": 262,
+				"x": 633,
+				"y": 291,
 				"w": 262,
 				"h": 50
 			},
@@ -106,7 +106,7 @@
 			"id": 9,
 			"type": "Button",
 			"frame": {
-				"x": 568,
+				"x": 819,
 				"y": 442,
 				"w": 263,
 				"h": 74
@@ -122,7 +122,7 @@
 			"id": 12,
 			"type": "Button",
 			"frame": {
-				"x": 261,
+				"x": 512,
 				"y": 176,
 				"w": 400,
 				"h": 499
@@ -133,46 +133,12 @@
 			}
 		},
 		{
-			"window": "GUIOPT 2",
-			"kind": "covers another",
-			"id": 6,
-			"type": "Button",
-			"frame": {
-				"x": 33,
-				"y": 440,
-				"w": 260,
-				"h": 74
-			},
-			"other": 50,
-			"by": {
-				"w": 260,
-				"h": 6
-			}
-		},
-		{
-			"window": "GUIOPT 2",
-			"kind": "covers another",
-			"id": 10,
-			"type": "Button",
-			"frame": {
-				"x": 30,
-				"y": 353,
-				"w": 234,
-				"h": 84
-			},
-			"other": 50,
-			"by": {
-				"w": 234,
-				"h": 36
-			}
-		},
-		{
 			"window": "GUIW10 1",
 			"kind": "picture and frame differ",
 			"id": 6,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 669,
 				"w": 71,
 				"h": 48
@@ -188,7 +154,7 @@
 			"id": 7,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 719,
 				"w": 71,
 				"h": 48
@@ -204,7 +170,7 @@
 			"id": 8,
 			"type": "Button",
 			"frame": {
-				"x": 10,
+				"x": 1296,
 				"y": 0,
 				"w": 67,
 				"h": 16
@@ -220,7 +186,7 @@
 			"id": 9,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 619,
 				"w": 71,
 				"h": 48
@@ -247,5 +213,5 @@
 			}
 		}
 	],
-	"log": []
+	"log": ["warning: [gui:GUI] Progressbar drawn without a cap sprite (×2)"]
 }

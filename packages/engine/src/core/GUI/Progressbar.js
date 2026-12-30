@@ -78,7 +78,17 @@ export class Progressbar extends Control {
 				// every draw of a load screen (rule 21: bounded, no per-frame log growth).
 				if (!this.warnedMissingCap) {
 					this.warnedMissingCap = true;
-					Log(LogLevel.WARNING, "GUI", "Progressbar drawn without a cap sprite");
+					// Name the control (rule 12): a cap that is absent must send the reader to one place.
+					const win = this.getWindow();
+					const pack = win?.firstScriptingRef?.()?.scriptingGroup?.() ?? "no pack";
+					Log(
+						LogLevel.WARNING,
+						"GUI",
+						"Progressbar drawn without a cap sprite ({} window {} control {})",
+						pack,
+						win ? String(win.windowId) : "-",
+						String(this.controlId),
+					);
 				}
 				return;
 			}

@@ -79,3 +79,4 @@ first:
 - [2026-12-18 to 2026-12-19](decisions/2026-12-18-to-2026-12-19.md) — rounds 72 to 99: scripts, the options window, the SDL renderer and allocation, moved out on 2026-12-26
 - [2026-12-22 to 2026-12-23](decisions/2026-12-22-to-2026-12-23.md) — rounds 100 to 134: saves, cutscenes, touch, sharp text and shops, moved out on 2026-12-26
 - [2026-12-27 to 2026-12-29](decisions/2026-12-27-to-2026-12-29.md) — IWD2's display and windows, the independent profiles, the first sessions in all three EE games, the 0.9.6 rebase and the shops, moved out on 2026-12-30
+- [2026-12-30](decisions/2026-12-30.md) — the slot-mask filter, mouse-wheel zoom, the release tags, game identity apart from shared window files, the zone gate and the clock and chapter tables, moved out on 2026-12-31

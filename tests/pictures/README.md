@@ -80,6 +80,7 @@ destinations are reachable after an ambush. Neither result can be read from a st
 | Refuse a new picture            | `git checkout tests/pictures/approved/temple.webp tests/pictures/approved/temple.json` |
 | The page again, no new pictures | `npm run release:check -- --report`                                                    |
 | Go on after a stop              | `npm run release:check -- --since 2026-12-25T19:43`                                    |
+| The notes nobody has judged yet | `npm run pictures:notes`                                                               |
 
 Two games run at once (`--jobs N`); three together can pass the memory guard's 4 GB, which stops everything.
 
@@ -113,6 +114,15 @@ Here an edited file does matter: the page reloads, and the scene is lost.
 frame, and the committed picture shows while the pointer is over the new one. Below each picture is what the engine
 logged and what does not fit in its windows, without what [known issues](../../docs/engine/verification/known-issues.md) explains. Look at every
 changed picture before committing it: the check knows that a picture changed, not whether it is right.
+
+**Notes.** Each picture stores what the measuring tool found while it was drawn (`approved/<id>.json`), so the
+sanity checks can be read back without drawing anything. `npm run pictures:notes` prints the notes that no row of
+[`src/known.js`](src/known.js) explains yet — text cut, text taller than its box, a control that leaves its window, a
+button whose centre does not answer, two buttons that cover each other — one line each with the scene it came from,
+and one line of totals (today: none). `--art` adds the buttons whose art is another size than their frame, `--log` the
+log lines no known issue explains, `--all` the explained ones too, and a scene id or prefix narrows it down. A note
+that is the game's own data goes into `known.js` with its numbers and the file that says so; a note that is not goes
+into the [found-issues ledger](../../docs/engine/found-issues.md) and gets fixed.
 
 ## Why the same moment gives the same picture
 

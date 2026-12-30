@@ -61,30 +61,13 @@
 	"windows": [3, 2, 1, 0],
 	"issues": [
 		{
-			"window": "GUIREC 3",
-			"kind": "covers another",
-			"id": 111,
-			"type": "_ScrollBar",
-			"frame": {
-				"x": 410,
-				"y": 0,
-				"w": 16,
-				"h": 200
-			},
-			"other": 109,
-			"by": {
-				"w": 4,
-				"h": 196
-			}
-		},
-		{
 			"window": "GUIREC 2",
 			"kind": "picture and frame differ",
 			"id": 2,
 			"type": "Button",
 			"frame": {
-				"x": 352,
-				"y": 105,
+				"x": 603,
+				"y": 134,
 				"w": 169,
 				"h": 266
 			},
@@ -99,7 +82,7 @@
 			"id": 6,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 669,
 				"w": 71,
 				"h": 48
@@ -115,7 +98,7 @@
 			"id": 7,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 719,
 				"w": 71,
 				"h": 48
@@ -131,7 +114,7 @@
 			"id": 8,
 			"type": "Button",
 			"frame": {
-				"x": 10,
+				"x": 1296,
 				"y": 0,
 				"w": 67,
 				"h": 16
@@ -147,7 +130,7 @@
 			"id": 9,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 619,
 				"w": 71,
 				"h": 48
@@ -176,8 +159,7 @@
 	],
 	"log": [
 		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [resource:ResourceManager] Couldn't find MOS 'GTRBPCAP'.",
-		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×6)",
+		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×2)",
 		"warning: [resource:BAMImporter] MGO2SDE: frame lookup table of 65535 entries at 2076 runs past the end (69143 bytes); using a zero table",
 		"warning: [resource:ResourceManager] Couldn't find MOS 'HAMT_L'.",
 		"warning: [resource:ResourceManager] Couldn't find MOS 'HFW_L'.",

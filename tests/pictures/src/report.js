@@ -4,7 +4,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { KNOWN_ART } from "./known.js";
+import { KNOWN_ART, KNOWN_STOCK } from "./known.js";
 import { failureOf, PICTURES, ROOT, SHEET } from "./places.js";
 import { SCENES, SETS } from "./scenes.js";
 
@@ -97,8 +97,14 @@ export function describeIssue({ kind, window: win, id, text, shown, room, wide }
 	return `${win} control ${id}: ${kind}${words}${cut}`;
 }
 
+/** The notes a reviewer still has to judge: everything the game's own data does not explain. */
 const describeIssues = (issues) =>
-	issues.filter(({ window: win, id }) => !KNOWN_ART.has(`${win} ${id}`)).map(describeIssue);
+	issues
+		.filter(({ window: win, id }) => {
+			const key = `${win} ${id}`;
+			return !KNOWN_ART.has(key) && !KNOWN_STOCK.has(key);
+		})
+		.map(describeIssue);
 
 const FOLDER = relative(SHEET, PICTURES); // seen from the page
 

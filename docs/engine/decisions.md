@@ -2,9 +2,9 @@
 
 The living log holds the most recent entries, oldest first; every older entry
 is preserved verbatim in the [decision-log archive](archive/README.md#decision-logs).
-The latest archives, [2026-12-13](archive/decisions/2026-12-13.md) and
-[2026-12-14, waves two to seventeen](archive/decisions/2026-12-14-waves-two-to-seventeen.md),
-end just before the first entry below (which is wave eighteen).
+The latest archive, [2026-12-30](archive/decisions/2026-12-30.md) (the slot-mask
+filter through the zone gate and the clock and chapter tables), ends just before the
+first entry below.
 
 Append new decisions at the end of this file. Record the reason and authority
 for each decision. Put behavioral detail in the [mechanics pages](../../packages/engine-docs/mechanics/index.md)
@@ -442,55 +442,6 @@ The entries of 2026-12-27 to 2026-12-29 (IWD2's display and windows, the indepen
 sessions in all three Enhanced Editions, the 0.9.6 rebase and the shops) are archived verbatim: see
 [2026-12-27 to 2026-12-29](archive/decisions/2026-12-27-to-2026-12-29.md).
 
-## 2026-12-30 · Offer a slot-mask TV filter
-
-Keep the MIT package independent of nativeshvc’s AGPL code. [CRT · Cathode](../../packages/screen-filters/docs/how-it-works.md#crt--cathode) approximates its spatial effects using the existing two-pass interface. GSR remains the default.
-
-## 2026-12-30 · Limit mouse-wheel zoom (WHEELZOOM-1)
-
-Match the wheel to the zoom menu’s endpoints at the owner’s request. Keep the general scale setter unchanged for scripts and saved games. See [interaction](../../packages/engine-docs/mechanics/interface/interaction.md).
-
-## 2026-12-30 · Compare the release tags
-
-The [release review](archive/audits/audit-release-delta-2026-12-30.md) found four small changes to adopt in
-[scripting](../../packages/engine-docs/mechanics/scripting/bcs-interpreter.md),
-[party reform](../../packages/engine-docs/mechanics/runtime/tick-loop.md) and
-[spatial audio](../../packages/engine-docs/mechanics/presentation/audio.md).
-Keep the stricter portrait bound and refresh the Docks picture for FLIGHTWALL-1.
-
-## 2026-12-30 · Separate game identity from shared window files
-
-The [profile review](archive/audits/audit-game-profiles-2026-12-30.md) found shared art, table and campaign
-names across different games. Keep [edition data](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md)
-in the profiles, and let [game detection](../../packages/engine-docs/mechanics/runtime/game-profiles.md)
-select the campaign and mounted animation tables. Keep the existing BG spell sorting and IWD2 dial.
-
-## 2026-12-30 · Prove every zone draws, and gate the shared core
-
-The [IWD:EE zone, core and UI audit](archive/audits/audit-iwdee-zones-generic-ui-2026-12-30.md) answered three
-questions that had only ever been answered by parsing.
-
-**A zone is not verified until it has drawn.** The 173 areas of IWD:EE parsed cleanly for rounds while nothing
-had composited one of their floors. `@gemrb-js/zone-check` now asks the host's own question of any install —
-does the ARE load, does the tilemap, is the floor a whole RGBA picture with something painted on it, and does a
-zone without night art keep its day floor — with no game named anywhere in it. The engine's IWD:EE test calls it
-rather than repeating it, and the command line (`npm run zones:audit`) answers for any game. Zones of a game are
-worth only what has been drawn, so no later round claims a zone works from a parse.
-
-**The gate now sees the core.** `check-games` used to watch only `GUIScripts/`, which is why `core/` and
-`plugins/` could carry per-game literals that no gate could name: a sweep found zero `isBG2EE` calls there and
-zero uses of the profile seam, which meant no correction could reach the core at all. The gate now covers all of
-`packages/engine/src` for the edition checks, and refuses a game named in the code of `core/` or `plugins/`
-outright, with a short list of the places where the name is data (the game-type table, the GAM format's
-`extended` field, a data pack naming its own subject) and a count that can only fall.
-
-**A picture that is right can still be useless.** The chapter screen covered the game's message window on
-entering Kuldahar, and the released picture showed an empty wooden plaque over the area — correct to the byte,
-useless to look at. The scene now skips the chapter with the same three steps BG2:EE uses for the Underdark
-(`arrive`), and `npm run pictures:probe` replays a scene step by step and reports the windows, their texts and the
-engine's lines at each one, so the step that put something in the way is named instead of guessed. The chapter
-screen's own blank caption and body is [CHAPTERBODY-1](found-issues.md).
-
 ## 2026-12-30 · Read the game's clock and identity, never assume BG2's
 
 Two of the three P2 findings from the [audit](archive/audits/audit-iwdee-zones-generic-ui-2026-12-30.md)
@@ -691,3 +642,32 @@ stay: measured 2026-12-30, its `chitin.key` holds no `GUILSOP*` resource of any 
 ships `GUILSOP`, so the game's own windows name art it does not have. Pinned by
 `packages/engine/test/chu-createwindow.test.js` and `packages/engine/test/gui-loadwindow.test.js`;
 the accepted-live-line list in `docs/engine/verification/known-issues.md` carries the new text.
+
+## 2026-12-31 · The window measure works in screen pixels, and the pictures judge only new notes (MEASURE-1)
+
+The UI sanity sweep over the 187 picture scenes and the 476-window CHU gallery reports boxes per
+control, and it was comparing each control's own `frame`. A view's frame is measured from its parent's
+origin (`View::SetFrameOrigin`), so the tool invented overlaps that no player can see: BG2:EE's GemRB
+options button is reparented inside the controls logo (`GUIOPTExtra.py:62–64`), and every options
+scene named control 50 lying over the buttons behind the logo. It also exempted a text area's own
+scrollbar in one of the two pair orders only, so `journal`, `level-up` and `level-up-skills` reported
+the bar over the text it belongs to. Both rules now use the screen box
+(`Control::convertPointToScreen`), skip a control that holds the other one, and skip a scrollbar paired
+with its text area in either order (23 of the 54 `covers another` rows were phantom; retaking the 24
+affected scenes left 31). Nothing about drawing changed: 23 of the 24 retaken pictures were byte-same.
+
+The 31 that remain are the games' own CHU rects — sliders authored 262×50 on a 40-pixel pitch, BG1:EE's
+44×44 auto-pause check boxes under 312×53 label buttons, and the world map's four 49×50 buttons around
+its 79×78 compass — and the record window's title is authored 24 pixels high with the 30-pixel `REALMS`
+font. Judging each one again every release is how a sanity report stops being read, so they are listed
+with their numbers and reasons in `tests/pictures/src/known.js` (`KNOWN_STOCK`) beside the older
+`KNOWN_ART` allowlist, and the report keeps only the notes nobody has judged. The missing-cap warning
+of the boot load screen names its pack, window and control for the same reason (`guils window 0 control
+0`); it is accepted and explained in `known-issues.md`.
+
+One picture did change: `world-map`. Its approved drawing dated from 2026-12-26 and showed the map
+scrolled to Athkatla while the scene stands in Umar Hills; the retake shows Umar Hills with its label
+and the party's marker, which is what the world map is for (`GUIWMAP` centres on the active area). The
+stale picture was approved because the release check only retakes the short list before a commit, so
+the new one is the first time that scene was drawn since. Pictures retaken 2026-12-30/31: 24 scenes,
+1 changed, 23 the same.

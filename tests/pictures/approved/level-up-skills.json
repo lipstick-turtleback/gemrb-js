@@ -56,8 +56,8 @@
 			"id": 268435495,
 			"type": "Label",
 			"frame": {
-				"x": 58,
-				"y": 9,
+				"x": 309,
+				"y": 38,
 				"w": 748,
 				"h": 24
 			},
@@ -71,8 +71,8 @@
 			"id": 2,
 			"type": "Button",
 			"frame": {
-				"x": 358,
-				"y": 107,
+				"x": 609,
+				"y": 136,
 				"w": 172,
 				"h": 266
 			},
@@ -87,7 +87,7 @@
 			"id": 6,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 669,
 				"w": 71,
 				"h": 48
@@ -103,7 +103,7 @@
 			"id": 7,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 719,
 				"w": 71,
 				"h": 48
@@ -119,7 +119,7 @@
 			"id": 8,
 			"type": "Button",
 			"frame": {
-				"x": 10,
+				"x": 1296,
 				"y": 0,
 				"w": 67,
 				"h": 16
@@ -135,7 +135,7 @@
 			"id": 9,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 619,
 				"w": 71,
 				"h": 48
@@ -163,6 +163,7 @@
 		}
 	],
 	"log": [
+		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×2)",
 		"warning: [resource:ResourceManager] Couldn't find MOS 'GENMHLFL'.",
 		"warning: [resource:CHUImporter] GUIREC window 3 control 112: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
 		"warning: [resource:CHUImporter] GUIREC window 3 control 113: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
