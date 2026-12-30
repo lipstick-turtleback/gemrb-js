@@ -82,7 +82,12 @@ IWDPLACE-1 follows the installed GUIMG and GUIPR grids. GUIMG.py:106–138 and G
 one strip. Here both pages have eighteen prepared slots in three rows. The mage has 32 known spells on two pages
 while the priest and sorcerer have 24. After a reload, CREImporter.cpp:883–888 asks for S.
 If this small portrait is missing, IWDPORT-1 fits the actor's larger portrait in the party bar
-(PortraitWindow.py:374–375). The original actor references stay intact. GUIREC 18 and GUICG 11 share a 210 × 330 opening. Both custom portrait pages
+(PortraitWindow.py:374–375). The original actor references stay intact. The same correction fills
+the saves: IWD:EE ships only `_L` (420 × 660) and `_M` portraits, never the `_S` that
+`Actor::CopyPortrait(1)` names (`Actor.cpp:6518–6525`), so `DoSaveGame`'s `PORTRT<i>.bmp` came out
+missing and the load window's six frames stayed empty. Where the profile takes IWDPORT-1 the save
+writer falls back to the large portrait, written at its true size as upstream asks
+(`SaveGameIterator.cpp:437–440`); every other game keeps upstream's result byte for byte. GUIREC 18 and GUICG 11 share a 210 × 330 opening. Both custom portrait pages
 put the lists below the pictures. Journal tab captions use the local string numbers (GUIJRNL.py:48–74).
 See [options](../interface/options-window.md) for IWDOPT-1.
 

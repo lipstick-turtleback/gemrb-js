@@ -8472,6 +8472,13 @@ export async function bootEngine({
 	const saveServices = () => ({
 		game,
 		gameNameResRef,
+		// Port correction (rule 25, IWDPORT-1): upstream writes `CopyPortrait(true)`, the small
+		// portrait (SaveGameIterator.cpp:431), which a game that ships only `_L`/`_M` (IWD:EE)
+		// does not have — its slots then carry no portrait and its load screen draws empty frames.
+		// The games are named in the profile, as for the HUD's PartyReform portraits.
+		savePortraitFallback: gameProfile({ gameType }).corrections.has("IWDPORT-1")
+			? (pc) => pc?.copyPortrait?.(false) ?? null
+			: undefined,
 		cachePath: CachePath,
 		hasEEEffects: gamOptions.enhancedEdition,
 		swapoutArea: writeCachedArea,

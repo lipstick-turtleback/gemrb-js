@@ -131,14 +131,14 @@ open by design and one is gated:
 | #   | Divergence                                                                                                     | Status today                                                                                                                                 |
 | --- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | D1  | `bootEngine` armed `Start` even with `config.UseAsLibrary` set (r2281)                                         | **fixed r2282** — `if (!config.UseAsLibrary) interfaceSetNextScript("Start")` (`boot.js:2933`); `r2282-dev-start.test.js`                    |
-| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`boot.js:9265–9268`), and `clearNextScript` survives only for headless drivers (D5)   |
+| D2  | Dev entries built the game in host code and **erased** the armed script (`clearNextScript`)                    | **fixed r2282** — the host arms `armDevStart` instead (`boot.js:9272–9275`), and `clearNextScript` survives only for headless drivers (D5)   |
 | D3  | `?save=` loaded the GAM from host code before any frame ran                                                    | **fixed r2287** — the recipe names a slot, the engine queues it and `HandleFlags` reads it in `QF_LOADGAME` (`pumpLoadGame`, `boot.js:8843`) |
 | D4  | Two loops: `runMenus`'s pre-game loop, then the host's game frame loop; area load happens between them         | **open** — `packages/host/src/menus.js:63,69` then `packages/host/src/frame-loop.js`                                                         |
 | D5  | Headless tests and soak probes must call `clearNextScript()` or the first `updateGameLoop` runs `Start.OnLoad` | **open by design** — `boot.js:9123` (`clearNextScript`, "hosts use armDevStart")                                                             |
 | D6  | A game type whose `Start` is not ported falls back to bg2's `Start`, which refuses → the pre-game loop waits   | **open, gated** — `hasStartFlow()` (`boot.js:1114`, exposed to the host at `boot.js:9279`) lets the host refuse by name instead of waiting   |
 
 A load into a running game replaces it, as `LoadGame` does in GemRB, all or none (`Interface.cpp:2512–2625`). The engine's
-`loadSavedGame` (`boot.js:8763`) keeps the one `Game` object and empties it only after every file of the save has been read (RELOAD-1).
+`loadSavedGame` (`boot.js:8770`) keeps the one `Game` object and empties it only after every file of the save has been read (RELOAD-1).
 A failure is logged as `Unable to load game.` and thrown on, so that the flag pump drops the queued follow-up actions
 (`Interface.js:4131–4132`). The page restarts its session for a load instead.
 

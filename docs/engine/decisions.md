@@ -626,3 +626,42 @@ without a `DEFAULT` row, and BG2's windows, keep upstream's path exactly. Pinned
 What remains is placement, not content: the narration lands at the right edge of the window instead
 of the CHU's left column, which the [ledger](found-issues.md) records until the original's own
 1366×768 page settles whether that is the anchor or the table.
+
+## 2026-12-30 · A save's empty preview is upstream's, and now it says so
+
+`DoSaveGame` writes one `PORTRT<i>.bmp` per PC and one preview BMP. The portraits are guarded by
+`if (portrait)` (`SaveGameIterator.cpp:426–435`), but the preview is **not**: `outfile.Create(...)`
+runs and then `im->PutImage(&outfile, std::move(preview))` returns before the header when there is no
+sprite (`:444–447`, `BMPWriter/BMPWriter.cpp:17`). A save with no screenshot therefore leaves a
+zero-byte `<GameName>.bmp` — and `IsSaveGame` _requires_ that file before it will list the slot
+(`SaveGameIterator.cpp:236`), so removing it would hide the save from the load screen. A first attempt
+at "write no picture it does not have" did exactly that and turned `r2136`'s "the slot is listed"
+red; the create stays.
+
+What the port adds is the log rule 12 asks for: a null sprite now says
+`no sprite for <file>: an empty preview is written, as upstream's null PutImage leaves it`, a failed
+create or `putImage` names its reason, and `packages/engine/test/save-preview-write.test.js` pins the
+empty file, the slot it keeps listed, and that a real sprite's bytes reach the disk. This is also why
+`npm run saves -- build <id>` writes `BALDUR.bmp` at 0 bytes: the debug-save builder has no video
+driver, so `Actor.copyPortrait(true)` and the driver screenshot both answer null (r2136). The one
+question left is what a _harness_ save contains, kept in the [ledger](found-issues.md).
+
+## 2026-12-30 · IWD:EE's saves carry portraits again (IWDPORT-1)
+
+The save/load window of the IWD:EE picture set drew six empty frames where BG2:EE's show the
+party. Measured cause, not a layout fault: `DoSaveGame` writes `CopyPortrait(true)`, i.e. the
+**small** portrait (`Actor.cpp:6518–6525`, `SaveGameIterator.cpp:431`), and IWD:EE ships none —
+its `chitin.key` holds `HMF_L` (420 × 660) and `HMF_M` (169 × 266) for every portrait, never
+`HMF_S`. Upstream therefore writes no `PORTRT<i>.bmp` for that game and the load window has nothing
+to draw. The party bar already solves exactly this with the profile correction `IWDPORT-1`
+(`PortraitWindow.py:374–375`, `partyPortrait`), so the save writer takes the same correction
+through a boot seam (`savePortraitFallback`): with the profile's `IWDPORT-1` the writer falls back
+to the large portrait, saved at its **true size** as upstream asks of whatever it writes
+(`:437–440`); without the seam the result is upstream's, byte for byte — which `r2136` keeps pinned
+for BG2:EE. The engine core learns nothing about IWD:EE (rule 15): it asks for a fallback and the
+profile, in `boot.js`, decides whether there is one.
+
+The empty preview file is a separate, faithful result and is documented in the entry above. `_M`
+would make the slot smaller (169 × 266 ≈ 135 KB against 830 KB) and stays open with IWE-7's owner
+decision. Pinned by `packages/engine/test/iwdee-save-portraits.test.js`; drawn as
+`iwdee-save-game` / `iwdee-load-game`.
