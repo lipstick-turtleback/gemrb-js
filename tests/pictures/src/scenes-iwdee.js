@@ -148,6 +148,9 @@ const WINDOWS = [
 const PLACES = [
 	place("easthaven", "Easthaven by day, under the first snow", "iwdee-easthaven"),
 	place("kuldahar", "Kuldahar under the great tree", "iwdee-kuldahar", ...arrive),
+	// The chapter's own screen, the way the game meets a player who comes into Kuldahar:
+	// `chptxt1.2da`'s caption and narration over the area (CHAPTERBODY-1).
+	place("chapter-one", "Chapter One, over Kuldahar", "iwdee-kuldahar"),
 	place("dragonseye", "The depths of Dragon's Eye", "iwdee-dragonseye"),
 	place("severed-hand", "The Severed Hand, crowded and dark", "iwdee-severed-hand"),
 	// The same tiles at another hour: IWD:EE has no night art, so only the light changes.

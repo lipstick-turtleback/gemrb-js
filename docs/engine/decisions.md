@@ -600,3 +600,29 @@ Two shapes a sweep must never call a defect, both recorded in the [ledger](found
 `ACF_MISSING_OBJECT`/`TF_MISSING_OBJECT` mean `[ANYONE]` (`GameScript.h:71`, `:83`), which every
 IWD:EE trap script carries; and an empty placeholder script is a designer's decision, not a lost
 file.
+
+## 2026-12-30 · Read a game's chapter tables the way the game wrote them
+
+Kuldahar's chapter screen drew an empty wooden plaque over the message window, and the row's first
+explanation — that the area script named the table — was half right: `AR2100.BCS` _does_ issue
+`TextScreen("chptxt1",1)`, but it is the action, not an area-script variable, and the value only
+reaches `startTextScreen` through `Game::TextScreen` / `GetGameString(STR_TEXTSCREEN)`. Logging the
+action's sender named it in one run, after the script sweep had already proven action 199 appears in
+none of the zone-reachable slots.
+
+With the table named, IWD:EE's own data answers the rest: `chptxt1.2da` is a single `DEFAULT` row
+whose two columns are the caption strref (`16203`, "Chapter One") and the narration (`14453`), and
+`chptxt1` is the table for chapter one — the chapter picks the table, not a row. Upstream's
+`Row = Chapter` (`TextScreen.py:126`) reads row 2 of a one-row table and draws nothing, and its
+caption control (`0x10000000`) is BG2's label, where IWD:EE's pages carry the plaque as a button
+(control 4, 690×70 at 174,29, its own text empty).
+
+Both are port deviations under rule 25, cited in `TextScreen.js` and on
+[window-drawing.md](../../packages/engine-docs/mechanics/interface/window-drawing.md#the-chapter-screens-own-layout-iwdee-2026-12-30):
+the `DEFAULT` row when the table has one, and control 4 when the caption label is absent. A table
+without a `DEFAULT` row, and BG2's windows, keep upstream's path exactly. Pinned by
+`gui-textscreen.test.js` and drawn as `iwdee-chapter-one`.
+
+What remains is placement, not content: the narration lands at the right edge of the window instead
+of the CHU's left column, which the [ledger](found-issues.md) records until the original's own
+1366×768 page settles whether that is the anchor or the table.

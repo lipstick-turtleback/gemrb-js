@@ -1,6 +1,6 @@
 # Release pictures
 
-What this engine draws in 209 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
+What this engine draws in 210 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
 states a player meets, and places, talk, spells and fights. They are the expected drawings of
 `npm run release:check`, which sets up each moment the same way, draws it again and fails when a picture differs.
 
@@ -221,6 +221,7 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [The area map of Easthaven](iwdee-area-map.webp) · [setup](iwdee-area-map.json)
 - [Easthaven by day, under the first snow](iwdee-easthaven.webp) · [setup](iwdee-easthaven.json)
 - [Kuldahar under the great tree](iwdee-kuldahar.webp) · [setup](iwdee-kuldahar.json)
+- [Chapter One, over Kuldahar](iwdee-chapter-one.webp) · [setup](iwdee-chapter-one.json)
 - [The depths of Dragon's Eye](iwdee-dragonseye.webp) · [setup](iwdee-dragonseye.json)
 - [The Severed Hand, crowded and dark](iwdee-severed-hand.webp) · [setup](iwdee-severed-hand.json)
 - [Easthaven after dark](iwdee-easthaven-night.webp) · [setup](iwdee-easthaven-night.json)

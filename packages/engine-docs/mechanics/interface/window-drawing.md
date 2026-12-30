@@ -429,6 +429,34 @@ are pinned: the derivation from synthetic header gaps in
 (35 packs: 34 × 28 bytes, `WORLD` = 36) in
 [the BG2:EE one](../../test/interface/window-drawing.bg2ee.test.js).
 
+## The chapter screen's own layout (IWD:EE, 2026-12-30)
+
+Each game's `GUICHAP` is its own set of pages, and IWD:EE's are the chapter paintings
+`GUICHP0B…GUICHP8B` — window `N` is chapter `N`, four controls each:
+
+| control | role                                                     | rect (window 1) |
+| ------- | -------------------------------------------------------- | --------------- |
+| 0       | `DONE` button                                            | 518,688 232×44  |
+| 2       | the narration `TextArea`                                 | 28,158 345×398  |
+| 3       | `REPLAY` button                                          | 276,688 233×44  |
+| 4       | the caption plaque, a **button** whose own text is empty | 174,29 690×70   |
+
+BG2's window instead gives the caption a **label** at the scripting ref `0x10000000`, which is what
+`TextScreen.py:113–116` asks for; IWD:EE has no such label, so the plaque stayed blank and the
+chapter's text never reached the screen. Two port deviations fix that, both keyed to the data and
+recorded in the [ledger](../../../../docs/engine/found-issues.md) as `CHAPTERBODY-1`:
+
+- the caption goes to control 4 when the label is absent (`TextScreen.js`, the plaque's own
+  `textStrRef` is 0);
+- the table row is the `DEFAULT` row when the table has one, because IWD:EE keeps **one table per
+  chapter** (`chptxt1.2da` is a single `DEFAULT` row: caption strref `16203` "Chapter One", narration
+  `14453`) and the chapter picks the table, not a row — `AR2100.BCS` issues `TextScreen("chptxt1",1)`
+  on entering Kuldahar. Upstream's `Row = Chapter` (`TextScreen.py:126`) reads row 2 of a one-row
+  table and draws nothing.
+
+Pinned by [the text-screen test](../../../../packages/engine/test/gui-textscreen.test.js) ("IWD:EE's one-row chptxt table
+shows its caption and narration") and drawn as the `iwdee-chapter-one` picture.
+
 ## Frames are whole pixels (FRACFRAME-1)
 
 `Region` holds ints upstream, so a script's `SetPos` cannot place a control at y 575.4. The port's numbers can.
