@@ -103,3 +103,39 @@ LoadScreen.js:74, GUIOPTExtra.js:212.
 197 hardcoded strrefs in flat GUIScripts not going through `textRef()`; 103 do use
 `textRef()`. 342 unmapped strref differences BG1:EE vs BG2:EE (many false positives —
 dialog text, not UI labels). `tools/ui-texts.mjs` (`npm run games:texts`) lists them.
+
+---
+
+## Update — fixes landed (b21e6ed61)
+
+### IWDEE-LOAD-1 — FIXED
+
+Override `guils.chu` in the IWD:EE composition with BG1:EE's EE-style window
+(1024×768, controls 0/1/3/4). Add `loadScreenControls` profile property
+(`{ progress: 0, hint: 1, picture: 4 }` for iwdee). LoadScreen.js reads control
+ids from the profile and null-checks every lookup (rule 12). Verified via
+`tools/repro-shots.mjs`: IWD:EE loading is now 1024×768, matching BG1:EE.
+Remaining: `GTRBPCAP` MOS missing (progress bar cap, minor cosmetic).
+
+### DEATHMOVIE-1 — FIXED
+
+EE games renamed upstream's `deathand` to `death`. Added `deathMovie` profile
+property; EE profiles set `"death"`. GUIWORLD.js reads it.
+
+### DEATHMOS-1 / DEATHBAM-1 — game-data issues, faithfully handled
+
+Both are faithful reproductions of upstream behavior, already logged per rule 12:
+
+- DEATHMOS-1: upstream CHUImporter::GetWindow checks `if (mos)` before GetSprite2D
+  (CHUImporter.cpp:415–420), sets null background when missing. CHU references
+  GUIDEATH; games ship GUDEATH0. A resource-alias profile property could fix the
+  visual — owner design decision.
+- DEATHBAM-1: upstream AnimationFactory::GetFrame returns nullptr for out-of-range
+  indices (AnimationFactory.cpp:44–55), silent. Port reproduces + logs. CHU
+  references GUIWSMB frame 2; BAM has 2 frames (0–1).
+
+### Screenshot reproduction tool
+
+`tools/repro-shots.mjs` renders loading + death windows for bg2ee/bgee/iwdee to
+PNG + manifest.json with control geometry and diagnostics. Re-run after changes;
+git diff on PNGs shows what moved.
