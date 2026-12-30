@@ -577,3 +577,26 @@ changed for a real install.
 The third, `avatars.2da`, was not a defect: the boot has always passed
 `UNHARDCODED_BY_TYPE[gameType]`. Worth recording, because an audit that finds a BG2:EE constant is
 not yet an audit that found a live path — the same lesson as the store pages.
+
+## 2026-12-30 · Prove a zone's scripts compile, not only that its floor drew
+
+A zone that draws says the art resolves. It says nothing about the code behind it, and GemRB reads a
+script lazily on first use (`GameScript::CacheScript`, `GameScript.cpp:1816–1857`), so a missing or
+unreadable `.BCS` is silent until the moment the player triggers it — possibly never, in a test.
+
+`@gemrb-js/zone-check` now asks that question too (`src/scripts.js`, `npm run zones:scripts`): for
+each zone, every script name the ARE and its actors mention — the area's own script, every door,
+region, container and info point, each actor's six ARE stub slots and five CRE slots — goes through
+the game's own `ScriptRuntime`, the same call that fills the cache at run time. Nothing is
+re-implemented and no game is named, so the answer is available for every install.
+
+IWD:EE: 173 zones, 963 different scripts, 10,319 response blocks, **0 without a file**, and 21
+mentions of six-byte placeholders the game ships on purpose. The pinning test accepts an empty
+script only when the file is eight bytes or less, so a real script that mis-parses to no block fails.
+BG1:EE and BG2:EE name their own resref in the ARE header and ship no such `.BCS` for most areas;
+that is game data, recorded as a non-finding rather than chased as a defect.
+
+Two shapes a sweep must never call a defect, both recorded in the [ledger](found-issues.md):
+`ACF_MISSING_OBJECT`/`TF_MISSING_OBJECT` mean `[ANYONE]` (`GameScript.h:71`, `:83`), which every
+IWD:EE trap script carries; and an empty placeholder script is a designer's decision, not a lost
+file.

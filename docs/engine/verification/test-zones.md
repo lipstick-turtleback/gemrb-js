@@ -61,6 +61,42 @@ therefore draws its day floor at night, which the test pins for all of them.
 | AR1102 | 0 / 0 / 0 / 14                    | dungeon                      | regions only; the trap and trigger set        |
 | AR6005 | 30 / 1 / 25 / 19                  | interior                     | many containers indoors                       |
 
+### Every script IWD:EE names compiles (2026-12-30)
+
+Drawing a zone is half of it: an area whose own script is a broken file, or a door whose script the
+install does not have, draws perfectly and then does nothing when the player walks through it. GemRB
+reads a script lazily on first use (`GameScript::CacheScript`, `GameScript.cpp:1816–1857`), so a
+missing file stays silent until the moment it would have run.
+
+`npm run zones:scripts -- --game "<install>"` asks the question up front for **every script name a
+zone mentions** — the area's own script, every door, region, container and info point, and each
+actor's six ARE stub slots and five CRE slots — through the game's own `ScriptRuntime`, which is the
+same call that fills the script cache at run time. Pinned for IWD:EE by
+`GRB_TEST_IWDEE=1 npm run test:files -- packages/engine/test/iwdee-scripts.test.js`.
+
+| install | zones | different scripts | response blocks | no file answers | empty placeholders |
+| ------- | ----: | ----------------: | --------------: | --------------: | -----------------: |
+| IWD:EE  |   173 |               963 |          10,319 |               0 |                 21 |
+| BG2:EE  |   423 |             2,061 |          23,766 |             106 |                 20 |
+| BG1:EE  |   520 |               908 |          11,567 |             330 |                  5 |
+
+Two kinds of answer are **not** defects, and the sweep says them apart:
+
+- **Empty placeholders.** Six-byte `.BCS` files a game ships on purpose (IWD:EE has thirteen of
+  them: `EFTROLG`, `SHVGARDN`, `KEDNCRM0`, …). The test accepts only a file of eight bytes or less
+  that compiles to no block; anything bigger is a mis-read and fails.
+- **Names no file answers, in BG1:EE and BG2:EE.** Those two games write the area's own resref into
+  the ARE header's script field (`AR0002` names `AR0002`), and ship no `.BCS` by that name for most
+  of them; BG2:EE also carries stray literal values in a few entity slots (`OH6500`'s eighth
+  container names `"0"`). GemRB resolves these the same way the port does — one logged "Script file
+  not found" and a no-op — so they are game data, not a port defect. IWD:EE, which names only files
+  it ships, is the first install where the answer is zero.
+
+`ACF_MISSING_OBJECT` / `TF_MISSING_OBJECT` are not findings either: the parser sets them when the
+object line was empty (`ParseBCS.cpp:138`, `:267`) and they mean `[ANYONE]` — "someone did this" —
+which has the same signature as no object but is not the same thing (`GameScript.h:71`, `:83`).
+IWD:EE's hundred trap scripts that carry the flag run perfectly.
+
 ### Testable IWD:EE zones (2026-12-11)
 
 Live debug-party boots pass for the areas below. Each one loads, renders and runs its area

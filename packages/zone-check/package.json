@@ -9,11 +9,13 @@
 		"test": "gemrb-test --project zone-check --only"
 	},
 	"bin": {
-		"gemrb-zones": "./bin/zones.js"
+		"gemrb-zones": "./bin/zones.js",
+		"gemrb-scripts": "./bin/scripts.js"
 	},
 	"exports": {
 		".": "./src/index.js",
-		"./boot": "./src/boot.js"
+		"./boot": "./src/boot.js",
+		"./scripts": "./src/scripts.js"
 	},
 	"sideEffects": false,
 	"dependencies": {

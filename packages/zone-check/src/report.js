@@ -71,3 +71,60 @@ export function summary(sweep, of = "this install") {
 export function json(payload) {
 	return `${JSON.stringify(payload, null, "\t")}\n`;
 }
+
+/**
+ * One line per zone for a script sweep.
+ *
+ * The columns are the zone, how many scripts it names (how many of them are different files), the
+ * response blocks those files add up to, and what went wrong.
+ *
+ * @param {import("./scripts.js").ScriptArea[]} areas
+ * @returns {string}
+ */
+export function scriptTable(areas) {
+	const rows = [["zone", "scripts", "distinct", "stubs", "blocks", "verdict"]];
+	for (const area of areas) {
+		rows.push([
+			area.ref,
+			String(area.mentions),
+			String(area.distinct),
+			String(area.stubs?.length ?? 0),
+			String(area.blocks),
+			area.ok ? "ok" : area.problems.map((problem) => `${problem.step}: ${problem.why}`).join("; "),
+		]);
+	}
+	const widths = rows[0].map((_, column) =>
+		Math.max(...rows.map((row) => [...row[column]].length)),
+	);
+	return rows
+		.map((row) =>
+			row
+				.map((cell, column) => (column === row.length - 1 ? cell : cell.padEnd(widths[column])))
+				.join("  ")
+				.trimEnd(),
+		)
+		.join("\n");
+}
+
+/**
+ * What a script sweep found, in one paragraph.
+ *
+ * A missing script and an empty one are said apart: the first is a file the install or the port lost,
+ * the second is a placeholder a designer shipped on purpose.
+ *
+ * @param {{areas: import("./scripts.js").ScriptArea[], ok: number, failed: import("./scripts.js").ScriptArea[], distinct: number, blocks: number, missing: string[], empty: string[]}} sweep
+ * @param {string} [of] the install's name
+ * @returns {string}
+ */
+export function scriptSummary(sweep, of = "this install") {
+	const lines = [
+		`${sweep.areas.length} zones in ${of}: ${sweep.ok} name only scripts that compile, ${sweep.failed.length} did not`,
+		`${sweep.distinct} different scripts, ${sweep.blocks} response blocks`,
+	];
+	if (sweep.missing.length) lines.push(`${sweep.missing.length} scripts no file answers:`);
+	for (const what of sweep.missing) lines.push(`  ${what}`);
+	if (sweep.empty.length)
+		lines.push(`${sweep.empty.length} scripts compile to no block (placeholders):`);
+	for (const what of sweep.empty) lines.push(`  ${what}`);
+	return lines.join("\n");
+}

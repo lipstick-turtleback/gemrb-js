@@ -103,6 +103,23 @@ export function gameFrame(asked) {
 	return GAME_FRAME;
 }
 
+/**
+ * The engine's own ticks per second, for `GemRB_GetGameTime`'s division (GUIScript.cpp:4793–4799).
+ *
+ * It comes from the running game's `gametime.2da` by way of the booted `TimeStruct`
+ * (Interface.cpp:896–917), so the host must not carry a number of its own: a host default of 15
+ * was BG2's, and silently gave any other game the wrong game time (rule 5).
+ */
+export function ticksPerSecond(eng) {
+	const known = eng?.game?.time?.defaultTicksPerSec ?? eng?.time?.defaultTicksPerSec ?? 0;
+	if (known > 0) return known;
+	mainLogger.warning(
+		"GUI",
+		"the engine has no TimeStruct yet; game time cannot be divided into seconds",
+	);
+	return 0;
+}
+
 export function createSaveWindowServices(eng, saves, runSave) {
 	const unavailable = (operation, name) => {
 		mainLogger.warning("GUI", `Save window ${operation} unavailable for '{}'`, name);
@@ -642,7 +659,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		isTOB: isTOB(gameProbe),
 		// GemRB_GetGameTime (GUIScript.cpp:4793–4799) divides the tick clock by
 		// defaultTicksPerSec; the engine clock here is ticks.
-		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
+		getGameTime: () => {
+			const ticks = ticksPerSecond(eng);
+			return ticks > 0 ? Math.trunc(eng.game.gameTime / ticks) : 0;
+		},
 		// GemRB.PlaySound (GUIScript.cpp:3739–3752) routes Records voice previews to speech.
 		// GemRB.PlaySound (GUIScript.cpp:3739–3752) — defsound.2da index, GUI channel.
 		playDefaultSound: (index) => eng.scriptRuntime?.playDefaultSound?.(index) ?? false,
@@ -694,7 +714,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// Game::SetTimedEvent (Game.cpp:1678–1706) — RestPress's RealRestPress delay.
 		// GemRB_GetGameTime (GUIScript.cpp:4793–4799) divides the tick clock by
 		// defaultTicksPerSec; the engine clock here is ticks.
-		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
+		getGameTime: () => {
+			const ticks = ticksPerSecond(eng);
+			return ticks > 0 ? Math.trunc(eng.game.gameTime / ticks) : 0;
+		},
 		// GemRB.RestParty (GUIScript.cpp:11617–11655): the { Error, ErrorMsg, Cutscene } dict.
 		restParty: ({ checks, dream, hp }) => eng.guiScript.restParty(checks, dream, hp),
 		runRestScripts: () => eng.guiScript.runRestScripts(),

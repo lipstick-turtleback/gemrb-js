@@ -16,4 +16,12 @@ export {
 	sameSurface,
 } from "./audit.js";
 export { bootInstall, resolveInstall } from "./boot.js";
-export { json, summary, table } from "./report.js";
+export { json, scriptSummary, scriptTable, summary, table } from "./report.js";
+export {
+	auditScripts,
+	auditZoneScripts,
+	measureScript,
+	namesAScript,
+	scriptRuntimeOf,
+	slotsOf,
+} from "./scripts.js";
