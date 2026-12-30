@@ -20,10 +20,10 @@ import { failureOf, PICTURES } from "./places.js";
 import { describeSetup, pretty } from "./setup.js";
 import { holdTheClock, holdTheDice } from "./stage.js";
 
-const TODAY = Date.UTC(2026, 0, 1, 12); // every scene starts at the same moment
+export const TODAY = Date.UTC(2026, 0, 1, 12); // every scene starts at the same moment
 
 /** A window with the scene's size, clock and dice still to come. The settings are for the web page; the bare one has them itself. */
-async function openPage(chromium, profile, [width, height]) {
+export async function openPage(chromium, profile, [width, height]) {
 	const context = await chromium.launchPersistentContext(profile, {
 		viewport: { width, height },
 		args: LAUNCH_ARGS,
@@ -40,7 +40,7 @@ async function openPage(chromium, profile, [width, height]) {
 }
 
 /** The bare page knows only `scenario` and `frame`; the rest switches off what the web page adds. */
-const address = (url, game, query) =>
+export const address = (url, game, query) =>
 	`${url}/?${new URLSearchParams({
 		game,
 		shader: "off",
@@ -54,7 +54,7 @@ const address = (url, game, query) =>
 	})}`;
 
 /** Build the save and return its address: the page would go there itself. */
-async function buildSave(chromium, profile, url, game, id) {
+export async function buildSave(chromium, profile, url, game, id) {
 	const { context, page } = await openPage(chromium, profile, [1366, 768]);
 	try {
 		const ready = addressWith(page, "save");
@@ -66,7 +66,7 @@ async function buildSave(chromium, profile, url, game, id) {
 }
 
 /** Somebody speaks: answer with the first line, and press Enter for Continue, until they are done. */
-async function hearOut(page) {
+export async function hearOut(page) {
 	const speaks = () => page.evaluate(() => (window.__grbControl.getDialogueFlags() & 1) !== 0);
 	let presses = 0;
 	while (await speaks()) {
@@ -78,7 +78,7 @@ async function hearOut(page) {
 }
 
 /** Run one step of a scene: the player's hands, the clock, or a function inside the page. */
-async function runStep(page, step) {
+export async function runStep(page, step) {
 	const [verb, value] = Object.entries(step)[0];
 	const point = async (at) =>
 		Array.isArray(at) ? at : page.evaluate((wanted) => window.__stage.find(wanted), at);

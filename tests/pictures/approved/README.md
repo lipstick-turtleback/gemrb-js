@@ -198,9 +198,6 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 
 ## IWD:EE
 
-- [Searching near a trapped offering box](iwdee-find-traps.webp) · [setup](iwdee-find-traps.json)
-- [Hiding in the shadows in Easthaven](iwdee-stealth.webp) · [setup](iwdee-stealth.json)
-- [Picking Erevain's pockets at the inn](iwdee-pickpocket.webp) · [setup](iwdee-pickpocket.json)
 - [A fighter's equipment in Kuldahar](iwdee-inventory.webp) · [setup](iwdee-inventory.json)
 - [Conlan's smithy, choosing a purchase](iwdee-shop.webp) · [setup](iwdee-shop.json)
 - [Identification at the smithy](iwdee-identify.webp) · [setup](iwdee-identify.json)
@@ -215,10 +212,21 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Priest spells](iwdee-priest-book.webp) · [setup](iwdee-priest-book.json)
 - [Portrait selection](iwdee-portrait.webp) · [setup](iwdee-portrait.json)
 - [Journal in Easthaven](iwdee-journal.webp) · [setup](iwdee-journal.json)
+- [The area map of Easthaven](iwdee-area-map.webp) · [setup](iwdee-area-map.json)
+- [Easthaven by day, under the first snow](iwdee-easthaven.webp) · [setup](iwdee-easthaven.json)
+- [Kuldahar under the great tree](iwdee-kuldahar.webp) · [setup](iwdee-kuldahar.json)
+- [The depths of Dragon's Eye](iwdee-dragonseye.webp) · [setup](iwdee-dragonseye.json)
+- [Searching near a trapped offering box](iwdee-find-traps.webp) · [setup](iwdee-find-traps.json)
+- [Hiding in the shadows in Easthaven](iwdee-stealth.webp) · [setup](iwdee-stealth.json)
+- [Picking Erevain's pockets at the inn](iwdee-pickpocket.webp) · [setup](iwdee-pickpocket.json)
 - [Skeletons attack in Easthaven](iwdee-combat-skeletons.webp) · [setup](iwdee-combat-skeletons.json)
 - [Magic missile in Easthaven](iwdee-cast-magic-missile.webp) · [setup](iwdee-cast-magic-missile.json)
 - [A blessing in Easthaven](iwdee-cast-bless.webp) · [setup](iwdee-cast-bless.json)
 - [A comrade falls in Easthaven](iwdee-death-window.webp) · [setup](iwdee-death-window.json)
-- [The area map of Easthaven](iwdee-area-map.webp) · [setup](iwdee-area-map.json)
+- [Conlan speaks at the smithy](iwdee-dialog-conlan.webp) · [setup](iwdee-dialog-conlan.json)
+- [Erevain speaks at the inn](iwdee-dialog-erevain.webp) · [setup](iwdee-dialog-erevain.json)
+- [The bar at the Easthaven inn](iwdee-inn-bar.webp) · [setup](iwdee-inn-bar.json)
+- [Arundel speaks in Easthaven](iwdee-dialog-arundel.webp) · [setup](iwdee-dialog-arundel.json)
+- [IWD:EE: three magic missiles cross Easthaven](iwdee-cast-missiles.webp) · [setup](iwdee-cast-missiles.json)
 
 <!-- /pictures -->

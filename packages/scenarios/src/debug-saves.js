@@ -66,6 +66,48 @@ export const IWDEE_RECIPES = Object.freeze([
 		at: [530, 282],
 		hour: 22,
 	},
+	{
+		...scouts,
+		id: "iwdee-inn-entry",
+		about: "Entering the Easthaven inn from the street (game entrance FR1000)",
+		area: "AR1008",
+		at: [383, 659],
+		hour: 22,
+	},
+
+	{
+		...scouts,
+		id: "iwdee-kuldahar",
+		about: "Kuldahar, under the great tree by day",
+		area: "AR2100",
+		level: 6,
+	},
+	{
+		id: "iwdee-dragonseye",
+		about: "The depths of Dragon's Eye: its doors, its traps and its troves",
+		area: "AR9714",
+		party: ["Brogan", "Aelis", "Selune", "Pip"],
+		level: 7,
+		quiet: true,
+		member: {
+			Brogan: { portrait: "HMF_" },
+			Aelis: { portrait: "DFF_" },
+			Selune: { portrait: "HFW_" },
+			Pip: { portrait: "HAMT_" },
+		},
+	},
+	{
+		...scouts,
+		id: "iwdee-foes",
+		about: "Skeletons and a zombie risen in Easthaven, for a spell to be aimed at",
+		area: "AR1000",
+		quiet: true,
+		enemies: [
+			{ ref: "SKELWAR", at: [240, -60] },
+			{ ref: "SKELARH1", at: [280, 40] },
+			{ ref: "ZOMBIE", at: [330, -10] },
+		],
+	},
 
 	{
 		id: "iwdee-conlan",

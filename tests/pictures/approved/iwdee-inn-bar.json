@@ -1,0 +1,179 @@
+{
+	"id": "iwdee-inn-bar",
+	"set": "iwdee",
+	"title": "The bar at the Easthaven inn",
+	"game": "iwdee",
+	"save": "iwdee-inn-entry",
+	"recipe": {
+		"party": ["Pip", "Brogan", "Aelis", "Selune"],
+		"level": 6,
+		"gold": 415,
+		"member": {
+			"Pip": {
+				"portrait": "HAMT_",
+				"stats": {
+					"IE_TRAPS": 80,
+					"IE_PICKPOCKET": 75,
+					"IE_HIDEINSHADOWS": 95,
+					"IE_STEALTH": 95
+				}
+			},
+			"Brogan": {
+				"portrait": "HMF_"
+			},
+			"Aelis": {
+				"portrait": "DFF_"
+			},
+			"Selune": {
+				"portrait": "HFW_"
+			}
+		},
+		"id": "iwdee-inn-entry",
+		"about": "Entering the Easthaven inn from the street (game entrance FR1000)",
+		"area": "AR1008",
+		"at": [383, 659],
+		"hour": 22
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g, i) => g.select(g.pcs[i])",
+			"with": 0
+		},
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"play": 500
+		},
+		{
+			"run": "(g) => { // The Innkeeper is the non-party actor closest to the party at the entrance. const pc = g.pcs[0]; const npcs = g.area.actors.filter((a) => !a.InParty); if (npcs.length === 0) throw new Error(\"no NPCs in AR1008\"); npcs.sort( (a, b) => Math.hypot(a.Pos.x - pc.Pos.x, a.Pos.y - pc.Pos.y) - Math.hypot(b.Pos.x - pc.Pos.x, b.Pos.y - pc.Pos.y), ); const nearest = npcs[0]; g.center({ x: (pc.Pos.x + nearest.Pos.x) / 2, y: (pc.Pos.y + nearest.Pos.y) / 2, }); }"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 3000
+		}
+	],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 0,
+			"type": "Button",
+			"frame": {
+				"x": 809,
+				"y": 38,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 3,
+			"type": "Button",
+			"frame": {
+				"x": 809,
+				"y": 90,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		}
+	],
+	"log": [
+		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'GTRBPCAP'.",
+		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×6)"
+	]
+}

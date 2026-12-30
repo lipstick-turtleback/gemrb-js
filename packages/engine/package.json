@@ -20,6 +20,7 @@
 	},
 	"devDependencies": {
 		"@gemrb-js/platform-node": "*",
-		"@gemrb-js/test-kit": "*"
+		"@gemrb-js/test-kit": "*",
+		"@gemrb-js/zone-check": "*"
 	}
 }

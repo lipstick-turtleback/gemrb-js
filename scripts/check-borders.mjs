@@ -39,6 +39,7 @@ export const MAY_USE = {
 	sdl: [],
 	upscalers: [],
 	"test-kit": [],
+	"zone-check": ["engine", "formats", "platform-node", "test-kit"],
 };
 
 const CODE = /\.(?:m?js|jsx)$/;

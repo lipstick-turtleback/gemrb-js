@@ -1,0 +1,183 @@
+{
+	"id": "iwdee-dialog-conlan",
+	"set": "iwdee",
+	"title": "Conlan speaks at the smithy",
+	"game": "iwdee",
+	"save": "iwdee-conlan",
+	"recipe": {
+		"id": "iwdee-conlan",
+		"about": "Kuldahar, trading equipment with Conlan at the smithy",
+		"area": "AR2103",
+		"party": ["Brogan", "Aelis", "Selune", "Pip"],
+		"level": 4,
+		"gold": 738,
+		"member": {
+			"Brogan": {
+				"portrait": "HMF_",
+				"items": [
+					["AX1H01", 0],
+					["SW1H07", 0],
+					["BOW05", 0],
+					["AROW01", 18],
+					["POTN08", 2],
+					["SW1H02", 0]
+				]
+			},
+			"Aelis": {
+				"portrait": "DFF_"
+			},
+			"Selune": {
+				"portrait": "HFW_"
+			},
+			"Pip": {
+				"portrait": "HAMT_"
+			}
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g, i) => g.select(g.pcs[i])",
+			"with": 0
+		},
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"play": 500
+		},
+		{
+			"run": "(g) => { const conlan = g.area.actors.find((a) => !a.InParty && a.getName().startsWith(\"Conlan\")); if (!conlan) throw new Error(\"Conlan not found in AR2103\"); const pc = g.pcs[0]; g.center({ x: (pc.Pos.x + conlan.Pos.x) / 2, y: (pc.Pos.y + conlan.Pos.y) / 2, }); }"
+		},
+		{
+			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
+			"with": [0, "StartDialogOverride(\"DCONLAN\",Myself,0,0,0)"]
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 4000
+		}
+	],
+	"windows": [12, 1, 0, 9, 3],
+	"issues": [
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 0,
+			"type": "Button",
+			"frame": {
+				"x": 809,
+				"y": 198,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 3,
+			"type": "Button",
+			"frame": {
+				"x": 809,
+				"y": 250,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'GTRBPCAP'.",
+		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×6)"
+	]
+}

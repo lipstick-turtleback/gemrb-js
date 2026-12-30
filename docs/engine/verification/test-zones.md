@@ -28,6 +28,39 @@ A separate headless check loaded `PLAT01.ITM` from the local archives.
 Placing it in an actor's armor slot selected the plate sound family
 and balanced the item cache across eight repeated lookups.
 
+### Every zone of IWD:EE draws (2026-12-30)
+
+`chitin.key` indexes **173 ARE resources** and every one of them now loads _and_ composites a
+floor: `GRB_TEST_IWDEE=1 npm run test:files -- packages/engine/test/iwdee-zones.test.js`
+(ARE + WED + entity sections, then `composeAreaView`'s floor, its size and that something is
+painted on it) and `npm run zones:audit -- --game "Icewind Dale Enhanced Edition"` for the same
+verdict outside the tests. The whole set is measured from the shipped data, never a list:
+
+```sh
+npm run areas:census -- --game "Icewind Dale Enhanced Edition" --all   # what a zone holds
+npm run zones:audit  -- --game "Icewind Dale Enhanced Edition"         # does it load and draw
+```
+
+IWD:EE is a **single-tilemap game**: it ships 173 WEDs and not one whose name ends in `N`, so no
+area carries `EXTENDED_NIGHT` (0x40) and the `{wed}N` swap is never taken. Every day/night area
+therefore draws its day floor at night, which the test pins for all of them.
+
+| area   | actors / doors / chests / regions | type bits                    | good for                                      |
+| ------ | --------------------------------- | ---------------------------- | --------------------------------------------- |
+| AR2100 | 16 / 12 / 0 / 20                  | outdoor                      | Kuldahar; `SpawnIni`, and the chapter screen  |
+| AR1000 | 23 / 14 / 0 / 24                  | outdoor + daynight + weather | Easthaven; the largest outdoor set            |
+| AR3501 | 64 / 7 / 9 / 24                   | dungeon                      | the Vale of Shadows; traps and secret doors   |
+| AR3600 | 1 / 0 / 0 / 5                     | outdoor + daynight + weather | snow exterior, own music (MX3600)             |
+| AR2103 | 1 / 0 / 1 / 1                     | interior                     | the Kuldahar smithy; a store in a small room  |
+| AR1008 | 2 / 0 / 3 / 1                     | interior                     | the Easthaven inn; talk, a bar and containers |
+| AR4005 | 104 / 16 / 21 / 46                | dungeon                      | the Severed Hand; crowds in a dungeon         |
+| AR9714 | 178 / 32 / 59 / 48                | dungeon                      | Dragon's Eye; the biggest set in the game     |
+| AR9800 | 65 / 1 / 16 / 27                  | dungeon                      | many containers, few doors                    |
+| AR9200 | 90 / 1 / 8 / 16                   | outdoor + daynight + weather | a crowded exterior                            |
+| AR9801 | 64 / 0 / 11 / 12                  | interior                     | a crowded interior                            |
+| AR1102 | 0 / 0 / 0 / 14                    | dungeon                      | regions only; the trap and trigger set        |
+| AR6005 | 30 / 1 / 25 / 19                  | interior                     | many containers indoors                       |
+
 ### Testable IWD:EE zones (2026-12-11)
 
 Live debug-party boots pass for the areas below. Each one loads, renders and runs its area

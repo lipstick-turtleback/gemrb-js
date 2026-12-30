@@ -3,9 +3,13 @@
 // Keeps what is special to one game out of the shared code
 // (packages/engine-docs/mechanics/runtime/per-game-corrections.md).
 //
-//   game checks:  `isBG2EE(…)`, `isBGEE(…)` and `isIWDEE(…)` in the GUI scripts are upstream's own. A file may
-//                 have as many as today (`GAME_CHECKS`), never more: a correction of ours goes in the profile of its
-//                 game and is asked for with `corrects(svc, "ID")`.
+//   game checks:  `isBG2EE(…)`, `isBGEE(…)` and `isIWDEE(…)` are upstream's own, and upstream keeps them in the
+//                 GUI scripts. A file may have as many as today (`GAME_CHECKS`), never more, and the engine's
+//                 core and plugins may have none at all: a correction of ours goes in the profile of its game and
+//                 is asked for with `corrects(svc, "ID")`.
+//   game names:   a game named in the code of `core/` or `plugins/` (a `"bg2ee"` compared, returned or looked up)
+//                 is the other way one game gets written into the shared engine. `GAME_NAMES` holds the few
+//                 places that must, with the reason, and a count that can only fall.
 //   profiles:     code outside the profile package imports `games/index.js` only, never the profile of one game.
 //   corrections:  an id that the code asks for is in a profile, and an id in a profile is asked for.
 
@@ -21,6 +25,7 @@ const SOURCES = [
 	"apps/game",
 ];
 const GAMES = "packages/game-profiles/src/";
+const ENGINE = "packages/engine/src/";
 const SCRIPTS = "packages/engine/src/GUIScripts/";
 
 /** Checks for one Enhanced Edition in the shared scripts today. Lower a number when one goes; never raise it. */
@@ -36,8 +41,47 @@ const GAME_CHECKS = new Map(
 		"Start2.js": 1,
 	}).map(([file, count]) => [SCRIPTS + file, count]),
 );
+// boot.js assembles the GameCheck facade the GUI scripts read (`isBG2EE: isBG2EE(probe)`), which is
+// what GemRB's own GUIScript init does. It is the one place outside the scripts that may ask.
+GAME_CHECKS.set(ENGINE + "boot.js", 2);
 
 const uncommented = (text) => text.replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm, "");
+
+/**
+ * Game names the engine's core and plugins may still say, and why.
+ *
+ * Seeded from the code as it stands (2026-12-30) so that only a fall is possible. Each entry is a
+ * place where the name is *data*, not a decision about a game: the registry's own table, and the
+ * GAM format's extended-header variant, which the format defines and upstream compares to as well.
+ * @type {Map<string, {most: number, why: string}>}
+ */
+const GAME_NAMES = new Map(
+	Object.entries({
+		"packages/engine/src/core/Resources/game-sources.js": {
+			most: 5,
+			why: "the game-type registry itself: the names are the keys of the table it chooses from",
+		},
+		"packages/engine/src/boot.js": {
+			most: 5,
+			why: "the guards that refuse a folder that is not the game it claims, naming which one is missing",
+		},
+		"packages/engine/src/plugins/GAMImporter/GAMImporter.js": {
+			most: 2,
+			why: "`extended` is a GAM format field upstream compares to as well (GAMImporter.cpp)",
+		},
+		"packages/engine/src/data/unhardcoded/iwdee.js": {
+			most: 1,
+			why: "a data pack naming the game whose tables it holds; the name is its subject",
+		},
+		"packages/engine/src/data/unhardcoded/pstee.js": {
+			most: 2,
+			why: "as above: the corrections of one game's tables say which game they differ from",
+		},
+	}),
+);
+
+/** The type strings a game is known by. Anything else is a resource name, not a game. */
+const GAME_NAME = /\b(?:bg1|bg2|bgee|bg1ee|bg2ee|iwd|iwd2|iwdee|iwd2ee|pst|pstee|tob)\b/;
 
 /**
  * @param {{path: string, text: string}[]} files sources, with their path in the repository
@@ -66,7 +110,26 @@ export function problems(files, allowed = GAME_CHECKS) {
 			if (file !== "index")
 				found.push(`${path} imports games/${file}.js; ask games/index.js instead`);
 		}
-		if (!path.startsWith(SCRIPTS) || path.endsWith("/GameCheck.js")) continue;
+		// A game named in the engine's own core or plugins: the shared engine, not one game's corner.
+		if (path.startsWith(ENGINE) && !path.startsWith(SCRIPTS)) {
+			// An exact type string (`=== "bg2ee"`, `return "bg2"`), not a path that happens to
+			// contain one: a resource name is not a decision about a game.
+			const named = [...code.matchAll(/"([a-z0-9]{3,7})"/g)]
+				.map(([, text]) => text)
+				.filter((text) => GAME_NAME.test(text));
+			const allowedNames = GAME_NAMES.get(path)?.most ?? 0;
+			if (named.length > allowedNames) {
+				found.push(
+					`${path} names a game ${named.length} times (${[...new Set(named)].join(", ")}), ${allowedNames} allowed: the shared engine asks the profile, it does not name the game`,
+				);
+			} else if (named.length < allowedNames) {
+				found.push(
+					`${path} names a game ${named.length} times: lower its number from ${allowedNames}`,
+				);
+			}
+		}
+		if (path.endsWith("/GameCheck.js")) continue;
+		if (!path.startsWith(ENGINE)) continue;
 		const count = [...code.matchAll(/\b(?:isBG2EE|isBGEE|isIWDEE)\(/g)].length;
 		const most = allowed.get(path) ?? 0;
 		if (count > most) {

@@ -529,3 +529,29 @@ The [profile review](archive/audits/audit-game-profiles-2026-12-30.md) found sha
 names across different games. Keep [edition data](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md)
 in the profiles, and let [game detection](../../packages/engine-docs/mechanics/runtime/game-profiles.md)
 select the campaign and mounted animation tables. Keep the existing BG spell sorting and IWD2 dial.
+
+## 2026-12-30 · Prove every zone draws, and gate the shared core
+
+The [IWD:EE zone, core and UI audit](archive/audits/audit-iwdee-zones-generic-ui-2026-12-30.md) answered three
+questions that had only ever been answered by parsing.
+
+**A zone is not verified until it has drawn.** The 173 areas of IWD:EE parsed cleanly for rounds while nothing
+had composited one of their floors. `@gemrb-js/zone-check` now asks the host's own question of any install —
+does the ARE load, does the tilemap, is the floor a whole RGBA picture with something painted on it, and does a
+zone without night art keep its day floor — with no game named anywhere in it. The engine's IWD:EE test calls it
+rather than repeating it, and the command line (`npm run zones:audit`) answers for any game. Zones of a game are
+worth only what has been drawn, so no later round claims a zone works from a parse.
+
+**The gate now sees the core.** `check-games` used to watch only `GUIScripts/`, which is why `core/` and
+`plugins/` could carry per-game literals that no gate could name: a sweep found zero `isBG2EE` calls there and
+zero uses of the profile seam, which meant no correction could reach the core at all. The gate now covers all of
+`packages/engine/src` for the edition checks, and refuses a game named in the code of `core/` or `plugins/`
+outright, with a short list of the places where the name is data (the game-type table, the GAM format's
+`extended` field, a data pack naming its own subject) and a count that can only fall.
+
+**A picture that is right can still be useless.** The chapter screen covered the game's message window on
+entering Kuldahar, and the released picture showed an empty wooden plaque over the area — correct to the byte,
+useless to look at. The scene now skips the chapter with the same three steps BG2:EE uses for the Underdark
+(`arrive`), and `npm run pictures:probe` replays a scene step by step and reports the windows, their texts and the
+engine's lines at each one, so the step that put something in the way is named instead of guessed. The chapter
+screen's own blank caption and body is [CHAPTERBODY-1](found-issues.md).

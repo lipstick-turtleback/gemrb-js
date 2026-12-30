@@ -1,5 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
+// The picture check's scenes of IWD:EE: the small set `iwdee`, as scenes-bg1ee.js is for `bg1`.
+//
+// One factory applies the game once, the way `one()` does in scenes-bg1ee.js, and the rest of
+// the file is read top to bottom in the order the set is drawn: the game's own windows first,
+// then places, then what a player does in them. The ids are the file names of the approved
+// pictures, so they are never renamed; a scene's `save` is a recipe of packages/scenarios, and
+// `expected` names the window that must be on the screen when the picture is taken.
+
 import {
+	act,
+	cast,
 	click,
 	clicks,
 	explore,
@@ -12,31 +22,111 @@ import {
 	store,
 } from "./scene-steps.js";
 
+/** A scene of this game, and nothing else of it: the id keeps the `iwdee-` prefix the pictures are named with. */
+const one = (id, title, save, steps, more) =>
+	scene("iwdee")(`iwdee-${id}`, title, save, steps, { ...more, game: "iwdee" });
+
+/**
+ * A window of the game's own, opened from the debug party's place in Easthaven. `firstRun` wipes
+ * the settings kept in the page, so the picture does not depend on what an earlier scene chose.
+ */
 const panel = (id, title, ...steps) =>
-	scene("iwdee")(`iwdee-${id}`, title, "iwdee-easthaven", [...steps, ...settle()], {
-		game: "iwdee",
-		firstRun: true,
-	});
-const options = (id, title, ...buttons) =>
-	panel(id, title, key("o"), play(200), ...clicks(...buttons));
+	one(id, title, "iwdee-easthaven", [...steps, ...settle()], { firstRun: true });
 
+/** The game's options, page by page: the key, then the buttons of the pages asked for. */
+const options = (...pages) => [key("o"), play(200), ...clicks(...pages)];
+
+/** The smithy in Kuldahar: the store is the game's own, and `expected` is the window it opens. */
 const smithy = (id, title, expected, ...steps) =>
-	scene("iwdee")(`iwdee-${id}`, title, "iwdee-conlan", [...steps, ...settle()], {
-		game: "iwdee",
-		expected,
-	});
+	one(id, title, "iwdee-conlan", [...steps, ...settle()], { expected });
+
+/** A thief at work: the first member selected, the area explored, then what is asked of them. */
 const scout = (id, title, save, ...steps) =>
-	scene("iwdee")(`iwdee-${id}`, title, save, [select(0), explore, play(500), ...steps], {
-		game: "iwdee",
-	});
+	one(id, title, save, [select(0), explore, play(500), ...steps]);
 
-/** A gameplay moment in Easthaven with the debug party. */
+/** A gameplay moment in Easthaven with the debug party, with time to let it play out. */
 const g = (id, title, ...steps) =>
-	scene("iwdee")(`iwdee-${id}`, title, "iwdee-easthaven", [explore, ...steps, ...settle(3000)], {
-		game: "iwdee",
-	});
+	one(id, title, "iwdee-easthaven", [explore, ...steps, ...settle(3000)]);
 
-export const IWDEE = [
+/**
+ * A place whose chapter opens with a film, or with text, when the party comes in: skip it.
+ *
+ * The same three steps scenes-bg2ee.js uses for the Underdark and Watcher's Keep. Without them the
+ * picture is the chapter screen — a wooden plaque with no words on it, the game's own message window
+ * hidden behind it — which is right to the byte and useless to look at.
+ */
+const arrive = [play(4000), key("Escape"), play(2000)];
+
+/** A place seen as a player first sees it: explored, the pointer out of the way, then what stays. */
+const place = (id, title, save, ...steps) =>
+	one(id, title, save, [explore, ...steps, ...settle(3000)]);
+
+// ---------------------------------------------------------------------------------------------
+// The game's own windows, in the states a player meets them
+// ---------------------------------------------------------------------------------------------
+
+const WINDOWS = [
+	smithy("inventory", "A fighter's equipment in Kuldahar", "GUIINV 2", key("i")),
+	smithy(
+		"shop",
+		"Conlan's smithy, choosing a purchase",
+		"GUISTORE 2",
+		...store("KUSMITH"),
+		click(2, 6),
+		click(2, 13),
+	),
+	smithy(
+		"identify",
+		"Identification at the smithy",
+		"GUISTORE 4",
+		...store("KUSMITH"),
+		click(3, 2),
+		click(4, 13),
+	),
+	smithy("shop-item", "Inspecting plate armor at Conlan's", "GUISTORE 12", ...store("KUSMITH"), {
+		right: { win: 2, id: 5 },
+	}),
+
+	panel("gameplay", "Gameplay settings", ...options("GAMEPLAY")),
+	panel("options", "Options in Easthaven", ...options()),
+	panel("feedback", "Feedback settings", ...options("GAMEPLAY", "FEEDBACK")),
+	panel("autopause", "Auto-pause settings", ...options("GAMEPLAY", "AUTO-PAUSE")),
+	panel("enhancements", "GemRB enhancements", ...options("GEMRB OPTIONS", "ENHANCEMENTS")),
+	panel("hidden", "Hidden settings", ...options("GEMRB OPTIONS", "HIDDEN OPTIONS")),
+
+	// IWD:EE keeps the book, the portrait and the journal of its own art (IWDPORT-1, IWDINV-1).
+	panel("mage-book", "Mage spells", select(2), key("w")),
+	panel("priest-book", "Priest spells", select(1), key("p")),
+	panel(
+		"portrait",
+		"Portrait selection",
+		key("r"),
+		play(200),
+		...clicks("CUSTOMIZE", "APPEARANCE"),
+	),
+	panel("journal", "Journal in Easthaven", key("j")),
+	one("area-map", "The area map of Easthaven", "iwdee-easthaven", [
+		explore,
+		key("m"),
+		...settle(3000),
+	]),
+];
+
+// ---------------------------------------------------------------------------------------------
+// Places: the Vale, Easthaven, Kuldahar, and the depths the campaign leads through
+// ---------------------------------------------------------------------------------------------
+
+const PLACES = [
+	place("easthaven", "Easthaven by day, under the first snow", "iwdee-easthaven"),
+	place("kuldahar", "Kuldahar under the great tree", "iwdee-kuldahar", ...arrive),
+	place("dragonseye", "The depths of Dragon's Eye", "iwdee-dragonseye"),
+];
+
+// ---------------------------------------------------------------------------------------------
+// What a thief, a fighter and a mage do: searching, hiding, stealing, fighting, casting, dying
+// ---------------------------------------------------------------------------------------------
+
+const GAMEPLAY = [
 	scout(
 		"find-traps",
 		"Searching near a trapped offering box",
@@ -92,46 +182,6 @@ export const IWDEE = [
 			},
 		},
 	),
-
-	smithy("inventory", "A fighter's equipment in Kuldahar", "GUIINV 2", key("i")),
-	smithy(
-		"shop",
-		"Conlan's smithy, choosing a purchase",
-		"GUISTORE 2",
-		...store("KUSMITH"),
-		click(2, 6),
-		click(2, 13),
-	),
-	smithy(
-		"identify",
-		"Identification at the smithy",
-		"GUISTORE 4",
-		...store("KUSMITH"),
-		click(3, 2),
-		click(4, 13),
-	),
-	smithy("shop-item", "Inspecting plate armor at Conlan's", "GUISTORE 12", ...store("KUSMITH"), {
-		right: { win: 2, id: 5 },
-	}),
-
-	options("gameplay", "Gameplay settings", "GAMEPLAY"),
-	options("options", "Options in Easthaven"),
-	options("feedback", "Feedback settings", "GAMEPLAY", "FEEDBACK"),
-	options("autopause", "Auto-pause settings", "GAMEPLAY", "AUTO-PAUSE"),
-	options("enhancements", "GemRB enhancements", "GEMRB OPTIONS", "ENHANCEMENTS"),
-	options("hidden", "Hidden settings", "GEMRB OPTIONS", "HIDDEN OPTIONS"),
-	panel("mage-book", "Mage spells", select(2), key("w")),
-	panel("priest-book", "Priest spells", select(1), key("p")),
-	panel(
-		"portrait",
-		"Portrait selection",
-		key("r"),
-		play(200),
-		...clicks("CUSTOMIZE", "APPEARANCE"),
-	),
-	panel("journal", "Journal in Easthaven", key("j")),
-
-	// --- Gameplay: combat, spells, dialog ---
 
 	// Skeletons risen in Easthaven: melee combat, attack rolls, damage, death.
 	g(
@@ -201,7 +251,116 @@ export const IWDEE = [
 		},
 		...settle(3000),
 	),
-
-	// Area map of Easthaven.
-	g("area-map", "The area map of Easthaven", key("m")),
 ];
+
+// ---------------------------------------------------------------------------------------------
+// Talk: three of the game's own conversations, each in the room it happens in
+// ---------------------------------------------------------------------------------------------
+
+const DIALOG = [
+	// Conlan the smith in Kuldahar: center on Conlan, then start dialog.
+	one("dialog-conlan", "Conlan speaks at the smithy", "iwdee-conlan", [
+		select(0),
+		explore,
+		play(500),
+		{
+			run: (g) => {
+				const conlan = g.area.actors.find((a) => !a.InParty && a.getName().startsWith("Conlan"));
+				if (!conlan) throw new Error("Conlan not found in AR2103");
+				const pc = g.pcs[0];
+				g.center({
+					x: (pc.Pos.x + conlan.Pos.x) / 2,
+					y: (pc.Pos.y + conlan.Pos.y) / 2,
+				});
+			},
+		},
+		act(0, 'StartDialogOverride("DCONLAN",Myself,0,0,0)'),
+		...settle(4000),
+	]),
+
+	// Erevain at the Easthaven inn: party near Erevain, camera centered on him for the dialog.
+	one("dialog-erevain", "Erevain speaks at the inn", "iwdee-inn", [
+		select(0),
+		explore,
+		play(500),
+		{
+			run: (g) => {
+				const erevain = g.area.actors.find((a) => !a.InParty && a.getName().startsWith("Erevain"));
+				if (!erevain) throw new Error("Erevain not found in AR1008");
+				const pc = g.pcs[0];
+				g.center({
+					x: (pc.Pos.x + erevain.Pos.x) / 2,
+					y: (pc.Pos.y + erevain.Pos.y) / 2,
+				});
+			},
+		},
+		act(0, 'StartDialogOverride("DEREVAIN",Myself,0,0,0)'),
+		...settle(4000),
+	]),
+
+	// The inn's bar area: party at the game's entrance (FR1000), near the Innkeeper.
+	one("inn-bar", "The bar at the Easthaven inn", "iwdee-inn-entry", [
+		select(0),
+		explore,
+		play(500),
+		{
+			run: (g) => {
+				// The Innkeeper is the non-party actor closest to the party at the entrance.
+				const pc = g.pcs[0];
+				const npcs = g.area.actors.filter((a) => !a.InParty);
+				if (npcs.length === 0) throw new Error("no NPCs in AR1008");
+				npcs.sort(
+					(a, b) =>
+						Math.hypot(a.Pos.x - pc.Pos.x, a.Pos.y - pc.Pos.y) -
+						Math.hypot(b.Pos.x - pc.Pos.x, b.Pos.y - pc.Pos.y),
+				);
+				const nearest = npcs[0];
+				g.center({
+					x: (pc.Pos.x + nearest.Pos.x) / 2,
+					y: (pc.Pos.y + nearest.Pos.y) / 2,
+				});
+			},
+		},
+		...settle(3000),
+	]),
+
+	// Arundel in Easthaven: spawn the NPC and start a dialog.
+	g(
+		"dialog-arundel",
+		"Arundel speaks in Easthaven",
+		STAND_STILL,
+		{
+			run: (g) => {
+				const { x, y } = g.pcs[0].Pos;
+				const Point = g.pcs[0].Pos.constructor;
+				g.center(new Point(x, y + 60));
+				g.act(g.pcs[0], `CreateCreature("ARUNDEL",[${x + 80}.${y + 80}],S)`);
+			},
+		},
+		play(500),
+		act(0, 'StartDialogOverride("DARUNDEL",Myself,0,0,0)'),
+		...settle(4000),
+	),
+];
+
+// ---------------------------------------------------------------------------------------------
+// Spells as strips of twelve moments, the way `spells` does it for BG2:EE: `cast()` builds the
+// gameplay scene, and this game's set and mount are put back over it, as `bg1-cast-lightning` does.
+// ---------------------------------------------------------------------------------------------
+
+const SPELLS = [
+	{
+		...cast(
+			"iwdee-cast-missiles",
+			"IWD:EE: three magic missiles cross Easthaven",
+			"iwdee-foes",
+			2,
+			"ForceSpell([EVILCUTOFF],WIZARD_MAGIC_MISSILE)",
+			STAND_STILL,
+		),
+		set: "iwdee",
+		game: "iwdee",
+	},
+];
+
+export const IWDEE = [...WINDOWS, ...PLACES, ...GAMEPLAY, ...DIALOG, ...SPELLS];

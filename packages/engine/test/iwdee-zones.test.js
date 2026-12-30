@@ -3,6 +3,10 @@
 // Enable with GRB_TEST_IWDEE=1. Boots the engine against the real IWD:EE install,
 // enumerates every ARE resource in chitin.key, and verifies each area's ARE + WED
 // parse cleanly. Reports per-area failures so missing or corrupt zones are visible.
+//
+// The last two tests go further than parsing: they composite every area's floor through
+// `composeAreaView` (the same call the host makes before it draws), so an area whose
+// tiles, tilesets or water descriptors are wrong cannot pass by parsing alone.
 
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -245,4 +249,68 @@ test("IWD:EE: every area's script, tileset, dialog and key-item resources resolv
 	console.log(
 		`  ${missing.length} missing cross-references across ${refs.length} areas (informational)`,
 	);
+});
+
+// The load-and-draw half of this file is @gemrb-js/zone-check's: it asks the same questions of any
+// install, and its own tests pin the answers without a game. Here only the IWD:EE run is asserted.
+const { auditNight, auditZones } = await import("@gemrb-js/zone-check");
+
+test("IWD:EE: every AREA's floor composites to a painted RGBA surface", { skip }, async () => {
+	const eng = await bootIwdee();
+	const refs = allAreaRefs(eng);
+	assert.ok(refs.length > 100, `expected 100+ areas, got ${refs.length}`);
+
+	const sweep = await auditZones({ engine: eng, refs, logger: quiet });
+	if (sweep.failed.length > 0) {
+		console.error(`\n${sweep.failed.length}/${refs.length} zones did not load and draw:`);
+		for (const zone of sweep.failed.slice(0, 50)) {
+			for (const problem of zone.problems)
+				console.error(`  ${zone.ref}: ${problem.step}: ${problem.why}`);
+		}
+	}
+	assert.equal(sweep.failed.length, 0, `${sweep.failed.length} zones did not draw`);
+	assert.equal(sweep.ok, refs.length, `drew ${sweep.ok}/${refs.length} zones`);
+	// Every floor is a whole RGBA picture with something painted on it, not just a sized buffer.
+	for (const zone of sweep.zones) {
+		assert.ok(zone.width > 0 && zone.height > 0, `${zone.ref} has no size`);
+		assert.ok(zone.painted > 0, `${zone.ref} drew a blank floor`);
+	}
+});
+
+test("IWD:EE: night falls on a day/night area without breaking its floor", { skip }, async () => {
+	const { TYPE_BY_EXT } = await import("@gemrb-js/formats/core/Resources/resource-types.js");
+	const { AREA_TYPE, parseAre } = await import("../src/plugins/AREImporter/AREFormat.js");
+	const eng = await bootIwdee();
+	const refs = allAreaRefs(eng);
+
+	// IWD:EE ships 173 WEDs and not one whose name ends in N, so no area carries EXTENDED_NIGHT
+	// (0x40) and none has art of its own for the night. That is a property of the shipped data, and
+	// it is what makes the fallback the only live path: every day/night area must keep its day floor.
+	const dayNight = [];
+	const extended = [];
+	for (const ref of refs) {
+		const bytes = eng.scheduler.getBytesSync(ref, TYPE_BY_EXT.are);
+		if (!bytes) continue;
+		const are = parseAre({ name: ref, bytes });
+		if (are.areaType & AREA_TYPE.DAYNIGHT) dayNight.push(ref);
+		if (are.areaType & AREA_TYPE.EXTENDED_NIGHT) extended.push(ref);
+	}
+	assert.ok(dayNight.length > 3, `expected day/night areas, got ${dayNight.length}`);
+	assert.deepEqual(
+		extended,
+		[],
+		"IWD:EE has no EXTENDED_NIGHT area; the fallback is the only path",
+	);
+
+	const night = await auditNight({ engine: eng, refs: dayNight, logger: quiet });
+	if (night.failed.length > 0) {
+		console.error(`\n${night.failed.length}/${dayNight.length} night floors went wrong:`);
+		for (const zone of night.failed.slice(0, 30)) {
+			for (const problem of zone.problems)
+				console.error(`  ${zone.ref}: ${problem.step}: ${problem.why}`);
+		}
+	}
+	assert.equal(night.failed.length, 0, `${night.failed.length} night floors went wrong`);
+	assert.deepEqual(night.extended, [], "none of them has night art of its own");
+	assert.equal(night.plain.length, dayNight.length);
 });

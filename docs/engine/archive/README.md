@@ -5,6 +5,7 @@ Older decisions, and audit reports whose findings are recent. Current work lives
 
 ## Recent audits
 
+- [The zones of IWD:EE, the game-specific code in the core, and the UI](audits/audit-iwdee-zones-generic-ui-2026-12-30.md)
 - [IWD2 window resources and content](audits/audit-iwd2-window-content-2026-12-27.md)
 - [IWD2 display and CHU review](audits/audit-iwd2-display-2026-12-27.md)
 
