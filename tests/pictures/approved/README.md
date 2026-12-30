@@ -1,6 +1,6 @@
 # Release pictures
 
-What this engine draws in 187 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
+What this engine draws in 206 named moments of BG2:EE, BG1:EE and IWD:EE includes every window in the
 states a player meets, and places, talk, spells and fights. They are the expected drawings of
 `npm run release:check`, which sets up each moment the same way, draws it again and fails when a picture differs.
 
@@ -202,6 +202,10 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [Conlan's smithy, choosing a purchase](iwdee-shop.webp) · [setup](iwdee-shop.json)
 - [Identification at the smithy](iwdee-identify.webp) · [setup](iwdee-identify.json)
 - [Inspecting plate armor at Conlan's](iwdee-shop-item.webp) · [setup](iwdee-shop-item.json)
+- [Healing at the temple of Kuldahar](iwdee-temple.webp) · [setup](iwdee-temple.json)
+- [Rooms at the Kuldahar inn](iwdee-inn.webp) · [setup](iwdee-inn.json)
+- [A level gained: points to spend](iwdee-level-up.webp) · [setup](iwdee-level-up.json)
+- [A thief's level: skills and weapons](iwdee-level-up-skills.webp) · [setup](iwdee-level-up-skills.json)
 - [Gameplay settings](iwdee-gameplay.webp) · [setup](iwdee-gameplay.json)
 - [Options in Easthaven](iwdee-options.webp) · [setup](iwdee-options.json)
 - [Feedback settings](iwdee-feedback.webp) · [setup](iwdee-feedback.json)

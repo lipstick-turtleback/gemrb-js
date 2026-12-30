@@ -87,6 +87,30 @@ const WINDOWS = [
 		right: { win: 2, id: 5 },
 	}),
 
+	// A temple and an inn are two more of the game's own stores, and each opens a page of its own:
+	// cures, drinks and healing at the temple of Kuldahar, rooms to rent at the inn.
+	one("temple", "Healing at the temple of Kuldahar", "iwdee-conlan", [
+		...store("KUTEMPLE"),
+		...settle(),
+	]),
+	one("inn", "Rooms at the Kuldahar inn", "iwdee-conlan", [...store("KUINN1"), ...settle()]),
+
+	// A member with the experience for the next level: the record's own LEVEL UP button, the page it
+	// opens and the weapon slots of a second class, the way scenes-bg2ee.js does it.
+	one("level-up", "A level gained: points to spend", "iwdee-level-up", [
+		key("r"),
+		play(200),
+		click("LEVEL UP"),
+		...settle(),
+	]),
+	one("level-up-skills", "A thief's level: skills and weapons", "iwdee-level-up", [
+		select(3),
+		key("r"),
+		play(200),
+		click("LEVEL UP"),
+		...settle(),
+	]),
+
 	panel("gameplay", "Gameplay settings", ...options("GAMEPLAY")),
 	panel("options", "Options in Easthaven", ...options()),
 	panel("feedback", "Feedback settings", ...options("GAMEPLAY", "FEEDBACK")),

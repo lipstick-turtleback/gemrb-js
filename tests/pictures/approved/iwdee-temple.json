@@ -1,0 +1,158 @@
+{
+	"id": "iwdee-temple",
+	"set": "iwdee",
+	"title": "Healing at the temple of Kuldahar",
+	"game": "iwdee",
+	"save": "iwdee-conlan",
+	"recipe": {
+		"id": "iwdee-conlan",
+		"about": "Kuldahar, trading equipment with Conlan at the smithy",
+		"area": "AR2103",
+		"party": ["Brogan", "Aelis", "Selune", "Pip"],
+		"level": 4,
+		"gold": 738,
+		"member": {
+			"Brogan": {
+				"portrait": "HMF_",
+				"items": [
+					["AX1H01", 0],
+					["SW1H07", 0],
+					["BOW05", 0],
+					["AROW01", 18],
+					["POTN08", 2],
+					["SW1H02", 0]
+				]
+			},
+			"Aelis": {
+				"portrait": "DFF_"
+			},
+			"Selune": {
+				"portrait": "HFW_"
+			},
+			"Pip": {
+				"portrait": "HAMT_"
+			}
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
+			"with": [0, "StartStore(\"KUTEMPLE\",Myself)"]
+		},
+		{
+			"play": 2500
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [3, 5, 1, 0],
+	"issues": [
+		{
+			"window": "GUISTORE 3",
+			"kind": "picture and frame differ",
+			"id": 5,
+			"type": "Button",
+			"frame": {
+				"x": 22,
+				"y": 18,
+				"w": 80,
+				"h": 70
+			},
+			"art": {
+				"w": 63,
+				"h": 66
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 10,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'GTRBPCAP'.",
+		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×6)",
+		"warning: [other:CommonWindow] AddScrollbarProxy: window 5 has no control 99 sibling; attaching in front"
+	]
+}

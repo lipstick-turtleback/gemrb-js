@@ -163,6 +163,17 @@ export const IWDEE_RECIPES = Object.freeze([
 	},
 
 	{
+		...scouts,
+		id: "iwdee-level-up",
+		about: "Every member has the experience for a higher level",
+		area: "AR1000",
+		// Pip keeps the thief's skills of `scouts`, so the level-up pages have points to spend.
+		member: Object.fromEntries(
+			scouts.party.map((name) => [name, { ...scouts.member[name], xp: 400000 }]),
+		),
+	},
+
+	{
 		id: "iwdee-easthaven",
 		about: "A party in Easthaven",
 		area: "AR1000",
