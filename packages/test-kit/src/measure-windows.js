@@ -10,7 +10,7 @@
  * picture check can run it inside the page of a game.
  */
 export function createMeasure({ Button, Font, Label, Point }) {
-	/** Smallest overlap, in pixels a side, that counts: neighbours of one pixel are the art's own. */
+	/** Smallest overlap or overshoot, in pixels a side, that counts: a few pixels are the art's own. */
 	const TOUCH = 3;
 
 	const prints = [];
@@ -80,7 +80,14 @@ export function createMeasure({ Button, Font, Label, Point }) {
 				continue;
 			}
 			const w = { x: win.frame.x, y: win.frame.y, w: win.frame.w, h: win.frame.h };
-			if (f.x < w.x || f.y < w.y || f.x + f.w > w.x + w.w || f.y + f.h > w.y + w.h)
+			// The same few pixels as an overlap: stock windows author a button one or two pixels past
+			// their edge (GUIW's 71×91 side buttons in an 80-wide window), which is not a defect.
+			if (
+				f.x < w.x - TOUCH ||
+				f.y < w.y - TOUCH ||
+				f.x + f.w > w.x + w.w + TOUCH ||
+				f.y + f.h > w.y + w.h + TOUCH
+			)
 				add("leaves the window", c, { window: { x: w.x, y: w.y, w: w.w, h: w.h } });
 			const art = c.buttonImages?.find(Boolean);
 			if (art && (Math.abs(art.Frame.w - f.w) > 2 || Math.abs(art.Frame.h - f.h) > 2))

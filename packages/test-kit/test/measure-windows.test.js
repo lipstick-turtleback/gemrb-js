@@ -160,6 +160,14 @@ describe("measure-windows — sanity rules in screen pixels", () => {
 		assert.deepEqual(out[0].frame, { x: 10, y: 520, w: 50, h: 40 });
 	});
 
+	it("ignores the one or two pixels stock windows author past their edge", () => {
+		const near = at("Button", { id: 3, frame: { x: 10, y: 10, w: 300, h: 293 } });
+		assert.deepEqual(
+			stage([near], { w: 400, h: 300 }).filter((i) => i.kind === "leaves the window"),
+			[],
+		);
+	});
+
 	it("finds two top-level controls that really overlap", () => {
 		const a = at("Button", { id: 1, frame: { x: 10, y: 10, w: 100, h: 40 } });
 		const b = at("Button", { id: 2, frame: { x: 60, y: 30, w: 100, h: 40 } });

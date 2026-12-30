@@ -656,6 +656,11 @@ the bar over the text it belongs to. Both rules now use the screen box
 with its text area in either order (23 of the 54 `covers another` rows were phantom; retaking the 24
 affected scenes left 31). Nothing about drawing changed: 23 of the 24 retaken pictures were byte-same.
 
+`leaves the window` now keeps the same three pixels of tolerance as an overlap: stock windows author
+a button one to three pixels past their edge (`GUIW`'s 71×91 side buttons in an 80-wide window), and the
+CHU gallery drops from 56 to 43 of 476 BG2:EE windows and from 46 to 35 of 476 IWD:EE windows. What
+remains are the documented EE-anchor windows.
+
 The 31 that remain are the games' own CHU rects — sliders authored 262×50 on a 40-pixel pitch, BG1:EE's
 44×44 auto-pause check boxes under 312×53 label buttons, and the world map's four 49×50 buttons around
 its 79×78 compass — and the record window's title is authored 24 pixels high with the 30-pixel `REALMS`

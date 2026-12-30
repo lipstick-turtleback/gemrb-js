@@ -137,7 +137,7 @@ opens is drawn too, as `<page>-opens-<control>.png`.
 - `text cut`: the font placed fewer letters than the text has;
 - `text taller than its box`: the font's whole line is taller than the region it was given;
 - `picture and frame differ`: the art is smaller or larger than the button;
-- elements that leave the window, and buttons that cover each other by more than three pixels.
+- elements that leave the window, and buttons that cover each other, both by more than three pixels.
 
 Every box it reports is on the **screen**: a view's `frame` is measured from its parent's origin
 (`View::SetFrameOrigin`), so comparing raw frames invented overlaps between a subview and the control
