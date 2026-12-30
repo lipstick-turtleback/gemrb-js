@@ -101,6 +101,7 @@ export const iwdee = Object.freeze({
 		...EE_CORRECTIONS.filter((id) => id !== "BOOKLABEL-1"),
 		"BG2PAGES-1",
 		"IWDPORT-1",
+		"BO-5",
 	]),
 	// GUIOPT.py:144–168,315–323,365: additional controls shipped in these pages.
 	optionRows: {

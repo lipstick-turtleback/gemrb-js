@@ -32,9 +32,8 @@ const GAME_CHECKS = new Map(
 		"GUIPR.js": 1,
 		"Game.js": 2,
 		"LoadScreen.js": 1,
-		"Start.js": 4,
+		"Start.js": 3,
 		"Start2.js": 1,
-		"StartOpt.js": 3,
 	}).map(([file, count]) => [SCRIPTS + file, count]),
 );
 

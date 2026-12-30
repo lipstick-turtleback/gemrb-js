@@ -186,7 +186,7 @@ export const bg2ee = Object.freeze({
 	dayParts: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
 	postDialogue: true,
 	countFont: "NUMBER2",
-	corrections: new Set(EE_CORRECTIONS),
+	corrections: new Set([...EE_CORRECTIONS, "OPTTITLE-1"]),
 	textMargins,
 	sliderEnds: EE_SLIDER_ENDS,
 	barFrames: EE_BAR_FRAMES,

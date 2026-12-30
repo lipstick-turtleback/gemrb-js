@@ -11,9 +11,9 @@ import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point } from "@gemrb-js/formats/core/Region.js";
 import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
-import { gameProfile } from "../games/index.js";
+import { corrects, gameProfile } from "../games/index.js";
 import { buttonSetPicture } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBGEE, isIWDEE, usesBG2GUI } from "./GameCheck.js";
+import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBGEE, usesBG2GUI } from "./GameCheck.js";
 import { createButton, createWindowLabel } from "./GUIClasses.js";
 import { RES } from "./ieRestype.js";
 import { addVersionLabel } from "./Start2.js";
@@ -29,7 +29,7 @@ export function runStart2(tob, svc) {
 	const bgee = !tob && isBGEE(svc);
 	// BO-5 (r2291, inside the r2275 iwdee port extension): IWD:EE ships no INTRO15F; its
 	// intro is INTRO.WBM, the movie classic IWD's own Start plays (iwd/Start.py:30).
-	const iwdee = !tob && isIWDEE(svc);
+	const iwdee = !tob && corrects(svc, "BO-5");
 	const intro = tob || bgee || iwdee ? 2 : 4;
 	let seen = svc.getVar("SeenIntroVideos") ?? 0;
 	const skipVideos = svc.getVar("SkipIntroVideos");
