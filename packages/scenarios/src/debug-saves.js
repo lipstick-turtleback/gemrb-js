@@ -83,6 +83,27 @@ export const IWDEE_RECIPES = Object.freeze([
 		level: 6,
 	},
 	{
+		...scouts,
+		id: "iwdee-pass",
+		about: "Kuldahar Pass, the road out of Easthaven",
+		area: "AR2000",
+		level: 6,
+	},
+	{
+		...scouts,
+		id: "iwdee-vale",
+		about: "The Vale of Shadows, its snow and its barrows",
+		area: "AR3000",
+		level: 6,
+	},
+	{
+		...scouts,
+		id: "iwdee-temple",
+		about: "The Temple of the Forgotten God",
+		area: "AR3600",
+		level: 7,
+	},
+	{
 		id: "iwdee-dragonseye",
 		about: "The depths of Dragon's Eye: its doors, its traps and its troves",
 		area: "AR9714",
@@ -109,6 +130,20 @@ export const IWDEE_RECIPES = Object.freeze([
 			Selune: { portrait: "HFW_" },
 			Pip: { portrait: "HAMT_" },
 		},
+	},
+	{
+		...scouts,
+		id: "iwdee-dorns-deep",
+		about: "Dorn's Deep, the dwarven halls under the mountain",
+		area: "AR6000",
+		level: 9,
+	},
+	{
+		...scouts,
+		id: "iwdee-wyrm",
+		about: "Wyrm's Tooth, the glacier above Dorn's Deep",
+		area: "AR7000",
+		level: 10,
 	},
 	{
 		id: "iwdee-easthaven-night",

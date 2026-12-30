@@ -216,8 +216,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×2)",
-		"warning: [other:View] removeSubview: view's superView is not this view (sup Window)"
-	]
+	"log": ["warning: [other:View] removeSubview: view's superView is not this view (sup Window)"]
 }

@@ -337,3 +337,46 @@ All three are owner directives, so each is a marked port deviation with a profil
 needed, a mechanics-page paragraph, a ledger row and a pin: `packages/engine/test/loadnote.test.js` for
 the log line, the `iwdee-create-*` and `iwdee-menu-quit` pictures for the two placements. The picture
 sets are retaken with them, because the log line reaches every scene that loads a save.
+
+## 2026-12-31 · Every IWD:EE floor on one page, the chapter hubs in the picture check, and a coverage count for all three sets
+
+Three pieces of tooling, none of them in the engine (owner: "keep adding automated tooling… you can
+have separate package for this. no need to hardcode anything in actual universal engine").
+
+**`zones:sheet` — a contact sheet of an install's zones.** `@gemrb-js/zone-check` already answered
+"does every zone load and draw" with a table (`zones:audit`); a table does not say whether the
+floors look right. `packages/zone-check/src/sheet.js` composites each zone with the same
+`composeAreaView` the hosts use, box-shrinks it into a cell of a grid (aspect kept, the rest of the
+cell in a dark empty colour so a miss reads as a hole), and `bin/sheet.js` writes one PNG plus a
+`.txt` legend naming the zone in each cell. Nothing names a game: the zone list is the install's own
+KEY, and the command works for BG2:EE and BG1:EE unchanged. IWD:EE on 2026-12-31:
+**173/173 floors into 10×18 cells of 160 px (1618×2914)**; the grid maths, the shrink and the miss
+are pinned by `packages/zone-check/test/sheet.test.js` (four tests, no game data; rule 21 — each
+loop's bounds are the cell box, proved by a test rather than by looking at a picture).
+
+**The night question asked of every zone.** `zones:audit -- --night` composed each floor twice, at
+hour 12 and hour 0, and compared them (`sameSurface`): **173/173 keep the right floor at night, 0
+with art of their own, 173 without** — IWD:EE ships no `{wed}N` tilemap, which the code already
+taught (`test-zones.md`), now measured for the whole install instead of a sample.
+
+**`pictures:coverage`, the count for all three sets.** `tests/pictures/src/coverage.mjs` indexes an
+install's ARE resources and credits every scene with the area of the save it starts from, so
+"how much of the game has a picture" is a number rather than a feeling. 2026-12-31:
+IWD:EE **173 zones, 12 drawn by 57 scenes**, BG2:EE **423 zones, 33 drawn by 143 scenes**,
+BG1:EE **520 zones, 5 drawn by 17 scenes**. The point is not the ratio — a picture is a moment, not
+a map — but that the question can be asked per game with one command, and answered the same way
+(`npm run pictures:coverage -- --game <bgee|bg2ee|iwdee> [--undrawn] [--json path]`).
+
+**The chapter hubs, in walking order.** Five places joined the IWD:EE set between Easthaven and the
+dungeons the campaign ends in: `iwdee-pass` (AR2000 Kuldahar Pass), `iwdee-vale` (AR3000 The Vale of
+Shadows), `iwdee-forgotten-temple` (AR3600 The Temple of the Forgotten God), `iwdee-dorns-deep`
+(AR6000) and `iwdee-wyrm` (AR7000 Wyrm's Tooth) — the names the world map's own captions carry, the
+party `scouts`, and each drawn exactly like the BG2:EE and BG1:EE places (`place()`: explore, settle,
+the pointer off the map). They are recipes in `packages/scenarios/src/debug-saves.js`
+(`IWDEE_RECIPES`), so the same five moments are real debug saves (`?scenario=iwdee-vale`) as well as
+pictures. With them the set has twelve of the install's 173 zones on a picture, and the other 161
+are the ones the sheet and the audit above prove headlessly.
+
+One log line was accepted on the way (rule 12): a headless boot has no window manager, so
+`GemRB.LoadWindow` answers null for the load screen's `guils` window and the guard says so once —
+`known-issues.md` now has the row, so it is not re-dug.

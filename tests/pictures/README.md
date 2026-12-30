@@ -2,7 +2,7 @@
 
 Port addition, host tooling (owner request, 2026-12-24): GemRB has no counterpart.
 
-`npm run release:check` sets up 238 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
+`npm run release:check` sets up 243 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
 [`tests/pictures/approved/`](approved/README.md). The committed pictures are the expected ones: the
 check fails when a new picture differs, when one could not be taken, or when a scene has no committed picture yet.
 Git then shows what changed, before and after, and committing a new picture approves it (owner request).
@@ -13,6 +13,19 @@ engine's look is compared with, by eye. The check does not read them.
 The game runs on [a bare page](page/bare-page.js): the engine, SDL, the files and [`host`](../../packages/host/README.md), which
 is also what the web page runs it with. There is no toolbar, no setting and no finer picture, so a mistake in those cannot fail
 a test of the engine, and none of them can hide one. `node tests/pictures/page/server.js` serves it to look at.
+
+Which places the picks actually cover is a question of its own:
+
+```sh
+npm run pictures:coverage -- --game iwdee          # every zone of the install, with the scenes that draw it
+npm run pictures:coverage -- --game bg2ee --undrawn # only the zones no scene opens
+npm run pictures:coverage -- --game iwdee --json _tmp_/coverage.json
+```
+
+The zone list comes from the mounted `chitin.key` (`@gemrb-js/zone-check`), so it is never a table
+that drifts; a scene is credited with the area of the save it starts from. IWD:EE, at the time of
+writing: 173 zones, 7 drawn. The number is the measure of how much of a game the check sees, and it
+belongs in a round's notes when scenes are added.
 
 Select a game with `--game`. The filter also applies to names, sets, `--list` and `--short`.
 
@@ -38,7 +51,12 @@ There are five sets.
   ships no party-death film, so the window follows at once). The menu and a new
   character are drawn page by page as BG2:EE’s are (`iwdee-menu*`, `iwdee-create-*`):
   the seven-step Character Generation window, gender, appearance, race, class,
-  alignment and the roll of the dice.
+  alignment and the roll of the dice. The campaign's chapter hubs are drawn in the
+  order it walks them — Kuldahar Pass, the Vale of Shadows, the Temple of the
+  Forgotten God, Dragon's Eye, the Severed Hand, Dorn's Deep and Wyrm's Tooth —
+  so twelve of the install's 173 zones have a picture (`npm run pictures:coverage`),
+  while all 173 are proved to load and draw a floor headlessly (`npm run zones:audit`,
+  and one picture of every floor with `npm run zones:sheet`).
 
 ```sh
 npm run release:check -- --game iwdee 'iwdee-shop*' iwdee-inventory iwdee-identify

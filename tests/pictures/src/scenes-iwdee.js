@@ -236,8 +236,22 @@ const PLACES = [
 	// The chapter's own screen, the way the game meets a player who comes into Kuldahar:
 	// `chptxt1.2da`'s caption and narration over the area (CHAPTERBODY-1).
 	place("chapter-one", "Chapter One, over Kuldahar", "iwdee-kuldahar"),
+	// The chapter hubs the campaign walks through, in the order it walks them. Three of the five
+	// open with an area-scripted encounter — the hermit after the avalanche, a verbeeg on the temple
+	// road, the Neo-Orogs at Dorn's Deep — so their pictures are those moments, named as such; the
+	// Vale and Wyrm's Tooth show the place itself. Every one of them is drawn by `place()`, as the
+	// BG2:EE and BG1:EE places are.
+	place("pass", "Kuldahar Pass: the hermit finds the party after the avalanche", "iwdee-pass"),
+	place("vale", "The Vale of Shadows, its snow and its barrows", "iwdee-vale"),
+	place(
+		"forgotten-temple",
+		"A verbeeg blocks the way to the Temple of the Forgotten God",
+		"iwdee-temple",
+	),
 	place("dragonseye", "The depths of Dragon's Eye", "iwdee-dragonseye"),
 	place("severed-hand", "The Severed Hand, crowded and dark", "iwdee-severed-hand"),
+	place("dorns-deep", "Dorn's Deep: Neo-Orogs halt the party at the pass", "iwdee-dorns-deep"),
+	place("wyrm", "Wyrm's Tooth, the glacier above Dorn's Deep", "iwdee-wyrm"),
 	// The same tiles at another hour: IWD:EE has no night art, so only the light changes.
 	place("easthaven-night", "Easthaven after dark", "iwdee-easthaven-night"),
 ];

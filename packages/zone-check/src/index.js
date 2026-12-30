@@ -3,6 +3,7 @@
 // draws — with nothing in the question that names a game.
 //
 //   import { areaRefs, auditZones, table } from "@gemrb-js/zone-check";
+//   import { sheetPng, zoneSheet } from "@gemrb-js/zone-check"; // one picture of every floor
 //   import { bootInstall } from "@gemrb-js/zone-check/boot";
 
 export { areaRefs, DAYNIGHT, EXTENDED_NIGHT, zonesWithType } from "./areas.js";
@@ -25,3 +26,12 @@ export {
 	scriptRuntimeOf,
 	slotsOf,
 } from "./scripts.js";
+export {
+	blankGrid,
+	drawInto,
+	EMPTY_CELL,
+	layout,
+	sheetLegend,
+	sheetPng,
+	zoneSheet,
+} from "./sheet.js";

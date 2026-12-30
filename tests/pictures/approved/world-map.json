@@ -178,5 +178,5 @@
 			}
 		}
 	],
-	"log": ["warning: [gui:GUI] Progressbar drawn without a cap sprite (×2)"]
+	"log": []
 }

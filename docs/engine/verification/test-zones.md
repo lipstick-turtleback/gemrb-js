@@ -41,6 +41,34 @@ npm run areas:census -- --game "Icewind Dale Enhanced Edition" --all   # what a 
 npm run zones:audit  -- --game "Icewind Dale Enhanced Edition"         # does it load and draw
 ```
 
+Re-measured with the night question on 2026-12-31 (log and JSON kept under `_tmp_/2026-12-31/`):
+
+```
+173 zones of 173 indexed — 173 load and draw, 0 did not
+night: 173/173 zones keep the right floor at night (0 with art of their own, 173 without)
+```
+
+`--night` composes each zone's floor twice, at hour 12 and hour 0, and compares the two
+(`sameSurface`): a zone whose night differs must have its own `{wed}N`, and IWD:EE ships none.
+
+### One picture of every floor (`zones:sheet`, 2026-12-31)
+
+A table says a floor drew; a picture says it drew right. `npm run zones:sheet` composites every
+zone the same way and shrinks each floor into one cell of a grid, writing PNG plus a `.txt` legend
+naming the zone in each cell (orders from the install's KEY, nothing hardcoded, any game):
+
+```sh
+npm run zones:sheet -- --game "Icewind Dale Enhanced Edition" --out _tmp_/iwdee-zones.png --cols 10 --cell 160
+```
+
+IWD:EE on 2026-12-31: **173/173 floors into 10×18 cells (1618×2914)** — Easthaven's snow, the
+Kuldahar tree, the Vale's barrows, Dragon's Eye's cavern rings, Dorn's Deep's halls and the
+Wyrm's Tooth glacier all in one glance. A zone whose floor fails leaves its cell in the empty
+colour and is named in the legend and in the log (rule 12), and the exit status is 1. The grid
+maths and the shrink are pinned headlessly by
+[`packages/zone-check/test/sheet.test.js`](../../../packages/zone-check/test/sheet.test.js)
+(four tests, no game data).
+
 IWD:EE is a **single-tilemap game**: it ships 173 WEDs and not one whose name ends in `N`, so no
 area carries `EXTENDED_NIGHT` (0x40) and the `{wed}N` swap is never taken. Every day/night area
 therefore draws its day floor at night, which the test pins for all of them.

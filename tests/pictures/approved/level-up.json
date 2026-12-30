@@ -159,7 +159,6 @@
 		}
 	],
 	"log": [
-		"warning: [gui:GUI] Progressbar drawn without a cap sprite (×2)",
 		"warning: [resource:CHUImporter] GUIREC window 3 control 112: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
 		"warning: [resource:CHUImporter] GUIREC window 3 control 113: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
 		"warning: [resource:CHUImporter] GUIREC window 3 control 114: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",

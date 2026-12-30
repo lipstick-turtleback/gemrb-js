@@ -77,6 +77,7 @@
 		"pictures:notes": "node --max-old-space-size=1024 tests/pictures/src/notes.mjs",
 		"zones:scripts": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label zones:scripts --limit 4G -- node --max-old-space-size=1024 packages/zone-check/bin/scripts.js",
 		"zones:audit": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label zones:audit --limit 4G -- node --max-old-space-size=1024 packages/zone-check/bin/zones.js",
+		"zones:sheet": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label zones:sheet --limit 4G -- node --max-old-space-size=1024 packages/zone-check/bin/sheet.js",
 		"release:check": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label release:check --limit 4G -- node --max-old-space-size=1024 tests/pictures/src/check.js",
 		"networks:compare": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label networks:compare --limit 4G -- node --max-old-space-size=1024 tools/compare-networks.mjs",
 		"icons:shadows": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label icons:shadows --limit 2G -- node --max-old-space-size=1024 tools/icon-shadow-sheet.mjs",
@@ -92,7 +93,8 @@
 		"check:span-edges": "node --max-old-space-size=1024 scripts/check-span-edges.mjs --check",
 		"check:ie-numbers": "node --max-old-space-size=1024 scripts/check-ie-numbers.mjs",
 		"check:games": "node --max-old-space-size=1024 scripts/check-games.mjs",
-		"games:texts": "node --max-old-space-size=1024 tools/ui-texts.mjs"
+		"games:texts": "node --max-old-space-size=1024 tools/ui-texts.mjs",
+		"pictures:coverage": "node --max-old-space-size=64 packages/test-kit/src/mem-guard.js --label pictures:coverage --limit 4G -- node --max-old-space-size=1024 tests/pictures/src/coverage.mjs"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.0",

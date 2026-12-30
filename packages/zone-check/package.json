@@ -10,7 +10,8 @@
 	},
 	"bin": {
 		"gemrb-zones": "./bin/zones.js",
-		"gemrb-scripts": "./bin/scripts.js"
+		"gemrb-scripts": "./bin/scripts.js",
+		"gemrb-zone-sheet": "./bin/sheet.js"
 	},
 	"exports": {
 		".": "./src/index.js",

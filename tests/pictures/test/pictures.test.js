@@ -168,7 +168,7 @@ test("the game filter applies before matching names, sets and short lists", () =
 	for (const [game, tag, count] of [
 		["bgee", "bg1", 18],
 		["bg2ee", undefined, 158],
-		["iwdee", "iwdee", 62],
+		["iwdee", "iwdee", 67],
 	]) {
 		const selected = selectScenes([], game);
 		assert.equal(selected.length, count);

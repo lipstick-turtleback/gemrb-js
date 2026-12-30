@@ -14,7 +14,8 @@
 		"@gemrb-js/platform-web": "*",
 		"@gemrb-js/scenarios": "*",
 		"@gemrb-js/sdl": "*",
-		"@gemrb-js/test-kit": "*"
+		"@gemrb-js/test-kit": "*",
+		"@gemrb-js/zone-check": "*"
 	},
 	"devDependencies": {
 		"esbuild": "^0.28.2",

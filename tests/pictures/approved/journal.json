@@ -115,7 +115,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [gui:GUI] Progressbar drawn without a cap sprite (guils window 0 control 0) (×2)"
-	]
+	"log": []
 }
