@@ -165,30 +165,12 @@ const RUNTIME_SHADOWED = {
 	"const hudServices = hud && {": new Set([
 		"gs", // eng.guiScript — the same object
 		"game",
-		"isEE",
-		"isBG1",
-		"isBG2",
-		"isIWD1",
-		"isIWD2",
-		"isPST",
-		"isBG2OrEE",
-		"hasHOW",
 		"getView", // hudView: the scripting view first, then the HUD pane manager
 		"getPartySize", // game.getPartySize(false), as GemRB.GetPartySize
 	]),
 	"const hostWindowServices = {": new Set([
 		"gs",
 		"game",
-		"gameType",
-		"isEE",
-		"isBG1",
-		"isBG2",
-		"isBG2OrEE",
-		"isGemRBDemo",
-		"isIWD1",
-		"isIWD2",
-		"isPST",
-		"isTOB",
 		"getWindowPack", // the host owns the CHU pack it resolved
 		"loadWindow", // the facade's own loadWindow defers to this host manager
 		"getPartySize",
@@ -238,7 +220,7 @@ test("the host bags shadow no binding of the booted facade outside the allowlist
 /**
  * The other half of the same trap (FA-81, FA-83): a *harness* that binds the raw hook bag as if it
  * were a script bag. Production hands the scripts `{ ...eng.guiScriptSvc(), ...host }`
- * (`packages/host/src/windows.js:605`, `:611`); `guiHooks.windowServices` is only what the host injects.
+ * (`packages/host/src/windows.js:581`, `:611`); `guiHooks.windowServices` is only what the host injects.
  * The audit tools are exactly the place where the two got confused, so they are scanned too.
  */
 test("no tool binds the host hook bag as if it were a script bag", () => {

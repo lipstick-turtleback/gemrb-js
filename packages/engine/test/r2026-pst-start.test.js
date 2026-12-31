@@ -200,7 +200,7 @@ test("CreateLabel resolves a fonts.2da resref itself (GUIScript.cpp:2009–2020)
 	assert.equal(label3.font, null);
 });
 
-test("addVersionLabel passes the REALMS resref, not a facade thunk (Start2.js:22–34)", () => {
+test("addVersionLabel passes the REALMS resref, not a facade thunk (Start2.js:23–35)", () => {
 	const manager = fakeManager();
 	const window = new Window(new Region(0, 0, 640, 480), manager);
 	// the facade publishes no getFont at all, which is why the old thunk always yielded null

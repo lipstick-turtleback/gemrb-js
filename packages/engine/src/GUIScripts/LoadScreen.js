@@ -25,7 +25,7 @@ import {
 	setBAM,
 	tableGetValue,
 } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isBG2Demo, isBG2EE, isBGEE } from "./GameCheck.js";
+import { hasTOB, isBG2Demo, isBGEE } from "./GameCheck.js";
 import { isTextScreenOpen } from "./TextScreen.js";
 
 const STR_LOADMOS = 0; // GUIDefines.py:310
@@ -59,35 +59,63 @@ export function StartLoadScreen(svc) {
 	}
 	viewAddAlias(loadScreen, "LOADWIN", 0);
 
+	// IWDEE-LOAD-1: the GUILS window's control ids are the game's own (profile data), not
+	// bg2's. A role the game's window does not have (null) is skipped with a rule-12 log.
+	const controls = gameProfile(svc).loadScreenControls ?? { progress: 0, hint: 2, picture: 3 };
+	const controlFor = (role) => {
+		const id = controls[role];
+		if (id === null || id === undefined) {
+			Log(
+				LogLevel.WARNING,
+				"LoadScreen",
+				`StartLoadScreen: no ${role} control in this game's GUILS window`,
+			);
+			return null;
+		}
+		const control = loadScreen.getControl(id);
+		if (!control) {
+			Log(
+				LogLevel.WARNING,
+				"LoadScreen",
+				`StartLoadScreen: GUILS control ${id} (${role}) not found`,
+			);
+			return null;
+		}
+		return control;
+	};
+
 	const hintStr = chooseHint(svc);
 	if (hintStr === null) {
 		Log(LogLevel.ERROR, "LoadScreen", "StartLoadScreen: the load hint table is missing");
 		return loadScreen;
 	}
 
-	const bar = loadScreen.getControl(0);
-	viewAddAlias(bar, "LOAD_PROG", 0);
-	controlSetVarAssoc(svc.gs ?? svc, bar, "Progress", 0);
-	bar.setAction(ControlAction.EndReached, () => EndLoadScreen(hintStr, svc));
+	const bar = controlFor("progress");
+	if (bar) {
+		viewAddAlias(bar, "LOAD_PROG", 0);
+		controlSetVarAssoc(svc.gs ?? svc, bar, "Progress", 0);
+		bar.setAction(ControlAction.EndReached, () => EndLoadScreen(hintStr, svc));
+	}
 
 	// original has no load screen, just use own simple one instead
 	if (isBGEE(svc)) return loadScreen;
 
-	const middle = loadScreen.getControl(3);
+	const middle = controlFor("picture");
 	const progress = svc.getVar("Progress");
-	if (!isBG2Demo(svc) && !isBG2EE(svc)) {
+	if (middle && !isBG2Demo(svc) && !gameProfile(svc).staticLoadArt) {
 		let loadPic = svc.getGameString?.(STR_LOADMOS) ?? "";
 		// the addition of 1 is not an error, bg2 loadpic resrefs are GTRSK002-GTRSK006
 		if (loadPic === "") loadPic = `GTRSK00${roll(1, 5, 1)}`;
 		// Button_SetPicture (GUIScript.cpp:3372–3402) through the SpriteFromPy seam
 		buttonSetPicture(svc, middle, loadPic); // :45 Middle.SetPicture (LoadPic)
-	} else if (!isBG2EE(svc)) {
+	} else if (middle && !gameProfile(svc).staticLoadArt) {
 		// During loading, this fn is called at 0% and 70%: the "quiet" frame first and
 		// the "flaming" frame the second time.
 		setBAM(svc.gs ?? svc, middle, "COADCNTR", progress ? 1 : 0, 0);
 	}
 
-	loadScreen.getControl(2).setText(svc.getString(hintStr));
+	const hintLabel = controlFor("hint");
+	if (hintLabel) hintLabel.setText(svc.getString(hintStr));
 	loadScreen.displayModal(ModalShadow.None);
 	return loadScreen;
 }
@@ -121,7 +149,10 @@ export function EndLoadScreen(hintStr, svc) {
 		Log(LogLevel.ERROR, "LoadScreen", "EndLoadScreen: the LOADWIN window is gone");
 		return;
 	}
-	if (isBG2Demo(svc)) setBAM(svc.gs ?? svc, loadScreen.getControl(3), "COADCNTR", 1, 0);
+	if (isBG2Demo(svc)) {
+		const middle = loadScreen.getControl(gameProfile(svc).loadScreenControls?.picture ?? 3);
+		if (middle) setBAM(svc.gs ?? svc, middle, "COADCNTR", 1, 0);
+	}
 
 	closeSoon(loadScreen, svc);
 }

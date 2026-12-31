@@ -293,6 +293,28 @@ test("IWD1/2 use the chapters table and the two-column hack", () => {
 	assert.ok(area.queryText().includes("str701"));
 });
 
+test("IWD:EE's one-row chptxt table shows its caption and narration", () => {
+	// The game ships one table per chapter (`chptxt1.2da`): a single DEFAULT row whose two
+	// columns are the caption strref and the narration, and AR2100.BCS names the table with
+	// TextScreen("chptxt1",1) on entering Kuldahar. Reading row `CHAPTER` (upstream's
+	// `Row = Chapter`) fell off the table and drew a blank plaque.
+	resetScripting();
+	const { win, area } = makeChapterWindow();
+	const svc = makeSvc(win, { isBG2OrEE: false, isIWD1: false, isAnyEE: true });
+	setupBackground(win);
+	svc.getGameString = () => "chptxt1";
+	svc.calls.gameVars.set("CHAPTER", 1);
+	svc.tables.set("chptxt1", makeTable([["DEFAULT", ["16203", "14453"]]]));
+	svc.views.set("GAMEWIN", { setDisabled: () => {} });
+
+	startTextScreen(svc);
+	assert.deepEqual(svc.calls.loads, [[1, "GUICHAP"]], "the chapter picks the window, as upstream");
+	assert.ok(
+		svc.calls.strings.some(([ref]) => ref === 16203),
+		"the caption strref is set",
+	);
+	assert.ok(area.queryText().includes("str14453"), "the narration fills the text area");
+});
 test("EndTextScreen closes, plays the GUI sound and reactivates the game", () => {
 	resetScripting();
 	const { win, done } = makeChapterWindow();

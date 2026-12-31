@@ -16,7 +16,7 @@
 //   getFont(ref)                   Interface::GetFont (CreateView "NORMAL")
 //   getView(group, id?)            GemRB.GetView
 //   loadWindow(id, pack)           GemRB.LoadWindow
-//   isTOB                          GameCheck.IsTOB
+//   hasResource(ref, type)         GemRB.HasResource for GameCheck.IsTOB
 
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { ieStrRef } from "@gemrb-js/formats/core/ie_types.js";
@@ -33,6 +33,7 @@ import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowAction } from "../core/GUI/Window.js";
 import { corrects, textRef } from "../games/index.js";
 import { placePage } from "./ChuMeasures.js";
+import { isTOB } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import { createTopWinLoader, openWindowOnce, toggleWindow } from "./GUICommonWindows.js";
 
@@ -400,7 +401,7 @@ export function addUserEntry(svc, entry = null) {
 
 /** PrevChapterPress (GUIJRNL.py:257–267). */
 export function prevChapterPress(svc) {
-	const firstChapter = svc.isTOB ? 0 : 1;
+	const firstChapter = isTOB(svc) ? 0 : 1;
 	if (chapter > firstChapter) {
 		chapter -= 1;
 		updateLogWindow(null, svc);

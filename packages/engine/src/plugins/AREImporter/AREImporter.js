@@ -619,7 +619,11 @@ export function importArea(record, deps = {}) {
 	// the render-fidelity milestone; the host renders the BAM cycle directly from
 	// these records meanwhile.
 	for (const a of entities.animations ?? []) {
-		const anim = new AreaAnimation();
+		// AreaAnimation.cpp:46–49 keeps the struct it was built with; the booted game's
+		// `gametime.2da` is `map.services.timeStruct` (Interface.cpp:896–917), so an animation
+		// must be built with it. Without the seam it fell back to the vendored BG2 table on
+		// every game (COREGAME-1): the same numbers for BG2:EE, another game's for IWD2 or PST:EE.
+		const anim = new AreaAnimation(null, { timeStruct: map.services.timeStruct });
 		anim.Name = a.name;
 		anim.BAM = a.bamResRef;
 		anim.PaletteRef = a.paletteRef;

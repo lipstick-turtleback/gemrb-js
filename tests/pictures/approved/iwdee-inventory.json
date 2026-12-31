@@ -55,8 +55,8 @@
 			"id": 50,
 			"type": "Button",
 			"frame": {
-				"x": 299,
-				"y": 177,
+				"x": 550,
+				"y": 206,
 				"w": 128,
 				"h": 160
 			},
@@ -71,7 +71,7 @@
 			"id": 6,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 669,
 				"w": 71,
 				"h": 48
@@ -87,7 +87,7 @@
 			"id": 7,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 719,
 				"w": 71,
 				"h": 48
@@ -103,7 +103,7 @@
 			"id": 8,
 			"type": "Button",
 			"frame": {
-				"x": 10,
+				"x": 1296,
 				"y": 0,
 				"w": 67,
 				"h": 16
@@ -119,7 +119,7 @@
 			"id": 9,
 			"type": "Button",
 			"frame": {
-				"x": 6,
+				"x": 1292,
 				"y": 619,
 				"w": 71,
 				"h": 48
@@ -146,9 +146,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [state:Game] EnterGame: no Game module ported for iwdee",
-		"warning: [state:Game] GameExpansion: no Game module ported for iwdee"
-	]
+	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
 }

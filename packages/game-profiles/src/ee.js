@@ -2,6 +2,20 @@
 // Port addition: no upstream counterpart — the corrections that hold for the window files of every
 // Enhanced Edition, because they follow from the controls of the page and not from measured pixels.
 
+// Half-orc race 7: RACETEXT and RACE.IDS spell the same key differently.
+// PaperDoll.py:50–51 already handles RACECOLR. These tables need the same
+// translation only when a mod hasn't supplied the exact key (ORCRACE-1).
+const raceNames = Object.freeze({ HALF_ORC: "HALFORC" });
+const columns = Object.freeze({ columns: raceNames });
+const rows = Object.freeze({ rows: raceNames });
+export const EE_TABLE_ALIASES = Object.freeze({
+	CLSRCREQ: columns,
+	KITTABLE: columns,
+	RACETHAC: columns,
+	ABRACERQ: rows,
+	ABRACEAD: rows,
+});
+
 /** Ledger ids; each is explained where the code asks for it. */
 export const EE_CORRECTIONS = Object.freeze([
 	"BOOKLABEL-1",
@@ -23,6 +37,7 @@ export const EE_CORRECTIONS = Object.freeze([
 	"POINTROWS-1",
 	"PORTNOW-1",
 	"PORTTITLE-1",
+	"QUITBOX-1",
 	"SORCBOOK-1",
 	"STORE-CENTRE-1",
 	"STORE-FIT-1",

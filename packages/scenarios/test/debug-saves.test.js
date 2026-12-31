@@ -7,7 +7,14 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { ControlStatus, extToType, GA, IE } from "@gemrb-js/engine";
+import {
+	ControlStatus,
+	extToType,
+	GA,
+	getGlobalScript,
+	getWorldMapNames,
+	IE,
+} from "@gemrb-js/engine";
 import { SLOT } from "@gemrb-js/engine/core/Inventory.js";
 import { LSR_FAILED, LSR_OK } from "@gemrb-js/engine/core/Spellbook.js";
 import { learnFromScroll } from "@gemrb-js/engine/GUIScripts/Spellbook.js";
@@ -18,10 +25,11 @@ import {
 	captureSave,
 	findDebugSave,
 	findRecipe,
+	IWDEE_RECIPES,
 	recipeWorldMap,
 	snapshotGame,
 } from "../src/debug-saves.js";
-import { devEntryRecipe, markSavedCampaign } from "../src/dev-entry.js";
+import { devEntryRecipe } from "../src/dev-entry.js";
 import { bootOnSaves, loadDebugSave } from "../src/node.js";
 
 const skip = process.env.GRB_TEST_EE !== "1" && "set GRB_TEST_EE=1 to use local game data";
@@ -36,6 +44,27 @@ test("there are 30 to 40 prepared moments, each with its own id and a purpose", 
 	}
 	assert.equal(recipeWorldMap(findRecipe("tob-saradush")), "WORLDM25");
 	assert.equal(recipeWorldMap(findRecipe("slums")), "WORLDMAP");
+});
+
+test("IWD:EE's prepared moments walk the campaign's own zones", () => {
+	assert.ok(IWDEE_RECIPES.length >= 15, String(IWDEE_RECIPES.length));
+	assert.equal(new Set(IWDEE_RECIPES.map((r) => r.id)).size, IWDEE_RECIPES.length);
+	for (const { id, about, area, party } of IWDEE_RECIPES) {
+		assert.match(id, /^iwdee-[a-z-]+$/, id);
+		assert.match(area, /^[A-Z]{2}\d{4}$/, `${id} names a zone`);
+		assert.ok(about && party.length > 0 && party.length <= 6, id);
+	}
+	// the chapter hubs, in the order the campaign walks them; the names come from the install's
+	// own `worldmap.wmp` captions, so a hub that moves in the data shows up here
+	const hubs = IWDEE_RECIPES.filter((r) => r.area).reduce((byArea, r) => {
+		byArea[r.area] = r.id;
+		return byArea;
+	}, {});
+	assert.equal(hubs.AR2000, "iwdee-pass");
+	assert.equal(hubs.AR3000, "iwdee-vale");
+	assert.equal(hubs.AR3600, "iwdee-temple");
+	assert.equal(hubs.AR6000, "iwdee-dorns-deep");
+	assert.equal(hubs.AR7000, "iwdee-wyrm");
 });
 
 test("an unknown moment is refused by name", () => {
@@ -201,7 +230,7 @@ test("BG2:EE: entering a save keeps its campaign", { skip }, async (t) => {
 		eng.armDevStart(
 			devEntryRecipe(eng, {
 				saveSlot: findDebugSave(eng, id).getPath(),
-				onSaveQueued: () => markSavedCampaign(eng.guiScriptSvc(), worldMap),
+				saveWorldMap: worldMap,
 			}),
 		);
 		for (let frame = 0; frame < 400 && !entered; frame++) {
@@ -215,6 +244,8 @@ test("BG2:EE: entering a save keeps its campaign", { skip }, async (t) => {
 
 	const soa = await enter("companions");
 	assert.equal(soa.game.expansion, 4);
+	assert.equal(getGlobalScript(), "BALDUR");
+	assert.equal(getWorldMapNames()[0], "WORLDMAP");
 	assert.notEqual(soa.game.getGlobal("INTOB"), 1);
 	const names = soa.game.pcs.map((pc) => pc.getScriptName().toUpperCase());
 	assert.ok(names.includes("YOSHIMO"), names.join(" "));
@@ -228,6 +259,8 @@ test("BG2:EE: entering a save keeps its campaign", { skip }, async (t) => {
 
 	const tob = await enter("tob-pocket-plane");
 	assert.equal(tob.game.expansion, 5);
+	assert.equal(getGlobalScript(), "BALDUR25");
+	assert.equal(getWorldMapNames()[0], "WORLDM25");
 	assert.equal(tob.game.getGlobal("INTOB"), 1);
 
 	// SAVEAI-1: FIGHTER1 exists only as an AI script (.BS), CLERIC1 as both kinds with different

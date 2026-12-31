@@ -1,0 +1,173 @@
+{
+	"id": "iwdee-level-up",
+	"set": "iwdee",
+	"title": "A level gained: points to spend",
+	"game": "iwdee",
+	"save": "iwdee-level-up",
+	"recipe": {
+		"party": ["Pip", "Brogan", "Aelis", "Selune"],
+		"level": 6,
+		"gold": 415,
+		"member": {
+			"Pip": {
+				"portrait": "HAMT_",
+				"stats": {
+					"IE_TRAPS": 80,
+					"IE_PICKPOCKET": 75,
+					"IE_HIDEINSHADOWS": 95,
+					"IE_STEALTH": 95
+				},
+				"xp": 400000
+			},
+			"Brogan": {
+				"portrait": "HMF_",
+				"xp": 400000
+			},
+			"Aelis": {
+				"portrait": "DFF_",
+				"xp": 400000
+			},
+			"Selune": {
+				"portrait": "HFW_",
+				"xp": 400000
+			}
+		},
+		"id": "iwdee-level-up",
+		"about": "Every member has the experience for a higher level",
+		"area": "AR1000"
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "r"
+		},
+		{
+			"play": 200
+		},
+		{
+			"click": "LEVEL UP"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [3, 2, 1, 0],
+	"issues": [
+		{
+			"window": "GUIREC 2",
+			"kind": "picture and frame differ",
+			"id": 2,
+			"type": "Button",
+			"frame": {
+				"x": 603,
+				"y": 134,
+				"w": 169,
+				"h": 266
+			},
+			"art": {
+				"w": 127,
+				"h": 30
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1296,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": [
+		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
+		"warning: [resource:BAMImporter] MGO2SDE: frame lookup table of 65535 entries at 2076 runs past the end (69143 bytes); using a zero table",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'HAMT_L'.",
+		"warning: [resource:CHUImporter] GUIREC window 3 control 112: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIREC window 3 control 113: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIREC window 3 control 114: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIREC window 3 control 115: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIREC window 3 control 116: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIREC window 3 control 117: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIREC window 3 control 118: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIREC window 3 control 120: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIREC window 3 control 121: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIREC window 3 control 122: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
+		"warning: [resource:CHUImporter] GUIREC window 3 control 123: BAM 'GUISTMSC' cycle 10 has 0 frames; frame index out of range (unpressed 0, pressed 1, selected 0, disabled 2), so those button states paint nothing",
+		"warning: [other:CommonWindow] AddScrollbarProxy: window 3 has no control 99 sibling; attaching in front (×2)"
+	]
+}

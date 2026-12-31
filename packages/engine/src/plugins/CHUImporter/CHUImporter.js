@@ -405,8 +405,15 @@ function getButton(c, frame, noImage, services, location) {
 		// CHUImporter.cpp:44 sets `ctrl = btn` BEFORE the BAM lookup and :88–93 only
 		// logs on failure — the image-less button is still returned, added and
 		// registered (IWD2 carries fake BAM ResRefs for some buttons; their scripts
-		// must still resolve GetControl(id)).
-		Log(LogLevel.ERROR, "CHUImporter", "{}: missing BAM '{}'; retaining button", location, c.image);
+		// must still resolve GetControl(id)). The wording is upstream's, although its
+		// "skipping control" means only that the images are skipped (IWE-4).
+		Log(
+			LogLevel.ERROR,
+			"CHUImporter",
+			"Cannot Load Button Images, skipping control: {} names BAM '{}'",
+			location,
+			c.image,
+		);
 		return button;
 	}
 	const cycle = c.cycle;

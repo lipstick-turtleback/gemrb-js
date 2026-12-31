@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Saves in the browser's storage: the two buttons of the bar, the game's own Save and Load windows, quick saves and
 // autosaves.
+
 import { GEM_OK, getWorldMapNames, LOG_LEVEL, mainLogger } from "@gemrb-js/engine";
+import { saveWorldMapHint } from "@gemrb-js/engine/GUIScripts/Start.js";
 import { goTo } from "../boot/session.js";
 import { explainSaveRefusal, setStatus, showRefusal } from "../chrome/page-chrome.js";
 
@@ -94,8 +96,8 @@ export function createSaving(game, { saves, unavailable, source }) {
 			url.searchParams.delete(key);
 		for (const [key, value] of Object.entries(source)) url.searchParams.set(key, value);
 		url.searchParams.set("save", slot.getPath());
-		if (getWorldMapNames()[0]?.toUpperCase() === "WORLDM25")
-			url.searchParams.set("saveWorldMap", "WORLDM25");
+		const worldMap = saveWorldMapHint(getWorldMapNames()[0]);
+		if (worldMap) url.searchParams.set("saveWorldMap", worldMap);
 		goTo(url);
 		await new Promise(() => {}); // this page is over: nobody hears that the load is done
 	}

@@ -31,7 +31,7 @@ import { ModalShadow, WindowAction, WindowFlags } from "../core/GUI/Window.js";
 import { IE_INV_ITEM, Inventory, SLOT, SLOT_EFFECT } from "../core/Inventory.js";
 import { LSR_FULL, LSR_KNOWN, LSR_LEVEL, LSR_OK, LSR_STAT } from "../core/Spellbook.js";
 import { StoreActionFlags } from "../core/Store.js";
-import { corrects, hasBG2Pages, textRef } from "../games/index.js";
+import { corrects, gameProfile, hasBG2Pages, textRef } from "../games/index.js";
 import {
 	buttonSetPicture,
 	controlSetVarAssoc,
@@ -58,9 +58,7 @@ import { getCommonTables } from "./CommonTables.js";
 import {
 	hasTOB,
 	isAnyEE,
-	isBG2EE,
 	isBG2OrEE,
-	isBGEE,
 	isGemRBDemo,
 	isHOW,
 	isIWD1,
@@ -81,6 +79,8 @@ export const GUI_ENHANCEMENTS = Object.freeze({
 	MARK_SCROLLS: 16,
 	PERSISTENT_IDENTIFICATION: 32,
 	SNAP_PORTWIN: 64,
+	// GE_DIM_SPOKEN_CHOICES (GUIDefines.py:332) — DialogHandler.cpp:380 reads the same bit.
+	DIM_SPOKEN_CHOICES: 128,
 });
 
 /** ie_spells.py:24 — SP_IDENTIFY: any spell that cannot be cast from the menu. */
@@ -481,7 +481,12 @@ export function onDragItem(svc, btn) {
 	if (typeof svc.evaluateString !== "function")
 		Log(LogLevel.ERROR, "GUIScript", "OnDragItem: no EvaluateString for the combat check");
 	if (slotType.Type === SLOT.ARMOUR && svc.evaluateString?.("ActuallyInCombat()")) {
-		const errorRef = isBG2OrEE(svc) ? 62024 : isBGEE(svc) ? 24169 : isPSTEE(svc) ? 68554 : -1;
+		const errorRef =
+			isBG2OrEE(svc) || gameProfile(svc).armourLock
+				? textRef(svc, 62024)
+				: isPSTEE(svc)
+					? 68554
+					: -1;
 		if (errorRef !== -1) {
 			svc.gs.displaymsg?.displayStringRef(errorRef, ColorWhite);
 			Log(LogLevel.MESSAGE, "GUIScript", "No armor switching in combat ({})", pc.getScriptName());
@@ -1032,7 +1037,9 @@ export function openItemInfoWindow(svc, button, ground) {
 	const descriptionIcon = window.getControl(7);
 	if (descriptionIcon && !isIWD1(svc) && !isIWD2(svc)) {
 		descriptionIcon.setFlags(
-			ButtonFlags.PICTURE | ButtonFlags.NO_IMAGE | (isBG2EE(svc) ? 0 : ButtonFlags.CENTER_PICTURES),
+			ButtonFlags.PICTURE |
+				ButtonFlags.NO_IMAGE |
+				(gameProfile(svc).fixedItemPicture ? 0 : ButtonFlags.CENTER_PICTURES),
 			BitOp.OR,
 		);
 		setItemIcon(gs, descriptionIcon, entry.ItemResRef, isPST(svc) ? 1 : 2);

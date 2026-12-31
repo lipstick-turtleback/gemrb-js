@@ -59,9 +59,14 @@ test("hasStartFlow: bg2-pack games have a Start; classic iwd does not yet", () =
 function fakeSvc(devEntry, gameType = "bg2ee") {
 	const calls = [];
 	let dir = "?";
+	const vars = new Map();
 	return {
 		calls,
 		gameType,
+		setVar: (key, value) => vars.set(key, value),
+		getVar: (key) => vars.get(key),
+		setMasterScript: (script, map) => calls.push([script, map]),
+		hasResource: (ref) => ref === "worldm25",
 		SetToken: (name, value) => {
 			assert.equal(name, "SaveDir");
 			dir = value;
@@ -103,6 +108,7 @@ test("a save recipe follows GUILOAD.LoadGamePress: LoadGame (queued), load scree
 	});
 	assert.equal(await DevStart.onLoad(svc), true);
 	assert.deepEqual(svc.calls, [
+		["BALDUR", "WORLDMAP"],
 		"LoadGame(save/000000001-Quick-Save)",
 		"StartLoadScreen",
 		"EnterGame",
@@ -110,7 +116,7 @@ test("a save recipe follows GUILOAD.LoadGamePress: LoadGame (queued), load scree
 	assert.equal(queued?.getPath(), "save/000000001-Quick-Save");
 	const byPath = fakeSvc({ saveSlot: "save/000000000-Auto-Save/" });
 	assert.equal(await DevStart.onLoad(byPath), true);
-	assert.equal(byPath.calls[0], "LoadGame(save/000000000-Auto-Save)");
+	assert.equal(byPath.calls[1], "LoadGame(save/000000000-Auto-Save)");
 });
 
 test("a save of Icewind Dale is looked for in mpsave (GUICommon.py:723–729; SAVEDIR-1)", async () => {
@@ -129,5 +135,27 @@ test("refusals are logged and never enter the game", async () => {
 		const svc = fakeSvc(devEntry);
 		assert.equal(await DevSetup.onLoad(svc), false);
 		assert.deepEqual(svc.calls, []);
+	}
+});
+
+test("direct saves use the menu campaign and single-player mode before slot lookup", async () => {
+	for (const [gameType, hint, expansion, installed = true] of [
+		["bg2ee", "worldm25", true],
+		["bg2ee", "WORLDM25", false, false],
+		["bg2ee", null, false],
+		["bg2ee", "unknown", false],
+		["bgee", "WORLDM25", false],
+		["iwdee", "WORLDM25", false],
+	]) {
+		const svc = fakeSvc({ saveSlot: "000000001-Quick-Save", saveWorldMap: hint }, gameType);
+		if (!installed) svc.hasResource = () => false;
+		const slots = svc.getSaveGames;
+		svc.getSaveGames = () => {
+			assert.deepEqual(svc.calls[0], expansion ? ["BALDUR25", "WORLDM25"] : ["BALDUR", "WORLDMAP"]);
+			assert.equal(svc.getVar("oldgame"), expansion ? 0 : 1);
+			assert.equal(svc.getVar("PlayMode"), expansion ? 2 : 0);
+			return slots();
+		};
+		assert.equal(await DevStart.onLoad(svc), true, gameType);
 	}
 });

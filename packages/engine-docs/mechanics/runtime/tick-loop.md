@@ -136,10 +136,12 @@ selected-party map handling (`Interface.cpp:1897–1917`). The pass itself:
    zero before opening the reform window (`Game.cpp:1521–1577,1662–1676`).
 
 The Party Reform window uses the live roster and the configured party
-cap for its overflow count. Records opens the same window manually
+cap for its overflow count. Done and confirmed removal restore that cap
+after closing the window (`PartyReform.py:87,103–106,125`). Cancel and a stale
+selection close only the prompt, so the limit stays suspended. Records opens the same window manually
 (`GUIScripts/GUIREC.py:222–225`, `GUIScripts/PartyReform.py:17–58,108–133`).
 Remove opens the companion confirmation, where Escape cancels and Enter
-calls LeaveParty using the selected party slot. BG2 and EE request the
+calls LeaveParty using the selected party slot. BG2, BG2:EE and BG:EE request the
 companion's post-dismissal dialogue (`GUIScripts/PartyReform.py:65–101`,
 `plugins/GUIScript/GUIScript.cpp:123–132,10436–10474`).
 The port clears Remove for protected selections and checks that the

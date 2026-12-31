@@ -335,6 +335,15 @@ against the shipped CHU. The oracle-side measurements are in
 
 GUIOPT.py lines 483–484 suppress duplicate live prompts. The JS object survives removal from the window manager. WindowAction.Closed releases that reference and resets AskAndExit, just as Cancel does. A subsequent request opens a fresh window (r2102-round12-pins.test.js).
 
+## The main menu's quit box (QUITBOX-1)
+
+`Start2`'s quit confirmation (`bg2/Start2.py:164–179`) is `START` window 3: a 657×234 stone plate
+whose question is the **text area** of control 0 (580×126 at 29,21, font `NORMAL`), so upstream draws
+one small line in the box's top-left corner and leaves four empty lines under it. **Port deviation
+(owner directive 2026-12-31):** the page draws the same strref (19532) as a centred label in that
+frame, in the stone font the game's headings use (`fonts.2da` row `STONEBIG`), which the profile asks
+for with `QUITBOX-1`. The text area itself stays where the CHU put it.
+
 ## Assign Keys
 
 Upstream's `OpenHotkeyOptionsWindow` (`GUIOPT.py:528–531`) only prints a TODO, so the button did

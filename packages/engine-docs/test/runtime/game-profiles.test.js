@@ -20,6 +20,7 @@ import { UNHARDCODED_IWDEE } from "@gemrb-js/engine/data/unhardcoded/index.js";
 import { UNHARDCODED_IWD } from "@gemrb-js/engine/data/unhardcoded/iwd.js";
 import { UNHARDCODED_IWDEE_PATCH } from "@gemrb-js/engine/data/unhardcoded/iwdee-patch.js";
 import {
+	blackPitsStartArea,
 	hasHOW,
 	hasTOB,
 	hasTOTL,
@@ -28,12 +29,14 @@ import {
 	isBG1OrEE,
 	isBG2EE,
 	isBG2OrEE,
+	isBlackPits,
 	isIWD1,
 	isPST,
 	isPSTEE,
 	isTOB,
 	usesBG2GUI,
 } from "@gemrb-js/engine/GUIScripts/GameCheck.js";
+import { gameProfile } from "@gemrb-js/engine/games/index.js";
 import { mainLogger } from "@gemrb-js/formats/core/Logging/MainLogger.js";
 import { ResourceManager } from "@gemrb-js/formats/core/ResourceManager.js";
 import { setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
@@ -207,8 +210,16 @@ test("the counterexamples: HasTOB ≠ IsTOB, and HOW/TOTL are independent probes
 	// BG2:EE with that map and oldgame 1: HasTOB true, IsTOB false.
 	assert.equal(hasTOB(svc("bg2ee", ["worldm25"])), true);
 	assert.equal(isTOB(svc("bg2ee", ["worldm25"], { oldgame: 1 })), false);
-	// IWD:EE takes the BG2:EE GUI branches but is neither a BG2 nor an IWD1 campaign.
-	assert.equal(isBG2EE(svc("iwdee")), true);
+	// A shared GUI and matching resource names do not enable campaigns.
+	assert.equal(isBG2EE(svc("iwdee")), false);
+	for (const gameType of ["iwd", "how", "iwdee", "iwd2"]) {
+		const game = svc(gameType, ["worldm25"], { oldgame: 0, BlackPits: 1 });
+		game.loadTable = () => assert.fail("unexpected campaign lookup");
+		assert.equal(isBlackPits(game), false);
+		assert.equal(blackPitsStartArea(game), "");
+		assert.equal(hasTOB(game), false);
+		assert.equal(isTOB(game), false);
+	}
 	assert.equal(usesBG2GUI(svc("iwdee")), true);
 	assert.equal(isBG2OrEE(svc("iwdee")), false);
 	assert.equal(isIWD1(svc("iwdee")), false);
@@ -327,4 +338,41 @@ test("a type without a named set still mounts the shared one (Interface.cpp:349�
 		sharedOverride: shared,
 	});
 	assert.ok(bg2.indexOf("GemRB Override") < bg2.indexOf("shared GemRB Override"));
+});
+
+test("IWDEE-LOAD-1/DEATHMOVIE-1: the iwdee profile carries its load-screen controls and death movie", () => {
+	const ice = gameProfile({ gameType: "iwdee" });
+	// IWDEE-LOAD-1: the GUILS window is BG1:EE's EE-style window (controls 0/1/3/4),
+	// not bg2ee's (0/1/2/3). The LoadScreen script reads these ids from the profile.
+	assert.deepEqual(ice.loadScreenControls, { progress: 0, hint: 1, picture: 4 });
+	// BG2:EE keeps upstream's control ids; no profile override means the script defaults.
+	assert.equal(gameProfile({ gameType: "bg2ee" }).loadScreenControls, undefined);
+	// DEATHMOVIE-1: EE games renamed upstream's "deathand" movie to "death".
+	assert.equal(ice.deathMovie, "death");
+	assert.equal(gameProfile({ gameType: "bg2ee" }).deathMovie, "death");
+	assert.equal(gameProfile({ gameType: "bgee" }).deathMovie, "death");
+	// Classic games keep upstream's "deathand" (no profile override).
+	assert.equal(gameProfile({ gameType: "bg2" }).deathMovie, undefined);
+});
+
+test("IWD-GAME-1: the iwdee profile carries its game-entry behavior (iwd/Game.py)", () => {
+	const ice = gameProfile({ gameType: "iwdee" });
+	// iwd/Game.py:16 — protagonist mode Team (2), not bg2's Yes (1).
+	assert.equal(ice.protagonistMode, "team");
+	// iwd/Game.py:17 — SetSaveDir before the message window.
+	assert.equal(ice.enterGameSaveDir, true);
+	// iwd/Game.py:19 — GamePause(0, 0) after loading the message window.
+	assert.equal(ice.enterGameUnpause, true);
+	// iwd/Game.py:24 — saves upgrade straight to expansion 3 (no ToB chain).
+	assert.equal(ice.expansionLevel, 3);
+	// BG2:EE keeps bg2's Game.py behavior: no profile overrides.
+	const bg2 = gameProfile({ gameType: "bg2ee" });
+	assert.equal(bg2.protagonistMode, undefined);
+	assert.equal(bg2.enterGameSaveDir, undefined);
+	assert.equal(bg2.enterGameUnpause, undefined);
+	assert.equal(bg2.expansionLevel, undefined);
+	// BG1:EE also uses bg2's Game.py (GUI_SCRIPT_GAME_DIR bgee → bg2).
+	const bg1 = gameProfile({ gameType: "bgee" });
+	assert.equal(bg1.protagonistMode, undefined);
+	assert.equal(bg1.expansionLevel, undefined);
 });

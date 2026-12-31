@@ -32,6 +32,7 @@ export class Progressbar extends Control {
 		this.BackGround2 = null; // Progressbar.h:51 — the filling MOS
 		this.PBarCap = null; // Progressbar.h:58 — the linear cap MOS
 		this.PBarAnim = null; // Progressbar.h:60 — the animated knob cycle
+		this.warnedMissingCap = false; // port addition (rule 12, GTRBPCAP-1): once per control
 		this.setValueRange(0, 100); // Progressbar.cpp:22
 	}
 
@@ -71,7 +72,24 @@ export class Progressbar extends Control {
 			video.blitSprite(this.BackGround2, new Point(r.x, r.y), r);
 
 			if (!this.PBarCap) {
-				Log(LogLevel.WARNING, "GUI", "Progressbar drawn without a cap sprite");
+				// Port addition (rule 12; GTRBPCAP-1): IWD:EE's authored load screen has no end
+				// cap art, so this is a standing property of the control, not a per-frame event.
+				// One line per control keeps the diagnostic and stops it flooding the log at
+				// every draw of a load screen (rule 21: bounded, no per-frame log growth).
+				if (!this.warnedMissingCap) {
+					this.warnedMissingCap = true;
+					// Name the control (rule 12): a cap that is absent must send the reader to one place.
+					const win = this.getWindow();
+					const pack = win?.firstScriptingRef?.()?.scriptingGroup?.() ?? "no pack";
+					Log(
+						LogLevel.WARNING,
+						"GUI",
+						"Progressbar drawn without a cap sprite ({} window {} control {})",
+						pack,
+						win ? String(win.windowId) : "-",
+						String(this.controlId),
+					);
+				}
 				return;
 			}
 			const p = new Point(drawFrame.x + this.CapPos.x, drawFrame.y + this.CapPos.y);

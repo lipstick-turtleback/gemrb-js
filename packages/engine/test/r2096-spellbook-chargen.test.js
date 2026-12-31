@@ -107,7 +107,7 @@ function control(id, log) {
 /** A window the scripting layer accepts: `registerScriptableWindow` wants the ref pair. */
 function fakeWindow(manager) {
 	const win = {
-		// positionCharGenWin (CharGenCommon.js:62–67) reads `frame` and calls
+		// positionCharGenWin (CharGenCommon.js:62–74) reads `frame` and calls
 		// `setFrameOrigin`; the View API that carries them is what a CHU window has.
 		frame: new Region(0, 0, 640, 480),
 		Frame() {

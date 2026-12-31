@@ -2374,18 +2374,20 @@ export class GameControl extends View {
 		return true;
 	}
 
-	/** OnMouseWheelScroll (GameControl.cpp:2487–2507): zoom in 27 steps, or pan under Zoom Lock. */
+	/** OnMouseWheelScroll (GameControl.cpp:2487–2507): zoom, or pan under Zoom Lock. */
 	onMouseWheelScroll(delta) {
 		if ((this.services.getDictionary?.("Zoom Lock", 0) ?? 0) === 1) {
 			// touchpad two finger scrolling: redirect to panning like a middle-click drag
 			this.scroll(new Point(delta.x, -delta.y));
 			return true;
 		}
-		const lastScale = this.getScalePercent();
-		// EEs have 27 zoom steps
-		if (delta.y > 0 && this.zoomLevel > 1) this.zoomLevel--;
-		else if (delta.y < 0 && this.zoomLevel < 27) this.zoomLevel++;
-		this.scaleViewport(lastScale);
+		// Port deviation (owner directive 2026-12-30, WHEELZOOM-1): restrict the wheel
+		// to 100–200% magnification, i.e. 100–50% of the world visible at normal zoom.
+		if (delta.y) {
+			const scale = this.getScalePercent();
+			const next = Math.max(50, Math.min(100, scale - Math.sign(delta.y) * 5));
+			if (next !== scale) this.setScalePercent(next, true);
+		}
 		return true;
 	}
 

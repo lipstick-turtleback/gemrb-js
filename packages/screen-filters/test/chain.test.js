@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createFilterChain, outputSize } from "@gemrb-js/screen-filters";
+import { createFilterChain, loadFilter, outputSize } from "@gemrb-js/screen-filters";
 
 const SAMPLE = `#version 130
 #if defined(VERTEX)
@@ -544,5 +544,27 @@ test("Retina letters over game pixels use the display size down to the logical f
 	assert.deepEqual(render([1920, 1080]), [game, [1920, 1080]]);
 	post.setFilter({ passes });
 	assert.deepEqual(render([1920, 1080]), [dense]);
+	post.dispose();
+});
+
+test("Cathode spreads light on game pixels and draws the slots at display resolution", async () => {
+	const filter = await loadFilter("crt-cathode");
+	const { post, layout, state } = makeChain([], { density: () => 2 });
+	post.setFilter(filter);
+	layout.fire([
+		{ target: layout.source, devicePixelContentBoxSize: [{ inlineSize: 1536, blockSize: 1152 }] },
+	]);
+	state.calls.length = 0;
+	post.render();
+	assert.deepEqual(sizes(state), [
+		[512, 384], // gather the dense source
+		[512, 384], // glass
+		[1536, 1152], // mask over the whole picture
+	]);
+	assert.deepEqual(
+		filter.passes.map((pass) => pass.filter),
+		["linear", "linear"],
+	);
+	assert.match(filter.passes[1].source, /texture\(First,/);
 	post.dispose();
 });

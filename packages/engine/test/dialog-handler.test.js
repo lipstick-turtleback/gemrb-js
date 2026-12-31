@@ -67,7 +67,7 @@ const dialog = (...states) =>
 		states,
 	);
 
-function scene({ features = [], flags = DF_TALKCOUNT, loadTable } = {}) {
+function scene({ features = [], flags = DF_TALKCOUNT, loadTable, getColor } = {}) {
 	const speaker = new Actor({ InParty: 2 });
 	const target = new Actor();
 	const redirect = new Actor();
@@ -157,6 +157,8 @@ function scene({ features = [], flags = DF_TALKCOUNT, loadTable } = {}) {
 		// Interface::GetMessageTextArea (Interface.cpp:3034–3036): DialogChoose's first
 		// bail-out tests the real control (w10 GS-6), so the harness supplies MsgSys.
 		getMessageTextArea: () => messageArea,
+		// displaymsg->GetColor for the TA_LB_SPOKEN tint (DialogHandler.cpp:195–202).
+		getColor,
 	});
 	return {
 		speaker,
@@ -172,6 +174,7 @@ function scene({ features = [], flags = DF_TALKCOUNT, loadTable } = {}) {
 		events,
 		journal: runtime.journal,
 		logs,
+		messageArea,
 	};
 }
 
@@ -437,4 +440,42 @@ test("DLG50-3: a choice past transitionsCount returns false and is logged (Dialo
 	assert.ok(
 		logs.slice(before).some((entry) => String(entry[1]).includes("transition 99 out of range")),
 	);
+});
+
+test("SPOKENCHOICE-1: a reply picked before is dimmed with TA_LB_SPOKEN when the bit is on", () => {
+	// DialogHandler.cpp:195–202, :275, :382–389: the tint is the colors.2da TA_LB_SPOKEN entry (the
+	// enum index sits after EMPTYCONTAINER, DisplayMessage.h:18–58) and only under GUIEnhancements
+	// bit 128 (GE_DIM_SPOKEN_CHOICES, GUIDefines.py:332).
+	const tint = { packed: () => 0xa4a4a4ff };
+	const asked = [];
+	const { speaker, target, dialogs, handler, messageArea, events } = scene({
+		getColor: (index) => {
+			asked.push(index);
+			return tint;
+		},
+	});
+	dialogs.set("intro", dialog(state(transition({ textStrRef: 5 }), transition({ textStrRef: 6 }))));
+	const open = () => {
+		handler.initDialog(speaker, target, "intro");
+		handler.dialogChoose(); // StartDialog presents the opening state's replies
+		return messageArea.options.map((o) => o.tint ?? null);
+	};
+	// Nothing picked yet: every option is untinted and no colour is looked up.
+	assert.deepEqual(open(), [null, null]);
+	assert.deepEqual(asked, []);
+
+	// Pick transition 0 (strref 5); DialogHandler.cpp:275 records it for this dialog.
+	assert.equal(handler.dialogChoose(0), true);
+	handler.endDialog?.();
+
+	// The bit is off by default (InterfaceConfig.js:122 — 23): the same dialog stays undimmed.
+	handler.dictionary.set("GUIEnhancements", 23);
+	assert.equal(handler.spokenChoicesFor(), null, "bit 128 clear: no spoken set at all");
+	assert.deepEqual(open(), [null, null], "without the enhancement nothing is dimmed");
+
+	// With the bit on, the reply that was already picked carries the TA_LB_SPOKEN tint.
+	handler.dictionary.set("GUIEnhancements", 23 | 128);
+	assert.deepEqual(open(), [tint, null], "only the reply picked before is dimmed");
+	assert.deepEqual(asked, [27], "displaymsg->GetColor(TA_LB_SPOKEN), the colors.2da index");
+	assert.ok(events.some((event) => event.type === "options"));
 });

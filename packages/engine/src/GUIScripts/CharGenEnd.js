@@ -35,7 +35,7 @@ import { setReputation } from "./BGCommon.js";
 import { getCharGenWindow, setPlayerStat, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
 import { setGameGUIHidden } from "./CommonWindow.js";
-import { hasTOB, isBGEE, isBGT, isBlackPits, isTOB } from "./GameCheck.js";
+import { hasTOB, isBG2OrEE, isBGEE, isBGT, isBlackPits, isTOB } from "./GameCheck.js";
 import {
 	addClassAbilities,
 	getClassRowName,
@@ -94,7 +94,7 @@ export function onLoad(svc) {
 
 	// alignment based bhaal powers are added in FixInnates later unless we're starting with SoA
 	// (port addition: The Black Pits' gladiator is no Bhaalspawn)
-	if (svc.getVar("oldgame") === 1 && !isBGEE(svc) && !isBlackPits(svc)) {
+	if (svc.getVar("oldgame") === 1 && isBG2OrEE(svc) && !isBlackPits(svc)) {
 		const alignmentAbbrev = tables.Aligns.findTableValue("VALUE", myChar.getStat(IE.IE_ALIGNMENT));
 		addClassAbilities(myChar, "abstart", 6, 6, alignmentAbbrev, svc);
 	}
@@ -221,7 +221,7 @@ export function runGame(myChar, svc) {
 		getCharGenWindow()?.close();
 		// avoid briefly showing the GUI before the bg2 intro cutscene starts; BGT/TUTU
 		// users starting bg1 through the same code must keep it
-		if (!isBGT(svc, "bg1") && !isBGEE(svc)) {
+		if (isBG2OrEE(svc) && !isBGT(svc, "bg1")) {
 			if (svc.game) setGameGUIHidden(svc.game, true);
 			else Log(LogLevel.ERROR, "CharGenEnd", "RunGame: no game to hide the GUI of");
 		}

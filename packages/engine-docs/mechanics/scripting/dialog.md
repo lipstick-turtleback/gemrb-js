@@ -242,6 +242,10 @@ A missing transition record is distinct from a missing condition. The port skips
 | One Continue passing then failing         | Store 0, accepted remains 1, no visible options, no window requested by this pass.                   |
 | Every condition fails on first evaluation | No dictionary assignment, accepted = 0, request End as a fallback.                                   |
 
+#### Replies already picked, and the dimming option
+
+Each reply that is displayed is remembered against its dialog's resource name when the player picks it (`spokenChoices[dlg->resRef].insert(tr->textStrRef)`, `DialogHandler.cpp:275`), and the next time the same dialog offers that text the option is tinted instead of plain white (`DialogOptionTint`, `:195–202`, installed through `TextArea::SetSelectOptions`, `:458`). The tint is the `colors.2da` row `TA_LB_SPOKEN` (`DisplayMessage.h:57–58`, index 27 — after `EMPTYCONTAINER`), a multiplier, so hover and selected colours still read. Everything is gated by `GUIEnhancements & GE_DIM_SPOKEN_CHOICES` (128, `GUIDefines.py:332`, read at `DialogHandler.cpp:382–389`), which the GemRB options page offers as its eighth row, "Dim dialog replies already picked" (`GUIOPTExtra.py:311,358`); the default mask is 23, so the dimming is off until a player turns it on. The memory lasts as long as the session, keyed by resource, and is bounded by the dialogs visited.
+
 Selecting a displayed reply passes x directly. The transition dispatcher does not rerun the presentation filter. A front end that renumbers after filtering can dispatch an unrelated action.
 
 Both buttons use `GUIWORLD.CloseContinueWindow`, which writes `DialogChoose`

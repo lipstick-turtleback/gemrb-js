@@ -73,7 +73,7 @@ the next pack.
 | `_tmp_/chu-interact.json`                    | per record and control: created?, `Control::actions` keys, whether MouseMove/MouseDown/MouseUp/MouseScroll were consumed, exceptions, per-window draw errors           |
 
 `manifest.json`'s `diagnostics` are the point of routing the engine's logger into
-the harness: `Log(ERROR, "CHUImporter", "…: missing BAM '…'")` names a control
+the harness: `Log(ERROR, "CHUImporter", "Cannot Load Button Images, skipping control: … names BAM '…'")` names a control
 whose art the installation does not have, which is exactly a look finding — and
 rule 12 forbids dropping such lines.
 
@@ -135,11 +135,24 @@ opens is drawn too, as `<page>-opens-<control>.png`.
 **Measuring.** `packages/test-kit/src/measure-windows.js` checks every visible control as it is drawn, and the summary lists what it finds:
 
 - `text cut`: the font placed fewer letters than the text has;
+- `text taller than its box`: the font's whole line is taller than the region it was given;
 - `picture and frame differ`: the art is smaller or larger than the button;
-- elements that leave the window, and buttons that cover each other by more than three pixels.
+- elements that leave the window, and buttons that cover each other, both by more than three pixels.
 
-A line is a question, not a fault: many frames are authored larger than their art. The
-[audit of 2026-12-24](../archive/audits/audit-chu-windows-2026-12-24.md) lists what was judged and why.
+Every box it reports is on the **screen**: a view's `frame` is measured from its parent's origin
+(`View::SetFrameOrigin`), so comparing raw frames invented overlaps between a subview and the control
+that holds it — BG2:EE's GemRB options button is reparented inside the logo (`GUIOPTExtra.py:62–64`) —
+and missed real ones when the parent sat away from the window's corner. Two controls may also overlap
+by design: a text area holds its own scrollbar, and a control holds the views inside it, so those
+pairs are skipped in either order (`MEASURE-1`, 2026-12-31; pinned by
+`packages/test-kit/test/measure-windows.test.js`).
+
+A line is a question, not a fault: many frames are authored larger than their art, sliders are given a
+50-pixel rect on a 40-pixel pitch, and the world map's compass is crowded by four 49×50 buttons. The
+ones the games' own CHU rects explain are listed with their numbers in
+[`tests/pictures/src/known.js`](../../../tests/pictures/src/known.js) (`KNOWN_ART`, by control, and
+`KNOWN_STOCK`, with the reason), so the release report's notes only name what nobody has judged yet.
+The [audit of 2026-12-24](../archive/audits/audit-chu-windows-2026-12-24.md) lists what was judged and why.
 
 ## Reading the results
 

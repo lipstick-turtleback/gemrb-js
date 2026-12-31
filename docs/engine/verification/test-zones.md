@@ -28,6 +28,119 @@ A separate headless check loaded `PLAT01.ITM` from the local archives.
 Placing it in an actor's armor slot selected the plate sound family
 and balanced the item cache across eight repeated lookups.
 
+### Every zone of IWD:EE draws (2026-12-30)
+
+`chitin.key` indexes **173 ARE resources** and every one of them now loads _and_ composites a
+floor: `GRB_TEST_IWDEE=1 npm run test:files -- packages/engine/test/iwdee-zones.test.js`
+(ARE + WED + entity sections, then `composeAreaView`'s floor, its size and that something is
+painted on it) and `npm run zones:audit -- --game "Icewind Dale Enhanced Edition"` for the same
+verdict outside the tests. The whole set is measured from the shipped data, never a list:
+
+```sh
+npm run areas:census -- --game "Icewind Dale Enhanced Edition" --all   # what a zone holds
+npm run zones:audit  -- --game "Icewind Dale Enhanced Edition"         # does it load and draw
+```
+
+Re-measured with the night question on 2026-12-31 (log and JSON kept under `_tmp_/2026-12-31/`):
+
+```
+173 zones of 173 indexed — 173 load and draw, 0 did not
+night: 173/173 zones keep the right floor at night (0 with art of their own, 173 without)
+```
+
+`--night` composes each zone's floor twice, at hour 12 and hour 0, and compares the two
+(`sameSurface`): a zone whose night differs must have its own `{wed}N`, and IWD:EE ships none.
+
+### Every zone's scripts compile (2026-12-31)
+
+The other half of "does the game work" is the scripts a zone names — its ARE script, every actor's
+override, class, race, general, specifics and default scripts, its doors and its info points.
+`npm run zones:scripts -- --game "Icewind Dale Enhanced Edition"` compiles all of them through the
+engine's own BCS reader and reports:
+
+```
+173 zones in …Icewind Dale Enhanced Edition: 173 name only scripts that compile, 0 did not
+21 scripts compile to no block (placeholders)
+```
+
+The 21 placeholders are shipped files with no block (Beamdog stubs such as `EFTROLG` and
+`EEPEQUL`), listed by zone and slot so a reader can tell them from a parser refusal. The exit
+status is 1 when any named script fails to compile, so this is a gate as much as a report.
+
+### One picture of every floor (`zones:sheet`, 2026-12-31)
+
+A table says a floor drew; a picture says it drew right. `npm run zones:sheet` composites every
+zone the same way and shrinks each floor into one cell of a grid, writing PNG plus a `.txt` legend
+naming the zone in each cell (orders from the install's KEY, nothing hardcoded, any game):
+
+```sh
+npm run zones:sheet -- --game "Icewind Dale Enhanced Edition" --out _tmp_/iwdee-zones.png --cols 10 --cell 160
+```
+
+IWD:EE on 2026-12-31: **173/173 floors into 10×18 cells (1618×2914)** — Easthaven's snow, the
+Kuldahar tree, the Vale's barrows, Dragon's Eye's cavern rings, Dorn's Deep's halls and the
+Wyrm's Tooth glacier all in one glance. A zone whose floor fails leaves its cell in the empty
+colour and is named in the legend and in the log (rule 12), and the exit status is 1. The grid
+maths and the shrink are pinned headlessly by
+[`packages/zone-check/test/sheet.test.js`](../../../packages/zone-check/test/sheet.test.js)
+(four tests, no game data).
+
+IWD:EE is a **single-tilemap game**: it ships 173 WEDs and not one whose name ends in `N`, so no
+area carries `EXTENDED_NIGHT` (0x40) and the `{wed}N` swap is never taken. Every day/night area
+therefore draws its day floor at night, which the test pins for all of them.
+
+| area   | actors / doors / chests / regions | type bits                    | good for                                      |
+| ------ | --------------------------------- | ---------------------------- | --------------------------------------------- |
+| AR2100 | 16 / 12 / 0 / 20                  | outdoor                      | Kuldahar; `SpawnIni`, and the chapter screen  |
+| AR1000 | 23 / 14 / 0 / 24                  | outdoor + daynight + weather | Easthaven; the largest outdoor set            |
+| AR3501 | 64 / 7 / 9 / 24                   | dungeon                      | the Vale of Shadows; traps and secret doors   |
+| AR3600 | 1 / 0 / 0 / 5                     | outdoor + daynight + weather | snow exterior, own music (MX3600)             |
+| AR2103 | 1 / 0 / 1 / 1                     | interior                     | the Kuldahar smithy; a store in a small room  |
+| AR1008 | 2 / 0 / 3 / 1                     | interior                     | the Easthaven inn; talk, a bar and containers |
+| AR4005 | 104 / 16 / 21 / 46                | dungeon                      | the Severed Hand; crowds in a dungeon         |
+| AR9714 | 178 / 32 / 59 / 48                | dungeon                      | Dragon's Eye; the biggest set in the game     |
+| AR9800 | 65 / 1 / 16 / 27                  | dungeon                      | many containers, few doors                    |
+| AR9200 | 90 / 1 / 8 / 16                   | outdoor + daynight + weather | a crowded exterior                            |
+| AR9801 | 64 / 0 / 11 / 12                  | interior                     | a crowded interior                            |
+| AR1102 | 0 / 0 / 0 / 14                    | dungeon                      | regions only; the trap and trigger set        |
+| AR6005 | 30 / 1 / 25 / 19                  | interior                     | many containers indoors                       |
+
+### Every script IWD:EE names compiles (2026-12-30)
+
+Drawing a zone is half of it: an area whose own script is a broken file, or a door whose script the
+install does not have, draws perfectly and then does nothing when the player walks through it. GemRB
+reads a script lazily on first use (`GameScript::CacheScript`, `GameScript.cpp:1816–1857`), so a
+missing file stays silent until the moment it would have run.
+
+`npm run zones:scripts -- --game "<install>"` asks the question up front for **every script name a
+zone mentions** — the area's own script, every door, region, container and info point, and each
+actor's six ARE stub slots and five CRE slots — through the game's own `ScriptRuntime`, which is the
+same call that fills the script cache at run time. Pinned for IWD:EE by
+`GRB_TEST_IWDEE=1 npm run test:files -- packages/engine/test/iwdee-scripts.test.js`.
+
+| install | zones | different scripts | response blocks | no file answers | empty placeholders |
+| ------- | ----: | ----------------: | --------------: | --------------: | -----------------: |
+| IWD:EE  |   173 |               963 |          10,319 |               0 |                 21 |
+| BG2:EE  |   423 |             2,061 |          23,766 |             106 |                 20 |
+| BG1:EE  |   520 |               908 |          11,567 |             330 |                  5 |
+
+Two kinds of answer are **not** defects, and the sweep says them apart:
+
+- **Empty placeholders.** Six-byte `.BCS` files a game ships on purpose (IWD:EE has thirteen of
+  them: `EFTROLG`, `SHVGARDN`, `KEDNCRM0`, …). The test accepts only a file of eight bytes or less
+  that compiles to no block; anything bigger is a mis-read and fails.
+- **Names no file answers, in BG1:EE and BG2:EE.** Those two games write the area's own resref into
+  the ARE header's script field (`AR0002` names `AR0002`), and ship no `.BCS` by that name for most
+  of them; BG2:EE also carries stray literal values in a few entity slots (`OH6500`'s eighth
+  container names `"0"`). GemRB resolves these the same way the port does — one logged "Script file
+  not found" and a no-op — so they are game data, not a port defect. IWD:EE, which names only files
+  it ships, is the first install where the answer is zero.
+
+`ACF_MISSING_OBJECT` / `TF_MISSING_OBJECT` are not findings either: the parser sets them when the
+object line was empty (`ParseBCS.cpp:138`, `:267`) and they mean `[ANYONE]` — "someone did this" —
+which has the same signature as no object but is not the same thing (`GameScript.h:71`, `:83`).
+IWD:EE's hundred trap scripts that carry the flag run perfectly.
+
 ### Testable IWD:EE zones (2026-12-11)
 
 Live debug-party boots pass for the areas below. Each one loads, renders and runs its area

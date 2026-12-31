@@ -39,14 +39,20 @@ test("a game without a profile takes no correction, and IWD:EE selects its own a
 	assert.equal(textRef(game("iwdee"), 45485), 34592);
 	assert.equal(barPlace(game("iwdee"), "GUICG", 7, 40)[0], 806);
 	assert.notEqual(ice.places, bg2ee.places);
-	for (const id of bg2ee.corrections)
+	for (const id of bg2ee.corrections) {
+		if (id === "OPTTITLE-1") continue; // BG2:EE-only: the campaign title on the options page
 		assert.ok(bgee.corrections.has(id), `${id} holds for BG1:EE too`);
+	}
 	for (const id of ["BG2PAGES-1", "RECORDROWS-1", "IMPORT-SPARE-1", "SCROLLTEXT-1"]) {
 		assert.ok(
 			corrects(game("bgee"), id) && !corrects(game("bg2ee"), id),
 			`${id} is of BG1:EE only`,
 		);
 	}
+	assert.ok(
+		corrects(game("bg2ee"), "OPTTITLE-1") && !corrects(game("bgee"), "OPTTITLE-1"),
+		"OPTTITLE-1 is of BG2:EE only",
+	);
 });
 
 test("BG1:EE has the pages of BG2, and its own numbers for their texts (BGEE-TEXT-1)", () => {

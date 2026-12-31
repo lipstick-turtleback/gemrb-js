@@ -44,6 +44,9 @@ import { JournalSection } from "./Journal.js";
 import { IF } from "./Scriptable/Scriptable.js";
 
 const DIALOG_MOVE_SPEED = 75; // DialogHandler.cpp:25
+// GE_DIM_SPOKEN_CHOICES — the GUIEnhancements bit that turns on the dimming of replies already
+// picked (DialogHandler.cpp:379–380, GUIDefines.py:332).
+const GE_DIM_SPOKEN_CHOICES = 128;
 const CS_DIALOG = 8; // Game.h:72
 const { ST_ACTOR } = ScriptableType;
 const sameRef = (a, b) => a.toLowerCase() === b.toLowerCase();
@@ -73,6 +76,9 @@ export class DialogHandler {
 		// displaymsg->GetSpeakerColor (DisplayMessage.cpp) for the option-install
 		// SetColor(speakerColor, COLOR_SELECTED) at DialogHandler.cpp:457
 		getSpeakerColor = () => null,
+		// displaymsg->GetColor (DisplayMessage.h:18–47) — the TA_LB_SPOKEN tint the options of an
+		// already-picked reply carry (DialogHandler.cpp:195–202).
+		getColor = () => null,
 		displayStringNameRef = () => {},
 		getString = () => "",
 		// GUIWORLD callbacks the pump and EndDialog run (Interface.cpp:1929–1960,
@@ -97,6 +103,7 @@ export class DialogHandler {
 			setEventFlag,
 			getMessageTextArea,
 			getSpeakerColor,
+			getColor,
 			displayStringNameRef,
 			getString,
 			runGUIScript,
@@ -106,6 +113,9 @@ export class DialogHandler {
 		this.sectionMap = runtime.hasFeature(GFFlags.JOURNAL_HAS_SECTIONS)
 			? [UserBit, Unsolved, Solved, Main]
 			: [Main, Main, Main, Main];
+		// DialogHandler.cpp:275 — replied-to strrefs per dialog resource, for the dimming. Bounded
+		// by the dialogs a session visits (a ResRefMap upstream, a Map here).
+		this.spokenChoices = new Map();
 		this.dlg = null;
 		this.ds = null;
 		this.speakerID = 0;
@@ -292,6 +302,8 @@ export class DialogHandler {
 		// DialogHandler.cpp:273–279: the reply line goes into the message text
 		// area itself (newline + DisplayStringName with the party dialog colour).
 		if (transition.textStrRef !== ieStrRef.INVALID) {
+			// DialogHandler.cpp:275 — the reply is remembered against the dialog's own resref.
+			this.#recordSpokenChoice(transition.textStrRef);
 			const ta = this.getMessageTextArea();
 			if (!ta) {
 				this.runtime.log("warning", "Dialog reply has no message text area", "DialogHandler");
@@ -363,6 +375,36 @@ export class DialogHandler {
 		return index;
 	}
 
+	/**
+	 * SpokenChoices (DialogHandler.cpp:382–389) — the set of replies picked before in the current
+	 * dialog, or null when the GUIEnhancements bit is off (the default: 23 has bit 128 clear).
+	 */
+	spokenChoicesFor() {
+		if (!((this.dictionary.get("GUIEnhancements") ?? 0) & GE_DIM_SPOKEN_CHOICES)) return null;
+		// A ResRefMap compares resrefs case-insensitively (ResRefMap.h), so does this map.
+		return this.spokenChoices.get((this.dlg?.resRef ?? "").toLowerCase()) ?? null;
+	}
+
+	/** DialogHandler.cpp:275 — `spokenChoices[dlg->resRef].insert(tr->textStrRef)`. */
+	#recordSpokenChoice(strRef) {
+		const key = (this.dlg?.resRef ?? "").toLowerCase();
+		let set = this.spokenChoices.get(key);
+		if (!set) {
+			set = new Set();
+			this.spokenChoices.set(key, set);
+		}
+		set.add(strRef);
+	}
+
+	/**
+	 * DialogOptionTint (DialogHandler.cpp:195–202) — the tint a reply's option carries: the
+	 * TA_LB_SPOKEN colour when it was picked before, white (untinted) otherwise.
+	 */
+	#dialogOptionTint(strRef, spoken) {
+		if (!spoken?.has(strRef)) return null;
+		return this.getColor(GUIColors.TA_LB_SPOKEN) ?? null;
+	}
+
 	/** GetDialogOptions (DialogHandler.cpp:203–237). */
 	#presentOptions(target) {
 		const options = [];
@@ -406,6 +448,7 @@ export class DialogHandler {
 		// DialogHandler.cpp:235 reverses the ascending list once; both the TextArea
 		// install (:458 SetSelectOptions) and the emit see the reversed order
 		options.reverse();
+		const spoken = this.spokenChoicesFor();
 		const ta = this.getMessageTextArea();
 		if (ta) {
 			// DialogHandler.cpp:457 — ta->SetColor(displaymsg->GetSpeakerColor(tmp,
@@ -416,6 +459,8 @@ export class DialogHandler {
 				options.map((opt) => ({
 					value: opt.index,
 					text: this.getString(opt.strRef, STRING_FLAGS.NONE),
+					// DialogHandler.cpp:235 — the option's tint rides into SetSelectOptions (:458).
+					tint: this.#dialogOptionTint(opt.strRef, spoken),
 				})),
 				true,
 			);

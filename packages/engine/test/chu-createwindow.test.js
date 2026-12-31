@@ -206,7 +206,7 @@ test("CHU buttons use exact cycle frames, classic feature flags and text-only pl
 		["ScrollView", "Unable to add scrollbars: missing default scrollbar template."],
 		[
 			"CHUImporter",
-			"synthetic window 0 control undefined: missing BAM 'MISSING'; retaining button",
+			"Cannot Load Button Images, skipping control: synthetic window 0 control undefined names BAM 'MISSING'",
 		],
 	]);
 	assert.deepEqual(refs, ["BUTTON", "BUTTON", "BUTTON", "MISSING"]);

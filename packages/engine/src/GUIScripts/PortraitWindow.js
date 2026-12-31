@@ -24,7 +24,7 @@ import { COLOR_TYPE } from "../core/GUI/TextArea.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { WindowFlags } from "../core/GUI/Window.js";
 import { VideoDriver } from "../core/Video/Video.js";
-import { corrects, textRef } from "../games/index.js";
+import { corrects, gameProfile, textRef } from "../games/index.js";
 import {
 	buttonSetPicture,
 	controlSetColor,
@@ -34,7 +34,7 @@ import {
 	setViewTooltip,
 } from "../plugins/GUIScript/GUIScript.js";
 import { colorFromPy } from "../plugins/GUIScript/PythonConversions.js";
-import { isBG2EE, SV_HEIGHT } from "./GameCheck.js";
+import { SV_HEIGHT } from "./GameCheck.js";
 import { createTextArea } from "./GUIClasses.js";
 import { selectAllOnPress } from "./GUICommon.js";
 import {
@@ -706,7 +706,7 @@ export function bindPortraitWindow(win, svc, needcontrols = 1) {
 			// :355–365 SetIcons — effect glyphs as the button label, in rows of four
 			// (BG2EE/IWD2) or three; DrawLabel prints them in the States font.
 			// :358 — IWD2 and BG2:EE only; BG:EE and PST:EE keep three (CHU-80).
-			const columns = isIWD2 || isBG2EE(svc) ? 4 : 3;
+			const columns = isIWD2 ? 4 : (gameProfile(svc).effectColumns ?? 3);
 			button.portrait = {
 				actor,
 				ref: portrait,

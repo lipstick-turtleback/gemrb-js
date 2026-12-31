@@ -17,10 +17,11 @@
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { error, log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { parse2da } from "@gemrb-js/formats/plugins/2DAImporter/2DAImporter.js";
-import { UNHARDCODED_BG2EE, UNHARDCODED_SHARED } from "../data/unhardcoded/index.js";
+import { UNHARDCODED_SHARED } from "../data/unhardcoded/index.js";
 // IE_ANI/MAX_ANIMS constants are CharAnimations.h:29–50; the owning class is
 // CharAnimations (CharAnimations.h:152).
 import { IE_ANI, MAX_ANIMS } from "./CharAnimations.js";
+import { DEFAULT_AVATAR_TABLES } from "./Resources/game-sources.js";
 
 export { IE_ANI, MAX_ANIMS };
 
@@ -358,18 +359,19 @@ export function avatarStance(row, stance) {
 /**
  * The full avatar table for this build straight from the vendored engine
  * data — `avatars.2da` + `stances.2da` + `bloodclr.2da` + `walksnd.2da` +
- * `shadows.2da` + `wingbuff.2da`, each resolved `bg2ee` first then `shared`
+ * `shadows.2da` + `wingbuff.2da`, each resolved for the mounted game then `shared`
  * (the same order GemRB's LoadTable walks its sources in). Hosts holding a
  * `ResourceScheduler` should prefer fetching "AVATARS"/"STANCES"/"BLOODCLR"
  * /"WALKSND"/"SHADOWS"/"WINGBUFF" through it (a game override legitimately
  * wins over the engine default) and pass the decoded text as `avatarsText`.
  *
  * @param {{ avatarsText?: string|null, stancesText?: string|null, bloodclrText?: string|null, walksndText?: string|null, shadowsText?: string|null, wingbuffText?: string|null, resdata?: object|null }} [overrides]
+ * @param {Record<string,unknown>} [tables] mounted unhardcoded set (Interface.cpp:388–402)
  * @returns {AvatarRow[]}
  */
-export function avatarTablesFromUnhardcoded(overrides = {}) {
+export function avatarTablesFromUnhardcoded(overrides = {}, tables = DEFAULT_AVATAR_TABLES) {
 	const vendored = (name) => {
-		const v = UNHARDCODED_BG2EE[name] ?? UNHARDCODED_SHARED[name];
+		const v = tables[name] ?? UNHARDCODED_SHARED[name];
 		return typeof v === "string" ? v : null;
 	};
 	return parseAvatarTables({

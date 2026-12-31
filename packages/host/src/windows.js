@@ -36,17 +36,8 @@ import {
 	getAudioPlayback,
 	getDraggedItem,
 	getScriptingView,
-	hasHOW,
 	hasOwnGuiScript,
 	initInventoryWindow,
-	isBG1,
-	isBG2,
-	isBG2OrEE,
-	isGemRBDemo,
-	isIWD1,
-	isIWD2,
-	isPST,
-	isTOB,
 	LOG_LEVEL,
 	loadCommonTables,
 	ModalShadow,
@@ -101,6 +92,23 @@ export function gameFrame(asked) {
 	if (w >= 1024 && h >= 768) return { w, h };
 	mainLogger.warning("Boot", "frame '{}' is not WIDTHxHEIGHT of 1024x768 or more", asked);
 	return GAME_FRAME;
+}
+
+/**
+ * The engine's own ticks per second, for `GemRB_GetGameTime`'s division (GUIScript.cpp:4793–4799).
+ *
+ * It comes from the running game's `gametime.2da` by way of the booted `TimeStruct`
+ * (Interface.cpp:896–917), so the host must not carry a number of its own: a host default of 15
+ * was BG2's, and silently gave any other game the wrong game time (rule 5).
+ */
+export function ticksPerSecond(eng) {
+	const known = eng?.game?.time?.defaultTicksPerSec ?? eng?.time?.defaultTicksPerSec ?? 0;
+	if (known > 0) return known;
+	mainLogger.warning(
+		"GUI",
+		"the engine has no TimeStruct yet; game time cannot be divided into seconds",
+	);
+	return 0;
 }
 
 export function createSaveWindowServices(eng, saves, runSave) {
@@ -526,11 +534,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	};
 	const hasTopWindow = () =>
 		Boolean(getTopWindow() || getSaveWindow() || getLoadWindow() || manager.modalWindow());
-	// GameCheck.py:13–63 probes. The ported scripts read them two ways — the
-	// GameCheck functions over svc.gameType (Container.js) and plain fields
-	// (svc.isIWD2 in Clock.js) — so both are derived from the same GameCheck law
-	// here and can never disagree.
-	const gameProbe = { gameType: eng.gameType };
 	/** The ported GUIScripts' GemRB-module seam (see GUIScripts/Container.js's
 	 * header): upstream the scripts call the C++ facade directly; the host injects
 	 * the same functions, and loadWindow goes through the CHUImporter above so a
@@ -554,16 +557,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// reads them here and nowhere else (r2110).
 		gs: eng.guiScript,
 		game: eng.game,
-		// GameCheck reads GemRB.GameType directly.
-		gameType: eng.gameType,
-		isEE: eng.isEE,
-		isBG1: isBG1(gameProbe),
-		isBG2: isBG2(gameProbe),
-		isBG2OrEE: isBG2OrEE(gameProbe),
-		isGemRBDemo: isGemRBDemo(gameProbe),
-		isIWD1: isIWD1(gameProbe),
-		isIWD2: isIWD2(gameProbe),
-		isPST: isPST(gameProbe),
 		// GUICommon.GetWindowPack (GUICommon.py:21–71), resolved once at HUD boot.
 		getWindowPack: () => chuName,
 		loadWindow: (id, pack, pos) => manager.loadWindow(id, pack ?? chuName, pos),
@@ -638,11 +631,12 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// sender the second argument names (an actor object included), so the host's two
 		// stand-ins are gone: the old pair fed an ACTION to the trigger evaluator
 		// (`evaluateString`), which parsed it as a condition and executed nothing (r2097).
-		// GameCheck.IsTOB (GameCheck.py:65–66) and GUIJRNL.py's chapter law.
-		isTOB: isTOB(gameProbe),
 		// GemRB_GetGameTime (GUIScript.cpp:4793–4799) divides the tick clock by
 		// defaultTicksPerSec; the engine clock here is ticks.
-		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
+		getGameTime: () => {
+			const ticks = ticksPerSecond(eng);
+			return ticks > 0 ? Math.trunc(eng.game.gameTime / ticks) : 0;
+		},
 		// GemRB.PlaySound (GUIScript.cpp:3739–3752) routes Records voice previews to speech.
 		// GemRB.PlaySound (GUIScript.cpp:3739–3752) — defsound.2da index, GUI channel.
 		playDefaultSound: (index) => eng.scriptRuntime?.playDefaultSound?.(index) ?? false,
@@ -667,21 +661,6 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 
 		gs: eng.guiScript,
 		game: eng.game,
-		isEE: eng.isEE,
-		// GameCheck (GameCheck.py) — derived from the same `gameProbe` as windowServices
-		// above, never hard-coded: a PST or IWD2 install must not be told it is BG2:EE
-		// (rule 15; the two seams disagreed before r1702 H1).
-		isBG1: isBG1(gameProbe),
-		isBG2: isBG2(gameProbe),
-		isIWD1: isIWD1(gameProbe),
-		isIWD2: isIWD2(gameProbe),
-		isPST: isPST(gameProbe),
-		isBG2OrEE: isBG2OrEE(gameProbe),
-		// HasHOW needs the resource probe, not just the game type (GameCheck.py:74–75).
-		hasHOW: hasHOW({
-			...gameProbe,
-			hasResource: (ref, type) => eng.gameData.exists(ref, type, true),
-		}),
 		// MenuWindow.py:81 — `Gears` is SetupMenuWindowControls' own argument (MessageWindow
 		// passes 1), not a game check; the HUD always calls it that way.
 		gears: true,
@@ -694,7 +673,10 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 		// Game::SetTimedEvent (Game.cpp:1678–1706) — RestPress's RealRestPress delay.
 		// GemRB_GetGameTime (GUIScript.cpp:4793–4799) divides the tick clock by
 		// defaultTicksPerSec; the engine clock here is ticks.
-		getGameTime: () => Math.trunc(eng.game.gameTime / (eng.time?.defaultTicksPerSec || 15)),
+		getGameTime: () => {
+			const ticks = ticksPerSecond(eng);
+			return ticks > 0 ? Math.trunc(eng.game.gameTime / ticks) : 0;
+		},
 		// GemRB.RestParty (GUIScript.cpp:11617–11655): the { Error, ErrorMsg, Cutscene } dict.
 		restParty: ({ checks, dream, hp }) => eng.guiScript.restParty(checks, dream, hp),
 		runRestScripts: () => eng.guiScript.runRestScripts(),
@@ -708,7 +690,7 @@ export async function openHudCanvas(eng, chuName, services = {}, prepared = null
 	// The action bar is no part of MessageWindow.OnLoad: UpdateActionsWindow finds its window by alias
 	// in every game, IWD2's own HUD included, and only PST has none (ActionsWindow.py:397–408, IWD2BAR-1).
 	const actionsBinding =
-		actWin && !isPST(gameProbe)
+		actWin && !windowServices.isPST
 			? bindActionsWindow(actWin, {
 					...hudServices,
 					getString: (ref) => eng.getString(ref),

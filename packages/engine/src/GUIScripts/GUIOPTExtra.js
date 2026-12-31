@@ -111,7 +111,6 @@ const PST_CONTROL_IDS = Object.freeze({
 	5: 6,
 	6: 7,
 	7: 8,
-	8: null,
 	"1t": 9,
 	"2t": 10,
 	"3t": 11,
@@ -119,7 +118,10 @@ const PST_CONTROL_IDS = Object.freeze({
 	"5t": 13,
 	"6t": 14,
 	"7t": 15,
-	"8t": null,
+	// GUIOPTExtra.py:29–31 — the eighth row's two controls, which upstream creates on this window
+	// (CreateButton at :326–331); they are not part of the shipped CHU.
+	8: 18,
+	"8t": 19,
 });
 
 const controlIds = (svc) => (isPST(svc) ? PST_CONTROL_IDS : CONTROL_IDS);
@@ -168,6 +170,11 @@ const ENHANCEMENTS = Object.freeze([
 		title: "Snap portrait window to top window",
 		desc: "When a top window like the inventory or store is opened, move the portrait window next to it for easier switching between party members.",
 		bit: GUI_ENHANCEMENTS.SNAP_PORTWIN,
+	},
+	{
+		title: "Dim dialog replies already picked",
+		desc: "Since the game was loaded, show the dialog replies you already picked in a dimmed color when the same dialog offers them again.",
+		bit: GUI_ENHANCEMENTS.DIM_SPOKEN_CHOICES,
 	},
 ]);
 
@@ -1032,14 +1039,43 @@ export function openGUIEnhancementsWindow(svc = {}) {
 		}, // GUIOPTExtra.py:348–349
 	});
 
+	// GUIOPTExtra.py:323–331 — PST's window ships only seven rows, so upstream creates the eighth
+	// (checkbox + caption) in the second column before wiring them.
+	if (isPST(svc)) {
+		if (!createButton(window, ids["8"], 330, 319, 32, 32, svc))
+			Log(
+				LogLevel.ERROR,
+				"GUIOPTExtra",
+				"OpenGUIEnhancementsWindow: PST checkbox {} is missing",
+				ids["8"],
+			);
+		if (!createButton(window, ids["8t"], 365, 319, 198, 32, svc))
+			Log(
+				LogLevel.ERROR,
+				"GUIOPTExtra",
+				"OpenGUIEnhancementsWindow: PST caption {} is missing",
+				ids["8t"],
+			);
+	}
+
 	const labelIds = [5, 6, 7, 8, 9, 11, 22, 27, 28, 31];
-	const rows = ["1", "2", "3", "4", "5", "6", "7"];
+	const rows = ["1", "2", "3", "4", "5", "6", "7", "8"];
 	for (const [index, row] of rows.entries()) {
 		// GUICommonWindows.py:275–286: the portrait bar stays put at these widths.
 		const disabled =
 			ENHANCEMENTS[index].bit === GUI_ENHANCEMENTS.SNAP_PORTWIN &&
 			editable &&
 			(svc.getSystemVariable?.(1) ?? 0) <= 800;
+		if (ids[row] == null || ids[`${row}t`] == null) {
+			// rule 12: no control to hang the row on. Upstream would throw on the null.
+			Log(
+				LogLevel.ERROR,
+				"GUIOPTExtra",
+				"OpenGUIEnhancementsWindow: row {} has no control in this window",
+				row,
+			);
+			continue;
+		}
 		const box = optCheckbox(window, page, {
 			id: ids[row],
 			label: ids[`${row}t`],
@@ -1080,10 +1116,18 @@ export function openGUIEnhancementsWindow(svc = {}) {
 		greyOut(box, isPST(svc) ? null : window.getControl(labelIds[index] + LABEL));
 	}
 
-	// GUIOPTExtra.py:370–387 — drop the other entries (shift the ranges for new rows).
-	for (let cid = 26; cid < 40; cid++) {
-		if (window.getControl(cid)) deleteControl(window, cid, "GUIOPTExtra");
-		if (window.getControl(cid + LABEL)) deleteControl(window, cid + LABEL, "GUIOPTExtra");
+	// GUIOPTExtra.py:370–387 — drop the entries the page does not use. IWD's window has
+	// non-consecutive ids (three named controls), everything else drops the tail from 28, which is
+	// where the unused controls begin now that row 8 owns 26/27 (DeleteControlsFrom at :392–398).
+	if (isIWD1(svc) || isIWD2(svc)) {
+		for (const cid of [26, 33, 36]) {
+			if (window.getControl(cid)) deleteControl(window, cid, "GUIOPTExtra");
+		}
+	} else {
+		for (let cid = 28; cid < 40; cid++) {
+			if (window.getControl(cid)) deleteControl(window, cid, "GUIOPTExtra");
+			if (window.getControl(cid + LABEL)) deleteControl(window, cid + LABEL, "GUIOPTExtra");
+		}
 	}
 
 	window.displayModal(ModalShadow.Gray);

@@ -168,16 +168,16 @@ characters is not printed.
 - `pxSize`/`style`/`background`/`preferredType` are passed through the
   `resolveFont` service seam faithfully, and **two** font paths answer it:
   `TTFFontManager` + the platform face driver first, then `BAMFontManager`
-  (`boot.js:2784` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
+  (`boot.js:2747` — `IE_BAM_CLASS_ID` preferred inverts the order). A video
   without `loadFontFace` (every headless one) resolves null for the TTF attempt
-  and lands on BAM (`boot.js:2752`), which is why the EE CHU names are all BAM
+  and lands on BAM (`boot.js:2715`), which is why the EE CHU names are all BAM
   here; see the TTF/atlas section below for the rows that really are TTF.
   `loadFonts`' half of that law (`preferredType` is BAM when `FLAGS & 1`, else
   TTF; `Interface.js:3514–3520`) is pinned by
   `packages/engine/test/fonts-table.test.js:71,80`; the TTF-then-BAM **order**
   is the wiring closure's, and has no headless pin (booting an engine with a
   video that has no face driver is what it would take);
-- the host's `getFont` resolver in `packages/host/src/windows.js:271` asks the engine
+- the host's `getFont` resolver in `packages/host/src/windows.js:262` asks the engine
   map first and only then falls back to `cache.peekBamFont` — a **resolver**
   seam, not a draw one: the `Font::Print`/`RenderText` draw port below already
   landed (`core/GUI/TextSystem/Font.js`), so all text is engine-drawn and the

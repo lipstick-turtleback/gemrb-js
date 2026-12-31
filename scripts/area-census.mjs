@@ -5,12 +5,13 @@
 // secret doors, traps (door + info-point flags), containers, info points, actor stubs and
 // the area-type bits (AREA_TYPE, AREFormat.js:54–64).
 //
-//   node scripts/area-census.mjs [--game <root>] [--actors] [REF…]
+//   node scripts/area-census.mjs [--game <root>] [--all] [--actors] [REF…]
 //
-// `--game` defaults to GRB_DEV_GAME, then GRB_GAME_PATH. With no REFs the SoA set the
-// catalogue lists is measured; extra refs are appended. `--actors` also loads each area's
-// CREs to report how many spawned creatures carry a dialogue (that needs the CRE IESDP
-// fields, so it is the slow pass and stays opt-in).
+// `--game` defaults to GRB_DEV_GAME, then GRB_GAME_PATH. `--all` measures every ARE the
+// install indexes, which is how a game's whole zone list is counted (IWD:EE has 173);
+// without it and without REFs the SoA set the catalogue lists is measured, and extra refs
+// are appended. `--actors` also loads each area's CREs to report how many spawned creatures
+// carry a dialogue (that needs the CRE IESDP fields, so it is the slow pass and stays opt-in).
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 import { bootEngine } from "@gemrb-js/engine";
@@ -74,6 +75,7 @@ const root = (
 	gameFlag >= 0 ? argv[gameFlag + 1] : (process.env.GRB_DEV_GAME ?? process.env.GRB_GAME_PATH ?? "")
 ).replace(/\/+$/u, "");
 const withActors = argv.includes("--actors");
+const everyArea = argv.includes("--all");
 const refs = argv.filter(
 	(arg, i) => !arg.startsWith("--") && !(gameFlag >= 0 && i === gameFlag + 1),
 );
@@ -98,13 +100,36 @@ const eng = await bootEngine({
 	logger: quiet,
 });
 
+/**
+ * Every ARE resref the install indexes.
+ *
+ * Reads the entry field, never the map key: the key format is the engine's own
+ * (`keyMapKey`, `@gemrb-js/formats/plugins/KEYImporter`), and parsing it here once silently
+ * emptied the host's area picker when it changed from `NAME:TYPE` to NUL-separated.
+ *
+ * @param {object} key the booted engine's `key` index view
+ * @returns {string[]} sorted, unique, upper case
+ */
+const allAreaRefs = (key) => {
+	if (!key?.resources) return [];
+	const refs = [];
+	for (const [, entry] of key.resources) {
+		if (entry.type === TYPE_BY_EXT.are) refs.push(String(entry.resRef).toUpperCase());
+	}
+	return [...new Set(refs)].sort();
+};
+
 const typeText = (bits) =>
 	TYPE_BITS.filter(([, bit]) => bits & bit)
 		.map(([name]) => name)
 		.join("|") || "interior";
 
 const rows = [];
-for (const ref of refs.length ? refs : DEFAULT_REFS) {
+const measured = everyArea ? allAreaRefs(eng.key) : refs.length ? refs : DEFAULT_REFS;
+if (everyArea) {
+	console.error(`area-census: --all measured ${measured.length} areas from the KEY`);
+}
+for (const ref of measured) {
 	const bytes = eng.scheduler.getBytesSync(ref.toUpperCase(), TYPE_BY_EXT.are);
 	if (!bytes) {
 		rows.push({ ref: ref.toUpperCase(), missing: true });

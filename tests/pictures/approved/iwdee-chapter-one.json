@@ -1,0 +1,182 @@
+{
+	"id": "iwdee-chapter-one",
+	"set": "iwdee",
+	"title": "Chapter One, over Kuldahar",
+	"game": "iwdee",
+	"save": "iwdee-kuldahar",
+	"recipe": {
+		"party": ["Pip", "Brogan", "Aelis", "Selune"],
+		"level": 6,
+		"gold": 415,
+		"member": {
+			"Pip": {
+				"portrait": "HAMT_",
+				"stats": {
+					"IE_TRAPS": 80,
+					"IE_PICKPOCKET": 75,
+					"IE_HIDEINSHADOWS": 95,
+					"IE_STEALTH": 95
+				}
+			},
+			"Brogan": {
+				"portrait": "HMF_"
+			},
+			"Aelis": {
+				"portrait": "DFF_"
+			},
+			"Selune": {
+				"portrait": "HFW_"
+			}
+		},
+		"id": "iwdee-kuldahar",
+		"about": "Kuldahar, under the great tree by day",
+		"area": "AR2100"
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 3000
+		}
+	],
+	"windows": [1, 1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUICHAP 1",
+			"kind": "picture and frame differ",
+			"id": 3,
+			"type": "Button",
+			"frame": {
+				"x": 447,
+				"y": 688,
+				"w": 233,
+				"h": 44
+			},
+			"art": {
+				"w": 230,
+				"h": 44
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1296,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 0,
+			"type": "Button",
+			"frame": {
+				"x": 1065,
+				"y": 609,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 3,
+			"type": "Button",
+			"frame": {
+				"x": 1065,
+				"y": 661,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		}
+	],
+	"log": [
+		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
+		"warning: [resource:INIImporter] Skipping empty section in 'AR2100', entry: 'locals'"
+	]
+}

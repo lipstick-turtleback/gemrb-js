@@ -2,7 +2,7 @@
 
 Port addition, host tooling (owner request, 2026-12-24): GemRB has no counterpart.
 
-`npm run release:check` sets up 187 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
+`npm run release:check` sets up 243 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
 [`tests/pictures/approved/`](approved/README.md). The committed pictures are the expected ones: the
 check fails when a new picture differs, when one could not be taken, or when a scene has no committed picture yet.
 Git then shows what changed, before and after, and committing a new picture approves it (owner request).
@@ -13,6 +13,19 @@ engine's look is compared with, by eye. The check does not read them.
 The game runs on [a bare page](page/bare-page.js): the engine, SDL, the files and [`host`](../../packages/host/README.md), which
 is also what the web page runs it with. There is no toolbar, no setting and no finer picture, so a mistake in those cannot fail
 a test of the engine, and none of them can hide one. `node tests/pictures/page/server.js` serves it to look at.
+
+Which places the picks actually cover is a question of its own:
+
+```sh
+npm run pictures:coverage -- --game iwdee          # every zone of the install, with the scenes that draw it
+npm run pictures:coverage -- --game bg2ee --undrawn # only the zones no scene opens
+npm run pictures:coverage -- --game iwdee --json _tmp_/coverage.json
+```
+
+The zone list comes from the mounted `chitin.key` (`@gemrb-js/zone-check`), so it is never a table
+that drifts; a scene is credited with the area of the save it starts from. IWD:EE, at the time of
+writing: 173 zones, 7 drawn. The number is the measure of how much of a game the check sees, and it
+belongs in a round's notes when scenes are added.
 
 Select a game with `--game`. The filter also applies to names, sets, `--list` and `--short`.
 
@@ -33,7 +46,17 @@ There are five sets.
 - **iwdee** covers the options, feedback, auto-pause, enhancements, hidden settings,
   gameplay, spellbooks, portrait picker and journal in Easthaven. It also checks
   equipped inventory, trading and identification at Conlan’s smithy, pickpocketing
-  at the inn, stealth and a trapped offering box in the Vale of Shadows.
+  at the inn, stealth and a trapped offering box in the Vale of Shadows, and the end of
+  the game: the party falls in Easthaven and the death window asks LOAD or QUIT (IWD:EE
+  ships no party-death film, so the window follows at once). The menu and a new
+  character are drawn page by page as BG2:EE’s are (`iwdee-menu*`, `iwdee-create-*`):
+  the seven-step Character Generation window, gender, appearance, race, class,
+  alignment and the roll of the dice. The campaign's chapter hubs are drawn in the
+  order it walks them — Kuldahar Pass, the Vale of Shadows, the Temple of the
+  Forgotten God, Dragon's Eye, the Severed Hand, Dorn's Deep and Wyrm's Tooth —
+  so twelve of the install's 173 zones have a picture (`npm run pictures:coverage`),
+  while all 173 are proved to load and draw a floor headlessly (`npm run zones:audit`,
+  and one picture of every floor with `npm run zones:sheet`).
 
 ```sh
 npm run release:check -- --game iwdee 'iwdee-shop*' iwdee-inventory iwdee-identify
@@ -47,8 +70,9 @@ npm run release:check -- --game iwdee iwdee-stealth iwdee-find-traps iwdee-pickp
 - **spells**: fights with two spells each (owner request), one from a mage and one from a priest, so that every
   kind of effect is seen: flight, impact, ground, aura, summons. Such a picture is a strip of twelve moments of the same
   fight, 0.4 to 7.5 seconds after the order.
-- **bg1**: BG1:EE has windows, colors and tables of its own, so twelve moments of it are drawn too: menu, windows, places, a
-  lightning bolt, and one place of Siege of Dragonspear. They are left out, with a line that says so, where BG1:EE is not installed, and on
+- **bg1**: BG1:EE has windows, colors and tables of its own, so eighteen moments of it are drawn too: menu, windows, places, a
+  lightning bolt, and one place of Siege of Dragonspear. Its options pages, save and load lists and the quit question are
+  drawn as BG2:EE's and IWD:EE's are, so all three games' window layouts are judged side by side. They are left out, with a line that says so, where BG1:EE is not installed, and on
   a page of `--url`, which has one game (`npm run release:check -- bg1 --url …` for a page with BG1:EE). An area with a film is
   not among them: a film plays by the real clock, so no two pictures of it are alike.
 
@@ -80,6 +104,7 @@ destinations are reachable after an ambush. Neither result can be read from a st
 | Refuse a new picture            | `git checkout tests/pictures/approved/temple.webp tests/pictures/approved/temple.json` |
 | The page again, no new pictures | `npm run release:check -- --report`                                                    |
 | Go on after a stop              | `npm run release:check -- --since 2026-12-25T19:43`                                    |
+| The notes nobody has judged yet | `npm run pictures:notes`                                                               |
 
 Two games run at once (`--jobs N`); three together can pass the memory guard's 4 GB, which stops everything.
 
@@ -113,6 +138,15 @@ Here an edited file does matter: the page reloads, and the scene is lost.
 frame, and the committed picture shows while the pointer is over the new one. Below each picture is what the engine
 logged and what does not fit in its windows, without what [known issues](../../docs/engine/verification/known-issues.md) explains. Look at every
 changed picture before committing it: the check knows that a picture changed, not whether it is right.
+
+**Notes.** Each picture stores what the measuring tool found while it was drawn (`approved/<id>.json`), so the
+sanity checks can be read back without drawing anything. `npm run pictures:notes` prints the notes that no row of
+[`src/known.js`](src/known.js) explains yet — text cut, text taller than its box, a control that leaves its window, a
+button whose centre does not answer, two buttons that cover each other — one line each with the scene it came from,
+and one line of totals (today: none). `--art` adds the buttons whose art is another size than their frame, `--log` the
+log lines no known issue explains, `--all` the explained ones too, and a scene id or prefix narrows it down. A note
+that is the game's own data goes into `known.js` with its numbers and the file that says so; a note that is not goes
+into the [found-issues ledger](../../docs/engine/found-issues.md) and gets fixed.
 
 ## Why the same moment gives the same picture
 

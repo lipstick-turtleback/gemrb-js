@@ -18,7 +18,7 @@ import { View } from "../core/GUI/View.js";
 import { WorldMapControl } from "../core/GUI/WorldMapControl.js";
 import { getFont } from "../core/Interface.js";
 import { corrects, hasBG2Pages } from "../games/index.js";
-import { isBG1, isIWDEE } from "./GameCheck.js";
+import { isBG1 } from "./GameCheck.js";
 
 /** GUIClasses.py:83–91 IE_GUI_* view types SelectView accepts. */
 export const ViewType = Object.freeze({
@@ -206,7 +206,7 @@ const DefaultScrollbars = Object.freeze({
 export function createScrollbarArgs(svc, bam = null) {
 	let frames = [0, 1, 2, 3, 4, 5];
 	// iwdee (r2275): same BAM and order as bg2ee — see DefaultScrollbars above.
-	if (hasBG2Pages(svc) || isIWDEE(svc)) frames = [0, 1, 2, 3, 5, 4];
+	if (hasBG2Pages(svc)) frames = [0, 1, 2, 3, 5, 4];
 	else if (isBG1(svc)) frames = [0, 1, 2, 3, 6, 7];
 	return { bam: bam || (DefaultScrollbars[svc?.gameType] ?? "scrlbar1"), frames };
 }

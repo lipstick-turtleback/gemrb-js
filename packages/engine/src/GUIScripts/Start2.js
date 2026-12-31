@@ -3,6 +3,7 @@
 
 import {
 	IE_FONT_ALIGN_CENTER,
+	IE_FONT_ALIGN_MIDDLE,
 	IE_FONT_SINGLE_LINE,
 } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
@@ -14,7 +15,7 @@ import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { ModalShadow } from "../core/GUI/Window.js";
 import { corrects, gameProfile, textRef } from "../games/index.js";
 import { setSprites, viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isBG2Demo, isBG2EE, isBlackPits } from "./GameCheck.js";
+import { hasTOB, isBG2Demo, isBG2EE, isBG2OrEE, isBlackPits } from "./GameCheck.js";
 import { createWindowLabel } from "./GUIClasses.js";
 
 const next = (svc, script) => () => svc.setNextScript(script);
@@ -90,7 +91,7 @@ export function onLoad(svc) {
 		// through SpriteFromPy (SFB-1, r1968).
 		viewSetBackground(window, "STARTOLD", svc.gs ?? svc);
 	}
-	showCampaignTitle(window, svc, 6, 7);
+	if (isBG2OrEE(svc)) showCampaignTitle(window, svc, 6, 7);
 	if (corrects(svc, "VERSPOT-1")) addWindowVersionLabel(window, svc);
 	else addVersionLabel(window, svc, 450, 640);
 
@@ -143,8 +144,13 @@ function singlePlayerPress(window, svc) {
 	button(window, svc, 5, 0, null)?.setDisabled(true);
 }
 
-function loadSingle(svc) {
+/** Start2.py:115–119, also used when the load window is skipped. */
+export function setSingleLoadMode(svc) {
 	svc.setVar("PlayMode", svc.getVar("oldgame") === 0 ? 2 : 0);
+}
+
+function loadSingle(svc) {
+	setSingleLoadMode(svc);
 	svc.setNextScript("GUILOAD");
 }
 
@@ -199,7 +205,25 @@ function exitPress(svc) {
 		return;
 	}
 	window.setFrameOrigin(new Point(window.frame.x - 3, window.frame.y + 12));
-	window.getControl(0)?.setText(svc.getString(19532));
+	// Port deviation (owner directive 2026-12-31, QUITBOX-1): the CHU's question is a text area drawn
+	// in the small `NORMAL` font at the box's top-left corner, which leaves a four-line hole under a
+	// squeezed sentence. The page then draws the question as a centred label in the same frame and in
+	// the stone font the game's own headings use (`fonts.2da` row STONEBIG), so the box holds what it
+	// was drawn for.
+	const question = window.getControl(0);
+	if (question && corrects(svc, "QUITBOX-1")) {
+		createWindowLabel(
+			window,
+			0x0fff0001,
+			question.frame.x,
+			question.frame.y,
+			question.frame.w,
+			question.frame.h,
+			"STONEBIG",
+			svc.getString(19532),
+			IE_FONT_ALIGN_CENTER | IE_FONT_ALIGN_MIDDLE,
+		);
+	} else question?.setText(svc.getString(19532));
 	button(window, svc, 2, 13727, () => window.close(), GEM_KEY.ESCAPE);
 	button(window, svc, 1, 15417, svc.quit, GEM_KEY.RETURN);
 }

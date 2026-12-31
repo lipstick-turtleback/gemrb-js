@@ -538,20 +538,48 @@ test("DispatchEvent: ESCAPE raises EF_RESETTARGET; TAB shows the head names", ()
 	assert.equal(names, false);
 });
 
-test("the wheel zooms in 27 steps and scales the viewport about its centre (GameControl.cpp:2487–2522)", () => {
+test("WHEELZOOM-1: the wheel stays between 100% and 200% magnification (GameControl.cpp:2487–2522)", () => {
 	const { gc } = setup();
 	gc.viewport = new Region(100, 100, 200, 100);
-	gc.onMouseWheelScroll({ x: 0, y: -1 }); // zoom out: 105%
-	assert.equal(gc.getScalePercent(), 105);
+	const wheel = (y) => gc.onMouseWheelScroll({ x: 0, y });
+	assert.equal(wheel(-1), true);
+	assert.equal(gc.getScalePercent(), 100);
+	wheel(1);
+	assert.equal(gc.getScalePercent(), 95);
 	assert.deepEqual(
 		[gc.viewport.x, gc.viewport.y, gc.viewport.w, gc.viewport.h],
-		[95, 98, 210, 105],
+		[105, 102, 190, 95],
 	);
-	gc.onMouseWheelScroll({ x: 0, y: 1 });
-	gc.onMouseWheelScroll({ x: 0, y: 1 }); // zoom in: 95%
-	assert.equal(gc.getScalePercent(), 95);
-	// a screen point now maps to fewer game pixels (ConvertPointFromScreen)
-	assert.deepEqual([gc.convertPointFromScreen({ x: 100, y: 40 }).x], [95]);
+	assert.equal(gc.convertPointFromScreen({ x: 100, y: 40 }).x, 95);
+	for (let i = 0; i < 12; i++) wheel(1);
+	assert.equal(gc.getScalePercent(), 50);
+	assert.equal(gc.convertPointFromScreen({ x: 100, y: 40 }).x, 50);
+	wheel(-1);
+	assert.equal(gc.getScalePercent(), 55);
+	for (let i = 0; i < 12; i++) wheel(-1);
+	assert.equal(gc.getScalePercent(), 100);
+});
+
+test("WHEELZOOM-1: only vertical wheel zoom limits a restored scale", () => {
+	const { gc } = setup();
+	for (const [scale, limit] of [
+		[25, 50],
+		[160, 100],
+	]) {
+		gc.setScalePercent(scale, true);
+		gc.onMouseWheelScroll({ x: 1, y: 0 });
+		assert.equal(gc.getScalePercent(), scale);
+		gc.onMouseWheelScroll({ x: 0, y: 1 });
+		assert.equal(gc.getScalePercent(), limit);
+	}
+	gc.services.getDictionary = () => 1;
+	let pan;
+	gc.scroll = (point) => {
+		pan = point;
+	};
+	gc.onMouseWheelScroll({ x: 2, y: 1 });
+	assert.deepEqual(pan, new Point(2, -1));
+	assert.equal(gc.getScalePercent(), 100);
 });
 
 test("setFrameSize sizes the viewport to the frame at the zoom, keeping its centre", () => {

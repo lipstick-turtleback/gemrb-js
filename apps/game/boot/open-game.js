@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Opens one game in the page: its files, the engine, the menus, and the game with everything around it
 // (packages/engine-docs/mechanics/runtime/boot-order.md).
+
 import { bootEngine, isBG2OrEE, isBGEE, LOG_LEVEL, mainLogger, SClassID } from "@gemrb-js/engine";
+import { saveWorldMapHint } from "@gemrb-js/engine/GUIScripts/Start.js";
 import {
 	createCharacterExportServices,
 	createGameClock,
@@ -12,7 +14,6 @@ import {
 	mountEngine,
 	readText,
 	runMenus,
-	worldMapOf,
 } from "@gemrb-js/host";
 import { createWebFilms } from "@gemrb-js/platform-web/area-film";
 import { webCompression } from "@gemrb-js/platform-web/compression";
@@ -24,7 +25,6 @@ import {
 	buildDebugSave,
 	devEntryRecipe,
 	findRecipe,
-	markSavedCampaign,
 	recipeWorldMap,
 	startArea,
 } from "@gemrb-js/scenarios";
@@ -73,14 +73,12 @@ async function openSaves(gameFiles) {
 /** The engine on these files, with this page's screen and sound. */
 async function startEngine({ files, saves, video, frame, clock, params, page, signal }) {
 	const film = (ref) => eng.scheduler.getBytesSync(ref, SClassID.IE_WBM_CLASS_ID);
-	const saved = params.get("save") ? params.get("saveWorldMap") : null;
 	const eng = await bootEngine({
 		filesystem: saves ?? files,
 		compression: webCompression,
 		config: {
 			...gameConfig({
 				frame,
-				worldMap: worldMapOf(saved),
 				settings: readStoredConfig() ?? FIRST_CONFIG,
 			}),
 			MultipleQuickSaves: params.get("multipleQuickSaves") === "1",
@@ -114,8 +112,9 @@ async function openScenario(eng, id, { saves, unavailable }) {
 	const url = new URL(location.href);
 	for (const key of ["scenario", "area", "debug", "hero", "campaign"]) url.searchParams.delete(key);
 	url.searchParams.set("save", slot.getPath());
-	if (recipeWorldMap(findRecipe(id)) === "WORLDM25")
-		url.searchParams.set("saveWorldMap", "WORLDM25");
+	const worldMap = saveWorldMapHint(recipeWorldMap(findRecipe(id)));
+	if (worldMap) url.searchParams.set("saveWorldMap", worldMap);
+	else url.searchParams.delete("saveWorldMap");
 	goTo(url, "replace");
 }
 
@@ -150,10 +149,8 @@ async function enterFromMenus(mounted, { params, saveConfig, way }) {
 				randomHero,
 				campaign: params.get("campaign") ?? "",
 				startArea: startArea(eng),
-				onSaveQueued: () => {
-					setStatus("Loading the saved campaign…");
-					markSavedCampaign(eng.guiScriptSvc(), worldMapOf(params.get("saveWorldMap")));
-				},
+				saveWorldMap: params.get("saveWorldMap"),
+				onSaveQueued: () => setStatus("Loading the saved campaign…"),
 			}),
 		);
 	setStatus(pregame ? "Main menu" : "Starting the game…");

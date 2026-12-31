@@ -66,6 +66,111 @@ export const IWDEE_RECIPES = Object.freeze([
 		at: [530, 282],
 		hour: 22,
 	},
+	{
+		...scouts,
+		id: "iwdee-inn-entry",
+		about: "Entering the Easthaven inn from the street (game entrance FR1000)",
+		area: "AR1008",
+		at: [383, 659],
+		hour: 22,
+	},
+
+	{
+		...scouts,
+		id: "iwdee-kuldahar",
+		about: "Kuldahar, under the great tree by day",
+		area: "AR2100",
+		level: 6,
+	},
+	{
+		...scouts,
+		id: "iwdee-pass",
+		about: "Kuldahar Pass, the road out of Easthaven",
+		area: "AR2000",
+		level: 6,
+	},
+	{
+		...scouts,
+		id: "iwdee-vale",
+		about: "The Vale of Shadows, its snow and its barrows",
+		area: "AR3000",
+		level: 6,
+	},
+	{
+		...scouts,
+		id: "iwdee-temple",
+		about: "The Temple of the Forgotten God",
+		area: "AR3600",
+		level: 7,
+	},
+	{
+		id: "iwdee-dragonseye",
+		about: "The depths of Dragon's Eye: its doors, its traps and its troves",
+		area: "AR9714",
+		party: ["Brogan", "Aelis", "Selune", "Pip"],
+		level: 7,
+		quiet: true,
+		member: {
+			Brogan: { portrait: "HMF_" },
+			Aelis: { portrait: "DFF_" },
+			Selune: { portrait: "HFW_" },
+			Pip: { portrait: "HAMT_" },
+		},
+	},
+	{
+		id: "iwdee-severed-hand",
+		about: "The Severed Hand: a crowded dungeon of doors and troves",
+		area: "AR4005",
+		party: ["Brogan", "Aelis", "Selune", "Pip"],
+		level: 8,
+		quiet: true,
+		member: {
+			Brogan: { portrait: "HMF_" },
+			Aelis: { portrait: "DFF_" },
+			Selune: { portrait: "HFW_" },
+			Pip: { portrait: "HAMT_" },
+		},
+	},
+	{
+		...scouts,
+		id: "iwdee-dorns-deep",
+		about: "Dorn's Deep, the dwarven halls under the mountain",
+		area: "AR6000",
+		level: 9,
+	},
+	{
+		...scouts,
+		id: "iwdee-wyrm",
+		about: "Wyrm's Tooth, the glacier above Dorn's Deep",
+		area: "AR7000",
+		level: 10,
+	},
+	{
+		id: "iwdee-easthaven-night",
+		about: "Easthaven after dark: the same tiles, the night light",
+		area: "AR1000",
+		quiet: true,
+		level: 5,
+		hour: 23,
+		party: ["Brogan", "Aelis", "Selune"],
+		member: {
+			Brogan: { portrait: "HMF_" },
+			Aelis: { portrait: "DFF_" },
+			Selune: { portrait: "HFW_" },
+		},
+	},
+	{
+		...scouts,
+		id: "iwdee-foes",
+		about: "Skeletons and a zombie risen in Easthaven, for a spell to be aimed at",
+		area: "AR1000",
+		quiet: true,
+		enemies: [
+			{ ref: "SKELWAR", at: [240, -60] },
+			{ ref: "SKELARH1", at: [280, 40] },
+			{ ref: "ZOMBIE", at: [330, -10] },
+		],
+	},
 
 	{
 		id: "iwdee-conlan",
@@ -90,6 +195,17 @@ export const IWDEE_RECIPES = Object.freeze([
 			Selune: { portrait: "HFW_" },
 			Pip: { portrait: "HAMT_" },
 		},
+	},
+
+	{
+		...scouts,
+		id: "iwdee-level-up",
+		about: "Every member has the experience for a higher level",
+		area: "AR1000",
+		// Pip keeps the thief's skills of `scouts`, so the level-up pages have points to spend.
+		member: Object.fromEntries(
+			scouts.party.map((name) => [name, { ...scouts.member[name], xp: 400000 }]),
+		),
 	},
 
 	{

@@ -37,3 +37,10 @@ test("the ids asked for and the ids listed are the same", () => {
 	assert.match(problems([ask, list("ROW-1")])[0], /asks for BG2PAGES-1, which no profile has/);
 	assert.match(problems([ask, list("ROW-1", "BG2PAGES-1", "OLD-2")])[0], /lists OLD-2/);
 });
+
+test("boot and the search path must get game names from installation data", () => {
+	for (const path of ["boot.js", "core/Resources/game-sources.js"]) {
+		const findings = problems([file("packages/engine/src/" + path, 'return "iwdee";')], new Map());
+		assert.match(findings[0], /names a game 1 times.*0 allowed/);
+	}
+});

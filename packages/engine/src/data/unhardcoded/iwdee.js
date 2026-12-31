@@ -40,6 +40,27 @@ export const UNHARDCODED_IWDEE = Object.freeze({
 	// IWD:EE's own DFF_L.bmp etc. (20 of 20 resolve). Only GENDER is read for EE games:
 	// paper-doll colours come from racecolr/clascolr (PaperDoll.py:23–24).
 	"pictures.2da": UNHARDCODED_IWD["pictures.2da"],
+	// IWDEE-LOAD-1 + GTRBPCAP-1: IWD:EE ships no area-load-screen window. Its own key holds
+	// GUILOAD.CHU (the save/load list) but no GUILS.CHU, and the EE engine paints the loading
+	// screen from LOADBAR/LOADCNTR/LOADHINT in `.menu` code, which no CHU engine can call.
+	// Upstream ships nothing either — `unhardcoded/iwdee/` holds only gametime.2da — so
+	// GemRB's LoadScreen.py finds no pack at all. The port therefore authors the window
+	// (rule 25 port addition), using only art IWD:EE ships:
+	//   · no background MOS: IWD:EE's `GUISRSVB` is the save/load LIST art (four slot rows),
+	//     which BG1:EE's window put behind the bar — plainly the wrong screen.
+	//   · control 0, the progressbar, draws IWD:EE's own `GTRBPBAR` (341×22) at 341,600,
+	//     centred under a 1024×768 field. IWD:EE has no `GTRBPCAP` end cap (only BG1:EE does),
+	//     so the bar is cap-less and `Progressbar::DrawSelf` warns once per control
+	//     (`core/GUI/Progressbar.cpp:49` dereferences the cap; upstream would crash).
+	//   · control 1 is the hint label (BG1:EE's font `STONEBIG`, both games ship it); the
+	//     LoadScreen script replaces its text with a hint of the profile's table.
+	//   · control 4 is an empty `GUICTRL` slot (CHUImporter.cpp:84–86): the profile's
+	//     `loadScreenControls.picture` resolves and, with `staticLoadArt`, nothing is drawn —
+	//     IWD:EE ships no GTRSK load picture.
+	// The control ids stay 0/1/4, so `loadScreenControls` in the game profile is unchanged.
+	"guils.chu": {
+		b64: "Q0hVSVYxICABAAAAMAAAABQAAAAAAAAAAAAAAAAEAAMBAAMAAAAAAAAAAAAAAAAASAAAADIAAAB6AAAAJAAAAJ4AAAAgAAAAAAAAAFUBWAJVARYAAQAAAAAAAAAAAEdUUkJQQkFSAAAAAAAAAAAAAAAAAAAAAAAAAAABAAAAwAC8AoACHgAGAKAmAABTVE9ORUJJRwAAAAAAAAAAIAAEAAAA9wDtAAACQAEAAEdVSUNUUkwAAAAAAAAAAAAAAA==",
+	},
 });
 
 /**

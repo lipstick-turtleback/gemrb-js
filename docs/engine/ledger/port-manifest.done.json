@@ -325,7 +325,7 @@
 			"tests": [
 				"packages/engine/test/audio-spatial-monitor.test.js"
 			],
-			"notes": "Ported r1187: HasOcclusionFeature ctor (:16), AddHandleToMonitor overloads (:18-41), UpdateSoundEffects (:43-54), UpdateSoundForHandle (:56-65), EvaluateOcclusion (:67-92), Housekeeping (:94-103). weak_ptr → finished-as-expired deviation; callers wired via services seams (Map.cpp:3073/3113, GameControl.cpp:1824). · r1200: handle identity law now via PlaybackHandle::GetSourceHandle (:21,:60).",
+			"notes": "Ported r1187: HasOcclusionFeature ctor (:16), AddHandleToMonitor overloads (:18-41), UpdateSoundEffects (:43-54), UpdateSoundForHandle (:56-65), EvaluateOcclusion (:67-92), Housekeeping (:94-103). weak_ptr → finished-as-expired deviation; callers wired via services seams (Map.cpp:3073/3113, GameControl.cpp:1824). · r1200: handle identity law now via PlaybackHandle::GetSourceHandle (:21,:60). QUIETLOAD-1 preserves occlusion without a game control.",
 			"target": "packages/engine/src/core/Audio/SpatialMonitor.js",
 			"portPercent": 100
 		},
@@ -3448,7 +3448,7 @@
 				"packages/engine/test/table.test.js"
 			],
 			"round": 318,
-			"notes": "TableMgr query API over core Table2da (reuse): typed QueryFieldUnsigned/Signed/AsStrRef + named overloads",
+			"notes": "TableMgr query API over core Table2da (reuse): typed QueryFieldUnsigned/Signed/AsStrRef + named overloads. ORCRACE-1: profile fallback for missing row and column names.",
 			"portPercent": 100
 		},
 		"core/Tile.h": {
@@ -5239,7 +5239,7 @@
 			"source": "Browser host filter preference",
 			"target": "packages/screen-filters/src/chain.js + packages/sdl/src/web/canvas.js + packages/screen-filters/src/list.js + apps/game/chrome/filters/index.js + apps/game/main.js",
 			"status": "verified",
-			"notes": "IWD2DISPLAY-1. Gathered art sets the minimum filter size while letters keep their dense source. Snapdragon GSR is the default for the game and shader preview. The game preserves saved choices and accepts a launch override.",
+			"notes": "IWD2DISPLAY-1. Gathered art sets the minimum filter size while letters keep their dense source. Snapdragon GSR is the default for the game and shader preview. The game preserves saved choices and accepts a launch override. CRT · Cathode is an optional slot-mask filter over game pixels.",
 			"tests": [
 				"apps/game/chrome/page-chrome.test.js",
 				"packages/screen-filters/test/filters.test.js",
@@ -5366,7 +5366,7 @@
 			"target": "packages/engine/src/GUIScripts/PartyReform.js",
 			"status": "verified",
 			"round": 2212,
-			"notes": "REFORMASK-1",
+			"notes": "REFORMASK-1 REFORMCAP-1 restores the configured cap on completion.",
 			"tests": [
 				"packages/engine/test/gui-partyreform.test.js"
 			]
@@ -5488,11 +5488,12 @@
 		{
 			"id": "r2203-saved-campaign-mode",
 			"source": "GUIScripts/bg2/Start2.py:115-119",
-			"target": "packages/scenarios/src/dev-entry.js",
+			"target": "packages/engine/src/GUIScripts/DevStart.js",
 			"status": "verified",
 			"round": 2203,
-			"notes": "The variables of the start menu for a save entered without it (SAVEMODE-1); prepared saves join companions by JoinParty (DBGSAVE-1).",
+			"notes": "Direct saves use Start and Start2 to select the master script, world map and single-player mode before enumerating slots (SAVEMODE-1, HOSTGAME-1); prepared saves join companions by JoinParty (DBGSAVE-1).",
 			"tests": [
+				"packages/engine/test/r2282-dev-start.test.js",
 				"packages/scenarios/test/debug-saves.test.js"
 			]
 		},
@@ -5669,9 +5670,10 @@
 			"target": "packages/engine/src/core/Resources/game-sources.js",
 			"status": "verified",
 			"round": 2190,
-			"notes": "GameType=auto votes after the search path is mounted, with HasResource; NullSource placeholders are replaced in place; unset is auto; engine.lua answers before the vote (port extension) (UE-UA-2).",
+			"notes": "GameType=auto votes after the search path is mounted, with HasResource; NullSource placeholders are replaced in place; unset is auto; engine.lua answers before the vote (port extension) (UE-UA-2). data/installations.js indexes the paired packs, modes, script aliases and scales without inherited names.",
 			"tests": [
-				"packages/engine/test/r2190-gametype-search-path.test.js"
+				"packages/engine/test/r2190-gametype-search-path.test.js",
+				"packages/engine/test/game-identity-is-read-not-guessed.test.js"
 			]
 		},
 		{
@@ -6097,10 +6099,11 @@
 			"target": "packages/engine/src/core/Resources/game-sources.js",
 			"status": "verified",
 			"round": 2275,
-			"notes": "IWE-1: IWD:EE detected from engine.lua engine_mode 2 as iwdee; unhardcoded = iwd ∪ bg2ee (bg2ee wins) + four adapted files (scripts/vendor-iwdee.mjs); override = wildmag.2da; bg2 GUI scripts with the bg2ee branches (CHU id census); GUISCRCW scrollbar template. Port extension, decisions.md r2275. IWE-8 r2306 uses native animation INI movement rates over the inherited stock table.",
+			"notes": "IWE-1: IWD:EE detected from engine.lua engine_mode 2 as iwdee; unhardcoded = iwd ∪ bg2ee (bg2ee wins) + four adapted files (scripts/vendor-iwdee.mjs); override = wildmag.2da; shared scripts with profile-selected controls and separate campaign checks (IWDCAMPAIGN-1); GUISCRCW scrollbar template. Port extension, decisions.md r2275. IWE-8 r2306 uses native animation INI movement rates over the inherited stock table.",
 			"tests": [
 				"packages/engine/test/r2275-iwdee-profile.test.js",
-				"packages/engine/test/r2306-iwdee-movement.test.js"
+				"packages/engine/test/r2306-iwdee-movement.test.js",
+				"packages/engine/test/r2281-start-entry.test.js"
 			]
 		},
 		{
@@ -8255,7 +8258,7 @@
 			"source": "GUIScripts/MenuWindow.py:65–79,81–333 + GUIScripts/Clock.py:10–52 (BG2 option pane and pause dial)",
 			"target": "packages/engine/src/GUIScripts/MenuWindow.js + packages/engine/src/GUIScripts/Clock.js + packages/engine/src/index.js + packages/host/src/windows.js",
 			"status": "verified",
-			"notes": "r1037: InitOptionButton/SetupMenuWindowControls/UpdateMenuWindowControls/OnLockViewPress/AIPress/RestPress/RealRestPress and the per-game option tables; createClockButton/updateClock (CGEAR gameanim ring, CPEN hand sub-button, CDIAL hour frame, tooltip 16041). GS_* flags ride GameSetScreenFlags and SF_* flags GameControlSetScreenFlags, matching GUIScript.cpp:3137–3171. · r1039: bindMenuWindow no longer invents the OPT_BTN pressed-state poll — top-window open/close (GUICommonWindows) and SelectionChanged own the button states; the host refresh hook only advances the Clock.UpdateClock dial.",
+			"notes": "IWDDIAL-1 keeps the complete animated clock face. r1037: InitOptionButton/SetupMenuWindowControls/UpdateMenuWindowControls/OnLockViewPress/AIPress/RestPress/RealRestPress and the per-game option tables; createClockButton/updateClock (CGEAR gameanim ring, CPEN hand sub-button, CDIAL hour frame, tooltip 16041). GS_* flags ride GameSetScreenFlags and SF_* flags GameControlSetScreenFlags, matching GUIScript.cpp:3137–3171. · r1039: bindMenuWindow no longer invents the OPT_BTN pressed-state poll — top-window open/close (GUICommonWindows) and SelectionChanged own the button states; the host refresh hook only advances the Clock.UpdateClock dial.",
 			"tests": [
 				"packages/engine/test/gui-hud.test.js"
 			]
@@ -8282,7 +8285,7 @@
 			"source": "GUIScripts/bg2/GUIJRNL.py:24–279 + plugins/GUIScript/GUIScript.cpp:5003–5139 (journal window and journal bindings)",
 			"target": "packages/engine/src/GUIScripts/GUIJRNL.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + packages/engine/src/index.js",
 			"status": "verified",
-			"notes": "r1040: InitJournalWindow (WIN_JRNL, YEARS date seed, chapter paging with GEM_LEFT/RIGHT hotkeys, section radios bound to the Section dict var, order button), GetGameTime (GAMEDAYS/HOUR/YEAR tokens + 15980), UpdateLogWindow (chapter label, AutoScroll list with SetFlags OP_SET, date/name sort, entry markup, user-note titles, section-0 Add), SaveEntry/DeleteEntry/AddUserEntry (ReplaceSubview editable TextArea, modal), Prev/NextChapterPress, Toggle/OpenJournalWindow via the top-window loader. GetJournalSize/GetJournalEntry/SetJournalEntry ported to GUIScript.js and exposed on the boot guiScript facade. Upstream ToggleOrderWindow caption quirk kept.",
+			"notes": "JRNLTOB-1: PrevChapterPress checks the live campaign. r1040: InitJournalWindow (WIN_JRNL, YEARS date seed, chapter paging with GEM_LEFT/RIGHT hotkeys, section radios bound to the Section dict var, order button), GetGameTime (GAMEDAYS/HOUR/YEAR tokens + 15980), UpdateLogWindow (chapter label, AutoScroll list with SetFlags OP_SET, date/name sort, entry markup, user-note titles, section-0 Add), SaveEntry/DeleteEntry/AddUserEntry (ReplaceSubview editable TextArea, modal), Prev/NextChapterPress, Toggle/OpenJournalWindow via the top-window loader. GetJournalSize/GetJournalEntry/SetJournalEntry ported to GUIScript.js and exposed on the boot guiScript facade. Upstream ToggleOrderWindow caption quirk kept.",
 			"tests": [
 				"packages/engine/test/gui-journal.test.js"
 			]
@@ -8469,9 +8472,10 @@
 			"source": "GUIScripts/GUICG4.py:34–69,96–147; GUIScripts/GUICommon.py:327–338",
 			"target": "packages/engine/src/core/CharGen.js",
 			"status": "verified",
-			"notes": "Ported CalcLimits and RollPress: race/class minima, racial and optional class modifiers, rejection-rolled 3d6 scores, the 75-point whole-set reroll, all-18 behavior, and one d100 exceptional-Strength roll. Unkitted characters use the class row for ABCLASRQ/ABCLSMOD. Required-table failures log and throw; optional ABCLSMOD remains optional. Synthetic tests pin bounds, rerolls, call order and degenerate maxima; a real-demo test validates the actual tables. Creation screens and point redistribution remain separate work.",
+			"notes": "GUI and recipe share bounded CalcLimits and RollPress (ROLLBOUND-1): race/class minima, racial and optional class modifiers, rejection-rolled 3d6 scores, the 75-point whole-set reroll, all-18 behavior, and one d100 exceptional-Strength roll. Unkitted characters use the class row for ABCLASRQ/ABCLSMOD. Required-table failures log and throw; optional ABCLSMOD remains optional. Synthetic tests pin bounds, rerolls, call order and degenerate maxima; a real-demo test validates the actual tables. Creation screens and point redistribution remain separate work.",
 			"tests": [
-				"packages/engine/test/boot-chargen.test.js"
+				"packages/engine/test/boot-chargen.test.js",
+				"tests/integration/random-hero.test.js"
 			]
 		},
 		{
@@ -9171,7 +9175,7 @@
 				"packages/formats/test/pvrz.test.js",
 				"packages/engine/test/ee-real-data.test.js"
 			],
-			"notes": "r1510: found by a boot-log sweep on the retail BG2:EE disc — entering AR0600 logged nine 'PVRZ page A0600xx failed to decode: pvrz: unsupported file format' warnings and composed a floor of 0 non-black pixels (7.86 M). Cause: our invented seam — parsePvrz only inflated a compressed page when the caller passed a `compression`/`inflate` option, while upstream's importer always decompresses through DecompressStream → ZLibManager, a plugin that is always loaded. Fixed by falling back to the installed zlib codec (setZLibCodec, wired at boot via game-sources.js:271) through ZLibManager.decompress — the same fallback parseBamSync uses for BAMCV1 — with a caller-supplied service still taking precedence; the opts.inflate branch also stopped feeding the 4-byte size prefix to the inflater. Evidence: the nine warnings disappear and AR0600 composes 6,126,577 non-black pixels (23 distinct colours in the first 100 k); bite-proved by removing the fallback (back to 0 non-black pixels + nine warnings, and the new unit case fails). Pins: pvrz.test.js (no options at all with the codec installed; explicit service still wins; neither → refuse) + a GRB_TEST_EE case composing AR0600 with `compression` omitted requiring zero PVRZ warnings and a painted floor. Law recorded in mechanics/resources/bitmap-resources.md.",
+			"notes": "r1510: found by a boot-log sweep on the retail BG2:EE disc — entering AR0600 logged nine 'PVRZ page A0600xx failed to decode: pvrz: unsupported file format' warnings and composed a floor of 0 non-black pixels (7.86 M). Cause: our invented seam — parsePvrz only inflated a compressed page when the caller passed a `compression`/`inflate` option, while upstream's importer always decompresses through DecompressStream → ZLibManager, a plugin that is always loaded. Fixed by falling back to the installed zlib codec (setZLibCodec, wired at boot via game-sources.js:174) through ZLibManager.decompress — the same fallback parseBamSync uses for BAMCV1 — with a caller-supplied service still taking precedence; the opts.inflate branch also stopped feeding the 4-byte size prefix to the inflater. Evidence: the nine warnings disappear and AR0600 composes 6,126,577 non-black pixels (23 distinct colours in the first 100 k); bite-proved by removing the fallback (back to 0 non-black pixels + nine warnings, and the new unit case fails). Pins: pvrz.test.js (no options at all with the codec installed; explicit service still wins; neither → refuse) + a GRB_TEST_EE case composing AR0600 with `compression` omitted requiring zero PVRZ warnings and a painted floor. Law recorded in mechanics/resources/bitmap-resources.md.",
 			"spec": "packages/engine-docs/mechanics/resources/bitmap-resources.md",
 			"round": 1510
 		},

@@ -51,7 +51,10 @@ const plain = (text) =>
 const sameText = (a, b) => plain(a) === plain(b);
 
 /** BG2:EE's numbers of the texts that BG1:EE says in other words. */
-const REWORDED = [2242, 30975, 30982, 30984, 48806, 56910, 60420, 77525, 80749];
+// The five save labels use the longer rules names and the two heroes have different biographies.
+const REWORDED = [
+	2242, 5277, 5278, 5279, 5282, 5292, 30975, 30982, 30984, 33347, 48806, 56910, 60420, 77525, 80749,
+];
 
 /** Nothing to compare: a token alone, and a text that BG2:EE's file marks as blank. */
 const BLANK = [28337, 62016];

@@ -7,6 +7,10 @@ open from the r1625 audio polish round. Oracle: `_refs_/gemrb-master/gemrb/`.
 
 ## 1. GemRB's two-layer audio law
 
+During quickload the spatial monitor leaves sound sources unchanged while
+game control is absent. The next update with a viewport checks area, screen
+bounds and visibility again (`SpatialMonitor.cpp:67–92`, `audio-spatial-monitor.test.js`).
+
 **Decode layer (platform-free).** `SoundMgr` is a `Resource` plugin base
 (`core/SoundMgr.h:15`): `WAVReader`, `ACMReader`, `OGGReader` decode into caller
 buffers in bounded chunks via `read_samples(short* memory, size_t cnt)` — core
@@ -134,7 +138,7 @@ semantics — LE int16, round-half-to-even, clamp — live in the engine-side sh
 no host decode hook and no `decodeAudioData` call anywhere in the tree; the platform
 boundary is the **device** only. Pinned by
 [the decode test](../../test/presentation/audio.decode.test.js).
-`soundDurationMs` (`boot.js:2673`, exported and unit-tested in
+`soundDurationMs` (`boot.js:2636`, exported and unit-tested in
 `packages/engine/test/r1624-wave5-pins.test.js:206–225`) dispatches by these same
 signatures — Ogg first, then ACM, then RIFF PCM — so GetLengthMs
 (`SoundMgr.h:29–35`) is correct for ACM, Ogg and PCM alike; it was 0 for every EE

@@ -13,6 +13,19 @@ control, not at the table's end (`GUICG8.py:27–33`). The stock packs
 have seven race buttons at controls 2–8 and Back at control 10
 (`GUICG8.py:25–46`).
 
+**Half-orcs (ORCRACE-1).** BG1:EE, BG2:EE and IWD:EE use `HALF_ORC` in
+RACETEXT for race 7. The class and kit screens pass that name to CLSRCREQ
+and KITTABLE (`bg2/GUICG2.py:67`, `bg2/GUICG10.py:35`, `bg2/GUICG22.py:114–120`).
+The installed columns say `HALFORC`, as do the racial ability rows.
+GemRB handles the spelling in `PaperDoll.py:50–51` for colours alone.
+The three profiles extend that correction to CLSRCREQ, KITTABLE and RACETHAC
+columns and ABRACERQ and ABRACEAD rows. The Table wrapper tries the original
+key first, then one alias on a miss. Raw files, row order and displayed
+names stay unchanged. IESDP's BGEE RACE.IDS and the corresponding 2DA pages
+confirm the spelling. The [installed window tests](../../../../tests/integration/random-hero.test.js)
+open the class, multiclass, kit and abilities screens in all three games.
+Half-orcs get +1 Strength, +1 Constitution and −2 Intelligence.
+
 **GemRB.** The BG2 character creation overview sequences gender and portrait,
 race, class and kit, alignment, abilities, skills, appearance, and name.
 Import and biography are separate options. The class screen filters options
@@ -145,6 +158,11 @@ variables (`:296–307`) and a spent point does not move it (CHGEN-1). Tables ar
 `GUIScripts/GUICG4.py:34–69,82–147,155–172,239–307,315–342`;
 an unkitted character uses its class row for the requirement and modifier
 tables (`GUIScripts/GUICommon.py:327–338`).
+
+The GUI and headless roller use the same numeric functions (ROLLBOUND-1).
+As a safety deviation from `GUICG4.py:97–144`, impossible ranges fail before
+rolling and both retry loops share a limit of 65,536 draws. A failed roll
+logs the reason and returns no scores. The recipe stops before CharGenEnd.
 
 The chapter tests pin the numbers: the ability limits and both clamps, the
 rejection roll and the 75-point whole-set reroll, the no-roll degenerate branch,
@@ -322,6 +340,11 @@ Deviations (rule 25) found by the [window audit of 2026-12-24](../../../../docs/
   Upstream moves five of them for the classic game only, or by a few pixels (`-6`, `-2`), so in BG2:EE abilities,
   skin, colors, portrait and export stood too high. `positionStepWin` keeps the classic offsets and puts the EE
   pages where they are authored.
+- **A narrower page is centred in the overview (CGPOS-2, owner directive 2026-12-31).** BG2:EE and BG1:EE author
+  every page as wide as `GUICG` window 0 (1024), so `PositionCharGenWin`'s left edge is the centre there. IWD:EE's
+  pages are its own — 865 wide for the step pages, 539 for the gender panel — and the same rule left them glued to
+  the left edge with a 159-pixel hole beside them. The profile of that game asks for the centred placement
+  (`packages/game-profiles/src/iwdee.js`), which is the same x for a full-width page.
 - **Shaman is in capitals like the other classes (SHAMAN-1).** The twelfth button is made by the script and lacked
   the flag the window file gives the others.
 - **The skill page names the number of points (SKILLNUM-1).** Its text has a `<number>` token nobody set.

@@ -24,7 +24,10 @@ export const TABLE_NPOS = -1;
 /** Table — the faithful TableMgr interface over a core Table2da. */
 export class Table {
 	/** Accepts a core Table2da, raw 2DA text, or (name, text). */
-	constructor(tableOrText, name = "<memory>") {
+	constructor(tableOrText, name = "<memory>", aliases = null) {
+		// Port deviation (owner directive, rule 25, ORCRACE-1): a profile may name
+		// a fallback on one axis of one table. Keep the parsed names and indices intact.
+		this.aliases = aliases;
 		if (tableOrText instanceof Table2da) {
 			this.t = tableOrText;
 		} else {
@@ -70,12 +73,18 @@ export class Table {
 
 	/** GetColumnIndex (2DAImporter.cpp:131–140) — npos when absent. */
 	getColumnIndex(colname) {
-		return this.t.columnIndex(colname);
+		const index = this.t.columnIndex(colname);
+		if (index !== TABLE_NPOS || !this.aliases?.columns) return index;
+		const alias = this.aliases.columns[String(colname).toUpperCase()];
+		return alias === undefined ? TABLE_NPOS : this.t.columnIndex(alias);
 	}
 
 	/** GetRowIndex (2DAImporter.cpp:121–130) — npos when absent. */
 	getRowIndex(rowname) {
-		return this.t.rowIndex(rowname);
+		const index = this.t.rowIndex(rowname);
+		if (index !== TABLE_NPOS || !this.aliases?.rows) return index;
+		const alias = this.aliases.rows[String(rowname).toUpperCase()];
+		return alias === undefined ? TABLE_NPOS : this.t.rowIndex(alias);
 	}
 
 	/** GetColumnName (2DAImporter.cpp:143–149) — "" out of range. */
@@ -90,7 +99,8 @@ export class Table {
 
 	/** FindTableValue (2DAImporter.cpp:159–183) — numeric or string, by index or name. */
 	findTableValue(column, value, start = 0) {
-		return this.t.findTableValue(column, value, start);
+		const index = typeof column === "string" ? this.getColumnIndex(column) : column;
+		return this.t.findTableValue(index, value, start);
 	}
 
 	/** QueryFieldUnsigned<RET_T> (TableMgr.h:60–64) — strtounsigned, default uint32. */

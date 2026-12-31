@@ -17,14 +17,14 @@ import {
 	IE_SPELL_TYPE_WIZARD,
 	LS_MEMO,
 } from "../core/Spellbook.js";
-import { corrects, textRef } from "../games/index.js";
+import { corrects, gameProfile, textRef } from "../games/index.js";
 import {
 	applyNamedEffect,
 	setSpellIcon,
 	setSprites,
 	setViewFlags,
 } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isBG2EE } from "./GameCheck.js";
+import { hasTOB } from "./GameCheck.js";
 import { addGridScrollBar } from "./GUIClasses.js";
 import { getClassRowName, getKitRowName, isDualClassed } from "./GUICommon.js";
 import { learnSpellCopies } from "./Spellbook.js";
@@ -127,7 +127,7 @@ export function openHLAWindow(pc, classes, count, svc, onDone) {
 		Log(LogLevel.WARNING, "LUHLASelection", "GUIREC:8 unavailable");
 		return null;
 	}
-	const ee = isBG2EE(svc);
+	const ee = gameProfile(svc).extendedSpellControls;
 	const done = window.getControl(ee ? 42 : 28);
 	const hint = window.getControl(ee ? 41 : 26);
 	const remaining = window.getControl(0x10000018);

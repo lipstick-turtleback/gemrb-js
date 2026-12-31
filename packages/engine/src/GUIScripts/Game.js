@@ -10,6 +10,7 @@ import { ProtagonistMode, SELECT_REPLACE } from "../core/Game.js";
 import { IE_INV_ITEM } from "../core/Inventory.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_INNATE, LS_MEMO } from "../core/Spellbook.js";
+import { gameProfile } from "../games/index.js";
 import { getSlots, removeSpell } from "../plugins/GUIScript/GUIScript.js";
 import { giveEquipment } from "./CharGenEnd.js";
 import { getCommonTables } from "./CommonTables.js";
@@ -28,6 +29,7 @@ import {
 	getKitIndex,
 	isDualClassedDetailed,
 	isDualSwap,
+	setSaveDir,
 } from "./GUICommon.js";
 import { getNextLevelExp } from "./LUCommon.js";
 import { onLoad as onLoadMessageWindow } from "./MessageWindow.js";
@@ -52,6 +54,18 @@ const INNATES = [
 
 /** EnterGame (Game.py:20–24) — party size, protagonist mode, then MessageWindow.OnLoad. */
 export function enterGame(svc) {
+	const profile = gameProfile(svc);
+	// iwd/Game.py:13–19 (IWD:EE): protagonist mode 2 (Team — the game ends when the whole
+	// party falls, not the hero alone), SetSaveDir before the message window, GamePause(0, 0).
+	// The profile carries this as data; the shared code never asks for the game by name.
+	if (profile.protagonistMode === "team") {
+		svc.game.setPartySize(maxPartySize(svc));
+		svc.game.setProtagonistMode(ProtagonistMode.Team);
+		if (profile.enterGameSaveDir) setSaveDir(svc);
+		onLoadMessageWindow(svc);
+		if (profile.enterGameUnpause) svc.gamePause?.(0, 0);
+		return;
+	}
 	// BG:EE runs this bg2 script too (GUI_SCRIPT_GAME_DIR bgee → bg2); upstream has no guard.
 	// The port refused BG:EE, so it entered the game with no message window (CHU-78). The
 	// remaining refusal covers bg1/iwd/demo, whose own Game.py is not ported.
@@ -132,8 +146,14 @@ function fixProtagonist(pc, svc, tables) {
 
 /** GameExpansion (Game.py:128–184), dispatched by Interface's EF_EXPANSION. */
 export function gameExpansion(svc) {
+	const profile = gameProfile(svc);
 	// Game.py:129–130 — BG:EE has nothing to upgrade.
 	if (isBGEE(svc)) return;
+	// iwd/Game.py:22–25 — IWD:EE upgrades straight to 3 (no ToB chain), as IWD2 does.
+	if (profile.expansionLevel !== undefined) {
+		svc.gameSetExpansion(profile.expansionLevel);
+		return;
+	}
 	if (!isBG2OrEE(svc)) {
 		Log(LogLevel.WARNING, "Game", "GameExpansion: no Game module ported for {}", svc.gameType);
 		return;

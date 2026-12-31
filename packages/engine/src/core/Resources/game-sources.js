@@ -37,30 +37,15 @@ import { defaultCDFolders, keyMapKey } from "@gemrb-js/formats/plugins/KEYImport
 import { setPvrzPageSource } from "@gemrb-js/formats/plugins/PVRZImporter/PVRZImporter.js";
 import { setZLibCodec } from "@gemrb-js/formats/plugins/ZLibManager/ZLibManager.js";
 import {
-	OVERRIDE_BG1,
-	OVERRIDE_BG2,
-	OVERRIDE_BG2EE,
-	OVERRIDE_BGEE,
-	OVERRIDE_HOW,
-	OVERRIDE_IWD,
-	OVERRIDE_IWD2,
-	OVERRIDE_PST,
-	OVERRIDE_SHARED,
-} from "../../data/override/index.js";
-import {
-	PSTEE_OVERRIDE,
-	UNHARDCODED_BG1,
-	UNHARDCODED_BG2,
-	UNHARDCODED_BG2EE,
-	UNHARDCODED_BGEE,
-	UNHARDCODED_HOW,
-	UNHARDCODED_IWD,
-	UNHARDCODED_IWD2,
-	UNHARDCODED_IWDEE,
-	UNHARDCODED_PST,
-	UNHARDCODED_PSTEE,
-	UNHARDCODED_SHARED,
-} from "../../data/unhardcoded/index.js";
+	CLASSIC_FALLBACK,
+	EE_FALLBACK,
+	MODE_HELP,
+	OVERRIDE_BY_TYPE,
+	TYPE_BY_MODE,
+	UNHARDCODED_BY_TYPE,
+} from "../../data/installations.js";
+import { OVERRIDE_SHARED } from "../../data/override/index.js";
+import { UNHARDCODED_SHARED } from "../../data/unhardcoded/index.js";
 import { initializeSearchPath, mountUnhardcoded, remountGameType } from "../Interface.js";
 import { CoreSettings } from "../InterfaceConfig.js";
 
@@ -86,7 +71,9 @@ function readInstallText(filesystem, name, logger) {
 	}
 }
 
-export { ResourceBytes };
+export { OVERRIDE_BY_TYPE, ResourceBytes, UNHARDCODED_BY_TYPE };
+// Standalone callers without a mounted game retain the original table selection.
+export const DEFAULT_AVATAR_TABLES = UNHARDCODED_BY_TYPE[EE_FALLBACK];
 
 /**
  * The port's choice of GemRB's game type (GemRB.cfg `GameType`, InterfaceConfig.cpp:248).
@@ -106,43 +93,45 @@ export { ResourceBytes };
  * @param {{ existsSync?: (path: string) => boolean }} [filesystem]
  * @param {{ gameType?: string }} [config]
  * @param {(() => string) | null} [autodetect] the injected Autodetect runner
+ * @param {{guessed?: boolean}} [report] told whether the answer was read or guessed; a guess
+ *   must not mount another game's override and unhardcoded packs above this one's data
  * @returns {string}
  */
-export function detectGameType(filesystem, config = {}, autodetect = null) {
-	if (config.gameType && config.gameType !== "auto") return config.gameType;
+export function detectGameType(filesystem, config = {}, autodetect = null, report = null) {
+	/** Neither read from the config, nor from engine.lua: a guess. @param {string} type */
+	const guess = (type) => {
+		if (report) report.guessed = true;
+		return type;
+	};
+	/** Read, not guessed. @param {string} type */
+	const read = (type) => {
+		if (report) report.guessed = false;
+		return type;
+	};
+	if (config.gameType && config.gameType !== "auto") return read(config.gameType);
 	if (!filesystem?.existsSync?.("engine.lua")) {
 		const hint = autodetect?.() ?? "";
-		if (hint) return hint;
+		if (hint) return read(hint);
 		if (autodetect)
 			logTo(
 				mainLogger,
 				LOG_LEVEL.ERROR,
 				"Resources",
-				"GameType auto: no hint and no engine.lua, falling back to bg2 — set GameType to override",
+				`GameType auto: no hint and no engine.lua, falling back to ${CLASSIC_FALLBACK} — set GameType to override`,
 			);
-		return "bg2";
+		return guess(CLASSIC_FALLBACK);
 	}
-	// r2275/r2276 (port extension, decisions.md): engine.lua names the EE game in
-	// `engine_mode` (0 = BGEE, 1 = BG2EE, 2 = IWDEE). GemRB never reads it — EE types come
-	// from GemRB.cfg — so it stands in for the config line the hosts do not have. Any other
-	// value (or none) keeps the established "bg2ee".
 	const mode = readEngineMode(readInstallText(filesystem, "engine.lua", mainLogger));
-	if (mode === 0) return "bgee";
-	if (mode === 2) return "iwdee";
-	// 2026-12-14 (port extension): engine_mode 3 is PST:EE's (its engine.lua:2).
-	if (mode === 3) return "pstee";
-	if (mode !== 1) {
-		// UE-RES-3 (rule 12): an install whose engine.lua names no mode, or a mode this heuristic
-		// does not know, used to become bg2ee silently. It still does — there is no profile to
-		// choose instead — but says so.
-		logTo(
-			mainLogger,
-			LOG_LEVEL.WARNING,
-			"Resources",
-			`engine.lua engine_mode ${mode ?? "(none)"} is not a known EE game (0 BGEE, 1 BG2EE, 2 IWDEE, 3 PSTEE); booting as bg2ee — set GameType to override`,
-		);
-	}
-	return "bg2ee";
+	const type = TYPE_BY_MODE[mode];
+	if (type) return read(type);
+	// UE-RES-3: tell both the caller and the user when identity is only a guess.
+	logTo(
+		mainLogger,
+		LOG_LEVEL.WARNING,
+		"Resources",
+		`engine.lua engine_mode ${mode ?? "(none)"} is not a known EE game (${MODE_HELP}); booting as ${EE_FALLBACK} — set GameType to override`,
+	);
+	return guess(EE_FALLBACK);
 }
 
 /**
@@ -170,89 +159,6 @@ export function readEngineMode(text) {
 	}
 	return null;
 }
-
-/**
- * GemRB's own `override/<gameType>/` sets, vendored (scripts/vendor-override.mjs). Upstream
- * ships these for every game type; the port vendors the types it targets and maps them here.
- */
-// r2280 (port deviation, decisions.md): every EE install ships the EE-format ITEMTYPE.2DA
-// (TAKESOUND/DROPSOUND/SLOT) in its BIFs, which beats GemRB's unhardcoded slot table
-// (game data precedes unhardcoded/, Interface.cpp:356–396). Read as a slot table it lets only
-// shields into equipment slots. Upstream's fix is override/bg2ee/itemtype.2da, mounted above
-// the game files; override/bgee lacks it, so BG:EE and the composed IWD:EE take it too.
-const OVERRIDE_EE_ITEMTYPE = Object.freeze({ "itemtype.2da": OVERRIDE_BG2EE["itemtype.2da"] });
-
-export const OVERRIDE_BY_TYPE = Object.freeze({
-	bg2ee: OVERRIDE_BG2EE,
-	bg2: OVERRIDE_BG2,
-	// OVR-BG1-1 (wave 18): upstream mounts `override/<GameType>` ABOVE the game files
-	// (Interface.cpp:347–360), and bg1's set is not bg2's — efftext.2da and minorglb.vvc are
-	// its own copies. Without the key a BG1 game sees only `override/shared`.
-	bg1: OVERRIDE_BG1,
-	// r2276: upstream's own BG:EE set (bg2ee's EE-engine wildmag.2da), plus the EE slot table.
-	bgee: Object.freeze({ ...OVERRIDE_BGEE, ...OVERRIDE_EE_ITEMTYPE }),
-	// r2275: IWD:EE takes bgee's override set (the BG2 content fixes stay behind).
-	iwdee: Object.freeze({ ...OVERRIDE_BGEE, ...OVERRIDE_EE_ITEMTYPE }),
-	// Phase 7 item 1 (r1961): the IWD2 3ED tables (`efftext`, `skillrac`). Mounted
-	// ABOVE the game files (Interface.cpp:347–360); its 781 KB arena script is
-	// deliberately not vendored — see scripts/vendor-override.mjs and decisions.md.
-	iwd2: OVERRIDE_IWD2,
-	// OVR-HOW-1 (wave 22): classic IWD and Heart of Winter. Upstream ships three files for each
-	// (baldur.bcs 994 B, drmtxt2.2da 0 B, efftext.2da 225 B) and the two directories are
-	// byte-identical, so this is a presence key like OVR-BG1-1's bg1 row: before it, both games
-	// mounted `override/shared` only.
-	iwd: OVERRIDE_IWD,
-	how: OVERRIDE_HOW,
-	// OVR-HOW-1 (wave 23), the last of the nine upstream directories: PST's own 7 files
-	// (13 135 B payload — `ar1200.ini` 112 B, `cannon.mve` 100 B, `drmtxt2.2da` 0 B,
-	// `efftext.2da` 12 B, `rndtreas.2da` 1 834 B, `spwi506.spl` 298 B, `wmmos1.mos` 10 779 B).
-	// Six payloads are unique to it; `drmtxt2.2da` is the empty placeholder iwd/iwd2/how share.
-	pst: OVERRIDE_PST,
-	// 2026-12-14 (port extension): PST:EE mounts none of override/pst. Those seven files patch
-	// the classic release's data (its spwi506.spl, rndtreas.2da, wmmos1.mos, ar1200.ini, …) and
-	// would sit ABOVE PST:EE's own, already re-mastered copies (Interface.cpp:347–360). It
-	// mounts GemRB's pst/clastext.2da there instead (data/unhardcoded/pstee.js says why).
-	pstee: PSTEE_OVERRIDE,
-});
-
-/**
- * GemRB's vendored `unhardcoded/<gameType>/` sets, mirroring OVERRIDE_BY_TYPE: a mount only
- * ever receives its own game type's tables plus the shared set (Interface.cpp:388–399).
- */
-export const UNHARDCODED_BY_TYPE = Object.freeze({
-	bg2ee: UNHARDCODED_BG2EE,
-	bg2: UNHARDCODED_BG2,
-	// BG1PROF-1: upstream mounts `unhardcoded/<GameType>` (Interface.cpp:395), and bg1's set is
-	// not bg2's — its gemrb.ini:143 sets RandomBanterDialogs = 1 where bg2/gemrb.ini:144 sets 0,
-	// which is the flag `Actor::GetPartyComment`'s V1 branch reads (Actor.cpp:3723–3726; the flag
-	// name itself is Interface.cpp:1479, the V1 helper it calls Actor.cpp:3713–3718).
-	bg1: UNHARDCODED_BG1,
-	// IWD-PROF-1 (wave 19): classic IWD's own 387-file set. It has been vendored since r2275 as
-	// the base layer of the IWD:EE composition, but the type itself had no key, so a classic IWD
-	// install mounted only `unhardcoded/shared` (110 files, and no gemrb.ini at all) and fell back
-	// to bg2's ini. `unhardcoded/iwd/gemrb.ini` differs from bg2's in 49 of 112 keys.
-	iwd: UNHARDCODED_IWD,
-	// UNHARDCODED-HOW-1 (wave 22): Heart of Winter's own 390-file set. It is not a copy of `iwd`:
-	// 372 of the 386 shared names are byte-identical, 14 differ (gemrb.ini among them — 5 keys
-	// against iwd's, 49 against bg2's), it adds four files iwd lacks and it lacks iwd's
-	// mpal256.bmp, so composing it from iwd would not reproduce upstream's directory.
-	how: UNHARDCODED_HOW,
-	// Phase 7 item 1 (r1961): IWD2's own 474-file set. Upstream mounts
-	// `unhardcoded/<GameType>` then `unhardcoded/shared` (Interface.cpp:393–402), so a
-	// game type without an entry gets only the shared tables — which is why adding the
-	// key is the whole wiring step.
-	iwd2: UNHARDCODED_IWD2,
-	// Phase 8 item 1 (r2020): PST's own 304-file set. Same licence exception and the same
-	// wiring law — a game type without an entry gets only `unhardcoded/shared`.
-	pst: UNHARDCODED_PST,
-	// r2276: upstream's own BG:EE set (unhardcoded/bgee).
-	bgee: UNHARDCODED_BGEE,
-	// r2275: IWD:EE's composed profile (data/unhardcoded/iwdee.js) — iwd + bg2ee + the
-	// four adapted files, built the way upstream built unhardcoded/bgee.
-	iwdee: UNHARDCODED_IWDEE,
-	// 2026-12-14: PST:EE's composed profile (data/unhardcoded/pstee.js) — classic pst's set.
-	pstee: UNHARDCODED_PSTEE,
-});
 
 /**
  * @param {import("@gemrb-js/formats/core/Resources/contracts.js").GameFilesystem} filesystem host filesystem rooted at the game dir
@@ -328,14 +234,27 @@ export async function createGameSources(filesystem, config = {}, services = {}) 
 
 	if (settings.GameType === "auto") {
 		const { autodetect } = services;
+		const report = {};
 		settings.GameType = detectGameType(
 			filesystem,
 			config,
 			autodetect ? () => autodetect(rm) : null,
+			report,
 		);
+		// A guessed type is a placeholder, not a fact: mounting its override and unhardcoded
+		// packs would put another game's tables above this install's own data (COREGAME-3). The
+		// boot keeps trying, as it must to get anywhere, but on `shared` alone — which is what
+		// upstream leaves a type it cannot resolve with (Interface.cpp:388–399).
+		const guessed = report.guessed === true;
+		if (guessed) {
+			logger.warning(
+				"Core",
+				`GameType ${settings.GameType} was guessed, not read: mounting only unhardcoded/shared, not another game's override and tables`,
+			);
+		}
 		remountGameType(rm, settings.GameType, {
-			gemrbOverride: OVERRIDE_BY_TYPE[settings.GameType] ?? null,
-			unhardcoded: UNHARDCODED_BY_TYPE[settings.GameType] ?? null,
+			gemrbOverride: guessed ? null : (OVERRIDE_BY_TYPE[settings.GameType] ?? null),
+			unhardcoded: guessed ? null : (UNHARDCODED_BY_TYPE[settings.GameType] ?? null),
 		});
 	}
 

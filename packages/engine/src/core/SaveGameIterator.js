@@ -750,7 +750,13 @@ export function doSaveGame(path, overrideRunning, preview, services) {
 
 	const im = new BMPWriter();
 	for (let i = 0; i < game.getPartySize(false); i++) {
-		const portrait = game.getPC(i, false)?.copyPortrait?.(true);
+		const pc = game.getPC(i, false);
+		// CopyPortrait(true) is the small portrait (:426–435). A game that ships none of them answers
+		// nothing here — IWD:EE has `_L` and `_M` only — so the slot would carry no portrait and the
+		// load screen would draw empty frames. The profile-driven fallback (IWDPORT-1, the same one
+		// `partyPortrait` makes for the HUD) answers the large one instead, saved at its true size as
+		// upstream asks (:437–440); a host without the seam keeps upstream's result exactly.
+		const portrait = pc?.copyPortrait?.(true) ?? services.savePortraitFallback?.(pc) ?? null;
 		if (portrait) {
 			// the true portrait size is saved; the GUI scales it (SaveGameIterator.cpp:426–431)
 			writeImage(im, pathJoinExt(path, `PORTRT${i}`, "bmp"), portrait);
@@ -760,12 +766,35 @@ export function doSaveGame(path, overrideRunning, preview, services) {
 	return true;
 }
 
-/** FileStream::Create + ImageWriter::PutImage; closing flushes the file. */
-function writeImage(writer, file, sprite) {
+/**
+ * FileStream::Create + ImageWriter::PutImage; closing flushes the file.
+ *
+ * The file is **created** even for a null sprite, and stays empty: upstream writes
+ * `outfile.Create(...)` first and then `im->PutImage(&outfile, std::move(preview))`, which returns
+ * before the header when the sprite is null (`SaveGameIterator.cpp:444–447`,
+ * `BMPWriter/BMPWriter.cpp:17`). That empty `<GameName>.bmp` is load-bearing — `IsSaveGame` refuses
+ * a slot with no preview file (`SaveGameIterator.cpp:236`), so skipping the create would hide the
+ * save from the load screen. A save built headless has no driver screenshot, hence no bytes
+ * (SAVEBMP-1); logged per rule 12 because upstream is silent about it.
+ */
+export function writeImage(writer, file, sprite) {
 	const out = new FileStream();
-	if (!out.create(file)) return;
+	if (!out.create(file)) {
+		Log(LogLevel.ERROR, "SaveGameIterator", "cannot create {}", file);
+		return;
+	}
 	try {
-		writer.putImage(out, sprite);
+		if (!sprite) {
+			Log(
+				LogLevel.WARNING,
+				"SaveGameIterator",
+				"no sprite for {}: an empty preview is written, as upstream's null PutImage leaves it",
+				file,
+			);
+		}
+		writer.putImage(out, sprite); // returns before the header for a null sprite (BMPWriter.cpp:17)
+	} catch (err) {
+		Log(LogLevel.ERROR, "SaveGameIterator", "cannot write {}: {}", file, err?.message ?? err);
 	} finally {
 		out.close();
 	}

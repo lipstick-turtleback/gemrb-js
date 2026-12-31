@@ -15,6 +15,14 @@ Fresh starts use `Game::InitActorPos` and start tables (Game.cpp:396–511). Res
 
 The view changes when forced or when a supplied PC belongs to another area. Disable input and drawing across the nested load loop, clear mouse state, end dialogue and clear the hovered actor. Request the PC's area as current. Without a PC request the current area and restore the previous `LastMasterArea` afterward. Request centering only outside cutscene mode, re-enable the control and focus its window if present (GUI/GameControl.cpp:2759–2797). Party insertion belongs to loading. The view switch can reuse a populated map.
 
+### The loading screen window
+
+`Game::LoadMap` runs `StartLoadScreen` then `SetLoadScreen` (Game.cpp:859–862), and `Interface::LoadProgress` drives the `LOAD_PROG` bar to 100, where the bar's `EndReached` closes the window (Interface.cpp:3118–3135). The window itself comes from a CHU pack named `guils` (LoadScreen.py), which only the classic games ship; the control ids differ per game and are profile data (`loadScreenControls`).
+
+Neither EE game ships such a pack. BG2:EE's vendored window asked for BAM `COADBAR`, which that game does not have (`COADBAR_` is one 70 × 61 frame), so its loading screen drew no bar and logged a missing factory; the port authors BG2:EE's window from its own `GPROGBAR` backdrop and `GTRBPBAR` filling bar (`data/unhardcoded/bg2ee-load.js`, `packages/engine/test/bg2ee-load-screen.test.js`).
+
+IWD:EE ships no such pack — its key carries `GUILOAD.CHU` (the save/load list) but no `GUILS.CHU`, and the EE engine paints its loading screen from the `LOADBAR`/`LOADCNTR`/`LOADHINT` art in `.menu` code, which a CHU engine cannot call. Upstream has nothing for it either (`unhardcoded/iwdee/` holds only `gametime.2da`), so `LoadScreen.py` finds no pack at all. **Port addition (rules 11, 25):** the port authors the window (`unhardcoded/iwdee.js` → `guils.chu`) from art IWD:EE does ship — a black 1024×768 field, the game's own `GTRBPBAR` filling bar as control 0, the hint label as control 1, and an empty `GUICTRL` slot as control 4 that `staticLoadArt` leaves alone. IWD:EE has no `GTRBPCAP` end cap (BG1:EE does), so `Progressbar::DrawSelf` draws the fill and warns once per control (Progressbar.cpp:49 dereferences the cap; upstream would crash). Pinned by `packages/engine/test/iwdee-load-screen.test.js`.
+
 ## 2. Run one map update
 
 At entry mark a new traversability cache frame, scan for **any nonzero InParty**, generate actor queues and sort them. Determine the area pass from this snapshot (Map.cpp:424–476).
@@ -226,7 +234,7 @@ regions. The law, now ported end to end:
    `FindPC(1)` when forced. The port keeps all three pieces: `Interface::GameLoop`
    is `gameLoop` in `core/Interface.js` (`:2226–2236`), the control is the real
    `core/GUI/GameControl.js` `changeMap` (`:600–638`), and the boot loop passes
-   that live control (`boot.js:8019`), so `changeMap` still runs before
+   that live control (`boot.js:7982`), so `changeMap` still runs before
    `game.updateScripts()` in the same order.
 4. **Async seam (documented deviation).** GemRB's `GetMap` loads the destination
    synchronously. The browser cache may not hold it yet, so both
@@ -292,7 +300,7 @@ and `RestorePartyLocations`, including forced uncached return trips. The focused
 travel/escape tests cover those paths. `TeleportParty` remains headless-only because the shipped `action.ids` does not
 define the symbol (452 symbols in BG2:EE, BG:EE and IWD:EE alike; measured
 2026-12-14), so no script can name it and only the headless tests reach the
-handler at `ActionLinks.js:3270–3280`. The forced AR0603 probe completed
+handler at `ActionLinks.js:3275–3285`. The forced AR0603 probe completed
 preparation, map load, party transfer and selection, but headless Chromium then
 stopped delivering animation frames while every host suspension gate was clear
 and the engine was unpaused. A manually delivered frame completed the host

@@ -181,6 +181,17 @@ the look only, never what is said:
 The two fonts are `MESSAGE_LOG_FONTS` in `boot.js`. Without a TrueType face, and in the classic games,
 the window keeps upstream's look.
 
+## A game opens on a line of its own (LOADNOTE-1)
+
+Upstream opens a game — started or loaded — on an empty pane, and the log then looks like a window
+that failed to fill. **Port deviation (owner directive 2026-12-31):** `Interface::EnterGame`
+(`Interface.cpp:859–882`, `boot.js` `runEnterGame`) calls `MessageWindow`'s `noteGameStart`, which
+writes one line — `Game started.` for a campaign template, `Game loaded.` for a save — and only while
+the log is empty, so a campaign that opens with words of its own (IWD2's narration, a scene's first
+dialogue) keeps them. The games have no strref for this: `dialog.tlk` carries "Loading Game" (9888 in
+IWD:EE) for the screen that has just closed, never a line for the log it opens. Pinned by
+`packages/engine/test/loadnote.test.js`.
+
 ## The message log: append-only, 100 lines, trimmed late
 
 Every message reaches the pane through one call: `DisplayMessage::DisplayMarkupString`
@@ -207,11 +218,11 @@ The log's limits live in `TextArea::AppendText` under the `ClearHistory` flag
 `IE_GUI_TEXTAREA_AUTOSCROLL|IE_GUI_TEXTAREA_HISTORY` through `SetFlags` with **no second
 argument** — a set, so any other authored text-area bit is dropped — then
 `SetResizeFlags(RESIZE_ALL)` and the OPTIONS/HOVER colours (red/white). Autoscroll runs at
-the end of every append (`:503–508`): `bottom = ContentHeight() − frame.h`, then
+the end of every append (`core/GUI/TextArea.cpp:511–516`): `bottom = ContentHeight() − frame.h`, then
 `ScrollToY(−bottom, 500)` when positive.
 
 The port keeps the whole state machine (`core/GUI/TextArea.js:570–666`,
-`GUIScripts/MessageWindow.js:272`). The timer half is pinned by
+`GUIScripts/MessageWindow.js:275`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../test/interface/message-window-and-action-bar.queue.test.js).
 
@@ -276,8 +287,8 @@ text area, **2** its scrollbar, **3** contract (`RESIZE_BOTTOM`, `GEM_PGDOWN`)
 
 **The port binds the same ids** (ledger row ABAR-IWD2-1, closed): `bindActionsWindow` computes
 `barOffset = isIWD2(svc) ? ACTION_BAR_CONTROL_OFFSET : 0` and binds
-`win.getControl(i + barOffset)` (`packages/engine/src/GUIScripts/ActionsWindow.js:269–270`,
-constant at `:98–100`), so an IWD2 pack reads its twelve slots at 6–17 and every other game at
+`win.getControl(i + barOffset)` (`packages/engine/src/GUIScripts/ActionsWindow.js:270–271`,
+constant at `:99–101`), so an IWD2 pack reads its twelve slots at 6–17 and every other game at
 0–11. The clock (62) and the loot button (63) are the two readings upstream leaves unshifted
 (`ActionsWindow.py:124`, `:1323`) and the port keeps those ids raw. The id sets both arms ask
 for, in order, are pinned by

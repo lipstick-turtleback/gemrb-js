@@ -47,18 +47,22 @@ test("MoveNearerTo: another area without an exit logs the WARNING (:1619–1625)
 	assert.deepEqual(actor.calls, [["release"]]);
 });
 
-test("MoveNearerTo: exit routing and personal distance unless FinalDistance (:1626–1644)", () => {
+test("MoveNearerTo: walk all the way to an exit, retain local range (GSUtils.cpp:1657–1678)", () => {
 	const { runtime } = logger();
 	const exit = { Pos: new Point(7, 8), Type: ScriptableType.ST_TRAVEL, getGlobalID: () => 77 };
 	const here = { getTileMap: () => ({ getTravelTo: (ref) => (ref === "AR0200" ? exit : null) }) };
 	const actor = mover(here);
 	const target = { getCurrentArea: () => ({ getScriptRef: () => "AR0200" }) };
 	moveNearerTo(actor, target, 10, MNT.None, runtime);
-	// mover radius 2 * 3 added; the exit is not an actor, so nothing else
+	// The exit must be reached even with a ranged weapon.
 	assert.deepEqual(actor.calls, [
 		["useExit", 77],
-		["walkTo", exit.Pos, 16],
+		["walkTo", exit.Pos, 0],
 	]);
+
+	const chase = mover(here);
+	moveNearerTo(chase, target, 120, MNT.FinalDistance, runtime);
+	assert.equal(chase.calls[1][2], 0);
 
 	const same = mover(here);
 	const buddy = {

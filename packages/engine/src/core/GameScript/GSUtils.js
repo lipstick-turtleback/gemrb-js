@@ -1628,6 +1628,7 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 	const myarea = sender.getCurrentArea();
 	const hisarea = target.getCurrentArea();
 	let dest = target;
+	let dist = distance;
 	if (hisarea && hisarea !== myarea) {
 		dest = myarea?.getTileMap()?.getTravelTo?.(hisarea.getScriptRef());
 		if (!dest) {
@@ -1636,13 +1637,13 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 			return;
 		}
 		mover.useExit(dest.getGlobalID());
+		dist = 0; // GSUtils.cpp:1657–1661 — reach the exit even with a ranged weapon.
 	} else {
 		mover.useExit(0);
 	}
 	// deliberately not GetLikelyPosition (:1665–1668)
 	const p = getPositionFromScriptable(dest, false);
 	// account for PersonalDistance (caller uses it, pathfinder doesn't)
-	let dist = distance;
 	if (!(flags & MNT.FinalDistance) && dist) {
 		dist += mover.circleSize2Radius() * 3;
 		if (dest.Type === ST_ACTOR) dist += dest.circleSize2Radius() * 3;

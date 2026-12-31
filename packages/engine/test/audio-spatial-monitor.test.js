@@ -109,3 +109,17 @@ test("UpdateSoundForHandle touches only the matching source (:56–65)", () => {
 	assert.equal(s2.occluded, true, ":61 re-evaluated");
 	assert.equal(s1.occluded, true, "s1 untouched (break :62)");
 });
+
+test("quickload preserves occlusion until game control returns (SpatialMonitor.cpp:69)", () => {
+	const m = monitorWith();
+	const s = source();
+	m.addHandleToMonitor(new PlaybackHandle(s, 0, 0), "AR0601");
+	assert.equal(s.occluded, false);
+	setGameControl(null);
+	s.position.x = 900;
+	m.updateSoundEffects();
+	assert.equal(s.occluded, false);
+	setGameControl({ viewport: new Region(0, 0, 640, 480) });
+	m.updateSoundEffects();
+	assert.equal(s.occluded, true);
+});

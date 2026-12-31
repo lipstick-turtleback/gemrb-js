@@ -5,6 +5,7 @@ import {
 	EE_BAR_FRAMES,
 	EE_CORRECTIONS,
 	EE_SLIDER_ENDS,
+	EE_TABLE_ALIASES,
 	label,
 	storeLists,
 	textBars,
@@ -177,7 +178,18 @@ const bars = {
 
 /** @type {import("./index.js").GameProfile} */
 export const bg2ee = Object.freeze({
-	corrections: new Set(EE_CORRECTIONS),
+	tableAliases: EE_TABLE_ALIASES,
+	animationRates: true,
+	largeRealms: true,
+	extendedSpellControls: true,
+	effectColumns: 4,
+	fixedItemPicture: true,
+	staticLoadArt: true,
+	dayParts: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
+	postDialogue: true,
+	countFont: "NUMBER2",
+	deathMovie: "death",
+	corrections: new Set([...EE_CORRECTIONS, "OPTTITLE-1"]),
 	textMargins,
 	sliderEnds: EE_SLIDER_ENDS,
 	barFrames: EE_BAR_FRAMES,

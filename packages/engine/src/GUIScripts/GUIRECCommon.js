@@ -19,7 +19,7 @@ import { RESOURCE_DIRECTORY } from "../core/Interface.js";
 import { Verbal } from "../core/Scriptable/Actor.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_PRIEST, IE_SPELL_TYPE_WIZARD } from "../core/Spellbook.js";
-import { hasBG2Pages, textRef } from "../games/index.js";
+import { gameProfile, hasBG2Pages, textRef } from "../games/index.js";
 import {
 	GTV,
 	getPlayerStat,
@@ -27,7 +27,7 @@ import {
 	textAreaListResources,
 } from "../plugins/GUIScript/GUIScript.js";
 
-import { isBG1, isBG2OrEE, isBGEE, isIWD1, isIWD2, isIWDEE, isPST } from "./GameCheck.js";
+import { isBG1, isBG2OrEE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import {
 	addDefaultVoiceSet,
@@ -66,14 +66,14 @@ export function bioStrRefSlot(services) {
 	// real install: 24415, "Your history is nearly as unknown as your future…"), so upstream's page
 	// comes up empty where the data holds the text. BG:EE keeps 74; every other family takes the
 	// oracle's value.
-	if (isBGEE(services)) return Verbal.Bio;
+	if (gameProfile(services).bioInSpeechTable) return Verbal.Bio;
 	return isBG2OrEE(services) || isBG1(services) ? Verbal.Bio : 63;
 }
 
 /** bg2/CharGenEnd.py:103–110 and GUIRECCommon.py:308–332,392–400
  * share a stock biography. BG:EE relocated it in dialog.tlk. */
 export function defaultBiographyRef(services) {
-	return isBGEE(services) ? 24415 : DEFAULT_BIOGRAPHY;
+	return textRef(services, DEFAULT_BIOGRAPHY);
 }
 
 // ScriptsTable (GUIRECCommon.py:20) — OpenCustomizeWindow loads it (:63) for the
@@ -212,25 +212,33 @@ function openBiographyEditWindow(actor, services) {
 	area.setFlags(TextAreaFlags.Editable, BitOp.OR); // GUIRECCommon.py:366–367
 	area.setColor(new Color(215, 215, 215, 255), COLOR_TYPE.NORMAL); // GUIRECCommon.py:368
 	const stock = defaultBiographyRef(services);
-	const bgee = isBGEE(services);
 	const bioSlot = bioStrRefSlot(services); // GUIRECCommon.py:26–28,398
 	let ref = actor.getVerbalConstant(bioSlot);
 	area.setText(getString(ref));
 
 	// :353–356 — Revert is control 6 in IWD's window 51, 3 elsewhere.
-	const revert = bindButton(window, iwd ? 6 : 3, getString(bgee ? 24193 : 2240), () => {
+	const revert = bindButton(window, iwd ? 6 : 3, getString(textRef(services, 2240)), () => {
 		ref = revertBiographyRef(actor, services);
 		area.setText(getString(ref));
 		revert.setState(ButtonState.DISABLED);
 	});
 	if (ref === stock) revert?.setState(ButtonState.DISABLED);
 	// GUIRECCommon.py:345–356 — BG:EE moved both Clear and Revert.
-	bindButton(window, 5, getString(bgee ? 24412 : isBG2OrEE(services) ? 34881 : 18622), () => {
-		ref = ieStrRef.BIO_START + actor.InParty - 1;
-		area.setText("");
-		window.setFocused(area);
-		revert?.setState(ButtonState.UNPRESSED);
-	});
+	bindButton(
+		window,
+		5,
+		getString(
+			gameProfile(services).bioInSpeechTable || isBG2OrEE(services)
+				? textRef(services, 34881)
+				: 18622,
+		),
+		() => {
+			ref = ieStrRef.BIO_START + actor.InParty - 1;
+			area.setText("");
+			window.setFocused(area);
+			revert?.setState(ButtonState.UNPRESSED);
+		},
+	);
 	bindButton(window, 1, getString(11973), () => {
 		// GUIScript.cpp:5543–5552,5571–5588. Use CreateString's returned reference
 		// when an imported PC has a non-reserved reference that requires allocation.
@@ -413,7 +421,7 @@ export const SND_SPEECH = 4;
 
 /** GemRB.PlaySound (GUIScript.cpp:3739–3779) — the five arguments, always all
  * five. The port's facade is `playSound(ref, channel = null, x = 0, y = 0,
- * flags = 0)` (boot.js:6384), so a call site that stops after the channel
+ * flags = 0)` (boot.js:6347), so a call site that stops after the channel
  * silently passes `flags = 0`; upstream's binding tests
  * `pyref == Py_None && (flags & GEM_SND_SPEECH)` (:3774) before
  * `StopSpeech()`, which is the entire point of the 4 the two callers pass.
@@ -621,7 +629,7 @@ export function skillStatName(stat, svc) {
 		[IE.IE_LOCKPICKING]: "OPEN_LOCKS",
 		[IE.IE_TRAPS]: "FIND_TRAPS",
 		// Port addition: BG:EE and IWD:EE also use the split skills table.
-		[IE.IE_STEALTH]: isBG2OrEE(svc) || isBGEE(svc) || isIWDEE(svc) ? "MOVE_SILENTLY" : "STEALTH",
+		[IE.IE_STEALTH]: isBG2OrEE(svc) || gameProfile(svc).splitStealth ? "MOVE_SILENTLY" : "STEALTH",
 		[IE.IE_HIDEINSHADOWS]: "HIDE_IN_SHADOWS",
 		[IE.IE_DETECTILLUSIONS]: "DETECT_ILLUSION",
 		[IE.IE_SETTRAPS]: "SET_TRAPS",

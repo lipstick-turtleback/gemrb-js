@@ -16,6 +16,19 @@ import {
 
 const one = (id, title, save, steps, more) =>
 	scene("bg1")(id, title, save, steps, { ...more, game: "bg1" });
+/**
+ * The options window and one of its pages, clicked by the caption the button carries. The
+ * `bg1-candlekeep` save still has the chapter text up, so it is dismissed first: the game's own
+ * screen, not a plaque under the options frame.
+ */
+const pages = (...page) => [
+	click("DONE"),
+	...settle(),
+	key("o"),
+	play(200),
+	...clicks(...page),
+	...settle(),
+];
 /** BG1:EE has windows, colors and creatures of its own; what it shares with BG2:EE is seen in scenes-bg2ee.js. */
 export const BG1EE = [
 	one("bg1-menu", "BG1:EE: the main menu", null, [key("Escape"), play(1500), ...settle()]),
@@ -39,6 +52,19 @@ export const BG1EE = [
 		{ firstRun: true },
 	),
 	one("bg1-options", "BG1:EE: options", "bg1-candlekeep", [key("o"), ...settle()]),
+	// The pages BG2:EE and IWD:EE already show, so all three games' options windows are judged
+	// the same way (the captions are the buttons' own text, as `options()` clicks them).
+	one("bg1-options-gameplay", "BG1:EE: gameplay options", "bg1-candlekeep", pages("GAMEPLAY")),
+	one("bg1-options-graphics", "BG1:EE: graphics options", "bg1-candlekeep", pages("GRAPHICS")),
+	one("bg1-journal", "BG1:EE: the journal", "bg1-candlekeep", [
+		click("DONE"), // the chapter text of the save, which would stand behind the journal
+		...settle(),
+		key("j"),
+		...settle(),
+	]),
+	one("bg1-save-game", "BG1:EE: saving", "bg1-candlekeep", pages("SAVE GAME")),
+	one("bg1-load-game", "BG1:EE: loading", "bg1-candlekeep", pages("LOAD GAME")),
+	one("bg1-quit", "BG1:EE: leaving the game", "bg1-candlekeep", pages("QUIT GAME")),
 	one(
 		"bg1-candlekeep",
 		"BG1:EE: Candlekeep, after the text of the first chapter",

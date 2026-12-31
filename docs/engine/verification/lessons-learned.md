@@ -1871,3 +1871,13 @@ filled up with entries of our own took a number that the game uses** (ACTIONID-1
 
 Prevention: for each promise that stands for a blocking call, ask what else runs until it is kept. After merging tables, compare every number with
 the game's own table.
+
+**2026-12-30: two "defects" that were the eye, not the engine.** A save slot without portraits (SAVEPORT-1) and a
+description that "ran past its column" (TEXTWRAP-1) were both read off a picture at a glance; only the first was
+real. The second died when the control's laid-out regions were printed (416 px wide, inside a 440 px frame whose
+margins come from `SetScrollbar`) and the picture's own pixels were scanned (text at 654..1063, column ends 1066).
+
+Prevention: before a picture becomes a finding, get one number from the engine (a laid-out region, a control's
+frame, a field of the record) or from the picture's pixels, and write that number into the row. If the number
+agrees with the picture, the row is `disproven` — a wrong finding in the ledger costs a later round the same
+digging as a wrong fix.

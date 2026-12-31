@@ -2051,6 +2051,11 @@ export const actionLinksBatch = [
 			const p = action.int1Parameter
 				? { x: action.int1Parameter, y: action.int2Parameter }
 				: action.pointParameter;
+			if (!action.int1Parameter) {
+				// Actions.cpp:2010–2012 — some scripts supply amplitudes in the thousands.
+				p.x &= 0xff;
+				p.y &= 0xff;
+			}
 			runtime.timer?.setScreenShake?.(p, action.int0Parameter);
 		},
 		0,

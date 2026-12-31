@@ -21,22 +21,12 @@ import { ModalShadow } from "../core/GUI/Window.js";
 import { glyphState } from "../core/Scriptable/PCStatStruct.js";
 import { SCR } from "../core/Scriptable/Scriptable.js";
 import { IE_SPELL_TYPE_INNATE } from "../core/Spellbook.js";
-import { corrects, hasBG2Pages, textRef } from "../games/index.js";
+import { corrects, gameProfile, hasBG2Pages, textRef } from "../games/index.js";
 import { getPlayerPortrait, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
 import { placePage } from "./ChuMeasures.js";
 import { getCommonTables } from "./CommonTables.js";
 import { openDualClassWindow } from "./DualClass.js";
-import {
-	isBG1,
-	isBG2,
-	isBG2Demo,
-	isBG2OrEE,
-	isBGEE,
-	isIWD1,
-	isIWD2,
-	isIWDEE,
-	usesBG2GUI,
-} from "./GameCheck.js";
+import { isBG1, isBG2, isBG2Demo, isBG2OrEE, isIWD1, isIWD2, usesBG2GUI } from "./GameCheck.js";
 import {
 	canDualClass,
 	displayAC,
@@ -499,7 +489,7 @@ function getClassTitles(pc, levelDiff, svc, tables) {
 	const levelDrain = pc.getStat(IE.IE_LEVELDRAIN);
 	// GUIREC.py:321,352,388 — BG:EE and IWD:EE store the same
 	// level-drain warning at different offsets in dialog.tlk.
-	const drainedRef = isBGEE(svc) ? 24372 : isIWDEE(svc) ? 34670 : 57435;
+	const drainedRef = textRef(svc, 57435);
 
 	if (pc.getStat(IE.IE_STATE_ID) & IE.STATE_DEAD) {
 		stats.push([11829, 1, "c"]); // DEAD
@@ -690,7 +680,7 @@ function getSkills(pc, svc, tables) {
 	// `IsBG2OrEE() or IsIWD1()`, and upstream's `IsBG2OrEE` is **bg2 | bg2ee only**
 	// (GameCheck.py:39–40). The port's extra `|| splitEE` arm emitted them on BG:EE and IWD:EE
 	// as well (char19-F4, r2109). `splitEE` still selects the skills.2da captions below.
-	const splitEE = isBGEE(svc) || isIWDEE(svc);
+	const splitEE = gameProfile(svc).skillCaptions;
 	const captions = splitEE ? svc.gameData?.loadTable?.("skills") : null;
 	const appendSkill = (stat, ref) => {
 		const label = captions?.queryFieldAsStrRef(skillStatName(stat, svc), "CAP_REF") ?? ref;
@@ -783,36 +773,33 @@ function getResistances(pc, svc) {
 	// GUIREC.py:578–621. BG:EE groups the resistance rows at 24445–53.
 	// The BG2 demo uses BG1's labels, without a section title (AU-2317c).
 	const demo = usesDemoRecordLabels(svc);
-	const bgee = isBGEE(svc);
 	const bg1 = isBG1(svc) || demo;
-	const full = !demo && (isBG2OrEE(svc) || isIWDEE(svc));
-	if (!bg1) stats.push(bgee ? 24445 : full ? RESISTANCES : 15544);
-	const [fire, magicFire, cold, magicCold] = bgee
-		? [24446, 24451, 24447, 24452]
-		: full
-			? [32213, 32222, 32214, 32223]
-			: bg1
-				? [14012, 14077, 14014, 14078]
-				: [15545, 15579, 15546, 15580];
+	const full = !demo && (isBG2OrEE(svc) || gameProfile(svc).fullResistances);
+	if (!bg1) stats.push(full ? textRef(svc, RESISTANCES) : 15544);
+	const [fire, magicFire, cold, magicCold] = full
+		? [32213, 32222, 32214, 32223].map((ref) => textRef(svc, ref))
+		: bg1
+			? [14012, 14077, 14014, 14078]
+			: [15545, 15579, 15546, 15580];
 	stats.push([fire, getPlayerStat(pc, IE.IE_RESISTFIRE), "%"]);
 	stats.push([magicFire, getPlayerStat(pc, IE.IE_RESISTMAGICFIRE), "%"]);
 	stats.push([cold, getPlayerStat(pc, IE.IE_RESISTCOLD), "%"]);
 	stats.push([magicCold, getPlayerStat(pc, IE.IE_RESISTMAGICCOLD), "%"]);
 	const classic = bg1 || isIWD1(svc);
 	stats.push([
-		bgee ? 24448 : classic ? 14013 : 32220,
+		classic ? 14013 : textRef(svc, 32220),
 		getPlayerStat(pc, IE.IE_RESISTELECTRICITY),
 		"%",
 	]);
-	stats.push([bgee ? 24449 : classic ? 14015 : 32221, getPlayerStat(pc, IE.IE_RESISTACID), "%"]);
-	if (full || bgee || demo) {
-		const magic = bgee ? 24450 : demo ? 19224 : isIWDEE(svc) ? 15581 : 62146;
+	stats.push([classic ? 14015 : textRef(svc, 32221), getPlayerStat(pc, IE.IE_RESISTACID), "%"]);
+	if (full || demo) {
+		const magic = demo ? 19224 : textRef(svc, 62146);
 		stats.push([magic, getPlayerStat(pc, IE.IE_RESISTMAGIC), "%"]);
 	}
 	const damage = getPlayerStat(pc, IE.IE_MAGICDAMAGERESISTANCE);
 	if (demo) {
 		if (damage) stats.push([`${svc.getString(14011)} ${svc.getString(10336)}`, `${damage}%`, "b"]);
-	} else stats.push([bgee ? 24453 : isIWD2(svc) ? 40319 : 32233, damage, "%"]);
+	} else stats.push([isIWD2(svc) ? 40319 : textRef(svc, 32233), damage, "%"]);
 	stats.push([11767, getPlayerStat(pc, IE.IE_RESISTMISSILE), "%"]);
 	stats.push([11768, getPlayerStat(pc, IE.IE_RESISTSLASHING), "%"]);
 	stats.push([11769, getPlayerStat(pc, IE.IE_RESISTPIERCING), "%"]);

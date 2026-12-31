@@ -90,7 +90,7 @@ first row every time (AVT-1).
   over every avatar row with `rmin ≤ AnimID ≤ rmax`; skip if `rmin > rmax`
   or `rmax > 0xffff`. Ported (`mergeBloodColors`).
 - **walksnd.2da**: walk sound resref only — not animation geometry. The merge is
-  ported (`mergeWalkSounds`, `Avatars.js:292`, called at `:183`); it fills
+  ported (`mergeWalkSounds`, `Avatars.js:293`, called at `:183`); it fills
   `walkSound`/`walkSoundCount`, which `playWalkSound` reads (`Actor.js:9267–9311`,
   `Actor.cpp:4720–4753`); [the walk-sound test](../../test/presentation/avatar-selection.walksnd.test.js)
   pins the merge's span, `*`, ieByte and refusal laws.
@@ -185,7 +185,7 @@ by the weapon `SetUsedWeapon`/`SetUsedShield` installed (`Actor.js:10368–10398
 `Actor.cpp:10113–10169`). `READY` takes the two-handed `g13`:27 branch when
 `WeaponType` is `IE_ANI_WEAPON_2H` (`:2183–2192`,
 `CharAnimations.cpp:1994–2004`), and `HEAD_TURN` tosses upstream's coin
-(`services.randomFlip`, supplied at `boot.js:3855`; `:2200–2209`,
+(`services.randomFlip`, supplied at `boot.js:3818`; `:2200–2209`,
 `CharAnimations.cpp:1979–1988`). `HIDE` appends nothing in either tree
 (`:2319–2320`, `CharAnimations.cpp:1991–1992`) — the engine fades the sprite
 during hiding anyway. Pinned by

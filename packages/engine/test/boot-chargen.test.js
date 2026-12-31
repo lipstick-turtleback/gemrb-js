@@ -22,6 +22,7 @@ import {
 	raceRowName,
 	recallAbilityRoll,
 	rollAbilities,
+	rollAbilityScores,
 	setupStartingXP,
 	storeAbilityRoll,
 } from "../src/core/CharGen.js";
@@ -228,6 +229,25 @@ test("RollPress rejects illegal dice, rerolls sets below 75, and rolls exception
 	assert.equal(result.total, 80);
 	assert.equal(result.points, 0);
 	assert.equal(values.length, 0);
+});
+
+test("headless RollPress shares the page retry limit when the dice stall", () => {
+	assert.equal(rollAbilityScores([{ minimum: 3, maximum: NaN, add: 0 }], false), null);
+	assert.equal(rollAbilityScores([{ minimum: 3, maximum: 80, add: 0 }], true).total, 18);
+	for (const value of [3, 10]) {
+		let calls = 0;
+		const result = rollAbilities(abilityGameData(), {
+			raceName: "HUMAN",
+			hasStrExtra: false,
+			roll: () => {
+				calls++;
+				assert.ok(calls <= 65536);
+				return value;
+			},
+		});
+		assert.equal(result, null);
+		assert.equal(calls, 65536);
+	}
 });
 
 test("RollPress stops after one pass when legal maxima cannot reach 75", () => {

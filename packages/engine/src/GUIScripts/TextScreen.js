@@ -245,12 +245,26 @@ export function startTextScreen(svc) {
 			}
 		}
 	} else {
-		row = chapter;
+		// Port deviation (owner directive 2026-12-30, rule 25): IWD:EE keeps its chapter
+		// text in one table per chapter — `chptxt1.2da` is a single `DEFAULT` row whose two
+		// columns are the caption strref and the narration ("Chapter One", "Fighting their
+		// way through the goblin-infested valley…") — and the area script names the table
+		// (`AR2100.BCS` issues `TextScreen("chptxt1",1)` on entering Kuldahar). The chapter
+		// therefore picks the *table*, not a row: upstream's `Row = Chapter`
+		// (TextScreen.py:126) reads row 2 of a one-row table and draws an empty plaque over
+		// the game's message window. Reading the DEFAULT row is what the data says; a table
+		// without one keeps upstream's row.
+		const defaults = table.getRowIndex?.("DEFAULT") ?? -1;
+		row = defaults >= 0 ? defaults : chapter;
 	}
 
 	// caption
 	const value = tableValue(table, row, 0);
-	const label = textScreen.getControl(0x10000000);
+	// Port deviation (owner directive 2026-12-30, rule 25): `0x10000000` is the caption label of
+	// BG2's GUICHAP; IWD:EE's chapter windows carry no such label — their plaque is control 4, a
+	// 690×70 button at (174,29) whose own text is empty (`GUICHAP 1` of the shipped CHU). The
+	// caption goes there when the label is absent, which is the only place the game draws it.
+	const label = textScreen.getControl(0x10000000) ?? textScreen.getControl(4);
 	// don't display the fake -1 string (No caption in toscst.2da)
 	if (label && value !== "NONE" && typeof value === "number" && value > 0) {
 		setTextRef(label, value, svc);

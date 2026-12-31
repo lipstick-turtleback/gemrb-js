@@ -14,7 +14,7 @@ import { ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { corrects } from "../games/index.js";
 import { viewSetBackground } from "../plugins/GUIScript/GUIScript.js";
-import { hasTOB, isAnyEE, isBG2, isBG2EE } from "./GameCheck.js";
+import { hasTOB, isAnyEE, isBG2 } from "./GameCheck.js";
 import { deleteControl } from "./GUIClasses.js";
 import { openAudioOptions, openGameplayOptions, openVideoOptions } from "./GUIOPT.js";
 import { addGemRBOptionsButton } from "./GUIOPTExtra.js";
@@ -32,7 +32,7 @@ export function onLoad(svc) {
 	}
 	// Port deviation (rule 25, OPTTITLE-1): not on BG2:EE, where Start2.py:13 leaves it out as well.
 	// There STARTOLD has both logos painted in, and the page's own title landed on top of them.
-	if (hasTOB(svc) && svc.getVar("oldgame") === 1 && !isBG2EE(svc))
+	if (hasTOB(svc) && svc.getVar("oldgame") === 1 && !corrects(svc, "OPTTITLE-1"))
 		// StartOpt.py:15 — the same night-time MOS background as Start2.py:14, resolved
 		// by the binding (SFB-1, r1968).
 		viewSetBackground(optionsWindow, "STARTOLD", svc.gs ?? svc);
@@ -40,7 +40,7 @@ export function onLoad(svc) {
 	// StartOpt.py:19–26 — the version label sits at the screen bottom on the EEs.
 	if (corrects(svc, "VERSPOT-1")) addWindowVersionLabel(optionsWindow, svc);
 	else addVersionLabel(optionsWindow, svc, 450, 640);
-	if (isBG2EE(svc)) {
+	if (corrects(svc, "OPTTITLE-1")) {
 		// OPTTITLE-1: upstream always drops the page's general title (15) and leaves the first frame of
 		// the other (13), "Shadows of Amn". Here the campaign's menu behind the page decides.
 		if (svc.GetView?.("START2")) showCampaignTitle(optionsWindow, svc, 13, 14);
@@ -57,7 +57,8 @@ export function onLoad(svc) {
 			moviesButton.setText(svc.getString(15415));
 			moviesButton.setAction(ControlAction.Click, () => svc.setNextScript("GUIMOVIE"));
 		}
-		if (isBG2EE(svc)) deleteControl(optionsWindow, svc.GetView?.("START2") ? 15 : 13, "StartOpt");
+		if (corrects(svc, "OPTTITLE-1"))
+			deleteControl(optionsWindow, svc.GetView?.("START2") ? 15 : 13, "StartOpt");
 		const frame = soundButton?.frame ?? null;
 		if (frame) addGemRBOptionsButton(optionsWindow, frame, 0, 80, "STARTMBT", 1, svc);
 	} else if (isBG2(svc)) {

@@ -459,13 +459,20 @@ and GemRB's `unhardcoded/bg2ee/keymap.ini:16` assign Q to this handler through
 trying the bundled resource and routes the mapped key through GameControl
 (`Interface.cpp:635–639`, `KeyMap.cpp:11–96,94–128`, `GameControl.cpp:704–816`).
 
-**Which campaign a save belongs to.** A save does not say it. `Game.GameExpansion`
+**Which campaign a save belongs to.** A named campaign in the enhanced GAM header
+selects its CAMPAIGN.2DA row during load, including the Siege of Dragonspear map.
+BG2's two menu choices have no such row. `Game.GameExpansion`
 (`bg2/Game.py:127–183`) reads two variables of the start menu, `oldgame`
 (`bg2/Start.py:15–31`) and `PlayMode` (`bg2/Start2.py:115–119`), and upgrades the
 game to Throne of Bhaal when they do not name Shadows of Amn: other scripts and
-dialogues, and Yoshimo and Imoen leave. The browser host enters a save without that
-menu, so `markSavedCampaign` in `packages/scenarios/src/dev-entry.js` sets both from the world
-map the save is opened with (SAVEMODE-1, pinned by `packages/scenarios/test/debug-saves.test.js`).
+dialogues, and Yoshimo and Imoen leave. For direct entry the host forwards the world map hint.
+Before listing slots, DevStart calls the BG2 menu's campaign selection and
+single-player load mode for games using those scripts. Only an installed
+Throne of Bhaal map accepted by HasTOB (GameCheck.py:70–71) selects the
+expansion. This keeps stale expansion hints out of BG1:EE and IWD:EE.
+The [entry tests](../../../engine/test/r2282-dev-start.test.js) and
+[save round trips](../../../scenarios/test/debug-saves.test.js) pin both
+decisions (SAVEMODE-1, HOSTGAME-1).
 A save that was already upgraded by the older code cannot be told from a real
 Throne of Bhaal game and is not repaired.
 

@@ -107,7 +107,7 @@ function makeSvc({ game, strings, font, loadWindow }) {
 		getFont: () => font,
 		loadWindow: (id) => loadWindow?.(id) ?? null,
 		getView: (group) => (group === "WIN_JRNL" ? svc.journalWindow : null),
-		isTOB: true,
+		hasResource: (ref) => ref === "worldm25",
 		dict,
 		tokens,
 		calls,
@@ -270,6 +270,14 @@ test("InitJournalWindow binds the chapter radios, date order and name/date sorti
 	prevChapterPress(svc);
 	assert.equal(svc.tokens.get("CurrentChapter"), "1");
 	assert.equal(win.getControl(1).text, "");
+	// GUIJRNL.py:257–267 asks on each press, even after the window opened.
+	svc.dict.set("oldgame", 1);
+	win.getControl(3).performAction(ControlAction.Click);
+	assert.equal(svc.tokens.get("CurrentChapter"), "1");
+	svc.dict.set("oldgame", 0);
+	win.getControl(3).performAction(ControlAction.Click);
+	assert.equal(svc.tokens.get("CurrentChapter"), "0");
+	nextChapterPress(svc);
 	nextChapterPress(svc);
 	assert.equal(svc.tokens.get("CurrentChapter"), "2");
 	assert.ok(win.getControl(1).text.includes("Journal title"));
@@ -498,7 +506,7 @@ test("BG2:EE stock GUIJRNL opens from the authored menu button and restores the 
 		gameData: eng.gameData,
 		gameType: eng.gameType,
 		isEE: true,
-		isTOB: false,
+		hasResource: (ref, type) => eng.gameData.exists(ref, type, true),
 		getVar: (name) => eng.guiScript.getVar(name),
 		setVar: (name, value) => eng.guiScript.setVar(name, value),
 		SetToken: (name, value) => eng.guiScript.setToken(name, value),

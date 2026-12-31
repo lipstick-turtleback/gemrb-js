@@ -17,6 +17,7 @@ import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { PY_NONE_AS_INT } from "../core/GUI/GUIScriptInterface.js";
 import { ViewFlags } from "../core/GUI/View.js";
 import { ModalShadow, WindowPosition } from "../core/GUI/Window.js";
+import { gameProfile } from "../games/index.js";
 import { setGameGUIHidden } from "./CommonWindow.js";
 import { closeContainerWindow } from "./Container.js";
 import { isGemRBDemo, isIWD1 } from "./GameCheck.js";
@@ -184,7 +185,8 @@ export function DeathWindow(svc, reason = 16498) {
 /** DeathWindowEnd (GUIWORLD.py:119–142). */
 export function DeathWindowEnd(svc, reason = 16498) {
 	// playing death movie before continuing
-	if (!isIWD1(svc)) call(svc, "playMovie", "deathand", 1);
+	// Port deviation (DEATHMOVIE-1): EE games renamed upstream's "deathand" to "death".
+	if (!isIWD1(svc)) call(svc, "playMovie", gameProfile(svc).deathMovie ?? "deathand", 1);
 	call(svc, "gamePause", 1, 3);
 
 	const window = call(

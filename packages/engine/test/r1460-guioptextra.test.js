@@ -345,8 +345,9 @@ test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per 
 	};
 	openGUIEnhancementsWindow(svc);
 	const window = pack(10);
-	// GUIOPT window 10's checkbox ids, in GUIOPTExtra.py:370 order
-	const rows = [1, 2, 3, 5, 13, 25];
+	// GUIOPT window 10's checkbox ids, in GUIOPTExtra.py:370 order. Row 8 is control 26 on the
+	// EE windows (upstream's else branch: 8=26, 8t=27), and it owns GE_DIM_SPOKEN_CHOICES.
+	const rows = [1, 2, 3, 5, 13, 25, 26];
 	const bits = [
 		GUI_ENHANCEMENTS.CONTAINERS,
 		GUI_ENHANCEMENTS.TRY_IDENTIFY_ON_TRANSFER,
@@ -354,6 +355,7 @@ test("r1460 the enhancements window toggles exactly one GUIEnhancements bit per 
 		GUI_ENHANCEMENTS.MARK_SCROLLS,
 		GUI_ENHANCEMENTS.PERSISTENT_IDENTIFICATION,
 		GUI_ENHANCEMENTS.SNAP_PORTWIN,
+		GUI_ENHANCEMENTS.DIM_SPOKEN_CHOICES,
 	];
 	for (const [index, id] of rows.entries()) {
 		const box = window.getControl(id);
@@ -391,11 +393,13 @@ test("r1460 the enhancements window labels its rows and drops the unused control
 	assert.ok(always.flags & LabelFlags.UseColor && always.textColor.r === 140, "gray (DEADOPT-1)");
 	assert.equal(window.getControl(9 + 0x10000000).text, "Outline learnable scrolls");
 	assert.equal(window.getControl(22 + 0x10000000).text, "Snap portrait window to top window");
-	// the eighth id (27) is past the seven titles and keeps its authored text
-	assert.notEqual(window.getControl(27 + 0x10000000)?.text, "undefined");
-	// 26..39 are swept (both ids)
-	assert.equal(window.getControl(26), null);
-	assert.equal(window.getControl(27 + 0x10000000), null);
+	// The eighth row: its checkbox is 26 and its caption 27 (GUIOPTExtra.py:370–388), so the
+	// caption is titled like the others instead of keeping a stale string.
+	assert.equal(window.getControl(27 + 0x10000000)?.text, "Dim dialog replies already picked");
+	assert.ok(window.getControl(26), "the eighth checkbox stays on the page");
+	// DeleteControlsFrom(Window, 28) sweeps from 28 on, both ids (GUIOPTExtra.py:378, :392–398).
+	assert.equal(window.getControl(28 + 0x10000000), null);
+	assert.equal(window.getControl(31 + 0x10000000), null);
 });
 
 test("EXTRATITLE-1: the hidden options header fits a tall title font", () => {

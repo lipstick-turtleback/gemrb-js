@@ -151,6 +151,7 @@ const CORRECTIONS = {
 // the plain shape the loop below emits.
 // CREATUREART-1: rows of bg2ee/avatars.2da that BG2:EE's own files contradict, in a hand-written module.
 const BG2EE_CORRECTION = `import { UNHARDCODED_BG2EE as bg2ee } from "./bg2ee.js";
+import { BG2EE_LOAD_SCREEN } from "./bg2ee-load.js";
 import { correctCreatures, correctDolls, correctHits, correctSteps } from "./ee-creatures.js";
 
 // CREATUREART-1, DOLLART-1, HITPUFF-1, STEPCOUNT-1: GemRB's tables are the same for both games, and so are the corrections.
@@ -167,6 +168,10 @@ export const UNHARDCODED_BG2EE = Object.freeze({
 	...bg2ee,
 	...correctArt(bg2ee),
 	"gemact.ids": withEquipWeapon(bg2ee["gemact.ids"]),
+	// BG2EE-LOADBAR-1: the vendored window asks for \`COADBAR\`, which BG2:EE does not ship
+	// (\`COADBAR_\` is a single 70 × 61 frame, not the 200-frame bar), so its loading screen drew
+	// no progress at all. This one is the game's own art — see bg2ee-load.js.
+	"guils.chu": BG2EE_LOAD_SCREEN,
 });`;
 const IWDEE_EXPORT = `export { IWDEE_GUI_ART_SCALE, UNHARDCODED_IWDEE } from "./iwdee.js";`;
 const PSTEE_EXPORT = `export { PSTEE_GUI_ART_SCALE, PSTEE_OVERRIDE, UNHARDCODED_PSTEE } from "./pstee.js";`;

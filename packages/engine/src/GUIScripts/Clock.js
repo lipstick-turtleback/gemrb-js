@@ -9,6 +9,7 @@ import { Region } from "@gemrb-js/formats/core/Region.js";
 import { Button, ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { ViewFlags } from "../core/GUI/View.js";
+import { gameProfile } from "../games/index.js";
 import { setAnimation, setBAM, setViewTooltip } from "../plugins/GUIScript/GUIScript.js";
 import { setGamedaysAndHourToken } from "./GUICommon.js";
 
@@ -66,7 +67,10 @@ export function updateClock(svc) {
 	// function, so the port calls it here instead of asking the host for a seam.
 	const hours = Math.trunc(((svc.GetGameTime?.() ?? 0) % 7200) / 300);
 	setGamedaysAndHourToken(svc);
-	setBAM(svc.gs, clock, "CDIAL", 0, Math.trunc((hours + 12) % 24));
+	// Port deviation (owner directive, IWDDIAL-1): Clock.py:50 adds a rectangular
+	// face behind an already complete animation. Still refresh the time tooltip.
+	if (!gameProfile(svc).selfContainedClock)
+		setBAM(svc.gs, clock, "CDIAL", 0, Math.trunc((hours + 12) % 24));
 	setViewTooltip(svc.gs, clock, 16041);
 	return true;
 }

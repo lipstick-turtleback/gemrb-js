@@ -68,7 +68,7 @@
 			"id": 12,
 			"type": "Button",
 			"frame": {
-				"x": 774,
+				"x": 945,
 				"y": 171,
 				"w": 210,
 				"h": 330
@@ -84,7 +84,7 @@
 			"id": 5,
 			"type": "Button",
 			"frame": {
-				"x": 649,
+				"x": 820,
 				"y": 463,
 				"w": 263,
 				"h": 77
@@ -100,7 +100,7 @@
 			"id": 7,
 			"type": "Button",
 			"frame": {
-				"x": 342,
+				"x": 513,
 				"y": 197,
 				"w": 400,
 				"h": 499
@@ -114,7 +114,7 @@
 	"log": [
 		"warning: [resource:ResourceManager] Couldn't find MOS 'SKIEL'.",
 		"warning: [resource:ResourceManager] Couldn't find MOS 'SKIEM'.",
-		"error: [resource:CHUImporter] GUICG window 18 control 398: missing BAM ''; retaining button",
+		"error: [resource:CHUImporter] Cannot Load Button Images, skipping control: GUICG window 18 control 398 names BAM ''",
 		"warning: [resource:ResourceManager] Couldn't find MOS 'SKIES'."
 	]
 }

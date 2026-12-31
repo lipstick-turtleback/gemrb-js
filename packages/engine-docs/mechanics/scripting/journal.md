@@ -92,6 +92,13 @@ Section, Chapter}` with `"Text", (signed) je->Text` and a `"i"` vararg for `Game
 
 ## Feedback and journal display
 
+The previous chapter button checks the campaign on each press
+(`bg2/GUIJRNL.py:257–267`). With the expansion map and `oldgame` zero,
+Throne of Bhaal allows chapter zero (`GameCheck.py:64–65`). Other campaigns
+stop at one. The port uses the engine's live GameCheck and its existing
+Icewind Dale exclusion. The host leaves those checks to the engine
+(JRNLTOB-1).
+
 On append, resolve JournalChange and the optional feedback reference, defaulting to the entry text. For nonempty detail, cut at the first LF. A preceding CR survives. Use the heading color bcefbc and detail color ffd4a9 with a separating dash. Empty detail closes the heading and adds a newline. With FT_MISC enabled, ONSCREEN_TEXT requests the heading for duration 120, otherwise display the markup. Independently play any sound on the heading via the dialogue preset and channel. The port emits separate presentation events (Game.cpp:1072–1102).
 
 GetJournalSize and GetJournalEntry scan for exact chapter and either exact section or wildcard −1. Count only matching records toward the zero-based index. Return no entry on exhaustion. The projection exposes Text, GameTime, Section and Chapter. It omits group and unknown09 (plugins/GUIScript/GUIScript.cpp:5024–5082). BG1 and IWD request the chapter in storage order. BG2 filters by section, then stably sorts ascending by raw time or first text line. Section 0 uses the timestamp as title and offers Add. Section 4 uses a dark green title. Other quest titles use dark red. Sorting the projection leaves storage order intact.

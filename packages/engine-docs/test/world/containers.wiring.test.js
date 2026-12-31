@@ -4,7 +4,7 @@
 // container with its outline polygon and position (AREImporter.cpp:694–791 →
 // plugins/AREImporter/AREImporter.js:303–337), and the point form of TileMap::GetContainer
 // (TileMap.cpp:175–197 → core/TileMap.js:158–174) answers by that polygon, not by the bbox,
-// which is what the cursor calls at core/GUI/GameControl.js:2891.
+// which is what the cursor calls at core/GUI/GameControl.js:2893.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { TileMap } from "@gemrb-js/engine/core/TileMap.js";

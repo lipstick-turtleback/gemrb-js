@@ -155,7 +155,7 @@ export class Table2da {
 	 * `fallback` for a `"*"`/missing cell — neither exists upstream (`strtol` has no
 	 * failure mode, and the default value is the table's, not the caller's). The
 	 * mirrored accessor under upstream's own names is `Table.queryFieldSigned`
-	 * (`core/Table.js:101–104`), which the live `ReadGameTimeTable` caller now uses.
+	 * (`core/Table.js:111–114`), which the live `ReadGameTimeTable` caller now uses.
 	 * @param {string} rowName
 	 * @param {string} column
 	 */

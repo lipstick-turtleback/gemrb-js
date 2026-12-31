@@ -1,0 +1,51 @@
+{
+	"id": "iwdee-menu-quit",
+	"set": "iwdee",
+	"title": "The question before leaving",
+	"game": "iwdee",
+	"save": null,
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 2000
+		},
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 500
+		},
+		{
+			"key": "Escape"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [3, 0],
+	"issues": [
+		{
+			"window": "START 0",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 404,
+				"y": 7,
+				"w": 575,
+				"h": 160
+			},
+			"art": {
+				"w": 558,
+				"h": 160
+			}
+		}
+	],
+	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
+}

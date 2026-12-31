@@ -250,6 +250,45 @@ export function holdTheClock({ start, seed }) {
 		find,
 		measure: null,
 		ready: () => held && Boolean(manager()),
+		/**
+		 * What is on the screen, and what it says.
+		 *
+		 * The picture shows what a player sees, but not which window drew a rectangle or which
+		 * control holds an empty string — the two questions a useless picture raises. `tools/probe.mjs`
+		 * asks this after every step of a scene, so the step that broke it is the step named.
+		 */
+		probe() {
+			const pack = (win) => win.firstScriptingRef?.()?.scriptingGroup?.() ?? "";
+			const listed = (win) => {
+				// One control listed twice would be drawn twice: a doubled label shows as a bold
+				// one and no picture says which window did it.
+				const seen = new Set();
+				return [...win.controls].map((control) => {
+					const twice = seen.has(control);
+					seen.add(control);
+					return { control, twice };
+				});
+			};
+			return {
+				screen: { w: manager().screen?.w ?? 0, h: manager().screen?.h ?? 0 },
+				modal: manager().modalWindow()?.windowId ?? null,
+				windows: windows().map((win) => ({
+					id: win.windowId,
+					pack: pack(win),
+					frame: [win.frame.x, win.frame.y, win.frame.w, win.frame.h],
+					texts: listed(win)
+						.filter(({ control }) => control.isVisible())
+						.map(({ control, twice }) => ({
+							id: control.controlId,
+							kind: control.constructor?.name ?? "Control",
+							text: words(control),
+							frame: [control.frame.x, control.frame.y, control.frame.w, control.frame.h],
+							...(twice ? { listedTwice: true } : {}),
+						}))
+						.filter((control) => control.text),
+				})),
+			};
+		},
 		/** What does not fit, in every window on the screen. */
 		report(expected) {
 			if (

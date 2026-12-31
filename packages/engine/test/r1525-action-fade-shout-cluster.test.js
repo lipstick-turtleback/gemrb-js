@@ -1,6 +1,6 @@
 // r1525 — verify the reviewed cutscene/UI action cluster in ActionLinks.js against
 // upstream: FadeToColor/FadeFromColor/FadeToAndFromColor (Actions.cpp:562–577),
-// ScreenShake (:2004–2012, IWD2 point branch + no release), JumpToPoint/
+// ScreenShake (:2004–2015, IWD2 point branch + no release), JumpToPoint/
 // JumpToPointInstant (:581–606, familiar move for the protagonist), Shout/
 // GlobalShout/Help (:5140–5172 — note Help has NO STATE_DEAD guard upstream),
 // UnhideGUI (:2014–2018, CS_HIDEGUI NAND).
@@ -72,19 +72,23 @@ test("r1525: fade actions drive the timer and release; ScreenShake never release
 	);
 	assert.equal(sender.released, 3);
 
-	// ScreenShake: point branch (int1 == 0) and IWD2 branch (int1 != 0); no release (:2004–2012)
-	h.screenshake(sender, act({ pointParameter: new Point(3, 4), int0Parameter: 30 }), rt({ timer }));
+	// ScreenShake: point branch (int1 == 0) and IWD2 branch (int1 != 0); no release (:2004–2015)
+	h.screenshake(
+		sender,
+		act({ pointParameter: new Point(1027, -252), int0Parameter: 30 }),
+		rt({ timer }),
+	);
 	assert.equal(calls[4][0], "shake");
 	assert.equal(calls[4][1].x, 3);
 	assert.equal(calls[4][1].y, 4);
-	assert.equal(calls[4][2], 30, "point branch: pointParameter + int0 (:2010)");
+	assert.equal(calls[4][2], 30, "point branch: low bytes of each axis + int0 (:2011–2013)");
 	h.screenshake(
 		sender,
-		act({ int0Parameter: 12, int1Parameter: 6, int2Parameter: 8 }),
+		act({ int0Parameter: 12, int1Parameter: 262, int2Parameter: -8 }),
 		rt({ timer }),
 	);
-	assert.equal(calls[5][1].x, 6);
-	assert.equal(calls[5][1].y, 8);
+	assert.equal(calls[5][1].x, 262);
+	assert.equal(calls[5][1].y, -8);
 	assert.equal(calls[5][2], 12, "IWD2 profile packs int1/int2 into the Point (:2006–2008)");
 	assert.equal(sender.released, 3, "ScreenShake does not release the action");
 });

@@ -108,3 +108,20 @@ test("Resource loader contracts: ItemMgr tables + abstract methods", () => {
 	assert.throws(() => new AnimationMgr().getCycleCount(), /abstract/);
 	assert.throws(() => new WorldMapMgr().getWorldMapArray(), /abstract/);
 });
+
+test("profile aliases apply only on misses, on their own axis, and never rename the source", () => {
+	const source = new Table(SAMPLE);
+	const table = new Table(source.t, "sample", {
+		rows: { LEGACY: "ROW2", ROW1: "ROW2", LOOP: "LOOP" },
+		columns: { LABEL: "NAME", NAME: "VALUE" },
+	});
+	assert.equal(table.queryField("legacy", "label"), "Beta");
+	assert.equal(table.queryField("row1", "NAME"), "Alpha");
+	assert.equal(table.findTableValue("label", "beta"), 1);
+	assert.equal(table.getColumnIndex("legacy"), TABLE_NPOS);
+	assert.equal(table.getRowIndex("label"), TABLE_NPOS);
+	assert.equal(table.getRowIndex("loop"), TABLE_NPOS);
+	assert.equal(source.getRowIndex("legacy"), TABLE_NPOS);
+	assert.equal(source.getColumnIndex("label"), TABLE_NPOS);
+	assert.equal(table.getRowName(1), "ROW2");
+});

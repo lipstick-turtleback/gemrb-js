@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port deviation (owner request, IWDPLACE-1, IWDOPT-1). IWD:EE shares control
 // numbers with the other editions, but its art and string table are independent.
-import { EE_BAR_FRAMES, EE_CORRECTIONS, label, textBars } from "./ee.js";
+import { EE_BAR_FRAMES, EE_CORRECTIONS, EE_TABLE_ALIASES, label, textBars } from "./ee.js";
 
 // GUIOPT 10: the help hit area must always follow its caption. The auto-pause
-// columns start on different rows. Enhancements keeps only the first seven.
+// columns start on different rows. Enhancements keeps eight rows: IWD:EE is not
+// IsIWD1 (GameCheck.py:79–82 covers classic `iwd`/`how`), so GUIOPTExtra.py's own
+// id map (:24–31, the `else` branch) gives row 8 the shipped 26/27 pair and the
+// page keeps it.
 const rows = [
 	[1, 17, 5],
 	[2, 18, 6],
@@ -19,7 +22,7 @@ const rows = [
 	[37, 36, 34],
 ];
 function switches(enhancements) {
-	return rows.slice(0, enhancements ? 7 : 11).flatMap(([box, buddy, name], i) => {
+	return rows.slice(0, enhancements ? 8 : 11).flatMap(([box, buddy, name], i) => {
 		const right = i % 2;
 		const x = right ? 743 : 351;
 		const y = enhancements
@@ -85,10 +88,38 @@ const small = [762, 106, 61, 96];
 const help = [5, 6];
 /** @type {import("./index.js").GameProfile} */
 export const iwdee = Object.freeze({
+	tableAliases: EE_TABLE_ALIASES,
+	skillCaptions: true,
+	splitStealth: true,
+	fullResistances: true,
+	animationRates: true,
+	largeRealms: true,
+	extendedSpellControls: true,
+	effectColumns: 4,
+	fixedItemPicture: true,
+	staticLoadArt: true,
+	dayParts: { day: 4388, night: 4389, morning: 4390, afternoon: 4391, evening: 4392 },
+	deathMovie: "death",
+	// IWDEE-LOAD-1 + GTRBPCAP-1: IWD:EE ships no area-load-screen window, so the port authors
+	// one (`unhardcoded/iwdee.js` → `guils.chu`): a black 1024×768 field, the game's own
+	// `GTRBPBAR` progress bar as control 0 (no end cap — IWD:EE has none), the hint label as
+	// control 1, and an empty `GUICTRL` slot as control 4 that `staticLoadArt` leaves alone.
+	loadScreenControls: { progress: 0, hint: 1, picture: 4 },
+	// iwd/Game.py:13–19 — IWD:EE enters the game the IWD way, not bg2's: protagonist mode
+	// Team (the game ends when the whole party falls), SetSaveDir before the message window,
+	// GamePause(0, 0) after, and saves upgrade straight to expansion 3 (iwd/Game.py:22–25).
+	protagonistMode: "team",
+	enterGameSaveDir: true,
+	enterGameUnpause: true,
+	expansionLevel: 3,
+	// IWDDIAL-1: the rectangular hour image protrudes behind the round face.
+	selfContainedClock: true,
 	corrections: new Set([
 		...EE_CORRECTIONS.filter((id) => id !== "BOOKLABEL-1"),
 		"BG2PAGES-1",
+		"CGPOS-2",
 		"IWDPORT-1",
+		"BO-5",
 	]),
 	// GUIOPT.py:144–168,315–323,365: additional controls shipped in these pages.
 	optionRows: {
@@ -254,16 +285,19 @@ export const iwdee = Object.freeze({
 		56910: 34668,
 		56911: 34669,
 		57354: 37855,
+		57435: 34670,
 		57669: 34671,
 		58171: 34672,
 		60420: 34675,
 		61256: 34686,
 		61265: 34687,
+		61269: 34688,
 		61355: 34690,
 		61434: 34696,
 		61560: 17092,
 		61932: 34699,
 		62016: 34700,
+		62146: 15581,
 		63668: 34711,
 		63745: 34712,
 		63817: 34713,

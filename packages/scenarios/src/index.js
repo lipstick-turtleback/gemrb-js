@@ -20,7 +20,6 @@ export {
 	DEBUG_PARTY,
 	DEBUG_PARTY_GOLD,
 	devEntryRecipe,
-	markSavedCampaign,
 	PROVISIONAL_FIGHTER,
 	standApart,
 	startArea,

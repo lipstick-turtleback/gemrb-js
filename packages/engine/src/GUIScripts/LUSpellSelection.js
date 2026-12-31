@@ -18,7 +18,7 @@ import {
 	LSR_KNOWN,
 	LSR_OK,
 } from "../core/Spellbook.js";
-import { corrects, hasBG2Pages, textRef } from "../games/index.js";
+import { corrects, gameProfile, hasBG2Pages, textRef } from "../games/index.js";
 import {
 	GTV,
 	setSpellIcon,
@@ -28,7 +28,7 @@ import {
 } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
-import { isAnyEE, isBG1, isBG2, isBG2EE, isIWD2 } from "./GameCheck.js";
+import { isAnyEE, isBG1, isBG2, isIWD2 } from "./GameCheck.js";
 import { addGridScrollBar } from "./GUIClasses.js";
 import { finishLevelUp } from "./iwd2/GUIREC.js";
 import {
@@ -181,7 +181,7 @@ export function openSpellsWindow(
 	}
 	if (main) positionCharGenWin(window, main);
 	spellsWindow = window;
-	const ee = isBG2EE(svc); // the numbers of its controls
+	const ee = gameProfile(svc).extendedSpellControls; // the numbers of its controls
 	const inGrid = corrects(svc, "GRIDBAR-1");
 	// :117–150 — the record sheet's own ids on IWD2 (done 33, text 30, points 0x10000022)
 	const done = window.getControl(chargen ? 0 : iwd2 ? 33 : ee ? 42 : 28);

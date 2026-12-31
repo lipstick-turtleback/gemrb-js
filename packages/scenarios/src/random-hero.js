@@ -74,9 +74,7 @@ export async function rollRandomHero(eng, { rand = Math.random, campaignReady = 
 	set(IE.IE_SEX, gender);
 
 	// Race (GUICG8) and class (GUICG2 / GUICG10): any clsrcreq-allowed row, single
-	// or multiclass. Races whose racetext row name has no clsrcreq column get no
-	// class from GUICG2 (upstream too: EE names the half-orc column HALFORC, the
-	// racetext row HALF_ORC), so only races with an allowed class are drawn.
+	// or multiclass. Only races with an allowed class are drawn.
 	const clsrcreq = load("clsrcreq");
 	if (!clsrcreq) return fail("clsrcreq is missing");
 	const allowedClasses = (raceRow) => {
@@ -147,6 +145,7 @@ export async function rollRandomHero(eng, { rand = Math.random, campaignReady = 
 			return total;
 		},
 	});
+	if (!rolled) return fail(`ability roll failed for ${raceName} ${kitName}`);
 	const order = ["str", "dex", "con", "int", "wis", "chr"];
 	for (let i = 0; i < 6; i++)
 		set(tables.Ability.queryFieldSigned(i, 3), rolled.abilities[order[i]]);

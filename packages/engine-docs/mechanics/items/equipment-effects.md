@@ -301,7 +301,7 @@ SetDeflectionBonus(p1 − natural)` — i.e. armor can never lift AC
 A report that _Leather Armor_ "Armor Class: 8" must be wrong beside _Mail of the Dead +2_
 "Armor Class: 3" is a reading of AD&D's **descending** armor class: lower is better, so the mail
 (3) beats the leather (8). The window prints the ITM's `ItemDescIdentified` strref verbatim
-(`InventoryCommon.py:244` → `InventoryCommon.js:920`), and BG2:EE's `dialog.tlk` carries those
+(`InventoryCommon.py:244` → `InventoryCommon.js:923`), and BG2:EE's `dialog.tlk` carries those
 two strings exactly (`LEAT01`/`VISLEAT1`: "Armor Class: 8 (10 vs. piercing and missile) … Weight:
 15"; `CHAN03`: "Armor Class: 3 (1 vs. slashing, 5 vs. crushing) … Weight: 10"). The numbers agree
 with the effect records — `LEAT01` equips `p2=16 p1=8` plus `p1=-2` on missile/piercing (⇒ 10 vs

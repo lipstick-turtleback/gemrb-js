@@ -5,6 +5,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Animation } from "@gemrb-js/formats/core/Animation.js";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	removeLogWriter,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { ControlAction, INVALID_VALUE } from "../src/core/GUI/Control.js";
@@ -152,4 +160,36 @@ test("parseChu + createWindowFromChu build a progressbar control (animated and l
 	assert.equal(linear.KnobStepsCount, 0);
 	assert.equal(linear.PBarAnim, null);
 	assert.equal(linear.PBarCap, sprites.PBARBM, "linear cap comes from the BAM slot");
+});
+
+test("a linear bar without a cap warns once per control, not once per frame (GTRBPCAP-1)", () => {
+	// IWD:EE ships no end-cap art for its authored load screen (unhardcoded/iwdee.js), and the
+	// bar is redrawn on every load tick: the diagnostic must stay, the flood must not (rule 12
+	// plus rule 21's bound on repeated logging).
+	const lines = [];
+	const writer = {
+		writeLogMessage(m) {
+			lines.push(typeof m === "string" ? m : `${m.owner ?? ""} ${m.message ?? ""}`);
+		},
+		flush() {},
+	};
+	toggleLogging(true);
+	addLogWriter(writer);
+	const previous = getMainLogLevel();
+	setMainLogLevel(LogLevel.INTERNAL);
+	try {
+		const bar = new Progressbar(new Region(341, 600, 341, 22), 0);
+		bar.setImages(sprite(341, 22), null);
+		const video = { blitSprite: () => {} };
+		const frame = new Region(341, 600, 341, 22);
+		for (const value of [10, 45, 80]) {
+			bar.setValue(value);
+			bar.drawSelf(video, frame);
+		}
+	} finally {
+		setMainLogLevel(previous);
+		removeLogWriter(writer);
+	}
+	const capWarnings = lines.filter((line) => line.includes("without a cap sprite"));
+	assert.equal(capWarnings.length, 1, `one line for three draws, got ${capWarnings.length}`);
 });
