@@ -144,8 +144,13 @@ function singlePlayerPress(window, svc) {
 	button(window, svc, 5, 0, null)?.setDisabled(true);
 }
 
-function loadSingle(svc) {
+/** Start2.py:115–119, also used when the load window is skipped. */
+export function setSingleLoadMode(svc) {
 	svc.setVar("PlayMode", svc.getVar("oldgame") === 0 ? 2 : 0);
+}
+
+function loadSingle(svc) {
+	setSingleLoadMode(svc);
 	svc.setNextScript("GUILOAD");
 }
 

@@ -16,9 +16,42 @@ import { buttonSetPicture } from "../plugins/GUIScript/GUIScript.js";
 import { hasTOB, isAnyEE, isBG2Demo, isBG2EE, isBGEE, usesBG2GUI } from "./GameCheck.js";
 import { createButton, createWindowLabel } from "./GUIClasses.js";
 import { RES } from "./ieRestype.js";
-import { addVersionLabel } from "./Start2.js";
+import { addVersionLabel, setSingleLoadMode } from "./Start2.js";
 
 const CAMPAIGN_BUTTON = 100;
+
+const TOB_MAP = "WORLDM25";
+
+// SAVEMODE-1: only the expansion must be identified outside CAMPAIGN.2DA.
+export function saveWorldMapHint(worldMap) {
+	return worldMap?.toUpperCase() === TOB_MAP ? TOB_MAP : null;
+}
+
+// Start.py:15–31, before the intro and the hand-off to Start2.
+function selectCampaign(tob, svc) {
+	svc.enterCampaign?.("");
+	svc.setMasterScript(tob ? "BALDUR25" : "BALDUR", tob ? TOB_MAP : "WORLDMAP");
+	svc.setVar("oldgame", tob ? 0 : 1);
+	svc.setVar("BlackPits", 0);
+}
+
+// Port addition (SAVEMODE-1): direct entry skips both menus. Take the same
+// campaign and LoadSingle steps before GUILOAD enumerates the slots.
+export function selectSavedCampaign(svc, worldMap) {
+	if (!usesBG2GUI(svc)) return;
+	const expansion = Boolean(saveWorldMapHint(worldMap));
+	const tob = expansion && hasTOB(svc);
+	if (expansion && !tob)
+		Log(
+			LogLevel.WARNING,
+			"Start",
+			"Ignoring unavailable campaign map {} for {}",
+			worldMap,
+			svc.gameType,
+		);
+	selectCampaign(tob, svc);
+	setSingleLoadMode(svc);
+}
 
 /**
  * RunStart2 (Start.py:11–41): the ToB, BG:EE and classic arms differ in master script,
@@ -33,10 +66,7 @@ export function runStart2(tob, svc) {
 	const intro = tob || bgee || iwdee ? 2 : 4;
 	let seen = svc.getVar("SeenIntroVideos") ?? 0;
 	const skipVideos = svc.getVar("SkipIntroVideos");
-	svc.enterCampaign?.("");
-	svc.setMasterScript(tob ? "BALDUR25" : "BALDUR", tob ? "WORLDM25" : "WORLDMAP");
-	svc.setVar("oldgame", tob ? 0 : 1);
-	svc.setVar("BlackPits", 0);
+	selectCampaign(tob, svc);
 	const finish = () => {
 		// :24 ToB ThemeT.mus | :31 BG:EE oldthm.mus (no loop count) | :40 Theme.mus
 		if (tob) svc.loadMusicPL("ThemeT.mus", 1);

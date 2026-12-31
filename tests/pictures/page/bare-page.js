@@ -23,6 +23,7 @@ import {
 	SClassID,
 	seedInstance,
 } from "@gemrb-js/engine";
+import { saveWorldMapHint } from "@gemrb-js/engine/GUIScripts/Start.js";
 import {
 	createCharacterExportServices,
 	createGameClock,
@@ -33,7 +34,6 @@ import {
 	gameFrame,
 	mountEngine,
 	runMenus,
-	worldMapOf,
 } from "@gemrb-js/host";
 import { createWebFilms } from "@gemrb-js/platform-web/area-film";
 import { webCompression as compression } from "@gemrb-js/platform-web/compression";
@@ -41,13 +41,7 @@ import { HttpFilesystem } from "@gemrb-js/platform-web/http-filesystem";
 import { createWebMovieFactory } from "@gemrb-js/platform-web/movies";
 import { SaveFilesystem } from "@gemrb-js/platform-web/save-filesystem";
 import { createTimeService } from "@gemrb-js/platform-web/time";
-import {
-	buildDebugSave,
-	devEntryRecipe,
-	findRecipe,
-	markSavedCampaign,
-	recipeWorldMap,
-} from "@gemrb-js/scenarios";
+import { buildDebugSave, devEntryRecipe, findRecipe, recipeWorldMap } from "@gemrb-js/scenarios";
 import { createSDL } from "@gemrb-js/sdl";
 import { createSDLAudio } from "@gemrb-js/sdl/web";
 import { SETTINGS } from "./settings.js";
@@ -76,7 +70,6 @@ async function boot(frame, clock) {
 		config: gameConfig({
 			frame,
 			settings: params.has("firstRun") ? FIRST_CONFIG : SETTINGS,
-			worldMap: worldMapOf(params.get("save") && params.get("saveWorldMap")),
 		}),
 		video,
 		makeMoviePlayer: createWebMovieFactory(canvas, files, signal, () => 0, {
@@ -98,8 +91,9 @@ async function build(id, eng, saves) {
 	const url = new URL(location.href);
 	url.searchParams.delete("scenario");
 	url.searchParams.set("save", slot.getPath());
-	if (recipeWorldMap(findRecipe(id)) === "WORLDM25")
-		url.searchParams.set("saveWorldMap", "WORLDM25");
+	const worldMap = saveWorldMapHint(recipeWorldMap(findRecipe(id)));
+	if (worldMap) url.searchParams.set("saveWorldMap", worldMap);
+	else url.searchParams.delete("saveWorldMap");
 	location.replace(url);
 }
 
@@ -117,8 +111,7 @@ async function open() {
 		eng.armDevStart(
 			devEntryRecipe(eng, {
 				saveSlot,
-				onSaveQueued: () =>
-					markSavedCampaign(eng.guiScriptSvc(), worldMapOf(params.get("saveWorldMap"))),
+				saveWorldMap: params.get("saveWorldMap"),
 			}),
 		);
 	window.__grbMenu = mounted.windows.manager;

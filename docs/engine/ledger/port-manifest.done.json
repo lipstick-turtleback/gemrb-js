@@ -5488,11 +5488,12 @@
 		{
 			"id": "r2203-saved-campaign-mode",
 			"source": "GUIScripts/bg2/Start2.py:115-119",
-			"target": "packages/scenarios/src/dev-entry.js",
+			"target": "packages/engine/src/GUIScripts/DevStart.js",
 			"status": "verified",
 			"round": 2203,
-			"notes": "The variables of the start menu for a save entered without it (SAVEMODE-1); prepared saves join companions by JoinParty (DBGSAVE-1).",
+			"notes": "Direct saves use Start and Start2 to select the master script, world map and single-player mode before enumerating slots (SAVEMODE-1, HOSTGAME-1); prepared saves join companions by JoinParty (DBGSAVE-1).",
 			"tests": [
+				"packages/engine/test/r2282-dev-start.test.js",
 				"packages/scenarios/test/debug-saves.test.js"
 			]
 		},
@@ -8284,7 +8285,7 @@
 			"source": "GUIScripts/bg2/GUIJRNL.py:24–279 + plugins/GUIScript/GUIScript.cpp:5003–5139 (journal window and journal bindings)",
 			"target": "packages/engine/src/GUIScripts/GUIJRNL.js + packages/engine/src/plugins/GUIScript/GUIScript.js + packages/engine/src/boot.js + packages/engine/src/index.js",
 			"status": "verified",
-			"notes": "r1040: InitJournalWindow (WIN_JRNL, YEARS date seed, chapter paging with GEM_LEFT/RIGHT hotkeys, section radios bound to the Section dict var, order button), GetGameTime (GAMEDAYS/HOUR/YEAR tokens + 15980), UpdateLogWindow (chapter label, AutoScroll list with SetFlags OP_SET, date/name sort, entry markup, user-note titles, section-0 Add), SaveEntry/DeleteEntry/AddUserEntry (ReplaceSubview editable TextArea, modal), Prev/NextChapterPress, Toggle/OpenJournalWindow via the top-window loader. GetJournalSize/GetJournalEntry/SetJournalEntry ported to GUIScript.js and exposed on the boot guiScript facade. Upstream ToggleOrderWindow caption quirk kept.",
+			"notes": "JRNLTOB-1: PrevChapterPress checks the live campaign. r1040: InitJournalWindow (WIN_JRNL, YEARS date seed, chapter paging with GEM_LEFT/RIGHT hotkeys, section radios bound to the Section dict var, order button), GetGameTime (GAMEDAYS/HOUR/YEAR tokens + 15980), UpdateLogWindow (chapter label, AutoScroll list with SetFlags OP_SET, date/name sort, entry markup, user-note titles, section-0 Add), SaveEntry/DeleteEntry/AddUserEntry (ReplaceSubview editable TextArea, modal), Prev/NextChapterPress, Toggle/OpenJournalWindow via the top-window loader. GetJournalSize/GetJournalEntry/SetJournalEntry ported to GUIScript.js and exposed on the boot guiScript facade. Upstream ToggleOrderWindow caption quirk kept.",
 			"tests": [
 				"packages/engine/test/gui-journal.test.js"
 			]

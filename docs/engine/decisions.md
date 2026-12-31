@@ -388,3 +388,14 @@ This lets boot and the search path use the same installation choices without
 importing GUI scripts into core. The public indexes remain available at their
 existing entry points. See [game profiles](../../packages/engine-docs/mechanics/runtime/game-profiles.md)
 and the [dispatch review](archive/audits/audit-installation-dispatch-2026-12-31.md).
+
+## 2026-12-31 · Direct saves use the start scripts
+
+Retired the host's campaign mapping and the scenarios setter (HOSTGAME-1).
+Both callers forward the map hint with the slot. The existing menu functions
+own the selection before slot lookup. See [save files](../../packages/engine-docs/mechanics/persistence/save-files.md)
+and the [review](archive/audits/audit-save-campaign-dispatch-2026-12-31.md).
+
+The same review found that the host overrode game checks in both window
+service objects. Removed those copies and restored the [journal](../../packages/engine-docs/mechanics/scripting/journal.md)
+button's live campaign check (JRNLTOB-1).

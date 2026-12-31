@@ -11,6 +11,7 @@
 //
 // svc.devEntry: {
 //   saveSlot?: string                   // GUILOAD.LoadGamePress path: a slot under the save root
+//   saveWorldMap?: string              // campaign hint when bypassing the menus
 //   setupParty?: (svc) => Promise<"enter"|"script"|false>
 //       "enter"  — the party is built; DevSetup raises EnterGame (demo/SetupGame.py:21)
 //       "script" — the recipe armed an upstream script that enters itself (CharGenEnd)
@@ -22,6 +23,7 @@ import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { setSaveDir } from "./GUICommon.js";
 import { GS } from "./MessageWindow.js";
+import { selectSavedCampaign } from "./Start.js";
 
 /** Port addition: a refused dev entry must settle the host's pre-game wait. */
 function fail(svc, moduleName, error) {
@@ -37,6 +39,7 @@ export async function onLoad(svc) {
 	if (!entry) return fail(svc, "DevStart", "DevStart armed without a dev entry recipe");
 	try {
 		if (entry.saveSlot) {
+			selectSavedCampaign(svc, entry.saveWorldMap);
 			// GUILOAD.LoadGamePress (GUILOAD.py:135–150): GemRB.LoadGame (Games[Pos]) queues
 			// the slot (SetupLoadGame), then StartLoadScreen and EnterGame; HandleFlags loads
 			// it and enters the loaded game (Interface.cpp:845–884).

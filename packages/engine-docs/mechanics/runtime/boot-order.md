@@ -116,7 +116,7 @@ throws by name (`enterFromMenus`, D6). Every other branch arms the dev recipe
 `runMenus` of `@gemrb-js/host`, which resolves when `QF_ENTERGAME` has been handled. Only
 after it resolves does `enterGame` (`packages/host/src/game.js`) read the entered area and call
 `changeMap`/`getMap`; `run` starts the game's frame loop. The party is built inside the DevSetup
-recipe (`packages/scenarios/src/dev-entry.js:337–339`), not by the host boot.
+recipe (`packages/scenarios/src/dev-entry.js:328–330`), not by the host boot.
 
 Every way into a game goes through `apps/game/boot/choose-game.js`: a picked folder, the folder used
 last, a browser copy or `?game=`. It refuses a place without `chitin.key` before the running
