@@ -55,13 +55,14 @@ function placeIcon({ w, h, rgba: own, mask }, side, { whole }) {
 
 /**
  * @param {object[]} icons see `chooseIcons`
- * @param {{plain?: {w: number, h: number, rgba: Uint8Array}[], drawn?: number, threads?: number, openwork?: number, models?: number, fineTune?: boolean, side?: number, only?: "real"|"generated"}} [options] `plain` are pictures without a shadow;
+ * @param {{glyphs?: object[], plain?: {w: number, h: number, rgba: Uint8Array}[], drawn?: number, threads?: number, openwork?: number, models?: number, fineTune?: boolean, side?: number, only?: "real"|"generated"}} [options] `plain` are pictures without a shadow;
  *   `only` leaves the other kind out of what is learned
  */
 export function createExamples(
 	icons,
 	{
 		plain = [],
+		glyphs = [],
 		drawn = DRAWN,
 		threads = THREADS,
 		fineTune = false,
@@ -105,13 +106,18 @@ export function createExamples(
 
 	const leftShare = fineTune ? 1 / 8 : TO_THE_LEFT;
 	const modelLeftShare = fineTune ? 1 / 5 : MODELS_TO_THE_LEFT;
-	/** Things that scripts draw and nothing else, each script as often beside the others as in the mix. */
+	// Within each generated kind, split the same uniform draw in half. Real and
+	// named validation examples keep the exact same seeds and pixels.
+	const drawEmoji = (rgba, size, rng) => recolorIcon(rgba, size, oneOf(glyphs), rng);
+	const synthetic = (from, draw, at, share, left) =>
+		paint(from, glyphs.length && at < share / 2 ? drawEmoji : draw, left, true);
 	const generated = (from) => {
 		const at = next() * (drawn + threads + openwork + models);
-		if (at < drawn) return paint(from, drawThing, leftShare, true);
-		if (at < drawn + threads) return paint(from, drawThreads, 0, true);
-		if (at < drawn + threads + openwork) return paint(from, drawOpenwork, 0, true);
-		return paint(from, drawAnyModel, modelLeftShare, true);
+		if (at < drawn) return synthetic(from, drawThing, at, drawn, leftShare);
+		if (at < drawn + threads) return synthetic(from, drawThreads, at - drawn, threads, 0);
+		if (at < drawn + threads + openwork)
+			return synthetic(from, drawOpenwork, at - drawn - threads, openwork, 0);
+		return synthetic(from, drawAnyModel, at - drawn - threads - openwork, models, modelLeftShare);
 	};
 
 	const kinds = {
@@ -126,16 +132,18 @@ export function createExamples(
 				if (icon.mask) return placeIcon(icon, side, random);
 			}
 			if (models && kind > 1 - AS_IT_IS - models)
-				return paint(from, drawAnyModel, modelLeftShare, true);
+				return synthetic(from, drawAnyModel, 1 - AS_IT_IS - kind, models, modelLeftShare);
 			const made = kind - AS_IT_IS;
-			if (made >= drawn && made < drawn + threads) return paint(from, drawThreads, 0, true);
+			if (made >= drawn && made < drawn + threads)
+				return synthetic(from, drawThreads, made - drawn, threads, 0);
 			if (made >= drawn + threads && made < drawn + threads + openwork)
-				return paint(from, drawOpenwork, 0, true);
-			if (made >= 0 && made < drawn) return paint(from, drawThing, leftShare, true);
+				return synthetic(from, drawOpenwork, made - drawn - threads, openwork, 0);
+			if (made >= 0 && made < drawn) return synthetic(from, drawThing, made, drawn, leftShare);
 			return paint(oftenKnown(from), null, leftShare, true);
 		},
 		/** For the test, each kind by itself. */
 		recolored: (from) => paint(from, null, 0, fineTune),
+		emoji: (from) => paint(from, drawEmoji, leftShare, true),
 		drawn: (from) => paint(from, drawThing, 0, fineTune),
 		threads: (from) => paint(from, drawThreads, 0, fineTune),
 		openwork: (from) => paint(from, drawOpenwork, 0, fineTune),
@@ -147,7 +155,7 @@ export function createExamples(
 	 * The same number always gives the same example, so none has to be stored.
 	 * @param {object[]} from `toLearn` or `toTest`
 	 * @param {number} number
-	 * @param {"plain"|"mixed"|"recolored"|"drawn"|"threads"|"openwork"|"models"|"left"} [kind]
+	 * @param {"plain"|"mixed"|"emoji"|"recolored"|"drawn"|"threads"|"openwork"|"models"|"left"} [kind]
 	 * @returns {{rgba: Uint8Array, label: Uint8Array}} a picture of `side` pixels, and 1 for each pixel of its shadow
 	 */
 	const example = (from, number, kind = "mixed") => {

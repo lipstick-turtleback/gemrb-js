@@ -8,6 +8,7 @@ import { drawAnyModel, drawModel, MODELS } from "../examples/draw-models.js";
 import { drawOpenwork, OPENWORK } from "../examples/draw-openwork.js";
 import { drawThing, THINGS } from "../examples/draw-thing.js";
 import { drawThreads, THREADS } from "../examples/draw-threads.js";
+import { pixelArt } from "../examples/emoji.js";
 import { KNOWN, shadowByMove } from "../examples/known-shadows.js";
 import { createExamples } from "../examples/make-example.js";
 import { createRandom } from "../examples/random.js";
@@ -361,4 +362,35 @@ test("an icon with a known answer is learned from even when it is dark, and neve
 	assert.ok(Object.keys(KNOWN).length >= 12);
 	for (const [name, [dx, dy]] of Object.entries(KNOWN))
 		assert.ok(/#\d$/.test(name) && Math.abs(dx) <= 14 && dy >= 0 && dy <= 14, name);
+});
+
+test("pixel emoji have solid edges and room in the palette for randomized shadows", () => {
+	const rgba = new Uint8ClampedArray(1024 * 4);
+	for (let i = 0; i < 1024; i++) rgba.set([i % 256, i >> 2, i % 129, i ? 128 : 127], 4 * i);
+	pixelArt(rgba);
+	assert.deepEqual([...rgba.slice(0, 4)], [0, 0, 0, 0]);
+	assert.ok(new Set(new Uint32Array(rgba.buffer)).size <= 193);
+	assert.ok(rgba.every((c, i) => i % 4 !== 3 || i === 3 || c === 255));
+});
+
+test("emoji replace half the generated examples without changing validation or real-only input", () => {
+	const glyphs = [icon("symbol", 180)];
+	for (const only of ["generated", "real", undefined]) {
+		const options = { only, fineTune: true };
+		const before = createExamples(icons, options);
+		const after = createExamples(icons, { ...options, glyphs });
+		for (const kind of ["drawn", "threads", "openwork", "models", "left", "recolored"])
+			assert.deepEqual(
+				after.example(after.toTest, 42, kind),
+				before.example(before.toTest, 42, kind),
+			);
+		let changed = 0;
+		for (let i = 0; i < 400; i++) {
+			const a = before.example(before.toLearn, i);
+			const b = after.example(after.toLearn, i);
+			if (!Buffer.from(a.rgba).equals(b.rgba)) changed++;
+		}
+		const expected = only === "generated" ? 200 : only === "real" ? 0 : 100;
+		assert.ok(expected ? Math.abs(changed - expected) < 35 : changed === 0, `${only}: ${changed}`);
+	}
 });

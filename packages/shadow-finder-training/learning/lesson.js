@@ -9,6 +9,7 @@
 
 import { CHANNELS, seen } from "@gemrb-js/shadow-finder/network";
 import * as tf from "@tensorflow/tfjs";
+import { renderEmoji } from "../examples/emoji.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { shareOf } from "./average.js";
 import { buildModel, getNumbers, setNumbers } from "./model.js";
@@ -103,6 +104,8 @@ function createTest(examples, only, held) {
  * @param {object[]} given.held plain icons reserved for validation
  * @param {boolean} [given.dice] include soft Dice in the loss
  * @param {number} [given.seed] first training example
+ * @param {number} [given.restarts] number of cycles for resumed training
+ * @param {boolean} [given.emoji] mix rendered objects into training
  * @param {number} given.minutes
  * @param {"real"|"generated"} [given.only] what it learns from, when not from both
  */
@@ -115,10 +118,13 @@ export async function learn({
 	only,
 	held,
 	dice = true,
+	restarts,
+	emoji = false,
 	seed,
 }) {
 	await tf.ready();
-	const examples = createExamples(icons, { plain, only, fineTune: true });
+	const glyphs = emoji ? renderEmoji() : [];
+	const examples = createExamples(icons, { plain, only, fineTune: true, glyphs });
 	const { toLearn, toTest, example } = examples;
 	const [model, average] = [buildModel(widths, SIDE), buildModel(widths, SIDE)];
 	if (start) setNumbers(model, start);
@@ -132,19 +138,23 @@ export async function learn({
 			);
 		});
 	const score = createTest(examples, only, held);
-	const rate = (t) => stepSize(t, minutes, !start);
+	const rate = (t) => stepSize(t, minutes, !start, restarts);
 	let replay = null;
-	const optimizer = tf.train.adam(rate(0));
+	let optimizer = tf.train.adam(rate(0));
+	let checkpoint = start;
+	let cycle = 0;
 	const first = seed ?? (start ? Date.now() % 1e9 : 100000000); // going on, it gets new examples
 
 	let best = start ? await score(average) : 0; // only what is better than the start is saved
 	const save = async (now) => {
 		if (now <= best) return;
 		best = now;
-		await window.save(await getNumbers(average));
+		checkpoint = await getNumbers(average);
+		await window.save(checkpoint);
 	};
 	await window.tell({
 		what: "start",
+		glyphs: glyphs.length,
 		device: tf.getBackend(),
 		numbers: model.countParams(),
 		learnsFrom: toLearn.length,
@@ -156,7 +166,21 @@ export async function learn({
 	let step = 0;
 	// bound: the clock
 	for (let last = begun; performance.now() < until; step++) {
-		optimizer.learningRate = rate((performance.now() - begun) / 60_000);
+		const passed = (performance.now() - begun) / 60_000;
+		const next = restarts ? Math.min(restarts - 1, Math.floor((passed / minutes) * restarts)) : 0;
+		if (next > cycle) {
+			// Score the end of the cooling curve before discarding the live weights.
+			await save(await score(average));
+			cycle = next;
+			optimizer.dispose();
+			setNumbers(model, checkpoint);
+			average.setWeights(model.getWeights());
+			optimizer = tf.train.adam(rate(passed));
+			replay = null;
+			last = performance.now();
+			await window.tell({ what: "restart", cycle: cycle + 1, best, step });
+		}
+		optimizer.learningRate = rate(passed);
 		const made = Array.from({ length: BATCH }, (_, n) =>
 			n === 0 && replay ? replay : example(toLearn, first + step * BATCH + n),
 		);

@@ -18,13 +18,12 @@ export function duration(ms) {
 	return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${minutes % 60} min`;
 }
 
-const timeText = (minutes) => {
-	const rounds = countRounds(minutes);
+const timeText = (minutes, rounds = countRounds(minutes)) => {
 	const all = duration(minutes * 60_000);
 	return rounds > 1 ? `${all} in ${rounds} cosine cycles` : `${all} with cosine decay`;
 };
 
-export const startLines = ({ device, numbers, learnsFrom, testedOn, best }, minutes) =>
+export const startLines = ({ device, numbers, learnsFrom, testedOn, best }, minutes, restarts) =>
 	[
 		fact("network", `${number(numbers)} numbers, on ${device}`),
 		fact(
@@ -34,7 +33,7 @@ export const startLines = ({ device, numbers, learnsFrom, testedOn, best }, minu
 				: "all drawn by scripts, none of the games",
 		),
 		fact("score", best ? `${best.toFixed(4)} to beat; 1 is perfect` : "none yet; 1 is perfect"),
-		fact("time", timeText(minutes)),
+		fact("time", timeText(minutes, restarts) + (restarts > 1 ? ", restarting from best" : "")),
 		fact("stop", "Ctrl+C keeps saved weights. Omit --new to resume."),
 		"",
 		paint("dim", "       time        left     steps    loss   score    than best"),

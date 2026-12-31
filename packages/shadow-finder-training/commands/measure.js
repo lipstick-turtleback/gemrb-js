@@ -3,6 +3,8 @@
 import { rm } from "node:fs/promises";
 import { resolve } from "node:path";
 import { findShadow } from "@gemrb-js/shadow-finder";
+import { build } from "esbuild";
+import { chromium } from "playwright";
 import { withShadow } from "../examples/collect-icons.js";
 import { readIcons } from "../examples/icon-file.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
@@ -17,6 +19,7 @@ import { filesOf, IN_GAME, networkToMeasure, readArguments, run, shown } from ".
 const COUNTS = { recolored: 600, drawn: 150, left: 150, threads: 150, openwork: 150, models: 150 };
 /** What the others are called in the table. */
 const GROUPS = {
+	emoji: ["emoji"],
 	drawn: ["drawn"],
 	left: ["to the left"],
 	threads: ["threads"],
@@ -24,13 +27,38 @@ const GROUPS = {
 	models: ["models"],
 };
 
+/** Use the training browser's local font, keeping its pixels out of the repository. */
+async function emojiIcons() {
+	const bundle = await build({
+		entryPoints: [resolve(import.meta.dirname, "../examples/emoji.js")],
+		bundle: true,
+		format: "iife",
+		globalName: "emoji",
+		write: false,
+	});
+	const browser = await chromium.launch({ channel: "chromium" });
+	try {
+		const page = await browser.newPage();
+		page.on("console", (message) => console.log(message.text()));
+		await page.addScriptTag({ content: bundle.outputFiles[0].text });
+		const icons = await page.evaluate(() =>
+			window.emoji.renderEmoji().map(({ w, h, rgba }) => ({ w, h, rgba: Array.from(rgba) })),
+		);
+		return icons.map(({ w, h, rgba }) => ({ w, h, rgba: Uint8Array.from(rgba) }));
+	} finally {
+		await browser.close();
+	}
+}
+
 /**
  * Made-up examples from icons it never learned from: the right answer is known for every pixel. The last of `networks` is the one to measure.
  * @returns {Promise<Record<string, string|null>>} pages with the marks and with the worst mistakes
  */
 async function measureExamples(items, networks) {
-	const { toTest, example } = createExamples(items);
+	const glyphs = await emojiIcons();
+	const { toTest, example } = createExamples(items, { glyphs, fineTune: false });
 	const kinds = Object.entries(COUNTS).flatMap(([kind, count]) => Array(count).fill(kind));
+	if (glyphs.length) kinds.push(...Array(150).fill("emoji"));
 	const examples = kinds.map((kind, number) => ({
 		...example(toTest, number, kind),
 		kind,

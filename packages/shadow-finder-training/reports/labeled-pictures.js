@@ -28,7 +28,34 @@ const STYLE = `
 	th, td { padding: 6px 14px; border-bottom: 1px solid #d1d9e0; text-align: right; }
 	th:first-child, td:first-child { text-align: left; max-width: 420px; }
 	td b { font-size: 17px; } td small { display: block; }
-	thead th { vertical-align: bottom; } .first { border-left: 2px solid #d1d9e0; }`;
+	thead th { vertical-align: bottom; } .first { border-left: 2px solid #d1d9e0; }
+ main:has(.summary, .sheet .heads) {
+  background: #f2f5f8; padding: 28px 30px; color: #172f45;
+  border-top: 6px solid #08786d; font-variant-numeric: tabular-nums;
+  h1 { font-size: 30px; letter-spacing: -.7px; margin: 0 0 6px; }
+  p { color: #45596c; max-width: 1240px; line-height: 1.5; }
+  .summary {display:flex; margin: 20px 0; background:#15334a; color:#d5e6f4; border-radius:10px;}
+  .summary div {flex:1; padding:16px 24px; border-left:1px solid #436074;}
+  .summary div:first-child {border:none;}
+  strong {color:white; font-size:30px; margin-right:10px;}
+  table {width:100%; background:white; font-size:16px; margin-bottom:18px;}
+  td,th {padding:9px 11px; border-color:#dbe4eb;}
+  th {background:#e2ebf1; font-weight:600; white-space:nowrap;}
+  thead tr:first-child th {background:#28485e; color:white;}
+  thead tr:first-child th:last-child {background:#086f65;}
+  th small {color:#364e61; font-size:14px;}
+  tbody tr:nth-child(even) {background:#f8fafc;}
+  td:first-child {font-weight:600; min-width:330px;}
+  td small {font-size:14px; font-weight:400;}
+  td b {font-size:inherit; background:#d8f4e8; color:#046048; padding:3px 6px; border-radius:4px;}
+  .sheet {gap:14px 18px; margin-top:20px;}
+  figure {background:white; border-radius:9px; padding:10px; border:1px solid #dbe4eb;}
+  .name {font-weight:650; margin-top:7px; max-width:441px; overflow-wrap:anywhere;}
+  .name span {font-weight:400; margin-left:6px;}
+  .heads {background:#23435b; border-radius:7px; padding:10px 11px;}
+  .heads small {color:white; font-weight:600; font-size:14px;}
+  .heads small:last-child {color:#8fefdc;}
+ }`;
 
 /** Names come from the games' files, so they may hold any letter. */
 export const safe = (text) => String(text).replace(/[&<>"]/g, (one) => `&#${one.charCodeAt(0)};`);

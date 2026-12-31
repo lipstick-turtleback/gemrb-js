@@ -6,16 +6,17 @@ const { asItIs, without, marked } = VIEWS;
 
 /** The rows of the marks, as `measure` names them. */
 const MARKS = {
-	all: ["Ordinary items", "the four rows below together; compare this one with older marks"],
+	all: ["Ordinary items", "benchmark · includes the next four rows"],
 	bright: ["– bright things", "easy: the shadow is much darker"],
 	dark: ["– dark things", ""],
 	"nearly black": ["– nearly black things", "hard: thing and shadow have one color"],
 	"without a shadow": ["– without a shadow", "nothing may be taken away"],
 	"to the left": ["Shadow to the left", "rare in the games"],
-	drawn: ["Drawn, group 1", "thin, dark, in pieces, gems"],
-	threads: ["Drawn, group 2", "on threads: chains, cords, bowstrings"],
-	openwork: ["Drawn, group 3", "with openings: harps, webs, cages"],
-	models: ["Drawn, group 4", "small models with light on them"],
+	drawn: ["Thin and dark", "thin, dark, in pieces, gems"],
+	threads: ["Threads", "on threads: chains, cords, bowstrings"],
+	openwork: ["Openwork", "with openings: harps, webs, cages"],
+	models: ["Lit models", "small models with directional lighting"],
+	emoji: ["Pixel emoji", "local font · training shapes with fresh shadows"],
 };
 const COLUMNS = {
 	"shadow left": "shadow left",
@@ -24,7 +25,7 @@ const COLUMNS = {
 };
 
 /** What the finders are called over the columns. */
-const HEADS = { "in the game": "network in the game", new: "new network" };
+const HEADS = { "in the game": "Shipped network", new: "Candidate network" };
 
 /**
  * @param {Map<string, {row: () => object}>} table the marks, by "<row>, <finder>"
@@ -38,7 +39,10 @@ export function marksPage(table, finders) {
 	const kinds = finders
 		.map(() =>
 			Object.values(COLUMNS)
-				.map((one, i) => `<th class="${i ? "" : "first"}"><small>${one}</small></th>`)
+				.map(
+					(one, i) =>
+						`<th class="${i ? "" : "first"}"><small>${one} ${i === 2 ? "↑" : "↓"}</small></th>`,
+				)
 				.join(""),
 		)
 		.join("");
@@ -53,21 +57,26 @@ export function marksPage(table, finders) {
 				return `<td class="${i ? "" : "first"}">${isBest ? `<b class="good">${row[column]}</b>` : row[column]}</td>`;
 			}),
 		);
-		return `<tr><td>${title} <small>${rows[0].examples} examples${text && `; ${text}`}</small></td>${cells.join("")}</tr>`;
+		return `<tr><td>${title} <small>${rows[0].examples} examples${text && ` · ${text}`}</small></td>${cells.join("")}</tr>`;
 	});
-	return `<h1>How good is it?</h1>
-		<p>Measured on examples made for the test, where the right answer is known for every pixel. The best of each row is green.</p>
-		<p><b>Shadow left</b>: the share of the shadow that is still there; less is better.
-		<b>Thing lost</b>: the share of the thing that was taken away with it; less is better.
-		<b>Nearly perfect</b>: the share of pictures with at most one wrong pixel in a hundred; more is better.</p>
-		<table><thead><tr><th></th>${heads}</tr><tr><th></th>${kinds}</tr></thead><tbody>${body.join("")}</tbody></table>
-		<p><b>The other pictures here.</b> <b>1-made-…</b>: the worst mistakes on such examples.
-		<b>2-icons-…</b>: real icons on which a mistake is likely. <b>3-spells-…</b>: pictures of spells and signs.</p>`;
+	const summary = rowsOf("all").at(-1);
+	const highlights = summary
+		? Object.keys(COLUMNS)
+				.map((key) => `<div><strong>${summary[key]}</strong> ${key}</div>`)
+				.join("")
+		: "";
+	return `<h1>Shadow detection</h1>
+ <p>${safe(HEADS[finders.at(-1)] ?? finders.at(-1))} on ordinary items · ${summary?.examples ?? 0} examples</p>
+ <div class="summary">${highlights}</div>
+ <table><thead><tr><th>Test group</th>${heads}</tr><tr><th>Best values in green</th>${kinds}</tr></thead><tbody>${body.join("")}</tbody></table>
+ <p><b>Shadow left ↓</b> measures missed shadow pixels. <b>Thing lost ↓</b> measures object pixels removed by mistake.<br>
+ <b>Nearly perfect ↑</b> counts images with at most 1% of visible pixels misclassified. A dash means no pixels to measure.</p>`;
 }
 
 /** The made examples with the most wrong pixels. */
 const [WORST, PERCENT] = [30, (part, all) => `${Math.round((100 * part) / Math.max(1, all))}%`];
 const MADE = {
+	emoji: ["made-emoji", "pixel emoji"],
 	recolored: ["made-items", "ordinary items"],
 	drawn: ["made-drawn-1", "drawn things, group 1: thin, dark, in pieces, gems"],
 	threads: ["made-drawn-2", "drawn things, group 2: on threads"],
@@ -100,20 +109,20 @@ export function madePages(examples) {
 			.slice(0, WORST);
 		if (!wrong.length) return [`1-${file}`, null];
 		const rows = wrong.map(({ one, left, lost, count }, n) => ({
-			icon: { ...one, name: `${n + 1}.` },
-			note: `${PERCENT(count.left, count.shadow)} of the shadow left, ${PERCENT(count.lost, count.thing)} of the thing lost`,
+			icon: { ...one, name: `#${n + 1} · ${count.left + count.lost} px` },
+			note: `${PERCENT(count.left, count.shadow)} of the shadow left, ${PERCENT(count.lost, count.thing)} object lost`,
 			views: [asItIs(), without(one.label), without(one.mask), marked(left, lost)],
 		}));
 		const text = `The ${rows.length} with the most wrong pixels of ${all.length}, the worst first. A script made them, so the right answer is known.
 			In the last picture of each, <b class="bad">red</b> is shadow that was left and <b class="lost">blue</b> is a part of the thing that was lost.
-			A kind of thing that is here again and again is worth more examples.`;
+			Counts show the total number of wrong pixels.`;
 		return [
 			`1-${file}`,
 			iconPage({
 				title: `Worst mistakes: ${title}`,
 				text,
 				rows,
-				columns: ["the example", "right answer", "by the network", "its mistakes"],
+				columns: ["Input", "Target", "Prediction", "Errors"],
 			}),
 		];
 	});
@@ -136,7 +145,7 @@ export function realPages(groups) {
 				title,
 				text: `${text} ${more}`,
 				rows,
-				columns: ["as it is", "by the rules", "by the network", "taken away"],
+				columns: ["Input", "Rules", "Network", "Removed"],
 			}),
 		];
 	});

@@ -13,7 +13,7 @@ import { generatedIcon } from "../reports/generated-icons.js";
 import { chooseHardIcons, chooseSpellsAndSigns } from "../reports/hard-icons.js";
 import { iconPage, VIEWS, writePages } from "../reports/labeled-pictures.js";
 import { createMarks, kindOf } from "../reports/marks.js";
-import { madePages, mistakesOf, realPages } from "../reports/measured-pages.js";
+import { madePages, marksPage, mistakesOf, realPages } from "../reports/measured-pages.js";
 import { numberedPages } from "../reports/numbered-pages.js";
 import { openDoubtingFinder } from "../reports/open-finder.js";
 import { encodePng, GROUND } from "../reports/png.js";
@@ -336,4 +336,25 @@ test("a picture that is written as PNG is read again as it was", async () => {
 	);
 	assert.deepEqual([read.width, read.height], [5, 3]);
 	assert.deepEqual([...read.pixels], [...rgba]);
+});
+
+test("emoji get their own diagnostic row and leave the ordinary item summary alone", () => {
+	const marks = (examples, value) => ({
+		row: () => ({
+			examples,
+			"shadow left": value,
+			"thing lost": "0.2%",
+			"nearly perfect": "98.0%",
+		}),
+	});
+	const page = marksPage(
+		new Map([
+			["all, new", marks(600, "1.2%")],
+			["emoji, new", marks(150, "9.9%")],
+		]),
+		["new"],
+	);
+	assert.match(page, /Candidate network on ordinary items · 600 examples/);
+	assert.match(page, /<strong>1.2%<\/strong>/);
+	assert.match(page, /Pixel emoji.*150 examples.*9.9%/);
 });

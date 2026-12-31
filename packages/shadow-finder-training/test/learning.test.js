@@ -16,7 +16,7 @@ import {
 	readNetwork,
 	writeWhole,
 } from "../learning/network-file.js";
-import { countRounds, minutesOf, stepSize } from "../learning/pace.js";
+import { countRounds, minutesOf, resumeRounds, stepSize } from "../learning/pace.js";
 import { duration, endLines, scoreLine, startLines } from "../learning/progress.js";
 import { IN_GAME } from "../settings.js";
 
@@ -180,4 +180,17 @@ test("the end says what to do next, and never that something was saved when noth
 	assert.match(nothing, /nothing: none was better/);
 	assert.doesNotMatch(nothing, /measure/);
 	assert.match(endLines({ ...end, isSaved: true, options: "" }), /npm run measure\n/);
+});
+
+test("resuming cools for about an hour and restarts at the fine-tuning rate", () => {
+	const rounds = resumeRounds(480);
+	assert.equal(rounds, 8);
+	assert.equal(resumeRounds(2), 1);
+	near(stepSize(30, 480, false, rounds), 0.0000775);
+	near(stepSize(60, 480, false, rounds), 0.00015);
+	near(stepSize(480, 480, false, rounds), 0.000005);
+	assert.match(
+		startLines({ device: "webgl", numbers: 1, best: 0.91 }, 480, rounds),
+		/8 cosine cycles, restarting from best/,
+	);
 });
