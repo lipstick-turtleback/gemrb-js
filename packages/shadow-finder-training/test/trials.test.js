@@ -77,3 +77,22 @@ test("the mini training model packs into the runtime format and can grow into sm
 		model.dispose();
 	}
 });
+
+test("edge training doubles the weight on both sides of a shadow without weighting transparency", async (t) => {
+	if (!existsSync(new URL("../node_modules/@tensorflow/tfjs", import.meta.url)))
+		return t.skip("install the training dependencies for the gradient test");
+	const tf = await import("@tensorflow/tfjs");
+	const { fineLoss } = await import("../learning/lesson.js");
+	tf.tidy(() => {
+		const row = (values) => tf.tensor4d(values, [1, 1, values.length, 1]);
+		const grad = tf.grad((x) =>
+			fineLoss(x, row([0, 0, 1, 1, 0]), row([1, 1, 1, 1, 0]), false, true),
+		);
+		const [body, rim, edge, shadow, transparent] = grad(row([0, 0, 0, 0, 0])).dataSync();
+		assert.ok(body > 0 && shadow < 0);
+		assert.equal(rim, 2 * body);
+		assert.equal(edge, 2 * shadow);
+		assert.equal(transparent, 0);
+		assert.ok(Math.abs(body - 1 / 12) < 1e-6);
+	});
+});

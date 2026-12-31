@@ -42,7 +42,9 @@ async function emojiIcons() {
 		page.on("console", (message) => console.log(message.text()));
 		await page.addScriptTag({ content: bundle.outputFiles[0].text });
 		const icons = await page.evaluate(() =>
-			window.emoji.renderEmoji().map(({ w, h, rgba }) => ({ w, h, rgba: Array.from(rgba) })),
+			window.emoji
+				.renderEmoji(window.emoji.heldObjects)
+				.map(({ w, h, rgba }) => ({ w, h, rgba: Array.from(rgba) })),
 		);
 		return icons.map(({ w, h, rgba }) => ({ w, h, rgba: Uint8Array.from(rgba) }));
 	} finally {
@@ -56,7 +58,7 @@ async function emojiIcons() {
  */
 async function measureExamples(items, networks) {
 	const glyphs = await emojiIcons();
-	const { toTest, example } = createExamples(items, { glyphs, fineTune: false });
+	const { toTest, example } = createExamples(items, { glyphs });
 	const kinds = Object.entries(COUNTS).flatMap(([kind, count]) => Array(count).fill(kind));
 	if (glyphs.length) kinds.push(...Array(150).fill("emoji"));
 	const examples = kinds.map((kind, number) => ({

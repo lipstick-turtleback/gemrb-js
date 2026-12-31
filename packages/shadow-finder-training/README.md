@@ -120,7 +120,7 @@ To train the large network from random weights for eight hours, run this once in
 npm run train -- --size large --new --hours 8
 ```
 
-Resume with `npm run train -- --size large`. Resumed runs restart from the best average about once an hour. Half of generated training examples use pixelated object emoji from the local color font. The separate emoji sheet in `measured/` shows the largest mistakes on those shapes. Both commands use [the production settings](docs/how-it-learns.md#production-training). The score now covers 304 examples with realistic shadow colors and plain icons. Compare scores only within the same validation set.
+Resume with `npm run train -- --size large`. Resumed runs restart from the best average about once an hour. Two-thirds of generated training examples use pixelated object emoji from the local color font. The separate emoji sheet in `measured/` shows the largest mistakes on those shapes. Both commands use [the production settings](docs/how-it-learns.md#production-training). The score now covers 304 examples with realistic shadow colors and plain icons. Compare scores only within the same validation set.
 
 ![The first minutes of a training in a terminal: where it starts and saves, the icons of each game, and a line with the score every half a minute](docs/training-run.png)
 

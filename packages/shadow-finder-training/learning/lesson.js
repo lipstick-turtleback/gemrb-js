@@ -36,12 +36,20 @@ function toTensors(examples) {
 const thereOf = (input) => input.slice([0, 0, 0, 0], [-1, -1, -1, 1]);
 
 /** Stable binary cross entropy on logits. A wrong, confident pixel still has a gradient. */
-export function fineLoss(logits, answer, there, dice) {
+export function fineLoss(logits, answer, there, dice, edges = false) {
+	let weights = there;
+	if (edges) {
+		// Both visible classes in a 3x3 neighborhood mark the contact edge.
+		// A transparent neighbor alone should never make an outline more important.
+		const nearby = (x) => tf.maxPool(x.mul(there), 3, 1, "same");
+		const contact = nearby(answer).mul(nearby(tf.sub(1, answer)));
+		weights = there.mul(contact.add(1));
+	}
 	const bce = tf
 		.softplus(tf.where(answer.greater(0), logits.neg(), logits))
-		.mul(there)
+		.mul(weights)
 		.sum()
-		.div(there.sum().maximum(1));
+		.div(weights.sum().maximum(1));
 	if (!dice) return bce;
 	const marked = tf.sigmoid(logits).mul(there);
 	const truth = answer.mul(there);
@@ -67,9 +75,9 @@ async function hardest(model, batch, made) {
 	return count ? made[at] : null;
 }
 
-function howWrong(model, { input, answer }, dice) {
+function howWrong(model, { input, answer }, dice, edges) {
 	return tf.tidy(() =>
-		fineLoss(model.apply(input, { training: true }), answer, thereOf(input), dice),
+		fineLoss(model.apply(input, { training: true }), answer, thereOf(input), dice, edges),
 	);
 }
 
@@ -105,6 +113,7 @@ function createTest(examples, only, held) {
  * @param {boolean} [given.dice] include soft Dice in the loss
  * @param {number} [given.seed] first training example
  * @param {number} [given.restarts] number of cycles for resumed training
+ * @param {boolean} [given.edges] weight contact edges during regular training
  * @param {boolean} [given.emoji] mix rendered objects into training
  * @param {number} given.minutes
  * @param {"real"|"generated"} [given.only] what it learns from, when not from both
@@ -120,6 +129,7 @@ export async function learn({
 	dice = true,
 	restarts,
 	emoji = false,
+	edges = false,
 	seed,
 }) {
 	await tf.ready();
@@ -186,7 +196,7 @@ export async function learn({
 		);
 		const batch = toTensors(made);
 		replay = step % FOLLOW === FOLLOW - 1 ? await hardest(model, batch, made) : null;
-		const wrong = optimizer.minimize(() => howWrong(model, batch, dice), true);
+		const wrong = optimizer.minimize(() => howWrong(model, batch, dice, edges), true);
 		if (step % FOLLOW === FOLLOW - 1) follow(step);
 		if (performance.now() - last > PAUSE) {
 			last = performance.now();

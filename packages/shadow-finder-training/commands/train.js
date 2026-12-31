@@ -45,13 +45,24 @@ await run(async (argv) => {
 			? { icons: [], plain: [] }
 			: collectIcons(await readIcons(), (line) => console.log(fact("games", line)));
 	const { train, held } = plain.length ? splitPlain(plain) : { train: [], held: [] };
-	console.log(fact("loss", "80% binary cross-entropy + 20% soft Dice"));
+	console.log(fact("loss", "80% edge-weighted binary cross-entropy + 20% soft Dice"));
 	stayAwake();
 
 	const restarts = start ? resumeRounds(minutes) : undefined;
 	let [best, isSaved] = [0, false];
 	await runLesson(
-		{ icons, plain: train, held, widths, start, minutes, only, restarts, emoji: only !== "real" },
+		{
+			icons,
+			plain: train,
+			held,
+			widths,
+			start,
+			minutes,
+			only,
+			restarts,
+			emoji: only !== "real",
+			edges: true,
+		},
 		{
 			async save(learned) {
 				await writeWhole(network, packNetwork(learned));
@@ -64,7 +75,7 @@ await run(async (argv) => {
 					const copy = await backUp(network, news.best);
 					if (copy) console.log(fact("backup", shown(copy)));
 					if (news.glyphs)
-						console.log(fact("emoji", `${news.glyphs} renders, half of generated examples`));
+						console.log(fact("emoji", `${news.glyphs} renders, two-thirds of generated examples`));
 					console.log(startLines(news, minutes, restarts));
 				}
 				if (news.what === "restart")

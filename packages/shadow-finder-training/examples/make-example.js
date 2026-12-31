@@ -25,6 +25,7 @@ import { drawAnyModel } from "./draw-models.js";
 import { drawOpenwork } from "./draw-openwork.js";
 import { drawThing } from "./draw-thing.js";
 import { drawThreads } from "./draw-threads.js";
+import { tiltEmoji } from "./emoji.js";
 import { createRandom } from "./random.js";
 import { recolorIcon } from "./recolor-icon.js";
 
@@ -106,11 +107,21 @@ export function createExamples(
 
 	const leftShare = fineTune ? 1 / 8 : TO_THE_LEFT;
 	const modelLeftShare = fineTune ? 1 / 5 : MODELS_TO_THE_LEFT;
-	// Within each generated kind, split the same uniform draw in half. Real and
+	// Within each generated kind, use two-thirds of the same uniform draw for emoji. Real and
 	// named validation examples keep the exact same seeds and pixels.
-	const drawEmoji = (rgba, size, rng) => recolorIcon(rgba, size, oneOf(glyphs), rng);
+	const drawEmoji = (rgba, size, rng) => {
+		const glyph = tiltEmoji(oneOf(glyphs), rng.between(-15, 15), rng.between(0.75, 1.25));
+		const style = rng.next();
+		recolorIcon(
+			rgba,
+			size,
+			glyph,
+			rng,
+			style < 0.25 ? "dark" : style < 0.5 ? "shifted" : "standard",
+		);
+	};
 	const synthetic = (from, draw, at, share, left) =>
-		paint(from, glyphs.length && at < share / 2 ? drawEmoji : draw, left, true);
+		paint(from, glyphs.length && at < (share * 2) / 3 ? drawEmoji : draw, left, true);
 	const generated = (from) => {
 		const at = next() * (drawn + threads + openwork + models);
 		if (at < drawn) return synthetic(from, drawThing, at, drawn, leftShare);
@@ -130,6 +141,9 @@ export function createExamples(
 			if (kind > 1 - AS_IT_IS) {
 				const icon = oneOf(oftenKnown(from));
 				if (icon.mask) return placeIcon(icon, side, random);
+				// A missing mask falls back to models. Split this interval separately
+				// so its entire share does not fall below the emoji cutoff.
+				if (models) return synthetic(from, drawAnyModel, 1 - kind, AS_IT_IS, modelLeftShare);
 			}
 			if (models && kind > 1 - AS_IT_IS - models)
 				return synthetic(from, drawAnyModel, 1 - AS_IT_IS - kind, models, modelLeftShare);

@@ -16,7 +16,7 @@ const MARKS = {
 	threads: ["Threads", "on threads: chains, cords, bowstrings"],
 	openwork: ["Openwork", "with openings: harps, webs, cages"],
 	models: ["Lit models", "small models with directional lighting"],
-	emoji: ["Pixel emoji", "local font · training shapes with fresh shadows"],
+	emoji: ["Pixel emoji", "local font · shapes held out of training"],
 };
 const COLUMNS = {
 	"shadow left": "shadow left",
@@ -76,7 +76,7 @@ export function marksPage(table, finders) {
 /** The made examples with the most wrong pixels. */
 const [WORST, PERCENT] = [30, (part, all) => `${Math.round((100 * part) / Math.max(1, all))}%`];
 const MADE = {
-	emoji: ["made-emoji", "pixel emoji"],
+	emoji: ["made-emoji", "held-out pixel emoji"],
 	recolored: ["made-items", "ordinary items"],
 	drawn: ["made-drawn-1", "drawn things, group 1: thin, dark, in pieces, gems"],
 	threads: ["made-drawn-2", "drawn things, group 2: on threads"],
