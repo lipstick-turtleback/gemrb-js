@@ -7,6 +7,8 @@ import { resolve } from "node:path";
 import { collectIcons } from "../examples/collect-icons.js";
 import { readIcons } from "../examples/icon-file.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
+import { splitPlain } from "../learning/trials.js";
+import { emojiIcons } from "../reports/emoji-icons.js";
 import { writeSheet } from "../reports/picture-sheet.js";
 import { drawAllKinds, drawReadmePictures } from "../reports/readme-pictures.js";
 import { OUTPUT, readArguments, run, shown } from "../settings.js";
@@ -27,8 +29,12 @@ await run(async (argv) => {
 	if (!(count > 0 && count <= 600)) throw new Error("--count is a number from 1 to 600");
 	for (const file of await drawAllKinds(resolve(OUTPUT, "examples"))) console.log(shown(file));
 	const { icons, plain } = collectIcons(await readIcons());
-	const { toLearn, example } = createExamples(icons, { plain });
+	const { train } = splitPlain(plain);
+	const glyphs = await emojiIcons(false);
+	const mixed = createExamples(icons, { plain: train, glyphs, fineTune: true, augmentReal: true });
+	const parts = createExamples(icons);
 	for (const kind of KINDS) {
+		const { toLearn, example } = kind === "mixed" ? mixed : parts;
 		const path = resolve(OUTPUT, "examples", `${kind}.png`);
 		const made = Array.from({ length: count }, (_, number) => example(toLearn, number, kind));
 		await writeSheet(path, [made.map(toPicture)], 6);

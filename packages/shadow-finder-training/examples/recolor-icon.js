@@ -66,3 +66,31 @@ export function recolorIcon(rgba, side, icon, random, palette = "standard") {
 		}
 	addBlack(rgba, side, random);
 }
+
+/** Inverse nearest-neighbor sampling retains the palette and hard alpha edge.
+ * Fit the rotated bounds inside the patch and leave the old shadow behind. */
+export function tiltIcon(icon, degrees, brightness, side) {
+	const angle = (degrees * Math.PI) / 180;
+	const c = Math.cos(angle),
+		s = Math.sin(angle);
+	const wide = icon.w * c + icon.h * Math.abs(s);
+	const high = icon.h * c + icon.w * Math.abs(s);
+	const scale = Math.min(1, side / Math.max(wide, high));
+	const w = Math.min(side, Math.ceil(wide * scale)),
+		h = Math.min(side, Math.ceil(high * scale));
+	const rgba = new Uint8ClampedArray(w * h * 4);
+	for (let y = 0; y < h; y++)
+		for (let x = 0; x < w; x++) {
+			const dx = x + 0.5 - w / 2,
+				dy = y + 0.5 - h / 2;
+			const u = Math.floor((dx * c + dy * s) / scale + icon.w / 2);
+			const v = Math.floor((dy * c - dx * s) / scale + icon.h / 2);
+			if (u < 0 || v < 0 || u >= icon.w || v >= icon.h) continue;
+			if (icon.mask?.[v * icon.w + u]) continue;
+			const from = (v * icon.w + u) * 4,
+				to = (y * w + x) * 4;
+			for (let k = 0; k < 3; k++) rgba[to + k] = icon.rgba[from + k] * brightness;
+			rgba[to + 3] = icon.rgba[from + 3];
+		}
+	return { w, h, rgba };
+}

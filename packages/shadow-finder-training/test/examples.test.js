@@ -2,17 +2,18 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { newOnes } from "../examples/collect-icons.js";
 import { drawKind, SCRIPTS } from "../examples/draw-kind.js";
 import { drawAnyModel, drawModel, MODELS } from "../examples/draw-models.js";
 import { drawOpenwork, OPENWORK } from "../examples/draw-openwork.js";
 import { drawThing, THINGS } from "../examples/draw-thing.js";
 import { drawThreads, THREADS } from "../examples/draw-threads.js";
-import { heldObjects, objects, pixelArt, tiltEmoji } from "../examples/emoji.js";
+import { heldObjects, objects, pixelArt } from "../examples/emoji.js";
 import { KNOWN, shadowByMove } from "../examples/known-shadows.js";
 import { createExamples } from "../examples/make-example.js";
 import { createRandom } from "../examples/random.js";
-import { recolorIcon } from "../examples/recolor-icon.js";
+import { recolorIcon, tiltIcon } from "../examples/recolor-icon.js";
 
 const SIDE = 40;
 /** A bright square whose own shadow the rules have marked, in the color `red`. */
@@ -414,12 +415,12 @@ test("emoji palette changes preserve the source, flat colors and dark detail", (
 	assert.deepEqual(glyph.rgba, source);
 });
 
-test("measurement reserves forty emoji that training never draws", () => {
+test("measurement reserves eighty emoji that training never draws", () => {
 	const train = objects.split(" ");
 	const held = heldObjects.split(" ");
-	assert.equal(train.length, 80);
-	assert.equal(held.length, 40);
-	assert.equal(new Set([...train, ...held]).size, 120);
+	assert.equal(train.length, 160);
+	assert.equal(held.length, 80);
+	assert.equal(new Set([...train, ...held]).size, 240);
 });
 
 test("emoji tilt stays inside the patch, scales the palette and keeps binary alpha", () => {
@@ -427,7 +428,7 @@ test("emoji tilt stays inside the patch, scales the palette and keeps binary alp
 	for (let y = 0; y < 58; y++)
 		for (let x = 0; x < 58; x++) glyph.rgba.set([100, 200, 240, 255], (y * 58 + x) * 4);
 	for (const angle of [-15, 15]) {
-		const { w, h, rgba } = tiltEmoji(glyph, angle, 1.25);
+		const { w, h, rgba } = tiltIcon(glyph, angle, 1.25, 72);
 		assert.ok(w > 58 && w <= 72 && h === w);
 		assert.equal(rgba[3], 0);
 		assert.deepEqual(
@@ -436,7 +437,7 @@ test("emoji tilt stays inside the patch, scales the palette and keeps binary alp
 		);
 		assert.ok(rgba.every((c, i) => i % 4 !== 3 || c === 0 || c === 255));
 	}
-	assert.deepEqual([...tiltEmoji(glyph, 0, 0.75).rgba.slice(0, 4)], [75, 150, 180, 255]);
+	assert.deepEqual([...tiltIcon(glyph, 0, 0.75, 72).rgba.slice(0, 4)], [75, 150, 180, 255]);
 });
 
 test("randomized emoji retain consistent labels across shifts, tints and shadow-free examples", () => {
@@ -480,4 +481,91 @@ test("items with no mask keep the same emoji share when falling back to drawings
 		total++;
 	}
 	assert.ok(total > 60 && changed / total > 0.5 && changed / total < 0.8);
+});
+
+test("tilted game items fit the patch and leave their old shadow behind", () => {
+	const source = icon("test", 100);
+	for (const angle of [-15, 0, 15]) {
+		const { rgba, w, h } = tiltIcon(source, angle, 1, 10);
+		assert.ok(w <= 10 && h <= 10);
+		let kept = 0;
+		for (let i = 0; i < rgba.length; i += 4)
+			if (rgba[i + 3]) {
+				assert.equal(rgba[i], 100);
+				kept++;
+			}
+		assert.ok(kept > 30);
+	}
+	assert.equal(
+		source.mask.reduce((sum, v) => sum + v, 0),
+		24,
+	);
+});
+
+test("regular training keeps clean negatives, recasts plain art and replaces basic drawings with real cutouts", () => {
+	const plain = [{ ...icon("sign", 80, 160), mask: null }];
+	const glyphs = [icon("symbol", 180)];
+	const options = { plain, glyphs, fineTune: true };
+	const before = createExamples(icons, options);
+	const mixed = createExamples(icons, { ...options, augmentReal: true });
+	const rng = createRandom();
+	let clean = 0,
+		cast = 0,
+		cutouts = 0;
+	for (let n = 0; n < 800; n++) {
+		rng.start(n);
+		const pick = rng.next();
+		if (pick >= 0.125 && !(pick >= 0.225 && pick < 0.275)) continue;
+		const { rgba, label } = mixed.example(mixed.toLearn, n);
+		if (pick >= 0.125) {
+			// The basic procedural slot now contains the real two-tone source
+			// with its black shadow removed before rotation.
+			const colors = new Set();
+			for (let i = 0; i < label.length; i++)
+				if (!label[i] && rgba[4 * i + 3]) colors.add(rgba[4 * i + 1]);
+			assert.equal(colors.size, 1);
+			assert.ok([...colors][0] >= 170);
+			cutouts++;
+		} else if (pick >= 0.0625) {
+			assert.equal(label.includes(1), false);
+			assert.deepEqual({ rgba, label }, before.example(before.toLearn, n));
+			clean++;
+		} else if (label.includes(1)) {
+			assert.deepEqual({ rgba, label }, mixed.example(mixed.toLearn, n));
+			cast++;
+		}
+	}
+	assert.ok(clean > 15 && cast > 15 && cutouts > 15);
+	for (const kind of ["plain", "drawn", "recolored", "openwork", "threads", "left", "models"]) {
+		const pool = kind === "plain" ? plain : mixed.toTest;
+		assert.deepEqual(mixed.example(pool, 9, kind), before.example(pool, 9, kind));
+	}
+});
+
+test("the bundled trainer can still select named objects after function renaming", async () => {
+	const { build } = await import("esbuild");
+	const { outputFiles } = await build({
+		stdin: {
+			contents:
+				'export { OPENWORK, drawOpenwork } from "./draw-openwork.js"; export { THREADS, drawThreads } from "./draw-threads.js";',
+			resolveDir: fileURLToPath(new URL("../examples/", import.meta.url)),
+		},
+		bundle: true,
+		format: "esm",
+		minifyIdentifiers: true,
+		write: false,
+	});
+	const bundled = await import(
+		`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString("base64")}`
+	);
+	assert.deepEqual(bundled.OPENWORK, OPENWORK);
+	assert.deepEqual(bundled.THREADS, THREADS);
+	for (const [draw, kind] of [
+		[bundled.drawOpenwork, "lyre"],
+		[bundled.drawThreads, "strungBow"],
+	]) {
+		const rgba = new Uint8Array(72 * 72 * 4);
+		draw(rgba, 72, createRandom(), kind);
+		assert.ok(rgba.some(Boolean));
+	}
 });

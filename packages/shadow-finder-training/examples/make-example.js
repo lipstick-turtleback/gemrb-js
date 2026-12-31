@@ -8,11 +8,9 @@
  *   3. Move the thing, mirror it, give it other colors and most often darken it, some to nearly black (recolor-icon.js).
  *   4. Paint a new shadow the way the artists did (cast-shadow.js). The pixels painted here are the answer.
  *
- * Others are drawn by the script instead of the steps 1 to 3. The games have few of them, and the network got them wrong most: 15 in a
- * hundred are thin or dark, a gem or a cloak (draw-thing.js), as many are small models with light on them (draw-models.js), eight are a
- * necklace, a strap, a bow and the like (draw-threads.js), and six a lyre, a web, a cage, a heap of bones (draw-openwork.js). One in eight
- * is an icon as it is, with the shadow the rules find, and one in eight a picture without a shadow whose dark edges look like one: a stone
- * behind a spell or a carved sign.
+ * Regular training also tilts real cutouts and casts new shadows on them. It keeps untouched shadow-free pictures as negatives.
+ * Emoji, lit models, threads and openwork supply additional shapes. Basic drawings remain in the benchmark and generated-only runs.
+ * See docs/how-it-learns.md for the sampling shares.
  *
  * On a few real icons the network was wrong though their right answer can be told (known-shadows.js). They are taken more often than others.
  *
@@ -25,9 +23,8 @@ import { drawAnyModel } from "./draw-models.js";
 import { drawOpenwork } from "./draw-openwork.js";
 import { drawThing } from "./draw-thing.js";
 import { drawThreads } from "./draw-threads.js";
-import { tiltEmoji } from "./emoji.js";
 import { createRandom } from "./random.js";
-import { recolorIcon } from "./recolor-icon.js";
+import { recolorIcon, tiltIcon } from "./recolor-icon.js";
 
 /** Pixels of an example on each side; a multiple of 8, which the network needs. */
 export const SIDE = 72;
@@ -56,7 +53,7 @@ function placeIcon({ w, h, rgba: own, mask }, side, { whole }) {
 
 /**
  * @param {object[]} icons see `chooseIcons`
- * @param {{glyphs?: object[], plain?: {w: number, h: number, rgba: Uint8Array}[], drawn?: number, threads?: number, openwork?: number, models?: number, fineTune?: boolean, side?: number, only?: "real"|"generated"}} [options] `plain` are pictures without a shadow;
+ * @param {{glyphs?: object[], plain?: {w: number, h: number, rgba: Uint8Array}[], drawn?: number, threads?: number, openwork?: number, models?: number, augmentReal?: boolean, fineTune?: boolean, side?: number, only?: "real"|"generated"}} [options] `plain` are pictures without a shadow;
  *   `only` leaves the other kind out of what is learned
  */
 export function createExamples(
@@ -67,6 +64,7 @@ export function createExamples(
 		drawn = DRAWN,
 		threads = THREADS,
 		fineTune = false,
+		augmentReal = false,
 		openwork = fineTune ? 0.12 : OPENWORK,
 		models = MODELS,
 		side = SIDE,
@@ -80,11 +78,7 @@ export function createExamples(
 	const { chance, next, whole } = random;
 	const oneOf = (list) => list[whole(0, list.length - 1)];
 
-	/** Paints a thing and its shadow. */
-	const paint = (from, draw, leftShare, isTaught = false) => {
-		const rgba = new Uint8Array(side * side * 4);
-		if (draw) draw(rgba, side, random);
-		else recolorIcon(rgba, side, oneOf(from), random);
+	const shade = (rgba, draw, leftShare, isTaught) => {
 		// only what is learned from asks for a number here: another one would change all pictures of the test
 		const isLeft = leftShare === 1 || (leftShare > 0 && chance(leftShare));
 		return {
@@ -103,6 +97,19 @@ export function createExamples(
 		};
 	};
 
+	const paint = (from, draw, leftShare, isTaught = false, kind) => {
+		const rgba = new Uint8Array(side * side * 4);
+		if (draw) draw(rgba, side, random, kind);
+		else recolorIcon(rgba, side, oneOf(from), random);
+		return shade(rgba, draw, leftShare, isTaught);
+	};
+	// Keep the artist's color relationships and dark interior lines. Only the
+	// newly cast pixels count as shadow, even on carved signs and spell icons.
+	const recast = (icon, left) => {
+		const tilted = tiltIcon(icon, random.between(-15, 15), random.between(0.85, 1.15), side);
+		return shade(placeIcon(tilted, side, random).rgba, null, left, true);
+	};
+
 	const oftenKnown = (from) => (known.length && chance(KNOWN_SHARE) ? known : from);
 
 	const leftShare = fineTune ? 1 / 8 : TO_THE_LEFT;
@@ -110,7 +117,7 @@ export function createExamples(
 	// Within each generated kind, use two-thirds of the same uniform draw for emoji. Real and
 	// named validation examples keep the exact same seeds and pixels.
 	const drawEmoji = (rgba, size, rng) => {
-		const glyph = tiltEmoji(oneOf(glyphs), rng.between(-15, 15), rng.between(0.75, 1.25));
+		const glyph = tiltIcon(oneOf(glyphs), rng.between(-15, 15), rng.between(0.75, 1.25), size);
 		const style = rng.next();
 		recolorIcon(
 			rgba,
@@ -120,8 +127,17 @@ export function createExamples(
 			style < 0.25 ? "dark" : style < 0.5 ? "shifted" : "standard",
 		);
 	};
-	const synthetic = (from, draw, at, share, left) =>
-		paint(from, glyphs.length && at < (share * 2) / 3 ? drawEmoji : draw, left, true);
+	const threadsToLearn = ["beads", "links", "strap", "bagOnCords", "strungBow", "laces"];
+	const openworkToLearn = ["lyre", "web", "shackles", "wreath", "cage"];
+	const synthetic = (from, draw, at, share, left) => {
+		if (glyphs.length && at < (share * 2) / 3) return paint(from, drawEmoji, left, true);
+		if (augmentReal && only !== "generated") {
+			if (draw === drawThing) return recast(oneOf(from), left);
+			if (draw === drawThreads) return paint(from, draw, left, true, oneOf(threadsToLearn));
+			if (draw === drawOpenwork) return paint(from, draw, left, true, oneOf(openworkToLearn));
+		}
+		return paint(from, draw, left, true);
+	};
 	const generated = (from) => {
 		const at = next() * (drawn + threads + openwork + models);
 		if (at < drawn) return synthetic(from, drawThing, at, drawn, leftShare);
@@ -137,10 +153,16 @@ export function createExamples(
 		mixed(from) {
 			if (only === "generated") return generated(from);
 			const kind = next();
-			if (kind < AS_IT_IS && plain.length) return placeIcon(oneOf(plain), side, random);
+			if (kind < AS_IT_IS && plain.length) {
+				const icon = oneOf(plain);
+				return augmentReal && kind < AS_IT_IS / 2
+					? recast(icon, leftShare)
+					: placeIcon(icon, side, random);
+			}
 			if (kind > 1 - AS_IT_IS) {
 				const icon = oneOf(oftenKnown(from));
 				if (icon.mask) return placeIcon(icon, side, random);
+				if (augmentReal) return recast(icon, leftShare);
 				// A missing mask falls back to models. Split this interval separately
 				// so its entire share does not fall below the emoji cutoff.
 				if (models) return synthetic(from, drawAnyModel, 1 - kind, AS_IT_IS, modelLeftShare);
@@ -153,7 +175,9 @@ export function createExamples(
 			if (made >= drawn + threads && made < drawn + threads + openwork)
 				return synthetic(from, drawOpenwork, made - drawn - threads, openwork, 0);
 			if (made >= 0 && made < drawn) return synthetic(from, drawThing, made, drawn, leftShare);
-			return paint(oftenKnown(from), null, leftShare, true);
+			const pool = oftenKnown(from);
+			if (augmentReal && chance(0.5)) return recast(oneOf(pool), leftShare);
+			return paint(pool, null, leftShare, true);
 		},
 		/** For the test, each kind by itself. */
 		recolored: (from) => paint(from, null, 0, fineTune),

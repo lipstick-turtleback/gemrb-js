@@ -113,6 +113,7 @@ function createTest(examples, only, held) {
  * @param {boolean} [given.dice] include soft Dice in the loss
  * @param {number} [given.seed] first training example
  * @param {number} [given.restarts] number of cycles for resumed training
+ * @param {boolean} [given.augmentReal] rotate real artwork before casting fresh shadows
  * @param {boolean} [given.edges] weight contact edges during regular training
  * @param {boolean} [given.emoji] mix rendered objects into training
  * @param {number} given.minutes
@@ -130,11 +131,12 @@ export async function learn({
 	restarts,
 	emoji = false,
 	edges = false,
+	augmentReal = false,
 	seed,
 }) {
 	await tf.ready();
 	const glyphs = emoji ? renderEmoji() : [];
-	const examples = createExamples(icons, { plain, only, fineTune: true, glyphs });
+	const examples = createExamples(icons, { plain, only, fineTune: true, glyphs, augmentReal });
 	const { toLearn, toTest, example } = examples;
 	const [model, average] = [buildModel(widths, SIDE), buildModel(widths, SIDE)];
 	if (start) setNumbers(model, start);
@@ -169,11 +171,15 @@ export async function learn({
 		numbers: model.countParams(),
 		learnsFrom: toLearn.length,
 		testedOn: toTest.length,
+		heldPlain: held?.length ?? 0,
+		batch: BATCH,
+		only,
 		best,
 	});
 	const begun = performance.now();
 	const until = begun + minutes * 60_000;
 	let step = 0;
+	let fresh = 0;
 	// bound: the clock
 	for (let last = begun; performance.now() < until; step++) {
 		const passed = (performance.now() - begun) / 60_000;
@@ -194,6 +200,7 @@ export async function learn({
 		const made = Array.from({ length: BATCH }, (_, n) =>
 			n === 0 && replay ? replay : example(toLearn, first + step * BATCH + n),
 		);
+		fresh += BATCH - (replay ? 1 : 0);
 		const batch = toTensors(made);
 		replay = step % FOLLOW === FOLLOW - 1 ? await hardest(model, batch, made) : null;
 		const wrong = optimizer.minimize(() => howWrong(model, batch, dice, edges), true);
@@ -206,7 +213,8 @@ export async function learn({
 			const news = {
 				rate: optimizer.learningRate,
 				what: "score",
-				step,
+				step: step + 1,
+				fresh,
 				loss,
 				score: now,
 				before: best,
@@ -218,5 +226,5 @@ export async function learn({
 		if (step % FOLLOW === 0) await tf.nextFrame();
 	}
 	await save(await score(average));
-	await window.tell({ what: "end", step, best });
+	await window.tell({ what: "end", step, best, fresh });
 }

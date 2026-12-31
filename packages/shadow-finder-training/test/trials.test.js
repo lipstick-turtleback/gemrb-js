@@ -17,7 +17,8 @@ test("fine-tuning cools over short trials and restarts only after two hours", ()
 
 test("validation keeps the benchmark and separates repeated plain pictures", () => {
 	const icons = Array.from({ length: 20 }, (_, i) => ({ rgba: [i] }));
-	const { train, held } = splitPlain([...icons, ...icons]);
+	const { train, held, distinct } = splitPlain([...icons, ...icons]);
+	assert.equal(distinct, 18);
 	assert.deepEqual(held, [icons[0], icons[10]]);
 	assert.equal(train.length, 36);
 	assert.ok(train.every((icon) => !held.includes(icon)));

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /** Inventory-like objects, rendered once by the training browser with its local color font. */
 export const objects =
-	"🗡️ ⚔️ 🛡️ 🏹 🪓 🔨 ⛏️ 🔑 🗝️ 🔒 🧲 ⚓ 🪝 🧭 🕯️ 🏺 🧪 💎 💍 👑 🥾 🧤 🎩 🎒 🪶 🐚 🍄 🌿 🦴 💀 🕸️ ✂️ 🔔 🪕 🎻 📜 📖 🏮 ⏳ ⚖️ 🛠️ 🔧 ⚙️ 🔩 🗜️ 🧱 🪤 🪬 📿 🔱 🪄 🔮 🧿 🧫 ⚗️ 🧴 🪔 🧯 🔦 💡 🪖 👒 👢 👞 👘 🥋 🧣 👛 👜 👓 🦋 🪲 🦂 🕷️ 🐍 🐉 🍂 🌹 🌾 🌰";
+	"🗡️ ⚔️ 🛡️ 🏹 🪓 🔨 ⛏️ 🔑 🗝️ 🔒 🧲 ⚓ 🪝 🧭 🕯️ 🏺 🧪 💎 💍 👑 🥾 🧤 🎩 🎒 🪶 🐚 🍄 🌿 🦴 💀 🕸️ ✂️ 🔔 🪕 🎻 📜 📖 🏮 ⏳ ⚖️ 🛠️ 🔧 ⚙️ 🔩 🗜️ 🧱 🪤 🪬 📿 🔱 🪄 🔮 🧿 🧫 ⚗️ 🧴 🪔 🧯 🔦 💡 🪖 👒 👢 👞 👘 🥋 🧣 👛 👜 👓 🦋 🪲 🦂 🕷️ 🐍 🐉 🍂 🌹 🌾 🌰 🦉 🦅 🦆 🐦 🦚 🦜 🐓 🦢 🐧 🦩 🐢 🦎 🐊 🐸 🐟 🐠 🐡 🦈 🦐 🦞 🐙 🦑 🐬 🐳 🐋 🐘 🦏 🐫 🐪 🐎 🐏 🐐 🦌 🐇 🐿️ 🦔 🐀 🐈 🐕 🐺 🐞 🐜 🦗 🪳 🪰 🐛 🦟 🦠 🍓 🪨 🌲 🌴 🍀 🌷 🌺 🥀 🌱 🌳 🌽 🥕 🍇 🍒 🍐 🍆 🍎 🌶️ 🧄 🥥 🥨 🍗 🥄 🍴 🔪 🥣 🫖 🍷 🍺 🍾 🧂 🧉";
 
 // These silhouettes are reserved for measurement and never sampled by training.
 export const heldObjects =
-	"🪚 🪛 🧰 🪜 🪣 🧹 🏆 🎺 🥁 🪃 🏒 🪁 🧩 🧵 🪡 🧷 🪞 🐌 🦀 🌵 🪈 🎷 🪗 🎸 🎯 🎣 🛷 🛼 🛎️ 🧺 🪙 📯 🖋️ 🖌️ 🧸 🦇 🐝 🪸 🌻 🍁";
+	"🪚 🪛 🧰 🪜 🪣 🧹 🏆 🎺 🥁 🪃 🏒 🪁 🧩 🧵 🪡 🧷 🪞 🐌 🦀 🌵 🪈 🎷 🪗 🎸 🎯 🎣 🛷 🛼 🛎️ 🧺 🪙 📯 🖋️ 🖌️ 🧸 🦇 🐝 🪸 🌻 🍁 🦃 🦤 🦦 🦨 🦡 🐅 🐖 🐂 🐑 🐁 🦒 🦓 🦛 🦧 🦬 🦣 🐲 🐩 🦪 🦥 🍍 🍊 🍉 🥦 🥑 🥐 🥖 🥚 🥬 🍌 🎀 🎁 🎭 🪆 🪑 🪟 🛏️ 🛋️ 🪥 🧼";
 
 // Long side without the shadow, at five percentiles of the 3,000 training items.
 const sizes = [25, 29, 32, 49, 58];
@@ -99,28 +99,4 @@ export function renderEmoji(symbols = objects) {
 			"No local color emoji font found. Using procedural drawings for all generated examples.",
 		);
 	return icons;
-}
-
-/** Inverse nearest-neighbor sampling retains the palette and hard alpha edge.
- * Even a 58-pixel square at 15 degrees fits the 72-pixel training patch. */
-export function tiltEmoji(icon, degrees, brightness) {
-	const angle = (degrees * Math.PI) / 180;
-	const c = Math.cos(angle),
-		s = Math.sin(angle);
-	const w = Math.ceil(icon.w * c + icon.h * Math.abs(s));
-	const h = Math.ceil(icon.h * c + icon.w * Math.abs(s));
-	const rgba = new Uint8ClampedArray(w * h * 4);
-	for (let y = 0; y < h; y++)
-		for (let x = 0; x < w; x++) {
-			const dx = x + 0.5 - w / 2,
-				dy = y + 0.5 - h / 2;
-			const u = Math.floor(dx * c + dy * s + icon.w / 2);
-			const v = Math.floor(dy * c - dx * s + icon.h / 2);
-			if (u < 0 || v < 0 || u >= icon.w || v >= icon.h) continue;
-			const from = (v * icon.w + u) * 4,
-				to = (y * w + x) * 4;
-			for (let k = 0; k < 3; k++) rgba[to + k] = icon.rgba[from + k] * brightness;
-			rgba[to + 3] = icon.rgba[from + 3];
-		}
-	return { w, h, rgba };
 }
