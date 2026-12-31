@@ -11,7 +11,19 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { detectGameType } from "../src/core/Resources/game-sources.js";
+import { GUI_SCRIPT_GAME_DIR, loadGemRBINI } from "../src/boot.js";
+import {
+	detectGameType,
+	OVERRIDE_BY_TYPE,
+	UNHARDCODED_BY_TYPE,
+} from "../src/core/Resources/game-sources.js";
+import { GUI_ART_SCALE_BY_TYPE } from "../src/data/installations.js";
+import {
+	IWDEE_GUI_ART_SCALE,
+	UNHARDCODED_BG2EE,
+	UNHARDCODED_BGEE,
+	UNHARDCODED_IWDEE,
+} from "../src/data/unhardcoded/index.js";
 
 /** A filesystem that holds exactly these names. */
 const files = (...names) => ({ existsSync: (name) => names.includes(name) });
@@ -77,4 +89,42 @@ test("a caller that asks for no report still gets the type", () => {
 	// The flag is an addition; every existing caller passes three arguments and must be unaffected.
 	assert.equal(detectGameType(files("chitin.key")), "bg2");
 	assert.equal(detectGameType(files("engine.lua"), { gameType: "bg2" }), "bg2");
+});
+
+test("the three EE installs share scripts but keep their own tables and art sizes", () => {
+	for (const [mode, tables, scale] of [
+		[0, UNHARDCODED_BGEE, undefined],
+		[1, UNHARDCODED_BG2EE, undefined],
+		[2, UNHARDCODED_IWDEE, IWDEE_GUI_ART_SCALE],
+	]) {
+		const bytes = new TextEncoder().encode(`engine_mode = ${mode}`);
+		const type = detectGameType({
+			...files("engine.lua"),
+			openSync: () => ({ size: bytes.length, readSync: () => bytes, close() {} }),
+		});
+		assert.equal(GUI_SCRIPT_GAME_DIR[type], "bg2");
+		assert.ok(UNHARDCODED_BY_TYPE[type] === tables, type);
+		assert.ok(GUI_ART_SCALE_BY_TYPE[type] === scale, type);
+		assert.ok(OVERRIDE_BY_TYPE[type]["itemtype.2da"], type);
+	}
+});
+
+test("unknown game names cannot inherit a resource pack or script alias", () => {
+	for (const type of ["constructor", "__proto__", "toString"]) {
+		for (const index of [
+			OVERRIDE_BY_TYPE,
+			UNHARDCODED_BY_TYPE,
+			GUI_SCRIPT_GAME_DIR,
+			GUI_ART_SCALE_BY_TYPE,
+		])
+			assert.equal(index[type], undefined);
+		const warnings = [];
+		const ini = loadGemRBINI(type, {
+			warning: (message) => warnings.push(message),
+			message() {},
+			getLevel: () => 0,
+		});
+		assert.ok(ini);
+		assert.ok(warnings.length);
+	}
 });

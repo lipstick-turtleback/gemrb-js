@@ -57,13 +57,9 @@ const uncommented = (text) => text.replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm
  */
 const GAME_NAMES = new Map(
 	Object.entries({
-		"packages/engine/src/core/Resources/game-sources.js": {
-			most: 5,
-			why: "the game-type registry itself: the names are the keys of the table it chooses from, plus the one `bg2ee` the detector answers with, spelled once",
-		},
-		"packages/engine/src/boot.js": {
-			most: 5,
-			why: "the guards that refuse a folder that is not the game it claims, naming which one is missing",
+		"packages/engine/src/data/installations.js": {
+			most: 7,
+			why: "GUI directory aliases and fallback identities in the installation registry",
 		},
 		"packages/engine/src/plugins/GAMImporter/GAMImporter.js": {
 			most: 2,

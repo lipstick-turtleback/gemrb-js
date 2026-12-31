@@ -380,3 +380,11 @@ are the ones the sheet and the audit above prove headlessly.
 One log line was accepted on the way (rule 12): a headless boot has no window manager, so
 `GemRB.LoadWindow` answers null for the load screen's `guils` window and the guard says so once —
 `known-issues.md` now has the row, so it is not re-dug.
+
+## 2026-12-31 · One installation registry
+
+Keep the vendored packs and the indexes that select them together in engine data.
+This lets boot and the search path use the same installation choices without
+importing GUI scripts into core. The public indexes remain available at their
+existing entry points. See [game profiles](../../packages/engine-docs/mechanics/runtime/game-profiles.md)
+and the [dispatch review](archive/audits/audit-installation-dispatch-2026-12-31.md).

@@ -8,6 +8,14 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-31T10:30Z · Installation dispatch
+
+[Review](archive/audits/audit-installation-dispatch-2026-12-31.md) · [game profiles](../../packages/engine-docs/mechanics/runtime/game-profiles.md)
+
+| id            | sev | port location                       | oracle cite             | finding                                                                                                                                                                 | status                                                         |
+| ------------- | --- | ----------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| INSTALLTYPE-1 | P4  | resources · `data/installations.js` | `Interface.cpp:347–399` | Unknown types could select inherited properties in four indexes, bypassing the fallback in loadGemRBINI. Checked the three target modes through pack and GUI selection. | fixed 2026-12-31 (`game-identity-is-read-not-guessed.test.js`) |
+
 ## 2026-12-31T12:30Z · Round 2026-12-31 · a missing film is one line, not a 404 (moved from the live ledger, rule 18)
 
 [iwd:ee game-over picture](../../tests/pictures/approved/iwdee-game-over.webp) · [known issues](verification/known-issues.md)

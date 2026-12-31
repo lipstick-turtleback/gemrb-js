@@ -399,11 +399,11 @@ import { loadAreaSearchmap } from "./core/Video/AreaView.js";
 import { setVideoDriver, VideoDriver } from "./core/Video/Video.js";
 import { GAMVersion } from "./core/versions.js";
 import {
-	IWDEE_GUI_ART_SCALE,
-	PSTEE_GUI_ART_SCALE,
-	UNHARDCODED_BG2,
-	UNHARDCODED_SHARED,
-} from "./data/unhardcoded/index.js";
+	CLASSIC_FALLBACK,
+	GUI_ART_SCALE_BY_TYPE,
+	GUI_SCRIPT_GAME_DIR,
+} from "./data/installations.js";
+import { UNHARDCODED_SHARED } from "./data/unhardcoded/index.js";
 import * as ActionsWindowGui from "./GUIScripts/ActionsWindow.js";
 import * as AutodetectBg2Gui from "./GUIScripts/Autodetect.js";
 import { isBg2Demo } from "./GUIScripts/Autodetect.js";
@@ -663,16 +663,6 @@ const GUI_SCRIPT_MODULES = Object.freeze({
 });
 
 /**
- * GameType → the GUIScripts directory that game uses (GUIScript.cpp:13253–13261).
- *
- * Upstream puts the generic `GUIScripts/` directory on `sys.path` first and then inserts the
- * game's own directory BEFORE it, so a game-specific file wins over the shared one. Three game
- * types share another game's directory: `how` uses `iwd`, and both `bg2ee` and `bgee` use `bg2`
- * (their scripts are the BG2 ones).
- */
-// iwdee (r2275, port extension): IWD:EE's CHUs are the EE (BG2-layout) windows, so it takes
-// the bg2 scripts exactly like bgee; upstream has no mapping for it (GUIScript.cpp:13241–13242).
-/**
  * fx_set_panic_state's flight (FXOpcodes.cpp:1903–1923), "a simplified Actor::Panic": deselect,
  * the panic verbal, then a round-long RunAwayFrom (IWD map dimensions) / RunAwayFromNoInterrupt
  * from the caster, or RandomWalk without one, marked int2Parameter = 1 so the next round's copy
@@ -728,16 +718,7 @@ export function panicFleeCore(target, caster, deps) {
 	target.addActionInFront(action);
 }
 
-export const GUI_SCRIPT_GAME_DIR = Object.freeze({
-	how: "iwd",
-	bg2ee: "bg2",
-	bgee: "bg2",
-	iwdee: "bg2",
-	// Port extension (decisions.md 2026-12-14): PST:EE ships the classic PST CHU packs, so it
-	// runs the pst scripts, as how runs iwd's. Upstream would look for GUIScripts/pstee, which
-	// does not exist (GUIScript.cpp:13248–13254).
-	pstee: "pst",
-});
+export { GUI_SCRIPT_GAME_DIR };
 
 /**
  * The per-game GUIScript tables, tried before the generic one (`sys.path` order,
@@ -2586,20 +2567,6 @@ export function createAnimationRateLookup(gameType, scheduler) {
 }
 
 /**
- * Port addition (r2303, IWE-2; decisions.md): per game type, the GUI BAMs shipped at an
- * integer multiple of their CHU size, which the resource cache scales down once
- * (`AnimationFactory.scaleFramesDown`).
- */
-const GUI_ART_SCALE_BY_TYPE = Object.freeze({
-	iwdee: IWDEE_GUI_ART_SCALE,
-	pstee: PSTEE_GUI_ART_SCALE,
-});
-
-/**
- * LoadGemRBINI (Interface.cpp:1498–1609) feature half: for a GameType, parse the vendored
- * `unhardcoded/<gameType>/gemrb.ini` for feature and cursor resource names.
- */
-/**
  * Interface::GameNameResRef (Interface.cpp:485–489) — INIConfig with its extension chopped
  * (`torment.ini` → `torment`, `icewind2.ini` → `icewind2`), which is the base name of every
  * GAM/SAV/BMP the save layer reads and writes (Interface.cpp:2546, :3832) and what
@@ -2648,10 +2615,10 @@ export function loadGemRBINI(gameType, logger = mainLogger, scheduler = null) {
 			logger,
 			LOG_LEVEL.WARNING,
 			"Core",
-			`No vendored unhardcoded/${gameType}/gemrb.ini; using unhardcoded/bg2's setup`,
+			`No vendored unhardcoded/${gameType}/gemrb.ini; using unhardcoded/${CLASSIC_FALLBACK}'s setup`,
 		);
 	}
-	const text = (set ?? UNHARDCODED_BG2)["gemrb.ini"];
+	const text = (set ?? UNHARDCODED_BY_TYPE[CLASSIC_FALLBACK])["gemrb.ini"];
 	if (typeof text !== "string") {
 		// upstream ThrowException("could not open gemrb.ini")
 		throw new Error(`could not open gemrb.ini for game type ${gameType}`);
