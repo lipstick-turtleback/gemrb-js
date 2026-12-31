@@ -2,7 +2,8 @@
 import { resolve } from "node:path";
 import { build } from "esbuild";
 import { chromium } from "playwright";
-/** Use the training browser's local font, keeping its pixels out of the repository. */
+import { loadNoto } from "../learning/noto.js";
+/** Transfer compact pixel buffers in bounded batches to avoid serializing millions of numbers. */
 export async function emojiIcons(held) {
 	const bundle = await build({
 		entryPoints: [resolve(import.meta.dirname, "../examples/emoji.js")],
@@ -15,15 +16,28 @@ export async function emojiIcons(held) {
 	try {
 		const page = await browser.newPage();
 		page.on("console", (message) => console.log(message.text()));
+		await loadNoto(page);
 		await page.addScriptTag({ content: bundle.outputFiles[0].text });
-		const icons = await page.evaluate(
-			(held) =>
-				window.emoji
-					.renderEmoji(held ? window.emoji.heldObjects : window.emoji.objects)
-					.map(({ w, h, rgba }) => ({ w, h, rgba: Array.from(rgba) })),
-			held,
-		);
-		return icons.map(({ w, h, rgba }) => ({ w, h, rgba: Uint8Array.from(rgba) }));
+		const counts = await page.evaluate((held) => {
+			const { renderSources, objects, heldObjects } = window.emoji;
+			window.pools = renderSources(held ? heldObjects : objects);
+			return { local: window.pools.local.length, noto: window.pools.noto.length };
+		}, held);
+		const pools = { local: [], noto: [] };
+		for (const [font, count] of Object.entries(counts)) {
+			for (let i = 0; i < count; i += 100) {
+				const batch = await page.evaluate(
+					({ font, i }) =>
+						window.pools[font]
+							.slice(i, i + 100)
+							.map(({ w, h, rgba }) => ({ w, h, rgba: btoa(String.fromCharCode(...rgba)) })),
+					{ font, i },
+				);
+				for (const { w, h, rgba } of batch)
+					pools[font].push({ w, h, rgba: Buffer.from(rgba, "base64"), font });
+			}
+		}
+		return pools;
 	} finally {
 		await browser.close();
 	}

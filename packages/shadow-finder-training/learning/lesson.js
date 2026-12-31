@@ -9,7 +9,7 @@
 
 import { CHANNELS, seen } from "@gemrb-js/shadow-finder/network";
 import * as tf from "@tensorflow/tfjs";
-import { renderEmoji } from "../examples/emoji.js";
+import { renderSources } from "../examples/emoji.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
 import { shareOf } from "./average.js";
 import { buildModel, getNumbers, setNumbers } from "./model.js";
@@ -135,8 +135,15 @@ export async function learn({
 	seed,
 }) {
 	await tf.ready();
-	const glyphs = emoji ? renderEmoji() : [];
-	const examples = createExamples(icons, { plain, only, fineTune: true, glyphs, augmentReal });
+	const { local: glyphs, noto } = emoji ? renderSources() : { local: [], noto: [] };
+	const examples = createExamples(icons, {
+		plain,
+		only,
+		fineTune: true,
+		glyphs,
+		noto,
+		augmentReal,
+	});
 	const { toLearn, toTest, example } = examples;
 	const [model, average] = [buildModel(widths, SIDE), buildModel(widths, SIDE)];
 	if (start) setNumbers(model, start);
@@ -167,6 +174,7 @@ export async function learn({
 	await window.tell({
 		what: "start",
 		glyphs: glyphs.length,
+		noto: noto.length,
 		device: tf.getBackend(),
 		numbers: model.countParams(),
 		learnsFrom: toLearn.length,

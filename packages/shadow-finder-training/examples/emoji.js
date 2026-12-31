@@ -1,7 +1,57 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 /** Inventory-like objects, rendered once by the training browser with its local color font. */
-export const objects =
-	"🗡️ ⚔️ 🛡️ 🏹 🪓 🔨 ⛏️ 🔑 🗝️ 🔒 🧲 ⚓ 🪝 🧭 🕯️ 🏺 🧪 💎 💍 👑 🥾 🧤 🎩 🎒 🪶 🐚 🍄 🌿 🦴 💀 🕸️ ✂️ 🔔 🪕 🎻 📜 📖 🏮 ⏳ ⚖️ 🛠️ 🔧 ⚙️ 🔩 🗜️ 🧱 🪤 🪬 📿 🔱 🪄 🔮 🧿 🧫 ⚗️ 🧴 🪔 🧯 🔦 💡 🪖 👒 👢 👞 👘 🥋 🧣 👛 👜 👓 🦋 🪲 🦂 🕷️ 🐍 🐉 🍂 🌹 🌾 🌰 🦉 🦅 🦆 🐦 🦚 🦜 🐓 🦢 🐧 🦩 🐢 🦎 🐊 🐸 🐟 🐠 🐡 🦈 🦐 🦞 🐙 🦑 🐬 🐳 🐋 🐘 🦏 🐫 🐪 🐎 🐏 🐐 🦌 🐇 🐿️ 🦔 🐀 🐈 🐕 🐺 🐞 🐜 🦗 🪳 🪰 🐛 🦟 🦠 🍓 🪨 🌲 🌴 🍀 🌷 🌺 🥀 🌱 🌳 🌽 🥕 🍇 🍒 🍐 🍆 🍎 🌶️ 🧄 🥥 🥨 🍗 🥄 🍴 🔪 🥣 🫖 🍷 🍺 🍾 🧂 🧉";
+export const objects = [
+	"🗡️ ⚔️ 🛡️ 🏹 🪓 🔨 ⛏️ 🔑 🗝️ 🔒",
+	"🧲 ⚓ 🪝 🧭 🕯️ 🏺 🧪 💎 💍 👑",
+	"🥾 🧤 🎩 🎒 🪶 🐚 🍄 🌿 🦴 💀",
+	"🕸️ ✂️ 🔔 🪕 🎻 📜 📖 🏮 ⏳ ⚖️",
+	"🛠️ 🔧 ⚙️ 🔩 🗜️ 🧱 🪤 🪬 📿 🔱",
+	"🪄 🔮 🧿 🧫 ⚗️ 🧴 🪔 🧯 🔦 💡",
+	"🪖 👒 👢 👞 👘 🥋 🧣 👛 👜 👓",
+	"🦋 🪲 🦂 🕷️ 🐍 🐉 🍂 🌹 🌾 🌰",
+	"🦉 🦅 🦆 🐦 🦚 🦜 🐓 🦢 🐧 🦩",
+	"🐢 🦎 🐊 🐸 🐟 🐠 🐡 🦈 🦐 🦞",
+	"🐙 🦑 🐬 🐳 🐋 🐘 🦏 🐫 🐪 🐎",
+	"🐏 🐐 🦌 🐇 🐿️ 🦔 🐀 🐈 🐕 🐞",
+	"🐜 🦗 🪳 🪰 🐛 🦟 🦠 🍓 🪨 🌲",
+	"🌴 🍀 🌷 🌺 🥀 🌱 🌳 🌽 🥕 🍇",
+	"🍒 🍐 🍆 🍎 🌶️ 🧄 🥥 🥨 🍗 🔪",
+	"🥣 🫖 🍷 🍺 🍾 🧂 🧉 🪵 🪷 🪻",
+	"🪴 🍃 🌼 🌸 💐 🎋 🎍 🌂 ☂️ ☔",
+	"⛱️ 🌙 🌞 🌟 ☀️ ⭐ ☄️ 🌍 🌕 🪐",
+	"🌈 🌊 🌪️ 🔥 💧 ❄️ ⚡ 🌋 ⛰️ 🏔️",
+	"⛺ 🏕️ 🛖 🏠 🏰 🏯 🗿 🪽 🪿 🪼",
+	"🪱 🪹 🪺 🫎 🫏 🐃 🐄 🐆 🐒 🐔",
+	"🐗 🐣 🐤 🐨 🐭 🐮 🐯 🐰 🐱 🐴",
+	"🐵 🐶 🐷 🐹 🐻 🐼 🕊️ 🦁 🦄 🦊",
+	"🦍 🦕 🦖 🦘 🦙 🦝 🦫 🦭 🍅 🍈",
+	"🍋 🍏 🍑 🥒 🥔 🥜 🥝 🥭 🧅 🫐",
+	"🫑 🫒 🫘 🫚 🫛 🍖 🥩 🍠 🥓 🍞",
+	"🥯 🥞 🍯 🧀 🧈 🥛 🥂 🥃 🍳 🍵",
+	"🍶 🍸 🍹 🍻 🍼 🍲 🍜 🍚 🍘 🍙",
+	"🍡 🍢 🍣 🍤 🍥 🍬 🍭 🍮 🍰 🍪",
+	"🍫 🥧 🥟 🥠 🧁 🧇 🧊 🥘 🥗 🥙",
+	"🥢 🥡 🥫 🫓 🫔 🫕 🫙 🎂 🎃 🎄",
+	"🎈 🎉 🎊 🎏 🎐 🎓 🎖️ 🎗️ 🎙️ 🎤",
+	"🎨 🎪 🎲 🎳 🎹 🎽 🎾 🎿 🏀 🏅",
+	"🏈 🏉 🏏 🏑 🏓 🏵️ 🏷️ 🏸 🥊 🥌",
+	"🥍 🥎 🥏 ⚾ ⛸️ ⛳ 🪀 🪂 🪅 🪇",
+	"🪘 🦯 🦺 👔 👕 👖 👗 👚 👝 👟",
+	"👠 👡 🕶️ 🧢 🧥 🧦 🥿 🥻 🥼 🥽",
+	"🩰 🩴 🪭 🪮 🧳 🧶 🪢 🪒 🪠 🧽",
+	"🧻 🧮 🧬 🪦 🪧 🪩 🕰️ ⌚ ⏰ ⏱️",
+	"⏲️ ⌛ ☎️ 💄 💉 💊 💌 💣 💰 💼",
+	"💸 💳 💴 📚 📕 📓 📒 📋 📌 📍",
+	"📎 📏 📐 📝 📡 📢 📣 📦 📮 📷",
+	"📻 📽️ 🔋 🔍 🔐 🔓 🔖 🔗 🔬 🔭",
+	"🕎 🖇️ 🖊️ 🖍️ 🖼️ 🗑️ 🗞️ 🗺️ 🗼 🗽",
+	"⛵ 🛶 🚲 🛞 🛟 ⚰️ ⚱️ ⚒️ ⛓️ 🛢️",
+	"🛒 🚪 🚿 🛁 🛍️ 🧨 🩺 🩼 🩸 🦷",
+	"🫀 🫁 🧠 👁️ 👂 👃 ✋ ✊ 👹 👺",
+	"👻 👽 🤖 🧙 🧚 🧛 🧜 🧝 🧞 🧟",
+	"☃️ ⛄ ⛩️ 🛕 🕌 ⛪ 🏛️ 🏚️ 🔰 🕹️",
+	"🎮 🎥 💽 📀 📁 📂 🍿 🍕 🍔 🍟",
+].join(" ");
 
 // These silhouettes are reserved for measurement and never sampled by training.
 export const heldObjects =
@@ -52,14 +102,17 @@ export function pixelArt(rgba) {
 		}
 }
 
-export function renderEmoji(symbols = objects) {
+export function renderEmoji(symbols = objects, font = "local") {
 	const side = 160;
 	const source = new OffscreenCanvas(side, side);
 	const ctx = source.getContext("2d", { willReadFrequently: true });
 	const small = new OffscreenCanvas(side, side).getContext("2d", { willReadFrequently: true });
 	small.imageSmoothingQuality = "high";
 	const icons = [];
-	ctx.font = '112px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
+	ctx.font =
+		font === "noto"
+			? '112px "Training Noto"'
+			: '112px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 	ctx.textAlign = "center";
 	ctx.textBaseline = "middle";
 	for (const glyph of symbols.split(" ")) {
@@ -79,7 +132,7 @@ export function renderEmoji(symbols = objects) {
 				right = Math.max(right, x);
 				bottom = Math.max(bottom, y);
 			}
-		if (!color) continue;
+		if (right < 0 || (!color && font === "local")) continue;
 
 		const width = right - left + 1,
 			height = bottom - top + 1;
@@ -91,12 +144,16 @@ export function renderEmoji(symbols = objects) {
 			small.drawImage(source, left, top, width, height, 0, 0, w, h);
 			const rgba = small.getImageData(0, 0, w, h).data;
 			pixelArt(rgba);
-			icons.push({ w, h, rgba });
+			icons.push({ w, h, rgba, font });
 		}
 	}
-	if (!icons.length)
-		console.warn(
-			"No local color emoji font found. Using procedural drawings for all generated examples.",
-		);
+	if (!icons.length) console.warn(`No color glyphs from ${font}`);
 	return icons;
+}
+
+export function renderSources(symbols = objects) {
+	const local = renderEmoji(symbols);
+	const noto = renderEmoji(symbols, "noto");
+	if (!noto.length) throw new Error("Noto Color Emoji rendered no objects");
+	return { local, noto };
 }

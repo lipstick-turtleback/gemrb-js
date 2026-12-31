@@ -4,6 +4,8 @@ import { resolve } from "node:path";
 import { build } from "esbuild";
 import { chromium } from "playwright";
 
+import { loadNoto } from "./noto.js";
+
 async function bundleLesson() {
 	const { outputFiles } = await build({
 		entryPoints: [resolve(import.meta.dirname, "lesson.js")],
@@ -31,6 +33,7 @@ export async function runLesson(given, { save, tell, log }) {
 	try {
 		const page = await browser.newPage();
 		page.on("console", (message) => log(message.text()));
+		if (given.emoji) await loadNoto(page);
 		await page.addScriptTag({ content });
 		await page.exposeFunction("save", save);
 		await page.exposeFunction("tell", tell);

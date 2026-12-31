@@ -75,8 +75,8 @@ await run(async (argv) => {
 					// now its score is known, and nothing is saved before this is done
 					const copy = await backUp(network, news.best);
 					if (copy) console.log(fact("backup", shown(copy)));
-					if (news.glyphs)
-						console.log(fact("emoji", `${news.glyphs} renders from local color emoji`));
+					if (news.noto)
+						console.log(fact("emoji", `${news.glyphs} local + ${news.noto} Noto renders`));
 					console.log(startLines({ ...news, distinct }, minutes, restarts));
 				}
 				if (news.what === "restart")

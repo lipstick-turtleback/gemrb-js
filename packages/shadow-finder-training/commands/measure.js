@@ -1,46 +1,39 @@
 /** `npm run measure`: how good is the network? README.md says what the numbers and the pictures mean. */
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { rm } from "node:fs/promises";
+import { rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { findShadow } from "@gemrb-js/shadow-finder";
-import { withShadow } from "../examples/collect-icons.js";
+import { collectIcons, withShadow } from "../examples/collect-icons.js";
 import { readIcons } from "../examples/icon-file.js";
 import { createExamples, SIDE } from "../examples/make-example.js";
+import { splitPlain } from "../learning/trials.js";
 import { emojiIcons } from "../reports/emoji-icons.js";
 import { chooseHardIcons, chooseSpellsAndSigns } from "../reports/hard-icons.js";
 import { writePages } from "../reports/labeled-pictures.js";
 import { createMarks, kindOf } from "../reports/marks.js";
-import { madePages, marksPage, realPages } from "../reports/measured-pages.js";
+import { madePages, marksPage, realPages, reviewPage } from "../reports/measured-pages.js";
 import { runNetworks } from "../reports/run-networks.js";
 import { filesOf, IN_GAME, networkToMeasure, readArguments, run, shown } from "../settings.js";
 
-/** How many examples of each kind. Only the first count in "all", so that marks can be compared with older ones. */
-const COUNTS = { recolored: 600, drawn: 150, left: 150, threads: 150, openwork: 150, models: 150 };
-/** What the others are called in the table. */
-const GROUPS = {
-	emoji: ["emoji"],
-	drawn: ["drawn"],
-	left: ["to the left"],
-	threads: ["threads"],
-	openwork: ["openwork"],
-	models: ["models"],
-};
-
-/**
- * Made-up examples from icons it never learned from: the right answer is known for every pixel. The last of `networks` is the one to measure.
- * @returns {Promise<Record<string, string|null>>} pages with the marks and with the worst mistakes
- */
-async function measureExamples(items, networks) {
-	const glyphs = await emojiIcons(true);
-	const { toTest, example } = createExamples(items, { glyphs });
-	const kinds = Object.entries(COUNTS).flatMap(([kind, count]) => Array(count).fill(kind));
-	if (glyphs.length) kinds.push(...Array(150).fill("emoji"));
-	const examples = kinds.map((kind, number) => ({
-		...example(toTest, number, kind),
-		kind,
-		w: SIDE,
-		h: SIDE,
-	}));
+/** Preserve the original 600-item benchmark separately. Mixed samples
+ * use the training split, with the held-out game and emoji pools only. */
+async function measureExamples(games, items, networks) {
+	const { icons, plain } = collectIcons(games);
+	const { held } = splitPlain(plain);
+	const { local: glyphs, noto } = await emojiIcons(true);
+	const mixed = createExamples(icons, {
+		glyphs,
+		noto,
+		plain: held,
+		augmentReal: true,
+		fineTune: true,
+	});
+	const examples = Array.from({ length: 10 }, (_, i) =>
+		mixed.hundred(mixed.toTest, 9300000 + 100 * i),
+	).flat();
+	const { toTest, example } = createExamples(items);
+	for (let i = 0; i < 600; i++)
+		examples.push({ ...example(toTest, i, "recolored"), w: SIDE, h: SIDE });
 	const answers = await runNetworks(Object.values(networks), examples);
 	const table = new Map();
 	const add = (name, one, mask) => {
@@ -50,16 +43,19 @@ async function measureExamples(items, networks) {
 	for (const [n, one] of examples.entries()) {
 		const found = Object.keys(networks).map((name, i) => [name, answers[n][i].mask]);
 		found.push(["the rules", findShadow(one.rgba, SIDE, SIDE)]);
-		const groups = GROUPS[one.kind] ?? ["all", kindOf(one)];
+		const groups = one.source ? ["mix", one.source] : ["all", kindOf(one)];
 		for (const [name, mask] of found)
 			for (const group of groups) add(`${group}, ${name}`, one, mask);
 	}
 	const rows = [...table].sort(([a], [b]) => (a < b ? -1 : 1));
 	console.table(Object.fromEntries(rows.map(([name, marks]) => [name, marks.row()])));
-	const answered = examples.map((one, n) => ({ ...one, mask: answers[n].at(-1).mask }));
+	const answered = examples
+		.map((one, n) => ({ ...one, mask: answers[n].at(-1).mask }))
+		.filter((one) => one.source);
+	const summary = marksPage(table, ["the rules", ...Object.keys(networks)]);
 	return {
-		"0-marks": marksPage(table, ["the rules", ...Object.keys(networks)]),
-		...madePages(answered),
+		pages: { "0-marks": summary, ...madePages(answered) },
+		html: reviewPage(summary, answered),
 	};
 }
 
@@ -82,19 +78,33 @@ await run(async (argv) => {
 	console.log(
 		isInGame ? "The network in the game" : `${shown(network)}, beside the one in the game`,
 	);
-	const [game] = await readIcons();
+	const games = await readIcons();
+	const [game] = games;
 	const items = withShadow(game.items);
-	const made = await measureExamples(
+	const { pages, html } = await measureExamples(
+		games,
 		items,
 		isInGame ? { "in the game": IN_GAME } : { "in the game": IN_GAME, new: network },
 	);
 	const others = withShadow([...game.signs, ...game.spells]);
 	const real = await lookAtRealIcons(items, others, network);
 	const folder = filesOf(args).measured;
-	// their names until 2026-12-26
-	for (const old of ["hard-icons.png", "spells-and-signs.png"])
-		await rm(resolve(folder, old), { force: true });
-	console.log("Look at these; each says what it shows:");
-	for (const file of await writePages(folder, { ...made, ...real }))
-		console.log(`  ${shown(file)}`);
+	console.log("Quality reports");
+	for (const file of await writePages(folder, { ...pages, ...real })) console.log(shown(file));
+	const index = resolve(folder, "index.html");
+	await writeFile(index, html);
+	console.log(shown(index));
+	// Retire only old generated files once the new report has been written.
+	for (const old of [
+		"hard-icons",
+		"spells-and-signs",
+		"1-made-drawn-1",
+		"1-made-drawn-2",
+		"1-made-drawn-3",
+		"1-made-drawn-4",
+		"1-made-emoji",
+		"1-made-items",
+		"1-made-left",
+	])
+		await rm(resolve(folder, `${old}.png`), { force: true });
 });

@@ -8,7 +8,7 @@ import { resolve } from "node:path";
 import { chromium } from "playwright";
 import { encodePng, GROUND } from "./png.js";
 
-const STYLE = `
+export const STYLE = `
 	body { margin: 0; background: #fff; color: #1f2328; font: 17px/1.35 system-ui, sans-serif; }
 	main { padding: 16px; }
 	img { display: block; image-rendering: pixelated; border-radius: 6px; }

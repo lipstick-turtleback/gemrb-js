@@ -19,25 +19,56 @@ const KINDS = ["mixed", "recolored", "drawn", "threads", "openwork", "models", "
 const toPicture = ({ rgba, label }) => ({ rgba, w: SIDE, h: SIDE, masks: [null, label] });
 
 await run(async (argv) => {
-	const args = readArguments(argv, { count: "120", readme: false });
+	const args = readArguments(argv, { count: "100", readme: false });
 	if (args.readme) {
 		const files = await drawReadmePictures(resolve(import.meta.dirname, "../docs"));
 		for (const file of files) console.log(shown(file));
 		return;
 	}
 	const count = Number(args.count);
-	if (!(count > 0 && count <= 600)) throw new Error("--count is a number from 1 to 600");
+	if (!(Number.isInteger(count) && count > 0 && count <= 600))
+		throw new Error("--count is a number from 1 to 600");
 	for (const file of await drawAllKinds(resolve(OUTPUT, "examples"))) console.log(shown(file));
 	const { icons, plain } = collectIcons(await readIcons());
 	const { train } = splitPlain(plain);
-	const glyphs = await emojiIcons(false);
-	const mixed = createExamples(icons, { plain: train, glyphs, fineTune: true, augmentReal: true });
+	const { local: glyphs, noto } = await emojiIcons(false);
+	const mixed = createExamples(icons, {
+		plain: train,
+		glyphs,
+		noto,
+		fineTune: true,
+		augmentReal: true,
+	});
 	const parts = createExamples(icons);
 	for (const kind of KINDS) {
 		const { toLearn, example } = kind === "mixed" ? mixed : parts;
 		const path = resolve(OUTPUT, "examples", `${kind}.png`);
-		const made = Array.from({ length: count }, (_, number) => example(toLearn, number, kind));
-		await writeSheet(path, [made.map(toPicture)], 6);
+		const seed = Date.now() % 1e9;
+		const made =
+			kind === "mixed"
+				? Array.from({ length: Math.ceil(count / 100) }, (_, i) =>
+						mixed.hundred(toLearn, seed + 100 * i),
+					)
+						.flat()
+						.slice(0, count)
+				: Array.from({ length: count }, (_, number) => example(toLearn, number, kind));
+		if (kind === "mixed") {
+			const preview = resolve(OUTPUT, "examples", "training-mix.png");
+			await writeSheet(
+				preview,
+				[made.map(({ rgba }) => ({ rgba, w: SIDE, h: SIDE, masks: [null] }))],
+				10,
+			);
+			console.log(
+				shown(preview),
+				"seed",
+				seed,
+				Object.fromEntries(
+					Object.entries(Object.groupBy(made, (one) => one.source)).map(([k, v]) => [k, v.length]),
+				),
+			);
+		}
+		await writeSheet(path, [made.map(toPicture)], kind === "mixed" ? 5 : 6);
 		console.log(shown(path));
 	}
 });

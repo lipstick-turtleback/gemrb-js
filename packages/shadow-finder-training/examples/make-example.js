@@ -28,6 +28,9 @@ import { recolorIcon, tiltIcon } from "./recolor-icon.js";
 
 /** Pixels of an example on each side; a multiple of 8, which the network needs. */
 export const SIDE = 72;
+export const MIX = { game: 55, local: 18, noto: 18, procedural: 9 };
+const sources = Object.entries(MIX).flatMap(([name, n]) => Array(n).fill(name));
+
 /** The share of things that the script draws, of those on threads, of those with openings and of models, which it draws too. */
 export const DRAWN = 0.15;
 const [THREADS, OPENWORK, MODELS] = [0.08, 0.06, 0.15];
@@ -53,7 +56,7 @@ function placeIcon({ w, h, rgba: own, mask }, side, { whole }) {
 
 /**
  * @param {object[]} icons see `chooseIcons`
- * @param {{glyphs?: object[], plain?: {w: number, h: number, rgba: Uint8Array}[], drawn?: number, threads?: number, openwork?: number, models?: number, augmentReal?: boolean, fineTune?: boolean, side?: number, only?: "real"|"generated"}} [options] `plain` are pictures without a shadow;
+ * @param {{glyphs?: object[], noto?:object[], plain?: {w: number, h: number, rgba: Uint8Array}[], drawn?: number, threads?: number, openwork?: number, models?: number, augmentReal?: boolean, fineTune?: boolean, side?: number, only?: "real"|"generated"}} [options] `plain` are pictures without a shadow;
  *   `only` leaves the other kind out of what is learned
  */
 export function createExamples(
@@ -61,6 +64,7 @@ export function createExamples(
 	{
 		plain = [],
 		glyphs = [],
+		noto = [],
 		drawn = DRAWN,
 		threads = THREADS,
 		fineTune = false,
@@ -110,14 +114,13 @@ export function createExamples(
 		return shade(placeIcon(tilted, side, random).rgba, null, left, true);
 	};
 
-	const oftenKnown = (from) => (known.length && chance(KNOWN_SHARE) ? known : from);
+	const oftenKnown = (from) =>
+		from === toLearn && known.length && chance(KNOWN_SHARE) ? known : from;
 
 	const leftShare = fineTune ? 1 / 8 : TO_THE_LEFT;
 	const modelLeftShare = fineTune ? 1 / 5 : MODELS_TO_THE_LEFT;
-	// Within each generated kind, use two-thirds of the same uniform draw for emoji. Real and
-	// named validation examples keep the exact same seeds and pixels.
-	const drawEmoji = (rgba, size, rng) => {
-		const glyph = tiltIcon(oneOf(glyphs), rng.between(-15, 15), rng.between(0.75, 1.25), size);
+	const emojiPainter = (pool) => (rgba, size, rng) => {
+		const glyph = tiltIcon(oneOf(pool), rng.between(-15, 15), rng.between(0.75, 1.25), size);
 		const style = rng.next();
 		recolorIcon(
 			rgba,
@@ -127,15 +130,35 @@ export function createExamples(
 			style < 0.25 ? "dark" : style < 0.5 ? "shifted" : "standard",
 		);
 	};
+	const drawEmoji = emojiPainter(glyphs.length ? glyphs : noto);
+	const drawNoto = emojiPainter(noto.length ? noto : glyphs);
 	const threadsToLearn = ["beads", "links", "strap", "bagOnCords", "strungBow", "laces"];
 	const openworkToLearn = ["lyre", "web", "shackles", "wreath", "cage"];
+	// Production and reports use the same source-specific samplers. A report
+	// chooses exact counts, while the trainer samples independently each step.
+	const sample = (from, source) => {
+		if (source === "game") {
+			const at = next() * MIX.game;
+			if (at < 12.5 && plain.length) {
+				const icon = oneOf(plain);
+				return at < 6.25 ? recast(icon, leftShare) : placeIcon(icon, side, random);
+			}
+			const pool = oftenKnown(from);
+			if (at < 25) {
+				const icon = oneOf(pool);
+				return icon.mask ? placeIcon(icon, side, random) : recast(icon, leftShare);
+			}
+			return at < 42.5 ? recast(oneOf(pool), leftShare) : paint(pool, null, leftShare, true);
+		}
+		if (source === "local" || source === "noto")
+			return paint(from, source === "local" ? drawEmoji : drawNoto, leftShare, true);
+		const at = next() * (threads + openwork + models);
+		if (at < threads) return paint(from, drawThreads, 0, true, oneOf(threadsToLearn));
+		if (at < threads + openwork) return paint(from, drawOpenwork, 0, true, oneOf(openworkToLearn));
+		return paint(from, drawAnyModel, modelLeftShare, true);
+	};
 	const synthetic = (from, draw, at, share, left) => {
 		if (glyphs.length && at < (share * 2) / 3) return paint(from, drawEmoji, left, true);
-		if (augmentReal && only !== "generated") {
-			if (draw === drawThing) return recast(oneOf(from), left);
-			if (draw === drawThreads) return paint(from, draw, left, true, oneOf(threadsToLearn));
-			if (draw === drawOpenwork) return paint(from, draw, left, true, oneOf(openworkToLearn));
-		}
 		return paint(from, draw, left, true);
 	};
 	const generated = (from) => {
@@ -151,18 +174,19 @@ export function createExamples(
 		plain: (from) => placeIcon(oneOf(from), side, random),
 		/** What the network learns from: some of all. */
 		mixed(from) {
+			if (augmentReal) {
+				if (only === "real") return sample(from, "game");
+				const start = only === "generated" ? MIX.game : 0;
+				const source = sources[whole(start, sources.length - 1)];
+				return sample(from, source);
+			}
 			if (only === "generated") return generated(from);
 			const kind = next();
-			if (kind < AS_IT_IS && plain.length) {
-				const icon = oneOf(plain);
-				return augmentReal && kind < AS_IT_IS / 2
-					? recast(icon, leftShare)
-					: placeIcon(icon, side, random);
-			}
+			if (kind < AS_IT_IS && plain.length) return placeIcon(oneOf(plain), side, random);
 			if (kind > 1 - AS_IT_IS) {
 				const icon = oneOf(oftenKnown(from));
 				if (icon.mask) return placeIcon(icon, side, random);
-				if (augmentReal) return recast(icon, leftShare);
+
 				// A missing mask falls back to models. Split this interval separately
 				// so its entire share does not fall below the emoji cutoff.
 				if (models) return synthetic(from, drawAnyModel, 1 - kind, AS_IT_IS, modelLeftShare);
@@ -176,7 +200,7 @@ export function createExamples(
 				return synthetic(from, drawOpenwork, made - drawn - threads, openwork, 0);
 			if (made >= 0 && made < drawn) return synthetic(from, drawThing, made, drawn, leftShare);
 			const pool = oftenKnown(from);
-			if (augmentReal && chance(0.5)) return recast(oneOf(pool), leftShare);
+
 			return paint(pool, null, leftShare, true);
 		},
 		/** For the test, each kind by itself. */
@@ -200,5 +224,18 @@ export function createExamples(
 		random.start(number);
 		return kinds[kind](from);
 	};
-	return { toLearn, toTest, example };
+	const hundred = (from, seed) => {
+		const order = createRandom();
+		order.start(seed);
+		const deck = [...sources];
+		for (let i = deck.length - 1; i > 0; i--) {
+			const j = order.whole(0, i);
+			[deck[i], deck[j]] = [deck[j], deck[i]];
+		}
+		return deck.map((source, i) => {
+			random.start(seed + i);
+			return { ...sample(from, source), source, w: side, h: side };
+		});
+	};
+	return { toLearn, toTest, example, hundred };
 }

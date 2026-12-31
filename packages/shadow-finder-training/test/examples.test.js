@@ -418,9 +418,9 @@ test("emoji palette changes preserve the source, flat colors and dark detail", (
 test("measurement reserves eighty emoji that training never draws", () => {
 	const train = objects.split(" ");
 	const held = heldObjects.split(" ");
-	assert.equal(train.length, 160);
+	assert.equal(train.length, 500);
 	assert.equal(held.length, 80);
-	assert.equal(new Set([...train, ...held]).size, 240);
+	assert.equal(new Set([...train, ...held]).size, 580);
 });
 
 test("emoji tilt stays inside the patch, scales the palette and keeps binary alpha", () => {
@@ -502,44 +502,83 @@ test("tilted game items fit the patch and leave their old shadow behind", () => 
 	);
 });
 
-test("regular training keeps clean negatives, recasts plain art and replaces basic drawings with real cutouts", () => {
+test("the report samples all four training sources without changing fixed validation", () => {
 	const plain = [{ ...icon("sign", 80, 160), mask: null }];
-	const glyphs = [icon("symbol", 180)];
-	const options = { plain, glyphs, fineTune: true };
+	const options = {
+		plain,
+		glyphs: [icon("local", 180)],
+		noto: [icon("noto", 130)],
+		fineTune: true,
+	};
 	const before = createExamples(icons, options);
 	const mixed = createExamples(icons, { ...options, augmentReal: true });
+	const counts = (entries) =>
+		Object.fromEntries(
+			Object.entries(Object.groupBy(entries, (one) => one.source)).map(([key, rows]) => [
+				key,
+				rows.length,
+			]),
+		);
+	const batch = mixed.hundred(mixed.toLearn, 200);
+	assert.deepEqual(counts(batch), { game: 55, local: 18, noto: 18, procedural: 9 });
+	assert.deepEqual(mixed.hundred(mixed.toLearn, 200), batch);
+	assert.notDeepEqual(
+		mixed.hundred(mixed.toTest, 400).map((x) => x.source),
+		batch.map((x) => x.source),
+	);
+	for (const kind of ["plain", "drawn", "recolored", "openwork", "threads", "left", "models"]) {
+		const pool = kind === "plain" ? plain : mixed.toTest;
+		assert.deepEqual(mixed.example(pool, 9, kind), before.example(pool, 9, kind));
+	}
+});
+
+test("production sampling uses both emoji fonts and recasts real art while keeping clean negatives", () => {
+	const plain = [{ ...icon("sign", 80, 160), mask: null }];
+	const glyphs = [icon("local", 180)],
+		noto = [icon("noto", 130)];
+	const mixed = createExamples(icons, { plain, glyphs, noto, fineTune: true, augmentReal: true });
 	const rng = createRandom();
+	const swapped = createExamples([], {
+		glyphs: noto,
+		noto: glyphs,
+		augmentReal: true,
+		fineTune: true,
+	});
 	let clean = 0,
 		cast = 0,
-		cutouts = 0;
+		cutouts = 0,
+		local = 0,
+		google = 0;
 	for (let n = 0; n < 800; n++) {
 		rng.start(n);
-		const pick = rng.next();
-		if (pick >= 0.125 && !(pick >= 0.225 && pick < 0.275)) continue;
+		const source = rng.whole(0, 99);
+		const at = rng.next() * 55;
+		if (source >= 55) {
+			if (source >= 91) continue;
+			const { rgba } = mixed.example(mixed.toLearn, n);
+
+			// A font swap must change at least some samples from either branch.
+
+			if (!Buffer.from(rgba).equals(swapped.example([], n).rgba)) {
+				if (source < 73) local++;
+				else google++;
+			}
+			continue;
+		}
 		const { rgba, label } = mixed.example(mixed.toLearn, n);
-		if (pick >= 0.125) {
-			// The basic procedural slot now contains the real two-tone source
-			// with its black shadow removed before rotation.
+		if (at >= 25 && at < 42.5) {
 			const colors = new Set();
 			for (let i = 0; i < label.length; i++)
 				if (!label[i] && rgba[4 * i + 3]) colors.add(rgba[4 * i + 1]);
 			assert.equal(colors.size, 1);
 			assert.ok([...colors][0] >= 170);
 			cutouts++;
-		} else if (pick >= 0.0625) {
+		} else if (at >= 6.25 && at < 12.5) {
 			assert.equal(label.includes(1), false);
-			assert.deepEqual({ rgba, label }, before.example(before.toLearn, n));
 			clean++;
-		} else if (label.includes(1)) {
-			assert.deepEqual({ rgba, label }, mixed.example(mixed.toLearn, n));
-			cast++;
-		}
+		} else if (at < 6.25 && label.includes(1)) cast++;
 	}
-	assert.ok(clean > 15 && cast > 15 && cutouts > 15);
-	for (const kind of ["plain", "drawn", "recolored", "openwork", "threads", "left", "models"]) {
-		const pool = kind === "plain" ? plain : mixed.toTest;
-		assert.deepEqual(mixed.example(pool, 9, kind), before.example(pool, 9, kind));
-	}
+	assert.ok(clean > 15 && cast > 15 && cutouts > 15 && local > 50 && google > 50);
 });
 
 test("the bundled trainer can still select named objects after function renaming", async () => {
