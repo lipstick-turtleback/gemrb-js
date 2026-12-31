@@ -150,7 +150,7 @@ export const FOLDED = {
 	// GetClabIWD2 stays deliberately unported until Phase 7 (IWD2), so it is NOT
 	// folded — the census must keep reporting it.
 	"core/Scriptable/Actor.cpp:GetClab":
-		"getClabForKitRow, core/CharGen.js:428 — returns {clab, kitclass} instead of out-references (Actor.cpp:718–734)",
+		"getClabForKitRow, core/CharGen.js:469 — returns {clab, kitclass} instead of out-references (Actor.cpp:718–734)",
 	"core/GUI/GameControl.cpp:Formations":
 		"the module-level getFormation reader, core/GUI/GameControl.js (GameControl.cpp:43–77)",
 	"core/System/VFS.cpp:DirectoryIterator#2":

@@ -1227,7 +1227,7 @@ since corrected its `GetPC(i, true)`, and the port follows (LIVING-1, archived w
 
 | id    | Sev | Port location                                                                   | Oracle cite   | Finding                                                                                                                                                                                | Status             |
 | ----- | --- | ------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| PRG-3 | P3  | `core/CharGen.js:765,840,860,1008` and `GUIScripts/LUCommon.js:175,247,283,316` | `LUCommon.py` | One oracle law with two live homes: level-up calls the core copy, chargen the GUI copy. Numeric divergence disproven over 16 `Setup*` vectors, but rules 4/11 want one canonical home. | open (duplication) |
+| PRG-3 | P3  | `core/CharGen.js:806,881,901,1049` and `GUIScripts/LUCommon.js:175,247,283,316` | `LUCommon.py` | One oracle law with two live homes: level-up calls the core copy, chargen the GUI copy. Numeric divergence disproven over 16 `Setup*` vectors, but rules 4/11 want one canonical home. | open (duplication) |
 
 ## 2026-12-16T06:10Z · Round 9 — the melee round: swing → HP loss
 

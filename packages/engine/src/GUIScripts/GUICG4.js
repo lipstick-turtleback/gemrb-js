@@ -15,6 +15,7 @@ import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { abilityLimits, rollAbilityScores } from "../core/CharGen.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY, GEM_MOD } from "../core/GUI/EventMgr.js";
@@ -33,7 +34,6 @@ let TextAreaControl = null;
 let DoneButton = null;
 let Minimum = 0;
 let Maximum = 0;
-let Add = 0;
 let KitIndex = 0;
 let HasStrExtra = 0;
 let MyChar = null;
@@ -49,28 +49,20 @@ const getVar = (name) => vars().get(name) ?? 0;
 
 /** CalcLimits (GUICG4.py:34–69) — race/class bounds plus the racial and class modifiers. */
 export function calcLimits(abidx) {
-	Minimum = 3;
-	Maximum = 18;
-	const raceName = getRaceRowName(MyChar, -1, getCommonTables());
-	let race = Abracerq.getRowIndex(raceName);
-	let tmp = tableGetValue(Abracerq, race, abidx * 2, GTV.INT);
-	if (tmp > Minimum) Minimum = tmp;
-	tmp = tableGetValue(Abracerq, race, abidx * 2 + 1, GTV.INT);
-	if (tmp > Maximum) Maximum = tmp;
-	tmp = tableGetValue(Abclasrq, KitIndex, abidx);
-	if (tmp > Minimum) Minimum = tmp;
-	race = Abracead.getRowIndex(raceName);
-	Add = tableGetValue(Abracead, race, abidx, GTV.INT);
-	Minimum += Add;
-	Maximum += Add;
-	if (Abclsmod) {
-		tmp = tableGetValue(Abclsmod, KitIndex, abidx);
-		Maximum += tmp;
-		Add += tmp;
-	}
-	if (Minimum < 1) Minimum = 1;
-	if (Maximum > 25) Maximum = 25;
-	return { minimum: Minimum, maximum: Maximum, add: Add };
+	const limits = abilityLimits(
+		{
+			raceRequirements: Abracerq,
+			raceModifiers: Abracead,
+			classRequirements: Abclasrq,
+			classModifiers: Abclsmod,
+		},
+		abidx,
+		getRaceRowName(MyChar, -1, getCommonTables()),
+		KitIndex,
+	);
+	Minimum = limits.minimum;
+	Maximum = limits.maximum;
+	return limits;
 }
 
 /** UpdatePointsLabel (GUICG4.py:72–79) — add a counter to the title label. */
@@ -93,50 +85,7 @@ function setAbilityScoreLabel(index, score, strExtra, mod = 0) {
 	DoneButton.setState(getVar("Ability -1") === 0 ? ButtonState.UNPRESSED : ButtonState.DISABLED);
 }
 
-/** GUICG4.py:97–144. Port safety deviation: one shared budget bounds both
- * rejection loops even for inconsistent mod tables or a stalled RNG. Keep
- * the dice order, fixed scores and low-total exception of the script. */
-export function rollAbilityScores(limits, all18, dice = roll) {
-	const scores = [];
-	let ceiling = 0;
-	let reachable = 0;
-	for (const { minimum, maximum, add } of limits) {
-		ceiling += maximum;
-		const fixed = maximum <= minimum;
-		const high = fixed ? maximum : Math.min(maximum, 18 + add);
-		if (!all18 && !fixed && Math.max(minimum, 3 + add) > high) {
-			Log(LogLevel.ERROR, "GUICG4", "Cannot roll {}–{} with 3d6 + {}", minimum, maximum, add);
-			return null;
-		}
-		reachable += high;
-	}
-	if (!all18 && ceiling >= 75 && reachable < 75) {
-		Log(LogLevel.ERROR, "GUICG4", "Cannot roll 75 points: attainable maximum is {}", reachable);
-		return null;
-	}
-	// 3d6 has 216 outcomes. Allow many attempts even for narrow kit ranges.
-	let remaining = 65536;
-	do {
-		let total = 0;
-		for (const [i, { minimum, maximum, add }] of limits.entries()) {
-			let v = all18 ? 18 : maximum;
-			if (!all18 && maximum > minimum) {
-				do {
-					if (--remaining < 0) {
-						Log(LogLevel.ERROR, "GUICG4", "Ability roll retry limit reached at ability {}", i);
-						return null;
-					}
-					v = dice(3, 6, add);
-				} while (v < minimum || v > maximum);
-			}
-			scores[i] = v;
-			total += v;
-		}
-		if (total >= 75 || ceiling < 75) return { scores, total };
-	} while (remaining > 0);
-	Log(LogLevel.ERROR, "GUICG4", "Ability roll retry limit reached below 75 points");
-	return null;
-}
+export { rollAbilityScores };
 
 /** RollPress (GUICG4.py:97–144). Publish only a complete roll. */
 function rollPress() {
@@ -146,6 +95,7 @@ function rollPress() {
 	const result = rollAbilityScores(
 		Array.from({ length: 6 }, (_, i) => calcLimits(i)),
 		all18,
+		roll,
 	);
 	if (!result) return false;
 	vars().set("Ability", 0);
@@ -191,7 +141,6 @@ export function onLoad(svc) {
 	// if the class uses the warrior table for saves, then it may have the extra strength
 	HasStrExtra = tableGetValue(tables.Classes, className, "STREXTRA", GTV.INT);
 	KitIndex = Abclasrq.getRowIndex(kitName);
-	if (KitIndex < 0) KitIndex = 9999999; // for broken mods / installs; both tables have 0 defaults
 
 	AbilityWindow = svc.loadWindow(4, "GUICG");
 	if (!AbilityWindow) {

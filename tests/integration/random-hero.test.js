@@ -2,14 +2,22 @@
 // Dev tool: a random hero built through the ported chargen laws enters the game.
 
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import test from "node:test";
 import {
+	ButtonState,
 	bootEngine,
+	charGenSetClass,
 	getScriptingView,
 	IE,
 	loadCommonTables,
 	resetCommonTables,
 } from "@gemrb-js/engine";
+import { getAbilityLimits } from "@gemrb-js/engine/core/CharGen.js";
+import { onLoad as openClasses } from "@gemrb-js/engine/GUIScripts/GUICG2.js";
+import { calcLimits, onLoad as openAbilities } from "@gemrb-js/engine/GUIScripts/GUICG4.js";
+import { onLoad as openMulti } from "@gemrb-js/engine/GUIScripts/GUICG10.js";
+import { onLoad as openKits } from "@gemrb-js/engine/GUIScripts/GUICG22.js";
 import { loadHudWindows, prepareHudWindowManager } from "@gemrb-js/host";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
@@ -113,3 +121,76 @@ test("BG2:EE campaign entry keeps the Console, GameControl and one set of HUD pa
 		assert.ok(windows.includes(window), "each authored window lives on the same manager");
 	}
 });
+
+// ORCRACE-1: open the shipped CHU pages. The game's own race text must stay
+// available even though character rules use the RACE.IDS spelling instead.
+for (const [type, install] of [
+	["bgee", "Baldur's Gate Enhanced Edition"],
+	["bg2ee", "Baldur's Gate II Enhanced Edition"],
+	["iwdee", "Icewind Dale Enhanced Edition"],
+]) {
+	test(`${type} half-orcs can select their classes, kits and racial ability limits`, {
+		skip: process.env.GRB_TEST_EE !== "1" || !existsSync(gameFolder(install + "/chitin.key")),
+	}, async (t) => {
+		resetCommonTables();
+		const eng = await bootEngine({
+			filesystem: new NodeFilesystem(gameFolder(install)),
+			compression: nodeCompression,
+			logger: quiet,
+			config: { Width: 1366, Height: 768 },
+		});
+		t.after(() => {
+			eng.close?.();
+			resetCommonTables();
+		});
+		assert.equal(eng.gameType, type);
+		const { manager } = prepareHudWindowManager(eng, {
+			getScreenSize: () => ({ w: 1366, h: 768 }),
+		});
+		t.after(() => manager.dispose());
+		const svc = eng.guiScriptSvc();
+		await svc.prepareCampaign();
+		svc.setVar("Slot", 1);
+		svc.setVar("oldgame", 1);
+		svc.setVar("PlayMode", 0);
+		assert.ok(svc.createPlayer("charbase", 1 | 0x8000, 0, 11) >= 0);
+		const pc = eng.game.findPC(1);
+		pc.setBase(IE.IE_RACE, 7);
+		const tables = loadCommonTables(eng.gameData);
+		assert.equal(tables.Races.getRowName(tables.Races.findTableValue("ID", 7)), "HALF_ORC");
+		const classes = openClasses(svc);
+		assert.ok(classes);
+		assert.notEqual(classes.getControl(2).state, ButtonState.DISABLED, "fighter");
+		assert.equal(classes.getControl(3).state, ButtonState.DISABLED, "ranger");
+		assert.notEqual(classes.getControl(10).state, ButtonState.DISABLED, "multiclass");
+		classes.close();
+		const multi = openMulti(svc);
+		assert.ok(multi);
+		assert.notEqual(multi.getControl(2).state, ButtonState.DISABLED, "fighter/thief");
+		assert.equal(multi.getControl(4).state, ButtonState.DISABLED, "fighter/mage");
+		multi.close();
+		svc.setVar("Class", tables.Classes.getRowIndex("FIGHTER") + 1);
+		charGenSetClass(pc, svc);
+		const kits = openKits(svc);
+		assert.ok(kits);
+		assert.notEqual(kits.getControl(2).state, ButtonState.DISABLED, "berserker");
+		assert.equal(kits.getControl(9).state, ButtonState.DISABLED, "dwarven defender");
+		kits.close();
+		const abilities = openAbilities(svc);
+		assert.ok(abilities);
+		for (const [index, add] of [
+			[0, 1],
+			[2, 1],
+			[3, -2],
+		]) {
+			const bounds = calcLimits(index);
+			assert.equal(bounds.add, add);
+			assert.equal(bounds.maximum, 18 + add);
+			assert.deepEqual(
+				getAbilityLimits(eng.gameData, index, { raceName: "HALF_ORC", className: "FIGHTER" }),
+				bounds,
+			);
+		}
+		abilities.close();
+	});
+}

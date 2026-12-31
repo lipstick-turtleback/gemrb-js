@@ -7,6 +7,7 @@ import { iwdee } from "./iwdee.js";
 
 /**
  * @typedef {object} GameProfile
+ * @property {Record<string, {rows?: Record<string,string>, columns?: Record<string,string>}>} [tableAliases] missing 2DA names by table and axis
  * @property {boolean} [selfContainedClock] the animation already paints the whole clock
  * @property {boolean} [extendedSpellControls] spell and ability selection uses controls 41–43
  * @property {number} [effectColumns] status icons per row

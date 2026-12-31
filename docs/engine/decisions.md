@@ -399,3 +399,11 @@ and the [review](archive/audits/audit-save-campaign-dispatch-2026-12-31.md).
 The same review found that the host overrode game checks in both window
 service objects. Removed those copies and restored the [journal](../../packages/engine-docs/mechanics/scripting/journal.md)
 button's live campaign check (JRNLTOB-1).
+
+## 2026-12-31 · The same class and ability rules on the page and in a recipe
+
+The [three-install review](archive/audits/audit-ee-hero-selection-2026-12-31.md)
+found an upstream spelling mismatch and a second unbounded roller. Use
+per-table aliases from the profiles and keep the bounded arithmetic in
+one place. [Character creation](../../packages/engine-docs/mechanics/characters/character-creation.md)
+records the sources and the deviations (ORCRACE-1, ROLLBOUND-1).

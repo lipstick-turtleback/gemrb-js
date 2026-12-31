@@ -8,6 +8,15 @@ Findings fixed from 2026-12-22 on, newest first. The 850 older sections, back to
 `git show eb7337ec3:docs/engine/found-issues-archive.md`. An id in a comment that is not listed here is in that version.
 Do not use its ids again: new findings need new names.
 
+## 2026-12-31T10:55Z · Character rules and ability rolls
+
+[Selection review](archive/audits/audit-ee-hero-selection-2026-12-31.md) · [character creation](../../packages/engine-docs/mechanics/characters/character-creation.md)
+
+| id          | sev | port location               | oracle cite                                           | finding                                                                                  | status                                                                    |
+| ----------- | --- | --------------------------- | ----------------------------------------------------- | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| ORCRACE-1   | P2  | chargen · `core/Table.js`   | `GUICG2.py:67`, `GUICG10.py:35`, `PaperDoll.py:50–51` | Half-orcs had zero class choices in all three EEs and lost their ability modifiers.      | fixed 2026-12-31 (`table.test.js`, `random-hero.test.js`)                 |
+| ROLLBOUND-1 | P2  | chargen · `core/CharGen.js` | `GUICG4.py:97–144`                                    | The headless copy of RollPress could loop forever after the page acquired a retry limit. | fixed 2026-12-31 (`boot-chargen.test.js`, `gui-chargen-dispatch.test.js`) |
+
 ## 2026-12-31T10:40Z · Journal campaign check
 
 [Review](archive/audits/audit-save-campaign-dispatch-2026-12-31.md) · [journal](../../packages/engine-docs/mechanics/scripting/journal.md)

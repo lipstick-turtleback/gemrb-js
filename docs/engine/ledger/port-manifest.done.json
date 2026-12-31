@@ -3448,7 +3448,7 @@
 				"packages/engine/test/table.test.js"
 			],
 			"round": 318,
-			"notes": "TableMgr query API over core Table2da (reuse): typed QueryFieldUnsigned/Signed/AsStrRef + named overloads",
+			"notes": "TableMgr query API over core Table2da (reuse): typed QueryFieldUnsigned/Signed/AsStrRef + named overloads. ORCRACE-1: profile fallback for missing row and column names.",
 			"portPercent": 100
 		},
 		"core/Tile.h": {
@@ -8472,9 +8472,10 @@
 			"source": "GUIScripts/GUICG4.py:34–69,96–147; GUIScripts/GUICommon.py:327–338",
 			"target": "packages/engine/src/core/CharGen.js",
 			"status": "verified",
-			"notes": "Ported CalcLimits and RollPress: race/class minima, racial and optional class modifiers, rejection-rolled 3d6 scores, the 75-point whole-set reroll, all-18 behavior, and one d100 exceptional-Strength roll. Unkitted characters use the class row for ABCLASRQ/ABCLSMOD. Required-table failures log and throw; optional ABCLSMOD remains optional. Synthetic tests pin bounds, rerolls, call order and degenerate maxima; a real-demo test validates the actual tables. Creation screens and point redistribution remain separate work.",
+			"notes": "GUI and recipe share bounded CalcLimits and RollPress (ROLLBOUND-1): race/class minima, racial and optional class modifiers, rejection-rolled 3d6 scores, the 75-point whole-set reroll, all-18 behavior, and one d100 exceptional-Strength roll. Unkitted characters use the class row for ABCLASRQ/ABCLSMOD. Required-table failures log and throw; optional ABCLSMOD remains optional. Synthetic tests pin bounds, rerolls, call order and degenerate maxima; a real-demo test validates the actual tables. Creation screens and point redistribution remain separate work.",
 			"tests": [
-				"packages/engine/test/boot-chargen.test.js"
+				"packages/engine/test/boot-chargen.test.js",
+				"tests/integration/random-hero.test.js"
 			]
 		},
 		{

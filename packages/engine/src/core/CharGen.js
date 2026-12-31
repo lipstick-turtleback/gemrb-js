@@ -4,7 +4,7 @@
 // BG2 character-generation numeric laws — the engine-side port of the rules the
 // GemRB GUI scripts apply at chargen/level-up. The full CharGen flow is a Python
 // GUI state machine (GUIScripts/bg2/CharGen*.py); the *selection* around these
-// laws (ability rolls, class pick, portrait) stays a host concern. What lives
+// laws (ability rolls, class pick, portrait) belongs to the ported GUI scripts. What lives
 // here is the numeric machinery, cited to its upstream law:
 //
 //  - InitActorTables (Actor.cpp:1657–2308; the BG2 class system is the :1980–2063 pass): the classes.2da +
@@ -190,10 +190,9 @@ function loadAbilityTable(gameData, ref, optional = false) {
 	return table;
 }
 
-function abilityLimits(tables, index, raceName, kitName) {
+/** GUICG4.py:34–69,170–172. The same kit row indexes both class tables. */
+export function abilityLimits(tables, index, raceName, classRow) {
 	const raceRequirements = tables.raceRequirements.getRowIndex(raceName);
-	// GUICG4.py:170–172: OnLoad resolves KitIndex once for both class tables.
-	const classRow = tables.classRequirements.getRowIndex(kitName);
 	const raceModifiers = tables.raceModifiers.getRowIndex(raceName);
 	let minimum = Math.max(
 		3,
@@ -236,7 +235,68 @@ export function getAbilityLimits(gameData, index, { raceName, className = "", ki
 		raceModifiers: loadAbilityTable(gameData, "abracead"),
 		classModifiers: loadAbilityTable(gameData, "abclsmod", true),
 	};
-	return abilityLimits(tables, index, raceName, kitName || className);
+	return abilityLimits(
+		tables,
+		index,
+		raceName,
+		tables.classRequirements.getRowIndex(kitName || className),
+	);
+}
+
+/** GUICG4.py:97–144. Port safety deviation: one shared budget bounds both
+ * rejection loops even for inconsistent mod tables or a stalled RNG. Keep
+ * the dice order, fixed scores and low-total exception of the script. */
+export function rollAbilityScores(limits, all18, dice = rollDice) {
+	const scores = [];
+	let ceiling = 0;
+	let reachable = 0;
+	for (const { minimum, maximum, add } of limits) {
+		if (!Number.isFinite(minimum) || !Number.isFinite(maximum) || !Number.isFinite(add)) {
+			Log(
+				LogLevel.ERROR,
+				"GUICG4",
+				"Invalid ability range {}–{} with modifier {}",
+				minimum,
+				maximum,
+				add,
+			);
+			return null;
+		}
+		ceiling += maximum;
+		const fixed = maximum <= minimum;
+		const high = fixed ? maximum : Math.min(maximum, 18 + add);
+		if (!all18 && !fixed && Math.max(minimum, 3 + add) > high) {
+			Log(LogLevel.ERROR, "GUICG4", "Cannot roll {}–{} with 3d6 + {}", minimum, maximum, add);
+			return null;
+		}
+		reachable += high;
+	}
+	if (!all18 && ceiling >= 75 && reachable < 75) {
+		Log(LogLevel.ERROR, "GUICG4", "Cannot roll 75 points: attainable maximum is {}", reachable);
+		return null;
+	}
+	// 3d6 has 216 outcomes. Allow many attempts even for narrow kit ranges.
+	let remaining = 65536;
+	do {
+		let total = 0;
+		for (const [i, { minimum, maximum, add }] of limits.entries()) {
+			let v = all18 ? 18 : maximum;
+			if (!all18 && maximum > minimum) {
+				do {
+					if (--remaining < 0) {
+						Log(LogLevel.ERROR, "GUICG4", "Ability roll retry limit reached at ability {}", i);
+						return null;
+					}
+					v = dice(3, 6, add);
+				} while (v < minimum || v > maximum);
+			}
+			scores[i] = v;
+			total += v;
+		}
+		if (all18 || total >= 75 || ceiling < 75) return { scores, total };
+	} while (remaining > 0);
+	Log(LogLevel.ERROR, "GUICG4", "Ability roll retry limit reached below 75 points");
+	return null;
 }
 
 /**
@@ -265,30 +325,11 @@ export function rollAbilities(
 	}
 	const strextra = extraStrength ? (all18 ? 100 : roll(1, 100, 0)) : 0;
 	const requirementName = kitName || className; // GetKitRowName falls back to the class row
-	let total = 0;
-	let totalMaximum = 108;
-	let scores;
-	let limits;
-	do {
-		total = 0;
-		totalMaximum = 0;
-		scores = [];
-		limits = [];
-		for (let index = 0; index < 6; index++) {
-			const limit = abilityLimits(tables, index, raceName, requirementName);
-			limits.push(limit);
-			totalMaximum += limit.maximum;
-			let value;
-			if (all18) value = 18;
-			else if (limit.maximum <= limit.minimum) value = limit.maximum;
-			else {
-				do value = roll(3, 6, limit.add);
-				while (value < limit.minimum || value > limit.maximum);
-			}
-			scores.push(value);
-			total += value;
-		}
-	} while (total < 75 && totalMaximum >= 75);
+	const classRow = tables.classRequirements.getRowIndex(requirementName);
+	const limits = ABILITY_KEYS.map((_, index) => abilityLimits(tables, index, raceName, classRow));
+	const result = rollAbilityScores(limits, all18, roll);
+	if (!result) return null; // rollAbilityScores logged the failed range or retry ceiling.
+	const { scores, total } = result;
 	return {
 		abilities: {
 			str: scores[0],

@@ -5,6 +5,7 @@ import {
 	EE_BAR_FRAMES,
 	EE_CORRECTIONS,
 	EE_SLIDER_ENDS,
+	EE_TABLE_ALIASES,
 	label,
 	storeLists,
 	textBars,
@@ -379,6 +380,7 @@ const bars = {
 
 /** @type {import("./index.js").GameProfile} */
 export const bgee = Object.freeze({
+	tableAliases: EE_TABLE_ALIASES,
 	skillCaptions: true,
 	splitStealth: true,
 	fullResistances: true,

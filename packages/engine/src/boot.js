@@ -2361,7 +2361,7 @@ export function createGameDataServices(cache, opts = {}) {
 			// unhardcoded/<game> and unhardcoded/shared are the last search-path sources
 			// (Interface.cpp:395–401), so a table missing from the install resolves there.
 			const t = cache.peekTable(key);
-			const w = t ? new Table(t, key) : null;
+			const w = t ? new Table(t, key, opts.tableAliases?.[key]) : null;
 			if (!w && !silent && key && !warnedTables.has(key)) {
 				warnedTables.add(key);
 				// name the caller so a log line like "CHMB1.2da" can be traced without a debugger
@@ -4181,6 +4181,7 @@ export async function bootEngine({
 	projectileServices.displaymsg = null;
 	const gameData = new GameData(
 		createGameDataServices(cache, {
+			tableAliases: gameProfile({ gameType }).tableAliases,
 			hasFeature: hf,
 			// Store trigger text needs the TLK and the script runtime; both belong to this
 			// function, so the factory gets a thunk (GameData services have no runtime).

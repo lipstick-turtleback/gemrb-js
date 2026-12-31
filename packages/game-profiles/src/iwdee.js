@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port deviation (owner request, IWDPLACE-1, IWDOPT-1). IWD:EE shares control
 // numbers with the other editions, but its art and string table are independent.
-import { EE_BAR_FRAMES, EE_CORRECTIONS, label, textBars } from "./ee.js";
+import { EE_BAR_FRAMES, EE_CORRECTIONS, EE_TABLE_ALIASES, label, textBars } from "./ee.js";
 
 // GUIOPT 10: the help hit area must always follow its caption. The auto-pause
 // columns start on different rows. Enhancements keeps eight rows: IWD:EE is not
@@ -88,6 +88,7 @@ const small = [762, 106, 61, 96];
 const help = [5, 6];
 /** @type {import("./index.js").GameProfile} */
 export const iwdee = Object.freeze({
+	tableAliases: EE_TABLE_ALIASES,
 	skillCaptions: true,
 	splitStealth: true,
 	fullResistances: true,
