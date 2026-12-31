@@ -76,7 +76,12 @@ await run(async (argv) => {
 					const copy = await backUp(network, news.best);
 					if (copy) console.log(fact("backup", shown(copy)));
 					if (news.noto)
-						console.log(fact("emoji", `${news.glyphs} local + ${news.noto} Noto renders`));
+						console.log(
+							fact(
+								"emoji",
+								`${news.glyphs} local + ${news.noto} Noto + ${news.twitter} Twitter + ${news.fluent} Fluent renders`,
+							),
+						);
 					console.log(startLines({ ...news, distinct }, minutes, restarts));
 				}
 				if (news.what === "restart")

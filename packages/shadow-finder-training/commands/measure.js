@@ -1,6 +1,6 @@
 /** `npm run measure`: how good is the network? README.md says what the numbers and the pictures mean. */
 // SPDX-License-Identifier: GPL-2.0-or-later
-import { rm, writeFile } from "node:fs/promises";
+import { copyFile, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { findShadow } from "@gemrb-js/shadow-finder";
 import { collectIcons, withShadow } from "../examples/collect-icons.js";
@@ -20,10 +20,12 @@ import { filesOf, IN_GAME, networkToMeasure, readArguments, run, shown } from ".
 async function measureExamples(games, items, networks) {
 	const { icons, plain } = collectIcons(games);
 	const { held } = splitPlain(plain);
-	const { local: glyphs, noto } = await emojiIcons(true);
+	const { local: glyphs, noto, twitter, fluent } = await emojiIcons(true);
 	const mixed = createExamples(icons, {
 		glyphs,
 		noto,
+		twitter,
+		fluent,
 		plain: held,
 		augmentReal: true,
 		fineTune: true,
@@ -93,6 +95,10 @@ await run(async (argv) => {
 	for (const file of await writePages(folder, { ...pages, ...real })) console.log(shown(file));
 	const index = resolve(folder, "index.html");
 	await writeFile(index, html);
+	await copyFile(
+		new URL("../docs/emoji-credits.txt", import.meta.url),
+		resolve(folder, "emoji-credits.txt"),
+	);
 	console.log(shown(index));
 	// Retire only old generated files once the new report has been written.
 	for (const old of [

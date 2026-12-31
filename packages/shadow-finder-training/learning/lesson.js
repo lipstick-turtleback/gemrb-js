@@ -115,6 +115,7 @@ function createTest(examples, only, held) {
  * @param {number} [given.restarts] number of cycles for resumed training
  * @param {boolean} [given.augmentReal] rotate real artwork before casting fresh shadows
  * @param {boolean} [given.edges] weight contact edges during regular training
+ * @param {object} [given.artwork] SVGs for the training objects
  * @param {boolean} [given.emoji] mix rendered objects into training
  * @param {number} given.minutes
  * @param {"real"|"generated"} [given.only] what it learns from, when not from both
@@ -130,18 +131,26 @@ export async function learn({
 	dice = true,
 	restarts,
 	emoji = false,
+	artwork,
 	edges = false,
 	augmentReal = false,
 	seed,
 }) {
 	await tf.ready();
-	const { local: glyphs, noto } = emoji ? renderSources() : { local: [], noto: [] };
+	const {
+		local: glyphs = [],
+		noto = [],
+		twitter = [],
+		fluent = [],
+	} = emoji ? await renderSources(artwork) : {};
 	const examples = createExamples(icons, {
 		plain,
 		only,
 		fineTune: true,
 		glyphs,
 		noto,
+		twitter,
+		fluent,
 		augmentReal,
 	});
 	const { toLearn, toTest, example } = examples;
@@ -175,6 +184,8 @@ export async function learn({
 		what: "start",
 		glyphs: glyphs.length,
 		noto: noto.length,
+		twitter: twitter.length,
+		fluent: fluent.length,
 		device: tf.getBackend(),
 		numbers: model.countParams(),
 		learnsFrom: toLearn.length,

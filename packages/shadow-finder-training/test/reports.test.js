@@ -174,7 +174,7 @@ test("the wrong pixels of an example are shadow that is left and parts of the th
 });
 
 test("one mixed gallery retains exact matches alongside mistakes and supports source filtering", () => {
-	const rows = ["game", "local", "noto", "procedural"].map((source, i) => ({
+	const rows = ["game", "local", "noto", "twitter", "fluent", "procedural"].map((source, i) => ({
 		source,
 		w: 2,
 		h: 2,
@@ -185,7 +185,7 @@ test("one mixed gallery retains exact matches alongside mistakes and supports so
 	const pages = madePages(rows);
 	assert.deepEqual(Object.keys(pages), ["1-made-mix"]);
 	assert.match(pages["1-made-mix"], /1 missed · 0 removed/);
-	assert.equal(pages["1-made-mix"].match(/Exact match/g).length, 3);
+	assert.equal(pages["1-made-mix"].match(/Exact match/g).length, 5);
 	const html = reviewPage("", rows);
 	for (const { source } of rows) assert.ok(html.includes(`data-source="${source}"`));
 	assert.deepEqual(realPages({ empty: { title: "", text: "", icons: [] } }), { empty: null });
@@ -356,11 +356,11 @@ test("the summary uses the full mix and keeps the ordinary benchmark separate", 
 		new Map([
 			["all, new", marks(600, "1.2%")],
 			["mix, new", marks(1000, "3.2%")],
-			["noto, new", marks(180, "9.9%")],
+			["noto, new", marks(100, "9.9%")],
 		]),
 		["new"],
 	);
 	assert.match(page, /Candidate network on the training mix · 1000 examples/);
 	assert.match(page, /<strong>3.2%<\/strong>/);
-	assert.match(page, /Google Noto Emoji.*180 examples.*9.9%/);
+	assert.match(page, /Google Noto Emoji.*100 examples.*9.9%/);
 });

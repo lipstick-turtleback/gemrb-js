@@ -502,12 +502,14 @@ test("tilted game items fit the patch and leave their old shadow behind", () => 
 	);
 });
 
-test("the report samples all four training sources without changing fixed validation", () => {
+test("the report samples all six training sources without changing fixed validation", () => {
 	const plain = [{ ...icon("sign", 80, 160), mask: null }];
 	const options = {
 		plain,
 		glyphs: [icon("local", 180)],
 		noto: [icon("noto", 130)],
+		twitter: [icon("twitter", 115)],
+		fluent: [icon("fluent", 90)],
 		fineTune: true,
 	};
 	const before = createExamples(icons, options);
@@ -520,7 +522,14 @@ test("the report samples all four training sources without changing fixed valida
 			]),
 		);
 	const batch = mixed.hundred(mixed.toLearn, 200);
-	assert.deepEqual(counts(batch), { game: 55, local: 18, noto: 18, procedural: 9 });
+	assert.deepEqual(counts(batch), {
+		game: 50,
+		local: 10,
+		noto: 10,
+		twitter: 10,
+		fluent: 10,
+		procedural: 10,
+	});
 	assert.deepEqual(mixed.hundred(mixed.toLearn, 200), batch);
 	assert.notDeepEqual(
 		mixed.hundred(mixed.toTest, 400).map((x) => x.source),
@@ -532,53 +541,72 @@ test("the report samples all four training sources without changing fixed valida
 	}
 });
 
-test("production sampling uses both emoji fonts and recasts real art while keeping clean negatives", () => {
+test("production selects the intended artwork in each ten percent interval and preserves clean negatives", () => {
 	const plain = [{ ...icon("sign", 80, 160), mask: null }];
-	const glyphs = [icon("local", 180)],
-		noto = [icon("noto", 130)];
-	const mixed = createExamples(icons, { plain, glyphs, noto, fineTune: true, augmentReal: true });
+	const pools = {
+		glyphs: [icon("apple", 180)],
+		noto: [icon("noto", 130)],
+		twitter: [icon("twitter", 95)],
+		fluent: [icon("fluent", 225)],
+	};
+	const opts = { plain, ...pools, fineTune: true, augmentReal: true };
+	const mixed = createExamples(icons, opts);
 	const rng = createRandom();
-	const swapped = createExamples([], {
-		glyphs: noto,
-		noto: glyphs,
-		augmentReal: true,
-		fineTune: true,
-	});
 	let clean = 0,
 		cast = 0,
-		cutouts = 0,
-		local = 0,
-		google = 0;
+		cutouts = 0;
+	const names = Object.keys(pools);
+	const swaps = names.map((name) =>
+		createExamples([], { ...opts, [name]: [icon("replacement", 35)] }),
+	);
+	const changes = [0, 0, 0, 0];
 	for (let n = 0; n < 800; n++) {
 		rng.start(n);
 		const source = rng.whole(0, 99);
-		const at = rng.next() * 55;
-		if (source >= 55) {
-			if (source >= 91) continue;
-			const { rgba } = mixed.example(mixed.toLearn, n);
-
-			// A font swap must change at least some samples from either branch.
-
-			if (!Buffer.from(rgba).equals(swapped.example([], n).rgba)) {
-				if (source < 73) local++;
-				else google++;
-			}
+		const at = rng.next() * 4;
+		const { rgba, label } = mixed.example(mixed.toLearn, n);
+		if (source >= 50) {
+			if (source >= 90) continue;
+			const index = Math.floor((source - 50) / 10);
+			if (!Buffer.from(rgba).equals(swaps[index].example([], n).rgba)) changes[index]++;
 			continue;
 		}
-		const { rgba, label } = mixed.example(mixed.toLearn, n);
-		if (at >= 25 && at < 42.5) {
+		if (at >= 2 && at < 3) {
 			const colors = new Set();
 			for (let i = 0; i < label.length; i++)
 				if (!label[i] && rgba[4 * i + 3]) colors.add(rgba[4 * i + 1]);
 			assert.equal(colors.size, 1);
 			assert.ok([...colors][0] >= 170);
 			cutouts++;
-		} else if (at >= 6.25 && at < 12.5) {
+		} else if (at >= 0.5 && at < 1) {
 			assert.equal(label.includes(1), false);
 			clean++;
-		} else if (at < 6.25 && label.includes(1)) cast++;
+		} else if (at < 0.5 && label.includes(1)) cast++;
 	}
-	assert.ok(clean > 15 && cast > 15 && cutouts > 15 && local > 50 && google > 50);
+	assert.ok(clean > 15 && cast > 15 && cutouts > 15);
+	assert.ok(
+		changes.every((n) => n > 40),
+		changes.join(","),
+	);
+});
+
+test("Twemoji and Fluent have SVGs for every training and held-out symbol", async (t) => {
+	const { existsSync } = await import("node:fs");
+	if (!existsSync(new URL("../node_modules/@iconify-json/twemoji", import.meta.url)))
+		return t.skip("install the training dependencies for the artwork test");
+	const { emojiArt } = await import("../learning/emoji-art.js");
+	for (const held of [false, true]) {
+		const { twitter, fluent } = await emojiArt(held);
+		for (const pool of [twitter, fluent]) {
+			assert.equal(pool.length, held ? 80 : 500);
+			assert.ok(
+				pool.every(
+					(svg) => svg.startsWith("<svg ") && svg.includes("viewBox=") && svg.length > 140,
+				),
+			);
+		}
+		assert.ok(twitter.every((svg, i) => svg !== fluent[i]));
+	}
 });
 
 test("the bundled trainer can still select named objects after function renaming", async () => {

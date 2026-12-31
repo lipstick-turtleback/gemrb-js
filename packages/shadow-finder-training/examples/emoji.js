@@ -102,7 +102,7 @@ export function pixelArt(rgba) {
 		}
 }
 
-export function renderEmoji(symbols = objects, font = "local") {
+async function renderEmoji(symbols, font, vectors) {
 	const side = 160;
 	const source = new OffscreenCanvas(side, side);
 	const ctx = source.getContext("2d", { willReadFrequently: true });
@@ -115,9 +115,14 @@ export function renderEmoji(symbols = objects, font = "local") {
 			: '112px "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif';
 	ctx.textAlign = "center";
 	ctx.textBaseline = "middle";
-	for (const glyph of symbols.split(" ")) {
+	for (const [index, glyph] of symbols.split(" ").entries()) {
 		ctx.clearRect(0, 0, side, side);
-		ctx.fillText(glyph, side / 2, side / 2);
+		if (vectors) {
+			const image = new Image();
+			image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(vectors[index]);
+			await image.decode();
+			ctx.drawImage(image, 0, 0, side, side);
+		} else ctx.fillText(glyph, side / 2, side / 2);
 		const { data } = ctx.getImageData(0, 0, side, side);
 		let [left, top, right, bottom] = [side, side, -1, -1];
 		let color = false;
@@ -151,9 +156,13 @@ export function renderEmoji(symbols = objects, font = "local") {
 	return icons;
 }
 
-export function renderSources(symbols = objects) {
-	const local = renderEmoji(symbols);
-	const noto = renderEmoji(symbols, "noto");
-	if (!noto.length) throw new Error("Noto Color Emoji rendered no objects");
-	return { local, noto };
+export async function renderSources(artwork, held = false) {
+	const symbols = held ? heldObjects : objects;
+	const pools = {};
+	for (const name of ["local", "noto", "twitter", "fluent"]) {
+		const icons = await renderEmoji(symbols, name, artwork[name]);
+		if (!icons.length && name !== "local") throw new Error(`${name} rendered no emoji`);
+		pools[name] = icons;
+	}
+	return pools;
 }

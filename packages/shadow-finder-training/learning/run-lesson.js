@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 import { build } from "esbuild";
 import { chromium } from "playwright";
 
+import { emojiArt } from "./emoji-art.js";
 import { loadNoto } from "./noto.js";
 
 async function bundleLesson() {
@@ -37,7 +38,10 @@ export async function runLesson(given, { save, tell, log }) {
 		await page.addScriptTag({ content });
 		await page.exposeFunction("save", save);
 		await page.exposeFunction("tell", tell);
-		await page.evaluate((all) => window.lesson.learn(all), given);
+		await page.evaluate((all) => window.lesson.learn(all), {
+			...given,
+			artwork: given.emoji ? await emojiArt() : undefined,
+		});
 	} finally {
 		await browser.close();
 	}

@@ -2,6 +2,7 @@
 import { resolve } from "node:path";
 import { build } from "esbuild";
 import { chromium } from "playwright";
+import { emojiArt } from "../learning/emoji-art.js";
 import { loadNoto } from "../learning/noto.js";
 /** Transfer compact pixel buffers in bounded batches to avoid serializing millions of numbers. */
 export async function emojiIcons(held) {
@@ -18,13 +19,18 @@ export async function emojiIcons(held) {
 		page.on("console", (message) => console.log(message.text()));
 		await loadNoto(page);
 		await page.addScriptTag({ content: bundle.outputFiles[0].text });
-		const counts = await page.evaluate((held) => {
-			const { renderSources, objects, heldObjects } = window.emoji;
-			window.pools = renderSources(held ? heldObjects : objects);
-			return { local: window.pools.local.length, noto: window.pools.noto.length };
-		}, held);
-		const pools = { local: [], noto: [] };
+		const counts = await page.evaluate(
+			async ({ held, artwork }) => {
+				window.pools = await window.emoji.renderSources(artwork, held);
+				return Object.fromEntries(
+					Object.entries(window.pools).map(([name, icons]) => [name, icons.length]),
+				);
+			},
+			{ held, artwork: await emojiArt(held) },
+		);
+		const pools = {};
 		for (const [font, count] of Object.entries(counts)) {
+			pools[font] = [];
 			for (let i = 0; i < count; i += 100) {
 				const batch = await page.evaluate(
 					({ font, i }) =>

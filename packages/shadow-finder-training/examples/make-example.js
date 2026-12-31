@@ -28,7 +28,7 @@ import { recolorIcon, tiltIcon } from "./recolor-icon.js";
 
 /** Pixels of an example on each side; a multiple of 8, which the network needs. */
 export const SIDE = 72;
-export const MIX = { game: 55, local: 18, noto: 18, procedural: 9 };
+export const MIX = { game: 50, local: 10, noto: 10, twitter: 10, fluent: 10, procedural: 10 };
 const sources = Object.entries(MIX).flatMap(([name, n]) => Array(n).fill(name));
 
 /** The share of things that the script draws, of those on threads, of those with openings and of models, which it draws too. */
@@ -56,7 +56,7 @@ function placeIcon({ w, h, rgba: own, mask }, side, { whole }) {
 
 /**
  * @param {object[]} icons see `chooseIcons`
- * @param {{glyphs?: object[], noto?:object[], plain?: {w: number, h: number, rgba: Uint8Array}[], drawn?: number, threads?: number, openwork?: number, models?: number, augmentReal?: boolean, fineTune?: boolean, side?: number, only?: "real"|"generated"}} [options] `plain` are pictures without a shadow;
+ * @param {{glyphs?: object[], noto?:object[], twitter?:object[], fluent?:object[], plain?: {w: number, h: number, rgba: Uint8Array}[], drawn?: number, threads?: number, openwork?: number, models?: number, augmentReal?: boolean, fineTune?: boolean, side?: number, only?: "real"|"generated"}} [options] `plain` are pictures without a shadow;
  *   `only` leaves the other kind out of what is learned
  */
 export function createExamples(
@@ -65,6 +65,8 @@ export function createExamples(
 		plain = [],
 		glyphs = [],
 		noto = [],
+		twitter = [],
+		fluent = [],
 		drawn = DRAWN,
 		threads = THREADS,
 		fineTune = false,
@@ -131,27 +133,31 @@ export function createExamples(
 		);
 	};
 	const drawEmoji = emojiPainter(glyphs.length ? glyphs : noto);
-	const drawNoto = emojiPainter(noto.length ? noto : glyphs);
+	const painters = {
+		local: drawEmoji,
+		noto: emojiPainter(noto),
+		twitter: emojiPainter(twitter),
+		fluent: emojiPainter(fluent),
+	};
 	const threadsToLearn = ["beads", "links", "strap", "bagOnCords", "strungBow", "laces"];
 	const openworkToLearn = ["lyre", "web", "shackles", "wreath", "cage"];
 	// Production and reports use the same source-specific samplers. A report
 	// chooses exact counts, while the trainer samples independently each step.
 	const sample = (from, source) => {
 		if (source === "game") {
-			const at = next() * MIX.game;
-			if (at < 12.5 && plain.length) {
+			const at = next() * 4;
+			if (at < 1 && plain.length) {
 				const icon = oneOf(plain);
-				return at < 6.25 ? recast(icon, leftShare) : placeIcon(icon, side, random);
+				return at < 0.5 ? recast(icon, leftShare) : placeIcon(icon, side, random);
 			}
 			const pool = oftenKnown(from);
-			if (at < 25) {
+			if (at < 2) {
 				const icon = oneOf(pool);
 				return icon.mask ? placeIcon(icon, side, random) : recast(icon, leftShare);
 			}
-			return at < 42.5 ? recast(oneOf(pool), leftShare) : paint(pool, null, leftShare, true);
+			return at < 3 ? recast(oneOf(pool), leftShare) : paint(pool, null, leftShare, true);
 		}
-		if (source === "local" || source === "noto")
-			return paint(from, source === "local" ? drawEmoji : drawNoto, leftShare, true);
+		if (source !== "procedural") return paint(from, painters[source], leftShare, true);
 		const at = next() * (threads + openwork + models);
 		if (at < threads) return paint(from, drawThreads, 0, true, oneOf(threadsToLearn));
 		if (at < threads + openwork) return paint(from, drawOpenwork, 0, true, oneOf(openworkToLearn));

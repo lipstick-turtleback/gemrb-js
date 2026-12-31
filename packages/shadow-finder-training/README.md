@@ -120,7 +120,7 @@ To train the large network from random weights for eight hours, run this once in
 npm run train -- --size large --new --hours 8
 ```
 
-Resume with `npm run train -- --size large`. Resumed runs restart from the best average about once an hour. Mixed training uses roughly 55% game-derived pictures, 18% local emoji, 18% Google Noto emoji and 9% selected procedural drawings. The fresh count tracks examples sampled on demand, excluding replays. Open `measured/index.html` to review the same mix on held-out examples. Both commands use [the production settings](docs/how-it-learns.md#production-training). The score now covers 304 examples with realistic shadow colors and plain icons. Compare scores only within the same validation set.
+Resume with `npm run train -- --size large`. Resumed runs restart from the best average about once an hour. Mixed training uses roughly 50% game artwork and 10% each from Twitter Twemoji, Google Noto, the local color font (Apple on macOS), Microsoft Fluent Emoji Flat and selected procedural drawings. The [artwork credits](docs/emoji-credits.txt) accompany generated previews and reports. The fresh count tracks examples sampled on demand, excluding replays. Open `measured/index.html` to review the same mix on held-out examples. Both commands use [the production settings](docs/how-it-learns.md#production-training). The score now covers 304 examples with realistic shadow colors and plain icons. Compare scores only within the same validation set.
 
 ![The first minutes of a training in a terminal: where it starts and saves, the icons of each game, and a line with the score every half a minute](docs/training-run.png)
 

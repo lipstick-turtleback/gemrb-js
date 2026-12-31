@@ -7,7 +7,9 @@ const { asItIs, without, marked } = VIEWS;
 /** The rows of the marks, as `measure` names them. */
 const sources = {
 	game: "Game artwork",
-	local: "Local emoji",
+	local: process.platform === "darwin" ? "Apple Color Emoji" : "Local emoji",
+	twitter: "Twitter Twemoji",
+	fluent: "Microsoft Fluent",
 	noto: "Google Noto Emoji",
 	procedural: "Selected drawings",
 };
@@ -113,7 +115,7 @@ export function madePages(examples) {
 	return {
 		"1-made-mix": iconPage({
 			title: "Training mix · sample of 100",
-			text: `${counts}<br>${legend}`,
+			text: `${counts}<br>${legend}<br><small>Adapted Twemoji by Twitter (CC BY 4.0) and Fluent Emoji by Microsoft (MIT) · see emoji-credits.txt</small>`,
 			rows,
 			columns,
 		}),
@@ -145,7 +147,7 @@ export function reviewPage(summary, examples) {
  h2{margin:28px 0 6px}
  @media(max-width:600px){main:has(.summary){padding:12px}.summary{flex-wrap:wrap}.summary div{min-width:110px}}
  </style><main><div class="scores">${summary}</div>
- <h2>Review individual predictions</h2><p>${legend}</p>
+ <h2>Review individual predictions</h2><p>${legend} <a href="emoji-credits.txt">Artwork credits and licenses</a></p>
  <nav><select aria-label="Source" id="source"><option value="">All sources</option>${Object.entries(
 		sources,
  )

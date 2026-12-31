@@ -3,6 +3,7 @@
  * that the scripts can draw. With `--readme` it draws the pictures of the README instead, which need no icons.
  */
 // SPDX-License-Identifier: GPL-2.0-or-later
+import { copyFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { collectIcons } from "../examples/collect-icons.js";
 import { readIcons } from "../examples/icon-file.js";
@@ -31,11 +32,13 @@ await run(async (argv) => {
 	for (const file of await drawAllKinds(resolve(OUTPUT, "examples"))) console.log(shown(file));
 	const { icons, plain } = collectIcons(await readIcons());
 	const { train } = splitPlain(plain);
-	const { local: glyphs, noto } = await emojiIcons(false);
+	const { local: glyphs, noto, twitter, fluent } = await emojiIcons(false);
 	const mixed = createExamples(icons, {
 		plain: train,
 		glyphs,
 		noto,
+		twitter,
+		fluent,
 		fineTune: true,
 		augmentReal: true,
 	});
@@ -53,6 +56,10 @@ await run(async (argv) => {
 						.slice(0, count)
 				: Array.from({ length: count }, (_, number) => example(toLearn, number, kind));
 		if (kind === "mixed") {
+			await copyFile(
+				new URL("../docs/emoji-credits.txt", import.meta.url),
+				resolve(OUTPUT, "examples", "emoji-credits.txt"),
+			);
 			const preview = resolve(OUTPUT, "examples", "training-mix.png");
 			await writeSheet(
 				preview,
