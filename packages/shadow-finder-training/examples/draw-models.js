@@ -748,7 +748,7 @@ export function drawModel(rgba, side, kind, { between }) {
 }
 
 /** Draws any of them on `rgba`, an empty picture of `side` pixels: with other parts, of other stuff, turned, small or large. `only` is a kind, for one of that. */
-export function drawAnyModel(rgba, side, random, only) {
+export function drawAnyModel(rgba, side, random, only, training = false) {
 	const { between, chance, whole } = random;
 	const any = MODELS[whole(0, MODELS.length - 1)];
 	const kind = only ?? any;
@@ -763,8 +763,8 @@ export function drawAnyModel(rgba, side, random, only) {
 		at: [side / 2 + between(-space, space) - 3, side / 2 + between(-space, space) - 3],
 		light: between(0.75, 1.15),
 	});
-	/** Two in five are dark, some nearly black, as a whole: that is what the rules get wrong. */
-	const dark = chance(0.4) ? between(0.12, 0.6) : 1;
+	/** Keep the extreme dimming only for legacy measurements. */
+	const dark = chance(0.4) ? (training ? between(0.6, 0.9) : between(0.12, 0.6)) : 1;
 	const dye = (one) => {
 		const isOther = chance(0.45);
 		const strong = whole(0, 2);

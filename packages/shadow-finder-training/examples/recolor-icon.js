@@ -1,4 +1,4 @@
-/** Makes a new thing out of an icon: without its shadow, moved, mirrored, in other colors, and most often darkened. */
+/** Makes a new thing out of an icon: without its shadow, moved, mirrored, in other colors, with varied lighting. */
 // SPDX-License-Identifier: GPL-2.0-or-later
 
 /** Black that belongs to the thing itself: a lining between two sides, as in an open cloak, and a line around it. */
@@ -24,33 +24,44 @@ function addBlack(rgba, side, { chance, whole }) {
 	for (const o of spots) rgba.set([ink, ink, ink, 255], o);
 }
 
-/** Paints it on `rgba`, an empty picture of `side` pixels. */
-export function recolorIcon(rgba, side, icon, random, palette = "standard") {
-	const { between, chance, whole } = random;
+// Keep the fixed benchmark's palette and random sequence reproducible.
+function benchmarkPalette({ between, chance, whole }) {
+	const light = chance(0.3) ? 1 : between(0.04, 1);
+	const gray = chance(0.5) ? between(0, 1) : 0;
+	const least = chance(0.5) ? whole(0, 12) : 0;
+	const cut = chance(0.35) ? between(0, 90) : 0;
+	const tint = [between(0.7, 1.2), between(0.7, 1.2), between(0.7, 1.2)];
+	return (color, c, mean) =>
+		least + light * tint[c] * Math.max(0, color[c] * (1 - gray) + mean * gray - cut);
+}
+
+function trainingPalette(icon, { whole }, { exposure, shifted }) {
+	let sum = 0,
+		count = 0;
+	for (let i = 0; i < icon.rgba.length; i += 4) {
+		if (icon.rgba[i + 3] < 128 || icon.mask?.[i / 4]) continue;
+		sum += icon.rgba[i] + icon.rgba[i + 1] + icon.rgba[i + 2];
+		count++;
+	}
+	// The dimmest 5% of game items average about 60/255 or less. Limit
+	// dimming at that point, leaving naturally dark ink and cutouts intact.
+	const mean = sum / (3 * Math.max(1, count));
+	const amount = Math.max(exposure, Math.min(0, 60 / Math.max(1, mean) - 1));
+	const turn = shifted ? whole(1, 2) : 0;
+	return (color, c) => {
+		const value = color[(c + turn) % 3];
+		// Monotonic curve that protects highlights and keeps black ink black.
+		return Math.round(value + amount * value * (1 - ((amount < 0 ? 0.65 : 1) * value) / 255));
+	};
+}
+
+/** Paints on an empty patch. Only the historical palette adds black lining. */
+export function recolorIcon(rgba, side, icon, random, variant) {
+	const { chance, whole } = random;
 	const [w, h] = [Math.min(icon.w, side), Math.min(icon.h, side)];
 	const [left, top] = [whole(0, side - w), whole(0, side - h)];
 	const isMirrored = chance(0.5);
-	// most things are darkened, many to nearly black: those are what the rules get wrong
-	const dark = palette === "dark";
-	const shifted = palette === "shifted";
-	const light = dark
-		? between(0.055, 0.16)
-		: shifted
-			? between(0.45, 1)
-			: chance(0.3)
-				? 1
-				: between(0.04, 1);
-	const gray = !shifted && chance(0.5) ? between(0, 1) : 0;
-	const least = dark ? whole(0, 3) : chance(0.5) ? whole(0, 12) : 0;
-	// and what is dark on them becomes pure black
-	const cut = dark || shifted ? 0 : chance(0.35) ? between(0, 90) : 0;
-	// Use one channel rotation and tint per picture so the same palette entry
-	// maps to the same color throughout, keeping highlights and surface detail.
-	const turn = shifted ? whole(1, 2) : 0;
-	const tint = shifted
-		? [between(0.35, 0.7), between(0.75, 1.1), between(1, 1.35)]
-		: [between(0.7, 1.2), between(0.7, 1.2), between(0.7, 1.2)];
-	if (shifted) tint.push(...tint.splice(0, whole(0, 2)));
+	const map = variant ? trainingPalette(icon, random, variant) : benchmarkPalette(random);
 	for (let y = 0; y < h; y++)
 		for (let x = 0; x < w; x++) {
 			const i = y * icon.w + (isMirrored ? w - 1 - x : x);
@@ -58,13 +69,10 @@ export function recolorIcon(rgba, side, icon, random, palette = "standard") {
 			const color = icon.rgba.subarray(i * 4, i * 4 + 3);
 			const mean = (color[0] + color[1] + color[2]) / 3;
 			const o = ((y + top) * side + x + left) * 4;
-			for (let c = 0; c < 3; c++) {
-				const own = Math.max(0, color[(c + turn) % 3] * (1 - gray) + mean * gray - cut);
-				rgba[o + c] = Math.min(255, least + light * tint[c] * own);
-			}
+			for (let c = 0; c < 3; c++) rgba[o + c] = Math.min(255, map(color, c, mean));
 			rgba[o + 3] = 255;
 		}
-	addBlack(rgba, side, random);
+	if (!variant) addBlack(rgba, side, random);
 }
 
 /** Inverse nearest-neighbor sampling retains the palette and hard alpha edge.

@@ -9,13 +9,17 @@ import { createPen, straight } from "./pen.js";
 const LEATHER = [150, 95, 55];
 
 /** Adds to a pen what threads need. */
-export function createThreadPen(rgba, side, random) {
+export function createThreadPen(rgba, side, random, training = false) {
 	const pen = createPen(rgba, side, random);
 	const { between, chance, whole, put, color, anyColor } = pen;
-	/** Metal, leather or any color, and one in three so dark that only its glints tell it from a shadow. */
+	/** Leave glints visible even on dark materials in the training mix. */
 	const material = () => {
 		const own = [LEATHER, [200, 170, 80], [170, 175, 180], color, anyColor()][whole(0, 4)];
-		const light = chance(1 / 3) ? between(0.12, 0.35) : between(0.5, 1.15);
+		const light = chance(1 / 3)
+			? training
+				? between(0.48, 0.7)
+				: between(0.12, 0.35)
+			: between(0.5, 1.15);
 		return own.map((c) => c * light);
 	};
 	/** A thread along `at`: its upper left is lit, its lower right is dark. */
@@ -225,8 +229,8 @@ const KINDS = { beads, links, strap, bagOnCords, strungBow, laces, tangle, whip,
 export const THREADS = Object.keys(KINDS);
 
 /** Draws one on `rgba`, an empty picture of `side` pixels. `only` is a kind, for one of that. */
-export function drawThreads(rgba, side, random, only) {
-	const pen = createThreadPen(rgba, side, random);
+export function drawThreads(rgba, side, random, only, training = false) {
+	const pen = createThreadPen(rgba, side, random, training);
 	const any = THREADS[random.whole(0, THREADS.length - 1)];
 	KINDS[only ?? any](pen);
 }

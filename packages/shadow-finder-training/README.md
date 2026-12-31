@@ -21,7 +21,7 @@ piece, so the rules tear the cloak or cut the handle off a halberd. People see t
 A network learns from examples with the right answer. Here is the problem: nobody ever marked the shadows of thousands of icons. So the training makes its own examples, and that is the trick behind the project:
 
 1. **Start where the answer is easy.** Take a bright icon. The rules find its shadow well, so it can be cut off. Many icons of the first Baldur's Gate never had a shadow, and nothing has to be cut.
-2. **Make it hard.** Move the thing, mirror it, change its colors, and most often darken it, some nearly to black.
+2. **Make it hard.** Move the thing, mirror it, and vary its colors and lighting while preserving highlights and dark lines.
 3. **Paint a new shadow**, the way the artists did. The program painted it, so it knows the answer for every pixel.
 
 The network then practices on dark things that the rules themselves would get wrong. It can become better than the rules that helped to teach it.

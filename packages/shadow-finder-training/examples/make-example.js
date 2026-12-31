@@ -5,7 +5,7 @@
  *   1. Take a bright icon of the game. On a bright thing the rules of packages/shadow-finder find the black shadow well.
  *   2. Cut that shadow off. What is left is the thing alone. One that falls into more parts lost some of itself and is not used
  *      (choose-icons.js).
- *   3. Move the thing, mirror it, give it other colors and most often darken it, some to nearly black (recolor-icon.js).
+ *   3. Move the thing, mirror it, vary colors and lighting while retaining surface detail (recolor-icon.js).
  *   4. Paint a new shadow the way the artists did (cast-shadow.js). The pixels painted here are the answer.
  *
  * Regular training also tilts real cutouts and casts new shadows on them. It keeps untouched shadow-free pictures as negatives.
@@ -103,9 +103,9 @@ export function createExamples(
 		};
 	};
 
-	const paint = (from, draw, leftShare, isTaught = false, kind) => {
+	const paint = (from, draw, leftShare, isTaught = false) => {
 		const rgba = new Uint8Array(side * side * 4);
-		if (draw) draw(rgba, side, random, kind);
+		if (draw) draw(rgba, side, random);
 		else recolorIcon(rgba, side, oneOf(from), random);
 		return shade(rgba, draw, leftShare, isTaught);
 	};
@@ -121,16 +121,14 @@ export function createExamples(
 
 	const leftShare = fineTune ? 1 / 8 : TO_THE_LEFT;
 	const modelLeftShare = fineTune ? 1 / 5 : MODELS_TO_THE_LEFT;
+	const varyPalette = (rgba, size, icon, rng) => {
+		const exposure = rng.between(-0.75, 0.35);
+		const shifted = rng.chance(0.25);
+		recolorIcon(rgba, size, icon, rng, { exposure, shifted });
+	};
 	const emojiPainter = (pool) => (rgba, size, rng) => {
-		const glyph = tiltIcon(oneOf(pool), rng.between(-15, 15), rng.between(0.75, 1.25), size);
-		const style = rng.next();
-		recolorIcon(
-			rgba,
-			size,
-			glyph,
-			rng,
-			style < 0.25 ? "dark" : style < 0.5 ? "shifted" : "standard",
-		);
+		const glyph = tiltIcon(oneOf(pool), rng.between(-15, 15), 1, size);
+		varyPalette(rgba, size, glyph, rng);
 	};
 	const drawEmoji = emojiPainter(glyphs.length ? glyphs : noto);
 	const painters = {
@@ -138,6 +136,11 @@ export function createExamples(
 		noto: emojiPainter(noto),
 		twitter: emojiPainter(twitter),
 		fluent: emojiPainter(fluent),
+	};
+	const drawing = (draw, left, kind) => {
+		const rgba = new Uint8Array(side * side * 4);
+		draw(rgba, side, random, kind, true);
+		return shade(rgba, draw, left, true);
 	};
 	const threadsToLearn = ["beads", "links", "strap", "bagOnCords", "strungBow", "laces"];
 	const openworkToLearn = ["lyre", "web", "shackles", "wreath", "cage"];
@@ -155,13 +158,16 @@ export function createExamples(
 				const icon = oneOf(pool);
 				return icon.mask ? placeIcon(icon, side, random) : recast(icon, leftShare);
 			}
-			return at < 3 ? recast(oneOf(pool), leftShare) : paint(pool, null, leftShare, true);
+			if (at < 3) return recast(oneOf(pool), leftShare);
+			const rgba = new Uint8Array(side * side * 4);
+			varyPalette(rgba, side, oneOf(pool), random);
+			return shade(rgba, null, leftShare, true);
 		}
 		if (source !== "procedural") return paint(from, painters[source], leftShare, true);
 		const at = next() * (threads + openwork + models);
-		if (at < threads) return paint(from, drawThreads, 0, true, oneOf(threadsToLearn));
-		if (at < threads + openwork) return paint(from, drawOpenwork, 0, true, oneOf(openworkToLearn));
-		return paint(from, drawAnyModel, modelLeftShare, true);
+		if (at < threads) return drawing(drawThreads, 0, oneOf(threadsToLearn));
+		if (at < threads + openwork) return drawing(drawOpenwork, 0, oneOf(openworkToLearn));
+		return drawing(drawAnyModel, modelLeftShare);
 	};
 	const synthetic = (from, draw, at, share, left) => {
 		if (glyphs.length && at < (share * 2) / 3) return paint(from, drawEmoji, left, true);

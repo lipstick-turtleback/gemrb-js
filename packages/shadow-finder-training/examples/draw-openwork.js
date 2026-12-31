@@ -179,8 +179,8 @@ const KINDS = { lyre, web, crossedSticks, shackles, skeleton, heap, wreath, thor
 export const OPENWORK = Object.keys(KINDS);
 
 /** Draws one on `rgba`, an empty picture of `side` pixels. `only` is a kind, for one of that. */
-export function drawOpenwork(rgba, side, random, only) {
-	const pen = createThreadPen(rgba, side, random);
+export function drawOpenwork(rgba, side, random, only, training = false) {
+	const pen = createThreadPen(rgba, side, random, training);
 	const any = OPENWORK[random.whole(0, OPENWORK.length - 1)];
 	KINDS[only ?? any](pen);
 }

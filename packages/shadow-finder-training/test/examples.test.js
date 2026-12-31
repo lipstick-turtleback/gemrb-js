@@ -401,18 +401,50 @@ test("emoji palette changes preserve the source, flat colors and dark detail", (
 	const row = [240, 10, 10, 255, 90, 10, 10, 255, 240, 10, 10, 255];
 	const glyph = { w: 3, h: 3, rgba: Uint8Array.from([...row, ...row, ...row]) };
 	const source = glyph.rgba.slice();
-	for (const palette of ["dark", "shifted"]) {
+	for (const shifted of [false, true]) {
 		const rng = createRandom();
 		for (let seed = 0; seed < 20; seed++) {
 			rng.start(seed);
 			const out = new Uint8Array(3 * 3 * 4);
-			recolorIcon(out, 3, glyph, rng, palette);
+			recolorIcon(out, 3, glyph, rng, { exposure: -0.75, shifted });
 			assert.deepEqual(out.slice(0, 4), out.slice(8, 12));
-			if (palette === "dark") assert.ok(out[0] <= 50 && out[0] > out[4]);
+			if (!shifted) assert.ok(out[0] < 240 && out[0] - out[4] > 100);
 			else assert.ok(Math.max(out[1], out[2]) > out[0]);
 		}
 	}
 	assert.deepEqual(glyph.rgba, source);
+});
+
+test("dimming ignores transparent and shadow pixels and keeps naturally dark ink intact", () => {
+	const rgba = Uint8Array.from([
+		0, 0, 0, 255, 40, 50, 60, 255, 255, 255, 255, 0, 255, 255, 255, 255,
+	]);
+	const glyph = { w: 4, h: 1, rgba, mask: [0, 0, 0, 1] };
+	const out = new Uint8Array(64);
+	const random = createRandom();
+	random.start(42);
+	recolorIcon(out, 4, glyph, random, { exposure: -0.75, shifted: false });
+	assert.deepEqual([...out].sort((a, b) => a - b).slice(-6), [0, 40, 50, 60, 255, 255]);
+});
+
+test("production emoji keep midtones and the fixed benchmark retains its own lighting", () => {
+	const glyphs = [icon("symbol", 160, 160)];
+	const base = createExamples(icons, { fineTune: true });
+	const mix = createExamples(icons, { fineTune: true, augmentReal: true, glyphs });
+	for (const kind of ["threads", "openwork", "models", "recolored", "left"])
+		for (let seed = 0; seed < 12; seed++)
+			assert.deepEqual(mix.example(mix.toTest, seed, kind), base.example(base.toTest, seed, kind));
+	let low = 255,
+		high = 0;
+	for (let seed = 0; seed < 100; seed++) {
+		const { rgba, label } = mix.example(mix.toLearn, seed, "emoji");
+		for (let i = 0; i < label.length; i++) {
+			if (label[i] || !rgba[i * 4 + 3]) continue;
+			low = Math.min(low, rgba[i * 4]);
+			high = Math.max(high, rgba[i * 4]);
+		}
+	}
+	assert.ok(low >= 85 && low < 140 && high > 170, `midtones ${low} to ${high}`);
 });
 
 test("measurement reserves eighty emoji that training never draws", () => {
