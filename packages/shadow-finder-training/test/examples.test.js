@@ -415,6 +415,38 @@ test("emoji palette changes preserve the source, flat colors and dark detail", (
 	assert.deepEqual(glyph.rgba, source);
 });
 
+test("emoji saturation varies at fixed pixel brightness and coverage", () => {
+	const glyph = icon("symbol", 240, 0);
+	const vivid = createExamples(icons, { glyphs: [glyph], augmentReal: true, fineTune: true });
+	const levels = new Set();
+	for (let seed = 0; seed < 80; seed++) {
+		const random = createRandom();
+		random.start(seed);
+		const options = { exposure: random.between(-0.75, 0.35), shifted: random.chance(0.25) };
+		const render = (saturation) => {
+			random.start(seed);
+			const rgba = new Uint8Array(12 * 12 * 4);
+			recolorIcon(rgba, 12, glyph, random, { ...options, saturation });
+			return rgba;
+		};
+		const before = render(1);
+		const after = render([0.3, 0.45, 0.6, 0.8][seed % 4]);
+		for (let i = 0; i < before.length; i += 4) {
+			assert.equal(
+				after[i] + after[i + 1] + after[i + 2],
+				before[i] + before[i + 1] + before[i + 2],
+			);
+			assert.equal(after[i + 3], before[i + 3]);
+		}
+		const { rgba, label } = vivid.example(vivid.toLearn, seed, "emoji");
+		const i = label.findIndex((shadow, j) => !shadow && rgba[j * 4 + 3]) * 4;
+		const rgb = rgba.slice(i, i + 3);
+		const ratio = (Math.max(...rgb) - Math.min(...rgb)) / (rgb[0] + rgb[1] + rgb[2]);
+		levels.add(Math.round(ratio * 20));
+	}
+	assert.deepEqual(levels, new Set([6, 9, 12, 16]));
+});
+
 test("dimming ignores transparent and shadow pixels and keeps naturally dark ink intact", () => {
 	const rgba = Uint8Array.from([
 		0, 0, 0, 255, 40, 50, 60, 255, 255, 255, 255, 0, 255, 255, 255, 255,

@@ -121,14 +121,17 @@ export function createExamples(
 
 	const leftShare = fineTune ? 1 / 8 : TO_THE_LEFT;
 	const modelLeftShare = fineTune ? 1 / 5 : MODELS_TO_THE_LEFT;
-	const varyPalette = (rgba, size, icon, rng) => {
+	const varyPalette = (rgba, size, icon, rng, emoji = false) => {
 		const exposure = rng.between(-0.75, 0.35);
-		const shifted = rng.chance(0.25);
-		recolorIcon(rgba, size, icon, rng, { exposure, shifted });
+		// One draw keeps the same seeded placement and shadows. Each quarter
+		// has four saturation levels, with channel rotation in the first quarter.
+		const palette = rng.whole(0, 15);
+		const saturation = emoji ? [0.3, 0.45, 0.6, 0.8][palette % 4] : 1;
+		recolorIcon(rgba, size, icon, rng, { exposure, shifted: palette < 4, saturation });
 	};
 	const emojiPainter = (pool) => (rgba, size, rng) => {
 		const glyph = tiltIcon(oneOf(pool), rng.between(-15, 15), 1, size);
-		varyPalette(rgba, size, glyph, rng);
+		varyPalette(rgba, size, glyph, rng, true);
 	};
 	const drawEmoji = emojiPainter(glyphs.length ? glyphs : noto);
 	const painters = {

@@ -55,6 +55,16 @@ function trainingPalette(icon, { whole }, { exposure, shifted }) {
 	};
 }
 
+// Blend toward neutral after exposure. Assign the rounding remainder to
+// blue so the RGB sum used by castShadow stays identical at every pixel.
+function mute(rgba, o, saturation) {
+	const sum = rgba[o] + rgba[o + 1] + rgba[o + 2];
+	const neutral = (sum / 3) * (1 - saturation);
+	rgba[o] = Math.round(neutral + saturation * rgba[o]);
+	rgba[o + 1] = Math.round(neutral + saturation * rgba[o + 1]);
+	rgba[o + 2] = sum - rgba[o] - rgba[o + 1];
+}
+
 /** Paints on an empty patch. Only the historical palette adds black lining. */
 export function recolorIcon(rgba, side, icon, random, variant) {
 	const { chance, whole } = random;
@@ -70,6 +80,7 @@ export function recolorIcon(rgba, side, icon, random, variant) {
 			const mean = (color[0] + color[1] + color[2]) / 3;
 			const o = ((y + top) * side + x + left) * 4;
 			for (let c = 0; c < 3; c++) rgba[o + c] = Math.min(255, map(color, c, mean));
+			if (variant?.saturation < 1) mute(rgba, o, variant.saturation);
 			rgba[o + 3] = 255;
 		}
 	if (!variant) addBlack(rgba, side, random);
