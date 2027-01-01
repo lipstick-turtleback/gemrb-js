@@ -104,13 +104,12 @@ for (const install of [
 		assert.equal(manager.modalWindow(), null);
 		assert.equal(pc.getBase(IE.IE_DETECTILLUSIONS), before + points);
 		assert.equal(pc.getBase(IE.IE_SETTRAPS), 0);
-		// GUIREC.py:486–490 has the three "new in bg2" skill rows for BG2 only. BG1:EE has these skills
-		// too, as this very page shows, so its record sheet names them as well (RECORDROWS-1).
+		// GUIREC.py:486–490 has the three "new in bg2" skill rows for BG2 only. BG1:EE and IWD:EE have
+		// these skills too, as this very page shows, so their record sheets name them as well (RECORDROWS-1).
 		const showsRow = getStatOverview(pc, undefined, svc).includes(
 			caption + ": " + pc.getStat(IE.IE_DETECTILLUSIONS),
 		);
-		// IWD:EE still has upstream's sheet: its own corrections are to come (games/iwdee.js).
-		assert.equal(showsRow, !install.startsWith("Icewind Dale"), "the sheet names the skill");
+		assert.ok(showsRow, "the sheet names the skill");
 
 		// A gap in the middle distinguishes index[top+row] from index[row]+top.
 		const eligibility = new Table(

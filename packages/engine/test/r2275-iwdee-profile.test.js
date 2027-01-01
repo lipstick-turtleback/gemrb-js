@@ -26,6 +26,7 @@ import {
 	usesBG2GUI,
 } from "../src/GUIScripts/GameCheck.js";
 import { createScrollbarArgs } from "../src/GUIScripts/GUIClasses.js";
+import { gameProfile } from "../src/games/index.js";
 
 /** A host filesystem holding only engine.lua (readInstallText's openSync/readSync shape). */
 function installWith(engineLua) {
@@ -99,6 +100,7 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 			name in UNHARDCODED_IWDEE_PATCH ||
 			name === "randitem.2da" ||
 			name === "pictures.2da" ||
+			name === "gemprjtl.ids" || // IWDPRO-1: without the rows the game has itself (iwdee-own-texts.test.js)
 			name === "guils.chu" ||
 			// IWDTEXT-1 (iwdee-own-texts.test.js)
 			name === "guibtact.2da" ||
@@ -123,8 +125,23 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 		"gender.2da",
 		"strings.2da",
 	]);
-	for (const [name, text] of Object.entries(UNHARDCODED_IWDEE_PATCH))
-		assert.equal(UNHARDCODED_IWDEE[name], text, `${name} is the adapted copy`);
+	for (const [name, text] of Object.entries(UNHARDCODED_IWDEE_PATCH)) {
+		if (name !== "strings.2da") {
+			assert.equal(UNHARDCODED_IWDEE[name], text, `${name} is the adapted copy`);
+			continue;
+		}
+		// DMGTEXT-1: only the messages of the profile differ from the adapted copy
+		const rows = (table) => table.split("\n").map((line) => line.trim().split(/\s+/).join(" "));
+		const before = rows(text);
+		const changed = rows(UNHARDCODED_IWDEE[name]).filter((line, i) => line !== before[i]);
+		const { messages } = gameProfile({ gameType: "iwdee" }).tableTexts;
+		assert.deepEqual(
+			changed.sort(),
+			Object.entries(messages)
+				.map(([key, ref]) => `${key} ${ref}`)
+				.sort(),
+		);
+	}
 	assert.ok("vcremap.2da" in UNHARDCODED_IWDEE, "an iwd-only table is present");
 	// IWDEE-LOAD-1 + GTRBPCAP-1: the load screen is no longer a borrowed window. IWD:EE ships no
 	// GUILS.CHU and upstream ships none for it, so the port authors one out of IWD:EE's own art
@@ -241,7 +258,13 @@ test("r2280: every EE profile mounts upstream's EE itemtype.2da above the game d
 			`${type} mounts override/bg2ee/itemtype.2da`,
 		);
 	}
-	assert.equal(OVERRIDE_BY_TYPE.bgee["wildmag.2da"], OVERRIDE_BG2EE["wildmag.2da"]);
+	// SURGETEXT-1 (iwdee-own-texts.test.js): only the numbers of the messages are the game's own
+	const spells = (table) => table.split("\n").map((line) => line.trim().split(/\s+/)[1]);
+	for (const type of ["bgee", "iwdee"])
+		assert.deepEqual(
+			spells(OVERRIDE_BY_TYPE[type]["wildmag.2da"]),
+			spells(OVERRIDE_BG2EE["wildmag.2da"]),
+		);
 	// The mounted table maps ARMOR (type 2) to the armor slot (SLOT_ARMOUR = 2), unlike the
 	// EE-format table, whose SLOT column set only the shield bit for every type.
 	const types = new ItemTypeTable(

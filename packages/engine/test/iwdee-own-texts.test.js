@@ -7,7 +7,8 @@ import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { LSR_FULL } from "../src/core/Spellbook.js";
 import { Table } from "../src/core/Table.js";
-import { UNHARDCODED_IWDEE } from "../src/data/unhardcoded/iwdee.js";
+import { OVERRIDE_BY_TYPE } from "../src/data/installations.js";
+import { UNHARDCODED_BG2EE, UNHARDCODED_IWDEE } from "../src/data/unhardcoded/index.js";
 import {
 	bioStrRefSlot,
 	classBiographyRef,
@@ -59,6 +60,46 @@ test("CLASSBIO-1: the other games keep their one story, and it is kept in slot 7
 	assert.equal(bioStrRefSlot({ gameType: "iwdee" }), 74);
 });
 
+test("SURGETEXT-1: BG1:EE and IWD:EE name their own text for every surge that BG2:EE has", () => {
+	const numbers = (game) =>
+		OVERRIDE_BY_TYPE[game]["wildmag.2da"]
+			.split("\n")
+			.map((line) => /^\d+\s+\S+\s+(\S+)/.exec(line)?.[1])
+			.filter(Boolean)
+			.map(Number);
+	assert.equal(numbers("bg2ee").length, 100);
+	for (const [game, low, high] of [
+		["bgee", 31718, 31807],
+		["iwdee", 35547, 37820],
+	]) {
+		const own = numbers(game);
+		assert.equal(own.length, 100);
+		assert.ok(own.every((ref) => ref >= low && ref <= high));
+	}
+});
+
+test("RECORDROWS-1, FIRSTHP-1: IWD:EE takes what BG1:EE needed for its thieves and its first level", () => {
+	for (const id of ["RECORDROWS-1", "FIRSTHP-1"])
+		assert.ok(gameProfile({ gameType: "iwdee" }).corrections.has(id), id);
+});
+
+test("DMGTEXT-1, IWDPRO-1: no history of Halruaa in a fight, and the game's own projectiles", () => {
+	const row = (tables, key) =>
+		new RegExp(`^${key}\\s+(-?\\d+)`, "m").exec(tables["strings.2da"])?.[1];
+	assert.equal(row(UNHARDCODED_BG2EE, "DMG_MAGICFIRE"), "103092");
+	assert.equal(row(UNHARDCODED_BG2EE, "DMG_MAGICCOLD"), "103093");
+	assert.equal(row(UNHARDCODED_BG2EE, "TRACKINGFAILED"), "72749");
+	assert.equal(row(UNHARDCODED_IWDEE, "DMG_MAGICFIRE"), "25016");
+	assert.equal(row(UNHARDCODED_IWDEE, "DMG_MAGICCOLD"), "25015");
+	const rows = (tables) => tables["gemprjtl.ids"].match(/^\d+(?=\s)/gm).map(Number);
+	const own = rows(UNHARDCODED_IWDEE);
+	const shared = rows(UNHARDCODED_BG2EE);
+	assert.deepEqual(
+		shared.filter((number) => !own.includes(number)),
+		[22, 39, 98, 108, 205, 206],
+	);
+});
+
 test("IWDTEXT-1: with the numbers of the game itself", {
 	skip: process.env.GRB_TEST_IWDEE !== "1" && "GRB_TEST_IWDEE",
 }, async (t) => {
@@ -80,6 +121,24 @@ test("IWDTEXT-1: with the numbers of the game itself", {
 	assert.match(say(starts), /^Dancing Shamanic Dance/);
 	assert.match(say(ends), /^Stopped Dancing/);
 	assert.match(say(scrollFailureRef({ gameType: "iwdee" }, LSR_FULL)), /maximum number of spells/);
+	assert.equal(engine.gameData.getSurgeSpell(0).message, 37735);
+	for (let row = 0; row < 100; row++) {
+		const text = say(engine.gameData.getSurgeSpell(row).message);
+		assert.ok(text && text.length < 60, `surge ${row + 1}: ${text}`);
+	}
+	for (const [key, text] of [
+		["DMG_MAGICFIRE", "magical fire"],
+		["DMG_MAGICCOLD", "magical cold"],
+		["CONTROLLED", "Controlled by Cleric"],
+		["SNAREFAILED", "Set snare failed."],
+		["SNARESUCCEED", "Set Snare Succeeded"],
+		["SONG_SILENCED", "Bard Song Silenced"],
+	])
+		assert.equal(say(row("strings.2da", key)[1]), text);
+	// IWDPRO-1: a wall of moonlight has a size, and is drawn
+	const wall = engine.projectileServer.getProjectileByIndex(98);
+	assert.equal(wall.projectileName.toLowerCase(), "womoon");
+	assert.deepEqual([wall.Extension.TriggerRadius, wall.Extension.ExplosionRadius], [20, 70]);
 	assert.match(say(textRef({ gameType: "iwdee" }, 62024)), /cannot change armor during combat/);
 	assert.ok(gameProfile({ gameType: "iwdee" }).armourLock);
 	const pc = engine.createPartyMember({ classId: 20 });

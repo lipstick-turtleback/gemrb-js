@@ -10,6 +10,7 @@ import {
 	label,
 	textBars,
 } from "./ee.js";
+import { SURGE_TEXTS_IWDEE } from "./surge-texts.js";
 
 // GUIOPT 10: the help hit area must always follow its caption. The auto-pause
 // columns start on different rows. Enhancements keeps eight rows: IWD:EE is not
@@ -133,6 +134,8 @@ export const iwdee = Object.freeze({
 		"IWDPORT-1",
 		"BO-5",
 		"SCROLLTEXT-1",
+		"RECORDROWS-1",
+		"FIRSTHP-1",
 	]),
 	// GUIOPT.py:144–168,315–323,365: additional controls shipped in these pages.
 	optionRows: {
@@ -203,7 +206,19 @@ export const iwdee = Object.freeze({
 		GUISTORE: { "7:12": [5, 5] },
 	},
 	/** The texts of BG2:EE's tables that are not under the same number here (IWDTEXT-1). */
-	tableTexts: { danceTip: 40881, wildMage: [34656, 34655, 34657] },
+	tableTexts: {
+		danceTip: 40881,
+		wildMage: [34656, 34655, 34657],
+		messages: {
+			DMG_MAGICFIRE: 25016,
+			DMG_MAGICCOLD: 25015,
+			CONTROLLED: 34692,
+			SNAREFAILED: 34667,
+			SNARESUCCEED: 3799,
+			SONG_SILENCED: 21298,
+		},
+	},
+	surgeTexts: SURGE_TEXTS_IWDEE,
 	modalMessages: {
 		DETECTTRAPS: [34619, 34620],
 		TURNUNDEAD: [34621, 34622],

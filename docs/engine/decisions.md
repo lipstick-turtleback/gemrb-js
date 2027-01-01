@@ -445,3 +445,17 @@ an object filter, and compares them with the engine. IWD:EE lacks nothing now, B
   answer for a full spell book, the words of the shaman's dance and the wild mage, and the stories of its classes.
 - **The stories are a flag of the profile, not a rule for all.** CLASTEXT.2DA has the same column in BG2:EE, but its one
   number there is a line of dialogue. BG1:EE has good ones too; it keeps what it had until someone compares it with the game.
+
+## 2027-01-01 — Pictures of the whole campaign of IWD:EE
+
+- **Twenty-two more moments of IWD:EE are drawn by the release check**: the world map, eleven places up to the last chapter,
+  Heart of Winter and Trials of the Luremaster, and ten spells as strips. The first run found a spell that stopped the
+  drawing (IWDPRO-1), which no headless test had seen.
+- **A game's own projectile wins over GemRB's stand-in in IWD:EE**, as decided for PST:EE (PSTEE-14) and for two rows of
+  BG1:EE (PRORAYS-1). BG1:EE and BG2:EE keep upstream's scorcher, whose look is approved.
+- Every text number of `strings.2da` and `wildmag.2da` was read in the three games (DMGTEXT-1, SURGETEXT-1).
+
+**What IWD:EE still lacked of BG1:EE's corrections.** The two lists were compared. IWD:EE now takes RECORDROWS-1 and FIRSTHP-1, whose texts
+and rules its files back up. It does not take IMPORT-SPARE-1: its import page has no spare button. The spells of a book page are sorted
+in every Enhanced Edition (SPELLSORT-1), so the two book scripts no longer ask for BG1:EE. The numbers of the wild surges come from the
+profile of whichever game has them; `data/installations.js` names no game for it.

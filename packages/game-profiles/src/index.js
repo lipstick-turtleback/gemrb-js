@@ -26,7 +26,7 @@ import { pstee } from "./pstee.js";
  * @property {boolean} [fullResistances] show the extended resistance list
  * @property {boolean} [bioInSpeechTable] use the standard biography slot and editing controls
  * @property {boolean} [classBiographies] CLASTEXT.2DA has the first biography of a hero (CLASSBIO-1)
- * @property {{danceTip: number, wildMage: number[]}} [tableTexts] texts of BG2:EE's tables under the game's own numbers
+ * @property {{danceTip: number, wildMage: number[], messages: Record<string, number>}} [tableTexts] texts of BG2:EE's tables under the game's own numbers
  * @property {boolean} [armourLock] armour changes are refused in combat
  * @property {string} [deathMovie] party-death movie resref (EE games renamed upstream's "deathand" to "death")
  * @property {Record<string, number|null>} [loadScreenControls] role → control id in the game's GUILS window
@@ -54,6 +54,7 @@ import { pstee } from "./pstee.js";
  * @property {Readonly<Record<string,Array<[number,number,number,string|null,number|string]>>>} [optionRows] box, buddy, caption, setting (null disables), help
  * @property {Readonly<Record<number,string>>} [optionHelp] descriptions missing from the string table
  * @property {string} [optionsSprite] picture of the additional options button
+ * @property {Readonly<Record<string, number>>} [surgeTexts] BG2:EE's number of each wild surge message → the game's own
  * @property {Record<string,number[]>} [modalMessages] beginning and end of each modal action
  * @property {Record<string,number[]>} [inventoryEmblems] centres painted into the inventory background instead of a separate picture
  * @property {number} [mageSlots] known spells in the larger mage grid

@@ -229,7 +229,7 @@ level; the creation screens and provisional protagonist remain unfinished.
 
 **A new hero is whole.** Two port deviations (rule 25). At the first level of Baldur's Gate the die is not thrown but
 counts in full. Upstream asks for the old edition only (`LUCommon.py:436`), so a hero of BG1:EE could begin with one hit point
-(FIRSTHP-1, [pin](../../../../tests/integration/bg1ee-play.test.js)). And the bonus of the constitution went to the maximum only, since
+(FIRSTHP-1, also in IWD:EE since 2027-01-01, [pin](../../../../tests/integration/bg1ee-play.test.js)). And the bonus of the constitution went to the maximum only, since
 `RefreshHP` takes the first refresh for that of a loaded game (`Actor.cpp:3002–3006`): the end of the creation fills the hit points
 up (NEWHP-1, [pin](../../../engine/test/gui-chargen-dispatch.test.js)).
 

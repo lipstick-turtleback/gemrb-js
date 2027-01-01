@@ -12,6 +12,7 @@ import {
 	storeLists,
 	textBars,
 } from "./ee.js";
+import { SURGE_TEXTS_BGEE } from "./surge-texts.js";
 
 /**
  * BG2:EE's number of a text → this game's (BGEE-TEXT-1). The game keeps its own interface texts together at
@@ -388,6 +389,7 @@ export const bgee = Object.freeze({
 	splitStealth: true,
 	fullResistances: true,
 	bioInSpeechTable: true,
+	surgeTexts: SURGE_TEXTS_BGEE,
 	armourLock: true,
 	animationRates: true,
 	extraFonts: EE_EXTRA_FONTS,

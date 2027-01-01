@@ -14,6 +14,7 @@ import {
 	clicks,
 	explore,
 	key,
+	look,
 	play,
 	STAND_STILL,
 	scene,
@@ -219,6 +220,13 @@ const WINDOWS = [
 		...clicks("CUSTOMIZE", "APPEARANCE"),
 	),
 	panel("journal", "Journal in Easthaven", key("j")),
+	one("world-map", "The world map of the North", "iwdee-kuldahar", [
+		...arrive,
+		key("m"),
+		play(300),
+		click(2, 1),
+		...settle(),
+	]),
 	one("area-map", "The area map of Easthaven", "iwdee-easthaven", [
 		explore,
 		key("m"),
@@ -252,6 +260,29 @@ const PLACES = [
 	place("severed-hand", "The Severed Hand, crowded and dark", "iwdee-severed-hand"),
 	place("dorns-deep", "Dorn's Deep: Neo-Orogs halt the party at the pass", "iwdee-dorns-deep"),
 	place("wyrm", "Wyrm's Tooth, the glacier above Dorn's Deep", "iwdee-wyrm"),
+	// The far ends of the campaign, Heart of Winter and Trials of the Luremaster.
+	place(
+		"frozen-easthaven",
+		"Easthaven under the ice of the last chapter",
+		"iwdee-frozen-easthaven",
+	),
+	place("crystal-tower", "The crystal tower over Easthaven", "iwdee-crystal-tower"),
+	place("hand-garden", "A tower of the Severed Hand", "iwdee-hand-garden"),
+	place("ice-palace", "The ice halls of Wyrm's Tooth", "iwdee-ice-palace"),
+	place("lava", "Lower Dorn's Deep and its rivers of fire", "iwdee-lava"),
+	// The expansion opens with the film of the seer: skip it.
+	place(
+		"lonelywood",
+		"Lonelywood, where Heart of Winter begins",
+		"iwdee-lonelywood",
+		...arrive,
+		explore,
+	),
+	place("barbarians", "The camp of the barbarians", "iwdee-barbarians"),
+	place("burial-isle", "The Burial Isle", "iwdee-burial-isle"),
+	place("glacier", "The caves inside the glacier", "iwdee-glacier"),
+	place("castle", "The castle of Trials of the Luremaster", "iwdee-castle"),
+	place("jungle-caves", "The green caves under the castle", "iwdee-jungle-caves"),
 	// The same tiles at another hour: IWD:EE has no night art, so only the light changes.
 	place("easthaven-night", "Easthaven after dark", "iwdee-easthaven-night"),
 ];
@@ -552,4 +583,45 @@ const SPELLS = [
 	},
 ];
 
-export const IWDEE = [...WINDOWS, ...PLACES, ...GAMEPLAY, ...DIALOG, ...SPELLS];
+/** The spells IWD:EE adds to those of BG2:EE, or draws in another way, as strips of their own. */
+const strip = (id, title, member, text) => ({
+	...cast(`iwdee-cast-${id}`, `IWD:EE: ${title}`, "iwdee-high-magic", member, text, STAND_STILL),
+	set: "iwdee",
+	game: "iwdee",
+});
+const MAGE = 3;
+const PRIEST = 2;
+const OWN_SPELLS = [
+	strip("seven-eyes", "seven eyes circle the mage", MAGE, "ForceSpell(Myself,WIZARD_SEVEN_EYES)"),
+	strip("fireball", "a fireball among trolls", MAGE, "ForceSpell([EVILCUTOFF],WIZARD_FIREBALL)"),
+	strip("ice-storm", "an ice storm", MAGE, "ForceSpell([EVILCUTOFF],WIZARD_ICE_STORM)"),
+	strip("great-shout", "a great shout", MAGE, "ForceSpell([EVILCUTOFF],WIZARD_GREAT_SHOUT)"),
+	strip("shades", "shades rise", MAGE, "ForceSpell([EVILCUTOFF],WIZARD_SHADES)"),
+	strip("lightning", "a lightning bolt", MAGE, "ForceSpell([EVILCUTOFF],WIZARD_LIGHTNING_BOLT)"),
+	strip(
+		"scorcher",
+		"Agannazar's scorcher",
+		MAGE,
+		"ForceSpell([EVILCUTOFF],WIZARD_AGANNAZAR_SCORCHER)",
+	),
+	strip(
+		"alicorn-lance",
+		"an alicorn lance",
+		PRIEST,
+		"ForceSpell([EVILCUTOFF],CLERIC_ALICORN_LANCE)",
+	),
+	strip(
+		"moonlight",
+		"a wall of moonlight",
+		PRIEST,
+		"ForceSpell([EVILCUTOFF],CLERIC_WALL_OF_MOONLIGHT)",
+	),
+	strip(
+		"smashing-wave",
+		"a smashing wave",
+		PRIEST,
+		"ForceSpell([EVILCUTOFF],CLERIC_SMASHING_WAVE)",
+	),
+];
+
+export const IWDEE = [...WINDOWS, ...PLACES, ...GAMEPLAY, ...DIALOG, ...SPELLS, ...OWN_SPELLS];

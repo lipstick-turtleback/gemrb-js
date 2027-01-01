@@ -134,6 +134,11 @@ Columns: `SPELL` (col 0), `STRREF` (col 1, the surge message), `COMMENT`
 `+AT2XLVL` = "cast at double level") or bare IDs handled by
 `HandleHardcodedSurge`.
 
+**The messages (SURGETEXT-1, port deviation).** The numbers in `STRREF` are those of BG2:EE. In BG1:EE and IWD:EE they
+are lines of dialogue, so upstream answers a surge with "Could you tell me about the Tempuran rituals?". Both games have
+the 91 messages in a block of their own, and the port puts those numbers in the table
+([`surge-texts.js`](../../../game-profiles/src/surge-texts.js)).
+
 **Which copy wins is per game, and it is GemRB's own table for the EEs.** GemRB
 ships the table twice: `unhardcoded/bg2/wildmag.2da` for classic BG2 (which has
 none) and `override/bg2ee/wildmag.2da` + `override/bgee/wildmag.2da`, mounted

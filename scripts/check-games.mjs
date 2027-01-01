@@ -36,9 +36,7 @@ const SCRIPTS = "packages/engine/src/GUIScripts/";
 const GAME_CHECKS = new Map(
 	Object.entries({
 		"CharGenEnd.js": 2,
-		"GUIMG.js": 1,
 		"GUIOPTExtra.js": 1,
-		"GUIPR.js": 1,
 		"Game.js": 2,
 		"LoadScreen.js": 1,
 		"Start.js": 3,

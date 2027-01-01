@@ -106,6 +106,10 @@ writer falls back to the large portrait, written at its true size as upstream as
 put the lists below the pictures. Journal tab captions use the local string numbers (GUIJRNL.py:48–74).
 See [options](../interface/options-window.md) for IWDOPT-1.
 
+IWD:EE takes two corrections made for BG1:EE: its record sheet names all seven skills of a thief, the base THAC0 and the bonus of a
+weapon style (RECORDROWS-1), and the die of the first level counts in full (FIRSTHP-1). The spells of a book page are sorted by name in
+every Enhanced Edition (SPELLSORT-1); upstream names BG2 and BG1:EE only (`GUIMG.py:203`, `GUIPR.py:133`).
+
 ## What BG1:EE needed
 
 - **Campaign chooser (STARTVER-2).** The profile sets the version frame to 280 × 30 around the same horizontal centre. The 241 px REALMS line outgrew even the widened 200 px label (Start.py:81–82).

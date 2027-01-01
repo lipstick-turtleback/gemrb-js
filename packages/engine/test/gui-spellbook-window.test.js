@@ -607,30 +607,32 @@ test("UpdatePriestWindow splits spent and ready slots, then clears unusable empt
 	assert.equal(win.focused, true);
 });
 
-test("UpdatePriestWindow sorts by resolved name while binding the original book index (:130–163)", () => {
-	const pc = makePriest(["SPPR114", "SPPR112", "SPPR113"]);
-	const svc = makeSvc({
-		gameType: "bg2ee",
-		pc,
-		strings: { 21200: "Zeta", 21300: "Mid", 21400: "Alpha" },
-	});
-	loadFakeTables(svc);
-	const win = initPriestBook(svc, makeWindow("GUIPR:2"));
+// SPELLSORT-1: the editions upstream does not name sort as well
+for (const gameType of ["bg2ee", "bgee", "iwdee"])
+	test(`UpdatePriestWindow sorts by resolved name while binding the original book index (:130–163), ${gameType}`, () => {
+		const pc = makePriest(["SPPR114", "SPPR112", "SPPR113"]);
+		const svc = makeSvc({
+			gameType,
+			pc,
+			strings: { 21200: "Zeta", 21300: "Mid", 21400: "Alpha" },
+		});
+		loadFakeTables(svc);
+		const win = initPriestBook(svc, makeWindow("GUIPR:2"));
 
-	assert.deepEqual(
-		[27, 28, 29].map((id) => win.getControl(id).value),
-		[0, 2, 1],
-	);
-	assert.deepEqual(
-		[27, 28, 29].map((id) => win.getControl(id).tooltip),
-		["Alpha", "Mid", "Zeta"],
-	);
-	assert.deepEqual(win.getControl(27).binds.at(-1), { name: "Memorized", value: 0 });
-	win.getControl(27).actions.get(ControlAction.RightClick)();
-	assert.equal(svc.loaded.at(-1).getControl(0x0fffffff).text, "Alpha");
-	assert.equal(win.getControl(30).actions.get(ControlAction.Click) ?? null, null);
-	assert.equal(win.getControl(30).tooltip ?? "", "");
-});
+		assert.deepEqual(
+			[27, 28, 29].map((id) => win.getControl(id).value),
+			[0, 2, 1],
+		);
+		assert.deepEqual(
+			[27, 28, 29].map((id) => win.getControl(id).tooltip),
+			["Alpha", "Mid", "Zeta"],
+		);
+		assert.deepEqual(win.getControl(27).binds.at(-1), { name: "Memorized", value: 0 });
+		win.getControl(27).actions.get(ControlAction.RightClick)();
+		assert.equal(svc.loaded.at(-1).getControl(0x0fffffff).text, "Alpha");
+		assert.equal(win.getControl(30).actions.get(ControlAction.Click) ?? null, null);
+		assert.equal(win.getControl(30).tooltip ?? "", "");
+	});
 
 test("priest level navigation clamps at seven pages and selects the matching radio (:171–197)", () => {
 	const svc = makeSvc({ gameType: "bg2ee", pc: makePriest(["SPPR112"]) });

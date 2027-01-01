@@ -1,0 +1,206 @@
+{
+	"id": "iwdee-lonelywood",
+	"set": "iwdee",
+	"title": "Lonelywood, where Heart of Winter begins",
+	"game": "iwdee",
+	"save": "iwdee-lonelywood",
+	"recipe": {
+		"party": ["Pip", "Brogan", "Aelis", "Selune"],
+		"level": 11,
+		"gold": 415,
+		"member": {
+			"Pip": {
+				"portrait": "HAMT_",
+				"stats": {
+					"IE_TRAPS": 80,
+					"IE_PICKPOCKET": 75,
+					"IE_HIDEINSHADOWS": 95,
+					"IE_STEALTH": 95
+				}
+			},
+			"Brogan": {
+				"portrait": "HMF_"
+			},
+			"Aelis": {
+				"portrait": "DFF_"
+			},
+			"Selune": {
+				"portrait": "HFW_"
+			}
+		},
+		"id": "iwdee-lonelywood",
+		"about": "Lonelywood, where Heart of Winter begins",
+		"area": "AR9100"
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"play": 4000
+		},
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 2000
+		},
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 3000
+		}
+	],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1296,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 0,
+			"type": "Button",
+			"frame": {
+				"x": 1065,
+				"y": 609,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 3,
+			"type": "Button",
+			"frame": {
+				"x": 1065,
+				"y": 661,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		}
+	],
+	"log": [
+		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
+		"warning: [script:GameScript] MoveItemCore: no CDYOUNGN found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no DGEM01 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no DGEM02 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no DGEM03 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no DGEM04 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no DGEM05 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no DGEM06 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no DGEM07 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no DGEM08 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no DGEM09 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no DGEM10 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no KEYBRON found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no KEYCOPP found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no KEYDUNG found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no KEYELEC found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no KEYGOLD found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no KEYPLAT found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no KEYSILV found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no MIRROR found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no MIRROR2 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no MJOURN found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no SYMHELM found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no TORN found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no WEREAMUL found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no WYLFINS found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no TALE1 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no TALE2 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no TALE3 found in inventory or carried bags (×4)",
+		"warning: [script:GameScript] MoveItemCore: no TALE4 found in inventory or carried bags (×4)"
+	]
+}

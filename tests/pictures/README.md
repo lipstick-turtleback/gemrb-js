@@ -2,7 +2,7 @@
 
 Port addition, host tooling (owner request, 2026-12-24): GemRB has no counterpart.
 
-`npm run release:check` sets up 243 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
+`npm run release:check` sets up 265 named moments of BG2:EE, BG1:EE and IWD:EE and draws each one into
 [`tests/pictures/approved/`](approved/README.md). The committed pictures are the expected ones: the
 check fails when a new picture differs, when one could not be taken, or when a scene has no committed picture yet.
 Git then shows what changed, before and after, and committing a new picture approves it (owner request).
@@ -54,7 +54,7 @@ There are five sets.
   alignment and the roll of the dice. The campaign's chapter hubs are drawn in the
   order it walks them — Kuldahar Pass, the Vale of Shadows, the Temple of the
   Forgotten God, Dragon's Eye, the Severed Hand, Dorn's Deep and Wyrm's Tooth —
-  so twelve of the install's 173 zones have a picture (`npm run pictures:coverage`),
+  so twenty-three of the install's 173 zones have a picture (`npm run pictures:coverage`),
   while all 173 are proved to load and draw a floor headlessly (`npm run zones:audit`,
   and one picture of every floor with `npm run zones:sheet`).
 

@@ -30,6 +30,13 @@ export const UNHARDCODED_BG2EE = Object.freeze({
 	...correctArt(bg2ee),
 	"effects.ids": withPointSequencer(bg2ee["effects.ids"]),
 	"gemact.ids": withEquipWeapon(bg2ee["gemact.ids"]),
+	// DMGTEXT-1: GemRB's numbers say "History of Halruaa" and "History of Luiren" for the fire and cold of magic, and
+	// a ranger who finds no tracks asks "What do ye want, groundling?".
+	"strings.2da": correctMessages(
+		bg2ee["strings.2da"],
+		{ DMG_MAGICFIRE: 103092, DMG_MAGICCOLD: 103093, TRACKINGFAILED: 72749 },
+		"bg2ee/strings.2da",
+	),
 	// BG2EE-LOADBAR-1: the vendored window asks for `COADBAR`, which BG2:EE does not ship
 	// (`COADBAR_` is a single 70 × 61 frame, not the 200-frame bar), so its loading screen drew
 	// no progress at all. This one is the game's own art — see bg2ee-load.js.

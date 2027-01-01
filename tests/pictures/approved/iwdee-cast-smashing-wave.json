@@ -1,0 +1,194 @@
+{
+	"id": "iwdee-cast-smashing-wave",
+	"set": "iwdee",
+	"title": "IWD:EE: a smashing wave",
+	"game": "iwdee",
+	"save": "iwdee-high-magic",
+	"recipe": {
+		"party": ["Pip", "Brogan", "Aelis", "Selune"],
+		"level": 15,
+		"gold": 415,
+		"member": {
+			"Pip": {
+				"portrait": "HAMT_",
+				"stats": {
+					"IE_TRAPS": 80,
+					"IE_PICKPOCKET": 75,
+					"IE_HIDEINSHADOWS": 95,
+					"IE_STEALTH": 95
+				}
+			},
+			"Brogan": {
+				"portrait": "HMF_"
+			},
+			"Aelis": {
+				"portrait": "DFF_"
+			},
+			"Selune": {
+				"portrait": "HFW_"
+			}
+		},
+		"id": "iwdee-high-magic",
+		"about": "Trolls at hand for the spells of a great mage and a great priest",
+		"area": "AR1000",
+		"quiet": true,
+		"enemies": [
+			{
+				"ref": "TROLLICE",
+				"at": [240, -60]
+			},
+			{
+				"ref": "TROLLICE",
+				"at": [290, 40]
+			},
+			{
+				"ref": "NEOOROG",
+				"at": [330, -10]
+			}
+		]
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => { for (const a of g.area.actors) { a.clearActions(0); for (let i = 0; i < 8; i++) a.setScript(\"\", i, false); } }"
+		},
+		{
+			"run": "(g, i) => g.pcs[i].clearActions(0)",
+			"with": 2
+		},
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"run": "(g, [i, self]) => { const from = g.pcs[i].Pos; const to = self ? from : g.nearestFoe(g.pcs[i]).Pos; g.center({ x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 }); }",
+			"with": [2, false]
+		},
+		{
+			"run": "(g, [i, t]) => g.act(g.pcs[i], t)",
+			"with": [2, "ForceSpell([EVILCUTOFF],CLERIC_SMASHING_WAVE)"]
+		}
+	],
+	"moments": [400, 900, 1400, 1700, 1850, 2000, 2200, 2500, 3000, 4000, 5500, 7500],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1296,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 0,
+			"type": "Button",
+			"frame": {
+				"x": 1065,
+				"y": 609,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 3,
+			"type": "Button",
+			"frame": {
+				"x": 1065,
+				"y": 661,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		}
+	],
+	"log": [
+		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
+		"warning: [resource:BAMImporter] MGO2SDE: frame lookup table of 65535 entries at 2076 runs past the end (69143 bytes); using a zero table"
+	]
+}

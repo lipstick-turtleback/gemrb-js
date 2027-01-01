@@ -50,7 +50,7 @@ import {
 	setViewTooltip,
 	unmemorizeSpell,
 } from "../plugins/GUIScript/GUIScript.js";
-import { isBG2OrEE, isBGEE } from "./GameCheck.js";
+import { isAnyEE, isBG2OrEE } from "./GameCheck.js";
 import {
 	adjustWindowVisibility,
 	asksToConfirm,
@@ -210,7 +210,7 @@ export function updatePriestWindow(win = priestSpellWindow, svc) {
 	for (let i = 0; i < knownCnt; i++) {
 		knownSpells.push([getKnownSpell(gs, pc, SPELL_TYPE, level, i), i]);
 	}
-	if (isBG2OrEE(svc) || isBGEE(svc)) {
+	if (isBG2OrEE(svc) || isAnyEE(svc)) {
 		// GUIMG.py:203–206 / GUIPR.py:133–137 — Python sort is codepoint order, not locale
 		knownSpells.sort((a, b) => {
 			const an =

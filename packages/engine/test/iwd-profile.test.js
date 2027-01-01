@@ -131,8 +131,8 @@ test("the IWD:EE composition matches the 0.9.6 pack and profile corrections", ()
 	// own window made of IWD:EE's art (190 bytes), so the pack is 40 bytes smaller.
 	assert.deepEqual(packDigest(UNHARDCODED_IWDEE), {
 		files: 430,
-		bytes: 441397,
-		digest: "35b8c5b1cf5b59a50a44ef126a9fe3b7296e53ca8979bce04762b3a68ba9287b",
+		bytes: 441338,
+		digest: "857b276d3b98478feeb36ed9652f11a6849727f0ef3ab118374be43eef45907b",
 	});
 	assert.equal(UNHARDCODED_BY_TYPE.iwdee, UNHARDCODED_IWDEE, "iwdee still mounts its own pack");
 });
