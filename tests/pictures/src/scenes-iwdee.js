@@ -349,7 +349,7 @@ const PLACES = [
 	place("kuldahar", "Kuldahar under the great tree", "iwdee-kuldahar", ...arrive),
 	// The chapter's own screen, the way the game meets a player who comes into Kuldahar:
 	// `chptxt1.2da`'s caption and narration over the area (CHAPTERBODY-1).
-	place("chapter-one", "Chapter One, over Kuldahar", "iwdee-kuldahar"),
+	place("chapter-one", "Chapter One, over Kuldahar", "iwdee-kuldahar", play(45_000)), // its text rolls in
 	// The chapter hubs the campaign walks through, in the order it walks them. Three of the five
 	// open with an area-scripted encounter — the hermit after the avalanche, a verbeeg on the temple
 	// road, the Neo-Orogs at Dorn's Deep — so their pictures are those moments, named as such; the

@@ -6,6 +6,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { IE } from "@gemrb-js/engine";
+import { DAMAGE } from "@gemrb-js/engine/includes/damages.js";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
 import { startPlayer } from "./src/player.js";
 
@@ -42,4 +44,40 @@ test("IWD:EE: from the start menu to the streets of Easthaven", { skip }, async 
 
 	assert.ok(await player.leave("AR1000"), "the door of the inn leads into Easthaven");
 	assert.equal(player.host.area, "AR1000");
+
+	// A troll gets up again unless fire or acid finishes it: a ring, a spell and effects of the game's own files.
+	const [hero] = player.game.pcs;
+	const { scriptRuntime } = hero.services;
+	hero.movementCommand(
+		`CreateCreature("TROLL",[${hero.Pos.x + 40}.${hero.Pos.y + 40}],0)`,
+		scriptRuntime,
+	);
+	const find = () =>
+		player
+			.people()
+			.find((one) => one.inventory.Slots.some((item) => item?.ItemResRef === "REG1HP2"));
+	assert.ok(await player.until(find, 10), "a troll stands in the street");
+	const troll = find();
+	for (const one of player.game.pcs) one.setBase(IE.IE_MINHITPOINTS, 1);
+	const asleep = () => troll.getStat(IE.IE_STATE_ID) & IE.STATE_SLEEP;
+	const rings = () =>
+		troll.inventory.Slots.filter((item) => /^reg1hp2$/i.test(item?.ItemResRef ?? "")).length;
+	troll.damage(60, 0, null);
+	assert.ok(await player.until(asleep, 20), "beaten down it falls, and does not die");
+	assert.equal(rings(), 0, "its healing is gone");
+	assert.ok(await player.until(() => !asleep(), 60), "after a while it stands up");
+	assert.ok(troll.getBase(IE.IE_HITPOINTS) > 20, "with new strength");
+	assert.equal(rings(), 1, "and its healing is back");
+	await player.wait(1);
+	assert.equal(troll.getStat(IE.IE_MINHITPOINTS), 1, "no blow kills it");
+	troll.damage(60, 0, null);
+	assert.ok(await player.until(asleep, 20), "it falls again");
+	const before = hero.getBase(IE.IE_XP);
+	troll.damage(6, DAMAGE.DAMAGE_FIRE, hero);
+	await player.wait(2);
+	assert.ok(hero.getBase(IE.IE_XP) > before, "fire kills it in its sleep");
+	assert.ok(
+		await player.until(() => troll.getBase(IE.IE_STATE_ID) & IE.STATE_DEAD, 20),
+		"and it does not get up any more",
+	);
 });

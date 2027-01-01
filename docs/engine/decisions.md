@@ -428,3 +428,11 @@ boxes keep the small letters, because they hold more lines so. The bold italics 
 
 **Spells colour their target (rule 25; SPELLGLOW-1).** GemRB has effect 61 of the Enhanced Editions as a TODO. It is built from the parts of effect 50, whose fields it shares; IESDP says how they differ. The handler
 keeps upstream's name and asks the profile of the game which of the two it is.
+
+## 2027-01-02 · Trolls fall, rise and burn (UNIONCOPY-1, CREATESLOT-1, SLEEPDEATH-1)
+
+Three faults stood in one chain, each hidden by the one before. A copy of an effect lost its resource when the effect also had a
+"special" number. The item for a slot was made in slot 0. And a creature killed in its sleep stayed half dead until it would
+have woken. The first is a difference of the languages (a union in C++), the other two are upstream's own. For the last one the
+choice was to let the creature's script see its death, and not just to drop the order that held it back: many scripts set
+variables of a quest in `Die()`. The whole chain is a test with the real files, since no part shows the fault alone.

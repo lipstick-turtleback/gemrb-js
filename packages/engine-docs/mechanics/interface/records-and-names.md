@@ -137,7 +137,7 @@ own font and pictures. Port deviations (rule 25), all in the script of the windo
   black shadow (HPTEXT-1).
 - **Text areas** keep 10 px from their painted frame on the left and 8 px at the top. The files put them between 1 and 20 px
   from it. [The profile of each game](../runtime/per-game-corrections.md) holds the missing margins, measured in its art, and the window loader adds them
-  (TEXTMARGIN-1, which replaces TEXTTOP-1).
+  (TEXTMARGIN-1, which replaces TEXTTOP-1). The chapter pages of IWD:EE paint a pale box exactly as large as their text area; their text keeps 14 pixels from its sides and 12 from its top and bottom.
 - **The page for portraits of one's own**, in character creation and in the game: where there is no portrait to list, the
   explanations fill their boxes in the size of the message log. Beside a list they stay small (PORTTEXT-1). In the game the
   page shows the portrait in use until another is picked; upstream leaves its frames empty (PORTNOW-1).

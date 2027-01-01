@@ -185,14 +185,13 @@ export class Effect {
 		e.CasterID = this.CasterID;
 		e.RandomValue = this.RandomValue;
 		e.SpellLevel = this.SpellLevel;
-		if (this.IsVariable) {
-			e.VariableName = this.VariableName;
-		} else {
-			e.Resource = this.Resource;
-			e.Resource2 = this.Resource2;
-			e.Resource3 = this.Resource3;
-			e.Resource4 = this.Resource4;
-		}
+		// Effect.cpp:74–79 copies one member of a union or the other, and both are the same bytes. They are two fields here,
+		// so both are copied: with one of them, each effect with a "special" number lost its spell (UNIONCOPY-1).
+		e.VariableName = this.VariableName;
+		e.Resource = this.Resource;
+		e.Resource2 = this.Resource2;
+		e.Resource3 = this.Resource3;
+		e.Resource4 = this.Resource4;
 		return e;
 	}
 

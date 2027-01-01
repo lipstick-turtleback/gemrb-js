@@ -6348,16 +6348,37 @@ test("createItemCore charges + Item:CreateDays/CreateInSlot/Remove/RemoveInvento
 	// Item:CreateInSlot: setSlotItemRes + transform (INSTANT_LIMITED → remove)
 	const set = [];
 	const b = wiredActor(reg);
-	b.inventory = { setSlotItemRes: (...args) => set.push(args) };
-	const bfx = fx({ Resource: "SW1H01", Parameter2: 3, TimingMode: FX_DURATION.INSTANT_LIMITED });
-	const bctx = { ...ctx, querySlot: (s) => s + 10 };
+	b.inventory = {
+		killSlot: (slot) => set.push(["old", slot]),
+		setSlotItemRes: (...args) => set.push(args),
+		equipItem: (slot) => set.push(["worn", slot]),
+	};
+	// CDIWDTR1 of IWD:EE gives the troll its regeneration back: slot 7 is the left ring (CREATESLOT-1)
+	const bfx = fx({ Resource: "REG1HP2", Parameter1: 7, TimingMode: FX_DURATION.INSTANT_LIMITED });
+	const bctx = { ...ctx, querySlotEffects: (slot) => (slot === 7 ? 1 : 4) };
 	const res = buildFxOpcodes(bctx)
 		.find((d) => d.name === "Item:CreateInSlot")
 		.fn(b, b, bfx);
-	assert.equal(set[0][1], 13, "querySlot");
+	assert.deepEqual(set, [
+		["old", 7],
+		["REG1HP2", 7, -1, 0, 0],
+		["worn", 7],
+	]);
 	assert.equal(res, FX_RESULT.APPLIED);
 	assert.equal(bfx.Opcode, reg.resolveEffect("Item:Remove"));
 	assert.equal(bfx.TimingMode, FX_DURATION.DELAY_PERMANENT);
+	// Putting it on applies every effect again: this one has to be over by then, or it puts it on for ever
+	const once = fx({
+		Resource: "REG1HP2",
+		Parameter1: 7,
+		TimingMode: FX_DURATION.INSTANT_PERMANENT,
+	});
+	let over;
+	b.inventory.equipItem = () => (over = once.TimingMode);
+	buildFxOpcodes(bctx)
+		.find((d) => d.name === "Item:CreateInSlot")
+		.fn(b, b, once);
+	assert.equal(over, FX_DURATION.JUST_EXPIRED);
 	// Item:Remove: destroyItem + reinit
 	let destroyed = null,
 		reinited = 0;

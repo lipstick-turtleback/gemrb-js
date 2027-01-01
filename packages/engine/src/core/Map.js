@@ -932,8 +932,17 @@ export class AreaMap extends Scriptable {
 				actor.getStat(IE.IE_STATE_ID) & IE.STATE_HELPLESS &&
 				(!third || actor.getStat(IE.IE_RACE) !== 190)
 			) {
-				actor.InternalFlags &= ~IF.JUSTDIED;
-				continue;
+				// Port deviation (rule 25; SLEEPDEATH-1): upstream skips one that dies asleep or held as well (Map.cpp:510–513).
+				// Its script never learned of the death, and the order it had kept it from dying until it woke. It gets its turn
+				// now: what it was about to do is forgotten, its script runs with Die(), and then it is dead.
+				if (
+					!(actor.InternalFlags & IF.REALLYDIED) ||
+					actor.getBase(IE.IE_STATE_ID) & IE.STATE_DEAD
+				) {
+					actor.InternalFlags &= ~IF.JUSTDIED;
+					continue;
+				}
+				if (actor.InternalFlags & IF.JUSTDIED) actor.clearActions();
 			}
 			actor.update();
 			// First limb of UpdateActorState (Actor.cpp:7917–7921).

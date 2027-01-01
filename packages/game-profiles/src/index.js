@@ -42,8 +42,8 @@ import { pstee } from "./pstee.js";
  * @property {Readonly<Record<number, number>>} [texts] string number of BG2:EE → that of the same text here
  * @property {Readonly<Record<string, Record<string, number>>>} [captions] window file → "window:label" → its string
  * @property {Readonly<Record<string, Place[]>>} [places] page → where its controls go
- * @property {Readonly<Record<string, Record<string, [number, number, number?]>>>} [textMargins] window file →
- *   "window:control" → what the margin lacks on the left, at the top and at the bottom
+ * @property {Readonly<Record<string, Record<string, [number, number, number?, number?]>>>} [textMargins] window file →
+ *   "window:control" → what the margin lacks on the left, at the top, at the bottom and on the right
  * @property {Readonly<Record<string, {trough: number, slider: number}>>} [barFrames] picture file of a scroll bar → its rod and knob
  * @property {Readonly<Record<string, Record<string, number[]>>>} [bars] window file → "window:scroll bar" → its place:
  *   x, y, height, in the window (BARPLACE-1)

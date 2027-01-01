@@ -32,14 +32,17 @@ export function titleCase(text, game) {
  * looked different and many texts touched their border. The margins in the profile, measured in the art, put the
  * text of all of them 10 px from the left and 8 px from the top.
  *
- * @returns {{left: number, top: number, bottom?: number}|null} null where the window file leaves enough space
+ * @returns {{left: number, top: number, bottom?: number, right?: number}|null} null where the window file leaves enough space
  */
 export function textInset(game, chuName, windowId, controlId) {
 	const found =
 		gameProfile(game).textMargins?.[chuName.toUpperCase()]?.[`${windowId}:${controlId}`];
 	if (!found) return null;
-	const [left, top, bottom] = found;
-	return bottom === undefined ? { left, top } : { left, top, bottom };
+	const [left, top, bottom, right] = found;
+	const inset = { left, top };
+	if (bottom !== undefined) inset.bottom = bottom;
+	if (right !== undefined) inset.right = right;
+	return inset;
 }
 
 /**

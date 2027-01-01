@@ -117,6 +117,8 @@ const choice = [170, 152, 210, 330];
 const large = [253, 106, 171, 268];
 const small = [762, 106, 61, 96];
 const help = [5, 6];
+/** The text of a chapter: its page paints a pale box exactly at the edge of the text (windows 0 to 8 of GUICHAP). */
+const chapter = [14, 12, 12, 14];
 /** @type {import("./index.js").GameProfile} */
 export const iwdee = Object.freeze({
 	hints,
@@ -205,6 +207,7 @@ export const iwdee = Object.freeze({
 	planks: PLANKS_IWDEE,
 	labelShifts: { GUISTORE: HEADING_SHIFTS },
 	textMargins: {
+		GUICHAP: Object.fromEntries(Array.from({ length: 9 }, (_, page) => [`${page}:2`, chapter])),
 		GUIOPT: {
 			"6:33": help,
 			"7:14": help,

@@ -335,7 +335,7 @@ Twenty-eight of the 100 undescribed ids never occur in a shipped `SPL `/`ITM ` r
 333, 339, 340, 343, 366
 ```
 
-The other 72 are the used half of the documentation gap and carry 867 effect records between them;
+The other 71 are the used half of the documentation gap and carry 828 effect records between them;
 they appear above with `—`, next to 184 more used ids that the grep counts as mentioned but that no
 section derives. The `—` column is therefore 256 rows — "not derived", not "not described". The
 split is measured, not asserted: the census test re-derives the used set and proves the 28 never
@@ -343,7 +343,7 @@ occur, so the 256-row column and the 184 mentioned-but-not-derived ids follow fr
 37 derived links; the 100 undescribed ids are the literal in
 [`effects.coverage.test.js`](../../test/magic/effects.coverage.test.js), and
 [`opcode-census.split.test.js`](../../test/magic/opcode-census.split.test.js) pins the
-intersection — 72 ids, 867 records — so the three numbers cannot drift apart.
+intersection — 71 ids, 828 records — so the three numbers cannot drift apart.
 
 ## 4. Method and what is pinned
 

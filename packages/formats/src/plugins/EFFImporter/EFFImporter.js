@@ -110,6 +110,9 @@ export function importEffect(record, { hasFeature = () => false, useAsLibrary = 
 		fx.Pos = new Point(record.posX | 0, record.posY | 0);
 		fx.InventorySlot = record.inventorySlot | 0;
 		if (fx.IsVariable || fx.Opcode === 187) fx.VariableName = record.variableName ?? "";
+		// UNIONCOPY-1: a save of GemRB has the spell of an effect with a "special" number only in the variable's place
+		if (fx.IsVariable && fx.Opcode !== 187 && !fx.Resource && fx.VariableName.length <= 8)
+			fx.Resource = fx.VariableName;
 		// EFFImporter.cpp:174–181 preserves the serialized FirstApply in
 		// Parameter5 only for library tests; normal loading resets FirstApply.
 		if (!fx.Parameter5 && useAsLibrary) fx.Parameter5 = record.firstApply ?? 0;
@@ -423,6 +426,10 @@ export function encodeCreEffectV2(effect, { signature = false } = {}) {
 export function putEffectV2(fx, { hasFeature = () => false, useAsLibrary = false } = {}) {
 	// iwd2 test save has actors with local var fx attached without fx->IsVariable set
 	const isVariable = Boolean(fx.IsVariable) || fx.Opcode === 187; // FAKE_VARIABLE_OPCODE
+	// Port deviation (rule 25; UNIONCOPY-1): the variable's place is the resources' in memory, and upstream writes only the
+	// variable. An effect of the Enhanced Editions has a "special" number and resources: they are written in both places.
+	const resources = !isVariable || !fx.VariableName || fx.VariableName === fx.Resource;
+	const variable = (fx.VariableName || (fx.IsVariable ? fx.Resource : "")) ?? "";
 	let flags = 0;
 	// FixSaveFlags(fx, false) (EFFImporter.cpp:54–64)
 	if (
@@ -454,7 +461,7 @@ export function putEffectV2(fx, { hasFeature = () => false, useAsLibrary = false
 			duration: fx.Duration,
 			probabilityMax: fx.ProbabilityRangeMax,
 			probabilityMin: fx.ProbabilityRangeMin,
-			resource: isVariable ? "" : (fx.Resource ?? ""),
+			resource: resources ? (fx.Resource ?? "") : "",
 			diceThrown: fx.DiceThrown,
 			diceSides: fx.DiceSides,
 			savingThrowType: flags || fx.SavingThrowType,
@@ -467,8 +474,8 @@ export function putEffectV2(fx, { hasFeature = () => false, useAsLibrary = false
 			parameter4: fx.Parameter4,
 			parameter5: useAsLibrary ? 0 : fx.Parameter5, // EFFImporter.cpp:241
 			parameter6: fx.Parameter6,
-			resource2: isVariable ? "" : (fx.Resource2 ?? ""),
-			resource3: isVariable ? "" : (fx.Resource3 ?? ""),
+			resource2: resources ? (fx.Resource2 ?? "") : "",
+			resource3: resources ? (fx.Resource3 ?? "") : "",
 			sourceX: source.x >>> 0,
 			sourceY: source.y >>> 0,
 			posX: pos.x >>> 0,
@@ -479,7 +486,7 @@ export function putEffectV2(fx, { hasFeature = () => false, useAsLibrary = false
 			projectile: fx.Projectile,
 			inventorySlot: fx.InventorySlot >>> 0,
 			// resource1-4 are used as a continuous memory
-			variableName: isVariable ? (fx.VariableName ?? "").toUpperCase() : "",
+			variableName: isVariable ? variable.toUpperCase() : "",
 			casterLevel: fx.CasterLevel,
 			firstApply,
 			secondaryType: fx.SecondaryType,

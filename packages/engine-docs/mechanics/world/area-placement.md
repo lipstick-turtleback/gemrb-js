@@ -102,7 +102,7 @@ companions who join in slots 2–6. The movie is `BLACKPIT`. The area's own scri
 Explicit `?area=` and Debug › World area previews are a web convenience. They use the
 first ARE entrance or `ADIRF.CENTER` when there is no entrance. A fresh
 boot with incomplete campaign tables uses that preview fallback. Named
-travel continues through `Map.resolveEntrance` (`core/Map.js:1142`, called by
+travel continues through `Map.resolveEntrance` (`core/Map.js:1151`, called by
 `moveToNewArea` at `:1204`) and keeps the offset.
 
 ## Live area transfer and return trips
@@ -279,7 +279,7 @@ The host reads the destination ahead (`createPlaces`, `packages/host/src/places.
 and follows only once the engine's current area changes (`follow` in
 `packages/host/src/game.js`, reached from the check in every frame). During asynchronous
 loading the source remains current and the session clock holds. The party
-moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1177`)
+moves through the engine's travel path: `Map.moveToNewArea` (`core/Map.js:1186`)
 resolves the entrance and issues `LeaveArea(...)`, and `Map.addActor` (`:1272`)
 places the actor on the destination map. The host keeps the `Game`, clock, RNG,
 dialog and combat hooks, inventory, queued engine actions and global state. The

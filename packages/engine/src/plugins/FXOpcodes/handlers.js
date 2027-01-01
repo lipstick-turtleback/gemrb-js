@@ -5405,10 +5405,21 @@ function fxCreateMagicItem(_o, target, fx, ctx) {
 }
 
 // fx_create_item_in_slot (op 0x8f, FXOpcodes.cpp:4686).
+// Port deviation (rule 25; CREATESLOT-1): upstream takes the slot from Parameter2 through QuerySlot, and the charges from
+// Parameter1. All 47 uses in the three Enhanced Editions have the slot in Parameter1, as in SLOTS.IDS, and 0 in the other, and
+// IESDP says so for every game. A troll that rises again lost its regeneration to the slot of the bare hand, and could be slain
+// with any weapon. A thing to wear is put on as well: upstream only lays it into the slot, where it does nothing.
 function fxCreateItemInSlot(_o, target, fx, ctx) {
-	const slot = ctx.querySlot?.(fx.Parameter2) ?? fx.Parameter2;
-	target.inventory.setSlotItemRes(fx.Resource, slot, fx.Parameter1, fx.Parameter3, fx.Parameter4);
-	return maybeTransformTo(fx, "Item:Remove", ctx);
+	const slot = fx.Parameter1;
+	target.inventory.killSlot?.(slot);
+	target.inventory.setSlotItemRes(fx.Resource, slot, -1 /* the item's own charges */, 0, 0);
+	const kept = maybeTransformTo(fx, "Item:Remove", ctx);
+	// Putting it on applies the whole queue again, and this effect with it: it has to be over by then, or it never ends.
+	if (kept === FX_RESULT.NOT_APPLIED) fx.TimingMode = FX_DURATION.JUST_EXPIRED;
+	const worn = ctx.querySlotEffects?.(slot) ?? SLOT_EFFECT.NONE;
+	if ([SLOT_EFFECT.ITEM, SLOT_EFFECT.LEFT, SLOT_EFFECT.HEAD].includes(worn))
+		target.inventory.equipItem?.(slot);
+	return kept;
 }
 
 // fx_create_inventory_item (op 0x7a, FXOpcodes.cpp:4007) — EE random choice of

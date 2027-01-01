@@ -5328,7 +5328,7 @@ export async function bootEngine({
 	};
 	// Globals::Init runs EVERY effect plugin's initializer once the whole context is ready
 	// (EffectQueue.cpp:34–48, Globals::Init :108–118) — and both builders *copy* the bag they
-	// are handed (`FXOpcodes/handlers.js:5906` `const c = { …stubs, ...ctx }`), so registering
+	// are handed (`FXOpcodes/handlers.js:5917` `const c = { …stubs, ...ctx }`), so registering
 	// a plugin before a seam is filled leaves that plugin holding an object that never learns
 	// the name. r2201 filled `getGameControl`/`getListFrom2DA`/`getEffect` 15 lines *after*
 	// `buildFxOpcodes(fxctx)` had already snapshotted it, so opcode 0x133 Reveal:Tracks still
@@ -5762,6 +5762,7 @@ export async function bootEngine({
 		language: tlkLanguage(),
 		getEntry: tlkEntry,
 		audio: { getAudioSettings, getAudioPlayback, setStrrefHandle },
+		hasSound: (name) => MUSIC_SOUND_EXTS.some((ext) => gameData.exists(name, extToType(ext), true)),
 		auxOptions,
 		loadTable: (name, silent) => gameData.loadTable(name, silent),
 		hasFeature: hf,

@@ -231,7 +231,7 @@ lightning in 39, snow in 8, fog in 8. The extremes and the instructive cases:
 ## 5. The port's mapping
 
 `packages/engine/src/core/Map.js` — `getLighting` (`:800–805`), `getLightLevel` (`:809–819`),
-`getWeather` (`:3081–3091`), `hasWeather` (`:3135–3145`);
+`getWeather` (`:3090–3100`), `hasWeather` (`:3144–3154`);
 `packages/engine/src/core/Game.js` — the three tint constants (`:87–89`), the weather bits
 (`:61–63,92–93`), `isDay` (`:843–846`), `getGlobalTint` (`:1485–1511`), `applyGlobalTint`
 (`:1745–1758`), `startRainOrSnow` (`:1610–1653`), `drawWeather`

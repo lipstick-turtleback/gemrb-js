@@ -36,7 +36,7 @@ const resolveEffect = (name) => {
 	return -1;
 };
 
-// `wrap()` closes over the ctx object buildFxOpcodes creates (handlers.js:5912),
+// `wrap()` closes over the ctx object buildFxOpcodes creates (handlers.js:5923),
 // so every test builds its own registry with the ctx it needs; a registry cannot
 // be re-pointed afterwards.
 function setup(overrides = {}) {

@@ -164,7 +164,7 @@ test("351 of the 354 ids are exercised by some fixture; three are not", () => {
 	);
 });
 
-test("254 of the 354 ids are named on a mechanics page; 100 are not", () => {
+test("255 of the 354 ids are named on a mechanics page; 99 are not", () => {
 	const { rows } = coverage();
 	const byName = rows.filter((r) => r.inDocByName).length;
 	const byId = rows.filter((r) => r.inDocById).length;
@@ -179,18 +179,19 @@ test("254 of the 354 ids are named on a mechanics page; 100 are not", () => {
 	// 228 after `magic/effects.md` named the kept effects by number (2026-12-23).
 	// 229 after it named opcode 271 (2026-12-23).
 	// 231 after it named the sequencer at a place and the eyes (2027-01-01).
-	assert.equal(byId, 231, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
+	// 232 after it named the item for a slot, 143 (2027-01-02).
+	assert.equal(byId, 232, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
 	const undocumented = rows.filter((r) => !r.inDocByName && !r.inDocById).map((r) => r.id);
-	assert.equal(undocumented.length, 100);
+	assert.equal(undocumented.length, 99);
 	assert.deepEqual(
 		undocumented,
 		[
-			3, 15, 42, 43, 73, 79, 91, 94, 105, 107, 113, 115, 117, 122, 123, 134, 137, 143, 153, 179,
-			181, 182, 191, 194, 199, 202, 203, 205, 209, 210, 211, 217, 218, 221, 222, 223, 225, 226, 227,
-			229, 230, 235, 236, 237, 239, 242, 243, 245, 246, 249, 251, 252, 253, 259, 261, 262, 264, 265,
-			266, 270, 272, 274, 279, 281, 283, 285, 286, 287, 289, 290, 291, 293, 294, 297, 298, 301, 302,
-			303, 304, 305, 306, 309, 311, 312, 314, 316, 325, 327, 329, 330, 331, 333, 337, 339, 340, 341,
-			342, 343, 366, 367,
+			3, 15, 42, 43, 73, 79, 91, 94, 105, 107, 113, 115, 117, 122, 123, 134, 137, 153, 179, 181,
+			182, 191, 194, 199, 202, 203, 205, 209, 210, 211, 217, 218, 221, 222, 223, 225, 226, 227, 229,
+			230, 235, 236, 237, 239, 242, 243, 245, 246, 249, 251, 252, 253, 259, 261, 262, 264, 265, 266,
+			270, 272, 274, 279, 281, 283, 285, 286, 287, 289, 290, 291, 293, 294, 297, 298, 301, 302, 303,
+			304, 305, 306, 309, 311, 312, 314, 316, 325, 327, 329, 330, 331, 333, 337, 339, 340, 341, 342,
+			343, 366, 367,
 		],
 		"the actionable list: implemented, dispatched, and never described",
 	);

@@ -3,6 +3,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 import assert from "node:assert/strict";
 import test from "node:test";
+import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
+import {
+	addLogWriter,
+	getMainLogLevel,
+	removeLogWriter,
+	setMainLogLevel,
+	toggleLogging,
+} from "@gemrb-js/formats/core/Logging/Logging.js";
+import { STRING_FLAGS } from "@gemrb-js/formats/core/StringMgr.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 import { TLKImporter } from "@gemrb-js/formats/plugins/TLKImporter/TLKImporter.js";
 import { Table } from "../src/core/Table.js";
@@ -86,4 +95,37 @@ test("the Enhanced Editions' time-of-day tokens follow the game clock (TOKEN-DAY
 	assert.equal(at(12), "afternoon/day/Abdel");
 	assert.equal(at(23), "night/night/Abdel");
 	assert.equal(at(12, null), "//", "a game without the strings keeps upstream's empty text");
+});
+
+test("a recording that the game never shipped is a note, once, and plays nothing (QUIETLOG-1)", (t) => {
+	const lines = [];
+	const writer = { writeLogMessage: (line) => lines.push(line.message), flush() {} };
+	const before = getMainLogLevel();
+	toggleLogging(true);
+	setMainLogLevel(LogLevel.INTERNAL);
+	addLogWriter(writer);
+	t.after(() => {
+		removeLogWriter(writer);
+		setMainLogLevel(before);
+	});
+	const played = [];
+	const tlk = new TLKImporter({
+		getEntry: (ref) => ({
+			text: "You cannot rest; there are monsters nearby.",
+			flags: 3,
+			soundRef: ref === 16500 ? "ERROR17" : "ERROR10",
+		}),
+		hasSound: (name) => name === "ERROR10",
+		audio: {
+			getAudioSettings: () => null,
+			getAudioPlayback: () => ({ play: (name) => played.push(name) }),
+			setStrrefHandle: () => {},
+		},
+	});
+	for (const ref of [16500, 16500, 16493])
+		assert.match(tlk.getString(ref, STRING_FLAGS.SOUND), /^You cannot rest/);
+	assert.deepEqual(played, ["ERROR10"]);
+	assert.equal(tlk.getStringBlock(16500).Sound, "");
+	assert.equal(tlk.getStringBlock(16493).Sound, "ERROR10");
+	assert.equal(lines.filter((one) => /No recording/.test(one)).length, 1);
 });

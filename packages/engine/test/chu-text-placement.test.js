@@ -51,6 +51,10 @@ test("text keeps the same distance from its painted frame on every page of BG2:E
 	assert.equal(textInset(game, "GUICG", 11, 7), null, "26 and 32 px already");
 	assert.equal(textInset(game, "GUIWORLD", 0, 1), null);
 	assert.equal(textInset({ gameType: "bg2" }, "GUICG", 7, 41), null, "classic: as authored");
+	// IWD:EE paints a box around the text of a chapter, right at its edge; the others paint none.
+	const room = { left: 14, top: 12, bottom: 12, right: 14 };
+	assert.deepEqual(textInset({ gameType: "iwdee" }, "GUICHAP", 2, 2), room);
+	assert.equal(textInset(game, "GUICHAP", 62, 2), null);
 });
 
 test("a slider's last step is at the end of its bar (SLIDERSPAN-1)", () => {

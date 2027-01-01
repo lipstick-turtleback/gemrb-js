@@ -295,7 +295,7 @@ uses its own entry and exit messages for search, bard song and turning
 ## Walk-triggered traps — `InfoPoint::Entered` (`InfoPoint.cpp:151–211`)
 
 The ST_PROXIMITY (type 1) trap-region arm, run each map tick after movement
-(`Map`'s `#updateInfoPoints`, `Map.js:1098`). For each trap region whose polygon (or bbox
+(`Map`'s `#updateInfoPoints`, `Map.js:1107`). For each trap region whose polygon (or bbox
 for the small clickable-radius regions) contains the actor:
 
 - `IF_INTRAP` already set → skip (`:191`, prevents re-triggering while inside).

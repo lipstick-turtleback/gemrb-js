@@ -135,7 +135,7 @@ folder handle or browser-storage copy.
   the boot cache: `Couldn't find <kind> '<ref>'.`, as a WARNING for content
   (BAM/VVC/ITM/SPL/CRE/DLG/BCS/PRO/area) and a MESSAGE for tables and IDS, which
   are often optional probes (`GameData::LoadTable(silent)`). Undecodable BAM
-  frames, missing sounds, VVCs and host sprite or GUI art are WARNINGs, each
+  frames, missing sounds (but for a recording that only the table of texts names: a MESSAGE, once), VVCs and host sprite or GUI art are WARNINGs, each
   logged once. ResourceBytes probe misses are DEBUG.
 - **Script.** The ACTIONS trace sits at its upstream position, once per action
   start, at MESSAGE (see the deviations below). `ScriptDebugLog` covers the

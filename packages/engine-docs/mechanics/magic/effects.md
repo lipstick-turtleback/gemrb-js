@@ -475,6 +475,22 @@ effects (`:3748–3752`). In BG2:EE the squirrel and rabbit forms (`PLYSQUWE`, `
 and `SPWM183`) hit this. **Port deviation (rule 25):** the queue keeps the transformed record in the parent's place
 (`keepItemRemoval`), as it does for a direct opcode 111. The form gets its weapon once, and the own weapon returns.
 
+### An effect with a number and a spell (UNIONCOPY-1)
+
+Upstream keeps the name of a variable and the four resources in the same bytes, and a copy takes the one or the other by
+`IsVariable` (`Effect.cpp:26–88`); in C++ both are the same copy. The Enhanced Editions put a plain number in that field (the
+"special" of opcodes 12, 232, 283, 333 and others) beside a resource. **Port deviation (rule 25):** a copy has both, and a
+saved effect writes both places. Else `CDIWDTR1`, which a troll casts on itself below 10 hit points, was never cast.
+
+### An item for one slot (CREATESLOT-1)
+
+Opcode 143 has the slot in its first parameter, in all 47 places where the three games use it (IESDP agrees). What is there is
+destroyed, and a worn item is put on, so that its effects work. Putting it on applies every effect of the creature again,
+so this effect is over, or has become its `Item:Remove`, before that.
+
+Together they make a troll of Icewind Dale: `REG1HP2` keeps it at 1 hit point, it falls asleep, immune to all but fire and acid,
+for 40 seconds, then it stands up with new strength and a new `REG1HP2`. Pinned by `tests/integration/iwdee-play.test.js`.
+
 ### Detrimental-effect removal and iteration
 
 - `RemoveAllDetrimentalEffects` (two overloads, `EffectQueue.cpp:1538–1569`)
