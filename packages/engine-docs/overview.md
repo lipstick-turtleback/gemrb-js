@@ -288,7 +288,7 @@ opcode implementation table living in the `FXOpcodes` plugin
 (`EffectQueue_RegisterOpcodes`, `core/EffectQueue.h:186`). The port mirrors
 that registry rather than a bare map: `OpcodeRegistry` binds `EffectDesc` rows
 into an `Opcodes[MAX_EFFECTS]` table from effects.ids
-(`packages/engine/src/core/OpcodeRegistry.js:111–145`, `init`), and
+(`packages/engine/src/core/OpcodeRegistry.js:111–149`, `init`), and
 `EffectQueue.applyEffect` resolves through `getOpcodeDesc`
 (`packages/engine/src/core/EffectQueue.js:1250`).
 

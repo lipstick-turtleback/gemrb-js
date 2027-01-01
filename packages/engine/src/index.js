@@ -1027,6 +1027,7 @@ export {
 	updateReformWindow,
 } from "./GUIScripts/PartyReform.js";
 export { bindPortraitWindow } from "./GUIScripts/PortraitWindow.js";
+export { dressQuestion, questionText } from "./GUIScripts/QuestionBox.js";
 export { getClassFlag, getMageSpells, learnPriestSpells } from "./GUIScripts/Spellbook.js";
 export {
 	endTextScreen,

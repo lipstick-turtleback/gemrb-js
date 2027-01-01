@@ -388,6 +388,7 @@ export function cancelPress() {
 			return;
 		}
 		services.createPlayer("", myChar | 0x8000);
+		if (services.getVar("FormingParty")) services.setNextScript("PartyFormation"); // whose window made way
 	} else {
 		services.setNextScript("CharGen");
 		services.SetToken?.("LargePortrait", "");

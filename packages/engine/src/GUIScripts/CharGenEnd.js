@@ -99,24 +99,7 @@ export function onLoad(svc) {
 		addClassAbilities(myChar, "abstart", 6, 6, alignmentAbbrev, svc);
 	}
 
-	// setup starting gold (uses a roll dictated by class)
-	const goldTable = svc.loadTable?.("strtgold") ?? svc.gameData?.loadTable?.("strtgold", true);
-	if (goldTable) {
-		let closestClassName = className;
-		let multiplier = tableGetValue(goldTable, className, "MULTIPLIER", GTV.INT);
-		if (multiplier === 0) {
-			// bg2 is missing entries
-			if (className === "MONK") closestClassName = "FIGHTER";
-			else if (className === "SORCERER") closestClassName = "MAGE";
-			multiplier = tableGetValue(goldTable, closestClassName, "MULTIPLIER", GTV.INT);
-		}
-		const rolls = tableGetValue(goldTable, closestClassName, "ROLLS", GTV.INT);
-		const sides = tableGetValue(goldTable, closestClassName, "SIDES", GTV.INT);
-		const bonus = tableGetValue(goldTable, closestClassName, "MODIFIER", GTV.INT);
-		setPlayerStat(svc, myChar, IE.IE_GOLD, roll(rolls, sides, bonus) * multiplier);
-	} else {
-		Log(LogLevel.ERROR, "CharGenEnd", "OnLoad: strtgold is missing");
-	}
+	rollStartingGold(myChar, svc);
 
 	// bgee added stweapon.2da to disable monks getting the plain staff
 	if (isBGEE(svc)) {
@@ -155,6 +138,28 @@ export function onLoad(svc) {
 	startUnhurt(myChar, svc);
 	runGame(myChar, svc);
 	return myChar;
+}
+
+/** The starting gold, a roll dictated by the class (CharGenEnd.py:63–74). */
+export function rollStartingGold(myChar, svc) {
+	const className = getClassRowName(myChar, -1, getCommonTables());
+	const goldTable = svc.loadTable?.("strtgold") ?? svc.gameData?.loadTable?.("strtgold", true);
+	if (goldTable) {
+		let closestClassName = className;
+		let multiplier = tableGetValue(goldTable, className, "MULTIPLIER", GTV.INT);
+		if (multiplier === 0) {
+			// bg2 is missing entries
+			if (className === "MONK") closestClassName = "FIGHTER";
+			else if (className === "SORCERER") closestClassName = "MAGE";
+			multiplier = tableGetValue(goldTable, closestClassName, "MULTIPLIER", GTV.INT);
+		}
+		const rolls = tableGetValue(goldTable, closestClassName, "ROLLS", GTV.INT);
+		const sides = tableGetValue(goldTable, closestClassName, "SIDES", GTV.INT);
+		const bonus = tableGetValue(goldTable, closestClassName, "MODIFIER", GTV.INT);
+		setPlayerStat(svc, myChar, IE.IE_GOLD, roll(rolls, sides, bonus) * multiplier);
+	} else {
+		Log(LogLevel.ERROR, "CharGenEnd", "OnLoad: strtgold is missing");
+	}
 }
 
 /**
@@ -219,6 +224,11 @@ export function runGame(myChar, svc) {
 		if (isBlackPits(svc)) joinBlackPitsParty(svc);
 		// LETS PLAY!!
 		getCharGenWindow()?.close();
+		// iwd/PartyFormation.py: a game that begins with a party has more characters to make first.
+		if (svc.getVar("FormingParty")) {
+			svc.setNextScript("PartyFormation");
+			return;
+		}
 		// avoid briefly showing the GUI before the bg2 intro cutscene starts; BGT/TUTU
 		// users starting bg1 through the same code must keep it
 		if (isBG2OrEE(svc) && !isBGT(svc, "bg1")) {

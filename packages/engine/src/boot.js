@@ -1841,7 +1841,7 @@ export function createGameDataServices(cache, opts = {}) {
 		// silently dropped every VVC sound and `setPalette` copied an empty palette.
 		// core->GetPalette16(idx) is the Palette16; ScriptedAnimation::SetPalette copies
 		// its 12 colour entries (ScriptedAnimation.cpp:365–382), so the seam hands the
-		// colour array (CharAnimations.js:986 reads the same `.colors`).
+		// colour array (CharAnimations.js:1022 reads the same `.colors`).
 		getPalette16: opts.getPalette16 ?? ((idx) => getPalette16(idx)?.colors ?? []),
 		getDictionary: opts.getDictionary ?? (() => getDictionary()),
 		audio: opts.audio ?? {
@@ -3477,7 +3477,7 @@ export async function bootEngine({
 			makeQueue: () => new EffectQueue(fxServices),
 			applyEffectQueue: applyEffectQueueCore,
 			// `EffectQueue::OverrideTarget` (`Item.cpp:79–82` → `EffectQueue.cpp:2335–2342`) reads the
-			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1421`)
+			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1428`)
 			// and spell (`Scriptable.js:1373`) paths already pass the seam; the item path did not,
 			// which left an `EFFECT_PRESET_TARGET` effect on the user instead of the target
 			// (round-52 USE52-3).
@@ -7043,7 +7043,7 @@ export async function bootEngine({
 		// loaded zoom was never applied, so the next save recorded the control's 100 (round-39
 		// SL39-F2: 175 → 100), and a reloaded game zoomed back to the default.
 		// Port deviation (owner directive 2026-12-31, LOADNOTE-1): a game opens on an empty message log.
-		// One line names the moment, said only when the log has nothing else (`noteGameStart`).
+		// One line names the moment, if the log has nothing else and no hint is coming (`noteGameStart`).
 		MessageWindowGui.noteGameStart(runningSave !== null);
 		coreGameControl.setScalePercent(game.zoomLevel); // :876
 		// Interface.cpp:879–882 — `gamewin->AddSubviewInFrontOfView(gc)`, `SetDisabled(false)`,

@@ -39,7 +39,7 @@ test("r1965 the game directory aliases follow GUIScript.cpp:13253–13261", () =
 	// PST:EE mapping (decisions.md)
 	assert.deepEqual(
 		{ ...GUI_SCRIPT_GAME_DIR },
-		{ how: "iwd", bg2ee: "bg2", bgee: "bg2", iwdee: "bg2", pstee: "pst" },
+		{ how: "iwd", bg2ee: "bg2", bgee: "bg2", pstee: "pst" },
 	);
 	// every other game uses a directory named after itself, and the lookup still works
 	assert.equal(typeof resolveGuiScriptModule("bg2", "QuitGame").onLoad, "function");

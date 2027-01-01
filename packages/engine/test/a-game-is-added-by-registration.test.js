@@ -40,8 +40,10 @@ test("a game of its own folder replaces the shared script, and keeps the others"
 	assert.equal(resolveGuiScriptModule("bg2", "Start", overlay), SHARED_MODULES.Start);
 });
 
-test("IWD:EE runs the shared windows, never those of IWD2", () => {
-	for (const name of Object.keys(SHARED_MODULES)) assert.ok(!hasOwnGuiScript("iwdee", name), name);
+test("IWD:EE has its own start and party windows, shares the others, and has none of IWD2", () => {
+	assert.deepEqual(Object.keys(GAME_MODULES.iwdee).sort(), ["PartyFormation", "Start"]);
+	for (const name of Object.keys(SHARED_MODULES))
+		assert.equal(hasOwnGuiScript("iwdee", name), name in GAME_MODULES.iwdee, name);
 });
 
 test("fonts of a game come from its profile", () => {
@@ -49,7 +51,7 @@ test("fonts of a game come from its profile", () => {
 		assert.deepEqual(profileFor(type).faceSizes, { REALMS: 28 }, type);
 		assert.deepEqual(
 			profileFor(type).extraFonts.map((font) => font.resref),
-			["LOGTEXT", "LOGNAME"],
+			["LOGTEXT", "LOGNAME", "QUESTION"],
 			type,
 		);
 	}

@@ -27,6 +27,7 @@ import {
 	closeContainerWindow,
 	closeInventoryWindow,
 	closeTopWindow,
+	dressQuestion,
 	EventMgr,
 	EventType,
 	GEM_KEY,
@@ -298,6 +299,7 @@ export function prepareHudWindowManager(eng, services = {}) {
 		getCaptionRef: (...at) => captionRef({ gameType: eng.gameType }, ...at),
 		getTextInset: (...at) => textInset({ gameType: eng.gameType }, ...at),
 		getSliderStep: (...of) => sliderStep({ gameType: eng.gameType }, ...of),
+		dressWindow: (window) => dressQuestion(window, { gameType: eng.gameType, getFont }),
 		hasFeature,
 		// CHUImporter::LoadWindowPack (CHUImporter.cpp:479–497) needs the pack's bytes:
 		// the synchronous GameData read mirrors ResourceManager::GetResourceStream

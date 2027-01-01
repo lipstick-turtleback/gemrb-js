@@ -204,6 +204,15 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 
 ## IWD:EE
 
+- [Icewind Dale or Heart of Winter](iwdee-chooser.webp) · [setup](iwdee-chooser.json)
+- [The main menu of Heart of Winter](iwdee-menu-winter.webp) · [setup](iwdee-menu-winter.json)
+- [The party the game comes with](iwdee-party.webp) · [setup](iwdee-party.json)
+- [The party of Heart of Winter](iwdee-party-winter.webp) · [setup](iwdee-party-winter.json)
+- [A character of the party](iwdee-party-character.webp) · [setup](iwdee-party-character.json)
+- [The question before a character leaves](iwdee-party-remove.webp) · [setup](iwdee-party-remove.json)
+- [A free place in the party](iwdee-party-vacant.webp) · [setup](iwdee-party-vacant.json)
+- [The party of six begins in Easthaven](iwdee-begin.webp) · [setup](iwdee-begin.json)
+- [The party of Heart of Winter begins in Lonelywood](iwdee-begin-winter.webp) · [setup](iwdee-begin-winter.json)
 - [The main menu of Icewind Dale](iwdee-menu.webp) · [setup](iwdee-menu.json)
 - [New game, load game, tutorial](iwdee-menu-single.webp) · [setup](iwdee-menu-single.json)
 - [The question before leaving](iwdee-menu-quit.webp) · [setup](iwdee-menu-quit.json)
@@ -267,6 +276,8 @@ The pictures show the original game's art and are here under rule 2 of [`AGENTS.
 - [The caves inside the glacier](iwdee-glacier.webp) · [setup](iwdee-glacier.json)
 - [The castle of Trials of the Luremaster](iwdee-castle.webp) · [setup](iwdee-castle.json)
 - [The green caves under the castle](iwdee-jungle-caves.webp) · [setup](iwdee-jungle-caves.json)
+- [The people, spirits and suits of armour of the north](iwdee-people.webp) · [setup](iwdee-people.json)
+- [The great monsters of the north](iwdee-monsters.webp) · [setup](iwdee-monsters.json)
 - [Easthaven after dark](iwdee-easthaven-night.webp) · [setup](iwdee-easthaven-night.json)
 - [Searching near a trapped offering box](iwdee-find-traps.webp) · [setup](iwdee-find-traps.json)
 - [Hiding in the shadows in Easthaven](iwdee-stealth.webp) · [setup](iwdee-stealth.json)

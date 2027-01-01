@@ -459,3 +459,35 @@ an object filter, and compares them with the engine. IWD:EE lacks nothing now, B
 and rules its files back up. It does not take IMPORT-SPARE-1: its import page has no spare button. The spells of a book page are sorted
 in every Enhanced Edition (SPELLSORT-1), so the two book scripts no longer ask for BG1:EE. The numbers of the wild surges come from the
 profile of whichever game has them; `data/installations.js` names no game for it.
+
+**The creatures of IWD:EE (IWDCREATURE-1).** Two of the new pictures showed a talking beetle. `findAvatarRow` takes the nearest row
+below a number, as upstream does, so a missing row is never an error, only another creature. The rows are now in the profile. The number and
+the art are from the animation INI files of the game, the kind of the art and the size from GemRB's table of Heart of Winter, which has the
+same bodies under other numbers. The corrections shared by the Enhanced Editions are one function, `correctArt`, and IWD:EE takes it too. The
+rows are written down and not made at the start of the game, because the INI files do not tell the kind of the art.
+
+**A pose without art (POSEART-1).** Upstream draws nothing. Its type 16 already uses the attack for spells, so the plain attack now stands
+in for the other attacks, shots and spells of every type. Other poses without art are as before.
+
+**Weapons in the hands of creatures (WEAPONART-1).** The art was in all three games, and upstream's `+` in the table was a plan that was never
+carried out. The rule is from IESDP and NearInfinity. It asks the game for the picture, so no row needs the mark.
+
+**No green first letter in the log (LOGCAP-1, owner request).** The Enhanced Editions draw their log without the window files, which still name one.
+
+**Advice in the log of IWD:EE (LOADHINT-2, owner request).** The load screen already leaves its hint in the log, so the fix is the list of hints in the
+profile, not a second writer. "Game loaded." stays for games and moments without a hint.
+
+**One line for each hit of a spell (DMGTWICE-1).** The engine ignores a damage row of `efftext.2da` in every game: the message with the amount says it.
+
+**IWD:EE begins with a party (PARTYSTART-1).** It is the first Enhanced Edition with a scripts folder of its own, `GUIScripts/iwdee/`,
+over the shared scripts. Only the two windows that no other game has are in it. What the shared scripts need to know (the script after New Game,
+the experience of the expansion, the variables) is in the profile. IWD2's `SPPartyFormation` was not reused: its windows, tables and order differ.
+
+**Two variables of the executable (EXPDOOR-1)** are set on entering any game, not only a new one, because saves of the last two days lack them.
+A value that a script has changed stays.
+
+**One place for all questions (QUITBOX-1, owner request).** A list of window numbers would be long and wrong for the next game, so the shape
+decides. It is asked where the window is built, because the host opens some windows without the scripts' service.
+
+**An item that a script takes and nobody has is no warning.** The first script of IWD:EE takes 76 items from each of six heroes, in case they were imported.
+The line is now at the debug level.

@@ -78,7 +78,7 @@ The records themselves were stamped at import: `SourceType = 1` (item) and
 `SourceRef` = the item resref (`ITMImporter.cpp:357–365`). Port:
 `Item.getEffectBlock` (`core/Item.js:365`) stamps `InventorySlot`,
 `CasterLevel`, `CasterID` and `SourceFlags` on each record and fixes
-`Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1408–1433`)
+`Projectile`/`Pos` per target; `Inventory.addSlotEffects` (`core/Inventory.js:1408–1440`)
 calls it with usage −1 and the slot index. `CasterLevel` is
 `itemCasterLevel(services)`, i.e. the `ITEM_CASTERLEVEL` misc rule — not a
 hardcoded 10 (r1689 W10-ITEM-15).

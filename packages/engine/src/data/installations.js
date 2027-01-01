@@ -37,7 +37,7 @@ const eeOverride = Object.freeze({
 });
 
 // Keep an install's two packs together. Only directory aliases need a scripts entry.
-// IWD:EE uses BG2-layout windows, PST:EE classic PST windows (port extensions).
+// IWD:EE has two scripts of its own over the shared ones, PST:EE classic PST windows (port extensions).
 // IWE-2: oversized GUI BAMs are reduced once in the resource cache.
 const installs = {
 	bgee: { mode: 0, override: eeOverride, tables: UNHARDCODED_BGEE, scripts: "bg2" },
@@ -46,7 +46,6 @@ const installs = {
 		mode: 2,
 		override: eeOverride,
 		tables: UNHARDCODED_IWDEE,
-		scripts: "bg2",
 		scale: IWDEE_GUI_ART_SCALE,
 	},
 	pstee: {

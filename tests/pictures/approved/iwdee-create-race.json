@@ -13,6 +13,15 @@
 			"play": 2000
 		},
 		{
+			"click": {
+				"win": 11,
+				"id": 1
+			}
+		},
+		{
+			"play": 2000
+		},
+		{
 			"key": "Escape"
 		},
 		{
@@ -26,6 +35,18 @@
 		},
 		{
 			"click": "new game"
+		},
+		{
+			"play": 2500
+		},
+		{
+			"click": "Gorris"
+		},
+		{
+			"click": "delete"
+		},
+		{
+			"click": "Create Character"
 		},
 		{
 			"play": 2500
@@ -70,7 +91,7 @@
 			"play": 800
 		}
 	],
-	"windows": [8, 0, 0],
+	"windows": [8, 0, 0, 11],
 	"issues": [
 		{
 			"window": "GUICG 0",
@@ -103,7 +124,31 @@
 				"w": 558,
 				"h": 160
 			}
+		},
+		{
+			"window": "START 11",
+			"kind": "picture and frame differ",
+			"id": 2,
+			"type": "Button",
+			"frame": {
+				"x": 731,
+				"y": 227,
+				"w": 261,
+				"h": 252
+			},
+			"art": {
+				"w": 207,
+				"h": 260
+			}
 		}
 	],
-	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
+	"log": [
+		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'L'.",
+		"error: [other:GUIScript] SpriteFromPy: no image resource 'L'",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'NOPORTLL'.",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'M'.",
+		"error: [other:GUIScript] SpriteFromPy: no image resource 'M'",
+		"warning: [resource:ResourceManager] Couldn't find MOS 'NOPORTMD'."
+	]
 }

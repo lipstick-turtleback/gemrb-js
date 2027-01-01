@@ -67,7 +67,7 @@ const uncommented = (text) => text.replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm
 const GAME_NAMES = new Map(
 	Object.entries({
 		"packages/engine/src/data/installations.js": {
-			most: 7,
+			most: 6,
 			why: "GUI directory aliases and fallback identities in the installation registry",
 		},
 		"packages/engine/src/plugins/GAMImporter/GAMImporter.js": {

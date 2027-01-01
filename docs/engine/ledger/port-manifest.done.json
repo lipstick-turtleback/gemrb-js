@@ -1469,7 +1469,7 @@
 			"wave": 7,
 			"status": "ported",
 			"target": "packages/engine/src/core/GUI/TextSystem/GemMarkup.js",
-			"notes": "core/GUI/TextSystem/GemMarkup.js ports GemMarkupParser (ParseColor :14–87, the ParseMarkupStringIntoContainer state machine :115–249) and is imported by TextArea.js:20; upstream also declares it in GemMarkup.h, which is folded into that module — r1423 verified the body (see the GemMarkup.cpp row). Wave 19 CO-1 corrected the status.",
+			"notes": "core/GUI/TextSystem/GemMarkup.js ports GemMarkupParser (ParseColor :14–87, the ParseMarkupStringIntoContainer state machine :115–249) and is imported by TextArea.js:23; upstream also declares it in GemMarkup.h, which is folded into that module — r1423 verified the body (see the GemMarkup.cpp row). Wave 19 CO-1 corrected the status.",
 			"portPercent": 100
 		},
 		"core/GUI/TextSystem/TextContainer.cpp": {

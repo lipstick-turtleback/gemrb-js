@@ -736,6 +736,8 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			registerScriptableControl(ctrl, c.controlId ?? 0);
 		}
 	}
+	// Port addition (QUITBOX-1): the corrections a game makes to a whole window, not to one control.
+	services.dressWindow?.(win);
 	return win;
 }
 

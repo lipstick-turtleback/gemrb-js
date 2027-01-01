@@ -1,0 +1,42 @@
+{
+	"id": "iwdee-chooser",
+	"set": "iwdee",
+	"title": "Icewind Dale or Heart of Winter",
+	"game": "iwdee",
+	"save": null,
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"key": "Escape"
+		},
+		{
+			"play": 2000
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 800
+		}
+	],
+	"windows": [11],
+	"issues": [
+		{
+			"window": "START 11",
+			"kind": "picture and frame differ",
+			"id": 2,
+			"type": "Button",
+			"frame": {
+				"x": 731,
+				"y": 227,
+				"w": 261,
+				"h": 252
+			},
+			"art": {
+				"w": 207,
+				"h": 260
+			}
+		}
+	],
+	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
+}

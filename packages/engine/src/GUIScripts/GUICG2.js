@@ -16,6 +16,7 @@ import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
+import { gameProfile } from "../games/index.js";
 import { setSprites } from "../plugins/GUIScript/GUIScript.js";
 import { positionCharGenWin, setPlayerStat, showChoice, slotActor } from "./CharGenCommon.js";
 import { getCommonTables } from "./CommonTables.js";
@@ -226,6 +227,13 @@ export function setClass(pc, svc) {
 		const start = svc.loadTable?.("startare") ?? svc.gameData?.loadTable?.("startare", true);
 		if (start) setPlayerStat(svc, pc, IE.IE_XP, start.queryFieldSigned("START_XP", "VALUE"));
 		else Log(LogLevel.ERROR, "GUICG2", "SetClass: the campaign's start table is missing");
+	} else if (gameProfile(svc).expansionXP && svc.getVar?.("PlayMode") === 2) {
+		// Port addition (PARTYSTART-1): a party of the expansion begins with the experience of STARTARE.2DA.
+		const start = svc.loadTable?.("startare") ?? svc.gameData?.loadTable?.("startare", true);
+		const xp = start?.queryFieldSigned(gameProfile(svc).expansionXP, "VALUE");
+		if (xp > 0) setPlayerStat(svc, pc, IE.IE_XP, xp);
+		else
+			Log(LogLevel.ERROR, "GUICG2", "SetClass: startare has no {}", gameProfile(svc).expansionXP);
 	} else if (isBGT(gameCheck, "bg1")) {
 		// not tutorial (=soa->bg1, tob would be caught before)
 		setPlayerStat(svc, pc, IE.IE_XP, 0);

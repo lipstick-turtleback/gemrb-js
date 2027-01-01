@@ -102,6 +102,8 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 			name === "pictures.2da" ||
 			name === "gemprjtl.ids" || // IWDPRO-1: without the rows the game has itself (iwdee-own-texts.test.js)
 			name === "guils.chu" ||
+			// IWDCREATURE-1 (creature-art.test.js)
+			["avatars.2da", "stances.2da", "pdolls.2da", "shtable.2da", "walksnd.2da"].includes(name) ||
 			// IWDTEXT-1 (iwdee-own-texts.test.js)
 			name === "guibtact.2da" ||
 			name === "magesch.2da"
@@ -200,7 +202,11 @@ test("GameCheck and the GUI script alias treat iwdee like bgee", () => {
 	assert.equal(usesBG2GUI(svc), true);
 	assert.equal(isIWD1(svc), false, "the classic IWD GUI paths stay off");
 	assert.equal(isBG2OrEE(svc), false, "BG2 content checks stay off, as for bgee");
-	assert.equal(GUI_SCRIPT_GAME_DIR.iwdee, "bg2");
+	assert.equal(
+		GUI_SCRIPT_GAME_DIR.iwdee,
+		undefined,
+		"a folder of its own, over the shared scripts",
+	);
 	assert.equal(textEncodingLabelFor("iwdee"), "UTF-8", "Interface.cpp:1614–1618 ee suffix");
 	assert.deepEqual(createScrollbarArgs(svc), { bam: "GUISCRCW", frames: [0, 1, 2, 3, 5, 4] });
 });
@@ -343,7 +349,7 @@ test("missing shadow tables fall back to the mounted game (Interface.cpp:388–4
 		);
 		assert.equal(
 			findAvatarRow(cache.peekAvatarRows(), 0x6405).shadowAnimation,
-			gameType === "iwdee" ? "CSHD" : "",
+			"", // DOOMSHADOW-1: the files of both games leave it empty
 			gameType,
 		);
 	}

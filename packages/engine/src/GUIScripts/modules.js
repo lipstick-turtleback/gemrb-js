@@ -63,6 +63,7 @@ import * as ImportGameGui from "./ImportGame.js";
 import * as AutodetectIwdGui from "./iwd/Autodetect.js";
 import * as AutodetectIwd2Gui from "./iwd2/Autodetect.js";
 import { IWD2_MODULES } from "./iwd2/modules.js";
+import { IWDEE_MODULES } from "./iwdee/modules.js";
 import * as LoadScreenGui from "./LoadScreen.js";
 import * as LUCommonGui from "./LUCommon.js";
 import * as MenuWindowGui from "./MenuWindow.js";
@@ -173,7 +174,11 @@ export const SHARED_MODULES = Object.freeze({
  * A script is in its folder only when its Python original differs between games; the shared ones are
  * bg2's. Keyed by folder, which the installation registry names (data/installations.js `scripts`).
  */
-export const GAME_MODULES = Object.freeze({ iwd2: IWD2_MODULES, pst: PST_MODULES });
+export const GAME_MODULES = Object.freeze({
+	iwd2: IWD2_MODULES,
+	iwdee: IWDEE_MODULES,
+	pst: PST_MODULES,
+});
 
 /**
  * The per-game `Autodetect` modules `GameType=auto` runs: all seven the pinned checkout ships

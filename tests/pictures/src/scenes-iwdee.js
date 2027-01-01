@@ -24,11 +24,33 @@ import {
 } from "./scene-steps.js";
 
 /** From the main menu to the single-player submenu: both opening films are escaped (see `menu` below). */
-const MENU = [key("Escape"), play(2000), key("Escape"), play(500)];
+const CHOOSER = [key("Escape"), play(2000)];
+/** START window 11: control 1 is Icewind Dale and 2 Heart of Winter. */
+const MENU = [...CHOOSER, click(11, 1), play(2000), key("Escape"), play(500)];
 /** The submenu's own door: `Start2.py:78–110` promotes the same five controls to it. */
 const SINGLE = [...MENU, click("single player"), play(500)];
-/** A new character: `NewSingle` prepares the campaign's party and hands over to CharGen (Start2.py:124-131). */
-const NEWCOMER = [...SINGLE, click("new game"), play(2500)];
+/** The party the game comes with (GUIPARTY window 0). */
+const PARTY = [...SINGLE, click("new game"), play(2500)];
+/** A new character in the place of the first one: the name asks whether to remove him, the free place leads to CharGen. */
+const NEWCOMER = [
+	...PARTY,
+	click("Gorris"),
+	click("delete"),
+	click("Create Character"),
+	play(2500),
+];
+/** The same for Heart of Winter. */
+const WINTER = [
+	...CHOOSER,
+	click(11, 2),
+	play(2000),
+	key("Escape"),
+	play(500),
+	click("single player"),
+	play(500),
+	click("new game"),
+	play(2500),
+];
 /** A girl, chosen on the gender page and accepted (GUICG1: female is control 3, done control 0). */
 const GIRL = [...NEWCOMER, click("GENDER"), click(1, 3), click(1, 0), play(400)];
 /**
@@ -88,6 +110,41 @@ const place = (id, title, save, ...steps) =>
 
 const WINDOWS = [
 	// The menu before any game, drawn as `menu-*` draws BG2:EE's.
+	one("chooser", "Icewind Dale or Heart of Winter", null, [...CHOOSER, ...settle()]),
+	one("menu-winter", "The main menu of Heart of Winter", null, [
+		...WINTER.slice(0, -4),
+		...settle(),
+	]),
+	one("party", "The party the game comes with", null, [...PARTY, ...settle()]),
+	one("party-winter", "The party of Heart of Winter", null, [...WINTER, ...settle()]),
+	one("party-character", "A character of the party", null, [...PARTY, click(0, 8), ...settle()]),
+	one("party-remove", "The question before a character leaves", null, [
+		...PARTY,
+		click("Gorris"),
+		...settle(),
+	]),
+	one("party-vacant", "A free place in the party", null, [
+		...PARTY,
+		click("Gorris"),
+		click("delete"),
+		...settle(),
+	]),
+	one("begin", "The party of six begins in Easthaven", null, [
+		...PARTY,
+		click("done"),
+		play(12000),
+		click("done"),
+		play(9000),
+		...settle(),
+	]),
+	one("begin-winter", "The party of Heart of Winter begins in Lonelywood", null, [
+		...WINTER,
+		click("done"),
+		play(12000),
+		key("Escape"),
+		play(12000),
+		...settle(),
+	]),
 	one("menu", "The main menu of Icewind Dale", null, [...MENU, ...settle()]),
 	one("menu-single", "New game, load game, tutorial", null, [...SINGLE, ...settle()]),
 	one("menu-quit", "The question before leaving", null, [...MENU, key("Escape"), ...settle()]),
@@ -283,6 +340,14 @@ const PLACES = [
 	place("glacier", "The caves inside the glacier", "iwdee-glacier"),
 	place("castle", "The castle of Trials of the Luremaster", "iwdee-castle"),
 	place("jungle-caves", "The green caves under the castle", "iwdee-jungle-caves"),
+	// Every creature that only IWD:EE has, each in its own body (IWDCREATURE-1).
+	place(
+		"people",
+		"The people, spirits and suits of armour of the north",
+		"iwdee-people",
+		STAND_STILL,
+	),
+	place("monsters", "The great monsters of the north", "iwdee-monsters", STAND_STILL),
 	// The same tiles at another hour: IWD:EE has no night art, so only the light changes.
 	place("easthaven-night", "Easthaven after dark", "iwdee-easthaven-night"),
 ];

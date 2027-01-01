@@ -62,6 +62,7 @@ export function enterGame(svc) {
 		svc.game.setPartySize(maxPartySize(svc));
 		svc.game.setProtagonistMode(ProtagonistMode.Team);
 		if (profile.enterGameSaveDir) setSaveDir(svc);
+		if (profile.openingGlobals) setOpeningGlobals(profile.openingGlobals, svc);
 		onLoadMessageWindow(svc);
 		if (profile.enterGameUnpause) svc.gamePause?.(0, 0);
 		return;
@@ -86,6 +87,18 @@ export function enterGame(svc) {
 	// OnLoad loads GUIW window 12 through the facade, or binds the pane the host mounted
 	// (w9-GUISC-10; the CHU-GUI milestone still owns window construction there).
 	onLoadMessageWindow(svc);
+}
+
+/**
+ * iwd/PartyFormation.py:72–75 (EXPDOOR-1): variables the scripts of the game read and only the engine sets. Port
+ * deviation: upstream sets them for a new party; here every game that is entered gets those it still lacks, so that
+ * a save made without them is not shut out of the expansion.
+ */
+function setOpeningGlobals(rows, svc) {
+	for (const { name, unless = name } of rows) {
+		if (!svc.game.getGlobal(name, 0) && !svc.game.getGlobal(unless, 0))
+			svc.gs.setGlobal(name, "GLOBAL", 1);
+	}
 }
 
 /** FixInnates (Game.py:107–128). */
