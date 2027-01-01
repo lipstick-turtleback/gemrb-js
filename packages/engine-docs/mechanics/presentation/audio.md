@@ -43,6 +43,8 @@ reverb on map change (`Game.cpp:903`; see [Echo](#echo-of-the-place-echo-1)). Co
 2. otherwise `hard` chooses `HardEnd()`, else `End()` (`:191–195`);
 3. if a soft `End()` left the manager playing, the request is **parked** in `PLNameNew` and
    returns 0 (`:196–201`) — the track finishes before the switch;
+   A second soft `End()` while the ending still plays changes only the parked name (port deviation, ENDTWICE-1): upstream
+   has cleared the playlist's name by then, looks for `/ENDA1` and cuts the music off;
 4. when nothing is playing, `OpenPlaylist` + `Start()` (`:204–207`); a playlist that will not
    open returns `-1` (`:209`).
 
@@ -82,12 +84,12 @@ Movies are the one hard gate: `Interface::PlayMovie` calls `ambientManager->Deac
 before the picture and `Activate()` after it (`core/Interface.cpp:2137`, `:2247`).
 
 Port: `core/MusicMgr.js` + `plugins/MUSImporter/MUSImporter.js` (`switchPlayList`
-`:242–260`) and `core/Audio/AmbientMgr.js` (`tick`, `AmbientMgr.js:337–368`). Pinned by
+`:242–260`) and `core/Audio/AmbientMgr.js` (`tick`, `AmbientMgr.js:334–365`). Pinned by
 `packages/engine/test/audio-music.test.js`, `map-music.test.js`, `r1483-startsong.test.js`,
 `audio-ambient.test.js` and `r1379-ambient-volume-trunc.test.js`. The one seam worth naming:
 upstream always has a `GameTime`, so the schedule mask is never 0; a host that supplies no
 clock seam gets `timeslice = 0`, which disables every ambient — the port logs that once
-(`AmbientMgr.js:352–363`) instead of hiding it behind the per-ambient "disabled" line.
+(`AmbientMgr.js:349–360`) instead of hiding it behind the per-ambient "disabled" line.
 
 ## 2. Port map (who owns what here)
 

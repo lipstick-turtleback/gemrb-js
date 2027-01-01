@@ -7926,8 +7926,8 @@ export const actionLinksBatch = [
 				Log(LogLevel.ERROR, "GameScript", "SoundActivate: no ambient manager");
 				return;
 			}
-			if (action.int0Parameter) ambientmgr?.activate(action.objects[1]?.objectName);
-			else ambientmgr?.deactivate(action.objects[1]?.objectName);
+			if (action.int0Parameter) ambientmgr.activateName(action.objects[1]?.objectName);
+			else ambientmgr.deactivateName(action.objects[1]?.objectName);
 		},
 		0,
 	],

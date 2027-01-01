@@ -37,20 +37,25 @@ test("MoveNearerTo: non-actor logs the upstream ERROR and releases (:1610–1614
 	assert.equal(sender.released, 1);
 });
 
-test("MoveNearerTo: another area without an exit logs the WARNING (:1619–1625)", () => {
+test("MoveNearerTo: another area without an exit says so (:1619–1625)", () => {
 	const { logs, runtime } = logger();
-	const here = { getTileMap: () => ({ getTravelTo: () => null }) };
+	const here = { getScriptRef: () => "AR0100", getTileMap: () => ({ getTravelTo: () => null }) };
 	const actor = mover(here);
 	const target = { getCurrentArea: () => ({ getScriptRef: () => "AR0200" }) };
 	moveNearerTo(actor, target, 10, MNT.None, runtime);
-	assert.deepEqual(logs, [["warning", "MoveNearerTo failed to find an exit"]]);
+	assert.deepEqual(logs, [
+		["message", "MoveNearerTo failed to find an exit from AR0100 to AR0200 for undefined"],
+	]);
 	assert.deepEqual(actor.calls, [["release"]]);
 });
 
 test("MoveNearerTo: walk all the way to an exit, retain local range (GSUtils.cpp:1657–1678)", () => {
 	const { runtime } = logger();
 	const exit = { Pos: new Point(7, 8), Type: ScriptableType.ST_TRAVEL, getGlobalID: () => 77 };
-	const here = { getTileMap: () => ({ getTravelTo: (ref) => (ref === "AR0200" ? exit : null) }) };
+	const here = {
+		getScriptRef: () => "AR0100",
+		getTileMap: () => ({ getTravelTo: (ref) => (ref === "AR0200" ? exit : null) }),
+	};
 	const actor = mover(here);
 	const target = { getCurrentArea: () => ({ getScriptRef: () => "AR0200" }) };
 	moveNearerTo(actor, target, 10, MNT.None, runtime);

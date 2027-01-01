@@ -884,9 +884,9 @@ export class Projectile {
 		this.Target = tar;
 		const target = this.area?.getActorByGlobalID?.(tar);
 		if (!target) {
-			// Port addition (rule 12): upstream expires silently (:854–857).
+			// Port addition (rule 12): upstream expires silently (:854–857). The target died or left while it flew.
 			log(
-				LogLevel.WARNING,
+				LogLevel.MESSAGE,
 				"Projectile",
 				`target ${tar} not found; expiring ${this.projectileName}`,
 			);

@@ -36,7 +36,6 @@ const ACCEPTED = [
 	{ match: /No Audio Driver Available/u, doc: "No Audio Driver Available" },
 	{ match: /No Video Driver Available/u, doc: "No Video Driver Available" },
 	{ match: /Couldn't find PRO '/u, doc: "Couldn't find PRO" },
-	{ match: /Bad signature \(/u, doc: "Bad signature" },
 	{ match: /Couldn't assign function to action: /u, doc: "Couldn't assign function" },
 	{ match: /Couldn't assign function to override action: /u, doc: "Couldn't assign function" },
 	// r2126 (PARTY-AI-ACTIONS-2): an id the table leaves unbound is answered by the instant-flag and

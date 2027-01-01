@@ -532,19 +532,8 @@ export function loadAreaSearchmap({
 	}
 	if (lmBytes) {
 		try {
-			// The lightmap goes through LoadImageAs8bit (AREImporter.cpp:139–154, called at :193): a truecolour lightmap converts like the
-			// heightmap — SDL's fresh all-white INDEX8 palette, every cell index 0 — so actors
-			// are lit white, not left black (SOAK-22, r2289; BG:EE AR0607LM).
-			const decoded = decodeBmp({ name: lmName, bytes: lmBytes });
-			if (!decoded.indices || !decoded.palette)
-				// Port addition (rule 12): upstream converts silently.
-				logger.warning(
-					"ARE",
-					"{}: lightmap {} is truecolour; converted like LoadImageAs8bit (all-white palette)",
-					ref,
-					lmName,
-				);
-			lm = loadImageAs8bit(decoded);
+			// LoadImageAs8bit (AREImporter.cpp:139–154, called at :193)
+			lm = loadImageAs8bit(decodeBmp({ name: lmName, bytes: lmBytes }));
 		} catch (err) {
 			logger.warning("ARE", "{}: lightmap {} failed to parse: {}", ref, lmName, err.message);
 		}
@@ -576,25 +565,71 @@ export function loadAreaSearchmap({
 }
 
 /**
- * LoadImageAs8bit (AREImporter.cpp:139–154) for a decoded BMP. A paletted image passes
- * through. A truecolour one goes through `ConvertFormatTo(Paletted8Bit(nullptr))`, which
- * the SDL driver does with `SDL_ConvertSurfaceFormat(…, SDL_PIXELFORMAT_INDEX8)`
- * (SDLSurfaceSprite2D.cpp:115–124): the new INDEX8 surface carries SDL's freshly
- * allocated palette — all 256 entries white — so every pixel maps to its nearest entry,
- * index 0. The heightmap reader then takes that entry's red, 255, for every covered
- * cell (AREImporter.cpp:246–248). `test/r2286-heightmap-8bit.test.js` checks this
- * against the `@gemrb-js/sdl` proxy's own SDL_ConvertSurfaceFormat.
- * @param {{width:number,height:number,indices?:Uint8Array,palette?:any}} image
+ * LoadImageAs8bit (AREImporter.cpp:139–154) for a decoded BMP. A paletted image passes through.
+ *
+ * Port deviation (rule 25; TRUELIGHT-1): a truecolour one keeps its colours. Upstream converts it with
+ * `SDL_ConvertSurfaceFormat(…, SDL_PIXELFORMAT_INDEX8)` (SDLSurfaceSprite2D.cpp:115–124), whose fresh palette is white
+ * in all 256 entries, so the whole map becomes entry 0: figures stand fully lit in the dark, and the ground is of one
+ * height. That hits the city of Baldur's Gate at night, where every `LN` map is truecolour.
+ * @param {{width:number,height:number,indices?:Uint8Array,palette?:any,rgba?:Uint8Array}} image
  */
 export function loadImageAs8bit(image) {
 	if (image.indices && image.palette) return image;
+	const { width, height, rgba } = image;
+	const { indices, colors } = reduceColors(rgba, width * height);
 	const palette = new Palette();
-	palette.rgba.fill(255); // SDL's fresh palette: every entry white, opaque
+	palette.rgba.set(colors);
 	palette.updateVersion();
-	return {
-		width: image.width,
-		height: image.height,
-		indices: new Uint8Array(image.width * image.height),
-		palette,
+	return { width, height, indices, palette };
+}
+
+/**
+ * The 256 colours that stand best for a picture, by median cut: the group with the widest channel is halved until there
+ * are 256 groups or each holds one colour. Up to 256 different colours stay exactly as they are.
+ */
+function reduceColors(rgba, count) {
+	const counts = new Map();
+	const at = (i) => (rgba[i * 4] << 16) | (rgba[i * 4 + 1] << 8) | rgba[i * 4 + 2];
+	for (let i = 0; i < count; i++) counts.set(at(i), (counts.get(at(i)) ?? 0) + 1);
+	const channel = (color, shift) => (color >> shift) & 0xff;
+	const measure = (list) => {
+		let widest = { list, shift: 0, range: 0 };
+		for (const shift of [16, 8, 0]) {
+			let low = 255;
+			let high = 0;
+			for (const color of list) {
+				low = Math.min(low, channel(color, shift));
+				high = Math.max(high, channel(color, shift));
+			}
+			if (high - low > widest.range) widest = { list, shift, range: high - low };
+		}
+		return widest;
 	};
+	const groups = [measure([...counts.keys()])];
+	while (groups.length < 256) {
+		const next = groups.reduce((a, b) => (b.range > a.range ? b : a));
+		if (next.range === 0) break; // every group is one colour
+		const sorted = next.list.sort((a, b) => channel(a, next.shift) - channel(b, next.shift));
+		const middle = sorted.length >> 1;
+		groups.splice(
+			groups.indexOf(next),
+			1,
+			measure(sorted.slice(0, middle)),
+			measure(sorted.slice(middle)),
+		);
+	}
+	const colors = new Uint8Array(256 * 4);
+	const indexOf = new Map();
+	for (const [index, { list }] of groups.entries()) {
+		const total = list.reduce((sum, color) => sum + counts.get(color), 0);
+		for (const [byte, shift] of [16, 8, 0].entries()) {
+			const sum = list.reduce((all, color) => all + channel(color, shift) * counts.get(color), 0);
+			colors[index * 4 + byte] = total ? Math.round(sum / total) : 0;
+		}
+		colors[index * 4 + 3] = 255;
+		for (const color of list) indexOf.set(color, index);
+	}
+	const indices = new Uint8Array(count);
+	for (let i = 0; i < count; i++) indices[i] = indexOf.get(at(i));
+	return { indices, colors };
 }

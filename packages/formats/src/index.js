@@ -84,6 +84,7 @@ export {
 	isStar,
 	makeVariable,
 	RESREF_SIZE,
+	scriptNameEquals,
 } from "./core/ie_types.js";
 export { Logger, LogLevel, LogMessage, LogWriter } from "./core/Logging/Logger.js";
 export {

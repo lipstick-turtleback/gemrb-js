@@ -269,6 +269,21 @@ test("PlayNext: sequential advance, end→-1, then the pending playlist restart 
 	assert.equal(imp2.isPlaying(), true);
 });
 
+test("a second change of area lets the ending play on, and the last music asked for follows it (ENDTWICE-1)", () => {
+	const { importer, played } = importerStub({
+		openPlaylist: (name) =>
+			name === "B1.mus" ? playlistText("B1\n1\nA1 @TAG ENDA1") : playlistText("NEW\n1\nA"),
+	});
+	importer.openPlaylist("B1.mus");
+	importer.start();
+	importer.switchPlayList("B2.mus", false);
+	importer.switchPlayList("B3.mus", false);
+	assert.deepEqual(played, ["B1/B1A1", "B1/B1ENDA1"]);
+	importer.playNext();
+	assert.equal(played.length, 3);
+	assert.equal(importer.isPlaying(), true);
+});
+
 test("SPC names pass through, mx9000/mx0000 get subfolders (:242–256)", () => {
 	const { importer, played } = importerStub({
 		openPlaylist: () => playlistText(["PL\n3\nSPCMUSIC end\nmx9000 end\nmx0000 end"]),

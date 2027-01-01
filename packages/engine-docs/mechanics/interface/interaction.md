@@ -396,7 +396,7 @@ Hover law (`GameControl::UpdateCursor`, law detail in [`doors.md`](../world/door
 `overMe = area->TMap->GetDoor(pos)` (`:1389`) runs **before** the InfoPoint and
 container overrides (`:1399–1425`) — a door beats travel spots and piles under
 the cursor, first HitTest winner in ARE record order (`TileMap.cpp:75–80` ≡
-`TileMap.getDoor`, `TileMap.js:145`). A door failing `Visible()` blanks `overMe` **without falling
+`TileMap.getDoor`, `TileMap.js:142`). A door failing `Visible()` blanks `overMe` **without falling
 through** (`:1385–1390`): a hidden door swallows what is beneath it.
 
 Click law (`PerformSelectedAction :2361` → `GameControl::HandleDoor :2036–2064`):

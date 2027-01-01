@@ -334,7 +334,7 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
 - Sounds are played by the engine, including ToggleDoor's refusal `DS_OPEN_FAIL`/`DS_CLOSE_FAIL` (`Actions.cpp:2645–2647`, engine `ActionLinks.js`) and the pick-success `DS_PICKLOCK` (`Highlightable.js`).
 - The GUI door click path landed in round 73: `Door::HitTest` (§11),
   `TileMap::GetDoor(Point)` (`TileMap.cpp:75–81`) ≡ `TileMap.getDoor(point)`
-  (`core/TileMap.js:145–150`; the exact-`toOpen` pick is the separate
+  (`core/TileMap.js:142–147`; the exact-`toOpen` pick is the separate
   `GetDoorByPosition`, `:83–94`), hover through `GameControl.getHoverObject`
   (`core/GUI/GameControl.js:599`) and the click handler `mouseDown` (`:73`),
   which issues the real opcodes.
@@ -342,9 +342,9 @@ wrong — corrected here and in `decisions.md` 2026-11-10 round 71.)
   show the area cursor, and Pick mode shows the trap, lock or stealth cursor.
 - `RemoveTraps` landed round 74 (§12) for doors + containers. The remaining
   gap is the InfoPoint proximity-trap **entry point**: the port has the class
-  (`TileMap.addInfoPoint` → `InfoPoint.fromARE`, `core/TileMap.js:99–121`) and
+  (`TileMap.addInfoPoint` → `InfoPoint.fromARE`, `core/TileMap.js:95–117`) and
   the object-matching leg that resolves a proximity by script name
-  (`getActorObject`, `core/GameScript/Matching.js:57–61`), but no proximity entry point —
+  (`getActorObject`, `core/GameScript/Matching.js:58–62`), but no proximity entry point —
   upstream's is `InfoPoint::Entered` (`InfoPoint.cpp:151–211`; the page used to call it
   `TriggerSpot`, which exists nowhere): it tests the outline or the `TRAP_USEPOINT`/
   `TrapLaunch`/`TalkPos` distances, refuses while `IF_INTRAP` is set (`:191–193`), skips a trap
@@ -398,7 +398,7 @@ door's clickable region **for its current state**:
 `TileMap::GetDoor(const Point&)` (`core/TileMap.cpp:75–81`) scans the map's
 doors **in ARE record order** and returns the first `HitTest` winner (overlaps
 are resolved by record order, not depth). Our mirror: `TileMap.getDoor(point)`
-(`core/TileMap.js:145–150`), called from `GameControl.getHoverObject`.
+(`core/TileMap.js:142–147`), called from `GameControl.getHoverObject`.
 
 Cursor law (`GameControl::UpdateCursor`, `GameControl.cpp:1367–1427`):
 `overMe = area->TMap->GetDoor(pos)` runs **before** the InfoPoint/container

@@ -62,13 +62,16 @@ law**, including the searchmap conversion and the pin that an actor at (100, 100
   palette, so an area's light can be coloured (BG2's night lightmaps are blue). A missing
   `propImage` (an `OwningTileProps` copy without its source) returns `Color()`, i.e. black with
   zero alpha, not white (`TileProps.cpp:117–119`; the comment above it is `:115–116`).
+- **A map without a palette keeps its colours (TRUELIGHT-1).** Of BG1:EE's maps 41 are truecolour, among them the night of
+  every district of Baldur's Gate, and six of BG2:EE's. `LoadImageAs8bit` (`AREImporter.cpp:139–154`) turns such a picture
+  white all over, so figures shine in the dark, and levels the three truecolour `HT` maps. The port reduces it to 256 colours.
 
 The ARE importer refuses a tileset whose lightmap is missing — `LM` for the day load, `LN` for
 the night one (`AREImporter.cpp:187–196`): `MakeTileProps` throws `No lightmap available.` and
 the loader catches it into a null map, so "no lightmap" is a load error, not a black area.
 
 **Port deviation, recorded.** A map with no tile grid _at all_ — a harness map, which upstream
-never has — falls back to white at full alpha in `Map.getLighting` (`Map.js:799–804`), i.e. "no
+never has — falls back to white at full alpha in `Map.getLighting` (`Map.js:800–805`), i.e. "no
 tint", where upstream's nearest equivalent (a `TileProps` without its source image) is black.
 The fallback is deliberate (a harness map must not render every actor black) and is pinned
 alongside the black case.
@@ -103,7 +106,7 @@ return           ( c.r        *114 +  c.g        *587 +  c.b        *299) / 2550
 - The tint is subtracted **before** weighting, so the result is "how bright will this look after
   the night tint", not "how bright is the asset".
 - The return type is `unsigned int`; with a strong tint a cell can go negative, and C++ then
-  wraps. The port reproduces the wrap (`Map.js:808–818`, `Math.trunc(...) >>> 0`), because a
+  wraps. The port reproduces the wrap (`Map.js:809–819`, `Math.trunc(...) >>> 0`), because a
   caller comparing `lightness` against a threshold would otherwise see a different game.
 - **The comment promises interpolation that does not happen.** `Map.cpp:3428` says "since the
   lightmap is much smaller than the area, we need to interpolate", but the body samples one
@@ -227,8 +230,8 @@ lightning in 39, snow in 8, fog in 8. The extremes and the instructive cases:
 
 ## 5. The port's mapping
 
-`packages/engine/src/core/Map.js` — `getLighting` (`:799–804`), `getLightLevel` (`:808–818`),
-`getWeather` (`:3077–3087`), `hasWeather` (`:3131–3141`);
+`packages/engine/src/core/Map.js` — `getLighting` (`:800–805`), `getLightLevel` (`:809–819`),
+`getWeather` (`:3081–3091`), `hasWeather` (`:3135–3145`);
 `packages/engine/src/core/Game.js` — the three tint constants (`:87–89`), the weather bits
 (`:61–63,92–93`), `isDay` (`:842–845`), `getGlobalTint` (`:1484–1510`), `applyGlobalTint`
 (`:1744–1757`), `startRainOrSnow` (`:1609–1652`), `drawWeather`

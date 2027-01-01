@@ -3846,6 +3846,11 @@ export async function bootEngine({
 			removeAmbients: warnNoAudio,
 			updateVolume: warnNoAudio,
 			tick: () => {},
+			activate: () => {},
+			deactivate: () => {},
+			activateName: () => {},
+			deactivateName: () => {},
+			isActive: () => false,
 		});
 	}
 	// core->ResolveRandomItem for Inventory's CreateItemCore calls (AddSlotItemRes, gold drops)
@@ -5192,7 +5197,15 @@ export async function bootEngine({
 	// `ctx.onEveryoneDead?.()` was never installed, so a wipe ran nothing.
 	// The `false` is upstream's report_error flag, not a script argument: passed as one, it
 	// reached DeathWindowPlot(svc) as the facade (CHU-95).
-	fxctx.onEveryoneDead = () => runGUIScript("GUIWORLD", "DeathWindowPlot");
+	// Only IWD2 has that window, and upstream does not report its absence: the ordinary one comes from Game::EveryoneDead.
+	fxctx.onEveryoneDead = () =>
+		resolveGUIScriptFunction("GUIWORLD", "DeathWindowPlot", gameType)
+			? runGUIScript("GUIWORLD", "DeathWindowPlot")
+			: Log(
+					LogLevel.MESSAGE,
+					"GUIScript",
+					"no plot window in this game: the ordinary death window follows",
+				);
 	// fx_play_movie (FXOpcodes.cpp:5010) — upstream plays the effect's Resource through the
 	// Interface movie player. The seam was supplied to the GUIScript façade and to Game, never to
 	// the effect context, so opcode 0x98 did nothing at all (rule 12: named, not silent).
@@ -5403,6 +5416,8 @@ export async function bootEngine({
 				setCurrentContainer,
 				// CacheScript (GameScript.cpp:1816–1857) reads the requested class synchronously.
 				readScriptStream: (name, type) => {
+					// The runtime says itself that a script is missing (QUIETLOG-1).
+					if (!gameData.exists(name, type, true)) return null;
 					const bytes = cache.peekBcs(name, type);
 					return bytes ? new MemoryStream(name, bytes) : null;
 				},

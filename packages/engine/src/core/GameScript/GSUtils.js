@@ -1632,7 +1632,11 @@ export function moveNearerTo(sender, target, distance, flags, runtime) {
 	if (hisarea && hisarea !== myarea) {
 		dest = myarea?.getTileMap()?.getTravelTo?.(hisarea.getScriptRef());
 		if (!dest) {
-			(runtime.log ?? defaultRuntimeLog)("warning", "MoveNearerTo failed to find an exit"); // :1653
+			// :1653, a warning there. A creature that follows the party over the world map has no door to take (QUIETLOG-1).
+			(runtime.log ?? defaultRuntimeLog)(
+				"message",
+				`MoveNearerTo failed to find an exit from ${myarea?.getScriptRef?.()} to ${hisarea.getScriptRef()} for ${mover.getScriptName?.()}`,
+			);
 			sender.releaseCurrentAction();
 			return;
 		}
@@ -1753,8 +1757,8 @@ export function ambientActivateCore(sender, action, flag, runtime) {
 			Log(LogLevel.ERROR, "GameScript", "AmbientActivate: no ambient manager");
 			return;
 		}
-		if (flag) ambientmgr?.activate(action.objects[1]?.objectName);
-		else ambientmgr?.deactivate(action.objects[1]?.objectName);
+		if (flag) ambientmgr.activateName(action.objects[1]?.objectName);
+		else ambientmgr.deactivateName(action.objects[1]?.objectName);
 		return;
 	}
 	const op = flag ? BitOp.OR : BitOp.NAND;
@@ -2496,18 +2500,20 @@ export function beginDialog(sender, action, flags, runtime) {
 		return;
 	}
 	if (!asActor(target)) {
-		// GSUtils.cpp:1161–1175 — the sender, its debug dump and the target object (DMA-2)
+		// GSUtils.cpp:1161–1175 — the sender, its debug dump and the target object (DMA-2). Somebody who
+		// waits for "a hero" to come into sight asks every second: no error (QUIETLOG-1).
+		const object = action.objects?.[1];
+		const level = object && !object.objectName ? LogLevel.MESSAGE : LogLevel.ERROR;
 		Log(
-			LogLevel.ERROR,
+			level,
 			"GameScript",
 			"Target for dialog couldn't be found (Sender: {}, Type: {}).",
 			sender.getScriptName(),
 			sender.Type,
 		);
-		asActor(sender)?.dump?.();
-		const object = action.objects?.[1];
+		if (level === LogLevel.ERROR) asActor(sender)?.dump?.();
 		Log(
-			LogLevel.ERROR,
+			level,
 			"GameScript",
 			"{}",
 			`Target object: ${object ? dumpObject(object, false) : "<NULL>\n"}`,

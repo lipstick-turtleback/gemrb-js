@@ -412,3 +412,7 @@ The pages of skills showed worse: Set Traps was out of reach for a new thief in 
 
 **Icewind Dale is played by the test player (owner request).** From the start menu over Easthaven, the cave and the avalanche to Kuldahar and the Vale of Shadows, every script and talk works.
 What was wrong is small: QUESTDONE-1, ENGINELINES-1, GOTITEM-1, JOURNALWIDE-1. Where upstream has no line for an event, the games' own `ENGINEST.2DA` is the source, not a table of ours.
+
+**Every area of a game can be visited (owner request).** `npm run areas:tour` lets the party into each area, runs its scripts and keeps a picture and the log. It runs one game at a time and within
+2 GB, by the owner's order: six at once took the whole machine. It found SPACENAME-1, TRUELIGHT-1 and ENDTWICE-1, all three in GemRB too, and our own ONESOUND-1 and ANIMNAME-1. A warning in the log now means that
+something is wrong (QUIETLOG-1): what the games' own files lack is a note.

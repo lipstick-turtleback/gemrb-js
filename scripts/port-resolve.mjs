@@ -115,11 +115,11 @@ export const FOLDED = {
 	"core/GameScript/GameScript.cpp:CheckSynonym":
 		"the function-identity lookup at ScriptTables.js:148 (GameScript.cpp:1377–1385)",
 	"core/GameScript/GameScript.cpp:CheckDeadException":
-		"inlined in GameScript.executeAction, GameScript.js:543 (GameScript.cpp:2256–2265)",
+		"inlined in GameScript.executeAction, GameScript.js:559 (GameScript.cpp:2256–2265)",
 	"core/GameScript/GameScript.cpp:CleanupIEScript":
 		"no process-global table exists: initializeIEScript returns them and GC owns them (GameScript.cpp:1318–1325,1738)",
 	"core/GameScript/GameScript.cpp:PrintAction":
-		"no buffer to append to: the trace passes PrintAction's own format string to logData, `Action: {} {}\\nSender: {}` — GameScript.js:604–613 (calls at GameScript.cpp:2311,2320) — and the unknown-action path renders the same text inline, GameScript.js:636",
+		"no buffer to append to: the trace passes PrintAction's own format string to logData, `Action: {} {}\\nSender: {}` — GameScript.js:620–629 (calls at GameScript.cpp:2311,2320) — and the unknown-action path renders the same text inline, GameScript.js:652",
 	// The GUI dispatch/motion helpers are folded into the Window/WindowManager
 	// event pass rather than kept as separate functions: the port's dispatch is one
 	// method that does the same steps in upstream's order, so a JS twin per C++
@@ -145,7 +145,7 @@ export const FOLDED = {
 		"eraseContentAt / eraseContentRange — parent cleared, layout row dropped, layoutPoint reset, ContentRemoved, then the contents splice; the range form walks with the shrinking end index (TextContainer.js:525–542; TextContainer.cpp:429–449)",
 	"core/Map.cpp:Spawns":
 		"readSpawnGroups, core/Spawn.js:31 — the spawngrp 2DA reader (Map.cpp:59–83)",
-	"core/Map.cpp:MapNote": "the MapNote class constructor, core/Map.js:251 (Map.cpp:144–157)",
+	"core/Map.cpp:MapNote": "the MapNote class constructor, core/Map.js:252 (Map.cpp:144–157)",
 	// Renamed: the port returns the out-parameters instead of taking references.
 	// GetClabIWD2 stays deliberately unported until Phase 7 (IWD2), so it is NOT
 	// folded — the census must keep reporting it.
@@ -164,7 +164,7 @@ export const FOLDED = {
 		"the {caster, ref, amount, count} records core/Rest.js builds (Game.cpp:44–45)",
 	"core/Game.cpp:Injured": "the {actor, needed} targets core/Rest.js sorts (Game.cpp:56–60)",
 	"core/Game.cpp:AddJournalEntry":
-		"Journal.addJournalEntry + its #notify feedback path, core/Journal.js:73 (Game.cpp:1033–1102)",
+		"Journal.addJournalEntry + its #notify feedback path, core/Journal.js:75 (Game.cpp:1033–1102)",
 	"core/Scriptable/Actor.cpp:OfType":
 		"the local ofType helper inside Actor.sendDiedTrigger, Actor.js:3823 (Actor.cpp:5559–5575)",
 };

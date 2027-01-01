@@ -899,7 +899,7 @@ export class Scriptable {
 	 * limb is resolved here: the GUI passes upstream's literal command strings
 	 * (GameControl.cpp:997 `LeaveParty()`, :1040 `JoinParty()`, :2126 `Dialogue([PC])`,
 	 * :2483 `NIDSpecial2()`), and a string that reached the queue as if it were a record
-	 * made the next ProcessActions throw on `action.objects[0]` (GameScript.js:554) — the
+	 * made the next ProcessActions throw on `action.objects[0]` (GameScript.js:570) — the
 	 * travel-region click crash, repeating every tick once the poisoned entry was popped. */
 	addAction(aC, runtime = this.services.scriptRuntime) {
 		if (typeof aC === "string") {

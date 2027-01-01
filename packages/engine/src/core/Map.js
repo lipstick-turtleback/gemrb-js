@@ -16,6 +16,7 @@ import {
 	isStar,
 	RESREF_SIZE,
 	resRefEquals,
+	scriptNameEquals,
 	variableEquals,
 } from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
@@ -1457,7 +1458,8 @@ export class AreaMap extends Scriptable {
 		if (typeof indexOrName === "string") {
 			return (
 				this.actors.findLast(
-					(actor) => sameName(actor.getScriptName(), indexOrName) && actor.validTarget(flagsOrAny),
+					(actor) =>
+						scriptNameEquals(actor.getScriptName(), indexOrName) && actor.validTarget(flagsOrAny),
 				) ?? null
 			);
 		}
@@ -1479,7 +1481,7 @@ export class AreaMap extends Scriptable {
 
 	/** GetActorByScriptName (Map.cpp:2175–2183). This lookup scans forwards. */
 	getActorByScriptName(name) {
-		return this.actors.find((actor) => sameName(actor.getScriptName(), name)) ?? null;
+		return this.actors.find((actor) => scriptNameEquals(actor.getScriptName(), name)) ?? null;
 	}
 
 	/** GetActorByGlobalID (Map.cpp:1841–1852). */
@@ -1888,7 +1890,7 @@ export class AreaMap extends Scriptable {
 	/** GetSpawn (Map.cpp:3114–3122) — name scan, case-insensitive (ieVariable ==). — verified, unit-tested (map-verify.test.js). */
 	getSpawn(nameOrIndex) {
 		if (typeof nameOrIndex === "number") return this.spawns[nameOrIndex] ?? null;
-		return this.spawns.find((spawn) => sameName(spawn.name, nameOrIndex)) ?? null;
+		return this.spawns.find((spawn) => scriptNameEquals(spawn.name, nameOrIndex)) ?? null;
 	}
 
 	/** GetSpawnCount (Map.h:589) — verified, unit-tested (map-verify.test.js). */
@@ -2896,10 +2898,12 @@ export class AreaMap extends Scriptable {
 		return mask.getAt(new FogPoint(p), false);
 	}
 
-	/** GetAnimation (Map.cpp:2531–2539) — verified. */
+	/** GetAnimation (Map.cpp:2531–2539) — verified. Capitals do not count in an ieVariable, nor do spaces here (SPACENAME-1).
+	 * No name asks for nothing: upstream gives the first animation without a name. */
 	getAnimation(name) {
+		if (!name) return null;
 		for (const anim of this.animations ?? []) {
-			if (anim.Name === name) return anim;
+			if (scriptNameEquals(anim.Name, name)) return anim;
 		}
 		return null;
 	}

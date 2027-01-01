@@ -1890,6 +1890,7 @@ export class CharAnimations {
 				break;
 			case Stance.ATTACK:
 			case Stance.ATTACK_SLASH:
+			case Stance.SHOOT: // Port deviation (rule 25; POSEART-1): upstream refuses it; such a figure has no pose of its own to shoot
 				d += "g3";
 				c = orient;
 				break;

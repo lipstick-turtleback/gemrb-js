@@ -512,20 +512,6 @@ test("EE boot and area loading report only the known startup diagnostics", {
 		// (docs/engine/verification/known-issues.md, Platform / host).
 		"WARN [Core] No Audio Driver Available (headless harness).",
 		"WARN [ResourceManager] Couldn't find PRO 'SPCONEFI'.",
-		// BG2:EE ships these tables with a "2DA V2.0" signature; upstream warns on
-		// anything but "2DA V1.0" and still parses (2DAImporter.cpp:25–30, r1390).
-		"WARN [2DAImporter] Bad signature (CLASTEXT)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (KITLIST)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (NUMWSLOT)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (CLSWPBON)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (SKILLDEX)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (NPCLEVEL)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (WEAPPROF)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (INTMOD)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (HPCLASS)! Complaining, but not ignoring...",
-		// read during boot since r1483 (Interface::ReadMusicTable, Interface.cpp:1117)
-		"WARN [2DAImporter] Bad signature (SONGLIST)! Complaining, but not ignoring...",
-		"WARN [2DAImporter] Bad signature (STATDESC)! Complaining, but not ignoring...", // STATEICON-1 reads it with the fonts
 		// EE's keymap.ini binds 'a' twice; upstream warns and keeps the first (KeyMap.cpp:69–70, r1403)
 		"WARN [KeyMap] Ignoring key a",
 		// r1639: AddGameOverrides passes flags = 0 for the game folders (Interface.cpp:221–278),
@@ -602,10 +588,7 @@ test("EE boot and area loading report only the known startup diagnostics", {
 	// that nothing else appears.
 	assert.deepEqual(
 		seen.filter((l) => l.includes("Bad signature")).sort(),
-		[
-			"WARN [2DAImporter] Bad signature (BACKSTAB)! Complaining, but not ignoring...",
-			"WARN [2DAImporter] Bad signature (INTMOD)! Complaining, but not ignoring...",
-		],
+		[],
 		"area loads only add the upstream 2DA V2.0 signature warnings",
 	);
 	assert.deepEqual(

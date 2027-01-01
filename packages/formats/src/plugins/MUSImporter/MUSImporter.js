@@ -245,6 +245,9 @@ export class MUSImporter extends MusicMgr {
 	end() {
 		if (!this.playing) return; // :161
 		if (this.playlist.length === 0) return; // :162
+		// Port deviation (rule 25; ENDTWICE-1): the ending already plays. Upstream looks for it again, without the name
+		// cleared below, finds nothing and cuts the music off; so does a party that passes two areas quickly.
+		if (!this.plName && this.plNext === -1) return;
 		const cur = this.playlist[this.plPos]; // :163
 		if (cur.PLEnd && !sameName(cur.PLEnd, "end")) {
 			this.#playMusicName(cur.PLEnd); // :164

@@ -9,6 +9,7 @@ import test from "node:test";
 
 // Initialize Container first: the Scriptable class graph otherwise reaches Highlightable mid-cycle.
 import "../src/core/Scriptable/Container.js";
+import { getActorObject } from "../src/core/GameScript/Matching.js";
 import { DoorTrigger } from "../src/core/Scriptable/Door.js";
 import {
 	DOOR_LOCKED,
@@ -152,4 +153,16 @@ test("Door.SetNewOverlay/ToggleTiles: the door's overlay tiles take the open or 
 		"open → !closedIndex",
 	);
 	assert.ok(d.Flags & DOOR_OPEN, "ToggleTiles stores the open flag");
+});
+
+test("SPACENAME-1: a name is found as the scripts write it, with its spaces", () => {
+	const tm = new TileMap();
+	const cage = new Door({ hasFeature: () => false });
+	cage.setScriptName("Bear Cage"); // Scriptable.cpp:86 takes the spaces out
+	tm.doors.push(cage);
+	assert.equal(cage.getScriptName(), "BearCage");
+	assert.equal(tm.getDoor("Bear Cage"), cage);
+	assert.equal(tm.getDoor("bearcage"), cage);
+	assert.equal(tm.getDoor("Bear"), null);
+	assert.equal(getActorObject(tm, "Bear Cage"), cage);
 });

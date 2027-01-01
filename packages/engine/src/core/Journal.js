@@ -113,8 +113,8 @@ export class Journal {
 			const newlinePos = detail.indexOf("\n");
 			const line = newlinePos === -1 ? detail : detail.slice(0, newlinePos);
 			// Port deviation (rule 25; JOURNALWIDE-1): upstream puts the text into a paragraph of its own ([p]), a column beside
-			// the heading, which leaves a third of the log empty.
-			message += ` - [/color][color=ffd4a9]${line}[/color]`;
+			// the heading, which leaves a third of the log empty. A paragraph ends its line; without it, the line end is written.
+			message += ` - [/color][color=ffd4a9]${line}[/color]\n`;
 		} else {
 			message += "[/color]\n";
 		}

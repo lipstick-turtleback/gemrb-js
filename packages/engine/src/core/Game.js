@@ -12,7 +12,7 @@
 import { SFXChannel } from "@gemrb-js/formats/core/Audio/AudioSettings.js";
 import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
 import { GFFlags, setBits, TIMEOFDAY, timeOfDay } from "@gemrb-js/formats/core/globals.js";
-import { ieVarsMap, RESREF_SIZE } from "@gemrb-js/formats/core/ie_types.js";
+import { ieVarsMap, RESREF_SIZE, scriptNameEquals } from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log, logData } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { clampToOrientation } from "@gemrb-js/formats/core/Orientation.js";
@@ -116,7 +116,7 @@ function findRosterActor(actors, selector) {
 	const matches =
 		typeof selector === "number"
 			? (actor) => Number(actor.InParty) === selector
-			: (actor) => actor.getScriptName().toLowerCase() === String(selector).toLowerCase();
+			: (actor) => scriptNameEquals(actor.getScriptName(), String(selector));
 	return actors.find(matches) ?? null;
 }
 

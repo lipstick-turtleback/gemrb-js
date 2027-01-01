@@ -123,7 +123,7 @@ test("the CharAnimations services bag supplies every name CharAnimations.js read
 	assert.ok(supplied.size >= 5, `bag parse found ${supplied.size} keys — the literal moved`);
 	// `getAvatarStruct`/`getAvatarsCount` are instance-bag seams: boot hands them to the actor,
 	// projectile and map bags (boot.js:3555–3556), and the factory installs its own copies on
-	// itself (CharAnimations.js:2265–2266). They are not part of this bag upstream either.
+	// itself (CharAnimations.js:2266–2267). They are not part of this bag upstream either.
 	const INSTANCE_BAG = new Set(["getAvatarStruct", "getAvatarsCount"]);
 	const missing = [...reads].filter((n) => !supplied.has(n) && !INSTANCE_BAG.has(n));
 	assert.deepEqual(

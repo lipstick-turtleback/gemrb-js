@@ -17,8 +17,10 @@ import { GFFlags, timeOfDay } from "@gemrb-js/formats/core/globals.js";
 import {
 	DiffMode,
 	IE_VARIABLE_SIZE,
+	makeVariable,
 	RESREF_SIZE,
 	resRefEquals,
+	scriptNameEquals,
 	variableEquals,
 } from "@gemrb-js/formats/core/ie_types.js";
 import { defaultRuntimeLog } from "@gemrb-js/formats/core/Logging/Logging.js";
@@ -504,7 +506,7 @@ function deathVar(sender, trigger, runtime) {
 		return runtime.variables.checkVariable(sender, trigger.string0Parameter, "KAPUTZ") >>> 0;
 	}
 	const fmt = interfaceGetDeathVarFormat(); // Triggers.cpp:636–664 Interface::GetDeathVarFormat
-	const name = fmt.replace("{}", trigger.string0Parameter);
+	const name = fmt.replace("{}", makeVariable(trigger.string0Parameter)); // SPACENAME-1
 	return runtime.variables.checkVariable(sender, name, "GLOBAL") >>> 0;
 }
 
@@ -515,7 +517,7 @@ function deadVarFormat(sender, trigger, runtime) {
 	const kaputz = runtime.hasFeature(GFFlags.HAS_KAPUTZ);
 	let name = kaputz
 		? `${trigger.string0Parameter}_DEAD` // Triggers.cpp:1830
-		: interfaceGetDeathVarFormat().replace("{}", trigger.string0Parameter); // :1832
+		: interfaceGetDeathVarFormat().replace("{}", makeVariable(trigger.string0Parameter)); // :1832, SPACENAME-1
 	if (name.length > IE_VARIABLE_SIZE) {
 		(runtime.log ?? defaultRuntimeLog)(
 			"error",
@@ -623,7 +625,7 @@ function calledByName(sender, trigger, runtime) {
 		0,
 		IE_VARIABLE_SIZE,
 	);
-	return Number(actor?.getScriptName().toLowerCase() === name.toLowerCase());
+	return Number(scriptNameEquals(actor?.getScriptName(), name));
 }
 
 /** ModalState (Triggers.cpp:3920–3938) defaults to sender without an object. */

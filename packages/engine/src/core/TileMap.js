@@ -10,7 +10,7 @@
 // TileMap.cpp entity registries and InfoPoint lookup. Tile overlays are separate.
 
 import { GFFlags } from "@gemrb-js/formats/core/globals.js";
-import { resRefEquals, variableEquals } from "@gemrb-js/formats/core/ie_types.js";
+import { resRefEquals, scriptNameEquals } from "@gemrb-js/formats/core/ie_types.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Size } from "@gemrb-js/formats/core/Region.js";
@@ -21,10 +21,6 @@ import { Door } from "./Scriptable/Door.js";
 import { InfoPoint } from "./Scriptable/InfoPoint.js";
 import { IF, INFO_DOOR, PORTAL_CURSOR, TRAP } from "./Scriptable/Scriptable.js";
 import { TileObject } from "./Scriptable/TileObject.js";
-
-// ie_types.h:103: ieVariable is FixedSizeString<32, strnicmp> — named entity lookup
-// compares without case (ie_types.js variableEquals).
-const sameVariable = variableEquals;
 
 export class TileMap {
 	constructor({ doors = [], containers = [], XCellCount = 0, YCellCount = 0, services = {} } = {}) {
@@ -126,7 +122,8 @@ export class TileMap {
 		if (typeof indexNameOrPoint === "number") return this.infoPoints[indexNameOrPoint] ?? null;
 		if (typeof indexNameOrPoint === "string")
 			return (
-				this.infoPoints.find((info) => sameVariable(info.getScriptName(), indexNameOrPoint)) ?? null
+				this.infoPoints.find((info) => scriptNameEquals(info.getScriptName(), indexNameOrPoint)) ??
+				null
 			);
 		const point = indexNameOrPoint;
 		for (const info of this.infoPoints) {
@@ -145,7 +142,7 @@ export class TileMap {
 	getDoor(key) {
 		if (typeof key === "number") return this.doors[key] ?? null;
 		if (typeof key === "string")
-			return this.doors.find((door) => sameVariable(door.getScriptName(), key)) ?? null;
+			return this.doors.find((door) => scriptNameEquals(door.getScriptName(), key)) ?? null;
 		return this.doors.find((door) => door.hitTest?.(key)) ?? null;
 	}
 
@@ -159,7 +156,8 @@ export class TileMap {
 		if (typeof key === "number") return this.containers[key] ?? null;
 		if (typeof key === "string")
 			return (
-				this.containers.find((container) => sameVariable(container.getScriptName(), key)) ?? null
+				this.containers.find((container) => scriptNameEquals(container.getScriptName(), key)) ??
+				null
 			);
 		for (const container of this.containers) {
 			if (type !== -1 && type !== container.containerType) continue;

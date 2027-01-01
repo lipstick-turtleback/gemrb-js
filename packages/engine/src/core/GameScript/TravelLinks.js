@@ -64,7 +64,8 @@ const leaveSender = (sender, action, runtime) => {
 function leaveAreaPanic(sender, action, runtime) {
 	const game = getGame(sender, runtime);
 	if (asActor(sender) && game) setLoadingArt(game, action.string1Parameter);
-	else (runtime.log ?? defaultRuntimeLog)("warning", "LeaveAreaLUAPanic: missing actor or game");
+	// An area's own script says it too; only a figure's counts (Actions.cpp:3268–3270).
+	else (runtime.log ?? defaultRuntimeLog)("message", "LeaveAreaLUAPanic: the sender is no actor");
 }
 
 /** MoveBetweenAreas (Actions.cpp:2674–2687) — the port's effect form. */

@@ -205,8 +205,8 @@ test("AmbientActivateCore flips the area-animation flags or falls back to the am
 	// this test used to set was one nothing in the engine sets (CHU-96).
 	const runtime = {};
 	setAmbientManager({
-		activate: (name) => calls.push(["activate", name]),
-		deactivate: (name) => calls.push(["deactivate", name]),
+		activateName: (name) => calls.push(["activate", name]),
+		deactivateName: (name) => calls.push(["deactivate", name]),
 	});
 	const act = { variable0Parameter: "a", objects: [null, { objectName: "sound_portal" }] };
 	try {

@@ -104,8 +104,8 @@ test("r1530: SetCursorState toggles CS_HIDEGUI and the cursor feedback (:827–8
 test("r1530: SoundActivate drives the ambient manager by objectName (:2056–2064)", () => {
 	const calls = [];
 	const ambientManager = {
-		activate: (n) => calls.push(["on", n]),
-		deactivate: (n) => calls.push(["off", n]),
+		activateName: (n) => calls.push(["on", n]),
+		deactivateName: (n) => calls.push(["off", n]),
 	};
 	// core->GetAmbientManager() (Actions.cpp:2061): the Interface store, not a runtime
 	// member — the one this test used to pass was never set by the engine (CHU-96).
