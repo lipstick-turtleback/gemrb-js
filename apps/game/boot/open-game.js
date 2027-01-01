@@ -2,7 +2,7 @@
 // Opens one game in the page: its files, the engine, the menus, and the game with everything around it
 // (packages/engine-docs/mechanics/runtime/boot-order.md).
 
-import { bootEngine, isBG2OrEE, isBGEE, LOG_LEVEL, mainLogger, SClassID } from "@gemrb-js/engine";
+import { bootEngine, isAnyEE, isBG2OrEE, LOG_LEVEL, mainLogger, SClassID } from "@gemrb-js/engine";
 import { saveWorldMapHint } from "@gemrb-js/engine/GUIScripts/Start.js";
 import {
 	createCharacterExportServices,
@@ -245,7 +245,7 @@ export async function openGame(files, label, source, page) {
 	const scenario = params.get("scenario");
 	if (scenario) return openScenario(eng, scenario, storage);
 
-	const rollsHeroes = isBG2OrEE(eng) || isBGEE(eng);
+	const rollsHeroes = isBG2OrEE(eng) || isAnyEE(eng);
 	const way = bootEntry({ saveSlot: params.get("save"), params, rollsHeroes });
 	const start = await enterFromMenus(mounted, { params, saveConfig, way });
 	if (signal.aborted) return;

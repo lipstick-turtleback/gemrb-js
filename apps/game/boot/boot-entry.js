@@ -9,7 +9,7 @@
 /**
  * @param {{ saveSlot?: string|null, params: URLSearchParams, rollsHeroes: boolean }} entry
  * @returns {{ debugMode: boolean, randomHero: boolean, provisional: boolean, pregame: boolean }}
- *   `pregame` — run the engine's start flow; `randomHero` — the shortcut past the character creation of BG2 and BG1:EE
+ *   `pregame` — run the engine's start flow; `randomHero` — the shortcut past the character creation of BG2 and the Enhanced Editions
  *   (`?hero=random`); `provisional` — the host-built diagnostic party (`?chargen=0`);
  *   `debugMode` — the debug party with an area preview (`?debug=1`). A saved game
  *   (`?save=`) enters through its GAM instead of the menus.

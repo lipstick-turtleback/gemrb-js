@@ -39,10 +39,11 @@ function seeded(seed) {
 }
 
 for (const [edition, install, env] of [
-	["classic", "bg2-demo/game", "GRB_TEST_DATA"],
-	["EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+	["BG2 classic", "bg2-demo/game", "GRB_TEST_DATA"],
+	["BG2:EE", "Baldur's Gate II Enhanced Edition", "GRB_TEST_EE"],
+	["IWD:EE", "Icewind Dale Enhanced Edition", "GRB_TEST_IWDEE"],
 ]) {
-	test(`BG2 ${edition} random heroes are legal and enter the game`, {
+	test(`${edition} random heroes are legal and enter the game`, {
 		skip: process.env[env] !== "1" && `set ${env}=1 to use local game data`,
 	}, async (t) => {
 		t.after(() => resetCommonTables());

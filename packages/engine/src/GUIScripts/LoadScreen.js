@@ -30,20 +30,32 @@ import { isTextScreenOpen } from "./TextScreen.js";
 
 const STR_LOADMOS = 0; // GUIDefines.py:310
 
+/** Whether an open load screen will leave a hint in the message log. */
+let hintComing = false;
+
+/** Port addition (LOADNOTE-1): a log that is about to get a hint needs no other first line. */
+export const isHintComing = () => hintComing;
+
 /** SetLoadScreen (LoadScreen.py:16–17). */
 export function SetLoadScreen() {}
 
 /**
- * The text of a chance hint (LoadScreen.py:20–26), or null without a table.
+ * The number of the text of a chance hint (LoadScreen.py:20–26), or null without a table.
  * Port deviation (rule 25; LOADHINT-1): the table of BG1:EE still has the numbers of BG2, which are lines of speech
- * there. The profile of such a game lists its own hints.
+ * there, and the table of IWD:EE is empty. The profile of such a game lists its own hints (`hints`), and that of BG2:EE
+ * the hints that are no longer true (`staleHints`).
  */
-function chooseHint(svc) {
-	const { hints } = gameProfile(svc);
+export function chooseHint(svc) {
+	const { hints, staleHints } = gameProfile(svc);
 	if (hints) return hints[roll(1, hints.length, -1)];
-	const table = svc.loadTable(hasTOB(svc) ? "loadh25" : "loadhint");
+	const table = svc.loadTable?.(hasTOB(svc) ? "loadh25" : "loadhint");
 	if (!table) return null;
-	return tableGetValue(table, roll(1, table.getRowCount() - 1, 0), 0);
+	if (!staleHints) return tableGetValue(table, roll(1, table.getRowCount() - 1, 0), 0);
+	const rows = Array.from({ length: table.getRowCount() }, (_, row) =>
+		tableGetValue(table, row, 0),
+	);
+	const good = rows.filter((hint) => !staleHints.includes(Number(hint)));
+	return good[roll(1, good.length, -1)] ?? null;
 }
 
 /** StartLoadScreen (LoadScreen.py:24–67). */
@@ -95,6 +107,7 @@ export function StartLoadScreen(svc) {
 		viewAddAlias(bar, "LOAD_PROG", 0);
 		controlSetVarAssoc(svc.gs ?? svc, bar, "Progress", 0);
 		bar.setAction(ControlAction.EndReached, () => EndLoadScreen(hintStr, svc));
+		hintComing = svc.getString(hintStr).trim() !== "";
 	}
 
 	// original has no load screen, just use own simple one instead
@@ -137,9 +150,13 @@ export function closeSoon(loadScreen, svc) {
 
 /** EndLoadScreen (LoadScreen.py:61–72). */
 export function EndLoadScreen(hintStr, svc) {
+	hintComing = false;
 	const tMessageTA = getScriptingView("MsgSys", 0);
 	if (tMessageTA) {
-		tMessageTA.appendText(`[p][color=f1f28d]${svc.getString(hintStr)}[/color][/p]\n`);
+		// some hints have the line breaks of the narrow load screen (LOADHINT-1)
+		const hint = svc.getString(hintStr).replace(/\s+/g, " ").trim();
+		if (hint) tMessageTA.appendText(`[p][color=f1f28d]${hint}[/color][/p]\n`);
+		else Log(LogLevel.WARNING, "LoadScreen", `EndLoadScreen: hint ${hintStr} has no text`);
 	} else {
 		Log(LogLevel.WARNING, "LoadScreen", "EndLoadScreen: no MsgSys text area for the hint");
 	}

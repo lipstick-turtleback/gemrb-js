@@ -9,14 +9,14 @@ import { Region } from "@gemrb-js/formats/core/Region.js";
 import { bgee } from "@gemrb-js/game-profiles/bgee.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
-import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
+import { getScriptingView, viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { Progressbar } from "../src/core/GUI/Progressbar.js";
 import { View } from "../src/core/GUI/View.js";
 import { WindowAction } from "../src/core/GUI/Window.js";
 import { setTimerClock, updateTimers } from "../src/core/Interface.js";
 import { ScriptEngine } from "../src/core/ScriptEngine.js";
-import { EndLoadScreen, StartLoadScreen } from "../src/GUIScripts/LoadScreen.js";
+import { EndLoadScreen, isHintComing, StartLoadScreen } from "../src/GUIScripts/LoadScreen.js";
 import { isTextScreenOpen, startTextScreen } from "../src/GUIScripts/TextScreen.js";
 
 // each test opens its own load screen; drop the previous one's aliases
@@ -186,4 +186,24 @@ test("LOADPAUSE-1: a text screen that opened behind the loading window goes on h
 
 test("StartLoadScreen without GemRB.LoadWindow is a logged refusal", () => {
 	assert.equal(StartLoadScreen({}), null);
+});
+
+test("LOADNOTE-1: an open load screen says that its hint will come to the log", () => {
+	const { win } = guils();
+	const lines = [];
+	const log = Object.assign(new View(new Region(0, 0, 10, 10)), {
+		appendText: (line) => lines.push(line),
+	});
+	viewAddAlias(log, "MsgSys", 0);
+	const svc = svcFor(win, { getString: () => "Quick\nSlot" });
+	assert.equal(isHintComing(), false);
+	StartLoadScreen(svc);
+	assert.equal(isHintComing(), true);
+	EndLoadScreen(1001, svc);
+	assert.equal(isHintComing(), false);
+	assert.deepEqual(lines, ["[p][color=f1f28d]Quick Slot[/color][/p]\n"]);
+	StartLoadScreen(svcFor(guils().win, { getString: () => "" }));
+	assert.equal(isHintComing(), false, "a hint without text is none");
+	EndLoadScreen(1001, svcFor(win, { getString: () => "" }));
+	assert.equal(lines.length, 1, "and leaves no empty line");
 });
