@@ -4,9 +4,9 @@
 // supplied the number 15 (boot.js:2986, :3084, :5068 — `timeStruct.defaultTicksPerSec`,
 // Core.js:208). With the real builder ctx, convertTiming, Overlay and AreaEffect threw
 // `TypeError: ctx.defaultTicksPerSec is not a function`, and EffectQueue.applyEffect has
-// no try/catch (EffectQueue.js:1262), so a PST Overlay effect took the whole apply down.
+// no try/catch (EffectQueue.js:1266), so a PST Overlay effect took the whole apply down.
 // The unit pins hid it by supplying `() => 15` themselves (batch57-pstopcodes.test.js:342,
-// batch58-iwdopcodes.test.js:775,791) — a fixture that agreed with the bug instead of with
+// batch58-iwdopcodes.test.js:777,791) — a fixture that agreed with the bug instead of with
 // boot. Upstream reads `core->Time.defaultTicksPerSec` as a value everywhere
 // (PSTOpcodes.cpp:738, IWDOpcodes.cpp:2454/2449/2409/1218), so the ctx carries a number
 // and this pin drives the handlers with exactly what boot supplies.

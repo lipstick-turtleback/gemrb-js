@@ -54,10 +54,10 @@ function actor() {
 	return a;
 }
 
-test("ops 260/336/365/366 are the disabled crash slots — a plain no-op (FXOpcodes.cpp:7274)", () => {
+test("ops 260/366 are the disabled crash slots — a plain no-op (FXOpcodes.cpp:7274)", () => {
 	const reg = setup();
 	const a = actor();
-	for (const opcode of [260, 336, 365, 366]) {
+	for (const opcode of [260, 366]) {
 		const desc = reg.getOpcodeDesc(opcode);
 		assert.ok(desc, `op ${opcode} is registered`);
 		assert.equal(

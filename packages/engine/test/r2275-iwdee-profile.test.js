@@ -84,6 +84,7 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 				DETECTTRAPS: ["34619", "34620"],
 				BARDSONG: ["34624", "34625"],
 				TURNUNDEAD: ["34621", "34622"],
+				SHAMANDANCE: ["40882", "40883"],
 			};
 			for (const row of expected)
 				if (Object.hasOwn(messages, row[0])) row.splice(3, 2, ...messages[row[0]]);
@@ -98,12 +99,18 @@ test("UNHARDCODED_IWDEE: bg2ee wins every overlap, iwd fills the rest, the patch
 			name in UNHARDCODED_IWDEE_PATCH ||
 			name === "randitem.2da" ||
 			name === "pictures.2da" ||
-			name === "guils.chu"
+			name === "guils.chu" ||
+			// IWDTEXT-1 (iwdee-own-texts.test.js)
+			name === "guibtact.2da" ||
+			name === "magesch.2da"
 		)
 			continue;
 		const own = UNHARDCODED_BG2EE[name];
 		// BGEE-EQUIP-1: with the one action that the end of the character creation runs
-		const wanted = name === "gemact.ids" ? `${own}499 EquipWeapon()\n` : own;
+		let wanted = name === "gemact.ids" ? `${own}499 EquipWeapon()\n` : own;
+		// SEQUENCER-1: op 260 has a handler here
+		if (name === "effects.ids")
+			wanted = own.replace("0x104 *Crash*", "0x104 Sequencer:ActivatePoint");
 		assert.equal(UNHARDCODED_IWDEE[name], wanted, `${name} comes from bg2ee`);
 	}
 	for (const name of Object.keys(UNHARDCODED_IWD)) {

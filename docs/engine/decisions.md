@@ -424,3 +424,24 @@ IWD:EE comes first and later games (IWD2 next) must be easy to add.
   scripts or tables of one game. What remains in `boot.js` fills the facade that upstream's scripts read, and two checks of
   upstream's own (the race table of BG2, `CanLevelUp`).
 - No behavior changed for any game. How to add one: [per-game corrections](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md#to-add-a-game).
+
+## 2027-01-01 — Count what a game asks for, then close the gaps
+
+An opcode without a handler says so only when a player meets it, and a handler that does nothing never does. `npm run
+zones:coverage -- --game "<install>"` now reads every file of an install that can name an effect, an action, a trigger or
+an object filter, and compares them with the engine. IWD:EE lacks nothing now, BG1:EE neither; BG2:EE lacks only
+`DeathmatchPositionGlobal`, which belongs to multiplayer.
+
+- `NextTriggerObject` follows `Condition::AddTrigger` for every game, in scripts and in dialogues. Our own rule for the
+  Enhanced Editions is gone.
+- Three effects of the Enhanced Editions that upstream leaves open or reads wrongly follow IESDP and the games' tables (rule
+  25): Seven Eyes with `7EYES.2DA`, the sequencer at a place, and the unselectable creature.
+- Kept effects of `IWDOpcodes` no longer write the base, as decided for `FXOpcodes` (DRAIN-SAVES-1).
+
+## 2027-01-01 — IWD:EE speaks for itself
+
+- **Every question "is this BG2?" was read again for IWD:EE**, with the game's own texts as the judge: where its
+  dialog.tlk has the sentence, the rule that says it belongs to the game. That gave it the lock on armour in a fight, the
+  answer for a full spell book, the words of the shaman's dance and the wild mage, and the stories of its classes.
+- **The stories are a flag of the profile, not a rule for all.** CLASTEXT.2DA has the same column in BG2:EE, but its one
+  number there is a line of dialogue. BG1:EE has good ones too; it keeps what it had until someone compares it with the game.

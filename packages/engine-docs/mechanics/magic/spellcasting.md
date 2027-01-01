@@ -76,7 +76,7 @@ defensive style — `Spell::GetEffectBlock` rewrites the records it is handed
 (`Effect& fx = features->at(i)`, then `fx.CasterLevel`, `fx.Duration`, `fx.SourceFlags`,
 `fx.Target`, `Spell.cpp:216–284`), so a second cast of the same spell would otherwise start from a
 record the first one already rewrote (an unknown target already forced to preset, `:265–270`). The
-port keeps the same shape (`#copySpell`, `core/Scriptable/Scriptable.js:1156–1166`) and
+port keeps the same shape (`#copySpell`, `core/Scriptable/Scriptable.js:1159–1169`) and
 [`spellcasting.split.test.js`](../../test/magic/spellcasting.split.test.js) pins the observable
 law: two casts of one cached record leave it byte-for-byte unchanged.
 
@@ -185,7 +185,7 @@ a record explicitly. `core/EffectQueue.cpp:1130–1283`,
 The executable opcode set is the
 [handler registry](../../../engine/src/plugins/FXOpcodes/handlers.js): a decoded
 effect runs only when a descriptor exists for its number, and the port logs the opcode it skipped
-when none does (`core/EffectQueue.js:1257`). The registry's shape, the descriptor flags and the
+when none does (`core/EffectQueue.js:1261`). The registry's shape, the descriptor flags and the
 opcode tables are [effects.md](effects.md)'s; how much of the retail corpus that covers is a
 measurement, so this page points at [port-status.md](../../../../docs/engine/port-status.md) instead of quoting a
 number.

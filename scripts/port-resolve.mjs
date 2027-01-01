@@ -103,23 +103,23 @@ export const FOLDED = {
 	"core/GameScript/GameScript.cpp:SetupOverrideActions":
 		"applyOverrides, ScriptTables.js:160 (GameScript.cpp:1559–1592)",
 	"core/GameScript/GameScript.cpp:LoadActionFlags":
-		"loadActionFlags closure, ScriptTables.js:330 (GameScript.cpp:1345–1374)",
+		"loadActionFlags closure, ScriptTables.js:321 (GameScript.cpp:1345–1374)",
 	"core/GameScript/GameScript.cpp:SetupSavedTriggers":
 		"applyFlags('svtriobj'), ScriptTables.js:199,345 (GameScript.cpp:1637–1664)",
 	"core/GameScript/GameScript.cpp:InitializeObjectIDS":
-		"readObjectLayouts, ScriptTables.js:215 (GameScript.cpp:1666–1696)",
+		"readObjectLayouts, ScriptTables.js:214 (GameScript.cpp:1666–1696)",
 	"core/GameScript/GameScript.cpp:InitializeDialogObjectIDS":
-		"readObjectLayouts dialog block, ScriptTables.js:232 (GameScript.cpp:1701–1734)",
+		"readObjectLayouts dialog block, ScriptTables.js:224 (GameScript.cpp:1701–1734)",
 	"core/GameScript/GameScript.cpp:FindIdentifier":
-		"idTargets lookup with the same warning, ScriptTables.js:245 (GameScript.cpp:1304–1315)",
+		"idTargets lookup with the same warning, ScriptTables.js:237 (GameScript.cpp:1304–1315)",
 	"core/GameScript/GameScript.cpp:CheckSynonym":
 		"the function-identity lookup at ScriptTables.js:148 (GameScript.cpp:1377–1385)",
 	"core/GameScript/GameScript.cpp:CheckDeadException":
-		"inlined in GameScript.executeAction, GameScript.js:544 (GameScript.cpp:2256–2265)",
+		"inlined in GameScript.executeAction, GameScript.js:543 (GameScript.cpp:2256–2265)",
 	"core/GameScript/GameScript.cpp:CleanupIEScript":
 		"no process-global table exists: initializeIEScript returns them and GC owns them (GameScript.cpp:1318–1325,1738)",
 	"core/GameScript/GameScript.cpp:PrintAction":
-		"no buffer to append to: the trace passes PrintAction's own format string to logData, `Action: {} {}\\nSender: {}` — GameScript.js:605–614 (calls at GameScript.cpp:2311,2320) — and the unknown-action path renders the same text inline, GameScript.js:637",
+		"no buffer to append to: the trace passes PrintAction's own format string to logData, `Action: {} {}\\nSender: {}` — GameScript.js:604–613 (calls at GameScript.cpp:2311,2320) — and the unknown-action path renders the same text inline, GameScript.js:636",
 	// The GUI dispatch/motion helpers are folded into the Window/WindowManager
 	// event pass rather than kept as separate functions: the port's dispatch is one
 	// method that does the same steps in upstream's order, so a JS twin per C++
@@ -156,7 +156,7 @@ export const FOLDED = {
 	"core/System/VFS.cpp:DirectoryIterator#2":
 		"JS has no move constructor: objects are references, so assignment moves the handle and the class re-lists on demand (VFS.cpp:695–707)",
 	"core/EffectQueue.cpp:DecreaseEffect":
-		"the dec closure inside EffectQueue.resolveEffect's immunity chain, core/EffectQueue.js:1964 (EffectQueue.cpp:767–774)",
+		"the dec closure inside EffectQueue.resolveEffect's immunity chain, core/EffectQueue.js:1971 (EffectQueue.cpp:767–774)",
 	"core/Game.cpp:CastOnRest":
 		"castOnRest, core/Rest.js:30 — the wounded-priority selection loop (Game.cpp:2075–2218)",
 	"core/Game.cpp:CastOnRestHealingAmount": "estimateHealing, core/Rest.js:17 (Game.cpp:2043–2053)",
@@ -166,7 +166,7 @@ export const FOLDED = {
 	"core/Game.cpp:AddJournalEntry":
 		"Journal.addJournalEntry + its #notify feedback path, core/Journal.js:73 (Game.cpp:1033–1102)",
 	"core/Scriptable/Actor.cpp:OfType":
-		"the local ofType helper inside Actor.sendDiedTrigger, Actor.js:3821 (Actor.cpp:5559–5575)",
+		"the local ofType helper inside Actor.sendDiedTrigger, Actor.js:3823 (Actor.cpp:5559–5575)",
 };
 
 // Every JS module's source, for relocations outside the ledger target.

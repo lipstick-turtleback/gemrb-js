@@ -464,9 +464,8 @@ export class ScriptRuntime {
 			this.log("error", `Corrupted (too high) trigger code: ${id}`);
 			return 0;
 		}
-		// Port deviation (owner directive, rule 25; IESDP bgeetriggers 0x40E0, WeiDU's
-		// TriggerOverride): the trigger after NextTriggerObject is evaluated in reference to that
-		// object. When the object cannot be found it is false, negated or not.
+		// GameScript.cpp:2111–2116: the trigger behind NextTriggerObject is evaluated as that object.
+		// When the object cannot be found it is false, negated or not.
 		if (trigger.senderObject) {
 			const { senderObject, ...own } = trigger;
 			const target = this.matching.getScriptableFromObject(sender, senderObject);

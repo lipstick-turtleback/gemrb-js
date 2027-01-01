@@ -2,14 +2,12 @@
 // The gemact/gemtrig LoadSymbol law: GemRB mounts unhardcoded/shared as the last
 // resource source (Interface.cpp:328–401) and the ResourceManager resolves per
 // *resource*, not line by line (ResourceManager.cpp:166) — so a game table wins whole
-// and only a missing one falls back to the vendored shared copy. Merging gemtrig would
-// silently move NextTriggerObjectID, which SetupOverrideTriggers takes from the first
-// matching entry in table order (GameScript.cpp:1606).
+// and only a missing one falls back to the vendored shared copy.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { loadScriptSymbolTable } from "../src/boot.js";
+import { TF_NEXT_OBJECT } from "../src/core/GameScript/ScriptFlags.js";
 import { initializeIEScript } from "../src/core/GameScript/ScriptTables.js";
 import { Table } from "../src/core/Table.js";
 import { UNHARDCODED_SHARED } from "../src/data/unhardcoded/index.js";
@@ -67,46 +65,20 @@ test("the shared gemact leaves the game's own action numbers alone (ACTIONID-1)"
 	assert.deepEqual(at(393, "IDS\n393 Other()\n"), ["advancetime"], "the game's own gemact stays");
 });
 
-test("NextTriggerObjectID follows the game's own gemtrig id, not the merged one", () => {
-	const layout = {
-		objectIDSCount: 7,
-		actionFlags: [],
-		triggerFlags: [],
-	};
-	const runtime = (gameTrigText) => {
+test("NextTriggerObject is known by its name, in gemtrig.ids or in the game's own trigger.ids", () => {
+	const flags = (gameTrigText) => {
 		const tables = loadSymbolFor(gameTrigText);
 		return initializeIEScript({
 			loadSymbol: (name) => tables[name] ?? null,
 			// script.2da is mandatory (GameScript.cpp:1752–1762); the default row is enough.
 			loadTable: () =>
 				new Table("2DA V1.0\n0\nDATA 1 2\nOBJECT_IDS_COUNT 1 ea\nMAX_OBJECT_NESTING 1"),
-			...layout,
-		});
+		}).parser.triggerFlags;
 	};
-	// a game that declares only the IWD2 spelling: id 0x4100 & 0x3fff = 256
-	assert.equal(runtime("IDS\n0x4100 NextTriggerObject(O:Object*)\n").nextTriggerObjectID, 256);
-	// no game table at all: the shared 0x40e0 line gives 224
-	assert.equal(runtime(null).nextTriggerObjectID, 224);
-});
-
-test("EE: an empty gemtrig falls back to trigger.ids, classic games keep id 0", () => {
-	const id = (features) =>
-		initializeIEScript({
-			loadSymbol: (name) => loadSymbolFor("")[name] ?? null,
-			loadTable: () =>
-				new Table("2DA V1.0\n0\nDATA 1 2\nOBJECT_IDS_COUNT 1 ea\nMAX_OBJECT_NESTING 1"),
-			hasFeature: (f) => features.includes(f),
-		});
-	const ee = id([GFFlags.HAS_EE_EFFECTS]);
-	assert.equal(
-		ee.nextTriggerObjectID,
-		224,
-		"GemRB's bg2ee gemtrig is empty; the game's trigger.ids declares 0x40e0",
-	);
-	assert.equal(ee.parser.redirectsSender, true);
-	const classic = id([]);
-	assert.equal(classic.nextTriggerObjectID, 0);
-	assert.equal(classic.parser.redirectsSender, false);
+	// IWD2's own table, no table at all, and the empty one of BG2:EE beside its trigger.ids
+	for (const text of ["IDS\n0x4100 NextTriggerObject(O:Object*)\n", null, ""])
+		for (const id of [0x40e0 & 0x3fff, 0x4100 & 0x3fff])
+			assert.ok(flags(text)[id] & TF_NEXT_OBJECT, `${text}: ${id}`);
 });
 
 /** Minimal symbol set: the real trigger/action IDS plus one gemtrig/gemact table. */

@@ -15,7 +15,7 @@ import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 const TIME = defaultTimeStruct();
 
 /** Effect refs as the boot passes them (numbers), so the stub keys off them directly. */
-const REFS = { criticalMiss: 361, eyeSword: 400, puppet: 401, damage: 12, smiteEvil: 262 };
+const REFS = { criticalMiss: 361, puppet: 401, damage: 12, smiteEvil: 262 };
 
 /** A five-line EffectQueue surrogate: the hit law only ever asks "is there such an
  * effect, with these parameters", never what the handler does. */
@@ -62,7 +62,6 @@ function scene() {
 		hasFeedback: () => false,
 		fxqueue: fx,
 		fxCriticalMissRef: REFS.criticalMiss,
-		fxEyeSwordRef: REFS.eyeSword,
 		fxPuppetmarkerRef: REFS.puppet,
 	});
 	a.InParty = 0;
@@ -222,7 +221,7 @@ test("every boundary vector produces the chapter's branch and consumes the same 
 			assert.deepEqual(used, [], `${mode} H=${H} R=${R} → ${row.hit ? "hit" : "miss"}`);
 		}
 		if (row.eye) {
-			assert.deepEqual(a.fxqueue.removed, [REFS.eyeSword]);
+			assert.deepEqual(a.fxqueue.removed, [{ name: "EyeOfTheSword", opcode: -1 }]);
 			assert.deepEqual(target.spellbook.removed, ["spin127"]);
 			assert.equal(target.Modified[IE.IE_EXTSTATE_ID] & IE.EXTSTATE_EYE_SWORD, 0);
 		}

@@ -6303,13 +6303,7 @@ test("Usability:ItemUsability/ModalStateCheck/FindTraps/crash opcodes (FXOpcodes
 		["region", "trap", 256],
 	]);
 	// crash opcodes: NOT_APPLIED
-	for (const n of [
-		"*Crash*",
-		"MakeUnselectable",
-		"Spell:ApplySpellOnMove",
-		"DisplayEyesOverlay",
-		"Unknown",
-	]) {
+	for (const n of ["*Crash*", "Spell:ApplySpellOnMove", "Unknown"]) {
 		assert.equal(D(n).fn(c, c, fx({})), FX_RESULT.NOT_APPLIED, n);
 	}
 });

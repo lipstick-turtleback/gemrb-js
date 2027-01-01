@@ -48,6 +48,7 @@ import { idAllegiance } from "./GameScript/StatTriggerLinks.js";
 import { getTokenDictionary } from "./Interface.js"; // core->GetTokenDictionary (Interface.cpp:2021–2024)
 import { DamageFlags, MOD_TYPE } from "./Scriptable/Actor.js";
 import { memoSvc } from "./ServiceCache.js";
+import { eyeStops, forgetEyes } from "./SevenEyes.js";
 
 // Unported-opcode reports are tracked per queue instance (`_unportedOpcodes`, see
 // applyEffect). A module-level Set survived engine rebuilds, so a second boot's first
@@ -1216,6 +1217,9 @@ export class EffectQueue {
 
 	/** Cleanup (EffectQueue.cpp:446–456) — sweep JUST_EXPIRED tombstones. */
 	cleanup() {
+		const expired = this.effects.filter((fx) => fx.TimingMode === FX_DURATION.JUST_EXPIRED);
+		if (!expired.length) return;
+		if (this.Owner?.spellbook) forgetEyes(this.Owner, expired, this.svc()); // port addition (SEVENEYES-1)
 		this.effects = this.effects.filter((fx) => fx.TimingMode !== FX_DURATION.JUST_EXPIRED);
 	}
 
@@ -1492,7 +1496,10 @@ export class EffectQueue {
 			const sequencer = s.resolveEffect({ name: "Sequencer:Activate", opcode: -1 });
 			if ((fx.Opcode | 0) !== sequencer) return FX_RESULT.NOT_APPLIED;
 		}
-		return s.checkSaves(target, fx);
+		const saved = s.checkSaves(target, fx);
+		// Port addition (rule 25; SEVENEYES-1): what would have struck meets the eyes of 7EYES.2DA.
+		if (saved === -1 && eyeStops(target, fx, s)) return FX_RESULT.ABORT;
+		return saved;
 	}
 
 	/**

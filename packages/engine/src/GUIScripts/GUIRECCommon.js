@@ -27,11 +27,13 @@ import {
 	textAreaListResources,
 } from "../plugins/GUIScript/GUIScript.js";
 
+import { getCommonTables } from "./CommonTables.js";
 import { isBG1, isBG2OrEE, isIWD1, isIWD2, isPST } from "./GameCheck.js";
 import { createView, deleteControl, replaceSubview, ViewType } from "./GUIClasses.js";
 import {
 	addDefaultVoiceSet,
 	getClassRowName,
+	getKitIndex,
 	getKitRowName,
 	isWarrior,
 	overrideDefaultVoiceSet,
@@ -72,8 +74,46 @@ export function bioStrRefSlot(services) {
 
 /** bg2/CharGenEnd.py:103–110 and GUIRECCommon.py:308–332,392–400
  * share a stock biography. BG:EE relocated it in dialog.tlk. */
-export function defaultBiographyRef(services) {
-	return textRef(services, DEFAULT_BIOGRAPHY);
+export function defaultBiographyRef(services, actor = null) {
+	const own = actor && gameProfile(services).classBiographies ? classBiographyRef(actor) : 0;
+	return own || textRef(services, DEFAULT_BIOGRAPHY);
+}
+
+/** Give a new hero the stock biography, in the games that have one (bg2/CharGenEnd.py:103–110). */
+export function setStockBiography(actor, services) {
+	const { bioInSpeechTable } = gameProfile(services);
+	if (bioInSpeechTable || isBG2OrEE(services))
+		actor.StrRefs[bioStrRefSlot(services)] = defaultBiographyRef(services, actor);
+}
+
+/** The mark of a class without a kit in the column KITID of CLASTEXT.2DA. */
+const NO_KIT = 0x4000;
+
+/**
+ * Port addition (rule 25; CLASSBIO-1): the story that CLASTEXT.2DA has for the class and kit, or 0. A kit is named by
+ * its row in KITLIST.2DA, a school of magic and the barbarian by the value of their kit. Upstream has BG2's text here
+ * for every game: the child of a god, in a game without one.
+ */
+export function classBiographyRef(actor, tables = getCommonTables()) {
+	const classText = tables?.ClassText;
+	if (!classText) {
+		Log(LogLevel.ERROR, "GUIRECCommon", "ClassBiography: CLASTEXT.2DA is missing");
+		return 0;
+	}
+	const classId = actor.getStat(IE.IE_CLASS);
+	const kits = [getKitIndex(actor, tables) || NO_KIT, actor.getStat(IE.IE_KIT) >>> 0];
+	let ref = 0;
+	for (let row = 0; row < classText.getRowCount(); row++) {
+		if (classText.queryFieldSigned(row, "CLASSID") !== classId) continue;
+		const kit = classText.queryFieldUnsigned(row, "KITID");
+		if (!kits.includes(kit) && kit !== NO_KIT) continue;
+		const text = classText.queryFieldSigned(row, "BIOGRAPHY");
+		if (text <= 0 || classText.queryFieldSigned(row, "FALLEN") === 1) continue;
+		if (kits.includes(kit)) return text;
+		ref = text; // of the class, unless the kit has its own further down
+	}
+	if (!ref) Log(LogLevel.WARNING, "GUIRECCommon", "ClassBiography: none for class {}", classId);
+	return ref;
 }
 
 // ScriptsTable (GUIRECCommon.py:20) — OpenCustomizeWindow loads it (:63) for the
@@ -171,7 +211,7 @@ function customizeSnapshot(actor, services) {
 /** RevertBiography's strref (GUIRECCommon.py:308–321): IWD2 reads the class's stock
  * biography from bios.2da; the other games use their stock reference (CHU-75). */
 export function revertBiographyRef(actor, services) {
-	if (!isIWD2(services)) return defaultBiographyRef(services);
+	if (!isIWD2(services)) return defaultBiographyRef(services, actor);
 	const bioTable = services.gs?.gameData?.loadTable?.("bios") ?? null;
 	if (!bioTable) {
 		// Upstream's GetValue on a missing table raises; rule 12 names it instead.
@@ -211,7 +251,7 @@ function openBiographyEditWindow(actor, services) {
 	}
 	area.setFlags(TextAreaFlags.Editable, BitOp.OR); // GUIRECCommon.py:366–367
 	area.setColor(new Color(215, 215, 215, 255), COLOR_TYPE.NORMAL); // GUIRECCommon.py:368
-	const stock = defaultBiographyRef(services);
+	const stock = defaultBiographyRef(services, actor);
 	const bioSlot = bioStrRefSlot(services); // GUIRECCommon.py:26–28,398
 	let ref = actor.getVerbalConstant(bioSlot);
 	area.setText(getString(ref));
@@ -529,7 +569,7 @@ export function openSoundWindow(svc) {
 		const ref = sample();
 		if (ref === null) return;
 		// :201 — `GemRB.PlaySound (VoiceSet + SoundSeq[SoundIndex], "CHARACT" + str(pc - 1),
-		// 0, 0, SND_SPEECH)`; `pc.InParty - 1` is upstream's `pc - 1` (Actor.js:1627).
+		// 0, 0, SND_SPEECH)`; `pc.InParty - 1` is upstream's `pc - 1` (Actor.js:1629).
 		playSound(svc, ref, `CHARACT${pc.InParty - 1}`, 0, 0, SND_SPEECH);
 	});
 

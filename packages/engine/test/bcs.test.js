@@ -14,7 +14,7 @@ function fixture(name) {
 }
 
 test("parses a real compiled script from the BG2 demo (ACT01.bcs)", () => {
-	const parser = new ParseBCS({ nextTriggerObjectID: 224 });
+	const parser = new ParseBCS();
 	const script = parser.readScript(new MemoryStream("act01.bcs", fixture("act01.bcs")));
 	assert.equal(script.responseBlocks.length, 1);
 	const block = script.responseBlocks[0];

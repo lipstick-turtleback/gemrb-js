@@ -1258,7 +1258,8 @@ export function scrollFailureRef(svc, ret) {
 	if (ret === LSR_KNOWN && isPST(svc)) return 50394;
 	if (ret === LSR_STAT && later) return textRef(svc, 72874); // your spell school does not permit you
 	if (ret === LSR_LEVEL && later) return textRef(svc, 48806); // inadequate intelligence (approximation)
-	if (ret === LSR_FULL && isBG2OrEE(svc)) return 32097;
+	if (ret === LSR_FULL && (isBG2OrEE(svc) || corrects(svc, "SCROLLTEXT-1")))
+		return textRef(svc, 32097);
 	if (ret === LSR_FULL && isPST(svc)) return 50395;
 	if (isPST(svc)) return 4250;
 	return 10831;

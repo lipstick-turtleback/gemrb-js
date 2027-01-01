@@ -121,7 +121,13 @@ export const correctModal = (table, messages = MODAL, path = "bgee/modal.2da") =
 	});
 
 /** guibtact.2da: the tip of the button for the shaman's dance. */
-export const correctActions = (table) =>
-	correctRows(table, "bgee/guibtact.2da", ["Dance"], (key, line) =>
-		key === "Dance" ? line.replace(/\b103117\b/, "32398") : null,
+export const correctActions = (table, tip = 32398, path = "bgee/guibtact.2da") =>
+	correctRows(table, path, ["Dance"], (key, line) =>
+		key === "Dance" ? line.replace(/\b103117\b/, tip) : null,
+	);
+
+/** magesch.2da: the name, the description and the capitalized name of the wild mage. */
+export const correctSchools = (table, texts, path) =>
+	correctRows(table, path, ["WILDMAGE"], (key, line) =>
+		key === "WILDMAGE" ? [key, ...texts, line.trim().split(/\s+/).at(-1)].join(" ") : null,
 	);

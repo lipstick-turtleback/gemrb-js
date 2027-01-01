@@ -416,7 +416,7 @@ import { createScrollbarTemplate } from "./GUIScripts/GUIClasses.js";
 import * as GUICommonGui from "./GUIScripts/GUICommon.js";
 import * as GUILOADGui from "./GUIScripts/GUILOAD.js";
 import * as GUIOPTGui from "./GUIScripts/GUIOPT.js";
-import { defaultBiographyRef } from "./GUIScripts/GUIRECCommon.js";
+import { setStockBiography } from "./GUIScripts/GUIRECCommon.js";
 import { quickSavePressed } from "./GUIScripts/GUISAVE.js";
 import * as GUISTOREGui from "./GUIScripts/GUISTORE.js";
 import * as GUIWORLDGui from "./GUIScripts/GUIWORLD.js";
@@ -3359,7 +3359,7 @@ export async function bootEngine({
 		hasFeature: hf,
 		// core->config.UseAsLibrary (InterfaceConfig.js:177) is a bool every reader tests
 		// as a value: Inventory's SanitizeCharges early return (Interface.cpp:3264),
-		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11316),
+		// readItem's IWD gold roll (:3248), Actor's party regrouping (Actor.js:11312),
 		// Scriptable's "None" script slot (r2060, one-law sweep).
 		useAsLibrary: Boolean(config.UseAsLibrary),
 		// Actor.cpp:284 — projectileImmunity.resize(GetHighestProjectileNumber())
@@ -3478,7 +3478,7 @@ export async function bootEngine({
 			applyEffectQueue: applyEffectQueueCore,
 			// `EffectQueue::OverrideTarget` (`Item.cpp:79–82` → `EffectQueue.cpp:2335–2342`) reads the
 			// process-wide opcode table, so every caller has it. The equipping (`Inventory.js:1421`)
-			// and spell (`Scriptable.js:1370`) paths already pass the seam; the item path did not,
+			// and spell (`Scriptable.js:1373`) paths already pass the seam; the item path did not,
 			// which left an `EFFECT_PRESET_TARGET` effect on the user instead of the target
 			// (round-52 USE52-3).
 			opcodeFlags: (op) => registry.getOpcodeFlags(op),
@@ -3556,7 +3556,6 @@ export async function bootEngine({
 		fxPuppetmarkerRef: { name: "PuppetMarker", opcode: -1 },
 		fxAttacksPerRoundModifierRef: { name: "AttacksPerRoundModifier", opcode: -1 },
 		fxCriticalMissRef: { name: "CriticalMissModifier", opcode: -1 },
-		fxEyeSwordRef: { name: "EyeOfTheSword", opcode: -1 },
 		fxCureSleepRef: { name: "Cure:Sleep", opcode: -1 },
 		fxSmiteEvilRef: { name: "SmiteEvil", opcode: -1 },
 		fxCleaveRef: { name: "Cleave", opcode: -1 },
@@ -5300,7 +5299,7 @@ export async function bootEngine({
 	};
 	// Globals::Init runs EVERY effect plugin's initializer once the whole context is ready
 	// (EffectQueue.cpp:34–48, Globals::Init :108–118) — and both builders *copy* the bag they
-	// are handed (`FXOpcodes/handlers.js:5837` `const c = { …stubs, ...ctx }`), so registering
+	// are handed (`FXOpcodes/handlers.js:5889` `const c = { …stubs, ...ctx }`), so registering
 	// a plugin before a seam is filled leaves that plugin holding an object that never learns
 	// the name. r2201 filled `getGameControl`/`getListFrom2DA`/`getEffect` 15 lines *after*
 	// `buildFxOpcodes(fxctx)` had already snapshotted it, so opcode 0x133 Reveal:Tracks still
@@ -5314,7 +5313,7 @@ export async function bootEngine({
 	// `AutoTable efftextTable = gamedata->LoadTable("efftext")` — and stamps each bound
 	// opcode's Strref from it (:108–118). Without the table every EffectDesc keeps
 	// ieStrRef::INVALID (makeEffectDesc) and applyEffect's displayStringName
-	// (EffectQueue.js:1247) hits DisplayMessage.cpp:345's INVALID early-return, so the
+	// (EffectQueue.js:1251) hits DisplayMessage.cpp:345's INVALID early-return, so the
 	// "effect applied" feedback line never printed for any opcode (wave 17 W17-S4-01).
 	// Upstream is silent when the table is absent (`if (!efftextTable) continue;`); the
 	// log is a marked port addition (rule 12).
@@ -7621,8 +7620,7 @@ export async function bootEngine({
 		// CustomizeChar (bg2/CharGenEnd.py:103–110): use the standard biography
 		// for a newly created character without a custom BIO token.
 		// GameCheck.IsBG2OrEE (GameCheck.py:39–40) — the one home for the family test.
-		if (guiGameFamilyFlags().isBG2OrEE || guiGameFamilyFlags().isBGEE)
-			actor.StrRefs[Verbal.Bio] = defaultBiographyRef(guiFamilyFlagsProbe());
+		setStockBiography(actor, guiFamilyFlagsProbe());
 		// the spellbook comes from the Actor ctor (Actor.h:478 by-value member);
 		// chargen sets the caster slots below.
 		// CharGenEnd.py:34–77 — the rule-derived stats (APR/saves/THAC0/lore/HP/gold/CLAB)

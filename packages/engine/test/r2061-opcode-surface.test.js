@@ -22,13 +22,13 @@ import { buildPstOpcodes } from "../src/plugins/PSTOpcodes/PSTOpcodes.js";
 const SRC = fileURLToPath(new URL("../src/", import.meta.url));
 const names = (descs) => descs.map((d) => d.name);
 
-test("the three effect plugins register 375 + 113 + 25 distinct descriptors", () => {
-	// The plugin bodies are ports of FXOpcodes.cpp's effectnames[] (375 live entries),
+test("the three effect plugins register 376 + 113 + 25 distinct descriptors", () => {
+	// The plugin bodies are ports of FXOpcodes.cpp's effectnames[] (375 live entries, and SEQUENCER-1's),
 	// IWDOpcodes.cpp's (113) and PSTOpcodes.cpp's (25); the counts are the law.
 	const fx = names(buildFxOpcodes({}));
 	const iwd = names(buildIwdOpcodes({}));
 	const pst = names(buildPstOpcodes({}));
-	assert.equal(fx.length, 375);
+	assert.equal(fx.length, 376);
 	assert.equal(iwd.length, 113);
 	assert.equal(pst.length, 25);
 	// One registry, no name claimed twice: a duplicate would make resolution order decide which

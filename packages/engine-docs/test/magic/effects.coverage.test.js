@@ -109,15 +109,19 @@ function coverage() {
 	return measured;
 }
 
-test("the FX table dispatches 354 opcode ids on BG2:EE, out of 375 descriptors", () => {
+test("the FX table dispatches 354 opcode ids on BG2:EE, out of 376 descriptors", () => {
 	const { descs, bound, unboundNames } = coverage();
-	assert.equal(descs.length, 375, "EffectDesc rows in FXOpcodes.cpp");
+	assert.equal(
+		descs.length,
+		376,
+		"EffectDesc rows in FXOpcodes.cpp, and Sequencer:ActivatePoint (SEQUENCER-1)",
+	);
 	assert.equal(bound.length, 354, "ids bound through unhardcoded/bg2ee/effects.ids");
 	assert.equal(bound[0][0], 0);
 	assert.equal(bound[bound.length - 1][0], 367, "0x16f MinimumBaseStats is the last symbol");
 	// the 21 names the BG2:EE ids file has no symbol for: IWD/PST/EE-only names plus the
 	// `Unknown` placeholder. They are dispatched only on a game whose ids file names them.
-	assert.equal(unboundNames.length, 22, "375 descriptors − 353 bound names");
+	assert.equal(unboundNames.length, 23, "376 descriptors − 353 bound names");
 	assert.deepEqual(unboundNames, [
 		"ACVsDamageTypeModifier2",
 		"Bounce:SpellDec",
@@ -132,6 +136,7 @@ test("the FX table dispatches 354 opcode ids on BG2:EE, out of 375 descriptors",
 		"MovementRateModifier4",
 		"Protection:Opcode2",
 		"Protection:SpellDec",
+		"Sequencer:ActivatePoint",
 		"SetConcealment",
 		"SpellFocus",
 		"SpellResistance",
@@ -150,7 +155,7 @@ test("351 of the 354 ids are exercised by some fixture; three are not", () => {
 	const byId = rows.filter((r) => r.inTestById).length;
 	const either = rows.filter((r) => r.inTestByName || r.inTestById);
 	assert.equal(byName, 346, "a fixture spells the descriptor name");
-	assert.equal(byId, 302, "a fixture spells the id (op N / Opcode: N / 0xNN)");
+	assert.equal(byId, 304, "a fixture spells the id (op N / Opcode: N / 0xNN)");
 	assert.equal(either.length, 351);
 	assert.deepEqual(
 		rows.filter((r) => !r.inTestByName && !r.inTestById).map((r) => `${r.id}:${r.name}`),
@@ -159,22 +164,24 @@ test("351 of the 354 ids are exercised by some fixture; three are not", () => {
 	);
 });
 
-test("252 of the 354 ids are named on a mechanics page; 102 are not", () => {
+test("254 of the 354 ids are named on a mechanics page; 100 are not", () => {
 	const { rows } = coverage();
 	const byName = rows.filter((r) => r.inDocByName).length;
 	const byId = rows.filter((r) => r.inDocById).length;
 	// 127 after `magic/effects.md` named Item:CreateMagic (2026-12-23).
 	// 129 after the same page named SummonDisable and AvatarRemovalModifier (2026-12-23).
 	// 130 after it named MaximumHPModifier (2026-12-23).
-	assert.equal(byName, 130, "a page spells the descriptor name (weak: prose words collide)");
+	// 131 after it named SevenEyes (2027-01-01).
+	assert.equal(byName, 131, "a page spells the descriptor name (weak: prose words collide)");
 	// 225 after `combat/resurrection.md` named FindTraps as `Op 150` (2026-12-14), 226 after
 	// `magic/projectiles.md` named 0x111 (2026-12-16), 227 after `world/black-pits.md` named 295 (r2200); the id form is weak on purpose, which is
 	// why the union and the gap list are pinned next to it.
 	// 228 after `magic/effects.md` named the kept effects by number (2026-12-23).
 	// 229 after it named opcode 271 (2026-12-23).
-	assert.equal(byId, 229, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
+	// 231 after it named the sequencer at a place and the eyes (2027-01-01).
+	assert.equal(byId, 231, "a page spells the id (op N / opcode N / opcode: N / 0xNN, any case)");
 	const undocumented = rows.filter((r) => !r.inDocByName && !r.inDocById).map((r) => r.id);
-	assert.equal(undocumented.length, 102);
+	assert.equal(undocumented.length, 100);
 	assert.deepEqual(
 		undocumented,
 		[
@@ -182,8 +189,8 @@ test("252 of the 354 ids are named on a mechanics page; 102 are not", () => {
 			181, 182, 191, 194, 199, 202, 203, 205, 209, 210, 211, 217, 218, 221, 222, 223, 225, 226, 227,
 			229, 230, 235, 236, 237, 239, 242, 243, 245, 246, 249, 251, 252, 253, 259, 261, 262, 264, 265,
 			266, 270, 272, 274, 279, 281, 283, 285, 286, 287, 289, 290, 291, 293, 294, 297, 298, 301, 302,
-			303, 304, 305, 306, 309, 311, 312, 314, 316, 325, 327, 329, 330, 331, 333, 335, 336, 337, 339,
-			340, 341, 342, 343, 366, 367,
+			303, 304, 305, 306, 309, 311, 312, 314, 316, 325, 327, 329, 330, 331, 333, 337, 339, 340, 341,
+			342, 343, 366, 367,
 		],
 		"the actionable list: implemented, dispatched, and never described",
 	);

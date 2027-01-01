@@ -16,6 +16,16 @@ export function withoutRows(text, numbers) {
 }
 
 /**
+ * SEQUENCER-1: number 260 crashed BG2, and GemRB keeps that for the Enhanced Editions, where it releases a sequencer
+ * at a place (IESDP op 260). The Spell Sequencers of IWD:EE, BG1:EE and BG2:EE use it.
+ */
+export function withPointSequencer(effects) {
+	const row = /^0x104 \*Crash\*$/m;
+	if (!row.test(effects)) throw new Error("effects.ids has no row 0x104 *Crash*");
+	return effects.replace(row, "0x104 Sequencer:ActivatePoint");
+}
+
+/**
  * BGEE-EQUIP-1: `EquipWeapon()`, the last step of making a hero (bg2/CharGenEnd.py:136), is an action of GemRB that no
  * table of the Enhanced Editions names, so it failed and the hero began with bare hands. gemact.ids is the place for
  * such actions ("assign a non-conflicting id as needed"); 499 is free in all of these games.

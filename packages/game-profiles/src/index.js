@@ -25,6 +25,8 @@ import { pstee } from "./pstee.js";
  * @property {boolean} [splitStealth] separate hiding from moving silently
  * @property {boolean} [fullResistances] show the extended resistance list
  * @property {boolean} [bioInSpeechTable] use the standard biography slot and editing controls
+ * @property {boolean} [classBiographies] CLASTEXT.2DA has the first biography of a hero (CLASSBIO-1)
+ * @property {{danceTip: number, wildMage: number[]}} [tableTexts] texts of BG2:EE's tables under the game's own numbers
  * @property {boolean} [armourLock] armour changes are refused in combat
  * @property {string} [deathMovie] party-death movie resref (EE games renamed upstream's "deathand" to "death")
  * @property {Record<string, number|null>} [loadScreenControls] role → control id in the game's GUILS window

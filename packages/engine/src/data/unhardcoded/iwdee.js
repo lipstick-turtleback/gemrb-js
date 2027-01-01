@@ -11,10 +11,12 @@
  */
 import { gameProfile } from "../../games/index.js";
 import { UNHARDCODED_BG2EE } from "./bg2ee.js";
-import { correctModal } from "./bgee-texts.js";
+import { correctActions, correctModal, correctSchools } from "./bgee-texts.js";
 import { UNHARDCODED_IWD } from "./iwd.js";
 import { UNHARDCODED_IWDEE_PATCH } from "./iwdee-patch.js";
-import { withEquipWeapon } from "./rows.js";
+import { withEquipWeapon, withPointSequencer } from "./rows.js";
+
+const profile = gameProfile({ gameType: "iwdee" });
 
 export const UNHARDCODED_IWDEE = Object.freeze({
 	...UNHARDCODED_IWD,
@@ -23,9 +25,21 @@ export const UNHARDCODED_IWDEE = Object.freeze({
 	// IWDMODAL-1: the shared actions have different messages here (Actor.cpp:1636).
 	"modal.2da": correctModal(
 		UNHARDCODED_BG2EE["modal.2da"],
-		gameProfile({ gameType: "iwdee" }).modalMessages,
+		profile.modalMessages,
 		"iwdee/modal.2da",
 	),
+	// IWDTEXT-1: so have the shaman's dance and the wild mage.
+	"guibtact.2da": correctActions(
+		UNHARDCODED_BG2EE["guibtact.2da"],
+		profile.tableTexts.danceTip,
+		"iwdee/guibtact.2da",
+	),
+	"magesch.2da": correctSchools(
+		UNHARDCODED_BG2EE["magesch.2da"],
+		profile.tableTexts.wildMage,
+		"iwdee/magesch.2da",
+	),
+	"effects.ids": withPointSequencer(UNHARDCODED_BG2EE["effects.ids"]),
 	"gemact.ids": withEquipWeapon(UNHARDCODED_BG2EE["gemact.ids"]),
 	// r2279 IRT-1: random treasure stays IWD's. GemRB's iwd and how profiles read
 	// `RND RNDTRES` (unhardcoded/iwd/randitem.2da), the table IWD:EE's areas and

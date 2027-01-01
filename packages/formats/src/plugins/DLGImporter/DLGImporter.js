@@ -97,14 +97,13 @@ function compileStatements(text, compile, kind, log) {
  * port had no implementation of this method at all (w10 GS-9).
  */
 export function getCondition(text, runtime) {
-	return {
-		triggers: compileStatements(
-			String(text ?? ""),
-			runtime.generateTrigger,
-			"trigger",
-			runtime.log,
-		),
-	};
+	const triggers = splitDialogStatements(String(text ?? "")).map((line) => {
+		const trigger = runtime.generateTrigger(line);
+		if (!trigger) runtime.log("warning", `Can't compile trigger: ${line}`);
+		return trigger;
+	});
+	// :144 Condition::AddTrigger, which a compiled script passes too (NEXTOBJ-DLG-1)
+	return { triggers: runtime.parser?.redirectTriggers(triggers) ?? triggers.filter(Boolean) };
 }
 
 /**

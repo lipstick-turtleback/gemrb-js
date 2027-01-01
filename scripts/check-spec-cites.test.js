@@ -194,7 +194,7 @@ test("a JavaScript cite resolves against the port root (CITEJS-1)", () => {
 			firstRoot("core/GameScript/ParseBCS.js", 232, 232, roots)?.name,
 			"the port (fixture)",
 		);
-		assert.deepEqual(specProblems("A law (`ParseBCS.js:232`).", roots), []);
+		assert.deepEqual(specProblems("A law (`ParseBCS.js:229`).", roots), []);
 	} finally {
 		cleanup();
 	}
@@ -282,7 +282,7 @@ test("a generated copy is not a cite target: dist/ is pruned from the port index
 });
 
 test("the JS half of the pattern is counted, and the floor guards it", () => {
-	const text = "(`ParseBCS.js:232`), (`Actor.mjs:7`), (`Map.cpp:12`)";
+	const text = "(`ParseBCS.js:229`), (`Actor.mjs:7`), (`Map.cpp:12`)";
 	const matches = [...text.matchAll(CITE)];
 	assert.equal(matches.length, 3);
 	assert.deepEqual(

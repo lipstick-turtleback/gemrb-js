@@ -9,7 +9,7 @@
 // Five IWD2 handlers used the copy helper for eight constructions
 // (IWDOpcodes.cpp:331, :1835/:1838, :1779/:1785, :1391/:1395/:1399, :1236), so the new
 // effect inherited the source's `Resistance` — and `checkResistances` rolls magic
-// resistance only at `fx.Resistance === 1` (EffectQueue.cpp:1108 ↔ core/EffectQueue.js:1371)
+// resistance only at `fx.Resistance === 1` (EffectQueue.cpp:1108 ↔ core/EffectQueue.js:1375)
 // while `removeLevelEffects` keeps only `fx.Resistance & FX_CAN_DISPEL`. The clone also
 // carried `SourceRef`/`PrimaryType`, which flip `check_type`'s source-name and school
 // immunity arms (EffectQueue.cpp:792–819).

@@ -30,6 +30,7 @@ import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { Color } from "@gemrb-js/formats/core/RGBAColor.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
+import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
 import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
@@ -1021,6 +1022,23 @@ function contTypePressed(svc) {
 	updateSpellList(svc);
 }
 
+/** The target of a spell that is cast at a place (Spell.h TARGET_AREA). */
+const TARGET_AREA = 4;
+
+/**
+ * Which spell releases the stored ones: "d" at a creature, or "p" at a place.
+ * Port deviation (rule 25; SEQUENCER-1): upstream always teaches "d", so a sequencer of Fireballs could not be
+ * thrown at the ground. IESDP op 257: "p" when every stored spell is cast at a place and the game has that spell.
+ */
+function releasedAt(svc) {
+	const gameData = svc.gameData ?? svc.gs?.gameData;
+	const stored = [spell1, spell2, spell3].filter(Boolean);
+	const atPlace = (ref) =>
+		gameData?.getSpell?.(ref, true)?.ext_headers?.[0]?.Target === TARGET_AREA;
+	const wanted = seqTarget === 2 && stored.length && stored.every(atPlace);
+	return wanted && gameData.exists?.(`${seqSource}p`, SClassID.IE_SPL_CLASS_ID, true) ? "p" : "d";
+}
+
 /** ContingencyOk (GUIMG.py:657–669) — commit: store the sequencer or the
  * condition-triggered spells, then learn the "d" innate. */
 export function contingencyOk(svc) {
@@ -1039,7 +1057,7 @@ export function contingencyOk(svc) {
 			seqSource,
 		);
 	// LearnSpell(pc, Source+"d", LS_MEMO) — returns 0 on success (GUIScript.cpp:8528–8539)
-	const res = seqPc?.learnSpell?.(`${seqSource}d`, LS_MEMO, -1, -1);
+	const res = seqPc?.learnSpell?.(seqSource + releasedAt(svc), LS_MEMO, -1, -1);
 	if (res)
 		Log(
 			LogLevel.ERROR,

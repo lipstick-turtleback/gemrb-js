@@ -20,7 +20,7 @@ wrong-name bug in this port has been a surface asking for the wrong one.
 `ImportFile.py:49` and `LevelUp.py:84` rely on that.
 
 **The trap:** `Scriptable::GetName` — the port's `actor.getName()` — is _not_ one of these four. For
-`ST_ACTOR` it returns `GetLongName()` (`Scriptable.cpp:1603–1625`, `Scriptable.js:1113–1135`), so a
+`ST_ACTOR` it returns `GetLongName()` (`Scriptable.cpp:1603–1625`, `Scriptable.js:1116–1138`), so a
 label written as `setText(actor.getName())` prints the long name even when the line above it says
 `GetPlayerName (pc, 0)`.
 
@@ -72,6 +72,11 @@ on purpose and stay.
   page comes up empty where the data holds the text. The port keeps 74 for BG:EE and takes the
   oracle's 63 for the IWD family and PST. `r2328-records-labels.test.js` had already pinned the
   BG:EE slot-74 value; `records-and-names.test.js` pins the whole table.
+
+**The first story of a hero (CLASSBIO-1, port deviation).** Upstream has one text for every game, BG2's. IWD:EE has one for
+each class and kit in the column `BIOGRAPHY` of CLASTEXT.2DA, and its six ready heroes carry those numbers in slot 74. The
+profile turns this on with `classBiographies`. BG2:EE must not: its column is -1 but for the shaman, where the number is a
+line from a dialogue.
 
 `ClearBiographyPress` and the Clear/Revert captions are a **recorded deviation** (CGR14-4, `r2141`):
 BG:EE moved those strrefs, and the port maps them per install while the oracle hard-codes 33347 /

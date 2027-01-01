@@ -158,10 +158,23 @@ export class ParseText {
 				break;
 			}
 			nesting++;
+			// Port deviation (rule 25; NESTOBJ-1): upstream looks for another filter here
+			// (ParseText.cpp:128–140) and finds none in `LastTalkedToBy("kieres")` or
+			// `SecondNearest([PC])`. It loses the name or the kind of creature, and reads what follows
+			// it from the wrong place. A compiled script keeps both beside the filters.
+			if (cursor.peek() === '"') {
+				const end = cursor.text.indexOf('"', cursor.pos + 1);
+				const stop = end < 0 ? cursor.text.length : end;
+				object.objectName = cursor.text.slice(cursor.pos + 1, stop).slice(0, STRING_PARAM_SIZE);
+				cursor.pos = end < 0 ? stop : stop + 1;
+				break;
+			}
+			if (cursor.peek() === "[") break;
 		}
-		// If a bracket follows the filters, the preceding loop can leave a
-		// leading -1 from the empty object token. Matching skips it.
-		if (cursor.peek() === "[") this.#idsTarget(cursor, object);
+		if (cursor.peek() === "[") {
+			cursor.pos++;
+			this.#idsTarget(cursor, object);
+		}
 		cursor.pos += nesting;
 		return object;
 	}

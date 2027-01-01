@@ -26,7 +26,7 @@
 // not generous is the span itself: `1 ≤ start ≤ end ≤ lineCount`, and a cite that names a
 // directory must match that directory as a path suffix.
 //
-// r2160 (CITEJS-1): a spec also cites the *port* — `ParseBCS.js:232`,
+// r2160 (CITEJS-1): a spec also cites the *port* — `ParseBCS.js:229`,
 // `core/Scriptable/Actor.js:7001`, `apps/game/main.js:32` — and those 210 `.js`/`.mjs`
 // spans resolved in no gate while the pattern stopped at the oracle's extensions. Two
 // roots answer different questions now, so a failure names both:
@@ -131,7 +131,7 @@ export const PORT_ROOTS = [
  */
 const PRUNED = new Set(["node_modules", ".git", "dist", "build", "coverage"]);
 
-/** `File.cpp:123`, `File.cpp:123–130`, `ParseBCS.js:232`, `main.mjs:7`. */
+/** `File.cpp:123`, `File.cpp:123–130`, `ParseBCS.js:229`, `main.mjs:7`. */
 export const CITE = /\b([A-Za-z0-9_./-]+\.(?:cpp|h|py|mly|ids|js|mjs)):(\d+)(?:[–-](\d+))?/gu;
 
 /**

@@ -58,6 +58,7 @@ export const MAX_OBJECTS = 256; // GameScript.h:346
 export const AF_MERGESTRINGS = 8; // GameScript.h:304
 /** AF_RESTRICTED (GameScript.h:307) — verified, unit-tested (game-script.test.js). */
 export const AF_RESTRICTED = 16;
+export const TF_NEXT_OBJECT = 32; // GameScript.h:262 (trigger metadata)
 export const TF_MERGESTRINGS = 8; // GameScript.h:259 (trigger metadata)
 export const AF_DIRECT = 256; // GameScript.h:311
 export const AF_INVALID = 128; // GameScript.h:310

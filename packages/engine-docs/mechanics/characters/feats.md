@@ -65,7 +65,7 @@ irregular pair and `count = 96`.
 - **BlindFight:** the Dexterity AC bonus is negated under `STATE_BLIND` unless the
   actor has BlindFight (`GetDexterityAC`, `Actor.cpp:2389`) — **third-edition
   path only**: the `!third` early return at `:2370–2372` skips the gate, so on BG2
-  the feat is inert here (port `getDexterityAC`, `Actor.js:2468–2470` returns
+  the feat is inert here (port `getDexterityAC`, `Actor.js:2470–2472` returns
   before `:2334`). The feat also gates the concealment reroll in the attack roll
   (`:7528`) and the blindness opcode (`FXOpcodes.cpp:3105`).
 - **SnakeBlood / ResistPoison:** +2 / +4 to the IWD2 Fortitude save

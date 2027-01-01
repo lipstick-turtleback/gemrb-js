@@ -270,6 +270,33 @@ test("r1627 G1: target 2 (sequencer) stores via Sequencer:Store and hides the se
 	assert.equal(applied[0].Opcode, 0x100, "Sequencer:Store");
 });
 
+test("SEQUENCER-1: spells for a place are released at a place, when the game has that spell", () => {
+	const learn = (targets, known) => {
+		const { svc, vars, controls, learned } = scene({ target: 2, count: 2 });
+		const { getSpell } = svc.gameData;
+		svc.gameData.getSpell = (ref) => {
+			const spell = getSpell(ref);
+			const Target = targets[String(ref).toLowerCase()];
+			return spell && { ...spell, ext_headers: [{ ...spell.ext_headers[0], Target }] };
+		};
+		svc.gameData.exists = (ref) => known && ref === "SPIT257p";
+		openSequencerWindow(svc);
+		for (let pick = 0; pick < 2; pick++) {
+			vars.set("PickedSpell", 0);
+			controls.get(11).handler();
+		}
+		controls.get(27).handler();
+		return learned[0][0];
+	};
+	assert.equal(learn({ spwi101: 4, spwi102: 4 }, true), "SPIT257p");
+	assert.equal(learn({ spwi101: 4, spwi102: 1 }, true), "SPIT257d", "one needs a creature");
+	assert.equal(
+		learn({ spwi101: 4, spwi102: 4 }, false),
+		"SPIT257d",
+		"older games have no such spell",
+	);
+});
+
 test("getMemorizedSpells groups valid resources even when some memorized spells are missing", () => {
 	const { pc, svc } = scene({
 		memorized: ["SPWI999", "spwi101", "spwi999", "SPWI101", "spwi102"],

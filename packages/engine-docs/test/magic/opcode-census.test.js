@@ -9,7 +9,7 @@
 //  - The `derived in` column is curated, not grepped: the test pins the exact 36 ids that carry
 //    a link, and checks that every link's target page exists and really contains the heading it
 //    anchors — a link to a section that no longer says it is the failure mode this guards.
-//  - The 30-id tail ("undescribed and unused") is pinned as the set of ids that are both in the
+//  - The 28-id tail ("undescribed and unused") is pinned as the set of ids that are both in the
 //    effects page's 107 and absent from this install's data, so the two pages cannot drift apart.
 
 import assert from "node:assert/strict";
@@ -129,6 +129,7 @@ function idsNames() {
 		const value = m[1].startsWith("0x") ? Number.parseInt(m[1], 16) : Number(m[1]);
 		if (!names.has(value)) names.set(value, m[2]);
 	}
+	names.set(0x104, "Sequencer:ActivatePoint"); // SEQUENCER-1, over upstream's *Crash*
 	return names;
 }
 
@@ -249,7 +250,7 @@ test("the derived column is curated: 37 ids, each anchored in a section that exi
 	}
 });
 
-test("the 30-id tail is undescribed *and* unused", { skip }, () => {
+test("the 28-id tail is undescribed *and* unused", { skip }, () => {
 	const page = readFileSync(fileURLToPath(PAGE), "utf8");
 	const block = /## 3\. Undescribed and unused[\s\S]*?```\n([\s\S]*?)```/.exec(page);
 	assert.ok(block, "the tail block exists");
@@ -257,11 +258,11 @@ test("the 30-id tail is undescribed *and* unused", { skip }, () => {
 		.split(/[,\s]+/)
 		.filter(Boolean)
 		.map(Number);
-	assert.equal(tail.length, 30);
-	assert.equal(new Set(tail).size, 30, "no duplicates");
+	assert.equal(tail.length, 28);
+	assert.equal(new Set(tail).size, 28, "no duplicates");
 	for (const id of tail) assert.ok(!measured.counts.has(id), `${id} must not occur in the data`);
 	// 293 rows, 37 derived, so the `—` column is 256 rows — of which the 72 used-and-undescribed
-	// ids are the ones the effects page's 102 counts (102 − 30 unused).
+	// ids are the ones the effects page's 100 counts (100 − 28 unused).
 	const unDerived = [...pageRows()].filter(([, row]) => row.doc === "—").length;
 	assert.equal(unDerived, 293 - DERIVED.size);
 });

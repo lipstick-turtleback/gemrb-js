@@ -44,7 +44,7 @@ const HANDLERS = [
 /**
  * The three names the opcode builders supply themselves rather than boot:
  * `makeEffectQueue` is the deprecated alias of `makeQueue` (both default to null in the IWD
- * builder's own bag, IWDOpcodes.js:2595–2596, so `ctx.makeQueue ?? ctx.makeEffectQueue` can
+ * builder's own bag, IWDOpcodes.js:2591–2592, so `ctx.makeQueue ?? ctx.makeEffectQueue` can
  * only ever take the first arm once boot supplies `makeQueue`).
  */
 const BUILDER_LOCAL = new Set(["makeEffectQueue"]);

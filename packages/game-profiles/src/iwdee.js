@@ -100,6 +100,9 @@ export const iwdee = Object.freeze({
 	skillCaptions: true,
 	splitStealth: true,
 	fullResistances: true,
+	bioInSpeechTable: true,
+	classBiographies: true,
+	armourLock: true,
 	animationRates: true,
 	extraFonts: EE_EXTRA_FONTS,
 	faceSizes: EE_FACE_SIZES,
@@ -129,6 +132,7 @@ export const iwdee = Object.freeze({
 		"CGPOS-2",
 		"IWDPORT-1",
 		"BO-5",
+		"SCROLLTEXT-1",
 	]),
 	// GUIOPT.py:144–168,315–323,365: additional controls shipped in these pages.
 	optionRows: {
@@ -198,10 +202,13 @@ export const iwdee = Object.freeze({
 		GUIINV: { "6:8": [4, 3] },
 		GUISTORE: { "7:12": [5, 5] },
 	},
+	/** The texts of BG2:EE's tables that are not under the same number here (IWDTEXT-1). */
+	tableTexts: { danceTip: 40881, wildMage: [34656, 34655, 34657] },
 	modalMessages: {
 		DETECTTRAPS: [34619, 34620],
 		TURNUNDEAD: [34621, 34622],
 		BARDSONG: [34624, 34625],
+		SHAMANDANCE: [40882, 40883],
 	},
 	// IWDINV-1: the four recesses are part of the background, no separate overlay.
 	inventoryEmblems: { ac: [560, 106], hp: [559, 218], thac0: [559, 333], damage: [560, 445] },
@@ -306,6 +313,7 @@ export const iwdee = Object.freeze({
 		61560: 17092,
 		61932: 34699,
 		62016: 34700,
+		62024: 34706,
 		62146: 15581,
 		63668: 34711,
 		63745: 34712,

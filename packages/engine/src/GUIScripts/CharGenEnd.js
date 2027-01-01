@@ -181,7 +181,7 @@ export function customizeChar(myChar, svc) {
 
 	// biography
 	const bio = svc.GetToken?.("BIO");
-	let bioStrRef = defaultBiographyRef(svc);
+	let bioStrRef = defaultBiographyRef(svc, myChar);
 	if (bio) {
 		bioStrRef = textRef(svc, 62016);
 		call(svc, "createString", bioStrRef, bio);

@@ -28,6 +28,7 @@ const correctArt = (tables) => ({
 export const UNHARDCODED_BG2EE = Object.freeze({
 	...bg2ee,
 	...correctArt(bg2ee),
+	"effects.ids": withPointSequencer(bg2ee["effects.ids"]),
 	"gemact.ids": withEquipWeapon(bg2ee["gemact.ids"]),
 	// BG2EE-LOADBAR-1: the vendored window asks for `COADBAR`, which BG2:EE does not ship
 	// (`COADBAR_` is a single 70 × 61 frame, not the 200-frame bar), so its loading screen drew
@@ -38,7 +39,7 @@ export const UNHARDCODED_BG2EE = Object.freeze({
 import { UNHARDCODED_BG1 as bg1 } from "./bg1.js";
 import { UNHARDCODED_BGEE as bgee } from "./bgee.js";
 import { correctActions, correctMessages, correctModal, correctPronouns } from "./bgee-texts.js";
-import { withEquipWeapon, withoutRows } from "./rows.js";
+import { withEquipWeapon, withoutRows, withPointSequencer } from "./rows.js";
 import { UNHARDCODED_SHARED as shared } from "./shared.js";
 
 // Port correction to unhardcoded/bgee/skills.2da:1–10. BG:EE's TLK
@@ -61,6 +62,7 @@ HIDE_IN_SHADOWS  24334       24184       135
 DETECT_ILLUSION  24335       24185       136
 SET_TRAPS        24336       24186       137
 `,
+	"effects.ids": withPointSequencer(bgee["effects.ids"]),
 	"gemact.ids": withEquipWeapon(bgee["gemact.ids"]),
 	// PRORAYS-1: GemRB's rows call these two its own LIGHTB and LIGHTBNB. The game has another LIGHTB, one that sends out
 	// number 205, so it sent out itself without end. The game's own rows are right: LIGHTGRN and LIGHTNB.

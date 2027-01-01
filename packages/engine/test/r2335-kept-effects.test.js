@@ -9,6 +9,7 @@ import { SrcMgr } from "../src/core/SrcMgr.js";
 import {
 	Actor,
 	buildFxOpcodes,
+	buildIwdOpcodes,
 	Effect,
 	EffectQueue,
 	FX_DURATION,
@@ -72,6 +73,33 @@ for (const [name, amount, death, kind = 0] of HELD) {
 			a.ToHit.ResetAll();
 			assert.equal(run(a, a, record), FX_RESULT.APPLIED, "the effect stays");
 			assert.equal(a.getStat(IE.IE_SAVEVSDEATH), death, `save on refresh ${refresh}`);
+		}
+		assert.deepEqual([...a.BaseStats], base);
+	});
+}
+
+// HELD-IWD-1: the same law for the effects of the Icewind Dale games
+const HELD_IWD = [
+	["Recitation", 5],
+	["RecitationBad", 9],
+	["Prayer2", 6],
+	["Curse2", 8],
+	["ProtectionFromEvil", 5],
+];
+for (const [name, breath] of HELD_IWD) {
+	test(`${name} with permanent timing leaves the base alone, however often it runs`, () => {
+		const a = body();
+		a.BaseStats[IE.IE_SAVEVSBREATH] = 7;
+		const base = [...a.BaseStats];
+		const record = fx({ TimingMode: FX_DURATION.INSTANT_PERMANENT, FirstApply: 0 });
+		const run = buildIwdOpcodes(ctx).find((desc) => desc.name === name).fn;
+		for (let refresh = 0; refresh < 4; refresh++) {
+			a.Modified.set(a.BaseStats); // Actor::ResetStats
+			a.spellStates?.fill(0);
+			a.AC.ResetAll();
+			a.ToHit.ResetAll();
+			assert.equal(run(a, a, record), FX_RESULT.APPLIED, "the effect stays");
+			assert.equal(a.getStat(IE.IE_SAVEVSBREATH), breath, `save on refresh ${refresh}`);
 		}
 		assert.deepEqual([...a.BaseStats], base);
 	});

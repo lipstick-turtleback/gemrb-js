@@ -13,7 +13,7 @@ engine files have no GemRB `.cpp/.h` of that name in `core/`, `includes/` or `pl
 
 | Area    | GemRB .cpp | Ported | Missed | Engine .js | Extra |
 | ------- | ---------- | ------ | ------ | ---------- | ----- |
-| core    | 132        | 132    | 0      | 231        | 49    |
+| core    | 132        | 132    | 0      | 232        | 50    |
 | plugins | 70         | 70     | 0      | 90         | 8     |
 
 No missed row falls in the deferred categories (**video** 🎬 / **audio** 🔊), and both
@@ -64,6 +64,7 @@ _None._
 - `core/Rest.js`
 - `core/Searchmap.js`
 - `core/ServiceCache.js`
+- `core/SevenEyes.js`
 - `core/Spawn.js`
 - `core/StorePricing.js`
 - `core/StoreSession.js`

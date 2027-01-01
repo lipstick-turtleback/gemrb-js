@@ -9,9 +9,10 @@ import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { viewAddAlias } from "../core/GUI/GUIScriptInterface.js";
 import { COLOR_TYPE, TextArea, TextAreaFlags } from "../core/GUI/TextArea.js";
-import { textRef } from "../games/index.js";
-import { getCharGenWindow, positionCharGenWin } from "./CharGenCommon.js";
+import { gameProfile, textRef } from "../games/index.js";
+import { getCharGenWindow, positionCharGenWin, slotActor } from "./CharGenCommon.js";
 import { deleteControl, replaceSubview } from "./GUIClasses.js";
+import { classBiographyRef } from "./GUIRECCommon.js";
 
 /** OnLoad (GUICG23.py:11–45). */
 export function onLoad(svc) {
@@ -51,7 +52,9 @@ export function onLoad(svc) {
 	viewAddAlias(area, "BIO");
 	area.setFlags(TextAreaFlags.Editable, BitOp.OR);
 	area.setColor(new Color(215, 215, 215, 255), COLOR_TYPE.NORMAL); // GUIDefines.py:71
-	area.setText(svc.GetToken("BIO") || svc.getString(textRef(svc, 15882)));
+	// CLASSBIO-1: upstream begins with the mage's story of BG1, whatever the class.
+	const own = gameProfile(svc).classBiographies ? classBiographyRef(slotActor(svc, "GUICG23")) : 0;
+	area.setText(svc.GetToken("BIO") || svc.getString(own || textRef(svc, 15882)));
 	const backToReview = () => {
 		window.close();
 		svc.setNextScript("CharGen9");

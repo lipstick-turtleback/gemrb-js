@@ -94,7 +94,7 @@ test("r1590: fx_turn_undead2 — modes 0..3 + default Turn (:1567–1641)", () =
 		assert.equal(ss, OpcodeParams.SS_REBUKED);
 		assert.equal(triggers.length, 1);
 		assert.deepEqual(calls.strings[0].slice(0, 2), [ieStrRef.REBUKED, GUIColors.WHITE]);
-		assert.deepEqual(acBonus, [-2, true], "HandleFxBonus(-2, INSTANT_PERMANENT) (:1614)");
+		assert.deepEqual(acBonus, [-2, false], "held, so never the base (HELD-IWD-1; :1614)");
 
 		// non-first-apply: no trigger/msg, bonus not permanent
 		const t2 = mkActor({});

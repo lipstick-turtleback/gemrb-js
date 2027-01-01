@@ -51,6 +51,7 @@ import {
 	TRIGGER,
 	TriggerEntry,
 } from "../../core/Scriptable/Scriptable.js";
+import { spendEye } from "../../core/SevenEyes.js";
 import { IE_IWD2_SPELL_INNATE, LS_MEMO } from "../../core/Spellbook.js";
 import { DAMAGE } from "../../includes/damages.js";
 import { Feat } from "../../includes/ie_feats.js";
@@ -70,8 +71,15 @@ function handleBonus(target, stat, mod, timingMode, ctx) {
 	else STAT_ADD(target, stat, mod);
 }
 
-/** HandleSaveBoni (IWDOpcodes.cpp:362–370) — bonus to all saves (iwd2 + 2ed). */
-function handleSaveBoni(target, value, mode, ctx) {
+/**
+ * HandleSaveBoni (IWDOpcodes.cpp:362–370) — bonus to all saves (iwd2 + 2ed).
+ *
+ * Port deviation (rule 25; HELD-IWD-1): upstream passes the timing on, and a permanent effect then writes
+ * the base. Every caller keeps its record, which runs again on each refresh, so the base grew without end.
+ * A kept effect moves the current value alone, here and in the HandleFxBonus calls of this file (DRAIN-SAVES-1).
+ */
+function handleSaveBoni(target, value, ctx) {
+	const mode = FX_DURATION.INSTANT_LIMITED;
 	handleBonus(target, IE.IE_SAVEFORTITUDE, value, mode, ctx);
 	handleBonus(target, IE.IE_SAVEREFLEX, value, mode, ctx);
 	handleBonus(target, IE.IE_SAVEWILL, value, mode, ctx);
@@ -92,8 +100,8 @@ function fx_recitation(_owner, target, fx, ctx) {
 		target.extstateSet(IE.EXTSTATE_RECITATION);
 		value = 2;
 	}
-	target.ToHit.HandleFxBonus(value, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
-	handleSaveBoni(target, value, fx.TimingMode, ctx);
+	target.ToHit.HandleFxBonus(value, false);
+	handleSaveBoni(target, value, ctx);
 	return FX_RESULT.APPLIED;
 }
 
@@ -101,8 +109,8 @@ function fx_recitation(_owner, target, fx, ctx) {
 function fx_recitation_bad(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_BADRECIT)) return FX_RESULT.NOT_APPLIED;
 	target.extstateSet(IE.EXTSTATE_REC_BAD);
-	target.ToHit.HandleFxBonus(-2, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
-	handleSaveBoni(target, -2, fx.TimingMode, ctx);
+	target.ToHit.HandleFxBonus(-2, false);
+	handleSaveBoni(target, -2, ctx);
 	return FX_RESULT.APPLIED;
 }
 
@@ -538,9 +546,7 @@ function fx_zombielord_aura(owner, target, fx, ctx) {
 	if (target.stateGet(IE.STATE_DEAD | IE.STATE_PETRIFIED | IE.STATE_FROZEN))
 		return FX_RESULT.NOT_APPLIED;
 	if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_MIND) {
-		target.fxqueue.removeAllEffects("EyeOfTheMind");
-		target.spellbook.removeSpell(SevenEyes[0]); // EYE_MIND
-		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND, false);
+		spendEye(target, OpcodeParams.EYE_MIND);
 		return FX_RESULT.ABORT;
 	}
 	fx.TimingMode = FX_DURATION.AFTER_EXPIRES;
@@ -725,7 +731,7 @@ function fx_turn_undead2(owner, target, fx, ctx) {
 				if (!turnedBy()) return FX_RESULT.NOT_APPLIED;
 				ctx.displayStringName?.(ieStrRef.REBUKED, GUIColors.WHITE, target); // IWDOpcodes.cpp:1616
 			}
-			target.AC.HandleFxBonus(-2, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+			target.AC.HandleFxBonus(-2, false);
 			break;
 		case 2:
 			if (fx.FirstApply && !turnedBy()) return FX_RESULT.NOT_APPLIED;
@@ -991,7 +997,7 @@ function fx_barkskin(_owner, target, fx, ctx) {
 	let bonus;
 	if (fx.CasterLevel > 6) bonus = fx.CasterLevel > 12 ? 5 : 4;
 	else bonus = 3;
-	target.AC.HandleFxBonus(bonus, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	target.AC.HandleFxBonus(bonus, false);
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		target.addPortraitIcon(PI.BARKSKIN);
 		target.setGradient(2);
@@ -1048,7 +1054,7 @@ function fx_bane(_owner, target, fx, ctx) {
 		target.setColorMod(0xff, RGBModifier.ADD, 20, new Color(0, 0, 0x80, 0));
 	}
 	const mod = fx.Parameter1 | 0; // signed()
-	target.ToHit.HandleFxBonus(-mod, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	target.ToHit.HandleFxBonus(-mod, false);
 	STAT_ADD(target, IE.IE_MORALEBREAK, -mod);
 	return FX_RESULT.APPLIED;
 }
@@ -1082,8 +1088,7 @@ function fx_lower_resistance(_owner, target, fx) {
 function fx_smite_evil(_owner, target, fx) {
 	target.setSpellState(OpcodeParams.SS_SMITEEVIL);
 	const chrmod = target.getAbilityBonus(IE.IE_CHR);
-	if (chrmod > 0)
-		target.ToHit.HandleFxBonus(chrmod, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	if (chrmod > 0) target.ToHit.HandleFxBonus(chrmod, false);
 	STAT_ADD(target, IE.IE_DAMAGEBONUS, target.getPaladinLevel?.() ?? 0);
 	return FX_RESULT.APPLIED;
 }
@@ -1142,7 +1147,7 @@ function fx_protection_from_evil(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_PROTFROMEVIL)) return FX_RESULT.APPLIED;
 	target.addPortraitIcon(PI.PROTFROMEVIL);
 	// +2 to all saving throws and AC; control immunity is handled in fx_control.
-	handleSaveBoni(target, 2, fx.TimingMode, ctx);
+	handleSaveBoni(target, 2, ctx);
 	target.AC.SetDeflectionBonus(2, 0);
 	return FX_RESULT.APPLIED;
 }
@@ -1386,7 +1391,7 @@ function fx_heroic_inspiration(_owner, target, fx, ctx) {
 	STAT_ADD(target, IE.IE_DAMAGEBONUS, 1);
 	STAT_ADD(target, IE.IE_HITBONUS, 1);
 	// +1 to all saves
-	handleSaveBoni(target, 1, fx.TimingMode, ctx);
+	handleSaveBoni(target, 1, ctx);
 	return FX_RESULT.APPLIED;
 }
 
@@ -1457,9 +1462,9 @@ function fx_prayer(_owner, target, fx, ctx) {
 		target.extstateSet(IE.EXTSTATE_PRAYER);
 		value = 1;
 	}
-	target.ToHit.HandleFxBonus(value, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	target.ToHit.HandleFxBonus(value, false);
 	// bonus to all saves
-	handleSaveBoni(target, value, fx.TimingMode, ctx);
+	handleSaveBoni(target, value, ctx);
 	return FX_RESULT.APPLIED;
 }
 
@@ -1469,9 +1474,9 @@ function fx_prayer(_owner, target, fx, ctx) {
 function fx_curse(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_BADPRAYER)) return FX_RESULT.NOT_APPLIED;
 	target.extstateSet(IE.EXTSTATE_PRAYER_BAD);
-	target.ToHit.HandleFxBonus(-1, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	target.ToHit.HandleFxBonus(-1, false);
 	// bonus to all saves
-	handleSaveBoni(target, -1, fx.TimingMode, ctx);
+	handleSaveBoni(target, -1, ctx);
 	return FX_RESULT.APPLIED;
 }
 
@@ -1487,13 +1492,10 @@ function fx_tenser_transformation(_owner, target, fx, ctx) {
 		fx.Parameter5 = ctx.roll(2, 4, 0);
 		BASE_ADD(target, IE.IE_HITPOINTS, fx.Parameter3); // FIXME: permanent
 	}
-	target.AC.HandleFxBonus(4, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	target.AC.HandleFxBonus(4, false);
 	// FIXME: should actually increase the base so extra attacks can be gained
-	target.ToHit.HandleFxBonus(
-		Math.trunc(fx.CasterLevel / 2),
-		fx.TimingMode === FX_DURATION.INSTANT_PERMANENT,
-	);
-	handleBonus(target, IE.IE_SAVEFORTITUDE, 5, fx.TimingMode, ctx);
+	target.ToHit.HandleFxBonus(Math.trunc(fx.CasterLevel / 2), false);
+	handleBonus(target, IE.IE_SAVEFORTITUDE, 5, FX_DURATION.INSTANT_LIMITED, ctx);
 	STAT_ADD(target, IE.IE_MAXHITPOINTS, fx.Parameter3);
 	STAT_ADD(target, IE.IE_STR, fx.Parameter4);
 	STAT_ADD(target, IE.IE_CON, fx.Parameter5);
@@ -1582,7 +1584,7 @@ function fx_aegis(_owner, target, fx, ctx) {
 	// magic resistance
 	STAT_ADD(target, IE.IE_RESISTMAGIC, 3);
 	// saving throws
-	handleSaveBoni(target, 2, fx.TimingMode, ctx);
+	handleSaveBoni(target, 2, ctx);
 	if (fx.FirstApply) fx.Parameter1 = 8;
 	const tmp = STAT_GET(target, IE.IE_STONESKINS);
 	if (fx.Parameter1 > tmp) STAT_SET(target, IE.IE_STONESKINS, fx.Parameter1);
@@ -1640,7 +1642,7 @@ function fx_energy_drain(_owner, target, fx, ctx) {
 	// if there is another energy drain effect (level drain), add them up
 	STAT_ADD(target, IE.IE_LEVELDRAIN, fx.Parameter1);
 	// bonus to all saves
-	handleSaveBoni(target, -fx.Parameter1, fx.TimingMode, ctx);
+	handleSaveBoni(target, -fx.Parameter1, ctx);
 	STAT_SUB(target, IE.IE_MAXHITPOINTS, fx.Parameter1 * 5);
 	return FX_RESULT.APPLIED;
 }
@@ -1651,7 +1653,7 @@ function fx_energy_drain(_owner, target, fx, ctx) {
 function fx_executioner_eyes(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_EXECUTIONER)) return FX_RESULT.APPLIED;
 	STAT_ADD(target, IE.IE_CRITICALHITBONUS, 4);
-	target.ToHit.HandleFxBonus(4, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	target.ToHit.HandleFxBonus(4, false);
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		target.addPortraitIcon(PI.EXECUTIONER);
 		target.setGradient(8);
@@ -1665,7 +1667,7 @@ function fx_executioner_eyes(_owner, target, fx, ctx) {
 function fx_alicorn_lance(_owner, target, fx, ctx) {
 	if (target.setSpellState(OpcodeParams.SS_ALICORNLANCE)) return FX_RESULT.APPLIED;
 	// no portrait icon
-	target.AC.HandleFxBonus(-2, fx.TimingMode === FX_DURATION.INSTANT_PERMANENT);
+	target.AC.HandleFxBonus(-2, false);
 	// color glow
 	if (ctx.hasFeature(GFFlags.ENHANCED_EFFECTS)) {
 		target.setColorMod(0xff, RGBModifier.ADD, 1, new Color(0xb9, 0xb9, 0xb9, 0));
@@ -2294,7 +2296,7 @@ function fx_day_blindness(owner, target, fx, ctx) {
 	else return FX_RESULT.APPLIED;
 	target.addPortraitIcon(PI.DAYBLINDNESS);
 	// saving throw penalty (bigger is better in iwd2)
-	handleSaveBoni(target, -penalty, fx.TimingMode, ctx);
+	handleSaveBoni(target, -penalty, ctx);
 	target.ToHit.HandleFxBonus(-penalty, false);
 	// decrease all skills by the penalty
 	for (let i = 0; i < 32; i++) {
@@ -2310,9 +2312,7 @@ function fx_day_blindness(owner, target, fx, ctx) {
 
 function fx_soul_eater(owner, target, fx, ctx) {
 	if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_SPIRIT) {
-		target.fxqueue.removeAllEffects("EyeOfTheSpirit");
-		target.spellbook.removeSpell(SevenEyes[4]); // EYE_SPIRIT
-		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_SPIRIT, false);
+		spendEye(target, OpcodeParams.EYE_SPIRIT);
 		return FX_RESULT.ABORT;
 	}
 	// Soul Eater has no effect on undead, constructs, and elemental creatures, but
@@ -2366,9 +2366,7 @@ function fx_cloak_of_fear(owner, target, fx, ctx) {
 		return FX_RESULT.NOT_APPLIED;
 	if (!fx.Parameter1) return FX_RESULT.NOT_APPLIED;
 	if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_MIND) {
-		target.fxqueue.removeAllEffects("EyeOfTheMind");
-		target.spellbook.removeSpell(SevenEyes[0]); // EYE_MIND
-		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND, false);
+		spendEye(target, OpcodeParams.EYE_MIND);
 		return FX_RESULT.ABORT;
 	}
 	// timing (set up next fire)
@@ -2501,9 +2499,7 @@ function fx_control_undead(owner, target, fx, ctx) {
 	if (fx.Parameter1 && target.getStat(IE.IE_GENERAL) !== fx.Parameter1)
 		return FX_RESULT.NOT_APPLIED;
 	if (target.getStat(IE.IE_EXTSTATE_ID) & IE.EXTSTATE_EYE_MIND) {
-		target.fxqueue.removeAllEffects("EyeOfTheMind");
-		target.spellbook.removeSpell(SevenEyes[0]); // EYE_MIND
-		target.setBaseBit(IE.IE_EXTSTATE_ID, IE.EXTSTATE_EYE_MIND, false);
+		spendEye(target, OpcodeParams.EYE_MIND);
 		return FX_RESULT.ABORT;
 	}
 	let enemyally = true;

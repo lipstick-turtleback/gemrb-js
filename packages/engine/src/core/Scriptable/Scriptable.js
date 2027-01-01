@@ -293,6 +293,9 @@ export function resetGlobalActorCounter() {
 /** Rule-21 bound for ProcessActions' unbounded upstream loop (w10 SCR-8). */
 const MAX_ACTIONS_PER_TICK = 1000;
 
+/** UnselectableType: 1 is GemRB's (Scriptable.cpp:315), 2 a port addition (UNSELECT-1). */
+export const UNSELECTABLE = Object.freeze({ WITH_SCRIPTS: 1, PLAIN_CIRCLE: 2 });
+
 export class Scriptable {
 	constructor(type, services = {}) {
 		this.services = services;
@@ -628,7 +631,7 @@ export class Scriptable {
 		if (actor && (this.getStat(IE.IE_CASTERHOLD) || this.getStat(IE.IE_SUMMONDISABLE))) return;
 		if (
 			this.UnselectableTimer &&
-			!(this.UnselectableType & 1) &&
+			!(this.UnselectableType & UNSELECTABLE.WITH_SCRIPTS) &&
 			(!actor || !this.InParty || this.getName() !== "Edwin")
 		)
 			return;
@@ -896,7 +899,7 @@ export class Scriptable {
 	 * limb is resolved here: the GUI passes upstream's literal command strings
 	 * (GameControl.cpp:997 `LeaveParty()`, :1040 `JoinParty()`, :2126 `Dialogue([PC])`,
 	 * :2483 `NIDSpecial2()`), and a string that reached the queue as if it were a record
-	 * made the next ProcessActions throw on `action.objects[0]` (GameScript.js:555) — the
+	 * made the next ProcessActions throw on `action.objects[0]` (GameScript.js:554) — the
 	 * travel-region click crash, repeating every tick once the poisoned entry was popped. */
 	addAction(aC, runtime = this.services.scriptRuntime) {
 		if (typeof aC === "string") {

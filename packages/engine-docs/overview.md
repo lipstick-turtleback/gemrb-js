@@ -180,8 +180,8 @@ See [test data locations](../../README.md#test-data-locations).
   inventory, a per-creature `Scriptable` script-slot array, stance/speed/path,
   and a `GlobalID` used for script staggering. A stat id at or above 256 is out
   of the array; the port guards it explicitly in the accessors
-  (`packages/engine/src/core/Scriptable/Actor.js:1933`, `getStat`, logging the
-  id as `Actor.cpp:446` does; `getSafeStat` at `Actor.js:1961` does the same).
+  (`packages/engine/src/core/Scriptable/Actor.js:1935`, `getStat`, logging the
+  id as `Actor.cpp:446` does; `getSafeStat` at `Actor.js:1963` does the same).
 - ARE areas reference CRE files **or embed them**: an ARE actor record with
   `creOffset != 0 && !(flags & AF_CRE_NOT_LOADED)` carries a full CRE blob
   in the ARE file (`plugins/AREImporter/AREImporter.cpp:1093`, flag at
@@ -290,7 +290,7 @@ that registry rather than a bare map: `OpcodeRegistry` binds `EffectDesc` rows
 into an `Opcodes[MAX_EFFECTS]` table from effects.ids
 (`packages/engine/src/core/OpcodeRegistry.js:111–145`, `init`), and
 `EffectQueue.applyEffect` resolves through `getOpcodeDesc`
-(`packages/engine/src/core/EffectQueue.js:1246`).
+(`packages/engine/src/core/EffectQueue.js:1250`).
 
 The twelve `FX_DURATION_*` constants (`core/Effect.h:33–45`, `MAX_TIMING_MODE` = 12) — eleven usable modes 0–10 plus the internal `JUST_EXPIRED` 11 — decide when
 an effect is applied, how long it lives and what it becomes at expiry (0 limited,
