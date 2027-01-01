@@ -4,7 +4,7 @@
 // literal vector written down in the chapter, not a replay of the port's formula.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bg2TimeStruct } from "@gemrb-js/engine/core/Core.js";
+import { defaultTimeStruct } from "@gemrb-js/engine/core/Core.js";
 import { Actor, DR_IMMUNE, UI_MISS, UI_NOAURA } from "@gemrb-js/engine/core/Scriptable/Actor.js";
 import { IF } from "@gemrb-js/engine/core/Scriptable/Scriptable.js";
 import { DAMAGE } from "@gemrb-js/engine/includes/damages.js";
@@ -12,7 +12,7 @@ import { GFFlags } from "@gemrb-js/formats/core/globals.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
 
 // BG2:EE gametime.2da — ROUND_SECONDS 6 × 15 Hz = 90, ATTACK_ROUND 100.
-const TIME = bg2TimeStruct();
+const TIME = defaultTimeStruct();
 
 /** Effect refs as the boot passes them (numbers), so the stub keys off them directly. */
 const REFS = { criticalMiss: 361, eyeSword: 400, puppet: 401, damage: 12, smiteEvil: 262 };

@@ -10,6 +10,10 @@
 //   game names:   a game named in the code of `core/` or `plugins/` (a `"bg2ee"` compared, returned or looked up)
 //                 is the other way one game gets written into the shared engine. `GAME_NAMES` holds the few
 //                 places that must, with the reason, and a count that can only fall.
+//   families:     `isAnyEE(…)`, `isPST(…)` and the like outside the GUI scripts (`FAMILY_CHECKS`), with a count that can
+//                 only fall. boot.js fills the facade that the scripts read.
+//   folders:      the scripts and tables of one game are reached through their registries, GUIScripts/modules.js and
+//                 data/installations.js, so that a new game needs no line in the shared code.
 //   profiles:     code outside the profile package imports `games/index.js` only, never the profile of one game.
 //   corrections:  an id that the code asks for is in a profile, and an id in a profile is asked for.
 
@@ -44,6 +48,13 @@ const GAME_CHECKS = new Map(
 // boot.js assembles the GameCheck facade the GUI scripts read (`isBG2EE: isBG2EE(probe)`), which is
 // what GemRB's own GUIScript init does. It is the one place outside the scripts that may ask.
 GAME_CHECKS.set(ENGINE + "boot.js", 2);
+
+/** Checks for a family of games outside the scripts today. Lower a number when one goes; never raise it. */
+const FAMILY_CHECKS = new Map([
+	[`${ENGINE}boot.js`, 13],
+	[`${ENGINE}games/index.js`, 1],
+]);
+const FAMILY = /\bis(?:AnyEE|IWD|IWD1|IWD2|PST|PSTEE|BG1|BG2|BG2OrEE)\(/g;
 
 const uncommented = (text) => text.replace(/\/\*[\s\S]*?\*\/|(?<=^|\s)\/\/.*$/gm, "");
 
@@ -82,9 +93,10 @@ const GAME_NAME = /\b(?:bg1|bg2|bgee|bg1ee|bg2ee|iwd|iwd2|iwdee|iwd2ee|pst|pstee
 /**
  * @param {{path: string, text: string}[]} files sources, with their path in the repository
  * @param {Map<string, number>} [allowed] file → the game checks it may have
+ * @param {Map<string, number>} [families] file → the checks for a family it may have
  * @returns {string[]} what is wrong
  */
-export function problems(files, allowed = GAME_CHECKS) {
+export function problems(files, allowed = GAME_CHECKS, families = FAMILY_CHECKS) {
 	const found = [];
 	const asked = new Map();
 	const listed = new Map();
@@ -95,7 +107,8 @@ export function problems(files, allowed = GAME_CHECKS) {
 				listed.set(id, path);
 			continue;
 		}
-		for (const [, id] of code.matchAll(/\bcorrects\(\s*[\w.]+,\s*"([^"]+)"/g)) asked.set(id, path);
+		for (const [, id] of code.matchAll(/\bcorrects\(\s*(?:[\w.]+|\{ gameType \}),\s*"([^"]+)"/g))
+			asked.set(id, path);
 		if (path.startsWith(GAMES)) continue;
 		if (
 			/["']@gemrb-js\/game-profiles(?:\/|["'])/.test(code) &&
@@ -125,7 +138,30 @@ export function problems(files, allowed = GAME_CHECKS) {
 			}
 		}
 		if (path.endsWith("/GameCheck.js")) continue;
+		if (!path.startsWith(SCRIPTS)) {
+			for (const [, file] of code.matchAll(/from\s+"([^"]*GUIScripts\/\w+\/\w+\.js)"/g))
+				found.push(
+					`${path} imports a script of one game (${file}); use plugins/GUIScript/ScriptModules.js`,
+				);
+			for (const [name] of code.matchAll(
+				/(?<=import[^;]*)\b(?:UNHARDCODED|OVERRIDE)_(?!SHARED|BY_TYPE)\w+/g,
+			))
+				if (!path.startsWith(`${ENGINE}data/`))
+					found.push(`${path} imports ${name}, the tables of one game; use data/installations.js`);
+		}
 		if (!path.startsWith(ENGINE)) continue;
+		if (!path.startsWith(SCRIPTS)) {
+			const family = code.match(FAMILY)?.length ?? 0;
+			const top = families.get(path) ?? 0;
+			if (family > top)
+				found.push(
+					`${path} asks ${family} times for a family of games, ${top} allowed: put the difference in the profiles and ask for it by name`,
+				);
+			else if (family < top)
+				found.push(
+					`${path} asks ${family} times for a family of games: lower its number from ${top}`,
+				);
+		}
 		const count = [...code.matchAll(/\b(?:isBG2EE|isBGEE|isIWDEE)\(/g)].length;
 		const most = allowed.get(path) ?? 0;
 		if (count > most) {

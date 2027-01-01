@@ -8,7 +8,6 @@ import test from "node:test";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { View } from "../src/core/GUI/View.js";
@@ -18,6 +17,7 @@ import {
 	SetLoadScreen,
 	StartLoadScreen,
 } from "../src/GUIScripts/iwd2/LoadScreen.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 function captureLogs(fn) {
 	const lines = [];

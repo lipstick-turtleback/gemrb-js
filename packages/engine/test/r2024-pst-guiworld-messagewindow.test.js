@@ -9,7 +9,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { TextArea, TextAreaFlags } from "../src/core/GUI/TextArea.js";
@@ -20,6 +19,7 @@ import { GS } from "../src/GUIScripts/MessageWindow.js";
 import * as PstGuiWorld from "../src/GUIScripts/pst/GUIWORLD.js";
 import * as PstMessage from "../src/GUIScripts/pst/MessageWindow.js";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 /** The manager seams Window::Close/Focus reach (`orderBack`, `closeWindow`, `focusWindow`). */
 function fakeManager() {

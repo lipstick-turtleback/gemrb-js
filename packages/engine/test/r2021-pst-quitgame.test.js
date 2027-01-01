@@ -12,7 +12,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { addLogWriter, toggleLogging } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
@@ -23,6 +22,7 @@ import { GS } from "../src/GUIScripts/MessageWindow.js";
 import * as Pst from "../src/GUIScripts/pst/QuitGame.js";
 import * as Shared from "../src/GUIScripts/QuitGame.js";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 /** A facade good enough for the endgame, over a real window 25 and a real GAMEWIN. */
 function fakeSvc({ vars = {}, pack = "GUIWORLD" } = {}) {

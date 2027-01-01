@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { bg2TimeStruct } from "../src/core/Core.js";
+import { defaultTimeStruct } from "../src/core/Core.js";
 import { AreaMap } from "../src/core/Map.js";
 import { Actor } from "../src/core/Scriptable/Actor.js";
 
@@ -24,10 +24,10 @@ test("a controlled summon's kill grants party XP (Actor.cpp:5634)", () => {
 });
 
 test("core->Time comes from the game's TimeStruct, BG2 table when headless", () => {
-	const time = bg2TimeStruct();
+	const time = defaultTimeStruct();
 	assert.equal(time.hour_size, 4500, "300 s × 15 ticks");
 	assert.equal(time.day_size, 4500 * 24);
-	const custom = bg2TimeStruct();
+	const custom = defaultTimeStruct();
 	custom.round_sec = 9;
 	const a = new Actor({ game: { time: custom } });
 	assert.equal(a.svc().getTime(), custom, "Scriptable.svc().getTime is the game's TimeStruct");
@@ -57,7 +57,7 @@ test("Turn: an evil cleric controls undead via the ControlCreature effect ref (A
 	assert.equal(applied.length, 1);
 	const [fx, target, caster] = applied[0];
 	assert.equal(fx.p1, IE.GEN_UNDEAD);
-	assert.equal(fx.Duration, bg2TimeStruct().round_sec * 10, "core->Time.round_sec * 10");
+	assert.equal(fx.Duration, defaultTimeStruct().round_sec * 10, "core->Time.round_sec * 10");
 	assert.equal(fx.Target, 2, "FX_TARGET_PRESET");
 	assert.equal(target, undead);
 	assert.equal(caster, cleric);

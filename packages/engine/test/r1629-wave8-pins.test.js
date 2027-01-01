@@ -5,10 +5,9 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-
-import { resolveGUIScriptFunction } from "../src/boot.js";
 import { applyFeats } from "../src/GUIScripts/LUCommon.js";
 import { updatePortraitWindow } from "../src/GUIScripts/PortraitWindow.js";
+import { resolveGUIScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
 
 // Every engine-side dispatch site (Interface::HandleEvents EF_* flags, Game.cpp,
 // GameControl.cpp, Actor.cpp, boot's openTravelWindow) — module → function → cite.

@@ -9,12 +9,12 @@ import test from "node:test";
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
 import { TextAreaFlags } from "../src/core/GUI/TextArea.js";
 import * as Shared from "../src/GUIScripts/GUIJRNL.js";
 import * as Iwd2 from "../src/GUIScripts/iwd2/GUIJRNL.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 function captureLogs(fn) {
 	const lines = [];

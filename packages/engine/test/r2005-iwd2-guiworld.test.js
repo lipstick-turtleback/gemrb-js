@@ -10,7 +10,6 @@ import { BitOp, setBits } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { TextArea } from "../src/core/GUI/TextArea.js";
@@ -20,6 +19,7 @@ import * as Shared from "../src/GUIScripts/GUIWORLD.js";
 import { QuitPress as sharedQuitPress } from "../src/GUIScripts/GUIWORLD.js";
 import * as Iwd2 from "../src/GUIScripts/iwd2/GUIWORLD.js";
 import { bindMessageWindow, GS } from "../src/GUIScripts/MessageWindow.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 function captureLogs(fn) {
 	const lines = [];

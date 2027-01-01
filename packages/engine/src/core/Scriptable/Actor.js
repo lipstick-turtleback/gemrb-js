@@ -64,7 +64,7 @@ import { HCStrings } from "../../includes/strrefs.js";
 import { VOODOO_EXISTENCE_DELAY_DEFAULT } from "../../includes/voodooconst.js";
 import { ArmorType, Stance } from "../CharAnimations.js";
 import {
-	bg2TimeStruct,
+	defaultTimeStruct,
 	ScriptableType,
 	schedule,
 	withinAudibleRange,
@@ -344,7 +344,7 @@ export function updateActorConfig(services = {}) {
 }
 /** The strongest channel of a colored marker (DEADOPT-1). */
 const MARKER_STRENGTH = 235;
-const defaultScheduleTime = bg2TimeStruct();
+const defaultScheduleTime = defaultTimeStruct();
 
 // mcwasflags and levelslotsbg (Actor.cpp:127–144). The 23-element BG table ends with
 // ISCLASS13, not zero (Actor.cpp:143); it is its *flag* that is 0 (mcwasflags[12]), and
@@ -414,10 +414,10 @@ function setTokenAsString(actor, key, value) {
 const WEAPON_BYPASS = 0x10000;
 
 // core->Time for headless actors without a game (Interface::ReadGameTimeTable on BG2's table)
-const BG2_TIME = bg2TimeStruct();
+const DEFAULT_TIME = defaultTimeStruct();
 /** core->Time — the game's TimeStruct (Interface.h:101–119). */
 function coreTime(actor) {
-	return actor.svc().getTime?.() ?? BG2_TIME;
+	return actor.svc().getTime?.() ?? DEFAULT_TIME;
 }
 
 /** Actor.cpp:3198 — divide in tick_t before keeping the low 32 bits for FatigueDiff. */

@@ -18,7 +18,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
-import { bootEngine, resolveGUIScriptFunction } from "../src/boot.js";
+import { bootEngine } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { GEM_KEY as BUTTON_GEM_KEY } from "../src/core/GUI/EventMgr.js";
@@ -33,6 +33,7 @@ import {
 	ScriptableType,
 	WEAPON,
 } from "../src/index.js";
+import { resolveGUIScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, event() {}, getLevel: () => 0 };
 

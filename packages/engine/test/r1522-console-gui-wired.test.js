@@ -11,8 +11,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { resolveGUIScriptFunction } from "../src/boot.js";
 import { onLoad as consoleOnLoad, toggleConsole } from "../src/GUIScripts/Console.js";
+import { resolveGUIScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const ENABLED = process.env.GRB_TEST_EE === "1";
 const GAME = gameFolder("Baldur's Gate II Enhanced Edition/");

@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { SClassID } from "@gemrb-js/formats/includes/SClassID.js";
-import { EE_FACE_SIZES, loadGameFonts } from "../src/boot.js";
+import { profileFor } from "@gemrb-js/game-profiles";
+import { loadGameFonts } from "../src/boot.js";
 import {
 	getButtonFont,
 	getFont,
@@ -155,7 +156,7 @@ test("TITLEFONT-1: the EE title face opens at the authored size, the others at f
 			},
 			...(faceSizes ? { faceSizes } : {}),
 		});
-	await load(EE_FACE_SIZES);
+	await load(profileFor("bg2ee").faceSizes);
 	await load();
 	assert.deepEqual(sizes, [28, 14, 14, 14]);
 });

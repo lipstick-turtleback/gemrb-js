@@ -6,7 +6,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonState } from "../src/core/GUI/Button.js";
 import {
 	getCommonTables,
@@ -15,6 +14,7 @@ import {
 } from "../src/GUIScripts/CommonTables.js";
 import { LEVELS } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { PY_BINDINGS } from "../src/plugins/GUIScript/GUIScript.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 /* ------------------------------------------------------------------ tables */
 

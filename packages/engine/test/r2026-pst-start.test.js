@@ -12,7 +12,6 @@ import {
 	IE_FONT_SINGLE_LINE,
 } from "@gemrb-js/formats/core/GUI/TextSystem/Font.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
 import { GEM_KEY } from "../src/core/GUI/EventMgr.js";
@@ -23,6 +22,7 @@ import { createWindowLabel } from "../src/GUIScripts/GUIClasses.js";
 import * as PstStart from "../src/GUIScripts/pst/Start.js";
 import * as SharedStart from "../src/GUIScripts/Start.js";
 import { addVersionLabel } from "../src/GUIScripts/Start2.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 /** The manager seams Window::Close/Focus reach. */
 function fakeManager() {

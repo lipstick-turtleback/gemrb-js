@@ -10,11 +10,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
+import { GUI_SCRIPT_GAME_DIR } from "../src/data/installations.js";
 import {
-	GUI_SCRIPT_GAME_DIR,
 	resolveGUIScriptFunction,
 	resolveGuiScriptModule,
-} from "../src/boot.js";
+} from "../src/plugins/GUIScript/ScriptModules.js";
 
 /** A facade stub good enough for GUIWORLD.DeathWindowEnd. */
 function deathSpy() {

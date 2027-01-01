@@ -23,7 +23,7 @@ import { importItem } from "@gemrb-js/formats/plugins/ITMImporter/ITMImporter.js
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import { ScriptRuntime } from "../src/core/GameScript/GameScript.js";
 import { CFGCache, Verbal } from "../src/core/Scriptable/Actor.js";
-import { Actor, bg2TimeStruct, DSF, IE, Point } from "../src/index.js";
+import { Actor, DSF, defaultTimeStruct, IE, Point } from "../src/index.js";
 
 function captureLog(fn) {
 	const lines = [];
@@ -80,7 +80,7 @@ test("W16-S1-02 DisplayStringWait makes one DisplayStringCore call and no second
 	let secondLimb = 0;
 	const runtime = {
 		matching: { getScriptableFromObject: () => null, game: { gameTime: 10 } },
-		timeStruct: bg2TimeStruct(),
+		timeStruct: defaultTimeStruct(),
 		displayString: (t, s, f) => displayed.push([t, s, f]),
 		resolveSpeech: () => secondLimb++, // a leftover seam must stay unused
 	};

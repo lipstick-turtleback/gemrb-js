@@ -17,7 +17,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Region } from "@gemrb-js/formats/core/Region.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction, ControlType } from "../src/core/GUI/Control.js";
 import { getScriptingView } from "../src/core/GUI/GUIScriptInterface.js";
@@ -28,6 +27,7 @@ import { Window, WindowAction } from "../src/core/GUI/Window.js";
 import * as SharedGuiMa from "../src/GUIScripts/GUIMA.js";
 import { getWorldMapControl } from "../src/GUIScripts/GUIMACommon.js";
 import * as PstGuiMa from "../src/GUIScripts/pst/GUIMA.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const { initMapWindow, noteChanged, openTravelWindow, resetPstMapWindow, setMapNote } = PstGuiMa;
 

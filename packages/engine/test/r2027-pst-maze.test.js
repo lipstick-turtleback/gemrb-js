@@ -6,8 +6,8 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import * as PstMaze from "../src/GUIScripts/pst/Maze.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const MAZE_MAX_DIM = 8;
 const MH = {

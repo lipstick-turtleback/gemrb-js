@@ -20,7 +20,6 @@ import {
 	ACT,
 	Actor,
 	AreaMap,
-	bg2TimeStruct,
 	CONT_DISABLED,
 	Container,
 	CREItem,
@@ -30,6 +29,7 @@ import {
 	CREVersion,
 	DOOR_LOCKED,
 	Door,
+	defaultTimeStruct,
 	Game,
 	GameData,
 	GFFlags,
@@ -99,7 +99,7 @@ function rt({ target = null, game = {}, count = 0, vars = {}, features = [], tim
 		},
 		variables: { checkVariable: (_s, name, ctx) => vars[`${ctx}:${name}`] ?? null },
 		hasFeature: (f) => features.includes(f),
-		timeStruct: bg2TimeStruct(),
+		timeStruct: defaultTimeStruct(),
 	};
 }
 
@@ -325,7 +325,7 @@ test("checkstat/gt/lt compare the stat, veto ENCUMBRANCE, honor 3ed remap", () =
 
 // --- Time family ---
 
-// bg2TimeStruct: hour_sec=300, defaultTicksPerSec=15 -> hour_size=4500 ticks.
+// defaultTimeStruct: hour_sec=300, defaultTicksPerSec=15 -> hour_size=4500 ticks.
 // schedule() reads getHour(time - hour_size/2), so a gameTime of h*4500 lands in
 // schedule bit h-1 (the half-hour offset centers bit h-1 on hour h).
 const ticksAtHour = (h) => h * 4500;

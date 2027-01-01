@@ -407,3 +407,20 @@ found an upstream spelling mismatch and a second unbounded roller. Use
 per-table aliases from the profiles and keep the bounded arithmetic in
 one place. [Character creation](../../packages/engine-docs/mechanics/characters/character-creation.md)
 records the sources and the deviations (ORCRACE-1, ROLLBOUND-1).
+
+## 2027-01-01 — A game is an entry, a folder and a profile
+
+Owner directive: everything hard-coded for BG2:EE and BG1:EE moves to files of its own, the engine is universal,
+IWD:EE comes first and later games (IWD2 next) must be easy to add.
+
+- `boot.js` held the script lists of every game, their lookup, the calls into them and the detection: 580 lines. The
+  lists are in `GUIScripts/modules.js`, `GUIScripts/iwd2/modules.js` and `GUIScripts/pst/modules.js` now, and the code in
+  `plugins/GUIScript/ScriptModules.js`, which names no game.
+- The fonts of the message log, the title size and the smooth letters of IWD2 were questions about the game in `boot.js`.
+  They are data of the profiles (`extraFonts`, `faceSizes`, `smoothLetters`). The turning of paladins (PALTURN-1) and the
+  open log of a new game (LOGOPEN-1) are corrections with their ids. PST:EE got a small profile, since it had all of these.
+- `bg2TimeStruct` is `defaultTimeStruct` and reads the fallback of the installation registry.
+- `npm run check:games` counts the checks for a family of games outside the scripts too, and refuses an import of the
+  scripts or tables of one game. What remains in `boot.js` fills the facade that upstream's scripts read, and two checks of
+  upstream's own (the race table of BG2, `CanLevelUp`).
+- No behavior changed for any game. How to add one: [per-game corrections](../../packages/engine-docs/mechanics/runtime/per-game-corrections.md#to-add-a-game).

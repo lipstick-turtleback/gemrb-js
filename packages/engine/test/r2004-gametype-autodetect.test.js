@@ -305,7 +305,7 @@ test("game-sources.js — detectGameType prefers the hint for `auto` and keeps a
 });
 
 test("AUTODET-1: all seven Autodetect bodies run, and each game's files pick its own type", async () => {
-	const { AUTODETECT_MODULES } = await import("../src/boot.js");
+	const { AUTODETECT_MODULES } = await import("../src/GUIScripts/modules.js");
 	assert.deepEqual(Object.keys(AUTODETECT_MODULES), [
 		"bg1",
 		"bg2",

@@ -4,10 +4,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MemoryFilesystem } from "@gemrb-js/formats/core/Resources/memory-fs.js";
-import { bootEngine, dispatchGuiScriptFunction } from "../src/boot.js";
+import { bootEngine } from "../src/boot.js";
 import { getGuiScriptEngine } from "../src/core/Interface.js";
 import { resetFeatSpellCache } from "../src/GUIScripts/iwd2/IDLUCommon.js";
 import { applyFeats } from "../src/GUIScripts/LUCommon.js";
+import { dispatchGuiScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const quiet = { warning() {}, debug() {}, message() {}, error() {}, getLevel: () => 0 };
 

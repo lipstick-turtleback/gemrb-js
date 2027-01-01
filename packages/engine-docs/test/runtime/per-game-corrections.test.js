@@ -27,7 +27,7 @@ import { textBars } from "@gemrb-js/game-profiles/ee.js";
 const game = (gameType) => ({ gameType });
 
 test("a game without a profile takes no correction, and IWD:EE selects its own art", () => {
-	for (const type of ["bg1", "bg2", "iwd", "pst", "pstee", "toString", undefined]) {
+	for (const type of ["bg1", "bg2", "iwd", "pst", "toString", undefined]) {
 		const profile = gameProfile(game(type));
 		assert.equal(profile.corrections.size, 0, `${type}`);
 		assert.equal(profile.places, undefined, `${type}`);

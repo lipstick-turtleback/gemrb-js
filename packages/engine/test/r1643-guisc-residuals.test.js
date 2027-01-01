@@ -14,8 +14,8 @@ import {
 	setMainLogLevel,
 	toggleLogging,
 } from "@gemrb-js/formats/core/Logging/Logging.js";
-import { resolveGUIScriptFunction } from "../src/boot.js";
 import { locationPressed } from "../src/GUIScripts/GUICommon.js";
+import { resolveGUIScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
 
 /** Capture the engine log while `fn` runs (rule 12: refusals must be visible). */
 function captureLogs(fn) {

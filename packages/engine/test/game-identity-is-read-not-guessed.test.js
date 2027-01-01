@@ -11,13 +11,13 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { GUI_SCRIPT_GAME_DIR, loadGemRBINI } from "../src/boot.js";
+import { loadGemRBINI } from "../src/boot.js";
 import {
 	detectGameType,
 	OVERRIDE_BY_TYPE,
 	UNHARDCODED_BY_TYPE,
 } from "../src/core/Resources/game-sources.js";
-import { GUI_ART_SCALE_BY_TYPE } from "../src/data/installations.js";
+import { GUI_ART_SCALE_BY_TYPE, GUI_SCRIPT_GAME_DIR } from "../src/data/installations.js";
 import {
 	IWDEE_GUI_ART_SCALE,
 	UNHARDCODED_BG2EE,

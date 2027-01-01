@@ -5,7 +5,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
-import { dispatchGuiScriptFunction } from "../src/boot.js";
 import { Button } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { EventType, GEM_KEY } from "../src/core/GUI/EventMgr.js";
@@ -13,6 +12,7 @@ import { Label } from "../src/core/GUI/Label.js";
 import { ModalShadow, Window, WindowPosition } from "../src/core/GUI/Window.js";
 import { DeathWindow, DeathWindowEnd, LoadPress } from "../src/GUIScripts/GUIWORLD.js";
 import { GS } from "../src/GUIScripts/MessageWindow.js";
+import { dispatchGuiScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
 
 function deathSvc(extra = {}) {
 	const trace = [];

@@ -11,12 +11,12 @@ import test from "node:test";
 import { AnimationFlags } from "@gemrb-js/formats/core/Animation.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Button, ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { setSelectionChangeHandler } from "../src/GUIScripts/GUICommonWindows.js";
 import * as Shared from "../src/GUIScripts/PortraitWindow.js";
 import * as Pst from "../src/GUIScripts/pst/PortraitWindow.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const PICTURE = "PPPANN";
 

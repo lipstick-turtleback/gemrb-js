@@ -8,11 +8,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { FX_DURATION } from "@gemrb-js/formats/core/Effect.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
-import { resolveGUIScriptFunction } from "../src/boot.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { Label } from "../src/core/GUI/Label.js";
 import { openContingenciesWindow, openSequencerWindow } from "../src/GUIScripts/GUIMG.js";
 import { getMemorizedSpells } from "../src/GUIScripts/Spellbook.js";
+import { resolveGUIScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const table = (rows, cols = ["0", "1"]) => ({
 	getRowCount: () => rows.length,

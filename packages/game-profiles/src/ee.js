@@ -32,8 +32,10 @@ export const EE_CORRECTIONS = Object.freeze([
 	"HEADLINE-1",
 	"LEFTPANEL-1",
 	"LEVELROOM-1",
+	"LOGOPEN-1",
 	"NAMEFONT-1",
 	"NOTEDATE-1",
+	"PALTURN-1",
 	"POINTROWS-1",
 	"PORTNOW-1",
 	"PORTTITLE-1",
@@ -43,6 +45,26 @@ export const EE_CORRECTIONS = Object.freeze([
 	"STORE-FIT-1",
 	"VERSPOT-1",
 ]);
+
+/**
+ * Port addition (owner directive 2026-12-23): the message window's text and name fonts at the
+ * original Enhanced Editions' sizes (MessageWindow.js styleMessageArea). They are not in fonts.2da
+ * because that is GemRB's own file, vendored byte for byte. The faces' own line height (19 at 20 px) is
+ * less than their letters need: capitals ran into the line above.
+ */
+export const EE_EXTRA_FONTS = Object.freeze([
+	{ resref: "LOGTEXT", fontName: "NORMAL", pxSize: 20, lineHeight: 22 },
+	{ resref: "LOGNAME", fontName: "STONESML", pxSize: 16, lineHeight: 22 },
+]);
+
+/**
+ * The size a TrueType face is opened at when fonts.2da's own is wrong for the pages (TITLEFONT-1).
+ * GemRB asks for 14 px in every row (bg2ee/fonts.2da), but the EE CHU pages are laid out around the
+ * REALMS bitmap font, whose letters are exactly twice as wide as the face's at 14 px (H 20 to 10,
+ * A 18 to 9, x 20 to 10), so every page title drew at half its size. The other faces match their
+ * bitmaps to within two pixels.
+ */
+export const EE_FACE_SIZES = Object.freeze({ REALMS: 28 });
 
 /** The bar of GUISLDR ends at 192 px of 200, and the knob is 11 px wide (SLIDERSPAN-1). */
 export const EE_SLIDER_ENDS = Object.freeze({ GUISLDR: 181 });

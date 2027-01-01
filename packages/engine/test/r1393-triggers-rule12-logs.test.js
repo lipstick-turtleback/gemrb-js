@@ -14,7 +14,7 @@ import test from "node:test";
 import { DebugMode, setDebugMode } from "@gemrb-js/formats/core/Debug.js";
 import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { statTriggerLinks } from "../src/core/GameScript/StatTriggerLinks.js";
-import { bg2TimeStruct, ScriptableType } from "../src/index.js";
+import { defaultTimeStruct, ScriptableType } from "../src/index.js";
 
 const handlers = Object.fromEntries(statTriggerLinks.map(([name, fn]) => [name, fn]));
 
@@ -26,7 +26,7 @@ function rt({ target = null, vars = {}, features = [], logs } = {}) {
 		},
 		variables: { checkVariable: (_s, name, ctx) => vars[`${ctx}:${name}`] ?? null },
 		hasFeature: (f) => features.includes(f),
-		timeStruct: bg2TimeStruct(),
+		timeStruct: defaultTimeStruct(),
 		log: (level, msg) => logs?.push(`${level} ${msg}`),
 	};
 }

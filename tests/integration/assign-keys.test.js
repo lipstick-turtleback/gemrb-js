@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { bootEngine, isBindableKey, KEY_TABS, keySetting } from "@gemrb-js/engine";
-import { resolveGUIScriptFunction } from "@gemrb-js/engine/boot.js";
+import { resolveGUIScriptFunction } from "@gemrb-js/engine/plugins/GUIScript/ScriptModules.js";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";

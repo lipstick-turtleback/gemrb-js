@@ -8,7 +8,7 @@ import test from "node:test";
 import { nodeCompression } from "@gemrb-js/platform-node/compression";
 import { NodeFilesystem } from "@gemrb-js/platform-node/filesystem";
 import { gameFolder } from "@gemrb-js/test-kit/game-folder";
-import { bootEngine, dispatchGuiScriptFunction } from "../src/boot.js";
+import { bootEngine } from "../src/boot.js";
 import {
 	avatarTablesFromUnhardcoded,
 	findAvatarRow,
@@ -16,6 +16,7 @@ import {
 } from "../src/core/Avatars.js";
 import { CharAnimations, PaletteType } from "../src/core/CharAnimations.js";
 import { UNHARDCODED_PST, UNHARDCODED_PSTEE } from "../src/data/unhardcoded/index.js";
+import { dispatchGuiScriptFunction } from "../src/plugins/GUIScript/ScriptModules.js";
 
 test("AVT-1: side tables are read by row index, so repeated row names all count", () => {
 	const head = "2DA V1.0\n*\n";

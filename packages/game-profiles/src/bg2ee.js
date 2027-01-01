@@ -4,6 +4,8 @@
 import {
 	EE_BAR_FRAMES,
 	EE_CORRECTIONS,
+	EE_EXTRA_FONTS,
+	EE_FACE_SIZES,
 	EE_SLIDER_ENDS,
 	EE_TABLE_ALIASES,
 	label,
@@ -180,7 +182,8 @@ const bars = {
 export const bg2ee = Object.freeze({
 	tableAliases: EE_TABLE_ALIASES,
 	animationRates: true,
-	largeRealms: true,
+	extraFonts: EE_EXTRA_FONTS,
+	faceSizes: EE_FACE_SIZES,
 	extendedSpellControls: true,
 	effectColumns: 4,
 	fixedItemPicture: true,

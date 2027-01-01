@@ -11,11 +11,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { Region } from "@gemrb-js/formats/core/Region.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { Window } from "../src/core/GUI/Window.js";
 import { enterGame } from "../src/GUIScripts/iwd2/Game.js";
 import * as Iwd2 from "../src/GUIScripts/iwd2/MessageWindow.js";
 import * as Shared from "../src/GUIScripts/MessageWindow.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 /**
  * A facade good enough for Game.EnterGame: the three calls before the HUD, then a `loadWindow`

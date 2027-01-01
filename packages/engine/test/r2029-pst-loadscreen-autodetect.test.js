@@ -17,7 +17,6 @@ import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { getPlatformFilesystem, setPlatformFilesystem } from "@gemrb-js/formats/core/System/VFS.js";
-import { AUTODETECT_MODULES, resolveGuiScriptModule } from "../src/boot.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { viewAddAlias } from "../src/core/GUI/GUIScriptInterface.js";
 import { View } from "../src/core/GUI/View.js";
@@ -26,6 +25,7 @@ import { setTimerClock, timerCount, updateTimers } from "../src/core/Interface.j
 import { loadFileDict, resetAutodetectCommon } from "../src/GUIScripts/AutodetectCommon.js";
 import * as Iwd2LoadScreen from "../src/GUIScripts/iwd2/LoadScreen.js";
 import * as SharedLoadScreen from "../src/GUIScripts/LoadScreen.js";
+import { AUTODETECT_MODULES } from "../src/GUIScripts/modules.js";
 import { detect as detectPst, FILES as PST_FILES } from "../src/GUIScripts/pst/Autodetect.js";
 import * as PstLoadScreen from "../src/GUIScripts/pst/LoadScreen.js";
 import {
@@ -34,6 +34,7 @@ import {
 	getGameTypeHint,
 	resetGameTypeHint,
 } from "../src/plugins/GUIScript/GUIScript.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const { EndLoadScreen, LS_TYPE_LOADING, LS_TYPE_SAVING, LS_TYPE_UNLOADING, StartLoadScreen } =
 	PstLoadScreen;

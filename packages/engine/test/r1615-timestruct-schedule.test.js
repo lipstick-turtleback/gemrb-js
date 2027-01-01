@@ -7,7 +7,7 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { bg2TimeStruct, schedule, TimeStruct } from "../src/core/Core.js";
+import { defaultTimeStruct, schedule, TimeStruct } from "../src/core/Core.js";
 
 test("r1615 ReadGameTimeTable (Interface.cpp:896–917) maps gametime.2da rows into the TimeStruct", () => {
 	const t = new TimeStruct();
@@ -41,8 +41,8 @@ test("r1615 ReadGameTimeTable (Interface.cpp:896–917) maps gametime.2da rows i
 	assert.equal(t2.rounds_per_turn, 3, "7/2 truncates, not floors to 3.5");
 });
 
-test("r1615 bg2TimeStruct carries the measured BG2 gametime.2da values", () => {
-	const t = bg2TimeStruct();
+test("r1615 defaultTimeStruct carries the measured BG2 gametime.2da values", () => {
+	const t = defaultTimeStruct();
 	assert.equal(t.round_sec, 6);
 	assert.equal(t.round_size, 90);
 	assert.equal(t.rounds_per_turn, 10);
@@ -52,7 +52,7 @@ test("r1615 bg2TimeStruct carries the measured BG2 gametime.2da values", () => {
 });
 
 test("r1615 GetHour wraps unsigned over the day; Schedule offsets by half an hour (Core.cpp:201–217)", () => {
-	const t = bg2TimeStruct();
+	const t = defaultTimeStruct();
 	// hour = trunc(trunc(time/15) % 25920) / 300; hour_size = 4500 ticks
 	assert.equal(t.getHour(0), 0);
 	assert.equal(t.getHour(t.hour_size), 1);

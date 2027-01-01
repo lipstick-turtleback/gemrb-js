@@ -8,7 +8,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-	bg2TimeStruct,
+	defaultTimeStruct,
 	distance,
 	EARelationResult,
 	eaRelation,
@@ -149,7 +149,7 @@ test("EARelation matrix; non-actors are enemies (Core.cpp:221–252)", () => {
 });
 
 test("TimeStruct BG2 values + GetHour/Ticks2Ms (Interface.h:101–119, Interface.cpp:895–915)", () => {
-	const t = bg2TimeStruct();
+	const t = defaultTimeStruct();
 	assert.equal(t.round_sec, 6);
 	assert.equal(t.turn_sec, 60);
 	assert.equal(t.round_size, 90);
@@ -168,7 +168,7 @@ test("TimeStruct BG2 values + GetHour/Ticks2Ms (Interface.h:101–119, Interface
 });
 
 test("Schedule half-hour offset: bit 0 = 00:30–01:29 (Core.cpp:254–260, globals.h:150)", () => {
-	const t = bg2TimeStruct();
+	const t = defaultTimeStruct();
 	// game clock HH:MM → ticks = (HH*60+MM)*5*15
 	const ticks = (h, m) => (h * 60 + m) * 5 * 15;
 	assert.ok(schedule(1 << 0, ticks(0, 30), t), "00:30 → bit 0");

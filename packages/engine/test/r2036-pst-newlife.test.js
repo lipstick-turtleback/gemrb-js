@@ -12,12 +12,12 @@ import { BitOp } from "@gemrb-js/formats/core/globals.js";
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { addLogWriter, removeLogWriter } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { resolveGuiScriptModule } from "../src/boot.js";
 import { ButtonFlags, ButtonState } from "../src/core/GUI/Button.js";
 import { ControlAction } from "../src/core/GUI/Control.js";
 import { ModalShadow } from "../src/core/GUI/Window.js";
 import { loadCommonTables, resetCommonTables } from "../src/GUIScripts/CommonTables.js";
 import * as PstNewLife from "../src/GUIScripts/pst/NewLife.js";
+import { resolveGuiScriptModule } from "../src/plugins/GUIScript/ScriptModules.js";
 
 const {
 	acceptPress,

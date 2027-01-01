@@ -1,7 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 // Port deviation (owner request, IWDPLACE-1, IWDOPT-1). IWD:EE shares control
 // numbers with the other editions, but its art and string table are independent.
-import { EE_BAR_FRAMES, EE_CORRECTIONS, EE_TABLE_ALIASES, label, textBars } from "./ee.js";
+import {
+	EE_BAR_FRAMES,
+	EE_CORRECTIONS,
+	EE_EXTRA_FONTS,
+	EE_FACE_SIZES,
+	EE_TABLE_ALIASES,
+	label,
+	textBars,
+} from "./ee.js";
 
 // GUIOPT 10: the help hit area must always follow its caption. The auto-pause
 // columns start on different rows. Enhancements keeps eight rows: IWD:EE is not
@@ -93,7 +101,8 @@ export const iwdee = Object.freeze({
 	splitStealth: true,
 	fullResistances: true,
 	animationRates: true,
-	largeRealms: true,
+	extraFonts: EE_EXTRA_FONTS,
+	faceSizes: EE_FACE_SIZES,
 	extendedSpellControls: true,
 	effectColumns: 4,
 	fixedItemPicture: true,

@@ -178,7 +178,7 @@ the look only, never what is said:
 - a new game starts with the log open, five lines high (LOGOPEN-1, owner request). A save keeps the size it
   was saved with.
 
-The two fonts are `MESSAGE_LOG_FONTS` in `boot.js`. Without a TrueType face, and in the classic games,
+The two fonts are `EE_EXTRA_FONTS` in `game-profiles/src/ee.js`. Without a TrueType face, and in the classic games,
 the window keeps upstream's look.
 
 ## A game opens on a line of its own (LOADNOTE-1)

@@ -8,8 +8,9 @@
 // adapted files, override/bgee's single wildmag.2da, and the bg2 GUI scripts.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createResourceCache, GUI_SCRIPT_GAME_DIR, textEncodingLabelFor } from "../src/boot.js";
+import { createResourceCache, textEncodingLabelFor } from "../src/boot.js";
 import { detectGameType, readEngineMode } from "../src/core/Resources/game-sources.js";
+import { GUI_SCRIPT_GAME_DIR } from "../src/data/installations.js";
 // upstream's own files: the port's corrections for BG2:EE are not IWD:EE's (CREATUREART-1)
 import { UNHARDCODED_BG2EE } from "../src/data/unhardcoded/bg2ee.js";
 import { UNHARDCODED_BGEE } from "../src/data/unhardcoded/bgee.js";

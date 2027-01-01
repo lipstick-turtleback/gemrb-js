@@ -10,8 +10,8 @@ import { parseIds } from "@gemrb-js/formats/plugins/IDSImporter/IDSImporter.js";
 import { actionLinksBatch } from "../src/core/GameScript/ActionLinks.js";
 import {
 	Actor,
-	bg2TimeStruct,
 	DSF,
+	defaultTimeStruct,
 	GFFlags,
 	HCStrings,
 	IE,
@@ -56,7 +56,7 @@ function rt({ target = null, game = {}, features = [], time = 0, vars } = {}) {
 		matching: { getScriptableFromObject: () => target, game: { gameTime: time, ...game } },
 		variables: vars ?? mockVars(),
 		hasFeature: (f) => features.includes(f),
-		timeStruct: bg2TimeStruct(),
+		timeStruct: defaultTimeStruct(),
 		displayString: (t, s, f) => displayed.push([t, s, f]),
 		// core->GetAudioPlayback() / GetAudioSettings() (Actions.cpp:1933–1955)
 		audioSettings: {

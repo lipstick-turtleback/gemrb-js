@@ -4,6 +4,7 @@ import { bg2ee } from "./bg2ee.js";
 import { bgee } from "./bgee.js";
 import { iwd2 } from "./iwd2.js";
 import { iwdee } from "./iwdee.js";
+import { pstee } from "./pstee.js";
 
 /**
  * @typedef {object} GameProfile
@@ -16,7 +17,9 @@ import { iwdee } from "./iwdee.js";
  * @property {boolean} [postDialogue] party dismissal uses POST_DIALOG_FILE
  * @property {string} [countFont] action button count font
  * @property {boolean} [animationRates] use the game's movement INIs with its stock rate table
- * @property {boolean} [largeRealms] use the larger REALMS face
+ * @property {ReadonlyArray<{resref: string, fontName: string, pxSize: number, lineHeight?: number}>} [extraFonts] fonts that fonts.2da does not list
+ * @property {Readonly<Record<string, number>>} [faceSizes] TrueType face → its size in px, where fonts.2da's is wrong (TITLEFONT-1)
+ * @property {boolean} [smoothLetters] the game has picture fonts only: draw like letters in their places (OUTLINELETTERS-1)
  * @property {Record<string,number>} [dayParts] day and night token references
  * @property {boolean} [skillCaptions] take skill captions from skills.2da
  * @property {boolean} [splitStealth] separate hiding from moving silently
@@ -68,7 +71,7 @@ import { iwdee } from "./iwdee.js";
 /** @type {GameProfile} A game without a profile takes no correction. */
 const NONE = Object.freeze({ corrections: new Set() });
 
-const PROFILES = Object.freeze({ bg2ee, bgee, iwdee, iwd2 });
+const PROFILES = Object.freeze({ bg2ee, bgee, iwdee, iwd2, pstee });
 
 /** @returns {GameProfile} the profile of the running game */
 export function profileFor(type) {

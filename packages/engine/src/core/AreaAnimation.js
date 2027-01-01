@@ -27,7 +27,7 @@ import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
 import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
-import { bg2TimeStruct, schedule } from "./Core.js";
+import { defaultTimeStruct, schedule } from "./Core.js";
 import { VideoDriver } from "./Video/Video.js";
 
 /** ANI_PRI_BACKGROUND (AreaAnimation.h:18). */
@@ -59,7 +59,7 @@ export class AreaAnimation {
 	constructor(src = null, options = {}) {
 		this.getFactoryResource = options.getFactoryResource ?? (() => null);
 		this.getPalette = options.getPalette ?? (() => null);
-		this.timeStruct = options.timeStruct ?? bg2TimeStruct();
+		this.timeStruct = options.timeStruct ?? defaultTimeStruct();
 		/** Port addition (AREAFILM-1): (ref) => is there a film of this name, and the film itself. */
 		this.films = options.films ?? null;
 		this.isWaterFilm = false;

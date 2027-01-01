@@ -29,7 +29,8 @@ A correction that holds for every game belongs to none of them: it is written in
 | `bg2ee.js` | the measured places of BG2:EE                                                                                |
 | `bgee.js`  | the measured places of BG1:EE, and its numbers of texts                                                      |
 | `iwdee.js` | independent portraits, book grids, dialog insets, options and string numbers for IWD:EE                      |
-| `iwd2.js`  | the script heading and missing legacy scroll bar images                                                      |
+| `iwd2.js`  | the script heading, missing legacy scroll bar images and the smooth letters of its picture fonts             |
+| `pstee.js` | the fonts and rule corrections that Planescape: Torment EE shares; its windows are PST's own                 |
 
 The [IWD2 review](../../../../docs/engine/archive/audits/audit-iwd2-window-content-2026-12-27.md) identified two exceptions.
 CHUImporter.cpp:305–309 uses the supplied font. Only GUIREC 11 control 0x0fffffff substitutes NORMAL for GBTNSTD.
@@ -46,13 +47,27 @@ The shared code never asks for the game. It asks for the correction by its id, o
 
 ## To add a game
 
+A game has three places of its own. The shared engine gets no line for it, and `npm run check:games` holds that.
+
+| Place                                                                | What goes there                                                                                                                                          |
+| -------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`data/installations.js`](../../../engine/src/data/installations.js) | its type, its tables and overrides, the folder of its scripts, its number in `engine.lua`                                                                |
+| `GUIScripts/<game>/`                                                 | the scripts it has in place of the shared ones, listed in `modules.js` there and in [`GUIScripts/modules.js`](../../../engine/src/GUIScripts/modules.js) |
+| `game-profiles/src/<game>.js`                                        | everything measured or corrected for it, as data, listed in the [index](../../../game-profiles/src/index.js)                                             |
+
+A game that shares another's windows names that game's folder in `scripts` of its installation and needs no scripts of its own:
+IWD:EE does so with BG2's, and PST:EE with PST's. [`ScriptModules.js`](../../../engine/src/plugins/GUIScript/ScriptModules.js) looks a
+window up in the game's folder first and in the shared scripts second, as GUIScript.cpp:13241–13254 sets its path.
+
+Then find out what differs:
+
 1. `npm run chu:live -- --extended --root <game>` draws every page. Look at them beside those of BG2:EE.
 2. `npm run games:texts` lists the numbers in the scripts that are another text; `-- --find <words>` finds the right one.
 3. Write what differs into the profile, not into the script. A new kind of correction gets an id and a row in the ledger.
 4. Add the game to the test against the files: each number must be the same text, each moved control must exist and stay inside its window.
 
-`npm run check:games` refuses a further `isBG2EE`, `isBGEE` or `isIWDEE` in the shared scripts, an import of one game's
-profile from shared code, and an id that is asked for but in no profile, or the other way round.
+`npm run check:games` refuses a further `isBG2EE`, `isBGEE` or `isIWDEE` in the shared scripts, a further check for a family of games
+(`isAnyEE`, `isPST` …) outside them, an import of one game's profile, scripts or tables from shared code, and an id that is asked for but in no profile, or the other way round.
 
 ## Icewind Dale Enhanced Edition
 
