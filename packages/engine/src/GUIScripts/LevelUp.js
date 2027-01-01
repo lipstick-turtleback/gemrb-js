@@ -33,6 +33,7 @@ import {
 } from "../core/Spellbook.js";
 import { corrects, gameProfile, textRef } from "../games/index.js";
 import { applyNamedEffect, getPlayerStat } from "../plugins/GUIScript/GUIScript.js";
+import { coverArt } from "./ChuMeasures.js";
 import { getCommonTables } from "./CommonTables.js";
 import { isAnyEE, isBG1, isBG2, isIWD1, usesBG2GUI } from "./GameCheck.js";
 import { createView, deleteControl, ViewType } from "./GUIClasses.js";
@@ -198,6 +199,9 @@ function fillSkillRoom(window, profs, services) {
 		Log(LogLevel.ERROR, "LevelUp", "the place of the skills lacks a control");
 		return;
 	}
+	// IWD:EE's art has a frame around each skill (SKILLROOM-1).
+	const { skillRoom } = gameProfile(services);
+	if (skillRoom && window.background) window.setBackground(coverArt(window.background, skillRoom));
 	// BG1:EE's art has a post between the names and the buttons of the skills; the text ends before it.
 	const end = gameProfile(services).skillPost ?? bar.frame.x;
 	const frame = new Region(place.x, bar.frame.y, end - place.x - 6, bar.frame.h);
@@ -212,7 +216,9 @@ function fillSkillRoom(window, profs, services) {
 	if (heading) {
 		heading.setFrame(new Region(place.x + 3, heading.frame.y, frame.w, heading.frame.h));
 		heading.setAlignment(IE_FONT_ALIGN_LEFT | IE_FONT_ALIGN_MIDDLE);
-		heading.setText(services.getString(9466).toUpperCase()); // "Weapon Proficiencies"
+		// "Weapon Proficiencies", in the letters of the heading beside it
+		const text = services.getString(9466);
+		heading.setText(gameProfile(services).smallCapitals ? text : text.toUpperCase());
 	}
 	profs.describeIn(area);
 }

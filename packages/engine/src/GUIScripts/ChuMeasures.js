@@ -4,6 +4,7 @@
 import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point, Region } from "@gemrb-js/formats/core/Region.js";
+import { Sprite2D } from "@gemrb-js/formats/core/Sprite2D.js";
 import { gameProfile } from "../games/index.js";
 
 /**
@@ -37,6 +38,29 @@ export const captionRef = (game, chuName, windowId, controlId) =>
  */
 export const barPlace = (game, chuName, windowId, controlId) =>
 	gameProfile(game).bars?.[chuName.toUpperCase()]?.[`${windowId}:${controlId}`];
+
+/** The middle of the letters in a line of the font: between that of its capitals and that of its small letters. */
+function letterMiddle(font) {
+	const middle = (letter) => {
+		const { pos, size } = font.getGlyph(letter.charCodeAt(0));
+		return pos.y + size.h / 2;
+	};
+	return (middle("H") + middle("x")) / 2;
+}
+
+/**
+ * Port deviation (owner request, rule 25; PLANK-1): IWD:EE paints a plank behind the titles and names of its windows, and
+ * the file puts the labels up to 7 px beside its middle. The profile has the middles, measured in the art; the label moves
+ * until its letters stand there, whatever room its font leaves above and below them.
+ */
+export function placeOnPlank(game, label, chuName, windowId, controlId) {
+	const { font, frame } = label;
+	const id = controlId === 0x0fffffff ? -1 : controlId - 0x10000000;
+	const plank = gameProfile(game).planks?.[chuName.toUpperCase()]?.[`${windowId}:${id}`];
+	if (plank == null || !font) return;
+	const letters = frame.y + Math.trunc((frame.h - font.LineHeight) / 2) + letterMiddle(font);
+	label.setFrameOrigin(new Point(frame.x, frame.y + Math.round(plank - letters)));
+}
 
 /**
  * Port deviation (rule 25; SLIDERSPAN-1): the steps in the window files do not fit the bar. The full volume stood at 57% of
@@ -84,3 +108,27 @@ export function placePage(window, svc, page) {
  */
 export const barFrames = (game, image) =>
 	gameProfile(game).barFrames?.[String(image).toUpperCase()];
+
+/**
+ * Port addition (rule 25; SKILLROOM-1): a copy of a window's background with the place `to` covered by a plain piece of the
+ * same art that starts at `from`, `rows` high; a taller place takes that piece mirrored, so that no seam shows.
+ *
+ * @param {Sprite2D} art
+ * @param {{to: number[], from: number[], rows: number}} cover to: x, y, width, height; from: x, y
+ */
+export function coverArt(art, { to: [x, y, w, h], from: [fromX, fromY], rows }) {
+	const size = art.format?.Bpp;
+	if (!size || !ArrayBuffer.isView(art.pixels)) {
+		Log(LogLevel.WARNING, "ChuMeasures", "CoverArt: the background has no pixels to copy");
+		return art;
+	}
+	const pitch = art.pitch || art.Frame.w * size;
+	const { buffer, byteOffset, byteLength } = art.pixels;
+	const pixels = new Uint8Array(buffer, byteOffset, byteLength).slice();
+	for (let row = 0; row < h; row++) {
+		const at = row % (rows * 2);
+		const source = (fromY + (at < rows ? at : rows * 2 - 1 - at)) * pitch + fromX * size;
+		pixels.copyWithin((y + row) * pitch + x * size, source, source + w * size);
+	}
+	return new Sprite2D(art.Frame, pixels, art.format, pitch);
+}

@@ -542,9 +542,11 @@ test("HIDDENOPT-1: two columns with headings, values before names, nothing on to
 	const { label, value } = row("Lock the zoom");
 	assert.ok(value.frame.x + value.frame.w < label.frame.x);
 	assert.ok(Math.abs(value.frame.y - label.frame.y) <= 5);
-	// HIDDENOPT-4: a gem is 28 pixels high, and the next row may not cover its tip
-	assert.equal(value.frame.h, 28);
-	assert.equal(row("Hit points over heads").value.frame.y - value.frame.y, value.frame.h);
+	// HIDDENOPT-3: the whole picture of a gem is drawn, 32 pixels with an empty edge of two (HIDDENOPT-4)
+	assert.equal(value.frame.h, 32);
+	assert.ok(row("Hit points over heads").value.frame.y - value.frame.y >= value.frame.h - 4);
+	const middle = ({ y, h }) => y + h / 2;
+	assert.ok(Math.abs(middle(value.frame) - middle(label.frame)) <= 2);
 	const places = labels.map(({ control: { frame } }) => `${frame.x > 512},${frame.y}`);
 	assert.equal(new Set(places).size, places.length);
 	const alone = at("Better left alone").y;

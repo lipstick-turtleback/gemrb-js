@@ -786,7 +786,8 @@ const ROW = Object.freeze({
 	VALUE_W: 46,
 	GAP: 4,
 	LABEL_W: 250,
-	CHECK_Y: -2,
+	CHECK_Y: -4,
+	CHECK_H: 32,
 	TEXT_X: 6,
 	TEXT_Y: 7,
 });
@@ -828,7 +829,7 @@ export function addKeyControls(window, row, position, offset, introText, svc = {
 	let valueCtrl;
 	if (control === "checkbox") {
 		const y = position.y + ROW.CHECK_Y;
-		if (!createButton(window, secondID, position.x, y, 40, ROW.H, svc)) {
+		if (!createButton(window, secondID, position.x, y, 40, ROW.CHECK_H, svc)) {
 			Log(LogLevel.ERROR, "GUIOPTExtra", "AddKeyControls: checkbox {} is missing", secondID);
 			return label;
 		}

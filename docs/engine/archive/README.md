@@ -5,7 +5,6 @@ Older decisions, and audit reports whose findings are recent. Current work lives
 
 ## Recent audits
 
-- [The windows of IWD:EE, one by one](audits/audit-iwdee-windows-2027-01-01.md)
 - [The zones of IWD:EE, the game-specific code in the core, and the UI](audits/audit-iwdee-zones-generic-ui-2026-12-30.md)
 - [IWD2 window resources and content](audits/audit-iwd2-window-content-2026-12-27.md)
 - [IWD2 display and CHU review](audits/audit-iwd2-display-2026-12-27.md)
@@ -82,3 +81,4 @@ first:
 - [2026-12-27 to 2026-12-29](decisions/2026-12-27-to-2026-12-29.md) — IWD2's display and windows, the independent profiles, the first sessions in all three EE games, the 0.9.6 rebase and the shops, moved out on 2026-12-30
 - [2026-12-24 to 2026-12-27](decisions/2026-12-24-to-2026-12-27.md) — the edge scroll, the demo's last fixes, the films, the area gate and the first CHU measure, moved out on 2026-12-31
 - [2026-12-30](decisions/2026-12-30.md) — the slot-mask filter, mouse-wheel zoom, the release tags, game identity apart from shared window files, the zone gate, the clock, the chapter tables and the zone-script check, moved out on 2026-12-31
+- [2026-12-30, the second half](decisions/2026-12-30-second-half.md) — the saves and load screens of IWD:EE, the load bar of BG2:EE and dimmed replies, moved out on 2027-01-01

@@ -163,7 +163,8 @@ of Gameplay and Feedback. The version text of the menu stands above the ring, no
 
 A test looks through the engine for a reader of every option that can be changed.
 
-Rows are 28 pixels high, the height of the gems' art, so no gem covers the tip of the one above (HIDDENOPT-4).
+Rows are 28 pixels high, the height of a gem, so no gem covers the tip of the one above (HIDDENOPT-4). Its picture is 32 pixels high, with an
+empty edge, and so is its control, or the lower tip is cut off (HIDDENOPT-3).
 
 Two more deviations (rule 25):
 

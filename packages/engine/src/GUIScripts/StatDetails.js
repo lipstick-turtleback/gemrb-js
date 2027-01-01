@@ -103,7 +103,9 @@ function weaponName(pc, report, svc) {
 
 /** The four boxes: the text of the two values upstream lacks, and the lines of each box. */
 export function statDetails(pc, svc) {
-	const caption = (ref) => svc.getString(textRef(svc, ref));
+	// The text of IWD:EE has "miscellaneous" in small letters, among lines that begin with a capital.
+	const caption = (ref) =>
+		svc.getString(textRef(svc, ref)).replace(/^\p{Ll}/u, (letter) => letter.toUpperCase());
 	const lines = (rows) =>
 		rows
 			.filter(([, value]) => value !== 0 && value !== undefined)

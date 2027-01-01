@@ -12,7 +12,7 @@ import { LogLevel } from "@gemrb-js/formats/core/Logging/Logger.js";
 import { log as Log } from "@gemrb-js/formats/core/Logging/Logging.js";
 import { Point } from "@gemrb-js/formats/core/Region.js";
 import { IE } from "@gemrb-js/formats/includes/ie_stats.js";
-import { ButtonFlags, ButtonState } from "../core/GUI/Button.js";
+import { ButtonFlags, ButtonImage, ButtonState } from "../core/GUI/Button.js";
 import { ControlAction } from "../core/GUI/Control.js";
 import { GEM_KEY } from "../core/GUI/EventMgr.js";
 import { getGuiDictionary } from "../core/GUI/GUIScriptInterface.js";
@@ -82,12 +82,19 @@ export function onLoad(svc) {
 				// Shaman under Barbarian. Deriving the slot from the previous (already shifted)
 				// button gives upstream's exact numbers on BG2:EE and the free slot on IWD:EE;
 				// without a previous button the literal stays.
-				const prev = classWindow.getControl(classControlId(j - 1))?.frame;
+				const above = classWindow.getControl(classControlId(j - 1));
+				const prev = above?.frame;
 				const [x, y, w, h] = prev
 					? [prev.x, prev.y + prev.h + 1, prev.w, prev.h]
 					: [22, 416, 340, 32];
 				button = createButton(classWindow, j + 7, x, y, w, h, svc);
-				setSprites(svc, button, "guichlng", 0, 0, 1, 2, 3);
+				// Port deviation (rule 25; SHAMANPLATE-1): upstream gives it GUICHLNG (GUICG2.py:47), which is
+				// the plate of this page in BG2:EE only. The button above has the right one in every game.
+				const plate = above?.buttonImages;
+				if (plate?.[ButtonImage.Unpressed])
+					for (const type of ["Unpressed", "Pressed", "Selected", "Disabled"])
+						button.setImage(ButtonImage[type], plate[ButtonImage[type]]);
+				else setSprites(svc, button, "guichlng", 0, 0, 1, 2, 3);
 				// Port deviation (rule 25; SHAMAN-1): the window file gives its buttons capitals
 				// (CHUImporter.cpp:76); upstream forgets them on the button it adds.
 				button.setFlags(ButtonFlags.PICTURE | ButtonFlags.CAPS, BitOp.OR);

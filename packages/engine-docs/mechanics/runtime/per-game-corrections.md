@@ -42,6 +42,11 @@ The shared code never asks for the game. It asks for the correction by its id, o
 - `corrects(svc, "GRIDBAR-1")`: does this game take it? The id is that of the [ledger](../../../../docs/engine/found-issues-archive.md).
 - `placePage(window, svc, "inventory")` moves the controls that the profile lists for that page. All places count from the corner of the window, also that of a scroll bar inside a text.
 - `bars` of the profile: the place of a scroll bar that the window file puts on the frame. The loader of the windows asks for it (`barPlace`), so the text beside the bar adapts and no page needs a call. This is the way for a bar; `placePage` is for pages whose texts move too.
+- `planks` of the profile: the middle of the plank that the art paints behind a title or a name. The label moves until its letters stand
+  there (`placeOnPlank`, PLANK-1). The middle of the letters is asked of the font: halfway between that of a capital and that of a small letter.
+  `tools/chu-planks.mjs` measures the art of IWD:EE and writes the list.
+- `skillRoom`: the frames that the art paints around the skills on the level-up page. A class without skills gets the text on its weapons there,
+  over a plain piece of the same art (`coverArt`, SKILLROOM-1).
 - `textRef(svc, 34586)`: the scripts name texts by BG2's numbers; this gives the game's own (BGEE-TEXT-1). Only for numbers in the code. One from a file of the game is right already.
 - `gameProfile(svc).levelUpShift` and its like: a measured number. The [typedef](../../../game-profiles/src/index.js) explains each.
 

@@ -438,6 +438,7 @@ export const bgee = Object.freeze({
 	barMiddles: { levelUp: 219, creation: 39 },
 	levelUpShift: -17,
 	skillPost: 865,
+	prologue: 16202,
 	bookStrip: { left: 80, width: 710, row: 648 },
 	portraits,
 	customPortraitTexts,

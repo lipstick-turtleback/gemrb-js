@@ -96,6 +96,13 @@ for (const [game, install, literal] of [
 		const frames = classControlIds.map((id) => [id, cls.getControl(id)?.frame]);
 		for (const [id, f] of frames) assert.ok(f, `class button ${id} exists`);
 		const shaman = cls.getControl(18);
+		const plate = (button) => button.buttonImages.slice(0, 4);
+		assert.ok(plate(shaman)[0]);
+		assert.deepEqual(
+			plate(shaman),
+			plate(cls.getControl(17)),
+			"the plate of the page (SHAMANPLATE-1)",
+		);
 		if (literal) {
 			const f = shaman.frame;
 			assert.deepEqual([f.x, f.y, f.w, f.h], [22, 416, 340, 32], "upstream's literal slot");

@@ -751,6 +751,7 @@ export {
 	barFrames,
 	barPlace,
 	captionRef,
+	placeOnPlank,
 	sliderStep,
 	textInset,
 } from "./GUIScripts/ChuMeasures.js";

@@ -1914,6 +1914,7 @@ export function bindStoreDonateWindow(win, footer, svc) {
 	const session = storeSession;
 	const { getString } = svc;
 	viewAddAlias(win, "WINDONAT", 0, false);
+	placePage(win, svc, "storeDonate");
 	const textarea = win.getControl(0);
 	const graphics = win.getControl(10);
 	const donate = win.getControl(3);
@@ -2359,6 +2360,7 @@ export function bindStoreRentWindow(win, footer, svc) {
 	const roomNames = pst ? roomNamesPST : roomNamesClassic;
 	const roomDesc = pst ? roomDescPST : roomDescClassic;
 	viewAddAlias(win, "WINRENT", 0, false);
+	placePage(win, svc, "storeRooms");
 	const rentBtn = win.getControl(pst ? 8 : 11);
 	const rentTA = win.getControl(pst ? 9 : 12);
 	const rentLbl = win.getControl(pst ? 0x1000000c : 0x1000000d);

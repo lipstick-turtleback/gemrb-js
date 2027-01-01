@@ -47,6 +47,8 @@ import { pstee } from "./pstee.js";
  * @property {Readonly<Record<string, {trough: number, slider: number}>>} [barFrames] picture file of a scroll bar → its rod and knob
  * @property {Readonly<Record<string, Record<string, number[]>>>} [bars] window file → "window:scroll bar" → its place:
  *   x, y, height, in the window (BARPLACE-1)
+ * @property {Readonly<Record<string, Record<string, number>>>} [planks] window file → "window:label" → y of the middle of
+ *   the plank painted behind that label (PLANK-1)
  * @property {Readonly<Record<string, number>>} [sliderEnds] bar → the last place of its knob
  * @property {Readonly<Record<string, number[]>>} [portraits] frame → its opening, x, y, width, height
  * @property {Readonly<Record<string, object[]>>} [customPortraitTexts] window file → the page's explanations
@@ -69,6 +71,10 @@ import { pstee } from "./pstee.js";
  * @property {number} [versionRise] how far above the foot of the start windows the version stands
  * @property {Readonly<{levelUp: number, creation: number}>} [barMiddles] the middle of the black bar over the points
  * @property {number} [levelUpShift] how far the list of weapons moves on the level-up page (POINTBAR-1)
+ * @property {{to: number[], from: number[], rows: number}} [skillRoom] the frames of the skills on the level-up page, and the
+ *   plain piece of its art that covers them under the description of a weapon (SKILLROOM-1)
+ * @property {number} [prologue] the name of chapter 0 in the journal (PROLOGUE-1)
+ * @property {boolean} [smallCapitals] the headings of the pages are in capitals of two sizes
  * @property {number} [skillPost] x of the post in the picture of the level-up page, between the names and the buttons of the skills
  * @property {Readonly<{left: number, width: number, row: number}>} [bookStrip] the paper strip of the mage book
  * @property {readonly number[]} [hints] the hints of the load screen, where the table names other texts (LOADHINT-1)

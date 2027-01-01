@@ -647,6 +647,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 			else align |= IE_FONT_ALIGN_MIDDLE;
 			ctrl.setAlignment(align);
 			if (j & 1) ctrl.setFlags(LabelFlags.UseColor, BitOp.OR);
+			services.placeLabel?.(ctrl, chu.name, w.windowId, c.controlId); // PLANK-1
 			// CHUImporter.cpp:299–314 reads the RGB bytes and forces both colors opaque.
 			const fg = c.textColour ?? 0;
 			const bg = c.backgroundColour ?? 0;

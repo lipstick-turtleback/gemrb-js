@@ -11,6 +11,7 @@ import {
 	textBars,
 } from "./ee.js";
 import { CREATURES_IWDEE, STANCES_IWDEE } from "./iwdee-creatures.js";
+import { PLANKS_IWDEE } from "./iwdee-planks.js";
 import { SURGE_TEXTS_IWDEE } from "./surge-texts.js";
 
 /**
@@ -149,7 +150,8 @@ export const iwdee = Object.freeze({
 	// IWDDIAL-1: the rectangular hour image protrudes behind the round face.
 	selfContainedClock: true,
 	corrections: new Set([
-		...EE_CORRECTIONS.filter((id) => id !== "BOOKLABEL-1"),
+		// CGTITLE-1: here the other titles of the creation are not in capitals.
+		...EE_CORRECTIONS.filter((id) => id !== "BOOKLABEL-1" && id !== "CGTITLE-1"),
 		"BG2PAGES-1",
 		"CGPOS-2",
 		"IWDPORT-1",
@@ -194,6 +196,7 @@ export const iwdee = Object.freeze({
 		GUICG: { "7:40": [806, 100, 440], "18:5": [804, 445, 150] },
 		GUIREC: { "19:5": [804, 445, 150] },
 	},
+	planks: PLANKS_IWDEE,
 	textMargins: {
 		GUIOPT: {
 			"6:33": help,
@@ -256,8 +259,19 @@ export const iwdee = Object.freeze({
 			[label(42), 719, 66, 108, 42],
 			[label(46), 469, 119, 358, 20],
 		],
-
-		menu: [[label(11), null, 130]],
+		// STOREGOLD-1: the numbers ended on the frame around them.
+		storeIdentify: [[label(1), 719, 72, 100]],
+		storeCures: [[label(1), 719, 72, 100]],
+		storeDrinks: [[label(18), 719, 72, 100]],
+		storeDonate: [[label(8), 700, 75, 100]],
+		storeRooms: [
+			[label(9), 724, 71, 100],
+			[label(13), 724, null, 110],
+		],
+		menu: [
+			[label(3), null, 99],
+			[label(11), null, 127],
+		],
 		extras: [[3, 125, 70, 407, 68]],
 		gameplay,
 		voices,
@@ -272,7 +286,7 @@ export const iwdee = Object.freeze({
 		enhancements: switches(true),
 		sound: [[13, 282, 406]],
 		journal: [
-			[5, 388, 114, 144, 28],
+			[5, 321, 103, 222, 40],
 			[label(10), 321, 103, 222, 40],
 		],
 		inventory: textBars(
@@ -301,6 +315,9 @@ export const iwdee = Object.freeze({
 	mageSlots: 32,
 	versionRise: 54,
 	barMiddles: { creation: 39, levelUp: 195 },
+	smallCapitals: true,
+	prologue: 16202,
+	skillRoom: { to: [571, 265, 420, 205], from: [571, 490], rows: 190 },
 	levelUpShift: -21, // POINTBAR-1: keep the proficiency bar clear of the vertical frame.
 	unusedVideo: [
 		[3, label(1), 37, 17203, "Set the brightness on your screen."],

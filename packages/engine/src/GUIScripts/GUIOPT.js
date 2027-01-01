@@ -332,6 +332,8 @@ export function openGameplayOptions(svc) {
 		// Port addition (HEADLINE-1): GUIOPT.CHU hangs these four captions under their sliders.
 		for (const id of [0x10000007, 0x10000008, 0x10000009, 0x1000000c])
 			window.getControl(id)?.setAlignment(IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_MIDDLE);
+		// The file centers this one caption in a column of right-aligned ones (HEADLINE-1).
+		window.getControl(0x10000036)?.setAlignment(IE_FONT_ALIGN_RIGHT | IE_FONT_ALIGN_MIDDLE);
 	}
 	optCheckbox(window, controls, {
 		id: 14,
