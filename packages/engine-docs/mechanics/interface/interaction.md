@@ -470,6 +470,22 @@ a live area and an input device; `packages/engine-docs/test/world/doors.md`'s te
 door share through the same synthetic seam. A real click end-to-end stays a
 host/e2e concern (rule 8: e2e is skipped until full code parity).
 
+## Lists and items in a page (PAGESTILL-1, WHEELLIST-1, DRAGTWICE-1, DRAGDROP-1)
+
+- **A page stands still.** Upstream gives every window a bar of its own as soon as its content is taller than it
+  (`ScrollView.cpp:178–202`), and the content only grows: one control that stood outside for a moment is enough. Then the wheel and
+  a drag moved all controls away from the picture behind them. A window read from a game's file is drawn for its exact size, so
+  here it never scrolls as a whole.
+- **The wheel moves a list.** Over a page it goes to the bar beside the pointer, at most 250 points away and at the same
+  height, one row at a time. Upstream scrolls the window instead, so the items in a shop, a container or on the ground
+  moved only by their bar. A page with an event proxy (`SetEventProxy`) gives the wheel to that, as before.
+- **An item can be dragged again and again.** `Control::DragOperation` picks the item up in a timer (`Control.cpp:234–251`) and
+  keeps the timer after it ran. The next drag from that place was refused, and its release taken for a click. A drop in the same
+  sweep as the pick-up found an empty hand. Both are mended in the control.
+- **Icewind Dale II** binds its slots to the variable `ItemButton` (`iwd2/GUIINV.py:117`), and a control takes only what comes from
+  one of the same variable (`Control.cpp:253–263`): nothing could be dragged to the ground or onto the figure. Its slots have no
+  variable here. Its list of the ground also took the last row for its position (`:146`) and jumped there with every item.
+
 ## What stands on a portrait (PORTRAITFLAG-1)
 
 The EE games print `hit points/maximum` in the top row, a port addition (`PortraitWindow.js` `addHPLabel`). Upstream

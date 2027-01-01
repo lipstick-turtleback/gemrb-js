@@ -139,7 +139,7 @@ export function revertPress(svc) {
 export function bioCancelPress(svc) {
 	svc.SetToken("BIO", bioData);
 	if (bioWindow)
-		bioWindow.close(); // Window.Close → Window::Close (Window.js:939)
+		bioWindow.close(); // Window.Close → Window::Close (Window.js:983)
 	else Log(LogLevel.WARNING, "iwd2/CharGen9", "BioCancelPress: no bio window to close");
 }
 
@@ -147,7 +147,7 @@ export function bioCancelPress(svc) {
 export function bioDonePress(svc) {
 	svc.SetToken("BIO", editControl?.queryText?.() ?? "");
 	if (bioWindow)
-		bioWindow.close(); // Window.Close → Window::Close (Window.js:939)
+		bioWindow.close(); // Window.Close → Window::Close (Window.js:983)
 	else Log(LogLevel.WARNING, "iwd2/CharGen9", "BioDonePress: no bio window to close");
 }
 

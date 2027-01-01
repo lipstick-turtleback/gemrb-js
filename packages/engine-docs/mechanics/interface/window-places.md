@@ -24,7 +24,7 @@ its parts (`Button.cpp:199–222`). In BG1:EE armor stood low and to the right. 
 puts its middle in the middle of the control, in the inventory and in shops.
 
 **No painted first letter.** `TextArea.cpp:478–509` begins a plain text with a letter of the capitals font, where the window file names one: BG1:EE's item page had a large
-green P. The Enhanced Editions' other pages name none. `TextArea.capital` is off in all three, and the font stays for the signs in a record.
+green P. The Enhanced Editions' other pages name none, Icewind Dale II's chapters have a golden one. `TextArea.capital` is off in every game (owner request), and the font stays for the signs in a record.
 
 **The name (ITEMNAME-1).** It stands alone in the middle of the second plank, in the large letters of the question boxes if it fits and in those of the text
 if not. In BG1:EE and BG2:EE the small icon beside it is gone, since the large drawing shows the same item; an item without a drawing has its icon in

@@ -78,6 +78,56 @@ test("IWD2: from the menu through a party, a level and a fight", { skip }, async
 	await select(twoWeapons);
 	assert.ok(barButton(1)?.actions.size > 0, "the weapon in the bar can be pressed");
 
+	// the inventory with a real mouse: it stands still, and everything can go to the ground and back
+	await select(pcs[0]);
+	await player.key("KeyI", "i");
+	await player.wait(10);
+	const bag = svc.getView("WIN_INV", 0);
+	assert.ok(bag?.isVisible(), "the inventory is open");
+	const spot = (id) => {
+		const view = bag.getControl(id);
+		const { x, y } = view.convertPointToWindow({ x: 0, y: 0 });
+		const { w, h } = view.frame;
+		return { x: bag.frame.x + x + (w >> 1), y: bag.frame.y + y + (h >> 1) };
+	};
+	const pile = () => pcs[0].getCurrentArea().getPile(pcs[0].Pos);
+	const lying = () => pile()?.inventory.getSlotCount() ?? 0;
+	const still = (label) => {
+		assert.equal(bag.contentView.frame.y, 0, `${label}: the page stands still`);
+		assert.equal(bag.vscroll?.isVisible() ?? false, false, `${label}: no bar over the page`);
+	};
+	for (const again of ["once", "twice"]) {
+		await player.drag(spot(101), spot(81)); // her staff to the ground (DRAGDROP-1)
+		await player.wait(4);
+		assert.equal(lying(), 1, `dropped ${again}`);
+		await player.drag(spot(68), spot(101)); // and back, from the same place (DRAGTWICE-1)
+		await player.wait(4);
+		assert.equal(lying(), 0, `taken back ${again}`);
+	}
+	await player.drag(spot(101), spot(81));
+	const [first] = Array.from({ length: 1 }, () => pile().inventory.getSlotItem(0));
+	for (let i = 0; i < 8; i++)
+		pile().inventory.addItem(Object.assign(Object.create(Object.getPrototypeOf(first)), first));
+	await player.drag(spot(103), spot(81)); // the page reads the pile again
+	await player.wait(4);
+	assert.match(
+		bag.getControl(0x10000042).text,
+		/\d+\/\d+/,
+		"PAGEOWN-1: the game's own page shows the weight",
+	);
+	const row = () => svc.getVar("TopIndex");
+	assert.equal(row(), 0, "GROUNDLIST-1: the list stays at its first row");
+	await player.wheel(spot(68), 1);
+	await player.wait(3);
+	assert.equal(row(), 1, "the wheel moves the list");
+	still("the wheel over the ground");
+	await player.wheel(spot(84), 3);
+	await player.drag(spot(84), spot(50));
+	await player.wait(3);
+	still("the wheel and a drag over the portrait");
+	await player.key("KeyI", "i");
+	await player.wait(5);
+
 	// a sorcerer's second level brings no spell, and still ends (LUNOSPELL-1)
 	const vraedna = pcs.find((pc) => pc.getName() === "Vraedna");
 	vraedna.setBase(IE.IE_XP, vraedna.getStat(IE.IE_XP) + 3000);

@@ -411,3 +411,27 @@ test("DragDropCreate fires on the installed timer clock (Control.cpp:234–252)"
 		setTimerClock(null);
 	}
 });
+
+test("DRAGTWICE-1: a control can be dragged from again, and a quick drop comes after the pick-up", () => {
+	const clock = 1000;
+	setTimerClock(() => clock);
+	try {
+		const order = [];
+		const source = new Control(new Region(0, 0, 10, 10));
+		const dest = new Control(new Region(20, 0, 10, 10));
+		source.setAction(ControlAction.DragDropCreate, () => order.push("lift"));
+		dest.setAction(ControlAction.DragDropDest, () => order.push("drop"));
+		const slow = source.dragOperation();
+		updateTimers(clock);
+		slow.dropView = dest;
+		slow.dispose();
+		const quick = source.dragOperation();
+		assert.ok(quick, "the slot is not busy with the drag before");
+		quick.dropView = dest;
+		quick.dispose();
+		updateTimers(clock);
+		assert.deepEqual(order, ["lift", "drop", "lift", "drop"]);
+	} finally {
+		setTimerClock(null);
+	}
+});

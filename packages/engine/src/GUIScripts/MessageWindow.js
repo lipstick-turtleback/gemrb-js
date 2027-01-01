@@ -201,9 +201,6 @@ export function styleMessageArea(area, svc) {
 	if (area.style) return true; // the HUD mount binds the same window again
 	let gap = ""; // an empty line that waits for the message after it
 	let filled = false; // the last message was a `[p]`, which takes its line to the end
-	// Port deviation (rule 25; LOGCAP-1): the window files still name a large green letter for the start of a plain
-	// line, as in "Game loaded.". The Enhanced Editions draw none, and lines with a speaker never had one.
-	area.capital = false;
 	area.wholeLines = false; // the log scrolls by itself while it is read
 	area.style = {
 		markup: (line) => {

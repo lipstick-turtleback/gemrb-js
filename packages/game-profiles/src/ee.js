@@ -42,7 +42,6 @@ export const EE_CORRECTIONS = Object.freeze([
 	"NAMEFONT-1",
 	"NOTEDATE-1",
 	"PALTURN-1",
-	"PLAINSTART-1",
 	"POINTROWS-1",
 	"PORTNOW-1",
 	"PORTTITLE-1",

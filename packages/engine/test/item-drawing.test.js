@@ -5,6 +5,7 @@ import test from "node:test";
 import { Region } from "@gemrb-js/formats/core/Region.js";
 import { profileFor } from "@gemrb-js/game-profiles";
 import { Button, ButtonFlags } from "../src/core/GUI/Button.js";
+import { TextArea } from "../src/core/GUI/TextArea.js";
 import { centerDrawing } from "../src/GUIScripts/ChuMeasures.js";
 
 /** A picture of 100 × 100 that is painted only inside the box [x, y, w, h]. */
@@ -50,8 +51,8 @@ test("an item without a drawing leaves the control alone", () => {
 	assert.deepEqual([button.frame.x, button.frame.y], [1, 2]);
 });
 
-test("no Enhanced Edition starts a text with a painted letter", () => {
+test("no game starts a text with a painted letter, and the Enhanced Editions centre the drawing", () => {
+	assert.equal(new TextArea(new Region(0, 0, 9, 9)).capital, false);
 	for (const game of ["bgee", "bg2ee", "iwdee"])
-		for (const id of ["PLAINSTART-1", "ITEMART-1"])
-			assert.ok(profileFor(game).corrections.has(id), `${game} ${id}`);
+		assert.ok(profileFor(game).corrections.has("ITEMART-1"), game);
 });

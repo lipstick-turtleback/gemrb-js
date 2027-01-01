@@ -77,6 +77,7 @@ test("DidFocus/DidUnFocus reach the text container only when editable (TextArea.
 test("A cap font turns the first glyph into an initials span (TextArea.cpp:478–510)", () => {
 	const caps = new Font(null, 16, 12);
 	const area = makeTextArea(new Region(0, 0, 200, 60), caps);
+	area.capital = true; // no game asks for it (PLAINSTART-2)
 	area.appendText("  AA");
 	// The cap run is its own TextSpan carrying the initials font (the upstream
 	// TextAttributes::SwapFonts result); plain runs carry no font (:470–502).

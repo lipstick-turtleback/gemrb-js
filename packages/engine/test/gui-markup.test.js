@@ -147,6 +147,7 @@ test("TextArea reserves the authored drop cap height and gutter when lines wrap"
 		pixels: new Uint8Array(7 * 22 * 4).fill(255),
 	});
 	const area = new TextArea(new Region(0, 0, 30, 90), font, initials);
+	area.capital = true;
 	area.appendText("A abc abc abc abc abc");
 	const [cap, body] = area.textContainer.layout;
 	assert.equal(cap.content.layoutFont(), initials);
@@ -176,6 +177,7 @@ test("a first letter one pixel above the line height leaves the lines below it a
 	])
 		initials.createGlyphForCharSprite(chr.charCodeAt(0), { Frame: { w: 10, h, y: 11 } });
 	const area = new TextArea(new Region(0, 0, 200, 90), font, initials);
+	area.capital = true;
 	for (const line of ["Gender: Male\n", "Race: Elf\n", "Class: Fighter\n"]) area.appendText(line);
 	const caps = area.textContainer.layout.filter(({ content }) => content.layoutFont() === initials);
 	assert.deepEqual(

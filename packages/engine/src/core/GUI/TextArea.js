@@ -319,8 +319,11 @@ export class TextArea extends Control {
 		 *   optionPrefix?: (number: number) => string,
 		 *   middle?: { font: object, margin: number } } | null} */
 		this.style = null;
-		/** Port addition (PLAINSTART-1): whether a plain text starts with a letter of the capitals font. */
-		this.capital = true;
+		/**
+		 * Whether a plain text starts with a large painted letter of the capitals font. Port deviation (owner request, rule 25;
+		 * PLAINSTART-1): in no game. The font stays, for the signs in a record.
+		 */
+		this.capital = false;
 		/** Port addition (WHOLELINES-1): whether a line that is not wholly in the box stays away. */
 		this.wholeLines = false;
 		this.values = [];

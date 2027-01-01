@@ -23,8 +23,8 @@ the player's own files (full statement: [README](README.md#why-this-exists--pres
   `@grb/sim` and the `@grb/core` package are retired (the `_archive_/` tree
   that held the sim, old web UI and e2e was deleted after `26dbfabf`); see [`core-absorption-audit.md`](https://github.com/lipstick-turtleback/gemrb-js/blob/eb7337ec3/docs/engine/archive/core-absorption-audit.md).
 - **BG2:EE and BG1:EE.** (owner directive, 2026-12-23; BG1:EE with Siege of Dragonspear since 2026-12-27) IWD:EE comes after them. IWD2
-  and PST:EE are deferred until BG2:EE is complete and polished: no round is spent on
-  them, and what is ported for them stays working. What is special to one
+  is being made playable (owner directive, 2027-01-02). PST:EE is deferred: no round is spent on
+  it, and what is ported for it stays working. What is special to one
   game goes in its [profile](packages/engine-docs/mechanics/runtime/per-game-corrections.md), never in shared code. The stock game files with
   their normal **CHU UI and UI scripts** are the parity target for all UI/UX,
   cursor, CHU, window-layout and button-behaviour checks; classic BG2 and the

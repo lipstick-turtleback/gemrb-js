@@ -694,3 +694,7 @@ test("UseContainer refuses without an armed container or a close approach and sa
 	assert.equal(sender.released, 2);
 	assert.deepEqual(far.lines, ["WARNING [GameScript] Could not get close enough to container!"]);
 });
+
+test("IWD2JOIN-1: the script that lets others join again finds an action", () => {
+	assert.equal(typeof handler("resetjoinrequests"), "function");
+});

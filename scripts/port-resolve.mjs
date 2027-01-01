@@ -126,15 +126,15 @@ export const FOLDED = {
 	// helper would only split an already-read law (audit-gui-seams-2026-12-07.md,
 	// r1930 seam census).
 	"core/GUI/Window.cpp:DispatchMouseMotion":
-		"inline in Window.dispatchEvent's MouseMove arm — MouseLeave/MouseEnter around the move, the drag-radius and buttonState test, the drag-op start, hoverView last (Window.js:677–701; Window.cpp:364–389)",
+		"inline in Window.dispatchEvent's MouseMove arm — MouseLeave/MouseEnter around the move, the drag-radius and buttonState test, the drag-op start, hoverView last (Window.js:720–744; Window.cpp:364–389)",
 	"core/GUI/Window.cpp:DispatchMouseDown":
-		"inline in Window.dispatchEvent's MouseDown arm — Focus only for GEM_MB_ACTION outside IgnoreEvents, TrySetFocus, MouseDown, then trackingView/dragOrigin (Window.js:651–667; Window.cpp:391–404)",
+		"inline in Window.dispatchEvent's MouseDown arm — Focus only for GEM_MB_ACTION outside IgnoreEvents, TrySetFocus, MouseDown, then trackingView/dragOrigin (Window.js:694–710; Window.cpp:391–404)",
 	"core/GUI/Window.cpp:DispatchMouseUp":
-		"inline in Window.dispatchEvent's MouseUp arm — accepted drop first, then the tracked view (identity or TracksMouseDown), else the target, then #endDrag + trackingView = NULL (Window.js:707–753; Window.cpp:406–422)",
+		"inline in Window.dispatchEvent's MouseUp arm — accepted drop first, then the tracked view (identity or TracksMouseDown), else the target, then #endDrag + trackingView = NULL (Window.js:750–796; Window.cpp:406–422)",
 	"core/GUI/Window.cpp:PerformAction":
-		"eventHandlers lookup + call under a responder-stack entry — Window.#runEventHandler, reached from close/focusLost/focusGained (Window.js:359–369; Window.cpp:349–357)",
+		"eventHandlers lookup + call under a responder-stack entry — Window.#runEventHandler, reached from close/focusLost/focusGained (Window.js:402–412; Window.cpp:349–357)",
 	"core/GUI/Window.cpp:SupportsAction":
-		"the `if (!handler) return;` guard at the top of Window.#runEventHandler is Window::SupportsAction (Window.js:360–361; Window.cpp:359–362)",
+		"the `if (!handler) return;` guard at the top of Window.#runEventHandler is Window::SupportsAction (Window.js:403–404; Window.cpp:359–362)",
 	"core/GUI/WindowManager.cpp:ScreenPosFromEvent":
 		"the controller-mask branch of nextEventWindows: controller events hit-test at mousePos(), everything else at event.pos (WindowManager.js:274–284; WindowManager.cpp:351–358)",
 	"core/GUI/View.cpp:DragOp":

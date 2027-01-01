@@ -35,7 +35,7 @@ const windowStub = ({ h = 480, controls = {} } = {}) => {
 		window: null,
 		getControl: (id) => map.get(id) ?? null,
 		addSubview: (v) => map.set(v.controlId, v),
-		// Control.bindDictVariable (Control.js:245) re-reads the variable through the window.
+		// Control.bindDictVariable (Control.js:249) re-reads the variable through the window.
 		redrawControls: () => {},
 		created: () => [...map.values()],
 	};

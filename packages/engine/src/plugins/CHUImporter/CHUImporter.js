@@ -600,6 +600,7 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 		scrollbarTemplate,
 	);
 	if (!win) return null;
+	win.fixedPage = true; // drawn for this size: it never scrolls as a whole (PAGESTILL-1)
 	// CHUImporter.cpp:412–420 — attach the MOS through the window's background.
 	if (w.backgroundFlag === 1 && w.backgroundMos) {
 		win.setBackground(services.getBackgroundSprite?.(w.backgroundMos) ?? null);
@@ -712,9 +713,6 @@ export function createWindowFromChu(chu, windowIndex, services = {}, importer = 
 				services.getFont?.(c.fontInitials) ?? null,
 				scrollbarTemplate,
 			);
-			// Port deviation (owner request, rule 25; PLAINSTART-1): no painted letter at the start of a text. Three pages of the
-			// Enhanced Editions named one, the others none. The font stays, for the signs in a record.
-			if (corrects(services, "PLAINSTART-1")) ctrl.capital = false;
 			ctrl.wholeLines = corrects(services, "WHOLELINES-1");
 			// CHUImporter.cpp:271–281 reads the bytes into Color and forces opaque alpha.
 			for (const [rgb, which] of [

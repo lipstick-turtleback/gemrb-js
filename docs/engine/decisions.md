@@ -443,3 +443,19 @@ The Enhanced Editions roll dice for the number of skins. Upstream rolls them in 
 number only grows. The port rolls when the effect is first applied, as other effects with dice do. The amount without the dice was
 not an option: IESDP says that they are added. The colours of stone and ice follow upstream's present code in full, where the
 animation keeps the gradients and the body and the equipment are locked apart from each other.
+
+## 2027-01-02 · Icewind Dale II becomes playable: its pages (owner directive)
+
+**The order of games.** The owner asked for Icewind Dale II now, in the same way as the three Enhanced Editions. It is no longer
+deferred; PST:EE still is.
+
+**Pages do not scroll (PAGESTILL-1).** The owner saw the whole inventory slide away from its picture. After every talk the message
+window of this game had a content twice its height, since its two text areas swap windows before they swap sizes. Changing that one
+script would leave the trap for the next. The bar of a window is for content that somebody fills, and a page of a game's file has
+none, so such a window has no bar at all. Lists got the wheel in exchange (WHEELLIST-1), which helps every game.
+
+**A game's own scripts for its pages (PAGEOWN-1).** The page's host repainted every inventory with the script of Baldur's Gate. In
+Icewind Dale II that emptied the weight and drew the figure twice. The host now asks the engine for the script of the running game.
+
+**No painted first letter at all (owner request, PLAINSTART-2).** Until now three games switched it off in their profiles.
+It is off in the text area itself, and only a test turns it on.

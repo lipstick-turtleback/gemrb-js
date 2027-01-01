@@ -7973,7 +7973,9 @@ export const actionLinksBatch = [
 	["addmapnotecolor", (s, a, r) => lookupActionHandler("addmapnote")?.(s, a, r), 0],
 	["buystuff", () => {}, 0],
 	["stopjoinrequests", () => {}, 0],
-	["resetjoinrequests", null, 0], // GameScript.cpp:904 nullptr → "Unknown Action" once (W16-S6-05)
+	// Port addition (IWD2JOIN-1): upstream leaves it out (GameScript.cpp:904) and warns when Icewind Dale II asks. It lets others
+	// join a game with several players again, the opposite of StopJoinRequests above, so there is nothing to do.
+	["resetjoinrequests", () => {}, 0],
 	// ExportParty (Actions.cpp:6210–6220) — verified (2026-11-20 sweep):
 	[
 		"exportparty",

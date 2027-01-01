@@ -227,8 +227,8 @@ argument** — a set, so any other authored text-area bit is dropped — then
 the end of every append (`core/GUI/TextArea.cpp:511–516`): `bottom = ContentHeight() − frame.h`, then
 `ScrollToY(−bottom, 500)` when positive.
 
-The port keeps the whole state machine (`core/GUI/TextArea.js:612–713`,
-`GUIScripts/MessageWindow.js:280`). The timer half is pinned by
+The port keeps the whole state machine (`core/GUI/TextArea.js:615–716`,
+`GUIScripts/MessageWindow.js:277`). The timer half is pinned by
 `packages/engine/test/gui-textarea-history.test.js`; the script's flag write and the first
 trim are pinned by [the queue test](../../test/interface/message-window-and-action-bar.queue.test.js).
 

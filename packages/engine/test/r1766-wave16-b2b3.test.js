@@ -202,8 +202,7 @@ test("W16-S6-05 a nullptr-bound name warns once, then runs NoAction (GameScript.
 		"deathmatchpositionarea",
 		"deathmatchpositionglobal",
 		"deathmatchpositionlocal",
-		"reserved",
-		"resetjoinrequests",
+		"reserved", // upstream has "resetjoinrequests" too; it does nothing here, without a warning (IWD2JOIN-1)
 	]);
 	const logs = [];
 	const rt = new ScriptRuntime({ log: (level, message) => logs.push([level, message]) });

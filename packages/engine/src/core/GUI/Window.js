@@ -17,7 +17,7 @@ import { ColorBlack, ColorBlue, ColorRed, ColorWhite } from "@gemrb-js/formats/c
 import { BlitFlags } from "@gemrb-js/formats/core/Sprite2D.js";
 import { getGame, hasCurrentArea } from "../Interface.js";
 import { BufferFormat } from "../Video/Video.js";
-import { Control, INVALID_VALUE } from "./Control.js";
+import { Control, ControlType, INVALID_VALUE } from "./Control.js";
 import {
 	ControllerButton,
 	EventType,
@@ -70,6 +70,9 @@ export const ModalShadow = Object.freeze({
 	Black: 2,
 });
 
+/** How far beside a list its bar may stand for the wheel to find it: four columns of slots (WHEELLIST-1). */
+const WHEEL_REACH = 250;
+
 /** Window (Window.cpp:18–29) is a top-level ScrollView managed by WindowManager. */
 export class Window extends ScrollView {
 	#responderStack = [];
@@ -106,6 +109,46 @@ export class Window extends ScrollView {
 		// The base ctor skips SetVScroll for subclasses (C++ base-ctor dispatch);
 		// run the SBGLOB lookup now that the Window fields exist.
 		if (this.scrollbarTemplate) this.setVScroll(null);
+	}
+
+	/**
+	 * Port deviation (PAGESTILL-1): a window read from a game's own file is drawn for its exact size, so it
+	 * never scrolls as a whole. Upstream gives every window a bar of its own (ScrollView.cpp:178–202)
+	 * as soon as its content is taller, and content only grows: a control that stood outside for a moment
+	 * (the two swapped text areas of iwd2/MessageWindow.py:112–122) left a bar that moved all controls
+	 * away from the picture behind them.
+	 */
+	updateScrollbars() {
+		if (!this.fixedPage) super.updateScrollbars();
+		else if (this.vscroll) this.toggleScrollbar(this.vscroll, false);
+	}
+
+	scrollTo(point, duration = 0) {
+		if (this.fixedPage) super.scrollTo(new Point());
+		else super.scrollTo(point, duration);
+	}
+
+	/**
+	 * Port addition (WHEELLIST-1): upstream scrolls the whole window with the wheel (ScrollView.cpp:381–390), which a
+	 * page that fits does not do, so lists of items moved only by their bar. The wheel moves the bar beside the pointer.
+	 */
+	onMouseWheelScroll(delta) {
+		if (!this.fixedPage) return super.onMouseWheelScroll(delta);
+		const spot = this.wheelSpot;
+		if (!spot || !delta.y) return true;
+		let near = null;
+		let shortest = WHEEL_REACH;
+		for (const bar of this.controls) {
+			if (bar.ControlType !== ControlType.SCROLLBAR || bar === this.vscroll || bar.max <= 0)
+				continue;
+			if (!bar.isVisible() || bar.isDisabled()) continue;
+			const { x, y } = bar.convertPointToWindow(new Point(0, 0));
+			if (spot.y < y || spot.y >= y + bar.frame.h) continue;
+			const away = Math.max(x - spot.x, spot.x - x - bar.frame.w, 0);
+			if (away < shortest) [near, shortest] = [bar, away];
+		}
+		near?.onMouseWheelScroll(new Point(0, Math.sign(delta.y))); // a row at a time: three or four are in view
+		return true;
 	}
 
 	/** CreateScriptingRef (Window.cpp:704–707) — windows alias as WindowScriptingRef. */
@@ -805,6 +848,7 @@ export class Window extends ScrollView {
 			case EventType.MouseScroll:
 				// Window.cpp:560–570 retargets a missing or disabled target to the window.
 				// `Point delta = event.mouse.Delta()` = Point(deltaX, deltaY) (EventMgr.h:103)
+				this.wheelSpot = this.convertPointFromScreen(pos);
 				(target && !target.isDisabled() ? target : this).mouseWheelScroll(
 					new Point(event.deltaX ?? 0, event.deltaY ?? 0),
 				);

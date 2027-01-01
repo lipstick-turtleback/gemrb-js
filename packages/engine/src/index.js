@@ -1095,7 +1095,7 @@ export {
 	setSpellIcon,
 	tableGetValue,
 } from "./plugins/GUIScript/GUIScript.js";
-export { hasOwnGuiScript } from "./plugins/GUIScript/ScriptModules.js";
+export { hasOwnGuiScript, resolveGuiScriptModule } from "./plugins/GUIScript/ScriptModules.js";
 export { buildIwdOpcodes } from "./plugins/IWDOpcodes/IWDOpcodes.js";
 export { FrameResult, MVEPlayer } from "./plugins/MVEPlayer/MVEPlayer.js";
 export { buildPstOpcodes } from "./plugins/PSTOpcodes/PSTOpcodes.js";
