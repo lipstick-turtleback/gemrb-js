@@ -151,8 +151,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [resource:BAMImporter] MGO2SDE: frame lookup table of 65535 entries at 2076 runs past the end (69143 bytes); using a zero table"
-	]
+	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
 }

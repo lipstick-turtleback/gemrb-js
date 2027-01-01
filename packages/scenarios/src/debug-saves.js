@@ -193,6 +193,36 @@ export const IWDEE_RECIPES = Object.freeze([
 		level,
 		...(at && { at }),
 	})),
+	// Every kind of creature that only IWD:EE has, side by side (IWDCREATURE-1)
+	...[
+		[
+			"iwdee-people",
+			"The barbarians, Arundel, the seer, gnomes, suits of armour and other people of the north",
+			["BAR1AXE", "BAR2AXE", "BAR3AXE", "HJOLLDER", "JORN", "SKALDAR", "WYLFDENE", "ARUNDEL"],
+			["SEER", "POQUELIN", "CALLARD", "SVIRFNEB", "PSENTRY", "SENTRY", "CYANIMP3", "GOBLINE"],
+			["WIGHTBA", "DROWNED", "SHADOW", "SUMSHAD", "HRPCAT", "SACLER", "SAGRDM", "SUMDOOM"],
+		],
+		[
+			"iwdee-monsters",
+			"Belhifet, giants, elementals, yetis, a remorhaz and other monsters of the north",
+			["BELHIF", "GIANTFRO", "GIANTFIR", "VERBEEG", "GOLEMIRO"],
+			["ELEMEART", "ELEMFIRE", "ELEMWAT", "VSCYETI", "DLSCRAG"],
+			["REMORHA", "TANARRI", "SAUMBER", "FROSTBIT", "DEMNABSU"],
+		],
+	].map(([id, about, ...rows]) => ({
+		...scouts,
+		id,
+		about,
+		area: "AR1000",
+		level: 15,
+		quiet: true,
+		enemies: rows.flatMap((row, y) =>
+			row.map((ref, x) => ({
+				ref,
+				at: [Math.round((x - (row.length - 1) / 2) * (1040 / row.length)), y * 150 - 170],
+			})),
+		),
+	})),
 	{
 		...scouts,
 		id: "iwdee-high-magic",

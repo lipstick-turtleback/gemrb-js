@@ -55,10 +55,16 @@ import { pstee } from "./pstee.js";
  * @property {Readonly<Record<number,string>>} [optionHelp] descriptions missing from the string table
  * @property {string} [optionsSprite] picture of the additional options button
  * @property {Readonly<Record<string, number>>} [surgeTexts] BG2:EE's number of each wild surge message → the game's own
+ * @property {readonly string[]} [creatures] rows of avatars.2da for creatures that only this game has (IWDCREATURE-1)
+ * @property {ReadonlyArray<readonly number[]>} [creatureStances] animation, pose without art, the pose drawn instead
  * @property {Record<string,number[]>} [modalMessages] beginning and end of each modal action
  * @property {Record<string,number[]>} [inventoryEmblems] centres painted into the inventory background instead of a separate picture
  * @property {number} [mageSlots] known spells in the larger mage grid
  * @property {number} [preparedSlots] number of consecutive slots in the original book grid
+ * @property {string} [newGameScript] GUI script New Game leads to, in place of `CharGen`
+ * @property {boolean} [campaignChooser] the game's `Start` opens a choice of campaigns, so its menu has a way back
+ * @property {string} [expansionXP] row of STARTARE.2DA with the experience of a character who begins in the expansion
+ * @property {readonly {name: string, unless?: string}[]} [openingGlobals] variables set when a game is entered without them
  * @property {readonly number[]} [startVersion] version label in the campaign chooser, x, y, width and height
  * @property {number} [versionRise] how far above the foot of the start windows the version stands
  * @property {Readonly<{levelUp: number, creation: number}>} [barMiddles] the middle of the black bar over the points
@@ -66,6 +72,7 @@ import { pstee } from "./pstee.js";
  * @property {number} [skillPost] x of the post in the picture of the level-up page, between the names and the buttons of the skills
  * @property {Readonly<{left: number, width: number, row: number}>} [bookStrip] the paper strip of the mage book
  * @property {readonly number[]} [hints] the hints of the load screen, where the table names other texts (LOADHINT-1)
+ * @property {readonly number[]} [staleHints] hints of the table that are not true in this game (LOADHINT-1)
  * @property {Readonly<{first: number, refs: number[]}>} [chapters] the names of the chapters
  */
 

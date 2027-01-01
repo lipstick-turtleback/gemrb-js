@@ -10,7 +10,17 @@ import {
 	label,
 	textBars,
 } from "./ee.js";
+import { CREATURES_IWDEE, STANCES_IWDEE } from "./iwdee-creatures.js";
 import { SURGE_TEXTS_IWDEE } from "./surge-texts.js";
+
+/**
+ * LOADHINT-1: the table of the game is empty, but its texts have the hints: those of the load screen, without the one
+ * on the screen sizes of Baldur's Gate 2, and the advice of its "How to play" pages that is more than a label.
+ */
+const hints = Object.freeze([
+	34676, 34677, 34678, 34679, 34681, 34682, 34683, 34684, 34685, 34922, 34938, 34952, 34955, 34958,
+	34969, 34970, 34978, 34980, 34981, 34982, 34983, 34984, 34986, 34988, 34989, 34990, 38700, 38854,
+]);
 
 // GUIOPT 10: the help hit area must always follow its caption. The auto-pause
 // columns start on different rows. Enhancements keeps eight rows: IWD:EE is not
@@ -97,6 +107,7 @@ const small = [762, 106, 61, 96];
 const help = [5, 6];
 /** @type {import("./index.js").GameProfile} */
 export const iwdee = Object.freeze({
+	hints,
 	tableAliases: EE_TABLE_ALIASES,
 	skillCaptions: true,
 	splitStealth: true,
@@ -122,6 +133,16 @@ export const iwdee = Object.freeze({
 	// Team (the game ends when the whole party falls), SetSaveDir before the message window,
 	// GamePause(0, 0) after, and saves upgrade straight to expansion 3 (iwd/Game.py:22–25).
 	protagonistMode: "team",
+	// PARTYSTART-1: New Game leads to the party screen, and the menu back to the choice of the campaign.
+	newGameScript: "PartyFormation",
+	campaignChooser: true,
+	expansionXP: "START_MP_XP",
+	// EXPDOOR-1: KUEXPDOR.BCS removes the way to Lonelywood without the first; AR9101.INI needs the second for Hobart, who
+	// takes it back when he has come (LWHOBART.BCS).
+	openingGlobals: [
+		{ name: "EXPANSION_DOOR" },
+		{ name: "9101_SPAWN_HOBART", unless: "9101_HOBART_INIT" },
+	],
 	enterGameSaveDir: true,
 	enterGameUnpause: true,
 	expansionLevel: 3,
@@ -219,6 +240,8 @@ export const iwdee = Object.freeze({
 		},
 	},
 	surgeTexts: SURGE_TEXTS_IWDEE,
+	creatures: CREATURES_IWDEE,
+	creatureStances: STANCES_IWDEE,
 	modalMessages: {
 		DETECTTRAPS: [34619, 34620],
 		TURNUNDEAD: [34621, 34622],

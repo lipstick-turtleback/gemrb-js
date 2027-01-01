@@ -1408,7 +1408,14 @@ export class Inventory {
 	addSlotEffects(index) {
 		const ptr = this.#getItemPointer(index);
 		if (!ptr) {
-			Log(LogLevel.ERROR, "Inventory", "Invalid item equipped...");
+			// Inventory.cpp:174 names neither; a name tells a missing file from a wrong slot
+			const name = this.Slots[index]?.ItemResRef || "nothing";
+			const owner = this.Owner?.getScriptName?.() || "no one";
+			Log(
+				LogLevel.ERROR,
+				"Inventory",
+				`Invalid item equipped: ${name} in slot ${index} of ${owner}`,
+			);
 			return;
 		}
 		const { item: itm } = ptr;

@@ -1,0 +1,265 @@
+{
+	"id": "iwdee-people",
+	"set": "iwdee",
+	"title": "The people, spirits and suits of armour of the north",
+	"game": "iwdee",
+	"save": "iwdee-people",
+	"recipe": {
+		"party": ["Pip", "Brogan", "Aelis", "Selune"],
+		"level": 15,
+		"gold": 415,
+		"member": {
+			"Pip": {
+				"portrait": "HAMT_",
+				"stats": {
+					"IE_TRAPS": 80,
+					"IE_PICKPOCKET": 75,
+					"IE_HIDEINSHADOWS": 95,
+					"IE_STEALTH": 95
+				}
+			},
+			"Brogan": {
+				"portrait": "HMF_"
+			},
+			"Aelis": {
+				"portrait": "DFF_"
+			},
+			"Selune": {
+				"portrait": "HFW_"
+			}
+		},
+		"id": "iwdee-people",
+		"about": "The barbarians, Arundel, the seer, gnomes, suits of armour and other people of the north",
+		"area": "AR1000",
+		"quiet": true,
+		"enemies": [
+			{
+				"ref": "BAR1AXE",
+				"at": [-455, -170]
+			},
+			{
+				"ref": "BAR2AXE",
+				"at": [-325, -170]
+			},
+			{
+				"ref": "BAR3AXE",
+				"at": [-195, -170]
+			},
+			{
+				"ref": "HJOLLDER",
+				"at": [-65, -170]
+			},
+			{
+				"ref": "JORN",
+				"at": [65, -170]
+			},
+			{
+				"ref": "SKALDAR",
+				"at": [195, -170]
+			},
+			{
+				"ref": "WYLFDENE",
+				"at": [325, -170]
+			},
+			{
+				"ref": "ARUNDEL",
+				"at": [455, -170]
+			},
+			{
+				"ref": "SEER",
+				"at": [-455, -20]
+			},
+			{
+				"ref": "POQUELIN",
+				"at": [-325, -20]
+			},
+			{
+				"ref": "CALLARD",
+				"at": [-195, -20]
+			},
+			{
+				"ref": "SVIRFNEB",
+				"at": [-65, -20]
+			},
+			{
+				"ref": "PSENTRY",
+				"at": [65, -20]
+			},
+			{
+				"ref": "SENTRY",
+				"at": [195, -20]
+			},
+			{
+				"ref": "CYANIMP3",
+				"at": [325, -20]
+			},
+			{
+				"ref": "GOBLINE",
+				"at": [455, -20]
+			},
+			{
+				"ref": "WIGHTBA",
+				"at": [-455, 130]
+			},
+			{
+				"ref": "DROWNED",
+				"at": [-325, 130]
+			},
+			{
+				"ref": "SHADOW",
+				"at": [-195, 130]
+			},
+			{
+				"ref": "SUMSHAD",
+				"at": [-65, 130]
+			},
+			{
+				"ref": "HRPCAT",
+				"at": [65, 130]
+			},
+			{
+				"ref": "SACLER",
+				"at": [195, 130]
+			},
+			{
+				"ref": "SAGRDM",
+				"at": [325, 130]
+			},
+			{
+				"ref": "SUMDOOM",
+				"at": [455, 130]
+			}
+		]
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"run": "(g) => { for (const a of g.area.actors) { a.clearActions(0); for (let i = 0; i < 8; i++) a.setScript(\"\", i, false); } }"
+		},
+		{
+			"mouse": [1272, 745]
+		},
+		{
+			"play": 3000
+		}
+	],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1296,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 0,
+			"type": "Button",
+			"frame": {
+				"x": 1065,
+				"y": 609,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		},
+		{
+			"window": "GUIW10 12",
+			"kind": "picture and frame differ",
+			"id": 3,
+			"type": "Button",
+			"frame": {
+				"x": 1065,
+				"y": 661,
+				"w": 45,
+				"h": 46
+			},
+			"art": {
+				"w": 45,
+				"h": 50
+			}
+		}
+	],
+	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
+}

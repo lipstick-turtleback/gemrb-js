@@ -231,9 +231,9 @@ test("the IWD:EE composition matches the 0.9.6 pack and profile corrections", ()
 	// IWDEE-LOAD-1 took BG1:EE's guils.chu (230 bytes); GTRBPCAP-1 replaces it with the port's
 	// own window made of IWD:EE's art (190 bytes), so the pack is 40 bytes smaller.
 	assert.deepEqual(packDigest(UNHARDCODED_IWDEE), {
-		files: 430,
-		bytes: 441338,
-		digest: "857b276d3b98478feeb36ed9652f11a6849727f0ef3ab118374be43eef45907b",
+		files: 431,
+		bytes: 448967,
+		digest: "b8d832ae28845a81e40d6ca21fba056f322f821d68967a96e676b1a73392b5c5",
 	});
 	assert.equal(UNHARDCODED_BY_TYPE.iwdee, UNHARDCODED_IWDEE, "iwdee still mounts its own pack");
 });

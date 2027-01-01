@@ -55,6 +55,7 @@ export const EE_CORRECTIONS = Object.freeze([
 export const EE_EXTRA_FONTS = Object.freeze([
 	{ resref: "LOGTEXT", fontName: "NORMAL", pxSize: 20, lineHeight: 22 },
 	{ resref: "LOGNAME", fontName: "STONESML", pxSize: 16, lineHeight: 22 },
+	{ resref: "QUESTION", fontName: "NORMAL", pxSize: 20, lineHeight: 26 },
 ]);
 
 /**

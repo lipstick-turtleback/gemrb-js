@@ -12,9 +12,11 @@
 import { gameProfile } from "../../games/index.js";
 import { UNHARDCODED_BG2EE } from "./bg2ee.js";
 import { correctActions, correctMessages, correctModal, correctSchools } from "./bgee-texts.js";
+import { addStances, correctArt } from "./ee-creatures.js";
 import { UNHARDCODED_IWD } from "./iwd.js";
 import { UNHARDCODED_IWDEE_PATCH } from "./iwdee-patch.js";
 import { withEquipWeapon, withoutRows, withPointSequencer } from "./rows.js";
+import { UNHARDCODED_SHARED } from "./shared.js";
 
 const profile = gameProfile({ gameType: "iwdee" });
 
@@ -22,6 +24,9 @@ export const UNHARDCODED_IWDEE = Object.freeze({
 	...UNHARDCODED_IWD,
 	...UNHARDCODED_BG2EE,
 	...UNHARDCODED_IWDEE_PATCH,
+	// IWDCREATURE-1: BG2:EE's table drew 43 kinds of creatures as a rhinoceros beetle, Belhifet among them.
+	...correctArt(UNHARDCODED_BG2EE, UNHARDCODED_SHARED["shadows.2da"], profile.creatures),
+	"stances.2da": addStances(UNHARDCODED_BG2EE["stances.2da"], profile.creatureStances),
 	// IWDMODAL-1: the shared actions have different messages here (Actor.cpp:1636).
 	"modal.2da": correctModal(
 		UNHARDCODED_BG2EE["modal.2da"],

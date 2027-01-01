@@ -189,8 +189,7 @@
 	],
 	"log": [
 		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [resource:BAMImporter] MGO2SDE: frame lookup table of 65535 entries at 2076 runs past the end (69143 bytes); using a zero table",
-		"error: [state:Inventory] Invalid item equipped... (×14)",
+		"error: [state:Inventory] Invalid item equipped: nothing in slot 10 of COPY (×14)",
 		"warning: [travel:Movable] Stance overridden by death (×14)"
 	]
 }

@@ -32,6 +32,7 @@ const ROWS = Object.freeze([
 	"0x6012     CDFB1      CDFB2      CDFB3      CDFC4      0          2          0          S",
 	"0x6112     CDFB1      CDFB2      CDFB3      CDFF4      0          2          0          S",
 	"0x6212     CDFW1      CDFW2      CDFW3      CDFW4      0          2          0          S",
+	"0x6214     CDFW1      CDFW2      CDFW3      CDFW4      0          2          0          S",
 	"0x6300     CHMT1      CHMT2      CHMT3      CHMT4      0          2          0          L",
 	"0x6301     CEMT1      CEMT2      CEMT3      CEMT4      0          2          0          M",
 	"0x6302     CDMT1      CDMT2      CDMT3      CDMT4      0          2          0          S",
@@ -71,6 +72,9 @@ const ROWS = Object.freeze([
 	"0x7F56     MFIG       MFIG       MFIG       MFIG       4          3          1          *",
 	"0x7F60     MSNK       MSNK       MSNK       MSNK       4          2          W1         *",
 	"0x7F61     MFIG       MFIG       MFIG       MFIG       4          3          1          *",
+	// a harlot was a zombie and a rat a slave; the fighting harlot has no art of her own in any of the games
+	"0x7D04     NPRO       NPRO       NPRO       NPRO       18         2          0          *",
+	"0xCC04     ARAT       ARAT       ARAT       ARAT       3          1          1          *",
 	"0xE265     MBOA       MBOA       MBOA       MBOA       9          2          1          *",
 	"0xE266     MBRH       MBRH       MBRH       MBRH       9          5          1          *",
 ]);
@@ -138,3 +142,25 @@ export function correctHits(table) {
 		table,
 	);
 }
+
+/**
+ * The corrections above for the tables of one Enhanced Edition. GemRB's tables are the same for all of them, and so are these.
+ * @param {Record<string, any>} tables the vendored set
+ * @param {string} shadows upstream's shadows.2da
+ * @param {readonly string[]} [own] rows of creatures that only this game has
+ */
+export const correctArt = (tables, shadows, own = []) => ({
+	// DOOMSHADOW-1: the EE animation INIs leave these two shadows empty.
+	"shadows.2da": shadows.replace(/^0x640[56]\s+CSHD.*\n/gm, ""),
+	"avatars.2da": correctCreatures(correctCreatures(tables["avatars.2da"]), own),
+	"pdolls.2da": correctDolls(tables["pdolls.2da"]),
+	"shtable.2da": correctHits(tables["shtable.2da"]),
+	"walksnd.2da": correctSteps(tables["walksnd.2da"]),
+});
+
+/** stances.2da with more poses drawn as another: [number, pose, the pose drawn instead]. */
+export const addStances = (table, rows) =>
+	table.replace(/^([ \t]+STANCE[ \t]+OVERRIDE.*\n)/m, (head) => {
+		const more = rows.map(([id, from, to]) => `0x${id.toString(16)}     ${from}         ${to}\n`);
+		return head + more.join("");
+	});

@@ -171,36 +171,5 @@
 			}
 		}
 	],
-	"log": [
-		"warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)",
-		"warning: [script:GameScript] MoveItemCore: no CDYOUNGN found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no DGEM01 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no DGEM02 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no DGEM03 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no DGEM04 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no DGEM05 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no DGEM06 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no DGEM07 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no DGEM08 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no DGEM09 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no DGEM10 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no KEYBRON found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no KEYCOPP found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no KEYDUNG found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no KEYELEC found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no KEYGOLD found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no KEYPLAT found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no KEYSILV found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no MIRROR found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no MIRROR2 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no MJOURN found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no SYMHELM found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no TORN found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no WEREAMUL found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no WYLFINS found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no TALE1 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no TALE2 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no TALE3 found in inventory or carried bags (×4)",
-		"warning: [script:GameScript] MoveItemCore: no TALE4 found in inventory or carried bags (×4)"
-	]
+	"log": ["warning: [other:RLE] DecodeRLEData: RLE stream ended early (13x13)"]
 }

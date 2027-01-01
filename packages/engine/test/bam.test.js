@@ -219,12 +219,10 @@ test("parses the FLT (frame lookup table); V1 cycles index it, not frames (Cache
 	]);
 });
 
-// BFT-1 (r2278): IWD:EE MGO2SDE has empty cycles at FirstFrame 0xFFFF, so CacheFLT
-// sizes the FLT at 65535 (BAMImporter.cpp:233–250). ReadArray past EOF fails whole
-// (MemoryStream.cpp:35–37) and the value-initialised vector stays zero: every cycle
-// shows frames[0]. A null FLT made 2-frame cycles of null sprites that crashed the
-// draw loop in Palette.equals.
-test("a short FLT (empty cycle at 0xFFFF) is upstream's zero table, logged; cycles show frame 0", async () => {
+// BFT-1 (r2278): ReadArray past EOF fails whole (MemoryStream.cpp:35–37) and the value-initialised vector stays zero:
+// every cycle shows frames[0]. A null FLT made 2-frame cycles of null sprites that crashed the draw loop in
+// Palette.equals. BAMEMPTY-1: an empty cycle at 0xFFFF, as in IWD:EE MGO2SDE, does not size the table.
+test("a short FLT is upstream's zero table, logged; cycles show frame 0", async () => {
 	// sig(8) + header(16) + 1 frame entry(12) + 2 cycles(8) = 44; palette at 44; frame data at 1068.
 	const data = new Uint8Array(1068 + 4);
 	const dv = new DataView(data.buffer);
@@ -255,11 +253,11 @@ test("a short FLT (empty cycle at 0xFFFF) is upstream's zero table, logged; cycl
 	} finally {
 		mainLogger.once = origOnce;
 	}
-	assert.equal(bam.flt.length, 0xffff);
+	assert.equal(bam.flt.length, 5, "the cycle with frames alone");
 	assert.ok(bam.flt.every((v) => v === 0));
 	assert.equal(lines.length, 1);
 	assert.equal(lines[0].owner, "BAMImporter");
-	assert.deepEqual(lines[0].args, ["flt-short.bam", 0xffff, 1068, 1072]);
+	assert.deepEqual(lines[0].args, ["flt-short.bam", 5, 1068, 1072]);
 	const factory = bam.getAnimationFactory();
 	assert.equal(factory.getCycle(0), null);
 	const anim = factory.getCycle(1);
@@ -267,6 +265,12 @@ test("a short FLT (empty cycle at 0xFFFF) is upstream's zero table, logged; cycl
 	const f0 = factory.getFrameWithoutCycle(0);
 	assert.ok(f0);
 	assert.deepEqual(anim.frames, [f0, f0, f0]);
+	// with its slots inside the file the same picture keeps its table
+	dv.setUint16(40, 2, true);
+	dv.setUint16(42, 0, true);
+	dv.setUint16(1068, 0, true);
+	dv.setUint16(1070, 0, true);
+	assert.equal((await parseBam({ name: "flt-fits.bam", bytes: data })).flt.length, 2);
 });
 
 test("rejects non-BAM data", async () => {

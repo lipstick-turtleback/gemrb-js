@@ -179,7 +179,11 @@ const bars = {
 };
 
 /** @type {import("./index.js").GameProfile} */
+/** LOADHINT-1: about screens of 640 by 480, a full installation, the program of settings and the Readme file, all long gone. */
+const staleHints = Object.freeze([60845, 26487, 26488, 38020]);
+
 export const bg2ee = Object.freeze({
+	staleHints,
 	tableAliases: EE_TABLE_ALIASES,
 	animationRates: true,
 	extraFonts: EE_EXTRA_FONTS,

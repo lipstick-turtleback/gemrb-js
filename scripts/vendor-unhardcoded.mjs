@@ -106,7 +106,7 @@ import { UNHARDCODED_SHARED as shared } from "./shared.js";
 // Keep the original table's priority so installed overrides still win.
 export const UNHARDCODED_BGEE = Object.freeze({
 	...bgee,
-	...correctArt(bgee),
+	...correctArt(bgee, shared["shadows.2da"]),
 	"gender.2da": correctPronouns(bgee["gender.2da"]),
 	"guibtact.2da": correctActions(bgee["guibtact.2da"]),
 	"modal.2da": correctModal(bgee["modal.2da"]),
@@ -153,21 +153,11 @@ const CORRECTIONS = {
 // CREATUREART-1: rows of bg2ee/avatars.2da that BG2:EE's own files contradict, in a hand-written module.
 const BG2EE_CORRECTION = `import { UNHARDCODED_BG2EE as bg2ee } from "./bg2ee.js";
 import { BG2EE_LOAD_SCREEN } from "./bg2ee-load.js";
-import { correctCreatures, correctDolls, correctHits, correctSteps } from "./ee-creatures.js";
-
-// CREATUREART-1, DOLLART-1, HITPUFF-1, STEPCOUNT-1: GemRB's tables are the same for both games, and so are the corrections.
-const correctArt = (tables) => ({
-	// DOOMSHADOW-1: the EE animation INIs leave these two shadows empty.
-	"shadows.2da": shared["shadows.2da"].replace(/^0x640[56]\\s+CSHD.*\\n/gm, ""),
-	"avatars.2da": correctCreatures(tables["avatars.2da"]),
-	"pdolls.2da": correctDolls(tables["pdolls.2da"]),
-	"shtable.2da": correctHits(tables["shtable.2da"]),
-	"walksnd.2da": correctSteps(tables["walksnd.2da"]),
-});
+import { correctArt } from "./ee-creatures.js";
 
 export const UNHARDCODED_BG2EE = Object.freeze({
 	...bg2ee,
-	...correctArt(bg2ee),
+	...correctArt(bg2ee, shared["shadows.2da"]),
 	"effects.ids": withPointSequencer(bg2ee["effects.ids"]),
 	"gemact.ids": withEquipWeapon(bg2ee["gemact.ids"]),
 	// DMGTEXT-1: GemRB's numbers say "History of Halruaa" and "History of Luiren" for the fire and cold of magic, and
