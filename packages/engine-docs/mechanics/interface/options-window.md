@@ -14,7 +14,12 @@ different page set).
 IWDOPT-1 uses the [game profile](../runtime/per-game-corrections.md) for the extra switches (GUIOPT.py:144–168,315–323,365).
 Zoom, hit points, maximum hit points, sneak attacks and extra difficulty damage use the same dictionary as Hidden options.
 Bonus experience follows the damage setting (Actor.cpp:1598–1608 for difficulty, Actor.js handles the linked reward).
-The separate XP and cosmetic attack switches are disabled. The irreversible nightmare switch stays under Hidden options.
+The separate XP and cosmetic attack switches are disabled.
+
+**Heart of Fury Mode (FURYSWITCH-1)** is the game's own name for upstream's Nightmare Mode, on the gameplay page. It ends Story Mode, as its help
+says, and locks the difficulty. Turned off, it gives back the difficulty from before. Upstream keeps the mode in the running game
+(`Actor.cpp:1595–1599`), so the switch ends it there too. Creatures that are already in the area keep their strength. In the other games the switch
+is under Hidden options.
 
 The gem, its caption and the help target share a row on both versions of GUIOPT 10. In all three Enhanced Editions a caption also
 toggles its editable gem. Cancel restores the opening GUIEnhancements mask and Done saves it (ENHCANCEL-1,
@@ -163,8 +168,9 @@ of Gameplay and Feedback. The version text of the menu stands above the ring, no
 
 A test looks through the engine for a reader of every option that can be changed.
 
-Rows are 28 pixels high, the height of a gem, so no gem covers the tip of the one above (HIDDENOPT-4). Its picture is 32 pixels high, with an
-empty edge, and so is its control, or the lower tip is cut off (HIDDENOPT-3).
+Rows are 34 pixels high, so that the gems of two rows stand clear of each other (HIDDENOPT-4; owner request, GEMTIP-1). The picture of a gem is 32
+pixels high, with an empty edge, and so is its control, or the lower tip is cut off. Columns are as many as fit, up to three (HIDDENCOL-1): upstream
+stops at two, and the longest list then ran off a screen of 768 lines with Done and Cancel.
 
 Two more deviations (rule 25):
 

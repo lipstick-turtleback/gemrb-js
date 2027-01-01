@@ -167,13 +167,7 @@ export const iwdee = Object.freeze({
 			[53, 52, 49, "HP Over Head", 40197],
 			[55, 54, 50, "Maximum HP", 40292],
 			[57, 56, 51, "3E Thief Sneak Attack", 40199],
-			[
-				59,
-				58,
-				52,
-				null,
-				"Nightmare mode is available in Hidden options. It cannot be reversed during play.",
-			],
+			[59, 58, 52, "Nightmare Mode", 40201], // Heart of Fury Mode (FURYSWITCH-1)
 			[61, 60, 53, null, "The damage setting also disables bonus experience."],
 			[
 				63,

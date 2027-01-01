@@ -380,3 +380,12 @@ the same picture, in a copy. A dark rectangle would have shown as a patch.
 **Chapter 0 is the prologue (PROLOGUE-1)** in BG1:EE and IWD:EE, in the words of each game. BG2:EE begins with chapter 1.
 
 **The corners in an empty slot of the priest scroll stay.** `SPELFRAM` is drawn that way in all three games.
+
+**The first settings were read again for the three Enhanced Editions (owner request).** They stay one list for all games, since the browser keeps one
+text of settings: Normal difficulty, four pauses, voices above all other sounds, no cheats and the six standard enhancements. The table of the option pages and
+`defaults.ini` agree. One thing changed: Heart of Fury Mode is a switch on its own page in IWD:EE (FURYSWITCH-1).
+
+**Hidden options have room between the gems (owner request).** Rows grew from 28 to 34 pixels, and three columns keep every list on one screen (HIDDENCOL-1).
+
+**Every picture of the check says its game first (owner request):** `bg1-`, `bg2-` or `iwdee-`. The pictures of BG2:EE had bare names, such as `dungeon`, from
+the time when there was only one game. A test holds the rule, so the next game brings its own prefix. BG2:EE's engine options got two pictures, 278 in all.

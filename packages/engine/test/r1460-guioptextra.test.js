@@ -518,7 +518,7 @@ function openHidden(t, vars = new Map()) {
 		window.clearScriptingRefs();
 	});
 	const labels = [];
-	for (const base of [1000, 2000])
+	for (const base of [1000, 2000, 3000])
 		for (let i = 0; window.getControl(base + i); i++)
 			labels.push({ id: base + i, control: window.getControl(base + i) });
 	const row = (text) => {
@@ -533,27 +533,32 @@ const click = (box) => {
 	box.performAction(ControlAction.Click);
 };
 
-test("HIDDENOPT-1: two columns with headings, values before names, nothing on top of each other", (t) => {
+test("HIDDENOPT-1: columns with headings, values before names, nothing on top of each other", (t) => {
 	const { window, labels, row } = openHidden(t);
 	const at = (text) => row(text).label.frame;
-	assert.equal(at("Game rules").y, at("View").y, "two groups side by side");
+	assert.equal(at("Game rules").y, at("View").y, "groups side by side");
 	assert.ok(at("Game rules").x < at("View").x);
 	assert.equal(row("Game rules").value, null, "a heading has no value");
 	const { label, value } = row("Lock the zoom");
 	assert.ok(value.frame.x + value.frame.w < label.frame.x);
 	assert.ok(Math.abs(value.frame.y - label.frame.y) <= 5);
-	// HIDDENOPT-3: the whole picture of a gem is drawn, 32 pixels with an empty edge of two (HIDDENOPT-4)
+	// GEMTIP-1: the whole picture of a gem is drawn, 32 pixels with an empty edge of two (HIDDENOPT-4)
 	assert.equal(value.frame.h, 32);
-	assert.ok(row("Hit points over heads").value.frame.y - value.frame.y >= value.frame.h - 4);
+	assert.ok(
+		row("Hit points over heads").value.frame.y - value.frame.y > value.frame.h,
+		"with air between",
+	);
 	const middle = ({ y, h }) => y + h / 2;
 	assert.ok(Math.abs(middle(value.frame) - middle(label.frame)) <= 2);
-	const places = labels.map(({ control: { frame } }) => `${frame.x > 512},${frame.y}`);
+	const places = labels.map(({ control: { frame } }) => `${frame.x},${frame.y}`);
 	assert.equal(new Set(places).size, places.length);
 	const alone = at("Better left alone").y;
 	for (const text of ["Story mode", "Hotkeys on tooltips", "Echo of the place"])
 		assert.ok(at(text).y < alone, text);
 	const lowest = Math.max(...labels.map(({ control }) => control.frame.y + control.frame.h));
 	assert.ok(window.getControl(11).frame.y >= lowest, "the buttons are below the last row");
+	const done = window.getControl(11).frame;
+	assert.ok(done.y + done.h <= 768, "HIDDENCOL-1: all of it on one screen");
 	assert.ok(window.getControl(123), "the control that makes the window scroll");
 	const unused = row("Always run");
 	assert.ok(at("Better left alone").y < unused.label.frame.y);

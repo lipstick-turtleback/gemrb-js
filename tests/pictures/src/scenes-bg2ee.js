@@ -73,7 +73,7 @@ const HELP = [39, 592];
 const options = (...pages) => [key("o"), play(200), ...clicks(...pages), ...settle()];
 
 const WINDOWS = [
-	w("movies", "The films seen so far", null, [
+	w("bg2-movies", "The films seen so far", null, [
 		key("Escape"),
 		click(11, 1),
 		play(1500),
@@ -82,35 +82,38 @@ const WINDOWS = [
 		click("MOVIES"),
 		...settle(),
 	]),
-	w("menu-campaign", "The choice of campaign", null, [key("Escape"), play(1500), ...settle()]),
-	w("menu-soa", "Shadows of Amn: single player and the rest", null, [
+	w("bg2-menu-campaign", "The choice of campaign", null, [key("Escape"), play(1500), ...settle()]),
+	w("bg2-menu-soa", "Shadows of Amn: single player and the rest", null, [
 		...NEW_GAME.slice(0, 5),
 		...settle(),
 	]),
-	w("menu-single", "New game, load game, tutorial", null, [...NEW_GAME.slice(0, 6), ...settle()]),
-	w("create-start", "A new character: nothing chosen yet", null, [...NEW_GAME, ...settle()]),
-	w("create-gender", "Gender", null, [...NEW_GAME, click("GENDER"), click(1, 3), ...settle()]),
-	w("create-portrait", "The choice of portrait", null, [...NEW_GAME, ...GENDER, ...settle()]),
-	w("create-own-portrait", "A portrait of one's own", null, [
+	w("bg2-menu-single", "New game, load game, tutorial", null, [
+		...NEW_GAME.slice(0, 6),
+		...settle(),
+	]),
+	w("bg2-create-start", "A new character: nothing chosen yet", null, [...NEW_GAME, ...settle()]),
+	w("bg2-create-gender", "Gender", null, [...NEW_GAME, click("GENDER"), click(1, 3), ...settle()]),
+	w("bg2-create-portrait", "The choice of portrait", null, [...NEW_GAME, ...GENDER, ...settle()]),
+	w("bg2-create-own-portrait", "A portrait of one's own", null, [
 		...NEW_GAME,
 		...GENDER,
 		click("CUSTOM"),
 		...settle(),
 	]),
-	w("create-overview", "The portrait on the overview", null, [
+	w("bg2-create-overview", "The portrait on the overview", null, [
 		...NEW_GAME,
 		...GENDER,
 		...PORTRAIT,
 		...settle(),
 	]),
-	w("create-race", "Race", null, [
+	w("bg2-create-race", "Race", null, [
 		...NEW_GAME,
 		...GENDER,
 		...PORTRAIT,
 		...clicks("RACE", "HALF-ELF"),
 		...settle(),
 	]),
-	w("create-class", "Class", null, [
+	w("bg2-create-class", "Class", null, [
 		...NEW_GAME,
 		...GENDER,
 		...PORTRAIT,
@@ -118,7 +121,7 @@ const WINDOWS = [
 		click("CLASS"),
 		...settle(),
 	]),
-	w("create-kit", "The kits of a fighter", null, [
+	w("bg2-create-kit", "The kits of a fighter", null, [
 		...NEW_GAME,
 		...GENDER,
 		...PORTRAIT,
@@ -126,7 +129,7 @@ const WINDOWS = [
 		...clicks("CLASS", "FIGHTER"),
 		...settle(),
 	]),
-	w("create-school", "The schools of a mage", null, [
+	w("bg2-create-school", "The schools of a mage", null, [
 		...NEW_GAME,
 		...GENDER,
 		...PORTRAIT,
@@ -134,115 +137,120 @@ const WINDOWS = [
 		...CLASS,
 		...settle(),
 	]),
-	w("create-skills", "The skills of a thief", null, [
+	w("bg2-create-skills", "The skills of a thief", null, [
 		...NEW_GAME,
 		...newcomer("THIEF"),
 		...settle(),
 	]),
-	w("create-proficiencies", "The weapons of a fighter", null, [
+	w("bg2-create-proficiencies", "The weapons of a fighter", null, [
 		...NEW_GAME,
 		...newcomer("FIGHTER"),
 		...settle(),
 	]),
-	w("record", "Character record", "companions", [key("r"), ...settle()]),
-	w("record-mage", "The record of a mage", "companions", [select(4), key("r"), ...settle()]),
-	w("record-information", "What a character has done", "companions", [
+	w("bg2-record", "Character record", "companions", [key("r"), ...settle()]),
+	w("bg2-record-mage", "The record of a mage", "companions", [select(4), key("r"), ...settle()]),
+	w("bg2-record-information", "What a character has done", "companions", [
 		key("r"),
 		play(200),
 		click("INFORMATION"),
 		...settle(),
 	]),
-	w("customize", "Customize", "companions", [key("r"), play(200), click("CUSTOMIZE"), ...settle()]),
-	w("customize-portrait", "Another portrait", "companions", [
+	w("bg2-customize", "Customize", "companions", [
+		key("r"),
+		play(200),
+		click("CUSTOMIZE"),
+		...settle(),
+	]),
+	w("bg2-customize-portrait", "Another portrait", "companions", [
 		key("r"),
 		play(200),
 		...clicks("CUSTOMIZE", "APPEARANCE"),
 		...settle(),
 	]),
-	w("customize-colors", "Other colors", "companions", [
+	w("bg2-customize-colors", "Other colors", "companions", [
 		key("r"),
 		play(200),
 		...clicks("CUSTOMIZE", "COLORS"),
 		...settle(),
 	]),
-	w("customize-sounds", "Another voice", "companions", [
+	w("bg2-customize-sounds", "Another voice", "companions", [
 		key("r"),
 		play(200),
 		...clicks("CUSTOMIZE", "SOUNDS"),
 		...settle(),
 	]),
-	w("customize-script", "Another script", "companions", [
+	w("bg2-customize-script", "Another script", "companions", [
 		key("r"),
 		play(200),
 		...clicks("CUSTOMIZE", "SCRIPT"),
 		...settle(),
 	]),
-	w("customize-biography", "Biography", "companions", [
+	w("bg2-customize-biography", "Biography", "companions", [
 		key("r"),
 		play(200),
 		...clicks("CUSTOMIZE", "BIOGRAPHY"),
 		...settle(),
 	]),
-	w("export", "Export a character", "companions", [
+	w("bg2-export", "Export a character", "companions", [
 		key("r"),
 		play(200),
 		click("EXPORT"),
 		...settle(),
 	]),
-	w("reform-party", "Reform the party", "companions", [
+	w("bg2-reform-party", "Reform the party", "companions", [
 		key("r"),
 		play(200),
 		click("REFORM PARTY"),
 		...settle(),
 	]),
-	w("dual-class", "A human may take a second class", "level-up", [...DUAL_CLASS, ...settle()]),
-	w("dual-class-proficiencies", "The weapons of the second class", "level-up", [
+	w("bg2-dual-class", "A human may take a second class", "level-up", [...DUAL_CLASS, ...settle()]),
+	w("bg2-dual-class-proficiencies", "The weapons of the second class", "level-up", [
 		...DUAL_CLASS,
 		...clicks("CLASS", "THIEF", "DONE"),
 		play(200),
 		click(5, 4),
 		...settle(),
 	]),
-	w("level-up", "A level gained: points to spend", "level-up", [
+	w("bg2-level-up", "A level gained: points to spend", "level-up", [
 		key("r"),
 		play(200),
 		click("LEVEL UP"),
 		...settle(),
 	]),
-	w("level-up-skills", "A thief's level: skills and weapons", "level-up", [
+	w("bg2-level-up-skills", "A thief's level: skills and weapons", "level-up", [
 		select(3),
 		key("r"),
 		play(200),
 		click("LEVEL UP"),
 		...settle(),
 	]),
-	w("inventory", "Inventory, with a loaded pack", "full-packs", [key("i"), ...settle()]),
-	w("inventory-sick", "Inventory of someone with many effects", "status-effects", [
+	w("bg2-inventory", "Inventory, with a loaded pack", "full-packs", [key("i"), ...settle()]),
+	w("bg2-inventory-sick", "Inventory of someone with many effects", "status-effects", [
 		key("i"),
 		...settle(),
 	]),
-	w("item", "What an item is", "full-packs", [
+	w("bg2-item", "What an item is", "full-packs", [
 		key("i"),
 		play(300),
 		{ right: { win: 2, id: 11 } },
 		...settle(),
 	]),
-	w("mage-book", "Mage book", "companions", [select(4), key("w"), ...settle()]),
-	w("priest-book", "Priest scroll", "companions", [select(4), key("p"), ...settle()]),
-	w("no-spells", "The mage book of a fighter", "companions", [key("w"), ...settle()]),
-	w("journal", "Journal", "journal-and-time", [key("j"), ...settle()]),
-	w("area-map", "Area map", "promenade-day", [explore, key("m"), ...settle()]),
-	w("world-map", "World map", "umar-hills", [
+	w("bg2-mage-book", "Mage book", "companions", [select(4), key("w"), ...settle()]),
+	w("bg2-priest-book", "Priest scroll", "companions", [select(4), key("p"), ...settle()]),
+	w("bg2-no-spells", "The mage book of a fighter", "companions", [key("w"), ...settle()]),
+	w("bg2-journal", "Journal", "journal-and-time", [key("j"), ...settle()]),
+	w("bg2-area-map", "Area map", "promenade-day", [explore, key("m"), ...settle()]),
+	w("bg2-world-map", "World map", "umar-hills", [
 		key("m"),
 		play(300),
 		{ click: [1043, 88] },
 		...settle(),
 	]),
-	w("help", "Help: the buttons of the side panels", "promenade-day", [
+	w("bg2-help", "Help: the buttons of the side panels", "promenade-day", [
 		{ click: HELP },
 		...settle(),
 	]),
-	w("help-actions", "Help: the action bar of a thief", "promenade-day", [
+	w("bg2-help-actions", "Help: the action bar of a thief", "promenade-day", [
 		select(3),
 		play(200),
 		{ click: HELP },
@@ -250,23 +258,36 @@ const WINDOWS = [
 		{ click: [1065, 203] },
 		...settle(),
 	]),
-	w("options", "Options", "promenade-day", options()),
-	w("options-graphics", "Graphics options", "promenade-day", options("GRAPHICS")),
-	w("options-sound", "Sound options", "promenade-day", options("SOUND")),
-	w("options-gameplay", "Gameplay options", "promenade-day", options("GAMEPLAY")),
-	w("options-feedback", "Feedback options", "promenade-day", options("GAMEPLAY", "FEEDBACK")),
-	w("options-autopause", "Auto-pause options", "promenade-day", options("GAMEPLAY", "AUTO-PAUSE"), {
-		firstRun: true,
-	}),
-	w("options-keys", "Key bindings", "promenade-day", options("GAMEPLAY", "ASSIGN KEYS")),
-	w("save-game", "Save game", "promenade-day", options("SAVE GAME")),
-	w("load-game", "Load game", "promenade-day", options("LOAD GAME")),
-	w("quit", "Leave the game?", "promenade-day", options("QUIT GAME")),
-	w("shop", "Buying and selling", "shop-rich", [...store("RIBALD"), ...settle()]),
-	w("shop-poor", "A shop without money", "shop-poor", [...store("ROGER"), ...settle()]),
-	w("temple", "Healing at a temple", "temple-wounded", [...store("BHELM"), ...settle()]),
-	w("inn", "Rooms at an inn", "tavern", [...store("BINNKEEP"), ...settle()]),
-	w("bag", "A bag, opened from the pack", "full-packs", [
+	w("bg2-options", "Options", "promenade-day", options()),
+	w("bg2-options-graphics", "Graphics options", "promenade-day", options("GRAPHICS")),
+	w("bg2-options-sound", "Sound options", "promenade-day", options("SOUND")),
+	w("bg2-options-gameplay", "Gameplay options", "promenade-day", options("GAMEPLAY")),
+	w("bg2-options-feedback", "Feedback options", "promenade-day", options("GAMEPLAY", "FEEDBACK")),
+	w(
+		"bg2-options-autopause",
+		"Auto-pause options",
+		"promenade-day",
+		options("GAMEPLAY", "AUTO-PAUSE"),
+		{
+			firstRun: true,
+		},
+	),
+	w("bg2-options-keys", "Key bindings", "promenade-day", options("GAMEPLAY", "ASSIGN KEYS")),
+	w("bg2-options-gemrb", "The engine's own options", "promenade-day", options("GEMRB OPTIONS")),
+	w(
+		"bg2-options-hidden",
+		"Hidden settings",
+		"promenade-day",
+		options("GEMRB OPTIONS", "HIDDEN OPTIONS"),
+	),
+	w("bg2-save-game", "Save game", "promenade-day", options("SAVE GAME")),
+	w("bg2-load-game", "Load game", "promenade-day", options("LOAD GAME")),
+	w("bg2-quit", "Leave the game?", "promenade-day", options("QUIT GAME")),
+	w("bg2-shop", "Buying and selling", "shop-rich", [...store("RIBALD"), ...settle()]),
+	w("bg2-shop-poor", "A shop without money", "shop-poor", [...store("ROGER"), ...settle()]),
+	w("bg2-temple", "Healing at a temple", "temple-wounded", [...store("BHELM"), ...settle()]),
+	w("bg2-inn", "Rooms at an inn", "tavern", [...store("BINNKEEP"), ...settle()]),
+	w("bg2-bag", "A bag, opened from the pack", "full-packs", [
 		select(2),
 		key("i"),
 		play(300),
@@ -274,7 +295,7 @@ const WINDOWS = [
 		play(2500),
 		...settle(),
 	]),
-	w("dead-member", "The inventory of someone dead", "dead-member", [key("i"), ...settle()]),
+	w("bg2-dead-member", "The inventory of someone dead", "dead-member", [key("i"), ...settle()]),
 ];
 
 const place = (id, title, save, steps = []) =>
@@ -282,7 +303,7 @@ const place = (id, title, save, steps = []) =>
 /** A place whose chapter opens with a film, or with text, when the party comes in: skip it. */
 const arrive = [play(4000), key("Escape"), play(2000)];
 const fight = (number, title, ms = 5000) =>
-	g(`fight-${number}`, title, `fight-${number}`, [
+	g(`bg2-fight-${number}`, title, `fight-${number}`, [
 		explore,
 		...settle(ms),
 		{ talk: ms }, // somebody has a word first in some of them
@@ -290,7 +311,7 @@ const fight = (number, title, ms = 5000) =>
 
 const GAMEPLAY = [
 	g(
-		"party-passage",
+		"bg2-party-passage",
 		"A companion steps aside and returns",
 		"promenade-day",
 		[
@@ -316,7 +337,7 @@ const GAMEPLAY = [
 		{ moments: [70, 260, 440, 600, 720, 840, 960, 1080, 1300, 1500, 1750, 2200] },
 	),
 	g(
-		"projectile-glow",
+		"bg2-projectile-glow",
 		"A round projectile glow over the Docks at night",
 		"docks-night",
 		[
@@ -338,63 +359,68 @@ const GAMEPLAY = [
 		{ moments: [20, 55, 90, 125, 160, 195, 230, 265, 300, 335, 400, 500] },
 	),
 
-	place("promenade-day", "Waukeen's Promenade by day", "promenade-day"),
-	place("promenade-night", "The same at night", "promenade-night"),
-	place("dungeon", "Irenicus' dungeon", "dungeon-start"),
-	place("slums", "The Slums", "slums"),
-	place("docks-night", "The Docks at night, with water", "docks-night"),
-	place("government", "The Government District", "government"),
-	place("tavern", "Inside the Copper Coronet", "tavern", [look(0, -60)]),
-	place("umar-hills", "The Umar Hills, behind trees and roofs", "umar-hills"),
-	place("trademeet", "Trademeet", "trademeet", [look(-60, 60)]),
-	place("asylum", "Spellhold", "asylum"),
-	place("underdark", "The Underdark", "underdark", arrive),
-	place("ust-natha", "Ust Natha", "ust-natha"),
-	place("graveyard-night", "The Graveyard at night", "graveyard-night"),
-	place("tree-of-life", "The Tree of Life", "tree-of-life"),
-	place("watchers-keep", "Watcher's Keep", "watchers-keep", arrive),
-	place("pocket-plane", "The pocket plane", "tob-pocket-plane"),
-	place("black-pits", "The Black Pits", "black-pits"),
-	place("nine-hells", "The Nine Hells", "hell", [...arrive, look(0, 60)]),
-	g("chapter-text", "A chapter opens with text", "suldanessellar", [
+	place("bg2-promenade-day", "Waukeen's Promenade by day", "promenade-day"),
+	place("bg2-promenade-night", "The same at night", "promenade-night"),
+	place("bg2-dungeon", "Irenicus' dungeon", "dungeon-start"),
+	place("bg2-slums", "The Slums", "slums"),
+	place("bg2-docks-night", "The Docks at night, with water", "docks-night"),
+	place("bg2-government", "The Government District", "government"),
+	place("bg2-tavern", "Inside the Copper Coronet", "tavern", [look(0, -60)]),
+	place("bg2-umar-hills", "The Umar Hills, behind trees and roofs", "umar-hills"),
+	place("bg2-trademeet", "Trademeet", "trademeet", [look(-60, 60)]),
+	place("bg2-asylum", "Spellhold", "asylum"),
+	place("bg2-underdark", "The Underdark", "underdark", arrive),
+	place("bg2-ust-natha", "Ust Natha", "ust-natha"),
+	place("bg2-graveyard-night", "The Graveyard at night", "graveyard-night"),
+	place("bg2-tree-of-life", "The Tree of Life", "tree-of-life"),
+	place("bg2-watchers-keep", "Watcher's Keep", "watchers-keep", arrive),
+	place("bg2-pocket-plane", "The pocket plane", "tob-pocket-plane"),
+	place("bg2-black-pits", "The Black Pits", "black-pits"),
+	place("bg2-nine-hells", "The Nine Hells", "hell", [...arrive, look(0, 60)]),
+	g("bg2-chapter-text", "A chapter opens with text", "suldanessellar", [
 		play(4000),
 		key("Escape"),
 		...settle(16_000),
 	]),
-	g("tab-names", "Names, doors and containers while Tab is held", "promenade-day", [
+	g("bg2-tab-names", "Names, doors and containers while Tab is held", "promenade-day", [
 		explore,
 		...settle(1000),
 		{ hold: "Tab" },
 		play(300),
 	]),
-	g("zoomed-in", "The world at a closer look", "promenade-day", [
+	g("bg2-zoomed-in", "The world at a closer look", "promenade-day", [
 		explore,
 		{ mouse: [640, 330] },
 		...Array(8).fill({ wheel: -100 }), // a turn is one step of 27
 		...settle(1000),
 	]),
-	g("paused", "Paused", "tavern", [explore, play(1000), { run: (g) => g.pause() }, ...settle(300)]),
-	g("status-effects", "Portraits with many states", "status-effects", settle(1500)),
-	g("dead-comrade", "A dead comrade in the portrait bar", "dead-member", settle(1500)),
-	g("dialog-red-dragon", "Firkraag speaks", "red-dragon", [
+	g("bg2-paused", "Paused", "tavern", [
+		explore,
+		play(1000),
+		{ run: (g) => g.pause() },
+		...settle(300),
+	]),
+	g("bg2-status-effects", "Portraits with many states", "status-effects", settle(1500)),
+	g("bg2-dead-comrade", "A dead comrade in the portrait bar", "dead-member", settle(1500)),
+	g("bg2-dialog-red-dragon", "Firkraag speaks", "red-dragon", [
 		explore,
 		look(60, -70),
 		...settle(2500),
 	]),
-	g("dialog-silver-dragon", "Adalon speaks", "silver-dragon", [
+	g("bg2-dialog-silver-dragon", "Adalon speaks", "silver-dragon", [
 		explore,
 		look(90, -60),
 		act(0, 'StartDialogNoSet("udsilver")'),
 		...settle(4000),
 	]),
-	g("dialog-elven-camp", "The elven camp: a general speaks", "elven-camp", [
+	g("bg2-dialog-elven-camp", "The elven camp: a general speaks", "elven-camp", [
 		...arrive,
 		explore,
 		...settle(5000),
 	]),
-	g("saradush-siege", "The siege of Saradush", "tob-saradush", settle(5000)),
-	g("beholders", "Beholders", "beholders", [explore, look(-60, -140), ...settle(5000)]),
-	g("creature-art", "Creatures whose art the game's own files name", "umar-hills", [
+	g("bg2-saradush-siege", "The siege of Saradush", "tob-saradush", settle(5000)),
+	g("bg2-beholders", "Beholders", "beholders", [explore, look(-60, -140), ...settle(5000)]),
+	g("bg2-creature-art", "Creatures whose art the game's own files name", "umar-hills", [
 		explore,
 		play(500),
 		{
@@ -427,35 +453,45 @@ const GAMEPLAY = [
 		},
 		...settle(1500),
 	]),
-	g("ice-and-fire", "Salamanders and ice mephits", "ice-and-fire", [
+	g("bg2-ice-and-fire", "Salamanders and ice mephits", "ice-and-fire", [
 		explore,
 		look(0, -120),
 		...settle(5000),
 	]),
-	g("sewer-ambush", "Kobolds in the sewers", "sewer-ambush", [
+	g("bg2-sewer-ambush", "Kobolds in the sewers", "sewer-ambush", [
 		explore,
 		look(20, -160),
 		...settle(4500),
 	]),
-	g("keep-trolls", "Trolls in the keep", "keep-trolls", [explore, look(40, -60), ...settle(4500)]),
-	cast("cast-fireball", "A fireball", "keep-trolls", 4, "ForceSpell([EVILCUTOFF],WIZARD_FIREBALL)"),
+	g("bg2-keep-trolls", "Trolls in the keep", "keep-trolls", [
+		explore,
+		look(40, -60),
+		...settle(4500),
+	]),
 	cast(
-		"cast-lightning",
+		"bg2-cast-fireball",
+		"A fireball",
+		"keep-trolls",
+		4,
+		"ForceSpell([EVILCUTOFF],WIZARD_FIREBALL)",
+	),
+	cast(
+		"bg2-cast-lightning",
 		"Lightning",
 		"keep-trolls",
 		4,
 		"ForceSpell([EVILCUTOFF],WIZARD_LIGHTNING_BOLT)",
 	),
-	cast("cast-web", "A web", "keep-trolls", 4, "ForceSpell([EVILCUTOFF],WIZARD_WEB)"),
+	cast("bg2-cast-web", "A web", "keep-trolls", 4, "ForceSpell([EVILCUTOFF],WIZARD_WEB)"),
 	cast(
-		"cast-cloudkill",
+		"bg2-cast-cloudkill",
 		"A cloud of poison",
 		"keep-trolls",
 		4,
 		"ForceSpell([EVILCUTOFF],WIZARD_CLOUDKILL)",
 	),
-	cast("cast-stoneskin", "Stone skin", "tavern", 4, "ForceSpell(Myself,WIZARD_STONE_SKIN)"),
-	cast("cast-bless", "A blessing", "tavern", 1, "ForceSpell(Myself,CLERIC_BLESS)"),
+	cast("bg2-cast-stoneskin", "Stone skin", "tavern", 4, "ForceSpell(Myself,WIZARD_STONE_SKIN)"),
+	cast("bg2-cast-bless", "A blessing", "tavern", 1, "ForceSpell(Myself,CLERIC_BLESS)"),
 	fight(1, "A random fight, number 1"),
 	fight(2, "A random fight, number 2"),
 	fight(3, "A random fight, number 3"),
@@ -533,7 +569,7 @@ const plainName = (spell) => {
 };
 const spellFight = ([number, first, firstAt, second, secondAt]) => ({
 	...scene("spells")(
-		`spell-${first
+		`bg2-spell-${first
 			.replace(/^WIZARD_/, "")
 			.replaceAll("_", "-")
 			.toLowerCase()}`,

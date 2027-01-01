@@ -104,7 +104,7 @@ export const BG1EE = [
 		set: "bg1",
 		game: "bg1",
 	},
-	one("sod-clearing", "Siege of Dragonspear: a clearing, trees and a ruin", "sod-clearing", [
+	one("bg1-sod-clearing", "Siege of Dragonspear: a clearing, trees and a ruin", "sod-clearing", [
 		explore,
 		...settle(3000),
 	]),

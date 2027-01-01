@@ -1,0 +1,112 @@
+{
+	"id": "bg2-party-passage",
+	"set": "gameplay",
+	"title": "A companion steps aside and returns",
+	"save": "promenade-day",
+	"recipe": {
+		"id": "promenade-day",
+		"about": "Waukeen's Promenade by day: crowds, caged animals, shops",
+		"area": "AR0700",
+		"party": ["Brogan", "Aelis", "Selune", "Pip", "Fenwick"],
+		"globals": {
+			"CHAPTER": 2
+		}
+	},
+	"frame": [1366, 768],
+	"steps": [
+		{
+			"run": "(g) => g.explore()"
+		},
+		{
+			"run": "(g) => { for (const a of g.area.actors) { a.clearActions(0); for (let i = 0; i < 8; i++) a.setScript(\"\", i, false); } }"
+		},
+		{
+			"run": "(g) => { const [walker, companion] = g.pcs; const { x, y } = walker.Pos; const Point = walker.Pos.constructor; const middle = new Point(x, y + 100); // Leave the path clear except for the one companion under test. for (const [i, other] of g.pcs.slice(2).entries()) other.moveTo(new Point(x - 100 + i * 70, y - 100)); g.center(middle); g.select(walker, companion); walker.moveTo(new Point(x - 116, middle.y)); companion.moveTo(middle); walker.walkTo(new Point(x + 116, middle.y)); }"
+		}
+	],
+	"moments": [70, 260, 440, 600, 720, 840, 960, 1080, 1300, 1500, 1750, 2200],
+	"windows": [1, 0, 3, 12],
+	"issues": [
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 6,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 669,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 7,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 719,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 8,
+			"type": "Button",
+			"frame": {
+				"x": 1296,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		},
+		{
+			"window": "GUIW10 1",
+			"kind": "picture and frame differ",
+			"id": 9,
+			"type": "Button",
+			"frame": {
+				"x": 1292,
+				"y": 619,
+				"w": 71,
+				"h": 48
+			},
+			"art": {
+				"w": 72,
+				"h": 55
+			}
+		},
+		{
+			"window": "GUIW10 0",
+			"kind": "picture and frame differ",
+			"id": 10,
+			"type": "Button",
+			"frame": {
+				"x": 6,
+				"y": 0,
+				"w": 67,
+				"h": 16
+			},
+			"art": {
+				"w": 64,
+				"h": 14
+			}
+		}
+	],
+	"log": []
+}
